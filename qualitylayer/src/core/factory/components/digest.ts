@@ -4,12 +4,11 @@ import { createHash } from "node:crypto"
 import { join, normalize, sep } from "node:path"
 import type { Ctx } from "../../../ctx.ts"
 import type { FactoryDiagnostic } from "../../../factory-contracts.ts"
+import { byCode } from "../../code-order.ts"
 import { linkInside } from "../../factory-runtime/paths.ts"
 
 export const MAX_TEXT_FILE_BYTES = 1024 * 1024
 export const MAX_TREE_FILES = 1000
-
-const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
 
 export function sha256Text(text: string | Uint8Array): string {
   return createHash("sha256").update(text).digest("hex")
@@ -19,7 +18,7 @@ export function sha256Text(text: string | Uint8Array): string {
 export function computeTreeDigest(
   files: ReadonlyArray<{ relPath: string; sha256: string }>,
 ): string {
-  const lines = files.map((file) => `${file.relPath}\0${file.sha256}\n`).sort(compare)
+  const lines = files.map((file) => `${file.relPath}\0${file.sha256}\n`).sort(byCode)
   return sha256Text(lines.join(""))
 }
 
@@ -68,6 +67,63 @@ export const linkProblem = (link: string): FactoryDiagnostic => ({
   hint: "Replace the link with the files it points to.",
 })
 
+type EntryKind = "file" | "directory" | "symlink" | "other"
+
+/** What lies at the folder's path now, or null when nothing does. */
+async function folderKind(ctx: Ctx, absDir: string): Promise<EntryKind | null> {
+  if (ctx.fs.lstat) return (await ctx.fs.lstat(absDir))?.kind ?? null
+  return (await ctx.fs.exists(absDir)) ? "directory" : null
+}
+
+/** What a listed entry is now: asked again where links can be told apart, else as it was listed. */
+async function entryKind(ctx: Ctx, absPath: string, listed: EntryKind): Promise<EntryKind | null> {
+  return ctx.fs.lstat ? ((await ctx.fs.lstat(absPath))?.kind ?? null) : listed
+}
+
+async function readTreeFile(ctx: Ctx, absPath: string): Promise<RawTreeFile> {
+  const content = ctx.fs.readRegularFile
+    ? new TextDecoder("utf-8", { fatal: true }).decode(
+        await ctx.fs.readRegularFile(absPath, MAX_TEXT_FILE_BYTES),
+      )
+    : await ctx.fs.readFile(absPath)
+  return { content, sha256: sha256Text(content) }
+}
+
+type TreeReading = {
+  ctx: Ctx
+  rootDir: string
+  files: Record<string, RawTreeFile>
+  symlinks: string[]
+  fileCount: number
+}
+
+async function readFolder(reading: TreeReading, relDir: string): Promise<void> {
+  const { ctx, rootDir } = reading
+  const absDir = relDir === "" ? rootDir : join(rootDir, relDir)
+  const kind = await folderKind(ctx, absDir)
+  if (kind === "symlink") reading.symlinks.push(relDir || ".")
+  if (kind !== "directory") return
+
+  const entries = await ctx.fs.entries(absDir)
+  entries.sort((a, b) => byCode(a.name, b.name))
+  for (const entry of entries) {
+    if (entry.name === ".DS_Store") continue
+    await readEntry(reading, relDir === "" ? entry.name : `${relDir}/${entry.name}`, entry.kind)
+  }
+}
+
+async function readEntry(reading: TreeReading, relPath: string, listed: EntryKind): Promise<void> {
+  const absPath = join(reading.rootDir, relPath)
+  const kind = await entryKind(reading.ctx, absPath, listed)
+  if (kind === "symlink") reading.symlinks.push(relPath)
+  if (kind === "directory") await readFolder(reading, relPath)
+  if (kind !== "file") return
+  if (++reading.fileCount > MAX_TREE_FILES) {
+    throw new Error(`Folder exceeds ${MAX_TREE_FILES} files limit: ${reading.rootDir}`)
+  }
+  reading.files[relPath] = await readTreeFile(reading.ctx, absPath)
+}
+
 /**
  * Reads all regular text files under `rootDir` through `ctx.fs`, refusing symlinks (OFS §2).
  */
@@ -79,60 +135,8 @@ export async function readTreeFilesSafe(
   symlinks: string[]
   treeDigest: string
 }> {
-  const files: Record<string, RawTreeFile> = {}
-  const symlinks: string[] = []
-  let count = 0
-
-  async function walk(relDir: string): Promise<void> {
-    const absDir = relDir === "" ? rootDir : join(rootDir, relDir)
-    if (ctx.fs.lstat) {
-      const info = await ctx.fs.lstat(absDir)
-      if (!info) return
-      if (info.kind === "symlink") {
-        symlinks.push(relDir || ".")
-        return
-      }
-      if (info.kind !== "directory") return
-    } else if (!(await ctx.fs.exists(absDir))) {
-      return
-    }
-
-    const entries = await ctx.fs.entries(absDir)
-    entries.sort((a, b) => compare(a.name, b.name))
-    for (const entry of entries) {
-      if (entry.name === ".DS_Store") continue
-      const relPath = relDir === "" ? entry.name : `${relDir}/${entry.name}`
-      const absPath = join(rootDir, relPath)
-      if (ctx.fs.lstat) {
-        const info = await ctx.fs.lstat(absPath)
-        if (!info) continue
-        if (info.kind === "symlink") {
-          symlinks.push(relPath)
-          continue
-        }
-        if (info.kind === "directory") {
-          await walk(relPath)
-          continue
-        }
-        if (info.kind !== "file") continue
-      } else if (entry.kind === "directory") {
-        await walk(relPath)
-        continue
-      } else if (entry.kind !== "file") {
-        continue
-      }
-      if (++count > MAX_TREE_FILES) {
-        throw new Error(`Folder exceeds ${MAX_TREE_FILES} files limit: ${rootDir}`)
-      }
-      const content = ctx.fs.readRegularFile
-        ? new TextDecoder("utf-8", { fatal: true }).decode(
-            await ctx.fs.readRegularFile(absPath, MAX_TEXT_FILE_BYTES),
-          )
-        : await ctx.fs.readFile(absPath)
-      files[relPath] = { content, sha256: sha256Text(content) }
-    }
-  }
-
-  await walk("")
+  const reading: TreeReading = { ctx, rootDir, files: {}, symlinks: [], fileCount: 0 }
+  await readFolder(reading, "")
+  const { files, symlinks } = reading
   return { files, symlinks, treeDigest: computeRecordTreeDigest(files) }
 }

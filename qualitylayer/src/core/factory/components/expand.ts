@@ -27,64 +27,118 @@ export type PinnedComponentClosure = Record<
   { origin: ComponentOrigin; kind: CatalogKind; version: string; digest: string }
 >
 
-function validateWithParams(
-  ref: ComponentRef,
+type NumberParameterDef = Extract<FactoryParameterDef, { type: "number" }>
+
+function isNumberInRange(def: NumberParameterDef, value: unknown): boolean {
+  if (typeof value !== "number" || !Number.isFinite(value)) return false
+  const belowMin = def.min !== undefined && value < def.min
+  const aboveMax = def.max !== undefined && value > def.max
+  return !belowMin && !aboveMax
+}
+
+/** What the parameter accepts, when `value` is not that. */
+function unmetValueRule(def: FactoryParameterDef, value: unknown): string | null {
+  switch (def.type) {
+    case "enum": {
+      const choices = def.choices.map((c) => c.value)
+      const chosen = typeof value === "string" && choices.includes(value)
+      return chosen ? null : `must be one of: ${choices.join(", ")}`
+    }
+    case "boolean":
+      return typeof value === "boolean" ? null : "must be a boolean"
+    case "number":
+      return isNumberInRange(def, value) ? null : "is out of range or not a number"
+    case "string":
+      return typeof value === "string" ? null : "must be a string"
+  }
+}
+
+function withParamProblems(
+  site: ComponentReferenceSite,
   declared: Readonly<Record<string, FactoryParameterDef>>,
-  supplied: Readonly<Record<string, unknown>>,
-  where: string,
-  diagnostics: FactoryDiagnostic[],
-): void {
-  for (const [key, value] of Object.entries(supplied)) {
+): FactoryDiagnostic[] {
+  return Object.entries(site.withParams ?? {}).flatMap(([key, value]): FactoryDiagnostic[] => {
     const def = declared[key]
     if (!def) {
-      diagnostics.push({
-        severity: "error",
-        code: "ql.component.with-unknown",
-        message: `Component ${ref} has no declared parameter "${key}"`,
-        file: where,
-      })
-      continue
-    }
-    if (def.type === "enum") {
-      const choices = def.choices.map((c) => c.value)
-      if (typeof value !== "string" || !choices.includes(value)) {
-        diagnostics.push({
+      return [
+        {
           severity: "error",
-          code: "ql.component.with-value",
-          message: `Parameter "${key}" of ${ref} must be one of: ${choices.join(", ")}`,
-          file: where,
-        })
-      }
-    } else if (def.type === "boolean" && typeof value !== "boolean") {
-      diagnostics.push({
+          code: "ql.component.with-unknown",
+          message: `Component ${site.ref} has no declared parameter "${key}"`,
+          file: site.where,
+        },
+      ]
+    }
+    const unmet = unmetValueRule(def, value)
+    if (unmet === null) return []
+    return [
+      {
         severity: "error",
         code: "ql.component.with-value",
-        message: `Parameter "${key}" of ${ref} must be a boolean`,
-        file: where,
-      })
-    } else if (def.type === "number") {
-      if (
-        typeof value !== "number" ||
-        !Number.isFinite(value) ||
-        (def.min !== undefined && value < def.min) ||
-        (def.max !== undefined && value > def.max)
-      ) {
-        diagnostics.push({
-          severity: "error",
-          code: "ql.component.with-value",
-          message: `Parameter "${key}" of ${ref} is out of range or not a number`,
-          file: where,
-        })
-      }
-    } else if (def.type === "string" && typeof value !== "string") {
-      diagnostics.push({
-        severity: "error",
-        code: "ql.component.with-value",
-        message: `Parameter "${key}" of ${ref} must be a string`,
-        file: where,
-      })
-    }
+        message: `Parameter "${key}" of ${site.ref} ${unmet}`,
+        file: site.where,
+      },
+    ]
+  })
+}
+
+/** Built-in checks quick enough to run after every slice without declaring it. */
+const FAST_BUILTIN_CHECKS: readonly string[] = [
+  "ql/check/project-checks",
+  "ql/check/betterleaks",
+  "ql/check/qlty",
+]
+
+function canRunOnSlice({ descriptor, command }: ParsedComponent): boolean {
+  if (command?.onSlice === true) return true
+  return descriptor.origin === "builtin" && FAST_BUILTIN_CHECKS.includes(descriptor.ref)
+}
+
+function siteProblem(
+  site: ComponentReferenceSite,
+  code: string,
+  message: string,
+): FactoryDiagnostic {
+  return {
+    severity: "error",
+    code,
+    message,
+    file: site.where,
+    ...(site.line === undefined ? {} : { line: site.line }),
   }
+}
+
+/** Why the component cannot be used where the site names it. */
+function siteProblems(site: ComponentReferenceSite, comp: ParsedComponent): FactoryDiagnostic[] {
+  const problems: FactoryDiagnostic[] = []
+  if (!comp.descriptor.valid) {
+    problems.push(
+      siteProblem(
+        site,
+        "ql.component.invalid",
+        `Referenced component "${site.ref}" has validation errors`,
+      ),
+    )
+  }
+  if (!site.expectedKinds.includes(comp.descriptor.kind)) {
+    problems.push(
+      siteProblem(
+        site,
+        "ql.component.kind-mismatch",
+        `Component "${site.ref}" has kind "${comp.descriptor.kind}", expected ${site.expectedKinds.join(" or ")}`,
+      ),
+    )
+  }
+  if (site.requireOnSlice && !canRunOnSlice(comp)) {
+    problems.push(
+      siteProblem(
+        site,
+        "ql.component.on-slice",
+        `Check "${site.ref}" cannot run in whileBuilding.onSlice without declaring onSlice: true`,
+      ),
+    )
+  }
+  return [...problems, ...withParamProblems(site, comp.descriptor.params)]
 }
 
 /**
@@ -105,67 +159,23 @@ export async function resolveFactoryComponentClosure(
   const resolved = new Map<string, ParsedComponent>()
 
   for (const site of sites) {
-    const at = { file: site.where, ...(site.line === undefined ? {} : { line: site.line }) }
-    let comp = resolved.get(site.ref)
+    const comp =
+      resolved.get(site.ref) ?? (await resolveComponent(ctx, checkoutRoot, scope, site.ref))
     if (!comp) {
-      const loaded = await resolveComponent(ctx, checkoutRoot, scope, site.ref)
-      if (!loaded) {
-        diagnostics.push({
-          severity: "error",
-          code: "ql.component.not-found",
-          message: `Referenced component "${site.ref}" was not found`,
-          ...at,
-        })
-        continue
-      }
-      comp = loaded
-      resolved.set(site.ref, comp)
+      diagnostics.push(
+        siteProblem(
+          site,
+          "ql.component.not-found",
+          `Referenced component "${site.ref}" was not found`,
+        ),
+      )
+      continue
     }
+    resolved.set(site.ref, comp)
+    diagnostics.push(...siteProblems(site, comp))
 
-    if (!comp.descriptor.valid) {
-      diagnostics.push({
-        severity: "error",
-        code: "ql.component.invalid",
-        message: `Referenced component "${site.ref}" has validation errors`,
-        ...at,
-      })
-    }
-
-    if (!site.expectedKinds.includes(comp.descriptor.kind)) {
-      diagnostics.push({
-        severity: "error",
-        code: "ql.component.kind-mismatch",
-        message: `Component "${site.ref}" has kind "${comp.descriptor.kind}", expected ${site.expectedKinds.join(" or ")}`,
-        ...at,
-      })
-    }
-
-    if (site.requireOnSlice) {
-      const isBuiltinFast =
-        comp.descriptor.origin === "builtin" &&
-        (comp.descriptor.ref === "ql/check/project-checks" ||
-          comp.descriptor.ref === "ql/check/betterleaks" ||
-          comp.descriptor.ref === "ql/check/qlty")
-      if (!isBuiltinFast && comp.command?.onSlice !== true) {
-        diagnostics.push({
-          severity: "error",
-          code: "ql.component.on-slice",
-          message: `Check "${site.ref}" cannot run in whileBuilding.onSlice without declaring onSlice: true`,
-          ...at,
-        })
-      }
-    }
-
-    if (site.withParams) {
-      validateWithParams(site.ref, comp.descriptor.params, site.withParams, site.where, diagnostics)
-    }
-
-    closure[site.ref] = {
-      origin: comp.descriptor.origin,
-      kind: comp.descriptor.kind,
-      version: comp.descriptor.version,
-      digest: comp.descriptor.digest,
-    }
+    const { origin, kind, version, digest } = comp.descriptor
+    closure[site.ref] = { origin, kind, version, digest }
   }
 
   return { closure, resolved }

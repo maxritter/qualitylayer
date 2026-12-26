@@ -4,39 +4,21 @@ import type {
   ComponentDataSource,
   ComponentRenderSpec,
   FactoryDiagnostic,
-  RenderColumn,
   RenderNode,
-  RenderValueFormat,
 } from "../../factory-contracts.ts"
-import { separatedLineTail, skipWhitespace } from "../text-boundaries.ts"
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-}
-
-/** Resolve an RFC 6901 JSON Pointer safely against `data` without prototype traversal. */
-export function resolveJsonPointer(
-  data: unknown,
-  pointer: string,
-): { found: boolean; value: unknown } {
-  if (pointer === "") return { found: true, value: data }
-  if (!pointer.startsWith("/")) return { found: false, value: undefined }
-  let current: unknown = data
-  for (const raw of pointer.slice(1).split("/")) {
-    const token = raw.replace(/~1/g, "/").replace(/~0/g, "~")
-    if (Array.isArray(current)) {
-      if (!/^(0|[1-9][0-9]*)$/.test(token)) return { found: false, value: undefined }
-      const idx = Number(token)
-      if (idx < 0 || idx >= current.length) return { found: false, value: undefined }
-      current = current[idx]
-    } else if (isRecord(current) && Object.hasOwn(current, token)) {
-      current = current[token]
-    } else {
-      return { found: false, value: undefined }
-    }
-  }
-  return { found: true, value: current }
-}
+import { resolveJsonPointer } from "./json-pointer.ts"
+import { errorText, isRecord } from "./plain-record.ts"
+import { renderCallout, renderDiagram, renderDiff, renderGallery } from "./render-blocks.ts"
+import {
+  renderCards,
+  renderChecklist,
+  renderKeyRows,
+  renderList,
+  renderMetricsStrip,
+  renderTable,
+} from "./render-rows.ts"
+import { formatRenderValue } from "./render-value.ts"
+import { extractQlDataFence, parseMarkdownData } from "./section-markdown.ts"
 
 function isTruthyWhen(data: unknown, when?: string): boolean {
   if (when === undefined) return true
@@ -48,312 +30,55 @@ function isTruthyWhen(data: unknown, when?: string): boolean {
   return Boolean(val)
 }
 
-function formatDurationMs(ms: number): string {
-  if (!Number.isFinite(ms) || ms < 0) return String(ms)
-  if (ms < 1000) return `${Math.round(ms)} ms`
-  const secs = ms / 1000
-  if (secs < 60) return `${secs.toFixed(secs < 10 ? 1 : 0)} s`
-  const mins = Math.floor(secs / 60)
-  const rem = Math.round(secs % 60)
-  return rem > 0 ? `${mins}m ${rem}s` : `${mins}m`
-}
+type ContainerNode = Extract<RenderNode, { as: "fold" | "tabs" }>
 
-function formatBytes(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes < 0) return String(bytes)
-  const units = ["B", "KiB", "MiB", "GiB"]
-  let val = bytes
-  let idx = 0
-  while (val >= 1024 && idx < units.length - 1) {
-    val /= 1024
-    idx++
-  }
-  return `${idx === 0 ? Math.round(val) : val.toFixed(1)} ${units[idx]}`
-}
-
-export function formatRenderValue(value: unknown, format?: RenderValueFormat): string {
-  if (value === null || value === undefined) return ""
-  const raw =
-    typeof value === "string"
-      ? value
-      : typeof value === "number" || typeof value === "boolean"
-        ? String(value)
-        : JSON.stringify(value)
-  switch (format) {
-    case "code":
-    case "file":
-      return raw ? `\`${raw.replace(/`/g, "\\`")}\`` : ""
-    case "number":
-      return typeof value === "number" && Number.isFinite(value)
-        ? value.toLocaleString("en-US")
-        : raw
-    case "percent":
-      return typeof value === "number" && Number.isFinite(value)
-        ? `${Number.isInteger(value) ? value : value.toFixed(1)}%`
-        : raw
-    case "duration-ms":
-      return typeof value === "number" ? formatDurationMs(value) : raw
-    case "bytes":
-      return typeof value === "number" ? formatBytes(value) : raw
-    case "date":
-      return raw
-    case "state":
-      return raw
-    default:
-      return raw
-  }
-}
-
-const escapeCell = (text: string): string =>
-  text.replace(/\|/g, "\\|").replace(/\r?\n/g, " ").trim()
-
-function fieldOf(item: unknown, field: string): unknown {
-  return isRecord(item) && Object.hasOwn(item, field) ? item[field] : undefined
-}
-
-function safeImageSrc(src: string): string | null {
-  const trimmed = src.trim()
-  if (!trimmed) return null
-  if (/^(?:javascript|vbscript|file):/i.test(trimmed)) return null
-  return trimmed
-}
-
-function renderKeyRows(value: unknown, rows?: readonly RenderColumn[]): string {
-  if (Array.isArray(value)) {
-    const lines = value
-      .map((entry) => {
-        if (!isRecord(entry)) return `- ${formatRenderValue(entry)}`
-        const label = formatRenderValue(entry.label ?? entry.key ?? entry.name)
-        const val = formatRenderValue(entry.value)
-        return label ? `- **${label}**: ${val}` : `- ${val}`
+function renderContainer(node: ContainerNode, data: unknown): string {
+  if (node.as === "tabs") {
+    return node.tabs
+      .map((tab) => {
+        const inner = renderFallbackMarkdown(tab.children, data)
+        return inner ? `#### ${tab.label}\n\n${inner}` : ""
       })
-      .filter((line) => line !== "- ")
-    return lines.join("\n")
+      .filter(Boolean)
+      .join("\n\n")
   }
-  if (!isRecord(value)) return formatRenderValue(value)
-  if (rows && rows.length > 0) {
-    return rows
-      .map(
-        (col) => `- **${col.label}**: ${formatRenderValue(fieldOf(value, col.field), col.format)}`,
-      )
-      .join("\n")
-  }
-  return Object.entries(value)
-    .map(([k, v]) => `- **${k}**: ${formatRenderValue(v)}`)
-    .join("\n")
+  const inner = renderFallbackMarkdown(node.children, data)
+  if (!inner) return ""
+  return `<details${node.open ? " open" : ""}>\n<summary>${node.label}</summary>\n\n${inner}\n\n</details>`
 }
 
-function renderList(value: unknown, ordered: boolean, field?: string): string {
-  if (!Array.isArray(value) || value.length === 0) return ""
-  return value
-    .map((item, idx) => {
-      const val = field ? fieldOf(item, field) : item
-      const prefix = ordered ? `${idx + 1}. ` : "- "
-      return `${prefix}${formatRenderValue(val)}`
-    })
-    .join("\n")
+type ValueNode = Exclude<RenderNode, ContainerNode>
+type NodeOf<As extends ValueNode["as"]> = ValueNode & { as: As }
+
+/** Draws the value each primitive's `from` pointer resolved to. */
+const VALUE_RENDERERS: {
+  [As in ValueNode["as"]]: (node: NodeOf<As>, value: unknown) => string
+} = {
+  text: (_node, value) => formatRenderValue(value),
+  "key-rows": (node, value) => renderKeyRows(value, node.rows ?? []),
+  bullets: (node, value) => renderList(value, false, node.field),
+  numbered: (node, value) => renderList(value, true, node.field),
+  table: (node, value) => renderTable(value, node.columns),
+  cards: (node, value) => renderCards(value, node.card),
+  checklist: (node, value) => renderChecklist(value, node.item),
+  diff: (_node, value) => renderDiff(value),
+  "metrics-strip": (node, value) => renderMetricsStrip(value, node.metrics),
+  diagram: (node, value) => renderDiagram(value, node.syntax ?? "mermaid"),
+  callout: (node, value) => renderCallout(value, node.tone ?? "neutral"),
+  gallery: (node, value) => renderGallery(value, node.item),
 }
 
-function renderTable(value: unknown, columns: readonly RenderColumn[]): string {
-  if (!Array.isArray(value) || value.length === 0 || columns.length === 0) return ""
-  const header = `| ${columns.map((c) => escapeCell(c.label)).join(" | ")} |`
-  const sep = `| ${columns.map((c) => (c.align === "end" ? "---:" : "---")).join(" | ")} |`
-  const body = value.map(
-    (row) =>
-      `| ${columns
-        .map((c) => escapeCell(formatRenderValue(fieldOf(row, c.field), c.format)))
-        .join(" | ")} |`,
-  )
-  return [header, sep, ...body].join("\n")
-}
-
-function renderCards(
-  value: unknown,
-  card: {
-    title: string
-    body?: string
-    icon?: string
-    tone?: string
-    meta?: readonly RenderColumn[]
-  },
-): string {
-  if (!Array.isArray(value) || value.length === 0) return ""
-  return value
-    .map((item) => {
-      const title = formatRenderValue(fieldOf(item, card.title))
-      const tone = card.tone ? formatRenderValue(fieldOf(item, card.tone)) : ""
-      const body = card.body ? formatRenderValue(fieldOf(item, card.body)) : ""
-      const heading = tone ? `**${title}** (${tone})` : `**${title}**`
-      const parts = [heading]
-      if (body) parts.push(body)
-      if (card.meta && card.meta.length > 0) {
-        const metaStr = card.meta
-          .map((m) => `${m.label}: ${formatRenderValue(fieldOf(item, m.field), m.format)}`)
-          .join(" · ")
-        parts.push(metaStr)
-      }
-      return `- ${parts.join("\n  ")}`
-    })
-    .join("\n")
-}
-
-function renderChecklist(
-  value: unknown,
-  itemSpec: { label: string; state: string; note?: string },
-): string {
-  if (!Array.isArray(value) || value.length === 0) return ""
-  return value
-    .map((entry) => {
-      const label = formatRenderValue(fieldOf(entry, itemSpec.label))
-      const stateRaw = fieldOf(entry, itemSpec.state)
-      const state = String(stateRaw ?? "").toLowerCase()
-      const checked =
-        stateRaw === true || ["done", "passed", "pass", "yes", "true", "ready"].includes(state)
-      const mark = checked ? "x" : " "
-      const suffix =
-        !checked && state && state !== "false" && state !== "pending" ? ` _(${state})_` : ""
-      const note = itemSpec.note ? formatRenderValue(fieldOf(entry, itemSpec.note)) : ""
-      return `- [${mark}] ${label}${suffix}${note ? ` — ${note}` : ""}`
-    })
-    .join("\n")
-}
-
-function renderDiff(value: unknown): string {
-  if (typeof value === "string") return value ? `\`\`\`diff\n${value.trimEnd()}\n\`\`\`` : ""
-  if (isRecord(value)) {
-    if (typeof value.unified === "string") return `\`\`\`diff\n${value.unified.trimEnd()}\n\`\`\``
-    const before = typeof value.before === "string" ? value.before : ""
-    const after = typeof value.after === "string" ? value.after : ""
-    const lines = [
-      ...before.split("\n").map((l) => `- ${l}`),
-      ...after.split("\n").map((l) => `+ ${l}`),
-    ]
-    return `\`\`\`diff\n${lines.join("\n")}\n\`\`\``
-  }
-  return ""
-}
-
-function renderMetricsStrip(
-  value: unknown,
-  metrics: readonly {
-    label: string
-    field: string
-    format?: RenderValueFormat
-  }[],
-): string {
-  if (!isRecord(value) || metrics.length === 0) return ""
-  const header = `| ${metrics.map((m) => escapeCell(m.label)).join(" | ")} |`
-  const sep = `| ${metrics.map(() => "---").join(" | ")} |`
-  const row = `| ${metrics
-    .map((m) => escapeCell(formatRenderValue(fieldOf(value, m.field), m.format)))
-    .join(" | ")} |`
-  return [header, sep, row].join("\n")
-}
-
-function renderGallery(
-  value: unknown,
-  itemSpec: { src: string; caption?: string; theme?: string },
-): string {
-  if (!Array.isArray(value) || value.length === 0) return ""
-  return value
-    .flatMap((entry) => {
-      const rawSrc = formatRenderValue(fieldOf(entry, itemSpec.src))
-      const src = safeImageSrc(rawSrc)
-      if (!src) return []
-      const caption = itemSpec.caption ? formatRenderValue(fieldOf(entry, itemSpec.caption)) : ""
-      return [`![${caption.replace(/\]/g, "\\]")}](${src})`]
-    })
-    .join("\n\n")
+function renderValueNode<As extends ValueNode["as"]>(node: NodeOf<As>, data: unknown): string {
+  // A manifest that failed its schema can still name a primitive that does not exist.
+  if (!Object.hasOwn(VALUE_RENDERERS, node.as)) return ""
+  const resolved = resolveJsonPointer(data, node.from)
+  return resolved.found ? VALUE_RENDERERS[node.as](node, resolved.value) : ""
 }
 
 function renderNodeMarkdown(node: RenderNode, data: unknown): string {
   if (!isTruthyWhen(data, node.when)) return ""
-  let body = ""
-
-  switch (node.as) {
-    case "text": {
-      const r = resolveJsonPointer(data, node.from)
-      body = r.found ? formatRenderValue(r.value) : ""
-      break
-    }
-    case "key-rows": {
-      const r = resolveJsonPointer(data, node.from)
-      body = r.found ? renderKeyRows(r.value, node.rows) : ""
-      break
-    }
-    case "bullets":
-    case "numbered": {
-      const r = resolveJsonPointer(data, node.from)
-      body = r.found ? renderList(r.value, node.as === "numbered", node.field) : ""
-      break
-    }
-    case "table": {
-      const r = resolveJsonPointer(data, node.from)
-      body = r.found ? renderTable(r.value, node.columns) : ""
-      break
-    }
-    case "cards": {
-      const r = resolveJsonPointer(data, node.from)
-      body = r.found ? renderCards(r.value, node.card) : ""
-      break
-    }
-    case "checklist": {
-      const r = resolveJsonPointer(data, node.from)
-      body = r.found ? renderChecklist(r.value, node.item) : ""
-      break
-    }
-    case "diff": {
-      const r = resolveJsonPointer(data, node.from)
-      body = r.found ? renderDiff(r.value) : ""
-      break
-    }
-    case "metrics-strip": {
-      const r = resolveJsonPointer(data, node.from)
-      body = r.found ? renderMetricsStrip(r.value, node.metrics) : ""
-      break
-    }
-    case "diagram": {
-      const r = resolveJsonPointer(data, node.from)
-      const text = r.found && typeof r.value === "string" ? r.value.trim() : ""
-      body = text ? `\`\`\`${node.syntax ?? "mermaid"}\n${text}\n\`\`\`` : ""
-      break
-    }
-    case "callout": {
-      const r = resolveJsonPointer(data, node.from)
-      const text = r.found ? formatRenderValue(r.value) : ""
-      if (text) {
-        const prefix =
-          node.tone && node.tone !== "neutral" ? `**${node.tone.toUpperCase()}**: ` : ""
-        body = text
-          .split("\n")
-          .map((line, i) => `> ${i === 0 ? prefix : ""}${line}`)
-          .join("\n")
-      }
-      break
-    }
-    case "fold": {
-      const inner = renderFallbackMarkdown(node.children, data)
-      if (inner) {
-        body = `<details${node.open ? " open" : ""}>\n<summary>${node.label}</summary>\n\n${inner}\n\n</details>`
-      }
-      break
-    }
-    case "tabs": {
-      const blocks = node.tabs
-        .map((tab) => {
-          const inner = renderFallbackMarkdown(tab.children, data)
-          return inner ? `#### ${tab.label}\n\n${inner}` : ""
-        })
-        .filter(Boolean)
-      body = blocks.join("\n\n")
-      break
-    }
-    case "gallery": {
-      const r = resolveJsonPointer(data, node.from)
-      body = r.found ? renderGallery(r.value, node.item) : ""
-      break
-    }
-  }
-
+  const isContainer = node.as === "fold" || node.as === "tabs"
+  const body = isContainer ? renderContainer(node, data) : renderValueNode(node, data)
   if (!body) return ""
   return node.title ? `### ${node.title}\n\n${body}` : body
 }
@@ -369,95 +94,70 @@ export function renderFallbackMarkdown(tree: readonly RenderNode[], data: unknow
     .join("\n\n")
 }
 
-function extractQlDataFence(markdown: string): { found: boolean; raw: string; line: number } {
-  const lines = markdown.replace(/\r\n?/g, "\n").split("\n")
-  let opening: { marker: string; startLine: number } | null = null
-  const collected: string[] = []
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i] ?? ""
-    if (opening === null) {
-      const match = /^\s{0,3}(`{3,}|~{3,})\s*ql-data(?:\s+\S+)?\s*$/.exec(line)
-      const fence = match?.[1]
-      const fenceChar = fence?.[0]
-      if (fence && fenceChar) {
-        opening = { marker: fenceChar.repeat(fence.length), startLine: i + 1 }
-      }
-    } else {
-      const closePattern = new RegExp(
-        `^\\s{0,3}${opening.marker[0]}{${opening.marker.length},}\\s*$`,
-      )
-      if (closePattern.test(line)) {
-        return { found: true, raw: collected.join("\n"), line: opening.startLine }
-      }
-      collected.push(line)
-    }
+type SectionInput = {
+  render: ComponentRenderSpec
+  source: ComponentDataSource
+  markdown: string
+  file: string | null
+}
+
+/** The section's structured data, or null with the reason it could not be read. */
+type SectionReading = { data: unknown | null; diagnostics: FactoryDiagnostic[] }
+
+const unreadable = (
+  problem: Pick<FactoryDiagnostic, "code" | "message" | "file" | "line">,
+): SectionReading => ({ data: null, diagnostics: [{ severity: "warning", ...problem }] })
+
+function readFenceData(markdown: string): SectionReading {
+  const fenced = extractQlDataFence(markdown)
+  if (!fenced.found) {
+    return unreadable({
+      code: "ql.component.data-missing",
+      message: "No ql-data JSON fence found; rendering raw Markdown fallback.",
+      file: "section.md",
+    })
   }
-  return { found: false, raw: "", line: 1 }
-}
-
-/** `^\s*[-*]`: the index after a line's list marker, or -1. */
-function bulletMarkerEnd(line: string): number {
-  const at = skipWhitespace(line, 0)
-  const marker = line.charAt(at)
-  return marker === "-" || marker === "*" ? at + 1 : -1
-}
-
-/** `^\s*[-*]\s+\*\*([^*]+)\*\*\s*[:—-]\s*(.+)$`, matched in one pass. */
-function keyRowOf(line: string): { label: string; value: string } | null {
-  const marker = bulletMarkerEnd(line)
-  if (marker === -1) return null
-  const open = skipWhitespace(line, marker)
-  if (open === marker || !line.startsWith("**", open)) return null
-  const close = line.indexOf("*", open + 2)
-  if (close <= open + 2 || line.charAt(close + 1) !== "*") return null
-  const separator = skipWhitespace(line, close + 2)
-  if (separator >= line.length || !":—-".includes(line.charAt(separator))) return null
-  const value = separatedLineTail(line, separator + 1, 0)
-  return value === null ? null : { label: line.slice(open + 2, close), value }
-}
-
-/** `^\s*[-*]\s+(.+)$`, matched in one pass. */
-function bulletTextOf(line: string): string | null {
-  const marker = bulletMarkerEnd(line)
-  return marker === -1 ? null : separatedLineTail(line, marker, 1)
-}
-
-/** `^\s*\d+\.\s+(.+)$`, matched in one pass. */
-function numberedTextOf(line: string): string | null {
-  const start = skipWhitespace(line, 0)
-  let end = start
-  while (end < line.length && line.charAt(end) >= "0" && line.charAt(end) <= "9") end++
-  if (end === start || line.charAt(end) !== ".") return null
-  return separatedLineTail(line, end + 1, 1)
-}
-
-function parseMarkdownData(markdown: string): Record<string, unknown> {
-  const text = markdown.replace(/\r\n?/g, "\n").trim()
-  const lines = text.split("\n")
-  const bullets: string[] = []
-  const numbered: string[] = []
-  const keyRows: Array<{ label: string; value: string }> = []
-  for (const line of lines) {
-    const kv = keyRowOf(line)
-    if (kv) {
-      keyRows.push({ label: kv.label.trim(), value: kv.value.trim() })
-      continue
-    }
-    const b = bulletTextOf(line)
-    if (b) {
-      bullets.push(b.trim())
-      continue
-    }
-    const n = numberedTextOf(line)
-    if (n) numbered.push(n.trim())
+  try {
+    return { data: JSON.parse(fenced.raw) as unknown, diagnostics: [] }
+  } catch (cause) {
+    return unreadable({
+      code: "ql.component.data-invalid",
+      message: `Invalid JSON in ql-data fence: ${errorText(cause)}`,
+      file: "section.md",
+      line: fenced.line,
+    })
   }
-  const mermaidMatch = /```mermaid\n([\s\S]*?)```/.exec(text)
-  return {
-    text,
-    bullets,
-    numbered,
-    keyRows,
-    ...(mermaidMatch?.[1] ? { mermaid: mermaidMatch[1].trim() } : {}),
+}
+
+function readFileData(file: string | null): SectionReading {
+  if (file === null || file.trim() === "") {
+    return unreadable({
+      code: "ql.component.data-missing",
+      message: "No structured stage data file found; rendering raw Markdown fallback.",
+      file: "data.json",
+    })
+  }
+  try {
+    return { data: JSON.parse(file) as unknown, diagnostics: [] }
+  } catch (cause) {
+    return unreadable({
+      code: "ql.component.data-invalid",
+      message: `Invalid JSON in stage data file: ${errorText(cause)}`,
+      file: "data.json",
+    })
+  }
+}
+
+function readSectionData(input: SectionInput): SectionReading {
+  switch (input.source) {
+    case "markdown":
+      return { data: parseMarkdownData(input.markdown), diagnostics: [] }
+    case "fence":
+      return readFenceData(input.markdown)
+    case "file":
+      return readFileData(input.file)
+    default:
+      return { data: null, diagnostics: [] }
   }
 }
 
@@ -466,66 +166,15 @@ function parseMarkdownData(markdown: string): Record<string, unknown> {
  * Document-first invariant: missing or invalid data NEVER blanks the section — it degrades
  * cleanly to the original Markdown with a non-blocking diagnostic.
  */
-export function resolveSectionData(input: {
-  render: ComponentRenderSpec
-  source: ComponentDataSource
-  markdown: string
-  file: string | null
-}): { data: unknown | null; fallbackMarkdown: string; diagnostics: FactoryDiagnostic[] } {
-  const diagnostics: FactoryDiagnostic[] = []
+export function resolveSectionData(input: SectionInput): {
+  data: unknown | null
+  fallbackMarkdown: string
+  diagnostics: FactoryDiagnostic[]
+} {
+  const { data, diagnostics } = readSectionData(input)
+  if (data === null) return { data: null, fallbackMarkdown: input.markdown, diagnostics }
+
   const tree = input.render.tier === 1 ? input.render.tree : input.render.fallback
-  let data: unknown | null = null
-
-  if (input.source === "markdown") {
-    data = parseMarkdownData(input.markdown)
-  } else if (input.source === "fence") {
-    const fenced = extractQlDataFence(input.markdown)
-    if (!fenced.found) {
-      diagnostics.push({
-        severity: "warning",
-        code: "ql.component.data-missing",
-        message: "No ql-data JSON fence found; rendering raw Markdown fallback.",
-        file: "section.md",
-      })
-    } else {
-      try {
-        data = JSON.parse(fenced.raw) as unknown
-      } catch (cause) {
-        diagnostics.push({
-          severity: "warning",
-          code: "ql.component.data-invalid",
-          message: `Invalid JSON in ql-data fence: ${cause instanceof Error ? cause.message : String(cause)}`,
-          file: "section.md",
-          line: fenced.line,
-        })
-      }
-    }
-  } else if (input.source === "file") {
-    if (input.file === null || input.file.trim() === "") {
-      diagnostics.push({
-        severity: "warning",
-        code: "ql.component.data-missing",
-        message: "No structured stage data file found; rendering raw Markdown fallback.",
-        file: "data.json",
-      })
-    } else {
-      try {
-        data = JSON.parse(input.file) as unknown
-      } catch (cause) {
-        diagnostics.push({
-          severity: "warning",
-          code: "ql.component.data-invalid",
-          message: `Invalid JSON in stage data file: ${cause instanceof Error ? cause.message : String(cause)}`,
-          file: "data.json",
-        })
-      }
-    }
-  }
-
-  if (data === null) {
-    return { data: null, fallbackMarkdown: input.markdown, diagnostics }
-  }
-
   const rendered = renderFallbackMarkdown(tree, data)
   return {
     data,

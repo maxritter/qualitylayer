@@ -17,6 +17,7 @@ import {
   type FactoryDiagnostic,
   type FactoryGitVisibility,
 } from "../../../factory-contracts.ts"
+import { byCode } from "../../code-order.ts"
 import {
   type CheckoutLocalState,
   readFactoriesLocalState,
@@ -31,7 +32,8 @@ import {
 } from "./digest.ts"
 import { type ParsedComponent, validateComponentTree } from "./manifest.ts"
 
-const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
+/** The folder name of a repo-local component. */
+const COMPONENT_NAME = /^[a-z][a-z0-9-]{0,31}$/
 
 export type LocalStateGrants = {
   epoch: number
@@ -109,7 +111,7 @@ export function loadBuiltinComponents(): ParsedComponent[] {
       }),
     )
   }
-  return results.sort((a, b) => compare(a.descriptor.ref, b.descriptor.ref))
+  return results.sort((a, b) => byCode(a.descriptor.ref, b.descriptor.ref))
 }
 
 let cachedBuiltins: Map<string, ParsedComponent> | null = null
@@ -121,72 +123,80 @@ export function builtinComponentMap(): ReadonlyMap<string, ParsedComponent> {
   return cachedBuiltins
 }
 
+type ResolveComponentOptions = {
+  grants?: readonly ComponentGrant[]
+  gitShareState?: FactoryGitVisibility["overall"]
+  usedBy?: readonly string[]
+}
+
+function resolveBuiltinComponent(
+  ref: ComponentRef,
+  usedBy: readonly string[] | undefined,
+): ParsedComponent | null {
+  const found = builtinComponentMap().get(ref)
+  if (!found) return null
+  return usedBy ? { ...found, descriptor: { ...found.descriptor, usedBy } } : found
+}
+
+async function resolveLocalComponent(
+  ctx: Ctx,
+  checkoutRoot: string,
+  scope: ComponentScope,
+  ref: ComponentRef,
+  options: ResolveComponentOptions,
+): Promise<ParsedComponent | null> {
+  const name = ref.slice("local/".length)
+  if (!COMPONENT_NAME.test(name)) return null
+  const relDir = `${COMPONENTS_REPO_DIR}/${name}`
+  const tree = await readRepoFolder(ctx, checkoutRoot, relDir)
+  const empty = Object.keys(tree.files).length === 0
+  if (empty && tree.symlinks.length === 0) return null
+  const grants =
+    options.grants ?? (await readLocalFactoryState(ctx, scope.projectId, scope.checkoutId)).grants
+  const preliminary = validateComponentTree({
+    ref,
+    origin: "local",
+    folderName: name,
+    relDir,
+    rawFiles: tree.files,
+    gitShareState: options.gitShareState ?? "unknown",
+    usedBy: options.usedBy ?? [],
+  })
+  const trust = evaluateComponentTrust(
+    "local",
+    ref,
+    preliminary.descriptor.digest,
+    preliminary.descriptor.capabilities,
+    grants,
+  )
+  // A folder that is a link has nothing else to say: none of its files were read.
+  const diagnostics = [
+    ...tree.symlinks.map(linkProblem),
+    ...(empty ? [] : preliminary.descriptor.diagnostics),
+  ]
+  return {
+    ...preliminary,
+    descriptor: {
+      ...preliminary.descriptor,
+      trust,
+      valid: !diagnostics.some((d) => d.severity === "error"),
+      diagnostics,
+    },
+  }
+}
+
 /** Resolves a built-in (`ql/*`) or repo-local (`local/*`) component by reference. */
 export async function resolveComponent(
   ctx: Ctx,
   checkoutRoot: string,
   scope: ComponentScope,
   ref: ComponentRef,
-  options?: {
-    grants?: readonly ComponentGrant[]
-    gitShareState?: FactoryGitVisibility["overall"]
-    usedBy?: readonly string[]
-  },
+  options: ResolveComponentOptions = {},
 ): Promise<ParsedComponent | null> {
-  if (ref.startsWith("ql/")) {
-    const found = builtinComponentMap().get(ref)
-    if (!found) return null
-    if (options?.usedBy) {
-      return {
-        ...found,
-        descriptor: { ...found.descriptor, usedBy: options.usedBy },
-      }
-    }
-    return found
-  }
-
+  if (ref.startsWith("ql/")) return resolveBuiltinComponent(ref, options.usedBy)
   if (ref.startsWith("local/")) {
-    const name = ref.slice("local/".length)
-    if (!/^[a-z][a-z0-9-]{0,31}$/.test(name)) return null
-    const relDir = `${COMPONENTS_REPO_DIR}/${name}`
-    const tree = await readRepoFolder(ctx, checkoutRoot, relDir)
-    const empty = Object.keys(tree.files).length === 0
-    if (empty && tree.symlinks.length === 0) return null
-    const grants =
-      options?.grants ??
-      (await readLocalFactoryState(ctx, scope.projectId, scope.checkoutId)).grants
-    const preliminary = validateComponentTree({
-      ref,
-      origin: "local",
-      folderName: name,
-      relDir,
-      rawFiles: tree.files,
-      gitShareState: options?.gitShareState ?? "unknown",
-      usedBy: options?.usedBy ?? [],
-    })
-    const trust = evaluateComponentTrust(
-      "local",
-      ref,
-      preliminary.descriptor.digest,
-      preliminary.descriptor.capabilities,
-      grants,
-    )
-    // A folder that is a link has nothing else to say: none of its files were read.
-    const diagnostics = [
-      ...tree.symlinks.map(linkProblem),
-      ...(empty ? [] : preliminary.descriptor.diagnostics),
-    ]
-    return {
-      ...preliminary,
-      descriptor: {
-        ...preliminary.descriptor,
-        trust,
-        valid: !diagnostics.some((d) => d.severity === "error"),
-        diagnostics,
-      },
-    }
+    return resolveLocalComponent(ctx, checkoutRoot, scope, ref, options)
   }
-
   return null
 }
 
@@ -210,7 +220,7 @@ export async function repoFolderNames(
         (kind === "other" && linkInside(checkoutRoot, `${relDir}/${name}`) !== null),
     )
     .map(({ name }) => name)
-    .sort(compare)
+    .sort(byCode)
 }
 
 /** Lists all built-in `ql/*` + repo-local `.qualitylayer/components/*` components. */
@@ -226,7 +236,7 @@ export async function listComponentsForCheckout(
   )
 
   for (const name of await repoFolderNames(ctx, checkoutRoot, COMPONENTS_REPO_DIR)) {
-    if (/^[a-z][a-z0-9-]{0,31}$/.test(name)) {
+    if (COMPONENT_NAME.test(name)) {
       const ref: ComponentRef = `local/${name}`
       const relDir = `${COMPONENTS_REPO_DIR}/${name}`
       const parsed = await resolveComponent(ctx, checkoutRoot, scope, ref, {
@@ -237,7 +247,7 @@ export async function listComponentsForCheckout(
     }
   }
 
-  return descriptors.sort((a, b) => compare(a.ref, b.ref))
+  return descriptors.sort((a, b) => byCode(a.ref, b.ref))
 }
 
 /** Validates an in-memory `ComponentDraftPayload` without touching disk. */
@@ -245,7 +255,7 @@ export async function validateComponentDraftFiles(
   draft: ComponentDraftPayload,
 ): Promise<{ valid: boolean; diagnostics: FactoryDiagnostic[]; descriptor?: ComponentDescriptor }> {
   const diagnostics: FactoryDiagnostic[] = []
-  if (!/^[a-z][a-z0-9-]{0,31}$/.test(draft.name)) {
+  if (!COMPONENT_NAME.test(draft.name)) {
     diagnostics.push({
       severity: "error",
       code: "ql.component.name",

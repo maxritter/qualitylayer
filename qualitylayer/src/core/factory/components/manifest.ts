@@ -1,165 +1,34 @@
 // Component manifest loader & strict validator (QL Component Protocol v1.0.0).
-// Validates component.yaml, data.schema.json (<= 64 KiB, no remote $ref), example.json,
-// example-result.json, stage.yaml, RenderNode pointers, and Tier 2 view.html safety.
-import {
-  type CatalogKind,
-  COMPONENT_BRIDGE_LIMITS,
-  type ComponentCapability,
-  type ComponentDataSource,
-  type ComponentDescriptor,
-  type ComponentIntentName,
-  type ComponentOrigin,
-  type ComponentRef,
-  type ComponentRenderSpec,
-  type ComponentResultFormat,
-  type ComponentTrustState,
-  type FactoryDiagnostic,
-  type FactoryGitVisibility,
-  type FactoryParameterChoice,
-  type FactoryParameterDef,
-  type FindingSeverity,
-  type RenderNode,
-  type ReviewFindingClass,
-  type Tier1Primitive,
+// Reads component.yaml with its sidecar files (sidecar-files.ts), its command (command-body.ts),
+// and its RenderNode tree or Tier 2 view (render-spec.ts).
+import type {
+  CatalogKind,
+  ComponentCapability,
+  ComponentDataSource,
+  ComponentDescriptor,
+  ComponentOrigin,
+  ComponentRef,
+  ComponentRenderSpec,
+  ComponentTrustState,
+  FactoryDiagnostic,
+  FactoryGitVisibility,
 } from "../../../factory-contracts.ts"
-import { resolveJsonPointer } from "../component-render.ts"
-import { validateAgainstCustomDataSchema, validateQlDef, validateQlSchemaFile } from "../schemas.ts"
-import { parseYamlCst, yamlPositionAt } from "../yaml-cst.ts"
-import { computeRecordTreeDigest, type RawTreeFile, sha256Text } from "./digest.ts"
+import { fieldsOfType, isRecord, recordOrEmpty, stringOr } from "../plain-record.ts"
+import { validateQlSchemaFile } from "../schemas.ts"
+import { parseYamlCst } from "../yaml-cst.ts"
+import {
+  commandReferenceProblems,
+  type ParsedComponentCommand,
+  parseManifestCommand,
+} from "./command-body.ts"
+import { computeRecordTreeDigest, type RawTreeFile } from "./digest.ts"
+import { fileProblem, type ManifestSource, manifestProblem } from "./manifest-source.ts"
+import { parseParameterDefs } from "./parameters.ts"
+import { parseComponentRender } from "./render-spec.ts"
+import { checkExampleResult, checkRequiredFiles, readDataSidecars } from "./sidecar-files.ts"
 
-const MAX_DATA_SCHEMA_BYTES = 64 * 1024
-const REMOTE_REF_PATTERN = /^(?:https?|file):/i
-const EXTERNAL_VIEW_URL =
-  /<(?:script|iframe|embed|object)\b[^>]*\bsrc\s*=\s*["']?https?:|<link\b[^>]*\bhref\s*=\s*["']?https?:|@import\s+(?:url\s*\(\s*)?["']?https?:/i
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-}
-
-function hasRemoteSchemaRef(value: unknown): boolean {
-  if (Array.isArray(value)) return value.some(hasRemoteSchemaRef)
-  if (!isRecord(value)) return false
-  for (const [key, inner] of Object.entries(value)) {
-    if ((key === "$ref" || key === "$dynamicRef") && typeof inner === "string") {
-      if (REMOTE_REF_PATTERN.test(inner.trim())) return true
-    } else if (hasRemoteSchemaRef(inner)) {
-      return true
-    }
-  }
-  return false
-}
-
-export function collectPrimitives(
-  tree: readonly RenderNode[],
-  out = new Set<Tier1Primitive>(),
-): Tier1Primitive[] {
-  for (const node of tree) {
-    out.add(node.as)
-    if (node.as === "fold") collectPrimitives(node.children, out)
-    else if (node.as === "tabs") {
-      for (const tab of node.tabs) collectPrimitives(tab.children, out)
-    }
-  }
-  return [...out]
-}
-
-function checkRenderPointers(
-  tree: readonly RenderNode[],
-  example: unknown,
-  file: string,
-  diagnostics: FactoryDiagnostic[],
-): void {
-  for (const node of tree) {
-    if ("from" in node && typeof node.from === "string") {
-      if (!resolveJsonPointer(example, node.from).found) {
-        diagnostics.push({
-          severity: "error",
-          code: "ql.component.pointer-missing",
-          message: `Render pointer "${node.from}" does not resolve in example.json`,
-          file,
-        })
-      }
-    }
-    if (node.as === "fold") checkRenderPointers(node.children, example, file, diagnostics)
-    else if (node.as === "tabs") {
-      for (const tab of node.tabs) checkRenderPointers(tab.children, example, file, diagnostics)
-    }
-  }
-}
-
-export function parseParameterDefs(
-  rawParams: unknown,
-): Readonly<Record<string, FactoryParameterDef>> {
-  if (!isRecord(rawParams)) return {}
-  const result: Record<string, FactoryParameterDef> = {}
-  for (const [id, raw] of Object.entries(rawParams)) {
-    if (!isRecord(raw) || typeof raw.type !== "string") continue
-    const common = {
-      id,
-      ...(typeof raw.label === "string" ? { label: raw.label } : {}),
-      ...(typeof raw.description === "string" ? { description: raw.description } : {}),
-      scope: (raw.scope === "preset" ? "preset" : "task") as "task" | "preset",
-      locked: raw.locked === true,
-      advanced: raw.advanced === true,
-      ...(typeof raw.stage === "string" ? { stage: raw.stage } : {}),
-      ...(typeof raw.group === "string" ? { group: raw.group } : {}),
-      ...(Array.isArray(raw.supersededBy) ? { supersededBy: raw.supersededBy.map(String) } : {}),
-    }
-    if (raw.type === "enum" && Array.isArray(raw.choices)) {
-      // A choice that is neither a string nor an object is left to the schema's diagnostic.
-      const choices: FactoryParameterChoice[] = raw.choices.flatMap((c) =>
-        typeof c === "string"
-          ? [{ value: c }]
-          : isRecord(c)
-            ? [
-                {
-                  value: String(c.value ?? ""),
-                  ...(typeof c.label === "string" ? { label: c.label } : {}),
-                  ...(typeof c.icon === "string" ? { icon: c.icon } : {}),
-                  ...(typeof c.description === "string" ? { description: c.description } : {}),
-                },
-              ]
-            : [],
-      )
-      result[id] = { ...common, type: "enum", choices, default: String(raw.default ?? "") }
-    } else if (raw.type === "boolean") {
-      result[id] = { ...common, type: "boolean", default: Boolean(raw.default) }
-    } else if (raw.type === "number") {
-      result[id] = {
-        ...common,
-        type: "number",
-        default: Number(raw.default ?? 0),
-        ...(typeof raw.min === "number" ? { min: raw.min } : {}),
-        ...(typeof raw.max === "number" ? { max: raw.max } : {}),
-        ...(typeof raw.step === "number" ? { step: raw.step } : {}),
-      }
-    } else if (raw.type === "string") {
-      result[id] = {
-        ...common,
-        type: "string",
-        default: String(raw.default ?? ""),
-        ...(typeof raw.maxLength === "number" ? { maxLength: raw.maxLength } : {}),
-        ...(typeof raw.pattern === "string" ? { pattern: raw.pattern } : {}),
-      }
-    }
-  }
-  return result
-}
-
-export type ParsedComponentCommand = {
-  run: string
-  cwd: string
-  timeoutSeconds: number
-  whenChanged?: readonly string[]
-  since?: string
-  localTools?: readonly string[]
-  env?: readonly string[]
-  onSlice: boolean
-  resultFormat: ComponentResultFormat
-  resultFrom: "stdout" | "file"
-  defaultClassification: ReviewFindingClass
-  failOn: FindingSeverity
-}
+export { type ParsedComponentCommand, parseDurationSeconds } from "./command-body.ts"
+export { parseParameterDefs } from "./parameters.ts"
 
 export type ParsedComponent = {
   descriptor: ComponentDescriptor
@@ -177,38 +46,7 @@ export type ParsedComponent = {
   rawFiles: Record<string, RawTreeFile>
 }
 
-export function parseDurationSeconds(value: unknown, fallback = 120): number {
-  if (typeof value !== "string") return fallback
-  const match = /^([1-9][0-9]{0,3})(s|m|h)$/.exec(value.trim())
-  if (!match?.[1] || !match[2]) return fallback
-  const n = Number(match[1])
-  if (match[2] === "s") return n
-  if (match[2] === "m") return n * 60
-  return n * 3600
-}
-
-function parseCommandBody(raw: unknown): ParsedComponentCommand | null {
-  if (!isRecord(raw) || typeof raw.run !== "string") return null
-  const result = isRecord(raw.result) ? raw.result : {}
-  const when = isRecord(raw.when) && Array.isArray(raw.when.changed) ? raw.when.changed : undefined
-  return {
-    run: raw.run,
-    cwd: typeof raw.cwd === "string" ? raw.cwd : ".",
-    timeoutSeconds: parseDurationSeconds(raw.timeout, raw.onSlice === true ? 30 : 120),
-    ...(when ? { whenChanged: when.map(String) } : {}),
-    ...(typeof raw.since === "string" ? { since: raw.since } : {}),
-    ...(Array.isArray(raw.localTools) ? { localTools: raw.localTools.map(String) } : {}),
-    ...(Array.isArray(raw.env) ? { env: raw.env.map(String) } : {}),
-    onSlice: raw.onSlice === true,
-    resultFormat: (result.format as ComponentResultFormat) ?? "ql-check-result/v1",
-    resultFrom: result.from === "file" ? "file" : "stdout",
-    defaultClassification:
-      result.defaultClassification === "unambiguous" ? "unambiguous" : "ambiguous",
-    failOn: (result.failOn as FindingSeverity) ?? "high",
-  }
-}
-
-export function validateComponentTree(input: {
+type ComponentTreeInput = {
   ref: ComponentRef
   origin: ComponentOrigin
   folderName: string
@@ -217,389 +55,158 @@ export function validateComponentTree(input: {
   trust?: ComponentTrustState
   gitShareState?: FactoryGitVisibility["overall"]
   usedBy?: readonly string[]
-}): ParsedComponent {
-  const diagnostics: FactoryDiagnostic[] = []
-  const digest = computeRecordTreeDigest(input.rawFiles)
-  const manifestFile = input.rawFiles["component.yaml"]
+}
 
-  if (!manifestFile) {
-    diagnostics.push({
-      severity: "error",
-      code: "ql.component.manifest-missing",
-      message: "Missing component.yaml manifest",
-      file: "component.yaml",
-    })
-    return {
-      descriptor: {
-        ref: input.ref,
-        origin: input.origin,
-        kind: "plan-block",
-        name: input.folderName,
-        version: "0.0.0",
-        title: input.folderName,
-        license: "UNLICENSED",
-        relDir: input.relDir,
-        digest,
-        capabilities: [],
-        trust: input.trust ?? (input.origin === "builtin" ? "builtin" : "unresolved"),
-        params: {},
-        usedBy: input.usedBy ?? [],
-        gitShareState: input.gitShareState ?? "unknown",
-        valid: false,
-        diagnostics,
-      },
-      renderSpec: null,
-      command: null,
-      example: null,
-      dataSchema: null,
-      rawFiles: input.rawFiles,
-    }
+function componentWithoutManifest(input: ComponentTreeInput, digest: string): ParsedComponent {
+  return {
+    descriptor: {
+      ref: input.ref,
+      origin: input.origin,
+      kind: "plan-block",
+      name: input.folderName,
+      version: "0.0.0",
+      title: input.folderName,
+      license: "UNLICENSED",
+      relDir: input.relDir,
+      digest,
+      capabilities: [],
+      trust: input.trust ?? (input.origin === "builtin" ? "builtin" : "unresolved"),
+      params: {},
+      usedBy: input.usedBy ?? [],
+      gitShareState: input.gitShareState ?? "unknown",
+      valid: false,
+      diagnostics: [
+        fileProblem(
+          "component.yaml",
+          "ql.component.manifest-missing",
+          "Missing component.yaml manifest",
+        ),
+      ],
+    },
+    renderSpec: null,
+    command: null,
+    example: null,
+    dataSchema: null,
+    rawFiles: input.rawFiles,
   }
+}
 
-  const parsedYaml = parseYamlCst(manifestFile.content, "component.yaml", diagnostics)
-  const manifest = isRecord(parsedYaml.value) ? parsedYaml.value : {}
-
+function readManifest(content: string, rawFiles: ComponentTreeInput["rawFiles"]): ManifestSource {
+  const diagnostics: FactoryDiagnostic[] = []
+  const parsedYaml = parseYamlCst(content, "component.yaml", diagnostics)
+  const manifest = recordOrEmpty(parsedYaml.value)
   if (parsedYaml.value !== null) {
     validateQlSchemaFile("component.schema.json", manifest, "component.yaml", diagnostics, {
       parsed: parsedYaml,
       basePath: [],
     })
   }
+  return { manifest, parsedYaml, rawFiles, diagnostics }
+}
 
+function checkIdentity(source: ManifestSource, input: ComponentTreeInput): void {
+  const { manifest, diagnostics } = source
   if (typeof manifest.name === "string" && manifest.name !== input.folderName) {
-    const pos = yamlPositionAt(parsedYaml, ["name"])
-    diagnostics.push({
-      severity: "error",
-      code: "ql.component.name-mismatch",
-      message: `Manifest name "${manifest.name}" must match folder name "${input.folderName}"`,
-      file: "component.yaml",
-      ...(pos?.line !== undefined ? { line: pos.line } : {}),
-      ...(pos?.column !== undefined ? { column: pos.column } : {}),
-      hint: `Set \`name: ${input.folderName}\` in component.yaml or rename the component folder to "${manifest.name}".`,
-    })
+    diagnostics.push(
+      manifestProblem(source, {
+        at: ["name"],
+        code: "ql.component.name-mismatch",
+        message: `Manifest name "${manifest.name}" must match folder name "${input.folderName}"`,
+        hint: `Set \`name: ${input.folderName}\` in component.yaml or rename the component folder to "${manifest.name}".`,
+      }),
+    )
   }
 
   // Non-builtin components may not declare internal native `engine` bindings.
   if (input.origin !== "builtin" && typeof manifest.engine === "string") {
-    const pos = yamlPositionAt(parsedYaml, ["engine"])
-    diagnostics.push({
-      severity: "error",
-      code: "ql.component.engine-builtin-only",
-      message: "Only built-in ql/* components may declare native engine bindings",
-      file: "component.yaml",
-      ...(pos?.line !== undefined ? { line: pos.line } : {}),
-      ...(pos?.column !== undefined ? { column: pos.column } : {}),
-      hint: "Remove `engine:` and provide a command or prompt-based implementation instead.",
-    })
+    diagnostics.push(
+      manifestProblem(source, {
+        at: ["engine"],
+        code: "ql.component.engine-builtin-only",
+        message: "Only built-in ql/* components may declare native engine bindings",
+        hint: "Remove `engine:` and provide a command or prompt-based implementation instead.",
+      }),
+    )
   }
+}
 
-  // Validate data.schema.json + example.json sidecars.
-  let dataSchema: unknown | null = null
-  let example: unknown | null = null
-  const schemaFile = input.rawFiles["data.schema.json"]
-  const exampleFile = input.rawFiles["example.json"]
-  if (schemaFile) {
-    if (Buffer.byteLength(schemaFile.content, "utf8") > MAX_DATA_SCHEMA_BYTES) {
-      diagnostics.push({
-        severity: "error",
-        code: "ql.component.schema-too-large",
-        message: `data.schema.json exceeds ${MAX_DATA_SCHEMA_BYTES} byte limit`,
-        file: "data.schema.json",
-      })
-    } else {
-      try {
-        const parsedSchema: unknown = JSON.parse(schemaFile.content)
-        if (hasRemoteSchemaRef(parsedSchema)) {
-          diagnostics.push({
-            severity: "error",
-            code: "ql.component.remote-ref",
-            message: "Remote $ref (http/https/file) is forbidden in data.schema.json",
-            file: "data.schema.json",
-          })
-        } else {
-          dataSchema = parsedSchema
-        }
-      } catch (cause) {
-        diagnostics.push({
-          severity: "error",
-          code: "ql.component.schema-json",
-          message: `Invalid JSON in data.schema.json: ${cause instanceof Error ? cause.message : String(cause)}`,
-          file: "data.schema.json",
-        })
-      }
-    }
-    if (!exampleFile) {
-      diagnostics.push({
-        severity: "error",
-        code: "ql.component.example-missing",
-        message: "example.json is required whenever data.schema.json is present",
-        file: "example.json",
-      })
-    }
+const PROMPT_FILES = ["prompt.md", "brief.md", "SKILL.md"]
+
+function capabilitiesOf(
+  rawFiles: ComponentTreeInput["rawFiles"],
+  renderSpec: ComponentRenderSpec | null,
+  command: ParsedComponentCommand | null,
+): ComponentCapability[] {
+  const capabilities: ComponentCapability[] = []
+  if (renderSpec?.tier === 2) capabilities.push("view")
+  if (command !== null) capabilities.push("commands")
+  if (PROMPT_FILES.some((file) => rawFiles[file])) capabilities.push("prompt")
+  return capabilities
+}
+
+function defaultTrust(
+  origin: ComponentOrigin,
+  capabilities: readonly ComponentCapability[],
+): ComponentTrustState {
+  if (origin === "builtin") return "builtin"
+  const runsCode = capabilities.includes("commands") || capabilities.includes("view")
+  return runsCode ? "needs-consent" : "allowed"
+}
+
+function parsePlanBlock(raw: unknown): Pick<ParsedComponent, "planBlock"> {
+  if (!isRecord(raw)) return {}
+  return {
+    planBlock: {
+      ...fieldsOfType(raw, "string", ["after", "before", "hint"]),
+      ...(Array.isArray(raw.taskTypes)
+        ? { taskTypes: raw.taskTypes as ("feature" | "bugfix")[] }
+        : {}),
+    },
   }
-  if (exampleFile) {
-    try {
-      example = JSON.parse(exampleFile.content)
-    } catch (cause) {
-      diagnostics.push({
-        severity: "error",
-        code: "ql.component.example-json",
-        message: `Invalid JSON in example.json: ${cause instanceof Error ? cause.message : String(cause)}`,
-        file: "example.json",
-      })
-    }
-    if (dataSchema !== null && example !== null) {
-      validateAgainstCustomDataSchema(dataSchema, example, "example.json", diagnostics)
-    }
-  }
+}
 
-  // Validate example-result.json if present.
-  const exampleResultFile = input.rawFiles["example-result.json"]
-  if (exampleResultFile) {
-    try {
-      const parsedRes: unknown = JSON.parse(exampleResultFile.content)
-      validateQlSchemaFile(
-        "check-result.schema.json",
-        parsedRes,
-        "example-result.json",
-        diagnostics,
-      )
-    } catch (cause) {
-      diagnostics.push({
-        severity: "error",
-        code: "ql.component.example-result-json",
-        message: `Invalid JSON in example-result.json: ${cause instanceof Error ? cause.message : String(cause)}`,
-        file: "example-result.json",
-      })
-    }
-  }
+export function validateComponentTree(input: ComponentTreeInput): ParsedComponent {
+  const digest = computeRecordTreeDigest(input.rawFiles)
+  const manifestFile = input.rawFiles["component.yaml"]
+  if (!manifestFile) return componentWithoutManifest(input, digest)
 
-  // Validate stage.yaml when kind === "stage".
-  const kind = (typeof manifest.kind === "string" ? manifest.kind : "plan-block") as CatalogKind
-  if (kind === "stage") {
-    const stageFile = input.rawFiles["stage.yaml"]
-    if (!stageFile) {
-      diagnostics.push({
-        severity: "error",
-        code: "ql.component.stage-missing",
-        message: "Stage component requires stage.yaml",
-        file: "stage.yaml",
-      })
-    } else {
-      const parsedStage = parseYamlCst(stageFile.content, "stage.yaml", diagnostics)
-      if (isRecord(parsedStage.value) && isRecord(parsedStage.value["x-qualitylayer"])) {
-        validateQlDef(
-          "stage",
-          parsedStage.value["x-qualitylayer"],
-          "stage.yaml#/x-qualitylayer",
-          diagnostics,
-          { parsed: parsedStage, basePath: ["x-qualitylayer"] },
-        )
-      }
-    }
-    if (!input.rawFiles["prompt.md"]) {
-      diagnostics.push({
-        severity: "error",
-        code: "ql.component.prompt-missing",
-        message: "Stage component requires prompt.md",
-        file: "prompt.md",
-      })
-    }
-  }
-  if (kind === "skill" && !input.rawFiles["SKILL.md"]) {
-    diagnostics.push({
-      severity: "error",
-      code: "ql.component.skill-missing",
-      message: "Skill component requires SKILL.md",
-      file: "SKILL.md",
-    })
-  }
+  const source = readManifest(manifestFile.content, input.rawFiles)
+  const { manifest, diagnostics } = source
+  const kind = stringOr(manifest.kind, "plan-block") as CatalogKind
+  checkIdentity(source, input)
+  const { dataSchema, example } = readDataSidecars(source)
+  checkExampleResult(source)
+  checkRequiredFiles(source, kind)
+  const render = parseComponentRender(source, example)
+  const command = parseManifestCommand(manifest)
+  if (command !== null) diagnostics.push(...commandReferenceProblems(source, command))
 
-  // Build renderSpec and validate Tier 1/2 rules.
-  let renderSpec: ComponentRenderSpec | null = null
-  let renderSummary: ComponentDescriptor["render"]
-  const capabilities = new Set<ComponentCapability>()
-
-  if (isRecord(manifest.render)) {
-    if (manifest.render.tier === 1 && Array.isArray(manifest.render.tree)) {
-      const tree = manifest.render.tree as RenderNode[]
-      renderSpec = { tier: 1, tree }
-      renderSummary = {
-        tier: 1,
-        primitives: collectPrimitives(tree),
-        intents: [],
-      }
-      if (example !== null) checkRenderPointers(tree, example, "component.yaml", diagnostics)
-    } else if (manifest.render.tier === 2 && Array.isArray(manifest.render.fallback)) {
-      const fallback = manifest.render.fallback as RenderNode[]
-      const viewFile = input.rawFiles["view.html"]
-      capabilities.add("view")
-      if (!viewFile) {
-        diagnostics.push({
-          severity: "error",
-          code: "ql.component.view-missing",
-          message: "Tier 2 component requires view.html",
-          file: "view.html",
-        })
-      } else {
-        if (Buffer.byteLength(viewFile.content, "utf8") > COMPONENT_BRIDGE_LIMITS.viewBytes) {
-          diagnostics.push({
-            severity: "error",
-            code: "ql.component.view-too-large",
-            message: `view.html exceeds ${COMPONENT_BRIDGE_LIMITS.viewBytes} byte limit`,
-            file: "view.html",
-          })
-        }
-        if (EXTERNAL_VIEW_URL.test(viewFile.content)) {
-          diagnostics.push({
-            severity: "error",
-            code: "ql.component.view-external-url",
-            message: "view.html must be self-contained with zero external http/https resource URLs",
-            file: "view.html",
-          })
-        }
-      }
-      const height = isRecord(manifest.render.height) ? manifest.render.height : {}
-      const initial = typeof height.initial === "number" ? height.initial : 280
-      const max = typeof height.max === "number" ? height.max : 2400
-      if (max < initial) {
-        const pos = yamlPositionAt(parsedYaml, ["render", "height", "max"])
-        diagnostics.push({
-          severity: "error",
-          code: "ql.component.view-height",
-          message: "render.height.max must be greater than or equal to render.height.initial",
-          file: "component.yaml",
-          ...(pos?.line !== undefined ? { line: pos.line } : {}),
-          ...(pos?.column !== undefined ? { column: pos.column } : {}),
-          hint: `Increase render.height.max to at least ${initial}.`,
-        })
-      }
-      const intents = Array.isArray(manifest.render.intents)
-        ? (manifest.render.intents as ComponentIntentName[])
-        : []
-      renderSpec = {
-        tier: 2,
-        fallback,
-        height: { initial, max },
-        intents,
-        viewDigest: viewFile ? sha256Text(viewFile.content) : "",
-      }
-      renderSummary = {
-        tier: 2,
-        primitives: collectPrimitives(fallback),
-        intents,
-      }
-      if (example !== null) checkRenderPointers(fallback, example, "component.yaml", diagnostics)
-    }
-  }
-
-  // Command & capabilities extraction.
-  const reviewObj = isRecord(manifest.review) ? manifest.review : null
-  const command =
-    parseCommandBody(manifest.check) ??
-    (reviewObj?.mode === "command" ? parseCommandBody(reviewObj.command) : null)
-
-  if (command !== null) {
-    capabilities.add("commands")
-    // Validate {param:<id>} references in command.run against declared params.
-    const declaredParams = parseParameterDefs(manifest.params)
-    for (const match of command.run.matchAll(/\{param:([a-z][A-Za-z0-9]{0,39})\}/g)) {
-      const paramId = match[1]
-      if (paramId && !Object.hasOwn(declaredParams, paramId)) {
-        const pos = yamlPositionAt(
-          parsedYaml,
-          isRecord(manifest.check) ? ["check", "run"] : ["review", "command", "run"],
-        )
-        diagnostics.push({
-          severity: "error",
-          code: "ql.component.param-ref",
-          message: `Command references undeclared parameter "{param:${paramId}}"`,
-          file: "component.yaml",
-          ...(pos?.line !== undefined ? { line: pos.line } : {}),
-          ...(pos?.column !== undefined ? { column: pos.column } : {}),
-          hint: `Declare "${paramId}" under \`params:\` in component.yaml or remove \`{param:${paramId}}\`.`,
-        })
-      }
-    }
-    const namedTools = [...command.run.matchAll(/\{tool:([a-z][a-z0-9-]*)\}/g)]
-      .map((m) => m[1])
-      .filter((t): t is string => t !== undefined)
-    const declaredTools = command.localTools ?? []
-    if (
-      namedTools.some((t) => !declaredTools.includes(t)) ||
-      declaredTools.some((t) => !namedTools.includes(t))
-    ) {
-      const pos = yamlPositionAt(
-        parsedYaml,
-        isRecord(manifest.check) ? ["check", "run"] : ["review", "command", "run"],
-      )
-      diagnostics.push({
-        severity: "error",
-        code: "ql.local-tools",
-        message: "localTools and {tool:<name>} placeholders in run must match",
-        file: "component.yaml",
-        ...(pos?.line !== undefined ? { line: pos.line } : {}),
-        ...(pos?.column !== undefined ? { column: pos.column } : {}),
-        hint: "List every `{tool:<name>}` referenced in `run` inside `localTools: [...]` (and vice versa).",
-      })
-    }
-  }
-
-  if (input.rawFiles["prompt.md"] || input.rawFiles["brief.md"] || input.rawFiles["SKILL.md"]) {
-    capabilities.add("prompt")
-  }
-
-  const dataSource =
-    isRecord(manifest.data) && typeof manifest.data.source === "string"
-      ? (manifest.data.source as ComponentDataSource)
-      : undefined
-
-  const planBlockRaw = isRecord(manifest.planBlock) ? manifest.planBlock : null
-  const planBlock = planBlockRaw
-    ? {
-        ...(typeof planBlockRaw.after === "string" ? { after: planBlockRaw.after } : {}),
-        ...(typeof planBlockRaw.before === "string" ? { before: planBlockRaw.before } : {}),
-        ...(typeof planBlockRaw.hint === "string" ? { hint: planBlockRaw.hint } : {}),
-        ...(Array.isArray(planBlockRaw.taskTypes)
-          ? { taskTypes: planBlockRaw.taskTypes as ("feature" | "bugfix")[] }
-          : {}),
-      }
-    : undefined
-
-  const hasErrors = diagnostics.some((d) => d.severity === "error")
-  const defaultTrust: ComponentTrustState =
-    input.origin === "builtin"
-      ? "builtin"
-      : capabilities.has("commands") || capabilities.has("view")
-        ? "needs-consent"
-        : "allowed"
+  const renderSpec = render?.spec ?? null
+  const capabilities = capabilitiesOf(input.rawFiles, renderSpec, command)
+  const dataSource = recordOrEmpty(manifest.data).source
+  const name = stringOr(manifest.name, input.folderName)
 
   const descriptor: ComponentDescriptor = {
     ref: input.ref,
     origin: input.origin,
     kind,
-    name: typeof manifest.name === "string" ? manifest.name : input.folderName,
-    version: typeof manifest.version === "string" ? manifest.version : "0.0.0",
-    title:
-      typeof manifest.title === "string"
-        ? manifest.title
-        : typeof manifest.name === "string"
-          ? manifest.name
-          : input.folderName,
-    ...(typeof manifest.description === "string" ? { description: manifest.description } : {}),
-    ...(typeof manifest.icon === "string" ? { icon: manifest.icon } : {}),
-    ...(typeof manifest.preview === "string" ? { preview: manifest.preview } : {}),
-    license: typeof manifest.license === "string" ? manifest.license : "UNLICENSED",
+    name,
+    version: stringOr(manifest.version, "0.0.0"),
+    title: stringOr(manifest.title, name),
+    ...fieldsOfType(manifest, "string", ["description", "icon", "preview"]),
+    license: stringOr(manifest.license, "UNLICENSED"),
     relDir: input.relDir,
     digest,
-    capabilities: [...capabilities],
-    trust: input.trust ?? defaultTrust,
-    ...(renderSummary ? { render: renderSummary } : {}),
-    ...(dataSource ? { dataSource } : {}),
+    capabilities,
+    trust: input.trust ?? defaultTrust(input.origin, capabilities),
+    ...(render ? { render: render.summary } : {}),
+    ...(typeof dataSource === "string" && dataSource !== ""
+      ? { dataSource: dataSource as ComponentDataSource }
+      : {}),
     params: parseParameterDefs(manifest.params),
     usedBy: input.usedBy ?? [],
     gitShareState: input.gitShareState ?? (input.origin === "builtin" ? "committed" : "unknown"),
-    valid: !hasErrors,
+    valid: !diagnostics.some((d) => d.severity === "error"),
     diagnostics,
   }
 
@@ -609,7 +216,7 @@ export function validateComponentTree(input: {
     command,
     example,
     dataSchema,
-    ...(planBlock ? { planBlock } : {}),
+    ...parsePlanBlock(manifest.planBlock),
     ...(typeof manifest.engine === "string" ? { engineId: manifest.engine } : {}),
     rawFiles: input.rawFiles,
   }

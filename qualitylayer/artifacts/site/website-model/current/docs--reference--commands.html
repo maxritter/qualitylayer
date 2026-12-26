@@ -115,6 +115,10 @@
 <td>Read a document, or a page such as <code>page-plan</code>, as text</td>
 </tr>
 <tr>
+<td><code>plan share [--password | --password-stdin]</code> · <code>verify share [--password | --password-stdin]</code></td>
+<td>Make a link to the page of the Plan or the result. Only when you asked for it. <code>--password</code> makes a password up and prints it</td>
+</tr>
+<tr>
 <td><code>plan export --out &lt;folder&gt;</code></td>
 <td>Export the Plan with its agents&#39; file and pictures, and list any picture it could not make</td>
 </tr>
@@ -268,6 +272,14 @@
 <tr>
 <td><code>artifact delete &lt;name&gt; --page &lt;file.html&gt;</code></td>
 <td>Delete just one page. Use the same <code>--page</code> with <code>artifact history &lt;name&gt;</code> and <code>artifact restore &lt;name&gt; --revision &lt;id&gt; --if-match 0</code> to recover a missing page</td>
+</tr>
+<tr>
+<td><code>artifact share &lt;name&gt; [--project] [--password | --password-stdin] [--anyway]</code></td>
+<td>Make a link to an artifact, stored by ShipStatic for a few days. A link cannot be taken back. What looks like a key stops the command until you add <code>--anyway</code></td>
+</tr>
+<tr>
+<td><code>open-shared &lt;link | file.html&gt; [--project &lt;project or folder&gt;] [--as plan|page] [--new-version | --copy] [--password-stdin]</code></td>
+<td>Open what someone shared. A Plan starts a new task at Plan, not approved. Anything else becomes an artifact that Git does not see. Where you have a choice, it asks and writes nothing</td>
 </tr>
 <tr>
 <td><code>artifact comments &lt;name&gt; [--page &lt;page&gt;] resolve all</code></td>

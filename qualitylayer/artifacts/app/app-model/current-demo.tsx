@@ -55,7 +55,7 @@ function singleView(view: "appearance" | "board" | "product" | "canvas" | "facto
     ),
     view !== "home" || asked.get("home") === "busy" ? undefined : (homeDayFrom(`?${asked}`) ?? "quiet"),
   )
-  answer = demoAnswers("", demo.board, { base: fixtureBase, product: view !== "appearance" })
+  answer = demoAnswers("", demo.board, { base: fixtureBase, product: view !== "appearance", pages: demo.api })
   if (view !== "appearance") void refreshMakekitAvailability()
   const api = asNativeShell(tourExampleApi(demo.api))
   const theme = document.documentElement.dataset.theme
@@ -95,7 +95,7 @@ function taskView(page: HTMLElement) {
     moment,
     "plan-ready",
   )
-  answer = demoAnswers("", demo.board, { base: fixtureBase })
+  answer = demoAnswers("", demo.board, { base: fixtureBase, pages: demo.api })
   const theme = document.documentElement.dataset.theme
   const answers = withStopState(demo.api, own("with")) as typeof demo.api
   const api = asNativeShell(withDemoConfig(tourExampleApi(answers), `?theme=${theme ?? ""}`))
@@ -153,7 +153,7 @@ function workflow() {
       calmFrom(`?moment=${moment}`),
       moment,
     )
-    answer = demoAnswers("", demo.board, { base: fixtureBase })
+    answer = demoAnswers("", demo.board, { base: fixtureBase, pages: demo.api })
     const theme = document.documentElement.dataset.theme
     const api = asNativeShell(
       withDemoConfig(tourExampleApi(demo.api), `?theme=${theme ?? ""}`),

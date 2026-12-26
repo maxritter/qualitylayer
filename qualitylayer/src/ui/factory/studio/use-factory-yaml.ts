@@ -45,6 +45,7 @@ export function useFactoryYaml(
   useFactoryReset(activeRef, () => {
     reqRef.current += 1
     setText({ content: "", digest: null })
+    setLoading(false)
   })
 
   const load = useCallback(

@@ -605,6 +605,16 @@ describe("readCheckOutput: ql-check-result/v1, SARIF 2.1.0, exit-code & engine-o
     expect(readCheckOutput({ ...base, format: "sarif-2.1.0", output: evilSarif }).outcome).toBe(
       "unverified",
     )
+    for (const results of [{}, 7, "none", null]) {
+      const malformed = JSON.stringify({
+        version: "2.1.0",
+        runs: [{ tool: { driver: { name: "custom-linter" } }, results }],
+      })
+      expect(
+        readCheckOutput({ ...base, format: "sarif-2.1.0", output: malformed }),
+        `results: ${JSON.stringify(results)}`,
+      ).toMatchObject({ outcome: "unverified", findings: [] })
+    }
 
     // 8. legacy `line` field normalizes cleanly to canonical startLine/endLine
     const legacyLineRes = readCheckOutput({

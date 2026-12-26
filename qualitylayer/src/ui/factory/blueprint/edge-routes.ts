@@ -100,6 +100,7 @@ function spineEdges(
 /** Left-side amber dashed loop-back edges and right-side branch skips, each in a lane of its own. */
 function sideEdges({ spec, selectedStageId, box }: Drawing, sequence: readonly string[]) {
   const built: EdgeSvg[] = []
+  let selfLane = 0
   let leftLane = 0
   let rightLane = 0
   for (const { stageId, edge } of edgesInOrder(spec)) {
@@ -115,7 +116,7 @@ function sideEdges({ spec, selectedStageId, box }: Drawing, sequence: readonly s
       text: edgePillLabel(edge),
       active: touches(selectedStageId, stageId, edge.stage),
     }
-    if (steps === 0) built.push(selfLoop(side, leftLane))
+    if (steps === 0) built.push(selfLoop(side, selfLane++))
     if (steps < 0) built.push(loopBack(side, leftLane++))
     if (steps > 1) built.push(branchAhead(side, rightLane++))
   }

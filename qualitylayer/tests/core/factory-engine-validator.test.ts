@@ -112,6 +112,34 @@ describe("one mistake, one problem with its line", () => {
     expect(diagnostics[0]?.hint).toContain("prompt: { file: stages/implement.md }")
   })
 
+  test("an edge to nowhere, also in a factory without x-qualitylayer", async () => {
+    const yaml = [
+      "$schema: https://openfactory.sh/schemas/v1/factory.schema.json",
+      "name: Plain",
+      "blueprint:",
+      "  worker: lead",
+      "  start: { to: work }",
+      "  stages:",
+      "    work:",
+      "      worker: lead",
+      "      prompt: { text: Do it. }",
+      "      to:",
+      "        - { stage: nowhere }",
+      "",
+    ].join("\n")
+    const { diagnostics } = await validateFactoryFiles({
+      id: "plain",
+      builtIn: false,
+      relDir: ".qualitylayer/factories/plain",
+      rawFiles: { "factory.yaml": { content: yaml, sha256: sha256Text(yaml) } },
+    })
+    const target = diagnostics.find(({ code }) => code === "ofs.edge-target")
+    expect(target, JSON.stringify(diagnostics, null, 2)).toBeDefined()
+    expect(target?.line).toBeGreaterThan(9)
+    expect(target?.column).toBeGreaterThan(0)
+    expect(target?.hint).toContain("Point `start.to` / `stage.to` at an existing stage key")
+  })
+
   test("an unknown icon warns and does not block", async () => {
     const { line, result } = delivery((yaml) =>
       yaml.replace("icon: sparkles\n", "icon: sparkels\n"),

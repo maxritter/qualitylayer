@@ -90,11 +90,11 @@ function parseSarifOutput(input: ReadCheckOutputInput): SarifReading {
   if (preError !== null) return { rejected: `Rejected SARIF 2.1.0 output: ${preError}` }
 
   // Extract per-result levels before calling read-only parseSarif so severity mapping stays exact.
-  const { runs } = rawJson as { runs: Array<{ results?: Array<{ level?: unknown }> }> }
-  const severities: FindingSeverity[] = []
-  for (const run of runs) {
-    for (const res of run.results ?? []) severities.push(mapSarifSeverity(res?.level))
-  }
+  const { runs } = rawJson as { runs: Array<{ results?: unknown }> }
+  const severities = runs.flatMap(({ results }) =>
+    // Results that are no list have no severities; parseSarif rejects them below.
+    Array.isArray(results) ? results.map((result) => mapSarifSeverity(result?.level)) : [],
+  )
 
   const findings: QualityFinding[] = []
   try {

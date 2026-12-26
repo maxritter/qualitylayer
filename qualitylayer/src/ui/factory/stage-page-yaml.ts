@@ -1,26 +1,46 @@
-// Names a stage's page in factory.yaml, in the lines the author wrote.
+// Writes a stage's own settings (its page, its memory) in factory.yaml, in the lines the author wrote.
 import { escapeRegExp, indentOf, isBlankOrComment } from "./yaml-lines.ts"
 
-/**
- * Gives a stage its page: a `page:` line in its `x-qualitylayer`, comments and formatting kept. A
- * factory that extends another one names only what it changes, so its stage may not stand there yet.
- */
+/** Gives a stage its page: a `page:` line in its `x-qualitylayer`. */
 export function addStagePageInYaml(yaml: string, stageId: string, page: string): string {
+  return setStageKeyInYaml(yaml, stageId, { key: "page", value: page, what: "Name the page" })
+}
+
+/** A key of a stage's `x-qualitylayer`, and what the person does by hand where it cannot be written. */
+type StageKey = { key: string; value: string; what: string }
+
+/**
+ * Writes a key into a stage's `x-qualitylayer`, comments and formatting kept. A factory that extends
+ * another one names only what it changes, so its stage may not stand there yet.
+ */
+export function setStageKeyInYaml(
+  yaml: string,
+  stageId: string,
+  { key, value, what }: StageKey,
+): string {
   const lines = yaml.split("\n")
   const blueprint = lines.findIndex((line) => /^blueprint:\s*(?:#.*)?$/.test(line))
   const stages = blueprint === -1 ? -1 : findOrOpen(lines, blueprint, "stages")
   const stage = stages === -1 ? -1 : findOrOpen(lines, stages, stageId)
   // Written on one line, the way there has no line of its own to add to.
   if (stage === -1 || [stages, stage].some((at) => /:\s*[^\s#]/.test(lines[at] ?? "")))
-    throw new Error(`Name the page in factory.yaml first, on its ${stageId} stage: page: ${page}`)
+    throw new Error(`${what} in factory.yaml first, on its ${stageId} stage: ${key}: ${value}`)
   const own = childLine(lines, stage, "x-qualitylayer")
   const line = lines[own] ?? ""
   if (own === -1) {
     const pad = " ".repeat(indentOf(lines[stage] ?? "") + 2)
-    lines.splice(stage + 1, 0, `${pad}x-qualitylayer: { page: ${page} }`)
-  } else if (line.includes("{")) lines[own] = line.replace("{", `{ page: ${page},`)
-  else lines.splice(own + 1, 0, `${" ".repeat(indentOf(line) + 2)}page: ${page}`)
+    lines.splice(stage + 1, 0, `${pad}x-qualitylayer: { ${key}: ${value} }`)
+  } else if (line.includes("{")) lines[own] = inlineKey(line, key, value)
+  else lines.splice(own + 1, 0, `${" ".repeat(indentOf(line) + 2)}${key}: ${value}`)
   return lines.join("\n")
+}
+
+/** The one-line `{ … }` with the key's value in it: in place of the old one, or as its first. */
+export function inlineKey(line: string, key: string, value: string): string {
+  const standing = new RegExp(`([{,]\\s*${escapeRegExp(key)}:\\s*)(?:\\{[^}]*\\}|[^,{}]*[^,{}\\s])`)
+  return standing.test(line)
+    ? line.replace(standing, (_, before: string) => `${before}${value}`)
+    : line.replace("{", () => `{ ${key}: ${value},`)
 }
 
 /** The line of `key` directly under line `parent`; -1 when it is not there. */

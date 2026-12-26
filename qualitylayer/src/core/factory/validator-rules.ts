@@ -48,21 +48,21 @@ export function runFactoryValidationRules(
   checkExtensionPlaces(doc, readAt, out)
   checkSidecars(model, root !== undefined, out)
   checkOfsRules({ model, doc, scopes, stages, stageKeys, foremen, out })
-  if (!isRecord(root)) return { componentSites }
-
-  checkQualityLayerRules({
-    model,
-    stages,
-    stageKeys,
-    foreman: foremen[0],
-    root,
-    params: recordOrEmpty(root.parameters),
-    suites: recordOrEmpty(recordOrEmpty(root.checks).suites),
-    reviews: recordOrEmpty(root.reviews),
-    kind: textOf(root.kind) ?? "task",
-    out,
-    componentSites,
-  })
+  if (isRecord(root)) {
+    checkQualityLayerRules({
+      model,
+      stages,
+      stageKeys,
+      foreman: foremen[0],
+      root,
+      params: recordOrEmpty(root.parameters),
+      suites: recordOrEmpty(recordOrEmpty(root.checks).suites),
+      reviews: recordOrEmpty(root.reviews),
+      kind: textOf(root.kind) ?? "task",
+      out,
+      componentSites,
+    })
+  }
   enrichDiagnostics(model, out.slice(firstOwn))
   return { componentSites }
 }

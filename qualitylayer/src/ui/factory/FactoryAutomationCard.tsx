@@ -166,7 +166,7 @@ function ScheduleNote({ def, runtime }: AutomationProps) {
     <>
       <WhenItStarts def={def} runtime={runtime} />{" "}
       {runtime && runtime.missedTicksCoalesced > 0
-        ? `Last wake combined ${plural(runtime.missedTicksCoalesced, "missed run")}.`
+        ? `Last wake combined ${plural(runtime.missedTicksCoalesced, "missed run")}`
         : humanMissedPolicy(def.missed)}
       .
     </>

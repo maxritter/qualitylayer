@@ -17,6 +17,7 @@ export function useDefinitionFile({ api, activeRef, setError }: FactorySource) {
     setSelected("factory.yaml")
     setFiles([])
     setContent("")
+    setLoading(false)
   })
 
   const open = useCallback(

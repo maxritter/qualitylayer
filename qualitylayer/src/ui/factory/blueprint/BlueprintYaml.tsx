@@ -2,7 +2,7 @@
 // disk when it changed there. The state of a check lives with the page (use-yaml-check.ts), so it
 // stays when the person moves between Split and YAML.
 import { AlertTriangleIcon, SaveIcon } from "lucide-react"
-import { type RefObject, useEffect, useRef } from "react"
+import { useEffect, useRef } from "react"
 import type { FactoryDiagnostic, FactorySpec } from "../../../factory-contracts.ts"
 import { Button } from "../../components/ui/button.tsx"
 import { computeLineDiff, findStageAtLine, findStageLineRange, plural } from "../factory-helpers.ts"
@@ -90,20 +90,37 @@ function YamlBar(props: BlueprintYamlProps) {
 const inRange = (range: LineRange, line: number): boolean =>
   range !== null && line >= range.startLine && line <= range.endLine
 
+/** Selecting a stage scrolls the editor viewport (gutter and text together) to its YAML (P1-20); so does opening the editor. */
+function useScrollToStage(selectedStageId: string | null, rangeStart: number | null) {
+  const editorRef = useRef<HTMLDivElement | null>(null)
+  const gutterRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    if (!selectedStageId || rangeStart === null) return
+    const editor = editorRef.current
+    const gutter = gutterRef.current
+    if (!editor || !gutter) return
+    const target = gutter.children[Math.max(0, rangeStart - 3)] as HTMLElement | undefined
+    const top = target ? target.offsetTop - gutter.offsetTop : 0
+    if (typeof editor.scrollTo === "function") editor.scrollTo({ top, behavior: "auto" })
+    else editor.scrollTop = top
+  }, [rangeStart, selectedStageId])
+
+  return { editorRef, gutterRef }
+}
+
 function YamlEditor({
   content,
   readOnly,
+  selectedStageId,
   range,
-  editorRef,
-  gutterRef,
   onChange,
   onCursor,
-}: Pick<BlueprintYamlProps, "content" | "readOnly" | "onChange"> & {
+}: Pick<BlueprintYamlProps, "content" | "readOnly" | "selectedStageId" | "onChange"> & {
   range: LineRange
-  editorRef: RefObject<HTMLDivElement | null>
-  gutterRef: RefObject<HTMLDivElement | null>
   onCursor: (textarea: HTMLTextAreaElement) => void
 }) {
+  const { editorRef, gutterRef } = useScrollToStage(selectedStageId, range?.startLine ?? null)
   return (
     <div className="fac-yaml-editor" ref={editorRef}>
       <div className="fac-yaml-gutter" aria-hidden="true" ref={gutterRef}>
@@ -203,29 +220,9 @@ function Conflicts({ check, content }: Pick<BlueprintYamlProps, "check" | "conte
   )
 }
 
-/** Selecting a stage scrolls the editor viewport (gutter and text together) to its YAML (P1-20). */
-function useScrollToStage(selectedStageId: string | null, rangeStart: number | null) {
-  const editorRef = useRef<HTMLDivElement | null>(null)
-  const gutterRef = useRef<HTMLDivElement | null>(null)
-
-  useEffect(() => {
-    if (!selectedStageId || rangeStart === null) return
-    const editor = editorRef.current
-    const gutter = gutterRef.current
-    if (!editor || !gutter) return
-    const target = gutter.children[Math.max(0, rangeStart - 3)] as HTMLElement | undefined
-    const top = target ? target.offsetTop - gutter.offsetTop : 0
-    if (typeof editor.scrollTo === "function") editor.scrollTo({ top, behavior: "auto" })
-    else editor.scrollTop = top
-  }, [rangeStart, selectedStageId])
-
-  return { editorRef, gutterRef }
-}
-
 export function BlueprintYaml(props: BlueprintYamlProps) {
   const { spec, selectedStageId, content, loading, check } = props
   const range = selectedStageId ? findStageLineRange(content, selectedStageId, spec) : null
-  const { editorRef, gutterRef } = useScrollToStage(selectedStageId, range?.startLine ?? null)
 
   function selectStageAtCursor({ value, selectionStart }: HTMLTextAreaElement) {
     if (!props.followsCursor) return
@@ -243,9 +240,8 @@ export function BlueprintYaml(props: BlueprintYamlProps) {
         <YamlEditor
           content={content}
           readOnly={props.readOnly}
+          selectedStageId={selectedStageId}
           range={range}
-          editorRef={editorRef}
-          gutterRef={gutterRef}
           onChange={props.onChange}
           onCursor={selectStageAtCursor}
         />

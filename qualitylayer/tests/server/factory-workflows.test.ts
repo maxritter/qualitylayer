@@ -17,9 +17,12 @@ import {
 } from "../../src/core/factory-runtime/inbound-scheduler.ts"
 import { readTaskFactoryRun } from "../../src/core/factory-runtime/pin-store.ts"
 import { prRules, stripShip } from "../../src/core/factory-runtime/pull-request.ts"
+import { compass } from "../../src/core/next.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
+import { quotedBlock } from "../../src/core/quoted.ts"
 import { createRun, listRuns, updateRun } from "../../src/core/run/registry.ts"
 import { allocatePlanningTask } from "../../src/core/run/start-task.ts"
+import { titleForAgent } from "../../src/core/task/adoption-context.ts"
 import { advance } from "../../src/core/task/machine.ts"
 import {
   createTask,
@@ -409,6 +412,10 @@ test("an automation's task takes a pull request's title into its quoted block on
   expect(own).toStartWith("watch: PR #7")
   expect(own).not.toContain(item.title)
   expect(quoted).toContain(item.title)
+  // The replies the agent reads quote it, whichever stage the task is at.
+  const reply = unwrap(await compass(ctx, task.slug))
+  expect(reply.title).toBe(quotedBlock(task.title))
+  expect(await titleForAgent(ctx, await createTask(ctx, repo, "Fix a typo"))).toBe("Fix a typo")
 })
 test("PR description, optional factory rules, and one way to create a pull request", async () => {
   const { ctx, repo } = await fixture()

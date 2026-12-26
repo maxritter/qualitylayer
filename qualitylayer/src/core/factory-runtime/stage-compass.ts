@@ -8,6 +8,7 @@ import { flowStepOf } from "../flow.ts"
 import { roundFeedback } from "../gate/comment-listing.ts"
 import type { Move } from "../next/moves.ts"
 import { stopOf, stopPageName } from "../stop/names.ts"
+import { titleForAgent } from "../task/adoption-context.ts"
 import type { Task } from "../task/store.ts"
 import { foundBlock } from "./found-block.ts"
 import { chatRequestMove, personRequest } from "./person-request.ts"
@@ -125,7 +126,7 @@ export async function ownStagePayload(
   const text = own.waiting_for ? "" : stageText(run, stageId)
   return {
     task: task.slug,
-    title: task.title,
+    title: await titleForAgent(ctx, task),
     step: flowStepOf(task.stage),
     stage: task.stage,
     factory_stage: { id: stageId, label },

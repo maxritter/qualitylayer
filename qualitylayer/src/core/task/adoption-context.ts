@@ -3,6 +3,7 @@
 
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
+import { pinnedRunOf } from "../factory-runtime/stage-text.ts"
 import { quotedBlock } from "../quoted.ts"
 import { type AdoptionRecord, isForeign, originalPath, readAdoption } from "./adoption.ts"
 import { HTML_ORIGINAL, KEPT_HTML_LIMIT } from "./adoption-page.ts"
@@ -24,14 +25,18 @@ async function pageText(html: string): Promise<{ text: string; sections: string[
   return { text: pageMarkdown(html), sections }
 }
 
-/** The task's title; a plan someone else wrote brought theirs. */
-export const titleForAgent = async (ctx: Ctx, task: Task): Promise<string> =>
-  isForeign(await readAdoption(ctx, task)) ? quotedBlock(task.title) : task.title
+/** The task's title, quoted when it is another's words: a shared plan's, or a pull request's an automation took up. */
+export async function titleForAgent(ctx: Ctx, task: Task): Promise<string> {
+  const foreign =
+    isForeign(await readAdoption(ctx, task)) ||
+    (await pinnedRunOf(ctx, task))?.trigger.kind === "automation"
+  return foreign ? quotedBlock(task.title) : task.title
+}
 
 /** What came with a shared plan, all of it quoted: its text, and the names its designs have. */
 async function sharedFields(ctx: Ctx, task: Task, record: AdoptionRecord) {
   if (!isForeign(record)) return {}
-  const documents = record.documents ?? []
+  const { documents = [] } = record
   const plan = documents.find(({ file }) => file.endsWith("/plan.md"))
   const text = plan && (await ctx.fs.readFile(join(task.dir, plan.file)).catch(() => ""))
   const designs = documents.filter((each) => each !== plan).map(({ file }) => join(task.dir, file))

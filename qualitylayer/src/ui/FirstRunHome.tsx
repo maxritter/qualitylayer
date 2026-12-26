@@ -8,7 +8,7 @@ import type { NativeAgent } from "../core/agents/ids.ts"
 import type { AgentSetupCapability } from "../core/agents/setup.ts"
 import type { Api } from "./api.ts"
 import { FirstRun, type FirstSignIn } from "./FirstRun.tsx"
-import { CHECKING_AGENT, firstAgent, UNKNOWN_AGENT } from "./first-run-agent.ts"
+import { CHECKING_AGENT, type FirstAgent, firstAgent, UNKNOWN_AGENT } from "./first-run-agent.ts"
 import { FreshHome } from "./home/FreshHome.tsx"
 import { quickTaskState } from "./home/quick-task-state.ts"
 import { MachineSetupTerminal } from "./machines/MachineSetupTerminal.tsx"
@@ -83,6 +83,89 @@ function useWaitRanOut(waiting: boolean): boolean {
   return out
 }
 
+type MachineSetup = ReturnType<typeof useMachineSetup>
+type SetupRun = NonNullable<MachineSetup["selected"]>
+
+/** Which agent leads the page; while the agents' check and the sign-in capabilities are read, it waits. */
+function useFirstAgent(
+  api: Api,
+  setup: MachineSetup,
+  installed: ComponentProps<typeof FirstRun>["installed"],
+  cancelled: ReadonlySet<string>,
+): FirstAgent {
+  const { capabilities, read } = useCapabilities(api)
+  // Only agents New task can start count, so Start never lands on an agent it shows as unavailable.
+  const unread = installed == null || !setup.settled || !read
+  const ranOut = useWaitRanOut(unread)
+  if (unread && !ranOut) return CHECKING_AGENT
+  if (installed == null) return UNKNOWN_AGENT
+  const picked = (one: NativeAgent) => {
+    const run = setup.latest.get(one)
+    return run !== undefined && pickedHere(run) && !cancelled.has(run.id)
+  }
+  return firstAgent(
+    setup.agents.length > 0 ? setup.agents : null,
+    capabilities,
+    agentTabs(installed),
+    availableLaunchAgents(installed),
+    picked,
+  )
+}
+
+function signInPhase(
+  setup: MachineSetup,
+  running: SetupRun | undefined,
+  asked: boolean,
+): FirstSignIn["phase"] {
+  if (setup.starting !== null) return "starting"
+  if (running !== undefined) return setup.selected?.id === running.id ? "open" : "hidden"
+  return asked && setup.checking ? "checking" : "idle"
+}
+
+/** Each for what happened: the sign-in terminal that could not open, or a check that could not finish. */
+function signInProblem(setup: MachineSetup, tried: boolean): FirstSignIn["problem"] {
+  if (tried && setup.starting === null && setup.startError !== null) return "start"
+  return !setup.checking && setup.checkError !== null ? "check" : null
+}
+
+/** Where the leading agent's sign-in stands, and what the page's button does about it. */
+function firstSignIn(
+  setup: MachineSetup,
+  signingIn: NativeAgent | null,
+  asked: boolean,
+  onAsked: () => void,
+): FirstSignIn {
+  const run = signingIn === null ? undefined : setup.latest.get(signingIn)
+  const running = run !== undefined && setupRunning(run) ? run : undefined
+  const canStart = setup.runs?.support?.canStart === true
+  return {
+    ...(canStart && signingIn !== null
+      ? {
+          start: () => {
+            onAsked()
+            void setup.start(signingIn, "sign-in")
+          },
+        }
+      : {}),
+    ...(running ? { show: () => setup.show(running.id) } : {}),
+    phase: signInPhase(setup, running, asked),
+    problem: signInProblem(setup, signingIn !== null && asked && running === undefined),
+    recheck: () => void setup.check(),
+  }
+}
+
+/** The terminal's sign-in is over and the agent it signed in to is ready. */
+function signedIn(selected: SetupRun | undefined, agent: FirstAgent): boolean {
+  if (selected === undefined || setupRunning(selected) || agent.kind !== "start") return false
+  return setupContextOf(selected)?.agent === agent.agent
+}
+
+/** Nothing left to set up: the page is Home itself, with the card open. */
+function showsCard(agent: FirstAgent, state: ReturnType<typeof quickTaskState>): boolean {
+  if (agent.kind === "checking") return state === "on" || state === "reading"
+  return state === "on" && (agent.kind === "start" || agent.kind === "unknown")
+}
+
 export function FirstRunHome({
   api,
   card,
@@ -99,74 +182,15 @@ export function FirstRunHome({
 } & Omit<ComponentProps<typeof FirstRun>, "agent" | "signIn" | "terminal">) {
   const healthApi = useMemo(() => healthApiOf(api), [api])
   const setup = useMachineSetup(healthApi)
-  const { capabilities, read: capabilitiesRead } = useCapabilities(api)
   const [asked, setAsked] = useState(false)
   // A sign-in the person stopped is no pick, even though it ends without an error (as in Setup).
   const [cancelled, setCancelled] = useState<ReadonlySet<string>>(() => new Set())
-  const picked = (one: NativeAgent) => {
-    const run = setup.latest.get(one)
-    return run !== undefined && pickedHere(run) && !cancelled.has(run.id)
-  }
-  // Only agents New task can start count, so Start never lands on an agent it shows as unavailable.
-  const unread = props.installed == null || !setup.settled || !capabilitiesRead
-  const ranOut = useWaitRanOut(unread)
-  const agent =
-    unread && !ranOut
-      ? CHECKING_AGENT
-      : props.installed == null
-        ? UNKNOWN_AGENT
-        : firstAgent(
-            setup.agents.length > 0 ? setup.agents : null,
-            capabilities,
-            agentTabs(props.installed),
-            availableLaunchAgents(props.installed),
-            picked,
-          )
+  const agent = useFirstAgent(api, setup, props.installed, cancelled)
   const signingIn = agent.kind === "sign-in" ? agent.agent : null
-  const run = signingIn === null ? undefined : setup.latest.get(signingIn)
-  const running = run !== undefined && setupRunning(run)
-  const canStart = setup.runs?.support?.canStart === true
-  const phase: FirstSignIn["phase"] =
-    setup.starting !== null
-      ? "starting"
-      : running
-        ? setup.selected?.id === run.id
-          ? "open"
-          : "hidden"
-        : asked && setup.checking
-          ? "checking"
-          : "idle"
-  const signIn: FirstSignIn = {
-    ...(canStart && signingIn !== null
-      ? {
-          start: () => {
-            setAsked(true)
-            void setup.start(signingIn, "sign-in")
-          },
-        }
-      : {}),
-    ...(running ? { show: () => setup.show(run.id) } : {}),
-    phase,
-    // Each for what happened: the sign-in terminal that could not open, or a check that could not finish.
-    problem:
-      signingIn !== null &&
-      asked &&
-      setup.starting === null &&
-      !running &&
-      setup.startError !== null
-        ? "start"
-        : !setup.checking && setup.checkError !== null
-          ? "check"
-          : null,
-    recheck: () => void setup.check(),
-  }
+  const signIn = firstSignIn(setup, signingIn, asked, () => setAsked(true))
   const { selected, runs, hide } = setup
   // As in Setup, the terminal steps aside once the agent it signed in to is ready: Start now leads.
-  const settled =
-    selected !== undefined &&
-    !setupRunning(selected) &&
-    agent.kind === "start" &&
-    setupContextOf(selected)?.agent === agent.agent
+  const settled = signedIn(selected, agent)
   useEffect(() => {
     if (settled) hide()
   }, [settled, hide])
@@ -183,11 +207,10 @@ export function FirstRunHome({
         }}
       />
     ) : null
-  // Nothing left to set up: the page is Home itself, with the card open. A sign-in keeps FirstRun.
-  const ready = agent.kind === "start" || agent.kind === "checking" || agent.kind === "unknown"
+  // A sign-in keeps FirstRun.
   const state = quickTaskState(card, runs?.runs)
-  const shown = state === "on" || (state === "reading" && agent.kind === "checking")
-  if (ready && terminal === null && !asked && shown && card !== undefined)
+  const signInShown = terminal !== null || asked
+  if (!signInShown && card !== undefined && showsCard(agent, state))
     return (
       <FreshHome
         card={card}

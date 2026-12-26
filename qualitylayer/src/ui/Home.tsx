@@ -1,5 +1,5 @@
 // Home lists this person's task decisions and running agent sessions.
-import { useEffect, useRef, useState } from "react"
+import { type ReactNode, useEffect, useRef, useState } from "react"
 import type { MemoryOverview } from "../memory-contracts.ts"
 import type { Api, HomeQuestion, TaskSummary } from "./api.ts"
 import { PickUp, readyToMerge } from "./home/PickUp.tsx"
@@ -17,7 +17,7 @@ import { type Route, useEventCount } from "./hooks.ts"
 import { endedChat, type Need } from "./model.ts"
 import type { NewTaskCard } from "./new-task-card.ts"
 import { runAttention } from "./run-attention.ts"
-import { useOptionalRuns } from "./run-context.tsx"
+import { type RunWindow, useOptionalRuns } from "./run-context.tsx"
 import { runTaskId } from "./runs-api.ts"
 import { QueueRow, SHOW_FIRST, SHOW_MORE } from "./shell/HomeQueue.tsx"
 import { historyAt as closedAt } from "./shell/lines.ts"
@@ -108,6 +108,115 @@ function buildUnfinishedRow(
   )
 }
 
+const newestClosed = (tasks: readonly TaskSummary[]): TaskSummary[] =>
+  [...tasks].sort((a, b) => closedAt(b) - closedAt(a))
+
+/** What Home lists: the decisions that wait, the work that runs, and the rest nobody works on. */
+function homeWork(
+  scope: { tasks: TaskSummary[]; project: string; agent: string; now: number },
+  runs: readonly RunWindow[] | undefined,
+) {
+  const { tasks, project, agent, now } = scope
+  const managed = collectHomeManagedRuns(runs, tasks, agent, project)
+  const { shell: groups, items } = runAttention(scope, runs ?? [])
+  const attentionIds = new Set(items.map((item) => item.own.task.id))
+  const running = groups.running.filter(
+    (task) => !attentionIds.has(task.id) && !endedChat(task, now),
+  )
+  const listedIds = new Set([...attentionIds, ...running.map((task) => task.id)])
+  const extraRuns = managedRepresentatives(
+    managed.filter((run) => !!runTaskId(run) && !listedIds.has(runTaskId(run) ?? "")),
+  )
+  // A task with a session open in the App is listed under Running by that session.
+  const openRuns = new Set(extraRuns.map((run) => runTaskId(run)))
+  return {
+    managed,
+    groups,
+    items,
+    running,
+    extraRuns,
+    runningCount: running.length + extraRuns.length,
+    working: running.filter((task) => isTaskAtWork(task, managed, now)).length,
+    idle: groups.idle.filter((task) => !openRuns.has(task.id)),
+  }
+}
+
+/** Needs you and Running, with New task's card or the unfinished request; or that all is clear. */
+function HomeQueue({
+  need,
+  work,
+  tasks,
+  now,
+  go,
+  onOpenRun,
+  composer,
+  unfinishedRow,
+}: {
+  need: Need
+  work: ReturnType<typeof homeWork>
+  tasks: TaskSummary[]
+  now: number
+  go: (route: Route) => void
+  onOpenRun?: (run: string) => void
+  composer: ReactNode
+  unfinishedRow: ReactNode
+}) {
+  const [shownYou, setShownYou] = useState(SHOW_FIRST)
+  const [shownRunning, setShownRunning] = useState(SHOW_FIRST)
+  const { items, runningCount } = work
+  const runningNodes = buildHomeRunningEntries({
+    running: work.running,
+    extraRuns: work.extraRuns,
+    managed: work.managed,
+    tasks,
+    now,
+  }).map((entry) => (
+    <QueueRow
+      key={entry.key}
+      row={entry.row}
+      onOpen={() => {
+        if (entry.selectRunId) onOpenRun?.(entry.selectRunId)
+        if (entry.taskId) go({ view: "task", id: entry.taskId, doc: null })
+      }}
+    />
+  ))
+  const unfiltered = need === ""
+  const allClear = unfiltered && items.length === 0 && runningCount === 0
+  if (composer === null && allClear)
+    return (
+      <div className="hq-top">
+        <AllClear />
+        {unfinishedRow}
+      </div>
+    )
+  // The open card stands in for an empty Needs you.
+  const showsNeedsYou = need === "you" || (unfiltered && (composer === null || items.length > 0))
+  const showsRunning = need === "running" || (unfiltered && !allClear)
+  return (
+    <>
+      {showsNeedsYou ? (
+        <NeedsYouSection
+          items={items}
+          shown={shownYou}
+          now={now}
+          go={go}
+          onMore={() => setShownYou((n) => n + SHOW_MORE)}
+        />
+      ) : null}
+      {showsRunning ? (
+        <RunningSection
+          working={work.working}
+          runningCount={runningCount}
+          shown={shownRunning}
+          nodes={runningNodes}
+          onMore={() => setShownRunning((n) => n + SHOW_MORE)}
+        />
+      ) : null}
+      {composer ?? unfinishedRow}
+    </>
+  )
+}
+
 export function Home({
   api,
   tasks,
@@ -126,36 +235,9 @@ export function Home({
   cardOpen = false,
 }: Props) {
   const memories = useHomeMemories(api.memory, project)
-  const [shownYou, setShownYou] = useState(SHOW_FIRST)
-  const [shownRunning, setShownRunning] = useState(SHOW_FIRST)
   const windows = useOptionalRuns()
-  const managed = collectHomeManagedRuns(windows?.runs, tasks, agent, project)
-  const { shell: groups, items } = runAttention({ tasks, project, agent, now }, windows?.runs ?? [])
-  const attentionIds = new Set(items.map((item) => item.own.task.id))
-  const running = groups.running.filter(
-    (task) => !attentionIds.has(task.id) && !endedChat(task, now),
-  )
-  const listedIds = new Set([...attentionIds, ...running.map((task) => task.id)])
-  const extraRuns = managedRepresentatives(
-    managed.filter((run) => !!runTaskId(run) && !listedIds.has(runTaskId(run) ?? "")),
-  )
-  const runningCount = running.length + extraRuns.length
-  const working = running.filter((task) => isTaskAtWork(task, managed, now)).length
-  const runningNodes = buildHomeRunningEntries({ running, extraRuns, managed, tasks, now }).map(
-    (entry) => (
-      <QueueRow
-        key={entry.key}
-        row={entry.row}
-        onOpen={() => {
-          if (entry.selectRunId) windows?.select(entry.selectRunId)
-          if (entry.taskId) go({ view: "task", id: entry.taskId, doc: null })
-        }}
-      />
-    ),
-  )
-  // A task with a session open in the App is listed under Running by that session.
-  const openRuns = new Set(extraRuns.map((run) => runTaskId(run)))
-  const idle = groups.idle.filter((task) => !openRuns.has(task.id))
+  const work = homeWork({ tasks, project, agent, now }, windows?.runs)
+  const { groups, items, runningCount } = work
   const unfiltered = need === ""
   const allClear = unfiltered && items.length === 0 && runningCount === 0
   // Nothing waits for the person: the page offers the next thing instead (Max, 23 December 2026).
@@ -169,9 +251,7 @@ export function Home({
     composer !== null
       ? null
       : buildUnfinishedRow(unfiltered, unfinished, onContinueUnfinished, onDiscardUnfinished)
-  const finished = [...groups.shipped]
-    .filter((t) => t.earlier !== true)
-    .sort((a, b) => closedAt(b) - closedAt(a))
+  const finished = newestClosed(groups.shipped).filter((t) => t.earlier !== true)
   const merges = calm ? readyToMerge(finished) : []
   const shippedLately = finished.filter((task) => !merges.includes(task)).slice(0, 3)
 
@@ -198,35 +278,17 @@ export function Home({
       />
       <div className="hf-grid">
         <div className="hf-main" data-testid="home-main-column">
-          {composer === null && allClear ? (
-            <div className="hq-top">
-              <AllClear />
-              {unfinishedRow}
-            </div>
-          ) : (
-            <>
-              {(unfiltered && (composer === null || !calm)) || need === "you" ? (
-                <NeedsYouSection
-                  items={items}
-                  shown={shownYou}
-                  now={now}
-                  go={go}
-                  onMore={() => setShownYou((n) => n + SHOW_MORE)}
-                />
-              ) : null}
-              {(unfiltered && !allClear) || need === "running" ? (
-                <RunningSection
-                  working={working}
-                  runningCount={runningCount}
-                  shown={shownRunning}
-                  nodes={runningNodes}
-                  onMore={() => setShownRunning((n) => n + SHOW_MORE)}
-                />
-              ) : null}
-              {composer ?? unfinishedRow}
-            </>
-          )}
-          {unfiltered ? <NoAgentSection tasks={idle} now={now} go={go} /> : null}
+          <HomeQueue
+            need={need}
+            work={work}
+            tasks={tasks}
+            now={now}
+            go={go}
+            onOpenRun={windows?.select}
+            composer={composer}
+            unfinishedRow={unfinishedRow}
+          />
+          {unfiltered ? <NoAgentSection tasks={work.idle} now={now} go={go} /> : null}
           {calm && card !== undefined ? (
             <PickUp
               merges={merges}
@@ -247,8 +309,8 @@ export function Home({
           {need === "shipped" ? (
             <Shipped
               api={api}
-              shipped={[...groups.shipped].sort((a, b) => closedAt(b) - closedAt(a))}
-              archived={[...groups.archived].sort((a, b) => closedAt(b) - closedAt(a))}
+              shipped={newestClosed(groups.shipped)}
+              archived={newestClosed(groups.archived)}
               now={now}
               go={go}
               reload={reload}

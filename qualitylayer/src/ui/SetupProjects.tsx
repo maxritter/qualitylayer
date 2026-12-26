@@ -124,18 +124,87 @@ function useChosenFirst(found: FoundProjects): FoundProject[] {
   )
 }
 
-export function ProjectsStep({ found }: { found: FoundProjects }) {
+/** The projects found, or, before and instead of them, what the search says. */
+function FoundList({
+  found,
+  listed,
+  typing,
+  onAdd,
+}: {
+  found: FoundProjects
+  listed: boolean
+  /** A folder is being typed below, so the empty step offers no second way to add one. */
+  typing: boolean
+  onAdd: () => void
+}) {
   const [now] = useState(() => Date.now())
+  const shown = useChosenFirst(found)
+  if (!found.loaded)
+    return (
+      <p className="q-onb-small" role="status">
+        Looking through your agents’ history…
+      </p>
+    )
+  if (listed && !found.failed)
+    return (
+      <ul className="q-onb-proj-list" aria-label="Projects found">
+        {shown.map((project) => (
+          <li key={project.path}>
+            <ProjectRow
+              project={project}
+              on={found.chosen.has(project.path)}
+              now={now}
+              onToggle={() => found.toggle(project.path)}
+            />
+          </li>
+        ))}
+      </ul>
+    )
+  if (typing) return null
+  return (
+    <AddFirstFolder
+      said={
+        found.failed
+          ? "Your agents’ history couldn’t be read."
+          : "None found in your agents’ history yet."
+      }
+      onAdd={onAdd}
+    />
+  )
+}
+
+/** A folder typed by its path, where no folder dialog can open. */
+function TypedFolder({ found }: { found: FoundProjects }) {
+  const [path, setPath] = useState("")
+  return (
+    <form
+      className="flex items-center gap-2"
+      onSubmit={(event) => {
+        event.preventDefault()
+        void found.addFolder(path).then(() => setPath(""))
+      }}
+    >
+      <Input
+        aria-label="Folder path"
+        placeholder="Absolute folder path"
+        value={path}
+        onChange={(event) => setPath(event.target.value)}
+      />
+      <button type="submit" className="q-btn" disabled={path.trim() === ""}>
+        Add folder
+      </button>
+    </form>
+  )
+}
+
+export function ProjectsStep({ found }: { found: FoundProjects }) {
   // A machine's page has no folder dialog to show anyone: its folders are typed.
   const typed = !offersHostActions()
   const [typing, setTyping] = useState(false)
-  const [path, setPath] = useState("")
   const total = found.projects.length
-  const shown = useChosenFirst(found)
   const offer = () => (typed ? setTyping(true) : void found.addFolder())
   // Optional until a project is chosen: only then a check.
   const chosen = found.chosen.size > 0
-  const none = found.loaded && (found.failed || total === 0)
   // Before the history is read: the folders the person added themselves, if any.
   const listed = total > 0 && found.loaded
   return (
@@ -144,58 +213,13 @@ export function ProjectsStep({ found }: { found: FoundProjects }) {
       <span className="t">Your projects</span>
       <span className="r">{listed ? `${found.chosen.size} of ${total} chosen` : "Optional"}</span>
       <div className="d">
-        {!found.loaded && !listed ? (
-          <p className="q-onb-small" role="status">
-            Looking through your agents’ history…
-          </p>
-        ) : none ? (
-          typing ? null : (
-            <AddFirstFolder
-              said={
-                found.failed
-                  ? "Your agents’ history couldn’t be read."
-                  : "None found in your agents’ history yet."
-              }
-              onAdd={offer}
-            />
-          )
-        ) : (
-          <ul className="q-onb-proj-list" aria-label="Projects found">
-            {shown.map((project) => (
-              <li key={project.path}>
-                <ProjectRow
-                  project={project}
-                  on={found.chosen.has(project.path)}
-                  now={now}
-                  onToggle={() => found.toggle(project.path)}
-                />
-              </li>
-            ))}
-          </ul>
-        )}
-        {typing ? (
-          <form
-            className="flex items-center gap-2"
-            onSubmit={(event) => {
-              event.preventDefault()
-              void found.addFolder(path).then(() => setPath(""))
-            }}
-          >
-            <Input
-              aria-label="Folder path"
-              placeholder="Absolute folder path"
-              value={path}
-              onChange={(event) => setPath(event.target.value)}
-            />
-            <button type="submit" className="q-btn" disabled={path.trim() === ""}>
-              Add folder
-            </button>
-          </form>
-        ) : none || !listed ? null : (
+        <FoundList found={found} listed={listed} typing={typing} onAdd={offer} />
+        {typing ? <TypedFolder found={found} /> : null}
+        {!typing && listed && !found.failed ? (
           <button type="button" className="q-link q-onb-add" onClick={offer}>
             Add another folder…
           </button>
-        )}
+        ) : null}
         {found.note !== null ? (
           <p role="status" className="q-onb-small">
             {found.note}

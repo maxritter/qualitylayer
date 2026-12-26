@@ -2,7 +2,6 @@
 // Mirrors WS2 `server/factory-*.ts` routes and handles HTTP 409 draft conflicts cleanly.
 import type {
   FactoryBrowserApi,
-  FactoryDiagnostic,
   FactoryDiscoveryEntry,
   FactoryDraftPayload,
   FactoryDraftSaved,
@@ -16,7 +15,7 @@ import type {
   MigrationStatusView,
   SharedPageView,
 } from "../factory-contracts.ts"
-import { createComponentBrowserApi } from "./api-components.ts"
+import { createComponentBrowserApi, type DraftCheck, draftVerdict } from "./api-components.ts"
 import { ApiError, call } from "./http.ts"
 
 function refQuery(ref: FactoryRef, extra?: Record<string, string | undefined>): string {
@@ -44,6 +43,56 @@ type CommitSuccess = {
 type CommitConflict = {
   conflict: true
   conflicts: ReadonlyArray<{ relPath: string; diskDigest: string; diskContent: string }>
+}
+
+/** What a commit answered: saved, or the files that changed on disk meanwhile; it throws a refusal. */
+async function commitAnswer(response: Response): ReturnType<FactoryBrowserApi["commitDraft"]> {
+  const text = await response.text()
+  let payload: Record<string, unknown> = {}
+  try {
+    payload = JSON.parse(text) as Record<string, unknown>
+  } catch {
+    payload = { ok: false, error: { code: "http", message: text || response.statusText } }
+  }
+  if (response.status === 409 && payload.conflict === true && Array.isArray(payload.conflicts)) {
+    return {
+      conflict: true,
+      conflicts: payload.conflicts as CommitConflict["conflicts"],
+    }
+  }
+  if (!response.ok || payload.ok !== true) {
+    const error = (payload.error ?? {}) as { code?: string; message?: string; url?: string }
+    throw new ApiError(
+      error.message ?? "Could not save factory draft. Try again.",
+      response.status,
+      error.code ?? "http",
+      error.url,
+    )
+  }
+  const ok = payload as unknown as CommitSuccess
+  return {
+    saved: true,
+    treeDigest: ok.treeDigest,
+    spec: ok.spec,
+    gitVisibility: ok.gitVisibility,
+  }
+}
+
+/** What writing a shared page answered: saved, or the page as it is on disk; it throws a refusal. */
+async function pageAnswer(response: Response): ReturnType<FactoryBrowserApi["writeSharedPage"]> {
+  const payload = (await response.json().catch(() => ({}))) as {
+    ok?: boolean
+    page?: SharedPageView
+    error?: { code?: string; message?: string }
+  }
+  if (response.status === 409 && payload.page) return { conflict: true, page: payload.page }
+  if (!response.ok || payload.ok !== true)
+    throw new ApiError(
+      payload.error?.message ?? "Could not save the page. Try again.",
+      response.status,
+      payload.error?.code ?? "http",
+    )
+  return { saved: true }
 }
 
 export function createFactoryBrowserApi(baseUrl = ""): FactoryBrowserApi {
@@ -84,18 +133,12 @@ export function createFactoryBrowserApi(baseUrl = ""): FactoryBrowserApi {
     },
 
     validateDraft: async (draft: FactoryDraftPayload) => {
-      const r = await call<{
-        ok: true
-        valid: boolean
-        diagnostics: readonly FactoryDiagnostic[]
-        spec?: FactorySpec
-      }>(url("/api/factories/validate"), {
+      const r = await call<DraftCheck & { spec?: FactorySpec }>(url("/api/factories/validate"), {
         method: "POST",
         body: JSON.stringify(draft),
       })
       return {
-        valid: r.valid,
-        diagnostics: r.diagnostics,
+        ...draftVerdict(r),
         ...(r.spec !== undefined ? { spec: r.spec } : {}),
       }
     },
@@ -124,39 +167,7 @@ export function createFactoryBrowserApi(baseUrl = ""): FactoryBrowserApi {
         headers: { "content-type": "application/json" },
         body: JSON.stringify(draft),
       })
-      const text = await response.text()
-      let payload: Record<string, unknown> = {}
-      try {
-        payload = JSON.parse(text) as Record<string, unknown>
-      } catch {
-        payload = { ok: false, error: { code: "http", message: text || response.statusText } }
-      }
-      if (
-        response.status === 409 &&
-        payload.conflict === true &&
-        Array.isArray(payload.conflicts)
-      ) {
-        return {
-          conflict: true,
-          conflicts: payload.conflicts as CommitConflict["conflicts"],
-        }
-      }
-      if (!response.ok || payload.ok !== true) {
-        const error = (payload.error ?? {}) as { code?: string; message?: string; url?: string }
-        throw new ApiError(
-          error.message ?? "Could not save factory draft. Try again.",
-          response.status,
-          error.code ?? "http",
-          error.url,
-        )
-      }
-      const ok = payload as unknown as CommitSuccess
-      return {
-        saved: true,
-        treeDigest: ok.treeDigest,
-        spec: ok.spec,
-        gitVisibility: ok.gitVisibility,
-      }
+      return commitAnswer(response)
     },
 
     applyGitignorePatch: async (ref, expectedGitignoreDigest) => {
@@ -209,19 +220,7 @@ export function createFactoryBrowserApi(baseUrl = ""): FactoryBrowserApi {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ ...scope, ...write }),
       })
-      const payload = (await response.json().catch(() => ({}))) as {
-        ok?: boolean
-        page?: SharedPageView
-        error?: { code?: string; message?: string }
-      }
-      if (response.status === 409 && payload.page) return { conflict: true, page: payload.page }
-      if (!response.ok || payload.ok !== true)
-        throw new ApiError(
-          payload.error?.message ?? "Could not save the page. Try again.",
-          response.status,
-          payload.error?.code ?? "http",
-        )
-      return { saved: true }
+      return pageAnswer(response)
     },
 
     copyOrEjectToProject: async (ref, targetName, mode, overwrite) => {

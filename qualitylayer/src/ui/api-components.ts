@@ -27,6 +27,15 @@ function scopeQuery(scope: ComponentScope, extra?: Record<string, string | undef
   return params.toString()
 }
 
+/** What a validate route answers about any draft, a component's or a factory's. */
+export type DraftCheck = {
+  ok: true
+  valid: boolean
+  diagnostics: readonly FactoryDiagnostic[]
+}
+
+export const draftVerdict = ({ valid, diagnostics }: DraftCheck) => ({ valid, diagnostics })
+
 export function createComponentBrowserApi(baseUrl = ""): ComponentBrowserApi {
   const url = (path: string) => `${baseUrl}${path}`
 
@@ -51,18 +60,12 @@ export function createComponentBrowserApi(baseUrl = ""): ComponentBrowserApi {
     },
 
     validateDraft: async (draft: ComponentDraftPayload) => {
-      const r = await call<{
-        ok: true
-        valid: boolean
-        diagnostics: readonly FactoryDiagnostic[]
-        descriptor?: ComponentDescriptor
-      }>(url("/api/components/validate"), {
-        method: "POST",
-        body: JSON.stringify(draft),
-      })
+      const r = await call<DraftCheck & { descriptor?: ComponentDescriptor }>(
+        url("/api/components/validate"),
+        { method: "POST", body: JSON.stringify(draft) },
+      )
       return {
-        valid: r.valid,
-        diagnostics: r.diagnostics,
+        ...draftVerdict(r),
         ...(r.descriptor !== undefined ? { descriptor: r.descriptor } : {}),
       }
     },

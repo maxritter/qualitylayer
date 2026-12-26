@@ -180,6 +180,23 @@ function SidebarListBody({
   )
 }
 
+/** Add in the list header; none where projects cannot be added. */
+function AddProjectButton({ onAdd }: { onAdd: Props["onAddProject"] }) {
+  if (onAdd === undefined) return null
+  return (
+    <button
+      type="button"
+      className="q-ic"
+      aria-label="Add a project"
+      data-add-project-toggle
+      title="Add a project"
+      onClick={(event) => onAdd(event.currentTarget)}
+    >
+      <FolderPlusIcon className="size-[13px]" aria-hidden="true" />
+    </button>
+  )
+}
+
 function useSidebarPrefs() {
   const [groupBy, setGroupBy] = usePref<GroupBy>(PREF.groupBy, "project", ["project", "status"])
   const [rows, setRows] = usePref<RowsHeight>(PREF.rows, "detailed", ROW_HEIGHTS)
@@ -210,6 +227,68 @@ function useSidebarPrefs() {
   }
 }
 
+/** The Shipped and Archived folds: open as left, and whenever the list is narrowed to what they hold. */
+function openFolds(
+  prefs: Pick<ReturnType<typeof useSidebarPrefs>, "shippedFold" | "archivedFold">,
+  need: TaskFilter["need"],
+  searching: boolean,
+) {
+  return {
+    shippedOpen: prefs.shippedFold === "open" || need === "shipped" || searching,
+    archivedOpen: prefs.archivedFold === "open" || searching,
+  }
+}
+
+/** Each project as the list shows it, and their order. */
+function useProjectFacts(projects: Project[], tasks: TaskSummary[], looks: ProjectLooks) {
+  const factsById = useMemo(
+    () => new Map(knownProjects(projects, tasks).map((p) => [p.id, projectFacts(p, looks)])),
+    [projects, tasks, looks],
+  )
+  const fullOrder = useMemo(
+    () => orderProjects(knownProjects(projects, tasks), tasks, looks).map((p) => p.id),
+    [projects, tasks, looks],
+  )
+  const factsOf = (task: TaskSummary) =>
+    factsById.get(task.project) ?? projectFacts({ id: task.project, name: task.projectName }, looks)
+  return { factsById, fullOrder, factsOf }
+}
+
+/** The pages the sidebar's buttons open; each leaves Find first. */
+function sidebarPages(go: Props["go"], closeFind: () => void, project: string) {
+  const opens = (route: Route) => () => {
+    closeFind()
+    go(route)
+  }
+  return {
+    board: opens({ view: "board" }),
+    product: opens({ view: "product" }),
+    artifacts: opens({ view: "artifacts" }),
+    factories: opens({ view: "factories", ...(project !== "" ? { project } : {}) }),
+  }
+}
+
+/** What the list is narrowed to, in the words of its note; empty when it shows everything. */
+function filterWords(narrowed: {
+  query: string
+  filter: TaskFilter
+  projectLabel: string | undefined
+  activity: ActivityWindow
+  factories: ReturnType<typeof factoryOptions>
+}): string[] {
+  const { query, filter, projectLabel, activity, factories } = narrowed
+  const words = chipWords({
+    query,
+    need: filter.need,
+    agent: filter.agent,
+    project: filter.project === "" ? "" : (projectLabel ?? filter.project),
+    activity,
+  })
+  if (!filter.factory) return words
+  const factory = factories.find((entry) => entry.id === filter.factory)?.name ?? filter.factory
+  return factory ? [...words, `Factory: ${factory}`] : words
+}
+
 export function Sidebar(props: Props) {
   const { tasks, projects, route, go } = props
   // The Factory filter is the list's own, kept in this browser like the others; the page's filter
@@ -229,23 +308,8 @@ export function Sidebar(props: Props) {
   const query = prefs.typed.trim()
   const searching = query !== ""
   const closeFind = () => prefs.setTyped("")
-  const openBoard = () => {
-    closeFind()
-    go({ view: "board" })
-  }
-  const openProduct = useMakekitAvailability()
-    ? () => {
-        closeFind()
-        go({ view: "product" })
-      }
-    : undefined
-  const openFactories = () => {
-    closeFind()
-    go({
-      view: "factories",
-      ...(filter.project !== "" ? { project: filter.project } : {}),
-    })
-  }
+  const pages = sidebarPages(go, closeFind, filter.project)
+  const openProduct = useMakekitAvailability() ? pages.product : undefined
   const factories = useMemo(() => factoryOptions(tasks, filter.factory), [tasks, filter.factory])
   const { managedRuns, unboundRuns } = sidebarManagedRuns(windows?.runs, filter, tasks, searching)
   const openRun = (run: RunWindow) => {
@@ -266,16 +330,7 @@ export function Sidebar(props: Props) {
       ),
     [tasks, filter.project, filter.agent, now, buildVersion],
   )
-  const factsById = useMemo(
-    () => new Map(knownProjects(projects, tasks).map((p) => [p.id, projectFacts(p, looks)])),
-    [projects, tasks, looks],
-  )
-  const fullOrder = useMemo(
-    () => orderProjects(knownProjects(projects, tasks), tasks, looks).map((p) => p.id),
-    [projects, tasks, looks],
-  )
-  const factsOf = (task: TaskSummary) =>
-    factsById.get(task.project) ?? projectFacts({ id: task.project, name: task.projectName }, looks)
+  const { factsById, fullOrder, factsOf } = useProjectFacts(projects, tasks, looks)
   const { listShell, groups, counts } = deriveSidebarLists({
     tasks,
     looks,
@@ -330,8 +385,7 @@ export function Sidebar(props: Props) {
       prefs.activity,
     ],
   )
-  const shippedOpen = prefs.shippedFold === "open" || filter.need === "shipped" || searching
-  const archivedOpen = prefs.archivedFold === "open" || searching
+  const { shippedOpen, archivedOpen } = openFolds(prefs, filter.need, searching)
   const currentTask = tasks.find((t) => t.id === openId)
   const currentHidden = isCurrentTaskHidden({
     currentTask,
@@ -375,27 +429,22 @@ export function Sidebar(props: Props) {
         homeWaiting={homeWaiting}
         onHome={home}
         onProduct={openProduct}
-        onBoard={openBoard}
+        onBoard={pages.board}
         onArtifacts={() => go({ view: "artifacts" })}
-        onFactories={openFactories}
+        onFactories={pages.factories}
         onExpand={props.rail.onExpand}
         machines={machines}
         updateReady={props.update !== undefined && props.update !== null}
       />
     )
   }
-  const baseChip = chipWords({
+  const chip = filterWords({
     query,
-    need: filter.need,
-    agent: filter.agent,
-    project: filter.project === "" ? "" : (factsById.get(filter.project)?.label ?? filter.project),
+    filter,
+    projectLabel: factsById.get(filter.project)?.label,
     activity: prefs.activity,
+    factories,
   })
-  const factoryChipLabel =
-    filter.factory && filter.factory !== ""
-      ? (factories.find((entry) => entry.id === filter.factory)?.name ?? filter.factory)
-      : ""
-  const chip = factoryChipLabel ? [...baseChip, `Factory: ${factoryChipLabel}`] : baseChip
   const filtered = chip.length > 0
   const matching = matchingTasks(groups, listShell.open, filter.need, searching)
   const matched = new Set(matching.map((task) => task.id))
@@ -427,12 +476,9 @@ export function Sidebar(props: Props) {
         interaction={props.interaction}
         homeWaiting={homeWaiting}
         onProduct={openProduct}
-        onBoard={openBoard}
-        onArtifacts={() => {
-          closeFind()
-          go({ view: "artifacts" })
-        }}
-        onFactories={openFactories}
+        onBoard={pages.board}
+        onArtifacts={pages.artifacts}
+        onFactories={pages.factories}
       />
 
       <div className="q-list-header" data-testid="task-list-header">
@@ -457,18 +503,7 @@ export function Sidebar(props: Props) {
           onFoldAll={() => prefs.assignFolded(fullOrder)}
           onUnfoldAll={() => prefs.assignFolded([])}
         />
-        {props.onAddProject !== undefined ? (
-          <button
-            type="button"
-            className="q-ic"
-            aria-label="Add a project"
-            data-add-project-toggle
-            title="Add a project"
-            onClick={(event) => props.onAddProject?.(event.currentTarget)}
-          >
-            <FolderPlusIcon className="size-[13px]" aria-hidden="true" />
-          </button>
-        ) : null}
+        <AddProjectButton onAdd={props.onAddProject} />
       </div>
 
       <SidebarListBody

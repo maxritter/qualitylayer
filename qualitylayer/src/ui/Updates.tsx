@@ -95,6 +95,73 @@ export type Updates = {
   openSheet: () => void
 }
 
+const LINE_WORDS: Partial<Record<UpdateInfo["state"], string>> = {
+  installing: "Installing…",
+  failed: "Update failed",
+  waiting: "Waiting for commands",
+}
+
+/** The sidebar's line above the name: what the update does now, and its version. */
+function UpdateLine({
+  info,
+  onOpen,
+}: {
+  info: UpdateInfo & { available: string }
+  onOpen: () => void
+}) {
+  return (
+    <button type="button" className="q-up q-update" onClick={onOpen} data-testid="update-line">
+      <span className="q-update-dot" aria-hidden="true" />
+      <b>{LINE_WORDS[info.state] ?? "Update ready"}</b>
+      <span className="q-dim">{shortVersion(info.available)}</span>
+      <span className="q-chev ml-auto" aria-hidden="true" />
+    </button>
+  )
+}
+
+/** What the shell found, or null where it cannot be read. */
+const readUpdate = (api: Api): Promise<UpdateInfo | null> =>
+  Promise.resolve()
+    .then(() => api.update())
+    .catch(() => null)
+
+/** The releases, for the bar's age; a host without them (an old server) has none. */
+const readReleases = (api: Api): Promise<Release[]> =>
+  typeof api.releases === "function"
+    ? Promise.resolve()
+        .then(() => api.releases())
+        .catch(() => [])
+    : Promise.resolve([])
+
+/** The bar above the page: how to get a version the licence does not cover, or one that has waited. */
+function barAbove(
+  info: UpdateInfo | null,
+  waited: ReturnType<typeof updateWait> | null,
+  moves: { onWhatsNew: () => void; onLater: () => void; onRestart: () => void },
+): ReactNode {
+  // Never downloaded and never offered: the bar says it is out and how to get it.
+  if (info?.withheld !== undefined)
+    return info.later ? null : <WithheldBar withheld={info.withheld} onLater={moves.onLater} />
+  if (waited === null || !offered(info)) return null
+  return <UpdateBar info={info} wait={waited} {...moves} />
+}
+
+/** What a bug report says about this update: nothing until it can be installed. */
+const reportUpdate = (
+  info: UpdateInfo | null,
+  behind: number | null,
+  restart: () => void,
+): ReportUpdate | null =>
+  offered(info)
+    ? {
+        available: info.available,
+        current: releaseOf(info.current),
+        behind,
+        managed: info.managed,
+        restart,
+      }
+    : null
+
 /** The shell reads the page's request files every second; this long without an answer, it is not there. */
 export const ANSWER_WAIT_MS = 10_000
 
@@ -113,21 +180,10 @@ export function useUpdates({
   /** The time the bar's age is read against; a test sets it. */
   now?: () => number
 }): Updates {
-  const query = useQuery<UpdateInfo | null>(
-    () =>
-      Promise.resolve()
-        .then(() => api.update())
-        .catch(() => null),
-    [version],
-  )
+  const query = useQuery<UpdateInfo | null>(() => readUpdate(api), [version])
   const info = query.data
   const releases = useQuery<Release[]>(
-    () =>
-      lineShows(info) && typeof api.releases === "function"
-        ? Promise.resolve()
-            .then(() => api.releases())
-            .catch(() => [])
-        : Promise.resolve([]),
+    () => (lineShows(info) ? readReleases(api) : Promise.resolve([])),
     [info?.available ?? null, info?.managed ?? null, info?.downloaded ?? null],
   )
   const [open, setOpen] = useState(false)
@@ -187,54 +243,15 @@ export function useUpdates({
   const barOn = wait !== null && wait.level !== "fresh" && offered(info)
 
   const line =
-    lineShows(info) && !barOn ? (
-      <button
-        type="button"
-        className="q-up q-update"
-        onClick={() => setOpen(true)}
-        data-testid="update-line"
-      >
-        <span className="q-update-dot" aria-hidden="true" />
-        <b>
-          {info.state === "installing"
-            ? "Installing…"
-            : info.state === "failed"
-              ? "Update failed"
-              : info.state === "waiting"
-                ? "Waiting for commands"
-                : "Update ready"}
-        </b>
-        <span className="q-dim">{shortVersion(info.available)}</span>
-        <span className="q-chev ml-auto" aria-hidden="true" />
-      </button>
-    ) : null
+    lineShows(info) && !barOn ? <UpdateLine info={info} onOpen={() => setOpen(true)} /> : null
 
-  let bar: ReactNode = null
-  if (info?.withheld !== undefined) {
-    // Never downloaded and never offered: the bar says it is out and how to get it.
-    if (!info.later)
-      bar = <WithheldBar withheld={info.withheld} onLater={() => void act("later")} />
-  } else if (barOn && wait !== null) {
-    bar = (
-      <UpdateBar
-        info={info}
-        wait={wait}
-        onWhatsNew={openAbout}
-        onLater={() => void act("later")}
-        onRestart={restart}
-      />
-    )
-  }
+  const bar = barAbove(info, barOn ? wait : null, {
+    onWhatsNew: openAbout,
+    onLater: () => void act("later"),
+    onRestart: restart,
+  })
 
-  const note: ReportUpdate | null = offered(info)
-    ? {
-        available: info.available,
-        current: releaseOf(info.current),
-        behind: wait?.behind ?? null,
-        managed: info.managed,
-        restart,
-      }
-    : null
+  const note = reportUpdate(info, wait?.behind ?? null, restart)
 
   const sheet =
     info !== null && info.available !== null ? (

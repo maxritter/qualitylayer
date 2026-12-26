@@ -12,6 +12,15 @@ function matchesArtifactPurpose(run: RunWindow, address: ArtifactFeedbackAddress
   )
 }
 
+function matchesFactoryPurpose({ purpose, pendingFresh }: RunWindow, factory: FactoryRef): boolean {
+  if (pendingFresh || purpose.kind !== "factory") return false
+  return (
+    purpose.project === factory.projectId &&
+    purpose.checkout === factory.checkoutId &&
+    purpose.factory === factory.factoryId
+  )
+}
+
 export const isLiveRun = (run: RunWindow): boolean =>
   ["starting", "running", "stopping"].includes(run.status)
 
@@ -37,18 +46,9 @@ export function artifactRunFor(
 /** The newest session that changes this factory's draft. */
 export function factoryRunFor(
   runs: readonly RunWindow[],
-  { projectId, checkoutId, factoryId }: FactoryRef,
+  factory: FactoryRef,
 ): RunWindow | undefined {
-  return runs
-    .filter(
-      ({ purpose, pendingFresh }) =>
-        !pendingFresh &&
-        purpose.kind === "factory" &&
-        purpose.project === projectId &&
-        purpose.checkout === checkoutId &&
-        purpose.factory === factoryId,
-    )
-    .sort(compareRunsNewest)[0]
+  return runs.filter((run) => matchesFactoryPurpose(run, factory)).sort(compareRunsNewest)[0]
 }
 
 function matchesShellContext(

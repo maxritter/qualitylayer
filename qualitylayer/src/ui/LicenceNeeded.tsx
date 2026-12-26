@@ -22,24 +22,16 @@ const TITLES: Record<LicenceNeed["reason"], string> = {
   unchecked: "The licence could not be checked",
 }
 
-/** The one sentence under what is kept; null where the title says it all. */
-function whyOf(need: LicenceNeed): string | null {
-  switch (need.reason) {
-    case "updates_ended":
-      return need.until === undefined
-        ? "This version came out after your updates ended."
-        : `This version came out after your updates ended on ${untilWords(need.until)}.`
-    case "offline":
-      return "Go online, then try again."
-    case "inactive":
-      return "Enter its key to use it here again, or open your billing account."
-    case "missing":
-      return "Enter your key, or choose a plan."
-    case "unchecked":
-      return need.message ?? null
-    default:
-      return null
-  }
+/** The one sentence under what is kept; none where the title says it all. */
+const WHY: Partial<Record<LicenceNeed["reason"], (need: LicenceNeed) => string | null>> = {
+  updates_ended: ({ until }) =>
+    until === undefined
+      ? "This version came out after your updates ended."
+      : `This version came out after your updates ended on ${untilWords(until)}.`,
+  offline: () => "Go online, then try again.",
+  inactive: () => "Enter its key to use it here again, or open your billing account.",
+  missing: () => "Enter your key, or choose a plan.",
+  unchecked: ({ message }) => message ?? null,
 }
 
 /** Where the main button leads: who has bought goes to their account, everyone else to the plans. */
@@ -101,6 +93,56 @@ function KeyEntry({
   )
 }
 
+/** The main button: where the person goes from here. */
+function WayOn({ need }: { need: LicenceNeed }) {
+  const way = wayOn(need)
+  return (
+    <a className="q-btn primary end h-10" href={way.url} target="_blank" rel="noopener noreferrer">
+      {way.words}
+    </a>
+  )
+}
+
+/** The release the licence's updates still cover, for who stays on it. */
+function CoveredRelease({ version }: { version: string | undefined }) {
+  return (
+    <a
+      className="q-link"
+      href={version ? `${RELEASES}/tag/v${version}` : RELEASES}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      {version ? `Get version ${version}` : "Get an earlier version"}
+    </a>
+  )
+}
+
+/** Under the buttons: the covered release, and Check again for who has paid meanwhile. */
+function AfterPaying({
+  need,
+  working,
+  onCheck,
+}: {
+  need: LicenceNeed
+  working: "key" | "check" | null
+  onCheck: () => void
+}) {
+  return (
+    <p className="q-onb-after">
+      {need.reason === "updates_ended" ? (
+        <>
+          <CoveredRelease version={need.coveredVersion} />
+          {" · "}
+        </>
+      ) : null}
+      Already paid?{" "}
+      <button type="button" className="q-link" disabled={working !== null} onClick={onCheck}>
+        {working === "check" ? "Checking…" : "Check again"}
+      </button>
+    </p>
+  )
+}
+
 export function LicenceNeeded({
   need,
   onKey,
@@ -134,11 +176,9 @@ export function LicenceNeeded({
     if (alive.current) setWorking(null)
   }
 
-  const why = whyOf(need)
+  const why = WHY[need.reason]?.(need) ?? null
   const checks = need.reason === "offline" || need.reason === "unchecked"
-  const updates = need.reason === "updates_ended"
-  const covered = need.coveredVersion
-  const way = wayOn(need)
+  const recheck = () => void run("check", onRetry)
   return (
     <div className="q-onb-card narrow" data-testid="blocked" data-reason={need.reason}>
       <h1>
@@ -179,47 +219,15 @@ export function LicenceNeeded({
             type="button"
             className="q-btn primary end h-10"
             disabled={working !== null}
-            onClick={() => void run("check", onRetry)}
+            onClick={recheck}
           >
             {working === "check" ? "Checking…" : "Try again"}
           </button>
         ) : (
-          <a
-            className="q-btn primary end h-10"
-            href={way.url}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {way.words}
-          </a>
+          <WayOn need={need} />
         )}
       </div>
-      {checks ? null : (
-        <p className="q-onb-after">
-          {updates ? (
-            <>
-              <a
-                className="q-link"
-                href={covered ? `${RELEASES}/tag/v${covered}` : RELEASES}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {covered ? `Get version ${covered}` : "Get an earlier version"}
-              </a>
-              {" · "}
-            </>
-          ) : null}
-          Already paid?{" "}
-          <button
-            type="button"
-            className="q-link"
-            disabled={working !== null}
-            onClick={() => void run("check", onRetry)}
-          >
-            {working === "check" ? "Checking…" : "Check again"}
-          </button>
-        </p>
-      )}
+      {checks ? null : <AfterPaying need={need} working={working} onCheck={recheck} />}
     </div>
   )
 }

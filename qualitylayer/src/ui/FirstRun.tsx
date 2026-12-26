@@ -218,6 +218,52 @@ function leadOf(agent: FirstAgent, installed: SubagentModels[] | null | undefine
   return installed != null && installed.length === 0 ? { kind: "set-up" } : agent
 }
 
+/** The agent a first task starts with: the one asked for before, else the ready one, else the first. */
+function startAgentOf(
+  asked: DefaultsAgent | null,
+  lead: FirstAgent,
+  tabs: ReturnType<typeof agentTabs>,
+): DefaultsAgent {
+  if (asked !== null && tabs.includes(asked)) return asked
+  const ready = lead.kind === "start" ? lead.agent : null
+  return ready ?? tabs[0] ?? "other"
+}
+
+/** The page's one main action: the next move for the agent that leads it. */
+function MainAction({
+  lead,
+  signIn,
+  onSetup,
+  onStart,
+}: {
+  lead: FirstAgent
+  signIn: FirstSignIn
+  onSetup?: () => void
+  onStart?: (button: HTMLButtonElement) => void
+}) {
+  if (lead.kind === "checking") return <CheckingButton />
+  if (lead.kind === "sign-in" && (signIn.start || signIn.show || onSetup))
+    return <SignInButton agent={lead.agent} signIn={signIn} onSetup={onSetup} />
+  if (lead.kind === "set-up" && onSetup !== undefined)
+    return (
+      <button type="button" className="q-btn primary" data-testid="first-set-up" onClick={onSetup}>
+        <DownloadIcon className="size-4" aria-hidden="true" />
+        Set up an agent
+      </button>
+    )
+  if (onStart === undefined) return null
+  return (
+    <button
+      type="button"
+      className="q-btn primary"
+      data-testid="first-start"
+      onClick={(event) => onStart(event.currentTarget)}
+    >
+      Start your first task
+    </button>
+  )
+}
+
 export function FirstRun({
   draft,
   name = "",
@@ -256,10 +302,7 @@ export function FirstRun({
   const [savedDraft] = useState(readFirstDraft)
   const [enter] = useState(() => !enteredBefore())
   const lead = leadOf(agent, installed)
-  const asked = savedDraft?.agent ?? null
-  const ready = lead.kind === "start" ? lead.agent : null
-  const startAgent: DefaultsAgent =
-    asked !== null && tabs.includes(asked) ? asked : (ready ?? tabs[0] ?? "other")
+  const startAgent = startAgentOf(savedDraft?.agent ?? null, lead, tabs)
   // New task opens empty: its own placeholder shows the example. Only a request the person wrote is kept.
   const request = draft ?? savedDraft?.request ?? ""
   const [draftError, setDraftError] = useState(false)
@@ -270,26 +313,6 @@ export function FirstRun({
     if (!kept) return
     onTour?.(paused?.at ?? 0)
   }
-  const main =
-    lead.kind === "checking" ? (
-      <CheckingButton />
-    ) : lead.kind === "sign-in" && (signIn.start || signIn.show || onSetup) ? (
-      <SignInButton agent={lead.agent} signIn={signIn} onSetup={onSetup} />
-    ) : lead.kind === "set-up" && onSetup !== undefined ? (
-      <button type="button" className="q-btn primary" data-testid="first-set-up" onClick={onSetup}>
-        <DownloadIcon className="size-4" aria-hidden="true" />
-        Set up an agent
-      </button>
-    ) : onStart !== undefined ? (
-      <button
-        type="button"
-        className="q-btn primary"
-        data-testid="first-start"
-        onClick={(event) => onStart(request, startAgent, event.currentTarget)}
-      >
-        Start your first task
-      </button>
-    ) : null
   return (
     <div className="@container q-motion-own min-h-0 flex-1 overflow-auto" data-testid="first-run">
       <main className="q-fr" aria-labelledby="q-fr-h">
@@ -299,7 +322,14 @@ export function FirstRun({
           <p className="q-fr-lead">Chat with your agent, or plan a change before it builds.</p>
           {children}
           <div className="q-fr-acts">
-            {main}
+            <MainAction
+              lead={lead}
+              signIn={signIn}
+              onSetup={onSetup}
+              onStart={
+                onStart && ((button: HTMLButtonElement) => onStart(request, startAgent, button))
+              }
+            />
             {onTour !== undefined ? (
               <button type="button" className="q-btn quiet" onClick={startTour}>
                 {paused !== null

@@ -59,6 +59,7 @@ export function useArtifactViewer(props: ArtifactPageProps) {
   const { editor, page } = useArtifactEditor({
     manager: pageManager,
     html: folder.pageHtml,
+    failed: folder.pageError !== null,
     can: canVary && !pageManager?.fixed,
     tellRef,
   })

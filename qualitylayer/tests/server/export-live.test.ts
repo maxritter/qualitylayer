@@ -1,7 +1,7 @@
 // An interactive artifact is exported as the App shows it: it draws itself, answers clicks and still
 // reaches no network. Before 16.0.0 its scripts were cut out, and a page they draw came out nearly empty.
 import { afterAll, expect, test } from "bun:test"
-import { STORAGE_STAND_IN } from "../../src/core/artifact/pack-assets.ts"
+import { STORAGE_TAG } from "../../src/core/artifact/pack-assets.ts"
 import type { ExportPage } from "../../src/core/export/types.ts"
 import type { Ctx } from "../../src/ctx.ts"
 import { withBridge } from "../../src/server/artifact-bridge.ts"
@@ -23,9 +23,7 @@ const COUNTER = `<!doctype html><html><head><title>Counter</title></head><body><
 /** The page as the App hands it over: with its bridge. */
 const page = (title: string, html: string, extra: Partial<ExportPage> = {}): ExportPage => ({
   title,
-  html: withBridge(
-    html.replace(/^<!doctype[^>]*>/i, (d) => `${d}<script>${STORAGE_STAND_IN}</script>`),
-  ),
+  html: withBridge(html.replace(/^<!doctype[^>]*>/i, (d) => `${d}${STORAGE_TAG}`)),
   width: 800,
   ...extra,
 })
@@ -99,7 +97,9 @@ test.skipIf(chrome === null)(
       const chosen = "document.querySelector('[role=tab][aria-selected=true]').textContent"
       await tabs.waitFor("document.querySelectorAll('[role=tab]').length === 2")
       // Each frame opens in standards mode and has storage, which its sandbox denies it.
-      expect(both.match(/<!doctype html><meta[^>]*><script>\(function \(\) \{/gi)).toHaveLength(2)
+      expect(
+        both.match(/<!doctype html><meta[^>]*><script data-ql>\(function \(\) \{/gi),
+      ).toHaveLength(2)
       // The first page's own link opens the second page.
       await tabs.waitFor(`${chosen} === "Counter & more"`)
       expect(

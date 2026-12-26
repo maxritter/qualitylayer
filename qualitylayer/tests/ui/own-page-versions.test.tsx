@@ -100,8 +100,9 @@ async function artifact(answers: string[]) {
   } as unknown as ArtifactManager
   const tellRef = { current: null }
   const hook = rtl.renderHook(
-    ({ html }: { html: string }) => useArtifactEditor({ manager, html, can: true, tellRef }),
-    { initialProps: { html: "<p>first</p>" } },
+    ({ html, failed = false }: { html: string | null; failed?: boolean }) =>
+      useArtifactEditor({ manager, html, failed, can: html !== null || !failed, tellRef }),
+    { initialProps: { html: "<p>first</p>" } as { html: string | null; failed?: boolean } },
   )
   const editor = () => hook.result.current.editor
   const page = () => hook.result.current.page
@@ -113,7 +114,7 @@ async function artifact(answers: string[]) {
     )
     await rtl.waitFor(() => expect(page().html).toBe(`<p>${words}</p>`))
   }
-  return { hook, page, type }
+  return { hook, editor, page, type }
 }
 
 test("an artifact shows an earlier version of the person's own once it is put back", async () => {
@@ -137,4 +138,22 @@ test("the page as it was before the person typed is loaded anew when it is put b
   hook.rerender({ html: "<p>first</p>" })
   expect(page()).toMatchObject({ html: "<p>first</p>", drawn: "<p>first</p>" })
   expect(page().n).toBe(before + 1)
+})
+
+test("Edit stays open while the page is read again, and ends when it cannot be read", async () => {
+  const { hook, editor, page, type } = await artifact(["<p>one</p>", "<p>two</p>"])
+  hook.rerender({ html: null })
+  expect(editor()?.on).toBe(true)
+  hook.rerender({ html: "<p>first</p>" })
+  await type("one")
+  // A Library artifact has no page between its saved change and the read of it.
+  hook.rerender({ html: null })
+  expect(editor()?.on).toBe(true)
+  expect(page()).toMatchObject({ html: "<p>one</p>", drawn: "<p>first</p>" })
+  await type("two")
+  hook.rerender({ html: "<p>two</p>" })
+  expect(page()).toMatchObject({ html: "<p>two</p>", drawn: "<p>first</p>" })
+  hook.rerender({ html: null, failed: true })
+  expect(page().html).toBeNull()
+  await rtl.waitFor(() => expect(editor()?.on ?? false).toBe(false))
 })

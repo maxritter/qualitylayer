@@ -1,0 +1,169 @@
+// The real App against the real server, where a person meets it: Edit on a Library artifact keeps every
+// text they change, and names, settings and buttons stay inside the room they have.
+
+import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from "bun:test"
+import { mkdir, realpath } from "node:fs/promises"
+import { join } from "node:path"
+import type { Browser, Locator, Page } from "@playwright/test"
+import { resolveRepo } from "../../src/core/paths.ts"
+import { registerProject } from "../../src/core/task/store.ts"
+import { realCtx } from "../../src/ctx.ts"
+import { findChrome, pairedUrl } from "../helpers/chrome.ts"
+import { chromium } from "../helpers/chromium.ts"
+import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
+import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
+import { webExpect } from "../helpers/webExpect.ts"
+
+const chrome = findChrome()
+const browserTest = test.skipIf(chrome === null && process.env.QUALITYLAYER_REQUIRE_RENDER !== "1")
+const LONG = "a-repository-with-a-name-that-is-much-longer-than-any-button-or-field-can-show-it"
+
+let repo: TmpRepo
+let server: Cockpit
+let browser: Browser
+let page: Page
+let project = ""
+let folder = ""
+
+async function register(root: string) {
+  const ctx = realCtx({ env: repo.env, cwd: root })
+  const ref = await resolveRepo(ctx)
+  if (!ref.ok) throw new Error(ref.error.message)
+  await registerProject(ctx, ref.data)
+  return ref.data.id
+}
+
+async function artifact(name: string, title: string, body: string) {
+  const at = join(folder, ".qualitylayer/artifacts", name)
+  await mkdir(at, { recursive: true })
+  const facts = { v: 1, title, purpose: "Look", entry: "index.html" }
+  await Bun.write(join(at, "artifact.json"), JSON.stringify(facts))
+  await Bun.write(
+    join(at, "index.html"),
+    `<!doctype html><html lang="en"><head><title>${title}</title></head><body><main>${body}</main></body></html>\n`,
+  )
+}
+
+beforeAll(async () => {
+  if (chrome === null) return
+  await ensureBuilt()
+  repo = await tmpRepo()
+  folder = await realpath(repo.repo)
+  await artifact("checkout", "Checkout page", "<h1>Checkout</h1><p>Pay by card.</p>")
+  await artifact("header", "Header test", "<h1>Header</h1><p>Text.</p>")
+  project = await register(folder)
+  // With a task Home is itself and not the first visit.
+  expect((await repo.run(["task", "start", "Add a version flag"])).code).toBe(0)
+  const long = join(repo.root, LONG)
+  await mkdir(long)
+  await repo.git(["init", "-q"], long)
+  await repo.git(["commit", "-q", "--allow-empty", "-m", "start"], long)
+  await register(long)
+  server = await startCockpit(repo)
+  browser = await chromium.launch({ executablePath: chrome, headless: true })
+}, 180_000)
+beforeEach(async () => {
+  if (chrome === null) return
+  page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  const skip = page.locator(
+    '[data-testid="tour"] button.skip, [data-testid="blocked"] .foot button',
+  )
+  await page.addLocatorHandler(skip, () => skip.first().click())
+  await page.goto(await pairedUrl(`${server.base}/?token=${server.token}&in=app#/artifacts`))
+})
+afterEach(() => page?.close())
+afterAll(async () => {
+  await browser?.close()
+  await server?.stop()
+  await repo?.cleanup()
+})
+
+const go = (hash: string) => page.goto(`${server.base}/?in=app${hash}`)
+const artifactHash = (name: string) =>
+  `#/artifact/${encodeURIComponent(project)}/${encodeURIComponent(`.qualitylayer/artifacts/${name}/index.html`)}`
+
+/** Every word of the element is on the screen: nothing of it is cut. */
+const uncut = (name: Locator) =>
+  webExpect.poll(() => name.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThan(2)
+const rightOf = (el: Locator) => el.evaluate((node) => node.getBoundingClientRect().right)
+
+browserTest(
+  "one text after another is changed on a Library artifact, and each is kept",
+  async () => {
+    await go(artifactHash("checkout"))
+    const frame = page.getByTestId("artifact-page-frame").contentFrame()
+    await page.getByTestId("artifact-edit").click()
+    await webExpect(frame.locator("h1")).toHaveAttribute("data-ql-text", "")
+    await frame.locator("h1").click()
+    await page.keyboard.press("End")
+    await page.keyboard.type(" now")
+    await frame.locator("p").click()
+    await page.keyboard.press("End")
+    await page.keyboard.type(" Or ask us for an invoice, we send one the same day.", { delay: 40 })
+    await page.keyboard.press("Enter")
+    await webExpect(page.getByTestId("edit-count")).toHaveText("2 changes")
+    const file = Bun.file(join(folder, ".qualitylayer/artifacts/checkout/index.html"))
+    await webExpect
+      .poll(() => file.text())
+      .toContain(
+        "<h1>Checkout now</h1><p>Pay by card. Or ask us for an invoice, we send one the same day.</p>",
+      )
+    await page.getByTestId("edit-done").click()
+    await webExpect(page.getByTestId("artifact-edit")).toBeVisible()
+    await webExpect(frame.locator("h1")).toHaveText("Checkout now")
+  },
+)
+
+browserTest(
+  "an artifact's name is whole beside its tools, also straight after another one",
+  async () => {
+    const name = page.locator('[data-testid="artifact-header"] .ds-name')
+    for (const [at, title] of [
+      ["header", "Header test"],
+      ["checkout", "Checkout page"],
+      ["header", "Header test"],
+    ] as const) {
+      await page.evaluate((hash) => {
+        location.hash = hash
+      }, artifactHash(at))
+      await webExpect(name).toHaveText(title)
+      await webExpect(page.getByTestId("artifact-edit")).toBeVisible()
+      await webExpect(page.getByRole("button", { name: "Share" })).toBeVisible()
+      await uncut(name)
+    }
+  },
+)
+
+browserTest(
+  "Standard's settings, a long project name and Save to a long repository fit",
+  async () => {
+    await page.setViewportSize({ width: 1024, height: 768 })
+    await go("#/factories/ql/standard")
+    const panel = page.locator(".fac-cfg")
+    await webExpect(panel.getByRole("radio", { name: "Verify" })).toBeVisible()
+    for (const button of await panel.getByRole("radio").all())
+      expect(await rightOf(button)).toBeLessThanOrEqual(1024)
+
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await go("#/")
+    const picker = page.locator(".q-project-trigger").first()
+    await picker.click()
+    await page.getByRole("option", { name: new RegExp(LONG) }).click()
+    await webExpect(picker).toContainText(LONG)
+    expect(await rightOf(picker.locator("b"))).toBeLessThanOrEqual(await rightOf(picker))
+
+    await go("#/factories")
+    await page.getByRole("button", { name: "New factory" }).first().click()
+    const dialog = page.getByTestId("factory-new-drawer")
+    await dialog.getByLabel("Repository").click()
+    await page.getByRole("option", { name: new RegExp(LONG) }).click()
+    await dialog.getByLabel("Name", { exact: true }).fill("own")
+    await dialog.getByText("Build on a built-in").click()
+    await dialog.getByRole("button", { name: "Validate" }).click()
+    const save = dialog.getByRole("button", { name: /^Save to/ })
+    await webExpect(save).toBeVisible()
+    const edge = await rightOf(dialog)
+    for (const part of [save, dialog.getByLabel("Name", { exact: true })])
+      expect(await rightOf(part)).toBeLessThan(edge)
+  },
+)

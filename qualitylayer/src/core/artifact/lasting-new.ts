@@ -8,7 +8,7 @@ import type { Ctx, Result } from "../../ctx.ts"
 import { fillArtifact, type KeepResult } from "./format.ts"
 import { keepArtifact } from "./lasting-write.ts"
 
-const BLANK = `<!doctype html>
+export const BLANK = `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">

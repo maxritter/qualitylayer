@@ -10,6 +10,8 @@ import { type PageEditor, usePageEditor } from "./use-page-editor.ts"
 const OWN_KEPT = 20
 
 type Held = {
+  /** Which page it is. */
+  of: string
   /** The page as it was read when the person began to change it. */
   read: string | null
   /** The page now; null while it is the one that was read. */
@@ -29,14 +31,18 @@ function readAgain(held: Held, read: string | null): Held {
   if (at >= 0) return { ...held, read, due: read === held.html ? [] : held.due.slice(at + 1) }
   // The frame was loaded with this very page, and what was typed in it since is still there.
   const stale = held.drawn !== null && held.drawn === read
-  return { ...NOTHING, read, n: stale ? held.n + 1 : held.n }
+  return { ...held, ...NOTHING, read, n: stale ? held.n + 1 : held.n }
 }
 
-function useHeldPage(read: string | null) {
+/** A page read again is absent until it is back: the one on the screen stays, unless it cannot be read. */
+function useHeldPage(of: string, given: string | null, failed: boolean) {
   const own = useRef<string[]>([])
   const isOwn = useCallback((html: string) => own.current.includes(html), [])
-  const [held, setHeld] = useState<Held>({ read, ...NOTHING, n: 0 })
-  if (held.read !== read) setHeld(readAgain(held, read))
+  const [held, setHeld] = useState<Held>({ of, read: given, ...NOTHING, n: 0 })
+  const same = held.of === of
+  const read = given === null && same && !failed ? held.read : given
+  if (!same) setHeld({ ...NOTHING, of, read, n: held.n })
+  else if (held.read !== read) setHeld(readAgain(held, read))
   const adopt = useCallback((html: string, redraw: boolean) => {
     own.current = [...own.current, html].slice(-OWN_KEPT)
     setHeld((was) => ({
@@ -55,16 +61,20 @@ const NOWHERE = { scope: "task" as const, id: "" }
 export function useArtifactEditor({
   manager,
   html,
+  failed = false,
   can,
   tellRef,
 }: {
   manager: ArtifactManager | undefined
-  /** The page as it was read. */
+  /** The page as it was read; null while it is read, and where it cannot be. */
   html: string | null
+  /** It could not be read. */
+  failed?: boolean
   can: boolean
   tellRef: RefObject<((data: Record<string, unknown>) => void) | null>
 }) {
-  const page = useHeldPage(html)
+  const { where = NOWHERE, file = null } = manager ?? {}
+  const page = useHeldPage(`${where.scope}:${where.id}:${file ?? ""}`, html, failed)
   const tell = useCallback((data: Record<string, unknown>) => tellRef.current?.(data), [tellRef])
   const latest = useRef(manager)
   latest.current = manager
@@ -78,8 +88,8 @@ export function useArtifactEditor({
     [adopt],
   )
   const editor = usePageEditor({
-    where: manager?.where ?? NOWHERE,
-    file: manager?.file ?? null,
+    where,
+    file,
     html: page.html,
     can: can && page.html !== null,
     tell,

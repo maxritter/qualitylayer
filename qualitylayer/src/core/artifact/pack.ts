@@ -23,7 +23,7 @@ import {
   ARTIFACT_PACKED_MAX_BYTES,
   ARTIFACT_PAGE_NAME,
 } from "./format.ts"
-import { STORAGE_STAND_IN, scriptText } from "./pack-assets.ts"
+import { STORAGE_TAG, scriptText } from "./pack-assets.ts"
 import { Packer } from "./pack-resolver.ts"
 import { stampFolder } from "./pack-stamp.ts"
 import { packHtmlPage } from "./pack-tags.ts"
@@ -105,7 +105,7 @@ export async function packPageSource(
   const doctype = body.match(/^\s*<!doctype[^>]*>/i)?.[0] ?? ""
   const charset = /<meta\b[^>]*\bcharset\s*=/i.test(body) ? "" : '<meta charset="utf-8">'
   const react = packer.usesReact ? `<script>${scriptText(await runtime())}</script>` : ""
-  const html = `${doctype}${charset}<script>${STORAGE_STAND_IN}</script>${react}${body.slice(doctype.length)}`
+  const html = `${doctype}${charset}${STORAGE_TAG}${react}${body.slice(doctype.length)}`
   if (Buffer.byteLength(html) > ARTIFACT_PACKED_MAX_BYTES)
     return err({
       code: "bad_args",

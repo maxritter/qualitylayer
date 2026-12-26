@@ -28,6 +28,8 @@ export const STORAGE_STAND_IN = `(function () {
     try { Object.defineProperty(window, name, { value: memory(), configurable: true }); } catch (e) {}
   });
 })();`
+/** It as every page gets it, marked as ours: a page with nothing else in it has no script of its own. */
+export const STORAGE_TAG = `<script data-ql>${STORAGE_STAND_IN}</script>`
 
 /** A script's text made safe to put between `<script>` tags. */
 export function scriptText(js: string): string {

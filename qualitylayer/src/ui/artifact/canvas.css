@@ -53,6 +53,7 @@
   }
   .dc-find:focus-within {
     border-color: var(--ql-accent);
+    box-shadow: 0 0 0 1px var(--ql-accent);
   }
   .dc-find svg {
     flex: none;
@@ -173,6 +174,10 @@
   .dc-workspace :focus-visible {
     outline: 2px solid var(--ql-accent);
     outline-offset: 3px;
+  }
+  /* The field around it carries the ring. */
+  .dc-find input:focus-visible {
+    outline: 0;
   }
   .dc-purpose {
     font-size: 12px;

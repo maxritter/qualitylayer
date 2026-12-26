@@ -154,13 +154,13 @@ describe("the fixture folder, packed", () => {
   test("the storage stand-in and UTF-8 come before everything the page says", async () => {
     for (const page of ["index.html", "settings.html"]) {
       const html = (await must(FIXTURE, page)).html
-      expect(html.startsWith("<!doctype html><script>(function () {")).toBe(true)
+      expect(html.startsWith("<!doctype html><script data-ql>(function () {")).toBe(true)
       expect(html.indexOf("localStorage")).toBeLessThan(html.indexOf("<title>"))
     }
     // A page without a charset gets one; the one it names is kept as it is.
     const plain = folder({ "index.html": "<!doctype html><title>x</title><p>é</p>" })
     expect((await must(plain.dir, "index.html")).html).toStartWith(
-      '<!doctype html><meta charset="utf-8"><script>',
+      '<!doctype html><meta charset="utf-8"><script data-ql>',
     )
     expect(STORAGE_STAND_IN).toContain("sessionStorage")
   })

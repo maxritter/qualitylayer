@@ -4,6 +4,22 @@
 
 const runsOver = (row: HTMLElement) => row.scrollWidth > row.clientWidth
 
+/** Calls back whenever the row, one of its `parts` or its content changes; the returned call ends it. */
+export function watchRow(
+  row: HTMLElement,
+  changed: () => void,
+  parts: readonly Element[] = [],
+): () => void {
+  const size = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(changed)
+  for (const each of [row, ...parts]) size?.observe(each)
+  const content = new MutationObserver(changed)
+  content.observe(row, { childList: true, subtree: true, characterData: true })
+  return () => {
+    size?.disconnect()
+    content.disconnect()
+  }
+}
+
 /** Folds the row now and whenever its width or its content changes; the returned call ends it. */
 export function watchFolds(
   row: HTMLElement,
@@ -19,13 +35,9 @@ export function watchFolds(
     }
   }
   fold()
-  const size = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(fold)
-  size?.observe(row)
-  const content = new MutationObserver(fold)
-  content.observe(row, { childList: true, subtree: true, characterData: true })
+  const leave = watchRow(row, fold)
   return () => {
-    size?.disconnect()
-    content.disconnect()
+    leave()
     delete row.dataset.fold
   }
 }

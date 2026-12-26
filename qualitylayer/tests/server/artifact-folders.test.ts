@@ -127,7 +127,7 @@ describe("a page of a folder artifact", () => {
     const html = served.json.html as string
     expect(
       html.startsWith(
-        `<!doctype html><meta http-equiv="Content-Security-Policy" content="${ARTIFACT_PAGE_CSP}"><script>(function () {`,
+        `<!doctype html><meta http-equiv="Content-Security-Policy" content="${ARTIFACT_PAGE_CSP}"><script data-ql>(function () {`,
       ),
     ).toBe(true)
     expect(html).toContain('React.createElement("button"')

@@ -2,7 +2,12 @@
 // and a page that is blank for another reason is found, with the theme and the cause.
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
+import { mkdtemp, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { type Browser, findChrome, launchChrome, type Page } from "../../scripts/chrome.ts"
+import { BLANK } from "../../src/core/artifact/lasting-new.ts"
+import { packArtifactPage } from "../../src/core/artifact/pack.ts"
 import { PAGE_PAINT, type PagePaint } from "../../src/core/artifact/page-paint.ts"
 import { SET_PAGE_THEME } from "../../src/core/artifact/page-theme.ts"
 import { injectInteractiveThemeToggle } from "../../src/core/export/theme-toggle.ts"
@@ -158,6 +163,20 @@ describe.skipIf(chrome === null)("what a page shows", () => {
   test("an empty page is not a page that lost its content", async () => {
     expect(await paint(await opened("", ""))).toEqual({ shows: false, content: false })
   })
+})
+
+test.skipIf(chrome === null)("an artifact made with Create blank lost nothing", async () => {
+  const root = await mkdtemp(join(tmpdir(), "ql-blank-"))
+  try {
+    await Bun.write(join(root, "index.html"), BLANK)
+    const packed = await packArtifactPage(root, "index.html", async () => "")
+    if (!packed.ok || browser === null) throw new Error("no page")
+    const page = await browser.open("about:blank")
+    await page.evaluate(`document.write(${JSON.stringify(packed.data.html)}); document.close()`)
+    expect(await paint(page)).toEqual({ shows: false, content: false })
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 test.skipIf(chrome === null)(

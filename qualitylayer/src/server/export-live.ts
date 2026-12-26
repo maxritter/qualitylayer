@@ -2,7 +2,7 @@
 // App's own no-network policy. One page is the file; several stand behind a row of page tabs, each in a
 // frame of its own as in the App, so their styles and scripts never meet.
 
-import { STORAGE_STAND_IN } from "../core/artifact/pack-assets.ts"
+import { STORAGE_TAG } from "../core/artifact/pack-assets.ts"
 import { SET_PAGE_THEME } from "../core/artifact/page-theme.ts"
 import {
   beforeBodyEnd,
@@ -15,10 +15,8 @@ import { ARTIFACT_PAGE_CSP, withoutBridge, withPolicy } from "./artifact-bridge.
 import { escapeHtml } from "./export-files-validate.ts"
 import { selectStateScript } from "./render-scripts.ts"
 
-const STAND_IN = `<script>${STORAGE_STAND_IN}</script>`
-
 /** The page as written: without the App's bridge and its stand-in for storage. */
-const ownHtml = (page: ExportPage) => withoutBridge(page.html).replace(STAND_IN, () => "")
+const ownHtml = (page: ExportPage) => withoutBridge(page.html).replace(STORAGE_TAG, () => "")
 
 /** Whether a design page runs scripts of its own. */
 export const runsScripts = (page: ExportPage): boolean =>
@@ -53,7 +51,7 @@ function standalone(page: ExportPage): string {
 function framed(page: ExportPage): string {
   const html = beforeBodyEnd(standalone(page), asScript(FRAME))
   const doctype = /^\s*<!doctype[^>]*>/i.exec(html)?.[0] ?? ""
-  return withPolicy(`${doctype}${STAND_IN}${html.slice(doctype.length)}`)
+  return withPolicy(`${doctype}${STORAGE_TAG}${html.slice(doctype.length)}`)
 }
 
 // Inside a frame: follow the file's light or dark, scroll to the page's own sections (a frame resolves

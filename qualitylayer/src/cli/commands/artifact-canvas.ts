@@ -1,28 +1,18 @@
-import { type CanvasAuthorization, runCanvas, variationFile } from "../../core/artifact/canvas.ts"
-import {
-  advanceCanvasAssignment,
-  canvasSourceRevision,
-  checkCanvasOperation,
-} from "../../core/artifact/canvas-assignment.ts"
-import type {
-  CanvasAddress,
-  CanvasAssignment,
-} from "../../core/artifact/canvas-assignment-types.ts"
+import { runCanvas, variationFile } from "../../core/artifact/canvas.ts"
+import type { CanvasAddress } from "../../core/artifact/canvas-assignment-types.ts"
 import {
   CANVAS_UNASSIGNED,
   canvasAuthority,
   canvasReferenceSession,
   canvasRun,
-  canvasWriteSession,
   recordCanvasPoint,
 } from "../../core/artifact/canvas-authority.ts"
-import { checkCanvasNote } from "../../core/artifact/canvas-note.ts"
 import type { CanvasDocument } from "../../core/artifact/canvas-types.ts"
 import type { ArtifactHome } from "../../core/artifact/store.ts"
-import { updateRun } from "../../core/run/registry.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { asksForPlan, keepForPlan } from "./artifact-canvas-plan.ts"
 import { referencePicture } from "./artifact-canvas-reference.ts"
+import { type Operation, variationEdit, writeAuthorization } from "./artifact-canvas-write.ts"
 import {
   type ArtifactFlags,
   badArgs,
@@ -34,33 +24,6 @@ import {
 
 const CANVAS_ELSEWHERE =
   "This canvas belongs to another agent's session. Work on the artifact this session was opened for."
-
-/** After a fork or a save: the variation's own file, and the operation that takes the next edit in. */
-async function variationEdit(
-  ctx: Ctx,
-  { home, name, page }: { home: ArtifactHome; name: string; page: string | true | undefined },
-  doc: CanvasDocument,
-  op: Record<string, unknown>,
-) {
-  const frame =
-    op.kind === "fork" ? doc.frames.at(-1) : doc.frames.find(({ id }) => id === op.frame)
-  const variation = doc.variations.find(({ id }) => id === frame?.source)
-  const file = await variationFile(ctx, home, variation)
-  if (!frame || !variation || !file) return undefined
-  const on = `${name}${typeof page === "string" ? ` --page ${page}` : ""}`
-  const save = {
-    kind: "save",
-    frame: frame.id,
-    expected: doc.revision,
-    sourceRevision: variation.revision,
-  }
-  return {
-    edit: { frame: frame.id, file, save },
-    message: `${op.kind === "fork" ? "The variation is on the canvas beside the original, still the same design. Restyle" : "The variation shows your edit on the canvas. To go on, edit"} its own page ${file} like any draft, then run artifact canvas ${on} --operation '${JSON.stringify(save)}'. Look at it with artifact shot ${on} --frame ${frame.id}. The original and the other views stay as they are.`,
-  }
-}
-
-type Operation = Record<string, unknown>
 
 /** The one JSON operation the command was given; undefined for a read. */
 async function readOperation(ctx: Ctx, at: Where, flags: ArtifactFlags): Promise<Result<unknown>> {
@@ -75,42 +38,6 @@ async function readOperation(ctx: Ctx, at: Where, flags: ArtifactFlags): Promise
     return badArgs("Use a JSON object with the revision from artifact canvas.")
   }
 }
-
-/** A fork carries the request's only image reference by itself, and no image the request does not name. */
-function settleReference(grant: CanvasAssignment, op: Operation) {
-  if (op.kind !== "fork") return
-  if (op.reference === undefined && grant.references?.length === 1)
-    op.reference = grant.references[0]?.frame
-  if (op.reference !== undefined && !grant.references?.some(({ frame }) => frame === op.reference))
-    throw Error("Include this reference in the request and resend it before forking.")
-}
-
-/** Holds a write to the person's request, then moves the request on to what the write made. */
-const writeAuthorization =
-  (ctx: Ctx, address: CanvasAddress): CanvasAuthorization =>
-  async ({ canvas, operation: op }) => {
-    const { run, grant } = canvasWriteSession(ctx, address, canvas)
-    settleReference(grant, op)
-    const check = op.kind === "note" ? checkCanvasNote : checkCanvasOperation
-    check(grant, canvas, op)
-    const before = { ...canvas, frames: canvas.frames.slice() }
-    return (saved) => {
-      const next = { ...advanceCanvasAssignment(grant, before, saved, op), at: ctx.clock.now() }
-      const minted = next.targets.find(
-        (target) => !grant.targets.some(({ frame }) => frame === target.frame),
-      )
-      const touched = saved.frames.find(({ id }) => id === (minted?.frame ?? op.frame))
-      const point = touched && {
-        frame: touched.id,
-        sourceRevision: canvasSourceRevision(saved, touched.source),
-        element: op.element,
-      }
-      if (point && recordCanvasPoint(ctx, address, saved, point, grant, next)) return
-      updateRun(ctx.home, run.id, run.generation, (current) =>
-        current.canvasAssignment?.sequence === grant.sequence ? { canvasAssignment: next } : null,
-      )
-    }
-  }
 
 /** A point names the frame the App was handed for Follow; whether the person's view follows stays theirs. */
 function pointedAt(doc: CanvasDocument, point: Operation | undefined) {
@@ -196,7 +123,7 @@ async function operateCanvas(ctx: Ctx, opened: Opened, operation: unknown) {
   const doc = applied.data
   if (object?.kind === "reference") return referencePicture(ctx, address, doc, object)
   const point = object?.kind === "point" ? object : undefined
-  if (point && !recordCanvasPoint(ctx, address, doc, point))
+  if (point && !recordCanvasPoint(ctx, address, { doc, point }))
     return badArgs("Choose a current frame in this agent’s canvas and try again.")
   const edit =
     object?.kind === "fork" || object?.kind === "save"

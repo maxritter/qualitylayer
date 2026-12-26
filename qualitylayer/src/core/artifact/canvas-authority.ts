@@ -8,16 +8,22 @@ import { sessionKey } from "../task/binding.ts"
 import { observedTarget } from "../task/bound-target.ts"
 import { pastedWords } from "./agent-request.ts"
 import { currentAssignment, sameCanvas, targetIsCurrent } from "./canvas-assignment.ts"
-import type { CanvasAddress, CanvasAssignment } from "./canvas-assignment-types.ts"
+import type {
+  CanvasAddress,
+  CanvasAssignment,
+  CanvasPending,
+  CanvasTarget,
+} from "./canvas-assignment-types.ts"
+import { activeCanvasAssignment, runOwnsCanvas } from "./canvas-grant.ts"
 import type { CanvasDocument } from "./canvas-types.ts"
 
 export type { CanvasRequest } from "./canvas-assignment-types.ts"
+export { canEditCanvas, runOwnsCanvas } from "./canvas-grant.ts"
 
 /** What an agent without the request is told: who can do this, and that a copy is not the answer. */
 export const CANVAS_UNASSIGNED =
   "Nothing was changed: this session holds no request for this canvas. Only the artifact's own agent, working on the person's current message in the App, edits it. Ask the person to open the artifact, choose Variations, select the view and send the request there. Do not make a second draft instead."
 
-const FIFTEEN_MINUTES = 15 * 60 * 1000
 const IN_FLIGHT = 90 * 1000
 export const canvasMessageHash = (words: string) =>
   createHash("sha256").update(words.replace(/\r\n/g, "\n").trim()).digest("hex")
@@ -29,20 +35,21 @@ function isPreparedMessage(words: string, hash: string) {
   return pasted !== null && canvasMessageHash(pasted) === hash
 }
 
-export function canEditCanvas(
-  turn: CanvasAddress & { open: boolean; at: number },
-  target: CanvasAddress,
-  now: number,
-) {
-  return turn.open && turn.at <= now && now - turn.at < FIFTEEN_MINUTES && sameCanvas(turn, target)
-}
+/** A message the person sent that the agent took in, not one it refused or was stopped on. */
+const isAcceptedPrompt = (event: RunEvent) =>
+  event.event === "UserPromptSubmit" && event.accepted !== false && !event.interrupted
 
-export function runOwnsCanvas(run: RunRecord, target: CanvasAddress): boolean {
-  const binding = run.artifactBinding?.address
-  if (binding)
-    return sameCanvas({ scope: binding.scope, owner: binding.id, file: binding.file }, target)
-  const owner = run.task ?? (run.purpose.kind === "task" ? run.purpose.task : undefined)
-  return target.scope === "task" && owner === target.owner
+/** The prompt follows the App's own send closely enough to be it. */
+const followsSend = (pending: CanvasPending, event: RunEvent, at: number) =>
+  pending.after < event.sequence && pending.at <= at && at - pending.at < IN_FLIGHT
+
+/** The request the App sent with these words, for a canvas this run owns. */
+function sentRequest(run: RunRecord, event: RunEvent, words: unknown, at: number) {
+  const pending = run.canvasPending
+  if (!pending || typeof words !== "string" || !followsSend(pending, event, at)) return undefined
+  return isPreparedMessage(words, pending.hash) && runOwnsCanvas(run, pending.request)
+    ? pending.request
+    : undefined
 }
 
 export function canvasPromptPatch(
@@ -51,24 +58,9 @@ export function canvasPromptPatch(
   words: unknown,
   direct: boolean,
 ) {
-  if (
-    !direct ||
-    !event.lead ||
-    event.event !== "UserPromptSubmit" ||
-    event.accepted === false ||
-    event.interrupted
-  )
-    return {}
-  const pending = run.canvasPending
+  if (!direct || !event.lead || !isAcceptedPrompt(event)) return {}
   const at = Date.parse(event.at)
-  const matches =
-    pending &&
-    typeof words === "string" &&
-    pending.after < event.sequence &&
-    pending.at <= at &&
-    at - pending.at < IN_FLIGHT &&
-    isPreparedMessage(words, pending.hash) &&
-    runOwnsCanvas(run, pending.request)
+  const request = sentRequest(run, event, words, at)
   const turn = {
     generation: event.generation,
     session: event.nativeSession,
@@ -76,8 +68,8 @@ export function canvasPromptPatch(
     at,
   }
   const canvasAssignment: CanvasAssignment | undefined =
-    matches && (pending.request.targets.length || pending.request.references?.length)
-      ? { ...pending.request, ...turn }
+    request && (request.targets.length || request.references?.length)
+      ? { ...request, ...turn }
       : ownAssignment(run, turn)
   return { canvasPending: undefined, canvasAssignment }
 }
@@ -128,31 +120,6 @@ function managedCanvas(ctx: Ctx, target: CanvasAddress) {
   return own && own !== run.nativeSession ? null : run
 }
 
-export function activeCanvasAssignment(
-  run: RunRecord,
-  target: CanvasAddress,
-  now: number,
-): CanvasAssignment | undefined {
-  const grant = run.canvasAssignment
-  if (
-    !grant ||
-    grant.generation !== run.generation ||
-    grant.session !== run.nativeSession ||
-    grant.sequence !== run.lastPrompt?.sequence ||
-    !runOwnsCanvas(run, target)
-  )
-    return undefined
-  const stopped = run.runEvents?.some(
-    (event) =>
-      event.generation === grant.generation &&
-      event.nativeSession === grant.session &&
-      event.lead &&
-      event.sequence > grant.sequence &&
-      (event.event === "Stop" || event.event === "SessionEnd" || event.interrupted),
-  )
-  return canEditCanvas({ ...grant, open: !stopped }, target, now) ? grant : undefined
-}
-
 export function canvasWriteSession(ctx: Ctx, target: CanvasAddress, doc: CanvasDocument) {
   const run = managedCanvas(ctx, target)
   const grant = run && activeCanvasAssignment(run, target, ctx.clock.now())
@@ -160,46 +127,47 @@ export function canvasWriteSession(ctx: Ctx, target: CanvasAddress, doc: CanvasD
   return { run, grant: currentAssignment(grant, doc) }
 }
 
+type PointedAt = {
+  doc: CanvasDocument
+  point: Record<string, unknown>
+  /** The assignment the write was made under, and what it becomes; absent when the agent only points. */
+  write?: { grant: CanvasAssignment; next: CanvasAssignment }
+}
+
+/** The view a point names, when the canvas still shows it as the agent read it. */
+function pointedTarget(doc: CanvasDocument, point: Record<string, unknown>): CanvasTarget | null {
+  const { frame, sourceRevision, element } = point
+  const source = doc.frames.find(({ id }) => id === frame)?.source
+  if (!source || typeof frame !== "string" || typeof sourceRevision !== "string") return null
+  if (element !== undefined && typeof element !== "string") return null
+  const target = { frame, source, sourceRevision, element }
+  return targetIsCurrent(doc, target) ? target : null
+}
+
+const coversPoint = (item: CanvasTarget, pointed: CanvasTarget) =>
+  item.frame === pointed.frame &&
+  item.sourceRevision === pointed.sourceRevision &&
+  (!item.element || item.element === pointed.element)
+
 export function recordCanvasPoint(
   ctx: Ctx,
   target: CanvasAddress,
-  doc: CanvasDocument,
-  point: Record<string, unknown>,
-  assignment?: CanvasAssignment,
-  next?: CanvasAssignment,
-) {
+  { doc, point, write }: PointedAt,
+): boolean {
   const run = managedCanvas(ctx, target)
-  const source = doc.frames.find(({ id }) => id === point.frame)?.source
-  if (
-    !run ||
-    !source ||
-    typeof point.frame !== "string" ||
-    typeof point.sourceRevision !== "string" ||
-    (point.element !== undefined && typeof point.element !== "string") ||
-    !targetIsCurrent(doc, {
-      frame: point.frame,
-      source,
-      sourceRevision: point.sourceRevision,
-      element: point.element,
-    })
-  )
-    return false
+  const pointed = pointedTarget(doc, point)
+  if (!run || !pointed) return false
   let recorded = false
   updateRun(ctx.home, run.id, run.generation, (current) => {
     if (
       current.nativeSession !== run.nativeSession ||
-      (assignment && current.canvasAssignment?.sequence !== assignment.sequence)
+      (write && current.canvasAssignment?.sequence !== write.grant.sequence)
     )
       return null
     const at = ctx.clock.now()
     const active = activeCanvasAssignment(current, target, at)
-    const assigned = active?.targets.some(
-      (item) =>
-        item.frame === point.frame &&
-        item.sourceRevision === point.sourceRevision &&
-        (!item.element || item.element === point.element),
-    )
-    const refreshed = next ?? (assigned && active ? { ...active, at } : undefined)
+    const assigned = active?.targets.some((item) => coversPoint(item, pointed))
+    const refreshed = write?.next ?? (assigned && active ? { ...active, at } : undefined)
     recorded = true
     return {
       ...(refreshed ? { canvasAssignment: refreshed } : {}),
@@ -208,9 +176,9 @@ export function recordCanvasPoint(
         generation: run.generation,
         at,
         sequence: (current.canvasPoint?.sequence ?? 0) + 1,
-        frame: point.frame as string,
-        sourceRevision: point.sourceRevision as string,
-        ...(point.element ? { element: point.element as string } : {}),
+        frame: pointed.frame,
+        sourceRevision: pointed.sourceRevision,
+        ...(pointed.element ? { element: pointed.element } : {}),
       },
     }
   })

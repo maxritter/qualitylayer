@@ -167,6 +167,26 @@ test("only a writer's approval of the pushed commit counts", async () => {
   expect(await readSent(ctx, task)).toEqual(before)
 })
 
+test("an approval its reviewer took back, or one of a commit the checkout has left, settles nothing", async () => {
+  const task = await taskNow()
+  const before = await readSent(ctx, task)
+  const nothing = async () => {
+    await look()
+    expect((await readGate(ctx, task))?.decision).toBe("pending")
+    expect(await readShipRecord(ctx, task)).toBeNull()
+    expect(await readSent(ctx, task)).toEqual(before)
+  }
+  const approved = { id: "R7", author: { login: "klee" }, state: "APPROVED", commit: "head" }
+  github.setPr([approved, { ...approved, id: "R8", state: "CHANGES_REQUESTED" }])
+  await nothing()
+  const head = (await repo.git(["rev-parse", "HEAD"])).trim()
+  await repo.git(["commit", "--quiet", "--allow-empty", "-m", "another session's"])
+  github.setPr([approved])
+  await nothing()
+  github.setPr([])
+  await repo.git(["reset", "--quiet", "--keep", head])
+})
+
 test("a closed request brings no approval; the App's click sends the change to a new one", async () => {
   const task = await taskNow()
   github.setPr([{ id: "R6", author: { login: "klee" }, state: "APPROVED", commit: "head" }])
@@ -190,7 +210,11 @@ test("a closed request brings no approval; the App's click sends the change to a
 
 test("a writer's approval of the sent commit settles the final review and ships through the request", async () => {
   const task = await taskNow()
-  github.setPr([{ id: "R2", author: { login: "klee" }, state: "APPROVED", commit: "head" }])
+  // A remark after the approval does not take it back.
+  github.setPr([
+    { id: "R2", author: { login: "klee" }, state: "APPROVED", commit: "head" },
+    { id: "R9", author: { login: "klee" }, state: "COMMENTED", commit: "head" },
+  ])
   await look()
   const decided = await readGate(ctx, task)
   expect(decided).toMatchObject({

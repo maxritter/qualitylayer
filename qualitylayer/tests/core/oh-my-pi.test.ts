@@ -93,7 +93,7 @@ describe("Oh My Pi, the ninth native agent", () => {
       label: "Pi",
       skills: "/home/u/.pi/agent/skills",
     })
-    expect(ompExt?.text).toContain('import("@oh-my-pi/pi-tui")')
+    expect(ompExt?.text).toContain('import("@oh-my-pi/pi-tui/text/width")')
     expect(ompExt?.text).not.toContain("@earendil-works/pi-tui")
     expect(ompExt?.text).toContain('const AGENT = "oh-my-pi"')
     expect(piExt?.text).toContain('import("@earendil-works/pi-tui")')

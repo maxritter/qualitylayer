@@ -19,7 +19,7 @@ function filled(
   agent?: AgentTarget["agent"],
 ): string {
   const tools = JSON.stringify(MEMORY_TOOLS)
-  const tuiModule = agent === "oh-my-pi" ? "@oh-my-pi/pi-tui" : "@earendil-works/pi-tui"
+  const tuiModule = agent === "oh-my-pi" ? "@oh-my-pi/pi-tui/text/width" : "@earendil-works/pi-tui"
   return template
     .replace('"{{QUALITYLAYER_BIN}}"', () => JSON.stringify(binary))
     .replace('"{{QUALITYLAYER_AGENT}}"', () => JSON.stringify(agent ?? "pi"))

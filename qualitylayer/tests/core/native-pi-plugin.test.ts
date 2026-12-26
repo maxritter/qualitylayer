@@ -48,7 +48,7 @@ test("Pi asks single, Other and multiple choices and forwards the completed resu
     const stub = join(root, "typebox.mjs")
     writeFileSync(
       stub,
-      'export const Type = new Proxy({}, {get: () => (...args) => ({args})}); export const Key={escape:"\\u001b",up:"\\u001b[A",down:"\\u001b[B",enter:"\\r"};export const matchesKey=(key,expected)=>key===expected;export const wrapTextWithAnsi=text=>[text]\n',
+      'export const Type = new Proxy({}, {get: () => (...args) => ({args})}); const bytes={escape:"\\u001b",up:"\\u001b[A",down:"\\u001b[B",enter:"\\r",space:" "};export const matchesKey=(key,expected)=>key===bytes[expected];export const wrapTextWithAnsi=text=>[text]\n',
     )
     const files = nativeIntegrationFiles(binary, {
       agent: "pi",

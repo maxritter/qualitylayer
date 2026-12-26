@@ -25,7 +25,7 @@ import type {
 import { FieldSelect } from "../../kit/FieldSelect.tsx"
 import { Hint } from "../../sidebar/Hint.tsx"
 import { IconTool, ViewModes } from "./BarTools.tsx"
-import type { CanvasMode } from "./DesignCanvas.tsx"
+import type { CanvasMode } from "./canvas-view.ts"
 import type { useCanvasFollow } from "./use-canvas-follow.ts"
 
 type Props = {

@@ -48,15 +48,24 @@ export function previewSender(
   return guest && event.source === guest && event.origin === "null" ? guest : null
 }
 
-function isViewInput(message: unknown): message is { key: string; value: string } {
+type ViewInput = { key: string; value: string }
+
+const isText = (value: unknown, longest: number) =>
+  typeof value === "string" && value.length <= longest
+
+function isViewInput(message: unknown): message is ViewInput {
   const m = message as { type?: unknown; key?: unknown; value?: unknown } | null
-  return (
-    m?.type === "ql:view-input" &&
-    typeof m.key === "string" &&
-    m.key.length <= 250 &&
-    typeof m.value === "string" &&
-    m.value.length <= 8000
-  )
+  return m?.type === "ql:view-input" && isText(m.key, 250) && isText(m.value, 8000)
+}
+
+/** Keeps one field of a view: at most 100 fields a view and 24 views, the oldest view goes first. */
+function keepInput(values: PreviewInputs, view: string, { key, value }: ViewInput) {
+  const entries = values.get(view) ?? new Map<string, string>()
+  if (entries.size >= 100 && !entries.has(key)) return
+  entries.set(key, value)
+  values.delete(view)
+  if (values.size >= 24) values.delete(values.keys().next().value ?? "")
+  values.set(view, entries)
 }
 
 export function usePreviewInputs(
@@ -74,13 +83,7 @@ export function usePreviewInputs(
         if (entries) guest.postMessage({ type: "ql:restore-view", entries: [...entries] }, "*")
         return
       }
-      if (!isViewInput(message)) return
-      const entries = values.get(key) ?? new Map<string, string>()
-      if (entries.size >= 100 && !entries.has(message.key)) return
-      entries.set(message.key, message.value)
-      values.delete(key)
-      if (values.size >= 24) values.delete(values.keys().next().value ?? "")
-      values.set(key, entries)
+      if (isViewInput(message)) keepInput(values, key, message)
     }
     window.addEventListener("message", receive)
     return () => window.removeEventListener("message", receive)

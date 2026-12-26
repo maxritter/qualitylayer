@@ -135,6 +135,7 @@ function SourcePages({
             onClick={() => open(p.file)}
           >
             {p.thumb ? (
+              // biome-ignore lint/performance/noImgElement: the App's own thumbnail
               <img loading="lazy" alt="" src={thumbSrc(manager.where, p.file, p.thumb)} />
             ) : (
               <FileIcon aria-hidden="true" />

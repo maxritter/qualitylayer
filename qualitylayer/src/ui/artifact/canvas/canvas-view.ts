@@ -4,6 +4,8 @@ import type { CanvasElement, CanvasScreen } from "../../../core/artifact/canvas-
 import type { CanvasDocument, Placement } from "../../../core/artifact/canvas-types.ts"
 import { stateLabel } from "../../../core/artifact/states.ts"
 
+export type CanvasMode = "design" | "preview" | "map" | "links"
+
 /** What Focus showed when the canvas opened: its state, the page's first one, and its theme. */
 export type CanvasView = { state?: string; first?: string; theme: "light" | "dark" }
 

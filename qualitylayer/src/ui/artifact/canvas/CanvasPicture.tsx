@@ -174,10 +174,12 @@ function PictureContent({
   found: Drawn | undefined
   onLoad?: (image: HTMLImageElement) => void
 }) {
+  // biome-ignore lint/performance/noImgElement: a reference picture, kept as data in the canvas
   if (frame.image) return <img src={frame.image} alt={frame.note} />
   if (frame.note) return <span className="av-note">{frame.note}</span>
   if (found?.src)
     return (
+      // biome-ignore lint/performance/noImgElement: the App's own drawing of this view
       <img
         loading="lazy"
         decoding="async"

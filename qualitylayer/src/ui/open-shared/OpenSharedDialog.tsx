@@ -108,7 +108,7 @@ function footLine({ isPlan, target, planCopy, version }: Placing): string | null
   if (target === null) return "Choose the project it goes to."
   if (!isPlan) return null
   return planCopy && version === "new"
-    ? "Its task at Plan takes this version. You approve it yourself."
+    ? "The task takes this version. You approve it yourself."
     : "A new task at Plan. You approve it yourself."
 }
 

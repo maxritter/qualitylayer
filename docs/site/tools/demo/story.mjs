@@ -671,12 +671,12 @@ export const CHAPTERS = [
       },
       {
         short: true,
-        note: "Press Feedback, then click any part of the page: it is selected with its path, and a field opens beside it. Selecting alone sends nothing.",
-        webNote: "Feedback is on: click any part of the page to ask its agent about it. Selecting alone sends nothing.",
+        note: "Press Annotate, then click any part of the page: it is selected with its path, and a field opens beside it. Selecting alone sends nothing.",
+        webNote: "Annotate is on: click any part of the page to ask its agent about it. Selecting alone sends nothing.",
         web: async (d) => {
           await d.click(testid(d, "artifact-feedback"))
           await d.focus(testid(d, "artifact-canvas"))
-          // The page takes the keyboard while Feedback is on; the guide's arrow keys need it back.
+          // The page takes the keyboard while Annotate is on; the guide's arrow keys need it back.
           await d.page.locator('[data-testid="artifact-page-frame"]').first().evaluate((frame) => frame.blur())
         },
         act: async (d) => {

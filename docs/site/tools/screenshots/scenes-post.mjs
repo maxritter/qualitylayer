@@ -40,7 +40,7 @@ const POST_HANDLERS = {
   // From the page's own title on: with Approve Plan above it, that is the picture. The hero shows the stage's header too.
   plan: async (page) => {
     await pageDrawn(page);
-    await scrollPageTo(page, drawnPage(page).locator("h1"), 53);
+    await scrollPageTo(page, drawnPage(page).locator("h1"), 46);
   },
   hero: pageDrawn,
   verify: pageDrawn,

@@ -68,6 +68,7 @@ import { hideChildWindows } from "./core/platform.ts"
 import { keepAlive, resolveTask } from "./core/task/store.ts"
 import { VERSION } from "./core/version.ts"
 import { type Ctx, err, memoryFailure, type Result, realCtx, withoutRepositoryGit } from "./ctx.ts"
+import { closeHome } from "./ctx-real-fs.ts"
 import {
   applyPostCommandEffects,
   parseInvocation,
@@ -450,6 +451,7 @@ if (import.meta.main) {
   // hook, or a script building from a copy) must never route all of them to one repository.
   if (argv[0] === "serve") withoutRepositoryGit(process.env)
   const base = realCtx()
+  if (process.platform !== "win32") closeHome(base.home)
   // One command asks git the same questions about commits and refs many times over (a verdict check
   // asked 150 of them in a second run). The server keeps its own, fuller cache.
   const ctx: Ctx = argv[0] === "serve" ? base : { ...base, git: cachingGit(base, { trees: false }) }

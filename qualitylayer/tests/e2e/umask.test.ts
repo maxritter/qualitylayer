@@ -1,8 +1,8 @@
-// A shell with umask 002 (Ubuntu's default for an ssh login) must not make QualityLayer's own
+// The home is this person's alone, whatever wrote there first. A shell with umask 002 (Ubuntu's default for an ssh login) must not make QualityLayer's own
 // folders group-writable: QualityLayer refuses to work in such a folder.
 
 import { afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test"
-import { readdirSync, statSync } from "node:fs"
+import { chmodSync, readdirSync, statSync } from "node:fs"
 import { join } from "node:path"
 import { BINARY, ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 
@@ -42,6 +42,20 @@ async function underUmask002(args: string[]) {
   ])
   return { code, out: `${stdout}${stderr}`, json: JSON.parse(stdout || "{}") as { task?: string } }
 }
+
+const posix = test.skipIf(process.platform === "win32")
+
+posix("a new home is closed to other accounts, and an older open one is closed", async () => {
+  const home = join(repo.home, "fresh")
+  const env = { QUALITYLAYER_HOME: home }
+  const mode = () => (statSync(home).mode & 0o777).toString(8)
+  const set = await repo.run(["settings", "set", "perm", "own"], { env })
+  expect(set.code, set.stderr).toBe(0)
+  expect(mode()).toBe("700")
+  chmodSync(home, 0o755)
+  await repo.run(["--version"], { env })
+  expect(mode()).toBe("700")
+})
 
 describe("a shell with umask 002", () => {
   test.skipIf(process.platform === "win32")(

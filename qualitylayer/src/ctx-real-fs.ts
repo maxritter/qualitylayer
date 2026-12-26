@@ -1,4 +1,4 @@
-import { constants } from "node:fs"
+import { chmodSync, constants, statSync } from "node:fs"
 import {
   appendFile,
   chmod,
@@ -13,7 +13,7 @@ import {
   utimes,
   writeFile,
 } from "node:fs/promises"
-import { resolve } from "node:path"
+import { resolve, sep } from "node:path"
 import { assertSafeDirectory, windows, writePrivateFile } from "./core/platform.ts"
 import type { Fs, RecordIOPort } from "./ctx.ts"
 import { atomicWrite, withFileLock } from "./file-lock.ts"
@@ -124,6 +124,19 @@ async function lstatPath(
   }
 }
 
+/**
+ * The home is this person's alone: a task's events and a check's log are written with everyday file
+ * modes, and the folder above them keeps other accounts out. A home of an older version is closed
+ * here; one on a disk without modes, or that is someone else's, stays as it is.
+ */
+export function closeHome(home: string): void {
+  try {
+    if ((statSync(home).mode & 0o077) !== 0) chmodSync(home, 0o700)
+  } catch {
+    // Not made yet, or not ours to change.
+  }
+}
+
 export function createRealFs(home: string): Fs {
   const fs: Fs = {
     recordIO: lazyRecordIO(home),
@@ -141,6 +154,8 @@ export function createRealFs(home: string): Fs {
       await appendFile(path, content, "utf8")
     },
     mkdir: async (path, options) => {
+      if (path === home || path.startsWith(home + sep))
+        await fsMkdir(home, { recursive: true, mode: 0o700 })
       await fsMkdir(path, { recursive: true, mode: options?.mode })
       if (options?.mode !== undefined) await chmod(path, options.mode)
     },

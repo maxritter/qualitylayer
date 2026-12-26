@@ -96,11 +96,11 @@ describe("no visible Cockpit", () => {
   })
 
   test("the command line's help names the QualityLayer App", async () => {
-    for (const args of [["--help"], ["app", "--help"]]) {
+    for (const args of [["--help"], ["help", "all"], ["app", "--help"]]) {
       const proc = Bun.spawn([BINARY, ...args], { env: repo.env, stdout: "pipe", stderr: "pipe" })
       const [out, code] = await Promise.all([new Response(proc.stdout).text(), proc.exited])
       expect(code).toBe(0)
-      if (args.length === 1) expect(out).toContain("QualityLayer App")
+      if (args[1] === "all") expect(out).toContain("QualityLayer App")
       expect(hits(out, false)).toEqual([])
     }
   })

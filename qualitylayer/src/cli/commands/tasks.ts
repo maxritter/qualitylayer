@@ -12,19 +12,21 @@ import { parseArgs } from "./shared.ts"
 
 /**
  * A list as a person reads it: archived tasks only with `--all`, which `again` repeats the command
- * with. `data` keeps every task, an archived one marked, so a script reads what it always read.
+ * with. `data` keeps every task, an archived one marked, so a script reads what it always read;
+ * `about` is what the reader is told of the shown ones alone.
  */
 function withoutArchived<K extends "tasks" | "results">(
   data: { [key in K]: readonly Entry[] },
   key: K,
   shown: { all: boolean; again: string },
+  about: Record<string, unknown> = {},
 ): Result<unknown> {
   const entries = data[key]
   const visible = entries
     .filter((entry) => shown.all || !entry.archived)
     .map(({ archived, ...entry }) => (archived ? { ...entry, status: "archived" } : entry))
   const hidden = entries.length - visible.length
-  const text = { ...data, [key]: visible }
+  const text = { ...data, ...about, [key]: visible }
   const line = `${hidden} archived ${hidden === 1 ? "task" : "tasks"} not shown: ${shown.again} --all`
   return {
     ok: true,
@@ -147,11 +149,24 @@ export async function tasksCmd(ctx: Ctx, args: string[]): Promise<Result<unknown
   // The bound can be set from the environment (tests and the acceptance run use 0).
   const given = ctx.env.get("QUALITYLAYER_COST_BUDGET_MS")
   const budgetMs = given === undefined || given.trim() === "" ? Number.NaN : Number(given)
-  const costs = await costRows(
+  const budget = Number.isFinite(budgetMs) && budgetMs >= 0 ? budgetMs : COST_BUDGET_MS
+  const start = ctx.clock.now()
+  const hidden = (entry: Entry) => entry.archived === true && !shown.all
+  const { tasks: seen, ...about } = await costRows(
     ctx,
     repo.data,
-    entries,
-    Number.isFinite(budgetMs) && budgetMs >= 0 ? { budgetMs } : {},
+    entries.filter((entry) => !hidden(entry)),
+    { budgetMs: budget },
   )
-  return withoutArchived(costs, "tasks", shown)
+  // What is not shown is read last, with the time that is left.
+  const rest = await costRows(ctx, repo.data, entries.filter(hidden), {
+    budgetMs: budget - (ctx.clock.now() - start),
+  })
+  const rows = new Map([...seen, ...rest.tasks].map((row) => [row.path, row]))
+  const costs = {
+    tasks: entries.flatMap(({ path }) => rows.get(path) ?? []),
+    complete: about.complete && rest.complete,
+    pending: about.pending + rest.pending,
+  }
+  return withoutArchived(costs, "tasks", shown, about)
 }

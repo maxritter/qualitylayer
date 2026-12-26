@@ -22,6 +22,8 @@ export type CardCall = {
   id: string | undefined
   flags: Flags
   params: string[]
+  /** The command as it was typed, to be shown again. */
+  typed: string
 }
 
 function requireActionFlags(op: string, f: Record<string, string>, params: string[]) {

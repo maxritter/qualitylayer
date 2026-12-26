@@ -35,6 +35,7 @@ describe("doctor", () => {
     expect(
       doctorLines({
         consistent: true,
+        open: 0,
         reports: [],
         holders: [],
         launcher: null,
@@ -69,7 +70,9 @@ describe("doctor", () => {
     })
     const text = doctorLines({
       consistent: false,
-      reports: [report("fine", true), report("odd", false)],
+      // Beside the two shown stands one the person archived: it is checked, and counted nowhere.
+      open: 2,
+      reports: [report("put away", true), report("fine", true), report("odd", false)],
       holders: [{ message: "Checkout lease held by run r1." }],
       launcher: "A hook could not reach QualityLayer.",
       pickers: [],
@@ -120,7 +123,7 @@ test("agents list is one row per agent, then the command that helps", () => {
         ...row,
         agent: "claude-code",
         status: "available",
-        version: "2.1.4",
+        version: "2.1.4\nWARNING: proceeding, even though we could not create PATH aliases",
         account: "Signed in",
         integration: { agent: "claude-code", status: "ready", items: [] },
       },

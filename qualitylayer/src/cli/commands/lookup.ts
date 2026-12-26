@@ -8,6 +8,7 @@ import { renderSkill } from "../../core/install/skills.ts"
 import { showTopic } from "../../core/next.ts"
 import { resolveRepo } from "../../core/paths.ts"
 import { checkoutLeaseStatus } from "../../core/run/lease.ts"
+import { isArchived } from "../../core/task/archive.ts"
 import { doctor, inspectInstalledMod } from "../../core/task/reconcile.ts"
 import { isTerminal, listTasks } from "../../core/task/store.ts"
 import { taskCard } from "../../core/task-card.ts"
@@ -64,7 +65,11 @@ export async function doctorCmd(ctx: Ctx, args: string[]): Promise<Result<unknow
       ...(problem !== null ? [problem] : []),
     ].join("\n"),
   }
-  const terminalText = doctorLines({ consistent, reports, holders, launcher: problem, pickers })
+  const archived = (await Promise.all(open.map((task) => isArchived(ctx, task)))).filter(Boolean)
+  const terminalText = doctorLines({
+    ...{ consistent, reports, holders, launcher: problem, pickers },
+    open: open.length - archived.length,
+  })
   return { ok: true, data, terminalText }
 }
 

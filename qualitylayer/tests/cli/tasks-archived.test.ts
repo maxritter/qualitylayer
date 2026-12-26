@@ -62,6 +62,18 @@ for (const [name, key, call, again] of [
     expect(usual.marked).toContainEqual(["plan", true])
   })
 
+test("tasks --cost reads the shown tasks first and counts only those as pending", async () => {
+  const get = (name: string) =>
+    name === "QUALITYLAYER_COST_BUDGET_MS" ? "0" : mem.ctx.env.get(name)
+  const ctx = { ...mem.ctx, env: { ...mem.ctx.env, get } }
+  const usual = await tasksCmd(ctx, ["--cost"])
+  if (!usual.ok) throw new Error(usual.error.message)
+  expect(usual.terminalText).toContain("pending: 1")
+  expect(usual.data).toMatchObject({ complete: false, pending: 2 })
+  const all = await tasksCmd(ctx, ["--cost", "--all"])
+  expect(all.ok && all.terminalText).toContain("pending: 2")
+})
+
 test("tasks --status archived lists them without --all", async () => {
   const { text } = told(await tasksCmd(mem.ctx, ["--status", "archived"]), "tasks")
   expect(text).toContain("Old experiment")

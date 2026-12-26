@@ -151,6 +151,15 @@ test("across-project reads keep duplicate card ids separate and refuse unscoped 
     expect(
       (await read("search", "payments")).boards.flatMap((b) => b.cards).map((c) => c.title),
     ).toEqual(["payments idea"])
+    // The full data is of the same read: with its words and its filters.
+    for (const args of [
+      ["search", "payments idea", "--all"],
+      ["list", "--state", "idea", "--all"],
+    ]) {
+      const { terminalText = "" } = (await boardCmd(ctx, args)) as { terminalText?: string }
+      const typed = args.map((arg) => (arg.includes(" ") ? `'${arg}'` : arg)).join(" ")
+      expect(terminalText).toEndWith(`For the full data: qualitylayer board ${typed} --json`)
+    }
   } finally {
     await rm(root, { recursive: true, force: true })
   }

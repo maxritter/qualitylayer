@@ -39,21 +39,22 @@ function pickerWords({ state, reason }: QuestionPicker): string {
 
 export function doctorLines(found: {
   consistent: boolean
+  /** The open tasks the person has not archived. */
+  open: number
   reports: readonly DoctorReport[]
   holders: readonly { message: string }[]
   launcher: string | null
   pickers: readonly QuestionPicker[]
 }): string {
-  const { consistent, reports, holders, launcher, pickers } = found
+  const { consistent, open, reports, holders, launcher, pickers } = found
   const told = [
     ...reports.filter((report) => !report.consistent || report.repaired),
     ...holders,
   ].map(({ message }) => message)
-  const open = reports.length === 0 ? "No open task" : count(reports.length, "open task")
   return page(
     [
       consistent ? "Everything is consistent." : "Something needs attention.",
-      `${open} in this repository.`,
+      `${open === 0 ? "No open task" : count(open, "open task")} in this repository.`,
     ],
     [...told, ...(launcher === null ? [] : [launcher])],
     pickers.length === 0
@@ -82,9 +83,13 @@ export function licenceLines(info: LicenceStatus & { message: string }): string 
 
 type AgentRow = AgentHealth & { integration?: IntegrationHealth }
 
+/** What an agent prints beside its version is in the full data. */
+const firstLine = (text: string) => text.trim().split("\n", 1)[0] ?? ""
+
 function programWords({ status, version, detail }: AgentRow): string {
-  if (status === "available") return version ?? "installed"
-  if (status === "failed") return `needs attention${detail === null ? "" : ` (${detail})`}`
+  if (status === "available") return firstLine(version ?? "installed")
+  if (status === "failed")
+    return `needs attention${detail === null ? "" : ` (${firstLine(detail)})`}`
   return status === "not-found" ? "not installed" : "not checked"
 }
 

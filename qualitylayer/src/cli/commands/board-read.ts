@@ -6,9 +6,9 @@ import { readProgress } from "../../core/board/progress.ts"
 import { matchingCards } from "../../core/board/search.ts"
 import { readLedger, snapshot } from "../../core/board/store.ts"
 import type { BoardState } from "../../core/board/types.ts"
-import type { RepoRef } from "../../core/paths.ts"
-import { type Ctx, ok } from "../../ctx.ts"
+import { ok } from "../../ctx.ts"
 import { boardLines } from "../plain-lines.ts"
+import type { CardCall } from "./board-change.ts"
 
 export const READ_OPS = [
   "list",
@@ -66,19 +66,12 @@ export function selectCards(
     )
 }
 
-export async function readBoard(
-  ctx: Ctx,
-  repo: RepoRef,
-  op: string,
-  id: string | undefined,
-  f: Record<string, string>,
-) {
+export async function readBoard({ ctx, repo, id, flags, typed }: CardCall, op: string) {
   const state = await readProgress(ctx, repo, snapshot(await readLedger(ctx, repo)))
   if (op === "show" || op === "context")
     return ok({ revision: state.revision, card: getCard(state, id) })
   if (op === "inbox") return ok({ revision: state.revision, inbox: state.inbox })
   if (op === "activity") return ok({ revision: state.revision, activity: state.activity })
-  selectCards(state, op, id, f)
-  const words = op === "search" && id ? ` ${JSON.stringify(id)}` : ""
-  return { ok: true as const, data: state, terminalText: boardLines(state, `board ${op}${words}`) }
+  selectCards(state, op, id, flags as Record<string, string>)
+  return { ok: true as const, data: state, terminalText: boardLines(state, typed) }
 }

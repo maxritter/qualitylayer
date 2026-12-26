@@ -2,6 +2,7 @@ import { getCard } from "../../core/board/actions.ts"
 import { boardSources } from "../../core/board/sources.ts"
 import { readLedger } from "../../core/board/store.ts"
 import { type RepoRef, resolveBoundRepo } from "../../core/paths.ts"
+import { shellQuote } from "../../core/shell.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { boardsLines } from "../plain-lines.ts"
 import { appCmd } from "./app.ts"
@@ -56,12 +57,7 @@ const ONLY: Record<string, readonly string[]> = {
   path: ["targets"],
 }
 
-async function acrossProjects(
-  ctx: Ctx,
-  op: string,
-  id: string | undefined,
-  flags: Record<string, string | true>,
-) {
+async function acrossProjects(ctx: Ctx, { op, id, flags, typed }: Omit<CardCall, "ctx" | "repo">) {
   if (op === "open" && !id)
     return flags["no-open"]
       ? ok({ route: "#/board" })
@@ -95,7 +91,7 @@ async function acrossProjects(
   return {
     ok: true as const,
     data: { unavailable, boards: listed },
-    terminalText: boardsLines(listed, unavailable, `board ${op} --all`),
+    terminalText: boardsLines(listed, unavailable, typed),
   }
 }
 
@@ -132,19 +128,12 @@ const OPS = new Map<string, (call: CardCall) => Promise<Result<unknown>>>([
   ["ask", askAbout],
   ["targets", ({ ctx, repo, flags }) => readTargets(ctx, repo, flags as Record<string, string>)],
   ["sources", async ({ ctx, repo }) => ok({ sources: await boardSources(ctx, repo) })],
-  ...READ_OPS.map(
-    (op) =>
-      [
-        op,
-        ({ ctx, repo, id, flags }: CardCall) =>
-          readBoard(ctx, repo, op, id, flags as Record<string, string>),
-      ] as const,
-  ),
+  ...READ_OPS.map((op) => [op, (call: CardCall) => readBoard(call, op)] as const),
 ])
 
 async function runOp(ctx: Ctx, call: Omit<CardCall, "ctx" | "repo">): Promise<Result<unknown>> {
   checkFlags(call.op, call.flags, call.params)
-  if (call.flags.all) return acrossProjects(ctx, call.op, call.id, call.flags)
+  if (call.flags.all) return acrossProjects(ctx, call)
   const repo = await resolveBoundRepo(ctx)
   if (!repo.ok) return repo
   return (OPS.get(call.op) ?? changeCard)({ ctx, repo: repo.data, ...call })
@@ -160,7 +149,8 @@ export async function boardCmd(ctx: Ctx, args: string[]): Promise<Result<unknown
   } = parseArgs(rest, fields)
   if (!op || op === "help" || flags.help || flags.h) return ok({ usage: help })
   try {
-    return await runOp(ctx, { op, id, flags, params })
+    const typed = args.map((arg) => (/^[\w@%+=:,./~-]+$/.test(arg) ? arg : shellQuote(arg)))
+    return await runOp(ctx, { op, id, flags, params, typed: `board ${typed.join(" ")}` })
   } catch (e) {
     return err({ code: "bad_args", message: e instanceof Error ? e.message : help })
   }

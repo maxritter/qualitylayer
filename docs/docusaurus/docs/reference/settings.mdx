@@ -11,7 +11,7 @@ Open **Settings** with the gear at the bottom of the sidebar. **Find a setting**
 
 <Screenshot name="settings" alt="Settings › General: Default for new tasks, Repository overrides, Offer QualityLayer, Your instructions, where you answer and approve, and Panel in Herdr" />
 
-<Tip>Your agent can change any setting for you, or run `qualitylayer settings set <key> <value>` yourself. A few stay in the App; the [command reference](commands.mdx#commands-by-group) names them. An unknown key or value is refused with the reason.</Tip>
+<Tip>Your agent can change almost any setting for you, or run `qualitylayer settings set <key> <value>` yourself. A few stay in the App; the [command reference](commands.mdx#commands-by-group) names them. An unknown key or value is refused with the reason.</Tip>
 
 <a id="workflow"></a>
 
@@ -38,7 +38,8 @@ These live in the Standard factory; **Customize Standard defaults** opens them.
 | [Independent review](#independent-review) | **Off**, **Auto** (default) or **Always** |
 | **Design review** | **Off** (default), **Auto** for substantial UI designs, or **Always** for every finished design. Wireframes are never reviewed |
 | [Second opinion](#second-opinion) | **Off** (default), **Auto** or **Always**; needs a second coding agent |
-| [Security scans](#security-scans) | **Off**, **Auto** (default) or **Always** |
+| [Security scans](#security-scans) | **Off**, **Auto** (default) or **Always**; each scan and the SonarQube report can be switched off on its own |
+| **Pull request** | Opens **Ready for review** (default) or as a **Draft** |
 
 What each approval asks of you:
 
@@ -99,7 +100,7 @@ The reviewer is the first agent here from another model family, so GPT reviews C
 <summary>How the default reviewer is picked</summary>
 
 - Pi, Oh My Pi and OpenCode count by the model they run; Cursor's Auto never counts as another family.
-- Agents that enforce read-only come first, then Claude Code, Codex, Grok, Pi, Oh My Pi, OpenCode, Cursor, Antigravity, GitHub Copilot. Cursor and Antigravity review a disposable copy.
+- Agents that enforce read-only come first: Claude Code, Codex, Grok, Pi, Oh My Pi, OpenCode, then GitHub Copilot. Cursor and Antigravity follow and review a disposable copy.
 - When every agent here runs the same family, a fresh session reviews on its agent's second-opinion model. **Second opinion** above the Plan names who read it.
 
 </details>
@@ -114,7 +115,7 @@ Scans run on your computer and cost no model tokens.
 | **Always** | The same, plus a secrets scan of the files edited in each turn |
 | **Off** | No scans, unless you run `qualitylayer verify --security` |
 
-**Dependency advisories**: **osv.dev** sends the names and versions of a changed lockfile's packages to Google's open vulnerability database; your code stays here. **Local copy** downloads that database the first time a project needs it (about 250 MB for npm and PyPI), and nothing leaves this computer. See [Code health](code-health.mdx#security-scans).
+**Dependency advisories**: **osv.dev** sends the names and versions of a changed lockfile's packages to Google's open vulnerability database; your code stays here. **Local copy** downloads that database the first time a project needs it (about 250 MB for npm and PyPI) and keeps it up to date; nothing about your project leaves this computer. See [Code health](code-health.mdx#security-scans).
 
 ## Agents {#defaults}
 
@@ -141,7 +142,7 @@ Setup adds each of these only when it is missing. Your own values stay, and `qua
 | **Claude Code** permissions | Bypass without its confirmation screen, unless you chose **Keep their prompts**. Native and managed policies still win |
 | **Claude Code** git | No attribution in commits or pull requests; no built-in git instructions |
 | **Claude Code** display | Concise replies, thinking summaries, reduced motion, flicker-free screen |
-| **Claude Code** tools | Task tools, tool search, task reminders, memory consolidation where available, High effort |
+| **Claude Code** tools | Task tools, tool search, task reminders, memory consolidation where available, High effort; a Stop hook can keep a turn going at most 3 times in a row |
 | **Codex** | Full access, unless you chose **Keep their prompts** or set a permission policy; High effort for the session and subagents; the model's largest context window; its question picker |
 | **Grok** | Questions wait for your answer instead of expiring after 30 minutes |
 
@@ -254,7 +255,7 @@ A subscription includes updates for as long as you keep it, and works offline fo
 
 ## About {#about}
 
-The version and **Check for updates**. **Update channel** is **Stable** (default) or **Beta**, which also moves to each newer stable release ([Updates](../install.mdx#updates)). **What leaves this computer** lists what QualityLayer sends ([Files and privacy](files.mdx#privacy)). **App tour** replays the tour, and **Something wrong?** opens a prefilled GitHub issue.
+The version and **Check for updates**. **Update channel** is **Stable** (default) or **Beta**, which also moves to each newer stable release ([Updates](../install.mdx#updates)). **What leaves this computer** lists what QualityLayer sends ([Files and privacy](files.mdx#privacy)). **App tour** replays the tour, and **Something wrong or a wish?** opens a prefilled GitHub issue.
 
 ### Server {#server}
 

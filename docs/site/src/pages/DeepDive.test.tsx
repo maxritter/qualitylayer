@@ -30,6 +30,13 @@ describe("the deep dive page", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  it("says how long the published film runs", () => {
+    page();
+    const minutes = Math.round(FILMS.inside.duration / 60);
+    expect(document.body.textContent).toContain(`Deep dive · ${minutes} min`);
+    expect(screen.getByRole("button", { name: `Play Inside QualityLayer, ${minutes} minutes` })).toBeTruthy();
+  });
+
   it("offers no newsletter, promotion code or unsubscribe state", () => {
     page();
     const text = document.body.textContent ?? "";

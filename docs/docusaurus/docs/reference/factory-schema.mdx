@@ -30,7 +30,7 @@ Run `qualitylayer factory schema --list` to inspect the pinned JSON Schemas bund
 | `profile` | `1` | Pins QualityLayer Factory Profile v1 |
 | `kind` | `task` \| `review` \| `automation` | A task, a review of an existing change or an automation |
 | `workspace` | `{ mode: worktree \| branch \| checkout \| launch-choice }` | Describes where the factory expects to build; you choose it in New task or when the build starts |
-| `parameters` | Map of `enum` / `boolean` task parameters | Exposed on the New task card (e.g. `approvalCadence`, `securityScans`) |
+| `parameters` | Map of `enum`, `boolean`, `number` or `string` parameters | Exposed on the New task card (e.g. `approvalCadence`, `securityScans`) |
 | `checks.suites.<id>` | `{ label, steps[], parallel?, concurrency? }` | Named 0-token check suite referenced by `stage.x-qualitylayer.suite`. With `parallel: true`, up to `concurrency.max` checks (default 3) run at once |
 | `reviews.<id>` | `{ kind, mode, worker, blocking?, familyConstraint? }` | Review lane referenced by `stage.x-qualitylayer.parallel` |
 | `pr` | `{ forge, create: { gate, confirm }, merge, watch }` | Separate PR creation (`publish` gate); `merge: never` by default |
@@ -64,6 +64,7 @@ A gate stands under `blueprint.stages.<id>.gates.<gate>`. Its `prompt` says what
 | Plan (`ql/plan/*`) | `backward-compat-matrix`, `blast-radius-map`, `migration-rollback`, `observability-plan`, `performance-budget`, `release-notes-preview`, `threat-matrix` |
 | Stages (`ql/stage/*`) | `plan`, `implement`, `simplify`, `checks`, `reviews`, `verify`, `docs-sync`, `triage` |
 | Blueprints (`ql/blueprint/*`) | `standard`, `delivery`, `bugfix`, `hotfix`, `security-hardening`, `migration-zero-downtime`, `ci-flake-healer`, `docs-and-release`, `pr-review-triage`, `continuous-pr-maintainer`, `watcher` |
+| Skills (`ql/skill/*`) | `factory-authoring`, `component-authoring` |
 
 ## Example: thin overlay extending `ql/standard` {#example-overlay}
 

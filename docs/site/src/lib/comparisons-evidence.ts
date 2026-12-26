@@ -76,7 +76,7 @@ const ROWS_BY_SLUG: Record<string, RowTuple[]> = {
   humanlayer: [
     ["Agree on the change", "Read the Plan as one page, with screens you can click, then approve it before code.", "Use structured planning phases and collaborative design documents.", 1],
     ["Work in your agent", "Use your coding agent, with the App for planning and review.", "Use portable RPI skills in Claude Code or Codex, or work in the HumanLayer app.", 2],
-    ["Check the result", "Verify records evidence for each agreed outcome; independent review is enabled by default and can be turned off in Settings.", "RPI works from local documents, with fresh sessions for its phases by default.", 2],
+    ["Check the result", "Verify records evidence for each agreed outcome; independent review is enabled by default and can be turned off in the Standard factory.", "RPI works from local documents, with fresh sessions for its phases by default.", 2],
     ["Price and licence", PRICE_SUMMARY, "Open source under the Apache 2.0 licence. Hosted HumanLayer shut down on December 4, 2026; you run it yourself.", 3],
   ],
   "task-master": [

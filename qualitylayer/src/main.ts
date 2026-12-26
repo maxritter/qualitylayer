@@ -200,7 +200,7 @@ lookup and repair:
   qualitylayer automations set <id> [--url <url> | --command "<command>"] [--events <names>] [--projects <names or ids>] [--on | --off] · automations remove <id> · automations test <id> · automations log [<id>] · automations secret <id>   (change, remove or switch off one, which drops what waits for it; test sends a sample event now and prints the result; log lists the tries, newest first; secret shows a URL's signing secret)
   qualitylayer usage [--period 7d|30d|month] · usage limits [--refresh]   (tokens, sessions and cost by agent · how much of each plan is used and when it resets, with the builds stopped there)
   qualitylayer usage resume cancel <task> --asked "<the person's words>"   (a build stopped at a plan limit is not told to go on after the reset)
-  qualitylayer usage import cursor<file.csv> --from <ISO time> --to <ISO time> [--account <local label>]   (import Cursor provider usage locally; no sign-in or upload)
+  qualitylayer usage import cursor <file.csv> --from <ISO time> --to <ISO time> [--account <local label>]   (import Cursor provider usage locally; no sign-in or upload)
   qualitylayer memory overview | projects | list [--sources changed] | search <text> | context <text> | read <id> [--around 1..3]
   qualitylayer memory store --title <text> --content <text> [--file <path>]… [--rests-on <task, decision n>] [--replaces <id>]
   qualitylayer memory confirm|retire|restore <id> [--reason <text>] | pin|unpin <id> | pause|resume | import-pilot <file>…

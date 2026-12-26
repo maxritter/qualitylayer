@@ -40,7 +40,7 @@ const COMPARISON_ENTRIES: ComparisonEntry[] = [
     plansWith: "A brainstormed design document, then a plan of small tasks",
     runsIn: "Claude Code, Codex, Cursor, Gemini CLI, OpenCode, Pi and more",
     lead: "Superpowers is an open source set of skills that guides your coding agent from design to finished branch. QualityLayer adds an App where you approve a visual Plan and review the evidence. Both keep you in your own agent.",
-    strengths: "Superpowers is the most-starred project on GitHub among these tools. Its skills trigger on their own, enforce red-green-refactor test-driven development and refuse completion claims without fresh verification evidence. Subagents review each task for spec compliance, then code quality.",
+    strengths: "In December 2026, Superpowers had the most GitHub stars among these tools. Its skills trigger on their own, enforce red-green-refactor test-driven development and refuse completion claims without fresh verification evidence. Subagents review each task for spec compliance, then code quality.",
     agents: "Superpowers installs from the official Claude Code and Codex plugin marketplaces and supports Cursor, Gemini CLI, GitHub Copilot CLI, OpenCode, Pi and Antigravity. QualityLayer also works in Claude Code and Codex; the difference is the App around the agent.",
     chooseOther: "Choose Superpowers if you want disciplined, test-first habits as a plugin or skills in the agents you already use.",
     chooseQualityLayer: "Choose QualityLayer if you also want a visual Plan to approve, evidence recorded for each agreed outcome and one place to review the finished change before the pull request.",

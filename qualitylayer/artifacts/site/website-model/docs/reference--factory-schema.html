@@ -69,7 +69,7 @@
 </tr>
 <tr>
 <td><code>parameters</code></td>
-<td>Map of <code>enum</code> / <code>boolean</code> task parameters</td>
+<td>Map of <code>enum</code>, <code>boolean</code>, <code>number</code> or <code>string</code> parameters</td>
 <td>Exposed on the New task card (e.g. <code>approvalCadence</code>, <code>securityScans</code>)</td>
 </tr>
 <tr>
@@ -162,6 +162,10 @@
 <tr>
 <td>Blueprints (<code>ql/blueprint/*</code>)</td>
 <td><code>standard</code>, <code>delivery</code>, <code>bugfix</code>, <code>hotfix</code>, <code>security-hardening</code>, <code>migration-zero-downtime</code>, <code>ci-flake-healer</code>, <code>docs-and-release</code>, <code>pr-review-triage</code>, <code>continuous-pr-maintainer</code>, <code>watcher</code></td>
+</tr>
+<tr>
+<td>Skills (<code>ql/skill/*</code>)</td>
+<td><code>factory-authoring</code>, <code>component-authoring</code></td>
 </tr>
 </tbody></table>
 <h2 id="example-overlay">Example: thin overlay extending <code>ql/standard</code></h2><pre><code class="language-yaml">schemaVersion: &quot;0.2.0&quot;

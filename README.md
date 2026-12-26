@@ -59,7 +59,7 @@ You read pages. Agents do the work between.
 | | |
 | --- | --- |
 | **You decide** | Read one page before any code and one with the result, with the code beside it. Approve each. You merge. |
-| **Your agents** | Claude Code, Antigravity, Codex, Cursor, Grok, Pi, Oh My Pi, OpenCode or Copilot, with your own login. Ask yours to set up factories, the Board or artifacts: it can do what the App does. |
+| **Your agents** | Claude Code, Antigravity, Codex, Cursor, Grok, Pi, Oh My Pi, OpenCode or Copilot, with your own login. Ask yours to set up factories, the Board or artifacts: it can do almost everything the App does. |
 | **Your computer** | QualityLayer saves pages, plans and evidence in your repository. |
 | **Your factory** | The Standard factory (`Plan → Implement → Verify`) needs no YAML. Define your own stages and checks when you need them. |
 

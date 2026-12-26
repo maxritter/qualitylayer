@@ -92,7 +92,7 @@ Prefix each with `qualitylayer`, for example `qualitylayer board list`.
 | [Automations](../automations.mdx) | `automations list` · `automations add --url <url> \| --command "<command>"` · `automations set\|remove\|test\|log\|secret <id>` · `automations events` |
 | App | `app` opens it · `app pair [--no-open]` opens it in a browser · `app status` · `app restart` · `agents list\|check\|repair` · `notifications list\|clear` |
 | Setup | `doctor [--repair]` · `update` · `update --check` · `retention status` shows the disk use · `uninstall [--purge \| --keep-data]` · `reset --first-start` · `licence status\|refresh\|activate\|deactivate\|portal` · `feedback` |
-| Settings | `settings get\|set <key> <value>` changes any setting except a looser permission mode, who may type in a session, and the programs QualityLayer starts (an agent's command and arguments, Another agent, a custom editor, the terminal shell). Those stay in the App, and the refusal says where |
+| Settings | `settings get\|set <key> <value>` changes any setting except a looser permission mode, who may type in a session, the programs QualityLayer starts (an agent's command and arguments, Another agent, a custom editor, the terminal shell), and the colour theme, task rows and agent terminal's look, which each window keeps for itself. Those stay in the App |
 | Usage | `usage [--period 7d\|30d\|month]` · `usage limits [--refresh]` shows how much of each plan is used and when it resets · `usage resume cancel <task>` stops a build from going on after the reset · `usage import cursor <file.csv> --from <ISO time> --to <ISO time> [--account <label>]` imports Cursor usage from a local CSV; import again to add later usage |
 
 <details>
@@ -134,7 +134,7 @@ Outside the App, `gate wait` holds your agent at the Plan approval, a running re
 | `artifact canvas <name> --use-in-plan --frame <view>` | Save a view as a fixed selection and get the reference for a Plan |
 | `product context [query]` · `product search [query] [--kind <kind>] [--related <ref>] [--cursor <cursor>]` · `product read <ref> [--cursor <cursor>]` | Read the active Product's guidance, related records and exact references. Supported component reads can include a `designOps` array for `design apply`. Use `--json` for scripts |
 | `product library preview <folder>` · `product library link <folder> --source-revision <rev> --if-match <rev>` | Preview a MakeKit folder, then link it read-only. Get the project revision from `product library status` |
-| `product story design <ID> [--artifact <name> --screen <id> \| --remove]` · `product doc set goals\|design <value>` | Show, set or remove a story's design screen; set the Product's goals or its own design. Needs MakeKit installed |
+| `product story design <ID> [--artifact <name> --screen <id> \| --remove]` · `product doc set goals '[{"goal":"…","measure":"…"}]'` · `product doc set design <value>` | Show, set or remove a story's design screen; set the Product's goals or its own design. Needs MakeKit installed |
 
 Edits take `--if-match <revision>` from `artifact inspect` or `artifact library inspect`. For structured designs, get the revision from `design inspect <name>` before using `design apply`. Only use `design init <name>` for a new name. `artifact shot` and `artifact check --render` need Chrome.
 

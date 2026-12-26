@@ -10,22 +10,22 @@
 <tbody><tr>
 <td><a href="https://code.claude.com/docs/en/setup">Claude Code</a></td>
 <td>2.1.306</td>
-<td>Skills, lifecycle hooks and its existing prompt integration</td>
+<td>Skills, lifecycle hooks, the memory server and its existing prompt integration</td>
 </tr>
 <tr>
 <td><a href="https://developers.openai.com/codex/cli">Codex</a></td>
 <td>0.167.1 (macOS)</td>
-<td>Skills, implicit invocation policies and lifecycle hooks</td>
+<td>Skills, implicit invocation policies, lifecycle hooks and the memory server</td>
 </tr>
 <tr>
 <td><a href="https://cursor.com/docs/cli/installation">Cursor</a></td>
 <td>2026.10.19</td>
-<td>Skills and lifecycle hooks in its own hooks file</td>
+<td>Skills, lifecycle hooks in its own hooks file and the memory server</td>
 </tr>
 <tr>
 <td><a href="https://docs.x.ai/build/overview">Grok</a></td>
 <td>1.0.62</td>
-<td>Skills and hooks, in its own hooks folder</td>
+<td>Skills, hooks in its own hooks folder and the memory server</td>
 </tr>
 <tr>
 <td><a href="https://antigravity.google/docs/getting-started/">Antigravity</a></td>
@@ -87,7 +87,7 @@
 <td>Auto works on every plan; paid plans can choose Claude Opus 5.5</td>
 </tr>
 </tbody></table>
-<p>Codex, OpenCode and Cursor list the models their own clients report; a chosen model they no longer offer shows <strong>· not offered</strong>. The other menus list the models QualityLayer knows. <strong>Add a model…</strong> takes any ID the agent accepts, such as a custom Antigravity model you pass to <code>agy --model</code>. OpenCode&#39;s Ollama provider waits up to 15 minutes for a reply; set <code>providers.ollama.settings.headerTimeout</code> in OpenCode to change that.</p>
+<p>Codex, OpenCode and Cursor list the models their own clients report; a chosen model they no longer offer shows <strong>· not offered</strong>. The other menus list the models QualityLayer knows. Except for Cursor, <strong>Add a model…</strong> takes any ID the agent accepts, such as a custom Antigravity model you pass to <code>agy --model</code>. OpenCode&#39;s Ollama provider waits up to 15 minutes for a reply; set <code>providers.ollama.settings.headerTimeout</code> in OpenCode to change that.</p>
 <p>Reviewers work in a separate context and edit nothing. Cursor and Antigravity review disposable copies and stop at the first tool that is not read-only (<a href="reference--settings.html#second-opinion">choosing reviewers</a>).</p>
 <h2 id="sessions-in-the-app">Sessions in the App</h2><p>The <strong>Conversation</strong> view reads each agent&#39;s session record (<a href="app.html#agent-runs">controls</a>). Some records hold less:</p>
 <table>

@@ -20,10 +20,10 @@ These coding agents run natively: QualityLayer adds its skills and hooks to each
 
 | Agent | Checked with | What QualityLayer adds |
 | --- | --- | --- |
-| [Claude Code](https://code.claude.com/docs/en/setup) | 2.1.306 | Skills, lifecycle hooks and its existing prompt integration |
-| [Codex](https://developers.openai.com/codex/cli) | 0.167.1 (macOS) | Skills, implicit invocation policies and lifecycle hooks |
-| [Cursor](https://cursor.com/docs/cli/installation) | 2026.10.19 | Skills and lifecycle hooks in its own hooks file |
-| [Grok](https://docs.x.ai/build/overview) | 1.0.62 | Skills and hooks, in its own hooks folder |
+| [Claude Code](https://code.claude.com/docs/en/setup) | 2.1.306 | Skills, lifecycle hooks, the memory server and its existing prompt integration |
+| [Codex](https://developers.openai.com/codex/cli) | 0.167.1 (macOS) | Skills, implicit invocation policies, lifecycle hooks and the memory server |
+| [Cursor](https://cursor.com/docs/cli/installation) | 2026.10.19 | Skills, lifecycle hooks in its own hooks file and the memory server |
+| [Grok](https://docs.x.ai/build/overview) | 1.0.62 | Skills, hooks in its own hooks folder and the memory server |
 | [Antigravity](https://antigravity.google/docs/getting-started/) | 1.4.12 | Skills, a workflow command and lifecycle hooks |
 | [Pi](https://pi.dev/docs/latest/quickstart) | 1.2.0 | Skills, a lifecycle extension and fresh helper sessions |
 | [Oh My Pi](https://github.com/can1357/oh-my-pi) | 19.4.9 | Skills and a lifecycle extension, as in Pi |
@@ -57,7 +57,7 @@ Pick the agent, model and effort for each task. The planning agent also draws th
 | Cursor | Effort is part of the model name, such as Opus 5.5 (High) |
 | GitHub Copilot | Auto works on every plan; paid plans can choose Claude Opus 5.5 |
 
-Codex, OpenCode and Cursor list the models their own clients report; a chosen model they no longer offer shows **· not offered**. The other menus list the models QualityLayer knows. **Add a model…** takes any ID the agent accepts, such as a custom Antigravity model you pass to `agy --model`. OpenCode's Ollama provider waits up to 15 minutes for a reply; set `providers.ollama.settings.headerTimeout` in OpenCode to change that.
+Codex, OpenCode and Cursor list the models their own clients report; a chosen model they no longer offer shows **· not offered**. The other menus list the models QualityLayer knows. Except for Cursor, **Add a model…** takes any ID the agent accepts, such as a custom Antigravity model you pass to `agy --model`. OpenCode's Ollama provider waits up to 15 minutes for a reply; set `providers.ollama.settings.headerTimeout` in OpenCode to change that.
 
 Reviewers work in a separate context and edit nothing. Cursor and Antigravity review disposable copies and stop at the first tool that is not read-only ([choosing reviewers](../reference/settings.mdx#second-opinion)).
 

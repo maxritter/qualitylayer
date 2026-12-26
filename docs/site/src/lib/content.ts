@@ -10,7 +10,7 @@ export const FAQS: Faq[] = [
     "Where do my code and plans live?",
     "QualityLayer keeps pages, plans and evidence as files in your project, and they stay there until you share them. It doesn’t host your code or project work. Your coding agent sends context to its provider under your own account and settings.",
   ),
-  faq("What about small changes and bugs?", "A small change gets a small page, and a bug's Plan starts with a failing test. For free-form work, use Chat and turn it into a task when it needs a plan."),
+  faq("What about small changes and bugs?", "A small change gets a small page, and your agent reproduces a bug before it plans the fix. For free-form work, use Chat and turn it into a task when it needs a plan."),
   faq("Can I work in the App or my own agent?", "Both. Run your agent beside your task in the App or browser, or stay in your own terminal or IDE. There, each page opens in your browser and you approve in the chat. We recommend Herdr Desktop: its side panel shows your tasks beside your agent."),
   faq("Can I share a factory with my team in Git?", "Yes. Commit the factory's YAML, and everyone who pulls the repository gets it. Each person keeps their own agent and models."),
   faq(

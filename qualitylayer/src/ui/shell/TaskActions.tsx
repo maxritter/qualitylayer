@@ -243,6 +243,59 @@ function useTaskActionRunner(reload: () => void) {
   return { busy, run }
 }
 
+/** The task's cost: the one the page already has, else read once its panel opens. */
+function useTaskCost({
+  api,
+  taskId,
+  knownCost,
+  version,
+  wanted,
+}: Pick<TaskSurfaceProps, "api" | "version"> & {
+  taskId: string
+  knownCost: TaskCost | null | undefined
+  wanted: boolean
+}) {
+  const known = knownCost !== undefined
+  const read = useQuery(
+    () => (known || !wanted ? Promise.resolve(null) : api.cost(taskId)),
+    [taskId, known, version, wanted],
+  )
+  return known ? { ...read, data: knownCost, error: null } : read
+}
+
+/** Archive or restore; a task whose agent still runs asks first. */
+function useTaskArchive({
+  task,
+  api,
+  reload,
+  onDeleted,
+  onArchive,
+  run,
+}: Pick<TaskSurfaceProps, "task" | "api" | "reload" | "onDeleted"> & {
+  onArchive: (() => void | Promise<void>) | undefined
+  run: (action: () => Promise<unknown>) => Promise<void>
+}) {
+  const windows = useOptionalRuns()
+  const archiveAndRefresh = async (taskId: string, archived: boolean) => {
+    await api.archive(taskId, archived)
+    void windows?.refresh()
+    if (archived) onDeleted?.()
+  }
+  const archiveConfirm = useArchiveConfirm(async (taskId) => {
+    await archiveAndRefresh(taskId, true)
+    reload()
+  })
+  const archive = () => {
+    if (onArchive) return onArchive()
+    if (!task.archived && hasLiveTaskRun(windows?.runs ?? [], task.id)) {
+      archiveConfirm.request(task.id)
+      return
+    }
+    return run(() => archiveAndRefresh(task.id, !task.archived))
+  }
+  return { archive, archiveConfirm }
+}
+
 export function TaskActions({
   task,
   api,
@@ -272,31 +325,17 @@ export function TaskActions({
   const menuTrigger = useRef<HTMLButtonElement | null>(null)
   const { panel, setPanel, focusTrigger, focusLabel, returnToMenu } = useTaskPanelState(task.id)
   const { busy, run } = useTaskActionRunner(reload)
-  const windows = useOptionalRuns()
   const phone = useViewportWidth() <= PHONE_BAR
   const foldLevel = useActionFold(host, phone, actionButtons)
-  const costRead = useQuery(
-    () => (knownCost !== undefined || panel !== "cost" ? Promise.resolve(null) : api.cost(task.id)),
-    [task.id, knownCost !== undefined, version, panel],
-  )
-  const cost = knownCost === undefined ? costRead : { ...costRead, data: knownCost, error: null }
-  const archiveAndRefresh = async (taskId: string, archived: boolean) => {
-    await api.archive(taskId, archived)
-    void windows?.refresh()
-    if (archived) onDeleted?.()
-  }
-  const archiveConfirm = useArchiveConfirm(async (taskId) => {
-    await archiveAndRefresh(taskId, true)
-    reload()
+  const cost = useTaskCost({ api, taskId: task.id, knownCost, version, wanted: panel === "cost" })
+  const { archive, archiveConfirm } = useTaskArchive({
+    task,
+    api,
+    reload,
+    onDeleted,
+    onArchive,
+    run,
   })
-  const archive = () => {
-    if (onArchive) return onArchive()
-    if (!task.archived && hasLiveTaskRun(windows?.runs ?? [], task.id)) {
-      archiveConfirm.request(task.id)
-      return
-    }
-    return run(() => archiveAndRefresh(task.id, !task.archived))
-  }
   const watchOnly = useWatchOnly()
   const landing = landingOf(task)
   const merges = landing !== null && !task.archived && !prOpen(task) && !watchOnly

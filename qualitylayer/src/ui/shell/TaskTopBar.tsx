@@ -1,16 +1,10 @@
-import { FactoryIcon } from "lucide-react"
 import { type ReactNode, useRef } from "react"
 import { createPortal } from "react-dom"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import type { TaskCost } from "../../core/cost/labels.ts"
 import { flowStepOf } from "../../core/flow.ts"
-import { STANDARD_FACTORY_ID } from "../../factory-contracts.ts"
 import { setDocumentFullSize, setDocumentRecord } from "../docs/mode.ts"
 import { parseRoute } from "../hooks-route.ts"
-import { routeHash } from "../hooks-route-hash.ts"
 import type { TaskSurfaceProps } from "../interaction/props.ts"
 import { stepView } from "../model.ts"
-import { factoryStageDoc } from "../model-tabs.ts"
 import { ProjectOrigin, useProjectFacts } from "../sidebar/look-context.tsx"
 import { StageDecision } from "../steps/stop/StageDecision.tsx"
 import { LandingActions, landingActionsShow } from "../steps/verify/LandingActions.tsx"
@@ -18,24 +12,14 @@ import { ReviewApproval } from "../steps/verify/ReviewApproval.tsx"
 import { ApproveCard } from "../turn/ApproveCard.tsx"
 import { useTurnSnapshot } from "../turn/projection.ts"
 import { ShellApiContext } from "./context.ts"
+import { resolveLiveStageJump } from "./live-stage-jump.ts"
+import type { OwnerBarProps } from "./owner-bar-props.ts"
 import { type LiveStageJump, StepTrack } from "./StepTrack.tsx"
 import { TaskActions } from "./TaskActions.tsx"
+import { TaskFactoryBadge } from "./TaskFactoryBadge.tsx"
 import { attentionCount, computeTopBarGateState, useTopBarHosts } from "./top-bar-helpers.ts"
 
-export { attentionCount, TaskActions }
-
-type OwnerBarProps = TaskSurfaceProps & {
-  cost?: TaskCost | null
-  actions?: boolean
-  /** False while an artifact is open: its tools take the header's room. */
-  factory?: boolean
-  /** False while a task's artifact is open: the artifact's own bar stands under the header, with no step track. */
-  track?: boolean
-  viewedStageId?: string
-  viewedAttemptId?: string
-  onJumpToExecutingStage?: (stageId: string, attemptId?: string) => void
-  onOpenFactory?: (factoryId: string) => void
-}
+export { attentionCount, TaskActions, TaskFactoryBadge }
 
 function TopBarGateRow({
   props,
@@ -97,126 +81,38 @@ function TopBarGateRow({
   )
 }
 
-function resolveLiveStageJump(
-  props: OwnerBarProps,
-  routeStageId: string | undefined,
-  routeAttemptId: string | undefined,
-): LiveStageJump | null {
-  const run = props.task.factoryRun
-  if (!run?.executingStageId) return null
-  if (run.status === "completed" || run.status === "cancelled") return null
-  const execStage = run.pinnedSpec.blueprint.stages[run.executingStageId]
-  if (!execStage) return null
-  const execAttempt = run.attempts.find((a) => a.attemptId === run.executingAttemptId)
-  const viewedStageId =
-    props.viewedStageId ??
-    routeStageId ??
-    props.tabs.find((tab) => tab.key === props.view)?.stageId ??
-    undefined
-  const viewedAttemptId = props.viewedAttemptId ?? routeAttemptId
-  const viewingDifferentStage =
-    viewedStageId !== undefined && viewedStageId !== run.executingStageId
-  const viewingDifferentAttempt =
-    viewedAttemptId !== undefined &&
-    run.executingAttemptId !== null &&
-    viewedAttemptId !== run.executingAttemptId
-  if (!viewingDifferentStage && !viewingDifferentAttempt) return null
-  return {
-    stageLabel: execStage.displayName,
-    ...(execAttempt && execAttempt.visit > 1 ? { round: execAttempt.visit } : {}),
-    onJump: () => {
-      if (props.onJumpToExecutingStage && run.executingStageId) {
-        props.onJumpToExecutingStage(run.executingStageId, run.executingAttemptId ?? undefined)
-      } else if (typeof window !== "undefined") {
-        window.location.hash = routeHash({
-          view: "task",
-          id: props.task.id,
-          doc: factoryStageDoc(props.task, execStage),
-          stageId: execStage.id,
-          ...(run.executingAttemptId ? { attemptId: run.executingAttemptId } : {}),
-        })
-      }
-    },
+/** The step track: in the title's own row when it has room there, else as a strip of its own. */
+function TopBarTrack({
+  props,
+  step,
+  activeKey,
+  host,
+  livePill,
+}: {
+  props: OwnerBarProps
+  step: ReturnType<typeof computeTopBarGateState>["step"]
+  activeKey: string
+  host: HTMLElement | null
+  livePill: LiveStageJump | null
+}) {
+  const track = {
+    tabs: props.tabs,
+    step,
+    activeKey,
+    onOpen: props.onOpen,
+    approves: true,
+    starting: props.task.action === "implement",
   }
+  if (host !== null) return createPortal(<StepTrack {...track} look="header" />, host)
+  return <StepTrack {...track} look="strip" livePill={livePill} />
 }
 
-const CLASSIC = "Runs without a factory: made before version 16, or started as a chat."
-
-export function TaskFactoryBadge({ task }: Pick<OwnerBarProps, "task">) {
-  // A review on its own never had a factory: there is nothing to name.
-  if (task.type === "review") return null
-  const run = task.factoryRun
-  const id = run?.factoryId ?? task.factoryId ?? task.factory?.id
-  const classic = task.isClassic || !id
-  const name = classic
-    ? "Classic"
-    : id === STANDARD_FACTORY_ID
-      ? "Standard"
-      : (run?.factoryName ?? task.displayName ?? task.factory?.name ?? id)
-  const count =
-    task.stageCount ?? run?.pinnedSpec.blueprint?.stageOrder.length ?? (classic ? 3 : null)
-  const digest = run?.definitionDigest ?? task.pinDigest
-  const overrides = Object.entries(run?.parameters ?? {}).filter(
-    ([, v]) => v.origin !== "factory" && v.origin !== "default",
-  )
-  return (
-    <Popover>
-      <PopoverTrigger
-        render={
-          <button
-            type="button"
-            className="ir-factory-chip"
-            data-testid="task-factory-chip"
-            title={classic ? CLASSIC : undefined}
-          />
-        }
-      >
-        <FactoryIcon size={13} />
-        {name}
-        {!classic && id !== STANDARD_FACTORY_ID && count ? ` · ${count} stages` : null}
-      </PopoverTrigger>
-      <PopoverContent
-        align="start"
-        className="grid w-80 gap-2 p-4 text-[13px]"
-        aria-label="Factory snapshot"
-      >
-        <strong>{name}</strong>
-        <span>
-          {classic
-            ? CLASSIC
-            : task.source === "builtin" || run?.pinnedSpec.builtIn || id === STANDARD_FACTORY_ID
-              ? "Built-in"
-              : "Repository"}
-          {!classic && count ? ` · ${count} stages` : ""}
-        </span>
-        {overrides.length > 0 ? (
-          <dl className="grid max-h-48 grid-cols-[1fr_auto] gap-1 overflow-auto">
-            {overrides.map(([key, v]) => (
-              <div key={key} className="contents">
-                <dt>{run?.pinnedSpec.parameters?.[key]?.label ?? key}</dt>
-                <dd className="font-mono">{String(v.value)}</dd>
-              </div>
-            ))}
-          </dl>
-        ) : null}
-        {digest ? (
-          <span className="break-all text-xs text-muted-foreground">
-            Pinned · <code>{digest}</code>
-          </span>
-        ) : null}
-        <a
-          className="q-link"
-          href={routeHash({
-            view: "factories",
-            project: task.project,
-            ...(id ? { factoryId: id } : {}),
-          })}
-        >
-          {classic ? "Browse factories" : "Open factory"}
-        </a>
-      </PopoverContent>
-    </Popover>
-  )
+/** The factory stage and attempt the address names. */
+function routedStage(): { stageId?: string; attemptId?: string } {
+  if (typeof window === "undefined") return {}
+  const route = parseRoute(window.location.hash)
+  if (route.view !== "task") return {}
+  return { stageId: route.stageId, attemptId: route.attemptId }
 }
 
 export function TaskTopBar(props: OwnerBarProps) {
@@ -229,43 +125,14 @@ export function TaskTopBar(props: OwnerBarProps) {
   )
   const project = useProjectFacts(props.task)
   const turn = useTurnSnapshot(props.task.id)
-  const parsedRoute =
-    typeof window !== "undefined" ? parseRoute(window.location.hash) : { view: "home" as const }
-  const routeStageId = parsedRoute.view === "task" ? parsedRoute.stageId : undefined
-  const routeAttemptId = parsedRoute.view === "task" ? parsedRoute.attemptId : undefined
-  const effectiveStageId = props.viewedStageId ?? routeStageId
+  const route = routedStage()
+  const effectiveStageId = props.viewedStageId ?? route.stageId
   const { step, openCount, planApproval, reviewApproval, stageHold, showGateRow, showTurnPill } =
     computeTopBarGateState(props.task, props.view, turn, effectiveStageId)
-  const livePill = resolveLiveStageJump(props, routeStageId, routeAttemptId)
+  const livePill = resolveLiveStageJump(props, route.stageId, route.attemptId)
   const activeKey = effectiveStageId ? `stage:${effectiveStageId}` : props.view
   const placeDecision = (element: ReactNode) =>
     decisionHost ? createPortal(element, decisionHost) : element
-  const trackNode =
-    props.track === false ? null : !forceSecondRow && stepsHost !== null ? (
-      createPortal(
-        <StepTrack
-          tabs={props.tabs}
-          step={step}
-          activeKey={activeKey}
-          onOpen={props.onOpen}
-          approves
-          starting={props.task.action === "implement"}
-          look="header"
-        />,
-        stepsHost,
-      )
-    ) : (
-      <StepTrack
-        tabs={props.tabs}
-        step={step}
-        activeKey={activeKey}
-        onOpen={props.onOpen}
-        approves
-        starting={props.task.action === "implement"}
-        look="strip"
-        livePill={livePill}
-      />
-    )
   return (
     <ShellApiContext.Provider value={props.api}>
       <div
@@ -277,7 +144,15 @@ export function TaskTopBar(props: OwnerBarProps) {
       >
         {props.children}
         <div className="ir-workflow-row">
-          {trackNode}
+          {props.track === false ? null : (
+            <TopBarTrack
+              props={props}
+              step={step}
+              activeKey={activeKey}
+              host={forceSecondRow ? null : stepsHost}
+              livePill={livePill}
+            />
+          )}
           {showGateRow
             ? placeDecision(
                 <TopBarGateRow

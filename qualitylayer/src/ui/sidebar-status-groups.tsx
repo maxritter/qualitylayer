@@ -24,6 +24,37 @@ import { SearchRow } from "./sidebar/SearchRow.tsx"
 import { RunRow, TaskRow } from "./sidebar/TaskRow.tsx"
 import type { StatusTaskGroups } from "./sidebar-helpers.ts"
 
+/** Home in the sidebar's places, with how many tasks wait for the person. */
+function HomePlace({
+  current,
+  interaction,
+  waiting,
+  onHome,
+}: {
+  current: boolean
+  interaction: boolean
+  waiting: number
+  onHome: () => void
+}) {
+  return (
+    <button
+      type="button"
+      className="q-sitem ir-home-nav"
+      aria-current={current ? "page" : undefined}
+      onClick={onHome}
+      title={appShortcut(
+        interaction ? "Home · Questions, approvals and running tasks" : "Home",
+        CHORD.home,
+      )}
+    >
+      <HouseIcon className="size-4" aria-hidden="true" />
+      <span className="ir-place-label">Home</span>
+      {interaction ? null : <small>Your tasks on this computer</small>}
+      {waiting > 0 ? <span className="ir-place-count">{waiting}</span> : null}
+    </button>
+  )
+}
+
 export function SidebarTopChrome({
   machines,
   onHome,
@@ -87,21 +118,12 @@ export function SidebarTopChrome({
         ) : null}
       </div>
       <SearchRow onOpen={onOpenSearch} />
-      <button
-        type="button"
-        className="q-sitem ir-home-nav"
-        aria-current={route.view === "home" ? "page" : undefined}
-        onClick={onHome}
-        title={appShortcut(
-          interaction === true ? "Home · Questions, approvals and running tasks" : "Home",
-          CHORD.home,
-        )}
-      >
-        <HouseIcon className="size-4" aria-hidden="true" />
-        <span className="ir-place-label">Home</span>
-        {interaction === true ? null : <small>Your tasks on this computer</small>}
-        {homeWaiting > 0 ? <span className="ir-place-count">{homeWaiting}</span> : null}
-      </button>
+      <HomePlace
+        current={route.view === "home"}
+        interaction={interaction === true}
+        waiting={homeWaiting}
+        onHome={onHome}
+      />
       {onBoard ? (
         <button
           type="button"

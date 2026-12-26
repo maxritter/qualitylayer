@@ -88,15 +88,14 @@ export function computeTopBarGateState(
     openPlanItems.length > 0 &&
     openPlanItems.length === planChoices &&
     openPlanItems.every((item) => item.call !== undefined)
-  const showGateRow =
-    (step === flowStepOf(task.stage) && activeTask && (openCount > 0 || gate !== null)) ||
-    (activeTask && factoryFinalPending) ||
-    stageHold !== null
-  const showTurnPill =
-    !reviewApproval &&
-    !callsChip &&
-    openCount > 0 &&
-    ((!planApproval && stageHold === null) || planChoices > 0)
+  const personsTurn = openCount > 0 || gate !== null
+  const onCurrentStep = activeTask && step === flowStepOf(task.stage)
+  const finalWaits = activeTask && factoryFinalPending
+  const showGateRow = (onCurrentStep && personsTurn) || finalWaits || stageHold !== null
+  // Beside an approval the pill stands only for the Plan's own choices; the approval says the rest.
+  const besideApproval = planApproval || stageHold !== null
+  const pillHasWork = openCount > 0 && (!besideApproval || planChoices > 0)
+  const showTurnPill = pillHasWork && !reviewApproval && !callsChip
   return { step, openCount, planApproval, reviewApproval, stageHold, showGateRow, showTurnPill }
 }
 

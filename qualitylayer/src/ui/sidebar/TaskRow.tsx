@@ -33,13 +33,17 @@ const STRIP_TONE: Record<RowMark, RowTone> = {
   open: "wait",
 }
 
-/** The third line's step mark: where the task is in the three steps, and whose move it is. A chat, an archived
- *  task, one handed back and one of an earlier workflow have no step, so they keep their word. */
+/** A chat, an archived task, one handed back and one of an earlier workflow have no step, so they keep
+ *  their word. A review has one step: its row says "Review" as a chat's says "Chat", without the
+ *  three-step ring. */
+function hasNoStep(task: TaskSummary): boolean {
+  if (task.archived || task.handedBack !== undefined || task.earlier === true) return true
+  return task.type === "review" || (task.type === "chat" && task.stage !== "shipped")
+}
+
+/** The third line's step mark: where the task is in the three steps, and whose move it is. */
 function stripOf(task: TaskSummary, look: RowLook): RowStrip | undefined {
-  if (task.archived || task.handedBack !== undefined || task.earlier === true) return undefined
-  if (task.type === "chat" && task.stage !== "shipped") return undefined
-  // A review has one step: its row says "Review" as a chat's says "Chat", without the three-step ring.
-  if (task.type === "review") return undefined
+  if (hasNoStep(task)) return undefined
   if (task.stage === "shipped")
     return task.factory?.kind === "review"
       ? undefined

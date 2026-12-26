@@ -71,6 +71,22 @@ async function filesOf(taskId: string, answer: AnsweredQuestion): Promise<File[]
 
 const FILES_FAILED = "The attached files could not be read. Attach them again to keep them."
 
+/** Starts the draft from the answer given before, keeping what the person had not sent yet. */
+function startFromGiven(key: string, given: AnsweredQuestion, labels: readonly string[]): void {
+  const was = draftFor(key)
+  if (was.from === given.at) return
+  const { picks, words } = givenAnswer(given, labels)
+  const unsent = was.from === undefined
+  writeDraft(key, {
+    picks: unsent && was.picks.length > 0 ? was.picks : picks,
+    words: (unsent && was.words) || words,
+    files: unsent ? was.files : [],
+    error: null,
+    from: given.at,
+    fromFiles: given.files?.length ? undefined : [],
+  })
+}
+
 /**
  * The question's draft, started from the answer given before. What the person typed or ticked since
  * wins, so switching questions loses nothing; `loading` until the answer's files are here.
@@ -85,18 +101,7 @@ export function useAnswerDraft(
   const at = given?.at
   // biome-ignore lint/correctness/useExhaustiveDependencies: one start per answer; the labels belong to it
   useLayoutEffect(() => {
-    if (given === undefined || draftFor(key).from === given.at) return
-    const { picks, words } = givenAnswer(given, labels)
-    const was = draftFor(key)
-    const unsent = was.from === undefined
-    writeDraft(key, {
-      picks: unsent && was.picks.length > 0 ? was.picks : picks,
-      words: (unsent && was.words) || words,
-      files: unsent ? was.files : [],
-      error: null,
-      from: given.at,
-      fromFiles: given.files?.length ? undefined : [],
-    })
+    if (given !== undefined) startFromGiven(key, given, labels)
   }, [key, at, draft.from])
   const loading = given !== undefined && (draft.from !== given.at || draft.fromFiles === undefined)
   // biome-ignore lint/correctness/useExhaustiveDependencies: the files belong to this one answer

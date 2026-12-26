@@ -1,14 +1,5 @@
 import { PenLineIcon } from "lucide-react"
-import { useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import type { Item } from "../../core/items.ts"
 import { WATCH_ONLY } from "../../core/watch-only.ts"
@@ -19,18 +10,17 @@ import { useMainShortcut } from "../kit/StepLine.tsx"
 import { useWatchOnly } from "../kit/WatchOnly.tsx"
 import { WhoMark } from "../kit/WhoMark.tsx"
 import { jumpId } from "../step-page/jump.ts"
-import { seenAtGate } from "../steps/stop/seen-page.ts"
+import { ApproveAnywayDialog } from "./ApproveAnywayDialog.tsx"
 import { ApprovePrimaryControl, ApproveStatusNotice } from "./ApproveCardMenus.tsx"
 import {
   computeApproveCardState,
-  type DecisionRoute,
   humanPlanItems,
   humanQuestions,
   isFinalApprovalQuestion,
   isPlanApprovalQuestion,
-  resolveBuildHereOptions,
 } from "./approve-card-state.ts"
 import { useTurnSnapshot } from "./projection.ts"
+import { usePlanDecider, useReviewConfirm } from "./use-plan-decider.ts"
 
 export { humanPlanItems, humanQuestions, isFinalApprovalQuestion, isPlanApprovalQuestion }
 
@@ -46,91 +36,6 @@ function jumpToCall(id: string): void {
   }
   el?.scrollIntoView?.({ block: "center", behavior: "smooth" })
   el?.focus?.({ preventScroll: true })
-}
-
-type PlanDecisionInput = {
-  decision: "approved" | "changes"
-  remark?: string
-  route: DecisionRoute
-  here: boolean
-  force?: boolean
-}
-
-function forcedHandoverOf(
-  route: DecisionRoute,
-  buildHere: TaskSurfaceProps["buildHere"],
-): "fresh" | "manual" | "continue" | undefined {
-  if (!buildHere) return undefined
-  if (route === "fresh") return "fresh"
-  if (route === "choose") return "manual"
-  if (route === "here" && buildHere.route !== "terminal") return "continue"
-  return undefined
-}
-
-async function dispatchPlanDecision(
-  surface: TaskSurfaceProps,
-  input: PlanDecisionInput,
-): Promise<boolean | undefined> {
-  const { decision, remark, route, here, force = false } = input
-  if (force && decision === "approved") {
-    const handover = forcedHandoverOf(route, surface.buildHere)
-    await surface.api.gate(surface.task.id, decision, remark, surface.task.gate?.id, undefined, {
-      force: true,
-      ...(handover !== undefined ? { handover } : {}),
-      ...seenAtGate(surface.task),
-    })
-    surface.reload()
-    if (route === "choose" && surface.buildHere) {
-      window.dispatchEvent(
-        new CustomEvent("qualitylayer:build-options", { detail: surface.task.id }),
-      )
-    }
-    return true
-  }
-  if (
-    decision === "approved" &&
-    route !== "choose" &&
-    (route === "fresh" || here) &&
-    surface.buildHere
-  ) {
-    const opts = resolveBuildHereOptions(surface.buildHere.route === "terminal", route)
-    return surface.buildHere.start(remark, opts)
-  }
-  if (surface.onPlanDecision) return surface.onPlanDecision(decision, remark)
-  if (remark === undefined) {
-    await surface.live.decide(decision)
-    return true
-  }
-  await surface.api.gate(
-    surface.task.id,
-    decision,
-    remark,
-    surface.task.gate?.id,
-    undefined,
-    seenAtGate(surface.task),
-  )
-  surface.reload()
-  return true
-}
-
-async function submitPlanDecision(
-  surface: TaskSurfaceProps,
-  input: PlanDecisionInput,
-): Promise<string | null> {
-  try {
-    if (input.decision === "approved" && input.route === "schedule") {
-      window.dispatchEvent(
-        new CustomEvent("qualitylayer:build-schedule", { detail: surface.task.id }),
-      )
-      return null
-    }
-    const saved = await dispatchPlanDecision(surface, input)
-    return saved === false ? "Could not send your decision. Your draft is kept; try again." : null
-  } catch (cause) {
-    // Refused because the page moved: the new version is what the person decides on next.
-    surface.reload()
-    return cause instanceof Error ? cause.message : "Could not send your decision. Try again."
-  }
 }
 
 function CallsLeftChip({
@@ -163,119 +68,6 @@ function CallsLeftChip({
   )
 }
 
-function usePlanDecider(surface: TaskSurfaceProps, here: boolean, _terminal: boolean) {
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: another task clears this one's error
-  useEffect(() => {
-    setError(null)
-  }, [surface.task.id])
-  const defaultRoute: DecisionRoute =
-    surface.buildHere?.route !== "terminal" && surface.buildHere?.defaultMode === "fresh"
-      ? "fresh"
-      : here
-        ? "here"
-        : "choose"
-  const decide = async (
-    decision: "approved" | "changes",
-    remark?: string,
-    route: DecisionRoute = defaultRoute,
-    force = false,
-  ) => {
-    setSaving(true)
-    setError(null)
-    const err = await submitPlanDecision(surface, { decision, remark, route, here, force })
-    if (err !== null) setError(err)
-    setSaving(false)
-  }
-  return { saving, error, setError, decide, defaultRoute }
-}
-
-function useReviewConfirm(
-  state: ReturnType<typeof computeApproveCardState>,
-  defaultRoute: DecisionRoute,
-  decide: (
-    decision: "approved" | "changes",
-    remark?: string,
-    route?: DecisionRoute,
-    force?: boolean,
-  ) => Promise<void>,
-) {
-  const [confirmRoute, setConfirmRoute] = useState<DecisionRoute | null>(null)
-
-  const handleDecision = (decision: "approved" | "changes", route?: DecisionRoute) => {
-    if (decision === "approved" && state.reviewPending && state.changes === 0) {
-      setConfirmRoute(route ?? defaultRoute)
-      return
-    }
-    void decide(decision, undefined, route)
-  }
-
-  const handleApproveAnyway = () => {
-    const route = confirmRoute ?? undefined
-    setConfirmRoute(null)
-    void decide("approved", undefined, route, true)
-  }
-
-  return {
-    open: confirmRoute !== null,
-    close: () => setConfirmRoute(null),
-    handleDecision,
-    handleApproveAnyway,
-  }
-}
-
-function ApproveAnywayDialog({
-  working,
-  open,
-  reviewState,
-  saving,
-  onClose,
-  onApproveAnyway,
-}: {
-  open: boolean
-  working: boolean
-  reviewState: string | undefined
-  saving: boolean
-  onClose: () => void
-  onApproveAnyway: () => void
-}) {
-  const running = reviewState === "running"
-  return (
-    <Dialog open={open} onOpenChange={(next) => (!next ? onClose() : undefined)}>
-      <DialogContent data-testid="approve-anyway-dialog">
-        <DialogHeader>
-          <DialogTitle>
-            {running
-              ? "Second opinion is still running"
-              : working
-                ? "Incorporating findings"
-                : "Waiting for the planner"}
-          </DialogTitle>
-          <DialogDescription>
-            {running
-              ? "The second opinion is still running and its findings will be incorporated automatically. Wait for it to finish, or approve the Plan as it stands?"
-              : "Wait for the planner to address the findings, or approve the Plan as it stands?"}
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button variant="outline" disabled={saving} onClick={onClose}>
-            Wait for agent
-          </Button>
-          <Button
-            variant="default"
-            disabled={saving}
-            data-testid="approve-anyway-confirm"
-            onClick={onApproveAnyway}
-          >
-            {saving ? "Approving…" : "Approve anyway"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
 /** What the agent hears when the person sends back a Plan nobody wrote. */
 const ASK_FOR_PLAN = "The Plan is not written yet. Write it, then open its approval again."
 
@@ -292,6 +84,40 @@ function AskForPlan({ disabled, onAsk }: { disabled: boolean; onAsk: () => void 
       <PenLineIcon size={14} aria-hidden="true" />
       Ask for the Plan
     </Button>
+  )
+}
+
+/** A Plan that approves itself: what it waits for, in place of Approve. */
+function AutonomousPlanStatus({
+  reviewing,
+  working,
+  reviewLabel,
+}: {
+  reviewing: boolean
+  working: boolean
+  reviewLabel: string
+}) {
+  const label = reviewing ? "Reviewing Plan" : reviewLabel
+  const moving = reviewing || working
+  const tip = moving
+    ? "The Plan approves itself into Implement once the planner has folded in the review's findings."
+    : "The Plan approves itself when the planner opens its gate again. To approve it yourself, run qualitylayer task set gates=two-gates."
+  return (
+    <fieldset
+      className="ir-plan-approval"
+      data-testid="plan-autonomous-status"
+      aria-label="Autonomous plan status"
+    >
+      <TooltipProvider>
+        <Tooltip>
+          <TooltipTrigger className="ir-plan-autonomous-status" type="button">
+            <WhoMark who="agent" running={moving} />
+            <span role="status">{label}</span>
+          </TooltipTrigger>
+          <TooltipContent>{tip}</TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
+    </fieldset>
   )
 }
 
@@ -335,28 +161,12 @@ export function ApproveCard({
   })
 
   if (autonomousWaiting) {
-    const reviewing = state.review?.state === "running"
-    const label = reviewing ? "Reviewing Plan" : state.reviewLabel
-    const moving = reviewing || state.working
-    const tip = moving
-      ? "The Plan approves itself into Implement once the planner has folded in the review's findings."
-      : "The Plan approves itself when the planner opens its gate again. To approve it yourself, run qualitylayer task set gates=two-gates."
     return (
-      <fieldset
-        className="ir-plan-approval"
-        data-testid="plan-autonomous-status"
-        aria-label="Autonomous plan status"
-      >
-        <TooltipProvider>
-          <Tooltip>
-            <TooltipTrigger className="ir-plan-autonomous-status" type="button">
-              <WhoMark who="agent" running={moving} />
-              <span role="status">{label}</span>
-            </TooltipTrigger>
-            <TooltipContent>{tip}</TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
-      </fieldset>
+      <AutonomousPlanStatus
+        reviewing={state.review?.state === "running"}
+        working={state.working}
+        reviewLabel={state.reviewLabel}
+      />
     )
   }
 

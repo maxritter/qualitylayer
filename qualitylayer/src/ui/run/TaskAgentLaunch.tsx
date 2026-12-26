@@ -206,6 +206,22 @@ function TaskLaunchControls({
   )
 }
 
+/** The task's own decision stands in the header as the main move, so Start here stays plain. */
+function headerDecides(task: TaskDetail): boolean {
+  return (
+    taskApprovalReady(task) !== null ||
+    task.gate?.decision === "pending" ||
+    task.action === "final" ||
+    task.action === "review"
+  )
+}
+
+/** A build that has not recorded its own stage yet still stands on Plan: its agent starts Implement. */
+function launchPromptStage(task: TaskDetail, planning: boolean) {
+  const recorded = promptStageOf(task)
+  return !planning && recorded === "plan" ? "implement" : recorded
+}
+
 export function TaskAgentLaunch({
   task,
   config,
@@ -259,9 +275,7 @@ export function TaskAgentLaunch({
   const ended = task.archived || task.stage === "abandoned" || earlier
   const ready =
     config !== null && installed != null && launchAgentAvailable(agent, installed) && !ended
-  const recorded = promptStageOf(task)
-  const promptStage = !planning && recorded === "plan" ? "implement" : recorded
-  const command = taskLaunchPrompt(agent, task.id, promptStage, "terminal")
+  const command = taskLaunchPrompt(agent, task.id, launchPromptStage(task, planning), "terminal")
   const actions = useTaskLaunchActions({
     runs,
     task,
@@ -306,12 +320,7 @@ export function TaskAgentLaunch({
           reason={runs?.support?.reason}
           inApp={supported && own !== null}
           ready={ready}
-          headerPrimary={
-            taskApprovalReady(task) !== null ||
-            task.gate?.decision === "pending" ||
-            task.action === "final" ||
-            task.action === "review"
-          }
+          headerPrimary={headerDecides(task)}
           outside={outside}
           command={command}
           terminal={terminal}

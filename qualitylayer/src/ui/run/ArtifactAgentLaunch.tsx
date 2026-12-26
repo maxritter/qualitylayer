@@ -157,6 +157,12 @@ export function launchChoice(
   }
 }
 
+const LAUNCH_FIELDS = ["agent", "model", "effort", "runWhere"] as const
+
+function sameLaunchChoice(a: AgentLaunchValue, b: AgentLaunchValue): boolean {
+  return LAUNCH_FIELDS.every((field) => a[field] === b[field])
+}
+
 type NativeLaunch = ReturnType<typeof useArtifactNativeLaunch>
 type PendingDraft = ReturnType<typeof usePendingContextDraft>
 
@@ -189,13 +195,7 @@ function useAskedStartRun({
     if (!asked || native.busy || !target || !pending) return
     const ask = takeAskedStart(address)
     if (!ask) return
-    if (
-      unavailable ||
-      ask.choice.agent !== choice.agent ||
-      ask.choice.model !== choice.model ||
-      ask.choice.effort !== choice.effort ||
-      ask.choice.runWhere !== choice.runWhere
-    ) {
+    if (unavailable || !sameLaunchChoice(ask.choice, choice)) {
       ask.done(false)
       return
     }
@@ -206,6 +206,80 @@ function useAskedStartRun({
       ask.done(started.current)
     })
   }, [asked, pending, target, native.busy, unavailable])
+}
+
+/** Whether an answer to a start still has somewhere to go. */
+function useLiveStart() {
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
+  // A start the point-and-ask bar asked for goes through even when the agent's window replaces this
+  // card while it starts: the person already sent the words.
+  const following = useRef(false)
+  const live = useRef({
+    get current() {
+      return mounted.current || following.current
+    },
+  })
+  return { live: live.current, following }
+}
+
+/** The same request as a command for the person's own agent. */
+function OutsideRequest({
+  open,
+  onOpen,
+  file,
+  copy,
+  busy,
+  words,
+  text,
+  onText,
+  revision,
+}: {
+  open: boolean
+  onOpen: ((open: boolean) => void) | undefined
+  file: string
+  copy: ReturnType<typeof useArtifactOutsideCopy>
+  busy: boolean
+  /** The words and what they carry with them, as the agent reads them. */
+  words: string
+  /** The words alone, as the field shows them. */
+  text: string
+  onText: (text: string) => void
+  revision: string | undefined
+}) {
+  return (
+    <OutsideDialog
+      open={open}
+      onClose={() => onOpen?.(false)}
+      request={
+        copy.command ??
+        `Using QualityLayer, update this artifact: ${words.trim() || "…"}\n\nIts current source is added when you copy.`
+      }
+      copyLabel="Copy request"
+      busy={busy}
+      disabled={!words.trim()}
+      copied={copy.copied}
+      error={copy.problem}
+      context={{
+        label: copy.folder ? "Artifact folder" : "Artifact source",
+        path: copy.folder || file,
+      }}
+      onCopy={() => void copy.copy(words, revision)}
+    >
+      <RequestField
+        className="q-outside-field"
+        value={text}
+        onChange={onText}
+        disabled={busy}
+        labelled
+      />
+    </OutsideDialog>
+  )
 }
 
 export function ArtifactAgentLaunch(props: ArtifactAgentLaunchProps) {
@@ -235,22 +309,8 @@ function ArtifactAgentLaunchForm({
   const choice = launchChoice(selected, installed, config)
   const [request, setRequest] = useRequestDraft(scope)
   const mutex = useRef(false)
-  const mounted = useRef(true)
-  useEffect(() => {
-    mounted.current = true
-    return () => {
-      mounted.current = false
-    }
-  }, [])
-  // A start the point-and-ask bar asked for goes through even when the agent's window replaces this
-  // card while it starts: the person already sent the words.
-  const following = useRef(false)
-  const live = useRef({
-    get current() {
-      return mounted.current || following.current
-    },
-  })
-  const source = { address, contextApi, mutex, mounted: live.current }
+  const { live, following } = useLiveStart()
+  const source = { address, contextApi, mutex, mounted: live }
   const started = useRef(false)
   const native = useArtifactNativeLaunch(
     source,
@@ -358,32 +418,17 @@ function ArtifactAgentLaunchForm({
         </p>
       ) : null}
       <AgentTabLinks terminal={terminal} onOutside={() => onOutside?.(true)} />
-      <OutsideDialog
+      <OutsideRequest
         open={outside}
-        onClose={() => onOutside?.(false)}
-        request={
-          copy.command ??
-          `Using QualityLayer, update this artifact: ${outsideWords.trim() || "…"}\n\nIts current source is added when you copy.`
-        }
-        copyLabel="Copy request"
+        onOpen={onOutside}
+        file={address.file}
+        copy={copy}
         busy={busy}
-        disabled={!outsideWords.trim()}
-        copied={copy.copied}
-        error={copy.problem}
-        context={{
-          label: copy.folder ? "Artifact folder" : "Artifact source",
-          path: copy.folder || address.file,
-        }}
-        onCopy={() => void copy.copy(outsideWords, pending?.current.context?.revision)}
-      >
-        <RequestField
-          className="q-outside-field"
-          value={activeDraft.text}
-          onChange={changeOutside}
-          disabled={busy}
-          labelled
-        />
-      </OutsideDialog>
+        words={outsideWords}
+        text={activeDraft.text}
+        onText={changeOutside}
+        revision={pending?.current.context?.revision}
+      />
     </section>
   )
 }

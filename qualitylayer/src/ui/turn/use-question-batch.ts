@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useRef, useState } from "react"
+import { type RefObject, useRef, useState } from "react"
 import type { AnsweredQuestion, Question } from "../../core/task/question.ts"
 import type {
   AnswerValue,
@@ -6,49 +6,9 @@ import type {
   BatchAnswer,
   TurnSnapshot,
 } from "../../interaction/contracts.ts"
-import { recommendedIndices } from "../../interaction/question-recommendations.ts"
-import { focusChoice } from "./ChoiceList.tsx"
 import { clearDraft, type QuestionDraft, writeDraft } from "./drafts.ts"
 import { givenAnswer, repeatsAnswer } from "./given-answer.ts"
-import {
-  runAllRecommendations,
-  submitBatchAnswer,
-  type useBatchMoreState,
-} from "./question-batch-actions.ts"
-import { handleBatchCardKeyDown } from "./question-batch-keys.ts"
-
-const BLOCKED_WINDOW_SELECTOR =
-  'input, textarea, select, a, summary, [contenteditable]:not([contenteditable="false"]), [role="menu"], [role="menuitem"]'
-const NAV_TAB_SELECTOR = '[role="tab"], .q-tab, #rs-tab-files, #rs-tab-comments'
-
-function isWindowKeyBlocked(event: globalThis.KeyboardEvent, card: HTMLElement | null): boolean {
-  if (event.defaultPrevented || card?.contains(event.target as Node)) return true
-  if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return true
-  const active = document.activeElement as HTMLElement | null
-  if (active?.isContentEditable || active?.closest(BLOCKED_WINDOW_SELECTOR)) return true
-  const navigation = active?.matches(NAV_TAB_SELECTOR)
-  return Boolean(active?.closest('button, [role="button"]') && !navigation)
-}
-
-export function useBatchWindowKeys(
-  card: RefObject<HTMLElement | null>,
-  title: RefObject<HTMLHeadingElement | null>,
-  shortcut: RefObject<((event: globalThis.KeyboardEvent) => void) | null>,
-) {
-  useEffect(() => {
-    const enter = (event: globalThis.KeyboardEvent) => {
-      if (isWindowKeyBlocked(event, card.current)) return
-      if (event.key === "ArrowDown" && document.activeElement === document.body) {
-        event.preventDefault()
-        if (!focusChoice(card.current)) title.current?.focus()
-      } else if (/^[1-9mra]$/i.test(event.key)) {
-        shortcut.current?.(event)
-      }
-    }
-    window.addEventListener("keydown", enter)
-    return () => window.removeEventListener("keydown", enter)
-  }, [card, title, shortcut])
-}
+import { runAllRecommendations, submitBatchAnswer } from "./question-batch-actions.ts"
 
 export function matchingConfirmedIndex(
   confirmation: { question: Question; index: number } | null,
@@ -118,6 +78,61 @@ function handleChooseOption({
   answer({ choice: index })
 }
 
+const labelsOf = (question: Question) => question.choices.map((c) => c.label)
+
+/** The choice the answer given before took, among the choices shown now. */
+function chosenBefore(question: Question | undefined, given: AnsweredQuestion | undefined) {
+  if (!question || !given) return undefined
+  return givenAnswer(given, labelsOf(question)).chosen
+}
+
+/** Where the card goes once a changed answer is in: asking for more reopens the question. */
+function afterChanged(question: Question, value: AnswerValue): Selected {
+  return "more" in value ? { id: question.id, change: false } : null
+}
+
+/** Take all recommendations: every open question that needs no gate and no confirmation, sent as one move. */
+function useTakeAll({
+  turn,
+  batch,
+  taskId,
+  send,
+  pending,
+  go,
+}: {
+  turn: TurnSnapshot
+  batch: Batch
+  taskId: string
+  send: (answer: BatchAnswer, files?: File[]) => boolean | Promise<boolean>
+  /** The questions whose own answer is on its way. */
+  pending: RefObject<Set<string>>
+  go: (id: string) => void
+}) {
+  const sendingAll = useRef(false)
+  const [allBusy, setAllBusy] = useState(false)
+  const everyRecommendation = turn.questions.filter(
+    (q) => !q.gate && !q.choices.some((c) => c.confirm),
+  )
+  const takeAllRecommendations = async () => {
+    if (sendingAll.current || pending.current.size || everyRecommendation.length < 2) return
+    sendingAll.current = true
+    setAllBusy(true)
+    try {
+      await runAllRecommendations({
+        questions: everyRecommendation,
+        taskId,
+        batchId: batch.id,
+        send,
+        onSelectFailed: go,
+      })
+    } finally {
+      sendingAll.current = false
+      setAllBusy(false)
+    }
+  }
+  return { sendingAll, allBusy, everyRecommendation, takeAllRecommendations }
+}
+
 export function useBatchDispatch({
   turn,
   batch,
@@ -147,16 +162,19 @@ export function useBatchDispatch({
   leave: (id: string, next?: Selected) => void
 }) {
   const pending = useRef(new Set<string>())
-  const sendingAll = useRef(false)
   const [busy, setBusy] = useState<string | null>(null)
-  const [allBusy, setAllBusy] = useState(false)
   const [confirmation, setConfirmation] = useState<{ question: Question; index: number } | null>(
     null,
   )
 
-  const everyRecommendation = turn.questions.filter(
-    (q) => !q.gate && !q.choices.some((c) => c.confirm),
-  )
+  const { sendingAll, allBusy, everyRecommendation, takeAllRecommendations } = useTakeAll({
+    turn,
+    batch,
+    taskId,
+    send,
+    pending,
+    go,
+  })
 
   /** Leaves an answered question as it is. */
   const keep = () => {
@@ -168,9 +186,8 @@ export function useBatchDispatch({
 
   const answer = (value: AnswerValue, after?: { failed?: () => void }) => {
     if (!question || loading || sendingAll.current || pending.current.has(question.id)) return
-    const labels = question.choices.map((c) => c.label)
     const old = changing ? given : undefined
-    if (old && repeatsAnswer(old, labels, value, draft)) return keep()
+    if (old && repeatsAnswer(old, labelsOf(question), value, draft)) return keep()
     submitBatchAnswer({
       question,
       batchId: batch.id,
@@ -182,8 +199,7 @@ export function useBatchDispatch({
       replaces: old?.at,
       // An open question leaves the card by itself once it is answered.
       onSaved: () => {
-        if (changing)
-          leave(question.id, "more" in value ? { id: question.id, change: false } : null)
+        if (changing) leave(question.id, afterChanged(question, value))
       },
       onFailed: after?.failed,
     })
@@ -191,32 +207,6 @@ export function useBatchDispatch({
 
   const choose = (index: number) =>
     handleChooseOption({ question, index, draftKey, setConfirmation, answer })
-  const chosen =
-    question && given
-      ? givenAnswer(
-          given,
-          question.choices.map((c) => c.label),
-        ).chosen
-      : undefined
-
-  const takeAllRecommendations = async () => {
-    if (sendingAll.current || pending.current.size || everyRecommendation.length < 2) return
-    sendingAll.current = true
-    setAllBusy(true)
-    try {
-      await runAllRecommendations({
-        questions: everyRecommendation,
-        taskId,
-        batchId: batch.id,
-        send,
-        onSelectFailed: go,
-      })
-    } finally {
-      sendingAll.current = false
-      setAllBusy(false)
-    }
-  }
-
   return {
     busy,
     allBusy,
@@ -227,68 +217,6 @@ export function useBatchDispatch({
     choose,
     takeAllRecommendations,
     keep,
-    chosen,
+    chosen: chosenBefore(question, given),
   }
-}
-
-export function buildBatchKeyHandler({
-  question,
-  card,
-  moreState,
-  isMulti,
-  requestOpen,
-  hasMultipleRecommendations,
-  draftKey,
-  isBlocked,
-  closeMore,
-  askMore,
-  toggle,
-  choose,
-  enter,
-  next,
-  takeAllRecommendations,
-  answer,
-}: {
-  question: Question
-  card: RefObject<HTMLElement | null>
-  moreState: ReturnType<typeof useBatchMoreState>
-  isMulti: boolean
-  requestOpen: boolean
-  hasMultipleRecommendations: boolean
-  draftKey: string
-  isBlocked: () => boolean
-  closeMore: () => void
-  askMore: (request: string) => void
-  toggle: (index: number) => void
-  choose: (index: number) => void
-  enter: () => void
-  next: (direction: number) => void
-  takeAllRecommendations: () => void
-  answer: (value: AnswerValue) => void
-}) {
-  return (event: React.KeyboardEvent<HTMLElement> | globalThis.KeyboardEvent) =>
-    handleBatchCardKeyDown({
-      event,
-      busy: isBlocked(),
-      cardEl: card.current,
-      question,
-      choosingId: moreState.choosing,
-      isMulti,
-      requestOpen,
-      hasMultipleRecommendations,
-      setWriting: (writing) => writeDraft(draftKey, { writing, error: null }),
-      closeMore,
-      askMore,
-      toggle,
-      choose,
-      enter,
-      next,
-      takeAllRecommendations,
-      openMore: () => moreState.setChoosing(question.id),
-      pickRecommended: () => {
-        if (isMulti && question.recommendedChoices)
-          answer({ choices: recommendedIndices(question) })
-        else choose(question.recommended)
-      },
-    })
 }

@@ -4,16 +4,13 @@
 
 import {
   agentAtWork,
-  doingWords,
   type LiveRow,
   shellStatus,
   unattended,
 } from "../../core/interaction-shell/status.ts"
-import { agentName, agoShort } from "../../core/live/liveness.ts"
 import type { AgentState, AgentStatus } from "../../interaction/contracts.ts"
 import type { TaskSummary } from "../api.ts"
 import { type StatusRow, statusOf } from "../live-status.ts"
-import { runsOutside } from "../outside.ts"
 import {
   blockedRunReason,
   buildStopAsked,
@@ -22,7 +19,7 @@ import {
 } from "../run-attention.ts"
 import type { RunWindow } from "../run-context.tsx"
 import { runStatusText } from "../runs-api.ts"
-import { openLine, questionWords, statusWords, unlanded } from "../shell/lines.ts"
+import { openLine, questionWords, unlanded } from "../shell/lines.ts"
 import type { RowGroup } from "./project-model.ts"
 import {
   buildOf,
@@ -34,12 +31,10 @@ import {
   takesBuild,
   waitingRunLook,
 } from "./row-look-runs.ts"
+import { type RowContext, subWords, titleWords } from "./row-look-words.ts"
 
 /** `open`: an empty ring, a Chat you stopped. */
 export type RowMark = StatusRow["mark"] | "open"
-
-const ARCHIVED_WORDS = "Archived · restore when ready"
-const EARLIER_WORDS = "Files only"
 
 /** The mark of each state the agent's own signs give a task. */
 const SHELL_MARK: Partial<Record<AgentState, RowMark>> = {
@@ -52,21 +47,6 @@ const SHELL_MARK: Partial<Record<AgentState, RowMark>> = {
 const LIVE_MARK: Partial<Record<AgentState, "agent" | "quiet">> = {
   working: "agent",
   quiet: "quiet",
-}
-
-type Context = {
-  task: TaskSummary
-  group: RowGroup
-  interaction: boolean
-  now: number
-  status: ReturnType<typeof statusOf>
-  shell: AgentStatus
-  atWork: boolean
-  prWords: string | null
-  managed: string | undefined
-  session: LiveRow | null
-  /** "2 questions" while the Plan's questions are open: they come before the agent's own state. */
-  questions: string | null
 }
 
 export type RowLook = {
@@ -89,14 +69,14 @@ export type RowLook = {
 const GROUP_MARK: Partial<Record<RowGroup, RowMark>> = { idle: "open" }
 
 /** The mark from the agent's own signs: yours under Your turn, else what it does, else how it stopped. */
-function signMark({ group, shell, atWork, questions }: Context): RowMark {
+function signMark({ group, shell, atWork, questions }: RowContext): RowMark {
   if (group === "you" && (questions !== null || shell.state !== "stopped")) return "you"
   if (atWork) return shell.state === "quiet" ? "quiet" : "agent"
   return GROUP_MARK[group] ?? SHELL_MARK[shell.state] ?? "you"
 }
 
 /** The mark from the task's own status, before a build window says otherwise. */
-function pillMark(context: Context): RowMark {
+function pillMark(context: RowContext): RowMark {
   const { task, group, interaction, status } = context
   if (task.archived) return "done"
   // GitHub holds the pull request, not an agent: no working ring, whatever its checks do.
@@ -104,48 +84,12 @@ function pillMark(context: Context): RowMark {
   return interaction ? signMark(context) : status.row.mark
 }
 
-/** What waits on the person is answered in the terminal where this task's agent runs. */
-function inTerminal(words: string, { task, group, interaction, status, shell }: Context): string {
-  if (!interaction || group !== "you" || !runsOutside(task)) return words
-  // A plan limit is waited out, not answered.
-  if (shell.signals?.limit != null) return words
-  const awaiting = status.outside === true || shell.state === "waits-for-you"
-  return awaiting ? `${words} · in your own agent` : words
-}
-
-/** The words that stand for the task before its own status speaks: archived, a pull request, a build window. */
-function fixedWords(context: Context): string | undefined {
-  // A task of the earlier workflow is never continued or restored: its files are all there is to open.
-  if (context.task.earlier === true) return EARLIER_WORDS
-  if (context.task.archived) return ARCHIVED_WORDS
-  return context.prWords ?? context.managed
-}
-
-function titleWords(context: Context): string {
-  const fixed = fixedWords(context)
-  if (fixed !== undefined) return fixed
-  const { task, now, atWork, shell, interaction, status } = context
-  if (atWork && shell.state !== "quiet") return doingWords(task, now)
-  return interaction ? inTerminal(statusWords(task, shell), context) : status.row.words
-}
-
-function subWords(context: Context): string {
-  const fixed = fixedWords(context)
-  if (fixed !== undefined) return fixed
-  const { task, now, atWork, shell, interaction, status } = context
-  if (!interaction) return status.row.words
-  if (context.questions !== null) return inTerminal(context.questions, context)
-  if (shell.state === "quiet") return `Quiet ${agoShort(now - (shell.lastActivity ?? now))}`
-  if (shell.state === "stopped") return `${agentName(shell.agent)} stopped · Continue`
-  return atWork ? doingWords(task, now) : inTerminal(statusWords(task, shell), context)
-}
-
 function runMark(group: RowGroup, build: RunWindow): RowMark {
   if (group === "you") return "you"
   return build.status === "stopping" ? "quiet" : "agent"
 }
 
-function stateOf(context: Context, build: RunWindow | undefined): string {
+function stateOf(context: RowContext, build: RunWindow | undefined): string {
   if (context.task.archived) return "archived"
   if (build && (context.group !== "you" || context.managed !== undefined)) return build.status
   if (context.questions !== null) return "waits-for-you"
@@ -202,7 +146,7 @@ export function rowLook(input: {
   }
   if (session !== null && !(questions !== null && hasStopped(session)))
     return sessionRowLook(task, build, session)
-  const context: Context = {
+  const context: RowContext = {
     task,
     group,
     interaction,

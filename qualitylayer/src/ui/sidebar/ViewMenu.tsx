@@ -17,7 +17,7 @@ import {
   SlidersHorizontalIcon,
   XIcon,
 } from "lucide-react"
-import { useRef, useState } from "react"
+import { type RefObject, useRef, useState } from "react"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { AGENT_DISPLAY_ORDER, AGENT_NAMES, isNativeAgent } from "../../core/agents/ids.ts"
@@ -71,10 +71,9 @@ function Key({ children }: { children: string }) {
   return <kbd className="vm-kbd">{children}</kbd>
 }
 
-export function ViewMenu(props: ViewMenuProps) {
-  const [open, setOpen] = useState(false)
-  const trigger = useRef<HTMLButtonElement>(null)
-  const anchor = useRef({
+/** The menu opens beside the sidebar, at the height of its button. */
+function useMenuAnchor(trigger: RefObject<HTMLButtonElement | null>) {
+  return useRef({
     contextElement: undefined as HTMLElement | undefined,
     getBoundingClientRect: () => {
       const button = trigger.current?.getBoundingClientRect()
@@ -87,6 +86,66 @@ export function ViewMenu(props: ViewMenuProps) {
       )
     },
   })
+}
+
+function resetFilters(props: ViewMenuProps) {
+  props.onQuery("")
+  props.onNeed("")
+  props.onAgent("")
+  if (props.factory) props.onFactory?.("")
+  props.onActivity("any")
+}
+
+function ShowChoices({ need, counts, onNeed }: Pick<ViewMenuProps, "need" | "counts" | "onNeed">) {
+  return (
+    <RadioGroup
+      aria-label="Show"
+      value={need || "open"}
+      onValueChange={(value) => onNeed(value === "open" ? "" : (value as Need))}
+    >
+      {SHOW_CHOICES.map((choice) => (
+        <RadioGroupItem key={choice.need} value={choice.need || "open"} className="vm-item vm-show">
+          <span className="vm-mark" aria-hidden="true">
+            {choice.mark === null ? null : <i className={cn("q-m", choice.mark)} />}
+          </span>
+          <span className="vm-label">{choice.label}</span>
+          <span className="vm-count">{counts[choice.need]}</span>
+          <span className="vm-check">
+            {need === choice.need ? <CheckIcon className="size-4" aria-hidden="true" /> : null}
+          </span>
+        </RadioGroupItem>
+      ))}
+    </RadioGroup>
+  )
+}
+
+function FactoryFilter({
+  factory,
+  factories,
+  onFactory,
+}: {
+  factory: string
+  factories: readonly FactoryFilterOption[]
+  onFactory: (factory: string) => void
+}) {
+  return (
+    <>
+      <p className="vm-sh">Factory</p>
+      <ModelPick
+        look="row"
+        label="Factory"
+        value={factory || "any"}
+        onChange={(next) => onFactory(next === "any" ? "" : next)}
+        options={[{ id: "any", name: "Any" }, ...factories]}
+      />
+    </>
+  )
+}
+
+export function ViewMenu(props: ViewMenuProps) {
+  const [open, setOpen] = useState(false)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const anchor = useMenuAnchor(trigger)
   const factory = props.factory ?? ""
   const filtered = viewFiltered(props)
   const byStatus = props.groupBy === "status"
@@ -142,41 +201,12 @@ export function ViewMenu(props: ViewMenuProps) {
             type="button"
             className="vm-reset"
             disabled={!filtered}
-            onClick={() => {
-              props.onQuery("")
-              props.onNeed("")
-              props.onAgent("")
-              if (factory) props.onFactory?.("")
-              props.onActivity("any")
-            }}
+            onClick={() => resetFilters(props)}
           >
             Reset filters
           </button>
         </div>
-        <RadioGroup
-          aria-label="Show"
-          value={props.need || "open"}
-          onValueChange={(value) => props.onNeed(value === "open" ? "" : (value as Need))}
-        >
-          {SHOW_CHOICES.map((choice) => (
-            <RadioGroupItem
-              key={choice.need}
-              value={choice.need || "open"}
-              className="vm-item vm-show"
-            >
-              <span className="vm-mark" aria-hidden="true">
-                {choice.mark === null ? null : <i className={cn("q-m", choice.mark)} />}
-              </span>
-              <span className="vm-label">{choice.label}</span>
-              <span className="vm-count">{props.counts[choice.need]}</span>
-              <span className="vm-check">
-                {props.need === choice.need ? (
-                  <CheckIcon className="size-4" aria-hidden="true" />
-                ) : null}
-              </span>
-            </RadioGroupItem>
-          ))}
-        </RadioGroup>
+        <ShowChoices need={props.need} counts={props.counts} onNeed={props.onNeed} />
         <p className="vm-sh">Agent</p>
         <ModelPick
           look="row"
@@ -188,17 +218,12 @@ export function ViewMenu(props: ViewMenuProps) {
             ...AGENT_DISPLAY_ORDER.map((agent) => ({ id: agent, name: AGENT_NAMES[agent] })),
           ]}
         />
-        {props.onFactory && (props.factories?.length ?? 0) > 0 ? (
-          <>
-            <p className="vm-sh">Factory</p>
-            <ModelPick
-              look="row"
-              label="Factory"
-              value={factory || "any"}
-              onChange={(next) => props.onFactory?.(next === "any" ? "" : next)}
-              options={[{ id: "any", name: "Any" }, ...(props.factories ?? [])]}
-            />
-          </>
+        {props.onFactory && props.factories?.length ? (
+          <FactoryFilter
+            factory={factory}
+            factories={props.factories}
+            onFactory={props.onFactory}
+          />
         ) : null}
         <p className="vm-sh vm-sh-info">
           Last activity

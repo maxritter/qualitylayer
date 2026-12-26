@@ -121,6 +121,47 @@ function AddProjectNameForm({
   )
 }
 
+/** The first step: the folder, which adds the project. */
+function AddProjectFolder({
+  projects,
+  folderApi,
+  canChoose,
+  onChoose,
+  onCancel,
+}: {
+  projects: Project[]
+  folderApi: ProjectFolderApi | undefined
+  canChoose: boolean
+  onChoose: (picked: ProjectTarget) => void
+  onCancel: () => void
+}) {
+  const [browsing, setBrowsing] = useState(false)
+  return (
+    <>
+      <p className="pj-add-lead">
+        {offersHostActions()
+          ? "A repository on this computer. Its tasks group under it. A project also appears by itself when you start a task in a repository."
+          : "A repository on this machine. Type its folder’s path. Its tasks group under it."}
+      </p>
+      <ProjectPicker
+        projects={projects}
+        value={null}
+        onChange={onChoose}
+        api={folderApi}
+        canChoose={canChoose}
+        disabled={false}
+        onBusy={setBrowsing}
+        folderAction="Add this project"
+      />
+      <div className="pj-add-actions">
+        <button type="button" className="q-btn" disabled={browsing} onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
+    </>
+  )
+}
+
 export function AddProject({
   projects,
   folderApi,
@@ -144,7 +185,6 @@ export function AddProject({
 }) {
   const [target, setTarget] = useState<ProjectTarget | null>(null)
   const looks = useProjectLooks()
-  const [browsing, setBrowsing] = useState(false)
   const [name, setName] = useState("")
   const [color, setColor] = useState<ProjectColor>("slate")
   const [saving, setSaving] = useState(false)
@@ -209,28 +249,13 @@ export function AddProject({
         </button>
       </div>
       {target === null ? (
-        <>
-          <p className="pj-add-lead">
-            {offersHostActions()
-              ? "A repository on this computer. Its tasks group under it. A project also appears by itself when you start a task in a repository."
-              : "A repository on this machine. Type its folder’s path. Its tasks group under it."}
-          </p>
-          <ProjectPicker
-            projects={projects}
-            value={null}
-            onChange={choose}
-            api={folderApi}
-            canChoose={canChoose}
-            disabled={false}
-            onBusy={setBrowsing}
-            folderAction="Add this project"
-          />
-          <div className="pj-add-actions">
-            <button type="button" className="q-btn" disabled={browsing} onClick={onClose}>
-              Cancel
-            </button>
-          </div>
-        </>
+        <AddProjectFolder
+          projects={projects}
+          folderApi={folderApi}
+          canChoose={canChoose}
+          onChoose={choose}
+          onCancel={onClose}
+        />
       ) : (
         <AddProjectNameForm
           path={target.path}

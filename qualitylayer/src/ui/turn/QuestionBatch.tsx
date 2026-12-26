@@ -7,68 +7,27 @@ import type {
   BatchAnswer,
   TurnSnapshot,
 } from "../../interaction/contracts.ts"
-import { recommendedIndices } from "../../interaction/question-recommendations.ts"
 import type { ArtifactPreviewProps } from "../artifact/ArtifactPreview.tsx"
 import { useNow } from "../hooks.ts"
 import { agentInfo } from "../model.ts"
-import { InlineMarkdown } from "../reader/DocReader.tsx"
-import { BatchReceipt } from "./BatchReceipt.tsx"
-import { BatchStrip } from "./BatchStrip.tsx"
-import { ChoiceList } from "./ChoiceList.tsx"
+import { buildBatchKeyHandler } from "./batch-key-handler.ts"
 import { DocumentRow } from "./DocumentRow.tsx"
-import { type QuestionDraft, toggleDraftPick, writeDraft } from "./drafts.ts"
-import { composedAnswer, useAnswerDraft } from "./given-answer.ts"
-import {
-  EarlierWording,
-  goneOf,
-  MorePick,
-  moreOpen,
-  reveal,
-  useMoreUpdates,
-} from "./MoreRequest.tsx"
+import { toggleDraftPick } from "./drafts.ts"
+import { useAnswerDraft } from "./given-answer.ts"
+import { goneOf, moreOpen, reveal, useMoreUpdates } from "./MoreRequest.tsx"
 import { batchMembers } from "./members.ts"
+import { BatchMoreBanner } from "./QuestionBatchParts.tsx"
 import {
-  BatchChoiceActions,
-  BatchHelpRow,
-  BatchJumpAnchors,
-  BatchMoreBanner,
-  BatchQuestionMeta,
-  BatchQuestionScreens,
-} from "./QuestionBatchParts.tsx"
-import { QuestionComposer } from "./QuestionComposer.tsx"
-import { QuestionScreen } from "./QuestionScreen.tsx"
+  BatchCardHeader,
+  liveWordsOf,
+  QuestionBatchActionsSection,
+  QuestionBatchIntro,
+  settleOpener,
+} from "./QuestionBatchSections.tsx"
 import { useBatchMoreState } from "./question-batch-actions.ts"
-import {
-  buildBatchKeyHandler,
-  matchingConfirmedIndex,
-  useBatchDispatch,
-  useBatchQuestion,
-  useBatchWindowKeys,
-} from "./use-question-batch.ts"
+import { useBatchWindowKeys } from "./use-batch-window-keys.ts"
+import { matchingConfirmedIndex, useBatchDispatch, useBatchQuestion } from "./use-question-batch.ts"
 import "./question-batch.css"
-
-function settleOpener(
-  question: Question,
-  planDoc: string | undefined,
-  onOpenAt?: (doc: string, heading?: string) => void,
-  onOpenDoc?: (file: string) => void,
-) {
-  const aboutDoc = question.about?.doc ?? planDoc
-  if (aboutDoc === undefined || (onOpenAt === undefined && onOpenDoc === undefined)) {
-    return undefined
-  }
-  const aboutSection =
-    question.about?.section ?? (question.about?.doc === undefined ? "Done means" : undefined)
-  return () => {
-    if (onOpenAt) onOpenAt(aboutDoc, aboutSection)
-    else onOpenDoc?.(aboutDoc)
-  }
-}
-
-function liveWordsOf(agent: string, requestOpen: boolean, gone: boolean): string {
-  if (requestOpen) return `${agent} is looking into it`
-  return gone ? `${agent} stopped waiting` : `${agent} waits`
-}
 
 function cancelQuestionMore({
   id,
@@ -95,225 +54,51 @@ function cancelQuestionMore({
     })
 }
 
-function BatchCardHeader({
-  batch,
-  turn,
-  taskId,
-  question,
-  members,
-  presented,
-  canShow,
-  onFocusQuestion,
-}: {
-  batch: Batch
-  turn: TurnSnapshot
-  taskId: string
-  question: Question
-  members: ReturnType<typeof batchMembers>
-  presented: unknown
-  /** Whether a member can come back on the card: open, or answered and still changeable. */
-  canShow: (id: string) => boolean
-  onFocusQuestion: (id: string) => void
-}) {
-  const rest = turn.questions.filter((q) => q.id !== question.id)
-  const lastAnswer = turn.answered
-    .filter((a) => batch.links.some((l) => l.questionId === a.id))
-    .at(-1)
-  const lastId = lastAnswer?.id ?? ""
-  return (
-    <>
-      <BatchJumpAnchors rest={rest} onSelect={onFocusQuestion} />
-      {lastAnswer && lastId !== question.id ? (
-        <BatchReceipt
-          answer={lastAnswer}
-          number={members.find((m) => m.id === lastId)?.number ?? 0}
-          turn={turn}
-          taskId={taskId}
-          onChange={canShow(lastId) ? () => onFocusQuestion(lastId) : undefined}
-        />
-      ) : null}
-      <header className="qbc-top">
-        <span className="qbc-yt">
-          <i aria-hidden="true" />
-          Your turn
-        </span>
-        {typeof presented === "string" ? (
-          <span className="qbc-native-presentation">Shown in {agentInfo(presented).name}</span>
-        ) : null}
-        <BatchStrip
-          title={batch.title}
-          members={members}
-          currentId={question.id}
-          showPosition
-          onFocus={onFocusQuestion}
-          onChange={turn.changeable?.length ? onFocusQuestion : undefined}
-        />
-      </header>
-    </>
-  )
-}
-
-function QuestionBatchIntro({
-  question,
-  title,
-  update,
-  pointWords,
-  openSettles,
-  showLive,
-  requestOpen,
-  liveWords,
-  artifactTask,
-  onOpenDoc,
-}: {
-  question: Question
-  title: RefObject<HTMLHeadingElement | null>
-  update: ReturnType<typeof useMoreUpdates>["updates"][string] | undefined
-  pointWords: string
-  openSettles: (() => void) | undefined
-  showLive: boolean
-  requestOpen: boolean
-  liveWords: string
-  artifactTask?: ArtifactPreviewProps["task"]
-  onOpenDoc?: (file: string) => void
-}) {
-  return (
-    <>
-      <h3 ref={title} tabIndex={-1}>
-        {update?.reworded ? (
-          <span className="ir-changed">{question.question}</span>
-        ) : (
-          question.question
-        )}
-      </h3>
-      {question.earlier?.length ? <EarlierWording earlier={question.earlier} /> : null}
-      {question.why ? (
-        <p className="qbc-why">
-          <InlineMarkdown text={question.why} />
-        </p>
-      ) : null}
-      <BatchQuestionMeta
-        pointWords={pointWords}
-        openSettles={openSettles}
-        showLive={showLive}
-        requestOpen={requestOpen}
-        liveWords={liveWords}
-      />
-      <BatchQuestionScreens question={question} artifactTask={artifactTask} onOpenDoc={onOpenDoc} />
-      {question.found ? (
-        <div className={update ? "qbc-found ir-fresh" : "qbc-found"}>
-          <b>What the agent found</b>
-          <InlineMarkdown text={question.found.text} />
-        </div>
-      ) : null}
-    </>
-  )
-}
-
-function QuestionBatchActionsSection({
-  question,
-  theme,
-  artifactTask,
-  onOpenDoc,
-  confirmedIndex,
-  confirm,
-  isMulti,
-  picked,
-  toggle,
-  draftKey,
-  draft,
-  loading,
-  changing,
+/** Focus follows the question: into its field when a draft was being written, to its title on an update. */
+function useQuestionFocus({
+  card,
   field,
-  trigger,
-  requestOpen,
-  choosingOpen,
-  ahead,
-  dispatch,
-  sendPicks,
-  askMore,
-  closeMore,
-  openMore,
+  title,
+  draftKey,
+  writing,
+  questionId,
+  updateAt,
 }: {
-  question: Question
-  theme: string
-  artifactTask?: ArtifactPreviewProps["task"]
-  onOpenDoc?: (file: string) => void
-  confirmedIndex: number | undefined
-  confirm: string | undefined
-  isMulti: boolean
-  picked: number[]
-  toggle: (index: number) => void
-  draftKey: string
-  draft: QuestionDraft
-  loading: boolean
-  changing: boolean
+  card: RefObject<HTMLElement | null>
   field: RefObject<HTMLTextAreaElement | null>
-  trigger: RefObject<HTMLButtonElement | null>
-  requestOpen: boolean
-  choosingOpen: boolean
-  ahead: string | undefined
-  dispatch: ReturnType<typeof useBatchDispatch>
-  sendPicks: () => void
-  askMore: (request: string) => void
-  closeMore: () => void
-  openMore: () => void
+  title: RefObject<HTMLHeadingElement | null>
+  draftKey: string
+  writing: boolean
+  questionId: string | undefined
+  updateAt: number | undefined
 }) {
-  const isBusy = dispatch.busy === question.id || loading
-  return (
-    <>
-      <ChoiceList
-        key={question.id}
-        choices={question.choices}
-        recommended={recommendedIndices(question)}
-        grade={(question.grade ?? 1) as 1 | 2 | 3}
-        theme={theme}
-        idPrefix={`batch-${question.id}`}
-        onChoose={dispatch.choose}
-        chosen={confirmedIndex ?? dispatch.chosen}
-        multi={isMulti ? { on: picked, toggle } : undefined}
-        disabled={isBusy || dispatch.allBusy}
-        screen={(reference) => (
-          <QuestionScreen reference={reference} task={artifactTask} onOpen={onOpenDoc} />
-        )}
-        testId="batch-choice"
-        listTestId="batch-choices"
-      />
-      <BatchChoiceActions
-        confirm={confirm}
-        confirmedIndex={confirmedIndex}
-        isMulti={isMulti}
-        pickedCount={picked.length}
-        totalChoices={question.choices.length}
-        busy={isBusy}
-        onConfirm={(index) => dispatch.answer({ choice: index })}
-        onSendPicks={sendPicks}
-      />
-      <QuestionComposer
-        id={`batch-words-${question.id}`}
-        words={draft.words}
-        files={draft.files}
-        field={field}
-        onWords={(words) => writeDraft(draftKey, { words, error: null })}
-        onFiles={(files) => writeDraft(draftKey, { files, error: null })}
-        error={draft.error}
-        busy={isBusy}
-        sendLabel={draft.error ? "Send again" : "Send"}
-        submit={() => dispatch.answer(composedAnswer(draft, dispatch.chosen))}
-      />
-      <BatchHelpRow
-        trigger={trigger}
-        disabled={dispatch.allBusy || dispatch.busy !== null}
-        requestOpen={requestOpen}
-        choosingOpen={choosingOpen}
-        hasAllRecommended={!changing && dispatch.everyRecommendation.length > 1}
-        onKeep={changing ? dispatch.keep : undefined}
-        ahead={ahead}
-        onToggleMore={() => (choosingOpen ? closeMore() : openMore())}
-        onTakeAll={() => void dispatch.takeAllRecommendations()}
-      />
-      {choosingOpen ? <MorePick onSend={askMore} onCancel={closeMore} busy={isBusy} /> : null}
-    </>
-  )
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a restored draft belongs to this question's own field
+  useEffect(() => {
+    if (writing) field.current?.focus()
+  }, [draftKey, writing])
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the update is the trigger
+  useEffect(() => {
+    if (updateAt === undefined) return
+    title.current?.focus({ preventScroll: true })
+    reveal(card.current?.querySelector(".qbc-question"))
+  }, [updateAt, questionId])
+}
+
+/** The member `direction` steps from this one, stopping at either end. */
+function neighbourOf<T extends { id: string }>(
+  members: readonly T[],
+  id: string,
+  direction: number,
+) {
+  const at = members.findIndex((m) => m.id === id)
+  return members[Math.max(0, Math.min(members.length - 1, at + direction))]
+}
+
+/** What the question settles: the points it proves, else the request itself. */
+function pointWordsOf(turn: TurnSnapshot, question: Question): string {
+  const points = turn.links.find((l) => l.questionId === question.id)?.points ?? []
+  return points.length ? `How we prove it, ${points.join(", ")}` : "your request"
 }
 
 export function QuestionBatch({
@@ -385,19 +170,16 @@ export function QuestionBatch({
     leave,
   })
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a restored draft belongs to this question's own field
-  useEffect(() => {
-    if (draft.writing) field.current?.focus()
-  }, [draftKey, draft.writing])
-
   const update = question ? updates[question.id] : undefined
-  const updateAt = update?.at
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the update is the trigger
-  useEffect(() => {
-    if (updateAt === undefined) return
-    title.current?.focus({ preventScroll: true })
-    reveal(card.current?.querySelector(".qbc-question"))
-  }, [updateAt, question?.id])
+  useQuestionFocus({
+    card,
+    field,
+    title,
+    draftKey,
+    writing: draft.writing,
+    questionId: question?.id,
+    updateAt: update?.at,
+  })
 
   if (!question) return null
 
@@ -434,8 +216,7 @@ export function QuestionBatch({
   }
   const next = (direction: number) => {
     const shown = members.filter((m) => canShow(m.id))
-    const at = shown.findIndex((m) => m.id === question.id)
-    const target = shown[Math.max(0, Math.min(shown.length - 1, at + direction))]
+    const target = neighbourOf(shown, question.id, direction)
     if (target) focusQuestion(target.id)
   }
   const onKey = buildBatchKeyHandler({
@@ -458,8 +239,6 @@ export function QuestionBatch({
   })
   shortcut.current = onKey
 
-  const points = turn.links.find((l) => l.questionId === question.id)?.points ?? []
-  const pointWords = points.length ? `How we prove it, ${points.join(", ")}` : "your request"
   const stepLabel = FLOW_STEPS.find((step) => step.id === batch.step)?.label ?? "Plan"
   const left = turn.questions.length
 
@@ -503,7 +282,7 @@ export function QuestionBatch({
             question={question}
             title={title}
             update={update}
-            pointWords={pointWords}
+            pointWords={pointWordsOf(turn, question)}
             openSettles={settleOpener(question, planDoc, onOpenAt, onOpenDoc)}
             showLive={!terminalPreferred || requestOpen || gone !== null}
             requestOpen={requestOpen}

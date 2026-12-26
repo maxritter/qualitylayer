@@ -313,6 +313,32 @@ function ApproveSplitMenu({
   )
 }
 
+/** The second opinion still out, said on the button that would approve without it. */
+function ReviewBadge({ running, label }: { running: boolean; label: string }) {
+  return (
+    <span className="ir-approve-review-pill" data-testid="approve-review-badge">
+      <WhoMark who="agent" running={running} />
+      {label}
+    </span>
+  )
+}
+
+/** What a hover on Approve says: why it is locked, or what its review badge means. */
+function approveTooltip({
+  lockedButton,
+  showReviewBadge,
+  waiting,
+  explanation,
+}: {
+  lockedButton: boolean
+  showReviewBadge: boolean
+  waiting: string | undefined
+  explanation: string
+}): string | null {
+  if (lockedButton) return waiting ?? explanation
+  return showReviewBadge ? explanation : null
+}
+
 export function ApprovePrimaryControl({
   taskId,
   disabled,
@@ -354,7 +380,7 @@ export function ApprovePrimaryControl({
   const lockedButton = disabled || saving
   const split = Boolean(buildHere && !changes)
   const showReviewBadge = reviewPending && changes === 0 && !lockedButton
-  const tooltipBody = lockedButton ? (waiting ?? explanation) : showReviewBadge ? explanation : null
+  const tooltipBody = approveTooltip({ lockedButton, showReviewBadge, waiting, explanation })
   return (
     <TooltipProvider>
       <Tooltip>
@@ -384,12 +410,7 @@ export function ApprovePrimaryControl({
               here={here}
             />
             {approveLabel}
-            {showReviewBadge ? (
-              <span className="ir-approve-review-pill" data-testid="approve-review-badge">
-                <WhoMark who="agent" running={reviewRunning} />
-                {reviewLabel}
-              </span>
-            ) : null}
+            {showReviewBadge ? <ReviewBadge running={reviewRunning} label={reviewLabel} /> : null}
           </Button>
           <ApproveSplitMenu
             second={second}

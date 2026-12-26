@@ -88,12 +88,35 @@ async function roundDeltaDiff(
     : err({ code: "bad_args", message: "Could not read diff since that verification round." })
 }
 
+type FilePage = { diff: string; revision?: string; next?: string }
+
+/** One page of a file's diff: the one the change list already read, or a fresh one. */
+async function changedFilePage(
+  ctx: Ctx,
+  task: Task,
+  page: { path: string; after?: string; revision?: string },
+  range?: VerifyRange,
+): Promise<Result<FilePage>> {
+  const known = await shownPage(ctx, task, page)
+  if (known) return ok(known)
+  const scoped = await workflowProjection(ctx, task, {
+    page,
+    browse: true,
+    untraced: true,
+    ...(range ? { range } : {}),
+  })
+  if (!scoped.ok) return scoped
+  return scoped.data.page === undefined
+    ? err({ code: "bad_args", message: "This path is not part of this task’s change." })
+    : ok(scoped.data.page)
+}
+
 export async function taskFileDiff(
   ctx: Ctx,
   id: string,
   path: string,
   continuation: { after?: string; revision?: string; checked?: string; since?: string } = {},
-): Promise<Result<{ diff: string; revision?: string; next?: string }>> {
+): Promise<Result<FilePage>> {
   const found = await locate(ctx, id)
   if (!found.ok) return found
   const { task } = found.data
@@ -101,19 +124,7 @@ export async function taskFileDiff(
   if (since !== undefined && since !== "") return roundDeltaDiff(ctx, task, path, since)
   const review = checked ? await namedRange(ctx, task, checked) : null
   if (checked !== undefined && review === null) return checkedChangeUnavailable()
-  const known = await shownPage(ctx, review?.task ?? task, { path, ...pageRequest })
-  if (known) return ok(known)
-  const scoped = await workflowProjection(ctx, review?.task ?? task, {
-    page: { path, ...pageRequest },
-    browse: true,
-    untraced: true,
-    ...(review ? { range: review.range } : {}),
-  })
-  if (!scoped.ok) return scoped
-  const page = scoped.data.page
-  return page === undefined
-    ? err({ code: "bad_args", message: "This path is not part of this task’s change." })
-    : ok(page)
+  return changedFilePage(ctx, review?.task ?? task, { path, ...pageRequest }, review?.range)
 }
 
 export async function taskPlanRevisions(

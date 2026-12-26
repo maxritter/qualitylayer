@@ -16,12 +16,12 @@ import type { Ctx } from "../ctx.ts"
 import type { ResolvedFactoryRun } from "../factory-contracts.ts"
 import {
   buildRunLive,
-  closedHow,
   freshHandoverPending,
   liveReport,
   planGateLock,
   planGateWritten,
 } from "./api-summary-helpers.ts"
+import { closedHow } from "./api-summary-ship.ts"
 import type { Project, TaskSummary } from "./api-types.ts"
 import { cachedDoc, cachedFrontmatter, docCache } from "./doc-cache.ts"
 

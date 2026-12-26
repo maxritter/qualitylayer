@@ -8,9 +8,6 @@ import { activity } from "../core/helpers.ts"
 import { KIND_LABEL, parseTicketLink } from "../core/integrations/links.ts"
 import { type Item, openCount } from "../core/items.ts"
 import { needsOf } from "../core/needs.ts"
-import { runTaskLeaseKey } from "../core/run/lease.ts"
-import { readPendingWakes } from "../core/run/pending-wake.ts"
-import { listRuns } from "../core/run/registry.ts"
 import { landingView } from "../core/ship/landing.ts"
 import { pageDueField } from "../core/stop/page-due.ts"
 import { isArchived, readArchivedAt } from "../core/task/archive.ts"
@@ -29,13 +26,7 @@ import { readVerifyMode } from "../core/task/verify-mode.ts"
 import { type Ctx, ok, type Result } from "../ctx.ts"
 import { listProjects, locate, projectTasks, taskBroken } from "./api-projects.ts"
 import { factoryIdentityOf, factorySummaryOf } from "./api-summary-factory.ts"
-import {
-  currentTaskGate,
-  filesOf,
-  liveReport,
-  pullRequestOfSummary,
-  startChoice,
-} from "./api-summary-helpers.ts"
+import { currentTaskGate, filesOf, liveReport, startChoice } from "./api-summary-helpers.ts"
 import {
   buildClosingSummary,
   buildReviewGateSummary,
@@ -43,43 +34,10 @@ import {
   resolveTaskAction,
   summariseChatTask,
 } from "./api-summary-parts.ts"
+import { pullRequestOfSummary } from "./api-summary-ship.ts"
+import { pendingWakeOf } from "./api-summary-wake.ts"
 import type { Project, TaskSummary } from "./api-types.ts"
 import { cachedFrontmatter } from "./doc-cache.ts"
-
-async function pendingWakeOf(
-  ctx: Ctx,
-  task: Task,
-): Promise<TaskSummary["pendingWake"] | undefined> {
-  if (isTerminal(task.stage)) return undefined
-  const key = `${task.repoId}~${task.slug}`
-  const wakes = await readPendingWakes(ctx, task)
-  const taskRuns = listRuns(ctx.home)
-    .filter((run) => runTaskLeaseKey(run) === key)
-    .sort(
-      (a, b) =>
-        (Date.parse(b.startedAt) || 0) - (Date.parse(a.startedAt) || 0) ||
-        b.generation - a.generation ||
-        b.id.localeCompare(a.id),
-    )
-  const erroredRun =
-    taskRuns.find(
-      (run) => run.pendingHandover?.task === key && Boolean(run.pendingHandover.error),
-    ) ?? null
-  const error = erroredRun?.pendingHandover?.error
-  if (wakes.length === 0 && !error) return undefined
-  const oldest = wakes[0]
-  const since =
-    oldest?.createdAt ??
-    (erroredRun?.pendingHandover?.requestedAt
-      ? Date.parse(erroredRun.pendingHandover.requestedAt) || ctx.clock.now()
-      : ctx.clock.now())
-  return {
-    count: wakes.length,
-    since,
-    trigger: oldest?.trigger.kind ?? "gate-approved",
-    ...(error ? { error } : {}),
-  }
-}
 
 async function buildSummaryExtras(
   ctx: Ctx,

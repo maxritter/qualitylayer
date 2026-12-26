@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto"
-import { basename, join } from "node:path"
+import { basename } from "node:path"
 import { type Config, readConfig, refuseSettingsPatch, writeConfig } from "../core/config.ts"
 import { loadFactoryForCheckout } from "../core/factory/discovery.ts"
 import { checkoutIdOf } from "../core/factory-runtime/paths.ts"
@@ -7,8 +7,8 @@ import { scan } from "../core/find/scan.ts"
 import { isArchived } from "../core/task/archive.ts"
 import { type Task, TaskUnreadable } from "../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
-import type { Project } from "./api-types.ts"
 import { crashLineOnce } from "./crash.ts"
+import { listProjects, registeredProjects } from "./project-registry.ts"
 import { recheckAfterChannelChange } from "./update.ts"
 import { markUsageDirty } from "./usage.ts"
 
@@ -18,6 +18,7 @@ export {
   shippedTasks,
   shippedWithOpenPullRequest,
 } from "./api-locate.ts"
+export { listProjects, registeredProjects } from "./project-registry.ts"
 
 /**
  * One line in crash.log per broken task folder, however many processes compute the Board. An
@@ -44,47 +45,6 @@ export async function refuseArchived(ctx: Ctx, task: Task, what: string): Promis
   return (await isArchived(ctx, task))
     ? err({ code: "bad_args", message: `This task is archived; restore it before ${what}.` })
     : ok(null)
-}
-
-export async function registeredProjects(ctx: Ctx): Promise<Project[]> {
-  const dir = join(ctx.home, "projects")
-  if (!(await ctx.fs.exists(dir))) return []
-  const projects: Project[] = []
-  for (const id of (await ctx.fs.readdir(dir)).sort((a, b) => a.localeCompare(b))) {
-    const path = join(dir, id, "project.json")
-    if (!(await ctx.fs.exists(path))) continue
-    try {
-      const raw = JSON.parse(await ctx.fs.readFile(path)) as Partial<Project>
-      projects.push({
-        id,
-        name: raw.name ?? id,
-        paths: raw.paths ?? [],
-        lastSeen: raw.lastSeen ?? 0,
-        ...(typeof raw.commonDir === "string" ? { commonDir: raw.commonDir } : {}),
-      })
-    } catch {
-      // an unreadable project file hides that project, nothing else
-    }
-  }
-  return projects
-}
-
-export async function listProjects(ctx: Ctx): Promise<Project[]> {
-  const projects: Project[] = []
-  for (const project of await registeredProjects(ctx)) {
-    const paths: string[] = []
-    for (const path of Array.isArray(project.paths) ? project.paths : []) {
-      if (typeof path !== "string") continue
-      try {
-        await ctx.fs.readdir(path)
-        paths.push(path)
-      } catch {
-        // A missing or unreadable checkout stays registered, but is not a live launch target.
-      }
-    }
-    if (paths.length > 0) projects.push({ ...project, paths })
-  }
-  return projects
 }
 
 export async function findAll(ctx: Ctx, query: string) {

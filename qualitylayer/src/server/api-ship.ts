@@ -4,6 +4,7 @@ import { diffBetween, diffFromApproved } from "../core/ship/landing-diff.ts"
 import { readRecord } from "../core/ship/landing-record.ts"
 import { handThread } from "../core/ship/pr-hand.ts"
 import { leavePullRequest, pullRequestLife, pushFix } from "../core/ship/pr-life.ts"
+import type { Task } from "../core/task/store.ts"
 import { type Ctx, err, ok } from "../ctx.ts"
 import { locate, refuseArchived } from "./api-projects.ts"
 
@@ -90,14 +91,26 @@ export async function getLandingDiff(ctx: Ctx, id: string) {
   const { task } = found.data
   const landing = await landingView(ctx, task)
   if (landing === null) return err({ code: "no_task", message: `"${id}" is not a shipped task` })
-  const from = landing.approvedHead ?? ""
   const changed = landing.uncommitted?.changed
-  if (changed !== undefined) {
-    const approved = (await readRecord(ctx, task))?.change?.open ?? {}
-    const files = Object.fromEntries(changed.map((path) => [path, approved[path] ?? null]))
-    const diff = await diffFromApproved(ctx, task.repoRoot, files, LANDING_DIFF_BYTES)
-    return ok({ from, to: landing.uncommitted?.now ?? from, ...diff })
-  }
+  return changed === undefined
+    ? committedDiff(ctx, task, landing)
+    : uncommittedDiff(ctx, task, landing, changed)
+}
+
+type Landing = NonNullable<Awaited<ReturnType<typeof landingView>>>
+
+/** What changed in the approved files that wait for a commit, against what was approved. */
+async function uncommittedDiff(ctx: Ctx, task: Task, landing: Landing, changed: string[]) {
+  const from = landing.approvedHead ?? ""
+  const approved = (await readRecord(ctx, task))?.change?.open ?? {}
+  const files = Object.fromEntries(changed.map((path) => [path, approved[path] ?? null]))
+  const diff = await diffFromApproved(ctx, task.repoRoot, files, LANDING_DIFF_BYTES)
+  return ok({ from, to: landing.uncommitted?.now ?? from, ...diff })
+}
+
+/** What was committed after the approved commit. */
+async function committedDiff(ctx: Ctx, task: Task, landing: Landing) {
+  const from = landing.approvedHead ?? ""
   const pending = landing.rewritten === true ? landing.tip : landing.since[0]?.sha
   // While approved files wait for a commit, everything below it counts, whoever made it.
   const record = await readRecord(ctx, task)

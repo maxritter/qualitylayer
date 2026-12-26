@@ -9,7 +9,6 @@ import type { PlanHandover } from "../core/config-values.ts"
 import type { RunRecord } from "../core/run/contracts.ts"
 import { controlRun } from "../core/run/control.ts"
 import { wakeableTurnBoundary } from "../core/run/idle.ts"
-import { runTaskLeaseKey } from "../core/run/lease.ts"
 import {
   consumePendingWakes,
   enqueuePendingWake,
@@ -17,7 +16,7 @@ import {
   type WakeTrigger,
 } from "../core/run/pending-wake.ts"
 import { isPlanningRunRecord, promotePlanningRun } from "../core/run/promote-build.ts"
-import { listRuns, updateRun } from "../core/run/registry.ts"
+import { updateRun } from "../core/run/registry.ts"
 import { appendRunHostLog } from "../core/run/registry-host.ts"
 import { sendToRun } from "../core/run/send-message.ts"
 import { heldByPerson, releaseHeld } from "../core/run/stop-guard.ts"
@@ -26,6 +25,9 @@ import type { Ctx } from "../ctx.ts"
 import { type FreshBuildLauncher, launchFreshBuild } from "./plan-handover.ts"
 import { sendPlanWake } from "./plan-wake.ts"
 import { prepareRunResume } from "./runs-resume.ts"
+import { canAutoResume, newestTaskRun, userPaused } from "./task-runs.ts"
+
+export { canAutoResume, newestTaskRun, taskRunsSorted, userPaused } from "./task-runs.ts"
 
 export type HandoverChoice = PlanHandover | "manual"
 
@@ -58,39 +60,8 @@ export type WakeOutcome =
     }
   | { status: "no-wake-needed"; handover?: HandoverChoice }
 
-export function taskRunsSorted(ctx: Ctx, task: Task): RunRecord[] {
-  const key = `${task.repoId}~${task.slug}`
-  return listRuns(ctx.home)
-    .filter((run) => runTaskLeaseKey(run) === key)
-    .sort(
-      (a, b) =>
-        (Date.parse(b.startedAt) || 0) - (Date.parse(a.startedAt) || 0) ||
-        b.generation - a.generation ||
-        b.id.localeCompare(a.id),
-    )
-}
-
-export function newestTaskRun(ctx: Ctx, task: Task): RunRecord | null {
-  const runs = taskRunsSorted(ctx, task)
-  const active = runs.find((run) => ["running", "starting", "validated"].includes(run.status))
-  if (active) return active
-  const resumable = runs.find((run) => canAutoResume(run))
-  return resumable ?? runs[0] ?? null
-}
-
-export function userPaused(run: RunRecord): boolean {
-  const cancelled =
-    run.recovery?.generation === run.generation && run.recovery.state === "cancelled"
-  return run.intent?.state === "paused" || cancelled
-}
-
 function isControllableRunning(run: RunRecord): boolean {
   return run.status === "running" && !userPaused(run) && !run.startupPrompt && !run.terminalPrompt
-}
-
-export function canAutoResume(run: RunRecord): boolean {
-  if (userPaused(run) || run.agent === "other" || !run.nativeSession) return false
-  return run.status === "stopped" || run.status === "failed"
 }
 
 function recordPendingHandover(

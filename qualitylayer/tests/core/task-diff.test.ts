@@ -9,6 +9,7 @@ import { patchReadme } from "../../src/core/task/store.ts"
 import { prepareJudgeAdmission } from "../../src/core/verification.ts"
 import { workflowProjection, workflowReviewSource } from "../../src/server/workflow-review.ts"
 import { world } from "../helpers/lastingWorld.ts"
+import { present } from "../helpers/present.ts"
 
 test("task review includes both owned patches and excludes an interleaved hunk in the same file", async () => {
   const w = await world()
@@ -31,7 +32,7 @@ test("task review includes both owned patches and excludes an interleaved hunk i
     const diff = await taskCommitDiff(repo.ctx, task)
     expect(diff?.commits).toEqual([one, two])
     expect(diff?.files).toEqual(["shared.txt"])
-    const patch = await repo.ctx.git.run(repo.dir, taskDiffArgs(diff!.commits))
+    const patch = await repo.ctx.git.run(repo.dir, taskDiffArgs(present(diff, "diff").commits))
     expect(patch.code).toBe(0)
     expect(patch.stdout).toContain("+first-owned")
     expect(patch.stdout).toContain("+third-owned")
@@ -149,7 +150,7 @@ test("issue 232: a rebuilt child reads its registered squash and names stale his
     expect(diff?.commits).toEqual([current])
     expect(diff?.files).toEqual(["one.txt", "two.txt"])
     expect(diff).toMatchObject({ staleCommits: [one, two] })
-    const patch = await repo.ctx.git.run(repo.dir, taskDiffArgs(diff!.commits))
+    const patch = await repo.ctx.git.run(repo.dir, taskDiffArgs(present(diff, "diff").commits))
     expect(patch.code).toBe(0)
     expect(patch.stdout).toContain("+owned one")
     expect(patch.stdout).toContain("+owned two")

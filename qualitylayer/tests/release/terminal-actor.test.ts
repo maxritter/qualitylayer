@@ -2,6 +2,7 @@ import { expect, test } from "bun:test"
 import { mkdtemp, readFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { present } from "../helpers/present.ts"
 import {
   installTerminalDesktopWitness,
   nativeConversationId,
@@ -131,13 +132,13 @@ for (const [name, alter] of [
   [
     "another projected item identity",
     (task) => {
-      task.items[0]!.id = "plan:question:3"
+      present(task.items[0], "task.items[0]").id = "plan:question:3"
     },
   ],
   [
     "another projected item kind",
     (task) => {
-      task.items[0]!.kind = "confirm"
+      present(task.items[0], "task.items[0]").kind = "confirm"
     },
   ],
   [
@@ -155,13 +156,13 @@ for (const [name, alter] of [
   [
     "a change answer",
     (task) => {
-      task.items[0]!.answer = { kind: "change" }
+      present(task.items[0], "task.items[0]").answer = { kind: "change" }
     },
   ],
   [
     "a fix answer",
     (task) => {
-      task.items[0]!.answer = { kind: "fix" }
+      present(task.items[0], "task.items[0]").answer = { kind: "fix" }
     },
   ],
   [

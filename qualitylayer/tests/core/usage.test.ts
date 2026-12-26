@@ -8,6 +8,7 @@ import { type Usage, UsageIndex } from "../../src/core/cost/usage.ts"
 import { importCursorExport } from "../../src/core/cost/usage-cursor.ts"
 import { opencodeCalls, opencodeCandidates } from "../../src/core/cost/usage-opencode.ts"
 import { memCtx } from "../helpers/memCtx.ts"
+import { present } from "../helpers/present.ts"
 
 // Not under /home: macOS mounts it through autofs, and every real-disk realpath of a made-up path
 // there waits about 10 ms for the automounter.
@@ -273,9 +274,10 @@ describe("the range and what is read", () => {
       await file(mem, path, [claudeRow("m1", "claude-sonnet-5-5", iso(1), { output: 3 })])
       const index = new UsageIndex()
       const before = await index.read(mem.ctx, 7)
-      const stored = [...mem.fs.files.keys()].find((name) =>
-        name.includes("/.qualitylayer/usage/"),
-      )!
+      const stored = present(
+        [...mem.fs.files.keys()].find((name) => name.includes("/.qualitylayer/usage/")),
+        "the recorded file under .qualitylayer",
+      )
       const originalStored = mem.fs.files.get(stored)
       await file(mem, path, [
         claudeRow("m1", "claude-sonnet-5-5", iso(1), { output: 3 }),
@@ -377,11 +379,14 @@ describe("the range and what is read", () => {
       await file(mem, grokPath, grok.trim().split("\n"))
       const index = new UsageIndex()
       expect(row(await index.read(mem.ctx, 7), "grok")?.calls).toBe(2)
-      const stored = [...mem.fs.files.keys()].find(
-        (name) =>
-          name.includes("/.qualitylayer/usage/") &&
-          JSON.parse(mem.fs.files.get(name)!).path === path,
-      )!
+      const stored = present(
+        [...mem.fs.files.keys()].find(
+          (name) =>
+            name.includes("/.qualitylayer/usage/") &&
+            JSON.parse(present(mem.fs.files.get(name), "mem.fs.files.get(name)")).path === path,
+        ),
+        "the recorded file under .qualitylayer",
+      )
       const originalStored = mem.fs.files.get(stored)
       await file(mem, path, [
         claudeRow("m1", "claude-sonnet-5-5", iso(1), { output: 3 }),
@@ -545,8 +550,8 @@ describe("the range and what is read", () => {
     expect(row(advanced, "claude-code")?.calls).toBe(5)
     expect(row(advanced, "cursor")?.accounting?.spendUsd).toBe(0.24)
     expect(advanced).toMatchObject({ complete: true, pendingFiles: 0 })
-    await file(mem, paths[1]!, [])
-    mem.fs.files.set(paths[1]!, "")
+    await file(mem, present(paths[1], "paths[1]"), [])
+    mem.fs.files.set(present(paths[1], "paths[1]"), "")
     const cleared = await index.read(mem.ctx, 7)
     expect(row(cleared, "claude-code")?.calls).toBe(4)
     expect(row(cleared, "cursor")?.accounting?.spendUsd).toBe(0.24)
@@ -565,16 +570,20 @@ describe("the range and what is read", () => {
     let spent = 0
     const index = new UsageIndex({ budgetMs: 10, clock: () => spent })
     await index.read(mem.ctx, 7)
-    const stored = [...mem.fs.files.keys()].find(
-      (name) =>
-        name.includes("/.qualitylayer/usage/") && JSON.parse(mem.fs.files.get(name)!).path === a,
-    )!
+    const stored = present(
+      [...mem.fs.files.keys()].find(
+        (name) =>
+          name.includes("/.qualitylayer/usage/") &&
+          JSON.parse(present(mem.fs.files.get(name), "mem.fs.files.get(name)")).path === a,
+      ),
+      "the recorded file under .qualitylayer",
+    )
     const originalStored = mem.fs.files.get(stored)
     for (const [path, id] of [
       [a, "a"],
       [b, "b"],
     ])
-      await file(mem, path!, [
+      await file(mem, present(path, "path"), [
         claudeRow(`old-${id}`, "claude-sonnet-5-5", iso(1), { output: 1 }),
         claudeRow(`new-${id}`, "claude-sonnet-5-5", iso(0), { output: 2 }),
       ])
@@ -858,7 +867,10 @@ describe("OpenCode's usage, read from its database", () => {
       expect(index.size).toBe(1)
       writeFileSync(db.path, valid)
       expect(row(await run(index), "opencode")?.calls).toBe(1)
-      const candidate = opencodeCandidates(mem.ctx, 0)[0]!
+      const candidate = present(
+        opencodeCandidates(mem.ctx, 0)[0],
+        "opencodeCandidates(mem.ctx, 0)[0]",
+      )
       writeFileSync(db.path, "unavailable between discovery and reading")
       expect(() => opencodeCalls(mem.ctx, candidate)).toThrow("could not be read")
       writeFileSync(db.path, valid)

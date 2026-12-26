@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test"
+import { present } from "../helpers/present.ts"
 import { reachThroughForward, startForward, toLocalPort } from "./forward.ts"
 
 test("an assigned loopback port carries pairing and authentication without reserving a fixed Windows port", async () => {
@@ -23,7 +24,7 @@ test("an assigned loopback port carries pairing and authentication without reser
       return Response.json({ tasks: [{ title: "Forwarded fixture" }] })
     },
   })
-  const forward = await startForward(0, toLocalPort(upstream.port!))
+  const forward = await startForward(0, toLocalPort(present(upstream.port, "upstream.port")))
   try {
     expect(forward.port).toBeGreaterThan(0)
     expect(forward.port).not.toBe(upstream.port)
@@ -46,7 +47,12 @@ test("a bind failure rejects its start and never becomes an uncaught listener er
     fetch: () => new Response("fixture"),
   })
   try {
-    await expect(startForward(upstream.port!, toLocalPort(upstream.port!))).rejects.toThrow()
+    await expect(
+      startForward(
+        present(upstream.port, "upstream.port"),
+        toLocalPort(present(upstream.port, "upstream.port")),
+      ),
+    ).rejects.toThrow()
   } finally {
     await upstream.stop(true)
   }
@@ -85,7 +91,7 @@ test.each([200, 401])(
         )
       },
     })
-    const forward = await startForward(0, toLocalPort(upstream.port!))
+    const forward = await startForward(0, toLocalPort(present(upstream.port, "upstream.port")))
     try {
       let failure = ""
       try {
@@ -97,9 +103,9 @@ test.each([200, 401])(
       } catch (cause) {
         failure = String(cause)
       }
-      expect(failure).toContain('"status":' + status)
+      expect(failure).toContain(`"status":${status}`)
       expect(failure).toContain('"taskTitles":[]')
-      expect(failure).toContain('"errorCode":' + (status === 401 ? '"unauthorized"' : "null"))
+      expect(failure).toContain(`"errorCode":${status === 401 ? '"unauthorized"' : "null"}`)
       expect(failure).not.toContain("private-")
       expect(requests).toEqual(["/api/tasks", "/pair/reusable", "/pair/reusable", "/api/tasks"])
     } finally {

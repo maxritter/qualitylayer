@@ -9,6 +9,7 @@ import { createTask, loadTask, patchReadme } from "../../src/core/task/store.ts"
 import { realCtx } from "../../src/ctx.ts"
 import { approveInCockpit } from "../helpers/cockpit.ts"
 import { memCtx } from "../helpers/memCtx.ts"
+import { present } from "../helpers/present.ts"
 import { atTerminal, underItsAgent } from "../helpers/processesAbove.ts"
 import { walkTaskTo } from "../helpers/taskWalk.ts"
 import { type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
@@ -155,12 +156,18 @@ describe("unhobbling & rogue-agent safety guards", () => {
     if (!r.ok) throw new Error(r.error.message)
     const small = await createTask(ctx, r.data, "Small fix")
     await patchReadme(ctx, small, { profile: "small" })
-    const loadedSmall = (await loadTask(ctx, r.data, small.slug))!
+    const loadedSmall = present(
+      await loadTask(ctx, r.data, small.slug),
+      "(await loadTask(ctx, r.data, small.slug))",
+    )
     expect(base(loadedSmall, {}).pace).toBe("fast")
 
     const full = await createTask(ctx, r.data, "Big refactor")
     await patchReadme(ctx, full, { profile: "full" })
-    const loadedFull = (await loadTask(ctx, r.data, full.slug))!
+    const loadedFull = present(
+      await loadTask(ctx, r.data, full.slug),
+      "(await loadTask(ctx, r.data, full.slug))",
+    )
     expect(base(loadedFull, {}).pace).toBe("thorough")
     expect(timeoutSignal(ctx)).toEqual({ timeout_seconds: 600 })
   })

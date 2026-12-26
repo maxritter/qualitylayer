@@ -12,6 +12,7 @@ import { recordVerdict } from "../../src/core/verdicts.ts"
 import { readAssignment } from "../../src/core/verification.ts"
 import { parseCards } from "../helpers/cardFiles.ts"
 import { bigCards } from "../helpers/judgeShares.ts"
+import { present } from "../helpers/present.ts"
 import { verifyFixture } from "../helpers/verifyFixture.ts"
 
 type Fixture = Awaited<ReturnType<typeof verifyFixture>>
@@ -56,7 +57,10 @@ describe("the checklist before any judge", () => {
     )
     expect(await doneMeansOf(f.ctx, task)).toHaveLength(2)
     const list = await checklistOf(f)
-    const points = list.groups.find((group) => group.id === "done")!.rows
+    const points = present(
+      list.groups.find((group) => group.id === "done"),
+      'list.groups.find((group) => group.id === "done")',
+    ).rows
     expect(points).toHaveLength(2)
     expect(points.find((p) => p.id === "done:1")?.label).toBe(
       "The version includes its beta suffix",

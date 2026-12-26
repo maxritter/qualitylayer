@@ -8,6 +8,7 @@ import { readLedger } from "../../src/core/board/store.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import type { StartRequest } from "../../src/core/run/contracts.ts"
 import { realCtx } from "../../src/ctx.ts"
+import { present } from "../helpers/present.ts"
 
 test("simultaneous pickup starts one planner with private evidence and two gates", async () => {
   const root = await mkdtemp(join(tmpdir(), "ql-pickup-"))
@@ -217,9 +218,9 @@ test("a missing question no longer occupies the planner and recovery needs an ex
       { op: "create", title: "Test idea", context: [{ kind: "note", text: "Keep me" }] },
       "You",
     )
-    const task = repo.id + "~2026-01-03-missing"
+    const task = `${repo.id}~2026-01-03-missing`
     await transact(ctx, repo, async (db) => {
-      const c = db.cards[0]!
+      const c = present(db.cards[0], "db.cards[0]")
       Object.assign(c, { task, stage: "plan", state: "needs-you", status: "Answer a question" })
       db.claims[c.id] = { key: "past", attempted: true, root: cwd, agent: "codex" }
       record(db, "You", "Linked task", ctx.clock.now(), c)

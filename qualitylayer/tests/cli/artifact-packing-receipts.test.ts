@@ -3,6 +3,7 @@ import { artifactCmd } from "../../src/cli/commands/artifact.ts"
 import { ARTIFACT_FILE_MAX_BYTES } from "../../src/core/artifact/format.ts"
 import { findChrome } from "../../src/server/render.ts"
 import { config, page, world } from "../helpers/lastingWorld.ts"
+import { present } from "../helpers/present.ts"
 
 const chrome = findChrome((name) => process.env[name])
 
@@ -66,7 +67,7 @@ test.skipIf(chrome === null)(
         env: {
           ...repo.ctx.env,
           get: (name: string) =>
-            name === "QUALITYLAYER_CHROME" ? chrome! : repo.ctx.env.get(name),
+            name === "QUALITYLAYER_CHROME" ? present(chrome, "chrome") : repo.ctx.env.get(name),
         },
       }
       const checked = await artifactCmd(ctx, ["check", "fixture", "--render"])

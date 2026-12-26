@@ -2,6 +2,7 @@ import { Database } from "bun:sqlite"
 import { expect, test } from "bun:test"
 import { join } from "node:path"
 import { scanPilotSource } from "../../src/core/memory/pilot-source/scan.ts"
+import { present } from "../helpers/present.ts"
 import { fixture } from "./memory-fixture.ts"
 import { concept } from "./pilot-source-fixture.ts"
 
@@ -16,7 +17,10 @@ test("recognizing a legacy flat Markdown import binds its portable UID without r
     ),
   }
   expect((await f.service.importPilot({ project: "example", files: [file] })).imported).toBe(1)
-  const original = (await f.service.list({ source: "pilot" })).items[0]!
+  const original = present(
+    (await f.service.list({ source: "pilot" })).items[0],
+    '(await f.service.list({ source: "pilot" })).items[0]',
+  )
   const before = await f.service.read(original.id)
   const source = await scanPilotSource({ kind: "files", files: [file] })
   const mapped = source.records.map((record) => ({ record, project: "example" }))

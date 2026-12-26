@@ -465,7 +465,7 @@ export async function prepareMemoryProfile(options: {
 const nativePin = (agent: Agent, env: Record<string, string | undefined>): string => {
   const key = `QUALITYLAYER_RELEASE_${agent === "claude-code" ? "CLAUDE" : agent.toUpperCase()}`
   const pin = env[key]
-  if (!pin || !pin.startsWith("/")) throw new Error(`Declare an absolute ${key} native executable`)
+  if (!pin?.startsWith("/")) throw new Error(`Declare an absolute ${key} native executable`)
   return realpathSync(pin)
 }
 

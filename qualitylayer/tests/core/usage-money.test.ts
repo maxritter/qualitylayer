@@ -4,6 +4,7 @@ import { moneyAmount } from "../../src/core/cost/display.ts"
 import { STRIDE, widened } from "../../src/core/cost/usage-count.ts"
 import { cursorExportCalls } from "../../src/core/cost/usage-cursor.ts"
 import { zeroSpend } from "../../src/core/cost/usage-spend.ts"
+import { present } from "../helpers/present.ts"
 
 describe("separate usage money bases", () => {
   test("uses reported metered USD for spend and token prices for value", () => {
@@ -41,7 +42,7 @@ describe("separate usage money bases", () => {
   test("widens both persisted index generations without inventing native money", () => {
     for (const stride of [9, 10]) {
       const previous = { mtimeMs: 1, size: 1, models: ["m"], calls: Array(stride).fill(0), stride }
-      const next = widened(previous)!
+      const next = present(widened(previous), "widened(previous)")
       expect(next.stride).toBe(STRIDE)
       expect(next.calls.slice(10)).toEqual([-1, 0, 0])
     }

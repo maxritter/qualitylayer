@@ -11,6 +11,7 @@ import { readAssignment, verificationContextRevision } from "../../src/core/veri
 import { type Ctx, realCtx } from "../../src/ctx.ts"
 import { cachingGit } from "../../src/server/git-cache.ts"
 import { cachedRepo } from "../helpers/fixtureCache.ts"
+import { present } from "../helpers/present.ts"
 import { runAgent } from "../helpers/scriptedAgent.ts"
 
 async function reviewed() {
@@ -32,7 +33,7 @@ async function reviewed() {
     const assignment = await readAssignment(ctx, task)
     expect(assignment?.combined).toBe(true)
     expect(assignment?.result).toBe("pass")
-    return { repo, ctx, task, assignment: assignment! }
+    return { repo, ctx, task, assignment: present(assignment, "assignment") }
   } catch (error) {
     repo.cleanup()
     throw error

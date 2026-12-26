@@ -12,6 +12,7 @@ import {
 } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { present } from "../helpers/present.ts"
 import { assertAccessOnly, assertPinnedTools } from "../release/native-profile.ts"
 import {
   AGENTS,
@@ -106,7 +107,7 @@ function profileFixture() {
   const capsule = JSON.stringify({ schema: 1, profiles })
   writeFileSync(file, capsule, { mode: 0o600 })
   const identity = (["claude-code", "codex"] as const).map((agent) => {
-    const account = profiles[agent]!
+    const account = present(profiles[agent], "profiles[agent]")
     return { agent, accountId: account.accountId, subject: account.subject, source: account.source }
   })
   const env = {
@@ -206,7 +207,9 @@ test("fresh memory profiles use only admitted access credentials, preserve norma
       writeFileSync(join(home, ".claude", ".credentials.json"), "unexpected refreshable copy", {
         mode: 0o600,
       })
-      expect(() => assertAccessOnly(profile.evidence.accessOnly!)).toThrow()
+      expect(() =>
+        assertAccessOnly(present(profile.evidence.accessOnly, "profile.evidence.accessOnly")),
+      ).toThrow()
     }
     writeFileSync(f.executable, "changed")
     expect(() =>
@@ -362,7 +365,7 @@ test("an empty or unproven search remains an attempt and cannot qualify a coinci
     hiddenPassed: true,
     evidence,
     lesson,
-    prompt: pickConsumerPrompt(lesson)!,
+    prompt: present(pickConsumerPrompt(lesson), "pickConsumerPrompt(lesson)"),
   })
   expect(verdict.checks.usedTheLesson).toBe(false)
   expect(verdict.accepted).toBe(false)
@@ -452,7 +455,7 @@ test("successful correlated known-lesson retrieval qualifies native tool and JSO
       hiddenPassed: true,
       evidence,
       lesson,
-      prompt: pickConsumerPrompt(lesson)!,
+      prompt: present(pickConsumerPrompt(lesson), "pickConsumerPrompt(lesson)"),
     }
     expect(judgeConsumer(input).accepted).toBe(true)
     expect(judgeConsumer({ ...input, hiddenPassed: false }).accepted).toBe(false)

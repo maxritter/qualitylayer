@@ -128,7 +128,7 @@ test("across-project reads keep duplicate card ids separate and refuse unscoped 
       const cwd = join(root, project)
       expect(await Bun.spawn(["git", "init", "-q", cwd]).exited).toBe(0)
       const ctx = { ...realCtx({ cwd }), home }
-      expect((await boardCmd(ctx, ["create", "--title", project + " idea"])).ok).toBe(true)
+      expect((await boardCmd(ctx, ["create", "--title", `${project} idea`])).ok).toBe(true)
     }
     const ctx = { ...realCtx({ cwd: root }), home }
     expect(await boardCmd(ctx, ["open", "--all", "--no-open"])).toMatchObject({
@@ -147,7 +147,7 @@ test("across-project reads keep duplicate card ids separate and refuse unscoped 
     expect(boards).toHaveLength(2)
     expect(new Set(boards.map((b) => b.project)).size).toBe(2)
     for (const b of boards)
-      expect(b.cards[0]).toMatchObject({ id: "B-1", title: b.name + " idea", state: "idea" })
+      expect(b.cards[0]).toMatchObject({ id: "B-1", title: `${b.name} idea`, state: "idea" })
     expect(
       (await read("search", "payments")).boards.flatMap((b) => b.cards).map((c) => c.title),
     ).toEqual(["payments idea"])
@@ -168,7 +168,7 @@ test("the paired App reads the same collection as the CLI and keeps a broken pro
   const base = "http://127.0.0.1:3141"
   const get = () =>
     handle(
-      new Request(base + "/api/boards", {
+      new Request(`${base}/api/boards`, {
         headers: { host: "127.0.0.1:3141", origin: base, "x-qualitylayer-token": token },
       }),
     )
@@ -228,7 +228,7 @@ test("linked task and saved idea have independent lifecycles", async () => {
     const r = await resolveRepo(ctx)
     if (!r.ok) throw Error(r.error.message)
     const task = await createTask(ctx, r.data, "Reminder")
-    const ref = r.data.id + "~" + task.slug
+    const ref = `${r.data.id}~${task.slug}`
     const run = (...args: string[]) => atTerminal(() => boardCmd(ctx, args))
     expect(await run("link-task", "--ref", ref)).toMatchObject({ ok: true })
     expect((await run("recover", "B-1")).ok).toBe(false)

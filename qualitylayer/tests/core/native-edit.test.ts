@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test"
 import { type NativeEdit, nativeEdits, replayNativeEdit } from "../../src/core/git/native-edit.ts"
+import { present } from "../helpers/present.ts"
 
 test("native argument aliases preserve ordered edits while shell commands grant no receipt", () => {
   const expected: NativeEdit[] = [
@@ -26,9 +27,9 @@ test("a patch retains Add/Delete/Move order and replays exact renamed-file hunks
     { path: "removed.txt", kind: "delete", from: undefined },
     { path: "new.txt", from: "old.txt", kind: "edit" },
   ])
-  expect(replayNativeEdit(edits[0]!, null)).toBe("added\n")
-  expect(replayNativeEdit(edits[1]!, "removed\n")).toBeNull()
-  expect(replayNativeEdit(edits[2]!, "first\nold\n")).toBe("first\nnew\n")
+  expect(replayNativeEdit(present(edits[0], "edits[0]"), null)).toBe("added\n")
+  expect(replayNativeEdit(present(edits[1], "edits[1]"), "removed\n")).toBeNull()
+  expect(replayNativeEdit(present(edits[2], "edits[2]"), "first\nold\n")).toBe("first\nnew\n")
   expect(nativeEdits("patch", patch)).toEqual(edits)
 })
 

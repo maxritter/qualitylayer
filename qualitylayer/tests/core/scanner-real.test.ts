@@ -95,7 +95,7 @@ beforeAll(async () => {
   await writeFile(join(root, "app", "views.py"), PY)
   await writeFile(
     join(root, ".github", "workflows", "triage.yml"),
-    'name: triage\non:\n  issues:\n    types: [opened]\njobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          echo "${{ github.event.issue.title }}"\n',
+    `name: triage\non:\n  issues:\n    types: [opened]\njobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          echo "\${{ github.event.issue.title }}"\n`,
   )
   await writeFile(
     join(root, ".github", "workflows", "broken.yml"),

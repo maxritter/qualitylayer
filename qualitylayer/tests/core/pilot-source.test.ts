@@ -13,6 +13,7 @@ import type {
   PilotScan,
 } from "../../src/pilot-memory-contracts.ts"
 import { PilotMemoryMigration } from "../../src/server/pilot-memory.ts"
+import { present } from "../helpers/present.ts"
 import { fixture } from "./memory-fixture.ts"
 import { concept, pilotDatabase, sourceHashes } from "./pilot-source-fixture.ts"
 
@@ -207,7 +208,7 @@ test("local scan, mapping, private apply and retry use the canonical catalog wit
       f.service,
       signal,
     )) as PilotScan
-    const group = scan.groups[0]!.id
+    const group = present(scan.groups[0], "scan.groups[0]").id
     const selection = {
       scan: scan.id,
       mappings: [{ group, project: "personal" }],
@@ -226,11 +227,11 @@ test("local scan, mapping, private apply and retry use the canonical catalog wit
       ((await migration.handle("apply", selection, f.service, signal)) as PilotReceipt)
         .alreadyImported,
     ).toBe(1)
-    await f.service.retire(rows[0]!.id, false)
+    await f.service.retire(present(rows[0], "rows[0]").id, false)
     const retired = (await migration.handle("apply", selection, f.service, signal)) as PilotReceipt
     expect(retired.imported).toBe(0)
     expect(retired.failed).toBe(1)
-    expect((await f.service.read(rows[0]!.id)).state).toBe("retired")
+    expect((await f.service.read(present(rows[0], "rows[0]").id)).state).toBe("retired")
     await migration.handle("cancel", { scan: scan.id }, f.service, signal)
     await expect(migration.handle("review", selection, f.service, signal)).rejects.toThrow(
       "cancelled",
@@ -275,7 +276,7 @@ test("explicit Stop aborts the owned apply between atomic records and returns a 
     )) as PilotScan
     const selection = {
       scan: scan.id,
-      mappings: [{ group: scan.groups[0]!.id, project: "example" }],
+      mappings: [{ group: present(scan.groups[0], "scan.groups[0]").id, project: "example" }],
       includeLearnings: true,
     }
     const running = migration.handle("apply", selection, service, signal)

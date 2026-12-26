@@ -11,6 +11,7 @@ import {
 import { taskChanges, taskFileDiff } from "../../src/server/api.ts"
 import { workflowReviewSource } from "../../src/server/workflow-review.ts"
 import { largeWorkflowHistory } from "../helpers/largeWorkflowHistory.ts"
+import { present } from "../helpers/present.ts"
 
 test("349 owned edits across105paths stay readable as metadata without diff work or task writes", async () => {
   const f = await largeWorkflowHistory()
@@ -46,7 +47,7 @@ test("349 owned edits across105paths stay readable as metadata without diff work
     if (!apiInventory.ok) throw new Error(apiInventory.error.message)
     expect(apiInventory.data.files).toHaveLength(105)
     expect(diffs).toBe(0)
-    const file = before.files[0]!,
+    const file = present(before.files[0], "before.files[0]"),
       stamp = file.stamp
     const read = await workflowChanges(ctx, f.task, { page: { path: file.path, revision: stamp } })
     expect(read.page?.diff).toContain("+owned value")
@@ -56,7 +57,10 @@ test("349 owned edits across105paths stay readable as metadata without diff work
     const apiRead = await taskFileDiff(ctx, f.id, file.path, { revision: shown?.stamp })
     expect(apiRead.ok).toBe(true)
     if (apiRead.ok) expect(apiRead.data.revision).toBe(shown?.stamp)
-    const native = before.parts.get(file.parts![0]!.stamp)!
+    const native = present(
+      before.parts.get(present(present(file.parts, "file.parts")[0], "file.parts[0]").stamp),
+      "before.parts.get(file.parts[0].stamp)",
+    )
     const source = await workflowReviewSource(ctx, f.task, {
       path: file.path,
       stamp: native.view.stamp,
@@ -94,7 +98,10 @@ test("legacy registered commits return metadata without patches and lazily read 
       },
     }
     const inventory = await workflowChanges(ctx, f.task, { metadata: true })
-    const file = inventory.files.find((file) => file.path === "legacy.txt")!
+    const file = present(
+      inventory.files.find((file) => file.path === "legacy.txt"),
+      'inventory.files.find((file) => file.path === "legacy.txt")',
+    )
     expect(inventory.files).toHaveLength(2)
     expect(file.additions).toBeNull()
     expect(calls.some((args) => args[0] === "show" && args.includes("--patch"))).toBe(false)
@@ -119,7 +126,7 @@ test("saved-source pages keep the existing four-MiB read bound without losing th
     for (let n = 0; n < 4; n++) await f.append("large.txt", `${base}version ${n}\n`)
     let readBytes = 0,
       diffs = 0
-    const original = f.repo.ctx.fs.forPublication!
+    const original = present(f.repo.ctx.fs.forPublication, "f.repo.ctx.fs.forPublication")
     const ctx = {
       ...f.repo.ctx,
       git: {
@@ -133,7 +140,7 @@ test("saved-source pages keep the existing four-MiB read bound without losing th
         ...f.repo.ctx.fs,
         forPublication: (anchor: string, folder: string) => {
           const safe = original(anchor, folder),
-            read = safe.readRegularFile!
+            read = present(safe.readRegularFile, "safe.readRegularFile")
           return {
             ...safe,
             readRegularFile: async (...args: Parameters<typeof read>) => {
@@ -146,7 +153,7 @@ test("saved-source pages keep the existing four-MiB read bound without losing th
       },
     }
     const inventory = await workflowChanges(ctx, f.task, { metadata: true }),
-      file = inventory.files[0]!
+      file = present(inventory.files[0], "inventory.files[0]")
     let after: string | undefined,
       parts = 0,
       pages = 0
@@ -173,7 +180,7 @@ test("more than128versions of one file page completely and reject changed or for
   const f = await largeWorkflowHistory(257, 1)
   try {
     const metadata = await workflowChanges(f.repo.ctx, f.task, { metadata: true }),
-      file = metadata.files[0]!
+      file = present(metadata.files[0], "metadata.files[0]")
     let after: string | undefined,
       pages = 0,
       diff = ""
@@ -221,7 +228,7 @@ test("paged saved diffs exclude an intervening foreign hunk and retain exact sou
     await f.append("shared.txt", "second-owned\nforeign-later\n", "first-owned\nforeign-later\n")
     const gateBefore = await gateRevision(f.repo.ctx, f.task, "final")
     const inventory = await workflowChanges(f.repo.ctx, f.task, { metadata: true }),
-      file = inventory.files[0]!
+      file = present(inventory.files[0], "inventory.files[0]")
     const read = await workflowChanges(f.repo.ctx, f.task, {
       page: { path: file.path, revision: file.stamp },
     })
@@ -275,16 +282,24 @@ test("missing saved content fails only its read while complete metadata and othe
   const f = await largeWorkflowHistory(2, 2)
   try {
     const inventory = await workflowChanges(f.repo.ctx, f.task, { metadata: true }),
-      file = inventory.files[0]!
-    const part = inventory.parts.get(file.parts![0]!.stamp)!
-    await f.repo.ctx.fs.remove(workingObjectPath(f.repo.ctx, part.after!.hash))
+      file = present(inventory.files[0], "inventory.files[0]")
+    const part = present(
+      inventory.parts.get(present(present(file.parts, "file.parts")[0], "file.parts[0]").stamp),
+      "inventory.parts.get(file.parts[0].stamp)",
+    )
+    await f.repo.ctx.fs.remove(
+      workingObjectPath(f.repo.ctx, present(part.after, "part.after").hash),
+    )
     expect((await workflowChanges(f.repo.ctx, f.task, { metadata: true })).files).toHaveLength(2)
     await expect(
       workflowChanges(f.repo.ctx, f.task, { page: { path: file.path } }),
     ).rejects.toThrow("unavailable")
     expect(
-      (await workflowChanges(f.repo.ctx, f.task, { page: { path: inventory.files[1]!.path } })).page
-        ?.diff,
+      (
+        await workflowChanges(f.repo.ctx, f.task, {
+          page: { path: present(inventory.files[1], "inventory.files[1]").path },
+        })
+      ).page?.diff,
     ).toContain("+owned value 1")
   } finally {
     await f.w.cleanup()

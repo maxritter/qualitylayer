@@ -8,6 +8,7 @@ import { usageSnapshot } from "../../src/core/cost/usage-snapshot.ts"
 import { DEFAULT_USAGE_DISPLAY } from "../../src/core/usage-display.ts"
 import { limitFaces } from "../../src/ui/sidebar/limits-face.ts"
 import { memCtx } from "../helpers/memCtx.ts"
+import { present } from "../helpers/present.ts"
 
 const now = Date.parse("2026-10-21T13:00:00Z")
 const header =
@@ -51,14 +52,20 @@ describe("native records and provider export accounting", () => {
     await importCursorExport(mem.ctx, "/export.csv", now - 86400000, now)
     const index = new UsageIndex()
     const first = await index.read(mem.ctx, 7)
-    const cursor = first.agents.find((agent) => agent.agent === "cursor")!
+    const cursor = present(
+      first.agents.find((agent) => agent.agent === "cursor"),
+      'first.agents.find((agent) => agent.agent === "cursor")',
+    )
     expect(cursor.state).toBe("counted")
     expect(cursor.accounting?.spendUsd).toBe(0.12)
     expect(cursor.partial).toContain("snapshot")
     await mem.ctx.fs.writeFile("/export.csv", csv("$0.24"))
     await importCursorExport(mem.ctx, "/export.csv", now - 86400000, now)
     const second = await index.read(mem.ctx, 7)
-    const updated = second.agents.find((agent) => agent.agent === "cursor")!
+    const updated = present(
+      second.agents.find((agent) => agent.agent === "cursor"),
+      'second.agents.find((agent) => agent.agent === "cursor")',
+    )
     expect(updated.calls).toBe(1)
     expect(updated.accounting?.spendUsd).toBe(0.24)
     expect(dailyMoney(second, "spend", now).usd).toBeCloseTo(0.24)
@@ -67,7 +74,10 @@ describe("native records and provider export accounting", () => {
     const mem = machine()
     await mem.ctx.fs.writeFile("/export.csv", csv("Included"))
     await importCursorExport(mem.ctx, "/export.csv", now - 86400000, now)
-    const destination = [...mem.fs.files.keys()].find((path) => path.endsWith("-cursor.jsonl"))!
+    const destination = present(
+      [...mem.fs.files.keys()].find((path) => path.endsWith("-cursor.jsonl")),
+      "the Cursor file",
+    )
     await mem.ctx.fs.writeFile(destination, "broken export")
     await expect(importCursorExport(mem.ctx, "/export.csv", now - 86400000, now)).rejects.toThrow()
     expect(await mem.ctx.fs.readFile(destination)).toBe("broken export")
@@ -83,9 +93,10 @@ describe("native records and provider export accounting", () => {
       importCursorExport(mem.ctx, "/one.csv", now - 86400000, now),
       importCursorExport(mem.ctx, "/two.csv", now - 2 * 86400000, now - 86400000),
     ])
-    const cursor = (await new UsageIndex().read(mem.ctx, 7)).agents.find(
-      (agent) => agent.agent === "cursor",
-    )!
+    const cursor = present(
+      (await new UsageIndex().read(mem.ctx, 7)).agents.find((agent) => agent.agent === "cursor"),
+      "the agent in the usage report",
+    )
     expect(cursor.calls).toBe(2)
     expect(cursor.accounting?.spendUsd).toBeCloseTo(0.36)
   })
@@ -105,7 +116,10 @@ describe("native records and provider export accounting", () => {
       ),
     )
     const usage = await new UsageIndex().read(mem.ctx, 7)
-    const row = usage.agents.find((agent) => agent.agent === "grok")!
+    const row = present(
+      usage.agents.find((agent) => agent.agent === "grok"),
+      'usage.agents.find((agent) => agent.agent === "grok")',
+    )
     expect(row.accounting?.nativeUsd).toBeGreaterThan(0)
     expect(row.calls).toBe(2)
     expect(row.accounting?.nativeUsd).toBeCloseTo(0.060546, 9)

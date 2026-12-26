@@ -18,7 +18,7 @@ test("thumbnail cache budgets decoded pixels and retains recently reused screens
     const bytes = Buffer.alloc(24)
     bytes.writeUInt32BE(width, 16)
     bytes.writeUInt32BE(height, 20)
-    return "data:image/png;base64," + bytes.toString("base64")
+    return `data:image/png;base64,${bytes.toString("base64")}`
   }
   const sample = png(2000, 2000)
   cache.store("one", sample)
@@ -35,13 +35,13 @@ test("thumbnail cache budgets decoded pixels and retains recently reused screens
 
 test("editing a paragraph preserves characters after column 200, repeated spaces and newlines", async () => {
   const { changeCanvasText } = await import("../../src/core/artifact/canvas-source.ts")
-  const paragraph = "Paid  today\n" + "statement ".repeat(26) + "KEEP-TAIL"
-  const html = "<main><p>" + paragraph + "</p></main>"
+  const paragraph = `Paid  today\n${"statement ".repeat(26)}KEEP-TAIL`
+  const html = `<main><p>${paragraph}</p></main>`
   const item = canvasIndex(html).screens[0]?.elements[0]
   if (!item) throw Error("Missing paragraph")
   expect(changeCanvasText(html, item.id, item.text.replace("Paid", "Done"))).toBe(
     html.replace("Paid", "Done"),
   )
-  const long = canvasIndex("<p>" + "x".repeat(501) + "</p>").screens[0]?.elements[0]
+  const long = canvasIndex(`<p>${"x".repeat(501)}</p>`).screens[0]?.elements[0]
   expect(long?.editable).toBe(false)
 })

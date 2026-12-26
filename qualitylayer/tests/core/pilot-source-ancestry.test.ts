@@ -10,6 +10,7 @@ import { readSource, sourceDirectory } from "../../src/core/memory/pilot-source/
 import { scanPilotSource } from "../../src/core/memory/pilot-source/scan.ts"
 import { streamSource } from "../../src/core/memory/pilot-source/snapshot.ts"
 import { sourceData } from "../../src/core/memory/pilot-source/types.ts"
+import { present } from "../helpers/present.ts"
 import { fixture } from "./memory-fixture.ts"
 
 test.skipIf(process.platform !== "darwin" && process.platform !== "linux")(
@@ -28,7 +29,7 @@ test.skipIf(process.platform !== "darwin" && process.platform !== "linux")(
     held.close()
     const snapshot = prototype.snapshot,
       entries = prototype.entries,
-      stream = prototype.stream!
+      stream = present(prototype.stream, "prototype.stream")
     let swapped = false
     const scopes: ReturnType<typeof sourceData>[] = []
     const scope = async () => {

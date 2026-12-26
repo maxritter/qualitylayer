@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test"
 import { readFileSync } from "node:fs"
 import { antigravityUsageParser, grokUsageParser } from "../../src/core/cost/usage-native.ts"
+import { present } from "../helpers/present.ts"
 
 test("Grok uses native turn/model identities, exact timestamps and USD ticks", () => {
   const parser = grokUsageParser()
@@ -11,7 +12,7 @@ test("Grok uses native turn/model identities, exact timestamps and USD ticks", (
   parser.chunk(fixture)
   const first = parser.finish()
   expect(first.length).toBeGreaterThan(0)
-  const call = first[0]!
+  const call = present(first[0], "first[0]")
   expect(call.model).toBe("grok-4.7")
   expect(call.reportedUsd).toBeCloseTo(0.036598)
   expect(call.billing).toBe("unknown")

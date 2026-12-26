@@ -7,6 +7,7 @@ import {
   validReading,
 } from "../../src/core/usage-display.ts"
 import { memCtx } from "../helpers/memCtx.ts"
+import { present } from "../helpers/present.ts"
 
 describe("usage display preferences", () => {
   test("persists partial updates and rejects invalid display preferences", async () => {
@@ -43,7 +44,9 @@ describe("usage display preferences", () => {
   test("window identity survives spaces and model-specific punctuation", () => {
     const id = readingId("claude-code", "limit", "This week · Fable")
     expect(validReading(id)).toBe(true)
-    expect(decodeURIComponent(id.split(":")[2]!)).toBe("This week · Fable")
+    expect(decodeURIComponent(present(id.split(":")[2], 'id.split(":")[2]'))).toBe(
+      "This week · Fable",
+    )
     for (const invalid of ["unknown:cost", "codex:limit:%", "codex:cost:extra", "codex:limit:%00"])
       expect(validReading(invalid)).toBe(false)
   })

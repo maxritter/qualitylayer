@@ -15,6 +15,7 @@ import {
 } from "../../src/core/git/working-records.ts"
 import { WORKING_CLOSED_KEEP_MS, WORKING_STORE_MAX_BYTES } from "../../src/core/home-caps.ts"
 import { world } from "../helpers/lastingWorld.ts"
+import { present } from "../helpers/present.ts"
 
 test("clear and closed-task expiry keep unavailable path identities and never grant another task's shared object", async () => {
   const w = await world()
@@ -42,7 +43,10 @@ test("clear and closed-task expiry keep unavailable path identities and never gr
     await admitWorkingRecord(repo.ctx, record(a, 1), new Map([[hash, content]]))
     await admitWorkingRecord(repo.ctx, record(b, 2), new Map([[hash, content]]))
     const before = await workflowChanges(repo.ctx, a),
-      stamp = before.files[0]!.parts![0]!.stamp
+      stamp = present(
+        present(present(before.files[0], "before.files[0]").parts, "before.files[0].parts")[0],
+        "before.files[0].parts[0]",
+      ).stamp
     await clearWorkingRecords(repo.ctx, a)
     const cleared = await workflowChanges(repo.ctx, a)
     expect(cleared.pending.map((entry) => entry.path)).toContain("file-1.txt")
@@ -165,14 +169,14 @@ test("a refresh has one current-source byte budget and never treats unchecked fi
       await repo.write({ [`file-${n}.txt`]: "y".repeat(1024 * 1024) })
     }
     let readBytes = 0
-    const original = repo.ctx.fs.forPublication!
+    const original = present(repo.ctx.fs.forPublication, "repo.ctx.fs.forPublication")
     const measured = {
       ...repo.ctx,
       fs: {
         ...repo.ctx.fs,
         forPublication: (anchor: string, folder: string) => {
           const scoped = original(anchor, folder),
-            read = scoped.readRegularFile!
+            read = present(scoped.readRegularFile, "scoped.readRegularFile")
           return {
             ...scoped,
             readRegularFile: async (...args: Parameters<typeof read>) => {

@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test"
 import type { Question } from "../../src/core/task/question.ts"
 import { memCtx } from "../helpers/memCtx.ts"
+import { present } from "../helpers/present.ts"
 
 const question = (id: string, count = 2): Question => ({
   id,
@@ -169,11 +170,14 @@ test("grade-one native options do not repeat the question's reason", async () =>
   }
   for (const agent of ["claude-code", "codex", "pi", "opencode"] as const) {
     const reply = await chatQuestions(ctx, [q], { agent })
-    const native = (
-      reply.calls[0] as { questions: { question: string; options: { description: string }[] }[] }
-    ).questions[0]!
-    expect(native.question.split(q.why!).length - 1).toBe(1)
-    for (const option of native.options) expect(option.description).not.toContain(q.why!)
+    const native = present(
+      (reply.calls[0] as { questions: { question: string; options: { description: string }[] }[] })
+        .questions[0],
+      "the first native question",
+    )
+    expect(native.question.split(present(q.why, "q.why")).length - 1).toBe(1)
+    for (const option of native.options)
+      expect(option.description).not.toContain(present(q.why, "q.why"))
   }
 })
 
@@ -192,13 +196,24 @@ test("a mixed-size batch uses the same native escape controls without changing q
       q.options
         .map((option) => option.label)
         .filter((label) => ["Tell me more", "Not sure"].includes(label))
-    expect(escapeLabels(native[0]!)).toEqual(agent === "claude-code" ? ["Tell me more"] : [])
-    expect(escapeLabels(native[1]!)).toEqual(escapeLabels(native[0]!))
+    expect(escapeLabels(present(native[0], "native[0]"))).toEqual(
+      agent === "claude-code" ? ["Tell me more"] : [],
+    )
+    expect(escapeLabels(present(native[1], "native[1]"))).toEqual(
+      escapeLabels(present(native[0], "native[0]")),
+    )
     for (let index = 0; index < questions.length; index++) {
       expect(
-        await matchesChatQuestion(ctx, questions[index]!, native[index]!.question, agent),
+        await matchesChatQuestion(
+          ctx,
+          present(questions[index], "questions[index]"),
+          present(native[index], "native[index]").question,
+          agent,
+        ),
       ).toBe(true)
-      expect(native[index]!.question).toContain("Type more or not sure in Other")
+      expect(present(native[index], "native[index]").question).toContain(
+        "Type more or not sure in Other",
+      )
     }
     expect(JSON.stringify(reply)).toContain("Choice 3")
   }

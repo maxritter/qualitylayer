@@ -7,6 +7,7 @@ import {
   shellStatus,
 } from "../../src/core/interaction-shell/status.ts"
 import type { LiveSignals } from "../../src/core/live/liveness.ts"
+import { present } from "../helpers/present.ts"
 import { summary } from "../helpers/uiFixtures.ts"
 
 const now = 1_800_000_000_000
@@ -46,7 +47,7 @@ test("a four-minute Verify helper keeps the ended lead's task working until comp
   })
   expect(backgroundAgents(t, now)[0]?.state).toBe("running")
   expect(backgroundAgents(t, now + 4 * 3_600_000)[0]?.state).toBe("quiet")
-  t.helpers[0]!.state = "done"
+  present(t.helpers[0], "t.helpers[0]").state = "done"
   expect(backgroundAgents(t, now)[0]?.state).toBe("done")
 })
 
@@ -166,10 +167,14 @@ test("an archived task has no turn to answer even when it retains open records",
 test("recorded SessionEnd stops; fresh activity resumes and silence stays quiet", () => {
   const t = task(signals({ end: { at: now, kind: "session-end" } }))
   expect(shellStatus(t, now).state).toBe("stopped")
-  t.live!.signals!.hook = { at: now + 1, event: "PreToolUse", words: "Reading the Plan" }
+  present(present(t.live, "t.live").signals, "t.live.signals").hook = {
+    at: now + 1,
+    event: "PreToolUse",
+    words: "Reading the Plan",
+  }
   expect(shellStatus(t, now + 1).state).toBe("working")
   expect(shellStatus(t, now + 120_001).state).toBe("quiet")
-  t.live!.signals!.process = "gone"
+  present(present(t.live, "t.live").signals, "t.live.signals").process = "gone"
   expect(shellStatus(t, now).state).toBe("stopped")
   expect(shellStatus(t, now).resume).toBe(`Using QualityLayer, continue planning task ${t.slug}`)
 })

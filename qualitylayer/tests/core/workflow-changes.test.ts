@@ -23,6 +23,7 @@ import { bindSession } from "../../src/core/task/binding.ts"
 import type { Ctx } from "../../src/ctx.ts"
 import { cachingGit } from "../../src/server/git-cache.ts"
 import { withWorkingCaptureClock, world } from "../helpers/lastingWorld.ts"
+import { present } from "../helpers/present.ts"
 import { walkthroughView } from "../helpers/walkthroughView.ts"
 
 const boundContext = (ctx: Ctx, agent: string, session: string): Ctx => ({
@@ -223,7 +224,7 @@ test("committed native history is compared as metadata before any per-edit diff 
     const projection = await workflowChanges(measured, task)
     expect(diffs).toBe(0)
     expect(projection.files).toHaveLength(1)
-    expect(projection.files[0]!.parts).toHaveLength(1)
+    expect(present(projection.files[0], "projection.files[0]").parts).toHaveLength(1)
     expect(workflowPatch(projection, "file.txt")).toContain("+v40")
   } finally {
     await w.cleanup()
@@ -247,8 +248,17 @@ test("a renamed outer file authorizes the exact earlier source without relying o
     await recordSliceCommit(repo.ctx, task, two)
     const projection = await workflowChanges(repo.ctx, task)
     expect(projection.files.map((file) => file.path)).toEqual(["new.ts"])
-    const first = projection.files[0]!.parts![0]!,
-      part = ownedPartOf(projection, "new.ts", first.stamp)!
+    const first = present(
+        present(
+          present(projection.files[0], "projection.files[0]").parts,
+          "projection.files[0].parts",
+        )[0],
+        "projection.files[0].parts[0]",
+      ),
+      part = present(
+        ownedPartOf(projection, "new.ts", first.stamp),
+        'ownedPartOf(projection, "new.ts", first.stamp)',
+      )
     expect(first.path).toBe("old.ts")
     expect(part.after?.kind).toBe("git")
     if (part.after?.kind !== "git") throw new Error("Expected committed source")
@@ -296,10 +306,25 @@ test("native delete and rename preserve their absent sides and old path identiti
       },
     )
     const projection = await workflowChanges(ctx, task)
-    const deleted = projection.files.find((file) => file.path === "delete.txt")!,
-      renamed = projection.files.find((file) => file.path === "new.txt")!
+    const deleted = present(
+        projection.files.find((file) => file.path === "delete.txt"),
+        'projection.files.find((file) => file.path === "delete.txt")',
+      ),
+      renamed = present(
+        projection.files.find((file) => file.path === "new.txt"),
+        'projection.files.find((file) => file.path === "new.txt")',
+      )
     expect(deleted.status).toBe("D")
-    expect(ownedPartOf(projection, deleted.path, deleted.parts![0]!.stamp)!.after).toBeNull()
+    expect(
+      present(
+        ownedPartOf(
+          projection,
+          deleted.path,
+          present(present(deleted.parts, "deleted.parts")[0], "deleted.parts[0]").stamp,
+        ),
+        "ownedPartOf(projection, deleted.path, deleted.parts[0].stamp)",
+      ).after,
+    ).toBeNull()
     expect(renamed.from).toBe("old.txt")
     expect(workflowPatch(projection, "new.txt")).toContain("+after")
   } finally {
@@ -327,8 +352,11 @@ test("one workflow retains A1 and A2 but never an interleaved B patch or B-only 
     await recordSliceCommit(repo.ctx, a, a2)
     const projected = await workflowChanges(repo.ctx, a)
     expect(projected.files.map((file) => file.path)).toEqual(["shared.txt"])
-    expect(projected.files[0]!.parts).toHaveLength(2)
-    const patch = workflowPatch(projected, "shared.txt")!
+    expect(present(projected.files[0], "projected.files[0]").parts).toHaveLength(2)
+    const patch = present(
+      workflowPatch(projected, "shared.txt"),
+      'workflowPatch(projected, "shared.txt")',
+    )
     expect(patch).toContain("+first-A")
     expect(patch).toContain("+third-A")
     expect(patch).not.toContain("+second-B")
@@ -424,14 +452,26 @@ test("a registered full-file commit cannot absorb B's preexisting dirty hunk", a
     const sha = await repo.commit("A commit with B dirty content")
     await recordSliceCommit(ctx, task, sha)
     const projection = await workflowChanges(ctx, task)
-    const patch = workflowPatch(projection, "shared.txt")!
+    const patch = present(
+      workflowPatch(projection, "shared.txt"),
+      'workflowPatch(projection, "shared.txt")',
+    )
     expect(patch).toContain("+first-A")
     expect(patch).not.toContain("+second-B")
     expect(patch.match(/^\+first-A$/gm)).toHaveLength(1)
-    const file = projection.files[0]!,
-      part = ownedPartOf(projection, file.path, file.parts![0]!.stamp)!
+    const file = present(projection.files[0], "projection.files[0]"),
+      part = present(
+        ownedPartOf(
+          projection,
+          file.path,
+          present(present(file.parts, "file.parts")[0], "file.parts[0]").stamp,
+        ),
+        "ownedPartOf(projection, file.path, file.parts[0].stamp)",
+      )
     expect(part.before?.kind).toBe("working")
-    expect(await workingSource(ctx, part.before!.hash)).toBe("first\nsecond-B\n")
+    expect(await workingSource(ctx, present(part.before, "part.before").hash)).toBe(
+      "first\nsecond-B\n",
+    )
     await clearWorkingRecords(ctx, task)
     const cleared = await workflowChanges(ctx, task)
     expect(workflowPatch(cleared, "shared.txt") ?? "").not.toContain("+second-B")
@@ -452,9 +492,9 @@ test("37-file Review pages retain exact native ownership with bounded immutable 
       const lines = n === 0 ? 2950 : 93
       before.set(
         path,
-        Array.from({ length: lines }, (_, i) => `before ${n} ${i}`).join("\n") + "\n",
+        `${Array.from({ length: lines }, (_, i) => `before ${n} ${i}`).join("\n")}\n`,
       )
-      after.set(path, Array.from({ length: lines }, (_, i) => `after ${n} ${i}`).join("\n") + "\n")
+      after.set(path, `${Array.from({ length: lines }, (_, i) => `after ${n} ${i}`).join("\n")}\n`)
     }
     await repo.write(Object.fromEntries(before))
     const base = await repo.commit("baseline")
@@ -478,7 +518,7 @@ test("37-file Review pages retain exact native ownership with bounded immutable 
         operations: [...before].map(([path, content]) => ({
           path,
           before: digest(content),
-          after: digest(after.get(path)!),
+          after: digest(present(after.get(path), "after.get(path)")),
         })),
       },
       new Map([...before.values(), ...after.values()].map((content) => [digest(content), content])),
@@ -613,7 +653,9 @@ test("a multi-file commit with a rename reads the same patches and counts as one
       ".",
       ":(exclude)docs/plans/**",
     )
-    const starts = [...whole.matchAll(/^diff --git /gm)].map((match) => match.index!)
+    const starts = [...whole.matchAll(/^diff --git /gm)].map((match) =>
+      present(match.index, "match.index"),
+    )
     const slices = starts.map((start, i) => whole.slice(start, starts[i + 1] ?? whole.length))
     const byPath = (text: string) =>
       text.match(/^\+\+\+ b\/(.+)$/m)?.[1] ?? text.match(/ b\/(\S+)\n/)?.[1]
@@ -624,17 +666,27 @@ test("a multi-file commit with a rename reads the same patches and counts as one
       "new/name.txt",
     ])
     for (const file of projection.files) {
-      const part = ownedPartOf(projection, file.path, file.parts![0]!.stamp)!
-      expect(part.patch).toBe(expected.get(file.path)!)
+      const part = present(
+        ownedPartOf(
+          projection,
+          file.path,
+          present(present(file.parts, "file.parts")[0], "file.parts[0]").stamp,
+        ),
+        "ownedPartOf(projection, file.path, file.parts[0].stamp)",
+      )
+      expect(part.patch).toBe(present(expected.get(file.path), "expected.get(file.path)"))
       const counts = { additions: file.additions, deletions: file.deletions }
-      const lines = expected.get(file.path)!.split("\n")
+      const lines = present(expected.get(file.path), "expected.get(file.path)").split("\n")
       const hunk = lines.slice(lines.findIndex((line) => line.startsWith("@@")))
       expect(counts).toEqual({
         additions: hunk.filter((line) => line.startsWith("+")).length,
         deletions: hunk.filter((line) => line.startsWith("-")).length,
       })
     }
-    const renamed = projection.files.find((file) => file.path === "new/name.txt")!
+    const renamed = present(
+      projection.files.find((file) => file.path === "new/name.txt"),
+      'projection.files.find((file) => file.path === "new/name.txt")',
+    )
     expect(renamed.status).toBe("R")
     expect(renamed.from).toBe("old/name.txt")
   } finally {
@@ -760,7 +812,10 @@ test("a wide commit behind a diff driver is read in at most eight processes, cou
     const wide = projection.files.filter((file) => file.path.startsWith("wide/"))
     expect(wide).toHaveLength(300)
     expect(wide.every((file) => file.additions === 1 && file.deletions === 0)).toBe(true)
-    const moved = projection.files.find((file) => file.path === "new/moved.dat")!
+    const moved = present(
+      projection.files.find((file) => file.path === "new/moved.dat"),
+      'projection.files.find((file) => file.path === "new/moved.dat")',
+    )
     expect(moved.status).toBe("R")
     expect(moved.from).toBe("old/moved.dat")
     expect({ additions: moved.additions, deletions: moved.deletions }).toEqual({
@@ -769,7 +824,14 @@ test("a wide commit behind a diff driver is read in at most eight processes, cou
     })
     // Each part's patch is its own: the run's output was split at the right file.
     for (const file of wide.slice(0, 5)) {
-      const part = ownedPartOf(projection, file.path, file.parts![0]!.stamp)!
+      const part = present(
+        ownedPartOf(
+          projection,
+          file.path,
+          present(present(file.parts, "file.parts")[0], "file.parts[0]").stamp,
+        ),
+        "ownedPartOf(projection, file.path, file.parts[0].stamp)",
+      )
       expect(part.patch).toContain(`+++ b/${file.path}`)
       expect(part.patch.match(/^diff --git /gm)).toHaveLength(1)
     }
@@ -823,7 +885,10 @@ test("deep paths split runs further to keep each command line in the platform bo
     const counted = projection.files.filter((file) => file.path.includes("/file-"))
     expect(counted).toHaveLength(600)
     expect(counted.every((file) => file.additions === 1 && file.deletions === 0)).toBe(true)
-    const moved = projection.files.find((file) => file.path === `${deep}/new-name.txt`)!
+    const moved = present(
+      projection.files.find((file) => file.path === `${deep}/new-name.txt`),
+      "the renamed file in projection.files",
+    )
     expect(moved.status).toBe("R")
     expect(moved.from).toBe(`${deep}/old-name.txt`)
     expect({ additions: moved.additions, deletions: moved.deletions }).toEqual({

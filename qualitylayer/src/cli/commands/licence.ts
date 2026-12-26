@@ -92,21 +92,28 @@ async function licencePortal(ctx: Ctx, rest: string[]): Promise<Result<unknown>>
   return ok({ url: PORTAL_URL, message: `Your billing account: ${PORTAL_URL}` })
 }
 
+type Sub = (ctx: Ctx, rest: string[], stdin: () => Promise<string>) => Promise<Result<unknown>>
+
+const SUBS = new Map<string, Sub>([
+  ["status", licenceStatus],
+  [
+    "activate",
+    (ctx, rest, stdin) =>
+      rest.includes("--key-stdin") ? activateFromStdin(ctx, rest, stdin) : activateTyped(ctx, rest),
+  ],
+  ["deactivate", licenceDeactivate],
+  ["refresh", licenceRefresh],
+  ["portal", licencePortal],
+])
+
 export async function licenceCmd(
   ctx: Ctx,
   args: string[],
   stdin: () => Promise<string> = readStdin,
 ): Promise<Result<unknown>> {
-  const [sub, ...rest] = args
-  if (sub === undefined || sub === "status") return licenceStatus(ctx)
-  if (sub === "activate") {
-    return rest.includes("--key-stdin")
-      ? activateFromStdin(ctx, rest, stdin)
-      : activateTyped(ctx, rest)
-  }
-  if (sub === "deactivate") return licenceDeactivate(ctx)
-  if (sub === "refresh") return licenceRefresh(ctx)
-  if (sub === "portal") return licencePortal(ctx, rest)
+  const [sub = "status", ...rest] = args
+  const run = SUBS.get(sub)
+  if (run) return run(ctx, rest, stdin)
   return err({
     code: "bad_args",
     message:

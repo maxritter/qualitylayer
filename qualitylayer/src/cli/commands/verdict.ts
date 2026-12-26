@@ -92,9 +92,15 @@ async function runCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
   })
 }
 
-export async function verdictCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
-  if (args[0] === "run") return runCmd(ctx, args)
-  if (args[0] === "finish") return finishCmd(ctx, args)
+type VerdictLine = {
+  assignment: string
+  item: string
+  verdict: string
+  text: string
+  flags: Record<string, string | true>
+}
+
+function parseVerdictLine(args: string[]): Result<VerdictLine> {
   const { positional, flags } = parseArgs(args, ["evidence", "run", "mode", "share"])
   const [assignment, ...rest] = positional
   // The item may be one word (`scenario:2`, `review`) or two (`scenario 2`); the verdict word ends it.
@@ -106,20 +112,23 @@ export async function verdictCmd(ctx: Ctx, args: string[]): Promise<Result<unkno
     .slice(at + 1)
     .join(" ")
     .trim()
+  return ok({ assignment, item: rest.slice(0, at).join(" "), verdict: rest[at] ?? "", text, flags })
+}
+
+async function recordLineCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
+  const parsed = parseVerdictLine(args)
+  if (!parsed.ok) return parsed
+  const { assignment, item, verdict, text, flags } = parsed.data
   const task = await requireTaskForAssignment(ctx, assignment)
   if (!task.ok) return task
   // A review a factory's stage handed out records its lines on that stage.
   const stageReview = await assignedReview(ctx, task.data, assignment)
   if (stageReview !== null)
-    return recordReviewLine(ctx, task.data, stageReview, {
-      item: rest.slice(0, at).join(" "),
-      verdict: rest[at] ?? "",
-      text,
-    })
+    return recordReviewLine(ctx, task.data, stageReview, { item, verdict, text })
   const recorded = await recordVerdict(ctx, task.data, {
     assignment,
-    item: rest.slice(0, at).join(" "),
-    verdict: rest[at] ?? "",
+    item,
+    verdict,
     text,
     ...(typeof flags.evidence === "string" ? { evidence: flags.evidence } : {}),
     ...(flags.run === undefined ? {} : { run: String(flags.run) }),
@@ -127,6 +136,12 @@ export async function verdictCmd(ctx: Ctx, args: string[]): Promise<Result<unkno
     ...(typeof flags.share === "string" ? { share: Number(flags.share) } : {}),
   })
   return recorded.ok ? ok({ recorded: true, ...recorded.data }) : recorded
+}
+
+export async function verdictCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
+  if (args[0] === "run") return runCmd(ctx, args)
+  if (args[0] === "finish") return finishCmd(ctx, args)
+  return recordLineCmd(ctx, args)
 }
 
 export async function attestCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {

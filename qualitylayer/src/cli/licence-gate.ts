@@ -23,25 +23,19 @@ const openUnless =
   (rest) =>
     names(rest, works)
 
-const ARTIFACT_READS = new Set([
-  "list",
-  "inspect",
-  "open",
-  "pull",
-  "export",
-  "share",
-  "history",
-  "context",
+const ARTIFACT_READS = new Set(["list", "inspect", "open", "pull", "export", "history", "context"])
+
+/** The `artifact` subcommands that read or work depending on what follows them. */
+const ARTIFACT_BY_WORDS = new Map<string, (rest: string[]) => boolean>([
+  ["comments", ([target]) => target !== "list"],
+  ["library", ([target]) => target !== "inspect"],
+  ["canvas", (rest) => rest.some((arg) => /^--(operation|use-in-plan)/.test(arg))],
+  ["tokens", (rest) => rest.includes("--refresh")],
 ])
 
-function artifactWorks(rest: string[]): boolean {
-  const [sub = "", target] = rest
-  if (ARTIFACT_READS.has(sub)) return false
-  if (sub === "comments") return target !== "list"
-  if (sub === "library") return target !== "inspect"
-  if (sub === "canvas") return rest.some((arg) => /^--(operation|use-in-plan)/.test(arg))
-  if (sub === "tokens") return rest.includes("--refresh")
-  return true
+function artifactWorks([sub = "", ...rest]: string[]): boolean {
+  const byWords = ARTIFACT_BY_WORDS.get(sub)
+  return byWords ? byWords(rest) : !ARTIFACT_READS.has(sub)
 }
 
 export const DECISIONS: Record<string, Decision> = {
@@ -57,10 +51,10 @@ export const DECISIONS: Record<string, Decision> = {
   check: "work",
   evidence: "work",
   verdict: "work",
-  verify: workUnless("export", "share"),
+  verify: workUnless("export"),
   attest: "work",
   branch: "work",
-  plan: workUnless("export", "share"),
+  plan: workUnless("export"),
   comments: workUnless("list"),
   instructions: (rest) => rest.length > 0 && rest[0] !== "list",
   limit: workUnless("list"),
@@ -68,7 +62,6 @@ export const DECISIONS: Record<string, Decision> = {
   pr: workUnless("read"),
   review: workUnless("threads", "candidates", "findings"),
   artifact: artifactWorks,
-  "open-shared": "work",
   // Ideas, product pages and designs are read and collected freely; starting agents on them is work.
   inbox: openUnless("comment", "resolve", "approve", "changes"),
   board: openUnless("ask", "start", "resume", "retry"),

@@ -104,22 +104,16 @@ async function readTaskDoc(
   const markdown = await ctx.fs.readFile(path)
   const lead = flags.lead === true && !forAgents
   const drawn = lead ? await drawnWords(ctx, task.data, role) : null
-  if (drawn !== null)
-    return ok({
-      file: target,
-      path,
-      printed: await renderTerminal(drawn, { width, lead: false }),
-    })
-  return ok({
-    file: target,
-    path,
-    // Without a drawn page the document's own lead; the agents' file is read whole.
-    printed: await renderTerminal(markdown, {
-      width,
-      lead,
-      schema: await schemaForTask(ctx, task.data, target),
-    }),
-  })
+  // Without a drawn page the document's own lead; the agents' file is read whole.
+  const printed =
+    drawn === null
+      ? await renderTerminal(markdown, {
+          width,
+          lead,
+          schema: await schemaForTask(ctx, task.data, target),
+        })
+      : await renderTerminal(drawn, { width, lead: false })
+  return ok({ file: target, path, printed })
 }
 
 export async function readCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {

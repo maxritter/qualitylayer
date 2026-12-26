@@ -1,7 +1,7 @@
 // `plan amend`: the build changes the approved Plan, within bounds. No gate reopens. Only
 // `01-plan.md` is amended: a card is the build session's to change (`agents/02-implement.md`), never
 // an amendment. The agent may amend what no decision of the person covers; a change to what the
-// person decided needs their answer in the chat, recorded with --by user. Either way the Plan is
+// person decided needs their words from the chat or the App, given with --by user (amend-asked.ts). Either way the Plan is
 // validated, its approval is rebound, and one note records who and why.
 
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
@@ -147,7 +147,7 @@ async function checkAmendInputs(
     return err({
       code: "bad_args",
       message:
-        'usage: qualitylayer plan amend --by agent|user --note "<what changed and why>" [--for T<n>]...',
+        'usage: qualitylayer plan amend --by agent|user --note "<what changed and why>" [--for T<n>]... [--asked "<the person\'s exact words>"]',
     })
   }
   const cards = await readCards(ctx, task.dir)
@@ -174,7 +174,7 @@ function emptyAmendResult(plan: string, by: AmendOptions["by"]): Result<AmendRes
     message:
       `Nothing in the approved Plan changed, so nothing was amended. A card is yours to change in ${agentFileOf("implement")} without an amendment. ` +
       `To amend, change ${plan} first, then run plan amend. Something the person decided during the build goes in ${plan} as a quote block ` +
-      "that opens `> [!ADDED] build · <why>`, its text on the `>` lines after it, then `plan amend --by user`. " +
+      'that opens `> [!ADDED] build · <why>`, its text on the `>` lines after it, then `plan amend --by user --asked "<their exact words>"`. ' +
       "A note that changes no promise goes under Notes as a tactical line.",
   })
 }
@@ -191,7 +191,7 @@ async function userDecisionGuardError(
       `${why === "" ? "" : `${why}\n`}this amendment changes what the person approved (the Problem, the Scope or a Done means point in ${plan}, ` +
       `its ${DECIDED_BY_YOU} or the drawn page), which only they change. Put those passages back as approved; adding a step under a point is yours. ` +
       "Complete the approved promise; if it requires a decision only the person can make, ask them through the question flow " +
-      "and record their answer before amending.",
+      'and pass their answer on with `--by user --asked "<their exact words>"`.',
   })
 }
 

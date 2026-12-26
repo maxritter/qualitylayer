@@ -96,7 +96,7 @@ export type Comment = {
   item?: string
   /** An answer to that item (Agree, Fix it, …); without it, a free comment on the item. */
   kind?: AnswerKind
-  /** Where the answer was given when it was not in the App: "chat", the agent's own window. */
+  /** Where it was given when it was not in the App: "chat", the agent's own window or a command. */
   via?: "chat"
   /** The item's digest when the answer was given: a later change shows the item as updated. */
   seen?: string

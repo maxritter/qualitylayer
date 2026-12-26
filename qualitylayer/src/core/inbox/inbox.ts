@@ -159,6 +159,7 @@ export async function commentInboxTask(
   const added = await addComment(ctx, task, {
     doc,
     remark: text,
+    via: "chat",
     ...(input.quote ? { quote: input.quote } : {}),
   })
   // Not marked handed over: it waits like a comment left in the App, so the agent's next reply,

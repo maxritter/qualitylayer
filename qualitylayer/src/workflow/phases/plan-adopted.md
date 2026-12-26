@@ -10,4 +10,4 @@ Write `{plan_doc}` as a concise execution agreement keeping the original's decis
 
 Draw the page from the original as *Draw the page* below says: its decisions stay as they are, and what you added is marked. When a visible screen changes, run `qualitylayer task set ui=true` too.
 
-Ask missing or contradictory business choices with `qualitylayer question ask`. Run `qualitylayer plan draft` once ready, then `qualitylayer gate open plan`. After approval, changes go through `qualitylayer plan amend --by agent|user --note "<what changed, and why>"`.
+Ask missing or contradictory business choices with `qualitylayer question ask`. Run `qualitylayer plan draft` once ready, then `qualitylayer gate open plan`. After approval, changes go through `qualitylayer plan amend --by agent --note "<what changed, and why>"`; one the person agreed to, in the chat or the App, takes `--by user` and `--asked "<their exact words>"`.

@@ -156,7 +156,7 @@ export function formatShowMessage(input: {
       ? ` ${fresh} new comment${fresh === 1 ? "" : "s"} on it: qualitylayer artifact comments ${entry.name}`
       : ""
   const unboundNote = unbound
-    ? ` This note changed ${entry.file}, which the approved Plan binds: record it with the command in \`then_do\` (--by user with their words if the person must approve the change).`
+    ? ` This note changed ${entry.file}, which the approved Plan binds: record it with the command in \`then_do\` (--by user --asked "<their exact words>" once the person agreed to the change).`
     : ""
   return `${lead}${reread}${freshNote}${unboundNote}`
 }

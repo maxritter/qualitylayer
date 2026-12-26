@@ -113,7 +113,7 @@ async function putDraftsUnlocked(
 export async function addComment(
   ctx: Ctx,
   task: Pick<Task, "runtimeDir">,
-  input: CommentInput & { doc: string },
+  input: CommentInput & { doc: string; via?: Comment["via"] },
 ): Promise<Comment> {
   return ctx.fs.withLock(join(task.runtimeDir, "comments.lock"), async () => {
     await refuseLegacyAnnotationWrite(ctx, task)
@@ -126,6 +126,7 @@ export async function addComment(
       ...(input.after !== undefined ? { after: input.after } : {}),
       ...(input.section !== undefined ? { section: input.section } : {}),
       remark: input.remark,
+      ...(input.via !== undefined ? { via: input.via } : {}),
       created: ctx.clock.now(),
     }
     await writeComments(ctx, task, [...current, comment])

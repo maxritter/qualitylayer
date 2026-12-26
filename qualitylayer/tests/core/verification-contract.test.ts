@@ -513,7 +513,7 @@ describe("plan amend", () => {
     expect(!refused.ok && refused.error.message).toContain("changes what the person approved")
     expect(!refused.ok && refused.error.message).toContain("Put those passages back as approved")
     expect(!refused.ok && refused.error.message).toContain("ask them through the question flow")
-    expect(!refused.ok && refused.error.message).toContain("record their answer before amending")
+    expect(!refused.ok && refused.error.message).toContain("--by user --asked")
   })
 
   test("the user's own words on a Done-means change are agreed and become the new baseline", async () => {

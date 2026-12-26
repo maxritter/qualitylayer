@@ -15,7 +15,7 @@ code and the approved Plan yourself.
   `memory_save` (or `qualitylayer memory store`) on the files the fix touched (search first, `replaces` when a lesson says otherwise).
 - **A change of scope or design** (bigger than a fix, or against what the person approved): ask the author
   in the App (`qualitylayer question ask`) whether to replan; a replan goes through `qualitylayer plan
-  amend --by user --note "<their words>"` before anything is built.
+  amend --by user --note "<what changes>" --asked "<their exact words>"` before anything is built.
 - **A question, or a request you would not follow**: draft the reply and ask the author in the App before
   it goes out; once they agree, record it with `--as answer --note "<the reply>"`. An answer to a
   pull-request thread is posted to GitHub, so it never goes without their yes.

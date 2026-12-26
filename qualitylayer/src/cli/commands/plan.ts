@@ -6,6 +6,7 @@
 
 import { chatWorkflowRefusal } from "../../core/chat/task.ts"
 import { amendPlan } from "../../core/gate/amend.ts"
+import { agreedByPerson } from "../../core/gate/amend-asked.ts"
 import { draftPlan, draftWarningsAside } from "../../core/gate/draft.ts"
 import { inspectInboxTask } from "../../core/inbox/inbox.ts"
 import { artifactCheckHelpers } from "../../core/next/plan.ts"
@@ -21,7 +22,7 @@ import { documentShareCmd, documentShareUsage } from "./share.ts"
 import { parseArgs, requireTask } from "./shared.ts"
 
 const USAGE =
-  'usage: qualitylayer plan amend --by agent|user --note "<what changed and why>" [--for T<n>]... [--because "<why it is needed, and what it costs>"] (repeat --for, or give T<n>,T<m>; an agent\'s note is one plain sentence up to 200 characters, excluding generated task IDs and its prefix; keep longer reasoning in the Plan amendment record or linked task records; a finished task you untick is reopened by this command)'
+  'usage: qualitylayer plan amend --by agent|user --note "<what changed and why>" [--for T<n>]... [--because "<why it is needed, and what it costs>"] [--asked "<the person\'s exact words>"] (--by user is a change the person asked for or agreed to in this chat or in the App, and takes those words as --asked; repeat --for, or give T<n>,T<m>; an agent\'s note is one plain sentence up to 200 characters, excluding generated task IDs and its prefix; keep longer reasoning in the Plan amendment record or linked task records; a finished task you untick is reopened by this command)'
 
 /** Every task named by a --for, repeated or comma separated, in the order given. */
 function tasksNamed(args: string[]): string[] {
@@ -97,7 +98,7 @@ const DESIGN_CHECK_LINE =
   "A fresh agent checks each artifact now: start the `artifact-check` helpers with exactly their briefs, go on meanwhile, write each report verbatim to its `report` file and answer each finding."
 
 async function amendCmd(ctx: Ctx, rest: string[]): Promise<Result<unknown>> {
-  const { flags } = parseArgs(rest, ["by", "note", "for", "because"])
+  const { flags } = parseArgs(rest, ["by", "note", "for", "because", "asked"])
   const by = flags.by
   const note = flags.note
   if ((by !== "agent" && by !== "user") || typeof note !== "string" || "add-file" in flags) {
@@ -105,6 +106,11 @@ async function amendCmd(ctx: Ctx, rest: string[]): Promise<Result<unknown>> {
   }
   const task = await requireTask(ctx)
   if (!task.ok) return task
+  if (by === "user") {
+    const asked = typeof flags.asked === "string" ? flags.asked : undefined
+    const agreed = await agreedByPerson(ctx, task.data, asked)
+    if (!agreed.ok) return agreed
+  }
   return amendPlan(ctx, task.data, {
     by,
     note,

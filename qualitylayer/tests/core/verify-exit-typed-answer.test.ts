@@ -5,11 +5,13 @@
 // change of Done means is the amend choice's number or label with the person's words after it.
 
 import { describe, expect, test } from "bun:test"
+import { agreedByPerson } from "../../src/core/gate/amend-asked.ts"
 import { EXIT_AMEND, EXIT_ROUND, EXIT_STOP } from "../../src/core/next/verify-exit.ts"
 import { brief, taskAbandon, verifyVerbCmd } from "../../src/core/next.ts"
 import { answerQuestion, askQuestion } from "../../src/core/task/question.ts"
 import { appendEvent, readEvents } from "../../src/core/task/store.ts"
 import { legacyVerifyExit } from "../helpers/legacyVerifyExit.ts"
+import { underItsAgent } from "../helpers/processesAbove.ts"
 import { verifyFixture } from "../helpers/verifyFixture.ts"
 
 type Fixture = Awaited<ReturnType<typeof verifyFixture>>
@@ -51,6 +53,14 @@ async function typed(f: Fixture, reply: Reply, words: string, via: "app" | "chat
   })
   if (!done.ok) throw new Error(done.error.message)
 }
+
+/** Whether an agent that passes these words on may amend what the person approved. */
+async function mayAmend(f: Fixture, words: string): Promise<boolean> {
+  const env = { ...f.ctx.env, get: (name: string) => CHAT[name] ?? f.ctx.env.get(name) }
+  const agent = underItsAgent({ ...f.ctx, env })
+  return (await agreedByPerson(agent, await f.reload(), words)).ok
+}
+const CHAT: Record<string, string> = { CLAUDECODE: "1", CLAUDE_CODE_SESSION_ID: "exit-chat" }
 
 const VIAS = ["app", "chat"] as const
 
@@ -124,8 +134,11 @@ describe("words that name no choice", () => {
       const f = await verifyFixture()
       await typed(f, await atTheCap(f), said as string, "chat")
       const told = data(await exitNow(f))
-      expect(told.then_do).toBe('qualitylayer plan amend --by user --note "<their words>"')
+      expect(told.then_do).toBe(
+        'qualitylayer plan amend --by user --note "<their words>" --asked "<their words>"',
+      )
       expect(told.answer).toEqual({ choice: EXIT_AMEND, words: words as string })
+      expect(await mayAmend(f, words as string)).toBe(true)
     }
   })
 
@@ -173,10 +186,14 @@ describe("words that name no choice", () => {
     const f = await verifyFixture()
     await typed(f, await atTheCap(f), "Print the commit too, support needs it", "app")
     const told = data(await exitNow(f))
-    expect(told.then_do).toBe('qualitylayer plan amend --by user --note "<their words>"')
+    expect(told.then_do).toBe(
+      'qualitylayer plan amend --by user --note "<their words>" --asked "<their words>"',
+    )
     expect(told.answer).toEqual({
       choice: EXIT_AMEND,
       words: "Print the commit too, support needs it",
     })
+    expect(await mayAmend(f, "Print the commit too, support needs it")).toBe(true)
+    expect(await mayAmend(f, "Print the author too")).toBe(false)
   })
 })

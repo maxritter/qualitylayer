@@ -4,8 +4,15 @@
 
 import { afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test"
 import { join } from "node:path"
+import { inboxCmd } from "../../src/cli/commands/inbox.ts"
+import { planCmd } from "../../src/cli/commands/plan.ts"
+import { requireTask } from "../../src/cli/commands/shared.ts"
 import { agentFileOf, folderDoc } from "../../src/core/docs/names.ts"
+import { addComment } from "../../src/core/gate/comments.ts"
+import { answerQuestion, askQuestion } from "../../src/core/task/question.ts"
+import { agentChat } from "../helpers/agentChat.ts"
 import { cachedRepo } from "../helpers/fixtureCache.ts"
+import { atTerminal } from "../helpers/processesAbove.ts"
 import { ensureBuilt, type TmpRepo } from "../helpers/tmpRepo.ts"
 import { startBuild } from "./build-session.ts"
 
@@ -266,5 +273,80 @@ describe("plan amend --for", () => {
       "the guide names the flag",
     ])
     expect(removed.json.ok).toBe(false)
+  })
+})
+
+describe("plan amend --by user", () => {
+  const NOTE = ["amend", "--by", "user", "--note", "widen the scope"]
+  const SAID = "Yes, send the version to our telemetry too"
+
+  const widenScope = async () => {
+    const path = join(folder, folderDoc("plan"))
+    const plan = await Bun.file(path).text()
+    await Bun.write(path, plan.replace("- One help line.", "- One help line.\n- Telemetry."))
+  }
+  const agent = (messages: string[] = ["Build it"]) => agentChat(repo.root, repo.repo, messages)
+  const amend = async (ctx: Awaited<ReturnType<typeof agent>>, asked?: string) => {
+    const reply = await planCmd(ctx, [...NOTE, ...(asked === undefined ? [] : ["--asked", asked])])
+    return reply.ok ? "amended" : `${reply.error.code}: ${reply.error.message}`
+  }
+  const taskOf = async (ctx: Awaited<ReturnType<typeof agent>>) => {
+    const found = await requireTask(ctx)
+    if (!found.ok) throw new Error(found.error.message)
+    return found.data
+  }
+
+  test("an agent without the person's words changes nothing and is told how to pass them on", async () => {
+    await widenScope()
+    const ctx = await agent()
+    expect(await amend(ctx)).toBe(
+      'not_owner: Only the person changes what they approved. Once they ask you to in this chat, run it again with --asked "<their exact words>".',
+    )
+    expect(await amend(ctx, SAID)).toStartWith("not_owner: ")
+    expect(await build()).not.toContain("(agreed)")
+  })
+
+  test("the person's words from the chat change it", async () => {
+    await widenScope()
+    expect(await amend(await agent(["Build it", SAID]), SAID)).toBe("amended")
+    expect(await build()).toContain("- Plan (agreed): widen the scope")
+  })
+
+  test("an answer in the App changes it, in the choice's words or the person's own", async () => {
+    await widenScope()
+    const ctx = await agent()
+    const task = await taskOf(ctx)
+    const asked = await askQuestion(ctx, task, {
+      question: "May the scope grow?",
+      choices: [{ label: "Add telemetry" }, { label: "Keep the scope" }],
+      recommended: 1,
+      why: "The team asked for it.",
+    })
+    expect(asked).toMatchObject({ ok: true })
+    expect(await amend(ctx, "Add telemetry")).toStartWith("not_owner: ")
+    const answered = await answerQuestion(ctx, task, "Add telemetry", { via: "app", note: SAID })
+    expect(answered).toMatchObject({ ok: true })
+    expect(await amend(ctx, "Keep the scope")).toStartWith("not_owner: ")
+    expect(await amend(ctx, SAID)).toBe("amended")
+    await widenScope()
+    expect(await amend(ctx, "Add telemetry")).toBe("amended")
+  })
+
+  test("a comment written in the App changes it; one an agent wrote by command does not", async () => {
+    await widenScope()
+    const ctx = await agent()
+    await inboxCmd(ctx, ["comment", "--text", SAID])
+    expect(await amend(ctx, SAID)).toStartWith("not_owner: ")
+    await addComment(ctx, await taskOf(ctx), { doc: folderDoc("plan"), remark: SAID })
+    expect(await amend(ctx, SAID)).toBe("amended")
+  })
+
+  test("the person at a terminal of their own needs no words", async () => {
+    await widenScope()
+    const ctx = await agentChat(repo.root, repo.repo, [], {
+      CLAUDECODE: "",
+      CLAUDE_CODE_SESSION_ID: "",
+    })
+    expect(await atTerminal(() => amend(ctx))).toBe("amended")
   })
 })

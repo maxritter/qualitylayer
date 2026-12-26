@@ -47,3 +47,66 @@ test("keyboard and pointer batch actions review every answer before applying", a
   rtl.fireEvent.click(view.getByText("Apply recommendations"))
   expect(submit).toHaveBeenCalledTimes(1)
 })
+
+test("a batch without its own turn answers its open questions one after the other", async () => {
+  const questions = [
+    { id: "currency", question: "Which currency?", choices: [{ label: "EUR" }], recommended: 0 },
+    { id: "approver", question: "Who approves?", choices: [{ label: "Finance" }], recommended: 0 },
+  ]
+  const member = ({ id, question }: { id: string; question: string }, answer?: string) => ({
+    id,
+    text: question,
+    recommended: 0,
+    answer,
+  })
+  const task = detail({
+    stage: "plan",
+    id: "plan-review-legacy",
+    question: questions[0],
+    batch: {
+      id: "review",
+      members: [
+        member({ id: "done", question: "Answered already?" }, "Yes"),
+        ...questions.map((question) => member(question)),
+      ],
+    },
+  } as unknown as Parameters<typeof detail>[0])
+  publishTurn(task.id, { questions } as unknown as TurnSnapshot)
+  const calls: unknown[] = []
+  const api = {
+    focusQuestion: async (_task: string, id: string) => void calls.push(["focus", id]),
+    answerQuestion: async (_task: string, answer: unknown) => void calls.push(answer),
+  } as unknown as Api
+  const reload = mock(() => {})
+  function Frame() {
+    const review = useRecommendationReview(task, api, reload)
+    return (
+      <>
+        <div className="qbc" onClickCapture={review.capture} onKeyDownCapture={review.capture}>
+          <input aria-label="Own answer" />
+          <div className="qbc-help">
+            <button type="button" aria-keyshortcuts="A">
+              Use all recommended
+            </button>
+          </div>
+        </div>
+        {review.dialog}
+      </>
+    )
+  }
+  const view = rtl.render(<Frame />)
+  rtl.fireEvent.keyDown(view.getByLabelText("Own answer"), { key: "a" })
+  rtl.fireEvent.keyDown(view.getByText("Use all recommended"), { key: "a", metaKey: true })
+  expect(view.queryByText("Review recommendations")).toBeNull()
+  rtl.fireEvent.click(view.getByText("Use all recommended"))
+  expect(view.queryByText("Answered already?")).toBeNull()
+  rtl.fireEvent.click(view.getByText("Apply recommendations"))
+  await rtl.waitFor(() => expect(reload).toHaveBeenCalledTimes(1))
+  expect(calls).toEqual([
+    ["focus", "currency"],
+    { id: "currency", choice: 0 },
+    ["focus", "approver"],
+    { id: "approver", choice: 0 },
+  ])
+  expect(view.queryByText("Review recommendations")).toBeNull()
+})

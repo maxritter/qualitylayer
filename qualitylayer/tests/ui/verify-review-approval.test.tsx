@@ -87,6 +87,53 @@ test("only a comment that still waits asks before the approval, never an answere
   await rtl.waitFor(() => expect(decision).toHaveBeenCalledTimes(1))
 })
 
+test("a waiting comment goes back instead of the approval, or is removed before it", async () => {
+  const { props } = surface()
+  const calls: unknown[][] = []
+  const answers = [false, true, true]
+  const comments = [
+    {
+      id: "waits",
+      doc: "final",
+      quote: "",
+      remark: "waits",
+      created: 1,
+      ask: "change",
+      anchor: { file: "src/a.ts", side: "new", line: 1 },
+    },
+  ]
+  const held = {
+    ...props,
+    task: { ...props.task, comments },
+    api: { putComments: async (...args: unknown[]) => void calls.push(["put", ...args.slice(1)]) },
+    onReviewDecision: async (...args: unknown[]) => {
+      calls.push(args)
+      return answers.shift()
+    },
+  } as unknown as TaskSurfaceProps
+  const view = rtl.render(<ReviewApproval surface={held} />)
+  rtl.fireEvent.click(view.getByRole("button", { name: /^Approve$/ }))
+  const send = view.getByRole("button", { name: "Send feedback instead" })
+  rtl.fireEvent.click(send)
+  await view.findByText("Could not send review comments.")
+  expect(held.reload).not.toHaveBeenCalled()
+  rtl.fireEvent.click(send)
+  await rtl.waitFor(() => expect(view.queryByText("Unsent review feedback")).toBeNull())
+  expect(held.reload).toHaveBeenCalledTimes(1)
+  expect(calls).toEqual([
+    ["changes", undefined],
+    ["changes", undefined],
+  ])
+  calls.length = 0
+  rtl.fireEvent.click(view.getByRole("button", { name: /^Approve$/ }))
+  rtl.fireEvent.click(view.getByRole("button", { name: "Discard notes and approve" }))
+  await view.findByRole("button", { name: "Approved" })
+  expect(calls).toEqual([
+    ["put", "final", []],
+    ["approved", undefined, "only"],
+  ])
+})
+
 test("failed decision retains an enabled retry and sends approval again", async () => {
   const { props } = surface()
   const decision = mock(async () => false)

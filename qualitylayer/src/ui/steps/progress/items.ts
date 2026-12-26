@@ -96,15 +96,8 @@ export function doneWords(items: readonly StageItem[]): string {
 /** An opened row with nothing in it is a plain row. */
 export function filledDetail(detail: StageItemDetail): StageItemDetail | undefined {
   const { text, parts, findings, output, receipt, link, action } = detail
-  const any =
-    text ||
-    output ||
-    receipt ||
-    link ||
-    action ||
-    (parts?.length ?? 0) > 0 ||
-    (findings?.length ?? 0) > 0
-  return any ? detail : undefined
+  const contents = [text, output, receipt, link, action, parts?.length, findings?.length]
+  return contents.some(Boolean) ? detail : undefined
 }
 
 type AtWork = {

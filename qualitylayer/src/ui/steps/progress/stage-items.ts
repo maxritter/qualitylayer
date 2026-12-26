@@ -6,8 +6,9 @@ import { agentItems } from "./agent-items.ts"
 import { buildItems } from "./build-items.ts"
 import { type StageItem, type StageItems, settleItems } from "./items.ts"
 import { agentsOn, factoryPlace, type StagePlace } from "./place.ts"
-import { checkItems, reviewItems } from "./record-items.ts"
+import { reviewItems } from "./record-items.ts"
 import { activityOf, reviewedItems, reviewOnlyItems } from "./review-only-items.ts"
+import { checkItems } from "./suite-items.ts"
 import { verifyItems } from "./verify-items.ts"
 
 function rowsOf(task: TaskDetail, place: StagePlace, active: boolean): StageItem[] {

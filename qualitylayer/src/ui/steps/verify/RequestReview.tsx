@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import type { OutsideState } from "../../../core/integrations/approval-app.ts"
-import { fixWords } from "../../../core/ship/pr-words.ts"
 import type { TaskDetail } from "../../api.ts"
 import {
   GitHubPullRequestMenu,
@@ -11,24 +9,14 @@ import {
   pushOutsideApproval,
 } from "../../turn/RequestReviewParts.tsx"
 import { defaultTargetBranch, publicDescription } from "./CreatePrSheet.tsx"
+import { PushBranchDialog } from "./PushBranchDialog.tsx"
 
-export function RequestReview({
-  task,
-  disabled,
-  reload,
-}: {
-  task: TaskDetail
-  disabled: boolean
-  reload: () => void
-}) {
+/** What GitHub and the checkout say now, read again every half minute. */
+function useOutsideState(taskId: string, reload: () => void) {
   const [state, setState] = useState<OutsideState>()
-  const [open, setOpen] = useState(false)
-  const [sending, setSending] = useState(false)
-  const [portable, setPortable] = useState(false)
-
   const look = useCallback(
     (wanted: () => boolean = () => true) =>
-      outsideApi.read(task.id).then(
+      outsideApi.read(taskId).then(
         (next) => {
           if (!wanted()) return
           setState(next)
@@ -36,7 +24,7 @@ export function RequestReview({
         },
         () => {},
       ),
-    [task.id, reload],
+    [taskId, reload],
   )
   useEffect(() => {
     let active = true
@@ -48,6 +36,33 @@ export function RequestReview({
       clearInterval(timer)
     }
   }, [look])
+  return { state, setState, look }
+}
+
+/** Why the branch cannot be pushed for a review, or null when it can. */
+function blockedWhy(task: TaskDetail, state: OutsideState): string | null {
+  const { branch } = task
+  const same = branch === defaultTargetBranch(task)
+  return (
+    state.blocked ??
+    (same ? `The change is on ${branch}, the branch a pull request goes into.` : null)
+  )
+}
+
+export function RequestReview({
+  task,
+  disabled,
+  reload,
+}: {
+  task: TaskDetail
+  disabled: boolean
+  reload: () => void
+}) {
+  const { state, setState, look } = useOutsideState(task.id, reload)
+  const [open, setOpen] = useState(false)
+  const [sending, setSending] = useState(false)
+  const [portable, setPortable] = useState(false)
+
   if (!state || state.state === "approved" || task.pullRequest?.state === "merged") return null
   if (state.destination && (portable || state.destination.host !== "github.com")) {
     return (
@@ -94,12 +109,6 @@ export function RequestReview({
     setOpen(true)
     void look()
   }
-  const branch = task.branch
-  const { send } = state
-  const same = branch === defaultTargetBranch(task)
-  const blocked =
-    state.blocked ??
-    (same ? `The change is on ${branch}, the branch a pull request goes into.` : null)
   return (
     <>
       {number !== undefined ? (
@@ -121,57 +130,16 @@ export function RequestReview({
           Request review on GitHub…
         </Button>
       )}
-      <Dialog
+      <PushBranchDialog
+        task={task}
+        state={state}
+        blocked={blockedWhy(task, state)}
         open={open}
-        onOpenChange={(next) => {
-          if (!sending) setOpen(next)
-        }}
-      >
-        <DialogContent>
-          <DialogTitle>Request review on GitHub</DialogTitle>
-          <DialogDescription>
-            Pushes the current branch to GitHub
-            {number === undefined ? " and opens the comparison page" : ` to update #${number}`}.
-            Approval here stays separate.
-          </DialogDescription>
-          <div className="grid gap-2 break-all text-sm">
-            <strong>{state.destination?.project || task.projectName}</strong>
-            <code>{branch || "No branch selected"}</code>
-            {send ? (
-              <span
-                className="break-normal text-muted-foreground"
-                data-testid="request-review-sends"
-                title={send.commits
-                  .map(({ sha, subject }) => `${sha.slice(0, 7)} ${subject}`)
-                  .join("\n")}
-              >
-                {fixWords(send)}
-              </span>
-            ) : null}
-            {blocked !== null ? (
-              <p role="alert" data-testid="request-review-blocked" className="break-normal">
-                {blocked} Approve it here first; then <b>Create pull request…</b> commits and pushes
-                it for you.
-              </p>
-            ) : null}
-          </div>
-          <div className="flex justify-end gap-2">
-            <Button disabled={sending} variant="ghost" onClick={() => setOpen(false)}>
-              Cancel
-            </Button>
-            <Button
-              disabled={disabled || sending || !branch || !send || blocked !== null}
-              onClick={() => void confirm()}
-            >
-              {sending
-                ? "Pushing…"
-                : number === undefined
-                  ? "Push branch and open GitHub"
-                  : "Push branch and update PR"}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+        setOpen={setOpen}
+        disabled={disabled}
+        sending={sending}
+        onConfirm={() => void confirm()}
+      />
     </>
   )
 }

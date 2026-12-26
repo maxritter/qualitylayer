@@ -1,5 +1,5 @@
-// What Verify's helpers, its running check and the build session say they are doing, lane by lane, and
-// the phase that follows from it.
+// What Verify's helpers, its running check and the build session say they are doing, lane by lane.
+// The phase that follows from it is in verify-phase.ts.
 
 import type { VerifyLaneId } from "../../../core/flow.ts"
 import type { LaneRow } from "../../../core/pages/lanes.ts"
@@ -10,26 +10,11 @@ import { executingCheck, projectCheckWords } from "../verify/checks.ts"
 /** What a helper or the build session reports it is doing: the line, when, and when it began. */
 export type LaneActivity = { line: string; at: number | null; since?: number }
 
-export type VerifyPhase = "checking" | "fixing" | "rechecking" | "decision" | "verified"
-
 /** Which lane a helper works for, from its id and role. */
 const laneOf = (id: string, role: string): VerifyLaneId | null => {
   if (id.startsWith("q-security-") || role === "security") return "security"
   if (/^j(?:\d|s)/.test(id) || role === "judge") return "judge"
   return role === "review" ? "second" : null
-}
-
-/** The exit question waits when a Verify exit was recorded and the person has not answered it. */
-function exitPending(events: readonly Record<string, unknown>[]): boolean {
-  const at = events.findLastIndex((event) => event.event === "verify_exit")
-  if (at < 0) return false
-  return !events
-    .slice(at + 1)
-    .some(
-      (event) =>
-        event.event === "fix_round_asked" ||
-        (event.event === "plan_amended" && event.by === "user"),
-    )
 }
 
 export function applyProjectReceipt(
@@ -132,22 +117,4 @@ export function collectVerifyActivity(
   }
   if (active) applyTaskReport(task, lanes, activity, entered, fixingMode)
   return activity
-}
-
-export function resolveVerifyPhase(
-  task: TaskDetail,
-  lanes: readonly LaneRow[],
-  active: boolean,
-  fixingMode: boolean,
-  judgeRuns: number,
-): VerifyPhase {
-  if (!active) return "verified"
-  if (task.question !== null && exitPending(task.events)) return "decision"
-  // A judge at work after a fix round rechecks it: the fix round is over, whatever the mode still says
-  // until QualityLayer reads the judge's verdicts.
-  const judging = judgeRuns > 0 && lanes.some((l) => l.id === "judge" && l.state === "running")
-  const fixing =
-    (fixingMode && !judging) || lanes.some((l) => l.id === "fix" && l.state === "running")
-  if (fixing) return "fixing"
-  return judgeRuns > 0 ? "rechecking" : "checking"
 }

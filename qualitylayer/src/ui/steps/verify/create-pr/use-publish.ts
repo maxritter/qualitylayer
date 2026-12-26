@@ -50,6 +50,45 @@ function doneWords(step: PublishStep, result: StepResult & { done: true }): Done
 const said = (cause: unknown, otherwise: string) =>
   cause instanceof Error && cause.message.trim() ? cause.message.trim() : otherwise
 
+const noAnswer = (cause: unknown): StepResult => ({
+  done: false,
+  why: said(cause, "The App gave no answer."),
+  state: "",
+})
+
+const failureOf = (step: PublishStep, result: StepResult & { done: false }): Failure => ({
+  step,
+  why: result.why,
+  state: result.state,
+  ...(result.output ? { output: result.output } : {}),
+})
+
+type Steps = {
+  facts: PublishFacts
+  /** What earlier clicks did already. */
+  done: readonly Done[]
+  take: (step: PublishStep, commit: string) => Promise<StepResult>
+  onStep: (step: PublishStep) => void
+  onDone: (done: Done[]) => void
+}
+
+/** Take the steps the facts ask for, in order, until one of them stops. */
+async function takeSteps({ facts, done, take, onStep, onDone }: Steps): Promise<Outcome | Failure> {
+  const made: Done[] = [...done]
+  let request: Pick<Outcome, "url" | "number"> = { url: null, number: null }
+  let commit = ""
+  for (const step of stepsOf(facts)) {
+    onStep(step)
+    const result = await take(step, commit).catch(noAnswer)
+    if (!result.done) return failureOf(step, result)
+    if (step === "commit" && "commit" in result) commit = result.commit
+    if ("url" in result) request = { url: result.url, number: result.number }
+    made.push(doneWords(step, result))
+    onDone([...made])
+  }
+  return { done: made, created: made.some(({ step }) => step === "create"), ...request }
+}
+
 export function usePublish(task: TaskDetail, api: Api | undefined, open: boolean) {
   const [facts, setFacts] = useState<PublishFacts | null>(null)
   const [unread, setUnread] = useState<string | null>(null)
@@ -77,46 +116,25 @@ export function usePublish(task: TaskDetail, api: Api | undefined, open: boolean
 
   /** Take the steps. Resolves to what was done, or null when one of them stopped. */
   const run = async (input: PublishInput): Promise<Outcome | null> => {
-    if (facts === null || !api?.publishStep) return null
+    const publishStep = api?.publishStep?.bind(api)
+    if (facts === null || !publishStep) return null
     setFailure(null)
-    const made: Done[] = [...done]
-    let url: string | null = null
-    let number: number | null = null
-    let commit = ""
-    for (const step of stepsOf(facts)) {
-      setRunning(step)
-      const result = await api
-        .publishStep(task.id, step, { ...input, revision: facts.revision, to: facts.to, commit })
-        .catch(
-          (cause): StepResult => ({
-            done: false,
-            why: said(cause, "The App gave no answer."),
-            state: "",
-          }),
-        )
-      if (!result.done) {
-        setFailure({
-          step,
-          why: result.why,
-          state: result.state,
-          ...(result.output ? { output: result.output } : {}),
-        })
-        setRunning(null)
-        await read()
-        return null
-      }
-      if (step === "commit" && "commit" in result) commit = result.commit
-      if ("url" in result) {
-        url = result.url
-        number = result.number
-      }
-      made.push(doneWords(step, result))
-      setDone([...made])
-    }
+    const { revision, to } = facts
+    const outcome = await takeSteps({
+      facts,
+      done,
+      take: (step, commit) => publishStep(task.id, step, { ...input, revision, to, commit }),
+      onStep: setRunning,
+      onDone: setDone,
+    })
     setRunning(null)
-    const created = made.some(({ step }) => step === "create")
-    if (!created) await read()
-    return { done: made, created, url, number }
+    if ("why" in outcome) {
+      setFailure(outcome)
+      await read()
+      return null
+    }
+    if (!outcome.created) await read()
+    return outcome
   }
 
   /** What stopped the last click is dealt with. */

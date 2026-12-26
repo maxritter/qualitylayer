@@ -20,13 +20,10 @@ import {
   type StageItemState,
 } from "./items.ts"
 import type { FactoryPlace } from "./place.ts"
-import { checkItems, reviewItems, runningFiles } from "./record-items.ts"
-import {
-  applyProjectReceipt,
-  collectVerifyActivity,
-  resolveVerifyPhase,
-  type VerifyPhase,
-} from "./verify-activity.ts"
+import { reviewItems } from "./record-items.ts"
+import { checkItems, runningFiles } from "./suite-items.ts"
+import { applyProjectReceipt, collectVerifyActivity } from "./verify-activity.ts"
+import { resolveVerifyPhase, type VerifyPhase } from "./verify-phase.ts"
 
 const TITLE: Record<VerifyLaneId, string> = {
   checks: "Project checks",

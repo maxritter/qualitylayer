@@ -1,98 +1,78 @@
-import { type KeyboardEvent, type MouseEvent, useEffect, useRef, useState } from "react"
-import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
-import { recommendedLabel } from "../../../interaction/question-recommendations.ts"
+import { type KeyboardEvent, type MouseEvent, useRef, useState } from "react"
 import type { Api, TaskDetail } from "../../api.ts"
 import { useTurnSnapshot } from "../../turn/projection.ts"
+import { RecommendationDialog } from "./RecommendationDialog.tsx"
+import { openMembers, useRecommendationRows } from "./recommendation-rows.ts"
+
+const TYPING = "input,textarea,select,[contenteditable]"
+
+/** Only a plain A outside a field asks for the review. */
+function isShortcut(event: KeyboardEvent, target: HTMLElement): boolean {
+  const modified = event.metaKey || event.ctrlKey || event.altKey
+  return !modified && event.key.toLowerCase() === "a" && target.closest(TYPING) === null
+}
+
+/** The card's recommendations button this click or key is for, or null. */
+function recommendationsButton(event: MouseEvent | KeyboardEvent): HTMLButtonElement | null {
+  const { target } = event
+  if (!(target instanceof HTMLElement)) return null
+  const button = target
+    .closest(".qbc")
+    ?.querySelector<HTMLButtonElement>('.qbc-help button[aria-keyshortcuts="A"]')
+  if (!button || button.disabled) return null
+  const meant = "key" in event ? isShortcut(event, target) : button.contains(target)
+  return meant ? button : null
+}
+
+/** A legacy card accepts only its focused member. Use the same order as the server's next-question cursor. */
+async function answerInOrder(task: TaskDetail, api: Api) {
+  for (const member of openMembers(task)) {
+    await api.focusQuestion?.(task.id, member.id)
+    const choices = member.multi && member.recommendedChoices
+    await api.answerQuestion(task.id, {
+      id: member.id,
+      ...(choices ? { choices } : { choice: member.recommended }),
+    })
+  }
+}
 
 // The task frame owns both question presentations. Keep each card's dispatch, retry and focus logic.
 export function useRecommendationReview(task: TaskDetail, api: Api, reload: () => void) {
   const turn = useTurnSnapshot(task.id)
-  const questions =
-    turn?.questions.filter((q) => !q.gate && !q.choices.some((c) => c.confirm)) ?? []
-  // Older cards expose just the focused question. Reuse answers the person has already reviewed in this batch.
-  const [seen, setSeen] = useState<Record<string, string>>({})
-  const key = (id: string, text: string) => JSON.stringify([task.id, task.batch?.id, id, text])
-  const current = task.question
-  const activeKey = current && task.batch ? key(current.id, current.question) : null
-  const activeLabel = current ? recommendedLabel(current) : ""
-  useEffect(() => {
-    if (activeKey && activeLabel) setSeen((old) => ({ ...old, [activeKey]: activeLabel }))
-  }, [activeKey, activeLabel])
-  const rows = turn?.batch
-    ? questions.map((q) => ({
-        id: q.id,
-        text: q.question,
-        label: recommendedLabel(q),
-        revision: q.revision,
-      }))
-    : (task.batch?.members
-        .filter((m) => m.answer === undefined)
-        .map((member) => {
-          const question =
-            questions.find((q) => q.id === member.id) ??
-            (task.question?.id === member.id ? task.question : null)
-          return {
-            id: member.id,
-            text: member.text,
-            label: question
-              ? recommendedLabel(question)
-              : (seen[key(member.id, member.text)] ?? ""),
-            revision: question?.revision,
-          }
-        }) ?? [])
+  const rows = useRecommendationRows(task, turn)
   const [review, setReview] = useState<{ button: HTMLButtonElement; snapshot: string } | null>(null)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState("")
   const applying = useRef(false)
   const snapshot = JSON.stringify([task.id, rows])
   const capture = (event: MouseEvent | KeyboardEvent) => {
-    if (applying.current || task.stage !== "plan" || !(event.target instanceof HTMLElement)) return
-    const target = event.target
-    const card = target.closest(".qbc")
-    if (!card) return
-    const shortcut = "key" in event
-    if (
-      shortcut &&
-      (event.key.toLowerCase() !== "a" ||
-        event.metaKey ||
-        event.ctrlKey ||
-        event.altKey ||
-        target.closest("input,textarea,select,[contenteditable]"))
-    )
-      return
-    const button = card.querySelector<HTMLButtonElement>('.qbc-help button[aria-keyshortcuts="A"]')
-    if (!button || button.disabled || (!shortcut && !button.contains(target))) return
+    if (applying.current || task.stage !== "plan") return
+    const button = recommendationsButton(event)
+    if (!button) return
     event.preventDefault()
     event.stopPropagation()
     setError("")
     setReview({ button, snapshot })
   }
   const same = review?.snapshot === snapshot && review.button.isConnected
+  const applyThroughCard = (button: HTMLButtonElement) => {
+    applying.current = true
+    try {
+      button.click()
+    } finally {
+      applying.current = false
+      setReview(null)
+    }
+  }
   const apply = async () => {
     if (!same || sending) return
     if (turn?.batch) {
-      applying.current = true
-      try {
-        review.button.click()
-      } finally {
-        applying.current = false
-        setReview(null)
-      }
+      applyThroughCard(review.button)
       return
     }
-    // A legacy card accepts only its focused member. Use the same order as the server's next-question cursor.
-    const members = task.batch?.members.filter((m) => m.answer === undefined) ?? []
     setSending(true)
     try {
-      for (const member of members) {
-        await api.focusQuestion?.(task.id, member.id)
-        const choices = member.multi && member.recommendedChoices
-        await api.answerQuestion(task.id, {
-          id: member.id,
-          ...(choices ? { choices } : { choice: member.recommended }),
-        })
-      }
+      await answerInOrder(task, api)
       setReview(null)
     } catch (cause) {
       setError(
@@ -106,62 +86,15 @@ export function useRecommendationReview(task: TaskDetail, api: Api, reload: () =
     }
   }
   const dialog = review ? (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open && !sending) setReview(null)
-      }}
-    >
-      <DialogContent className="max-h-[85vh] overflow-auto sm:max-w-[660px]">
-        <DialogTitle>Review recommendations</DialogTitle>
-        <DialogDescription>Check each answer before applying the set.</DialogDescription>
-        {error ? <p role="alert">{error}</p> : null}
-        {!same && !sending ? (
-          <p role="alert">The questions changed. Reopen the review to see the current answers.</p>
-        ) : null}
-        <ol className="divide-y divide-border">
-          {rows.map((row) => {
-            const jump = Array.from(
-              review.button.closest(".qbc")?.querySelectorAll<HTMLButtonElement>(".bq-i") ?? [],
-            ).find((item) => item.getAttribute("aria-label")?.endsWith(`: ${row.text}`))
-            return (
-              <li key={row.id} className="flex items-center justify-between gap-4 py-3 text-sm">
-                <div>
-                  {row.text}
-                  <strong className="block">
-                    {row.label || "Open this question to review its choices"}
-                  </strong>
-                </div>
-                {jump && !jump.disabled ? (
-                  <Button
-                    size="sm"
-                    disabled={sending}
-                    variant="outline"
-                    onClick={() => {
-                      setReview(null)
-                      jump.click()
-                    }}
-                  >
-                    Review
-                  </Button>
-                ) : null}
-              </li>
-            )
-          })}
-        </ol>
-        <div className="flex justify-end gap-2">
-          <Button variant="ghost" disabled={sending} onClick={() => setReview(null)}>
-            Back
-          </Button>
-          <Button
-            disabled={sending || !same || rows.length < 2 || rows.some((row) => !row.label)}
-            onClick={() => void apply()}
-          >
-            {sending ? "Sending…" : "Apply recommendations"}
-          </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
+    <RecommendationDialog
+      button={review.button}
+      rows={rows}
+      same={same}
+      sending={sending}
+      error={error}
+      onClose={() => setReview(null)}
+      onApply={() => void apply()}
+    />
   ) : null
   return { dialog, capture }
 }

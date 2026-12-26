@@ -17,7 +17,7 @@ const ENDED = "ended"
 const AGAIN = "again"
 /** The demo task's own Plan, refined by somebody and sent back. */
 const RETURNED = "returned"
-export const DEMO_SHARE_PASSWORD = "harbour-moon"
+export const DEMO_LINK_OPENS_WITH = "harbour-moon"
 
 const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Delivery notes on the invoice</title><style>body{font:16px/1.6 system-ui,sans-serif;max-width:640px;margin:48px auto;padding:0 24px;color:#171717}h1{font-size:28px;line-height:1.2}</style></head><body><h1>Delivery notes on the invoice</h1><p>Each invoice shows the notes the driver left, under the line they belong to.</p><h2>What changes</h2><ul><li>Notes appear on the PDF and in the web view.</li><li>An empty note takes no space.</li></ul></body></html>`
 
@@ -139,7 +139,7 @@ function linkRefusal(link: string, password: unknown): [ShareReason, string] | n
       "This is not a ShipStatic link. Save the page and choose the file instead.",
     ]
   if (link.includes(ENDED)) return ["ended", "This link has ended. Ask for a new one."]
-  if (!link.includes(LOCKED) || password === DEMO_SHARE_PASSWORD) return null
+  if (!link.includes(LOCKED) || password === DEMO_LINK_OPENS_WITH) return null
   return password
     ? ["wrong_password", "That is not the password."]
     : ["password", "This page asks for a password."]

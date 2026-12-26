@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test"
 import { openSharedApi, shareApi, shareReason } from "../../src/ui/api-share.ts"
 import { demoAnswers } from "../../src/ui/demo/fetch.ts"
-import { DEMO_SHARE_PASSWORD } from "../../src/ui/demo/share.ts"
+import { DEMO_LINK_OPENS_WITH } from "../../src/ui/demo/share.ts"
 
 const network = globalThis.fetch
 beforeEach(() => {
@@ -45,7 +45,7 @@ test("a link of someone else is looked at, its password asked for, and opened", 
   const locked = "https://locked-page.shipstatic.com/"
   expect(await refusalOf(openSharedApi.lookAtLink(locked))).toBe("password")
   expect(await refusalOf(openSharedApi.lookAtLink(locked, "guess-it"))).toBe("wrong_password")
-  const seen = await openSharedApi.lookAtLink(locked, DEMO_SHARE_PASSWORD)
+  const seen = await openSharedApi.lookAtLink(locked, DEMO_LINK_OPENS_WITH)
   expect(seen).toMatchObject({ kind: "plan", ways: ["plan", "page"] })
   expect(await openSharedApi.page(seen.ticket)).toContain("Delivery notes")
   const opened = await openSharedApi.open({ ticket: seen.ticket, project: "platform", as: "plan" })

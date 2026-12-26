@@ -15,6 +15,9 @@ export type GitObjectReader = (
   object: GitObjectReadRequest,
 ) => Promise<Uint8Array>
 
+/** Git's own folders and its scratch folder stay where this machine has them. */
+const INHERITED = ["XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME", "TMPDIR"]
+
 async function limited(stream: ReadableStream<Uint8Array>, maximum: number, stop: () => void) {
   const reader = stream.getReader()
   const chunks: Uint8Array[] = []
@@ -40,13 +43,11 @@ export async function readGitObject(ctx: Ctx, root: string, object: GitObjectRea
   const { oid, kind, maximum, algorithm } = object
   if (!new RegExp(`^[a-f0-9]{${algorithm === "sha1" ? 40 : 64}}$`).test(oid))
     throw new Error("Invalid memory Git object id")
+  const inherited = INHERITED.map((name) => [name, ctx.env.get(name) ?? process.env[name]])
   const env = {
     PATH: ctx.env.get("PATH"),
     HOME: ctx.env.get("HOME"),
-    XDG_CONFIG_HOME: ctx.env.get("XDG_CONFIG_HOME") ?? process.env.XDG_CONFIG_HOME,
-    XDG_CACHE_HOME: ctx.env.get("XDG_CACHE_HOME") ?? process.env.XDG_CACHE_HOME,
-    XDG_STATE_HOME: ctx.env.get("XDG_STATE_HOME") ?? process.env.XDG_STATE_HOME,
-    TMPDIR: ctx.env.get("TMPDIR") ?? process.env.TMPDIR,
+    ...Object.fromEntries(inherited),
     GIT_CONFIG_NOSYSTEM: "1",
     GIT_CONFIG_GLOBAL: windows ? "NUL" : "/dev/null",
     GIT_TERMINAL_PROMPT: "0",

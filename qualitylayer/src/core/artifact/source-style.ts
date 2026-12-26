@@ -33,16 +33,17 @@ export function declarationsOf(style: string): string[] {
   // An opening character that is never closed is one like any other, and so is every later one of its kind.
   const unclosed = new Set<string>()
   let from = 0
-  for (let at = 0; at < style.length; at++) {
+  let at = 0
+  while (at < style.length) {
     const closing = CLOSING[style.charAt(at)]
-    if (closing !== undefined && !unclosed.has(closing)) {
-      const end = style.indexOf(closing, at + 1)
-      if (end === -1) unclosed.add(closing)
-      else at = end
-    } else if (style[at] === ";") {
+    const quoted = closing !== undefined && !unclosed.has(closing)
+    const end = quoted ? style.indexOf(closing, at + 1) : -1
+    if (quoted && end === -1) unclosed.add(closing)
+    if (style[at] === ";") {
       found.push(style.slice(from, at))
       from = at + 1
     }
+    at = Math.max(at, end) + 1
   }
   return [...found, style.slice(from)].map((rule) => rule.trim()).filter(Boolean)
 }

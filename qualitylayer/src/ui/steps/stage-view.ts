@@ -65,13 +65,15 @@ export function stageOf(
 const atWork = (attempt: StageAttemptRecord | undefined) =>
   attempt?.status === "running" || attempt?.status === "queued"
 
+/** The person was asked at this stop, whether or not they answered yet. */
+const wasAsked = (stop: StopView | null): boolean =>
+  stop?.state === "open" || stop?.state === "decided"
+
 /** The Plan is whole: the person was asked about it, or a second opinion reads it already. */
-const planStopped = (task: TaskDetail, stop: StopView | null): boolean =>
-  task.helpers.some(({ id }) => id === "review-plan") ||
-  stop?.state === "open" ||
-  stop?.state === "decided" ||
-  reviewGate(task) !== null ||
-  task.stage !== "plan"
+const planStopped = (task: TaskDetail, stop: StopView | null): boolean => {
+  const secondOpinion = task.helpers.some(({ id }) => id === "review-plan")
+  return secondOpinion || wasAsked(stop) || reviewGate(task) !== null || task.stage !== "plan"
+}
 
 /** Stages whose own records make a list: what they did stays readable there when no page was drawn. */
 const LISTED: ReadonlySet<StageView["surface"]> = new Set(["build", "checks", "reviews"])

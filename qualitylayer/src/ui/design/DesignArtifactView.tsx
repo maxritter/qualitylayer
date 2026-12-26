@@ -48,7 +48,7 @@ export type DesignArtifactViewProps = DesignFrame & {
   relation?: (section?: string) => ReactNode
   client?: ProductDesignClient
   /** Puts the words in the agent panel; resolves true once they wait there. */
-  onAskAgent?: (prompt: string) => void | Promise<boolean>
+  onAskAgent?: (prompt: string) => Promise<boolean> | undefined
   /** Parts chosen on the screen (or + on the States strip): the quick field opens under them. */
   onPlaces?: (places: DesignPlaces | null) => void
 }
@@ -95,6 +95,40 @@ function shownSection(
   return `screen:${screen.id}${variantId ? `:${variantId}` : ""}`
 }
 
+/** Play and Feedback take turns on the screen: each one brings the screen forward when it starts. */
+function useScreenModes(onScreen: boolean, canPoint: boolean, showScreen: () => void) {
+  const [playHotspots, setPlayHotspots] = useState(false)
+  const [pointing, setPointing] = useState(true)
+  const playing = playHotspots && onScreen
+  const selecting = canPoint && pointing && !playHotspots && onScreen
+  const togglePlay = () => {
+    setPlayHotspots(!playing)
+    if (!onScreen) showScreen()
+  }
+  const toggleFeedback = () => {
+    setPointing(!selecting)
+    if (selecting) return
+    setPlayHotspots(false)
+    if (!onScreen) showScreen()
+  }
+  return { playHotspots, playing, selecting, togglePlay, toggleFeedback }
+}
+
+function fixPrompt(artifactName: string, finding: DesignFinding): string {
+  const fix = finding.suggestedFix ? ` Suggested fix: ${finding.suggestedFix}` : ""
+  return `Fix design check finding on ${artifactName} (${finding.rule}): ${finding.message}${fix}`
+}
+
+/** Hands a finding to the agent; absent where no agent takes it. */
+function fixSender(artifactName: string, onAskAgent: DesignArtifactViewProps["onAskAgent"]) {
+  if (!onAskAgent) return undefined
+  const send = async (finding: DesignFinding) => {
+    if (await onAskAgent(fixPrompt(artifactName, finding)))
+      toast.success("Ready in the agent panel")
+  }
+  return (finding: DesignFinding) => void send(finding)
+}
+
 function DesignWorkspace({
   artifactName,
   title,
@@ -106,8 +140,6 @@ function DesignWorkspace({
   ...frame
 }: DesignArtifactViewProps & { model: DesignModel }) {
   const [fidelity, setFidelity] = useState<ArtifactFidelity>("high")
-  const [playHotspots, setPlayHotspots] = useState(false)
-  const [pointing, setPointing] = useState(true)
   const { place, openTab, openScreen } = useDesignPlace(model, section)
   const { tab, variantId, missing } = place
   const { screens, active, base, states, state } = useDesignScreens(
@@ -118,23 +150,12 @@ function DesignWorkspace({
   const report = useMemo(() => checkDesignModel(model), [model])
   const flows = useMemo(() => flowsFrom(model, place.flowId), [model, place.flowId])
   const onScreen = tab === "screen" && !missing
-  const selecting = onPlaces !== undefined && pointing && !playHotspots && onScreen
-
-  const togglePlay = () => {
-    setPlayHotspots(!(playHotspots && onScreen))
-    if (!onScreen) openTab("screen")
-  }
-  const toggleFeedback = () => {
-    setPointing(!selecting)
-    if (selecting) return
-    setPlayHotspots(false)
-    if (!onScreen) openTab("screen")
-  }
-  const sendFix = async (finding: DesignFinding) => {
-    const fix = finding.suggestedFix ? ` Suggested fix: ${finding.suggestedFix}` : ""
-    const prompt = `Fix design check finding on ${artifactName} (${finding.rule}): ${finding.message}${fix}`
-    if (await onAskAgent?.(prompt)) toast.success("Ready in the agent panel")
-  }
+  const { playHotspots, playing, selecting, togglePlay, toggleFeedback } = useScreenModes(
+    onScreen,
+    onPlaces !== undefined,
+    () => openTab("screen"),
+  )
+  const pickable = onScreen ? base : null
 
   const views: Record<DesignViewTab, () => ReactNode> = {
     screen: () =>
@@ -179,7 +200,7 @@ function DesignWorkspace({
       <DesignChecks
         report={report}
         onOpenScreen={(id) => openScreen(id)}
-        onSendFix={onAskAgent ? (finding) => void sendFix(finding) : undefined}
+        onSendFix={fixSender(artifactName, onAskAgent)}
       />
     ),
   }
@@ -199,17 +220,17 @@ function DesignWorkspace({
         tab={missing ? undefined : tab}
         components={Object.keys(model.components).length}
         findings={report.findings.length}
-        playing={playHotspots && onScreen}
+        playing={playing}
         onTab={openTab}
         onPlay={togglePlay}
       >
-        {onScreen && base ? (
-          <ScreenPicker screens={screens} current={base} onPick={(id) => openScreen(id)} />
+        {pickable ? (
+          <ScreenPicker screens={screens} current={pickable} onPick={(id) => openScreen(id)} />
         ) : null}
       </DesignTools>
       <div className="ql-des-body">
-        {onScreen && base ? (
-          <ScreenList screens={screens} current={base} onPick={(id) => openScreen(id)} />
+        {pickable ? (
+          <ScreenList screens={screens} current={pickable} onPick={(id) => openScreen(id)} />
         ) : null}
         <div className="ql-des-room" data-tab={tab} data-quick-ask-bounds>
           {missing ? <DesignNote Icon={SearchXIcon} title={missing} /> : views[tab]()}

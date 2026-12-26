@@ -543,6 +543,10 @@
         "qualitylayer/src/ui/sidebar/projects.css",
         "qualitylayer/src/ui/artifacts/ArtifactProvenance.tsx",
         "qualitylayer/src/ui/artifact/TaskArtifact.tsx",
+        "qualitylayer/src/ui/artifact/TaskArtifactsTab.tsx",
+        "qualitylayer/src/ui/artifact/DraftChoice.tsx",
+        "qualitylayer/src/ui/artifact/task-artifacts.ts",
+        "qualitylayer/src/ui/artifact/use-task-artifact-page.ts",
         "qualitylayer/src/ui/shell/StepTrack.tsx",
         "qualitylayer/src/ui/steps/evidence-pictures.ts",
         "qualitylayer/src/ui/shell/AttentionBanner.tsx",
@@ -713,6 +717,8 @@
         "qualitylayer/src/ui/artifact/ArtifactPage.tsx",
         "qualitylayer/src/ui/artifact/PagePicker.tsx",
         "qualitylayer/src/ui/artifact/ArtifactMenus.tsx",
+        "qualitylayer/src/ui/artifact/ArtifactMenuDialogs.tsx",
+        "qualitylayer/src/ui/artifact/artifact-menu-items.tsx",
         "qualitylayer/src/ui/artifact/ArtifactCanvas.tsx",
         "qualitylayer/src/ui/artifact/canvas.css",
         "qualitylayer/src/ui/artifact/artifact.css",
@@ -1107,6 +1113,9 @@
       "status": "planned",
       "files": [
         "qualitylayer/src/ui/artifact/ArtifactPreview.tsx",
+        "qualitylayer/src/ui/artifact/artifact-host.tsx",
+        "qualitylayer/src/ui/artifact/artifact-preview-target.ts",
+        "qualitylayer/src/ui/artifact/use-preview-parts.ts",
         "qualitylayer/src/ui/artifact/ArtifactPreviewDialog.tsx",
         "qualitylayer/src/ui/artifact/preview.css"
       ],
@@ -2193,6 +2202,8 @@
       "files": [
         "qualitylayer/src/ui/artifact/AddPageDialog.tsx",
         "qualitylayer/src/ui/artifact/ArtifactMenus.tsx",
+        "qualitylayer/src/ui/artifact/ArtifactMenuDialogs.tsx",
+        "qualitylayer/src/ui/artifact/artifact-menu-items.tsx",
         "qualitylayer/src/ui/artifact/task-lasting.css"
       ],
       "demo": "/app-demo/?tasks=all&open=text:Files,label:Actions for Queue overview,text*:Add as a page of,wait:500#/task/queue",
@@ -2667,6 +2678,10 @@
       "files": [
         "qualitylayer/src/ui/artifact/TaskArtifactHeader.tsx",
         "qualitylayer/src/ui/artifact/TaskArtifact.tsx",
+        "qualitylayer/src/ui/artifact/TaskArtifactsTab.tsx",
+        "qualitylayer/src/ui/artifact/DraftChoice.tsx",
+        "qualitylayer/src/ui/artifact/task-artifacts.ts",
+        "qualitylayer/src/ui/artifact/use-task-artifact-page.ts",
         "qualitylayer/src/ui/TaskView.tsx",
         "qualitylayer/src/ui/task-view-content.tsx",
         "qualitylayer/src/ui/task-view-page.tsx",
@@ -3034,6 +3049,9 @@
       "files": [
         "qualitylayer/src/ui/artifact/PreviewControls.tsx",
         "qualitylayer/src/ui/artifact/ArtifactPreview.tsx",
+        "qualitylayer/src/ui/artifact/artifact-host.tsx",
+        "qualitylayer/src/ui/artifact/artifact-preview-target.ts",
+        "qualitylayer/src/ui/artifact/use-preview-parts.ts",
         "qualitylayer/src/ui/artifact/ArtifactPreviewDialog.tsx",
         "qualitylayer/src/ui/artifact/ArtifactPageFrame.tsx",
         "qualitylayer/src/ui/artifact/use-preview-ask.ts",

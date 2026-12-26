@@ -4,7 +4,7 @@
 // arrows move, Home and End jump. + asks the agent for another state; the person never edits here.
 
 import { PlusIcon } from "lucide-react"
-import { type KeyboardEvent, useLayoutEffect, useRef, useState } from "react"
+import { type KeyboardEvent, type RefObject, useLayoutEffect, useRef, useState } from "react"
 import { stateLabel } from "../../core/artifact/states.ts"
 import type { ArtifactFidelity } from "../../core/design/schema.ts"
 import "./states.css"
@@ -45,26 +45,11 @@ function DetailLevel({
   )
 }
 
-export function ArtifactStates({
-  label,
-  states,
-  value,
-  onChange,
-  onAdd,
-  detail,
-}: {
-  /** "States of Payment", "Variants of 1.1 Search results". */
-  label: string
-  states: readonly string[]
-  value: string | undefined
-  onChange: (state: string) => void
-  /** + : the agent is asked for another state. */
-  onAdd?: () => void
-  detail?: { value: ArtifactFidelity; onChange: (next: ArtifactFidelity) => void }
-}) {
-  const list = useRef<HTMLDivElement>(null)
-  // Which edges hide more tabs: measured as the strip narrows (the rail opens) and as it scrolls.
-  const [more, setMore] = useState<{ left: boolean; right: boolean }>({ left: false, right: false })
+type HiddenTabs = { left: boolean; right: boolean }
+
+/** Which edges hide more tabs: measured as the strip narrows (the rail opens) and as it scrolls. */
+function useHiddenTabs(list: RefObject<HTMLDivElement | null>, states: readonly string[]) {
+  const [more, setMore] = useState<HiddenTabs>({ left: false, right: false })
   // biome-ignore lint/correctness/useExhaustiveDependencies: measured again when the states change
   useLayoutEffect(() => {
     const el = list.current
@@ -83,71 +68,122 @@ export function ArtifactStates({
       watch?.disconnect()
     }
   }, [states])
-  const shown = value !== undefined && states.includes(value) ? value : states[0]
+  return more
+}
+
+/** Where a key leads from the tab at `index`, around both ends; undefined for any other key. */
+function tabAfter(key: string, index: number, count: number): number | undefined {
+  const moves: Record<string, number> = {
+    ArrowRight: (index + 1) % count,
+    ArrowLeft: (index - 1 + count) % count,
+    Home: 0,
+    End: count - 1,
+  }
+  return moves[key]
+}
+
+function StateTabs({
+  list,
+  more,
+  label,
+  states,
+  shown,
+  onChange,
+}: {
+  list: RefObject<HTMLDivElement | null>
+  more: HiddenTabs
+  label: string
+  states: readonly string[]
+  shown: string | undefined
+  onChange: (state: string) => void
+}) {
   const move = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
-    const last = states.length - 1
-    const to =
-      event.key === "ArrowRight"
-        ? index === last
-          ? 0
-          : index + 1
-        : event.key === "ArrowLeft"
-          ? index === 0
-            ? last
-            : index - 1
-          : event.key === "Home"
-            ? 0
-            : event.key === "End"
-              ? last
-              : -1
-    if (to === -1) return
+    const to = tabAfter(event.key, index, states.length)
+    if (to === undefined) return
     event.preventDefault()
     const name = states[to]
     if (name === undefined) return
     onChange(name)
     list.current?.querySelectorAll<HTMLButtonElement>("[role=tab]")[to]?.focus()
   }
-  if (states.length < 2 && !detail) return null
+  return (
+    <div
+      ref={list}
+      className="as-tabs"
+      data-more-left={more.left || undefined}
+      data-more-right={more.right || undefined}
+      role="tablist"
+      aria-label={label}
+    >
+      {states.map((name, index) => (
+        <button
+          key={name}
+          type="button"
+          role="tab"
+          aria-selected={name === shown}
+          title={stateLabel(name) === name ? undefined : name}
+          tabIndex={name === shown ? 0 : -1}
+          onClick={() => onChange(name)}
+          onKeyDown={(event) => move(event, index)}
+        >
+          {stateLabel(name)}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** Alone (a screen with one state) it says what it does; beside the tabs a + is enough. */
+function AddState({ alone, onAdd }: { alone: boolean; onAdd: () => void }) {
+  return (
+    <button
+      type="button"
+      className={alone ? "as-add labeled" : "as-add"}
+      aria-label="Add a state"
+      title="Add a state"
+      onClick={onAdd}
+    >
+      <PlusIcon size={13} aria-hidden="true" />
+      {alone ? <span>Add a state</span> : null}
+    </button>
+  )
+}
+
+export function ArtifactStates({
+  label,
+  states,
+  value,
+  onChange,
+  onAdd,
+  detail,
+}: {
+  /** "States of Payment", "Variants of 1.1 Search results". */
+  label: string
+  states: readonly string[]
+  value: string | undefined
+  onChange: (state: string) => void
+  /** + : the agent is asked for another state. */
+  onAdd?: () => void
+  detail?: { value: ArtifactFidelity; onChange: (next: ArtifactFidelity) => void }
+}) {
+  const list = useRef<HTMLDivElement>(null)
+  const more = useHiddenTabs(list, states)
+  const several = states.length > 1
+  if (!several && !detail) return null
+  const shown = value !== undefined && states.includes(value) ? value : states[0]
   return (
     <div className="as-strip" data-testid="artifact-states">
-      {states.length > 1 ? (
-        <div
-          ref={list}
-          className="as-tabs"
-          data-more-left={more.left || undefined}
-          data-more-right={more.right || undefined}
-          role="tablist"
-          aria-label={label}
-        >
-          {states.map((name, index) => (
-            <button
-              key={name}
-              type="button"
-              role="tab"
-              aria-selected={name === shown}
-              title={stateLabel(name) === name ? undefined : name}
-              tabIndex={name === shown ? 0 : -1}
-              onClick={() => onChange(name)}
-              onKeyDown={(event) => move(event, index)}
-            >
-              {stateLabel(name)}
-            </button>
-          ))}
-        </div>
+      {several ? (
+        <StateTabs
+          list={list}
+          more={more}
+          label={label}
+          states={states}
+          shown={shown}
+          onChange={onChange}
+        />
       ) : null}
-      {onAdd ? (
-        // Alone (a screen with one state) it says what it does; beside the tabs a + is enough.
-        <button
-          type="button"
-          className={states.length > 1 ? "as-add" : "as-add labeled"}
-          aria-label="Add a state"
-          title="Add a state"
-          onClick={onAdd}
-        >
-          <PlusIcon size={13} aria-hidden="true" />
-          {states.length > 1 ? null : <span>Add a state</span>}
-        </button>
-      ) : null}
+      {onAdd ? <AddState alone={!several} onAdd={onAdd} /> : null}
       <span className="as-space" />
       {detail ? <DetailLevel value={detail.value} onChange={detail.onChange} /> : null}
     </div>

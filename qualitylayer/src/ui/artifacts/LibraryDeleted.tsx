@@ -4,9 +4,82 @@ import { ChevronRightIcon, Trash2Icon } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
 import { fullText } from "@/components/ui/cut-text"
+import type { DeletedDraft } from "../../core/artifact/format.ts"
 import type { Api } from "../api.ts"
 import { agoPhrase } from "../hooks.ts"
 import { type DeletedRow, LIBRARY_MORE } from "./model.ts"
+
+/** The draft behind a row; null for a Library artifact. */
+const draftOf = (row: DeletedRow): DeletedDraft | null =>
+  "file" in row.artifact ? row.artifact : null
+
+async function restoreDraft(api: Api, owner: string, draft: DeletedDraft, expected: string) {
+  if (!api.artifactMutate)
+    throw new Error("Open this project on its computer to restore the draft.")
+  const { task, file } = draft
+  await api.artifactMutate(
+    task ? { scope: "task", id: task } : { scope: "project", id: owner },
+    file,
+    { action: "restoreDraft", expected },
+  )
+}
+
+/** Brings the row back where it was; the words that say so. */
+async function restoreRow(api: Api, row: DeletedRow, expected: string): Promise<string> {
+  const { title } = row.artifact
+  const draft = draftOf(row)
+  if (draft) {
+    await restoreDraft(api, row.owner, draft, expected)
+    return `Restored “${title}”.`
+  }
+  await api.manageLibraryArtifact(row.owner, row.artifact.name, { action: "restore", expected })
+  return `Restored “${title}” to the ${row.facts.label} Library.`
+}
+
+function useRestore(api: Api, row: DeletedRow, reload: () => void) {
+  const [busy, setBusy] = useState(false)
+  const expected = row.artifact.managerRevision
+  const restore = async () => {
+    if (busy || expected === undefined) return
+    setBusy(true)
+    try {
+      toast.success(await restoreRow(api, row, expected))
+      reload()
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : String(cause))
+      reload()
+      setBusy(false)
+    }
+  }
+  return { busy, disabled: busy || expected === undefined, restore }
+}
+
+/** A Library artifact opens on its viewer; a draft has none to open. */
+function DeletedTitle({ row, onOpen }: { row: DeletedRow; onOpen: (row: DeletedRow) => void }) {
+  const { title } = row.artifact
+  if (draftOf(row))
+    return (
+      <span className="lib-title" {...fullText(title)}>
+        {title}
+      </span>
+    )
+  return (
+    <button
+      type="button"
+      className="lib-title"
+      data-lib={`deleted:${row.key}`}
+      {...fullText(title)}
+      onClick={() => onOpen(row)}
+    >
+      {title}
+    </button>
+  )
+}
+
+/** After the project's name: the task a draft was made in. */
+function draftPlace(draft: DeletedDraft | null): string {
+  return draft ? ` · ${draft.task?.split("~").at(-1) ?? "Project draft"}` : ""
+}
 
 function DeletedLine({
   row,
@@ -21,70 +94,23 @@ function DeletedLine({
   reload: () => void
   onOpen: (row: DeletedRow) => void
 }) {
-  const [busy, setBusy] = useState(false)
-  const restore = async () => {
-    if (busy || row.artifact.managerRevision === undefined) return
-    setBusy(true)
-    try {
-      if ("file" in row.artifact) {
-        if (!api.artifactMutate)
-          throw new Error("Open this project on its computer to restore the draft.")
-        const { task, file, managerRevision } = row.artifact
-        await api.artifactMutate(
-          task ? { scope: "task", id: task } : { scope: "project", id: row.owner },
-          file,
-          { action: "restoreDraft", expected: managerRevision },
-        )
-      } else
-        await api.manageLibraryArtifact(row.owner, row.artifact.name, {
-          action: "restore",
-          expected: row.artifact.managerRevision,
-        })
-      toast.success(
-        "file" in row.artifact
-          ? `Restored “${row.artifact.title}”.`
-          : `Restored “${row.artifact.title}” to the ${row.facts.label} Library.`,
-      )
-      reload()
-    } catch (cause) {
-      toast.error(cause instanceof Error ? cause.message : String(cause))
-      reload()
-      setBusy(false)
-    }
-  }
+  const { busy, disabled, restore } = useRestore(api, row, reload)
   return (
     <li className="lib-row" data-testid="deleted-row">
       <div className="lib-grid lib-deleted-grid">
         <span />
         <span className="lib-main">
-          {"file" in row.artifact ? (
-            <span className="lib-title" {...fullText(row.artifact.title)}>
-              {row.artifact.title}
-            </span>
-          ) : (
-            <button
-              type="button"
-              className="lib-title"
-              data-lib={`deleted:${row.key}`}
-              {...fullText(row.artifact.title)}
-              onClick={() => onOpen(row)}
-            >
-              {row.artifact.title}
-            </button>
-          )}
+          <DeletedTitle row={row} onOpen={onOpen} />
           <span className="lib-purpose">
             {row.facts.label}
-            {"file" in row.artifact
-              ? ` · ${row.artifact.task?.split("~").at(-1) ?? "Project draft"}`
-              : ""}{" "}
-            · deleted {agoPhrase(row.artifact.deletedAt ?? now, now)}
+            {draftPlace(draftOf(row))} · deleted {agoPhrase(row.artifact.deletedAt ?? now, now)}
           </span>
         </span>
         <span className="lib-act">
           <button
             type="button"
             className="q-btn sm"
-            disabled={busy || row.artifact.managerRevision === undefined}
+            disabled={disabled}
             onClick={() => void restore()}
           >
             {busy ? "Restoring…" : "Restore"}

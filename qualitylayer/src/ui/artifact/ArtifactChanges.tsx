@@ -12,7 +12,7 @@ import {
 } from "lucide-react"
 import type { ShownChip } from "./use-artifact-changes.ts"
 
-export { useArtifactChanges, writeBack } from "./use-artifact-changes.ts"
+export { useArtifactChanges } from "./use-artifact-changes.ts"
 
 function headOf({ undone, count }: ShownChip): string {
   if (undone) return "Undone"

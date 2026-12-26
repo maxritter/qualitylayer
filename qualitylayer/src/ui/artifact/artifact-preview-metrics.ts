@@ -105,3 +105,37 @@ export function resolvePreviewMetrics(args: {
   })
   return { focused, sectionProblem, name, width, sized }
 }
+
+type LiveSize = ReturnType<typeof sectionPreview>
+type Picture = { available: boolean; dimensions: { width: number; height: number } | undefined }
+
+/** The tallest a retained picture shows before it scrolls. */
+const PICTURE_CAP = 640
+
+/** A retained picture shows whole, at the column's width or its own; else the page's own size stands. */
+export function sizeWithPicture(live: LiveSize, picture: Picture, room: number): LiveSize {
+  if (!picture.available) return live
+  const { dimensions } = picture
+  const pictureWidth = dimensions ? Math.min(room, dimensions.width) : room
+  const pictureHeight = dimensions
+    ? Math.ceil((dimensions.height * pictureWidth) / dimensions.width)
+    : live.shownHeight
+  return {
+    ...live,
+    mode: "whole",
+    pictureWidth,
+    pictureHeight,
+    shownHeight: Math.min(PICTURE_CAP, pictureHeight),
+  }
+}
+
+/** Whether the named section was found, for the preview's own mark; nothing without a section. */
+export function focusResolvedMark(
+  section: string | undefined,
+  focused: boolean,
+  picture: Picture,
+): "true" | "false" | undefined {
+  if (focused) return "true"
+  if (!section) return undefined
+  return picture.dimensions ? "true" : "false"
+}

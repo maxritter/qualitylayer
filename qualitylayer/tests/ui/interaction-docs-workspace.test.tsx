@@ -99,7 +99,7 @@ for (const full of [false, true])
       documentReader: reader,
     } as unknown as import("../../src/ui/interaction/props.ts").TaskSurfaceProps
     const view = await render(<PlanWork {...props} />)
-    const focus = view.container.querySelector<HTMLElement>("#kept-reader-focus")!
+    const focus = view.container.querySelector("#kept-reader-focus") as HTMLElement
     focus.focus()
     expect(view.container.querySelector(".jump-target")).toBeTruthy()
     rtl.act(() =>
@@ -194,7 +194,7 @@ test("the compact Artifacts group keeps names, comments and every artifact witho
     list: { data: { task: artifacts }, loading: false, error: null },
     groups: [{ key: "task", label: "This task", where, artifacts }],
     host: { version: 0 },
-  } as unknown as import("../../src/ui/artifact/TaskArtifact.tsx").TaskArtifactState
+  } as unknown as import("../../src/ui/artifact/task-artifacts.ts").TaskArtifactState
   const opened: string[] = []
   const view = await render(
     <TaskArtifactsTab
@@ -252,7 +252,7 @@ test("Files current-step attention follows questions, folding and closed state",
   publishTurn(task.id, turn)
   const view = await render(<FilesTab task={task} view="01-plan.md" onOpen={() => {}} />)
   const current = () =>
-    view.container.querySelector<HTMLElement>('[data-testid="document-row"][data-step="plan"]')!
+    view.container.querySelector('[data-testid="document-row"][data-step="plan"]') as HTMLElement
   expect(current().dataset.state).toBe("your turn")
   rtl.act(() =>
     publishTurn(task.id, {

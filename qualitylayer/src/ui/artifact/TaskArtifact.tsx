@@ -1,52 +1,43 @@
-// A task's artifacts in its page: which view is an artifact, the Files tab's groups, the Plan's previews
-// (ArtifactHost) and the artifact open full size, where a mark opens the quick field. Kept apart from
-// TaskView, which only places them.
+// The artifact of a task open full size, where a mark opens the quick field, and which view is an
+// artifact. The list of a task's artifacts, the Files tab and the choice between drafts of one page are
+// next door (task-artifacts.ts, TaskArtifactsTab.tsx, DraftChoice.tsx). Kept apart from TaskView, which
+// only places them.
 
 import {
+  type ComponentProps,
   type ReactNode,
   useCallback,
-  useEffect,
   useEffectEvent,
   useLayoutEffect,
-  useMemo,
-  useRef,
   useState,
 } from "react"
 import { toast } from "sonner"
-import { type Artifact, isArtifactDoc } from "../../core/artifact/format.ts"
-import { parseArtifactReference } from "../../core/artifact/reference.ts"
+import { isArtifactDoc } from "../../core/artifact/format.ts"
 import type { TaskCost } from "../../core/cost/labels.ts"
 import { flowStepOf } from "../../core/flow.ts"
-import { taskContextTarget } from "../agent-window/conversation/context-draft.ts"
-import type { Api, ArtifactWhere, TaskArtifacts, TaskDetail } from "../api.ts"
-import { conflictPages } from "../artifacts/model-rows.ts"
+import type { Api, TaskDetail } from "../api.ts"
 import { PLAN_TURN_READY } from "../docs/PlanTurn.tsx"
-import { type Query, useQuery } from "../hooks.ts"
 import type { TaskSurfaceProps } from "../interaction/props.ts"
-import { agentInfo } from "../model-core.ts"
 import { closeQuickAsk } from "../quick-ask/store.ts"
-import { artifactMark } from "../quick-ask/task-marks.ts"
 import { AgentChip } from "../shell/AgentChip.tsx"
 import { useTurnData } from "../turn/actions.ts"
 import { useArtifactMenus } from "./ArtifactMenus.tsx"
 import { ArtifactPage, type ArtifactPageMark } from "./ArtifactPage.tsx"
-import type { ArtifactHostValue } from "./ArtifactPreview.tsx"
-import { type ArtifactGroup, ArtifactsTab, anyNew } from "./ArtifactsTab.tsx"
-import { planStillUrl } from "./artifact-preview-still.ts"
+import { DraftChoice, useDraftChoice } from "./DraftChoice.tsx"
 import type { ArtifactFeedbackAddress } from "./feedback-api.ts"
-import { previewCache } from "./preview-cache.ts"
-import { markSeen, useSeenArtifacts } from "./seen.ts"
 import {
   DraftRelationBadge,
-  defaultArtifactTitle,
   openArtifactInBrowser,
   resolveDraftBase,
   TaskArtifactMoreItems,
   TaskArtifactTopBar,
 } from "./TaskArtifactHeader.tsx"
-import { TaskFilesArtifacts } from "./TaskFilesArtifacts.tsx"
+import type { TaskArtifactState } from "./task-artifacts.ts"
 import { useTaskLasting } from "./task-lasting.ts"
-import type { PreviewAsk } from "./use-preview-ask.ts"
+import { useTaskArtifactPageData } from "./use-task-artifact-page.ts"
+
+export { TaskArtifactsTab } from "./TaskArtifactsTab.tsx"
+export { useTaskArtifacts } from "./task-artifacts.ts"
 
 /** The artifact a view shows: `artifacts/<name>.html`, or a show-me page by its file name. */
 export function artifactFileOfView(view: string): string | null {
@@ -60,238 +51,13 @@ export function backWords(label: string): string {
   return label === "Plan" ? "the Plan" : label
 }
 
-export type TaskArtifactState = {
-  readOnly: boolean
-  list: Query<TaskArtifacts | null>
-  where: ArtifactWhere
-  groups: ArtifactGroup[]
-  fresh: boolean
-  count: number
-  host: ArtifactHostValue
-  api?: Api
-  task?: TaskDetail
-  open?: (where: ArtifactWhere, artifact: Artifact) => void
-}
-
-/**
- * Annotate in a Plan preview: the places' quick field, as on the task's artifact page; the words go
- * to the task's session, else stay as the artifact's feedback. None for a closed task.
- */
-function previewAsk(
-  api: Pick<Api, "artifactComment">,
-  task: TaskDetail,
-  where: ArtifactWhere,
-  readOnly: boolean,
-): PreviewAsk | undefined {
-  const target = readOnly ? undefined : taskContextTarget(window.location.href, task)
-  if (!target) return undefined
-  const whereOf = (file: string): ArtifactWhere =>
-    parseArtifactReference(file)?.scope === "project"
-      ? { scope: "project", id: task.project }
-      : where
-  return {
-    task: task.id,
-    agentName: agentInfo(task.session?.agent).name,
-    mark: (file, title, mark) => artifactMark(task, target, title, file, mark),
-    comment: (file, text, spot) => api.artifactComment(whereOf(file), file, text, spot),
-  }
-}
-
-export function useTaskArtifacts(
-  api: Api,
-  task: TaskDetail,
-  version: number,
-  open: (where: ArtifactWhere, artifact: Pick<Artifact, "file">, section?: string) => void,
-  theme?: "light" | "dark",
-): TaskArtifactState {
-  const list = useQuery(
-    () => Promise.resolve().then(() => api.taskArtifacts(task.id, false)),
-    [task.id, version],
-  )
-  const seen = useSeenArtifacts()
-  const where: ArtifactWhere = useMemo(() => ({ scope: "task", id: task.id }), [task.id])
-  const own = list.data?.task ?? []
-  const groups: ArtifactGroup[] = [
-    { key: "task", label: "This task", where, artifacts: own, first: 8 },
-  ]
-  const identity = `${task.id}:${task.me.email}:${task.me.name}`
-  const cache = useMemo(() => previewCache(api, identity), [api, identity])
-  const readOnly = task.archived || task.stage === "shipped" || task.stage === "abandoned"
-  const ask = previewAsk(api, task, where, readOnly)
-  const host: ArtifactHostValue = {
-    artifacts: own,
-    identity,
-    cache,
-    theme,
-    version,
-    planStill: api.artifactSource
-      ? (reference) => planStillUrl(task.id, reference, version)
-      : undefined,
-    load: (file) =>
-      cache.load(file, () =>
-        api.artifactPage(
-          parseArtifactReference(file)?.scope === "project"
-            ? { scope: "project", id: task.project }
-            : where,
-          file,
-        ),
-      ),
-    open: (file, section) => {
-      if (parseArtifactReference(file)?.scope === "project") {
-        open({ scope: "project", id: task.project }, { file }, section)
-        return
-      }
-      const artifact = own.find(
-        (d) => d.file === file || d.pages?.some((page) => page.file === file),
-      )
-      if (artifact !== undefined) {
-        if (section) open(where, { file }, section)
-        else open(where, artifact)
-      }
-    },
-    ...(ask ? { ask } : {}),
-  }
-  return {
-    readOnly,
-    list,
-    where,
-    groups,
-    fresh: anyNew(seen, groups),
-    count: own.length,
-    host,
-    api,
-    task,
-    open,
-  }
-}
-
 export function planningOver(task: { stage: string }): boolean {
   if (task.stage === "abandoned") return true
   const step = flowStepOf(task.stage)
   return step === "implement" || step === "verify"
 }
 
-export function TaskArtifactsTab({
-  state,
-  current,
-  onOpen,
-  compact = true,
-  planned = false,
-  afterDrafts,
-}: {
-  state: TaskArtifactState
-  current: { where: ArtifactWhere; file: string } | null
-  onOpen: (where: ArtifactWhere, artifact: Artifact) => void
-  compact?: boolean
-  planned?: boolean
-  afterDrafts?: ReactNode
-}) {
-  if (state.list.data === null && state.list.loading)
-    return (
-      <>
-        <p className="muted">Loading artifacts…</p>
-        {afterDrafts}
-      </>
-    )
-  if (state.list.error !== null)
-    return (
-      <>
-        <div role="alert">
-          <p>Could not read artifacts. {state.list.error.message}</p>
-          <button type="button" className="q-btn quiet sm" onClick={state.list.reload}>
-            Try again
-          </button>
-        </div>
-        {afterDrafts}
-      </>
-    )
-  if (compact)
-    return (
-      <TaskFilesArtifacts
-        state={state}
-        current={current}
-        onOpen={onOpen}
-        planned={planned}
-        afterDrafts={afterDrafts}
-      />
-    )
-  return (
-    <ArtifactsTab
-      groups={state.groups}
-      current={current}
-      onOpen={onOpen}
-      foot={<>Ask your agent to draw one: “mock up the settings page”.</>}
-    />
-  )
-}
-
-function useTaskArtifactPageData(args: {
-  api: Api
-  task: TaskDetail
-  state: TaskArtifactState
-  file: string
-  version: number
-  onArtifactContext?: (address: ArtifactFeedbackAddress, title: string) => void
-}) {
-  const { api, task, state, file, version, onArtifactContext } = args
-  const artifact = state.list.data?.task.find((d) => d.file === file) ?? null
-  const visible =
-    artifact !== null ||
-    state.list.data?.task.some((d) => d.pages?.some((page) => page.file === file))
-  const listed = useRef<{ task: string; file: string } | null>(null)
-  if (visible) listed.current = { task: task.id, file }
-  const removed =
-    state.list.data !== null &&
-    !visible &&
-    listed.current?.task === task.id &&
-    listed.current.file === file
-  const html = useQuery(
-    () => (removed ? Promise.resolve(null) : api.artifactPage(state.where, file)),
-    [
-      task.id,
-      file,
-      artifact?.updated ?? 0,
-      artifact?.revision,
-      artifact === null ? version : 0,
-      removed,
-    ],
-  )
-  useEffect(() => {
-    if (artifact !== null) markSeen(state.where, artifact)
-  }, [artifact, state.where])
-  const title = defaultArtifactTitle(artifact, file)
-  const [selectedPage, setSelectedPage] = useState<string | null>(null)
-  const selectedFile = artifact?.pages?.some((page) => page.file === selectedPage)
-    ? (selectedPage as string)
-    : file
-  useLayoutEffect(() => {
-    onArtifactContext?.({ scope: "task", id: task.id, file: selectedFile }, title)
-  }, [onArtifactContext, task.id, selectedFile, title])
-  return { artifact, html, title, selectedFile, setSelectedPage, removed }
-}
-
-export function TaskArtifactView({
-  api,
-  chooseDraft,
-  task,
-  state,
-  file,
-  version,
-  back,
-  status,
-  rail,
-  fullScreen,
-  onFullScreen,
-  menu,
-  compact,
-  onMark,
-  reload,
-  surface,
-  cost,
-  topBar,
-  onArtifactContext,
-  section,
-}: {
+type TaskArtifactViewProps = {
   api: Api
   task: TaskDetail
   state: TaskArtifactState
@@ -312,19 +78,52 @@ export function TaskArtifactView({
   onMark?: (mark: ArtifactPageMark, title: string) => void
   reload: () => void
   onArtifactContext?: (address: ArtifactFeedbackAddress, title: string) => void
-}) {
+}
+
+type PageProps = ComponentProps<typeof ArtifactPage>
+
+/** What the viewer's own bar carries: next to a task's header most of it stands in that header. */
+function pageChrome(
+  { surface, back, status, rail, menu, compact }: TaskArtifactViewProps,
+  bar: HTMLElement | null,
+): Pick<PageProps, "back" | "status" | "rail" | "menu" | "toolbarHost" | "inHeader"> {
+  if (!surface) return { back, status, rail, menu }
+  const place = compact ? {} : { toolbarHost: bar, inHeader: true }
+  return { back: { ...back, labelled: true }, menu: null, ...place }
+}
+
+/** Annotate on the page; a closed task takes no marks. */
+function markProps(
+  { onMark, state }: TaskArtifactViewProps,
+  title: string,
+): Pick<PageProps, "onMark" | "onUnmark"> {
+  if (!onMark || state.readOnly) return {}
+  return { onMark: (mark) => onMark(mark, title), onUnmark: () => closeQuickAsk() }
+}
+
+/** The viewer's rename, copy and delete on this task's artifact, and what follows each change. */
+function pageManager(props: TaskArtifactViewProps): PageProps["manager"] {
+  const { api, state, file, reload, back, surface } = props
+  return {
+    api,
+    where: state.where,
+    file,
+    readOnly: state.readOnly,
+    onChanged: (next, deleted) => {
+      reload()
+      state.list.reload()
+      if (deleted) back.onClick()
+      else if (next !== file) surface?.onOpen(next)
+    },
+  }
+}
+
+export function TaskArtifactView(props: TaskArtifactViewProps) {
+  const { api, task, state, file, version, back, surface, compact } = props
   useTurnData(task, api, version)
   const [bar, setBar] = useState<HTMLElement | null>(null)
-  const inHeader = surface !== undefined && !compact
   const { artifact, html, title, selectedFile, setSelectedPage, removed } = useTaskArtifactPageData(
-    {
-      api,
-      task,
-      state,
-      file,
-      version,
-      onArtifactContext,
-    },
+    { api, task, state, file, version, onArtifactContext: props.onArtifactContext },
   )
   // The Files menu or another window can remove the draft while its viewer stays open.
   const leaveRemoved = useEffectEvent(back.onClick)
@@ -336,11 +135,12 @@ export function TaskArtifactView({
     [api, task.id],
   )
   const lasting = useTaskLasting(api, task.project)
+  const drafts = state.list.data?.task ?? []
   const menus = useArtifactMenus({
     api,
     task,
     where: state.where,
-    drafts: state.list.data?.task ?? [],
+    drafts,
     lasting,
     readOnly: state.readOnly,
     current: file,
@@ -348,128 +148,70 @@ export function TaskArtifactView({
     reload: state.list.reload,
   })
   const { line, base } = resolveDraftBase(artifact, lasting, task)
-  // Library links to a shared page use its first draft as the entry point. Resolve that ambiguity before showing the page.
-  const [chosen, setChosen] = useState<string>()
-  const initial = base?.artifact.changing[0]
-  const shared =
-    base && initial?.task.id === task.id && initial.draft === artifact?.name
-      ? conflictPages(base.artifact).filter((page) => initial.pages.includes(page))
-      : []
-  const options =
-    base?.artifact.changing.filter((change) =>
-      change.pages.some((page) => shared.includes(page)),
-    ) ?? []
-  const identity = JSON.stringify([task.id, file, shared, options.map((option) => option.task.id)])
-  const resolving =
-    chooseDraft &&
-    ((!state.list.data && state.list.loading) ||
-      (artifact?.draftOn && !lasting.query.data && lasting.query.loading))
-  const choosing = chooseDraft && options.length > 1 && chosen !== identity
+  const { resolving, choice } = useDraftChoice({
+    task,
+    file,
+    artifact,
+    base: base?.artifact,
+    list: state.list,
+    lasting,
+    chooseDraft: props.chooseDraft,
+  })
   const openBase = () => {
     if (base !== null) menus.openInLibrary(base.owner, base.artifact, artifact?.draftOn?.page)
   }
-  const main = (
-    <main className="@container ir-artifact-workspace flex min-h-0 min-w-0 flex-col">
-      {resolving ? (
+  const page = () => (
+    <ArtifactPage
+      section={props.section}
+      manager={pageManager(props)}
+      collection={{
+        artifacts: drafts,
+        load: loadBoard,
+        onOpen: (next) => surface?.onOpen(next.file),
+      }}
+      loadPage={loadBoard}
+      onPageChange={setSelectedPage}
+      title={title}
+      readOnly={state.readOnly}
+      artifact={artifact}
+      html={html.data}
+      error={html.data === null ? (html.error?.message ?? null) : null}
+      {...pageChrome(props, bar)}
+      relation={<DraftRelationBadge line={line} title={title} base={base} onOpenBase={openBase} />}
+      {...markProps(props, title)}
+      onOpenBrowser={(location) =>
+        openArtifactInBrowser(api, state.where, selectedFile, location, (msg) => toast.error(msg))
+      }
+      fullScreen={props.fullScreen}
+      onFullScreen={props.onFullScreen}
+      compact={compact}
+      moreItems={
+        <>
+          {menus.viewerItems}
+          {TaskArtifactMoreItems({
+            artifact,
+            base,
+            deletedBase: line?.state === "deleted",
+            readOnly: state.readOnly,
+            onOpenBase: openBase,
+            onKeep: menus.keep,
+          })}
+        </>
+      }
+    />
+  )
+  const body = () => {
+    if (resolving)
+      return (
         <p role="status" className="p-5 text-muted-foreground">
           Loading draft…
         </p>
-      ) : choosing ? (
-        <section
-          className="mx-auto my-12 grid w-full max-w-2xl gap-3 p-5"
-          aria-label="Choose a draft"
-        >
-          <h2 className="break-all text-lg font-semibold">{shared.join(", ")}</h2>
-          <p className="text-sm text-muted-foreground">
-            {options.length} tasks change the same page. Choose a draft to review.
-          </p>
-          {options.map((option) => (
-            <div
-              key={option.task.id + option.file}
-              className="flex items-center justify-between gap-4 border-t border-line py-3"
-            >
-              <div className="min-w-0 break-words">
-                <strong>{option.task.title}</strong>
-                <p className="text-xs text-muted-foreground">{option.pages.join(", ")}</p>
-              </div>
-              <button
-                type="button"
-                className="q-btn sm shrink-0"
-                aria-label={`Open draft for ${option.task.title}`}
-                onClick={() => {
-                  if (option === initial) setChosen(identity)
-                  else chooseDraft(option.task.id, option.file)
-                }}
-              >
-                Open draft
-              </button>
-            </div>
-          ))}
-          <button type="button" className="q-btn quiet sm justify-self-start" onClick={openBase}>
-            Open in Library
-          </button>
-        </section>
-      ) : (
-        <ArtifactPage
-          section={section}
-          manager={{
-            api,
-            where: state.where,
-            file,
-            readOnly: state.readOnly,
-            onChanged: (next, deleted) => {
-              reload()
-              state.list.reload()
-              if (deleted) back.onClick()
-              else if (next !== file) surface?.onOpen(next)
-            },
-          }}
-          collection={{
-            artifacts: state.list.data?.task ?? [],
-            load: loadBoard,
-            onOpen: (next) => surface?.onOpen(next.file),
-          }}
-          loadPage={loadBoard}
-          onPageChange={setSelectedPage}
-          title={title}
-          readOnly={state.readOnly}
-          artifact={artifact}
-          html={html.data}
-          error={html.error !== null && html.data === null ? html.error.message : null}
-          back={surface ? { ...back, labelled: true } : back}
-          {...(inHeader ? { toolbarHost: bar, inHeader } : {})}
-          relation={
-            <DraftRelationBadge line={line} title={title} base={base} onOpenBase={openBase} />
-          }
-          status={surface ? undefined : status}
-          {...(onMark && !state.readOnly
-            ? { onMark: (mark) => onMark(mark, title), onUnmark: () => closeQuickAsk() }
-            : {})}
-          onOpenBrowser={(location) =>
-            openArtifactInBrowser(api, state.where, selectedFile, location, (msg) =>
-              toast.error(msg),
-            )
-          }
-          rail={surface ? undefined : rail}
-          fullScreen={fullScreen}
-          onFullScreen={onFullScreen}
-          menu={surface ? null : menu}
-          compact={compact}
-          moreItems={
-            <>
-              {menus.viewerItems}
-              {TaskArtifactMoreItems({
-                artifact,
-                base,
-                deletedBase: line?.state === "deleted",
-                readOnly: state.readOnly,
-                onOpenBase: openBase,
-                onKeep: menus.keep,
-              })}
-            </>
-          }
-        />
-      )}
+      )
+    return choice ? <DraftChoice {...choice} onOpenBase={openBase} /> : page()
+  }
+  const main = (
+    <main className="@container ir-artifact-workspace flex min-h-0 min-w-0 flex-col">
+      {body()}
       {menus.node}
     </main>
   )
@@ -480,12 +222,12 @@ export function TaskArtifactView({
         surface={surface}
         task={task}
         planWorkspace={PLAN_TURN_READY && task.stage === "plan"}
-        cost={cost}
+        cost={props.cost}
         compact={compact}
-        menu={menu}
+        menu={props.menu}
         agentStatus={<AgentChip task={task} api={api} onCopy={surface.onCopy} />}
-        rail={rail}
-        topBar={topBar}
+        rail={props.rail}
+        topBar={props.topBar}
         back={back}
         setBar={setBar}
       />

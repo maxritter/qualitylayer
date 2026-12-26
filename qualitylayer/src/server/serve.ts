@@ -5,7 +5,6 @@
 
 import { existsSync } from "node:fs"
 import { release } from "node:os"
-import { join } from "node:path"
 import { restoreUpdatesHint } from "#licence"
 import { artifactAppRoute } from "../core/app-routes.ts"
 import { buildId } from "../core/build-id.ts"
@@ -16,7 +15,7 @@ import { warmDiagnostics } from "../core/feedback/diagnostics.ts"
 import { addressOverride } from "../core/install/address-policy.ts"
 import { ownApp } from "../core/install/where.ts"
 import { admit } from "../core/licensing-client/admission.ts"
-import { installSpawnRecorder, isUnderTempDir, screenOf } from "../core/platform.ts"
+import { installSpawnRecorder, screenOf } from "../core/platform.ts"
 import type { Walkthrough } from "../core/review/walkthrough.ts"
 import { deliverWords, runsWithWords } from "../core/run/session-words.ts"
 import { PORT_ENV } from "../core/server-port.ts"
@@ -53,6 +52,7 @@ import {
   handleAppSubsystemRoutes,
   handleGlobalApiRoute,
 } from "./serve-app-routes.ts"
+import { followConfigWrites } from "./serve-config-follow.ts"
 import { handlePublicRoute, type PublicRouteDeps } from "./serve-public.ts"
 import {
   bindBunServer,
@@ -64,29 +64,16 @@ import {
 } from "./serve-runtime.ts"
 import { serveStaticShell } from "./serve-stream.ts"
 import { handleTasksApiRoute, type TaskRouteDeps } from "./serve-task-writes.ts"
+import { tuningFor } from "./serve-tuning.ts"
 import { type ServerLifecycle, wantedPort } from "./server-port.ts"
 import { loadSessions, Sessions } from "./sessions.ts"
 import type { SetupEvent } from "./setup.ts"
 import { Thumbs } from "./thumbs.ts"
-import { markUsageDirty } from "./usage.ts"
 import { Hub, watchRuntime } from "./watch.ts"
 import { refuseWatcher } from "./watch-gate.ts"
 
 export { SSE_BUFFER_BYTES } from "./serve-stream.ts"
-
-export const TUNING = { streamOnlyNoTimeout: false, dropOnMemoryPressure: false }
-
-export function tuningFor(ctx: Pick<Ctx, "env" | "home">): typeof TUNING {
-  const tuning = { ...TUNING }
-  const asked = ctx.env.get("QUALITYLAYER_TUNING")
-  if (asked === undefined || !isUnderTempDir(ctx.home)) return tuning
-  for (const item of asked.split(",")) {
-    const [name, value] = item.split("=")
-    if (name !== undefined && name in tuning && (value === "0" || value === "1"))
-      tuning[name as keyof typeof TUNING] = value === "1"
-  }
-  return tuning
-}
+export { TUNING, tuningFor } from "./serve-tuning.ts"
 
 export function holdsOpen(method: string, path: string): boolean {
   if (path === "/stream" || path === "/api/setup/events" || path === "/api/agents/sign-in")
@@ -148,36 +135,6 @@ async function openArtifactInBrowser(
     deps.opener.platform,
     deps.opener.run,
   )
-}
-
-/**
- * Settings written outside the App's own save (`qualitylayer settings set`, an agent) take effect
- * as a save does: sessions re-read their idle stop and capabilities, and usage re-reads changed
- * agents. The runtime watcher hears config.json and tells open pages itself.
- */
-function followConfigWrites(
-  ctx: Ctx,
-  hub: Hub,
-  runs: RunAttachments,
-  idleStop: ReturnType<typeof idleDeadline>,
-): () => void {
-  const path = join(ctx.home, "config.json")
-  let agents: string | undefined
-  void readConfig(ctx)
-    .then((config) => {
-      agents ??= JSON.stringify(config.agents)
-    })
-    .catch(() => {})
-  return hub.observe((event) => {
-    if (event.path !== path) return
-    void (async () => {
-      const current = JSON.stringify((await readConfig(ctx)).agents)
-      if (agents !== undefined && current !== agents) markUsageDirty()
-      agents = current
-      await runs.refreshCapabilities()
-      idleStop.start()
-    })().catch(() => {})
-  })
 }
 
 async function runPostRequestEffects(

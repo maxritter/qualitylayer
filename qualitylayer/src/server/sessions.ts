@@ -7,6 +7,7 @@ import { createHash, randomBytes } from "node:crypto"
 import { chmod } from "node:fs/promises"
 import { join } from "node:path"
 import type { Ctx } from "../ctx.ts"
+import { type Pairing, pairingsPath, readPairings, restoredPairings } from "./session-pairings.ts"
 
 /** The session cookie's name before the server's identity is appended. */
 const SESSION_COOKIE_PREFIX = "ql_key"
@@ -27,7 +28,6 @@ const SESSION_MS = REMEMBER_SECONDS * 1000
 /** More pairings than this drop the oldest: a session per `qualitylayer app` call must not pile up. */
 const MAX_SESSIONS = 200
 const MAX_PAIRINGS = 50
-const MAX_CODES = 4
 
 /** The Set-Cookie value that gives a browser its session: kept 30 days when remembered, else until it closes. */
 export const sessionCookie = (id: string, remember: boolean, token: string): string =>
@@ -35,21 +35,14 @@ export const sessionCookie = (id: string, remember: boolean, token: string): str
 
 type SessionKind = "interactive" | "cli"
 type Kept = { hash: string; at: number; lastSeen?: number; kind?: SessionKind; keyPaired?: boolean }
-type Pairing = { code: string; remember: boolean; keyPaired: boolean; server: string }
 export type SessionAuthority = { keyPaired: boolean; expiresAt: number }
 
 const hashOf = (id: string) => createHash("sha256").update(id).digest("hex")
 const sessionsPath = (ctx: Ctx) => join(ctx.home, "cockpit.sessions")
 
-function isValidPairing(entry: Pairing | undefined): entry is Pairing {
-  if (!entry) return false
-  if (typeof entry.remember !== "boolean" || typeof entry.keyPaired !== "boolean") return false
-  return /^[A-Za-z0-9_-]{43}$/.test(entry.code) && /^[a-f0-9]{64}$/.test(entry.server)
-}
-
 export class Sessions {
   private readers = new Map<string, number>()
-  private codes = new Map<string, Pairing>()
+  private codes: Map<string, Pairing>
   private server: string | undefined
   private listeners = new Set<() => void>()
 
@@ -58,16 +51,7 @@ export class Sessions {
     private kept: Kept[] = [],
     pairings: Pairing[] = [],
   ) {
-    for (const entry of pairings.slice(0, MAX_CODES)) {
-      if (!isValidPairing(entry)) continue
-      const duplicate = [...this.codes.values()].some(
-        (held) =>
-          held.server === entry.server &&
-          held.remember === entry.remember &&
-          held.keyPaired === entry.keyPaired,
-      )
-      if (!duplicate) this.codes.set(entry.code, entry)
-    }
+    this.codes = restoredPairings(pairings)
   }
 
   bindServer(token: string): void {
@@ -231,7 +215,7 @@ export class Sessions {
     await this.ctx.fs.mkdir(this.ctx.home)
     await this.ctx.fs.withLock(join(this.ctx.home, "cockpit.pairings.lock"), () =>
       this.ctx.fs.atomicWrite(
-        join(this.ctx.home, "cockpit.pairings"),
+        pairingsPath(this.ctx),
         `${JSON.stringify([...this.codes.values()])}\n`,
         { mode: 0o600 },
       ),
@@ -241,14 +225,7 @@ export class Sessions {
 
 /** The sessions a server left behind, so a restart keeps every paired browser. */
 export async function loadSessions(ctx: Ctx): Promise<Sessions> {
-  let pairings: Pairing[] = []
-  try {
-    const bytes = await ctx.fs.readRegularFile?.(join(ctx.home, "cockpit.pairings"), 4096)
-    const stored = bytes ? JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)) : []
-    if (Array.isArray(stored)) pairings = stored
-  } catch {
-    // A missing pairing file grants no browser access.
-  }
+  const pairings = await readPairings(ctx)
   try {
     const kept = JSON.parse(await ctx.fs.readFile(sessionsPath(ctx))) as Kept[]
     if (Array.isArray(kept)) return new Sessions(ctx, kept, pairings)

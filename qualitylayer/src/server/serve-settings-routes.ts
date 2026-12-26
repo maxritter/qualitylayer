@@ -1,6 +1,6 @@
 import { NATIVE_AGENTS } from "../core/agents/ids.ts"
 import { setAgentEffort, setSubagentModel, subagentModels } from "../core/agents/subagent-model.ts"
-import { readConfig, writeConfig } from "../core/config.ts"
+import { type Config, readConfig, writeConfig } from "../core/config.ts"
 import { applyHerdrSetting } from "../core/install/herdr-panel.ts"
 import { applyPermissionChoice } from "../core/install/permission-choice.ts"
 import { readPersonal, saveInstructions } from "../core/instructions.ts"
@@ -9,6 +9,33 @@ import { type Ctx, err, ok } from "../ctx.ts"
 import * as api from "./api.ts"
 import { type GuardConfig, sessionAuthority } from "./guard.ts"
 import { body, json } from "./http-result.ts"
+
+/** Writes a changed permission choice into the agents' own settings; a failure undoes the choice. */
+async function followPermissionChoice(
+  ctx: Ctx,
+  patch: Record<string, unknown>,
+  before: Config,
+  saved: Config,
+) {
+  const changed = NATIVE_AGENTS.filter(
+    (agent) =>
+      (before.agents[agent].permMode === "own") !== (saved.agents[agent].permMode === "own"),
+  )
+  const applied = await applyPermissionChoice(ctx, "perm" in patch ? undefined : changed).catch(
+    (cause) =>
+      err({ code: "bad_args", message: cause instanceof Error ? cause.message : String(cause) }),
+  )
+  // The agents' own settings did not follow: the choice goes back too, and the person reads why.
+  if (!applied.ok) {
+    await writeConfig(ctx, {
+      ...("perm" in patch ? { perm: before.perm, permChosen: before.permChosen } : {}),
+      agents: Object.fromEntries(
+        changed.map((agent) => [agent, { permMode: before.agents[agent].permMode }]),
+      ),
+    })
+  }
+  return applied
+}
 
 async function handleConfigRoute(
   ctx: Ctx,
@@ -29,24 +56,8 @@ async function handleConfigRoute(
   // to the next update, and the saved value stands.
   if (saved.ok && "herdr" in patch) await applyHerdrSetting(ctx).catch(() => null)
   if (saved.ok && before !== null) {
-    const changed = NATIVE_AGENTS.filter(
-      (agent) =>
-        (before.agents[agent].permMode === "own") !== (saved.data.agents[agent].permMode === "own"),
-    )
-    const applied = await applyPermissionChoice(ctx, "perm" in patch ? undefined : changed).catch(
-      (cause) =>
-        err({ code: "bad_args", message: cause instanceof Error ? cause.message : String(cause) }),
-    )
-    // The agents' own settings did not follow: the choice goes back too, and the person reads why.
-    if (!applied.ok) {
-      await writeConfig(ctx, {
-        ...("perm" in patch ? { perm: before.perm, permChosen: before.permChosen } : {}),
-        agents: Object.fromEntries(
-          changed.map((agent) => [agent, { permMode: before.agents[agent].permMode }]),
-        ),
-      })
-      return json(applied)
-    }
+    const applied = await followPermissionChoice(ctx, patch, before, saved.data)
+    if (!applied.ok) return json(applied)
   }
   return json(saved.ok ? ok({ config: saved.data }) : saved)
 }

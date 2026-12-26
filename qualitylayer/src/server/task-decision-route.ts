@@ -98,6 +98,15 @@ async function publish(ctx: Ctx, task: Task, request: Request): Promise<Response
   const step = publishStepOf(input.step)
   if (step === null)
     return json(err({ code: "bad_args", message: "expected { step: commit | push | create }" }))
+  return takePublishStep(ctx, task, step, input)
+}
+
+async function takePublishStep(
+  ctx: Ctx,
+  task: Task,
+  step: NonNullable<ReturnType<typeof publishStepOf>>,
+  input: Record<string, unknown>,
+): Promise<Response> {
   try {
     const result = await publishStep(ctx, task, step, input)
     return json(result.ok ? ok({ result: result.data }) : result)

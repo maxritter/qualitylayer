@@ -5,13 +5,11 @@ import {
   BlocksIcon,
   BotIcon,
   CopyIcon,
-  EyeIcon,
   LockIcon,
-  MoonIcon,
-  SunIcon,
+  type LucideIcon,
   WorkflowIcon,
 } from "lucide-react"
-import { type ReactElement, useEffect, useState } from "react"
+import { type ReactElement, useState } from "react"
 import type {
   ComponentBrowserApi,
   ComponentDescriptor,
@@ -20,7 +18,7 @@ import type {
   FactorySpec,
 } from "../../factory-contracts.ts"
 import { Button } from "../components/ui/button.tsx"
-import { renderPreview } from "../components-protocol/index.ts"
+import { FactoryComponentView, type PreviewTheme } from "./FactoryComponentView.tsx"
 import { stageIdForFile } from "./factory-helpers.ts"
 import { definitionFileIcon } from "./factory-icons.ts"
 
@@ -41,296 +39,245 @@ export type FactoryDefinitionTabProps = {
   onAsk: () => void
 }
 
-export function FactoryDefinitionTab({
-  scope,
+const directoryOf = (spec: FactorySpec): string =>
+  spec.builtIn ? spec.id : (spec.relDir ?? spec.name)
+
+function TreeItem({
+  Icon,
+  label,
+  title,
+  current,
+  onOpen,
+}: {
+  Icon: LucideIcon
+  label: string
+  title: string
+  current: boolean
+  onOpen: () => void
+}) {
+  return (
+    <button
+      type="button"
+      className="fac-def-item"
+      aria-current={current ? "true" : undefined}
+      onClick={onOpen}
+    >
+      <Icon size={13} aria-hidden="true" />
+      <span title={title}>{label}</span>
+    </button>
+  )
+}
+
+function EmptyGroup({ children }: { children: string }) {
+  return (
+    <span className="fac-note" style={{ padding: "4px 8px" }}>
+      {children}
+    </span>
+  )
+}
+
+type FileTreeProps = Pick<
+  FactoryDefinitionTabProps,
+  "spec" | "files" | "selectedFile" | "components" | "onSelectFile" | "onNewComponent"
+> & {
+  /** The component picked instead of a file. */
+  selectedCompRef: string | null
+  onSelectComponent: (ref: string) => void
+}
+
+function FileTree({
   spec,
   files,
   selectedFile,
+  components,
+  selectedCompRef,
+  onSelectFile,
+  onSelectComponent,
+  onNewComponent,
+}: FileTreeProps) {
+  const localComponents = components.filter((c) => c.origin === "local")
+  return (
+    <nav className="fac-def-tree" aria-label="Factory and component files">
+      <div className="fac-def-group">{directoryOf(spec)}/</div>
+      {files.length === 0 ? <EmptyGroup>No files loaded.</EmptyGroup> : null}
+      {files.map((relPath) => (
+        <TreeItem
+          key={relPath}
+          Icon={definitionFileIcon(relPath)}
+          label={relPath}
+          title={relPath}
+          current={selectedCompRef === null && selectedFile === relPath}
+          onOpen={() => onSelectFile(relPath)}
+        />
+      ))}
+
+      <div className="fac-def-group" style={{ marginTop: 14 }}>
+        .qualitylayer/components/
+      </div>
+      {localComponents.length === 0 ? <EmptyGroup>None yet.</EmptyGroup> : null}
+      {localComponents.map((comp) => (
+        <TreeItem
+          key={comp.ref}
+          Icon={BlocksIcon}
+          label={comp.name}
+          title={comp.ref}
+          current={selectedCompRef === comp.ref}
+          onOpen={() => onSelectComponent(comp.ref)}
+        />
+      ))}
+
+      <div
+        style={{
+          marginTop: "auto",
+          padding: "10px 6px 4px",
+          borderTop: "1px solid var(--ql-line)",
+          display: "grid",
+          gap: 6,
+        }}
+      >
+        <span className="fac-note" style={{ fontSize: 11.5 }}>
+          Built-in <code>ql/*</code> blocks come from open-source <code>factory/</code>.
+        </span>
+        <Button size="xs" variant="outline" onClick={onNewComponent}>
+          <BlocksIcon size={12} aria-hidden="true" />
+          <span>New component</span>
+        </Button>
+      </div>
+    </nav>
+  )
+}
+
+function EjectButton({ onEject }: { onEject: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false)
+  return (
+    <Button
+      size="xs"
+      variant="outline"
+      disabled={busy}
+      onClick={async () => {
+        setBusy(true)
+        try {
+          await onEject()
+        } finally {
+          setBusy(false)
+        }
+      }}
+    >
+      <CopyIcon size={12} aria-hidden="true" />
+      <span>{busy ? "Ejecting…" : "Eject"}</span>
+    </Button>
+  )
+}
+
+type FileViewProps = Pick<
+  FactoryDefinitionTabProps,
+  | "spec"
+  | "selectedFile"
+  | "fileContent"
+  | "fileLoading"
+  | "onRevealInBlueprint"
+  | "onCopyOrEject"
+  | "onAsk"
+>
+
+function FileView({
+  spec,
+  selectedFile,
   fileContent,
   fileLoading,
+  onRevealInBlueprint,
+  onCopyOrEject,
+  onAsk,
+}: FileViewProps) {
+  const revealTarget = stageIdForFile(spec, selectedFile)
+  return (
+    <>
+      <div className="fac-yaml-bar">
+        <code>
+          {directoryOf(spec)}/{selectedFile}
+        </code>
+        {spec.builtIn ? (
+          <span className="fac-src-chip">
+            <LockIcon size={11} aria-hidden="true" />
+            <span>Read-only</span>
+          </span>
+        ) : null}
+        <div className="fac-card-end">
+          {revealTarget ? (
+            <Button size="xs" variant="ghost" onClick={() => onRevealInBlueprint(revealTarget)}>
+              <WorkflowIcon size={13} aria-hidden="true" />
+              <span>Reveal in Blueprint</span>
+            </Button>
+          ) : null}
+          {spec.extendsRef && !spec.builtIn ? (
+            <EjectButton onEject={() => onCopyOrEject("eject")} />
+          ) : null}
+          <Button size="xs" variant="outline" onClick={onAsk}>
+            <BotIcon size={12} aria-hidden="true" />
+            <span>{spec.builtIn ? "Adapt with agent" : "Refine with agent"}</span>
+          </Button>
+        </div>
+      </div>
+
+      {fileLoading ? (
+        <div className="fac-empty">Loading {selectedFile}…</div>
+      ) : (
+        // A read-only text field is natively focusable, so keyboard users scroll and select the file.
+        <textarea
+          className="fac-def-code"
+          aria-label={selectedFile}
+          tabIndex={0}
+          readOnly
+          spellCheck={false}
+          value={fileContent || "(empty file)"}
+        />
+      )}
+    </>
+  )
+}
+
+export function FactoryDefinitionTab({
+  scope,
   components,
   componentsApi,
   renderComponent,
   onSelectFile,
-  onRevealInBlueprint,
-  onCopyOrEject,
   onNewComponent,
-  onAsk,
+  ...file
 }: FactoryDefinitionTabProps): ReactElement {
   const [selectedCompRef, setSelectedCompRef] = useState<string | null>(null)
-  const [previewTheme, setPreviewTheme] = useState<"light" | "dark">("light")
-  const [previewSection, setPreviewSection] = useState<ComponentSectionView | null>(null)
-  const [previewError, setPreviewError] = useState<string | null>(null)
-  const [previewLoading, setPreviewLoading] = useState(false)
-  const [actionBusy, setActionBusy] = useState(false)
-  const [themeOverridden, setThemeOverridden] = useState(false)
-
-  const directory = spec.builtIn ? spec.id : (spec.relDir ?? spec.name)
-  const localComponents = components.filter((c) => c.origin === "local")
-  const revealTarget = stageIdForFile(spec, selectedFile)
+  const [previewTheme, setPreviewTheme] = useState<PreviewTheme>({ shown: "light", picked: false })
   const selectedComponent = selectedCompRef
     ? (components.find((c) => c.ref === selectedCompRef) ?? null)
     : null
 
-  useEffect(() => {
-    let active = true
-    if (!selectedComponent?.render) {
-      setPreviewSection(null)
-      setPreviewError(null)
-      setPreviewLoading(false)
-      return
-    }
-    setPreviewLoading(true)
-    setPreviewError(null)
-    componentsApi
-      .get(scope, selectedComponent.ref)
-      .then((info) => componentsApi.preview(scope, selectedComponent.ref, info.example ?? {}))
-      .then((view) => {
-        if (!active) return
-        setPreviewSection(view)
-        setPreviewLoading(false)
-      })
-      .catch((err) => {
-        if (!active) return
-        setPreviewError(err instanceof Error ? err.message : "Could not load example preview.")
-        setPreviewLoading(false)
-      })
-    return () => {
-      active = false
-    }
-  }, [componentsApi, scope, selectedComponent])
-
-  const renderedPreview = previewSection
-    ? themeOverridden
-      ? (renderPreview(previewSection, { theme: previewTheme }) ??
-        renderComponent?.(previewSection))
-      : (renderComponent?.(previewSection) ??
-        renderPreview(previewSection, { theme: previewTheme }))
-    : null
-
   return (
     <div className="fac-def-explorer" data-testid="factory-definition-tab">
-      <nav className="fac-def-tree" aria-label="Factory and component files">
-        <div className="fac-def-group">{directory}/</div>
-        {files.length === 0 ? (
-          <span className="fac-note" style={{ padding: "4px 8px" }}>
-            No files loaded.
-          </span>
-        ) : (
-          files.map((relPath) => {
-            const Icon = definitionFileIcon(relPath)
-            const active = selectedCompRef === null && selectedFile === relPath
-            return (
-              <button
-                key={relPath}
-                type="button"
-                className="fac-def-item"
-                aria-current={active ? "true" : undefined}
-                onClick={() => {
-                  setSelectedCompRef(null)
-                  onSelectFile(relPath)
-                }}
-              >
-                <Icon size={13} aria-hidden="true" />
-                <span title={relPath}>{relPath}</span>
-              </button>
-            )
-          })
-        )}
-
-        <div className="fac-def-group" style={{ marginTop: 14 }}>
-          .qualitylayer/components/
-        </div>
-        {localComponents.length === 0 ? (
-          <span className="fac-note" style={{ padding: "4px 8px" }}>
-            None yet.
-          </span>
-        ) : (
-          localComponents.map((comp) => (
-            <button
-              key={comp.ref}
-              type="button"
-              className="fac-def-item"
-              aria-current={selectedCompRef === comp.ref ? "true" : undefined}
-              onClick={() => setSelectedCompRef(comp.ref)}
-            >
-              <BlocksIcon size={13} aria-hidden="true" />
-              <span title={comp.ref}>{comp.name}</span>
-            </button>
-          ))
-        )}
-
-        <div
-          style={{
-            marginTop: "auto",
-            padding: "10px 6px 4px",
-            borderTop: "1px solid var(--ql-line)",
-            display: "grid",
-            gap: 6,
-          }}
-        >
-          <span className="fac-note" style={{ fontSize: 11.5 }}>
-            Built-in <code>ql/*</code> blocks come from open-source <code>factory/</code>.
-          </span>
-          <Button size="xs" variant="outline" onClick={onNewComponent}>
-            <BlocksIcon size={12} aria-hidden="true" />
-            <span>New component</span>
-          </Button>
-        </div>
-      </nav>
-
+      <FileTree
+        spec={file.spec}
+        files={file.files}
+        selectedFile={file.selectedFile}
+        components={components}
+        selectedCompRef={selectedCompRef}
+        onSelectFile={(relPath) => {
+          setSelectedCompRef(null)
+          onSelectFile(relPath)
+        }}
+        onSelectComponent={setSelectedCompRef}
+        onNewComponent={onNewComponent}
+      />
       <div className="fac-def-main">
         {selectedComponent ? (
-          <>
-            <div className="fac-yaml-bar">
-              <BlocksIcon size={14} aria-hidden="true" />
-              <code>{selectedComponent.ref}</code>
-              <span className="fac-src-chip">{selectedComponent.kind}</span>
-              <span className="fac-src-chip" data-tone={selectedComponent.valid ? "ok" : "danger"}>
-                {selectedComponent.valid ? "Valid" : "Invalid"}
-              </span>
-              <div className="fac-card-end">
-                <fieldset className="fac-mode-pill" aria-label="Component preview theme">
-                  <button
-                    type="button"
-                    className="fac-mode-btn"
-                    aria-pressed={previewTheme === "light"}
-                    onClick={() => {
-                      setThemeOverridden(true)
-                      setPreviewTheme("light")
-                    }}
-                  >
-                    <SunIcon size={12} aria-hidden="true" />
-                    <span>Light</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="fac-mode-btn"
-                    aria-pressed={previewTheme === "dark"}
-                    onClick={() => {
-                      setThemeOverridden(true)
-                      setPreviewTheme("dark")
-                    }}
-                  >
-                    <MoonIcon size={12} aria-hidden="true" />
-                    <span>Dark</span>
-                  </button>
-                </fieldset>
-              </div>
-            </div>
-
-            <div className="fac-pane" style={{ gap: 10 }}>
-              <h2 style={{ margin: 0, fontSize: 15 }}>{selectedComponent.title}</h2>
-              {selectedComponent.description ? (
-                <p className="fac-pane-lead">{selectedComponent.description}</p>
-              ) : null}
-              <dl className="fac-kv">
-                <dt>Origin</dt>
-                <dd>{selectedComponent.origin}</dd>
-                <dt>Trust</dt>
-                <dd>{selectedComponent.trust}</dd>
-                <dt>License</dt>
-                <dd>{selectedComponent.license}</dd>
-                <dt>Digest</dt>
-                <dd>
-                  <code>{selectedComponent.digest.slice(0, 12)}</code>
-                </dd>
-              </dl>
-            </div>
-
-            {selectedComponent.render ? (
-              <div className="fac-preview-box" data-testid="component-example-preview">
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 6,
-                    marginBottom: 8,
-                    fontSize: 12.5,
-                    fontWeight: 600,
-                  }}
-                >
-                  <EyeIcon size={14} aria-hidden="true" />
-                  <span>Example data preview ({previewTheme})</span>
-                </div>
-                {previewError ? <div className="fac-error">{previewError}</div> : null}
-                {previewLoading ? <p className="fac-note">Rendering example.json…</p> : null}
-                <div className="fac-preview-surface" data-theme={previewTheme}>
-                  {renderedPreview ? (
-                    renderedPreview
-                  ) : previewSection ? (
-                    <pre className="fac-diff-pre">
-                      {previewSection.fallbackMarkdown || "(empty preview)"}
-                    </pre>
-                  ) : (
-                    <p className="fac-note">No example preview available.</p>
-                  )}
-                </div>
-              </div>
-            ) : null}
-          </>
+          <FactoryComponentView
+            component={selectedComponent}
+            scope={scope}
+            componentsApi={componentsApi}
+            renderComponent={renderComponent}
+            theme={previewTheme}
+            onTheme={setPreviewTheme}
+          />
         ) : (
-          <>
-            <div className="fac-yaml-bar">
-              <code>
-                {directory}/{selectedFile}
-              </code>
-              {spec.builtIn ? (
-                <span className="fac-src-chip">
-                  <LockIcon size={11} aria-hidden="true" />
-                  <span>Read-only</span>
-                </span>
-              ) : null}
-              <div className="fac-card-end">
-                {revealTarget ? (
-                  <Button
-                    size="xs"
-                    variant="ghost"
-                    onClick={() => onRevealInBlueprint(revealTarget)}
-                  >
-                    <WorkflowIcon size={13} aria-hidden="true" />
-                    <span>Reveal in Blueprint</span>
-                  </Button>
-                ) : null}
-                {spec.extendsRef && !spec.builtIn ? (
-                  <Button
-                    size="xs"
-                    variant="outline"
-                    disabled={actionBusy}
-                    onClick={async () => {
-                      setActionBusy(true)
-                      try {
-                        await onCopyOrEject("eject")
-                      } finally {
-                        setActionBusy(false)
-                      }
-                    }}
-                  >
-                    <CopyIcon size={12} aria-hidden="true" />
-                    <span>{actionBusy ? "Ejecting…" : "Eject"}</span>
-                  </Button>
-                ) : null}
-                <Button size="xs" variant="outline" onClick={onAsk}>
-                  <BotIcon size={12} aria-hidden="true" />
-                  <span>{spec.builtIn ? "Adapt with agent" : "Refine with agent"}</span>
-                </Button>
-              </div>
-            </div>
-
-            {fileLoading ? (
-              <div className="fac-empty">Loading {selectedFile}…</div>
-            ) : (
-              // A read-only text field is natively focusable, so keyboard users scroll and select the file.
-              <textarea
-                className="fac-def-code"
-                aria-label={selectedFile}
-                tabIndex={0}
-                readOnly
-                spellCheck={false}
-                value={fileContent || "(empty file)"}
-              />
-            )}
-          </>
+          <FileView {...file} />
         )}
       </div>
     </div>

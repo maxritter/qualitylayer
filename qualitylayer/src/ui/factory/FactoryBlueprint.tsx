@@ -1,43 +1,17 @@
 // Blueprint Visual B canvas + floating [Visual | Split | YAML] mode pill.
 // Split replaces Inspector and syncs selected stage node ↔ YAML line spans bidirectionally.
+import { Columns2Icon, FileCode2Icon, WorkflowIcon } from "lucide-react"
+import type { ReactElement } from "react"
+import type { FactorySpec } from "../../factory-contracts.ts"
+import { BlueprintGraph } from "./blueprint/BlueprintGraph.tsx"
+import { BlueprintYaml } from "./blueprint/BlueprintYaml.tsx"
 import {
-  AlertTriangleIcon,
-  BotIcon,
-  CheckCircle2Icon,
-  Columns2Icon,
-  FileCode2Icon,
-  LaptopIcon,
-  MinusIcon,
-  PencilIcon,
-  PlusIcon,
-  RefreshCwIcon,
-  SaveIcon,
-  SquareTerminalIcon,
-  WorkflowIcon,
-} from "lucide-react"
-import { type ReactElement, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
-import type {
-  FactoryDiagnostic,
-  FactoryEdgeDef,
-  FactorySpec,
-  FactoryStageDef,
-} from "../../factory-contracts.ts"
-import { Button } from "../components/ui/button.tsx"
-import { approvalSkipped } from "../new-task-factory.ts"
-import type { DrawnStage, StageMark } from "./draft-marks.ts"
-import {
-  computeLineDiff,
-  edgePillLabel,
-  findStageAtLine,
-  findStageLineRange,
-  humanGateLabel,
-  plural,
-  stageActiveTriggers,
-  stageBlockSummary,
-} from "./factory-helpers.ts"
-import { iconByName, surfaceIcon, surfaceTone, triggerIcon } from "./factory-icons.ts"
-import { runsWithoutAgent, stageLine, stageRunner } from "./factory-words.ts"
-import { countWaiting, type ShownRun, shownTone, shownWord } from "./run-status.ts"
+  useYamlCheck,
+  type YamlSaveResult,
+  type YamlValidation,
+} from "./blueprint/use-yaml-check.ts"
+import { type DrawnStage, stagesInOrder } from "./draft-marks.ts"
+import type { ShownRun } from "./run-status.ts"
 
 export type BlueprintMode = "visual" | "split" | "yaml"
 
@@ -56,14 +30,8 @@ export type FactoryBlueprintProps = {
   yamlLoading: boolean
   yamlReadOnly: boolean
   onYamlChange: (next: string) => void
-  onYamlValidate: () => Promise<{ valid: boolean; diagnostics: readonly FactoryDiagnostic[] }>
-  onYamlSave: () => Promise<
-    | { saved: true }
-    | {
-        conflict: true
-        conflicts: ReadonlyArray<{ relPath: string; diskDigest: string; diskContent: string }>
-      }
-  >
+  onYamlValidate: () => Promise<YamlValidation>
+  onYamlSave: () => Promise<YamlSaveResult>
   onYamlReload: () => Promise<void>
   /** The editor holds an unsaved draft of this factory. */
   yamlDirty?: boolean
@@ -72,862 +40,81 @@ export type FactoryBlueprintProps = {
   onOpenDefinitionFile: (relPath: string) => void
 }
 
-type Box = { x: number; y: number; w: number; h: number }
-type EdgeSvg = {
-  id: string
-  d: string
-  arrow: string
-  kind: "spine" | "loop" | "branch" | "dash"
-  active: boolean
-  pill?: { x: number; y: number; text: string; kind: "spine" | "loop" | "gate"; stageId: string }
-}
-
-function collectRunsByStage(
-  spec: FactorySpec,
-  runs: readonly ShownRun[],
-): { byStage: Map<string, ShownRun[]>; doneCount: number } {
-  const byStage = new Map<string, ShownRun[]>()
-  let doneCount = 0
-  for (const run of runs) {
-    if (run.status === "completed" || run.shown === "completed") {
-      doneCount += 1
-      continue
-    }
-    const target = run.executingStageId ?? spec.blueprint.stageOrder[0]
-    if (!target) continue
-    const list = byStage.get(target) ?? []
-    list.push(run)
-    byStage.set(target, list)
-  }
-  return { byStage, doneCount }
-}
-
-/** Who runs a stage: an agent in a role, or QualityLayer's own commands. */
-function StageRunner({ stage }: { stage: FactoryStageDef }) {
-  const Icon = runsWithoutAgent(stage) ? SquareTerminalIcon : BotIcon
-  return (
-    <span className="fac-bp-who">
-      <Icon size={13} aria-hidden="true" />
-      {stageRunner(stage)}
-    </span>
-  )
-}
-
-function StageLine({ stage }: { stage: FactoryStageDef }) {
-  const line = stageLine(stage)
-  return line ? (
-    <span className="fac-bp-line" title={line}>
-      {line}
-    </span>
-  ) : null
-}
-
-const MARKS = {
-  new: { words: "New", Icon: PlusIcon },
-  changed: { words: "Changed", Icon: PencilIcon },
-  removed: { words: "Removed", Icon: MinusIcon },
-} as const
-
-/** What a draft does to this stage. */
-function Mark({ mark }: { mark: StageMark }) {
-  const { words, Icon } = MARKS[mark]
-  return (
-    <span className="fac-bp-mark" data-mark={mark}>
-      <Icon size={12} aria-hidden="true" />
-      {words}
-    </span>
-  )
-}
-
-/** Where a stage stood that the draft takes out. */
-function RemovedStage({ stage }: { stage: FactoryStageDef }) {
-  const Icon = iconByName(stage.icon, surfaceIcon(stage.surface))
-  return (
-    <li>
-      <div className="fac-bp-node" data-mark="removed" data-quiet="true">
-        <div className="fac-bp-top">
-          <span className="fac-bp-ic">
-            <Icon size={15} aria-hidden="true" />
-          </span>
-          <span className="fac-bp-name">{stage.displayName}</span>
-          <Mark mark="removed" />
-        </div>
-      </div>
-    </li>
-  )
-}
-
-function gateSummariesFor(spec: FactorySpec, stage: FactoryStageDef): string[] {
-  const labels: string[] = []
-  for (const gateId of stage.gateOrder) {
-    const gate = stage.gates[gateId]
-    if (!gate || approvalSkipped(spec, gate)) continue
-    labels.push(humanGateLabel(gateId, gate.final))
-  }
-  return labels
-}
-
-function stageRunChipLabel(runs: readonly ShownRun[]): string {
-  const [only] = runs
-  if (only && runs.length === 1) return shownWord(only)
-  const waiting = countWaiting(runs)
-  if (waiting > 0) return `${waiting} ${waiting === 1 ? "needs" : "need"} you`
-  return plural(runs.length, "run")
-}
-
-function edgeMatchesStage(edge: FactoryEdgeDef, stageId: string): boolean {
-  return edge.stage === stageId
-}
-
-const LEGEND = [
-  ["you", "needs you"],
-  ["work", "building"],
-  ["check", "checking"],
-  ["todo", "no agent"],
-  ["done", "done"],
-  ["stop", "blocked"],
+const MODES = [
+  ["visual", "Visual", WorkflowIcon],
+  ["split", "Split", Columns2Icon],
+  ["yaml", "YAML", FileCode2Icon],
 ] as const
 
-/** What the dots on the stages mean, once there are runs to mark. */
-function RunLegend({ runs }: { runs: readonly ShownRun[] }) {
-  if (runs.length === 0) return null
+function ModePill({ mode, onModeChange }: Pick<FactoryBlueprintProps, "mode" | "onModeChange">) {
   return (
-    <ul className="fac-bp-legend" aria-label="Run status legend">
-      {LEGEND.map(([tone, words]) => (
-        <li key={tone}>
-          <span className="fac-bp-run" data-tone={tone} />
-          {words}
-        </li>
-      ))}
-    </ul>
-  )
-}
-
-export function FactoryBlueprint({
-  spec,
-  stages,
-  runs,
-  mode,
-  onModeChange,
-  selectedStageId,
-  onSelectStage,
-  highlightedStageId,
-  yamlContent,
-  yamlDigest,
-  yamlLoading,
-  yamlReadOnly,
-  onYamlChange,
-  onYamlValidate,
-  onYamlSave,
-  onYamlReload,
-  yamlDirty = false,
-  onYamlDiscard,
-  onOpenAutomations,
-  onOpenDefinitionFile,
-}: FactoryBlueprintProps): ReactElement {
-  const bpRef = useRef<HTMLDivElement | null>(null)
-  const textareaRef = useRef<HTMLTextAreaElement | null>(null)
-  const editorRef = useRef<HTMLDivElement | null>(null)
-  const gutterRef = useRef<HTMLDivElement | null>(null)
-  // The text the last validation checked; a result never outlives an edit (P0-07, P1-21).
-  const [checkedText, setCheckedText] = useState<string | null>(null)
-  const [edges, setEdges] = useState<EdgeSvg[]>([])
-  const [svgSize, setSvgSize] = useState<{ w: number; h: number }>({ w: 0, h: 0 })
-  const [saving, setSaving] = useState(false)
-  const [validating, setValidating] = useState(false)
-  const [diagnostics, setDiagnostics] = useState<readonly FactoryDiagnostic[]>([])
-  const [saveMessage, setSaveMessage] = useState<string | null>(null)
-  const [conflicts, setConflicts] = useState<ReadonlyArray<{
-    relPath: string
-    diskDigest: string
-    diskContent: string
-  }> | null>(null)
-
-  const stageIds = spec.blueprint.stageOrder
-  const drawn: readonly DrawnStage[] =
-    stages ??
-    stageIds.flatMap((id) => {
-      const stage = spec.blueprint.stages[id]
-      return stage ? [{ id, stage }] : []
-    })
-  const triggers = stageActiveTriggers(spec)
-  const { byStage, doneCount } = collectRunsByStage(spec, runs)
-  const activeRange = selectedStageId
-    ? findStageLineRange(yamlContent, selectedStageId, spec)
-    : null
-
-  const measureEdges = useCallback(() => {
-    const bp = bpRef.current
-    if (!bp) return
-    const base = bp.getBoundingClientRect()
-    if (base.width === 0 || base.height === 0) return
-
-    const box = (id: string): Box | null => {
-      const el = bp.querySelector(`[data-bp-node="${id}"]`)
-      if (!el) return null
-      const r = el.getBoundingClientRect()
-      return { x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height }
-    }
-
-    const built: EdgeSvg[] = []
-    const seq = ["__start__", ...stageIds, "__end__"]
-
-    // Trigger capsule -> Start dashed arrow.
-    const trigBox = box("__trig__")
-    const startBox = box("__start__")
-    if (trigBox && startBox) {
-      const ty = trigBox.y + trigBox.h / 2
-      built.push({
-        id: "trig-start",
-        d: `M${trigBox.x + trigBox.w} ${ty} H${startBox.x - 6}`,
-        arrow: `M${startBox.x - 8} ${ty - 4} L${startBox.x - 1} ${ty} L${startBox.x - 8} ${ty + 4} Z`,
-        kind: "dash",
-        active: false,
-      })
-    }
-
-    // Main vertical spine.
-    for (let i = 0; i < seq.length - 1; i++) {
-      const fromId = seq[i]
-      const toId = seq[i + 1]
-      if (!fromId || !toId) continue
-      const a = box(fromId)
-      const b = box(toId)
-      if (!a || !b) continue
-      const x = a.x + a.w / 2
-      const active =
-        selectedStageId !== null && (fromId === selectedStageId || toId === selectedStageId)
-      const fromStage = spec.blueprint.stages[fromId]
-      const fwdEdge = fromStage?.to.find((e) => edgeMatchesStage(e, toId))
-      // A stage whose approvals are all on Skip goes on by itself.
-      const gates = Object.values(fromStage?.gates ?? {})
-      const goesOn =
-        fwdEdge?.fact === "gate.approved" &&
-        gates.length > 0 &&
-        gates.every((gate) => approvalSkipped(spec, gate))
-      const label = fwdEdge && !goesOn ? edgePillLabel(fwdEdge) : ""
-      built.push({
-        id: `spine-${fromId}-${toId}`,
-        d: `M${x} ${a.y + a.h} V${b.y - 6}`,
-        arrow: `M${x - 4} ${b.y - 8} L${x} ${b.y - 1} L${x + 4} ${b.y - 8} Z`,
-        kind: "spine",
-        active,
-        ...(label
-          ? {
-              pill: {
-                x,
-                y: Math.round((a.y + a.h + b.y) / 2),
-                text: label,
-                kind: fwdEdge?.fact === "gate.approved" ? "gate" : "spine",
-                stageId: fromId === "__start__" ? toId : fromId,
-              },
-            }
-          : {}),
-      })
-    }
-
-    // Left-side amber dashed loop-back edges and right-side branch skips.
-    let leftLane = 0
-    let rightLane = 0
-    for (const sId of stageIds) {
-      const stage = spec.blueprint.stages[sId]
-      if (!stage) continue
-      const si = seq.indexOf(sId)
-      for (const edge of stage.to) {
-        const ti = seq.indexOf(edge.stage)
-        if (ti < 0) continue
-        const a = box(sId)
-        const b = box(edge.stage)
-        if (!a || !b) continue
-        const label = edgePillLabel(edge)
-        const active =
-          selectedStageId !== null && (sId === selectedStageId || edge.stage === selectedStageId)
-
-        if (ti <= si) {
-          const isSelf = ti === si
-          const r = 10
-          const gx = isSelf ? a.x - 28 : Math.max(154, a.x - 36 - leftLane * 24)
-          const ay = isSelf ? a.y + a.h - 14 : a.y + a.h / 2
-          const by = isSelf ? a.y + 16 : b.y + b.h / 2 + leftLane * 8
-          built.push({
-            id: `loop-${sId}-${edge.stage}-${leftLane}`,
-            d: `M${a.x} ${ay} H${gx + r} Q${gx} ${ay} ${gx} ${ay - r} V${by + r} Q${gx} ${by} ${gx + r} ${by} H${b.x - 6}`,
-            arrow: `M${b.x - 8} ${by - 4} L${b.x - 1} ${by} L${b.x - 8} ${by + 4} Z`,
-            kind: "loop",
-            active,
-            ...(label
-              ? {
-                  pill: {
-                    x: Math.max(158, gx - 8),
-                    y: isSelf ? Math.round((ay + by) / 2) : Math.round(ay - 14),
-                    text: label,
-                    kind: "loop",
-                    stageId: sId,
-                  },
-                }
-              : {}),
-          })
-          if (!isSelf) leftLane += 1
-        } else if (ti > si + 1) {
-          const r = 10
-          const rx = a.x + a.w + 46 + rightLane * 44
-          const ay = a.y + a.h / 2
-          const by = b.y + b.h / 2
-          built.push({
-            id: `branch-${sId}-${edge.stage}-${rightLane}`,
-            d: `M${a.x + a.w} ${ay} H${rx - r} Q${rx} ${ay} ${rx} ${ay + r} V${by - r} Q${rx} ${by} ${rx - r} ${by} H${b.x + b.w + 6}`,
-            arrow: `M${b.x + b.w + 8} ${by - 4} L${b.x + b.w + 1} ${by} L${b.x + b.w + 8} ${by + 4} Z`,
-            kind: "branch",
-            active,
-            ...(label
-              ? {
-                  pill: {
-                    x: rx,
-                    y: Math.round((ay + by) / 2),
-                    text: label,
-                    kind: "spine",
-                    stageId: sId,
-                  },
-                }
-              : {}),
-          })
-          rightLane += 1
-        }
-      }
-    }
-
-    setSvgSize({ w: Math.ceil(base.width), h: Math.ceil(base.height) })
-    setEdges(built)
-  }, [selectedStageId, spec, stageIds])
-
-  useLayoutEffect(() => {
-    if (mode === "yaml") return
-    measureEdges()
-  }, [measureEdges, mode])
-
-  useEffect(() => {
-    if (mode === "yaml") return
-    const handle = () => measureEdges()
-    window.addEventListener("resize", handle)
-    const bp = bpRef.current
-    const ro = bp && typeof ResizeObserver !== "undefined" ? new ResizeObserver(handle) : null
-    if (bp && ro) ro.observe(bp)
-    return () => {
-      window.removeEventListener("resize", handle)
-      ro?.disconnect()
-    }
-  }, [measureEdges, mode])
-
-  // Selecting a stage scrolls the editor viewport (gutter and text together) to its YAML (P1-20).
-  const rangeStart = activeRange?.startLine ?? null
-  useEffect(() => {
-    if (mode === "visual" || !selectedStageId || rangeStart === null) return
-    const editor = editorRef.current
-    const gutter = gutterRef.current
-    if (!editor || !gutter) return
-    const target = gutter.children[Math.max(0, rangeStart - 3)] as HTMLElement | undefined
-    const top = target ? target.offsetTop - gutter.offsetTop : 0
-    if (typeof editor.scrollTo === "function") editor.scrollTo({ top, behavior: "auto" })
-    else editor.scrollTop = top
-  }, [rangeStart, mode, selectedStageId])
-
-  const resultIsCurrent = checkedText !== null && checkedText === yamlContent
-  const shownDiagnostics = resultIsCurrent ? diagnostics : []
-
-  function handleCursorSync() {
-    const el = textareaRef.current
-    if (!el || mode !== "split") return
-    const upto = el.value.slice(0, el.selectionStart)
-    const lineNum = upto.split("\n").length
-    const hit = findStageAtLine(yamlContent, lineNum, spec)
-    if (hit && hit !== selectedStageId) onSelectStage(hit)
-  }
-
-  async function handleValidate() {
-    setValidating(true)
-    setSaveMessage(null)
-    const checking = yamlContent
-    try {
-      const res = await onYamlValidate()
-      setDiagnostics(res.diagnostics)
-      setCheckedText(checking)
-      setSaveMessage(
-        res.valid
-          ? "Valid · this exact text"
-          : `Not valid · ${plural(res.diagnostics.length, "problem")} in this text`,
-      )
-    } catch (err) {
-      setSaveMessage(err instanceof Error ? err.message : "Validation failed.")
-    } finally {
-      setValidating(false)
-    }
-  }
-
-  async function handleSave() {
-    setSaving(true)
-    setSaveMessage(null)
-    setConflicts(null)
-    try {
-      const res = await onYamlSave()
-      if ("conflict" in res) {
-        setConflicts(res.conflicts)
-        setSaveMessage("File changed on disk. Compare below before overwriting.")
-        setCheckedText(null)
-      } else {
-        setSaveMessage("Saved factory.yaml.")
-        setCheckedText(null)
-      }
-    } catch (err) {
-      setSaveMessage(err instanceof Error ? err.message : "Could not save factory.yaml.")
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const lines = yamlContent.split(/\r?\n/)
-  const FirstTrigIcon = triggerIcon(triggers[0] ?? "App")
-
-  const modePill = (
     <div className="fac-mode-bar">
       <fieldset className="fac-mode-pill" aria-label="Blueprint view mode">
-        <button
-          type="button"
-          className="fac-mode-btn"
-          aria-pressed={mode === "visual"}
-          onClick={() => onModeChange("visual")}
-        >
-          <WorkflowIcon size={13} aria-hidden="true" />
-          <span>Visual</span>
-        </button>
-        <button
-          type="button"
-          className="fac-mode-btn"
-          aria-pressed={mode === "split"}
-          onClick={() => onModeChange("split")}
-        >
-          <Columns2Icon size={13} aria-hidden="true" />
-          <span>Split</span>
-        </button>
-        <button
-          type="button"
-          className="fac-mode-btn"
-          aria-pressed={mode === "yaml"}
-          onClick={() => onModeChange("yaml")}
-        >
-          <FileCode2Icon size={13} aria-hidden="true" />
-          <span>YAML</span>
-        </button>
+        {MODES.map(([value, label, Icon]) => (
+          <button
+            key={value}
+            type="button"
+            className="fac-mode-btn"
+            aria-pressed={mode === value}
+            onClick={() => onModeChange(value)}
+          >
+            <Icon size={13} aria-hidden="true" />
+            <span>{label}</span>
+          </button>
+        ))}
       </fieldset>
     </div>
   )
+}
 
-  const graphView = (
-    // biome-ignore lint/a11y/noStaticElementInteractions: background click mirrors "All stages"; every node stays a button
-    <div
-      className="fac-bp"
-      role="presentation"
-      ref={bpRef}
-      data-testid="factory-blueprint-graph"
-      onClick={(e) => {
-        const hit = (e.target as HTMLElement).closest("button, a, input, textarea, select")
-        if (!hit && selectedStageId) onSelectStage(null)
-      }}
-    >
-      <button
-        type="button"
-        className="fac-bp-trig-pill"
-        data-bp-node="__trig__"
-        onClick={onOpenAutomations}
-        title={`Triggers: ${triggers.join(" · ")}`}
-      >
-        <FirstTrigIcon size={14} aria-hidden="true" />
-        <span>
-          {triggers[0] ?? "App"}
-          {triggers.length > 1 ? ` +${triggers.length - 1}` : ""}
-        </span>
-      </button>
+export function FactoryBlueprint(props: FactoryBlueprintProps): ReactElement {
+  const { spec, stages, runs, mode, selectedStageId, onSelectStage, yamlContent } = props
+  const check = useYamlCheck(yamlContent, {
+    onValidate: props.onYamlValidate,
+    onSave: props.onYamlSave,
+    onReload: props.onYamlReload,
+  })
 
-      <svg
-        className="fac-bp-svg"
-        width={svgSize.w || undefined}
-        height={svgSize.h || undefined}
-        aria-hidden="true"
-      >
-        {edges.map((e) => (
-          <g key={e.id}>
-            <path
-              className="fac-bp-edge"
-              d={e.d}
-              data-kind={e.kind}
-              data-active={e.active ? "true" : undefined}
-            />
-            <path
-              className="fac-bp-arrow"
-              d={e.arrow}
-              data-kind={e.kind === "loop" ? "loop" : undefined}
-              data-active={e.active ? "true" : undefined}
-            />
-          </g>
-        ))}
-      </svg>
-
-      <div className="fac-bp-labels">
-        {edges.map((e) =>
-          e.pill ? (
-            <button
-              key={`pill-${e.id}`}
-              type="button"
-              className="fac-bp-epill"
-              data-kind={e.pill.kind}
-              style={{ left: e.pill.x, top: e.pill.y }}
-              onClick={() => onSelectStage(e.pill?.stageId ?? null)}
-            >
-              {e.pill.text}
-            </button>
-          ) : null,
-        )}
-      </div>
-
-      <ol className="fac-bp-list">
-        <li>
-          <div className="fac-bp-node" data-bp-node="__start__" data-quiet="true">
-            <div className="fac-bp-top">
-              <span className="fac-bp-ic">
-                <PlusIcon size={14} aria-hidden="true" />
-              </span>
-              <span className="fac-bp-name">Start</span>
-            </div>
-            <div className="fac-bp-sub">
-              <span className="fac-bp-who">
-                <LaptopIcon size={13} aria-hidden="true" />
-                On your computer
-              </span>
-            </div>
-          </div>
-        </li>
-
-        {drawn.map(({ id: stageId, stage, mark }) => {
-          if (mark === "removed") return <RemovedStage key={stageId} stage={stage} />
-          const Icon = iconByName(stage.icon, surfaceIcon(stage.surface))
-          const tone = surfaceTone(stage.surface)
-          const stageRuns = byStage.get(stageId) ?? []
-          const gateLabels = gateSummariesFor(spec, stage)
-          const blockText = stageBlockSummary(stage)
-          const isSelected = selectedStageId === stageId
-          const isHighlighted = highlightedStageId === stageId
-
-          const card = (
-            <button
-              type="button"
-              className="fac-bp-node"
-              data-bp-node={stageId}
-              data-highlighted={isHighlighted ? "true" : undefined}
-              data-mark={mark}
-              aria-pressed={isSelected}
-              onClick={() => onSelectStage(isSelected ? null : stageId)}
-            >
-              <div className="fac-bp-top">
-                <span className="fac-bp-ic" data-tone={tone}>
-                  <Icon size={15} aria-hidden="true" />
-                </span>
-                <span className="fac-bp-name">{stage.displayName}</span>
-                {mark ? <Mark mark={mark} /> : null}
-                {stageRuns.length > 0 ? (
-                  <span className="fac-bp-runs-chip" style={{ marginLeft: "auto" }}>
-                    <span
-                      className="fac-bp-run"
-                      data-tone={
-                        stageRuns.some((r) => r.shown === "waiting-human")
-                          ? "you"
-                          : stageRuns[0]
-                            ? shownTone(stageRuns[0])
-                            : "past"
-                      }
-                    />
-                    <span>{stageRunChipLabel(stageRuns)}</span>
-                  </span>
-                ) : null}
-              </div>
-
-              <StageLine stage={stage} />
-
-              {gateLabels.length > 0 ? (
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
-                  {gateLabels.map((label) => (
-                    <span key={label} className="fac-bp-gate-pill">
-                      <span className="fac-bp-gate-dot" aria-hidden="true" />
-                      <span>{label}</span>
-                    </span>
-                  ))}
-                </div>
-              ) : null}
-
-              <div className="fac-bp-sub">
-                <StageRunner stage={stage} />
-                {blockText ? (
-                  <>
-                    <span>·</span>
-                    <span>{blockText}</span>
-                  </>
-                ) : null}
-              </div>
-            </button>
-          )
-
-          if (stage.scope) {
-            return (
-              <li key={stageId} className="fac-bp-scope">
-                <span className="fac-bp-scope-label">
-                  <RefreshCwIcon size={12} aria-hidden="true" />
-                  <span>{stage.displayName} scope</span>
-                </span>
-                {card}
-                <ol className="fac-bp-list">
-                  {stage.scope.stageOrder.map((childId) => {
-                    const child = stage.scope?.stages[childId]
-                    if (!child) return null
-                    const ChildIcon = iconByName(child.icon, surfaceIcon(child.surface))
-                    return (
-                      <li key={childId}>
-                        <button
-                          type="button"
-                          className="fac-bp-node"
-                          aria-pressed={selectedStageId === childId}
-                          onClick={() => onSelectStage(stageId)}
-                        >
-                          <div className="fac-bp-top">
-                            <span className="fac-bp-ic" data-tone={surfaceTone(child.surface)}>
-                              <ChildIcon size={14} aria-hidden="true" />
-                            </span>
-                            <span className="fac-bp-name">{child.displayName}</span>
-                          </div>
-                          <StageLine stage={child} />
-                          <div className="fac-bp-sub">
-                            <StageRunner stage={child} />
-                          </div>
-                        </button>
-                      </li>
-                    )
-                  })}
-                </ol>
-              </li>
-            )
-          }
-
-          return <li key={stageId}>{card}</li>
-        })}
-
-        <li>
-          <div className="fac-bp-node" data-bp-node="__end__" data-quiet="true">
-            <div className="fac-bp-top">
-              <span className="fac-bp-ic">
-                <CheckCircle2Icon size={14} aria-hidden="true" />
-              </span>
-              <span className="fac-bp-name">End</span>
-              <span className="fac-bp-rcount">{plural(doneCount, "run")}</span>
-            </div>
-            {doneCount > 0 ? (
-              <div className="fac-bp-runs">
-                {Array.from({ length: Math.min(doneCount, 6) }).map((_, idx) => {
-                  const key = `done-dot-${doneCount}-${idx}`
-                  return (
-                    <span
-                      key={key}
-                      className="fac-bp-run"
-                      data-tone={idx === Math.min(doneCount, 6) - 1 ? "done" : "past"}
-                    />
-                  )
-                })}
-                {doneCount > 6 ? <span className="fac-bp-rcount">+{doneCount - 6}</span> : null}
-              </div>
-            ) : null}
-          </div>
-        </li>
-      </ol>
-
-      <RunLegend runs={runs} />
-    </div>
+  const graph = (
+    <BlueprintGraph
+      spec={spec}
+      stages={stages ?? stagesInOrder(spec)}
+      runs={runs}
+      selectedStageId={selectedStageId}
+      highlightedStageId={props.highlightedStageId}
+      onSelectStage={onSelectStage}
+      onOpenAutomations={props.onOpenAutomations}
+    />
   )
-
-  const yamlView = (
-    <div className="fac-yaml-pane" data-testid="factory-yaml-pane">
-      <div className="fac-yaml-bar">
-        <code title={yamlDigest ? `Digest ${yamlDigest.slice(0, 12)}` : undefined}>
-          {spec.builtIn ? `${spec.id}/factory.yaml` : `${spec.relDir}/factory.yaml`}
-        </code>
-        {yamlDirty ? (
-          <span className="fac-src-chip" data-tone="warn" data-testid="yaml-unsaved">
-            Unsaved
-          </span>
-        ) : null}
-        {selectedStageId ? (
-          <span className="fac-src-chip">
-            <span>Selected:</span>
-            <code>{selectedStageId}</code>
-          </span>
-        ) : null}
-        <div className="fac-card-end">
-          <Button size="xs" variant="ghost" onClick={() => onOpenDefinitionFile("factory.yaml")}>
-            Open in Definition
-          </Button>
-          {!yamlReadOnly ? (
-            <>
-              {yamlDirty && onYamlDiscard ? (
-                <Button
-                  size="xs"
-                  variant="ghost"
-                  onClick={() => {
-                    setCheckedText(null)
-                    setSaveMessage(null)
-                    onYamlDiscard()
-                  }}
-                >
-                  Discard
-                </Button>
-              ) : null}
-              <Button size="xs" variant="outline" disabled={validating} onClick={handleValidate}>
-                {validating ? "Validating…" : "Validate"}
-              </Button>
-              <Button
-                size="xs"
-                variant="default"
-                disabled={saving || yamlLoading}
-                onClick={handleSave}
-              >
-                <SaveIcon size={12} aria-hidden="true" />
-                <span>{saving ? "Saving…" : "Save"}</span>
-              </Button>
-            </>
-          ) : (
-            <span className="fac-src-chip">Read-only</span>
-          )}
-        </div>
-      </div>
-
-      {yamlLoading ? (
-        <div className="fac-empty">Loading factory.yaml…</div>
-      ) : (
-        <div className="fac-yaml-editor" ref={editorRef}>
-          <div className="fac-yaml-gutter" aria-hidden="true" ref={gutterRef}>
-            {lines.map((text, idx) => {
-              const lineNum = idx + 1
-              const inRange =
-                activeRange !== null &&
-                lineNum >= activeRange.startLine &&
-                lineNum <= activeRange.endLine
-              return (
-                <span
-                  key={`ln-${lineNum}-${text.length}`}
-                  className="fac-yaml-lnum"
-                  data-active={inRange ? "true" : undefined}
-                >
-                  {lineNum}
-                </span>
-              )
-            })}
-          </div>
-          <textarea
-            ref={textareaRef}
-            className="fac-yaml-textarea"
-            aria-label="factory.yaml editor"
-            spellCheck={false}
-            readOnly={yamlReadOnly}
-            value={yamlContent}
-            onChange={(e) => onYamlChange(e.target.value)}
-            onClick={handleCursorSync}
-            onKeyUp={handleCursorSync}
-          />
-        </div>
-      )}
-
-      {saveMessage && (resultIsCurrent || !/^(Valid|Not valid)/.test(saveMessage)) ? (
-        <div className="fac-yaml-bar" role="status" data-testid="yaml-check-result">
-          <span>{saveMessage}</span>
-        </div>
-      ) : checkedText !== null && !resultIsCurrent ? (
-        <div className="fac-yaml-bar" role="status" data-testid="yaml-check-result">
-          <span>Changed since the last check · validate again</span>
-        </div>
-      ) : null}
-
-      {shownDiagnostics.length > 0 ? (
-        <div style={{ padding: "8px 12px", borderTop: "1px solid var(--ql-line)" }}>
-          <ul className="fac-diag-list">
-            {shownDiagnostics.map((d) => (
-              <li
-                key={`${d.code}-${d.file}-${d.line ?? 0}-${d.message}`}
-                className="fac-diag-item"
-                data-severity={d.severity}
-              >
-                <AlertTriangleIcon size={14} aria-hidden="true" />
-                <span>
-                  <code>
-                    {d.file}
-                    {d.line ? `:${d.line}` : ""}
-                  </code>{" "}
-                  — {d.message}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-
-      {conflicts && conflicts.length > 0 ? (
-        <div className="fac-conflict-box" role="alert" data-testid="factory-yaml-conflict">
-          <div className="fac-conflict-head">
-            <AlertTriangleIcon size={14} aria-hidden="true" />
-            <span>{plural(conflicts.length, "file")} changed on disk since you opened it</span>
-            <Button
-              size="xs"
-              variant="outline"
-              style={{ marginLeft: "auto" }}
-              onClick={async () => {
-                setConflicts(null)
-                setSaveMessage(null)
-                await onYamlReload()
-              }}
-            >
-              Load disk version
-            </Button>
-          </div>
-          {conflicts.map((c) => {
-            const diff = computeLineDiff(c.diskContent, yamlContent).slice(0, 60)
-            return (
-              <div key={c.relPath}>
-                <div className="fac-note" style={{ marginBottom: 4 }}>
-                  <code>{c.relPath}</code> on disk, and what your editor changes:
-                </div>
-                <pre className="fac-diff-pre">
-                  {diff.map((row, idx) => {
-                    const key = `${c.relPath}-${row.kind}-${idx}-${row.line.slice(0, 12)}`
-                    return (
-                      <span key={key} className="fac-diff-line" data-kind={row.kind}>
-                        {row.kind === "add" ? "+ " : row.kind === "del" ? "- " : "  "}
-                        {row.line}
-                      </span>
-                    )
-                  })}
-                </pre>
-              </div>
-            )
-          })}
-        </div>
-      ) : null}
-    </div>
+  const yaml = (
+    <BlueprintYaml
+      spec={spec}
+      selectedStageId={selectedStageId}
+      followsCursor={mode === "split"}
+      onSelectStage={onSelectStage}
+      content={yamlContent}
+      digest={props.yamlDigest}
+      loading={props.yamlLoading}
+      readOnly={props.yamlReadOnly}
+      dirty={props.yamlDirty ?? false}
+      onChange={props.onYamlChange}
+      onDiscard={props.onYamlDiscard}
+      onOpenDefinition={() => props.onOpenDefinitionFile("factory.yaml")}
+      check={check}
+    />
   )
 
   return (
     <div className="fac-canvas-wrap" data-mode={mode}>
-      {modePill}
-      {mode === "visual" ? graphView : null}
+      <ModePill mode={mode} onModeChange={props.onModeChange} />
+      {mode === "visual" ? graph : null}
       {mode === "split" ? (
         <>
-          <div className="fac-split-graph">{graphView}</div>
-          {yamlView}
+          <div className="fac-split-graph">{graph}</div>
+          {yaml}
         </>
       ) : null}
-      {mode === "yaml" ? yamlView : null}
+      {mode === "yaml" ? yaml : null}
     </div>
   )
 }

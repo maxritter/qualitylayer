@@ -1,16 +1,7 @@
 // Automations tab: inbound schedules & events, UTC cron + next local occurrence,
 // local enable toggle (never silently enabled on pull), sleep/awake status, untrusted-input shield,
 // and dry-run 0-token `Test trigger` highlighting the matched stage on Blueprint.
-import {
-  AlertTriangleIcon,
-  BotIcon,
-  CalendarClockIcon,
-  FolderTreeIcon,
-  HistoryIcon,
-  PlayIcon,
-  ShieldCheckIcon,
-  ShieldIcon,
-} from "lucide-react"
+import { BotIcon, CalendarClockIcon } from "lucide-react"
 import { type ReactElement, useState } from "react"
 import type {
   FactoryAutomationDef,
@@ -18,26 +9,14 @@ import type {
   LocalAutomationRuntimeState,
 } from "../../factory-contracts.ts"
 import { Button } from "../components/ui/button.tsx"
-import { Switch } from "../components/ui/switch.tsx"
-import { InlineMarkdown } from "../reader/DocReader.tsx"
 import {
-  automationStatusText,
-  automationTone,
-  formatDateTimeLocal,
-  humanCronSchedule,
-  humanMissedPolicy,
-  humanOverlapResolution,
-  plural,
-} from "./factory-helpers.ts"
-import { roleName } from "./factory-words.ts"
+  DryRunResult,
+  FactoryAutomationCard,
+  type TestTriggerResult,
+} from "./FactoryAutomationCard.tsx"
+import { errorWords } from "./factory-format.ts"
 
-export type TestTriggerResult = {
-  matched: boolean
-  targetStage: string | null
-  path: readonly string[]
-  wouldDispatch: boolean
-  summary: string
-}
+export type { TestTriggerResult } from "./FactoryAutomationCard.tsx"
 
 export type FactoryAutomationsTabProps = {
   spec: FactorySpec
@@ -54,6 +33,34 @@ export type FactoryAutomationsTabProps = {
   onHighlightStage: (stageId: string | null) => void
   onOpenDefinitionFile: (relPath: string) => void
   onOpenRefine: (seed: string) => void
+}
+
+/** A factory without automations starts only when the person starts it. */
+function NoAutomations({ onOpenRefine }: Pick<FactoryAutomationsTabProps, "onOpenRefine">) {
+  return (
+    <div className="fac-card">
+      <div className="fac-card-row">
+        <div style={{ display: "grid", gap: 4 }}>
+          <span className="fac-cell-inline" style={{ fontWeight: 600, fontSize: 13.5 }}>
+            <CalendarClockIcon size={15} aria-hidden="true" />
+            <span>Nothing starts it by itself</span>
+          </span>
+          <span className="fac-note">
+            You start this factory from New task, the Board or a terminal. Your agent can add a
+            schedule.
+          </span>
+        </div>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => onOpenRefine("Add an inbound schedule automation")}
+        >
+          <BotIcon size={13} aria-hidden="true" />
+          <span>Add with agent</span>
+        </Button>
+      </div>
+    </div>
+  )
 }
 
 export function FactoryAutomationsTab({
@@ -80,7 +87,7 @@ export function FactoryAutomationsTab({
     try {
       await onToggleEnabled(def.id, enabled, definitionDigest)
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not update automation state.")
+      setError(errorWords(err, "Could not update automation state."))
     } finally {
       setBusyId(null)
     }
@@ -96,7 +103,7 @@ export function FactoryAutomationsTab({
         onHighlightStage(result.targetStage)
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Dry-run test failed.")
+      setError(errorWords(err, "Dry-run test failed."))
     } finally {
       setBusyId(null)
     }
@@ -115,225 +122,25 @@ export function FactoryAutomationsTab({
 
         {error ? <div className="fac-error">{error}</div> : null}
 
-        {defs.length === 0 ? (
-          <div className="fac-card">
-            <div className="fac-card-row">
-              <div style={{ display: "grid", gap: 4 }}>
-                <span className="fac-cell-inline" style={{ fontWeight: 600, fontSize: 13.5 }}>
-                  <CalendarClockIcon size={15} aria-hidden="true" />
-                  <span>Nothing starts it by itself</span>
-                </span>
-                <span className="fac-note">
-                  You start this factory from New task, the Board or a terminal. Your agent can add
-                  a schedule.
-                </span>
-              </div>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => onOpenRefine("Add an inbound schedule automation")}
-              >
-                <BotIcon size={13} aria-hidden="true" />
-                <span>Add with agent</span>
-              </Button>
+        {defs.length === 0 ? <NoAutomations onOpenRefine={onOpenRefine} /> : null}
+        {defs.map((def) => {
+          const dry = dryResults[def.id]
+          return (
+            <div key={def.id} style={{ display: "grid", gap: 10 }}>
+              <FactoryAutomationCard
+                def={def}
+                runtime={runtimeById.get(def.id)}
+                spec={spec}
+                busy={busyId === def.id}
+                repositoryChosen={repositoryChosen}
+                onToggle={(next) => void handleToggle(def, next)}
+                onTest={() => void handleTest(def)}
+                onOpenFile={() => onOpenDefinitionFile(def.automationFile)}
+              />
+              {dry ? <DryRunResult automationId={def.id} result={dry} spec={spec} /> : null}
             </div>
-          </div>
-        ) : (
-          defs.map((def) => {
-            const runtime = runtimeById.get(def.id)
-            const enabled = Boolean(runtime?.enabledLocally)
-            const cronTrigger = def.triggers.find((t) => t.schedule?.cronUtc)
-            const dry = dryResults[def.id]
-
-            return (
-              <div key={def.id} style={{ display: "grid", gap: 10 }}>
-                <section className="fac-card" data-automation-id={def.id}>
-                  <div className="fac-card-head">
-                    <h3>{roleName(def.id)}</h3>
-                    {enabled ? (
-                      <span
-                        className="fac-src-chip"
-                        data-tone={automationTone(runtime)}
-                        title={runtime?.lastError}
-                      >
-                        {automationStatusText(runtime)}
-                      </span>
-                    ) : null}
-                    <div className="fac-card-end">
-                      <span style={{ fontSize: 12, color: "var(--ql-text-dim)" }}>
-                        {enabled
-                          ? "On"
-                          : repositoryChosen
-                            ? "Off"
-                            : "Choose a repository to turn on"}
-                      </span>
-                      <Switch
-                        checked={enabled}
-                        disabled={busyId === def.id || !repositoryChosen}
-                        aria-label={`Turn ${roleName(def.id)} on here`}
-                        onCheckedChange={(next) => handleToggle(def, next)}
-                      />
-                    </div>
-                  </div>
-
-                  {(def.dispatchMode ??
-                    spec.dispatchMode ??
-                    (spec.kind === "automation" ? "run-log" : "task")) === "run-log" ? (
-                    <div className="fac-card-row">
-                      <div style={{ display: "grid", gap: 3 }}>
-                        <span className="fac-cell-inline" style={{ fontWeight: 500, fontSize: 13 }}>
-                          <HistoryIcon size={14} aria-hidden="true" />
-                          <span>Last run</span>
-                        </span>
-                        {runtime?.latestRun ? (
-                          <span className="fac-note">
-                            <InlineMarkdown text={runtime.latestRun.title} /> ·{" "}
-                            {plural(runtime.latestRun.prs.length, "pull request")} ·{" "}
-                            {plural(runtime.latestRun.escalations.length, "escalation")}
-                          </span>
-                        ) : (
-                          <span className="fac-note">
-                            Not run yet. Its results show under Runs.
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  ) : null}
-                  <div className="fac-card-row">
-                    <div style={{ display: "grid", gap: 3 }}>
-                      <span className="fac-cell-inline" style={{ fontWeight: 500, fontSize: 13 }}>
-                        <CalendarClockIcon size={14} aria-hidden="true" />
-                        <span>Schedule</span>
-                      </span>
-                      <span className="fac-note">
-                        {cronTrigger?.schedule?.cronUtc ? (
-                          <>
-                            <span title={cronTrigger.schedule.cronUtc}>
-                              {humanCronSchedule(cronTrigger.schedule.cronUtc)}
-                            </span>
-                            {enabled && runtime?.nextRunAt ? (
-                              <>
-                                {" "}
-                                · next {formatDateTimeLocal(runtime.nextRunAt, runtime.timezone)}{" "}
-                                {runtime.timezone}
-                              </>
-                            ) : null}
-                            .
-                          </>
-                        ) : (
-                          "Starts when something happens."
-                        )}{" "}
-                        {runtime && runtime.missedTicksCoalesced > 0
-                          ? `Last wake combined ${plural(runtime.missedTicksCoalesced, "missed run")}.`
-                          : humanMissedPolicy(def.missed)}
-                        .
-                      </span>
-                    </div>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={busyId === def.id}
-                      onClick={() => handleTest(def)}
-                    >
-                      <PlayIcon size={13} aria-hidden="true" />
-                      <span>Try without changes</span>
-                    </Button>
-                  </div>
-
-                  <div className="fac-card-row">
-                    <div style={{ display: "grid", gap: 3 }}>
-                      <span className="fac-cell-inline" style={{ fontWeight: 500, fontSize: 13 }}>
-                        <ShieldIcon size={14} aria-hidden="true" />
-                        <span>Text from others</span>
-                      </span>
-                      <span className="fac-note">
-                        Pull request and issue text reaches the agent as quoted data. It cannot
-                        approve or push anything.
-                      </span>
-                    </div>
-                    <span className="fac-cell-inline fac-note">
-                      <ShieldCheckIcon size={13} aria-hidden="true" />
-                      Always on
-                    </span>
-                  </div>
-
-                  {runtime?.overlapWarning ? (
-                    <div className="fac-card-row">
-                      <div style={{ display: "grid", gap: 3 }}>
-                        <span
-                          className="fac-cell-inline"
-                          style={{ fontWeight: 500, fontSize: 13, color: "var(--ql-amber-ink)" }}
-                        >
-                          <AlertTriangleIcon size={14} aria-hidden="true" />
-                          <span>Something else already does this</span>
-                        </span>
-                        <span className="fac-note">{runtime.overlapWarning.detail}</span>
-                      </div>
-                      <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                        <span className="fac-src-chip" data-tone="warn">
-                          {humanOverlapResolution(runtime.overlapWarning.resolution)}
-                        </span>
-                        <a
-                          className="fac-inline-link"
-                          style={{ fontSize: 12 }}
-                          href="#/settings/source"
-                        >
-                          Settings
-                        </a>
-                      </div>
-                    </div>
-                  ) : null}
-
-                  <div className="fac-card-row">
-                    <div style={{ display: "grid", gap: 3 }}>
-                      <span className="fac-cell-inline" style={{ fontWeight: 500, fontSize: 13 }}>
-                        <FolderTreeIcon size={14} aria-hidden="true" />
-                        <span>File</span>
-                      </span>
-                      <span className="fac-note">
-                        <code>{def.automationFile}</code>
-                        {runtime && runtime.noOpCountSinceLastDispatch > 0
-                          ? ` · ${plural(runtime.noOpCountSinceLastDispatch, "check")} found nothing new since`
-                          : ""}
-                      </span>
-                    </div>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => onOpenDefinitionFile(def.automationFile)}
-                    >
-                      Open file
-                    </Button>
-                  </div>
-                </section>
-
-                {dry ? (
-                  <div className="fac-dry-result" role="status" data-testid={`dry-run-${def.id}`}>
-                    <ShieldCheckIcon
-                      size={15}
-                      aria-hidden="true"
-                      style={{ color: "var(--ql-pass)", flexShrink: 0, marginTop: 2 }}
-                    />
-                    <div style={{ display: "grid", gap: 3 }}>
-                      <strong>
-                        {dry.matched
-                          ? "It would start now. Nothing was changed."
-                          : "It would do nothing now. Nothing was changed."}
-                      </strong>
-                      <span>{dry.summary}</span>
-                      {dry.targetStage && !dry.summary.includes(dry.targetStage) ? (
-                        <span className="fac-note">
-                          Blueprint marks where it starts:{" "}
-                          {spec.blueprint.stages[dry.targetStage]?.displayName ?? dry.targetStage}.
-                        </span>
-                      ) : null}
-                    </div>
-                  </div>
-                ) : null}
-              </div>
-            )
-          })
-        )}
+          )
+        })}
       </div>
     </div>
   )

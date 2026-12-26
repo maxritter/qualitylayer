@@ -1,31 +1,7 @@
 // New factory (Section C): repository → name → the exact folder it writes, with a collision check,
-// then one of three starts. Every start is validated by the server before anything is written;
-// a validation receipt belongs to the exact target and text it checked and clears on any change.
-import {
-  BanIcon,
-  BotIcon,
-  CheckIcon,
-  CircleCheckIcon,
-  CircleDashedIcon,
-  CircleXIcon,
-  ClipboardIcon,
-  EyeIcon,
-  FileCode2Icon,
-  FolderIcon,
-  LayersIcon,
-  PlusIcon,
-  ScanSearchIcon,
-  ShieldCheckIcon,
-  ThumbsUpIcon,
-  TriangleAlertIcon,
-} from "lucide-react"
-import { type ReactElement, useEffect, useMemo, useRef, useState } from "react"
-import {
-  type FactoryBrowserApi,
-  type FactoryDiagnostic,
-  type FactoryDiscoveryEntry,
-  STANDARD_FACTORY_ID,
-} from "../../factory-contracts.ts"
+// then one of three starts (FactoryStarts.tsx). use-new-factory.ts checks and writes it.
+import { CheckIcon, PlusIcon, ShieldCheckIcon } from "lucide-react"
+import { type ReactElement, useRef } from "react"
 import { Button } from "../components/ui/button.tsx"
 import {
   Dialog,
@@ -34,252 +10,41 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../components/ui/dialog.tsx"
-import { ApiError } from "../http.ts"
-import { blueprintIcon, blueprintName, PreviewChip } from "./FactoryCards.tsx"
-import { nameProblem } from "./FactoryCopyDialog.tsx"
+import { FactoryAlert } from "./FactoryAlert.tsx"
 import { FactoryRepoSelect } from "./FactoryRepoSelect.tsx"
-import { plural, sortBuiltins } from "./factory-helpers.ts"
+import { AgentStart, BuiltinStart, StartChoice } from "./FactoryStarts.tsx"
+import { FactoryTarget } from "./factory-target.tsx"
+import { analyzePrompt, resetNewFactoryForm } from "./new-factory-form.ts"
+import { type NewFactoryProps, useNewFactory } from "./use-new-factory.ts"
 
-export type NewFactoryPath = "analyze" | "copy" | "template"
+type NewFactory = ReturnType<typeof useNewFactory>
 
-type Form = { projectId: string; name: string; path: NewFactoryPath; template: string }
-
-/** The form survives Escape and closing, until the person creates the factory or discards it. */
-let savedForm: Form | null = null
-
-export function resetNewFactoryForm(): void {
-  savedForm = null
-}
-
-/** Mirrors the engine's thin overlay: it inherits every stage, prompt and default of its base. */
-export function thinOverlayYaml(name: string, base: FactoryDiscoveryEntry): string {
-  const display = name
-    .split("-")
-    .map((w) => (w ? w[0]?.toUpperCase() + w.slice(1) : w))
-    .join(" ")
-  const extendsRef =
-    base.id === STANDARD_FACTORY_ID ? STANDARD_FACTORY_ID : `ql/blueprint/${blueprintName(base.id)}`
-  return [
-    `# Extends ${base.name} (${extendsRef}) and inherits everything it does.`,
-    `schemaVersion: "0.2.0"`,
-    `name: ${display}`,
-    `description: ${base.name} for this repository, inheriting its stages and defaults.`,
-    `repositories: []`,
-    `workerDefaults:`,
-    `  model: ql/role`,
-    ``,
-    `x-qualitylayer:`,
-    `  profile: 1`,
-    `  kind: ${base.kind}`,
-    ``,
-    `blueprint:`,
-    `  extends: ${extendsRef}`,
-    `  x-qualitylayer:`,
-    `    requires: "^1"`,
-    ``,
-  ].join("\n")
-}
-
-export function analyzePrompt(name: string, repo: string): string {
-  return [
-    `Inspect the repository ${repo} and create a QualityLayer factory named "${name}".`,
-    `Read AGENTS.md / CLAUDE.md, package.json scripts, .github/workflows, project skills and Project Memory. Never read secrets, never run commands, never commit, never turn on schedules.`,
-    `1. Start from \`qualitylayer factory init ${name} --template standard\` (or a closer built-in blueprint).`,
-    `2. Add the repository's own checks, reviews and stages in \`.qualitylayer/factories/${name}/\`.`,
-    `3. Validate with \`qualitylayer factory validate local/${name}\` until it is valid, then show me the diff.`,
-  ].join("\n")
-}
-
-type Receipt = { key: string; valid: boolean; diagnostics: readonly FactoryDiagnostic[] }
-
-export function FactoryNewDrawer({
-  api,
-  projects,
-  builtins,
-  initialProjectId,
-  initialTemplate,
-  onClose,
-  onCreated,
-}: {
-  api: FactoryBrowserApi
-  projects: ReadonlyArray<{ id: string; name: string; checkoutId?: string }>
-  builtins: readonly FactoryDiscoveryEntry[]
-  initialProjectId?: string
-  initialTemplate?: string
-  onClose: () => void
-  onCreated: (projectId: string, factoryId: string) => void
-}): ReactElement {
-  const [form, setForm] = useState<Form>(() => {
-    const base = savedForm ?? {
-      projectId: projects[0]?.id ?? "",
-      name: "team-delivery",
-      path: "analyze" as NewFactoryPath,
-      template: "standard",
-    }
-    return {
-      ...base,
-      ...(initialProjectId ? { projectId: initialProjectId } : {}),
-      ...(initialTemplate ? { path: "copy" as NewFactoryPath, template: initialTemplate } : {}),
-    }
-  })
-  const [taken, setTaken] = useState<ReadonlySet<string>>(new Set())
-  const [checking, setChecking] = useState(false)
-  const [receipt, setReceipt] = useState<Receipt | null>(null)
-  const [busy, setBusy] = useState<"validate" | "create" | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [copied, setCopied] = useState(false)
-  const nameRef = useRef<HTMLInputElement | null>(null)
-  const project = projects.find((p) => p.id === form.projectId)
-  const templates = useMemo(() => sortBuiltins(builtins), [builtins])
-  const base = templates.find((t) => blueprintName(t.id) === form.template) ?? templates[0]
-
-  useEffect(() => {
-    savedForm = form
-  }, [form])
-
-  useEffect(() => {
-    if (!form.projectId) return
-    let live = true
-    setChecking(true)
-    api
-      .list(form.projectId, project?.checkoutId)
-      .then((res) => {
-        if (live)
-          setTaken(
-            new Set(
-              res.factories
-                .filter((f) => !f.builtIn)
-                .map((f) => (f.relDir ?? f.id).split("/").pop() ?? f.id),
-            ),
-          )
-      })
-      .catch(() => live && setTaken(new Set()))
-      .finally(() => live && setChecking(false))
-    return () => {
-      live = false
-    }
-  }, [api, form.projectId, project?.checkoutId])
-
-  const problem = nameProblem(form.name, taken)
-  const content = form.path === "template" && base ? thinOverlayYaml(form.name, base) : ""
-  // A receipt is valid only for the exact repository, name, start and text it checked.
-  const receiptKey = `${form.projectId}|${form.name}|${form.path}|${form.template}|${content}`
-  const current = receipt && receipt.key === receiptKey ? receipt : null
-
-  function update(patch: Partial<Form>) {
-    setForm((prev) => ({ ...prev, ...patch }))
-    setError(null)
-  }
-
-  async function validate() {
-    if (!base || problem) return
-    setBusy("validate")
-    try {
-      const res = await api.validateDraft({
-        ref: {
-          projectId: form.projectId,
-          checkoutId: project?.checkoutId ?? "",
-          factoryId: `local/${form.name}`,
-        },
-        baseTreeDigest: "",
-        files: [{ relPath: "factory.yaml", expectedDigest: null, content }],
-      })
-      setReceipt({ key: receiptKey, valid: res.valid, diagnostics: res.diagnostics })
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Validation failed.")
-    } finally {
-      setBusy(null)
-    }
-  }
-
-  async function create() {
-    if (!base || problem) return
-    setBusy("create")
-    setError(null)
-    try {
-      if (form.path === "copy") {
-        const res = await api.copyOrEjectToProject(
-          { projectId: form.projectId, checkoutId: project?.checkoutId ?? "", factoryId: base.id },
-          form.name,
-          "copy",
-        )
-        savedForm = null
-        onCreated(form.projectId, res.factoryId)
-        return
-      }
-      if (!current?.valid) return
-      const res = await api.commitDraft({
-        ref: {
-          projectId: form.projectId,
-          checkoutId: project?.checkoutId ?? "",
-          factoryId: `local/${form.name}`,
-        },
-        baseTreeDigest: "",
-        files: [{ relPath: "factory.yaml", expectedDigest: null, content }],
-      })
-      if ("conflict" in res) {
-        setTaken((prev) => new Set([...prev, form.name]))
-        setError("A factory with this name already exists there. Nothing was overwritten.")
-        return
-      }
-      savedForm = null
-      onCreated(form.projectId, form.name)
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 409) {
-        setTaken((prev) => new Set([...prev, form.name]))
-        setError("A factory with this name already exists there. Nothing was overwritten.")
-      } else setError(err instanceof Error ? err.message : "Could not create the factory.")
-    } finally {
-      setBusy(null)
-    }
-  }
-
-  async function copyPrompt() {
-    try {
-      await navigator.clipboard.writeText(analyzePrompt(form.name, project?.name ?? "repository"))
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
-    } catch {
-      setError("Could not copy. Select the prompt text and copy it.")
-    }
-  }
-
-  const paths: ReadonlyArray<[NewFactoryPath, typeof ScanSearchIcon, string, string, boolean]> = [
-    [
-      "analyze",
-      ScanSearchIcon,
-      "Your agent drafts it",
-      "It reads your rules, skills and checks, then shows you a factory to review.",
-      true,
-    ],
-    ["copy", LayersIcon, "Copy a built-in", "A full copy that is yours to change.", false],
-    [
-      "template",
-      FileCode2Icon,
-      "Build on a built-in",
-      "Only your changes. The rest keeps getting updates.",
-      false,
-    ],
-  ]
-
+/** The next step of the chosen start; an agent's draft is started by copying its prompt. */
+function PrimaryAction({ factory }: { factory: NewFactory }) {
+  const { form, project, busy, checking, problem, receipt, create, validate } = factory
   const blocked = Boolean(problem) || checking || !form.projectId || busy !== null
-  const primary =
-    form.path === "analyze" ? null : form.path === "copy" ? (
-      <Button size="sm" disabled={blocked} onClick={() => void create()}>
-        <CheckIcon size={13} aria-hidden="true" />
-        <span>{busy === "create" ? "Writing…" : "Create copy"}</span>
-      </Button>
-    ) : current?.valid ? (
-      <Button size="sm" disabled={blocked} onClick={() => void create()}>
-        <CheckIcon size={13} aria-hidden="true" />
-        <span>{busy === "create" ? "Writing…" : `Save to ${project?.name ?? "repository"}`}</span>
-      </Button>
-    ) : (
+  if (form.path === "analyze") return null
+  if (form.path === "template" && !receipt?.valid)
+    return (
       <Button size="sm" disabled={blocked} onClick={() => void validate()}>
         <ShieldCheckIcon size={13} aria-hidden="true" />
         <span>{busy === "validate" ? "Validating…" : "Validate"}</span>
       </Button>
     )
+  const words = form.path === "copy" ? "Create copy" : `Save to ${project?.name ?? "repository"}`
+  return (
+    <Button size="sm" disabled={blocked} onClick={() => void create()}>
+      <CheckIcon size={13} aria-hidden="true" />
+      <span>{busy === "create" ? "Writing…" : words}</span>
+    </Button>
+  )
+}
+
+export function FactoryNewDrawer(props: NewFactoryProps): ReactElement {
+  const { projects, onClose } = props
+  const factory = useNewFactory(props)
+  const { form, update, project, templates, problem, checking, receipt, error, setError } = factory
+  const nameRef = useRef<HTMLInputElement | null>(null)
 
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
@@ -317,157 +82,32 @@ export function FactoryNewDrawer({
               />
             </label>
           </div>
-          <div className="fac-loc" data-testid="factory-new-target">
-            <FolderIcon size={13} aria-hidden="true" />
-            <code>.qualitylayer/factories/{form.name || "…"}/</code>
-            {checking ? (
-              <span className="fac-dim">Checking…</span>
-            ) : problem ? (
-              <span className="fac-warn">
-                <TriangleAlertIcon size={13} aria-hidden="true" />
-                {problem}
-              </span>
-            ) : (
-              <span className="fac-ok">
-                <CircleCheckIcon size={13} aria-hidden="true" />
-                New folder
-              </span>
-            )}
-          </div>
+          <FactoryTarget
+            name={form.name}
+            checking={checking}
+            problem={problem}
+            testId="factory-new-target"
+          />
 
-          <fieldset className="fac-paths">
-            <legend>Start from</legend>
-            {paths.map(([id, Icon, title, text, recommended]) => (
-              <label key={id} className="fac-path" data-on={form.path === id ? "true" : undefined}>
-                <input
-                  type="radio"
-                  name="fac-new-path"
-                  value={id}
-                  checked={form.path === id}
-                  onChange={() => update({ path: id })}
-                />
-                <b>
-                  <Icon size={16} aria-hidden="true" />
-                  {title}
-                </b>
-                <span>{text}</span>
-                {recommended ? (
-                  <span className="fac-kind">
-                    <ThumbsUpIcon size={11} aria-hidden="true" />
-                    Recommended
-                  </span>
-                ) : null}
-              </label>
-            ))}
-          </fieldset>
+          <StartChoice path={form.path} onPath={(path) => update({ path })} />
 
           {form.path === "analyze" ? (
-            <div className="fac-detail">
-              <div className="fac-detail-2">
-                <div>
-                  <h4>
-                    <EyeIcon size={13} aria-hidden="true" />
-                    Reads
-                  </h4>
-                  <ul>
-                    <li>AGENTS.md, CLAUDE.md</li>
-                    <li>package.json scripts</li>
-                    <li>.github/workflows</li>
-                    <li>Project skills and Project Memory</li>
-                  </ul>
-                </div>
-                <div>
-                  <h4>
-                    <BanIcon size={13} aria-hidden="true" />
-                    Never
-                  </h4>
-                  <ul>
-                    <li>Runs commands</li>
-                    <li>Reads secrets</li>
-                    <li>Commits</li>
-                    <li>Turns on schedules</li>
-                  </ul>
-                </div>
-              </div>
-              <div className="fac-prompt">
-                <div className="fac-prompt-h">
-                  <BotIcon size={13} aria-hidden="true" />
-                  <span>Prompt for your agent</span>
-                  <Button
-                    size="xs"
-                    variant="outline"
-                    disabled={Boolean(problem)}
-                    onClick={() => void copyPrompt()}
-                  >
-                    <ClipboardIcon size={12} aria-hidden="true" />
-                    <span>{copied ? "Copied" : "Copy prompt"}</span>
-                  </Button>
-                </div>
-                <pre>{analyzePrompt(form.name, project?.name ?? "repository")}</pre>
-              </div>
-            </div>
+            <AgentStart
+              prompt={analyzePrompt(form.name, project?.name ?? "repository")}
+              disabled={Boolean(problem)}
+              onError={setError}
+            />
           ) : (
-            <div className="fac-detail">
-              <h4>
-                <LayersIcon size={13} aria-hidden="true" />
-                Built-in factory
-              </h4>
-              <div className="fac-tpl-grid">
-                {templates.map((t) => {
-                  const Icon = blueprintIcon(t.id)
-                  const name = blueprintName(t.id)
-                  return (
-                    <label
-                      key={t.id}
-                      className="fac-tpl"
-                      data-on={form.template === name ? "true" : undefined}
-                    >
-                      <input
-                        type="radio"
-                        name="fac-new-template"
-                        value={name}
-                        checked={form.template === name}
-                        onChange={() => update({ template: name })}
-                      />
-                      <Icon size={14} aria-hidden="true" />
-                      <span>{t.name}</span>
-                      {t.preview ? <PreviewChip title={t.preview} /> : null}
-                      <small>{plural(t.stageCount, "stage")}</small>
-                    </label>
-                  )
-                })}
-              </div>
-              {form.path === "template" ? (
-                <div className="fac-receipt" data-testid="factory-new-receipt">
-                  {current === null ? (
-                    <span data-s="stale">
-                      <CircleDashedIcon size={13} aria-hidden="true" />
-                      Validate it before saving
-                    </span>
-                  ) : current.valid ? (
-                    <span data-s="valid">
-                      <CircleCheckIcon size={13} aria-hidden="true" />
-                      Valid
-                    </span>
-                  ) : (
-                    <span data-s="invalid">
-                      <CircleXIcon size={13} aria-hidden="true" />
-                      {plural(current.diagnostics.length, "problem")}:{" "}
-                      {current.diagnostics[0]?.message ?? "invalid"}
-                    </span>
-                  )}
-                </div>
-              ) : (
-                <p className="fac-note">An existing folder is never overwritten.</p>
-              )}
-            </div>
+            <BuiltinStart
+              path={form.path}
+              templates={templates}
+              chosen={form.template}
+              receipt={receipt}
+              onTemplate={(template) => update({ template })}
+            />
           )}
 
-          {error ? (
-            <div className="fac-error" role="alert">
-              {error}
-            </div>
-          ) : null}
+          <FactoryAlert message={error} />
         </div>
         <div className="fac-sheet-go">
           <p>
@@ -483,7 +123,7 @@ export function FactoryNewDrawer({
           >
             Discard
           </Button>
-          {primary}
+          <PrimaryAction factory={factory} />
         </div>
       </DialogContent>
     </Dialog>

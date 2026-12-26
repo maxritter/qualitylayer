@@ -8,7 +8,11 @@ import { PageEmpty, PageNoMatch } from "../kit/PageHead.tsx"
 import { InlineMarkdown } from "../reader/DocReader.tsx"
 import { FactoryRunsTable } from "./FactoryRunsTable.tsx"
 import { FactoryStageOverview } from "./FactoryStageOverview.tsx"
-import { computeTelemetryStrip, formatRelativeTime } from "./factory-helpers.ts"
+import {
+  computeTelemetryStrip,
+  type FactoryTelemetryStrip,
+  formatRelativeTime,
+} from "./factory-helpers.ts"
 import { roleName } from "./factory-words.ts"
 import { type ShownRun, shownWord } from "./run-status.ts"
 
@@ -41,6 +45,99 @@ const STATUS_FILTERS = [
   { value: "failed", label: "Failed" },
   { value: "blocked-recovery", label: "Blocked" },
 ]
+
+function TelemetryStrip({ strip }: { strip: FactoryTelemetryStrip }) {
+  return (
+    <div className="fac-tel-strip" data-testid="factory-telemetry-strip">
+      <span>
+        <b>{strip.runCount}</b> runs
+      </span>
+      <span>
+        <b>{strip.firstPassPct}%</b> right the first time
+      </span>
+      <span>
+        <b>{strip.avgFixRounds}</b> fix rounds each
+      </span>
+      <span>
+        <b>{strip.medianDuration}</b> to finish
+      </span>
+    </div>
+  )
+}
+
+type AutomationRun = NonNullable<ShownRun["automationRun"]>
+
+/** What a schedule's run did: its page, the pull requests it touched and what it asks. */
+function AutomationRunCard({ row, run }: { row: ShownRun; run: AutomationRun }) {
+  return (
+    <section className="fac-card" data-testid="automation-run">
+      <div className="fac-card-head">
+        <strong>
+          {roleName(run.automationId)} · {formatRelativeTime(run.updatedAt)}
+        </strong>
+        <span
+          style={{
+            color: row.shown === "waiting-human" ? "var(--ql-amber-ink)" : undefined,
+          }}
+        >
+          {shownWord(row)}
+        </span>
+      </div>
+      <div className="fac-card-row">
+        <InlineMarkdown text={run.title} />
+      </div>
+      {run.hasPage ? <ReportPage run={run} /> : null}
+      {run.prs.map((pr) => (
+        <PullRequestRow key={`${pr.repository}#${pr.number}`} pr={pr} />
+      ))}
+      <Escalations escalations={run.escalations} />
+    </section>
+  )
+}
+
+function PullRequestRow({ pr }: { pr: AutomationRun["prs"][number] }) {
+  return (
+    <div
+      className="fac-card-row"
+      style={{ display: "grid", gridTemplateColumns: "minmax(160px,1fr) 2fr 130px" }}
+    >
+      <strong>
+        {pr.repository} #{pr.number}
+      </strong>
+      <span>
+        {pr.changes.includes("comments") ? "Review activity · " : ""}
+        {pr.approval.replaceAll("_", " ").toLowerCase()}
+      </span>
+      <span
+        style={{
+          textAlign: "right",
+          color: pr.build === "failed" ? "var(--ql-danger)" : undefined,
+        }}
+      >
+        Build {pr.build}
+      </span>
+    </div>
+  )
+}
+
+function Escalations({ escalations }: Pick<AutomationRun, "escalations">) {
+  if (escalations.length === 0) return null
+  return (
+    <>
+      <div className="fac-card-head" style={{ color: "var(--ql-amber-ink)" }}>
+        Escalations
+      </div>
+      {escalations.map((e) => (
+        <div className="fac-card-row" key={e.question}>
+          <span>
+            {e.repository ? `${e.repository} #${e.number} · ` : ""}
+            <InlineMarkdown text={e.question} />
+          </span>
+        </div>
+      ))}
+    </>
+  )
+}
 
 export function FactoryRunsTab({
   spec,
@@ -92,86 +189,15 @@ export function FactoryRunsTab({
           ) : null}
         </div>
 
-        {strip ? (
-          <div className="fac-tel-strip" data-testid="factory-telemetry-strip">
-            <span>
-              <b>{strip.runCount}</b> runs
-            </span>
-            <span>
-              <b>{strip.firstPassPct}%</b> right the first time
-            </span>
-            <span>
-              <b>{strip.avgFixRounds}</b> fix rounds each
-            </span>
-            <span>
-              <b>{strip.medianDuration}</b> to finish
-            </span>
-          </div>
-        ) : null}
+        {strip ? <TelemetryStrip strip={strip} /> : null}
 
         <FactoryStageOverview spec={spec} runs={inRepos} stageId={stageId} onStage={onStage} />
 
-        {filteredRuns.map((row) => {
-          const run = row.automationRun
-          return run ? (
-            <section key={run.runId} className="fac-card" data-testid="automation-run">
-              <div className="fac-card-head">
-                <strong>
-                  {roleName(run.automationId)} · {formatRelativeTime(run.updatedAt)}
-                </strong>
-                <span
-                  style={{
-                    color: row.shown === "waiting-human" ? "var(--ql-amber-ink)" : undefined,
-                  }}
-                >
-                  {shownWord(row)}
-                </span>
-              </div>
-              <div className="fac-card-row">
-                <InlineMarkdown text={run.title} />
-              </div>
-              {run.hasPage ? <ReportPage run={run} /> : null}
-              {run.prs.map((pr) => (
-                <div
-                  key={`${pr.repository}#${pr.number}`}
-                  className="fac-card-row"
-                  style={{ display: "grid", gridTemplateColumns: "minmax(160px,1fr) 2fr 130px" }}
-                >
-                  <strong>
-                    {pr.repository} #{pr.number}
-                  </strong>
-                  <span>
-                    {pr.changes.includes("comments") ? "Review activity · " : ""}
-                    {pr.approval.replaceAll("_", " ").toLowerCase()}
-                  </span>
-                  <span
-                    style={{
-                      textAlign: "right",
-                      color: pr.build === "failed" ? "var(--ql-danger)" : undefined,
-                    }}
-                  >
-                    Build {pr.build}
-                  </span>
-                </div>
-              ))}
-              {run.escalations.length > 0 ? (
-                <>
-                  <div className="fac-card-head" style={{ color: "var(--ql-amber-ink)" }}>
-                    Escalations
-                  </div>
-                  {run.escalations.map((e) => (
-                    <div className="fac-card-row" key={e.question}>
-                      <span>
-                        {e.repository ? `${e.repository} #${e.number} · ` : ""}
-                        <InlineMarkdown text={e.question} />
-                      </span>
-                    </div>
-                  ))}
-                </>
-              ) : null}
-            </section>
-          ) : null
-        })}
+        {filteredRuns.map((row) =>
+          row.automationRun ? (
+            <AutomationRunCard key={row.automationRun.runId} row={row} run={row.automationRun} />
+          ) : null,
+        )}
         {taskRuns.length > 0 ? (
           <FactoryRunsTable spec={spec} runs={taskRuns} {...(onOpenTask ? { onOpenTask } : {})} />
         ) : null}

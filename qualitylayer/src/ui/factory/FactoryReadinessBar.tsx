@@ -19,7 +19,7 @@ import type {
 } from "../../factory-contracts.ts"
 import { Button } from "../components/ui/button.tsx"
 import { routeHash } from "../hooks-route-hash.ts"
-import { plural } from "./factory-helpers.ts"
+import { errorWords, plural } from "./factory-format.ts"
 import { bindingAgent, bindingProblem, roleName } from "./factory-words.ts"
 
 export type FactoryReadinessBarProps = {
@@ -56,7 +56,7 @@ function AllowCommands({
       await step()
     } catch (err) {
       setChallenge(null)
-      onError(err instanceof Error ? err.message : "Could not allow these commands.")
+      onError(errorWords(err, "Could not allow these commands."))
     } finally {
       setBusy(false)
     }
@@ -215,6 +215,57 @@ const firstGap = (spec: FactorySpec, readiness: FactoryTeammateReadiness): Gap |
   (spec.builtIn ? null : ignoredGap(readiness)) ??
   otherGap(readiness)
 
+const canUnignore = (gap: Gap, { gitVisibility }: FactoryTeammateReadiness): boolean =>
+  gap.Icon === GitBranchIcon && Boolean(gitVisibility.suggestedGitignorePatch)
+
+/** Takes the line that hides the factory out of .gitignore. */
+function LetGitSeeIt({
+  onApply,
+  onError,
+}: {
+  onApply: () => Promise<void>
+  onError: (message: string | null) => void
+}) {
+  const [patching, setPatching] = useState(false)
+
+  async function handlePatch() {
+    setPatching(true)
+    onError(null)
+    try {
+      await onApply()
+    } catch (err) {
+      onError(errorWords(err, "Could not update .gitignore."))
+    } finally {
+      setPatching(false)
+    }
+  }
+
+  return (
+    <Button size="xs" variant="default" disabled={patching} onClick={handlePatch}>
+      {patching ? "Sharing…" : "Let Git see it"}
+    </Button>
+  )
+}
+
+/** Commands are allowed right here; anything else opens where its building block stands. */
+function ConsentMove({
+  item,
+  commandConsent,
+  onOpenConsent,
+  onError,
+}: Pick<FactoryReadinessBarProps, "commandConsent" | "onOpenConsent"> & {
+  item: Unconsented
+  onError: (message: string | null) => void
+}) {
+  if (item.kind === "command-set" && commandConsent)
+    return <AllowCommands key={item.digest} item={item} api={commandConsent} onError={onError} />
+  return onOpenConsent ? (
+    <Button size="xs" variant="default" onClick={onOpenConsent}>
+      Review confirmation
+    </Button>
+  ) : null
+}
+
 export function FactoryReadinessBar({
   spec,
   readiness,
@@ -222,29 +273,12 @@ export function FactoryReadinessBar({
   onOpenConsent,
   commandConsent,
 }: FactoryReadinessBarProps): ReactElement | null {
-  const [patching, setPatching] = useState(false)
-  const [patchError, setPatchError] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
   const gap = firstGap(spec, readiness)
   if (gap === null) return null
   const consent = readiness.unconsentedItems[0]
   const blocked = gap.Icon === BotIcon ? firstBlocked(readiness.bindings) : undefined
-  const canPatch =
-    gap.Icon === GitBranchIcon &&
-    readiness.gitVisibility.suggestedGitignorePatch &&
-    onApplyGitignorePatch !== undefined
-
-  async function handlePatch() {
-    if (!onApplyGitignorePatch) return
-    setPatching(true)
-    setPatchError(null)
-    try {
-      await onApplyGitignorePatch()
-    } catch (err) {
-      setPatchError(err instanceof Error ? err.message : "Could not update .gitignore.")
-    } finally {
-      setPatching(false)
-    }
-  }
+  const patch = canUnignore(gap, readiness) ? onApplyGitignorePatch : undefined
 
   return (
     <div className="fac-ready-bar" role="status" data-testid="factory-readiness-bar">
@@ -253,30 +287,22 @@ export function FactoryReadinessBar({
         {gap.state}
       </span>
       {gap.detail ? <span className="fac-ready-detail">{gap.detail}</span> : null}
-      {patchError ? (
+      {error ? (
         <span className="fac-ready-detail text-destructive" role="alert">
-          {patchError}
+          {error}
         </span>
       ) : null}
       <div className="fac-ready-actions">
         {blocked ? <AgentMove binding={blocked} /> : null}
-        {consent?.kind === "command-set" && commandConsent ? (
-          <AllowCommands
-            key={consent.digest}
+        {consent ? (
+          <ConsentMove
             item={consent}
-            api={commandConsent}
-            onError={setPatchError}
+            {...(commandConsent ? { commandConsent } : {})}
+            {...(onOpenConsent ? { onOpenConsent } : {})}
+            onError={setError}
           />
-        ) : consent && onOpenConsent ? (
-          <Button size="xs" variant="default" onClick={onOpenConsent}>
-            Review confirmation
-          </Button>
         ) : null}
-        {canPatch ? (
-          <Button size="xs" variant="default" disabled={patching} onClick={handlePatch}>
-            {patching ? "Sharing…" : "Let Git see it"}
-          </Button>
-        ) : null}
+        {patch ? <LetGitSeeIt onApply={patch} onError={setError} /> : null}
       </div>
     </div>
   )

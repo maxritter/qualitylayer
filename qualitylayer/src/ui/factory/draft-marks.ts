@@ -39,6 +39,13 @@ function sameWays(before: FactoryStageDef, after: FactoryStageDef, kept: (id: st
   return moved || plain(from) === plain(to)
 }
 
+/** A factory's stages in the order they run. */
+export const stagesInOrder = ({ blueprint }: FactorySpec): DrawnStage[] =>
+  blueprint.stageOrder.flatMap((id) => {
+    const stage = blueprint.stages[id]
+    return stage ? [{ id, stage }] : []
+  })
+
 /** The draft's stages in order, with the removed ones after the stage they followed. */
 export function drawnStages(
   live: FactorySpec,
@@ -58,22 +65,20 @@ export function drawnStages(
       !promptFiles(stage).some((file) => touched.has(file))
     return same ? undefined : "changed"
   }
-  const drawn = after.stageOrder.flatMap((id): DrawnStage[] => {
-    const stage = after.stages[id]
-    if (!stage) return []
-    const mark = markOf(stage)
-    return [{ id, stage, ...(mark ? { mark } : {}) }]
+  const drawn = stagesInOrder(draft).map((entry): DrawnStage => {
+    const mark = markOf(entry.stage)
+    return { ...entry, ...(mark ? { mark } : {}) }
   })
-  before.stageOrder.forEach((id, index) => {
+  for (const [index, id] of before.stageOrder.entries()) {
     const stage = before.stages[id]
-    if (!stage || after.stages[id]) return
+    if (!stage || after.stages[id]) continue
     const previous = before.stageOrder[index - 1]
     drawn.splice(drawn.findIndex((entry) => entry.id === previous) + 1, 0, {
       id,
       stage,
       mark: "removed",
     })
-  })
+  }
   return drawn
 }
 

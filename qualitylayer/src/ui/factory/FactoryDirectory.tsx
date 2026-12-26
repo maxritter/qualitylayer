@@ -108,13 +108,23 @@ function defaultWords(used: readonly DirectoryProject[]): string {
 /** No factory of its own: what the one repository in view uses instead, or that there is none yet. */
 function NoOwnFactory({
   project,
+  registered,
   uses,
   onNewFactory,
 }: {
   project: DirectoryProject | undefined
+  /** At least one repository is registered. */
+  registered: boolean
   uses: string
   onNewFactory: () => void
 }) {
+  if (!registered)
+    return (
+      <div className="fac-empty-row">
+        <FolderGit2Icon size={15} aria-hidden="true" />
+        <span>Add a project to give it factories of its own.</span>
+      </div>
+    )
   return (
     <div className="fac-empty-row" data-testid="no-own-factory">
       {project ? <RepoTile {...project} /> : <FolderGit2Icon size={15} aria-hidden="true" />}
@@ -132,18 +142,96 @@ function NoOwnFactory({
   )
 }
 
-export function FactoryDirectory(props: FactoryDirectoryProps): ReactElement {
-  const { scope, projects, builtins, repoFactories, defaultFor, loading, error } = props
-  const { onOpen, onNewFactory, onNewTask, onAsk, onCopy } = props
-  const [find, setFind] = useState("")
-  const others = useMemo(
-    () =>
-      sortBuiltins(builtins)
-        .filter((b) => b.id !== STANDARD_FACTORY_ID)
-        .sort(byKind),
-    [builtins],
+function OwnFactories({
+  own,
+  defaultFor,
+  onOpen,
+  onAsk,
+  onNewFactory,
+  onNewTask,
+}: Pick<FactoryDirectoryProps, "defaultFor" | "onOpen" | "onAsk" | "onNewFactory" | "onNewTask"> & {
+  own: readonly OwnFactory[]
+}) {
+  return (
+    <div className="fac-bpc-grid" data-testid="own-factories">
+      {own.map(({ entry, project: at }) => (
+        <FactoryCard
+          key={`${at.id} ${entry.id}`}
+          entry={entry}
+          repository={at}
+          usedBy={defaultFor(at.id) === entry.id ? defaultWords([at]) : ""}
+          onOpen={() => onOpen(entry.id, at.id)}
+          actions={[
+            {
+              label: "Refine with agent",
+              Icon: BotIcon,
+              onSelect: () => onAsk(entry),
+            },
+            {
+              label: `New factory in ${at.name}`,
+              Icon: PlusIcon,
+              onSelect: () => onNewFactory(at.id),
+            },
+          ]}
+          projectId={at.id}
+          {...(onNewTask ? { onNewTask } : {})}
+        />
+      ))}
+    </div>
   )
-  const query = find.trim().toLowerCase()
+}
+
+/** What New task needs from a card; empty where no task can start. */
+type StartProps = { onNewTask?: StartFactory; projectId?: string }
+
+function BuiltinFactories({
+  cards,
+  usedBy,
+  start,
+  onOpen,
+  onCopy,
+  onAsk,
+}: Pick<FactoryDirectoryProps, "onOpen" | "onCopy" | "onAsk"> & {
+  cards: readonly FactoryDiscoveryEntry[]
+  usedBy: (factoryId: string) => string
+  start: StartProps
+}) {
+  return (
+    <section className="fac-dir-sec" aria-label="Built-in factories">
+      <h2 className="fac-grp-h">For one kind of work</h2>
+      <div className="fac-bpc-grid" data-testid="blueprint-gallery">
+        {cards.map((entry) => (
+          <FactoryCard
+            key={entry.id}
+            entry={entry}
+            usedBy={usedBy(entry.id)}
+            onOpen={() => onOpen(entry.id)}
+            actions={[
+              {
+                label: "Copy to repository…",
+                Icon: CopyIcon,
+                onSelect: () => onCopy(entry.id),
+              },
+              {
+                label: "Adapt with agent",
+                Icon: BotIcon,
+                onSelect: () => onAsk(entry),
+              },
+            ]}
+            {...start}
+          />
+        ))}
+      </div>
+    </section>
+  )
+}
+
+/** What the scope and the search leave to show. */
+function directoryView(
+  { scope, projects, builtins, repoFactories, defaultFor, loading, error }: FactoryDirectoryProps,
+  others: readonly FactoryDiscoveryEntry[],
+  query: string,
+) {
   const matches = (...text: (string | undefined)[]) => text.join(" ").toLowerCase().includes(query)
   const cards = others.filter((b) => matches(b.name, blueprintName(b.id), b.description))
   const standard =
@@ -157,16 +245,38 @@ export function FactoryDirectory(props: FactoryDirectoryProps): ReactElement {
         matches(at.name, entry.name, entry.id, entry.description),
       )
     : []
+  const settled = !loading || error !== null
   // Until the repositories answered, only Standard stands: their cards come above the built-in ones.
-  const listed = !showOwn || !loading || repoFactories.length > 0 || error !== null
+  const listed = !showOwn || settled || repoFactories.length > 0
   const named = inScope.filter((p) => matches(p.name))
-  const none =
-    showOwn && !loading && !error && own.length === 0 && (named.length === 1 || query === "")
-  const alone = named.length === 1 ? named[0] : undefined
-  const nameOf = (id: string) => builtins.find((b) => b.id === id)?.name ?? roleName(id)
+  const noneShown = showOwn && !loading && !error && own.length === 0
+  const none = noneShown && (named.length === 1 || query === "")
   const usedBy = (id: string) => defaultWords(inScope.filter((p) => defaultFor(p.id) === id))
-  const start = onNewTask ? { onNewTask, ...(project ? { projectId: project.id } : {}) } : {}
   const nothing = !standard && cards.length === 0 && own.length === 0 && !none
+  const alone = named.length === 1 ? named[0] : undefined
+  return { cards, standard, project, own, listed, none, alone, usedBy, nothing }
+}
+
+export function FactoryDirectory(props: FactoryDirectoryProps): ReactElement {
+  const { scope, projects, builtins, defaultFor, loading, error } = props
+  const { onOpen, onNewFactory, onNewTask } = props
+  const [find, setFind] = useState("")
+  const others = useMemo(
+    () =>
+      sortBuiltins(builtins)
+        .filter((b) => b.id !== STANDARD_FACTORY_ID)
+        .sort(byKind),
+    [builtins],
+  )
+  const { cards, standard, project, own, listed, none, alone, usedBy, nothing } = directoryView(
+    props,
+    others,
+    find.trim().toLowerCase(),
+  )
+  const nameOf = (id: string) => builtins.find((b) => b.id === id)?.name ?? roleName(id)
+  const start: StartProps = onNewTask
+    ? { onNewTask, ...(project ? { projectId: project.id } : {}) }
+    : {}
 
   return (
     <main className="fac-root" aria-label="Factories" data-testid="factory-directory">
@@ -228,39 +338,11 @@ export function FactoryDirectory(props: FactoryDirectoryProps): ReactElement {
           <section className="fac-dir-sec" aria-label="Your factories">
             <h2 className="fac-grp-h">Your factories</h2>
             {own.length > 0 ? (
-              <div className="fac-bpc-grid" data-testid="own-factories">
-                {own.map(({ entry, project: at }) => (
-                  <FactoryCard
-                    key={`${at.id} ${entry.id}`}
-                    entry={entry}
-                    repository={at}
-                    usedBy={defaultFor(at.id) === entry.id ? defaultWords([at]) : ""}
-                    onOpen={() => onOpen(entry.id, at.id)}
-                    actions={[
-                      {
-                        label: "Refine with agent",
-                        Icon: BotIcon,
-                        onSelect: () => onAsk(entry),
-                      },
-                      {
-                        label: `New factory in ${at.name}`,
-                        Icon: PlusIcon,
-                        onSelect: () => onNewFactory(at.id),
-                      },
-                    ]}
-                    projectId={at.id}
-                    {...(onNewTask ? { onNewTask } : {})}
-                  />
-                ))}
-              </div>
-            ) : projects.length === 0 ? (
-              <div className="fac-empty-row">
-                <FolderGit2Icon size={15} aria-hidden="true" />
-                <span>Add a project to give it factories of its own.</span>
-              </div>
+              <OwnFactories own={own} {...props} />
             ) : (
               <NoOwnFactory
                 project={alone}
+                registered={projects.length > 0}
                 uses={alone ? nameOf(defaultFor(alone.id)) : ""}
                 onNewFactory={() => onNewFactory(alone?.id)}
               />
@@ -268,32 +350,7 @@ export function FactoryDirectory(props: FactoryDirectoryProps): ReactElement {
           </section>
         ) : null}
         {listed && cards.length > 0 ? (
-          <section className="fac-dir-sec" aria-label="Built-in factories">
-            <h2 className="fac-grp-h">For one kind of work</h2>
-            <div className="fac-bpc-grid" data-testid="blueprint-gallery">
-              {cards.map((entry) => (
-                <FactoryCard
-                  key={entry.id}
-                  entry={entry}
-                  usedBy={usedBy(entry.id)}
-                  onOpen={() => onOpen(entry.id)}
-                  actions={[
-                    {
-                      label: "Copy to repository…",
-                      Icon: CopyIcon,
-                      onSelect: () => onCopy(entry.id),
-                    },
-                    {
-                      label: "Adapt with agent",
-                      Icon: BotIcon,
-                      onSelect: () => onAsk(entry),
-                    },
-                  ]}
-                  {...start}
-                />
-              ))}
-            </div>
-          </section>
+          <BuiltinFactories cards={cards} usedBy={usedBy} start={start} {...props} />
         ) : null}
         {nothing && listed ? (
           <PageNoMatch title="No factory matches">

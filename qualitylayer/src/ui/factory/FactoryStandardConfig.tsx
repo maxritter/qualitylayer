@@ -1,97 +1,42 @@
 // Standard's Config panel (Section B): one direct control per choice, grouped Plan → Implement →
-// Verify, with a stage filter synced to the blueprint. Every click saves at once; a refused save
-// rolls the control back to the last saved value and says why beside the row.
+// Verify, with a stage filter synced to the blueprint. standard/use-standard-defaults.ts reads and
+// saves the values.
 import {
   ArrowLeftIcon,
   BotIcon,
-  ChartLineIcon,
   CheckIcon,
   CopyIcon,
-  EyeIcon,
-  FolderGit2Icon,
   GitMergeIcon,
-  GitPullRequestIcon,
   HammerIcon,
-  HandIcon,
-  InfoIcon,
-  KeyRoundIcon,
   LayoutListIcon,
   ListChecksIcon,
-  LoaderCircleIcon,
   LockIcon,
   type LucideIcon,
-  PackageIcon,
-  PlayIcon,
   RotateCcwIcon,
-  ScaleIcon,
-  ScanEyeIcon,
-  ShieldAlertIcon,
   ShieldCheckIcon,
-  SlidersHorizontalIcon,
-  TriangleAlertIcon,
-  UserCheckIcon,
-  UserRoundIcon,
   WorkflowIcon,
 } from "lucide-react"
-import { type ReactElement, useCallback, useEffect, useMemo, useRef, useState } from "react"
+import type { ReactElement } from "react"
 import type { FactorySpec, FactoryTeammateReadiness } from "../../factory-contracts.ts"
-import type {
-  StandardDefaultsApi,
-  StandardDefaultsState,
-  StandardDefaultsTarget,
-} from "../api-factories.ts"
+import type { StandardDefaultsApi } from "../api-factories.ts"
 import { Button } from "../components/ui/button.tsx"
-import { Switch } from "../components/ui/switch.tsx"
-import { ApiError } from "../http.ts"
-import { AgentMark } from "../kit/marks/AgentMark.tsx"
 import { Segmented } from "../Segmented.tsx"
 import { StandardPageRow } from "./FactoryPageSections.tsx"
-import { standInWords } from "./FactoryRoles.tsx"
-import { humanAgentName, plural } from "./factory-helpers.ts"
-import { iconByName } from "./factory-icons.ts"
-import { modelWords } from "./factory-words.ts"
+import { plural } from "./factory-helpers.ts"
+import { StandardConfigRow } from "./standard/StandardConfigRow.tsx"
+import { StandardProblems, StandardScope } from "./standard/StandardScope.tsx"
 import {
-  type ConfigRow,
-  changedKeys,
-  orderedChoices,
-  type ParamValue,
-  paramHint,
-  paramLabel,
-  paramValues,
-  patchFor,
-  standardConfigGroups,
-} from "./standard-config.ts"
-
-const PARAM_ICONS: Readonly<Record<string, LucideIcon>> = {
-  planApproval: HandIcon,
-  designReview: ScanEyeIcon,
-  sessionMode: PlayIcon,
-  finalApproval: ShieldCheckIcon,
-  independentReview: ScaleIcon,
-  secondOpinion: UserCheckIcon,
-  securityScans: ShieldCheckIcon,
-  sonar: ChartLineIcon,
-  pullRequest: GitPullRequestIcon,
-  pullRequestWatch: EyeIcon,
-  scanSecrets: KeyRoundIcon,
-  scanDependencies: PackageIcon,
-  scanWorkflows: WorkflowIcon,
-  scanRiskyCode: ShieldAlertIcon,
-}
+  RESET,
+  type StandardDefaults,
+  useStandardDefaults,
+} from "./standard/use-standard-defaults.ts"
+import { type ConfigGroup, standardConfigGroups } from "./standard-config.ts"
 
 const STAGE_ICONS: Readonly<Record<string, LucideIcon>> = {
   plan: ListChecksIcon,
   implement: HammerIcon,
   verify: ShieldCheckIcon,
 }
-
-/** Which worker runs a review, to show the agent it binds to on this computer. */
-const REVIEW_WORKERS: Readonly<Record<string, string>> = {
-  independentReview: "reviewer",
-  secondOpinion: "second-opinion",
-}
-
-type RowError = { message: string; conflict: boolean; patch: Record<string, ParamValue> }
 
 export type FactoryStandardConfigProps = {
   /** Effective Standard from the factory detail; replaced by the defaults route once it answers. */
@@ -107,6 +52,143 @@ export type FactoryStandardConfigProps = {
   onCopyToRepository: () => void
 }
 
+const ALL_STAGES = "__all__"
+
+function StageFilter({
+  groups,
+  stageFilter,
+  onStageFilter,
+}: Pick<FactoryStandardConfigProps, "stageFilter" | "onStageFilter"> & {
+  groups: readonly ConfigGroup[]
+}) {
+  return (
+    <div className="fac-cfg-filter">
+      <Segmented
+        size="sm"
+        label="Show settings for"
+        value={stageFilter || ALL_STAGES}
+        onChange={(next) => onStageFilter(next === ALL_STAGES ? "" : next)}
+        options={[
+          { id: ALL_STAGES, label: "All stages", icon: <LayoutListIcon aria-hidden="true" /> },
+          ...groups.map((g) => {
+            const StageIcon = STAGE_ICONS[g.stageId] ?? WorkflowIcon
+            return { id: g.stageId, label: g.label, icon: <StageIcon aria-hidden="true" /> }
+          }),
+        ]}
+      />
+    </div>
+  )
+}
+
+function AutoMergeRow() {
+  return (
+    <div className="fac-cfg-row" data-param-id="autoMerge">
+      <div className="fac-cfg-l">
+        <GitMergeIcon size={15} aria-hidden="true" />
+        <span className="fac-cfg-name">Auto-merge</span>
+        <span className="fac-cfg-end fac-cfg-lock">
+          <LockIcon size={12} aria-hidden="true" />
+          Never
+        </span>
+      </div>
+      <span className="fac-cfg-hint">You merge. QualityLayer never does.</span>
+    </div>
+  )
+}
+
+function StageGroup({
+  group,
+  defaults,
+  readiness,
+  stageFilter,
+  onStageFilter,
+}: Pick<FactoryStandardConfigProps, "readiness" | "stageFilter" | "onStageFilter"> & {
+  group: ConfigGroup
+  defaults: StandardDefaults
+}) {
+  const StageIcon = STAGE_ICONS[group.stageId] ?? WorkflowIcon
+  const mayMerge = group.stageId === "verify" && defaults.spec.parameters.pullRequest
+  return (
+    <section className="fac-cfg-group" data-stage={group.stageId}>
+      <div className="fac-cfg-group-h">
+        <h3>
+          <StageIcon size={12} aria-hidden="true" />
+          {group.label}
+        </h3>
+        {stageFilter ? (
+          <button type="button" className="fac-cfg-back" onClick={() => onStageFilter("")}>
+            <ArrowLeftIcon size={12} aria-hidden="true" />
+            All stages
+          </button>
+        ) : null}
+      </div>
+      {group.rows.map((row) => (
+        <StandardConfigRow key={row.def.id} row={row} defaults={defaults} readiness={readiness} />
+      ))}
+      {mayMerge ? <AutoMergeRow /> : null}
+      <StandardPageRow stageId={group.stageId} />
+    </section>
+  )
+}
+
+function ResetRow({ defaults }: { defaults: StandardDefaults }) {
+  const { override, canWrite, busy, savedAt, reset } = defaults
+  const changeCount = defaults.changed.size
+  const underneath = override ? "your defaults" : "built-in"
+  return (
+    <div className="fac-cfg-reset">
+      <Button
+        size="sm"
+        variant="outline"
+        disabled={!canWrite || busy || changeCount === 0}
+        onClick={() => void reset()}
+      >
+        <RotateCcwIcon size={13} aria-hidden="true" />
+        <span>{override ? "Use my defaults here" : "Reset to built-in defaults"}</span>
+      </Button>
+      <span className="fac-cfg-hint">
+        {changeCount > 0
+          ? `${plural(changeCount, "change")} from ${underneath}`
+          : `Same as ${underneath}`}
+      </span>
+      {savedAt === RESET ? (
+        <span className="fac-cfg-status" data-tone="ok" role="status">
+          <CheckIcon size={12} aria-hidden="true" />
+          Reset saved
+        </span>
+      ) : null}
+    </div>
+  )
+}
+
+function RefineRow({
+  onRefineWithAgent,
+  onCopyToRepository,
+}: Pick<FactoryStandardConfigProps, "onRefineWithAgent" | "onCopyToRepository">) {
+  return (
+    <div className="fac-cfg-refine">
+      <b>
+        <BotIcon size={14} aria-hidden="true" />
+        Refine with agent <small>optional</small>
+      </b>
+      <p>
+        For custom stages, repository-specific checks, or a factory checked into Git. Not needed for
+        anything above.
+      </p>
+      <div className="fac-cfg-refine-row">
+        <Button size="sm" variant="outline" onClick={onRefineWithAgent}>
+          <BotIcon size={13} aria-hidden="true" />
+          <span>Refine with agent…</span>
+        </Button>
+        <Button size="sm" variant="ghost" onClick={onCopyToRepository}>
+          <CopyIcon size={13} aria-hidden="true" />
+          <span>Copy to a repository…</span>
+        </Button>
+      </div>
+    </div>
+  )
+}
+
 export function FactoryStandardConfig({
   spec: initialSpec,
   readiness,
@@ -118,475 +200,27 @@ export function FactoryStandardConfig({
   onRefineWithAgent,
   onCopyToRepository,
 }: FactoryStandardConfigProps): ReactElement {
-  const [state, setState] = useState<StandardDefaultsState | null>(null)
-  const [loadError, setLoadError] = useState<string | null>(null)
-  const [override, setOverride] = useState(false)
-  const [pending, setPending] = useState<Record<string, ParamValue>>({})
-  const [rowErrors, setRowErrors] = useState<Record<string, RowError>>({})
-  const [savedAt, setSavedAt] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  const reqRef = useRef(0)
-  const onSpecChangeRef = useRef(onSpecChange)
-  onSpecChangeRef.current = onSpecChange
-
-  const projectId = project?.id ?? ""
-  const projectCheckout = project?.checkoutId ?? ""
-  const projectTarget = useMemo<StandardDefaultsTarget | null>(
-    () =>
-      projectId
-        ? {
-            scope: "project",
-            projectId,
-            ...(projectCheckout ? { checkoutId: projectCheckout } : {}),
-          }
-        : null,
-    [projectId, projectCheckout],
-  )
-  const writeTarget: StandardDefaultsTarget =
-    override && projectTarget ? projectTarget : { scope: "personal" }
-
-  const load = useCallback(async () => {
-    if (!api) return null
-    const reqId = ++reqRef.current
-    try {
-      const next = await api.read(projectTarget ?? { scope: "personal" })
-      if (reqId !== reqRef.current) return null
-      setState(next)
-      setLoadError(null)
-      setOverride(next.scope === "project" && Object.keys(next.project).length > 0)
-      onSpecChangeRef.current?.(next.spec)
-      return next
-    } catch (err) {
-      if (reqId !== reqRef.current) return null
-      setLoadError(err instanceof Error ? err.message : "Could not read Standard defaults.")
-      return null
-    }
-  }, [api, projectTarget])
-
-  useEffect(() => {
-    setPending({})
-    setRowErrors({})
-    setSavedAt(null)
-    void load()
-  }, [load])
-
-  const spec = state?.spec ?? initialSpec
-  const confirmed = useMemo(() => paramValues(spec), [spec])
-  const values = { ...confirmed, ...pending }
-  const builtin = state?.builtin ?? confirmed
-  const base: Record<string, ParamValue> =
-    override && state ? { ...builtin, ...state.personal } : { ...builtin }
-  const changed = new Set(changedKeys(confirmed, base, spec))
-  const groups = standardConfigGroups(spec)
+  const defaults = useStandardDefaults({ initialSpec, project, api, onSpecChange })
+  const groups = standardConfigGroups(defaults.spec)
   const shown = stageFilter ? groups.filter((g) => g.stageId === stageFilter) : groups
-  const canWrite = api !== null && state !== null
-
-  function failure(err: unknown): { message: string; conflict: boolean } {
-    if (err instanceof ApiError && err.status === 409)
-      return { message: "Changed elsewhere since this page loaded.", conflict: true }
-    if (err instanceof ApiError && err.status === 403)
-      return { message: "Open the App to change Standard defaults.", conflict: false }
-    return {
-      message: err instanceof Error ? err.message : "Could not save.",
-      conflict: false,
-    }
-  }
-
-  async function save(rowId: string, patch: Record<string, ParamValue>, revision?: string) {
-    if (!api || !state) return
-    setPending((prev) => ({ ...prev, ...patch }))
-    setRowErrors((prev) => {
-      const { [rowId]: _drop, ...rest } = prev
-      return rest
-    })
-    setSavedAt(null)
-    try {
-      const next = await api.write(writeTarget, patch, revision ?? state.revision)
-      setState(next)
-      onSpecChange?.(next.spec)
-      setSavedAt(rowId)
-    } catch (err) {
-      setRowErrors((prev) => ({ ...prev, [rowId]: { ...failure(err), patch } }))
-    } finally {
-      // Never keep a refused choice looking selected: the confirmed value shows again.
-      setPending((prev) => {
-        const next = { ...prev }
-        for (const key of Object.keys(patch)) delete next[key]
-        return next
-      })
-    }
-  }
-
-  async function reapply(rowId: string) {
-    const error = rowErrors[rowId]
-    if (!error) return
-    const fresh = await load()
-    if (fresh) await save(rowId, error.patch, fresh.revision)
-  }
-
-  async function reloadRow(rowId: string) {
-    setRowErrors((prev) => {
-      const { [rowId]: _drop, ...rest } = prev
-      return rest
-    })
-    await load()
-  }
-
-  async function reset() {
-    if (!api || !state) return
-    setBusy(true)
-    try {
-      const next = await api.reset(writeTarget, state.revision)
-      if (override && projectTarget) {
-        const fresh = await api.read(projectTarget)
-        setState(fresh)
-        onSpecChange?.(fresh.spec)
-        setOverride(false)
-      } else {
-        setState(next)
-        onSpecChange?.(next.spec)
-      }
-      setRowErrors({})
-      setSavedAt("__reset__")
-    } catch (err) {
-      setRowErrors({ __reset__: { ...failure(err), patch: {} } })
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function toggleOverride(next: boolean) {
-    if (next) {
-      setOverride(true)
-      return
-    }
-    if (!api || !projectTarget || !state) return
-    if (Object.keys(state.project).length === 0) {
-      setOverride(false)
-      return
-    }
-    setBusy(true)
-    try {
-      await api.reset(projectTarget, state.revision)
-      const fresh = await api.read(projectTarget)
-      setState(fresh)
-      onSpecChange?.(fresh.spec)
-      setOverride(false)
-    } catch (err) {
-      setRowErrors({ __reset__: { ...failure(err), patch: {} } })
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  function agentFor(paramId: string) {
-    const worker = REVIEW_WORKERS[paramId]
-    if (!worker || !readiness) return null
-    const binding = readiness.bindings.find((b) => b.workerId === worker)
-    return binding?.resolvedAgent ? binding : null
-  }
-
-  function renderControl(row: ConfigRow): ReactElement | null {
-    const def = row.def
-    const current = values[def.id]
-    const label = paramLabel(def)
-    const disabled = !canWrite || def.locked || pending[def.id] !== undefined
-    if (def.type === "enum") {
-      return (
-        <Segmented
-          size="sm"
-          label={label}
-          value={String(current)}
-          onChange={(next) => {
-            if (next !== current) void save(def.id, patchFor(def.id, next, spec))
-          }}
-          options={orderedChoices(def).map((choice) => {
-            const Icon = choice.icon ? iconByName(choice.icon) : SlidersHorizontalIcon
-            return {
-              id: choice.value,
-              label: choice.label ?? choice.value,
-              icon: <Icon aria-hidden="true" />,
-              disabled,
-              ...(choice.description ? { hint: choice.description } : {}),
-            }
-          })}
-        />
-      )
-    }
-    if (def.type === "boolean") {
-      return (
-        <Switch
-          checked={Boolean(current)}
-          disabled={disabled}
-          aria-label={label}
-          onCheckedChange={(next) => void save(def.id, { [def.id]: next })}
-        />
-      )
-    }
-    return null
-  }
-
-  function renderChildren(row: ConfigRow): ReactElement | null {
-    if (row.children.length === 0 || values[row.def.id] === "off") return null
-    return (
-      <fieldset className="fac-cfg-chips" aria-label={`${paramLabel(row.def)} kinds`}>
-        {row.children.map((child) => {
-          const Icon = PARAM_ICONS[child.id] ?? ShieldCheckIcon
-          const on = Boolean(values[child.id])
-          return (
-            <button
-              key={child.id}
-              type="button"
-              aria-pressed={on}
-              disabled={!canWrite || pending[child.id] !== undefined}
-              title={child.description}
-              onClick={() => void save(row.def.id, { [child.id]: !on })}
-            >
-              <Icon size={12} aria-hidden="true" />
-              <span>{paramLabel(child)}</span>
-            </button>
-          )
-        })}
-      </fieldset>
-    )
-  }
-
-  function renderRow(row: ConfigRow): ReactElement {
-    const def = row.def
-    const Icon = PARAM_ICONS[def.id] ?? SlidersHorizontalIcon
-    const isChanged = changed.has(def.id) || row.children.some((child) => changed.has(child.id))
-    const error = rowErrors[def.id]
-    const saving =
-      pending[def.id] !== undefined || row.children.some((c) => pending[c.id] !== undefined)
-    const agent = values[def.id] !== "off" ? agentFor(def.id) : null
-    const hint = paramHint(def, values[def.id])
-    const inline = def.type === "boolean"
-    return (
-      <div
-        key={def.id}
-        className="fac-cfg-row"
-        data-param-id={def.id}
-        data-error={error ? "true" : undefined}
-      >
-        <div className="fac-cfg-l">
-          <Icon size={15} aria-hidden="true" />
-          <span className="fac-cfg-name" title={def.description}>
-            {paramLabel(def)}
-          </span>
-          {isChanged ? (
-            <i
-              className="fac-cfg-dot"
-              title={override ? "Changed from your defaults" : "Changed from built-in"}
-            />
-          ) : null}
-          {inline ? <span className="fac-cfg-end">{renderControl(row)}</span> : null}
-        </div>
-        {inline ? null : renderControl(row)}
-        {renderChildren(row)}
-        {agent?.resolvedAgent ? (
-          <span className="fac-cfg-who">
-            <AgentMark agent={agent.resolvedAgent} size={13} />
-            <b>{humanAgentName(agent.resolvedAgent)}</b>
-            <span>
-              {[modelWords(agent.resolvedAgent, agent.resolvedModel), standInWords(agent)]
-                .filter(Boolean)
-                .join(" · ")}
-            </span>
-          </span>
-        ) : null}
-        {hint ? <span className="fac-cfg-hint">{hint}</span> : null}
-        {saving ? (
-          <span className="fac-cfg-status" role="status">
-            <LoaderCircleIcon size={12} aria-hidden="true" />
-            Saving…
-          </span>
-        ) : savedAt === def.id ? (
-          <span className="fac-cfg-status" data-tone="ok" role="status">
-            <CheckIcon size={12} aria-hidden="true" />
-            Saved · new tasks use it
-          </span>
-        ) : null}
-        {error ? (
-          <div className="fac-cfg-err" role="alert" data-testid={`standard-save-error-${def.id}`}>
-            <TriangleAlertIcon size={13} aria-hidden="true" />
-            <span>Not saved. {error.message}</span>
-            <Button size="xs" variant="outline" onClick={() => void reloadRow(def.id)}>
-              Reload defaults
-            </Button>
-            <Button size="xs" variant="ghost" onClick={() => void reapply(def.id)}>
-              Reapply my choice
-            </Button>
-          </div>
-        ) : null}
-      </div>
-    )
-  }
-
-  const changeCount = changed.size
-  const anyError = Object.keys(rowErrors).length > 0
 
   return (
     <div className="fac-cfg" data-testid="standard-config">
-      <div className="fac-cfg-filter">
-        <Segmented
-          size="sm"
-          label="Show settings for"
-          value={stageFilter || "__all__"}
-          onChange={(next) => onStageFilter(next === "__all__" ? "" : next)}
-          options={[
-            { id: "__all__", label: "All stages", icon: <LayoutListIcon aria-hidden="true" /> },
-            ...groups.map((g) => {
-              const StageIcon = STAGE_ICONS[g.stageId] ?? WorkflowIcon
-              return { id: g.stageId, label: g.label, icon: <StageIcon aria-hidden="true" /> }
-            }),
-          ]}
+      <StageFilter groups={groups} stageFilter={stageFilter} onStageFilter={onStageFilter} />
+      <StandardScope project={project} defaults={defaults} />
+      <StandardProblems defaults={defaults} />
+      {shown.map((group) => (
+        <StageGroup
+          key={group.stageId}
+          group={group}
+          defaults={defaults}
+          readiness={readiness}
+          stageFilter={stageFilter}
+          onStageFilter={onStageFilter}
         />
-      </div>
-
-      {override && project ? (
-        <div className="fac-cfg-banner" data-tone="repo">
-          <FolderGit2Icon size={16} aria-hidden="true" />
-          <b>{project.name} only</b>
-          <span>Overrides your Standard defaults in this repository. Saved on this computer.</span>
-        </div>
-      ) : (
-        <div className="fac-cfg-banner">
-          <UserRoundIcon size={16} aria-hidden="true" />
-          <b>Your personal Standard defaults</b>
-          <span>
-            Applies to every repository using Standard. Saved on this computer, never committed.
-          </span>
-        </div>
-      )}
-
-      {project ? (
-        project.usesStandard ? (
-          <div className="fac-cfg-ovr">
-            <FolderGit2Icon size={15} aria-hidden="true" />
-            <span>
-              Override for this repository only
-              <small>
-                {override
-                  ? "Other repositories keep your defaults."
-                  : `Off: ${project.name} follows your defaults.`}
-              </small>
-            </span>
-            <Switch
-              checked={override}
-              disabled={!canWrite || busy}
-              aria-label={`Override for ${project.name} only`}
-              onCheckedChange={(next) => void toggleOverride(next)}
-            />
-          </div>
-        ) : (
-          <div className="fac-cfg-ovr">
-            <InfoIcon size={15} aria-hidden="true" />
-            <span>
-              {project.name} uses another factory
-              <small>These values apply when a task there picks Standard.</small>
-            </span>
-          </div>
-        )
-      ) : null}
-
-      {loadError ? (
-        <div className="fac-cfg-err" role="alert">
-          <TriangleAlertIcon size={13} aria-hidden="true" />
-          <span>{loadError}</span>
-          <Button size="xs" variant="outline" onClick={() => void load()}>
-            Retry
-          </Button>
-        </div>
-      ) : null}
-      {anyError && !loadError ? (
-        <div className="fac-cfg-err" role="alert" data-testid="standard-save-banner">
-          <TriangleAlertIcon size={13} aria-hidden="true" />
-          <span>
-            {rowErrors.__reset__
-              ? `Reset not saved. ${rowErrors.__reset__.message}`
-              : "A change was not saved. The last saved value shows again."}
-          </span>
-        </div>
-      ) : null}
-
-      {shown.map((group) => {
-        const StageIcon = STAGE_ICONS[group.stageId] ?? WorkflowIcon
-        return (
-          <section key={group.stageId} className="fac-cfg-group" data-stage={group.stageId}>
-            <div className="fac-cfg-group-h">
-              <h3>
-                <StageIcon size={12} aria-hidden="true" />
-                {group.label}
-              </h3>
-              {stageFilter ? (
-                <button type="button" className="fac-cfg-back" onClick={() => onStageFilter("")}>
-                  <ArrowLeftIcon size={12} aria-hidden="true" />
-                  All stages
-                </button>
-              ) : null}
-            </div>
-            {group.rows.map(renderRow)}
-            {group.stageId === "verify" && spec.parameters.pullRequest ? (
-              <div className="fac-cfg-row" data-param-id="autoMerge">
-                <div className="fac-cfg-l">
-                  <GitMergeIcon size={15} aria-hidden="true" />
-                  <span className="fac-cfg-name">Auto-merge</span>
-                  <span className="fac-cfg-end fac-cfg-lock">
-                    <LockIcon size={12} aria-hidden="true" />
-                    Never
-                  </span>
-                </div>
-                <span className="fac-cfg-hint">You merge. QualityLayer never does.</span>
-              </div>
-            ) : null}
-            <StandardPageRow stageId={group.stageId} />
-          </section>
-        )
-      })}
-
-      <div className="fac-cfg-reset">
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={!canWrite || busy || changeCount === 0}
-          onClick={() => void reset()}
-        >
-          <RotateCcwIcon size={13} aria-hidden="true" />
-          <span>{override ? "Use my defaults here" : "Reset to built-in defaults"}</span>
-        </Button>
-        <span className="fac-cfg-hint">
-          {changeCount > 0
-            ? `${plural(changeCount, "change")} from ${override ? "your defaults" : "built-in"}`
-            : `Same as ${override ? "your defaults" : "built-in"}`}
-        </span>
-        {savedAt === "__reset__" ? (
-          <span className="fac-cfg-status" data-tone="ok" role="status">
-            <CheckIcon size={12} aria-hidden="true" />
-            Reset saved
-          </span>
-        ) : null}
-      </div>
-
-      <div className="fac-cfg-refine">
-        <b>
-          <BotIcon size={14} aria-hidden="true" />
-          Refine with agent <small>optional</small>
-        </b>
-        <p>
-          For custom stages, repository-specific checks, or a factory checked into Git. Not needed
-          for anything above.
-        </p>
-        <div className="fac-cfg-refine-row">
-          <Button size="sm" variant="outline" onClick={onRefineWithAgent}>
-            <BotIcon size={13} aria-hidden="true" />
-            <span>Refine with agent…</span>
-          </Button>
-          <Button size="sm" variant="ghost" onClick={onCopyToRepository}>
-            <CopyIcon size={13} aria-hidden="true" />
-            <span>Copy to a repository…</span>
-          </Button>
-        </div>
-      </div>
+      ))}
+      <ResetRow defaults={defaults} />
+      <RefineRow onRefineWithAgent={onRefineWithAgent} onCopyToRepository={onCopyToRepository} />
     </div>
   )
 }

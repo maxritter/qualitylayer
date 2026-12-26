@@ -1,13 +1,6 @@
 // Create a custom component with your agent: the request to copy, and a check of the starter file.
 // The check's result clears whenever its inputs change.
-import {
-  AlertTriangleIcon,
-  BlocksIcon,
-  BotIcon,
-  ClipboardIcon,
-  ShieldCheckIcon,
-  ShieldXIcon,
-} from "lucide-react"
+import { AlertTriangleIcon, BlocksIcon, ShieldCheckIcon, ShieldXIcon } from "lucide-react"
 import { type ReactElement, useState } from "react"
 import type {
   ComponentDescriptor,
@@ -25,7 +18,9 @@ import {
   DialogTitle,
 } from "../components/ui/dialog.tsx"
 import { FieldSelect } from "../kit/FieldSelect.tsx"
-import { plural } from "./factory-helpers.ts"
+import { FactoryAlert } from "./FactoryAlert.tsx"
+import { FactoryPrompt } from "./FactoryPrompt.tsx"
+import { errorWords, plural } from "./factory-format.ts"
 import { catalogKindIcon } from "./factory-icons.ts"
 
 const COMPONENT_KINDS = (
@@ -46,8 +41,11 @@ type FactoryAuthorDrawerProps = {
   onClose: () => void
 }
 
+/** These kinds render something; the others run a command. */
+const isDrawn = (kind: ComponentKind): boolean => kind === "plan-block" || kind === "stage"
+
 function componentPrompt(name: string, kind: ComponentKind, tier: 1 | 2, goal: string): string {
-  const tierFlag = kind === "plan-block" || kind === "stage" ? ` --tier ${tier}` : ""
+  const tierFlag = isDrawn(kind) ? ` --tier ${tier}` : ""
   return [
     `Inspect this repository and create a reusable QualityLayer component named "${name}" (kind: ${kind}, tier: ${tier}).`,
     `Goal: ${goal.trim() || "A repo-local building block."}`,
@@ -66,7 +64,7 @@ function componentStarter(name: string, kind: ComponentKind, tier: 1 | 2, goal: 
     `title: "${name.replace(/-/g, " ")}"`,
     `description: "${(goal || "Repo-local composable building block.").replace(/"/g, "'")}"`,
     'license: "Apache-2.0"',
-    kind === "plan-block" || kind === "stage"
+    isDrawn(kind)
       ? `render:\n  tier: ${tier}\n  tree:\n    - as: text\n      from: /summary`
       : 'command:\n  resultFormat: "ql-check-result/v1"\n  run: "./run.sh"',
   ].join("\n")
@@ -79,6 +77,41 @@ type ComponentReceipt = {
   descriptor?: ComponentDescriptor
 }
 
+/** What the check of the starter file found, for the exact text it read. */
+function ValidationResult({ receipt, name }: { receipt: ComponentReceipt; name: string }) {
+  return (
+    <div className="fac-receipt" data-testid="author-validation-receipt">
+      {receipt.valid ? (
+        <span data-s="valid">
+          <ShieldCheckIcon size={13} aria-hidden="true" />
+          Valid · local/{name} · this exact text
+        </span>
+      ) : (
+        <span data-s="invalid">
+          <ShieldXIcon size={13} aria-hidden="true" />
+          {plural(receipt.diagnostics.length, "problem")}
+        </span>
+      )}
+      {receipt.diagnostics.length > 0 ? (
+        <ul className="fac-diag-list">
+          {receipt.diagnostics.map((d) => (
+            <li
+              key={`${d.code}-${d.file}-${d.line ?? 0}-${d.message}`}
+              className="fac-diag-item"
+              data-severity={d.severity}
+            >
+              <AlertTriangleIcon size={13} aria-hidden="true" />
+              <span>
+                <code>{d.file}</code>: {d.message}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  )
+}
+
 export function FactoryAuthorDrawer({
   scope,
   api,
@@ -88,7 +121,6 @@ export function FactoryAuthorDrawer({
   const [name, setName] = useState("custom-check")
   const [kind, setKind] = useState<ComponentKind>("plan-block")
   const [tier, setTier] = useState<1 | 2>(1)
-  const [copied, setCopied] = useState(false)
   const [validating, setValidating] = useState(false)
   const [receipt, setReceipt] = useState<ComponentReceipt | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -97,17 +129,6 @@ export function FactoryAuthorDrawer({
   const starter = componentStarter(name, kind, tier, goal)
   const receiptKey = `${name}|${starter}`
   const current = receipt && receipt.key === receiptKey ? receipt : null
-
-  async function copyPrompt() {
-    setError(null)
-    try {
-      await navigator.clipboard.writeText(prompt)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
-    } catch {
-      setError("Could not copy. Select the prompt text and copy it.")
-    }
-  }
 
   async function validateComponent() {
     setValidating(true)
@@ -121,7 +142,7 @@ export function FactoryAuthorDrawer({
       })
       setReceipt({ key: receiptKey, ...res })
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Validation failed.")
+      setError(errorWords(err, "Validation failed."))
     } finally {
       setValidating(false)
     }
@@ -155,7 +176,7 @@ export function FactoryAuthorDrawer({
               <span>Kind</span>
               <FieldSelect label="Kind" value={kind} onChange={setKind} options={COMPONENT_KINDS} />
             </div>
-            {kind === "plan-block" || kind === "stage" ? (
+            {isDrawn(kind) ? (
               <fieldset className="fac-seg" aria-label="Render tier">
                 <button
                   type="button"
@@ -187,55 +208,16 @@ export function FactoryAuthorDrawer({
             />
           </label>
 
-          <div className="fac-prompt">
-            <div className="fac-prompt-h">
-              <BotIcon size={13} aria-hidden="true" />
-              <span>Prompt for your agent</span>
-              <Button size="xs" variant="outline" onClick={() => void copyPrompt()}>
-                <ClipboardIcon size={12} aria-hidden="true" />
-                <span>{copied ? "Copied" : "Copy prompt"}</span>
-              </Button>
-            </div>
-            <pre data-testid="author-prompt">{prompt}</pre>
-          </div>
+          <FactoryPrompt
+            prompt={prompt}
+            testId="author-prompt"
+            onCopy={() => setError(null)}
+            onError={setError}
+          />
 
-          {current ? (
-            <div className="fac-receipt" data-testid="author-validation-receipt">
-              {current.valid ? (
-                <span data-s="valid">
-                  <ShieldCheckIcon size={13} aria-hidden="true" />
-                  Valid · local/{name} · this exact text
-                </span>
-              ) : (
-                <span data-s="invalid">
-                  <ShieldXIcon size={13} aria-hidden="true" />
-                  {plural(current.diagnostics.length, "problem")}
-                </span>
-              )}
-              {current.diagnostics.length > 0 ? (
-                <ul className="fac-diag-list">
-                  {current.diagnostics.map((d) => (
-                    <li
-                      key={`${d.code}-${d.file}-${d.line ?? 0}-${d.message}`}
-                      className="fac-diag-item"
-                      data-severity={d.severity}
-                    >
-                      <AlertTriangleIcon size={13} aria-hidden="true" />
-                      <span>
-                        <code>{d.file}</code>: {d.message}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-            </div>
-          ) : null}
+          {current ? <ValidationResult receipt={current} name={name} /> : null}
 
-          {error ? (
-            <div className="fac-error" role="alert">
-              {error}
-            </div>
-          ) : null}
+          <FactoryAlert message={error} />
         </div>
         <div className="fac-sheet-go">
           <p>Scaffold it on disk with the command in the prompt.</p>

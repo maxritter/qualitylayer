@@ -31,21 +31,17 @@ export function iconByName(
   return resolvePrimitiveIcon(name) ?? fallback
 }
 
+const SURFACE_ICONS: Readonly<Record<StageSurface, LucideIcon>> = {
+  plan: ListChecksIcon,
+  build: HammerIcon,
+  checks: ShieldCheckIcon,
+  reviews: ScanEyeIcon,
+  verify: ClipboardCheckIcon,
+  stage: WorkflowIcon,
+}
+
 export function surfaceIcon(surface: StageSurface): LucideIcon {
-  switch (surface) {
-    case "plan":
-      return ListChecksIcon
-    case "build":
-      return HammerIcon
-    case "checks":
-      return ShieldCheckIcon
-    case "reviews":
-      return ScanEyeIcon
-    case "verify":
-      return ClipboardCheckIcon
-    case "stage":
-      return WorkflowIcon
-  }
+  return SURFACE_ICONS[surface]
 }
 
 export function surfaceTone(surface: StageSurface): "plan" | "build" | "check" | "stage" {
@@ -63,37 +59,34 @@ export function surfaceTone(surface: StageSurface): "plan" | "build" | "check" |
   }
 }
 
+/** The first line with a word in the trigger's name marks it. */
+const TRIGGER_ICONS: ReadonlyArray<readonly [readonly string[], LucideIcon]> = [
+  [["cron", "schedule"], CalendarClockIcon],
+  [["github", "bitbucket", "pr"], GitPullRequestIcon],
+  [["jira", "issue"], ListTreeIcon],
+  [["cli", "terminal"], TerminalIcon],
+  [["app", "manual", "task"], SquarePenIcon],
+]
+
 export function triggerIcon(providerOrLabel: string): LucideIcon {
   const lower = providerOrLabel.toLowerCase()
-  if (lower.includes("cron") || lower.includes("schedule")) return CalendarClockIcon
-  if (lower.includes("github") || lower.includes("bitbucket") || lower.includes("pr"))
-    return GitPullRequestIcon
-  if (lower.includes("jira") || lower.includes("issue")) return ListTreeIcon
-  if (lower.includes("cli") || lower.includes("terminal")) return TerminalIcon
-  if (lower.includes("app") || lower.includes("manual") || lower.includes("task"))
-    return SquarePenIcon
-  return PlayIcon
+  const known = TRIGGER_ICONS.find(([words]) => words.some((word) => lower.includes(word)))
+  return known?.[1] ?? PlayIcon
+}
+
+const CATALOG_ICONS: Readonly<Record<CatalogKind, LucideIcon>> = {
+  "plan-block": ListChecksIcon,
+  "build-block": HammerIcon,
+  check: ShieldCheckIcon,
+  review: ScanEyeIcon,
+  "verify-block": ClipboardCheckIcon,
+  stage: WorkflowIcon,
+  skill: SparklesIcon,
+  blueprint: LayersIcon,
 }
 
 export function catalogKindIcon(kind: CatalogKind): LucideIcon {
-  switch (kind) {
-    case "plan-block":
-      return ListChecksIcon
-    case "build-block":
-      return HammerIcon
-    case "check":
-      return ShieldCheckIcon
-    case "review":
-      return ScanEyeIcon
-    case "verify-block":
-      return ClipboardCheckIcon
-    case "stage":
-      return WorkflowIcon
-    case "skill":
-      return SparklesIcon
-    case "blueprint":
-      return LayersIcon
-  }
+  return CATALOG_ICONS[kind]
 }
 
 const BLOCK_ICONS: Readonly<Record<string, LucideIcon>> = {

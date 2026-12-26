@@ -10,6 +10,13 @@ export type ShownRun = FactoryRunRow & { shown: ShownStatus }
 
 const ENDED = new Set<FactoryRunRow["status"]>(["completed", "cancelled", "failed"])
 
+/** What Home's place for the task means here, where the engine knows nothing nearer. */
+const STANDING_STATUS: Partial<Record<RunStanding, ShownStatus>> = {
+  done: "completed",
+  closed: "closed",
+  running: "running",
+}
+
 function shownStatus(run: FactoryRunRow, standing: RunStanding | undefined): ShownStatus {
   const engine = run.waitingOnHuman ? "waiting-human" : run.status
   if (run.automationRun) return run.automationRun.status
@@ -17,10 +24,8 @@ function shownStatus(run: FactoryRunRow, standing: RunStanding | undefined): Sho
   if (standing === "you") return "waiting-human"
   // The engine knows more about a run that ended, or that stopped on something, than "not running".
   if (ENDED.has(engine)) return engine
-  if (standing === "done") return "completed"
-  if (standing === "closed") return "closed"
-  if (standing === "running") return "running"
-  return engine === "blocked-recovery" || engine === "paused" ? engine : "no-agent"
+  const stopped = engine === "blocked-recovery" || engine === "paused"
+  return STANDING_STATUS[standing] ?? (stopped ? engine : "no-agent")
 }
 
 export function shownRuns(

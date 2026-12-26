@@ -22,6 +22,7 @@ import { PermissionsOff } from "../run/PermissionsOff.tsx"
 import { useRequestDraft } from "../run/request-draft.ts"
 import { type RunWindow, useOptionalRuns } from "../run-context.tsx"
 import { runColors } from "../runs-api.ts"
+import { errorWords } from "./factory-format.ts"
 import { iconByName, surfaceIcon, surfaceTone } from "./factory-icons.ts"
 import { stageLine } from "./factory-words.ts"
 import { refinePrompt } from "./refine-prompt.ts"
@@ -43,6 +44,19 @@ function StageChip({ stage, children }: { stage: FactoryStageDef; children: Reac
       {children}
     </div>
   )
+}
+
+const isInstalled = (agent: AgentLaunchValue["agent"], installed: AskSettings["installed"]) =>
+  agent !== "other" && launchAgentAvailable(agent, installed)
+
+/** As in New task, the agent picked last stands there again. */
+function rememberedChoice(
+  { config, installed }: AskSettings,
+  runs: ReturnType<typeof useOptionalRuns>,
+): AgentLaunchValue | null {
+  const last = config ? lastPickedStart(config, runs?.runs ?? []) : undefined
+  if (!last || !isInstalled(last.agent, installed)) return null
+  return { agent: last.agent, model: last.model, effort: last.effort, runWhere: "app" }
 }
 
 /** The first request, the agent that takes it, and the way to take it along to another agent. */
@@ -75,19 +89,10 @@ export function AskCard({
   const card = useRef<HTMLDivElement>(null)
   useEffect(() => card.current?.querySelector("textarea")?.focus({ preventScroll: true }), [])
   const { config, installed } = settings
-  // As in New task, the agent picked last stands there again.
-  const last = config ? lastPickedStart(config, runs?.runs ?? []) : undefined
-  const remembered =
-    last && last.agent !== "other" && launchAgentAvailable(last.agent, installed)
-      ? { agent: last.agent, model: last.model, effort: last.effort, runWhere: "app" as const }
-      : null
-  const choice = launchChoice(selected ?? remembered, installed, config)
+  const choice = launchChoice(selected ?? rememberedChoice(settings, runs), installed, config)
   const supported = runs?.support?.supported === true
-  const available =
-    supported &&
-    runs?.support?.canStart !== false &&
-    choice.agent !== "other" &&
-    launchAgentAvailable(choice.agent, installed)
+  const canStart = supported && runs?.support?.canStart !== false
+  const available = canStart && isInstalled(choice.agent, installed)
 
   async function start() {
     if (!runs) return
@@ -113,7 +118,7 @@ export function AskCard({
       setRequest("")
       runs.select(run.id)
     } catch (cause) {
-      setProblem(cause instanceof Error ? cause.message : "The agent could not start.")
+      setProblem(errorWords(cause, "The agent could not start."))
     } finally {
       setBusy(false)
     }

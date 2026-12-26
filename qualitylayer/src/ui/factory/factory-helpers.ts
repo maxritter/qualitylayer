@@ -1,6 +1,5 @@
-// Pure display & formatting helpers for Factory Studio (zero React/DOM side effects).
-
-import { tokenWords } from "../../core/cost/labels.ts"
+// Pure display & formatting helpers for Factory Studio (zero React/DOM side effects): the names and
+// states it shows. The helpers for one subject each live beside this file and are read from here too.
 import {
   type FactoryDiscoveryEntry,
   type FactoryEdgeDef,
@@ -8,12 +7,40 @@ import {
   type FactoryRunRow,
   type FactorySpec,
   type FactoryStageDef,
-  type FactoryStageUsage,
-  type LocalAutomationRuntimeState,
   type MemoryStagePolicy,
   STANDARD_FACTORY_ID,
 } from "../../factory-contracts.ts"
+import { plural } from "./factory-format.ts"
 import { blockName } from "./factory-words.ts"
+
+export {
+  automationStatusText,
+  automationTone,
+  humanCronSchedule,
+  humanMissedPolicy,
+  humanOverlapResolution,
+} from "./automation-words.ts"
+export {
+  formatDateTimeLocal,
+  formatDuration,
+  formatRelativeTime,
+  plural,
+} from "./factory-format.ts"
+export {
+  computeLineDiff,
+  findStageAtLine,
+  findStageLineRange,
+  stageIdForFile,
+} from "./factory-source.ts"
+export { updateParameterDefaultInYaml, updateStageMemoryInYaml } from "./factory-yaml-edit.ts"
+export {
+  computeTelemetryStrip,
+  type FactoryTelemetryStrip,
+  runTotalDurationMs,
+  stageTelemetrySummary,
+  usualStage,
+} from "./run-telemetry.ts"
+export { addStagePageInYaml } from "./stage-page-yaml.ts"
 
 const AGENT_DISPLAY_NAMES: Record<string, string> = {
   "claude-code": "Claude Code",
@@ -44,69 +71,19 @@ export function humanAgentName(agent: string | null | undefined): string {
   return AGENT_DISPLAY_NAMES[agent] ?? agent
 }
 
+const RUN_STATUS_WORDS: Readonly<Record<FactoryRunRow["status"], string>> = {
+  "waiting-human": "Needs you",
+  "blocked-recovery": "Blocked",
+  completed: "Done",
+  cancelled: "Cancelled",
+  paused: "Paused",
+  failed: "Failed",
+  starting: "Starting",
+  running: "Running",
+}
+
 export function humanRunStatus(status: FactoryRunRow["status"]): string {
-  switch (status) {
-    case "waiting-human":
-      return "Needs you"
-    case "blocked-recovery":
-      return "Blocked"
-    case "completed":
-      return "Done"
-    case "cancelled":
-      return "Cancelled"
-    case "paused":
-      return "Paused"
-    case "failed":
-      return "Failed"
-    case "starting":
-      return "Starting"
-    case "running":
-      return "Running"
-  }
-}
-
-export function humanMissedPolicy(missed: string): string {
-  switch (missed) {
-    case "coalesce":
-      return "Runs once after sleep"
-    case "skip":
-      return "Skips missed runs"
-    default:
-      return missed
-  }
-}
-
-export function humanOverlapResolution(resolution: string): string {
-  switch (resolution) {
-    case "keep-existing":
-      return "Keeping existing"
-    case "transfer-to-factory":
-      return "Moved to factory"
-    default:
-      return resolution
-  }
-}
-
-export function humanCronSchedule(cronUtc: string): string {
-  const parts = cronUtc.trim().split(/\s+/)
-  if (parts.length !== 5) return cronUtc
-  const [min, hr, dom, mon, dow] = parts
-  if (min?.startsWith("*/") && hr === "*" && dom === "*" && mon === "*" && dow === "*") {
-    return `Every ${min.slice(2)} minutes`
-  }
-  if (/^\d+$/.test(min ?? "") && hr === "*" && dom === "*" && mon === "*" && dow === "*") {
-    return `Hourly at :${String(min).padStart(2, "0")} UTC`
-  }
-  if (
-    /^\d+$/.test(min ?? "") &&
-    /^\d+$/.test(hr ?? "") &&
-    dom === "*" &&
-    mon === "*" &&
-    dow === "*"
-  ) {
-    return `Daily at ${String(hr).padStart(2, "0")}:${String(min).padStart(2, "0")} UTC`
-  }
-  return cronUtc
+  return RUN_STATUS_WORDS[status]
 }
 
 export function humanGateLabel(gateId: string, isFinal: boolean): string {
@@ -116,597 +93,108 @@ export function humanGateLabel(gateId: string, isFinal: boolean): string {
   return "Your approval"
 }
 
-/** Updates a stage's `memory:` line in raw YAML without stripping comments or unrelated formatting. */
-export function updateStageMemoryInYaml(
-  yaml: string,
-  stageId: string,
-  policy: "auto" | "read-only" | "off",
-): string {
-  if (!yaml.trim()) return yaml
-  const formatted = policy === "off" ? '"off"' : policy
-  const lines = yaml.split(/\r?\n/)
-  let inStages = false
-  let stagesIndent = -1
-  let targetIndent = -1
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i] ?? ""
-    const trimmed = line.trim()
-    if (!trimmed || trimmed.startsWith("#")) continue
-    const indent = line.search(/\S/)
-    if (/^stages:\s*$/.test(trimmed)) {
-      inStages = true
-      stagesIndent = indent
-      continue
-    }
-    if (inStages && indent <= stagesIndent) {
-      inStages = false
-      targetIndent = -1
-    }
-    if (
-      inStages &&
-      targetIndent === -1 &&
-      new RegExp(`^${escapeRegExp(stageId)}:\\s*$`).test(trimmed)
-    ) {
-      targetIndent = indent
-      continue
-    }
-    if (targetIndent !== -1) {
-      if (indent <= targetIndent) {
-        lines.splice(i, 0, `${" ".repeat(targetIndent + 2)}memory: ${formatted}`)
-        return lines.join("\n")
-      }
-      if (/^memory:\s*/.test(trimmed)) {
-        lines[i] = `${" ".repeat(indent)}memory: ${formatted}`
-        return lines.join("\n")
-      }
-    }
-  }
-  if (targetIndent !== -1) {
-    lines.push(`${" ".repeat(targetIndent + 2)}memory: ${formatted}`)
-    return lines.join("\n")
-  }
-  return yaml
-}
-
-/**
- * Gives a stage its page: a `page:` line in its `x-qualitylayer`, comments and formatting kept. A
- * factory that extends another one names only what it changes, so its stage may not stand there yet.
- */
-export function addStagePageInYaml(yaml: string, stageId: string, page: string): string {
-  const lines = yaml.split("\n")
-  const indentOf = (line: string) => line.search(/\S/)
-  const isKey = (line: string, key: string) =>
-    new RegExp(`^${escapeRegExp(key)}:(?:\\s|$)`).test(line.trim())
-  /** The line of `key` directly under line `parent`. */
-  const under = (parent: number, key: string): number => {
-    const outer = indentOf(lines[parent] ?? "")
-    let inner = -1
-    for (let at = parent + 1; at < lines.length; at++) {
-      const line = lines[at] ?? ""
-      if (line.trim() === "" || line.trim().startsWith("#")) continue
-      const indent = indentOf(line)
-      if (indent <= outer) return -1
-      if (inner === -1) inner = indent
-      if (indent === inner && isKey(line, key)) return at
-    }
-    return -1
-  }
-  /** Writes `key:` as the last line under line `parent`, indented as what stands there. */
-  const open = (parent: number, key: string): number => {
-    const outer = indentOf(lines[parent] ?? "")
-    let inner = -1
-    let last = parent
-    for (let at = parent + 1; at < lines.length; at++) {
-      const indent = indentOf(lines[at] ?? "")
-      if (indent === -1) continue
-      if (indent <= outer) break
-      if (inner === -1) inner = indent
-      last = at
-    }
-    lines.splice(last + 1, 0, `${" ".repeat(inner === -1 ? outer + 2 : inner)}${key}:`)
-    return last + 1
-  }
-  const blueprint = lines.findIndex((line) => /^blueprint:\s*(?:#.*)?$/.test(line))
-  const known = blueprint === -1 ? -1 : under(blueprint, "stages")
-  const stages = blueprint === -1 || known !== -1 ? known : open(blueprint, "stages")
-  const found = stages === -1 ? -1 : under(stages, stageId)
-  const stage = stages === -1 || found !== -1 ? found : open(stages, stageId)
-  // Written on one line, the way there has no line of its own to add to.
-  if (stage === -1 || [stages, stage].some((at) => /:\s*[^\s#]/.test(lines[at] ?? "")))
-    throw new Error(`Name the page in factory.yaml first, on its ${stageId} stage: page: ${page}`)
-  const own = under(stage, "x-qualitylayer")
-  const line = lines[own] ?? ""
-  if (own === -1) {
-    const pad = " ".repeat(indentOf(lines[stage] ?? "") + 2)
-    lines.splice(stage + 1, 0, `${pad}x-qualitylayer: { page: ${page} }`)
-  } else if (line.includes("{")) lines[own] = line.replace("{", `{ page: ${page},`)
-  else lines.splice(own + 1, 0, `${" ".repeat(indentOf(line) + 2)}page: ${page}`)
-  return lines.join("\n")
-}
-
-/** Updates a declared parameter's `default:` value in raw YAML without stripping comments. */
-export function updateParameterDefaultInYaml(
-  yaml: string,
-  paramId: string,
-  value: string | boolean | number,
-): string {
-  if (!yaml.trim()) return yaml
-  const formatted =
-    typeof value === "string"
-      ? value === "off" || value === "on" || value === "yes" || value === "no"
-        ? `"${value}"`
-        : value
-      : String(value)
-  const lines = yaml.split(/\r?\n/)
-  let inParams = false
-  let paramsIndent = -1
-  let targetIndent = -1
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i] ?? ""
-    const trimmed = line.trim()
-    if (!trimmed || trimmed.startsWith("#")) continue
-    const indent = line.search(/\S/)
-    if (/^parameters:\s*$/.test(trimmed)) {
-      inParams = true
-      paramsIndent = indent
-      continue
-    }
-    if (inParams && indent <= paramsIndent) {
-      inParams = false
-      targetIndent = -1
-    }
-    if (
-      inParams &&
-      targetIndent === -1 &&
-      new RegExp(`^${escapeRegExp(paramId)}:\\s*$`).test(trimmed)
-    ) {
-      targetIndent = indent
-      continue
-    }
-    if (targetIndent !== -1) {
-      if (indent <= targetIndent) {
-        lines.splice(i, 0, `${" ".repeat(targetIndent + 2)}default: ${formatted}`)
-        return lines.join("\n")
-      }
-      if (/^default:\s*/.test(trimmed)) {
-        lines[i] = `${" ".repeat(indent)}default: ${formatted}`
-        return lines.join("\n")
-      }
-    }
-  }
-  if (targetIndent !== -1) {
-    lines.push(`${" ".repeat(targetIndent + 2)}default: ${formatted}`)
-    return lines.join("\n")
-  }
-  return yaml
-}
-
-export function plural(count: number, singular: string, pluralWord = `${singular}s`): string {
-  return `${count} ${count === 1 ? singular : pluralWord}`
-}
-
-export function formatDuration(ms: number | null | undefined): string {
-  if (ms === null || ms === undefined || !Number.isFinite(ms) || ms < 0) return "—"
-  if (ms < 1000) return `${Math.round(ms)} ms`
-  const sec = Math.round(ms / 1000)
-  if (sec < 60) return `${sec}s`
-  const min = Math.floor(sec / 60)
-  const rem = sec % 60
-  if (min < 60) return rem > 0 ? `${min}m ${rem}s` : `${min}m`
-  const hr = Math.floor(min / 60)
-  return `${hr}h ${min % 60}m`
-}
-
-export function formatRelativeTime(ts: number | null | undefined): string {
-  if (!ts || !Number.isFinite(ts)) return "never"
-  const delta = Date.now() - ts
-  if (delta < 0) return formatDateTimeLocal(ts)
-  const sec = Math.floor(delta / 1000)
-  if (sec < 60) return "just now"
-  const min = Math.floor(sec / 60)
-  if (min < 60) return `${min}m ago`
-  const hr = Math.floor(min / 60)
-  if (hr < 24) return `${hr}h ago`
-  const days = Math.floor(hr / 24)
-  return `${days}d ago`
-}
-
-export function formatDateTimeLocal(ts: number | null | undefined, timezone?: string): string {
-  if (!ts || !Number.isFinite(ts)) return "—"
-  try {
-    return new Intl.DateTimeFormat(undefined, {
-      month: "short",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-      ...(timezone ? { timeZone: timezone } : {}),
-    }).format(new Date(ts))
-  } catch {
-    return new Date(ts).toISOString().slice(0, 16).replace("T", " ")
-  }
-}
-
-export function formatTimeOnlyLocal(ts: number | null | undefined, timezone?: string): string {
-  if (!ts || !Number.isFinite(ts)) return "—"
-  try {
-    return new Intl.DateTimeFormat(undefined, {
-      hour: "2-digit",
-      minute: "2-digit",
-      ...(timezone ? { timeZone: timezone } : {}),
-    }).format(new Date(ts))
-  } catch {
-    return new Date(ts).toISOString().slice(11, 16)
-  }
+const GIT_STATE_LABELS: Readonly<Record<FactoryGitVisibility["overall"], string>> = {
+  ignored: "Ignored by Git",
+  uncommitted: "Not committed",
+  committed: "Committed",
+  pushed: "Shared via Git",
+  "not-a-repo": "Local folder",
+  unknown: "Git status unknown",
 }
 
 export function gitStateLabel(state: FactoryGitVisibility["overall"]): string {
-  switch (state) {
-    case "ignored":
-      return "Ignored by Git"
-    case "uncommitted":
-      return "Not committed"
-    case "committed":
-      return "Committed"
-    case "pushed":
-      return "Shared via Git"
-    case "not-a-repo":
-      return "Local folder"
-    case "unknown":
-      return "Git status unknown"
-  }
+  return GIT_STATE_LABELS[state]
 }
 
 export type RunTone = "you" | "work" | "check" | "done" | "stop" | "todo" | "past"
 
+const RUN_TONES: Readonly<Record<FactoryRunRow["status"], RunTone>> = {
+  "waiting-human": "you",
+  "blocked-recovery": "stop",
+  failed: "stop",
+  completed: "done",
+  cancelled: "past",
+  paused: "past",
+  starting: "work",
+  running: "work",
+}
+
 export function runStatusTone(run: FactoryRunRow): RunTone {
-  switch (run.status) {
-    case "waiting-human":
-      return "you"
-    case "blocked-recovery":
-    case "failed":
-      return "stop"
-    case "completed":
-      return "done"
-    case "cancelled":
-    case "paused":
-      return "past"
-    case "starting":
-    case "running": {
-      const active = run.attempts.find((a) => a.attemptId === run.executingAttemptId)
-      if (active && (active.surface === "checks" || active.surface === "reviews")) return "check"
-      return "work"
-    }
-  }
+  const tone = RUN_TONES[run.status]
+  if (tone !== "work") return tone
+  const active = run.attempts.find((a) => a.attemptId === run.executingAttemptId)
+  return active?.surface === "checks" || active?.surface === "reviews" ? "check" : tone
 }
 
-function median(values: readonly number[]): number {
-  const sorted = [...values].sort((a, b) => a - b)
-  const mid = Math.floor(sorted.length / 2)
-  return sorted.length % 2 === 1
-    ? (sorted[mid] ?? 0)
-    : ((sorted[mid - 1] ?? 0) + (sorted[mid] ?? 0)) / 2
+type MemorySummary = { mode: "auto" | "read-only" | "off" | "custom"; summary: string }
+
+const MEMORY_SUMMARIES: Readonly<Record<"auto" | "read-only" | "off", MemorySummary>> = {
+  auto: { mode: "auto", summary: "Reads the project's lessons and saves what it decided." },
+  "read-only": { mode: "read-only", summary: "Reads the project's lessons and changes none." },
+  off: { mode: "off", summary: "Reads and saves no lessons." },
 }
 
-/** What a stage usually takes across the runs that finished it; null until one has. */
-export function usualStage(
-  runs: readonly FactoryRunRow[],
-  stageId: string,
-): FactoryStageUsage | null {
-  const seen = runs.flatMap((run) => run.stageUsage?.[stageId] ?? [])
-  if (seen.length === 0) return null
-  const counted = seen.filter((usage) => usage.tokens > 0)
-  return {
-    ms: median(seen.map((usage) => usage.ms)),
-    tokens: counted.length > 0 ? median(counted.map((usage) => usage.tokens)) : 0,
-  }
+type CustomMemory = Exclude<MemoryStagePolicy, string>
+
+function memoryReads({ read }: CustomMemory): string {
+  if (read === false) return "no reads"
+  return read === true ? "reads project + personal" : `reads ${read.join(" + ") || "none"}`
 }
 
-export function stageTelemetrySummary(
-  runs: readonly FactoryRunRow[],
-  stageId: string,
-): string | null {
-  const usual = usualStage(runs, stageId)
-  if (!usual) return null
-  const checkFails = runs
-    .flatMap((run) => run.attempts)
-    .filter((attempt) => attempt.stageId === stageId)
-    .flatMap((attempt) => Object.values(attempt.telemetry.checkOutcomes))
-    .filter((outcome) => outcome === "failed").length
-  return [
-    `usually ${formatDuration(usual.ms)}`,
-    ...(usual.tokens > 0 ? [`${tokenWords(usual.tokens)} tokens`] : []),
-    ...(checkFails > 0 ? [plural(checkFails, "check failure")] : []),
-  ].join(" · ")
-}
-
-export type FactoryTelemetryStrip = {
-  runCount: number
-  firstPassPct: number
-  avgFixRounds: string
-  medianDuration: string
-}
-
-/** Sums recorded attempt durations so the strip median matches the table's "Took" column. */
-export function runTotalDurationMs(run: FactoryRunRow): number {
-  return run.attempts.reduce((sum, a) => sum + (a.durationMs ?? 0), 0)
-}
-
-export function computeTelemetryStrip(
-  runs: readonly FactoryRunRow[],
-): FactoryTelemetryStrip | null {
-  if (runs.length < 3) return null
-  let firstPass = 0
-  let totalFixRounds = 0
-  const durations: number[] = []
-
-  for (const run of runs) {
-    const fixUsed = Object.values(run.returnBudgetsUsed ?? {}).reduce((sum, n) => sum + n, 0)
-    totalFixRounds += fixUsed
-    if (fixUsed === 0 && run.status !== "failed") firstPass += 1
-    if (run.status === "completed") {
-      const dur = runTotalDurationMs(run)
-      if (dur > 0) durations.push(dur)
-    }
-  }
-  return {
-    runCount: runs.length,
-    firstPassPct: Math.round((firstPass / runs.length) * 100),
-    avgFixRounds: (totalFixRounds / runs.length).toFixed(1),
-    medianDuration: durations.length > 0 ? formatDuration(median(durations)) : "—",
-  }
-}
-
-export function describeMemoryPolicy(policy: MemoryStagePolicy): {
-  mode: "auto" | "read-only" | "off" | "custom"
-  summary: string
-} {
-  if (policy === "auto") {
-    return {
-      mode: "auto",
-      summary: "Reads the project's lessons and saves what it decided.",
-    }
-  }
-  if (policy === "read-only") {
-    return {
-      mode: "read-only",
-      summary: "Reads the project's lessons and changes none.",
-    }
-  }
-  if (policy === "off") {
-    return {
-      mode: "off",
-      summary: "Reads and saves no lessons.",
-    }
-  }
-  const reads =
-    policy.read === false
-      ? "no reads"
-      : policy.read === true
-        ? "reads project + personal"
-        : `reads ${policy.read.join(" + ") || "none"}`
+export function describeMemoryPolicy(policy: MemoryStagePolicy): MemorySummary {
+  if (typeof policy === "string") return MEMORY_SUMMARIES[policy]
   const writes = [
     policy.capture ? "captures" : null,
     policy.maintain ? "maintains freshness" : null,
-  ]
-    .filter(Boolean)
-    .join(", ")
+  ].filter(Boolean)
   return {
     mode: "custom",
-    summary: `${reads}${writes ? `, ${writes}` : ", read-only"}.`,
+    summary: `${[memoryReads(policy), writes.join(", ") || "read-only"].join(", ")}.`,
   }
 }
 
+const FORGE_NAMES: Readonly<Record<string, string>> = { github: "GitHub", bitbucket: "Bitbucket" }
+
 export function stageActiveTriggers(spec: FactorySpec): string[] {
-  const labels = new Set<string>()
-  labels.add("App")
-  labels.add("CLI")
-  for (const auto of Object.values(spec.automations)) {
-    for (const trig of auto.triggers) {
-      if (trig.schedule?.cronUtc) labels.add(`cron ${trig.schedule.cronUtc}`)
-      else labels.add(trig.provider)
-    }
-  }
+  const triggers = Object.values(spec.automations)
+    .flatMap((automation) => automation.triggers)
+    .map((trigger) =>
+      trigger.schedule?.cronUtc ? `cron ${trigger.schedule.cronUtc}` : trigger.provider,
+    )
+  const labels = new Set<string>(["App", "CLI", ...triggers])
   if (spec.jira && spec.jira.read !== "off") labels.add("Jira")
-  if (spec.pr?.forge === "github") labels.add("GitHub")
-  if (spec.pr?.forge === "bitbucket") labels.add("Bitbucket")
+  const forge = FORGE_NAMES[spec.pr?.forge ?? ""]
+  if (forge) labels.add(forge)
   return [...labels]
 }
 
+const EDGE_WORDS: Readonly<Record<NonNullable<FactoryEdgeDef["fact"]>, string>> = {
+  "gate.approved": "you approve",
+  "gate.changes-requested": "changes asked",
+  "gate.skipped": "skipped",
+  "suite.passed": "checks pass",
+  "suite.failed": "a check failed",
+  "suite.incomplete": "a check not run",
+  "reviews.clear": "reviews pass",
+  "reviews.blocking": "findings to fix",
+  "publish.done": "published",
+  "publish.declined": "not published",
+  always: "next",
+}
+
 export function edgePillLabel(edge: FactoryEdgeDef): string {
-  if (edge.fact) {
-    switch (edge.fact) {
-      case "gate.approved":
-        return "you approve"
-      case "gate.changes-requested":
-        return "changes asked"
-      case "gate.skipped":
-        return "skipped"
-      case "suite.passed":
-        return "checks pass"
-      case "suite.failed":
-        return "a check failed"
-      case "suite.incomplete":
-        return "a check not run"
-      case "reviews.clear":
-        return "reviews pass"
-      case "reviews.blocking":
-        return "findings to fix"
-      case "publish.done":
-        return "published"
-      case "publish.declined":
-        return "not published"
-      case "always":
-        return "next"
-    }
-  }
-  return edge.when ?? ""
-}
-
-export function findStageLineRange(
-  yamlContent: string,
-  stageId: string,
-  spec?: FactorySpec,
-): { startLine: number; endLine: number } | null {
-  const stage = spec?.blueprint.stages[stageId]
-  if (stage?.span) {
-    return { startLine: stage.span.startLine, endLine: stage.span.endLine }
-  }
-  const lines = yamlContent.split(/\r?\n/)
-  const pattern = new RegExp(`^\\s{2,8}${escapeRegExp(stageId)}:\\s*$`)
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i] ?? ""
-    if (pattern.test(line)) {
-      const indent = line.search(/\S/)
-      let end = i + 1
-      while (end < lines.length) {
-        const next = lines[end] ?? ""
-        if (next.trim() !== "" && next.search(/\S/) <= indent) break
-        end += 1
-      }
-      return { startLine: i + 1, endLine: end }
-    }
-  }
-  return null
-}
-
-export function findStageAtLine(
-  yamlContent: string,
-  lineNumber: number,
-  spec: FactorySpec,
-): string | null {
-  for (const id of spec.blueprint.stageOrder) {
-    const stage = spec.blueprint.stages[id]
-    if (stage?.span && lineNumber >= stage.span.startLine && lineNumber <= stage.span.endLine) {
-      return id
-    }
-  }
-  for (const id of spec.blueprint.stageOrder) {
-    const range = findStageLineRange(yamlContent, id, spec)
-    if (range && lineNumber >= range.startLine && lineNumber <= range.endLine) return id
-  }
-  return null
-}
-
-export function stageIdForFile(spec: FactorySpec, relPath: string): string | null {
-  const norm = relPath.replace(/\\/g, "/")
-  for (const stage of Object.values(spec.blueprint.stages)) {
-    if (stage.promptFile && stage.promptFile.replace(/\\/g, "/") === norm) return stage.id
-    if (stage.scope) {
-      for (const nested of Object.values(stage.scope.stages)) {
-        if (nested.promptFile && nested.promptFile.replace(/\\/g, "/") === norm) return stage.id
-      }
-    }
-  }
-  for (const auto of Object.values(spec.automations)) {
-    if (auto.automationFile.replace(/\\/g, "/") === norm && auto.target.kind === "stage") {
-      return auto.target.stage
-    }
-  }
-  return null
+  const fact = edge.fact ? EDGE_WORDS[edge.fact] : undefined
+  return fact ?? edge.when ?? ""
 }
 
 export function stageBlockSummary(stage: FactoryStageDef): string {
-  const parts: string[] = []
-  if (stage.component) parts.push(blockName(stage.component))
-  if (stage.planSections && stage.planSections.length > 0) {
-    parts.push(plural(stage.planSections.length, "Plan section"))
-  }
-  if (stage.buildBlocks && stage.buildBlocks.length > 0) {
-    parts.push(plural(stage.buildBlocks.length, "build block"))
-  }
-  if (stage.verifyBlocks && stage.verifyBlocks.length > 0) {
-    parts.push(plural(stage.verifyBlocks.length, "verify block"))
-  }
-  return parts.join(" · ")
-}
-
-/** Why a check failed, in a few words; the provider's own first line when no short word is known. */
-const FAILURES: ReadonlyArray<readonly [RegExp, string]> = [
-  [/Install the GitHub CLI|\bgh\b.*(?:not found|ENOENT)/i, "GitHub CLI not installed"],
-  [/Install the Bitbucket CLI|\bbkt\b.*(?:not found|ENOENT)/i, "Bitbucket CLI not installed"],
-  [/bkt auth login/i, "not signed in to Bitbucket"],
-  [/gh auth login|not logged in|HTTP 401|bad credentials/i, "not signed in to GitHub"],
-  [/rate limit/i, "too many requests, it tries again"],
-  [/no git remotes|none of the git remotes/i, "no Git remote here"],
-  [/could not resolve to a|HTTP 404/i, "repository not found or no access"],
-  [
-    /error connecting|could not resolve host|no such host|dial tcp|timed? ?out|ECONN|network/i,
-    "no connection",
-  ],
-]
-
-function automationFailure(error: string | undefined): string | null {
-  const line = error
-    ?.trim()
-    .split("\n")[0]
-    ?.replace(/^(?:\w*Error|error|fatal|gh): */i, "")
-    .trim()
-  if (!error || !line) return null
-  const known = FAILURES.find(([pattern]) => pattern.test(error))
-  if (known) return known[1]
-  return line.length > 80 ? `${line.slice(0, 79).trimEnd()}…` : line.replace(/\.$/, "")
-}
-
-/** How the chip is coloured: green only while the last check went well. */
-export function automationTone(
-  state: LocalAutomationRuntimeState | undefined,
-): "warn" | "ok" | undefined {
-  if (state?.consentStale) return "warn"
-  if (!state?.hostRunning) return undefined
-  if (state.lastOutcome === "failed") return "warn"
-  return state.lastOutcome === "paused" ? undefined : "ok"
-}
-
-const withReason = (words: string, state: LocalAutomationRuntimeState): string =>
-  [words, automationFailure(state.lastError)].filter(Boolean).join(" · ")
-
-export function automationStatusText(state: LocalAutomationRuntimeState | undefined): string {
-  if (!state) return "Not loaded"
-  if (!state.enabledLocally) return "Off on this computer"
-  if (state.consentStale) return "Needs confirmation"
-  if (!state.hostRunning) return "Waiting for local host"
-  switch (state.lastOutcome) {
-    case "paused":
-      return withReason("Paused here", state)
-    case "blocked-consent":
-      return "Needs confirmation"
-    case "failed":
-      return withReason("Last check failed", state)
-    case "coalesced-sleep":
-      return `Awake · ${plural(state.missedTicksCoalesced, "tick")} combined`
-    case "suppressed-overlap":
-      return "Overlap skipped"
-    default:
-      return state.nextRunAt
-        ? `Active · next ${formatTimeOnlyLocal(state.nextRunAt, state.timezone)} ${state.timezone}`
-        : "Active on this computer"
-  }
-}
-
-export function computeLineDiff(
-  before: string,
-  after: string,
-): Array<{
-  kind: "same" | "add" | "del"
-  line: string
-}> {
-  const a = before.split(/\r?\n/)
-  const b = after.split(/\r?\n/)
-  const out: Array<{ kind: "same" | "add" | "del"; line: string }> = []
-  const max = Math.max(a.length, b.length)
-  for (let i = 0; i < max; i++) {
-    const la = a[i]
-    const lb = b[i]
-    if (la === lb && la !== undefined) {
-      out.push({ kind: "same", line: la })
-    } else {
-      if (la !== undefined) out.push({ kind: "del", line: la })
-      if (lb !== undefined) out.push({ kind: "add", line: lb })
-    }
-  }
-  return out
-}
-
-function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+  const counted = [
+    [stage.planSections, "Plan section"],
+    [stage.buildBlocks, "build block"],
+    [stage.verifyBlocks, "verify block"],
+  ] as const
+  return [
+    ...(stage.component ? [blockName(stage.component)] : []),
+    ...counted.flatMap(([blocks, word]) => (blocks?.length ? [plural(blocks.length, word)] : [])),
+  ].join(" · ")
 }

@@ -37,96 +37,152 @@ export function FactoryParamsControls({
 
   return (
     <div className="fac-params" data-testid="factory-params-controls">
-      {entries.map(([id, def]) => {
-        const current = values[id] !== undefined ? values[id] : def.default
-        const isDefault = current === def.default
-        const isDisabled = disabled || def.locked
-        // A factory's own words first: Bugfix asks for its root cause, not for a Plan.
-        const label = def.label ?? paramLabel(def)
+      {entries.map(([id, def]) => (
+        <ParamRow
+          key={id}
+          id={id}
+          def={def}
+          current={values[id] ?? def.default}
+          disabled={disabled || Boolean(def.locked)}
+          onChange={(value) => onChange(id, value)}
+        />
+      ))}
+    </div>
+  )
+}
 
+type ParamValue = string | boolean | number
+type ControlProps<Def extends FactoryParameterDef = FactoryParameterDef> = {
+  def: Def
+  label: string
+  current: ParamValue
+  disabled: boolean
+  onChange: (value: ParamValue) => void
+}
+type DefOf<Type extends FactoryParameterDef["type"]> = Extract<FactoryParameterDef, { type: Type }>
+
+/** One parameter: its name, the way back to its default, and the control its type asks for. */
+function ParamRow({
+  id,
+  def,
+  current,
+  disabled,
+  onChange,
+}: Omit<ControlProps, "label"> & { id: string }) {
+  // A factory's own words first: Bugfix asks for its root cause, not for a Plan.
+  const label = def.label ?? paramLabel(def)
+  return (
+    <div className="fac-param-row" data-param-id={id}>
+      <div className="fac-param-head">
+        <span className="fac-param-label" title={id}>
+          {label}
+        </span>
+        {current !== def.default && !disabled ? (
+          <button
+            type="button"
+            className="fac-param-reset"
+            onClick={() => onChange(def.default)}
+            title={`Reset ${label} to default`}
+            aria-label={`Reset ${label} to default`}
+          >
+            <RotateCcwIcon size={12} aria-hidden="true" />
+            <span>Reset</span>
+          </button>
+        ) : null}
+      </div>
+      <ParamControl
+        def={def}
+        label={label}
+        current={current}
+        disabled={disabled}
+        onChange={onChange}
+      />
+      {def.description ? <p className="fac-param-desc">{def.description}</p> : null}
+    </div>
+  )
+}
+
+function ParamControl({ def, ...rest }: ControlProps) {
+  switch (def.type) {
+    case "enum":
+      return <ChoiceControl def={def} {...rest} />
+    case "boolean":
+      return <SwitchControl def={def} {...rest} />
+    case "number":
+      return <NumberControl def={def} {...rest} />
+    default:
+      return <TextControl def={def} {...rest} />
+  }
+}
+
+function ChoiceControl({ def, label, current, disabled, onChange }: ControlProps<DefOf<"enum">>) {
+  return (
+    <fieldset className="fac-seg" aria-label={label} disabled={disabled}>
+      {orderedChoices(def).map((choice) => {
+        const Icon = choice.icon ? iconByName(choice.icon) : null
         return (
-          <div key={id} className="fac-param-row" data-param-id={id}>
-            <div className="fac-param-head">
-              <span className="fac-param-label" title={id}>
-                {label}
-              </span>
-              {!isDefault && !isDisabled ? (
-                <button
-                  type="button"
-                  className="fac-param-reset"
-                  onClick={() => onChange(id, def.default)}
-                  title={`Reset ${label} to default`}
-                  aria-label={`Reset ${label} to default`}
-                >
-                  <RotateCcwIcon size={12} aria-hidden="true" />
-                  <span>Reset</span>
-                </button>
-              ) : null}
-            </div>
-
-            {def.type === "enum" ? (
-              <fieldset className="fac-seg" aria-label={label} disabled={isDisabled}>
-                {orderedChoices(def).map((choice) => {
-                  const selected = current === choice.value
-                  const Icon = choice.icon ? iconByName(choice.icon) : null
-                  return (
-                    <button
-                      key={choice.value}
-                      type="button"
-                      aria-pressed={selected}
-                      disabled={isDisabled}
-                      className="fac-seg-btn"
-                      title={choice.description}
-                      onClick={() => onChange(id, choice.value)}
-                    >
-                      {Icon ? <Icon size={13} aria-hidden="true" /> : null}
-                      <span>{choice.label ?? humanizeId(choice.value)}</span>
-                    </button>
-                  )
-                })}
-              </fieldset>
-            ) : def.type === "boolean" ? (
-              <div className="fac-param-bool">
-                <Switch
-                  checked={Boolean(current)}
-                  disabled={isDisabled}
-                  aria-label={label}
-                  onCheckedChange={(next) => onChange(id, next)}
-                />
-                <span className="fac-param-bool-text">{current ? "On" : "Off"}</span>
-              </div>
-            ) : def.type === "number" ? (
-              <input
-                type="number"
-                className="fac-input"
-                aria-label={label}
-                disabled={isDisabled}
-                min={def.min}
-                max={def.max}
-                step={def.step}
-                value={typeof current === "number" ? current : Number(def.default)}
-                onChange={(e) => {
-                  const parsed = Number(e.target.value)
-                  if (Number.isFinite(parsed)) onChange(id, parsed)
-                }}
-              />
-            ) : (
-              <input
-                type="text"
-                className="fac-input"
-                aria-label={label}
-                disabled={isDisabled}
-                maxLength={def.maxLength}
-                pattern={def.pattern}
-                value={typeof current === "string" ? current : String(def.default)}
-                onChange={(e) => onChange(id, e.target.value)}
-              />
-            )}
-
-            {def.description ? <p className="fac-param-desc">{def.description}</p> : null}
-          </div>
+          <button
+            key={choice.value}
+            type="button"
+            aria-pressed={current === choice.value}
+            disabled={disabled}
+            className="fac-seg-btn"
+            title={choice.description}
+            onClick={() => onChange(choice.value)}
+          >
+            {Icon ? <Icon size={13} aria-hidden="true" /> : null}
+            <span>{choice.label ?? humanizeId(choice.value)}</span>
+          </button>
         )
       })}
+    </fieldset>
+  )
+}
+
+function SwitchControl({ label, current, disabled, onChange }: ControlProps<DefOf<"boolean">>) {
+  return (
+    <div className="fac-param-bool">
+      <Switch
+        checked={Boolean(current)}
+        disabled={disabled}
+        aria-label={label}
+        onCheckedChange={(next) => onChange(next)}
+      />
+      <span className="fac-param-bool-text">{current ? "On" : "Off"}</span>
     </div>
+  )
+}
+
+function NumberControl({ def, label, current, disabled, onChange }: ControlProps<DefOf<"number">>) {
+  return (
+    <input
+      type="number"
+      className="fac-input"
+      aria-label={label}
+      disabled={disabled}
+      min={def.min}
+      max={def.max}
+      step={def.step}
+      value={typeof current === "number" ? current : Number(def.default)}
+      onChange={(e) => {
+        const parsed = Number(e.target.value)
+        if (Number.isFinite(parsed)) onChange(parsed)
+      }}
+    />
+  )
+}
+
+function TextControl({ def, label, current, disabled, onChange }: ControlProps<DefOf<"string">>) {
+  return (
+    <input
+      type="text"
+      className="fac-input"
+      aria-label={label}
+      disabled={disabled}
+      maxLength={def.maxLength}
+      pattern={def.pattern}
+      value={typeof current === "string" ? current : String(def.default)}
+      onChange={(e) => onChange(e.target.value)}
+    />
   )
 }

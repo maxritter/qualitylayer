@@ -10,14 +10,24 @@ type Seen = {
   spec: FactorySpec | null
 }
 
+/** Names a repository's own factory; empty for a built-in one, which has no draft. */
+function draftableKey({ projectId, checkoutId, factoryId }: FactoryRef): string {
+  const own = projectId !== "" && checkoutId !== "" && !factoryId.startsWith("ql/")
+  return own && factoryId ? `${projectId} ${checkoutId} ${factoryId}` : ""
+}
+
+const drawableSpec = (
+  draft: FactoryDraftState | null,
+  lastDrawn: FactorySpec | null,
+): FactorySpec | null => (draft ? (draft.spec ?? lastDrawn) : null)
+
 /**
  * The draft of the open factory. It is read when the factory opens, when a file of a draft changes
  * and when its agent's session moves on; `moment` is what that session last did.
  */
 export function useFactoryDraft(api: FactoryDraftApi | null, ref: FactoryRef, moment: string) {
   const { projectId, checkoutId, factoryId } = ref
-  const own = projectId !== "" && checkoutId !== "" && !factoryId.startsWith("ql/")
-  const key = own && factoryId ? `${projectId} ${checkoutId} ${factoryId}` : ""
+  const key = draftableKey(ref)
   const [seen, setSeen] = useState<Seen | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const latest = useRef(0)
@@ -33,7 +43,7 @@ export function useFactoryDraft(api: FactoryDraftApi | null, ref: FactoryRef, mo
       setSeen((before) => ({
         key,
         draft,
-        spec: draft ? (draft.spec ?? (before?.key === key ? before.spec : null)) : null,
+        spec: drawableSpec(draft, before?.key === key ? before.spec : null),
       }))
     } catch (cause) {
       if (at !== latest.current) return

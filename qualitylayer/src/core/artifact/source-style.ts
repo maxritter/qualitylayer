@@ -1,0 +1,49 @@
+// One inline style of one element, changed in the page's source: alignment and the space above, nothing
+// else. The rest of the attribute and of the file stays as the agent wrote it.
+
+export type SourceRange = { startOffset: number; endOffset: number }
+/** An element's start tag in the source, with its style attribute where it has one. */
+export type StyledTag = SourceRange & { attrs?: Record<string, SourceRange>; style?: string }
+
+export const PAGE_STYLES = ["text-align", "margin-top"] as const
+export type PageStyle = (typeof PAGE_STYLES)[number]
+
+const ALIGNMENTS = new Set(["left", "center", "right"])
+const SPACE = /^(?:0|[1-9]\d?|1\d{2}|200)px$/
+
+export const isPageStyle = (property: unknown, value: unknown): boolean => {
+  if (typeof value !== "string") return false
+  return property === "text-align"
+    ? ALIGNMENTS.has(value)
+    : property === "margin-top" && SPACE.test(value)
+}
+
+const escapeAttribute = (text: string) =>
+  text
+    .replaceAll("&", "&amp;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+
+/** The declarations of a style attribute; a `;` inside quotes or brackets (a data: URL) ends none. */
+export function declarationsOf(style: string): string[] {
+  const found = style.match(/(?:"[^"]*"|'[^']*'|\([^)]*\)|[^;"'(]|["'(])+/g) ?? []
+  return found.map((rule) => rule.trim()).filter(Boolean)
+}
+
+const nameOf = (declaration: string) => declaration.split(":")[0]?.trim().toLowerCase()
+
+/** What a style attribute says for one property; undefined when it says nothing. */
+export function styleValue(style: string | undefined, property: PageStyle): string | undefined {
+  const rule = declarationsOf(style ?? "").findLast((each) => nameOf(each) === property)
+  return rule?.slice(rule.indexOf(":") + 1).trim()
+}
+
+export function withStyle(html: string, tag: StyledTag, property: PageStyle, value: string) {
+  const kept = declarationsOf(tag.style ?? "").filter((rule) => nameOf(rule) !== property)
+  const attribute = `style="${escapeAttribute([...kept, `${property}:${value}`].join(";"))}"`
+  const old = tag.attrs?.style
+  if (old) return html.slice(0, old.startOffset) + attribute + html.slice(old.endOffset)
+  const end = tag.endOffset - (html.slice(tag.startOffset, tag.endOffset).endsWith("/>") ? 2 : 1)
+  return `${html.slice(0, end).trimEnd()} ${attribute}${html.slice(end)}`
+}

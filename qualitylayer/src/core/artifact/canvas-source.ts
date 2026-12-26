@@ -1,4 +1,5 @@
 import { type DefaultTreeAdapterTypes as Html, parse } from "parse5"
+import { isPageStyle, type PageStyle, type StyledTag, withStyle } from "./source-style.ts"
 import { stateName } from "./states.ts"
 
 export type CanvasElement = {
@@ -31,92 +32,99 @@ const unsafe = new Set([
   "select",
 ])
 const validId = /^[A-Za-z][A-Za-z0-9_-]{0,159}$/
+const SHOWN = /^(h[1-6]|a|button|p|span|label|strong|li|small|em|div)$/
+const LANDMARKS = new Set(["section", "article", "main", "aside", "header", "footer"])
+const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml"
 const escapeText = (s: string) =>
   s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
 
-/** Index source locations, never selectors or offsets supplied by the guest. Keep the rest of the file byte-identical. */
-export function canvasIndex(html: string) {
-  const tree = parse(html, { sourceCodeLocationInfo: true })
-  const generated = /<meta\b[^>]*name=["']ql:source-digest["']/i.test(html)
-  const screens: CanvasScreen[] = []
-  const page: CanvasScreen = { id: "", title: "Full page", elements: [] }
-  const locations = new Map<string, Location>()
-  const tags = new Map<string, Location & { attrs?: Record<string, Location>; style?: string }>()
-  const ordinals = new Map<string, number>()
-  const landmarks = new Map<number, string>()
-  let count = 0
-  function visit(parent: Html.ParentNode, current: CanvasScreen, owner?: string) {
+/** What the element is part of: its screen, the state shown there, and the proof the records write. */
+type Within = { screen: CanvasScreen; state: string | undefined; proof: boolean }
+
+function headingIn(element: Html.Element): string | undefined {
+  const headings = element.childNodes.flatMap((child) =>
+    "tagName" in child && /^h[1-6]$/.test(child.tagName) ? [literal(child)?.value] : [],
+  )
+  return headings.find(Boolean)
+}
+
+/** Where a page's screens and texts stand in its source. */
+class SourceIndex {
+  readonly screens: CanvasScreen[] = []
+  readonly locations = new Map<string, Location>()
+  readonly tags = new Map<string, StyledTag>()
+  readonly landmarks = new Map<number, string>()
+  private readonly page: CanvasScreen = { id: "", title: "Full page", elements: [] }
+  private readonly ordinals = new Map<string, number>()
+  private readonly generated: boolean
+  private count = 0
+
+  constructor(html: string) {
+    this.generated = /<meta\b[^>]*name=["']ql:source-digest["']/i.test(html)
+    const tree = parse(html, { sourceCodeLocationInfo: true })
+    this.visit(tree, { screen: this.page, state: undefined, proof: false })
+    if (this.page.elements.length || !this.screens.length) this.screens.unshift(this.page)
+  }
+
+  private visit(parent: Html.ParentNode, within: Within) {
     for (const el of parent.childNodes) {
-      if (!("tagName" in el) || unsafe.has(el.tagName) || count >= 20000) continue
-      count++
-      const ordinal = ordinals.get(el.tagName) ?? 0
-      ordinals.set(el.tagName, ordinal + 1)
-      const id = attr(el, "id") ?? "",
-        label = attr(el, "data-screen-label"),
-        state = stateName(attr(el, "data-ql-state")) ?? owner
-      const boundary =
-        label ||
-        attr(el, "data-ql-state") ||
-        (["section", "article", "main", "aside", "header", "footer"].includes(el.tagName) ? id : "")
-      let screen = current
-      if (boundary && validId.test(id) && screens.length < 200) {
-        screen = {
-          id,
-          title: flat(
-            label ||
-              state ||
-              el.childNodes
-                .flatMap((child) =>
-                  "tagName" in child && /^h[1-6]$/.test(child.tagName)
-                    ? [literal(child)?.value]
-                    : [],
-                )
-                .find(Boolean) ||
-              id,
-          ),
-          ...(state ? { state } : {}),
-          elements: [],
-        }
-        if (!label && el.sourceCodeLocation?.startTag)
-          landmarks.set(el.sourceCodeLocation.startTag.endOffset - 1, id)
-        screens.push(screen)
+      if (!("tagName" in el) || unsafe.has(el.tagName) || this.count >= 20000) continue
+      this.count++
+      const ordinal = this.ordinals.get(el.tagName) ?? 0
+      this.ordinals.set(el.tagName, ordinal + 1)
+      const state = stateName(attr(el, "data-ql-state")) ?? within.state
+      const screen = this.screenOf(el, state) ?? within.screen
+      const here = {
+        screen,
+        state,
+        proof: within.proof || attr(el, "data-ql-proof") !== undefined,
       }
-      const node = literal(el)
-      const text = flat(node?.value ?? attr(el, "aria-label") ?? "")
-      const loc = node?.sourceCodeLocation
-      if (
-        text &&
-        screen.elements.length < 100 &&
-        /^(h[1-6]|a|button|p|span|label|strong|li|small|em|div)$/.test(el.tagName)
-      ) {
-        const key = `element-${count}`
-        const tag = el.sourceCodeLocation?.startTag
-        if (tag) tags.set(key, { ...tag, style: attr(el, "style") })
-        const href = attr(el, "href")
-        if (
-          loc &&
-          !generated &&
-          node &&
-          node.value.length <= 500 &&
-          el.namespaceURI === "http://www.w3.org/1999/xhtml"
-        )
-          locations.set(key, loc)
-        screen.elements.push({
-          id: key,
-          tag: el.tagName,
-          ordinal,
-          text: locations.has(key) && node ? node.value : text,
-          editable: locations.has(key),
-          ...(href?.startsWith("#") && validId.test(href.slice(1)) ? { to: href.slice(1) } : {}),
-        })
-      }
-      visit(el, screen, state)
+      this.element(el, here, ordinal)
+      this.visit(el, here)
     }
   }
-  visit(tree, page)
-  if (page.elements.length || !screens.length) screens.unshift(page)
-  return { screens, locations, tags, landmarks }
+
+  private screenOf(el: Html.Element, state: string | undefined): CanvasScreen | undefined {
+    const id = attr(el, "id") ?? ""
+    const label = attr(el, "data-screen-label")
+    const boundary = Boolean(label || attr(el, "data-ql-state")) || LANDMARKS.has(el.tagName)
+    if (!boundary || !validId.test(id) || this.screens.length >= 200) return undefined
+    const start = el.sourceCodeLocation?.startTag
+    if (!label && start) this.landmarks.set(start.endOffset - 1, id)
+    const title = flat(label || state || headingIn(el) || id)
+    const screen = { id, title, ...(state ? { state } : {}), elements: [] }
+    this.screens.push(screen)
+    return screen
+  }
+
+  private element(el: Html.Element, { screen, proof }: Within, ordinal: number) {
+    const node = literal(el)
+    const text = flat(node?.value ?? attr(el, "aria-label") ?? "")
+    if (!text || screen.elements.length >= 100 || !SHOWN.test(el.tagName)) return
+    const id = `element-${this.count}`
+    const tag = el.sourceCodeLocation?.startTag
+    if (tag) this.tags.set(id, { ...tag, style: attr(el, "style") })
+    const at = proof ? null : this.textAt(el, node)
+    if (at) this.locations.set(id, at)
+    const href = attr(el, "href")
+    screen.elements.push({
+      id,
+      tag: el.tagName,
+      ordinal,
+      text: at && node ? node.value : text,
+      editable: at !== null,
+      ...(href?.startsWith("#") && validId.test(href.slice(1)) ? { to: href.slice(1) } : {}),
+    })
+  }
+
+  private textAt(el: Html.Element, node: Html.TextNode | null): Location | null {
+    if (this.generated || node === null || node.value.length > 500) return null
+    return el.namespaceURI === HTML_NAMESPACE ? (node.sourceCodeLocation ?? null) : null
+  }
 }
+
+/** Index source locations, never selectors or offsets supplied by the guest. Keep the rest of the file byte-identical. */
+export const canvasIndex = (html: string) => new SourceIndex(html)
 
 export function changeCanvasText(html: string, element: string, text: string) {
   const location = canvasIndex(html).locations.get(element)
@@ -126,29 +134,11 @@ export function changeCanvasText(html: string, element: string, text: string) {
 }
 
 export function changeCanvasStyle(html: string, element: string, property: string, value: string) {
-  const allowed =
-    property === "text-align"
-      ? ["left", "center", "right"].includes(value)
-      : property === "margin-top" && /^(?:0|[1-9]\d?|1[0-9]{2}|200)px$/.test(value)
   const index = canvasIndex(html)
   const tag = index.tags.get(element)
-  if (!allowed || !tag || !index.locations.has(element))
+  if (!isPageStyle(property, value) || !tag || !index.locations.has(element))
     throw Error("Choose alignment or spacing on an editable element.")
-  const old = tag.attrs?.style
-  const prior = tag.style ?? ""
-  const style = prior
-    .split(";")
-    .filter((rule) => rule.split(":")[0]?.trim().toLowerCase() !== property)
-    .filter(Boolean)
-  if (prior.includes("url(") || prior.includes("'") || prior.includes('"'))
-    throw Error("Use the source editor for a complex style.")
-  style.push(`${property}:${value}`)
-  const attribute = ` style="${escapeText(style.join(";"))}"`
-  return (
-    html.slice(0, old?.startOffset ?? tag.endOffset - 1) +
-    attribute +
-    html.slice(old?.endOffset ?? tag.endOffset - 1)
-  )
+  return withStyle(html, tag, property as PageStyle, value)
 }
 
 /** Mark only source nodes in the sandbox copy. A script-created control with the
@@ -156,12 +146,11 @@ export function changeCanvasStyle(html: string, element: string, property: strin
 export function markedCanvasSource(html: string) {
   const { tags, landmarks } = canvasIndex(html)
   const additions = new Map<number, string>()
-  for (const [offset, label] of landmarks)
-    additions.set(offset, ' data-screen-label="' + label + '"')
+  for (const [offset, label] of landmarks) additions.set(offset, ` data-screen-label="${label}"`)
   for (const [id, tag] of tags) {
     const end = tag.endOffset - 1
     if (tag.attrs?.["data-ql-canvas-key"]) continue
-    additions.set(end, (additions.get(end) ?? "") + ' data-ql-canvas-key="' + id + '"')
+    additions.set(end, `${additions.get(end) ?? ""} data-ql-canvas-key="${id}"`)
   }
   const out: string[] = []
   let at = 0

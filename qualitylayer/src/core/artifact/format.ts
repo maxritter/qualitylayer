@@ -250,16 +250,19 @@ export type ArtifactRect = { x: number; y: number; width: number; height: number
  * Where a comment on an artifact points: page CSS pixels at 100 %, and the part it is in. `page` names
  * the page of a folder artifact (`settings.html`); a comment without one belongs to the entry page.
  * Optional `kind`, `rect`, `target` and `targets` carry element/region context for the planner (#268).
+ * `quote`: the words selected there. `places`: the other places chosen for the same words.
  */
 export type ArtifactAnchor = {
   x: number
   y: number
   section?: string
   page?: string
-  kind?: "spot" | "element" | "region"
+  kind?: "spot" | "element" | "region" | "text"
   rect?: ArtifactRect
   target?: ArtifactElementRef
   targets?: ArtifactElementRef[]
+  quote?: string
+  places?: Omit<ArtifactAnchor, "places">[]
 }
 
 // ---------------------------------------------------------------- what the lasting artifacts' routes answer

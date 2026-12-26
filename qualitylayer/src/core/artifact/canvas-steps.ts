@@ -21,6 +21,11 @@ export type SavedCanvas = {
   future: CanvasLayout[]
   /** Absent in a workspace saved before text joined the order: its layouts are all there is. */
   steps?: CanvasSteps
+  /**
+   * What the person changed on the page itself and its agent has not heard of: each piece from one
+   * version to another, because the agent may draw the page again in between.
+   */
+  hand?: { from: string; to: string }[]
 }
 
 const KEPT = 60

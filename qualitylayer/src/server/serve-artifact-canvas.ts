@@ -7,9 +7,25 @@ import { resolveWritableHome } from "./artifacts-workspace.ts"
 import { canvasPicture } from "./canvas-picture.ts"
 import { keepSelection, searchCanvasEvidence } from "./canvas-selection.ts"
 import { body, json } from "./http-result.ts"
+import { editPage, pageEditState } from "./page-edit.ts"
+import { savedByHand } from "./saved-by-hand.ts"
 import type { ArtifactRouteContext } from "./serve-artifacts.ts"
 
 const CANVAS_READS = new Set(["canvas-picture", "product-context"])
+
+/** Edit on the page: what can be changed there, and one change. */
+export async function pageEditRoute(rc: ArtifactRouteContext, file: string) {
+  if (!rc.mayChange) return new Response("Open this workspace in the local App.", { status: 403 })
+  const where = { scope: rc.scope, id: rc.id, file }
+  return json(
+    rc.method === "POST"
+      ? await editPage(rc.ctx, where, await body(rc.request))
+      : await pageEditState(rc.ctx, where),
+  )
+}
+
+export const isPageEditRoute = (rc: ArtifactRouteContext, action: string | undefined): boolean =>
+  action === "edit" && rc.rest.length === 2 && (rc.method === "GET" || rc.method === "POST")
 
 /** The canvas opens with any method; a selection is posted; its picture and evidence are read. */
 export function isCanvasRoute(rc: ArtifactRouteContext, action: string | undefined): boolean {
@@ -48,5 +64,9 @@ async function canvasAction(
     return canvasPicture(rc.ctx, { home, id: rc.id, file }, rc.url.searchParams, {
       signal: rc.request.signal,
     })
-  return runCanvas(rc.ctx, home, file, rc.method === "POST" ? await body(rc.request) : undefined)
+  if (rc.method !== "POST") return runCanvas(rc.ctx, home, file)
+  const operation = await body(rc.request)
+  return savedByHand(rc.ctx, { home, file, step: false }, () =>
+    runCanvas(rc.ctx, home, file, operation),
+  )
 }

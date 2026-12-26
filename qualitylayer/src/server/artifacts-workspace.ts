@@ -2,7 +2,9 @@ import { readFile } from "node:fs/promises"
 import { deletedDrafts, folderRevision } from "../core/artifact/deleted-drafts.ts"
 import { DESIGN_ENTRY, folderArtifactOf, lastingDocOf } from "../core/artifact/format.ts"
 import { LASTING_FIXED } from "../core/artifact/lasting-home.ts"
+import { guardRecords } from "../core/artifact/page-lock.ts"
 import { revisionPage } from "../core/artifact/revision-page.ts"
+import type { ArtifactHome } from "../core/artifact/store.ts"
 import {
   type ArtifactMutation,
   artifactHistory,
@@ -16,36 +18,49 @@ import { isArchived } from "../core/task/archive.ts"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
 import { locate } from "./api.ts"
 import { withBridge } from "./artifact-bridge.ts"
+import { mutationOf } from "./artifact-mutation-body.ts"
 import { findProject, projectHomes, taskHomes } from "./artifacts-list.ts"
 import { keptStopPage, locateArtifact, workspaceHome } from "./artifacts-locate.ts"
+import { savedByHand } from "./saved-by-hand.ts"
 import type { Thumbs } from "./thumbs.ts"
+
+type Where = { scope: "task" | "project"; id: string; file: string }
 
 /** A lasting design's page is its `design.json`; its history is the design workspace's own. */
 const isDesignEntry = (file: string) => lastingDocOf(file)?.page === DESIGN_ENTRY
 
-export async function artifactWorkspaceRead(
-  ctx: Ctx,
-  scope: "task" | "project",
-  id: string,
-  file: string,
-  action: "source" | "history",
-  whole = false,
-): Promise<Result<unknown>> {
-  const home = await workspaceHome(ctx, scope, id, file)
-  if (!home.ok) return home
-  if (action === "history") {
-    if (isDesignEntry(file)) return ok({ revisions: [] })
-    // An agent may have edited the file without showing it: that change is a revision too.
-    await keepChangedRevisions(ctx, home.data, [file], false).catch(() => undefined)
-    return artifactHistory(ctx, home.data, file)
-  }
-  const read = await readArtifactSource(ctx, home.data, file)
+async function historyOf(ctx: Ctx, home: ArtifactHome, file: string): Promise<Result<unknown>> {
+  if (isDesignEntry(file)) return ok({ revisions: [] })
+  // An agent may have edited the file without showing it: that change is a revision too.
+  await keepChangedRevisions(ctx, home, [file], false).catch(() => undefined)
+  return artifactHistory(ctx, home, file)
+}
+
+async function sourceOf(ctx: Ctx, home: ArtifactHome, file: string, whole: boolean) {
+  const read = await readArtifactSource(ctx, home, file)
   if (!whole || !read.ok || !folderArtifactOf(file) || lastingDocOf(file)) return read
   try {
-    return ok({ ...read.data, folderRevision: await folderRevision(home.data, file) })
+    return ok({ ...read.data, folderRevision: await folderRevision(home, file) })
   } catch (cause) {
     return failure(cause)
   }
+}
+
+export async function artifactWorkspaceRead(
+  ...[ctx, scope, id, file, action, whole = false]: [
+    ctx: Ctx,
+    scope: "task" | "project",
+    id: string,
+    file: string,
+    action: "source" | "history",
+    whole?: boolean,
+  ]
+): Promise<Result<unknown>> {
+  const home = await workspaceHome(ctx, scope, id, file)
+  if (!home.ok) return home
+  return action === "history"
+    ? historyOf(ctx, home.data, file)
+    : sourceOf(ctx, home.data, file, whole)
 }
 
 /**
@@ -66,39 +81,6 @@ export async function artifactRevisionPage(
   return page.ok ? ok({ html: withBridge(page.data.html) }) : page
 }
 
-function parseMutation(body: Record<string, unknown>, expected: string): Result<ArtifactMutation> {
-  let change: ArtifactMutation | null = null
-  if (body.action === "deleteDraft" || body.action === "restoreDraft")
-    return ok({ action: body.action, expected })
-  if (body.action === "copyDraft" && typeof body.name === "string")
-    return ok({ action: "copyDraft", expected, name: body.name })
-  if (body.action === "write" && typeof body.html === "string") {
-    change = { action: "write", html: body.html, expected }
-  } else if (
-    body.action === "metadata" &&
-    (typeof body.title === "string" || typeof body.purpose === "string")
-  ) {
-    change = {
-      action: "metadata",
-      expected,
-      ...(typeof body.title === "string" ? { title: body.title.slice(0, 300) } : {}),
-      ...(typeof body.purpose === "string" ? { purpose: body.purpose.slice(0, 2000) } : {}),
-    }
-  } else if (
-    (body.action === "copy" || body.action === "rename") &&
-    typeof body.name === "string"
-  ) {
-    change = { action: body.action, name: body.name, expected }
-  } else if (body.action === "delete") {
-    change = { action: "delete", expected }
-  } else if (body.action === "restore" && typeof body.id === "string") {
-    change = { action: "restore", id: body.id, expected }
-  }
-  return change
-    ? ok(change)
-    : err({ code: "bad_args", message: "Unknown artifact operation or missing fields" })
-}
-
 async function ensureTaskWritable(ctx: Ctx, id: string): Promise<Result<true>> {
   const found = await locate(ctx, id)
   if (!found.ok) return found
@@ -108,24 +90,6 @@ async function ensureTaskWritable(ctx: Ctx, id: string): Promise<Result<true>> {
   return closed
     ? err({ code: "bad_args", message: "This task is closed; its artifacts are read-only" })
     : ok(true)
-}
-
-async function verifyDeleteRevision(
-  ctx: Ctx,
-  home: Parameters<typeof readArtifactSource>[1],
-  file: string,
-  expected: string,
-): Promise<Result<true>> {
-  const source = await readArtifactSource(ctx, home, file)
-  if (!source.ok) return source
-  if (source.data.revision !== expected) {
-    return err({
-      code: "bad_args",
-      message:
-        "The artifact changed since it was read. Read its source and revision again before deleting it.",
-    })
-  }
-  return ok(true)
 }
 
 export async function resolveWritableHome(
@@ -143,6 +107,45 @@ export async function resolveWritableHome(
   return lasting?.fixed ? err({ code: "bad_args", message: LASTING_FIXED }) : home
 }
 
+/** Where a deleted draft can come back: the checkout of the task or project that still keeps it. */
+async function restoreDraft(
+  ctx: Ctx,
+  { scope, id, file }: Where,
+  change: ArtifactMutation,
+): Promise<Result<unknown>> {
+  const task = scope === "task" ? await locate(ctx, id) : null
+  if (task && !task.ok) return task
+  const project = task ? ok(task.data.project) : await findProject(ctx, id)
+  if (!project.ok) return project
+  const homes = task
+    ? await taskHomes(ctx, project.data, task.data.task)
+    : await projectHomes(ctx, project.data)
+  for (const home of homes) {
+    const kept = await deletedDrafts(ctx, home)
+    if (kept.some((row) => row.managerRevision === change.expected && row.file === file))
+      return mutateArtifact(ctx, home, file, change)
+  }
+  return err({ code: "bad_args", message: "This draft is no longer in Recently deleted." })
+}
+
+const TEXT_CHANGES = new Set<ArtifactMutation["action"]>(["write", "restore", "metadata"])
+
+/** What the person saves over the page as it is; the records' own parts stay as they are. */
+async function saveText(
+  ctx: Ctx,
+  home: ArtifactHome,
+  file: string,
+  change: ArtifactMutation,
+): Promise<Result<unknown>> {
+  const before = change.action === "write" ? await readArtifactSource(ctx, home, file) : null
+  if (before?.ok && change.action === "write") {
+    const words = { before: before.data.html, after: change.html }
+    const kept = await guardRecords(ctx, home, file, words)
+    if (!kept.ok) return kept
+  }
+  return savedByHand(ctx, { home, file, step: true }, () => mutateArtifact(ctx, home, file, change))
+}
+
 export async function artifactWorkspaceWrite(
   ctx: Ctx,
   scope: "task" | "project",
@@ -152,38 +155,13 @@ export async function artifactWorkspaceWrite(
 ): Promise<Result<unknown>> {
   const home = await resolveWritableHome(ctx, scope, id, file)
   if (!home.ok) return home
-  const expected = body.expected
-  if (typeof expected !== "string" || !/^(?:0|[a-f0-9]{64})$/.test(expected)) {
-    return err({
-      code: "bad_args",
-      message: "Read the source revision before changing an artifact",
-    })
-  }
-  const change = parseMutation(body, expected)
+  const change = mutationOf(body)
   if (!change.ok) return change
-  if (change.data.action === "restoreDraft") {
-    const task = scope === "task" ? await locate(ctx, id) : null
-    if (task && !task.ok) return task
-    const project = task ? ok(task.data.project) : await findProject(ctx, id)
-    if (!project.ok) return project
-    const homes = task
-      ? await taskHomes(ctx, project.data, task.data.task)
-      : await projectHomes(ctx, project.data)
-    for (const candidate of homes) {
-      if (
-        (await deletedDrafts(ctx, candidate)).some(
-          (row) => row.managerRevision === expected && row.file === file,
-        )
-      )
-        return mutateArtifact(ctx, candidate, file, change.data)
-    }
-    return err({ code: "bad_args", message: "This draft is no longer in Recently deleted." })
-  }
-  if (change.data.action === "delete" && scope === "task") {
-    const verified = await verifyDeleteRevision(ctx, home.data, file, expected)
-    if (!verified.ok) return verified
-  }
-  return mutateArtifact(ctx, home.data, file, change.data)
+  const { action } = change.data
+  if (action === "restoreDraft") return restoreDraft(ctx, { scope, id, file }, change.data)
+  return TEXT_CHANGES.has(action)
+    ? saveText(ctx, home.data, file, change.data)
+    : mutateArtifact(ctx, home.data, file, change.data)
 }
 
 /** An artifact's thumbnail, when it is drawn: the PNG, kept by the browser for as long as its key holds. */

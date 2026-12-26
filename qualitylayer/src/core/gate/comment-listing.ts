@@ -10,14 +10,37 @@ import { PLAN_TARGET, readGate } from "./gate-types.ts"
 /** The passage a comment is on, short enough to find it by. */
 const QUOTE_MAX = 80
 
+const quoted = (words: string): string => {
+  const line = words.replace(/\s+/g, " ").trim()
+  return `"${line.length > QUOTE_MAX ? `${line.slice(0, QUOTE_MAX)}…` : line}"`
+}
+
+type Spot = Omit<NonNullable<Comment["spot"]>, "places">
+
+/** A place on a page: its part, then the words selected there. */
+function spotWords({ section, target, quote }: Spot): string {
+  const part = section || (quote ? undefined : target?.text)
+  return [part, quote]
+    .filter((words) => words !== undefined && words !== "")
+    .map((words) => quoted(words as string))
+    .join(": ")
+}
+
+function placesOf({ places, ...lead }: NonNullable<Comment["spot"]>): string {
+  return [lead, ...(places ?? [])]
+    .map(spotWords)
+    .filter((words) => words !== "")
+    .join(" and ")
+}
+
 function placeOf({ anchor, build, quote, spot, section }: Comment): string {
   if (anchor) return ` (${anchor.file}:${anchor.line})`
   if (build?.kind === "diff" && build.line !== undefined)
     return ` (${build.id}:${build.line}${build.end ? `-${build.end}` : ""})`
-  const page = spot?.section || spot?.target?.text
-  const words = ([page, quote, section, build?.id].find(Boolean) ?? "").replace(/\s+/g, " ").trim()
-  if (words === "") return ""
-  return ` (on "${words.length > QUOTE_MAX ? `${words.slice(0, QUOTE_MAX)}…` : words}")`
+  const page = spot ? placesOf(spot) : ""
+  if (page !== "") return ` (on ${page})`
+  const words = [quote, section, build?.id].find(Boolean) ?? ""
+  return words.trim() === "" ? "" : ` (on ${quoted(words)})`
 }
 
 export const lineOf = (comment: Comment): string => {

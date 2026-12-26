@@ -7,6 +7,8 @@ import {
   type ArtifactRect,
 } from "../core/artifact/format.ts"
 
+type Place = Omit<ArtifactAnchor, "places">
+
 const boundedStr = (v: unknown, max: number): string | undefined =>
   typeof v === "string" && v.trim() !== "" ? v.trim().slice(0, max) : undefined
 
@@ -52,15 +54,19 @@ function sanitizeRect(value: unknown): ArtifactRect | undefined {
   }
 }
 
-function optionalAnchorExtras(raw: Record<string, unknown>): Partial<ArtifactAnchor> {
+const KINDS = ["spot", "element", "region", "text"] as const
+/** Feedback takes up to twelve places: one leads, the others follow. */
+const OTHER_PLACES = 11
+
+function optionalAnchorExtras(raw: Record<string, unknown>): Partial<Place> {
   const section = boundedStr(raw.section, 200)
   const page =
     typeof raw.page === "string" && ARTIFACT_PAGE_NAME.test(raw.page) ? raw.page : undefined
-  const kind =
-    raw.kind === "spot" || raw.kind === "element" || raw.kind === "region" ? raw.kind : undefined
+  const kind = KINDS.find((each) => each === raw.kind)
   const rect = sanitizeRect(raw.rect)
   const target = sanitizeElementRef(raw.target)
   const targets = sanitizeElementRefList(raw.targets)
+  const quote = boundedStr(raw.quote, 600)
   return {
     ...(section ? { section } : {}),
     ...(page ? { page } : {}),
@@ -68,10 +74,11 @@ function optionalAnchorExtras(raw: Record<string, unknown>): Partial<ArtifactAnc
     ...(rect ? { rect } : {}),
     ...(target ? { target } : {}),
     ...(targets ? { targets } : {}),
+    ...(quote ? { quote } : {}),
   }
 }
 
-export function spotOf(value: unknown): ArtifactAnchor | undefined {
+function placeOf(value: unknown): Place | undefined {
   if (typeof value !== "object" || value === null) return undefined
   const raw = value as Record<string, unknown>
   if (!finiteInRange(raw.x, 100_000) || !finiteInRange(raw.y, 1_000_000)) return undefined
@@ -80,4 +87,14 @@ export function spotOf(value: unknown): ArtifactAnchor | undefined {
     y: Math.round(raw.y),
     ...optionalAnchorExtras(raw),
   }
+}
+
+export function spotOf(value: unknown): ArtifactAnchor | undefined {
+  const lead = placeOf(value)
+  if (lead === undefined) return undefined
+  const { places } = value as Record<string, unknown>
+  const others = Array.isArray(places)
+    ? places.slice(0, OTHER_PLACES).flatMap((each) => placeOf(each) ?? [])
+    : []
+  return others.length > 0 ? { ...lead, places: others } : lead
 }

@@ -128,7 +128,7 @@ export async function addArtifactComment(
     const comment: Comment = {
       id: newId(ctx, current),
       doc: file,
-      quote: spot?.section || spot?.target?.text || "",
+      quote: spot?.quote || spot?.section || spot?.target?.text || "",
       ...(holder.stop ? { stop: holder.stop } : {}),
       remark,
       created: ctx.clock.now(),

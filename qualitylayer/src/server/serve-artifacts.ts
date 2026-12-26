@@ -9,7 +9,12 @@ import { body, json } from "./http-result.ts"
 import type { Opener } from "./open-file.ts"
 import { planStill } from "./plan-still.ts"
 import { runtimeRecordRoute } from "./runtime-records.ts"
-import { canvasRoute, isCanvasRoute } from "./serve-artifact-canvas.ts"
+import {
+  canvasRoute,
+  isCanvasRoute,
+  isPageEditRoute,
+  pageEditRoute,
+} from "./serve-artifact-canvas.ts"
 import { designArtifactRoute } from "./serve-design.ts"
 import type { Thumbs } from "./thumbs.ts"
 
@@ -75,73 +80,74 @@ async function taskDraftArtifactRoute(rc: ArtifactRouteContext): Promise<Respons
   return null
 }
 
+type ItemRoute = (rc: ArtifactRouteContext, file: string) => Promise<Response | null>
+
+async function planStillRoute(rc: ArtifactRouteContext, file: string): Promise<Response | null> {
+  if (rc.scope !== "task" || rc.rest.length !== 2) return null
+  const asked = rc.url.searchParams
+  const drawn = rc.mayChange && asked.get("draw") === "1"
+  const theme = asked.get("theme") === "dark" ? ("dark" as const) : ("light" as const)
+  return planStill(
+    rc.ctx,
+    rc.id,
+    file,
+    asked.get("evidence") === "1",
+    drawn ? { theme, signal: rc.request.signal } : undefined,
+  )
+}
+
+async function agentContextRoute(rc: ArtifactRouteContext, file: string): Promise<Response> {
+  const { ctx, scope, id } = rc
+  const context = await resolveArtifactAgentContext(ctx, { scope, id, file, request: "" })
+  if (!context.ok) return json(context)
+  const { revision, prompt, binding } = context.data
+  return json(ok({ revision, prompt, folder: binding.folder }))
+}
+
+const workspaceRead =
+  (action: "source" | "history"): ItemRoute =>
+  async ({ ctx, scope, id, url }, file) => {
+    const whole = url.searchParams.get("whole") === "1"
+    return json(await artifacts.artifactWorkspaceRead(ctx, scope, id, file, action, whole))
+  }
+
+const ITEM_READS = new Map<string | undefined, ItemRoute>([
+  [
+    undefined,
+    async (rc, file) => json(await artifacts.artifactPage(rc.ctx, rc.scope, rc.id, file)),
+  ],
+  ["plan-still", planStillRoute],
+  ["agent-context", agentContextRoute],
+  ["source", workspaceRead("source")],
+  ["history", workspaceRead("history")],
+  [
+    "revision",
+    async ({ ctx, scope, id, url }, file) => {
+      const revision = url.searchParams.get("id") ?? ""
+      return json(await artifacts.artifactRevisionPage(ctx, scope, id, file, revision))
+    },
+  ],
+  [
+    "thumb",
+    async ({ ctx, thumbs, scope, id, url }, file) =>
+      artifacts.artifactThumb(ctx, thumbs, scope, id, file, url.searchParams.get("k") ?? ""),
+  ],
+  [
+    "original-plan",
+    async ({ ctx, scope, id, rest }, file) => {
+      if (rest.length !== 2) return null
+      const { originalArtifact } = await import("./api-docs.ts")
+      return json(await originalArtifact(ctx, scope, id, file))
+    },
+  ],
+])
+
 async function artifactItemReadRoute(
   rc: ArtifactRouteContext,
   file: string,
   action: string | undefined,
 ): Promise<Response | null> {
-  if (action === "plan-still" && rc.scope === "task" && rc.rest.length === 2)
-    return planStill(
-      rc.ctx,
-      rc.id,
-      file,
-      rc.url.searchParams.get("evidence") === "1",
-      rc.mayChange && rc.url.searchParams.get("draw") === "1"
-        ? {
-            theme: rc.url.searchParams.get("theme") === "dark" ? "dark" : "light",
-            signal: rc.request.signal,
-          }
-        : undefined,
-    )
-  if (action === "agent-context") {
-    const context = await resolveArtifactAgentContext(rc.ctx, {
-      scope: rc.scope,
-      id: rc.id,
-      file,
-      request: "",
-    })
-    return json(
-      context.ok
-        ? ok({
-            revision: context.data.revision,
-            prompt: context.data.prompt,
-            folder: context.data.binding.folder,
-          })
-        : context,
-    )
-  }
-  if (action === "source" || action === "history")
-    return json(
-      await artifacts.artifactWorkspaceRead(
-        rc.ctx,
-        rc.scope,
-        rc.id,
-        file,
-        action,
-        rc.url.searchParams.get("whole") === "1",
-      ),
-    )
-  if (action === "revision")
-    return json(
-      await artifacts.artifactRevisionPage(
-        rc.ctx,
-        rc.scope,
-        rc.id,
-        file,
-        rc.url.searchParams.get("id") ?? "",
-      ),
-    )
-  if (action === undefined) return json(await artifacts.artifactPage(rc.ctx, rc.scope, rc.id, file))
-  return action === "thumb"
-    ? artifacts.artifactThumb(
-        rc.ctx,
-        rc.thumbs,
-        rc.scope,
-        rc.id,
-        file,
-        rc.url.searchParams.get("k") ?? "",
-      )
-    : null
+  return (await ITEM_READS.get(action)?.(rc, file)) ?? null
 }
 
 async function artifactItemPostRoute(
@@ -181,10 +187,7 @@ async function dispatchArtifactItem(
   file: string,
   action: string | undefined,
 ): Promise<Response | null> {
-  if (rc.method === "GET" && action === "original-plan" && rc.rest.length === 2) {
-    const { originalArtifact } = await import("./api-docs.ts")
-    return json(await originalArtifact(rc.ctx, rc.scope, rc.id, file))
-  }
+  if (isPageEditRoute(rc, action)) return pageEditRoute(rc, file)
   if (isCanvasRoute(rc, action)) return canvasRoute(rc, file, action)
   if (rc.scope === "project" && action === "records") {
     return runtimeRecordRoute(

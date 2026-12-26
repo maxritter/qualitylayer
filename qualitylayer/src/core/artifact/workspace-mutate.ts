@@ -2,8 +2,9 @@ import { dirname, join } from "node:path"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { artifactAliasWrite, moveArtifactWithRecords } from "../records/record-aliases.ts"
 import { changeDraft } from "./deleted-drafts.ts"
-import { folderArtifactOf, lastingDocOf, withMeta, withTitle } from "./format.ts"
+import { folderArtifactOf, lastingDocOf } from "./format.ts"
 import { LASTING_FIXED } from "./lasting-home.ts"
+import { guardPage } from "./page-lock.ts"
 import type { ArtifactHome } from "./store.ts"
 import {
   type ArtifactMutation,
@@ -11,10 +12,9 @@ import {
   boundedRead,
   checkedPath,
   failure,
+  type SiblingWrite,
   safeArtifactPath,
-  siblingPage,
   sourceRevision,
-  workspaceFile,
 } from "./workspace.ts"
 import {
   adoptStoredArtifact,
@@ -24,56 +24,15 @@ import {
   workspaceRecordOwner,
 } from "./workspace-adopt.ts"
 import { validateMutationGuards } from "./workspace-guards.ts"
-import { rememberRevision, resolveRestoredHtml } from "./workspace-history.ts"
+import { rememberRevision } from "./workspace-history.ts"
+import { expectedSource, mutationPayload } from "./workspace-payload.ts"
 
 const bad = (message: string): Result<never> => err({ code: "bad_args", message })
 
-async function resolveCopyOrRenameTarget(
-  ctx: Ctx,
-  home: ArtifactHome,
-  file: string,
-  name: string,
-): Promise<Result<string>> {
-  // A page of a folder artifact is copied or renamed beside itself, in its folder.
-  const isFolder = folderArtifactOf(file) !== null
-  const target = isFolder ? siblingPage(file, name) : workspaceFile(home, name)
-  if (!target)
-    return bad(
-      isFolder
-        ? "Use a page name of letters, digits, dots and dashes, ending in .html"
-        : "Use a lower-case artifact name with letters, digits and dashes",
-    )
-  const destination = await checkedPath(ctx, home, target)
-  if (await ctx.fs.exists(destination)) return bad("That artifact already exists")
-  return ok(target)
-}
+type Mutated = { file: string; revision: string; deleted?: true }
 
-async function prepareMutationPayload(
-  ctx: Ctx,
-  home: ArtifactHome,
-  file: string,
-  old: string | null,
-  change: ArtifactMutation,
-): Promise<Result<{ nextFile: string; html: string }>> {
-  let nextFile = file
-  let html = old ?? ""
-  if (change.action === "write") html = change.html
-  else if (change.action === "metadata") {
-    if (change.title !== undefined) html = withTitle(html, change.title)
-    if (change.purpose !== undefined) html = withMeta(html, "description", change.purpose)
-  } else if (change.action === "restore") {
-    const restored = await resolveRestoredHtml(ctx, home, file, change.id)
-    if (!restored.ok) return restored
-    html = restored.data
-  } else if (change.action === "copy" || change.action === "rename") {
-    const target = await resolveCopyOrRenameTarget(ctx, home, file, change.name)
-    if (!target.ok) return target
-    nextFile = target.data
-  }
-  return ok({ nextFile, html })
-}
-
-type WriteCommitInput = {
+/** One change, checked against the file as it is and ready to be written. */
+type PreparedWrite = {
   ctx: Ctx
   home: ArtifactHome
   file: string
@@ -83,39 +42,27 @@ type WriteCommitInput = {
   current: string
   html: string
   action: ArtifactMutation["action"]
+  siblings: SiblingWrite[]
 }
 
-async function commitArtifactWrite({
-  ctx,
-  home,
-  file,
-  nextFile,
-  path,
-  old,
-  current,
-  html,
-  action,
-}: WriteCommitInput): Promise<Result<{ file: string; revision: string }>> {
+async function writeFile(prepared: PreparedWrite, destination: string) {
+  const { ctx, home, file, nextFile, path, old, current, html, action } = prepared
+  const write = () => ctx.fs.atomicWrite(destination, html)
+  if (home.scope === "project") {
+    const owner = () => workspaceRecordOwner(ctx, home, file)
+    if (action === "rename") return moveArtifactWithRecords(ctx, await owner(), nextFile, current)
+    if (old !== null && nextFile === file)
+      return artifactAliasWrite(ctx, await owner(), { content: html, expected: current, write })
+  }
+  await write()
+  if (action === "rename") await ctx.fs.remove(path)
+}
+
+async function commitArtifactWrite(prepared: PreparedWrite): Promise<Result<Mutated>> {
+  const { ctx, home, nextFile, html, action } = prepared
   const destination = await checkedPath(ctx, home, nextFile)
   if (folderArtifactOf(nextFile) !== null) await ctx.fs.mkdir(dirname(destination))
-  if (action === "rename" && home.scope === "project") {
-    await moveArtifactWithRecords(
-      ctx,
-      await workspaceRecordOwner(ctx, home, file),
-      nextFile,
-      current,
-    )
-  } else {
-    const write = () => ctx.fs.atomicWrite(destination, html)
-    if (home.scope === "project" && old !== null && nextFile === file)
-      await artifactAliasWrite(ctx, await workspaceRecordOwner(ctx, home, file), {
-        content: html,
-        expected: current,
-        write,
-      })
-    else await write()
-    if (action === "rename") await ctx.fs.remove(path)
-  }
+  await writeFile(prepared, destination)
   await rememberRevision({
     ctx,
     home,
@@ -128,22 +75,6 @@ async function commitArtifactWrite({
   return ok({ file: nextFile, revision: sourceRevision(written) })
 }
 
-async function readExpectedSource(
-  ctx: Ctx,
-  path: string,
-  change: ArtifactMutation,
-): Promise<Result<{ old: string | null; current: string }>> {
-  const old = (await ctx.fs.exists(path)) ? await boundedRead(ctx, path) : null
-  const current = old === null ? "0" : sourceRevision(old)
-  if (change.expected !== current)
-    return bad(
-      "The artifact changed since it was read. Read its source and revision again before writing.",
-    )
-  if (old === null && change.action !== "write" && change.action !== "restore")
-    return bad("This artifact does not exist")
-  return ok({ old, current })
-}
-
 /** A lasting artifact's page takes a new text here; its name and place are the Library's. */
 function lastingRefusal(home: ArtifactHome, file: string, action: ArtifactMutation["action"]) {
   if (lastingDocOf(file) === null) return null
@@ -153,42 +84,56 @@ function lastingRefusal(home: ArtifactHome, file: string, action: ArtifactMutati
     : bad("Rename, duplicate or delete this artifact in the Library.")
 }
 
+async function prepareWrite(
+  at: Pick<PreparedWrite, "ctx" | "home" | "file" | "path">,
+  change: ArtifactMutation,
+): Promise<Result<PreparedWrite>> {
+  const { ctx, home, file, path } = at
+  const source = await expectedSource(ctx, path, change)
+  if (!source.ok) return source
+  const { old } = source.data
+  const payload = await mutationPayload(ctx, home, file, old, change)
+  if (!payload.ok) return payload
+  const guard = { ...at, change, html: payload.data.html, exists: old !== null }
+  const siblings = await validateMutationGuards(guard)
+  if (!siblings.ok) return siblings
+  const { action } = change
+  return ok({ ...at, ...source.data, ...payload.data, action, siblings: siblings.data })
+}
+
 export async function runLockedMutation(
   ctx: Ctx,
   home: ArtifactHome,
   file: string,
   path: string,
   change: ArtifactMutation,
-): Promise<Result<{ file: string; revision: string; deleted?: true }>> {
+): Promise<Result<Mutated>> {
   const refused = lastingRefusal(home, file, change.action)
   if (refused) return refused
   await checkedPath(ctx, home, file)
-  const expected = await readExpectedSource(ctx, path, change)
-  if (!expected.ok) return expected
-  const { old, current } = expected.data
-  const prepared = await prepareMutationPayload(ctx, home, file, old, change)
+  const prepared = await prepareWrite({ ctx, home, file, path }, change)
   if (!prepared.ok) return prepared
-  const { nextFile, html } = prepared.data
-  const siblings = await validateMutationGuards({ ctx, home, file, path, change, html })
-  if (!siblings.ok) return siblings
+  const { old, siblings } = prepared.data
   if (old !== null)
     await rememberRevision({ ctx, home, file, html: old, action: change.action, attribute: false })
-  for (const sibling of siblings.data) await ctx.fs.atomicWrite(sibling.path, sibling.content)
-  if (change.action === "delete") {
-    await ctx.fs.remove(path)
-    return ok({ file, revision: "0", deleted: true as const })
-  }
-  return commitArtifactWrite({
-    ctx,
-    home,
-    file,
-    nextFile,
-    path,
-    old,
-    current,
-    html,
-    action: change.action,
-  })
+  for (const sibling of siblings) await ctx.fs.atomicWrite(sibling.path, sibling.content)
+  if (change.action !== "delete") return commitArtifactWrite(prepared.data)
+  await ctx.fs.remove(path)
+  return ok({ file, revision: "0", deleted: true })
+}
+
+type DraftChange = Parameters<typeof changeDraft>[3]
+const isDraftChange = (change: ArtifactMutation): change is DraftChange =>
+  ["deleteDraft", "restoreDraft", "copyDraft"].includes(change.action)
+
+async function mutateDraft(
+  ctx: Ctx,
+  home: ArtifactHome,
+  file: string,
+  change: DraftChange,
+): Promise<Result<Mutated>> {
+  const free = await guardPage(ctx, home, file, { change, exists: true })
+  return free.ok ? ok(await changeDraft(ctx, home, file, change)) : free
 }
 
 export async function mutateArtifact(
@@ -196,7 +141,7 @@ export async function mutateArtifact(
   home: ArtifactHome,
   file: string,
   change: ArtifactMutation,
-): Promise<Result<{ file: string; revision: string; deleted?: true }>> {
+): Promise<Result<Mutated>> {
   try {
     const refused = lastingRefusal(home, file, change.action)
     if (refused) return refused
@@ -212,15 +157,11 @@ export async function mutateArtifact(
     const folder = await workspaceFolder(ctx, home)
     const lock = join(folder, ".workspace-lock")
     await safeArtifactPath(ctx, artifactAnchor(home), lock)
-    return await ctx.fs.withLock(lock, async () => {
-      if (
-        change.action === "deleteDraft" ||
-        change.action === "restoreDraft" ||
-        change.action === "copyDraft"
-      )
-        return ok(await changeDraft(ctx, home, file, change))
-      return runLockedMutation(ctx, home, file, path, change)
-    })
+    return await ctx.fs.withLock(lock, async () =>
+      isDraftChange(change)
+        ? mutateDraft(ctx, home, file, change)
+        : runLockedMutation(ctx, home, file, path, change),
+    )
   } catch (cause) {
     return failure(cause)
   }

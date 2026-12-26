@@ -3,6 +3,7 @@ import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { readComments } from "../gate/comments.ts"
 import { ARTIFACT_SOURCE_MAX_BYTES, ARTIFACT_SOURCE_TOO_LARGE } from "../home-caps.ts"
 import { readTeamComments } from "../team/comments.ts"
+import { guardPage } from "./page-lock.ts"
 import { type ArtifactHome, commentsHolder } from "./store.ts"
 import {
   type ArtifactMutation,
@@ -58,19 +59,23 @@ export type GuardInput = {
   path: string
   change: ArtifactMutation
   html: string
+  /** The file is there already. */
+  exists: boolean
 }
 
-export async function validateMutationGuards({
-  ctx,
-  home,
-  file,
-  path,
-  change,
-  html,
-}: GuardInput): Promise<Result<SiblingWrite[]>> {
+function wholePage(change: ArtifactMutation, html: string): Result<void> {
   if (Buffer.byteLength(html) > ARTIFACT_SOURCE_MAX_BYTES) return bad(ARTIFACT_SOURCE_TOO_LARGE)
-  if (change.action !== "delete" && !/<html\b/i.test(html))
-    return bad("An artifact must be a complete HTML page")
+  return change.action !== "delete" && !/<html\b/i.test(html)
+    ? bad("An artifact must be a complete HTML page")
+    : ok(undefined)
+}
+
+export async function validateMutationGuards(input: GuardInput): Promise<Result<SiblingWrite[]>> {
+  const { ctx, home, file, path, change, html } = input
+  const whole = wholePage(change, html)
+  if (!whole.ok) return whole
+  const free = await guardPage(ctx, home, file, input)
+  if (!free.ok) return free
   if (change.action === "delete" || change.action === "rename")
     await requireUnreferenced(ctx, home, file)
   if (change.action === "rename") {

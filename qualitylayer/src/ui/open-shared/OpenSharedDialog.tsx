@@ -1,7 +1,7 @@
 // Open shared: a link or an HTML file from somebody else. First what it is, then where it goes: a Plan
 // starts a task through New task, anything can be kept as an artifact of a project.
 
-import { CopyIcon, FileUpIcon, HistoryIcon, ListChecksIcon, ShapesIcon } from "lucide-react"
+import { CopyIcon, HistoryIcon, ListChecksIcon, ShapesIcon } from "lucide-react"
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
@@ -12,8 +12,19 @@ import { firstTarget } from "../new-task-state.ts"
 import { type ProjectFolderApi, ProjectPicker, type ProjectTarget } from "../ProjectPicker.tsx"
 import { Segmented } from "../Segmented.tsx"
 import { shareProblem } from "../share-words.ts"
-import { copyHere, copyWords, firstVersion, overCopy, type Version, type Way } from "./copies.ts"
+import {
+  besideWords,
+  copyHere,
+  copyProject,
+  copyWords,
+  firstVersion,
+  overCopy,
+  taskBeside,
+  type Version,
+  type Way,
+} from "./copies.ts"
 import { ReadingState, SharedFacts } from "./SharedParts.tsx"
+import { SourceField } from "./SourceField.tsx"
 import { useFileDrop } from "./use-file-drop.ts"
 import { type OpenSharedApi, type SharedReading, useLinkField, useReading } from "./use-reading.ts"
 import "../project-picker.css"
@@ -34,58 +45,6 @@ export type OpenSharedProps = {
   onPlan: (plan: SharedPlan, target: ProjectTarget | null) => void
   onOpened: (opened: OpenedShare) => void
   onClose: () => void
-}
-
-function SourceField({
-  text,
-  fileName,
-  onText,
-  onFile,
-}: {
-  text: string
-  fileName: string | null
-  onText: (text: string) => void
-  onFile: (file: File) => void
-}) {
-  const picker = useRef<HTMLInputElement | null>(null)
-  return (
-    <div className="os-field">
-      <input
-        type="text"
-        className="os-mono"
-        aria-label="Link"
-        placeholder={fileName ?? "Paste a link"}
-        data-file={fileName !== null || undefined}
-        value={text}
-        autoComplete="off"
-        spellCheck={false}
-        onChange={(event) => onText(event.target.value)}
-        onPaste={(event) => {
-          // Share copies the link and its password on two lines; a field keeps one.
-          const pasted = event.clipboardData.getData("text/plain")
-          if (!pasted.includes("\n")) return
-          event.preventDefault()
-          onText(pasted.trim())
-        }}
-      />
-      <Button variant="outline" size="sm" onClick={() => picker.current?.click()}>
-        <FileUpIcon aria-hidden="true" />
-        Choose HTML file
-      </Button>
-      <input
-        ref={picker}
-        type="file"
-        accept=".html,.htm,text/html"
-        hidden
-        data-testid="shared-file"
-        onChange={(event) => {
-          const file = event.target.files?.[0]
-          event.target.value = ""
-          if (file) onFile(file)
-        }}
-      />
-    </div>
-  )
 }
 
 function VersionChoice({
@@ -127,8 +86,7 @@ function usePlacing(preview: SharePreview, props: OpenSharedProps) {
   const { projects, project } = props
   const isPlan = preview.ways.includes("plan")
   const [target, setTarget] = useState<ProjectTarget | null>(() => {
-    const here = preview.known.some((each) => each.project === project)
-    return firstTarget(projects, here ? project : (preview.known[0]?.project ?? project), null)
+    return firstTarget(projects, copyProject(preview, project) ?? project, null)
   })
   const [chosen, setChosen] = useState<Version | null>(null)
   const id = target?.project.id
@@ -140,7 +98,8 @@ function usePlacing(preview: SharePreview, props: OpenSharedProps) {
     const over = way === "plan" ? planCopy : pageCopy
     return over && version === "new" ? { over: overCopy(over) } : {}
   }
-  return { isPlan, target, setTarget, copy, planCopy, version, setChosen, overOf }
+  const beside = isPlan && planCopy === undefined ? taskBeside(preview, id) : undefined
+  return { isPlan, target, setTarget, copy, planCopy, beside, version, setChosen, overOf }
 }
 
 type Placing = ReturnType<typeof usePlacing>
@@ -231,6 +190,12 @@ function Opening({ preview, props }: { preview: SharePreview; props: OpenSharedP
         disabled={busy !== null}
         onBusy={setChoosing}
       />
+      {placing.beside ? (
+        <p className="os-hint" data-testid="shared-beside">
+          <HistoryIcon aria-hidden="true" />
+          {besideWords(placing.beside)}
+        </p>
+      ) : null}
       {placing.copy ? (
         <VersionChoice
           copy={placing.copy}

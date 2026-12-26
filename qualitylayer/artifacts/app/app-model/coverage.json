@@ -3243,6 +3243,7 @@
       "files": [
         "qualitylayer/src/ui/open-shared/OpenSharedDialog.tsx",
         "qualitylayer/src/ui/open-shared/SharedParts.tsx",
+        "qualitylayer/src/ui/open-shared/SourceField.tsx",
         "qualitylayer/src/ui/open-shared/use-reading.ts",
         "qualitylayer/src/ui/open-shared/use-file-drop.ts",
         "qualitylayer/src/ui/open-shared/copies.ts",

@@ -8,6 +8,7 @@ import {
 } from "lucide-react"
 import type { ReactNode } from "react"
 import { newTaskCommand } from "../core/handoff/new-task.ts"
+import { SHARED_PLAN_ASK } from "../core/interaction-docs/attachment-rules.ts"
 import { type PlannerPick, plannerSpec } from "./run/ExtraPlanners.tsx"
 
 export type NewTaskKind = "feature" | "bugfix" | "chat" | "review"
@@ -54,7 +55,7 @@ export const SHARED = {
   placeholder: "Optional: what the planner should know beside this plan",
   line: "Maps this plan onto your project’s Plan. You approve it yourself before any code.",
   hint: "Somebody else wrote it, so the agent reads it as a proposal: it checks the plan against your project and asks what it leaves open. Nothing in it is approved.",
-  request: "from the plan someone shared with me.",
+  request: SHARED_PLAN_ASK,
 }
 
 /** The field's second line while it is empty: a link starts the task from its ticket. */

@@ -24,6 +24,7 @@ import {
   type OriginalSource,
   planInput,
   readOriginalBytes,
+  startingRequest,
 } from "./adoption-source.ts"
 import { sessionKey } from "./binding.ts"
 import { advance } from "./machine.ts"
@@ -121,7 +122,13 @@ export async function originalIntact(ctx: Ctx, task: Pick<Task, "dir">): Promise
 export const originalChanged = async (ctx: Ctx, task: Task) =>
   `${await originalFile(ctx, task)} changed or is missing. Restore the original or start a new task from the changed plan.`
 
-type AdoptOptions = { type?: "feature" | "bugfix"; title?: string; answers?: Answers }
+export type AdoptOptions = {
+  type?: "feature" | "bugfix"
+  title?: string
+  answers?: Answers
+  /** What the person wants beside the plan: their own words, in the request. */
+  words?: string
+}
 
 /** The first Markdown heading of the plan, as the task's name when none is given. */
 function headingOf(text: string): string | undefined {
@@ -270,7 +277,12 @@ async function createAndRecordAdoptedTask(
   const started = await startTask(
     ctx,
     repo,
-    `Implement the ${plan} in ${html ? HTML_ORIGINAL : ORIGINAL_FILE} (sha256 ${params.digest.slice(0, 12)}).`,
+    startingRequest(
+      plan,
+      html ? HTML_ORIGINAL : ORIGINAL_FILE,
+      params.digest,
+      params.options.words,
+    ),
     {
       title,
       type: params.options.type ?? "feature",

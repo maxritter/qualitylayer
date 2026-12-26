@@ -1,5 +1,6 @@
 import { type Ctx, err, ok } from "../../ctx.ts"
 import { keepLink, linkedRequest, taskFromLink } from "../integrations/start.ts"
+import { SHARED_PLAN_ASK } from "../interaction-docs/attachment-rules.ts"
 import { type RepoRef, resolveRepo } from "../paths.ts"
 import { startReviewTask } from "../review/review-only-start.ts"
 import { adoptPlan } from "../share/open-plan.ts"
@@ -65,6 +66,7 @@ async function createPlanningTask(
           title: run.purpose.title,
           type: run.purpose.type === "bugfix" ? "bugfix" : "feature",
           answers: run.settings?.answers,
+          words: wordsBeside(run.purpose.request),
         })
       : await startNewTask(startup, repo, run)
   if (!created.ok) throw new Error(created.error.message)
@@ -72,6 +74,10 @@ async function createPlanningTask(
 }
 
 type NewTaskRun = RunRecord & { purpose: Extract<RunRecord["purpose"], { kind: "new-task" }> }
+
+/** What the person wrote beside a plan somebody shared. */
+const wordsBeside = (request: string): string =>
+  request.startsWith(SHARED_PLAN_ASK) ? request.slice(SHARED_PLAN_ASK.length).trim() : ""
 
 /** The person's own plan as the launch carries it: pasted bytes or a file. */
 async function planSource(startup: Ctx, original: { name: string; path: string }) {

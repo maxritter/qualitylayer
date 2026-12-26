@@ -10,6 +10,8 @@ export const HTML_PLAN_BYTES = 4 * 1024 * 1024
 export const PLAN_ATTACHMENT = /\.(?:html|markdown)$/i
 /** The name a plan someone shared travels under: a whole page with its designs, so it may be larger. */
 export const SHARED_PLAN_FILE = "shared-plan.html"
+/** How a start from it is asked for; what the person adds follows. */
+export const SHARED_PLAN_ASK = "from the plan someone shared with me."
 /** What one file may weigh on its way to the server. */
 export const uploadLimit = (name: string, plan = false): number =>
   plan && name === SHARED_PLAN_FILE ? SHARE_PAGE_MAX_BYTES : MAX_ATTACHMENT_BYTES

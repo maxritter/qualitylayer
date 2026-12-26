@@ -1,3 +1,4 @@
+import type { AdoptedOriginal } from "../core/approved-basis.ts"
 import type { CheckProgress } from "../core/check-progress.ts"
 import type { Checklist } from "../core/checklist.ts"
 import type { Answers, GateMode, PlanHandover, PlanningLaunch } from "../core/config-values.ts"
@@ -87,7 +88,7 @@ export type TaskSummary = TaskFactoryIdentity & {
     compact?: boolean
     route?: boolean
   }
-  original?: { file: string; sha256: string; intact: boolean }
+  original?: AdoptedOriginal
   earlier?: true
   answers: Answers
   approvals?: Answers

@@ -5,7 +5,7 @@
 
 import type { Ctx } from "../ctx.ts"
 import { type DonePoint, doneMeansOf, doneMeansPath } from "./done-means.ts"
-import { ORIGINAL_FILE, originalDigest, readAdoption } from "./task/adoption.ts"
+import { isForeign, ORIGINAL_FILE, originalDigest, readAdoption } from "./task/adoption.ts"
 import type { Task } from "./task/store.ts"
 
 export type ApprovedBasis = {
@@ -40,6 +40,9 @@ export async function approvedBasis(
   }
 }
 
+/** `shared`: the plan came from someone else. */
+export type AdoptedOriginal = { file: string; sha256: string; intact: boolean; shared?: true }
+
 /**
  * What the App needs to draw an adopted task truthfully: its original with whether it is still
  * intact. Empty for a planned task, so a summary can spread it unconditionally.
@@ -47,8 +50,10 @@ export async function approvedBasis(
 export async function adoptionSummary(
   ctx: Ctx,
   task: Pick<Task, "dir" | "origin">,
-): Promise<{ original?: { file: string; sha256: string; intact: boolean } }> {
+): Promise<{ original?: AdoptedOriginal }> {
   if (task.origin !== "existing-plan") return {}
   const { original } = await approvedBasis(ctx, task)
-  return original !== null ? { original } : {}
+  if (original === null) return {}
+  const shared = isForeign(await readAdoption(ctx, task))
+  return { original: { ...original, ...(shared ? { shared } : {}) } }
 }

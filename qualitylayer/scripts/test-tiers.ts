@@ -121,6 +121,8 @@ export const SLOW: Record<string, string> = {
   "tests/e2e/interaction-turn-flow.test.ts": "browser: interaction turn flow",
   "tests/e2e/launchd-path.test.ts": "install/release: Bug 2 of beta.13",
   "tests/e2e/library-connected-browser.test.ts": "browser: library connected browser",
+  "tests/e2e/share-open-browser.test.ts":
+    "browser: a page shared, read by a stranger, opened in another project and sent back",
   "tests/e2e/stop-decision-browser.test.ts": "browser: a page redrawn while the person reads it",
   "tests/e2e/task-build-session.test.ts": "flow: The build session cuts the cards and builds",
   "tests/e2e/plan-draft.test.ts":

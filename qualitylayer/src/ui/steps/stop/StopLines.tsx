@@ -168,7 +168,7 @@ export function OriginalLine({
   return (
     <StopLine
       icon={FileTextIcon}
-      words="Your original plan"
+      words={original.shared ? "The plan you were sent" : "Your original plan"}
       title={original.intact ? "Kept exactly as given" : "Changed since it was handed over"}
       testId="original-line"
     >

@@ -123,6 +123,9 @@ describe("what it is", () => {
     })
     await shared.view.findByTestId("shared-facts")
     expect(shared.lookAtLink.mock.calls[0]?.slice(0, 2)).toEqual([LINK, "harbour-moon"])
+    expect((shared.view.getByRole("textbox", { name: "Link" }) as HTMLInputElement).value).toBe(
+      LINK,
+    )
   })
 
   test("a chosen file is read, and stays when the field is empty", async () => {
@@ -314,6 +317,18 @@ describe("where it goes", () => {
       over: { plan: "t~two" },
     })
     expect(shared.onPlan).not.toHaveBeenCalled()
+  })
+
+  test("a task that takes no other version is named, and this one starts a task of its own", async () => {
+    const { file: _file, earlier: _earlier, ...rest } = HERE
+    const known: KnownShare[] = [{ ...rest, kind: "task", task: "t~two", replace: false }]
+    const shared = open({}, { lookAtLink: async () => ({ ...PLAN, known }) })
+    paste(shared, LINK)
+    expect((await shared.view.findByTestId("shared-beside")).textContent).toBe(
+      "Version 2 is here, in “Delivery notes”. This starts a task of its own.",
+    )
+    expect(shared.view.queryByTestId("shared-version")).toBeNull()
+    expect(shared.view.getByRole("button", { name: "Start from this plan" })).toBeTruthy()
   })
 
   test("opening that fails is said, and can be done again", async () => {

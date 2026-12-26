@@ -178,6 +178,23 @@ test("an original plan file is kept byte for byte and the task enters the Plan",
   expect((await loadTask(ctx, repo, task.slug))?.origin).toBe("existing-plan")
 })
 
+test("what the person writes beside a plan stands in the task's request, after the plan it starts from", async () => {
+  const { ctx, fs, repo } = await setup()
+  await fs.writeFile("/repo/plans/rate-limits.md", PLAN)
+  const { adoptPlan } = await import("../../src/core/share/open-plan.ts")
+  const source = {
+    kind: "file" as const,
+    path: "/repo/plans/rate-limits.md",
+    uploaded: true as const,
+  }
+  const started = await adoptPlan(ctx, repo, source, { words: "  Keep the old header too. " })
+  if (!started.ok) throw new Error(started.error.message)
+  const asked = fs.files.get(taskDocPath(started.data.task, "plan")) ?? ""
+  expect(asked).toMatch(
+    /existing plan in original-plan\.md \(sha256 \w{12}\)\.\\n\\nKeep the old header too\."/,
+  )
+})
+
 test("a pasted plan keeps its exact bytes, a BOM included, and the reply is the adopted Plan step", async () => {
   const { ctx, fs } = await setup()
   const pasted = `﻿${PLAN}`

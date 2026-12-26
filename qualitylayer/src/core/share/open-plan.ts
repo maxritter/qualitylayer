@@ -3,13 +3,17 @@
 
 import { resolve } from "node:path"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
-import type { Answers } from "../config-values.ts"
 import { beforeBodyEnd } from "../export/theme-toggle.ts"
 import type { RepoRef } from "../paths.ts"
 import { stopPageName } from "../stop/names.ts"
 import { escapeHtml } from "../stop/splice.ts"
 import { planStop } from "../stop/stops.ts"
-import { adoptExistingPlan, type OriginalSource, type SharedOriginal } from "../task/adoption.ts"
+import {
+  type AdoptOptions,
+  adoptExistingPlan,
+  type OriginalSource,
+  type SharedOriginal,
+} from "../task/adoption.ts"
 import { replaceSharedPlan, takesVersion } from "../task/adoption-version.ts"
 import type { Task } from "../task/store.ts"
 import { type Bundle, contentDigest, PLAN_TEXT, textOf } from "./bundle.ts"
@@ -76,21 +80,21 @@ async function rememberPlan(ctx: Ctx, task: Task, { title, lineage, comments }: 
   })
 }
 
-type PlanOptions = { type?: "feature" | "bugfix"; title?: string; answers?: Answers }
+type PlanOptions = AdoptOptions
 type Started = { task: Task; created: boolean }
 
 async function startShared(
   ctx: Ctx,
   repo: RepoRef,
   bundle: Bundle,
-  { type = bundle.type, title = bundle.title, answers }: PlanOptions,
+  { type = bundle.type, title = bundle.title, ...more }: PlanOptions,
 ): Promise<Result<Started>> {
   const source = sharedOriginal(bundle)
   if (!source.ok) return source
   const adopted = await adoptExistingPlan(ctx, repo, source.data, {
     title,
     ...(type ? { type } : {}),
-    ...(answers ? { answers } : {}),
+    ...more,
   })
   if (adopted.ok && adopted.data.created) {
     // Whatever becomes of the working copies, the plan's own designs stand beside the original.
@@ -104,7 +108,7 @@ export async function openAsPlan(
   ctx: Ctx,
   repo: RepoRef,
   bundle: Bundle,
-  options: { answers?: Answers } = {},
+  options: Pick<PlanOptions, "answers"> = {},
 ): Promise<Result<Task>> {
   const started = await startShared(ctx, repo, bundle, options)
   return started.ok ? ok(started.data.task) : started

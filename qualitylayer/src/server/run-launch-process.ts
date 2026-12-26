@@ -173,6 +173,7 @@ export async function prepareStartProcess(
     ...(input.resumeNative !== undefined ? { resume: true, continue: true } : {}),
     agent: current.agent,
     launchFiles: current.launchFiles,
+    sharedPlan: current.sharedPlan,
     toolsFolder: dirname(agentEntry(ctx)),
     answers: context.task?.answers ?? current.settings?.answers,
     artifactPrompt: await resolveArtifactPrompt(ctx, current, context),

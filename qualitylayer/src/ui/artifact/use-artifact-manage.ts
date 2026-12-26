@@ -72,6 +72,8 @@ export function useArtifactManageData(manager: ArtifactManager, onClose: () => v
   const [title, setTitle] = useState("")
   const [purpose, setPurpose] = useState("")
   const [name, setName] = useState("")
+  /** The page whose delete was asked for and waits for a yes; never another one's. */
+  const [deleting, setDeleting] = useState<string | null>(null)
   const [html, setHtml] = useState("")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -133,6 +135,8 @@ export function useArtifactManageData(manager: ArtifactManager, onClose: () => v
     setPurpose,
     name,
     setName,
+    sure: deleting === file,
+    setSure: (yes: boolean) => setDeleting(yes ? file : null),
     html,
     setHtml,
     busy,

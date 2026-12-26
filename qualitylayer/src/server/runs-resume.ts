@@ -152,6 +152,7 @@ export async function prepareRunResume(
   const specInput: LaunchSpecInput = {
     agent: run.agent,
     launchFiles: run.launchFiles,
+    sharedPlan: run.sharedPlan,
     toolsFolder: dirname(agentEntry(ctx)),
     answers: settings.answers,
     artifactPrompt: await resolveResumeArtifactPrompt(ctx, run),
@@ -213,6 +214,7 @@ export async function sendOtherAgentRequest(ctx: Ctx, run: RunRecord): Promise<R
     const spec = launchSpec({
       agent: run.agent,
       launchFiles: run.launchFiles,
+      sharedPlan: run.sharedPlan,
       toolsFolder: dirname(agentEntry(ctx)),
       answers: run.settings?.answers,
       artifactPrompt: await resolveResumeArtifactPrompt(ctx, run),

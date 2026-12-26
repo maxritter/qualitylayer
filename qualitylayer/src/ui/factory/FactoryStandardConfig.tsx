@@ -17,6 +17,7 @@ import {
   WorkflowIcon,
 } from "lucide-react"
 import type { ReactElement } from "react"
+import { ownValue } from "../../core/own-value.ts"
 import type { FactorySpec, FactoryTeammateReadiness } from "../../factory-contracts.ts"
 import type { StandardDefaultsApi } from "../api-factories.ts"
 import { Button } from "../components/ui/button.tsx"
@@ -71,7 +72,7 @@ function StageFilter({
         options={[
           { id: ALL_STAGES, label: "All stages", icon: <LayoutListIcon aria-hidden="true" /> },
           ...groups.map((g) => {
-            const StageIcon = STAGE_ICONS[g.stageId] ?? WorkflowIcon
+            const StageIcon = ownValue(STAGE_ICONS, g.stageId) ?? WorkflowIcon
             return { id: g.stageId, label: g.label, icon: <StageIcon aria-hidden="true" /> }
           }),
         ]}
@@ -106,7 +107,7 @@ function StageGroup({
   group: ConfigGroup
   defaults: StandardDefaults
 }) {
-  const StageIcon = STAGE_ICONS[group.stageId] ?? WorkflowIcon
+  const StageIcon = ownValue(STAGE_ICONS, group.stageId) ?? WorkflowIcon
   const mayMerge = group.stageId === "verify" && defaults.spec.parameters.pullRequest
   return (
     <section className="fac-cfg-group" data-stage={group.stageId}>

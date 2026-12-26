@@ -21,6 +21,7 @@ import {
   TerminalIcon,
   WorkflowIcon,
 } from "lucide-react"
+import { ownValue } from "../../core/own-value.ts"
 import type { CatalogKind, StageSurface } from "../../factory-contracts.ts"
 import { resolvePrimitiveIcon } from "../components-protocol/primitives/icons.tsx"
 
@@ -99,7 +100,7 @@ const BLOCK_ICONS: Readonly<Record<string, LucideIcon>> = {
 
 /** A building block's mark by the family its ref names (`ql/check/…`). */
 export const blockIcon = (ref: string): LucideIcon =>
-  BLOCK_ICONS[ref.split("/")[1] ?? ""] ?? BlocksIcon
+  ownValue(BLOCK_ICONS, ref.split("/")[1]) ?? BlocksIcon
 
 export function definitionFileIcon(relPath: string): LucideIcon {
   const lower = relPath.toLowerCase()

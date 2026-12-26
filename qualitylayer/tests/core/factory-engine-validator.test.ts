@@ -850,6 +850,17 @@ describe("browser-safe Plan section layout resolver", () => {
     expect(bad.diagnostics).toHaveLength(3)
   })
 
+  test("an edit that does not say where it goes is refused, and adds no section", () => {
+    const edit = { op: "add", id: "notes", title: "Notes", as: "text", anchor: { side: "after" } }
+    const layout = resolvePlanLayout({
+      taskType: "feature",
+      verifyProvesAcceptance: true,
+      edits: [edit as never],
+    })
+    expect(layout.diagnostics).toHaveLength(1)
+    expect(JSON.stringify(layout)).not.toContain('"notes"')
+  })
+
   test("an omitted section cannot come back, since the Plan page hides every omitted id", () => {
     const add = {
       op: "add",

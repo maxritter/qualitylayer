@@ -1,11 +1,13 @@
 import { expect, test } from "bun:test"
 import { readdir, readFile, rename, rm, symlink, writeFile } from "node:fs/promises"
 import { join } from "node:path"
+import type { RunRecord } from "../../src/core/run/contracts.ts"
 import { createRun, runDir } from "../../src/core/run/registry.ts"
 import {
   keepLaunchFiles,
   readLaunchBody,
   readLaunchFiles,
+  sharedPlanOf,
 } from "../../src/server/run-launch-files.ts"
 import { world } from "../helpers/lastingWorld.ts"
 
@@ -18,6 +20,14 @@ function upload(files: { name: string; bytes: Uint8Array }[], extra?: [string, s
   if (extra) form.append(...extra)
   return new Request("http://localhost/api/agent-runs", { method: "POST", body: form })
 }
+
+test("only the plan a run starts from is somebody else's, not a file that has its name", () => {
+  const from = (fromPlan?: string) =>
+    sharedPlanOf({ purpose: { kind: "new-task", request: "x", fromPlan } } as RunRecord)
+  expect(from("shared-plan.html")).toEqual({ sharedPlan: true })
+  expect(from("plan.md")).toEqual({})
+  expect(from()).toEqual({})
+})
 
 test("launch upload validates bytes, counts, fields and JSON without trusting paths or MIME", async () => {
   const readJson = (request: Request) => request.json()

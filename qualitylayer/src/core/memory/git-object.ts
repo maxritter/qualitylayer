@@ -58,7 +58,7 @@ export async function readGitObject(ctx: Ctx, root: string, object: GitObjectRea
         XDG_CONFIG_HOME: ctx.env.get("XDG_CONFIG_HOME") ?? process.env.XDG_CONFIG_HOME,
         XDG_CACHE_HOME: ctx.env.get("XDG_CACHE_HOME") ?? process.env.XDG_CACHE_HOME,
         XDG_STATE_HOME: ctx.env.get("XDG_STATE_HOME") ?? process.env.XDG_STATE_HOME,
-        TMPDIR: ctx.env.get("TMPDIR"),
+        TMPDIR: ctx.env.get("TMPDIR") ?? process.env.TMPDIR,
         GIT_CONFIG_NOSYSTEM: "1",
         GIT_CONFIG_GLOBAL: windows ? "NUL" : "/dev/null",
         GIT_TERMINAL_PROMPT: "0",

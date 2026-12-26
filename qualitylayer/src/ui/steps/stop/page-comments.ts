@@ -82,9 +82,9 @@ const wordsOf = ({ spot, quote }: Comment): string | undefined =>
 export const placesOf = (comments: readonly Comment[]): ArtifactPlace[] =>
   comments.flatMap((comment) => {
     const { id, spot } = comment
-    if (spot === undefined) return []
-    const { places = [], ...lead } = spot
-    return [{ ...lead, quote: wordsOf(comment) }, ...places].map((place, at) =>
+    if (!spot) return []
+    const { places, ...lead } = spot
+    return [{ ...lead, quote: wordsOf(comment) }, ...(places ?? [])].map((place, at) =>
       placeToFind(placeKey(id, at), place),
     )
   })

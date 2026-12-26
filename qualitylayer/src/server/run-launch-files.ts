@@ -1,6 +1,6 @@
 import { lstat } from "node:fs/promises"
 import { join } from "node:path"
-import { uploadLimit } from "../core/interaction-docs/attachment-rules.ts"
+import { SHARED_PLAN_FILE, uploadLimit } from "../core/interaction-docs/attachment-rules.ts"
 import {
   type Attachment,
   attachmentProblem,
@@ -130,6 +130,10 @@ export async function readLaunchFiles(
     )
   return { files, hash }
 }
+
+/** Whether the run starts from a plan someone shared: then one of its files is that plan. */
+export const sharedPlanOf = ({ purpose }: RunRecord): Pick<RunRecord, "sharedPlan"> =>
+  purpose.kind === "new-task" && purpose.fromPlan === SHARED_PLAN_FILE ? { sharedPlan: true } : {}
 
 /** Called under start.lock. A failed start keeps the same files; changed retries cannot reuse it. */
 export async function keepLaunchFiles(

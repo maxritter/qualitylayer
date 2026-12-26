@@ -84,6 +84,10 @@ describe("ComponentEnginePort: list, load, scaffold, validate, trust & CST useCo
     const loadedT1 = await resolveComponent(ctx, root, scope, "local/data-lineage")
     const loadedT2 = await resolveComponent(ctx, root, scope, "local/api-explorer")
     const loadedCheck = await resolveComponent(ctx, root, scope, "local/sql-guard")
+    const plain = await resolveComponent(ctx, root, scope, "local/data-lineage", null)
+    expect(plain?.descriptor).toEqual(
+      loadedT1?.descriptor as NonNullable<typeof loadedT1>["descriptor"],
+    )
     expect(loadedT1?.descriptor.trust).toBe("allowed")
     expect(loadedT2?.descriptor.trust).toBe("needs-consent")
     expect(loadedCheck?.descriptor.trust).toBe("needs-consent")

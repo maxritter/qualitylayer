@@ -31,7 +31,7 @@ export const titleForAgent = async (ctx: Ctx, task: Task): Promise<string> =>
 /** What came with a shared plan, all of it quoted: its text, and the names its designs have. */
 async function sharedFields(ctx: Ctx, task: Task, record: AdoptionRecord) {
   if (!isForeign(record)) return {}
-  const { documents = [] } = record
+  const documents = record.documents ?? []
   const plan = documents.find(({ file }) => file.endsWith("/plan.md"))
   const text = plan && (await ctx.fs.readFile(join(task.dir, plan.file)).catch(() => ""))
   const designs = documents.filter((each) => each !== plan).map(({ file }) => join(task.dir, file))

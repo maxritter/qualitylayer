@@ -95,7 +95,9 @@ function purposePrompt(input: LaunchSpecInput): string {
 export function launchPrompt(input: LaunchSpecInput): string {
   const prompt = purposePrompt(input)
   // Somebody else's plan reaches the agent quoted, with the Plan's brief, never as a file to follow.
-  const files = (input.launchFiles ?? []).filter(({ name }) => name !== SHARED_PLAN_FILE)
+  const files = (input.launchFiles ?? []).filter(
+    ({ name }) => !input.sharedPlan || name !== SHARED_PLAN_FILE,
+  )
   if (!prompt || files.length === 0) return prompt
   return `${prompt}\n\nRead these files attached to this request before starting:\n${files.map((file) => JSON.stringify(file.path)).join("\n")}`
 }

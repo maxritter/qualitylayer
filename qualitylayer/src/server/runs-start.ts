@@ -16,7 +16,7 @@ import { VERSION } from "../core/version.ts"
 import type { Ctx } from "../ctx.ts"
 import type { GuardConfig } from "./guard.ts"
 import { retirePlannersForTask } from "./plan-handover.ts"
-import { keepLaunchFiles } from "./run-launch-files.ts"
+import { keepLaunchFiles, sharedPlanOf } from "./run-launch-files.ts"
 import { type LaunchContext, purposeContext } from "./run-purpose-context.ts"
 import {
   prepareTaskBranch,
@@ -167,7 +167,10 @@ async function prepareLockedStart(
     current = setLaunchPhase(ctx.home, current.id, current.generation, "preparing")
   const launchFiles = await keepLaunchFiles(ctx, current, options.files)
   if (launchFiles.length)
-    current = updateRun(ctx.home, current.id, current.generation, { launchFiles })
+    current = updateRun(ctx.home, current.id, current.generation, {
+      launchFiles,
+      ...sharedPlanOf(current),
+    })
   return { current, nowConfig, sourceCheckout, freshContext }
 }
 

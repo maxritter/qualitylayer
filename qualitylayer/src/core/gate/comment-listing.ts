@@ -20,10 +20,7 @@ type Spot = Omit<NonNullable<Comment["spot"]>, "places">
 /** A place on a page: its part, then the words selected there. */
 function spotWords({ section, target, quote }: Spot): string {
   const part = section || (quote ? undefined : target?.text)
-  return [part, quote]
-    .filter((words) => words !== undefined && words !== "")
-    .map((words) => quoted(words as string))
-    .join(": ")
+  return [part, quote].flatMap((words) => (words?.trim() ? [quoted(words)] : [])).join(": ")
 }
 
 function placesOf({ places, ...lead }: NonNullable<Comment["spot"]>): string {

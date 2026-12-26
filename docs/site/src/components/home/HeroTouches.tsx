@@ -47,7 +47,7 @@ export function HeroGrid() {
     const cells = Array.from(grid.current?.querySelectorAll("i") ?? []);
     let timer = 0;
     const ripple = () => {
-      const [column, row] = crypto.getRandomValues(new Uint8Array(2));
+      const [column, row] = crypto.getRandomValues(new Uint32Array(2));
       const c0 = column % COLS, r0 = row % ROWS;
       cells.forEach((cell, n) => {
         cell.style.setProperty("--d", `${Math.round(Math.hypot((n % COLS) - c0, Math.floor(n / COLS) - r0) * 55)}ms`);

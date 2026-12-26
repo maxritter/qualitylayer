@@ -21,6 +21,12 @@ const comment = (patch: Partial<Comment>): Comment =>
     ...patch,
   }) as Comment
 
+test("a comment whose record holds no other places, or none at all, is still asked for", () => {
+  const spot = { x: 1, y: 2, section: "Costs", places: null }
+  const comments = [{ spot }, { spot: null }].map((each) => comment(each as never))
+  expect(placesOf(comments)).toHaveLength(1)
+})
+
 test("a comment keeps the words selected and every place chosen", () => {
   const first = mark({ section: "Costs", width: 100, height: 20 })
   const words = mark({ mark: "text", quote: "from 10:05", y: 300 })

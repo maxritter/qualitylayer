@@ -1,5 +1,6 @@
 // Value formatting and gallery source checks for the QL Component Protocol v1.0.0 renderer.
 
+import { ownValue } from "../../core/own-value.ts"
 import type { RenderValueFormat } from "../../factory-contracts.ts"
 
 function formatDurationMs(value: number): string {
@@ -59,7 +60,7 @@ export function formatRenderValue(value: unknown, format: RenderValueFormat = "t
   if (value === null || value === undefined) return ""
   if (typeof value === "object") return stringifyOrEmpty(value)
   if (format === "date") return formatDateValue(value)
-  const formatNumber = NUMBER_FORMATS[format]
+  const formatNumber = ownValue(NUMBER_FORMATS, format)
   if (formatNumber === undefined) return String(value)
   const n = Number(value)
   return Number.isFinite(n) ? formatNumber(n) : String(value)

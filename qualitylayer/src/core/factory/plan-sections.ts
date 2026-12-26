@@ -72,8 +72,8 @@ const missingSection = (
   { activeAnchors }: PlanDraft,
   ...ids: readonly string[]
 ): PlanEditProblem | null => {
-  const missing = ids.find((id) => !activeAnchors.has(id))
-  return missing === undefined ? null : notASection(missing)
+  const at = ids.findIndex((id) => !activeAnchors.has(id))
+  return at === -1 ? null : notASection(String(ids[at]))
 }
 
 type EditOf<Op extends PlanSectionEdit["op"]> = Extract<PlanSectionEdit, { op: Op }>

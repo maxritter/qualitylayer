@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, expect, it, vi } from "vitest"
+import { roleOf } from "./dom.ts"
 import { page } from "./locator.ts"
 
 beforeEach(() => {
@@ -9,6 +10,11 @@ beforeEach(() => {
   })
   Element.prototype.scrollIntoView = () => {}
   document.elementFromPoint = () => null
+})
+
+it("gives an element named like something every object has no role", () => {
+  const roles = ["constructor", "button"].map((tag) => roleOf(document.createElement(tag)))
+  expect(roles).toEqual([null, "button"])
 })
 
 it("says whether the first match shows, without waiting", async () => {

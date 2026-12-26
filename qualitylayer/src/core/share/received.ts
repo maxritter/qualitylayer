@@ -3,6 +3,7 @@
 
 import { realpath } from "node:fs/promises"
 import { basename, dirname, relative, sep } from "node:path"
+import { type DefaultTreeAdapterTypes as Html, parse } from "parse5"
 import type { Ctx } from "../../ctx.ts"
 import { folderArtifactOf, lastingDocOf, withMeta } from "../artifact/format.ts"
 import { resolveRepo } from "../paths.ts"
@@ -77,11 +78,30 @@ export async function isReceivedAt(ctx: Ctx, path: string): Promise<boolean> {
 }
 
 const SHARED_MARK = "ql:shared"
+const isMark = (node: Html.Node): boolean =>
+  "tagName" in node &&
+  node.tagName === "meta" &&
+  node.attrs.some(({ name, value }) => name === "name" && value.toLowerCase() === SHARED_MARK)
+
+/** An element of the page says it: words of a comment, a script or a sample do not. */
+export function isMarkedAsShared(html: string): boolean {
+  if (!html.toLowerCase().includes(SHARED_MARK)) return false
+  const open: Html.Node[] = [parse(html)]
+  for (let node = open.pop(); node; node = open.pop()) {
+    if (isMark(node)) return true
+    if ("childNodes" in node) open.push(...node.childNodes)
+  }
+  return false
+}
+
 /** Says so in the page itself, for a page that is handed on as a file. */
-export const markedAsShared = (html: string): string =>
-  withMeta(html, SHARED_MARK, "someone else shared this page")
-export const isMarkedAsShared = (html: string): boolean =>
-  /<meta\s[^>]*\bname\s*=\s*["']?ql:shared\b/i.test(html)
+export function markedAsShared(html: string): string {
+  const marked = withMeta(html, SHARED_MARK, "someone else shared this page")
+  if (isMarkedAsShared(marked)) return marked
+  // A comment of the page took the mark: it goes where only an element can be.
+  const start = /^\s*<!doctype[^>]*>/i.exec(html)?.[0] ?? ""
+  return `${start}<meta name="${SHARED_MARK}" content="someone else shared this page">${html.slice(start.length)}`
+}
 
 /** `to` holds what someone else shared, as a page of its own. */
 export const saveReceived = (

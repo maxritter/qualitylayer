@@ -66,9 +66,10 @@ function missingPropertyHint({ path, params }: Violation): string {
 const byPathEnd = (path: string, words: readonly (readonly [end: string, words: string])[]) =>
   words.find(([end]) => path.endsWith(end))?.[1]
 
-function allowedValuesHint({ path, params }: Violation): string {
-  const allowed = params.allowedValues as readonly unknown[]
-  const values = allowed.map((value) => JSON.stringify(value)).join(", ")
+function allowedValuesHint(violation: Violation): string {
+  const { path, params } = violation
+  if (!Array.isArray(params.allowedValues)) return shapeHint(violation)
+  const values = params.allowedValues.map((value) => JSON.stringify(value)).join(", ")
   const field = byPathEnd(path, [
     ["/permission/max", `Permission ceiling cannot be "bypass"; set permission.max`],
     ["/workerRole", "Set workerRole"],

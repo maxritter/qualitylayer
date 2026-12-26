@@ -4,6 +4,7 @@ import { approvedBasis } from "../../src/core/approved-basis.ts"
 import { validateDoc } from "../../src/core/docs/validate.ts"
 import { doneMeansOf } from "../../src/core/done-means.ts"
 import { open, readGate } from "../../src/core/gate/gate.ts"
+import { approvalsOf } from "../../src/core/gate/plan-approval.ts"
 import {
   approvalCurrent,
   driftedDocuments,
@@ -22,6 +23,7 @@ import {
   originalIntact,
   readAdoption,
 } from "../../src/core/task/adoption.ts"
+import { titleForAgent } from "../../src/core/task/adoption-context.ts"
 import { advance } from "../../src/core/task/machine.ts"
 import { startTask } from "../../src/core/task/startup.ts"
 import { loadTask, patchReadme, type Task, taskDocPath } from "../../src/core/task/store.ts"
@@ -285,6 +287,24 @@ test("a changed adoption record is not what was approved either", async () => {
   await fs.writeFile(path, JSON.stringify(record))
   expect(await originalIntact(ctx, task)).toBe(false)
   expect(await gateRevision(ctx, task, PLAN_FILE)).not.toBe(before)
+})
+
+test("an incomplete record keeps the task readable; without its origin only the person approves", async () => {
+  const { ctx, fs, task } = await adopted()
+  const own: Task = { ...task, gateMode: "autonomous" }
+  const path = join(task.dir, ADOPTION_RECORD)
+  const record = JSON.parse(await fs.readFile(path)) as Record<string, unknown>
+  await fs.writeFile(path, JSON.stringify({ ...record, documents: null }))
+  expect(await originalIntact(ctx, task)).toBe(true)
+  expect(await gateRevision(ctx, task, PLAN_FILE)).toMatch(/^[a-f0-9]+$/)
+  expect(await approvalsOf(ctx, own)).toBe("autonomous")
+
+  const { source: _, ...unknown } = record
+  for (const source of [undefined, null, {}]) {
+    await fs.writeFile(path, JSON.stringify({ ...unknown, source }))
+    expect(await titleForAgent(ctx, task)).toBe(task.title)
+    expect(await approvalsOf(ctx, own)).toBe("two-gates")
+  }
 })
 
 test("the adopted Plan validates, and its Done means are the approved basis", async () => {

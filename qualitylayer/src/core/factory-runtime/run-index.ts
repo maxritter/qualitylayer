@@ -105,9 +105,13 @@ const isRunOf = (run: { factoryId?: string; checkoutId?: string }, ref: FactoryR
 export async function listFactoryRuns(ctx: Ctx, ref: FactoryRef): Promise<ResolvedFactoryRun[]> {
   const seen = new Map<string, ResolvedFactoryRun>()
   const dirs = [...(await indexedDirsOf(ctx, ref)), ...(await taskRunDirs(ctx, ref.projectId))]
-  for (const dir of new Set(dirs)) {
+  // A folder both name is read once, and again when its first read failed.
+  const read = new Set<string>()
+  for (const dir of dirs) {
+    if (read.has(dir)) continue
     try {
       const run = (await readFactoryPin(ctx, dir))?.run
+      read.add(dir)
       if (run?.projectId === ref.projectId && isRunOf(run, ref)) seen.set(run.runId, run)
     } catch {
       // Skip corrupt pins.

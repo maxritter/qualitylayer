@@ -87,6 +87,23 @@ test("a Verify range keeps its exact committed file inventory, diff and source a
   }
 })
 
+test("a page asked for as null loads no patch, as any request for a page", async () => {
+  const w = await world()
+  try {
+    const repo = await w.repo("null-page")
+    await repo.write({ "a.txt": "" })
+    await repo.commit("base")
+    const task = await repo.task("change one file")
+    await repo.write({ "a.txt": "test\n" })
+    await recordSliceCommit(repo.ctx, task, await repo.commit("change"))
+    const none = { page: null, current: false } as unknown as Parameters<typeof workflowChanges>[2]
+    const read = await workflowChanges(repo.ctx, task, none)
+    expect(read.files[0]?.parts?.[0]).toMatchObject({ additions: null, deletions: null })
+  } finally {
+    await w.cleanup()
+  }
+})
+
 test("task risk facts keep owned source and exclude foreign branch dependencies", async () => {
   const w = await world()
   try {

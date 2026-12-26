@@ -41,6 +41,8 @@ describe("RFC 6901 JSON Pointer & value formatting", () => {
     expect(evaluateWhen(data, "/missing")).toBe(false)
 
     expect(formatRenderValue(12345, "number")).toBe("12,345")
+    for (const unknown of ["valueOf", "toString", "constructor"])
+      expect(formatRenderValue(42, unknown as "number")).toBe("42")
     expect(formatRenderValue(0.84, "percent")).toBe("84%")
     expect(formatRenderValue(450, "duration-ms")).toBe("450 ms")
     expect(formatRenderValue(2500, "duration-ms")).toBe("2.5 s")

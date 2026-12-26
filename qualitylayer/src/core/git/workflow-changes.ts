@@ -117,7 +117,7 @@ export async function workflowChanges(
   const reads: SourceReads = options.reads ?? new Map()
   const patches = !options.metadata && !options.page
   const committed = await committedParts(ctx, task, {
-    metadata: !patches,
+    metadata: options.metadata === true || options.page !== undefined,
     browse: options.browse === true,
   })
   const history = historyOf(committed)

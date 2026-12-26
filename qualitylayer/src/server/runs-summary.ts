@@ -136,6 +136,7 @@ export async function summarizeRun(
   const spec = launchSpec({
     agent: run.agent,
     launchFiles: run.launchFiles,
+    sharedPlan: run.sharedPlan,
     toolsFolder: dirname(agentEntry(ctx)),
     answers: settings?.answers,
     artifactPrompt: run.purpose.kind === "artifact" ? run.purpose.request : undefined,

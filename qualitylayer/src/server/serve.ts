@@ -43,7 +43,7 @@ import { createMemoryHandler } from "./memory.ts"
 import { type Opener, openFile, systemOpener } from "./open-file.ts"
 import { queuedHandoverPaths } from "./plan-handover-drain.ts"
 import { waitForPort } from "./port-wait.ts"
-import { findChrome, stopRenderBrowsers } from "./render.ts"
+import { findChrome, openRenders } from "./render.ts"
 import { withinBodyLimit } from "./request-body.ts"
 import { Pace } from "./resource-guard.ts"
 import { RunAttachments } from "./runs.ts"
@@ -431,6 +431,7 @@ export async function serve(
     () => hub.publish({ type: "machines-changed" }),
     fixtureConnector(ctx) ?? sshConnector(ssh),
   )
+  const stopRenders = openRenders()
   const handler = createHandler(ctx, guard, hub, {
     server: lifecycle,
     machines,
@@ -505,7 +506,7 @@ export async function serve(
   stopWatching()
   unobserveTree()
   await machines.stop().catch(() => {})
-  await stopRenderBrowsers()
+  await stopRenders()
   hub.close()
   const handlerClosed = handler.close().then(
     () => null,

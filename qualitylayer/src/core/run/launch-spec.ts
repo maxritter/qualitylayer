@@ -85,6 +85,8 @@ export type LaunchSpec = {
 export type LaunchSpecInput = {
   /** Validated server-owned paths, retained with the managed run for recovery. */
   launchFiles?: readonly { path: string; name?: string }[]
+  /** One of them, `SHARED_PLAN_FILE`, is the plan someone shared. */
+  sharedPlan?: boolean
   answers?: "app" | "terminal"
   agent: AgentKind
   purpose: RunPurpose

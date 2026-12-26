@@ -1,5 +1,6 @@
 // A check's command as the process it starts: placeholders filled in, quoted for this platform's shell.
 
+import { ownValue } from "../own-value.ts"
 import { shellQuote } from "../shell.ts"
 
 type CommandLineInput = {
@@ -55,7 +56,7 @@ export function expandCommandTemplate(
   return template.replace(/\{([a-z]+(?::[A-Za-z0-9._-]+)?)\}/g, (full, key: string) => {
     if (key.startsWith("param:")) {
       const paramName = key.slice("param:".length)
-      const val = vars.params?.[paramName]
+      const val = ownValue(vars.params, paramName)
       return quote(val === undefined ? "" : String(val))
     }
     if (Object.hasOwn(map, key)) return quote(map[key] ?? "")

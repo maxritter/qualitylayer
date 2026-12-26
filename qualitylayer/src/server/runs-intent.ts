@@ -21,7 +21,9 @@ const PURPOSE_TITLES: {
 }
 
 function titleOf<K extends RunPurpose["kind"]>(purpose: Purpose<K>, run: RunRecord): string {
-  const title = PURPOSE_TITLES[purpose.kind as K]
+  const title = Object.hasOwn(PURPOSE_TITLES, purpose.kind)
+    ? PURPOSE_TITLES[purpose.kind as K]
+    : undefined
   // A run kept from an earlier version can hold a purpose this one no longer starts.
   return title === undefined ? "Draft an answer" : title(purpose, run)
 }

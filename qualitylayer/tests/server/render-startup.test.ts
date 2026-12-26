@@ -2,7 +2,12 @@ import { afterAll, expect, test } from "bun:test"
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { findChrome, renderArtifacts } from "../../src/server/render.ts"
+import {
+  findChrome,
+  openRenders,
+  renderArtifacts,
+  stopRenderBrowsers,
+} from "../../src/server/render.ts"
 import { fakeExecutable } from "../helpers/fakeExecutable.ts"
 
 const root = mkdtempSync(join(tmpdir(), "ql-render-startup-"))
@@ -52,6 +57,20 @@ catch(error) { console.log(JSON.stringify({message:error.message})) }
     if (child.exitCode === null) child.kill("SIGTERM")
     await child.exited
   }
+})
+
+test("a server that stopped draws nothing more; another one, and what follows a stop, does", async () => {
+  const page = [{ html: "<h1>Test</h1>", spec: { width: 390, theme: "light" as const } }]
+  const draw = () => renderArtifacts(join(root, "no-such-browser"), page)
+  const first = openRenders()
+  await first()
+  await expect(draw()).rejects.toThrow("QualityLayer is stopping")
+  openRenders()
+  await expect(draw()).rejects.toThrow("no-such-browser")
+  await first()
+  await expect(draw()).rejects.toThrow("no-such-browser")
+  await stopRenderBrowsers()
+  await expect(draw()).rejects.toThrow("no-such-browser")
 })
 
 const chrome = findChrome((name) => process.env[name])

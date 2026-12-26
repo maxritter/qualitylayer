@@ -91,16 +91,19 @@ test("a shared plan may be a whole page, and no prompt sends the agent to read i
   expect(pickProblem([file("plan.html")], { plan: true })).toContain("4 MB")
   expect(uploadLimit(SHARED_PLAN_FILE)).toBe(uploadLimit("notes.txt"))
 
-  const launched = launchPrompt({
-    agent: "codex",
-    purpose: { kind: "new-task", request: "from the plan someone shared with me." },
+  const launch = {
+    agent: "codex" as const,
+    purpose: { kind: "new-task" as const, request: "from the plan someone shared with me." },
     launchFiles: [
       { name: SHARED_PLAN_FILE, path: "/runs/1/shared-plan.html" },
       { name: "notes.md", path: "/runs/1/notes.md" },
     ],
-  })
+  }
+  const launched = launchPrompt({ ...launch, sharedPlan: true })
   expect(launched).toContain("notes.md")
   expect(launched).not.toContain(SHARED_PLAN_FILE)
+  // The person's own attachment may have that name too.
+  expect(launchPrompt(launch)).toContain("/runs/1/shared-plan.html")
 
   const { command } = newTaskCommand(
     {

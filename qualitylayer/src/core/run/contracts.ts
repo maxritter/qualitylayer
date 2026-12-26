@@ -254,6 +254,8 @@ export type RunRecord = {
   purpose: RunPurpose
   /** Server-saved files supplied with this launch; clients cannot choose these paths. */
   launchFiles?: Attachment[]
+  /** The launch file named `SHARED_PLAN_FILE` is the plan someone shared, which this run starts from. */
+  sharedPlan?: true
   /** Durable starter identity and mutation boundary; ambiguous boundaries are never retired. */
   launchOwner?: {
     generation: number

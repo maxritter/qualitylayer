@@ -19,6 +19,7 @@ import {
   UserCheckIcon,
   WorkflowIcon,
 } from "lucide-react"
+import { ownValue } from "../../../core/own-value.ts"
 import type { FactoryTeammateReadiness } from "../../../factory-contracts.ts"
 import { Button } from "../../components/ui/button.tsx"
 import { Switch } from "../../components/ui/switch.tsx"
@@ -107,7 +108,7 @@ function RowKinds({ row, defaults }: RowProps) {
   return (
     <fieldset className="fac-cfg-chips" aria-label={`${paramLabel(row.def)} kinds`}>
       {row.children.map((child) => {
-        const Icon = PARAM_ICONS[child.id] ?? ShieldCheckIcon
+        const Icon = ownValue(PARAM_ICONS, child.id) ?? ShieldCheckIcon
         const on = Boolean(values[child.id])
         return (
           <button
@@ -135,7 +136,7 @@ function RowAgent({
   paramId: string
   readiness: FactoryTeammateReadiness | null | undefined
 }) {
-  const worker = REVIEW_WORKERS[paramId]
+  const worker = ownValue(REVIEW_WORKERS, paramId)
   const binding = worker ? readiness?.bindings.find((b) => b.workerId === worker) : undefined
   if (!binding?.resolvedAgent) return null
   const model = modelWords(binding.resolvedAgent, binding.resolvedModel)
@@ -195,7 +196,7 @@ export function StandardConfigRow({
   const { def } = row
   const { values, pending, changed, rowErrors, savedAt, override } = defaults
   const keys = [def.id, ...row.children.map((child) => child.id)]
-  const Icon = PARAM_ICONS[def.id] ?? SlidersHorizontalIcon
+  const Icon = ownValue(PARAM_ICONS, def.id) ?? SlidersHorizontalIcon
   const error = rowErrors[def.id]
   const hint = paramHint(def, values[def.id])
   const inline = def.type === "boolean"

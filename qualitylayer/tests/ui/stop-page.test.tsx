@@ -607,6 +607,25 @@ describe("while the Plan is written", () => {
     const decided = shown.getByTestId("decided-with-you")
     expect(decided.textContent).toContain("Where is it read?")
     expect(decided.textContent).toContain("In package.json")
+
+    // Opened, it still is when the page was drawn for a while and the list is back.
+    const drawn = (body: typeof seen.body) => (
+      <StagePage
+        task={task}
+        view={{ ...seen, body }}
+        document={null}
+        sections={null}
+        answers={{}}
+        host={{ artifacts: [], load: async () => "", open: mock(), theme: "light" }}
+        live={undefined}
+        api={undefined}
+        reload={mock()}
+      />
+    )
+    rtl.fireEvent.click(decided.querySelector("summary") as Element)
+    shown.rerender(drawn("page"))
+    shown.rerender(drawn("list"))
+    expect((shown.getByTestId("decided-with-you") as HTMLDetailsElement).open).toBe(true)
   })
 })
 

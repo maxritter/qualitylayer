@@ -144,10 +144,15 @@ function DecidedSoFar({
   task,
   live,
   rows,
-}: Pick<StagePageProps, "task" | "live"> & { rows: DecidedRow[] }) {
-  const [opened, setOpened] = useState<string | null>(null)
+  opened,
+  show,
+}: Pick<StagePageProps, "task" | "live"> & {
+  rows: DecidedRow[]
+  opened: string | null
+  show: (line: string | null) => void
+}) {
   return (
-    <StopLines open={opened} show={setOpened}>
+    <StopLines open={opened} show={show}>
       <DecidedLine
         rows={rows}
         taskId={task.id}
@@ -161,6 +166,8 @@ function DecidedSoFar({
 export function StagePage(props: StagePageProps): ReactElement {
   const { task, view, document, sections, answers, host, live, api, reload } = props
   const root = useRef<HTMLDivElement | null>(null)
+  // Here, so the line that was opened still is when the page was away for a while.
+  const [opened, setOpened] = useState<string | null>(null)
   const idle = nobodyWorks(task, useOptionalRuns()?.runs ?? [])
   const text = useStageText(task, view, api)
   const closed = task.archived || task.stage === "shipped" || task.stage === "abandoned"
@@ -223,7 +230,7 @@ export function StagePage(props: StagePageProps): ReactElement {
           ),
           lines:
             view.surface === "plan" ? (
-              <DecidedSoFar task={task} live={live} rows={decided} />
+              <DecidedSoFar {...{ task, live, opened }} rows={decided} show={setOpened} />
             ) : null,
           banner: preparing?.request ? (
             <OriginalRequest key={task.id} request={preparing.request} />

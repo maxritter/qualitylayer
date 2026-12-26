@@ -25,6 +25,7 @@ import {
 import { Fragment, type ReactNode, useId, useState } from "react"
 import { ScrollPre } from "@/components/ui/scroll-stop"
 import type { ToolKind } from "../../../core/conversation/types.ts"
+import { ownValue } from "../../../core/own-value.ts"
 import { FileIcon } from "../../kit/marks/index.ts"
 import { WhoMark } from "../../kit/WhoMark.tsx"
 import { chipOf } from "./chips.ts"
@@ -64,8 +65,8 @@ const TOOL_ICONS: Record<string, LucideIcon> = {
 }
 
 function iconOf(row: Row): LucideIcon {
-  if (row.tool === "todo") return TASK_ICONS[row.detail ?? ""] ?? ICONS.todo
-  if (row.tool === "other") return TOOL_ICONS[row.name] ?? ICONS.other
+  if (row.tool === "todo") return ownValue(TASK_ICONS, row.detail) ?? ICONS.todo
+  if (row.tool === "other") return ownValue(TOOL_ICONS, row.name) ?? ICONS.other
   return ICONS[row.tool]
 }
 

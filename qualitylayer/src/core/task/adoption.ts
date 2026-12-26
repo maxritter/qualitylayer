@@ -63,8 +63,9 @@ const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest(
 export const refused = (message: string) => err({ code: "bad_args", message })
 
 /** Whether the plan is someone else's: its words are a proposal, and only the person approves it. */
-export const isForeign = (record: { source: { kind: string; foreign?: true } } | null): boolean =>
-  record?.source.kind === "shared" || record?.source.foreign === true
+export const isForeign = (
+  record: { source?: { kind: string; foreign?: true } | null } | null,
+): boolean => record?.source?.kind === "shared" || record?.source?.foreign === true
 
 export const isAdopted = (task: Pick<Task, "origin">): boolean => task.origin === "existing-plan"
 export const originalPath = (task: Pick<Task, "dir">, file: OriginalFile = ORIGINAL_FILE): string =>

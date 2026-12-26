@@ -1,9 +1,14 @@
 // An artifact's own details: where it comes from, its title and purpose, its name, and Delete.
 
-import { useState } from "react"
 import { folderArtifactOf } from "../../core/artifact/format.ts"
 import type { ArtifactHistory, ArtifactMutation } from "../../core/artifact/workspace.ts"
 import { ArtifactProvenance } from "../artifacts/ArtifactProvenance.tsx"
+
+type Asked = {
+  /** Delete was pressed: it asks once more. */
+  sure: boolean
+  setSure: (yes: boolean) => void
+}
 
 /** Delete, and the words that say what comes of it before it is done. */
 function DeleteArtifact({
@@ -11,13 +16,14 @@ function DeleteArtifact({
   busy,
   expected,
   onChange,
-}: {
+  sure,
+  setSure,
+}: Asked & {
   file: string
   busy: boolean
   expected: string
   onChange: (mutation: ArtifactMutation) => void
 }) {
-  const [sure, setSure] = useState(false)
   const onePage = folderArtifactOf(file) !== null
   if (!sure)
     return (
@@ -59,11 +65,13 @@ export function DetailsTab({
   setPurpose,
   name,
   setName,
+  sure,
+  setSure,
   busy,
   readOnly,
   expected,
   onChange,
-}: {
+}: Asked & {
   file: string
   provenance: ArtifactHistory | null
   error: string | null
@@ -146,7 +154,7 @@ export function DetailsTab({
               Rename
             </button>
           </div>
-          <DeleteArtifact file={file} busy={busy} expected={expected} onChange={onChange} />
+          <DeleteArtifact {...{ file, busy, expected, onChange, sure, setSure }} />
         </>
       )}
     </>

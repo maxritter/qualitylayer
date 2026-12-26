@@ -90,7 +90,7 @@ test("a failed delete keeps the artifact and unsaved title available for the sam
   ])
 })
 
-test("the name typed for a copy is still there after a look at the source", async () => {
+test("the name typed for a copy and an asked delete are still there after a look at the source", async () => {
   const artifactMutate = mock(async () => ({ file: "artifacts/other.html", revision: "b" }))
   const api = {
     artifactSource: async () => source,
@@ -103,10 +103,13 @@ test("the name typed for a copy is still there after a look at the source", asyn
   rtl.fireEvent.change(await view.findByLabelText("New artifact name"), {
     target: { value: "my-new-name" },
   })
+  rtl.fireEvent.click(view.getByRole("button", { name: "Delete…" }))
   rtl.fireEvent.click(view.getByText("Source"))
   expect(view.queryByLabelText("New artifact name")).toBeNull()
   rtl.fireEvent.click(view.getByText("Details"))
   expect((view.getByLabelText("New artifact name") as HTMLInputElement).value).toBe("my-new-name")
+  // The question before a delete waits too.
+  rtl.fireEvent.click(view.getByRole("button", { name: "Keep artifact" }))
   rtl.fireEvent.click(view.getByRole("button", { name: "Duplicate" }))
   await rtl.waitFor(() =>
     expect(artifactMutate.mock.calls.at(0) as unknown[]).toEqual([

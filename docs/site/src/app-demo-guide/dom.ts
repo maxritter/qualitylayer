@@ -56,8 +56,9 @@ export function roleOf(element: Element): string | null {
   const explicit = element.getAttribute("role")?.trim().split(/\s+/)[0]
   if (explicit) return explicit
   const tag = element.tagName.toLowerCase()
-  const byAttributes = ATTRIBUTE_TAG_ROLES[tag]
-  return byAttributes ? byAttributes(element) : (STATIC_TAG_ROLES[tag] ?? null)
+  // A page may name an element like something every object has.
+  if (Object.hasOwn(ATTRIBUTE_TAG_ROLES, tag)) return ATTRIBUTE_TAG_ROLES[tag](element)
+  return Object.hasOwn(STATIC_TAG_ROLES, tag) ? STATIC_TAG_ROLES[tag] : null
 }
 
 /** The accessible name, by aria-labelledby, aria-label, a label, then the element's own text. */

@@ -31,10 +31,10 @@ export async function keepDocuments(
 export async function documentDigests(
   ctx: Ctx,
   task: Pick<Task, "dir">,
-  documents: readonly KeptDocument[] = [],
+  documents?: readonly KeptDocument[] | null,
 ): Promise<[file: string, now: string, recorded: string][]> {
   return Promise.all(
-    documents.map(async ({ file, sha256 }): Promise<[string, string, string]> => {
+    (documents ?? []).map(async ({ file, sha256 }): Promise<[string, string, string]> => {
       const text = await ctx.fs.readFile(join(task.dir, file)).catch(() => null)
       return [file, text === null ? "missing" : digest(text), sha256]
     }),
@@ -44,7 +44,7 @@ export async function documentDigests(
 export const documentsIntact = async (
   ctx: Ctx,
   task: Pick<Task, "dir">,
-  documents?: readonly KeptDocument[],
+  documents?: readonly KeptDocument[] | null,
 ): Promise<boolean> =>
   (await documentDigests(ctx, task, documents)).every(([, now, recorded]) => now === recorded)
 

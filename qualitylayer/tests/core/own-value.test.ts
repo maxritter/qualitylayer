@@ -15,13 +15,18 @@ import {
   sha256Text,
   validateFactoryFiles,
 } from "../../src/core/factory/index.ts"
+import { formatRenderValue } from "../../src/core/factory/render-value.ts"
+import { expandCommandTemplate } from "../../src/core/factory-runtime/check-command-line.ts"
 import { normalizeHookTools } from "../../src/core/live/hook-tools.ts"
 import { ownValue } from "../../src/core/own-value.ts"
 import { itemId } from "../../src/core/verdicts.ts"
 import { realCtx } from "../../src/ctx.ts"
 import type { FactoryParameterDef } from "../../src/factory-contracts.ts"
 import { run } from "../../src/main.ts"
+import { runTitleOf } from "../../src/server/runs-intent.ts"
 import { postUpdate } from "../../src/server/update.ts"
+import { blueprintIcon } from "../../src/ui/factory/FactoryCards.tsx"
+import { blockIcon } from "../../src/ui/factory/factory-icons.ts"
 import { orderedChoices, paramHint, paramLabel } from "../../src/ui/factory/standard-config.ts"
 import { memCtx } from "../helpers/memCtx.ts"
 
@@ -128,6 +133,20 @@ x-qualitylayer:
     expect(paramHint(def, "skip")).toBeUndefined()
     expect(orderedChoices(def).map(({ value }) => value)).toEqual(["b", "a"])
   })
+})
+
+test("a mark, a format and a check's placeholder named `constructor` are any unknown one's", () => {
+  expect(blockIcon("ql/constructor/x")).toBe(blockIcon("ql/something/x"))
+  expect(blueprintIcon("ql/constructor")).toBe(blueprintIcon("ql/something"))
+  for (const name of ["valueOf", "toString", "constructor"])
+    expect(formatRenderValue(42, name as "number")).toBe("42")
+  const titleOf = (kind: string) => runTitleOf({ purpose: { kind }, cwd: "/tmp" } as never)
+  for (const kind of ["hasOwnProperty", "toString", "constructor"])
+    expect(titleOf(kind)).toBe("Draft an answer")
+  const vars = { out: "o", worktree: "w", params: { level: "high" } }
+  const line = (name: string) => expandCommandTemplate(`check {param:${name}}`, vars, "darwin")
+  expect(line("level")).toContain("high")
+  expect(line("constructor")).toBe(line("unknown"))
 })
 
 describe("a command, an address and a document", () => {

@@ -23,6 +23,7 @@ import {
 } from "lucide-react"
 import { Fragment } from "react"
 import { FLOW_STEPS } from "../../core/flow.ts"
+import { ownValue } from "../../core/own-value.ts"
 import { type FactoryDiscoveryEntry, STANDARD_FACTORY_ID } from "../../factory-contracts.ts"
 import type { FactoryStart } from "../app-workspace.ts"
 import {
@@ -55,7 +56,7 @@ export function blueprintName(id: string): string {
 }
 
 export function blueprintIcon(id: string): LucideIcon {
-  return BLUEPRINT_ICONS[blueprintName(id)] ?? PackageIcon
+  return ownValue(BLUEPRINT_ICONS, blueprintName(id)) ?? PackageIcon
 }
 
 /** A repository's own factory, by what starts it. */

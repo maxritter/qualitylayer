@@ -191,11 +191,11 @@ export async function resolveComponent(
   checkoutRoot: string,
   scope: ComponentScope,
   ref: ComponentRef,
-  options: ResolveComponentOptions = {},
+  options?: ResolveComponentOptions | null,
 ): Promise<ParsedComponent | null> {
-  if (ref.startsWith("ql/")) return resolveBuiltinComponent(ref, options.usedBy)
+  if (ref.startsWith("ql/")) return resolveBuiltinComponent(ref, options?.usedBy)
   if (ref.startsWith("local/")) {
-    return resolveLocalComponent(ctx, checkoutRoot, scope, ref, options)
+    return resolveLocalComponent(ctx, checkoutRoot, scope, ref, options ?? {})
   }
   return null
 }

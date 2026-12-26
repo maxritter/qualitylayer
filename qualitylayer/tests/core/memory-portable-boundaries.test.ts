@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test"
-import { lstat, mkdir, readFile, rename } from "node:fs/promises"
+import { lstat, mkdir, readFile, rename, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { memoryCmd } from "../../src/cli/commands/memory.ts"
+import { gitObjectId } from "../../src/core/git/object-id.ts"
 import { readGitObject } from "../../src/core/memory/git-object.ts"
 import { createMemoryService } from "../../src/core/memory/index.ts"
 import type { MemoryRecord } from "../../src/memory-contracts.ts"
@@ -103,6 +104,25 @@ test("list, read, search and session context retire locally without changing eit
       ).state,
     ).toBe("retired")
 })
+
+test.skipIf(process.platform === "win32")(
+  "Git reads an object with this process's temporary folder where the context names none",
+  async () => {
+    const f = await fixture()
+    const { ctx, root } = await f.machine("tmpdir")
+    const bin = join(root, "fake-bin")
+    await mkdir(bin)
+    await writeFile(join(bin, "git"), `#!/bin/sh\nprintf %s "$TMPDIR"\n`, { mode: 0o755 })
+    const bare = {
+      ...ctx,
+      env: { ...ctx.env, get: (name: string) => (name === "PATH" ? bin : undefined) },
+    }
+    const here = new TextEncoder().encode(process.env.TMPDIR ?? "")
+    const oid = gitObjectId("blob", here, "sha1")
+    const object = { oid, kind: "blob", maximum: 4096, algorithm: "sha1" } as const
+    expect(await readGitObject(bare, root, object)).toEqual(here)
+  },
+)
 
 test("restore binds index selection and object bytes to the pinned repository across root swaps and ABA", async () => {
   const f = await fixture(),

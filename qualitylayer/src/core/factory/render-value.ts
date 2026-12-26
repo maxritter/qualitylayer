@@ -1,5 +1,6 @@
 // One value of component data as Markdown text, in the format its render node asks for. Browser-safe.
 import type { RenderValueFormat } from "../../factory-contracts.ts"
+import { ownValue } from "../own-value.ts"
 import { isRecord } from "./plain-record.ts"
 
 function formatDurationMs(ms: number): string {
@@ -46,7 +47,7 @@ export function formatRenderValue(value: unknown, format?: RenderValueFormat): s
   if (format === "code" || format === "file") {
     return raw ? `\`${raw.replace(/`/g, "\\`")}\`` : ""
   }
-  const formatNumber = format && NUMBER_FORMATS[format]
+  const formatNumber = format && ownValue(NUMBER_FORMATS, format)
   return typeof value === "number" && formatNumber ? formatNumber(value) : raw
 }
 

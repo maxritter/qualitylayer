@@ -63,14 +63,14 @@ test("a mark is heard only while Feedback is armed, and Feedback stays on to poi
   expect(marks).toEqual([])
   await say(spot)
   expect(marks).toEqual([{ mark: "spot", quote: "Choose Pro" }])
-  // Select mode: Feedback stays on, so the next click chooses again or Shift-click adds.
+  // Select mode: Annotate stays on, so the next click chooses again or Shift-click adds.
   expect(button().getAttribute("aria-pressed")).toBe("true")
   expect(view.getByTestId("artifact-feedback-hint").textContent).toContain(
     "Shift-click adds a place",
   )
 })
 
-test("Escape from the page or the hint's Esc leaves Feedback and returns focus to the button", async () => {
+test("Escape from the page or the hint's Esc leaves Annotate and returns focus to the button", async () => {
   const { view, say, button } = setup()
   rtl.fireEvent.click(button())
   await say({ kind: "key", key: "Escape" })
@@ -78,7 +78,7 @@ test("Escape from the page or the hint's Esc leaves Feedback and returns focus t
   expect(document.activeElement).toBe(button())
 
   rtl.fireEvent.click(button())
-  rtl.fireEvent.click(view.getByRole("button", { name: "Cancel feedback" }))
+  rtl.fireEvent.click(view.getByRole("button", { name: "Leave Annotate" }))
   expect(button().getAttribute("aria-pressed")).toBe("false")
   expect(document.activeElement).toBe(button())
 

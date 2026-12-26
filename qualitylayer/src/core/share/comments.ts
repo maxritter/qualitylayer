@@ -31,7 +31,8 @@ function withoutFile({ file: _file, ...target }: ArtifactElementRef): ArtifactEl
   return target
 }
 
-function sharedSpot(spot: ArtifactAnchor): ArtifactAnchor {
+/** The words selected there stand beside the comment (`quote`), the other places chosen stay here. */
+function sharedSpot({ quote: _quote, places: _places, ...spot }: ArtifactAnchor): ArtifactAnchor {
   return {
     ...spot,
     ...(spot.target ? { target: withoutFile(spot.target) } : {}),
@@ -48,9 +49,9 @@ export function openComments(
   return comments
     .filter((comment) => docs.has(comment.doc) && isOpen(comment) && comment.remark.trim() !== "")
     .slice(0, SHARE_COMMENTS_MAX)
-    .map(({ doc, remark, quote, section, spot }) => ({
+    .map(({ doc, remark, quote = "", section, spot }) => ({
       remark: clean(remark),
-      ...(quote ? { quote: clean(quote) } : {}),
+      ...(quote || spot?.quote ? { quote: clean(quote || (spot?.quote ?? "")) } : {}),
       ...((section ?? spot?.section) ? { section: clean(section ?? spot?.section ?? "") } : {}),
       ...(docs.size > 1 ? { page: doc.split("/").at(-1) ?? "" } : {}),
       ...(spot ? { spot: sharedSpot(spot) } : {}),

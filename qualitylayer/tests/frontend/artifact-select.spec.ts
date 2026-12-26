@@ -1,4 +1,4 @@
-// Feedback's select mode on a Library artifact in the source demo (App Model artifact-feedback,
+// Annotate's select mode on a Library artifact in the source demo (App Model artifact-feedback,
 // "Select precisely" and "Ask at the place"), at 1440 px: Feedback on, a click chooses the element and
 // opens the quick field under it with the element's path; a part of the path widens the place;
 // Shift-click adds a numbered place; Escape clears the places, a second Escape leaves Feedback; the

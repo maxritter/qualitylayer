@@ -5,7 +5,8 @@ export type SourceRange = { startOffset: number; endOffset: number }
 /** An element's start tag in the source, with its style attribute where it has one. */
 export type StyledTag = SourceRange & { attrs?: Record<string, SourceRange>; style?: string }
 
-export const PAGE_STYLES = ["text-align", "margin-top"] as const
+/** The space above is a margin, or padding where a margin moves nothing (a text that begins its section). */
+export const PAGE_STYLES = ["text-align", "margin-top", "padding-top"] as const
 export type PageStyle = (typeof PAGE_STYLES)[number]
 
 const ALIGNMENTS = new Set(["left", "center", "right"])
@@ -13,9 +14,8 @@ const SPACE = /^(?:0|[1-9]\d?|1\d{2}|200)px$/
 
 export const isPageStyle = (property: unknown, value: unknown): boolean => {
   if (typeof value !== "string") return false
-  return property === "text-align"
-    ? ALIGNMENTS.has(value)
-    : property === "margin-top" && SPACE.test(value)
+  if (property === "text-align") return ALIGNMENTS.has(value)
+  return (property === "margin-top" || property === "padding-top") && SPACE.test(value)
 }
 
 const escapeAttribute = (text: string) =>

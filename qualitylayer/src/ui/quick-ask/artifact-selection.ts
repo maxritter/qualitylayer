@@ -38,7 +38,7 @@ export function artifactPlaces(marks: readonly ArtifactMark[]): ArtifactPlace[] 
   }))
 }
 
-/** What the quick field needs from Feedback's selection, or nothing for a single old-style mark. */
+/** What the quick field needs from Annotate's selection, or nothing for a single old-style mark. */
 export function selectionFields(mark: ArtifactPageMark): Partial<QuickAskMark> {
   const controls = mark.controls
   if (!controls) return {}

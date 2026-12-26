@@ -113,6 +113,8 @@ function useOtherPageLoad(args: {
   }, [artifactFile, otherFile, stamp, revision, otherTry, setOther])
 }
 
+export type FolderPageState = ReturnType<typeof useFolderPageState>
+
 export function useFolderPageState(args: {
   artifact: Artifact | null
   html: string | null

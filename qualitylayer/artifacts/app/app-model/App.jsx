@@ -639,7 +639,7 @@
         if (e.metaKey || e.ctrlKey) return;
         if (typing) { if (e.key === "Escape") el.blur(); return; }
         if (e.key === "Enter" && el?.closest("button,a,summary,[role=menuitem]")) return;
-        if (e.key === "Escape") { if (s.pop || s.search || s.dialog || s.notice || s.ctx || s.sheet) set({ pop: null, search: false, dialog: null, notice: null, ctx: null, sheet: false }); else if (["artifact", "lasting"].includes(s.route.view) && (s.artifactCommenting || s.artifactSpot)) { set({ artifactCommenting: false, artifactSpot: null, quote: null }); requestAnimationFrame(() => document.querySelector('button[aria-label="Feedback"]')?.focus({ preventScroll: true })); } else if (s.route.view === "artifact" || s.reading) app.unread(); else if (s.railOpen && width <= 640) set({ railOpen: false }); return; }
+        if (e.key === "Escape") { if (s.pop || s.search || s.dialog || s.notice || s.ctx || s.sheet) set({ pop: null, search: false, dialog: null, notice: null, ctx: null, sheet: false }); else if (["artifact", "lasting"].includes(s.route.view) && (s.artifactCommenting || s.artifactSpot)) { set({ artifactCommenting: false, artifactSpot: null, quote: null }); requestAnimationFrame(() => document.querySelector('button[aria-label="Annotate"]')?.focus({ preventScroll: true })); } else if (s.route.view === "artifact" || s.reading) app.unread(); else if (s.railOpen && width <= 640) set({ railOpen: false }); return; }
         if (e.key === "]") { set((p) => ({ railOpen: !p.railOpen })); return; }
         if (e.key === "[") { set((p) => ({ navOpen: !p.navOpen })); return; }
         if (s.route.view !== "task") return;

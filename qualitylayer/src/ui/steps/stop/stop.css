@@ -63,12 +63,45 @@
     font-size: 21px;
     line-height: 1.25;
   }
+  /* While the page is edited: quiet until the pointer or the focus is on the rows. */
+  .stop-proof-lock {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-inline-start: 12px;
+    color: var(--ql-text-muted);
+    font-size: 12.5px;
+    font-weight: 500;
+    letter-spacing: 0;
+    vertical-align: 2px;
+    opacity: 0;
+    transition: opacity 120ms ease;
+  }
+  .stop-proof-section:is(:hover, :focus-within) .stop-proof-lock {
+    opacity: 1;
+  }
+  .stop-proof-lock > svg {
+    width: 13px;
+    height: 13px;
+  }
+  .stop-variations {
+    display: flex;
+    flex-direction: column;
+    height: max(520px, calc(100dvh - 190px));
+    border: 1px solid var(--ql-border);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .stop-variations > .av-work {
+    flex: 1;
+    min-height: 0;
+  }
   .stop-proof {
     margin: 0;
     padding: 0;
     list-style: none;
   }
-  .stop-proof li + li {
+  .stop-proof > * + * {
     border-top: 1px solid var(--ql-line);
   }
   .stop-proof-row {
@@ -87,6 +120,10 @@
     text-align: left;
     cursor: pointer;
   }
+  .stop-proof-title {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
   .stop-proof-row:hover .stop-proof-title {
     text-decoration: underline;
     text-decoration-color: var(--ql-border-strong);
@@ -100,10 +137,6 @@
   .stop-proof-row > svg {
     align-self: center;
     color: var(--ql-text-dim);
-  }
-  .stop-proof-title {
-    min-width: 0;
-    overflow-wrap: anywhere;
   }
   .stop-proof-title small {
     display: block;
@@ -196,8 +229,8 @@
     padding: 0;
     list-style: none;
   }
-  .stop-decided li + li,
-  .stop-comments li + li {
+  .stop-decided > * + *,
+  .stop-comments > * + * {
     border-top: 1px solid var(--ql-line);
   }
   .stop-decided-row,
@@ -330,11 +363,12 @@
   /* Over the page's upper edge and in view while it scrolls: the page itself never moves for it. */
   .stop-drawn > .dg-mark-hint {
     position: sticky;
+    top: auto;
+    bottom: 16px;
     left: auto;
     grid-area: 1 / 1;
-    align-self: start;
+    align-self: end;
     justify-self: center;
-    margin: -30px 0 0;
     transform: none;
   }
 

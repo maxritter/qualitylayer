@@ -33,8 +33,8 @@ function deliveredAnnouncement(result: Landed, agentName: string): string {
     : `In ${agentName}’s conversation`
 }
 
-const notDelivered = (from: QuickAskMark, agentName: string): string =>
-  from.keep
+const notDelivered = (kept: boolean, agentName: string): string =>
+  kept
     ? "The comment was not saved. Your words are kept."
     : `${agentName} did not get it. Your words and files are kept.`
 
@@ -104,6 +104,60 @@ function fieldKey(open: QuickAskMark, failed: boolean) {
   return `${open.id ?? `${open.place}:${open.at.x}:${open.at.y}`}:${failed ? "again" : ""}`
 }
 
+/** The words on their way: the field steps aside, then says where they went or comes back with them. */
+function useSending(
+  via: Pick<Parameters<typeof deliverDraft>[1], "task" | "show" | "deliver" | "start">,
+  agentName: string,
+  mark: QuickAskMark | null,
+) {
+  const [status, setStatus] = useState<Status | null>(null)
+  const [failed, setFailed] = useState<Failed | null>(null)
+  const [sending, setSending] = useState<QuickAskMark | null>(null)
+  const [announce, setAnnounce] = useState("")
+  useEffect(() => {
+    if (status?.kind !== "done") return
+    const timer = setTimeout(() => setStatus(null), 6000)
+    return () => clearTimeout(timer)
+  }, [status])
+  useEffect(() => {
+    if (mark) setStatus(null)
+  }, [mark])
+  const send = async (from: QuickAskMark, draft: MessageDraft, now: boolean) => {
+    const keep = now ? undefined : from.keep
+    setFailed(null)
+    setStatus({ kind: "sending", at: from.at })
+    if (!keep) setAnnounce(`Sending to ${agentName}`)
+    // The field steps aside while the words travel; its places stay chosen until they arrive, so a
+    // failed send comes back with every place, crumb and + still working.
+    setSending(from)
+    from.onSending?.()
+    const sendOwn = now ? from.now : from.send
+    const result = await deliverDraft(draft, { ...via, keep, send: sendOwn })
+    setSending(null)
+    if (result.status === "failed") {
+      from.onSettled?.("failed")
+      setStatus(null)
+      setAnnounce(notDelivered(keep !== undefined, agentName))
+      setFailed({
+        mark: from,
+        text: draft.text,
+        files: draft.files,
+        reason: result.reason,
+        now,
+        canvas: draft.context?.canvas,
+      })
+      return
+    }
+    from.onSettled?.(outcomeOf(result))
+    dropDraft()
+    closeQuickAsk(from)
+    // Staged words show in the agent panel that just opened: no second note over the page.
+    setStatus(result.status === "staged" ? null : { kind: "done", at: from.at, result })
+    setAnnounce(deliveredAnnouncement(result, agentName))
+  }
+  return { status, setStatus, failed, setFailed, sending, announce, send }
+}
+
 export function QuickAskHost({
   task,
   agentName: sessionAgent = "the agent",
@@ -130,10 +184,11 @@ export function QuickAskHost({
   // No agent works on this artifact yet: the field picks one and Send starts it.
   const start = useArtifactStart(task, deliver, sessionAgent)
   const agentName = startedAgentName(start, sessionAgent)
-  const [status, setStatus] = useState<Status | null>(null)
-  const [failed, setFailed] = useState<Failed | null>(null)
-  const [sending, setSending] = useState<QuickAskMark | null>(null)
-  const [announce, setAnnounce] = useState("")
+  const { status, setStatus, failed, setFailed, sending, announce, send } = useSending(
+    { task, show, deliver, start },
+    agentName,
+    mark,
+  )
   // Another page or task: its field, its kept words and its places do not follow.
   // biome-ignore lint/correctness/useExhaustiveDependencies: another task is what closes them
   useEffect(
@@ -143,45 +198,6 @@ export function QuickAskHost({
     },
     [task],
   )
-  useEffect(() => {
-    if (status?.kind !== "done") return
-    const timer = setTimeout(() => setStatus(null), 6000)
-    return () => clearTimeout(timer)
-  }, [status])
-  useEffect(() => {
-    if (mark) setStatus(null)
-  }, [mark])
-  const send = async (from: QuickAskMark, draft: MessageDraft) => {
-    setFailed(null)
-    setStatus({ kind: "sending", at: from.at })
-    if (!from.keep) setAnnounce(`Sending to ${agentName}`)
-    // The field steps aside while the words travel; its places stay chosen until they arrive, so a
-    // failed send comes back with every place, crumb and + still working.
-    setSending(from)
-    from.onSending?.()
-    const { keep, send: sendOwn } = from
-    const result = await deliverDraft(draft, { task, show, deliver, start, keep, send: sendOwn })
-    setSending(null)
-    if (result.status === "failed") {
-      from.onSettled?.("failed")
-      setStatus(null)
-      setAnnounce(notDelivered(from, agentName))
-      setFailed({
-        mark: from,
-        text: draft.text,
-        files: draft.files,
-        reason: result.reason,
-        canvas: draft.context?.canvas,
-      })
-      return
-    }
-    from.onSettled?.(outcomeOf(result))
-    dropDraft()
-    closeQuickAsk(from)
-    // Staged words show in the agent panel that just opened: no second note over the page.
-    setStatus(result.status === "staged" ? null : { kind: "done", at: from.at, result })
-    setAnnounce(deliveredAnnouncement(result, agentName))
-  }
   const shown = failed?.mark ?? mark
   const open = shown && shown !== sending ? shown : null
   const drawn = (
@@ -198,7 +214,7 @@ export function QuickAskHost({
             setFailed(null)
             closeQuickAsk(open)
           }}
-          onSend={(draft) => void send(open, draft)}
+          onSend={(draft, now) => void send(open, draft, now)}
         />
       ) : null}
       {status ? (

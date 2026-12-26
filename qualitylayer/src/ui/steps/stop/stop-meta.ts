@@ -45,11 +45,25 @@ function planLine(task: TaskDetail, callsLeft: number): string {
   )
 }
 
+const TO_REVIEW = "ready for your review"
+/** What the header's own Approve says by standing there. */
+const SAID_BY_APPROVE = new Set([TO_REVIEW, "ready to approve"])
+
+/** The line under the title without the words the task's header already says: its Approve waits there. */
+export function lineUnderTitle(
+  task: TaskDetail,
+  view: StageView,
+  given: { callsLeft: number; idle: boolean },
+): string | undefined {
+  const line = stopMeta(task, view, given)
+  const inHeader = view.stop?.state === "open" && !approvesOutside(task)
+  return inHeader && SAID_BY_APPROVE.has(line) ? undefined : line
+}
+
 function resultLine(task: TaskDetail): string {
-  const branch = task.branch ? `branch ${task.branch}` : undefined
-  if (finalApproved(task)) return recheckLine(task.closing?.pass) ?? branch ?? "approved"
-  if (reviewRechecking(task)) return metaLine("rechecking", branch, "changed since the review")
-  return metaLine("ready for your review", branch, undefined)
+  if (finalApproved(task)) return recheckLine(task.closing?.pass) ?? "approved"
+  if (reviewRechecking(task)) return metaLine("rechecking", undefined, "changed since the review")
+  return TO_REVIEW
 }
 
 /** `done · approved by you`; a stage not reached yet says what it is for. */

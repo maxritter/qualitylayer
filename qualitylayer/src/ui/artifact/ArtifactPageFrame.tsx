@@ -9,6 +9,7 @@ import type { ArtifactElementRef, ArtifactRect } from "../../core/artifact/forma
 import { type BridgeMessage, onScreen, readBridge } from "./artifact-frame-bridge.ts"
 import { buildFrameSource } from "./artifact-frame-source.ts"
 import { BlankPage } from "./BlankPage.tsx"
+import type { EditSaid, FrameEdit } from "./edit/frame-edit.ts"
 import type { PageTheme, PageTrouble } from "./page-watch.ts"
 import { usePagePaint, useWornTheme } from "./use-page-paint.ts"
 
@@ -125,6 +126,8 @@ type FrameHandlers = {
   onCode?: (path: string) => void
   /** Where the saved comments of `places` stand, again whenever the page moves one. */
   onLocated?: (places: LocatedPlace[]) => void
+  /** Which text is chosen on a page being edited, and the words typed into one. */
+  onEdit?: (said: EditSaid) => void
   /** The column the page sets its content in, said by a page dressed in the App's `look`. */
   onColumn?: (column: ArtifactColumn) => void
 }
@@ -174,6 +177,8 @@ type Props = FrameHandlers & {
   places?: readonly ArtifactPlace[]
   /** The files whose parts open (`onCode`), as the page names them; a stable array. */
   code?: readonly string[]
+  /** Edit is on: the texts of the source the person can change on the page. */
+  edit?: FrameEdit | undefined
   /**
    * What stands here while the page shows nothing: a card with a way on, only the words (`line`, for a
    * small picture of the page), or nothing (`none`) where the caller says it (`onTrouble`).
@@ -269,17 +274,20 @@ function dispatchBridgeMessage(
     case "column":
       handlers.onColumn?.(said.column)
       break
+    case "edit":
+      handlers.onEdit?.(said.said)
+      break
   }
 }
 
-type Mode = Pick<Props, "state" | "theme" | "look" | "pins"> &
+type Mode = Pick<Props, "state" | "theme" | "look" | "pins" | "edit"> &
   Record<"marking" | "armed" | "multi" | "select" | "pan" | "full", boolean> & {
     code: readonly string[]
   }
 
 /** What the page may do and how it looks, as the bridge hears it. Nothing is armed without marks. */
 function modeMessage({ marking, armed, multi, select, pan, full, code, ...said }: Mode) {
-  const { state, theme, look, pins } = said
+  const { state, theme, look, pins, edit } = said
   return {
     type: "ql:artifact",
     kind: "mode",
@@ -294,6 +302,7 @@ function modeMessage({ marking, armed, multi, select, pan, full, code, ...said }
     code,
     ...(look !== undefined ? { look } : {}),
     ...(pins !== undefined ? { pins } : {}),
+    edit: { on: edit !== undefined, ...edit },
   }
 }
 
@@ -322,6 +331,7 @@ export function ArtifactPageFrame({
   onCode,
   onLocated,
   onColumn,
+  onEdit,
   className,
   theme: given,
   still = false,
@@ -329,6 +339,7 @@ export function ArtifactPageFrame({
   look,
   places,
   code = NO_CODE,
+  edit,
   blank = "line",
   onTrouble,
   onTheme,
@@ -354,6 +365,7 @@ export function ArtifactPageFrame({
     onCode,
     onLocated,
     onColumn,
+    onEdit,
     onMark,
     onSelection,
   })
@@ -368,6 +380,7 @@ export function ArtifactPageFrame({
     onCode,
     onLocated,
     onColumn,
+    onEdit,
     onMark,
     onSelection,
   }
@@ -402,12 +415,13 @@ export function ArtifactPageFrame({
         code,
         look,
         pins,
+        edit,
       }),
     )
   // biome-ignore lint/correctness/useExhaustiveDependencies: the mode and pins are what is said
   useLayoutEffect(() => {
     tell()
-  }, [armed, marking, multi, select, state, theme, pins, full, code, look])
+  }, [armed, marking, multi, select, state, theme, pins, full, code, look, edit])
   const findPlaces = () => {
     if (places !== undefined) say(frame.current, { type: "ql:artifact", kind: "locate", places })
   }
@@ -421,9 +435,10 @@ export function ArtifactPageFrame({
     }
   }, [tellRef])
   // Armed, the page takes the keyboard: Tab walks its controls, Enter marks, Escape leaves.
+  const editing = edit !== undefined
   useEffect(() => {
-    if (armed && marking) frame.current?.focus({ preventScroll: true })
-  }, [armed, marking])
+    if ((armed && marking) || editing) frame.current?.focus({ preventScroll: true })
+  }, [armed, marking, editing])
   return (
     <>
       <iframe

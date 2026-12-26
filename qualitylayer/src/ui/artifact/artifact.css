@@ -153,7 +153,7 @@
       display: none;
     }
   }
-  /* Feedback and Actions are icons at every width (their tooltips carry the words). */
+  /* Annotate, Edit and Actions are icons at every width (their tooltips carry the words). */
   .dg-bar.tools [data-testid="artifact-actions"] {
     width: 28px;
     min-width: 28px;

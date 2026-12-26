@@ -753,6 +753,51 @@ test("a comment kept for the decision leaves no pin of the field's own: its save
   view.unmount()
 })
 
+test("at a stop the words wait for the decision, or go at once when the person asks now", async () => {
+  const kept = mock(async (): Promise<Result> => ({ status: "kept", where: "page" }))
+  const results: Result[] = [
+    { status: "failed", reason: "No session is open." },
+    { status: "delivered", where: "conversation" },
+  ]
+  const now = mock(async (_draft: MessageDraft) => results.shift() as Result)
+  const view = rtl.render(<QuickAskHost task={TASK} agentName="Claude Code" />)
+  rtl.act(() =>
+    openQuickAsk({
+      kind: "artifact",
+      place: "Result page",
+      quote: "6 of 6 proven",
+      at: { x: 40, y: 80 },
+      context: async () => request(),
+      keep: kept,
+      now,
+    }),
+  )
+  const field = (await view.findByRole("textbox", { name: "Your comment" })) as HTMLTextAreaElement
+  rtl.fireEvent.change(field, { target: { value: "What does Finance do first?" } })
+  // A comment takes no file; asking now does, and a file picked for it holds the comment back.
+  expect(view.queryByRole("button", { name: "Attach files" })).toBeNull()
+  rtl.fireEvent.click(view.getByText("Ask now"))
+  const picker = view.getByTestId("quick-ask").querySelector("input[type=file]") as HTMLElement
+  rtl.fireEvent.change(picker, { target: { files: [new File(["x"], "bill.pdf")] } })
+  rtl.fireEvent.click(view.getByText("With your decision"))
+  expect(view.getByRole("alert").textContent).toContain("Remove the file, or ask now")
+  rtl.fireEvent.click(view.getByText("Ask now"))
+  rtl.fireEvent.click(view.getByRole("button", { name: "Send to Claude Code" }))
+  // It failed: the field is back with the words, the file and the same choice.
+  const again = await view.findByRole("button", { name: "Try again · Claude Code" })
+  expect(view.getByText("bill.pdf")).toBeTruthy()
+  rtl.fireEvent.click(again)
+  await rtl.waitFor(() =>
+    expect(view.getByTestId("quick-ask-status").textContent).toContain("Claude Code"),
+  )
+  expect(now.mock.calls.map(([draft]) => draft.text)).toEqual([
+    "What does Finance do first?",
+    "What does Finance do first?",
+  ])
+  expect(kept).not.toHaveBeenCalled()
+  view.unmount()
+})
+
 test("leaving the page closes its field: the next page never shows the old place", async () => {
   function Open() {
     return <span data-testid="open">{useQuickAskMark() ? "open" : "closed"}</span>

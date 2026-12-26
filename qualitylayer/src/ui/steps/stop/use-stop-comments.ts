@@ -6,7 +6,7 @@ import { toast } from "sonner"
 import type { Comment } from "../../../core/gate/comments.ts"
 import type { Api, TaskDetail } from "../../api.ts"
 import type { ArtifactPinOverlay, LocatedPlace } from "../../artifact/ArtifactPageFrame.tsx"
-import { pageComments, placeOfComment, placesOf } from "./page-comments.ts"
+import { isPlaceOf, pageComments, placeOfComment, placesOf } from "./page-comments.ts"
 import { commentAnchor, type KeepComment } from "./use-page-ask.ts"
 
 const EMPTY: readonly LocatedPlace[] = []
@@ -16,9 +16,11 @@ function pinsOf(
   located: readonly LocatedPlace[],
 ): ArtifactPinOverlay[] {
   return comments.flatMap(({ id }, at): ArtifactPinOverlay[] => {
-    const found = located.find((place) => place.key === id)
-    if (found === undefined || found.how === "gone" || found.hidden) return []
-    return [{ num: at + 1, kind: "pending", ...found.box }]
+    return located.flatMap((place) =>
+      place.how === "gone" || place.hidden || !isPlaceOf(place.key, id)
+        ? []
+        : [{ num: at + 1, kind: "pending" as const, ...place.box }],
+    )
   })
 }
 

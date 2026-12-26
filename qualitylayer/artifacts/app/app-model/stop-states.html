@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="ql:group" content="Task steps">
   <title>States around a stage</title>
-  <meta name="description" content="What the App says around a stage and its page. First: a request of the build, opened from the banner. ?state= facts (a check red before the change and one kept red), writing (answers while the Plan is written), screens, choice (after two fix rounds), document (the page did not open), drawing (the page is still being drawn), refused (the page moved under the decision), compare, compare-unread, compare-sent (earlier beside now), points and checks-list (a review's counts), comments, checks (the receipt), code (Shown in the result, and back on the page the part of it with its Code tag), fixing and finding (a finding with and without agents on it).">
+  <meta name="description" content="What the App says around a stage and its page. First: a request of the build, opened from the banner. ?state= edit and edit-result (Edit's tools in the place of the page's, on the Plan and at Verify), facts (a check red before the change and one kept red), writing (answers while the Plan is written), screens, choice (after two fix rounds), document (the page did not open), drawing (the page is still being drawn), refused (the page moved under the decision), compare, compare-unread, compare-sent (earlier beside now), points and checks-list (a review's counts), comments, checks (the receipt), code (Shown in the result, and back on the page the part of it with its Code tag), fixing and finding (a finding with and without agents on it).">
   <link rel="stylesheet" href="current-demo.css">
   <style>
     body { margin: 0; overflow: hidden }
@@ -15,11 +15,12 @@
 <body class="source-preview">
   <div id="current-task" data-screen-label="States around a stage"
     data-moment="impl-need" data-open="text:Review need"
-    data-states="facts=verify writing=plan-work screens=verify choice=verify-asked document=verify drawing=plan-approve compare=plan-changed compare-unread=plan-changed compare-sent=plan-capped points=verify checks-list=verify comments=verify checks=verify-red code=verify fixing=verify-fixing finding=verify"
+    data-states="edit=plan-approve edit-result=verify facts=verify writing=plan-work screens=verify choice=verify-asked document=verify drawing=plan-approve compare=plan-changed compare-unread=plan-changed compare-sent=plan-capped points=verify checks-list=verify comments=verify checks=verify-red code=verify fixing=verify-fixing finding=verify"
+    data-open-edit="stop-edit" data-open-edit-result="stop-edit"
     data-with-facts="red" data-open-facts=""
     data-open-choice=""
     data-open-writing="text*:Decided with you"
-    data-with-screens="uncited-screens" data-open-screens="text*:Screens side by side"
+    data-with-screens="uncited-screens" data-open-screens="text*:Screens"
     data-with-document="not-opened" data-open-document=""
     data-with-drawing="drawing" data-open-drawing=""
     data-bug-refused="bug" data-with-refused="moved" data-route-refused="#/task/export-timeout" data-open-refused="wait:1500,stage-gate-approve"

@@ -1,5 +1,11 @@
 import { cn } from "cn"
-import { CircleAlertIcon, CopyPlusIcon, FileIcon } from "lucide-react"
+import {
+  CircleAlertIcon,
+  CopyPlusIcon,
+  FileIcon,
+  SendHorizontalIcon,
+  StampIcon,
+} from "lucide-react"
 import { type ClipboardEvent, type ReactNode, useRef, useState } from "react"
 import { CanvasDraftChips } from "../agent-window/conversation/CanvasDraftChips.tsx"
 import type { MessageDraft } from "../agent-window/conversation/context-draft.ts"
@@ -36,14 +42,82 @@ const CHANGE_TARGETS: { id: ChangeTarget; label: string; icon: ReactNode; hint: 
   },
 ]
 
+type When = "decision" | "now"
+const WHEN: { id: When; label: string; icon: ReactNode; hint: string }[] = [
+  {
+    id: "decision",
+    label: "With your decision",
+    icon: <StampIcon />,
+    hint: "Kept as a comment; the agent gets it when you decide",
+  },
+  { id: "now", label: "Ask now", icon: <SendHorizontalIcon />, hint: "The agent gets it at once" },
+]
+
 function placeholderFor(mark: QuickAskMark): string {
   if (mark.kind === "code") return "What needs to change here?"
   return mark.path ? "Describe a change or ask…" : "What should change?"
 }
 
-function failedWords(failed: Failed, mark: QuickAskMark, agentName: string): string {
-  if (mark.keep) return `The comment was not saved. ${failed.reason}`
+function failedWords(failed: Failed, keeps: boolean, agentName: string): string {
+  if (keeps) return `The comment was not saved. ${failed.reason}`
   return `${agentName} did not get it. Your words and files are kept.`
+}
+
+const WORDS_ONLY = "A comment holds words only. Remove the file, or ask now."
+
+/** When the words go, and where the change does, wherever the place leaves a choice. */
+function Choices({
+  mark,
+  when,
+  onWhen,
+  composer,
+}: {
+  mark: QuickAskMark
+  when: When
+  onWhen: (when: When) => void
+  composer: Pick<ReturnType<typeof useFieldComposer>, "target" | "setTarget">
+}) {
+  return (
+    <>
+      {mark.now ? (
+        <Segmented
+          size="sm"
+          label="When the agent gets it"
+          value={when}
+          options={WHEN}
+          onChange={onWhen}
+        />
+      ) : null}
+      {mark.onVariation ? (
+        <Segmented
+          size="sm"
+          label="Where the change goes"
+          value={composer.target}
+          options={CHANGE_TARGETS}
+          onChange={composer.setTarget}
+        />
+      ) : null}
+    </>
+  )
+}
+
+/** What the field says went wrong; files picked for Ask now do not vanish with a change of mind. */
+function troubleOf({
+  problem,
+  wordsOnly,
+  failed,
+  keeps,
+  agentName,
+}: {
+  problem: string | undefined
+  wordsOnly: boolean
+  failed: Failed | null
+  keeps: boolean
+  agentName: string
+}): string | null {
+  if (problem !== undefined) return problem
+  if (wordsOnly) return WORDS_ONLY
+  return failed ? failedWords(failed, keeps, agentName) : null
 }
 
 export { canSendDraft }
@@ -64,19 +138,20 @@ export function QuickAskField({
   /** No agent works on the artifact yet: the field picks one and Send starts it. */
   start?: ArtifactStart | null
   onClose: () => void
-  onSend: (draft: MessageDraft) => void
+  /** `now`: at once, though the place keeps comments for the decision. */
+  onSend: (draft: MessageDraft, now: boolean) => void
 }) {
-  const composer = useFieldComposer(mark, failed, onSend)
+  const [when, setWhen] = useState<When>(failed?.now ? "now" : "decision")
+  const now = mark.now !== undefined && when === "now"
+  const keeps = mark.keep !== undefined && !now
+  const composer = useFieldComposer(mark, failed, (draft) => onSend(draft, now))
   const { text, setText, files, fresh, problem, busy, add, remove, send, canvas, setCanvas } =
     composer
   const [height, setHeight] = useState(200)
   const field = useRef<HTMLTextAreaElement>(null)
   const picker = useRef<HTMLInputElement>(null)
   const pop = useRef<HTMLDivElement>(null)
-  const { over, onDragOver, onDragLeave, onDrop } = useFileDrop(
-    pop,
-    mark.keep ? () => undefined : add,
-  )
+  const { over, onDragOver, onDragLeave, onDrop } = useFileDrop(pop, keeps ? () => undefined : add)
   const giveFocusBack = useFieldFocus(field, mark)
   useFieldAutosize({ field, pop, text, setHeight })
   const close = () => {
@@ -86,11 +161,12 @@ export function QuickAskField({
   useEscapeClose(close)
   const paste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
     const list = Array.from(event.clipboardData?.files ?? [])
-    if (!list.length || mark.keep) return
+    if (!list.length || keeps) return
     event.preventDefault()
     add(list, true)
   }
-  const errorText = problem ?? (failed ? failedWords(failed, mark, agentName) : null)
+  const wordsOnly = keeps && files.length > 0
+  const errorText = troubleOf({ problem, wordsOnly, failed, keeps, agentName })
   const wide = Boolean(mark.path?.length)
   const popClass = cn(
     "qa-pop",
@@ -106,7 +182,7 @@ export function QuickAskField({
         ref={pop}
         className={popClass}
         role="dialog"
-        aria-label={mark.keep ? `Comment on ${mark.place}` : `Ask ${agentName} about ${mark.place}`}
+        aria-label={keeps ? `Comment on ${mark.place}` : `Ask ${agentName} about ${mark.place}`}
         data-testid="quick-ask"
         style={place(mark.at, height, wide ? WIDE : undefined, mark.avoid, boundsOf(mark))}
         onDragOver={onDragOver}
@@ -131,12 +207,14 @@ export function QuickAskField({
             rows={1}
             value={text}
             disabled={busy}
-            aria-label={mark.keep ? "Your comment" : `Message for ${agentName}`}
+            aria-label={keeps ? "Your comment" : `Message for ${agentName}`}
             title="Enter sends · Shift+Enter adds a line"
             placeholder={placeholderFor(mark)}
             onChange={(event) => setText(event.target.value)}
             onPaste={paste}
-            onKeyDown={(event) => submitOnEnter(event, send)}
+            onKeyDown={(event) =>
+              submitOnEnter(event, () => (wordsOnly ? Promise.resolve() : send()))
+            }
           />
           <FieldTools
             picker={picker}
@@ -146,21 +224,14 @@ export function QuickAskField({
             start={start}
             busy={busy}
             failed={failed}
-            keeps={mark.keep !== undefined}
-            canSend={canSendDraft(text, files.length, mark.prefill)}
+            keeps={keeps}
+            asksWhen={mark.now !== undefined}
+            canSend={!wordsOnly && canSendDraft(text, files.length, mark.prefill)}
             onAdd={add}
             onSend={() => void send()}
           />
         </div>
-        {mark.onVariation ? (
-          <Segmented
-            size="sm"
-            label="Where the change goes"
-            value={composer.target}
-            options={CHANGE_TARGETS}
-            onChange={composer.setTarget}
-          />
-        ) : null}
+        <Choices mark={mark} when={when} onWhen={setWhen} composer={composer} />
         {start ? <PermissionsOff agent={start.choice.agent} permission={start.permission} /> : null}
       </div>
     </>

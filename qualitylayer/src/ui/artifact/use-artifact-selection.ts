@@ -1,8 +1,8 @@
-// Feedback's select mode on an artifact page (App Model artifact-feedback, "Select precisely"): while
-// Feedback is on, a click chooses the element it lands on, Shift-click (or the field's +) adds another
+// Annotate's select mode on an artifact page (App Model artifact-feedback, "Select precisely"): while
+// Annotate is on, a click chooses the element it lands on, Shift-click (or the field's +) adds another
 // place, a part of the path widens a place to it, and × drops one. The chosen places are outlined in
 // the page; once the words leave they turn into numbered pins that stay until the agent's revision
-// lands, then show a check and fade. The page does nothing else: the agent makes every edit.
+// lands, then show a check and fade. What a place should become is the agent's to do; Edit changes words by hand.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import type { SendOutcome } from "../quick-ask/store.ts"
@@ -121,7 +121,7 @@ export function useArtifactSelection({
   revision: string | null
   /** The page of a folder artifact shown: another page's pins do not belong on it. */
   page?: string | null
-  /** Turns Feedback on or off. */
+  /** Turns Annotate on or off. */
   onArmed: (armed: boolean) => void
 }) {
   const [places, setPlaces] = useState<ArtifactMark[]>([])
@@ -177,7 +177,7 @@ export function useArtifactSelection({
     [tell],
   )
 
-  // Sending keeps the places (and Feedback) until the words arrive; then Feedback leaves and the
+  // Sending keeps the places (and Annotate) until the words arrive; then Annotate leaves and the
   // field's closing clears them. Words only staged in the agent's panel leave no pins: nothing works
   // on them yet. A failed send keeps every place for Try again.
   const sending = useCallback(() => {

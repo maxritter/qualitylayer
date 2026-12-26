@@ -2,52 +2,25 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Artifact header</title>
-  <meta name="ql:group" content="Artifacts and library">
-  <meta name="ql:changed" content="The shared artifact viewer keeps normal prototype interaction, explicit one-shot Feedback and the compact three-format local Export card.">
-  <meta name="description" content="The draft menu offers Rename, Duplicate and Delete for the whole draft. Source and history is read-only for lasting artifacts. Use Library actions to rename, duplicate or delete. The shared artifact viewer with explicit Feedback, local Export and existing navigation, view and agent controls.">
-  <link rel="icon" href="data:,">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <link rel="stylesheet" href="model.css">
-  <link rel="stylesheet" href="local-first.css">
-  <link rel="stylesheet" href="machines.css">
-  <link rel="stylesheet" href="onboarding.css">
-  <link rel="stylesheet" href="attention.css">
-  <link rel="stylesheet" href="agent.css">
-  <link rel="stylesheet" href="agent-conversation.css">
-  <link rel="stylesheet" href="artifact-agent.css">
-  <link rel="stylesheet" href="page-frame.css">
-  <link rel="stylesheet" href="question-choices.css">
-  <link rel="stylesheet" href="handoff-request.css">
-  <link rel="stylesheet" href="review-workspace.css">
-  <link rel="stylesheet" href="marks.css">
-  <link rel="stylesheet" href="usage.css">
-  <link rel="stylesheet" href="loading.css">
+  <meta name="ql:group" content="Artifacts and library">
+  <meta name="ql:surface" content="desktop">
+  <title>Artifact header</title>
+  <meta name="ql:changed" content="Annotate and Edit stand beside each other; Edit turns the tools of the bar into its own, in place.">
+  <meta name="description" content="A lasting artifact in the viewer: its name and page picker, Page or Variations, view options, its agent, Annotate, Edit, Export and more. ?state= edit (Undo, Redo, alignment, Space above, Variations, Source and history and Done in the tools' place), annotate (the hint while a place is chosen).">
+  <link rel="stylesheet" href="current-demo.css">
+  <style>
+    body { margin: 0; overflow: hidden }
+    #current-task, #current-demo-root { height: 100dvh }
+  </style>
 </head>
-<body style="margin:0">
-  <div id="root"></div>
-  <script>window.QL_PAGE_PRESET={route:{view:'lasting',artifactName:'app-model',page:'Usage',dtab:'activity'}};window.module={exports:{}};</script>
-  <script type="text/babel" src="icons.jsx"></script>
-  <script type="text/babel" src="data.jsx"></script>
-  <script type="text/babel" src="artifact-documents.jsx"></script>
-  <script type="text/babel" src="task-details.jsx"></script>
-  <script type="text/babel" src="parts.jsx"></script>
-  <script type="text/babel" src="marks.jsx"></script>
-  <script type="text/babel" src="usage.jsx"></script>
-  <script type="text/babel" src="local-first.jsx"></script>
-  <script type="text/babel" src="settings.jsx"></script>
-  <script type="text/babel" src="machines.jsx"></script>
-  <script type="text/babel" src="shell.jsx"></script>
-  <script type="text/babel" src="task.jsx"></script>
-  <script type="text/babel" src="page-frame.jsx"></script>
-  <script type="text/babel" src="pages.jsx"></script>
-  <script type="text/babel" src="onboarding.jsx"></script>
-  <script type="text/babel" src="attention.jsx"></script>
-  <script type="text/babel" src="agent.jsx"></script>
-  <script src="current-agent.js"></script>
-  <script type="text/babel" src="agent-conversation.jsx"></script>
-  <script type="text/babel" src="review-workspace.jsx"></script>
-  <script type="text/babel" src="App.jsx"></script>
-  <script type="text/babel">ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(module.exports.QLApp));</script>
+<body class="source-preview">
+  <div id="current-task" data-screen-label="Artifact header"
+    data-moment="plan-approve" data-route="#/artifact/pay/.qualitylayer%2Fartifacts%2Fcheckout%2Findex.html"
+    data-open="" data-open-edit="artifact-edit" data-open-annotate="label:Annotate">
+    <div id="current-demo-root"></div>
+  </div>
+  <script>window.fetch = async () => new Response(null, {status: 503})</script>
+  <script src="current-demo.bundle.js"></script>
 </body>
 </html>

@@ -125,7 +125,7 @@ test.skipIf(!chrome)(
         .toBe(true)
       const feedbackToolbar = page
         .getByTestId("artifact-feedback")
-        .and(page.getByRole("button", { name: "Feedback", exact: true }))
+        .and(page.getByRole("button", { name: "Annotate", exact: true }))
       await frame.locator("#normal").click()
       await webExpect(frame.locator("#normal")).toHaveText("Native control 1")
       await frame.locator("#custom").click()

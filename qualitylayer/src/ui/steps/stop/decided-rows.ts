@@ -34,37 +34,44 @@ function answerOf(item: Item, answers: Answers): string | null {
   return given.note ?? answerLabel(given.kind, item.family, item.answers.labels)
 }
 
-export function decidedRows(task: TaskDetail, answers: Answers, open: boolean): DecidedRow[] {
-  const sealed = sealedAt(task)
-  const changes = (change: DecidedRow["change"]) => (open && change ? { change } : {})
-  const rows: DecidedRow[] = (task.answeredQuestions ?? [])
+/** The questions they answered, the newest first. */
+const questionRows = (task: TaskDetail, sealed: number): DecidedRow[] =>
+  (task.answeredQuestions ?? [])
     .filter((each) => !isPlaceQuestion(each))
     .toSorted((a, b) => b.number - a.number)
     .map((last) => ({
       key: `question:${last.number}`,
       question: last.question,
       answer: last.choice,
-      ...changes(last.at > sealed ? { kind: "question", last } : undefined),
+      ...(last.at > sealed ? { change: { kind: "question", last } } : {}),
     }))
-  const known = new Set(rows.map((row) => row.question.trim()))
-  const add = (row: DecidedRow) => {
-    if (known.has(row.question.trim())) return
-    known.add(row.question.trim())
-    rows.push(row)
-  }
-  for (const item of flattenItems(task.items ?? [])) {
-    if (item.step !== "plan" || item.call === undefined) continue
+
+/** The Plan's own calls that have an answer. */
+const callRows = (task: TaskDetail, answers: Answers, sealed: number): DecidedRow[] =>
+  flattenItems(task.items ?? []).flatMap((item): DecidedRow[] => {
+    if (item.step !== "plan" || item.call === undefined) return []
     const answer = answerOf(item, answers)
-    if (answer === null) continue
-    add({
-      key: item.id,
-      question: item.what,
-      answer,
-      ...changes(sealed === 0 ? { kind: "call", id: item.id } : undefined),
-    })
-  }
-  // A task whose questions were answered before the App kept them: the document's own rows.
-  for (const [at, { what, answer }] of (task.parts?.plan?.decided ?? []).entries())
-    if (!isPlaceQuestion({ question: what })) add({ key: `kept:${at}`, question: what, answer })
-  return rows
+    if (answer === null) return []
+    const row = { key: item.id, question: item.what, answer }
+    return [sealed === 0 ? { ...row, change: { kind: "call", id: item.id } } : row]
+  })
+
+/** A task whose questions were answered before the App kept them: the document's own rows. */
+const keptRows = (task: TaskDetail): DecidedRow[] =>
+  (task.parts?.plan?.decided ?? []).flatMap(({ what, answer }, at) =>
+    isPlaceQuestion({ question: what }) ? [] : [{ key: `kept:${at}`, question: what, answer }],
+  )
+
+export function decidedRows(task: TaskDetail, answers: Answers, open: boolean): DecidedRow[] {
+  const sealed = sealedAt(task)
+  const asked = questionRows(task, sealed)
+  const known = new Set(asked.map((row) => row.question.trim()))
+  const others = [...callRows(task, answers, sealed), ...keptRows(task)].filter((row) => {
+    const question = row.question.trim()
+    const fresh = !known.has(question)
+    known.add(question)
+    return fresh
+  })
+  const rows = [...asked, ...others]
+  return open ? rows : rows.map(({ change: _sealed, ...row }) => row)
 }

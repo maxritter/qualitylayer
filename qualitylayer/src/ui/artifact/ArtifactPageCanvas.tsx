@@ -15,6 +15,7 @@ import {
 } from "./ArtifactPageFrame.tsx"
 import { ArtifactStates } from "./ArtifactStates.tsx"
 import { scrollUnitMultiplier } from "./artifact-page-keys.ts"
+import type { EditSaid, FrameEdit } from "./edit/frame-edit.ts"
 
 function CanvasFeedbackOverlays({
   armed,
@@ -93,52 +94,7 @@ function CanvasStatusBlocks({
   )
 }
 
-export function ArtifactPageCanvas({
-  canvas,
-  fragment,
-  armed,
-  mark,
-  selection,
-  onSelection,
-  disarm,
-  places = 0,
-  adding = false,
-  pins,
-  tellRef,
-  onSnapshot,
-  changes,
-  states,
-  shownState,
-  onState,
-  onAddState,
-  title,
-  current,
-  scale,
-  width,
-  height,
-  theme,
-  viewQuery,
-  reload,
-  pageHtml,
-  pageError,
-  runtimeError,
-  retryPage,
-  back,
-  onClearRuntimeError,
-  onLayout,
-  onRuntimeError,
-  onTheme,
-  onAsk,
-  paged,
-  pages,
-  entryPage,
-  onSwitchPage,
-  onLinkedSection,
-  onKey,
-  pageManager,
-  managing,
-  onCloseManage,
-}: {
+type Props = {
   canvas: RefObject<HTMLElement | null>
   fragment: RefObject<{ x: number; y: number } | null>
   armed: boolean
@@ -146,12 +102,15 @@ export function ArtifactPageCanvas({
   selection: ArtifactMark | null
   onSelection: (next: ArtifactMark | null) => void
   disarm: (returnFocus: boolean) => void
-  /** How many places Feedback has chosen, for the hint. */
+  /** How many places Annotate has chosen, for the hint. */
   places?: number
   /** + was pressed: the next click adds a place. */
   adding?: boolean
-  pins?: readonly ArtifactPinOverlay[]
-  tellRef?: { current: ((data: Record<string, unknown>) => void) | null }
+  pins: readonly ArtifactPinOverlay[]
+  tellRef: { current: ((data: Record<string, unknown>) => void) | null }
+  /** The texts of the page the person changes on it, and what they typed. */
+  edit?: FrameEdit
+  onEdit?: (said: EditSaid) => void
   onSnapshot?: (items: ArtifactSnapshotItem[], document?: string) => void
   changes?: ReturnType<typeof useArtifactChanges>
   states?: readonly string[]
@@ -165,7 +124,8 @@ export function ArtifactPageCanvas({
   height: number
   theme: "light" | "dark"
   viewQuery: string | undefined
-  reload: number
+  /** Another value loads the page anew. */
+  reload: string
   pageHtml: string | null
   pageError: string | null
   runtimeError: string | null
@@ -186,35 +146,129 @@ export function ArtifactPageCanvas({
   pageManager?: ArtifactManager
   managing: boolean
   onCloseManage: () => void
-}) {
-  const handleFrameScroll = ({ x, y, unit }: ArtifactScroll) => {
-    fragment.current = null
-    const el = canvas.current
-    if (!el) return
-    el.scrollBy?.({
-      left: x * scrollUnitMultiplier(unit, el.clientWidth, scale),
-      top: y * scrollUnitMultiplier(unit, el.clientHeight, scale),
-    })
-  }
+}
 
-  const handleFramePage = (name: string, targetSection?: string) => {
-    const target = paged ? pages.find((p) => p.page === name) : undefined
-    if (target === undefined) return
-    onSwitchPage(target === entryPage ? null : target.file)
-    if (targetSection) onLinkedSection({ file: target.file, section: targetSection })
-  }
-
-  // Feedback stays on while the person points: each click chooses, Escape clears, then leaves.
-  const markProps = mark
-    ? {
-        armed,
-        select: true,
-        onMark: (said: ArtifactMark) => mark(said),
-        onSelection,
+/** The page's states, one shown at a time, and the way to ask for another. */
+function StatesStrip({
+  canvas,
+  title,
+  current,
+  states,
+  shownState,
+  onState,
+  onAddState,
+  width,
+  scale,
+}: Pick<
+  Props,
+  | "canvas"
+  | "title"
+  | "current"
+  | "states"
+  | "shownState"
+  | "onState"
+  | "onAddState"
+  | "width"
+  | "scale"
+>) {
+  if (!states || states.length < 2 || !onState) return null
+  const add = onAddState
+    ? () => {
+        const button = canvas.current?.querySelector(".as-add")
+        if (button) onAddState(button.getBoundingClientRect())
       }
-    : {}
-  const chip = changes?.chip
+    : undefined
+  return (
+    <div className="dg-states" style={{ width: width * scale }}>
+      <ArtifactStates
+        label={`States of ${current?.title ?? title}`}
+        states={states}
+        value={shownState}
+        onChange={onState}
+        onAdd={add}
+      />
+    </div>
+  )
+}
 
+/** What the page's links, wheel and marks do to the canvas around it. */
+function usePageMoves(props: Props) {
+  const { canvas, fragment, scale, paged, pages, entryPage, onSwitchPage, onLinkedSection } = props
+  return {
+    onScroll: ({ x, y, unit }: ArtifactScroll) => {
+      fragment.current = null
+      const el = canvas.current
+      el?.scrollBy?.({
+        left: x * scrollUnitMultiplier(unit, el.clientWidth, scale),
+        top: y * scrollUnitMultiplier(unit, el.clientHeight, scale),
+      })
+    },
+    onPage: (name: string, section?: string) => {
+      const target = paged ? pages.find((page) => page.page === name) : undefined
+      if (target === undefined) return
+      onSwitchPage(target === entryPage ? null : target.file)
+      if (section) onLinkedSection({ file: target.file, section })
+    },
+    onAnchor: ({ x, y }: { x: number; y: number }) => {
+      fragment.current = { x, y }
+      canvas.current?.scrollTo?.({ left: x * scale, top: y * scale })
+    },
+  }
+}
+
+function PageFrame(props: Props & { html: string }) {
+  const { html, mark, armed, onSelection, width, height, scale, shownState } = props
+  const moves = usePageMoves(props)
+  // Annotate stays on while the person points: each click chooses, Escape clears, then leaves.
+  const markProps = mark ? { armed, select: true, onMark: mark, onSelection } : {}
+  return (
+    <div className="dg-stage" style={{ width: width * scale, height: height * scale }}>
+      <ArtifactPageFrame
+        query={props.viewQuery}
+        key={props.reload}
+        html={html}
+        title={props.title}
+        className="dg-frame"
+        width={width}
+        height={height}
+        scale={scale}
+        theme={props.theme}
+        {...markProps}
+        pins={props.pins}
+        tellRef={props.tellRef}
+        edit={props.edit}
+        onEdit={props.onEdit}
+        onSnapshot={props.onSnapshot}
+        {...(shownState !== undefined ? { state: shownState } : {})}
+        onLayout={props.onLayout}
+        onRuntimeError={props.onRuntimeError}
+        blank="card"
+        onTheme={props.onTheme}
+        onAsk={props.onAsk}
+        onKey={props.onKey}
+        {...moves}
+      />
+    </div>
+  )
+}
+
+export function ArtifactPageCanvas(props: Props) {
+  const {
+    canvas,
+    fragment,
+    armed,
+    places = 0,
+    title,
+    scale,
+    current,
+    pageHtml,
+    pageManager,
+  } = props
+  const { changes, onSelection } = props
+  const chip = changes?.chip
+  const release = () => {
+    fragment.current = null
+  }
   return (
     <div
       className={cn("dm-workspace flex min-h-0 flex-1", (armed || chip) && "dg-workspace-armed")}
@@ -222,11 +276,11 @@ export function ArtifactPageCanvas({
       <CanvasFeedbackOverlays
         armed={armed}
         places={places}
-        adding={adding}
-        mark={mark}
-        selection={selection}
+        adding={props.adding ?? false}
+        mark={props.mark}
+        selection={props.selection}
         onSelection={onSelection}
-        disarm={disarm}
+        disarm={props.disarm}
       />
       <section
         ref={canvas}
@@ -235,76 +289,28 @@ export function ArtifactPageCanvas({
         data-testid="artifact-canvas"
         data-quick-ask-bounds
         data-scale={scale}
-        onWheelCapture={() => {
-          fragment.current = null
-        }}
-        onPointerDownCapture={() => {
-          fragment.current = null
-        }}
+        onWheelCapture={release}
+        onPointerDownCapture={release}
         aria-label={`Artifact preview: ${title}`}
         // biome-ignore lint/a11y/noNoninteractiveTabindex: the overflow region accepts keyboard scrolling
         tabIndex={0}
       >
         <CanvasStatusBlocks
-          pageError={pageError}
-          runtimeError={runtimeError}
+          pageError={props.pageError}
+          runtimeError={props.runtimeError}
           pageHtml={pageHtml}
           currentTitle={current?.title}
           title={title}
-          retryPage={retryPage}
-          back={back}
-          onClearRuntimeError={onClearRuntimeError}
+          retryPage={props.retryPage}
+          back={props.back}
+          onClearRuntimeError={props.onClearRuntimeError}
         />
-        {pageHtml !== null && states && states.length > 1 && onState ? (
-          <div className="dg-states" style={{ width: width * scale }}>
-            <ArtifactStates
-              label={`States of ${current?.title ?? title}`}
-              states={states}
-              value={shownState}
-              onChange={onState}
-              onAdd={
-                onAddState
-                  ? () => {
-                      const add = canvas.current?.querySelector(".as-add")
-                      if (add) onAddState(add.getBoundingClientRect())
-                    }
-                  : undefined
-              }
-            />
-          </div>
-        ) : null}
-        {pageHtml !== null ? (
-          <div className="dg-stage" style={{ width: width * scale, height: height * scale }}>
-            <ArtifactPageFrame
-              query={viewQuery}
-              key={reload}
-              html={pageHtml}
-              title={title}
-              className="dg-frame"
-              width={width}
-              height={height}
-              scale={scale}
-              theme={theme}
-              {...markProps}
-              {...(pins !== undefined ? { pins } : {})}
-              {...(tellRef ? { tellRef } : {})}
-              {...(onSnapshot ? { onSnapshot } : {})}
-              {...(shownState !== undefined ? { state: shownState } : {})}
-              onLayout={onLayout}
-              onRuntimeError={onRuntimeError}
-              blank="card"
-              onTheme={onTheme}
-              onAsk={onAsk}
-              onPage={handleFramePage}
-              onKey={onKey}
-              onAnchor={({ x, y }) => {
-                fragment.current = { x, y }
-                canvas.current?.scrollTo?.({ left: x * scale, top: y * scale })
-              }}
-              onScroll={handleFrameScroll}
-            />
-          </div>
-        ) : null}
+        {pageHtml === null ? null : (
+          <>
+            <StatesStrip {...props} />
+            <PageFrame {...props} html={pageHtml} />
+          </>
+        )}
       </section>
       {chip && changes ? (
         <ArtifactChangeChip
@@ -314,8 +320,12 @@ export function ArtifactPageCanvas({
           onDismiss={changes.dismiss}
         />
       ) : null}
-      {pageManager && managing ? (
-        <ArtifactManage key={pageManager.file} manager={pageManager} onClose={onCloseManage} />
+      {pageManager && props.managing ? (
+        <ArtifactManage
+          key={pageManager.file}
+          manager={pageManager}
+          onClose={props.onCloseManage}
+        />
       ) : null}
     </div>
   )

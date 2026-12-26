@@ -3,7 +3,7 @@
 // it stands either the page at a stop (StopPage) or the list of what agents do (StageList). Nothing here
 // looks at what a stage is called.
 
-import type { LucideIcon } from "lucide-react"
+import { GitBranchIcon, type LucideIcon } from "lucide-react"
 import { type ReactElement, type ReactNode, type Ref, useLayoutEffect, useRef } from "react"
 import { useStepSupporting } from "./context.ts"
 import "./stage-frame.css"
@@ -15,11 +15,13 @@ export type StageFrameProps = {
   meta?: string | undefined
   /** The line of facts (StopFactsLine): from records, never from the page. */
   facts?: ReactNode
+  /** The branch the work is on. */
+  branch?: string | undefined
   /** What a click opens under the line (StopLines): the second opinion, the person's answers. */
   lines?: ReactNode
-  /** Rounds, Memory, Compare, Copy, Export: the quiet tools, before and after the switch. */
+  /** Memory, Compare, Annotate, Edit, Copy, Share, Sections; while the page is edited, Edit's own. */
   actions?: ReactNode
-  /** `Result | Code · N files` at a stop, `Progress | Code · N files` while agents work. */
+  /** `Result | Code · N` at a stop, `Progress | Code · N` while agents work. */
   switcher?: ReactNode
   /** What stands between the header and the body: quiet lines, a card that waits. */
   banner?: ReactNode
@@ -33,10 +35,13 @@ export type StageFrameProps = {
 
 /**
  * What the tools give up, one after the other, until they fit beside the title (stage-frame.css): Memory
- * its words, Copy and the others theirs, the switch its icons, a review's Post comment its words. Only
- * then may the row wrap.
+ * its words, Copy and Compare theirs, Annotate and Edit, then Share and a review's Post comment, the
+ * gaps, and last the rare ones their place in the row. While the page is edited the first five are
+ * Edit's (edit-tools.css). Every tool keeps its icon; only below all of that may the row wrap.
  */
-const FOLDS = ["", "1", "1 2", "1 2 3", "1 2 3 4", "1 2 3 4 5"]
+const FOLDS = Array.from({ length: 8 }, (_, at) =>
+  Array.from({ length: at }, (_, each) => each + 1).join(" "),
+)
 
 /** Keeps title and tools on one row at the width there is. Measured, because every stage has other tools. */
 function useToolFold() {
@@ -68,6 +73,7 @@ export function StageFrame({
   title,
   meta,
   facts,
+  branch,
   lines,
   actions,
   switcher,
@@ -107,6 +113,12 @@ export function StageFrame({
               <p className="bd-meta" data-testid="step-meta">
                 {meta}
               </p>
+            ) : null}
+            {branch ? (
+              <span className="stage-branch" title={`Branch ${branch}`} data-testid="stage-branch">
+                <GitBranchIcon aria-hidden="true" />
+                <span>{branch}</span>
+              </span>
             ) : null}
             {facts}
             {lines}

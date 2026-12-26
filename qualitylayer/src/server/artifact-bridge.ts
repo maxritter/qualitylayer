@@ -4,6 +4,7 @@
 // size, its parts, the words selected and, once the person arms Feedback, the spot or area they marked.
 
 import { SET_PAGE_THEME } from "../core/artifact/page-theme.ts"
+import { PAGE_EDIT } from "./artifact-bridge-edit.ts"
 import { CODE_LINKS, PAGE_HEADINGS, PAGE_HEIGHT, PAGE_PLACES } from "./artifact-bridge-page.ts"
 
 /** What an artifact may load: nothing from anywhere; inline styles and scripts, `data:` pictures and fonts.
@@ -29,7 +30,8 @@ export function withPolicy(html: string): string {
  * link to another page of the same folder artifact (the click is stopped, the App switches the page).
  * A page shown at its full length also says its headings and the files it names, `kind: "code"` with the
  * file whose part was opened, and `kind: "located"` with where the saved comments it was asked about
- * stand now. It listens to its parent only, and only for the mode: marks offered, Feedback armed, theme,
+ * stand now. While the page is edited it says which text is chosen and what was typed there
+ * (artifact-bridge-edit.ts). It listens to its parent only, and only for the mode: marks offered, Feedback armed, theme,
  * panning, full length, the files that open; and for the places to find.
  */
 export const BRIDGE = `(() => {
@@ -278,7 +280,7 @@ ${PAGE_HEIGHT}${PAGE_HEADINGS}  let last = "";
     post({ kind: "snapshot", items, document: documentId });
   };
   addEventListener("load", snapSoon);
-${PAGE_PLACES}  const describe = (raw) => {
+${PAGE_PLACES}${PAGE_EDIT}  const describe = (raw) => {
     const el = pickTarget(raw);
     if (!el || !el.tagName) return null;
     const id = el.id ? flat(el.id, 160) : "";
@@ -594,6 +596,7 @@ ${PAGE_PLACES}  const describe = (raw) => {
     if (data.kind === "clear") { chosen = []; addNext = false; unfollow(); return; }
     if (data.kind === "add") { addNext = true; return; }
     if (data.kind === "focus-code") { focusCode(data.path); return; }
+    if (onEditMessage(data)) return;
     if (data.kind !== "mode") return;
     marking = data.mark === true;
     selecting = data.select === true;
@@ -604,6 +607,7 @@ ${PAGE_PLACES}  const describe = (raw) => {
     panning = data.pan === true;
     showFull(data.full === true);
     setCodePaths(data.code);
+    if (data.edit) setEdit(data.edit);
     if (data.theme === "light" || data.theme === "dark") {
       setTheme(data.theme);
       if (typeof CustomEvent === "function") dispatchEvent(new CustomEvent("ql:artifact-mode", { detail: { theme: data.theme } }));

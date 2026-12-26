@@ -2,13 +2,8 @@
 // never markup.
 
 import { describe, expect, test } from "bun:test"
-import {
-  changePageStyle,
-  changePageText,
-  changesMessage,
-  inlineRuns,
-  pageChanges,
-} from "../../src/core/artifact/page-text.ts"
+import { changesMessage, pageChanges } from "../../src/core/artifact/page-changes.ts"
+import { changePageStyle, changePageText, inlineRuns } from "../../src/core/artifact/page-text.ts"
 import { pageUnits } from "../../src/core/artifact/page-units.ts"
 
 const PAGE = `<!doctype html><html><head><title>T</title><style>p{color:red}</style></head><body><main>
@@ -134,8 +129,11 @@ describe("changing a text", () => {
 })
 
 describe("alignment and space above", () => {
-  const style = (html: string, property: "text-align" | "margin-top", value: string) =>
-    changePageStyle(html, { unit: unit("Who", html).id, was: "Who", property, value })
+  const style = (
+    html: string,
+    property: "text-align" | "margin-top" | "padding-top",
+    value: string,
+  ) => changePageStyle(html, { unit: unit("Who", html).id, was: "Who", property, value })
 
   test("one property is set on the element, whatever else its style says", () => {
     const styled = PAGE.replace(
@@ -146,6 +144,7 @@ describe("alignment and space above", () => {
       `<th style="background:url('data:x;y');font-family:'A B';text-align:center">Who`,
     )
     expect(style(PAGE, "margin-top", "24px")).toContain('<th style="margin-top:24px">Who')
+    expect(style(PAGE, "padding-top", "8px")).toContain('<th style="padding-top:8px">Who')
   })
 
   test("nothing but the two properties and their values", () => {

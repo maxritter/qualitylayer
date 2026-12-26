@@ -417,7 +417,7 @@ describe("DesignArtifactView", () => {
     view.unmount()
   })
 
-  test("the header is the artifact viewer's: back, Feedback, Export and the sidebar, each named", () => {
+  test("the header is the artifact viewer's: back, Annotate, Export and the sidebar, each named", () => {
     const onBack = mock(() => {})
     const view = rtl.render(
       <DesignArtifactView
@@ -439,11 +439,11 @@ describe("DesignArtifactView", () => {
     expect(bar.getByRole("heading", { level: 1 }).textContent).toBe("Stays")
     // Pointing and Play are one choice: the screen's clicks go to one of them.
     const feedback = () =>
-      bar.getByRole("button", { name: "Feedback" }).getAttribute("aria-pressed")
+      bar.getByRole("button", { name: "Annotate" }).getAttribute("aria-pressed")
     expect(feedback()).toBe("true")
     rtl.fireEvent.click(view.getByRole("button", { name: "Play hotspots" }))
     expect(feedback()).toBe("false")
-    rtl.fireEvent.click(bar.getByRole("button", { name: "Feedback" }))
+    rtl.fireEvent.click(bar.getByRole("button", { name: "Annotate" }))
     expect(feedback()).toBe("true")
     expect(view.getByTestId("design-play-toggle").getAttribute("aria-pressed")).toBe("false")
     view.unmount()

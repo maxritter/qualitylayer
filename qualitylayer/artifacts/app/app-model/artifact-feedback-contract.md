@@ -4,11 +4,11 @@ Max approved the Opus 5.5 high-effort design on 16 November 2026: “Alright, lo
 
 Clicking, dragging and selecting text on an artifact always use the artifact. Nothing the page shows decides whether a plain click is feedback.
 
-- **Feedback** toolbar button (message-square-plus icon, `aria-pressed`) sits before Export. It is labelled on wide headers, icon-only with its accessible name in compact headers, and never hidden.
+- **Annotate** toolbar button (message-square-plus icon, `aria-pressed`; called Feedback until 26 December 2026) sits before Edit and Export. It is labelled on wide headers, icon-only with its accessible name in compact headers, and never hidden.
 - **Armed, one shot:** the page is held, so no click, key, drag or context menu reaches it. The page shows a crosshair and an accent ring, and a hint pill reads "Click a spot or drag an area" with an Esc chip. One click marks a spot and an 8 px or longer drag marks an area. The quick field opens at the mark and the mode ends.
 - **Keyboard:** while armed, focus moves into the page; Tab moves between its controls; Enter or Space marks the focused element instead of pressing it.
-- **Words:** selecting text keeps normal selection and copy. A small Feedback chip appears by the selection; choosing it marks the passage.
-- **Cancel:** Esc, the pill's Esc chip or the button again leave the mode and return focus to Feedback. Esc or Cancel in the quick field drops the mark and returns focus.
+- **Words:** selecting text keeps normal selection and copy. A small Annotate chip appears by the selection; choosing it marks the passage.
+- **Cancel:** Esc, the pill's Esc chip or the button again leave the mode and return focus to Annotate. Esc or Cancel in the quick field drops the mark and returns focus.
 - **Touch and narrow:** while armed, a tap is a spot and a drag is an area. The page only stops scrolling while armed.
 - Option-click no longer marks.
 
@@ -38,5 +38,16 @@ Max approved Option A from the before/after artifact (`annotate-scroll-and-edit`
 Max chose option B on each row of `docs/artifacts/decisions-15-5-2/index.html`. They replace the tray, Pin / Multi, inline pin editing and the Planner context tab above.
 
 - **Pick the agent in the bar (row 5):** with no agent working on a Library artifact, the quick field shows the App's one-row agent picker (agent · model · effort) in place of the agent's name; Send starts that agent with the words, places and files in one step (the agent panel's own Start and send request, run at once). The choice is shared with the panel's start card. Not started, the words wait in the panel with its reason. With an agent working, the field sends to it as before.
-- **Point-and-ask bar in the Plan's preview dialog (row 6):** Annotate in `ArtifactPreviewDialog` chooses places as Feedback does on an artifact page, and the same quick field opens at them inside the dialog. The words go to the task's planner session; with no session open, they are kept as the screen's feedback, which wakes the planner. Drawn in `artifact-design-annotations.html`. Plan wireframes get no pointing (option C was not chosen).
+- **Point-and-ask bar in the Plan's preview dialog (row 6):** Annotate in `ArtifactPreviewDialog` chooses places as Annotate does on an artifact page, and the same quick field opens at them inside the dialog. The words go to the task's planner session; with no session open, they are kept as the screen's feedback, which wakes the planner. Drawn in `artifact-design-annotations.html`. Plan wireframes get no pointing (option C was not chosen).
 - **Pointing precision (row 8):** after **+** the next click adds a place (a place already chosen adds nothing and + stays on); + shows `aria-pressed` and the hint reads "Click another place to add it"; parts inside open shadow roots can be chosen; a chosen place is measured again when the page reflows, so its outline and pins follow it. Several places carry their number above the top-left corner bracket.
+
+## Approved Edit on an artifact (26 December 2026)
+
+Max approved Edit with the share design (`docs/artifacts/share-and-open`): the same tools on a stop's page and on an artifact, by the same code. It replaces "the agent makes every edit" above for words, alignment and the space above a text; anything else stays a request to the agent.
+
+- **Edit** stands after Annotate with a pencil and turns the bar's right side into its own tools in place: Undo, Redo, align left, center, right, Space above, Variations, Source and history, the number of texts changed, Done. The artifact's name and page picker stay; the canvas does not move.
+- **Typing** happens in the page. Enter or a click elsewhere keeps the text, Escape puts it back. The page's own buttons and links rest meanwhile. Pasted text arrives as plain words.
+- **Untrusted page:** the frame can only name a text of the source by its number and give new words and the numbers of that text's own inner elements. Shape, length and order are checked in the App and again on the server, which escapes every word and never takes markup.
+- **Not offered** on an archived artifact, one whose pages are the project's own source, a read-only view, or a page the guard locks (`workflow/stop-page-contract.md`). Texts drawn by a page's script, preformatted text and labels inside SVG are not changed by hand.
+- **Space above** is a margin, or padding where a margin moves nothing (a text that begins its section).
+- **At a stop that takes a decision** the quick field asks when its words go: With your decision, or Ask now.

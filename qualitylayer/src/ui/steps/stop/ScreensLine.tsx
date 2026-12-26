@@ -62,8 +62,8 @@ export function ScreensLine({
   return (
     <StopLine
       icon={MonitorIcon}
-      words="Screens side by side"
-      title="Each screen as designed and as built"
+      words="Screens"
+      title="Screens side by side: each as designed and as built"
       testId="stop-screens"
       whenOpen
     >

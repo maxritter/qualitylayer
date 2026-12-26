@@ -12,6 +12,7 @@ import { json } from "./fetch-json.ts"
 import { demoMachineAnswer } from "./fetch-machines.ts"
 import { REPORT_RUN } from "./identity.ts"
 import { createDemoOutsideApproval } from "./outside-approval.ts"
+import { demoPageEdit } from "./page-edit.ts"
 import { DEMO_PAGES } from "./pages/index.ts"
 import { demoProductLibrary } from "./product-library.ts"
 import { refusalWords } from "./refusal.ts"
@@ -70,6 +71,21 @@ type DemoBoard = ReturnType<typeof createDemoBoard>
 
 const CANVAS = /\/artifacts\/[^/]+\/(canvas|canvas-picture|selection|product-context|plan-still)$/
 
+/** Edit on a page: one text at a time, kept in this tab. */
+async function editAnswer(
+  pages: DemoPages | undefined,
+  url: URL,
+  body: () => Promise<Record<string, unknown>>,
+): Promise<Response | null> {
+  if (pages === undefined) return null
+  try {
+    const done = await demoPageEdit(url.pathname, body, pages.artifactPage)
+    return done === null ? null : json({ ok: true, ...done })
+  } catch (reason) {
+    return json({ ok: false, error: { code: "bad_args", message: refusalWords(reason) } }, 400)
+  }
+}
+
 /** An artifact's canvas, its selection and its pictures; a Plan's kept still is not in the demo. */
 async function canvasAnswer(
   canvas: ReturnType<typeof demoCanvas>,
@@ -126,6 +142,7 @@ export function demoAnswers(
     return (
       (await canvasAnswer(canvas, url, body)) ??
       (await demoShareAnswer({ url, method, body }, options.pages)) ??
+      (await editAnswer(options.pages, url, body)) ??
       (method === "GET" ? await readAnswer(url, options.pages, options.product === true) : null) ??
       (product && PRODUCT.test(url.pathname)
         ? product(url.pathname, method, await body())

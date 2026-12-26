@@ -15,7 +15,7 @@ function holds(element: Element, { x, y }: { x: number; y: number }) {
 
 /**
  * The canvas an artifact's places sit in: the field stays inside it, off the App's header, and off the
- * States strip at its top and the Feedback hint at its bottom while they show.
+ * States strip at its top and the Annotate hint at its bottom while they show.
  */
 export function boundsOf(
   mark: Pick<QuickAskMark, "kind" | "at" | "avoid" | "surface">,
@@ -38,7 +38,7 @@ export function boundsOf(
   return { x: rect.left, y: top, width: rect.width, height: Math.max(0, bottom - top) }
 }
 
-/** The canvas's top and bottom off the States strip and the Feedback hint while they show. */
+/** The canvas's top and bottom off the States strip and the Annotate hint while they show. */
 function clearOfBars(canvas: Element, rect: DOMRect) {
   let top = rect.top
   let bottom = rect.bottom

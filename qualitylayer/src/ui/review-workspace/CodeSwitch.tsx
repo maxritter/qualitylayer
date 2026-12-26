@@ -1,4 +1,4 @@
-// `Progress | Code · 27 files` while agents work, `Result | Code · 61 files` at a stop: the same switch
+// `Progress | Code · 27` while agents work, `Result | Code · 61` at a stop, the word "files" in the tooltip: the same switch
 // on every stage and in the code's own header. It is there as soon as the task has changed a file, in
 // whatever stage that happened, and never before.
 
@@ -53,9 +53,17 @@ export function Switch({
         <Icon size={14} aria-hidden="true" />
         {word}
       </button>
-      <button type="button" aria-pressed={side === "code"} onClick={onCode}>
+      <button
+        type="button"
+        aria-pressed={side === "code"}
+        title={`The code: ${filesWord(files)} changed`}
+        onClick={onCode}
+      >
         <FileDiffIcon size={14} aria-hidden="true" />
-        Code · {filesWord(files)}
+        <span>
+          Code · {files}
+          <span className="sr-only">{files === 1 ? " file" : " files"}</span>
+        </span>
       </button>
     </fieldset>
   )

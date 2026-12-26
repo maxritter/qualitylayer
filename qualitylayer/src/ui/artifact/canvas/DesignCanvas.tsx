@@ -56,7 +56,7 @@ type Props = {
 }
 /** A click landed on a part the page draws itself: a way on, not a failure to reload from. */
 const PICK_ELEMENT =
-  "Choose the exact element in the inspector or use Feedback to ask for a change."
+  "Choose the exact element in the inspector or use Annotate to ask for a change."
 
 function allScreens(doc: CanvasDocument, layout: ArtifactLayout | null) {
   const result = doc.screens.slice()

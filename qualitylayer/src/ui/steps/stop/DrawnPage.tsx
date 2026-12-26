@@ -1,7 +1,8 @@
 // The page the agent drew for a stop, at its full length in the task's own scroller: no box and no
 // second scrollbar. Annotate or selected words open the quick field on the spot.
 
-import { type RefObject, useEffect, useMemo, useRef, useState } from "react"
+import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react"
+import type { ArtifactWhere } from "../../api.ts"
 import { FeedbackHint, SelectionChip } from "../../artifact/ArtifactFeedback.tsx"
 import {
   type ArtifactColumn,
@@ -14,9 +15,11 @@ import {
 } from "../../artifact/ArtifactPageFrame.tsx"
 import type { ArtifactHostValue } from "../../artifact/ArtifactPreview.tsx"
 import { useViewportRoom } from "../../artifact/artifact-preview-hooks.ts"
+import { type PageEditor, usePageEditor } from "../../artifact/edit/use-page-editor.ts"
 import { PREVIEW_SURFACE, previewDelivery } from "../../artifact/use-preview-ask.ts"
 import { LoadingState } from "../../kit/LoadingState.tsx"
 import { QuickAskHost } from "../../quick-ask/QuickAsk.tsx"
+import type { EditTold } from "./edit-told.ts"
 import { type PageJumps, pageJumps, readAt, scrollerOf } from "./page-jumps.ts"
 import { inAppLook, PAGE_BLEED, usePageLook } from "./page-look.ts"
 import { useBlankPage } from "./use-blank-page.ts"
@@ -32,6 +35,10 @@ const UNKNOWN_LENGTH = 640
 /** What the frame above the page can do with it: jump to a heading, switch Annotate. */
 export type DrawnPageHandle = PageJumps & {
   annotate: { on: boolean; toggle: () => void } | null
+  /** Edit on the page; null where the page is not the person's to change any more. */
+  editor: PageEditor | null
+  /** The person changed the page beside it (its source, a variation): shows it as it is now. */
+  refresh: () => void
   /** The version on the screen: what Copy and Export beside the title work on. */
   html: string | undefined
   layout: ArtifactLayout | null
@@ -55,6 +62,38 @@ function useSelectedWords(box: RefObject<HTMLDivElement | null>) {
     return () => scroller?.removeEventListener("scroll", clear)
   }, [selection, box])
   return state
+}
+
+/** What is typed on the page goes to its source; Annotate rests meanwhile. */
+function useStopEditor({
+  task,
+  file,
+  html,
+  edit,
+  ask,
+  adopt,
+}: {
+  task: string
+  file: string
+  html: string | undefined
+  /** Absent where nobody changes the page any more. */
+  edit: EditTold | undefined
+  ask: ReturnType<typeof usePageAsk>
+  adopt: (html: string, redraw: boolean) => void
+}): PageEditor | null {
+  const where = useMemo<ArtifactWhere>(() => ({ scope: "task", id: task }), [task])
+  const { tellRef, setArmed } = ask
+  const tell = useCallback((data: Record<string, unknown>) => tellRef.current?.(data), [tellRef])
+  const can = edit !== undefined && html !== undefined
+  const editor = usePageEditor({ where, file, html, can, tell, onPage: adopt, deliver: edit })
+  if (!can && !editor.on) return null
+  return {
+    ...editor,
+    start: () => {
+      setArmed(false)
+      editor.start()
+    },
+  }
 }
 
 /** While Annotate is on, how to choose a place; for selected words, the way to comment on them. */
@@ -87,6 +126,17 @@ function AskHere({
 const annotateOf = (ask: ReturnType<typeof usePageAsk>, shown: DrawnVersion | null) =>
   ask.canAsk && shown !== null ? { on: ask.armed, toggle: () => ask.setArmed(!ask.armed) } : null
 
+/** What the tools beside the title show of Edit, a fixed number of values. */
+const editorSays = (editor: PageEditor | null) => [
+  editor?.on,
+  editor?.view,
+  editor?.chosen,
+  editor?.canUndo,
+  editor?.canRedo,
+  editor?.changes,
+  editor?.finishing,
+]
+
 /** Before the page is there. */
 function Opening({ error, retry }: { error: string | null; retry: () => void }) {
   return (
@@ -108,6 +158,22 @@ function Opening({ error, retry }: { error: string | null; retry: () => void }) 
 const inApp = (column: ArtifactColumn | null) =>
   column && { ...column, left: Math.max(0, column.left - PAGE_BLEED) }
 
+const lengthOf = (layout: ArtifactLayout | null, { cache }: ArtifactHostValue, file: string) =>
+  layout?.height ?? cache?.shape(file)?.height ?? UNKNOWN_LENGTH
+
+/** The field a mark on the page opens. */
+function AskField({ ask, file }: { ask: ArtifactHostValue["ask"]; file: string }) {
+  if (!ask) return null
+  return (
+    <QuickAskHost
+      task={ask.task}
+      agentName={ask.agentName}
+      surface={PREVIEW_SURFACE}
+      deliver={previewDelivery(ask, () => file)}
+    />
+  )
+}
+
 type FrameProps = Parameters<typeof ArtifactPageFrame>[0]
 
 /** One version of the page. Only the one in front hears the person; another is laid out behind it. */
@@ -127,7 +193,7 @@ function VersionFrame({
     <div className="stop-frame" data-behind={!front || undefined} aria-hidden={!front || undefined}>
       <ArtifactPageFrame
         {...frame}
-        html={inAppLook(version.html, worn.first)}
+        html={inAppLook(version.drawn ?? version.html, worn.first)}
         look={worn.look}
         scale={1}
         full
@@ -178,10 +244,13 @@ function Versions({
 }
 
 export function DrawnPage({
+  task,
   host,
   file,
   title,
   signal,
+  aside,
+  edit,
   written,
   code,
   keep,
@@ -192,10 +261,15 @@ export function DrawnPage({
   onHandle,
   onSeen,
 }: {
+  task: string
   host: ArtifactHostValue
   file: string
   title: string
   signal: string
+  /** Its variations stand in its place. */
+  aside: boolean
+  /** The person may change the page here: how its agent hears of it. */
+  edit: EditTold | undefined
   /** The same content stands under this as a document, so a page that did not open says nothing here. */
   written: boolean
   /** The files the page names whose parts open the code. */
@@ -232,7 +306,15 @@ export function DrawnPage({
     title,
     html: html ?? "",
   })
-  writing.current = ask.armed || ask.places > 0
+  const editor = useStopEditor({
+    task,
+    file,
+    html: blank.retry === null ? html : undefined,
+    edit,
+    ask,
+    adopt: page.adopt,
+  })
+  writing.current = ask.armed || ask.places > 0 || editor?.on === true
   const [selection, setSelection] = useSelectedWords(box)
   const pins = useMemo(() => [...savedPins, ...ask.pins], [ask.pins, savedPins])
   const { layout, layouts, laidOut } = useVersionLayouts({
@@ -246,26 +328,45 @@ export function DrawnPage({
     },
   })
 
-  const failed = shown === null && page.error !== null ? page.retry : blank.retry
+  const unread = shown === null && page.error !== null
+  const failed = unread ? page.retry : blank.retry
   handleRef.current = {
     ...pageJumps(box, layout, (data) => ask.tellRef.current?.(data)),
     failed,
     annotate: annotateOf(ask, blank.retry === null ? shown : null),
+    editor,
+    refresh: () => {
+      host.load(file).then(
+        (now) => page.adopt(now, true),
+        () => undefined,
+      )
+    },
     html,
     layout,
     column: inApp(column),
     newer: newer === null ? null : showNewer,
   }
   // biome-ignore lint/correctness/useExhaustiveDependencies: these are what the handle offers
-  useEffect(onHandle, [ask.armed, ask.canAsk, layout, newer, column, failed, html])
+  useEffect(onHandle, [
+    ask.armed,
+    ask.canAsk,
+    layout,
+    newer,
+    column,
+    failed,
+    html,
+    ...editorSays(editor),
+  ])
 
-  const height = layout?.height ?? host.cache?.shape(file)?.height ?? UNKNOWN_LENGTH
+  const height = lengthOf(layout, host, file)
   const own = (version: DrawnVersion): Partial<FrameProps> => ({
     blank: written ? "none" : "card",
     onTrouble: (trouble) => blank.onTrouble(version, trouble),
     onAsk: ask.onMark,
     armed: ask.armed,
     tellRef: ask.tellRef,
+    edit: editor?.frame,
+    onEdit: editor?.onSaid,
     pins,
     places,
     onLocated,
@@ -273,9 +374,7 @@ export function DrawnPage({
     code: code.files,
     onCode: code.open,
     onSelection: setSelection,
-    onKey: (key) => {
-      if (key === "Escape" && writing.current) ask.handleEscape()
-    },
+    onKey: (key) => key === "Escape" && writing.current && ask.handleEscape(),
     ...(ask.onMark !== undefined ? { onMark: ask.onMark } : {}),
   })
   return (
@@ -284,8 +383,11 @@ export function DrawnPage({
       ref={box}
       data-testid="stop-page"
       data-armed={ask.armed || undefined}
+      hidden={aside}
     >
-      <AskHere ask={ask} selection={selection} clear={() => setSelection(null)} />
+      {editor?.on ? null : (
+        <AskHere ask={ask} selection={selection} clear={() => setSelection(null)} />
+      )}
       {shown === null && !(written && failed !== null) ? (
         <Opening error={page.error} retry={page.retry} />
       ) : null}
@@ -305,14 +407,7 @@ export function DrawnPage({
           own={own}
         />
       ) : null}
-      {host.ask ? (
-        <QuickAskHost
-          task={host.ask.task}
-          agentName={host.ask.agentName}
-          surface={PREVIEW_SURFACE}
-          deliver={previewDelivery(host.ask, () => file)}
-        />
-      ) : null}
+      <AskField ask={host.ask} file={file} />
     </div>
   )
 }

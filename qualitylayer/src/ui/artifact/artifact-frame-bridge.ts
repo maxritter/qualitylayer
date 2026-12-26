@@ -9,6 +9,7 @@ import type {
 } from "./ArtifactPageFrame.tsx"
 import { isCodePath, num, readLayout, within } from "./artifact-frame-layout.ts"
 import { readMarkOrSelection } from "./artifact-frame-mark.ts"
+import { type EditSaid, readEditSaid } from "./edit/frame-edit.ts"
 
 export type BridgeMessage =
   | { kind: "layout"; layout: ArtifactLayout }
@@ -23,6 +24,7 @@ export type BridgeMessage =
   | { kind: "code"; path: string }
   | { kind: "located"; places: LocatedPlace[] }
   | { kind: "column"; column: ArtifactColumn }
+  | { kind: "edit"; said: EditSaid }
 
 const inBounds = (value: number | null, max: number): value is number =>
   value !== null && value >= 0 && value <= max
@@ -77,15 +79,14 @@ function readPlace(raw: unknown): LocatedPlace[] {
 
 function readSnapshotItem(raw: unknown): ArtifactSnapshotItem[] {
   const r = (raw ?? {}) as Record<string, unknown>
-  const x = num(r.x)
-  const y = num(r.y)
-  const width = num(r.width)
-  const height = num(r.height)
   if (typeof r.key !== "string" || r.key === "" || typeof r.text !== "string") return []
-  if (x === null || y === null || width === null || height === null) return []
+  const box = [r.x, r.y, r.width, r.height].map(num).filter((side) => side !== null)
+  const [x, y, width, height] = box
+  if (x === undefined || y === undefined || width === undefined || height === undefined) return []
   // A part a hidden state holds comes with no box (0 × 0): it is matched, never marked.
   const hidden = width === 0 && height === 0
-  if (!hidden && (width <= 0 || height <= 0 || width > 8_000 || height > 200_000)) return []
+  const sound = Math.min(width, height) > 0 && width <= 8_000 && height <= 200_000
+  if (!hidden && !sound) return []
   return [
     {
       key: r.key.slice(0, 300),
@@ -129,6 +130,11 @@ function readColumn(d: Record<string, unknown>): BridgeMessage | null {
   return { kind: "column", column: { left, width } }
 }
 
+function readEdit(d: Record<string, unknown>): BridgeMessage | null {
+  const said = readEditSaid(d)
+  return said === null ? null : { kind: "edit", said }
+}
+
 const BRIDGE_READERS: Record<string, (d: Record<string, unknown>) => BridgeMessage | null> = {
   "runtime-error": readRuntimeError,
   page: readPageLink,
@@ -144,6 +150,9 @@ const BRIDGE_READERS: Record<string, (d: Record<string, unknown>) => BridgeMessa
       ? { kind: "located", places: d.places.slice(0, 200).flatMap(readPlace) }
       : null,
   column: readColumn,
+  "edit-chosen": readEdit,
+  "edit-text": readEdit,
+  "edit-kept": readEdit,
   key: (d) =>
     typeof d.key === "string" && d.key.length <= 12 ? { kind: "key", key: d.key } : null,
 }

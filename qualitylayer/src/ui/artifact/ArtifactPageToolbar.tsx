@@ -8,6 +8,7 @@ import {
   Minimize2Icon,
   PanelRightCloseIcon,
   PanelRightOpenIcon,
+  PencilIcon,
 } from "lucide-react"
 import type { ReactNode, RefObject } from "react"
 import { createPortal } from "react-dom"
@@ -27,6 +28,8 @@ import { Hint } from "../sidebar/Hint.tsx"
 import { FeedbackButton } from "./ArtifactFeedback.tsx"
 import type { ArtifactManager } from "./ArtifactManage.tsx"
 import { ArtifactViewControls } from "./ArtifactPageViewControls.tsx"
+import { EditTools } from "./edit/EditTools.tsx"
+import type { PageEditor } from "./edit/use-page-editor.ts"
 import { PagePicker } from "./PagePicker.tsx"
 import { type ArtifactViews, ViewSwitch } from "./ViewSwitch.tsx"
 
@@ -233,61 +236,26 @@ function MoreTools({ children }: { children: ReactNode }) {
   )
 }
 
-export function ArtifactPageToolbar({
-  toolbar,
-  toolbarHost,
-  inHeader = false,
-  fullScreen,
-  compact,
-  narrow,
-  header,
-  menu,
-  back,
-  title,
-  updated,
-  paged,
-  pages,
-  current,
-  entryPage,
-  pageMarks,
-  relation,
-  onSwitchPage,
-  fold,
-  zoom,
-  scale,
-  theme,
-  viewport,
-  onStep,
-  onResetZoom,
-  onTheme,
-  onViewport,
-  rail,
-  agent,
-  share,
-  canMark,
-  feedbackButton,
-  armed,
-  onToggleFeedback,
-  manager,
-  artifact,
-  pageHtml,
-  shownFile,
-  views,
-  exportWidth,
-  exportSection,
-  exportState,
-  loadPage,
-  actions,
-  moreItems,
-  pageManager,
-  hasCollection,
-  status,
-  onToggleManage,
-  onOpenOverview,
-  onOpenBrowser,
-  onLeaveFullScreen,
-  notice,
-}: {
+function EditButton({ labelled, onStart }: { labelled: boolean; onStart: () => void }) {
+  return (
+    <button
+      type="button"
+      className="dg-t dg-fb"
+      aria-label="Edit"
+      title="Change the words on the page yourself"
+      data-testid="artifact-edit"
+      onClick={onStart}
+    >
+      <PencilIcon aria-hidden="true" />
+      {labelled ? <span className="dg-fb-label">Edit</span> : null}
+    </button>
+  )
+}
+
+/** The folds so far, as Edit's tools read them (edit-tools.css): `1 2 3`. */
+const foldNames = (fold: number) => Array.from({ length: fold }, (_, at) => at + 1).join(" ")
+
+type Props = {
   toolbar: RefObject<HTMLDivElement | null>
   toolbarHost?: HTMLElement | null
   /** Inside a task's header: no line of its own, and the header has the way back. */
@@ -323,6 +291,11 @@ export function ArtifactPageToolbar({
   feedbackButton: RefObject<HTMLButtonElement | null>
   armed: boolean
   onToggleFeedback: () => void
+  /** Edit on the page; null where nobody changes it here. */
+  editor: PageEditor | null
+  /** How many variations the page has. */
+  variations: number
+  onStartEdit: () => void
   manager?: ArtifactManager
   artifact: Artifact | null
   pageHtml: string | null
@@ -343,110 +316,146 @@ export function ArtifactPageToolbar({
   onOpenBrowser: () => void
   onLeaveFullScreen: () => void
   notice?: ReactNode
-}) {
-  const joined = inHeader && !fullScreen
-  const inCanvas = views?.value === "variations"
-  const toolItems = (
-    <ArtifactToolMenuItems
-      moreItems={moreItems}
-      hasMutate={Boolean(pageManager?.api.artifactMutate)}
-      hasCollection={hasCollection}
-      updated={updated}
-      status={status}
-      onToggleManage={onToggleManage}
-      onOpenOverview={onOpenOverview}
-      onOpenBrowser={onOpenBrowser}
-    />
-  )
+}
 
+/** What stands to the right of the artifact's name while it is read: its views, marks and exports. */
+function ReadingTools(props: Props & { children: ReactNode }) {
+  const { views, narrow, fold, agent, share, actions, header, fullScreen, children } = props
   return (
-    <ToolbarHost target={fullScreen ? null : toolbarHost}>
+    <>
+      {views ? <ViewSwitch {...views} narrow={narrow || fold >= 6} /> : null}
+      {views?.value === "variations" ? null : (
+        <ArtifactViewControls
+          fold={fold}
+          zoom={props.zoom}
+          scale={props.scale}
+          theme={props.theme}
+          viewport={props.viewport}
+          onStep={props.onStep}
+          onResetZoom={props.onResetZoom}
+          onTheme={props.onTheme}
+          onViewport={props.onViewport}
+        />
+      )}
+      <span className="dg-vs" aria-hidden="true" />
+      {agent}
+      {share ? <span className="dg-share-slot">{share}</span> : null}
+      <MarkTools {...props} />
+      {actions && header !== undefined && !fullScreen ? (
+        actions(children)
+      ) : (
+        <MoreTools>{children}</MoreTools>
+      )}
+    </>
+  )
+}
+
+function MarkTools(props: Props) {
+  const { narrow, fold, artifact, exportWidth, editor } = props
+  const labelled = !narrow && fold < 5
+  return (
+    <span className="dg-mark-tools">
+      {props.canMark ? (
+        <FeedbackButton
+          ref={props.feedbackButton}
+          armed={props.armed}
+          labelled={labelled}
+          onToggle={props.onToggleFeedback}
+        />
+      ) : null}
+      {editor ? <EditButton labelled={labelled} onStart={props.onStartEdit} /> : null}
+      <ArtifactExport
+        api={props.manager?.api}
+        artifact={artifact && exportWidth ? { ...artifact, width: exportWidth } : artifact}
+        title={props.title}
+        html={props.pageHtml}
+        pages={[...props.pages]}
+        currentFile={props.shownFile}
+        section={props.exportSection}
+        state={props.exportState}
+        loadPage={props.loadPage}
+      />
+    </span>
+  )
+}
+
+function LeaveFullScreen({ onLeave }: { onLeave: () => void }) {
+  return (
+    <Hint label="Leave full screen · Esc">
+      <button type="button" className="dg-t" aria-label="Leave full screen" onClick={onLeave}>
+        <Minimize2Icon aria-hidden="true" />
+      </button>
+    </Hint>
+  )
+}
+
+/** The tools in their one place: reading's, or Edit's while the page is being changed. */
+function BarTools(props: Props) {
+  const { editor, pageManager, onToggleManage } = props
+  const hasMutate = Boolean(pageManager?.api.artifactMutate)
+  if (editor?.on)
+    return (
+      <EditTools
+        editor={editor}
+        variations={props.variations}
+        onSource={hasMutate ? onToggleManage : undefined}
+      />
+    )
+  return (
+    <ReadingTools {...props}>
+      <ArtifactToolMenuItems
+        moreItems={props.moreItems}
+        hasMutate={hasMutate}
+        hasCollection={props.hasCollection}
+        updated={props.updated}
+        status={props.status}
+        onToggleManage={onToggleManage}
+        onOpenOverview={props.onOpenOverview}
+        onOpenBrowser={props.onOpenBrowser}
+      />
+    </ReadingTools>
+  )
+}
+
+export function ArtifactPageToolbar(props: Props) {
+  const { inHeader = false, fullScreen, compact, narrow, header, menu, fold, rail } = props
+  const joined = inHeader && !fullScreen
+  return (
+    <ToolbarHost target={fullScreen ? null : props.toolbarHost}>
       <div
-        ref={toolbar}
+        ref={props.toolbar}
         className={cn(
           "dg-bar tools",
-          { unified: toolbarHost !== undefined && !inHeader, joined, compact, narrow },
+          { unified: props.toolbarHost !== undefined && !inHeader, joined, compact, narrow },
           { folded: fold >= 3, "folded-more": fold >= 4 },
         )}
         role="toolbar"
         aria-label="Artifact"
+        data-fold={props.editor?.on ? foldNames(fold) : undefined}
         data-testid={header !== undefined && !fullScreen ? "artifact-header" : undefined}
       >
         {!fullScreen && menu !== null ? (
           <TaskListToggle look="artifact" compact={menu.compact} onOpen={menu.onOpen} />
         ) : null}
-        <WayBack back={back} joined={joined} />
+        <WayBack back={props.back} joined={joined} />
         <ToolbarHeading
           header={header}
           fullScreen={fullScreen}
-          title={title}
-          updated={updated}
-          paged={paged}
-          pages={pages}
-          current={current}
-          entryPage={entryPage}
-          pageMarks={pageMarks}
-          relation={relation}
-          onSwitchPage={onSwitchPage}
+          title={props.title}
+          updated={props.updated}
+          paged={props.paged}
+          pages={props.pages}
+          current={props.current}
+          entryPage={props.entryPage}
+          pageMarks={props.pageMarks}
+          relation={props.relation}
+          onSwitchPage={props.onSwitchPage}
         />
-        {views ? <ViewSwitch {...views} narrow={narrow || fold >= 6} /> : null}
-        {inCanvas ? null : (
-          <ArtifactViewControls
-            fold={fold}
-            zoom={zoom}
-            scale={scale}
-            theme={theme}
-            viewport={viewport}
-            onStep={onStep}
-            onResetZoom={onResetZoom}
-            onTheme={onTheme}
-            onViewport={onViewport}
-          />
-        )}
-        <span className="dg-vs" aria-hidden="true" />
-        {agent}
-        {share ? <span className="dg-share-slot">{share}</span> : null}
-        <span className="dg-mark-tools">
-          {canMark ? (
-            <FeedbackButton
-              ref={feedbackButton}
-              armed={armed}
-              labelled={!narrow && fold < 5}
-              onToggle={onToggleFeedback}
-            />
-          ) : null}
-          <ArtifactExport
-            api={manager?.api}
-            artifact={artifact && exportWidth ? { ...artifact, width: exportWidth } : artifact}
-            title={title}
-            html={pageHtml}
-            pages={[...pages]}
-            currentFile={shownFile}
-            section={exportSection}
-            state={exportState}
-            loadPage={loadPage}
-          />
-        </span>
-        {actions && header !== undefined && !fullScreen ? (
-          actions(toolItems)
-        ) : (
-          <MoreTools>{toolItems}</MoreTools>
-        )}
-        {fullScreen ? (
-          <Hint label="Leave full screen · Esc">
-            <button
-              type="button"
-              className="dg-t"
-              aria-label="Leave full screen"
-              onClick={onLeaveFullScreen}
-            >
-              <Minimize2Icon aria-hidden="true" />
-            </button>
-          </Hint>
-        ) : null}
+        <BarTools {...props} />
+        {fullScreen ? <LeaveFullScreen onLeave={props.onLeaveFullScreen} /> : null}
         {!fullScreen && rail !== undefined ? <RailToggle rail={rail} /> : null}
       </div>
-      {notice}
+      {props.notice}
     </ToolbarHost>
   )
 }

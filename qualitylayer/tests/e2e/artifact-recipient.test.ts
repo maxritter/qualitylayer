@@ -91,7 +91,7 @@ test("the actual App keeps the standalone choice on sibling pages and the unsent
     if ((await draft.inputValue()) !== "Keep this draft when I return.")
       throw new Error("Outside handoff edits did not return")
     await page.getByRole("tab", { name: "Files", exact: true }).click()
-    await open("Feedback")
+    await open("Annotate")
     const content = page.frameLocator('iframe[data-testid="artifact-page-frame"]')
     // Wait for the sandbox to receive the arm message and focus its first control.
     // locator.press would focus the button itself before the bridge can own Enter.

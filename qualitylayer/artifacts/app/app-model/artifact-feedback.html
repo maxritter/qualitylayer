@@ -1,5 +1,5 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Feedback on an artifact</title>
-<meta name="ql:changed" content="Feedback selects elements with a path and several places, the quick field opens at the place, what changed shows with Undo, one States strip"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Feedback on an artifact: select elements precisely, ask at the place, see what the agent changed with Undo, and flip a page’s states on one strip"><meta name="ql:width" content="1440"><link rel="icon" href="data:,"><style>/* QualityLayer: neutral surfaces, Pilot blue for actions, amber for human review.
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Annotate an artifact</title>
+<meta name="ql:changed" content="Annotate selects elements with a path and several places, the quick field opens at the place, what changed shows with Undo, one States strip"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Annotate an artifact: select elements precisely, ask at the place, see what the agent changed with Undo, and flip a page’s states on one strip"><meta name="ql:width" content="1440"><link rel="icon" href="data:,"><style>/* QualityLayer: neutral surfaces, Pilot blue for actions, amber for human review.
    The system preference is the default; an explicit theme takes precedence. */
 :root,
 :root[data-theme="light"] {
@@ -505,10 +505,10 @@ details.fold[open] summary svg.i{transform:rotate(90deg)}
 
 <main class="wrap">
 <header class="top">
-  <h1>Feedback on an artifact</h1>
+  <h1>Annotate an artifact</h1>
   <span class="proto"><svg class="i" aria-hidden="true"><use href="#i-flask"/></svg>Prototype · nothing is sent</span>
 </header>
-<p class="lede">The person points at exactly the right thing, says what to change in one place, and sees at once what the agent changed. The agent still makes every edit. Normal clicks still use the artifact; Feedback, Export, the page picker and the rail stay.</p>
+<p class="lede">The person points at exactly the right thing, says what to change in one place, and sees at once what the agent changed. Normal clicks still use the artifact; Annotate, Edit, Export, the page picker and the rail stay.</p>
 <nav class="ways" aria-label="Sections">
   <a href="#select-ask"><span class="n">1</span><b>Select precisely</b> and <span class="n">2</span><b>ask at the place</b></a>
   <a href="#what-changed"><span class="n">3</span><b>What changed</b> with Undo</a>
@@ -518,7 +518,7 @@ details.fold[open] summary svg.i{transform:rotate(90deg)}
 <!-- 1 + 2: select precisely, ask at the place -->
 <section class="st" id="select-ask" data-screen-label="Select and ask">
   <div class="sh"><h2>Select an element, widen it from the path, say the change at the place</h2>
-    <p>Try it: Feedback is on. Click any part of the page, use the path to widen to the card, Shift-click to add a second place, type and press Enter. The pins stay while the agent works, then turn into the change marks below. Simulated; nothing is sent.</p></div>
+    <p>Try it: Annotate is on. Click any part of the page, use the path to widen to the card, Shift-click to add a second place, type and press Enter. The pins stay while the agent works, then turn into the change marks below. Simulated; nothing is sent.</p></div>
   <div class="app" id="app-after">
     <div class="main">
       <div class="bar" role="toolbar" aria-label="Artifact">
@@ -528,7 +528,7 @@ details.fold[open] summary svg.i{transform:rotate(90deg)}
         <span class="grp" role="group" aria-label="Theme"><button type="button" class="t" data-theme-set="light" aria-label="Light" aria-pressed="true"><svg class="i"><use href="#i-sun"/></svg></button><button type="button" class="t" data-theme-set="dark" aria-label="Dark" aria-pressed="false"><svg class="i"><use href="#i-moon"/></svg></button></span>
         <span class="grp device" aria-hidden="true"><span class="t" aria-pressed="true"><svg class="i"><use href="#i-monitor"/></svg></span><span class="t"><svg class="i"><use href="#i-phone"/></svg></span></span>
         <span class="vs" aria-hidden="true"></span>
-        <button type="button" class="q-btn sm muted fbb" id="fb" aria-pressed="true" aria-label="Feedback" title="Select an element or drag an area"><svg class="i" aria-hidden="true"><use href="#i-fb"/></svg><span class="lbl">Feedback</span></button>
+        <button type="button" class="q-btn sm muted fbb" id="fb" aria-pressed="true" aria-label="Annotate" title="Select an element or drag an area"><svg class="i" aria-hidden="true"><use href="#i-fb"/></svg><span class="lbl">Annotate</span></button>
         <span class="q-btn sm muted" aria-hidden="true"><svg class="i"><use href="#i-share"/></svg><span class="lbl">Export</span></span>
         <span class="t" aria-hidden="true"><svg class="i"><use href="#i-more"/></svg></span>
         <span class="t" aria-hidden="true" title="Rail"><svg class="i"><use href="#i-panel"/></svg></span>
@@ -579,7 +579,7 @@ details.fold[open] summary svg.i{transform:rotate(90deg)}
         <span class="grp" role="group" aria-label="Theme"><button type="button" class="t" data-theme-set="light" aria-label="Light" aria-pressed="true"><svg class="i"><use href="#i-sun"/></svg></button><button type="button" class="t" data-theme-set="dark" aria-label="Dark" aria-pressed="false"><svg class="i"><use href="#i-moon"/></svg></button></span>
         <span class="grp device" aria-hidden="true"><span class="t" aria-pressed="true"><svg class="i"><use href="#i-monitor"/></svg></span><span class="t"><svg class="i"><use href="#i-phone"/></svg></span></span>
         <span class="vs" aria-hidden="true"></span>
-        <span class="q-btn sm muted fbb" aria-hidden="true"><svg class="i"><use href="#i-fb"/></svg><span class="lbl">Feedback</span></span>
+        <span class="q-btn sm muted fbb" aria-hidden="true"><svg class="i"><use href="#i-fb"/></svg><span class="lbl">Annotate</span></span>
         <span class="q-btn sm muted" aria-hidden="true"><svg class="i"><use href="#i-share"/></svg><span class="lbl">Export</span></span>
         <span class="t" aria-hidden="true"><svg class="i"><use href="#i-more"/></svg></span>
         <span class="t" aria-hidden="true"><svg class="i"><use href="#i-panel"/></svg></span>
@@ -666,7 +666,7 @@ details.fold[open] summary svg.i{transform:rotate(90deg)}
 <details class="fold">
   <summary><svg class="i" aria-hidden="true"><use href="#i-right"/></svg>What this shows</summary>
   <div class="in2">
-    <p><b>Purpose.</b> How a person points at an artifact and says what to change: Feedback selects elements (Shift-click adds a place, the path widens one), the App's quick field opens at the place, the agent's revision shows what changed with Undo, and a page's states sit on one strip. The agent makes every edit; the viewer never edits.</p>
+    <p><b>Purpose.</b> How a person points at an artifact and says what to change: Annotate selects elements (Shift-click adds a place, the path widens one), the App's quick field opens at the place, the agent's revision shows what changed with Undo, and a page's states sit on one strip. Words can also be changed by hand with Edit (artifact-header.html); everything else is the agent's.</p>
     <p><b>In the App.</b> <code>ArtifactPage</code> and its bridge (<code>artifact-bridge.ts</code>) choose and outline the places; the quick field is QuickAsk (<code>ask-artifact</code>) on task and Library artifacts alike. With no agent running on a Library artifact, the field shows the App's one-row agent picker (agent · model · effort) where it names the agent, and Send starts that agent with the words in one step, and one line under the field says when that agent's own permission prompts are off; with one running it names that agent, as drawn. After <b>+</b> the button shows pressed and the hint says "Click another place to add it" until a new place comes; a place follows its element when the page reflows, and parts inside open shadow roots can be chosen. The Plan's artifact preview dialog uses the same places and field (<code>artifact-design-annotations.html</code>). Undo restores the page's previous saved revision through its history; older revisions stay in ⋯ › Source and history. Pages declare states with <code>data-ql-state</code>.</p>
     <p><b>Left out on purpose.</b> A direct-editing toolbar (align, spacing, Row/Stack, duplicate, component), proposal accept gates, voice and a ⌘K chord, a PRD generator in the viewer, a history scrubber, lock badges and a thumbnail filmstrip: each adds weight or puts the person in the editor's seat.</p>
     <p><b>Assumptions.</b> The App sidebar is left out to give the viewer its width. The checkout page, the agent's revision and its line are simulated. The App is used on desktop.</p>
@@ -731,7 +731,7 @@ board.addEventListener('click',e=>{if(!selecting)return;e.preventDefault();e.sto
 text.addEventListener('input',()=>{text.style.height='auto';text.style.height=Math.min(132,text.scrollHeight)+'px';placeBar();});
 text.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();}});
 $('#ab-send').addEventListener('click',send);
-// Esc: the first clears the selection (words in the field stay), the second turns Feedback off.
+// Esc: the first clears the selection (words in the field stay), the second turns Annotate off.
 document.addEventListener('keydown',e=>{if(e.key!=='Escape'||!selecting)return;e.preventDefault();if(places.length){places=[];update();$('#hint-txt').textContent='Click an element or drag an area';fb.focus();}else setSelecting(false);});
 function send(){
   if(!places.length)return;lastText=text.value.trim()||'Add a receipt e-mail switch above Pay';
@@ -752,7 +752,7 @@ function land(keep){
 $('#cchip-show').addEventListener('click',()=>{washes.forEach(w=>w.fade=false);draw();setTimeout(()=>{washes.forEach(w=>w.fade=true);draw();},2500);});
 $('#cchip-undo').addEventListener('click',()=>{undone=!undone;apply(!undone);washes.forEach(w=>w.fade=undone);draw();$('#cchip-n').textContent=undone?'Undone':(washes.length===1?'1 change':washes.length+' changes');$('#cchip-undo').innerHTML=icon(undone?'i-right':'i-undo')+(undone?'Redo':'Undo');});
 window.addEventListener('resize',draw);
-// Initial still: Feedback on, the Pay button selected, the bar open.
+// Initial still: Annotate on, the Pay button selected, the bar open.
 places=[$('#pay')];update();
 
 // ---- 3: static change marks ----

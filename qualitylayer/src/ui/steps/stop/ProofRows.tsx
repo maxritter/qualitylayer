@@ -2,7 +2,7 @@
 // under the drawn page and in the plain document: a script in a page can repaint what stands inside its
 // frame, never these. One opens what proves it.
 
-import { ChevronRightIcon } from "lucide-react"
+import { ChevronRightIcon, LockIcon } from "lucide-react"
 import type { ReactElement } from "react"
 import type { ProofRow } from "../../../core/stop/types.ts"
 import { InlineMarkdown } from "../../reader/DocReader.tsx"
@@ -57,10 +57,13 @@ export function ProofRows({
 /** The rows with their heading; `column` sets them in the drawn page's own column. */
 export function ProofSection({
   rows,
+  locked = false,
   onOpen,
   column = null,
 }: {
   rows: readonly ProofRow[]
+  /** The page around them is being edited: they say why they stay as they are. */
+  locked?: boolean
   onOpen: (point: number) => void
   column?: { left: number; width: number } | null
 }): ReactElement | null {
@@ -73,7 +76,15 @@ export function ProofSection({
       data-testid="stop-proof"
       style={column === null ? undefined : { marginLeft: column.left, maxWidth: column.width }}
     >
-      <h2 id={PROOF_ID}>{heading}</h2>
+      <h2 id={PROOF_ID}>
+        {heading}
+        {locked ? (
+          <span className="stop-proof-lock" data-testid="proof-lock">
+            <LockIcon aria-hidden="true" />
+            From the records
+          </span>
+        ) : null}
+      </h2>
       <ProofRows rows={rows} onOpen={onOpen} />
     </section>
   )

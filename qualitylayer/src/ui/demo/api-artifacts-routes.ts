@@ -8,6 +8,7 @@ import { demoArtifactSource } from "./artifact-source.ts"
 import type { DemoArtifacts } from "./artifacts.ts"
 import { PRODUCT_TALL_PAGE, PRODUCT_TASK, PRODUCT_WIREFRAME } from "./fixtures.ts"
 import { FLAGSHIP_ARTIFACTS, planLimits } from "./flagship.ts"
+import { editedDemoPage } from "./page-edit.ts"
 import { switchPanel } from "./queue-console.ts"
 import { demoKeptPage, demoStopHtml } from "./stop-pages.ts"
 import { tellsBilling } from "./story-place.ts"
@@ -99,6 +100,7 @@ export function buildArtifactRoutes(deps: DemoArtifactDeps) {
     taskArtifacts: (id: string) => readTaskArtifacts(deps, id),
     projectArtifacts: async () => ({ artifacts: [], comments: structuredClone(lastingNotes) }),
     artifactPage: async (where: { scope: "project" | "task"; id: string }, file: string) =>
+      editedDemoPage(where, file) ??
       artifactsDemo.page(file) ??
       (where.scope === "task" ? await readArtifactHtml(deps, where.id, file) : "<p></p>"),
     artifactRevision: async (where: { scope: "project" | "task"; id: string }, file: string) =>

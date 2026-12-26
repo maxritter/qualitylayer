@@ -1,12 +1,12 @@
 // Pointing at a stop's page: Annotate chooses an element or an area, selected words offer the same
 // field. While the Plan is agreed, and once a stop is over, the words go straight to the task's agent
 // (Max, 10 November: saving Plan feedback wakes the planner). At every other stop they are kept as a
-// comment and go back together with the decision.
+// comment and go back together with the decision, unless the person asks now.
 
 import { useMemo } from "react"
 import type { ArtifactMark } from "../../artifact/ArtifactPageFrame.tsx"
 import { type PreviewAsk, usePreviewAsk } from "../../artifact/use-preview-ask.ts"
-import type { QuickAskResult } from "../../quick-ask/deliver.ts"
+import { type QuickAskResult, sendQuickAsk } from "../../quick-ask/deliver.ts"
 import { anchorOf } from "./page-comments.ts"
 
 export type KeepComment = (text: string, mark: ArtifactMark) => Promise<void>
@@ -48,7 +48,12 @@ export function usePageAsk({
         ? ask
         : {
             ...ask,
-            mark: (at, name, mark) => ({ ...ask.mark(at, name, mark), keep: kept(keep, mark) }),
+            mark: (at, name, mark) => ({
+              ...ask.mark(at, name, mark),
+              keep: kept(keep, mark),
+              // Only into the open session: a stored note would wait for the decision after all.
+              now: (draft) => sendQuickAsk(ask.task, draft, { wait: 1500 }),
+            }),
           },
     [ask, keep],
   )

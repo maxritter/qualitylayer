@@ -27,15 +27,15 @@ import type { StageFrameProps } from "./StageFrame.tsx"
 import { StageRounds } from "./StageRounds.tsx"
 import type { StageView } from "./stage-view.ts"
 import { DocumentRevisions } from "./stop/DocumentRevisions.tsx"
-import { decidedRows } from "./stop/decided-rows.ts"
+import { type DecidedRow, decidedRows } from "./stop/decided-rows.ts"
 import { callsLeftOf } from "./stop/plan-approval.ts"
 import { ReviewActions } from "./stop/ReviewActions.tsx"
 import { StopAbove } from "./stop/StopAbove.tsx"
 import { StopComponents } from "./stop/StopDocument.tsx"
 import { DecidedLine, StopLines } from "./stop/StopLines.tsx"
 import { StopPage } from "./stop/StopPage.tsx"
-import { type ShownPage, StopTools } from "./stop/StopTools.tsx"
-import { stopMeta } from "./stop/stop-meta.ts"
+import { type DrawTools, type ShownPage, StopTools } from "./stop/StopTools.tsx"
+import { lineUnderTitle } from "./stop/stop-meta.ts"
 import { useStageText } from "./stop/use-stage-text.ts"
 
 export type StagePageProps = {
@@ -98,10 +98,69 @@ function draftsOf(view: StageView) {
     : null
 }
 
+const readsFile = ({ surface }: StageView) => surface === "plan" || surface === "verify"
+
+/** What this stage wrote for the person: its step's file, or its own words. */
+function markdownOf(
+  { view, document }: Pick<StagePageProps, "view" | "document">,
+  text: string | null,
+  preparing: boolean,
+): string {
+  if (!readsFile(view)) return text ?? ""
+  return preparing ? "" : (document?.markdown ?? "")
+}
+
+function RoundsAndReview({
+  props: { task, view, api, reload, onSelectAttempt },
+  idle,
+}: {
+  props: StagePageProps
+  idle: boolean
+}) {
+  const record = task.reviewOnly?.record ?? null
+  return (
+    <>
+      <StageRounds
+        attempts={view.attempts}
+        shown={view.attempt?.attemptId}
+        idle={idle}
+        onSelect={(id) => onSelectAttempt?.(id)}
+      />
+      {view.surface === "review" && record !== null ? (
+        <ReviewActions
+          key={`${record.head}:${record.took}`}
+          record={record}
+          task={task}
+          api={api}
+          reload={reload}
+        />
+      ) : null}
+    </>
+  )
+}
+
+/** What the person answered so far stays readable, and theirs to change, before a page is drawn. */
+function DecidedSoFar({
+  task,
+  live,
+  rows,
+}: Pick<StagePageProps, "task" | "live"> & { rows: DecidedRow[] }) {
+  const [opened, setOpened] = useState<string | null>(null)
+  return (
+    <StopLines open={opened} show={setOpened}>
+      <DecidedLine
+        rows={rows}
+        taskId={task.id}
+        who={agentInfo(task.session?.agent).name}
+        live={live}
+      />
+    </StopLines>
+  )
+}
+
 export function StagePage(props: StagePageProps): ReactElement {
   const { task, view, document, sections, answers, host, live, api, reload } = props
   const root = useRef<HTMLDivElement | null>(null)
-  const [opened, setOpened] = useState<string | null>(null)
   const idle = nobodyWorks(task, useOptionalRuns()?.runs ?? [])
   const text = useStageText(task, view, api)
   const closed = task.archived || task.stage === "shipped" || task.stage === "abandoned"
@@ -110,29 +169,25 @@ export function StagePage(props: StagePageProps): ReactElement {
     answers,
     live !== undefined && !closed && !approvesOutside(task),
   )
-  const fromFile = view.surface === "plan" || view.surface === "verify"
   useSelectionMark(root, closed || view.body !== "list" ? undefined : live)
   const preparing = view.surface === "plan" ? planPreparation(task, document) : undefined
-  const markdown = fromFile
-    ? preparing === undefined
-      ? (document?.markdown ?? "")
-      : ""
-    : (text ?? "")
-  const record = task.reviewOnly?.record ?? null
-  const tools = (shown: ShownPage | null) => (
+  const markdown = markdownOf(props, text, preparing !== undefined)
+  const tools = (shown: ShownPage | null, draw: DrawTools) => (
     <StopTools
       shown={shown}
       task={task}
       view={view}
       title={titleOf(view)}
       markdown={markdown}
-      document={fromFile ? document : null}
+      document={readsFile(view) ? document : null}
       sections={sections}
       host={host}
       live={live}
       api={api}
+      draw={draw}
     />
   )
+  const memory = <StageMemoryPill task={task} stageId={view.key} api={api} />
   const name = titleOf(view)
   const frame: Omit<StageFrameProps, "children" | "title"> & { title: string } = {
     icon: iconOf(view),
@@ -141,26 +196,7 @@ export function StagePage(props: StagePageProps): ReactElement {
     step: view.step,
     rootRef: root,
     switcher: <CodeSwitch taskId={task.id} word={sideOf(view)} />,
-    actions: (
-      <>
-        <StageRounds
-          attempts={view.attempts}
-          shown={view.attempt?.attemptId}
-          idle={idle}
-          onSelect={(id) => props.onSelectAttempt?.(id)}
-        />
-        <StageMemoryPill task={task} stageId={view.key} api={api} />
-        {view.surface === "review" && record !== null ? (
-          <ReviewActions
-            key={`${record.head}:${record.took}`}
-            record={record}
-            task={task}
-            api={api}
-            reload={reload}
-          />
-        ) : null}
-      </>
-    ),
+    actions: <RoundsAndReview props={props} idle={idle} />,
   }
 
   if (view.body === "list")
@@ -176,20 +212,18 @@ export function StagePage(props: StagePageProps): ReactElement {
           actions: (
             <>
               {frame.actions}
-              {tools(null)}
+              {memory}
+              {tools(null, ({ copy, share }) => (
+                <>
+                  {copy}
+                  {share}
+                </>
+              ))}
             </>
           ),
-          // What the person answered so far stays readable, and theirs to change, before a page is drawn.
           lines:
             view.surface === "plan" ? (
-              <StopLines open={opened} show={setOpened}>
-                <DecidedLine
-                  rows={decided}
-                  taskId={task.id}
-                  who={agentInfo(task.session?.agent).name}
-                  live={live}
-                />
-              </StopLines>
+              <DecidedSoFar task={task} live={live} rows={decided} />
             ) : null,
           banner: preparing?.request ? (
             <OriginalRequest key={task.id} request={preparing.request} />
@@ -205,7 +239,7 @@ export function StagePage(props: StagePageProps): ReactElement {
       view={view}
       frame={{
         ...frame,
-        meta: stopMeta(task, view, { callsLeft: callsLeftOf(task, answers), idle }),
+        meta: lineUnderTitle(task, view, { callsLeft: callsLeftOf(task, answers), idle }),
       }}
       host={host}
       markdown={drafts === null ? markdown : ""}
@@ -216,6 +250,7 @@ export function StagePage(props: StagePageProps): ReactElement {
       live={live}
       api={api}
       reload={reload}
+      memory={memory}
       tools={tools}
       above={<StopAbove task={task} view={view} api={api} reload={reload} />}
       revisions={

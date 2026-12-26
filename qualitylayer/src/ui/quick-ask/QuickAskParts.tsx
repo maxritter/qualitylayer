@@ -23,6 +23,8 @@ export type Failed = {
   text: string
   files: readonly File[]
   reason: string
+  /** They were to go at once, not with the decision. */
+  now?: boolean
   canvas?: CanvasRequest
 }
 
@@ -101,7 +103,7 @@ function statusIcon(result: Landed | null) {
   return <CheckIcon size={14} aria-hidden="true" />
 }
 
-function statusLabel(result: Landed | null, agentName: string) {
+export function statusLabel(result: Landed | null, agentName: string) {
   if (result?.status === "kept") return "Comment added · goes back with your decision"
   if (result === null) return `Sending to ${agentName}…`
   if (result.status === "queued") return `Queued · ${agentName} reads it after this step`

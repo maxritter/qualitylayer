@@ -48,6 +48,8 @@ export type QuickAskMark = {
   surface?: string
   /** At a stop the words are kept as a comment that goes back with the decision, and not sent now. */
   keep?(draft: MessageDraft): Promise<QuickAskResult>
+  /** Beside `keep`: the person may send the words to the open session at once instead. */
+  now?(draft: MessageDraft): Promise<QuickAskResult>
   /** Another way to the agent than the open session's composer (a line of the code: stored, then sent). */
   send?(draft: MessageDraft): Promise<QuickAskResult>
   /** The words leave for the agent; then where they went: to the agent, into its panel, or nowhere. */

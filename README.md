@@ -154,7 +154,7 @@ Start with an issue, a request or an artifact you already have. The amber steps 
 
 ### 1 · Plan
 
-Your agent reads the code and asks what only you can decide. Then it draws one page: what changes, the screens before and after, how it works and how we prove it. Comment on any part, then approve. [Plan guide](https://qualitylayer.dev/docs/steps/plan)
+Your agent reads the code and asks what only you can decide. Then it draws one page: what changes, the screens before and after, how it works and how we prove it. Comment on any part or change the words yourself, then approve. [Plan guide](https://qualitylayer.dev/docs/steps/plan)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/site/public/product/plan-dark.webp">

@@ -10,6 +10,17 @@
   background: var(--background);
   font-size: 13px;
 }
+/* In a dialog of its own: the dialog has the title and the way out, the text the room. */
+.dm-panel[data-parts="text"] {
+  width: min(100%, 1080px);
+  height: 100%;
+  margin-inline: auto;
+  border-left: 0;
+}
+.dm-panel[data-parts="text"] label:has(> .dm-source) {
+  flex: 1;
+  min-height: 0;
+}
 .dm-head,
 .dm-tabs,
 .dm-actions {
@@ -49,6 +60,10 @@
   min-height: 320px;
   font-family: ui-monospace, monospace;
   font-size: 12px;
+}
+.dm-panel[data-parts="text"] .dm-source {
+  flex: 1;
+  min-height: 0;
 }
 .dm-panel p {
   margin: 0;

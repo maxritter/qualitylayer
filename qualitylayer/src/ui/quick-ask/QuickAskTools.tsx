@@ -16,6 +16,7 @@ export function FieldTools({
   failed,
   canSend,
   keeps,
+  asksWhen,
   onAdd,
   onSend,
 }: {
@@ -28,6 +29,8 @@ export function FieldTools({
   failed: Failed | null
   canSend: boolean
   keeps: boolean
+  /** The field asks when the words go: what it says there is not said twice. */
+  asksWhen: boolean
   onAdd: (files: readonly File[]) => void
   onSend: () => void
 }) {
@@ -56,7 +59,11 @@ export function FieldTools({
           <PaperclipIcon size={14} aria-hidden="true" />
         </button>
       )}
-      <Destination where={where} agentName={agentName} start={start} busy={busy} keeps={keeps} />
+      {keeps && asksWhen ? (
+        <span className="qa-dest" />
+      ) : (
+        <Destination where={where} agentName={agentName} start={start} busy={busy} keeps={keeps} />
+      )}
       <button
         type="button"
         className="q-btn primary sm qa-send"

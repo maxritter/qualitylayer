@@ -1,5 +1,5 @@
 // Deliberate feedback on an artifact (App Model artifact-feedback.html, approved 16 November 2026):
-// the Feedback button that arms one mark, the hint while it is armed, and the chip beside selected
+// the Annotate button that arms one mark, the hint while it is armed, and the chip beside selected
 // words. Plain clicks, drags and selections always use the artifact itself.
 
 import { MessageSquarePlusIcon, MousePointer2Icon } from "lucide-react"
@@ -24,18 +24,18 @@ export function FeedbackButton({
       type="button"
       className="dg-t dg-fb"
       aria-pressed={armed}
-      aria-label="Feedback"
+      aria-label="Annotate"
       title="Select an element or drag an area"
       data-testid="artifact-feedback"
       onClick={onToggle}
     >
       <MessageSquarePlusIcon aria-hidden="true" />
-      {labelled ? <span className="dg-fb-label">Feedback</span> : null}
+      {labelled ? <span className="dg-fb-label">Annotate</span> : null}
     </button>
   )
 }
 
-/** Shown over the canvas while Feedback is armed; once a place is chosen it says how to add one. */
+/** Shown over the canvas while Annotate is armed; once a place is chosen it says how to add one. */
 export function FeedbackHint({
   places = 0,
   adding = false,
@@ -61,7 +61,7 @@ export function FeedbackHint({
       <button
         type="button"
         className="dg-mark-esc"
-        aria-label={places > 0 ? "Clear the selection" : "Cancel feedback"}
+        aria-label={places > 0 ? "Clear the selection" : "Leave Annotate"}
         onClick={onCancel}
       >
         Esc
@@ -95,7 +95,7 @@ export function SelectionChip({
       onClick={() => onMark(selection)}
     >
       <MessageSquarePlusIcon aria-hidden="true" />
-      Feedback
+      Annotate
     </button>
   )
 }

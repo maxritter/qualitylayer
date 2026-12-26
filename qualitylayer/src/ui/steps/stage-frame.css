@@ -4,13 +4,14 @@
 @layer components {
   .stage-frame {
     --sp-measure: 100%;
+    padding-top: 10px;
   }
   .stage-frame > .sp-doc {
-    gap: 20px;
+    gap: 14px;
   }
   .stage-frame .bd-gist {
     gap: 4px;
-    padding-bottom: 10px;
+    padding-bottom: 6px;
     border-bottom: 1px solid var(--ql-line);
   }
 
@@ -37,6 +38,39 @@
   [data-testid="pull-request-page"] .stage-head > h1 {
     flex: 1 1 0;
   }
+  /* The rare tools stand among the others in the row: the same buttons go behind ⋯ in the sixth fold. */
+  .stage-rare,
+  .stage-rare-tools {
+    display: contents;
+  }
+  .stage-more {
+    display: none;
+  }
+  .stage-head > .bd-gist-actions {
+    reading-flow: flex-visual;
+  }
+  .bd-gist-actions .fs-mem-pill {
+    order: 1;
+  }
+  .bd-gist-actions [data-testid="stop-compare-open"] {
+    order: 2;
+  }
+  .bd-gist-actions [data-testid="stop-annotate"] {
+    order: 3;
+  }
+  .bd-gist-actions [data-testid="stop-edit"] {
+    order: 4;
+  }
+  .bd-gist-actions [data-testid="copy-menu"] {
+    order: 5;
+  }
+  .bd-gist-actions :is([data-testid="export-trigger"], [data-testid="share-trigger"]) {
+    order: 6;
+  }
+  .bd-gist-actions [data-testid="outline-button"] {
+    order: 7;
+  }
+
   /* Each fold keeps what the ones before it gave up (StageFrame: `1 2 3`). */
   .stage-head[data-fold~="1"] .fs-mem-words {
     display: none;
@@ -45,7 +79,8 @@
     content: attr(data-count);
   }
   /* A tool without its word keeps it for a screen reader, and in its tooltip. */
-  .stage-head[data-fold~="2"] .stop-word,
+  .stage-head[data-fold~="2"] :where(.stage-rare) .stop-word,
+  .stage-head[data-fold~="3"] .stop-word,
   .stage-head[data-fold~="4"] .stop-word-last {
     position: absolute;
     width: 1px;
@@ -54,28 +89,75 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  .stage-head[data-fold~="2"] :is([data-testid="copy-menu"], [data-testid="export-trigger"]) {
+  .stage-head[data-fold~="2"] [data-testid="copy-menu"],
+  .stage-head[data-fold~="4"] :is([data-testid="export-trigger"], [data-testid="share-trigger"]) {
     gap: 0;
     font-size: 0;
   }
-  .stage-head[data-fold~="2"] [data-testid="copy-menu"] > svg:last-child,
-  .stage-head[data-fold~="3"] .code-switch svg {
+  .stage-head[data-fold~="2"] [data-testid="copy-menu"] > svg:last-child {
     display: none;
   }
-  .stage-head[data-fold~="3"] {
+  .stage-head[data-fold~="5"] {
     column-gap: 10px;
   }
-  .stage-head[data-fold~="3"] > .bd-gist-actions {
+  .stage-head[data-fold~="5"] > .bd-gist-actions {
     gap: 4px;
   }
-  .stage-head[data-fold~="3"] > .bd-gist-actions > button {
+  .stage-head[data-fold~="5"] > .bd-gist-actions > button,
+  .stage-head[data-fold~="5"] :is(.stage-rare-tools, .edit-tools) > button {
     padding-inline: 7px;
   }
-  .stage-head[data-fold~="3"] .code-switch button {
+  .stage-head[data-fold~="5"] .code-switch button {
     padding-inline: 8px;
   }
-  .stage-head[data-fold~="5"],
-  .stage-head[data-fold~="5"] > .bd-gist-actions {
+  .stage-head[data-fold~="6"] .stage-rare:has(.stage-rare-tools > *) {
+    position: relative;
+    display: inline-flex;
+    order: 5;
+  }
+  .stage-head[data-fold~="6"] .stage-rare:has(.stage-rare-tools > *) > .stage-more {
+    display: inline-flex;
+  }
+  .stage-head[data-fold~="6"] .stage-rare-tools {
+    display: none;
+  }
+  .stage-head[data-fold~="6"] .stage-rare[data-open] .stage-rare-tools {
+    position: absolute;
+    z-index: 30;
+    top: calc(100% + 6px);
+    right: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    min-width: 168px;
+    padding: 6px;
+    border: 1px solid var(--ql-border);
+    border-radius: 10px;
+    background: var(--ql-surface);
+    box-shadow: var(--ql-shadow-pop, 0 8px 24px rgb(0 0 0 / 16%));
+  }
+  /* In the menu there is room for the words again. */
+  .stage-head[data-fold~="6"] .stage-rare-tools > button {
+    justify-content: flex-start;
+    gap: 8px;
+    padding-inline: 10px;
+    font-size: 13px;
+  }
+  .stage-head[data-fold~="6"] .stage-rare-tools .fs-mem-words {
+    display: inline;
+  }
+  .stage-head[data-fold~="6"] .stage-rare-tools .fs-mem-pill::after {
+    content: none;
+  }
+  .stage-head[data-fold~="6"] .stage-rare-tools .stop-word {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+  .stage-head[data-fold~="7"],
+  .stage-head[data-fold~="7"] > .bd-gist-actions {
     flex-wrap: wrap;
     max-width: 100%;
   }
@@ -104,6 +186,31 @@
   .stage-line > .bd-facts li {
     padding: 2px 10px;
     font-size: 12.5px;
+  }
+  /* Where the work is: beside the facts, never one of them. */
+  .stage-branch {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    max-width: 260px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: var(--ql-surface-2);
+    color: var(--ql-text-muted);
+    font-size: 12.5px;
+    line-height: 1.4;
+  }
+  .stage-branch > svg {
+    flex: none;
+    width: 13px;
+    height: 13px;
+    color: var(--ql-text-dim);
+  }
+  .stage-branch > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   /* The header's own line ends it: the first part under it needs no second one. */

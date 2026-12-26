@@ -1,7 +1,7 @@
-// Copy and Export at the end of a stage's title row, for whatever the person reads there: the drawn
+// Copy and Share at the end of a stage's title row, for whatever the person reads there: the drawn
 // page (its words for Jira or Confluence, the page itself as HTML, PDF or picture), else the document.
 
-import { useEffect, useMemo, useState } from "react"
+import { type ReactNode, useEffect, useMemo, useState } from "react"
 import type { Artifact } from "../../../core/artifact/format.ts"
 import type { ProofRow, StopView } from "../../../core/stop/types.ts"
 import type { Api, DocSections, TaskDetail } from "../../api.ts"
@@ -117,6 +117,10 @@ function usePageText(shown: string | undefined, stop: Proven) {
   return shown === undefined ? null : read
 }
 
+/** The two apart, because other tools stand between them in the row; a document's come as one. */
+export type StopToolParts = { copy: ReactNode; share: ReactNode }
+export type DrawTools = (parts: StopToolParts) => ReactNode
+
 function PageTools({
   title,
   page,
@@ -124,6 +128,7 @@ function PageTools({
   host,
   live,
   api,
+  draw,
 }: {
   title: string
   page: ShownPage
@@ -131,19 +136,21 @@ function PageTools({
   host: ArtifactHostValue
   live: StepLive
   api: Api | undefined
+  draw: DrawTools
 }) {
   const read = usePageText(page.html, stop)
   const artifact: Artifact | null = host.artifacts.find((each) => each.file === page.file) ?? null
-  return (
-    <>
-      {read !== null && read.words !== "" ? (
+  return draw({
+    copy:
+      read !== null && read.words !== "" ? (
         <TextCopy
           body={read.words}
           live={live}
           path={page.file}
           page={{ title, html: read.html, width: artifact?.width ?? 1280 }}
         />
-      ) : null}
+      ) : null,
+    share: (
       <ArtifactExport
         api={api}
         artifact={artifact}
@@ -152,8 +159,8 @@ function PageTools({
         pages={[]}
         currentFile={page.file}
       />
-    </>
-  )
+    ),
+  })
 }
 
 export function StopTools({
@@ -167,6 +174,7 @@ export function StopTools({
   host,
   live,
   api,
+  draw,
 }: {
   /** Null where the document stands on the screen, also in place of a page that did not open. */
   shown: ShownPage | null
@@ -180,8 +188,9 @@ export function StopTools({
   host: ArtifactHostValue
   live: StepLive | undefined
   api: Api | undefined
+  draw: DrawTools
 }) {
-  if (live === undefined) return null
+  if (live === undefined) return draw({ copy: null, share: null })
   const name = `${task.title} · ${title}`
   if (shown !== null && view.stop !== null)
     return (
@@ -193,24 +202,30 @@ export function StopTools({
         host={host}
         live={live}
         api={api}
+        draw={draw}
       />
     )
   if (document !== null && document.markdown.trim() !== "")
-    return (
-      <StepTools
-        doc={document}
-        cut={sections}
-        live={live}
-        outline={
-          view.body === "list" ? undefined : documentText(document.markdown, view.stop?.proof ?? [])
-        }
-      />
-    )
-  if (markdown.trim() === "") return null
+    return draw({
+      copy: null,
+      share: (
+        <StepTools
+          doc={document}
+          cut={sections}
+          live={live}
+          outline={
+            view.body === "list"
+              ? undefined
+              : documentText(document.markdown, view.stop?.proof ?? [])
+          }
+        />
+      ),
+    })
+  if (markdown.trim() === "") return draw({ copy: null, share: null })
   const write = live.exportFile
-  return (
-    <>
-      <TextCopy body={markdown} live={live} />
+  return draw({
+    copy: <TextCopy body={markdown} live={live} />,
+    share: (
       <ExportCard
         kind="document"
         title={name}
@@ -229,6 +244,6 @@ export function StopTools({
           })
         }}
       />
-    </>
-  )
+    ),
+  })
 }

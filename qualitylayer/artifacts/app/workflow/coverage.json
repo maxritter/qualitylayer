@@ -57,10 +57,26 @@
         "qualitylayer/src/interaction/contracts.ts",
         "qualitylayer/src/server/interaction-turn.ts",
         "qualitylayer/src/cli/commands/gate.ts",
-        "qualitylayer/src/core/run/presentation.ts"
+        "qualitylayer/src/core/run/presentation.ts",
+        "qualitylayer/src/ui/steps/StageTools.tsx",
+        "qualitylayer/src/ui/steps/stop/PageActions.tsx",
+        "qualitylayer/src/ui/steps/stop/EditViews.tsx",
+        "qualitylayer/src/ui/steps/stop/StopSource.tsx",
+        "qualitylayer/src/ui/steps/stop/StopPageLines.tsx",
+        "qualitylayer/src/ui/steps/stop/PageNotes.tsx",
+        "qualitylayer/src/ui/steps/stop/InsteadOfPage.tsx",
+        "qualitylayer/src/ui/steps/stop/edit-told.ts",
+        "qualitylayer/src/ui/steps/stop/ask-version.ts",
+        "qualitylayer/src/ui/steps/stop/use-stop-page.ts",
+        "qualitylayer/src/ui/steps/stop/use-page-seen.ts",
+        "qualitylayer/src/ui/artifact/edit/EditTools.tsx",
+        "qualitylayer/src/ui/artifact/edit/edit-tools.css",
+        "qualitylayer/src/ui/artifact/edit/frame-edit.ts",
+        "qualitylayer/src/server/artifact-bridge-edit.ts",
+        "qualitylayer/src/core/artifact/page-lock.ts"
       ],
       "demo": "/app-demo/?moment=plan-approve#/task/platform~demo",
-      "note": "Approved by Max 23 Dec 2026 (docs/artifacts/plan-as-a-page). The stop of any stage before a build: the drawn page at full length, the quiet lines above it, the proof rows the App draws under it, the plain document without a page. The whole-page picture is the approved design; the others are the App's demo (sources/pictures.mjs)."
+      "note": "26 December 2026 (Max approved docs/artifacts/share-and-open): one title row whose tools fold to icons, less air above the page, and Edit in the place of the page's tools. Approved by Max 23 Dec 2026 (docs/artifacts/plan-as-a-page). The stop of any stage before a build: the drawn page at full length, the quiet lines above it, the proof rows the App draws under it, the plain document without a page. The whole-page picture is the approved design; the others are the App's demo (sources/pictures.mjs)."
     },
     "implement.html": {
       "status": "built",
@@ -120,10 +136,12 @@
         "qualitylayer/src/core/stop/facts-words.ts",
         "qualitylayer/src/core/proof-words.ts",
         "qualitylayer/src/core/proof-kinds.ts",
-        "qualitylayer/src/core/stop/evidence-pictures.ts"
+        "qualitylayer/src/core/stop/evidence-pictures.ts",
+        "qualitylayer/src/ui/steps/stop/use-page-ask.ts",
+        "qualitylayer/src/ui/review-workspace/CodeSwitch.tsx"
       ],
       "demo": "/app-demo/?moment=verify#/task/platform~demo",
-      "note": "Approved by Max 23 Dec 2026 (docs/artifacts/plan-as-a-page). The stop after a build: the line of facts, the result page, how it was proven, the decision in the header. The frame, the lines and the rows are those of plan.html."
+      "note": "26 December 2026 (Max approved docs/artifacts/share-and-open): the facts stand in one row at 1440 px beside the side panel, the branch is a chip, Annotate offers Ask now, and Edit keeps what changed for the decision. Approved by Max 23 Dec 2026 (docs/artifacts/plan-as-a-page). The stop after a build: the line of facts, the result page, how it was proven, the decision in the header. The frame, the lines and the rows are those of plan.html."
     },
     "code.html": {
       "status": "built",

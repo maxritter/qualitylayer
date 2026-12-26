@@ -13,14 +13,9 @@ import {
   type SavedCanvas,
 } from "./canvas-steps.ts"
 import { type OpenCanvas, withCanvas, writeCanvas } from "./canvas-store.ts"
+import { type PageChange, pageChanges } from "./page-changes.ts"
 import { pageLock } from "./page-lock.ts"
-import {
-  changePageStyle,
-  changePageText,
-  inlineRuns,
-  type PageChange,
-  pageChanges,
-} from "./page-text.ts"
+import { changePageStyle, changePageText, inlineRuns } from "./page-text.ts"
 import { type PageUnit, pageUnits } from "./page-units.ts"
 import type { PageStyle } from "./source-style.ts"
 import type { ArtifactHome } from "./store.ts"

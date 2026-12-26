@@ -80,7 +80,7 @@ export function DialogPager({
   )
 }
 
-/** While Annotate points: what a click does now, as the Feedback hint says it on an artifact page. */
+/** While Annotate points: what a click does now, as its hint says it on an artifact page. */
 export function annotateHint(places: number, adding: boolean): string {
   if (places === 0) return "Click an element or drag an area · Esc exits"
   if (adding) return "Click another place to add it"

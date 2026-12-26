@@ -30,6 +30,12 @@
 <table style="margin-top:22px"><tbody><tr><td>Proven</td><td>A reviewer, or a recorded check on this very code, passed every step of the point</td></tr><tr><td>Failed · Not proven</td><td>A step failed, or nothing proves it yet</td></tr>
 <tr><td>Yours to confirm</td><td>Only you can judge it. You confirm it here and it reads Confirmed by you</td></tr></tbody></table></section>
 
+<section><h2>Mark it or change it</h2><p class="sub">Both work as before the build. What differs is when the agent hears of it.</p>
+<figure class="pic"><img class="lt" src="pictures/ask-result-light.webp" alt="Annotate at Verify: the quick field at the chosen text, with With your decision and Ask now."><img class="dk" src="pictures/ask-result-dark.webp" alt="Annotate at Verify: the quick field at the chosen text, with With your decision and Ask now."><figcaption>With your decision keeps the words as a comment with its place. Ask now sends them into the open session.</figcaption></figure>
+<table style="margin-top:22px"><tbody><tr><td>Annotate</td><td>Several places and the words you selected stay with a comment, each with its pin. Ask now takes files too; a comment holds words only.</td></tr>
+<tr><td>Edit</td><td>The words of the page, as in <a href="plan.html">A stop, before the build</a>. Facts, rows and recorded pictures stay locked. Done keeps what you changed as a comment that goes back with your decision.</td></tr>
+<tr><td>After your final approval</td><td>Edit is gone. Annotate still asks the agent.</td></tr></tbody></table></section>
+
 <section><h2>Built screens are recorded, never drawn</h2>
 <p class="sub">The page names a recorded screenshot with <code>data-ql-evidence</code>. QualityLayer looks it up in the evidence record and checks that the file is the one it recorded.</p>
 <ul class="l"><li>An unknown or altered file is not shown, and <code>artifact check</code> names it.</li><li>A screen has a switch: Before, Planned, Built. Large, two of them compare side by side.</li><li>Annotate works on the page, on a screen and on a line of code.</li><li>A part of the page can lead to its code: with <code>data-ql-code</code> and a changed file on it, a click opens that file in Code. <code>artifact check</code> names a file this task did not change.</li><li>Pictures stay on your computer. In the pull request the page is text, unless you share them.</li></ul></section>

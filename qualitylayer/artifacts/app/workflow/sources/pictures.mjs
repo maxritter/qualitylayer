@@ -20,18 +20,36 @@ const at = (moment, more = "") => `/app-demo/?moment=${moment}&story&run=plan-re
 const drawn = (file) => ({ url: new URL(`../../../../src/ui/demo/pages/${file}.html`, import.meta.url).href, height: 1000 })
 const open = (testId) => (page) => page.getByTestId(testId).first().locator("summary, button").first().click()
 
+/** The page a stop shows, inside its frame. */
+const inPage = (page) => page.getByTestId("stop-page").frameLocator("iframe").first()
+
 /** A stop's title, the line under it and what a click there opened. */
 const HEADER = "step-gist"
 
 /** `clip`: the test id the picture is cut to; without one it is the window. */
 const PICTURES = {
   "stop-plan": { url: at("plan-approve") },
+  "edit-plan": {
+    url: at("plan-approve"),
+    act: async (page) => {
+      await page.getByTestId("stop-edit").click()
+      await inPage(page).locator("p").first().click()
+    },
+  },
   "line-decided": { url: at("plan-approve"), act: open("decided-with-you"), clip: HEADER },
   "line-second": { url: at("plan-approve"), act: open("second-opinion"), clip: HEADER },
   // The demo always has its page; the App Model shows the same App when the page does not open.
   "stop-document": { url: new URL("../../app-model/stop-states.html?state=document", import.meta.url).href, wait: 6000 },
   "stop-question": { url: at("plan-choices") },
   "stop-result": { url: at("verify") },
+  "ask-result": {
+    url: at("verify"),
+    act: async (page) => {
+      await page.getByTestId("stop-annotate").click()
+      await inPage(page).locator("p").first().click()
+      await page.getByTestId("quick-ask").getByRole("textbox").fill("Say what Finance has to do first")
+    },
+  },
   "list-build": { url: at("now") },
   "list-checks": { url: at("verify-checking") },
   "list-fixing": { url: at("verify-fixing") },

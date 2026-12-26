@@ -10,7 +10,6 @@ export function useVariationCount(manager: ArtifactManager | undefined, html: st
   const id = manager?.where.id
   const scope = manager?.where.scope
   const file = manager?.file
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new revision may come with a variation
   useEffect(() => {
     if (id === undefined || scope === undefined || file === undefined || html === null) return
     let alive = true

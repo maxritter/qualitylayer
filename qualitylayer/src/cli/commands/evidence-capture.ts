@@ -7,6 +7,7 @@ import { promisify } from "node:util"
 import { byCode } from "../../core/code-order.ts"
 import { buildOwnPaths } from "../../core/gate/revision.ts"
 import { revisionPaths } from "../../core/git/revision-paths.ts"
+import { gitProgram } from "../../core/git-program.ts"
 import type { Task } from "../../core/task/store.ts"
 import type { Ctx } from "../../ctx.ts"
 
@@ -56,7 +57,7 @@ async function runCaptureGit(
 ): Promise<string> {
   try {
     const out = (
-      await captureGit("git", ["--no-optional-locks", ...args], {
+      await captureGit(gitProgram(env), ["--no-optional-locks", ...args], {
         cwd,
         env,
         timeout: 10_000,

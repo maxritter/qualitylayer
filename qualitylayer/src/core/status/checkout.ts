@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs"
 import { delimiter, dirname, isAbsolute, join, resolve } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { readGate } from "../gate/gate.ts"
+import { realGit } from "../git-program.ts"
 import { type RepoRef, repoIdFrom } from "../paths.ts"
 import { canonicalPath } from "../platform.ts"
 import { isArchived } from "../task/archive.ts"
@@ -27,7 +28,7 @@ export function git(
     .join(delimiter)
   const executable = Bun.which("git", { PATH: searchPath, cwd: dirname(process.execPath) })
   if (!executable || !isAbsolute(executable)) return null
-  const run = spawnSync(executable, ["-C", cwd, "--no-optional-locks", ...args], {
+  const run = spawnSync(realGit(executable), ["-C", cwd, "--no-optional-locks", ...args], {
     encoding: "utf8",
     timeout: options.timeout ?? 2000,
     env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" },

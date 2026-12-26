@@ -1,6 +1,7 @@
 import { dirname, join } from "node:path"
 import type { Ctx, Result } from "../../ctx.ts"
 import { type Missing, refused } from "../next/refusal.ts"
+import { type ProgramRun, runProgram } from "../run-program.ts"
 import type { Task } from "../task/store.ts"
 
 type Via = "github"
@@ -27,7 +28,7 @@ export type Sent = {
   closed?: true
 }
 
-export type Run = { code: number; stdout: string; stderr: string }
+export type Run = ProgramRun
 
 export const GH = {
   program: "gh",
@@ -77,20 +78,11 @@ export async function exec(
       return value === undefined ? [] : [[key, value]]
     }),
   )
-  const proc = Bun.spawn([program, ...cmd.slice(1)], {
+  return runProgram([program, ...cmd.slice(1)], {
     cwd,
     env: { ...base, PATH: path, HOME: ctx.env.get("HOME") ?? "", GH_PROMPT_DISABLED: "1", ...env },
-    stdin: "ignore",
-    stdout: "pipe",
-    stderr: "pipe",
-    signal: AbortSignal.timeout(60_000),
+    timeoutMs: 60_000,
   })
-  const [stdout, stderr, code] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-    proc.exited,
-  ])
-  return { code, stdout, stderr }
 }
 
 const said = (run: Run) => run.stderr.trim().split("\n").slice(0, 2).join(" ").slice(0, 300)

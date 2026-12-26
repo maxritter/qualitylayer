@@ -1,5 +1,6 @@
 import type { Ctx } from "../../ctx.ts"
 import { type GitObjectFormat, gitObjectId } from "../git/object-id.ts"
+import { gitProgram } from "../git-program.ts"
 import { endWithThisProcess, stopOwnedSubprocess, windows } from "../platform.ts"
 
 export type GitObjectReadRequest = Readonly<{
@@ -39,37 +40,27 @@ export async function readGitObject(ctx: Ctx, root: string, object: GitObjectRea
   const { oid, kind, maximum, algorithm } = object
   if (!new RegExp(`^[a-f0-9]{${algorithm === "sha1" ? 40 : 64}}$`).test(oid))
     throw new Error("Invalid memory Git object id")
-  const child = Bun.spawn(
-    [
-      "git",
-      "--no-optional-locks",
-      "--no-replace-objects",
-      "-c",
-      "core.fsmonitor=false",
-      "cat-file",
-      kind,
-      oid,
-    ],
-    {
-      cwd: root,
-      env: {
-        PATH: ctx.env.get("PATH"),
-        HOME: ctx.env.get("HOME"),
-        XDG_CONFIG_HOME: ctx.env.get("XDG_CONFIG_HOME") ?? process.env.XDG_CONFIG_HOME,
-        XDG_CACHE_HOME: ctx.env.get("XDG_CACHE_HOME") ?? process.env.XDG_CACHE_HOME,
-        XDG_STATE_HOME: ctx.env.get("XDG_STATE_HOME") ?? process.env.XDG_STATE_HOME,
-        TMPDIR: ctx.env.get("TMPDIR") ?? process.env.TMPDIR,
-        GIT_CONFIG_NOSYSTEM: "1",
-        GIT_CONFIG_GLOBAL: windows ? "NUL" : "/dev/null",
-        GIT_TERMINAL_PROMPT: "0",
-        GIT_NO_LAZY_FETCH: "1",
-        GIT_OPTIONAL_LOCKS: "0",
-      },
-      stdin: "ignore",
-      stdout: "pipe",
-      stderr: "ignore",
-    },
-  )
+  const env = {
+    PATH: ctx.env.get("PATH"),
+    HOME: ctx.env.get("HOME"),
+    XDG_CONFIG_HOME: ctx.env.get("XDG_CONFIG_HOME") ?? process.env.XDG_CONFIG_HOME,
+    XDG_CACHE_HOME: ctx.env.get("XDG_CACHE_HOME") ?? process.env.XDG_CACHE_HOME,
+    XDG_STATE_HOME: ctx.env.get("XDG_STATE_HOME") ?? process.env.XDG_STATE_HOME,
+    TMPDIR: ctx.env.get("TMPDIR") ?? process.env.TMPDIR,
+    GIT_CONFIG_NOSYSTEM: "1",
+    GIT_CONFIG_GLOBAL: windows ? "NUL" : "/dev/null",
+    GIT_TERMINAL_PROMPT: "0",
+    GIT_NO_LAZY_FETCH: "1",
+    GIT_OPTIONAL_LOCKS: "0",
+  }
+  const flags = ["--no-optional-locks", "--no-replace-objects", "-c", "core.fsmonitor=false"]
+  const child = Bun.spawn([gitProgram(env), ...flags, "cat-file", kind, oid], {
+    cwd: root,
+    env,
+    stdin: "ignore",
+    stdout: "pipe",
+    stderr: "ignore",
+  })
   const stop = () => {
     try {
       child.kill("SIGKILL")

@@ -1,15 +1,14 @@
 import type { Ctx } from "../../ctx.ts"
+import { type ProgramRun, runProgram } from "../run-program.ts"
 
 const GH_TIMEOUT_MS = 30_000
 
-export type Run = { code: number; stdout: string; stderr: string }
-
 /** Run a command in the checkout; null when the program is not installed. */
-export async function run(ctx: Ctx, cwd: string, cmd: string[]): Promise<Run | null> {
+export async function run(ctx: Ctx, cwd: string, cmd: string[]): Promise<ProgramRun | null> {
   const path = ctx.env.get("PATH") ?? ""
   const program = Bun.which(cmd[0] as string, { PATH: path })
   if (program === null) return null
-  const proc = Bun.spawn([program, ...cmd.slice(1)], {
+  return runProgram([program, ...cmd.slice(1)], {
     cwd,
     env: {
       ...Object.fromEntries(
@@ -22,17 +21,8 @@ export async function run(ctx: Ctx, cwd: string, cmd: string[]): Promise<Run | n
       HOME: ctx.env.get("HOME") ?? "",
       GH_PROMPT_DISABLED: "1",
     },
-    stdin: "ignore",
-    stdout: "pipe",
-    stderr: "pipe",
-    signal: AbortSignal.timeout(GH_TIMEOUT_MS),
+    timeoutMs: GH_TIMEOUT_MS,
   })
-  const [stdout, stderr, code] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-    proc.exited,
-  ])
-  return { code, stdout, stderr }
 }
 
 export const ghInstalled = (ctx: Ctx): boolean =>

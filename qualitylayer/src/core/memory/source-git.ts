@@ -1,3 +1,4 @@
+import { gitProgram } from "../git-program.ts"
 import { endWithThisProcess, killProcessTree, windows } from "../platform.ts"
 
 async function readOutput(
@@ -99,7 +100,7 @@ export async function boundedRun(
 
 export const gitReader: GitReader = (root, args, input) =>
   boundedRun(
-    ["git", "--no-optional-locks", "--literal-pathspecs", ...args],
+    [gitProgram(), "--no-optional-locks", "--literal-pathspecs", ...args],
     root,
     SOURCES_BOUND,
     input,

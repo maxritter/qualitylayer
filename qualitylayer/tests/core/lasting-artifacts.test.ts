@@ -5,7 +5,7 @@
 
 import { afterAll, describe, expect, spyOn, test } from "bun:test"
 import { mkdir, symlink, writeFile } from "node:fs/promises"
-import { join } from "node:path"
+import { basename, join } from "node:path"
 import {
   draftOnFrom,
   folderArtifactOf,
@@ -40,7 +40,8 @@ test("fresh artifact repositories keep local identity and isolated spaced hook p
   const spawn = Bun.spawn
   const observe = spyOn(Bun, "spawn").mockImplementation(((...args: unknown[]) => {
     const command = args[0]
-    if (Array.isArray(command) && command[0] === "git") commands.push(command.map(String))
+    if (Array.isArray(command) && basename(String(command[0])) === "git")
+      commands.push(command.map(String))
     return Reflect.apply(spawn, Bun, args)
   }) as typeof Bun.spawn)
   const repo = await w.repo("fixture with spaces").finally(() => observe.mockRestore())

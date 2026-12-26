@@ -36,12 +36,10 @@ async function killProcessGroup(pid: number): Promise<void> {
 }
 
 async function readBoundedStream(
-  stream: ReadableStream<Uint8Array> | null,
+  reader: ReadableStreamDefaultReader<Uint8Array>,
   maxBytes: number,
   onOverflow: () => void,
 ): Promise<{ text: string; bytes: number; exceeded: boolean }> {
-  if (!stream) return { text: "", bytes: 0, exceeded: false }
-  const reader = stream.getReader()
   const chunks: Uint8Array[] = []
   let bytes = 0
   let exceeded = false
@@ -97,21 +95,27 @@ export async function runBounded(
   })
   let timedOut = false
   let outputExceeded = false
+  const readers = { stdout: proc.stdout.getReader(), stderr: proc.stderr.getReader() }
+  // Something the check left in a session of its own can hold the output open for good.
+  const end = async () => {
+    await killProcessGroup(proc.pid)
+    for (const reader of Object.values(readers)) reader.cancel().catch(() => {})
+  }
   const stop = () => {
     timedOut = true
-    void killProcessGroup(proc.pid)
+    void end()
   }
   const overflow = () => {
     outputExceeded = true
-    void killProcessGroup(proc.pid)
+    void end()
   }
   if (options.signal?.aborted) stop()
   else options.signal?.addEventListener("abort", stop, { once: true })
   const timer = setTimeout(stop, options.timeoutMs)
   try {
     const [stdout, stderr, exitCode] = await Promise.all([
-      readBoundedStream(proc.stdout, MAX_CHECK_OUTPUT_BYTES, overflow),
-      readBoundedStream(proc.stderr, MAX_CHECK_OUTPUT_BYTES, overflow),
+      readBoundedStream(readers.stdout, MAX_CHECK_OUTPUT_BYTES, overflow),
+      readBoundedStream(readers.stderr, MAX_CHECK_OUTPUT_BYTES, overflow),
       proc.exited,
     ])
     return {

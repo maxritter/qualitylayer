@@ -10,6 +10,7 @@
 
 import { mkdirSync, rmSync } from "node:fs"
 import { resolve } from "node:path"
+import { gitProgram } from "../git-program.ts"
 import {
   TURN_SNAPSHOT_FILE_MAX_BYTES,
   TURN_SNAPSHOT_FILES_MAX,
@@ -48,8 +49,7 @@ export type Limit = {
 }
 
 /** A split index would put a shared index file into the person's `.git`; ours is always a whole file. */
-const GIT = [
-  "git",
+const GIT_FLAGS = [
   "--no-optional-locks",
   "-c",
   "core.fsmonitor=false",
@@ -135,7 +135,7 @@ export async function gitCall(
   if (left <= 0) return "timeout"
   let proc: GitProcess
   try {
-    proc = Bun.spawn([...GIT, ...args], {
+    proc = Bun.spawn([gitProgram(env), ...GIT_FLAGS, ...args], {
       cwd,
       env,
       stdin: gitStdin(limit.input),
@@ -146,9 +146,12 @@ export async function gitCall(
     return { code: 127, stdout: "" }
   }
   let stopped: Out | undefined
+  const reader = proc.stdout.getReader()
   const stop: StopGit = (why) => {
     stopped ??= why
     proc.kill()
+    // A filter git started can hold the output open long after git is gone.
+    reader.cancel().catch(() => {})
   }
   const timer = setTimeout(() => stop("timeout"), left)
   const abort = () => stop("aborted")
@@ -157,13 +160,13 @@ export async function gitCall(
   const chunks: Uint8Array[] = []
   let bytes = 0
   try {
-    for await (const chunk of proc.stdout) {
-      bytes += chunk.length
+    for (let read = await reader.read(); !read.done; read = await reader.read()) {
+      bytes += read.value.length
       if (limit.maxBytes !== undefined && bytes > limit.maxBytes) {
         stop("too-large")
         break
       }
-      chunks.push(chunk)
+      chunks.push(read.value)
     }
   } catch {
     // A killed process ends its output stream early.

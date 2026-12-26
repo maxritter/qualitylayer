@@ -2,6 +2,8 @@
 // commit itself (slice-commit.ts) and the placing of a checked commit on a moved HEAD
 // (slice-land.ts) read and write the repository the same way.
 
+import { gitProgram } from "../git-program.ts"
+
 export type Run = { code: number; out: Uint8Array; text: string; stderr: string }
 
 export async function git(
@@ -16,9 +18,10 @@ export async function git(
 ): Promise<Run> {
   try {
     const literal = options.pathspecs === true ? [] : ["--literal-pathspecs"]
-    const proc = Bun.spawn(["git", ...literal, ...args], {
+    const env = { ...process.env, ...options.env }
+    const proc = Bun.spawn([gitProgram(env), ...literal, ...args], {
       cwd,
-      env: { ...process.env, ...options.env },
+      env,
       stdin: options.input === undefined ? "ignore" : Buffer.from(options.input),
       stdout: "pipe",
       stderr: "pipe",

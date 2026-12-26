@@ -101,6 +101,9 @@ export async function commandBytes(
     const fail = (message: string) => {
       failure = new Error(message)
       stopChild(child)
+      // A program it left in a session of its own can hold the output open for good.
+      child.stdout.destroy()
+      child.stderr.destroy()
     }
     const forget = endWithThisProcess({ kill: () => stopChild(child) })
     const timer = setTimeout(() => fail("Qlty setup command exceeded its time budget"), timeoutMs)

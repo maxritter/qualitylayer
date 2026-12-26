@@ -6,6 +6,7 @@ import { capturedOutput } from "./bounded-log.ts"
 import type { CheckProgress } from "./check-progress.ts"
 import { mergedPath, processLoginPath, toolchainFolders } from "./login-path.ts"
 import { killProcessTree } from "./platform.ts"
+import { LAST_OUTPUT_MS } from "./probe.ts"
 import type { Task } from "./task/store.ts"
 
 /** Each command may run this long before it is stopped. */
@@ -210,13 +211,13 @@ async function runnerEnv(
 }
 
 async function drainPipe(
-  pipe: ReadableStream<Uint8Array>,
+  reader: ReadableStreamDefaultReader<Uint8Array>,
   state: { output: string; writes: Promise<void> },
   stream: Parameters<CommandRunner>[3],
 ): Promise<void> {
   const decoder = new TextDecoder()
-  for await (const bytes of pipe) {
-    const chunk = decoder.decode(bytes, { stream: true })
+  for (let read = await reader.read(); !read.done; read = await reader.read()) {
+    const chunk = decoder.decode(read.value, { stream: true })
     state.output = capturedOutput(state.output, chunk)
     if (stream) {
       state.writes = state.writes.then(() => stream.output(chunk))
@@ -244,22 +245,30 @@ export const shellRunner: CommandRunner = async (command, cwd, timeoutMs, stream
   })
   const deadline = Date.now() + timeoutMs
   let timedOut = false
+  const readers = [proc.stdout.getReader(), proc.stderr.getReader()]
+  const letGo = () => {
+    for (const reader of readers) reader.cancel().catch(() => {})
+  }
+  let last: ReturnType<typeof setTimeout> | undefined
   const timer = setTimeout(() => {
     timedOut = true
     forceKillProcess(proc)
+    // Something the command left in a session of its own can hold the output open for good.
+    last = setTimeout(letGo, LAST_OUTPUT_MS)
   }, timeoutMs)
   const sink = { output: "", writes: Promise.resolve() }
-  const consumers = [drainPipe(proc.stdout, sink, stream), drainPipe(proc.stderr, sink, stream)]
+  const consumers = readers.map((reader) => drainPipe(reader, sink, stream))
   try {
-    const [, , code] = await Promise.all([...consumers, proc.exited])
+    const [code] = await Promise.all([proc.exited, ...consumers])
     return {
-      exit: timedOut ? null : (code as number),
+      exit: timedOut ? null : code,
       ms: Date.now() - started,
       output: sink.output,
       ...(timedOut ? { timedOut: true as const } : {}),
     }
   } catch (cause) {
     forceKillProcess(proc)
+    letGo()
     await Promise.allSettled([...consumers, proc.exited])
     try {
       await awaitStoppedCommandGroup(proc.pid, Math.min(deadline, Date.now() + 1000))
@@ -272,5 +281,6 @@ export const shellRunner: CommandRunner = async (command, cwd, timeoutMs, stream
     throw cause
   } finally {
     clearTimeout(timer)
+    clearTimeout(last)
   }
 }

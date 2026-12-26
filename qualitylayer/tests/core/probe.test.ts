@@ -6,6 +6,7 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { probe, probeSync, versionTextOf, versionTextOfSync } from "../../src/core/probe.ts"
+import { endHolder, leavesHolder } from "../helpers/leavesHolder.ts"
 
 const posix = process.platform !== "win32"
 let dir = ""
@@ -53,32 +54,6 @@ function loopingWrapper(name: string, exitsAtOnce = false): { path: string; pidF
   return { path, pidFile }
 }
 
-/**
- * A command that leaves a background program in a session of its own, still holding the command's
- * output: ending the command's group never reaches it, so the pipe stays open for a minute.
- */
-function leavesHolder(name: string, then: "exits" | "loops"): { path: string; pidFile: string } {
-  const path = join(dir, name)
-  const pidFile = join(dir, `${name}.pid`)
-  writeFileSync(
-    path,
-    [
-      "#!/bin/sh",
-      `perl -MPOSIX -e 'setsid(); open(F, ">", $ARGV[0]); print F $$; close F; sleep 60' "${pidFile}" &`,
-      `while [ ! -s "${pidFile}" ]; do sleep 0.05; done`,
-      "echo 1.2.3",
-      then === "exits" ? "exit 0" : "while :; do sleep 0.1; done",
-    ].join("\n"),
-  )
-  chmodSync(path, 0o755)
-  return { path, pidFile }
-}
-
-const endHolder = (pidFile: string) => {
-  process.kill(Number(readFileSync(pidFile, "utf8")), "SIGKILL")
-  rmSync(pidFile)
-}
-
 async function gone(pidFile: string): Promise<boolean> {
   const pid = Number(readFileSync(pidFile, "utf8").trim())
   for (let i = 0; i < 30; i++) {
@@ -118,30 +93,33 @@ describe.skipIf(!posix)("a probe of a wrapper script", () => {
   })
 
   test("a command that exits answers although a program it left holds its output", async () => {
-    const { path, pidFile } = leavesHolder("holder-exits", "exits")
-    expect(await probe([path], { timeoutMs: 8000 })).toMatchObject({
+    const holder = leavesHolder(dir, "holder-exits", "exits")
+    expect(await probe([holder.path], { timeoutMs: 8000 })).toMatchObject({
       status: 0,
       stdout: "1.2.3\n",
       timedOut: false,
     })
-    endHolder(pidFile)
-    expect(probeSync([path], { timeoutMs: 8000 })).toMatchObject({
+    endHolder(holder)
+    expect(probeSync([holder.path], { timeoutMs: 8000 })).toMatchObject({
       status: 0,
       stdout: "1.2.3\n",
       timedOut: false,
     })
-    endHolder(pidFile)
+    endHolder(holder)
   }, 30_000)
 
   test("the timeout answers although a program the command left holds its output", async () => {
-    const { path, pidFile } = leavesHolder("holder-loops", "loops")
-    expect(await probe([path], { timeoutMs: 3000 })).toMatchObject({
+    const holder = leavesHolder(dir, "holder-loops", "loops")
+    expect(await probe([holder.path], { timeoutMs: 3000 })).toMatchObject({
       status: null,
       timedOut: true,
     })
-    endHolder(pidFile)
-    expect(probeSync([path], { timeoutMs: 3000 })).toMatchObject({ status: null, timedOut: true })
-    endHolder(pidFile)
+    endHolder(holder)
+    expect(probeSync([holder.path], { timeoutMs: 3000 })).toMatchObject({
+      status: null,
+      timedOut: true,
+    })
+    endHolder(holder)
   }, 30_000)
 
   test("a program that does not exist is a failed probe, not an exception", async () => {

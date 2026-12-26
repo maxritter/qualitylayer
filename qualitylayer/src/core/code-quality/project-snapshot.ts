@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto"
 import { dirname, join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
+import { realGit } from "../git-program.ts"
 import type { Deadline } from "./deadline.ts"
 import { runQualityProcess } from "./engine.ts"
 import type { CapturedSource } from "./project-capture.ts"
@@ -45,7 +46,7 @@ export async function prepareGit(
   // A whole repository (the ratchet) takes git longer to add than a turn's files.
   const limit = 1500 + files * 5
   const call = async (args: string[]) => {
-    const result = await runQualityProcess([git, ...args], {
+    const result = await runQualityProcess([realGit(git), ...args], {
       cwd: snapshot,
       timeoutMs: deadline?.within(limit) ?? limit,
       maxStdoutBytes: 64 * 1024,

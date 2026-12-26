@@ -1,5 +1,6 @@
 import { isAbsolute, resolve } from "node:path"
 import { boundedText } from "./bounded-stream.ts"
+import { gitProgram } from "./core/git-program.ts"
 import { findCommand } from "./core/install/agents-found.ts"
 import { queryCodexHooks } from "./core/install/codex-hook-trust.ts"
 import { canonicalPath, stopOwnedSubprocess } from "./core/platform.ts"
@@ -35,7 +36,7 @@ async function execGit(
     // server's login-shell PATH would never reach git.
     // App polling reads must not refresh the index under an optional lock while the session commits.
     // Required write locks (add/commit) still apply with this global Git option.
-    const child = Bun.spawn(["git", "--no-optional-locks", ...args], {
+    const child = Bun.spawn([gitProgram(env), "--no-optional-locks", ...args], {
       cwd,
       env,
       stdout: "pipe",
@@ -75,7 +76,7 @@ async function execGitWithin(
   timeoutMs: number,
 ): Promise<GitResult> {
   try {
-    const child = Bun.spawn(["git", "--no-optional-locks", ...args], {
+    const child = Bun.spawn([gitProgram(env), "--no-optional-locks", ...args], {
       cwd,
       env,
       stdout: "pipe",

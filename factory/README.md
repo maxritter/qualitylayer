@@ -52,7 +52,7 @@ A condition that does not hold records the step as `not needed`, never as passed
 
 Reach for a specialised blueprint when the shape of the work differs, not just the checks.
 
-## 13 blueprints
+## 14 blueprints
 
 **Preview** in Factories marks a blueprint still being tested, and says what is missing.
 
@@ -64,6 +64,7 @@ Reach for a specialised blueprint when the shape of the work differs, not just t
 | [`hotfix`](blueprints/hotfix/) | For an urgent fix in few steps. The problem is reproduced, fixed, checked and reviewed before you approve it. | task |
 | [`security-hardening`](blueprints/security-hardening/) | For a change that touches access, secrets or untrusted input. You get a threat Plan, security scans and a separate audit before you sign off. | task |
 | [`migration-zero-downtime`](blueprints/migration-zero-downtime/) | For a database change without downtime. You sign off the schema and rollback Plan, and the migration runs on a scratch database first. | task |
+| [`data-logic-change`](blueprints/data-logic-change/) | For a change to how numbers are calculated. You agree on worked examples first, then see old and new results side by side, with a reason for every difference. | task |
 | [`ci-flake-healer`](blueprints/ci-flake-healer/) | For a test that fails now and then. Your agent finds the cause, fixes it and proves it with five green runs in a row. | task |
 | [`version-upgrade`](blueprints/version-upgrade/) | For moving a library, framework or runtime to a new major version. Your agent tries it first and shows you what really breaks; then old and new run on the same inputs. | task |
 | [`performance-fix`](blueprints/performance-fix/) | For an endpoint, query or job that is too slow. Your agent measures it, tries up to three fixes and shows you their numbers; you pick one, and it is measured again against the old code. | task |

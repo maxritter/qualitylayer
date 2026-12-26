@@ -83,7 +83,7 @@ const Hero = () => {
           <div className="ql-news-row">
             <a className="mx-chip ql-news" href={STORY_URL}>
               <b>Version 16 is out</b>
-              <span>13 open-source factories<ArrowRight className="ql-ic" size={16} aria-hidden="true" /></span>
+              <span>14 open-source factories<ArrowRight className="ql-ic" size={16} aria-hidden="true" /></span>
             </a>
           </div>
           <p className="mx-qbd"><span aria-hidden="true" className="w7-mark" />{BRAND_LINE}</p>

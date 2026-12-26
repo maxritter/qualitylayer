@@ -9,6 +9,7 @@ export type BuiltinBlueprintName =
   | "delivery"
   | "security-hardening"
   | "migration-zero-downtime"
+  | "data-logic-change"
   | "pr-review-triage"
   | "ci-flake-healer"
   | "version-upgrade"
@@ -25,6 +26,7 @@ export const BUILTIN_BLUEPRINT_NAMES: readonly BuiltinBlueprintName[] = [
   "delivery",
   "security-hardening",
   "migration-zero-downtime",
+  "data-logic-change",
   "pr-review-triage",
   "ci-flake-healer",
   "version-upgrade",

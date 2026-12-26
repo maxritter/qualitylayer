@@ -5,7 +5,7 @@ slug: software-factories-as-code
 date: 2026-12-23
 category: Announcement
 image: /img/blog/software-factories-as-code.png
-image_alt: "QualityLayer 16, software factories as code: a file names the stages Reproduce, Root cause, Fix and Verify, and you approve three of them. 13 open-source factories, each one a file in Git."
+image_alt: "QualityLayer 16, software factories as code: a file names the stages Reproduce, Root cause, Fix and Verify, and you approve three of them. 14 open-source factories, each one a file in Git."
 authors:
   - max-ritter
 mdx:
@@ -102,25 +102,25 @@ Somebody who should have got 50 cents back had to pay them instead. Both mistake
 
 Writing the fix took 24 seconds. Showing that it is right took two and a half minutes: the project's tests, a scan for secrets, a scan for risky code, and a review by a fresh agent that had not seen the fix being written. A script played my part and answered at once, so add the time for drawing the pages and for reading them.
 
-## Thirteen factories to start from
+## Fourteen factories to start from
 
-You do not have to write one. **Standard** works without any file and takes every feature and bug through Plan, Implement and Verify. The other twelve are for one kind of work each: a hotfix, a database migration without downtime, a test that fails now and then, or a review of somebody else's pull request.
+You do not have to write one. **Standard** works without any file and takes every feature and bug through Plan, Implement and Verify. The other thirteen are for one kind of work each: a hotfix, a database migration without downtime, a test that fails now and then, or a review of somebody else's pull request.
 
 <Screenshot
   name="software-factories-as-code/factories"
-  alt="The Factories page in the QualityLayer App with Standard on top and twelve factories for one kind of work below"
+  alt="The Factories page in the QualityLayer App with Standard on top and thirteen factories for one kind of work below"
   width={2256}
   height={2100}
   caption="Two of them report on your open pull requests on a schedule. I am still testing those, so they are marked Preview."
 />
 
-All thirteen are open source under Apache-2.0. Copy the closest one and change it, or ask your agent to write one for your repository.
+All fourteen are open source under Apache-2.0. Copy the closest one and change it, or ask your agent to write one for your repository.
 
 If you come from version 15, your projects run on Standard with the settings you had, and you try other factories when you feel like it. The drawn pages come with every factory. You will see the first one with your next Plan.
 
 ## Open factories, and a price you pay once {#price}
 
-Everything in [`factory/`](https://github.com/maxritter/qualitylayer/tree/main/factory) is open source under Apache-2.0: the thirteen factories, the checks, the reviews and the format they are written in. You can use them without a QualityLayer licence, and in other tools.
+Everything in [`factory/`](https://github.com/maxritter/qualitylayer/tree/main/factory) is open source under Apache-2.0: the fourteen factories, the checks, the reviews and the format they are written in. You can use them without a QualityLayer licence, and in other tools.
 
 QualityLayer itself is a paid product: the App, the CLI and the workflows. You can read [its source on GitHub](https://github.com/maxritter/qualitylayer), change it in a fork and send me a pull request. The licence check, the workflow engine, the billing and the release build are encrypted.
 

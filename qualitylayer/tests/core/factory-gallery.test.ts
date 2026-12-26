@@ -29,6 +29,7 @@ const REF = { projectId: "p1", checkoutId: "c1" }
 const NEW_BLUEPRINTS = [
   "security-hardening",
   "migration-zero-downtime",
+  "data-logic-change",
   "pr-review-triage",
   "ci-flake-healer",
   "version-upgrade",
@@ -120,6 +121,7 @@ describe("blueprint gallery", () => {
     expect(stages("migration-zero-downtime")).toHaveLength(5)
     expect(stages("pr-review-triage")).toHaveLength(4)
     expect(stages("ci-flake-healer")).toHaveLength(4)
+    expect(stages("data-logic-change")).toHaveLength(4)
     expect(stages("version-upgrade")).toHaveLength(4)
     expect(stages("performance-fix")).toHaveLength(4)
     expect(stages("docs-and-release")).toHaveLength(5)

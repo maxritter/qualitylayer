@@ -38,7 +38,7 @@ div.stage{height:110px;padding:0 24px;display:flex;flex-direction:column;justify
 li:not(:last-child)::after{content:"";position:absolute;left:416px;top:110px;height:22px;border-left:3px solid ${color.line}}
 </style><body><div class="brand">${mark}QualityLayer 16</div>
 <h1>Software<br>factories<br>as code</h1>
-<p class="note"><b>13 open-source factories.</b><br>Each one is a file in Git.</p>
+<p class="note"><b>14 open-source factories.</b><br>Each one is a file in Git.</p>
 <div class="file"></div><ol>${stages.map(([key, name, tone, yours]) => `<li style="--tone:${color[tone]}"><code>${key}:</code><i></i><div class="stage">${name}${yours ? '<span class="gate">You approve</span>' : '<span class="runs">Your agent works</span>'}</div></li>`).join("")}</ol></body></html>`;
 
 const { chromium } = createRequire(resolve(repo, "qualitylayer/package.json"))("@playwright/test");

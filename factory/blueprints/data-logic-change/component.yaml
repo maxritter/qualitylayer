@@ -1,0 +1,11 @@
+protocol: 1
+kind: blueprint
+name: data-logic-change
+version: 1.0.0
+title: Data logic change
+description: For a change to how numbers are calculated. You agree on worked examples first, then see old and new results side by side, with a reason for every difference.
+icon: scale
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1

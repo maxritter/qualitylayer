@@ -1,0 +1,148 @@
+# ql/blueprint/data-logic-change: the numbers are agreed on real rows first, then every difference between old and new needs a reason.
+schemaVersion: "0.2.0"
+name: Data logic change
+description: For a change to how numbers are calculated. You agree on worked examples first, then see old and new results side by side, with a reason for every difference.
+repositories: []
+workerDefaults:
+  model: ql/role
+
+x-qualitylayer:
+  profile: 1
+  kind: task
+  category: Data
+  icon: scale
+  taskTypes: [feature]
+  parameters:
+    pullRequest:
+      type: enum
+      label: Pull request
+      choices:
+        - { value: draft, label: Draft, icon: git-pull-request-draft }
+        - { value: ready, label: Ready for review, icon: git-pull-request }
+      default: draft
+      scope: task
+      stage: verify
+
+  checks:
+    suites:
+      compare:
+        label: Old against new
+        steps:
+          # The agreed rows have to be in the change as tests.
+          - { use: regression-test, label: Agreed rows as tests, required: true, onFail: loop-to-implement, onUnavailable: fail }
+          - { id: compare, component: ql/check/compare-with-base, required: true, onFail: loop-to-implement, onUnavailable: recover, timeout: 30m }
+          - { use: project-checks, required: true, onFail: loop-to-implement, onUnavailable: recover }
+
+  reviews:
+    independent:
+      kind: independent
+      label: Recalculation
+      mode: always
+      worker: reviewer
+      writes: tests-and-docs
+      required: true
+    sql:
+      component: ql/review/sql-query-plan
+      when: { changed: ["**/*.sql", "**/models/**", "**/repositories/**"] }
+      required: true
+
+  pr:
+    forge: github
+    mode: { param: pullRequest }
+    autoMerge: never
+    merge: never
+    requires:
+      suites: [compare]
+      finalTree: true
+    create: { gate: publish, confirm: per-run }
+    watch: { mode: true, wake: true }
+  triggers:
+    from: [new-task, board, issue-link]
+    localActivation: required
+
+blueprint:
+  worker: lead
+  start:
+    to: plan
+  stages:
+    plan:
+      displayName: Agree on the Numbers
+      worker: lead
+      prompt: { file: stages/plan.md }
+      outputs: The old and the new rule, real rows with today's value and the agreed one, what must not move, who reads the output, and Done means.
+      gates:
+        plan:
+          prompt: Are these the right numbers? Review the old and the new rule, the worked examples, who reads this output and what must stay the same. No code has changed yet.
+          outputs: Approve, or correct a number.
+          x-qualitylayer: { kind: approve }
+      to:
+        - stage: plan
+          when: The person corrected a number or the rule.
+          x-qualitylayer: { fact: gate.changes-requested, gate: plan }
+        - stage: build
+          when: The person approved the numbers.
+          x-qualitylayer: { fact: gate.approved, gate: plan }
+      x-qualitylayer:
+        surface: plan
+        uses: ql/planner
+        questions: ask
+        memory: auto
+        sections:
+          - { add: worked-examples, title: Worked examples, as: table, after: summary, hint: "Five to eight real rows: which row, its value today, the value it should have, and why." }
+    build:
+      displayName: Build
+      worker: lead
+      prompt: { file: stages/build.md }
+      inputs: The approved numbers.
+      outputs: The agreed rows as tests, the changed logic, and compare.json with the rows expected to move and why.
+      to: compare
+      x-qualitylayer:
+        surface: build
+        session: { start: continue, writes: workspace }
+        memory: auto
+    compare:
+      displayName: Old Against New
+      worker: lead
+      prompt: { file: stages/compare.md }
+      outputs: Every difference between the old and the new rows on the same input, grouped by its reason.
+      to:
+        - stage: build
+          when: A value moved without an agreed reason, an expected one did not move, or a check failed.
+          x-qualitylayer: { fact: suite.failed }
+        - stage: verify
+          when: Every difference has an agreed reason and the checks passed.
+          x-qualitylayer: { fact: suite.passed }
+      x-qualitylayer:
+        surface: checks
+        runner: ql/local-shell
+        suite: compare
+        loop: { maxRounds: 3, onBlocked: ask }
+        memory: "off"
+    verify:
+      displayName: Verify & PR
+      worker: lead
+      prompt: { file: stages/verify.md }
+      inputs: The changed logic and the comparison.
+      outputs: The comparison on the final tree, the recalculated rows and the drafted pull request.
+      gates:
+        final:
+          prompt: May the published numbers move like this? Review old against new, the reason for every difference and the largest changes.
+          outputs: Approve, or give feedback for a fix.
+          x-qualitylayer: { kind: approve, final: true }
+        publish:
+          when: The person chose to open a pull request.
+          prompt: Show the repository, branches, commits and the exact title and body.
+          outputs: Push and create the pull request, or leave it.
+          x-qualitylayer: { kind: publish, action: pr.create }
+      to:
+        - stage: build
+          when: The person gave feedback for a fix.
+          x-qualitylayer: { fact: gate.changes-requested, gate: final }
+        - stage: end
+          when: The person approved the new numbers.
+          x-qualitylayer: { fact: gate.approved, gate: final }
+      x-qualitylayer:
+        surface: verify
+        suite: compare
+        parallel: [independent, sql]
+        memory: { read: true, capture: true, maintain: true }

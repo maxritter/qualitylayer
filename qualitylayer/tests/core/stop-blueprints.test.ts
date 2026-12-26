@@ -9,7 +9,7 @@ import {
 import { stopsOfRun } from "../../src/core/stop/stops.ts"
 import type { ResolvedFactoryRun } from "../../src/factory-contracts.ts"
 
-test("thirteen factories have 22 stops, each with its own sentence", async () => {
+test("fourteen factories have 24 stops, each with its own sentence", async () => {
   const found: Record<string, string[]> = {}
   for (const name of BUILTIN_BLUEPRINT_NAMES) {
     const { spec } = await validateFactoryFiles({
@@ -28,6 +28,7 @@ test("thirteen factories have 22 stops, each with its own sentence", async () =>
   expect(found).toMatchObject({
     standard: ["plan · rows", "verify · rows · code"],
     bugfix: ["reproduce", "root-cause · rows", "verify · rows · code"],
+    "data-logic-change": ["plan · rows", "verify · rows · code"],
     "version-upgrade": ["try · rows", "verify · rows · code"],
     "performance-fix": ["measure · rows", "verify · rows · code"],
     "docs-and-release": ["audit · rows", "signoff · rows · code"],
@@ -35,6 +36,6 @@ test("thirteen factories have 22 stops, each with its own sentence", async () =>
     "continuous-pr-maintainer": [],
     watcher: [],
   })
-  expect(Object.keys(found)).toHaveLength(13)
-  expect(Object.values(found).flat()).toHaveLength(22)
+  expect(Object.keys(found)).toHaveLength(14)
+  expect(Object.values(found).flat()).toHaveLength(24)
 })

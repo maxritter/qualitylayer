@@ -29,6 +29,7 @@ test.each([
   ["ql/security-hardening", ["implement", "checks", "audit", "verify"]],
   ["ql/docs-and-release", ["update", "copy-checks", "media", "signoff"]],
   ["ql/ci-flake-healer", ["fix", "soak", "verify"]],
+  ["ql/data-logic-change", ["build", "compare", "verify"]],
   ["ql/version-upgrade", ["upgrade", "compare", "verify"]],
   ["ql/performance-fix", ["build", "compare", "verify"]],
 ])(

@@ -132,6 +132,43 @@
       "gitShareState": "committed"
     },
     {
+      "id": "ql/data-logic-change",
+      "name": "Data logic change",
+      "description": "For a change to how numbers are calculated. You agree on worked examples first, then see old and new results side by side, with a reason for every difference.",
+      "builtIn": true,
+      "kind": "task",
+      "taskTypes": ["feature"],
+      "relDir": null,
+      "valid": true,
+      "errorCount": 0,
+      "warningCount": 0,
+      "stageCount": 4,
+      "stages": [
+        {
+          "id": "plan",
+          "displayName": "Agree on the Numbers",
+          "surface": "plan"
+        },
+        {
+          "id": "build",
+          "displayName": "Build",
+          "surface": "build"
+        },
+        {
+          "id": "compare",
+          "displayName": "Old Against New",
+          "surface": "checks"
+        },
+        {
+          "id": "verify",
+          "displayName": "Verify & PR",
+          "surface": "verify"
+        }
+      ],
+      "triggerSummary": "Manual · Board · Issue",
+      "gitShareState": "committed"
+    },
+    {
       "id": "ql/delivery",
       "name": "Feature delivery",
       "description": "For a feature that also gets a clean-up, checks and reviews before Verify. You approve the Plan and the finished change.",
@@ -2704,6 +2741,479 @@
         "workers/lead/worker.md": {
           "content": "---\nworkerRole: foreman\ndescription: Reads the pull requests that changed and says what needs the person.\nx-qualitylayer:\n  uses: ql/planner\n  allowOverride: true\n  permission:\n    max: own\n---\n\nYou read open pull requests and say plainly what changed and what they need. You never push, post, merge or write a file.\n",
           "sha256": "a4942e97c6144eef284cf41d6b17c840e4203dc81780ad142e3a29ced9f9a9e9"
+        }
+      }
+    },
+    "ql/data-logic-change": {
+      "spec": {
+        "id": "ql/data-logic-change",
+        "schemaVersion": "0.2.0",
+        "profile": 1,
+        "name": "Data logic change",
+        "description": "For a change to how numbers are calculated. You agree on worked examples first, then see old and new results side by side, with a reason for every difference.",
+        "builtIn": true,
+        "relDir": null,
+        "kind": "task",
+        "category": "Data",
+        "icon": "scale",
+        "taskTypes": ["feature"],
+        "workspace": {
+          "mode": "launch-choice",
+          "locked": false,
+          "branchTemplate": "{type}/{slug}"
+        },
+        "repositories": [],
+        "parameters": {
+          "pullRequest": {
+            "id": "pullRequest",
+            "label": "Pull request",
+            "scope": "task",
+            "locked": false,
+            "advanced": false,
+            "stage": "verify",
+            "type": "enum",
+            "choices": [
+              {
+                "value": "draft",
+                "label": "Draft",
+                "icon": "git-pull-request-draft"
+              },
+              {
+                "value": "ready",
+                "label": "Ready for review",
+                "icon": "git-pull-request"
+              }
+            ],
+            "default": "draft"
+          }
+        },
+        "suites": {
+          "compare": {
+            "id": "compare",
+            "label": "Old against new",
+            "steps": [
+              {
+                "id": "regression-test",
+                "label": "Agreed rows as tests",
+                "required": true,
+                "timeoutSeconds": 120,
+                "onUnavailable": "fail",
+                "onFail": "loop-to-implement",
+                "span": {
+                  "file": "factory.yaml",
+                  "startLine": 32,
+                  "endLine": 32
+                },
+                "kind": "builtin",
+                "use": "regression-test"
+              },
+              {
+                "id": "compare",
+                "required": true,
+                "timeoutSeconds": 1800,
+                "onUnavailable": "recover",
+                "onFail": "loop-to-implement",
+                "span": {
+                  "file": "factory.yaml",
+                  "startLine": 33,
+                  "endLine": 33
+                },
+                "kind": "component",
+                "component": "ql/check/compare-with-base",
+                "resultFormat": "ql-check-result/v1",
+                "onSlice": false
+              },
+              {
+                "id": "project-checks",
+                "required": true,
+                "timeoutSeconds": 120,
+                "onUnavailable": "recover",
+                "onFail": "loop-to-implement",
+                "span": {
+                  "file": "factory.yaml",
+                  "startLine": 34,
+                  "endLine": 34
+                },
+                "kind": "builtin",
+                "use": "project-checks"
+              }
+            ]
+          }
+        },
+        "reviews": {
+          "independent": {
+            "id": "independent",
+            "kind": "independent",
+            "label": "Recalculation",
+            "mode": "always",
+            "worker": "reviewer",
+            "isolation": "auto",
+            "familyConstraint": "any",
+            "fallbackOtherwise": "fresh-session",
+            "required": true,
+            "writes": "tests-and-docs",
+            "recheck": "failed-only"
+          },
+          "sql": {
+            "id": "sql",
+            "kind": "command",
+            "component": "ql/review/sql-query-plan",
+            "when": {
+              "changed": ["**/*.sql", "**/models/**", "**/repositories/**"]
+            },
+            "isolation": "auto",
+            "familyConstraint": "any",
+            "fallbackOtherwise": "fresh-session",
+            "required": true,
+            "writes": "none",
+            "recheck": "failed-only"
+          }
+        },
+        "pr": {
+          "forge": "github",
+          "mode": {
+            "param": "pullRequest"
+          },
+          "autoMerge": "never",
+          "merge": "never",
+          "requires": {
+            "suites": ["compare"],
+            "finalTree": true
+          },
+          "create": {
+            "gate": "publish",
+            "confirm": "per-run"
+          },
+          "watch": {
+            "mode": true,
+            "wake": true
+          }
+        },
+        "blueprint": {
+          "foreman": "lead",
+          "start": [
+            {
+              "stage": "plan"
+            }
+          ],
+          "stages": {
+            "plan": {
+              "id": "plan",
+              "displayName": "Agree on the Numbers",
+              "worker": "lead",
+              "outputs": "The old and the new rule, real rows with today's value and the agreed one, what must not move, who reads the output, and Done means.",
+              "promptFile": "stages/plan.md",
+              "gates": {
+                "plan": {
+                  "id": "plan",
+                  "prompt": "Are these the right numbers? Review the old and the new rule, the worked examples, who reads this output and what must stay the same. No code has changed yet.",
+                  "outputs": "Approve, or correct a number.",
+                  "kind": "approve",
+                  "final": false,
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 75,
+                    "endLine": 77
+                  }
+                }
+              },
+              "gateOrder": ["plan"],
+              "to": [
+                {
+                  "stage": "plan",
+                  "when": "The person corrected a number or the rule.",
+                  "fact": "gate.changes-requested",
+                  "gate": "plan",
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 79,
+                    "endLine": 81
+                  }
+                },
+                {
+                  "stage": "build",
+                  "when": "The person approved the numbers.",
+                  "fact": "gate.approved",
+                  "gate": "plan",
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 82,
+                    "endLine": 84
+                  }
+                }
+              ],
+              "surface": "plan",
+              "stepProjection": "plan",
+              "usesOverride": "ql/planner",
+              "runner": "ql/local-cli",
+              "questions": "ask",
+              "session": {
+                "start": "inherit",
+                "writes": "none"
+              },
+              "loop": {
+                "maxRounds": null,
+                "onBlocked": "handback"
+              },
+              "memory": "auto",
+              "planSections": [
+                {
+                  "op": "add",
+                  "id": "worked-examples",
+                  "title": "Worked examples",
+                  "as": "table",
+                  "anchor": {
+                    "side": "after",
+                    "target": "summary"
+                  },
+                  "hint": "Five to eight real rows: which row, its value today, the value it should have, and why.",
+                  "originFile": "factory.yaml"
+                }
+              ],
+              "span": {
+                "file": "factory.yaml",
+                "startLine": 69,
+                "endLine": 91
+              }
+            },
+            "build": {
+              "id": "build",
+              "displayName": "Build",
+              "worker": "lead",
+              "inputs": "The approved numbers.",
+              "outputs": "The agreed rows as tests, the changed logic, and compare.json with the rows expected to move and why.",
+              "promptFile": "stages/build.md",
+              "gates": {},
+              "gateOrder": [],
+              "to": [
+                {
+                  "stage": "compare"
+                }
+              ],
+              "surface": "build",
+              "stepProjection": "implement",
+              "runner": "ql/local-cli",
+              "questions": "off",
+              "session": {
+                "start": "continue",
+                "writes": "workspace"
+              },
+              "loop": {
+                "maxRounds": null,
+                "onBlocked": "handback"
+              },
+              "memory": "auto",
+              "span": {
+                "file": "factory.yaml",
+                "startLine": 93,
+                "endLine": 102
+              }
+            },
+            "compare": {
+              "id": "compare",
+              "displayName": "Old Against New",
+              "worker": "lead",
+              "outputs": "Every difference between the old and the new rows on the same input, grouped by its reason.",
+              "promptFile": "stages/compare.md",
+              "gates": {},
+              "gateOrder": [],
+              "to": [
+                {
+                  "stage": "build",
+                  "when": "A value moved without an agreed reason, an expected one did not move, or a check failed.",
+                  "fact": "suite.failed",
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 109,
+                    "endLine": 111
+                  }
+                },
+                {
+                  "stage": "verify",
+                  "when": "Every difference has an agreed reason and the checks passed.",
+                  "fact": "suite.passed",
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 112,
+                    "endLine": 114
+                  }
+                }
+              ],
+              "surface": "checks",
+              "stepProjection": "verify",
+              "runner": "ql/local-shell",
+              "questions": "off",
+              "session": {
+                "start": "inherit",
+                "writes": "none"
+              },
+              "loop": {
+                "maxRounds": 3,
+                "onBlocked": "ask"
+              },
+              "memory": "off",
+              "suite": "compare",
+              "span": {
+                "file": "factory.yaml",
+                "startLine": 104,
+                "endLine": 120
+              }
+            },
+            "verify": {
+              "id": "verify",
+              "displayName": "Verify & PR",
+              "worker": "lead",
+              "inputs": "The changed logic and the comparison.",
+              "outputs": "The comparison on the final tree, the recalculated rows and the drafted pull request.",
+              "promptFile": "stages/verify.md",
+              "gates": {
+                "final": {
+                  "id": "final",
+                  "prompt": "May the published numbers move like this? Review old against new, the reason for every difference and the largest changes.",
+                  "outputs": "Approve, or give feedback for a fix.",
+                  "kind": "approve",
+                  "final": true,
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 129,
+                    "endLine": 131
+                  }
+                },
+                "publish": {
+                  "id": "publish",
+                  "when": "The person chose to open a pull request.",
+                  "prompt": "Show the repository, branches, commits and the exact title and body.",
+                  "outputs": "Push and create the pull request, or leave it.",
+                  "kind": "publish",
+                  "final": false,
+                  "action": "pr.create",
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 133,
+                    "endLine": 136
+                  }
+                }
+              },
+              "gateOrder": ["final", "publish"],
+              "to": [
+                {
+                  "stage": "build",
+                  "when": "The person gave feedback for a fix.",
+                  "fact": "gate.changes-requested",
+                  "gate": "final",
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 138,
+                    "endLine": 140
+                  }
+                },
+                {
+                  "stage": "end",
+                  "when": "The person approved the new numbers.",
+                  "fact": "gate.approved",
+                  "gate": "final",
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 141,
+                    "endLine": 143
+                  }
+                }
+              ],
+              "surface": "verify",
+              "stepProjection": "verify",
+              "runner": "ql/local-cli",
+              "questions": "off",
+              "session": {
+                "start": "inherit",
+                "writes": "none"
+              },
+              "loop": {
+                "maxRounds": null,
+                "onBlocked": "handback"
+              },
+              "memory": {
+                "read": true,
+                "capture": true,
+                "maintain": true
+              },
+              "suite": "compare",
+              "parallel": ["independent", "sql"],
+              "span": {
+                "file": "factory.yaml",
+                "startLine": 122,
+                "endLine": 148
+              }
+            }
+          },
+          "stageOrder": ["plan", "build", "compare", "verify"]
+        },
+        "workers": {
+          "lead": {
+            "id": "lead",
+            "workerRole": "foreman",
+            "uses": "ql/builder",
+            "allowOverride": true,
+            "readOnly": false,
+            "instructionsFile": "workers/lead/worker.md"
+          },
+          "reviewer": {
+            "id": "reviewer",
+            "workerRole": "review",
+            "uses": "ql/reviewer",
+            "allowOverride": true,
+            "readOnly": false,
+            "instructionsFile": "workers/reviewer/worker.md"
+          }
+        },
+        "dispatchMode": "task",
+        "automations": {},
+        "components": {
+          "ql/check/compare-with-base": {
+            "origin": "builtin",
+            "kind": "check",
+            "version": "1.0.0",
+            "digest": "3bb657adf17c436187b13b23dca41230f937bf8c2e689260a0b54c46c0807709"
+          },
+          "ql/review/sql-query-plan": {
+            "origin": "builtin",
+            "kind": "review",
+            "version": "1.0.0",
+            "digest": "524ff763f59a3defca4409f624c511e30eec839d409f3a04df35e881daf00931"
+          }
+        },
+        "preservedFiles": [],
+        "diagnostics": [],
+        "valid": true
+      },
+      "treeDigest": "2eba400ff4299035e00d9bfa77b86bf316dec33b599f635090745dfdb9f7ad3a",
+      "files": {
+        "factory.yaml": {
+          "content": "# ql/blueprint/data-logic-change: the numbers are agreed on real rows first, then every difference between old and new needs a reason.\nschemaVersion: \"0.2.0\"\nname: Data logic change\ndescription: For a change to how numbers are calculated. You agree on worked examples first, then see old and new results side by side, with a reason for every difference.\nrepositories: []\nworkerDefaults:\n  model: ql/role\n\nx-qualitylayer:\n  profile: 1\n  kind: task\n  category: Data\n  icon: scale\n  taskTypes: [feature]\n  parameters:\n    pullRequest:\n      type: enum\n      label: Pull request\n      choices:\n        - { value: draft, label: Draft, icon: git-pull-request-draft }\n        - { value: ready, label: Ready for review, icon: git-pull-request }\n      default: draft\n      scope: task\n      stage: verify\n\n  checks:\n    suites:\n      compare:\n        label: Old against new\n        steps:\n          # The agreed rows have to be in the change as tests.\n          - { use: regression-test, label: Agreed rows as tests, required: true, onFail: loop-to-implement, onUnavailable: fail }\n          - { id: compare, component: ql/check/compare-with-base, required: true, onFail: loop-to-implement, onUnavailable: recover, timeout: 30m }\n          - { use: project-checks, required: true, onFail: loop-to-implement, onUnavailable: recover }\n\n  reviews:\n    independent:\n      kind: independent\n      label: Recalculation\n      mode: always\n      worker: reviewer\n      writes: tests-and-docs\n      required: true\n    sql:\n      component: ql/review/sql-query-plan\n      when: { changed: [\"**/*.sql\", \"**/models/**\", \"**/repositories/**\"] }\n      required: true\n\n  pr:\n    forge: github\n    mode: { param: pullRequest }\n    autoMerge: never\n    merge: never\n    requires:\n      suites: [compare]\n      finalTree: true\n    create: { gate: publish, confirm: per-run }\n    watch: { mode: true, wake: true }\n  triggers:\n    from: [new-task, board, issue-link]\n    localActivation: required\n\nblueprint:\n  worker: lead\n  start:\n    to: plan\n  stages:\n    plan:\n      displayName: Agree on the Numbers\n      worker: lead\n      prompt: { file: stages/plan.md }\n      outputs: The old and the new rule, real rows with today's value and the agreed one, what must not move, who reads the output, and Done means.\n      gates:\n        plan:\n          prompt: Are these the right numbers? Review the old and the new rule, the worked examples, who reads this output and what must stay the same. No code has changed yet.\n          outputs: Approve, or correct a number.\n          x-qualitylayer: { kind: approve }\n      to:\n        - stage: plan\n          when: The person corrected a number or the rule.\n          x-qualitylayer: { fact: gate.changes-requested, gate: plan }\n        - stage: build\n          when: The person approved the numbers.\n          x-qualitylayer: { fact: gate.approved, gate: plan }\n      x-qualitylayer:\n        surface: plan\n        uses: ql/planner\n        questions: ask\n        memory: auto\n        sections:\n          - { add: worked-examples, title: Worked examples, as: table, after: summary, hint: \"Five to eight real rows: which row, its value today, the value it should have, and why.\" }\n    build:\n      displayName: Build\n      worker: lead\n      prompt: { file: stages/build.md }\n      inputs: The approved numbers.\n      outputs: The agreed rows as tests, the changed logic, and compare.json with the rows expected to move and why.\n      to: compare\n      x-qualitylayer:\n        surface: build\n        session: { start: continue, writes: workspace }\n        memory: auto\n    compare:\n      displayName: Old Against New\n      worker: lead\n      prompt: { file: stages/compare.md }\n      outputs: Every difference between the old and the new rows on the same input, grouped by its reason.\n      to:\n        - stage: build\n          when: A value moved without an agreed reason, an expected one did not move, or a check failed.\n          x-qualitylayer: { fact: suite.failed }\n        - stage: verify\n          when: Every difference has an agreed reason and the checks passed.\n          x-qualitylayer: { fact: suite.passed }\n      x-qualitylayer:\n        surface: checks\n        runner: ql/local-shell\n        suite: compare\n        loop: { maxRounds: 3, onBlocked: ask }\n        memory: \"off\"\n    verify:\n      displayName: Verify & PR\n      worker: lead\n      prompt: { file: stages/verify.md }\n      inputs: The changed logic and the comparison.\n      outputs: The comparison on the final tree, the recalculated rows and the drafted pull request.\n      gates:\n        final:\n          prompt: May the published numbers move like this? Review old against new, the reason for every difference and the largest changes.\n          outputs: Approve, or give feedback for a fix.\n          x-qualitylayer: { kind: approve, final: true }\n        publish:\n          when: The person chose to open a pull request.\n          prompt: Show the repository, branches, commits and the exact title and body.\n          outputs: Push and create the pull request, or leave it.\n          x-qualitylayer: { kind: publish, action: pr.create }\n      to:\n        - stage: build\n          when: The person gave feedback for a fix.\n          x-qualitylayer: { fact: gate.changes-requested, gate: final }\n        - stage: end\n          when: The person approved the new numbers.\n          x-qualitylayer: { fact: gate.approved, gate: final }\n      x-qualitylayer:\n        surface: verify\n        suite: compare\n        parallel: [independent, sql]\n        memory: { read: true, capture: true, maintain: true }\n",
+          "sha256": "1ab1d2d944b91e1fe8e974bf8d8ebda464128b5584a2b717b5ee033f0135968a"
+        },
+        "stages/build.md": {
+          "content": "# Build\n\nTurn the agreed rows into tests and see them fail on today's code. Then change the logic.\n\nWrite `compare.json` at the root of the repository: what both versions run on, and which rows will move and why. It is part of the change. Work out these rows from the input and the rule, with a query or script of their own. Copied from the new output, they would prove nothing.\n\n```json\n{\n  \"setup\": \"python3 bill.py --out out\",\n  \"cases\": [\n    {\n      \"name\": \"Invoices\", \"run\": \"cat out/invoices.csv\", \"output\": \"rows\", \"key\": [\"customer\", \"month\"],\n      \"reasons\": [\n        { \"why\": \"The discount comes off before tax.\", \"columns\": [\"tax\", \"total\"], \"keys\": [[\"C-17\", \"2026-05\"], [\"C-20\", \"2026-05\"]] },\n        { \"why\": \"Cancelled contracts are no longer billed.\", \"rows\": \"missing\", \"keys\": [[\"C-31\", \"2026-05\"]] }\n      ],\n      \"totals\": { \"net\": 0, \"total\": -112.40 }\n    }\n  ]\n}\n```\n\nThe old and the new code each get a fresh checkout. `setup` prepares it once, and `run` prints the rows as CSV or JSON lines. Code that writes to a database gets a scratch one for each side, never a shared or production one; `$(basename \"$PWD\")` is `old` or `new`. Give every output that someone reads a case of its own, also one that is built from the changed table. `rows` is `added`, `missing` or, unless set, `changed`; `\"keys\": \"all\"` stands for every row. A row that moves for two reasons stands under both. `totals` is how much the sum of a column changes, 0 where nothing may move. Add `\"tolerance\": 0.01` for rounding, `\"ignore\": [\"loaded_at\"]` for columns that differ on every run, and top-level `\"files\": [\"data/sample.csv\"]` for input that Git ignores.\n",
+          "sha256": "a1faeb8e6f25f8bf1990aadb579beb46aab4ddacd1d45eb5a5ff9f28972fa66a"
+        },
+        "stages/compare.md": {
+          "content": "# Old Against New\n\nQualityLayer runs the old and the new code on the same input and compares them row by row, then runs the project checks. A value that moved without a reason, or one that should have moved and did not, goes back to Build.\n\nTrace one of those rows back to the input. If the code is wrong, fix the code. If the rule reaches rows nobody has agreed on, or an old error is now corrected, ask the person with that row and both values. It gets its reason in `compare.json` once they agree.\n",
+          "sha256": "a4f25591cca9ac885a3d07648ddc44796d77ff4ec192b19f7a3ae6629d932eaf"
+        },
+        "stages/plan.md": {
+          "content": "# Agree on the Numbers\n\nSettle what the numbers should be before any code changes. The repository stays as it is in this stage.\n\n- **The rule** as it is today and as it will be, in one sentence each.\n- **Worked examples:** five to eight real rows. Today's value comes from running the code; the new one you work out from the input and the new rule. Pick the rows where the two rules part, the awkward ones first.\n- **What the request leaves open:** look through the data for cases it does not mention. Each one that changes a number is a question, with a real row, the value under each answer and what you recommend.\n- **The frame:** what must not move, who reads this output, directly or through another table, and the input both versions will run on, small enough to list every row that moves. If none is on this machine, ask for a sample. Mask personal data in it first, because its rows end up on the page, in tests and in the pull request.\n\nThe page is for someone who knows the business and reads no SQL, so that they can correct a number. It shows both rules, the worked examples, a small picture of the reports and tables that read this output, and what stays the same.\n",
+          "sha256": "8c15214b153223a73a56e07e91f7257f11a9669105ddafa7f122c17562b05281"
+        },
+        "stages/verify.md": {
+          "content": "# Verify & PR\n\nDraw the page before you run `qualitylayer verify judge`: the reviewer is only handed a page that exists by then. It shows old and new as one chart, over time where the rows have a date, with the totals before and after, the difference split by reason with the number of rows and one real example each, the largest single changes, and that everything else stayed the same. `.qualitylayer/compare/result.json` has these figures, with both outputs beside it. If nothing could be compared, the page says so at the top.\n\nIf stored history has to be recalculated, name it as separate work: this task writes to no production data. The pull request takes its text from the page, with the totals before and after, and waits for the person's confirmation.\n",
+          "sha256": "4af5994d46776902f86043675ff080b87b991c5aefd7ffbe2849613ad52b60af"
+        },
+        "workers/lead/worker.md": {
+          "content": "---\nworkerRole: foreman\ndescription: Agrees the numbers with the person, changes the logic and finds the reason for every difference.\nx-qualitylayer:\n  uses: ql/builder\n  allowOverride: true\n---\n\nYou change how numbers are calculated. The person knows what a number should be; how the code gets there is yours. Green tests alone do not show that the numbers are right.\n",
+          "sha256": "dd7bcaf422c895b8554c8a8e96217ac39411ce867f9a001f5d9519785ab5e5dd"
+        },
+        "workers/reviewer/worker.md": {
+          "content": "---\nworkerRole: review\ndescription: A fresh agent that recalculates sample rows from the input, without the new code.\nx-qualitylayer:\n  uses: ql/reviewer\n---\n\nYou did not write this change. Take a row or two from each group of differences in `.qualitylayer/compare/result.json` and work out their new value from the input yourself, without the new code or its tests. Then hold `compare.json` against the approved Plan: each reason is one the person agreed to, and no output that someone reads is missing from it.\n",
+          "sha256": "f6df79e3bb9ce569475237dbc60116e515e200e5a6b7c445cfb74f6adbb5c76f"
         }
       }
     },

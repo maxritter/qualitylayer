@@ -5,7 +5,7 @@
 `/pricing` follows the design Max approved (`docs/artifacts/pricing-buy-once`): two plans, what
 happens after a year, six questions. Prices come only from `docs/site/src/lib/pricing.ts`. The header
 and footer link to it, and the hero has one line under its buttons; the homepage has no pricing section.
-The hero chip announces version 16 with its thirteen open-source factories. Billing shows a licence that
+The hero chip announces version 16 with its fourteen open-source factories. Billing shows a licence that
 was bought once by the date its updates run to; a subscriber's page stays as in version 15. The buttons
 send `create-checkout` with a plan name; in this model they answer that no checkout opens. This replaces
 the older notes below about Pricing's place between Teams and Docs.

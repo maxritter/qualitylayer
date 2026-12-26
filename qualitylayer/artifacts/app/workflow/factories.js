@@ -218,6 +218,77 @@ window.FACTORIES = [
   ]
  },
  {
+  "name": "Data logic change",
+  "stages": [
+   {
+    "name": "Agree on the Numbers",
+    "surface": "plan",
+    "kind": "stop",
+    "ask": "Are these the right numbers? Review the old and the new rule, the worked examples, who reads this output and what must stay the same. No code has changed yet.",
+    "rows": [],
+    "always": [
+     "Worked examples"
+    ],
+    "back": [
+     "Agree on the Numbers"
+    ],
+    "publishes": false,
+    "skips": false,
+    "rounds": null
+   },
+   {
+    "name": "Build",
+    "surface": "build",
+    "kind": "work",
+    "ask": "The agreed rows as tests, the changed logic, and compare.json with the rows expected to move and why.",
+    "rows": [],
+    "always": [],
+    "back": [],
+    "publishes": false,
+    "skips": false,
+    "rounds": null
+   },
+   {
+    "name": "Old Against New",
+    "surface": "checks",
+    "kind": "work",
+    "ask": "Every difference between the old and the new rows on the same input, grouped by its reason.",
+    "rows": [
+     "Agreed rows as tests",
+     "Old against new",
+     "Project checks"
+    ],
+    "always": [],
+    "back": [
+     "Build"
+    ],
+    "publishes": false,
+    "skips": false,
+    "rounds": 3
+   },
+   {
+    "name": "Verify & PR",
+    "surface": "verify",
+    "kind": "stop",
+    "ask": "May the published numbers move like this? Review old against new, the reason for every difference and the largest changes.",
+    "rows": [
+     "Agreed rows as tests",
+     "Old against new",
+     "Project checks",
+     "Recalculation",
+     "Sql"
+    ],
+    "always": [],
+    "back": [
+     "Build"
+    ],
+    "publishes": true,
+    "skips": false,
+    "rounds": null
+   }
+  ]
+ },
+ {
   "name": "Feature delivery",
   "stages": [
    {

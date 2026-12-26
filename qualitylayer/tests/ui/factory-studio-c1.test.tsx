@@ -370,6 +370,7 @@ const builtinIds = [
   "docs-and-release",
   "hotfix",
   "migration-zero-downtime",
+  "data-logic-change",
   "pr-review-triage",
   "security-hardening",
   "watcher",
@@ -411,7 +412,7 @@ describe("Factories directory", () => {
     )
     expect(rtl.screen.getByTestId("directory-standard")).toBeTruthy()
     const gallery = rtl.screen.getByTestId("blueprint-gallery")
-    expect(gallery.querySelectorAll("article").length).toBe(10)
+    expect(gallery.querySelectorAll("article").length).toBe(11)
     rtl.fireEvent.click(
       rtl.within(rtl.screen.getByTestId("blueprint-card-hotfix")).getByRole("button", {
         name: /^Actions for/,

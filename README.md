@@ -15,7 +15,7 @@
 **Turn an idea into a reviewed change with your coding agent.**<br>
 You read pages. Agents do the work between.
 
-**Version 16 is out:** [Software factories as code, with 13 open-source blueprints](https://qualitylayer.dev/blog/software-factories-as-code)
+**Version 16 is out:** [Software factories as code, with 14 open-source blueprints](https://qualitylayer.dev/blog/software-factories-as-code)
 
 <a href="https://github.com/maxritter/qualitylayer/releases"><img src="https://img.shields.io/github/v/release/maxritter/qualitylayer?sort=semver&amp;style=for-the-badge&amp;label=latest&amp;color=2076c5&amp;labelColor=30363d" alt="Latest release"></a>
 <a href="https://github.com/maxritter/qualitylayer/releases"><img src="https://img.shields.io/github/downloads/maxritter/qualitylayer/total?style=for-the-badge&amp;color=2076c5&amp;labelColor=30363d" alt="Downloads"></a>
@@ -78,7 +78,7 @@ The building blocks are open source under Apache-2.0, in [`factory/`](https://gi
 
 | | |
 | --- | --- |
-| [**Blueprints**](https://github.com/maxritter/qualitylayer/tree/main/factory/blueprints/) | 13 factories: Standard, Feature delivery, Bugfix, Hotfix, Security hardening, Zero-downtime migration, Flaky test fix, Version upgrade, Performance fix, Docs and release, Pull request review, and two that report on open pull requests |
+| [**Blueprints**](https://github.com/maxritter/qualitylayer/tree/main/factory/blueprints/) | 14 factories: Standard, Feature delivery, Bugfix, Hotfix, Security hardening, Zero-downtime migration, Data logic change, Flaky test fix, Version upgrade, Performance fix, Docs and release, Pull request review, and two that report on open pull requests |
 | [**Checks**](https://github.com/maxritter/qualitylayer/tree/main/factory/checks/) | Commands that cost no model tokens: `qlty`, `betterleaks`, `osv-scanner`, `zizmor`, `opengrep` and more |
 | [**Reviews**](https://github.com/maxritter/qualitylayer/tree/main/factory/reviews/) | Reviews by agents: plan, security, independent, design and more |
 | [**Blocks**](https://github.com/maxritter/qualitylayer/tree/main/factory/blocks/) and [**stages**](https://github.com/maxritter/qualitylayer/tree/main/factory/stages/) | Plan sections and whole stages. The [protocol](https://github.com/maxritter/qualitylayer/blob/main/factory/protocol/PROTOCOL.md) says how a block plugs in |

@@ -231,6 +231,7 @@
   const FACTORY_PATHS = {
     bugfix: [["Reproduce","bug-play",1],["Root cause","list-checks",1],["Fix","hammer"],["Verify & PR","clipboard-check",1]],
     "ci-flake-healer": [["Collect Logs & Reproduce","list-checks",1],["Root-Cause Fix","hammer"],["Soak Proof (5 runs)","shield-check"],["Verify & Draft Fix PR","clipboard-check",1]],
+    "data-logic-change": [["Agree on the Numbers","list-checks",1],["Build","hammer"],["Old Against New","shield-check"],["Verify & PR","clipboard-check",1]],
     "version-upgrade": [["Try the New Version","list-checks",1],["Upgrade","hammer"],["Old Against New","shield-check"],["Verify & PR","clipboard-check",1]],
     "performance-fix": [["Measure & Try","list-checks",1],["Build","hammer"],["Compare","shield-check"],["Verify & PR","clipboard-check",1]],
     delivery: [["Plan","list-checks",1],["Implement","hammer"],["Simplify","sparkles"],["Pre-PR Checks","shield-check"],["Parallel Reviews","scan-eye"],["Verify & PR","clipboard-check",1]],
@@ -243,7 +244,7 @@
   }
   const TASK_FACTORIES = [
     { value: "standard", label: "Standard", note: "Project default", path: STANDARD_PATH },
-    ...[["bugfix","Bugfix"],["ci-flake-healer","Flaky test fix"],["version-upgrade","Version upgrade"],["performance-fix","Performance fix"],["delivery","Feature delivery"],["docs-and-release","Docs and release"],["hotfix","Hotfix"]].map(([value,label])=>({value,label,path:FACTORY_PATHS[value]})),
+    ...[["bugfix","Bugfix"],["ci-flake-healer","Flaky test fix"],["data-logic-change","Data logic change"],["version-upgrade","Version upgrade"],["performance-fix","Performance fix"],["delivery","Feature delivery"],["docs-and-release","Docs and release"],["hotfix","Hotfix"]].map(([value,label])=>({value,label,path:FACTORY_PATHS[value]})),
   ];
   function FactoryRow({ app, value, onChange }) {
     const picked = TASK_FACTORIES.find((f) => f.value === value.factory) || TASK_FACTORIES[0];

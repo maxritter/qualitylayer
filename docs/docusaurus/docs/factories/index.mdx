@@ -28,7 +28,7 @@ Every factory has a Blueprint: your agent does each stage, and the amber points 
 ![A Blueprint: Start, Plan with your approval, Implement, Checks and reviews with a way back for fixes, Verify with your approval, then the pull request](pathname:///img/diagrams/factory-blueprint-light.svg)
 ![A Blueprint: Start, Plan with your approval, Implement, Checks and reviews with a way back for fixes, Verify with your approval, then the pull request](pathname:///img/diagrams/factory-blueprint-dark.svg)
 
-## 13 blueprints {#blueprints}
+## 14 blueprints {#blueprints}
 
 Start from one, then extend it. In a command its name starts with `ql/`, as in `ql/bugfix`; only `factory init --template` takes the bare name. **Preview** in Factories marks a blueprint still being tested, and says what is missing. All are open source (Apache-2.0) in [`factory/blueprints/`](https://github.com/maxritter/qualitylayer/tree/main/factory/blueprints). Writing, checking and previewing a factory needs no licence; running one needs a trial or a [licence](../reference/settings.mdx#licence).
 
@@ -40,6 +40,7 @@ Start from one, then extend it. In a command its name starts with `ql/`, as in `
 | `hotfix` | For an urgent fix in few steps. The problem is reproduced, fixed, checked and reviewed before you approve it. | task |
 | `security-hardening` | For a change that touches access, secrets or untrusted input. You get a threat Plan, security scans and a separate audit before you sign off. | task |
 | `migration-zero-downtime` | For a database change without downtime. You sign off the schema and rollback Plan, and the migration runs on a scratch database first. | task |
+| `data-logic-change` | For a change to how numbers are calculated. You agree on worked examples first, then see old and new results side by side, with a reason for every difference. | task |
 | `ci-flake-healer` | For a test that fails now and then. Your agent finds the cause, fixes it and proves it with five green runs in a row. | task |
 | `version-upgrade` | For moving a library, framework or runtime to a new major version. Your agent tries it first and shows you what really breaks; then old and new run on the same inputs. | task |
 | `performance-fix` | For an endpoint, query or job that is too slow. Your agent measures it, tries up to three fixes and shows you their numbers; you pick one, and it is measured again against the old code. | task |
@@ -95,7 +96,7 @@ blueprint:
 | `guardrails` | stage | `maxAttempts`, `maxMinutes`, `onExceed: pause-human \| fail \| skip`, so a stage cannot circle. `pause-human` applies to stages without a gate of their own; Plan, build and Verify stages already wait for you |
 | `parallel`, `concurrency` | check suite | Run independent checks at once, up to `concurrency.max` |
 
-Use a specialised blueprint when the work has a different shape: `bugfix` when a confirmed reproduction must come before any code, `hotfix` for an urgent production fix, `migration-zero-downtime` for schema changes, `version-upgrade` for a new major version, `performance-fix` for code that is too slow, and `continuous-pr-maintainer` for a report on a schedule.
+Use a specialised blueprint when the work has a different shape: `bugfix` when a confirmed reproduction must come before any code, `hotfix` for an urgent production fix, `migration-zero-downtime` for schema changes, `data-logic-change` when the numbers themselves change and someone has to explain why, `version-upgrade` for a new major version, `performance-fix` for code that is too slow, and `continuous-pr-maintainer` for a report on a schedule.
 
 ## Building blocks {#building-blocks}
 

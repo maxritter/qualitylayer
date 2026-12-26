@@ -9,7 +9,8 @@ import { createHash } from "node:crypto"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import type { Ctx, Env } from "../../ctx.ts"
-import { detectAgent, sessionIdentity } from "../agents/detect.ts"
+import { agentSession, detectAgent, sessionIdentity } from "../agents/detect.ts"
+import { type CallerCtx, processesAbove } from "../agents/detect-process.ts"
 import { closeWorkingRecords } from "../git/working-records.ts"
 import {
   assignBinding,
@@ -68,9 +69,20 @@ export function sessionKey(env: Pick<Env, "get">): string | null {
   return null
 }
 
-/** No agent session names itself: a script or a person's own shell, so nobody is at work on what it starts. */
-export const outsideAgentSession = (env: Pick<Env, "get">): boolean =>
-  sessionKey(env) === null && detectAgent(env) === "unknown"
+/**
+ * A script or a person's own shell, so nobody is at work on what it starts: nothing names an agent and
+ * none is above this command. A terminal's window number says nothing about who types in it; it only
+ * decides where the system does not show the processes, as in an agent's sandbox.
+ */
+export function outsideAgentSession(ctx: CallerCtx): boolean {
+  const { env } = ctx
+  const named = agentSession(env) !== null || Boolean(env.get("QUALITYLAYER_SESSION")?.trim())
+  if (named || detectAgent(env) !== "unknown") return false
+  // A test run inside an agent's session must not find that agent.
+  if (env.get("QUALITYLAYER_SESSION_BINARY") === "off") return true
+  const above = processesAbove(ctx)
+  return above === null ? sessionKey(env) === null : above.every(({ agent }) => agent === null)
+}
 
 type Binding = { slug: string; at: number; source?: "workflow" }
 

@@ -1,5 +1,6 @@
 // Parent-process inspection to identify the nearest running native agent.
 
+import type { Ctx, Env } from "../../ctx.ts"
 import { windows } from "../platform.ts"
 import { isLineText } from "../text-boundaries.ts"
 import { recentWindowsProcesses, type WindowsProcess } from "../windows-processes.ts"
@@ -132,6 +133,11 @@ export function parentProcesses(): ParentProcess[] | null {
     return null
   }
 }
+
+export type CallerCtx = { env: Pick<Env, "get">; processesAbove?: Ctx["processesAbove"] }
+
+/** The processes above the command `ctx` stands for. */
+export const processesAbove = (ctx: CallerCtx) => (ctx.processesAbove ?? parentProcesses)()
 
 let nearestKnown: NearestAgent | null | undefined
 

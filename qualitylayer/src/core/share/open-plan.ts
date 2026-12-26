@@ -111,7 +111,7 @@ export async function openAsPlan(
   bundle: Bundle,
   options: Pick<PlanOptions, "answers"> = {},
 ): Promise<Result<Task>> {
-  const waits = outsideAgentSession(ctx.env) ? { script: true as const } : {}
+  const waits = outsideAgentSession(ctx) ? { script: true as const } : {}
   const started = await startShared(ctx, repo, bundle, { ...options, ...waits })
   return started.ok ? ok(started.data.task) : started
 }

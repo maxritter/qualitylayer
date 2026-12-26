@@ -58,9 +58,9 @@ async function resolveLinkedStart(
 
 /**
  * `task start "<request>"`: a task at Plan. An agent's session gets the Plan's brief and owns the
- * task; a script (no agent session, or `--plan`) gets the task's names and it waits on Home, where
- * `--plan` also asks the local server to start the planning agent. `--from-plan <file|->` starts it
- * from the person's own plan, kept as given.
+ * task; a script or a person's own terminal (no agent, or `--plan`) gets the task's names and it
+ * waits on Home, where `--plan` also asks the local server to start the planning agent.
+ * `--from-plan <file|->` starts it from the person's own plan, kept as given.
  */
 export async function startTaskCmd(
   ctx: Ctx,
@@ -124,8 +124,8 @@ async function startLinked(
 async function executeStart(ctx: Ctx, input: ParsedTaskStart): Promise<Result<unknown>> {
   const choice = await launchChoice(ctx, input)
   if (!choice.ok) return choice
-  // No agent session names itself: a script starts the task, and it waits on Home.
-  const script = input.plan || outsideAgentSession(ctx.env)
+  // No agent runs this: a script or a person starts the task, and it waits on Home.
+  const script = input.plan || outsideAgentSession(ctx)
   const refused = await plannersRefusal(ctx, input, script)
   if (refused !== null) return refused
   const linkInfo = await resolveLinkedStart(ctx, input, script)

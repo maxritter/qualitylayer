@@ -7,7 +7,7 @@
 
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { agentSession, detectAgent, sessionIdentity } from "../agents/detect.ts"
-import { type ParentProcess, parentProcesses } from "../agents/detect-process.ts"
+import { type ParentProcess, processesAbove } from "../agents/detect-process.ts"
 import type { NativeAgent } from "../agents/ids.ts"
 import { ownSession } from "./bind.ts"
 import { codexLauncherChild } from "./codex-launcher.ts"
@@ -72,8 +72,6 @@ function outsideCaller(ctx: Ctx, above: readonly ParentProcess[]): Result<Sessio
     ? refuse(COPIED)
     : ok({ agent: own.agent, session: own.id, cwd: ctx.env.cwd(), run: null })
 }
-
-const processesAbove = (ctx: Ctx) => (ctx.processesAbove ?? parentProcesses)()
 
 /** The managed run this command belongs to, whatever its environment says; null outside one. */
 export const runAbove = (ctx: Ctx): RunRecord | null =>

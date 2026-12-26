@@ -118,6 +118,12 @@ describe("task start", () => {
 
     expect(code).toBe(0)
     expect(reply).toMatchObject({ title: "Export as CSV", step: "plan", planning: "waiting" })
+    // The reply says nothing of it: only the person who reads the plain answer needs the next step.
+    expect(JSON.stringify(reply)).not.toContain("Start here")
+    const typed = await taskCmd(mem.ctx, ["start", "Import from CSV"])
+    expect(typed.ok && typed.terminalText).toEndWith(
+      "\nplanning: waiting\n\nIt waits on Home in the App. Open it there and press Start here.",
+    )
     expect(reply).not.toHaveProperty("instructions")
     const task = await loadTask(mem.ctx, repo, String(reply.task))
     if (task === null) throw new Error("the task was not created")
@@ -129,6 +135,24 @@ describe("task start", () => {
     const now = mem.clock.now() + 60_000
     const { shell } = forYouIn({ tasks: [summary.data], project: "", agent: "", now })
     expect(shell.idle.map((idle) => idle.id)).toEqual([String(reply.id)])
+  })
+
+  test("a person's own terminal is no agent; an agent known only by its process is one", async () => {
+    const env = { HOME: "/home/test", QUALITYLAYER_NO_COCKPIT: "1", TERM_SESSION_ID: "window-1" }
+    mem = memCtx({ env })
+    const repo = await repoOf()
+    const onRecord = async (task: unknown) => {
+      const found = await loadTask(mem.ctx, repo, String(task))
+      if (found === null) throw new Error("the task was not created")
+      return mem.ctx.fs.exists(`${found.runtimeDir}/session.json`)
+    }
+    const typed = await through(mem.ctx).json(["task", "start", "Add CSV export"])
+    expect(typed.reply.planning).toBe("waiting")
+    expect(await onRecord(typed.reply.task)).toBe(false)
+
+    mem.ctx.processesAbove = () => [{ pid: 2, agent: "grok" }]
+    const started = await through(mem.ctx).json(["task", "start", "Add JSON export"])
+    expect(await onRecord(started.reply.task)).toBe(true)
   })
 
   test("a second identical call creates a second task", async () => {

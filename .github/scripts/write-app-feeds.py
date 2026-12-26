@@ -14,7 +14,7 @@ packages), so a site staged before publication already names it. --releases-json
 GitHub release list instead of the API. A release from version 16 on is dated by its manifest's
 pub_date, the commit time that is also in the binary: it decides which bought licences cover it. GH_TOKEN or GITHUB_TOKEN lifts the rate limit.
 """
-import argparse, functools, json, os, re, sys, time, urllib.request
+import argparse, json, os, re, sys, time, urllib.request
 from pathlib import Path
 
 PACKAGES = [  # download-page order: QualityLayer-<version>-<tail>
@@ -36,19 +36,10 @@ def natural(text):
     return [(0, int(part), '') if part.isdigit() else (1, 0, part) for part in re.split(r'(\d+)', text) if part]
 
 
-def compare(a, b):
-    """Major.minor.patch[-pre.N] compared numerically; a prerelease sorts before its release."""
-    (ca, _, pa), (cb, _, pb) = a.partition('-'), b.partition('-')
-    xa, xb = [int(n or 0) for n in ca.split('.')], [int(n or 0) for n in cb.split('.')]
-    if xa != xb: return -1 if xa < xb else 1
-    if pa == pb: return 0
-    if not pa: return 1
-    if not pb: return -1
-    ka, kb = natural(pa), natural(pb)
-    return 0 if ka == kb else -1 if ka < kb else 1
-
-
-version_key = functools.cmp_to_key(compare)
+def version_key(version):
+    """Major.minor.patch[-pre.N] ordered numerically; a prerelease sorts before its release."""
+    core, _, prerelease = version.partition('-')
+    return [int(n or 0) for n in core.split('.')], not prerelease, natural(prerelease)
 
 
 def github(url, token, accept='application/vnd.github+json'):
@@ -75,6 +66,11 @@ def release_list(repo, token, saved):
     raise ValueError('Release list longer than expected')
 
 
+def major(row):
+    """The major version of a row whose tag is a version."""
+    return int(row['tag_name'][1:].split('.')[0])
+
+
 def clean_notes(body):
     return re.sub(r'<!--[\s\S]*?-->', '', body).strip() if isinstance(body, str) else None
 
@@ -86,7 +82,7 @@ def manifest_asset(row):
 def carries_app(row):
     tag = row.get('tag_name')
     if row.get('draft') is True or not isinstance(tag, str) or not APP_TAG.match(tag): return False
-    return int(tag[1:].split('.')[0]) >= 12 and manifest_asset(row) is not None
+    return major(row) >= 12 and manifest_asset(row) is not None
 
 
 def newest(rows, channel):
@@ -119,7 +115,7 @@ def manifest_of(row, token):
 def release_date(row, token):
     """The one date of a release: its manifest's from version 16 on, else when GitHub published it."""
     date = row.get('published_at')
-    if carries_app(row) and int(row['tag_name'][1:].split('.')[0]) >= DATED_BY_MANIFEST:
+    if carries_app(row) and major(row) >= DATED_BY_MANIFEST:
         date = re.sub(r'\.\d+Z$', 'Z', manifest_of(row, token).get('pub_date') or '')
         if not PUBLISHED.match(date): raise ValueError(row['tag_name'] + ' carries no release date')
     return date if isinstance(date, str) and PUBLISHED.match(date) else None

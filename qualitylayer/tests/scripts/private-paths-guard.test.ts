@@ -57,6 +57,8 @@ test("the pre-push hook stops a leak in an earlier commit and knows no switch", 
     for (const file of [
       "hooks/pre-push",
       "scripts/check_source_policy.py",
+      "scripts/source_policy_git.py",
+      "scripts/source_policy_lists.py",
       "private-paths.txt",
       "private-folders.txt",
     ]) {

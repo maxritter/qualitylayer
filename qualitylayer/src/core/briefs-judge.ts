@@ -158,7 +158,7 @@ function judgeAssignmentNote(
 ): string | undefined {
   return committedDiff
     ? assignment?.note?.replace(
-        "The diff against the effective base includes tracked working edits with the normal exclusions; inspect untracked files directly.",
+        "The diff against the effective base includes tracked working edits with the normal exclusions; inspect directly the untracked files it does not leave out.",
         "The diff above shows committed changes. Inspect local inputs recorded for your assignment separately.",
       )
     : assignment?.note

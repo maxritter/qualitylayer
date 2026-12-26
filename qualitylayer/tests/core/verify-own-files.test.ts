@@ -9,7 +9,12 @@ import { scanPathsForTask } from "../../src/core/code-quality/scanners/task-scan
 import { agentFileOf } from "../../src/core/docs/names.ts"
 import { recordBuildStart } from "../../src/core/git/build-start.ts"
 import { recordEdits } from "../../src/core/git/session-edits.ts"
-import { changeWords, taskChange } from "../../src/core/git/task-change.ts"
+import {
+  changeWords,
+  otherWork,
+  taskChange,
+  taskDiffCommand,
+} from "../../src/core/git/task-change.ts"
 import { changeSection } from "../../src/core/review/cross-diff.ts"
 import { patchReadme } from "../../src/core/task/store.ts"
 import { writeCardsFile } from "../helpers/cardFiles.ts"
@@ -17,6 +22,10 @@ import { world } from "../helpers/lastingWorld.ts"
 import { TASK_CARDS } from "../helpers/taskDocs.ts"
 
 const YOURS = ["notes.md", "price.js", "reports/march.csv", "tool.sh"]
+
+/** What a reviewer sees that runs the command in the repository. */
+const seen = (repo: { dir: string }, command: string) =>
+  Bun.$`sh -c ${command}`.cwd(repo.dir).quiet().text()
 
 /** A checkout with the person's own uncommitted files, in which a task's build then starts. */
 async function started(name: string) {
@@ -91,11 +100,62 @@ test("a file the task changed is never left out", async () => {
     const loose = await taskChange(repo.ctx, task, base)
     expect(loose.allFiles).toEqual([...files, ...(process.platform === "win32" ? [] : ["tool.sh"])])
     expect(loose.others.filter((path) => path !== "tool.sh")).toEqual(["reports/march.csv"])
+    // The reviewers read what is counted: the older record of the other task hides nothing.
+    expect(await otherWork(repo.ctx, task)).not.toContain("shared.ts")
+    await repo.git("add", "shared.ts")
+    expect(await seen(repo, await taskDiffCommand(repo.ctx, task, base))).toContain("then ours")
+    await repo.git("reset", "-q", "shared.ts")
     await repo.git("add", "reports")
     await repo.git("commit", "-q", "-m", "committed meanwhile")
     const committed = await taskChange(repo.ctx, task, base)
     expect(committed.committed).toEqual(["reports/march.csv", "script.js"])
     expect(committed.allFiles).toContain("reports/march.csv")
+  } finally {
+    await w.cleanup()
+  }
+})
+
+test("a file another task left counts once somebody made it executable", async () => {
+  const { w, repo, task, base } = await started("made-to-run")
+  try {
+    await repo.write({ "theirs.sh": "echo\n", "theirs-runs.sh": "echo\n" })
+    await chmod(join(repo.dir, "theirs-runs.sh"), 0o755)
+    await recordEdits(repo.ctx, {
+      ...{ repo: repo.ref, key: "theirs", task: "another-task", cwd: repo.dir },
+      paths: ["theirs.sh", "theirs-runs.sh"],
+    })
+    const left = ["theirs-runs.sh", "theirs.sh"]
+    expect((await taskChange(repo.ctx, task, base)).others).toEqual(expect.arrayContaining(left))
+    if (process.platform === "win32") return
+    await chmod(join(repo.dir, "theirs.sh"), 0o755)
+    const change = await taskChange(repo.ctx, task, base)
+    expect(change.unclear).toContain("theirs.sh")
+    expect(change.others).toContain("theirs-runs.sh")
+  } finally {
+    await w.cleanup()
+  }
+})
+
+test("the reviewers' command leaves out any number of other files", async () => {
+  const w = await world()
+  try {
+    const repo = await w.repo("many-others")
+    const names = Array.from({ length: 60 }, (_, n) => `notes/it's ${n}.md`)
+    const all = (text: string) => Object.fromEntries(names.map((name) => [name, text]))
+    await repo.write({ "src/cart.js": "one\n", ...all("a\n") })
+    const base = await repo.commit("base")
+    await repo.write(all("my notes\n"))
+    const lastWeek = new Date(Date.now() - 7 * 24 * 3_600_000)
+    for (const name of names) await utimes(join(repo.dir, name), lastWeek, lastWeek)
+    const task = { ...(await repo.task("change the cart")), stage: "verify" as const }
+    await patchReadme(repo.ctx, task, { base, base_ref: "main", stage: "verify" })
+    await recordBuildStart(repo.ctx, task)
+    await repo.write({ "src/cart.js": "two\n" })
+    const command = await taskDiffCommand(repo.ctx, task, base)
+    expect(command.length).toBeLessThan(500)
+    const text = await seen(repo, command)
+    expect(text).toContain("+two")
+    expect(text).not.toContain("my notes")
   } finally {
     await w.cleanup()
   }

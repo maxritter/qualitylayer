@@ -62,7 +62,7 @@ export async function prepareJudgeAdmission(ctx: Ctx, task: Task): Promise<Judge
     head,
     ...(unowned
       ? {
-          note: `${unowned.message.replace(/\.$/, "")}. Read and run the current working tree in full (HEAD ${head ?? "unknown"} plus local edits). The diff against the effective base includes tracked working edits with the normal exclusions; inspect untracked files directly. No committed-source ownership is claimed.`,
+          note: `${unowned.message.replace(/\.$/, "")}. Read and run the current working tree in full (HEAD ${head ?? "unknown"} plus local edits). The diff against the effective base includes tracked working edits with the normal exclusions; inspect directly the untracked files it does not leave out. No committed-source ownership is claimed.`,
         }
       : {}),
   }

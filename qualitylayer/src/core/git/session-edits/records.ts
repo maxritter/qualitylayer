@@ -1,7 +1,7 @@
-import { createHash } from "node:crypto"
 import { isAbsolute, join, relative, resolve, sep } from "node:path"
 import type { Ctx } from "../../../ctx.ts"
 import { projectRuntimeDir } from "../../paths.ts"
+import { CONTENT_LIMIT, witnessed } from "./witness.ts"
 
 export {
   otherTasksOnly,
@@ -20,6 +20,8 @@ export type SessionEdits = {
   task: string
   files: Record<string, number>
   contents?: Record<string, string>
+  /** The files that were executable when `contents` was read. */
+  runs?: string[]
   /** The commits this session's shell commands left at HEAD (`git commit` and the like), by time. */
   commits?: Record<string, number>
 }
@@ -29,24 +31,6 @@ export const KEEP_MS = 3 * 24 * 3_600_000
 
 /** The earliest time the records can still vouch for: anything before it has expired from them. */
 export const editsKeptSince = (ctx: Ctx): number => ctx.clock.now() - KEEP_MS
-export const CONTENT_LIMIT = 1024 * 1024
-
-/** A bounded exact-content witness; missing, linked or large inputs remain unattributed. */
-export async function editContent(
-  ctx: Ctx,
-  path: string,
-  remaining: number,
-): Promise<{ digest: string | null; charged: number }> {
-  const cap = Math.min(remaining, CONTENT_LIMIT)
-  if (!ctx.fs.readRegularFile || cap <= 0) return { digest: null, charged: 0 }
-  try {
-    const bytes = await ctx.fs.readRegularFile(path, cap)
-    return { digest: createHash("sha256").update(bytes).digest("hex"), charged: bytes.length }
-  } catch {
-    // A failed read may already have consumed its allowance; never reuse those bytes for another file.
-    return { digest: null, charged: cap }
-  }
-}
 
 export const editsDir = (ctx: Ctx, repoId: string) => join(projectRuntimeDir(ctx, repoId), "edits")
 
@@ -76,22 +60,21 @@ export async function recordEdits(ctx: Ctx, observation: EditObservation): Promi
   if (inRepo.length === 0) return []
   const file = join(editsDir(ctx, repo.id), `${key}.json`)
   const now = ctx.clock.now()
-  const { files, contents, commits } = keptRecord(await readEdits(ctx, file), task, now)
+  const kept = keptRecord(await readEdits(ctx, file), task, now)
+  const { files, contents, commits } = kept
   for (const path of inRepo) {
     files[path] = now
     delete contents[path]
   }
-  // A large tool call retains its path history without making the hook hash an unbounded batch.
-  let budget = 4 * CONTENT_LIMIT
-  for (const path of inRepo.slice(0, 64)) {
-    if (budget <= 0) break
-    const size = await ctx.fs.stat?.(join(repo.root, path))
-    if (!size || size.size > Math.min(budget, CONTENT_LIMIT)) continue
-    const content = await editContent(ctx, join(repo.root, path), budget)
-    budget -= content.charged
-    if (content.digest !== null) contents[path] = content.digest
-  }
-  await writeRecord(ctx, repo.id, file, { task, files, contents, commits })
+  const held = await witnessed(ctx, repo.root, inRepo)
+  const runs = [...kept.runs.filter((path) => !inRepo.includes(path)), ...held.runs]
+  await writeRecord(ctx, repo.id, file, {
+    task,
+    files,
+    contents: { ...contents, ...held.contents },
+    runs,
+    commits,
+  })
   return inRepo
 }
 
@@ -104,7 +87,7 @@ export function keptRecord(
   const files: Record<string, number> = Object.create(null)
   const contents: Record<string, string> = Object.create(null)
   const commits: Record<string, number> = Object.create(null)
-  if (before?.task !== task) return { task, files, contents, commits }
+  if (before?.task !== task) return { task, files, contents, runs: [], commits }
   for (const [path, at] of Object.entries(before.files))
     if (now - at < KEEP_MS) {
       files[path] = at
@@ -113,7 +96,8 @@ export function keptRecord(
     }
   for (const [sha, at] of Object.entries(asObject(before.commits) ?? {}))
     if (COMMIT_ID.test(sha) && typeof at === "number" && now - at < KEEP_MS) commits[sha] = at
-  return { task, files, contents, commits }
+  const runs = (before.runs ?? []).filter((path) => contents[path] !== undefined)
+  return { task, files, contents, runs, commits }
 }
 
 export const COMMIT_ID = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/
@@ -124,7 +108,7 @@ export async function writeRecord(
   file: string,
   record: Required<SessionEdits>,
 ): Promise<void> {
-  const { task, files, contents, commits } = record
+  const { task, files, contents, runs, commits } = record
   await ctx.fs.mkdir(editsDir(ctx, repoId))
   await ctx.fs.atomicWrite(
     file,
@@ -132,6 +116,7 @@ export async function writeRecord(
       task,
       files,
       ...(Object.keys(contents).length ? { contents } : {}),
+      ...(runs.length ? { runs } : {}),
       ...(Object.keys(commits).length ? { commits } : {}),
     } satisfies SessionEdits)}\n`,
   )

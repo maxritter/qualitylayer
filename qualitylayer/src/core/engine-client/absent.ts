@@ -33,7 +33,6 @@ const access: EngineAccess = {
   implementPayload: stopLater,
   fixReply: stopLater,
   gapsResolved: stop,
-  otherWork: stopLater,
   adoptPlan: refuse,
   shippedPayload: stopLater,
 
@@ -66,7 +65,6 @@ export const {
   implementPayload,
   fixReply,
   gapsResolved,
-  otherWork,
   adoptPlan,
   shippedPayload,
   runVerify,

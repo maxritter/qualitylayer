@@ -6,10 +6,14 @@ import { stat } from "node:fs/promises"
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { plannedPaths, within } from "../gate/build-paths.ts"
+import { shellQuote } from "../shell.ts"
 import type { Task } from "../task/store.ts"
+import { codeDiff } from "../verification-types.ts"
+import { buildBase } from "./base.ts"
 import { readBuildStart, untouchedSinceBuildStart } from "./build-start.ts"
 import { revisionPaths } from "./revision-paths.ts"
-import { exactForeignEdits, ownEdits } from "./session-edits.ts"
+import { exactForeignEdits, otherTasksOnly, ownEdits } from "./session-edits.ts"
+import { taskCommitDiff } from "./task-diff.ts"
 import { type WorkingTreeDiffSummary, workingTreeDiffSummary } from "./verify-range.ts"
 
 /** The files the task's cards name in this checkout, and the ones its sessions edited. */
@@ -48,7 +52,7 @@ async function sortLoose(ctx: Ctx, task: Task, paths: string[]) {
   const others: string[] = []
   const unclear: string[] = []
   for (const path of open)
-    (foreign[path] !== undefined || (await before(path)) ? others : unclear).push(path)
+    (foreign[path]?.sameMode === true || (await before(path)) ? others : unclear).push(path)
   // Without a record of the build's start nothing tells the task's files from older ones.
   return { others, unclear: (await readBuildStart(ctx, task)) === null ? [] : unclear }
 }
@@ -83,6 +87,39 @@ export async function taskChange(
     others,
     unclear,
   }
+}
+
+/**
+ * What this task's reviews (Security, the independent review, the fix round, the pull request) leave
+ * out of the diff: the uncommitted files Verify does not count, and what only other tasks' sessions
+ * edited and this task neither committed nor holds uncommitted.
+ */
+export async function otherWork(ctx: Ctx, task: Task): Promise<string[]> {
+  const repo = { id: task.repoId, root: task.repoRoot }
+  const base = await buildBase(ctx, task).catch(() => null)
+  const { working, untracked, others } = await taskChange(ctx, task, base)
+  const committed = (await taskCommitDiff(ctx, task).catch(() => null))?.files ?? []
+  const counted = new Set([...working, ...untracked, ...committed])
+  const theirs = (await otherTasksOnly(ctx, repo, task.slug)).filter((path) => !counted.has(path))
+  return [...new Set([...theirs, ...others])]
+}
+
+/** More left-out files than this would bury the diff command: it reads them from a file then. */
+const NAMED_OTHERS_MAX = 40
+
+/** The command that shows a reviewer the change over `range` (quoted), without `leaveOut`. */
+export async function taskDiffCommand(
+  ctx: Ctx,
+  task: Task,
+  range: string,
+  leaveOut?: readonly string[],
+): Promise<string> {
+  const others = leaveOut ?? (await otherWork(ctx, task))
+  if (others.length <= NAMED_OTHERS_MAX) return codeDiff(range, others)
+  const list = join(task.runtimeDir, "other-files")
+  await ctx.fs.mkdir(task.runtimeDir)
+  await ctx.fs.atomicWrite(list, others.map((path) => `:(exclude)${path}\0`).join(""))
+  return `xargs -0 ${codeDiff(range)} < ${shellQuote(list)}`
 }
 
 /** What Verify's reply says about the uncommitted files it left out or could not place. */

@@ -1,16 +1,11 @@
 import { createHash } from "node:crypto"
 import { join } from "node:path"
 import type { Ctx } from "../../../ctx.ts"
-import {
-  asObject,
-  CONTENT_LIMIT,
-  editContent,
-  editsDir,
-  KEEP_MS,
-  type SessionEdits,
-} from "./records.ts"
+import { asObject, editsDir, KEEP_MS, type SessionEdits } from "./records.ts"
+import { CONTENT_LIMIT, editContent, executable } from "./witness.ts"
 
-export type ForeignWitness = { task: string; digest: string }
+/** `sameMode`: the file is executable, or not, as the other task's session left it. */
+export type ForeignWitness = { task: string; digest: string; sameMode: boolean }
 type LatestEdit = { edits: SessionEdits[]; latest: SessionEdits; digest: string }
 
 /** Receipt ownership is evidence only with an explicit owner and a possible observation time. */
@@ -115,7 +110,9 @@ export class ForeignMatcher {
     if (!size || size.size > Math.min(this.budget, CONTENT_LIMIT)) return null
     const content = await editContent(this.ctx, join(this.repo.root, path), this.budget)
     this.budget -= content.charged
-    return content.digest === digest ? { task: latest.task, digest } : null
+    if (content.digest !== digest) return null
+    const sameMode = (latest.runs?.includes(path) === true) === executable(size)
+    return { task: latest.task, digest, sameMode }
   }
 
   async match(paths: string[]): Promise<Record<string, ForeignWitness>> {

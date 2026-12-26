@@ -430,7 +430,7 @@ export function qualityHelper(
   const rechecking = recheck.length > 0
   const record = verifyLogPath(task)
   const workingTreeNote = workingTree
-    ? " The diff includes committed and tracked working-tree edits; also inspect untracked files (`git status --short`) directly."
+    ? " The diff includes committed and tracked working-tree edits; also inspect directly the untracked files (`git status --short`) that command does not leave out."
     : ""
   return {
     role: "security",

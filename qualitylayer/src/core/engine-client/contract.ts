@@ -236,7 +236,6 @@ export type EngineAccess = {
   implementPayload(ctx: Ctx, task: Task, flow: TaskFlow, log: BuildLog): Promise<NextPayload>
   fixReply(ctx: Ctx, task: Task, flow: TaskFlow, log: BuildLog): Promise<NextPayload>
   gapsResolved(log: BuildLog, outline: Outline, task: Task, deferred?: ReadonlySet<string>): boolean
-  otherWork(ctx: Ctx, task: Task): Promise<string[]>
   adoptPlan(ctx: Ctx, repo: RepoRef, requested: string | null): Promise<Result<boolean>>
   shippedPayload(ctx: Ctx, task: Task): Promise<NextPayload>
 

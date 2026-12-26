@@ -7,7 +7,7 @@ import { realGit } from "../git-program.ts"
 import { type RepoRef, repoIdFrom } from "../paths.ts"
 import { canonicalPath } from "../platform.ts"
 import { isArchived } from "../task/archive.ts"
-import { boundSlug, keyOf, sessionKey } from "../task/binding.ts"
+import { boundSlug, keyOf, outsideAgentSession, sessionKey } from "../task/binding.ts"
 import { isTerminal, listTasks, readSession, type Session, type Task } from "../task/store.ts"
 import { awaitingBuildStart } from "./manager.ts"
 
@@ -126,11 +126,12 @@ export async function liveTaskFor(
   // A branch names a task only when that task alone started on it.
   const onBranch = tasks.filter((t) => branch !== null && t.branch === branch)
   const branchTask = onBranch.length === 1 ? onBranch[0] : undefined
-  // A named session has no branch or newest-task fallback. Plain terminal status
-  // without a session keeps those choices.
+  // An agent's session has no branch or newest-task fallback. A person's own terminal keeps those
+  // choices, also when it numbers its windows.
+  const named = () => sessionId !== "" || (key !== null && !outsideAgentSession(ctx))
   const task =
     tasks.find((t) => t.slug === bound) ??
-    (options.boundOnly === true || key !== null
+    (options.boundOnly === true || named()
       ? undefined
       : (branchTask ??
         [...tasks].sort((a, b) => b.created - a.created || b.slug.localeCompare(a.slug))[0]))

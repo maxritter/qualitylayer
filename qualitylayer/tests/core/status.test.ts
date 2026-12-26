@@ -42,6 +42,23 @@ test("session status selects only its bound open task, including after rebinding
   }
 })
 
+test("a task started by hand in a terminal window shows there, and an agent's window shows only its own", async () => {
+  const repo = await tmpRepo()
+  try {
+    repo.env.TMUX_PANE = "%7"
+    const byHand = realCtx({ env: repo.env, cwd: repo.repo })
+    const checkout = probeCheckout(repo.repo)
+    if (checkout === null) throw new Error("temporary repository has no checkout")
+    const task = await createTask(byHand, checkout.repo, "Beta change")
+    const person = { ...repo.env, QUALITYLAYER_SESSION_BINARY: "off" }
+    const at = (env: typeof repo.env) => liveTaskFor(realCtx({ env, cwd: repo.repo }), checkout, "")
+    expect((await at(person))?.task.slug).toBe(task.slug)
+    expect(await at({ ...person, CODEX_THREAD_ID: "an-agent" })).toBeNull()
+  } finally {
+    repo.cleanup()
+  }
+})
+
 describe("qualitylayer status", () => {
   let repo: TmpRepo
   beforeAll(async () => {

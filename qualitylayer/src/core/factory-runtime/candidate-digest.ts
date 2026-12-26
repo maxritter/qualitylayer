@@ -20,10 +20,23 @@ function sha256(input: string): string {
   return createHash("sha256").update(input).digest("hex")
 }
 
+/** What Git prints. A query that fails is never an empty answer: that would read as a clean tree. */
 async function gitText(ctx: Ctx, cwd: string, args: string[]): Promise<string> {
-  const res = await ctx.git.run(cwd, args, { fresh: true })
-  return res.code === 0 ? res.stdout : ""
+  const { code, stdout, stderr } = await ctx.git.run(cwd, args, { fresh: true })
+  if (code === 0) return stdout
+  const said = stderr.trim().split("\n")[0] || `git ${args[0]} exited with ${code}`
+  throw new Error(`Git could not read the code, so no check result counts for it: ${said}`)
 }
+
+/** The commit the checkout is on; a repository without one answers 1 and says nothing. */
+async function headOf(ctx: Ctx, cwd: string): Promise<string> {
+  const head = ["rev-parse", "--verify", "--quiet", "HEAD"]
+  const { code } = await ctx.git.run(cwd, head, { fresh: true })
+  return code === 1 ? "unborn" : (await gitText(ctx, cwd, head)).trim()
+}
+
+// The person's own diff program and text filters neither shape what is hashed nor stop it.
+const DIFF = ["--binary", "--no-color", "--no-ext-diff", "--no-textconv", "--", ...verifyPaths]
 
 /** The code as it stands: its digest, and each untracked file's own by path. */
 export type CandidateState = {
@@ -34,26 +47,21 @@ export type CandidateState = {
 /**
  * Compute a deterministic content digest of the current repository candidate tree.
  * The code only: a task's own Plan and records change while it is checked, and are no part of it.
- * Any staged, unstaged, untracked, HEAD, or tool-config change alters `combinedDigest`.
+ * Any staged, unstaged, untracked, HEAD, or tool-config change alters `combinedDigest`. Throws where
+ * Git cannot read the code: a result of such a tree would stand for another one.
  */
 export async function computeCandidateProofDigest(
   ctx: Ctx,
   repoRoot: string,
-  baseRef = "HEAD",
 ): Promise<CandidateProofDigest> {
-  return (await candidateState(ctx, repoRoot, baseRef)).digest
+  return (await candidateState(ctx, repoRoot)).digest
 }
 
-export async function candidateState(
-  ctx: Ctx,
-  repoRoot: string,
-  baseRef = "HEAD",
-): Promise<CandidateState> {
-  const [headOut, baseOut, indexDiff, workingDiff, untrackedList] = await Promise.all([
-    gitText(ctx, repoRoot, ["rev-parse", "HEAD"]),
-    gitText(ctx, repoRoot, ["merge-base", "HEAD", baseRef]),
-    gitText(ctx, repoRoot, ["diff", "--cached", "--binary", "--no-color", "--", ...verifyPaths]),
-    gitText(ctx, repoRoot, ["diff", "--binary", "--no-color", "--", ...verifyPaths]),
+export async function candidateState(ctx: Ctx, repoRoot: string): Promise<CandidateState> {
+  const [headSha, indexDiff, workingDiff, untrackedList] = await Promise.all([
+    headOf(ctx, repoRoot),
+    gitText(ctx, repoRoot, ["diff", "--cached", ...DIFF]),
+    gitText(ctx, repoRoot, ["diff", ...DIFF]),
     gitText(ctx, repoRoot, [
       "ls-files",
       "--others",
@@ -64,8 +72,7 @@ export async function candidateState(
     ]),
   ])
 
-  const headSha = headOut.trim() || "unborn"
-  const baseSha = baseOut.trim() || headSha
+  const baseSha = headSha
   const indexDigest = sha256(indexDiff)
   const workingTreeDigest = sha256(workingDiff)
 

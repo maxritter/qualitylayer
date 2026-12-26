@@ -389,6 +389,15 @@ test("what a factory adds to Verify holds the person's page until it is settled"
   expect(failed?.text).toContain("anyone can read it")
   await at.write("fixed again\n")
   expect(await open()).toEqual(["factory:pre-pr", "factory:security"])
+  // While Git cannot read the code, no result counts, and the page says why.
+  const run: Ctx["git"]["run"] = async (cwd, args, options) =>
+    args[0] === "diff" && args.includes("--binary")
+      ? { code: 128, stdout: "", stderr: "fatal: filter failed" }
+      : at.ctx.git.run(cwd, args, options)
+  const unread = { ...at.ctx, git: { ...at.ctx.git, run } }
+  const [unreadable] = await openFactoryItems(unread, await at.read(), false)
+  expect(unreadable?.text).toContain("filter failed")
+  expect(await addedReviewers(unread, await at.read(), false)).toEqual([])
 })
 
 test("Standard's Verify gets nothing twice, and Hotfix leaves an Auto security review to it", async () => {

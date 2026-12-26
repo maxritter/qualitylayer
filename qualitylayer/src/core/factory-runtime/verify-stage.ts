@@ -96,16 +96,22 @@ export async function runVerifySuite(
   })
 }
 
-/** The reviewers `verify judge` starts beside Verify's own. */
+/** The code's digest, or why Git cannot read the code now. */
+const codeNow = (ctx: Ctx, task: Task): Promise<string | Error> =>
+  computeCandidateProofDigest(ctx, task.repoRoot).then(
+    (candidate) => candidate.combinedDigest,
+    (cause) => (cause instanceof Error ? cause : new Error(String(cause))),
+  )
+
+/** The reviewers `verify judge` starts beside Verify's own; none while Git cannot read the code. */
 export async function addedReviewers(
   ctx: Ctx,
   task: Task,
   securityRuns: boolean,
 ): Promise<Helper[]> {
   const at = await verifyStage(ctx, task)
-  return at?.stage.parallel?.length
-    ? (await handOutReviews(ctx, task, at, added(at.run, securityRuns))).helpers
-    : []
+  if (!at?.stage.parallel?.length || typeof (await codeNow(ctx, task)) !== "string") return []
+  return (await handOutReviews(ctx, task, at, added(at.run, securityRuns))).helpers
 }
 
 /** The factory's words for the reviews Verify runs itself, for the brief of the one named. */
@@ -180,7 +186,8 @@ export async function openFactoryItems(
 ): Promise<OpenItem[]> {
   const at = await verifyStage(ctx, task)
   if (!at) return []
-  const digest = (await computeCandidateProofDigest(ctx, task.repoRoot)).combinedDigest
+  const digest = await codeNow(ctx, task)
+  if (typeof digest !== "string") return [item("code", "check", digest.message)]
   const { files } = await stageChange(ctx, task)
   const wanted = added(at.run, securityRuns)
   const reviews = stageReviews(at.run, task, at.stage, at.attempt, { files, digest })

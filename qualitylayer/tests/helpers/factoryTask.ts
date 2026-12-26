@@ -21,6 +21,7 @@ import {
 import { type Ctx, realCtx } from "../../src/ctx.ts"
 import type { ResolvedFactoryRun } from "../../src/factory-contracts.ts"
 import { postGate } from "../../src/server/api-gates.ts"
+import { underItsAgent } from "./processesAbove.ts"
 import { unwrap } from "./stopWorld.ts"
 
 const roots: string[] = []
@@ -42,7 +43,7 @@ export async function taskOf(factory: string, startArgs: string[] = []) {
     QUALITYLAYER_NO_COCKPIT: "1",
     QUALITYLAYER_NO_BROWSER: "1",
   }
-  const ctx = realCtx({ cwd, env })
+  const ctx = underItsAgent(realCtx({ cwd, env }))
   await ctx.fs.mkdir(cwd)
   for (const args of [
     ["init", "-q"],

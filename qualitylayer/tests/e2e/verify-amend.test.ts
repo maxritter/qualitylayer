@@ -39,7 +39,7 @@ async function addCard(dir: string, n: number, file: string) {
       "plan",
       "amend",
       "--by",
-      "user",
+      "agent",
       "--for",
       `T${n}`,
       "--note",

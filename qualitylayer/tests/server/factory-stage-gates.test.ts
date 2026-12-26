@@ -29,6 +29,7 @@ import { taskDecisionRoute } from "../../src/server/task-decision-route.ts"
 import { ownWords } from "../../src/ui/home-rows-helpers.ts"
 import { forYouIn } from "../../src/ui/model.ts"
 import { factoryStageDoc } from "../../src/ui/model-tabs.ts"
+import { underItsAgent } from "../helpers/processesAbove.ts"
 
 const roots: string[] = []
 afterEach(async () => {
@@ -44,15 +45,17 @@ async function fixture() {
   const root = realpathSync(await mkdtemp(join(tmpdir(), "factory-stage-gate-")))
   roots.push(root)
   const cwd = join(root, "repo")
-  const ctx = realCtx({
-    cwd,
-    env: {
-      HOME: root,
-      QUALITYLAYER_HOME: join(root, "home"),
-      PATH: process.env.PATH,
-      QUALITYLAYER_NO_COCKPIT: "1",
-    },
-  })
+  const ctx = underItsAgent(
+    realCtx({
+      cwd,
+      env: {
+        HOME: root,
+        QUALITYLAYER_HOME: join(root, "home"),
+        PATH: process.env.PATH,
+        QUALITYLAYER_NO_COCKPIT: "1",
+      },
+    }),
+  )
   await ctx.fs.mkdir(cwd)
   await ctx.git.run(cwd, ["init", "-q"])
   const repo = unwrap(await resolveRepo(ctx))

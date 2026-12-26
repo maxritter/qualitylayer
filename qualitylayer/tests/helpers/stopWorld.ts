@@ -16,6 +16,7 @@ import { stopViews } from "../../src/core/stop/views.ts"
 import { loadTask, registerProject, type Task } from "../../src/core/task/store.ts"
 import { type Ctx, type Result, realCtx } from "../../src/ctx.ts"
 import { taskDecisionRoute } from "../../src/server/task-decision-route.ts"
+import { underItsAgent } from "./processesAbove.ts"
 import { replaceBody, TASK_PLAN, TASK_PLAN_AGENTS } from "./taskDocs.ts"
 
 const roots: string[] = []
@@ -36,16 +37,18 @@ export async function world() {
   roots.push(root)
   const cwd = join(root, "repo")
   await mkdir(cwd)
-  const ctx = realCtx({
-    cwd,
-    env: {
-      HOME: root,
-      QUALITYLAYER_HOME: join(root, "home"),
-      PATH: process.env.PATH,
-      QUALITYLAYER_NO_COCKPIT: "1",
-      QUALITYLAYER_NO_BROWSER: "1",
-    },
-  })
+  const ctx = underItsAgent(
+    realCtx({
+      cwd,
+      env: {
+        HOME: root,
+        QUALITYLAYER_HOME: join(root, "home"),
+        PATH: process.env.PATH,
+        QUALITYLAYER_NO_COCKPIT: "1",
+        QUALITYLAYER_NO_BROWSER: "1",
+      },
+    }),
+  )
   const git = async (...args: string[]) => {
     const who = ["-c", "user.name=t", "-c", "user.email=t@e.x"]
     const ran = await ctx.git.run(cwd, [...who, ...args])

@@ -15,6 +15,7 @@ import { readEvents } from "../../src/core/task/store.ts"
 import { readVerifyMode } from "../../src/core/task/verify-mode.ts"
 import { readAssignment } from "../../src/core/verification.ts"
 import { helperBrief } from "../helpers/brief.ts"
+import { atTerminal } from "../helpers/processesAbove.ts"
 import { pointsBlock, verifyFixture } from "../helpers/verifyFixture.ts"
 
 type Fixture = Awaited<ReturnType<typeof verifyFixture>>
@@ -212,7 +213,8 @@ describe("an amendment between two rounds", () => {
     const after = change(before)
     expect(after).not.toBe(before)
     await f.ctx.fs.writeFile(file, after)
-    const said = await planCmd(f.ctx, ["amend", "--by", by, "--note", "Reads as built now"])
+    const amend = () => planCmd(f.ctx, ["amend", "--by", by, "--note", "Reads as built now"])
+    const said = by === "user" ? await atTerminal(amend) : await amend()
     expect(said.ok, JSON.stringify(said)).toBe(true)
     await f.recordChecks()
     const reply = data(await verifyVerbCmd(f.ctx, "recheck"))

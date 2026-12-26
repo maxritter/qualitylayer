@@ -149,7 +149,11 @@ export async function preflight(
   return ok({ sender, ...remote.data })
 }
 
-/** The open pull request for `branch`, found with gh; null when the person has not created one yet. */
+/**
+ * The open pull request for `branch`, found with gh; null when the person has not created one yet.
+ * gh filters by the branch's name alone, so another repository's branch of that name is left out: the
+ * person's own was pushed to origin.
+ */
 export async function findRequest(
   ctx: Ctx,
   root: string,
@@ -171,15 +175,15 @@ export async function findRequest(
       "--state",
       "open",
       "--json",
-      "number,url",
+      "number,url,isCrossRepository",
       "--limit",
-      "1",
+      "30",
     ]),
   )
-  const first = list(found)[0]
-  const number = Number(first?.number)
-  return first !== undefined && Number.isInteger(number) && number > 0
-    ? { url: str(first.url), number }
+  const own = list(found).find((pull) => pull.isCrossRepository === false)
+  const number = Number(own?.number)
+  return own !== undefined && Number.isInteger(number) && number > 0
+    ? { url: str(own.url), number }
     : null
 }
 

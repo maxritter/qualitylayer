@@ -1,6 +1,6 @@
 // A fake `gh` for the Pull request button, answering with gh's own JSON shapes, over a bare repository
 // that stands in for GitHub: `create(branch)` is the person creating the pull request on GitHub's
-// compare page, `pr list --head` finds it, `api graphql` answers the pull request query from the
+// compare page, `pr list --head` finds it beside a stranger's fork, `api graphql` answers the pull request query from the
 // reviews a test puts on it, `pr close` closes it, `api user` is sam-rivera, and only
 // klee can write. Every call is logged in `calls.log`.
 
@@ -59,7 +59,14 @@ if (args[0] === "pr" && args[1] === "list") {
   try { made = fs.readFileSync(path.join(state, "branch"), "utf8") } catch {}
   const open = made === asked && prState() === "OPEN" && fs.existsSync(path.join(state, "created.json"))
   const url = prUrl()
-  console.log(JSON.stringify(open ? [{ number: Number(url.split("/").at(-1)), url }] : []))
+  // gh filters by the branch's name alone: a stranger's fork with a branch of that name is listed too,
+  // the newest first, and each row has only the fields asked for.
+  const rows = [
+    { number: 43, url: "https://github.com/acme/web/pull/43", isCrossRepository: true },
+    ...(open ? [{ number: Number(url.split("/").at(-1)), url, isCrossRepository: false }] : []),
+  ].slice(0, Number(args[args.indexOf("--limit") + 1]))
+  const fields = args[args.indexOf("--json") + 1].split(",")
+  console.log(JSON.stringify(rows.map((row) => Object.fromEntries(fields.map((f) => [f, row[f]])))))
   process.exit(0)
 }
 if (args[0] === "pr" && args[1] === "edit") {

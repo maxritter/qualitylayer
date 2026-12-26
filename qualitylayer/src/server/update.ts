@@ -3,6 +3,7 @@
 
 import { type FSWatcher, statSync, watch } from "node:fs"
 import { type Config, readConfig } from "../core/config.ts"
+import { ownValue } from "../core/own-value.ts"
 import { effectiveChannel, releasesOnChannel } from "../core/update/channel.ts"
 import type { Release } from "../core/update/notes.ts"
 import { publishedReleases } from "../core/update/releases.ts"
@@ -65,7 +66,7 @@ export async function postUpdate(ctx: Ctx, action: string): Promise<Result<{ req
     await postponeUpdate(ctx)
     return ok({ requested: "later" })
   }
-  const request = REQUESTS[action]
+  const request = ownValue(REQUESTS, action)
   if (request === undefined) {
     return { ok: false, error: { code: "bad_args", message: `unknown update action: ${action}` } }
   }

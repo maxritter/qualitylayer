@@ -1,4 +1,5 @@
 import type { NativeAgent } from "../agents/ids.ts"
+import { ownValue } from "../own-value.ts"
 import { type AddOptions, APPROVAL_MAX_TARGET, newApprovalId } from "./approvals-store.ts"
 import { isApprovalObject, validApprovalSession } from "./approvals-viewing.ts"
 import { patchDiffs, shellKind } from "./tools.ts"
@@ -69,7 +70,7 @@ function classifyNamedTool(
   fileOrResource: string,
   resource: string,
 ): { tool: ToolKind; target?: string } {
-  const direct = FILE_TOOL_KINDS[lower]
+  const direct = ownValue(FILE_TOOL_KINDS, lower)
   if (direct) return { tool: direct, target: pick(fileOrResource) }
   if (EDITS.has(lower)) return { tool: "edit", target: editTarget(input, fileOrResource) }
   if (SEARCHES.has(lower))

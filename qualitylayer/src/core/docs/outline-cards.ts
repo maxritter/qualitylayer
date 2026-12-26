@@ -1,3 +1,4 @@
+import { ownValue } from "../own-value.ts"
 import { designNames, extractPaths } from "./outline-paths.ts"
 import type { CardLine, OutlineTask } from "./outline-types.ts"
 
@@ -136,7 +137,7 @@ export function cardFacts(lines: CardLine[]): CardFacts {
   for (const { name, value, items } of cardFields(lines)) {
     const joined = [value, ...items].filter((part) => part !== "").join(" ")
     card.labels.push(name)
-    CARD_FIELD_APPLIERS[name]?.(card, value, items, joined)
+    ownValue(CARD_FIELD_APPLIERS, name)?.(card, value, items, joined)
   }
   return card
 }

@@ -1,4 +1,5 @@
 import { readFileSync, statSync } from "node:fs"
+import { ownValue } from "../own-value.ts"
 import { trimEndCharacters } from "../text-boundaries.ts"
 import { editDiff, linesLabel } from "./tools.ts"
 import { bounded, type DiffSummary } from "./types.ts"
@@ -95,6 +96,6 @@ export function piResultSummary(
   }
   if (diff) return `+${diff.added} -${diff.removed}`
   const n = lineCount(output)
-  const format = SUMMARY_FORMATTERS[name]
+  const format = ownValue(SUMMARY_FORMATTERS, name)
   return format ? format(n) : n > 1 ? linesLabel(n) : undefined
 }

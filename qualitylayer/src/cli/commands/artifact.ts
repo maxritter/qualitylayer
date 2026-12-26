@@ -6,6 +6,7 @@
 // artifact review <name> [--project] [--page <page>] [--request "<words>"] [--done --report <file>]
 
 import { artifactQuery } from "../../core/app-routes.ts"
+import { ownValue } from "../../core/own-value.ts"
 import type { Task } from "../../core/task/store.ts"
 import { type Ctx, err, type Result } from "../../ctx.ts"
 import { canvasCmd } from "./artifact-canvas.ts"
@@ -270,7 +271,7 @@ function validatePreDispatch(
     const badQuery = normalizeQueryFlags(flags)
     if (badQuery !== null) return badQuery
   }
-  const strict = sub ? STRICT_FLAGS[sub] : undefined
+  const strict = ownValue(STRICT_FLAGS, sub)
   if (strict && (rest.length > 0 || Object.keys(flags).some((key) => !strict.includes(key))))
     return badArgs(`usage: ${SUB_USAGE[sub as "check" | "open" | "show"]}`)
   if (sub === undefined || (!["list", "context"].includes(sub) && name === undefined))
@@ -329,7 +330,7 @@ function dispatchArtifactSub(
         ? badArgs(`usage: qualitylayer ${TOKENS_USAGE}`)
         : tokensCmd(ctx, at, name, flags),
   }
-  const handler = handlers[sub]
+  const handler = ownValue(handlers, sub)
   return handler
     ? handler()
     : err({ code: "bad_args", message: `usage:\n  ${ARTIFACT_FULL_USAGE}` })

@@ -9,6 +9,7 @@ import {
   resolveInboxComments,
   resolveInboxTask,
 } from "../../core/inbox/inbox.ts"
+import { ownValue } from "../../core/own-value.ts"
 import { type Ctx, err, type Result } from "../../ctx.ts"
 import { decideGateCmd } from "./gate-decide.ts"
 import { parseArgs } from "./shared.ts"
@@ -108,6 +109,6 @@ export async function inboxCmd(ctx: Ctx, args: string[]): Promise<Result<unknown
     "asked",
   ])
   const [sub = "list", ...rest] = positional
-  const handler = SUB_HANDLERS[sub]
+  const handler = ownValue(SUB_HANDLERS, sub)
   return handler ? handler(ctx, rest, flags) : err({ code: "bad_args", message: INBOX_USAGE })
 }

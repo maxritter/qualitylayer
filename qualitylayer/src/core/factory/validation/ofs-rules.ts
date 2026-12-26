@@ -1,6 +1,7 @@
 // Open Factory Spec cross-file rules (SPEC.md §5.1 to §5.5).
 import { normalize } from "node:path"
 import type { FactoryDiagnostic } from "../../../factory-contracts.ts"
+import { ownValue } from "../../own-value.ts"
 import { type Fields, listOf, textOf } from "../document-values.ts"
 import { isRecord, recordOrEmpty } from "../plain-record.ts"
 import { addDiag } from "./diagnostics.ts"
@@ -65,7 +66,7 @@ function checkForeman({ model, doc, foremen, out }: OfsRuleInput): void {
 
 /** A worker of this factory that has no file; a name with a slash belongs to another package. */
 const isUnknownWorker = (model: LoadedFactoryTree, name: unknown): name is string =>
-  typeof name === "string" && !model.workers[name] && !name.includes("/")
+  typeof name === "string" && !ownValue(model.workers, name) && !name.includes("/")
 
 const isFactoryFile = (model: LoadedFactoryTree, file: string): boolean =>
   !normalize(file).startsWith("..") && !file.startsWith("/") && model.has(file)
@@ -180,7 +181,7 @@ function checkRunners({ model, doc, out }: OfsRuleInput): void {
     ...Object.values(model.workers).map((worker) => worker.frontmatter?.runner),
   ]
   for (const ref of named) {
-    if (typeof ref === "string" && !ref.includes("/") && !model.runners[ref]) {
+    if (typeof ref === "string" && !ref.includes("/") && !ownValue(model.runners, ref)) {
       addDiag(out, "ofs.runner", "factory.yaml", `no runners/${ref}.yaml`)
     }
   }

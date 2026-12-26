@@ -14,6 +14,7 @@ import { verifySubUsage } from "./cli/commands/verify.ts"
 import { installView } from "./cli/install-view.ts"
 import { emit } from "./cli/output.ts"
 import { recordCall } from "./core/live/record.ts"
+import { ownValue } from "./core/own-value.ts"
 import { refreshCurrent } from "./core/pages/refresh.ts"
 import { VERSION } from "./core/version.ts"
 import { type Ctx, err, type Result } from "./ctx.ts"
@@ -124,7 +125,7 @@ function handleHelpOrMeta(
   }
   if (asksGeneralHelp(command, rest)) {
     // `artifact <sub> --help` and `quality <sub> --help` print that subcommand's own usage.
-    const subUsage = SUB_USAGE[command]?.(rest[0]) ?? null
+    const subUsage = ownValue(SUB_USAGE, command)?.(rest[0]) ?? null
     console.log(subUsage === null ? meta.usageOf(command) : `usage:\n  ${subUsage}`)
     return !meta.hasCommand(command) && command !== "statusline" && command !== "guide" ? 1 : 0
   }
@@ -156,7 +157,7 @@ export async function runSpecialCommand(
   const { command, rest, json } = parsed
   const metaCode = handleHelpOrMeta(argv, command, rest, json, meta)
   if (metaCode !== null) return metaCode
-  const direct = command !== undefined ? DIRECT_SPECIAL[command] : undefined
+  const direct = ownValue(DIRECT_SPECIAL, command)
   if (direct !== undefined) return direct(ctx, rest)
   // Only JSON-RPC replies go on the memory server's stdout.
   if (command === "memory" && rest[0] === "mcp" && rest.length === 1) return memoryMcpCmd(ctx)

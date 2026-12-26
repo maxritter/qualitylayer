@@ -1,3 +1,4 @@
+import { ownValue } from "../core/own-value.ts"
 import type { Walkthrough } from "../core/review/walkthrough.ts"
 import { type Ctx, ok, type Result } from "../ctx.ts"
 import * as api from "./api.ts"
@@ -181,7 +182,7 @@ export async function handleTaskSharedAndReadRoute(
   if (subsystem !== null) return subsystem
   const sub = parts[3]
   if (request.method === "GET") {
-    const handler = TASK_GET_HANDLERS[sub ?? ""]
+    const handler = ownValue(TASK_GET_HANDLERS, sub ?? "")
     return handler ? handler(deps, id, parts, options.url) : null
   }
   if (request.method === "DELETE" && sub === "changes" && parts.length === 4)

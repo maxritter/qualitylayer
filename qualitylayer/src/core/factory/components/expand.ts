@@ -9,6 +9,7 @@ import type {
   FactoryDiagnostic,
   FactoryParameterDef,
 } from "../../../factory-contracts.ts"
+import { ownValue } from "../../own-value.ts"
 import type { ParsedComponent } from "./manifest.ts"
 import { resolveComponent } from "./resolve.ts"
 
@@ -58,7 +59,7 @@ function withParamProblems(
   declared: Readonly<Record<string, FactoryParameterDef>>,
 ): FactoryDiagnostic[] {
   return Object.entries(site.withParams ?? {}).flatMap(([key, value]): FactoryDiagnostic[] => {
-    const def = declared[key]
+    const def = ownValue(declared, key)
     if (!def) {
       return [
         {

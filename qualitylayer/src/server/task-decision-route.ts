@@ -1,5 +1,6 @@
 import { outsideState, sendFromApp } from "../core/integrations/approval-app.ts"
 import { WorkflowStateBusy } from "../core/lock-busy.ts"
+import { ownValue } from "../core/own-value.ts"
 import { readReviewCandidates, selectReviewCandidate } from "../core/review-candidate.ts"
 import { publishStep, publishStepOf } from "../core/ship/publish.ts"
 import { publishFacts } from "../core/ship/publish-facts.ts"
@@ -136,7 +137,7 @@ export async function taskDecisionRoute(
   mayChoose: boolean,
 ) {
   const route = parts[3]
-  const handler = parts.length === 4 && route ? DECISION_ROUTES[route] : undefined
+  const handler = parts.length === 4 ? ownValue(DECISION_ROUTES, route) : undefined
   if (!handler) return null
   if (!mayChoose && (route !== "outside-approval" || request.method === "POST")) {
     return new Response("This browser may only watch", { status: 403 })

@@ -11,6 +11,7 @@ import {
   readArtifactSource,
 } from "../../core/artifact/workspace.ts"
 import { ARTIFACT_SOURCE_MAX_BYTES, ARTIFACT_SOURCE_TOO_LARGE } from "../../core/home-caps.ts"
+import { ownValue } from "../../core/own-value.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import {
   type ArtifactFlags,
@@ -76,7 +77,7 @@ function buildMutation(
           ? badArgs("--revision names an entry from artifact history")
           : ok({ action: "restoreDraft", expected }),
   }
-  const build = builders[sub === "retire" ? "delete" : sub]
+  const build = ownValue(builders, sub === "retire" ? "delete" : sub)
   return build ? build() : badArgs(WORKSPACE_USAGE)
 }
 

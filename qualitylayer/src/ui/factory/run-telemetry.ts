@@ -1,5 +1,6 @@
 // What a factory's recorded runs say about it: how a stage usually goes, and the strip above Runs.
 import { tokenWords } from "../../core/cost/labels.ts"
+import { ownValue } from "../../core/own-value.ts"
 import type { FactoryRunRow, FactoryStageUsage } from "../../factory-contracts.ts"
 import { formatDuration, plural } from "./factory-format.ts"
 
@@ -16,7 +17,7 @@ export function usualStage(
   runs: readonly FactoryRunRow[],
   stageId: string,
 ): FactoryStageUsage | null {
-  const seen = runs.flatMap((run) => run.stageUsage?.[stageId] ?? [])
+  const seen = runs.flatMap((run) => ownValue(run.stageUsage, stageId) ?? [])
   if (seen.length === 0) return null
   const counted = seen.filter((usage) => usage.tokens > 0)
   return {

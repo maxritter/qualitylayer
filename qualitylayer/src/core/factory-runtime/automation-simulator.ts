@@ -1,6 +1,7 @@
 // The dry run of an automation's triggers.
 
 import type { FactoryAutomationDef, FactorySpec } from "../../factory-contracts.ts"
+import { ownValue } from "../own-value.ts"
 
 type Simulation = {
   matched: boolean
@@ -50,7 +51,7 @@ export function simulateAutomationTrigger(
   automationId: string,
   sampleEvent?: Readonly<Record<string, unknown>>,
 ): Simulation {
-  const auto = spec.automations[automationId]
+  const auto = ownValue(spec.automations, automationId)
   if (!auto) return noMatch(`Automation "${automationId}" not found in factory "${spec.id}".`)
   const provider = named(sampleEvent?.provider)
   const event = named(sampleEvent?.event)

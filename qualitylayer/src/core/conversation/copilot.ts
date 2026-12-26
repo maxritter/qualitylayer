@@ -3,6 +3,7 @@
 // for, a result per call, and `session.usage_record` rows with the tokens of every model call. A turn in the
 // record is one model call; the Conversation's turn ends when the assistant answers without asking for a tool.
 // Hook, model-timing and other bookkeeping rows are not part of the conversation.
+import { ownValue } from "../own-value.ts"
 import { conversationAttachments, imageContentText, imageMessageText } from "./attachments.ts"
 import { copilotComplete, copilotRequest, copilotUsageRecord } from "./copilot-tools.ts"
 import { type Json, jsonCount, jsonObject, jsonText } from "./tools.ts"
@@ -188,7 +189,7 @@ const ROW_HANDLERS: Record<string, RowHandler> = {
 }
 
 function row(state: CopilotState, events: ConversationEvent[], value: Json) {
-  const handler = ROW_HANDLERS[jsonText(value.type)]
+  const handler = ownValue(ROW_HANDLERS, jsonText(value.type))
   if (!handler) return
   handler(state, events, jsonObject(value.data) ?? {}, jsonText(value.timestamp) || undefined)
 }

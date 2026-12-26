@@ -2,6 +2,7 @@
 // build reaching its first finished slices, starts it by itself, in the background; `wait --for
 // review` blocks until it is back. Thin parsing over core/review/cross.
 
+import { ownValue } from "../../core/own-value.ts"
 import { QUOTED } from "../../core/quoted.ts"
 import { runAnotherReview } from "../../core/review/another.ts"
 import { runAnswers } from "../../core/review/answers.ts"
@@ -85,7 +86,7 @@ async function crossReviewCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>
 export async function reviewCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
   if (args[0] !== undefined && REVIEW_ONLY_VERBS.includes(args[0])) return reviewOnlyCmd(ctx, args)
   if (args[0] === "threads" || args[0] === "decide") return threadsCmd(ctx, args)
-  const verb = VERBS[args[0] ?? ""]
+  const verb = ownValue(VERBS, args[0])
   return verb ? verb(ctx, args.slice(1)) : crossReviewCmd(ctx, args)
 }
 

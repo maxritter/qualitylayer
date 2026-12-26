@@ -5,6 +5,7 @@ import Ajv2020Default, { type AnySchemaObject } from "ajv/dist/2020.js"
 import { catalog } from "#factory-components"
 import type { FactoryDiagnostic } from "../../factory-contracts.ts"
 import { byCode } from "../code-order.ts"
+import { ownValue } from "../own-value.ts"
 import { type AjvSourceContext, formatAjvMessage, schemaDiagnostics } from "./schema-errors.ts"
 import { buildAjvFixHint } from "./schema-hints.ts"
 
@@ -204,7 +205,7 @@ export function listSchemaNames(): string[] {
 
 export function getSchemaText(name: string): { path: string; text: string } | null {
   const normalized = name.replace(/\.schema\.json$/, "")
-  const path = SCHEMA_ALIASES[normalized]
+  const path = ownValue(SCHEMA_ALIASES, normalized)
   if (!path) return null
   const text = getCatalogFileMap().get(path)
   return text === undefined ? null : { path, text }

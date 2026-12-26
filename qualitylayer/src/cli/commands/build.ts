@@ -3,6 +3,7 @@
 // build start --agent | --fresh: a session of its own builds it · build schedule and its verbs.
 
 import { buildDoneVerb, buildStartVerb } from "../../core/next.ts"
+import { ownValue } from "../../core/own-value.ts"
 import { withManagedRunNext } from "../../core/run/bind.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { buildLaunch, launchReply } from "./build-launch.ts"
@@ -42,7 +43,7 @@ export const BUILD_USAGE: Record<string, string> = {
 }
 
 export const buildSubUsage = (sub: string | undefined): string | null =>
-  BUILD_USAGE[sub ?? ""] ?? null
+  ownValue(BUILD_USAGE, sub) ?? null
 
 const bad = (message: string): Result<never> => err({ code: "bad_args", message })
 const usage = (sub: string) => bad(`usage: ${BUILD_USAGE[sub]}`)

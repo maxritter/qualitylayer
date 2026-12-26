@@ -3,6 +3,7 @@
 // and dry-run 0-token `Test trigger` highlighting the matched stage on Blueprint.
 import { BotIcon, CalendarClockIcon } from "lucide-react"
 import { type ReactElement, useState } from "react"
+import { ownValue } from "../../core/own-value.ts"
 import type {
   FactoryAutomationDef,
   FactorySpec,
@@ -124,7 +125,7 @@ export function FactoryAutomationsTab({
 
         {defs.length === 0 ? <NoAutomations onOpenRefine={onOpenRefine} /> : null}
         {defs.map((def) => {
-          const dry = dryResults[def.id]
+          const dry = ownValue(dryResults, def.id)
           return (
             <div key={def.id} style={{ display: "grid", gap: 10 }}>
               <FactoryAutomationCard

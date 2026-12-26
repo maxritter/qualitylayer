@@ -3,6 +3,7 @@
 // keeps it current as a plain Markdown fallback; GitHub hides the comments and shows the fallback.
 
 import { ARTIFACT_REFERENCE } from "../artifact/reference.ts"
+import { ownValue } from "../own-value.ts"
 import { extractFences } from "./fence-scanner.ts"
 
 /** One marked section as written. */
@@ -97,7 +98,7 @@ function validateMarkerOpen(
   lineNo: number,
   problems: MarkerProblem[],
 ): void {
-  const allowed = MARKER_ARGS[name]
+  const allowed = ownValue(MARKER_ARGS, name)
   if (allowed === undefined) {
     problems.push({
       line: lineNo,

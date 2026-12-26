@@ -6,6 +6,7 @@
 // password is never an argument: in a terminal it is asked with the input hidden, and a script
 // passes it on standard input (`--password-stdin`).
 
+import { ownValue } from "../../core/own-value.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { ensureCockpit, type Lock } from "../../server/lock.ts"
 import { snippetOf } from "../../server/machines/containers.ts"
@@ -91,7 +92,7 @@ async function dispatchNamedMachine(
     sessions: () => machineSessionsCmd(ctx, lock, named, path, rest),
     remove: () => removeMachineCmd(ctx, lock, named, path, rest),
   }
-  const handler = handlers[sub]
+  const handler = ownValue(handlers, sub)
   return handler ? handler() : badMachineArgs(MACHINES_USAGE)
 }
 
@@ -113,6 +114,6 @@ export async function machinesCmd(ctx: Ctx, args: string[]): Promise<Result<unkn
   const lock = await ensureCockpit(ctx, { explicit: false })
   if (lock === null)
     return badMachineArgs("This computer's QualityLayer server could not be started.")
-  const general = GENERAL_SUBS[sub]
+  const general = ownValue(GENERAL_SUBS, sub)
   return general ? general(ctx, lock, rest) : dispatchNamedMachine(ctx, lock, sub, rest)
 }

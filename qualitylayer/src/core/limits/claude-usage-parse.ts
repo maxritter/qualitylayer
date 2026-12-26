@@ -1,5 +1,6 @@
 // Parsing Claude Code's `claude -p "/usage"` stream-json output into structured limit windows.
 
+import { ownValue } from "../own-value.ts"
 import {
   type LimitCause,
   type ReportedWindow,
@@ -44,7 +45,7 @@ function windowOfLimit(limit: Json): ReportedWindow | null {
   const named =
     limit.kind === "weekly_scoped" && typeof scope?.display_name === "string"
       ? { minutes: WEEK_MINUTES, label: `${windowLabel(WEEK_MINUTES)} · ${scope.display_name}` }
-      : KINDS[String(limit.kind)]
+      : ownValue(KINDS, String(limit.kind))
   const used = usedShare(limit.percent)
   if (named === undefined || used === null) return null
   const resets = typeof limit.resets_at === "string" ? Date.parse(limit.resets_at) : Number.NaN

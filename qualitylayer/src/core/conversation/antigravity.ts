@@ -3,6 +3,7 @@
 // `GENERIC` row with each tool's output after the call. Rows carry no call ids, so a result belongs to the oldest
 // call of the model's latest response that has none yet. A step the person denied is not written, so its call
 // stays without a result. The record has no approvals and no turn marker: a reply with no tool call ends the turn.
+import { ownValue } from "../own-value.ts"
 import { conversationAttachments, imageContentText, imageMessageText } from "./attachments.ts"
 import {
   inputJson,
@@ -250,7 +251,7 @@ const STEP_HANDLERS: Record<
 function step(state: AntigravityState, events: ConversationEvent[], value: Json) {
   const index = value.step_index
   if (typeof index !== "number") return
-  const handler = STEP_HANDLERS[jsonText(value.type)]
+  const handler = ownValue(STEP_HANDLERS, jsonText(value.type))
   handler?.(state, events, `s${index}`, jsonText(value.created_at) || undefined, value)
 }
 

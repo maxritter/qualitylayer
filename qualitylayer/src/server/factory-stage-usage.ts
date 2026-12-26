@@ -4,6 +4,7 @@
 import type { LedgerCall } from "../core/cost/ledger.ts"
 import { readLedger } from "../core/cost/ledger.ts"
 import { activeMs } from "../core/cost/task-cost-buckets.ts"
+import { ownValue } from "../core/own-value.ts"
 import { taskRuntimeDir } from "../core/paths.ts"
 import type { Ctx } from "../ctx.ts"
 import type { FactoryRunRow, FactoryStageUsage, StageAttemptRecord } from "../factory-contracts.ts"
@@ -35,7 +36,7 @@ export function stageUsage(
   for (const attempt of attempts) {
     if (open.has(attempt.stageId)) continue
     const { ms, tokens } = attemptUsage(attempt, calls)
-    const before = usage[attempt.stageId] ?? { ms: 0, tokens: 0 }
+    const before = ownValue(usage, attempt.stageId) ?? { ms: 0, tokens: 0 }
     usage[attempt.stageId] = { ms: before.ms + ms, tokens: before.tokens + tokens }
   }
   return usage

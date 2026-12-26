@@ -3,6 +3,7 @@
 // session is the person's: from an agent it takes their words, read in that agent's own record.
 
 import { AGENT_NAMES } from "../../core/agents/ids.ts"
+import { ownValue } from "../../core/own-value.ts"
 import type { RunRecord } from "../../core/run/contracts.ts"
 import { listedRun } from "../../core/run/listed-run.ts"
 import {
@@ -31,7 +32,7 @@ export const SESSIONS_USAGE: Record<string, string> = {
 }
 
 export const sessionsSubUsage = (sub: string | undefined): string | null =>
-  SESSIONS_USAGE[sub ?? ""] ?? null
+  ownValue(SESSIONS_USAGE, sub) ?? null
 
 const bad = (message: string): Result<never> => err({ code: "bad_args", message })
 const usage = (sub: string) => bad(`usage: ${SESSIONS_USAGE[sub]}`)

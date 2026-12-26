@@ -1,4 +1,5 @@
 // What a draft does to a factory's stages: new, changed or removed, and where the removed ones stood.
+import { ownValue } from "../../core/own-value.ts"
 import type {
   FactoryDraftFile,
   FactoryEdgeDef,
@@ -54,10 +55,11 @@ export function drawnStages(
 ): DrawnStage[] {
   const before = live.blueprint
   const after = draft.blueprint
-  const kept = (id: string) => id === "end" || Boolean(before.stages[id] && after.stages[id])
+  const kept = (id: string) =>
+    id === "end" || (Object.hasOwn(before.stages, id) && Object.hasOwn(after.stages, id))
   const touched = new Set(files.map((file) => file.relPath))
   const markOf = (stage: FactoryStageDef): StageMark | undefined => {
-    const old = before.stages[stage.id]
+    const old = ownValue(before.stages, stage.id)
     if (!old) return "new"
     const same =
       stageText(live, old) === stageText(draft, stage) &&
@@ -71,7 +73,7 @@ export function drawnStages(
   })
   for (const [index, id] of before.stageOrder.entries()) {
     const stage = before.stages[id]
-    if (!stage || after.stages[id]) continue
+    if (!stage || Object.hasOwn(after.stages, id)) continue
     const previous = before.stageOrder[index - 1]
     drawn.splice(drawn.findIndex((entry) => entry.id === previous) + 1, 0, {
       id,

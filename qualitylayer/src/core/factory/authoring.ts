@@ -10,6 +10,7 @@ import {
   type FactoryRef,
   STANDARD_FACTORY_ID,
 } from "../../factory-contracts.ts"
+import { ownValue } from "../own-value.ts"
 import { type RawTreeFile, readRepoFolder, sha256Text } from "./components/digest.ts"
 import { standardFirst } from "./discovery.ts"
 import { buildEjectedFactoryFiles } from "./overlay.ts"
@@ -88,7 +89,7 @@ function blueprintTemplate(
     icon: stringOr(manifest.icon, null),
     kind: kind === "review" || kind === "automation" ? kind : "task",
     stageCount: Object.keys(recordOrEmpty(stages)).length,
-    extendsRef: OVERLAY_EXTENDS[name] ?? null,
+    extendsRef: ownValue(OVERLAY_EXTENDS, name) ?? null,
   }
 }
 

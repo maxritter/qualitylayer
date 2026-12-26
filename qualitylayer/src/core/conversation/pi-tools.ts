@@ -1,3 +1,4 @@
+import { ownValue } from "../own-value.ts"
 import type { PiState } from "./pi.ts"
 import {
   type PiJson,
@@ -33,7 +34,7 @@ const PI_TOOL_KINDS: Record<string, ToolKind> = {
 
 function piTool(name: string, args: PiJson): { tool: ToolKind; detail?: string } {
   if (name === "bash") return shellKind(piText(args.command))
-  const mapped = PI_TOOL_KINDS[name]
+  const mapped = ownValue(PI_TOOL_KINDS, name)
   if (mapped) return { tool: mapped }
   return { tool: name.startsWith("mcp__") ? "mcp" : "other" }
 }

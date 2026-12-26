@@ -4,6 +4,8 @@
 // The CSS changes colour, stroke and radius only; a font family or size changed after Mermaid
 // measured the text would break its spacing, so those go through the configuration.
 
+import { ownValue } from "../own-value.ts"
+
 export type DiagramTheme = "light" | "dark"
 
 export type DiagramPalette = {
@@ -77,7 +79,7 @@ const DIAGRAM_KINDS: Record<string, string> = {
 export function diagramKind(source: string): string {
   const head = /^\s*(?:%%\{[^\n]*\}%%\s*)?([A-Za-z-]+)/.exec(source)?.[1] ?? ""
   if (head.startsWith("state")) return "state"
-  const mapped = DIAGRAM_KINDS[head]
+  const mapped = ownValue(DIAGRAM_KINDS, head)
   if (mapped !== undefined) return mapped
   // A flowchart with a question in it (a diamond) is a decision; without one it shows the parts.
   return /\w\s*\{[^{}]+\}/.test(source) ? "flow" : "architecture"

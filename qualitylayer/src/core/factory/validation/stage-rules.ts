@@ -1,5 +1,6 @@
 // QualityLayer's rules for each stage: its key, what it names, where it runs and its components.
 import type { ComponentRef } from "../../../factory-contracts.ts"
+import { ownValue } from "../../own-value.ts"
 import type { ComponentReferenceSite } from "../components/expand.ts"
 import { extensionOf, type Fields, isText, listOf } from "../document-values.ts"
 import { isRecord, recordOrEmpty } from "../plain-record.ts"
@@ -32,7 +33,7 @@ function checkRunner(
   where: string,
 ): void {
   if (typeof runner !== "string") return
-  if (!runner.startsWith("ql/") && !model.runners[runner]) {
+  if (!runner.startsWith("ql/") && !ownValue(model.runners, runner)) {
     addDiag(out, "ql.runner", where, `no runners/${runner}.yaml`)
   }
   const type = BUILTIN_RUNNER_TYPES.get(runner) ?? extensionOf(model.runners[runner]).type

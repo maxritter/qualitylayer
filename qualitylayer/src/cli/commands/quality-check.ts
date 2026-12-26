@@ -3,6 +3,7 @@
 import { resolve } from "node:path"
 import { checkProjectQuality, type QualityMode } from "../../core/code-quality/project.ts"
 import { runRatchet } from "../../core/code-quality/ratchet.ts"
+import { ownValue } from "../../core/own-value.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { changedFiles, changedSince } from "./quality-scan.ts"
 
@@ -105,7 +106,7 @@ function parseCheckArgs(verb: string, rest: string[]): ParsedCheckArgs | null {
   }
   for (let i = 0; i < rest.length; i++) {
     const arg = rest[i] as string
-    const flag = CHECK_BOOL_FLAGS[arg]
+    const flag = ownValue(CHECK_BOOL_FLAGS, arg)
     if (flag !== undefined) {
       parsed[flag] = true
     } else if (arg === "--since") {

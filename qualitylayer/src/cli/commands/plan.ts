@@ -9,6 +9,7 @@ import { amendPlan } from "../../core/gate/amend.ts"
 import { draftPlan, draftWarningsAside } from "../../core/gate/draft.ts"
 import { inspectInboxTask } from "../../core/inbox/inbox.ts"
 import { artifactCheckHelpers } from "../../core/next/plan.ts"
+import { ownValue } from "../../core/own-value.ts"
 import { capturePlanAssets } from "../../core/plan-assets.ts"
 import { withTaskComments } from "../../core/planning-comments.ts"
 import { managedPlanningContext } from "../../core/run/bind.ts"
@@ -125,7 +126,7 @@ export async function planCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>
     return chatWorkflowRefusal(selected.data.type)
   const [sub, ...rest] = args
   if (sub === undefined) return inspectInboxTask(ctx, selected.ok ? selected.data.slug : undefined)
-  const handler = PLAN_SUBS[sub]
+  const handler = ownValue(PLAN_SUBS, sub)
   return handler
     ? handler(ctx, rest)
     : err({

@@ -62,6 +62,7 @@ import { emit } from "./cli/output.ts"
 import { wakeServerToSend } from "./core/automations/queue.ts"
 import { FLOW_STEPS } from "./core/flow.ts"
 import { checkThen, takeSetNeeds } from "./core/need/need.ts"
+import { ownValue } from "./core/own-value.ts"
 import { resolveRepo } from "./core/paths.ts"
 import { hideChildWindows } from "./core/platform.ts"
 import { keepAlive, resolveTask } from "./core/task/store.ts"
@@ -402,7 +403,7 @@ async function runRegisteredCommand(
   rest: string[],
   json: boolean,
 ): Promise<number> {
-  const handler = commands[command]
+  const handler = ownValue(commands, command)
   if (handler === undefined) {
     return emit(err({ code: "bad_args", message: `unknown command "${command}"` }), json)
   }
@@ -431,7 +432,7 @@ export async function run(argv: string[], baseCtx: Ctx): Promise<number> {
     ctx,
     argv,
     { command, rest, json },
-    { usage: USAGE, usageOf, hasCommand: (cmd) => commands[cmd] !== undefined },
+    { usage: USAGE, usageOf, hasCommand: (cmd) => Object.hasOwn(commands, cmd) },
   )
   if (specialCode !== null) return specialCode
   return runRegisteredCommand(ctx, command as string, rest, json)

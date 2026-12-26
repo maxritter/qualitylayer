@@ -1,3 +1,4 @@
+import { ownValue } from "../own-value.ts"
 import { conversationAttachments, imageContentText, imageMessageText } from "./attachments.ts"
 import type { PiState } from "./pi.ts"
 import {
@@ -148,7 +149,7 @@ export function piMessage(
   value: PiJson,
 ): void {
   const role = piText(value.role)
-  const handler = MESSAGE_HANDLERS[role]
+  const handler = ownValue(MESSAGE_HANDLERS, role)
   if (handler) {
     handler(state, events, id, at, value)
     return

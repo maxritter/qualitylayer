@@ -7,6 +7,7 @@ import {
   type FactorySpec,
   type FactoryTeammateReadiness,
 } from "../../factory-contracts.ts"
+import { ownValue } from "../own-value.ts"
 import { commandSetDigest, runnerDocuments } from "./command-set.ts"
 import { type RawTreeFile, readRepoFolder } from "./components/digest.ts"
 import { type readLocalFactoryState, resolveComponent } from "./components/resolve.ts"
@@ -106,7 +107,7 @@ export async function requiredToolsOf(
 ): Promise<RequiredTool[]> {
   const tools: RequiredTool[] = []
   for (const [tool, required] of localToolNeeds(spec))
-    tools.push(await localTool(ctx, tool, required, toolPaths[tool]))
+    tools.push(await localTool(ctx, tool, required, ownValue(toolPaths, tool)))
   if (spec.pr) tools.push(forgeCliTool(ctx, spec.pr))
   return tools
 }

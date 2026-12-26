@@ -1,4 +1,5 @@
 import { basename } from "node:path"
+import { ownValue } from "../../core/own-value.ts"
 import { resolveRepo } from "../../core/paths.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { memoryService } from "../../memory-runtime.ts"
@@ -110,7 +111,7 @@ async function runProjectAction(
       return service.move(flags.from, flags.to).then(ok)
     },
   }
-  const handler = handlers[action]
+  const handler = ownValue(handlers, action)
   if (handler) return handler()
   if (RECORD_ACTIONS.has(action)) return runRecordAction(ctx, service, project, parsed)
   throw new Error(MEMORY_USAGE)

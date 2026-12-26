@@ -1,3 +1,4 @@
+import { ownValue } from "../own-value.ts"
 import {
   type CodexCtx,
   type CodexJson,
@@ -44,7 +45,7 @@ function commandExecutionItem(item: CodexJson, id: string, ctx: CodexCtx): void 
     (entry) => codexObj(entry) ?? {},
   )
   const only = parsed.length === 1 ? parsed[0] : undefined
-  const mapped = only ? PARSED_CMD_KINDS[codexStr(only.type) ?? ""] : undefined
+  const mapped = ownValue(PARSED_CMD_KINDS, codexStr(only?.type))
   const shell = shellKind(command)
   const tool: ToolKind = shell.tool === "qualitylayer" ? "qualitylayer" : (mapped ?? "shell")
   const output = codexStr(item.aggregated_output) ?? ""
@@ -166,7 +167,7 @@ export function codexFinishedItem(item: CodexJson | undefined, ctx: CodexCtx): v
   const type = codexStr(item.type)
   if (type && IGNORED_ITEMS.has(type)) return
   const id = codexStr(item.id) ?? `${type}:${ctx.seq}`
-  const handler = type ? ITEM_HANDLERS[type] : undefined
+  const handler = ownValue(ITEM_HANDLERS, type)
   if (handler) {
     handler(item, id, ctx)
     return

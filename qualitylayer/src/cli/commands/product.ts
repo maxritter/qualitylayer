@@ -1,3 +1,4 @@
+import { ownValue } from "../../core/own-value.ts"
 import { cmdProductLibrary } from "./product-library.ts"
 // `qualitylayer product <subcommand>`: manage `.qualitylayer/product/` workspace for humans & agents.
 // Subcommands: init, import-makekit, status, doc get|set|sync-agent, personas list|set,
@@ -71,7 +72,7 @@ const PRODUCT_SUB_USAGE: Record<string, string> = {
 function productHelp(sub: string | undefined, rest: string[]): Result<{ usage: string }> | null {
   if (!sub || sub === "--help" || sub === "-h") return ok({ usage: PRODUCT_USAGE })
   if (!rest.includes("--help") && !rest.includes("-h")) return null
-  return ok({ usage: PRODUCT_SUB_USAGE[sub] ?? PRODUCT_USAGE })
+  return ok({ usage: ownValue(PRODUCT_SUB_USAGE, sub) ?? PRODUCT_USAGE })
 }
 
 const SUBCOMMANDS: Record<string, (pc: ProductCmdCtx) => Promise<Result<unknown>>> = {

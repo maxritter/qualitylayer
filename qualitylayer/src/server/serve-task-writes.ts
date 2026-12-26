@@ -1,4 +1,5 @@
 import { readConfig } from "../core/config.ts"
+import { ownValue } from "../core/own-value.ts"
 import { type Ctx, ok } from "../ctx.ts"
 import * as api from "./api.ts"
 import { type GuardConfig, hasKeyHeader, sessionAuthority } from "./guard.ts"
@@ -96,7 +97,7 @@ export async function handleTasksApiRoute(
     (await taskDecisionRoute(deps.ctx, id, parts, request, mayChange))
   if (matched !== null) return matched
   if (request.method === "PUT") return handleTaskPutRoute(deps.ctx, id, parts[3], request)
-  const postHandler = request.method === "POST" ? TASK_POST_HANDLERS[parts[3] ?? ""] : undefined
+  const postHandler = request.method === "POST" ? ownValue(TASK_POST_HANDLERS, parts[3]) : undefined
   return postHandler
     ? postHandler(deps.ctx, id, parts, request, { opener: deps.opener, runs: deps.runs })
     : null

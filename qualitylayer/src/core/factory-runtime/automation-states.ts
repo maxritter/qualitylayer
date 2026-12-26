@@ -111,7 +111,7 @@ export async function setAutomationLocallyEnabled(
   { automationId, enabled }: { automationId: string; enabled: boolean },
 ): Promise<LocalAutomationRuntimeState | null> {
   const { ref, spec, definitionDigest } = factory
-  if (!spec.automations[automationId]) return null
+  if (!Object.hasOwn(spec.automations, automationId)) return null
   await setLocalAutomationRecord(ctx, ref, ref.factoryId, automationId, {
     enabledLocally: enabled,
     consentedDefinitionDigest: enabled ? definitionDigest : null,

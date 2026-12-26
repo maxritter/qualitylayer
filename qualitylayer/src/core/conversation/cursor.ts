@@ -4,6 +4,7 @@
 // `turn_ended` line is gone once the next turn starts, so a turn's end is also read from the next message.
 
 import { cursorUserMessage as userMessage } from "../agents/cursor-messages.ts"
+import { ownValue } from "../own-value.ts"
 import { conversationAttachments, imageMessageText } from "./attachments.ts"
 import { inputJson, jsonObject, jsonText, shellKind, targetOf } from "./tools.ts"
 import {
@@ -46,7 +47,7 @@ const KINDS: Record<string, ToolKind> = {
 }
 
 const toolKind = (name: string): ToolKind =>
-  KINDS[name.toLowerCase()] ?? (name.toLowerCase().startsWith("mcp") ? "mcp" : "other")
+  ownValue(KINDS, name.toLowerCase()) ?? (name.toLowerCase().startsWith("mcp") ? "mcp" : "other")
 
 const TARGETS = [
   "path",

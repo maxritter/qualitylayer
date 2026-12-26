@@ -4,6 +4,7 @@ import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { lastIteration, readBuildRecord } from "../docs/build-log.ts"
 import { evidenceIn } from "../docs/outline.ts"
+import { ownValue } from "../own-value.ts"
 import { type CarriedStep, recheckOf, roundAssignment } from "../recheck.ts"
 import type { Task } from "../task/store.ts"
 import { readVerdicts, type VerdictEntry } from "../verdicts.ts"
@@ -38,7 +39,7 @@ const CITE_LABELS: Record<string, (subject: string) => string> = {
 }
 
 const citeWords = (kind: string, subject: string): string =>
-  CITE_LABELS[kind]?.(subject) ?? (subject === "" ? "Review" : subject)
+  ownValue(CITE_LABELS, kind)?.(subject) ?? (subject === "" ? "Review" : subject)
 
 function recordedSource(
   step: CarriedStep,

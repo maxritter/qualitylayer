@@ -1,3 +1,4 @@
+import { ownValue } from "../own-value.ts"
 import { type ClaudeJson, claudeObj, claudeOneLine, claudeStr } from "./claude-helpers.ts"
 import { editDiff, firstText, shellKind } from "./tools.ts"
 import { bounded, CONVERSATION_LIMITS, type DiffSummary, type ToolKind } from "./types.ts"
@@ -90,7 +91,7 @@ const SPECIAL_DESCRIBERS: Record<
     const id = fieldLine(input, "taskId")
     return {
       tool: "todo",
-      detail: TASK_ACTIONS[fieldLine(input, "status") ?? ""] ?? "updated",
+      detail: ownValue(TASK_ACTIONS, fieldLine(input, "status")) ?? "updated",
       target: fieldLine(input, "subject") ?? (id ? (taskNamed(id) ?? `#${id}`) : undefined),
     }
   },
@@ -114,9 +115,9 @@ export function describeClaudeTool(
   input: ClaudeJson,
   taskNamed: TaskLookup = () => undefined,
 ): ToolDescription {
-  const simple = SIMPLE_TOOLS[name]
+  const simple = ownValue(SIMPLE_TOOLS, name)
   if (simple) return { tool: simple[0], target: fieldLine(input, simple[1]) }
-  const special = SPECIAL_DESCRIBERS[name]
+  const special = ownValue(SPECIAL_DESCRIBERS, name)
   if (special) return special(input, taskNamed)
   return { tool: name.startsWith("mcp__") ? "mcp" : "other", target: genericTarget(input) }
 }

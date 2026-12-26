@@ -2,6 +2,7 @@
 
 import { randomUUID } from "node:crypto"
 import { err, ok, type Result } from "../../ctx.ts"
+import { ownValue } from "../own-value.ts"
 import {
   DECISIONS,
   REVIEW_KINDS,
@@ -123,6 +124,6 @@ export function eventFrom(
     },
     decision: () => decisionEvent(action as Extract<ReviewAction, { t: "decision" }>, at, known),
   }
-  const handle = handlers[action.t]
+  const handle = ownValue(handlers, action.t)
   return handle ? handle() : bad("unknown review action")
 }

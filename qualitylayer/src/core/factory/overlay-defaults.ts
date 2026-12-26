@@ -3,6 +3,7 @@ import type { Ctx } from "../../ctx.ts"
 import type { FactoryParameterDef, FactorySpec } from "../../factory-contracts.ts"
 import { type Config, readConfig } from "../config.ts"
 import { assertSafeRuntimeId, checkoutIdOf } from "../factory-runtime/paths.ts"
+import { ownValue } from "../own-value.ts"
 import { projectRuntimeDir } from "../paths.ts"
 import {
   designReviewOf,
@@ -131,7 +132,7 @@ export async function effectiveStandard(
   const values = harmonize({ ...standardFromSettings(config), ...overrides })
   const parameters = { ...spec.parameters }
   for (const [key, def] of Object.entries(parameters)) {
-    const value = values[key]
+    const value = ownValue(values, key)
     if (value !== undefined && !def.locked)
       parameters[key] = { ...def, default: value } as typeof def
   }

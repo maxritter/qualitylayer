@@ -1,5 +1,6 @@
 // Argument parsing and query validation for `qualitylayer memory`.
 
+import { ownValue } from "../../core/own-value.ts"
 import { type MemoryQuery, type MemorySource, PERSONAL_PROJECT } from "../../memory-contracts.ts"
 
 export const MEMORY_USAGE =
@@ -111,7 +112,7 @@ function validateActionFlags(
   flags: Record<string, string>,
   lists: Record<string, string[]>,
 ): void {
-  const allowed = ALLOWED_FLAGS[action]
+  const allowed = ownValue(ALLOWED_FLAGS, action)
   const used = [...Object.keys(flags), ...Object.keys(lists)]
   if (!allowed || used.some((flag) => !allowed.includes(flag))) throw new Error(MEMORY_USAGE)
   if (NO_POSITIONAL_ACTIONS.has(action) && rest.length > 0) throw new Error(MEMORY_USAGE)

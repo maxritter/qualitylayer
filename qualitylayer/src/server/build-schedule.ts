@@ -1,6 +1,7 @@
 // HTTP routes and runtime wiring for scheduled build starts (#267).
 
 import { isNativeAgent } from "../core/agents/ids.ts"
+import { ownValue } from "../core/own-value.ts"
 import {
   BuildScheduler,
   MAX_SCHEDULE_AHEAD_MS,
@@ -233,7 +234,7 @@ export async function schedulesCommandRoute(
   if (!hasKeyHeader(request, guard))
     return new Response("Only this computer's command line asks here.", { status: 403 })
   const body = await readJson(request)
-  const fields = COMMAND_FIELDS[action]
+  const fields = ownValue(COMMAND_FIELDS, action)
   if (!fields || Object.keys(body).some((key) => !fields.includes(key)))
     return reply(err({ code: "bad_args", message: "Unknown schedule action." }))
   try {

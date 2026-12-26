@@ -1,3 +1,4 @@
+import { ownValue } from "../own-value.ts"
 import { conversationAttachments, imageMessageText } from "./attachments.ts"
 import {
   type CodexCtx,
@@ -106,7 +107,7 @@ export function codexResponseItem(p: CodexJson, ctx: CodexCtx): void {
   const type = codexStr(p.type)
   if (type && IGNORED_RESPONSES.has(type)) return
   const id = codexStr(p.id) ?? `${type}:${ctx.seq}`
-  const handler = type ? RESPONSE_HANDLERS[type] : undefined
+  const handler = ownValue(RESPONSE_HANDLERS, type)
   if (handler) {
     handler(p, id, ctx)
     return
@@ -190,5 +191,5 @@ const EVENT_HANDLERS: Record<string, (p: CodexJson, ctx: CodexCtx) => void> = {
 
 export function codexEventMsg(p: CodexJson, ctx: CodexCtx): void {
   const type = codexStr(p.type)
-  if (type) EVENT_HANDLERS[type]?.(p, ctx)
+  ownValue(EVENT_HANDLERS, type)?.(p, ctx)
 }

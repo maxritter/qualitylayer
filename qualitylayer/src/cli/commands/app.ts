@@ -3,6 +3,7 @@
 // the same page in the browser. `cockpit` keeps working as the older name for the same thing.
 
 import { routeOf } from "../../core/app-routes.ts"
+import { ownValue } from "../../core/own-value.ts"
 
 export { artifactAppRoute, routeOf } from "../../core/app-routes.ts"
 
@@ -152,7 +153,7 @@ async function openAppRoute(ctx: Ctx, args: string[], browser: boolean): Promise
 
 export async function appCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
   const [sub] = args
-  const handler = sub === undefined ? undefined : SUBCOMMANDS[sub]
+  const handler = ownValue(SUBCOMMANDS, sub)
   if (handler) return handler(ctx, args)
   if (args.includes("--forget-browsers")) {
     return (await forgetBrowsers(ctx))

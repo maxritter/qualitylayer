@@ -6,6 +6,7 @@ import { promoteChat } from "../core/chat/promote.ts"
 import { readConfig } from "../core/config.ts"
 import { validateDoc } from "../core/docs/validate.ts"
 import { artifactPath } from "../core/docs/visuals.ts"
+import { ownValue } from "../core/own-value.ts"
 import { HTML_ORIGINAL } from "../core/task/adoption-page.ts"
 import { keptLimitFor } from "../core/task/adoption-source.ts"
 import { isCurrentLayout, type Task } from "../core/task/store.ts"
@@ -63,7 +64,7 @@ async function readEvidence(ctx: Ctx, id: string, name: string): Promise<Result<
     return err({ code: "no_task", message: `evidence/${name} does not exist` })
   }
   const extension = name.split(".").pop()?.toLowerCase() ?? ""
-  const type = IMAGE_TYPES[extension]
+  const type = ownValue(IMAGE_TYPES, extension)
   if (type !== undefined) return readImageEvidence(ctx, path, name, type)
   const text = await ctx.fs.readFile(path)
   return ok({ name, kind: "text", text: text.slice(0, 200_000) })

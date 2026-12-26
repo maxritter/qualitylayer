@@ -15,6 +15,7 @@ import { ensureScanners } from "../../core/code-quality/scanners/setup.ts"
 import { ensureQualityTool } from "../../core/code-quality/setup.ts"
 import { lastSetup, logSetup, setupToolLine } from "../../core/code-quality/setup-log.ts"
 import { recordQualityToolSetup, recordScannerSetups } from "../../core/install/install.ts"
+import { ownValue } from "../../core/own-value.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { checkModeCommand, qualityCheckUsage } from "./quality-check.ts"
 import { changedFiles, scanCommand } from "./quality-scan.ts"
@@ -37,7 +38,7 @@ Checks use the working files unless paths, --since <rev>, or --all are given. Ex
 
 export function qualitySubUsage(sub: string | undefined): string | null {
   if (!sub) return null
-  return SUBCOMMAND_HELP[sub]?.replace(/^usage:\s*/, "") ?? null
+  return ownValue(SUBCOMMAND_HELP, sub)?.replace(/^usage:\s*/, "") ?? null
 }
 
 const SUBCOMMAND_HELP: Readonly<Record<string, string>> = {
@@ -200,7 +201,7 @@ async function dispatchQuality(
     metrics: () => checkModeCommand(ctx, verb, rest, { usage: USAGE, scan: dependencies.scan }),
     lint: () => checkModeCommand(ctx, verb, rest, { usage: USAGE, scan: dependencies.scan }),
   }
-  const handler = handlers[verb]
+  const handler = ownValue(handlers, verb)
   return handler ? handler() : err({ code: "bad_args", message: USAGE })
 }
 
@@ -213,7 +214,7 @@ export async function qualityCmd(
   if (verb === "--help" || verb === "-h" || verb === "help")
     return { ok: true, data: { usage: USAGE }, terminalText: USAGE }
   if (rest.includes("--help") || rest.includes("-h")) {
-    const sub = SUBCOMMAND_HELP[verb]
+    const sub = ownValue(SUBCOMMAND_HELP, verb)
     if (sub) return { ok: true, data: { usage: sub }, terminalText: sub }
   }
   try {

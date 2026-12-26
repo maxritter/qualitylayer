@@ -2,6 +2,7 @@
 // Shared between Factory Studio Inspector (WS3) and New Task dialog (WS4).
 import { RotateCcwIcon } from "lucide-react"
 import type { ReactElement } from "react"
+import { ownValue } from "../../core/own-value.ts"
 import type { FactoryParameterDef } from "../../factory-contracts.ts"
 import { Switch } from "../components/ui/switch.tsx"
 import { iconByName } from "./factory-icons.ts"
@@ -42,7 +43,7 @@ export function FactoryParamsControls({
           key={id}
           id={id}
           def={def}
-          current={values[id] ?? def.default}
+          current={ownValue(values, id) ?? def.default}
           disabled={disabled || Boolean(def.locked)}
           onChange={(value) => onChange(id, value)}
         />

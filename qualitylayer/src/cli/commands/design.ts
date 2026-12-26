@@ -13,6 +13,7 @@ import {
   initDesignArtifact,
   readDesignDir,
 } from "../../core/design/store.ts"
+import { ownValue } from "../../core/own-value.ts"
 import { resolveBoundRepo } from "../../core/paths.ts"
 import { publishProductChange } from "../../core/product/changes.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
@@ -32,7 +33,7 @@ const DESIGN_SUB_USAGE: Record<string, string> = {
 function designHelp(sub: string | undefined, rest: string[]): Result<{ usage: string }> | null {
   if (!sub || sub === "--help" || sub === "-h") return ok({ usage: DESIGN_USAGE })
   if (!rest.includes("--help") && !rest.includes("-h")) return null
-  const usage = DESIGN_SUB_USAGE[sub] ?? DESIGN_USAGE
+  const usage = ownValue(DESIGN_SUB_USAGE, sub) ?? DESIGN_USAGE
   return ok({ usage: sub === "apply" ? `${usage}\n${opsGuide()}` : usage })
 }
 

@@ -3,6 +3,7 @@
 
 import { homedir } from "node:os"
 import { join } from "node:path"
+import { ownValue } from "../own-value.ts"
 import { estimatedUsd } from "./estimate.ts"
 import { addPiUsage, piMessage } from "./pi-messages.ts"
 import { type PiJson, piObject, piRegistryWindow, piText } from "./pi-tools.ts"
@@ -107,7 +108,7 @@ function entry(state: PiState, events: ConversationEvent[], row: PiJson) {
   const at = piText(row.timestamp) || undefined
   const type = piText(row.type)
   if (IGNORED_ENTRIES.has(type)) return
-  const handler = ENTRY_HANDLERS[type]
+  const handler = ownValue(ENTRY_HANDLERS, type)
   if (handler) {
     handler(state, events, id, at, row)
     return

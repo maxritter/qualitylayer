@@ -1,6 +1,7 @@
 // The moves open in each state of a task: one table that `next`, `status` and every refusal read, so
 // the three can never disagree (plan §3.7). Free of imports beyond types.
 
+import { ownValue } from "../own-value.ts"
 import type { VerifyMode } from "../task/stages.ts"
 
 export type Move = {
@@ -348,5 +349,5 @@ export function meantVerb(words: string, state: MoveState): string | null {
     return `qualitylayer show ${said.replace(/^show\s+me\b[:,]?\s*/i, "") || "<topic>"}`
   const word = said.toLowerCase().split(/\s+/)[0] ?? ""
   if (word === "done") return DONE_VERB_BY_STAGE[state.stage] ?? null
-  return STATIC_MEANT_VERBS[word] ?? null
+  return ownValue(STATIC_MEANT_VERBS, word) ?? null
 }

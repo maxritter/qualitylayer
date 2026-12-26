@@ -1,6 +1,7 @@
 // Pure helpers for Standard's Config panel: which controls show, in which stage, in what order,
 // under which human label. The catalog's parameter metadata (`stage`, `group`, `supersededBy`)
 // drives the grouping; this file only adds the App's wording and choice order.
+import { ownValue } from "../../core/own-value.ts"
 import type {
   FactoryParameterChoice,
   FactoryParameterDef,
@@ -59,7 +60,9 @@ const SCANNER_LABELS: Readonly<Record<string, string>> = {
 }
 
 export function paramLabel(def: FactoryParameterDef): string {
-  return SCANNER_LABELS[def.id] ?? LABELS[def.id] ?? def.label ?? humanizeKey(def.id)
+  return (
+    ownValue(SCANNER_LABELS, def.id) ?? ownValue(LABELS, def.id) ?? def.label ?? humanizeKey(def.id)
+  )
 }
 
 /** Hints that would say the opposite once the person chose Skip. */
@@ -69,7 +72,7 @@ const SKIP_HINTS: Readonly<Record<string, string>> = {
 }
 
 export function paramHint(def: FactoryParameterDef, value?: ParamValue): string | undefined {
-  return (value === "skip" ? SKIP_HINTS[def.id] : undefined) ?? HINTS[def.id]
+  return (value === "skip" ? ownValue(SKIP_HINTS, def.id) : undefined) ?? ownValue(HINTS, def.id)
 }
 
 /** `scanRiskyCode` → `Scan risky code`: never show a raw schema key. */
@@ -84,7 +87,7 @@ export function humanizeKey(key: string): string {
 
 export function orderedChoices(def: FactoryParameterDef): readonly FactoryParameterChoice[] {
   if (def.type !== "enum") return []
-  const order = CHOICE_ORDER[def.id]
+  const order = ownValue(CHOICE_ORDER, def.id)
   if (!order) return def.choices
   return [...def.choices].sort((a, b) => rank(order, a.value) - rank(order, b.value))
 }

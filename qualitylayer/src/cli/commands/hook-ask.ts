@@ -11,6 +11,7 @@ import { toolRefusal } from "../../core/live/hook-payload.ts"
 import { ownCommand } from "../../core/live/own-command.ts"
 import { needQuestionText, readNeeds } from "../../core/need/need.ts"
 import { approvedHandover, buildRoute, buildRouteOpen } from "../../core/next/implement.ts"
+import { ownValue } from "../../core/own-value.ts"
 import { windows } from "../../core/platform.ts"
 import { autonomousNow } from "../../core/review/in-review.ts"
 import { recordRunHook } from "../../core/run/bind.ts"
@@ -146,8 +147,9 @@ async function handedToChat(at: Ctx, task: Task, session: unknown): Promise<Ques
 export async function buildRefuses(at: Ctx, task: Task, payload: Prompt): Promise<boolean> {
   if (!(await autonomousNow(at, task))) return false
   const agent =
-    (typeof payload.tool_name === "string" ? ASKING_TOOLS[payload.tool_name] : undefined) ??
-    "opencode"
+    (typeof payload.tool_name === "string"
+      ? ownValue(ASKING_TOOLS, payload.tool_name)
+      : undefined) ?? "opencode"
   for (const questions of await handedToChat(at, task, payload.session_id)) {
     const ready = await chatQuestions(at, questions, { agent })
     if (ready.calls.some((call) => matchesPickerCall(agent, call, payload.tool_input))) return false

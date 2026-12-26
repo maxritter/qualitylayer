@@ -2,6 +2,7 @@
 // `tool_response`, `tool_use_id` and `is_error` fields.
 
 import { createHash } from "node:crypto"
+import { ownValue } from "../own-value.ts"
 
 export const asObject = (value: unknown): Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
@@ -100,7 +101,7 @@ function copilotTool(out: Record<string, unknown>): void {
   const tool = asText(out.tool_name)
   const aliases = COPILOT_ARGS[tool] ?? {}
   out.tool_input = isPlainObject(args) ? applyAliases(args, aliases, true) : args
-  out.tool_name = COPILOT_TOOLS[tool] ?? tool
+  out.tool_name = ownValue(COPILOT_TOOLS, tool) ?? tool
   if (typeof out.tool_use_id !== "string" && tool !== "") {
     out.tool_use_id = createHash("sha256")
       .update(JSON.stringify([out.session_id, tool, args]))
@@ -146,7 +147,7 @@ function antigravityTool(out: Record<string, unknown>): void {
   const call = asObject(out.tool_call)
   const args = parseJsonString(call.args)
   const tool = asText(call.name)
-  const spec = ANTIGRAVITY_TOOLS[tool]
+  const spec = ownValue(ANTIGRAVITY_TOOLS, tool)
   out.tool_name = spec?.name ?? tool
   out.tool_input = spec ? applyAliases(asObject(args), spec.args, false) : args
   if (asText(call.id) !== "") out.tool_use_id = call.id

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import { ownValue } from "../core/own-value.ts"
 import {
   type FactoryBrowserApi,
   type FactorySpec,
@@ -117,7 +118,7 @@ function stopsAt(spec: FactorySpec, id: string, value: (key: string) => Param): 
 
 /** The factory's stages in order, and how often each stops for the person. */
 export function factoryPath(spec: FactorySpec, params: Params = {}) {
-  const value = (key: string) => params[key] ?? spec.parameters[key]?.default
+  const value = (key: string) => ownValue(params, key) ?? spec.parameters[key]?.default
   return spec.blueprint.stageOrder.flatMap((id) => {
     const stage = spec.blueprint.stages[id]
     return stage ? [{ stage, stops: stopsAt(spec, id, value) }] : []

@@ -89,7 +89,7 @@ function parseScanArgs(rest: string[]): ParsedScanArgs | null {
   let advisories: "online" | "local" | undefined
   for (let i = 0; i < rest.length; i++) {
     const arg = rest[i] as string
-    if (arg in SCAN_FLAGS) only.push(SCAN_FLAGS[arg] as ScanKind)
+    if (Object.hasOwn(SCAN_FLAGS, arg)) only.push(SCAN_FLAGS[arg] as ScanKind)
     else if (arg === "--since" && rest[i + 1] !== undefined) since = rest[++i]
     else if (arg === "--local") advisories = "local"
     else if (arg.startsWith("-")) return null

@@ -3,6 +3,7 @@
 // updates and results, and a `turn_completed` row with the turn's usage. Hook, background-task and other
 // bookkeeping rows are not part of the conversation. Grok writes no approval rows, so none is drawn.
 
+import { ownValue } from "../own-value.ts"
 import { conversationAttachments, imageMessageText } from "./attachments.ts"
 import {
   inputJson,
@@ -163,7 +164,7 @@ function describe(update: Json, known: OpenCall | undefined, id: string): OpenCa
     id: known?.id ?? id,
     callId: jsonText(update.toolCallId),
     name: jsonText(meta?.name) || known?.name || jsonText(update.title) || "tool",
-    tool: KINDS[acp] ?? known?.tool ?? "other",
+    tool: ownValue(KINDS, acp) ?? known?.tool ?? "other",
     input: { ...known?.input, ...jsonObject(update.rawInput), ...jsonObject(meta?.input) },
   }
 }
@@ -260,7 +261,8 @@ function row(state: GrokState, events: ConversationEvent[], value: Json) {
   if (!update || !kind) return
   const stamp = jsonObject(params?._meta)?.agentTimestampMs
   const at = typeof stamp === "number" ? new Date(stamp).toISOString() : undefined
-  if (kind in STREAMS) stream(state, events, STREAMS[kind] as Streamed, update, at)
+  const streamed = ownValue(STREAMS, kind)
+  if (streamed) stream(state, events, streamed, update, at)
   else if (kind === "tool_call" || kind === "tool_call_update")
     toolUpdate(state, events, update, at)
   else if (kind === "turn_completed") completed(state, events, update, at)

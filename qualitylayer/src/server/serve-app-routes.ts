@@ -1,5 +1,6 @@
 import { readPlanners } from "../core/board/planners.ts"
 import { integrationsRoute } from "../core/integrations/route.ts"
+import { ownValue } from "../core/own-value.ts"
 import { isMakekitInstalled } from "../core/product/makekit-availability.ts"
 import { isAgentRunsRoute } from "../core/run/protocol.ts"
 import { type Ctx, err, ok } from "../ctx.ts"
@@ -299,7 +300,7 @@ export async function handleGlobalApiRoute(
 ): Promise<Response | null> {
   const section = parts[1]
   if (section === undefined) return null
-  const direct = GLOBAL_SECTION_HANDLERS[section]
+  const direct = ownValue(GLOBAL_SECTION_HANDLERS, section)
   if (direct !== undefined) return direct(deps, parts, request, url)
   return handleSettingsApiRoute(deps.ctx, deps.checked, section, request)
 }

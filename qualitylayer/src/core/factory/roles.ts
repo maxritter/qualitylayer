@@ -14,6 +14,7 @@ import {
 import { installedBinary, runnableFile } from "../agents/binary.ts"
 import { NATIVE_AGENTS, type NativeAgent } from "../agents/ids.ts"
 import { type Config, readConfig } from "../config.ts"
+import { ownValue } from "../own-value.ts"
 import type { RawTreeFile } from "./components/digest.ts"
 import { readLocalFactoryState } from "./components/resolve.ts"
 import { computeGitVisibility } from "./discovery.ts"
@@ -45,7 +46,9 @@ function reviewRoleOf(
   chosen: FactoryLaunchSelection["parameters"],
 ): FactoryRoleId | undefined {
   const role =
-    typeof uses === "object" ? (chosen?.[uses.param] ?? spec.parameters[uses.param]?.default) : uses
+    typeof uses === "object"
+      ? (ownValue(chosen, uses.param) ?? spec.parameters[uses.param]?.default)
+      : uses
   return FACTORY_ROLES.find((each) => each === role)
 }
 

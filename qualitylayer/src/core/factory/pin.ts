@@ -10,6 +10,7 @@ import {
   type ResolvedFactoryRun,
   STANDARD_FACTORY_ID,
 } from "../../factory-contracts.ts"
+import { ownValue } from "../own-value.ts"
 import { commandSetDigest } from "./command-set.ts"
 import { sha256Text } from "./components/digest.ts"
 import { loadFactoryForCheckout } from "./discovery.ts"
@@ -64,8 +65,8 @@ function resolveParameters(
 ): PinnedParameters {
   const resolve = ([id, def]: [string, FactoryParameterDef]): [string, PinnedParameter] => {
     const approval = chosen.fromBoard ? BOARD_APPROVALS.get(id) : undefined
-    const launch = def.scope === "task" && !def.locked ? chosen.launch[id] : undefined
-    const overlay = def.locked ? undefined : chosen.overlay[id]
+    const launch = def.scope === "task" && !def.locked ? ownValue(chosen.launch, id) : undefined
+    const overlay = def.locked ? undefined : ownValue(chosen.overlay, id)
     const value = approval ?? launch
     if (value !== undefined) return [id, { value, origin: "launch" }]
     if (overlay !== undefined) return [id, { value: overlay, origin: "overlay" }]

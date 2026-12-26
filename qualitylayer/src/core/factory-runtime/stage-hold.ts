@@ -64,7 +64,7 @@ export type StageGateHold = {
 
 /** The person's decision the run waits on that its stage's own page takes; null for any other state. */
 export function stageGateHold(run: ResolvedFactoryRun | null | undefined): StageGateHold | null {
-  if (!run || run.status !== "waiting-human") return null
+  if (run?.status !== "waiting-human") return null
   const active = activeOf(run)
   const gate = active?.attempt.gates.find((g) => g.state === "pending")
   if (!active || !gate || standardDecides(active.stage, gate)) return null
@@ -111,7 +111,7 @@ export function ownStageRunning(
 ): { stage: FactoryStageDef; attempt: StageAttemptRecord } | null {
   if (!run || (run.status !== "running" && run.status !== "starting")) return null
   const active = activeOf(run)
-  if (!active || active.attempt.status !== "running" || standardSurface(active.stage)) return null
+  if (active?.attempt.status !== "running" || standardSurface(active.stage)) return null
   return active
 }
 

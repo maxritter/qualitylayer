@@ -9,6 +9,7 @@
 import { join } from "node:path"
 import { readConfig } from "../../core/config.ts"
 import { WorkflowStateBusy } from "../../core/lock-busy.ts"
+import { ownValue } from "../../core/own-value.ts"
 import { landingView } from "../../core/ship/landing.ts"
 import { handThread } from "../../core/ship/pr-hand.ts"
 import { followPullRequest } from "../../core/ship/pr-life.ts"
@@ -177,7 +178,7 @@ async function readCmd(ctx: Ctx): Promise<Result<unknown>> {
 }
 
 export async function prCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
-  const decision = DECISIONS[args[0] ?? ""]
+  const decision = ownValue(DECISIONS, args[0])
   if (decision) return decision(ctx, args.slice(1))
   const { positional, flags } = parseArgs(args, ["wait", "limit"])
   if (positional[0] === "read" && positional.length === 1)

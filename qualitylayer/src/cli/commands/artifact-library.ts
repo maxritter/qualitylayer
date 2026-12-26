@@ -1,6 +1,7 @@
 import { readLasting } from "../../core/artifact/lasting.ts"
 import { libraryRevision } from "../../core/artifact/library-manage.ts"
 import { findArtifact } from "../../core/artifact/store.ts"
+import { ownValue } from "../../core/own-value.ts"
 import { resolveRepo } from "../../core/paths.ts"
 import { registerProject } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
@@ -99,7 +100,7 @@ function parseLibraryArgs(args: string[]): Result<{ action: string; name: string
     "to-project",
   ])
   const [action, name, ...rest] = positional
-  const allowed = action ? ALLOWED_FLAGS[action] : undefined
+  const allowed = ownValue(ALLOWED_FLAGS, action)
   if (!action || !name || rest.length || !allowed) return bad(ARTIFACT_LIBRARY_USAGE)
   if (Object.keys(flags).some((key) => !allowed.includes(key))) return bad(ARTIFACT_LIBRARY_USAGE)
   return ok({ action, name, flags })

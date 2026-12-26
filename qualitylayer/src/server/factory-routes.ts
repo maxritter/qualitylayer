@@ -6,6 +6,7 @@ import { copyFactory } from "../core/factory/eject.ts"
 import { factoryEngine } from "../core/factory/index.ts"
 import { effectiveStandard } from "../core/factory/overlay-defaults.ts"
 import type { FactoryEnginePort } from "../core/factory/ports.ts"
+import { ownValue } from "../core/own-value.ts"
 import type { Ctx } from "../ctx.ts"
 import {
   type FactoryDraftPayload,
@@ -176,7 +177,7 @@ async function handleReadFile(deps: FactoryRouteDeps, url: URL): Promise<Respons
   const engine = deps.engine ?? factoryEngine
   const loaded = await engine.loadFactory(deps.ctx, ref)
   const files = Object.keys(loaded.rawFiles).sort((a, b) => a.localeCompare(b))
-  const direct = loaded.rawFiles[relPath]
+  const direct = ownValue(loaded.rawFiles, relPath)
   if (direct) {
     return okJson({ content: direct.content, digest: direct.sha256, files })
   }

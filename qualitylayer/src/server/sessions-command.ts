@@ -4,6 +4,7 @@
 // request is held to one session, in the generation it was asked about, never the one asking.
 
 import { validModelId } from "../core/agents/ids.ts"
+import { ownValue } from "../core/own-value.ts"
 import type { RunRecord } from "../core/run/contracts.ts"
 import { controlRun } from "../core/run/control.ts"
 import { readRun } from "../core/run/registry.ts"
@@ -119,7 +120,7 @@ function sessionOf(ctx: Ctx, input: SessionCommandBody): Result<RunRecord> {
 }
 
 async function perform(deps: Deps, action: string, input: SessionCommandBody) {
-  const fields = FIELDS[action]
+  const fields = ownValue(FIELDS, action)
   if (!fields || Object.keys(input).some((key) => !fields.includes(key)))
     return bad("Unknown session command.")
   if (action === "stop-idle") {

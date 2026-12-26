@@ -1,3 +1,4 @@
+import { ownValue } from "../own-value.ts"
 import { conversationAttachments, imageContentText, imageMessageText } from "./attachments.ts"
 import type { OpencodeRow } from "./opencode.ts"
 import {
@@ -215,7 +216,7 @@ export function mapOpencodeRows(
     }
     if (!data || IGNORED_TYPES.has(row.type)) continue
     const parent = options.parents?.[row.session]
-    const handler = ROW_HANDLERS[row.type]
+    const handler = ownValue(ROW_HANDLERS, row.type)
     if (handler) handler(events, row, data, parent)
     else
       events.push({

@@ -11,6 +11,7 @@ import {
   removeAutomation,
   shownAutomation,
 } from "../../core/automations/store.ts"
+import { ownValue } from "../../core/own-value.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import {
   AUTOMATIONS_USAGE,
@@ -138,6 +139,6 @@ const SUBCOMMANDS: Record<
 
 export async function automationsCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
   const [sub, ...rest] = args
-  const handler = sub === undefined ? undefined : SUBCOMMANDS[sub]
+  const handler = ownValue(SUBCOMMANDS, sub)
   return handler ? handler(ctx, rest) : badAutomationArgs(AUTOMATIONS_USAGE)
 }

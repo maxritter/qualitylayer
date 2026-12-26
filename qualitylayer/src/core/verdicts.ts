@@ -6,6 +6,7 @@ import { join } from "node:path"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
 import { proofOf } from "./acceptance.ts"
 import { isProofPath } from "./docs/names.ts"
+import { ownValue } from "./own-value.ts"
 import { type EvidenceMode, isEvidenceMode, isRunId } from "./review/screen-evidence.ts"
 import type { Task } from "./task/store.ts"
 import { finishVerdicts } from "./verdicts-finish.ts"
@@ -63,7 +64,7 @@ export function itemId(raw: string): string | null {
   const kind = parts?.[1]?.toLowerCase()
   const subject = parts?.[2]
   if (kind === undefined || subject === undefined) return null
-  const rule = KINDS[kind]
+  const rule = ownValue(KINDS, kind)
   if (rule === undefined || !rule.test(subject)) return null
   return `${kind}:${kind === "dod" || kind === "acceptance" ? subject.toUpperCase() : subject.toLowerCase()}`
 }

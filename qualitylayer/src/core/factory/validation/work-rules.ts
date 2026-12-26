@@ -1,6 +1,7 @@
 // The suites, reviews and pull request policy of a factory: what they name exists, and what they
 // bring as components.
 import type { ComponentRef } from "../../../factory-contracts.ts"
+import { ownValue } from "../../own-value.ts"
 import { EXT, type Fields, isText, listOf } from "../document-values.ts"
 import { isRecord, recordOrEmpty } from "../plain-record.ts"
 import type { RuleContext } from "./context.ts"
@@ -15,12 +16,12 @@ const PR_MODES: readonly unknown[] = ["draft", "ready"]
 /** The suites a list names that the factory does not declare. */
 export function checkSuiteRefs({ suites, out }: RuleContext, ids: unknown, where: string): void {
   for (const id of listOf(ids).filter(isText))
-    if (!suites[id]) addDiag(out, "ql.suite-ref", where, `no suite ${id}`)
+    if (!ownValue(suites, id)) addDiag(out, "ql.suite-ref", where, `no suite ${id}`)
 }
 
 export function checkReviewRefs({ reviews, out }: RuleContext, ids: unknown, where: string): void {
   for (const id of listOf(ids).filter(isText))
-    if (!reviews[id]) addDiag(out, "ql.review-ref", where, `no review ${id}`)
+    if (!ownValue(reviews, id)) addDiag(out, "ql.review-ref", where, `no review ${id}`)
 }
 
 const withParamsOf = (raw: Fields) => (isRecord(raw.with) ? { withParams: raw.with } : {})
@@ -71,7 +72,7 @@ function checkReviewWorker(
   where: string,
 ): void {
   if (typeof worker !== "string") return
-  if (!model.workers[worker]) {
+  if (!ownValue(model.workers, worker)) {
     addDiag(out, "ql.review-worker", where, `no workers/${worker}/worker.md`)
   } else if (worker === foreman) {
     addDiag(out, "ql.review-worker", where, "the worker that builds the change cannot review it")

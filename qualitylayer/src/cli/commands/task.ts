@@ -4,6 +4,7 @@
 
 import { folderDoc } from "../../core/docs/names.ts"
 import { taskAbandon, taskHandback } from "../../core/next.ts"
+import { ownValue } from "../../core/own-value.ts"
 import { applyOverrides } from "../../core/scaling.ts"
 import {
   appendEvent,
@@ -77,7 +78,7 @@ const ENUM_SETTERS: Record<string, readonly string[]> = {
 
 /** What one `key=value` pair sets, or null when the key or its value is unknown. */
 function settingOf(key: string, value: string): Record<string, string | boolean> | null {
-  const normalizedType = key === "type" ? TYPE_ALIASES[value] : undefined
+  const normalizedType = key === "type" ? ownValue(TYPE_ALIASES, value) : undefined
   if (normalizedType !== undefined) return { type: normalizedType }
   if (Object.hasOwn(ENUM_SETTERS, key) && ENUM_SETTERS[key]?.includes(value))
     return { [key === "gates" ? "gate_mode" : key]: value }
@@ -176,7 +177,7 @@ const TASK_SUBS: Record<string, (ctx: Ctx, pairs: string[]) => Promise<Result<un
 
 export async function taskCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
   const [sub, ...pairs] = args
-  const handler = sub === undefined ? undefined : TASK_SUBS[sub]
+  const handler = ownValue(TASK_SUBS, sub)
   if (handler) return handler(ctx, pairs)
   if (sub === "set" && pairs.length > 0) return setTaskCmd(ctx, pairs)
   return err({ code: "bad_args", message: TASK_USAGE })

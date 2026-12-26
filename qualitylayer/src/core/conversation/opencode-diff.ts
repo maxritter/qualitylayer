@@ -1,3 +1,4 @@
+import { ownValue } from "../own-value.ts"
 import { trimEndCharacters } from "../text-boundaries.ts"
 import { editDiff, linesLabel, patchDiffs } from "./tools.ts"
 import { bounded, CONVERSATION_LIMITS, type DiffSummary } from "./types.ts"
@@ -122,5 +123,5 @@ export function opencodeResultSummary(args: OpencodeSummaryInput): string | unde
   if (!args.ok)
     return exit !== undefined ? `exit ${exit}` : firstLine(args.error || args.output) || undefined
   if (args.diff) return `+${args.diff.added} -${args.diff.removed}`
-  return SUMMARY_FORMATTERS[args.name]?.(lineCount(args.output), exit, args.metadata)
+  return ownValue(SUMMARY_FORMATTERS, args.name)?.(lineCount(args.output), exit, args.metadata)
 }

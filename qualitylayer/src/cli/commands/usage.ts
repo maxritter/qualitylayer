@@ -1,5 +1,6 @@
 import { resolve } from "node:path"
 import { importCursorExport } from "../../core/cost/usage-cursor.ts"
+import { ownValue } from "../../core/own-value.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { USAGE_READ, usageLimitsCmd, usageReadCmd, usageResumeCmd } from "./usage-read.ts"
 
@@ -26,7 +27,7 @@ const VERBS: Record<string, (ctx: Ctx, args: string[]) => Promise<Result<unknown
 export async function usageCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
   const [sub] = args
   if (sub === undefined || sub.startsWith("--")) return usageReadCmd(ctx, args)
-  const verb = VERBS[sub]
+  const verb = ownValue(VERBS, sub)
   return verb ? verb(ctx, args.slice(1)) : importCmd(ctx, args)
 }
 

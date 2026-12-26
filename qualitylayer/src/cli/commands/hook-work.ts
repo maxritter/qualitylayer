@@ -16,6 +16,7 @@ import {
 import { captureWorkingEdit } from "../../core/git/working-capture.ts"
 import { toolContext } from "../../core/live/hook-payload.ts"
 import { recordHook } from "../../core/live/record.ts"
+import { ownValue } from "../../core/own-value.ts"
 import { recordRunHook } from "../../core/run/bind.ts"
 import { keyOf } from "../../core/task/binding.ts"
 import {
@@ -158,7 +159,7 @@ async function handleActivityPicker(
     return
   const toolName = typeof payload.tool_name === "string" ? payload.tool_name : ""
   const proof = await readSessionProof(at, {
-    agent: PICKER_AGENT_BY_TOOL[toolName] ?? "opencode",
+    agent: ownValue(PICKER_AGENT_BY_TOOL, toolName) ?? "opencode",
     session: payload.session_id,
     callId: payload.tool_use_id,
     answers: picks,

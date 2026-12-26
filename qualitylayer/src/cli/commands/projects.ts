@@ -2,6 +2,7 @@
 // commands take. The App reads the same registration and the same look file, and shows a change at once.
 
 import { resolve } from "node:path"
+import { ownValue } from "../../core/own-value.ts"
 import type { LookPatch } from "../../core/project-look.ts"
 import { readLooks, setLook } from "../../core/project-look-store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
@@ -113,5 +114,5 @@ const VERBS: Record<string, (ctx: Ctx, args: string[]) => Promise<Result<unknown
 
 export async function projectsCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
   const [verb = "list", ...rest] = args
-  return VERBS[verb]?.(ctx, rest) ?? bad(PROJECTS_USAGE)
+  return ownValue(VERBS, verb)?.(ctx, rest) ?? bad(PROJECTS_USAGE)
 }

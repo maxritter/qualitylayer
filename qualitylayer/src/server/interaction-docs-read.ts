@@ -3,6 +3,7 @@ import { readComments } from "../core/gate/comments.ts"
 import { attachmentDir } from "../core/interaction-docs/attachments.ts"
 import { readRecord, recordIndex } from "../core/interaction-docs/records.ts"
 import { readThreads } from "../core/interaction-docs/threads.ts"
+import { ownValue } from "../core/own-value.ts"
 import type { Task } from "../core/task/store.ts"
 import { asComment, readTeamComments } from "../core/team/comments.ts"
 import type { Ctx } from "../ctx.ts"
@@ -93,6 +94,6 @@ export async function docsGetRoute(
   request: Request,
 ): Promise<Response | null> {
   if (request.method !== "GET" || action === undefined) return null
-  const handler = DOCS_GET_HANDLERS[action]
+  const handler = ownValue(DOCS_GET_HANDLERS, action)
   return handler ? handler(ctx, task, request) : null
 }

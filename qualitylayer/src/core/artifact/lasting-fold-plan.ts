@@ -1,19 +1,10 @@
-import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { ok, type Result } from "../../ctx.ts"
-import {
-  DESIGN_ENTRY,
-  type DraftOn,
-  type FoldConflict,
-  type FoldPage,
-  type FoldPreview,
-  LASTING_ARTIFACTS,
-  TASK_ARTIFACTS,
-} from "./format.ts"
+import type { FoldConflict, FoldPage, FoldPreview } from "./format.ts"
 import { loadFoldContext } from "./lasting-fold-base.ts"
 import { type FileWitness, witness } from "./lasting-fold-io.ts"
-import { type Draft, safeRel, type WriteTask } from "./lasting-write.ts"
-import { packArtifactPage } from "./pack.ts"
+import { type PagePlanContext, planFoldPage } from "./lasting-fold-page.ts"
+import type { Draft, WriteTask } from "./lasting-write.ts"
 
 /** Other open tasks drafting on the same page of an artifact: asked by the fold's preview. */
 export type OtherDrafts = (
@@ -47,115 +38,6 @@ function makeInspector(inputs: FoldPlan["inputs"], metadata: FoldPlan["metadata"
   }
 }
 
-function classifyBaseConflict(
-  began: string | undefined,
-  now: string | null,
-): "removed" | "changed" | "exists" | null {
-  if (began !== undefined && now === null) return "removed"
-  if (began !== undefined && now !== began) return "changed"
-  if (began === undefined && now !== null) return "exists"
-  return null
-}
-
-type PagePlanContext = {
-  draft: Draft
-  on: DraftOn
-  lastingDir: string
-  inspect: Inspector
-  others: OtherDrafts
-}
-
-async function listDesignTreeFiles(dir: string): Promise<string[]> {
-  const out: string[] = ["tokens.json", "fixtures.json"]
-  for (const sub of ["components", "flows", "screens"]) {
-    const entries = await readdir(join(dir, sub)).catch(() => [])
-    for (const name of [...entries].sort((a, b) => a.localeCompare(b))) {
-      if (name.endsWith(".json")) out.push(`${sub}/${name}`)
-    }
-  }
-  return out.filter(safeRel)
-}
-
-async function collectChangedDependencies(
-  ctx: PagePlanContext,
-  file: string,
-  page: string,
-  filesGuard: Set<string>,
-  pagePairs: { from: string; rel: string }[],
-): Promise<{ files: string[]; conflicts: FoldConflict[] }> {
-  const files: string[] = []
-  const conflicts: FoldConflict[] = []
-  if (ctx.draft.config === null) return { files, conflicts }
-  const rels = file === DESIGN_ENTRY ? await listDesignTreeFiles(ctx.draft.dir) : (() => null)()
-  const depRels = rels ?? (() => [] as string[])()
-  const resolvedRels =
-    file === DESIGN_ENTRY
-      ? depRels
-      : ((used) => (used.ok ? used.data.files.filter(safeRel) : []))(
-          await packArtifactPage(ctx.draft.dir, file, async () => ""),
-        )
-  for (const rel of resolvedRels) {
-    pagePairs.push({ from: join(ctx.draft.dir, rel), rel })
-    const a = await ctx.inspect(join(ctx.draft.dir, rel), filesGuard)
-    const b = await ctx.inspect(join(ctx.lastingDir, rel), filesGuard)
-    const c = ctx.on.base?.[rel]
-    const changed = ctx.on.base === undefined ? a !== b : c === undefined || a !== c
-    if (a === null || !changed || a === b) continue
-    files.push(rel)
-    if (ctx.on.base !== undefined) {
-      const kind = classifyBaseConflict(c, b)
-      if (kind !== null) conflicts.push({ page, file: rel, kind, blocking: true })
-    }
-  }
-  return { files, conflicts }
-}
-
-type PlannedPageOutcome = {
-  foldPage: FoldPage
-  copies?: { from: string; rel: string }[]
-  conflicts: FoldConflict[]
-}
-
-async function planFoldPage(
-  ctx: PagePlanContext,
-  file: string,
-  page: string,
-  filesGuard: Set<string>,
-  pagePairs: { from: string; rel: string }[],
-): Promise<PlannedPageOutcome | null> {
-  const mine = await ctx.inspect(join(ctx.draft.dir, file), filesGuard)
-  if (mine === null) return null
-  const now = await ctx.inspect(join(ctx.lastingDir, page), filesGuard)
-  const began = ctx.on.base?.[page]
-  // A draft without a base (a single page that says so with a meta tag) is compared with the artifact as it is.
-  const pageChanged =
-    ctx.on.base === undefined ? mine !== now : began === undefined || began !== mine
-  const pageToWrite = pageChanged && mine !== now
-  const deps = await collectChangedDependencies(ctx, file, page, filesGuard, pagePairs)
-  const foldable = pageToWrite || deps.files.length > 0
-  const foldPage: FoldPage = {
-    page,
-    status: !foldable ? "unchanged" : now === null ? "new" : "changed",
-    before: now === null ? null : `${LASTING_ARTIFACTS}/${ctx.on.artifact}/${page}`,
-    after: `${TASK_ARTIFACTS}/${ctx.draft.name}/${file}`,
-    files: deps.files,
-  }
-  if (!foldable) return { foldPage, conflicts: [] }
-  const conflicts: FoldConflict[] = []
-  if (pageToWrite && ctx.on.base !== undefined) {
-    const kind = classifyBaseConflict(began, now)
-    if (kind !== null) conflicts.push({ page, kind, blocking: true })
-  }
-  conflicts.push(...deps.conflicts)
-  const also = await ctx.others(ctx.on.artifact, page)
-  if (also.length > 0) conflicts.push({ page, kind: "also-drafted", blocking: false, tasks: also })
-  const copies = [
-    ...(pageToWrite ? [{ from: join(ctx.draft.dir, file), rel: page }] : []),
-    ...deps.files.map((rel) => ({ from: join(ctx.draft.dir, rel), rel })),
-  ]
-  return { foldPage, copies, conflicts }
-}
-
 export async function planFold(
   task: WriteTask,
   draftName: string,
@@ -175,11 +57,11 @@ export async function planFold(
   const pageCtx: PagePlanContext = { draft, on, lastingDir: lasting.dir, inspect, others }
   for (const { file, page } of draft.pages) {
     if (on.page !== undefined && page !== on.page) continue
-    const filesGuard = new Set<string>()
+    const guard = new Set<string>()
     const pagePairs = [{ from: join(draft.dir, file), rel: page }]
-    guards.set(page, filesGuard)
+    guards.set(page, guard)
     pairs.set(page, pagePairs)
-    const outcome = await planFoldPage(pageCtx, file, page, filesGuard, pagePairs)
+    const outcome = await planFoldPage(pageCtx, { file, page, guard, pairs: pagePairs })
     if (outcome === null) continue
     pages.push(outcome.foldPage)
     if (outcome.copies) copies.set(page, outcome.copies)

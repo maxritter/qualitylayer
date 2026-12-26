@@ -8,7 +8,14 @@ import { basename, join } from "node:path"
 import type { Ctx, ValidationError } from "../ctx.ts"
 import { folderArtifactOf } from "./artifact/format.ts"
 import { artifactsInPlan } from "./artifact/store.ts"
-import { takeStoredName } from "./artifact/stored-state.ts"
+import {
+  artifactReviewFile,
+  offered,
+  offeredPath,
+  pictureFile,
+  picturesDir,
+  SHOTS,
+} from "./artifact-check-handout.ts"
 import { adoptCompletedReviews } from "./artifact-check-reuse.ts"
 import { artifactCheckHelper, type Helper, salt } from "./briefs.ts"
 import { designReviewOf } from "./config.ts"
@@ -22,60 +29,16 @@ import { reservedPages } from "./stop/stops.ts"
 import { reviewFindings } from "./task/items.ts"
 import type { Task } from "./task/store.ts"
 
-/** The widths and themes every artifact is looked at in. */
-const SHOTS = [
-  { width: 1440, theme: "light" },
-  { width: 1440, theme: "dark" },
-  { width: 390, theme: "light" },
-  { width: 390, theme: "dark" },
-] as const
-
-/** An artifact's review, from the task folder. */
-export const artifactReviewFile = (name: string): string => `${REVIEWS_DIR}/artifact-${name}.md`
+export {
+  artifactOfCheck,
+  artifactReviewFile,
+  noteArtifactChecksOffered,
+} from "./artifact-check-handout.ts"
 
 /** What the reply tells the planner about one check handed out. */
 export type ArtifactCheckHandle = { artifact: string; report: string; pictures: string[] }
 
-const offeredPath = (task: Pick<Task, "runtimeDir">) => {
-  takeStoredName(task.runtimeDir, "design-checks.json", "artifact-checks.json")
-  return join(task.runtimeDir, "artifact-checks.json")
-}
-/** The pictures of a check; a folder kept under the old name is renamed on the first look. */
-const picturesDir = (task: Pick<Task, "runtimeDir">) => {
-  takeStoredName(task.runtimeDir, "design-checks", "artifact-checks")
-  return join(task.runtimeDir, "artifact-checks")
-}
-const idsPath = (task: Pick<Task, "runtimeDir">) => {
-  takeStoredName(task.runtimeDir, "design-check-ids.json", "artifact-check-ids.json")
-  return join(task.runtimeDir, "artifact-check-ids.json")
-}
-
-async function checkIds(ctx: Ctx, task: Pick<Task, "runtimeDir">): Promise<Record<string, string>> {
-  try {
-    return JSON.parse(await ctx.fs.readFile(idsPath(task))) as Record<string, string>
-  } catch {
-    return {}
-  }
-}
-
-/** The artifact a check's helper read, by its id; null for any other helper. */
-export async function artifactOfCheck(
-  ctx: Ctx,
-  task: Pick<Task, "runtimeDir">,
-  id: string,
-): Promise<string | null> {
-  return (await checkIds(ctx, task))[id] ?? null
-}
 const digest = (html: string) => createHash("sha256").update(html).digest("hex").slice(0, 24)
-
-async function offered(ctx: Ctx, task: Pick<Task, "runtimeDir">): Promise<Record<string, string>> {
-  try {
-    const parsed: unknown = JSON.parse(await ctx.fs.readFile(offeredPath(task)))
-    return typeof parsed === "object" && parsed !== null ? (parsed as Record<string, string>) : {}
-  } catch {
-    return {}
-  }
-}
 
 export type DueChecks = {
   helpers: Helper[]
@@ -149,8 +112,6 @@ async function uncheckedArtifacts(ctx: Ctx, task: Task, plan: string): Promise<D
 }
 
 /** A draft's pictures of one page; a folder draft's carry the draft's name, so a fresh check can clear them. */
-const pictureFile = (name: string, shot: (typeof SHOTS)[number]) =>
-  `${name}-${shot.width}-${shot.theme}.png`
 const pictureName = (draft: Draft, page: DraftPage, shot: (typeof SHOTS)[number]) =>
   pictureFile(draft.folder ? `${draft.key}--${page.name}` : page.name, shot)
 
@@ -214,67 +175,6 @@ export async function dueArtifactChecks(ctx: Ctx, task: Task, plan: string): Pro
     due.seen[draft.key] = digest(draft.pages.map((p) => p.html).join("\n"))
   }
   return due
-}
-
-async function clearPriorPictures(
-  ctx: Ctx,
-  task: Pick<Task, "runtimeDir">,
-  names: readonly string[],
-): Promise<void> {
-  const dir = picturesDir(task)
-  const left = await ctx.fs.readdir(dir).catch(() => [] as string[])
-  const stale = left.filter((file) =>
-    names.some(
-      (name) => file.startsWith(`${name}--`) || SHOTS.some((s) => file === pictureFile(name, s)),
-    ),
-  )
-  await Promise.all(stale.map((file) => ctx.fs.remove(join(dir, file)).catch(() => {})))
-}
-
-async function archivePriorReports(
-  ctx: Ctx,
-  task: Pick<Task, "runtimeDir" | "dir">,
-  names: readonly string[],
-  before: Record<string, string>,
-): Promise<void> {
-  for (const name of names) {
-    const report = join(task.dir, artifactReviewFile(name))
-    if (!(await ctx.fs.exists(report))) continue
-    const earlier = join(
-      task.dir,
-      REVIEWS_DIR,
-      `artifact-${name}.before-${before[name] ?? "unchecked"}.md`,
-    )
-    await ctx.fs.writeFile(earlier, await ctx.fs.readFile(report))
-    await ctx.fs.remove(report)
-  }
-}
-
-/**
- * The helpers are handed out: these pages are not handed out again until they change. A report a
- * check of an earlier version of the page left is kept beside, as `artifact-<name>.before-<digest>.md`,
- * so the one `plan draft` waits for is the check of the page as it stands.
- */
-export async function noteArtifactChecksOffered(
-  ctx: Ctx,
-  task: Pick<Task, "runtimeDir" | "dir">,
-  seen: Record<string, string>,
-  ids: Record<string, string> = {},
-): Promise<void> {
-  const names = Object.keys(seen)
-  if (names.length === 0) return
-  // A fresh check starts from no pictures: one left by an earlier run would be taken for its own.
-  await clearPriorPictures(ctx, task, names)
-  await ctx.fs.mkdir(task.runtimeDir)
-  if (Object.keys(ids).length > 0) {
-    await ctx.fs.atomicWrite(
-      idsPath(task),
-      `${JSON.stringify({ ...(await checkIds(ctx, task)), ...ids })}\n`,
-    )
-  }
-  const before = await offered(ctx, task)
-  await archivePriorReports(ctx, task, names, before)
-  await ctx.fs.atomicWrite(offeredPath(task), `${JSON.stringify({ ...before, ...seen })}\n`)
 }
 
 async function pendingCheckError(

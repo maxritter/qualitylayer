@@ -21,6 +21,8 @@ import {
   WORKSPACE_USAGE,
 } from "./artifact-shared.ts"
 
+type MutateInput = { sub: string; flags: ArtifactFlags }
+
 async function buildWriteMutation(
   ctx: Ctx,
   flags: ArtifactFlags,
@@ -78,41 +80,51 @@ function buildMutation(
   return build ? build() : badArgs(WORKSPACE_USAGE)
 }
 
+/** The revision a change is held against: the one passed, or for a removal the one there now. */
+async function expectedRevision(
+  ctx: Ctx,
+  home: ArtifactHome,
+  file: string,
+  { sub, flags }: MutateInput,
+  folder: boolean,
+): Promise<Result<string>> {
+  const passed = flags["if-match"]
+  if (typeof passed === "string") return ok(passed)
+  if ((sub === "retire" || sub === "delete") && passed === undefined) {
+    if (folder) return ok(await folderRevision(home, file))
+    const read = await readArtifactSource(ctx, home, file)
+    return read.ok ? ok(read.data.revision) : read
+  }
+  return badArgs(
+    "Read artifact inspect first, then pass --if-match <revision>; use 0 to create an absent artifact",
+  )
+}
+
 export async function mutateWorkspace(
   ctx: Ctx,
   at: Where,
   home: ArtifactHome,
   file: string,
-  input: { sub: string; flags: ArtifactFlags },
+  input: MutateInput,
 ): Promise<Result<unknown>> {
   const { sub, flags } = input
   if (home.scope === "task" && at.task !== null && (await closedTask(ctx, at.task)))
     return badArgs("This task is closed; its artifacts are read-only")
   // An explicit --page selects an individual page. Whole drafts go to Recently deleted.
   const folder = flags.page ? null : folderArtifactOf(file)
-  let expected = flags["if-match"]
-  if ((sub === "retire" || sub === "delete") && expected === undefined) {
-    if (folder) expected = await folderRevision(home, file)
-    else {
-      const read = await readArtifactSource(ctx, home, file)
-      if (!read.ok) return read
-      expected = read.data.revision
-    }
-  }
-  if (typeof expected !== "string")
-    return badArgs(
-      "Read artifact inspect first, then pass --if-match <revision>; use 0 to create an absent artifact",
-    )
-  const change = await buildMutation(ctx, sub, !!folder, flags, expected)
+  const expected = await expectedRevision(ctx, home, file, input, folder !== null)
+  if (!expected.ok) return expected
+  const change = await buildMutation(ctx, sub, folder !== null, flags, expected.data)
   if (!change.ok) return change
   const result = await mutateArtifact(ctx, home, file, change.data)
   if (!result.ok) return result
   await afterWrite(ctx, at, home, result.data.file)
-  if (change.data.action !== "deleteDraft") return result
   const scope = home.scope === "project" ? "--project" : `--task ${at.task?.slug}`
   const name = folder?.name ?? basename(file, ".html")
-  return ok({
-    ...result.data,
-    message: `Moved to Recently deleted. Restore with qualitylayer artifact restore ${name} ${scope}.`,
-  })
+  return change.data.action === "deleteDraft"
+    ? ok({
+        ...result.data,
+        message: `Moved to Recently deleted. Restore with qualitylayer artifact restore ${name} ${scope}.`,
+      })
+    : result
 }

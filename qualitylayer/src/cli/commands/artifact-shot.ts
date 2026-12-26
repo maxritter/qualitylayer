@@ -147,7 +147,8 @@ async function renderAndSaveShot(
       message: "A structured design is drawn in light only. Leave out --theme.",
     })
   const section = typeof flags.section === "string" ? flags.section : undefined
-  const loaded = await loadAskedHtml(ctx, home, entry, flags, section, taskOfHome(at, home))
+  const shot = { home, entry, task: taskOfHome(at, home) }
+  const loaded = await loadAskedHtml(ctx, shot, flags, section)
   if (!loaded.ok) return loaded
   const { packing } = loaded.data
   const html = flags.clean === true ? withoutPrototypeControls(loaded.data.html) : loaded.data.html

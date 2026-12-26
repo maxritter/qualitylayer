@@ -76,6 +76,38 @@ async function resolveCommentSub(
   })
 }
 
+type Health = Awaited<ReturnType<typeof commentHealth>>
+type OpenComment = Awaited<ReturnType<typeof artifactComments>>[number]
+
+/** What the agent should know when a comment was written about a page that has changed since. */
+function staleNotes(health: Health): string {
+  const stale = [...health.values()]
+  const missingNote = stale.some((s) => s.anchor === "missing")
+    ? ` A comment with anchor "missing" names a section that is no longer on the page: ask the person what they meant before you change a different part.`
+    : ""
+  const earlierNote = stale.some((s) => s.written === "earlier")
+    ? ` A comment with written "earlier" was made on an older version of the page: check it still applies before acting on it.`
+    : ""
+  return missingNote + earlierNote
+}
+
+const spotRow = ({ x, y, section }: NonNullable<OpenComment["spot"]>) => ({
+  spot: { x, y },
+  ...(section !== undefined ? { section } : {}),
+})
+
+const commentRow = (c: OpenComment, health: Health) => ({
+  id: c.id,
+  n: c.n,
+  new: c.delivered !== true,
+  remark: c.remark,
+  ...(c.spot !== undefined ? spotRow(c.spot) : {}),
+  ...(c.author !== undefined ? { author: c.author } : {}),
+  created: c.created,
+  ...(c.answer !== undefined ? { answer: c.answer } : {}),
+  ...health.get(c.id),
+})
+
 async function listCommentsSub(
   ctx: Ctx,
   home: ArtifactHome,
@@ -96,40 +128,17 @@ async function listCommentsSub(
       page.folder === undefined ? null : await packFolderPage(page.folder.dir, basename(page.path))
     return packed?.ok ? packed.data.html : ctx.fs.readFile(page.path)
   })
-  const stale = [...health.values()]
-  const missingNote = stale.some((s) => s.anchor === "missing")
-    ? ` A comment with anchor "missing" names a section that is no longer on the page: ask the person what they meant before you change a different part.`
-    : ""
-  const earlierNote = stale.some((s) => s.written === "earlier")
-    ? ` A comment with written "earlier" was made on an older version of the page: check it still applies before acting on it.`
-    : ""
   return ok({
     artifact: entry.name,
     file: page.file,
     path: page.path,
-    comments: open.map((c) => ({
-      id: c.id,
-      n: c.n,
-      new: c.delivered !== true,
-      remark: c.remark,
-      ...(c.spot !== undefined
-        ? {
-            spot: { x: c.spot.x, y: c.spot.y },
-            ...(c.spot.section !== undefined ? { section: c.spot.section } : {}),
-          }
-        : {}),
-      ...(c.author !== undefined ? { author: c.author } : {}),
-      created: c.created,
-      ...(c.answer !== undefined ? { answer: c.answer } : {}),
-      ...health.get(c.id),
-    })),
+    comments: open.map((c) => commentRow(c, health)),
     ...(open.some((c) => c.answer === undefined)
       ? {
           then:
             `Each comment is about the spot it names (page pixels at 100 %, in its section). Change ${entry.path} for it, ` +
             `run qualitylayer artifact show ${entry.name} --changed "<what changed>"${taskFlag}, then answer each unanswered comment: ${resolveWith}.` +
-            missingNote +
-            earlierNote,
+            staleNotes(health),
         }
       : {}),
   })

@@ -4,6 +4,7 @@ import {
   ARTIFACT_NAME,
   type ArtifactsOverview,
   type BrokenArtifact,
+  type DeletedDraft,
   type LastingArtifact,
   type LastingLookup,
   type ProjectArtifacts,
@@ -40,6 +41,45 @@ async function resolveAlsoInProjects(
   return also
 }
 
+type Project = Awaited<ReturnType<typeof listProjects>>[number]
+type Collected = Awaited<ReturnType<typeof collectDrafts>>
+type LastingByProject = Map<string, (LastingArtifact | BrokenArtifact)[]>
+
+/** Each project's lasting artifacts, with the open tasks that change them. */
+async function lastingByProject(
+  ctx: Ctx,
+  projects: Project[],
+  { drafts, marks, everyTask }: Collected,
+  thumbs?: Thumbs,
+): Promise<LastingByProject> {
+  const lasting: LastingByProject = new Map()
+  for (const project of projects) {
+    const owners = ownersOf(ctx, everyTask.get(project.id) ?? [])
+    lasting.set(project.id, await lastingOf({ ctx, project, thumbs, owners }))
+  }
+  const everything = [...drafts.values()].flat()
+  for (const [projectId, list] of lasting)
+    for (const artifact of list)
+      if (!("broken" in artifact))
+        artifact.changing = await changingOf(artifact.name, projectId, everything, marks)
+  return lasting
+}
+
+/** What is in Recently deleted, of the project itself and of its open tasks. */
+async function deletedIn(
+  ctx: Ctx,
+  project: Project,
+  tasks: Parameters<typeof openTasksOf>[1],
+): Promise<DeletedDraft[]> {
+  const removed: DeletedDraft[] = []
+  for (const home of await projectHomes(ctx, project))
+    removed.push(...(await deletedDrafts(ctx, home)))
+  for (const task of await openTasksOf(ctx, tasks))
+    for (const home of await taskHomes(ctx, project, task))
+      for (const row of await deletedDrafts(ctx, home)) removed.push({ ...row, task: taskId(task) })
+  return removed
+}
+
 /**
  * Every registered project's lasting artifacts, personal artifacts and open tasks' drafts. An artifact is
  * "being changed" by the open tasks whose drafts name it; drafts of shipped and archived tasks are
@@ -50,36 +90,13 @@ export async function artifactsOverview(
   thumbs?: Thumbs,
 ): Promise<Result<ArtifactsOverview>> {
   const projects = await listProjects(ctx)
-  const { drafts, marks, everyTask } = await collectDrafts(ctx, projects, thumbs)
-  const lasting = new Map<string, (LastingArtifact | BrokenArtifact)[]>()
-  for (const project of projects) {
-    lasting.set(
-      project.id,
-      await lastingOf({
-        ctx,
-        project,
-        thumbs,
-        owners: ownersOf(ctx, everyTask.get(project.id) ?? []),
-      }),
-    )
-  }
-  const everything = [...drafts.values()].flat()
-  for (const [projectId, list] of lasting)
-    for (const artifact of list)
-      if (!("broken" in artifact))
-        artifact.changing = await changingOf(artifact.name, projectId, everything, marks)
+  const collected = await collectDrafts(ctx, projects, thumbs)
+  const { drafts, marks, everyTask } = collected
+  const lasting = await lastingByProject(ctx, projects, collected, thumbs)
   const also = await resolveAlsoInProjects(ctx, lasting)
   const out: ProjectArtifacts[] = []
   for (const project of projects) {
-    const removed = []
-    for (const home of await projectHomes(ctx, project))
-      removed.push(...(await deletedDrafts(ctx, home)))
-    for (const task of await openTasksOf(ctx, everyTask.get(project.id) ?? [])) {
-      for (const home of await taskHomes(ctx, project, task)) {
-        for (const row of await deletedDrafts(ctx, home))
-          removed.push({ ...row, task: taskId(task) })
-      }
-    }
+    const removed = await deletedIn(ctx, project, everyTask.get(project.id) ?? [])
     out.push({
       ...(removed.length ? { deletedDrafts: removed } : {}),
       id: project.id,

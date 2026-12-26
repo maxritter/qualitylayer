@@ -4,87 +4,14 @@ import { type Comment, isArtifactDoc } from "../gate/comments.ts"
 import { reservedPages } from "../stop/stops.ts"
 import {
   type Artifact,
-  type ArtifactMeta,
   type ArtifactPageInfo,
-  artifactMeta,
-  type DraftOn,
-  draftOnFrom,
   folderArtifactOf,
-  LASTING_CONFIG,
-  LASTING_CONFIG_MAX_BYTES,
-  metaContent,
   parseDraftOn,
-  STORED_LASTING_CONFIG,
   titleOfName,
 } from "./format.ts"
 import { type ArtifactFile, type ArtifactHome, artifactsInPlan, shownIn } from "./store.ts"
 import { artifactFiles, folderStats } from "./store-files.ts"
-
-/** What an artifact's file says, read again only when the file changed. */
-const known = new Map<
-  string,
-  { mtime: number; size: number; meta: ArtifactMeta; draftMeta: string | null }
->()
-const KNOWN_KEPT = 400
-
-type ReadArtifactResult = {
-  meta: ArtifactMeta
-  updated: number
-  size: number
-  draftMeta: string | null
-}
-
-/** A show-me page without a title of its own is titled by its question. */
-function showMeMeta(entry: ArtifactFile, meta: ArtifactMeta): ArtifactMeta {
-  if (!entry.showMe) return meta
-  const untitled =
-    meta.title === "" || meta.title === titleOfName(entry.name) || meta.title === entry.name
-  return untitled
-    ? { ...meta, title: `Show me: ${entry.name.slice("show-me-".length).replaceAll("-", " ")}` }
-    : meta
-}
-
-async function readArtifact(ctx: Ctx, entry: ArtifactFile): Promise<ReadArtifactResult | null> {
-  const stat = ctx.fs.stat !== undefined ? await ctx.fs.stat(entry.path) : null
-  if (stat === null && ctx.fs.stat !== undefined) return null
-  const hit = known.get(entry.path)
-  if (stat !== null && hit !== undefined && hit.mtime === stat.mtimeMs && hit.size === stat.size)
-    return {
-      meta: hit.meta,
-      updated: stat.mtimeMs,
-      size: stat.size,
-      draftMeta: hit.draftMeta,
-    }
-  let html: string
-  try {
-    html = await ctx.fs.readFile(entry.path)
-  } catch {
-    return null
-  }
-  const meta = showMeMeta(entry, artifactMeta(html, entry.name))
-  const draftMeta = metaContent(html, "ql:draft-on")
-  if (stat !== null) {
-    if (known.size >= KNOWN_KEPT) known.delete(known.keys().next().value as string)
-    known.set(entry.path, { mtime: stat.mtimeMs, size: stat.size, meta, draftMeta })
-  }
-  return { meta, updated: stat?.mtimeMs ?? 0, size: stat?.size ?? html.length, draftMeta }
-}
-
-/** What a folder draft's `artifact.json` says it was copied from; null for a folder that says nothing. */
-async function folderDraftOn(ctx: Ctx, dir: string): Promise<DraftOn | null> {
-  const path = join(
-    dir,
-    (await ctx.fs.exists(join(dir, LASTING_CONFIG))) ? LASTING_CONFIG : STORED_LASTING_CONFIG,
-  )
-  try {
-    const seen = await ctx.fs.stat?.(path)
-    if (seen === null || (seen !== undefined && seen.size > LASTING_CONFIG_MAX_BYTES)) return null
-    const raw = JSON.parse(await ctx.fs.readFile(path)) as { draftOn?: unknown }
-    return draftOnFrom(raw.draftOn)
-  } catch {
-    return null
-  }
-}
+import { folderDraftOn, type ReadArtifactResult, readArtifact } from "./store-read.ts"
 
 export type ListOptions = {
   /** Every comment of the home (the task's store, or the project's artifacts folder). */

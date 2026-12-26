@@ -1,7 +1,5 @@
 import { join } from "node:path"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
-import { sessionIdentity } from "../agents/detect.ts"
-import { isNativeAgent, type NativeAgent } from "../agents/ids.ts"
 import {
   ARTIFACT_HISTORY_MAX_BYTES,
   ARTIFACT_REVISIONS_KEPT,
@@ -9,6 +7,7 @@ import {
   capFolder,
 } from "../home-caps.ts"
 import { artifactMeta } from "./format.ts"
+import { type ArtifactAttribution, attribution, validAttribution } from "./revision-attribution.ts"
 import { type ArtifactHome, commentsHolder } from "./store.ts"
 import {
   type ArtifactSource,
@@ -20,10 +19,7 @@ import {
   sourceRevision,
 } from "./workspace.ts"
 
-export type ArtifactAttribution = {
-  task?: { id: string; title: string }
-  session?: { id: string; agent: NativeAgent | "other" }
-}
+export type { ArtifactAttribution } from "./revision-attribution.ts"
 export type ArtifactRevision = {
   id: string
   file: string
@@ -41,57 +37,9 @@ export type ArtifactHistory = {
 export type SavedRevision = ArtifactRevision & { html: string }
 
 const REVISION_FILE = /^\d{13}-[0-9a-f]{64}\.json$/
-const TASK_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,255}~[A-Za-z0-9][A-Za-z0-9._-]{0,255}$/
-const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/
 
 export const historyDir = (ctx: Ctx, home: ArtifactHome) =>
   join(commentsHolder(ctx, home).runtimeDir, "revisions")
-
-function validTaskAttribution(
-  task: ArtifactAttribution["task"],
-): ArtifactAttribution["task"] | undefined {
-  if (!task || typeof task.id !== "string" || !TASK_ID.test(task.id)) return undefined
-  return typeof task.title === "string" && task.title.length <= 300 ? task : undefined
-}
-
-function validSessionAttribution(
-  session: ArtifactAttribution["session"],
-): ArtifactAttribution["session"] | undefined {
-  if (!session || typeof session.id !== "string" || !SESSION_ID.test(session.id)) return undefined
-  return isNativeAgent(session.agent) || session.agent === "other" ? session : undefined
-}
-
-function validAttribution(value: unknown): ArtifactAttribution | undefined {
-  if (!value || typeof value !== "object") return undefined
-  const candidate = value as ArtifactAttribution
-  const task = validTaskAttribution(candidate.task)
-  const session = validSessionAttribution(candidate.session)
-  return task || session
-    ? { ...(task ? { task } : {}), ...(session ? { session } : {}) }
-    : undefined
-}
-
-function attribution(ctx: Ctx, home: ArtifactHome): ArtifactAttribution | undefined {
-  const task = home.provenance?.task
-  let session: ArtifactAttribution["session"] = home.provenance?.session
-  if (home.provenance?.captureSession) {
-    const native = sessionIdentity(ctx.env, () => null)
-    if (native && SESSION_ID.test(native.id)) session = native
-    for (const [name, agent] of session
-      ? []
-      : ([
-          ["CODEX_SESSION_ID", "codex"],
-          ["QUALITYLAYER_SESSION", "other"],
-        ] as const)) {
-      const id = ctx.env.get(name)?.trim()
-      if (id && SESSION_ID.test(id)) {
-        session = { id, agent }
-        break
-      }
-    }
-  }
-  return validAttribution({ task, session })
-}
 
 function parseSavedRevision(name: string, text: string): ArtifactRevision | null {
   try {

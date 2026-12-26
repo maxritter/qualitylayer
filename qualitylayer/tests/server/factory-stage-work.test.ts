@@ -72,6 +72,9 @@ const OWN: Record<string, (yaml: string) => string> = {
   /** One command that counts its runs, in the suite of both stages. */
   counted: (yaml) =>
     withSteps(yaml, `          - { id: soak, run: "echo ran >> .git/runs", ${STEP} }`),
+  /** Old against new, in the suite of both stages. */
+  compared: (yaml) =>
+    withSteps(yaml, `          - { id: compare, component: ql/check/compare-with-base, ${STEP} }`),
   /** The flaky-test factory with a soak command that counts its runs. */
   soaked: (yaml) => yaml.replace('command: ""', 'command: "sh soak.sh"'),
 }
@@ -503,6 +506,35 @@ test("the same suite on the same code is not run twice, and an amended Plan runs
   await at.ctx.fs.writeFile(plan, text.replace("`sh check.sh`", "`sh ./check.sh`"))
   unwrap(await verifyCmd(at.ctx, ["--no-formal"]))
   expect(await runs()).toBe(2)
+})
+
+test("a comparison stands only while the input Git ignores is the one it read", async () => {
+  const at = await built("compared")
+  const put = (name: string, text: string) =>
+    at.ctx.fs.writeFile(join(at.task.repoRoot, name), text)
+  const open = async () =>
+    (await openFactoryItems(at.ctx, await at.read(), false)).filter(
+      ({ id }) => id === "factory:pre-pr",
+    )
+  await at.build()
+  await at.write("fixed\n")
+  await put(".gitignore", "data/\n")
+  await at.ctx.fs.mkdir(join(at.task.repoRoot, "data"))
+  await put("data/sample.csv", "id,cents\n1,500\n")
+  // The new code drops an amount of 0, which only another sample shows.
+  const run =
+    "if grep -q fixed app.txt; then grep -v ',0$' data/sample.csv; else cat data/sample.csv; fi"
+  await put("compare.json", JSON.stringify({ files: ["data"], cases: [{ name: "Rows", run }] }))
+  unwrap(await at.complete())
+  expect((await at.run()).executingStageId).toBe("verify")
+  expect(await open()).toEqual([])
+  await put("data/sample.csv", "id,cents\n1,500\n2,0\n")
+  const [waiting] = await open()
+  if (!waiting) throw new Error("the old pass still stands")
+  expect(outside(agentItem(waiting).text)).toContain("no result on its input as it is now")
+  expect(quoted(agentItem(waiting).text)).toBe("Changed meanwhile: data")
+  const reply = unwrap(await verifyCmd(at.ctx, ["--no-formal"])) as { suite: unknown }
+  expect(reply.suite).toMatchObject({ fact: "suite.failed" })
 })
 
 test("Verify keeps five soak runs on the same code and repeats them once the code changed", async () => {

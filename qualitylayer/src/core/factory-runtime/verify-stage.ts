@@ -71,7 +71,8 @@ export async function runVerifySuite(
   // What an earlier stage proved on this very code (five soak runs, say) is not run again.
   const candidate = await computeCandidateProofDigest(ctx, task.repoRoot)
   const inputs = await suiteInputs(ctx, task, at.run, at.stage)
-  const proven = suiteOnRun(at.run, at.stage, { digest: candidate.combinedDigest, inputs })
+  const on = { digest: candidate.combinedDigest, inputs }
+  const { suite: proven } = await suiteOnRun(task, at.run, at.stage, on)
   const ran =
     proven?.fact === "suite.passed"
       ? { ...proven, candidate }
@@ -131,13 +132,7 @@ export async function reviewFocus(
     : null
 }
 
-function item(
-  id: string,
-  source: OpenItem["source"],
-  lead: string,
-  found: ComponentCheckRecord[] = [],
-): OpenItem {
-  const words = recordLines(found)
+function item(id: string, source: OpenItem["source"], lead: string, words = ""): OpenItem {
   return {
     id: `factory:${id}`,
     source,
@@ -146,16 +141,23 @@ function item(
   }
 }
 
-function openChecks(
+async function openChecks(
+  task: Task,
   { run, stage }: VerifyStage,
   on: { digest: string; inputs: string },
-): OpenItem[] {
+): Promise<OpenItem[]> {
   const suite = run.pinnedSpec.suites[stage.suite ?? ""]
   if (!suite) return []
   const label = suite.label ?? "The factory's checks"
-  const ran = suiteOnRun(run, stage, on)
-  if (!ran)
-    return [item(suite.id, "check", `${label} has no result on this code: run qualitylayer verify`)]
+  const { suite: ran, changed } = await suiteOnRun(task, run, stage, on)
+  if (!ran) {
+    // A check that writes to its own input would never get a result that counts.
+    const lead =
+      changed.length === 0
+        ? `${label} has no result on this code: run qualitylayer verify`
+        : `${label} has no result on its input as it is now: run qualitylayer verify. If a check or test writes to that input, let the suite read a copy nothing else writes to`
+    return [item(suite.id, "check", lead, changedLine(changed))]
+  }
   if (ran.fact !== "suite.failed") return []
   const required = new Set(suite.steps.filter((step) => step.required).map((step) => step.id))
   return ran.records
@@ -165,7 +167,7 @@ function openChecks(
         `${suite.id}:${record.stepId}`,
         "check",
         `${label}: fix what ${record.stepId} found, then run qualitylayer verify`,
-        [record],
+        recordLines([record]),
       ),
     )
 }
@@ -199,11 +201,11 @@ export async function openFactoryItems(
               review.id,
               "judge",
               `${label} asks for a fix in the code; then run qualitylayer verify and qualitylayer verify judge`,
-              [record],
+              recordLines([record]),
             ),
           ]
         : []
     })
   const inputs = await suiteInputs(ctx, task, at.run, at.stage)
-  return [...openChecks(at, { digest, inputs }), ...reviews]
+  return [...(await openChecks(task, at, { digest, inputs })), ...reviews]
 }

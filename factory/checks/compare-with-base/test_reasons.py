@@ -72,6 +72,28 @@ class ReasonsTest(unittest.TestCase):
         self.assertEqual(self.rules(self.check("failed", OLD.replace("5.00", "4.00"), {**MOVED, "keys": [2, 3]})), ["did-not-move"])
         self.assertEqual(self.rules(self.check("failed", OLD, {**MOVED, "keys": "all"})), ["did-not-move"])
 
+    def test_every_named_column_of_every_named_row_has_to_move(self):
+        out = self.check("failed", OLD.replace("5.00", "4.00"), {**MOVED, "columns": ["net", "orders"]})
+        self.assertEqual(self.rules(out), ["did-not-move"])
+        self.assertIn("1 values should have changed and did not (2: orders). Reason given: Refunds count later.", out["findings"][0]["message"])
+        out = self.check("failed", OLD.replace("5.00", "4.00"), {**MOVED, "keys": [2, 9]})
+        self.assertIn("(9: net)", out["findings"][0]["message"])
+
+    def test_all_is_every_row_but_the_ones_named_as_staying(self):
+        table, every = OLD.replace("5.00", "4.00").replace("8.00", "9.00"), {**MOVED, "keys": "all"}
+        out = self.check("failed", table, every)
+        self.assertIn("1 values should have changed and did not (1: net)", out["findings"][0]["message"])
+        self.check("passed", table, {**every, "except": [1]})
+        self.assertEqual(self.rules(self.check("failed", table, {**every, "except": [1, 3]})), ["no-reason"])
+        self.check("unavailable", table, {**MOVED, "except": [1]})
+
+    def test_all_of_the_rows_that_come_or_go(self):
+        go = {"why": "Closed.", "rows": "missing", "keys": "all"}
+        self.assertIn("2 rows should be missing and are not (1; 2)", self.check("failed", OLD.replace("3,c,4,8.00\n", ""), go)["findings"][0]["message"])
+        self.check("passed", OLD.replace("3,c,4,8.00\n", ""), {**go, "except": [1, 2]})
+        come = {"why": "New day.", "rows": "added", "keys": "all"}
+        self.assertIn("3 rows should be added and are not", self.check("failed", OLD + "4,d,0,1.00\n", come)["findings"][0]["message"])
+
     def test_a_total_that_was_not_agreed(self):
         out = self.check("failed", OLD.replace("5.00", "4.00"), MOVED, totals={"net": 0})
         self.assertEqual(self.rules(out), ["total"])
@@ -114,12 +136,48 @@ class ReasonsTest(unittest.TestCase):
         git(self.repo, "tag", "-f", "base")
         self.assertIn("other rows on every run", self.check("unavailable", OLD)["summary"])
 
-    def test_the_report_is_no_part_of_the_change_and_never_stale(self):
+    def in_report(self):
+        return sorted(os.listdir(os.path.join(self.repo, ".qualitylayer", "compare")))
+
+    def test_the_report_is_no_part_of_the_change_and_never_passes_for_a_new_one(self):
         self.check("passed", OLD.replace("5.00", "4.00"), MOVED)
         self.assertEqual(sorted(git(self.repo, "status", "--porcelain").split()), ["??", "M", "compare.json", "table.csv"])
         self.assertEqual(len(self.report()[0]["files"]), 2)
-        self.check("unavailable", OLD, {**MOVED, "why": ""})
+        # It could not run, so it removes nothing and says whose figures still stand there.
+        self.assertIn("from an earlier comparison", self.check("unavailable", OLD, {**MOVED, "why": ""})["summary"])
+        self.assertEqual(self.report()[0]["reasons"][0]["rows"], 1)
+        # It ran: nothing of the last one is left.
+        self.check("unavailable", OLD, run="true")
         self.assertFalse(os.path.exists(os.path.join(self.repo, ".qualitylayer", "compare")))
+
+    def test_only_what_a_comparison_wrote_is_removed(self):
+        folder = os.path.join(self.repo, ".qualitylayer", "compare")
+        os.makedirs(folder)
+        self.write(".qualitylayer/compare/sample.csv", "kept\n")
+        self.check("passed", OLD.replace("5.00", "4.00"), MOVED)
+        self.assertEqual(self.in_report(), [".comparison.json", ".gitignore", "1-daily-before.txt", "1-daily-now.txt", "result.json", "sample.csv"])
+        self.write(".qualitylayer/compare/1-daily-now.txt", "my notes\n")
+        self.check("passed", OLD.replace("5.00", "4.00"), MOVED, name="Weekly")
+        self.assertIn("1-daily-now.txt", self.in_report())
+        self.assertNotIn("1-daily-before.txt", self.in_report())
+        self.check("passed", OLD, reasons=None)
+        self.assertEqual(self.in_report(), [".gitignore", "1-daily-now.txt", "sample.csv"])
+
+    def test_a_file_in_the_way_is_named_and_stays(self):
+        os.makedirs(os.path.join(self.repo, ".qualitylayer", "compare"))
+        self.write(".qualitylayer/compare/result.json", "by hand")
+        self.assertIn("compare/result.json was not written by a comparison", self.check("unavailable", OLD.replace("5.00", "4.00"), MOVED)["summary"])
+        with open(os.path.join(self.repo, ".qualitylayer/compare/result.json"), encoding="utf-8") as fh:
+            self.assertEqual(fh.read(), "by hand")
+
+    @unittest.skipIf(os.name == "nt", "links need a permission on Windows")
+    def test_nothing_is_written_or_removed_through_a_link(self):
+        outside = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, outside)
+        os.mkdir(os.path.join(self.repo, ".qualitylayer"))
+        os.symlink(outside, os.path.join(self.repo, ".qualitylayer", "compare"))
+        self.assertIn("leads elsewhere", self.check("unavailable", OLD.replace("5.00", "4.00"), MOVED)["summary"])
+        self.assertEqual(os.listdir(outside), [])
 
     def test_input_that_git_ignores_reaches_both_sides(self):
         self.write("show.py", "print(open('sample.csv').read(), end='')\n")

@@ -9,19 +9,21 @@ from check_result import CannotCompare
 
 
 def git(cwd, *args):
-    """What git prints, or None when it fails."""
+    """What git prints, or None when it fails; a caller that reads it treats None as no answer, never as empty."""
     # A repository's own checkout hooks belong to the person's checkout, not to these two.
-    res = subprocess.run(["git", "-c", f"core.hooksPath={os.devnull}", *args], cwd=cwd, capture_output=True, text=True)
+    res = subprocess.run(["git", "-c", f"core.hooksPath={os.devnull}", *args], cwd=cwd, capture_output=True, encoding="utf-8", errors="surrogateescape")
     return res.stdout if res.returncode == 0 else None
 
 
 def changed_files(worktree, since):
-    """Tracked changes since `since` plus untracked files, or None without that commit."""
+    """Tracked changes since `since` plus untracked files."""
+    if git(worktree, "rev-parse", "--verify", "--quiet", f"{since}^{{commit}}") is None:
+        raise CannotCompare(f"git has no commit {since} to compare with: fetch the base, then retry.")
     names = set()
-    for args in (["diff", "--name-only", "--no-renames", "-z", since], ["ls-files", "--others", "--exclude-standard", "-z"]):
+    for args in (["diff", "--name-only", "--no-renames", "-z", since, "--"], ["ls-files", "--others", "--exclude-standard", "-z"]):
         out = git(worktree, *args)
         if out is None:
-            return None
+            raise CannotCompare(f"Git could not list what changed (git {args[0]} failed), so nothing was compared.")
         names.update(name for name in out.split("\0") if name and not name.startswith(".qualitylayer/"))
     return sorted(names)
 
@@ -74,7 +76,7 @@ class Sides:
         self.folder = os.path.realpath(tempfile.mkdtemp(prefix="ql-compare-"))
         try:
             old, new = self._checkout("old", self.base), self._checkout("new", "HEAD")
-            copy_over(self.worktree, new.root, changed_files(self.worktree, "HEAD") or [])
+            copy_over(self.worktree, new.root, changed_files(self.worktree, "HEAD"))
             # Both get them: the new side has no file that Git ignores either.
             for side in (old, new):
                 copy_over(self.worktree, side.root, self.shared)

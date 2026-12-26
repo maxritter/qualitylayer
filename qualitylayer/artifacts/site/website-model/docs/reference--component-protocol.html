@@ -105,7 +105,7 @@
 <li><strong><code>sarif-2.1.0</code></strong> validated offline with checkout-relative path confinement and secret redaction.</li>
 <li><strong><code>exit-code</code></strong> (<code>0</code> passed, non-zero failed).</li>
 </ol>
-<p>Contradictory exit codes, non-empty <code>notChecked</code>, timeouts, oversized output (<code>&gt; 4 MiB</code>), or unconsented commands are recorded as <code>unverified</code>, never <code>passed</code>.</p>
+<p>Contradictory exit codes, non-empty <code>notChecked</code>, timeouts, oversized output (<code>&gt; 4 MiB</code>), or unconsented commands are recorded as <code>unverified</code>, never <code>passed</code>. A check that reads files Git ignores names them in <code>inputs</code> with their digests, and runs again once one changes.</p>
 <h2 id="trust">Trust and consent</h2><ul>
 <li>Built-in <code>ql/*</code> components ship verified against <code>factory/index.json</code>.</li>
 <li>Local Tier 1 blocks render without prompts.</li>

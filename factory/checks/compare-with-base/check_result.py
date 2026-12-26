@@ -22,7 +22,8 @@ def finding(rule, name, message, suggestion=None):
     return out
 
 
-def emit(status, summary, findings=(), checked=None, not_checked=()) -> NoReturn:
+def emit(status, summary, findings=(), not_checked=(), **more) -> NoReturn:
+    """`more` is what the result holds beside that: `checked` and `inputs`."""
     out = {
         "format": "ql-check-result/v1",
         "status": status,
@@ -30,9 +31,8 @@ def emit(status, summary, findings=(), checked=None, not_checked=()) -> NoReturn
         "durationMs": int((time.monotonic() - START) * 1000),
         "tool": TOOL,
         "findings": list(findings)[:500],
+        **more,
     }
-    if checked is not None:
-        out["checked"] = checked
     if not_checked:
         out["notChecked"] = [{"reason": reason[:200]} for reason in not_checked][:200]
     print(json.dumps(out))

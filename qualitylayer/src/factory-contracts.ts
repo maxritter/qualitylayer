@@ -1384,6 +1384,9 @@ export type QlCheckFinding = {
   ruleId?: string
 }
 
+/** A file or folder a check read beside the code, by its content (factory-runtime/input-digest.ts). */
+export type CheckInput = { path: string; sha256: string }
+
 export type QlCheckResult = {
   format?: typeof QL_CHECK_RESULT_FORMAT
   status: "passed" | "failed" | "unavailable" | "not-needed"
@@ -1392,6 +1395,7 @@ export type QlCheckResult = {
   tool?: { name: string; version?: string }
   checked?: number
   notChecked?: ReadonlyArray<{ path?: string; reason: string }>
+  inputs?: readonly CheckInput[]
   findings: readonly QlCheckFinding[]
 }
 
@@ -1413,6 +1417,8 @@ export type ComponentCheckRecord = {
   candidateDigest: string
   /** What the suite ran with beside the code; a result counts again only for the same (stage-suite.ts). */
   inputsDigest?: string
+  /** Files the check read that Git may ignore: once one changed, the result no longer stands. */
+  inputs?: readonly CheckInput[]
   /** Content digests of untracked files created by the suite. */
   outputs?: Readonly<Record<string, string>>
 }

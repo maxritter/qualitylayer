@@ -1,14 +1,17 @@
 """Reads the comparison file: the setup, the files both sides share, and the cases."""
-import json
 import os
+from decimal import Decimal
 
 from check_result import CannotCompare
+from values import read_json, text
 
 OUTPUTS = ("exact", "rows", "ignore")
 PLAN_KEYS = {"about", "setup", "files", "cases"}
 CASE_KEYS = {"name", "run", "output", "key", "ignore", "speedup", "pairs", "reasons", "tolerance", "totals"}
-REASON_KEYS = {"why", "rows", "columns", "keys"}
+REASON_KEYS = {"why", "rows", "columns", "keys", "except"}
 MOVES = ("changed", "added", "missing")
+# A check names at most 200 inputs, and the comparison file is one of them.
+MOST_FILES = 199
 
 
 def inside(root, relative):
@@ -34,10 +37,20 @@ def _texts(label, value):
 
 
 def _is_number(value):
-    return isinstance(value, (int, float)) and not isinstance(value, bool)
+    return isinstance(value, (int, Decimal)) and not isinstance(value, bool)
 
 
-def _reason(label, node):
+def _row_keys(label, what, keys, width):
+    """The rows a list names, as the tuples they are matched by."""
+    if not isinstance(keys, list) or not keys:
+        raise CannotCompare(f"{label}: `{what}` lists the rows by their key{', or is `all`' if what == 'keys' else ''}.")
+    named = [key if isinstance(key, list) else [key] for key in keys]
+    if any(len(key) != width for key in named):
+        raise CannotCompare(f"{label}: in `{what}`, each key has one value for each of the {width} columns in the case's `key`.")
+    return dict.fromkeys(tuple(map(text, key)) for key in named)
+
+
+def _reason(label, node, width):
     """Why some rows move: which rows, by their key, and which of their columns."""
     _known_keys(label, node, REASON_KEYS)
     if not isinstance(node.get("why"), str) or not node["why"].strip():
@@ -45,13 +58,14 @@ def _reason(label, node):
     rows, keys = node.get("rows", "changed"), node.get("keys")
     if rows not in MOVES:
         raise CannotCompare(f"{label}: `rows` is one of {', '.join(MOVES)}.")
-    if keys != "all" and not (isinstance(keys, list) and keys):
-        raise CannotCompare(f"{label}: `keys` lists the rows by their key, or is `all`.")
+    if keys != "all" and "except" in node:
+        raise CannotCompare(f"{label}: `except` names the rows that stay as they are, and goes with `\"keys\": \"all\"`.")
     columns = _texts(f"{label}: `columns`", node.get("columns", []))
     if (rows == "changed") != bool(columns):
         raise CannotCompare(f"{label}: `columns` names what moves in a changed row, and only there.")
-    named = None if keys == "all" else [", ".join(map(str, key if isinstance(key, list) else [key])) for key in keys]
-    return {"why": node["why"].strip(), "rows": rows, "columns": columns, "keys": named and dict.fromkeys(named)}
+    return {"why": node["why"].strip(), "rows": rows, "columns": columns,
+            "keys": None if keys == "all" else _row_keys(label, "keys", keys, width),
+            "except": _row_keys(label, "except", node["except"], width) if "except" in node else {}}
 
 
 def _moving(label, node, case):
@@ -67,7 +81,7 @@ def _moving(label, node, case):
         return {"reasons": None}
     if not isinstance(reasons, list) or case["output"] != "rows" or case["speedup"] is not None:
         raise CannotCompare(f"{label}: `reasons` is a list, goes with `output: rows`, and leaves out `speedup`.")
-    return {"reasons": [_reason(f"{label}, reason {n}", reason) for n, reason in enumerate(reasons, 1)],
+    return {"reasons": [_reason(f"{label}, reason {n}", reason, len(case["key"])) for n, reason in enumerate(reasons, 1)],
             "tolerance": tolerance, "totals": agreed}
 
 
@@ -94,13 +108,17 @@ def _case(node, number):
     return {**case, **_moving(label, node, case)}
 
 
+def _no_number(name):
+    raise ValueError(f"{name} is no number")
+
+
 def read_plan(worktree, file):
     path = inside(worktree, file)
     if not os.path.isfile(path):
         raise CannotCompare(f"No {file}: write the workload and what must hold into it.")
     try:
         with open(path, encoding="utf-8") as fh:
-            node = json.load(fh)
+            node = read_json(fh.read(), whole=int, fraction=Decimal, constant=_no_number)
     except (OSError, ValueError) as err:
         raise CannotCompare(f"{file} is not readable JSON: {err}") from err
     _known_keys(file, node, PLAN_KEYS)
@@ -111,6 +129,13 @@ def read_plan(worktree, file):
     if not isinstance(setup, str):
         raise CannotCompare(f"{file}: `setup` is one command.")
     files = _texts(f"{file}: `files`", node.get("files", []))
+    if len(files) > MOST_FILES:
+        raise CannotCompare(f"{file}: `files` names more than {MOST_FILES} files; name their folder.")
     for shared in files:
-        inside(worktree, shared)
-    return {"setup": setup.strip(), "files": files, "cases": [_case(case, n) for n, case in enumerate(cases, 1)]}
+        if not os.path.lexists(inside(worktree, shared)):
+            raise CannotCompare(f"{file}: `files` names `{shared}`, which is not there.")
+    read = [_case(case, n) for n, case in enumerate(cases, 1)]
+    for case in read:
+        if worktree in case["run"]:
+            raise CannotCompare(f"{case['name']}: `run` names this checkout by its full path, so both sides would run the new code; use a path from the repository's root.")
+    return {"setup": setup.strip(), "files": files, "cases": read}

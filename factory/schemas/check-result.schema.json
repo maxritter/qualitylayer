@@ -65,6 +65,27 @@
       },
       "description": "Unchecked inputs. Non-empty notChecked prevents the engine from recording a clean pass."
     },
+    "inputs": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "required": ["path", "sha256"],
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string",
+            "maxLength": 400,
+            "pattern": "^(?!/)(?!~)(?![A-Za-z][A-Za-z0-9+.-]*:)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\\\]+$"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      },
+      "description": "Files and folders the check read that Git may ignore. The result stands only while each still has this digest: a file's is the SHA-256 of its bytes. A folder's is the SHA-256 of its entries' lines, sorted and joined by a newline, each line the SHA-256 of the name, a NUL and the entry's digest. A link to anything but a file counts as `link`, a NUL and its target."
+    },
     "findings": {
       "type": "array",
       "maxItems": 500,

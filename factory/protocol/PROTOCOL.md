@@ -65,6 +65,8 @@ Commands run with a scrubbed minimal environment (`PATH`, `HOME`, `LANG`, `TMPDI
 
 `unverified` is engine-assigned only: contradictory exit codes, non-empty `notChecked`, timeouts, oversized output (`> 4 MiB`), malformed JSON/UTF-8, or unconsented commands are never recorded as passed.
 
+A check whose verdict rests on files that Git may ignore names them in `inputs`, each with its digest. Once one of them changes, the result no longer stands and the check runs again.
+
 ## 5. Trust, consent, and authority boundaries
 
 - Built-in `ql/*` components ship verified inside the signed QualityLayer binary (`factory/index.json`).

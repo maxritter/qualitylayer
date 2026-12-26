@@ -1,9 +1,9 @@
 """How the output of the old and the new code differs: byte for byte, or row by row."""
 import csv
 import io
-import json
 
 from check_result import CannotCompare
+from values import MISSING, read_json, text
 
 SHOWN = 5
 
@@ -18,25 +18,39 @@ def first_difference(old, new):
     return "only line endings or bytes that are no text differ"
 
 
+def _csv_rows(written):
+    lines = [line for line in csv.reader(io.StringIO(written, newline="")) if line]
+    header = lines[0] if lines else []
+    twice = [column for column in header if header.count(column) > 1]
+    if twice:
+        raise CannotCompare(f"the column `{twice[0]}` stands twice in the header; give each column a name of its own")
+    if any(len(line) > len(header) for line in lines):
+        raise CannotCompare("a row has more values than the header has columns")
+    return [dict(zip(header, line)) for line in lines[1:]]
+
+
+def _json_rows(written):
+    if written.lstrip().startswith("["):
+        return read_json(written)
+    return [read_json(line) for line in written.split("\n") if line.strip()]
+
+
 def read_rows(raw):
     """A JSON list of objects, one JSON object per line, or CSV with a header."""
-    text = raw.decode("utf-8", "replace").strip()
-    if not text:
-        return []
+    # Bytes that are no text stay the bytes they are, so two different ones never read the same.
+    written = raw.decode("utf-8", "surrogateescape")
     try:
-        if text.startswith("["):
-            rows = json.loads(text)
-        elif text.startswith("{"):
-            rows = [json.loads(line) for line in text.splitlines() if line.strip()]
-        else:
-            rows = list(csv.DictReader(io.StringIO(text)))
-    except ValueError as err:
+        rows = (_json_rows if written.lstrip().startswith(("[", "{")) else _csv_rows)(written)
+    except (ValueError, csv.Error) as err:
         raise CannotCompare(f"the output is neither JSON rows nor CSV: {err}") from err
     if not all(isinstance(row, dict) for row in rows):
         raise CannotCompare("the output is not a list of rows with named columns")
-    if any(None in row for row in rows):
-        raise CannotCompare("a row has more values than the header has columns")
     return rows
+
+
+def shown(key):
+    """A row's key as people read it; rows are matched by the tuple, which `X, Y` and `Z` cannot blur."""
+    return ", ".join(key)
 
 
 def by_key(rows, key):
@@ -45,16 +59,17 @@ def by_key(rows, key):
         missing = [column for column in key if column not in row]
         if missing:
             raise CannotCompare(f"a row has no column `{missing[0]}`")
-        name = ", ".join(str(row[column]) for column in key)
+        name = tuple(text(row[column]) for column in key)
         if name in out:
-            raise CannotCompare(f"two rows share the key {name}; name more columns in `key`")
+            raise CannotCompare(f"two rows share the key {shown(name)}; name more columns in `key`")
         out[name] = row
     return out
 
 
-def _changed_columns(was, now, ignore):
-    return [f"{column} {was.get(column)!r} -> {now.get(column)!r}"
-            for column in sorted((set(was) | set(now)) - set(ignore)) if was.get(column) != now.get(column)]
+def changed_columns(was, now, ignore):
+    """(column, old value, new value) for each value that is not the same to the digit."""
+    pairs = [(column, was.get(column, MISSING), now.get(column, MISSING)) for column in sorted((set(was) | set(now)) - set(ignore))]
+    return [(column, old, new) for column, old, new in pairs if old != new]
 
 
 def row_difference(old, new, key, ignore):
@@ -64,18 +79,19 @@ def row_difference(old, new, key, ignore):
     except CannotCompare as err:
         # The old rows can be read by this key, so that is the change's doing.
         return f"in the new output {err}"
-    missing = [name for name in before if name not in after]
-    extra = [name for name in after if name not in before]
-    changed = [(name, columns) for name in before if name in after
-               for columns in [_changed_columns(before[name], after[name], ignore)] if columns]
+    missing = [shown(name) for name in before if name not in after]
+    extra = [shown(name) for name in after if name not in before]
+    changed = [(shown(name), columns) for name in before if name in after
+               for columns in [changed_columns(before[name], after[name], ignore)] if columns]
     parts = []
     if missing:
         parts.append(f"{len(missing)} of {len(before)} rows missing ({'; '.join(missing[:SHOWN])})")
     if extra:
         parts.append(f"{len(extra)} rows added ({'; '.join(extra[:SHOWN])})")
     if changed:
-        shown = "; ".join(f"{name}: {', '.join(columns[:SHOWN])}" for name, columns in changed[:SHOWN])
-        parts.append(f"{len(changed)} rows changed ({shown})")
+        told = "; ".join(f"{name}: {', '.join(f'{column} {was!r} -> {now!r}' for column, was, now in columns[:SHOWN])}"
+                         for name, columns in changed[:SHOWN])
+        parts.append(f"{len(changed)} rows changed ({told})")
     return ". ".join(parts) or None
 
 

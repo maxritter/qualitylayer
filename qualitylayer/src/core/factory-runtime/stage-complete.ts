@@ -121,7 +121,8 @@ async function suiteResult(
   if (!stage.suite) return ok({ records: [], candidate, fact: "suite.passed" })
   // Results that stand on this very code are not run twice; a red or held one is.
   const inputs = await suiteInputs(ctx, task, run, stage)
-  const kept = suiteOnRun(run, stage, { digest: candidate.combinedDigest, inputs })
+  const on = { digest: candidate.combinedDigest, inputs }
+  const { suite: kept } = await suiteOnRun(task, run, stage, on)
   if (kept && kept.fact !== "suite.failed" && kept.held.length === 0)
     return ok({ records: kept.records, candidate, fact: kept.fact })
   const ran = await runStageSuite(ctx, task, { run, stage, change: await stageChange(ctx, task) })

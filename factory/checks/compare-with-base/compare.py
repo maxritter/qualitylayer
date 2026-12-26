@@ -11,10 +11,11 @@ import sys
 sys.dont_write_bytecode = True
 
 from check_result import CannotCompare, emit, finding
+from inputs import digests
 from outputs import difference, says_nothing
 from plan import read_plan
 from reasons import explain
-from report import clear_report, write_report
+from report import FOLDER, Report
 from sides import Sides, changed_files
 
 # Two runs of the same code easily differ by this much on a computer that does other work too.
@@ -89,7 +90,7 @@ def run_case(case, old, new):
     """(what was found out, finding or None)"""
     before, after = run_both(case, old, new)
     compare_outputs(case, before, after, lambda: run_side(case, old)[0])
-    same = "output not compared" if case["output"] == "ignore" else "same result"
+    same = "output not compared" if case["output"] == "ignore" else ", ".join(["same result", *(f"{column} not compared" for column in case["ignore"])])
     if case["speedup"] is None:
         return f"{case['name']}: {same}", None
     # The first run of each side warmed the caches and does not count. The order swaps every pair.
@@ -112,27 +113,24 @@ def run_moving_case(case, old, new):
     return line, findings, (told, before, after)
 
 
-def set_up(command, old, new):
-    if not command:
+def set_up(command, side):
+    code, _, tail, _ = side.run(command) if command else (0, b"", "", 0)
+    if code == 0:
         return
-    code, _, tail, _ = old.run(command)
-    if code != 0:
+    if side.label == "old":
         raise CannotCompare(f"The setup failed on the old code (exit {code}): {tail[-160:]}")
-    code, _, tail, _ = new.run(command)
-    if code != 0:
-        emit("failed", "The setup works on the old code and fails on the new one.",
-             [finding("setup-failed", "setup", f"`{command}` fails on the new code (exit {code}).\n{tail}")])
+    emit("failed", "The setup works on the old code and fails on the new one.",
+         [finding("setup-failed", "setup", f"`{command}` fails on the new code (exit {code}).\n{tail}")])
 
 
-def compare_all(cases, old, new):
-    told, findings, not_compared, reports = [], [], [], []
-    for case in cases:
+def compare_all(cases, old, new, report):
+    told, findings, not_compared, seen = [], [], [], {}
+    for number, case in enumerate(cases, 1):
         try:
             if case["reasons"] is not None:
-                line, found, report = run_moving_case(case, old, new)
+                line, found, seen[number] = run_moving_case(case, old, new)
                 told.append(line)
                 findings += found
-                reports.append(report)
                 continue
             line, found = run_case(case, old, new)
             told.append(line)
@@ -142,8 +140,30 @@ def compare_all(cases, old, new):
             findings.append(changed.found)
         except CannotCompare as err:
             not_compared.append(f"{case['name']}: {err}")
-    write_report(old.env["QL_WORKTREE"], reports)
+    report.write(seen)
     return told, findings, not_compared
+
+
+def compare(worktree, base, file, report):
+    """Runs the comparison and ends with its verdict; a CannotCompare says why there is none."""
+    if not changed_files(worktree, base):
+        emit("not-needed", "Nothing changed, so there is nothing to compare.")
+    plan = read_plan(worktree, file)
+    cases = plan["cases"]
+    report.plan(cases)
+    inputs = digests(worktree, [file, *plan["files"]])
+    with Sides(worktree, base, plan["files"]) as (old, new):
+        set_up(plan["setup"], old)
+        # From here on it runs, so what the last one left no longer counts.
+        report.clear()
+        set_up(plan["setup"], new)
+        told, findings, not_compared = compare_all(cases, old, new, report)
+    checked = len(cases) - len(not_compared)
+    if findings:
+        emit("failed", "; ".join(told), findings, not_compared, checked=checked, inputs=inputs)
+    if not_compared:
+        emit("unavailable", "Not compared: " + "; ".join(not_compared), checked=checked, not_checked=not_compared)
+    emit("passed", "; ".join(told) + ".", checked=checked, inputs=inputs)
 
 
 def main():
@@ -155,25 +175,12 @@ def main():
     # Stopped from outside, the temporary checkouts still go.
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     worktree = os.path.realpath(a.worktree)
-    clear_report(worktree)
-    changed = changed_files(worktree, a.base)
-    if changed is None:
-        emit("unavailable", f"git has no commit {a.base} to compare with: fetch the base, then retry.")
-    if not changed:
-        emit("not-needed", "Nothing changed, so there is nothing to compare.")
+    report = Report(worktree)
     try:
-        plan = read_plan(worktree, a.file.strip() or "compare.json")
-        with Sides(worktree, a.base, plan["files"]) as (old, new):
-            set_up(plan["setup"], old, new)
-            told, findings, not_compared = compare_all(plan["cases"], old, new)
+        compare(worktree, a.base, a.file.strip() or "compare.json", report)
     except CannotCompare as err:
-        emit("unavailable", str(err))
-    checked = len(plan["cases"]) - len(not_compared)
-    if findings:
-        emit("failed", "; ".join(told), findings, checked, not_compared)
-    if not_compared:
-        emit("unavailable", "Not compared: " + "; ".join(not_compared), checked=checked, not_checked=not_compared)
-    emit("passed", "; ".join(told) + ".", checked=checked)
+        earlier = f" The figures in {FOLDER} are from an earlier comparison." if report.is_there() else ""
+        emit("unavailable", str(err)[:300 - len(earlier)] + earlier)
 
 
 if __name__ == "__main__":

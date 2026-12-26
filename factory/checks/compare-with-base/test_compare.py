@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Self-test: python3 test_compare.py  (standard library only, temporary git repositories)."""
+import hashlib
 import json
 import os
 import shutil
@@ -9,9 +10,13 @@ import sys
 import tempfile
 import time
 import unittest
+from decimal import Decimal
+from unittest import mock
 
 sys.dont_write_bytecode = True
 
+import sides
+from check_result import CannotCompare
 from compare import judge_time, run_case
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -114,6 +119,59 @@ class CompareTest(unittest.TestCase):
         self.plan({"run": f"{sys.executable} -c \"print(open('input.csv').read())\""}, files=["input.csv"])
         self.check("passed")
 
+    def inputs(self):
+        self.write(".gitignore", "input.csv\ndata/\n")
+        self.write("input.csv", "1\n")
+        os.makedirs(os.path.join(self.repo, "data"), exist_ok=True)
+        self.write("data/a.csv", "1\n")
+        self.plan({"run": RUN}, files=["input.csv", "data"])
+        return {each["path"]: each["sha256"] for each in self.check("passed")["inputs"]}
+
+    def test_it_names_its_inputs_by_their_content(self):
+        first = self.inputs()
+        self.assertEqual(sorted(first), ["compare.json", "data", "input.csv"])
+        self.assertEqual(first["input.csv"], hashlib.sha256(b"1\n").hexdigest())
+        self.assertEqual(self.inputs(), first)
+        self.write("data/b.csv", "1\n")
+        self.assertNotEqual(self.inputs()["data"], first["data"])
+
+    def test_a_named_file_that_is_not_there_is_refused(self):
+        self.write("report.py", NEW)
+        self.plan({"run": RUN}, files=["data/sampel.csv"])
+        self.assertIn("`data/sampel.csv`, which is not there", self.check("unavailable")["summary"])
+
+    @unittest.skipIf(os.name == "nt", "links need a permission on Windows")
+    def test_a_folder_linked_from_outside_is_refused(self):
+        os.mkdir(os.path.join(self.repo, "data"))
+        os.symlink(self.scratch, os.path.join(self.repo, "data", "more"))
+        self.plan({"run": RUN}, files=["data"])
+        self.assertIn("`data/more` links to a folder", self.check("unavailable")["summary"])
+
+    def test_git_that_fails_is_never_an_empty_change(self):
+        for broken in ("diff", "ls-files"):
+            def failing(cwd, *args):
+                return None if args[0] == broken else real(cwd, *args)
+            real = sides.git
+            with mock.patch.object(sides, "git", failing), self.assertRaisesRegex(CannotCompare, "Git could not list"):
+                with sides.Sides(self.repo, "base", []):
+                    pass
+
+    def test_a_command_with_the_full_path_of_this_checkout_is_refused(self):
+        self.write("report.py", NEW.replace("2,80", "2,90"))
+        self.plan({"run": f"{sys.executable} {self.repo}/report.py"})
+        self.assertIn("both sides would run the new code", self.check("unavailable")["summary"])
+
+    def test_a_column_that_is_not_compared_is_named(self):
+        self.write("report.py", NEW.replace("2,80", "2,90"))
+        self.plan({"name": "Report", "run": RUN, "output": "rows", "key": ["id"], "ignore": ["cents"]})
+        self.assertEqual(self.check("passed")["summary"], "Report: same result, cents not compared.")
+
+    def test_a_file_named_like_the_base_is_no_reason_to_stop(self):
+        self.write("base", "1")
+        self.write("report.py", NEW)
+        self.plan({"run": RUN})
+        self.check("passed")
+
     @unittest.skipIf(os.name == "nt", "links need a permission on Windows")
     def test_nothing_is_written_through_a_link_of_the_old_version(self):
         outside = tempfile.mkdtemp()
@@ -191,7 +249,7 @@ class FixedSide:
 class TimeTest(unittest.TestCase):
     """The rule on given numbers: no real timing decides these."""
 
-    CASE = {"name": "Report", "run": "report", "output": "exact", "speedup": 5, "pairs": 3}
+    CASE = {"name": "Report", "run": "report", "output": "exact", "ignore": [], "speedup": 5, "pairs": 3}
 
     def test_a_timed_case(self):
         # The first run of each side does not count.
@@ -207,6 +265,7 @@ class TimeTest(unittest.TestCase):
 
     def test_the_rule(self):
         old = [2.5, 2.6, 2.4, 2.5, 2.7]
+        self.assertIsNone(judge_time({**self.CASE, "speedup": Decimal("1.5")}, old, [1.2, 1.3, 1.2, 1.2, 1.3])[1])
         self.assertIsNone(self.rule(old, [0.2, 0.21, 0.2, 0.9, 0.2]))
         self.assertEqual(self.rule(old, [1.2, 1.3, 1.2, 1.2, 1.3]), "target-missed")
         self.assertEqual(self.rule(old, [2.4, 2.6, 2.3, 2.5, 2.6]), "inside-noise")

@@ -12,6 +12,7 @@ import { commandsFor } from "../checks-commands.ts"
 import { chosenParameters } from "../factory/task-settings.ts"
 import type { Task } from "../task/store.ts"
 import type { DeterministicVerifyReport } from "../verify-deterministic.ts"
+import { changedInputs } from "./input-digest.ts"
 import { checkoutIdOf } from "./paths.ts"
 import { keepOnAttempt, type StageChange, stageChange } from "./stage-reviews.ts"
 import { clearSuiteProgress, suiteWatch } from "./suite-progress.ts"
@@ -46,15 +47,22 @@ export async function suiteInputs(
   return createHash("sha256").update(JSON.stringify(inputs)).digest("hex")
 }
 
+type SuiteOnRun = {
+  suite: Pick<SuiteRunResult, "records" | "fact" | "held"> | null
+  /** The files whose change alone took that result away. */
+  changed: string[]
+}
+
 /**
  * The stage's suite as an earlier run on this very code with these very inputs left it; null when a
  * check has no such result, and it runs again.
  */
-export function suiteOnRun(
+export async function suiteOnRun(
+  task: Pick<Task, "repoRoot">,
   run: ResolvedFactoryRun,
   stage: FactoryStageDef,
   on: { digest: string; inputs: string },
-): Pick<SuiteRunResult, "records" | "fact" | "held"> | null {
+): Promise<SuiteOnRun> {
   const steps = run.pinnedSpec.suites[stage.suite ?? ""]?.steps ?? []
   const kept = run.attempts
     .flatMap((attempt) => attempt.checkRecords ?? [])
@@ -67,9 +75,11 @@ export function suiteOnRun(
   const records = steps.flatMap(
     (step) => kept.findLast((record) => record.stepId === step.id) ?? [],
   )
-  return records.length === steps.length
-    ? { records, ...suiteVerdict(steps, records, false) }
-    : null
+  if (records.length !== steps.length) return { suite: null, changed: [] }
+  const changed = await changedInputs(task.repoRoot, records)
+  return changed.length > 0
+    ? { suite: null, changed }
+    : { suite: { records, ...suiteVerdict(steps, records, false) }, changed }
 }
 
 export async function runStageSuite(

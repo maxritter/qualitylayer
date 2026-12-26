@@ -68,7 +68,7 @@ Check commands run with a scrubbed minimal environment (`PATH`, `HOME`, `LANG`, 
 2. **`sarif-2.1.0`** validated offline with checkout-relative path confinement and secret redaction.
 3. **`exit-code`** (`0` passed, non-zero failed).
 
-Contradictory exit codes, non-empty `notChecked`, timeouts, oversized output (`> 4 MiB`), or unconsented commands are recorded as `unverified`, never `passed`.
+Contradictory exit codes, non-empty `notChecked`, timeouts, oversized output (`> 4 MiB`), or unconsented commands are recorded as `unverified`, never `passed`. A check that reads files Git ignores names them in `inputs` with their digests, and runs again once one changes.
 
 ## Trust and consent {#trust}
 

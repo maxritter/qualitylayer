@@ -165,6 +165,12 @@ export function readQlCheckResult(input: ReadCheckOutputInput): ComponentCheckRe
       `Rejected finding with unsafe or escaping path: ${String(read.unsafe)}`,
     )
   }
+  const unsafeInput = res.inputs?.find(({ path }) => !validateFindingFilePath(input.root, path).ok)
+  if (unsafeInput)
+    return unverifiedRecord(
+      input,
+      `Rejected input with unsafe or escaping path: ${unsafeInput.path}`,
+    )
   return checkRecord(input, {
     ...verdictOf(res, read.kept, input),
     summary: sanitizeDiagnosticText(res.summary, 300),
@@ -175,5 +181,6 @@ export function readQlCheckResult(input: ReadCheckOutputInput): ComponentCheckRe
       ...(item.path ? { path: sanitizeDiagnosticText(item.path, 400) } : {}),
       reason: sanitizeDiagnosticText(item.reason, 200),
     })),
+    ...(res.inputs ? { inputs: res.inputs } : {}),
   })
 }

@@ -44,7 +44,7 @@ type CheckReading = Pick<ComponentCheckRecord, "outcome" | "summary"> &
   Partial<
     Pick<
       ComponentCheckRecord,
-      "reason" | "durationMs" | "findings" | "findingsDropped" | "notChecked"
+      "reason" | "durationMs" | "findings" | "findingsDropped" | "notChecked" | "inputs"
     >
   >
 
@@ -66,6 +66,7 @@ export function checkRecord(
     findings: reading.findings ?? [],
     findingsDropped: reading.findingsDropped ?? 0,
     notChecked: reading.notChecked ?? [],
+    ...(reading.inputs === undefined ? {} : { inputs: reading.inputs }),
     candidateDigest: input.candidateDigest,
   }
 }

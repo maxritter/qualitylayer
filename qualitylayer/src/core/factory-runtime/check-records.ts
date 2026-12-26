@@ -45,6 +45,11 @@ const FINDING_RULES: FieldRules = [
   ["file", (value) => value === null || isText(value)],
 ]
 
+const INPUTS = listOf([
+  ["path", isText],
+  ["sha256", isText],
+])
+
 const RECORD_RULES: FieldRules = [
   ["stepId", (value) => isText(value) && value !== ""],
   ["outcome", (value) => OUTCOMES.has(value as CheckOutcome)],
@@ -54,6 +59,7 @@ const RECORD_RULES: FieldRules = [
   ["point", (value) => ["slice", "suite", "review"].includes(value as string)],
   ["findings", listOf(FINDING_RULES)],
   ["notChecked", listOf([["reason", isText]])],
+  ["inputs", (value) => value === undefined || INPUTS(value)],
 ]
 
 /** The first field of a record that is missing or malformed; null when the record is whole. */

@@ -644,6 +644,25 @@ describe("readCheckOutput: ql-check-result/v1, SARIF 2.1.0, exit-code & engine-o
     expect(legacyLineRes.findings[0]?.startLine).toBe(42)
     expect(legacyLineRes.findings[0]?.endLine).toBe(42)
 
+    // The files a check read beside the code stay on its record, and never point out of the checkout.
+    const reading = (path: string) =>
+      readCheckOutput({
+        ...base,
+        output: JSON.stringify({
+          status: "passed",
+          summary: "Same result",
+          durationMs: 1,
+          inputs: [{ path, sha256: "a".repeat(64) }],
+          findings: [],
+        }),
+      })
+    expect(reading("data/sample.csv")).toMatchObject({
+      outcome: "passed",
+      inputs: [{ path: "data/sample.csv", sha256: "a".repeat(64) }],
+    })
+    expect(reading("../sample.csv").outcome).toBe("unverified")
+    expect(reading("src/escape.ts").outcome).toBe("unverified")
+
     // 9. exit-code format
     expect(
       readCheckOutput({ ...base, format: "exit-code", exitCode: 0, output: "All green" }).outcome,

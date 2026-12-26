@@ -9,10 +9,13 @@ import { withManagedRunNext } from "../../core/run/bind.ts"
 import { withPlanPresentation } from "../../core/run/presentation.ts"
 import { readmePath, type Task } from "../../core/task/store.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
+import { okWithLine } from "../output.ts"
 import { withTaskExtras } from "./next.ts"
 import type { ParsedTaskStart } from "./task-start-args.ts"
 import { requireTaskNamed } from "./task-start-place.ts"
 import { boundRunRefusal, startPlanning } from "./task-start-plan.ts"
+
+const WAITS_ON_HOME = "It waits on Home in the App. Open it there and press Start here."
 
 async function attachStartMetadata(
   ctx: Ctx,
@@ -120,10 +123,11 @@ export async function startScriptTask(ctx: Ctx, launch: StartLaunch): Promise<Re
     launch.input.gateMode && named?.layout === "factory-v1"
       ? await ctx.fs.readFile(readmePath(named))
       : undefined
-  return ok({
+  const data = {
     ...started.data,
     ...launch.replyExtras,
     ...planning,
     ...(template ? { template } : {}),
-  })
+  }
+  return planning.planning === "waiting" ? okWithLine(data, WAITS_ON_HOME) : ok(data)
 }

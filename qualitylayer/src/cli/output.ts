@@ -95,6 +95,11 @@ export function renderText(result: Result<unknown>): string {
   return lines.join("\n")
 }
 
+/** The reply as text mode prints it, with one plain line for the person under it; --json stays as it is. */
+export function okWithLine(data: Record<string, unknown>, line: string): Result<unknown> {
+  return { ok: true, data, terminalText: `${renderText({ ok: true, data })}\n\n${line}` }
+}
+
 /** Print a result and return the process exit code. */
 export function emit(result: Result<unknown>, json: boolean): number {
   if (json) {

@@ -3,7 +3,7 @@ import csv
 import io
 
 from check_result import CannotCompare
-from values import MISSING, read_json, text
+from values import MISSING, key_part, read_json, text
 
 SHOWN = 5
 
@@ -35,12 +35,17 @@ def _json_rows(written):
     return [read_json(line) for line in written.split("\n") if line.strip()]
 
 
+def is_json(raw):
+    """Whether an output is JSON rows; anything else is read as CSV, where every value is text."""
+    return raw.lstrip().startswith((b"[", b"{"))
+
+
 def read_rows(raw):
     """A JSON list of objects, one JSON object per line, or CSV with a header."""
     # Bytes that are no text stay the bytes they are, so two different ones never read the same.
     written = raw.decode("utf-8", "surrogateescape")
     try:
-        rows = (_json_rows if written.lstrip().startswith(("[", "{")) else _csv_rows)(written)
+        rows = (_json_rows if is_json(raw) else _csv_rows)(written)
     except (ValueError, csv.Error) as err:
         raise CannotCompare(f"the output is neither JSON rows nor CSV: {err}") from err
     if not all(isinstance(row, dict) for row in rows):
@@ -50,7 +55,12 @@ def read_rows(raw):
 
 def shown(key):
     """A row's key as people read it; rows are matched by the tuple, which `X, Y` and `Z` cannot blur."""
-    return ", ".join(key)
+    return ", ".join(map(text, key))
+
+
+def order(key):
+    """Sorts keys by how they read; their values may be of different types."""
+    return [(text(part), repr(part)) for part in key]
 
 
 def by_key(rows, key):
@@ -59,7 +69,7 @@ def by_key(rows, key):
         missing = [column for column in key if column not in row]
         if missing:
             raise CannotCompare(f"a row has no column `{missing[0]}`")
-        name = tuple(text(row[column]) for column in key)
+        name = tuple(key_part(row[column]) for column in key)
         if name in out:
             raise CannotCompare(f"two rows share the key {shown(name)}; name more columns in `key`")
         out[name] = row
@@ -88,6 +98,9 @@ def row_difference(old, new, key, ignore):
         parts.append(f"{len(missing)} of {len(before)} rows missing ({'; '.join(missing[:SHOWN])})")
     if extra:
         parts.append(f"{len(extra)} rows added ({'; '.join(extra[:SHOWN])})")
+    retyped = set(missing) & set(extra)
+    if retyped:
+        parts.append(f"{len(retyped)} of them only by the type of their key")
     if changed:
         told = "; ".join(f"{name}: {', '.join(f'{column} {was!r} -> {now!r}' for column, was, now in columns[:SHOWN])}"
                          for name, columns in changed[:SHOWN])

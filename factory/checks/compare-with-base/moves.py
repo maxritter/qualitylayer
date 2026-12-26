@@ -1,7 +1,7 @@
 """What moved between the old and the new rows, value by value, and by how much."""
 from decimal import Decimal
 
-from outputs import changed_columns, shown
+from outputs import changed_columns, order, shown
 from values import amount, arrow, number, text
 
 
@@ -18,7 +18,7 @@ def signed(value):
 def moves(before, after, case):
     """One entry per moved value; a row that came or went is one entry of its own."""
     out = []
-    for key in sorted(set(before) | set(after)):
+    for key in sorted(set(before) | set(after), key=order):
         was, now = before.get(key), after.get(key)
         if was is None or now is None:
             out.append({"key": key, "rows": "added" if was is None else "missing", "column": None, "before": was, "now": now})

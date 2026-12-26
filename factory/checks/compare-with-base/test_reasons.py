@@ -163,6 +163,13 @@ class ReasonsTest(unittest.TestCase):
         self.check("passed", OLD, reasons=None)
         self.assertEqual(self.in_report(), [".gitignore", "1-daily-now.txt", "sample.csv"])
 
+    def test_an_ignore_file_somebody_else_put_there_stays(self):
+        os.makedirs(os.path.join(self.repo, ".qualitylayer", "compare"))
+        self.write(".qualitylayer/compare/.gitignore", "*\n")
+        self.check("passed", OLD.replace("5.00", "4.00"), MOVED)
+        self.check("passed", OLD, reasons=None)
+        self.assertEqual(self.in_report(), [".gitignore"])
+
     def test_a_file_in_the_way_is_named_and_stays(self):
         os.makedirs(os.path.join(self.repo, ".qualitylayer", "compare"))
         self.write(".qualitylayer/compare/result.json", "by hand")

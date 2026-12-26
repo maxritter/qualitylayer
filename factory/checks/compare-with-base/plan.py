@@ -3,7 +3,8 @@ import os
 from decimal import Decimal
 
 from check_result import CannotCompare
-from values import read_json, text
+from paths import inside, names_checkout
+from values import key_part, plain, read_json
 
 OUTPUTS = ("exact", "rows", "ignore")
 PLAN_KEYS = {"about", "setup", "files", "cases"}
@@ -12,14 +13,6 @@ REASON_KEYS = {"why", "rows", "columns", "keys", "except"}
 MOVES = ("changed", "added", "missing")
 # A check names at most 200 inputs, and the comparison file is one of them.
 MOST_FILES = 199
-
-
-def inside(root, relative):
-    """The path of a file in the repository; anything that leads out of it is refused."""
-    full = os.path.realpath(os.path.join(root, relative))
-    if os.path.isabs(relative) or os.path.commonpath([root, full]) != root:
-        raise CannotCompare(f"`{relative}` is not a path inside the repository.")
-    return full
 
 
 def _known_keys(label, node, known):
@@ -47,7 +40,7 @@ def _row_keys(label, what, keys, width):
     named = [key if isinstance(key, list) else [key] for key in keys]
     if any(len(key) != width for key in named):
         raise CannotCompare(f"{label}: in `{what}`, each key has one value for each of the {width} columns in the case's `key`.")
-    return dict.fromkeys(tuple(map(text, key)) for key in named)
+    return dict.fromkeys(tuple(map(key_part, key)) for key in named)
 
 
 def _reason(label, node, width):
@@ -88,6 +81,10 @@ def _moving(label, node, case):
 def _case(node, number):
     label = f"Case {number}"
     _known_keys(label, node, CASE_KEYS)
+    # Keys keep their digits as written; what the check calculates with are numbers.
+    totals = node.get("totals", {})
+    node = {**{key: plain(value) for key, value in node.items()},
+            "totals": {column: plain(value) for column, value in totals.items()} if isinstance(totals, dict) else totals}
     run = node.get("run")
     if not isinstance(run, str) or not run.strip():
         raise CannotCompare(f"{label} has no `run` command.")
@@ -118,7 +115,7 @@ def read_plan(worktree, file):
         raise CannotCompare(f"No {file}: write the workload and what must hold into it.")
     try:
         with open(path, encoding="utf-8") as fh:
-            node = read_json(fh.read(), whole=int, fraction=Decimal, constant=_no_number)
+            node = read_json(fh.read(), constant=_no_number)
     except (OSError, ValueError) as err:
         raise CannotCompare(f"{file} is not readable JSON: {err}") from err
     _known_keys(file, node, PLAN_KEYS)
@@ -136,6 +133,6 @@ def read_plan(worktree, file):
             raise CannotCompare(f"{file}: `files` names `{shared}`, which is not there.")
     read = [_case(case, n) for n, case in enumerate(cases, 1)]
     for case in read:
-        if worktree in case["run"]:
-            raise CannotCompare(f"{case['name']}: `run` names this checkout by its full path, so both sides would run the new code; use a path from the repository's root.")
+        if names_checkout(case["run"], worktree):
+            raise CannotCompare(f"{case['name']}: `run` reaches into this checkout by its full path, so both sides would run the new code; use a path from the repository's root.")
     return {"setup": setup.strip(), "files": files, "cases": read}

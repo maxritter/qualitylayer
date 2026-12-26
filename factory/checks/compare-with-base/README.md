@@ -19,8 +19,8 @@ The commands stand in `compare.json` in the repository, so they are part of the 
 | Key | Meaning |
 | --- | --- |
 | `setup` | Prepares each side once, in its own fresh checkout: a folder named `old` or `new`, so `$(basename "$PWD")` can name a scratch database for each. `$QL_WORKTREE` is the working checkout, for example to link its installed packages. A command that starts code through it, or an editable install linked this way, runs the new code on both sides and proves nothing |
-| `files` | Files or folders both sides need and do not both have: a workload script that is new, or input that Git ignores. The result names each by its content, so a later change to one makes QualityLayer compare again. Input read in any other way is not watched |
-| `run` | The command, with paths from the root of the repository: the full path of this checkout would run the new code on both sides, so it is refused. It must print the same on every run |
+| `files` | Files or folders both sides need and do not both have: a workload script that is new, or input that Git ignores. The result names each by its content, so a later change to one makes QualityLayer compare again. Input read in any other way is not watched. Never the whole repository |
+| `run` | The command, with paths from the root of the repository: the full path of this checkout and `$QL_WORKTREE` would run the new code on both sides, so they are refused. It must print the same on every run |
 | `output` | `exact` (default), `rows` (JSON or CSV with a header, matched by `key`, without the `ignore` columns) or `ignore`. In rows, `1`, `1.0`, `"1"`, `true`, `null` and a missing column all differ, and a column name may stand only once |
 | `speedup` | Also compare time: how many times faster the new code must be |
 | `pairs` | How often old and new run in turn, 3 to 20, default 5. One run of each before that does not count |
@@ -46,7 +46,7 @@ When a change is about the numbers themselves, give the case `reasons`: which ro
 | --- | --- |
 | `reasons` | A value that moves without a reason fails, and so does one that a reason names and that did not move: each named row has to move in each of the `columns`. Where a rule moves only one of them, give that row an entry of its own with the same `why`. A value that several reasons cover counts under all of them together. An empty list means that nothing may move |
 | `rows` | `changed` (default, with `columns`), `added` or `missing` |
-| `keys` | The rows by their key, one value for each column of the case's `key`, or `all`: every row in both outputs, with `missing` every old row, with `added` every new one |
+| `keys` | The rows by their key, one value for each column of the case's `key` as the output writes it (in JSON, `1` and `"1"` are two rows; CSV has only text), or `all`: every row in both outputs, with `missing` every old row, with `added` every new one |
 | `except` | With `all`: the rows the rule leaves as they are. They may not move for this reason |
 | `totals` | How much the sum of a column changes; 0 where nothing may move |
 | `tolerance` | Two numbers may differ by this much and count as not moved, default 0 |
@@ -66,7 +66,7 @@ Time is the whole command, its start included. For a fast endpoint, let the comm
 | `passed` | Every case holds |
 | `failed` | Another result, a value that moved without a reason or should have moved and did not, another total, a missed target, a gain inside the noise, slower code, or a command or setup that only fails on the new code |
 | `not-needed` | Nothing changed since the base |
-| `unavailable` | No or invalid `compare.json`, no base commit, a Git command that fails, a file in `files` that is not there, a setup or command that fails on the old code, output that differs on every run, or no output on either side |
+| `unavailable` | No or invalid `compare.json`, no base commit, a Git command that fails, a file in `files` that is not there or that changed meanwhile, a sum of more than 100 digits, a setup or command that fails on the old code, output that differs on every run, or no output on either side |
 
 A gain is inside the noise when it is under 5 %, or when the middle halves of the old and the new times overlap.
 

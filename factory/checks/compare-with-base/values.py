@@ -7,8 +7,11 @@ from decimal import Decimal
 
 from check_result import CannotCompare
 
-# Sums and differences of long amounts lose no digit; Python's own setting rounds after 28.
-decimal.getcontext().prec = 100
+# Sums and differences of long amounts lose no digit: Python's own setting rounds after 28, and one that
+# needs more than these is an error (`decimal.Inexact`), never a rounded answer.
+DIGITS = 100
+decimal.getcontext().prec = DIGITS
+decimal.getcontext().traps[decimal.Inexact] = True
 # `007` is a name, not a number.
 NUMBER = re.compile(r"[+-]?(?:(?:0|[1-9][0-9]*)(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]{1,4})?")
 
@@ -45,8 +48,20 @@ def read_json(text, whole=Number, fraction=Number, constant=Number):
     return json.loads(text, object_pairs_hook=_no_name_twice, parse_int=whole, parse_float=fraction, parse_constant=constant)
 
 
+def plain(value):
+    """A number of the comparison file to calculate with; anything else as it is."""
+    if not isinstance(value, Number):
+        return value
+    return int(value.digits) if re.fullmatch(r"-?[0-9]{1,18}", value.digits) else Decimal(value.digits)
+
+
+def key_part(value):
+    """One value of a row's key, with its type: 1 and "1" name two rows."""
+    return value if value is None or isinstance(value, (str, bool, Number)) else text(value)
+
+
 def text(value):
-    """A value for display, and for a row's key; what two rows differ in is never decided by it."""
+    """A value for display; what two rows differ in, and which row is meant, is never decided by it."""
     if value is None:
         return "null"
     return str(value).lower() if isinstance(value, bool) else str(value)

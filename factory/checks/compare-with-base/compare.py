@@ -153,6 +153,9 @@ def compare(worktree, base, file, report):
     report.plan(cases)
     inputs = digests(worktree, [file, *plan["files"]])
     with Sides(worktree, base, plan["files"]) as (old, new):
+        # The result names what both sides got and what was compared, so none of it may have moved meanwhile.
+        if (read_plan(worktree, file), digests(worktree, [file, *plan["files"]])) != (plan, inputs):
+            raise CannotCompare(f"{file} or a file it names changed while both sides got theirs: run the comparison again.")
         set_up(plan["setup"], old)
         # From here on it runs, so what the last one left no longer counts.
         report.clear()

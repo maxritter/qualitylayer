@@ -15,6 +15,7 @@ from unittest import mock
 
 sys.dont_write_bytecode = True
 
+import compare
 import sides
 from check_result import CannotCompare
 from compare import judge_time, run_case
@@ -135,6 +136,22 @@ class CompareTest(unittest.TestCase):
         self.write("data/b.csv", "1\n")
         self.assertNotEqual(self.inputs()["data"], first["data"])
 
+    def test_an_input_that_changes_while_it_is_copied_proves_nothing(self):
+        self.write(".gitignore", "compare.json\ninput.csv\n")
+        for name, text in (("compare.json", json.dumps({"cases": [{"run": "echo new-command"}], "files": ["input.csv"]})), ("input.csv", "2\n")):
+            self.write("input.csv", "1\n")
+            self.plan({"run": RUN}, files=["input.csv"])
+            with mock.patch.object(sides, "copy_over", self.copying(name, text)), self.subTest(name=name), \
+                    self.assertRaisesRegex(CannotCompare, "changed while"):
+                compare.compare(self.repo, "base", "compare.json", mock.Mock())
+
+    def copying(self, name, text):
+        """Copies as before, and changes the named file between the two sides."""
+        def copied(source, target, names, real=sides.copy_over):
+            real(source, target, names)
+            self.write(name, text)
+        return copied
+
     def test_a_named_file_that_is_not_there_is_refused(self):
         self.write("report.py", NEW)
         self.plan({"run": RUN}, files=["data/sampel.csv"])
@@ -160,6 +177,35 @@ class CompareTest(unittest.TestCase):
         self.write("report.py", NEW.replace("2,80", "2,90"))
         self.plan({"run": f"{sys.executable} {self.repo}/report.py"})
         self.assertIn("both sides would run the new code", self.check("unavailable")["summary"])
+
+    @unittest.skipIf(os.name == "nt", "links need a permission on Windows")
+    def test_every_way_to_name_this_checkout_is_refused(self):
+        self.write("report.py", NEW.replace("2,80", "2,90"))
+        link = os.path.join(self.scratch_of_links(), "shop")
+        os.symlink(self.repo, link)
+        for run in (f"{sys.executable} {link}/report.py", f"cd '{link}' && {RUN}", f'{sys.executable} "$QL_WORKTREE/report.py"', f"{sys.executable} {self.repo}"):
+            with self.subTest(run=run):
+                self.plan({"run": run})
+                self.assertIn("both sides would run the new code", self.check("unavailable")["summary"])
+
+    def scratch_of_links(self):
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder)
+        return folder
+
+    def test_a_folder_beside_this_checkout_is_not_this_checkout(self):
+        self.write("report.py", NEW)
+        beside = f"{self.repo}-data"
+        os.mkdir(beside)
+        self.addCleanup(shutil.rmtree, beside)
+        self.plan({"run": f"{RUN} && ls {beside}"})
+        self.check("passed")
+
+    def test_the_whole_checkout_is_no_shared_file(self):
+        self.write("report.py", NEW)
+        for whole in (".", "./"):
+            self.plan({"run": RUN}, files=[whole])
+            self.assertIn("the whole repository", self.check("unavailable")["summary"])
 
     def test_a_column_that_is_not_compared_is_named(self):
         self.write("report.py", NEW.replace("2,80", "2,90"))

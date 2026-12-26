@@ -72,9 +72,11 @@ class Report:
         if WRITTEN not in written or not os.path.lexists(self._path(WRITTEN)):
             return
         for name in written:
-            os.remove(self._path(name))
+            if name != IGNORE:
+                os.remove(self._path(name))
         left = os.listdir(self.folder)
-        if left == [IGNORE] and _read(self._path(IGNORE)) == IGNORE_TEXT:
+        # Its own ignore file stays as long as somebody else's files are in there.
+        if left == [IGNORE] and IGNORE in written:
             os.remove(self._path(IGNORE))
             left = []
         if not left:
@@ -90,12 +92,12 @@ class Report:
             out.update(zip(report["files"], (old, new)))
         reports = json.dumps([report for report, _, _ in told.values()], indent=2, ensure_ascii=False)
         out[RESULT] = reports.encode("utf-8", "backslashreplace")
+        # The folder ignores itself, so it is no part of the change.
+        if not os.path.lexists(self._path(IGNORE)):
+            out = {IGNORE: IGNORE_TEXT, **out}
         names = {"files": {name: hashlib.sha256(raw).hexdigest() for name, raw in out.items()}}
         try:
             os.makedirs(self.folder, exist_ok=True)
-            # The folder ignores itself, so it is no part of the change.
-            if not os.path.lexists(self._path(IGNORE)):
-                out = {IGNORE: IGNORE_TEXT, **out}
             for name, raw in {WRITTEN: json.dumps(names).encode(), **out}.items():
                 with open(self._path(name), "xb") as fh:
                     fh.write(raw)

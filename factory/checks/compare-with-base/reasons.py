@@ -1,10 +1,10 @@
 """Rows that are meant to move: every difference between old and new needs a reason given beforehand."""
-from decimal import Decimal
+from decimal import Decimal, Inexact
 
 from check_result import CannotCompare, finding
 from moves import change_by_column, example, moves, signed, summed, totals
-from outputs import SHOWN, by_key, read_rows, shown
-from values import amount
+from outputs import SHOWN, by_key, is_json, order, read_rows, shown
+from values import DIGITS, amount, text
 
 
 def covers(reason, move):
@@ -17,7 +17,7 @@ def spoken_for(reason, before, after):
     if reason["keys"] is not None:
         return list(reason["keys"])
     rows = {"changed": set(before) & set(after), "missing": set(before), "added": set(after)}[reason["rows"]]
-    return sorted(rows - set(reason["except"]))
+    return sorted(rows - set(reason["except"]), key=order)
 
 
 def without_reason(case, open_moves, columns):
@@ -70,8 +70,32 @@ def wrong_totals(case, sums):
     return found
 
 
+def as_text(reason):
+    """The reason for CSV rows, whose keys are text however the comparison file writes them."""
+    return {**reason, **{named: reason[named] and dict.fromkeys(tuple(map(text, key)) for key in reason[named])
+                         for named in ("keys", "except")}}
+
+
+def refuse_other_types(reasons, rows):
+    """A key written as text where the output has a number, or the other way round, names no row: say so."""
+    read = {tuple(map(text, key)) for key in rows}
+    for reason in reasons:
+        for key in [*(reason["keys"] or []), *reason["except"]]:
+            if key not in rows and tuple(map(text, key)) in read:
+                raise CannotCompare(f"a reason names the row {shown(key)} by a value of another type; write it as the output does, with or without quotes")
+
+
 def explain(case, old, new):
     """(one line, findings, what the page and the reviewer need) for two outputs whose rows may move."""
+    if not (is_json(old) or is_json(new)):
+        case = {**case, "reasons": [as_text(reason) for reason in case["reasons"]]}
+    try:
+        return _explained(case, old, new)
+    except Inexact as err:
+        raise CannotCompare(f"a sum or a difference needs more than {DIGITS} digits, so it would be rounded") from err
+
+
+def _explained(case, old, new):
     before = by_key(read_rows(old), case["key"])
     try:
         after = by_key(read_rows(new), case["key"])
@@ -79,6 +103,7 @@ def explain(case, old, new):
         # The old rows have this key and the new ones do not: that is the change's doing.
         found = finding("rows-broken", case["name"], f"{case['name']}: in the new output {err}.")
         return found["message"], [found], {"name": case["name"], "withoutReason": [str(err)]}
+    refuse_other_types(case["reasons"], {**before, **after})
     all_moves, sums = moves(before, after, case), totals(before, after, case)
     # A value that moved for several reasons counts under all of them together, so no reason gets the
     # amount of another and the groups still add up to the whole difference.

@@ -23,7 +23,16 @@ const openUnless =
   (rest) =>
     names(rest, works)
 
-const ARTIFACT_READS = new Set(["list", "inspect", "open", "pull", "export", "history", "context"])
+const ARTIFACT_READS = new Set([
+  "list",
+  "inspect",
+  "open",
+  "pull",
+  "export",
+  "share",
+  "history",
+  "context",
+])
 
 /** The `artifact` subcommands that read or work depending on what follows them. */
 const ARTIFACT_BY_WORDS = new Map<string, (rest: string[]) => boolean>([
@@ -51,10 +60,10 @@ export const DECISIONS: Record<string, Decision> = {
   check: "work",
   evidence: "work",
   verdict: "work",
-  verify: workUnless("export"),
+  verify: workUnless("export", "share"),
   attest: "work",
   branch: "work",
-  plan: workUnless("export"),
+  plan: workUnless("export", "share"),
   comments: workUnless("list"),
   instructions: (rest) => rest.length > 0 && rest[0] !== "list",
   limit: workUnless("list"),
@@ -62,6 +71,7 @@ export const DECISIONS: Record<string, Decision> = {
   pr: workUnless("read"),
   review: workUnless("threads", "candidates", "findings"),
   artifact: artifactWorks,
+  "open-shared": "work",
   // Ideas, product pages and designs are read and collected freely; starting agents on them is work.
   inbox: openUnless("comment", "resolve", "approve", "changes"),
   board: openUnless("ask", "start", "resume", "retry"),

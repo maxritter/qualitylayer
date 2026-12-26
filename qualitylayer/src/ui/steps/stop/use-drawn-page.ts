@@ -112,6 +112,8 @@ export function useDrawnPage({
       own.current = [...own.current, html].slice(-OWN_KEPT)
       count.current += 1
       const version = { n: count.current, file, html }
+      // Opened again, the page starts from what is remembered: the person's words, not those before.
+      latest.current.host.cache?.write(file, html)
       setHeld((was) => (was.owner === owner ? adopted(was, version, redraw) : was))
     },
     [owner, file],

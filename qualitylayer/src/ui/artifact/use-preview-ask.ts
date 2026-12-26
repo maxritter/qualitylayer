@@ -4,11 +4,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { ArtifactAnchor } from "../../core/artifact/format.ts"
-import {
-  type MessageDraft,
-  serializeMessageDraft,
-} from "../agent-window/conversation/context-draft.ts"
-import { type QuickAskResult, sendQuickAsk } from "../quick-ask/deliver.ts"
+import type { MessageDraft } from "../agent-window/conversation/context-draft.ts"
+import { type QuickAskResult, sendQuickAsk, sentOrLeft } from "../quick-ask/deliver.ts"
 import { closeQuickAskOn, openQuickAsk, type QuickAskMark } from "../quick-ask/store.ts"
 import type { ArtifactPageMark } from "./ArtifactPage.tsx"
 import type { ArtifactMark } from "./ArtifactPageFrame.tsx"
@@ -28,32 +25,14 @@ export type PreviewAsk = {
   comment?: (file: string, text: string, spot?: ArtifactAnchor) => Promise<unknown>
 }
 
-/** Into the planner's session; with none open, as the artifact's feedback (words only). */
+/** Into the planner's session; with none open, as the artifact's feedback (words only) on its place. */
 export function previewDelivery(ask: PreviewAsk, file: () => string | undefined) {
-  return async (draft: MessageDraft): Promise<QuickAskResult> => {
+  return async (draft: MessageDraft, place?: ArtifactAnchor): Promise<QuickAskResult> => {
     const sent = await sendQuickAsk(ask.task, draft, { wait: 1500 })
     const page = file()
-    if (sent.status !== "failed" || !ask.comment || !page || draft.files.length) return sent
-    const at = draft.context?.region ?? draft.context?.spot
-    try {
-      await ask.comment(
-        page,
-        serializeMessageDraft(draft),
-        at
-          ? {
-              x: at.x,
-              y: at.y,
-              ...(draft.context?.section ? { section: draft.context.section } : {}),
-            }
-          : undefined,
-      )
-      return { status: "queued", where: "conversation" }
-    } catch (cause) {
-      return {
-        status: "failed",
-        reason: cause instanceof Error ? cause.message : "The planner did not get it. Try again.",
-      }
-    }
+    const { comment } = ask
+    if (!comment || !page || draft.files.length) return sent
+    return sentOrLeft(sent, () => comment(page, draft.text, place))
   }
 }
 

@@ -1,4 +1,5 @@
 import type { CanvasRequest } from "../../core/artifact/canvas-assignment-types.ts"
+import type { ArtifactAnchor } from "../../core/artifact/format.ts"
 // The one open quick field: where the person marked and how to describe it to the agent. Plan text, an
 // artifact spot or region, and code lines all open it through `openQuickAsk`; the task's QuickAsk host
 // draws it.
@@ -52,6 +53,10 @@ export type QuickAskMark = {
   now?(draft: MessageDraft): Promise<QuickAskResult>
   /** Another way to the agent than the open session's composer (a line of the code: stored, then sent). */
   send?(draft: MessageDraft): Promise<QuickAskResult>
+  /** No session took them (the agent works in its own window): keeps them on the task for its next read. */
+  leave?(draft: MessageDraft): Promise<unknown>
+  /** The place on an artifact, as a comment kept there stores it. */
+  anchor?: ArtifactAnchor
   /** The words leave for the agent; then where they went: to the agent, into its panel, or nowhere. */
   onSending?(): void
   onSettled?(outcome: SendOutcome): void

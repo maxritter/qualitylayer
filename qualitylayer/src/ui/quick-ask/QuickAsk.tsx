@@ -9,9 +9,10 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { AGENT_NAMES } from "../../core/agents/ids.ts"
+import type { ArtifactAnchor } from "../../core/artifact/format.ts"
 import type { MessageDraft } from "../agent-window/conversation/context-draft.ts"
 import { useArtifactStart } from "./agent-start.ts"
-import { type QuickAskResult, sendQuickAsk, useQuickAskWhere } from "./deliver.ts"
+import { type QuickAskResult, sendQuickAsk, sentOrLeft, useQuickAskWhere } from "./deliver.ts"
 import { QuickAskField } from "./QuickAskField.tsx"
 import { type Failed, type Landed, type Status, StatusLine } from "./QuickAskParts.tsx"
 import {
@@ -80,40 +81,62 @@ function startedAgentName(start: ArtifactStart, sessionAgent: string) {
   return start && start.choice.agent !== "other" ? AGENT_NAMES[start.choice.agent] : sessionAgent
 }
 
+/** Sends another way than into the task's session; `place` is where on the artifact the words belong. */
+type Deliver = (draft: MessageDraft, place?: ArtifactAnchor) => Promise<QuickAskResult>
+
 /** Starts the chosen agent with the words, or sends them another way, or into the task's session. */
-function deliverDraft(
+async function deliverDraft(
   draft: MessageDraft,
   via: {
     task: string
     show?: () => void
-    deliver?: (draft: MessageDraft) => Promise<QuickAskResult>
+    deliver?: Deliver
     start: ArtifactStart
-    keep?: QuickAskMark["keep"]
-    send?: QuickAskMark["send"]
+    /** Comments on the place wait for the decision, unless the person asks now. */
+    now: boolean
   },
+  { keep, now, send, anchor, leave }: QuickAskMark,
 ): Promise<QuickAskResult> {
-  const own = via.keep ?? via.send
+  const own = via.now ? now : (keep ?? send)
   if (own) return own(draft)
   if (via.start) return via.start.send(draft)
-  if (via.deliver) return via.deliver(draft)
-  return sendQuickAsk(via.task, draft, { show: via.show })
+  if (via.deliver) return via.deliver(draft, anchor)
+  const sent = await sendQuickAsk(via.task, draft, { show: via.show })
+  return sentOrLeft(sent, leave && (() => leave(draft)))
 }
 
+const placeKey = (mark: QuickAskMark) => mark.id ?? `${mark.place}:${mark.at.x}:${mark.at.y}`
+
 /** One field per selection; a failed send opens it afresh with the words kept. */
-function fieldKey(open: QuickAskMark, failed: boolean) {
-  return `${open.id ?? `${open.place}:${open.at.x}:${open.at.y}`}:${failed ? "again" : ""}`
+const fieldKey = (open: QuickAskMark, failed: Failed | null) =>
+  `${placeKey(open)}:${failed?.id ?? ""}`
+
+/**
+ * The failed send whose words the field shows: the oldest, as each comes back with its own. One that
+ * failed while the person wrote elsewhere waits until those words are sent or closed.
+ */
+function failedNow(
+  failed: readonly Failed[],
+  mark: QuickAskMark | null,
+  sending: readonly QuickAskMark[],
+): Failed | null {
+  const sent = mark !== null && (sending.includes(mark) || failed.some((was) => was.mark === mark))
+  const writing = mark === null || sent ? null : placeKey(mark)
+  return failed.find(({ after }) => after === undefined || after !== writing) ?? null
 }
 
 /** The words on their way: the field steps aside, then says where they went or comes back with them. */
 function useSending(
-  via: Pick<Parameters<typeof deliverDraft>[1], "task" | "show" | "deliver" | "start">,
+  via: Omit<Parameters<typeof deliverDraft>[1], "now">,
   agentName: string,
   mark: QuickAskMark | null,
 ) {
   const [status, setStatus] = useState<Status | null>(null)
-  const [failed, setFailed] = useState<Failed | null>(null)
-  const [sending, setSending] = useState<QuickAskMark | null>(null)
+  const [failed, setFailed] = useState<readonly Failed[]>([])
+  const [sending, setSending] = useState<readonly QuickAskMark[]>([])
   const [announce, setAnnounce] = useState("")
+  const latestMark = useRef(mark)
+  latestMark.current = mark
   useEffect(() => {
     if (status?.kind !== "done") return
     const timer = setTimeout(() => setStatus(null), 6000)
@@ -122,30 +145,31 @@ function useSending(
   useEffect(() => {
     if (mark) setStatus(null)
   }, [mark])
+  const forget = (from: QuickAskMark) =>
+    setFailed((was) => was.filter((entry) => entry.mark !== from))
+  const cameBack = (from: QuickAskMark, draft: MessageDraft, reason: string, now: boolean) => {
+    const { id, text, files, context } = draft
+    const open = latestMark.current
+    const after = open !== null && open !== from ? { after: placeKey(open) } : {}
+    const entry = { id, mark: from, text, files, reason, now, canvas: context?.canvas, ...after }
+    setFailed((was) => [...was, entry])
+  }
   const send = async (from: QuickAskMark, draft: MessageDraft, now: boolean) => {
-    const keep = now ? undefined : from.keep
-    setFailed(null)
+    const kept = from.keep !== undefined && !now
+    forget(from)
     setStatus({ kind: "sending", at: from.at })
-    if (!keep) setAnnounce(`Sending to ${agentName}`)
+    if (!kept) setAnnounce(`Sending to ${agentName}`)
     // The field steps aside while the words travel; its places stay chosen until they arrive, so a
     // failed send comes back with every place, crumb and + still working.
-    setSending(from)
+    setSending((was) => [...was, from])
     from.onSending?.()
-    const sendOwn = now ? from.now : from.send
-    const result = await deliverDraft(draft, { ...via, keep, send: sendOwn })
-    setSending(null)
+    const result = await deliverDraft(draft, { ...via, now }, from)
+    setSending((was) => was.filter((entry) => entry !== from))
     if (result.status === "failed") {
       from.onSettled?.("failed")
       setStatus(null)
-      setAnnounce(notDelivered(keep !== undefined, agentName))
-      setFailed({
-        mark: from,
-        text: draft.text,
-        files: draft.files,
-        reason: result.reason,
-        now,
-        canvas: draft.context?.canvas,
-      })
+      setAnnounce(notDelivered(kept, agentName))
+      cameBack(from, draft, result.reason, now)
       return
     }
     from.onSettled?.(outcomeOf(result))
@@ -155,7 +179,7 @@ function useSending(
     setStatus(result.status === "staged" ? null : { kind: "done", at: from.at, result })
     setAnnounce(deliveredAnnouncement(result, agentName))
   }
-  return { status, setStatus, failed, setFailed, sending, announce, send }
+  return { status, setStatus, failed, forget, sending, announce, send }
 }
 
 export function QuickAskHost({
@@ -172,7 +196,7 @@ export function QuickAskHost({
   /** Reveals the task's session panel so its window can take the message. */
   show?: () => void
   /** Sends another way than into the task's session (an artifact's own agent). */
-  deliver?: (draft: MessageDraft) => Promise<QuickAskResult>
+  deliver?: Deliver
   /** Draws only the fields opened for this layer; the page's host draws those without one. */
   surface?: string
   /** Where the layer's fields are drawn (inside its dialog); the document's body otherwise. */
@@ -184,7 +208,7 @@ export function QuickAskHost({
   // No agent works on this artifact yet: the field picks one and Send starts it.
   const start = useArtifactStart(task, deliver, sessionAgent)
   const agentName = startedAgentName(start, sessionAgent)
-  const { status, setStatus, failed, setFailed, sending, announce, send } = useSending(
+  const { status, setStatus, failed, forget, sending, announce, send } = useSending(
     { task, show, deliver, start },
     agentName,
     mark,
@@ -198,20 +222,21 @@ export function QuickAskHost({
     },
     [task],
   )
-  const shown = failed?.mark ?? mark
-  const open = shown && shown !== sending ? shown : null
+  const back = failedNow(failed, mark, sending)
+  const shown = back?.mark ?? mark
+  const open = shown && !sending.includes(shown) ? shown : null
   const drawn = (
     <>
       {open ? (
         <QuickAskField
-          key={fieldKey(open, failed !== null)}
+          key={fieldKey(open, back)}
           mark={open}
           agentName={agentName}
           where={where}
-          failed={failed}
+          failed={back}
           start={start}
           onClose={() => {
-            setFailed(null)
+            forget(open)
             closeQuickAsk(open)
           }}
           onSend={(draft, now) => void send(open, draft, now)}

@@ -111,6 +111,7 @@ const ACTIONS: Record<string, string> = {
   "api.ts chooseProjectFolder": "projects add",
   "api.ts clearTaskChanges": "app: clears the App's own saved view of changes; the files stay",
   "api.ts deleteTask": "task delete",
+  "api.ts documentComment": "inbox comment",
   "api.ts exportFile": "artifact export",
   "api.ts factoryGate": "gate decide",
   "api.ts factoryPublish": "ship skip",

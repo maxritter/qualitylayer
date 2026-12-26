@@ -335,6 +335,130 @@ test("a failed send brings the field back with the words and files kept, and Try
   view.unmount()
 })
 
+/** Writes at a place of its own and sends it. */
+async function sendAt(
+  view: ReturnType<typeof rtl.render>,
+  place: string,
+  words: string,
+  y: number,
+) {
+  rtl.act(() =>
+    openQuickAsk({
+      kind: "passage",
+      place,
+      quote: place,
+      at: { x: 40, y },
+      context: async () => request({ place }),
+    }),
+  )
+  const field = await view.findByLabelText(LABEL("Codex"))
+  rtl.fireEvent.change(field, { target: { value: words } })
+  rtl.fireEvent.keyDown(field, { key: "Enter" })
+  await rtl.waitFor(() => expect(view.queryByTestId("quick-ask")).toBeNull())
+}
+const words = (view: ReturnType<typeof rtl.render>) =>
+  (view.getByLabelText(LABEL("Codex")) as HTMLTextAreaElement).value
+
+test("two messages that did not arrive both come back, each with its own words", async () => {
+  const fail: (() => void)[] = []
+  const view = rtl.render(
+    <>
+      <Receiver
+        receive={() =>
+          new Promise((resolve) =>
+            fail.push(() => resolve({ status: "failed", reason: "no session" })),
+          )
+        }
+      />
+      <QuickAskHost task={TASK} agentName="Codex" />
+    </>,
+  )
+  await sendAt(view, "Plan › Summary", "FIRST remark", 80)
+  await sendAt(view, "Plan › Limits", "SECOND remark", 300)
+  await rtl.act(async () => {
+    for (const end of fail) end()
+  })
+  await view.findByRole("alert")
+  expect(words(view)).toBe("FIRST remark")
+  rtl.fireEvent.keyDown(view.getByLabelText(LABEL("Codex")), { key: "Escape" })
+  await rtl.waitFor(() => expect(words(view)).toBe("SECOND remark"))
+  view.unmount()
+})
+
+test("a message that fails while the person writes the next one waits for them to finish", async () => {
+  let fail = () => {}
+  const view = rtl.render(
+    <>
+      <Receiver
+        receive={() =>
+          new Promise((resolve) => {
+            fail = () => resolve({ status: "failed", reason: "no session" })
+          })
+        }
+      />
+      <QuickAskHost task={TASK} agentName="Codex" />
+    </>,
+  )
+  await sendAt(view, "Plan › Summary", "FIRST remark", 80)
+  rtl.act(() => markPlan())
+  rtl.fireEvent.change(await view.findByLabelText(LABEL("Codex")), {
+    target: { value: "half a sent" },
+  })
+  await rtl.act(async () => fail())
+  expect(words(view)).toBe("half a sent")
+  expect(view.queryByRole("alert")).toBeNull()
+  rtl.fireEvent.keyDown(view.getByLabelText(LABEL("Codex")), { key: "Escape" })
+  expect(await view.findByRole("alert")).toBeTruthy()
+  expect(words(view)).toBe("FIRST remark")
+  view.unmount()
+})
+
+test("words no session took are kept on the document for the agent's next read", async () => {
+  const left: MessageDraft[] = []
+  const view = rtl.render(
+    <>
+      <Receiver receive={async () => ({ status: "failed", reason: "no session" })} />
+      <QuickAskHost task={TASK} agentName="Codex" />
+    </>,
+  )
+  rtl.act(() =>
+    openQuickAsk({
+      kind: "passage",
+      place: "Plan › Summary",
+      quote: "Usage",
+      at: { x: 40, y: 80 },
+      context: async () => request(),
+      leave: async (draft) => left.push(draft),
+    }),
+  )
+  const field = await view.findByLabelText(LABEL("Codex"))
+  rtl.fireEvent.change(field, { target: { value: "Name the build" } })
+  rtl.fireEvent.keyDown(field, { key: "Enter" })
+  await rtl.waitFor(() =>
+    expect(view.getByTestId("quick-ask-status").textContent).toContain("Queued · Codex reads it"),
+  )
+  expect(left.map(({ text }) => text)).toEqual(["Name the build"])
+  expect(view.queryByRole("alert")).toBeNull()
+  view.unmount()
+})
+
+test("Escape closes a menu open beside the field first, then the field", async () => {
+  const view = rtl.render(
+    <>
+      <div role="menu" data-open="" data-testid="other-menu" />
+      <QuickAskHost task={TASK} agentName="Codex" />
+    </>,
+  )
+  rtl.act(() => markPlan())
+  const field = await view.findByLabelText(LABEL("Codex"))
+  rtl.fireEvent.keyDown(field, { key: "Escape" })
+  expect(view.queryByTestId("quick-ask")).toBeTruthy()
+  view.getByTestId("other-menu").removeAttribute("data-open")
+  rtl.fireEvent.keyDown(field, { key: "Escape" })
+  expect(view.queryByTestId("quick-ask")).toBeNull()
+  view.unmount()
+})
+
 test("queued behind the agent's step, or typed into a terminal: the status says which", async () => {
   const view = rtl.render(
     <>

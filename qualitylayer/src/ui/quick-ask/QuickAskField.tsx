@@ -158,7 +158,7 @@ export function QuickAskField({
     onClose()
     giveFocusBack()
   }
-  useEscapeClose(close)
+  useEscapeClose(pop, close)
   const paste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
     const list = Array.from(event.clipboardData?.files ?? [])
     if (!list.length || keeps) return

@@ -24,6 +24,8 @@ const { noteSeenPage, seenAtGate } = await import("../../src/ui/steps/stop/seen-
 const { useQuickAskMark } = await import("../../src/ui/quick-ask/store.ts")
 const { StopFactsLine } = await import("../../src/ui/steps/stop/StopFactsLine.tsx")
 const { stepDocumentOf } = await import("../../src/ui/step-page/document.ts")
+const { useDrawnPage } = await import("../../src/ui/steps/stop/use-drawn-page.ts")
+const { previewCache } = await import("../../src/ui/artifact/preview-cache.ts")
 
 // The test DOM measures nothing: a page is drawn once its column has a width.
 const measured = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "clientWidth")
@@ -770,4 +772,22 @@ describe("an own stage's decision", () => {
       outcome: "declined",
     })
   })
+})
+
+test("a stop's page opened again starts from the person's version", async () => {
+  const cache = previewCache({}, "me")
+  const open = () =>
+    rtl.renderHook(() =>
+      useDrawnPage({
+        host: { load: (file) => cache.load(file, async () => "first"), cache },
+        file: "page-plan.html",
+        signal: "0",
+        isReading: () => true,
+      }),
+    )
+  const first = open()
+  await rtl.waitFor(() => expect(first.result.current.shown?.html).toBe("first"))
+  rtl.act(() => first.result.current.adopt("mine", false))
+  first.unmount()
+  expect(open().result.current.shown?.html).toBe("mine")
 })

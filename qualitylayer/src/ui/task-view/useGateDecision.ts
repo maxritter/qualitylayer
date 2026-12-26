@@ -88,6 +88,12 @@ async function runGateTransaction({
   return finalizeGateOutcome({ sent, decision, confirmingBuild, origin, deps })
 }
 
+/** A browser that may only watch is told so: trying again would not help. */
+const refusalWords = (task: TaskDetail, cause: unknown, message: string) =>
+  personVerify(task) && !(cause instanceof ApiError && cause.status === 403)
+    ? "Approval not saved. Your review is kept."
+    : message
+
 async function executeGateDecision({
   deps,
   decision,
@@ -128,14 +134,13 @@ async function executeGateDecision({
     return await runGateTransaction({ deps, decision, remark, ship, confirmingBuild, origin })
   } catch (cause) {
     const message = questionError(cause)
-    setDecisionError(message)
     decisionFailure.current = message
-    // A browser that may only watch is told so: trying again would not help.
-    const refused = cause instanceof ApiError && cause.status === 403
-    toast.error(
-      personVerify(deps.task) && !refused ? "Approval not saved. Your review is kept." : message,
-    )
     deps.reload()
+    // The dialog that starts the build says it itself.
+    if (!confirmingBuild) {
+      setDecisionError(message)
+      toast.error(refusalWords(deps.task, cause, message))
+    }
     return false
   } finally {
     deciding.current = false

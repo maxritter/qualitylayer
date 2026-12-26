@@ -2,6 +2,7 @@ import { type RefObject, useRef, useState } from "react"
 import type { ItemAnswer } from "../../core/items.ts"
 import type { Api, TaskDetail } from "../api.ts"
 import type { BuildLaunchSelection } from "../ImplementStart.tsx"
+import { viewedStep } from "../model.ts"
 import {
   type BuildApprovalRecord,
   gateKeyOf,
@@ -65,9 +66,9 @@ async function runBuildConfirmation({
     if (!canFinishUi) return
     context.onBuildLaunch?.(selection)
     onClearChoice()
-    if (context.foreground.current === origin || context.foreground.current.view === "implement") {
-      context.showBuild()
-    }
+    // The start moved the page to Implement: before the build runs (`implement`) or once it does (`checkpoint`).
+    const { current } = context.foreground
+    if (current === origin || viewedStep(current.view) === "implement") context.showBuild()
   } catch (cause) {
     if (approval.approved && selection !== null) onFailed()
     throw cause

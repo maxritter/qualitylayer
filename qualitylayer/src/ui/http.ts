@@ -36,8 +36,22 @@ export function licenceRefusal(error: { code?: string; message?: string; url?: s
 /** Asking for the licence itself: its page says what came back. */
 const asksLicence = (path: string) => /^\/api\/(?:setup\/)?licence\b/.test(path)
 
+/** What the person reads when the App's own server gives no answer at all. */
+export const UNREACHABLE = "The App cannot reach QualityLayer on this computer."
+
+/** `fetch`, where the browser's words for a server that is away ("Failed to fetch") are the App's. */
+async function answered(path: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(path, init)
+  } catch (cause) {
+    throw cause instanceof TypeError
+      ? new TypeError(`${UNREACHABLE} Try again in a moment.`, { cause })
+      : cause
+  }
+}
+
 export async function call<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, {
+  const response = await answered(path, {
     ...init,
     ...(!init?.method || init.method === "GET"
       ? { signal: init?.signal ?? AbortSignal.timeout(15_000) }

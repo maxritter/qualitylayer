@@ -166,21 +166,36 @@ test("a stopped artifact session still owns the request even when another provid
 })
 
 test("the preview's words go to the planner; with no session open they stay as the screen's feedback", async () => {
-  const comments: { file: string; text: string }[] = []
+  const comments: { file: string; text: string; place: unknown }[] = []
   const deliver = previewDelivery(
     {
       task: "pay~nobody-listens",
       mark: () => {
         throw new Error("unused")
       },
-      comment: async (file, text) => {
-        comments.push({ file, text })
+      comment: async (file, text, place) => {
+        comments.push({ file, text, place })
       },
     },
     () => "artifacts/billing.html",
   )
-  expect(await deliver({ ...draft })).toEqual({ status: "queued", where: "conversation" })
-  expect(comments).toEqual([{ file: "artifacts/billing.html", text: "Make it blue" }])
+  // The words alone, as the person reads them back; where they belong goes beside them.
+  const context = {
+    target: { kind: "task", endpointScope: "http://127.0.0.1:1", project: "pay", task: "pay~x" },
+    title: "Billing",
+    page: "artifacts/billing.html",
+    revision: "sha256:a",
+    section: "element-12-194",
+    quote: "Pay",
+  } as never
+  const place = { x: 12, y: 194, kind: "element" as const, target: { text: "Pay" } }
+  expect(await deliver({ ...draft, context }, place as never)).toEqual({
+    status: "queued",
+    where: "conversation",
+  })
+  expect(comments).toEqual([
+    { file: "artifacts/billing.html", text: "Make it blue", place: place as never },
+  ])
   // Files cannot ride along as feedback: the field keeps them and says why.
   const withFile = await deliver({ ...draft, files: [new File(["x"], "a.png")] })
   expect(withFile.status).toBe("failed")

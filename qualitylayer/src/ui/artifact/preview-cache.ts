@@ -4,6 +4,8 @@ type Page = { text: string; layout?: ArtifactLayout }
 export type PreviewCache = {
   read(file: string): Page | undefined
   load(file: string, read: () => Promise<string>): Promise<string>
+  /** The page as the person just changed it: opened again, it starts from their own version. */
+  write(file: string, text: string): void
   layout(file: string, text: string, layout: ArtifactLayout): void
   /** The page's last known geometry, kept after its text is evicted: it reserves an embed's height. */
   shape(file: string): ArtifactLayout | undefined
@@ -91,6 +93,9 @@ export function previewCache(owner: object, identity: string): PreviewCache {
         })
       pending.set(key, fresh)
       return fresh
+    },
+    write(file, text) {
+      keep(keyOf(file), { text })
     },
     layout(file, text, layout) {
       const key = keyOf(file)

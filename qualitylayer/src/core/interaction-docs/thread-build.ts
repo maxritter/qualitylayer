@@ -17,6 +17,8 @@ export type ThreadInput = {
   thread?: string
   spot?: ArtifactAnchor
   artifactRevision?: string
+  /** The stop that waits for the person: its agent reads the comment there. */
+  stop?: string
   /** Files to keep with the comment; checked before anything is saved. */
   files?: Incoming[]
 }
@@ -110,6 +112,7 @@ export function buildLocalComment(params: {
     thread: { id: thread, state: "open" },
     ...(input.item ? { item: input.item } : {}),
     ...(input.pin ? { pin: input.pin } : {}),
+    ...(input.stop ? { stop: input.stop } : {}),
     ...(spot !== undefined ? { spot } : {}),
     ...(artifactRevision !== undefined ? { artifactRevision } : {}),
     ...(saved.length > 0 ? { files: saved } : {}),

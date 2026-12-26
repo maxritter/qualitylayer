@@ -11,21 +11,27 @@ import {
 } from "react"
 import type { QuickAskMark } from "./store.ts"
 
-export function useEscapeClose(close: () => void) {
+/** An open menu, list or dialog. The one the field itself is drawn in does not count. */
+const OPEN_POPUPS =
+  '.q-start-menu, :is([role="menu"], [role="listbox"], [role="dialog"])[data-open]'
+const otherPopupOpen = (field: Element | null) =>
+  [...document.querySelectorAll(OPEN_POPUPS)].some((popup) => !popup.contains(field))
+
+export function useEscapeClose(field: RefObject<HTMLElement | null>, close: () => void) {
   const latest = useRef(close)
   latest.current = close
   useEffect(() => {
     const esc = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return
-      // An open agent, model or effort menu closes first; the field stays.
-      if (document.querySelector(".q-start-menu")) return
+      // What opened over the field closes first; the field stays.
+      if (otherPopupOpen(field.current)) return
       event.preventDefault()
       event.stopPropagation()
       latest.current()
     }
     document.addEventListener("keydown", esc, true)
     return () => document.removeEventListener("keydown", esc, true)
-  }, [])
+  }, [field])
 }
 
 export function useFieldAutosize(args: {

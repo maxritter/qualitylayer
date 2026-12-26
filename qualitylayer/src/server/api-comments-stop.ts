@@ -98,7 +98,20 @@ export async function saveDocumentDrafts(
   return saved
 }
 
-async function wakePlanner(ctx: Ctx, task: Task, doc: string, saved: Comment[], before: Comment[]) {
+/** The open Plan stop a comment on `doc` belongs to: the planner hears of it at once. */
+export async function planStopOf(ctx: Ctx, task: Task, doc: string): Promise<string | undefined> {
+  if (doc !== folderDoc("plan")) return undefined
+  const stop = await waitingStop(ctx, task)
+  return stop?.surface === "plan" ? stop.id : undefined
+}
+
+export async function wakePlanner(
+  ctx: Ctx,
+  task: Task,
+  doc: string,
+  saved: Comment[],
+  before: Comment[],
+) {
   const commentIds = saved
     .filter(
       (c) => !c.delivered && !before.some((old) => old.id === c.id && old.remark === c.remark),

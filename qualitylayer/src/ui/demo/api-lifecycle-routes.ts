@@ -270,6 +270,16 @@ export function buildLifecycleRoutes(deps: DemoLifecycleDeps) {
       onChange()
       return { comment: clone(comment) }
     },
+    documentComment: async (
+      id: string,
+      { doc, quote, remark }: Parameters<Api["documentComment"]>[1],
+    ) => {
+      const task = get(id)
+      const comment = { id: `demo-doc-${Date.now()}`, doc, quote, remark, created: Date.now() }
+      task.comments = [...task.comments, comment]
+      onChange()
+      return { thread: clone(comment) }
+    },
     answerItem: async (_id: string, body: Parameters<Api["answerItem"]>[1]) => {
       onChange()
       return { answered: body.kind }

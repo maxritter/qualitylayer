@@ -24,6 +24,8 @@ export const SLOW: Record<string, string> = {
     "browser: complete App export and copy journey through PDF, HTML and Markdown renderers plus decoded clipboard output; document completeness and figure readability require the real renderer",
   "tests/private/e2e/paid-journey.test.ts":
     "browser: one buyer from the trial to the refund through the compiled App, the website's pages and the prepared backend package, with install.sh run again at each change of the licence",
+  "tests/e2e/outside-plan-comments.test.ts":
+    "browser: the compiled App and the outside agent's own CLI calls around one open Plan: remarks on the text and on the drawn page, words typed and left at once, and a build started in the App whose session waits at its first question",
   "tests/e2e/pilot-memory-import-ui.test.ts":
     "browser: real compiled App imports private fixture knowledge across both themes and desktop/narrow widths, validates source-change recovery and readonly bytes, then stops and retries actual indexed writes and closes an active batch; small96+32-record fixtures retain the interruption boundaries",
   "tests/core/publish-commit.test.ts":

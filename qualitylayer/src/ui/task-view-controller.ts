@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { type FactoryStageDef, STANDARD_FACTORY_ID } from "../factory-contracts.ts"
-import { isTaskDraftTarget } from "./agent-window/conversation/context-draft.ts"
+import { isTaskDraftTarget, type MessageDraft } from "./agent-window/conversation/context-draft.ts"
 import type { TaskDetail } from "./api.ts"
 import { artifactFileOfView } from "./artifact/TaskArtifact.tsx"
 import { setDocumentFullSize, setDocumentRecord, setDocumentReturn } from "./docs/mode.ts"
@@ -169,6 +169,19 @@ function useTaskApprovalAndHandoff(
   return { questionActions, approval, handoff }
 }
 
+/** The words as a comment on the document, for an agent whose window the App does not reach. */
+const leaveOnDocument =
+  (api: TaskViewProps["api"], task: string, doc: string, reload: () => void) =>
+  async ({ text, files, context }: MessageDraft) => {
+    const { quote = "", section, passage } = context ?? {}
+    await api.documentComment(
+      task,
+      { doc, quote: quote.slice(0, 2000), remark: text, section, ...passage },
+      files,
+    )
+    reload()
+  }
+
 export function useTaskViewController(props: TaskViewProps) {
   const { contextTarget, api, go, reload } = props
   const m = useTaskViewModeAndData(props)
@@ -186,7 +199,10 @@ export function useTaskViewController(props: TaskViewProps) {
     contextTarget !== undefined && isTaskDraftTarget(contextTarget, m.task) ? contextTarget : null
   const markPassage = (mark: ReaderMark, page = m.view) => {
     if (markTarget === null) return
-    openQuickAsk(passageMark(m.task, markTarget, page, mark))
+    openQuickAsk({
+      ...passageMark(m.task, markTarget, page, mark),
+      ...(page.endsWith(".md") ? { leave: leaveOnDocument(api, m.task.id, page, reload) } : {}),
+    })
   }
   const back = useTaskJumpMarks(m.task.id, go)
   const tabTurn = useTurnSnapshot(m.task.id)

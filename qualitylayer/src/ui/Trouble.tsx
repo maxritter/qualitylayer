@@ -2,6 +2,7 @@
 // and the page asks again every few seconds until the server answers.
 
 import { useEffect } from "react"
+import { UNREACHABLE } from "./http.ts"
 import { WhoMark } from "./kit/WhoMark.tsx"
 
 /** How often a page that lost its server asks again. */
@@ -27,9 +28,7 @@ export function ServerDown({ retry }: { retry: () => void }) {
   return (
     <div className="q-trouble" role="alert" data-testid="server-down">
       <WhoMark who="stop" />
-      <span>
-        The App cannot reach QualityLayer on this computer. It tries again every few seconds.
-      </span>
+      <span>{UNREACHABLE} It tries again every few seconds.</span>
       <a
         className="q-link ml-auto"
         href="https://qualitylayer.dev/docs/"

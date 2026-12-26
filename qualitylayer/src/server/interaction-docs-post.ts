@@ -5,6 +5,7 @@ import { addThread, readThreads, resolveThread } from "../core/interaction-docs/
 import { startAnswering } from "../core/review/answers.ts"
 import type { Task } from "../core/task/store.ts"
 import type { Ctx } from "../ctx.ts"
+import { planStopOf, wakePlanner } from "./api-comments-stop.ts"
 import { tellOutsideAgent } from "./comment-wake.ts"
 import { failDocs } from "./interaction-docs-read.ts"
 import {
@@ -54,8 +55,10 @@ async function handleDocsThreadCreate(
   const targetProblem = await verifyTargetDocument(ctx, task, doc, artifact, body.section)
   if (targetProblem) return targetProblem
   setValidating(null)
+  const stop = await planStopOf(ctx, task, doc)
   const added = await addThread(ctx, task, {
     doc,
+    ...(stop !== undefined ? { stop } : {}),
     quote: body.quote as string,
     remark: body.remark as string,
     ...(body.for === "person" || body.for === "agent" ? { for: body.for } : {}),
@@ -67,11 +70,12 @@ async function handleDocsThreadCreate(
     ...(typeof body.pin === "string" ? { pin: body.pin } : {}),
     ...(files.length > 0 ? { files } : {}),
   })
+  const fresh = added.comments.at(-1)
+  if (fresh !== undefined && stop !== undefined) await wakePlanner(ctx, task, doc, [fresh], [])
   // The backstop: a comment the agent does not read in time goes to a helper (review/answers.ts).
-  if (added.handling !== undefined) {
+  else if (fresh !== undefined && added.handling !== undefined) {
     await startAnswering(ctx, task).catch(() => {})
-    const fresh = added.comments.at(-1)
-    if (fresh !== undefined) await tellOutsideAgent(ctx, task, [fresh.id], doc)
+    await tellOutsideAgent(ctx, task, [fresh.id], doc)
   }
   return Response.json({ ok: true, thread: added })
 }

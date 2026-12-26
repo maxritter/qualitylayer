@@ -196,7 +196,8 @@ ${PAGE_HEIGHT}${PAGE_HEADINGS}  let last = "";
     const el = target && target.matches ? closestDeep(target, "[data-screen-label]") : null;
     if (el) return el.getAttribute("data-screen-label") || undefined;
     let found;
-    for (const p of parts()) if (p.top <= y) found = p.label;
+    // A part the App hides (its own results, drawn under the page) has no box and stands nowhere.
+    for (const p of parts()) if (p.top <= y && (p.width || p.height)) found = p.label;
     return found;
   };
   // Feedback is deliberate. Plain clicks, drags and selections always belong to the page. The App's

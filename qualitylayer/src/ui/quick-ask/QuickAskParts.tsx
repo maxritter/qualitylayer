@@ -19,6 +19,8 @@ export type Status = { at: QuickAskMark["at"] } & (
   | { kind: "done"; result: Landed }
 )
 export type Failed = {
+  /** The message's own id: each one that failed opens a field of its own. */
+  id: string
   mark: QuickAskMark
   text: string
   files: readonly File[]
@@ -26,6 +28,8 @@ export type Failed = {
   /** They were to go at once, not with the decision. */
   now?: boolean
   canvas?: CanvasRequest
+  /** The place the person was writing at when it failed: that field is not taken from them. */
+  after?: string
 }
 
 const kb = (n: number) =>

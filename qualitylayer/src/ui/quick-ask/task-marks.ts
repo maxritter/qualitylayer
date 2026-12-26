@@ -10,6 +10,7 @@ import { taskPassageContext } from "../agent-window/conversation/context-draft.t
 import type { ArtifactPageMark } from "../artifact/ArtifactPage.tsx"
 import type { ReaderMark } from "../reader/DocReader.tsx"
 import type { CodeMark } from "../review-workspace/ReviewWorkspace.tsx"
+import { anchorOf } from "../steps/stop/page-comments.ts"
 import { placeName, placesContext, selectionFields } from "./artifact-selection.ts"
 import { clip, type QuickAskMark, sourceRevision } from "./store.ts"
 
@@ -104,6 +105,7 @@ export function artifactMark(
     ...(mark.mark === "spot" && mark.point ? { pin: mark.point } : {}),
     ...(isBox ? { region: true } : {}),
     ...selectionFields(mark),
+    anchor: anchorOf(mark),
     ...(mark.canvas ? { canvas: mark.canvas } : {}),
     context: async (): Promise<ContextualRequest> => ({
       target,

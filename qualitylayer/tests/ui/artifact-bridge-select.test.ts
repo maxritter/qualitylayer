@@ -305,3 +305,21 @@ test("a button's words inside a span are its words for the change marks", async 
   }[]
   expect(items.find((item) => item.key === "#pay")).toMatchObject({ text: "Pay €29", leaf: true })
 })
+
+test("a part the App hides names no place: a click outside every part belongs to none", () => {
+  document.body.insertAdjacentHTML(
+    "beforeend",
+    `<p id="loose" data-box="20 700 300 20">Outside every part</p>
+     <section id="ql-proof" data-screen-label="How we prove it" data-box="0 0 0 0"></section>`,
+  )
+  try {
+    document.querySelector("#payment")?.removeAttribute("id")
+    select(true)
+    press(document.querySelector("#loose") as Element)
+    expect(marks()[0]).toMatchObject({ mark: "element" })
+    expect(marks()[0]?.section).toBeUndefined()
+  } finally {
+    document.querySelector("main")?.setAttribute("id", "payment")
+    for (const added of document.querySelectorAll("#loose, #ql-proof")) added.remove()
+  }
+})

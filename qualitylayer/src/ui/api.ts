@@ -475,6 +475,20 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ ...anchor, ...options, remark }),
     }),
+  /** Words on a passage of a task's document, kept on the task: its agent reads them next. */
+  documentComment: (
+    id: string,
+    comment: Pick<Comment, "doc" | "quote" | "remark" | "section" | "before" | "after">,
+    files: readonly File[] = [],
+  ) => {
+    const form = new FormData()
+    form.append("comment", JSON.stringify(comment))
+    for (const file of files) form.append("file", file, file.name)
+    return call<{ thread: unknown }>(`/api/tasks/${enc(id)}/interaction/docs/thread`, {
+      method: "POST",
+      body: form,
+    })
+  },
   /** Say something in the Review: a thread, a reply, resolving it, asking a reviewer again. */
   review: (id: string, action: ReviewAction) =>
     call<{ review: unknown }>(`/api/tasks/${enc(id)}/review`, {

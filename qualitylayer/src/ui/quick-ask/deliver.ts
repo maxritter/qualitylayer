@@ -140,6 +140,23 @@ export async function sendQuickAsk(
   }
 }
 
+/** Words no session took are kept where the agent reads next (`leave`); without such a place they failed. */
+export async function sentOrLeft(
+  sent: QuickAskResult,
+  leave: (() => Promise<unknown>) | undefined,
+): Promise<QuickAskResult> {
+  if (sent.status !== "failed" || leave === undefined) return sent
+  try {
+    await leave()
+    return { status: "queued", where: "conversation" }
+  } catch (cause) {
+    return {
+      status: "failed",
+      reason: cause instanceof Error ? cause.message : "The message did not go. Try again.",
+    }
+  }
+}
+
 /** The session's side: `receive` runs for each quick message to this task while enabled. */
 export function useQuickAskReceiver(
   task: string | undefined,

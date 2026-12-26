@@ -526,6 +526,7 @@
           <div className="pm-main"><h4>Sidebar</h4><p>Tasks under their projects. A folded project keeps the count that waits on you.</p></div>
         </div>
       );
+    if (item.starter) return <div className="pm-doc"><h4>{item.title}</h4><p>Empty so far. Tell the agent what to draw, or choose Edit and type here.</p></div>;
     return (
       <div className="pm-doc">
         <div className="pm-bar" style={{minWidth:0}}><Tile f={f} xs /><b title={item.title} style={{minWidth:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{item.title}</b><span>/</span><span>{page}</span></div>

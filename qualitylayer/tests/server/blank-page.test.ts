@@ -165,7 +165,7 @@ describe.skipIf(chrome === null)("what a page shows", () => {
   })
 })
 
-test.skipIf(chrome === null)("an artifact made with Create blank lost nothing", async () => {
+test.skipIf(chrome === null)("an artifact made with Create blank shows how to begin", async () => {
   const root = await mkdtemp(join(tmpdir(), "ql-blank-"))
   try {
     await Bun.write(join(root, "index.html"), BLANK)
@@ -173,7 +173,7 @@ test.skipIf(chrome === null)("an artifact made with Create blank lost nothing", 
     if (!packed.ok || browser === null) throw new Error("no page")
     const page = await browser.open("about:blank")
     await page.evaluate(`document.write(${JSON.stringify(packed.data.html)}); document.close()`)
-    expect(await paint(page)).toEqual({ shows: false, content: false })
+    expect(await paint(page)).toEqual({ shows: true, content: true })
   } finally {
     await rm(root, { recursive: true, force: true })
   }

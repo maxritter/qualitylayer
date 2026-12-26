@@ -39,6 +39,8 @@ test("a blank lasting artifact with one index.html that reads back", async () =>
   expect(html).toContain('content="The three checkout steps."')
   expect(html).toContain('name="viewport" content="width=device-width, initial-scale=1"')
   expect(html).not.toContain("width=1280")
+  // Its name and how to begin: Edit has text to change from the start.
+  expect(html).toContain("<h1>Checkout &lt;flow&gt;</h1>\n<p>Empty so far. Tell the agent")
 })
 
 test("an existing name, a bad name and a missing title are refused", async () => {

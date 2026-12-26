@@ -1,5 +1,6 @@
 // A new lasting artifact from nothing: New artifact in the Artifacts place. It is kept like any other
-// artifact (`keepArtifact`), from one blank page, so the name, title, link and caps checks are the same.
+// artifact (`keepArtifact`), from one page that holds its name and how to begin, so the name,
+// title, link and caps checks are the same.
 
 import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
@@ -21,6 +22,8 @@ export const BLANK = `<!doctype html>
 </style>
 </head>
 <body>
+<h1>{{TITLE}}</h1>
+<p>Empty so far. Tell the agent what to draw, or choose Edit and type here.</p>
 </body>
 </html>
 `

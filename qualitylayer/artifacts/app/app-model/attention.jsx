@@ -1337,7 +1337,7 @@
       setTried(true);
       if (problem || !project || (!blank && !request.trim()) || busy) return;
       run("“" + title.trim() + "”", () => {
-        const rec = created || { id: project + ":" + slug, project, name: slug, title: title.trim(), purpose: request.trim() || "Not written yet.", pages: ["Page 1"], thumb: "flow", where: "repository", folder: folderIn("repository", slug), alsoIn: [], changing: [], comments: [], archived: null, updatedAt: Date.now(), by: null, history: [{ title: "Created", task: false, when: "just now", subject: "An empty first page", sha: "0c4d2b1" }] };
+        const rec = created || { id: project + ":" + slug, project, name: slug, title: title.trim(), purpose: request.trim() || "Not written yet.", pages: ["Page 1"], thumb: "flow", where: "repository", folder: folderIn("repository", slug), alsoIn: [], changing: [], comments: [], archived: null, updatedAt: Date.now(), by: null, history: [{ title: "Created", task: false, when: "just now", subject: "The first page", sha: "0c4d2b1" }], starter: true };
         const a = window.__qlApp;
         if (!created) { a.set((p) => ({ lib: p.lib.concat([rec]), libView: "active" })); setCreated(rec); }
         if (external && !blank) {

@@ -114,6 +114,26 @@ browserTest(
   },
 )
 
+browserTest("a blank artifact opens with its name, and Edit changes its line at once", async () => {
+  await page.getByRole("button", { name: "New artifact in repo", exact: true }).click()
+  await page.getByTestId("new-artifact").getByLabel("Name").fill("Release plan")
+  await page.getByRole("button", { name: "Create blank" }).click()
+  const frame = page.getByTestId("artifact-page-frame").contentFrame()
+  await webExpect(frame.locator("h1")).toHaveText("Release plan")
+  await webExpect(frame.locator("p")).toHaveText(
+    "Empty so far. Tell the agent what to draw, or choose Edit and type here.",
+  )
+  await page.getByTestId("artifact-edit").click()
+  await webExpect(frame.locator("p")).toHaveAttribute("data-ql-text", "")
+  await frame.locator("p").click()
+  await page.keyboard.press("End")
+  await page.keyboard.type(" Ship on Friday.")
+  await page.keyboard.press("Enter")
+  await webExpect
+    .poll(() => Bun.file(join(folder, ".qualitylayer/artifacts/release-plan/index.html")).text())
+    .toContain("type here. Ship on Friday.</p>")
+})
+
 browserTest(
   "an artifact's name is whole beside its tools, also straight after another one",
   async () => {

@@ -1,5 +1,5 @@
 // The factories the open repository has, with the built-in ones, and which of them is open.
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import {
   type FactoryBrowserApi,
   type FactoryDiscoveryEntry,
@@ -8,59 +8,78 @@ import {
 import { sortBuiltins } from "../factory-helpers.ts"
 import { settle } from "./settle.ts"
 
+/** What a list is read for. The factory counts too: one made a moment ago is not in an older list. */
+type Asked = {
+  api: FactoryBrowserApi
+  projectId: string
+  requestedCheckout: string | undefined
+  /** The factory the route names; without one the repository's default opens. */
+  routedFactoryId: string | undefined
+}
+
+type Listing = {
+  asked: Asked
+  checkoutId: string
+  factories: readonly FactoryDiscoveryEntry[]
+  defaultId: string
+}
+
+async function readList(asked: Asked): Promise<Listing> {
+  const { api, projectId, requestedCheckout } = asked
+  const [own, shipped] = await Promise.all([
+    projectId ? api.list(projectId, requestedCheckout) : Promise.resolve(null),
+    settle(api.list("builtin"), { checkoutId: "", factories: [], defaultFactory: "" }),
+  ])
+  const entries = [...sortBuiltins(shipped.factories), ...(own?.factories ?? [])]
+  return {
+    asked,
+    checkoutId: own?.checkoutId ?? "",
+    factories: [...new Map(entries.map((entry) => [entry.id, entry])).values()],
+    defaultId: own?.defaultFactory || STANDARD_FACTORY_ID,
+  }
+}
+
+const samePlace = (a: Asked, b: Asked): boolean =>
+  a.api === b.api && a.projectId === b.projectId && a.requestedCheckout === b.requestedCheckout
+
 export function useFactoryList({
   api,
   projectId,
   requestedCheckout,
   routedFactoryId,
   onFailed,
-}: {
-  api: FactoryBrowserApi
-  projectId: string
-  requestedCheckout: string | undefined
-  /** The factory the route names; without one the repository's default opens. */
-  routedFactoryId: string | undefined
-  /** Kept the same between renders: another one reads the list again. */
+}: Asked & {
+  /** Kept the same between renders. */
   onFailed: (cause: unknown) => void
 }) {
-  const [checkoutId, setCheckoutId] = useState(requestedCheckout ?? "")
-  const [factories, setFactories] = useState<readonly FactoryDiscoveryEntry[]>([])
-  const [listedDefault, setListedDefault] = useState<string | null>(null)
-  const [listed, setListed] = useState(false)
-  const [notFoundId, setNotFoundId] = useState<string | null>(null)
-  const activeFactoryId = routedFactoryId ?? listedDefault ?? ""
+  const [last, setLast] = useState<Listing | null>(null)
   const reqRef = useRef(0)
-
-  const refresh = useCallback(async () => {
-    const reqId = ++reqRef.current
-    const [own, shipped] = await Promise.all([
-      projectId ? api.list(projectId, requestedCheckout) : Promise.resolve(null),
-      settle(api.list("builtin"), { checkoutId: "", factories: [], defaultFactory: "" }),
-    ])
-    if (reqId !== reqRef.current) return
-    const entries = [...sortBuiltins(shipped.factories), ...(own?.factories ?? [])]
-    setCheckoutId(own?.checkoutId ?? "")
-    setFactories([...new Map(entries.map((entry) => [entry.id, entry])).values()])
-    setListedDefault(own?.defaultFactory || STANDARD_FACTORY_ID)
-    setListed(true)
-  }, [api, projectId, requestedCheckout])
+  const asked = { api, projectId, requestedCheckout, routedFactoryId }
+  const here = last !== null && samePlace(last.asked, asked) ? last : null
+  const activeFactoryId = routedFactoryId ?? here?.defaultId ?? ""
+  const found = here?.factories.some((entry) => entry.id === activeFactoryId) ?? false
 
   useEffect(() => {
-    refresh().catch(onFailed)
-  }, [refresh, onFailed])
+    if (found) return
+    const reqId = ++reqRef.current
+    readList({ api, projectId, requestedCheckout, routedFactoryId }).then(
+      (listing) => {
+        if (reqId === reqRef.current) setLast(listing)
+      },
+      (cause) => {
+        if (reqId === reqRef.current) onFailed(cause)
+      },
+    )
+  }, [found, api, projectId, requestedCheckout, routedFactoryId, onFailed])
 
   // A factory missing from the listing is reported, never silently replaced by another one.
-  useEffect(() => {
-    if (!listed || !activeFactoryId) return
-    setNotFoundId(factories.some((f) => f.id === activeFactoryId) ? null : activeFactoryId)
-  }, [activeFactoryId, factories, listed])
-
+  const missing = here !== null && !found && here.asked.routedFactoryId === routedFactoryId
   return {
-    factories,
-    checkoutId,
+    factories: here?.factories ?? [],
+    checkoutId: here?.checkoutId ?? requestedCheckout ?? "",
     activeFactoryId,
-    notFoundId,
+    notFoundId: missing ? activeFactoryId : null,
     /** The open factory is one of the list: what belongs to it can be read. */
-    ready: listed && activeFactoryId !== "" && !notFoundId,
+    ready: found,
   }
 }

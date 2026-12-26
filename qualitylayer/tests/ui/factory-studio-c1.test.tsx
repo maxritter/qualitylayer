@@ -783,6 +783,46 @@ describe("Factory Studio", () => {
     expect(requested.at(-1)).toBe("team")
   })
 
+  test("a factory just copied is looked up again before it is called missing", async () => {
+    const { api } = fakeFactoryApi()
+    const read = api.list
+    let copied = false
+    api.list = async (projectId, checkout) => {
+      const listed = await read(projectId, checkout)
+      if (projectId === "builtin" || copied) await new Promise((r) => setTimeout(r, 30))
+      return copied || projectId === "builtin"
+        ? listed
+        : { ...listed, factories: listed.factories.filter(({ id }) => id !== "team") }
+    }
+    const page = (projectId: string, factoryId: string) => (
+      <FactoryPage
+        projectId={projectId}
+        initialFactoryId={factoryId}
+        api={api}
+        onNavigate={() => {}}
+      />
+    )
+    const opened = async (name: string) => {
+      await rtl.screen.findByRole("heading", { level: 1, name })
+      await rtl.screen.findByRole("button", { name: "YAML" })
+    }
+    // From the built-in one alone, and from the repository the copy goes into.
+    for (const from of ["", "p1"]) {
+      copied = false
+      const view = rtl.render(page(from, "ql/delivery"))
+      await opened("Delivery")
+      copied = true
+      view.rerender(page("p1", "team"))
+      expect(rtl.screen.getByRole("status").textContent).toBe("Loading factory…")
+      expect(rtl.screen.queryByTestId("factory-not-found")).toBeNull()
+      await opened("Team")
+      view.rerender(page("p1", "gone"))
+      expect(rtl.screen.queryByTestId("factory-not-found")).toBeNull()
+      expect((await rtl.screen.findByTestId("factory-not-found")).textContent).toContain("gone")
+      view.unmount()
+    }
+  })
+
   test("an unsaved YAML draft survives leaving Factories and returns with its Unsaved mark", async () => {
     const { api } = fakeFactoryApi()
     const first = rtl.render(<FactoryPage projectId="p1" initialFactoryId="team" api={api} />)

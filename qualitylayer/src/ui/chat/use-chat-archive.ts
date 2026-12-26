@@ -4,8 +4,10 @@ import type { Api, TaskDetail } from "../api.ts"
 import type { RunWindow } from "../run-context.tsx"
 import { runTaskId } from "../runs-api.ts"
 
+export const liveTaskRun = (runs: readonly RunWindow[], task: string) =>
+  runs.find((run) => runTaskId(run) === task && !["stopped", "failed"].includes(run.status))
 export const hasLiveTaskRun = (runs: readonly RunWindow[], task: string) =>
-  runs.some((run) => runTaskId(run) === task && !["stopped", "failed"].includes(run.status))
+  liveTaskRun(runs, task) !== undefined
 
 /** Shared confirmation state for archiving a workflow task whose managed session is still running. */
 export function useArchiveConfirm(onConfirm: (taskId: string) => Promise<void>) {

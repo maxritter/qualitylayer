@@ -18,7 +18,7 @@ import { type RunWindow, useOptionalRuns } from "../run-context.tsx"
 import { permissionRunFor, startupRunFor } from "../runs-api.ts"
 import { useTurnSnapshot, useTurnTask } from "../turn/projection.ts"
 import { NO_AGENT_WORDS } from "./lines.ts"
-import { nobodyWorks } from "./nobody.ts"
+import { nobodyWorks, startingRun } from "./nobody.ts"
 import { StatusPanel } from "./StatusPanel.tsx"
 
 type ObservedRun = Pick<
@@ -205,7 +205,10 @@ export function AgentChip({
     observedCount,
     hasTurn: turn !== null,
     openNeeds,
-    run: waitingRun ?? observedRun,
+    run:
+      waitingRun ??
+      observedRun ??
+      (startupPrompt === undefined ? startingRun(projected, runs?.runs ?? []) : undefined),
     now,
   })
   const nobody =

@@ -2,7 +2,7 @@
 
 import { writeFile } from "node:fs/promises"
 import { dirname, resolve } from "node:path"
-import { exportName } from "../../core/export/prepare.ts"
+import { documentTitle, exportName } from "../../core/export/prepare.ts"
 import type { ExportInput } from "../../core/export/types.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import type { ShareChoice, ShareTarget } from "../../server/share-page.ts"
@@ -43,6 +43,12 @@ export async function writeExport(ctx: Ctx, input: ExportInput, out: string | tr
   return ok({ path: path.data, format: input.format, ...(warning ? { warning } : {}) })
 }
 
+/** A Plan and a result of one task are two files, named as the App and the other formats name them. */
+function titleOf(target: ShareTarget, title: string): string {
+  if (!("stop" in target) || target.stop.kind === "stage") return title
+  return documentTitle(title, target.stop.kind === "plan" ? "plan" : "verify")
+}
+
 /**
  * The whole page as HTML, with the data that lets QualityLayer open it again: the file Share gives.
  * That data is not seen in a browser, so the reply names what it holds and a key in it.
@@ -59,7 +65,7 @@ export async function writeHtmlExport(
   if (!made.ok) return made
   const { html, title, pages, source } = made.data
   const warning = [state.data.warning, made.data.warning].filter(Boolean).join(" ")
-  const name = exportName(title)
+  const name = exportName(titleOf(target, title))
   const path = await outputPath(ctx, { format: "html", pages: [], name }, out)
   if (!path.ok) return path
   await ctx.fs.mkdir(dirname(path.data))

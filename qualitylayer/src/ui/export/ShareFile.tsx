@@ -231,13 +231,17 @@ export function ShareFile({
   const [chosenScope, setScope] = useState<ExportScope>("all")
   // A single page has no "all": it exports the view as shown, with its section and state.
   const scope: ExportScope = pages > 1 ? chosenScope : "current"
-  const opensAgain =
-    whole !== undefined && format === "html" && (scope === "all" || pages <= 1) ? whole : undefined
+  const named = exportFilename(title, format, scope, pages)
+  // It is saved under the name the card shows, whichever way it is made.
+  const opensAgain: WholePage | undefined =
+    whole !== undefined && format === "html" && (scope === "all" || pages <= 1)
+      ? async (signal) => ({ ...(await whole(signal)), name: named })
+      : undefined
   const runner = useExportRunner({ write, prepare, format, scope, whole: opensAgain }, open)
   const choices: ExportFormat[] =
     kind === "artifact" ? ["html", "pdf", "png", "markdown"] : ["html", "pdf", "markdown"]
   const selected = formats[format]
-  const filename = runner.done || exportFilename(title, format, scope, pages)
+  const filename = runner.done || named
   return (
     <>
       <FormatOptions

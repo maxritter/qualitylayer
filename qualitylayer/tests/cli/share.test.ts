@@ -4,7 +4,7 @@
 import { afterAll, afterEach, beforeEach, expect, test } from "bun:test"
 import { existsSync } from "node:fs"
 import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises"
-import { join } from "node:path"
+import { basename, join } from "node:path"
 import { artifactCmd } from "../../src/cli/commands/artifact.ts"
 import { openSharedCmd } from "../../src/cli/commands/open-shared.ts"
 import { planCmd } from "../../src/cli/commands/plan.ts"
@@ -337,6 +337,20 @@ test("the exported HTML file opens like the link", async () => {
   const plain = join(anna.root, "plain.html")
   await writeFile(plain, page("Any page"))
   expect(await openAs(ben.ctx, [plain])).toMatchObject({ kind: "page", artifact: "tide-table-2" })
+}, 60_000)
+
+test("a Plan and a result of one task are two files in the same folder", async () => {
+  const anna = await person(ship)
+  const { task } = await planned(anna)
+  await draw(task, "plan", page("A dial"))
+  await draw(task, "verify", page("It ticks", "<section data-ql-proof></section>"))
+  const ctx = inTask(anna, task.slug)
+  const names: string[] = []
+  for (const command of [planCmd, verifyOrExportCmd]) {
+    const { path } = unwrap(await command(ctx, ["export", "--format", "html"])) as { path: string }
+    names.push(basename(path))
+  }
+  expect(names).toEqual(["add-a-version-flag-plan.html", "add-a-version-flag-review.html"])
 }, 60_000)
 
 const filesUnder = async (dir: string) =>

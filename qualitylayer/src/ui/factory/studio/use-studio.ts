@@ -133,7 +133,8 @@ export function useStudio(props: StudioProps) {
     ...drawnFactory(detail, session),
     api,
     error: error ?? session.problem,
-    loading,
+    // Nothing of it is read yet, and nothing went wrong either.
+    loading: loading || (!spec && !error && !open.notFoundId),
     detail,
     runs: shownRuns(runs, props.standings),
     view,

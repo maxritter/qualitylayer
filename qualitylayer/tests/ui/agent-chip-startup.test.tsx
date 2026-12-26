@@ -82,6 +82,21 @@ test("the chip says waiting for you, in amber, while the agent asks to trust the
   )
 })
 
+test("an App session that starts on a task nobody had is named, not called The agent", async () => {
+  const waits = detail({
+    stage: "plan",
+    action: null,
+    openItems: 0,
+    session: null,
+    live: undefined,
+  })
+  const view = chip([run({ agent: "codex", task: waits.id, status: "starting" })], waits)
+  const button = await view.findByTestId("interaction-agent-chip")
+  await rtl.waitFor(() =>
+    expect(button.getAttribute("aria-label")).toBe("Agent status · Codex · Starting"),
+  )
+})
+
 test("an observed permission wait overrides a working signal for that same native session", () => {
   const observed = run({
     terminalPrompt: "permission",

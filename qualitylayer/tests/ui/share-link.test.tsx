@@ -269,6 +269,18 @@ test("the whole page as HTML is the file that opens again; a part or a PDF is to
   expect(file).toHaveBeenCalledTimes(1)
 })
 
+test("the file is saved under the name the card shows", async () => {
+  file.mockResolvedValue({ name: "add-a-flag.html", type: "text/html", base64: btoa("<p>x</p>") })
+  const view = await card({ title: "Add a flag · Plan", kind: "plan", write: undefined })
+  await view.findByTestId("share-holds")
+  rtl.fireEvent.click(view.getByRole("radio", { name: "File" }))
+  await view.findByTitle("add-a-flag-plan.html")
+  rtl.fireEvent.click(view.getByRole("button", { name: "Export HTML" }))
+  await view.findByText("Download started")
+  expect(saved.mock.contexts.at(-1)).toMatchObject({ download: "add-a-flag-plan.html" })
+  expect(view.getByTitle("add-a-flag-plan.html")).toBeTruthy()
+})
+
 test("while a newer version waits, the link says it takes that one", async () => {
   const view = await card({ held: true, partial: true })
   expect((await view.findByTestId("share-held")).textContent).toContain(

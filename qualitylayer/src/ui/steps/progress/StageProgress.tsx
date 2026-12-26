@@ -5,7 +5,9 @@
 import type { ReactElement } from "react"
 import type { Api, TaskDetail } from "../../api.ts"
 import { useNow } from "../../hooks.ts"
+import { useOptionalRuns } from "../../run-context.tsx"
 import { AgentTurn } from "../../shell/AgentTurn.tsx"
+import { startingRun } from "../../shell/nobody.ts"
 import type { StepLive } from "../../step-page/live.ts"
 import { useSteadyStep } from "../../step-page/steady.ts"
 import { useStepsNow } from "../context.ts"
@@ -79,6 +81,7 @@ export function StageProgress({
 }: StageProgressProps): ReactElement {
   const now = useNow(agentsOn(task, view, Date.now()).active, 30_000)
   const { title, items } = useSteadyItems(task, view, now)
+  const starting = startingRun(task, useOptionalRuns()?.runs ?? []) !== undefined
   const at = factoryPlace(view)
   const current = isCurrent(task, view)
   const receipt = task.verifyActivity
@@ -89,7 +92,7 @@ export function StageProgress({
   return (
     <StageFrame
       {...frame}
-      meta={progressMeta(task, view, now)}
+      meta={progressMeta(task, view, now, starting)}
       banner={
         <>
           {frame.banner}

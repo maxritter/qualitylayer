@@ -527,6 +527,37 @@ describe("Verify", () => {
     expect(row(items(over), "Independent review").state).toBe("done")
   })
 
+  test("what the line above counts as not run is in the list it opens, each once", () => {
+    const facts = {
+      notRun: [
+        { name: "Secrets", why: "not installed" },
+        { name: "Code health", why: "Qlty is not installed" },
+        { name: "Second opinion", why: "no other coding agent is installed" },
+      ],
+    }
+    const at = { ...VERIFY, stop: { proof: [], facts } as never }
+    const lanes: LaneRow[] = [
+      {
+        id: "scans",
+        who: "QualityLayer",
+        state: "done",
+        result: "1 scan not run: not installed",
+        notRun: "1 scan not run: not installed",
+      },
+    ]
+    const listed = items(checking({ verifyLanes: lanes, verifyMode: "yours" }), at)
+    expect(listed.filter(({ state }) => state === "not-run").map(({ title }) => title)).toEqual([
+      "Security scans",
+      "Code health",
+      "Second opinion",
+    ])
+    expect(row(listed, "Code health").gist).toContain("qualitylayer quality setup")
+    // Its own lane says it already: no second row.
+    const second: LaneRow = { id: "second", who: "Codex", state: "fail", result: "failed" }
+    const both = items(checking({ verifyLanes: [...lanes, second], verifyMode: "yours" }), at)
+    expect(both.filter(({ title }) => title === "Second opinion")).toHaveLength(1)
+  })
+
   test("the reviewer's row opens to the points it rules on", () => {
     const proof = [
       { point: 1, title: "It counts once", state: "proven" },
@@ -726,6 +757,13 @@ describe("the line under the title", () => {
     expect(progressMeta(working("now", { events }), BUILD, NOW)).toMatch(
       /^Building since (\d+ \w+, )?\d\d:\d\d · you are not needed$/,
     )
+  })
+
+  test("an App session on its way is an agent that starts, not nobody", () => {
+    const events = [{ ts: NOW - MIN, from: "plan", to: "implement" }]
+    const task = working("now", { events, session: null, live: undefined, helpers: [] })
+    expect(progressMeta(task, BUILD, NOW)).toStartWith("Nobody works on it now")
+    expect(progressMeta(task, BUILD, NOW, true)).toBe("The agent is starting")
   })
 
   test("a question that waits is never beside the words that nobody is needed", () => {

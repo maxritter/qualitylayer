@@ -52,15 +52,25 @@ function roundOf(task: TaskDetail, place: StagePlace): string | undefined {
   return round > 1 ? `round ${round}` : undefined
 }
 
-export function progressMeta(task: TaskDetail, place: StagePlace, now: number): string {
+/** A stage that is over, or one that is still ahead. */
+function pastMeta(over: string, { started, ended }: Span, round: string | undefined): string {
+  if (started === null) return "Not started yet"
+  const span = ended === null ? "" : spanWords(ended - started)
+  return metaLine(span === "" ? over : `${over} in ${span}`, round, undefined)
+}
+
+/** `starting`: an App session is on its way to the task, and its agent has not given a sign yet. */
+export function progressMeta(
+  task: TaskDetail,
+  place: StagePlace,
+  now: number,
+  starting = false,
+): string {
   const [verb, over] = WORK[place.surface]
-  const { started, ended } = spanOf(task, place)
+  const span = spanOf(task, place)
+  const { started } = span
   const round = roundOf(task, place)
-  if (!isCurrent(task, place)) {
-    if (started === null) return "Not started yet"
-    const span = ended === null ? "" : spanWords(ended - started)
-    return metaLine(span === "" ? over : `${over} in ${span}`, round, undefined)
-  }
+  if (!isCurrent(task, place)) return pastMeta(over, span, round)
   const since = started === null ? undefined : `since ${clockWords(started, now)}`
   const { state, openItems } = shellStatus(task, now)
   if (agentsOn(task, place, now).active) {
@@ -75,6 +85,7 @@ export function progressMeta(task: TaskDetail, place: StagePlace, now: number): 
   }
   const stands =
     state === "stopped" ? STOPPED_LABEL : state === "waits-for-you" ? "Waits for you" : undefined
+  if (starting && stands === undefined) return metaLine("The agent is starting", round, undefined)
   return metaLine(
     stands ?? "Nobody works on it now",
     started === null ? undefined : `started ${clockWords(started, now)}`,

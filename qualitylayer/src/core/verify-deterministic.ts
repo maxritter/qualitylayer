@@ -1,5 +1,5 @@
 // Deterministic 0-token verification: inspects git diff <base>...HEAD + staged/unstaged working
-// tree + untracked files, then runs approved repo checks, diff-scoped security scanners
+// tree + untracked files, without uncommitted files that are not the task's, then runs approved repo checks, diff-scoped security scanners
 // (Betterleaks, OSV-Scanner, zizmor, OpenGrep), diff-scoped Qlty, and optional tla-ts / Sonar.
 
 import { existsSync } from "node:fs"
@@ -17,6 +17,7 @@ import {
   sonarEnabled,
   taskParameters,
 } from "./factory/task-settings.ts"
+import { type TaskChange, taskChange } from "./git/task-change.ts"
 import {
   defaultVerifyBase,
   type WorkingTreeDiffSummary,
@@ -59,7 +60,8 @@ export type DeterministicVerifyReport = {
   elapsedMs: number
   repoRoot: string
   task: string | null
-  diff: WorkingTreeDiffSummary
+  /** The task's change; with no task, everything changed in the checkout. */
+  diff: WorkingTreeDiffSummary & Partial<Pick<TaskChange, "others" | "unclear">>
   checks: DeterministicCheckItem[]
   security: ScanResult[]
   qlty: CodeHealthLane
@@ -167,7 +169,9 @@ export async function runDeterministicVerify(
   const repoRoot = repo.ok ? repo.data.root : ctx.env.cwd()
   const task = repo.ok ? await resolveTask(ctx, repo.data).catch(() => null) : null
   const base = options.base ?? (await defaultVerifyBase(ctx, repoRoot, task))
-  const diff = await workingTreeDiffSummary(ctx, repoRoot, base)
+  const diff = task
+    ? await taskChange(ctx, task, base, repoRoot)
+    : await workingTreeDiffSummary(ctx, repoRoot, base)
   const params = await taskParameters(ctx, task).catch(() => ({}))
   const settings = await readConfig(ctx).catch(() => null)
   const config = settings && applyTaskParameters(settings, params)

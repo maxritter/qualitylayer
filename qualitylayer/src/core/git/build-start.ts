@@ -7,7 +7,7 @@ import type { Ctx } from "../../ctx.ts"
 import { byCode } from "../code-order.ts"
 import { allTasks, type Outline } from "../docs/outline.ts"
 import type { Task } from "../task/store.ts"
-import { covers, stagedPaths, startBlobs, workState } from "./worktree-status.ts"
+import { covers, stagedPaths, startBlobs, workFileState, workState } from "./worktree-status.ts"
 
 export {
   COMMIT_ALIAS_HINT,
@@ -72,6 +72,18 @@ export async function readBuildStart(
     return JSON.parse(await ctx.fs.readFile(startPath(task))) as BuildStart
   } catch {
     return null
+  }
+}
+
+/** Tells the files that were changed when the build started and that nobody touched since. */
+export async function untouchedSinceBuildStart(
+  ctx: Ctx,
+  task: Pick<Task, "runtimeDir" | "repoRoot">,
+): Promise<(path: string) => Promise<boolean>> {
+  const start = await readBuildStart(ctx, task)
+  return async (path) => {
+    const then = start?.state[path]
+    return then !== undefined && (await workFileState(task.repoRoot, path)) === then
   }
 }
 

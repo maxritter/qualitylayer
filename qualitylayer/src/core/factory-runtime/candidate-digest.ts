@@ -6,7 +6,7 @@ import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import type { CandidateProofDigest } from "../../factory-contracts.ts"
 import { fileRevision, submodulesIn } from "../git/entry-revision.ts"
-import { verifyPaths } from "../git/verify-range.ts"
+import { verifyPaths } from "../git/verify-paths.ts"
 
 const TOOL_CONFIG_FILES = [
   "package.json",

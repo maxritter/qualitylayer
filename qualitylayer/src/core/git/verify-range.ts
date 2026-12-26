@@ -3,6 +3,7 @@ import { shellQuote } from "../shell.ts"
 import { readmeFrontmatter, type Task } from "../task/store.ts"
 import { buildBase, effectiveBase } from "./base.ts"
 import { commitId } from "./review-worktrees.ts"
+import { verifyPaths } from "./verify-paths.ts"
 
 export type VerifyRange = { base: string; head: string; commits: string[] }
 export type WorkingTreeDiffSummary = {
@@ -13,7 +14,6 @@ export type WorkingTreeDiffSummary = {
   untracked: string[]
   allFiles: string[]
 }
-export const verifyPaths = [".", ":(exclude)docs/plans/**"]
 
 export async function defaultVerifyBase(
   ctx: Ctx,
@@ -141,10 +141,4 @@ export async function workingTreeDiffSummary(
     a.localeCompare(b),
   )
   return { base: base ?? null, head, committed, working, untracked, allFiles }
-}
-
-/** Changed paths for Verify and Review: committed <base>...HEAD plus working-tree edits and untracked files. */
-export async function verifyChangedPaths(ctx: Ctx, task: Task, range: VerifyRange) {
-  const summary = await workingTreeDiffSummary(ctx, task.repoRoot, range.base)
-  return summary.allFiles
 }

@@ -3,6 +3,7 @@
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { REVIEWS_DIR } from "../docs/names.ts"
+import { taskChange } from "../git/task-change.ts"
 import { type TaskCommitDiff, taskCommitDiff, taskDiffArgs } from "../git/task-diff.ts"
 import {
   type VerifyRange,
@@ -103,10 +104,11 @@ async function buildPatch(
 /** A path may have both a committed patch and a local delta. Count it once, but keep both. */
 async function verifyPatch(
   ctx: Ctx,
-  repo: string,
+  task: Task,
   range: string,
   options: { recoveryHead?: string; owned: TaskCommitDiff | null },
 ): Promise<Patch | null> {
+  const repo = task.repoRoot
   const { recoveryHead, owned } = options
   const paths = owned?.files ?? (await verifyTrackedPaths(ctx, repo, range))
   if (!paths) return null
@@ -116,7 +118,11 @@ async function verifyPatch(
   const working = await verifyTrackedPaths(ctx, repo, "HEAD")
   const untracked = await verifyUntrackedPaths(ctx, repo)
   if (!working || !untracked) return null
-  const local = await diffOf(ctx, repo, "HEAD", { tracked: working, untracked })
+  const others = new Set((await taskChange(ctx, task, range.split("...")[0] ?? null)).others)
+  const local = await diffOf(ctx, repo, "HEAD", {
+    tracked: working.filter((path) => !others.has(path)),
+    untracked: untracked.filter((path) => !others.has(path)),
+  })
   if (!local) return null
   return {
     paths: [...new Set([...committed.paths, ...local.paths])],
@@ -137,7 +143,7 @@ export async function changeSection(
   const revision = candidate ? `${candidate.base}...${candidate.head}` : range
   const patch = scope
     ? await buildPatch(ctx, task.repoRoot, range, scope.files)
-    : await verifyPatch(ctx, task.repoRoot, revision, { recoveryHead, owned })
+    : await verifyPatch(ctx, task, revision, { recoveryHead, owned })
   if (!patch) {
     const command = scope
       ? `git diff ${range} -- ${scope.files.map(shellQuote).join(" ")}`

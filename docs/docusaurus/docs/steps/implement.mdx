@@ -75,7 +75,7 @@ What the agent decided on its own stays in the agents' file. What changes your a
 
 ## When the build is done {#when-done}
 
-The session decides when the build is ready for Verify. QualityLayer never commits on its own: Verify reads your commits, your working tree and untracked files together. A push needs your approval. Unfinished steps and anything still missing stay open in Verify.
+The session decides when the build is ready for Verify. QualityLayer never commits on its own: Verify reads your commits and the task's uncommitted and untracked files together. A push needs your approval. Unfinished steps and anything still missing stay open in Verify.
 
 <NextSteps items={[
   { title: "Verify", href: "/docs/steps/verify", text: "Checks and a review by another agent, then yours." },

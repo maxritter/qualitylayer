@@ -2,7 +2,7 @@
 
 Implement, Verify, standalone reviews and follow-up fixes leave changes in the working tree. A request to fix a problem gives no permission to commit. The person decides when to commit. Agent instructions preserve staged work regardless of size, origin or overlap with a task. They never prescribe a commit to record a baseline, prove a fix, answer review feedback or resolve a refusal.
 
-Verify checks the existing branch difference, staged and unstaged edits and untracked files.
+Verify checks the existing branch difference and the task's staged, unstaged and untracked files. An uncommitted file is left out only when it is surely not the task's: last written before the task began and as the build found it, or exactly as another task's session left it. A file a card names or a session of the task edited always counts, and so does one no record explains; the reply says how many it left out (`diff.others`) and how many it could not place (`diff.unclear`).
 
 ## Rewritten build history
 

@@ -25,7 +25,7 @@ Your checks run first. Then an agent that did not write the code checks every re
 
 ## The checks {#lanes}
 
-`qualitylayer verify` runs the factory's check `suite:` (project checks, code health, and security scans) on everything the task changed: commits, working tree and untracked files. It uses no model tokens.
+`qualitylayer verify` runs the factory's check `suite:` (project checks, code health, and security scans) on everything the task changed: commits, working tree and untracked files. Files that lay there uncommitted before the task, or that another task wrote, get one line and are not checked. It uses no model tokens.
 
 <CardGroup cols={2}>
   <Card title="Project checks" icon="square-terminal">The test, lint, type and build commands the Plan named. Product decisions are checked against the approved revision. Open the row to see each command.</Card>

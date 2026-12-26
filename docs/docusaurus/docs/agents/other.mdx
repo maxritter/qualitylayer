@@ -44,7 +44,7 @@ On **Start the build**, choose **In my own agent**, then ask your agent in the p
 
 The prompt has the agent run `qualitylayer next`, take the move it names and read the files it lists, until the task is done. At your Plan approval and final review it waits with `qualitylayer gate wait`; `--json` gives machine-readable replies.
 
-Nothing is committed unless you ask. `qualitylayer verify` checks `git diff <base>...HEAD`, your working tree and untracked files in your checkout.
+Nothing is committed unless you ask. `qualitylayer verify` checks `git diff <base>...HEAD` and the task's uncommitted and untracked files in your checkout.
 
 </details>
 

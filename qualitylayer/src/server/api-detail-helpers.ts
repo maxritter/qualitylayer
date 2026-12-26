@@ -13,7 +13,7 @@ import { planChanges } from "../core/gate/plan-diff.ts"
 import { buildBase } from "../core/git/base.ts"
 import { changedPaths } from "../core/git/changes.ts"
 import { currentBranch } from "../core/git/repo.ts"
-import { verifyChangedPaths } from "../core/git/verify-range.ts"
+import { taskChange } from "../core/git/task-change.ts"
 import { outsideLead } from "../core/handoff/outside.ts"
 import { agentEntry, implementPrompt } from "../core/handoff/prompt.ts"
 import { profileOf } from "../core/profile/name.ts"
@@ -279,7 +279,7 @@ export async function readDetailCollections(input: {
         async (rev) =>
           rev && {
             head: rev.range.head,
-            files: (await verifyChangedPaths(ctx, rev.task, rev.range)).length,
+            files: (await taskChange(ctx, rev.task, rev.range.base)).allFiles.length,
           },
       )
       .catch(() => null),

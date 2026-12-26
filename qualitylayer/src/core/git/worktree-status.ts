@@ -57,12 +57,13 @@ export function covers(entry: string, path: string): boolean {
   return path === name || path.startsWith(name.endsWith("/") ? name : `${name}/`)
 }
 
+/** What a path holds, to tell later whether anyone touched it: its content and whether it may run. */
 export async function workFileState(root: string, path: string): Promise<string> {
   const info = await lstat(join(root, path)).catch(() => null)
   return info === null
     ? "gone"
     : info.isFile() && info.size <= HASH_LIMIT
-      ? String(Bun.hash(await readFile(join(root, path))))
+      ? `${Bun.hash(await readFile(join(root, path)))}${info.mode & 0o100 ? ":runs" : ""}`
       : `${info.size}:${info.mtimeMs}`
 }
 

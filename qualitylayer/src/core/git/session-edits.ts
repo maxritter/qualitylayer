@@ -2,6 +2,7 @@
 
 export { noteCommitStart, settleCommits } from "./session-edits/commit-window.ts"
 export {
+  exactForeignEdits,
   foreignEdits,
   foreignLooseEdits,
   matchingForeignEdits,

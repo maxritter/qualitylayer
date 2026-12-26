@@ -4,6 +4,7 @@
 
 import { scansNotRun } from "../../core/code-quality/scanners/not-run.ts"
 import { runVerifySuite, type VerifySuite } from "../../core/factory-runtime/verify-stage.ts"
+import { changeWords } from "../../core/git/task-change.ts"
 import type { VerifyVerb } from "../../core/next/verify.ts"
 import { type NextPayload, verifyVerbCmd } from "../../core/next.ts"
 import { resolveRepo } from "../../core/paths.ts"
@@ -41,6 +42,7 @@ function withLaneNotes<T extends DeterministicVerifyReport & { note?: string }>(
   const scans = scansNotRun(reply.security)
   const missing = [gap, scans].some((words) => words?.includes("not installed"))
   const words = [
+    changeWords(reply.diff),
     reply.qlty.introduced.length > 0 &&
       "This change added or worsened the Qlty findings in `qlty.introduced`. Fix them and run verify again; acknowledge one only when Qlty misreads the code (`qualitylayer quality acknowledge <id> --false-positive`).",
     reply.note,
@@ -53,14 +55,19 @@ function withLaneNotes<T extends DeterministicVerifyReport & { note?: string }>(
   return words.length > 0 ? { ...reply, note: words.join(" ") } : reply
 }
 
+const OTHERS_LISTED = 20
+
 /** What the commands printed, as quoted data; which one failed and how stays in its own fields. */
 function withQuotedOutput<T extends DeterministicVerifyReport>(reply: T): T {
   const quoted = <R extends { output: string }>(row: R): R => ({
     ...row,
     output: quotedBlock(row.output),
   })
+  const { others } = reply.diff
   return {
     ...reply,
+    // The note says how many there are; a folder full of them would bury the result.
+    ...(others ? { diff: { ...reply.diff, others: others.slice(0, OTHERS_LISTED) } } : {}),
     checks: reply.checks.map(quoted),
     formal: { ...reply.formal, models: reply.formal.models.map(quoted) },
   }

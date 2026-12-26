@@ -5,12 +5,10 @@
 // Everything that pushes, lands or shows an approved change asks here. Git and the disk only.
 
 import type { Ctx } from "../../ctx.ts"
-import { plannedPaths, within } from "../gate/build-paths.ts"
+import { within } from "../gate/build-paths.ts"
 import { effectiveBase } from "../git/base.ts"
-import { readBuildStart } from "../git/build-start.ts"
-import { revisionPaths } from "../git/revision-paths.ts"
-import { ownEdits } from "../git/session-edits.ts"
-import { workFileState } from "../git/worktree-status.ts"
+import { untouchedSinceBuildStart } from "../git/build-start.ts"
+import { ownPaths } from "../git/task-change.ts"
 import { readmeFrontmatter, type Task } from "../task/store.ts"
 import { dirtyPaths, gitRows, literal, SOURCE } from "./change-paths.ts"
 import { type Content, type Contents, contentsNow, missingIn } from "./file-contents.ts"
@@ -24,31 +22,10 @@ export type ApprovedChange = {
 
 const COMMIT_SCAN = 100
 
-/** The files this task's Plan names in this checkout, and the ones its sessions edited. */
-async function ownPaths(ctx: Ctx, task: Task) {
-  const planned = revisionPaths(
-    task.repoRoot,
-    (await plannedPaths(ctx, task).catch(() => null)) ?? [],
-  )
-  const edited = await ownEdits(ctx, { id: task.repoId, root: task.repoRoot }, task.slug).catch(
-    () => [] as string[],
-  )
-  return { planned, edited }
-}
-
 /** The task's own files in this checkout, as far as its Plan and its sessions name them. */
 export async function ownFiles(ctx: Ctx, task: Task): Promise<string[]> {
   const { planned, edited } = await ownPaths(ctx, task)
   return [...new Set([...planned.local, ...edited])]
-}
-
-/** Whether the build found the file changed already and nobody touched it since. */
-async function fromBefore(ctx: Ctx, task: Task): Promise<(path: string) => Promise<boolean>> {
-  const start = await readBuildStart(ctx, task)
-  return async (path) => {
-    const then = start?.state[path]
-    return then !== undefined && (await workFileState(task.repoRoot, path)) === then
-  }
 }
 
 /**
@@ -58,7 +35,7 @@ async function fromBefore(ctx: Ctx, task: Task): Promise<(path: string) => Promi
  * every file changed since the build began counts.
  */
 export async function openFiles(ctx: Ctx, task: Task, committed: boolean): Promise<string[]> {
-  const before = await fromBefore(ctx, task)
+  const before = await untouchedSinceBuildStart(ctx, task)
   const dirty: string[] = []
   for (const path of await dirtyPaths(ctx, task.repoRoot))
     if (!(await before(path))) dirty.push(path)

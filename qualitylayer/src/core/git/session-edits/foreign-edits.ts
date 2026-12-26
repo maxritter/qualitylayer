@@ -18,6 +18,26 @@ export async function matchingForeignEdits(
   return new ForeignMatcher(ctx, repo, task, lasting).match(paths)
 }
 
+/**
+ * `matchingForeignEdits` for any number of paths, a bounded group at a time (it reads at most 32
+ * files and four megabytes a call): a shared checkout holds more changed files than that.
+ */
+export async function exactForeignEdits(
+  ctx: Ctx,
+  repo: { id: string; root: string },
+  task: string,
+  paths: string[],
+  lasting = false,
+): Promise<Record<string, ForeignWitness>> {
+  const exact: Record<string, ForeignWitness> = Object.create(null)
+  for (let from = 0; from < Math.min(paths.length, 512); from += 32)
+    Object.assign(
+      exact,
+      await matchingForeignEdits(ctx, repo, task, paths.slice(from, from + 32), lasting),
+    )
+  return exact
+}
+
 async function lastCommitTime(
   ctx: Ctx,
   root: string,
@@ -142,21 +162,7 @@ export async function foreignLooseEdits(
   const claimed = await foreignEdits(ctx, repo, task, paths, standing.lasting === true)
   const candidates = paths.filter((path) => claimed[path] !== undefined)
   if (candidates.length === 0) return []
-  // The bytes are matched a bounded group at a time (`matchingForeignEdits` reads at most 32 files
-  // and four megabytes a call). A shared checkout holds more changed files than that: asked for
-  // all at once, none was matched, and no file counted as another task's.
-  const exact: Record<string, { task: string; digest: string }> = Object.create(null)
-  for (let from = 0; from < Math.min(candidates.length, 512); from += 32)
-    Object.assign(
-      exact,
-      await matchingForeignEdits(
-        ctx,
-        repo,
-        task,
-        candidates.slice(from, from + 32),
-        standing.lasting === true,
-      ),
-    )
+  const exact = await exactForeignEdits(ctx, repo, task, candidates, standing.lasting === true)
   let names: string[] = []
   try {
     names = await ctx.fs.readdir(editsDir(ctx, repo.id))

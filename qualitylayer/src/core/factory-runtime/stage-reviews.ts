@@ -13,7 +13,8 @@ import type {
   StageAttemptRecord,
 } from "../../factory-contracts.ts"
 import { chosenParameters } from "../factory/task-settings.ts"
-import { defaultVerifyBase, workingTreeDiffSummary } from "../git/verify-range.ts"
+import { taskChange } from "../git/task-change.ts"
+import { defaultVerifyBase } from "../git/verify-range.ts"
 import { independentReviewDue, type ReviewMode } from "../review-modes.ts"
 import { advance } from "../task/machine.ts"
 import type { Task } from "../task/store.ts"
@@ -26,7 +27,7 @@ export type StageChange = { base: string; files: readonly string[] }
 
 export async function stageChange(ctx: Ctx, task: Task): Promise<StageChange> {
   const base = (await defaultVerifyBase(ctx, task.repoRoot, task)) ?? "HEAD"
-  return { base, files: (await workingTreeDiffSummary(ctx, task.repoRoot, base)).allFiles }
+  return { base, files: (await taskChange(ctx, task, base)).allFiles }
 }
 
 export const reviewLabel = (review: FactoryReviewDef): string => review.label ?? review.id

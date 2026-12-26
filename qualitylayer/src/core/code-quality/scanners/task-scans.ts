@@ -7,8 +7,8 @@ import type { Ctx } from "../../../ctx.ts"
 import { securityScansModeOf } from "../../config.ts"
 import { scanKindsOf, securityScansWith, taskParameters } from "../../factory/task-settings.ts"
 import { buildBase } from "../../git/base.ts"
+import { taskChange } from "../../git/task-change.ts"
 import { taskCommitDiff } from "../../git/task-diff.ts"
-import { workingTreeDiffSummary } from "../../git/verify-range.ts"
 import { type WorkflowProjection, workflowChanges } from "../../git/workflow-changes.ts"
 import type { Task } from "../../task/store.ts"
 import { type ScanResult, scanChanges } from "./scan.ts"
@@ -51,7 +51,7 @@ export async function scanPathsForTask(ctx: Ctx, task: Task): Promise<string[]> 
     changedByBuild(ctx, task).catch(() => ({ paths: [] as string[] })),
     buildBase(ctx, task).catch(() => null),
   ])
-  const diff = await workingTreeDiffSummary(ctx, task.repoRoot, base)
+  const diff = await taskChange(ctx, task, base)
   const own = relative(task.repoRoot, task.dir).replaceAll("\\", "/")
   return [...new Set([...changed.paths, ...diff.allFiles])]
     .filter((path) => path !== "" && (own === "" || !path.startsWith(`${own}/`)))

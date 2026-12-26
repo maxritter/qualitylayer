@@ -20,7 +20,7 @@ When your agent ends a turn, the files it edited are compared with the code befo
 
 ## Security scans {#security-scans}
 
-In [Verify](../steps/verify.mdx#lanes), `qualitylayer verify` runs your project checks and Qlty code health, then the security scans below. They read the whole change: `git diff <base>...HEAD`, your uncommitted edits and untracked files. Verify fails while the change adds a Qlty finding or makes one worse, and your agent fixes it like any failed check. Where Qlty cannot run, Verify goes on and says code health was **not checked**. The security scans cost no model tokens, and run on **Auto** (default) or **Always** in [Settings](settings.mdx#security-scans), or when you pass `--security`.
+In [Verify](../steps/verify.mdx#lanes), `qualitylayer verify` runs your project checks and Qlty code health, then the security scans below. They read the task's change: `git diff <base>...HEAD` and its uncommitted and untracked files, not other work lying in the same folder. Verify fails while the change adds a Qlty finding or makes one worse, and your agent fixes it like any failed check. Where Qlty cannot run, Verify goes on and says code health was **not checked**. The security scans cost no model tokens, and run on **Auto** (default) or **Always** in [Settings](settings.mdx#security-scans), or when you pass `--security`.
 
 | Scan | Reads | Tool |
 | --- | --- | --- |

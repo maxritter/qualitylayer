@@ -25,25 +25,36 @@ function knownAttachment(file: { name: string; type: string }) {
   )
 }
 
+type PickedFile = { name: string; size: number; type: string }
+type PickOptions = { allowAnyType?: boolean; plan?: boolean }
+
+function sizeProblem(file: PickedFile, options: PickOptions): string | null {
+  const page = options.plan && /\.html$/i.test(file.name)
+  if (page && file.size > HTML_PLAN_BYTES)
+    return "Choose an HTML plan of 4 MB or less, including fonts and pictures."
+  if (!page && file.size > MAX_ATTACHMENT_BYTES) return `${file.name} is larger than 10 MB.`
+  return file.size === 0 ? `${file.name} is empty.` : null
+}
+
+function typeProblem(file: PickedFile, options: PickOptions): string | null {
+  if (options.allowAnyType || (options.plan && PLAN_ATTACHMENT.test(file.name))) return null
+  return knownAttachment(file)
+    ? null
+    : `${file.name} is not an image, a PDF or a text file (${TEXT_EXTENSIONS.join(" ")}).`
+}
+
 /**
  * Why the composer cannot take these files, in a sentence for the person, or null. A first look by
  * name and size only; the server reads each file's bytes before it keeps it.
  */
 export function pickProblem(
-  files: readonly { name: string; size: number; type: string }[],
-  options: { allowAnyType?: boolean; plan?: boolean } = {},
+  files: readonly PickedFile[],
+  options: PickOptions = {},
 ): string | null {
   if (files.length > MAX_ATTACHMENTS) return `Attach at most ${MAX_ATTACHMENTS} files to a comment.`
   for (const file of files) {
-    const page = options.plan && /\.html$/i.test(file.name)
-    if (file.size > (page ? HTML_PLAN_BYTES : MAX_ATTACHMENT_BYTES))
-      return page
-        ? "Choose an HTML plan of 4 MB or less, including fonts and pictures."
-        : `${file.name} is larger than 10 MB.`
-    if (file.size === 0) return `${file.name} is empty.`
-    if (options.allowAnyType || (options.plan && PLAN_ATTACHMENT.test(file.name))) continue
-    if (!knownAttachment(file))
-      return `${file.name} is not an image, a PDF or a text file (${TEXT_EXTENSIONS.join(" ")}).`
+    const problem = sizeProblem(file, options) ?? typeProblem(file, options)
+    if (problem !== null) return problem
   }
   return null
 }

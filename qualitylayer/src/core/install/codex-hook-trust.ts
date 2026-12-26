@@ -21,13 +21,11 @@ function validHookPage(listed: unknown, cwd: string, file: string, doc: unknown)
   if (!isObj(listed) || !Array.isArray(listed.data) || listed.data.length !== 1) return null
   const page = listed.data[0]
   if (!isObj(page) || page.cwd !== cwd || !isObj(doc)) return null
-  const ok =
-    Array.isArray(page.hooks) &&
-    Array.isArray(page.errors) &&
-    page.errors.length === 0 &&
+  const noErrors = Array.isArray(page.errors) && page.errors.length === 0
+  const onlyNotes =
     Array.isArray(page.warnings) &&
     page.warnings.every((warning) => warning === sessionEndNote(file))
-  return ok ? (page.hooks as unknown[]) : null
+  return Array.isArray(page.hooks) && noErrors && onlyNotes ? page.hooks : null
 }
 
 function groupMatchesDefinition(

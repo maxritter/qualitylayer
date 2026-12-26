@@ -7,8 +7,6 @@ import { readBuildRecord } from "./docs/build-log.ts"
 import type { Outline } from "./docs/outline.ts"
 import { acceptanceBasis } from "./docs/rules/verify-rules.ts"
 import { buildRevision } from "./gate/revision.ts"
-import { type JudgeInputs, judgeInputs, RecordedHistoryRewritten } from "./git/judge-inputs.ts"
-import { OwnedTreeMoved } from "./git/owned-tree.ts"
 import { clearOwnChanges, toolHooksSeen } from "./git/session-edits.ts"
 import { releaseWaiting } from "./judge-environment.ts"
 import { saveSnapshot } from "./moved.ts"
@@ -16,6 +14,7 @@ import { passRoles, refuseWhileOpen } from "./polish.ts"
 import { selectedReviewCandidate } from "./review-candidate.ts"
 import type { Task } from "./task/store.ts"
 import { taskFlow } from "./task-flow.ts"
+import { prepareJudgeAdmission } from "./verification-admission.ts"
 import { looseOwn } from "./verification-loose.ts"
 import {
   contextInputs,
@@ -30,6 +29,8 @@ import {
   type JudgeAdmission,
   receiptPath,
 } from "./verification-types.ts"
+
+export { prepareJudgeAdmission } from "./verification-admission.ts"
 
 /** The helpers of the task's quality pass. */
 const rolesOf = async (ctx: Ctx, task: Task) => passRoles((await taskFlow(ctx, task)).flow)
@@ -54,67 +55,6 @@ async function countedRound(ctx: Ctx, task: Task, assignment: Assignment): Promi
       i.result !== null &&
       (i.parts ?? [i]).some((part) => part.assignment === assignment.id),
   )
-}
-
-function unownedFallback(
-  cause: unknown,
-  currentHead: string | undefined,
-): { message: string; head: string | undefined } {
-  // Never deadlock Verify on commit-registration or rewritten-history receipts: always inspect
-  // git diff <base>...HEAD plus staged/unstaged working tree plus untracked files.
-  if (cause instanceof RecordedHistoryRewritten)
-    return {
-      message: `${cause.message}. Reviewing the current working tree (git diff <base>...HEAD plus staged/unstaged edits and untracked files)`,
-      head: cause.head,
-    }
-  if (cause instanceof OwnedTreeMoved)
-    return {
-      message:
-        "Reviewing the current working tree (git diff <base>...HEAD plus staged/unstaged edits and untracked files)",
-      head: currentHead,
-    }
-  return {
-    message:
-      "Reviewing the current working tree (git diff <base>...HEAD plus staged/unstaged edits and untracked files)",
-    head: currentHead,
-  }
-}
-
-/** The judge reads and runs the working tree; `source` records the task's own commits when known. */
-export async function prepareJudgeAdmission(ctx: Ctx, task: Task): Promise<JudgeAdmission> {
-  const selected = await selectedReviewCandidate(ctx, task)
-  if (selected) {
-    const { checkout, head } = selected.choice
-    if (task.repoRoot !== checkout)
-      throw new Error("Start the review in the selected candidate's checkout.")
-    return {
-      source: null,
-      head,
-      recovery: selected.id,
-      note: `The person chose commit ${head} in ${checkout} for a fresh whole-candidate review. Check the entire candidate against the approved Plan. Earlier checks, security results and verdicts belong to their original revisions. No task-slice ownership is claimed.`,
-    }
-  }
-  const rev = await ctx.git.run(task.repoRoot, ["rev-parse", "HEAD"])
-  const currentHead = rev.code === 0 ? rev.stdout.trim() : undefined
-  let source: JudgeInputs | null = null
-  let unowned: { message: string; head: string | undefined } | null = null
-  if (rev.code === 0 && /^[a-f0-9]{40,64}$/.test(rev.stdout.trim())) {
-    try {
-      source = await judgeInputs(ctx, task)
-    } catch (cause) {
-      unowned = unownedFallback(cause, currentHead)
-    }
-  }
-  const head = unowned?.head ?? currentHead
-  return {
-    source,
-    head,
-    ...(unowned
-      ? {
-          note: `${unowned.message.replace(/\.$/, "")}. Read and run the current working tree in full (HEAD ${head ?? "unknown"} plus local edits). The diff against the effective base includes tracked working edits with the normal exclusions; inspect untracked files directly. No committed-source ownership is claimed.`,
-        }
-      : {}),
-  }
 }
 
 async function archiveEarlierAssignment(

@@ -11,7 +11,7 @@
 
 import type { Ctx } from "../../ctx.ts"
 import type { NativeAgent } from "../agents/ids.ts"
-import { readConfig } from "../config.ts"
+import { type Config, readConfig } from "../config.ts"
 import { applySetting } from "./agent-settings-apply.ts"
 import { applyCodexPermissions, trustCodexHooks, trustedByPerson } from "./agent-settings-codex.ts"
 import { migrateCodexCompactReturn } from "./agent-settings-codex-migrate.ts"
@@ -75,6 +75,31 @@ function shouldApplyItem(item: Plan, records: Records, options: { repair?: Nativ
 
 type ConfigureOptions = { mod?: boolean; repair?: NativeAgent; only?: ReadonlySet<string> }
 
+/** The defaults that skip permission prompts, of each agent whose prompts the person keeps. */
+function promptIdsToRestore(
+  { perm, agents }: Pick<Config, "perm" | "agents">,
+  options: ConfigureOptions,
+): Set<string> {
+  return new Set(
+    [...PROMPT_FREE_IDS].filter((id) => {
+      if (options.only && !options.only.has(id)) return false
+      const agent = CODEX_PERMISSION_IDS.has(id) ? "codex" : "claude-code"
+      if (options.repair && options.repair !== agent) return false
+      return perm !== "bypass" || agents[agent].permMode === "own"
+    }),
+  )
+}
+
+const isAskedFor = (item: Plan, options: ConfigureOptions): boolean =>
+  (options.repair === undefined || item.agent === options.repair) &&
+  (options.only === undefined || options.only.has(item.id))
+
+/** Codex's permissions are set together beforehand, and the mod's setting only with its folder. */
+const heldBack = (item: Plan, options: ConfigureOptions): boolean =>
+  item.id === MOD_SETTING
+    ? options.mod !== true
+    : CODEX_PERMISSION_IDS.has(item.id) && item.state === "available"
+
 /**
  * On install and update: set every setting that is missing and was never set
  * before (a key the user removed stays removed), and bring a hook of ours that is
@@ -87,15 +112,7 @@ export async function configureAgents(
   ctx: Ctx,
   options: ConfigureOptions = {},
 ): Promise<SettingResult[]> {
-  const { perm, agents } = await readConfig(ctx)
-  const restore = new Set(
-    [...PROMPT_FREE_IDS].filter((id) => {
-      if (options.only && !options.only.has(id)) return false
-      const agent = CODEX_PERMISSION_IDS.has(id) ? "codex" : "claude-code"
-      if (options.repair && options.repair !== agent) return false
-      return perm !== "bypass" || agents[agent].permMode === "own"
-    }),
-  )
+  const restore = promptIdsToRestore(await readConfig(ctx), options)
   // Older installs wrote these defaults even when the person kept prompts.
   if (restore.size) await revertAgentSettings(ctx, restore)
   const results: SettingResult[] = []
@@ -104,17 +121,13 @@ export async function configureAgents(
   let changed = await pruneDeletedSettingFiles(ctx, records)
   changed = (await migrateCodexCompactReturn(ctx, records, kept)) || changed
   const items = (await plans(ctx)).filter(
-    (item) =>
-      (options.repair === undefined || item.agent === options.repair) &&
-      (options.only === undefined || options.only.has(item.id)) &&
-      !restore.has(item.id),
+    (item) => isAskedFor(item, options) && !restore.has(item.id),
   )
   const permissions = await applyCodexPermissions(ctx, items, records, kept)
   changed ||= permissions.some((result) => result.done)
   results.push(...permissions)
   for (const item of items) {
-    if (CODEX_PERMISSION_IDS.has(item.id) && item.state === "available") continue
-    if (item.id === MOD_SETTING && options.mod !== true) continue
+    if (heldBack(item, options)) continue
     if (shouldApplyItem(item, records, options)) {
       changed = true
       results.push(await applySetting(ctx, item, records, kept))

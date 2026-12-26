@@ -2,7 +2,7 @@
 // install once, with the default selected; an install from before that question (16.0.0) keeps what
 // it had and is not asked.
 
-import { isNativeAgent } from "./agents/ids.ts"
+import { isNativeAgent, type NativeAgent } from "./agents/ids.ts"
 import { configuredPermission } from "./config-planning.ts"
 import { isRecord } from "./config-rules.ts"
 import { type Config, planningLaunchOf } from "./config-values.ts"
@@ -47,47 +47,63 @@ function agentModes(settings: Saved): Record<string, string> {
   )
 }
 
+type Launch = NonNullable<ReturnType<typeof planningLaunchOf>>
+
+/** The backup remembers no start: today's is kept while its agent asks for permission. */
+function startWithPrompts(last: Launch | null): Launch | null {
+  if (last === null || last.agent === "other") return null
+  return last.perm === "bypass" ? null : last
+}
+
+/** The backup's start and today's are of one agent: today's permissions hold. */
+function sameAgentStart(start: Saved, last: Launch): Saved | null {
+  // New task considers retained planning runs newer than the saved choice.
+  const newer = last.at !== undefined && last.at > Number(start.at ?? 0)
+  if (!newer && start.perm === last.perm && start.permMode === last.permMode) return null
+  return {
+    ...start,
+    perm: last.perm,
+    permMode: last.permMode,
+    ...(newer ? { at: last.at } : {}),
+  }
+}
+
+/** Whether the start the backup holds asks for more permissions than `level` does. */
+function asksMore(start: Saved, level: string): boolean {
+  const prior = planningLaunchOf(start)
+  if (prior?.perm === "own") return Boolean(prior.permMode) || level !== "own"
+  return prior?.perm === "fewer" && level === "bypass"
+}
+
+/** Another agent planned last: the backup's start takes what today's settings give its agent. */
+function otherAgentStart(
+  start: Saved,
+  agent: NativeAgent,
+  now: Saved,
+  modes: Record<string, string>,
+): Saved | null {
+  const agents = Object.fromEntries(
+    Object.entries(modes).map(([name, permMode]) => [name, { permMode }]),
+  )
+  const { level, mode } = configuredPermission({ perm: now.perm as Config["perm"], agents }, agent)
+  // A broader default must not widen the backed-up start.
+  if (asksMore(start, level)) return null
+  const permMode = mode?.id ?? ""
+  if (start.perm === level && (start.permMode ?? "") === permMode) return null
+  return { ...start, perm: level, permMode }
+}
+
 /**
  * The start New task remembers, with the permissions today's settings give its agent: a start from
- * before the person kept their prompts must not bring the old level back.
+ * before the person kept their prompts must not bring the old level back. Null leaves it as it is.
  */
-function startToday(settings: Saved, now: Saved, modes: Record<string, string>): Saved | null {
-  const planning = isRecord(settings.planning) ? settings.planning : {}
-  const start = planning.lastStart
+function startToday(start: unknown, now: Saved, modes: Record<string, string>): Saved | null {
   const last = isRecord(now.planning) ? planningLaunchOf(now.planning.lastStart) : null
-  if (!isRecord(start)) {
-    return last && last.agent !== "other" && last.perm !== "bypass"
-      ? { ...planning, lastStart: last }
-      : null
-  }
+  if (!isRecord(start)) return startWithPrompts(last)
   if (typeof start.agent !== "string" || !isNativeAgent(start.agent)) return null
-  if (last?.agent === start.agent) {
-    // New task considers retained planning runs newer than the saved choice.
-    const newer = last.at !== undefined && last.at > Number(start.at ?? 0)
-    if (!newer && start.perm === last.perm && start.permMode === last.permMode) return null
-    return {
-      ...planning,
-      lastStart: {
-        ...start,
-        perm: last.perm,
-        permMode: last.permMode,
-        ...(newer ? { at: last.at } : {}),
-      },
-    }
-  }
-  const agents = Object.fromEntries(
-    Object.entries(modes).map(([agent, permMode]) => [agent, { permMode }]),
-  )
-  const { level, mode } = configuredPermission(
-    { perm: now.perm as Config["perm"], agents },
-    start.agent,
-  )
-  // Another agent planned last. A broader default must not widen the backed-up start.
-  const prior = planningLaunchOf(start)
-  if (prior?.perm === "own" && (prior.permMode || level !== "own")) return null
-  if (prior?.perm === "fewer" && level === "bypass") return null
-  if (start.perm === level && (start.permMode ?? "") === (mode?.id ?? "")) return null
-  return { ...planning, lastStart: { ...start, perm: level, permMode: mode?.id ?? "" } }
+  return last?.agent === start.agent
+    ? sameAgentStart(start, last)
+    : otherAgentStart(start, start.agent, now, modes)
 }
 
 /**
@@ -100,8 +116,9 @@ export function withTodaysPermissions(restored: string, today: string | null): s
   const modes = agentModes(now)
   const before = agentModes(old)
   const same = Object.keys(modes).every((agent) => (before[agent] ?? "") === modes[agent])
-  const planning = startToday(old, now, modes)
-  if ((old.perm ?? "bypass") === now.perm && same && planning === null) return restored
+  const planning = isRecord(old.planning) ? old.planning : {}
+  const lastStart = startToday(planning.lastStart, now, modes)
+  if ((old.perm ?? "bypass") === now.perm && same && lastStart === null) return restored
   const agents = isRecord(old.agents) ? { ...old.agents } : {}
   for (const [agent, permMode] of Object.entries(modes))
     agents[agent] = { ...(isRecord(agents[agent]) ? agents[agent] : {}), permMode }
@@ -110,7 +127,7 @@ export function withTodaysPermissions(restored: string, today: string | null): s
     perm: now.perm,
     permChosen: now.permChosen ?? true,
     agents,
-    ...(planning === null ? {} : { planning }),
+    ...(lastStart === null ? {} : { planning: { ...planning, lastStart } }),
   }
   return `${JSON.stringify(kept, null, 2)}\n`
 }

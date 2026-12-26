@@ -117,14 +117,16 @@ export function startDefaults(
   }
 }
 
+const REVIEW_ROLES: ReadonlySet<HelperRole> = new Set([
+  "judge",
+  "plan-review",
+  "security",
+  "stage-review",
+  "artifact-check",
+])
+
 /** High for a review, Medium for bounded work including acceptance shares. */
 export function helperEffort(role: HelperRole, acceptanceShare = false): "high" | "medium" {
   if (acceptanceShare) return "medium"
-  return role === "judge" ||
-    role === "plan-review" ||
-    role === "security" ||
-    role === "stage-review" ||
-    role === "artifact-check"
-    ? "high"
-    : "medium"
+  return REVIEW_ROLES.has(role) ? "high" : "medium"
 }

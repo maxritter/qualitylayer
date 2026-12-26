@@ -1,51 +1,44 @@
 // Config patch merging and value settling against known defaults.
 
-import { isNativeAgent, type NativeAgent } from "./agents/ids.ts"
-import { customModelProblem, helpersTakeAliases, type StepAgent } from "./agents/model-values.ts"
+import { isNativeAgent } from "./agents/ids.ts"
 import {
   type Added,
   AGENTS,
-  agentRules,
   buildChecks,
-  helperRoleProblem,
   isRecord,
-  offered,
   planningChecks,
   RUN_CHECKS,
   usableLastStart,
 } from "./config-rules.ts"
+import {
+  settleAdded,
+  settleAgent,
+  settleDefaults,
+  settleHelperModels,
+} from "./config-settle-agents.ts"
 import {
   settleDefaultFactory,
   settleFactoryMigration,
   settleFactoryRoles,
   withRoleModels,
 } from "./config-settle-factory.ts"
+import { settleSecondOpinion } from "./config-settle-second-opinion.ts"
 import {
-  ADDED_MODELS_MAX,
   ADVISORIES,
   type Advisories,
   AGENT_VIEWS,
-  type AgentSettings,
   type AgentView,
   ANSWERS,
   type Answers,
   animationsOf,
   type Config,
   CURRENT_DEFAULTS_VERSION,
-  DEFAULTS_AGENTS,
-  DEFAULTS_EFFORTS,
-  type DefaultsAgent,
   designReviewOf,
   EDITORS,
   gateModeOf,
   herdrPanelOf,
   IDLE_STOPS,
   planHandoverOf,
-  reviewerOf,
-  SECOND_OPINION_CHANGE,
-  SECOND_OPINION_PLAN,
-  type SecondOpinionChange,
-  type SecondOpinionPlan,
   textSizeOf,
   themeOf,
   UPDATE_CHANNELS,
@@ -55,7 +48,6 @@ import {
   validAbsolutePath as validPath,
   validOtherAgentProgram as validProgram,
 } from "./config-values.ts"
-import { plannerEfforts } from "./review/planners.ts"
 import {
   defaultsVersionOf,
   settleIndependentReviewPatch,
@@ -79,33 +71,6 @@ function merge<T extends Record<string, unknown>>(base: T, patch: unknown): T {
   return out as T
 }
 
-/** A defaults card's values that the file holds and may hold; the rest are the base's. */
-function settleDefaults<T extends Record<string, unknown>>(
-  base: { agent: DefaultsAgent } & Record<StepAgent, T>,
-  next: { agent: DefaultsAgent } & Record<StepAgent, T>,
-  checks: Record<keyof T, (agent: StepAgent, v: unknown) => boolean>,
-): { agent: DefaultsAgent } & Record<StepAgent, T> {
-  const out = {
-    agent: DEFAULTS_AGENTS.includes(next.agent) ? next.agent : base.agent,
-  } as { agent: DefaultsAgent } & Record<StepAgent, T>
-  for (const agent of AGENTS) {
-    const values: Record<string, unknown> = {}
-    for (const key of Object.keys(checks) as (keyof T & string)[])
-      values[key] = checks[key](agent, next[agent][key]) ? next[agent][key] : base[agent][key]
-    out[agent] = values as T
-  }
-  return out
-}
-
-/** One agent's settings: the file's value for each key it may hold, else the base's. */
-function settleAgent(agent: NativeAgent, base: AgentSettings, next: AgentSettings): AgentSettings {
-  const rules = agentRules(agent)
-  const out: Record<string, unknown> = {}
-  for (const key of Object.keys(rules) as (keyof AgentSettings)[])
-    out[key] = rules[key](next[key]) === null ? next[key] : base[key]
-  return out as AgentSettings
-}
-
 function nullableChoice<T extends string>(
   patch: unknown,
   key: string,
@@ -126,91 +91,10 @@ function updateChannelOf(patch: unknown, held: unknown): UpdateChannel | undefin
   return chosen(asked) ?? chosen(held)
 }
 
-type Reviewer = Config["secondOpinion"]["reviewers"][StepAgent]
-
-/** The effort a reviewer reads at: the patch's, else the one held while the agent stays the same. */
-function reviewerEffort(
-  agent: StepAgent,
-  base: Reviewer | undefined,
-  patch: unknown,
-): Pick<Reviewer, "effort"> {
-  const asked = isRecord(patch) && "effort" in patch ? patch.effort : undefined
-  const effort = asked ?? (base?.agent === agent ? base.effort : undefined)
-  const level = DEFAULTS_EFFORTS.find((one) => one === effort)
-  return level !== undefined && plannerEfforts(agent).includes(level) ? { effort: level } : {}
-}
-
-function settleReviewer(
-  of: StepAgent,
-  base: Config["secondOpinion"],
-  next: Config,
-  patch: unknown,
-  added: Added,
-): Reviewer {
-  const held = reviewerOf(of, next.secondOpinion.reviewers?.[of])
-  if (held.agent === "auto") return held
-  const asked = isRecord(patch) && isRecord(patch.reviewers) ? patch.reviewers[of] : undefined
-  return {
-    agent: held.agent,
-    model: offered(held.agent, held.model, added) ? held.model : "",
-    ...reviewerEffort(held.agent, base.reviewers?.[of], asked),
-  }
-}
-
-const HELPER_ROLES = ["helpers", "judge", "design"] as const
-
-/**
- * The helper and review models: for an agent whose subagents take only aliases (Claude Code), one
- * they cannot run (an old setting's full or added id) reads as the base's; any other agent's stay.
- */
-function settleHelperModels(base: Config["models"], next: Config["models"]): Config["models"] {
-  const out = { ...next }
-  for (const agent of AGENTS) {
-    if (!helpersTakeAliases(agent)) continue
-    const held = next[agent]
-    out[agent] = Object.fromEntries(
-      HELPER_ROLES.map((role) => [
-        role,
-        helperRoleProblem(agent, role, held[role], {}) === null ? held[role] : base[agent][role],
-      ]),
-    ) as Config["models"][StepAgent]
-  }
-  return out
-}
-
-/** One agent's added model ids: those it can take, once each, in order, at most `ADDED_MODELS_MAX`. */
-function settleAdded(agent: StepAgent, held: unknown): string[] {
-  if (!Array.isArray(held)) return []
-  const kept = held.filter(
-    (id): id is string => typeof id === "string" && customModelProblem(agent, id) === null,
-  )
-  return [...new Set(kept)].slice(0, ADDED_MODELS_MAX)
-}
-
 function settleLaunch(next: Config["otherAgent"], base: Config["otherAgent"]) {
   return {
     program: validProgram(next.program) ? next.program : base.program,
     args: validArgs(next.args) ? next.args : base.args,
-  }
-}
-
-function settleSecondOpinion(
-  base: Config["secondOpinion"],
-  next: Config,
-  patch: unknown,
-  addedModels: Config["addedModels"],
-): Config["secondOpinion"] {
-  const sec = next.secondOpinion
-  return {
-    ...sec,
-    agent: sec.agent === "auto" || isNativeAgent(sec.agent) ? sec.agent : base.agent,
-    plan: SECOND_OPINION_PLAN.includes(sec.plan as SecondOpinionPlan) ? sec.plan : base.plan,
-    change: SECOND_OPINION_CHANGE.includes(sec.change as SecondOpinionChange)
-      ? sec.change
-      : base.change,
-    reviewers: Object.fromEntries(
-      AGENTS.map((agent) => [agent, settleReviewer(agent, base, next, patch, addedModels)]),
-    ) as Config["secondOpinion"]["reviewers"],
   }
 }
 

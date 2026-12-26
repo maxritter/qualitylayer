@@ -12,6 +12,13 @@ import { findAgentBinary, PASSED } from "../install/agents-found.ts"
 import { pickEnv } from "../platform.ts"
 import { runBounded } from "./bounded-run.ts"
 import {
+  CLAUDE_STALE_MS,
+  persist,
+  type Reading,
+  readStored,
+  staleAfterTurn,
+} from "./claude-reading.ts"
+import {
   CLAUDE_NO_PLAN,
   CLAUDE_UNANSWERED,
   CLAUDE_UNREPORTED,
@@ -21,13 +28,11 @@ import {
   parseUsageReport,
   unanswered,
 } from "./claude-usage-parse.ts"
-import { isLimitCause, notInstalled } from "./window.ts"
+import { notInstalled } from "./window.ts"
+
+export { CLAUDE_STALE_BUSY_MS, CLAUDE_STALE_MS } from "./claude-reading.ts"
 
 export { CLAUDE_NO_PLAN, CLAUDE_UNANSWERED, CLAUDE_UNREPORTED, type ClaudeReport, parseUsageReport }
-
-type Json = Record<string, unknown>
-const record = (value: unknown): Json | null =>
-  typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Json) : null
 
 /**
  * What the command is given: print mode, the report as data, no settings but the project's own (the
@@ -47,11 +52,6 @@ export const CLAUDE_USAGE_TIMEOUT_MS = 20_000
 /** An explicit ask runs the command at most this often, however many readers ask. */
 export const CLAUDE_REFRESH_MIN_MS = 60_000
 export const CLAUDE_VISIBLE_REFRESH_MS = 5 * 60_000
-/** At the end of a Claude Code turn the report is asked for again once it is this old... */
-export const CLAUDE_STALE_MS = 30 * 60_000
-/** ...or this old when the last reading had a window this far used up. */
-export const CLAUDE_STALE_BUSY_MS = 10 * 60_000
-export const CLAUDE_BUSY_PERCENT = 80
 /** Why nothing is known yet: the report was never read on this computer. */
 export const CLAUDE_NOT_READ = "Claude Code's limits have not been read yet"
 
@@ -123,51 +123,6 @@ export async function askClaude(
   }
   return first
 }
-
-/** The report as it was last read, and when: what the sidebar shows between asks. */
-export type Reading = { at: number; report: ClaudeReport }
-
-const readingFile = (ctx: Ctx) => join(ctx.home, "limits", "claude-reading.json")
-
-async function readStored(ctx: Ctx): Promise<Reading | null> {
-  try {
-    const value = record(JSON.parse(await ctx.fs.readFile(readingFile(ctx))))
-    const report = record(value?.report)
-    if (typeof value?.at !== "number" || report === null) return null
-    if (report.cause === "no-plan" && report.reason === CLAUDE_UNREPORTED)
-      Object.assign(report, unanswered())
-    if (typeof report.reason === "string")
-      return isLimitCause(report.cause)
-        ? { at: value.at, report: { reason: report.reason, cause: report.cause } }
-        : null
-    if (typeof report.at !== "number" || !Array.isArray(report.windows)) return null
-    return { at: value.at, report: report as unknown as ClaudeReport }
-  } catch {
-    return null
-  }
-}
-
-async function persist(ctx: Ctx, reading: Reading): Promise<void> {
-  try {
-    await ctx.fs.mkdir(join(ctx.home, "limits"))
-    await ctx.fs.atomicWrite(readingFile(ctx), JSON.stringify(reading))
-  } catch {
-    // The reading is kept in memory all the same; a restart then asks again.
-  }
-}
-
-const used = (reading: Reading): boolean =>
-  "windows" in reading.report &&
-  reading.report.windows.some((window) => window.usedPercent >= CLAUDE_BUSY_PERCENT)
-
-/**
- * A reading old enough for the end of a turn to ask again: 30 minutes, 10 when a window is nearly used
- * up. A sign-in with no plan has nothing that a turn moves, so a turn never asks again.
- */
-export const staleAfterTurn = (reading: Reading | null, now: number): boolean =>
-  reading === null ||
-  (!holdsNoPlan(reading.report) &&
-    now - reading.at >= (used(reading) ? CLAUDE_STALE_BUSY_MS : CLAUDE_STALE_MS))
 
 /**
  * Claude Code's report under one policy, because asking costs a whole Claude Code process.

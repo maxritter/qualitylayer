@@ -119,6 +119,7 @@
         "qualitylayer/src/core/stop/facts.ts",
         "qualitylayer/src/core/stop/facts-words.ts",
         "qualitylayer/src/core/proof-words.ts",
+        "qualitylayer/src/core/proof-kinds.ts",
         "qualitylayer/src/core/stop/evidence-pictures.ts"
       ],
       "demo": "/app-demo/?moment=verify#/task/platform~demo",

@@ -10,6 +10,9 @@ export type WatchOutcome = "changed" | "timeout"
  * Wait until `targetPath` (or its parent directory) emits a filesystem event, or `timeoutMs` elapses.
  * Falls back cleanly to a single bounded timer if `targetPath` does not exist on the real filesystem
  * (for example, in unit tests running against a virtual in-memory `Ctx.fs`).
+ *
+ * Only a command's own wait calls this, never the server: the timer keeps the process alive, because
+ * Bun ends one that has nothing else left to do with code 0 and no output. The watcher does not.
  */
 export function waitForPathChange(
   targetPath: string,
@@ -25,8 +28,7 @@ export function waitForPathChange(
   if (watchTarget === null) {
     if (sleepFallback) return sleepFallback(waitMs).then(() => "timeout")
     return new Promise((resolve) => {
-      const timer = setTimeout(() => resolve("timeout"), waitMs)
-      timer.unref?.()
+      setTimeout(() => resolve("timeout"), waitMs)
     })
   }
   return new Promise((resolve) => {
@@ -44,7 +46,6 @@ export function waitForPathChange(
       resolve(outcome)
     }
     const timer = setTimeout(() => finish("timeout"), waitMs)
-    timer.unref?.()
     try {
       watcher = watch(watchTarget, { persistent: false }, () => finish("changed"))
       watcher.on("error", () => finish("changed"))

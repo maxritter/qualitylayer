@@ -173,6 +173,9 @@ const PULL_REQUEST_WAIT_MS = 45_000
 
 const PULL_REQUEST_POLL_MS = 250
 
+/** A change written just before the folder is watched is read after this long. */
+const PULL_REQUEST_REREAD_MS = 5_000
+
 /**
  * What the person chose at the final approval in the App: the pull request is open (its address) or
  * could not be opened (the reason and the commands to run by hand), they chose Approve only, or they
@@ -183,7 +186,7 @@ async function shipChoiceFields(ctx: Ctx, task: Task): Promise<Record<string, un
   let record = await readShipRecord(ctx, task)
   const until = ctx.clock.now() + PULL_REQUEST_WAIT_MS
   while (record?.state === "opening" && ctx.clock.now() < until) {
-    const remaining = Math.min(PULL_REQUEST_WAIT_MS, Math.max(50, until - ctx.clock.now()))
+    const remaining = Math.min(PULL_REQUEST_REREAD_MS, Math.max(50, until - ctx.clock.now()))
     await waitForPathChange(task.runtimeDir, remaining, (ms) =>
       ctx.clock.sleep(Math.min(ms, PULL_REQUEST_POLL_MS)),
     )

@@ -194,14 +194,14 @@ Your tests, [code health](https://qualitylayer.dev/docs/reference/code-health) c
 | --- | --- |
 | [**Board**](https://qualitylayer.dev/docs/app#board) | Rank ideas and drag a card to **With agents** to start planning. |
 | [**Home**](https://qualitylayer.dev/docs/app#home) | See the questions and pages waiting for you, with desktop notifications. |
-| [**Artifacts**](https://qualitylayer.dev/docs/artifacts) | Click through mockups, point at a spot to ask for a change, or try a variation beside it. Start a task from one. |
+| [**Artifacts**](https://qualitylayer.dev/docs/artifacts) | Click through mockups, point at a spot to ask for a change, or edit the words yourself. Try a variation beside it, start a task from it, or share it as a link or a file. |
 | [**Usage**](https://qualitylayer.dev/docs/reference/settings#usage) | Follow daily costs and your agents' plan limits. |
 | [**Memory**](https://qualitylayer.dev/docs/memory) | Agents reuse what they learned about your project. |
 | [**Automations**](https://qualitylayer.dev/docs/automations) | Send task events to your own tools. |
 
 **Herdr Desktop** is our recommended companion: its side panel puts tasks and artifacts beside your agent. Orca, T3 Code or any terminal or IDE work too.
 
-Your code and task files stay on machines you control. Your agent may send context to its provider. [Files and privacy](https://qualitylayer.dev/docs/reference/files#privacy)
+Your code and task files stay on machines you control until you share them. Your agent may send context to its provider. [Files and privacy](https://qualitylayer.dev/docs/reference/files#privacy)
 
 ---
 

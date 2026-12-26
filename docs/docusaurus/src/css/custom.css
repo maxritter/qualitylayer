@@ -31,6 +31,7 @@
   --ifm-color-emphasis-900: var(--ql-text);
   --ifm-navbar-background-color: var(--ql-bg);
   --ifm-navbar-shadow: none;
+  --ifm-navbar-search-input-placeholder-color: var(--ql-text-muted);
   --ifm-navbar-height: 64px;
   --ifm-footer-background-color: var(--ql-bg-sunken);
   --ifm-footer-color: var(--ql-text-muted);

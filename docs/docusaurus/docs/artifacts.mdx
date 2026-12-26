@@ -17,7 +17,7 @@ Ask "Using QL, show two layouts for the settings page." No workflow starts. A ta
 
 <Tip>With **In my own agent**, **Create and copy** creates the artifact and copies its request, and the folder chip copies its path. Paste it into any supported agent, or ask in your own words.</Tip>
 
-### Ask about a spot {#full-size}
+### Annotate and edit {#full-size}
 
 In the full-size viewer, **Annotate** selects the element you click and shows its path. Click a part of the path to widen the selection, or Shift-click (or **+**) to add another place. Type the change in the field beside it and send it to the artifact's agent. With no agent on the artifact yet, pick one in the field (agent, model, effort); Send starts it with your words. On the page of a Plan or a result it sends your words to the task's agent.
 
@@ -27,7 +27,7 @@ When the agent's edit lands, the changed parts glow and a chip names the change,
 
 ### Preview it {#preview}
 
-Switch between **Light** and **Dark**, **Desktop** and **Phone**; **F** goes full screen. Buttons, links and page scripts work; nothing loads from the network. **Export** saves the page you see, or all pages, as HTML, PDF or PNG images; the HTML file works like the page in the App, buttons included. Your agent checks each page in both themes and widths before you see it.
+Switch between **Light** and **Dark**, **Desktop** and **Phone**; **F** goes full screen. Buttons, links and page scripts work; nothing loads from the network. Your agent checks each page in both themes and widths before you see it. If a page shows nothing, the App says why, and **Ask the agent to fix it** writes the request for you.
 
 ### Try a variation {#variations}
 
@@ -45,6 +45,19 @@ A design made of screens opens with a list of them. **Flow** shows the screens a
 
 A page you worked out can be the plan. In **New task**, choose **Existing plan** and press **Choose artifact**, or attach an HTML file. By command: `qualitylayer task start --from-plan <artifact or page.html>`. The page is kept exactly as it is, up to 4 MB with its fonts and pictures, and your agent draws the [Plan](steps/plan.mdx#a-bug) from it.
 
+## Share and open {#share}
+
+Share makes a link or a file from an artifact, a Plan or a result. A link opens in any browser, with a password if you set one, and works for about three days. In QualityLayer, **Open shared** turns the link or the HTML file back into something you can change and share again.
+
+<CardGroup cols={2}>
+  <Card title="Link" icon="arrow-up-right">The page and its source go to [ShipStatic](https://www.shipstatic.com), with the open comments you leave ticked. Approvals, chats, code and paths on your computer stay with you.</Card>
+  <Card title="File" icon="download">HTML, PDF, PNG images or Markdown. The HTML file works like the page in the App, buttons included.</Card>
+  <Card title="When it ends" icon="clock">A link can't be taken back; it ends on the day shown under it. **Keep on ShipStatic** keeps it longer and needs a free account there.</Card>
+  <Card title="Open shared" icon="app-window">In **Artifacts** and under **+ New**. A Plan starts a new task that waits for your own approval, or goes back into the task it came from. Anything else becomes an artifact in your project.</Card>
+</CardGroup>
+
+By command: `artifact share`, `plan share`, `verify share` and `open-shared` ([Commands](reference/commands.mdx#artifacts)). Your agent shares only when you ask for it.
+
 ## The Library {#artifacts-place}
 
 <Screenshot name="artifacts" alt="The Artifacts Library: artifacts by project, with search, a project picker and favorites" />
@@ -55,7 +68,7 @@ Choose **Archived › Recently deleted › Restore** to bring an artifact back. 
 
 With MakeKit installed, choose a copy in the **Product** library and select **Link to project**. Its stories, research and designs stay read-only and refresh from that copy; for an editable import, compare and apply the changes you want. Your agent looks up the active Product's rules, stories and components with the [Product commands](reference/commands.mdx#artifacts). A prototype can reuse a project component and change its instance without changing the original.
 
-<Note>Artifacts and their source stay on machines you control. A copy is independent, and showing an artifact in another local project uploads nothing.</Note>
+<Note>Artifacts and their source stay on machines you control until you share them. A copy is independent, and showing an artifact in another local project uploads nothing.</Note>
 
 ## Lasting artifacts {#lasting}
 
@@ -79,7 +92,7 @@ Ask your agent to draft on the lasting artifact. **Compare with …** in the dra
 
 ## Existing artifacts {#existing-artifacts}
 
-Artifacts from earlier versions keep working. Their old share-link details, notes and attachments stay on your computer, read-only.
+Artifacts from earlier versions keep working. Links you shared with those versions no longer open; their details, notes and attachments stay on your computer, read-only.
 
 <NextSteps items={[
   { title: "Artifact commands", href: "/docs/reference/commands#artifacts", text: "Create, open and copy artifacts by command." },

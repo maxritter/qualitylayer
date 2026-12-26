@@ -10,6 +10,15 @@ was bought once by the date its updates run to; a subscriber's page stays as in 
 send `create-checkout` with a plan name; in this model they answer that no checkout opens. This replaces
 the older notes below about Pricing's place between Teams and Docs.
 
+## Share, open and edit, 26 December 2026
+
+Max approved the words (`docs/artifacts/share-and-open`, section 5): the privacy page's **Shared links**, the
+guide section **Share and open** in Artifacts, and "until you share them" where a text says that work stays on
+your computer. The guide section is the one place that explains links; other pages name Share in a sentence and
+link to it. ShipStatic serves the links, so the website has no page for them. The privacy page and the terms
+each show their own date (`docs/site/src/lib/legal.ts`). Links of older versions stay under **Services for older
+versions** as **Old share links**.
+
 ## Project Board
 
 Lead with Board and keep Home as the second tab. The desktop crop starts below the filters to keep all four column headings and the last dependency label visible. Enlarge shows the full App. The phone view opens the invoice idea with feedback and its planning agent. Use the same images in the README and show the overview in the App guide. In the existing App feature list, show how Board turns feedback into ranked ideas and link directly to the interactive invoice example at /app-demo/#/board/pay. The App guide distinguishes Home for immediate decisions from Board for cross-project priorities, with an All projects default and a project filter. The invoice demo remains a direct link to its own project. The App guide explains task archive, permanent deletion, separate idea deletion and recovery from missing workflows.
@@ -241,18 +250,9 @@ change.
 
 ## Retired share link
 
-Max retired every public share link on 11 November 2026. Any `/s/<id>` link
-opens one page: "This shared link has been retired", a line saying QualityLayer
-no longer opens shared links, and a link to qualitylayer.dev, in the compact
-page frame. The page reads neither the link's id nor its key, fetches nothing
-and decrypts nothing. `/api/share` and its store stay as they are, so older
+Max retired every public share link of older versions on 11 November 2026. `/s/<id>` answers with the site's
+404 page and reads neither the link's id nor its key. `/api/share` and its store stay as they are, so older
 Apps that still call it get valid answers.
-
-`shared.html` (1440px) and `shared-phone.html` (390px) are static captures of
-that page, rendered by `guest-entry.tsx` in a local Vite server and headless
-Chrome (the existing Playwright package) that close after capture. The link
-destination is removed and no page JavaScript is included. A small script only
-follows the host theme.
 
 ## Manifest
 

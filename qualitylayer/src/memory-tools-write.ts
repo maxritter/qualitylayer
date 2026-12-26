@@ -4,7 +4,7 @@ import {
   readTaskMemoryPolicy,
 } from "./core/factory-runtime/memory-policy.ts"
 import { MEMORY_KINDS } from "./core/memory/validation.ts"
-import { recordKept, recordMemoryActivity } from "./core/memory-activity.ts"
+import { activityPlace, recordKept, recordMemoryActivity } from "./core/memory-activity.ts"
 import { inPersonReview } from "./core/review/in-review.ts"
 import { ok, type Result } from "./ctx.ts"
 import { type MemoryKind, type MemoryRecord, PERSONAL_PROJECT } from "./memory-contracts.ts"
@@ -163,11 +163,10 @@ export async function handleSaveTool(
   if (toolCtx.task)
     await recordMemoryActivity(
       toolCtx.ctx,
-      toolCtx.task,
+      activityPlace(toolCtx.task, activePolicy?.stageId),
       "saves",
       1,
       [record.id],
-      activePolicy ? { stageId: activePolicy.stageId } : undefined,
     )
   // A correction that keeps its title updates the same lesson: it is a revision all the same.
   if (toolCtx.task && input.replaces !== undefined)

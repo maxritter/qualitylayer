@@ -6,7 +6,7 @@ import {
   readTaskMemoryPolicy,
 } from "../../core/factory-runtime/memory-policy.ts"
 import { hash, MEMORY_KINDS, relativeFile } from "../../core/memory/validation.ts"
-import { recordKept, recordMemoryActivity } from "../../core/memory-activity.ts"
+import { activityPlace, recordKept, recordMemoryActivity } from "../../core/memory-activity.ts"
 import { inPersonReview } from "../../core/review/in-review.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { type MemoryKind, PERSONAL_PROJECT } from "../../memory-contracts.ts"
@@ -79,14 +79,9 @@ export async function runStoreAction(
     ...(task.ok && !personal ? { task: task.data.slug } : {}),
   })
   if (task.ok)
-    await recordMemoryActivity(
-      ctx,
-      task.data,
-      "saves",
-      1,
-      [record.id],
-      activePolicy ? { stageId: activePolicy.stageId } : undefined,
-    )
+    await recordMemoryActivity(ctx, activityPlace(task.data, activePolicy?.stageId), "saves", 1, [
+      record.id,
+    ])
   if (task.ok && flags.replaces !== undefined)
     await recordKept(ctx, task.data, "revised", flags.replaces, {
       canMaintain: activePolicy?.policy.canMaintain === true,

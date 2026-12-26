@@ -7,7 +7,7 @@ import {
   readTaskMemoryPolicy,
 } from "../../core/factory-runtime/memory-policy.ts"
 import { noteUse } from "../../core/memory/usage.ts"
-import { recordKept, recordMemoryActivity } from "../../core/memory-activity.ts"
+import { activityPlace, recordKept, recordMemoryActivity } from "../../core/memory-activity.ts"
 import { inPersonReview } from "../../core/review/in-review.ts"
 import type { Task } from "../../core/task/store.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
@@ -29,11 +29,10 @@ async function recordSearchReads(
 ): Promise<void> {
   await recordMemoryActivity(
     ctx,
-    task,
+    activityPlace(task, stageId),
     "reads",
     lessons.length,
     lessons.map(({ id }) => id),
-    stageId === undefined ? undefined : { stageId },
   )
 }
 
@@ -83,14 +82,9 @@ async function readRecordAction(
   assertMemoryReadAllowed(activePolicy?.policy ?? null, record.project)
   await noteUse(service, [record.id])
   if (task.ok) {
-    await recordMemoryActivity(
-      ctx,
-      task.data,
-      "reads",
-      1,
-      [record.id],
-      activePolicy ? { stageId: activePolicy.stageId } : undefined,
-    )
+    await recordMemoryActivity(ctx, activityPlace(task.data, activePolicy?.stageId), "reads", 1, [
+      record.id,
+    ])
   }
   if (around === undefined) return ok(record)
   const neighbours = await service.neighbours(record.id, around)

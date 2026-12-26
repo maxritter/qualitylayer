@@ -4,7 +4,7 @@ import {
   readTaskMemoryPolicy,
 } from "./core/factory-runtime/memory-policy.ts"
 import { noteUse } from "./core/memory/usage.ts"
-import { recordMemoryActivity } from "./core/memory-activity.ts"
+import { activityPlace, recordMemoryActivity } from "./core/memory-activity.ts"
 import type { Task } from "./core/task/store.ts"
 import { type Ctx, ok, type Result } from "./ctx.ts"
 import { type MemoryPreview, PERSONAL_PROJECT } from "./memory-contracts.ts"
@@ -91,11 +91,10 @@ export async function handleSearchTool(
   if (toolCtx.task) {
     await recordMemoryActivity(
       toolCtx.ctx,
-      toolCtx.task,
+      activityPlace(toolCtx.task, activePolicy?.stageId),
       "reads",
       found.lessons.length,
       found.lessons.map(({ id }) => id),
-      activePolicy ? { stageId: activePolicy.stageId } : undefined,
     )
   }
   return ok({
@@ -152,11 +151,10 @@ export async function handleReadTool(
   if (toolCtx.task) {
     await recordMemoryActivity(
       toolCtx.ctx,
-      toolCtx.task,
+      activityPlace(toolCtx.task, activePolicy?.stageId),
       "reads",
       1,
       [lesson.id],
-      activePolicy ? { stageId: activePolicy.stageId } : undefined,
     )
   }
   const neighbours = around ? await toolCtx.service.neighbours(lesson.id, around) : []

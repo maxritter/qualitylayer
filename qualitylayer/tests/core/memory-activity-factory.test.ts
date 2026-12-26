@@ -8,6 +8,7 @@ import { factoryLockPath } from "../../src/core/factory-runtime/paths.ts"
 import { MEMORY_ACTIVITY_MAX_BYTES } from "../../src/core/home-caps.ts"
 import { createMemoryService } from "../../src/core/memory/index.ts"
 import {
+  activityPlace,
   memoryActivityPath,
   readMemoryActivity,
   recordFactoryMemoryAttempt,
@@ -91,9 +92,9 @@ describe("byte-bounded attempt Memory ledger, hyphenated & >10 stages, Object.cr
         canMaintain: true,
         stageId: "release-audit",
       })
-      await recordMemoryActivity(f.ctx, task, "reads", 1, [hexId(8888)], {
-        stageId: "constructor",
-      })
+      await recordMemoryActivity(f.ctx, activityPlace(task, "constructor"), "reads", 1, [
+        hexId(8888),
+      ])
 
       const path = memoryActivityPath(f.ctx, task.repoId, task.slug)
       const stat = await f.ctx.fs.stat?.(path)

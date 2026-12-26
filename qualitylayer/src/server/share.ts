@@ -11,12 +11,13 @@ import { type SharedPage, saveSharedPage, sharedPage } from "../core/share/recor
 import type { Lineage, ShareLink, ShareState } from "../core/share/types.ts"
 import { type Ctx, ok, type Result } from "../ctx.ts"
 import {
+  buildSharedFile,
   buildSharePage,
   currentVersion,
   digestAs,
+  type SavedPage,
   type ShareChoice,
   type SharedVersion,
-  type SharePage,
   type ShareTarget,
 } from "./share-page.ts"
 
@@ -54,8 +55,12 @@ function stateOf(
 }
 
 /** The share of a page as it stands; reads only. */
-export async function shareState(ctx: Ctx, target: ShareTarget): Promise<Result<ShareState>> {
-  const version = await currentVersion(ctx, target)
+export async function shareState(
+  ctx: Ctx,
+  target: ShareTarget,
+  choice: ShareChoice = {},
+): Promise<Result<ShareState>> {
+  const version = await currentVersion(ctx, target, choice)
   if (!version.ok) return version
   return ok(stateOf(ctx, version.data, await sharedPage(ctx, target.repoId, target.page)))
 }
@@ -109,16 +114,16 @@ export async function sharePage(
   })
 }
 
-/** The exported HTML file with the data that opens it again; the version it carries is remembered. */
+/** The exported HTML file; the version it carries for opening it again is remembered. */
 export async function sharedFile(
   ctx: Ctx,
   target: ShareTarget,
   choice: ShareChoice = {},
-): Promise<Result<SharePage>> {
+): Promise<Result<SavedPage>> {
   const version = await currentVersion(ctx, target, choice)
   if (!version.ok) return version
-  const page = await buildSharePage(ctx, target, version.data)
-  if (!page.ok) return page
+  const page = await buildSharedFile(ctx, target, version.data)
+  if (!page.ok || !page.data.source) return page
   const { content, lineage } = version.data
   const before = await sharedPage(ctx, target.repoId, target.page)
   if (before?.content !== content)

@@ -5,7 +5,8 @@ import { dirname, resolve } from "node:path"
 import { exportName } from "../../core/export/prepare.ts"
 import type { ExportInput } from "../../core/export/types.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
-import type { ShareTarget } from "../../server/share-page.ts"
+import type { ShareChoice, ShareTarget } from "../../server/share-page.ts"
+import { holdsWords, warningWords } from "./share.ts"
 
 const bad = (message: string): Result<never> => err({ code: "bad_args", message })
 
@@ -42,20 +43,32 @@ export async function writeExport(ctx: Ctx, input: ExportInput, out: string | tr
   return ok({ path: path.data, format: input.format, ...(warning ? { warning } : {}) })
 }
 
-/** The whole page as HTML, with the data that lets QualityLayer open it again: the file Share gives. */
+/**
+ * The whole page as HTML, with the data that lets QualityLayer open it again: the file Share gives.
+ * That data is not seen in a browser, so the reply names what it holds and a key in it.
+ */
 export async function writeHtmlExport(
   ctx: Ctx,
   target: ShareTarget,
-  out: string | true | undefined,
+  { out, ...choice }: ShareChoice & { out: string | undefined },
 ) {
-  const { sharedFile } = await import("../../server/share.ts")
-  const made = await sharedFile(ctx, target)
+  const { sharedFile, shareState } = await import("../../server/share.ts")
+  const state = await shareState(ctx, target, choice)
+  if (!state.ok) return state
+  const made = await sharedFile(ctx, target, choice)
   if (!made.ok) return made
-  const { html, title, pages, warning } = made.data
+  const { html, title, pages, source } = made.data
+  const warning = [state.data.warning, made.data.warning].filter(Boolean).join(" ")
   const name = exportName(title)
   const path = await outputPath(ctx, { format: "html", pages: [], name }, out)
   if (!path.ok) return path
   await ctx.fs.mkdir(dirname(path.data))
   await writeFile(path.data, html, { flag: "wx" })
-  return ok({ path: path.data, format: "html", pages, ...(warning ? { warning } : {}) })
+  return ok({
+    path: path.data,
+    format: "html",
+    pages,
+    ...(source ? { holds: holdsWords(state.data.contents) } : {}),
+    ...(warning ? { warning: warningWords(state.data, warning) } : {}),
+  })
 }

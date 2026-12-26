@@ -58,7 +58,7 @@ const WORKSPACE_SUBS = new Set([
 const STRICT_FLAGS: Readonly<Record<string, readonly string[]>> = {
   canvas: ["project", "page", "operation", "use-in-plan", "frame", "state", "theme", "evidence"],
   check: ["project", "page", "render"],
-  export: ["project", "page", "out", "format", "all-pages", "state", "section"],
+  export: ["project", "page", "out", "format", "all-pages", "state", "section", "comments"],
   share: SHARE_FLAGS,
   inspect: ["project", "page", "revision"],
   keep: ["project", "only-here", "title", "purpose", "to", "pages", "link"],
@@ -102,7 +102,7 @@ const SUB_USAGE = {
   pull: "qualitylayer artifact pull <name> --out <html> [--project] [--page <page>] [--revision <history id>]",
   import: "qualitylayer artifact import <name> --from <html> --if-match <revision|0> [--project]",
   export:
-    "qualitylayer artifact export <name> --out <html> [--project] [--page <page>] · artifact export <name> --format html|pdf|png|markdown [--page <page>] [--section <id>] [--state <name>] [--out <file>] · artifact export <name> --format html|pdf|png|markdown --all-pages [--out <file>] (several PNG pages become one .zip; pdf and png need Chrome)",
+    "qualitylayer artifact export <name> --out <html> [--project] [--page <page>] · artifact export <name> --format html|pdf|png|markdown [--page <page>] [--section <id>] [--state <name>] [--out <file>] · artifact export <name> --format html|pdf|png|markdown --all-pages [--out <file>] (several PNG pages become one .zip; pdf and png need Chrome; a whole artifact as html opens again with open-shared, and --comments adds its open comments)",
   share: ARTIFACT_SHARE_USAGE,
   copy: "qualitylayer artifact copy <name> --to <name> --if-match <revision> [--project]",
   rename: "qualitylayer artifact rename <name> --to <name> --if-match <revision> [--project]",

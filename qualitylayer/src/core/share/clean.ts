@@ -34,7 +34,8 @@ const HOMES = [
   String.raw`(?<![\w.])\\?/home\\?/[\w.-]+\\?/(?:repos?|src|code|work|projects?|dev|\.)${REST}`,
   String.raw`\b[A-Za-z]:\\{1,2}Users\\{1,2}[\w.-]+\\${REST}`,
 ]
-const HERE = "[path]"
+/** What stands where a folder of this computer was named. */
+export const HERE = "[path]"
 
 const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)
 /** A folder as it is, and as JSON may write it: `\/`. */

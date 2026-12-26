@@ -5,7 +5,7 @@ import { artifactExportInput } from "../core/export/prepare.ts"
 import type { ExportInput, ExportPage } from "../core/export/types.ts"
 import { withBlock } from "../core/share/block.ts"
 import { type Bundle, contentDigest, textFile, textOf, writeBundle } from "../core/share/bundle.ts"
-import { cleanerFor } from "../core/share/clean.ts"
+import { cleanerFor, HERE } from "../core/share/clean.ts"
 import { type Gathered, gatherArtifact, type SharedArtifact } from "../core/share/gather.ts"
 import { datedProof, gatherStop, type SharedStop } from "../core/share/gather-stop.ts"
 import { stillNames } from "../core/share/last-look.ts"
@@ -121,6 +121,21 @@ const hiddenPages = (hidden: number) =>
 const NO_SOURCE =
   "It is too large to carry its source, so it can be read but not opened again for changes."
 
+/** The version as it is packed: the parts, and the block that carries them where they fit. */
+function packed(ctx: Ctx, { gathered: held, lineage }: SharedVersion) {
+  const at = ctx.clock.now()
+  const gathered = dated(held, at)
+  const bundle = { ...gathered, sharedAt: at, lineage }
+  return { gathered, parts: sharedParts(bundle), block: writeBundle(bundle) }
+}
+
+const titlesOf = ({ title }: Gathered, pages: ExportPage[]): string[] =>
+  pages.length > 0 ? pages.map((page) => page.title) : [title]
+const warningOf = (notes: string[]) => {
+  const warning = notes.filter(Boolean).join(" ")
+  return warning === "" ? {} : { warning }
+}
+
 /**
  * The page with as much as fits: all pages and the source, then the first page and the source, then
  * the pages alone. A page that does not fit by itself is refused.
@@ -130,11 +145,8 @@ export async function buildSharePage(
   target: ShareTarget,
   version: SharedVersion,
 ): Promise<Result<SharePage>> {
-  const at = ctx.clock.now()
-  const gathered = dated(version.gathered, at)
+  const { gathered, parts, block } = packed(ctx, version)
   const { readable } = gathered
-  const bundle = { ...gathered, sharedAt: at, lineage: version.lineage }
-  const block = writeBundle(bundle)
   const views = readable.length > 1 ? [readable, readable.slice(0, 1)] : [readable]
   let refusal: Result<never> = shareRefused(
     "too_large",
@@ -146,7 +158,7 @@ export async function buildSharePage(
     if (page.ok)
       drawn.push({
         html: page.data,
-        pages: pages.length > 0 ? pages.map(({ title }) => title) : [gathered.title],
+        pages: titlesOf(gathered, pages),
         hidden: gathered.hidden + readable.length - pages.length,
       })
     else refusal = page
@@ -155,17 +167,58 @@ export async function buildSharePage(
     block === null ? undefined : drawn.find(({ html }) => fits(withBlock(html, block)))
   const chosen = withSource ?? drawn.find(({ html }) => fits(html))
   if (!chosen) return refusal
-  const named = await stillNames(ctx, target, { html: chosen.html, bundle: sharedParts(bundle) })
+  const named = await stillNames(ctx, target, { html: chosen.html, bundle: parts })
   if (named !== null)
     return shareRefused(
       "refused",
       `Nothing left this computer: the page still names ${named}. Take it out of the page or its comments, then try again.`,
     )
-  const notes = [hiddenPages(chosen.hidden), withSource ? "" : NO_SOURCE].filter(Boolean)
   return ok({
     title: gathered.title,
     pages: chosen.pages,
     html: withSource && block !== null ? withBlock(chosen.html, block) : chosen.html,
-    ...(notes.length > 0 ? { warning: notes.join(" ") } : {}),
+    ...warningOf([hiddenPages(chosen.hidden), withSource ? "" : NO_SOURCE]),
+  })
+}
+
+const NO_FOLDERS = `Folders of this computer are not named in it: it says ${HERE} there.`
+const NO_RECORDS =
+  "The request, the answers, the evidence pictures and the decision are not in it; PDF and Markdown have them."
+
+/** A file on this computer: `source` when it carries what QualityLayer opens again. */
+export type SavedPage = SharePage & { source: boolean }
+
+/**
+ * The same page as a file on this computer. Nothing leaves with it, so what refuses a link only costs
+ * the file its source, and the warning says what is not in it.
+ */
+export async function buildSharedFile(
+  ctx: Ctx,
+  target: ShareTarget,
+  version: SharedVersion,
+): Promise<Result<SavedPage>> {
+  const { gathered, parts, block } = packed(ctx, version)
+  const { title, readable, hidden } = gathered
+  const page = await drawnPage(ctx, target, gathered, readable)
+  if (!page.ok) return page
+  const html = page.data
+  const named = await stillNames(ctx, target, { html, bundle: parts })
+  const whole = named === null && block !== null ? withBlock(html, block) : null
+  const source = whole !== null && fits(whole)
+  const why =
+    named === null
+      ? NO_SOURCE
+      : `It still names ${named}, so it carries no source and cannot be opened again for changes.`
+  return ok({
+    title,
+    pages: titlesOf(gathered, readable),
+    html: source ? whole : html,
+    source,
+    ...warningOf([
+      hiddenPages(hidden),
+      source ? "" : why,
+      html.includes(HERE) ? NO_FOLDERS : "",
+      readable.length === 0 ? NO_RECORDS : "",
+    ]),
   })
 }

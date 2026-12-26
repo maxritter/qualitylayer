@@ -131,7 +131,7 @@ export async function gatherStop(
       : { files: [], names: new Map(), omitted: [] }
   const text = written === null ? null : sharedDocument(written, clean, designs.names)
   const source = stopSource(shared, drawn === null ? null : clean(drawn), text)
-  if (source === null) return shareRefused("refused", "There is no page to share here yet.")
+  if (source === null) return shareRefused("refused", "There is no page here yet.")
   return ok({
     kind,
     title: clean(task.title),

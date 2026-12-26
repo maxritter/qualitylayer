@@ -23,7 +23,7 @@ import { taskOfHome } from "./artifact-stop-page.ts"
 import { writeExport, writeHtmlExport } from "./export-output.ts"
 
 const FORMATS: readonly string[] = ["html", "pdf", "png", "markdown"]
-const APP_FLAGS = ["format", "all-pages", "state", "section"]
+const APP_FLAGS = ["format", "all-pages", "state", "section", "comments"]
 
 /** Without any of the App's options, `artifact export` stays the one page's HTML it always was. */
 export const isAppExport = (flags: ArtifactFlags) =>
@@ -32,6 +32,7 @@ export const isAppExport = (flags: ArtifactFlags) =>
 type Asked = {
   format: ExportFormat
   all: boolean
+  comments: boolean
   section?: string
   state?: string
   page?: string
@@ -53,6 +54,7 @@ function readAsked(flags: ArtifactFlags): Result<Asked> {
   return ok({
     format: format as ExportFormat,
     all,
+    comments: flags.comments === true,
     ...(typeof section === "string" ? { section } : {}),
     ...(typeof state === "string" ? { state } : {}),
     ...(typeof page === "string" ? { page } : {}),
@@ -118,13 +120,16 @@ async function writeAsked(
   found: Found,
   asked: Asked,
 ): Promise<Result<Record<string, unknown>>> {
+  const { out, comments } = asked
   if (isWhole(found.entry, asked))
-    return writeHtmlExport(ctx, await artifactShareTarget(ctx, at, found), asked.out)
+    return writeHtmlExport(ctx, await artifactShareTarget(ctx, at, found), { out, comments })
+  if (comments)
+    return badArgs("--comments goes with a whole artifact as HTML; a folder's needs --all-pages")
   const read = await readPages(ctx, found, asked, taskOfHome(at, found.home))
   if (!read.ok) return read
   const { title, pages } = read.data
   const input = await artifactExportInput(title, asked.format, pages)
-  const written = await writeExport(ctx, input, asked.out)
+  const written = await writeExport(ctx, input, out)
   return written.ok ? ok({ ...written.data, pages: pages.map((page) => page.title) }) : written
 }
 

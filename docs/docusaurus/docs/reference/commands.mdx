@@ -73,7 +73,7 @@ Keep a task's questions and approvals in your agent's chat ([In your agent](../w
 | `read 01-plan.md [--lead]` · `read artifact <name>` | Read a document, or a page such as `page-plan`, as text |
 | `plan share [--password \| --password-stdin]` · `verify share [--password \| --password-stdin]` | Make a link to the page of the Plan or the result. Only when you asked for it. `--password` makes a password up and prints it |
 | `plan export --out <folder>` | Export the Plan with its agents' file and pictures, and list any picture it could not make |
-| `plan export --format html\|pdf\|markdown [--out <file>]` · `verify export --format html\|pdf\|markdown [--out <file>]` | Export the Plan or the Review as the App does. Markdown comes as a ZIP with its pictures. Needs Chrome |
+| `plan export --format html\|pdf\|markdown [--out <file>]` · `verify export --format html\|pdf\|markdown [--out <file>]` | Export the Plan or the Review as the App does. `--comments` adds the open comments to the HTML file. Markdown comes as a ZIP with its pictures. Needs Chrome |
 
 ## Commands by group {#commands-by-group}
 
@@ -118,7 +118,7 @@ Outside the App, `gate wait` holds your agent at the Plan approval, a running re
 | `artifact show\|open <name> [--page <page>] [--section <id>] [--browser]` | Show the latest version, or open an exact page |
 | `artifact keep <name> [--to <name>] [--pages <page>,…] [--only-here]` | Make a draft, or some of its pages, a lasting artifact |
 | `artifact list` · `artifact list --all` · `artifact list --deleted` | List this project's artifacts, every project's, or **Recently deleted** with the command that restores each |
-| `artifact export <name> --format html\|pdf\|png\|markdown [--page <page> \| --all-pages] [--section <id>] [--state <name>] [--out <file>]` | Export pages as the App does. Several PNG pages become one ZIP. The page of a stop is an artifact too, for example `page-plan` |
+| `artifact export <name> --format html\|pdf\|png\|markdown [--page <page> \| --all-pages] [--section <id>] [--state <name>] [--out <file>]` | Export pages as the App does. Several PNG pages become one ZIP. `--comments` adds the open comments to the HTML file of a whole artifact. The page of a stop is an artifact too, for example `page-plan` |
 | `artifact inspect\|shot <name> --revision <id>` · `artifact pull <name> --revision <id> --out <file>` | Look at an earlier version from `artifact history <name>` without restoring it |
 | `artifact check\|shot <name> [--page <page>]` · `artifact shot <name> --matrix` · `artifact review <name>` | Check the HTML or a structured design, take pictures (`--matrix`: its width and 390 px, light and dark; `--clean`: without `data-ql-controls` prototype controls; `--frame`: a variation on its canvas), or brief a design review. `artifact check <name> --render` also finds a page that shows nothing |
 | `artifact tokens <name> [--refresh]` | Fix values that differ from the project's design file |

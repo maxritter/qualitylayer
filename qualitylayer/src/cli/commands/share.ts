@@ -3,7 +3,7 @@
 
 import { quotedBlock } from "../../core/quoted.ts"
 import { newPassword } from "../../core/share/new-password.ts"
-import type { ShareContents } from "../../core/share/types.ts"
+import type { ShareContents, ShareState } from "../../core/share/types.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import type { ShareTarget } from "../../server/share-page.ts"
 import type { ArtifactFlags } from "./artifact-shared.ts"
@@ -49,6 +49,10 @@ export function holdsWords(contents: ShareContents): string {
     .join(", ")
 }
 
+/** A warning names a file of the page, and that name can be someone else's. */
+export const warningWords = ({ received }: ShareState, warning: string): string =>
+  received ? quotedBlock(warning) : warning
+
 export async function shareTarget(
   ctx: Ctx,
   target: ShareTarget,
@@ -60,8 +64,7 @@ export async function shareTarget(
   if (!password.ok) return password
   const state = await shareState(ctx, target)
   if (!state.ok) return state
-  // It names a file of the page, and that name can be someone else's.
-  const told = (words: string) => (state.data.received ? quotedBlock(words) : words)
+  const told = (words: string) => warningWords(state.data, words)
   if (state.data.warning !== undefined && flags.anyway === undefined)
     return err({
       code: "bad_args",

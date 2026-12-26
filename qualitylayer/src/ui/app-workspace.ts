@@ -70,6 +70,7 @@ export function useNewTaskControls(opts: {
     newTaskAnchor.current = button
     closeNavForNewTask()
     setNewTask(false)
+    setNewTaskShared(null)
     setSharedAsk(ask)
   }
   /** A plan somebody shared, chosen in Open shared: New task has it filled in, beside an unfinished request. */

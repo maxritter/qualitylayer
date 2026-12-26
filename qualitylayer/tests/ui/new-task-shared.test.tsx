@@ -15,6 +15,8 @@ const { NewTask } = await import("../../src/ui/NewTask.tsx")
 const { RunProvider } = await import("../../src/ui/run-context.tsx")
 const { createDemoRunAdapter } = await import("../../src/ui/demo/agent-window.ts")
 const { openSharedApi } = await import("../../src/ui/api-share.ts")
+const { ApiError } = await import("../../src/ui/http.ts")
+const { useNewTaskControls } = await import("../../src/ui/app-workspace.ts")
 const { useState } = await import("react")
 
 const LINK = "https://quiet-harbour-1a2b3c4.shipstatic.com/"
@@ -80,8 +82,18 @@ function card(options: { prompt?: string; shared?: SharedPlan } = {}) {
   return { view, start, onOpenShared }
 }
 
+const never = <T,>() => new Promise<T>(() => {})
+const startButton = (view: ReturnType<typeof card>["view"], name = "Start planning") =>
+  view.getByRole("button", { name }) as HTMLButtonElement
+
 const go = (view: ReturnType<typeof card>["view"]) =>
   rtl.fireEvent.click(view.getByRole("button", { name: "Start from this plan" }))
+
+const attachTo = (view: ReturnType<typeof card>["view"], file: File) =>
+  rtl.fireEvent.change(
+    view.getByTestId("new-task").querySelector('input[type="file"]') as HTMLInputElement,
+    { target: { files: [file] } },
+  )
 
 test("a plan chosen in Open shared is filled in and starts as it came", async () => {
   const { view, start } = card({ shared: { file: FILE, preview: PLAN } })
@@ -124,15 +136,87 @@ test("a pasted link that holds no plan goes on in Open shared", async () => {
 test("an attached HTML file that Share made is that plan; any other page stays a page", async () => {
   const { view } = card()
   rtl.fireEvent.click(view.getByRole("radio", { name: /Existing plan/ }))
-  const attach = (file: File) =>
-    rtl.fireEvent.change(
-      view.getByTestId("new-task").querySelector('input[type="file"]') as HTMLInputElement,
-      { target: { files: [file] } },
-    )
+  const attach = (file: File) => attachTo(view, file)
   attach(new File(["<p>a page</p>"], "page.html", { type: "text/html" }))
   await view.findByText("page.html")
   expect(lookFile).not.toHaveBeenCalled()
   attach(new File([`<script type="${BUNDLE_TYPE}">x</script>`], "checkout.html"))
   await view.findByTestId("shared-facts")
   expect(lookFile).toHaveBeenCalledTimes(1)
+})
+
+test("Start waits from the paste until the plan's file is there", async () => {
+  let give: (file: File) => void = () => {}
+  planFile.mockReturnValue(new Promise((resolve) => (give = resolve)))
+  let tell: (preview: SharePreview) => void = () => {}
+  look.mockReturnValue(new Promise((resolve) => (tell = resolve)))
+  const { view, start } = card({ prompt: `${LINK}\nPassword: harbour-moon` })
+  expect(startButton(view).disabled).toBe(true)
+  await rtl.waitFor(() => expect(look).toHaveBeenCalledTimes(1))
+  expect(startButton(view).disabled).toBe(true)
+  view.getByText("The shared page is still being read.")
+  tell(PLAN)
+  await rtl.waitFor(() => expect(planFile).toHaveBeenCalledTimes(1))
+  expect(startButton(view).disabled).toBe(true)
+  give(FILE)
+  await view.findByTestId("shared-facts")
+  go(view)
+  await rtl.waitFor(() => expect(start).toHaveBeenCalledTimes(1))
+  expect(JSON.stringify(start.mock.calls[0]?.[0])).not.toContain("harbour-moon")
+})
+
+test("a locked link is unlocked or taken out before Start", async () => {
+  look.mockRejectedValue(
+    new ApiError("Locked", 422, "share_refused", undefined, { reason: "password" }),
+  )
+  const { view } = card({ prompt: `Keep the old layout. ${LINK}` })
+  await view.findByTestId("shared-password")
+  expect(startButton(view).disabled).toBe(true)
+  view.getByText("Unlock the shared page, or take its link out.")
+  rtl.fireEvent.change(view.getByTestId("new-task-field"), { target: { value: "Keep it." } })
+  expect(startButton(view).disabled).toBe(false)
+})
+
+test("a link that could not be read starts only with words beside it", async () => {
+  look.mockRejectedValue(new Error("This page has ended."))
+  const { view } = card({ prompt: LINK })
+  await view.findByTestId("shared-problem")
+  expect(startButton(view).disabled).toBe(true)
+  view.getByText("Write what you want beside the link to start anyway.")
+  rtl.fireEvent.change(view.getByTestId("new-task-field"), {
+    target: { value: `Make a page like ${LINK}` },
+  })
+  expect(startButton(view).disabled).toBe(false)
+})
+
+test("Start waits while an attached page is looked at", async () => {
+  lookFile.mockReturnValue(never())
+  const { view } = card()
+  rtl.fireEvent.click(view.getByRole("radio", { name: /Existing plan/ }))
+  attachTo(view, new File([`<script type="${BUNDLE_TYPE}">x</script>`], "checkout.html"))
+  await rtl.waitFor(() => expect(lookFile).toHaveBeenCalledTimes(1))
+  expect(startButton(view, "Start from this plan").disabled).toBe(true)
+  attachTo(view, new File(["# Notes"], "notes.md"))
+  await rtl.waitFor(() => expect(lookFile).toHaveBeenCalledTimes(2))
+  expect(startButton(view, "Start from this plan").disabled).toBe(true)
+})
+
+test("a link pasted after leaving Existing plan is read and takes the held plan's place", async () => {
+  look.mockResolvedValue({ ...PLAN, title: "Invoices" })
+  const { view } = card({ shared: { file: FILE, preview: PLAN } })
+  rtl.fireEvent.click(view.getByRole("radio", { name: "Plan with QualityLayer" }))
+  rtl.fireEvent.change(view.getByTestId("new-task-field"), { target: { value: LINK } })
+  expect((await view.findByTestId("shared-facts")).textContent).toContain("Invoices")
+})
+
+test("a plan handed to New task is not handed over again after Open shared", () => {
+  const { result } = rtl.renderHook(() =>
+    useNewTaskControls({ compact: false, nav: "auto", setNav: () => {} }),
+  )
+  rtl.act(() => result.current.openNewTaskFromShared({ file: FILE, preview: PLAN }, null))
+  expect(result.current.newTaskShared?.preview.title).toBe("Delivery notes")
+  rtl.act(() => result.current.openShared(null, { start: { text: LINK } }))
+  rtl.act(() => result.current.closeShared())
+  rtl.act(() => result.current.openNewTask(document.createElement("button")))
+  expect(result.current.newTaskShared).toBeNull()
 })

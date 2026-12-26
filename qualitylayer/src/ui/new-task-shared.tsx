@@ -2,7 +2,7 @@
 // file. All three end the same way, with the plan filled in and the words beside it kept.
 
 import { ImportIcon, XIcon } from "lucide-react"
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { SHARED_PLAN_FILE } from "../core/interaction-docs/attachment-rules.ts"
 import { BUNDLE_TYPE, linkText, sharedIn } from "../core/share/link.ts"
@@ -17,6 +17,7 @@ import { shareProblem } from "./share-words.ts"
 type Fields = ReturnType<typeof useNewTaskFields>
 
 const LATE = "Reading this plan took too long. Try again."
+const STILL_READ = "The shared page is still being read."
 const isPlan = ({ ways }: SharePreview) => ways.includes("plan")
 
 function fillIn(fields: Fields, plan: SharedPlan): void {
@@ -26,10 +27,14 @@ function fillIn(fields: Fields, plan: SharedPlan): void {
   fields.setFileRevision((value) => value + 1)
 }
 
-/** An attached HTML file that Share made is that plan, not a page to read. */
-async function planAmong(files: File[]): Promise<{ page: File; plan: SharedPlan } | null> {
+/** An attached HTML file that Share made is that plan, not a page to read; `onShared` once one is found. */
+async function planAmong(
+  files: File[],
+  onShared: () => void,
+): Promise<{ page: File; plan: SharedPlan } | null> {
   for (const page of files) {
     if (!/\.html$/i.test(page.name) || !(await page.text()).includes(BUNDLE_TYPE)) continue
+    onShared()
     const preview = await openSharedApi.lookAtFile(page)
     if (!isPlan(preview)) continue
     const file = new File([page], SHARED_PLAN_FILE, { type: "text/html" })
@@ -52,6 +57,17 @@ function whileWanted<T>(
   return () => {
     wanted = false
   }
+}
+
+/** Why a start waits for the shared link in the request, or null: the agent gets the plan, never its bare link. */
+function linkHold(prompt: string, { reading }: SharedReading): string | null {
+  const pasted = sharedIn(prompt)
+  if (pasted === null) return null
+  if (reading.at === "locked") return "Unlock the shared page, or take its link out."
+  if (reading.at === "failed")
+    return pasted.rest === "" ? "Write what you want beside the link to start anyway." : null
+  // One that was read and is no plan stays a link; a plan is filled in once its file is there.
+  return reading.at === "read" && !isPlan(reading.preview) ? null : STILL_READ
 }
 
 /** A link in the request that holds a plan becomes that plan; the other words stay. */
@@ -82,24 +98,34 @@ function usePastedPlan(fields: Fields, waits: boolean): SharedReading {
 export function useNewTaskShared(
   fields: Fields,
   { enabled, onProblem }: { enabled: boolean; onProblem: (problem: string | null) => void },
-): SharedReading {
+): SharedReading & { hold: string | null } {
   const { files, startMode, shared } = fields
-  const waits = enabled && shared === null
-  const attached = waits && startMode === "existing"
+  const existing = startMode === "existing"
+  // A plan filled in before counts only while an existing plan is what the task starts from.
+  const waits = enabled && (shared === null || !existing)
+  const attached = waits && existing
+  const [looking, setLooking] = useState<File[] | null>(null)
   // biome-ignore lint/correctness/useExhaustiveDependencies: the attached files are what is looked at
   useEffect(() => {
     if (!attached) return
     return whileWanted(
-      planAmong(files),
+      planAmong(files, () => setLooking(files)),
       (found) => {
+        setLooking(null)
         if (found === null) return
         fields.setFiles(files.filter((file) => file !== found.page))
         fillIn(fields, found.plan)
       },
-      onProblem,
+      (problem) => {
+        setLooking(null)
+        onProblem(problem)
+      },
     )
   }, [files, attached])
-  return usePastedPlan(fields, waits)
+  const pasted = usePastedPlan(fields, waits)
+  if (!waits) return { ...pasted, hold: null }
+  const checked = attached && looking === files
+  return { ...pasted, hold: checked ? STILL_READ : linkHold(fields.prompt, pasted) }
 }
 
 /** The plan that is filled in, above the field; without it the card asks for a request again. */

@@ -231,6 +231,7 @@ export function useNewTaskModel(props: NewTaskProps) {
   const computed = deriveNewTaskComputed({
     named,
     shared,
+    hold: pastedShared.hold,
     props,
     kind,
     startMode: fields.startMode,

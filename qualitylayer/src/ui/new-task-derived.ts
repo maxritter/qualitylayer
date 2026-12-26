@@ -105,6 +105,8 @@ export function deriveNewTaskComputed(opts: {
   files: File[]
   /** A plan somebody shared, filled in. */
   shared: SharedPlan | null
+  /** Why a shared plan is not there yet, or null. */
+  hold: string | null
   asked: DefaultsAgent | null
   picks: Partial<Record<DefaultsAgent, Partial<PlanningDefaults>>>
   target: ProjectTarget | null
@@ -145,6 +147,7 @@ export function deriveNewTaskComputed(opts: {
     noun: KINDS[kind].noun,
     ...need,
     empty,
+    hold: opts.hold,
     inApp,
     hasProject: target !== null && target.available !== false,
     branchProblem: resolved.problem,
@@ -160,7 +163,7 @@ export function deriveNewTaskComputed(opts: {
     resuming: opts.resuming,
     hasRuns: runs !== null,
   })
-  const copyBlocked = empty || opts.copying
+  const copyBlocked = empty || opts.hold !== null || opts.copying
   const previewKey = JSON.stringify([
     kind,
     startMode,

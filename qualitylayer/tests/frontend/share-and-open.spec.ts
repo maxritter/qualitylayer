@@ -312,6 +312,30 @@ test("a shared link in a request fills the Plan in, on Home and in New task", as
   await fits(page, card)
 })
 
+test("Start waits while a shared link in the request is locked or was not read", async ({
+  page,
+}) => {
+  await page.goto("/app-demo/#/factories/acme-delivery?project=platform")
+  await page.getByTestId("new-task-button").first().click()
+  await page.getByRole("menuitem", { name: /Task/ }).click()
+  const card = page.getByTestId("new-task")
+  const field = card.getByTestId("new-task-field")
+  const start = card.getByRole("button", { name: "Start planning" })
+  await field.fill("https://ended-harbour.shipstatic.com/")
+  await expect(card.getByTestId("shared-problem")).toBeVisible()
+  await expect(card.getByTestId("new-task-note")).toContainText("beside the link")
+  await expect(start).toBeDisabled()
+  await fits(page, card)
+  await field.fill("https://locked-harbour.shipstatic.com/")
+  await expect(card.getByTestId("shared-password")).toBeVisible()
+  await expect(card.getByTestId("new-task-note")).toContainText("Unlock the shared page")
+  await expect(start).toBeDisabled()
+  await card.getByLabel("Password", { exact: true }).fill("harbour-moon")
+  await card.getByRole("button", { name: "Unlock" }).click()
+  await expect(card.getByTestId("shared-facts")).toBeVisible()
+  await expect(card.getByRole("button", { name: "Start from this plan" })).toBeEnabled()
+})
+
 test("the + menu opens Open shared, and Escape gives the focus back", async ({ page }) => {
   await page.goto("/app-demo/#/artifacts")
   const plus = page.getByTestId("new-task-button").first()

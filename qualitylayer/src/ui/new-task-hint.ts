@@ -7,6 +7,8 @@ export type StartHintInput = {
   /** What an empty request asks for instead of "describe the <noun>": an existing plan's own words. */
   need?: string
   empty: boolean
+  /** Why a shared plan is not there yet, or null. */
+  hold?: string | null
   /** The agent runs in QualityLayer; the prompt for another agent needs no project. */
   inApp: boolean
   /** A project folder is chosen and it exists. */
@@ -25,7 +27,7 @@ export function startHint(input: StartHintInput): string | null {
     input.inApp && !input.hasProject ? "choose a project" : null,
   ].filter((need) => need !== null)
   if (missing.length > 0) return sentence(`${missing.join(" and ")} to start.`)
-  if (!input.inApp) return null
+  if (input.hold || !input.inApp) return input.hold ?? null
   if (input.branchProblem !== null) return input.branchProblem
   if (input.choosingFolder) return "Finish choosing the folder first."
   return input.canStart

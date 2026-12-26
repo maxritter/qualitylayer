@@ -153,6 +153,8 @@
       "status": "built",
       "files": [
         "qualitylayer/src/ui/shell/lines.ts",
+        "qualitylayer/src/ui/shell/landing-state.ts",
+        "qualitylayer/src/ui/shell/landing-words.ts",
         "qualitylayer/src/ui/steps/verify/LandingActions.tsx",
         "qualitylayer/src/ui/steps/verify/LandingDiffDialog.tsx",
         "qualitylayer/src/ui/steps/verify/PullRequestList.tsx",

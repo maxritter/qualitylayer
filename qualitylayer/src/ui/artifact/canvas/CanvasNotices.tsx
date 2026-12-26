@@ -2,6 +2,7 @@
 // written.
 
 import { CopyPlusIcon, RotateCwIcon, StickyNoteIcon, TriangleAlertIcon, XIcon } from "lucide-react"
+import { focusOpened } from "@/components/ui/first-focus"
 
 export function CanvasNotices(props: {
   /** The text that could not be saved into the changed design. */
@@ -64,8 +65,7 @@ export function CanvasNotices(props: {
           <StickyNoteIcon aria-hidden="true" />
           <input
             required
-            // biome-ignore lint/a11y/noAutofocus: the person pressed Add note to write it
-            autoFocus
+            ref={focusOpened}
             name="note"
             aria-label="Note"
             placeholder="Add a note to this page"

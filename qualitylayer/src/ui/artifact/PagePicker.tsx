@@ -10,6 +10,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { focusOpened } from "@/components/ui/first-focus"
 
 /**
  * One page of the list: `key` is what `onPick` gets back, `label` is what the person reads. A page with a `group`
@@ -71,8 +72,7 @@ function PagePickerFilter({
     <label className="dg-pp-find">
       <SearchIcon aria-hidden="true" />
       <input
-        // biome-ignore lint/a11y/noAutofocus: the filter is the first thing a long list is for
-        autoFocus
+        ref={focusOpened}
         value={typed}
         placeholder={`Find among ${total} pages`}
         aria-label="Find a page"

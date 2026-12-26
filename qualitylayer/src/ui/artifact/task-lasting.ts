@@ -5,6 +5,7 @@
 // changes, never on a timer.
 
 import type { AlsoArtifact, Artifact } from "../../core/artifact/format.ts"
+import { dashedName } from "../../core/dashed-name.ts"
 import type { Api, BrokenArtifact, LastingArtifact, ProjectArtifacts } from "../api.ts"
 import { type Query, useEventCount, useQuery } from "../hooks.ts"
 
@@ -123,12 +124,7 @@ export function draftedOn(drafts: Artifact[]): Set<string> {
 
 /** An artifact's name from the words the person typed: lower-case letters, digits and dashes, 60 at most. */
 export function slugOf(title: string): string {
-  return title
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 60)
-    .replace(/-+$/g, "")
+  return dashedName(title, 60)
 }
 
 /** Whether a link is one the Keep dialog accepts: https, no login in it. Null when it is; else the reason. */

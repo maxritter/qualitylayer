@@ -1,5 +1,6 @@
 import { cn } from "cn"
 import type { RefObject } from "react"
+import { useScrollStop } from "@/components/ui/scroll-stop"
 import type { ArtifactPageInfo } from "../../core/artifact/format.ts"
 import { LoadingState } from "../kit/LoadingState.tsx"
 import { ArtifactChangeChip, type useArtifactChanges } from "./ArtifactChanges.tsx"
@@ -265,6 +266,7 @@ export function ArtifactPageCanvas(props: Props) {
     pageManager,
   } = props
   const { changes, onSelection } = props
+  const scroller = useScrollStop(canvas)
   const chip = changes?.chip
   const release = () => {
     fragment.current = null
@@ -283,7 +285,7 @@ export function ArtifactPageCanvas(props: Props) {
         disarm={props.disarm}
       />
       <section
-        ref={canvas}
+        ref={scroller}
         className={cn("dg-cvs min-w-0 flex-1", armed && places === 0 && "armed")}
         onScroll={() => onSelection(null)}
         data-testid="artifact-canvas"
@@ -292,8 +294,6 @@ export function ArtifactPageCanvas(props: Props) {
         onWheelCapture={release}
         onPointerDownCapture={release}
         aria-label={`Artifact preview: ${title}`}
-        // biome-ignore lint/a11y/noNoninteractiveTabindex: the overflow region accepts keyboard scrolling
-        tabIndex={0}
       >
         <CanvasStatusBlocks
           pageError={props.pageError}

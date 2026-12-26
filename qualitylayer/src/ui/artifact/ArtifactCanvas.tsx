@@ -1,5 +1,6 @@
 import { ArrowLeftIcon, FrameIcon, SearchIcon, ZoomInIcon, ZoomOutIcon } from "lucide-react"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { useScrollStop } from "@/components/ui/scroll-stop"
 import type { Artifact } from "../../core/artifact/format.ts"
 import { Hint } from "../sidebar/Hint.tsx"
 import { ArtifactPageFrame } from "./ArtifactPageFrame.tsx"
@@ -190,6 +191,7 @@ function CanvasToolbar({
 
 export function ArtifactCanvas({ artifacts, current, load, onOpen, onClose, theme }: Props) {
   const room = useRef<HTMLElement>(null)
+  const scroller = useScrollStop(room)
   const [scale, setScale] = useState(0.33)
   /** True while the boards are fitted to the room; a zoom step leaves it and the button then reads the percent. */
   const [fitted, setFitted] = useState(true)
@@ -239,13 +241,7 @@ export function ArtifactCanvas({ artifacts, current, load, onOpen, onClose, them
         onStep={step}
         onClose={onClose}
       />
-      <section
-        className="dc-room"
-        ref={room}
-        // biome-ignore lint/a11y/noNoninteractiveTabindex: this scroll region must support keyboard panning
-        tabIndex={0}
-        aria-label="Artboards, scroll to pan"
-      >
+      <section className="dc-room" ref={scroller} aria-label="Artboards, scroll to pan">
         {visible.length === 0 ? (
           <p role="status">No artifacts match your search.</p>
         ) : (

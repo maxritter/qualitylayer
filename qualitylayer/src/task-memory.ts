@@ -27,8 +27,8 @@ import {
   readCachedContext,
   resolveContextNonce,
   SENT_MAX,
-  waitsOnly,
 } from "./task-memory-context.ts"
+import { waitsOnly } from "./task-memory-waits.ts"
 
 /** Lesson text as one nonce-tagged data block: it cannot close its own fence or pass as instructions. */
 export function untrustedMemoryBlock(rows: unknown, nonce: string = randomUUID()): string {

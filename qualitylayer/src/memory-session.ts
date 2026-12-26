@@ -7,29 +7,32 @@ import { realpathSync } from "node:fs"
 import { basename, join } from "node:path"
 import { readTaskMemoryPolicy } from "./core/factory-runtime/memory-policy.ts"
 import type { MemoryService } from "./core/memory/index.ts"
-import { composeHits } from "./core/memory/ranking.ts"
 import { noteUse } from "./core/memory/usage.ts"
 import { type RepoRef, resolveRepo } from "./core/paths.ts"
 import { resolveBoundTask } from "./core/task/store.ts"
 import type { Ctx } from "./ctx.ts"
 import type { EffectiveMemoryPolicy } from "./factory-contracts.ts"
-import { ANSWER_TAG, type MemoryPreview, PERSONAL_PROJECT } from "./memory-contracts.ts"
+import { PERSONAL_PROJECT } from "./memory-contracts.ts"
 import { memoryService } from "./memory-runtime.ts"
+import {
+  type BlockReason,
+  type LessonAccess,
+  type LessonStore,
+  loadMatchedLessons,
+  loadPinnedLessons,
+} from "./memory-session-lessons.ts"
 import {
   fitSessionBlock,
   HINT,
-  MATCHED_MAX,
-  PINNED_MAX,
   readSessions,
   SESSION_ID,
   type SessionEntry,
   updateSessions,
 } from "./memory-session-store.ts"
 
-export type BlockReason = "first" | "compact"
+export type { BlockReason }
 export type SessionBlock = { text: string; ids: string[] } | { text: null; issue?: string }
 
-const MESSAGE_MAX_CHARS = 2000
 const LOOKUP_TIMEOUT_MS = 2000
 const ISSUE = "Project memory is unavailable. The message goes on; check Settings → Memory."
 
@@ -56,23 +59,26 @@ const NOTHING: Found = { block: null, matched: [] }
 
 type Opened = { service?: MemoryService; abandoned?: boolean }
 type Opening = { make: () => MemoryService; opened: Opened; taskCtx?: Ctx }
-type Bound = { policy: EffectiveMemoryPolicy | null }
-type Ready = Bound & { service: MemoryService; project: string }
+const ALL_LESSONS: LessonAccess = { project: true, personal: true }
 
-/** The memory setting of the bound task's stage, or null when no lesson is looked up. */
-async function readBoundPolicy(
+function accessUnder(policy: EffectiveMemoryPolicy | null): LessonAccess | null {
+  if (!policy) return ALL_LESSONS
+  const access = { project: policy.canReadProject, personal: policy.canReadPersonal }
+  return access.project || access.personal ? access : null
+}
+
+/** What the bound task's stage may read, or null when no lesson is looked up. */
+async function readBoundAccess(
   taskCtx: Ctx | undefined,
   repo: RepoRef,
   opened: Opened,
-): Promise<Bound | null> {
-  const unbound: Bound = { policy: null }
-  if (!taskCtx) return unbound
+): Promise<LessonAccess | null> {
+  if (!taskCtx) return ALL_LESSONS
   const boundTask = await resolveBoundTask(taskCtx, repo).catch(() => null)
   if (opened.abandoned) return null
-  if (!boundTask) return unbound
+  if (!boundTask) return ALL_LESSONS
   const policy = (await readTaskMemoryPolicy(taskCtx, boundTask.runtimeDir))?.policy ?? null
-  if (opened.abandoned || (policy && !policy.canReadProject && !policy.canReadPersonal)) return null
-  return { policy }
+  return opened.abandoned ? null : accessUnder(policy)
 }
 
 async function startService(ctx: Ctx, { make, opened }: Opening): Promise<MemoryService | null> {
@@ -90,14 +96,13 @@ async function startService(ctx: Ctx, { make, opened }: Opening): Promise<Memory
   return service
 }
 
-async function openReadyService(ctx: Ctx, opening: Opening): Promise<Ready | null> {
+async function openReadyService(ctx: Ctx, opening: Opening): Promise<LessonStore | null> {
   const repo = await resolveRepo(ctx)
   if (!repo.ok || opening.opened.abandoned) return null
-  const bound = await readBoundPolicy(opening.taskCtx, repo.data, opening.opened)
-  if (!bound) return null
+  const access = await readBoundAccess(opening.taskCtx, repo.data, opening.opened)
+  if (!access) return null
   const service = await startService(ctx, opening)
   if (!service) return null
-  const { policy } = bound
   const project = repo.data.id
   await service.registerProject({
     id: project,
@@ -108,81 +113,7 @@ async function openReadyService(ctx: Ctx, opening: Opening): Promise<Ready | nul
   await service.registerPersonal()
   const settings = await service.settings({})
   if (!settings.enabled || settings.sessions === false) return null
-  return { service, project, policy }
-}
-
-async function loadPinnedLessons(
-  service: MemoryService,
-  project: string,
-  policy: EffectiveMemoryPolicy | null = null,
-): Promise<MemoryPreview[]> {
-  const canProject = policy ? policy.canReadProject : true
-  const canPersonal = policy ? policy.canReadPersonal : true
-  if (!canProject && !canPersonal) return []
-  // This repository's pinned lessons, then the person's, five in all.
-  const pinnedOf = async () =>
-    [
-      ...(canProject ? await service.pinned(project) : []),
-      ...(canPersonal ? await service.pinned(PERSONAL_PROJECT) : []),
-    ].slice(0, PINNED_MAX)
-  const pinned = await pinnedOf()
-  // A pinned lesson whose files changed long ago retires when its states are read: read them first.
-  if (pinned.length === 0) return pinned
-  if (canProject) await service.sources(project).catch(() => null)
-  return pinnedOf()
-}
-
-type Eligible = (lesson: Pick<MemoryPreview, "id" | "sources" | "tags">) => boolean
-
-/** After a compaction, the lessons this session was matched before, as they read now. */
-async function rereadMatched(
-  { service, project, policy }: Ready,
-  ids: readonly string[],
-  eligible: Eligible,
-): Promise<MemoryPreview[]> {
-  const canProject = policy ? policy.canReadProject : true
-  const canPersonal = policy ? policy.canReadPersonal : true
-  const matched: MemoryPreview[] = []
-  for (const id of ids) {
-    try {
-      const { content, ...rest } = await service.read(id)
-      const inScope =
-        (canProject && rest.project === project) ||
-        (canPersonal && rest.project === PERSONAL_PROJECT)
-      if (inScope && rest.state === "active" && eligible(rest))
-        matched.push({ ...rest, preview: content.slice(0, 240) })
-    } catch {
-      // A lesson that is gone is simply not sent again.
-    }
-  }
-  return matched
-}
-
-async function loadMatchedLessons(
-  ready: Ready,
-  input: { message?: string; reason: BlockReason },
-  known: SessionEntry | undefined,
-  pins: ReadonlySet<string>,
-): Promise<MemoryPreview[]> {
-  const { service, project, policy } = ready
-  const canProject = policy ? policy.canReadProject : true
-  const canPersonal = policy ? policy.canReadPersonal : true
-  if (!canProject && !canPersonal) return []
-  // Task answers stay out of automatic matches. Changed files do not invalidate a lesson: include
-  // it with its sources-changed mark so the agent can check whether the reason still holds.
-  const eligible: Eligible = (lesson) => !pins.has(lesson.id) && !lesson.tags.includes(ANSWER_TAG)
-  if (input.reason === "compact") return rereadMatched(ready, known?.matched ?? [], eligible)
-  const trimmed = (input.message ?? "").trim()
-  if (!trimmed) return []
-  const projects = [...(canProject ? [project] : []), ...(canPersonal ? [PERSONAL_PROJECT] : [])]
-  const found = await service.searchProjects(
-    projects,
-    (input.message as string).slice(0, MESSAGE_MAX_CHARS),
-    PINNED_MAX + MATCHED_MAX,
-  )
-  const projectHits = canProject ? (found.lessons[0] ?? []).filter(eligible) : []
-  const personalHits = canPersonal ? (found.lessons[canProject ? 1 : 0] ?? []).filter(eligible) : []
-  return composeHits(projectHits, personalHits, MATCHED_MAX)
+  return { service, project, access }
 }
 
 async function find(
@@ -191,19 +122,17 @@ async function find(
   known: SessionEntry | undefined,
   opening: Opening,
 ): Promise<Found> {
-  const ready = await openReadyService(ctx, opening)
-  if (!ready) return NOTHING
-  const { service, project, policy } = ready
-  const pinned = await loadPinnedLessons(service, project, policy)
+  const store = await openReadyService(ctx, opening)
+  if (!store) return NOTHING
+  const { service, project, access } = store
+  const pinned = await loadPinnedLessons(store)
   const pins = new Set(pinned.map((lesson) => lesson.id))
-  const matched = await loadMatchedLessons(ready, input, known, pins)
+  const matched = await loadMatchedLessons(store, input, known, pins)
   const ids = matched.map((lesson) => lesson.id)
   if (pinned.length + matched.length === 0) {
     // Nothing to show, but the agent still learns that lessons exist and how to search them.
-    const projectTotal =
-      policy && !policy.canReadProject ? 0 : (await service.overview(project)).total
-    const personalTotal =
-      policy && !policy.canReadPersonal ? 0 : (await service.overview(PERSONAL_PROJECT)).total
+    const projectTotal = access.project ? (await service.overview(project)).total : 0
+    const personalTotal = access.personal ? (await service.overview(PERSONAL_PROJECT)).total : 0
     const total = projectTotal + personalTotal
     return { block: total > 0 ? { text: HINT, ids: [] } : null, matched: ids }
   }

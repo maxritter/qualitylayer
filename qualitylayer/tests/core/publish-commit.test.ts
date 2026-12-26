@@ -5,6 +5,7 @@
 import { describe, expect, test } from "bun:test"
 import { utimes } from "node:fs/promises"
 import { join } from "node:path"
+import { changeProblem } from "../../src/core/ship/commit-ready.ts"
 import {
   approveChange,
   landingState,
@@ -228,10 +229,30 @@ describe("the commit", () => {
     expect(await sha("HEAD")).toBe(start)
   })
 
-  test("a merge under way is finished in Git first", async () => {
+  test("what is under way in Git is finished there first", async () => {
+    const input = { head: start, open: {}, message: "Add mean", on: "main", newBranch: null }
+    expect(await changeProblem(ctx, repo.repo, input)).toBeNull()
+    for (const [mark, what] of [
+      ["MERGE_HEAD", "merge"],
+      ["CHERRY_PICK_HEAD", "cherry-pick"],
+      ["REVERT_HEAD", "revert"],
+      ["rebase-merge", "rebase"],
+      ["rebase-apply", "rebase"],
+    ]) {
+      const file = at(`.git/${mark}`)
+      await Bun.write(file, `${start}\n`)
+      const problem = await changeProblem(ctx, repo.repo, input)
+      expect(problem?.why).toContain(`A ${what} is under way in this checkout`)
+      await Bun.file(file).delete()
+    }
+  })
+
+  test("a checkout that went to another branch meanwhile is said, with the commit's name", async () => {
     await approved()
-    await Bun.write(at(".git/MERGE_HEAD"), `${start}\n`)
-    expect((await stopped("commit")).why).toContain("A merge is under way")
+    await hook("post-commit", "unset GIT_INDEX_FILE\ngit switch --quiet -c elsewhere")
+    const result = await stopped("commit")
+    expect(result.why).toBe("The checkout went to elsewhere while your commit was being made")
+    expect(result.state).toContain(`Your commit is ${(await sha("ql/feature")).slice(0, 7)}`)
   })
 })
 

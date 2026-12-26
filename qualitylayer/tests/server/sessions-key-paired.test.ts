@@ -221,6 +221,12 @@ test("direct sessions and reused cookies retain proof; fresh key pairing upgrade
   expect(
     sessionAuthority(f.request("/api/config", { cookie: watcherCookie }), f.guard)?.keyPaired,
   ).toBe(false)
+  // Asking for its session again gives a watcher's page nothing it did not have.
+  const again = await f.handle(f.request("/api/session", { cookie: watcherCookie }))
+  expect(f.cookie(again)).toBe(watcherCookie)
+  expect(
+    sessionAuthority(f.request("/api/config", { cookie: watcherCookie }), f.guard)?.keyPaired,
+  ).toBe(false)
   const code = await f.sessions.pair(false, true)
   const promoted = await f.handle(f.request(`/pair/${code}`, { cookie: watcherCookie }, "GET"))
   expect(f.cookie(promoted)).toBe(watcherCookie)

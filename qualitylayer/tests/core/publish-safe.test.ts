@@ -119,6 +119,17 @@ describe("a commit made after the approval", () => {
   })
 })
 
+test("a push from a sheet that showed neither this change nor its commit sends nothing", async () => {
+  await approved()
+  const made = await take("commit")
+  if (!made.done || !("commit" in made)) throw new Error("not committed")
+  const old = { revision: "f".repeat(64), commit: start }
+  expect(await stopped("push", old)).toMatchObject({ review: true })
+  expect(await branches("origin")).not.toContain("ql/feature")
+  // The sheet whose own click made the commit goes on.
+  expect(await take("push", { ...old, commit: made.commit })).toMatchObject({ done: true })
+})
+
 test("commits the base here has and the remote lacks are named before the click", async () => {
   const early = await commit("early.txt", "early\n", "not pushed")
   await approved("main")

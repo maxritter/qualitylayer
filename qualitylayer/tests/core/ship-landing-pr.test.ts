@@ -230,13 +230,37 @@ describe("the App's view and the poll's detection", () => {
     expect((await landingView(ctx, task))?.approvedHead).toBe(approved)
   })
 
-  test("the person's Mark as merged survives a detection running at the same time", async () => {
+  /** The same files, with `first` done just before the record is locked: another window was faster. */
+  const after = (first: () => Promise<unknown>): typeof ctx => {
+    let waiting: typeof first | null = first
+    const withLock: typeof ctx.fs.withLock = async (path, action, options) => {
+      const now = waiting
+      waiting = null
+      await now?.()
+      return ctx.fs.withLock(path, action, options)
+    }
+    return { ...ctx, fs: { ...ctx.fs, withLock } }
+  }
+
+  test("the person's Mark as merged survives a detection that began before it", async () => {
     await approvedBranch()
-    const [, marked] = await Promise.all([landingState(ctx, task), markMerged(ctx, task)])
-    expect(marked.ok && marked.data.how).toBe("person")
+    await git("switch", "--quiet", "main")
+    await git("merge", "--quiet", "--ff-only", "ql/feature")
+    await landingState(
+      after(() => markMerged(ctx, task)),
+      task,
+    )
     expect((await landingView(ctx, task))?.how).toBe("person")
     const record = JSON.parse(await Bun.file(landingPath(task)).text())
     expect(record.landed.how).toBe("person")
+  })
+
+  test("Approve change on an approval that was replaced meanwhile is refused", async () => {
+    await approvedBranch()
+    const later = await commit("feature.txt", "three\n", "feature: three")
+    const again = after(() => recordApproval(ctx, task, "ql/feature"))
+    const refused = await approveChange(again, task, later)
+    expect(!refused.ok && refused.error.message).toContain("The approval changed.")
   })
 
   test("a branch reset to the base without the approved work is not landed but rewritten", async () => {

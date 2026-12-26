@@ -2,17 +2,21 @@
 // own stage is refused for another one there by now; the last approval, and every request for changes,
 // records and keeps the one they read.
 import { afterEach, describe, expect, test } from "bun:test"
-import { readdir, readFile, rm, writeFile } from "node:fs/promises"
+import { readdir, readFile, rm, utimes, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { readerPackage } from "../../src/core/build-package.ts"
 import { parseDoc } from "../../src/core/docs/frontmatter.ts"
 import { stageGateHold } from "../../src/core/factory-runtime/stage-hold.ts"
 import { ensureFinalReview, open, readGate, record } from "../../src/core/gate/gate.ts"
 import { stampApprovedDocuments } from "../../src/core/gate/gate-settle-stamp.ts"
+import { writeGate } from "../../src/core/gate/gate-types.ts"
 import { approvalCurrent } from "../../src/core/gate/revision.ts"
+import { pageInApproval } from "../../src/core/stop/approved-digest.ts"
+import { showStopPage } from "../../src/core/stop/decision.ts"
+import { readStopPage } from "../../src/core/stop/page.ts"
 import { shownVersion, unopenedVersion } from "../../src/core/stop/page-stamp.ts"
 import { keepPageCopy, readPageCopy, stampStopPage } from "../../src/core/stop/record.ts"
-import { readShown } from "../../src/core/stop/shown.ts"
+import { keepShown, lastShown, readShown, wasShown } from "../../src/core/stop/shown.ts"
 import { finalStop, planStop, taskStops } from "../../src/core/stop/stops.ts"
 import { advance } from "../../src/core/task/machine.ts"
 import { appendEvent, patchReadme, type Task } from "../../src/core/task/store.ts"
@@ -322,6 +326,29 @@ describe("the last approval", () => {
     )
   })
 
+  test("given before the task was built on again is not the one of the result that stands", async () => {
+    const w = await world()
+    const { task, id, send } = await reviewing(w)
+    unwrap(await send(await onScreen(w, id, "verify")))
+    const stop = await finalStop(w.ctx, task)
+    const gate = await readGate(w.ctx, task)
+    if (stop === null || gate === null) throw new Error("No approval")
+    expect(await pageInApproval(w.ctx, task, stop)).toBe(gate.page?.digest)
+    await writeGate(w.ctx, task, { ...gate, reopened: true })
+    expect(await pageInApproval(w.ctx, task, stop)).toBeUndefined()
+  })
+
+  test("without a page leaves no earlier page as the approved copy", async () => {
+    const w = await world()
+    const { task, send } = await reviewing(w)
+    const file = "artifacts/page-verify.html"
+    const earlier = { copy: "approved", file, digest: "one", html: HTML("Round one") } as const
+    await keepPageCopy(w.ctx, task, "verify", earlier)
+    await rm(join(task.dir, file))
+    unwrap(await send(null))
+    expect(await readPageCopy(w.ctx, task, "verify", "approved")).toBeNull()
+  })
+
   test("a page read before any command noted it still grows old with the code", async () => {
     const w = await world()
     const { task, id, send } = await reviewing(w)
@@ -331,6 +358,47 @@ describe("the last approval", () => {
     await stampStopPage(w.ctx, task, stop)
     await writeFile(join(w.cwd, "app.ts"), "export const one = 3\n")
     expect((await pageOf(w, task))?.older).toEqual(["app.ts"])
+  })
+})
+
+describe("the versions that were shown", () => {
+  const digestOf = (at: number) => String(at).repeat(64)
+
+  test("of more than are kept, the oldest go and the newest is the last shown", async () => {
+    const w = await world()
+    const { task } = await planned(w)
+    const dir = join(task.runtimeDir, "stop-pages")
+    for (let at = 1; at <= 9; at++) {
+      await keepShown(w.ctx, task, "plan", { digest: digestOf(at), html: HTML(`Version ${at}`) })
+      // Each its own time: files written in one go can share a millisecond.
+      for (const name of await readdir(dir))
+        if (name.includes(digestOf(at))) await utimes(join(dir, name), at, at)
+    }
+    expect(await lastShown(w.ctx, task, "plan")).toBe(digestOf(9))
+    expect(await readShown(w.ctx, task, "plan", digestOf(9))).toContain("Version 9")
+    expect(await wasShown(w.ctx, task, "plan", digestOf(1))).toBe(false)
+  })
+
+  test("a page drawn again while it is read is kept as neither version", async () => {
+    const w = await world()
+    const { task } = await planned(w)
+    const file = await draw(task, "plan", HTML("One flag"))
+    const stop = await planStop(w.ctx, task)
+    if (stop === null) throw new Error("No Plan stop")
+    const first = (await readStopPage(w.ctx, task, "plan"))?.digest ?? ""
+    // Its version is known; its words are read after it was drawn again.
+    let drawn = false
+    const { fs } = w.ctx
+    const readFile: Ctx["fs"]["readFile"] = async (path) => {
+      if (path === file && !drawn) {
+        drawn = true
+        await draw(task, "plan", HTML("Two flags"))
+      }
+      return fs.readFile(path)
+    }
+    const shown = await showStopPage({ ...w.ctx, fs: { ...fs, readFile } }, task, stop)
+    expect(shown?.html).toContain("Two flags")
+    expect(await wasShown(w.ctx, task, "plan", first)).toBe(false)
   })
 })
 

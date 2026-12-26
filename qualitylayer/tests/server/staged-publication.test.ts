@@ -16,6 +16,7 @@ import { resolveRepo } from "../../src/core/paths.ts"
 import { recordApproval } from "../../src/core/ship/landing.ts"
 import type { StepResult } from "../../src/core/ship/publish.ts"
 import type { PublishFacts } from "../../src/core/ship/publish-facts.ts"
+import { setArchived } from "../../src/core/task/archive.ts"
 import { advance } from "../../src/core/task/machine.ts"
 import { loadTask, patchReadme, registerProject, type Task } from "../../src/core/task/store.ts"
 import { type Result, realCtx } from "../../src/ctx.ts"
@@ -235,4 +236,16 @@ test("approved files that changed again are not published from there either", as
   })
   expect(result).toMatchObject({ done: false, state: "Nothing was committed or pushed." })
   expect(await w.git("rev-list", "--count", "main..HEAD")).toBe("0")
+})
+
+test("an archived task publishes nothing until it is restored", async () => {
+  const w = await world()
+  const { slug, load } = await atStagedPullRequest(w)
+  const { revision, to } = await publish(w, slug)
+  const click = { step: "commit", revision, to, message: "Add the table" }
+  await setArchived(w.ctx, await load(), true)
+  expect(JSON.stringify(await publish(w, slug, click))).toContain("creating its pull request")
+  expect(await w.git("rev-list", "--count", "main..HEAD")).toBe("0")
+  await setArchived(w.ctx, await load(), false)
+  expect((await publish(w, slug, click)).result).toMatchObject({ done: true })
 })

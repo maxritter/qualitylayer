@@ -240,6 +240,20 @@ test("a source that is not one UTF-8 Markdown or text plan is refused and starts
   expect([...fs.files.keys()].some((path) => path.includes("/docs/plans/"))).toBe(false)
 })
 
+test("a Chat's saved plan that changed since it was kept does not start the Plan", async () => {
+  const { ctx, fs, task } = await adopted()
+  const enter = async () => {
+    const entered = await advance(ctx, { ...task, stage: "chat" }, "plan_adopted", {
+      type: "feature",
+    })
+    return entered.ok ? "" : entered.error.message
+  }
+  const refused = "with its original and record intact"
+  expect(await enter()).not.toContain(refused)
+  fs.files.set(join(task.dir, ORIGINAL_FILE), `${PLAN}One more step.`)
+  expect(await enter()).toContain(refused)
+})
+
 test("plan_adopted is refused for a task that is planning already", async () => {
   const { ctx, repo } = await setup()
   const planned = await startTask(ctx, repo, "Add rate limits")

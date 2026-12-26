@@ -6,11 +6,14 @@ import { afterEach, describe, expect, test } from "bun:test"
 import { chmod } from "node:fs/promises"
 import { delimiter, join } from "node:path"
 import { writeComments } from "../../src/core/gate/comment-types.ts"
+import { FINAL, type GateFile, writeGate } from "../../src/core/gate/gate-types.ts"
+import { shipStatePath } from "../../src/core/ship/closing-record.ts"
 import { publishFacts } from "../../src/core/ship/publish-facts.ts"
+import { finishedClosing } from "../../src/core/ship/publish-gate.ts"
 import { pullRequestOf } from "../../src/core/ship/pull-request.ts"
 import { realCtx } from "../../src/ctx.ts"
 import { FAKE_PULL_URL, installFakeGh } from "../helpers/fakeGh.ts"
-import { git, repo, sha, task } from "../helpers/landingRepo.ts"
+import { ctx, git, repo, sha, task } from "../helpers/landingRepo.ts"
 import { approved, bare, publishRepo, sheet, step } from "../helpers/publishRepo.ts"
 
 publishRepo()
@@ -82,6 +85,43 @@ test("a pull request that shows another commit than the approved one is not call
   expect("state" in made ? made.state : "").toContain(FAKE_PULL_URL)
 })
 
+test("nor one with a commit on top of the approved one", async () => {
+  const { gh, on } = await onGitHub()
+  await approved()
+  for (const name of ["commit", "push"] as const) await step(name, await sheet(on), on)
+  const more = await git("commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "theirs")
+  gh.pull({ head: more, branch: "ql/feature" })
+  const made = await step("create", { ...(await sheet(on)), ...request }, on)
+  expect("why" in made ? made.why : "").toContain(`shows another commit (${more.slice(0, 7)})`)
+})
+
+test("nothing is pushed while Git cannot tell whether the branch holds the approved commit", async () => {
+  await approved()
+  await step("commit", await sheet())
+  const run: typeof ctx.git.run = async (cwd, args, options) =>
+    args[0] === "merge-base"
+      ? { code: 128, stdout: "", stderr: "fatal: bad object" }
+      : ctx.git.run(cwd, args, options)
+  const unsure = { ...ctx, git: { ...ctx.git, run } }
+  const result = await step("push", await sheet(), unsure)
+  expect("why" in result ? result.why : "").toContain("Git could not tell whether ql/feature")
+  expect(await git("ls-remote", "--heads", "origin")).not.toContain("ql/feature")
+})
+
+test("the closing mark stays until the final approval is applied", async () => {
+  const mark = join(task.runtimeDir, "closing-pending")
+  await ctx.fs.mkdir(task.runtimeDir)
+  await ctx.fs.writeFile(mark, "review\n")
+  await ctx.fs.writeFile(shipStatePath(task), "{}")
+  const gate: GateFile = { id: "review", target: FINAL, opened: 1, decision: "approved" }
+  await writeGate(ctx, task, gate)
+  expect(await finishedClosing(ctx, task)).toBe(false)
+  expect(await ctx.fs.exists(mark)).toBe(true)
+  await writeGate(ctx, task, { ...gate, settled: true })
+  expect(await finishedClosing(ctx, task)).toBe(true)
+  expect(await ctx.fs.exists(mark)).toBe(false)
+})
+
 describe("a pull request that GitHub made", () => {
   /** A branch that is pushed, and the sheet's last step on it. */
   async function pushed() {
@@ -116,6 +156,16 @@ describe("a pull request that GitHub made", () => {
     gh.odd()
     expect(await create()).toMatchObject({ done: true, url: FAKE_PULL_URL, existing: true })
     expect(creates()).toBe(1)
+  })
+
+  test("is a draft only when the sheet says so", async () => {
+    const { gh, create } = await pushed()
+    const asked = () => gh.calls().findLast(([, what]) => what === "create")
+    await create()
+    expect(asked()).not.toContain("--draft")
+    gh.pull({ head: await sha("HEAD"), branch: "ql/feature", state: "CLOSED" })
+    await create({ draft: true })
+    expect(asked()).toContain("--draft")
   })
 
   test("before asking the reviewers failed is created, with what is missing", async () => {

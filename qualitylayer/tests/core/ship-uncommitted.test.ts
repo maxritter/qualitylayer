@@ -11,8 +11,10 @@ import {
   landingView,
   recordApproval,
 } from "../../src/core/ship/landing.ts"
+import { writePullRequestRecord } from "../../src/core/ship/pr-record.ts"
 import { patchReadme } from "../../src/core/task/store.ts"
 import { commit, ctx, git, landingRepo, repo, sha, task } from "../helpers/landingRepo.ts"
+import { plan } from "../helpers/publishRepo.ts"
 
 landingRepo()
 
@@ -122,6 +124,22 @@ describe("approved, not committed", () => {
     expect(await landingState(ctx, task)).toMatchObject({
       state: "landing",
       uncommitted: { files: FILES, gone: true },
+    })
+  })
+
+  test("a pull request merged meanwhile did not carry them", async () => {
+    await plan(FILES)
+    await git("switch", "--quiet", "-c", "ql/feature")
+    const head = await commit("first.py", "first\n", "first")
+    await approvedUncommitted("ql/files")
+    await writePullRequestRecord(ctx, task, {
+      ...{ url: "https://github.com/acme/app/pull/7", number: 7, state: "merged", head },
+      ...{ base: "main", branch: "ql/files", checks: [], threads: [] },
+      ...{ changesRequested: false, reviewers: [], stats: null, readAt: 1 },
+    })
+    expect(await landingState(ctx, task)).toMatchObject({
+      state: "landing",
+      uncommitted: { files: FILES },
     })
   })
 

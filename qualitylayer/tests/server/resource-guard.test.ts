@@ -2,7 +2,7 @@
 // events and the polls stretch. The decision is pure; the guard is driven with a fake clock and
 // fake counters, so no test waits 30 seconds.
 
-import { expect, test } from "bun:test"
+import { expect, spyOn, test } from "bun:test"
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -256,6 +256,32 @@ test("with dropOnMemoryPressure off, a memoryPressure event drops nothing", asyn
   } finally {
     stop()
     dropPullRequestCache()
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test("a stopped guard keeps no timer", () => {
+  const root = mkdtempSync(join(tmpdir(), "ql-guard-stop-"))
+  const ctx = realCtx({ env: { HOME: root, QUALITYLAYER_HOME: join(root, "home") } })
+  const running = new Set<unknown>()
+  const start = spyOn(globalThis, "setInterval").mockImplementation((() => {
+    const timer = { unref: () => timer }
+    running.add(timer)
+    return timer
+  }) as unknown as typeof setInterval)
+  const end = spyOn(globalThis, "clearInterval").mockImplementation((timer) => {
+    running.delete(timer)
+  })
+  try {
+    const stop = startResourceGuard(ctx, cachingGit(ctx), new Pace(), {
+      dropOnMemoryPressure: false,
+    })
+    expect(running.size).toBe(1)
+    stop()
+    expect(running.size).toBe(0)
+  } finally {
+    start.mockRestore()
+    end.mockRestore()
     rmSync(root, { recursive: true, force: true })
   }
 })

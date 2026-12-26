@@ -3,9 +3,11 @@ import { join } from "node:path"
 import { clearWorkingRecords, workingDirectory } from "../../src/core/git/working-records.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { isArchived, setArchived } from "../../src/core/task/archive.ts"
+import { bindSession, keyOf } from "../../src/core/task/binding.ts"
 import { advance } from "../../src/core/task/machine.ts"
 import { createTask, readEvents, readmeFrontmatter } from "../../src/core/task/store.ts"
 import type { Ctx } from "../../src/ctx.ts"
+import { answerUpgradeWorld } from "../helpers/answer-upgrade.ts"
 import { memCtx } from "../helpers/memCtx.ts"
 
 for (const fault of [null, "busy", "unwritable"] as const) {
@@ -60,3 +62,21 @@ for (const fault of [null, "busy", "unwritable"] as const) {
     })
   }
 }
+
+test("a task that ends lets its session go", async () => {
+  for (const last of ["gate_approved", "user_abandoned"] as const) {
+    const w = await answerUpgradeWorld({ CLAUDE_CODE_SESSION_ID: "ending-session" })
+    await bindSession(w.ctx, w.task)
+    const note = join(
+      ...[w.ctx.home, "projects", w.repo.id, "sessions", `${keyOf("ending-session")}.json`],
+    )
+    let task = w.task
+    for (const event of ["gate_approved", "tasks_complete", last] as const) {
+      expect(await w.ctx.fs.exists(note)).toBe(true)
+      const step = await advance(w.ctx, task, event)
+      if (!step.ok) throw new Error(step.error.message)
+      task = step.data
+    }
+    expect(await w.ctx.fs.exists(note)).toBe(false)
+  }
+})

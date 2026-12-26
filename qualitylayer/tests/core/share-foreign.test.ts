@@ -13,14 +13,17 @@ import { mutateArtifact, sourceRevision } from "../../src/core/artifact/workspac
 import { writeConfig } from "../../src/core/config.ts"
 import { parseDoc } from "../../src/core/docs/frontmatter.ts"
 import { open as openGate } from "../../src/core/gate/gate.ts"
+import { approvalsOf } from "../../src/core/gate/plan-approval.ts"
+import { SHARED_PAGES_KEPT } from "../../src/core/home-caps.ts"
 import { planPayload } from "../../src/core/next/plan.ts"
 import { compass } from "../../src/core/next.ts"
+import { projectRuntimeDir } from "../../src/core/paths.ts"
 import { quotedBlock } from "../../src/core/quoted.ts"
 import { withBlock } from "../../src/core/share/block.ts"
 import { type Bundle, textFile, writeBundle } from "../../src/core/share/bundle.ts"
 import { adoptPlan, openAsPlan } from "../../src/core/share/open-plan.ts"
 import { isReceived, receivedWords } from "../../src/core/share/received.ts"
-import { sharedPage } from "../../src/core/share/records.ts"
+import { saveSharedPage, sharedPage, sharedPages, taskPage } from "../../src/core/share/records.ts"
 import { readAdoption } from "../../src/core/task/adoption.ts"
 import { originalPlanContext } from "../../src/core/task/adoption-context.ts"
 import { patchReadme, type Task } from "../../src/core/task/store.ts"
@@ -30,7 +33,7 @@ import { openArtifact } from "../../src/server/artifacts.ts"
 import { sharedFile } from "../../src/server/share.ts"
 import { targetOfFile } from "../../src/server/share-target.ts"
 import { homeOf, made, opened, page, stdin } from "../helpers/shareWorld.ts"
-import { cleanWorlds, unwrap, type World, world } from "../helpers/stopWorld.ts"
+import { cleanWorlds, planned, unwrap, type World, world } from "../helpers/stopWorld.ts"
 import { replaceBody, TASK_PLAN, TASK_PLAN_AGENTS } from "../helpers/taskDocs.ts"
 
 afterAll(cleanWorlds)
@@ -201,6 +204,24 @@ describe("a page stays someone else's", () => {
     expect(await isTheirs(w, ".qualitylayer/artifacts/own/index.html")).toBe(false)
   }, 30_000)
 
+  test("however many of one's own are shared after it", async () => {
+    const w = await world()
+    const shared = (page: string, at: number) => ({ page, title: page, content: "", at })
+    const { lineage } = made()
+    const received = { at: 1, comments: [] }
+    await saveSharedPage(w.ctx, w.repo.id, { ...shared("project:theirs", 1), lineage, received })
+    // A full list, as many shares would leave it.
+    const path = join(projectRuntimeDir(w.ctx, w.repo.id), "sharing.json")
+    const saved = JSON.parse(await readFile(path, "utf8"))
+    for (let at = 2; at <= SHARED_PAGES_KEPT; at++)
+      saved.pages.push({ ...shared(`project:own-${at}`, at), lineage })
+    await writeFile(path, JSON.stringify(saved))
+    await saveSharedPage(w.ctx, w.repo.id, { ...shared("project:newest", 9999), lineage })
+    expect(await sharedPages(w.ctx, w.repo.id)).toHaveLength(SHARED_PAGES_KEPT)
+    expect((await sharedPage(w.ctx, w.repo.id, "project:theirs"))?.received).toEqual(received)
+    expect(await sharedPage(w.ctx, w.repo.id, "project:own-2")).toBeUndefined()
+  })
+
   test("as a design a plan brought", async () => {
     const w = await world()
     const task = await start(w, plan({ designs: [textFile("login.html", page("Login"))] }))
@@ -286,6 +307,18 @@ describe("someone else's plan waits for the person's own approval", () => {
     },
     60_000,
   )
+
+  test("also when their page came back without a comment", async () => {
+    const w = await world()
+    await writeConfig(w.ctx, { gateMode: "verify-only" })
+    const { task } = await planned(w)
+    expect(await approvalsOf(w.ctx, task)).toBe("verify-only")
+    await saveSharedPage(w.ctx, w.repo.id, {
+      ...{ page: taskPage(task.slug, "page-plan"), title: "Plan", content: "" },
+      ...{ at: 1, lineage: made().lineage, received: { at: 1, comments: [] } },
+    })
+    expect(await approvalsOf(w.ctx, task)).toBe("two-gates")
+  })
 
   test("also when it starts from a page they shared; one's own plan follows Settings", async () => {
     const w = await world()

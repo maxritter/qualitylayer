@@ -21,7 +21,8 @@ import { planReviewDigest } from "../../src/core/review/plan-input.ts"
 import { retainEvidenceRows } from "../../src/core/review/screens-retention.ts"
 import { recordEvidence } from "../../src/core/review/screens-store.ts"
 import { screenSurfaces } from "../../src/core/review/screens-surfaces.ts"
-import { stampStopPage } from "../../src/core/stop/record.ts"
+import { readStopPage } from "../../src/core/stop/page.ts"
+import { carryStamp, stampStopPage } from "../../src/core/stop/record.ts"
 import { finalStop } from "../../src/core/stop/stops.ts"
 import { advance } from "../../src/core/task/machine.ts"
 import { patchReadme, type Task } from "../../src/core/task/store.ts"
@@ -285,6 +286,26 @@ describe("the result's page", () => {
     await draw(task, "verify", HTML("Drawn too early"), Date.now() - 60_000)
     expect(await older(w, task)).toEqual(["app.ts"])
     await stampStopPage(w.ctx, task, stop)
+    expect(await older(w, task)).toEqual(["app.ts"])
+  })
+
+  test("words changed by hand carry the code stamp of their own version only", async () => {
+    const w = await world()
+    const task = await built(w)
+    const stop = await finalStop(w.ctx, task)
+    if (stop === null) throw new Error("No final stop")
+    await draw(task, "verify", HTML("Result"), later())
+    await stampStopPage(w.ctx, task, stop)
+    // Drawn before the last edit, seen by no command, then its words are changed by hand.
+    const unseen = async (words: string) => {
+      await draw(task, "verify", HTML(words), Date.now() - 60_000)
+      const page = await readStopPage(w.ctx, task, "verify")
+      if (page === null) throw new Error("No page")
+      return page
+    }
+    const before = await unseen("Drawn too early")
+    await draw(task, "verify", HTML("Drawn too early, reworded"), Date.now() - 50_000)
+    await carryStamp(w.ctx, task, stop, before)
     expect(await older(w, task)).toEqual(["app.ts"])
   })
 

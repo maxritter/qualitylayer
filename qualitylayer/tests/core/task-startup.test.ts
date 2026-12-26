@@ -8,6 +8,7 @@ import { projectRuntimeDir, resolveRepo } from "../../src/core/paths.ts"
 import { keyOf } from "../../src/core/task/binding.ts"
 import { startTask } from "../../src/core/task/startup.ts"
 import { listTasks, loadTask, readmePath } from "../../src/core/task/store.ts"
+import { claimTaskReservation } from "../../src/core/task/store-reservation.ts"
 import { memCtx } from "../helpers/memCtx.ts"
 
 describe("a QL request starts with a real Plan task", () => {
@@ -176,6 +177,16 @@ describe("a QL request starts with a real Plan task", () => {
     expect(await mem.ctx.fs.exists(`${project}/sessions`)).toBe(false)
     expect(await mem.ctx.fs.exists(`${first.data.task.runtimeDir}/session.json`)).toBe(false)
     expect(await mem.ctx.fs.exists(`${first.data.task.runtimeDir}/question.json`)).toBe(false)
+  })
+  test("a half-started task is not taken for another request of the same session", async () => {
+    const { ctx } = memCtx({ env: { CODEX_THREAD_ID: "reserved-session" } })
+    const repo = await resolveRepo(ctx)
+    if (!repo.ok) throw new Error("missing repo")
+    const reserved = { slug: "2026-12-26-export-report", owner: keyOf("reserved-session") }
+    const claim = (request: string) => claimTaskReservation(ctx, repo.data, reserved, request)
+    expect(await claim("Export report")).toBeNull()
+    await expect(claim("Import report")).rejects.toThrow("belongs to another request")
+    expect(await claim("Export report")).toBeNull()
   })
   test("a corrupted startup filename cannot overwrite a file outside its task", async () => {
     const mem = memCtx({ env: { CODEX_THREAD_ID: "filename-owner" } })

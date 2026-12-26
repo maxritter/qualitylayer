@@ -1,8 +1,8 @@
 // A new version over the copy that is here: nothing the person had is lost, a failure changes nothing,
 // and only the page it is a version of can be replaced.
 
-import { afterAll, describe, expect, test } from "bun:test"
-import { mkdir, readFile, writeFile } from "node:fs/promises"
+import { afterAll, describe, expect, mock, test } from "bun:test"
+import fsPromises, { mkdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { runCanvas } from "../../src/core/artifact/canvas.ts"
 import { keepArtifact } from "../../src/core/artifact/lasting-keep.ts"
@@ -14,7 +14,7 @@ import { nextVersion, relationOf } from "../../src/core/share/lineage.ts"
 import { openAsPlan, openOverPlan } from "../../src/core/share/open-plan.ts"
 import { saveSharedPage, sharedPages, taskPage } from "../../src/core/share/records.ts"
 import { originalIntact, readAdoption } from "../../src/core/task/adoption.ts"
-import { loadTask, type Task } from "../../src/core/task/store.ts"
+import { loadTask, patchReadme, type Task } from "../../src/core/task/store.ts"
 import { sharedFile } from "../../src/server/share.ts"
 import { targetOfFile } from "../../src/server/share-target.ts"
 import { knownCopies } from "../../src/server/shared-copies.ts"
@@ -163,6 +163,51 @@ describe("all or nothing", () => {
       expect(await snapshot(artifacts(w))).toEqual(files)
       expect(await sharedPages(w.ctx, w.repo.id)).toEqual(records)
     }
+  })
+
+  test("a folder that cannot take the name leaves the one here in its place", async () => {
+    const w = await world()
+    const first = folder([index("first"), textFile("a.css", "a{}")])
+    const { file } = await opened(w, first)
+    const before = await snapshot(artifacts(w))
+    const dir = join(artifacts(w), "tide")
+    const real = { ...fsPromises }
+    // Another program holds the name in the moment the old folder is out of the way.
+    let aside: unknown
+    const rename: typeof real.rename = async (from, to) => {
+      if (from === dir) aside = to
+      if (to === dir && from !== aside) throw new Error("EBUSY")
+      return real.rename(from, to)
+    }
+    mock.module("node:fs/promises", () => ({ ...real, rename }))
+    try {
+      const next = later(first, { files: [index("second"), textFile("a.css", "b{}")] })
+      expect((await open(w, next, { artifact: file })).ok).toBe(false)
+      expect(aside).toBeDefined()
+    } finally {
+      mock.module("node:fs/promises", () => real)
+    }
+    expect(await snapshot(artifacts(w))).toEqual(before)
+  })
+
+  test("a design of a closed task is not written over", async () => {
+    const w = await world()
+    const bundle = folder([index("first"), textFile("a.css", "a{}")])
+    const { task, id } = await planned(w)
+    const file = join(task.dir, "artifacts/dial/index.html")
+    await mkdir(join(task.dir, "artifacts/dial"), { recursive: true })
+    await writeFile(file, page("as approved"))
+    await saveSharedPage(w.ctx, w.repo.id, {
+      ...{ page: taskPage(task.slug, "dial"), title: "Tide", at: 1, content: "" },
+      lineage: bundle.lineage,
+    })
+    const next = later(bundle, { files: [index("theirs"), textFile("a.css", "b{}")] })
+    const over = { artifact: "artifacts/dial/index.html", task: id }
+    await patchReadme(w.ctx, task, { stage: "shipped" })
+    expect((await open(w, next, over)).ok).toBe(false)
+    expect(await readFile(file, "utf8")).toBe(page("as approved"))
+    await patchReadme(w.ctx, task, { stage: "plan" })
+    expect((await open(w, next, over)).ok).toBe(true)
   })
 
   test("a design that does not draw changes nothing", async () => {

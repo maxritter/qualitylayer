@@ -4,10 +4,12 @@ import { join } from "node:path"
 import { NATIVE_AGENTS } from "../../src/core/agents/ids.ts"
 import { NATIVE_PEERS_MAX } from "../../src/core/home-caps.ts"
 import { repoIdFrom } from "../../src/core/paths.ts"
+import { setArchived } from "../../src/core/task/archive.ts"
 import {
   adoptPaneBinding,
   bindSession,
   CLAIM_MS,
+  claimedByOthers,
   clearTaskBindings,
   keyOf,
   sessionKey,
@@ -19,7 +21,16 @@ import {
   workflowBindingPath,
 } from "../../src/core/task/binding-index.ts"
 import { observedTarget } from "../../src/core/task/bound-target.ts"
-import { createTask, keepAlive, type Task, touchSession } from "../../src/core/task/store.ts"
+import {
+  createTask,
+  keepAlive,
+  resolveBoundTask,
+  resolveTask,
+  type Task,
+  touchSession,
+} from "../../src/core/task/store.ts"
+import type { Ctx } from "../../src/ctx.ts"
+import { answerUpgradeWorld } from "../helpers/answer-upgrade.ts"
 import { world as realWorld } from "../helpers/lastingWorld.ts"
 import { memCtx } from "../helpers/memCtx.ts"
 
@@ -48,6 +59,20 @@ async function world(env: Record<string, string> = { CLAUDE_CODE_SESSION_ID: SES
   if (!a || !b) throw new Error("Missing target fixture repositories")
   return { ...made, a, b }
 }
+
+/** The same context, asked from inside the agent session `SESSION`. */
+const inSession = (ctx: Ctx): Ctx => ({
+  ...ctx,
+  env: {
+    ...ctx.env,
+    get: (name) =>
+      name === "CLAUDE_CODE_SESSION_ID"
+        ? SESSION
+        : name === "QUALITYLAYER_AGENT"
+          ? "claude-code"
+          : ctx.env.get(name),
+  },
+})
 
 test("explicit target validates only its selected checkout without native cwd or project discovery", async () => {
   const w = await world()
@@ -109,23 +134,11 @@ test("real Git accepts the selected B worktree and blocks its path after reuse b
     const a = await w.repo("launch-a"),
       b = await w.repo("target-b")
     const task = await b.task("Keep the recorded repository identity")
-    const withIdentity = (ctx: typeof b.ctx) => ({
-      ...ctx,
-      env: {
-        ...ctx.env,
-        get: (name: string) =>
-          name === "CLAUDE_CODE_SESSION_ID"
-            ? SESSION
-            : name === "QUALITYLAYER_AGENT"
-              ? "claude-code"
-              : ctx.env.get(name),
-      },
-    })
-    await bindSession(withIdentity(b.ctx), task)
+    await bindSession(inSession(b.ctx), task)
     const checkout = join(w.root, "selected-worktree")
     await b.git("worktree", "add", "--detach", checkout, "HEAD")
     await b.ctx.fs.writeFile(join(task.runtimeDir, "session.json"), JSON.stringify({ checkout }))
-    expect(await observedTarget(withIdentity(w.ctxAt(a.dir)), KEY)).toMatchObject({
+    expect(await observedTarget(inSession(w.ctxAt(a.dir)), KEY)).toMatchObject({
       kind: "bound",
       repo: { root: checkout, id: b.ref.id },
     })
@@ -133,7 +146,7 @@ test("real Git accepts the selected B worktree and blocks its path after reuse b
     await b.ctx.fs.mkdir(checkout)
     expect((await b.ctx.git.run(checkout, ["init", "-q", "-b", "main"])).code).toBe(0)
     // A new native hook owns a fresh existing discovery/cache context.
-    expect(await observedTarget(withIdentity(w.ctxAt(a.dir)), KEY)).toEqual({ kind: "blocked" })
+    expect(await observedTarget(inSession(w.ctxAt(a.dir)), KEY)).toEqual({ kind: "blocked" })
   } finally {
     await w.cleanup()
   }
@@ -380,4 +393,33 @@ test("a failed index publication restores prior binding authority", async () => 
   expect(await w.ctx.fs.readFile(bindingIndexPath(w.ctx, KEY))).toBe(before)
   expect(await observedTarget(w.ctx, KEY)).toMatchObject({ kind: "bound", slug: "prior" })
   expect(await w.ctx.fs.exists(workflowBindingPath(w.ctx, { repoId: w.b.id }, KEY))).toBe(false)
+})
+
+test("a session whose task was archived is not one of the task that is left", async () => {
+  const w = await realWorld()
+  try {
+    const repo = await w.repo("one")
+    const [mine, other] = [await repo.task("Mine"), await repo.task("Someone else's")]
+    const ctx = inSession(repo.ctx)
+    await bindSession(ctx, mine)
+    expect((await resolveBoundTask(ctx, repo.ref))?.slug).toBe(mine.slug)
+    await setArchived(ctx, mine, true)
+    // A last command of the session can note it again after the archive let it go.
+    await bindSession(ctx, mine)
+    // A command still finds the only open task; the session itself belongs to none.
+    expect((await resolveTask(ctx, repo.ref))?.slug).toBe(other.slug)
+    expect(await resolveBoundTask(ctx, repo.ref)).toBeNull()
+  } finally {
+    await w.cleanup()
+  }
+})
+
+test("a task another session took up lately is its own for twelve hours", async () => {
+  const w = await answerUpgradeWorld({ CLAUDE_CODE_SESSION_ID: SESSION })
+  await bindSession(w.ctx, w.task)
+  const claimed = async (key: string) => [...(await claimedByOthers(w.ctx, w.repo.id, key))]
+  expect(await claimed("someone-else")).toEqual([w.task.slug])
+  expect(await claimed(KEY)).toEqual([])
+  w.clock.set(w.clock.now() + CLAIM_MS)
+  expect(await claimed("someone-else")).toEqual([])
 })

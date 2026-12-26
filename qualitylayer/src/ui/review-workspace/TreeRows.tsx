@@ -13,9 +13,6 @@ import type { LineCounts } from "./ReviewWorkspace.tsx"
 /** The room beside the name a folder needs to be worth showing: about five characters and the slash. */
 const MIN_FOLDER_PX = 44
 
-/** What the tree folds until asked: how many there are, whether they are drawn, and the switch. */
-export type Fold = { count: number; shown: boolean; toggle: () => void }
-
 export type TreeRowCallbacks = {
   current: string | null
   isViewed: (file: WalkFile) => boolean
@@ -243,41 +240,11 @@ export function TreeGroup({
   )
 }
 
-const plural = (n: number, one: string) => (n === 1 ? `1 ${one}` : `${n} ${one}s`)
-
-/** The tree's last words: the generated files and the task's documents it does not list until asked. */
-export function TreeFolds({ generated, documents }: { generated: Fold; documents: Fold }) {
-  if (generated.count === 0 && documents.count === 0) return null
-  return (
-    <div className="rw-tf2">
-      {generated.count > 0 ? (
-        <span>
-          {plural(generated.count, "generated file")} {generated.shown ? "shown" : "folded"} ·{" "}
-          <button
-            type="button"
-            className="rw-lnk"
-            aria-label={`${generated.shown ? "Hide" : "Show"} generated files`}
-            onClick={generated.toggle}
-          >
-            {generated.shown ? "Hide" : "Show"}
-          </button>
-        </span>
-      ) : null}
-      {documents.count > 0 ? (
-        <span>
-          The task's documents are {documents.shown ? "shown" : "not shown"} ·{" "}
-          <button
-            type="button"
-            className="rw-lnk"
-            aria-label={`${documents.shown ? "Hide" : "Show"} documents`}
-            onClick={documents.toggle}
-          >
-            {documents.shown ? "Hide" : "Show"}
-          </button>
-        </span>
-      ) : null}
-    </div>
-  )
+/** The row a key leads to; the arrows stop at either end. */
+function nextRow(key: string, at: number, last: number): number {
+  if (key === "Home") return 0
+  if (key === "End") return last
+  return Math.max(0, Math.min(last, at + (key === "ArrowDown" ? 1 : -1)))
 }
 
 export function handleTreeKeyDown(event: KeyboardEvent<HTMLElement>): void {
@@ -285,14 +252,8 @@ export function handleTreeKeyDown(event: KeyboardEvent<HTMLElement>): void {
   if (!navKey || !(event.target instanceof Element) || !event.target.matches(".rw-file-go")) return
   const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>(".rw-file-go")]
   const at = buttons.indexOf(event.target as HTMLButtonElement)
-  const delta = event.key === "ArrowDown" ? 1 : -1
-  const next =
-    event.key === "Home"
-      ? 0
-      : event.key === "End"
-        ? buttons.length - 1
-        : Math.max(0, Math.min(buttons.length - 1, at + delta))
   event.preventDefault()
-  buttons[next]?.click()
-  buttons[next]?.focus()
+  const next = buttons[nextRow(event.key, at, buttons.length - 1)]
+  next?.click()
+  next?.focus()
 }

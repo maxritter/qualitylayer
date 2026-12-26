@@ -8,16 +8,10 @@ import type { WalkFile } from "../../core/review/walkthrough.ts"
 import { splitPath } from "../files/changes-card.ts"
 import type { rowsOf } from "../timeline/Walkthrough.tsx"
 import type { LineCounts } from "./ReviewWorkspace.tsx"
-import {
-  type Fold,
-  handleTreeKeyDown,
-  LookFirst,
-  TreeFolds,
-  TreeGroup,
-  type TreeRowCallbacks,
-} from "./TreeRows.tsx"
+import { type Fold, TreeFolds } from "./TreeFolds.tsx"
+import { handleTreeKeyDown, LookFirst, TreeGroup, type TreeRowCallbacks } from "./TreeRows.tsx"
 
-export type { Fold } from "./TreeRows.tsx"
+export type { Fold } from "./TreeFolds.tsx"
 
 const TREE_MIN_PX = 288
 const TREE_MAX_PX = 420

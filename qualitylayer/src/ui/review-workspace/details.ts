@@ -51,25 +51,30 @@ export type Why = {
   note: string
 }
 
+/** A file no card wrote for a step says in words why it changed. */
+const OUTSIDE_WHY: Partial<Record<FileRole, string>> = {
+  document: "The task's own document",
+  fix: "Changed after your review, as you asked",
+}
+
+function noteOf(role: FileRole, written: string, tasks: Why["tasks"]): string {
+  if (role === "decided")
+    return written === "" ? "the agent's choice" : `${written} · the agent's choice`
+  if (written !== "") return written
+  return tasks.length === 0 ? "No step names it" : ""
+}
+
 /** Why a file changed. */
 export function whyOf(
   file: WalkFile,
   facts: FileFacts | undefined,
   titles: ReadonlyMap<string, string>,
 ): Why {
-  const tasks = file.tasks.map((id) => ({ id, title: titles.get(id) ?? "" }))
-  if (file.untraced) return { tasks: [], note: UNTRACED_WHY }
   const role = facts?.role ?? "slice"
-  const treeNote = file.note?.trim() ?? ""
-  if (role === "document") return { tasks: [], note: "The task's own document" }
-  if (role === "fix") return { tasks: [], note: "Changed after your review, as you asked" }
-  if (role === "decided")
-    return {
-      tasks,
-      note: treeNote !== "" ? `${treeNote} · the agent's choice` : "the agent's choice",
-    }
-  if (treeNote !== "") return { tasks, note: treeNote }
-  return { tasks, note: tasks.length === 0 ? "No step names it" : "" }
+  const outside = file.untraced ? UNTRACED_WHY : OUTSIDE_WHY[role]
+  if (outside !== undefined) return { tasks: [], note: outside }
+  const tasks = file.tasks.map((id) => ({ id, title: titles.get(id) ?? "" }))
+  return { tasks, note: noteOf(role, file.note?.trim() ?? "", tasks) }
 }
 
 /** Where a file's text was recorded says nothing of why it changed; one version of several is named. */

@@ -3,28 +3,19 @@
 // there, whose message goes to the task's session with the passage as context.
 
 import { marked } from "marked"
-import { memo, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { memo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
-import { headingSlug } from "../../core/docs/anchor.ts"
 import type { Evidence } from "../api.ts"
 import type { ExportWriter } from "../export/ExportCard.tsx"
-import { workflowFormatted } from "../export/workflow-export.ts"
-import { useClaimReaderBar, useReaderBarSlot } from "../sidebar/ReaderBar.tsx"
 import { useSectionViewing } from "../viewing.tsx"
 import { AGENTS_SLUG, AgentsPart } from "./AgentsPart.tsx"
-import { CopyMenu } from "./CopyMenu.tsx"
-import {
-  agentsPathOf,
-  copyPictureBody,
-  type Rasterise,
-  type StepFile,
-  stepCopy,
-} from "./copy-out.ts"
+import { agentsPathOf, type Rasterise, type StepFile } from "./copy-out.ts"
+import { DocReaderTools } from "./DocReaderTools.tsx"
 import { type Block, type PlainBlock, toBlocks } from "./doc-blocks.ts"
-import { detailKeysOf, jumpsTo, rangeOfQuote, readerDimmed } from "./doc-folds.ts"
+import { jumpsTo, rangeOfQuote, readerDimmed } from "./doc-folds.ts"
 import { markdownRenderer, neutralise, sanitize, stripFrontmatter } from "./doc-markdown.ts"
 import { FoldButtons } from "./FoldedParts.tsx"
-import { type Fold, foldDocument, glanceKind, withoutSections } from "./folding.ts"
+import type { Fold } from "./folding.ts"
 import { type Renderer, renderWithMermaid } from "./MermaidBlock.tsx"
 import {
   type ArtifactDrawing,
@@ -35,6 +26,8 @@ import {
   useReaderSelectionEffect,
 } from "./ReaderBlock.tsx"
 import { browserRasterise } from "./rasterise.ts"
+import { useReaderBarHost } from "./use-reader-bar-host.ts"
+import { useReaderDocument } from "./use-reader-document.ts"
 
 export { passageSection } from "./selected-passage.ts"
 export {
@@ -88,105 +81,6 @@ type Props = {
   bare?: boolean
 }
 
-function useReaderBarHost(page: React.RefObject<HTMLDivElement | null>) {
-  const bar = useReaderBarSlot()
-  const [barHost, setBarHost] = useState<HTMLElement | null>(null)
-  useLayoutEffect(() => {
-    const around = bar?.element.closest(".rs-crumb")?.parentElement
-    setBarHost(
-      bar !== null && around != null && page.current !== null && around.contains(page.current)
-        ? bar.element
-        : null,
-    )
-  }, [bar, page])
-  useClaimReaderBar(barHost !== null)
-  return { bar, barHost }
-}
-
-function passageSectionsOf(plain: readonly PlainBlock[]): Map<string, string> {
-  const sections = new Map<string, string>()
-  let section = ""
-  for (const block of plain) {
-    if (block.kind === "html" && block.heading !== undefined)
-      section = block.slug ?? headingSlug(block.heading)
-    if (section) sections.set(block.key, section)
-  }
-  return sections
-}
-
-function DocReaderTools({
-  tools,
-  copied,
-  theme,
-  renderMermaid,
-  loadArtifact,
-  rasterise,
-  exportFile,
-  loadEvidence,
-  stepFile,
-  forAgent,
-  planExport,
-  copyPath,
-}: {
-  tools?: React.ReactNode
-  copied: { body: string; blocks: PlainBlock[] }
-  theme: string
-  renderMermaid: Renderer
-  loadArtifact: (name: string) => Promise<string>
-  rasterise: Rasterise
-  exportFile?: ExportWriter
-  loadEvidence?: (name: string) => Promise<Evidence>
-  stepFile?: StepFile
-  forAgent?: string
-  planExport?: boolean
-  copyPath?: () => void
-}) {
-  const stepId = stepFile?.step
-  const loadAgents = stepFile?.load
-  const agentsProp =
-    stepId !== undefined && loadAgents !== undefined
-      ? {
-          agents: {
-            step: stepId,
-            load: () => loadAgents(agentsPathOf(stepId)),
-            ...(stepFile?.loadChecks !== undefined ? { loadChecks: stepFile.loadChecks } : {}),
-          },
-        }
-      : {}
-  return (
-    <>
-      {tools}
-      <CopyMenu
-        body={copied.body}
-        blocks={copied.blocks}
-        theme={theme}
-        renderMermaid={renderMermaid}
-        loadArtifact={loadArtifact}
-        rasterise={rasterise}
-        prepareFormatted={
-          exportFile
-            ? () =>
-                workflowFormatted({
-                  body: copied.body,
-                  write: exportFile,
-                  loadArtifact,
-                  loadEvidence,
-                }).then((result) => result.formatted)
-            : undefined
-        }
-        prepareBlocks={async () => {
-          const load = loadEvidence
-          return load ? toBlocks(await copyPictureBody(copied.body, load)) : copied.blocks
-        }}
-        {...agentsProp}
-        {...(forAgent !== undefined ? { forAgent } : {})}
-        {...(planExport === true ? { planExport: true } : {})}
-        {...(copyPath !== undefined ? { copyPath } : {})}
-      />
-    </>
-  )
-}
-
 function DocReaderContent({
   blocks,
   folds,
@@ -213,6 +107,51 @@ function DocReaderContent({
   )
 }
 
+/** The tools stand in the reader bar around the page where there is one, else above the document. */
+function ToolRow({
+  barHost,
+  children,
+}: {
+  barHost: HTMLElement | null
+  children: React.ReactNode
+}) {
+  return barHost !== null ? (
+    createPortal(children, barHost)
+  ) : (
+    <div className="doc-tools" data-testid="doc-tools">
+      {children}
+    </div>
+  )
+}
+
+/** The agents' own file of the step, below its document. */
+function StepAgents({
+  stepFile,
+  theme,
+  renderMermaid,
+  jump,
+}: {
+  stepFile: StepFile | undefined
+  theme: string
+  renderMermaid: Renderer
+  jump: number | undefined
+}) {
+  const step = stepFile?.step
+  const load = stepFile?.load
+  if (step === undefined || load === undefined) return null
+  return (
+    <AgentsPart
+      key={`${stepFile?.task ?? ""}:${step}`}
+      step={step}
+      load={() => load(agentsPathOf(step))}
+      parse={toBlocks}
+      theme={theme}
+      renderMermaid={renderMermaid}
+      jump={jump}
+    />
+  )
+}
+
 export function DocReader({
   markdown,
   theme,
@@ -235,28 +174,14 @@ export function DocReader({
   exportFile,
   bare = false,
 }: Props) {
-  const drawsArtifacts = artifacts !== undefined
-  const plain = useMemo(
-    () => toBlocks(markdown, { artifacts: drawsArtifacts }),
-    [markdown, drawsArtifacts],
-  )
-  const stepTask = stepFile?.task
-  const stepId = stepFile?.step
-  const copied = useMemo(() => {
-    const body = stripFrontmatter(markdown)
-    const text = stepId !== undefined ? stepCopy(body, { step: stepId, task: stepTask }) : body
-    return { body: text, blocks: stepId !== undefined ? toBlocks(text) : plain }
-  }, [markdown, plain, stepId, stepTask])
-  const loadAgents = stepFile?.load
-  const { blocks, folds } = useMemo(() => {
-    const shown =
-      !unfolded && hide !== undefined && hide.length > 0 ? withoutSections(plain, hide) : plain
-    return glanceKind(markdown) === null || unfolded
-      ? { blocks: shown, folds: [] as Fold[] }
-      : foldDocument(shown)
-  }, [markdown, plain, hide, unfolded])
-  const detailKeys = useMemo(() => detailKeysOf(blocks, dimmed), [blocks, dimmed])
-  const passageSections = useMemo(() => passageSectionsOf(plain), [plain])
+  const { copied, blocks, folds, detailKeys, passageSections } = useReaderDocument({
+    markdown,
+    hide,
+    unfolded,
+    dimmed,
+    drawsArtifacts: artifacts !== undefined,
+    stepFile,
+  })
   const page = useRef<HTMLDivElement>(null)
   const { bar, barHost } = useReaderBarHost(page)
   const [chosen, setChosen] = useState<Record<string, boolean>>({})
@@ -302,13 +227,7 @@ export function DocReader({
 
   return (
     <div className="page" ref={page} data-testid="doc-reader">
-      {bare ? null : barHost !== null ? (
-        createPortal(toolRow, barHost)
-      ) : (
-        <div className="doc-tools" data-testid="doc-tools">
-          {toolRow}
-        </div>
-      )}
+      {bare ? null : <ToolRow barHost={barHost}>{toolRow}</ToolRow>}
       <DocReaderContent
         blocks={blocks}
         folds={folds}
@@ -316,17 +235,12 @@ export function DocReader({
         onToggleFold={(id) => setChosen({ ...chosen, [id]: !foldOpen(id) })}
         renderBlock={renderBlock}
       />
-      {stepId !== undefined && loadAgents !== undefined ? (
-        <AgentsPart
-          key={`${stepTask ?? ""}:${stepId}`}
-          step={stepId}
-          load={() => loadAgents(agentsPathOf(stepId))}
-          parse={toBlocks}
-          theme={theme}
-          renderMermaid={renderMermaid}
-          jump={at === AGENTS_SLUG ? (jumpKey ?? 0) : undefined}
-        />
-      ) : null}
+      <StepAgents
+        stepFile={stepFile}
+        theme={theme}
+        renderMermaid={renderMermaid}
+        jump={at === AGENTS_SLUG ? (jumpKey ?? 0) : undefined}
+      />
     </div>
   )
 }

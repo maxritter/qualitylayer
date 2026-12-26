@@ -93,6 +93,32 @@ async function sendNow(
   return live.status === "delivered" ? live : { status: "queued", where: "conversation" }
 }
 
+type Deliver = (draft: MessageDraft) => Promise<QuickAskResult>
+type Reload = (() => void) | undefined
+
+/** Says how a delivery went, and reads the task again either way. */
+const delivering =
+  (run: Deliver, reload: Reload): Deliver =>
+  async (draft) => {
+    try {
+      return await run(draft)
+    } catch (cause) {
+      return failure(cause)
+    } finally {
+      reload?.()
+    }
+  }
+
+/** Stores the words until the person decides. Files cannot wait with them, so those are refused first. */
+function keeping(store: (draft: MessageDraft) => Promise<unknown>, reload: Reload): Deliver {
+  const kept = delivering(async (draft) => {
+    await store(draft)
+    return { status: "kept", where: "page" }
+  }, reload)
+  return async (draft) =>
+    draft.files.length > 0 ? { status: "failed", reason: NO_FILES } : kept(draft)
+}
+
 /** How the quick field on a marked line delivers its words, for the state the task is in. */
 export function lineRoute({
   api,
@@ -105,41 +131,25 @@ export function lineRoute({
   task: Task
   change: Walkthrough
   mark: CodeMark
-  reload: (() => void) | undefined
+  reload: Reload
 }): Pick<QuickAskMark, "keep" | "send"> {
-  const deliver =
-    (run: (draft: MessageDraft) => Promise<QuickAskResult>, words: boolean) =>
-    async (draft: MessageDraft): Promise<QuickAskResult> => {
-      if (words && draft.files.length > 0) return { status: "failed", reason: NO_FILES }
-      try {
-        return await run(draft)
-      } catch (cause) {
-        return failure(cause)
-      } finally {
-        reload?.()
-      }
-    }
-  const waits: QuickAskResult = { status: "kept", where: "page" }
   if (finalReviewOpen(task))
     return {
-      keep: deliver(async ({ text }) => {
-        await keepAsDraft(api, task, change, mark, text)
-        return waits
-      }, true),
+      keep: keeping(({ text }) => keepAsDraft(api, task, change, mark, text), reload),
     }
   if (stageGateHold(task.factoryRun) !== null)
     return {
-      keep: deliver(async ({ text }) => {
-        await api.buildComment(task.id, placeOf(mark), text, { hold: true })
-        return waits
-      }, true),
+      keep: keeping(
+        ({ text }) => api.buildComment(task.id, placeOf(mark), text, { hold: true }),
+        reload,
+      ),
     }
   // Files cannot be stored with a comment: with them the words go into the open session, as typed there.
   return {
-    send: deliver(
+    send: delivering(
       (draft) =>
         draft.files.length > 0 ? sendQuickAsk(task.id, draft) : sendNow(api, task, mark, draft),
-      false,
+      reload,
     ),
   }
 }

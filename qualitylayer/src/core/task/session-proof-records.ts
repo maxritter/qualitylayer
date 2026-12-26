@@ -4,6 +4,7 @@ import type { Ctx } from "../../ctx.ts"
 import { opencodeDatabase } from "../agents/storage.ts"
 import { canonicalPath } from "../platform.ts"
 import { readTranscriptText } from "./session-proof-files.ts"
+import { chatRows } from "./session-proof-headless.ts"
 import { MAX_SESSION_RECORD_BYTES as MAX_BYTES } from "./session-proof-record.ts"
 import { asObject, type Row, type SessionRequest, safeSessionId } from "./session-proof-types.ts"
 
@@ -103,5 +104,6 @@ export async function readSessionRecords(ctx: Ctx, request: SessionRequest): Pro
     if (!row) return null
     rows.push(row)
   }
-  return (nativeRowsMatch(request, rows) ?? (await headRowsMatch(ctx, request, rows))) ? rows : null
+  const own = nativeRowsMatch(request, rows) ?? (await headRowsMatch(ctx, request, rows))
+  return own ? chatRows(request.agent, rows) : null
 }

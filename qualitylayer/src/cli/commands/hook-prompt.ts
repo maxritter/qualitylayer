@@ -8,6 +8,7 @@ import { productSessionGuidance } from "../../core/product/knowledge-prompt.ts"
 import { promptLine } from "../../core/prompt-invocation.ts"
 import { startDueSweep } from "../../core/retention.ts"
 import { managedArtifactPrompt, recordRunHook } from "../../core/run/bind.ts"
+import { startedByAgent } from "../../core/run/session-caller.ts"
 import { recordTurnInterrupted, recordTurnPrompt } from "../../core/run/stop-guard.ts"
 import { recordPrompt } from "../../core/task/prompts.ts"
 import { viewingLine } from "../../core/viewing.ts"
@@ -104,7 +105,7 @@ async function handleChatApproval(
 ): Promise<void> {
   try {
     const at = inDirectory(ctx, payload.cwd)
-    const told = await recordChatApproval(at, { session, prompt })
+    const told = startedByAgent(at) ? null : await recordChatApproval(at, { session, prompt })
     if (told !== null) console.log(told)
     else
       await recordPrompt(at, {

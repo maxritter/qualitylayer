@@ -2,12 +2,12 @@
 // environment without its agent's variables all prove nothing.
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
-import { mkdtempSync, rmSync } from "node:fs"
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { ParentProcess } from "../../src/core/agents/detect-process.ts"
 import { createRun, processIdentity, updateRun } from "../../src/core/run/registry.ts"
-import { sessionCaller } from "../../src/core/run/session-caller.ts"
+import { sessionCaller, startedByAgent } from "../../src/core/run/session-caller.ts"
 import { realCtx } from "../../src/ctx.ts"
 
 let root: string
@@ -77,8 +77,13 @@ describe("which session runs the command", () => {
     expect(
       said(sessionCaller(at(session("helper")), [shell, claude(900_002), shell, claude(900_003)])),
     ).toContain("A helper cannot decide")
+    // A hook may lack its session's variables: only the processes speak there.
+    expect(startedByAgent(at({}), [shell, claude(900_002), shell, claude(900_003)])).toBe(true)
+    expect(startedByAgent(at({}), [shell, claude(900_002)])).toBe(false)
     const run = managedRun("lead-session")
+    expect(startedByAgent(at({}), [shell, claude(process.pid), claude(900_003)])).toBe(false)
     const inside = [shell, claude(900_004), shell, claude(process.pid)]
+    expect(startedByAgent(at({}), inside)).toBe(true)
     // The helper cannot pass as its lead either: the process between them is what gives it away.
     for (const id of ["helper", "lead-session"])
       expect(
@@ -133,3 +138,31 @@ describe("which session runs the command", () => {
     ).toMatchObject({ session: "s-9", run: null })
   })
 })
+
+test.skipIf(process.platform === "win32")(
+  "npm's launcher and the executable it starts are one agent",
+  async () => {
+    const [launcher, native, start, probe] = [
+      "bin/codex",
+      "vendor/codex",
+      "start.ts",
+      "probe.ts",
+    ].map((name) => join(root, name)) as [string, string, string, string]
+    mkdirSync(join(root, "bin"))
+    mkdirSync(join(root, "vendor"))
+    symlinkSync(process.execPath, native)
+    const detect = join(import.meta.dir, "../../src/core/agents/detect-process.ts")
+    const run = (command: string[]) =>
+      `Bun.spawnSync(${JSON.stringify(command)}, { stdout: "inherit", stderr: "inherit" })\n`
+    writeFileSync(launcher, run([native, start]))
+    writeFileSync(start, run([process.execPath, probe]))
+    writeFileSync(
+      probe,
+      `import { parentProcesses } from ${JSON.stringify(detect)}\nconsole.log(JSON.stringify(parentProcesses()))\n`,
+    )
+    const child = Bun.spawn([process.execPath, launcher], { stdout: "pipe" })
+    const above = JSON.parse(await new Response(child.stdout).text()) as ParentProcess[]
+    expect(above.slice(0, 2).map(({ agent }) => agent)).toEqual(["codex", null])
+    expect(above[1]?.pid).toBe(child.pid)
+  },
+)

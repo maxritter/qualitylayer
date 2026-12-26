@@ -85,8 +85,9 @@ function unixParent(pid: number, marker: NativeMarker | undefined) {
   const line = ps.stdout.toString().trim()
   const parent = /^(\d+)\s+/.exec(line)
   if (ps.exitCode !== 0 || parent === null) return null
-  const agent = matchUnixProcess(pid, line.slice(parent[0].length), marker)?.agent ?? null
-  return { row: { pid, agent }, parent: Number(parent[1]) }
+  const match = matchUnixProcess(pid, line.slice(parent[0].length), marker)
+  const row: ParentProcess = { pid, agent: match?.agent ?? null }
+  return { row, parent: Number(parent[1]), native: match?.path ? match.agent : null }
 }
 
 function windowsParent(
@@ -100,6 +101,7 @@ function windowsParent(
   return {
     row: { pid, agent: named ?? (marker?.pid === pid ? marker.agent : null) },
     parent: record.ppid,
+    native: named,
   }
 }
 
@@ -114,11 +116,15 @@ export function parentProcesses(): ParentProcess[] | null {
     const records = windows ? recentWindowsProcesses()[0] : []
     const above: ParentProcess[] = []
     let pid = process.ppid
+    let below: NativeAgent | null = null
     while (pid > 1 && above.length < 64 && !above.some((entry) => entry.pid === pid)) {
       const found = windows ? windowsParent(records, pid, marker) : unixParent(pid, marker)
       // Windows keeps the number of a parent that has ended; elsewhere a gap hides who is above it.
       if (found === null) return windows && above.length > 0 ? above : null
+      // npm's launcher script starts the agent's own executable and waits: together they are one agent.
+      if (found.native === null && found.row.agent === below) found.row.agent = null
       above.push(found.row)
+      below = found.native
       pid = found.parent
     }
     return above.length > 0 ? above : null

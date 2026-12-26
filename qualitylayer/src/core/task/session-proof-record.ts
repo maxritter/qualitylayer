@@ -62,7 +62,7 @@ async function framedRecord(
     if (!headerRows.length) return null
     const identity =
       agent === "claude-code"
-        ? headerRows.map((row) => ({ sessionId: row?.sessionId }))
+        ? headerRows.map((row) => ({ sessionId: row?.sessionId, entrypoint: row?.entrypoint }))
         : headerRows.filter(
             (row) =>
               row?.type === "session" ||

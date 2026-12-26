@@ -96,6 +96,53 @@ const closedOnce = async (f: Awaited<ReturnType<typeof review>>) => {
   expect(events.filter((event) => event.event === "task_shipped")).toHaveLength(1)
 }
 
+test("what an agent sends to its own session headless is no approval, by the hook or quoted", async () => {
+  const session = "review-session"
+  const claude = (f: Awaited<ReturnType<typeof review>>, content: string, entrypoint: string) => ({
+    ...{ type: "user", sessionId: session, timestamp: f.clock.now(), entrypoint },
+    message: { role: "user", content },
+  })
+  const codex = (f: Awaited<ReturnType<typeof review>>, text: string, trigger: string) =>
+    [
+      { type: "task_started", turn_attribution: { turn_trigger: trigger } },
+      { type: "user_message", message: text },
+    ].map((payload) => ({ type: "event_msg", timestamp: f.clock.now(), payload }))
+  const meta = { type: "session_meta", payload: { id: session, cwd: "/repo", source: "cli" } }
+  for (const [env, file, rows] of [
+    [
+      { CLAUDE_CODE_SESSION_ID: session },
+      `.claude/projects/-repo/${session}.jsonl`,
+      (f: Awaited<ReturnType<typeof review>>) => [
+        claude(f, "show me the diff first", "cli"),
+        claude(f, "approve", "sdk-cli"),
+      ],
+    ],
+    [
+      { CODEX_THREAD_ID: session },
+      `.codex/sessions/2026/12/26/rollout-now-${session}.jsonl`,
+      (f: Awaited<ReturnType<typeof review>>) => [
+        meta,
+        ...codex(f, "show me the diff first", "user"),
+        ...codex(f, "approve", "exec"),
+      ],
+    ],
+  ] as const) {
+    const f = await review({ HOME: "/home/test", ...env })
+    await bindSession(f.ctx, f.task)
+    f.clock.set(f.clock.now() + 5_000)
+    await f.ctx.fs.writeFile(
+      `/home/test/${file}`,
+      rows(f)
+        .map((row) => JSON.stringify(row))
+        .join("\n"),
+    )
+    expect(await recordPrompt(f.ctx, { session, prompt: "approve" })).toBe(false)
+    expect(await recordChatApproval(f.ctx, { session, prompt: "approve" })).toBeNull()
+    expect((await gateCmd(f.ctx, ["decide", "approve", "--asked", "approve"])).ok).toBe(false)
+    expect((await readGate(f.ctx, f.task))?.decision).toBe("pending")
+  }
+})
+
 /** The person types `words` into the session's chat, as Claude Code's transcript and the prompt hook keep it. */
 async function typed(f: Awaited<ReturnType<typeof review>>, session: string, words: string) {
   f.clock.set(f.clock.now() + 5_000)

@@ -16,9 +16,9 @@ const sourceOf = (file: string) =>
   (FLAGSHIP_ARTIFACTS[file]?.() ?? PAGES.page(file)) || switchPanel()
 
 /** The site takes no pictures: the page itself, drawn inside an image at the size of its view. */
-function pictureOf(file: string, theme: "light" | "dark"): string {
+function pictureOf(source: string, theme: "light" | "dark"): string {
   if (typeof DOMParser === "undefined") return artifactThumb("app")
-  const page = new DOMParser().parseFromString(sourceOf(file), "text/html")
+  const page = new DOMParser().parseFromString(source, "text/html")
   for (const script of page.querySelectorAll("script")) script.remove()
   page.body.style.minHeight = "740px"
   const body = new XMLSerializer().serializeToString(page.documentElement)
@@ -26,8 +26,7 @@ function pictureOf(file: string, theme: "light" | "dark"): string {
   return `data:image/svg+xml,${encodeURIComponent(svg)}`
 }
 
-function initial(file: string): DemoDoc {
-  const source = typeof document === "undefined" ? "<main id='demo'>Demo</main>" : sourceOf(file)
+function initial(file: string, source: string): DemoDoc {
   const screens = canvasIndex(source).screens.map((s) => ({
     ...s,
     elements: s.elements.map((element) => ({ ...element, editable: false })),
@@ -68,15 +67,15 @@ function initial(file: string): DemoDoc {
   }
 }
 
-type DemoEntry = { doc: DemoDoc; past: CanvasLayout[]; future: CanvasLayout[] }
+type DemoEntry = { source: string; doc: DemoDoc; past: CanvasLayout[]; future: CanvasLayout[] }
 
-function pictured(doc: DemoDoc, file: string, params: URLSearchParams): DemoDoc {
+function pictured({ doc, source }: DemoEntry, file: string, params: URLSearchParams): DemoDoc {
   const theme = params.get("theme") === "dark" ? "dark" : "light"
   const state = params.get("section") || "default"
   const sample = billingPreviews[`${theme}-${state}` as keyof typeof billingPreviews]
   return {
     ...doc,
-    image: file === "artifacts/billing-mode.html" && sample ? sample : pictureOf(file, theme),
+    image: file === "artifacts/billing-mode.html" && sample ? sample : pictureOf(source, theme),
   }
 }
 
@@ -92,7 +91,7 @@ function step(entry: DemoEntry, undo: boolean) {
   Object.assign(entry.doc, previous)
 }
 
-function rearrange(entry: DemoEntry, file: string, change: Record<string, unknown>) {
+function rearrange(entry: DemoEntry, change: Record<string, unknown>) {
   const { doc, past, future } = entry
   const next = layoutOf(entry)
   const id = change.kind === "fork" ? crypto.randomUUID() : undefined
@@ -104,7 +103,7 @@ function rearrange(entry: DemoEntry, file: string, change: Record<string, unknow
   if (id)
     doc.variations.push({
       id,
-      html: sourceOf(file),
+      html: entry.source,
       revision: id,
       basedOn: "demo",
       screens: doc.screens,
@@ -112,17 +111,30 @@ function rearrange(entry: DemoEntry, file: string, change: Record<string, unknow
   Object.assign(doc, next)
 }
 
+/** A page of the demo as the App's own viewer reads it. */
+type DemoRead = (where: { scope: "task"; id: string }, file: string) => Promise<string>
+const STOP_PAGE = /^artifacts\/page-[\w-]+\.html$/
+
+/** A stop's page is drawn from the task it belongs to; every other page the demo knows by its file. */
+async function opened(file: string, task: string, read?: DemoRead): Promise<DemoEntry> {
+  const known = () =>
+    typeof document === "undefined" ? "<main id='demo'>Demo</main>" : sourceOf(file)
+  const source =
+    read && STOP_PAGE.test(file) ? await read({ scope: "task", id: task }, file) : known()
+  return { source, doc: initial(file, source), past: [], future: [] }
+}
+
 /** Demonstration data belongs to this tab. The public site never calls the local file or capture APIs. */
-export function demoCanvas() {
+export function demoCanvas(read?: DemoRead) {
   const docs = new Map<string, DemoEntry>()
   return async (url: URL, change: Record<string, unknown>): Promise<DemoDoc> => {
     const path = url.pathname.split("/")
     const file = decodeURIComponent(path.at(-2) ?? "")
     const key = path.slice(0, -1).join("/")
-    const entry = docs.get(key) ?? { doc: initial(file), past: [], future: [] }
+    const entry = docs.get(key) ?? (await opened(file, decodeURIComponent(path.at(-4) ?? ""), read))
     docs.set(key, entry)
     const { doc } = entry
-    if (path.at(-1) === "canvas-picture") return pictured(doc, file, url.searchParams)
+    if (path.at(-1) === "canvas-picture") return pictured(entry, file, url.searchParams)
     if (path.at(-1) !== "canvas") throw new DemoRefusal("canvas-project")
     if (!change.kind) return doc
     if (change.expected !== doc.revision) throw new DemoRefusal("canvas-changed")
@@ -130,7 +142,7 @@ export function demoCanvas() {
     if (change.kind === "adopt") return doc
     if (change.kind === "undoLast" || change.kind === "redoLast")
       step(entry, change.kind === "undoLast")
-    else rearrange(entry, file, change)
+    else rearrange(entry, change)
     doc.revision = crypto.randomUUID()
     doc.canUndo = entry.past.length > 0
     doc.canRedo = entry.future.length > 0

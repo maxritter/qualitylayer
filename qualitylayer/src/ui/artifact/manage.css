@@ -37,6 +37,10 @@
   font-weight: 600;
   margin: 0;
 }
+.dm-tabs [aria-pressed="true"] {
+  background: var(--ql-surface-2);
+  color: var(--ql-text);
+}
 .dm-panel label {
   display: flex;
   flex-direction: column;

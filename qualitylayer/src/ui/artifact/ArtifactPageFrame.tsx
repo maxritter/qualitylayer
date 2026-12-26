@@ -285,6 +285,11 @@ type Mode = Pick<Props, "state" | "theme" | "look" | "pins" | "edit"> &
     code: readonly string[]
   }
 
+/** The page takes the keyboard for Edit, never from a tool being used or a dialog that stands over it. */
+const focusIsFree = (frame: HTMLIFrameElement | null) =>
+  (document.activeElement ?? document.body) === document.body &&
+  !frame?.closest("[inert], [aria-hidden=true]")
+
 /** What the page may do and how it looks, as the bridge hears it. Nothing is armed without marks. */
 function modeMessage({ marking, armed, multi, select, pan, full, code, ...said }: Mode) {
   const { state, theme, look, pins, edit } = said
@@ -437,8 +442,11 @@ export function ArtifactPageFrame({
   // Armed, the page takes the keyboard: Tab walks its controls, Enter marks, Escape leaves.
   const editing = edit !== undefined
   useEffect(() => {
-    if ((armed && marking) || editing) frame.current?.focus({ preventScroll: true })
-  }, [armed, marking, editing])
+    if (armed && marking) frame.current?.focus({ preventScroll: true })
+  }, [armed, marking])
+  useEffect(() => {
+    if (editing && focusIsFree(frame.current)) frame.current?.focus({ preventScroll: true })
+  }, [editing])
   return (
     <>
       <iframe

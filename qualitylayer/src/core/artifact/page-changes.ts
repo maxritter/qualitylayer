@@ -128,3 +128,9 @@ export function changesMessage(
   const follow = document === undefined ? "" : `\n${forDocument(document, decided)}`
   return `${head}${follow}\n\n${listed(changes)}`
 }
+
+/** How many texts such a message is about, for a person who reads it back; null for their own words. */
+export function textsChanged(message: string): number | null {
+  const said = /^I changed (?:a text|(\d+) texts) on \S+ myself\./.exec(message)
+  return said && Number(said[1] ?? 1)
+}

@@ -130,7 +130,7 @@ export function demoAnswers(
   board?: DemoBoard,
   options: { product?: boolean; base?: string; pages?: DemoPages } = {},
 ) {
-  const canvas = demoCanvas()
+  const canvas = demoCanvas(options.pages?.artifactPage)
   const approval = createDemoOutsideApproval()
   const product = options.product ? demoProductLibrary(board) : null
   return async (input: RequestInfo | URL, init?: RequestInit): Promise<Response | null> => {

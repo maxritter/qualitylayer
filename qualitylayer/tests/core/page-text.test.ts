@@ -2,7 +2,7 @@
 // never markup.
 
 import { describe, expect, test } from "bun:test"
-import { changesMessage, pageChanges } from "../../src/core/artifact/page-changes.ts"
+import { changesMessage, pageChanges, textsChanged } from "../../src/core/artifact/page-changes.ts"
 import { changePageStyle, changePageText, inlineRuns } from "../../src/core/artifact/page-text.ts"
 import { pageUnits } from "../../src/core/artifact/page-units.ts"
 
@@ -181,6 +181,9 @@ describe("what the agent is told", () => {
     expect(words).toContain("Bring 01-plan.md in line")
     expect(words).toContain("   Before: Pay per seat\n   After: Pay per request")
     expect(words).toContain("   Now aligned right.")
+    expect(textsChanged(words)).toBe(2)
+    expect(textsChanged(changesMessage(changes.slice(0, 1), { file: "a.html" }))).toBe(1)
+    expect(textsChanged("I changed my mind on the invoice")).toBeNull()
   })
 
   test("a page whose elements moved is told by the words that went and came", () => {

@@ -27,7 +27,7 @@ async function inputDigest(path: string): Promise<string> {
   const entries: string[] = []
   for (const name of await readdir(path))
     entries.push(sha256(`${name}\0${await inputDigest(join(path, name))}`))
-  return sha256(entries.sort().join("\n"))
+  return sha256(entries.sort((a, b) => (a < b ? -1 : 1)).join("\n"))
 }
 
 /** The inputs of these results that are no longer what the checks read; none for most checks. */

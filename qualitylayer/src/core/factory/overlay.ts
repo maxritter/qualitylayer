@@ -18,7 +18,6 @@ import { editYamlPreservingCst, parseYamlCst } from "./yaml-cst.ts"
 export { satisfiesBlueprintRequires } from "./blueprint-requires.ts"
 export {
   readStandardOverlay,
-  type StandardOverlayDoc,
   standardOverridePath,
   updateStandardOverlayParameters,
   writeStandardOverlay,

@@ -8,13 +8,13 @@ import {
 } from "../core/run/contracts.ts"
 import { permissionChoice } from "../core/run/launch-spec.ts"
 import { START_SETTINGS, validateRunSettings } from "../core/run/settings-check.ts"
+import { validateNewTask } from "./run-start-new-task.ts"
 import {
   parsePlannersChoice,
   validateAllocation,
   validateAppearance,
   validateCheckout,
   validateLaunchChoices,
-  validateNewTask,
   validateResume,
   validateWorkers,
 } from "./run-start-request-validate.ts"
@@ -109,6 +109,18 @@ const PURPOSE_FIELDS: Record<RunPurpose["kind"], readonly string[]> = {
   "new-task": ["kind", "request", "title", "type", "from", "fromPlan"],
 }
 
+function newTaskPurpose(purpose: Extract<RunPurpose, { kind: "new-task" }>): RunPurpose {
+  return {
+    kind: "new-task",
+    request: purpose.request,
+    ...(purpose.title !== undefined ? { title: purpose.title } : {}),
+    ...(purpose.type !== undefined ? { type: purpose.type } : {}),
+    ...(purpose.from !== undefined ? { from: purpose.from } : {}),
+    ...(purpose.fromPlan !== undefined ? { fromPlan: purpose.fromPlan } : {}),
+  }
+}
+
+/** The purpose with only the fields its kind knows. */
 function purposeOf(purpose: RunPurpose): RunPurpose {
   switch (purpose.kind) {
     case "task":
@@ -145,14 +157,7 @@ function purposeOf(purpose: RunPurpose): RunPurpose {
         request: purpose.request,
       }
     case "new-task":
-      return {
-        kind: "new-task",
-        request: purpose.request,
-        ...(purpose.title !== undefined ? { title: purpose.title } : {}),
-        ...(purpose.type !== undefined ? { type: purpose.type } : {}),
-        ...(purpose.from !== undefined ? { from: purpose.from } : {}),
-        ...(purpose.fromPlan !== undefined ? { fromPlan: purpose.fromPlan } : {}),
-      }
+      return newTaskPurpose(purpose)
   }
 }
 

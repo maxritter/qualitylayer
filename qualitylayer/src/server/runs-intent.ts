@@ -1,5 +1,5 @@
 import { basename } from "node:path"
-import { isNoProgressHalt, type RunRecord } from "../core/run/contracts.ts"
+import { isNoProgressHalt, type RunPurpose, type RunRecord } from "../core/run/contracts.ts"
 import { INTENT_HELPER_WAIT, intentFacts, intentWaitStatus } from "../core/run/intent.ts"
 import { resumeLine } from "../core/run/launch-spec.ts"
 import { identityState, readRun, updateRun } from "../core/run/registry.ts"
@@ -7,14 +7,27 @@ import { taskTitle } from "../core/task/store.ts"
 import type { Ctx } from "../ctx.ts"
 import { locate } from "./api.ts"
 
+type Purpose<K extends RunPurpose["kind"]> = Extract<RunPurpose, { kind: K }>
+
+const PURPOSE_TITLES: {
+  [K in RunPurpose["kind"]]: (purpose: Purpose<K>, run: RunRecord) => string
+} = {
+  "new-task": (purpose) => taskTitle(purpose.request, purpose.title),
+  task: (purpose) => purpose.task,
+  terminal: (purpose, run) =>
+    purpose.shell ? basename(run.binary?.path ?? "shell") : basename(run.cwd),
+  artifact: (purpose, run) => run.artifactBinding?.title ?? purpose.file,
+  factory: (purpose) => purpose.factory,
+}
+
+function titleOf<K extends RunPurpose["kind"]>(purpose: Purpose<K>, run: RunRecord): string {
+  const title = PURPOSE_TITLES[purpose.kind as K]
+  // A run kept from an earlier version can hold a purpose this one no longer starts.
+  return title === undefined ? "Draft an answer" : title(purpose, run)
+}
+
 export function runTitleOf(run: RunRecord): string {
-  if (run.purpose.kind === "new-task") return taskTitle(run.purpose.request, run.purpose.title)
-  if (run.purpose.kind === "task") return run.purpose.task
-  if (run.purpose.kind === "terminal")
-    return run.purpose.shell ? basename(run.binary?.path ?? "shell") : basename(run.cwd)
-  if (run.purpose.kind === "artifact") return run.artifactBinding?.title ?? run.purpose.file
-  if (run.purpose.kind === "factory") return run.purpose.factory
-  return "Draft an answer"
+  return titleOf(run.purpose, run)
 }
 
 export function safeResumeLine(run: RunRecord): string {

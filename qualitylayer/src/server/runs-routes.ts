@@ -1,14 +1,11 @@
 import type { ServerWebSocket } from "bun"
 import { readConfig } from "../core/config.ts"
-import { markViewing } from "../core/conversation/approvals.ts"
 import type { CodexPickerAdapter } from "../core/conversation/codex-picker.ts"
-import { nativeRun } from "../core/conversation/service.ts"
 import type { Incoming } from "../core/interaction-docs/attachments.ts"
 import type { ControlRequest, RunRecord, StartRequest } from "../core/run/contracts.ts"
 import type { ResumePreparation } from "../core/run/control.ts"
 import { isAgentRunsRoute } from "../core/run/protocol.ts"
-import { listRuns, readRun } from "../core/run/registry.ts"
-import { windowsRunCapability } from "../core/run/windows.ts"
+import { readRun } from "../core/run/registry.ts"
 import type { Ctx } from "../ctx.ts"
 import { prepareCanvasDelivery } from "./canvas-delivery.ts"
 import {
@@ -22,18 +19,17 @@ import {
 import { conversationCatalogId, conversationCatalogResponse } from "./conversation-catalog.ts"
 import { type GuardConfig, hasKeyHeader, refuse, sessionAuthority } from "./guard.ts"
 import { pickerRunId } from "./pickers.ts"
-import { availableShells, loginShell } from "./run-launch-settings.ts"
 import { messageFilesResponse, messageFilesRunId } from "./run-message-files.ts"
 import { readRunBody } from "./run-start-request.ts"
-import { handleStartByKey, readAppQuitFailure } from "./runs-routes-chat.ts"
+import { handleStartByKey } from "./runs-routes-chat.ts"
 import { handleMutatingRunRoute } from "./runs-routes-control.ts"
-import { refreshRunIntentWait, summarizeRun } from "./runs-summary.ts"
+import { handleListRuns } from "./runs-routes-list.ts"
 import { type AgentSocketData, type Attachment, attachRunId, json, refusal } from "./runs-types.ts"
 import { turnChangesResponse, turnChangesRunId } from "./turn-changes.ts"
 
 export { handleStartChatWorkflow } from "./runs-routes-chat.ts"
 
-type Authority = NonNullable<ReturnType<typeof sessionAuthority>>
+export type Authority = NonNullable<ReturnType<typeof sessionAuthority>>
 
 export type RouteDeps = {
   ctx: Ctx
@@ -62,68 +58,6 @@ export type RouteDeps = {
   release: (run: string, reader: string) => boolean
   currentAttachment: (attachment: Attachment) => { keyPaired: boolean } | null
   capable: (attachment: Attachment) => Promise<boolean>
-}
-
-/** The running native session whose permission prompts this App client answers, if any. */
-function appAnsweredSession(
-  authority: Authority | null,
-  canStart: boolean,
-  run: RunRecord,
-  summary: Awaited<ReturnType<typeof summarizeRun>>,
-) {
-  if (!authority?.keyPaired || !canStart || summary.settings?.answers !== "app") return null
-  const session = run.status === "running" ? run.nativeSession : undefined
-  return session && nativeRun(run) ? { agent: run.agent, session } : null
-}
-
-async function handleListRuns(
-  deps: RouteDeps,
-  request: Request,
-  authority: Authority | null,
-  canStart: boolean,
-): Promise<Response> {
-  if (authority?.keyPaired) deps.ensureStartupRecovery()
-  const task = new URL(request.url).searchParams.get("task")
-  const appQuitFailure = authority?.keyPaired ? readAppQuitFailure(deps.ctx.home) : undefined
-  const runs = await Promise.all(
-    listRuns(deps.ctx.home)
-      .filter(
-        (run) =>
-          task === null ||
-          run.task === task ||
-          (run.purpose.kind === "task" && run.purpose.task === task),
-      )
-      .map(async (run) => {
-        const refreshed = await deps.applySettings(await refreshRunIntentWait(deps.ctx, run))
-        const summary = await summarizeRun(
-          deps.ctx,
-          refreshed,
-          canStart,
-          authority?.keyPaired === true,
-        )
-        // When an authorized App client reads /api/agent-runs, renew the approval lease for
-        // running native sessions configured with answers="app" so Terminal view and Home can
-        // answer permission prompts directly in the App instead of falling back to Terminal.
-        const answering = appAnsweredSession(authority, canStart, refreshed, summary)
-        if (answering) await markViewing(deps.ctx, answering.agent, answering.session)
-        return summary
-      }),
-  )
-  return json({
-    ...(appQuitFailure ? { appQuitFailure } : {}),
-    supported:
-      process.platform === "win32"
-        ? windowsRunCapability().supported
-        : process.platform === "darwin" || process.platform === "linux",
-    platform: process.platform,
-    canStart,
-    canConfigure: authority?.keyPaired === true,
-    // Only a session that may change New terminal's shell needs this computer's list.
-    ...(authority?.keyPaired
-      ? { loginShell: loginShell(deps.ctx), shells: availableShells() }
-      : {}),
-    runs,
-  })
 }
 
 function isControllerAuthorized(

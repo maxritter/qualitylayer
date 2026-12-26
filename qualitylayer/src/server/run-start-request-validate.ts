@@ -1,6 +1,5 @@
 import { isNativeAgent, validModelId } from "../core/agents/ids.ts"
 import { AGENT_OWN } from "../core/agents/model-values.ts"
-import { parseTicketLink } from "../core/integrations/links.ts"
 import { type ExtraPlanner, validatePlanners } from "../core/review/planners.ts"
 import type { StartRequest } from "../core/run/contracts.ts"
 import { AGENT_CAPABILITIES } from "../core/run/launch-spec.ts"
@@ -67,40 +66,6 @@ export function validateWorkers(v: StartRequest): void {
     ? v.workers === AGENT_OWN || validModelId(v.agent, v.workers)
     : /^[a-z0-9][a-z0-9._-]{0,63}$/.test(v.workers)
   if (!valid) throw new Error("Invalid workers model")
-}
-
-export function validateNewTask(v: StartRequest): void {
-  if (v.purpose.kind !== "new-task") return
-  if (
-    v.purpose.title !== undefined &&
-    (typeof v.purpose.title !== "string" ||
-      v.purpose.title.length > 200 ||
-      v.purpose.title.includes("\0"))
-  )
-    throw new Error("Invalid new task title")
-  if (
-    v.purpose.type !== undefined &&
-    !["feature", "bugfix", "chat", "review"].includes(v.purpose.type)
-  )
-    throw new Error("The task type must be feature, bugfix, chat or review")
-  if (
-    v.purpose.from !== undefined &&
-    (typeof v.purpose.from !== "string" ||
-      parseTicketLink(v.purpose.from) === null ||
-      v.purpose.fromPlan !== undefined ||
-      v.purpose.type === "chat" ||
-      v.purpose.type === "review")
-  )
-    throw new Error("Only a feature or a bug fix starts from a ticket link")
-  if (v.purpose.fromPlan === undefined) return
-  const invalid = "A task from an existing plan names one attached Markdown or text file"
-  if (v.purpose.type === "chat" || v.purpose.type === "review") throw new Error(invalid)
-  const validPlan =
-    typeof v.purpose.fromPlan === "string" &&
-    v.purpose.fromPlan !== "" &&
-    v.purpose.fromPlan.length <= 255 &&
-    !/[/\\\0]/.test(v.purpose.fromPlan)
-  if (!validPlan) throw new Error(invalid)
 }
 
 /**

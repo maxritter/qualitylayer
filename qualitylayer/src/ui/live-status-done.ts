@@ -64,11 +64,8 @@ function shippedStatus(task: StatusInput, make: StatusMaker): Status {
   })
 }
 
-export function doneOrImplementStatus(
-  task: StatusInput,
-  resume: string,
-  make: StatusMaker,
-): Status | null {
+/** An archived, shipped, closed or handed-back task: nothing waits on it. */
+function endedStatus(task: StatusInput, make: StatusMaker): Status | null {
   if (task.archived) {
     return make({
       state: "done",
@@ -92,34 +89,48 @@ export function doneOrImplementStatus(
       row: { mark: "done", words, tone: null, group: "shipped" },
     })
   }
-  // A factory's own stage waits at its gate: its page takes the decision.
-  if (task.factory?.gate) {
-    const stage = task.factory.stageLabel ?? "The stage"
-    return make({
-      state: "needs-you",
-      kind: "you",
-      icon: "go",
-      text: `Needs you · decide on ${stage}`,
-      short: `Needs you · ${stage}`,
-      target: { kind: "view", view: `stage:${task.factory.stageId ?? ""}` },
-      row: { mark: "you", words: `${stage} · your decision`, tone: "amb", group: "you" },
-    })
-  }
-  if (task.action === "implement") {
-    return make({
-      state: "your-move",
-      kind: "move",
-      icon: "term",
-      lead: "Your move",
-      text: "start the build in a new session",
-      short: "start the build",
-      command:
-        (
-          task.implementStart?.agents.find((a) => a.agent === task.session?.agent) ??
-          task.implementStart?.agents[0]
-        )?.prompt ?? resume,
-      row: { mark: "you", words: "Your move · start the build", tone: "amb", group: "you" },
-    })
-  }
   return null
+}
+
+/** A factory's own stage waits at its gate: its page takes the decision. */
+function stageGateStatus({ factory }: StatusInput, make: StatusMaker): Status | null {
+  if (!factory?.gate) return null
+  const stage = factory.stageLabel ?? "The stage"
+  return make({
+    state: "needs-you",
+    kind: "you",
+    icon: "go",
+    text: `Needs you · decide on ${stage}`,
+    short: `Needs you · ${stage}`,
+    target: { kind: "view", view: `stage:${factory.stageId ?? ""}` },
+    row: { mark: "you", words: `${stage} · your decision`, tone: "amb", group: "you" },
+  })
+}
+
+function buildStartStatus(task: StatusInput, resume: string, make: StatusMaker): Status | null {
+  if (task.action !== "implement") return null
+  return make({
+    state: "your-move",
+    kind: "move",
+    icon: "term",
+    lead: "Your move",
+    text: "start the build in a new session",
+    short: "start the build",
+    command:
+      (
+        task.implementStart?.agents.find((a) => a.agent === task.session?.agent) ??
+        task.implementStart?.agents[0]
+      )?.prompt ?? resume,
+    row: { mark: "you", words: "Your move · start the build", tone: "amb", group: "you" },
+  })
+}
+
+export function doneOrImplementStatus(
+  task: StatusInput,
+  resume: string,
+  make: StatusMaker,
+): Status | null {
+  return (
+    endedStatus(task, make) ?? stageGateStatus(task, make) ?? buildStartStatus(task, resume, make)
+  )
 }

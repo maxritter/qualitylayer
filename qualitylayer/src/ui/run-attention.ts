@@ -1,24 +1,20 @@
-import { flowStepOf } from "../core/flow.ts"
 import { agentIdOf, shellStatus } from "../core/interaction-shell/status.ts"
-import {
-  intentReasonText,
-  STOPPED_LABEL,
-  stoppedByPerson,
-  stoppedReason,
-} from "../core/run/contracts.ts"
+import { stoppedReason } from "../core/run/contracts.ts"
 import { drawsPage } from "../core/stop/drawing.ts"
 import type { TaskSummary } from "./api.ts"
 import { askingYou, autonomous, type ForYouItem, forYouIn } from "./model.ts"
+import { type ManagedRunGroups, projectBuildGroups } from "./run-attention-groups.ts"
+import {
+  blockedRecoveryItem,
+  blockedRunReason,
+  buildStopAsked,
+  buildStopped,
+  waitingAgentItem,
+} from "./run-attention-items.ts"
 import type { RunWindow } from "./run-context.tsx"
-import { preferredBuildRun, runStatusText, runTaskId, waitingRunFor } from "./runs-api.ts"
-import type { ShellGroups } from "./shell/model.ts"
+import { preferredBuildRun, runTaskId, waitingRunFor } from "./runs-api.ts"
 
-export type ManagedRunGroups = {
-  builds: ReadonlySet<string>
-  planners?: ReadonlySet<string>
-  attention: ReadonlySet<string>
-  blocked?: ReadonlySet<string>
-}
+export { blockedRunReason, buildStopAsked, buildStopped, type ManagedRunGroups, projectBuildGroups }
 
 function hasOpenTaskNeeds(task: TaskSummary): boolean {
   if (task.needs?.some((need) => need.state === "open" || need.state === "chosen")) return true
@@ -49,6 +45,9 @@ function isActivePlanningRun(run: RunWindow, taskId: string): boolean {
   return run.purpose.kind === "task" && run.purpose.phase === "planning"
 }
 
+const newestFirst = (a: RunWindow, b: RunWindow): number =>
+  (Date.parse(b.startedAt) || 0) - (Date.parse(a.startedAt) || 0) || b.generation - a.generation
+
 /** The allocated task exists before its native planner has attached a task session. */
 export function startingPlanningRun(
   runs: readonly RunWindow[],
@@ -56,13 +55,13 @@ export function startingPlanningRun(
   now = Date.now(),
 ): RunWindow | undefined {
   if (isInactiveOrAttached(task, now)) return undefined
-  return runs
-    .filter((run) => isActivePlanningRun(run, task.id))
-    .sort(
-      (a, b) =>
-        (Date.parse(b.startedAt) || 0) - (Date.parse(a.startedAt) || 0) ||
-        b.generation - a.generation,
-    )[0]
+  return runs.filter((run) => isActivePlanningRun(run, task.id)).sort(newestFirst)[0]
+}
+
+/** The task this run's current session is blocked on or stopped at; null while it works. */
+function heldTask({ intent, nativeSession }: RunWindow): string | null {
+  if (!intent || !nativeSession || intent.nativeSession !== nativeSession) return null
+  return intent.state === "blocked" || stoppedReason(intent) !== null ? intent.task : null
 }
 
 /** A newer task build supersedes an older blocker, including when its process has ended. */
@@ -71,73 +70,9 @@ export function blockedBuildRun(runs: readonly RunWindow[], task: string): RunWi
     .filter(
       (run) => run.purpose.kind === "task" && run.purpose.task === task && runTaskId(run) === task,
     )
-    .sort(
-      (a, b) =>
-        (Date.parse(b.startedAt) || 0) - (Date.parse(a.startedAt) || 0) ||
-        b.generation - a.generation ||
-        b.id.localeCompare(a.id),
-    )[0]
-  return run?.intent !== undefined &&
-    (run.intent.state === "blocked" || stoppedReason(run.intent) !== null) &&
-    run.intent.task === task &&
-    run.nativeSession &&
-    run.intent.nativeSession === run.nativeSession
-    ? run
-    : undefined
+    .sort((a, b) => newestFirst(a, b) || b.id.localeCompare(a.id))[0]
+  return run !== undefined && heldTask(run) === task ? run : undefined
 }
-
-export function blockedRunReason(run: RunWindow): string {
-  const reason =
-    intentReasonText(run.intent) || "The agent is blocked. Open its session to inspect the blocker."
-  return ["stopped", "failed", "stopping"].includes(run.status)
-    ? `${runStatusText(run)} · ${reason}`
-    : reason
-}
-
-/** A live builder removes only the launch prompt, never an outstanding human choice. */
-export function projectBuildGroups(groups: ShellGroups, managed?: ManagedRunGroups): ShellGroups {
-  if (!managed) return groups
-  const builds = groups.open.filter(
-    (task) => managed.builds.has(task.id) || managed.planners?.has(task.id),
-  )
-  const running = [
-    ...new Map([...groups.running, ...builds].map((task) => [task.id, task])).values(),
-  ].filter((task) => !managed.blocked?.has(task.id) && !managed.attention.has(task.id))
-  return {
-    ...groups,
-    you: [
-      ...new Map(
-        [
-          ...groups.you.filter(
-            (task) =>
-              (!managed.builds.has(task.id) && !managed.planners?.has(task.id)) ||
-              managed.attention.has(task.id),
-          ),
-          ...[...builds, ...groups.idle, ...groups.running].filter((task) =>
-            managed.attention.has(task.id),
-          ),
-        ].map((task) => [task.id, task]),
-      ).values(),
-    ],
-    running,
-    progress: running,
-    // An agent just started for it, or stopped on something the person has to see.
-    idle: groups.idle.filter(
-      (task) =>
-        !running.includes(task) &&
-        !managed.blocked?.has(task.id) &&
-        !managed.attention.has(task.id),
-    ),
-  }
-}
-
-/** The build's agent stopped before its step was finished: lists say only that. */
-export const buildStopped = (run: RunWindow | undefined): boolean =>
-  stoppedReason(run?.intent) !== null
-
-/** The person's own message ended it: said in the neutral tone, not as an alarm. */
-export const buildStopAsked = (run: RunWindow): boolean =>
-  stoppedByPerson(stoppedReason(run.intent))
 
 /** The sentence the task's own page shows, while the agent's session still takes a message. */
 export function stoppedBuildReason(runs: readonly RunWindow[], task: string): string | null {
@@ -147,38 +82,6 @@ export function stoppedBuildReason(runs: readonly RunWindow[], task: string): st
 
 function isLiveTaskStage(task: TaskSummary): boolean {
   return task.stage !== "shipped" && task.stage !== "abandoned" && task.handedBack === undefined
-}
-
-function blockedRecoveryItem(task: TaskSummary, run: RunWindow): ForYouItem {
-  return {
-    key: `task:${task.id}`,
-    kind: "task",
-    task: task.id,
-    title: task.title,
-    step: flowStepOf(task.stage) ?? "implement",
-    since: Date.parse(run.intent?.armedAt ?? "") || task.waitingSince || task.created,
-    action: { label: "Open agent", route: { view: "task", id: task.id, doc: null } },
-    own: { task, group: undefined },
-    agentIssue: {
-      run: run.id,
-      generation: run.generation,
-      reason: buildStopped(run) ? STOPPED_LABEL : blockedRunReason(run),
-      ...(buildStopped(run)
-        ? { stopped: buildStopAsked(run) ? ("asked" as const) : ("early" as const) }
-        : {}),
-    },
-  }
-}
-
-/** A permission request or a start-up question, in the words the sidebar row says. */
-function waitingAgentItem(task: TaskSummary, run: RunWindow): ForYouItem {
-  const item = blockedRecoveryItem(task, run)
-  return {
-    ...item,
-    step: flowStepOf(task.stage) ?? "plan",
-    since: Date.parse(run.waitSince ?? run.updatedAt) || item.since,
-    agentIssue: { run: run.id, generation: run.generation, reason: runStatusText(run) },
-  }
 }
 
 function resolveAttentionItem(

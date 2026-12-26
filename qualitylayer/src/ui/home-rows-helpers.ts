@@ -5,21 +5,14 @@ import {
   doingWords,
   liveRow,
   shellStatus,
-  unattended,
 } from "../core/interaction-shell/status.ts"
-import {
-  PLAN_UNWRITTEN,
-  planUnwritten,
-  reviewRechecking,
-} from "../core/interaction-shell/status-helpers.ts"
 import { livenessOf } from "../core/live/liveness.ts"
 import type { TaskSummary } from "./api.ts"
+import { leadWords, type OwnWords, ownActionWords } from "./home-rows-action.ts"
 import { agentInfo, type ForYouItem, type NeedsGroup } from "./model.ts"
 import { outsideAction, outsideSub } from "./outside-home.ts"
-import { NO_AGENT_WORDS, openLine, openMove, questionWords, statusWords } from "./shell/lines.ts"
+import { openLine, openMove, statusWords } from "./shell/lines.ts"
 import { needsLine } from "./sidebar/needs-line.ts"
-
-export type OwnWords = { move: string; work: string; note?: string }
 
 /** A time already gone, rounded down: 61 minutes is "1 h", never "2 h". */
 export function elapsedWords(ms: number): string {
@@ -85,71 +78,6 @@ function ownImmediateWords(
   return null
 }
 
-/** What the agent does, or that it stopped or was never there. */
-function leadWords(task: TaskSummary, status: ReturnType<typeof shellStatus>, now: number): string {
-  if (unattended(task)) return NO_AGENT_WORDS
-  const doing = doingWords(task, now)
-  return status.state === "stopped" ? `Stopped · ${doing}` : doing
-}
-
-function ownActionWords(
-  task: TaskSummary,
-  status: ReturnType<typeof shellStatus>,
-  group: NeedsGroup | undefined,
-  waits: string | undefined,
-  now: number,
-  building: boolean,
-): OwnWords | null {
-  const questions = questionWords(task, status)
-  const answer: OwnWords | null =
-    questions === null
-      ? null
-      : { move: `Answer ${questions}`, work: leadWords(task, status, now), note: waits }
-  // An open question locks the approval, so it comes before every gate's words.
-  const gated = task.factory?.gate != null || task.action === "review" || task.action === "final"
-  if (gated && answer !== null && questionsBeforeApproval(task) > 0)
-    return { ...answer, work: "The approval waits for your answer" }
-  // A factory's own stage waits at its gate (Reproduce's confirmation): the person decides there.
-  const held = task.factory?.gate
-  if (held) {
-    const stage = task.factory?.stageLabel ?? "the stage"
-    const ask = held.prompt.split(/(?<=\.)\s/)[0]?.trim()
-    return { move: `Review ${stage}`, work: ask || `${stage} waits for your decision`, note: waits }
-  }
-  if (!building && task.action === "implement") {
-    const outside = task.start?.route === true && task.start.where === "here"
-    return {
-      move: outside ? "Open the task" : "Start the build",
-      work: outside ? status.doing : "Plan approved · nothing builds until you start it",
-      note: waits,
-    }
-  }
-  if (task.action === "review" && planUnwritten(task))
-    return { move: "Ask for the Plan", work: PLAN_UNWRITTEN, note: waits }
-  if (task.action === "review" && !task.gate?.locked)
-    return { move: "Review the Plan", work: "Complete · ready to approve", note: waits }
-  // A finished change waits for the person: a verified build, or a saved review.
-  const finished =
-    task.action === "final"
-      ? {
-          move: "Review the change",
-          work: reviewRechecking(task)
-            ? "Rechecking · changed since the review"
-            : "Built and verified",
-        }
-      : task.reviewReady === true
-        ? { move: "Review ready", work: "Saved" }
-        : null
-  if (finished !== null) return { ...finished, note: waits }
-  const open = (work: string): OwnWords => ({ move: "Open the task", work, note: waits })
-  const inChat = group?.notices.find((n) => n.key.endsWith("|asking"))
-  if (inChat) return open(inChat.text)
-  if (answer !== null) return answer
-  if (unattended(task)) return open(NO_AGENT_WORDS)
-  const notice = group?.notices.find((n) => n.tone === "bad" || n.key.includes("no-agent"))
-  return notice ? open(notice.text) : null
-}
-
 function ownFallbackWords(
   task: TaskSummary,
   waits: string | undefined,
@@ -188,7 +116,7 @@ export function ownWords(
   const pullRequest = openLine(task)
   if (pullRequest !== null)
     return { move: openMove(task), work: prWords(task, pullRequest), note: waits }
-  const action = ownActionWords(task, status, group, waits, now, building)
+  const action = ownActionWords({ task, status, group, waits, now, building })
   if (action !== null) return action
   return ownFallbackWords(task, waits, now, building)
 }

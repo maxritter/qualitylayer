@@ -168,6 +168,15 @@ function deriveItemsAndGates(opts: {
   }
 }
 
+type TaskComment = TaskDetail["comments"][number]
+
+/** The comment already went to the agent, or needs nothing more from it. */
+const commentSettled = (c: TaskComment): boolean =>
+  c.delivered === true || c.answer !== undefined || c.resolved !== undefined
+
+/** A mark of a kind that carries no words yet. */
+const emptyMark = (c: TaskComment): boolean => c.kind !== undefined && c.remark.trim() === ""
+
 export function deriveTaskViewState(opts: {
   task: TaskDetail
   view: string
@@ -195,12 +204,7 @@ export function deriveTaskViewState(opts: {
   const target = commentTarget(view, task)
   const reviewed = gateDocs(task).length > 0 ? gateDocs(task) : target !== null ? [target] : []
   const gateDraftCount = task.comments.filter(
-    (c) =>
-      reviewed.includes(c.doc) &&
-      c.delivered !== true &&
-      c.answer === undefined &&
-      c.resolved === undefined &&
-      !(c.kind !== undefined && c.remark.trim() === ""),
+    (c) => reviewed.includes(c.doc) && !commentSettled(c) && !emptyMark(c),
   ).length
   const askingChanges = mainAction(
     (task.items ?? []).filter((item) => item.step === viewedStep(view)),
@@ -208,13 +212,10 @@ export function deriveTaskViewState(opts: {
   ).changes
   const step = stepLineFor(task, view, gateDraftCount, Date.now(), askingChanges)
   const tabs = stageTabs(task, Date.now(), tabTurn)
-  const unopened = tabs.find(
-    (tab) =>
-      tab.step === viewedStep(view) &&
-      !tab.enabled &&
-      !(isDoc && contentData !== null) &&
-      (stepPhase(task, view) === "future" || !isDoc || contentData === null),
-  )
+  const documentRead = isDoc && contentData !== null
+  const unopened = documentRead
+    ? undefined
+    : tabs.find((tab) => tab.step === viewedStep(view) && !tab.enabled)
   const writingStep = viewedStep(view)
   const writingBefore = writingStep === null ? null : stepBefore(writingStep)
   const writingQuiet =

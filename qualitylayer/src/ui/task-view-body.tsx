@@ -324,34 +324,16 @@ function pagedStage(opts: TaskPrimaryBodyProps): StageView | null {
   return !STEP_SURFACES.has(shown.surface) || shown.hold !== null ? shown : null
 }
 
-export function TaskPrimaryBody(opts: TaskPrimaryBodyProps) {
-  const {
-    task,
-    visibleTask,
-    view,
-    managedRun,
-    buildsNext,
-    steady,
-    artifacts,
-    answers,
-    stepLive,
-    api,
-    reload,
-    open,
-    onCopy,
-    onBuildHere,
-    approvalActive,
-    onSelectAttempt,
-  } = opts
-  const schedules = useBuildSchedules()
-  const scheduled = schedules.find((s) => s.taskId === task.id)
-  if (view === PULL_REQUEST_VIEW)
-    return (
-      <ArtifactHostProvider value={artifacts.host}>
-        <PullRequestPage task={task} api={api} live={stepLive} reload={reload} />
-      </ArtifactHostProvider>
-    )
-  const stage = pagedStage(opts)
+/**
+ * What the build's page shows before there is a build: the stages ahead of it, its schedule, or the
+ * approved Plan waiting to start outside the App. Undefined once the stage or its document stands.
+ */
+function beforeBuildBody(
+  opts: TaskPrimaryBodyProps,
+  stage: StageView | null,
+  scheduled: ReturnType<typeof useBuildSchedules>[number] | undefined,
+): ReactNode | undefined {
+  const { task, view, managedRun, buildsNext, steady, open, onCopy, onBuildHere } = opts
   if (stage?.surface === "build" && task.factoryRun && pageAhead(task.factoryRun, "build"))
     return <FutureStepQuiet props={{ task, onOpen: open }} step="implement" />
   if (
@@ -377,6 +359,34 @@ export function TaskPrimaryBody(opts: TaskPrimaryBodyProps) {
       />
     )
   }
+  return undefined
+}
+
+export function TaskPrimaryBody(opts: TaskPrimaryBodyProps) {
+  const {
+    task,
+    visibleTask,
+    view,
+    steady,
+    artifacts,
+    answers,
+    stepLive,
+    api,
+    reload,
+    approvalActive,
+    onSelectAttempt,
+  } = opts
+  const schedules = useBuildSchedules()
+  const scheduled = schedules.find((s) => s.taskId === task.id)
+  if (view === PULL_REQUEST_VIEW)
+    return (
+      <ArtifactHostProvider value={artifacts.host}>
+        <PullRequestPage task={task} api={api} live={stepLive} reload={reload} />
+      </ArtifactHostProvider>
+    )
+  const stage = pagedStage(opts)
+  const waiting = beforeBuildBody(opts, stage, scheduled)
+  if (waiting !== undefined) return waiting
   if (stage !== null)
     return (
       <ArtifactHostProvider value={artifacts.host}>

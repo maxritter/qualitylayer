@@ -17,13 +17,9 @@ import { useBuildHandoff } from "./task-view/useBuildHandoff.ts"
 import { useTaskApproval } from "./task-view/useTaskApproval.ts"
 import { useTaskDocReaderState, useTaskViewModeAndData } from "./task-view-data.ts"
 import { deriveTaskViewState } from "./task-view-derived.ts"
-import {
-  goToTaskStatus,
-  isTurnFocusActive,
-  usePinnedHeader,
-  useTaskTurnFocus,
-} from "./task-view-hooks.ts"
+import { goToTaskStatus, isTurnFocusActive, useTaskTurnFocus } from "./task-view-hooks.ts"
 import { useTaskDocMenu, useTaskJumpMarks, useTaskRecordActions } from "./task-view-marks.tsx"
+import { usePinnedHeader } from "./task-view-pinned-header.ts"
 import { type TaskViewProps, TOP_BAR_TOOLS } from "./task-view-types.ts"
 import { useTurnSnapshot } from "./turn/projection.ts"
 
@@ -47,11 +43,33 @@ function customStageBehind(task: TaskDetail, view: string): FactoryStageDef | un
   return Object.values(run.pinnedSpec.blueprint.stages).find((stage) => standsBehind(stage, view))
 }
 
-function useTaskNavigation(
-  m: ReturnType<typeof useTaskViewModeAndData>,
-  closed: boolean,
-  go: TaskViewProps["go"],
-) {
+type ViewMode = ReturnType<typeof useTaskViewModeAndData>
+
+function openStage(m: ViewMode, go: TaskViewProps["go"], stageId: string, replace: boolean) {
+  const stage = m.task.factoryRun?.pinnedSpec.blueprint.stages[stageId]
+  setDocumentRecord(null)
+  setDocumentFullSize(false)
+  setDocumentReturn(null)
+  // The stage's own page: Fix opens the build page from the Plan and from Verify alike.
+  const doc = stage ? factoryStageDoc(m.task, stage) : m.view
+  goTask(go, { view: "task", id: m.task.id, doc, stageId }, replace)
+}
+
+function rememberReturn(m: ViewMode) {
+  if (m.readingFrom?.taskId !== m.task.id) setDocumentReturn({ taskId: m.task.id, view: m.view })
+}
+
+/** Reading an artifact remembers where it was opened from, so closing it returns there. */
+function readArtifact(m: ViewMode) {
+  if (m.artifactFile === null) {
+    m.artifactReturnFull.current = m.fullDocument
+    m.artifactReturnReading.current = m.readingFrom
+    rememberReturn(m)
+  }
+  setDocumentFullSize(true)
+}
+
+function useTaskNavigation(m: ViewMode, closed: boolean, go: TaskViewProps["go"]) {
   const openRef = useRef<(next: string, replace?: boolean) => void>(() => {})
   const turnFocusState = useTaskTurnFocus({
     task: m.task,
@@ -60,36 +78,15 @@ function useTaskNavigation(
     fullDocument: m.fullDocument,
     open: (next, replace) => openRef.current(next, replace),
   })
-  const openStage = (stageId: string, replace: boolean) => {
-    const stage = m.task.factoryRun?.pinnedSpec.blueprint.stages[stageId]
-    setDocumentRecord(null)
-    setDocumentFullSize(false)
-    setDocumentReturn(null)
-    // The stage's own page: Fix opens the build page from the Plan and from Verify alike.
-    const doc = stage ? factoryStageDoc(m.task, stage) : m.view
-    goTask(go, { view: "task", id: m.task.id, doc, stageId }, replace)
-  }
-  const rememberReturn = () => {
-    if (m.readingFrom?.taskId !== m.task.id) setDocumentReturn({ taskId: m.task.id, view: m.view })
-  }
-  /** Reading an artifact remembers where it was opened from, so closing it returns there. */
-  const readArtifact = () => {
-    if (m.artifactFile === null) {
-      m.artifactReturnFull.current = m.fullDocument
-      m.artifactReturnReading.current = m.readingFrom
-      rememberReturn()
-    }
-    setDocumentFullSize(true)
-  }
   const open = (next: string, replace = false) => {
     turnFocusState.setTurnFocus(null)
     if (next.startsWith("stage:")) {
-      openStage(next.slice("stage:".length), replace)
+      openStage(m, go, next.slice("stage:".length), replace)
       return
     }
     setDocumentRecord(null)
     setDocumentFullSize(false)
-    if (artifactFileOfView(next) !== null) readArtifact()
+    if (artifactFileOfView(next) !== null) readArtifact(m)
     else if (next !== m.view) setDocumentReturn(null)
     const stageId = customStageBehind(m.task, next)?.id
     goTask(
@@ -105,7 +102,7 @@ function useTaskNavigation(
   })
   const openDoc = (nextDoc: string, heading?: string) => {
     turnFocusState.setTurnFocus(null)
-    rememberReturn()
+    rememberReturn(m)
     setDocumentFullSize(true)
     go({
       view: "task",
@@ -119,7 +116,7 @@ function useTaskNavigation(
 
 function useTaskApprovalAndHandoff(
   props: TaskViewProps,
-  m: ReturnType<typeof useTaskViewModeAndData>,
+  m: ViewMode,
   open: (next: string) => void,
 ) {
   const { planControls, api, reload, onQuestionAnswer, onBuildLaunch, onRail } = props

@@ -45,13 +45,17 @@ function attentionTarget(task: TaskSummary, step: FlowStepId): Route {
   }
 }
 
+/** A plan, a finished change or a factory's own stage waits for the person's decision. */
+function reviewWaits(task: TaskSummary): boolean {
+  if ((task.action === "review" || task.action === "final") && !task.gate?.locked) return true
+  return Boolean(task.factory?.gate)
+}
+
 function attentionLabel(task: TaskSummary, now: number): string {
   if (questionsBeforeApproval(task) > 0) return "Answer"
   if (liveRow(task, now)?.state === "needs") return "Open"
-  if ((task.action === "review" || task.action === "final") && !task.gate?.locked) return "Review"
-  if (task.factory?.gate) return "Review"
-  if (task.action === "implement") return "Start"
-  return "Open"
+  if (reviewWaits(task)) return "Review"
+  return task.action === "implement" ? "Start" : "Open"
 }
 
 export function forYouItems(input: {

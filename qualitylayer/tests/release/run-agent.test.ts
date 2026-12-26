@@ -1433,6 +1433,26 @@ test("the final reference check runs what the task shipped: no forced colour, no
   }
 })
 
+test("the final reference check runs a Python project's own tests", async () => {
+  const root = mkdtempSync(join(tmpdir(), "ql-final-reference-python-"))
+  try {
+    mkdirSync(join(root, "tests"))
+    const file = join(root, "tests/test_sum.py")
+    const env = process.env as Record<string, string>
+    const check = (sum: number) => {
+      writeFileSync(
+        file,
+        `import unittest\nclass Sum(unittest.TestCase):\n    def test_sum(self):\n        self.assertEqual(1 + 1, ${sum})\n`,
+      )
+      return referenceTests({ repo: root, env, agentEnv: env })
+    }
+    expect((await check(2)).code).toBe(0)
+    expect((await check(3)).code).not.toBe(0)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
 test("workflow preflight explains a trial the candidate does not trust", async () => {
   const root = mkdtempSync(join(tmpdir(), "ql-gate-key-preflight-"))
   try {

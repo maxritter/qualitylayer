@@ -19,7 +19,7 @@ jobs:
     name: supply-chain
     permissions:
       contents: read
-      # Only the nightly failure handler opens an issue.
+      # Only the nightly failure handler writes to an issue.
       issues: write
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -55,14 +55,25 @@ jobs:
         working-directory: qualitylayer
         run: bun audit --audit-level=high
 
-      - name: Open issue on nightly failure
+      # Not docs/docusaurus: its build tools need domutils 3, and only domutils 4 has the fix.
+      - name: Known vulnerabilities in the website's dependencies
+        working-directory: docs/site
+        run: npm audit --package-lock-only --audit-level=high
+
+      - name: Report the nightly failure in one open issue
         if: failure() && github.event_name == 'schedule'
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
-            await github.rest.issues.create({
-              ...context.repo,
-              title: `Supply-chain: nightly scan failed (${new Date().toISOString().slice(0,10)})`,
-              body: `Nightly supply-chain scan failed for ${context.sha}. See workflow run: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
-              labels: ['security', 'supply-chain']
+            const title = 'Supply-chain: nightly scan failed';
+            const body = `Nightly supply-chain scan failed for ${context.sha}. See workflow run: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            // Renovate's issues and pull requests carry the label too.
+            const labelled = await github.paginate(github.rest.issues.listForRepo, {
+              ...context.repo, state: 'open', labels: 'supply-chain', per_page: 100,
             });
+            const open = labelled.find((issue) => !issue.pull_request && issue.title.startsWith(title));
+            if (open) {
+              await github.rest.issues.createComment({ ...context.repo, issue_number: open.number, body });
+            } else {
+              await github.rest.issues.create({ ...context.repo, title, body, labels: ['security', 'supply-chain'] });
+            }

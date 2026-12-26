@@ -1,5 +1,6 @@
 import { FileTextIcon } from "lucide-react"
 import { useId, useState } from "react"
+import { scrollStop } from "@/components/ui/scroll-stop"
 import { Disclosure, Lead, type LogContext, ShowMore, shown, Target } from "./LogToolRow.tsx"
 import {
   type DiffLine,
@@ -31,8 +32,7 @@ function Diff({ path, patch }: { path: string; patch: string }) {
   const lines = diffLines(patch)
   const more = lines.length - DIFF_LINES
   return (
-    // biome-ignore lint/a11y/noNoninteractiveTabindex: a wide diff scrolls sideways, so keyboard users must reach it
-    <section className="q-diff cv-diff" aria-label={`Diff of ${path}`} tabIndex={0}>
+    <section className="q-diff cv-diff" aria-label={`Diff of ${path}`} ref={scrollStop}>
       {lines.slice(0, DIFF_LINES).map((line, index) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: lines of one diff, in order
         <DiffRow key={index} line={line} />

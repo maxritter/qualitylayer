@@ -1,5 +1,6 @@
 import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
+import { useScrollStop } from "@/components/ui/scroll-stop"
 import type { ConversationSnapshot, ConversationWorker } from "../../../core/conversation/types.ts"
 import { useNow } from "../../hooks.ts"
 import type { RunWindow } from "../../run-context.tsx"
@@ -91,6 +92,7 @@ export function ChildConversation({
   const elapsed = workerElapsed(worker, working ? now : Date.parse(worker.updatedAt ?? ""))
   const [full, setFull] = useState(false)
   const log = useRef<HTMLDivElement>(null)
+  const logBox = useScrollStop(log)
   const host = useRef<HTMLElement>(null)
   const scroll = useRef(0)
   const trigger = useRef<HTMLElement | null>(null)
@@ -141,14 +143,7 @@ export function ChildConversation({
         <b>{worker.name}</b>
         {worker.task ? <p>{worker.task}</p> : null}
       </div>
-      <div
-        className="cv-log"
-        ref={log}
-        role="log"
-        aria-label={`${worker.name} conversation`}
-        // biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users scroll the read-only child transcript
-        tabIndex={0}
-      >
+      <div className="cv-log" ref={logBox} role="log" aria-label={`${worker.name} conversation`}>
         <ChildLogBody
           workerName={worker.name}
           unavailableRecord={unavailableRecord}

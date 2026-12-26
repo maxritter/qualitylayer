@@ -5,6 +5,7 @@
 import { cn } from "cn"
 import { useEffect, useState } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { scrollStop } from "@/components/ui/scroll-stop"
 import type { LandingCommit } from "../../../core/ship/landing.ts"
 import type { Api } from "../../api.ts"
 import { parseDiff } from "../../parse-diff.ts"
@@ -19,8 +20,7 @@ function Patch({ patch }: { patch: string }) {
   return (
     <section
       className="min-h-0 overflow-auto rounded-lg border border-line bg-sunken py-1"
-      // biome-ignore lint/a11y/noNoninteractiveTabindex: the scrolled patch needs keyboard scrolling.
-      tabIndex={0}
+      ref={scrollStop}
       aria-label="The patch"
       data-testid="landing-diff-patch"
     >

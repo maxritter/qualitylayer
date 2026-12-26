@@ -1,5 +1,6 @@
 import { CircleAlertIcon } from "lucide-react"
 import type { RefObject } from "react"
+import { useScrollStop } from "@/components/ui/scroll-stop"
 import type { ViewerState } from "../../core/run/protocol.ts"
 import { Disclosure } from "../kit/Fold.tsx"
 import { type ScopedTerminalReceipt, TerminalReceipt } from "../quick-ask/TerminalReceipt.tsx"
@@ -174,6 +175,8 @@ export function DockTerminalPane(props: {
   onStartFresh(omitCwd: boolean): void
 }) {
   const { run, label, conversationShown, active, readOnly, watching } = props
+  // A window that shows another window's size can be larger than its pane, which then scrolls.
+  const surface = useScrollStop(props.root)
   const showLoading =
     props.presentation !== "ready" && props.presentation !== "failed" && !props.error
   const canTakeControl = watching && active && !readOnly
@@ -202,9 +205,7 @@ export function DockTerminalPane(props: {
         ) : null}
         <section
           className="q-run-terminal"
-          ref={props.root}
-          // biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users must be able to scroll the terminal output, including a watching window
-          tabIndex={0}
+          ref={surface}
           aria-label={`${label}'s output`}
           data-terminal-surface=""
           onPointerDown={() => {

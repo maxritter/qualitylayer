@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { byCode } from "@ql/core/code-order";
+import { scrollStop } from "@ql/ui/components/ui/scroll-stop";
 import Page from "@/components/Page";
 import SEO from "@/components/SEO";
 import { AGENT_TOOLS, COMPARISONS, ROUNDUP_FAQS, ROUNDUP_PATH, SPEC_TOOLS, type Comparison, type ComparisonSource } from "@/lib/comparisons";
@@ -58,7 +59,7 @@ const QUALITYLAYER_ROW = {
 /** One row per tool, QualityLayer first, the same three questions for each. */
 function Glance({ tools, label }: { tools: Comparison[]; label: string }) {
   return (
-    <div className="cp-table-scroll" role="region" aria-label={label} tabIndex={0}>
+    <section className="cp-table-scroll" ref={scrollStop} aria-label={label}>
       <table className="cp-glance">
         <thead><tr><th scope="col">Tool</th><th scope="col">Consider it for</th><th scope="col">Plans with</th><th scope="col">Runs in</th></tr></thead>
         <tbody>
@@ -68,7 +69,7 @@ function Glance({ tools, label }: { tools: Comparison[]; label: string }) {
           ))}
         </tbody>
       </table>
-    </div>
+    </section>
   );
 }
 
@@ -173,7 +174,7 @@ function HeadToHead({ comparison: c }: { comparison: Comparison }) {
     <Frame title={`QualityLayer vs ${c.name}`} lead={c.lead} sources={c.sources} checked={c.checked} data={[comparedProducts(c)]}>
       <section aria-labelledby="workflow">
         <h2 id="workflow">At a glance</h2>
-        <div className="cp-table-scroll" role="region" aria-label={`${c.name} and QualityLayer workflow table`} tabIndex={0}>
+        <section className="cp-table-scroll" ref={scrollStop} aria-label={`${c.name} and QualityLayer workflow table`}>
           <table>
             <thead><tr><th scope="col">Your task</th><th scope="col">QualityLayer</th><th scope="col">{c.name}</th></tr></thead>
             <tbody>
@@ -184,7 +185,7 @@ function HeadToHead({ comparison: c }: { comparison: Comparison }) {
               <tr><th scope="row">Runs in</th><td>{QUALITYLAYER_ROW.runsIn}</td><td>{c.runsIn} <a href={`#source-${c.runsInSource ?? c.sources.length}`}>[{c.runsInSource ?? c.sources.length}]</a></td></tr>
             </tbody>
           </table>
-        </div>
+        </section>
         <p className="cp-note">{c.agents}</p>
       </section>
       <section aria-labelledby="choose">
@@ -247,7 +248,7 @@ function Roundup() {
       </section>
       <section aria-labelledby="tools">
         <h2 id="tools">Tools by use case</h2>
-        <div className="cp-table-scroll" role="region" aria-label="Spec-driven development tools by use case" tabIndex={0}>
+        <section className="cp-table-scroll" ref={scrollStop} aria-label="Spec-driven development tools by use case">
           <table>
             <caption>A starting point for evaluating your own workflow</caption>
             <thead><tr><th scope="col">Tool</th><th scope="col">Consider it for</th><th scope="col">What the docs describe</th><th scope="col">Price and licence</th></tr></thead>
@@ -256,7 +257,7 @@ function Roundup() {
               <tr><th scope="row"><Link to="/">QualityLayer</Link></th><td>One page to read before the build, and one with the proof after it</td><td>Approve the Plan page, let agents build and check it, then approve the result page with the code beside it. <a href="/docs/steps/verify">Docs</a></td><td>{PRICE_SUMMARY} <Link to="/pricing">Pricing</Link></td></tr>
             </tbody>
           </table>
-        </div>
+        </section>
       </section>
       <section aria-labelledby="agent-fit">
         <h2 id="agent-fit">Keeping Claude Code or Codex</h2>

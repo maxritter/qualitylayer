@@ -1,5 +1,6 @@
 import { ChevronRightIcon } from "lucide-react"
 import { useState } from "react"
+import { scrollStop } from "@/components/ui/scroll-stop"
 
 export function OriginalRequest({ request }: { request: string }) {
   const [open, setOpen] = useState(false)
@@ -20,8 +21,7 @@ export function OriginalRequest({ request }: { request: string }) {
             <span className="sp-original-excerpt">{request.split(/\r?\n/, 1)[0]}</span>
           ) : null}
         </summary>
-        {/* biome-ignore lint/a11y/noNoninteractiveTabindex: the bounded text region needs focus for native keyboard scrolling. */}
-        <section className="sp-original-body" tabIndex={0} aria-label="Full original request">
+        <section className="sp-original-body" ref={scrollStop} aria-label="Full original request">
           <pre>{request}</pre>
         </section>
       </details>

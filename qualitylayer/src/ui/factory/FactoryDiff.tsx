@@ -1,6 +1,6 @@
 // What a draft changes, file by file, as added and removed lines with a little of what stands around them.
 import { FileMinus2Icon, FilePenLineIcon, FilePlus2Icon } from "lucide-react"
-import { type ReactNode, useLayoutEffect, useRef } from "react"
+import { scrollStop } from "@/components/ui/scroll-stop"
 import { type LineOp, lineOps } from "../../core/line-diff.ts"
 import type { FactoryDraftFile } from "../../factory-contracts.ts"
 
@@ -24,39 +24,6 @@ function shownRows(ops: readonly LineOp[]): (LineOp & { at: number; gap: boolean
   })
 }
 
-/** A named region the keyboard reaches while it has something to scroll. */
-function ScrollRegion({
-  label,
-  className,
-  testId,
-  children,
-}: {
-  label: string
-  className: string
-  testId?: string
-  children: ReactNode
-}) {
-  const region = useRef<HTMLElement>(null)
-  useLayoutEffect(() => {
-    const el = region.current
-    if (el === null) return
-    const check = () => {
-      if (el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight) el.tabIndex = 0
-      else el.removeAttribute("tabindex")
-    }
-    check()
-    if (typeof ResizeObserver === "undefined") return
-    const watch = new ResizeObserver(check)
-    watch.observe(el)
-    return () => watch.disconnect()
-  })
-  return (
-    <section ref={region} className={className} aria-label={label} data-testid={testId}>
-      {children}
-    </section>
-  )
-}
-
 function FileDiff({ file }: { file: FactoryDraftFile }) {
   const ops = lineOps(linesOf(file.before), linesOf(file.after))
   const Icon =
@@ -70,7 +37,7 @@ function FileDiff({ file }: { file: FactoryDraftFile }) {
         <span data-kind="add">+{count("+")}</span>
         <span data-kind="del">−{count("-")}</span>
       </h3>
-      <ScrollRegion className="fac-diff-pre" label={`Changes in ${file.relPath}`}>
+      <section ref={scrollStop} className="fac-diff-pre" aria-label={`Changes in ${file.relPath}`}>
         {shownRows(ops).map((row) => (
           <span
             key={row.at}
@@ -81,17 +48,22 @@ function FileDiff({ file }: { file: FactoryDraftFile }) {
             {row.op} {row.line}
           </span>
         ))}
-      </ScrollRegion>
+      </section>
     </div>
   )
 }
 
 export function FactoryDiff({ files }: { files: readonly FactoryDraftFile[] }) {
   return (
-    <ScrollRegion className="fac-changes" label="Changed files" testId="factory-diff">
+    <section
+      ref={scrollStop}
+      className="fac-changes"
+      aria-label="Changed files"
+      data-testid="factory-diff"
+    >
       {files.map((file) => (
         <FileDiff key={file.relPath} file={file} />
       ))}
-    </ScrollRegion>
+    </section>
   )
 }

@@ -12,6 +12,7 @@ import {
   useRef,
   useState,
 } from "react"
+import { useScrollStop } from "@/components/ui/scroll-stop"
 import { askedWords } from "./asked-words.ts"
 import { Divider, latestTurn, TurnView } from "./Blocks.tsx"
 import { type ChangedFiles, isFinished } from "./fold.ts"
@@ -206,6 +207,7 @@ export function LogView({
 }: Props) {
   const thinking = useThinkingVisibility()
   const context = { ...ctx, thinking }
+  const log = useScrollStop(scroll)
   const list = useRef<HTMLDivElement>(null)
   const [margin, setMargin] = useState(0)
   const { opened, toggle } = useFolds()
@@ -257,12 +259,10 @@ export function LogView({
       />
       <div
         className="cv-log"
-        ref={scroll}
+        ref={log}
         role="log"
         aria-live="off"
         aria-label={label}
-        // biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users must be able to scroll the conversation
-        tabIndex={0}
         onScroll={() => {
           settle()
           noteAnchor()

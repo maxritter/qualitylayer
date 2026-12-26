@@ -4,6 +4,7 @@
  */
 import { useRef, useState, type KeyboardEvent } from "react";
 import { ArrowDown, ArrowRight, Blocks, FileCode2, Layers, Zap } from "lucide-react";
+import { ScrollPre } from "@ql/ui/components/ui/scroll-stop";
 import { useTheme } from "@/hooks/useTheme";
 import { listTarget } from "@/lib/list-keys";
 import "@/styles/factory-explorer.css";
@@ -203,7 +204,7 @@ export default function FactoryCodeExplorer() {
               <span className="fx-badge">Open Factory Spec</span>
             </div>
             <p className="fx-summary">{current.summary}</p>
-            <pre className="fx-pre" tabIndex={0} aria-label={current.file}><code>{current.code}</code></pre>
+            <ScrollPre key={current.id} className="fx-pre" name={current.file}><code>{current.code}</code></ScrollPre>
             <ul className="fx-notes">
               {current.notes.map((note) => <li key={note}>{note}</li>)}
             </ul>

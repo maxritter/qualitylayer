@@ -1,4 +1,5 @@
 import { type RefObject, useEffect, useState } from "react"
+import { scrollStop } from "@/components/ui/scroll-stop"
 import { IMAGE_TYPES, TEXT_EXTENSIONS } from "../../core/interaction-docs/attachment-rules.ts"
 import { FullscreenDialog } from "../reader/VisualParts.tsx"
 import type { ShownFile } from "./Attachments.tsx"
@@ -94,8 +95,15 @@ function PreviewBody({
   onImageError: () => void
 }) {
   return (
-    <div className="cm-preview-body" data-kind={kind} data-actual={actual}>
+    <section
+      ref={scrollStop}
+      aria-label={`Contents of ${file.name}`}
+      className="cm-preview-body"
+      data-kind={kind}
+      data-actual={actual}
+    >
       {kind === "image" && !result?.error ? (
+        // biome-ignore lint/performance/noImgElement: the person's own attachment
         <img src={file.url ?? undefined} alt={file.name} onError={onImageError} />
       ) : null}
       {result?.error ? <p role="alert">{result.error}</p> : null}
@@ -104,10 +112,7 @@ function PreviewBody({
       ) : null}
       {kind === "text" && result?.text !== undefined ? (
         <>
-          {/* biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users must be able to scroll long file contents */}
-          <section tabIndex={0} aria-label={`Contents of ${file.name}`}>
-            <pre>{result.text}</pre>
-          </section>
+          <pre>{result.text}</pre>
           {result.clipped ? (
             <p className="cm-preview-note">
               Showing the first 128 KB. Download the file to read all of it.
@@ -119,7 +124,7 @@ function PreviewBody({
       {kind === "other" ? (
         <p>This file type has no preview. Download the file to inspect it.</p>
       ) : null}
-    </div>
+    </section>
   )
 }
 

@@ -5,6 +5,7 @@ import { afterAll, afterEach, expect, mock, test } from "bun:test"
 import { DEFAULT_CONFIG } from "../../src/core/config-values.ts"
 import type { ClipboardText } from "../../src/ui/clipboard.ts"
 import { mountDom, type Rtl, unmountDom } from "../helpers/dom.ts"
+import { layOutScroll } from "../helpers/scroll-layout.ts"
 import { chooseOption } from "../helpers/select.ts"
 
 const rtl: Rtl = await mountDom()
@@ -103,6 +104,7 @@ test("both run locations keep a compact summary and expose every file through th
       })),
     ],
   }
+  using _ = layOutScroll(".q-build-files-list", { content: 700, shown: 260 })
   for (const native of [false, true]) {
     const { view } = card({ native, artifacts: { data: [artifact], error: null, loading: false } })
     expect(view.queryByRole("list", { name: "Artifact files" })).toBeNull()

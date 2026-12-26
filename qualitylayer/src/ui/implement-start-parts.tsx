@@ -2,6 +2,7 @@ import { FileCodeIcon, FileTextIcon } from "lucide-react"
 import { marked } from "marked"
 import { useState } from "react"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { scrollStop } from "@/components/ui/scroll-stop"
 import type { Artifact } from "../core/artifact/format.ts"
 import { parseArtifactReference } from "../core/artifact/reference.ts"
 import { agentFileOf, folderDoc } from "../core/docs/names.ts"
@@ -182,8 +183,7 @@ export function BuildArtifactFiles({
               <b>Files for implementation</b>
               <section
                 className="q-build-files-list"
-                // biome-ignore lint/a11y/noNoninteractiveTabindex: The bounded file list needs keyboard scrolling.
-                tabIndex={0}
+                ref={scrollStop}
                 aria-label="Implementation files"
               >
                 {orderedDocs.length > 0 ? (

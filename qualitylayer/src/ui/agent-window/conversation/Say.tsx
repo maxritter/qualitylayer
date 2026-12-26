@@ -1,6 +1,7 @@
 // Structured agent prose shares one renderer; machine output stays literal in Log.
 import { marked, type Token, type Tokens } from "marked"
 import { createContext, memo, type ReactNode, useContext, useMemo, useRef } from "react"
+import { ScrollPre, scrollStop } from "@/components/ui/scroll-stop"
 import { bareLineBreak, inlineTokens, type Opens } from "./Inline.tsx"
 
 export type { Opens } from "./Inline.tsx"
@@ -30,8 +31,7 @@ function visible(tokens: readonly Token[]): Token[] {
 function Table({ table, opens }: { table: Tokens.Table; opens: Opens }) {
   const cell = (value: Tokens.TableCell) => inlineTokens(value.tokens, opens)
   return (
-    // biome-ignore lint/a11y/noNoninteractiveTabindex: a wide table must remain keyboard-scrollable
-    <section className="cv-table-scroll" aria-label="Message table" tabIndex={0}>
+    <section className="cv-table-scroll" aria-label="Message table" ref={scrollStop}>
       <table>
         <thead>
           <tr>
@@ -122,10 +122,9 @@ const BLOCK_RENDERERS: Record<string, BlockRenderer> = {
   list: (token, opens) => <List list={token as Tokens.List} opens={opens} />,
   blockquote: (token, opens) => <QuoteBlock token={token as Tokens.Blockquote} opens={opens} />,
   code: (token) => (
-    // biome-ignore lint/a11y/noNoninteractiveTabindex: wide code must remain keyboard-scrollable
-    <pre className="cv-code" tabIndex={0}>
+    <ScrollPre name="Code" className="cv-code">
       {"text" in token ? token.text : token.raw}
-    </pre>
+    </ScrollPre>
   ),
   hr: () => <hr />,
   html: (token) => (bareLineBreak(token.raw) ? <br /> : <p>{token.raw}</p>),

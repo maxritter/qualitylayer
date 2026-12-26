@@ -1,5 +1,6 @@
 import { CheckIcon, CopyIcon, FolderIcon } from "lucide-react"
 import { useState } from "react"
+import { scrollStop } from "@/components/ui/scroll-stop"
 import "./launch-prompt.css"
 
 /**
@@ -66,8 +67,7 @@ export function LaunchPrompt({
     <section
       className="q-launch-prompt-body"
       data-empty={empty}
-      // biome-ignore lint/a11y/noNoninteractiveTabindex: the bounded prompt needs keyboard scrolling and text selection
-      tabIndex={0}
+      ref={scrollStop}
       aria-label={region}
     >
       <pre>

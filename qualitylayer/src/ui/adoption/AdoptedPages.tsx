@@ -3,6 +3,7 @@
 // edits the original.
 
 import { useEffect, useRef, useState } from "react"
+import { useScrollStop } from "@/components/ui/scroll-stop"
 import type { Api, TaskDetail } from "../api.ts"
 import { OriginalPage } from "./OriginalPage.tsx"
 import "./adoption.css"
@@ -96,6 +97,7 @@ function OriginalTextRegion({
   focus: SourceRef | null
 }) {
   const region = useRef<HTMLElement>(null)
+  const box = useScrollStop(region)
   useEffect(() => {
     if (!focus || !region.current) return
     const row = region.current.querySelector<HTMLElement>(`[data-line="${focus.from}"]`)
@@ -105,13 +107,7 @@ function OriginalTextRegion({
   // Lines split on \n only, so each keeps its own \r: the text reads back exactly as the file holds it.
   const lines = text.split("\n")
   return (
-    <section
-      ref={region}
-      className="q-original-text"
-      // biome-ignore lint/a11y/noNoninteractiveTabindex: a bounded region of text is scrolled by keyboard and receives a source jump's focus.
-      tabIndex={0}
-      aria-label={`Full text of ${file}`}
-    >
+    <section ref={box} className="q-original-text" aria-label={`Full text of ${file}`}>
       {lines.map((line, index) => {
         const n = index + 1
         const on = focus !== null && n >= focus.from && n <= focus.to

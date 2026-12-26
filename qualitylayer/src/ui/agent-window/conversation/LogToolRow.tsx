@@ -23,6 +23,7 @@ import {
   WrenchIcon,
 } from "lucide-react"
 import { Fragment, type ReactNode, useId, useState } from "react"
+import { ScrollPre } from "@/components/ui/scroll-stop"
 import type { ToolKind } from "../../../core/conversation/types.ts"
 import { FileIcon } from "../../kit/marks/index.ts"
 import { WhoMark } from "../../kit/WhoMark.tsx"
@@ -268,8 +269,7 @@ export function ToolRow({
           {body.map((part) => (
             <Fragment key={part.label}>
               <span className="cv-label">{part.label}</span>
-              {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a long output scrolls, so keyboard users must reach it */}
-              <pre tabIndex={0}>{part.text}</pre>
+              <ScrollPre name={part.label}>{part.text}</ScrollPre>
             </Fragment>
           ))}
           <ShowMore ids={row.more} ctx={ctx} />

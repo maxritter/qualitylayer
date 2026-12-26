@@ -591,7 +591,9 @@ test.describe("Factory Studio", () => {
     await lines.evaluate((el) => {
       el.style.width = "2000px"
     })
-    await expect(lines).not.toHaveAttribute("tabindex")
+    // No stop any more, and the focus it holds is not lost.
+    await expect(lines).toHaveAttribute("tabindex", "-1")
+    await expect(lines).toBeFocused()
     await draft.getByRole("button", { name: "Show the drawing" }).click()
 
     await draft.getByRole("button", { name: "Discard…" }).click()

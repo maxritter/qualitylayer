@@ -1,6 +1,8 @@
 // A permission the agent asks for, drawn where the person is reading: what it wants to do, the one thing
 // to decide on, and Allow, Allow for this session or Deny with an optional reason the agent reads.
 import { type FormEvent, useId, useState } from "react"
+import { focusOpened } from "@/components/ui/first-focus"
+import { ScrollPre } from "@/components/ui/scroll-stop"
 import type { ApprovalDecision, PendingApproval } from "../../../core/conversation/types.ts"
 import { WhoMark } from "../../kit/WhoMark.tsx"
 
@@ -77,10 +79,9 @@ export function Approval({
         {agentName} wants to {wants(approval)}
       </div>
       {approval.target ? (
-        // biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users must be able to scroll a long command
-        <pre className="cv-ask-cmd" tabIndex={0}>
+        <ScrollPre name="What it asks for" className="cv-ask-cmd">
           {approval.target}
-        </pre>
+        </ScrollPre>
       ) : null}
       {reason !== null ? (
         <form className="cv-deny" onSubmit={deny}>
@@ -92,8 +93,7 @@ export function Approval({
             rows={2}
             value={reason}
             disabled={sending}
-            // biome-ignore lint/a11y/noAutofocus: the person just chose Deny and types the reason next
-            autoFocus
+            ref={focusOpened}
             onChange={(event) => setReason(event.target.value)}
           />
           <div className="cv-ask-actions">

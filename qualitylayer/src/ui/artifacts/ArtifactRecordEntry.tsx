@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react"
+import { scrollStop } from "@/components/ui/scroll-stop"
 import type { ArchiveRecordProjection } from "../../core/records/contract.ts"
 import { useQuery } from "../hooks.ts"
 import { Disclosure } from "../kit/Fold.tsx"
@@ -72,8 +73,7 @@ function OriginalRecord({
           <section
             className="my-3 max-h-60 max-w-full overflow-auto whitespace-pre-wrap break-words text-xs"
             aria-label="Original record content"
-            // biome-ignore lint/a11y/noNoninteractiveTabindex: original evidence is a keyboard-scrollable region
-            tabIndex={0}
+            ref={scrollStop}
           >
             <pre className="whitespace-pre-wrap break-words">{raw}</pre>
           </section>

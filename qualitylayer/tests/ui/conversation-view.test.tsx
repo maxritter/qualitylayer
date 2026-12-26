@@ -26,6 +26,7 @@ import type { HostFrame } from "../../src/core/run/protocol.ts"
 import type { TerminalOptions } from "../../src/ui/agent-window/view.ts"
 import type { RunAdapter, RunWindow } from "../../src/ui/run-context.tsx"
 import { mountDom, type Rtl, unmountDom } from "../helpers/dom.ts"
+import { layOutScroll } from "../helpers/scroll-layout.ts"
 
 const rtl: Rtl = await mountDom()
 const { RunProvider } = await import("../../src/ui/run-context.tsx")
@@ -95,6 +96,15 @@ const viewer = {
   canResize: true,
   canTakeControl: true,
 }
+const SETTINGS: NonNullable<RunWindow["settings"]> = {
+  perm: "own",
+  typeFrom: "keyPaired",
+  onQuit: "keep",
+  windowMode: "open",
+  model: "GPT-6.1 Sol",
+  effort: "High",
+}
+
 const run = (patch: Partial<RunWindow> = {}): RunWindow => ({
   id: "demo-run",
   agent: "codex",
@@ -114,14 +124,7 @@ const run = (patch: Partial<RunWindow> = {}): RunWindow => ({
   viewer,
   canConfigure: true,
   canResume: true,
-  settings: {
-    perm: "own",
-    typeFrom: "keyPaired",
-    onQuit: "keep",
-    windowMode: "open",
-    model: "GPT-6.1 Sol",
-    effort: "High",
-  },
+  settings: SETTINGS,
   ...patch,
 })
 
@@ -549,7 +552,7 @@ test("the header keeps the chosen model's readable name when the native record s
   const h = show(
     run({
       agent: "claude-code",
-      settings: { ...run().settings!, model: "sonnet", effort: "high" },
+      settings: { ...SETTINGS, model: "sonnet", effort: "high" },
     }),
     {
       agentView: "conversation",
@@ -774,6 +777,7 @@ test("an edit shows what changed, a task file opens in the Reader, and others on
   expect(h.view.getAllByRole("button", { name: "Open in Reader" })).toHaveLength(1)
   rtl.act(() => rtl.fireEvent.click(h.view.getByRole("button", { name: "Open in Reader" })))
   expect(opened).toEqual([["task", "01-plan.md"]])
+  using _ = layOutScroll(".cv-diff", { content: 600, shown: 240 })
   rtl.act(() => rtl.fireEvent.click(edit))
   const diff = h.view.getByRole("region", { name: `Diff of ${plan}` })
   expect(diff.tabIndex).toBe(0)
@@ -1378,7 +1382,8 @@ test("Terminal image uploads bind the attached generation and retire with their 
   const value = run()
   const h = show(value, { agentView: "terminal", files: upload })
   await h.ready()
-  const attach = h.options!.attachFiles!
+  const attach = h.options?.attachFiles
+  if (!attach) throw new Error("the window takes no files")
   const file = new File(["fixture"], "image.png", { type: "image/png" })
   await attach("batch", [file])
   expect(upload.mock.calls[0]?.[0].generation).toBe(value.generation)
@@ -1423,7 +1428,7 @@ for (const agent of [
       const field = h.view.getByRole("textbox") as HTMLTextAreaElement
       if (gesture === "paste") rtl.fireEvent.paste(field, { clipboardData: { files: [file] } })
       else
-        rtl.fireEvent.drop(field.closest("form")!, {
+        rtl.fireEvent.drop(field.closest("form") as HTMLFormElement, {
           dataTransfer: { types: ["Files"], files: [file] },
         })
       expect(h.view.getByRole("button", { name: "Preview screenshot.png" })).toBeTruthy()
@@ -1454,8 +1459,8 @@ for (const agent of [
         ])
       }
       expect(h.sendInput.mock.calls[0]?.[0]).not.toContain("open each file")
-      const attached = await h.options!.attachFiles!("terminal-image", [file])
-      expect(attached[0]?.path).toBe("/private/run/screenshot.png")
+      const attached = await h.options?.attachFiles?.("terminal-image", [file])
+      expect(attached?.[0]?.path).toBe("/private/run/screenshot.png")
       expect(h.view.queryByRole("button", { name: "Remove screenshot.png" })).toBeNull()
     })
   }
@@ -1608,7 +1613,7 @@ test("session settings require a changed value and a safe boundary, then resume 
     const h = show(
       run({
         canRestart: true,
-        settings: { ...run().settings!, model: "gpt-6.1-sol", effort: "high" },
+        settings: { ...SETTINGS, model: "gpt-6.1-sol", effort: "high" },
       }),
       { agentView: "conversation", reads: [snapshot([user("u1", "Hi")])] },
     )
@@ -2268,6 +2273,7 @@ test("startup trust and login still open Terminal before the first native prompt
 })
 
 test("a permission shows what the agent wants to do and the one thing to decide on", async () => {
+  using _ = layOutScroll(".cv-ask-cmd", { content: 600, shown: 220 })
   const h = show(run({ attention: "waiting" }), {
     agentView: "conversation",
     reads: [asking([approval()])],
@@ -2277,8 +2283,9 @@ test("a permission shows what the agent wants to do and the one thing to decide 
   expect(ask.querySelector(".cv-ask-tag")?.textContent).toBe("Codex wants to run a command")
   const target = ask.querySelector("pre")
   expect(target?.textContent).toBe("bun test services/ledger --coverage")
-  // A long command can be scrolled with the keyboard.
+  // A long command can be scrolled with the keyboard, which hears what the box holds.
   expect(target?.tabIndex).toBe(0)
+  expect(target).toBe(rtl.within(ask).getByRole("group", { name: "What it asks for" }))
   expect(rtl.within(ask).getByRole("button", { name: "Allow" })).toBeTruthy()
   expect(rtl.within(ask).getByRole("button", { name: "Allow for this session" })).toBeTruthy()
   expect(rtl.within(ask).getByRole("button", { name: "Deny…" })).toBeTruthy()
@@ -2500,7 +2507,10 @@ for (const agent of [
         }),
       ]
       if (gesture === "paste") rtl.fireEvent.paste(field, { clipboardData: { files } })
-      else rtl.fireEvent.drop(field.closest("form")!, { dataTransfer: { files, types: ["Files"] } })
+      else
+        rtl.fireEvent.drop(field.closest("form") as HTMLFormElement, {
+          dataTransfer: { files, types: ["Files"] },
+        })
       for (const file of files)
         expect(h.view.getByRole("button", { name: `Preview ${file.name}` })).toBeTruthy()
       rtl.fireEvent.change(field, { target: { value: "Compare these documents." } })

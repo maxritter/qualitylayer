@@ -204,6 +204,6 @@ test("the schema reference lists every built-in block, and only those", () => {
   const listed = rows.flatMap(([, family, names = ""]) =>
     [...names.matchAll(/`([^`]+)`/g)].map(([, name]) => `ql/${family}/${name}`),
   )
-  const shipped = Object.keys(index.components).filter((ref) => !ref.startsWith("ql/skill/"))
+  const shipped = Object.keys(index.components)
   expect(listed.sort()).toEqual(shipped.sort())
 })

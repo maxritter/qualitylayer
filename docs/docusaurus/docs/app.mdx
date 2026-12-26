@@ -18,7 +18,7 @@ Read the task on the left and work with your agent on the right. The App runs on
   <Card title="Task page" icon="network" href="/docs/steps/plan">Answer questions, read the page your agent drew and look into the code.</Card>
 </CardGroup>
 
-The **Right dock** keeps **Conversation**, **Terminal** and **Files** beside the page. With five or more custom stages, the header's step strip takes two rows.
+The **Right dock** keeps **Conversation**, **Terminal** and **Files** beside the page. With four or more stages, the step strip moves to its own row below the title.
 
 On a task, the header's **Agent status** chip says what its agent is doing, and the amber **Needs you** beacon lists what else waits for you. Click an entry to jump to it.
 
@@ -26,11 +26,11 @@ On a task, the header's **Agent status** chip says what its agent is doing, and 
 
 <span id="project-tasks"></span>
 
-**+ New** starts a **Task**, a [Chat](chat.mdx) or a [Review](steps/verify.mdx#review-only). **Open shared** opens a [link or file](artifacts.mdx#share) someone sent you. Tasks are grouped by project, with the ones that need you first. Each row shows its step strip and live agent activity; amber means it needs you. A row's toggle opens the task list and helpers that Claude Code, Codex and OpenCode report.
+**+ New** starts a **Task**, a [Chat](chat.mdx) or a [Review](steps/verify.mdx#review-only). **Open shared** opens a [link or file](artifacts.mdx#share) someone sent you. Tasks are grouped by project, with the ones that need you first. Each row shows its step strip and live agent activity; amber means it needs you. A row's toggle opens the helpers at work and the task list, which Claude Code, Codex, OpenCode and Antigravity report.
 
 - Right-click a project to rename, recolor or hide it. Right-click a task to rename, archive or delete it.
 - The foot shows your [plan limits](agents/native.mdx#plan-limits) or today's cost. With [machines](machines.mdx), the head switches computers.
-- **View options** filters, groups and sizes the rows. **Last activity** keeps tasks changed in the last 24 h, 3 d or 7 d; working and open tasks always stay.
+- **View options** filters, groups and sizes the rows. **Last activity** keeps tasks changed in the last 24 h, 3 d or 7 d, plus those an agent is working on now.
 - Drag the sidebar narrower than its minimum to fold it into a rail. Pull the rail out to reopen it.
 
 **⌘K** searches actions, projects, tasks and files. **⌘P** opens a file in the current task. On Windows and Linux, use Ctrl instead of ⌘.
@@ -78,7 +78,7 @@ A card that needs you or runs with agents opens its task; archive or delete it t
 
 | In an open card | What happens |
 | --- | --- |
-| **Archive** in its menu | Stops its agent and moves the card to **History**. **Restore task** brings it back. |
+| **Archive task** | After you confirm, stops its agent and moves the card to **History**. **Restore task** brings it back. |
 | **Delete task** | After you confirm, removes the task documents and local records. The code and branch stay. |
 | **Return to Ideas** / **Archive idea** | When its workflow is missing: keep the card without a task, or put it in History. |
 
@@ -144,13 +144,13 @@ Once code has changed, a switch in the header leads to **Code**: from **Progress
 
 **Copy as Markdown** and **Copy formatted** take a page or document with you, the second with its pictures. **Share** makes a [link or a file](artifacts.mdx#share) from it. Working artifacts are compact entries in **Files**; **Open full size** shows the whole page.
 
-Press **Annotate** and click a spot on a page, select a passage, or mark code lines. Write what should change, add files or paste an image, and send it. On the Plan your agent hears it at once; on a finished change your comments go back with your decision, unless you choose **Ask now**. **Edit** beside it lets you change the words on the page yourself. **Compare** puts the page you last saw beside the new one. A comment never approves anything or changes the approved scope.
+Press **Annotate** and click a spot on a page, select a passage, or mark code lines. Write what should change and send it. On the Plan your agent hears it at once, with any files or images you add. On a finished change your comments hold words only and go back with your decision; **Ask now** on the page sends one at once, files included. **Edit** beside it lets you change the words on the page yourself. **Compare** puts the page you last saw beside the new one. A comment never approves anything or changes the approved scope.
 
 ## Code review {#code-review}
 
 <Screenshot name="verify-review" alt="Code in the App: the changed files grouped by the steps of the Plan, beside the diff" />
 
-Switch to **Code** in the header, or open the changed files under **Files**. Read one file or all, as **Unified** or **Split** diffs, or pick **Full file › Version** for an exact revision. **Mark all viewed** and **Reset viewed** track your progress; filter the list first to apply them to matching files only. **Exit** returns you where you were.
+Switch to **Code** in the header, or open the changed files under **Files**. Read one file or all, as **Unified** or **Split** diffs, or pick **Full file › Version** for an exact revision. **Mark all viewed** and **Reset viewed** track your progress; filter the list first to apply them to matching files only. **Exit**, or **Finish code review** while your approval waits, returns you where you were.
 
 ## What it costs {#cost}
 
@@ -176,8 +176,8 @@ The agent's menu has **Interrupt** (**Esc**), **Stop session** and **Move to my 
 | | How | What stays |
 | --- | --- | --- |
 | **Stop** | Tell your agent | The documents |
-| **Archive** | The task header (**More** on narrow windows); **Restore** undoes it | Everything |
-| **Delete** | Check the title and project, then confirm **Delete task** | The code and branch; task documents and local records are removed |
+| **Archive** | **More** in the task header; **Restore** there undoes it | Everything |
+| **Delete** | **More › Delete…**: check the title and project, then confirm **Delete task** | The code and branch; task documents and local records are removed |
 
 A task from the earlier seven-step workflow is marked **earlier workflow**. It can't be continued or approved; **Files** still opens its documents.
 

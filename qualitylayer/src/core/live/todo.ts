@@ -6,6 +6,7 @@
 //   Codex        PostToolUse of update_plan, whose tool_input carries the plan and whose tool_response
 //                says "Plan updated" (the same receipt the Conversation uses)
 //   OpenCode     PostToolUse of todowrite, whose input carries `todos`
+//   Antigravity  PostToolUse of update_steps, whose input carries `steps`
 //
 // The parsing is the Conversation's (conversation/checklist.ts); this file keeps the result between
 // hooks, in live/<session>/todo.json, and turns it into done / now / next for the App.

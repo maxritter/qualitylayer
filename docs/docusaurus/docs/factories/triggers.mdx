@@ -13,7 +13,7 @@ Triggers are opt-in per machine (`localActivation: required`). Pulling a factory
 
 ## Continuous automation without Tasks {#continuous}
 
-With `dispatchMode: run-log`, each check that finds a change adds one run in the factory's **Runs** tab and opens no Task. An agent (Codex or Claude Code) reads the changes and writes down what needs you. When the stage's own words ask for a page, the agent draws the report as one; **Open report** shows it and **Export HTML** saves it. It pushes, posts and merges nothing. With `dispatchMode: task`, each change opens a Task instead.
+With `dispatchMode: run-log`, each check that finds a change adds one run in the factory's **Runs** tab and opens no Task. An agent (Codex or Claude Code) reads the changes and writes down what needs you. When the stage's own words ask for a page, the agent draws the report as one; **Open report** shows it and **Share** saves it as a file. It pushes, posts and merges nothing. With `dispatchMode: task`, each change opens a Task instead.
 
 ```yaml
 x-qualitylayer:

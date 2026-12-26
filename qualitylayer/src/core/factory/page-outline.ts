@@ -1,33 +1,18 @@
 // Shared by factory validation, pinned briefs and the Studio. The outline names the content.
 // Older files also specified its appearance. Read those tags so they never reach a title.
-import { ICON_NAMES } from "./icon-names.ts"
+import { groupProblems, sectionProblems } from "./outline-problems.ts"
+import {
+  type OutlineGroup,
+  type OutlineProblem,
+  type OutlineSection,
+  sectionAt,
+} from "./outline-section.ts"
+import { applyTag, headingOf, ignored, tagsIn } from "./outline-tags.ts"
+import { exactTitle, PAGE_PARTS, type PagePart, type PageSurface } from "./page-parts.ts"
 
-export type PageSurface = "plan" | "build" | "verify"
-
-export type OutlineSection = {
-  title: string
-  /** 1-based lines in the file: the heading, and the last line that belongs to the section. */
-  line: number
-  end: number
-  /** `needed`, or the author's words after `only if`; null when the section is always written. */
-  onlyIf: string | null
-  /** The group it stands in; null before the first one. */
-  group: OutlineGroup | null
-  /** The QualityLayer part this section stands for, by its id. */
-  part: string | null
-  /** A building block whose prompt describes the section. */
-  block: string | null
-  hint: string
-}
-
-/** `# Operations`: a heading over the sections that follow it, on the page alone. */
-export type OutlineGroup = {
-  title: string
-  line: number
-  hint: string
-}
-
-export type OutlineProblem = { line: number; message: string }
+export type { OutlineProblem, OutlineSection } from "./outline-section.ts"
+export { sectionAt } from "./outline-section.ts"
+export { type PageSurface, titleKey } from "./page-parts.ts"
 
 export type PageOutline = {
   /** Under the page's own heading: what applies to the whole page. */
@@ -36,394 +21,151 @@ export type PageOutline = {
   problems: OutlineProblem[]
 }
 
-type PagePart = {
-  id: string
-  title: string
-  /** The person decides on it, so an outline that leaves it out gets it back. */
-  always: boolean
-  /** When the part has something to show; absent when it always does. */
-  when?: string
-}
-
-/** QualityLayer's own parts of each page, in Standard's order. */
-const PAGE_PARTS: Record<PageSurface, readonly PagePart[]> = {
-  plan: [
-    { id: "summary", title: "Summary", always: true },
-    { id: "done means", title: "Done means", always: true },
-    { id: "decided with you", title: "Decided with you", always: true },
-    { id: "reviews", title: "Reviews", always: true, when: "a review ran" },
-  ],
-  build: [
-    { id: "slices", title: "Slices", always: true },
-    { id: "known limits", title: "Known limits", always: true, when: "there are any" },
-    {
-      id: "decided while building",
-      title: "Decided while building",
-      always: true,
-      when: "there are any",
-    },
-  ],
-  verify: [
-    { id: "why", title: "Why", always: false },
-    { id: "code", title: "Code", always: true },
-    { id: "diagrams", title: "Diagrams", always: false },
-    { id: "interface", title: "Interface", always: true, when: "a screen changed" },
-    { id: "done means", title: "Done means", always: true },
-    { id: "checks", title: "Checks", always: true },
-  ],
-}
-
-/** What QualityLayer writes in each file beside the parts; a second section of that name would break it. */
-const KEPT_TITLES: Record<PageSurface, readonly string[]> = {
-  plan: ["Added while building"],
-  build: ["Summary"],
-  verify: ["Changed from the Plan", "Ship"],
-}
-
-export const MAX_PAGE_SECTIONS = 24
 /** Far more words than 24 sections take; a longer file is not an outline. */
 const MAX_PAGE_LENGTH = 64_000
-const partsOf = (surface: PageSurface) => PAGE_PARTS[surface]
-const ALL_PARTS = new Set(Object.values(PAGE_PARTS).flatMap((parts) => parts.map(({ id }) => id)))
-/** Titles are one section when only case, spaces or punctuation differ, as their anchors are. */
-export const titleKey = (title: string) =>
-  title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "") || title
-/** The Plan's headings that QualityLayer reads by their exact name, however an outline spells them. */
-const READ_TITLES = [
-  "Your request",
-  "Problem",
-  "What breaks",
-  "Scope",
-  "Interface",
-  "Diagrams",
-  "Prerequisites",
-  "Engineering decisions",
-  "Decisions made for you",
-]
-const exactTitle = (title: string, surface: PageSurface) =>
-  (surface === "plan" && READ_TITLES.find((each) => titleKey(each) === titleKey(title))) || title
 
-function distance(a: string, b: string): number {
-  let row = Array.from({ length: b.length + 1 }, (_, at) => at)
-  for (let i = 1; i <= a.length; i += 1) {
-    const next = [i]
-    for (let j = 1; j <= b.length; j += 1)
-      next[j] = Math.min(
-        (row[j] ?? 0) + 1,
-        (next[j - 1] ?? 0) + 1,
-        (row[j - 1] ?? 0) + (a[i - 1] === b[j - 1] ? 0 : 1),
-      )
-    row = next
+/** A comment or code fence that has not ended yet; a fence closes with its own mark. */
+type OpenBlock = { kind: "comment" | "code block"; line: number; mark: string }
+
+/** What the lines read so far have given. */
+type Reading = {
+  surface: PageSurface
+  sections: OutlineSection[]
+  problems: OutlineProblem[]
+  /** Where the words under the latest heading go; the intro before the first one. */
+  hint: string[]
+  /** The page's own heading has been read. */
+  named: boolean
+  current: OutlineSection | null
+  group: OutlineGroup | null
+  open: OpenBlock | null
+}
+
+/** Gives the words read since the latest heading to its section or group. */
+function closeHeading({ current, group, hint }: Reading): void {
+  const under = current ?? group
+  if (under !== null) under.hint = hint.join("\n").trim()
+}
+
+const headed = (text: string) =>
+  headingOf(
+    text
+      .replace(/^\s*#+\s+/, "")
+      .replace(/(?<=\s)#+$/, "")
+      .trim(),
+  )
+
+function readSection(reading: Reading, text: string, line: number): void {
+  const { surface, problems } = reading
+  closeHeading(reading)
+  const { title, tags, slip } = headed(text)
+  const section = sectionAt(exactTitle(title, surface), line)
+  section.group = reading.group
+  const wrong = [slip, ...tags.map((tag) => applyTag(section, tag, surface))]
+  for (const message of wrong) if (message !== null) problems.push({ line, message })
+  reading.current = section
+  reading.hint = []
+  reading.sections.push(section)
+}
+
+/** `# Title`: the page's own heading when it comes first, else a group. */
+function readGroup(reading: Reading, text: string, line: number): void {
+  const { problems } = reading
+  const { title, tags, slip } = headed(text)
+  const isPageHeading = !reading.named && reading.current === null
+  reading.named = true
+  closeHeading(reading)
+  if (!isPageHeading) {
+    reading.group = { title, line, hint: "" }
+    reading.current = null
+    reading.hint = []
   }
-  return row[b.length] ?? 0
+  if (slip !== null) problems.push({ line, message: slip })
+  for (const tag of tags)
+    if (!ignored(tag)) problems.push({ line, message: `Put "${tag}" on a section.` })
 }
 
-const wordOf = (tag: string) => (tag.split(":")[0] ?? "").trim().toLowerCase()
-/** `done-means`, as factory.yaml's `sections` names it, is `done means` too. */
-const partIdOf = (tag: string) => tag.toLowerCase().replace(/[-_]+/g, " ")
-const legacy = new Set([
-  "text",
-  "note",
-  "warning",
-  "tabs",
-  "bullets",
-  "steps",
-  "checklist",
-  "columns",
-  "cards",
-  "options",
-  "timeline",
-  "numbers",
-  "facts",
-  "table",
-  "diagram",
-  "pictures",
-  "artifact",
-  "compare",
-  "snippet",
-  "diff",
-  "files",
-  "folded",
-  "half",
-  "wide",
-  "compact",
-])
-const ignored = (tag: string) => legacy.has(wordOf(tag)) || /^icon:/i.test(tag)
-function near<T extends string>(word: string, from: readonly T[], by: number): T | undefined {
-  if (word.length < 5) return undefined
-  const apart = (each: T) => distance(word, each) + Math.abs(word.length - each.length) / 100
-  return from
-    .filter((each) => distance(word, each) <= by)
-    .toSorted((a, b) => apart(a) - apart(b))[0]
-}
-const CONDITION = /^(?:only when|if|when|unless|optional|needed)\b/i
-const OPTION = /^(?:folded|half|icon:.*|block:.*|only if\b.*)$/i
-
-/** Whether a comma after this tag may be part of it: between names, or in the words of a condition. */
-function goesOn(tag: string, piece: string): boolean {
-  if (OPTION.test(piece) || /^only if needed$/i.test(tag)) return false
-  if (/^only if\b/i.test(tag)) return !ignored(piece) && !ALL_PARTS.has(piece.toLowerCase())
-  return tag.includes(":") && !/^(?:icon|block):/i.test(tag)
+/** Tags written under the heading would only reach the agent as words. */
+function misplacedTags(reading: Reading, text: string): string | null {
+  const { current, hint, surface } = reading
+  const isFirstWords = current !== null && hint.join("").trim() === ""
+  if (!isFirstWords || !/^[`a-z].*[^.!?]$/.test(text)) return null
+  const bare = text
+    .replace(/`\s*(?:,\s*)?`/g, ", ")
+    .replace(/`/g, "")
+    .trim()
+  const tags = tagsIn(bare)
+  const reads = (tag: string) => applyTag(sectionAt("", 0), tag, surface) === null
+  if (tags.every(ignored) || !tags.every(reads)) return null
+  return `Put it in the heading: ## ${current.title} (${bare})`
 }
 
-/** `table: Risk, What we do, only if needed`: a comma ends a tag unless the tag goes on after it. */
-function tagsIn(inner: string): string[] {
-  const tags: string[] = []
-  for (const piece of inner.split(",").map((each) => each.trim())) {
-    const last = tags.at(-1)
-    if (last !== undefined && goesOn(last, piece)) tags[tags.length - 1] = `${last}, ${piece}`
-    else if (piece !== "") tags.push(piece)
-  }
-  return tags
+function readWords(reading: Reading, text: string, line: number): void {
+  if (text.trim() !== "" && reading.current !== null) reading.current.end = line
+  const message = misplacedTags(reading, text)
+  if (message !== null) reading.problems.push({ line, message })
+  reading.hint.push(text)
 }
 
-/** Whether the parentheses hold tags, or belong to the title as in `Costs (EUR)`. */
-const holdsTags = (tags: readonly string[]) =>
-  tags.some((tag) => {
-    const word = wordOf(tag)
-    return ignored(tag) || ALL_PARTS.has(partIdOf(word)) || OPTION.test(tag) || CONDITION.test(tag)
-  })
+const fenceMark = (text: string) => /^\s*(`{3,}|~{3,})/.exec(text)?.[1]
 
-function unknownTag(tag: string, surface: PageSurface): string {
-  if (CONDITION.test(tag)) {
-    const when = /^(?:only when|if|when)\s+(\S.*)$/i.exec(tag)?.[1] ?? "needed"
-    return `Write "only if ${when}" in place of "${tag}".`
-  }
-  if (ALL_PARTS.has(partIdOf(wordOf(tag))))
-    return `"${tag}" is not on this page. It has ${partsOf(surface)
-      .map((part) => part.id)
-      .join(", ")}.`
-  return `Unknown tag "${tag}". Use "only if" or "block:".`
-}
-
-/** What to say about an icon name the App has no drawing for. */
-export function unknownIcon(name: string): string {
-  const meant = near(name, ICON_NAMES, 2)
-  return meant === undefined
-    ? `"${name}" is not in the icon set. Some that are: shield, flag, target, bug, database, terminal.`
-    : `"${name}" is not in the icon set. Did you mean "icon: ${meant}"?`
-}
-
-/** Reads one tag into the section; returns what is wrong with it, or null. */
-function applyTag(section: OutlineSection, tag: string, surface: PageSurface): string | null {
-  const lower = tag.toLowerCase()
-  if (/^only if\b/.test(lower)) {
-    section.onlyIf = tag.slice("only if".length).trim()
-    if (section.onlyIf === "") return `Say when: "only if needed", "only if the UI changes".`
-  } else if (partsOf(surface).some((part) => part.id === partIdOf(tag)))
-    section.part = partIdOf(tag)
-  else if (lower.startsWith("block:")) {
-    if (section.block !== null) return "Choose one building block for this section."
-    section.block = tag.slice("block:".length).trim()
-    if (section.block === "") return `Name the building block: "block: ql/plan/threat-matrix".`
-  } else if (!ignored(tag)) return unknownTag(tag, surface)
-  return null
-}
-
-function partMessage(section: OutlineSection, always: boolean): string | null {
-  if (section.part === null) return null
-  if (section.block !== null)
-    return `"${section.title}" is a built-in section. Give the block its own title.`
-  if (section.onlyIf !== null && always)
-    return `"${section.title}" is always there. Take "only if" away.`
-  return null
-}
-
-export function sectionAt(title: string, line: number): OutlineSection {
-  return {
-    title,
-    line,
-    end: line,
-    onlyIf: null,
-    group: null,
-    part: null,
-    block: null,
-    hint: "",
+/** A line outside comments and code. */
+function readOutlineLine(reading: Reading, text: string, line: number): void {
+  const mark = fenceMark(text)
+  if (mark !== undefined) {
+    reading.open = { kind: "code block", line, mark }
+    readWords(reading, text, line)
+  } else if (text.includes("<!--")) reading.open = { kind: "comment", line, mark: "-->" }
+  else if (/^ {0,3}##\s+\S/.test(text)) readSection(reading, text, line)
+  else if (/^ {0,3}#\s+\S/.test(text)) readGroup(reading, text, line)
+  else {
+    if (/^ {0,3}##?[^#\s\d]/.test(text)) {
+      const message = `Put a space after "${/#+/.exec(text)?.[0]}".`
+      reading.problems.push({ line, message })
+    }
+    readWords(reading, text, line)
   }
 }
 
-/** The parentheses a heading ends with, and the words before them. */
-function tailOf(text: string): { head: string; inner: string } | null {
-  if (!text.endsWith(")")) return null
-  let depth = 0
-  for (let at = text.length - 1; at > 0; at -= 1) {
-    if (text[at] === ")") depth += 1
-    else if (text[at] === "(") depth -= 1
-    if (depth === 0) return { head: text.slice(0, at).trimEnd(), inner: text.slice(at + 1, -1) }
+function readLine(reading: Reading, raw: string, line: number): void {
+  const { open } = reading
+  if (open === null) {
+    readOutlineLine(reading, raw.replace(/<!--.*?-->/g, "").trimEnd(), line)
+  } else if (open.kind === "comment") {
+    if (raw.includes(open.mark)) reading.open = null
+  } else {
+    const text = raw.trimEnd()
+    if (fenceMark(text)?.startsWith(open.mark)) reading.open = null
+    readWords(reading, text, line)
   }
-  return null
-}
-
-function slipOf(inner: string): string | null {
-  if (/^block\s+\S+\//i.test(inner)) return `Use "block: ${inner.slice(6).trim()}".`
-  return null
-}
-
-/** `Risks (table, only if needed)`: the title, the tags in its parentheses, and a slip in them. */
-function headingOf(text: string): { title: string; tags: string[]; slip: string | null } {
-  const tags: string[] = []
-  let title = text
-  let tail = tailOf(title)
-  while (tail !== null && tail.head !== "" && holdsTags(tagsIn(tail.inner))) {
-    tags.unshift(...tagsIn(tail.inner))
-    title = tail.head
-    tail = tailOf(title)
-  }
-  return { title, tags, slip: tail === null ? null : slipOf(tail.inner) }
-}
-
-/** A group under a part's own title would read as that part, whatever stands in it. */
-function groupProblems(sections: OutlineSection[], surface: PageSurface): OutlineProblem[] {
-  const groups = new Set(sections.flatMap(({ group }) => group ?? []))
-  return [...groups]
-    .filter(({ title }) =>
-      partsOf(surface).some((part) => titleKey(part.title) === titleKey(title)),
-    )
-    .map(({ title, line }) => ({
-      line,
-      message: `"${title}" is a part of this page. Choose another title for the group.`,
-    }))
-}
-
-/** What stands wrong between sections that are each fine alone, and with QualityLayer's parts. */
-function sectionProblems(sections: OutlineSection[], surface: PageSurface): OutlineProblem[] {
-  const problems: OutlineProblem[] = []
-  sections.forEach((section, at) => {
-    const named = partsOf(surface).find((part) => titleKey(part.title) === titleKey(section.title))
-    const own = section.part ?? named?.id ?? null
-    // The file keeps the part's Standard heading, so no other section may carry that title.
-    if (named !== undefined && named.id !== own)
-      problems.push({
-        line: section.line,
-        message: `"${named.title}" is another part of this page. Choose another title.`,
-      })
-    section.part = own
-    if (own === null && KEPT_TITLES[surface].some((t) => titleKey(t) === titleKey(section.title)))
-      problems.push({
-        line: section.line,
-        message: `QualityLayer writes "${section.title}" itself. Choose another title.`,
-      })
-    const always = partsOf(surface).some((part) => part.id === own && part.always)
-    const message = partMessage(section, always)
-    if (message !== null) problems.push({ line: section.line, message })
-    const earlier = sections.slice(0, at)
-    const twin = earlier.find((each) => titleKey(each.title) === titleKey(section.title))
-    const same = earlier.find((each) => own !== null && each.part === own)
-    if (twin !== undefined)
-      problems.push({
-        line: section.line,
-        message: `"${section.title}" is already used in line ${twin.line}.`,
-      })
-    else if (same !== undefined)
-      problems.push({
-        line: section.line,
-        message: `Line ${same.line} already shows "${own}".`,
-      })
-  })
-  const over = sections[MAX_PAGE_SECTIONS]
-  if (over !== undefined)
-    problems.push({
-      line: over.line,
-      message: `A page has at most ${MAX_PAGE_SECTIONS} sections; this one has ${sections.length}.`,
-    })
-  return problems
 }
 
 export function parsePageOutline(source: string, surface: PageSurface): PageOutline {
   if (source.length > MAX_PAGE_LENGTH) {
     const message = `A page has at most ${MAX_PAGE_LENGTH} characters; this one has ${source.length}.`
-    return {
-      intro: "",
-      sections: [],
-      problems: [{ line: 1, message }],
-    }
+    return { intro: "", sections: [], problems: [{ line: 1, message }] }
   }
-  const problems: OutlineProblem[] = []
-  const sections: OutlineSection[] = []
   const intro: string[] = []
-  let hint: string[] = intro
-  let named = false
-  let current: OutlineSection | null = null
-  let group: OutlineGroup | null = null
-  /** The open comment's or code fence's line; a fence closes with its own mark. */
-  let comment: number | null = null
-  let fence: { line: number; mark: string } | null = null
-  const close = () => {
-    const under = current ?? group
-    if (under !== null) under.hint = hint.join("\n").trim()
+  const sections: OutlineSection[] = []
+  const problems: OutlineProblem[] = []
+  const reading: Reading = {
+    surface,
+    sections,
+    problems,
+    hint: intro,
+    named: false,
+    current: null,
+    group: null,
+    open: null,
   }
-  const headed = (text: string) =>
-    headingOf(
-      text
-        .replace(/^\s*#+\s+/, "")
-        .replace(/(?<=\s)#+$/, "")
-        .trim(),
-    )
   const lines = source.replace(/^\uFEFF/, "").split(/\r?\n/)
-  for (const [index, raw] of lines.entries()) {
-    const line = index + 1
-    if (comment !== null) {
-      if (raw.includes("-->")) comment = null
-      continue
-    }
-    const text: string = fence === null ? raw.replace(/<!--.*?-->/g, "").trimEnd() : raw.trimEnd()
-    const mark: string | undefined = /^\s*(`{3,}|~{3,})/.exec(text)?.[1]
-    if (fence !== null) {
-      if (mark?.startsWith(fence.mark)) fence = null
-    } else if (mark !== undefined) fence = { line, mark }
-    else if (text.includes("<!--")) {
-      comment = line
-      continue
-    } else if (/^ {0,3}##?[^#\s\d]/.test(text)) {
-      problems.push({ line, message: `Put a space after "${/#+/.exec(text)?.[0]}".` })
-    } else if (/^ {0,3}##\s+\S/.test(text)) {
-      close()
-      const { title, tags, slip } = headed(text)
-      const section = sectionAt(exactTitle(title, surface), line)
-      section.group = group
-      const wrong = [slip, ...tags.map((tag) => applyTag(section, tag, surface))]
-      for (const message of wrong) if (message !== null) problems.push({ line, message })
-      current = section
-      hint = []
-      sections.push(section)
-      continue
-    } else if (/^ {0,3}#\s+\S/.test(text)) {
-      const { title, tags, slip } = headed(text)
-      const first = !named && current === null
-      named = true
-      close()
-      if (!first) {
-        group = { title, line, hint: "" }
-        current = null
-        hint = []
-      }
-      if (slip !== null) problems.push({ line, message: slip })
-      for (const tag of tags)
-        if (!ignored(tag)) problems.push({ line, message: `Put "${tag}" on a section.` })
-      continue
-    }
-    if (text.trim() !== "" && current !== null) current.end = line
-    // Tags written under the heading would only reach the agent as words.
-    const bare = text
-      .replace(/`\s*(?:,\s*)?`/g, ", ")
-      .replace(/`/g, "")
-      .trim()
-    if (current !== null && hint.join("").trim() === "" && /^[`a-z].*[^.!?]$/.test(text)) {
-      const tags = tagsIn(bare)
-      if (
-        tags.some((tag) => !ignored(tag)) &&
-        tags.every((tag) => applyTag(sectionAt("", 0), tag, surface) === null)
-      )
-        problems.push({ line, message: `Put it in the heading: ## ${current.title} (${bare})` })
-    }
-    hint.push(text)
-  }
-  close()
-  const open = fence?.line ?? comment
+  for (const [index, raw] of lines.entries()) readLine(reading, raw, index + 1)
+  closeHeading(reading)
+  const { open } = reading
   if (open !== null)
     problems.push({
-      line: open,
-      message: `This ${fence === null ? "comment" : "code block"} has no end, so nothing after it is read. Close it with "${fence?.mark ?? "-->"}".`,
+      line: open.line,
+      message: `This ${open.kind} has no end, so nothing after it is read. Close it with "${open.mark}".`,
     })
   if (sections.length === 0)
     problems.push({ line: 1, message: `No section yet. Start one with "## Goal".` })

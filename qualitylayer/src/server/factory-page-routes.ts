@@ -91,7 +91,8 @@ export async function handleWriteSharedPage(
   if (!checkout) return errJson(404, "not_found", "Project or checkout not found.")
   const { root, ...scope } = checkout
   if (text !== null) {
-    const [first] = (await checkSharedPage(ctx, root, scope, place, surface, text)).problems
+    const at = { checkoutRoot: root, scope, place, surface }
+    const [first] = (await checkSharedPage(ctx, at, text)).problems
     if (first !== undefined)
       return errJson(422, "validation_failed", `Line ${first.line ?? 1}: ${first.message}`)
   }

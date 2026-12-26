@@ -69,13 +69,18 @@ const pageProblem = (file: string, message: string, line = 1): FactoryDiagnostic
   hint: "Fix this line of the page. Until then new tasks take the next page: the repository's, yours, Standard's.",
 })
 
+/** Where a shared page stands: the checkout, whose page it is and the stage it is for. */
+type SharedPageAt = {
+  checkoutRoot: string
+  scope: ComponentScope
+  place: SharedPlace
+  surface: PageSurface
+}
+
 /** A shared page's text, checked with the building blocks it names. */
 export async function checkSharedPage(
   ctx: Ctx,
-  checkoutRoot: string,
-  scope: ComponentScope,
-  place: SharedPlace,
-  surface: PageSurface,
+  { checkoutRoot, scope, place, surface }: SharedPageAt,
   text: string,
 ): Promise<SharedPage> {
   const file = sharedPageFile(place, surface)
@@ -91,13 +96,8 @@ export async function checkSharedPage(
   return { page: { file, from: place, text }, surface, problems, components: closure }
 }
 
-async function readShared(
-  ctx: Ctx,
-  checkoutRoot: string,
-  scope: ComponentScope,
-  place: SharedPlace,
-  surface: PageSurface,
-): Promise<SharedPage | null> {
+async function readShared(ctx: Ctx, at: SharedPageAt): Promise<SharedPage | null> {
+  const { checkoutRoot, place, surface } = at
   const file = sharedPageFile(place, surface)
   let text: string | null
   try {
@@ -111,7 +111,7 @@ async function readShared(
       components: {},
     }
   }
-  return text === null ? null : checkSharedPage(ctx, checkoutRoot, scope, place, surface, text)
+  return text === null ? null : checkSharedPage(ctx, at, text)
 }
 
 /** The shared pages of a checkout that exist, in the order they apply. */
@@ -123,7 +123,7 @@ export async function sharedPages(
   const found = await Promise.all(
     PAGE_SURFACES.flatMap((surface) =>
       (["repository", "person"] as const).map((place) =>
-        readShared(ctx, checkoutRoot, scope, place, surface),
+        readShared(ctx, { checkoutRoot, scope, place, surface }),
       ),
     ),
   )

@@ -9,6 +9,7 @@ import type { ScanKind } from "../code-quality/scanners/scan.ts"
 import { type Config, readConfig } from "../config.ts"
 import { readTaskFactoryRun } from "../factory-runtime/pin-store.ts"
 import { REVIEW_MODES, type ReviewMode } from "../review-modes.ts"
+import { given, oneOf } from "./document-values.ts"
 
 type Value = string | boolean | number
 export type TaskParameters = Readonly<Record<string, Value>>
@@ -23,8 +24,7 @@ export function chosenParameters(run: ResolvedFactoryRun | null | undefined): Ta
   const reviewed = verifyReviewMode(run)
   const session = buildSessionMode(run)
   return {
-    ...(reviewed === undefined ? {} : { independentReview: reviewed }),
-    ...(session === undefined ? {} : { sessionMode: session }),
+    ...given({ independentReview: reviewed, sessionMode: session }),
     ...namedScans(run),
     ...chosen,
   }
@@ -73,35 +73,58 @@ export function securityScansWith(
   return mode ? { ...scans, enabled: mode !== "off", mode } : scans
 }
 
+/** Settings › Second opinion with the task's pinned mode; "auto" keeps each point that asks for more. */
+function secondOpinionWith(
+  settings: Config["secondOpinion"],
+  mode: ReviewMode,
+): Config["secondOpinion"] {
+  if (mode === "off") return { ...settings, enabled: false }
+  const atLeastRisky = (point: Config["secondOpinion"]["plan"]) => {
+    if (mode === "always") return mode
+    return point === "off" ? "risky" : point
+  }
+  return {
+    ...settings,
+    enabled: true,
+    plan: atLeastRisky(settings.plan),
+    change: atLeastRisky(settings.change),
+  }
+}
+
+/** What starts the build: the task's session choice, else the handover an older task pinned. */
+function planHandoverOf({
+  sessionMode,
+  planHandover,
+}: TaskParameters): Config["planHandover"] | undefined {
+  if (sessionMode === "same") return "continue"
+  if (sessionMode === "fresh") return "fresh"
+  return oneOf(planHandover, ["continue", "fresh"] as const)
+}
+
+function gateModeOf({
+  finalApproval,
+  planApproval,
+}: TaskParameters): Config["gateMode"] | undefined {
+  if (finalApproval === "skip") return "autonomous"
+  if (planApproval === "ask") return "two-gates"
+  return planApproval === "skip" ? "verify-only" : undefined
+}
+
 /** Settings with the task's pinned choices laid over them. */
 export function applyTaskParameters(config: Config, p: TaskParameters): Config {
-  const next: Config = { ...config }
   const independent = modeOf(p.independentReview)
-  if (independent) next.independentReview = { enabled: independent !== "off", mode: independent }
-  next.securityScans = securityScansWith(config.securityScans, p)
-  const design = modeOf(p.designReview)
-  if (design) next.designReview = design
   const second = modeOf(p.secondOpinion)
-  if (second)
-    next.secondOpinion =
-      second === "off"
-        ? { ...config.secondOpinion, enabled: false }
-        : second === "always"
-          ? { ...config.secondOpinion, enabled: true, plan: "always", change: "always" }
-          : {
-              ...config.secondOpinion,
-              enabled: true,
-              plan: config.secondOpinion.plan === "off" ? "risky" : config.secondOpinion.plan,
-              change: config.secondOpinion.change === "off" ? "risky" : config.secondOpinion.change,
-            }
-  if (p.sessionMode === "same" || p.sessionMode === "fresh")
-    next.planHandover = p.sessionMode === "same" ? "continue" : "fresh"
-  else if (p.planHandover === "continue" || p.planHandover === "fresh")
-    next.planHandover = p.planHandover
-  if (p.finalApproval === "skip") next.gateMode = "autonomous"
-  else if (p.planApproval === "ask" || p.planApproval === "skip")
-    next.gateMode = p.planApproval === "ask" ? "two-gates" : "verify-only"
-  return next
+  return {
+    ...config,
+    securityScans: securityScansWith(config.securityScans, p),
+    ...given({
+      independentReview: independent && { enabled: independent !== "off", mode: independent },
+      designReview: modeOf(p.designReview),
+      secondOpinion: second && secondOpinionWith(config.secondOpinion, second),
+      planHandover: planHandoverOf(p),
+      gateMode: gateModeOf(p),
+    }),
+  }
 }
 
 export async function taskConfig(

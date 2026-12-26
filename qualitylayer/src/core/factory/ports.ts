@@ -8,7 +8,6 @@ import type {
   ComponentKind,
   ComponentRef,
   ComponentRenderSpec,
-  ComponentResultFormat,
   ComponentScope,
   FactoryDiagnostic,
   FactoryDiscoveryEntry,
@@ -17,13 +16,12 @@ import type {
   FactoryRef,
   FactorySpec,
   FactoryTeammateReadiness,
-  FindingSeverity,
   MigrationResult,
   PlanSectionEdit,
   ResolvedFactoryRun,
   ResolvedPlanLayout,
-  ReviewFindingClass,
 } from "../../factory-contracts.ts"
+import type { ReadCheckOutputInput } from "./components/check-record.ts"
 
 export type FactoryEnginePort = {
   discoverFactories(
@@ -108,22 +106,7 @@ export type ComponentEnginePort = {
       with?: Readonly<Record<string, string | boolean | number>>
     },
   ): Promise<FactoryDraftPayload>
-  readCheckOutput(input: {
-    stepId: string
-    component: ComponentRef | null
-    componentDigest: string | null
-    point: ComponentCheckRecord["point"]
-    format: ComponentResultFormat
-    output: string
-    exitCode: number | null
-    timedOut: boolean
-    outputExceeded: boolean
-    elapsedMs: number
-    root: string
-    defaultClassification: ReviewFindingClass
-    failOn: FindingSeverity
-    candidateDigest: string
-  }): ComponentCheckRecord
+  readCheckOutput(input: ReadCheckOutputInput): ComponentCheckRecord
   resolveSectionData(input: {
     render: ComponentRenderSpec
     source: ComponentDataSource

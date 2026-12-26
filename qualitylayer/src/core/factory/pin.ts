@@ -5,15 +5,82 @@ import { randomUUID } from "node:crypto"
 import type { Ctx } from "../../ctx.ts"
 import {
   type FactoryLaunchSelection,
+  type FactoryParameterDef,
+  type FactorySpec,
   type ResolvedFactoryRun,
   STANDARD_FACTORY_ID,
 } from "../../factory-contracts.ts"
+import { commandSetDigest } from "./command-set.ts"
 import { sha256Text } from "./components/digest.ts"
 import { loadFactoryForCheckout } from "./discovery.ts"
 import { effectiveStandard, harmonize } from "./overlay-defaults.ts"
 import { pageSourcesOf, withSharedPages } from "./page-sources.ts"
 import { pinnedTextsOf } from "./pinned-texts.ts"
-import { commandSetDigest, resolveTeammateReadiness } from "./roles.ts"
+import { resolveTeammateReadiness } from "./roles.ts"
+
+type PinnedParameters = ResolvedFactoryRun["parameters"]
+type PinnedParameter = PinnedParameters[string]
+type ParameterValues = Readonly<Record<string, PinnedParameter["value"] | undefined>>
+
+function refuseInvalid(spec: FactorySpec): void {
+  if (spec.valid) return
+  const first = spec.diagnostics.find((each) => each.severity === "error")
+  // An outline's error says how to fix its line, so the line is named.
+  const at = first?.code === "ql.page" ? `${first.file}:${first.line ?? 1}: ` : ""
+  throw new Error(
+    `Cannot pin invalid factory "${spec.id}": ${at}${first?.message ?? "validation failed"}`,
+  )
+}
+
+function refuseChangedDefinition(
+  { definitionDigest }: FactoryLaunchSelection,
+  treeDigest: string,
+): void {
+  if (definitionDigest && definitionDigest !== treeDigest)
+    throw new Error("The selected factory changed. Reload its definition before starting.")
+}
+
+function refuseChangedDefaults(
+  { overlayRevision, definitionDigest }: FactoryLaunchSelection,
+  revision: string,
+): void {
+  // Older launch forms echoed the definition hash here.
+  const isCurrent = overlayRevision === definitionDigest || overlayRevision === revision
+  if (overlayRevision && !isCurrent)
+    throw new Error("Standard defaults changed. Reload them before starting.")
+}
+
+/** A card started from the Board always stops at both approvals. */
+const BOARD_APPROVALS: ReadonlyMap<string, string> = new Map([
+  ["approvalCadence", "two-gates"],
+  ["planApproval", "ask"],
+  ["finalApproval", "ask"],
+])
+
+/** Resolves parameters by precedence: launch > personal standard overlay > factory default. */
+function resolveParameters(
+  spec: FactorySpec,
+  chosen: { launch: ParameterValues; overlay: ParameterValues; fromBoard: boolean },
+): PinnedParameters {
+  const resolve = ([id, def]: [string, FactoryParameterDef]): [string, PinnedParameter] => {
+    const approval = chosen.fromBoard ? BOARD_APPROVALS.get(id) : undefined
+    const launch = def.scope === "task" && !def.locked ? chosen.launch[id] : undefined
+    const overlay = def.locked ? undefined : chosen.overlay[id]
+    const value = approval ?? launch
+    if (value !== undefined) return [id, { value, origin: "launch" }]
+    if (overlay !== undefined) return [id, { value: overlay, origin: "overlay" }]
+    return [id, { value: def.default, origin: "factory" }]
+  }
+  return Object.fromEntries(Object.entries(spec.parameters).map(resolve))
+}
+
+const DIRTY_STATES: readonly string[] = ["tracked-dirty", "staged", "untracked"]
+
+/** The factory as pinned: a pull request opens as the task's own parameter says. */
+const withPullRequestMode = (spec: FactorySpec, { pullRequest }: PinnedParameters): FactorySpec =>
+  spec.pr && pullRequest
+    ? { ...spec, pr: { ...spec.pr, draft: pullRequest.value === "draft" } }
+    : spec
 
 export async function pinFactoryClosureForCheckout(
   ctx: Ctx,
@@ -22,14 +89,7 @@ export async function pinFactoryClosureForCheckout(
   trigger: ResolvedFactoryRun["trigger"],
 ): Promise<ResolvedFactoryRun> {
   const loaded = await loadFactoryForCheckout(ctx, checkoutRoot, selection.ref)
-  if (!loaded.spec.valid) {
-    const first = loaded.spec.diagnostics.find((each) => each.severity === "error")
-    // An outline's error says how to fix its line, so the line is named.
-    const at = first?.code === "ql.page" ? `${first.file}:${first.line ?? 1}: ` : ""
-    throw new Error(
-      `Cannot pin invalid factory "${loaded.spec.id}": ${at}${first?.message ?? "validation failed"}`,
-    )
-  }
+  refuseInvalid(loaded.spec)
 
   const standard = loaded.spec.id === STANDARD_FACTORY_ID
   const overlayState = standard
@@ -39,45 +99,13 @@ export async function pinFactoryClosureForCheckout(
   const own = overlayState?.spec ?? loaded.spec
   const { spec, skipped } = await withSharedPages(ctx, checkoutRoot, scope, own)
   const overrides = standard ? harmonize({ ...selection.parameters }) : selection.parameters
-  if (
-    trigger.kind === "manual" &&
-    selection.definitionDigest &&
-    selection.definitionDigest !== loaded.treeDigest
-  )
-    throw new Error("The selected factory changed. Reload its definition before starting.")
-  if (
-    overlayState &&
-    selection.overlayRevision &&
-    // Older launch forms echoed the definition hash here.
-    selection.overlayRevision !== selection.definitionDigest &&
-    selection.overlayRevision !== overlayState.revision
-  )
-    throw new Error("Standard defaults changed. Reload them before starting.")
-  // Resolve parameters by precedence: launch > personal standard overlay > factory default.
-  const parameters: Record<
-    string,
-    {
-      value: string | boolean | number
-      origin: "launch" | "overlay" | "factory" | "import" | "default"
-    }
-  > = {}
-  for (const [id, def] of Object.entries(spec.parameters)) {
-    const launchValue = overrides[id]
-    const overlayValue = overlayState?.overrides[id]
-    if (
-      trigger.kind === "manual" &&
-      trigger.by === "board" &&
-      ["approvalCadence", "planApproval", "finalApproval"].includes(id)
-    ) {
-      parameters[id] = { value: id === "approvalCadence" ? "two-gates" : "ask", origin: "launch" }
-    } else if (!def.locked && def.scope === "task" && launchValue !== undefined) {
-      parameters[id] = { value: launchValue, origin: "launch" }
-    } else if (!def.locked && overlayValue !== undefined) {
-      parameters[id] = { value: overlayValue, origin: "overlay" }
-    } else {
-      parameters[id] = { value: def.default, origin: "factory" }
-    }
-  }
+  if (trigger.kind === "manual") refuseChangedDefinition(selection, loaded.treeDigest)
+  if (overlayState) refuseChangedDefaults(selection, overlayState.revision)
+  const parameters = resolveParameters(spec, {
+    launch: overrides,
+    overlay: overlayState?.overrides ?? {},
+    fromBoard: trigger.kind === "manual" && trigger.by === "board",
+  })
 
   const readiness = await resolveTeammateReadiness(
     ctx,
@@ -90,7 +118,7 @@ export async function pinFactoryClosureForCheckout(
   const headRes = await ctx.git.run(checkoutRoot, ["rev-parse", "HEAD"])
   const gitHeadAtStart = headRes.code === 0 ? headRes.stdout.trim() || null : null
   const dirtyFactoryFiles = readiness.gitVisibility.files
-    .filter((f) => f.state === "tracked-dirty" || f.state === "staged" || f.state === "untracked")
+    .filter((f) => DIRTY_STATES.includes(f.state))
     .map((f) => f.relPath)
 
   const definitionDigest = sha256Text(
@@ -126,10 +154,7 @@ export async function pinFactoryClosureForCheckout(
     trigger,
     parameters,
     bindings,
-    pinnedSpec:
-      spec.pr && parameters.pullRequest
-        ? { ...spec, pr: { ...spec.pr, draft: parameters.pullRequest.value === "draft" } }
-        : spec,
+    pinnedSpec: withPullRequestMode(spec, parameters),
     pinnedTexts,
     ...(skipped.length > 0 ? { skippedPages: skipped } : {}),
     ...(commands?.hasCustomCommands ? { commandSetDigest: commands.digest } : {}),

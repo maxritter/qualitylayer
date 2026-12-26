@@ -2,111 +2,30 @@
 // permission ceilings, required tools, and unconsented item readiness checks.
 import type { Ctx } from "../../ctx.ts"
 import {
-  COMPONENTS_REPO_DIR,
-  type ComponentRef,
   FACTORY_ROLES,
+  type FactoryGitVisibility,
   type FactoryLaunchSelection,
+  type FactoryReviewDef,
   type FactoryRoleId,
   type FactorySpec,
   type FactoryTeammateReadiness,
-  type FactoryWorkerDef,
   type LocalRoleBinding,
-  type PermissionCeiling,
-  type WorkerBindingSpec,
 } from "../../factory-contracts.ts"
 import { installedBinary, runnableFile } from "../agents/binary.ts"
-import { isNativeAgent, NATIVE_AGENTS, type NativeAgent } from "../agents/ids.ts"
-import { modelMaker } from "../agents/model-maker.ts"
-import { otherReviewers } from "../agents/reviewer-pick.ts"
-import { byCode } from "../code-order.ts"
+import { NATIVE_AGENTS, type NativeAgent } from "../agents/ids.ts"
 import { type Config, readConfig } from "../config.ts"
-import type { EffortChoice } from "../config-values.ts"
-import { type RawTreeFile, readRepoFolder, sha256Text } from "./components/digest.ts"
-import { readLocalFactoryState, resolveComponent } from "./components/resolve.ts"
+import type { RawTreeFile } from "./components/digest.ts"
+import { readLocalFactoryState } from "./components/resolve.ts"
 import { computeGitVisibility } from "./discovery.ts"
 import { repositoryPagesOf } from "./page-sources.ts"
-import { roleAgent, roleModel } from "./role-agent.ts"
-import { parseYamlCst } from "./yaml-cst.ts"
-
-const PLATFORM_MAP: Readonly<Record<string, string>> = {
-  darwin: "macos",
-  linux: "linux",
-  win32: "windows",
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-}
-
-function defaultBindingForRole(
-  config: Config,
-  role: FactoryRoleId,
-  available: ReadonlySet<NativeAgent>,
-): { agent: NativeAgent | null; model: string; effort: EffortChoice } {
-  const { agent } = roleAgent(config, role, available)
-  return agent ? { agent, ...roleModel(config, agent, role) } : { agent, model: "", effort: "high" }
-}
-
-/** A role's chosen agent that cannot start here: the person switches the role, nothing does it for them. */
-function offerSwitch(c: CandidateContext, role: FactoryRoleId, binding: LocalRoleBinding) {
-  if (binding.status !== "missing-cli") return binding
-  const switchTo = NATIVE_AGENTS.find((a) => c.config.agents[a].enabled && c.available.has(a))
-  if (!switchTo || !binding.remediation) return binding
-  return {
-    ...binding,
-    remediation: {
-      ...binding.remediation,
-      label: "Choose another agent",
-      action: "map-role" as const,
-      targetRole: role,
-      switchTo,
-    },
-  }
-}
-
-function effectiveCeiling(
-  factoryMax: PermissionCeiling | undefined,
-  workerMax: PermissionCeiling | undefined,
-): PermissionCeiling {
-  if (factoryMax === "own" || workerMax === "own") return "own"
-  return "fewer"
-}
-
-/** The commands a repository factory brings, as the one thing a person allows on this computer. */
-export function commandSetDigest(
-  spec: FactorySpec,
-  rawFiles: Record<string, RawTreeFile>,
-): {
-  hasCustomCommands: boolean
-  digest: string
-  summary: string
-} {
-  const commands: string[] = []
-  for (const suite of Object.values(spec.suites)) {
-    for (const step of suite.steps) {
-      if (step.kind === "custom") commands.push(`${suite.id}:${step.id}:${step.run}`)
-      else if (step.kind === "builtin" && step.use === "sonar" && step.with?.command) {
-        commands.push(`${suite.id}:${step.id}:${step.with.command}`)
-      }
-    }
-  }
-  for (const [relPath, file] of Object.entries(rawFiles)) {
-    if (relPath.startsWith("runners/") && relPath.endsWith(".yaml")) {
-      const parsed = parseYamlCst(file.content, relPath, [])
-      if (isRecord(parsed.value) && Array.isArray(parsed.value.setupCommands)) {
-        commands.push(`${relPath}:${JSON.stringify(parsed.value.setupCommands)}`)
-      }
-    }
-  }
-  commands.sort(byCode)
-  // `suite:step:` in front of a command names its place; the person allows the command itself.
-  const runs = commands.map((command) => command.replace(/^[^:]*:[^:]*:/, ""))
-  return {
-    hasCustomCommands: commands.length > 0,
-    digest: sha256Text(commands.join("\n")),
-    summary: `This factory runs ${runs.join(" · ")}`,
-  }
-}
+import {
+  localComponentNeeds,
+  requiredToolsOf,
+  unconsentedCommands,
+  unsupportedCapabilitiesOf,
+} from "./readiness-checks.ts"
+import type { Staffing } from "./worker-attempt.ts"
+import { resolveWorkerCandidate } from "./worker-binding.ts"
 
 async function detectAvailableAgents(ctx: Ctx, config: Config): Promise<Set<NativeAgent>> {
   const available = new Set<NativeAgent>()
@@ -119,247 +38,89 @@ async function detectAvailableAgents(ctx: Ctx, config: Config): Promise<Set<Nati
   return available
 }
 
-type CandidateContext = {
-  worker: FactoryWorkerDef
-  config: Config
-  available: ReadonlySet<NativeAgent>
-  localRoleMaps: Readonly<Record<string, { agent: string; model?: string; effort?: string }>>
-  factoryId: string
-  builderFamily: string | null
-  needsDifferentFamily: boolean
-  ceiling: PermissionCeiling
-  requiresPerRunBypassConfirm: boolean
+/** The role a review's `uses` gives its reviewer: named there, or by the parameter it points at. */
+function reviewRoleOf(
+  { uses }: FactoryReviewDef,
+  spec: FactorySpec,
+  chosen: FactoryLaunchSelection["parameters"],
+): FactoryRoleId | undefined {
+  const role =
+    typeof uses === "object" ? (chosen?.[uses.param] ?? spec.parameters[uses.param]?.default) : uses
+  return FACTORY_ROLES.find((each) => each === role)
 }
 
-function tryWorkerBinding(
-  c: CandidateContext,
-  spec: { agent: NativeAgent; model?: string; effort?: EffortChoice },
-  source: LocalRoleBinding["source"],
-): { ok: boolean; binding: LocalRoleBinding } {
-  const { worker, config, available, builderFamily, needsDifferentFamily, ceiling } = c
-  const model = spec.model ?? config.models[spec.agent].judge
-  const effort: EffortChoice = spec.effort ?? "high"
-  const maker = modelMaker(model)
-  const base = {
-    workerId: worker.id,
-    workerRole: worker.workerRole,
-    ...(worker.uses ? { role: worker.uses } : {}),
-    ...(worker.pin ? { pin: worker.pin } : {}),
-    resolvedModel: model,
-    resolvedEffort: effort,
-    modelFamily: maker,
-    permissionCeiling: ceiling,
-    requiresPerRunBypassConfirm: c.requiresPerRunBypassConfirm,
-    source,
+/** What the reviews ask of the workers that run them. */
+function reviewerNeeds(spec: FactorySpec, chosen: FactoryLaunchSelection["parameters"]) {
+  const differentFamily = new Set<string>()
+  const roles = new Map<string, FactoryRoleId>()
+  for (const review of Object.values(spec.reviews)) {
+    if (!review.worker) continue
+    if (review.familyConstraint === "different-family") differentFamily.add(review.worker)
+    const role = reviewRoleOf(review, spec, chosen)
+    if (role) roles.set(review.worker, role)
   }
-
-  if (!config.agents[spec.agent].enabled || !available.has(spec.agent)) {
-    return {
-      ok: false,
-      binding: {
-        ...base,
-        resolvedAgent: null,
-        status: "missing-cli",
-        reason: `${spec.agent} is not installed or disabled in Settings › Agents.`,
-        remediation: {
-          label: `Set up ${spec.agent}`,
-          action: "setup-agent",
-          targetAgent: spec.agent,
-        },
-      },
-    }
-  }
-
-  const familyConflict =
-    needsDifferentFamily && (maker === null || (builderFamily !== null && maker === builderFamily))
-  if (familyConflict) {
-    return {
-      ok: false,
-      binding: {
-        ...base,
-        resolvedAgent: spec.agent,
-        status: "family-conflict",
-        reason:
-          maker === null
-            ? `Model "${model}" has an unknown maker and cannot prove a different model family.`
-            : `Model "${model}" (${maker}) matches the builder's family (${builderFamily}).`,
-        remediation: {
-          label: "Choose another reviewer model",
-          action: "map-role",
-          targetRole: "ql/reviewer",
-        },
-      },
-    }
-  }
-
-  return {
-    ok: true,
-    binding: {
-      ...base,
-      resolvedAgent: spec.agent,
-      status: source === "fallback" ? "fallback-applied" : "ready",
-    },
-  }
+  return { differentFamily, roles }
 }
 
-function resolveFallbackBinding(c: CandidateContext): LocalRoleBinding | null {
-  for (const fb of c.worker.fallback ?? []) {
-    if ("uses" in fb) {
-      const roleDef = defaultBindingForRole(c.config, fb.uses, c.available)
-      if (!roleDef.agent) continue
-      const attempt = tryWorkerBinding(c, { ...roleDef, agent: roleDef.agent }, "fallback")
-      if (attempt.ok) {
-        return { ...attempt.binding, reason: `Substituted via fallback role ${fb.uses}.` }
-      }
-      continue
-    }
-    const attempt = tryWorkerBinding(c, fb, "fallback")
-    if (attempt.ok) {
-      return {
-        ...attempt.binding,
-        reason: `Substituted ${fb.agent} in place of ${c.worker.pin?.agent ?? c.worker.id}.`,
-      }
-    }
-  }
-  return null
+function staffWorkers(
+  staffing: Staffing,
+  spec: FactorySpec,
+  chosen: FactoryLaunchSelection["parameters"],
+): LocalRoleBinding[] {
+  // The foreman comes first: its model family is what a different-family review must not share.
+  const foreman = spec.workers[spec.blueprint.foreman]
+  const builder = foreman
+    ? resolveWorkerCandidate(staffing, foreman, {
+        builderFamily: null,
+        needsDifferentFamily: false,
+      })
+    : null
+  const { differentFamily, roles } = reviewerNeeds(spec, chosen)
+  return Object.values(spec.workers).map((declared) => {
+    if (builder && declared.id === builder.workerId) return builder
+    const uses = roles.get(declared.id)
+    return resolveWorkerCandidate(staffing, uses ? { ...declared, uses } : declared, {
+      builderFamily: builder?.modelFamily ?? null,
+      needsDifferentFamily: differentFamily.has(declared.id),
+    })
+  })
 }
 
-/**
- * Another agent for a role that needs a second model maker: one of another maker, else a fresh session
- * of an agent that is here. It names the chosen agent it stands in for when that one is missing.
- */
-function findCrossFamilyAlternative(
-  c: CandidateContext,
-  role: FactoryRoleId,
-  asked: LocalRoleBinding,
-): LocalRoleBinding {
-  const missing = asked.status === "missing-cli" ? asked.remediation?.targetAgent : undefined
-  const standsIn = missing ? { standsInFor: missing } : {}
-  // The order the review itself picks in, so the page names the agent that will read the work.
-  for (const candidate of otherReviewers("", [...c.available])) {
-    const candidateModel =
-      c.config.secondOpinion.models[candidate] || c.config.models[candidate].judge
-    const alt = tryWorkerBinding(
-      c,
-      { agent: candidate, model: candidateModel, effort: "high" },
-      "fallback",
-    )
-    if (alt.ok) return { ...alt.binding, ...standsIn, status: "ready", source: "settings" }
-  }
-  const { factoryRoles: _chosen, ...unchosen } = c.config
-  const { agent } = missing ? roleAgent(unchosen, role, c.available) : { agent: null }
-  if (missing && !agent) return asked
-  const same = agent
-    ? tryWorkerBinding(
-        { ...c, needsDifferentFamily: false },
-        { agent, model: c.config.models[agent].judge, effort: "high" },
-        "settings",
-      ).binding
-    : asked
-  return {
-    ...same,
-    ...standsIn,
-    status: "degraded-same-family",
-    reason: "No other model family is available locally; a fresh session will review instead.",
-  }
+/** Git's view of every file the factory consists of, its repository pages and components included. */
+async function gitVisibilityOf(
+  ctx: Ctx,
+  checkoutRoot: string,
+  spec: FactorySpec,
+  files: { own: readonly string[]; components: readonly string[] },
+): Promise<FactoryGitVisibility> {
+  if (spec.builtIn) return { overall: "committed", files: [], runtimeFilesStillIgnored: true }
+  const own =
+    spec.relDir === null
+      ? []
+      : [
+          ...files.own.map((relPath) => `${spec.relDir}/${relPath}`),
+          ...(await repositoryPagesOf(ctx, checkoutRoot, spec)),
+        ]
+  return computeGitVisibility(ctx, checkoutRoot, [...own, ...files.components])
 }
 
-function resolveWorkerCandidate(
-  worker: FactoryWorkerDef,
-  config: Config,
-  available: ReadonlySet<NativeAgent>,
-  localRoleMaps: Readonly<Record<string, { agent: string; model?: string; effort?: string }>>,
-  factoryId: string,
-  builderFamily: string | null,
-  needsDifferentFamily: boolean,
-  factoryPermMax: PermissionCeiling | undefined,
-): LocalRoleBinding {
-  const c: CandidateContext = {
-    worker,
-    config,
-    available,
-    localRoleMaps,
-    factoryId,
-    builderFamily,
-    needsDifferentFamily,
-    ceiling: effectiveCeiling(factoryPermMax, worker.permissionMax),
-    requiresPerRunBypassConfirm: config.perm === "bypass",
-  }
+const BLOCKING_STATUSES: readonly LocalRoleBinding["status"][] = [
+  "missing-cli",
+  "missing-auth",
+  "permission-blocked",
+  "unsupported-capability",
+]
 
-  // 1. Local override in factories.local.json when worker allows override
-  const localMap = localRoleMaps[`${factoryId}/${worker.id}`]
-  if (worker.allowOverride && localMap && isNativeAgent(localMap.agent)) {
-    const attempt = tryWorkerBinding(
-      c,
-      {
-        agent: localMap.agent,
-        ...(localMap.model !== undefined ? { model: localMap.model } : {}),
-        ...(localMap.effort !== undefined
-          ? { effort: localMap.effort as WorkerBindingSpec["effort"] }
-          : {}),
-      },
-      "local-override",
-    )
-    if (attempt.ok) return attempt.binding
-  }
+type MachineNeeds = Pick<
+  FactoryTeammateReadiness,
+  "unsupportedCapabilities" | "bindings" | "requiredTools" | "unconsentedItems"
+>
 
-  // 2. Worker pin
-  let firstFailure: LocalRoleBinding | null = null
-  if (worker.pin) {
-    const attempt = tryWorkerBinding(c, worker.pin, "pin")
-    if (attempt.ok) return attempt.binding
-    firstFailure = attempt.binding
-  }
-
-  // 3. Worker fallback entries in order
-  const fallback = resolveFallbackBinding(c)
-  if (fallback) return fallback
-
-  // 4. Abstract role (`uses`)
-  if (worker.uses) {
-    const roleDef = defaultBindingForRole(config, worker.uses, available)
-    if (roleDef.agent) {
-      const attempt = tryWorkerBinding(c, { ...roleDef, agent: roleDef.agent }, "settings")
-      if (attempt.ok || !needsDifferentFamily) return offerSwitch(c, worker.uses, attempt.binding)
-      return findCrossFamilyAlternative(c, worker.uses, attempt.binding)
-    }
-    return {
-      workerId: worker.id,
-      workerRole: worker.workerRole,
-      role: worker.uses,
-      resolvedAgent: null,
-      resolvedModel: "",
-      resolvedEffort: "high",
-      modelFamily: null,
-      permissionCeiling: c.ceiling,
-      requiresPerRunBypassConfirm: c.requiresPerRunBypassConfirm,
-      status: "missing-cli",
-      reason: `No installed CLI is available for role ${worker.uses}.`,
-      remediation: {
-        label: "Set up an agent",
-        action: "setup-agent",
-        targetRole: worker.uses,
-      },
-      source: "settings",
-    }
-  }
-
-  return (
-    firstFailure ?? {
-      workerId: worker.id,
-      workerRole: worker.workerRole,
-      resolvedAgent: null,
-      resolvedModel: "",
-      resolvedEffort: "high",
-      modelFamily: null,
-      permissionCeiling: c.ceiling,
-      requiresPerRunBypassConfirm: c.requiresPerRunBypassConfirm,
-      status: "missing-cli",
-      reason: `Worker "${worker.id}" has no runnable binding on this machine.`,
-      source: "settings",
-    }
-  )
-}
+const meetsAll = (needs: MachineNeeds): boolean =>
+  needs.unsupportedCapabilities.length === 0 &&
+  needs.unconsentedItems.length === 0 &&
+  !needs.bindings.some(({ status }) => BLOCKING_STATUSES.includes(status)) &&
+  !needs.requiredTools.some((tool) => tool.required && !tool.available)
 
 /**
  * Evaluates full teammate readiness on this machine for a factory selection:
@@ -372,250 +133,34 @@ export async function resolveTeammateReadiness(
   rawFiles: Record<string, RawTreeFile>,
   selection: FactoryLaunchSelection,
 ): Promise<FactoryTeammateReadiness> {
+  const scope = { projectId: selection.ref.projectId, checkoutId: selection.ref.checkoutId }
   const config = await readConfig(ctx)
   const available = await detectAvailableAgents(ctx, config)
-  const localState = await readLocalFactoryState(
-    ctx,
-    selection.ref.projectId,
-    selection.ref.checkoutId,
-  )
-
-  const unsupportedCapabilities: Array<{
-    kind:
-      | "hooks"
-      | "mcpServers"
-      | "secrets"
-      | "networkPolicy"
-      | "runner-os"
-      | "forge-cli"
-      | "import"
-    detail: string
-  }> = []
-
-  // Check unsupported OFS root capabilities that local profile 1 does not supply.
-  const factoryYaml = rawFiles["factory.yaml"]
-  if (factoryYaml) {
-    const parsed = parseYamlCst(factoryYaml.content, "factory.yaml", [])
-    if (isRecord(parsed.value)) {
-      for (const cap of ["hooks", "mcpServers", "secrets", "networkPolicy"] as const) {
-        const val = parsed.value[cap]
-        if (val !== undefined && (!Array.isArray(val) || val.length > 0)) {
-          unsupportedCapabilities.push({
-            kind: cap,
-            detail: `Factory declares OFS "${cap}", which local profile 1 does not supply.`,
-          })
-        }
-      }
-    }
+  const local = await readLocalFactoryState(ctx, scope.projectId, scope.checkoutId)
+  const staffing: Staffing = {
+    config,
+    available,
+    localRoleMaps: local.roleMaps,
+    factoryId: spec.id,
+    factoryPermissionMax: spec.permissions?.max,
   }
 
-  // Check runner platform.os compatibility.
-  const currentOs = PLATFORM_MAP[process.platform] ?? process.platform
-  for (const [relPath, file] of Object.entries(rawFiles)) {
-    if (!relPath.startsWith("runners/") || !relPath.endsWith(".yaml")) continue
-    const parsed = parseYamlCst(file.content, relPath, [])
-    const platform =
-      isRecord(parsed.value) && isRecord(parsed.value.platform) ? parsed.value.platform : null
-    if (platform && typeof platform.os === "string" && platform.os !== currentOs) {
-      unsupportedCapabilities.push({
-        kind: "runner-os",
-        detail: `${relPath} requires platform.os "${platform.os}", current OS is "${currentOs}".`,
-      })
-    }
+  const { grants } = local
+  const components = await localComponentNeeds(ctx, checkoutRoot, spec, { scope, grants })
+  const needs: MachineNeeds = {
+    unsupportedCapabilities: unsupportedCapabilitiesOf(rawFiles),
+    bindings: staffWorkers(staffing, spec, selection.parameters),
+    requiredTools: await requiredToolsOf(ctx, spec, local.tools),
+    unconsentedItems: [...unconsentedCommands(spec, rawFiles, grants), ...components.unconsented],
   }
-
-  // Resolve foreman first so we know builderFamily for different-family reviews.
-  const foremanDef = spec.workers[spec.blueprint.foreman]
-  const foremanBinding = foremanDef
-    ? resolveWorkerCandidate(
-        foremanDef,
-        config,
-        available,
-        localState.roleMaps,
-        spec.id,
-        null,
-        false,
-        spec.permissions?.max,
-      )
-    : null
-  const builderFamily = foremanBinding?.modelFamily ?? null
-
-  const differentFamilyWorkers = new Set<string>()
-  // A review's `uses` (a role, or a parameter naming one) binds its reviewer worker to that role.
-  const reviewRoles = new Map<string, FactoryRoleId>()
-  for (const review of Object.values(spec.reviews)) {
-    if (review.familyConstraint === "different-family" && review.worker) {
-      differentFamilyWorkers.add(review.worker)
-    }
-    const role =
-      typeof review.uses === "object"
-        ? (selection.parameters?.[review.uses.param] ?? spec.parameters[review.uses.param]?.default)
-        : review.uses
-    if (review.worker && FACTORY_ROLES.includes(role as FactoryRoleId))
-      reviewRoles.set(review.worker, role as FactoryRoleId)
-  }
-
-  const bindings: LocalRoleBinding[] = []
-  for (const declared of Object.values(spec.workers)) {
-    const role = reviewRoles.get(declared.id)
-    const worker = role ? { ...declared, uses: role } : declared
-    if (foremanBinding && worker.id === foremanBinding.workerId) {
-      bindings.push(foremanBinding)
-      continue
-    }
-    bindings.push(
-      resolveWorkerCandidate(
-        worker,
-        config,
-        available,
-        localState.roleMaps,
-        spec.id,
-        builderFamily,
-        differentFamilyWorkers.has(worker.id),
-        spec.permissions?.max,
-      ),
-    )
-  }
-
-  // Required tools (localTools + forge CLI)
-  const requiredTools: Array<{
-    tool: string
-    available: boolean
-    required: boolean
-    reason?: string
-    remediation?: string
-  }> = []
-  const seenTools = new Set<string>()
-  for (const suite of Object.values(spec.suites)) {
-    for (const step of suite.steps) {
-      if (step.kind !== "custom" || !step.localTools) continue
-      for (const tool of step.localTools) {
-        if (seenTools.has(tool)) continue
-        seenTools.add(tool)
-        const mapped = localState.tools[tool]
-        const exists = mapped ? await ctx.fs.exists(mapped) : false
-        requiredTools.push({
-          tool,
-          available: exists,
-          required: step.required,
-          ...(exists
-            ? {}
-            : {
-                reason: mapped
-                  ? `Mapped path ${mapped} does not exist.`
-                  : `Local tool "${tool}" is not mapped in factories.local.json.`,
-                remediation: `Map tool "${tool}" in Factory Readiness or Settings.`,
-              }),
-        })
-      }
-    }
-  }
-  if (spec.pr) {
-    const forgeCli = spec.pr.forge === "bitbucket" ? "bkt" : "gh"
-    const found = Bun.which(forgeCli, { PATH: ctx.env.get("PATH") ?? "" }) !== null
-    requiredTools.push({
-      tool: forgeCli,
-      available: found,
-      required: false,
-      ...(found
-        ? {}
-        : {
-            reason: `Forge CLI "${forgeCli}" was not found on PATH.`,
-            remediation: `Install and sign in to ${forgeCli} to create ${spec.pr.forge} pull requests.`,
-          }),
-    })
-  }
-
-  // Unconsented items: custom command set, local components requiring consent, automations.
-  const unconsentedItems: Array<{
-    kind: "command-set" | "automation" | "tool-map" | "permission" | "component"
-    id: string
-    digest: string
-    summary: string
-    sourceFile: string
-  }> = []
-
-  if (!spec.builtIn) {
-    const cmdSet = commandSetDigest(spec, rawFiles)
-    if (cmdSet.hasCustomCommands) {
-      const granted = localState.grants.some(
-        (g) => g.kind === "command-set" && g.id === spec.id && g.digest === cmdSet.digest,
-      )
-      if (!granted) {
-        unconsentedItems.push({
-          kind: "command-set",
-          id: spec.id,
-          digest: cmdSet.digest,
-          summary: cmdSet.summary,
-          sourceFile: "factory.yaml",
-        })
-      }
-    }
-  }
-
-  const scope = { projectId: selection.ref.projectId, checkoutId: selection.ref.checkoutId }
-  const closureRelPaths =
-    spec.relDir !== null
-      ? [
-          ...Object.keys(rawFiles).map((p) => `${spec.relDir}/${p}`),
-          ...(await repositoryPagesOf(ctx, checkoutRoot, spec)),
-        ]
-      : []
-
-  for (const compRef of Object.keys(spec.components)) {
-    if (!compRef.startsWith("local/")) continue
-    const comp = await resolveComponent(ctx, checkoutRoot, scope, compRef as ComponentRef, {
-      grants: localState.grants,
-    })
-    if (comp) {
-      if (comp.descriptor.trust === "needs-consent" || comp.descriptor.trust === "drifted") {
-        unconsentedItems.push({
-          kind: "component",
-          id: compRef,
-          digest: comp.descriptor.digest,
-          summary: `Local component ${compRef} (${comp.descriptor.capabilities.join(", ")})`,
-          sourceFile: `${COMPONENTS_REPO_DIR}/${comp.descriptor.name}/component.yaml`,
-        })
-      }
-      if (comp.descriptor.relDir) {
-        const compTree = await readRepoFolder(ctx, checkoutRoot, comp.descriptor.relDir)
-        for (const rel of Object.keys(compTree.files)) {
-          closureRelPaths.push(`${comp.descriptor.relDir}/${rel}`)
-        }
-      }
-    }
-  }
-
-  const gitVisibility = spec.builtIn
-    ? {
-        overall: "committed" as const,
-        files: [],
-        runtimeFilesStillIgnored: true,
-      }
-    : await computeGitVisibility(ctx, checkoutRoot, closureRelPaths)
-
-  const blockingBinding = bindings.some(
-    (b) =>
-      b.status === "missing-cli" ||
-      b.status === "missing-auth" ||
-      b.status === "permission-blocked" ||
-      b.status === "unsupported-capability",
-  )
-  const missingRequiredTool = requiredTools.some((t) => t.required && !t.available)
-
   return {
     ref: selection.ref,
     validDefinition: spec.valid,
-    readyOnThisMachine:
-      spec.valid &&
-      unsupportedCapabilities.length === 0 &&
-      !blockingBinding &&
-      !missingRequiredTool &&
-      unconsentedItems.length === 0,
-    unsupportedCapabilities,
-    bindings,
-    requiredTools,
-    unconsentedItems,
-    gitVisibility,
+    readyOnThisMachine: spec.valid && meetsAll(needs),
+    ...needs,
+    gitVisibility: await gitVisibilityOf(ctx, checkoutRoot, spec, {
+      own: Object.keys(rawFiles),
+      components: components.relPaths,
+    }),
   }
 }

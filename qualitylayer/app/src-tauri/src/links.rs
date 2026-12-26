@@ -85,6 +85,25 @@ fn valid_segment(area: &str, parts: &[&str], index: usize, part: &str) -> bool {
     plain(part) || (index == 2 && area == "task" && artifact_document(part, false))
 }
 
+/// Whether the names this area fixes are ones it has. Other areas fix none.
+fn known_names(area: &str, rest: &[&str]) -> bool {
+    match area {
+        // The three steps; a link to a step that is gone (Discuss, Research, Outline, Review) opens Home.
+        "step" => rest
+            .get(1)
+            .is_some_and(|step| matches!(*step, "plan" | "implement" | "verify")),
+        "product" => rest.get(1).is_none_or(|section| {
+            matches!(
+                *section,
+                "prd" | "brief" | "personas" | "research" | "design" | "makekit"
+            )
+        }),
+        // An artifact is named by its encoded path, never by its folder as a segment of its own.
+        "task" => rest.len() <= 2 || rest[1] != "artifacts",
+        _ => true,
+    }
+}
+
 fn parse_area(path: &str, area: &str, rest: &[&str], parts: &[&str]) -> Link {
     if area == "machine" {
         return machine(rest);
@@ -94,20 +113,7 @@ fn parse_area(path: &str, area: &str, rest: &[&str], parts: &[&str]) -> Link {
         .iter()
         .enumerate()
         .all(|(index, part)| valid_segment(area, parts, index, part));
-    let literal_artifact_folder = area == "task" && rest.len() > 2 && rest[1] == "artifacts";
-    // The three steps; a link to a step that is gone (Discuss, Research, Outline, Review) opens Home.
-    let known_step = area != "step"
-        || rest
-            .get(1)
-            .is_some_and(|step| matches!(*step, "plan" | "implement" | "verify"));
-    let known_product_section = area != "product"
-        || rest.get(1).is_none_or(|section| {
-            matches!(
-                *section,
-                "prd" | "brief" | "personas" | "research" | "design" | "makekit"
-            )
-        });
-    if fits && valid && !literal_artifact_folder && known_step && known_product_section {
+    if fits && valid && known_names(area, rest) {
         Link::Route(format!("#/{path}"))
     } else {
         Link::Home

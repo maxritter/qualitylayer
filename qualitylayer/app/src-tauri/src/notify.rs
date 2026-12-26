@@ -243,6 +243,10 @@ fn is_click(response: &notify_rust::NotificationResponse) -> bool {
     }
 }
 
+fn say_not_shown(reason: impl std::fmt::Display) {
+    qualitylayer_launcher::say_err!("QualityLayer: cannot show a notification: {reason}");
+}
+
 /// Show one notification. On macOS through the same system that holds the permission, so a refusal
 /// is respected; there a click arrives as the App being opened again, and `main.rs` takes the person
 /// to the place the notification named. On Windows and Linux the notification is shown here and its
@@ -258,25 +262,12 @@ pub fn deliver(
 ) {
     let sound = sound();
     #[cfg(target_os = "macos")]
-    {
-        if system::usable() {
-            if let Err(reason) = system::show(key, title, body, sound) {
-                qualitylayer_launcher::say_err!(
-                    "QualityLayer: cannot show a notification: {reason}"
-                );
-            }
-        } else {
-            use tauri_plugin_notification::NotificationExt;
-            let mut builder = app.notification().builder().title(title).body(body);
-            if sound {
-                builder = builder.sound("NSUserNotificationDefaultSoundName");
-            }
-            if let Err(error) = builder.show() {
-                qualitylayer_launcher::say_err!(
-                    "QualityLayer: cannot show a notification: {error}"
-                );
-            }
+    if system::usable() {
+        if let Err(reason) = system::show(key, title, body, sound) {
+            say_not_shown(reason);
         }
+    } else {
+        show_through_plugin(app, title, body, sound);
     }
     #[cfg(not(target_os = "macos"))]
     {
@@ -284,50 +275,74 @@ pub fn deliver(
         let identifier = app_user_model_id(app);
         // Waiting for the click blocks until the notification is closed: a thread of its own.
         std::thread::spawn(move || {
-            let mut notification = notify_rust::Notification::new();
-            notification
-                .appname("QualityLayer")
-                .summary(&title)
-                .body(&body)
-                .auto_icon();
-            // Freedesktop servers deliver a click on the body as this action.
-            #[cfg(all(unix, not(target_os = "macos")))]
-            notification.action("default", "Open");
-            // Windows plays a toast's sound only when it names one; a Freedesktop server may play
-            // its own unless told not to.
-            #[cfg(windows)]
-            if sound {
-                notification.sound_name("Default");
-            }
-            #[cfg(all(unix, not(target_os = "macos")))]
-            if sound {
-                notification.sound_name("message-new-instant");
-            } else {
-                notification.hint(notify_rust::Hint::SuppressSound(true));
-            }
-            // An installed App is known to Windows by its identifier; a build run from its folder
-            // is not, and a toast with a name Windows does not know is not shown.
-            #[cfg(windows)]
-            if !running_from_build_folder() {
-                notification.app_id(&identifier);
-            }
-            #[cfg(not(windows))]
-            let _ = identifier;
-            match notification.show() {
-                Ok(handle) => {
-                    let _ = handle.wait_for_response(
-                        move |response: &notify_rust::NotificationResponse| {
-                            if is_click(response) {
-                                on_click();
-                            }
-                        },
-                    );
-                }
-                Err(error) => qualitylayer_launcher::say_err!(
-                    "QualityLayer: cannot show a notification: {error}"
-                ),
-            }
+            show_and_wait(&toast(&title, &body, &identifier, sound), on_click);
         });
+    }
+}
+
+/// A build with no bundle on macOS has no permission of its own to ask the system with.
+#[cfg(target_os = "macos")]
+fn show_through_plugin(app: &tauri::AppHandle, title: &str, body: &str, sound: bool) {
+    use tauri_plugin_notification::NotificationExt;
+    let mut builder = app.notification().builder().title(title).body(body);
+    if sound {
+        builder = builder.sound("NSUserNotificationDefaultSoundName");
+    }
+    if let Err(error) = builder.show() {
+        say_not_shown(error);
+    }
+}
+
+/// The notification as Windows or a Freedesktop server takes it.
+#[cfg(not(target_os = "macos"))]
+#[cfg_attr(not(windows), allow(unused_variables))]
+fn toast(title: &str, body: &str, identifier: &str, sound: bool) -> notify_rust::Notification {
+    let mut notification = notify_rust::Notification::new();
+    notification
+        .appname("QualityLayer")
+        .summary(title)
+        .body(body)
+        .auto_icon();
+    // Freedesktop servers deliver a click on the body as this action.
+    #[cfg(all(unix, not(target_os = "macos")))]
+    notification.action("default", "Open");
+    // Windows plays a toast's sound only when it names one; a Freedesktop server may play
+    // its own unless told not to.
+    #[cfg(windows)]
+    if sound {
+        notification.sound_name("Default");
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    if sound {
+        notification.sound_name("message-new-instant");
+    } else {
+        notification.hint(notify_rust::Hint::SuppressSound(true));
+    }
+    // An installed App is known to Windows by its identifier; a build run from its folder
+    // is not, and a toast with a name Windows does not know is not shown.
+    #[cfg(windows)]
+    if !running_from_build_folder() {
+        notification.app_id(identifier);
+    }
+    notification
+}
+
+/// Show it, then wait until it is closed or clicked.
+#[cfg(not(target_os = "macos"))]
+fn show_and_wait(
+    notification: &notify_rust::Notification,
+    on_click: impl FnOnce() + Send + 'static,
+) {
+    match notification.show() {
+        Ok(handle) => {
+            let _ =
+                handle.wait_for_response(move |response: &notify_rust::NotificationResponse| {
+                    if is_click(response) {
+                        on_click();
+                    }
+                });
+        }
+        Err(error) => say_not_shown(error),
     }
 }
 

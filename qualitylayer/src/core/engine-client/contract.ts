@@ -92,10 +92,6 @@ export type ReducerEvent =
       reason: string
     }
   | {
-      type: "candidate.invalidated"
-      reason: string
-    }
-  | {
       type: "recovery.resolve"
       attemptId: string
       /** `back` takes the round the limit stopped; `retry-stage` runs the stage again. */

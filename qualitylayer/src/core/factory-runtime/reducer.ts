@@ -2,7 +2,7 @@
 // Runs exclusively under `factory-transition.lock` (never held across agents, shell checks, or forge I/O):
 // - Enforces `(expectedRevision, inputId)` idempotency and 409 revision conflicts.
 // - Validates completable graph invariants (`final: true` non-skippable approval gate + bounded cycles).
-// - Refuses, records and withdraws the person's decisions; where the run goes next (`#engine`) is
+// - Refuses and records the person's decisions; where the run goes next (`#engine`) is
 //   checked against them before anything is saved.
 // - Disables passive chat `"approve..."` decisions on factory gates.
 // - Strictly separates human `Approve` (`kind: "approve"`) from `pr.create` (`kind: "publish"`).
@@ -33,34 +33,6 @@ export type {
 } from "../engine-client/contract.ts"
 export { assertCompletableGraph } from "./completable-graph.ts"
 
-/** New commits or feedback on the change take back an approval already given. */
-function withdrawApprovals(run: ResolvedFactoryRun, now: number): ReducerResult {
-  // Visual pin feedback or new commits invalidate any pending/approved final approve gate!
-  const updatedAttempts = run.attempts.map((a) => {
-    if (a.attemptId !== run.executingAttemptId) return a
-    return {
-      ...a,
-      gates: a.gates.map((g) =>
-        g.kind === "approve" && g.state === "approved"
-          ? {
-              ...g,
-              state: "pending" as const,
-              revisionDigest: `${run.definitionDigest.slice(0, 12)}:r${run.revision + 1}`,
-            }
-          : g,
-      ),
-    }
-  })
-  const nextRun: ResolvedFactoryRun = {
-    ...run,
-    revision: run.revision + 1,
-    status: run.status === "completed" ? "waiting-human" : run.status,
-    attempts: updatedAttempts,
-    updatedAt: now,
-  }
-  return { ok: true, applied: true, duplicate: false, run: nextRun, intents: [] }
-}
-
 /** Why an input is not taken at all: the run moved on, or its factory cannot finish safely. */
 function inputRefusal(run: ResolvedFactoryRun, input: ReducerInput): Refusal | null {
   if (input.expectedRevision !== run.revision)
@@ -86,7 +58,6 @@ function reduceRun(
   const refused = inputRefusal(run, input)
   if (refused !== null) return refused
   const { event } = input
-  if (event.type === "candidate.invalidated") return withdrawApprovals(run, now)
   const decision = event.type === "gate.decided" || event.type === "publish.confirm"
   const settled = decision ? settleDecision(run, event, now) : { ok: true as const, run }
   if (!settled.ok) return settled

@@ -1,248 +1,30 @@
-// Checkout-bound factory discovery and full-closure Git visibility across
-// `.qualitylayer/factories/**` AND `.qualitylayer/components/**`.
-import { isAbsolute, relative, resolve } from "node:path"
+// Checkout-bound factory discovery across `.qualitylayer/factories/**` and the built-in gallery.
 import { catalog } from "#factory-components"
 import type { Ctx } from "../../ctx.ts"
 import {
   COMPONENTS_REPO_DIR,
-  type ComponentDescriptor,
   FACTORIES_REPO_DIR,
   type FactoryDiscoveryEntry,
-  type FactoryGitVisibility,
   type FactoryRef,
   type FactorySpec,
-  type GitFileShareState,
   RESERVED_FACTORY_NAMES,
-  STANDARD_FACTORY_ID,
 } from "../../factory-contracts.ts"
-import { checkoutIdOf, resolveContainedPath } from "../factory-runtime/paths.ts"
-import {
-  computeRecordTreeDigest,
-  type RawTreeFile,
-  readRepoFolder,
-  sha256Text,
-} from "./components/digest.ts"
+import { byCode } from "../code-order.ts"
+import { checkoutIdOf } from "../factory-runtime/paths.ts"
+import { computeRecordTreeDigest, type RawTreeFile, readRepoFolder } from "./components/digest.ts"
 import { builtinComponentMap, repoFolderNames } from "./components/resolve.ts"
-import { parsePageOutline } from "./page-outline.ts"
+import { computeGitVisibility } from "./git-visibility.ts"
 import { type BuiltinBlueprintName, readBuiltinBlueprintFiles } from "./standard.ts"
 import { validateFactoryFiles } from "./validator.ts"
-import { parseYamlCst, splitFrontmatterCst } from "./yaml-cst.ts"
 
-export const SUGGESTED_GITIGNORE_PATCH = [
-  "/.qualitylayer/*",
-  "!/.qualitylayer/factories/",
-  "!/.qualitylayer/factories/**",
-  "!/.qualitylayer/components/",
-  "!/.qualitylayer/components/**",
-  "!/.qualitylayer/pages/",
-  "!/.qualitylayer/pages/**",
-].join("\n")
-
-const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
-
-function parseCheckIgnoreVerbose(
-  stdout: string,
-): Map<string, { source: string; line: number; pattern: string }> {
-  const map = new Map<string, { source: string; line: number; pattern: string }>()
-  // Format with -v (and core.quotePath=false): <source>:<linenum>:<pattern>\t<pathname>
-  // Note: with -v, Git also reports matching `!` negation rules; a pattern starting with `!`
-  // means the path is explicitly UN-IGNORED (visible to Git), so we skip it.
-  for (const line of stdout.split(/\r?\n/)) {
-    const tab = line.indexOf("\t")
-    if (tab === -1) continue
-    const left = line.slice(0, tab)
-    const pathname = line.slice(tab + 1).trim()
-    const match = /^([^:]+):(\d+):(.*)$/.exec(left)
-    if (match?.[1] && pathname) {
-      const pattern = match[3] ?? ""
-      if (pattern.startsWith("!")) continue
-      map.set(pathname, {
-        source: match[1],
-        line: Number(match[2]) || 0,
-        pattern,
-      })
-    }
-  }
-  return map
-}
-
-function parsePorcelainStatus(stdout: string): Map<string, string> {
-  const map = new Map<string, string>()
-  const entries = stdout.includes("\0") ? stdout.split("\0") : stdout.split(/\r?\n/)
-  for (const entry of entries) {
-    if (entry.length < 4) continue
-    const xy = entry.slice(0, 2)
-    const path = entry.slice(3).trim()
-    if (path) map.set(path, xy)
-  }
-  return map
-}
-
-/**
- * Computes full-closure Git visibility for a set of repo-relative paths (covering both factory
- * files and any referenced `.qualitylayer/components/**` files) by asking Git directly.
- */
-export async function computeGitVisibility(
-  ctx: Ctx,
-  checkoutRoot: string,
-  relPaths: readonly string[],
-): Promise<FactoryGitVisibility> {
-  const top = await ctx.git.topLevel(checkoutRoot)
-  if (top === null) {
-    return {
-      overall: "not-a-repo",
-      files: relPaths.map((relPath) => ({ relPath, state: "not-a-repo" })),
-      runtimeFilesStillIgnored: true,
-    }
-  }
-
-  const uniquePaths = [...new Set(relPaths)].sort(compare)
-  if (uniquePaths.length === 0) {
-    return {
-      overall: "committed",
-      files: [],
-      runtimeFilesStillIgnored: true,
-    }
-  }
-
-  // Ask Git about ignored status for all closure files + a synthetic runtime probe path.
-  const runtimeProbe = ".qualitylayer/runtime-probe.json"
-  const ignoreRes = await ctx.git.run(checkoutRoot, [
-    "-c",
-    "core.quotePath=false",
-    "check-ignore",
-    "-v",
-    "--no-index",
-    "--",
-    ...uniquePaths,
-    runtimeProbe,
-  ])
-  const ignoredMap =
-    ignoreRes.code === 0 || ignoreRes.code === 1
-      ? parseCheckIgnoreVerbose(ignoreRes.stdout)
-      : new Map<string, { source: string; line: number; pattern: string }>()
-  const runtimeFilesStillIgnored = ignoredMap.has(runtimeProbe)
-
-  const lsRes = await ctx.git.run(checkoutRoot, ["ls-files", "-z", "--", ...uniquePaths])
-  const trackedSet = new Set(
-    lsRes.code === 0
-      ? lsRes.stdout
-          .split("\0")
-          .map((s) => s.trim())
-          .filter(Boolean)
-      : [],
-  )
-
-  const statusRes = await ctx.git.run(checkoutRoot, [
-    "status",
-    "--porcelain=v1",
-    "-z",
-    "--untracked-files=all",
-    "--",
-    ...uniquePaths,
-  ])
-  const statusMap = statusRes.code === 0 ? parsePorcelainStatus(statusRes.stdout) : new Map()
-
-  const files: Array<{
-    relPath: string
-    state: GitFileShareState
-    ignoreSource?: string
-    ignoreLine?: number
-    ignorePattern?: string
-  }> = []
-
-  for (const relPath of uniquePaths) {
-    const ignored = ignoredMap.get(relPath)
-    const tracked = trackedSet.has(relPath)
-    if (ignored && !tracked) {
-      files.push({
-        relPath,
-        state: "ignored",
-        ignoreSource: ignored.source,
-        ignoreLine: ignored.line,
-        ignorePattern: ignored.pattern,
-      })
-      continue
-    }
-    const xy = statusMap.get(relPath)
-    if (!tracked) {
-      files.push({ relPath, state: xy === "A " || xy === "AM" ? "staged" : "untracked" })
-      continue
-    }
-    if (xy) {
-      const stagedOnly = xy[0] !== " " && xy[0] !== "?" && xy[1] === " "
-      files.push({ relPath, state: stagedOnly ? "staged" : "tracked-dirty" })
-    } else {
-      files.push({ relPath, state: "committed" })
-    }
-  }
-
-  let overall: FactoryGitVisibility["overall"]
-  if (files.some((f) => f.state === "ignored")) {
-    overall = "ignored"
-  } else if (
-    files.some(
-      (f) => f.state === "untracked" || f.state === "staged" || f.state === "tracked-dirty",
-    )
-  ) {
-    overall = "uncommitted"
-  } else {
-    const aheadRes = await ctx.git.run(checkoutRoot, ["rev-list", "--count", "@{u}..HEAD"])
-    overall = aheadRes.code === 0 && aheadRes.stdout.trim() === "0" ? "pushed" : "committed"
-  }
-
-  return {
-    overall,
-    files,
-    runtimeFilesStillIgnored,
-    ...(overall === "ignored"
-      ? {
-          suggestedGitignorePatch: SUGGESTED_GITIGNORE_PATCH,
-          gitignoreDigest: (await readGitignore(ctx, checkoutRoot)).digest,
-        }
-      : {}),
-  }
-}
-
-export async function readGitignore(ctx: Ctx, root: string) {
-  const path = resolveContainedPath(root, ".gitignore", { allowMissingLeaf: true })
-  if (!(await ctx.fs.exists(path))) return { path, content: "", digest: null }
-  const content = await ctx.fs.readFile(path)
-  return { path, content, digest: sha256Text(content) }
-}
-
-export function sharedGitignore(existing: string): string {
-  const lines = existing.replace(/\r\n?/g, "\n").split("\n")
-  const filtered = lines.filter((line) => {
-    const trimmed = line.trim()
-    return (
-      trimmed !== "/.qualitylayer/" &&
-      trimmed !== ".qualitylayer/" &&
-      !SUGGESTED_GITIGNORE_PATCH.split("\n").includes(trimmed)
-    )
-  })
-  while (filtered.length > 0 && filtered.at(-1) === "") filtered.pop()
-  const block = [
-    "# QualityLayer: share team factories, components & pages while keeping runtime data ignored",
-    SUGGESTED_GITIGNORE_PATCH,
-  ]
-  return `${filtered.length > 0 ? `${filtered.join("\n")}\n\n` : ""}${block.join("\n")}\n`
-}
-
-/**
- * Updates `<checkoutRoot>/.gitignore` safely so `.qualitylayer/factories/**`,
- * `.qualitylayer/components/**` and `.qualitylayer/pages/**` are visible to Git while runtime files
- * remain ignored.
- */
-export async function applyGitignoreVisibilityPatch(
-  ctx: Ctx,
-  checkoutRoot: string,
-): Promise<{ applied: true; content: string; gitignorePath: string }> {
-  const { path: gitignorePath, content } = await readGitignore(ctx, checkoutRoot)
-  const next = sharedGitignore(content)
-  await ctx.fs.atomicWrite(gitignorePath, next)
-  return { applied: true, content: next, gitignorePath }
-}
+export { enrichComponentDescriptor, enrichComponentDescriptors } from "./component-enrichment.ts"
+export { computeGitVisibility } from "./git-visibility.ts"
+export {
+  applyGitignoreVisibilityPatch,
+  readGitignore,
+  SUGGESTED_GITIGNORE_PATCH,
+  sharedGitignore,
+} from "./gitignore-share.ts"
 
 function stageEntries({ blueprint }: FactorySpec): FactoryDiscoveryEntry["stages"] {
   return blueprint.stageOrder.flatMap((stageId) => {
@@ -365,13 +147,19 @@ export function canonicalFactoryId(id: string) {
   return id.replace(/^local\//, "").replace(/^ql\/blueprint\//, "ql/")
 }
 
+/** Standard leads every list of built-in blueprints; the others follow by name. */
+export function standardFirst(a: string, b: string): number {
+  if (a === "standard") return -1
+  return b === "standard" ? 1 : byCode(a, b)
+}
+
 export function galleryNames(): BuiltinBlueprintName[] {
   return catalog.files
     .flatMap((file) => {
       const name = /^blueprints\/([^/]+)\/factory\.yaml$/.exec(file.path)?.[1]
       return name ? [name as BuiltinBlueprintName] : []
     })
-    .sort((a, b) => (a === "standard" ? -1 : b === "standard" ? 1 : compare(a, b)))
+    .sort(standardFirst)
 }
 
 /** Loads one factory (built-in `ql/standard` or repo-local) with its raw files & tree digest. */
@@ -431,177 +219,4 @@ export async function loadFactoryForCheckout(
     treeDigest: computeRecordTreeDigest(tree.files),
     rawFiles: tree.files,
   }
-}
-
-function collectRefsInValue(value: unknown, out: Set<string>): void {
-  if (Array.isArray(value)) {
-    for (const item of value) collectRefsInValue(item, out)
-    return
-  }
-  if (typeof value !== "object" || value === null) return
-  const rec = value as Record<string, unknown>
-  if (typeof rec.component === "string" && /^(?:ql|local)\//.test(rec.component)) {
-    out.add(rec.component)
-  }
-  if (typeof rec.extends === "string" && /^(?:ql|local)\//.test(rec.extends)) {
-    out.add(rec.extends)
-  }
-  for (const key of ["onSlice", "onTurnEnd", "blocks"]) {
-    const arr = rec[key]
-    if (Array.isArray(arr)) {
-      for (const item of arr) {
-        if (typeof item === "string" && /^(?:ql|local)\//.test(item)) out.add(item)
-      }
-    }
-  }
-  for (const inner of Object.values(rec)) collectRefsInValue(inner, out)
-}
-
-function collectRefsFromFactoryFiles(rawFiles: Record<string, RawTreeFile>): Set<string> {
-  const refs = new Set<string>()
-  const factoryFile = rawFiles["factory.yaml"]
-  if (factoryFile) {
-    const parsed = parseYamlCst(factoryFile.content, "factory.yaml", [])
-    collectRefsInValue(parsed.value, refs)
-  }
-  for (const [relPath, file] of Object.entries(rawFiles)) {
-    if (/^stages\/[^/]+\.md$/.test(relPath)) {
-      const split = splitFrontmatterCst(file.content, relPath, [], false)
-      if (split.frontmatter) collectRefsInValue(split.frontmatter, refs)
-    }
-    if (/^pages\/[^/]+\.md$/.test(relPath))
-      for (const { block } of parsePageOutline(file.content, "plan").sections)
-        if (block !== null) refs.add(block)
-  }
-  return refs
-}
-
-/**
- * Scans built-in `ql/standard` and all repo-local `.qualitylayer/factories/*` factories (including
- * thin overlays and partially-invalid drafts) to map each component ref to the sorted list of
- * factory IDs that reference it.
- */
-export async function collectComponentUsageMap(
-  ctx: Ctx,
-  checkoutRoot: string,
-): Promise<Map<string, string[]>> {
-  const usage = new Map<string, Set<string>>()
-  const record = (factoryId: string, refs: Set<string>) => {
-    for (const ref of refs) {
-      let set = usage.get(ref)
-      if (!set) {
-        set = new Set<string>()
-        usage.set(ref, set)
-      }
-      set.add(factoryId)
-    }
-  }
-
-  const standardTree = readBuiltinBlueprintFiles("standard")
-  record(STANDARD_FACTORY_ID, collectRefsFromFactoryFiles(standardTree.files))
-
-  for (const name of await repoFolderNames(ctx, checkoutRoot, FACTORIES_REPO_DIR)) {
-    const { files } = await readRepoFolder(ctx, checkoutRoot, `${FACTORIES_REPO_DIR}/${name}`)
-    if (files["factory.yaml"]) record(name, collectRefsFromFactoryFiles(files))
-  }
-
-  const out = new Map<string, string[]>()
-  for (const [ref, set] of usage.entries()) {
-    out.set(ref, [...set].sort(compare))
-  }
-  return out
-}
-
-function summarizeFileStates(
-  files: ReadonlyArray<{ state: GitFileShareState }>,
-  repoOverall: FactoryGitVisibility["overall"],
-): FactoryGitVisibility["overall"] {
-  if (files.length === 0) return repoOverall
-  if (files.some((f) => f.state === "ignored")) return "ignored"
-  if (
-    files.some(
-      (f) => f.state === "untracked" || f.state === "staged" || f.state === "tracked-dirty",
-    )
-  ) {
-    return "uncommitted"
-  }
-  return repoOverall === "pushed" ? "pushed" : "committed"
-}
-
-function normalizeRelDirUnderRoot(checkoutRoot: string, relDir: string): string | null {
-  const abs = isAbsolute(relDir) ? resolve(relDir) : resolve(checkoutRoot, relDir)
-  const rel = relative(resolve(checkoutRoot), abs).replace(/\\/g, "/")
-  if (!rel || rel === ".." || rel.startsWith("../") || isAbsolute(rel)) return null
-  return rel
-}
-
-/** Populates real `usedBy` and `gitShareState` across a list of component descriptors in one batched Git pass. */
-export async function enrichComponentDescriptors(
-  ctx: Ctx,
-  checkoutRoot: string,
-  descriptors: readonly ComponentDescriptor[],
-): Promise<ComponentDescriptor[]> {
-  const usage = await collectComponentUsageMap(ctx, checkoutRoot)
-  const pathsByRef = new Map<string, string[]>()
-  const allRelPaths: string[] = []
-
-  for (const desc of descriptors) {
-    if (desc.origin === "builtin" || !desc.relDir) continue
-    const normRelDir = normalizeRelDirUnderRoot(checkoutRoot, desc.relDir)
-    if (!normRelDir) continue
-    const tree = await readRepoFolder(ctx, checkoutRoot, normRelDir)
-    const relPaths = Object.keys(tree.files).map((f) => `${normRelDir}/${f}`)
-    if (relPaths.length > 0) {
-      pathsByRef.set(desc.ref, relPaths)
-      allRelPaths.push(...relPaths)
-    }
-  }
-
-  const visibility =
-    allRelPaths.length > 0 ? await computeGitVisibility(ctx, checkoutRoot, allRelPaths) : null
-  const byPath = new Map(visibility?.files.map((f) => [f.relPath, f]) ?? [])
-
-  return descriptors.map((desc) => {
-    const usedBy = usage.get(desc.ref) ?? []
-    if (desc.origin === "builtin") {
-      return { ...desc, usedBy }
-    }
-    const relPaths = pathsByRef.get(desc.ref)
-    if (!relPaths || !visibility) {
-      return { ...desc, usedBy }
-    }
-    const fileEntries = relPaths
-      .map((p) => byPath.get(p))
-      .filter((entry): entry is NonNullable<typeof entry> => entry !== undefined)
-    const gitShareState =
-      visibility.overall === "unknown"
-        ? "unknown"
-        : summarizeFileStates(fileEntries, visibility.overall)
-    return { ...desc, usedBy, gitShareState }
-  })
-}
-
-/** Populates real `usedBy` and `gitShareState` for one component descriptor. */
-export async function enrichComponentDescriptor(
-  ctx: Ctx,
-  checkoutRoot: string,
-  descriptor: ComponentDescriptor,
-  rawFiles?: Record<string, RawTreeFile>,
-): Promise<ComponentDescriptor> {
-  const usage = await collectComponentUsageMap(ctx, checkoutRoot)
-  const usedBy = usage.get(descriptor.ref) ?? []
-  if (descriptor.origin === "builtin" || !descriptor.relDir) {
-    return { ...descriptor, usedBy }
-  }
-  const normRelDir = normalizeRelDirUnderRoot(checkoutRoot, descriptor.relDir)
-  if (!normRelDir) {
-    return { ...descriptor, usedBy }
-  }
-  const filesMap = rawFiles ?? (await readRepoFolder(ctx, checkoutRoot, normRelDir)).files
-  const relPaths = Object.keys(filesMap).map((f) => `${normRelDir}/${f}`)
-  if (relPaths.length === 0) {
-    return { ...descriptor, usedBy }
-  }
-  const visibility = await computeGitVisibility(ctx, checkoutRoot, relPaths)
-  return { ...descriptor, usedBy, gitShareState: visibility.overall }
 }

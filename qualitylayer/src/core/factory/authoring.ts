@@ -1,46 +1,28 @@
-// Agent-first factory & component scaffolding and CST-preserving component wiring (`useComponent`).
+// Agent-first factory scaffolding; components are scaffolded in component-scaffold.ts and wired into
+// a factory in component-wiring.ts.
 import { join } from "node:path"
-import { isMap, isSeq, parse as parseYaml, Scalar } from "yaml"
+import { parse as parseYaml } from "yaml"
 import { catalog } from "#factory-components"
 import type { Ctx } from "../../ctx.ts"
 import {
-  COMPONENTS_REPO_DIR,
-  type ComponentDraftPayload,
-  type ComponentKind,
-  type ComponentRef,
-  type ComponentScope,
   FACTORIES_REPO_DIR,
   type FactoryDraftPayload,
   type FactoryRef,
   STANDARD_FACTORY_ID,
-  type StagePage,
 } from "../../factory-contracts.ts"
-import { headingSlug } from "../docs/anchor.ts"
-import { readRepoFolder, sha256Text } from "./components/digest.ts"
-import { resolveComponent } from "./components/resolve.ts"
-import { loadFactoryForCheckout } from "./discovery.ts"
+import { type RawTreeFile, readRepoFolder, sha256Text } from "./components/digest.ts"
+import { standardFirst } from "./discovery.ts"
 import { buildEjectedFactoryFiles } from "./overlay.ts"
-import { parsePageOutline } from "./page-outline.ts"
+import { recordOrEmpty, stringOr } from "./plain-record.ts"
 import {
   BUILTIN_BLUEPRINT_NAMES,
   type BuiltinBlueprintName,
   readBuiltinBlueprintFiles,
 } from "./standard.ts"
-import {
-  appendYamlSeqAt,
-  editYamlPreservingCst,
-  ensureYamlMapPath,
-  setYamlKeyAt,
-  splitFrontmatterCst,
-} from "./yaml-cst.ts"
+import { titleCase } from "./title-case.ts"
 
-function titleCase(slug: string): string {
-  return slug
-    .split("-")
-    .filter(Boolean)
-    .map((part) => (part[0] ? part[0].toUpperCase() + part.slice(1) : ""))
-    .join(" ")
-}
+export { scaffoldComponentDraft } from "./component-scaffold.ts"
+export { useComponentInFactory } from "./component-wiring.ts"
 
 /** One built-in blueprint of the open gallery (`factory/blueprints/<name>/`). */
 export type BlueprintTemplate = {
@@ -78,36 +60,36 @@ export function normalizeFactoryName(id: string): string {
 
 /** Every built-in blueprint in the open gallery, read from the embedded catalog. */
 export function listBlueprintTemplates(): BlueprintTemplate[] {
-  const byPath = new Map(catalog.files.map((file) => [file.path, file.text]))
-  const out: BlueprintTemplate[] = []
-  for (const component of catalog.components) {
-    if (!component.ref.startsWith("ql/blueprint/")) continue
-    const name = component.ref.slice("ql/blueprint/".length)
-    const manifest = parseYaml(byPath.get(`${component.dir}/component.yaml`) ?? "") as unknown
-    const factory = parseYaml(byPath.get(`${component.dir}/factory.yaml`) ?? "") as unknown
-    const m = isPlainRecord(manifest) ? manifest : {}
-    const f = isPlainRecord(factory) ? factory : {}
-    const ext = isPlainRecord(f["x-qualitylayer"]) ? f["x-qualitylayer"] : {}
-    const bp = isPlainRecord(f.blueprint) ? f.blueprint : {}
-    const kind = ext.kind === "review" || ext.kind === "automation" ? ext.kind : "task"
-    out.push({
-      name,
-      ref: component.ref,
-      title: typeof m.title === "string" ? m.title : titleCase(name),
-      description: typeof m.description === "string" ? m.description : "",
-      icon: typeof m.icon === "string" ? m.icon : null,
-      kind,
-      stageCount: isPlainRecord(bp.stages) ? Object.keys(bp.stages).length : 0,
-      extendsRef: OVERLAY_EXTENDS[name] ?? null,
+  const textByPath = new Map(catalog.files.map((file) => [file.path, file.text]))
+  const readDoc = (path: string) => recordOrEmpty(parseYaml(textByPath.get(path) ?? "") as unknown)
+  return catalog.components
+    .filter(({ ref }) => ref.startsWith("ql/blueprint/"))
+    .map(({ ref, dir }) => {
+      const manifest = readDoc(`${dir}/component.yaml`)
+      const factory = readDoc(`${dir}/factory.yaml`)
+      return blueprintTemplate(ref, manifest, factory)
     })
-  }
-  return out.sort((a, b) =>
-    a.name === "standard" ? -1 : b.name === "standard" ? 1 : a.name < b.name ? -1 : 1,
-  )
+    .sort((a, b) => standardFirst(a.name, b.name))
 }
 
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
+function blueprintTemplate(
+  ref: string,
+  manifest: Record<string, unknown>,
+  factory: Record<string, unknown>,
+): BlueprintTemplate {
+  const name = ref.slice("ql/blueprint/".length)
+  const { kind } = recordOrEmpty(factory["x-qualitylayer"])
+  const { stages } = recordOrEmpty(factory.blueprint)
+  return {
+    name,
+    ref,
+    title: stringOr(manifest.title, titleCase(name)),
+    description: stringOr(manifest.description, ""),
+    icon: stringOr(manifest.icon, null),
+    kind: kind === "review" || kind === "automation" ? kind : "task",
+    stageCount: Object.keys(recordOrEmpty(stages)).length,
+    extendsRef: OVERLAY_EXTENDS[name] ?? null,
+  }
 }
 
 /**
@@ -182,7 +164,7 @@ export async function scaffoldFactoryDraft(
   const name = normalizeFactoryName(input.ref.factoryId)
   const relDir = `${FACTORIES_REPO_DIR}/${name}`
   const existingTree: {
-    files: Record<string, import("./components/digest.ts").RawTreeFile>
+    files: Record<string, RawTreeFile>
     treeDigest: string
   } = (await ctx.fs.exists(join(checkoutRoot, relDir)))
     ? await readRepoFolder(ctx, checkoutRoot, relDir)
@@ -202,609 +184,5 @@ export async function scaffoldFactoryDraft(
       expectedDigest: existingTree.files[file.relPath]?.sha256 ?? null,
       content: file.content,
     })),
-  }
-}
-
-function scaffoldTier1PlanBlock(
-  name: string,
-  title: string,
-): Array<{ relPath: string; content: string }> {
-  const componentYaml = [
-    `protocol: 1`,
-    `kind: plan-block`,
-    `name: ${name}`,
-    `version: 1.0.0`,
-    `title: ${title}`,
-    `description: Structured Plan section for ${title.toLowerCase()}.`,
-    `icon: layout-list`,
-    `license: Apache-2.0`,
-    `compat:`,
-    `  ofs: "0.2.0"`,
-    `  qlProfile: 1`,
-    `planBlock:`,
-    `  after: approach`,
-    `  hint: Fill in the ${title.toLowerCase()} JSON fence matching data.schema.json.`,
-    `data:`,
-    `  source: fence`,
-    `render:`,
-    `  tier: 1`,
-    `  tree:`,
-    `    - as: text`,
-    `      from: /summary`,
-    `    - as: table`,
-    `      from: /items`,
-    `      rowId: name`,
-    `      columns:`,
-    `        - { label: Item, field: name, format: code }`,
-    `        - { label: Status, field: status, format: state }`,
-    `        - { label: Owner, field: owner }`,
-    ``,
-  ].join("\n")
-
-  const schemaJson = `${JSON.stringify(
-    {
-      $schema: "https://json-schema.org/draft/2020-12/schema",
-      type: "object",
-      required: ["summary", "items"],
-      additionalProperties: false,
-      properties: {
-        summary: { type: "string", minLength: 1, maxLength: 600 },
-        items: {
-          type: "array",
-          minItems: 1,
-          maxItems: 32,
-          items: {
-            type: "object",
-            required: ["name", "status", "owner"],
-            additionalProperties: false,
-            properties: {
-              name: { type: "string", minLength: 1, maxLength: 120 },
-              status: { type: "string", minLength: 1, maxLength: 40 },
-              owner: { type: "string", minLength: 1, maxLength: 80 },
-            },
-          },
-        },
-      },
-    },
-    null,
-    2,
-  )}\n`
-
-  const exampleJson = `${JSON.stringify(
-    {
-      summary: `Key ${title.toLowerCase()} details for this change.`,
-      items: [{ name: "primary-contract", status: "ready", owner: "platform" }],
-    },
-    null,
-    2,
-  )}\n`
-
-  const promptMd = `# ${title}\n\nProvide a concise \`ql-data\` JSON fence summarizing the ${title.toLowerCase()} items affected by this task.\n`
-
-  return [
-    { relPath: "component.yaml", content: componentYaml },
-    { relPath: "data.schema.json", content: schemaJson },
-    { relPath: "example.json", content: exampleJson },
-    { relPath: "prompt.md", content: promptMd },
-  ]
-}
-
-function scaffoldTier2PlanBlock(
-  name: string,
-  title: string,
-): Array<{ relPath: string; content: string }> {
-  const base = scaffoldTier1PlanBlock(name, title)
-  const componentYaml = [
-    `protocol: 1`,
-    `kind: plan-block`,
-    `name: ${name}`,
-    `version: 1.0.0`,
-    `title: ${title}`,
-    `description: Interactive Tier 2 Plan block for ${title.toLowerCase()} with static Tier 1 fallback.`,
-    `icon: sparkles`,
-    `license: Apache-2.0`,
-    `compat:`,
-    `  ofs: "0.2.0"`,
-    `  qlProfile: 1`,
-    `planBlock:`,
-    `  after: approach`,
-    `  hint: Fill in the ${title.toLowerCase()} JSON fence matching data.schema.json.`,
-    `data:`,
-    `  source: fence`,
-    `render:`,
-    `  tier: 2`,
-    `  height:`,
-    `    initial: 240`,
-    `    max: 1200`,
-    `  intents:`,
-    `    - select-item`,
-    `  fallback:`,
-    `    - as: text`,
-    `      from: /summary`,
-    `    - as: table`,
-    `      from: /items`,
-    `      rowId: name`,
-    `      columns:`,
-    `        - { label: Item, field: name, format: code }`,
-    `        - { label: Status, field: status, format: state }`,
-    `        - { label: Owner, field: owner }`,
-    ``,
-  ].join("\n")
-
-  const viewHtml = `<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <style>
-    body { margin: 0; padding: 12px; font-family: var(--ql-font-sans, system-ui, sans-serif); color: var(--ql-fg, #111827); background: var(--ql-bg, #ffffff); }
-    .card { border: 1px solid var(--ql-border, #e5e7eb); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; cursor: pointer; }
-  </style>
-</head>
-<body>
-  <div id="root"></div>
-  <script>
-    const root = document.getElementById("root")
-    window.ql.onState((state) => {
-      const items = (state && state.data && state.data.items) || []
-      root.textContent = ""
-      for (const item of items) {
-        const el = document.createElement("div")
-        el.className = "card"
-        el.textContent = item.name + " · " + item.status + " (" + item.owner + ")"
-        el.addEventListener("click", () => window.ql.selectItem(item.name))
-        root.appendChild(el)
-      }
-    })
-  </script>
-</body>
-</html>
-`
-  return [
-    { relPath: "component.yaml", content: componentYaml },
-    ...base.filter((f) => f.relPath !== "component.yaml"),
-    { relPath: "view.html", content: viewHtml },
-  ]
-}
-
-function scaffoldCheckComponent(
-  name: string,
-  title: string,
-): Array<{ relPath: string; content: string }> {
-  const componentYaml = [
-    `protocol: 1`,
-    `kind: check`,
-    `name: ${name}`,
-    `version: 1.0.0`,
-    `title: ${title}`,
-    `description: Deterministic 0-token check emitting ql-check-result/v1 JSON.`,
-    `icon: shield-check`,
-    `license: Apache-2.0`,
-    `compat:`,
-    `  ofs: "0.2.0"`,
-    `  qlProfile: 1`,
-    `check:`,
-    `  run: sh {component}/run.sh {worktree}`,
-    `  timeout: 60s`,
-    `  result:`,
-    `    format: ql-check-result/v1`,
-    `    defaultClassification: unambiguous`,
-    `    failOn: high`,
-    ``,
-  ].join("\n")
-
-  const runSh = `#!/bin/sh
-set -eu
-cat <<'EOF'
-{"format":"ql-check-result/v1","status":"passed","summary":"${title} passed.","durationMs":10,"findings":[]}
-EOF
-`
-  const exampleResult = `${JSON.stringify(
-    {
-      format: "ql-check-result/v1",
-      status: "passed",
-      summary: `${title} passed with 0 findings.`,
-      durationMs: 12,
-      findings: [],
-    },
-    null,
-    2,
-  )}\n`
-
-  return [
-    { relPath: "component.yaml", content: componentYaml },
-    { relPath: "run.sh", content: runSh },
-    { relPath: "example-result.json", content: exampleResult },
-  ]
-}
-
-function scaffoldReviewComponent(
-  name: string,
-  title: string,
-): Array<{ relPath: string; content: string }> {
-  const componentYaml = [
-    `protocol: 1`,
-    `kind: review`,
-    `name: ${name}`,
-    `version: 1.0.0`,
-    `title: ${title}`,
-    `description: Independent read-only review component for ${title.toLowerCase()}.`,
-    `icon: search-check`,
-    `license: Apache-2.0`,
-    `compat:`,
-    `  ofs: "0.2.0"`,
-    `  qlProfile: 1`,
-    `review:`,
-    `  mode: agent`,
-    `  point: change`,
-    `  isolation: auto`,
-    `  familyConstraint: any`,
-    `  blocking: [critical, high]`,
-    ``,
-  ].join("\n")
-  const briefMd = `# ${title}\n\nReview the candidate diff independently. Report only verified findings with file, line, severity, and concrete failing example.\n`
-  return [
-    { relPath: "component.yaml", content: componentYaml },
-    { relPath: "brief.md", content: briefMd },
-  ]
-}
-
-function scaffoldStageComponent(
-  name: string,
-  title: string,
-  tier: 1 | 2,
-): Array<{ relPath: string; content: string }> {
-  const planFiles =
-    tier === 2 ? scaffoldTier2PlanBlock(name, title) : scaffoldTier1PlanBlock(name, title)
-  const baseComponentYaml = planFiles.find((f) => f.relPath === "component.yaml")?.content ?? ""
-  const componentYaml = editYamlPreservingCst(baseComponentYaml, (doc) => {
-    doc.set("kind", "stage")
-    doc.delete("planBlock")
-    doc.setIn(["data", "source"], "file")
-  })
-  const stageYaml = [
-    `displayName: ${title}`,
-    `description: Custom stage component for ${title.toLowerCase()}.`,
-    `outputs: Structured stage artifact written to data/${name}.json.`,
-    `x-qualitylayer:`,
-    `  surface: stage`,
-    `  icon: layers`,
-    `  questions: "off"`,
-    `  memory: read-only`,
-    ``,
-  ].join("\n")
-  return [
-    { relPath: "component.yaml", content: componentYaml },
-    { relPath: "stage.yaml", content: stageYaml },
-    ...planFiles.filter((f) => f.relPath !== "component.yaml"),
-  ]
-}
-
-const YAML11_WORDS = /^(?:y|n|yes|no|on|off|true|false)$/i
-
-/**
- * Quotes strings a YAML 1.1 reader would turn into booleans (`off`, `on`, `yes`, `no`), so a
- * wired-in entry passes the `ql.yaml11` lint the same as hand-written YAML.
- */
-function yaml11Safe(value: unknown): unknown {
-  if (typeof value === "string" && YAML11_WORDS.test(value)) {
-    const scalar = new Scalar(value)
-    scalar.type = Scalar.QUOTE_DOUBLE
-    return scalar
-  }
-  if (Array.isArray(value)) return value.map(yaml11Safe)
-  if (isPlainRecord(value)) {
-    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, yaml11Safe(v)]))
-  }
-  return value
-}
-
-/** Scaffolds a new repo-local component (or ejects a built-in `ql/*` component via `from`). */
-export async function scaffoldComponentDraft(
-  ctx: Ctx,
-  checkoutRoot: string,
-  input: {
-    scope: ComponentScope
-    kind: ComponentKind
-    name: string
-    tier?: 1 | 2
-    from?: ComponentRef
-  },
-): Promise<ComponentDraftPayload> {
-  if (!/^[a-z][a-z0-9-]{0,31}$/.test(input.name)) {
-    throw new Error(`Invalid component name "${input.name}": use lowercase kebab-case (1-32 chars)`)
-  }
-  const relDir = `${COMPONENTS_REPO_DIR}/${input.name}`
-  const existingTree = (await ctx.fs.exists(join(checkoutRoot, relDir)))
-    ? await readRepoFolder(ctx, checkoutRoot, relDir)
-    : null
-
-  if (input.from) {
-    const source = await resolveComponent(ctx, checkoutRoot, input.scope, input.from)
-    if (!source) throw new Error(`Source component "${input.from}" not found`)
-    const files: Array<{ relPath: string; expectedDigest: string | null; content: string }> = []
-    for (const [relPath, file] of Object.entries(source.rawFiles)) {
-      let content = file.content
-      if (relPath === "component.yaml") {
-        content = editYamlPreservingCst(file.content, (doc) => {
-          doc.set("name", input.name)
-          doc.delete("engine")
-          // Replace built-in native-engine stub with concrete editable defaults when ejected.
-          if (source.descriptor.kind === "plan-block" && !doc.has("render")) {
-            doc.set("data", { source: "markdown" })
-            doc.set("render", { tier: 1, tree: [{ as: "text", from: "/text" }] })
-          } else if (source.descriptor.kind === "check" && !doc.has("check")) {
-            doc.set("check", {
-              run: "sh {component}/run.sh {worktree}",
-              timeout: "60s",
-              onSlice: false,
-              result: { format: "ql-check-result/v1" },
-            })
-          } else if (source.descriptor.kind === "review" && !doc.has("review")) {
-            doc.set("review", { mode: "agent", point: "change", isolation: "auto" })
-          }
-        })
-      }
-      files.push({
-        relPath,
-        expectedDigest: existingTree?.files[relPath]?.sha256 ?? null,
-        content,
-      })
-    }
-    if (source.descriptor.kind === "check" && !source.rawFiles["run.sh"]) {
-      files.push({
-        relPath: "run.sh",
-        expectedDigest: existingTree?.files["run.sh"]?.sha256 ?? null,
-        content: `#!/bin/sh\nset -eu\necho '{"format":"ql-check-result/v1","status":"passed","summary":"Custom check passed.","durationMs":10,"findings":[]}'\n`,
-      })
-    }
-    files.sort((a, b) => (a.relPath < b.relPath ? -1 : a.relPath > b.relPath ? 1 : 0))
-    return {
-      scope: input.scope,
-      name: input.name,
-      baseTreeDigest: existingTree?.treeDigest ?? null,
-      files,
-    }
-  }
-
-  const title = titleCase(input.name)
-  const tier = input.tier ?? 1
-  const generated =
-    input.kind === "plan-block"
-      ? tier === 2
-        ? scaffoldTier2PlanBlock(input.name, title)
-        : scaffoldTier1PlanBlock(input.name, title)
-      : input.kind === "check"
-        ? scaffoldCheckComponent(input.name, title)
-        : input.kind === "review"
-          ? scaffoldReviewComponent(input.name, title)
-          : scaffoldStageComponent(input.name, title, tier)
-
-  return {
-    scope: input.scope,
-    name: input.name,
-    baseTreeDigest: existingTree?.treeDigest ?? null,
-    files: generated.map((f) => ({
-      relPath: f.relPath,
-      expectedDigest: existingTree?.files[f.relPath]?.sha256 ?? null,
-      content: f.content,
-    })),
-  }
-}
-
-/** The outline with one more section: beside the section the anchor names, else at its end. */
-function withPageBlock(
-  page: StagePage,
-  heading: string,
-  anchor: { side: "after" | "before"; target: string } | undefined,
-): string {
-  if (anchor === undefined) return `${page.text.trimEnd()}\n\n${heading}\n`
-  const { sections } = parsePageOutline(page.text, "plan")
-  const target = headingSlug(anchor.target)
-  const found = sections.find((section) =>
-    [section.title, section.part ?? ""].some((name) => headingSlug(name) === target),
-  )
-  if (found === undefined)
-    throw new Error(
-      `"${anchor.target}" is not a section of ${page.file}. It has ${sections.map(({ title }) => title).join(", ")}.`,
-    )
-  const lines = page.text.split(/\r?\n/)
-  const added = anchor.side === "after" ? ["", heading] : [heading, ""]
-  return lines
-    .toSpliced(anchor.side === "after" ? found.end : found.line - 1, 0, ...added)
-    .join("\n")
-}
-
-/**
- * Safely wires a component into a repo factory via comment-preserving YAML 1.2 CST edits.
- * Supports `plan-block`, `check`, `review`, and `stage` components cleanly.
- */
-export async function useComponentInFactory(
-  ctx: Ctx,
-  checkoutRoot: string,
-  input: {
-    ref: FactoryRef
-    component: ComponentRef
-    as?: string
-    anchor?: { side: "after" | "before"; target: string }
-    with?: Readonly<Record<string, string | boolean | number>>
-  },
-): Promise<FactoryDraftPayload> {
-  if (input.ref.factoryId === STANDARD_FACTORY_ID) {
-    throw new Error(
-      `Cannot mutate read-only ${STANDARD_FACTORY_ID}: eject or create an overlay factory first.`,
-    )
-  }
-  const scope = { projectId: input.ref.projectId, checkoutId: input.ref.checkoutId }
-  const normalizedComponent = (
-    input.component.includes("/") ? input.component : `local/${input.component}`
-  ) as ComponentRef
-  const comp = await resolveComponent(ctx, checkoutRoot, scope, normalizedComponent)
-  if (!comp) throw new Error(`Component "${normalizedComponent}" not found`)
-  if (!comp.descriptor.valid) {
-    throw new Error(
-      `Component "${normalizedComponent}" is invalid: ${comp.descriptor.diagnostics[0]?.message ?? "fix errors first"}`,
-    )
-  }
-
-  const loaded = await loadFactoryForCheckout(ctx, checkoutRoot, input.ref)
-  const rawFiles = { ...loaded.rawFiles }
-  const factoryYaml = rawFiles["factory.yaml"]
-  if (!factoryYaml) throw new Error("Factory missing factory.yaml")
-
-  const kind = comp.descriptor.kind
-  const aliasId = input.as ?? comp.descriptor.name
-
-  if (kind === "plan-block") {
-    const planStage = Object.values(loaded.spec.blueprint.stages).find((s) => s.surface === "plan")
-    if (!planStage) throw new Error(`Factory "${input.ref.factoryId}" has no plan stage`)
-    const { page } = planStage
-    const anchor =
-      input.anchor ??
-      (comp.planBlock?.before
-        ? { side: "before" as const, target: comp.planBlock.before }
-        : { side: "after" as const, target: comp.planBlock?.after ?? "approach" })
-    const editEntry = {
-      component: normalizedComponent,
-      ...(input.as ? { title: titleCase(input.as) } : {}),
-      [anchor.side]: anchor.target,
-    }
-
-    const promptFile = planStage.promptFile ? rawFiles[planStage.promptFile] : undefined
-    if (page !== undefined) {
-      const title = input.as ? titleCase(input.as) : comp.descriptor.title
-      const content = withPageBlock(
-        page,
-        `## ${title} (block: ${normalizedComponent})`,
-        input.anchor,
-      )
-      rawFiles[page.file] = { content, sha256: sha256Text(content) }
-    } else if (planStage.promptFile && promptFile) {
-      const split = splitFrontmatterCst(promptFile.content, planStage.promptFile, [], false)
-      const nextFm = editYamlPreservingCst(
-        split.frontmatter
-          ? promptFile.content.slice(4, promptFile.content.indexOf("\n---", 3) + 1)
-          : "x-qualitylayer:\n  sections: []\n",
-        (doc) => {
-          appendYamlSeqAt(doc, ["x-qualitylayer"], "sections", yaml11Safe(editEntry))
-        },
-      )
-      const nextContent = `---\n${nextFm}---\n${split.body.replace(/^\n/, "")}`
-      rawFiles[planStage.promptFile] = { content: nextContent, sha256: sha256Text(nextContent) }
-    } else {
-      const nextYaml = editYamlPreservingCst(factoryYaml.content, (doc) => {
-        appendYamlSeqAt(
-          doc,
-          ["blueprint", "stages", planStage.id, "x-qualitylayer"],
-          "sections",
-          yaml11Safe(editEntry),
-        )
-      })
-      rawFiles["factory.yaml"] = { content: nextYaml, sha256: sha256Text(nextYaml) }
-    }
-  } else if (kind === "check") {
-    const firstSuiteId = Object.keys(loaded.spec.suites)[0] ?? "verify"
-    const stepEntry: Record<string, unknown> = {
-      id: aliasId,
-      component: normalizedComponent,
-      ...(input.with && Object.keys(input.with).length > 0 ? { with: input.with } : {}),
-      required: true,
-      onFail: "evidence-only",
-      onUnavailable: "warn",
-    }
-    const nextYaml = editYamlPreservingCst(factoryYaml.content, (doc) => {
-      appendYamlSeqAt(
-        doc,
-        ["x-qualitylayer", "checks", "suites", firstSuiteId],
-        "steps",
-        yaml11Safe(stepEntry),
-      )
-    })
-    rawFiles["factory.yaml"] = { content: nextYaml, sha256: sha256Text(nextYaml) }
-  } else if (kind === "review") {
-    const reviewEntry: Record<string, unknown> = {
-      component: normalizedComponent,
-      ...(comp.command ? { kind: "command" } : {}),
-      label: comp.descriptor.title,
-      ...(input.with && Object.keys(input.with).length > 0 ? { with: input.with } : {}),
-      required: true,
-    }
-    const targetStage =
-      Object.values(loaded.spec.blueprint.stages).find((s) => s.surface === "reviews") ??
-      Object.values(loaded.spec.blueprint.stages).find((s) => s.surface === "verify")
-    const nextYaml = editYamlPreservingCst(factoryYaml.content, (doc) => {
-      setYamlKeyAt(doc, ["x-qualitylayer", "reviews"], aliasId, yaml11Safe(reviewEntry))
-      if (targetStage) {
-        const parent = ensureYamlMapPath(doc, [
-          "blueprint",
-          "stages",
-          targetStage.id,
-          "x-qualitylayer",
-        ])
-        if (isMap(parent)) {
-          const par = parent.get("parallel", true)
-          if (isSeq(par)) {
-            const exists = par.items.some(
-              (item) =>
-                typeof item === "object" &&
-                item !== null &&
-                "value" in item &&
-                item.value === aliasId,
-            )
-            if (!exists) par.add(doc.createNode(aliasId))
-          } else {
-            parent.set("parallel", doc.createNode([aliasId]))
-          }
-        }
-      }
-    })
-    rawFiles["factory.yaml"] = { content: nextYaml, sha256: sha256Text(nextYaml) }
-  } else if (kind === "stage") {
-    const promptPath = `stages/${aliasId}.md`
-    const promptText = comp.rawFiles["prompt.md"]?.content ?? `# ${comp.descriptor.title}\n`
-    rawFiles[promptPath] = { content: promptText, sha256: sha256Text(promptText) }
-    const nextStageTarget = input.anchor?.target ?? "verify"
-    // A stage component's own stage.yaml says how it runs (session, writes, loop, questions);
-    // carry that over so e.g. a writing docs stage can still write once wired in.
-    const stageDoc = parseYaml(comp.rawFiles["stage.yaml"]?.content ?? "") as unknown
-    const stageExt =
-      isPlainRecord(stageDoc) && isPlainRecord(stageDoc["x-qualitylayer"])
-        ? stageDoc["x-qualitylayer"]
-        : {}
-    const carried = Object.fromEntries(
-      ["icon", "questions", "session", "loop", "memory"]
-        .filter((key) => stageExt[key] !== undefined)
-        .map((key) => [key, stageExt[key]]),
-    )
-    const stageEntry = {
-      displayName: comp.descriptor.title,
-      worker: loaded.spec.blueprint.foreman,
-      prompt: { file: promptPath },
-      to: nextStageTarget,
-      "x-qualitylayer": {
-        questions: "off",
-        memory: "read-only",
-        ...carried,
-        surface: "stage",
-        component: normalizedComponent,
-      },
-    }
-    const nextYaml = editYamlPreservingCst(factoryYaml.content, (doc) => {
-      setYamlKeyAt(doc, ["blueprint", "stages"], aliasId, yaml11Safe(stageEntry))
-    })
-    rawFiles["factory.yaml"] = { content: nextYaml, sha256: sha256Text(nextYaml) }
-  } else {
-    throw new Error(`Unsupported component kind "${kind}" for factory wiring`)
-  }
-
-  return {
-    ref: input.ref,
-    baseTreeDigest: loaded.treeDigest,
-    files: Object.entries(rawFiles)
-      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-      .map(([relPath, file]) => ({
-        relPath,
-        expectedDigest: loaded.rawFiles[relPath]?.sha256 ?? null,
-        content: file.content,
-      })),
   }
 }

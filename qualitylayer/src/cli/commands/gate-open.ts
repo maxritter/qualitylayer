@@ -70,10 +70,12 @@ async function openViaOutside(
   const link = linkOf(sent.data)
   const opened = sent.data.url === undefined ? await openInBrowser(ctx.env, link) : false
   const reviewTail = " Comments there do not reach you by themselves."
+  const settles =
+    "An approving review there by someone else with write access settles it, once no such reviewer still asks for changes"
   const message =
     sent.data.url !== undefined
-      ? `The change is pushed to ${sent.data.branch}; its pull request follows: ${sent.data.url}. An approving review there by someone else with write access settles it; your own approval goes in the App.${reviewTail}`
-      : `The change is pushed to ${sent.data.branch}. The person creates the pull request on GitHub's prefilled page${opened ? ", open in their browser now" : ""}: ${link}. Give them this link. An approving review there by someone else with write access settles it; their own approval goes in the App.${reviewTail}`
+      ? `The change is pushed to ${sent.data.branch}; its pull request follows: ${sent.data.url}. ${settles}; your own approval goes in the App.${reviewTail}`
+      : `The change is pushed to ${sent.data.branch}. The person creates the pull request on GitHub's prefilled page${opened ? ", open in their browser now" : ""}: ${link}. Give them this link. ${settles}; their own approval goes in the App.${reviewTail}`
   return ok({
     ...gatedData,
     sent: {

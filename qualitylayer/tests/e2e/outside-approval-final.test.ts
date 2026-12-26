@@ -169,6 +169,22 @@ test("only a writer's approval of the pushed commit counts", async () => {
   expect(await readSent(ctx, task)).toEqual(before)
 })
 
+test("a writer's open change request holds the task while another writer approves", async () => {
+  const task = await taskNow()
+  const before = await readSent(ctx, task)
+  const said = (id: string, login: string, state: string, commit = "head") => ({
+    ...{ id, author: { login }, state, commit },
+  })
+  const approved = said("H2", "klee", "APPROVED")
+  // Also when it was asked on an earlier commit: GitHub keeps it open until it is answered there.
+  for (const commit of ["head", "0000000"]) {
+    github.setPr([said("H1", "ana", "CHANGES_REQUESTED", commit), approved])
+    await look()
+    expect((await readGate(ctx, task))?.decision).toBe("pending")
+    expect(await readSent(ctx, task)).toEqual(before)
+  }
+})
+
 test("an approval its reviewer took back, or one of a commit the checkout has left, settles nothing", async () => {
   const task = await taskNow()
   const before = await readSent(ctx, task)
@@ -218,8 +234,11 @@ test("a closed request brings no approval; the App's click sends the change to a
 
 test("a writer's approval of the sent commit settles the final review and ships through the request", async () => {
   const task = await taskNow()
-  // A remark after the approval does not take it back.
+  // A remark after the approval does not take it back; a change request that was dismissed, or one by
+  // someone who cannot write, holds nothing.
   github.setPr([
+    { id: "H3", author: { login: "ana" }, state: "DISMISSED", commit: "head" },
+    { id: "H4", author: { login: "dana" }, state: "CHANGES_REQUESTED", commit: "head" },
     { id: "R2", author: { login: "klee" }, state: "APPROVED", commit: "head" },
     { id: "R9", author: { login: "klee" }, state: "COMMENTED", commit: "head" },
   ])

@@ -18,18 +18,29 @@ function lastWords(reviews: readonly Review[]): Review[] {
   return [...last.values()]
 }
 
-/** The first review that approves the pushed commit: not the sender's, not counted before, by a writer. */
+/** Whether a writer's request for changes is still open, on whichever commit: GitHub holds a merge then too. */
+async function changesWanted(words: readonly Review[], read: Read): Promise<boolean> {
+  for (const { state, login } of words)
+    if (state === "CHANGES_REQUESTED" && login !== "" && (await read.canWrite(login))) return true
+  return false
+}
+
+/**
+ * The first review that approves the pushed commit: not the sender's, not counted before, by a writer,
+ * while no other writer's request for changes is open.
+ */
 async function approvingReview(
   sent: NamedSent,
   read: Read,
   counted: Awaited<ReturnType<typeof reviewsCounted>>,
 ): Promise<Review | null> {
   if (read.head !== sent.head) return null
-  for (const review of lastWords(read.reviews)) {
+  const words = lastWords(read.reviews)
+  for (const review of words) {
     if (review.state !== "APPROVED" || review.commit !== sent.head) continue
     if (review.login === "" || review.login === sent.sender) continue
     if (sent.seen.includes(review.id) || counted(review)) continue
-    if (await read.canWrite(review.login)) return review
+    if (await read.canWrite(review.login)) return (await changesWanted(words, read)) ? null : review
   }
   return null
 }
@@ -56,8 +67,8 @@ async function settleOutside(ctx: Ctx, task: Task, sent: NamedSent, review: Revi
 }
 
 /**
- * Reads the pushed branch's pull request once while its gate is open. An approving review settles the
- * final review; a closed request is recorded as closed. Comments are never passed on from here: the
+ * Reads the pushed branch's pull request once while its gate is open. An approving review with no open
+ * request for changes beside it settles the final review; a closed request is recorded as closed. Comments are never passed on from here: the
  * person hands them to the agent on the pull request page.
  */
 export async function recordOutsideApproval(ctx: Ctx, task: Task): Promise<void> {

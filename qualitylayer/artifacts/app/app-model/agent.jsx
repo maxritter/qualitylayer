@@ -1056,7 +1056,7 @@
   // nothing is pushed and the dialog names them again; the person creates the pull request there. The App finds the request by its branch and the button
   // names it: #318 · open, or #318 · update once the code moved; its menu opens it. A review sees commits only: with
   // files not committed yet, or the change on its base branch, the dialog says so and pushes nothing. Comments come back
-  // to the fixing agents; an approving review by a writer on the pushed commit settles the gate. After the approval the
+  // to the fixing agents; an approving review by a writer on the pushed commit settles the gate, once no writer still asks for changes. After the approval the
   // header offers Create pull request instead (App.jsx; its sheet is the Workflow model's after-approval.html).
   // ?pr=none|pushed|waiting|update|refused shows each state.
   function GetApproval({ ready }) {

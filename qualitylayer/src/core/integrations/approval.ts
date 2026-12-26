@@ -3,9 +3,10 @@
 // answers with GitHub's compare page, prefilled with a title and a short description ending in
 // QualityLayer's marker line: the person creates the pull request there. QualityLayer then finds it by
 // its branch and reads it: an approving review on the pushed commit, by someone other than the sender who
-// can write to the repository, settles the gate as that named approver. Comments stay on the pull
-// request, whose page hands them to the agent when the person says so. Everything runs with the person's
-// own git and gh login; nothing goes through a QualityLayer service.
+// can write to the repository, settles the gate as that named approver once no writer's request for
+// changes is open. Comments stay on the pull request, whose page hands them to the agent when the person
+// says so. Everything runs with the person's own git and gh login; nothing goes through a QualityLayer
+// service.
 
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { currentBranch, headSha } from "../git/repo.ts"

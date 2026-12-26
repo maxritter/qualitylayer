@@ -2,7 +2,7 @@
 // that stands in for GitHub: `create(branch)` is the person creating the pull request on GitHub's
 // compare page, `pr list --head` finds it beside a stranger's fork, `api graphql` answers the pull request query from the
 // reviews a test puts on it, `pr close` closes it, `api user` is sam-rivera, and only
-// klee can write. Every call is logged in `calls.log`.
+// klee and ana can write. Every call is logged in `calls.log`.
 
 import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
@@ -39,7 +39,7 @@ const head = () => {
 }
 if (args[0] === "api" && args[1] === "user") { console.log("sam-rivera"); process.exit(0) }
 if (args[0] === "api" && /collaborators\\/(\\w[\\w-]*)\\/permission/.test(args[1])) {
-  console.log(/collaborators\\/klee\\//.test(args[1]) ? "write" : "read"); process.exit(0)
+  console.log(/collaborators\\/(?:klee|ana)\\//.test(args[1]) ? "write" : "read"); process.exit(0)
 }
 // The pull request's state (OPEN, or CLOSED once closed) and the link the next create gives.
 const prState = () => { try { return fs.readFileSync(path.join(state, "state"), "utf8") } catch { return "OPEN" } }

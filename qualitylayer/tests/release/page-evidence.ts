@@ -81,13 +81,15 @@ export function observeJudge(
   const dir = join(root, "observed")
   mkdirSync(dir)
   const quote = (s: string) => `'${s.replaceAll("'", "'\\''")}'`
+  const witness = (marker: string) =>
+    `${quote(process.execPath)} ${quote(join(import.meta.dir, "page-judge.ts"))} ${marker} ${quote(repo)}`
   writeFileSync(
     join(dir, "qualitylayer"),
     `${[
       "#!/bin/sh",
       'if [ "$1" = verify ] && [ "$2" = judge ]; then',
       `  marker=$(/usr/bin/mktemp ${quote(join(dir, "judge.XXXXXXXX"))})`,
-      `  [ -n "$marker" ] && ${quote(process.execPath)} ${quote(join(import.meta.dir, "page-judge.ts"))} "$marker" ${quote(repo)} >/dev/null 2>&1`,
+      `  [ -n "$marker" ] && ${witness('"$marker"')} >/dev/null 2>&1`,
       "fi",
       'case "$1:$2:$3" in',
       "  artifact:new:page-*|artifact:check:page-*)",
@@ -95,12 +97,16 @@ export function observeJudge(
       `      *) /usr/bin/mktemp ${quote(dir)}/"$3.$2.XXXXXXXX" >/dev/null ;;`,
       "    esac ;;",
       "esac",
-      // A page stood only when its check passed: a refused check of a missing page proves nothing.
+      // A page stood only when its check found nothing, which the answer says and the exit code does not:
+      // the receipt beside the marker names the page then.
       'case "$1:$2:$3" in artifact:check:page-*)',
-      `  ${quote(binary)} "$@"; code=$?`,
+      `  said=$(/usr/bin/mktemp ${quote(join(dir, "said.XXXXXXXX"))})`,
+      `  ${quote(binary)} "$@" >"$said"; code=$?`,
+      '  /bin/cat "$said"',
       '  case "$code:$3" in *[!a-z0-9_:-]*) ;;',
-      `    0:*) /usr/bin/mktemp ${quote(dir)}/"$3.stood.XXXXXXXX" >/dev/null ;;`,
+      `    0:*) ${witness(`"$(/usr/bin/mktemp ${quote(dir)}/"$3.stood.XXXXXXXX")"`)} "$said" >/dev/null 2>&1 ;;`,
       "  esac",
+      '  /bin/rm -f "$said"',
       "  exit $code ;;",
       "esac",
       `exec ${quote(binary)} "$@"`,

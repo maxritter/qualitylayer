@@ -1448,6 +1448,10 @@ test("the final reference check runs a Python project's own tests", async () => 
     }
     expect((await check(2)).code).toBe(0)
     expect((await check(3)).code).not.toBe(0)
+    // Its own environment holds the packages its tests import.
+    mkdirSync(join(root, ".venv/bin"), { recursive: true })
+    writeFileSync(join(root, ".venv/bin/python"), "#!/bin/sh\nexit 0\n", { mode: 0o755 })
+    expect((await check(3)).code).toBe(0)
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

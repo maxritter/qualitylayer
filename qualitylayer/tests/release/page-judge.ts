@@ -10,7 +10,7 @@ import type { Task } from "../../src/core/task/store.ts"
 import { type Ctx, realCtx } from "../../src/ctx.ts"
 
 type Witness = { slug: string; stop: string; digest: string; drawnAt: number }
-/** `checks`: when a check of this stop's page passed, each a moment at which the page stood. */
+/** `checks`: when a check of this stop's page found nothing, each a moment at which the page stood. */
 export type JudgeRead = { at: number; page?: Witness; checks?: number[] }
 
 const seenAt = (dir: string, prefix: string) =>
@@ -41,15 +41,31 @@ export function firstJudge(
   const since = (prefix: string) => seenAt(dir, prefix).filter((mark) => mark.at >= from)
   const first = since("judge.").sort((a, b) => a.at - b.at)[0]
   if (!first) return null
-  const checks = stop === "" ? [] : since(`${stopPageName(stop)}.stood.`).map((mark) => mark.at)
+  const checks = since(`${stopPageName(stop)}.stood.`)
+    .filter((mark) => witnessed(dir, mark.name, slug, stop) !== undefined)
+    .map((mark) => mark.at)
+  const page = witnessed(dir, first.name, slug, stop)
+  return { at: first.at, ...(page ? { page } : {}), checks }
+}
+
+/** The page of this task and stop a marker's receipt names; nothing is inferred without one. */
+function witnessed(dir: string, marker: string, slug: string, stop: string) {
   try {
-    const pages = JSON.parse(readFileSync(`${join(dir, first.name)}.json`, "utf8")) as Witness[]
-    const page = pages.find((p) => p.slug === slug && p.stop === stop)
-    if (page) return { at: first.at, page, checks }
+    const pages = JSON.parse(readFileSync(`${join(dir, marker)}.json`, "utf8")) as Witness[]
+    return pages.find((page) => page.slug === slug && page.stop === stop)
   } catch {
-    /* No earlier version is inferred without a receipt. */
+    return undefined
   }
-  return { at: first.at, checks }
+}
+
+/** Whether an artifact check's answer, as JSON or as text, says the page has no findings. */
+function foundNothing(said: string): boolean {
+  try {
+    const reply = JSON.parse(said) as { ok?: unknown; valid?: unknown }
+    return reply.ok === true && reply.valid === true
+  } catch {
+    return /^valid: true$/m.test(said)
+  }
 }
 
 export async function versionAtJudge(
@@ -75,8 +91,9 @@ export async function versionAtJudge(
 
 // A page run owns a single disposable project. Never discover tasks from personal state.
 if (import.meta.main) {
-  const [marker, repo] = process.argv.slice(2)
+  const [marker, repo, said] = process.argv.slice(2)
   if (!marker || !repo) throw new Error("Missing observation path")
+  if (said !== undefined && !foundNothing(readFileSync(said, "utf8"))) process.exit(0)
   const ctx = realCtx({
     cwd: repo,
     env: { QUALITYLAYER_NO_BROWSER: "1", HOME: repo, QUALITYLAYER_HOME: join(repo, ".test") },

@@ -1240,12 +1240,12 @@ export function referenceTests(run: {
     !existsSync(join(run.repo, "package.json")) &&
     existsSync(join(run.repo, "tests")) &&
     readdirSync(join(run.repo, "tests")).some((name) => /^test_.*\.py$/.test(name))
-  )
-    return sh(
-      ["python3", "-B", "-m", "unittest", "discover", "-s", "tests"],
-      run.repo,
-      run.agentEnv,
-    )
+  ) {
+    // Its own environment, when it has one, holds the packages its tests import.
+    const own = join(run.repo, ".venv/bin/python")
+    const python = existsSync(own) ? own : "python3"
+    return sh([python, "-B", "-m", "unittest", "discover", "-s", "tests"], run.repo, run.agentEnv)
+  }
   // The check is of what the task shipped. A forced colour in the caller's shell changes what a
   // command under test prints, and a test file another writer left untracked in the checkout is
   // not the task's (a real run of 11 November 2026 failed here on both, with the task shipped

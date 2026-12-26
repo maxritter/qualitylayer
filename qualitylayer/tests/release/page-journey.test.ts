@@ -130,17 +130,39 @@ test("the first judge saw a real page even if the agent later redrew it", async 
 })
 
 test("asking for the brief starts no reviewer: the page has to stand by its first report", async () => {
-  const { root, ctx } = fixture()
+  const { root, repo, ctx } = fixture()
   const env = { PATH: process.env.PATH ?? "" }
-  const judge = observeJudge(root, "/usr/bin/true", env)
-  const call = (...args: string[]) =>
-    expect(Bun.spawnSync([join(root, "observed/qualitylayer"), ...args], { env }).exitCode).toBe(0)
+  // The program answers with exit 0 whatever it found, as the real one does.
+  const program = join(root, "program")
+  const answers = (reply: string) =>
+    writeFileSync(program, `#!/bin/sh\ncat <<'END'\n${reply}\nEND\n`, { mode: 0o755 })
+  const judge = observeJudge(root, program, env)
+  const call = (...args: string[]) => {
+    const ran = Bun.spawnSync([join(root, "observed/qualitylayer"), ...args], { env })
+    expect(ran.exitCode).toBe(0)
+    return ran.stdout.toString()
+  }
+  const stood = () => judge(0, "test", "verify")?.checks?.length
+  const pages = join(repo, "docs/plans/test/artifacts")
+  mkdirSync(pages, { recursive: true })
+  for (const page of ["page-verify.html", "page-plan.html"])
+    writeFileSync(join(pages, page), "<main>Stub</main>")
+  answers(JSON.stringify({ ok: true, valid: false, pages: [{ valid: true }], findings: [{}] }))
   call("verify", "judge")
-  call("artifact", "check", "page-verify", "--render")
-  call("artifact", "check", "page-plan", "--render")
+  // A page the check has findings on does not stand yet.
+  expect(call("artifact", "check", "page-verify", "--json")).toContain('"valid":false')
+  expect(stood()).toBe(0)
+  answers(JSON.stringify({ ok: true, valid: true, findings: [] }))
+  call("artifact", "check", "page-plan", "--json")
+  expect(stood()).toBe(0)
+  call("artifact", "check", "page-verify", "--json")
+  expect(stood()).toBe(1)
+  answers("page: page-verify.html\nvalid: true")
+  call("artifact", "check", "page-verify")
   const read = judge(0, "test", "verify")
   if (!read) throw new Error("Missing judge")
-  expect(read.checks).toHaveLength(1)
+  expect(read.checks).toHaveLength(2)
+  expect(judge(0, "another-task", "verify")?.checks).toEqual([])
   const refused = fixture()
   const other = observeJudge(refused.root, "/usr/bin/false", env)
   for (const args of [

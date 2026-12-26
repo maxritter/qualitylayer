@@ -60,7 +60,7 @@ describe("the legal pages", () => {
     const page = text(await html("/privacy"));
     const older = page.indexOf("Services for older versions");
     const now = page.indexOf(
-      "When you share a page as a link, QualityLayer uploads that page to ShipStatic (Enhanced SRL, Romania), which stores and serves it and records your IP address. ShipStatic can read it, also with a password. It is deleted when the link ends, unless you keep it there. Nothing is uploaded until you create a link.",
+      "When you share a page as a link, QualityLayer uploads that page to ShipStatic (Enhanced SRL, Romania), which stores and serves it and records your IP address. ShipStatic can read it, also with a password. ShipStatic says that providers it uses, such as Cloudflare, operate outside the EEA under Standard Contractual Clauses. It is deleted when the link ends, unless you keep it there. Nothing is uploaded until you create a link.",
     );
     expect(now).toBeGreaterThan(0);
     expect(now).toBeLessThan(older);

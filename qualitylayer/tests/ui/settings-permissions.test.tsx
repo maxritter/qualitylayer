@@ -10,9 +10,8 @@ import { mountDom, type Rtl, unmountDom } from "../helpers/dom.ts"
 import { chooseOption } from "../helpers/select.ts"
 
 const rtl: Rtl = await mountDom()
-const { ComponentTrustTab, requestedScope } = await import(
-  "../../src/ui/settings/ComponentTrust.tsx"
-)
+const { ComponentTrustTab } = await import("../../src/ui/settings/ComponentTrust.tsx")
+const { requestedScope } = await import("../../src/ui/settings/component-trust-model.ts")
 const { Settings } = await import("../../src/ui/Settings.tsx")
 const { parseRoute, routeHash } = await import("../../src/ui/hooks-route.ts")
 const { openPermissions } = await import("../../src/ui/factory/FactoryActionsMenu.tsx")

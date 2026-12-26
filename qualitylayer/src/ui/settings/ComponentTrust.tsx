@@ -4,57 +4,23 @@
 // never only one factory's. It has no sidebar row: the search and a Factory's Permissions action
 // open it, on that Factory's checkout, and its Back returns to the opener.
 
-import {
-  AppWindowIcon,
-  ArrowLeftIcon,
-  CalendarClockIcon,
-  CopyIcon,
-  FolderGit2Icon,
-  PackageIcon,
-  ShieldCheckIcon,
-  SquareTerminalIcon,
-  Trash2Icon,
-  WrenchIcon,
-} from "lucide-react"
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
-import { toast } from "sonner"
+import { ArrowLeftIcon, FolderGit2Icon, ShieldCheckIcon } from "lucide-react"
+import { useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
-import type {
-  ComponentBrowserApi,
-  ComponentCapability,
-  ComponentGrant,
-  ComponentScope,
-} from "../../factory-contracts.ts"
-import { whenWords } from "./About.tsx"
+import type { ComponentGrant } from "../../factory-contracts.ts"
+import { ComponentGrantRow } from "./ComponentGrantRow.tsx"
+import {
+  grantKey,
+  keyOf,
+  middleTruncatePath,
+  requestedScope,
+  type TrustScopeOption,
+} from "./component-trust-model.ts"
 import { forgetPermissionsReturn, permissionsReturn } from "./permissions-return.ts"
 import { Pick, SettingRow, SettingsGroup, SettingsMore } from "./Rows.tsx"
+import { type ComponentGrantsApi, useComponentGrants } from "./use-component-grants.ts"
 
-export type TrustScopeOption = ComponentScope & {
-  label: string
-  checkoutPath: string
-}
-
-const keyOf = (scope: ComponentScope) => `${scope.projectId}:${scope.checkoutId}`
-
-/**
- * The checkout a request names: its exact checkout, else the repository's first, else the first of
- * all. A checkout is named by its path or its server id, so either matches.
- */
-export function requestedScope(
-  scopes: readonly TrustScopeOption[],
-  requested: { projectId: string; checkoutId?: string } | undefined,
-): TrustScopeOption | undefined {
-  if (requested !== undefined) {
-    const own = scopes.filter((scope) => scope.projectId === requested.projectId)
-    const exact = own.find(
-      (scope) =>
-        requested.checkoutId !== undefined &&
-        (scope.checkoutId === requested.checkoutId || scope.checkoutPath === requested.checkoutId),
-    )
-    if (exact ?? own[0]) return exact ?? own[0]
-  }
-  return scopes[0]
-}
+export type { TrustScopeOption }
 
 /** Permissions' own way back to the Factory or Settings section that opened it. */
 export function PermissionsBack() {
@@ -68,51 +34,113 @@ export function PermissionsBack() {
   )
 }
 
-const KIND_META: Record<ComponentGrant["kind"], { label: string; icon: ReactNode }> = {
-  "command-set": {
-    label: "Check / review command",
-    icon: <SquareTerminalIcon className="size-[15px]" />,
-  },
-  automation: {
-    label: "Inbound automation",
-    icon: <CalendarClockIcon className="size-[15px]" />,
-  },
-  "tool-map": {
-    label: "Tool mapping",
-    icon: <WrenchIcon className="size-[15px]" />,
-  },
-  component: {
-    label: "Component",
-    icon: <PackageIcon className="size-[15px]" />,
-  },
+/** The checkout whose permissions show: a picker when there are several, its name when it is alone. */
+function CheckoutGroup({
+  scopes,
+  active,
+  onPick,
+}: {
+  scopes: readonly TrustScopeOption[]
+  active: TrustScopeOption
+  onPick: (key: string) => void
+}) {
+  return (
+    <SettingsGroup title="Checkout" testId="trust-checkout-group">
+      <SettingRow
+        icon={<FolderGit2Icon className="size-[15px]" />}
+        label="Repository checkout"
+        hint="Every factory in this checkout shares these permissions."
+        testId="trust-checkout"
+        below={
+          active.checkoutPath ? (
+            <code className="q-trust-path q-trust-where" title={active.checkoutPath}>
+              {middleTruncatePath(active.checkoutPath)}
+            </code>
+          ) : undefined
+        }
+      >
+        {scopes.length > 1 ? (
+          <Pick
+            label="Repository checkout"
+            value={keyOf(active)}
+            options={scopes.map((scope) => ({
+              id: keyOf(scope),
+              name: scope.label,
+              icon: <FolderGit2Icon className="size-3.5" />,
+              ...(scope.checkoutPath ? { hint: scope.checkoutPath } : {}),
+            }))}
+            onChange={onPick}
+          />
+        ) : (
+          <span className="q-sr-value">{active.label}</span>
+        )}
+      </SettingRow>
+    </SettingsGroup>
+  )
 }
 
-const CAPABILITY_LABEL: Record<ComponentCapability, string> = {
-  commands: "commands",
-  view: "view",
-  prompt: "prompt",
-}
-
-function originOf(grant: ComponentGrant): "local" | "import" | "builtin" {
-  if (grant.id.startsWith("ql/")) return "builtin"
-  if (grant.id.startsWith("local/") || !grant.id.includes("/")) return "local"
-  return "import"
-}
-
-function shortDigest(digest: string): string {
-  const clean = digest.replace(/^sha256:/, "")
-  if (clean.length <= 16) return digest
-  return `sha256:${clean.slice(0, 8)}…${clean.slice(-6)}`
-}
-
-/** Keeps both the leading root and the trailing checkout basename readable at tight widths. */
-function middleTruncatePath(path: string, max = 48): string {
-  if (path.length <= max) return path
-  const sep = path.lastIndexOf("/")
-  const tail = sep > 0 ? path.slice(sep) : path.slice(-20)
-  const keepTail = tail.length <= max - 12 ? tail : path.slice(-(max - 12))
-  const headLen = Math.max(8, max - keepTail.length - 1)
-  return `${path.slice(0, headLen)}…${keepTail}`
+/** The checkout's grants once read, or why there are none to show. */
+function CheckoutGrants({
+  checkoutPath,
+  grants,
+  status,
+  error,
+  revoking,
+  onRetry,
+  onRevoke,
+  onCopy,
+}: {
+  checkoutPath: string
+  grants: readonly ComponentGrant[]
+  status: "idle" | "loading" | "ready" | "error"
+  error: string | null
+  revoking: string | null
+  onRetry: () => void
+  onRevoke: (grant: ComponentGrant) => void
+  onCopy: (text: string, note: string) => unknown
+}) {
+  if (status === "loading")
+    return (
+      <p className="q-sg-foot" role="status">
+        Checking permissions for this checkout…
+      </p>
+    )
+  if (status === "error")
+    return (
+      <div className="q-trust-error" role="alert" data-testid="trust-error">
+        <span>{error ?? "Could not read permissions."}</span>
+        <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+          Try again
+        </Button>
+      </div>
+    )
+  if (grants.length === 0)
+    return (
+      <SettingRow
+        icon={<ShieldCheckIcon className="size-[15px]" />}
+        label="No custom permissions granted for this checkout"
+        hint="Built-in components need no permission. Local commands, views and automations ask before running."
+      />
+    )
+  return (
+    <>
+      {error ? (
+        <p className="q-sg-foot q-sg-problem" role="alert">
+          {error}
+        </p>
+      ) : null}
+      {grants.map((grant) => (
+        <ComponentGrantRow
+          key={grantKey(grant)}
+          grant={grant}
+          checkoutPath={checkoutPath}
+          revoking={revoking}
+          onRevoke={() => onRevoke(grant)}
+          onCopy={onCopy}
+        />
+      ))}
+    </>
+  )
 }
 
 export function ComponentTrustTab({
@@ -121,7 +149,7 @@ export function ComponentTrustTab({
   requested,
   onCopy,
 }: {
-  componentApi?: Pick<ComponentBrowserApi, "grants" | "revokeGrant">
+  componentApi?: ComponentGrantsApi
   scopes?: readonly TrustScopeOption[]
   /** The repository and checkout the page opens on; the first checkout when absent or gone. */
   requested?: { projectId: string; checkoutId?: string }
@@ -129,227 +157,48 @@ export function ComponentTrustTab({
 }) {
   const requestedKey = requested ? `${requested.projectId}:${requested.checkoutId ?? ""}` : ""
   const [chosen, setChosen] = useState<{ for: string; key: string } | null>(null)
-  const [epoch, setEpoch] = useState<number>(0)
-  const [grants, setGrants] = useState<readonly ComponentGrant[]>([])
-  const [status, setStatus] = useState<"idle" | "loading" | "ready" | "error">("idle")
-  const [error, setError] = useState<string | null>(null)
-  const [revoking, setRevoking] = useState<string | null>(null)
-  const reqRef = useRef(0)
-
   // A choice in the selector holds until another request (a Factory's action) names a checkout.
   const picked =
     chosen !== null && chosen.for === requestedKey
       ? scopes.find((scope) => keyOf(scope) === chosen.key)
       : undefined
   const activeScope = picked ?? requestedScope(scopes, requested) ?? null
-  const activeKey = activeScope ? keyOf(activeScope) : ""
-  // Reads key on the checkout itself, so a parent's new array of the same scopes reads nothing.
-  const projectId = activeScope?.projectId ?? ""
-  const checkoutId = activeScope?.checkoutId ?? ""
-  const scopeRef = useRef(activeKey)
-  scopeRef.current = activeKey
-
-  const load = useCallback(async () => {
-    const token = ++reqRef.current
-    if (!componentApi || projectId === "") {
-      setStatus("idle")
-      setGrants([])
-      setError(null)
-      return
-    }
-    setStatus("loading")
-    setGrants([])
-    setError(null)
-    try {
-      const res = await componentApi.grants({ projectId, checkoutId })
-      if (reqRef.current !== token) return
-      setEpoch(res.epoch)
-      setGrants(res.grants)
-      setStatus("ready")
-    } catch (cause) {
-      if (reqRef.current !== token) return
-      setStatus("error")
-      setError(cause instanceof Error ? cause.message : "Could not read permissions.")
-    }
-  }, [componentApi, projectId, checkoutId])
-
-  useEffect(() => {
-    void load()
-    return () => {
-      reqRef.current += 1
-    }
-  }, [load])
-
-  const revoke = async (grant: ComponentGrant) => {
-    if (!componentApi || !activeScope || revoking !== null) return
-    const key = `${grant.kind}:${grant.id}:${grant.digest}`
-    const scopeKey = activeKey
-    const token = reqRef.current
-    setRevoking(key)
-    setError(null)
-    try {
-      const res = await componentApi.revokeGrant(
-        { projectId: activeScope.projectId, checkoutId: activeScope.checkoutId },
-        {
-          kind: grant.kind,
-          id: grant.id,
-          digest: grant.digest,
-          expectedEpoch: epoch,
-        },
-      )
-      toast.success(`Revoked permission for ${grant.id}`)
-      // Another checkout was chosen meanwhile: its own reading stands, this answer is not its.
-      if (reqRef.current !== token || scopeRef.current !== scopeKey) return
-      setEpoch(res.epoch)
-      setGrants((current) =>
-        current.filter(
-          (item) =>
-            !(item.kind === grant.kind && item.id === grant.id && item.digest === grant.digest),
-        ),
-      )
-    } catch (cause) {
-      const message =
-        cause instanceof Error ? cause.message : "Could not revoke permission. Try again."
-      toast.error(message)
-      if (reqRef.current === token) setError(message)
-    } finally {
-      setRevoking(null)
-    }
-  }
+  const { epoch, grants, status, error, revoking, load, revoke } = useComponentGrants(
+    componentApi,
+    activeScope?.projectId ?? "",
+    activeScope?.checkoutId ?? "",
+  )
 
   const headerEnd = status === "ready" && grants.length > 0 ? `${grants.length} granted` : undefined
 
   return (
     <div className="q-sgs" data-testid="component-trust-settings">
-      {scopes.length > 0 ? (
-        <SettingsGroup title="Checkout" testId="trust-checkout-group">
-          <SettingRow
-            icon={<FolderGit2Icon className="size-[15px]" />}
-            label="Repository checkout"
-            hint="Every factory in this checkout shares these permissions."
-            testId="trust-checkout"
-            below={
-              activeScope?.checkoutPath ? (
-                <code className="q-trust-path q-trust-where" title={activeScope.checkoutPath}>
-                  {middleTruncatePath(activeScope.checkoutPath)}
-                </code>
-              ) : undefined
-            }
-          >
-            {scopes.length > 1 ? (
-              <Pick
-                label="Repository checkout"
-                value={activeKey}
-                options={scopes.map((scope) => ({
-                  id: keyOf(scope),
-                  name: scope.label,
-                  icon: <FolderGit2Icon className="size-3.5" />,
-                  ...(scope.checkoutPath ? { hint: scope.checkoutPath } : {}),
-                }))}
-                onChange={(next) => setChosen({ for: requestedKey, key: next })}
-              />
-            ) : (
-              <span className="q-sr-value">{activeScope?.label}</span>
-            )}
-          </SettingRow>
-        </SettingsGroup>
+      {activeScope ? (
+        <CheckoutGroup
+          scopes={scopes}
+          active={activeScope}
+          onPick={(key) => setChosen({ for: requestedKey, key })}
+        />
       ) : null}
 
       <SettingsGroup title="Granted permissions" end={headerEnd} testId="trust-grants-group">
-        {!componentApi || !activeScope ? (
+        {componentApi && activeScope ? (
+          <CheckoutGrants
+            checkoutPath={activeScope.checkoutPath}
+            grants={grants}
+            status={status}
+            error={error}
+            revoking={revoking}
+            onRetry={() => void load()}
+            onRevoke={(grant) => void revoke(grant)}
+            onCopy={onCopy}
+          />
+        ) : (
           <SettingRow
             icon={<ShieldCheckIcon className="size-[15px]" />}
             label="No checkout selected"
             hint="Open a repository to manage what local components and commands can run."
           />
-        ) : status === "loading" ? (
-          <p className="q-sg-foot" role="status">
-            Checking permissions for this checkout…
-          </p>
-        ) : status === "error" ? (
-          <div className="q-trust-error" role="alert" data-testid="trust-error">
-            <span>{error ?? "Could not read permissions."}</span>
-            <Button type="button" variant="outline" size="sm" onClick={() => void load()}>
-              Try again
-            </Button>
-          </div>
-        ) : grants.length === 0 ? (
-          <SettingRow
-            icon={<ShieldCheckIcon className="size-[15px]" />}
-            label="No custom permissions granted for this checkout"
-            hint="Built-in components need no permission. Local commands, views and automations ask before running."
-          />
-        ) : (
-          <>
-            {error ? (
-              <p className="q-sg-foot q-sg-problem" role="alert">
-                {error}
-              </p>
-            ) : null}
-            {grants.map((grant) => {
-              const key = `${grant.kind}:${grant.id}:${grant.digest}`
-              const meta = KIND_META[grant.kind]
-              const origin = originOf(grant)
-              const hasView = grant.capabilities?.includes("view")
-              return (
-                <SettingRow
-                  key={key}
-                  testId={`trust-grant-${grant.id}`}
-                  icon={
-                    hasView && grant.kind === "component" ? (
-                      <AppWindowIcon className="size-[15px]" />
-                    ) : (
-                      meta.icon
-                    )
-                  }
-                  label={
-                    <span className="q-trust-title">
-                      <code>{grant.id}</code>
-                      <span className="q-trust-origin" data-origin={origin}>
-                        {origin}
-                      </span>
-                    </span>
-                  }
-                  hint={
-                    <span className="q-trust-meta">
-                      <span>{grant.summary || meta.label}</span>
-                      <span className="q-trust-facts">
-                        <code className="q-trust-path" title={activeScope.checkoutPath}>
-                          {middleTruncatePath(activeScope.checkoutPath, 38)}
-                        </code>
-                        <button
-                          type="button"
-                          className="q-trust-sha"
-                          title={`Copy digest ${grant.digest}`}
-                          onClick={() => void onCopy(grant.digest, "Copied SHA-256 digest")}
-                        >
-                          <code>{shortDigest(grant.digest)}</code>
-                          <CopyIcon className="size-3" aria-hidden="true" />
-                        </button>
-                        {grant.capabilities?.map((cap) => (
-                          <span key={cap} className="q-trust-cap">
-                            {CAPABILITY_LABEL[cap]}
-                          </span>
-                        ))}
-                        <span>{whenWords(grant.grantedAt)}</span>
-                      </span>
-                    </span>
-                  }
-                >
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={revoking !== null}
-                    onClick={() => void revoke(grant)}
-                  >
-                    <Trash2Icon className="size-3.5" aria-hidden="true" />
-                    {revoking === key ? "Revoking…" : "Revoke"}
-                  </Button>
-                </SettingRow>
-              )
-            })}
-          </>
         )}
         <SettingsMore summary="How permissions work">
           <p className="q-sg-foot">

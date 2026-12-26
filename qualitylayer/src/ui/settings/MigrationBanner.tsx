@@ -11,7 +11,12 @@ import {
 } from "../../factory-contracts.ts"
 import { routeHash } from "../hooks.ts"
 
-const STANDARD_ROUTE = routeHash({ view: "factories", factoryId: STANDARD_FACTORY_ID })
+const standardRoute = (projectId: string | undefined) =>
+  routeHash({
+    view: "factories",
+    factoryId: STANDARD_FACTORY_ID,
+    ...(projectId ? { project: projectId } : {}),
+  })
 
 type MigrationApi = Pick<
   FactoryBrowserApi,
@@ -90,23 +95,12 @@ function MigrationMovedNotice({
   )
 }
 
-export function MigrationBanner({
-  factoryApi,
-  initialStatus,
-  projectId,
-  onReview,
-}: {
-  factoryApi?: MigrationApi
-  /** Optional status override for controlled rendering/tests. */
-  initialStatus?: MigrationStatusView | null
-  /** Active project context forwarded when opening Factories › Standard. */
-  projectId?: string
-  /** Optional handler overriding the default jump to Factories › Standard. */
-  onReview?: () => void
-}) {
+/** The migration as the server reports it, unless the caller gives the status itself. */
+function useMigrationStatus(
+  factoryApi: MigrationApi | undefined,
+  initialStatus: MigrationStatusView | null | undefined,
+) {
   const [status, setStatus] = useState<MigrationStatusView | null>(initialStatus ?? null)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     if (initialStatus !== undefined) {
@@ -128,17 +122,13 @@ export function MigrationBanner({
     }
   }, [factoryApi, initialStatus])
 
-  if (!shouldShowBanner(status)) return null
+  return [status, setStatus] as const
+}
 
-  const openStandard = () => {
-    if (onReview) {
-      onReview()
-      return
-    }
-    window.location.hash = projectId
-      ? routeHash({ view: "factories", factoryId: STANDARD_FACTORY_ID, project: projectId })
-      : STANDARD_ROUTE
-  }
+/** One banner action at a time, with the reason it failed. */
+function useBannerAction() {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   const runAction = async (task: () => Promise<void>, fallbackMessage: string): Promise<void> => {
     if (busy) return
@@ -151,6 +141,36 @@ export function MigrationBanner({
     } finally {
       setBusy(false)
     }
+  }
+
+  return { busy, error, runAction }
+}
+
+export function MigrationBanner({
+  factoryApi,
+  initialStatus,
+  projectId,
+  onReview,
+}: {
+  factoryApi?: MigrationApi
+  /** Optional status override for controlled rendering/tests. */
+  initialStatus?: MigrationStatusView | null
+  /** Active project context forwarded when opening Factories › Standard. */
+  projectId?: string
+  /** Optional handler overriding the default jump to Factories › Standard. */
+  onReview?: () => void
+}) {
+  const [status, setStatus] = useMigrationStatus(factoryApi, initialStatus)
+  const { busy, error, runAction } = useBannerAction()
+
+  if (!shouldShowBanner(status)) return null
+
+  const openStandard = () => {
+    if (onReview) {
+      onReview()
+      return
+    }
+    window.location.hash = standardRoute(projectId)
   }
 
   const dismiss = () =>

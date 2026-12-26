@@ -38,6 +38,11 @@ export type { SaveSetting }
 
 type Lists = Record<string, readonly FactoryDiscoveryEntry[] | "failed">
 
+/** A repository's own task factories; null until its list is read, or when it could not be. */
+function ownTaskFactories(list: Lists[string] | undefined) {
+  return list === undefined || list === "failed" ? null : repoTaskFactories(list)
+}
+
 /** The registered repositories and the built-ins; a repository's own list is read when needed. */
 function useFactoryCatalog(
   api: Api | undefined,
@@ -100,14 +105,8 @@ function useFactoryCatalog(
     builtinList,
     ...Object.values(lists).filter((list) => list !== "failed"),
   ])
-  const optionsFor = (projectId: string, saved: string | undefined) => {
-    const list = lists[projectId]
-    return repoOptions(
-      builtins,
-      list === undefined || list === "failed" ? null : repoTaskFactories(list),
-      saved,
-    )
-  }
+  const optionsFor = (projectId: string, saved: string | undefined) =>
+    repoOptions(builtins, ownTaskFactories(lists[projectId]), saved)
   return { projects, builtins, optionsFor, read, problem, reload: load }
 }
 

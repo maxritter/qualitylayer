@@ -15,7 +15,8 @@ import { summary } from "../helpers/uiFixtures.ts"
 
 const rtl: Rtl = await mountDom()
 const { InteractionTab } = await import("../../src/ui/settings/Interaction.tsx")
-const { findWatcher, WebhooksTab } = await import("../../src/ui/settings/Webhooks.tsx")
+const { WebhooksTab } = await import("../../src/ui/settings/Webhooks.tsx")
+const { findWatcher } = await import("../../src/ui/settings/InboundAutomationsNote.tsx")
 const { startingScope, scopeSummary } = await import("../../src/ui/settings/AutomationForm.tsx")
 const { CLASSIC_FACTORY, factoryOptions, matchesFactory, taskFactoryKey } = await import(
   "../../src/ui/sidebar/factory-filter.ts"

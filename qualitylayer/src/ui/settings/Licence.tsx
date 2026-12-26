@@ -175,24 +175,11 @@ function KeyHint({
   )
 }
 
-/**
- * The key this computer holds, masked, with Change… (Enter key… when it holds none, as on a trial):
- * a field takes the key the way setup does (`qualitylayer licence activate`) and says the
- * refusal's own words when it is not accepted.
- */
-function KeyRow({
-  masked,
-  onKey,
-}: {
-  /** Null when this computer holds no key yet (a trial, or no licence). */
-  masked: string | null
-  /** Takes the key like `qualitylayer licence activate`; rejects with the refusal's own words. */
-  onKey: ((key: string) => Promise<void>) | undefined
-}) {
+/** Entering another key: the field open or shut, the key being tried, and the refusal's own words. */
+function useKeyChange(onKey: ((key: string) => Promise<void>) | undefined) {
   const [changing, setChanging] = useState(false)
   const [working, setWorking] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const errorId = useId()
   // The button and the field take each other's place: the keyboard's place moves with them.
   const opener = useRef<HTMLButtonElement>(null)
   const wasChanging = useRef(false)
@@ -216,6 +203,25 @@ function KeyRow({
     }
     setWorking(false)
   }
+  return { changing, setChanging, working, error, opener, close, activate }
+}
+
+/**
+ * The key this computer holds, masked, with Change… (Enter key… when it holds none, as on a trial):
+ * a field takes the key the way setup does (`qualitylayer licence activate`) and says the
+ * refusal's own words when it is not accepted.
+ */
+function KeyRow({
+  masked,
+  onKey,
+}: {
+  /** Null when this computer holds no key yet (a trial, or no licence). */
+  masked: string | null
+  /** Takes the key like `qualitylayer licence activate`; rejects with the refusal's own words. */
+  onKey: ((key: string) => Promise<void>) | undefined
+}) {
+  const { changing, setChanging, working, error, opener, close, activate } = useKeyChange(onKey)
+  const errorId = useId()
   const none = masked === null
   let control: ReactNode
   if (onKey === undefined) control = undefined

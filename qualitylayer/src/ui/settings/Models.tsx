@@ -189,6 +189,103 @@ function MachineRoleRow({
   )
 }
 
+/** The agent a new standalone artifact starts with. */
+function ArtifactAgentGroup({
+  config,
+  here,
+  disabled,
+  problem,
+  onPick,
+}: {
+  config: Config
+  here: readonly NativeAgent[]
+  disabled: boolean
+  problem: string | undefined
+  onPick: (artifactAgent: string) => void
+}) {
+  return (
+    <SettingsGroup title="New standalone artifacts" testId="models-artifact">
+      <SettingRow
+        icon={<ShapesIcon className="size-[15px]" />}
+        label="Agent"
+        hint="Uses this agent’s planning model and effort."
+      >
+        <Pick
+          label="Agent for new standalone artifacts"
+          disabled={disabled}
+          value={config.artifactAgent ?? "planner"}
+          options={[
+            { id: "planner", name: "Follow Planner" },
+            ...AGENT_DISPLAY_ORDER.filter(
+              (a) => here.includes(a) || a === config.artifactAgent,
+            ).map((id) => ({
+              id,
+              name: AGENT_NAMES[id],
+              icon: <AgentMark agent={id} size={14} />,
+            })),
+          ]}
+          onChange={onPick}
+        />
+      </SettingRow>
+      {problem !== undefined ? <p role="alert">{problem}</p> : null}
+    </SettingsGroup>
+  )
+}
+
+/** Pairings a migration kept that no role here covers, each with where it is saved. */
+function MigratedExceptions({
+  exceptions,
+}: {
+  exceptions: ReturnType<typeof customPairingExceptions>
+}) {
+  return (
+    <SettingsGroup
+      title="Custom migrated exceptions"
+      testId="models-custom-exceptions"
+      end={`${exceptions.length} preserved`}
+    >
+      {exceptions.map((item) => (
+        <SettingRow
+          key={item.id}
+          icon={<UserCheckIcon className="size-[15px]" />}
+          label={item.label}
+          hint={item.detail}
+        >
+          {item.command ? (
+            <code className="q-sr-value q-mdl-command" title="Saved in QualityLayer’s config.json">
+              {item.where}
+            </code>
+          ) : (
+            <span className="q-sr-value">{item.where}</span>
+          )}
+        </SettingRow>
+      ))}
+    </SettingsGroup>
+  )
+}
+
+/** Where reviews and second opinions are decided: Standard, opened on the current project. */
+function StandardDecidesNote({ projectId }: { projectId: string | undefined }) {
+  return (
+    <div className="q-moved" data-testid="models-pairings-note">
+      <UserCheckIcon className="size-[15px] shrink-0" aria-hidden="true" />
+      <span className="q-moved-text">Standard decides when reviews and second opinions run.</span>
+      <span className="q-moved-actions">
+        <a
+          className="q-btn"
+          href={routeHash({
+            view: "factories",
+            factoryId: STANDARD_FACTORY_ID,
+            ...(projectId ? { project: projectId } : {}),
+          })}
+        >
+          Open ql/standard
+        </a>
+      </span>
+    </div>
+  )
+}
+
 export function ModelsTab({
   config,
   api,
@@ -319,75 +416,16 @@ export function ModelsTab({
         />
       </SettingsGroup>
 
-      <SettingsGroup title="New standalone artifacts" testId="models-artifact">
-        <SettingRow
-          icon={<ShapesIcon className="size-[15px]" />}
-          label="Agent"
-          hint="Uses this agent’s planning model and effort."
-        >
-          <Pick
-            label="Agent for new standalone artifacts"
-            disabled={disabled}
-            value={config.artifactAgent ?? "planner"}
-            options={[
-              { id: "planner", name: "Follow Planner" },
-              ...AGENT_DISPLAY_ORDER.filter(
-                (a) => here.includes(a) || a === config.artifactAgent,
-              ).map((id) => ({
-                id,
-                name: AGENT_NAMES[id],
-                icon: <AgentMark agent={id} size={14} />,
-              })),
-            ]}
-            onChange={(artifactAgent) => void save("artifact", { artifactAgent })}
-          />
-        </SettingRow>
-        {problem?.role === "artifact" ? <p role="alert">{problem.why}</p> : null}
-      </SettingsGroup>
-      {exceptions.length > 0 ? (
-        <SettingsGroup
-          title="Custom migrated exceptions"
-          testId="models-custom-exceptions"
-          end={`${exceptions.length} preserved`}
-        >
-          {exceptions.map((item) => (
-            <SettingRow
-              key={item.id}
-              icon={<UserCheckIcon className="size-[15px]" />}
-              label={item.label}
-              hint={item.detail}
-            >
-              {item.command ? (
-                <code
-                  className="q-sr-value q-mdl-command"
-                  title="Saved in QualityLayer’s config.json"
-                >
-                  {item.where}
-                </code>
-              ) : (
-                <span className="q-sr-value">{item.where}</span>
-              )}
-            </SettingRow>
-          ))}
-        </SettingsGroup>
-      ) : null}
+      <ArtifactAgentGroup
+        config={config}
+        here={here}
+        disabled={disabled}
+        problem={problem?.role === "artifact" ? problem.why : undefined}
+        onPick={(artifactAgent) => void save("artifact", { artifactAgent })}
+      />
+      {exceptions.length > 0 ? <MigratedExceptions exceptions={exceptions} /> : null}
 
-      <div className="q-moved" data-testid="models-pairings-note">
-        <UserCheckIcon className="size-[15px] shrink-0" aria-hidden="true" />
-        <span className="q-moved-text">Standard decides when reviews and second opinions run.</span>
-        <span className="q-moved-actions">
-          <a
-            className="q-btn"
-            href={routeHash({
-              view: "factories",
-              factoryId: STANDARD_FACTORY_ID,
-              ...(projectId ? { project: projectId } : {}),
-            })}
-          >
-            Open ql/standard
-          </a>
-        </span>
-      </div>
+      <StandardDecidesNote projectId={projectId} />
 
       <ModelList key={agent} agent={agent} uses={uses} disabled={disabled} onRemoved={removed} />
     </div>

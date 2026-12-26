@@ -2,164 +2,27 @@
 // JSON to a URL (retried) or runs a command (JSON on stdin). Inbound schedules and event triggers
 // live in each factory's Automations tab.
 
-import {
-  CalendarClockIcon,
-  PencilIcon,
-  PlusIcon,
-  SendIcon,
-  TriangleAlertIcon,
-  WebhookIcon,
-} from "lucide-react"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { PlusIcon, WebhookIcon } from "lucide-react"
+import { useState } from "react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
-import { Switch } from "@/components/ui/switch"
 import type { FactoryBrowserApi } from "../../factory-contracts.ts"
-import type { Api, AutomationsApi, AutomationsReply, AutomationView, DeliveryView } from "../api.ts"
+import type { Api, AutomationsApi, AutomationView } from "../api.ts"
 import { factoryApi as httpFactoryApi } from "../api-factories.ts"
-import { routeHash, subscribeEventCount } from "../hooks.ts"
 import { PREF, stored } from "../prefs.ts"
 import { AutomationForm } from "./AutomationForm.tsx"
 import {
   AutomationDeliveries,
-  AutomationIconAction,
   AutomationsCliGroup,
   automationFailure,
-  automationKindIcon,
 } from "./AutomationFormParts.tsx"
 import { SettingRow, SettingsGroup } from "./Rows.tsx"
 import "./automations.css"
-import { agoText } from "./usage-model.ts"
+import { InboundAutomationsNote } from "./InboundAutomationsNote.tsx"
+import { useWebhooks } from "./use-webhooks.ts"
+import { WebhookRow } from "./WebhookRow.tsx"
 
 const ICON = "size-[15px]"
-const SMALL = "size-3.5"
-
-type Reading =
-  | { status: "loading" }
-  | { status: "failed" }
-  | { status: "ready"; reply: AutomationsReply; deliveries: DeliveryView[] }
-
-function subscribeWebhooksRefresh(load: () => Promise<void>): () => void {
-  let running = false
-  const again = () => {
-    if (running || document.visibilityState === "hidden") return
-    running = true
-    void load().finally(() => {
-      running = false
-    })
-  }
-  document.addEventListener("visibilitychange", again)
-  window.addEventListener("focus", again)
-  const unsubscribe = subscribeEventCount("automations", again)
-  return () => {
-    document.removeEventListener("visibilitychange", again)
-    window.removeEventListener("focus", again)
-    unsubscribe()
-  }
-}
-
-/** The outbound webhooks and recent deliveries as the server has them, plus a reload callback. */
-function useWebhooks(api: AutomationsApi | undefined) {
-  const [reading, setReading] = useState<Reading>({ status: "loading" })
-  const live = useRef(true)
-  useEffect(() => {
-    live.current = true
-    return () => {
-      live.current = false
-    }
-  }, [])
-  const load = useCallback(async () => {
-    if (api === undefined) {
-      setReading({ status: "failed" })
-      return
-    }
-    try {
-      const [reply, deliveries] = await Promise.all([api.list(), api.deliveries()])
-      if (live.current) setReading({ status: "ready", reply, deliveries })
-    } catch {
-      if (live.current) setReading((was) => (was.status === "ready" ? was : { status: "failed" }))
-    }
-  }, [api])
-  useEffect(() => {
-    void load()
-  }, [load])
-  useEffect(() => subscribeWebhooksRefresh(load), [load])
-  return { reading, load }
-}
-
-function eventsText(webhook: AutomationView, all: number): string {
-  const { events } = webhook
-  if (events === "all" || events.length >= all) return "All events"
-  return `${events.length} ${events.length === 1 ? "event" : "events"}`
-}
-
-function projectsText(webhook: AutomationView, reply: AutomationsReply): string | null {
-  if (webhook.projects === "all") return null
-  return webhook.projects
-    .map((id) => reply.projects.find((project) => project.id === id)?.name ?? id)
-    .join(", ")
-}
-
-function lastText(webhook: AutomationView, now: number): string {
-  if (!webhook.on) return "Off"
-  if (webhook.last === null) return "Not sent yet"
-  const ago = agoText(webhook.last.at, now) ?? "just now"
-  return `${webhook.kind === "url" ? "Sent" : "Ran"} ${ago}`
-}
-
-function WebhookRow({
-  webhook,
-  reply,
-  onTest,
-  onEdit,
-  onSwitch,
-}: {
-  webhook: AutomationView
-  reply: AutomationsReply
-  onTest: () => void
-  onEdit: () => void
-  onSwitch: (on: boolean) => void
-}) {
-  const now = Date.now()
-  const limit = projectsText(webhook, reply)
-  return (
-    <div className={webhook.on ? "au-row" : "au-row off"}>
-      <SettingRow
-        testId={`webhook-${webhook.id}`}
-        icon={automationKindIcon(webhook.kind)}
-        label={
-          <span className="au-target" title={webhook.target}>
-            {webhook.target}
-          </span>
-        }
-        hint={
-          webhook.failing !== null && webhook.on ? (
-            <span className="au-fail" role="status">
-              <TriangleAlertIcon className={SMALL} aria-hidden="true" />
-              {webhook.failing}
-            </span>
-          ) : (
-            `${eventsText(webhook, reply.events.length)}${limit === null ? "" : ` · ${limit}`} · ${lastText(webhook, now)}`
-          )
-        }
-      >
-        <span className="au-acts">
-          <AutomationIconAction label="Send a test event" onClick={onTest}>
-            <SendIcon className={SMALL} aria-hidden="true" />
-          </AutomationIconAction>
-          <AutomationIconAction label="Edit" onClick={onEdit}>
-            <PencilIcon className={SMALL} aria-hidden="true" />
-          </AutomationIconAction>
-          <Switch
-            checked={webhook.on}
-            aria-label={`Send to ${webhook.target}`}
-            onCheckedChange={onSwitch}
-          />
-        </span>
-      </SettingRow>
-    </div>
-  )
-}
 
 async function toggleWebhook(
   automations: AutomationsApi,
@@ -188,105 +51,6 @@ async function runWebhookTest(
     toast.error(automationFailure(cause, "The test could not be sent. Try again."))
   }
   await load()
-}
-
-export type WatcherLink = { href: string; label: "Open watcher" | "Set up a watcher" }
-
-/**
- * Where the inbound note leads: the Automations tab of the first automation factory found, the
- * current project's first; with none, the Factories directory of that project to set one up. It
- * never stands in another blueprint for a watcher.
- */
-export async function findWatcher(
-  factories: Pick<FactoryBrowserApi, "list">,
-  projectIds: readonly string[],
-): Promise<WatcherLink> {
-  for (const project of projectIds) {
-    try {
-      const { factories: found } = await factories.list(project)
-      const watcher = found.find(
-        (entry) => entry.kind === "automation" && entry.valid !== false && !entry.builtIn,
-      )
-      if (watcher !== undefined)
-        return {
-          href: routeHash({
-            view: "factories",
-            factoryId: watcher.id,
-            project,
-            tab: "automations",
-          }),
-          label: "Open watcher",
-        }
-    } catch {
-      // A project that cannot be read is skipped; the next one may hold the watcher.
-    }
-  }
-  const first = projectIds[0]
-  return {
-    href: routeHash(
-      first === undefined ? { view: "factories" } : { view: "factories", scope: first },
-    ),
-    label: "Set up a watcher",
-  }
-}
-
-/** The projects to look in, the current one first. */
-function useProjectIds(api: Api | undefined, current: string): string[] | null {
-  const [ids, setIds] = useState<string[] | null>(null)
-  useEffect(() => {
-    let live = true
-    Promise.resolve()
-      .then(() => api?.projects() ?? [])
-      .then(
-        (projects) => {
-          const all = projects.map((project) => project.id)
-          if (live)
-            setIds(all.includes(current) ? [current, ...all.filter((id) => id !== current)] : all)
-        },
-        () => live && setIds([]),
-      )
-    return () => {
-      live = false
-    }
-  }, [api, current])
-  return ids
-}
-
-function InboundAutomationsNote({
-  api,
-  factories,
-  current,
-}: {
-  api: Api | undefined
-  factories: Pick<FactoryBrowserApi, "list">
-  current: string
-}) {
-  const ids = useProjectIds(api, current)
-  const [link, setLink] = useState<WatcherLink | null>(null)
-  useEffect(() => {
-    if (ids === null) return
-    let live = true
-    void findWatcher(factories, ids).then((found) => live && setLink(found))
-    return () => {
-      live = false
-    }
-  }, [factories, ids])
-  return (
-    <div className="q-moved" data-testid="webhooks-inbound-note">
-      <CalendarClockIcon className="size-[15px] shrink-0" aria-hidden="true" />
-      <span className="q-moved-text">
-        Outbound events only. Inbound schedules and triggers live in{" "}
-        <code>Factories › Automations</code>.
-      </span>
-      {link !== null ? (
-        <span className="q-moved-actions">
-          <a className="q-btn" href={link.href} data-testid="webhooks-watcher-link">
-            {link.label}
-          </a>
-        </span>
-      ) : null}
-    </div>
-  )
 }
 
 export function WebhooksTab({

@@ -5,6 +5,7 @@
 // change it is theirs and only says so; in a finished review nobody is on it, and it is open.
 
 import { useState } from "react"
+import { focusOpened } from "@/components/ui/first-focus"
 import type { LineFinding } from "../../core/review/findings.ts"
 import { initialsOf } from "../model.ts"
 import { needsYou } from "./workspace-model.ts"
@@ -41,8 +42,7 @@ function DismissReasonForm({
       <input
         id={`why-${id}`}
         className="rw-why"
-        // biome-ignore lint/a11y/noAutofocus: the box opens because the person asked for it
-        autoFocus
+        ref={focusOpened}
         value={why}
         placeholder="Why it is not a problem; the next reviewers learn it"
         onChange={(e) => onChange(e.target.value)}

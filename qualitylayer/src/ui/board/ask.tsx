@@ -1,5 +1,6 @@
 import { MessageSquareText, Send, X } from "lucide-react"
 import { useRef, useState } from "react"
+import { focusOpened } from "@/components/ui/first-focus"
 import { AGENT_NAMES, isNativeAgent } from "../../core/agents/ids.ts"
 import { chatRequest } from "../../core/board/ask.ts"
 import { routeHash } from "../hooks-route.ts"
@@ -167,8 +168,7 @@ export function AgentRequest({
         Chat uses agent time.
       </p>
       <textarea
-        // biome-ignore lint/a11y/noAutofocus: the dialog opens to type the request.
-        autoFocus
+        ref={focusOpened}
         aria-label="Request"
         rows={4}
         value={text}

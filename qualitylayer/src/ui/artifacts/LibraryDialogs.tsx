@@ -114,7 +114,6 @@ export function DetailsDialog({
               value={title}
               maxLength={120}
               autoComplete="off"
-              autoFocus
               aria-describedby={ids.problem}
               aria-invalid={problem !== null || title.trim() === ""}
               onChange={(e) => setTitle(e.target.value)}

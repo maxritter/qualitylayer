@@ -10,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { focusOpened } from "@/components/ui/first-focus"
 import { type LastingArtifact, lastingDoc } from "../../core/artifact/format.ts"
 import type { Api } from "../api.ts"
 import type { Route } from "../hooks.ts"
@@ -240,7 +241,7 @@ export function CopyDialog({
                   value={title}
                   maxLength={120}
                   autoComplete="off"
-                  autoFocus
+                  ref={focusOpened}
                   title={`${targetLabel} › .qualitylayer/artifacts/${slug || "<name>"}/`}
                   aria-describedby={ids.problem}
                   aria-invalid={problem !== null}

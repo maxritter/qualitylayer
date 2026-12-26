@@ -3,6 +3,7 @@
 // Save appearance saves the look and closes; Keep defaults, Esc or a press outside leaves the look.
 
 import { useEffect, useId, useRef, useState } from "react"
+import { focusOpened } from "@/components/ui/first-focus"
 import type { ProjectColor } from "../../core/project-look.ts"
 import type { Project } from "../api.ts"
 import { offersHostActions } from "../machines/framed.ts"
@@ -98,8 +99,7 @@ function AddProjectNameForm({
           value={name}
           maxLength={40}
           spellCheck={false}
-          // biome-ignore lint/a11y/noAutofocus: the second step starts at its one text field
-          autoFocus
+          ref={focusOpened}
           onChange={(event) => setName(event.target.value)}
         />
       </label>

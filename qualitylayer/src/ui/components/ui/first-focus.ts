@@ -15,7 +15,7 @@ export function enabledTabStop(el: HTMLElement): boolean {
 
 /**
  * Focus the first control that does not leave the surface. A field that took the focus when it
- * mounted (autoFocus) keeps it, its text selected. With nothing else to focus yet (content still
+ * mounted ({@link focusOpened}) keeps it, its text selected. With nothing else to focus yet (content still
  * loading), the surface itself takes the focus so a Tab reaches the first control. Returns what
  * Base UI's `initialFocus` expects: false once the focus is placed, true for its own default
  * (a touch open keeps the keyboard closed).
@@ -38,4 +38,12 @@ export function focusFirstControl(popup: HTMLElement | null, openType: string): 
   if (!popup.hasAttribute("tabindex")) popup.tabIndex = -1
   popup.focus({ preventScroll: true })
   return false
+}
+
+/**
+ * The `ref` of the field a person just asked for (Deny… asks why, Add note opens a box): it takes the
+ * focus as it appears, so they type at once. A dialog places its own first focus.
+ */
+export function focusOpened(field: HTMLElement | null): void {
+  field?.focus()
 }

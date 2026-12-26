@@ -210,8 +210,6 @@ function NewArtifactTextFields({
           maxLength={120}
           autoComplete="off"
           spellCheck={false}
-          // biome-ignore lint/a11y/noAutofocus: dialog opens on its primary name field
-          autoFocus
           aria-describedby={ids.problem}
           aria-invalid={hasProblem}
           onChange={(e) => onTitle(e.target.value)}

@@ -17,7 +17,12 @@ import type { Task } from "../../core/task/store.ts"
 import { trimEdgeCharacters } from "../../core/text-boundaries.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { packFolderPage } from "../../server/artifact-pack.ts"
-import { renderArtifacts, type ShotDiagnostics, type ShotSpec } from "../../server/render.ts"
+import {
+  type RenderBudget,
+  renderArtifacts,
+  type ShotDiagnostics,
+  type ShotSpec,
+} from "../../server/render.ts"
 import { designHtml, isDesign } from "./artifact-design.ts"
 import type { ArtifactFlags, Where } from "./artifact-shared.ts"
 import { shownPage } from "./artifact-stop-page.ts"
@@ -33,12 +38,15 @@ export function matrixViews(width: number, html = ""): View[] {
   ])
 }
 
-/** Draw a page in each view with one browser; every picture comes with what the page reported. */
+/**
+ * Draw a page in each view with one browser; every picture comes with what the page reported. With a
+ * budget, a page or a browser that does not answer in time throws.
+ */
 export async function drawViews(
   chrome: string,
   html: string,
   views: View[],
-  extra: Partial<ShotSpec>,
+  { budget, ...extra }: Partial<ShotSpec> & { budget?: RenderBudget },
   onRendered?: (html: string) => void,
 ): Promise<(View & ShotDiagnostics & { png: Uint8Array | Error })[]> {
   const reported: ShotDiagnostics[] = views.map(() => ({ errors: [], blocked: [] }))
@@ -57,6 +65,7 @@ export async function drawViews(
         },
       },
     })),
+    budget,
   )
   return views.map((view, index) => ({
     ...view,

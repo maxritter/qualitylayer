@@ -18,17 +18,27 @@ import type { Ctx } from "../ctx.ts"
 import panelCSS from "../ui/reader/panel.css" with { type: "text" }
 import wireCSS from "../ui/reader/wire.css" with { type: "text" }
 import { withPolicy } from "./artifact-bridge.ts"
-import { type Send, startChrome, trackRender } from "./render-chrome.ts"
+import {
+  answeredWithin,
+  type Renders,
+  RenderTimeout,
+  type Send,
+  STARTS_WITHIN_MS,
+  startChrome,
+  trackRender,
+} from "./render-chrome.ts"
 import type { ShotSpec } from "./render-diagnostics.ts"
 import { findChrome } from "./render-locate.ts"
 import { shootOne } from "./render-shoot.ts"
 
-export { stopRenderBrowsers } from "./render-chrome.ts"
+export { openRenders, RenderTimeout, stopRenderBrowsers } from "./render-chrome.ts"
 export type { ShotDiagnostics, ShotSpec, UrlShotSpec } from "./render-diagnostics.ts"
 export { captureRequestAllowed, findChrome, loopbackUrl, NO_CHROME } from "./render-locate.ts"
 export { renderUrl } from "./render-url.ts"
 
-type RenderBudget = { maxBytes: number; maxPixels: number; timeoutMs: number }
+/** What a whole batch may cost; `timeoutMs` counts from before its browser starts. */
+export type RenderBudget = { maxBytes?: number; maxPixels?: number; timeoutMs: number }
+const TIMED_OUT = "Export rendering timed out"
 type BudgetTotals = { bytes: number; pixels: number }
 
 async function shootWithinBudget(
@@ -40,18 +50,8 @@ async function shootWithinBudget(
 ): Promise<Uint8Array> {
   if (!budget) return shootOne(send, page, spec)
   const remaining = deadline - Date.now()
-  if (remaining <= 0) throw new Error("Export rendering timed out")
-  let timer: ReturnType<typeof setTimeout> | undefined
-  try {
-    return await Promise.race([
-      shootOne(send, page, spec),
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error("Export rendering timed out")), remaining)
-      }),
-    ])
-  } finally {
-    clearTimeout(timer)
-  }
+  if (remaining <= 0) throw new RenderTimeout(TIMED_OUT)
+  return answeredWithin(remaining, shootOne(send, page, spec), TIMED_OUT)
 }
 
 function accountBudget(
@@ -62,11 +62,12 @@ function accountBudget(
 ): void {
   totals.bytes += picture.byteLength
   if (!budget) return
+  const { maxBytes = Number.POSITIVE_INFINITY, maxPixels = Number.POSITIVE_INFINITY } = budget
   if (spec.format !== "pdf" && picture.byteLength >= 24) {
     const size = new DataView(picture.buffer, picture.byteOffset, picture.byteLength)
     totals.pixels += size.getUint32(16) * size.getUint32(20)
   }
-  if (totals.bytes > budget.maxBytes || totals.pixels > budget.maxPixels)
+  if (totals.bytes > maxBytes || totals.pixels > maxPixels)
     throw new Error("Export rendering exceeds its size limit")
 }
 
@@ -78,22 +79,26 @@ export const renderArtifacts = (
   chrome: string,
   jobs: { html: string; spec: ShotSpec }[],
   budget?: RenderBudget,
-): Promise<(Uint8Array | Error)[]> => trackRender(() => renderBatch(chrome, jobs, budget))
+): Promise<(Uint8Array | Error)[]> =>
+  trackRender((renders) => renderBatch(chrome, jobs, { budget, renders }))
 
 async function renderBatch(
   chrome: string,
   jobs: { html: string; spec: ShotSpec }[],
-  budget?: RenderBudget,
+  { budget, renders }: { budget: RenderBudget | undefined; renders: Renders },
 ): Promise<(Uint8Array | Error)[]> {
   const profile = await mkdtemp(join(tmpdir(), "ql-artifact-chrome-"))
   let exited = false
+  const timeoutMs = budget?.timeoutMs ?? Number.POSITIVE_INFINITY
+  const deadline = Date.now() + timeoutMs
   try {
-    const browser = await startChrome(chrome, profile, () => {
+    const onExit = () => {
       exited = true
-    })
+    }
+    const withinMs = Math.min(STARTS_WITHIN_MS, timeoutMs)
+    const browser = await startChrome(chrome, profile, onExit, { withinMs, renders })
     try {
       const out: (Uint8Array | Error)[] = []
-      const deadline = Date.now() + (budget?.timeoutMs ?? Number.POSITIVE_INFINITY)
       const totals: BudgetTotals = { bytes: 0, pixels: 0 }
       for (const [index, job] of jobs.entries()) {
         const page = join(profile, `artifact-${index}.html`)

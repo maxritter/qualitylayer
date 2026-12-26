@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { startChrome, trackRender } from "./render-chrome.ts"
+import { type Renders, startChrome, trackRender } from "./render-chrome.ts"
 import type { UrlShotSpec } from "./render-diagnostics.ts"
 import { captureRequestAllowed, loopbackUrl } from "./render-locate.ts"
 import { shootOne } from "./render-shoot.ts"
@@ -85,9 +85,14 @@ function createCaptureProxy(
 
 /** Capture a built page with a private profile and one origin, independently of artifact rendering. */
 export const renderUrl = (chrome: string, value: string, spec: UrlShotSpec): Promise<Uint8Array> =>
-  trackRender(() => captureUrl(chrome, value, spec))
+  trackRender((renders) => captureUrl(chrome, value, spec, renders))
 
-async function captureUrl(chrome: string, value: string, spec: UrlShotSpec): Promise<Uint8Array> {
+async function captureUrl(
+  chrome: string,
+  value: string,
+  spec: UrlShotSpec,
+  renders: Renders,
+): Promise<Uint8Array> {
   const url = loopbackUrl(value)
   if (!Number.isInteger(spec.width) || spec.width < 240 || spec.width > 8000)
     throw new Error("Invalid capture width")
@@ -103,12 +108,13 @@ async function captureUrl(chrome: string, value: string, spec: UrlShotSpec): Pro
     proxy = createCaptureProxy(url, requests.signal, (message) => {
       pageFailure = message
     })
-    browser = await startChrome(chrome, profile, () => {}, [
+    const options = [
       `--proxy-server=http://127.0.0.1:${proxy.port}`,
       "--proxy-bypass-list=<-loopback>",
       "--disable-quic",
       "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
-    ])
+    ]
+    browser = await startChrome(chrome, profile, () => {}, { options, renders })
     const timeoutMs = Math.min(spec.timeoutMs ?? 20_000, 20_000)
     const timeoutMessage = spec.waitFor
       ? `Page capture timed out: selector ${spec.waitFor} unavailable`

@@ -29,17 +29,15 @@ async function answers(evaluate: EvalFn): Promise<boolean> {
   ])
 }
 
-const UNKNOWN: PagePaint = { shows: true, content: true }
-
-/** What the page shows once it has drawn itself; a page that shows something answers at once. */
-async function settledPaint(evaluate: EvalFn): Promise<PagePaint> {
+/** What the page shows once it has drawn itself, at once when it shows something; null without an answer. */
+async function settledPaint(evaluate: EvalFn): Promise<PagePaint | null> {
   const until = Date.now() + DRAWS_WITHIN_MS
   for (;;) {
     const paint = await Promise.race([
       evaluate<PagePaint>(`${PAGE_PAINT}()`),
-      Bun.sleep(PROBE_ANSWER_MS).then(() => UNKNOWN),
+      Bun.sleep(PROBE_ANSWER_MS).then(() => null),
     ])
-    if (paint.shows || Date.now() > until) return paint
+    if (paint === null || paint.shows || Date.now() > until) return paint
     await Bun.sleep(100)
   }
 }
@@ -60,6 +58,10 @@ export async function probeAfterPicture(
   }
   if (!spec.probeBlank) return true
   const paint = await settledPaint(evaluate)
+  if (paint === null) {
+    collector.markUnresponsive()
+    return false
+  }
   if (paint.content && !paint.shows) collector.markBlank(paint.cause ?? "")
   return true
 }

@@ -124,7 +124,7 @@
 </tr>
 <tr>
 <td><code>plan export --format html|pdf|markdown [--out &lt;file&gt;]</code> · <code>verify export --format html|pdf|markdown [--out &lt;file&gt;]</code></td>
-<td>Export the Plan or the Review as the App does. Markdown comes as a ZIP with its pictures. Needs Chrome</td>
+<td>Export the Plan or the Review as the App does. <code>--comments</code> adds the open comments to the HTML file. Markdown comes as a ZIP with its pictures. Needs Chrome</td>
 </tr>
 </tbody></table>
 <h2 id="commands-by-group">Commands by group</h2><p>Prefix each with <code>qualitylayer</code>, for example <code>qualitylayer board list</code>.</p>
@@ -243,7 +243,7 @@
 </tr>
 <tr>
 <td><code>artifact export &lt;name&gt; --format html|pdf|png|markdown [--page &lt;page&gt; | --all-pages] [--section &lt;id&gt;] [--state &lt;name&gt;] [--out &lt;file&gt;]</code></td>
-<td>Export pages as the App does. Several PNG pages become one ZIP. The page of a stop is an artifact too, for example <code>page-plan</code></td>
+<td>Export pages as the App does. Several PNG pages become one ZIP. <code>--comments</code> adds the open comments to the HTML file of a whole artifact. The page of a stop is an artifact too, for example <code>page-plan</code></td>
 </tr>
 <tr>
 <td><code>artifact inspect|shot &lt;name&gt; --revision &lt;id&gt;</code> · <code>artifact pull &lt;name&gt; --revision &lt;id&gt; --out &lt;file&gt;</code></td>

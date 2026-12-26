@@ -5,6 +5,7 @@
 import { expect, test } from "bun:test"
 import { chmodSync, mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
+import { quotedBlock } from "../../src/core/quoted.ts"
 import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 
 const SESSION = { CODEX_THREAD_ID: "review-cli-owner" }
@@ -266,7 +267,14 @@ test("a pull request by someone who cannot write is read, not run, and its comme
     )
     expect(started.code).toBe(0)
     expect(started.json.start).toMatchObject({
-      source: { kind: "pull-request", number: 431, by: "dana-k", canWrite: false },
+      source: {
+        kind: "pull-request",
+        number: 431,
+        by: "dana-k",
+        canWrite: false,
+        // Its author's words: the agent gets them quoted.
+        title: quotedBlock("Usage export as CSV"),
+      },
       stats: { commits: 4, files: 9, additions: 312, deletions: 41 },
       mine: false,
     })

@@ -11,6 +11,7 @@ import { taskCmd } from "../../src/cli/commands/task.ts"
 import { parseTicketLink } from "../../src/core/integrations/links.ts"
 import { readTicket, signedOutWords, ticketRequest } from "../../src/core/integrations/tickets.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
+import { quotedBlock } from "../../src/core/quoted.ts"
 import { listTasks, readmeFrontmatter } from "../../src/core/task/store.ts"
 import { fakeExecutable } from "../helpers/fakeExecutable.ts"
 import { memCtx } from "../helpers/memCtx.ts"
@@ -212,8 +213,12 @@ test("task start --from: the ticket becomes the request, the task keeps the link
   if (!started.ok) throw new Error(started.error.message)
   expect(started.data).toMatchObject({
     from: ISSUE,
-    ticket: { label: "GitHub issue #241", title: "Windows quality setup fails", comments: 1 },
+    ticket: { label: "GitHub issue #241", comments: 1 },
   })
+  // The title is the words of whoever wrote the issue: the agent gets it quoted.
+  expect((started.data as { ticket: { title: string } }).ticket.title).toBe(
+    quotedBlock("Windows quality setup fails"),
+  )
   const repo = await resolveRepo(ctx)
   if (!repo.ok) throw new Error(repo.error.message)
   const [task] = await listTasks(ctx, repo.data)

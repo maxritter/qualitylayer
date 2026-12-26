@@ -3,6 +3,7 @@
 import { keepLink, type LinkedRequest } from "../../core/integrations/start.ts"
 import type { Incoming } from "../../core/interaction-docs/attachments.ts"
 import { taskStart } from "../../core/next.ts"
+import { quotedBlock } from "../../core/quoted.ts"
 import { type ExtraPlanner, plannerSpec, writePlanners } from "../../core/review/planners.ts"
 import { withManagedRunNext } from "../../core/run/bind.ts"
 import { withPlanPresentation } from "../../core/run/presentation.ts"
@@ -44,7 +45,10 @@ export function buildLaunch(
   const linkReply = linked
     ? {
         from: linked.from,
-        ...(linked.ticket ? { ticket: linked.ticket } : {}),
+        // Its title is the words of whoever wrote the ticket.
+        ...(linked.ticket
+          ? { ticket: { ...linked.ticket, title: quotedBlock(linked.ticket.title) } }
+          : {}),
         ...(linked.unread ? { unread: linked.unread } : {}),
       }
     : {}
@@ -59,7 +63,8 @@ export function buildLaunch(
       type: linked?.type ?? input.chosenType,
       ...(title !== undefined ? { title } : {}),
       ...(input.answers !== undefined ? { answers: input.answers } : {}),
-      ...(input.source !== undefined ? { fromPlan: input.source } : { script }),
+      ...(input.source !== undefined ? { fromPlan: input.source } : {}),
+      script,
     },
     replyExtras: { ...linkReply, ...plannersReply },
   }

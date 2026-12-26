@@ -11,6 +11,7 @@ import { existsSync } from "node:fs"
 import { delimiter, join } from "node:path"
 import { recordEdits } from "../../src/core/git/session-edits.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
+import { QUOTED } from "../../src/core/quoted.ts"
 import type { PrFix } from "../../src/core/ship/pr-words.ts"
 import { realCtx } from "../../src/ctx.ts"
 import { type Cockpit, decideInCockpit, startCockpit } from "../helpers/cockpit.ts"
@@ -213,6 +214,8 @@ test("the decisions come back as the fix round: the agreed thread and the failin
     (f) => f.thread ?? f.check,
   )
   expect(subjects).toEqual(["pr:T2", "CI · macOS shard 2"])
+  // The reviewers' words come quoted.
+  expect(String((reply.json.fixes as { said?: string }[])[0]?.said)).toStartWith(QUOTED)
   // The build session fixes them itself; pushing and replying stay the author's.
   expect(reply.json.helper).toBeUndefined()
   expect(String(reply.json.instructions)).toContain("push nothing and reply to no one")

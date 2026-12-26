@@ -3,6 +3,7 @@
 import { phaseText } from "#workflow"
 import type { Ctx } from "../../ctx.ts"
 import { drawPage } from "../factory-runtime/stage-text.ts"
+import { quotedBlock } from "../quoted.ts"
 import { REVIEW_STOP } from "../stop/names.ts"
 import { type Task, taskDocPath } from "../task/store.ts"
 import { REVIEW_FILE, type ReviewStart } from "./review-only.ts"
@@ -71,6 +72,12 @@ export async function reviewCompass(ctx: Ctx, task: Task) {
   }
 }
 
+/** What the agent reads of the change: a pull request's title is its author's words, so it comes quoted. */
+const startForAgent = (start: ReviewStart | null): ReviewStart | null =>
+  start?.source.kind === "pull-request"
+    ? { ...start, source: { ...start.source, title: quotedBlock(start.source.title) } }
+    : start
+
 export async function reviewBrief(ctx: Ctx, task: Task): Promise<Record<string, unknown>> {
   const start = await readReviewStart(ctx, task)
   const saved = await readReviewRecord(ctx, task)
@@ -80,7 +87,7 @@ export async function reviewBrief(ctx: Ctx, task: Task): Promise<Record<string, 
     type: "review",
     phase: "review",
     stage: task.stage,
-    start,
+    start: startForAgent(start),
     document: taskDocPath(task, "plan"),
     moves: reviewMoves(saved !== null, start),
     ...(saved === null

@@ -215,8 +215,8 @@ export function installFakeGh(dir: string, url = FAKE_PULL_URL): FakeGh {
           return (real as (...args: unknown[]) => unknown)(command, options)
         const { code, out, err } = fakeGhCall(state, url, command.slice(1), options?.cwd)
         return {
-          stdout: new Blob([out === "" ? "" : `${out}\n`]),
-          stderr: new Blob([err === undefined ? "" : `${err}\n`]),
+          stdout: new Blob([out === "" ? "" : `${out}\n`]).stream(),
+          stderr: new Blob([err === undefined ? "" : `${err}\n`]).stream(),
           exited: Promise.resolve(code),
           exitCode: code,
           pid: 0,

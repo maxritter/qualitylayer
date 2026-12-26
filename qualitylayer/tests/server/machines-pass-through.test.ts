@@ -81,7 +81,9 @@ function standIn(name: string, onSocket: boolean): StandIn {
         return new Response("<!doctype html><title>machine</title>", {
           headers: {
             "content-type": "text/html; charset=utf-8",
-            "content-security-policy": "default-src 'self'; frame-src blob: data:",
+            // As the App's own page answers: framed by nobody, until the pass-through names this computer.
+            "content-security-policy":
+              "default-src 'self'; frame-src blob: data:; frame-ancestors 'none'",
             "x-content-type-options": "nosniff",
             "set-cookie": `ql_key_${name}=leaked; Path=/; HttpOnly`,
           },
@@ -412,6 +414,21 @@ describe("a machine's pass-through", () => {
     )
     expect(page.headers["x-content-type-options"]).toBe("nosniff")
     expect(page.headers["set-cookie"]).toBeUndefined()
+  })
+
+  test("a machine's page cannot leave a service worker on its port", async () => {
+    const gpu = standIn("gpu", sockets)
+    const through = await listen(gpu)
+
+    const worker = await ask(through.port, "/worker.js", {
+      ...own(through.port),
+      "service-worker": "script",
+      "sec-fetch-dest": "serviceworker",
+    })
+    const script = await ask(through.port, "/worker.js", own(through.port))
+
+    expect([worker.status, script.status]).toEqual([403, 200])
+    expect(gpu.seen).toHaveLength(1)
   })
 
   test("a machine that is gone answers 502 and the listener stays", async () => {

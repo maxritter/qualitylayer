@@ -26,7 +26,7 @@ test("the actual App shell allows inline and offline document frames without all
     )
     expect(sources).not.toContain("http://127.0.0.1:31911")
     expect(policy).not.toContain("*")
-    // Every other directive is as it was before machines.
+    // Every other directive, in full.
     expect(policy.split("; ").filter((directive) => !directive.startsWith("frame-src "))).toEqual([
       "default-src 'self'",
       "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
@@ -37,6 +37,8 @@ test("the actual App shell allows inline and offline document frames without all
       "object-src 'none'",
       "base-uri 'none'",
       "form-action 'none'",
+      // The signed-in App is never shown inside another page.
+      "frame-ancestors 'none'",
     ])
     expect(await response.text()).toContain('<div id="root">')
   } finally {

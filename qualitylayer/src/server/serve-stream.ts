@@ -32,6 +32,8 @@ const SHELL_CSP = [
   "object-src 'none'",
   "base-uri 'none'",
   "form-action 'none'",
+  // The session cookie reaches this page from any local port, so no page may show it in a frame.
+  "frame-ancestors 'none'",
 ].join("; ")
 
 const indexHtml = (theme: Theme, app: boolean) => `<!doctype html>

@@ -44,6 +44,15 @@ const HOST_ACTION: Refusal = {
 }
 
 /**
+ * A worker stays in the browser after its machine is removed, and the next machine may get the same
+ * port. The App uses none, so its script is never passed back.
+ */
+const PAGE_WORKER: Refusal = {
+  status: 403,
+  reason: "a machine's page may not install a service worker",
+}
+
+/**
  * The routes that would open a program or a dialog on the machine's own screen: a task's Open file,
  * Reveal and Open in editor (one route), an artifact's Open in browser and Show in folder, a project's
  * Reveal, the folder dialog, and the home's Reveal.
@@ -76,13 +85,18 @@ export function isHostAction(pathname: string): boolean {
   return place === "disk-use" && id === "reveal"
 }
 
+/** What no machine's page is given, whoever asks. */
+function notOffered(request: Request, pathname: string): Refusal | null {
+  if (isHostAction(pathname)) return HOST_ACTION
+  return request.headers.has("service-worker") ? PAGE_WORKER : null
+}
+
 function admit(config: PassThroughConfig, incoming: IncomingMessage): Admitted {
   const request = asRequest(incoming)
   if (request === null) return FOREIGN_HOST
   const { pathname } = new URL(request.url)
-  const refusal = refuse(request, config.guard, isApi(pathname))
+  const refusal = refuse(request, config.guard, isApi(pathname)) ?? notOffered(request, pathname)
   if (refusal !== null) return refusal
-  if (isHostAction(pathname)) return HOST_ACTION
   const access = config.access()
   if (access === null) return NOT_CONNECTED
   return { access, proof: proofOf(request, config.guard) }

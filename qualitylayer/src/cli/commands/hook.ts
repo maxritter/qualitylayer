@@ -7,13 +7,9 @@ import { hasHookFile } from "../../core/install/agent-hooks.ts"
 import type { Ctx } from "../../ctx.ts"
 import { ASK_DENIED, approveHook, askHook, ownCommandHook } from "./hook-ask.ts"
 import { liveCmd } from "./hook-live.ts"
-import {
-  asAdditionalContext,
-  asAntigravityInjectSteps,
-  memoryCompact,
-  productSessionHook,
-  promptHook,
-} from "./hook-prompt.ts"
+import { asAdditionalContext, asAntigravityInjectSteps } from "./hook-output.ts"
+import { promptHook } from "./hook-prompt.ts"
+import { memoryCompact, productSessionHook } from "./hook-session.ts"
 import { pickedAnswers } from "./hook-shared.ts"
 import { activityHook, pickerHook } from "./hook-work.ts"
 

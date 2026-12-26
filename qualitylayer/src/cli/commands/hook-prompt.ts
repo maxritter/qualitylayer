@@ -1,4 +1,4 @@
-// `hook prompt` and `hook memory-compact` for `qualitylayer hook`.
+// `hook prompt` for `qualitylayer hook`.
 
 import { isApproval, recordChatApproval } from "../../core/gate/gate.ts"
 import { interruptedIn, realProbe } from "../../core/live/read.ts"
@@ -12,11 +12,9 @@ import { recordTurnInterrupted, recordTurnPrompt } from "../../core/run/stop-gua
 import { recordPrompt } from "../../core/task/prompts.ts"
 import { viewingLine } from "../../core/viewing.ts"
 import type { Ctx } from "../../ctx.ts"
-import { markCompacted, sessionBlock } from "../../memory-session.ts"
+import { sessionBlock } from "../../memory-session.ts"
 import {
   adoptTerminalSession,
-  compactedBlock,
-  contextOutput,
   hookTask,
   inDirectory,
   type Prompt,
@@ -57,91 +55,6 @@ async function lessonBlock(ctx: Ctx, payload: Prompt, prompt: string): Promise<v
     if (block.text !== null) console.log(block.text)
   } catch {
     // Lessons are never worth a message that does not reach the agent.
-  }
-}
-
-/**
- * hook memory-compact: every client's compaction signal.
- */
-export async function memoryCompact(ctx: Ctx, argument?: string): Promise<void> {
-  try {
-    const payload = await readPrompt(argument)
-    const event = payload.hook_event_name
-    if (event === "PreCompact") {
-      if (typeof payload.session_id === "string")
-        await markCompacted(ctx, payload.session_id.trim(), { servedOnly: true })
-      return
-    }
-    if (!(event === "SessionStart" && payload.source === "compact") && event !== "ContextRequest")
-      return
-    const [lessons, product] = await Promise.all([
-      compactedBlock(ctx, payload),
-      productSessionGuidance(ctx, {
-        cwd: typeof payload.cwd === "string" ? payload.cwd : ctx.env.cwd(),
-        session: typeof payload.session_id === "string" ? payload.session_id : undefined,
-        startup: true,
-      }),
-    ])
-    const text = [lessons, product].filter(Boolean).join("\n\n")
-    if (!text) return
-    console.log(
-      event === "ContextRequest" ? text : JSON.stringify(contextOutput(event as string, text)),
-    )
-  } catch {
-    // The client's compaction goes on whatever this finds.
-  }
-}
-
-export async function productSessionHook(ctx: Ctx, argument?: string): Promise<void> {
-  const payload = await readPrompt(argument)
-  if (payload.hook_event_name !== "SessionStart" || payload.source === "compact") return
-  const product = await productSessionGuidance(ctx, {
-    cwd: typeof payload.cwd === "string" ? payload.cwd : ctx.env.cwd(),
-    session: typeof payload.session_id === "string" ? payload.session_id : undefined,
-    startup: true,
-  })
-  if (product !== null) console.log(JSON.stringify(contextOutput("SessionStart", product)))
-}
-
-/**
- * Copilot reads a prompt hook's output as JSON only and drops plain text, so the lines the prompt
- * hook prints go back as one `additionalContext`, which it adds to the model's context.
- */
-export async function asAdditionalContext(run: () => Promise<void>): Promise<void> {
-  const lines: string[] = []
-  const print = console.log
-  console.log = (...parts: unknown[]) => {
-    lines.push(parts.map(String).join(" "))
-  }
-  try {
-    await run()
-  } finally {
-    console.log = print
-    if (lines.length > 0) print(JSON.stringify({ additionalContext: lines.join("\n") }))
-  }
-}
-
-/**
- * Antigravity's `PreInvocation` hook requires camelCase protojson (`injectSteps` with nested
- * `systemMessage` objects, or `{}` when empty).
- */
-export async function asAntigravityInjectSteps(run: () => Promise<void>): Promise<void> {
-  const lines: string[] = []
-  const print = console.log
-  console.log = (...parts: unknown[]) => {
-    lines.push(parts.map(String).join(" "))
-  }
-  try {
-    await run()
-  } finally {
-    console.log = print
-    print(
-      lines.length > 0
-        ? JSON.stringify({
-            injectSteps: [{ systemMessage: { systemMessage: lines.join("\n") } }],
-          })
-        : "{}",
-    )
   }
 }
 
@@ -223,6 +136,17 @@ export async function recordStopGuardPrompt(
   await recordTurnPrompt(atPrompt, boundTask, session, prompt).catch(() => {})
 }
 
+/** The agent process above this hook, looked for while git answers for the repository. */
+function agentWhileRepoResolves(ctx: Ctx, cwd: unknown): number | null | undefined {
+  try {
+    void resolveRepo(inDirectory(ctx, cwd)).catch(() => null)
+    return ownAgentProcess()
+  } catch {
+    // The steps after it look again, and fail or not as they always did.
+    return undefined
+  }
+}
+
 /** hook prompt: what the person's message records, and the context it adds for the agent. */
 export async function promptHook(ctx: Ctx, args: string[]): Promise<void> {
   const payload = await readPrompt(args[1])
@@ -235,23 +159,12 @@ export async function promptHook(ctx: Ctx, args: string[]): Promise<void> {
   const artifactContext = await managedArtifactPrompt(ctx, runEvent).catch(() => null)
   if (artifactContext) console.log(artifactContext)
   const { session_id: session, cwd } = payload
-  const prompt =
-    typeof payload.prompt === "string"
-      ? payload.prompt
-      : typeof payload.last_user_input === "string"
-        ? payload.last_user_input
-        : undefined
+  const prompt = [payload.prompt, payload.last_user_input].find((text) => typeof text === "string")
   if (typeof prompt !== "string") return
   if (!midTurn) await recordStopGuardPrompt(ctx, payload, session, cwd, prompt)
   // Every step below needs the repository, which git answers in two processes. They are started now
   // and the agent above this hook is looked for while they run.
-  let agent: number | null | undefined
-  try {
-    void resolveRepo(inDirectory(ctx, cwd)).catch(() => null)
-    agent = ownAgentProcess()
-  } catch {
-    // The steps below look again, and fail or not as they always did.
-  }
+  const agent = agentWhileRepoResolves(ctx, cwd)
   if (midTurn) {
     await recordHook(
       inDirectory(ctx, cwd),

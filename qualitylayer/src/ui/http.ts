@@ -57,7 +57,10 @@ export async function call<T>(path: string, init?: RequestInit): Promise<T> {
   }
   if (!response.ok || payload.ok !== true) {
     const error = (payload.error ?? {}) as { code?: string; message?: string; url?: string }
-    const preserveError = path.includes("/interaction/docs/") || path.endsWith("/public-link")
+    const preserveError =
+      error.code === "share_refused" ||
+      path.includes("/interaction/docs/") ||
+      path.endsWith("/public-link")
     const reads = init?.method === undefined || init.method === "GET"
     if (response.status === 402 && !reads && !asksLicence(path)) throw licenceRefusal(error)
     const detail =

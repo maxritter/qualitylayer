@@ -1,0 +1,146 @@
+// The one page a share is: what a reader sees in any browser, and the data QualityLayer opens again.
+// The exported HTML file is the same page.
+
+import { artifactExportInput } from "../core/export/prepare.ts"
+import type { ExportInput, ExportPage } from "../core/export/types.ts"
+import { withBlock } from "../core/share/block.ts"
+import { contentDigest, textFile, textOf, writeBundle } from "../core/share/bundle.ts"
+import { cleanerFor } from "../core/share/clean.ts"
+import { type Gathered, gatherArtifact, type SharedArtifact } from "../core/share/gather.ts"
+import { datedProof, gatherStop, type SharedStop } from "../core/share/gather-stop.ts"
+import { SHARE_PAGE_MAX_BYTES } from "../core/share/limits.ts"
+import { nextVersion } from "../core/share/lineage.ts"
+import { sharedPage } from "../core/share/records.ts"
+import { shareRefused } from "../core/share/refusal.ts"
+import type { Lineage } from "../core/share/types.ts"
+import { type Ctx, ok, type Result } from "../ctx.ts"
+import { writtenDocumentInput } from "./document-export.ts"
+import { exportFile } from "./export-files.ts"
+
+/** What is shared: its record's name, and where its parts are. */
+export type ShareTarget = {
+  repoId: string
+  page: string
+  /** Checkouts of the project: folders whose paths must not leave. */
+  roots: string[]
+} & ({ artifact: SharedArtifact } | { stop: SharedStop })
+
+export type SharedVersion = { gathered: Gathered; content: string; lineage: Lineage }
+
+/** The page as it is now, and the version that makes it. */
+export async function currentVersion(
+  ctx: Ctx,
+  target: ShareTarget,
+): Promise<Result<SharedVersion>> {
+  const gathered =
+    "stop" in target
+      ? await gatherStop(ctx, target.stop, target.roots)
+      : await gatherArtifact(ctx, target.artifact, target.roots)
+  if (!gathered.ok) return gathered
+  const content = contentDigest(gathered.data)
+  const last = await sharedPage(ctx, target.repoId, target.page)
+  return ok({ gathered: gathered.data, content, lineage: nextVersion(last, content) })
+}
+
+/** The rows of proof with the day they were read. The version stays what it was without the date. */
+function dated(gathered: Gathered, at: number): Gathered {
+  if (gathered.kind === "plan" || gathered.kind === "artifact") return gathered
+  return {
+    ...gathered,
+    readable: gathered.readable.map((page) => ({ ...page, html: datedProof(page.html, at) })),
+    files: gathered.files.map((file) => textFile(file.path, datedProof(textOf(file), at))),
+  }
+}
+
+/** `own`: the person's own file, whose document reads as their Export always did. */
+type Drawn = Gathered & { own: boolean }
+
+function drawnInput(
+  ctx: Ctx,
+  target: ShareTarget,
+  gathered: Drawn,
+  pages: ExportPage[],
+): Promise<Result<ExportInput>> {
+  const [document] = gathered.documents
+  if (pages.length > 0 || !("stop" in target) || document === undefined)
+    return artifactExportInput(gathered.title, "html", pages).then(ok)
+  const step = target.stop.kind === "plan" ? "plan" : "verify"
+  return writtenDocumentInput(ctx, target.stop.task, step, {
+    format: "html",
+    ...(gathered.own ? {} : { text: textOf(document) }),
+  })
+}
+
+async function drawnPage(
+  ctx: Ctx,
+  target: ShareTarget,
+  gathered: Drawn,
+  pages: ExportPage[],
+): Promise<Result<string>> {
+  const input = await drawnInput(ctx, target, gathered, pages)
+  if (!input.ok) return input
+  const file = await exportFile(ctx, input.data)
+  if (!file.ok) return file
+  const html = Buffer.from(file.data.base64, "base64").toString("utf8")
+  return ok(cleanerFor(ctx, target.roots)(html))
+}
+
+const fits = (html: string) => Buffer.byteLength(html) <= SHARE_PAGE_MAX_BYTES
+
+export type SharePage = {
+  html: string
+  title: string
+  /** The pages a browser shows, by title. */
+  pages: string[]
+  warning?: string
+}
+
+const hiddenPages = (hidden: number) =>
+  hidden === 0
+    ? ""
+    : `${hidden} of its pages ${hidden === 1 ? "shows" : "show"} only in QualityLayer, not in a browser.`
+const NO_SOURCE =
+  "It is too large to carry its source, so it can be read but not opened again for changes."
+
+/**
+ * The page with as much as fits: all pages and the source, then the first page and the source, then
+ * the pages alone. A page that does not fit by itself is refused.
+ */
+export async function buildSharePage(
+  ctx: Ctx,
+  target: ShareTarget,
+  version: SharedVersion,
+  { own = false }: { own?: boolean } = {},
+): Promise<Result<SharePage>> {
+  const at = ctx.clock.now()
+  const gathered = { ...dated(version.gathered, at), own }
+  const { readable } = gathered
+  const block = writeBundle({ ...gathered, sharedAt: at, lineage: version.lineage })
+  const views = readable.length > 1 ? [readable, readable.slice(0, 1)] : [readable]
+  let refusal: Result<never> = shareRefused(
+    "too_large",
+    "This page is larger than 19 MB, so it cannot be shared.",
+  )
+  const drawn: { html: string; hidden: number; pages: string[] }[] = []
+  for (const pages of views) {
+    const page = await drawnPage(ctx, target, gathered, pages)
+    if (page.ok)
+      drawn.push({
+        html: page.data,
+        pages: pages.length > 0 ? pages.map(({ title }) => title) : [gathered.title],
+        hidden: gathered.hidden + readable.length - pages.length,
+      })
+    else refusal = page
+  }
+  const withSource =
+    block === null ? undefined : drawn.find(({ html }) => fits(withBlock(html, block)))
+  const chosen = withSource ?? drawn.find(({ html }) => fits(html))
+  if (!chosen) return refusal
+  const notes = [hiddenPages(chosen.hidden), withSource ? "" : NO_SOURCE].filter(Boolean)
+  return ok({
+    title: gathered.title,
+    pages: chosen.pages,
+    html: withSource && block !== null ? withBlock(chosen.html, block) : chosen.html,
+    ...(notes.length > 0 ? { warning: notes.join(" ") } : {}),
+  })
+}

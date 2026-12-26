@@ -14,6 +14,7 @@ import { REPORT_RUN } from "./identity.ts"
 import { createDemoOutsideApproval } from "./outside-approval.ts"
 import { DEMO_PAGES } from "./pages/index.ts"
 import { demoProductLibrary } from "./product-library.ts"
+import { demoShareAnswer } from "./share.ts"
 
 const DEMO_PULL_REQUEST = {
   ok: true,
@@ -124,6 +125,7 @@ export function demoAnswers(
     const body = () => requestBody(input, init)
     return (
       (await canvasAnswer(canvas, url, body)) ??
+      (await demoShareAnswer({ url, method, body }, options.pages)) ??
       (method === "GET" ? await readAnswer(url, options.pages, options.product === true) : null) ??
       (product && PRODUCT.test(url.pathname)
         ? product(url.pathname, method, await body())

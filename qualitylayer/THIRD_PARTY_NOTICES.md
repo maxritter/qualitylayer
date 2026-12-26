@@ -54,6 +54,14 @@ browser document, and `css-tree` 3.2.1 to inspect CSS before it is shown. Both a
 
 These libraries require no account or external service.
 
+## Shared links
+
+Share makes its links with `@shipstatic/ship` 3.15.1 (MIT License, Copyright (c) 2025 ShipStatic;
+https://github.com/shipstatic/ship), which carries `@shipstatic/types` under the same license and uses
+`junk` 4.0.1 (MIT License, Copyright (c) Sindre Sorhus) and `spark-md5` 3.0.2 (used under the MIT
+License, Copyright (c) 2015 André Cruz), and `zod` 4.6.6 (MIT License, Copyright (c) 2025 Colin
+McDonnell). The MIT license is reproduced above. It is loaded only when somebody shares a page.
+
 ## session-peers
 
 `src/core/peers/` and `src/skills/ql-peer/SKILL.md` are a TypeScript port of

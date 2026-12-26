@@ -20,12 +20,21 @@ function isRandomKeyToken(token: string): boolean {
   return !/^[a-z]+([-_./][a-z]+)+$/.test(token) && !/^(https?:)?\/\//.test(token)
 }
 
+/** The first key of a known kind in a text; null when there is none. Random-looking words do not count. */
+export function knownKeyIn(text: string): string | null {
+  for (const pattern of KEY_PATTERNS) {
+    const found = pattern.exec(text)
+    if (found) return found[0]
+  }
+  return null
+}
+
 /**
  * Something that looks like a key, which the App never takes: a known prefix (Stripe, GitHub,
  * Slack, OpenAI, Anthropic, AWS, Google), a JWT, a private key, or a long run of random characters.
  */
 export function looksLikeKey(text: string): boolean {
-  if (KEY_PATTERNS.some((pattern) => pattern.test(text))) return true
+  if (knownKeyIn(text) !== null) return true
   // A long token of mixed letters and digits with no spaces, as random keys are.
   return text.split(/[\s"'`,;()]+/).some(isRandomKeyToken)
 }

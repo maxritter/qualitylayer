@@ -1,6 +1,7 @@
 import { dirname, join } from "node:path"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { artifactAliasWrite, moveArtifactWithRecords } from "../records/record-aliases.ts"
+import { renameSharedArtifact } from "../share/records.ts"
 import { changeDraft } from "./deleted-drafts.ts"
 import { folderArtifactOf, lastingDocOf } from "./format.ts"
 import { LASTING_FIXED } from "./lasting-home.ts"
@@ -59,7 +60,7 @@ async function writeFile(prepared: PreparedWrite, destination: string) {
 }
 
 async function commitArtifactWrite(prepared: PreparedWrite): Promise<Result<Mutated>> {
-  const { ctx, home, nextFile, html, action } = prepared
+  const { ctx, home, file, nextFile, html, action } = prepared
   const destination = await checkedPath(ctx, home, nextFile)
   if (folderArtifactOf(nextFile) !== null) await ctx.fs.mkdir(dirname(destination))
   await writeFile(prepared, destination)
@@ -72,6 +73,8 @@ async function commitArtifactWrite(prepared: PreparedWrite): Promise<Result<Muta
   })
   const written = await boundedRead(ctx, destination)
   if (written !== html) throw new Error("The artifact could not be verified after writing")
+  if (action === "rename" && home.scope === "project")
+    await renameSharedArtifact(ctx, home.repoId, file, nextFile)
   return ok({ file: nextFile, revision: sourceRevision(written) })
 }
 

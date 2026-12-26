@@ -4,6 +4,7 @@ import { ok, type Result } from "../../ctx.ts"
 import {
   ARTIFACT_FILE_MAX_BYTES,
   ARTIFACT_PAGE_NAME,
+  DESIGN_ENTRY,
   LASTING_CONFIG,
   LASTING_CONFIG_MAX_BYTES,
 } from "./format.ts"
@@ -13,24 +14,18 @@ export type GatheredSource = {
   files: { rel: string; bytes?: Buffer }[]
   dir: string | null
   entry: string
+  /** A structured design that was opened from a share: in the Library it is one again. */
+  design?: true
 }
 
-async function resolveFolderEntry(
-  from: string,
-  listed: string[],
-  pages: string[],
-): Promise<string> {
-  const defaultEntry = pages.includes("index.html") ? "index.html" : (pages[0] as string)
-  if (!listed.includes(LASTING_CONFIG)) return defaultEntry
-  const configPath = join(from, LASTING_CONFIG)
+/** What a folder says about itself; one that does not read leaves the defaults. */
+async function folderConfig(from: string): Promise<{ entry?: unknown; kind?: unknown }> {
+  const path = join(from, LASTING_CONFIG)
   try {
-    const size = (await stat(configPath)).size
-    if (size > LASTING_CONFIG_MAX_BYTES) return defaultEntry
-    const named = (JSON.parse(await readFile(configPath, "utf8")) as { entry?: unknown }).entry
-    return typeof named === "string" && pages.includes(named) ? named : defaultEntry
+    if ((await stat(path)).size > LASTING_CONFIG_MAX_BYTES) return {}
+    return JSON.parse(await readFile(path, "utf8")) as { entry?: unknown; kind?: unknown }
   } catch {
-    // an artifact.json that does not read leaves the default entry
-    return defaultEntry
+    return {}
   }
 }
 
@@ -38,12 +33,15 @@ async function gatherFolder(from: string): Promise<Result<GatheredSource>> {
   const listed = await listFiles(from)
   if (!listed.ok) return listed
   const pages = (await topPages(from)).filter((page) => listed.data.includes(page))
-  if (pages.length === 0) return bad("the folder holds no page to keep")
-  const entry = await resolveFolderEntry(from, listed.data, pages)
+  const [first] = pages
+  if (first === undefined) return bad("the folder holds no page to keep")
+  const { entry, kind } = listed.data.includes(LASTING_CONFIG) ? await folderConfig(from) : {}
+  const named = pages.find((page) => page === entry)
   return ok({
     files: listed.data.filter((rel) => rel !== LASTING_CONFIG).map((rel) => ({ rel })),
     dir: from,
-    entry,
+    entry: named ?? (pages.includes("index.html") ? "index.html" : first),
+    ...(kind === "design" && listed.data.includes(DESIGN_ENTRY) ? { design: true } : {}),
   })
 }
 

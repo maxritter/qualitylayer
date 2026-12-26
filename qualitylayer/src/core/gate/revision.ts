@@ -15,6 +15,7 @@ import {
   originalIntact,
   readAdoption,
 } from "../task/adoption.ts"
+import { documentDigests } from "../task/adoption-shared.ts"
 import { ANSWER_MODE_FIELDS, APPROVAL_MODE_FIELDS } from "../task/answer-mode.ts"
 import { planningQuestionAnswers } from "../task/planning-answers.ts"
 import { answeredQuestions } from "../task/question.ts"
@@ -171,9 +172,11 @@ export async function gateRevision(
   const added = target === folderDoc("plan") ? await addedBy(ctx, task, names, "plan") : []
   if (target === folderDoc("plan")) values.push(["answers", await answersDigest(ctx, task)])
   if (target === folderDoc("plan") && isAdopted(task)) {
-    const original = (await readAdoption(ctx, task))?.original
+    const record = await readAdoption(ctx, task)
+    const original = record?.original
     const file = original?.file ?? ORIGINAL_FILE
     values.push([file, await originalDigest(ctx, task, file), original?.sha256 ?? "unrecorded"])
+    values.push(...(await documentDigests(ctx, task, record?.documents)))
   }
   return digest(JSON.stringify(added.length > 0 ? [...values, ["added", added]] : values))
 }

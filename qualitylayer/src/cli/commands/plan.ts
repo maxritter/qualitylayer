@@ -16,6 +16,7 @@ import { isOneStepType } from "../../core/task/kinds.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { renderPlanFences } from "../../server/render.ts"
 import { chromeRenderer, EXPORT_USAGE, exportCmd } from "./plan-export.ts"
+import { documentShareCmd, documentShareUsage } from "./share.ts"
 import { parseArgs, requireTask } from "./shared.ts"
 
 const USAGE =
@@ -115,6 +116,7 @@ const PLAN_SUBS: Record<string, (ctx: Ctx, rest: string[]) => Promise<Result<unk
   draft: (ctx) => draftCmd(ctx),
   amend: (ctx, rest) => amendCmd(ctx, rest),
   export: (ctx, rest) => exportCmd(ctx, rest),
+  share: (ctx, rest) => documentShareCmd(ctx, "plan", rest),
 }
 
 export async function planCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
@@ -126,5 +128,8 @@ export async function planCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>
   const handler = PLAN_SUBS[sub]
   return handler
     ? handler(ctx, rest)
-    : err({ code: "bad_args", message: `${USAGE}\n${DRAFT_USAGE}\n${EXPORT_USAGE}` })
+    : err({
+        code: "bad_args",
+        message: `${USAGE}\n${DRAFT_USAGE}\n${EXPORT_USAGE}\nusage: ${documentShareUsage("plan")}`,
+      })
 }

@@ -2,14 +2,42 @@
 
 import { failure } from "../../core/artifact/workspace.ts"
 import type { ExportFormat } from "../../core/export/types.ts"
+import type { Task } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
-import { writeExport } from "./export-output.ts"
+import { writeExport, writeHtmlExport } from "./export-output.ts"
 import { parseArgs, requireTask } from "./shared.ts"
 
 const FORMATS: readonly string[] = ["html", "pdf", "markdown"]
 
 export const documentExportUsage = (step: "plan" | "verify") =>
   `qualitylayer ${step} export --format html|pdf|markdown [--out <file>] [--task <task>] (the App's Export of the ${step === "plan" ? "Plan" : "Review"}; Markdown comes as a .zip with its pictures; needs Chrome)`
+
+async function htmlExport(
+  ctx: Ctx,
+  task: Task,
+  step: "plan" | "verify",
+  out: string | undefined,
+): Promise<Result<unknown>> {
+  const { targetOfStop } = await import("../../server/share-target.ts")
+  const target = await targetOfStop(ctx, task, step)
+  if (!target.ok) return target
+  const written = await writeHtmlExport(ctx, target.data, out)
+  return written.ok ? ok({ task: task.slug, ...written.data }) : written
+}
+
+async function writeDocument(
+  ctx: Ctx,
+  task: Task,
+  step: "plan" | "verify",
+  { format, out }: { format: ExportFormat; out: string | undefined },
+): Promise<Result<unknown>> {
+  if (format === "html") return htmlExport(ctx, task, step, out)
+  const { documentExportInput } = await import("../../server/document-export.ts")
+  const input = await documentExportInput(ctx, task, step, format)
+  if (!input.ok) return input
+  const written = await writeExport(ctx, input.data, out)
+  return written.ok ? ok({ task: task.slug, ...written.data }) : written
+}
 
 export async function documentExportCmd(
   ctx: Ctx,
@@ -23,12 +51,8 @@ export async function documentExportCmd(
     return err({ code: "bad_args", message: `usage: ${documentExportUsage(step)}` })
   const task = await requireTask(ctx)
   if (!task.ok) return task
-  const { documentExportInput } = await import("../../server/document-export.ts")
   try {
-    const input = await documentExportInput(ctx, task.data, step, format as ExportFormat)
-    if (!input.ok) return input
-    const written = await writeExport(ctx, input.data, out)
-    return written.ok ? ok({ task: task.data.slug, ...written.data }) : written
+    return await writeDocument(ctx, task.data, step, { format: format as ExportFormat, out })
   } catch (cause) {
     return failure(cause)
   }

@@ -86,6 +86,7 @@ async function keepInRepository(
       }
       const config = {
         v: 1,
+        ...(source.design ? { kind: "design" } : {}),
         title: meta.title,
         purpose: meta.purpose,
         entry: source.entry,

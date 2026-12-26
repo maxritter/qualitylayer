@@ -44,6 +44,9 @@ export const ARTIFACT_SOURCE_TOO_LARGE = "An artifact page may hold at most 10 M
 /** Standalone draft-to-implementation receipts retain their revisions without altering either source. */
 export const ARTIFACT_ADOPTIONS_MAX = 512
 export const ARTIFACT_ADOPTIONS_MAX_BYTES = 512 * 1024
+/** Shared pages one project remembers (their link, version and the comments that came with them). */
+export const SHARED_PAGES_KEPT = 200
+export const SHARED_PAGES_MAX_BYTES = 4 * 1024 * 1024
 /** Pictures one artifact preview folder keeps. */
 export const SCREEN_ROWS_KEPT = 60
 export const SCREEN_MAX_BYTES = 2 * 1024 * 1024

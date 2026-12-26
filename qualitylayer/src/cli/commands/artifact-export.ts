@@ -1,16 +1,17 @@
 // `artifact export <name> --format html|pdf|png|markdown`: the App's Export, written to a file.
 
 import { artifactMeta } from "../../core/artifact/format.ts"
-import type { LastingRead } from "../../core/artifact/lasting.ts"
 import type { ArtifactFile } from "../../core/artifact/store.ts"
 import { failure } from "../../core/artifact/workspace.ts"
 import { artifactExportInput, preparePages } from "../../core/export/prepare.ts"
 import type { ExportFormat, ExportPage } from "../../core/export/types.ts"
+import type { SharedArtifact } from "../../core/share/gather.ts"
 import type { Task } from "../../core/task/store.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { withoutNotice } from "../../workflow/notice.ts"
 import { designPages, isDesign } from "./artifact-design.ts"
 import { loadShotHtml } from "./artifact-render.ts"
+import { artifactShareTarget } from "./artifact-share.ts"
 import {
   type ArtifactFlags,
   badArgs,
@@ -19,7 +20,7 @@ import {
   type Where,
 } from "./artifact-shared.ts"
 import { taskOfHome } from "./artifact-stop-page.ts"
-import { writeExport } from "./export-output.ts"
+import { writeExport, writeHtmlExport } from "./export-output.ts"
 
 const FORMATS: readonly string[] = ["html", "pdf", "png", "markdown"]
 const APP_FLAGS = ["format", "all-pages", "state", "section"]
@@ -28,7 +29,14 @@ const APP_FLAGS = ["format", "all-pages", "state", "section"]
 export const isAppExport = (flags: ArtifactFlags) =>
   APP_FLAGS.some((flag) => flags[flag] !== undefined)
 
-type Asked = { format: ExportFormat; all: boolean; section?: string; state?: string }
+type Asked = {
+  format: ExportFormat
+  all: boolean
+  section?: string
+  state?: string
+  page?: string
+  out?: string
+}
 
 function readAsked(flags: ArtifactFlags): Result<Asked> {
   const { format = "html", page, state, section, out } = flags
@@ -47,20 +55,21 @@ function readAsked(flags: ArtifactFlags): Result<Asked> {
     all,
     ...(typeof section === "string" ? { section } : {}),
     ...(typeof state === "string" ? { state } : {}),
+    ...(typeof page === "string" ? { page } : {}),
+    ...(typeof out === "string" ? { out } : {}),
   })
 }
 
+type Found = SharedArtifact
 type Exported = { title: string; pages: ExportPage[] }
 
 async function htmlPages(
   ctx: Ctx,
-  entry: ArtifactFile,
-  title: string | undefined,
-  flags: ArtifactFlags,
+  { entry, lasting }: Found,
   asked: Asked,
   task: Task | null,
 ): Promise<Result<Exported>> {
-  const names = asked.all && entry.folder ? entry.folder.pages : [flags.page]
+  const names = asked.all && entry.folder ? entry.folder.pages : [asked.page]
   const files: (ArtifactFile & { title: string })[] = []
   for (const name of names) {
     const page = pageOf(entry, name)
@@ -80,22 +89,43 @@ async function htmlPages(
     },
     { width: width ?? 1280, ...(section ? { section } : {}), ...(state ? { state } : {}) },
   )
-  return ok({ title: title ?? own, pages })
+  return ok({ title: lasting?.config.title ?? own, pages })
 }
 
 async function readPages(
   ctx: Ctx,
-  found: { entry: ArtifactFile; lasting?: LastingRead },
-  flags: ArtifactFlags,
+  found: Found,
   asked: Asked,
   task: Task | null,
 ): Promise<Result<Exported>> {
-  const title = found.lasting?.config.title
-  if (!isDesign(found.entry)) return htmlPages(ctx, found.entry, title, flags, asked, task)
-  if (flags.page || asked.state)
+  if (!isDesign(found.entry)) return htmlPages(ctx, found, asked, task)
+  if (asked.page || asked.state)
     return badArgs("Name a design's screen with --section screen:<id>[:<variant>], or --all-pages")
-  const pages = await designPages(found.entry, title ?? found.entry.name, asked)
-  return pages.ok ? ok({ title: title ?? found.entry.name, pages: pages.data }) : pages
+  const title = found.lasting?.config.title ?? found.entry.name
+  const pages = await designPages(found.entry, title, asked)
+  return pages.ok ? ok({ title, pages: pages.data }) : pages
+}
+
+/** The artifact as it is, not a part of it: that file can be opened in QualityLayer again. */
+const isWhole = (entry: ArtifactFile, { format, all, section, state, page }: Asked): boolean =>
+  format === "html" &&
+  [section, state, page].every((part) => part === undefined) &&
+  (all || entry.folder === undefined)
+
+async function writeAsked(
+  ctx: Ctx,
+  at: Where,
+  found: Found,
+  asked: Asked,
+): Promise<Result<Record<string, unknown>>> {
+  if (isWhole(found.entry, asked))
+    return writeHtmlExport(ctx, await artifactShareTarget(ctx, at, found), asked.out)
+  const read = await readPages(ctx, found, asked, taskOfHome(at, found.home))
+  if (!read.ok) return read
+  const { title, pages } = read.data
+  const input = await artifactExportInput(title, asked.format, pages)
+  const written = await writeExport(ctx, input, asked.out)
+  return written.ok ? ok({ ...written.data, pages: pages.map((page) => page.title) }) : written
 }
 
 export async function exportCmd(
@@ -109,24 +139,8 @@ export async function exportCmd(
   const found = await locateArtifact(ctx, at, name, flags.project === true)
   if (!found.ok) return found
   try {
-    const read = await readPages(
-      ctx,
-      found.data,
-      flags,
-      asked.data,
-      taskOfHome(at, found.data.home),
-    )
-    if (!read.ok) return read
-    const { title, pages } = read.data
-    const input = await artifactExportInput(title, asked.data.format, pages)
-    const written = await writeExport(ctx, input, flags.out)
-    return written.ok
-      ? ok({
-          artifact: found.data.entry.name,
-          ...written.data,
-          pages: pages.map((page) => page.title),
-        })
-      : written
+    const written = await writeAsked(ctx, at, found.data, asked.data)
+    return written.ok ? ok({ artifact: found.data.entry.name, ...written.data }) : written
   } catch (cause) {
     return failure(cause)
   }

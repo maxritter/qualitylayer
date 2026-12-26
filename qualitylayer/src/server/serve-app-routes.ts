@@ -23,7 +23,7 @@ import { foundProjectsRoute } from "./found-projects.ts"
 import { type GuardConfig, hasKeyHeader, sessionAuthority } from "./guard.ts"
 import { HANDOFF_ATTACHMENTS_PATH, handoffAttachmentsRoute } from "./handoff-attachments.ts"
 import { herdrRoute } from "./herdr-view.ts"
-import { body, json } from "./http-result.ts"
+import { json } from "./http-result.ts"
 import { interactionRoute } from "./interaction.ts"
 import type { limitResume } from "./limit-resume.ts"
 import { limitsRoute } from "./limits.ts"
@@ -36,15 +36,16 @@ import { outsideStreamInterest } from "./outside-conversation-watch.ts"
 import { catalogRoute } from "./product-catalog.ts"
 import { projectLookRoute } from "./project-look.ts"
 import { projectFolderRoute } from "./projects.ts"
-import { readAnswerRequest } from "./question-files.ts"
 import { EXPORT_BYTES, readArtifactBody } from "./request-body.ts"
 import type { RunAttachments } from "./runs.ts"
 import { artifactRoute } from "./serve-artifacts.ts"
+import { homeQuestionRoute } from "./serve-home-question.ts"
 import { productRoute } from "./serve-product.ts"
 import { handleSettingsApiRoute } from "./serve-settings-routes.ts"
 import { eventStreamResponse } from "./serve-stream.ts"
 import { type ServerLifecycle, serverPortRoute } from "./server-port.ts"
 import { sessionsCommandRoute } from "./sessions-command.ts"
+import { shareRoute } from "./share-routes.ts"
 import type { Thumbs } from "./thumbs.ts"
 import type { Hub } from "./watch.ts"
 
@@ -136,6 +137,7 @@ export async function handleAppSubsystemRoutes(
     )) ??
     (await componentRoute({ ctx, humanSessionId, onMutated: onFactoryMutated }, request, url)) ??
     (await boardRemoteRoute({ ctx, checked, hub, runs: deps.runs }, request, url)) ??
+    (await shareRoute({ ctx, request, mayChange, onOpened: () => announceArtifacts(deps) }, url)) ??
     (await catalogRoute(ctx, request, url, mayChange)) ??
     (await machinesRoute(request, machineConfig, () => mayChange)) ??
     (await projectLookRoute(ctx, checked, request, () => hub.publish({ type: "task-changed" }))) ??
@@ -157,8 +159,6 @@ export async function handleAppSubsystemRoutes(
     (await projectFolderRoute(ctx, checked, request, deps.folderPicker))
   return matched ?? handleDirectSubsystemPath(deps, request, url)
 }
-
-const HOME_QUESTION_ACTIONS = new Set(["answer", "cancel", "change"])
 
 async function handleProjectApiRoute(
   deps: AppRoutesDeps,
@@ -198,16 +198,18 @@ async function handleProjectApiRoute(
   }
   return parts.length <= 2 && method === "GET"
     ? json(ok({ projects: await api.listProjects(deps.ctx) }))
-    : homeQuestionRoute(deps, parts, request)
+    : homeQuestionRoute(deps.ctx, parts, request)
 }
 
 /** Tells open pages when a POST changed the project's product or artifacts. */
 function announceChange(deps: AppRoutesDeps, method: string, answer: Response | null) {
-  if (answer?.ok && method === "POST") {
-    deps.hub.publish({ type: "task-changed" })
-    deps.hub.publish({ type: "artifact-changed" })
-  }
+  if (answer?.ok && method === "POST") announceArtifacts(deps)
   return answer
+}
+
+function announceArtifacts({ hub }: AppRoutesDeps): void {
+  hub.publish({ type: "task-changed" })
+  hub.publish({ type: "artifact-changed" })
 }
 
 /** `/api/projects/<id>/board` and its one-segment actions. */
@@ -239,39 +241,6 @@ async function projectBoardRoute(
     hub: deps.hub,
     machines: deps.machines,
   })
-}
-
-/** `POST /api/projects/<id>/question/<answer|cancel|change>` from Home. */
-async function homeQuestionRoute(
-  deps: AppRoutesDeps,
-  parts: string[],
-  request: Request,
-): Promise<Response | null> {
-  const method = request.method
-  const action = parts[4]
-  const isQuestionPost = parts.length === 5 && method === "POST" && parts[3] === "question"
-  if (
-    !isQuestionPost ||
-    parts[2] === undefined ||
-    action === undefined ||
-    !HOME_QUESTION_ACTIONS.has(action)
-  )
-    return null
-  if (action === "answer" || action === "change") {
-    const parsed = await readAnswerRequest(request)
-    return json(
-      parsed.ok
-        ? await api.postHomeQuestion(
-            deps.ctx,
-            parts[2],
-            action,
-            parsed.data.body,
-            parsed.data.files,
-          )
-        : parsed,
-    )
-  }
-  return json(await api.postHomeQuestion(deps.ctx, parts[2], "cancel", await body(request)))
 }
 
 const GLOBAL_SECTION_HANDLERS: Record<

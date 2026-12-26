@@ -35,6 +35,7 @@ import { memoryCmd } from "./cli/commands/memory.ts"
 import { needCmd } from "./cli/commands/need.ts"
 import { nextCmd } from "./cli/commands/next.ts"
 import { notificationsCmd } from "./cli/commands/notifications.ts"
+import { openSharedCmd } from "./cli/commands/open-shared.ts"
 import { planCmd } from "./cli/commands/plan.ts"
 import { prCmd } from "./cli/commands/pr.ts"
 import { productCmd } from "./cli/commands/product.ts"
@@ -158,6 +159,8 @@ workflow (ask your agent to plan or implement using QualityLayer or QL); \`next\
   qualitylayer artifact list --all [--name <name or title>] · artifact list --deleted [--all]   (every project's artifacts; Recently deleted, with the command that restores each)
   qualitylayer artifact inspect <name> [--page <page>] [--revision <id>] · artifact pull <name> --out <html> [--page <page>] [--revision <id>]   (the page's source; --revision reads an earlier version from artifact history without restoring it)
   qualitylayer artifact export <name> --format html|pdf|png|markdown [--page <page> | --all-pages] [--section <id>] [--state <name>] [--out <file>]   (the App's Export as a file; Markdown comes as a .zip with its pictures, several PNG pages too)
+  qualitylayer artifact share <name> [--project] [--password | --password-stdin] [--anyway] · plan share | verify share [--password | --password-stdin] [--anyway]   (makes a link anyone can open, stored by ShipStatic for a few days; --password makes one up and prints it; only when the person asked for it, because a link cannot be taken back; what looks like a key stops it until --anyway)
+  qualitylayer open-shared <link|file.html> [--project <project or folder>] [--as plan|page] [--new-version | --copy] [--password-stdin]   (opens what someone shared: a Plan starts a new task at Plan, unapproved; anything else becomes an artifact Git does not see; where the person has a choice it asks and writes nothing)
   qualitylayer artifact comments <name> [--page <page>] [--resolved] · artifact comments <name> resolve <id…|all> | reopen|reply <id> --asked "<the person's words>"   (the comments on a task's artifact)
   qualitylayer artifact canvas <name> [--page <page>] [--project] [--operation <json>] [--json]   (read a page's variations, make one, edit it, or make it the page: artifact canvas --help)
   qualitylayer artifact canvas <name> --use-in-plan --frame <view> [--state <name>] [--theme light|dark] [--evidence <product ref>[,<ref>…]]   (Use in Plan: saves the view as a fixed selection and replies with the reference a Plan names it by)
@@ -262,6 +265,7 @@ export const commands: Record<string, Handler> = {
   comments: commentsCmd,
   task: taskCmd,
   artifact: artifactCmd,
+  "open-shared": openSharedCmd,
   board: boardCmd,
   product: productCmd,
   design: designCmd,

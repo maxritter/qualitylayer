@@ -142,7 +142,7 @@ export async function excludeArtifacts(
   const lead = text === "" || text.endsWith("\n") ? "" : "\n"
   await ctx.fs.writeFile(
     file,
-    `${text}${lead}# QualityLayer: artifacts are personal and never shared\n${line}\n`,
+    `${text}${lead}# QualityLayer: artifacts are personal and stay out of Git\n${line}\n`,
   )
   return true
 }

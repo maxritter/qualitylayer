@@ -146,7 +146,7 @@ describe("where artifacts live", () => {
     expect(await excludeArtifacts(ctx, "/repo/.git", "task")).toBe(false)
     expect(await excludeArtifacts(ctx, "/repo/.git", "project")).toBe(true)
     expect(fs.files.get("/repo/.git/info/exclude")).toBe(
-      "# git's own\n*.log\n# QualityLayer: artifacts are personal and never shared\n/docs/plans/*/artifacts/\n# QualityLayer: artifacts are personal and never shared\n/docs/artifacts/\n",
+      "# git's own\n*.log\n# QualityLayer: artifacts are personal and stay out of Git\n/docs/plans/*/artifacts/\n# QualityLayer: artifacts are personal and stay out of Git\n/docs/artifacts/\n",
     )
   })
 

@@ -1,11 +1,13 @@
 import { dirname, extname, join } from "node:path"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
-import { ARTIFACT_NAME, ARTIFACT_PAGE_NAME } from "../artifact/format.ts"
+import { ARTIFACT_FILE_MAX_BYTES, ARTIFACT_NAME, ARTIFACT_PAGE_NAME } from "../artifact/format.ts"
 import { HTML_PLAN_BYTES } from "../interaction-docs/attachment-rules.ts"
 import type { RepoRef } from "../paths.ts"
 
 export const HTML_ORIGINAL = "original-plan.html"
 export const HTML_LIMIT = HTML_PLAN_BYTES
+/** What a task keeps can be larger: a shared plan brings its pictures inside its page. */
+export const KEPT_HTML_LIMIT = ARTIFACT_FILE_MAX_BYTES
 export const tooLarge =
   "An HTML plan can be at most 4 MB including fonts and pictures. Choose a smaller page or reduce its pictures."
 const refuse = (message: string) => err({ code: "bad_args", message })

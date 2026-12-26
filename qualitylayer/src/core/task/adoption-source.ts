@@ -1,9 +1,11 @@
 import { basename, extname, resolve } from "node:path"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import type { RepoRef } from "../paths.ts"
+import type { Lineage } from "../share/types.ts"
 import {
   HTML_LIMIT,
   type HTML_ORIGINAL,
+  KEPT_HTML_LIMIT,
   packPlanPage,
   planArtifact,
   tooLarge,
@@ -19,6 +21,7 @@ export const ORIGINAL_MAX_BYTES = 512 * 1024
 const TEXT_EXTENSIONS = new Set([".md", ".markdown", ".txt", ".html"])
 export const isHtml = (name?: string) => name?.toLowerCase().endsWith(".html") === true
 export const limitFor = (name?: string) => (isHtml(name) ? HTML_LIMIT : ORIGINAL_MAX_BYTES)
+export const keptLimitFor = (name?: string) => (isHtml(name) ? KEPT_HTML_LIMIT : ORIGINAL_MAX_BYTES)
 export type OriginalFile = typeof ORIGINAL_FILE | typeof HTML_ORIGINAL
 
 export type OriginalSource =
@@ -27,6 +30,17 @@ export type OriginalSource =
   | { kind: "artifact"; name: string }
   /** Text handed over directly (stdin, a pasted plan): kept exactly as submitted. */
   | { kind: "pasted"; bytes: Uint8Array }
+  | SharedOriginal
+
+/** A plan someone else shared: its page or its text, and what came with it, from a checked bundle. */
+export type SharedOriginal = {
+  kind: "shared"
+  bytes: Uint8Array
+  name: OriginalFile
+  /** Kept under `original/`, by their path there. */
+  documents: { path: string; text: string }[]
+  lineage: Lineage
+}
 
 /** Byte signatures of files that are not a plan's text: PDF, PNG, JPEG, GIF, ZIP (docx, xlsx…). */
 const BINARY_MAGIC: [string, number[]][] = [
@@ -37,10 +51,10 @@ const BINARY_MAGIC: [string, number[]][] = [
   ["a ZIP archive or Office document", [0x50, 0x4b, 0x03, 0x04]],
 ]
 
-function checkOriginalBytes(bytes: Uint8Array, name?: string): string | null {
+function checkOriginalBytes(bytes: Uint8Array, name: string | undefined, limit: number) {
   if (name !== undefined && !TEXT_EXTENSIONS.has(extname(name).toLowerCase()))
     return `${basename(name)} is not a plan file. Give an artifact name, a .html, .md, .markdown or .txt file, or pipe its text with --from-plan -.`
-  if (bytes.length > limitFor(name))
+  if (bytes.length > limit)
     return isHtml(name)
       ? tooLarge
       : `The plan is ${Math.ceil(bytes.length / 1024)} KB; an original plan can be at most ${ORIGINAL_MAX_BYTES / 1024} KB.`
@@ -56,8 +70,12 @@ function checkOriginalBytes(bytes: Uint8Array, name?: string): string | null {
  * size bound. A PDF, an image or any binary file is refused; it can travel as context, never as the
  * plan. Returns the text exactly as the bytes hold it (a BOM and CRLF line ends included).
  */
-export function checkOriginal(bytes: Uint8Array, name?: string): Result<string> {
-  const byteIssue = checkOriginalBytes(bytes, name)
+export function checkOriginal(
+  bytes: Uint8Array,
+  name?: string,
+  limit = limitFor(name),
+): Result<string> {
+  const byteIssue = checkOriginalBytes(bytes, name, limit)
   if (byteIssue !== null) return refused(byteIssue)
   let text: string
   try {
@@ -75,7 +93,7 @@ export async function readOriginalBytes(ctx: Ctx, path: string, limit: number) {
 }
 
 type PlanFile = { bytes: Uint8Array; name?: string }
-type DiskSource = Exclude<OriginalSource, { kind: "pasted" }>
+type DiskSource = Exclude<OriginalSource, { kind: "pasted" | "shared" }>
 
 async function sourcePath(ctx: Ctx, repo: RepoRef, source: DiskSource): Promise<Result<string>> {
   if (source.kind === "file") {
@@ -117,6 +135,7 @@ export async function planInput(
   source: OriginalSource,
 ): Promise<Result<PlanFile>> {
   if (source.kind === "pasted") return ok({ bytes: source.bytes })
+  if (source.kind === "shared") return ok({ bytes: source.bytes, name: source.name })
   try {
     const path = await sourcePath(ctx, repo, source)
     return path.ok ? await fromDisk(ctx, path.data, source) : path

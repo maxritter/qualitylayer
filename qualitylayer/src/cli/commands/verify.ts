@@ -25,6 +25,7 @@ import {
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { documentExportCmd, documentExportUsage } from "./document-export.ts"
 import { withTaskExtras } from "./next.ts"
+import { documentShareCmd, documentShareUsage } from "./share.ts"
 import { parseArgs } from "./shared.ts"
 import { withPageToDraw, withReviewShown } from "./verify-page.ts"
 
@@ -181,8 +182,9 @@ function suiteWords({ label, fact, checks }: VerifySuite): string {
   return `${label}: ${fact === "suite.passed" ? "passed" : "not complete"}`
 }
 
-/** `verify export` writes the Review to a file; everything else verifies. */
+/** `verify export` writes the Review to a file and `verify share` to a link; everything else verifies. */
 export async function verifyOrExportCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
+  if (args[0] === "share") return documentShareCmd(ctx, "verify", args.slice(1))
   return args[0] === "export"
     ? documentExportCmd(ctx, "verify", args.slice(1))
     : verifyCmd(ctx, args)
@@ -247,5 +249,6 @@ const VERB_USAGE: Record<VerifyVerb, string> = {
 /** `verify <verb> --help`: that verb's own usage; null for plain `verify --help`. */
 export function verifySubUsage(sub: string | undefined): string | null {
   if (sub === "export") return documentExportUsage("verify")
+  if (sub === "share") return documentShareUsage("verify")
   return VERBS.includes(sub as VerifyVerb) ? VERB_USAGE[sub as VerifyVerb] : null
 }

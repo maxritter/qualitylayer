@@ -125,23 +125,34 @@ export async function documentExportInput(
   format: ExportFormat,
 ): Promise<Result<ExportInput>> {
   const page = await drawnPage(ctx, task, step)
-  if (page !== null) {
-    const title = documentTitle(task.title, step)
-    const width = artifactMeta(page).width ?? 1280
-    return ok(await artifactExportInput(title, format, [{ title, html: page, width }]))
-  }
+  if (page === null) return writtenDocumentInput(ctx, task, step, { format })
+  const title = documentTitle(task.title, step)
+  const width = artifactMeta(page).width ?? 1280
+  return ok(await artifactExportInput(title, format, [{ title, html: page, width }]))
+}
+
+/**
+ * The step's document as an export draws it. `text` takes its place for a reader elsewhere: then
+ * neither the task's folder nor a decision is named.
+ */
+export async function writtenDocumentInput(
+  ctx: Ctx,
+  task: Task,
+  step: DocumentJob["step"],
+  { format, text }: { format: ExportFormat; text?: string },
+): Promise<Result<ExportInput>> {
   const chrome = findChrome((name) => ctx.env.get(name))
   if (chrome === null) return bad(NO_CHROME)
   const path = join(task.dir, folderDoc(step))
   if (!(await ctx.fs.exists(path))) return bad(`The task has no ${folderDoc(step)} yet.`)
-  const markdown = await ctx.fs.readFile(path)
+  const markdown = text ?? (await ctx.fs.readFile(path))
   const html = await documentPage({
     step,
     format,
     markdown,
-    task: task.slug,
+    task: text === undefined ? task.slug : task.title,
     title: documentTitle(task.title, step),
-    state: recordedDecision(await currentTaskGate(ctx, task)),
+    state: text === undefined ? recordedDecision(await currentTaskGate(ctx, task)) : "",
     designs: await drawDesigns(ctx, task, markdown),
     evidence: await readPictures(ctx, task, markdown),
   })

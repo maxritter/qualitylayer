@@ -1,0 +1,110 @@
+// Makes a link through ShipStatic's SDK, always without an account: a token in the environment is
+// neither read nor sent. The SDK is loaded only when somebody shares.
+
+import type { DeploymentCreateResponse } from "@shipstatic/ship"
+import { type Ctx, ok, type Result } from "../../ctx.ts"
+import { SHIP_API, sharedPageUrl, shipFetch } from "./address.ts"
+import { SHARE_SEND_MS } from "./limits.ts"
+import { shareRefused } from "./refusal.ts"
+import type { ShareLink } from "./types.ts"
+
+const CLAIM = /^https:\/\/my\.shipstatic\.com\/claim\/[A-Za-z0-9_-]{16,128}$/
+
+/**
+ * What ShipStatic answered, by name. The address of its preview picture is left behind here: that
+ * picture shows a protected page to anyone who has it.
+ */
+function linkOf(
+  { url, expires, password, claim }: Partial<DeploymentCreateResponse>,
+  asked: string | undefined,
+  at: number,
+): Result<ShareLink> {
+  const page = typeof url === "string" ? sharedPageUrl(url) : null
+  if (page === null || typeof expires !== "number" || !Number.isFinite(expires))
+    return shareRefused("refused", "ShipStatic answered in a way QualityLayer does not know.")
+  if (asked !== undefined && password !== true) return notProtected()
+  return ok({
+    url: page,
+    at,
+    ends: expires * 1000,
+    ...(asked === undefined ? {} : { password: asked }),
+    ...(typeof claim === "string" && CLAIM.test(claim) ? { claim } : {}),
+  })
+}
+
+const notProtected = () =>
+  shareRefused(
+    "refused",
+    "ShipStatic made the link but did not lock it, so it is not shown. It ends by itself in a few days. Try again later.",
+  )
+
+/** The request as it may leave: no sign-in of any kind, and no way to another address. */
+function anonymous(ctx: Ctx) {
+  const send = shipFetch(ctx)
+  return (input: string | URL | Request, init: RequestInit = {}) => {
+    const headers = new Headers(init.headers)
+    headers.delete("authorization")
+    const { credentials: _credentials, ...rest } = init
+    return send(String(input), { ...rest, headers, redirect: "error" })
+  }
+}
+
+type ShipFailure = { message: string; status?: number; isNetworkError(): boolean }
+
+function refusalOf(cause: unknown): Result<never> {
+  const failure = cause as Partial<ShipFailure>
+  if (failure.status === 429)
+    return shareRefused(
+      "busy",
+      "ShipStatic takes no more pages from here for now. Try again later.",
+    )
+  if (failure.isNetworkError?.())
+    return shareRefused(
+      "offline",
+      "ShipStatic did not answer, so there may be no link. Check your connection, then try again.",
+    )
+  return shareRefused(
+    "refused",
+    `ShipStatic refused the page: ${failure.message ?? "no reason given"}`,
+  )
+}
+
+/** A protected page answers 401 to anyone without its password. */
+async function isLocked(ctx: Ctx, url: string): Promise<boolean> {
+  const answer = await shipFetch(ctx)(url, {
+    redirect: "manual",
+    signal: AbortSignal.timeout(15_000),
+  }).catch(() => null)
+  await answer?.body?.cancel().catch(() => {})
+  return answer?.status === 401
+}
+
+/** Puts one page online. The request that creates it is sent once: asking again makes a second link. */
+export async function publishPage(
+  ctx: Ctx,
+  html: string,
+  password: string | undefined,
+): Promise<Result<ShareLink>> {
+  const { Ship } = await import("@shipstatic/ship")
+  // `session` keeps the SDK from taking a token out of the environment; the request carries none.
+  const ship = new Ship({
+    apiUrl: SHIP_API,
+    session: true,
+    maxRetries: 0,
+    timeout: SHARE_SEND_MS,
+    fetch: anonymous(ctx) as typeof fetch,
+  })
+  const page = new File([html], "index.html", { type: "text/html" })
+  try {
+    const answer = await ship.deploy([page], {
+      spaDetect: false,
+      pathDetect: false,
+      ...(password === undefined ? {} : { password }),
+    })
+    const link = linkOf(answer, password, ctx.clock.now())
+    if (!link.ok || password === undefined) return link
+    return (await isLocked(ctx, link.data.url)) ? link : notProtected()
+  } catch (cause) {
+    return refusalOf(cause)
+  }
+}

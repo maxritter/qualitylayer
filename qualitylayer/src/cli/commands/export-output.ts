@@ -2,8 +2,10 @@
 
 import { writeFile } from "node:fs/promises"
 import { dirname, resolve } from "node:path"
+import { exportName } from "../../core/export/prepare.ts"
 import type { ExportInput } from "../../core/export/types.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
+import type { ShareTarget } from "../../server/share-page.ts"
 
 const bad = (message: string): Result<never> => err({ code: "bad_args", message })
 
@@ -15,7 +17,7 @@ function extensionOf({ format, pages }: Pick<ExportInput, "format" | "pages">): 
 /** `--out`, or the export's own name in this folder. A file that exists is never replaced. */
 async function outputPath(
   ctx: Ctx,
-  input: ExportInput,
+  input: Pick<ExportInput, "format" | "pages" | "name">,
   out: string | true | undefined,
 ): Promise<Result<string>> {
   const extension = extensionOf(input)
@@ -38,4 +40,22 @@ export async function writeExport(ctx: Ctx, input: ExportInput, out: string | tr
   await writeFile(path.data, Buffer.from(made.data.base64, "base64"), { flag: "wx" })
   const { warning } = made.data
   return ok({ path: path.data, format: input.format, ...(warning ? { warning } : {}) })
+}
+
+/** The whole page as HTML, with the data that lets QualityLayer open it again: the file Share gives. */
+export async function writeHtmlExport(
+  ctx: Ctx,
+  target: ShareTarget,
+  out: string | true | undefined,
+) {
+  const { sharedFile } = await import("../../server/share.ts")
+  const made = await sharedFile(ctx, target)
+  if (!made.ok) return made
+  const { html, title, pages, warning } = made.data
+  const name = exportName(title)
+  const path = await outputPath(ctx, { format: "html", pages: [], name }, out)
+  if (!path.ok) return path
+  await ctx.fs.mkdir(dirname(path.data))
+  await writeFile(path.data, html, { flag: "wx" })
+  return ok({ path: path.data, format: "html", pages, ...(warning ? { warning } : {}) })
 }

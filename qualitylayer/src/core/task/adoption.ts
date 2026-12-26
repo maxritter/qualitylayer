@@ -11,16 +11,25 @@ import { detectAgent } from "../agents/detect.ts"
 import type { Answers } from "../config-values.ts"
 import { RECORDS_DIR } from "../docs/names.ts"
 import { projectRuntimeDir, type RepoRef } from "../paths.ts"
-import { HTML_LIMIT, HTML_ORIGINAL } from "./adoption-page.ts"
+import type { Lineage } from "../share/types.ts"
+import { HTML_ORIGINAL } from "./adoption-page.ts"
+import {
+  documentsIntact,
+  type KeptDocument,
+  keepDocuments,
+  keepEarlier,
+} from "./adoption-shared.ts"
 import {
   checkOriginal,
   isHtml,
+  keptLimitFor,
   limitFor,
   ORIGINAL_FILE,
   type OriginalFile,
   type OriginalSource,
   planInput,
   readOriginalBytes,
+  type SharedOriginal,
 } from "./adoption-source.ts"
 import { sessionKey } from "./binding.ts"
 import { advance } from "./machine.ts"
@@ -34,6 +43,7 @@ export {
   type OriginalSource,
   PASTED_PLAN_FILE,
   planInput,
+  type SharedOriginal,
 } from "./adoption-source.ts"
 /** Where the plan came from and its digest. */
 export const ADOPTION_RECORD = `${RECORDS_DIR}/adoption.json`
@@ -45,6 +55,10 @@ export type AdoptionRecord = {
   supplier: string
   adopted_at: number
   original: { file: OriginalFile; sha256: string; bytes: number }
+  /** What came with a shared plan, kept beside the original and bound like it. */
+  documents?: KeptDocument[]
+  /** Which shared page this plan is a version of. */
+  lineage?: Lineage
 }
 
 const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex")
@@ -83,7 +97,7 @@ export async function originalDigest(
 ): Promise<string> {
   const name = file ?? (await originalFile(ctx, task))
   try {
-    return sha256(await readOriginalBytes(ctx, originalPath(task, name), limitFor(name)))
+    return sha256(await readOriginalBytes(ctx, originalPath(task, name), keptLimitFor(name)))
   } catch {
     return "missing"
   }
@@ -97,7 +111,8 @@ export async function originalIntact(ctx: Ctx, task: Pick<Task, "dir">): Promise
   const record = await readAdoption(ctx, task)
   return (
     record !== null &&
-    record.original.sha256 === (await originalDigest(ctx, task, record.original.file))
+    record.original.sha256 === (await originalDigest(ctx, task, record.original.file)) &&
+    (await documentsIntact(ctx, task, record.documents))
   )
 }
 
@@ -141,26 +156,40 @@ async function resumedAdoptedTask(
     : null
 }
 
+type AdoptedSource = {
+  source: OriginalSource
+  name?: string
+  text: string
+  digest: string
+  byteLength: number
+}
+
 async function ensureAdoptionRecord(
   ctx: Ctx,
   task: Task,
-  params: {
-    sourceKind: OriginalSource["kind"]
-    name?: string
-    text: string
-    digest: string
-    byteLength: number
-  },
+  params: AdoptedSource,
 ): Promise<Result<void>> {
   if ((await readAdoption(ctx, task)) !== null) {
     return (await originalIntact(ctx, task))
       ? ok(undefined)
       : refused(await originalChanged(ctx, task))
   }
+  return writeAdoption(ctx, task, params)
+}
+
+async function writeAdoption(ctx: Ctx, task: Task, params: AdoptedSource): Promise<Result<void>> {
+  const { source } = params
+  const shared =
+    source.kind === "shared"
+      ? {
+          documents: await keepDocuments(ctx, task, source.documents),
+          lineage: source.lineage,
+        }
+      : {}
   const record: AdoptionRecord = {
     version: 1,
     source: {
-      kind: params.sourceKind,
+      kind: source.kind,
       ...(params.name !== undefined ? { name: params.name } : {}),
     },
     supplier: detectAgent(ctx.env),
@@ -170,6 +199,7 @@ async function ensureAdoptionRecord(
       sha256: params.digest,
       bytes: params.byteLength,
     },
+    ...shared,
   }
   const path = originalPath(task, record.original.file)
   await ctx.fs.atomicWrite(path, params.text)
@@ -189,7 +219,9 @@ async function readValidatedSource(
 ): Promise<Result<{ bytes: Uint8Array; name?: string; text: string; digest: string }>> {
   const read = await planInput(ctx, repo, source)
   if (!read.ok) return read
-  const checked = checkOriginal(read.data.bytes, read.data.name)
+  const { bytes, name } = read.data
+  const limit = source.kind === "shared" ? keptLimitFor(name) : limitFor(name)
+  const checked = checkOriginal(bytes, name, limit)
   if (!checked.ok) return checked
   return ok({
     bytes: read.data.bytes,
@@ -203,7 +235,7 @@ async function createAndRecordAdoptedTask(
   ctx: Ctx,
   repo: RepoRef,
   params: {
-    sourceKind: OriginalSource["kind"]
+    source: OriginalSource
     bytes: Uint8Array
     name?: string
     text: string
@@ -219,10 +251,11 @@ async function createAndRecordAdoptedTask(
       : headingOf(params.text)) ??
     params.name ??
     "Existing plan"
+  const plan = params.source.kind === "shared" ? "plan someone shared" : "existing plan"
   const started = await startTask(
     ctx,
     repo,
-    `Implement the existing plan in ${html ? HTML_ORIGINAL : ORIGINAL_FILE} (sha256 ${params.digest.slice(0, 12)}).`,
+    `Implement the ${plan} in ${html ? HTML_ORIGINAL : ORIGINAL_FILE} (sha256 ${params.digest.slice(0, 12)}).`,
     {
       title,
       type: params.options.type ?? "feature",
@@ -238,7 +271,7 @@ async function createAndRecordAdoptedTask(
     )
   // A new task starts at the Plan: its original and record are written once, before anything reads them.
   const recorded = await ensureAdoptionRecord(ctx, task, {
-    sourceKind: params.sourceKind,
+    source: params.source,
     name: params.name,
     text: params.text,
     digest: params.digest,
@@ -275,7 +308,7 @@ export async function adoptExistingPlan(
   )
   if (resumed !== null) return ok({ task: resumed, created: false })
   const adopted = await createAndRecordAdoptedTask(ctx, repo, {
-    sourceKind: source.kind,
+    source,
     bytes,
     name,
     text,
@@ -352,24 +385,27 @@ export async function adoptChatPlan(
   return entered
 }
 
-/** Text for the planner, separate from instructions. The file remains authoritative for drawings. */
-export async function originalPageContext(ctx: Ctx, task: Task) {
-  const path = originalPath(task, HTML_ORIGINAL)
-  try {
-    const html = new TextDecoder().decode(await readOriginalBytes(ctx, path, HTML_LIMIT))
-    const { pageMarkdown } = await import("../stop/markdown.ts")
-    const { bodyOf, within, attrOf, isHeading } = await import("../stop/markdown-nodes.ts")
-    const body = bodyOf(html)
-    const sections = body
-      ? within(body).flatMap((node) => {
-          const id = attrOf(node, "id")
-          return id && (node.tagName === "section" || node.tagName === "article" || isHeading(node))
-            ? [id]
-            : []
-        })
-      : []
-    return { original_plan: { path, text: pageMarkdown(html), sections } }
-  } catch {
-    return { original_plan: { path } }
-  }
+/**
+ * A shared plan that is still being planned takes a later version: the earlier original goes beside
+ * it, the record names the new one, and an approval asked for on the old text no longer stands.
+ */
+export async function replaceSharedPlan(
+  ctx: Ctx,
+  task: Task,
+  source: SharedOriginal,
+): Promise<Result<void>> {
+  const record = await readAdoption(ctx, task)
+  if (task.stage !== "plan" || record?.source.kind !== "shared")
+    return refused(
+      "This task no longer takes another version of its plan. Start a new task from it.",
+    )
+  const validated = await readValidatedSource(
+    ctx,
+    { root: task.repoRoot, id: task.repoId, commonDir: "" },
+    source,
+  )
+  if (!validated.ok) return validated
+  await keepEarlier(ctx, task, record.original.file, record.lineage?.round ?? 1)
+  const { bytes, ...read } = validated.data
+  return writeAdoption(ctx, task, { source, ...read, byteLength: bytes.length })
 }

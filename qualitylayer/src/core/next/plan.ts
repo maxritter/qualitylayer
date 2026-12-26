@@ -17,7 +17,8 @@ import { outsideApp } from "../gate/outside-wait.ts"
 import { staff } from "../helper-staff.ts"
 import { helperResults, startHelpers } from "../helpers.ts"
 import { handleOf, readRun } from "../review/cross.ts"
-import { isAdopted, originalFile, originalPageContext, originalPath } from "../task/adoption.ts"
+import { isAdopted, originalFile, originalPath } from "../task/adoption.ts"
+import { originalPlanContext } from "../task/adoption-context.ts"
 import { type Task, withoutBareSlots } from "../task/store.ts"
 import { taskFlow } from "../task-flow.ts"
 import {
@@ -145,7 +146,7 @@ export async function planPayload(
     ...(await agentsFields(ctx, task, "plan", `Plan: ${task.title}`)),
     ci_workflows: await ciWorkflows(ctx, task.repoRoot),
     context: await contextOf(ctx, "plan", task, original ? [originalPath(task, original)] : []),
-    ...(original === "original-plan.html" ? await originalPageContext(ctx, task) : {}),
+    ...(original ? await originalPlanContext(ctx, task) : {}),
     ...(task.ui ? await artifactToolsField(ctx, task) : {}),
     ...flowFields(flow),
     ...(review !== null ? { reviews: [handleOf(task, review, outsideApp(ctx, task))] } : {}),

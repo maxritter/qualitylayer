@@ -6,8 +6,8 @@ import { promoteChat } from "../core/chat/promote.ts"
 import { readConfig } from "../core/config.ts"
 import { validateDoc } from "../core/docs/validate.ts"
 import { artifactPath } from "../core/docs/visuals.ts"
-import { checkOriginal, ORIGINAL_MAX_BYTES } from "../core/task/adoption.ts"
-import { HTML_LIMIT, HTML_ORIGINAL, packPlanPage, tooLarge } from "../core/task/adoption-page.ts"
+import { HTML_ORIGINAL } from "../core/task/adoption-page.ts"
+import { keptLimitFor } from "../core/task/adoption-source.ts"
 import { isCurrentLayout, type Task } from "../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
 import { publicationContext } from "../publication-fs.ts"
@@ -17,6 +17,8 @@ import { EARLIER_AGENT_NAME, NUMBERED_DOC_NAME } from "./api-summary-helpers.ts"
 import type { Evidence } from "./api-types.ts"
 import { type Opener, type OpenHow, openablePath, openFile } from "./open-file.ts"
 import { openInEditor } from "./open-in-editor.ts"
+
+export { originalArtifact } from "./api-original.ts"
 
 const IMAGE_TYPES: Record<string, string> = {
   png: "image/png",
@@ -100,10 +102,7 @@ async function loadDocumentText(
     const text =
       regular && ctx.fs.readRegularFile
         ? new TextDecoder("utf-8", { fatal: true }).decode(
-            await ctx.fs.readRegularFile(
-              path,
-              name === HTML_ORIGINAL ? HTML_LIMIT : ORIGINAL_MAX_BYTES,
-            ),
+            await ctx.fs.readRegularFile(path, keptLimitFor(name)),
           )
         : await ctx.fs.readFile(path)
     return ok(text)
@@ -148,36 +147,6 @@ async function readDocument(ctx: Ctx, task: Task, name: string) {
           ? report.data
           : { valid: false, doc: name, errors: [] },
   })
-}
-
-/** Read exactly one registered page, without adding the viewer's script or policy to the original. */
-export async function originalArtifact(
-  ctx: Ctx,
-  scope: "task" | "project",
-  id: string,
-  file: string,
-) {
-  const { locateArtifact } = await import("./artifacts-locate.ts")
-  const { safeArtifactPath, artifactAnchor } = await import("../core/artifact/workspace.ts")
-  const found = await locateArtifact(ctx, scope, id, file)
-  if (!found.ok) return found
-  const { home, path } = found.data
-  try {
-    await safeArtifactPath(ctx, artifactAnchor(home), path)
-    if (!ctx.fs.readRegularFile) throw Error("Cannot verify the original file.")
-    const checked = checkOriginal(await ctx.fs.readRegularFile(path, HTML_LIMIT), HTML_ORIGINAL)
-    if (!checked.ok) return checked
-    const packed = await packPlanPage(ctx, path, checked.data)
-    return packed.ok ? ok({ html: packed.data }) : packed
-  } catch (error) {
-    return err({
-      code: "bad_args",
-      message:
-        error instanceof Error && error.message.includes("oversized")
-          ? tooLarge
-          : "Could not read this artifact. Choose another page or attach a file.",
-    })
-  }
 }
 
 export async function docContent(ctx: Ctx, id: string, name: string) {

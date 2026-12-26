@@ -16,6 +16,7 @@ const STATUS = new Map<HarnessError["code"], number>([
   ["licence_required", 402],
   ["licence_unchecked", 402],
   ["validation_failed", 422],
+  ["share_refused", 422],
   ["rate_limited", 429],
 ])
 

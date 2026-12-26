@@ -11,6 +11,9 @@ const OPEN_WRITES: readonly RegExp[] = [
   /^\/api\/(?:factories|components)\/.+/,
   // Reading a page tells the server so, opens it elsewhere or takes it along.
   /^\/api\/export$/,
+  /^\/api\/(?:tasks|projects)\/[^/]+\/(?:artifacts\/[^/]+\/share|share\/[^/]+)(?:\/file)?$/,
+  // Looking at what a shared page holds; opening it is work.
+  /^\/api\/shared\/preview$/,
   /^\/api\/interaction\/shell\/notifications\/clear$/,
   /^\/api\/tasks\/[^/]+\/(?:viewing|open|title)$/,
   /^\/api\/(?:tasks|projects)\/[^/]+\/artifacts\/[^/]+\/(?:open|selection)$/,

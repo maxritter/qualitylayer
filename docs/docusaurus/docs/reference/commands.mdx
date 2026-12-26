@@ -71,6 +71,7 @@ Keep a task's questions and approvals in your agent's chat ([In your agent](../w
 | `settings set offerWorkflow false` | Your agent stops offering QualityLayer when you ask it to plan |
 | `settings set herdr off` | Removes the [panel in Herdr Desktop](../work-in-your-agent.mdx#herdr); `on` places it again |
 | `read 01-plan.md [--lead]` · `read artifact <name>` | Read a document, or a page such as `page-plan`, as text |
+| `plan share [--password \| --password-stdin]` · `verify share [--password \| --password-stdin]` | Make a link to the page of the Plan or the result. Only when you asked for it. `--password` makes a password up and prints it |
 | `plan export --out <folder>` | Export the Plan with its agents' file and pictures, and list any picture it could not make |
 | `plan export --format html\|pdf\|markdown [--out <file>]` · `verify export --format html\|pdf\|markdown [--out <file>]` | Export the Plan or the Review as the App does. Markdown comes as a ZIP with its pictures. Needs Chrome |
 
@@ -125,6 +126,8 @@ Outside the App, `gate wait` holds your agent at the Plan approval, a running re
 | `artifact delete <name>` · `artifact restore <name>` | Move a whole draft to **Recently deleted** or restore it without overwriting a new file or folder. Choose `--project` or `--task <slug>` to specify which draft. `retire` works like `delete` |
 | `artifact inspect <name>` | To delete only the version you inspected, pass `--if-match` with `folderRevision` for a whole folder or `revision` for a single page |
 | `artifact delete <name> --page <file.html>` | Delete just one page. Use the same `--page` with `artifact history <name>` and `artifact restore <name> --revision <id> --if-match 0` to recover a missing page |
+| `artifact share <name> [--project] [--password \| --password-stdin] [--anyway]` | Make a link to an artifact, stored by ShipStatic for a few days. A link cannot be taken back. What looks like a key stops the command until you add `--anyway` |
+| `open-shared <link \| file.html> [--project <project or folder>] [--as plan\|page] [--new-version \| --copy] [--password-stdin]` | Open what someone shared. A Plan starts a new task at Plan, not approved. Anything else becomes an artifact that Git does not see. Where you have a choice, it asks and writes nothing |
 | `artifact comments <name> [--page <page>] resolve all` | Resolve only the task comments the agent has read on that page that still need an answer. Existing answers stay visible |
 | `artifact comments <name> --resolved` · `artifact comments <name> reopen\|reply <id> --asked "<your words>"` | List resolved comments. Reopen one, or reply with what you said in the chat |
 | `artifact canvas <name> [--page <page>] [--project] [--operation <json>]` | Read a page's variations, make one, edit it, or make it the page (`--help` lists each operation) |

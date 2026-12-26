@@ -20,6 +20,7 @@ import { newCmd } from "./artifact-new.ts"
 import { openCmd } from "./artifact-open.ts"
 import { adoptCmd, contextCmd, guideCmd, reviewCmd } from "./artifact-review.ts"
 import { revisionCmd } from "./artifact-revision.ts"
+import { shareCmd } from "./artifact-share.ts"
 import {
   ADOPTION_USAGE,
   type ArtifactFlags,
@@ -33,6 +34,7 @@ import { readArtifactPage, shotCmd } from "./artifact-shot.ts"
 import { showCmd } from "./artifact-show.ts"
 import { tokensCmd } from "./artifact-tokens.ts"
 import { workspaceCmd } from "./artifact-workspace.ts"
+import { ARTIFACT_SHARE_USAGE, SHARE_FLAGS } from "./share.ts"
 import { parseArgs } from "./shared.ts"
 
 export { readArtifactPage }
@@ -56,6 +58,7 @@ const STRICT_FLAGS: Readonly<Record<string, readonly string[]>> = {
   canvas: ["project", "page", "operation", "use-in-plan", "frame", "state", "theme", "evidence"],
   check: ["project", "page", "render"],
   export: ["project", "page", "out", "format", "all-pages", "state", "section"],
+  share: SHARE_FLAGS,
   inspect: ["project", "page", "revision"],
   keep: ["project", "only-here", "title", "purpose", "to", "pages", "link"],
   list: ["project", "lasting", "name", "compact", "all", "deleted"],
@@ -99,6 +102,7 @@ const SUB_USAGE = {
   import: "qualitylayer artifact import <name> --from <html> --if-match <revision|0> [--project]",
   export:
     "qualitylayer artifact export <name> --out <html> [--project] [--page <page>] · artifact export <name> --format html|pdf|png|markdown [--page <page>] [--section <id>] [--state <name>] [--out <file>] · artifact export <name> --format html|pdf|png|markdown --all-pages [--out <file>] (several PNG pages become one .zip; pdf and png need Chrome)",
+  share: ARTIFACT_SHARE_USAGE,
   copy: "qualitylayer artifact copy <name> --to <name> --if-match <revision> [--project]",
   rename: "qualitylayer artifact rename <name> --to <name> --if-match <revision> [--project]",
   delete:
@@ -133,6 +137,7 @@ export const ARTIFACT_FULL_USAGE = [
   SUB_USAGE.pull,
   SUB_USAGE.import,
   SUB_USAGE.export,
+  SUB_USAGE.share,
   SUB_USAGE.copy,
   SUB_USAGE.rename,
   SUB_USAGE.delete,
@@ -194,6 +199,7 @@ export async function artifactWorkflowTask(ctx: Ctx, args: string[]): Promise<Ta
       "inspect",
       "pull",
       "export",
+      "share",
       "history",
       "shot",
       "check",
@@ -311,6 +317,7 @@ function dispatchArtifactSub(
     context: () => contextCmd(ctx, at),
     open: () => openCmd(ctx, at, name, flags),
     new: () => newCmd(ctx, at, name, flags),
+    share: () => shareCmd(ctx, at, name, flags),
     show: () => showCmd(ctx, at, name, flags),
     keep: () => keepCmd(ctx, at, name, flags),
     list: () => listCmd(ctx, at, flags),

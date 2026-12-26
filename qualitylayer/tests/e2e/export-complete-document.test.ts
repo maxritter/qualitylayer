@@ -3,6 +3,7 @@ import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import type { Browser, Page } from "@playwright/test"
+import { splitBlocks } from "../../src/core/share/block.ts"
 import { findChrome, pairedUrl } from "../helpers/chrome.ts"
 import { chromium } from "../helpers/chromium.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
@@ -71,8 +72,11 @@ async function sameByCommand(repo: Awaited<ReturnType<typeof tmpRepo>>, slug: st
   expect(made.code, made.stdout || made.stderr).toBe(0)
   expect(made.json).toMatchObject({ ok: true, task: slug, path: out, format })
   if (extension === "pdf") return expect(await pdfText(out)).toBe(await pdfText(app))
+  // The file by command also carries the data QualityLayer opens it again with.
   if (extension === "html")
-    return expect(words(await Bun.file(out).text())).toBe(words(await Bun.file(app).text()))
+    return expect(words(splitBlocks(await Bun.file(out).text()).page)).toBe(
+      words(splitBlocks(await Bun.file(app).text()).page),
+    )
   const [mine, theirs] = await Promise.all(
     [out, app].map(async (path) => zipEntries(Buffer.from(await Bun.file(path).arrayBuffer()))),
   )

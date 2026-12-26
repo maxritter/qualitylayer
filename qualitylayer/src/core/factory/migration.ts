@@ -4,769 +4,67 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { stringify as stringifyYaml } from "yaml"
-import type {
-  MigrationEquivalenceDiff,
-  MigrationResult,
-  MigrationStatusView,
-} from "../../factory-contracts.ts"
+import type { FactoryDiagnostic, MigrationResult } from "../../factory-contracts.ts"
 import { atomicWrite, withFileLock } from "../../file-lock.ts"
-import { isNativeAgent, NATIVE_AGENTS, type NativeAgent } from "../agents/ids.ts"
-import { byCode } from "../code-order.ts"
+import { isNativeAgent } from "../agents/ids.ts"
 import { askedNothing, withPermissionChoice, withTodaysPermissions } from "../config-permission.ts"
 import { settleConfig } from "../config-settle.ts"
-import { type Config, CURRENT_DEFAULTS_VERSION, DEFAULT_CONFIG } from "../config-values.ts"
-import { gateModeOf } from "../flow.ts"
-import {
-  designReviewOf,
-  independentReviewModeOf,
-  secondOpinionModeOf,
-  securityScansModeOf,
-} from "../review-modes.ts"
+import { type Config, DEFAULT_CONFIG } from "../config-values.ts"
+import { secondOpinionModeOf } from "../review-modes.ts"
 import { sha256Text } from "./components/digest.ts"
-import type { StandardOverlayDoc } from "./overlay.ts"
+import { verifyMigrationEquivalence } from "./migration-equivalence.ts"
+import { BACKUP_FILE_NAME, OVERLAY_FILE_NAME, SETTINGS_VERSION } from "./migration-keys.ts"
+import {
+  readFileOptional,
+  readMigrationStatus,
+  writeMigrationStatusRecord,
+} from "./migration-status.ts"
+import { type MigratedConfig, migrateConfigPure } from "./migration-transform.ts"
+import { errorText, isRecord } from "./plain-record.ts"
 import { validateQlDef } from "./schemas.ts"
+import type { StandardOverlayDoc } from "./standard-overlay.ts"
 
-export const SETTINGS_VERSION = 17 as const
-export const BACKUP_FILE_NAME = "config.pre-factories.json" as const
-export const OVERLAY_FILE_NAME = "standard.override.yaml" as const
-const STATUS_FILE_NAME = "migration-status.json"
-
-/** Every leaf of `Config` (72 distinct keys, per-CLI keys written as `<agent>`). */
-export const MIGRATION_KEY_MAP: readonly (readonly [string, string, string, string])[] = [
-  [
-    "defaultsVersion",
-    "Settings (internal)",
-    "defaultsVersion",
-    "16 becomes 17; the old number is kept in the overlay's migrated.defaultsVersion",
-  ],
-  ["answers", "Settings › General · Answer questions in", "answers", "unchanged"],
-  [
-    "approvals",
-    "Settings › General · Approve in",
-    "approvals",
-    "unchanged; unset still follows Answer questions in",
-  ],
-  ["answerPlaceChosen", "Settings › General (internal)", "answerPlaceChosen", "unchanged"],
-  ["offerWorkflow", "Settings › General · Offer QualityLayer", "offerWorkflow", "unchanged"],
-  ["herdr", "Settings › General · Panel in Herdr", "herdr", "unchanged"],
-  ["artifactAgent", "Settings › Models · New standalone artifacts", "artifactAgent", "unchanged"],
-  [
-    "securityScans.advisories",
-    "Settings › General · Dependency advisories",
-    "advisories",
-    "moved out of the scans' mode: osv.dev or Local copy stays a machine choice",
-  ],
-  [
-    "gateMode",
-    "Overlay · parameters.approvalCadence",
-    "approvalCadence",
-    "two-gates, verify-only or autonomous: the stored value as it is",
-  ],
-  ["planHandover", "Overlay · parameters.planHandover", "planHandover", "continue or fresh"],
-  [
-    "independentReview.mode",
-    "Overlay · parameters.independentReview",
-    "independentReview",
-    "off, auto or always",
-  ],
-  [
-    "independentReview.enabled",
-    "Overlay · parameters.independentReview",
-    "independentReview",
-    "derived: mode is not off",
-  ],
-  [
-    "securityScans.mode",
-    "Overlay · parameters.securityScans",
-    "securityScans",
-    "off, auto or always",
-  ],
-  [
-    "securityScans.enabled",
-    "Overlay · parameters.securityScans",
-    "securityScans",
-    "derived: mode is not off",
-  ],
-  ["designReview", "Overlay · parameters.designReview", "designReview", "off, auto or always"],
-  [
-    "secondOpinion.enabled",
-    "Overlay · parameters.secondOpinion",
-    "secondOpinion",
-    "false becomes off; true becomes always when Plan or change is Always, else auto",
-  ],
-  [
-    "secondOpinion.plan",
-    "Overlay · reviews.second-opinion.points.plan",
-    "points.plan",
-    "written when it differs from what the mode implies",
-  ],
-  [
-    "secondOpinion.change",
-    "Overlay · reviews.second-opinion.points.change",
-    "points.change",
-    "as for plan",
-  ],
-  [
-    "secondOpinion.reviewers.<agent>.agent",
-    "Overlay · reviews.second-opinion.pairing.<agent>.agent",
-    "pairing",
-    "written unless auto",
-  ],
-  [
-    "secondOpinion.reviewers.<agent>.model",
-    "Overlay · reviews.second-opinion.pairing.<agent>.model",
-    "pairing",
-    "written with the agent; empty string is that CLI's second-opinion model",
-  ],
-  [
-    "secondOpinion.models.<agent>",
-    "Overlay · bindings.<agent>.secondOpinion.model",
-    "bindings",
-    "written when it differs from the CLI's recommended second-opinion model",
-  ],
-  ["secondOpinion.agent", "Retired", "", "no longer followed; kept only in the untouched original"],
-  [
-    "pullRequests.watch",
-    "Overlay · parameters.pullRequestWatch",
-    "pullRequestWatch",
-    "personal switch stays theirs",
-  ],
-  [
-    "models.<agent>.helpers",
-    "Kept · the model of an agent's helpers",
-    "roles.<agent>.helpers.model",
-    "unchanged, session included",
-  ],
-  [
-    "models.<agent>.judge",
-    "Settings › Models · ql/reviewer model",
-    "roles.<agent>.reviewer.model",
-    "unchanged",
-  ],
-  [
-    "models.<agent>.design",
-    "Overlay · bindings.<agent>.designReview.model",
-    "bindings",
-    "written when it differs from the judge's model",
-  ],
-  [
-    "planning.defaults.<agent>.model",
-    "Settings › Models · ql/planner model",
-    "roles.<agent>.planner.model",
-    "unchanged; empty string is the CLI's own setting",
-  ],
-  [
-    "planning.defaults.<agent>.effort",
-    "Settings › Models · ql/planner effort",
-    "roles.<agent>.planner.effort",
-    "unchanged",
-  ],
-  [
-    "implement.defaults.<agent>.orchestrator",
-    "Settings › Models · ql/builder model",
-    "roles.<agent>.builder.model",
-    "unchanged",
-  ],
-  [
-    "implement.defaults.<agent>.effort",
-    "Settings › Models · ql/builder effort",
-    "roles.<agent>.builder.effort",
-    "unchanged",
-  ],
-  [
-    "implement.defaults.<agent>.builder",
-    "Settings › Models · ql/fast model",
-    "bindings.<agent>.smallChange.model",
-    "unchanged; the overlay notes one that differs from the CLI's recommended small-change model",
-  ],
-  [
-    "implement.defaults.<agent>.subagents",
-    "Overlay · bindings.<agent>.subagents.model",
-    "bindings",
-    "written when it differs from the CLI's recommended subagent model",
-  ],
-  [
-    "planning.defaults.agent",
-    "Settings › Models · CLI that plans",
-    "leads.plan",
-    "unchanged, other included",
-  ],
-  [
-    "implement.defaults.agent",
-    "Settings › Models · CLI that builds",
-    "leads.build",
-    "unchanged, other included",
-  ],
-  ["addedModels.<agent>", "Settings › Models · model list", "addedModels.<agent>", "unchanged"],
-  [
-    "planning.lastStart",
-    "Settings (launch memory)",
-    "launch.lastStart",
-    "unchanged, null included",
-  ],
-  ["implement.lastAgent", "Settings (launch memory)", "launch.lastBuildAgent", "unchanged"],
-  [
-    "perm",
-    "Settings › Agents · default permission",
-    "perm",
-    "unchanged; never read from or written to a factory",
-  ],
-  ["permChosen", "Setup (internal)", "permChosen", "unchanged"],
-  ["agents.<agent>.enabled", "Settings › Agents", "agents.<agent>.enabled", "unchanged"],
-  ["agents.<agent>.command", "Settings › Agents · Program", "agents.<agent>.command", "unchanged"],
-  ["agents.<agent>.args", "Settings › Agents · Arguments", "agents.<agent>.args", "unchanged"],
-  [
-    "agents.<agent>.configDir",
-    "Settings › Agents · config folder",
-    "agents.<agent>.configDir",
-    "unchanged",
-  ],
-  [
-    "agents.<agent>.permMode",
-    "Settings › Agents · default permission mode",
-    "agents.<agent>.permMode",
-    "unchanged",
-  ],
-  ["otherAgent.program", "Settings › Agents · another agent", "otherAgent.program", "unchanged"],
-  ["otherAgent.args", "Settings › Agents · another agent", "otherAgent.args", "unchanged"],
-  ["terminal.shell.program", "Settings › Agents · Shell", "terminal.shell.program", "unchanged"],
-  ["terminal.shell.args", "Settings › Agents · Shell", "terminal.shell.args", "unchanged"],
-  ["onQuit", "Settings › Sessions · When you quit the App", "onQuit", "unchanged"],
-  ["typeFrom", "Settings › Sessions · Who can type in a session", "typeFrom", "unchanged"],
-  [
-    "sessions.idleStop",
-    "Settings › Sessions · Stop agents that sit idle",
-    "sessions.idleStop",
-    "unchanged",
-  ],
-  ["notifications.gateOpened", "Settings › Notifications", "notifications.gateOpened", "unchanged"],
-  [
-    "notifications.taskFinished",
-    "Settings › Notifications",
-    "notifications.taskFinished",
-    "unchanged",
-  ],
-  ["notifications.sound", "Settings › Notifications", "notifications.sound", "unchanged"],
-  ["editor", "Settings › Git and editor", "editor", "unchanged"],
-  ["customEditor.program", "Settings › Git and editor", "customEditor.program", "unchanged"],
-  ["customEditor.args", "Settings › Git and editor", "customEditor.args", "unchanged"],
-  [
-    "limits.resumeAfterReset",
-    "Settings › Usage · Resume when a limit resets",
-    "limits.resumeAfterReset",
-    "unchanged",
-  ],
-  ["usage.percent", "Settings › Usage", "usage.percent", "unchanged"],
-  ["usage.menuBar", "Settings › Usage", "usage.menuBar", "unchanged"],
-  ["usage.total", "Settings › Usage", "usage.total", "unchanged"],
-  ["usage.money", "Settings › Usage", "usage.money", "unchanged"],
-  ["usage.readings", "Settings › Usage", "usage.readings", "unchanged"],
-  ["theme", "Settings › Appearance", "theme", "unchanged"],
-  ["animations", "Settings › Appearance", "animations", "unchanged"],
-  ["textSize", "Settings › Appearance", "textSize", "unchanged"],
-  ["uiFont", "Settings › Appearance", "uiFont", "unchanged"],
-  [
-    "agentView",
-    "Settings › Appearance · default session view",
-    "agentView",
-    "unchanged; unset is the terminal",
-  ],
-  [
-    "updates.channel",
-    "Settings › About · Update channel",
-    "updates.channel",
-    "unchanged; unset follows the installed build",
-  ],
-  ["cockpit.port", "Settings › About · Server port", "cockpit.port", "unchanged"],
-  ["cockpit.idleMinutes", "Settings › About (internal)", "cockpit.idleMinutes", "unchanged"],
-  ["profile.name", "Settings (account name)", "profile.name", "unchanged"],
-] as const
-
-export const RETIRED_CONFIG_KEYS: readonly string[] = MIGRATION_KEY_MAP.filter(
-  ([, dest]) => dest === "Retired",
-).map(([path]) => path)
-
-const CARRIED_KEYS = [
-  "answers",
-  "approvals",
-  "answerPlaceChosen",
-  "offerWorkflow",
-  "herdr",
-  "artifactAgent",
-  "addedModels",
-  "perm",
-  "permChosen",
-  "agents",
-  "otherAgent",
-  "terminal",
-  "onQuit",
-  "typeFrom",
-  "sessions",
-  "notifications",
-  "editor",
-  "customEditor",
-  "limits",
-  "usage",
-  "theme",
-  "animations",
-  "textSize",
-  "uiFont",
-  "agentView",
-  "updates",
-  "cockpit",
-  "profile",
-] as const
-
-const IMPLIED_SECOND_OPINION = { off: "risky", auto: "risky", always: "always" } as const
-
-function pruneObj<T extends Record<string, unknown>>(obj: T): T | undefined {
-  return Object.keys(obj).length > 0 ? obj : undefined
-}
-
-function compactObj<T extends Record<string, unknown>>(obj: T): Partial<T> {
-  return Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined)) as Partial<T>
-}
-
-export type MigratedSettingsV17 = {
-  defaultsVersion: typeof SETTINGS_VERSION
-  advisories: Config["securityScans"]["advisories"]
-  roles: Record<
-    NativeAgent,
-    {
-      planner: { model: string; effort: Config["planning"]["defaults"][NativeAgent]["effort"] }
-      builder: { model: string; effort: Config["implement"]["defaults"][NativeAgent]["effort"] }
-      reviewer: { model: string; effort: "low" | "medium" | "high" | "xhigh" | "max" }
-      helpers: { model: string }
-    }
-  >
-  leads: {
-    plan: Config["planning"]["defaults"]["agent"]
-    build: Config["implement"]["defaults"]["agent"]
-  }
-  launch: {
-    lastStart: Config["planning"]["lastStart"]
-    lastBuildAgent: Config["implement"]["lastAgent"]
-  }
-  defaultFactory: { default: string; projects: Record<string, string> }
-} & Pick<Config, (typeof CARRIED_KEYS)[number]>
-
-/** Pure lossless transformation: settled v16 `Config` -> `{ settings, overlay }`. */
-export function migrateConfigPure(
-  config: Config,
-  catalog: Config = DEFAULT_CONFIG,
-  migrationStamp?: { sha256: string; at: string },
-): { settings: MigratedSettingsV17; overlay: StandardOverlayDoc } {
-  const stamp = migrationStamp ?? { sha256: "0".repeat(64), at: "1970-01-01T00:00:00.000Z" }
-  const settingsBase: Record<string, unknown> = { defaultsVersion: SETTINGS_VERSION }
-  for (const key of CARRIED_KEYS) {
-    settingsBase[key] = structuredClone(config[key])
-  }
-  settingsBase.advisories = config.securityScans.advisories
-  settingsBase.roles = Object.fromEntries(
-    NATIVE_AGENTS.map((agent) => [
-      agent,
-      {
-        planner: { ...config.planning.defaults[agent] },
-        builder: {
-          model: config.implement.defaults[agent].orchestrator,
-          effort: config.implement.defaults[agent].effort,
-        },
-        reviewer: { model: config.models[agent].judge, effort: "high" as const },
-        helpers: { model: config.models[agent].helpers },
-      },
-    ]),
-  )
-  settingsBase.leads = {
-    plan: config.planning.defaults.agent,
-    build: config.implement.defaults.agent,
-  }
-  settingsBase.launch = {
-    lastStart: structuredClone(config.planning.lastStart ?? null),
-    lastBuildAgent: config.implement.lastAgent ?? "",
-  }
-  settingsBase.defaultFactory = { default: "ql/standard", projects: {} }
-
-  const second = config.secondOpinion
-  const mode = secondOpinionModeOf(config)
-  const points = compactObj({
-    plan: second.plan !== IMPLIED_SECOND_OPINION[mode] ? second.plan : undefined,
-    change: second.change !== IMPLIED_SECOND_OPINION[mode] ? second.change : undefined,
-  })
-  const pairing = Object.fromEntries(
-    NATIVE_AGENTS.filter((agent) => second.reviewers[agent].agent !== "auto").map((agent) => [
-      agent,
-      { ...second.reviewers[agent] },
-    ]),
-  )
-  const bindings = Object.fromEntries(
-    NATIVE_AGENTS.map((agent) => {
-      const build = config.implement.defaults[agent]
-      const kept = catalog.implement.defaults[agent]
-      const entry = compactObj({
-        smallChange: build.builder !== kept.builder ? { model: build.builder } : undefined,
-        subagents: build.subagents !== kept.subagents ? { model: build.subagents } : undefined,
-        designReview:
-          config.models[agent].design !== config.models[agent].judge
-            ? { model: config.models[agent].design }
-            : undefined,
-        secondOpinion:
-          second.models[agent] !== catalog.secondOpinion.models[agent]
-            ? { model: second.models[agent] }
-            : undefined,
-      })
-      return [agent, entry] as const
-    }).filter(([, kept]) => Object.keys(kept).length > 0),
-  )
-
-  const secondOverlay = compactObj({
-    points: pruneObj(points),
-    pairing: pruneObj(pairing),
-  })
-
-  const overlay = compactObj({
-    overlay: 1 as const,
-    factory: "ql/standard" as const,
-    migrated: {
-      from: "config.json" as const,
-      defaultsVersion: config.defaultsVersion,
-      sha256: stamp.sha256,
-      at: stamp.at,
-    },
-    parameters: {
-      approvalCadence: config.gateMode,
-      planHandover: config.planHandover,
-      independentReview: config.independentReview.mode,
-      designReview: config.designReview,
-      secondOpinion: mode,
-      securityScans: config.securityScans.mode,
-      pullRequestWatch: config.pullRequests.watch,
-      // Section B keys of ql/standard, derived from the same settings (restore reads the keys above).
-      planApproval: config.gateMode === "two-gates" ? "ask" : "skip",
-      finalApproval: config.gateMode === "autonomous" ? "skip" : "ask",
-      sessionMode: config.planHandover === "fresh" ? "fresh" : "same",
-      scanSecrets: true,
-      scanDependencies: true,
-      scanWorkflows: true,
-      scanRiskyCode: true,
-      sonar: true,
-      pullRequest: "ready",
-    },
-    reviews:
-      Object.keys(secondOverlay).length > 0 ? { "second-opinion": secondOverlay } : undefined,
-    bindings: pruneObj(bindings),
-  }) as StandardOverlayDoc
-
-  return { settings: settingsBase as MigratedSettingsV17, overlay }
-}
-
-/** Exact inverse of `migrateConfigPure` (the retired `secondOpinion.agent` reads as default). */
-export function restoreConfigPure(
-  input: { settings: MigratedSettingsV17; overlay: StandardOverlayDoc },
-  catalog: Config = DEFAULT_CONFIG,
-): Config {
-  const { settings, overlay } = input
-  const p = overlay.parameters ?? {}
-  const approvalCadence = (p.approvalCadence ?? catalog.gateMode) as Config["gateMode"]
-  const planHandover = (p.planHandover ?? catalog.planHandover) as Config["planHandover"]
-  const independentReviewMode = (p.independentReview ??
-    catalog.independentReview.mode) as Config["independentReview"]["mode"]
-  const securityScansMode = (p.securityScans ??
-    catalog.securityScans.mode) as Config["securityScans"]["mode"]
-  const designReview = (p.designReview ?? catalog.designReview) as Config["designReview"]
-  const secondOpinionMode = (p.secondOpinion ?? "off") as "off" | "auto" | "always"
-  const pullRequestWatch = Boolean(p.pullRequestWatch ?? catalog.pullRequests.watch)
-
-  const second = overlay.reviews?.["second-opinion"] ?? {}
-  const bound = (agent: NativeAgent) => overlay.bindings?.[agent] ?? {}
-
-  const base: Record<string, unknown> = {
-    defaultsVersion: overlay.migrated?.defaultsVersion ?? CURRENT_DEFAULTS_VERSION,
-  }
-  for (const key of CARRIED_KEYS) {
-    base[key] = structuredClone(settings[key])
-  }
-
-  return {
-    ...(base as Pick<Config, "defaultsVersion" | (typeof CARRIED_KEYS)[number]>),
-    pullRequests: { watch: pullRequestWatch },
-    gateMode: approvalCadence,
-    planHandover,
-    models: Object.fromEntries(
-      NATIVE_AGENTS.map((agent) => {
-        const roles = settings.roles[agent]
-        return [
-          agent,
-          {
-            helpers: roles.helpers.model,
-            judge: roles.reviewer.model,
-            design: bound(agent).designReview?.model ?? roles.reviewer.model,
-          },
-        ]
-      }),
-    ) as Config["models"],
-    independentReview: {
-      enabled: independentReviewMode !== "off",
-      mode: independentReviewMode,
-    },
-    securityScans: {
-      enabled: securityScansMode !== "off",
-      mode: securityScansMode,
-      advisories: settings.advisories,
-    },
-    designReview,
-    secondOpinion: {
-      enabled: secondOpinionMode !== "off",
-      plan: second.points?.plan ?? IMPLIED_SECOND_OPINION[secondOpinionMode],
-      change: second.points?.change ?? IMPLIED_SECOND_OPINION[secondOpinionMode],
-      models: Object.fromEntries(
-        NATIVE_AGENTS.map((agent) => [
-          agent,
-          bound(agent).secondOpinion?.model ?? catalog.secondOpinion.models[agent],
-        ]),
-      ) as Config["secondOpinion"]["models"],
-      agent: catalog.secondOpinion.agent,
-      reviewers: Object.fromEntries(
-        NATIVE_AGENTS.map((agent) => {
-          const pair = second.pairing?.[agent]
-          return [
-            agent,
-            pair
-              ? {
-                  agent: pair.agent as NativeAgent,
-                  model: pair.model ?? "",
-                }
-              : { agent: "auto" as const, model: "" },
-          ]
-        }),
-      ) as Config["secondOpinion"]["reviewers"],
-    },
-    planning: {
-      lastStart: structuredClone(settings.launch.lastStart ?? null),
-      defaults: {
-        agent: settings.leads.plan,
-        ...Object.fromEntries(
-          NATIVE_AGENTS.map((agent) => [agent, { ...settings.roles[agent].planner }]),
-        ),
-      } as Config["planning"]["defaults"],
-    },
-    implement: {
-      lastAgent: settings.launch.lastBuildAgent ?? "",
-      defaults: {
-        agent: settings.leads.build,
-        ...Object.fromEntries(
-          NATIVE_AGENTS.map((agent) => [
-            agent,
-            {
-              orchestrator: settings.roles[agent].builder.model,
-              builder: bound(agent).smallChange?.model ?? catalog.implement.defaults[agent].builder,
-              subagents:
-                bound(agent).subagents?.model ?? catalog.implement.defaults[agent].subagents,
-              effort: settings.roles[agent].builder.effort,
-            },
-          ]),
-        ),
-      } as Config["implement"]["defaults"],
-    },
-  }
-}
+export { verifyMigrationEquivalence } from "./migration-equivalence.ts"
+export {
+  BACKUP_FILE_NAME,
+  MIGRATION_KEY_MAP,
+  OVERLAY_FILE_NAME,
+  RETIRED_CONFIG_KEYS,
+  SETTINGS_VERSION,
+} from "./migration-keys.ts"
+export { dismissMigrationBanner, readMigrationStatus } from "./migration-status.ts"
+export { migrateConfigPure, restoreConfigPure } from "./migration-transform.ts"
 
 export function isCustomOverlay(overlay: StandardOverlayDoc): boolean {
   return overlay.reviews !== undefined || overlay.bindings !== undefined
 }
 
-function sortKeys(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(sortKeys)
-  if (value && typeof value === "object") {
-    return Object.fromEntries(
-      Object.keys(value as Record<string, unknown>)
-        .sort(byCode)
-        .map((k) => [k, sortKeys((value as Record<string, unknown>)[k])]),
-    )
+function countCustomOverrides(overlay: StandardOverlayDoc): number {
+  const parameters = overlay.parameters ?? {}
+  const defaults: Record<string, unknown> = {
+    approvalCadence: DEFAULT_CONFIG.gateMode,
+    planHandover: DEFAULT_CONFIG.planHandover,
+    independentReview: DEFAULT_CONFIG.independentReview.mode,
+    designReview: DEFAULT_CONFIG.designReview,
+    secondOpinion: secondOpinionModeOf(DEFAULT_CONFIG),
+    securityScans: DEFAULT_CONFIG.securityScans.mode,
+    pullRequestWatch: DEFAULT_CONFIG.pullRequests.watch,
   }
-  return value
-}
-
-const canonicalEqual = (a: unknown, b: unknown): boolean =>
-  JSON.stringify(sortKeys(JSON.parse(JSON.stringify(a)))) ===
-  JSON.stringify(sortKeys(JSON.parse(JSON.stringify(b))))
-
-function countCustomOverrides(
-  overlay: StandardOverlayDoc,
-  catalog: Config = DEFAULT_CONFIG,
-): number {
-  let count = 0
-  const p = overlay.parameters ?? {}
-  if (p.approvalCadence !== undefined && p.approvalCadence !== catalog.gateMode) count++
-  if (p.planHandover !== undefined && p.planHandover !== catalog.planHandover) count++
-  if (p.independentReview !== undefined && p.independentReview !== catalog.independentReview.mode)
-    count++
-  if (p.designReview !== undefined && p.designReview !== catalog.designReview) count++
-  if (p.secondOpinion !== undefined && p.secondOpinion !== secondOpinionModeOf(catalog)) count++
-  if (p.securityScans !== undefined && p.securityScans !== catalog.securityScans.mode) count++
-  if (p.pullRequestWatch !== undefined && p.pullRequestWatch !== catalog.pullRequests.watch) count++
-  if (overlay.reviews?.["second-opinion"]?.points)
-    count += Object.keys(overlay.reviews["second-opinion"].points).length
-  if (overlay.reviews?.["second-opinion"]?.pairing)
-    count += Object.keys(overlay.reviews["second-opinion"].pairing).length
-  if (overlay.bindings) {
-    for (const b of Object.values(overlay.bindings)) count += Object.keys(b).length
-  }
-  return count
-}
-
-/** Verifies behavioral, round-trip, and next-edit equivalence across all 9 migration dimensions. */
-export function verifyMigrationEquivalence(
-  before: Config,
-  migrated: { settings: MigratedSettingsV17; overlay: StandardOverlayDoc },
-  catalog: Config = DEFAULT_CONFIG,
-): MigrationEquivalenceDiff[] {
-  const diffs: MigrationEquivalenceDiff[] = []
-  const restored = restoreConfigPure(
-    JSON.parse(JSON.stringify(migrated)) as {
-      settings: MigratedSettingsV17
-      overlay: StandardOverlayDoc
-    },
-    catalog,
+  const changed = Object.entries(defaults).filter(
+    ([key, value]) => parameters[key] !== undefined && parameters[key] !== value,
   )
-  const p = migrated.overlay.parameters ?? {}
+  const { points = {}, pairing = {} } = overlay.reviews?.["second-opinion"] ?? {}
+  const overrides = [points, pairing, ...Object.values(overlay.bindings ?? {})]
+  return overrides.reduce((count, kept) => count + Object.keys(kept).length, changed.length)
+}
 
-  if (p.approvalCadence !== gateModeOf(before.gateMode)) {
-    diffs.push({
-      dimension: "gates",
-      before: gateModeOf(before.gateMode),
-      after: p.approvalCadence,
-      reason: "approvalCadence differs from gateMode",
-    })
-  }
-  if (p.planHandover !== before.planHandover) {
-    diffs.push({
-      dimension: "handover",
-      before: before.planHandover,
-      after: p.planHandover,
-      reason: "planHandover differs after migration",
-    })
-  }
+const CHOSEN_POINTS: readonly unknown[] = ["risky", "always"]
 
-  const points = migrated.overlay.reviews?.["second-opinion"]?.points ?? {}
-  const secMode = (p.secondOpinion ?? "off") as "off" | "auto" | "always"
-  const effPoint = (pt: "plan" | "change") =>
-    secMode === "off" ? "off" : (points[pt] ?? IMPLIED_SECOND_OPINION[secMode])
-  const prevPoint = (pt: "plan" | "change") =>
-    before.secondOpinion.enabled ? before.secondOpinion[pt] : "off"
-  if (
-    p.independentReview !== independentReviewModeOf(before) ||
-    p.designReview !== designReviewOf(before.designReview) ||
-    secMode !== secondOpinionModeOf(before) ||
-    effPoint("plan") !== prevPoint("plan") ||
-    effPoint("change") !== prevPoint("change")
-  ) {
-    diffs.push({
-      dimension: "reviews",
-      before: {
-        independent: independentReviewModeOf(before),
-        design: designReviewOf(before.designReview),
-        secondOpinion: secondOpinionModeOf(before),
-        plan: prevPoint("plan"),
-        change: prevPoint("change"),
-      },
-      after: {
-        independent: p.independentReview,
-        design: p.designReview,
-        secondOpinion: secMode,
-        plan: effPoint("plan"),
-        change: effPoint("change"),
-      },
-      reason: "Review mode projection diverged",
-    })
-  }
-
-  if (
-    p.securityScans !== securityScansModeOf(before) ||
-    migrated.settings.advisories !== before.securityScans.advisories
-  ) {
-    diffs.push({
-      dimension: "scans",
-      before: { mode: securityScansModeOf(before), advisories: before.securityScans.advisories },
-      after: { mode: p.securityScans, advisories: migrated.settings.advisories },
-      reason: "Security scan mode or advisories diverged",
-    })
-  }
-
-  if (
-    !canonicalEqual(restored.models, before.models) ||
-    !canonicalEqual(restored.planning.defaults, before.planning.defaults) ||
-    !canonicalEqual(restored.implement.defaults, before.implement.defaults) ||
-    !canonicalEqual(restored.addedModels, before.addedModels)
-  ) {
-    diffs.push({
-      dimension: "models",
-      before: { models: before.models, planning: before.planning.defaults },
-      after: { models: restored.models, planning: restored.planning.defaults },
-      reason: "Model/role bindings did not round-trip losslessly",
-    })
-  }
-
-  if (p.pullRequestWatch !== before.pullRequests.watch) {
-    diffs.push({
-      dimension: "pr-watch",
-      before: before.pullRequests.watch,
-      after: p.pullRequestWatch,
-      reason: "pullRequests.watch diverged",
-    })
-  }
-
-  if (
-    restored.answers !== before.answers ||
-    restored.approvals !== before.approvals ||
-    restored.answerPlaceChosen !== before.answerPlaceChosen
-  ) {
-    diffs.push({
-      dimension: "answers-approvals",
-      before: {
-        answers: before.answers,
-        approvals: before.approvals,
-        chosen: before.answerPlaceChosen,
-      },
-      after: {
-        answers: restored.answers,
-        approvals: restored.approvals,
-        chosen: restored.answerPlaceChosen,
-      },
-      reason: "answers/approvals inheritance changed",
-    })
-  }
-
-  if (
-    !canonicalEqual(restored.planning.lastStart ?? null, before.planning.lastStart ?? null) ||
-    (restored.implement.lastAgent ?? "") !== (before.implement.lastAgent ?? "")
-  ) {
-    diffs.push({
-      dimension: "launch-memory",
-      before: { lastStart: before.planning.lastStart, lastAgent: before.implement.lastAgent },
-      after: { lastStart: restored.planning.lastStart, lastAgent: restored.implement.lastAgent },
-      reason: "Remembered launch state diverged",
-    })
-  }
-
-  // Next-edit equivalence: apply a realistic post-migration Settings edit to the v15 shadow config
-  // and verify all unrelated migrated settings remain preserved.
-  const withoutRetired: Config = {
-    ...structuredClone(before),
-    secondOpinion: { ...structuredClone(before.secondOpinion), agent: catalog.secondOpinion.agent },
-  }
-  const nextTheme = before.theme === "dark" ? "light" : "dark"
-  const afterNextEditBefore = settleConfig(withoutRetired, { theme: nextTheme })
-  const afterNextEditRestored = settleConfig(restored, { theme: nextTheme })
-  if (!canonicalEqual(afterNextEditBefore, afterNextEditRestored)) {
-    diffs.push({
-      dimension: "next-edit",
-      before: afterNextEditBefore,
-      after: afterNextEditRestored,
-      reason: "Next-edit settling produced a different config after migration",
-    })
-  }
-
-  return diffs
+/** A second opinion set up before it had its own switch counts as switched on. */
+function choseSecondOpinion(second: Record<string, unknown>): boolean {
+  if ("enabled" in second) return false
+  if (second.agent === "auto" || isNativeAgent(second.agent)) return true
+  return CHOSEN_POINTS.includes(second.plan) || CHOSEN_POINTS.includes(second.change)
 }
 
 function normalizeLegacyBeforeSettle(parsed: Record<string, unknown>): Record<string, unknown> {
@@ -774,111 +72,165 @@ function normalizeLegacyBeforeSettle(parsed: Record<string, unknown>): Record<st
     ? { ...parsed, answerPlaceChosen: parsed.answers === "terminal" }
     : parsed
   const second = saved.secondOpinion
-  if (!second || typeof second !== "object" || Array.isArray(second)) return saved
-  const secRec = second as Record<string, unknown>
-  const hasOptIn =
-    !("enabled" in secRec) &&
-    (secRec.agent === "auto" ||
-      isNativeAgent(secRec.agent) ||
-      secRec.plan === "risky" ||
-      secRec.plan === "always" ||
-      secRec.change === "risky" ||
-      secRec.change === "always")
+  if (!isRecord(second)) return saved
   return {
     ...saved,
-    secondOpinion: {
-      ...secRec,
-      ...(hasOptIn ? { enabled: true } : {}),
+    secondOpinion: { ...second, ...(choseSecondOpinion(second) ? { enabled: true } : {}) },
+  }
+}
+
+type Outcome = Partial<Omit<MigrationResult, "generation" | "status" | "migratedAt">>
+
+function migrationResult(
+  status: MigrationResult["status"],
+  now: number,
+  outcome: Outcome,
+): MigrationResult {
+  return {
+    generation: SETTINGS_VERSION,
+    status,
+    migratedAt: now,
+    customOverridesCount: outcome.customOverridesCount ?? 0,
+    diffs: outcome.diffs ?? [],
+    bannerDismissed: outcome.bannerDismissed ?? false,
+    ...(outcome.error === undefined ? {} : { error: outcome.error }),
+    backupFileName: outcome.backupFileName ?? null,
+    overlayFileName: outcome.overlayFileName ?? null,
+    sourceSha256: outcome.sourceSha256 ?? null,
+  }
+}
+
+/** Records the outcome for the App's banner and the next start, then returns it. */
+async function recorded(home: string, result: MigrationResult): Promise<MigrationResult> {
+  await writeMigrationStatusRecord(home, result)
+  return result
+}
+
+function parseConfigText(text: string): { value: unknown } | { error: string } {
+  try {
+    return { value: JSON.parse(text) as unknown }
+  } catch (cause) {
+    return { error: `Could not parse config.json: ${errorText(cause)}` }
+  }
+}
+
+/** The migration that already ran, or null when the config or its overlay says it has not. */
+async function earlierMigration(
+  home: string,
+  config: Record<string, unknown>,
+  sourceSha256: string,
+): Promise<MigrationResult | null> {
+  const { defaultsVersion } = config
+  if (typeof defaultsVersion !== "number" || defaultsVersion < SETTINGS_VERSION) return null
+  if ((await readFileOptional(join(home, "factories", OVERLAY_FILE_NAME))) === null) return null
+  const existingStatus = await readMigrationStatus(home)
+  const backup = await readFileOptional(join(home, BACKUP_FILE_NAME))
+  return {
+    ...existingStatus,
+    generation: SETTINGS_VERSION,
+    status: "already-migrated",
+    backupFileName: backup !== null ? BACKUP_FILE_NAME : null,
+    overlayFileName: OVERLAY_FILE_NAME,
+    sourceSha256,
+  }
+}
+
+/** Why the migrated config may not be written: its overlay is invalid, or it behaves differently. */
+function migrationConflict(
+  settled: Config,
+  migrated: MigratedConfig,
+): Pick<Outcome, "error" | "diffs"> | null {
+  // 3. Validate overlay against #/$defs/standardOverlay via Ajv 2020.
+  const overlayDiags: FactoryDiagnostic[] = []
+  validateQlDef("standardOverlay", migrated.overlay, OVERLAY_FILE_NAME, overlayDiags)
+  if (overlayDiags.length > 0) {
+    return {
+      error: `Generated overlay failed schema validation: ${overlayDiags[0]?.message ?? "invalid"}`,
+    }
+  }
+  // 4. Verify behavioral + round-trip + next-edit equivalence.
+  const diffs = verifyMigrationEquivalence(settled, migrated, DEFAULT_CONFIG)
+  if (diffs.length === 0) return null
+  return { diffs, error: `Migration refused due to ${diffs.length} equivalence mismatch(es).` }
+}
+
+/** 5. Atomically write standard.override.yaml, then v17 + v15 shadow config.json. */
+async function writeMigrated(
+  home: string,
+  now: number,
+  settled: Config,
+  migrated: MigratedConfig,
+): Promise<void> {
+  await mkdir(join(home, "factories"), { recursive: true })
+  const overlayYaml = stringifyYaml(migrated.overlay, { version: "1.1", lineWidth: 120 })
+  await atomicWrite(
+    join(home, "factories", OVERLAY_FILE_NAME),
+    overlayYaml.endsWith("\n") ? overlayYaml : `${overlayYaml}\n`,
+    { mode: 0o600 },
+  )
+
+  const nextConfig: Config & {
+    defaultFactory?: { default: string; projects: Record<string, string> }
+  } = {
+    ...settled,
+    defaultsVersion: SETTINGS_VERSION,
+    defaultFactory: migrated.settings.defaultFactory,
+    factoryMigration: {
+      generation: SETTINGS_VERSION,
+      migratedAt: now,
+      backupFile: BACKUP_FILE_NAME,
     },
   }
+  await atomicWrite(join(home, "config.json"), `${JSON.stringify(nextConfig, null, 2)}\n`, {
+    followSymlink: true,
+  })
 }
 
-async function readFileOptional(path: string): Promise<string | null> {
-  try {
-    return await readFile(path, "utf8")
-  } catch {
-    return null
+async function migrateUnderLock(
+  rawBytes: Uint8Array,
+  home: string,
+  now: number,
+): Promise<MigrationResult> {
+  const sourceSha256 = sha256Text(rawBytes)
+  const parsed = parseConfigText(new TextDecoder("utf-8").decode(rawBytes))
+  if ("error" in parsed) {
+    return recorded(home, migrationResult("conflict", now, { ...parsed, sourceSha256 }))
   }
-}
+  const config = parsed.value
+  if (!isRecord(config) || Object.keys(config).length === 0) {
+    return migrationResult("skipped-empty", now, { bannerDismissed: true, sourceSha256 })
+  }
+  const earlier = await earlierMigration(home, config, sourceSha256)
+  if (earlier) return earlier
 
-async function writeMigrationStatusRecord(home: string, result: MigrationResult): Promise<void> {
-  const dir = join(home, "factories")
-  await mkdir(dir, { recursive: true })
-  await atomicWrite(join(dir, STATUS_FILE_NAME), `${JSON.stringify(result, null, 2)}\n`)
-}
+  // 1. Preserve raw original bytes untouched in config.pre-factories.json (write-once).
+  const backupPath = join(home, BACKUP_FILE_NAME)
+  if ((await readFileOptional(backupPath)) === null) {
+    await writeFile(backupPath, rawBytes, { mode: 0o600 })
+  }
 
-export async function readMigrationStatus(home: string): Promise<MigrationStatusView> {
-  const raw = await readFileOptional(join(home, "factories", STATUS_FILE_NAME))
-  if (raw) {
-    try {
-      const parsed = JSON.parse(raw) as MigrationResult
-      return {
-        generation: 17,
-        status: parsed.status,
-        migratedAt: parsed.migratedAt,
-        customOverridesCount: parsed.customOverridesCount,
-        diffs: parsed.diffs ?? [],
-        bannerDismissed: parsed.bannerDismissed === true,
-        ...(parsed.error ? { error: parsed.error } : {}),
-      }
-    } catch {
-      // Fall through to inspection below
-    }
-  }
-  const configText = await readFileOptional(join(home, "config.json"))
-  if (!configText) {
-    return {
-      generation: 17,
-      status: "skipped-empty",
-      migratedAt: 0,
-      customOverridesCount: 0,
-      diffs: [],
-      bannerDismissed: true,
-    }
-  }
-  try {
-    const parsed = JSON.parse(configText) as {
-      defaultsVersion?: number
-      factoryMigration?: { migratedAt?: number }
-    }
-    if (typeof parsed.defaultsVersion === "number" && parsed.defaultsVersion >= SETTINGS_VERSION) {
-      return {
-        generation: 17,
-        status: "already-migrated",
-        migratedAt: parsed.factoryMigration?.migratedAt ?? 0,
-        customOverridesCount: 0,
-        diffs: [],
-        bannerDismissed: false,
-      }
-    }
-  } catch {
-    return {
-      generation: 17,
-      status: "conflict",
-      migratedAt: 0,
-      customOverridesCount: 0,
-      diffs: [],
-      bannerDismissed: false,
-      error: "config.json could not be parsed as JSON",
-    }
-  }
-  return {
-    generation: 17,
-    status: "skipped-empty",
-    migratedAt: 0,
-    customOverridesCount: 0,
-    diffs: [],
-    bannerDismissed: false,
-  }
-}
+  // 2. Settle legacy config and run lossless migration.
+  const older = askedNothing(await readFileOptional(join(home, "manifest.json")))
+  const settled = settleConfig(
+    DEFAULT_CONFIG,
+    normalizeLegacyBeforeSettle(withPermissionChoice(config, older)),
+  )
+  const stamp = { sha256: sourceSha256, at: new Date(now).toISOString() }
+  const migrated = migrateConfigPure(settled, DEFAULT_CONFIG, stamp)
 
-export async function dismissMigrationBanner(home: string): Promise<{ dismissed: true }> {
-  const current = await readMigrationStatus(home)
-  const dir = join(home, "factories")
-  await mkdir(dir, { recursive: true })
-  const next: MigrationStatusView = { ...current, bannerDismissed: true }
-  await atomicWrite(join(dir, STATUS_FILE_NAME), `${JSON.stringify(next, null, 2)}\n`)
-  return { dismissed: true }
+  const outcome = {
+    customOverridesCount: countCustomOverrides(migrated.overlay),
+    backupFileName: BACKUP_FILE_NAME,
+    sourceSha256,
+  }
+  const conflict = migrationConflict(settled, migrated)
+  if (conflict) return recorded(home, migrationResult("conflict", now, { ...outcome, ...conflict }))
+
+  await writeMigrated(home, now, settled, migrated)
+  return recorded(
+    home,
+    migrationResult("migrated", now, { ...outcome, overlayFileName: OVERLAY_FILE_NAME }),
+  )
 }
 
 /**
@@ -893,174 +245,10 @@ export async function migrateLegacyConfig(input: {
 }): Promise<MigrationResult> {
   const { rawBytes, home, now } = input
   if (rawBytes === null || rawBytes.byteLength === 0) {
-    return {
-      generation: SETTINGS_VERSION,
-      status: "skipped-empty",
-      migratedAt: now,
-      customOverridesCount: 0,
-      diffs: [],
-      bannerDismissed: true,
-      backupFileName: null,
-      overlayFileName: null,
-      sourceSha256: null,
-    }
+    return migrationResult("skipped-empty", now, { bannerDismissed: true })
   }
-
   await mkdir(home, { recursive: true })
-  return withFileLock(join(home, "config.lock"), async () => {
-    const rawText = new TextDecoder("utf-8").decode(rawBytes)
-    const sourceSha256 = sha256Text(rawBytes)
-
-    let parsed: unknown
-    try {
-      parsed = JSON.parse(rawText)
-    } catch (cause) {
-      const conflict: MigrationResult = {
-        generation: SETTINGS_VERSION,
-        status: "conflict",
-        migratedAt: now,
-        customOverridesCount: 0,
-        diffs: [],
-        bannerDismissed: false,
-        error: `Could not parse config.json: ${cause instanceof Error ? cause.message : String(cause)}`,
-        backupFileName: null,
-        overlayFileName: null,
-        sourceSha256,
-      }
-      await writeMigrationStatusRecord(home, conflict)
-      return conflict
-    }
-
-    if (
-      !parsed ||
-      typeof parsed !== "object" ||
-      Array.isArray(parsed) ||
-      Object.keys(parsed).length === 0
-    ) {
-      return {
-        generation: SETTINGS_VERSION,
-        status: "skipped-empty",
-        migratedAt: now,
-        customOverridesCount: 0,
-        diffs: [],
-        bannerDismissed: true,
-        backupFileName: null,
-        overlayFileName: null,
-        sourceSha256,
-      }
-    }
-
-    const rec = parsed as Record<string, unknown>
-    const overlayPath = join(home, "factories", OVERLAY_FILE_NAME)
-    const backupPath = join(home, BACKUP_FILE_NAME)
-
-    if (
-      typeof rec.defaultsVersion === "number" &&
-      rec.defaultsVersion >= SETTINGS_VERSION &&
-      (await readFileOptional(overlayPath)) !== null
-    ) {
-      const existingStatus = await readMigrationStatus(home)
-      return {
-        ...existingStatus,
-        generation: SETTINGS_VERSION,
-        status: "already-migrated",
-        backupFileName: (await readFileOptional(backupPath)) !== null ? BACKUP_FILE_NAME : null,
-        overlayFileName: OVERLAY_FILE_NAME,
-        sourceSha256,
-      }
-    }
-
-    // 1. Preserve raw original bytes untouched in config.pre-factories.json (write-once).
-    const existingBackup = await readFileOptional(backupPath)
-    if (existingBackup === null) {
-      await writeFile(backupPath, rawBytes, { mode: 0o600 })
-    }
-
-    // 2. Settle legacy config and run lossless migration.
-    const older = askedNothing(await readFileOptional(join(home, "manifest.json")))
-    const settled = settleConfig(
-      DEFAULT_CONFIG,
-      normalizeLegacyBeforeSettle(withPermissionChoice(rec, older)),
-    )
-    const stamp = { sha256: sourceSha256, at: new Date(now).toISOString() }
-    const migrated = migrateConfigPure(settled, DEFAULT_CONFIG, stamp)
-
-    // 3. Validate overlay against #/$defs/standardOverlay via Ajv 2020.
-    const overlayDiags: import("../../factory-contracts.ts").FactoryDiagnostic[] = []
-    validateQlDef("standardOverlay", migrated.overlay, OVERLAY_FILE_NAME, overlayDiags)
-    if (overlayDiags.length > 0) {
-      const conflict: MigrationResult = {
-        generation: SETTINGS_VERSION,
-        status: "conflict",
-        migratedAt: now,
-        customOverridesCount: countCustomOverrides(migrated.overlay),
-        diffs: [],
-        bannerDismissed: false,
-        error: `Generated overlay failed schema validation: ${overlayDiags[0]?.message ?? "invalid"}`,
-        backupFileName: BACKUP_FILE_NAME,
-        overlayFileName: null,
-        sourceSha256,
-      }
-      await writeMigrationStatusRecord(home, conflict)
-      return conflict
-    }
-
-    // 4. Verify behavioral + round-trip + next-edit equivalence.
-    const diffs = verifyMigrationEquivalence(settled, migrated, DEFAULT_CONFIG)
-    if (diffs.length > 0) {
-      const conflict: MigrationResult = {
-        generation: SETTINGS_VERSION,
-        status: "conflict",
-        migratedAt: now,
-        customOverridesCount: countCustomOverrides(migrated.overlay),
-        diffs,
-        bannerDismissed: false,
-        error: `Migration refused due to ${diffs.length} equivalence mismatch(es).`,
-        backupFileName: BACKUP_FILE_NAME,
-        overlayFileName: null,
-        sourceSha256,
-      }
-      await writeMigrationStatusRecord(home, conflict)
-      return conflict
-    }
-
-    // 5. Atomically write standard.override.yaml, then v17 + v15 shadow config.json.
-    await mkdir(join(home, "factories"), { recursive: true })
-    const overlayYaml = stringifyYaml(migrated.overlay, { version: "1.1", lineWidth: 120 })
-    await atomicWrite(overlayPath, overlayYaml.endsWith("\n") ? overlayYaml : `${overlayYaml}\n`, {
-      mode: 0o600,
-    })
-
-    const nextConfig: Config & {
-      defaultFactory?: { default: string; projects: Record<string, string> }
-    } = {
-      ...settled,
-      defaultsVersion: SETTINGS_VERSION,
-      defaultFactory: migrated.settings.defaultFactory,
-      factoryMigration: {
-        generation: SETTINGS_VERSION,
-        migratedAt: now,
-        backupFile: BACKUP_FILE_NAME,
-      },
-    }
-    await atomicWrite(join(home, "config.json"), `${JSON.stringify(nextConfig, null, 2)}\n`, {
-      followSymlink: true,
-    })
-
-    const result: MigrationResult = {
-      generation: SETTINGS_VERSION,
-      status: "migrated",
-      migratedAt: now,
-      customOverridesCount: countCustomOverrides(migrated.overlay),
-      diffs: [],
-      bannerDismissed: false,
-      backupFileName: BACKUP_FILE_NAME,
-      overlayFileName: OVERLAY_FILE_NAME,
-      sourceSha256,
-    }
-    await writeMigrationStatusRecord(home, result)
-    return result
-  })
+  return withFileLock(join(home, "config.lock"), () => migrateUnderLock(rawBytes, home, now))
 }
 
 /**
@@ -1078,18 +266,9 @@ export async function rollbackLegacyConfig(
     try {
       rawBackup = await readFile(backupPath)
     } catch {
-      return {
-        generation: SETTINGS_VERSION,
-        status: "conflict",
-        migratedAt: now,
-        customOverridesCount: 0,
-        diffs: [],
-        bannerDismissed: false,
+      return migrationResult("conflict", now, {
         error: `No backup found at ${BACKUP_FILE_NAME}`,
-        backupFileName: null,
-        overlayFileName: null,
-        sourceSha256: null,
-      }
+      })
     }
 
     const settingsPath = join(home, "config.json")
@@ -1099,18 +278,13 @@ export async function rollbackLegacyConfig(
     )
     await atomicWrite(settingsPath, restored, { followSymlink: true })
 
-    const result: MigrationResult = {
-      generation: SETTINGS_VERSION,
-      status: "rolled-back",
-      migratedAt: now,
-      customOverridesCount: 0,
-      diffs: [],
-      bannerDismissed: false,
-      backupFileName: BACKUP_FILE_NAME,
-      overlayFileName: OVERLAY_FILE_NAME,
-      sourceSha256: sha256Text(rawBackup),
-    }
-    await writeMigrationStatusRecord(home, result)
-    return result
+    return recorded(
+      home,
+      migrationResult("rolled-back", now, {
+        backupFileName: BACKUP_FILE_NAME,
+        overlayFileName: OVERLAY_FILE_NAME,
+        sourceSha256: sha256Text(rawBackup),
+      }),
+    )
   })
 }

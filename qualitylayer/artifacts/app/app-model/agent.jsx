@@ -226,11 +226,13 @@
   function WhereRow({ value, onChange, scope, appOff, hints = {} }) {
     return <LaunchRow icon={QL.ICON["run.app"]} label="Runs"><QL.Seg label={scope + ": where the agent runs"} value={value.runWhere} options={[{value:"app",label:"In the App",icon:QL.ICON["run.app"],hint:hints.app || "The agent runs beside your task. Questions and feedback happen here.",disabled:!!appOff},{value:"terminal",label:"In my own agent",icon:QL.ICON["run.terminal"],hint:hints.terminal || "Your terminal, IDE or agent app: Claude Code, Codex, T3 Code, Orca… Questions and feedback happen there."}]} onChange={(runWhere)=>onChange({runWhere})}/>{appOff ? <p className="launch-kind-line" role="status">{appOff}</p> : null}</LaunchRow>;
   }
-  // The built-in task factories; every one but Standard is a preview, as its blueprint says. `path` is FactoryPath.tsx: each stage by its icon and name, and whether it stops for the person.
+  // The built-in task factories that New task offers, some of them left out here. `path` is FactoryPath.tsx: each stage by its icon and name, and whether it stops for the person.
   const STANDARD_PATH = [["Plan","list-checks",1],["Implement","hammer"],["Verify","clipboard-check",1]];
   const FACTORY_PATHS = {
     bugfix: [["Reproduce","bug-play",1],["Root cause","list-checks",1],["Fix","hammer"],["Verify & PR","clipboard-check",1]],
     "ci-flake-healer": [["Collect Logs & Reproduce","list-checks",1],["Root-Cause Fix","hammer"],["Soak Proof (5 runs)","shield-check"],["Verify & Draft Fix PR","clipboard-check",1]],
+    "version-upgrade": [["Try the New Version","list-checks",1],["Upgrade","hammer"],["Old Against New","shield-check"],["Verify & PR","clipboard-check",1]],
+    "performance-fix": [["Measure & Try","list-checks",1],["Build","hammer"],["Compare","shield-check"],["Verify & PR","clipboard-check",1]],
     delivery: [["Plan","list-checks",1],["Implement","hammer"],["Simplify","sparkles"],["Pre-PR Checks","shield-check"],["Parallel Reviews","scan-eye"],["Verify & PR","clipboard-check",1]],
     "docs-and-release": [["Diff & Surface Audit","list-checks",1],["Update Docs & Changelog","hammer"],["Deslop & Link/Build Checks","scan-eye"],["Visual Media Check","shield-check"],["Human Release Sign-Off","clipboard-check",1]],
     hotfix: [["Triage & Plan","list-checks",1],["Implement","hammer"],["Pre-PR Checks","shield-check"],["Verify & PR","clipboard-check",1]],
@@ -240,13 +242,13 @@
     return <div className="fpath"><ol aria-label="Stages">{path.map(([name, icon, stops], at) => <li key={name} data-stops={stops ? true : undefined}><Icon name={icon} size={13}/><span>{name}</span>{stops ? <Mark state="you" sm/> : null}{at < path.length - 1 ? <Icon name="chevron-right" size={12} className="next"/> : null}</li>)}</ol><p><Mark state="you" sm/>Stops for you {times} times</p></div>;
   }
   const TASK_FACTORIES = [
-    { value: "standard", label: "Standard", note: "Project default", path: STANDARD_PATH, line: "" },
-    ...[["bugfix","Bugfix","No real agent has run it from the reproduction to the pull request yet."],["ci-flake-healer","CI flake healer","No real agent has healed a flaky test with it yet."],["delivery","Feature delivery","No real agent has run it from Plan to the pull request yet."],["docs-and-release","Docs and release","No real agent has run it from the audit to the release sign-off yet."],["hotfix","Hotfix","No real agent has run it from the report to the pull request yet."]].map(([value,label,preview])=>({value,label:label+" · Preview",line:preview,path:FACTORY_PATHS[value]})),
+    { value: "standard", label: "Standard", note: "Project default", path: STANDARD_PATH },
+    ...[["bugfix","Bugfix"],["ci-flake-healer","Flaky test fix"],["version-upgrade","Version upgrade"],["performance-fix","Performance fix"],["delivery","Feature delivery"],["docs-and-release","Docs and release"],["hotfix","Hotfix"]].map(([value,label])=>({value,label,path:FACTORY_PATHS[value]})),
   ];
   function FactoryRow({ app, value, onChange }) {
     const picked = TASK_FACTORIES.find((f) => f.value === value.factory) || TASK_FACTORIES[0];
     const chosen = !!value.checkout;
-    return <LaunchRow icon="factory" label="Factory"><div className="nt-pair"><Select label="Choose factory" width="100%" value={picked.value} off={!chosen} options={chosen ? TASK_FACTORIES.map((f)=>({value:f.value,label:f.label,icon:"factory",hint:f.note})) : [{value:"standard",label:"Project default",icon:"factory"}]} onChange={(factory)=>onChange(factory === "hotfix" ? {factory,kind:"bugfix"} : {factory})}/><Btn onClick={()=>{app.set({pop:null});app.go({view:"factories"});}}>Browse factories</Btn></div>{chosen ? <div className="nt-line"><FactoryPath path={picked.path}/><button type="button" className="nt-fold" onClick={()=>app.toast("Opens what this factory lets you set for one task · illustrative")}>Task overrides<b>None</b><Icon name="chevron-right" size={13}/></button>{picked.line ? <p>{picked.line}</p> : null}</div> : null}</LaunchRow>;
+    return <LaunchRow icon="factory" label="Factory"><div className="nt-pair"><Select label="Choose factory" width="100%" value={picked.value} off={!chosen} options={chosen ? TASK_FACTORIES.map((f)=>({value:f.value,label:f.label,icon:"factory",hint:f.note})) : [{value:"standard",label:"Project default",icon:"factory"}]} onChange={(factory)=>onChange(factory === "hotfix" ? {factory,kind:"bugfix"} : {factory})}/><Btn onClick={()=>{app.set({pop:null});app.go({view:"factories"});}}>Browse factories</Btn></div>{chosen ? <div className="nt-line"><FactoryPath path={picked.path}/><button type="button" className="nt-fold" onClick={()=>app.toast("Opens what this factory lets you set for one task · illustrative")}>Task overrides<b>None</b><Icon name="chevron-right" size={13}/></button></div> : null}</LaunchRow>;
   }
   function AgentChoiceRow({ app, value, onChange, scope, role, label, icon }) {
     const onAgent = role === "Planner" ? (agent) => onChange({agent,model:planningValueOf(app,agent),effort:"High"}) : undefined;

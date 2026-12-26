@@ -1,0 +1,26 @@
+protocol: 1
+kind: check
+name: compare-with-base
+version: 1.0.0
+title: Old against new
+description: Runs the same commands on the code before and after the change, and compares their output, their rows or their time.
+icon: git-compare
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1
+params:
+  file:
+    type: string
+    label: Comparison file
+    description: The JSON file in the repository that names the setup and the commands to compare.
+    default: compare.json
+    maxLength: 200
+check:
+  run: python3 {component}/compare.py --worktree {worktree} --base {base} --file {param:file}
+  timeout: 30m
+  onSlice: false
+  result:
+    format: ql-check-result/v1
+    defaultClassification: unambiguous
+    failOn: high

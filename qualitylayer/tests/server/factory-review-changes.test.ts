@@ -29,6 +29,8 @@ test.each([
   ["ql/security-hardening", ["implement", "checks", "audit", "verify"]],
   ["ql/docs-and-release", ["update", "copy-checks", "media", "signoff"]],
   ["ql/ci-flake-healer", ["fix", "soak", "verify"]],
+  ["ql/version-upgrade", ["upgrade", "compare", "verify"]],
+  ["ql/performance-fix", ["build", "compare", "verify"]],
 ])(
   "%s: a request goes to the stage it names, and every stage after it runs again",
   async (factory, stages) => {

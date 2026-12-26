@@ -301,6 +301,43 @@
       "gitShareState": "committed"
     },
     {
+      "id": "ql/performance-fix",
+      "name": "Performance fix",
+      "description": "For an endpoint, query or job that is too slow. Your agent measures it, tries up to three fixes and shows you their numbers; you pick one, and it is measured again against the old code.",
+      "builtIn": true,
+      "kind": "task",
+      "taskTypes": ["feature"],
+      "relDir": null,
+      "valid": true,
+      "errorCount": 0,
+      "warningCount": 0,
+      "stageCount": 4,
+      "stages": [
+        {
+          "id": "measure",
+          "displayName": "Measure & Try",
+          "surface": "plan"
+        },
+        {
+          "id": "build",
+          "displayName": "Build",
+          "surface": "build"
+        },
+        {
+          "id": "compare",
+          "displayName": "Compare",
+          "surface": "checks"
+        },
+        {
+          "id": "verify",
+          "displayName": "Verify & PR",
+          "surface": "verify"
+        }
+      ],
+      "triggerSummary": "Manual · Board · Issue",
+      "gitShareState": "committed"
+    },
+    {
       "id": "ql/pr-review-triage",
       "name": "Pull request review",
       "description": "For a pull request someone else wrote. You get draft comments on its lines, ready to copy. None of its code runs, and nothing is posted.",
@@ -375,6 +412,43 @@
         {
           "id": "verify",
           "displayName": "Human Security Sign-Off",
+          "surface": "verify"
+        }
+      ],
+      "triggerSummary": "Manual · Board · Issue",
+      "gitShareState": "committed"
+    },
+    {
+      "id": "ql/version-upgrade",
+      "name": "Version upgrade",
+      "description": "For moving a library, framework or runtime to a new major version. Your agent tries it first and shows you what really breaks; then old and new run on the same inputs.",
+      "builtIn": true,
+      "kind": "task",
+      "taskTypes": ["feature"],
+      "relDir": null,
+      "valid": true,
+      "errorCount": 0,
+      "warningCount": 0,
+      "stageCount": 4,
+      "stages": [
+        {
+          "id": "try",
+          "displayName": "Try the New Version",
+          "surface": "plan"
+        },
+        {
+          "id": "upgrade",
+          "displayName": "Upgrade",
+          "surface": "build"
+        },
+        {
+          "id": "compare",
+          "displayName": "Old Against New",
+          "surface": "checks"
+        },
+        {
+          "id": "verify",
+          "displayName": "Verify & PR",
           "surface": "verify"
         }
       ],
@@ -5173,6 +5247,458 @@
         }
       }
     },
+    "ql/performance-fix": {
+      "spec": {
+        "id": "ql/performance-fix",
+        "schemaVersion": "0.2.0",
+        "profile": 1,
+        "name": "Performance fix",
+        "description": "For an endpoint, query or job that is too slow. Your agent measures it, tries up to three fixes and shows you their numbers; you pick one, and it is measured again against the old code.",
+        "builtIn": true,
+        "relDir": null,
+        "kind": "task",
+        "category": "Maintenance",
+        "icon": "gauge",
+        "taskTypes": ["feature"],
+        "workspace": {
+          "mode": "launch-choice",
+          "locked": false,
+          "branchTemplate": "{type}/{slug}"
+        },
+        "repositories": [],
+        "parameters": {
+          "pullRequest": {
+            "id": "pullRequest",
+            "label": "Pull request",
+            "scope": "task",
+            "locked": false,
+            "advanced": false,
+            "stage": "verify",
+            "type": "enum",
+            "choices": [
+              {
+                "value": "draft",
+                "label": "Draft",
+                "icon": "git-pull-request-draft"
+              },
+              {
+                "value": "ready",
+                "label": "Ready for review",
+                "icon": "git-pull-request"
+              }
+            ],
+            "default": "draft"
+          }
+        },
+        "suites": {
+          "compare": {
+            "id": "compare",
+            "label": "Old against new",
+            "steps": [
+              {
+                "id": "compare",
+                "required": true,
+                "timeoutSeconds": 1800,
+                "onUnavailable": "recover",
+                "onFail": "loop-to-implement",
+                "span": {
+                  "file": "factory.yaml",
+                  "startLine": 33,
+                  "endLine": 33
+                },
+                "kind": "component",
+                "component": "ql/check/compare-with-base",
+                "resultFormat": "ql-check-result/v1",
+                "onSlice": false
+              },
+              {
+                "id": "project-checks",
+                "required": true,
+                "timeoutSeconds": 120,
+                "onUnavailable": "recover",
+                "onFail": "loop-to-implement",
+                "span": {
+                  "file": "factory.yaml",
+                  "startLine": 34,
+                  "endLine": 34
+                },
+                "kind": "builtin",
+                "use": "project-checks"
+              }
+            ]
+          }
+        },
+        "reviews": {
+          "independent": {
+            "id": "independent",
+            "kind": "independent",
+            "label": "Measurement review",
+            "mode": "always",
+            "worker": "reviewer",
+            "isolation": "auto",
+            "familyConstraint": "any",
+            "fallbackOtherwise": "fresh-session",
+            "required": true,
+            "writes": "tests-and-docs",
+            "recheck": "failed-only"
+          },
+          "sql": {
+            "id": "sql",
+            "kind": "command",
+            "component": "ql/review/sql-query-plan",
+            "when": {
+              "changed": [
+                "**/*.sql",
+                "**/migrations/**",
+                "**/alembic/**",
+                "**/models/**",
+                "**/models.py",
+                "**/repositories/**"
+              ]
+            },
+            "isolation": "auto",
+            "familyConstraint": "any",
+            "fallbackOtherwise": "fresh-session",
+            "required": true,
+            "writes": "none",
+            "recheck": "failed-only"
+          }
+        },
+        "pr": {
+          "forge": "github",
+          "mode": {
+            "param": "pullRequest"
+          },
+          "autoMerge": "never",
+          "merge": "never",
+          "requires": {
+            "suites": ["compare"],
+            "finalTree": true
+          },
+          "create": {
+            "gate": "publish",
+            "confirm": "per-run"
+          },
+          "watch": {
+            "mode": true,
+            "wake": true
+          }
+        },
+        "blueprint": {
+          "foreman": "lead",
+          "start": [
+            {
+              "stage": "measure"
+            }
+          ],
+          "stages": {
+            "measure": {
+              "id": "measure",
+              "displayName": "Measure & Try",
+              "worker": "lead",
+              "inputs": "What is slow, and how fast it should be.",
+              "outputs": "The workload, its baseline and profile, the measured result of each tried fix, the recommended one and Done means.",
+              "promptFile": "stages/measure.md",
+              "gates": {
+                "pick": {
+                  "id": "pick",
+                  "prompt": "Pick the fix. Compare the measured fixes with today and the target, and what each one costs.",
+                  "outputs": "Approve the recommended fix, or name another one.",
+                  "kind": "approve",
+                  "final": false,
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 76,
+                    "endLine": 78
+                  }
+                }
+              },
+              "gateOrder": ["pick"],
+              "to": [
+                {
+                  "stage": "measure",
+                  "when": "The person named another fix or requested changes.",
+                  "fact": "gate.changes-requested",
+                  "gate": "pick",
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 80,
+                    "endLine": 82
+                  }
+                },
+                {
+                  "stage": "build",
+                  "when": "The person approved the recommended fix.",
+                  "fact": "gate.approved",
+                  "gate": "pick",
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 83,
+                    "endLine": 85
+                  }
+                }
+              ],
+              "surface": "plan",
+              "stepProjection": "plan",
+              "usesOverride": "ql/planner",
+              "runner": "ql/local-cli",
+              "questions": "ask",
+              "session": {
+                "start": "inherit",
+                "writes": "none"
+              },
+              "loop": {
+                "maxRounds": null,
+                "onBlocked": "handback"
+              },
+              "memory": "auto",
+              "span": {
+                "file": "factory.yaml",
+                "startLine": 69,
+                "endLine": 90
+              }
+            },
+            "build": {
+              "id": "build",
+              "displayName": "Build",
+              "worker": "lead",
+              "inputs": "The picked fix, the workload and the target.",
+              "outputs": "The fix, a test that its result equals the old one, and compare.json.",
+              "promptFile": "stages/build.md",
+              "gates": {},
+              "gateOrder": [],
+              "to": [
+                {
+                  "stage": "compare"
+                }
+              ],
+              "surface": "build",
+              "stepProjection": "implement",
+              "runner": "ql/local-cli",
+              "questions": "off",
+              "session": {
+                "start": "continue",
+                "writes": "workspace"
+              },
+              "loop": {
+                "maxRounds": null,
+                "onBlocked": "handback"
+              },
+              "memory": "auto",
+              "span": {
+                "file": "factory.yaml",
+                "startLine": 92,
+                "endLine": 101
+              }
+            },
+            "compare": {
+              "id": "compare",
+              "displayName": "Compare",
+              "worker": "lead",
+              "outputs": "The time and the output of the old and the new code on the same workload.",
+              "promptFile": "stages/compare.md",
+              "gates": {},
+              "gateOrder": [],
+              "to": [
+                {
+                  "stage": "build",
+                  "when": "The target was missed, the gain was inside the noise or the result changed.",
+                  "fact": "suite.failed",
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 108,
+                    "endLine": 110
+                  }
+                },
+                {
+                  "stage": "verify",
+                  "when": "The target was met with the same result, and the project checks passed.",
+                  "fact": "suite.passed",
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 111,
+                    "endLine": 113
+                  }
+                }
+              ],
+              "surface": "checks",
+              "stepProjection": "verify",
+              "runner": "ql/local-shell",
+              "questions": "off",
+              "session": {
+                "start": "inherit",
+                "writes": "none"
+              },
+              "loop": {
+                "maxRounds": 3,
+                "onBlocked": "ask"
+              },
+              "memory": "off",
+              "suite": "compare",
+              "span": {
+                "file": "factory.yaml",
+                "startLine": 103,
+                "endLine": 119
+              }
+            },
+            "verify": {
+              "id": "verify",
+              "displayName": "Verify & PR",
+              "worker": "lead",
+              "inputs": "The fix and the recorded comparison.",
+              "outputs": "Old against new on the final tree, the review verdicts and the drafted pull request.",
+              "promptFile": "stages/verify.md",
+              "gates": {
+                "final": {
+                  "id": "final",
+                  "prompt": "Decide whether the gain is worth the added code. Review old against new on the same workload.",
+                  "outputs": "Approve, or give feedback for a fix.",
+                  "kind": "approve",
+                  "final": true,
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 128,
+                    "endLine": 130
+                  }
+                },
+                "publish": {
+                  "id": "publish",
+                  "when": "The person chose to open a pull request.",
+                  "prompt": "Show the repository, branches, commits and the exact title and body.",
+                  "outputs": "Push and create the pull request, or leave it.",
+                  "kind": "publish",
+                  "final": false,
+                  "action": "pr.create",
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 132,
+                    "endLine": 135
+                  }
+                }
+              },
+              "gateOrder": ["final", "publish"],
+              "to": [
+                {
+                  "stage": "build",
+                  "when": "The person gave feedback for a fix.",
+                  "fact": "gate.changes-requested",
+                  "gate": "final",
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 137,
+                    "endLine": 139
+                  }
+                },
+                {
+                  "stage": "end",
+                  "when": "The person approved the change.",
+                  "fact": "gate.approved",
+                  "gate": "final",
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 140,
+                    "endLine": 142
+                  }
+                }
+              ],
+              "surface": "verify",
+              "stepProjection": "verify",
+              "runner": "ql/local-cli",
+              "questions": "off",
+              "session": {
+                "start": "inherit",
+                "writes": "none"
+              },
+              "loop": {
+                "maxRounds": null,
+                "onBlocked": "handback"
+              },
+              "memory": {
+                "read": true,
+                "capture": true,
+                "maintain": true
+              },
+              "suite": "compare",
+              "parallel": ["independent", "sql"],
+              "span": {
+                "file": "factory.yaml",
+                "startLine": 121,
+                "endLine": 147
+              }
+            }
+          },
+          "stageOrder": ["measure", "build", "compare", "verify"]
+        },
+        "workers": {
+          "lead": {
+            "id": "lead",
+            "workerRole": "foreman",
+            "uses": "ql/builder",
+            "allowOverride": true,
+            "readOnly": false,
+            "instructionsFile": "workers/lead/worker.md"
+          },
+          "reviewer": {
+            "id": "reviewer",
+            "workerRole": "review",
+            "uses": "ql/reviewer",
+            "allowOverride": true,
+            "readOnly": false,
+            "instructionsFile": "workers/reviewer/worker.md"
+          }
+        },
+        "dispatchMode": "task",
+        "automations": {},
+        "components": {
+          "ql/check/compare-with-base": {
+            "origin": "builtin",
+            "kind": "check",
+            "version": "1.0.0",
+            "digest": "3bb657adf17c436187b13b23dca41230f937bf8c2e689260a0b54c46c0807709"
+          },
+          "ql/review/sql-query-plan": {
+            "origin": "builtin",
+            "kind": "review",
+            "version": "1.0.0",
+            "digest": "524ff763f59a3defca4409f624c511e30eec839d409f3a04df35e881daf00931"
+          }
+        },
+        "preservedFiles": [],
+        "diagnostics": [],
+        "valid": true
+      },
+      "treeDigest": "0ea68df75f01b45810db515ee6e22a453ff7c59b1c5e8d49bc6db761fc7c3d6c",
+      "files": {
+        "factory.yaml": {
+          "content": "# ql/blueprint/performance-fix: measured trials first, the person picks one, then old against new.\nschemaVersion: \"0.2.0\"\nname: Performance fix\ndescription: For an endpoint, query or job that is too slow. Your agent measures it, tries up to three fixes and shows you their numbers; you pick one, and it is measured again against the old code.\nrepositories: []\nworkerDefaults:\n  model: ql/role\n\nx-qualitylayer:\n  profile: 1\n  kind: task\n  category: Maintenance\n  icon: gauge\n  # A slow path has no red test, so it does not take the bug fix sections.\n  taskTypes: [feature]\n  parameters:\n    pullRequest:\n      type: enum\n      label: Pull request\n      choices:\n        - { value: draft, label: Draft, icon: git-pull-request-draft }\n        - { value: ready, label: Ready for review, icon: git-pull-request }\n      default: draft\n      scope: task\n      stage: verify\n\n  checks:\n    suites:\n      compare:\n        label: Old against new\n        steps:\n          # One after the other: a check running beside it would disturb the measurement.\n          - { id: compare, component: ql/check/compare-with-base, required: true, onFail: loop-to-implement, onUnavailable: recover, timeout: 30m }\n          - { use: project-checks, required: true, onFail: loop-to-implement, onUnavailable: recover }\n\n  reviews:\n    independent:\n      kind: independent\n      label: Measurement review\n      mode: always\n      worker: reviewer\n      writes: tests-and-docs\n      required: true\n    sql:\n      component: ql/review/sql-query-plan\n      when: { changed: [\"**/*.sql\", \"**/migrations/**\", \"**/alembic/**\", \"**/models/**\", \"**/models.py\", \"**/repositories/**\"] }\n      required: true\n\n  pr:\n    forge: github\n    mode: { param: pullRequest }\n    autoMerge: never\n    merge: never\n    requires:\n      suites: [compare]\n      finalTree: true\n    create: { gate: publish, confirm: per-run }\n    watch: { mode: true, wake: true }\n  triggers:\n    from: [new-task, board, issue-link]\n    localActivation: required\n\nblueprint:\n  worker: lead\n  start:\n    to: measure\n  stages:\n    measure:\n      displayName: Measure & Try\n      worker: lead\n      prompt: { file: stages/measure.md }\n      inputs: What is slow, and how fast it should be.\n      outputs: The workload, its baseline and profile, the measured result of each tried fix, the recommended one and Done means.\n      gates:\n        pick:\n          prompt: Pick the fix. Compare the measured fixes with today and the target, and what each one costs.\n          outputs: Approve the recommended fix, or name another one.\n          x-qualitylayer: { kind: approve }\n      to:\n        - stage: measure\n          when: The person named another fix or requested changes.\n          x-qualitylayer: { fact: gate.changes-requested, gate: pick }\n        - stage: build\n          when: The person approved the recommended fix.\n          x-qualitylayer: { fact: gate.approved, gate: pick }\n      x-qualitylayer:\n        surface: plan\n        uses: ql/planner\n        questions: ask\n        memory: auto\n    build:\n      displayName: Build\n      worker: lead\n      prompt: { file: stages/build.md }\n      inputs: The picked fix, the workload and the target.\n      outputs: The fix, a test that its result equals the old one, and compare.json.\n      to: compare\n      x-qualitylayer:\n        surface: build\n        session: { start: continue, writes: workspace }\n        memory: auto\n    compare:\n      displayName: Compare\n      worker: lead\n      prompt: { file: stages/compare.md }\n      outputs: The time and the output of the old and the new code on the same workload.\n      to:\n        - stage: build\n          when: The target was missed, the gain was inside the noise or the result changed.\n          x-qualitylayer: { fact: suite.failed }\n        - stage: verify\n          when: The target was met with the same result, and the project checks passed.\n          x-qualitylayer: { fact: suite.passed }\n      x-qualitylayer:\n        surface: checks\n        runner: ql/local-shell\n        suite: compare\n        loop: { maxRounds: 3, onBlocked: ask }\n        memory: \"off\"\n    verify:\n      displayName: Verify & PR\n      worker: lead\n      prompt: { file: stages/verify.md }\n      inputs: The fix and the recorded comparison.\n      outputs: Old against new on the final tree, the review verdicts and the drafted pull request.\n      gates:\n        final:\n          prompt: Decide whether the gain is worth the added code. Review old against new on the same workload.\n          outputs: Approve, or give feedback for a fix.\n          x-qualitylayer: { kind: approve, final: true }\n        publish:\n          when: The person chose to open a pull request.\n          prompt: Show the repository, branches, commits and the exact title and body.\n          outputs: Push and create the pull request, or leave it.\n          x-qualitylayer: { kind: publish, action: pr.create }\n      to:\n        - stage: build\n          when: The person gave feedback for a fix.\n          x-qualitylayer: { fact: gate.changes-requested, gate: final }\n        - stage: end\n          when: The person approved the change.\n          x-qualitylayer: { fact: gate.approved, gate: final }\n      x-qualitylayer:\n        surface: verify\n        suite: compare\n        parallel: [independent, sql]\n        memory: { read: true, capture: true, maintain: true }\n",
+          "sha256": "9081fd7ec27a695e6a791d81a295b43238afbabed1ac6b138da8ac56a52ff88c"
+        },
+        "stages/build.md": {
+          "content": "# Build\n\nApply only the picked fix, with a test that its result equals the old one.\n\nThen write the workload and the target from the approved Plan into `compare.json` at the root of the repository. It is part of the change:\n\n```json\n{\n  \"setup\": \"python3 scripts/seed.py\",\n  \"cases\": [\n    { \"name\": \"Monthly report\", \"run\": \"python3 -m shop.report --month 2026-05\", \"speedup\": 5 }\n  ]\n}\n```\n\nThe old and the new code each get a fresh checkout. `setup` prepares it once; `run` is timed, and its output must stay the same. `speedup` is how many times faster the new code must be. List a workload script that the old code does not have in `\"files\": [\"bench/report.py\"]`.\n\nGive each side a database of its own, never a shared or production one: on a shared one, a new index would speed up the old code too. `$(basename \"$PWD\")` is `old` or `new`.\n\nAnother fix or a lower target than the approved one is a Plan change for the person.\n",
+          "sha256": "f5e11a2eec4004988d2b9980e0957d48259ade006849b2cb69f0056af37bc67a"
+        },
+        "stages/compare.md": {
+          "content": "# Compare\n\nQualityLayer runs the old and the new code in turn on the workload in `compare.json`, then the project checks. A missed target, a gain inside the noise or a different result goes back to Build. Find out why in the change; if a real gain drowns in the noise, give the workload more data or more `pairs` (5 unless set).\n",
+          "sha256": "4d4d830de71a377c39d02be0c0d6207e93ff5b98654754b2913bf403c66b7a05"
+        },
+        "stages/measure.md": {
+          "content": "# Measure & Try\n\nFind out where the time goes and what each possible fix really brings. The repository stays untouched in this stage.\n\n1. Build one workload outside the repository: a command that runs the slow path on a realistic amount of local data, never against production, and prints the same result every time. Aim for seconds a run, because it is repeated many times. If it is unclear what to run or how fast is fast enough, ask before you try anything.\n2. Run it several times and profile it. Record the baseline, its spread and where the time goes.\n3. Try up to three fixes, each in a throwaway copy outside the repository, on the same workload. A fix counts only if the result stays identical. One is enough when the profile leaves only one sensible fix. Delete the copies afterwards.\n\nThe page shows the workload and where its time goes now, then one chart with the baseline, the target and every tried fix with its spread. Beside each fix stands what it costs, such as an extra index, memory, stale data or slower writes, and the page names the one you recommend. Approving takes that one; if the person names another, recommend it with the numbers you have.\n\nThe Plan holds the workload's command and the target as how many times faster. Build writes both into `compare.json` in the repository, where the later comparison reads them, so the Plan names that file as part of the change.\n\nIf the slowness does not show on this machine, ask for what would show it, such as more data. If nothing does, the page says so with your numbers and recommends closing the task. Do not guess a fix.\n",
+          "sha256": "9752471f93163c6905bfb0fd27bd785fa56ff34e76b6225773d3aaa32ee76126"
+        },
+        "stages/verify.md": {
+          "content": "# Verify & PR\n\nDraw the page before you run `qualitylayer verify judge`: the reviewer is only handed a page that exists by then. It shows old against new on the same workload with the numbers Compare recorded (`qualitylayer factory runs --json`, under `checkRecords`), the profile or query plan before and after, that the results are identical, and what the fix costs. It says that this was measured on this machine and not in production, or, if nothing could be compared, says that at the top. The pull request takes its text from the page and waits for the person's confirmation.\n",
+          "sha256": "b682c7f2cadd0cc2e191004797042d2ebeb09590e0e4ce01087abad730fe4d78"
+        },
+        "workers/lead/worker.md": {
+          "content": "---\nworkerRole: foreman\ndescription: Measures the slow path, tries fixes in throwaway copies and builds the picked one.\nx-qualitylayer:\n  uses: ql/builder\n  allowOverride: true\n---\n\nYou make a slow path faster by measuring it. A fix is worth its price only when its numbers say so on the same workload, with the same result.\n",
+          "sha256": "d7a7a16ff21a5bae2eeddd9dd9f3874eb68b64c08eb8db57240612d8d31a6f56"
+        },
+        "workers/reviewer/worker.md": {
+          "content": "---\nworkerRole: review\ndescription: A fresh agent that checks the gain is real and nothing else pays for it.\nx-qualitylayer:\n  uses: ql/reviewer\n---\n\nYou did not write this fix. Look for three things:\n\n1. **A gamed measurement:** `compare.json` runs something easier than the approved workload or asks for less than the approved target, or the fix is fast only on that workload.\n2. **A changed result** that the comparison does not cover, such as other inputs or data that arrives later.\n3. **Cost moved elsewhere:** more memory, slower writes, a cache that goes stale.\n",
+          "sha256": "794058ab18b00577954051fb309f42987bf5420be7e07249fe2a6e8c1d34fc9e"
+        }
+      }
+    },
     "ql/pr-review-triage": {
       "spec": {
         "id": "ql/pr-review-triage",
@@ -6350,6 +6876,466 @@
         "workers/security-reviewer/worker.md": {
           "content": "---\nworkerRole: review\ndescription: Read-only trust-boundary reviewer grounded in the scan results.\nx-qualitylayer:\n  uses: ql/reviewer\n  readOnly: true\n---\n\nYou did not write this change. Review it as an attacker would, starting from the scan results and the Plan's threat matrix. Report only reachable issues.\n",
           "sha256": "fdc3a718955e5dd36db533dcfc1d7041b581c772d6441a8595994839e682258d"
+        }
+      }
+    },
+    "ql/version-upgrade": {
+      "spec": {
+        "id": "ql/version-upgrade",
+        "schemaVersion": "0.2.0",
+        "profile": 1,
+        "name": "Version upgrade",
+        "description": "For moving a library, framework or runtime to a new major version. Your agent tries it first and shows you what really breaks; then old and new run on the same inputs.",
+        "builtIn": true,
+        "relDir": null,
+        "kind": "task",
+        "category": "Maintenance",
+        "icon": "package",
+        "taskTypes": ["feature"],
+        "workspace": {
+          "mode": "launch-choice",
+          "locked": false,
+          "branchTemplate": "{type}/{slug}"
+        },
+        "repositories": [],
+        "parameters": {
+          "pullRequest": {
+            "id": "pullRequest",
+            "label": "Pull request",
+            "scope": "task",
+            "locked": false,
+            "advanced": false,
+            "stage": "verify",
+            "type": "enum",
+            "choices": [
+              {
+                "value": "draft",
+                "label": "Draft",
+                "icon": "git-pull-request-draft"
+              },
+              {
+                "value": "ready",
+                "label": "Ready for review",
+                "icon": "git-pull-request"
+              }
+            ],
+            "default": "draft"
+          }
+        },
+        "suites": {
+          "compare": {
+            "id": "compare",
+            "label": "Old against new",
+            "steps": [
+              {
+                "id": "compare",
+                "required": true,
+                "timeoutSeconds": 1800,
+                "onUnavailable": "recover",
+                "onFail": "loop-to-implement",
+                "span": {
+                  "file": "factory.yaml",
+                  "startLine": 31,
+                  "endLine": 31
+                },
+                "kind": "component",
+                "component": "ql/check/compare-with-base",
+                "resultFormat": "ql-check-result/v1",
+                "onSlice": false
+              },
+              {
+                "id": "project-checks",
+                "required": true,
+                "timeoutSeconds": 120,
+                "onUnavailable": "recover",
+                "onFail": "loop-to-implement",
+                "span": {
+                  "file": "factory.yaml",
+                  "startLine": 32,
+                  "endLine": 32
+                },
+                "kind": "builtin",
+                "use": "project-checks"
+              },
+              {
+                "id": "osv-scanner",
+                "required": false,
+                "timeoutSeconds": 120,
+                "onUnavailable": "warn",
+                "onFail": "evidence-only",
+                "span": {
+                  "file": "factory.yaml",
+                  "startLine": 34,
+                  "endLine": 34
+                },
+                "kind": "builtin",
+                "use": "osv-scanner"
+              },
+              {
+                "id": "openapi-breaking-diff",
+                "required": false,
+                "timeoutSeconds": 120,
+                "onUnavailable": "warn",
+                "onFail": "evidence-only",
+                "span": {
+                  "file": "factory.yaml",
+                  "startLine": 35,
+                  "endLine": 35
+                },
+                "kind": "component",
+                "component": "ql/check/openapi-breaking-diff",
+                "resultFormat": "ql-check-result/v1",
+                "onSlice": false
+              }
+            ]
+          }
+        },
+        "reviews": {
+          "independent": {
+            "id": "independent",
+            "kind": "independent",
+            "label": "Upgrade review",
+            "mode": "always",
+            "worker": "reviewer",
+            "isolation": "auto",
+            "familyConstraint": "any",
+            "fallbackOtherwise": "fresh-session",
+            "required": true,
+            "writes": "tests-and-docs",
+            "recheck": "failed-only"
+          }
+        },
+        "pr": {
+          "forge": "github",
+          "mode": {
+            "param": "pullRequest"
+          },
+          "autoMerge": "never",
+          "merge": "never",
+          "requires": {
+            "suites": ["compare"],
+            "finalTree": true
+          },
+          "create": {
+            "gate": "publish",
+            "confirm": "per-run"
+          },
+          "watch": {
+            "mode": true,
+            "wake": true
+          }
+        },
+        "blueprint": {
+          "foreman": "lead",
+          "start": [
+            {
+              "stage": "try"
+            }
+          ],
+          "stages": {
+            "try": {
+              "id": "try",
+              "displayName": "Try the New Version",
+              "worker": "lead",
+              "outputs": "What failed on the new version, which results changed while the tests stayed green, the shortest route and Done means.",
+              "promptFile": "stages/try.md",
+              "gates": {
+                "plan": {
+                  "id": "plan",
+                  "prompt": "Decide whether this upgrade is worth it and which changed results are acceptable. No code has changed yet.",
+                  "outputs": "Approve, or request changes.",
+                  "kind": "approve",
+                  "final": false,
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 72,
+                    "endLine": 74
+                  }
+                }
+              },
+              "gateOrder": ["plan"],
+              "to": [
+                {
+                  "stage": "try",
+                  "when": "The person requested changes.",
+                  "fact": "gate.changes-requested",
+                  "gate": "plan",
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 76,
+                    "endLine": 78
+                  }
+                },
+                {
+                  "stage": "upgrade",
+                  "when": "The person approved the upgrade.",
+                  "fact": "gate.approved",
+                  "gate": "plan",
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 79,
+                    "endLine": 81
+                  }
+                }
+              ],
+              "surface": "plan",
+              "stepProjection": "plan",
+              "usesOverride": "ql/planner",
+              "runner": "ql/local-cli",
+              "questions": "ask",
+              "session": {
+                "start": "inherit",
+                "writes": "none"
+              },
+              "loop": {
+                "maxRounds": null,
+                "onBlocked": "handback"
+              },
+              "memory": "auto",
+              "span": {
+                "file": "factory.yaml",
+                "startLine": 66,
+                "endLine": 86
+              }
+            },
+            "upgrade": {
+              "id": "upgrade",
+              "displayName": "Upgrade",
+              "worker": "lead",
+              "inputs": "The approved route, the inputs of the trial and the differences the person accepted.",
+              "outputs": "The new version and lockfile, the code it needed, and compare.json.",
+              "promptFile": "stages/upgrade.md",
+              "gates": {},
+              "gateOrder": [],
+              "to": [
+                {
+                  "stage": "compare"
+                }
+              ],
+              "surface": "build",
+              "stepProjection": "implement",
+              "runner": "ql/local-cli",
+              "questions": "off",
+              "session": {
+                "start": "continue",
+                "writes": "workspace"
+              },
+              "loop": {
+                "maxRounds": null,
+                "onBlocked": "handback"
+              },
+              "memory": "auto",
+              "span": {
+                "file": "factory.yaml",
+                "startLine": 88,
+                "endLine": 97
+              }
+            },
+            "compare": {
+              "id": "compare",
+              "displayName": "Old Against New",
+              "worker": "lead",
+              "outputs": "The same inputs on the old and the new code, and every difference between them.",
+              "promptFile": "stages/compare.md",
+              "gates": {},
+              "gateOrder": [],
+              "to": [
+                {
+                  "stage": "upgrade",
+                  "when": "A result differs that the person did not accept, or the project checks failed.",
+                  "fact": "suite.failed",
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 104,
+                    "endLine": 106
+                  }
+                },
+                {
+                  "stage": "verify",
+                  "when": "Every difference is accepted and the project checks passed.",
+                  "fact": "suite.passed",
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 107,
+                    "endLine": 109
+                  }
+                }
+              ],
+              "surface": "checks",
+              "stepProjection": "verify",
+              "runner": "ql/local-shell",
+              "questions": "off",
+              "session": {
+                "start": "inherit",
+                "writes": "none"
+              },
+              "loop": {
+                "maxRounds": 3,
+                "onBlocked": "ask"
+              },
+              "memory": "off",
+              "suite": "compare",
+              "span": {
+                "file": "factory.yaml",
+                "startLine": 99,
+                "endLine": 115
+              }
+            },
+            "verify": {
+              "id": "verify",
+              "displayName": "Verify & PR",
+              "worker": "lead",
+              "inputs": "The upgraded code and the comparison.",
+              "outputs": "The comparison on the final tree, the review verdict and the drafted pull request.",
+              "promptFile": "stages/verify.md",
+              "gates": {
+                "final": {
+                  "id": "final",
+                  "prompt": "Review the upgraded code, every result that differs from before, and how to go back.",
+                  "outputs": "Approve, or give feedback for a fix.",
+                  "kind": "approve",
+                  "final": true,
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 124,
+                    "endLine": 126
+                  }
+                },
+                "publish": {
+                  "id": "publish",
+                  "when": "The person chose to open a pull request.",
+                  "prompt": "Show the repository, branches, commits and the exact title and body.",
+                  "outputs": "Push and create the pull request, or leave it.",
+                  "kind": "publish",
+                  "final": false,
+                  "action": "pr.create",
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 128,
+                    "endLine": 131
+                  }
+                }
+              },
+              "gateOrder": ["final", "publish"],
+              "to": [
+                {
+                  "stage": "upgrade",
+                  "when": "The person gave feedback for a fix.",
+                  "fact": "gate.changes-requested",
+                  "gate": "final",
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 133,
+                    "endLine": 135
+                  }
+                },
+                {
+                  "stage": "end",
+                  "when": "The person approved the upgrade.",
+                  "fact": "gate.approved",
+                  "gate": "final",
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 136,
+                    "endLine": 138
+                  }
+                }
+              ],
+              "surface": "verify",
+              "stepProjection": "verify",
+              "runner": "ql/local-cli",
+              "questions": "off",
+              "session": {
+                "start": "inherit",
+                "writes": "none"
+              },
+              "loop": {
+                "maxRounds": null,
+                "onBlocked": "handback"
+              },
+              "memory": {
+                "read": true,
+                "capture": true,
+                "maintain": true
+              },
+              "suite": "compare",
+              "parallel": ["independent"],
+              "span": {
+                "file": "factory.yaml",
+                "startLine": 117,
+                "endLine": 143
+              }
+            }
+          },
+          "stageOrder": ["try", "upgrade", "compare", "verify"]
+        },
+        "workers": {
+          "lead": {
+            "id": "lead",
+            "workerRole": "foreman",
+            "uses": "ql/builder",
+            "allowOverride": true,
+            "readOnly": false,
+            "instructionsFile": "workers/lead/worker.md"
+          },
+          "reviewer": {
+            "id": "reviewer",
+            "workerRole": "review",
+            "uses": "ql/reviewer",
+            "allowOverride": true,
+            "readOnly": false,
+            "instructionsFile": "workers/reviewer/worker.md"
+          }
+        },
+        "dispatchMode": "task",
+        "automations": {},
+        "components": {
+          "ql/check/compare-with-base": {
+            "origin": "builtin",
+            "kind": "check",
+            "version": "1.0.0",
+            "digest": "3bb657adf17c436187b13b23dca41230f937bf8c2e689260a0b54c46c0807709"
+          },
+          "ql/check/openapi-breaking-diff": {
+            "origin": "builtin",
+            "kind": "check",
+            "version": "1.0.0",
+            "digest": "d6588930985c6855b4b4c88b0d78e14415937235ec802f3c63aaa1b871143de8"
+          }
+        },
+        "preservedFiles": [],
+        "diagnostics": [],
+        "valid": true
+      },
+      "treeDigest": "ea508bfaec702e2f697486b3c3a06c88c72b2bd0aa41ec688c2e936a3a3bfd49",
+      "files": {
+        "factory.yaml": {
+          "content": "# ql/blueprint/version-upgrade: the new version is tried before anything changes, then old and new code run on the same inputs.\nschemaVersion: \"0.2.0\"\nname: Version upgrade\ndescription: For moving a library, framework or runtime to a new major version. Your agent tries it first and shows you what really breaks; then old and new run on the same inputs.\nrepositories: []\nworkerDefaults:\n  model: ql/role\n\nx-qualitylayer:\n  profile: 1\n  kind: task\n  category: Maintenance\n  icon: package\n  taskTypes: [feature]\n  parameters:\n    pullRequest:\n      type: enum\n      label: Pull request\n      choices:\n        - { value: draft, label: Draft, icon: git-pull-request-draft }\n        - { value: ready, label: Ready for review, icon: git-pull-request }\n      default: draft\n      scope: task\n      stage: verify\n\n  checks:\n    suites:\n      compare:\n        label: Old against new\n        steps:\n          - { id: compare, component: ql/check/compare-with-base, required: true, onFail: loop-to-implement, onUnavailable: recover, timeout: 30m }\n          - { use: project-checks, required: true, onFail: loop-to-implement, onUnavailable: recover }\n          # Both only report: an advisory may be older than the upgrade, and a changed API may be an accepted result.\n          - { use: osv-scanner, required: false, onFail: evidence-only, onUnavailable: warn }\n          - { component: ql/check/openapi-breaking-diff, required: false, onFail: evidence-only, onUnavailable: warn }\n\n  reviews:\n    independent:\n      kind: independent\n      label: Upgrade review\n      mode: always\n      worker: reviewer\n      writes: tests-and-docs\n      required: true\n\n  pr:\n    forge: github\n    mode: { param: pullRequest }\n    autoMerge: never\n    merge: never\n    requires:\n      suites: [compare]\n      finalTree: true\n    create: { gate: publish, confirm: per-run }\n    watch: { mode: true, wake: true }\n  triggers:\n    from: [new-task, board, issue-link]\n    localActivation: required\n\nblueprint:\n  worker: lead\n  start:\n    to: try\n  stages:\n    try:\n      displayName: Try the New Version\n      worker: lead\n      prompt: { file: stages/try.md }\n      outputs: What failed on the new version, which results changed while the tests stayed green, the shortest route and Done means.\n      gates:\n        plan:\n          prompt: Decide whether this upgrade is worth it and which changed results are acceptable. No code has changed yet.\n          outputs: Approve, or request changes.\n          x-qualitylayer: { kind: approve }\n      to:\n        - stage: try\n          when: The person requested changes.\n          x-qualitylayer: { fact: gate.changes-requested, gate: plan }\n        - stage: upgrade\n          when: The person approved the upgrade.\n          x-qualitylayer: { fact: gate.approved, gate: plan }\n      x-qualitylayer:\n        surface: plan\n        uses: ql/planner\n        questions: ask\n        memory: auto\n    upgrade:\n      displayName: Upgrade\n      worker: lead\n      prompt: { file: stages/upgrade.md }\n      inputs: The approved route, the inputs of the trial and the differences the person accepted.\n      outputs: The new version and lockfile, the code it needed, and compare.json.\n      to: compare\n      x-qualitylayer:\n        surface: build\n        session: { start: continue, writes: workspace }\n        memory: auto\n    compare:\n      displayName: Old Against New\n      worker: lead\n      prompt: { file: stages/compare.md }\n      outputs: The same inputs on the old and the new code, and every difference between them.\n      to:\n        - stage: upgrade\n          when: A result differs that the person did not accept, or the project checks failed.\n          x-qualitylayer: { fact: suite.failed }\n        - stage: verify\n          when: Every difference is accepted and the project checks passed.\n          x-qualitylayer: { fact: suite.passed }\n      x-qualitylayer:\n        surface: checks\n        runner: ql/local-shell\n        suite: compare\n        loop: { maxRounds: 3, onBlocked: ask }\n        memory: \"off\"\n    verify:\n      displayName: Verify & PR\n      worker: lead\n      prompt: { file: stages/verify.md }\n      inputs: The upgraded code and the comparison.\n      outputs: The comparison on the final tree, the review verdict and the drafted pull request.\n      gates:\n        final:\n          prompt: Review the upgraded code, every result that differs from before, and how to go back.\n          outputs: Approve, or give feedback for a fix.\n          x-qualitylayer: { kind: approve, final: true }\n        publish:\n          when: The person chose to open a pull request.\n          prompt: Show the repository, branches, commits and the exact title and body.\n          outputs: Push and create the pull request, or leave it.\n          x-qualitylayer: { kind: publish, action: pr.create }\n      to:\n        - stage: upgrade\n          when: The person gave feedback for a fix.\n          x-qualitylayer: { fact: gate.changes-requested, gate: final }\n        - stage: end\n          when: The person approved the upgrade.\n          x-qualitylayer: { fact: gate.approved, gate: final }\n      x-qualitylayer:\n        surface: verify\n        suite: compare\n        parallel: [independent]\n        memory: { read: true, capture: true, maintain: true }\n",
+          "sha256": "78c9984d83fba20c440213580352f41fe0f0d700ba6551cee51b7ff85d3ac43c"
+        },
+        "stages/compare.md": {
+          "content": "# Old Against New\n\nQualityLayer runs the inputs in `compare.json` on the code from before this task, with its old lockfile, and on the upgraded code. Then come the project checks and two scans that only report.\n\nA difference nobody accepted goes back to Upgrade: fix the code. If the old result cannot be kept, ask the person with both values; the difference goes into `compare.json` once they agree. If the old version no longer installs, or its registry needs a token from the environment, which this check does not get, nothing was compared: say so and why.\n",
+          "sha256": "c95845a1e82102404beb9cc34945e2ca79d0d6b1ab2f15732eafeed1be185453"
+        },
+        "stages/try.md": {
+          "content": "# Try the New Version\n\nTry it in a temporary copy outside the repository, which stays as it is. Remove the copy when you are done.\n\n1. Run the project checks and a few representative inputs on the old and the new version: real sample data that reaches the code using the package, and values on an edge, such as a tie in rounding, a missing value or equal sort keys. Use commands that send nothing and write nothing outside the copy, because later stages repeat them.\n2. Read the release notes for what those runs touch. If the direct step fails, try the route through a version in between.\n\nA result that changed while the tests stayed green is the person's decision: keep the old one or accept the new one. Ask it with a real example of both values and what you recommend.\n\nThe page opens with one line: is it worth it, and why. Below that it shows what broke when it ran, grouped by cause with the number of places, a before/after table of the results that changed while the tests stayed green, with the decision on each, and the route. If the old version no longer installs, it says that old and new cannot be compared later. If they do not want the upgrade, they archive the task, and nothing in the code has changed.\n",
+          "sha256": "bcb1adf6185fffc9e8d218556de40789db8b85b5f6bc7ad74aae4f172640c774"
+        },
+        "stages/upgrade.md": {
+          "content": "# Upgrade\n\nChange the version and the lockfile, then the code that breaks on it, and nothing else. Where the person keeps an old result, the code produces it on the new version too, with a test that fails without that code. If the upgrade needs much more than the trial showed, that is a Plan change for the person.\n\nWrite `compare.json` at the root of the repository with the inputs from the trial. It is part of the change:\n\n```json\n{\n  \"setup\": \"npm ci\",\n  \"cases\": [\n    { \"name\": \"Order mail\", \"run\": \"node cli.js mail 1042\" },\n    {\n      \"name\": \"Price list\", \"run\": \"node cli.js prices --csv\", \"output\": \"rows\", \"key\": [\"sku\"],\n      \"reasons\": [{ \"why\": \"Accepted: version 5 leaves out trailing zeros.\", \"columns\": [\"price\"], \"keys\": [\"A-17\", \"A-20\"] }]\n    }\n  ]\n}\n```\n\nThe old and the new code each get a fresh checkout, and `setup` installs what that side's own lockfile names. Each command gets a shell of its own, so for a new runtime every command has to start that side's version, as `uv run --frozen` does. What `run` prints must stay the same. Only rows can hold an accepted difference, so print such a result as CSV or JSON lines. `reasons` lists the differences the person accepted and no others. `\"keys\": \"all\"` stands for every row; for rows that come or go, write `\"rows\": \"added\"` or `\"missing\"` in place of `columns`.\n",
+          "sha256": "b96ed1d23445f6b4d6d0461184852775bd2beae581f9dda37520b20a031f41c1"
+        },
+        "stages/verify.md": {
+          "content": "# Verify & PR\n\nDraw the page before you run `qualitylayer verify judge`: the reviewer is only handed a page that exists by then. It shows the versions before and after, the table from the first page with each old result marked kept or its new one accepted, the code that had to change, and how to go back. It names any use of the package that the inputs do not reach, and what the two scans found, with whether the upgrade brought it. If nothing could be compared, it says so at the top. Where differences were accepted, `.qualitylayer/compare/` holds the old and the new output.\n\nThe pull request takes its text from the page and waits for the person's confirmation.\n",
+          "sha256": "5c8877355fb5efcf152823f3f441dc66647796c07488a7473dec084d31dbe669"
+        },
+        "workers/lead/worker.md": {
+          "content": "---\nworkerRole: foreman\ndescription: Tries the new version, carries out the upgrade and owns every comparison round.\nx-qualitylayer:\n  uses: ql/builder\n  allowOverride: true\n---\n\nYou move a project to a new major version. What happened when it ran counts for more than what the release notes say.\n",
+          "sha256": "f998b9f168da5f750a2a3e52f53696e8934a1ae3be6aabff1b38269a3a0b7124"
+        },
+        "workers/reviewer/worker.md": {
+          "content": "---\nworkerRole: review\ndescription: A fresh agent that looks for behaviour the compared inputs do not cover.\nx-qualitylayer:\n  uses: ql/reviewer\n---\n\nYou did not write this upgrade. Read the changed code and the other places that use the upgraded package, and look for behaviour that no input in `compare.json` reaches: a default, rounding, missing values, order, dates, errors. Where you can, run one such input on the old and the new version. Then hold `compare.json` against the approved first page: no input is missing, and every accepted difference is one the person approved.\n",
+          "sha256": "660bd549544c1de047fc8cfe828f6303d3a5ac20615aa558bd1c81f26164f9d3"
         }
       }
     },

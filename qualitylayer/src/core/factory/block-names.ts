@@ -10,6 +10,7 @@ export const BLOCK_NAMES: Readonly<Record<string, string>> = {
   qlty: "Code health",
   "tla-ts": "State model",
   "openapi-breaking-diff": "API compatibility",
+  "compare-with-base": "Old against new",
   "flake-soak": "Repeated test runs",
   "bundle-budget": "Bundle size",
   "docs-links": "Links in the docs",

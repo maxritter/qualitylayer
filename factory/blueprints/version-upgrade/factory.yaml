@@ -1,0 +1,143 @@
+# ql/blueprint/version-upgrade: the new version is tried before anything changes, then old and new code run on the same inputs.
+schemaVersion: "0.2.0"
+name: Version upgrade
+description: For moving a library, framework or runtime to a new major version. Your agent tries it first and shows you what really breaks; then old and new run on the same inputs.
+repositories: []
+workerDefaults:
+  model: ql/role
+
+x-qualitylayer:
+  profile: 1
+  kind: task
+  category: Maintenance
+  icon: package
+  taskTypes: [feature]
+  parameters:
+    pullRequest:
+      type: enum
+      label: Pull request
+      choices:
+        - { value: draft, label: Draft, icon: git-pull-request-draft }
+        - { value: ready, label: Ready for review, icon: git-pull-request }
+      default: draft
+      scope: task
+      stage: verify
+
+  checks:
+    suites:
+      compare:
+        label: Old against new
+        steps:
+          - { id: compare, component: ql/check/compare-with-base, required: true, onFail: loop-to-implement, onUnavailable: recover, timeout: 30m }
+          - { use: project-checks, required: true, onFail: loop-to-implement, onUnavailable: recover }
+          # Both only report: an advisory may be older than the upgrade, and a changed API may be an accepted result.
+          - { use: osv-scanner, required: false, onFail: evidence-only, onUnavailable: warn }
+          - { component: ql/check/openapi-breaking-diff, required: false, onFail: evidence-only, onUnavailable: warn }
+
+  reviews:
+    independent:
+      kind: independent
+      label: Upgrade review
+      mode: always
+      worker: reviewer
+      writes: tests-and-docs
+      required: true
+
+  pr:
+    forge: github
+    mode: { param: pullRequest }
+    autoMerge: never
+    merge: never
+    requires:
+      suites: [compare]
+      finalTree: true
+    create: { gate: publish, confirm: per-run }
+    watch: { mode: true, wake: true }
+  triggers:
+    from: [new-task, board, issue-link]
+    localActivation: required
+
+blueprint:
+  worker: lead
+  start:
+    to: try
+  stages:
+    try:
+      displayName: Try the New Version
+      worker: lead
+      prompt: { file: stages/try.md }
+      outputs: What failed on the new version, which results changed while the tests stayed green, the shortest route and Done means.
+      gates:
+        plan:
+          prompt: Decide whether this upgrade is worth it and which changed results are acceptable. No code has changed yet.
+          outputs: Approve, or request changes.
+          x-qualitylayer: { kind: approve }
+      to:
+        - stage: try
+          when: The person requested changes.
+          x-qualitylayer: { fact: gate.changes-requested, gate: plan }
+        - stage: upgrade
+          when: The person approved the upgrade.
+          x-qualitylayer: { fact: gate.approved, gate: plan }
+      x-qualitylayer:
+        surface: plan
+        uses: ql/planner
+        questions: ask
+        memory: auto
+    upgrade:
+      displayName: Upgrade
+      worker: lead
+      prompt: { file: stages/upgrade.md }
+      inputs: The approved route, the inputs of the trial and the differences the person accepted.
+      outputs: The new version and lockfile, the code it needed, and compare.json.
+      to: compare
+      x-qualitylayer:
+        surface: build
+        session: { start: continue, writes: workspace }
+        memory: auto
+    compare:
+      displayName: Old Against New
+      worker: lead
+      prompt: { file: stages/compare.md }
+      outputs: The same inputs on the old and the new code, and every difference between them.
+      to:
+        - stage: upgrade
+          when: A result differs that the person did not accept, or the project checks failed.
+          x-qualitylayer: { fact: suite.failed }
+        - stage: verify
+          when: Every difference is accepted and the project checks passed.
+          x-qualitylayer: { fact: suite.passed }
+      x-qualitylayer:
+        surface: checks
+        runner: ql/local-shell
+        suite: compare
+        loop: { maxRounds: 3, onBlocked: ask }
+        memory: "off"
+    verify:
+      displayName: Verify & PR
+      worker: lead
+      prompt: { file: stages/verify.md }
+      inputs: The upgraded code and the comparison.
+      outputs: The comparison on the final tree, the review verdict and the drafted pull request.
+      gates:
+        final:
+          prompt: Review the upgraded code, every result that differs from before, and how to go back.
+          outputs: Approve, or give feedback for a fix.
+          x-qualitylayer: { kind: approve, final: true }
+        publish:
+          when: The person chose to open a pull request.
+          prompt: Show the repository, branches, commits and the exact title and body.
+          outputs: Push and create the pull request, or leave it.
+          x-qualitylayer: { kind: publish, action: pr.create }
+      to:
+        - stage: upgrade
+          when: The person gave feedback for a fix.
+          x-qualitylayer: { fact: gate.changes-requested, gate: final }
+        - stage: end
+          when: The person approved the upgrade.
+          x-qualitylayer: { fact: gate.approved, gate: final }
+      x-qualitylayer:
+        surface: verify
+        suite: compare
+        parallel: [independent]
+        memory: { read: true, capture: true, maintain: true }

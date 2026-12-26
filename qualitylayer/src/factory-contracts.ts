@@ -98,6 +98,7 @@ export type CheckBlockId =
   | "ql/check/migration-dry-run"
   | "ql/check/docs-links"
   | "ql/check/a11y-contrast"
+  | "ql/check/compare-with-base"
   | "ql/check/dead-code-check"
   | "ql/check/i18n-key-parity"
   | "ql/check/license-compliance"

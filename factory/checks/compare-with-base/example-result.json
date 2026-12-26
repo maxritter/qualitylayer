@@ -1,0 +1,21 @@
+{
+  "format": "ql-check-result/v1",
+  "status": "failed",
+  "summary": "Invoices: 212 of 1840 rows moved, 3 without a reason; totals: tax -21.36, total -139.76",
+  "durationMs": 8420,
+  "tool": { "name": "compare-with-base", "version": "1.0.0" },
+  "checked": 1,
+  "findings": [
+    {
+      "id": "compare-with-base/no-reason/Invoices/total",
+      "file": null,
+      "startLine": null,
+      "endLine": null,
+      "severity": "high",
+      "classification": "unambiguous",
+      "message": "Invoices: total moved in 3 rows without an agreed reason (total -6.00). C-20, 2026-05: total 120.00 -> 118.00; C-22, 2026-05: total 75.00 -> 73.00; C-40, 2026-05: total 310.00 -> 308.00",
+      "ruleId": "compare-with-base/no-reason",
+      "suggestion": "Trace one of these rows back to the input. Either the code is wrong, or the rule reaches rows nobody has agreed on yet."
+    }
+  ]
+}

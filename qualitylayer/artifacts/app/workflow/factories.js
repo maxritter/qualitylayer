@@ -575,6 +575,73 @@ window.FACTORIES = [
   ]
  },
  {
+  "name": "Performance fix",
+  "stages": [
+   {
+    "name": "Measure & Try",
+    "surface": "plan",
+    "kind": "stop",
+    "ask": "Pick the fix. Compare the measured fixes with today and the target, and what each one costs.",
+    "rows": [],
+    "always": [],
+    "back": [
+     "Measure & Try"
+    ],
+    "publishes": false,
+    "skips": false,
+    "rounds": null
+   },
+   {
+    "name": "Build",
+    "surface": "build",
+    "kind": "work",
+    "ask": "The fix, a test that its result equals the old one, and compare.json.",
+    "rows": [],
+    "always": [],
+    "back": [],
+    "publishes": false,
+    "skips": false,
+    "rounds": null
+   },
+   {
+    "name": "Compare",
+    "surface": "checks",
+    "kind": "work",
+    "ask": "The time and the output of the old and the new code on the same workload.",
+    "rows": [
+     "Old against new",
+     "Project checks"
+    ],
+    "always": [],
+    "back": [
+     "Build"
+    ],
+    "publishes": false,
+    "skips": false,
+    "rounds": 3
+   },
+   {
+    "name": "Verify & PR",
+    "surface": "verify",
+    "kind": "stop",
+    "ask": "Decide whether the gain is worth the added code. Review old against new on the same workload.",
+    "rows": [
+     "Old against new",
+     "Project checks",
+     "Measurement review",
+     "Sql"
+    ],
+    "always": [],
+    "back": [
+     "Build"
+    ],
+    "publishes": true,
+    "skips": false,
+    "rounds": null
+   }
+  ]
+ },
+ {
   "name": "Pull request review",
   "stages": [
    {
@@ -731,6 +798,76 @@ window.FACTORIES = [
     "publishes": true,
     "skips": false,
     "rounds": 3
+   }
+  ]
+ },
+ {
+  "name": "Version upgrade",
+  "stages": [
+   {
+    "name": "Try the New Version",
+    "surface": "plan",
+    "kind": "stop",
+    "ask": "Decide whether this upgrade is worth it and which changed results are acceptable. No code has changed yet.",
+    "rows": [],
+    "always": [],
+    "back": [
+     "Try the New Version"
+    ],
+    "publishes": false,
+    "skips": false,
+    "rounds": null
+   },
+   {
+    "name": "Upgrade",
+    "surface": "build",
+    "kind": "work",
+    "ask": "The new version and lockfile, the code it needed, and compare.json.",
+    "rows": [],
+    "always": [],
+    "back": [],
+    "publishes": false,
+    "skips": false,
+    "rounds": null
+   },
+   {
+    "name": "Old Against New",
+    "surface": "checks",
+    "kind": "work",
+    "ask": "The same inputs on the old and the new code, and every difference between them.",
+    "rows": [
+     "Old against new",
+     "Project checks",
+     "Dependencies",
+     "API compatibility"
+    ],
+    "always": [],
+    "back": [
+     "Upgrade"
+    ],
+    "publishes": false,
+    "skips": false,
+    "rounds": 3
+   },
+   {
+    "name": "Verify & PR",
+    "surface": "verify",
+    "kind": "stop",
+    "ask": "Review the upgraded code, every result that differs from before, and how to go back.",
+    "rows": [
+     "Old against new",
+     "Project checks",
+     "Dependencies",
+     "API compatibility",
+     "Upgrade review"
+    ],
+    "always": [],
+    "back": [
+     "Upgrade"
+    ],
+    "publishes": true,
+    "skips": false,
+    "rounds": null
    }
   ]
  },

@@ -1,0 +1,147 @@
+# ql/blueprint/performance-fix: measured trials first, the person picks one, then old against new.
+schemaVersion: "0.2.0"
+name: Performance fix
+description: For an endpoint, query or job that is too slow. Your agent measures it, tries up to three fixes and shows you their numbers; you pick one, and it is measured again against the old code.
+repositories: []
+workerDefaults:
+  model: ql/role
+
+x-qualitylayer:
+  profile: 1
+  kind: task
+  category: Maintenance
+  icon: gauge
+  # A slow path has no red test, so it does not take the bug fix sections.
+  taskTypes: [feature]
+  parameters:
+    pullRequest:
+      type: enum
+      label: Pull request
+      choices:
+        - { value: draft, label: Draft, icon: git-pull-request-draft }
+        - { value: ready, label: Ready for review, icon: git-pull-request }
+      default: draft
+      scope: task
+      stage: verify
+
+  checks:
+    suites:
+      compare:
+        label: Old against new
+        steps:
+          # One after the other: a check running beside it would disturb the measurement.
+          - { id: compare, component: ql/check/compare-with-base, required: true, onFail: loop-to-implement, onUnavailable: recover, timeout: 30m }
+          - { use: project-checks, required: true, onFail: loop-to-implement, onUnavailable: recover }
+
+  reviews:
+    independent:
+      kind: independent
+      label: Measurement review
+      mode: always
+      worker: reviewer
+      writes: tests-and-docs
+      required: true
+    sql:
+      component: ql/review/sql-query-plan
+      when: { changed: ["**/*.sql", "**/migrations/**", "**/alembic/**", "**/models/**", "**/models.py", "**/repositories/**"] }
+      required: true
+
+  pr:
+    forge: github
+    mode: { param: pullRequest }
+    autoMerge: never
+    merge: never
+    requires:
+      suites: [compare]
+      finalTree: true
+    create: { gate: publish, confirm: per-run }
+    watch: { mode: true, wake: true }
+  triggers:
+    from: [new-task, board, issue-link]
+    localActivation: required
+
+blueprint:
+  worker: lead
+  start:
+    to: measure
+  stages:
+    measure:
+      displayName: Measure & Try
+      worker: lead
+      prompt: { file: stages/measure.md }
+      inputs: What is slow, and how fast it should be.
+      outputs: The workload, its baseline and profile, the measured result of each tried fix, the recommended one and Done means.
+      gates:
+        pick:
+          prompt: Pick the fix. Compare the measured fixes with today and the target, and what each one costs.
+          outputs: Approve the recommended fix, or name another one.
+          x-qualitylayer: { kind: approve }
+      to:
+        - stage: measure
+          when: The person named another fix or requested changes.
+          x-qualitylayer: { fact: gate.changes-requested, gate: pick }
+        - stage: build
+          when: The person approved the recommended fix.
+          x-qualitylayer: { fact: gate.approved, gate: pick }
+      x-qualitylayer:
+        surface: plan
+        uses: ql/planner
+        questions: ask
+        memory: auto
+    build:
+      displayName: Build
+      worker: lead
+      prompt: { file: stages/build.md }
+      inputs: The picked fix, the workload and the target.
+      outputs: The fix, a test that its result equals the old one, and compare.json.
+      to: compare
+      x-qualitylayer:
+        surface: build
+        session: { start: continue, writes: workspace }
+        memory: auto
+    compare:
+      displayName: Compare
+      worker: lead
+      prompt: { file: stages/compare.md }
+      outputs: The time and the output of the old and the new code on the same workload.
+      to:
+        - stage: build
+          when: The target was missed, the gain was inside the noise or the result changed.
+          x-qualitylayer: { fact: suite.failed }
+        - stage: verify
+          when: The target was met with the same result, and the project checks passed.
+          x-qualitylayer: { fact: suite.passed }
+      x-qualitylayer:
+        surface: checks
+        runner: ql/local-shell
+        suite: compare
+        loop: { maxRounds: 3, onBlocked: ask }
+        memory: "off"
+    verify:
+      displayName: Verify & PR
+      worker: lead
+      prompt: { file: stages/verify.md }
+      inputs: The fix and the recorded comparison.
+      outputs: Old against new on the final tree, the review verdicts and the drafted pull request.
+      gates:
+        final:
+          prompt: Decide whether the gain is worth the added code. Review old against new on the same workload.
+          outputs: Approve, or give feedback for a fix.
+          x-qualitylayer: { kind: approve, final: true }
+        publish:
+          when: The person chose to open a pull request.
+          prompt: Show the repository, branches, commits and the exact title and body.
+          outputs: Push and create the pull request, or leave it.
+          x-qualitylayer: { kind: publish, action: pr.create }
+      to:
+        - stage: build
+          when: The person gave feedback for a fix.
+          x-qualitylayer: { fact: gate.changes-requested, gate: final }
+        - stage: end
+          when: The person approved the change.
+          x-qualitylayer: { fact: gate.approved, gate: final }
+      x-qualitylayer:
+        surface: verify
+        suite: compare
+        parallel: [independent, sql]
+        memory: { read: true, capture: true, maintain: true }

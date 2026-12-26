@@ -202,22 +202,24 @@ describe("the demo's built-in blueprints", () => {
       "ql/docs-and-release",
       "ql/hotfix",
       "ql/migration-zero-downtime",
+      "ql/performance-fix",
       "ql/pr-review-triage",
       "ql/security-hardening",
       "ql/standard",
+      "ql/version-upgrade",
       "ql/watcher",
     ])
   })
 
   test("list by scope as the server does: builtin, all repositories, or one repository", async () => {
     const builtin = await demoFactoryApi.list("builtin")
-    expect(builtin.factories).toHaveLength(11)
+    expect(builtin.factories).toHaveLength(13)
     expect(builtin.factories.every((f) => f.builtIn)).toBe(true)
     expect(builtin.defaultFactory).toBe(STANDARD_FACTORY_ID)
 
     const all = await demoFactoryApi.list("all")
     const repo = all.factories.filter((f) => !f.builtIn)
-    expect(all.factories.filter((f) => f.builtIn)).toHaveLength(11)
+    expect(all.factories.filter((f) => f.builtIn)).toHaveLength(13)
     expect(repo.length).toBeGreaterThan(0)
     for (const entry of repo) {
       expect(entry.projectId).toBeTruthy()
@@ -227,7 +229,7 @@ describe("the demo's built-in blueprints", () => {
 
     const platform = await demoFactoryApi.list("platform")
     expect(platform.checkoutId).toBe("/demo/acme/platform")
-    expect(platform.factories.filter((f) => f.builtIn)).toHaveLength(11)
+    expect(platform.factories.filter((f) => f.builtIn)).toHaveLength(13)
     expect(platform.factories.some((f) => f.id === "acme-delivery")).toBe(true)
     await expect(demoFactoryApi.list("nowhere")).rejects.toThrow()
   })
@@ -333,7 +335,7 @@ describe("Standard's defaults in the demo", () => {
     expect(deleted.body.personal).toEqual({})
 
     const builtin = await call("/api/factories?scope=builtin")
-    expect(builtin.body.factories).toHaveLength(11)
+    expect(builtin.body.factories).toHaveLength(13)
     const standard = await call(`/api/factories/get?factoryId=${STANDARD_FACTORY_ID}`)
     expect(standard.body.spec.blueprint.stageOrder).toEqual(["plan", "implement", "verify"])
   })

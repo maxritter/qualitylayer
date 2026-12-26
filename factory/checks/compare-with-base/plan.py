@@ -1,0 +1,116 @@
+"""Reads the comparison file: the setup, the files both sides share, and the cases."""
+import json
+import os
+
+from check_result import CannotCompare
+
+OUTPUTS = ("exact", "rows", "ignore")
+PLAN_KEYS = {"about", "setup", "files", "cases"}
+CASE_KEYS = {"name", "run", "output", "key", "ignore", "speedup", "pairs", "reasons", "tolerance", "totals"}
+REASON_KEYS = {"why", "rows", "columns", "keys"}
+MOVES = ("changed", "added", "missing")
+
+
+def inside(root, relative):
+    """The path of a file in the repository; anything that leads out of it is refused."""
+    full = os.path.realpath(os.path.join(root, relative))
+    if os.path.isabs(relative) or os.path.commonpath([root, full]) != root:
+        raise CannotCompare(f"`{relative}` is not a path inside the repository.")
+    return full
+
+
+def _known_keys(label, node, known):
+    if not isinstance(node, dict):
+        raise CannotCompare(f"{label} must be a JSON object.")
+    unknown = sorted(set(node) - known)
+    if unknown:
+        raise CannotCompare(f"{label} has unknown keys {', '.join(unknown)}; it takes {', '.join(sorted(known))}.")
+
+
+def _texts(label, value):
+    if not isinstance(value, list) or not all(isinstance(item, str) and item for item in value):
+        raise CannotCompare(f"{label} must be a list of texts.")
+    return value
+
+
+def _is_number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _reason(label, node):
+    """Why some rows move: which rows, by their key, and which of their columns."""
+    _known_keys(label, node, REASON_KEYS)
+    if not isinstance(node.get("why"), str) or not node["why"].strip():
+        raise CannotCompare(f"{label} has no `why`.")
+    rows, keys = node.get("rows", "changed"), node.get("keys")
+    if rows not in MOVES:
+        raise CannotCompare(f"{label}: `rows` is one of {', '.join(MOVES)}.")
+    if keys != "all" and not (isinstance(keys, list) and keys):
+        raise CannotCompare(f"{label}: `keys` lists the rows by their key, or is `all`.")
+    columns = _texts(f"{label}: `columns`", node.get("columns", []))
+    if (rows == "changed") != bool(columns):
+        raise CannotCompare(f"{label}: `columns` names what moves in a changed row, and only there.")
+    named = None if keys == "all" else [", ".join(map(str, key if isinstance(key, list) else [key])) for key in keys]
+    return {"why": node["why"].strip(), "rows": rows, "columns": columns, "keys": named and dict.fromkeys(named)}
+
+
+def _moving(label, node, case):
+    """What a case adds whose rows are meant to move; `reasons` is None for one whose rows are not."""
+    reasons, tolerance, agreed = node.get("reasons"), node.get("tolerance", 0), node.get("totals", {})
+    if not _is_number(tolerance) or tolerance < 0:
+        raise CannotCompare(f"{label}: `tolerance` is a number, 0 or more.")
+    if not isinstance(agreed, dict) or not all(map(_is_number, agreed.values())):
+        raise CannotCompare(f"{label}: `totals` gives for each column how much its sum changes.")
+    if reasons is None:
+        if tolerance or agreed:
+            raise CannotCompare(f"{label}: `tolerance` and `totals` go with `reasons`; an empty list means that no row may move.")
+        return {"reasons": None}
+    if not isinstance(reasons, list) or case["output"] != "rows" or case["speedup"] is not None:
+        raise CannotCompare(f"{label}: `reasons` is a list, goes with `output: rows`, and leaves out `speedup`.")
+    return {"reasons": [_reason(f"{label}, reason {n}", reason) for n, reason in enumerate(reasons, 1)],
+            "tolerance": tolerance, "totals": agreed}
+
+
+def _case(node, number):
+    label = f"Case {number}"
+    _known_keys(label, node, CASE_KEYS)
+    run = node.get("run")
+    if not isinstance(run, str) or not run.strip():
+        raise CannotCompare(f"{label} has no `run` command.")
+    case = {"name": str(node.get("name") or run)[:80], "run": run, "output": node.get("output", "exact"),
+            "key": _texts(f"{label}: `key`", node.get("key", [])),
+            "ignore": _texts(f"{label}: `ignore`", node.get("ignore", [])),
+            "speedup": node.get("speedup"), "pairs": node.get("pairs", 5)}
+    if case["output"] not in OUTPUTS:
+        raise CannotCompare(f"{label}: `output` is one of {', '.join(OUTPUTS)}.")
+    if (case["output"] == "rows") != bool(case["key"]):
+        raise CannotCompare(f"{label}: `key` names the columns that identify a row, and goes with `output: rows`.")
+    if case["speedup"] is None and case["output"] == "ignore":
+        raise CannotCompare(f"{label} compares nothing: give it a `speedup`, or compare its output.")
+    if case["speedup"] is not None and not (_is_number(case["speedup"]) and case["speedup"] > 1):
+        raise CannotCompare(f"{label}: `speedup` is how many times faster the new code must be, more than 1.")
+    if not isinstance(case["pairs"], int) or not 3 <= case["pairs"] <= 20:
+        raise CannotCompare(f"{label}: `pairs` is a whole number from 3 to 20.")
+    return {**case, **_moving(label, node, case)}
+
+
+def read_plan(worktree, file):
+    path = inside(worktree, file)
+    if not os.path.isfile(path):
+        raise CannotCompare(f"No {file}: write the workload and what must hold into it.")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            node = json.load(fh)
+    except (OSError, ValueError) as err:
+        raise CannotCompare(f"{file} is not readable JSON: {err}") from err
+    _known_keys(file, node, PLAN_KEYS)
+    cases = node.get("cases")
+    if not isinstance(cases, list) or not cases:
+        raise CannotCompare(f"{file} names no cases.")
+    setup = node.get("setup", "")
+    if not isinstance(setup, str):
+        raise CannotCompare(f"{file}: `setup` is one command.")
+    files = _texts(f"{file}: `files`", node.get("files", []))
+    for shared in files:
+        inside(worktree, shared)
+    return {"setup": setup.strip(), "files": files, "cases": [_case(case, n) for n, case in enumerate(cases, 1)]}

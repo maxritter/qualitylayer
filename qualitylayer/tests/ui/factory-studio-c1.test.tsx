@@ -364,6 +364,8 @@ describe("Blueprint YAML validation", () => {
 const builtinIds = [
   "standard",
   "ci-flake-healer",
+  "version-upgrade",
+  "performance-fix",
   "delivery",
   "docs-and-release",
   "hotfix",
@@ -409,7 +411,7 @@ describe("Factories directory", () => {
     )
     expect(rtl.screen.getByTestId("directory-standard")).toBeTruthy()
     const gallery = rtl.screen.getByTestId("blueprint-gallery")
-    expect(gallery.querySelectorAll("article").length).toBe(8)
+    expect(gallery.querySelectorAll("article").length).toBe(10)
     rtl.fireEvent.click(
       rtl.within(rtl.screen.getByTestId("blueprint-card-hotfix")).getByRole("button", {
         name: /^Actions for/,

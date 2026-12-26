@@ -31,12 +31,15 @@ const NEW_BLUEPRINTS = [
   "migration-zero-downtime",
   "pr-review-triage",
   "ci-flake-healer",
+  "version-upgrade",
+  "performance-fix",
   "docs-and-release",
 ] as const
 const NEW_COMPONENTS: ComponentRef[] = [
   "ql/plan/threat-matrix",
   "ql/plan/performance-budget",
   "ql/plan/release-notes-preview",
+  "ql/check/compare-with-base",
   "ql/check/flake-soak",
   "ql/check/bundle-budget",
   "ql/check/migration-dry-run",
@@ -74,7 +77,7 @@ async function validateAsRepoFactory(
 describe("blueprint gallery", () => {
   const templates = listBlueprintTemplates()
 
-  test("lists the four original and five new blueprints, Standard first", () => {
+  test("lists the four original and the new blueprints, Standard first", () => {
     const names = templates.map((t) => t.name)
     expect(names[0]).toBe("standard")
     for (const name of ["standard", "delivery", "hotfix", "watcher", ...NEW_BLUEPRINTS]) {
@@ -117,6 +120,8 @@ describe("blueprint gallery", () => {
     expect(stages("migration-zero-downtime")).toHaveLength(5)
     expect(stages("pr-review-triage")).toHaveLength(4)
     expect(stages("ci-flake-healer")).toHaveLength(4)
+    expect(stages("version-upgrade")).toHaveLength(4)
+    expect(stages("performance-fix")).toHaveLength(4)
     expect(stages("docs-and-release")).toHaveLength(5)
     for (const name of NEW_BLUEPRINTS) {
       const pr = rec(rec(factoryDoc(name)[EXT]).pr)

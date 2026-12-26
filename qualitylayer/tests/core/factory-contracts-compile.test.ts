@@ -80,6 +80,7 @@ const CHECK_BLOCKS: Record<CheckBlockId, true> = {
   "ql/check/migration-dry-run": true,
   "ql/check/docs-links": true,
   "ql/check/a11y-contrast": true,
+  "ql/check/compare-with-base": true,
   "ql/check/dead-code-check": true,
   "ql/check/i18n-key-parity": true,
   "ql/check/license-compliance": true,

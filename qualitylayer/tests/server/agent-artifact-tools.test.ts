@@ -38,7 +38,7 @@ test("agent diagnostics need auth, and probe only on explicit paired checks", as
       fakeExecutable(
         w.root,
         name,
-        `import {appendFileSync} from "node:fs"; if(process.argv.at(-1)!=="--version")process.exit(9);appendFileSync(${JSON.stringify(calls)},${JSON.stringify(name + "\n")});console.log(${JSON.stringify(version)});`,
+        `import {appendFileSync} from "node:fs"; if(process.argv.at(-1)!=="--version")process.exit(9);appendFileSync(${JSON.stringify(calls)},${JSON.stringify(`${name}\n`)});console.log(${JSON.stringify(version)});`,
       )
     const ctx = realCtx({
       cwd: repo.dir,

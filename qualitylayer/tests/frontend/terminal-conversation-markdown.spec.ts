@@ -42,11 +42,14 @@ test("structured replies stay readable and safe inside narrow and wide Conversat
       .locator(".cv-task-item > div")
       .last()
       .evaluate((text) => {
-        const parent = text.parentElement!.getBoundingClientRect()
+        const row = text.parentElement
+        const chip = text.querySelector<HTMLElement>(".q-fchip")
+        const log = text.closest(".cv-log")
+        if (!row || !chip || !log) throw new Error("Expected the row, file chip and log")
+        const parent = row.getBoundingClientRect()
         const box = text.getBoundingClientRect()
-        const chip = text.querySelector<HTMLElement>(".q-fchip")!
         const file = chip.getBoundingClientRect()
-        const viewport = text.closest(".cv-log")!.getBoundingClientRect()
+        const viewport = log.getBoundingClientRect()
         const outline = Number.parseFloat(getComputedStyle(chip).outlineWidth)
         return {
           text: box.right <= parent.right + 1 && text.scrollWidth <= text.clientWidth + 1,

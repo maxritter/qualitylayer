@@ -4,6 +4,7 @@ import { copyFile } from "node:fs/promises"
 import { join } from "node:path"
 import { findChrome, launchChrome, type Page, skipAppTour } from "../helpers/chrome.ts"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
+import { present } from "../helpers/present"
 import { runAgent, taskFolder } from "../helpers/scriptedAgent.ts"
 import { serverEvidence } from "../helpers/serverEvidence.ts"
 import { BINARY, ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
@@ -86,16 +87,18 @@ test("real CLI hooks retain alive ownership across server restart and expose con
   reader.releaseLock()
   own().server = await startCockpit(repo)
   const tasks = (await server.json("/api/tasks")).tasks as { id: string }[]
-  const id = tasks[0]!.id
+  const id = present(tasks[0], "tasks[0]").id
   const path = `/api/tasks/${encodeURIComponent(id)}/interaction/shell/status`
   const read = async () =>
-    (await server!.json(path)).shell as {
+    (await present(server, "server").json(path)).shell as {
       status: { state: string; resume: string | null; signals: { process: string } }
     }
   expect((await read()).status).toMatchObject({ state: "working", signals: { process: "alive" } })
   const chrome = findChrome()
   expect(chrome).not.toBeNull()
-  const browser = await launchChrome(chrome!, { window: { width: 1280, height: 900 } })
+  const browser = await launchChrome(present(chrome, "a Chrome install"), {
+    window: { width: 1280, height: 900 },
+  })
   try {
     const page = await browser.open(
       `${server.base}/?token=${server.token}#/task/${encodeURIComponent(id)}`,

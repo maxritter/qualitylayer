@@ -5,6 +5,7 @@
 import { afterAll, afterEach, expect, test } from "bun:test"
 import type { RunAdapter, RunWindow } from "../../src/ui/run-context.tsx"
 import { mountDom, unmountDom } from "../helpers/dom.ts"
+import { present } from "../helpers/present"
 import { detail } from "../helpers/uiFixtures.ts"
 
 const rtl = await mountDom()
@@ -91,7 +92,13 @@ test("an observed permission wait overrides a working signal for that same nativ
     <AgentChip
       task={{
         ...task,
-        live: { ...task.live!, signals: { ...task.live!.signals!, sessionId: "native-lead" } },
+        live: {
+          ...present(task.live, "task.live"),
+          signals: {
+            ...present(present(task.live, "task.live").signals, "task.live.signals"),
+            sessionId: "native-lead",
+          },
+        },
       }}
       api={{ ...api }}
       onCopy={() => {}}

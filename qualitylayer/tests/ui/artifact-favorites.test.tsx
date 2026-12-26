@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeEach, expect, test } from "bun:test"
 import type { LibraryGroup, LibraryRow } from "../../src/ui/artifacts/model.ts"
 import { mountDom, unmountDom } from "../helpers/dom.ts"
+import { present } from "../helpers/present"
 
 const rtl = await mountDom()
 const { FavoriteButton, FavoriteFeedback } = await import(
@@ -73,13 +74,17 @@ test("row and viewer stars share a persisted personal choice across remounts", (
     </>,
   )
   const buttons = view.getAllByRole("button", { name: "Add App Model to favorites" })
-  rtl.fireEvent.click(buttons[0]!)
+  rtl.fireEvent.click(present(buttons[0], "buttons[0]"))
   expect(
     view
       .getAllByRole("button", { name: "Remove App Model from favorites" })
       .every((b) => b.getAttribute("aria-pressed") === "true"),
   ).toBe(true)
-  expect(JSON.parse(localStorage.getItem(FAVORITES_PREF)!)).toEqual([id])
+  expect(
+    JSON.parse(
+      present(localStorage.getItem(FAVORITES_PREF), "localStorage.getItem(FAVORITES_PREF)"),
+    ),
+  ).toEqual([id])
   view.unmount()
   const reopened = rtl.render(<FavoriteButton id={id} title="Renamed model" />)
   expect(
@@ -117,7 +122,10 @@ test("a blocked preference write preserves both stars and exposes a working retr
       <FavoriteFeedback />
     </>,
   )
-  const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage")!
+  const original = present(
+    Object.getOwnPropertyDescriptor(globalThis, "localStorage"),
+    "the localStorage property",
+  )
   const storage = localStorage
   Object.defineProperty(globalThis, "localStorage", {
     configurable: true,
@@ -129,7 +137,12 @@ test("a blocked preference write preserves both stars and exposes a working retr
     },
   })
   try {
-    rtl.fireEvent.click(view.getAllByRole("button", { name: "Add Model to favorites" })[0]!)
+    rtl.fireEvent.click(
+      present(
+        view.getAllByRole("button", { name: "Add Model to favorites" })[0],
+        "the first Add Model to favorites button",
+      ),
+    )
     expect(view.getByRole("alert").textContent).toContain("Your favorites have not changed")
     expect(view.getAllByRole("button", { name: "Add Model to favorites" })).toHaveLength(2)
     expect(localStorage.getItem(FAVORITES_PREF)).toBeNull()

@@ -220,7 +220,7 @@ describe("a page for Standard", () => {
       },
     })
     await choose(view, /Remove this repository/)
-    expect(text(await view.findByRole("alert"))).toContain(plan.file + " changed on disk.")
+    expect(text(await view.findByRole("alert"))).toContain(`${plan.file} changed on disk.`)
     await choose(view, /Remove this repository/)
     await rtl.waitFor(() => expect(writes).toEqual(["one", "two"]))
   })

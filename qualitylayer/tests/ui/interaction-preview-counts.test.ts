@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test"
 import type { Item, ItemAnswer } from "../../src/core/items.ts"
 import { itemPreview } from "../../src/ui/question-preview.ts"
+import { present } from "../helpers/present"
 import { detail } from "../helpers/uiFixtures.ts"
 
 const leaf = (id: string): Item => ({
@@ -23,14 +24,14 @@ const task = detail({
   openItems: 0,
   items: [group],
 })
-const saved = Object.fromEntries(children.map((c) => [c.id, c.answer!]))
+const saved = Object.fromEntries(children.map((c) => [c.id, present(c.answer, "c.answer")]))
 
 test("native counts use unresolved leaves rather than an open parent of agreed points", () => {
   expect(itemPreview(task, saved, true).openItems).toBe(0)
   expect(itemPreview(task, {}, true).openItems).toBe(2)
 })
 test("Undo reopens only its leaf, and legacy grouped counts stay grouped", () => {
-  const undo: Record<string, ItemAnswer> = { help: saved.help! }
+  const undo: Record<string, ItemAnswer> = { help: present(saved.help, "saved.help") }
   expect(itemPreview(task, undo, true).openItems).toBe(1)
   expect(itemPreview(task, {}).openItems).toBe(1)
 })

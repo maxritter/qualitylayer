@@ -1,6 +1,7 @@
 import { afterAll, afterEach, expect, test } from "bun:test"
 import type { ConversationEvent } from "../../src/core/conversation/types.ts"
 import { mountDom, unmountDom } from "../helpers/dom.ts"
+import { present } from "../helpers/present"
 
 const rtl = await mountDom()
 const { Log } = await import("../../src/ui/agent-window/conversation/Blocks.tsx")
@@ -116,7 +117,7 @@ test("received PDF and text documents render normal file cards beside the person
   rtl.fireEvent.click(trigger)
   const dialog = await rtl.screen.findByRole("dialog", { name: "Preview: report.pdf" })
   expect(rtl.within(dialog).getByRole("link", { name: "Download file" }).getAttribute("href")).toBe(
-    files[0]!.url,
+    present(files[0], "files[0]").url,
   )
   rtl.fireEvent.keyDown(dialog, { key: "Escape" })
   await rtl.waitFor(() => expect(document.activeElement).toBe(trigger))

@@ -203,7 +203,7 @@ test.skipIf(!chrome)(
           sections
             .map(
               ([key]) =>
-                "<!-- ql:artifact artifacts/booking.html#" + key + " -->\n<!-- /ql:artifact -->",
+                `<!-- ql:artifact artifacts/booking.html#${key} -->\n<!-- /ql:artifact -->`,
             )
             .join("\n\n"),
         ),
@@ -235,7 +235,7 @@ test.skipIf(!chrome)(
       const screens = view.getByTestId("stop-document").getByTestId("artifact-preview")
       await browserExpect(screens).toHaveCount(2)
       for (const [key, title, label] of sections) {
-        const preview = screens.and(view.locator('[data-focus-section="' + key + '"]'))
+        const preview = screens.and(view.locator(`[data-focus-section="${key}"]`))
         await preview.scrollIntoViewIfNeeded()
         await browserExpect(preview.locator(".shot img")).toBeVisible({ timeout: 45_000 })
         await browserExpect(preview.locator("iframe")).toHaveCount(0)
@@ -246,8 +246,8 @@ test.skipIf(!chrome)(
         await shot.click()
         const overlay = view.getByTestId("artifact-preview-overlay")
         const frame = overlay.frameLocator("iframe")
-        await browserExpect(frame.locator("#" + key + " h1")).toHaveText(title)
-        await browserExpect(frame.locator("#" + key)).toBeVisible()
+        await browserExpect(frame.locator(`#${key} h1`)).toHaveText(title)
+        await browserExpect(frame.locator(`#${key}`)).toBeVisible()
         await overlay.getByTestId("annotate-mode-arm").click()
         // The page hears of the mode by message; its crosshair says a click now marks a place.
         const target = frame.getByRole("button", { name: label })
@@ -255,10 +255,7 @@ test.skipIf(!chrome)(
         await target.click()
         const ask = view.getByTestId("quick-ask")
         await browserExpect(ask).toBeVisible()
-        await ask
-          .locator("textarea")
-          .first()
-          .fill("Check this label on " + title)
+        await ask.locator("textarea").first().fill(`Check this label on ${title}`)
         await view.keyboard.press("Escape")
         await browserExpect(ask).toHaveCount(0)
         if (await overlay.isVisible()) {

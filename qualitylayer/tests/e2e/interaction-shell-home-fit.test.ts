@@ -2,6 +2,7 @@ import { expect, test } from "bun:test"
 import { join } from "node:path"
 import { findChrome, launchChrome } from "../helpers/chrome.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
+import { present } from "../helpers/present"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
 
 test("Home keeps compact destination rows inside both columns and opens the exact task", async () => {
@@ -15,7 +16,7 @@ test("Home keeps compact destination rows inside both columns and opens the exac
       (await repo.run(["task", "start", "verify Home name fit", "--title", title])).json.ok,
     ).toBe(true)
     server = await startCockpit(repo)
-    browser = await launchChrome(findChrome()!, {
+    browser = await launchChrome(present(findChrome(), "a Chrome install"), {
       window: { width: 1280, height: 1000 },
       env: repo.env,
     })

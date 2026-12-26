@@ -4,6 +4,7 @@ import { join } from "node:path"
 import { findChrome, launchChrome, type Page, skipAppTour } from "../helpers/chrome.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
 import { openOptionsScript } from "../helpers/launch-options.ts"
+import { present } from "../helpers/present"
 import { runAgent } from "../helpers/scriptedAgent.ts"
 import { ensureBuilt, tmpRepo } from "../helpers/tmpRepo.ts"
 import { declineImplementChoice } from "../release/person-actions.ts"
@@ -102,7 +103,9 @@ test.concurrent("Home separates attention and running without showing recorded p
     `${rows.map((row) => JSON.stringify(row)).join("\n")}\n`,
   )
   const server = await startCockpit(repo)
-  const browser = await launchChrome(findChrome()!, { window: { width: 1280, height: 900 } })
+  const browser = await launchChrome(present(findChrome(), "a Chrome install"), {
+    window: { width: 1280, height: 900 },
+  })
   const shots = process.env.QUALITYLAYER_SHELL_SHOTS
   if (shots) await mkdir(shots, { recursive: true })
   try {
@@ -181,13 +184,18 @@ test.concurrent("the reviewed Home and copied New/Start controls fit desktop and
   await Bun.write(join(repo.home, ".claude", "settings.json"), "{}")
   await Bun.write(join(repo.home, ".codex", "config.toml"), "")
   const server = await startCockpit(repo)
-  const browser = await launchChrome(findChrome()!, { window: { width: 1440, height: 900 } })
+  const browser = await launchChrome(present(findChrome(), "a Chrome install"), {
+    window: { width: 1440, height: 900 },
+  })
   const shots = process.env.QUALITYLAYER_SHELL_SHOTS
   if (shots) await mkdir(shots, { recursive: true })
   try {
-    const task = ((await server.json("/api/tasks")).tasks as { id: string; slug: string }[]).find(
-      (t) => t.slug === trace.taskSlug,
-    )!
+    const task = present(
+      ((await server.json("/api/tasks")).tasks as { id: string; slug: string }[]).find(
+        (t) => t.slug === trace.taskSlug,
+      ),
+      "the task",
+    )
     await browser.allowClipboard(server.base)
     const page = await browser.open(
       `${server.base}/?token=${server.token}#/task/${encodeURIComponent(task.id)}`,
@@ -402,11 +410,16 @@ test.concurrent("Home clears a saved Shipped filter and the selected Implement t
   const repo = await tmpRepo()
   const trace = await runAgent(repo, "add a --version flag", { build: true, stopAt: "implement" })
   const server = await startCockpit(repo)
-  const browser = await launchChrome(findChrome()!, { window: { width: 1360, height: 1000 } })
+  const browser = await launchChrome(present(findChrome(), "a Chrome install"), {
+    window: { width: 1360, height: 1000 },
+  })
   try {
-    const task = (
-      (await server.json("/api/tasks")).tasks as { id: string; stage: string; slug: string }[]
-    ).find((t) => t.slug === trace.taskSlug)!
+    const task = present(
+      (
+        (await server.json("/api/tasks")).tasks as { id: string; stage: string; slug: string }[]
+      ).find((t) => t.slug === trace.taskSlug),
+      "the task",
+    )
     expect(task.stage).toBe("implement")
     const page = await browser.open(
       `${server.base}/?token=${server.token}#/task/${encodeURIComponent(task.id)}`,
@@ -545,11 +558,16 @@ test.concurrent("at 200px the sidebar keeps its logo and Feedback icon inside th
   const repo = await tmpRepo()
   const trace = await runAgent(repo, "add a --version flag", { build: true, stopAt: "implement" })
   const server = await startCockpit(repo)
-  const browser = await launchChrome(findChrome()!, { window: { width: 1360, height: 1000 } })
+  const browser = await launchChrome(present(findChrome(), "a Chrome install"), {
+    window: { width: 1360, height: 1000 },
+  })
   try {
-    const task = ((await server.json("/api/tasks")).tasks as { id: string; slug: string }[]).find(
-      (t) => t.slug === trace.taskSlug,
-    )!
+    const task = present(
+      ((await server.json("/api/tasks")).tasks as { id: string; slug: string }[]).find(
+        (t) => t.slug === trace.taskSlug,
+      ),
+      "the task",
+    )
     const page = await browser.open(
       `${server.base}/?token=${server.token}#/task/${encodeURIComponent(task.id)}`,
     )

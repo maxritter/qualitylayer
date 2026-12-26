@@ -2,6 +2,7 @@ import { expect, test } from "bun:test"
 import { join } from "node:path"
 import { findChrome, launchChrome, skipAppTour } from "../helpers/chrome.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
+import { present } from "../helpers/present"
 import { taskFolder, writePlanBody } from "../helpers/scriptedAgent.ts"
 import { ensureBuilt, tmpRepo } from "../helpers/tmpRepo.ts"
 import { answerHereInstead } from "../release/person-actions.ts"
@@ -459,8 +460,8 @@ test.concurrent("grade-three choices keep their recommendation and diagram insid
       ).json.ok,
     ).toBe(true)
     server = await startCockpit(repo)
-    const row = ((await server.json("/api/tasks")).tasks as { id: string }[])[0]!
-    browser = await launchChrome(findChrome()!, {
+    const row = present(((await server.json("/api/tasks")).tasks as { id: string }[])[0], "the row")
+    browser = await launchChrome(present(findChrome(), "a Chrome install"), {
       window: { width: 1280, height: 1000 },
       env: repo.env,
     })
@@ -537,12 +538,12 @@ test.concurrent(`fresh Home uses the batch count and shows nothing needed after 
     ).toBe(true)
     server = await startCockpit(repo)
     const list = async () =>
-      (await server!.json("/api/tasks")).tasks as {
+      (await present(server, "server").json("/api/tasks")).tasks as {
         id: string
         openItems: number
         needs: unknown[]
       }[]
-    const row = (await list())[0]!
+    const row = present((await list())[0], "(await list())[0]")
     expect(row.openItems).toBe(3)
     for (const n of [3, 2, 1])
       expect(
@@ -557,7 +558,7 @@ test.concurrent(`fresh Home uses the batch count and shows nothing needed after 
     expect(
       (await repo.run(["question", "poll", "--task", slug])).json.answered_meanwhile,
     ).toHaveLength(3)
-    browser = await launchChrome(findChrome()!, {
+    browser = await launchChrome(present(findChrome(), "a Chrome install"), {
       window: { width: 1280, height: 1000 },
       env: repo.env,
     })
@@ -618,11 +619,13 @@ test.concurrent("phone App panels follow an immediate batch answer delivered to 
   ).toBe(true)
   const server = await startCockpit(repo)
   const tasks = (await server.json("/api/tasks")).tasks as { id: string }[]
-  const id = tasks[0]!.id
+  const id = present(tasks[0], "tasks[0]").id
   expect(
     (await server.json(`/api/tasks/${encodeURIComponent(id)}/interaction/shell/status`)).shell,
   ).toMatchObject({ status: { openItems: 3 } })
-  const browser = await launchChrome(findChrome()!, { window: { width: 390, height: 1000 } })
+  const browser = await launchChrome(present(findChrome(), "a Chrome install"), {
+    window: { width: 390, height: 1000 },
+  })
   try {
     const page = await browser.open(
       `${server.base}/?token=${server.token}&in=app#/task/${encodeURIComponent(id)}/01-plan.md`,

@@ -5,6 +5,7 @@ import { createHandler } from "../../src/server/serve.ts"
 import { Hub } from "../../src/server/watch.ts"
 import { reachPlanGate } from "../cli/build-session.ts"
 import { admitted } from "../helpers/admission.ts"
+import { present } from "../helpers/present"
 import { planWithDoneMeans, writePlanBody } from "../helpers/scriptedAgent.ts"
 import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 
@@ -104,7 +105,10 @@ test("Undo reopens a Plan decision even when its agreement was already picked up
   const read = async () =>
     (await (await request(path)).json()).interaction.turn
       .items as import("../../src/core/items.ts").Item[]
-  const point = (await read()).find((i) => i.id === "plan:decision:d1")!
+  const point = present(
+    (await read()).find((i) => i.id === "plan:decision:d1"),
+    "the point",
+  )
   expect(
     (
       await request(`${path}/turn/item`, {

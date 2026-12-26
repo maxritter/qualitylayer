@@ -2,6 +2,7 @@ import { expect, test } from "bun:test"
 import { join } from "node:path"
 import { findChrome, launchChrome, skipAppTour } from "../helpers/chrome.ts"
 import { readLockFile, startCockpit } from "../helpers/cockpit.ts"
+import { present } from "../helpers/present"
 import { BINARY, ensureBuilt, tmpRepo } from "../helpers/tmpRepo.ts"
 import { answerHereInstead } from "../release/person-actions.ts"
 
@@ -18,8 +19,11 @@ test("an idle App reports its stopped server and follows a restarted server with
   const started = await repo.run(["task", "start", "reconnect the App"])
   const slug = String(started.json.task)
   const app = await startCockpit(repo)
-  const id = ((await app.json("/api/tasks")).tasks as { id: string }[])[0]!.id
-  const browser = await launchChrome(findChrome()!, {
+  const id = present(
+    ((await app.json("/api/tasks")).tasks as { id: string }[])[0],
+    "the first task",
+  ).id
+  const browser = await launchChrome(present(findChrome(), "a Chrome install"), {
     window: { width: 1280, height: 900 },
     env: repo.env,
   })

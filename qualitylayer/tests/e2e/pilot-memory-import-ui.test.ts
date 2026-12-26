@@ -61,8 +61,10 @@ async function geometry(page: Page) {
   })
   const measured = await page.getByRole("dialog").evaluate((dialog) => {
     const root = dialog.getBoundingClientRect()
-    const footer = dialog.querySelector(".q-pilot-actions")!.getBoundingClientRect()
-    const body = dialog.querySelector(".q-pilot-body")!
+    const actions = dialog.querySelector(".q-pilot-actions")
+    const body = dialog.querySelector(".q-pilot-body")
+    if (!actions || !body) throw new Error("Expected the dialog's actions row and body")
+    const footer = actions.getBoundingClientRect()
     return {
       root: { x: root.x, y: root.y, right: root.right, bottom: root.bottom },
       footer: { y: footer.y, bottom: footer.bottom },

@@ -346,7 +346,10 @@ function imageFixture(accepts = true) {
     writeOutput(text: string): void
   }
   internal.transport = {
-    sendInput: (text) => accepts && (sent.push(text), true),
+    sendInput: (text) => {
+      if (accepts) sent.push(text)
+      return accepts
+    },
     destroy: () => {},
   }
   let settled: boolean | undefined

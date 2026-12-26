@@ -3,6 +3,7 @@ import { parsePatchFiles } from "@pierre/diffs"
 import type { CodeMark } from "../../src/ui/review-workspace/ReviewWorkspace.tsx"
 import { mountDom, unmountDom } from "../helpers/dom.ts"
 import { FakeCodeView, fakeDiffs } from "../helpers/fake-diffs.ts"
+import { present } from "../helpers/present"
 import { walkthroughView } from "../helpers/walkthroughView.ts"
 
 const rtl = await mountDom()
@@ -63,9 +64,9 @@ test("all and filtered marks reverse without changing excluded revisions, and Fi
   expect(viewedCount(props.taskId, props.view)).toBe(files.length)
   click("Reset viewed")
   expect(viewedCount(props.taskId, props.view)).toBe(0)
-  const excluded = files.at(-1)!
+  const excluded = present(files.at(-1), "files.at(-1)")
   rtl.fireEvent.click(rtl.screen.getByRole("checkbox", { name: `Mark ${excluded.path} viewed` }))
-  const first = files[0]!
+  const first = present(files[0], "files[0]")
   rtl.fireEvent.change(rtl.screen.getByRole("searchbox", { name: "Filter files" }), {
     target: { value: first.path },
   })
@@ -112,8 +113,10 @@ test("all failed diffs terminate, preserve reasons, and explicit retries recover
   await rtl.screen.findByText("The diffs could not be read")
   expect(load).toHaveBeenCalledTimes(files.length)
   expect(rtl.screen.queryByText(/^Reading .*files/)).toBeNull()
-  const selected = files.at(-1)!
-  rtl.fireEvent.click(document.querySelector(`.rw-file-go[title="${selected.path}"]`)!)
+  const selected = present(files.at(-1), "files.at(-1)")
+  rtl.fireEvent.click(
+    present(document.querySelector(`.rw-file-go[title="${selected.path}"]`), "the file button"),
+  )
   expect(document.querySelector(".rw-main")?.textContent).toContain(
     `fixture unavailable: ${selected.path}`,
   )
@@ -128,7 +131,7 @@ test("140-file loading leaves the first file interactive and queues the selected
   const view = walkthroughView()
   view.slices = [
     {
-      ...view.slices[0]!,
+      ...present(view.slices[0], "view.slices[0]"),
       files: Array.from({ length: 140 }, (_, i) => ({
         path: `src/f${i}.ts`,
         status: "A",
@@ -154,7 +157,9 @@ test("140-file loading leaves the first file interactive and queues the selected
     },
   })
   await rtl.waitFor(() => expect(requested).toHaveLength(4))
-  rtl.fireEvent.click(document.querySelector('.rw-file-go[title="src/f139.ts"]')!)
+  rtl.fireEvent.click(
+    present(document.querySelector('.rw-file-go[title="src/f139.ts"]'), "the file button"),
+  )
   release.get("src/f0.ts")?.()
   await rtl.waitFor(() => expect(requested[4]).toBe("src/f139.ts"))
   await rtl.waitFor(() =>
@@ -171,7 +176,7 @@ test("same-revision diff reads survive selection and parent refresh while obsole
   const view = walkthroughView()
   view.slices = [
     {
-      ...view.slices[0]!,
+      ...present(view.slices[0], "view.slices[0]"),
       files: Array.from({ length: 6 }, (_, i) => ({
         path: `src/slow-${i}.ts`,
         status: "A",
@@ -225,7 +230,9 @@ test("same-revision diff reads survive selection and parent refresh while obsole
   const { props, rerender, unmount } = render({ view, loadDiff: load })
   await rtl.waitFor(() => expect(requests).toHaveLength(4))
   const selected = "src/slow-5.ts"
-  rtl.fireEvent.click(document.querySelector(`.rw-file-go[title="${selected}"]`)!)
+  rtl.fireEvent.click(
+    present(document.querySelector(`.rw-file-go[title="${selected}"]`), "the file button"),
+  )
   const refreshed = {
     ...view,
     slices: view.slices.map((slice) => ({
@@ -243,15 +250,18 @@ test("same-revision diff reads survive selection and parent refresh while obsole
   )
   expect(requests.every((request) => !request.signal.aborted)).toBe(true)
   expect(requests).toHaveLength(4)
-  requests[0]!.finish()
+  present(requests[0], "requests[0]").finish()
   await rtl.waitFor(() => expect(requests[4]?.path).toBe(selected))
-  requests[4]!.finish()
+  present(requests[4], "requests[4]").finish()
   await rtl.waitFor(() =>
     expect(FakeCodeView.last?.items.some((item) => item.id === selected)).toBe(true),
   )
   expect(peak).toBe(4)
   expect(requests.filter((request) => request.path === selected)).toHaveLength(1)
-  const obsolete = requests.find((request) => request.path === "src/slow-1.ts")!
+  const obsolete = present(
+    requests.find((request) => request.path === "src/slow-1.ts"),
+    "the obsolete request",
+  )
   obsolete.ignoreAbort = true
   const retained = requests.filter((request) => !request.done && request !== obsolete)
   const changed = {
@@ -272,7 +282,7 @@ test("same-revision diff reads survive selection and parent refresh while obsole
   )
   await rtl.waitFor(() => expect(obsolete.signal.aborted).toBe(true))
   expect(retained.every((request) => !request.signal.aborted)).toBe(true)
-  retained[0]!.finish()
+  present(retained[0], "retained[0]").finish()
   await rtl.waitFor(() =>
     expect(
       requests.some(
@@ -280,9 +290,12 @@ test("same-revision diff reads survive selection and parent refresh while obsole
       ),
     ).toBe(true),
   )
-  const replacement = requests.find(
-    (request) => request.path === obsolete.path && request.revision === "new-revision",
-  )!
+  const replacement = present(
+    requests.find(
+      (request) => request.path === obsolete.path && request.revision === "new-revision",
+    ),
+    "the replacement request",
+  )
   replacement.finish()
   const rendered = () =>
     JSON.stringify(FakeCodeView.last?.items.find((item) => item.id === obsolete.path))
@@ -317,7 +330,7 @@ for (const manual of ["wheel", "PageDown"] as const)
     const view = walkthroughView()
     view.slices = [
       {
-        ...view.slices[0]!,
+        ...present(view.slices[0], "view.slices[0]"),
         files: Array.from({ length: 6 }, (_, n) => ({
           path: `src/late-${n}.ts`,
           stamp: `version-${n}`,
@@ -337,35 +350,46 @@ for (const manual of ["wheel", "PageDown"] as const)
         }),
     })
     await rtl.waitFor(() => expect(ready.size).toBe(4))
-    const selected = files[4]!.path
-    rtl.fireEvent.click(document.querySelector(`.rw-file-go[title="${selected}"]`)!)
-    ready.get(files[0]!.path)!()
+    const selected = present(files[4], "files[4]").path
+    rtl.fireEvent.click(
+      present(document.querySelector(`.rw-file-go[title="${selected}"]`), "the file button"),
+    )
+    present(ready.get(present(files[0], "files[0]").path), "ready.get(files[0].path)")()
     await rtl.waitFor(() => expect(ready.has(selected)).toBe(true))
-    ready.get(selected)!()
+    present(ready.get(selected), "ready.get(selected)")()
     const scrolls = () =>
       FakeCodeView.last?.scrolled.filter((path) => path === selected).length ?? 0
     await rtl.waitFor(() => expect(scrolls()).toBeGreaterThan(0))
     const initially = scrolls()
-    ready.get(files[1]!.path)!()
+    present(ready.get(present(files[1], "files[1]").path), "ready.get(files[1].path)")()
     await rtl.waitFor(() => expect(scrolls()).toBeGreaterThan(initially))
     const anchored = scrolls()
-    if (manual === "wheel") rtl.fireEvent.wheel(FakeCodeView.last!.host!)
-    else rtl.fireEvent.keyDown(FakeCodeView.last!.host!, { key: manual })
-    ready.get(files[2]!.path)!()
+    if (manual === "wheel")
+      rtl.fireEvent.wheel(
+        present(present(FakeCodeView.last, "FakeCodeView.last").host, "FakeCodeView.last.host"),
+      )
+    else
+      rtl.fireEvent.keyDown(
+        present(present(FakeCodeView.last, "FakeCodeView.last").host, "FakeCodeView.last.host"),
+        { key: manual },
+      )
+    present(ready.get(present(files[2], "files[2]").path), "ready.get(files[2].path)")()
     await rtl.waitFor(() =>
-      expect(FakeCodeView.last?.items.some((item) => item.id === files[2]!.path)).toBe(true),
+      expect(
+        FakeCodeView.last?.items.some((item) => item.id === present(files[2], "files[2]").path),
+      ).toBe(true),
     )
     expect(scrolls()).toBe(anchored)
-    ready.get(files[3]!.path)!()
-    await rtl.waitFor(() => expect(ready.has(files[5]!.path)).toBe(true))
-    ready.get(files[5]!.path)!()
+    present(ready.get(present(files[3], "files[3]").path), "ready.get(files[3].path)")()
+    await rtl.waitFor(() => expect(ready.has(present(files[5], "files[5]").path)).toBe(true))
+    present(ready.get(present(files[5], "files[5]").path), "ready.get(files[5].path)")()
     await rtl.waitFor(() => expect(FakeCodeView.last?.items).toHaveLength(files.length))
     expect(scrolls()).toBe(anchored)
   })
 
 test("full-source checks echoed revision and deleted-side marks retain exact text", async () => {
   const view = walkthroughView(),
-    file = view.slices[0]!.files[0]!
+    file = present(present(view.slices[0], "view.slices[0]").files[0], "view.slices[0].files[0]")
   file.status = "D"
   const loadSource = mock(
     async (request: { path: string; stamp: string; side: "old" | "new" }) => ({

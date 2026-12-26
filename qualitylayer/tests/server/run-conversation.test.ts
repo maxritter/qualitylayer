@@ -39,7 +39,7 @@ test("Codex snapshots distinguish unsupported versions and watchers from native 
     mkdirSync(folder, { recursive: true })
     writeFileSync(
       join(folder, `rollout-${day}T10-00-00-${SESSION}.jsonl`),
-      [
+      `${[
         { type: "session_meta", payload: { id: SESSION, cwd: repo.dir } },
         {
           type: "response_item",
@@ -61,7 +61,7 @@ test("Codex snapshots distinguish unsupported versions and watchers from native 
         },
       ]
         .map((row) => JSON.stringify(row))
-        .join("\n") + "\n",
+        .join("\n")}\n`,
     )
     const route = `/api/agent-runs/${run.id}/conversation`
     const unsupported = await (await v.call(route, v.capable)).json()

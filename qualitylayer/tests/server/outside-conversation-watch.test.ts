@@ -12,7 +12,7 @@ import { LIVE_EVENT_MS } from "../../src/server/watch.ts"
 import { outsideFixture } from "../helpers/outsideConversation.ts"
 
 const question = (id: string) =>
-  JSON.stringify({
+  `${JSON.stringify({
     type: "response_item",
     payload: {
       type: "function_call",
@@ -29,7 +29,7 @@ const question = (id: string) =>
         ],
       }),
     },
-  }) + "\n"
+  })}\n`
 // The watch coalesces events for LIVE_EVENT_MS times the pace factor; a tenth of the live pace keeps the
 // same code path and the same ordering of "quiet" and "signalled" while the waits shrink to a tenth.
 const PACE = { factor: 0.1 }

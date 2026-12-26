@@ -410,7 +410,7 @@ test("the combined board starts an idea with its own project and revision", () =
   const groups = ["store", "payments"].map((project, i) => ({
     project,
     name: project,
-    board: { ...board, revision: i + 10, cards: [{ ...idea, title: project + " work" }] },
+    board: { ...board, revision: i + 10, cards: [{ ...idea, title: `${project} work` }] },
   }))
   const open = mock()
   const mutate = mock(async () => true)
@@ -451,13 +451,13 @@ test("Board starts across projects, then filters and scopes new ideas and agent 
   const projects = ["pay", "web"].map((id) => ({
     id,
     name: id === "pay" ? "Payments" : "Website",
-    paths: ["/demo/" + id],
+    paths: [`/demo/${id}`],
     lastSeen: 1,
   }))
   const adapter = createDemoBoard({
     projects: () => projects,
     tasks: () => [],
-    location: (id) => "/demo/" + id,
+    location: (id) => `/demo/${id}`,
     start: () => "task",
   })
   const original = globalThis.fetch
@@ -525,7 +525,7 @@ test("the Board names projects with the sidebar's tile and label, only when it s
   const adapter = createDemoBoard({
     projects: () => projects,
     tasks: () => [],
-    location: (id) => "/demo/" + id,
+    location: (id) => `/demo/${id}`,
     start: () => "task",
   })
   const original = globalThis.fetch
@@ -583,7 +583,7 @@ test("a card opened over All projects lives in the route and closes back to All 
   const adapter = createDemoBoard({
     projects: () => projects,
     tasks: () => [],
-    location: (id) => "/demo/" + id,
+    location: (id) => `/demo/${id}`,
     start: () => "task",
   })
   const original = globalThis.fetch
@@ -637,7 +637,7 @@ test("Back from the Inbox address shows Overview again, on a project and on All 
   const adapter = createDemoBoard({
     projects: () => projects,
     tasks: () => [],
-    location: (id) => "/demo/" + id,
+    location: (id) => `/demo/${id}`,
     start: () => "task",
   })
   const original = globalThis.fetch
@@ -740,7 +740,7 @@ test("project search keeps recent projects unique and resolves duplicate names b
     (name, i) => ({
       id: String(i),
       name,
-      paths: ["/src/" + i, "/branches/" + i],
+      paths: [`/src/${i}`, `/branches/${i}`],
       lastSeen: i,
     }),
   )
@@ -752,7 +752,7 @@ test("project search keeps recent projects unique and resolves duplicate names b
   const filter = (value: string) => rtl.fireEvent.change(search, { target: { value } })
   const press = (key: string) => rtl.fireEvent.keyDown(search, { key })
   expect(view.getAllByRole("option").map((el) => el.title)).toEqual(
-    [7, 6, 5, 0, 1, 2, 4, 3].map((i) => "/src/" + i),
+    [7, 6, 5, 0, 1, 2, 4, 3].map((i) => `/src/${i}`),
   )
   filter(" app ")
   expect(view.getAllByRole("option")).toHaveLength(2)

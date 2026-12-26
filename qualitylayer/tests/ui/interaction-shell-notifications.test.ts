@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test"
 import { notificationsOf } from "../../src/core/interaction-shell/notifications.ts"
+import { present } from "../helpers/present"
 import { summary } from "../helpers/uiFixtures.ts"
 
 for (const answers of ["app", "terminal"] as const)
@@ -82,7 +83,11 @@ test("a native permission wait stays in the in-app inbox until native progress c
     target: { itemId: "permission" },
     at: 100,
   })
-  task.live.signals!.hook = { at: 300, event: "PostToolUse", words: "File written" }
+  present(task.live.signals, "task.live.signals").hook = {
+    at: 300,
+    event: "PostToolUse",
+    words: "File written",
+  }
   expect(notificationsOf([task], 300)).toEqual([])
 })
 

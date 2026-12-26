@@ -2,6 +2,7 @@ import { expect, test } from "bun:test"
 import { join } from "node:path"
 import { findChrome, launchChrome } from "../helpers/chrome.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
+import { present } from "../helpers/present"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
 import { openReader } from "../release/person-actions.ts"
 
@@ -152,8 +153,8 @@ test.skipIf(linuxCi)(
       server = await startCockpit(repo)
       const tasks = (await server.json("/api/tasks")).tasks as { id: string }[]
       expect(tasks).toHaveLength(1)
-      const id = tasks[0]!.id
-      browser = await launchChrome(findChrome()!, {
+      const id = present(tasks[0], "tasks[0]").id
+      browser = await launchChrome(present(findChrome(), "a Chrome install"), {
         window: { width: 1280, height: 1000 },
         env: repo.env,
       })

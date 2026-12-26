@@ -52,24 +52,22 @@ describe("the Reader's one bar", () => {
   test("the document's tools sit in the bar under the file's name, with Copy path in the Copy menu", async () => {
     const copied = mock()
     const view = rtl.render(
-      <>
-        <div>
-          <ReaderBar
-            detail={{ id: "t", dir: "/work/t" } as never}
-            name="01-plan.md"
-            file={{ name: "01-plan.md", exists: true } as never}
-            back={{ label: "Plan", onClick: () => {} }}
-            api={{ openFile: async () => ({}) } as never}
-            onCopy={copied}
-          />
-          <DocReader
-            markdown={"## One\n\ntext\n\n## Two\n\ntext\n\n## Three\n\ntext"}
-            theme="light"
-            loadArtifact={async () => ""}
-            tools={<button type="button">On this page</button>}
-          />
-        </div>
-      </>,
+      <div>
+        <ReaderBar
+          detail={{ id: "t", dir: "/work/t" } as never}
+          name="01-plan.md"
+          file={{ name: "01-plan.md", exists: true } as never}
+          back={{ label: "Plan", onClick: () => {} }}
+          api={{ openFile: async () => ({}) } as never}
+          onCopy={copied}
+        />
+        <DocReader
+          markdown={"## One\n\ntext\n\n## Two\n\ntext\n\n## Three\n\ntext"}
+          theme="light"
+          loadArtifact={async () => ""}
+          tools={<button type="button">On this page</button>}
+        />
+      </div>,
     )
     const bar = view.getByTestId("reader-bar")
     await rtl.waitFor(() =>

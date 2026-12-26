@@ -3,6 +3,7 @@ import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
 import { findChrome, launchChrome } from "../helpers/chrome.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
+import { present } from "../helpers/present"
 import { ensureBuilt, tmpRepo } from "../helpers/tmpRepo.ts"
 
 test("the project filter scopes Home, navigation and the bell together", async () => {
@@ -22,7 +23,9 @@ test("the project filter scopes Home, navigation and the bell together", async (
     env: { CODEX_THREAD_ID: "", CLAUDE_CODE_SESSION_ID: "beta" },
   })
   const server = await startCockpit(repo)
-  const browser = await launchChrome(findChrome()!, { window: { width: 1440, height: 1000 } })
+  const browser = await launchChrome(present(findChrome(), "a Chrome install"), {
+    window: { width: 1440, height: 1000 },
+  })
   try {
     const tasks = (await server.json("/api/tasks")).tasks as {
       id: string
@@ -34,7 +37,7 @@ test("the project filter scopes Home, navigation and the bell together", async (
     if (!beta) throw new Error("No actual beta task in the fixture API")
     expect(beta.live?.signals?.agent ?? beta.session?.agent).toBe("claude-code")
     const page = await browser.open(
-      `${server.base}/?token=${server.token}#/task/${encodeURIComponent(tasks[0]!.id)}`,
+      `${server.base}/?token=${server.token}#/task/${encodeURIComponent(present(tasks[0], "tasks[0]").id)}`,
     )
     await page.waitFor("document.querySelector('[data-testid=task-view]')")
     await page.evaluate("location.hash='#/';true")

@@ -121,7 +121,7 @@ for (const activation of ["turn-keyboard", "turn-pointer"] as const)
         const card = view.container.querySelector(
           '[data-testid="interaction-now"] [data-testid="focus-card"]',
         )
-        expect(card !== null && card.contains(document.activeElement)).toBe(true)
+        expect(card?.contains(document.activeElement)).toBe(true)
       })
       expect(go).toHaveBeenCalledTimes(1)
     })

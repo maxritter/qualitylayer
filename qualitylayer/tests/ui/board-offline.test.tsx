@@ -129,7 +129,7 @@ test("the demo Board is calm; with ?machine=offline it names the missing agent a
   const adapter = createDemoBoard({
     projects: () => projects,
     tasks: () => [],
-    location: (id) => "/demo/" + id,
+    location: (id) => `/demo/${id}`,
     start: () => "task",
   })
   const original = globalThis.fetch

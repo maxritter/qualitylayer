@@ -34,13 +34,13 @@ test("repeating design init preserves all saved screens, flows and Library files
     const ops = [
       ...["review", "complete"].map((id) => ({
         op: "addScreen",
-        screen: { id: "scr_" + id, name: id, root: { kind: "stack", id } },
+        screen: { id: `scr_${id}`, name: id, root: { kind: "stack", id } },
       })),
       {
         op: "updateFlow",
         id: "flw_main",
         patch: {
-          steps: ["home", "review", "complete"].map((id) => ({ id, screenId: "scr_" + id })),
+          steps: ["home", "review", "complete"].map((id) => ({ id, screenId: `scr_${id}` })),
         },
       },
     ]
@@ -58,10 +58,10 @@ test("repeating design init preserves all saved screens, flows and Library files
     try {
       const api = `/api/projects/${encodeURIComponent(resolved.data.id)}/artifacts/${name}/design`
       expect(
-        await app.json(api + "/init", { method: "POST", body: JSON.stringify({ title: "Reset" }) }),
+        await app.json(`${api}/init`, { method: "POST", body: JSON.stringify({ title: "Reset" }) }),
       ).toMatchObject({ ok: false, error: { code: "held" } })
       expect(await snapshot(dir)).toEqual(before)
-      expect(await app.json(api + "/inspect")).toMatchObject({
+      expect(await app.json(`${api}/inspect`)).toMatchObject({
         ok: true,
         model: { screens: { scr_review: { name: "review" }, scr_complete: { name: "complete" } } },
       })

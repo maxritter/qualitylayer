@@ -3,6 +3,7 @@ import { copyFile } from "node:fs/promises"
 import { join } from "node:path"
 import { findChrome, launchChrome } from "../helpers/chrome.ts"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
+import { present } from "../helpers/present"
 import { runAgent } from "../helpers/scriptedAgent.ts"
 import { BINARY, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 
@@ -51,7 +52,9 @@ test("an open App detects a dead fixture process without a new hook or manual re
   const id = rows[0]?.id ?? ""
   const chrome = findChrome()
   expect(chrome).not.toBeNull()
-  const browser = await launchChrome(chrome!, { window: { width: 1280, height: 900 } })
+  const browser = await launchChrome(present(chrome, "a Chrome install"), {
+    window: { width: 1280, height: 900 },
+  })
   try {
     const page = await browser.open(
       `${server.base}/?token=${server.token}#/task/${encodeURIComponent(id)}`,

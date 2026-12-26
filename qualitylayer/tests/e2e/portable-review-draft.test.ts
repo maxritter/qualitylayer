@@ -2,6 +2,7 @@ import { expect, test } from "bun:test"
 import { findChrome } from "../helpers/chrome.ts"
 import { chromium } from "../helpers/chromium.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
+import { present } from "../helpers/present"
 import { runAgent } from "../helpers/scriptedAgent.ts"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
 
@@ -29,7 +30,7 @@ test.skipIf(!chrome)(
         if (!task) throw new Error("Expected fixture Verify")
         const gate = async () =>
           (
-            (await server.json("/api/tasks/" + encodeURIComponent(task.id))).task as {
+            (await server.json(`/api/tasks/${encodeURIComponent(task.id)}`)).task as {
               gate: { decision: string }
             }
           ).gate.decision
@@ -39,15 +40,16 @@ test.skipIf(!chrome)(
           headers: { "content-type": "application/json" },
           body: "{}",
         })
-        const browser = await chromium.launch({ executablePath: chrome!, headless: true })
+        const browser = await chromium.launch({
+          executablePath: present(chrome, "a Chrome install"),
+          headless: true,
+        })
         try {
           const context = await browser.newContext({
             permissions: ["clipboard-read", "clipboard-write"],
           })
           const page = await context.newPage()
-          await page.goto(
-            server.base + "/pair/" + code + "?in=browser#/task/" + task.id + "/03-verify.md",
-          )
+          await page.goto(`${server.base}/pair/${code}?in=browser#/task/${task.id}/03-verify.md`)
           const button = page.getByTestId("pull-request")
           const dialog = page.getByRole("dialog", { name: "Request review", exact: true })
           for (const width of [390, 1280]) {
@@ -74,7 +76,7 @@ test.skipIf(!chrome)(
             const input = dialog.getByLabel(field, { exact: true })
             expect(await input.inputValue()).not.toBe("")
             await input.fill(words)
-            await dialog.getByRole("button", { name: "Copy " + field.toLowerCase() }).click()
+            await dialog.getByRole("button", { name: `Copy ${field.toLowerCase()}` }).click()
             expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(words)
           }
           const link = dialog.getByRole("link", { name: "Open Bitbucket" })
@@ -122,7 +124,7 @@ test.skipIf(!chrome)(
         if (!task) throw new Error("Expected fixture task")
         const gate = async () =>
           (
-            (await server.json("/api/tasks/" + encodeURIComponent(task.id))).task as {
+            (await server.json(`/api/tasks/${encodeURIComponent(task.id)}`)).task as {
               gate: { decision: string }
             }
           ).gate.decision
@@ -131,16 +133,17 @@ test.skipIf(!chrome)(
           headers: { "content-type": "application/json" },
           body: "{}",
         })
-        const browser = await chromium.launch({ executablePath: chrome!, headless: true })
+        const browser = await chromium.launch({
+          executablePath: present(chrome, "a Chrome install"),
+          headless: true,
+        })
         try {
           const context = await browser.newContext({
             permissions: ["clipboard-read", "clipboard-write"],
           })
           await context.route("https://**/*", (request) => request.abort())
           const page = await context.newPage()
-          await page.goto(
-            server.base + "/pair/" + code + "?in=browser#/task/" + task.id + "/03-verify.md",
-          )
+          await page.goto(`${server.base}/pair/${code}?in=browser#/task/${task.id}/03-verify.md`)
           const button = page.getByTestId("pull-request")
           const verifyRefs = await repo.git(["show-ref"])
           expect(await gate()).toBe("pending")
@@ -174,7 +177,7 @@ test.skipIf(!chrome)(
         if (!localTask) throw new Error("Expected fixture task")
         const localGate = async () =>
           (
-            (await localServer.json("/api/tasks/" + encodeURIComponent(localTask.id))).task as {
+            (await localServer.json(`/api/tasks/${encodeURIComponent(localTask.id)}`)).task as {
               gate: { decision: string }
             }
           ).gate.decision
@@ -184,7 +187,10 @@ test.skipIf(!chrome)(
           headers: { "content-type": "application/json" },
           body: "{}",
         })
-        const browser = await chromium.launch({ executablePath: chrome!, headless: true })
+        const browser = await chromium.launch({
+          executablePath: present(chrome, "a Chrome install"),
+          headless: true,
+        })
         try {
           const context = await browser.newContext({
             permissions: ["clipboard-read", "clipboard-write"],

@@ -1,6 +1,7 @@
 import { afterAll, afterEach, expect, mock, test } from "bun:test"
 import type { Evidence } from "../../src/ui/api.ts"
 import { mountDom, unmountDom } from "../helpers/dom.ts"
+import { present } from "../helpers/present"
 
 const rtl = await mountDom()
 const { useEvidenceSources } = await import("../../src/ui/steps/evidence-pictures.ts")
@@ -37,7 +38,7 @@ test("a new task or version with the same filename hides the previous image unti
 test("old in-flight workers cannot load later files or publish into a new task", async () => {
   const pending = Array.from({ length: 3 }, () => Promise.withResolvers<Evidence>())
   let index = 0
-  const old = mock(() => pending[index++]!.promise)
+  const old = mock(() => present(pending[index++], "pending[index++]").promise)
   const files = ["a.png", "b.png", "c.png", "d.png", "e.png"]
   const view = show(files, old)
   expect(old).toHaveBeenCalledTimes(3)

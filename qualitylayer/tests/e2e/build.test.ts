@@ -155,7 +155,7 @@ describe("build: Implement to shipped", () => {
     const summary = "`app PATH... --version` prints the package version."
     const cards = TASK_CARDS.replace(
       "After this slice `app --version` prints the package version and exits 0.",
-      summary + " The remaining details stay in this card.",
+      `${summary} The remaining details stay in this card.`,
     )
     const trace = await runAgent(repo, "add a --version flag", {
       build: true,

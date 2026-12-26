@@ -9,6 +9,7 @@ import { flattenItems, type Item, KIND_LABEL } from "../../src/core/items.ts"
 import { type Ctx, realCtx } from "../../src/ctx.ts"
 import { reachPlanGate } from "../cli/build-session.ts"
 import { admitted } from "../helpers/admission.ts"
+import { present } from "../helpers/present"
 import { leaveAtPlan, runAgent } from "../helpers/scriptedAgent.ts"
 import { keepRequest, replaceBody, TASK_PLAN, TASK_PLAN_AGENTS } from "../helpers/taskDocs.ts"
 import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
@@ -69,7 +70,12 @@ beforeAll(async () => {
 test("Home does not ask for settled point groups while a Plan is still being written", async () => {
   const w = await world({ stopAt: "plan" })
   try {
-    const dir = join(w.repo.repo, "docs", "plans", decodeURIComponent(w.id).split("~")[1]!)
+    const dir = join(
+      w.repo.repo,
+      "docs",
+      "plans",
+      present(decodeURIComponent(w.id).split("~")[1], "the task slug in the id"),
+    )
     const plan = join(dir, "01-plan.md")
     await Bun.write(plan, replaceBody(await Bun.file(plan).text(), TASK_PLAN))
     const agents = join(dir, "agents/01-plan.md")

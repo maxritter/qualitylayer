@@ -53,7 +53,7 @@ test("New task and build transmit picked file bytes and retain them after refusa
     )
     // The frame rule also lists the machines' loopback listeners, which this fixture does not use.
     const csp = [...cspBlock.matchAll(/["`]([^"`\n]+)["`]/g)]
-      .map((match) => (match[1] ?? "").replace(" ${MACHINE_FRAME_SOURCES}", ""))
+      .map((match) => (match[1] ?? "").replace(` \${MACHINE_FRAME_SOURCES}`, ""))
       .join("; ")
     expect(csp).toContain("frame-src blob: data:")
     expect(csp).toContain("object-src 'none'")

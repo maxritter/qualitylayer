@@ -81,7 +81,7 @@ test("only one concurrent creation can save a personal page", async () => {
   const { write, read } = await shop()
   const results = await Promise.all(
     ["One", "Two"].map((title) =>
-      write(page({ place: "person", text: "# Plan\n\n## " + title + "\n" }), {
+      write(page({ place: "person", text: `# Plan\n\n## ${title}\n` }), {
         projectId: "",
         checkoutId: "",
       }),

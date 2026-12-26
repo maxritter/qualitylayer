@@ -2,6 +2,7 @@ import { afterAll, afterEach, expect, mock, test } from "bun:test"
 import type { ComponentProps } from "react"
 import { notificationsOf } from "../../src/core/interaction-shell/notifications.ts"
 import { mountDom, unmountDom } from "../helpers/dom.ts"
+import { present } from "../helpers/present"
 import { summary } from "../helpers/uiFixtures.ts"
 
 const rtl = await mountDom()
@@ -49,7 +50,7 @@ for (const selected of [true, false]) {
     expect(rtl.within(group).queryByTestId("task-item")).toBeNull()
     expect(localStorage.getItem(PREF.archived)).toBe("closed")
     if (selected) {
-      const openNow = view.getByText("Open now").closest(".q-sgroup")!
+      const openNow = present(view.getByText("Open now").closest(".q-sgroup"), "the Open now group")
       rtl.fireEvent.click(rtl.within(openNow as HTMLElement).getByTestId("task-item"))
       expect(go).toHaveBeenCalledWith({ view: "task", id: task.id, doc: null })
     }

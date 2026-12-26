@@ -7,6 +7,7 @@
 import { afterEach, beforeAll, describe, expect, test } from "bun:test"
 import { findChrome, launchChrome, type Page } from "../helpers/chrome.ts"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
+import { present } from "../helpers/present"
 import { leaveAtPlan } from "../helpers/scriptedAgent.ts"
 import { ensureBuilt, type TmpRepo } from "../helpers/tmpRepo.ts"
 import { ladder } from "../helpers/walkedRepo.ts"
@@ -248,7 +249,12 @@ describe("the Plan page's header row", () => {
         expect(seen.quote).toContain(before.quote.slice(0, 40))
         expect(seen.headings.map((h) => h.id)).toEqual(before.headings.map((h) => h.id))
         for (let i = 0; i < before.headings.length; i++)
-          expect(Math.abs(seen.headings[i]!.top - before.headings[i]!.top)).toBeLessThanOrEqual(1)
+          expect(
+            Math.abs(
+              present(seen.headings[i], "seen.headings[i]").top -
+                present(before.headings[i], "before.headings[i]").top,
+            ),
+          ).toBeLessThanOrEqual(1)
         await page.press("Escape")
         await page.waitFor("!document.querySelector('[data-testid=quick-ask]')")
       })

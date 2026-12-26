@@ -8,6 +8,7 @@ import { messageFilesResponse } from "../../src/server/run-message-files.ts"
 import { RunAttachments } from "../../src/server/runs.ts"
 import { Sessions, sessionCookieName } from "../../src/server/sessions.ts"
 import { world } from "../helpers/lastingWorld.ts"
+import { present } from "../helpers/present"
 
 async function fixture() {
   const w = await world()
@@ -67,11 +68,11 @@ test("message uploads retain exact files with safe unique names, and retry witho
       "build (2).log",
       "receipt (2).json",
     ])
-    expect(await readFile(data.files[0]!.path, "utf8")).toBe("first log")
+    expect(await readFile(present(data.files[0], "data.files[0]").path, "utf8")).toBe("first log")
     expect(await (await f.upload(files, draft)).json()).toEqual(data)
     expect(await readdir(f.root)).toEqual([draft])
     expect((await f.upload([["build.log", "changed"]], draft)).status).toBe(409)
-    expect(await readFile(data.files[0]!.path, "utf8")).toBe("first log")
+    expect(await readFile(present(data.files[0], "data.files[0]").path, "utf8")).toBe("first log")
   } finally {
     await f.w.cleanup()
   }
@@ -128,8 +129,8 @@ test("image attachments retain exact PNG bytes and private file permissions acro
     const response = await f.upload([["screen shot.png", bytes]], batch)
     expect(response.status).toBe(200)
     const data = (await response.json()) as { files: { path: string; type: string }[] }
-    const path = data.files[0]!.path
-    expect(data.files[0]!.type).toBe("image/png")
+    const path = present(data.files[0], "data.files[0]").path
+    expect(present(data.files[0], "data.files[0]").type).toBe("image/png")
     expect(new Uint8Array(await readFile(path))).toEqual(bytes)
     const { stat } = await import("node:fs/promises")
     expect((await stat(path)).mode & 0o777).toBe(0o600)

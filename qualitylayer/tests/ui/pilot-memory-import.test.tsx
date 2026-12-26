@@ -8,6 +8,7 @@ import type {
   PilotSourceInput,
 } from "../../src/pilot-memory-contracts.ts"
 import { mountDom, unmountDom } from "../helpers/dom.ts"
+import { present } from "../helpers/present"
 import { chooseOption } from "../helpers/select.ts"
 
 const rtl = await mountDom()
@@ -186,7 +187,9 @@ describe("Pilot memory import", () => {
     expect(
       (inside.getByRole("button", { name: "Import 0 memories" }) as HTMLButtonElement).disabled,
     ).toBe(true)
-    rtl.fireEvent.click(inside.getAllByText("Review records")[0]!)
+    rtl.fireEvent.click(
+      present(inside.getAllByText("Review records")[0], "the first Review records control"),
+    )
     await inside.findByText("Full saved knowledge, not an executable instruction.")
     rtl.fireEvent.click(inside.getByRole("button", { name: "Back" }))
     const path = (await inside.findByRole("textbox", {

@@ -18,6 +18,7 @@ import {
   planApprovalLabel,
   planControlsScript,
 } from "../helpers/launch-options.ts"
+import { present } from "../helpers/present"
 import { leaveAtPlan, runAgent, taskFolder } from "../helpers/scriptedAgent.ts"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
 
@@ -117,9 +118,12 @@ test("a compact artifact's label and opening link remain separate at desktop and
     ),
   )
   own().server = await startCockpit(repo)
-  const id = ((await server.json("/api/tasks")).tasks as { id: string; slug: string }[]).find(
-    (t) => t.slug === trace.taskSlug,
-  )!.id
+  const id = present(
+    ((await server.json("/api/tasks")).tasks as { id: string; slug: string }[]).find(
+      (t) => t.slug === trace.taskSlug,
+    ),
+    "the task",
+  ).id
   own().browser = await launchChrome(repo.env.QUALITYLAYER_CHROME as string, {
     window: { width: 1280, height: 900 },
     env: repo.env,
@@ -152,9 +156,12 @@ test("a settled Plan has the same single waiting approval in its header and navi
     gate: leaveAtPlan,
   })
   own().server = await startCockpit(repo)
-  const id = ((await server.json("/api/tasks")).tasks as { id: string; slug: string }[]).find(
-    (t) => t.slug === trace.taskSlug,
-  )!.id
+  const id = present(
+    ((await server.json("/api/tasks")).tasks as { id: string; slug: string }[]).find(
+      (t) => t.slug === trace.taskSlug,
+    ),
+    "the task",
+  ).id
   const path = `/api/tasks/${encodeURIComponent(id)}/interaction`
   const read = (await server.json(path)).interaction as { turn: { items: Item[] } }
   const leaves = (items: Item[]): Item[] =>
@@ -324,9 +331,12 @@ test("artifact previews retain readable card widths when both sidebars are open"
     ),
   )
   own().server = await startCockpit(repo)
-  const id = ((await server.json("/api/tasks")).tasks as { id: string; slug: string }[]).find(
-    (t) => t.slug === trace.taskSlug,
-  )!.id
+  const id = present(
+    ((await server.json("/api/tasks")).tasks as { id: string; slug: string }[]).find(
+      (t) => t.slug === trace.taskSlug,
+    ),
+    "the task",
+  ).id
   own().browser = await launchChrome(repo.env.QUALITYLAYER_CHROME as string, {
     window: { width: 1280, height: 900 },
     env: repo.env,

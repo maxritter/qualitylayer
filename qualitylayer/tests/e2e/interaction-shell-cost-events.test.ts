@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from "bun:test"
 import { findChrome, launchChrome, skipAppTour } from "../helpers/chrome.ts"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
+import { present } from "../helpers/present"
 import { runAgent } from "../helpers/scriptedAgent.ts"
 import { type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 
@@ -28,7 +29,9 @@ test("Home paints without reading aggregate or per-task costs and stays quiet wh
   console.info(`Home cost ${Date.now() - began}ms: server ready; starting browser`)
   const chrome = findChrome()
   expect(chrome).not.toBeNull()
-  const browser = await launchChrome(chrome!, { window: { width: 1280, height: 900 } })
+  const browser = await launchChrome(present(chrome, "a Chrome install"), {
+    window: { width: 1280, height: 900 },
+  })
   try {
     const page = await browser.open(
       `${server.base}/?token=${server.token}#/task/${encodeURIComponent(task?.id ?? "")}`,

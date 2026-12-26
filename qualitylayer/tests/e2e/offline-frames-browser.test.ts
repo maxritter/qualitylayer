@@ -21,7 +21,7 @@ test("the App embedding policy keeps offline artifact, reader and attachment vie
     )
     // The frame rule also lists the machines' loopback listeners, which this fixture does not use.
     const policy = [...block.matchAll(/["`]([^"`\n]+)["`]/g)]
-      .map((match) => (match[1] ?? "").replace(" ${MACHINE_FRAME_SOURCES}", ""))
+      .map((match) => (match[1] ?? "").replace(` \${MACHINE_FRAME_SOURCES}`, ""))
       .join("; ")
     expect(policy.split("; ").find((directive) => directive.startsWith("frame-src "))).toBe(
       "frame-src blob: data:",

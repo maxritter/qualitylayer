@@ -69,7 +69,7 @@ test.skipIf(!chrome)(
         "</body></html>"
       for (const sample of pages)
         await Bun.write(
-          join(folder, "artifacts", sample.name + ".html"),
+          join(folder, "artifacts", `${sample.name}.html`),
           html(sample.width, sample.body),
         )
       server = await startCockpit(repo)
@@ -78,7 +78,7 @@ test.skipIf(!chrome)(
       const view = await browser.newPage({ viewport: { width: 1600, height: 1000 } })
       view.setDefaultTimeout(45_000)
       for (const sample of pages) {
-        const file = "artifacts/" + sample.name + ".html"
+        const file = `artifacts/${sample.name}.html`
         const original = html(sample.width, sample.body)
         const url = await pairedUrl(
           server.base +

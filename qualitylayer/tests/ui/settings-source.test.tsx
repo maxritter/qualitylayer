@@ -8,6 +8,7 @@ import { DEFAULT_CONFIG, EDITORS } from "../../src/core/config-values.ts"
 import { touchesProtectedSettings } from "../../src/core/run/contracts.ts"
 import type { ToolsStatus } from "../../src/core/tools-status.ts"
 import { mountDom, type Rtl, unmountDom } from "../helpers/dom.ts"
+import { present } from "../helpers/present"
 import { chooseOption } from "../helpers/select.ts"
 
 const rtl: Rtl = await mountDom()
@@ -281,7 +282,7 @@ describe("Appearance", () => {
       ["Light", "false"],
       ["Dark", "false"],
     ])
-    rtl.fireEvent.keyDown(radios[0]!, { key: "ArrowLeft" })
+    rtl.fireEvent.keyDown(present(radios[0], "radios[0]"), { key: "ArrowLeft" })
     expect(patches).toEqual([{ theme: "dark" }])
     expect(refuseSettingsPatch(patches[0])).toBeNull()
     rtl.cleanup()

@@ -101,9 +101,9 @@ describe("the step title's Copy menu and Sections", () => {
   })
   const savedItem = (globalThis as { ClipboardItem?: unknown }).ClipboardItem
   beforeEach(() => {
-    ;(globalThis as { ClipboardItem?: unknown }).ClipboardItem = class {
-      static supports = () => true
-    }
+    ;(globalThis as { ClipboardItem?: unknown }).ClipboardItem = Object.assign(class {}, {
+      supports: () => true,
+    })
   })
   afterEach(() => {
     ;(globalThis as { ClipboardItem?: unknown }).ClipboardItem = savedItem

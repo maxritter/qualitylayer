@@ -22,11 +22,9 @@ for (const width of [1024, 1280, 1440])
         const chip = document.querySelector(".ir-topbar .ir-agent-chip")?.getBoundingClientRect()
         const tools = document.querySelector(".ir-topbar .q-tools")?.getBoundingClientRect()
         const title = document.querySelector(".ir-topbar .q-title")?.getBoundingClientRect()
+        const next = (chip ?? tools)?.left
         return {
-          gap:
-            (chip ?? tools)?.left === undefined || steps === undefined
-              ? -1
-              : (chip ?? tools)!.left - steps.right,
+          gap: next === undefined || steps === undefined ? -1 : next - steps.right,
           title: title?.width ?? 0,
         }
       })

@@ -3,6 +3,7 @@ import { join } from "node:path"
 import type { CanvasDocument } from "../../src/core/artifact/canvas-types.ts"
 import { findChrome } from "../helpers/chrome.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
+import { present } from "../helpers/present"
 import { runAgent } from "../helpers/scriptedAgent.ts"
 import { seedPlanWithArtifact } from "../helpers/taskWalk.ts"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
@@ -27,22 +28,22 @@ test.skipIf(!chrome)(
         plan,
         (await Bun.file(plan).text()).replace(
           "ql:artifact builder-editor",
-          "ql:artifact " + file + "#second",
+          `ql:artifact ${file}#second`,
         ),
       )
       server = await startCockpit(repo)
       const id = ((await server.json("/api/tasks")).tasks as { id: string }[])[0]?.id
       if (!id) throw Error("Missing task")
-      const url = "/api/tasks/" + encodeURIComponent(id) + "/artifacts/" + encodeURIComponent(file)
+      const url = `/api/tasks/${encodeURIComponent(id)}/artifacts/${encodeURIComponent(file)}`
       const post = async (path: string, body: unknown) =>
         (await (
-          await server!.api(url + path, {
+          await present(server, "server").api(url + path, {
             method: "POST",
             headers: { "content-type": "application/json" },
             body: JSON.stringify(body),
           })
         ).json()) as CanvasDocument & { ok: boolean; error?: { message: string }; file?: string }
-      const doc = (await server.json(url + "/canvas")) as unknown as CanvasDocument
+      const doc = (await server.json(`${url}/canvas`)) as unknown as CanvasDocument
       const element = doc.screens.find((s) => s.id === "second")?.elements[0]?.id
       const placed = await post("/canvas", {
         kind: "place",
@@ -94,8 +95,8 @@ test.skipIf(!chrome)(
       })
       expect(saved.ok, JSON.stringify(saved.error)).toBe(true)
       const before = await Bun.file(plan).text()
-      expect(before).toContain(file + "#second")
-      await Bun.write(plan, before.replace(file + "#second", String(saved.file)))
+      expect(before).toContain(`${file}#second`)
+      await Bun.write(plan, before.replace(`${file}#second`, String(saved.file)))
       const note =
         "Use the Confirmed variation with Compare departures and the corrected return target."
       const result = await repo.run([

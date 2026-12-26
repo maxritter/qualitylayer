@@ -3,6 +3,7 @@ import { join } from "node:path"
 import { findChrome, pairedUrl } from "../helpers/chrome.ts"
 import { chromium } from "../helpers/chromium.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
+import { present } from "../helpers/present"
 import { leaveAtPlan, runAgent } from "../helpers/scriptedAgent.ts"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
 import { webExpect } from "../helpers/webExpect.ts"
@@ -30,7 +31,7 @@ test.skipIf(chrome === null)(
         }),
       )
       expect(receipts).toHaveLength(1)
-      const record = join(receipts[0]!, "slice-commits.json")
+      const record = join(present(receipts[0], "receipts[0]"), "slice-commits.json")
       await Bun.write(record, JSON.stringify([recorded]))
       await repo.git(["reset", "--hard", base])
       await Bun.write(join(repo.repo, "b-owned.ts"), 'export const second = "unregistered"\n')

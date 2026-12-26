@@ -3,6 +3,7 @@ import { join } from "node:path"
 import { artifactMenu } from "../helpers/artifactMenu.ts"
 import { findChrome, launchChrome, type Page } from "../helpers/chrome.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
+import { present } from "../helpers/present"
 import { leaveAtPlan, runAgent, taskFolder } from "../helpers/scriptedAgent.ts"
 import { ensureBuilt, tmpRepo } from "../helpers/tmpRepo.ts"
 import { declineImplementChoice, openReader } from "../release/person-actions.ts"
@@ -66,12 +67,14 @@ test.concurrent("a long task folds helper histories, scrolls their actual rows a
     }
   }
   await Bun.write(
-    join(runtime!, "helpers.json"),
+    join(present(runtime, "runtime"), "helpers.json"),
     JSON.stringify({ started: now, stage: "plan", role: "research", ids, lines, slices }),
   )
   const server = await startCockpit(repo)
-  const task = ((await server.json("/api/tasks")).tasks as { id: string }[])[0]!
-  const browser = await launchChrome(findChrome()!, { window: { width: 1280, height: 700 } })
+  const task = present(((await server.json("/api/tasks")).tasks as { id: string }[])[0], "the task")
+  const browser = await launchChrome(present(findChrome(), "a Chrome install"), {
+    window: { width: 1280, height: 700 },
+  })
   try {
     const page = await browser.open(
       `${server.base}/?token=${server.token}#/task/${encodeURIComponent(task.id)}`,
@@ -215,8 +218,10 @@ test.concurrent("full-size long Discuss and an Implement artifact in Phone reser
     ).json.ok,
   ).toBe(true)
   const server = await startCockpit(repo)
-  const task = ((await server.json("/api/tasks")).tasks as { id: string }[])[0]!
-  const browser = await launchChrome(findChrome()!, { window: { width: 1280, height: 900 } })
+  const task = present(((await server.json("/api/tasks")).tasks as { id: string }[])[0], "the task")
+  const browser = await launchChrome(present(findChrome(), "a Chrome install"), {
+    window: { width: 1280, height: 900 },
+  })
   try {
     const page = await browser.open(
       `${server.base}/?token=${server.token}#/task/${encodeURIComponent(task.id)}`,

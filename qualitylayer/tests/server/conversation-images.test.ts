@@ -11,6 +11,7 @@ import { keepLaunchFiles } from "../../src/server/run-launch-files.ts"
 import { messageFilesResponse } from "../../src/server/run-message-files.ts"
 import { RunAttachments } from "../../src/server/runs.ts"
 import { Sessions, sessionCookieName } from "../../src/server/sessions.ts"
+import { present } from "../helpers/present"
 
 const roots: string[] = []
 afterEach(() => {
@@ -49,7 +50,7 @@ async function fixture(
   updateRun(ctx.home, run.id, 1, { status: "running", nativeSession: session })
   const folder = join(home, ".claude", "projects", claudeProjectSlug(repo))
   mkdirSync(folder, { recursive: true })
-  const record = join(folder, session + ".jsonl")
+  const record = join(folder, `${session}.jsonl`)
   const row = queued
     ? {
         type: "attachment",
@@ -69,7 +70,7 @@ async function fixture(
         timestamp: "2026-11-05T12:00:00.000Z",
         message: { role: "user", content },
       }
-  writeFileSync(record, JSON.stringify(row) + "\n")
+  writeFileSync(record, `${JSON.stringify(row)}\n`)
   const sessions = new Sessions(ctx),
     cookie = await sessions.start(true),
     token = "fixture-image-token",
@@ -91,7 +92,7 @@ test("paired Conversation returns metadata, then the exact image bytes without i
   expect((await f.get(f.path, false))?.status).toBe(401)
   const response = await f.get(f.path)
   expect(response?.status).toBe(200)
-  const snapshot = await response!.json()
+  const snapshot = await present(response, "response").json()
   const event = snapshot.events.find((event: { kind: string }) => event.kind === "user")
   expect(event.text).toBe("Describe it")
   expect(event.attachments[0]).toMatchObject({
@@ -104,7 +105,7 @@ test("paired Conversation returns metadata, then the exact image bytes without i
   const image = await f.get(event.attachments[0].url)
   expect(image?.status).toBe(200)
   expect(image?.headers.get("content-type")).toBe("image/png")
-  expect(Buffer.from(await image!.arrayBuffer())).toEqual(bytes)
+  expect(Buffer.from(await present(image, "image").arrayBuffer())).toEqual(bytes)
   expect((await f.get(event.attachments[0].url, false))?.status).toBe(401)
   const changedRevision = new URL(event.attachments[0].url, "http://localhost")
   changedRevision.searchParams.set("version", "stale")
@@ -113,13 +114,13 @@ test("paired Conversation returns metadata, then the exact image bytes without i
 
 test("changed image bytes with the same event identity get a new image URL", async () => {
   const f = await fixture()
-  const read = async () => (await (await f.get(f.path))!.json()).events[0]
+  const read = async () => (await present(await f.get(f.path), "the response").json()).events[0]
   const before = await read()
   const changed = Buffer.from(bytes)
   changed[changed.length - 1] = (changed.at(-1) ?? 0) ^ 1
   writeFileSync(
     f.record,
-    JSON.stringify({
+    `${JSON.stringify({
       ...f.row,
       message: {
         role: "user",
@@ -131,7 +132,7 @@ test("changed image bytes with the same event identity get a new image URL", asy
           },
         ],
       },
-    }) + "\n",
+    })}\n`,
   )
   clearConversationCache()
   const after = await read()
@@ -141,7 +142,7 @@ test("changed image bytes with the same event identity get a new image URL", asy
   expect((await f.get(before.attachments[0].url))?.status).toBe(404)
   const image = await f.get(after.attachments[0].url)
   expect(image?.status).toBe(200)
-  expect(Buffer.from(await image!.arrayBuffer())).toEqual(changed)
+  expect(Buffer.from(await present(image, "image").arrayBuffer())).toEqual(changed)
 })
 test("image-only history survives a cache reset and stale generation or changed records refuse", async () => {
   const f = await fixture([
@@ -150,7 +151,7 @@ test("image-only history survives a cache reset and stale generation or changed 
       source: { type: "base64", media_type: "image/png", data: bytes.toString("base64") },
     },
   ])
-  const read = async () => (await (await f.get(f.path))!.json()).events[0]
+  const read = async () => (await present(await f.get(f.path), "the response").json()).events[0]
   const event = await read()
   expect(event.text).toBe("")
   expect(event.attachments).toHaveLength(1)
@@ -161,10 +162,10 @@ test("image-only history survives a cache reset and stale generation or changed 
   ).toBe(404)
   writeFileSync(
     f.record,
-    JSON.stringify({
+    `${JSON.stringify({
       ...f.row,
       message: { role: "user", content: [{ type: "text", text: "changed" }] },
-    }) + "\n",
+    })}\n`,
   )
   expect((await f.get(event.attachments[0].url))?.status).toBe(404)
 })
@@ -180,20 +181,20 @@ test("a native absorbed-mid-turn array prompt keeps its words and loads its exac
     ],
     true,
   )
-  const snapshot = await (await f.get(f.path))!.json()
+  const snapshot = await present(await f.get(f.path), "the response").json()
   const event = snapshot.events.find((event: { kind: string }) => event.kind === "user")
   expect(event.text).toBe("Inspect the tiny image.")
   expect(event.attachments).toHaveLength(1)
   const image = await f.get(event.attachments[0].url)
   expect(image?.status).toBe(200)
-  expect(Buffer.from(await image!.arrayBuffer())).toEqual(bytes)
+  expect(Buffer.from(await present(image, "image").arrayBuffer())).toEqual(bytes)
 })
 test("file references cannot read outside the run, traverse, follow a symlink or fetch remote URLs", async () => {
   const f = await fixture([
     { type: "file", mime: "image/png", path: "/etc/secret.png" },
     { type: "file", mime: "image/png", url: "https://example.invalid/private.png" },
   ])
-  const snapshot = await (await f.get(f.path))!.json()
+  const snapshot = await present(await f.get(f.path), "the response").json()
   const images = snapshot.events[0].attachments
   expect(images[0].url).toBeUndefined()
   expect(images[1].url).toBeUndefined()
@@ -213,25 +214,25 @@ test("file references cannot read outside the run, traverse, follow a symlink or
   symlinkSync(outside, linked)
   writeFileSync(
     f.record,
-    JSON.stringify({
+    `${JSON.stringify({
       ...f.row,
       message: { content: [{ type: "file", mime: "image/png", path: linked }] },
-    }) + "\n",
+    })}\n`,
   )
   clearConversationCache()
-  const updated = await (await f.get(f.path))!.json()
+  const updated = await present(await f.get(f.path), "the response").json()
   expect(updated.events[0].attachments[0].url).toBeUndefined()
   const regular = join(folder, "photo..png")
   writeFileSync(regular, bytes)
   writeFileSync(
     f.record,
-    JSON.stringify({
+    `${JSON.stringify({
       ...f.row,
       message: { content: [{ type: "file", mime: "image/png", path: regular }] },
-    }) + "\n",
+    })}\n`,
   )
   clearConversationCache()
-  const safe = await (await f.get(f.path))!.json()
+  const safe = await present(await f.get(f.path), "the response").json()
   expect((await f.get(safe.events[0].attachments[0].url))?.status).toBe(200)
 })
 
@@ -291,7 +292,7 @@ async function upload(
 function textRecord(f: Awaited<ReturnType<typeof fixture>>, text: string) {
   writeFileSync(
     f.record,
-    JSON.stringify({ ...f.row, message: { role: "user", content: text } }) + "\n",
+    `${JSON.stringify({ ...f.row, message: { role: "user", content: text } })}\n`,
   )
   clearConversationCache()
 }
@@ -308,7 +309,7 @@ test("generic uploaded native files recover cards and download inert bytes", asy
     const f = await fixture()
     const file = await upload(f, name, bytes)
     textRecord(f, `${JSON.stringify(file.path)}\n\nInspect this file`)
-    const event = (await (await f.get(f.path))!.json()).events[0]
+    const event = (await present(await f.get(f.path), "the response").json()).events[0]
     expect(event.text).toBe("Inspect this file")
     expect(event.attachments[0]).toMatchObject({ name, type, size: bytes.length })
     const response = await f.get(event.attachments[0].url)
@@ -319,7 +320,7 @@ test("generic uploaded native files recover cards and download inert bytes", asy
     expect(response?.headers.get("content-disposition")).toStartWith(
       type === "application/octet-stream" ? "attachment;" : "inline;",
     )
-    expect(Buffer.from(await response!.arrayBuffer())).toEqual(bytes)
+    expect(Buffer.from(await present(response, "response").arrayBuffer())).toEqual(bytes)
   }
 })
 
@@ -328,7 +329,7 @@ test("structured arbitrary-MIME file parts use verified bytes instead of transcr
   const file = await upload(f, "archive.zip", new Uint8Array([80, 75, 3, 4, 0, 255]))
   writeFileSync(
     f.record,
-    JSON.stringify({
+    `${JSON.stringify({
       ...f.row,
       message: {
         role: "user",
@@ -337,10 +338,10 @@ test("structured arbitrary-MIME file parts use verified bytes instead of transcr
           { type: "file", mime: "text/html", path: file.path },
         ],
       },
-    }) + "\n",
+    })}\n`,
   )
   clearConversationCache()
-  const event = (await (await f.get(f.path))!.json()).events[0]
+  const event = (await present(await f.get(f.path), "the response").json()).events[0]
   expect(event.attachments[0].type).toBe("application/octet-stream")
   const response = await f.get(event.attachments[0].url)
   expect(response?.headers.get("content-type")).toBe("application/octet-stream")
@@ -359,26 +360,30 @@ for (const [name, content, type] of [
 ])
   test(`a quoted ${name} native paste becomes a clean sent card with guarded bytes after reload`, async () => {
     const f = await fixture()
-    const file = await upload(f, name!, content!)
+    const file = await upload(f, present(name, "name"), present(content, "content"))
     textRecord(f, `${JSON.stringify(file.path)}\n\nExplain this document`)
-    const read = async () => (await (await f.get(f.path))!.json()).events[0]
+    const read = async () => (await present(await f.get(f.path), "the response").json()).events[0]
     const event = await read()
     expect(event.text).toBe("Explain this document")
     expect(event.attachments).toHaveLength(1)
-    expect(event.attachments[0]).toMatchObject({ name, type, size: Buffer.byteLength(content!) })
+    expect(event.attachments[0]).toMatchObject({
+      name,
+      type,
+      size: Buffer.byteLength(present(content, "content")),
+    })
     expect(JSON.stringify(event)).not.toContain(file.path)
     const response = await f.get(event.attachments[0].url)
     expect(response?.status).toBe(200)
-    expect(response?.headers.get("content-type")).toBe(type!)
-    expect(response?.headers.get("content-disposition")).toContain(name!)
-    expect(await response!.text()).toBe(content!)
+    expect(response?.headers.get("content-type")).toBe(present(type, "type"))
+    expect(response?.headers.get("content-disposition")).toContain(present(name, "name"))
+    expect(await present(response, "response").text()).toBe(present(content, "content"))
     clearConversationCache()
     expect((await read()).attachments[0].url).toBe(event.attachments[0].url)
     expect((await f.get(event.attachments[0].url, false))?.status).toBe(401)
     const session = new URL(event.attachments[0].url, "http://localhost")
     session.searchParams.set("session", "another-session")
     expect((await f.get(session.pathname + session.search))?.status).toBe(404)
-    const detail = await (await f.get(`${f.path}?event=${event.id}`))!.json()
+    const detail = await present(await f.get(`${f.path}?event=${event.id}`), "the response").json()
     expect(detail.event).toEqual(event)
   })
 
@@ -389,11 +394,11 @@ test("legacy document wrappers and image-only versus file-only messages preserve
     f,
     `Summarize this\n\nAttached files (open each file before responding):\n- ${JSON.stringify(file.path)}`,
   )
-  let event = (await (await f.get(f.path))!.json()).events[0]
+  let event = (await present(await f.get(f.path), "the response").json()).events[0]
   expect(event.text).toBe("Summarize this")
   expect(event.attachments).toHaveLength(1)
   textRecord(f, `${JSON.stringify(file.path)}\n\n`)
-  event = (await (await f.get(f.path))!.json()).events[0]
+  event = (await present(await f.get(f.path), "the response").json()).events[0]
   expect(event.text).toBe("")
   expect(event.attachments).toHaveLength(1)
 })
@@ -407,13 +412,13 @@ test("native inline PDF documents use the same bounded lazy attachment route", a
       source: { type: "base64", media_type: "application/pdf", data: pdf.toString("base64") },
     },
   ])
-  const snapshot = await (await f.get(f.path))!.json()
+  const snapshot = await present(await f.get(f.path), "the response").json()
   expect(snapshot.events[0].text).toBe("Read this PDF")
   expect(snapshot.events[0].attachments[0].type).toBe("application/pdf")
   expect(JSON.stringify(snapshot)).not.toContain(pdf.toString("base64"))
   const response = await f.get(snapshot.events[0].attachments[0].url)
   expect(response?.status).toBe(200)
-  expect(Buffer.from(await response!.arrayBuffer())).toEqual(pdf)
+  expect(Buffer.from(await present(response, "response").arrayBuffer())).toEqual(pdf)
 })
 
 test("a document upload from a future generation cannot become an attachment card", async () => {
@@ -425,7 +430,7 @@ test("a document upload from a future generation cannot become an attachment car
   )
   const text = `${JSON.stringify(file.path)}\n\nExplain it`
   textRecord(f, text)
-  const event = (await (await f.get(f.path))!.json()).events[0]
+  const event = (await present(await f.get(f.path), "the response").json()).events[0]
   expect(event.text).toBe(text)
   expect(event.attachments).toBeUndefined()
 })
@@ -440,7 +445,7 @@ test("quoted ordinary prose, arbitrary local files and remote references remain 
     `"${file.path.replace("notes.txt", "../notes.txt")}"\nExplain it`,
   ]) {
     textRecord(f, text)
-    const event = (await (await f.get(f.path))!.json()).events[0]
+    const event = (await present(await f.get(f.path), "the response").json()).events[0]
     expect(event.text).toBe(text)
     expect(event.attachments).toBeUndefined()
   }
@@ -454,30 +459,32 @@ test("the verified old launch wrapper recovers registered run launch files", asy
   updateRun(f.ctx.home, f.run.id, 1, { launchFiles: files })
   textRecord(
     f,
-    `Review this\n\nRead these files attached to this request before starting:\n${JSON.stringify(files[0]!.path)}`,
+    `Review this\n\nRead these files attached to this request before starting:\n${JSON.stringify(present(files[0], "files[0]").path)}`,
   )
-  const event = (await (await f.get(f.path))!.json()).events[0]
+  const event = (await present(await f.get(f.path), "the response").json()).events[0]
   expect(event.text).toBe("Review this")
   expect(event.attachments[0].name).toBe("launch.md")
-  expect(await (await f.get(event.attachments[0].url))!.text()).toBe("# Launch")
+  expect(await present(await f.get(event.attachments[0].url), "the response").text()).toBe(
+    "# Launch",
+  )
 })
 
 test("changed, deleted or symlinked private document files cannot reuse a previous revision", async () => {
   const f = await fixture()
   const file = await upload(f, "notes.txt", "first")
   textRecord(f, `${JSON.stringify(file.path)}\n\nRead this`)
-  const first = (await (await f.get(f.path))!.json()).events[0].attachments[0]
+  const first = (await present(await f.get(f.path), "the response").json()).events[0].attachments[0]
   writeFileSync(file.path, "other")
-  const next = (await (await f.get(f.path))!.json()).events[0].attachments[0]
+  const next = (await present(await f.get(f.path), "the response").json()).events[0].attachments[0]
   expect(next.url).not.toBe(first.url)
   expect((await f.get(first.url))?.status).toBe(404)
-  expect(await (await f.get(next.url))!.text()).toBe("other")
+  expect(await present(await f.get(next.url), "the response").text()).toBe("other")
   rmSync(file.path)
   const outside = join(f.root, "outside.txt")
   writeFileSync(outside, "private")
   symlinkSync(outside, file.path)
   expect((await f.get(next.url))?.status).toBe(404)
-  const refused = (await (await f.get(f.path))!.json()).events[0]
+  const refused = (await present(await f.get(f.path), "the response").json()).events[0]
   expect(refused.attachments).toBeUndefined()
   expect(refused.text).toContain(file.path)
 })

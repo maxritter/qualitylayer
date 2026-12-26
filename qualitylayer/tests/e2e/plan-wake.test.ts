@@ -41,7 +41,7 @@ test("approval and turn-end delivery share one prompt on the live terminal", asy
       processRunTurnBoundary(ctx, session.id, async () => {
         throw new Error("unexpected fresh build")
       })
-    await Promise.all([drain(), sendPlanWake(ctx, task, run, wake, "server-inject:" + session.id)])
+    await Promise.all([drain(), sendPlanWake(ctx, task, run, wake, `server-inject:${session.id}`)])
     await until(() => typedText(typed).includes("\r"))
     await drain()
     expect(typedText(typed).match(/qualitylayer build start/g)).toHaveLength(1)

@@ -18,7 +18,7 @@ import type { Ctx } from "../ctx.ts"
 import panelCSS from "../ui/reader/panel.css" with { type: "text" }
 import wireCSS from "../ui/reader/wire.css" with { type: "text" }
 import { withPolicy } from "./artifact-bridge.ts"
-import { type Send, startChrome } from "./render-chrome.ts"
+import { type Send, startChrome, trackRender } from "./render-chrome.ts"
 import type { ShotSpec } from "./render-diagnostics.ts"
 import { findChrome } from "./render-locate.ts"
 import { shootOne } from "./render-shoot.ts"
@@ -74,7 +74,13 @@ function accountBudget(
  * Draw each artifact of a batch with one browser. An artifact that fails is an Error in its place; a
  * browser that does not start fails the whole batch.
  */
-export async function renderArtifacts(
+export const renderArtifacts = (
+  chrome: string,
+  jobs: { html: string; spec: ShotSpec }[],
+  budget?: RenderBudget,
+): Promise<(Uint8Array | Error)[]> => trackRender(() => renderBatch(chrome, jobs, budget))
+
+async function renderBatch(
   chrome: string,
   jobs: { html: string; spec: ShotSpec }[],
   budget?: RenderBudget,

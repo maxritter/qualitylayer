@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { startChrome } from "./render-chrome.ts"
+import { startChrome, trackRender } from "./render-chrome.ts"
 import type { UrlShotSpec } from "./render-diagnostics.ts"
 import { captureRequestAllowed, loopbackUrl } from "./render-locate.ts"
 import { shootOne } from "./render-shoot.ts"
@@ -84,11 +84,10 @@ function createCaptureProxy(
 }
 
 /** Capture a built page with a private profile and one origin, independently of artifact rendering. */
-export async function renderUrl(
-  chrome: string,
-  value: string,
-  spec: UrlShotSpec,
-): Promise<Uint8Array> {
+export const renderUrl = (chrome: string, value: string, spec: UrlShotSpec): Promise<Uint8Array> =>
+  trackRender(() => captureUrl(chrome, value, spec))
+
+async function captureUrl(chrome: string, value: string, spec: UrlShotSpec): Promise<Uint8Array> {
   const url = loopbackUrl(value)
   if (!Number.isInteger(spec.width) || spec.width < 240 || spec.width > 8000)
     throw new Error("Invalid capture width")

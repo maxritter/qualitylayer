@@ -277,6 +277,26 @@ describe("the worker", () => {
     }
   })
 
+  test("the worker ends at once when its task goes, also with a question open", async () => {
+    const root = mkdtempSync(join(tmpdir(), "ql-answers-gone-"))
+    try {
+      const real = realCtx({ env: { HOME: root, QUALITYLAYER_HOME: root }, cwd: root })
+      const t = { ...task, runtimeDir: join(root, "runtime"), repoRoot: root, dir: root } as Task
+      // A document's comment waits for a session for a while before a helper takes it.
+      await putDrafts(real, t, "plan", [{ quote: "One line", remark: "Why?" }])
+      const runs: Comment[][] = []
+      const ended = runAnswers(real, t, helperAnswering(runs)).then(() => "ended")
+      const after = (ms: number) => Bun.sleep(ms).then(() => "still waiting")
+      expect(await Promise.race([ended, after(300)])).toBe("still waiting")
+      rmSync(t.runtimeDir, { recursive: true, force: true })
+      expect(await Promise.race([ended, after(4_000)])).toBe("ended")
+      expect(runs).toEqual([])
+      expect(await real.fs.exists(t.runtimeDir)).toBe(false)
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
   test("a question a dead worker's helper held is answered first by the next worker", async () => {
     const { ctx } = memCtx()
     await asked(ctx, ["A?"])

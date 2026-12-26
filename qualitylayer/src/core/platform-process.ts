@@ -9,17 +9,21 @@ export { hideChildWindows, installSpawnRecorder, withHiddenWindow }
 
 const windows = process.platform === "win32"
 
-const liveChildren = new Set<Pick<Bun.Subprocess, "kill">>()
+type OwnedChild = Pick<Bun.Subprocess, "kill">
+/** Each child, and whether this process's own shutdown ends it in its own way. */
+const liveChildren = new Map<OwnedChild, boolean>()
 let childrenHooked = false
 
-function endLiveChildren(): void {
-  for (const child of liveChildren)
+function endLiveChildren({ leaveToShutdown = false } = {}): void {
+  for (const [child, endedByShutdown] of [...liveChildren]) {
+    if (leaveToShutdown && endedByShutdown) continue
+    liveChildren.delete(child)
     try {
       child.kill("SIGKILL")
     } catch {
       // already gone
     }
-  liveChildren.clear()
+  }
 }
 
 /**
@@ -27,22 +31,25 @@ function endLiveChildren(): void {
  * for days). Registers one this process started so that it is ended when this process exits and
  * when it is told to stop with SIGTERM, SIGINT or SIGHUP: alone on the signal, the process is then
  * stopped the way the signal would have stopped it; another listener (a server's own shutdown)
- * decides how the process ends. Returns the call that forgets the child once it has exited.
+ * decides how the process ends. A child that shutdown ends itself (`endedByShutdown`) is left to it
+ * until the process exits. Returns the call that forgets the child once it has exited.
  */
-export function endWithThisProcess(child: Pick<Bun.Subprocess, "kill">): () => void {
-  liveChildren.add(child)
+export function endWithThisProcess(child: OwnedChild, endedByShutdown = false): () => void {
+  liveChildren.set(child, endedByShutdown)
   if (!childrenHooked) {
     childrenHooked = true
-    process.on("exit", endLiveChildren)
+    process.on("exit", () => endLiveChildren())
     for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"] as const) {
       const stop = () => {
-        endLiveChildren()
-        if (process.listenerCount(signal) === 1) {
+        const alone = process.listenerCount(signal) === 1
+        endLiveChildren({ leaveToShutdown: !alone })
+        if (alone) {
           process.off(signal, stop)
           process.kill(process.pid, signal)
         }
       }
-      process.on(signal, stop)
+      // First in line: a shutdown listening with `once` is off the list by the time it has run.
+      process.prependListener(signal, stop)
     }
   }
   return () => {

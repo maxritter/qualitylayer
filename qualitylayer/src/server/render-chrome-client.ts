@@ -13,7 +13,8 @@ export type Send = ((
 }
 
 type ClientState = {
-  waiting: Map<number, (reply: Record<string, unknown>) => void>
+  waiting: Map<number, { answer: (reply: Record<string, unknown>) => void; fail: () => void }>
+  gone: boolean
   documents: Map<string, string>
   origins: Map<string, string>
   listeners: Map<string, (event: PageEvent) => void>
@@ -48,7 +49,7 @@ function dispatchSocketMessage(
   message: Record<string, unknown>,
 ): void {
   if (typeof message.id === "number") {
-    state.waiting.get(message.id)?.(message)
+    state.waiting.get(message.id)?.answer(message)
     return
   }
   if (typeof message.method !== "string" || typeof message.sessionId !== "string") return
@@ -67,10 +68,14 @@ function dispatchSocketMessage(
   })
 }
 
+/** The browser ended before it answered: nothing asked of it will be answered. */
+export class ChromeGone extends Error {}
+
 export function createDevtoolsClient(socket: WebSocket): { send: Send; nextId: () => number } {
   let id = 0
   const state: ClientState = {
     waiting: new Map(),
+    gone: false,
     documents: new Map(),
     origins: new Map(),
     listeners: new Map(),
@@ -78,17 +83,28 @@ export function createDevtoolsClient(socket: WebSocket): { send: Send; nextId: (
   const send: Send = Object.assign(
     (method: string, params: object = {}, session?: string): Promise<Record<string, unknown>> =>
       new Promise((done, fail) => {
+        const gone = () => fail(new ChromeGone(`Chrome ended before ${method}`))
+        if (state.gone) return gone()
         const n = ++id
         const timer = setTimeout(() => {
           state.waiting.delete(n)
           fail(new Error(`${method} took too long`))
         }, 30_000)
-        state.waiting.set(n, (message) => {
+        const settle = () => {
           clearTimeout(timer)
           state.waiting.delete(n)
-          const error = message.error as { message?: string } | undefined
-          if (error !== undefined) fail(new Error(`${method}: ${error.message ?? "failed"}`))
-          else done((message.result ?? {}) as Record<string, unknown>)
+        }
+        state.waiting.set(n, {
+          answer: (message) => {
+            settle()
+            const error = message.error as { message?: string } | undefined
+            if (error !== undefined) fail(new Error(`${method}: ${error.message ?? "failed"}`))
+            else done((message.result ?? {}) as Record<string, unknown>)
+          },
+          fail: () => {
+            settle()
+            gone()
+          },
         })
         socket.send(
           JSON.stringify({ id: n, method, params, ...(session ? { sessionId: session } : {}) }),
@@ -111,6 +127,10 @@ export function createDevtoolsClient(socket: WebSocket): { send: Send; nextId: (
   )
   socket.addEventListener("message", (event) => {
     dispatchSocketMessage(state, send, JSON.parse(String(event.data)) as Record<string, unknown>)
+  })
+  socket.addEventListener("close", () => {
+    state.gone = true
+    for (const { fail } of [...state.waiting.values()]) fail()
   })
   return { send, nextId: () => ++id }
 }

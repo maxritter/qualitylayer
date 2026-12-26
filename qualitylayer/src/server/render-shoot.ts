@@ -1,6 +1,7 @@
 import { pathToFileURL } from "node:url"
 import { capturePdf, capturePng, type TargetBox } from "./render-capture.ts"
 import type { Send } from "./render-chrome.ts"
+import { ChromeGone } from "./render-chrome-client.ts"
 import {
   diagnosticsCollector,
   type ShotDiagnostics,
@@ -79,7 +80,10 @@ async function waitForPageReady(
   for (; Date.now() < deadline; await Bun.sleep(40)) {
     const state = await evaluate<string>(
       `${sameLocation} ? document.readyState : "navigating"`,
-    ).catch(() => "navigating")
+    ).catch((cause: unknown) => {
+      if (cause instanceof ChromeGone) throw cause
+      return "navigating"
+    })
     if (state === "complete" && (await evaluate<boolean>(readyCheck))) return
   }
   throw new Error(

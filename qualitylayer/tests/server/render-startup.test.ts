@@ -85,3 +85,57 @@ test.skipIf(chrome === null || process.platform === "win32")(
     expect(await always.starts()).toBe(2)
   },
 )
+
+/** A server that draws a page when it is told to stop: it ends its renders, then itself. */
+async function stopWhileDrawing(browser: string, html: string, drawing: () => Promise<boolean>) {
+  const home = mkdtempSync(join(root, "stops-"))
+  const server = join(home, "server.ts")
+  await Bun.write(
+    server,
+    `import { renderArtifacts, stopRenderBrowsers } from ${JSON.stringify(join(import.meta.dir, "../../src/server/render.ts"))}
+process.once("SIGTERM", async () => { await stopRenderBrowsers(); process.exit(0) })
+await renderArtifacts(${JSON.stringify(browser)}, [{html:${JSON.stringify(html)},spec:{width:390,theme:"light"}}]).catch(() => {})
+`,
+  )
+  const child = Bun.spawn([process.execPath, server], {
+    env: { ...process.env, TMPDIR: home },
+    stdout: "ignore",
+    stderr: "ignore",
+  })
+  try {
+    while (!(await drawing())) await Bun.sleep(20)
+    child.kill("SIGTERM")
+    expect(await child.exited).toBe(0)
+  } finally {
+    child.kill("SIGKILL")
+  }
+  return readdirSync(home).filter((name) => name.startsWith("ql-artifact-chrome-"))
+}
+
+test.skipIf(process.platform === "win32")(
+  "a server that stops while its browser starts leaves no browser folder",
+  async () => {
+    const started = join(root, "slow-starts")
+    const slow = join(root, "slow")
+    writeFileSync(slow, `#!/bin/sh\necho start >> '${started}'\nexec sleep 60\n`, { mode: 0o755 })
+    expect(await stopWhileDrawing(slow, "<h1>Test</h1>", () => Bun.file(started).exists())).toEqual(
+      [],
+    )
+  },
+)
+
+test.skipIf(chrome === null || process.platform === "win32")(
+  "a server that stops while a page is drawn leaves no browser folder",
+  async () => {
+    const reached = join(root, "reached")
+    const wrapper = join(root, "real-browser")
+    // The page never settles, so the stop always meets a drawing under way.
+    writeFileSync(
+      wrapper,
+      `#!/bin/sh\n(sleep 2; echo up > '${reached}') &\nexec '${chrome}' "$@"\n`,
+      { mode: 0o755 },
+    )
+    const busy = "<h1>Test</h1><script>for(;;){}</script>"
+    expect(await stopWhileDrawing(wrapper, busy, () => Bun.file(reached).exists())).toEqual([])
+  },
+)

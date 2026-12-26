@@ -227,6 +227,8 @@ export async function runAnswers(
       await helper(ctx, task, run, orphans)
     }
     for (;;) {
+      // This worker's own record went with its task: nobody is left to answer.
+      if (!(await ctx.fs.exists(runPath(task)))) break
       const now = ctx.clock.now()
       const waiting = await sessionWaiting(ctx, task)
       const sign = await lastSignAt(ctx, task)

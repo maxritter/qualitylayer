@@ -10,12 +10,43 @@ export type { Send } from "./render-chrome-client.ts"
  */
 const Socket = globalThis.WebSocket
 
-/** The browsers renders have open now, by their stop. */
+/** The browsers renders have now, also one that is still starting, by their stop. */
 const openBrowsers = new Set<() => Promise<void>>()
 
-/** Ends every browser a render still has open: a server that stops leaves no Chrome behind. */
+/** The renders under way, each until it has removed its browser's folder. */
+const renders = new Set<Promise<unknown>>()
+
+/** The server stops: no browser is started any more, also not a second time for one that was killed. */
+let stopped = false
+const refuseWhenStopped = () => {
+  if (stopped) throw new Error("QualityLayer is stopping")
+}
+
+/** Runs a render that `stopRenderBrowsers` waits for. */
+export async function trackRender<T>(render: () => Promise<T>): Promise<T> {
+  refuseWhenStopped()
+  const running = render()
+  renders.add(running)
+  try {
+    return await running
+  } finally {
+    renders.delete(running)
+  }
+}
+
+/** A server that stops never waits longer than this for a render. */
+const STOPS_WITHIN_MS = 10_000
+
+/** Ends every render for good: a server that stops leaves no Chrome and no browser folder behind. */
 export async function stopRenderBrowsers(): Promise<void> {
+  stopped = true
   await Promise.allSettled([...openBrowsers].map((stop) => stop()))
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, STOPS_WITHIN_MS)
+  })
+  await Promise.race([Promise.allSettled(renders), late])
+  clearTimeout(timer)
 }
 
 function chromeArgs(executable: string, profile: string, options: string[]): string[] {
@@ -127,6 +158,7 @@ async function launchChrome(
 ) {
   let child: Bun.Subprocess
   try {
+    refuseWhenStopped()
     child = Bun.spawn(chromeArgs(executable, profile, options), {
       stdin: "ignore",
       stdout: "ignore",
@@ -136,36 +168,34 @@ async function launchChrome(
     onExit()
     throw cause
   }
-  const release = endWithThisProcess(child)
+  // A server that stops asks its browsers to close (stopRenderBrowsers): killed, one still writes for a while.
+  const release = endWithThisProcess(child, true)
+  /** Asks the browser to close by itself, once it can be asked. */
+  let askToClose: (() => void) | undefined
+  let stopping: Promise<void> | undefined
+  const stop = (): Promise<void> => {
+    stopping ??= stopOwnedSubprocess(child, askToClose)
+    return stopping
+  }
+  openBrowsers.add(stop)
   void child.exited.then(() => {
+    openBrowsers.delete(stop)
     release()
     onExit()
   })
   // A browser that does not come up is ended, never left behind.
   const ended = async (cause: unknown): Promise<never> => {
-    await stopOwnedSubprocess(child)
+    await stop()
     throw cause
   }
   const address = await readDevtoolsAddress(child).catch(ended)
   const socket = await openDevtoolsSocket(address).catch(ended)
   const { send, nextId } = createDevtoolsClient(socket)
-  let stopping: Promise<void> | undefined
-  const stop = (): Promise<void> => {
-    stopping ??= (async () => {
-      openBrowsers.delete(stop)
-      try {
-        await stopOwnedSubprocess(child, () => {
-          if (socket.readyState === Socket.OPEN)
-            socket.send(JSON.stringify({ id: nextId(), method: "Browser.close" }))
-        })
-      } finally {
-        socket.close()
-      }
-    })()
-    return stopping
+  askToClose = () => {
+    if (socket.readyState === Socket.OPEN)
+      socket.send(JSON.stringify({ id: nextId(), method: "Browser.close" }))
   }
-  openBrowsers.add(stop)
-  return { send, stop }
+  return { send, stop: () => stop().finally(() => socket.close()) }
 }
 
 /**

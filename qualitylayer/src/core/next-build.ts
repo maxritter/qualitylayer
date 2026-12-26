@@ -205,29 +205,34 @@ async function runBuildStartForTask(ctx: Ctx, task: Task): Reply {
     : started
 }
 
-/** `build start [--task <task>]`: this session takes the approved Plan's build. */
-export async function buildStartVerb(ctx: Ctx): Reply {
-  const repo = await resolveRepo(ctx)
-  if (!repo.ok) return repo
-  await registerProject(ctx, repo.data)
+/** The task whose build this checkout starts, or why no build starts here yet. */
+async function taskToBuild(ctx: Ctx, repo: RepoRef): Promise<Result<Task>> {
   // The checkout that builds holds the Plan: copy it from the one that planned it when it is missing.
-  if ((await resolveTask(ctx, repo.data)) === null) {
+  if ((await resolveTask(ctx, repo)) === null) {
     const session = sessionKey(ctx.env)
     const requested =
       ctx.env.get("QUALITYLAYER_TASK") ||
-      (session === null ? null : boundSlug(ctx, repo.data.id, session))
-    const adopted = await adoptPlan(ctx, repo.data, requested)
+      (session === null ? null : boundSlug(ctx, repo.id, session))
+    const adopted = await adoptPlan(ctx, repo, requested)
     if (!adopted.ok) return adopted
   }
   // A factory's own stage (Bugfix's Reproduce) comes before any build: say so, not "the Plan changed".
-  const current = await resolveTask(ctx, repo.data)
+  const current = await resolveTask(ctx, repo)
   const own = current === null ? null : await factoryStageCompass(ctx, current)
   if (own !== null)
     return refused(
       `No build yet. ${own.message}`,
       own.moves.map((move) => ({ what: move.does, move: move.command })),
     )
-  const picked = await approvedPlan(ctx, repo.data)
+  return approvedPlan(ctx, repo)
+}
+
+/** `build start [--task <task>]`: this session takes the approved Plan's build. */
+export async function buildStartVerb(ctx: Ctx): Reply {
+  const repo = await resolveRepo(ctx)
+  if (!repo.ok) return repo
+  await registerProject(ctx, repo.data)
+  const picked = await taskToBuild(ctx, repo.data)
   if (!picked.ok) return picked
   const applied = await applyDecision(ctx, picked.data)
   if (!applied.ok) return finish(ctx, picked.data, "build start", applied)

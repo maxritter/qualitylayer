@@ -1,5 +1,4 @@
 import type { Ctx } from "../../ctx.ts"
-import { pendingRunApproval } from "../conversation/approvals.ts"
 import { folderDoc } from "../docs/names.ts"
 import { HELPER_FRESH_MS } from "../estimate.ts"
 import { readTaskFactoryRun } from "../factory-runtime/pin-store.ts"
@@ -9,13 +8,11 @@ import type { GateFile } from "../gate/gate.ts"
 import type { Activity } from "../helpers.ts"
 import { openNeeds, type readNeeds } from "../need/need.ts"
 import { taskHelperWait } from "../run/helper-wait.ts"
-import { listRuns, readRun } from "../run/registry.ts"
 import { pageDue } from "../stop/page-due.ts"
 import type { openQuestion } from "../task/question.ts"
 import type { Session, Task } from "../task/store.ts"
 import { readVerifyMode } from "../task/verify-mode.ts"
-
-type RunRecord = ReturnType<typeof listRuns>[number]
+import { permissionAsked } from "./permission-wait.ts"
 
 export type WaitingOn = {
   kind: "person" | "agent" | "helper" | "none" | "unknown"
@@ -49,24 +46,6 @@ const waiting = (
   since: number | null = null,
 ): WaitingOn => ({ kind, reason, since })
 
-function runTaskId(run: RunRecord): string | undefined {
-  if (run.task !== undefined) return run.task
-  return run.purpose.kind === "task" ? run.purpose.task : undefined
-}
-
-function isSameLivePermissionRun(
-  current: RunRecord | null,
-  run: RunRecord,
-  taskId: string,
-  runtimeDir: string,
-): current is RunRecord {
-  if (current?.terminalPrompt !== "permission") return false
-  if (current.status !== "running" && current.status !== "starting") return false
-  const sameRun =
-    current.generation === run.generation && current.nativeSession === run.nativeSession
-  return sameRun && runTaskId(current) === taskId && current.taskRuntimeDir === runtimeDir
-}
-
 async function gateOrQuestionWait(
   ctx: Ctx,
   task: Task,
@@ -92,18 +71,8 @@ async function gateOrQuestionWait(
 }
 
 async function permissionWait(ctx: Ctx, task: Task): Promise<WaitingOn | null> {
-  const taskId = `${task.repoId}~${task.slug}`
-  for (const run of listRuns(ctx.home)) {
-    if (runTaskId(run) !== taskId || run.taskRuntimeDir !== task.runtimeDir) continue
-    const request = await pendingRunApproval(ctx, run)
-    if (request) return waiting("person", "agent_permission", Date.parse(request.createdAt))
-    const current = readRun(ctx.home, run.id)
-    if (isSameLivePermissionRun(current, run, taskId, task.runtimeDir)) {
-      const since = Date.parse(current.waitSince ?? current.updatedAt)
-      return waiting("person", "agent_permission", Number.isFinite(since) ? since : null)
-    }
-  }
-  return null
+  const asked = await permissionAsked(ctx, task)
+  return asked && waiting("person", "agent_permission", asked.since)
 }
 
 async function activityWait(

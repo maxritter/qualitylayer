@@ -138,20 +138,27 @@ function offeredMoves(
   ]
 }
 
+/** Where the approved Plan's build was sent, while it has not started: null once it has. */
+async function chosenStartRoute(
+  ctx: Ctx,
+  task: Task,
+  state: MoveState,
+): Promise<ReturnType<typeof matchingStartRoute>> {
+  if (state.stage !== "implement" || state.started) return null
+  return matchingStartRoute(
+    await readStart(ctx, task),
+    await readGate(ctx, task),
+    sessionKey(ctx.env),
+  )
+}
+
 async function taskCompass(ctx: Ctx, task: Task, words: string): Promise<Result<Compass>> {
   const { state, open } = await moveStateOf(ctx, task)
   const findingQuestion =
     state.stage === "plan" && state.gate === "reviewed"
       ? await planReviewQuestionMove(ctx, task)
       : null
-  const chosen =
-    state.stage === "implement" && !state.started
-      ? matchingStartRoute(
-          await readStart(ctx, task),
-          await readGate(ctx, task),
-          sessionKey(ctx.env),
-        )
-      : null
+  const chosen = await chosenStartRoute(ctx, task, state)
   const briefed = briefStepOf(state)
   const briefSeen = briefed !== null && (await hasBriefBeenSeen(ctx, task, briefed))
   const waiting = waitingFor(state)

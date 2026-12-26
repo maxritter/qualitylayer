@@ -9,15 +9,12 @@ import { sliceCommits } from "../git/build-start.ts"
 import type { Task } from "../task/store.ts"
 import { normalizedLineEnds, trimEndCharacters } from "../text-boundaries.ts"
 
+export { fileRevision } from "../git/entry-revision.ts"
+
 export const digest = (value: string | Uint8Array) =>
   createHash("sha256").update(value).digest("hex")
 
 export const evidenceFolder = (task: Pick<Task, "dir">) => join(task.dir, EVIDENCE_DIR)
-
-export async function fileRevision(ctx: Ctx, path: string): Promise<string> {
-  if (!(await ctx.fs.exists(path))) return "missing"
-  return digest(ctx.fs.readBytes ? await ctx.fs.readBytes(path) : await ctx.fs.readFile(path))
-}
 
 /**
  * A judge's captured proof, digested into the receipt's `proof` map so the

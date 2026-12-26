@@ -5,6 +5,7 @@ import { createHash } from "node:crypto"
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import type { CandidateProofDigest } from "../../factory-contracts.ts"
+import { fileRevision, submodulesIn } from "../git/entry-revision.ts"
 import { verifyPaths } from "../git/verify-range.ts"
 
 const TOOL_CONFIG_FILES = [
@@ -37,6 +38,22 @@ async function headOf(ctx: Ctx, cwd: string): Promise<string> {
 
 // The person's own diff program and text filters neither shape what is hashed nor stop it.
 const DIFF = ["--binary", "--no-color", "--no-ext-diff", "--no-textconv", "--", ...verifyPaths]
+
+/** What the checkout of each changed submodule holds: the diff says only that it changed. */
+async function submodulesOf(ctx: Ctx, cwd: string, diff: string): Promise<string> {
+  if (!/^\+Subproject commit /m.test(diff)) return ""
+  const args = ["diff", "--raw", "-z", "--no-renames", "--", ...verifyPaths]
+  const held: [string, string][] = []
+  for (const path of submodulesIn(await gitText(ctx, cwd, args)))
+    held.push([path, await fileRevision(ctx, join(cwd, path))])
+  return JSON.stringify(held)
+}
+
+/** An untracked entry with whether it may run; one that is gone or cannot be read says so. */
+async function untrackedRevision(ctx: Ctx, path: string): Promise<string> {
+  const runs = ((await ctx.fs.lstat?.(path))?.mode ?? 0) & 0o100 ? "runs" : ""
+  return sha256(`${runs}\0${await fileRevision(ctx, path)}`)
+}
 
 /** The code as it stands: its digest, and each untracked file's own by path. */
 export type CandidateState = {
@@ -74,9 +91,9 @@ export async function candidateState(ctx: Ctx, repoRoot: string): Promise<Candid
 
   const baseSha = headSha
   const indexDigest = sha256(indexDiff)
-  const workingTreeDigest = sha256(workingDiff)
+  const workingTreeDigest = sha256(workingDiff + (await submodulesOf(ctx, repoRoot, workingDiff)))
 
-  // Hash untracked file names + contents deterministically (skipping missing/non-regular entries).
+  // Hash untracked file names + contents deterministically.
   const untrackedNames = untrackedList
     .split("\0")
     .filter(Boolean)
@@ -84,12 +101,9 @@ export async function candidateState(ctx: Ctx, repoRoot: string): Promise<Candid
   const untrackedHasher = createHash("sha256")
   const untracked = new Map<string, string>()
   for (const rel of untrackedNames) {
-    const path = join(repoRoot, rel)
-    const content = await (async () => (await ctx.fs.readBytes?.(path)) ?? ctx.fs.readFile(path))()
-      // Missing by now, or no regular file.
-      .catch(() => "<unreadable>")
-    untracked.set(rel, createHash("sha256").update(content).digest("hex"))
-    untrackedHasher.update(`file:${rel}\0`).update(content).update("\0")
+    const held = await untrackedRevision(ctx, join(repoRoot, rel)).catch(() => "<unreadable>")
+    untracked.set(rel, held)
+    untrackedHasher.update(`file:${rel}\0${held}\0`)
   }
   const untrackedDigest = untrackedHasher.digest("hex")
 

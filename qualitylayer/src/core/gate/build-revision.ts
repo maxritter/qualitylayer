@@ -2,6 +2,7 @@ import { createHash } from "node:crypto"
 import { join } from "node:path"
 import { type Ctx, memoryFailure } from "../../ctx.ts"
 import { buildBase } from "../git/base.ts"
+import { submodulesIn } from "../git/entry-revision.ts"
 import { untrackedFiles } from "../git/repo.ts"
 import { revisionPaths } from "../git/revision-paths.ts"
 import { hasReviewCandidate, selectedReviewCandidate } from "../review-candidate.ts"
@@ -29,7 +30,11 @@ const revisions = new WeakMap<Ctx["git"], Map<string, { seen: string; revision: 
  * tree diff, and untracked files (excluding docs/plans/**). Works identically in Implement,
  * Verify, and Review with zero auto-commit or commit-registration policing.
  */
-async function revisionInputs(ctx: Ctx, task: Task, scope: RevisionScope): Promise<string | null> {
+async function revisionInputs(
+  ctx: Ctx,
+  task: Task,
+  scope: RevisionScope,
+): Promise<{ seen: string; submodules: [string, string][] } | null> {
   const { base, planned, external } = scope
   const head = await ctx.git.run(task.repoRoot, ["rev-parse", "HEAD"])
   const raw =
@@ -54,7 +59,8 @@ async function revisionInputs(ctx: Ctx, task: Task, scope: RevisionScope): Promi
   const contents: [string, string][] = []
   for (const path of [...new Set([...changed, ...added])])
     contents.push([path, await fileRevision(ctx, join(task.repoRoot, path))])
-  return digest(
+  const modules = new Set(submodulesIn(raw.stdout))
+  const seen = digest(
     JSON.stringify({
       base,
       head: head.stdout,
@@ -64,6 +70,7 @@ async function revisionInputs(ctx: Ctx, task: Task, scope: RevisionScope): Promi
       ...(external.length === 0 ? {} : { external }),
     }),
   )
+  return { seen, submodules: contents.filter(([path]) => modules.has(path)) }
 }
 
 function revisionReadError(task: Task, committed: number, working: number): Error {
@@ -80,9 +87,15 @@ function revisionReadError(task: Task, committed: number, working: number): Erro
 
 /**
  * The revision itself: git diff <base>...HEAD plus staged/unstaged working tree edits plus
- * untracked files (excluding docs/plans/**). Never requires commits or commit registration.
+ * untracked files (excluding docs/plans/**). Never requires commits or commit registration. Of a
+ * changed submodule the diff says only that it is, so what its checkout holds is given.
  */
-async function readRevision(ctx: Ctx, task: Task, scope: RevisionScope): Promise<string> {
+async function readRevision(
+  ctx: Ctx,
+  task: Task,
+  scope: RevisionScope,
+  submodules: [string, string][],
+): Promise<string> {
   const { base, planned, external } = scope
   const revision = revisionDigest(base)
   const append = async (target: string, paths: string[]) => {
@@ -106,7 +119,7 @@ async function readRevision(ctx: Ctx, task: Task, scope: RevisionScope): Promise
   if (working !== 0) throw revisionReadError(task, 0, working)
   const fresh = await untrackedFiles(ctx, task.repoRoot)
   if (fresh === null) throw revisionReadError(task, 0, 0)
-  const files: [string, string][] = []
+  const files = [...submodules]
   for (const path of fresh.filter(
     (p) => !p.startsWith("docs/plans/") && (planned === null || within(planned, p)),
   )) {
@@ -191,7 +204,8 @@ export async function buildRevision(ctx: Ctx, task: Task): Promise<string> {
   // The Cockpit asks on every refresh, and the diff below runs each file through its diff driver
   // (git-crypt's textconv): the revision is kept by what it was read from, and read again only
   // when any of that changed.
-  const seen = await revisionInputs(ctx, task, scope)
+  const inputs = await revisionInputs(ctx, task, scope)
+  const seen = inputs?.seen ?? null
   const kept = revisions.get(ctx.git) ?? new Map<string, { seen: string; revision: string }>()
   revisions.set(ctx.git, kept)
   const saves = typeof task.runtimeDir === "string" && task.runtimeDir !== ""
@@ -201,7 +215,7 @@ export async function buildRevision(ctx: Ctx, task: Task): Promise<string> {
     kept.set(task.dir, known)
     return known.revision
   }
-  const revision = await readRevision(ctx, task, scope)
+  const revision = await readRevision(ctx, task, scope, inputs?.submodules ?? [])
   if (seen !== null) {
     kept.set(task.dir, { seen, revision })
     if (saves && (await ctx.fs.exists(task.runtimeDir)))

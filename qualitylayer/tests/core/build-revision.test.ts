@@ -5,12 +5,13 @@
 
 import { afterEach, beforeEach, expect, test } from "bun:test"
 import { createHash } from "node:crypto"
-import { stat, utimes } from "node:fs/promises"
+import { mkdir, rm, stat, symlink, utimes } from "node:fs/promises"
 import { join } from "node:path"
 import { buildRevision } from "../../src/core/gate/revision.ts"
 import type { Task } from "../../src/core/task/store.ts"
 import { type Ctx, realCtx } from "../../src/ctx.ts"
 import { cachingGit } from "../../src/server/git-cache.ts"
+import { addSubmodule } from "../helpers/submodule.ts"
 import { type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 
 let repo: TmpRepo
@@ -192,4 +193,37 @@ test("a failed stream never saves a partial revision", async () => {
   await expect(buildRevision(ctx, task)).rejects.toThrow("No build revision was recorded")
   ctx.git.run = run
   expect(await buildRevision(ctx, task)).toBe(await fresh())
+})
+
+test("a new link to a folder is read by where it points", async () => {
+  const link = join(repo.repo, "tools")
+  for (const folder of ["one", "two"]) await mkdir(join(repo.root, folder))
+  await symlink(join(repo.root, "one"), link)
+  const first = await fresh()
+  expect(await fresh()).toBe(first)
+  await rm(link)
+  await symlink(join(repo.root, "two"), link)
+  expect(await fresh()).not.toBe(first)
+})
+
+test("a submodule counts by its commit and by what is changed in its checkout", async () => {
+  const inside = await addSubmodule(repo)
+  const { ctx } = recording()
+  const seen = [await buildRevision(ctx, task)]
+  for (const text of ["one\n", "two\n"]) {
+    await Bun.write(join(inside, "lib.txt"), text)
+    seen.push(await buildRevision(ctx, task))
+  }
+  await repo.git(["-C", inside, "commit", "--quiet", "-am", "two"])
+  seen.push(await buildRevision(ctx, task))
+  expect(new Set(seen).size).toBe(4)
+  expect(await fresh()).toBe(seen[3] as string)
+})
+
+test("a repository of its own that git does not track here counts by its name alone", async () => {
+  await repo.git(["init", "--quiet", "clone"])
+  await Bun.write(join(repo.repo, "clone", "a.txt"), "a\n")
+  const first = await fresh()
+  await Bun.write(join(repo.repo, "clone", "a.txt"), "b\n")
+  expect(await fresh()).toBe(first)
 })

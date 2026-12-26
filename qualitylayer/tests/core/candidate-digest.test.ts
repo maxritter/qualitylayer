@@ -2,10 +2,11 @@
 // cannot read has none.
 
 import { afterEach, beforeEach, expect, test } from "bun:test"
-import { rm } from "node:fs/promises"
+import { chmod, rm, symlink } from "node:fs/promises"
 import { join } from "node:path"
 import { computeCandidateProofDigest } from "../../src/core/factory-runtime/candidate-digest.ts"
 import { type Ctx, realCtx } from "../../src/ctx.ts"
+import { addSubmodule } from "../helpers/submodule.ts"
 import { type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 
 let repo: TmpRepo
@@ -55,4 +56,36 @@ test("a repository without a commit has one", async () => {
   const first = await digest()
   await write("app.txt", "other\n")
   expect(await digest()).not.toBe(first)
+})
+
+test("an untracked script that may no longer run is another state", async () => {
+  await write("check.sh", "exit 0\n")
+  await chmod(join(repo.repo, "check.sh"), 0o755)
+  const first = await digest()
+  await chmod(join(repo.repo, "check.sh"), 0o644)
+  expect(await digest()).not.toBe(first)
+})
+
+test("an untracked link to another folder is another state", async () => {
+  const link = join(repo.repo, "tools")
+  await symlink("good", link)
+  const first = await digest()
+  await rm(link)
+  await symlink("broken", link)
+  expect(await digest()).not.toBe(first)
+})
+
+test("each edit inside a submodule is another state", async () => {
+  const inside = await addSubmodule(repo)
+  const seen = [await digest()]
+  for (const text of ["one\n", "two\n"]) {
+    await Bun.write(join(inside, "lib.txt"), text)
+    seen.push(await digest())
+  }
+  await Bun.write(join(inside, "new.txt"), "new\n")
+  seen.push(await digest())
+  await Bun.write(join(inside, "new.txt"), "newer\n")
+  seen.push(await digest())
+  expect(new Set(seen).size).toBe(5)
+  expect(await digest()).toBe(seen[4] as string)
 })

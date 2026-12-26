@@ -110,6 +110,17 @@ describe("qualitylayer factory CLI", () => {
     }
     expect((await factoryCmd(ctx, ["validate", "portable-std"])).ok).toBe(true)
 
+    // copy: the App shows the name that was typed, as the commands do
+    expect((await factoryCmd(ctx, ["copy", "ql/standard", "--as", "my-release-steps"])).ok).toBe(
+      true,
+    )
+    const relisted = await factoryCmd(ctx, ["list"])
+    const names = relisted.ok
+      ? (relisted.data as { factories: Array<{ id: string; name: string }> }).factories
+      : []
+    expect(names.find((f) => f.id === "my-release-steps")?.name).toBe("my-release-steps")
+    expect(names.find((f) => f.id === "portable-std")?.name).toBe("portable-std")
+
     // check-ignore & --apply
     const ignoredBefore = await factoryCmd(ctx, ["check-ignore", "team-flow"])
     expect(ignoredBefore.ok).toBe(true)

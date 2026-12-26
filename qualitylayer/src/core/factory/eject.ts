@@ -31,7 +31,7 @@ async function buildCopy(
   root: string,
   ref: FactoryRef,
   dir: string,
-  naming: { targetName: string; suffix: string },
+  target: string,
 ): Promise<CopiedFile[]> {
   const source = await loadFactoryForCheckout(ctx, root, ref)
   if (!source.spec.valid) throw new Error("Repair the source factory before copying it.")
@@ -41,8 +41,8 @@ async function buildCopy(
       : null
   const files = buildEjectedFactoryFiles({
     sourceFiles: source.rawFiles,
-    targetName: naming.targetName,
-    displayName: source.spec.name + naming.suffix,
+    targetName: target,
+    displayName: target,
   })
   return files.map(({ relPath, content }) => {
     const rel = `${dir}/${relPath}`
@@ -86,22 +86,18 @@ export type FactoryCopyRequest = {
   /** The checkout the copy is written to. */
   root: string
   ref: FactoryRef
-  /** The copy's own factory id. */
+  /** The copy's own factory id, and the name the App shows. */
   target: string
-  mode: "copy" | "eject"
   overwrite: boolean
 }
 
 export async function copyFactory(ctx: Ctx, request: FactoryCopyRequest) {
-  const { root, ref, target, mode, overwrite } = request
+  const { root, ref, target, overwrite } = request
   const dir = `${FACTORIES_REPO_DIR}/${target}`
   const path = resolveContainedPath(root, dir, { allowMissingLeaf: true })
   const collision = { collision: true as const, target: dir, factoryId: target }
   if (!overwrite && (await ctx.fs.exists(path))) return collision
-  const output = await buildCopy(ctx, root, ref, dir, {
-    targetName: target,
-    suffix: mode === "copy" ? " (Copy)" : " (Ejected)",
-  })
+  const output = await buildCopy(ctx, root, ref, dir, target)
   await assertValidCopy(ctx, root, ref, { id: target, relDir: dir }, output)
   return ctx.fs.withLock(join(ctx.home, "factory-copy.lock"), async () => {
     if (!overwrite && (await ctx.fs.exists(path))) return collision

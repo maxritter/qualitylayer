@@ -143,7 +143,6 @@ export async function handleCopy(
     root: scope.root,
     ref: sourceRef,
     target: targetName,
-    mode,
     overwrite: on("overwrite"),
   })
   if (copy.collision)

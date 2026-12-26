@@ -218,7 +218,6 @@ async function handleCopyOrEject(deps: FactoryRouteDeps, request: Request): Prom
   const checkoutId = typeof raw.checkoutId === "string" ? raw.checkoutId : ""
   const factoryId = typeof raw.factoryId === "string" ? raw.factoryId : STANDARD_FACTORY_ID
   const targetName = typeof raw.targetName === "string" ? raw.targetName : ""
-  const mode = raw.mode === "eject" ? "eject" : "copy"
   const checkout = await resolveCheckout(deps.ctx, projectId, checkoutId)
   if (!checkout) return errJson(404, "not_found", "Project or checkout not found.")
 
@@ -237,7 +236,6 @@ async function handleCopyOrEject(deps: FactoryRouteDeps, request: Request): Prom
     root: checkout.root,
     ref: { projectId, checkoutId: checkout.checkoutId, factoryId },
     target: validName,
-    mode,
     overwrite: raw.overwrite === true,
   })
   if (result.collision)

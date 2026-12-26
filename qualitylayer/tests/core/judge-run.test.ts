@@ -104,6 +104,12 @@ describe("verdict run", () => {
         if (!ran.ok) throw Error(ran.error.message)
         expect(ran.data.exit).toBe(0)
         expect(ran.data.tail).toContain("tests passed")
+        // It was done within its time, also when the wait for its last output runs past that.
+        await writeFile(join(f.repo.repo, "leaves.sh"), "sleep 60 &\nsleep 0.3\necho done\n")
+        const close = await judgeRun(f.ctx, f.task, {
+          ...{ assignment: f.assignment, argv: ["sh", "leaves.sh"], seconds: 1 },
+        })
+        expect(close).toMatchObject({ ok: true, data: { exit: 0, timedOut: false } })
       } finally {
         f.repo.cleanup()
       }

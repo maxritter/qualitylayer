@@ -2,113 +2,11 @@
 // Any invalid op or post-batch validation issue rejects the whole batch cleanly.
 
 import { err, ok, type Result } from "../../ctx.ts"
-import { DESIGN_OPS } from "./op-guide.ts"
-import {
-  childNodesOf,
-  type DesignModel,
-  type DesignOp,
-  isSafeId,
-  type ScreenNode,
-  validateDesignModel,
-} from "./schema.ts"
+import { applyOneOp } from "./op-appliers.ts"
+import { childNodesOf, type DesignModel, type DesignOp, type ScreenNode } from "./schema.ts"
+import { validateDesignModel } from "./validate-model.ts"
 
 const bad = (message: string): Result<never> => err({ code: "bad_args", message })
-
-/** The record's own entry: ids such as `constructor` or `__proto__` never reach inherited members. */
-function own<T>(record: Record<string, T>, id: unknown): T | undefined {
-  return typeof id === "string" && Object.hasOwn(record, id) ? record[id] : undefined
-}
-
-/** A safe id that is also usable as a record key (`__proto__` would replace the prototype). */
-const isKeyId = (id: unknown): id is string => isSafeId(id) && !(id in Object.prototype)
-
-function applyOneOp(model: DesignModel, op: DesignOp): Result<void> {
-  switch (op.op) {
-    case "addScreen":
-      if (!isKeyId(op.screen?.id)) return bad(`invalid screen id "${String(op.screen?.id)}"`)
-      model.screens[op.screen.id] = structuredClone(op.screen)
-      return ok(undefined)
-    case "updateScreen": {
-      const cur = own(model.screens, op.id)
-      if (!cur) return bad(`screen "${op.id}" does not exist`)
-      model.screens[op.id] = { ...cur, ...structuredClone(op.patch), id: cur.id }
-      return ok(undefined)
-    }
-    case "deleteScreen":
-      if (!own(model.screens, op.id)) return bad(`screen "${op.id}" does not exist`)
-      delete model.screens[op.id]
-      return ok(undefined)
-    case "setMaster": {
-      const cur = own(model.screens, op.screenId)
-      if (!cur) return bad(`screen "${op.screenId}" does not exist`)
-      if (op.masterId === null) delete cur.masterId
-      else cur.masterId = op.masterId
-      return ok(undefined)
-    }
-    case "addFlow":
-      if (!isKeyId(op.flow?.id)) return bad(`invalid flow id "${String(op.flow?.id)}"`)
-      model.flows[op.flow.id] = structuredClone(op.flow)
-      return ok(undefined)
-    case "updateFlow": {
-      const cur = own(model.flows, op.id)
-      if (!cur) return bad(`flow "${op.id}" does not exist`)
-      model.flows[op.id] = { ...cur, ...structuredClone(op.patch), id: cur.id }
-      return ok(undefined)
-    }
-    case "deleteFlow":
-      if (!own(model.flows, op.id)) return bad(`flow "${op.id}" does not exist`)
-      delete model.flows[op.id]
-      return ok(undefined)
-    case "addComponent":
-      if (!isKeyId(op.component?.id))
-        return bad(`invalid component id "${String(op.component?.id)}"`)
-      model.components[op.component.id] = structuredClone(op.component)
-      return ok(undefined)
-    case "updateComponent": {
-      const cur = own(model.components, op.id)
-      if (!cur) return bad(`component "${op.id}" does not exist`)
-      model.components[op.id] = { ...cur, ...structuredClone(op.patch), id: cur.id }
-      return ok(undefined)
-    }
-    case "deleteComponent":
-      if (!isSafeId(op.id) || !own(model.components, op.id))
-        return bad(`component "${op.id}" does not exist`)
-      delete model.components[op.id]
-      return ok(undefined)
-    case "addVariant": {
-      const cur = own(model.screens, op.screenId)
-      if (!cur) return bad(`screen "${op.screenId}" does not exist`)
-      if (!isSafeId(op.variant?.id)) return bad(`invalid variant id "${String(op.variant?.id)}"`)
-      const list = [
-        ...(cur.variants ?? []).filter((v) => v.id !== op.variant.id),
-        structuredClone(op.variant),
-      ]
-      cur.variants = list
-      return ok(undefined)
-    }
-    case "setHotspot": {
-      const cur = own(model.screens, op.screenId)
-      if (!cur) return bad(`screen "${op.screenId}" does not exist`)
-      if (!isSafeId(op.hotspot?.id)) return bad(`invalid hotspot id "${String(op.hotspot?.id)}"`)
-      const list = [
-        ...(cur.hotspots ?? []).filter((h) => h.id !== op.hotspot.id),
-        structuredClone(op.hotspot),
-      ]
-      cur.hotspots = list
-      return ok(undefined)
-    }
-    case "setTokens":
-      model.tokens =
-        op.replace === true
-          ? structuredClone(op.tokens)
-          : { ...model.tokens, ...structuredClone(op.tokens) }
-      return ok(undefined)
-    default:
-      return bad(
-        `unknown design op "${String((op as { op?: unknown }).op)}"; use ${DESIGN_OPS.join(", ")} (qualitylayer design apply --help shows their fields)`,
-      )
-  }
-}
 
 function referencesDeleted(node: ScreenNode, deleted: Set<string>): string | undefined {
   if (node.componentId && deleted.has(node.componentId)) return node.componentId

@@ -1,124 +1,13 @@
-import { useId, useState } from "react"
+import { useState } from "react"
 import {
   type ComponentPartProps,
   DesignButton,
   DesignIcon,
   isDisabled,
-  linked,
   numberOf,
   print,
   sequence,
 } from "./project-component-parts.tsx"
-
-export function ProjectOverlay(input: ComponentPartProps) {
-  const { part, play, children, slots, press, exporting } = input
-  const { props, component } = part
-  const type = component?.shadcn
-  const tooltip = type === "Tooltip"
-  const hover = type === "HoverCard"
-  const transient = tooltip || hover || type === "Popover"
-  const toast = type === "Toast"
-  const legacy = component?.id.startsWith("cmp_") && component.id === component.id.toLowerCase()
-  const dim = props.dim !== false
-  const titleId = useId()
-  const [open, setOpen] = useState(!transient || props.open === true || part.state === "open")
-  const [gone, setGone] = useState(false)
-  const title = print(props.title)
-  const description = print(props.description)
-  const dimChip = !transient && !toast && legacy && !exporting
-  const actions = Boolean(props.primary || props.secondary || props.action)
-  if (gone) return null
-  return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: The wrapper handles Escape from its controls and hover on both trigger and card.
-    <div
-      className={`ql-pc-overlay ${transient || toast ? "" : dim ? "ql-des-sheet-dim" : "ql-des-sheet-plain"}`}
-      data-overlay={type}
-      data-side={print(props.side, "right")}
-      data-sheet-dim={String(dim)}
-      onKeyDown={(event) => {
-        if (event.key === "Escape" && play) {
-          if (transient) setOpen(false)
-          else setGone(true)
-        }
-      }}
-      onMouseEnter={hover || tooltip ? () => setOpen(true) : undefined}
-      onMouseLeave={hover || tooltip ? () => setOpen(false) : undefined}
-    >
-      {transient && (
-        <button
-          className="q-btn"
-          type="button"
-          aria-expanded={open}
-          aria-describedby={tooltip && open ? titleId : undefined}
-          onFocus={hover || tooltip ? () => setOpen(true) : undefined}
-          onBlur={tooltip ? () => setOpen(false) : undefined}
-          onClick={() => setOpen(hover || tooltip ? true : !open)}
-        >
-          {print(props.trigger, "Open")}
-        </button>
-      )}
-      {open && (
-        <div
-          className={tooltip ? "ql-pc-tooltip" : "ql-des-sheet-box"}
-          role={
-            tooltip
-              ? "tooltip"
-              : toast
-                ? "status"
-                : hover
-                  ? "group"
-                  : type === "AlertDialog"
-                    ? "alertdialog"
-                    : "dialog"
-          }
-          {...(!tooltip && title ? { "aria-labelledby": titleId } : {})}
-          id={tooltip ? titleId : undefined}
-        >
-          {tooltip ? (
-            print(props.text)
-          ) : (
-            <>
-              {title && <strong id={titleId}>{title}</strong>}
-              {description && <span className="ql-pc-muted">{description}</span>}
-              {dimChip && (
-                <span className={`ql-des-chip ${dim ? "pass" : "warn"}`}>
-                  {dim ? "Dim overlay on" : "Dim overlay off (Rule 2)"}
-                </span>
-              )}
-              {slots.content}
-              {children}
-              {actions && (
-                <div className="ql-pc-row">
-                  {Boolean(props.secondary) && (
-                    <DesignButton
-                      label={print(props.secondary)}
-                      onClick={() => {
-                        if (play) setGone(true)
-                        press("secondary", print(props.secondary))
-                      }}
-                      link={linked(input, "secondary")}
-                    />
-                  )}
-                  {Boolean(props.primary ?? props.action) && (
-                    <DesignButton
-                      label={print(props.primary ?? props.action)}
-                      variant={props.destructive === true ? "destructive" : "default"}
-                      onClick={() => {
-                        if (play) setGone(true)
-                        press("primary", print(props.primary ?? props.action))
-                      }}
-                      link={linked(input, "primary")}
-                    />
-                  )}
-                </div>
-              )}
-            </>
-          )}
-        </div>
-      )}
-    </div>
-  )
-}
 
 export function ProjectCalendar({ part, play }: ComponentPartProps) {
   const { props, component, state } = part

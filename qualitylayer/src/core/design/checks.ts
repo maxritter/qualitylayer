@@ -1,19 +1,11 @@
 // Deterministic Design Rule, Principle, dead-end, and missing-state checks on a DesignModel.
 
+import { screenFindings } from "./check-screen.ts"
+import type { DesignFinding } from "./findings.ts"
 import { inspectDefinition } from "./project-components.ts"
-import { childNodesOf, type DesignModel, type ScreenNode } from "./schema.ts"
+import type { DesignModel } from "./schema.ts"
 
-export type DesignFindingSeverity = "problem" | "warning" | "idea"
-
-export type DesignFinding = {
-  id: string
-  rule: string
-  severity: DesignFindingSeverity
-  screenId?: string
-  nodeId?: string
-  message: string
-  suggestedFix?: string
-}
+export type { DesignFinding } from "./findings.ts"
 
 export type DesignCheckReport = {
   ok: boolean
@@ -23,120 +15,27 @@ export type DesignCheckReport = {
   passedRules: number
 }
 
-function walkNodes(node: ScreenNode, visit: (n: ScreenNode) => void): void {
-  visit(node)
-  for (const child of childNodesOf(node)) walkNodes(child, visit)
-}
-
-function hasOutgoingLink(node: ScreenNode): boolean {
-  let found = false
-  walkNodes(node, (n) => {
-    if (n.goesTo !== undefined || (n.partLinks && Object.keys(n.partLinks).length > 0)) found = true
-  })
-  return found
+/** Answers once per component: a model uses the same few on every screen. */
+function supportLookup(model: DesignModel): (componentId: string) => boolean {
+  const known = new Map<string, boolean>()
+  return (id) => {
+    const supported = known.get(id) ?? inspectDefinition(model, id).status === "supported"
+    known.set(id, supported)
+    return supported
+  }
 }
 
 /** Run deterministic checks across all screens and flows in a DesignModel. */
 export function checkDesignModel(model: DesignModel): DesignCheckReport {
-  const findings: DesignFinding[] = []
-  let seq = 0
-  const add = (f: Omit<DesignFinding, "id">) => {
-    seq += 1
-    findings.push({ id: `df_${seq}`, ...f })
-  }
-
   const screens = Object.values(model.screens).filter((s) => s.master !== true)
   const flows = Object.values(model.flows)
   const flowScreenIds = new Set(flows.flatMap((fl) => fl.steps.map((st) => st.screenId)))
-
-  const supported = new Map<string, boolean>()
-  for (const screen of screens) {
-    const checkComponent = (node: ScreenNode) => {
-      const id = node.componentId
-      if (!id) return
-      if (!supported.has(id)) supported.set(id, inspectDefinition(model, id).status === "supported")
-      if (!supported.get(id))
-        add({
-          rule: "Components · Missing or unsupported definition",
-          severity: "problem",
-          screenId: screen.id,
-          nodeId: node.id,
-          message: `Check component "${id}" and its dependencies on "${screen.name}".`,
-        })
-    }
-    const masterLinks = screen.masterId ? model.screens[screen.masterId]?.root : undefined
-    if (masterLinks) walkNodes(masterLinks, checkComponent)
-    // Each variant is its own state of the screen, so it counts its primary buttons on its own.
-    const checkTree = (root: ScreenNode, variantName?: string) => {
-      let primaryButtons = 0
-      walkNodes(root, (node) => {
-        checkComponent(node)
-        const comp = node.componentId ? model.components[node.componentId] : undefined
-        const kind = comp?.shadcn ?? ""
-        const props = node.props ?? {}
-
-        // Rule 2: Open Dialog, AlertDialog, or Sheet must shade the page (dim !== false)
-        if (kind === "Dialog" || kind === "AlertDialog" || kind === "Sheet") {
-          if (props.dim === false) {
-            add({
-              rule: "Rule 2 · Open dialogs shade the page",
-              severity: "warning",
-              screenId: screen.id,
-              nodeId: node.id,
-              message: `${kind} "${String(props.title ?? node.id)}" on "${screen.name}" has dim: false; Rule 2 requires dim: true.`,
-              suggestedFix: `Set props.dim = true on ${node.id}`,
-            })
-          }
-        }
-
-        // Rule 3: Cancelling is never the primary button; Principle: at most one primary button per screen
-        if (kind === "Button") {
-          const variant = String(props.variant ?? "default")
-          const label = String(props.label ?? "")
-          if (variant === "default") {
-            primaryButtons += 1
-            if (/\bcancel\b/i.test(label)) {
-              add({
-                rule: "Rule 3 · Cancelling is never primary",
-                severity: "problem",
-                screenId: screen.id,
-                nodeId: node.id,
-                message: `Cancel button "${label}" on "${screen.name}" uses default primary variant; use outline or destructive.`,
-                suggestedFix: `Set props.variant = "outline" on ${node.id}`,
-              })
-            }
-          }
-        }
-      })
-      if (primaryButtons > 1) {
-        const where = variantName ? `"${screen.name}" (${variantName})` : `"${screen.name}"`
-        add({
-          rule: "Principle · One primary action per screen",
-          severity: "warning",
-          screenId: screen.id,
-          message: `Screen ${where} has ${primaryButtons} primary buttons; keep at most one primary action per screen.`,
-        })
-      }
-    }
-
-    checkTree(screen.root)
-    for (const variant of screen.variants ?? []) {
-      if (variant.root) checkTree(variant.root, variant.name)
-    }
-
-    const hasLink =
-      hasOutgoingLink(screen.root) ||
-      (screen.hotspots?.some((h) => h.goesTo !== undefined) ?? false) ||
-      (masterLinks !== undefined && hasOutgoingLink(masterLinks))
-    if (flowScreenIds.has(screen.id) && !hasLink) {
-      add({
-        rule: "Navigation · Dead-end screen",
-        severity: "idea",
-        screenId: screen.id,
-        message: `Screen "${screen.name}" in a flow has no outgoing link or hotspot.`,
-      })
-    }
-  }
+  const isSupported = supportLookup(model)
+  const findings = screens
+    .flatMap((screen) =>
+      screenFindings(screen, { model, isSupported, isInFlow: flowScreenIds.has(screen.id) }),
+    )
+    .map((finding, index): DesignFinding => ({ id: `df_${index + 1}`, ...finding }))
 
   const totalRuleCategories = 5
   const failedRules = new Set(findings.map((f) => f.rule)).size

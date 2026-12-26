@@ -2,24 +2,24 @@
 // `components/*.json`, `flows/*.json`, `screens/*.json`) with SHA-256 revision & atomic op writes.
 
 import { createHash } from "node:crypto"
-import { lstat, mkdir, readdir, rm } from "node:fs/promises"
+import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
 import { err, ok, type Result } from "../../ctx.ts"
 import { ARTIFACT_NAME, LASTING_ARTIFACTS, LASTING_CONFIG } from "../artifact/format.ts"
 import { readProductSnapshot, withProductLock } from "../product/lock.ts"
-import { assertSafePath, safeMkdir, safeReadText, safeWriteText } from "../product/safe-fs.ts"
-import { coreCatalogMap } from "./catalog.ts"
+import { assertSafePath, safeMkdir } from "../product/safe-fs.ts"
+import { readJsonDir, readJsonFile, syncJsonDir, writeJsonFile } from "./json-files.ts"
 import { applyDesignOps } from "./ops.ts"
-import {
-  type DesignComponent,
-  type DesignFlow,
-  type DesignModel,
-  type DesignOp,
-  type DesignScreen,
-  type DesignTokens,
-  isSafeId,
-  validateDesignModel,
+import type {
+  DesignComponent,
+  DesignFlow,
+  DesignModel,
+  DesignOp,
+  DesignScreen,
+  DesignTokens,
 } from "./schema.ts"
+import { starterModel } from "./starter-model.ts"
+import { validateDesignModel } from "./validate-model.ts"
 
 const bad = (message: string): Result<never> => err({ code: "bad_args", message })
 const conflict = (message: string): Result<never> => err({ code: "held", message })
@@ -35,67 +35,29 @@ export function designArtifactDir(repoRoot: string, name: string): Result<string
   return ok(join(repoRoot, LASTING_ARTIFACTS, name))
 }
 
-async function readJsonDir<T extends { id: string }>(
-  boundaryRoot: string,
-  dir: string,
-): Promise<Result<Record<string, T>>> {
-  const checkedDir = await assertSafePath(boundaryRoot, dir)
-  if (!checkedDir.ok) return checkedDir
-  let names: string[]
-  try {
-    names = (await readdir(checkedDir.data))
-      .filter((n) => n.endsWith(".json"))
-      .sort((a, b) => a.localeCompare(b))
-  } catch {
-    return ok({})
-  }
-  const out: Record<string, T> = {}
-  for (const file of names) {
-    const stem = file.slice(0, -5)
-    if (!isSafeId(stem)) continue
-    const textRes = await safeReadText(boundaryRoot, join(checkedDir.data, file))
-    if (!textRes.ok) return textRes
-    if (textRes.data === null) continue
-    try {
-      const parsed = JSON.parse(textRes.data) as T
-      if (parsed && isSafeId(parsed.id)) out[parsed.id] = parsed
-    } catch {
-      // Skip malformed entry; validation reports missing references
-    }
-  }
-  return ok(out)
-}
-
-async function readJsonFile<T>(
-  boundaryRoot: string,
-  path: string,
-  fallback: T,
-): Promise<Result<T>> {
-  const textRes = await safeReadText(boundaryRoot, path)
-  if (!textRes.ok) return textRes
-  if (textRes.data === null) return ok(fallback)
-  try {
-    return ok(JSON.parse(textRes.data) as T)
-  } catch {
-    return ok(fallback)
-  }
-}
+const sortedEntries = <T>(record: Record<string, T>): [string, T][] =>
+  Object.entries(record).sort(([a], [b]) => a.localeCompare(b))
 
 export function designRevisionOf(model: DesignModel): string {
   const canonical = JSON.stringify({
     tokens: model.tokens,
     fixtures: model.fixtures,
-    components: Object.keys(model.components)
-      .sort((a, b) => a.localeCompare(b))
-      .map((k) => [k, model.components[k]]),
-    flows: Object.keys(model.flows)
-      .sort((a, b) => a.localeCompare(b))
-      .map((k) => [k, model.flows[k]]),
-    screens: Object.keys(model.screens)
-      .sort((a, b) => a.localeCompare(b))
-      .map((k) => [k, model.screens[k]]),
+    components: sortedEntries(model.components),
+    flows: sortedEntries(model.flows),
+    screens: sortedEntries(model.screens),
   })
   return createHash("sha256").update(canonical).digest("hex").slice(0, 16)
+}
+
+/** The data of every part, or the first failure in the order they are listed. */
+function allRead<T extends object>(parts: { [K in keyof T]: Result<T[K]> }): Result<T> {
+  const data = {} as T
+  for (const name of Object.keys(parts) as (keyof T)[]) {
+    const part = parts[name]
+    if (!part.ok) return part
+    data[name] = part.data
+  }
+  return ok(data)
 }
 
 /** Read a Design Artifact folder into a validated DesignModel + revision hash. */
@@ -111,57 +73,18 @@ export async function readDesignDir(
 async function readDesignFiles(dir: string, boundaryRoot: string): Promise<Result<LoadedDesign>> {
   const checkedRoot = await assertSafePath(boundaryRoot, dir)
   if (!checkedRoot.ok) return checkedRoot
-  const [tokensRes, fixturesRes, componentsRes, flowsRes, screensRes] = await Promise.all([
+  const [tokens, fixtures, components, flows, screens] = await Promise.all([
     readJsonFile<DesignTokens>(boundaryRoot, join(dir, "tokens.json"), { radius: 8, spacing: 4 }),
     readJsonFile<Record<string, unknown>>(boundaryRoot, join(dir, "fixtures.json"), {}),
     readJsonDir<DesignComponent>(boundaryRoot, join(dir, "components")),
     readJsonDir<DesignFlow>(boundaryRoot, join(dir, "flows")),
     readJsonDir<DesignScreen>(boundaryRoot, join(dir, "screens")),
   ])
-  if (!tokensRes.ok) return tokensRes
-  if (!fixturesRes.ok) return fixturesRes
-  if (!componentsRes.ok) return componentsRes
-  if (!flowsRes.ok) return flowsRes
-  if (!screensRes.ok) return screensRes
-  const model: DesignModel = {
-    tokens: tokensRes.data,
-    fixtures: fixturesRes.data,
-    components: componentsRes.data,
-    flows: flowsRes.data,
-    screens: screensRes.data,
-  }
-  return ok({ dir, revision: designRevisionOf(model), model })
+  const read = allRead<DesignModel>({ tokens, fixtures, components, flows, screens })
+  if (!read.ok) return read
+  return ok({ dir, revision: designRevisionOf(read.data), model: read.data })
 }
 
-async function syncJsonDir<T extends { id: string }>(
-  boundaryRoot: string,
-  dir: string,
-  map: Record<string, T>,
-): Promise<Result<void>> {
-  const made = await safeMkdir(boundaryRoot, dir)
-  if (!made.ok) return made
-  const wanted = new Set(Object.keys(map).map((id) => `${id}.json`))
-  const existing = await readdir(made.data).catch(() => [])
-  for (const name of existing) {
-    if (name.endsWith(".json") && !wanted.has(name)) {
-      const target = join(made.data, name)
-      const st = await lstat(target).catch(() => null)
-      if (st?.isSymbolicLink()) return bad(`refusing to remove symbolic link: ${name}`)
-      await rm(target, { force: true })
-    }
-  }
-  for (const [id, item] of Object.entries(map)) {
-    const written = await safeWriteText(
-      boundaryRoot,
-      join(made.data, `${id}.json`),
-      `${JSON.stringify(item, null, 2)}\n`,
-    )
-    if (!written.ok) return written
-  }
-  return ok(undefined)
-}
-
-/** Persist a validated DesignModel atomically to `dir` (validates before writing any file). */
 /** A named design that was drawn; `readDesignDir` alone answers a missing one with an empty model. */
 export async function readNamedDesign(repoRoot: string, name: string) {
   const dir = designArtifactDir(repoRoot, name)
@@ -172,6 +95,7 @@ export async function readNamedDesign(repoRoot: string, name: string) {
   return design
 }
 
+/** Persist a validated DesignModel atomically to `dir` (validates before writing any file). */
 export async function writeDesignDir(
   dir: string,
   model: DesignModel,
@@ -182,46 +106,31 @@ export async function writeDesignDir(
     const first = issues[0]
     return bad(`design validation failed: ${first?.path}: ${first?.message}`)
   }
-  const made = await safeMkdir(boundaryRoot, dir)
-  if (!made.ok) return made
-  const w1 = await safeWriteText(
-    boundaryRoot,
-    join(dir, "tokens.json"),
-    `${JSON.stringify(model.tokens, null, 2)}\n`,
-  )
-  if (!w1.ok) return w1
-  const w2 = await safeWriteText(
-    boundaryRoot,
-    join(dir, "fixtures.json"),
-    `${JSON.stringify(model.fixtures, null, 2)}\n`,
-  )
-  if (!w2.ok) return w2
-  const s1 = await syncJsonDir(boundaryRoot, join(dir, "components"), model.components)
-  if (!s1.ok) return s1
-  const s2 = await syncJsonDir(boundaryRoot, join(dir, "flows"), model.flows)
-  if (!s2.ok) return s2
-  const s3 = await syncJsonDir(boundaryRoot, join(dir, "screens"), model.screens)
-  if (!s3.ok) return s3
   const revision = designRevisionOf(model)
-  const w3 = await safeWriteText(
-    boundaryRoot,
-    join(dir, "design.json"),
-    `${JSON.stringify(
-      {
-        v: 1,
-        kind: "design",
-        revision,
-        counts: {
-          components: Object.keys(model.components).length,
-          flows: Object.keys(model.flows).length,
-          screens: Object.keys(model.screens).length,
-        },
-      },
-      null,
-      2,
-    )}\n`,
-  )
-  if (!w3.ok) return w3
+  const summary = {
+    v: 1,
+    kind: "design",
+    revision,
+    counts: {
+      components: Object.keys(model.components).length,
+      flows: Object.keys(model.flows).length,
+      screens: Object.keys(model.screens).length,
+    },
+  }
+  // One after the other: a refused part stops the rest, and `design.json` names what was written.
+  const steps: (() => Promise<Result<unknown>>)[] = [
+    () => safeMkdir(boundaryRoot, dir),
+    () => writeJsonFile(boundaryRoot, join(dir, "tokens.json"), model.tokens),
+    () => writeJsonFile(boundaryRoot, join(dir, "fixtures.json"), model.fixtures),
+    () => syncJsonDir(boundaryRoot, join(dir, "components"), model.components),
+    () => syncJsonDir(boundaryRoot, join(dir, "flows"), model.flows),
+    () => syncJsonDir(boundaryRoot, join(dir, "screens"), model.screens),
+    () => writeJsonFile(boundaryRoot, join(dir, "design.json"), summary),
+  ]
+  for (const step of steps) {
+    const written = await step()
+    if (!written.ok) return written
+  }
   return ok({ dir, revision, model })
 }
 
@@ -250,67 +159,14 @@ export async function initDesignArtifact(
     }
     const title = (options.title ?? name).trim()
     const purpose = (options.purpose ?? `Structured product design prototype for ${title}`).trim()
-    const cfgWrite = await safeWriteText(
-      repoRoot,
-      join(dir, LASTING_CONFIG),
-      `${JSON.stringify({ v: 1, kind: "design", title, purpose }, null, 2)}\n`,
-    )
+    const cfgWrite = await writeJsonFile(repoRoot, join(dir, LASTING_CONFIG), {
+      v: 1,
+      kind: "design",
+      title,
+      purpose,
+    })
     if (!cfgWrite.ok) return cfgWrite
-    const masterId = "scr_master"
-    const homeId = "scr_home"
-    const model: DesignModel = {
-      tokens: {
-        font: { xs: 12, sm: 14, base: 16, lg: 18, xl: 20, "2xl": 24 },
-        radius: 8,
-        spacing: 4,
-      },
-      fixtures: {},
-      components: coreCatalogMap(),
-      screens: {
-        [masterId]: {
-          id: masterId,
-          name: `${title} frame`,
-          master: true,
-          root: {
-            id: "ins_master_root",
-            kind: "stack",
-            gap: 16,
-            children: [
-              { id: "ins_header", componentId: "cmp_app_header", props: { title } },
-              { id: "ins_area", componentId: "cmp_area", props: { name: "content" } },
-            ],
-          },
-        },
-        [homeId]: {
-          id: homeId,
-          name: "Home",
-          masterId,
-          root: {
-            id: "ins_home_root",
-            kind: "stack",
-            gap: 16,
-            children: [
-              { id: "ins_h1", componentId: "cmp_text", props: { text: title, size: "xl" } },
-              {
-                id: "ins_cta",
-                componentId: "cmp_button",
-                props: { label: "Get started", variant: "default" },
-              },
-            ],
-          },
-        },
-      },
-      flows: {
-        flw_main: {
-          id: "flw_main",
-          name: "Main flow",
-          type: "master",
-          status: "draft",
-          steps: [{ id: "stp_1", screenId: homeId }],
-        },
-      },
-    }
-    return writeDesignDir(dir, model, repoRoot)
+    return writeDesignDir(dir, starterModel(title), repoRoot)
   })
 }
 

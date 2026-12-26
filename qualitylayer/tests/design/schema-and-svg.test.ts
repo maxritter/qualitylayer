@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
-import { type DesignModel, isSafeId, validateDesignModel } from "../../src/core/design/schema.ts"
+import { type DesignModel, isSafeId } from "../../src/core/design/schema.ts"
 import { validateWireframeSvg } from "../../src/core/design/svg-sanitize.ts"
+import { validateDesignModel } from "../../src/core/design/validate-model.ts"
 import {
   formatPrinciplesMarkdown,
   parseDesignRulesMarkdown,
@@ -90,6 +91,12 @@ describe("Design & Product schemas + SVG allowlist sanitizer", () => {
     expect(issues.some((i) => i.message.includes("cyclic masterId"))).toBe(true)
     expect(issues.some((i) => i.message.includes("dangling flow step screenId"))).toBe(true)
     expect(issues.some((i) => i.message.includes("missing_slot_target"))).toBe(true)
+  })
+
+  test("validateDesignModel reads a null list on a screen as an empty one", () => {
+    const screen = { id: "s1", name: "S1", root: { id: "n1" }, variants: null, hotspots: null }
+    const model = { tokens: {}, fixtures: {}, components: {}, flows: {}, screens: { s1: screen } }
+    expect(validateDesignModel(model as unknown as DesignModel)).toEqual([])
   })
 
   test("parseProductJson handles MakeKit v1 stays schema (no v, no personas[])", () => {

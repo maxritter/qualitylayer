@@ -2,6 +2,18 @@
 // Browser-safe (zero Node/Bun imports). Rejects active content, styles, external refs,
 // unquoted/malformed attributes, angle brackets in attribute values, and unknown tags.
 
+import { readAttributes } from "./svg-attributes.ts"
+import {
+  atEnd,
+  readName,
+  readUntil,
+  refuse,
+  type SvgCursor,
+  SvgRefusal,
+  skipSpaces,
+  take,
+} from "./svg-cursor.ts"
+
 const ALLOWED_TAGS = new Set([
   "svg",
   "g",
@@ -16,52 +28,20 @@ const ALLOWED_TAGS = new Set([
   "tspan",
 ])
 
-const ALLOWED_ATTRS = new Set([
-  "viewbox",
-  "xmlns",
-  "class",
-  "d",
-  "x",
-  "y",
-  "x1",
-  "y1",
-  "x2",
-  "y2",
-  "cx",
-  "cy",
-  "r",
-  "rx",
-  "ry",
-  "width",
-  "height",
-  "points",
-  "fill",
-  "stroke",
-  "stroke-width",
-  "stroke-dasharray",
-  "stroke-linecap",
-  "stroke-linejoin",
-  "opacity",
-  "font-size",
-  "font-weight",
-  "text-anchor",
-  "dominant-baseline",
-  "transform",
-  "aria-label",
-  "aria-hidden",
-  "role",
-])
-
-const CANONICAL_ATTR_NAME: Record<string, string> = {
-  viewbox: "viewBox",
-}
-
-const ALLOWED_COLORS = new Set(["currentcolor", "none", "transparent"])
-const NAME_CHAR_RE = /[a-zA-Z0-9_.:-]/
-const NAME_START_RE = /[a-zA-Z_:]/
-const SPACE_RE = /\s/
+const NOT_ALLOWED_MARKUP =
+  "SVG comments, DOCTYPE, CDATA, and processing instructions are not allowed"
+const SINGLE_ROOT = "SVG drawing must be a single root <svg>...</svg> element"
 
 export type SvgCheckResult = { ok: true; svg: string } | { ok: false; reason: string }
+
+/** What was read so far: the open tags, the canonical output, and what the root declared. */
+type SvgReading = {
+  st: SvgCursor
+  stack: string[]
+  out: string[]
+  hasViewBox: boolean
+  rootSeen: boolean
+}
 
 function escText(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
@@ -71,203 +51,81 @@ function escAttr(value: string): string {
   return escText(value).replaceAll('"', "&quot;").replaceAll("'", "&#39;")
 }
 
-function checkAttrValue(name: string, value: string): string | null {
-  if (value.includes("<") || value.includes(">")) {
-    return `angle bracket is not allowed in attribute "${name}"`
-  }
-  if (name === "xmlns") {
-    return value.trim() === "http://www.w3.org/2000/svg" ? null : "invalid xmlns on svg"
-  }
-  const lower = value.trim().toLowerCase()
-  if (
-    lower.includes("javascript:") ||
-    lower.includes("data:") ||
-    lower.includes("http://") ||
-    lower.includes("https://") ||
-    lower.includes("url(") ||
-    lower.includes("expression(")
-  ) {
-    return `disallowed URL or active expression in attribute "${name}"`
-  }
-  if ((name === "fill" || name === "stroke") && !ALLOWED_COLORS.has(lower)) {
-    return `attribute "${name}" must use currentColor, none, or transparent`
-  }
-  return null
+function readTextContent({ st, stack, out }: SvgReading): void {
+  const text = readUntil(st, "<")
+  if (text.includes(">")) refuse("unexpected '>' in SVG text content")
+  if (stack.length > 0) out.push(escText(text))
+  else if (text.trim() !== "") refuse(SINGLE_ROOT)
 }
 
-type ParseState = { src: string; i: number }
-
-function skipSpaces(st: ParseState): void {
-  while (st.i < st.src.length && SPACE_RE.test(st.src[st.i] ?? "")) st.i += 1
+function readClosingTag({ st, stack, out }: SvgReading): void {
+  skipSpaces(st)
+  const tag = readName(st)?.toLowerCase()
+  if (tag === undefined) refuse("malformed closing SVG tag")
+  skipSpaces(st)
+  if (!take(st, ">")) refuse(`malformed closing tag </${tag}>`)
+  if (!ALLOWED_TAGS.has(tag)) refuse(`disallowed SVG element <${tag}>`)
+  if (stack.pop() !== tag) refuse(`mismatched closing tag </${tag}>`)
+  out.push(`</${tag}>`)
 }
 
-function readName(st: ParseState): string | null {
-  const first = st.src[st.i] ?? ""
-  if (!NAME_START_RE.test(first)) return null
-  const start = st.i
+/** Only the first element is an `<svg>`, and only that one stands outside another element. */
+function checkPlace(reading: SvgReading, tag: string): void {
+  if (reading.stack.length > 0) {
+    if (tag === "svg") refuse("nested <svg> elements are not allowed")
+    return
+  }
+  if (tag !== "svg" || reading.rootSeen) refuse(SINGLE_ROOT)
+  reading.rootSeen = true
+}
+
+function readOpeningTag(reading: SvgReading): void {
+  const { st, stack, out } = reading
+  const tag = readName(st)?.toLowerCase()
+  if (tag === undefined) refuse("malformed opening SVG tag")
+  if (!ALLOWED_TAGS.has(tag)) refuse(`disallowed SVG element <${tag}>`)
+  checkPlace(reading, tag)
+  const { attrs, selfClosing } = readAttributes(st, tag)
+  if (tag === "svg") {
+    reading.hasViewBox = attrs.some(([name, value]) => name === "viewBox" && value.trim() !== "")
+  }
+  const serialized = attrs.map(([name, value]) => ` ${name}="${escAttr(value)}"`).join("")
+  if (!selfClosing) stack.push(tag)
+  out.push(`<${tag}${serialized}${selfClosing ? "/>" : ">"}`)
+}
+
+function readMarkup(reading: SvgReading): void {
+  const { st } = reading
   st.i += 1
-  while (st.i < st.src.length && NAME_CHAR_RE.test(st.src[st.i] ?? "")) st.i += 1
-  return st.src.slice(start, st.i)
+  if (st.src[st.i] === "!" || st.src[st.i] === "?") refuse(NOT_ALLOWED_MARKUP)
+  if (take(st, "/")) readClosingTag(reading)
+  else readOpeningTag(reading)
 }
 
-function parseAttributes(
-  st: ParseState,
-  tag: string,
-): { ok: true; attrs: [string, string][]; selfClosing: boolean } | { ok: false; reason: string } {
-  const attrs: [string, string][] = []
-  const seen = new Set<string>()
-  while (st.i < st.src.length) {
-    skipSpaces(st)
-    const ch = st.src[st.i]
-    if (ch === ">") {
-      st.i += 1
-      return { ok: true, attrs, selfClosing: false }
-    }
-    if (ch === "/" && st.src[st.i + 1] === ">") {
-      st.i += 2
-      return { ok: true, attrs, selfClosing: true }
-    }
-    const rawName = readName(st)
-    if (rawName === null) {
-      return { ok: false, reason: `malformed SVG attributes on <${tag}>` }
-    }
-    const attrName = rawName.toLowerCase()
-    if (attrName.startsWith("on")) {
-      return { ok: false, reason: `event handler attribute "${attrName}" is not allowed` }
-    }
-    if (!ALLOWED_ATTRS.has(attrName)) {
-      return { ok: false, reason: `disallowed SVG attribute "${attrName}"` }
-    }
-    if (seen.has(attrName)) {
-      return { ok: false, reason: `duplicate SVG attribute "${attrName}" on <${tag}>` }
-    }
-    seen.add(attrName)
-    skipSpaces(st)
-    if (st.src[st.i] !== "=") {
-      return { ok: false, reason: `unquoted or valueless attribute "${attrName}" on <${tag}>` }
-    }
-    st.i += 1
-    skipSpaces(st)
-    const quote = st.src[st.i]
-    if (quote !== '"' && quote !== "'") {
-      return { ok: false, reason: `unquoted attribute "${attrName}" on <${tag}>` }
-    }
-    st.i += 1
-    const valStart = st.i
-    while (st.i < st.src.length && st.src[st.i] !== quote) st.i += 1
-    if (st.src[st.i] !== quote) {
-      return { ok: false, reason: `unterminated attribute "${attrName}" on <${tag}>` }
-    }
-    const attrVal = st.src.slice(valStart, st.i)
-    st.i += 1
-    const badVal = checkAttrValue(attrName, attrVal)
-    if (badVal !== null) return { ok: false, reason: badVal }
-    attrs.push([CANONICAL_ATTR_NAME[attrName] ?? attrName, attrVal])
+function canonicalSvg(src: string): string {
+  if (src === "") refuse("SVG drawing is empty")
+  if (src.length > 64 * 1024) refuse("SVG drawing exceeds 64 KB limit")
+  if (/<!--|<!DOCTYPE|<!\[CDATA\[|<\?/i.test(src)) refuse(NOT_ALLOWED_MARKUP)
+  const st: SvgCursor = { src, i: 0 }
+  const reading: SvgReading = { st, stack: [], out: [], hasViewBox: false, rootSeen: false }
+  while (!atEnd(st)) {
+    if (st.src[st.i] === "<") readMarkup(reading)
+    else readTextContent(reading)
   }
-  return { ok: false, reason: `unclosed SVG tag <${tag}>` }
+  if (!reading.rootSeen || reading.stack.length > 0) {
+    refuse("unclosed or missing root <svg> element")
+  }
+  if (!reading.hasViewBox) refuse("root <svg> must declare a viewBox attribute")
+  return reading.out.join("")
 }
 
 /** Validate and canonically re-serialize a custom wireframe SVG string. */
 export function validateWireframeSvg(raw: string): SvgCheckResult {
-  const trimmed = raw.trim()
-  if (trimmed === "") return { ok: false, reason: "SVG drawing is empty" }
-  if (trimmed.length > 64 * 1024) return { ok: false, reason: "SVG drawing exceeds 64 KB limit" }
-  if (/<!--|<!DOCTYPE|<!\[CDATA\[|<\?/i.test(trimmed)) {
-    return {
-      ok: false,
-      reason: "SVG comments, DOCTYPE, CDATA, and processing instructions are not allowed",
-    }
+  const src = raw.trim()
+  try {
+    return { ok: true, svg: canonicalSvg(src) }
+  } catch (error) {
+    if (error instanceof SvgRefusal) return { ok: false, reason: error.message }
+    throw error
   }
-
-  const st: ParseState = { src: trimmed, i: 0 }
-  const stack: string[] = []
-  const out: string[] = []
-  let hasViewBox = false
-  let rootCount = 0
-
-  while (st.i < st.src.length) {
-    if (st.src[st.i] !== "<") {
-      const textStart = st.i
-      while (st.i < st.src.length && st.src[st.i] !== "<") st.i += 1
-      const text = st.src.slice(textStart, st.i)
-      if (text.includes(">")) {
-        return { ok: false, reason: "unexpected '>' in SVG text content" }
-      }
-      if (stack.length === 0) {
-        if (text.trim() !== "") {
-          return { ok: false, reason: "SVG drawing must be a single root <svg>...</svg> element" }
-        }
-        continue
-      }
-      out.push(escText(text))
-      continue
-    }
-
-    st.i += 1
-    if (st.src[st.i] === "!" || st.src[st.i] === "?") {
-      return {
-        ok: false,
-        reason: "SVG comments, DOCTYPE, CDATA, and processing instructions are not allowed",
-      }
-    }
-
-    if (st.src[st.i] === "/") {
-      st.i += 1
-      skipSpaces(st)
-      const closeRaw = readName(st)
-      if (closeRaw === null) return { ok: false, reason: "malformed closing SVG tag" }
-      const closeTag = closeRaw.toLowerCase()
-      skipSpaces(st)
-      if (st.src[st.i] !== ">") return { ok: false, reason: `malformed closing tag </${closeTag}>` }
-      st.i += 1
-      if (!ALLOWED_TAGS.has(closeTag)) {
-        return { ok: false, reason: `disallowed SVG element <${closeTag}>` }
-      }
-      const expected = stack.pop()
-      if (expected !== closeTag) {
-        return { ok: false, reason: `mismatched closing tag </${closeTag}>` }
-      }
-      out.push(`</${closeTag}>`)
-      continue
-    }
-
-    const openRaw = readName(st)
-    if (openRaw === null) return { ok: false, reason: "malformed opening SVG tag" }
-    const tag = openRaw.toLowerCase()
-    if (!ALLOWED_TAGS.has(tag)) {
-      return { ok: false, reason: `disallowed SVG element <${tag}>` }
-    }
-    if (stack.length === 0) {
-      if (tag !== "svg") {
-        return { ok: false, reason: "SVG drawing must be a single root <svg>...</svg> element" }
-      }
-      rootCount += 1
-      if (rootCount > 1) {
-        return { ok: false, reason: "SVG drawing must be a single root <svg>...</svg> element" }
-      }
-    } else if (tag === "svg") {
-      return { ok: false, reason: "nested <svg> elements are not allowed" }
-    }
-
-    const parsedAttrs = parseAttributes(st, tag)
-    if (!parsedAttrs.ok) return parsedAttrs
-    if (tag === "svg") {
-      for (const [k, v] of parsedAttrs.attrs) {
-        if (k === "viewBox" && v.trim() !== "") hasViewBox = true
-      }
-    }
-    const serializedAttrs = parsedAttrs.attrs.map(([k, v]) => ` ${k}="${escAttr(v)}"`).join("")
-    if (parsedAttrs.selfClosing) {
-      out.push(`<${tag}${serializedAttrs}/>`)
-    } else {
-      stack.push(tag)
-      out.push(`<${tag}${serializedAttrs}>`)
-    }
-  }
-
-  if (rootCount !== 1 || stack.length !== 0) {
-    return { ok: false, reason: "unclosed or missing root <svg> element" }
-  }
-  if (!hasViewBox) return { ok: false, reason: "root <svg> must declare a viewBox attribute" }
-  return { ok: true, svg: out.join("") }
 }

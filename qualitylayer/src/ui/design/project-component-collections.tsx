@@ -1,5 +1,4 @@
 import { useId, useState } from "react"
-import { Input } from "../components/ui/input.tsx"
 import {
   type ComponentPartProps,
   DesignButton,
@@ -10,90 +9,6 @@ import {
   print,
   sequence,
 } from "./project-component-parts.tsx"
-
-export function ProjectNavigation(input: ComponentPartProps) {
-  const { part, play, children, slots, press } = input
-  const { component, props } = part
-  const kind = component?.shadcn
-  const tabs = kind === "Tabs"
-  const sidebar = kind === "Sidebar"
-  const items = listOf(props.tabs ?? props.menus ?? props.items)
-  const icons = Array.isArray(props.icons)
-    ? listOf(props.icons)
-    : print(props.icons)
-        .split(",")
-        .map((icon) => icon.trim())
-  const [active, setActive] = useState(print(props.active, items[0]))
-  const vertical = sidebar || props.orientation === "vertical"
-  const controls = (
-    <div
-      className={vertical ? "ql-pc-column" : "ql-pc-row"}
-      role={tabs ? "tablist" : "group"}
-      {...(tabs ? { "aria-label": component?.name } : {})}
-    >
-      {items.map((item, index) => {
-        const partKey = `items:${index}`
-        const selected = item === active
-        return (
-          <button
-            key={partKey}
-            type="button"
-            className={`q-btn sm ${selected ? "secondary" : "ghost"} ${linked(input, partKey) ? "ql-des-hotspot" : ""}`}
-            role={tabs ? "tab" : undefined}
-            {...(tabs ? { "aria-selected": selected } : {})}
-            aria-current={!tabs && selected ? "page" : undefined}
-            onKeyDown={(event) => {
-              if (!tabs || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return
-              event.preventDefault()
-              const next =
-                event.key === "Home"
-                  ? 0
-                  : event.key === "End"
-                    ? items.length - 1
-                    : (index + (event.key === "ArrowRight" ? 1 : -1) + items.length) % items.length
-              event.currentTarget.parentElement
-                ?.querySelectorAll<HTMLButtonElement>("button")
-                [next]?.focus()
-              if (play) setActive(items[next] ?? "")
-            }}
-            onClick={() => {
-              if (play) setActive(item)
-              press(partKey, item)
-            }}
-          >
-            {icons[index] ? <DesignButtonIcon name={icons[index]} /> : null}
-            {item}
-          </button>
-        )
-      })}
-    </div>
-  )
-  if (tabs)
-    return (
-      <>
-        {controls}
-        <div role="tabpanel">{slots.content ?? children}</div>
-      </>
-    )
-  return (
-    <nav
-      aria-label={print(props.title, component?.name)}
-      className={sidebar ? "ql-pc-sidebar" : undefined}
-    >
-      {sidebar && (
-        <>
-          <strong>{print(props.title)}</strong>
-          {props.group ? <small>{print(props.group)}</small> : null}
-        </>
-      )}
-      {controls}
-      {children}
-      {slots.footer}
-    </nav>
-  )
-}
-
-import { DesignIcon as DesignButtonIcon } from "./project-component-parts.tsx"
 
 export function ProjectTable(input: ComponentPartProps) {
   const { part, press } = input
@@ -180,77 +95,6 @@ export function ProjectAccordion({ part, children, slots }: ComponentPartProps) 
       </div>
     </details>
   ))
-}
-
-export function ProjectMenu(input: ComponentPartProps) {
-  const { part, play, press } = input
-  const { props, component } = part
-  const context = component?.shadcn === "ContextMenu"
-  const command = component?.shadcn === "Command"
-  const [open, setOpen] = useState(props.open === true || part.state === "open")
-  const [query, setQuery] = useState("")
-  const options = listOf(props.items)
-  const icons = print(props.icons)
-    .split(",")
-    .map((icon) => icon.trim())
-  const heading = command ? print(props.group) : ""
-  return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: Escape handles bubbled events from the contained controls.
-    <div
-      className={`ql-pc-menu ${context ? "ql-pc-context" : ""}`}
-      onContextMenu={
-        context
-          ? (event) => {
-              if (play) {
-                event.preventDefault()
-                setOpen(true)
-              }
-            }
-          : undefined
-      }
-      onKeyDown={(event) => {
-        if (event.key === "Escape") setOpen(false)
-      }}
-    >
-      {command ? (
-        <Input
-          aria-label={print(props.placeholder)}
-          placeholder={print(props.placeholder)}
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-      ) : (
-        <button type="button" className="q-btn" aria-expanded={open} onClick={() => setOpen(!open)}>
-          {print(props.trigger ?? props.area, "Menu")}
-        </button>
-      )}
-      {(command || open) && (
-        <div className="ql-pc-menu-list">
-          {heading && <small>{heading}</small>}
-          {positioned(options, "menu").map(({ item, index: i, key }) => {
-            if (query && !item.toLowerCase().includes(query.toLowerCase())) return null
-            return item === "-" ? (
-              <hr key={key} />
-            ) : (
-              <DesignButton
-                key={key}
-                label={item}
-                icon={icons[i]}
-                variant={
-                  props.destructive === true && i === options.length - 1 ? "destructive" : "ghost"
-                }
-                onClick={() => {
-                  if (!command) setOpen(false)
-                  press(`items:${i}`, item)
-                }}
-                link={linked(input, `items:${i}`)}
-              />
-            )
-          })}
-        </div>
-      )}
-    </div>
-  )
 }
 
 export function ProjectPages(input: ComponentPartProps) {

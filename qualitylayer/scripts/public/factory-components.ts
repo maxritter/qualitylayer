@@ -3,18 +3,10 @@
 // refuses an encrypted or binary file, so no private source can reach what the binary later ejects
 // as plain text.
 import { createHash } from "node:crypto"
-import {
-  closeSync,
-  constants,
-  fstatSync,
-  lstatSync,
-  openSync,
-  readdirSync,
-  readFileSync,
-  realpathSync,
-} from "node:fs"
-import { lstat, open, readdir, readFile, realpath, writeFile } from "node:fs/promises"
+import { lstatSync, realpathSync } from "node:fs"
+import { readFile, writeFile } from "node:fs/promises"
 import { join, resolve } from "node:path"
+import { listFiles, readOpenText } from "./component-files.ts"
 
 // `import.meta.dir`, never `fileURLToPath(import.meta.url)`: a compiled CLI carries the build machine's
 // address here, and Windows throws on a Linux one while the CLI loads.
@@ -23,25 +15,8 @@ export const PACKAGE_ROOT = resolve(import.meta.dir, "../..")
 export const COMPONENTS_ROOT = resolve(PACKAGE_ROOT, "..", "factory")
 export const INDEX_FILE = "index.json"
 
-const SUFFIXES = [
-  ".yaml",
-  ".yml",
-  ".md",
-  ".json",
-  ".html",
-  ".css",
-  ".js",
-  ".mjs",
-  ".py",
-  ".sh",
-  ".sql",
-  ".txt",
-]
-const NAMES = new Set(["LICENSE", "NOTICE", "COMMIT"])
-const MAX_FILE_BYTES = 1024 * 1024
 const MAX_TOTAL_BYTES = 16 * 1024 * 1024
 const MAX_FILES = 5000
-const ENCRYPTED = Buffer.from([0, 71, 73, 84, 67, 82, 89, 80, 84, 0])
 
 /** Folder of a built-in component, and the family its reference carries: checks/qlty -> ql/check/qlty. */
 const FAMILIES: ReadonlyArray<readonly [string, string]> = [
@@ -75,40 +50,6 @@ export type ComponentIndex = {
 const sha = (bytes: string | Uint8Array): string => createHash("sha256").update(bytes).digest("hex")
 const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
 
-async function walk(root: string, dir = ""): Promise<string[]> {
-  const found: string[] = []
-  for (const entry of await readdir(join(root, dir), { withFileTypes: true })) {
-    const path = dir === "" ? entry.name : `${dir}/${entry.name}`
-    if (entry.name === ".DS_Store") continue
-    if (entry.isSymbolicLink()) throw new Error(`Open component link refused: ${path}`)
-    if (entry.isDirectory()) found.push(...(await walk(root, path)))
-    else if (entry.isFile()) found.push(path)
-    else throw new Error(`Open component entry is not a file: ${path}`)
-  }
-  return found
-}
-
-async function openText(root: string, path: string): Promise<string> {
-  const name = path.split("/").at(-1) as string
-  if (!NAMES.has(name) && !SUFFIXES.some((suffix) => name.endsWith(suffix)))
-    throw new Error(`Open component file type is not listed: ${path}`)
-  const handle = await open(join(root, path), constants.O_RDONLY | constants.O_NOFOLLOW)
-  try {
-    const info = await handle.stat()
-    if (!info.isFile() || info.size > MAX_FILE_BYTES)
-      throw new Error(`Open component file is not a bounded regular file: ${path}`)
-    const bytes = await handle.readFile()
-    if (bytes.subarray(0, 10).equals(ENCRYPTED))
-      throw new Error(`Open component file is encrypted: ${path}`)
-    const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes)
-    if (text.includes("\0") || text.includes("\r"))
-      throw new Error(`Open component file is not LF text: ${path}`)
-    return text
-  } finally {
-    await handle.close()
-  }
-}
-
 /** sha256 over sorted `<path>\0<sha256>\n` lines of one folder. Shared by built-in and local pins. */
 export function treeDigest(
   files: ReadonlyArray<{ path: string; sha256: string }>,
@@ -140,35 +81,6 @@ function builtins(files: CatalogFile[]): CatalogComponent[] {
     })
   }
   return found.sort((a, b) => compare(a.ref, b.ref))
-}
-
-export async function generateComponentCatalog(
-  version: string,
-  root = COMPONENTS_ROOT,
-): Promise<ComponentCatalog> {
-  if (version.trim() === "" || version !== version.trim())
-    throw new Error("An exact version is required")
-  const real = await realpath(root)
-  if ((await lstat(root)).isSymbolicLink()) throw new Error("The open components root is a link")
-  const paths = (await walk(real)).filter((path) => path !== INDEX_FILE).sort(compare)
-  if (paths.length === 0 || paths.length > MAX_FILES)
-    throw new Error("Open component file count is out of bounds")
-  const files: CatalogFile[] = []
-  let total = 0
-  for (const path of paths) {
-    const text = await openText(real, path)
-    total += Buffer.byteLength(text)
-    if (total > MAX_TOTAL_BYTES) throw new Error("Open component byte budget exceeded")
-    files.push({ path, sha256: sha(text), text })
-  }
-  const body = {
-    format: 1 as const,
-    protocol: 1 as const,
-    version,
-    files,
-    components: builtins(files),
-  }
-  return { ...body, digest: sha(JSON.stringify(body)) }
 }
 
 /** The committed index: hashes only, no version, so only a changed component changes it. */
@@ -211,40 +123,6 @@ export function readComponentCatalog(
   return value
 }
 
-function walkSync(root: string, dir = ""): string[] {
-  const found: string[] = []
-  for (const entry of readdirSync(join(root, dir), { withFileTypes: true })) {
-    const path = dir === "" ? entry.name : `${dir}/${entry.name}`
-    if (entry.name === ".DS_Store") continue
-    if (entry.isSymbolicLink()) throw new Error(`Open component link refused: ${path}`)
-    if (entry.isDirectory()) found.push(...walkSync(root, path))
-    else if (entry.isFile()) found.push(path)
-    else throw new Error(`Open component entry is not a file: ${path}`)
-  }
-  return found
-}
-
-function openTextSync(root: string, path: string): string {
-  const name = path.split("/").at(-1) as string
-  if (!NAMES.has(name) && !SUFFIXES.some((suffix) => name.endsWith(suffix)))
-    throw new Error(`Open component file type is not listed: ${path}`)
-  const fd = openSync(join(root, path), constants.O_RDONLY | constants.O_NOFOLLOW)
-  try {
-    const info = fstatSync(fd)
-    if (!info.isFile() || info.size > MAX_FILE_BYTES)
-      throw new Error(`Open component file is not a bounded regular file: ${path}`)
-    const bytes = readFileSync(fd)
-    if (bytes.subarray(0, 10).equals(ENCRYPTED))
-      throw new Error(`Open component file is encrypted: ${path}`)
-    const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes)
-    if (text.includes("\0") || text.includes("\r"))
-      throw new Error(`Open component file is not LF text: ${path}`)
-    return text
-  } finally {
-    closeSync(fd)
-  }
-}
-
 /** Synchronous catalog loader for source-mode imports (avoids top-level await in bytecode builds). */
 export function generateComponentCatalogSync(
   version: string,
@@ -254,7 +132,7 @@ export function generateComponentCatalogSync(
     throw new Error("An exact version is required")
   const real = realpathSync(root)
   if (lstatSync(root).isSymbolicLink()) throw new Error("The open components root is a link")
-  const paths = walkSync(real)
+  const paths = listFiles(real)
     .filter((path) => path !== INDEX_FILE)
     .sort(compare)
   if (paths.length === 0 || paths.length > MAX_FILES)
@@ -262,7 +140,7 @@ export function generateComponentCatalogSync(
   const files: CatalogFile[] = []
   let total = 0
   for (const path of paths) {
-    const text = openTextSync(real, path)
+    const text = readOpenText(real, path)
     total += Buffer.byteLength(text)
     if (total > MAX_TOTAL_BYTES) throw new Error("Open component byte budget exceeded")
     files.push({ path, sha256: sha(text), text })
@@ -275,6 +153,14 @@ export function generateComponentCatalogSync(
     components: builtins(files),
   }
   return { ...body, digest: sha(JSON.stringify(body)) }
+}
+
+/** The same catalog as a promise, whose refusals are rejections. */
+export async function generateComponentCatalog(
+  version: string,
+  root = COMPONENTS_ROOT,
+): Promise<ComponentCatalog> {
+  return generateComponentCatalogSync(version, root)
 }
 
 async function runCliMain(): Promise<void> {

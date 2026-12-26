@@ -259,8 +259,10 @@ test("the real compiler executes captured bytes after the original input changes
     "test-runtime.ts",
     "test-source-snapshot.ts",
     "test-summary.ts",
+    "test-sweep.ts",
     "test-ui-assets.ts",
     "test-ui-preload.ts",
+    "test-ui-receipt.ts",
     "test-worker.ts",
   ])
     await copyFile(
@@ -279,7 +281,7 @@ test("the real compiler executes captured bytes after the original input changes
   await mkdir(join(source, "scripts/build"), { recursive: true })
   await writeFile(
     join(source, "scripts/build/entitled-home.ts"),
-    'import { mkdirSync } from "node:fs"; mkdirSync(`${process.argv[2]}/.qualitylayer`)\n',
+    'import { mkdirSync } from "node:fs"; mkdirSync(process.argv[2] + "/.qualitylayer")\n',
   )
   await writeFile(
     join(source, "scripts", "smoke-files.ts"),

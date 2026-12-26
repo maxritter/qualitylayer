@@ -9,11 +9,12 @@
 import { cpus } from "node:os"
 import { join } from "node:path"
 import { discoverTestFiles, knownTimings, parseTestCli, shardFiles } from "./test-args.ts"
-import { createRunController, createRunRoot, sweepStaleRunsAndOrphans } from "./test-lifecycle.ts"
+import { createRunController, createRunRoot } from "./test-lifecycle.ts"
 import { withoutPrivateParts } from "./test-locked.ts"
 import { TestRunRecord } from "./test-run-record.ts"
 import { noteSourceDrift, prepareTestEnvironment, prepareTestRuntime } from "./test-runtime.ts"
 import { retryFailedFiles, summarizeTestOutcomes, writeRunReport } from "./test-summary.ts"
+import { sweepStaleRunsAndOrphans } from "./test-sweep.ts"
 import { createFileRunner, freeWorkers, type Outcome, reportOutcome } from "./test-worker.ts"
 import { isUnlocked } from "./unlocked.ts"
 

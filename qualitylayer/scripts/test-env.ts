@@ -3,7 +3,7 @@ import { join } from "node:path"
 import type { TestRunRecord } from "./test-run-record.ts"
 import type { RuntimeController } from "./test-runtime.ts"
 import type { BuildSourceSnapshot } from "./test-source-snapshot.ts"
-import { writeTestUiReceipt } from "./test-ui-assets.ts"
+import { writeTestUiReceipt } from "./test-ui-receipt.ts"
 import { withEngine } from "./unlocked.ts"
 
 async function warmWindowsStubs(shared: string): Promise<void> {

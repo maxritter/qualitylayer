@@ -10,7 +10,7 @@ import {
 } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { sweepLeftFixtures } from "../../scripts/test-lifecycle.ts"
+import { sweepLeftFixtures } from "../../scripts/test-sweep.ts"
 
 let base = ""
 beforeEach(() => {

@@ -15,7 +15,8 @@ import {
 } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { testUiResolver, writeTestUiReceipt } from "../../scripts/test-ui-assets.ts"
+import { testUiResolver } from "../../scripts/test-ui-assets.ts"
+import { writeTestUiReceipt } from "../../scripts/test-ui-receipt.ts"
 
 test("source imports consume the private build's UI without populating the live output folder", async () => {
   const home = mkdtempSync(join(tmpdir(), "ql-source-ui-"))
@@ -35,8 +36,10 @@ test("source imports consume the private build's UI without populating the live 
     "test-runtime.ts",
     "test-source-snapshot.ts",
     "test-summary.ts",
+    "test-sweep.ts",
     "test-ui-assets.ts",
     "test-ui-preload.ts",
+    "test-ui-receipt.ts",
     "test-worker.ts",
   ]) {
     const source = join(import.meta.dir, "../../scripts", file)
@@ -56,7 +59,7 @@ test("source imports consume the private build's UI without populating the live 
   mkdirSync(join(root, "scripts/build"), { recursive: true })
   writeFileSync(
     join(root, "scripts/build/entitled-home.ts"),
-    'import { mkdirSync } from "node:fs"; mkdirSync(`${process.argv[2]}/.qualitylayer`)\n',
+    'import { mkdirSync } from "node:fs"; mkdirSync(process.argv[2] + "/.qualitylayer")\n',
   )
   writeFileSync(join(root, "scripts/smoke-files.ts"), "export const SMOKE_FILES = []\n")
   writeFileSync(

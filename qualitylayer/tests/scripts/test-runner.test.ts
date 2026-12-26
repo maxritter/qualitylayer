@@ -157,8 +157,10 @@ beforeAll(() => {
     "test-runtime.ts",
     "test-source-snapshot.ts",
     "test-summary.ts",
+    "test-sweep.ts",
     "test-ui-assets.ts",
     "test-ui-preload.ts",
+    "test-ui-receipt.ts",
     "test-worker.ts",
   ])
     copyFileSync(

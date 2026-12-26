@@ -193,7 +193,7 @@ while IFS= read -r f; do
     qualitylayer/app/src-tauri/*) tauri_changed=1 ;;
   esac
   case "$f" in
-    factory/*|qualitylayer/scripts/public/factory-components.ts) components_changed=1 ;;
+    factory/*|qualitylayer/scripts/public/factory-components.ts|qualitylayer/scripts/public/component-files.ts) components_changed=1 ;;
   esac
   case "$f" in
     qualitylayer/*) qualitylayer_changed=1 ;;

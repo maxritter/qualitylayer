@@ -13,6 +13,7 @@ export const SCRIPTS = [
   "build/components.ts",
   "build/runtime.ts",
   "build/options.ts",
+  "public/component-files.ts",
   "public/factory-components.ts",
   "public/workflow-assets.ts",
   "browser-static-assets.ts",

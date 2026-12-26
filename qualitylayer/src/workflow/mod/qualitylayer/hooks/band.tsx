@@ -17,11 +17,19 @@ const renderFailedBand = (ui: any, palette: Palette, width: number, controlWidth
   )
 }
 
+type BarState = { bar: boolean; count: { done: number; total: number }; barCells: number; cue: boolean }
+
+const renderBarText = (ui: any, tone: Tone, barState: BarState) => {
+  const { Text } = ui
+  if (!barState.bar) return null
+  return <Text>{drawBar(ui, tone, barState.count, { cells: barState.barCells, tasks: true })}<Text color={tone.ink}>{barState.cue ? ' ↑' : '  '}</Text><Text>{'  '}</Text></Text>
+}
+
 const renderBandLineText = (
   ui: any,
   tone: Tone,
   layout: ReturnType<typeof computeBandLayout>,
-  barState: { bar: boolean; count: { done: number; total: number }; barCells: number; cue: boolean },
+  barState: BarState,
   nearInk: string | undefined,
 ) => {
   const { Text } = ui
@@ -34,7 +42,7 @@ const renderBandLineText = (
       {layout.extras.map(part => <Text><Text dimColor> · </Text><Text dimColor>{part}</Text></Text>)}
       <Text>{' '.repeat(layout.gap)}</Text>
       {layout.message !== '' ? <Text><Text color={tone.ink}>{layout.message}</Text><Text>{'  '}</Text></Text> : null}
-      {barState.bar ? <Text>{drawBar(ui, tone, barState.count, { cells: barState.barCells, tasks: true })}<Text color={tone.ink}>{barState.cue ? ' ↑' : '  '}</Text><Text>{'  '}</Text></Text> : null}
+      {renderBarText(ui, tone, barState)}
       {layout.use ? <Text><Text dimColor={!layout.use.near} color={layout.use.near ? nearInk : undefined}>{layout.use.text}</Text><Text>{'  '}</Text></Text> : null}
     </Text>
   )

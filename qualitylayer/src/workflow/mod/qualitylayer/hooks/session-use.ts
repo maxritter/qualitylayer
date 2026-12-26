@@ -19,3 +19,20 @@ export const useWords = (use: SessionUse | null): UseWords | null => {
   const text = [use.model, use.percent === null ? '' : `${use.percent} % context`].filter(Boolean).join(' · ')
   return text === '' ? null : { text, near: (use.percent ?? 0) >= NEAR_FULL }
 }
+
+export async function sessionId($: any): Promise<string> {
+  try {
+    return String((await $.session.id()) ?? '')
+  } catch {
+    return ''
+  }
+}
+
+export async function themeSetting($: any): Promise<string | null> {
+  try {
+    const row = (await $.config.list()).find((one: any) => one.key === 'theme')
+    return typeof row?.value === 'string' ? row.value : null
+  } catch {
+    return null
+  }
+}

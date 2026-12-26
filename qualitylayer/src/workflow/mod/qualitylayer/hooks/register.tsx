@@ -14,7 +14,7 @@ import { BOARD_TIMEOUT_MS, PANE, PR_READ_TIMEOUT_MS, PR_STALE_MS, STATUS_TIMEOUT
 import { drawBand } from './band'
 import { bandLine } from './band-line'
 import { boardFrom, hasStalePr, type BoardControl } from './board-model'
-import { modelName, useWords } from './session-use'
+import { modelName, sessionId, themeSetting, useWords } from './session-use'
 import { paletteOf } from './palette'
 import { drawPaneContent } from './pane'
 import { parseStatusReport, progressCueAction, statusToastMessages, type CueControl } from './status'
@@ -38,23 +38,6 @@ const BOARD_MS = 15_000
 
 async function openPane($: any): Promise<void> {
   await $.ui.open({ id: PANE, title: 'QualityLayer' })
-}
-
-async function sessionId($: any): Promise<string> {
-  try {
-    return String((await $.session.id()) ?? '')
-  } catch {
-    return ''
-  }
-}
-
-async function themeSetting($: any): Promise<string | null> {
-  try {
-    const row = (await $.config.list()).find((one: any) => one.key === 'theme')
-    return typeof row?.value === 'string' ? row.value : null
-  } catch {
-    return null
-  }
 }
 
 async function runFor($: any, argv: string[], ms: number): Promise<any> {
@@ -207,6 +190,8 @@ async function toggleFold($: any, key: BoardPartKey): Promise<void> {
   )
 }
 
+const columnsOf = (e: any): number => (typeof e.props.bodyColumns === 'number' ? e.props.bodyColumns : 80)
+
 async function renderAbovePrompt($: any, e: any, next: any, ownLine: boolean) {
   if (e.props.hasSurvey) return next(e)
   const now = await read($, snapshot)
@@ -215,7 +200,7 @@ async function renderAbovePrompt($: any, e: any, next: any, ownLine: boolean) {
   const session = await read($, use)
   const ui = $.ui.resolve(e) as any
   const palette = paletteOf(await read($, theme))
-  const width = typeof e.props.bodyColumns === 'number' ? e.props.bodyColumns : 80
+  const width = columnsOf(e)
   const withBelow = async (mine: unknown) => {
     const below = await next(e)
     return below === null || below === undefined ? mine : <ui.Box flexDirection="column">{mine}{below}</ui.Box>
@@ -234,7 +219,7 @@ async function renderPane($: any, e: any) {
     palette: paletteOf(await read($, theme)),
     clock: await $.clock.now(),
     surface: e.surface,
-    columns: typeof e.props.bodyColumns === 'number' ? e.props.bodyColumns : 80,
+    columns: columnsOf(e),
   }
   const state = {
     now: await read($, snapshot),

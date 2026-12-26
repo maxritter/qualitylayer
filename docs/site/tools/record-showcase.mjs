@@ -63,6 +63,7 @@ if (values.board) {
     for (const theme of ["dark", "light"]) {
       const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 2, colorScheme: theme });
       page.setDefaultTimeout(7500);
+      page.setDefaultNavigationTimeout(60000);
       await page.goto(url.href, { waitUntil: "networkidle" });
       await page.getByRole("button", { name: "New idea", exact: true }).first().click();
       await page.getByRole("combobox", { name: /Priority/ }).selectOption("high");

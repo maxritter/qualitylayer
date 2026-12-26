@@ -109,6 +109,8 @@
     /* The picker yields columns 4 and 5 of the second row to Annotate, Edit and Export; view options keep 6. */
     .dg-bar.dg-bar.tools.compact[data-testid="artifact-header"]:has(> .dg-mark-tools) .dg-pp {
       grid-area: 2 / 1 / 3 / 4;
+      min-width: 0;
+      max-width: calc(100vw - 248px);
     }
     .dg-bar.dg-bar.tools.compact[data-testid="artifact-header"] > .dg-mark-tools {
       grid-area: 2 / 4 / 3 / 6;

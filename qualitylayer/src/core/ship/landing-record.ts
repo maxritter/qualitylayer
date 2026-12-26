@@ -23,7 +23,7 @@ export type LandingRecord = {
   markedFrom?: { from: string; to: string }
   /**
    * Whether the approved head holds the work, and the approved files no commit held then. A record an
-   * earlier version wrote has none: `corrected` (landing-state.ts) reads it once and adds it.
+   * earlier version wrote has none: `corrected` (landing-corrected.ts) reads it once and adds it.
    */
   change?: ApprovedChange
   landed: null | { how: RecordedHow; at: number }

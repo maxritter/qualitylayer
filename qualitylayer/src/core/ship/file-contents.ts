@@ -13,6 +13,9 @@ import { personGit } from "./person-git.ts"
  */
 export type Content = string | null
 
+/** Stands for what a file held where no record says it: no file holds it, so the person looks again. */
+export const UNKNOWN: Content = "unknown"
+
 /** Files with what each holds. */
 export type Contents = Record<string, Content>
 

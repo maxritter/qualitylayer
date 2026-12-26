@@ -8,7 +8,7 @@ import type { GateFile } from "../../src/core/gate/gate-types.ts"
 import { writeGate } from "../../src/core/gate/gate-types.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { readShipRecord, writeShipRecord } from "../../src/core/ship/choice.ts"
-import { landingPath, landingView } from "../../src/core/ship/landing.ts"
+import { approveChange, landingPath, landingView } from "../../src/core/ship/landing.ts"
 import { advance } from "../../src/core/task/machine.ts"
 import {
   appendEvent,
@@ -127,10 +127,37 @@ test("an approval on GitHub covers the commit its review names, never another on
   expect(change).toEqual({ committed: true, open: {} })
 })
 
-test("an approval on GitHub without its review on record is asked again", async () => {
-  await approved({ by: "outside" })
-  expect(await open()).toBe("verify")
-  expect((await readGate(ctx, await load()))?.decision).toBe("pending")
+test.each([true, undefined])(
+  "an approval on GitHub without its review on record is asked again (settled: %p)",
+  async (settled) => {
+    await approved({ by: "outside", settled })
+    expect(await open()).toBe("verify")
+    expect((await readGate(ctx, await load()))?.decision).toBe("pending")
+  },
+)
+
+test("a change an earlier version closed on GitHub's approval stands at the commit reviewed there", async () => {
+  const sent = await commit("plus")
+  await approved({}, { by: "outside", outside: onGitHub(sent) })
+  expect(await open()).toBe("shipped")
+  // Beta 2 took the checkout's open file along, and then the commit of it.
+  const { change: _kept, ...closed } = await landing()
+  await write("unseen\n")
+  const blob = (await repo.git(["hash-object", "-w", "calc.py"])).trim()
+  const beta = async (more: object) =>
+    Bun.write(landingPath(await load()), JSON.stringify({ ...closed, ...more }))
+  await beta({ change: { committed: true, open: { "calc.py": `100644 ${blob}` } } })
+  const later = await commit("later")
+  const view = async () => {
+    const state = await landingView(ctx, await load())
+    return [state?.approvedHead, state?.since.map((each) => each.sha)]
+  }
+  expect(await view()).toEqual([sent, [later]])
+  await beta({ approvedHead: later, change: { committed: true, open: {} } })
+  expect(await view()).toEqual([sent, [later]])
+  // What the person approved afterwards stays approved.
+  expect((await approveChange(ctx, await load(), later)).ok).toBe(true)
+  expect(await view()).toEqual([later, []])
 })
 
 test("an abandoned task's approval is left alone", async () => {

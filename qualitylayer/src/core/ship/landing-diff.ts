@@ -52,8 +52,9 @@ async function linkPatch(ctx: Ctx, cwd: string, path: string, approved: string, 
 async function patchFromStored(ctx: Ctx, cwd: string, path: string, approved: string, now: string) {
   const run = await ctx.git.run(cwd, [...DIFF, objectOf(approved), "--", path], { fresh: true })
   if (run.code === 0) return withMode(run.stdout, path, modeChange(approved, now))
-  // The approved bytes are gone from the object store: what no commit holds yet is shown instead.
-  return (await ctx.git.run(cwd, [...DIFF, "HEAD", "--", path], { fresh: true })).stdout
+  // The approved bytes are not in the object store: what no commit holds yet is shown instead.
+  const open = await ctx.git.run(cwd, [...DIFF, "HEAD", "--", path], { fresh: true })
+  return open.stdout || (await newFileDiff(ctx, cwd, path)).stdout
 }
 
 /** One approved file against the checkout: what each holds, null for no file. */

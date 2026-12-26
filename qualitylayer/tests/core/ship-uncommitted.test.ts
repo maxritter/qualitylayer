@@ -11,6 +11,7 @@ import {
   landingView,
   recordApproval,
 } from "../../src/core/ship/landing.ts"
+import { diffFromApproved } from "../../src/core/ship/landing-diff.ts"
 import { writePullRequestRecord } from "../../src/core/ship/pr-record.ts"
 import { patchReadme } from "../../src/core/task/store.ts"
 import { commit, ctx, git, landingRepo, repo, sha, task } from "../helpers/landingRepo.ts"
@@ -214,6 +215,36 @@ describe("a record of an earlier version", () => {
     expect((await record()).landed).toBeNull()
     await commitAll("feature")
     expect((await landingState(ctx, task))?.state).toBe("landing")
+  })
+
+  test("says nothing of what its open files held, so the person approves them as they are now", async () => {
+    await approvedUncommitted()
+    await asBefore()
+    await write("calc.py", "never seen by the person\n")
+    const state = await landingView(ctx, task)
+    expect(state?.uncommitted?.changed?.sort()).toEqual(FILES)
+    const { open } = (await record()).change
+    const { files } = await diffFromApproved(ctx, repo.repo, open, 1_000_000)
+    expect(files.sort((a, b) => a.path.localeCompare(b.path))).toEqual([
+      { path: "calc.py", added: 1, removed: 1 },
+      { path: "mean.py", added: 1, removed: 0 },
+      { path: "old.py", added: 0, removed: 0 },
+    ])
+    const seen = state?.uncommitted?.now ?? ""
+    expect((await approveChange(ctx, task, seen)).ok).toBe(true)
+    expect((await landingView(ctx, task))?.uncommitted).toEqual({ files: FILES, gone: false })
+    const made = await commitAll("feature")
+    expect(await landingView(ctx, task)).toMatchObject({ approvedHead: made, since: [] })
+  })
+
+  test("a commit made of its open files without that is a change since the approval", async () => {
+    await approvedUncommitted()
+    await asBefore()
+    await landingView(ctx, task)
+    const made = await commitAll("feature")
+    const state = await landingView(ctx, task)
+    expect(state?.approvedHead).toBe(start)
+    expect(state?.since.map((each) => each.sha)).toEqual([made])
   })
 
   test("keeps a landing of committed work, and reads it only once", async () => {

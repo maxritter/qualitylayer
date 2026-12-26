@@ -369,7 +369,20 @@ function gatePath(task: Pick<Task, "runtimeDir">): string {
   return join(task.runtimeDir, "gate.json")
 }
 
+/**
+ * An approval on GitHub an earlier version saved without its review: nothing says what it covers. It
+ * never closes the task, and the final review opens again (`approvalOver`).
+ */
+export const unnamed = (gate: GateFile): boolean =>
+  gate.by === "outside" && gate.outside === undefined
+
+/** The gate as it stands. An approval that says nothing of what it covers has nothing to apply. */
 export async function readGate(ctx: Ctx, task: Pick<Task, "runtimeDir">): Promise<GateFile | null> {
+  const gate = await storedGate(ctx, task)
+  return gate !== null && unnamed(gate) ? { ...gate, settled: true } : gate
+}
+
+async function storedGate(ctx: Ctx, task: Pick<Task, "runtimeDir">): Promise<GateFile | null> {
   const owner = await currentTaskRecordOwner(ctx, task)
   if (owner) {
     const bytes = await readOptionalRecordBytes(ctx, owner, "gate.json", ANNOTATION_RECORD_BYTES)

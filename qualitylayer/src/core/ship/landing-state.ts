@@ -3,8 +3,9 @@ import type { Ctx } from "../../ctx.ts"
 import { sliceCommits } from "../git/build-start.ts"
 import type { RepoRef } from "../paths.ts"
 import { listTasks, type Task } from "../task/store.ts"
-import { corrected, landedBy, landsWork, takeCommit } from "./landing-change.ts"
+import { landedBy, landsWork, takeCommit } from "./landing-change.ts"
 import { commitsSince, describeCommits, type LandingCommit } from "./landing-commits.ts"
+import { corrected } from "./landing-corrected.ts"
 import { baseTips, commitOf, isAncestor, pushTarget } from "./landing-git.ts"
 import {
   type LandedHow,

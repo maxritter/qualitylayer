@@ -1,19 +1,17 @@
 // The approved work a commit did not hold yet, followed until one does (approved-change.ts). A commit
-// that takes in exactly the approved files becomes the approved head, so the person approves once. A
-// record written before this was kept is read again once: "the base holds the approved head" said
-// nothing while that head was only the commit the build started from.
+// that takes in exactly the approved files becomes the approved head, so the person approves once.
 
 import type { Ctx } from "../../ctx.ts"
 import { currentBranch, headSha } from "../git/repo.ts"
 import type { Task } from "../task/store.ts"
-import { approvedChange, commitOfOpen, holdsWork, ownFiles } from "./approved-change.ts"
+import { commitOfOpen, holdsWork } from "./approved-change.ts"
 import { missingIn } from "./file-contents.ts"
-import { baseTips, commitOf, isAncestor, mergedBy } from "./landing-git.ts"
+import { commitOf, isAncestor, mergedBy } from "./landing-git.ts"
 import { type LandingRecord, landingScope, onBase, updateRecord } from "./landing-record.ts"
 import { openOf, waitsForCommit } from "./landing-uncommitted.ts"
 import { readPullRequestRecord } from "./pr-record.ts"
 
-const COMMITTED = { committed: true, open: {} }
+export const COMMITTED = { committed: true, open: {} }
 
 /**
  * The commit the approved files would be committed on, when it is another one than the approved head:
@@ -32,7 +30,7 @@ export async function headUnder(
 }
 
 /** Write what was read outside the lock, only while the record still speaks of the same approval. */
-async function keep(
+export async function keep(
   ctx: Ctx,
   task: Task,
   read: LandingRecord,
@@ -95,56 +93,6 @@ export async function takeCommit(
     }))
   }
   return record
-}
-
-/**
- * Whether a record without work in its head can still be right: a base changed the task's own files
- * since the build began, or its branch is gone and nothing of it is left in the checkout.
- */
-async function wentElsewhere(ctx: Ctx, task: Task, record: LandingRecord, open: string[]) {
-  const files = [...new Set([...(await ownFiles(ctx, task)), ...open])]
-  if (await baseChanged(ctx, task, record, files)) return true
-  if (record.landed === null || record.branch === null || open.length > 0) return false
-  return (await commitOf(ctx, task.repoRoot, `refs/heads/${record.branch}`)) === null
-}
-
-async function baseChanged(ctx: Ctx, task: Task, record: LandingRecord, files: string[]) {
-  if (files.length === 0) return false
-  for (const target of await baseTips(ctx, task.repoRoot, record)) {
-    const same = await ctx.git.run(task.repoRoot, [
-      "diff",
-      "--quiet",
-      record.approvedHead,
-      target,
-      "--",
-      ...files.map((path) => `:(literal)${path}`),
-    ])
-    if (same.code === 1) return true
-  }
-  return false
-}
-
-/**
- * A record of an earlier version with what its approval covers added, once. It could say "landed"
- * about a head without work: that is taken back unless the work can have gone in another way.
- */
-export async function corrected(
-  ctx: Ctx,
-  task: Task,
-  record: LandingRecord,
-): Promise<LandingRecord> {
-  const landedOtherwise = record.landed !== null && record.landed.how !== "contains"
-  if (record.change !== undefined || landedOtherwise) return record
-  const change = await approvedChange(ctx, task, record.approvedHead).catch(() => null)
-  if (change === null) return record
-  // A head with work is judged as before: what is changed in the checkout now may be another task's.
-  if (change.committed || (await wentElsewhere(ctx, task, record, Object.keys(change.open))))
-    return keep(ctx, task, record, (fresh) => ({ ...fresh, change: COMMITTED }))
-  return keep(ctx, task, record, ({ checked: _checked, ...fresh }) => ({
-    ...fresh,
-    change,
-    landed: null,
-  }))
 }
 
 /** Whether a base holds every approved file as approved, though no commit of the task was seen. */

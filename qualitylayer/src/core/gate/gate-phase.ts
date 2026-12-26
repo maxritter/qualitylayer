@@ -22,6 +22,7 @@ import {
   openGate,
   PLAN_TARGET,
   readGate,
+  unnamed,
   writeGate,
 } from "./gate-types.ts"
 import { lockPath } from "./lock.ts"
@@ -68,9 +69,6 @@ function roundThatTook(run: ResolvedFactoryRun | null, gate: GateFile) {
     ),
   )
 }
-
-/** An approval on GitHub an earlier version saved without its review: nothing says what it covers. */
-const unnamed = (gate: GateFile): boolean => gate.by === "outside" && gate.outside === undefined
 
 /** What happened after a settled approval: whether it is void, and the round that took it. */
 async function sinceApproval(ctx: Ctx, task: Task, gate: GateFile) {

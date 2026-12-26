@@ -164,7 +164,7 @@ async function executeWithLockedStore<T>(
     const map = await openIdentityDb(data, config.identityBytes)
     try {
       if (state.closed) throw new Error("Project memory engine is closed")
-      const engine = new MemoryStdio(
+      const engine = MemoryStdio.start(
         binary,
         isolated,
         data,

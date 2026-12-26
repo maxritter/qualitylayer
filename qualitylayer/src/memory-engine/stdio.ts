@@ -51,25 +51,33 @@ export function memoryEngineEnvironment(
 }
 
 export class MemoryStdio {
-  private child: Bun.Subprocess<"pipe", "pipe", "ignore">
   private pending = new Map<number, PendingRequest>()
   private sequence = 0
   private failure: Error | null = null
   private timer: ReturnType<typeof setTimeout>
-  private reader: Promise<void>
+  private reader: Promise<void> = Promise.resolve()
 
-  constructor(...args: MemoryStdioArgs) {
+  private constructor(
+    private readonly child: Bun.Subprocess<"pipe", "pipe", "ignore">,
+    timeout: number,
+  ) {
+    this.timer = setTimeout(() => this.fail(new Error("Project memory engine timed out")), timeout)
+  }
+
+  /** Starts the engine's process and reads what it answers until it ends. */
+  static start(...args: MemoryStdioArgs): MemoryStdio {
     const [binary, home, data, project, timeout, databaseBytes = 16 * 1024 * 1024] = args
-    this.child = Bun.spawn([binary], {
+    const child = Bun.spawn([binary], {
       cwd: home,
       env: memoryEngineEnvironment(home, data, project, databaseBytes),
       stdin: "pipe",
       stdout: "pipe",
       stderr: "ignore",
     })
-    this.timer = setTimeout(() => this.fail(new Error("Project memory engine timed out")), timeout)
-    this.reader = this.read()
-    void this.child.exited.then(() => this.fail(new Error("Project memory engine exited")))
+    const engine = new MemoryStdio(child, timeout)
+    engine.reader = engine.read()
+    void child.exited.then(() => engine.fail(new Error("Project memory engine exited")))
+    return engine
   }
 
   private fail(error: Error): void {

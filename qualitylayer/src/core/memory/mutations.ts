@@ -10,6 +10,10 @@ import { segment } from "./validation.ts"
 
 const sourcesKey = (project: string) => `sources:${project}`
 const REASON_MAX = 300
+type RetiredWhy = { reason: string; by: MemoryRetiredBy }
+/** A lesson the person retires themselves needs no reason. */
+const RETIRED_BY_HAND: RetiredWhy = { reason: "", by: "you" }
+
 export class MemoryMutations {
   constructor(
     private readonly ctx: Ctx,
@@ -24,7 +28,7 @@ export class MemoryMutations {
     db: MemoryCatalogAdapter,
     old: MemoryRecord,
     active: boolean,
-    why: { reason: string; by: MemoryRetiredBy } = { reason: "", by: "you" },
+    why: RetiredWhy = RETIRED_BY_HAND,
     replacedBy?: string,
   ): Promise<MemoryRecord> {
     const record = db.atomic(() =>

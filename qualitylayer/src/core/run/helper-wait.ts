@@ -99,8 +99,9 @@ export async function taskHelperWait(
     const parsed = parseActiveHelper(lines[id], roles[id] ?? file.role, fileStarted, now)
     if (parsed) active.push(parsed)
   }
-  if (!active.length) return null
-  const latest = active.reduce((one, row) => (row.at > one.at ? row : one))
+  const [first, ...others] = active
+  if (first === undefined) return null
+  const latest = others.reduce((one, row) => (row.at > one.at ? row : one), first)
   return {
     count: active.length,
     roles: [...new Set(active.map((row) => row.role))],

@@ -1,8 +1,8 @@
 // Git lookups for files read from a checkout (`workflow-live.ts`): HEAD entries, ignore rules and
 // Git's own blob id, each over path runs short enough for any platform's command line.
 
-import { createHash } from "node:crypto"
 import type { Ctx } from "../../ctx.ts"
+import { gitObjectId } from "./object-id.ts"
 
 export type Head = { mode: string; hash: string }
 
@@ -96,10 +96,5 @@ export async function ignoredPaths(ctx: Ctx, root: string, paths: string[]): Pro
 export const blobOf = (text: string, like = "") => blobId(text.replaceAll("\r\n", "\n"), like)
 
 /** Git's own object id of these bytes: equal ids need no read of the committed side. */
-export const blobId = (text: string, like: string) => {
-  const bytes = Buffer.from(text)
-  return createHash(like.length === 64 ? "sha256" : "sha1")
-    .update(`blob ${bytes.length}\0`)
-    .update(bytes)
-    .digest("hex")
-}
+export const blobId = (text: string, like: string) =>
+  gitObjectId("blob", Buffer.from(text), like.length === 64 ? "sha256" : "sha1")

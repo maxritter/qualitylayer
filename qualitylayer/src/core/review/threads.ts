@@ -135,13 +135,16 @@ export async function readReview(ctx: Ctx, task: Pick<Task, "runtimeDir">): Prom
   return foldReview(await reviewEvents(ctx, task))
 }
 
+type Speaker = { by: string; src: ReviewSource }
+const OWN_WORD: Speaker = { by: AUTHOR, src: "me" }
+
 /** Add the author's word to the review log. */
 export async function sayInReview(
   ctx: Ctx,
   task: Pick<Task, "runtimeDir">,
   action: ReviewAction,
   /** Whose word it is when it is not the author's own: a comment read from the pull request. */
-  as: { by: string; src: ReviewSource } = { by: AUTHOR, src: "me" },
+  as: Speaker = OWN_WORD,
 ): Promise<Result<ReviewEvent>> {
   const made = await appendOwnWith<ReviewEvent>(ctx, task, "review", async (own) => {
     const state = foldReview(await reviewEvents(ctx, task))

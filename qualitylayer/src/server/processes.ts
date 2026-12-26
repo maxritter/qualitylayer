@@ -8,6 +8,7 @@ import { existsSync, realpathSync } from "node:fs"
 import { sep } from "node:path"
 import { nativeExecutable } from "../core/run/processes.ts"
 import { pidAlive } from "../core/self.ts"
+import { systemPs } from "../core/system-programs.ts"
 import { commandOf, windowsCommand, windowsProcessRows } from "./processes-inspect.ts"
 
 export {
@@ -105,7 +106,9 @@ export function runningServers(): { pid: number; program: string }[] {
       },
     )
   }
-  const out = spawnSync("ps", ["-axo", "pid=,command="], {
+  const ps = systemPs()
+  if (ps === null) return []
+  const out = spawnSync(ps, ["-axo", "pid=,command="], {
     encoding: "utf8",
     timeout: 10_000,
     maxBuffer: 16 * 1024 * 1024,

@@ -18,8 +18,10 @@ function runningBinary(): string | null {
 async function confirm(question: string): Promise<boolean> {
   if (!process.stdin.isTTY) return false
   process.stdout.write(`${question} [y/N] `)
-  for await (const line of console) return /^y(es)?$/i.test(line.trim())
-  return false
+  const lines = console[Symbol.asyncIterator]()
+  const answer = await lines.next()
+  await lines.return?.()
+  return answer.done !== true && /^y(es)?$/i.test(answer.value.trim())
 }
 
 /** Each install step as it starts. */

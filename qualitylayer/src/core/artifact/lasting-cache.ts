@@ -1,11 +1,13 @@
-import { createHash } from "node:crypto"
 import { open, readFile, stat } from "node:fs/promises"
+import { gitObjectId } from "../git/object-id.ts"
 import { artifactMeta } from "./format.ts"
 
-/** The git blob id of these bytes, as `git hash-object` gives them for a repository without filters. */
-export function blobId(bytes: Uint8Array): string {
-  return createHash("sha1").update(`blob ${bytes.byteLength}\0`).update(bytes).digest("hex")
-}
+/**
+ * The git blob id of these bytes, as `git hash-object` gives them for a repository without filters.
+ * Drafts keep it to tell which files changed, so it is worked out here: a git process for each file
+ * would hold up every look at the library.
+ */
+export const blobId = (bytes: Uint8Array): string => gitObjectId("blob", bytes, "sha1")
 
 type Stamped<T> = { mtimeMs: number; size: number; value: T }
 const KEPT = 400

@@ -5,6 +5,7 @@ import { existsSync, readFileSync } from "node:fs"
 import agentsJson from "../agents/agents.json" with { type: "json" }
 import { BINARIES } from "../agents/ids.ts"
 import { windows } from "../platform.ts"
+import { systemPs } from "../system-programs.ts"
 import { recentWindowsProcesses } from "../windows-processes.ts"
 
 /** The shells a hook may run under: the agent is the first parent that is none of these. */
@@ -32,8 +33,8 @@ function processRow(line: string): PsRow | null {
 
 /** `ps` from an OS-managed folder only, with the bounds every process question keeps. */
 function runPs(args: string[]): string | null {
-  const command = ["/bin/ps", "/usr/bin/ps", "/run/current-system/sw/bin/ps"].find(existsSync)
-  if (command === undefined) return null
+  const command = systemPs()
+  if (command === null) return null
   const ps = spawnSync(command, args, {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "ignore"],

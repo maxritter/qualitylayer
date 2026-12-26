@@ -8,6 +8,7 @@
 import { spawnSync } from "node:child_process"
 import { readlinkSync, realpathSync } from "node:fs"
 import { platform } from "node:os"
+import { MACOS_LSOF, systemPs } from "../system-programs.ts"
 
 export type Process = { pid: number; ppid: number; args: string }
 
@@ -46,10 +47,15 @@ export function strayWorkers(
 }
 
 function listProcesses(): Process[] {
-  const run = spawnSync("ps", ["-axo", "pid=,ppid=,args="], { encoding: "utf8", timeout: 5000 })
+  const ps = systemPs()
+  if (ps === null) return []
+  const run = spawnSync(ps, ["-axo", "pid=,ppid=,args="], {
+    encoding: "utf8",
+    timeout: 5000,
+  })
   if (run.status !== 0) return []
   return run.stdout.split("\n").flatMap((line) => {
-    const row = line.trim().match(/^(\d+)\s+(\d+)\s+(.*)$/)
+    const row = line.trim().match(/^(\d+)\s+(\d+)\s+(\S.*)$/)
     return row === null ? [] : [{ pid: Number(row[1]), ppid: Number(row[2]), args: row[3] ?? "" }]
   })
 }
@@ -62,7 +68,7 @@ function folderOfProcess(pid: number): string | null {
       return null
     }
   }
-  const run = spawnSync("lsof", ["-a", "-p", String(pid), "-d", "cwd", "-Fn"], {
+  const run = spawnSync(MACOS_LSOF, ["-a", "-p", String(pid), "-d", "cwd", "-Fn"], {
     encoding: "utf8",
     timeout: 5000,
   })

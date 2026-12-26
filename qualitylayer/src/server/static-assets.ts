@@ -24,6 +24,7 @@ function acceptsGzip(header: string | null): boolean {
 }
 
 type CacheLimits = { entries: number; bytes: number }
+const CACHE_LIMITS: CacheLimits = { entries: 16, bytes: 8 * 1024 * 1024 }
 type CacheState = {
   limits: CacheLimits
   cache: Map<string, Entry>
@@ -129,7 +130,7 @@ function shouldCompressAsset(request: Request, type: string, size: number): bool
 }
 
 /** Only the public, immutable application assets use this cache; task and API responses do not. */
-export function createStaticAssets(limits = { entries: 16, bytes: 8 * 1024 * 1024 }) {
+export function createStaticAssets(limits = CACHE_LIMITS) {
   const state: CacheState = {
     limits,
     cache: new Map<string, Entry>(),

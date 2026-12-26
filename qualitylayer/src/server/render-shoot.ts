@@ -20,6 +20,10 @@ import {
 } from "./render-scripts.ts"
 import { openStates } from "./render-states.ts"
 
+/** What a picture may not reach: an artifact stands alone, a page of the person's own server loads its files but opens no socket. */
+const blockedSchemes = (capture: UrlShotSpec | undefined): string[] =>
+  capture ? ["ws", "wss"] : ["http", "https", "ws", "wss"]
+
 async function setupTarget(
   send: Send,
   sessionId: string,
@@ -35,7 +39,7 @@ async function setupTarget(
   await send("Network.enable", {}, sessionId)
   await send(
     "Network.setBlockedURLs",
-    { urls: capture ? ["ws://*", "wss://*"] : ["http://*", "https://*", "ws://*", "wss://*"] },
+    { urls: blockedSchemes(capture).map((scheme) => `${scheme}://*`) },
     sessionId,
   )
   await send(

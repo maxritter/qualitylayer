@@ -2,7 +2,8 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
-import { type GitObjectReader, gitObjectDigest, readGitObject } from "./git-object.ts"
+import { gitObjectId } from "../git/object-id.ts"
+import { type GitObjectReader, readGitObject } from "./git-object.ts"
 import type { MemoryIndexSnapshot } from "./repository-index.ts"
 import { decodeMemoryFile, type RegisteredMemoryRepository } from "./repository-io.ts"
 import { MEMORY_EXCHANGE_FILES_MAX, MEMORY_RECORD_MAX_BYTES } from "./validation.ts"
@@ -183,10 +184,7 @@ export class MemoryRepositorySnapshot {
       maximum,
       algorithm: this.selection.index.algorithm,
     })
-    if (
-      bytes.length > maximum ||
-      gitObjectDigest(kind, bytes, this.selection.index.algorithm) !== oid
-    )
+    if (bytes.length > maximum || gitObjectId(kind, bytes, this.selection.index.algorithm) !== oid)
       throw new Error("Git memory object does not match the pinned index snapshot")
     this.assertCurrent()
     return bytes

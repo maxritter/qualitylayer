@@ -1,6 +1,7 @@
 import { TERMINAL_FONT_FAMILY } from "./fonts.ts"
 import type { TerminalTheme } from "./view.ts"
 
+const LINE_HEIGHTS = [1.3, 1.5, 1.7] as const
 export type TerminalAppearance = {
   fontSize: number
   /** An installed font to try first, such as a Nerd Font; "" draws with Geist Mono. */
@@ -8,7 +9,7 @@ export type TerminalAppearance = {
   fontWeight: "normal" | "500" | "bold"
   /** Extra pixels between characters; negative values tighten wide fonts. */
   letterSpacing: number
-  lineHeight: 1.3 | 1.5 | 1.7
+  lineHeight: (typeof LINE_HEIGHTS)[number]
   palette: "app" | "light" | "dark"
   /** Draw with WebGL; off, or when WebGL fails, the terminal draws without it. */
   webgl: boolean
@@ -64,7 +65,7 @@ export function readTerminalAppearance(): TerminalAppearance {
     letterSpacing: within(value.letterSpacing, LETTER_SPACING_RANGE)
       ? (value.letterSpacing as number)
       : d.letterSpacing,
-    lineHeight: value.lineHeight === 1.5 || value.lineHeight === 1.7 ? value.lineHeight : 1.3,
+    lineHeight: LINE_HEIGHTS.find((height) => height === value.lineHeight) ?? d.lineHeight,
     palette: value.palette === "light" || value.palette === "dark" ? value.palette : "app",
     webgl: value.webgl !== false,
     cursorBlink: value.cursorBlink !== false,

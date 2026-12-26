@@ -180,11 +180,14 @@ function opinionWord(task: Pick<Task, "overrides">, point: "plan" | "change"): b
   return null
 }
 
+/** What a task runs with when Settings say nothing about its reviews. */
+const REVIEWS_ON: FlowSettings = { secondOpinion: true }
+
 export function flowFor(
   task: Pick<Task, "ui" | "overrides" | "profile"> & { layout?: string },
   plan: Outline | null,
   signals: FlowSignals = NO_SIGNALS,
-  settings: FlowSettings = { secondOpinion: true },
+  settings: FlowSettings = REVIEWS_ON,
 ): Flow {
   const slices = plan !== null ? codeSlices(plan) : []
   const risky = riskyPlan(plan, signals)

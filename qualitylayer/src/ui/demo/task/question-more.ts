@@ -147,14 +147,15 @@ export function demoMore(task: TaskDetail, open: Question, request: string, onCh
   const at = Date.now()
   const asked: Question = { ...open, more: { request, at } }
   task.question = asked
-  if (knob("more") === "late") return asked
-  const kind = moreKind(request)
-  setTimeout(() => {
-    if (applyTakenMore(task, open.id, at, kind)) onChange()
-  }, DEMO_TAKEN_MS)
-  setTimeout(() => {
-    if (applyAnsweredMore(task, open.id, at, kind, request)) onChange()
-  }, DEMO_ANSWERED_MS)
+  if (knob("more") !== "late") {
+    const kind = moreKind(request)
+    setTimeout(() => {
+      if (applyTakenMore(task, open.id, at, kind)) onChange()
+    }, DEMO_TAKEN_MS)
+    setTimeout(() => {
+      if (applyAnsweredMore(task, open.id, at, kind, request)) onChange()
+    }, DEMO_ANSWERED_MS)
+  }
   return asked
 }
 

@@ -15,13 +15,14 @@ export async function savedByHand<T>(
 ): Promise<Result<T>> {
   const before = await readArtifactSource(ctx, home, file)
   const done = await byHand(ctx, home, file, write)
-  if (!done.ok || !before.ok) return done
-  const after = await readArtifactSource(ctx, home, file)
-  if (after.ok)
-    await noteHandSave(
-      { ctx, home, file },
-      { from: before.data.revision, to: after.data.revision },
-      step,
-    )
+  if (done.ok && before.ok) {
+    const after = await readArtifactSource(ctx, home, file)
+    if (after.ok)
+      await noteHandSave(
+        { ctx, home, file },
+        { from: before.data.revision, to: after.data.revision },
+        step,
+      )
+  }
   return done
 }

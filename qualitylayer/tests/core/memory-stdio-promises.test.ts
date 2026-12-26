@@ -46,7 +46,7 @@ function fixture(timeout = 100) {
   }
   const spawn = spyOn(Bun, "spawn").mockImplementation((() => child) as unknown as typeof Bun.spawn)
   restores.push(() => spawn.mockRestore())
-  const stream = new MemoryStdio("fixture", "/unused", "/unused", "project", timeout)
+  const stream = MemoryStdio.start("fixture", "/unused", "/unused", "project", timeout)
   streams.push(stream)
   return { child, stream, output }
 }

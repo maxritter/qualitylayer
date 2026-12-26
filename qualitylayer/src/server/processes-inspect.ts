@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process"
 import { readFileSync } from "node:fs"
 import { powershell } from "../core/platform.ts"
+import { systemPs } from "../core/system-programs.ts"
 import { windowsProcessStart } from "../core/windows-processes.ts"
 
 /** What a Windows process query says of one process. */
@@ -76,7 +77,9 @@ export function commandOf(pid: number): string | null {
     const row = windowsProcessRows(`ProcessId = ${Math.trunc(pid)}`)[0]
     return row === undefined ? null : windowsCommand(row)
   }
-  const out = spawnSync("ps", ["-p", String(pid), "-o", "command="], {
+  const ps = systemPs()
+  if (ps === null) return null
+  const out = spawnSync(ps, ["-p", String(pid), "-o", "command="], {
     encoding: "utf8",
     timeout: 5000,
   })
@@ -105,7 +108,9 @@ function linuxStartTime(pid: number): number | null {
 }
 
 function psStartTime(pid: number): number | null {
-  const out = spawnSync("ps", ["-o", "lstart=", "-p", String(pid)], {
+  const ps = systemPs()
+  if (ps === null) return null
+  const out = spawnSync(ps, ["-o", "lstart=", "-p", String(pid)], {
     encoding: "utf8",
     timeout: 5000,
     env: { ...process.env, LC_ALL: "C", TZ: "UTC" },

@@ -16,6 +16,14 @@ export function answersFor(config: Config, machine: Machine, asked?: Answers): A
 
 export type Place = { answers: Answers; approvals: Answers; ask: boolean }
 
+const thisMachine = (env: Machine["env"]): Machine => ({
+  os: process.platform,
+  release: release(),
+  env,
+  exists: existsSync,
+  has: (command) => Bun.which(command) !== null,
+})
+
 /**
  * Where a new task asks its questions and its approvals, and whether to ask the person once: a flag
  * (`--terminal`, `--app`, or an App start) sets both; chosen rows set each side; CI keeps the App.
@@ -27,13 +35,7 @@ export function placeFor(
   config: Pick<Config, "answers" | "approvals" | "answerPlaceChosen">,
   env: Machine["env"],
   asked?: Answers,
-  machine: Machine = {
-    os: process.platform,
-    release: release(),
-    env,
-    exists: existsSync,
-    has: (command) => Bun.which(command) !== null,
-  },
+  machine: Machine = thisMachine(env),
   agent: AgentId = detectAgent(env),
 ): Place {
   if (asked !== undefined) return { answers: asked, approvals: asked, ask: false }

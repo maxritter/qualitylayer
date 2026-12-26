@@ -317,6 +317,16 @@ describe("keeping an artifact", () => {
     )
   })
 
+  test("a folder whose artifact.json says nothing is kept with its default page", async () => {
+    const { repo, task } = await draftAndPersonal()
+    const draft = join(task.dir, "artifacts", "add-project")
+    await writeFile(join(draft, "artifact.json"), "null\n")
+    const kept = await keepArtifact(repo.ctx, task.repoRoot, draft, input)
+    expect(kept.ok).toBe(true)
+    const said = await readFile(join(repo.dir, ARTIFACTS, "add-project", "artifact.json"), "utf8")
+    expect(JSON.parse(said)).toMatchObject({ entry: "index.html" })
+  })
+
   test("a personal artifact is kept in the repository too", async () => {
     const { repo } = await draftAndPersonal()
     const kept = await keepArtifact(

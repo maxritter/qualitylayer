@@ -74,8 +74,9 @@ export function own<T>(record: Record<string, T> | undefined, key: string): T | 
   return record && Object.hasOwn(record, key) ? record[key] : undefined
 }
 
+/** A model file may hold `"drawing": null`: that is none. */
 const hasUsableDrawing = ({ drawing }: DesignComponent): boolean =>
-  drawing !== undefined && validateWireframeSvg(drawing.svg).ok
+  drawing ? validateWireframeSvg(drawing.svg).ok : false
 
 export function componentSupport(component: DesignComponent): ComponentSupport {
   const { shadcn, props, body, id } = component

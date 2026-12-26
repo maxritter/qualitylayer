@@ -55,11 +55,20 @@ export function styleValue(style: string | undefined, property: PageStyle): stri
   return rule?.slice(rule.indexOf(":") + 1).trim()
 }
 
+/** Where another attribute goes: before `>`, or before `/>` unless that slash ends an unquoted value. */
+function tagEnd(html: string, { startOffset, endOffset, attrs = {} }: StyledTag): number {
+  const slash = endOffset - 2
+  const closes = html.slice(startOffset, endOffset).endsWith("/>")
+  return closes && Object.values(attrs).every((each) => each.endOffset <= slash)
+    ? slash
+    : endOffset - 1
+}
+
 export function withStyle(html: string, tag: StyledTag, property: PageStyle, value: string) {
   const kept = declarationsOf(tag.style ?? "").filter((rule) => nameOf(rule) !== property)
   const attribute = `style="${escapeAttribute([...kept, `${property}:${value}`].join(";"))}"`
   const old = tag.attrs?.style
   if (old) return html.slice(0, old.startOffset) + attribute + html.slice(old.endOffset)
-  const end = tag.endOffset - (html.slice(tag.startOffset, tag.endOffset).endsWith("/>") ? 2 : 1)
+  const end = tagEnd(html, tag)
   return `${html.slice(0, end).trimEnd()} ${attribute}${html.slice(end)}`
 }

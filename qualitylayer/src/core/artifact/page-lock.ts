@@ -85,7 +85,8 @@ export async function pageLock(ctx: Ctx, home: ArtifactHome, file: string): Prom
 }
 
 const REMOVES = new Set<ArtifactMutation["action"]>(["rename", "delete", "deleteDraft"])
-const TO_A_NAME = new Set<ArtifactMutation["action"]>(["rename", "copy", "copyDraft"])
+const COPIES = new Set<ArtifactMutation["action"]>(["copy", "copyDraft"])
+const TO_A_NAME = new Set<ArtifactMutation["action"]>(["rename", ...COPIES])
 
 /** Why the name of a stop's page cannot be given away or taken by something else. */
 async function nameLock(
@@ -116,7 +117,9 @@ export async function guardPage(
   request: { change: ArtifactMutation; exists: boolean },
 ): Promise<Result<void>> {
   if (home.scope !== "task") return ok(undefined)
-  const why = (await nameLock(ctx, home, file, request)) ?? (await writeLock(ctx, home, file))
+  // A copy leaves the page as it was decided.
+  const lock = COPIES.has(request.change.action) ? closedLock : writeLock
+  const why = (await nameLock(ctx, home, file, request)) ?? (await lock(ctx, home, file))
   return why === null ? ok(undefined) : err({ code: "bad_args", message: why })
 }
 

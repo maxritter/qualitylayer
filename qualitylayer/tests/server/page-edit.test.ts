@@ -165,10 +165,27 @@ describe("what cannot be changed", () => {
     expect(await disk()).toBe(PAGE)
   })
 
-  test("a closed task's page", async () => {
-    const { w, task, state } = await plan()
+  test("an approved page is still duplicated: the copy is another artifact", async () => {
+    const { w, task, id, state, disk } = await plan()
+    await approve(w, task.slug)
+    const { revision } = await state()
+    const copy = { action: "copy", name: "my-variation", expected: revision }
+    const made = "artifacts/my-variation.html"
+    expect(unwrap(await artifactWorkspaceWrite(w.ctx, "task", id, FILE, copy))).toMatchObject({
+      file: made,
+    })
+    expect(await Bun.file(join(task.dir, made)).text()).toContain("Bill what they use")
+    expect(await disk()).toBe(PAGE)
+  })
+
+  test("a closed task's page, also not to duplicate it", async () => {
+    const { w, task, id, state } = await plan()
     await setArchived(w.ctx, task, true)
-    expect((await state()).locked).toContain("This task is closed")
+    const { locked, revision } = await state()
+    expect(locked).toContain("This task is closed")
+    const copy = { action: "copy", name: "my-variation", expected: revision }
+    const done = await artifactWorkspaceWrite(w.ctx, "task", id, FILE, copy)
+    expect(done.ok ? "copied" : done.error.message).toContain("This task is closed")
   })
 
   test("the page's name: not renamed, deleted or given to another artifact", async () => {

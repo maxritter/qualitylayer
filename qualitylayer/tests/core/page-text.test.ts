@@ -147,6 +147,17 @@ describe("alignment and space above", () => {
     expect(style(PAGE, "padding-top", "8px")).toContain('<th style="padding-top:8px">Who')
   })
 
+  test("a slash that ends an unquoted value stays in it; one that closes the tag stays last", () => {
+    const styled = (tag: string) => {
+      const html = `<main>${tag}Who</a></main>`
+      return style(html, "text-align", "center").slice("<main>".length, -"Who</a></main>".length)
+    }
+    expect(styled("<a href=/>")).toBe('<a href=/ style="text-align:center">')
+    expect(styled("<a href=/docs/>")).toBe('<a href=/docs/ style="text-align:center">')
+    expect(styled('<a href="/docs/"/>')).toBe('<a href="/docs/" style="text-align:center"/>')
+    expect(styled("<a href=/docs />")).toBe('<a href=/docs style="text-align:center"/>')
+  })
+
   test("nothing but the two properties and their values", () => {
     expect(() => style(PAGE, "margin-top", "201px")).toThrow()
     expect(() => style(PAGE, "text-align", "center;color:red")).toThrow()

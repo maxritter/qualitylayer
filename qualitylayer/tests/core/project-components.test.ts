@@ -111,6 +111,19 @@ describe("project component resolution", () => {
     booking.body = { id: "dangling", componentId: "missing" }
     expect(inspectProjectComponent(broken, "booking").status).toBe("invalid")
   })
+
+  test("a custom component saved with no drawing is a broken definition, not a crash", () => {
+    const broken = structuredClone(model)
+    const drawn = { id: "drawn", name: "Drawn", shadcn: "custom", props: {}, drawing: null }
+    broken.components.drawn = drawn as unknown as DesignModel["components"][string]
+    const only = { id: "only", name: "Only", root: { id: "use", componentId: "drawn" } }
+    broken.screens = { only } as DesignModel["screens"]
+    expect(inspectProjectComponent(broken, "drawn").status).toBe("invalid")
+    const screen = broken.screens.only
+    if (!screen) throw new Error("Missing screen fixture")
+    expect(resolveProjectScreen(broken, screen).root.status).toBe("invalid")
+    expect(checkDesignModel(broken).findings).toHaveLength(1)
+  })
 })
 
 test("undo removes imported definitions only after removing their uses, and restores absent tokens", () => {

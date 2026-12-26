@@ -23,7 +23,11 @@ async function folderConfig(from: string): Promise<{ entry?: unknown; kind?: unk
   const path = join(from, LASTING_CONFIG)
   try {
     if ((await stat(path)).size > LASTING_CONFIG_MAX_BYTES) return {}
-    return JSON.parse(await readFile(path, "utf8")) as { entry?: unknown; kind?: unknown }
+    const said = JSON.parse(await readFile(path, "utf8")) as {
+      entry?: unknown
+      kind?: unknown
+    } | null
+    return said ?? {}
   } catch {
     return {}
   }

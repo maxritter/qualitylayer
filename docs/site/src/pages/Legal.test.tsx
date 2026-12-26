@@ -51,8 +51,20 @@ describe("the legal pages", () => {
     expect(page).not.toMatch(/TMG|ec\.europa\.eu\/consumers\/odr/);
   });
 
-  it("both pages show the date of the approved wording for the paid version", async () => {
-    for (const path of ["/privacy", "/terms"]) expect(text(await html(path))).toContain("Last updated 22 December 2026");
+  it("each page shows the date its approved wording last changed", async () => {
+    expect(text(await html("/privacy"))).toContain("Last updated 26 December 2026");
+    expect(text(await html("/terms"))).toContain("Last updated 22 December 2026");
+  });
+
+  it("the privacy policy tells the links people share now from those of older versions", async () => {
+    const page = text(await html("/privacy"));
+    const older = page.indexOf("Services for older versions");
+    const now = page.indexOf(
+      "When you share a page as a link, QualityLayer uploads that page to ShipStatic (Enhanced SRL, Romania), which stores and serves it and records your IP address. ShipStatic can read it, also with a password. It is deleted when the link ends, unless you keep it there. Nothing is uploaded until you create a link.",
+    );
+    expect(now).toBeGreaterThan(0);
+    expect(now).toBeLessThan(older);
+    expect(page.indexOf("Old share links.")).toBeGreaterThan(older);
   });
 
   it("no legal page calls QualityLayer free, offers a refund or keeps an open point", async () => {

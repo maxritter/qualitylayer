@@ -5,7 +5,7 @@
 .lg-article h2{margin:40px 0 10px;font-size:22px;line-height:1.35;font-weight:700;letter-spacing:-.015em}
 .lg-article h3{margin:24px 0 6px;font-size:17px;line-height:1.4;font-weight:650}
 .lg-article p,.lg-article li{max-width:70ch;color:var(--mx-ink2)}
-.lg-article p{margin:0 0 12px}
+.lg-article p{margin:0 0 12px;text-wrap:pretty}
 .lg-article ul{margin:0 0 12px;padding-left:20px;list-style:disc}
 .lg-article li{margin:4px 0}
 .lg-article .lg-lead{color:var(--mx-ink);font-size:18px;line-height:1.65}

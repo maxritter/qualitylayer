@@ -102,7 +102,7 @@ function ProofAndReview() {
     <section className="cp-proof" aria-labelledby="proof">
       <h2 id="proof">How QualityLayer carries proof into review</h2>
       <ul>
-        <li><b>Before code</b><span>You read one page and approve it: what changes, what stays, and how it will be proven.</span></li>
+        <li><b>Before code</b><span>You read one page and approve it: what changes, what stays, and how it will be proven. You can <a href="/docs/artifacts#share">share it as a link</a> first.</span></li>
         <li><b>After the build</b><span><a href="/docs/steps/verify">Verify</a> records output, screenshots or files for each outcome. You then read <a href="/docs/steps/verify#items">one page with the result</a>, with the code beside it. It names every check that failed or did not run. An agent that did not write the code checks the change, unless it is small and routine or you turn that review off.</span></li>
         <li><b>Until it merges</b><span>With GitHub's <code>gh</code> CLI, QualityLayer <a href="/docs/steps/pull-request">follows PR checks and reviews</a>. You control the merge.</span></li>
       </ul>

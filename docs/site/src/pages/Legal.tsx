@@ -1,13 +1,13 @@
 import { Link, useLocation } from "react-router-dom";
 import Page from "@/components/Page";
 import SEO from "@/components/SEO";
-import { LEGAL_UPDATED, SELLER } from "@/lib/legal";
+import { PRIVACY_UPDATED, SELLER, TERMS_UPDATED } from "@/lib/legal";
 import { INDIVIDUAL, TRIAL_DAYS } from "@/lib/pricing";
 import { CONTACT_EMAIL, LICENSE_URL } from "@/lib/product";
 import "@/styles/legal.css";
 
 const Mail = () => <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>;
-const Updated = ({ date = LEGAL_UPDATED }: { date?: { iso: string; label: string } }) => (
+const Updated = ({ date }: { date: { iso: string; label: string } }) => (
   <p className="lg-stamp">
     Last updated <time dateTime={date.iso}>{date.label}</time>
   </p>
@@ -44,9 +44,9 @@ function Privacy() {
   return (
     <>
       <h1>Privacy policy</h1>
-      <Updated />
+      <Updated date={PRIVACY_UPDATED} />
       <p className="lg-lead">
-        QualityLayer runs on machines you control: tasks, Chats, artifacts, memories and terminal history stay there. Your chosen coding agent may send context to its provider under your account and settings. We process licence checks, trials, billing and updates as described here. The App sends no usage events.
+        QualityLayer runs on machines you control: tasks, Chats, artifacts, memories and terminal history stay there until you share them. Your chosen coding agent may send context to its provider under your account and settings. We process licence checks, trials, billing and updates as described here. The App sends no usage events.
       </p>
 
       <h2>Who is responsible</h2>
@@ -103,6 +103,11 @@ function Privacy() {
         We keep our own accounting records as the law requires: accounting vouchers for 8 years and business letters and e-mails for 6 years (§ 147 AO, Art. 6 (1) (c)).
       </p>
 
+      <h2>Shared links</h2>
+      <p>
+        When you share a page as a link, QualityLayer uploads that page to ShipStatic (Enhanced SRL, Romania), which stores and serves it and records your IP address. ShipStatic can read it, also with a password. It is deleted when the link ends, unless you keep it there. Nothing is uploaded until you create a link.
+      </p>
+
       <h2>Reports, wishes and questions</h2>
       <p>
         Open issue in the App opens a prefilled GitHub issue in your browser. QualityLayer sends nothing itself. When you open the link, your browser hands the prefilled text to GitHub: your title and description, the App, operating system, CLI and agent versions, the page you were on and the number of recent errors. You see everything before you post it, and GitHub publishes it under its own terms and privacy statement. We read and answer issues in our repository to fix bugs and improve QualityLayer (Art. 6 (1) (f)), without a promise to deliver.
@@ -120,7 +125,7 @@ function Privacy() {
           <strong>Teams.</strong> Tasks, plans, comments and files shared in a team are encrypted on your computer, so we store only ciphertext. To route them we also store the members' names and e-mail addresses, task names and steps, who asked whom, who read which version and each computer's public key (Art. 6 (1) (b)). The database is at Neon in Frankfurt, the encrypted files are at Cloudflare R2 in the EU. They have no automatic expiry; write to us and we delete them.
         </li>
         <li>
-          <strong>Share links.</strong> A link's content is encrypted with a key that never reaches us. Links and the comments on them end after 14 days.
+          <strong>Old share links.</strong> A link's content is encrypted with a key that never reaches us. Links and the comments on them end after 14 days.
         </li>
         <li>
           <strong>Notifications.</strong> Slack and e-mail notifications are no longer sent. Records of earlier connections and messages can remain in the database; write to us and we delete them.
@@ -151,7 +156,7 @@ function Terms() {
   return (
     <>
       <h1>Terms of service</h1>
-      <Updated />
+      <Updated date={TERMS_UPDATED} />
 
       <h2>1. Who and what</h2>
       <p>

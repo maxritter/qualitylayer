@@ -22,7 +22,7 @@ async function opened(css: string, body = "<main>Ferry</main>"): Promise<Page> {
   if (browser === null) throw new Error("no Chrome")
   const page = await browser.open("about:blank")
   await page.evaluate(
-    `document.documentElement.innerHTML = ${JSON.stringify(`<head><style>${css}</style></head><body>${body}</body>`)}; ${SET_PAGE_THEME}("dark")`,
+    `document.write(${JSON.stringify(`<!doctype html><head><style>${css}</style></head><body>${body}</body>`)}); document.close(); ${SET_PAGE_THEME}("dark")`,
   )
   return page
 }
@@ -115,10 +115,37 @@ describe.skipIf(chrome === null)("what a page shows", () => {
     expect((await paint(page)).shows).toBe(true)
   })
 
+  // What stands outside the flow gives the box around it no height.
+  test.each([
+    ["a slide over the page", "body{margin:0;overflow:hidden}main{position:absolute;inset:0}"],
+    ["an app shell", "html,body{margin:0;overflow:hidden}main{position:fixed;inset:0}"],
+    ["a page that never scrolls sideways", "body{overflow-x:hidden}main{position:absolute;top:0}"],
+    ["words that leave a closed box", "body{height:0;overflow:hidden}main{position:absolute}"],
+  ])("%s counts", async (_, css) => {
+    expect(await paint(await opened(css))).toEqual({ shows: true, content: true })
+  })
+
+  test("words count wherever they stand outside a closed box", async () => {
+    const box = (own: string, words: string) =>
+      `<div style="height:0;overflow:hidden;${own}"><p style="${words}">Ferry</p></div>`
+    const shows = async (own: string, words: string) =>
+      (await paint(await opened("", box(own, words)))).shows
+    expect(await shows("", "position:absolute")).toBe(true)
+    expect(await shows("position:relative", "position:fixed")).toBe(true)
+    expect(await shows("position:relative", "position:absolute")).toBe(false)
+    expect(await shows("transform:scale(1)", "position:fixed")).toBe(false)
+  })
+
+  test("a large gradient counts once it is named", async () => {
+    const sky = `<div role="img" aria-label="The sky" style="height:100vh;background:linear-gradient(teal,navy)"></div>`
+    expect((await paint(await opened("", sky))).shows).toBe(true)
+  })
+
   test.each([
     ["nothing visible", "main{visibility:hidden}"],
     ["words outside the page", "main{position:absolute;left:-9999px}"],
     ["words in a closed box", "main{height:0;overflow:hidden}"],
+    ["words in a closed page", "html{overflow:hidden}body{height:0;overflow:hidden}"],
   ])("%s does not", async (_, css) => {
     expect(await paint(await opened(css))).toEqual({ shows: false, content: true })
   })

@@ -94,13 +94,15 @@ async function saveShotPictures(
   return ok(pictures)
 }
 
+/** Who hears of the page as it was drawn, and what drawing it may cost. */
+type Drawing = { onRendered?: (html: string) => void; budget?: RenderBudget }
+
 export async function shotCmd(
   ctx: Ctx,
   at: Where,
   name: string,
   flags: ArtifactFlags,
-  onRendered?: (html: string) => void,
-  budget?: RenderBudget,
+  drawing: Drawing = {},
 ): Promise<Result<unknown>> {
   const params = validateShotParams(flags)
   if (!params.ok) return params
@@ -114,8 +116,7 @@ export async function shotCmd(
     chrome,
     flags,
     params: params.data,
-    onRendered,
-    budget,
+    ...drawing,
   })
 }
 
@@ -139,9 +140,7 @@ async function renderAndSaveShot(
     chrome: string
     flags: ArtifactFlags
     params: { matrix: boolean; theme: "light" | "dark"; askedWidth: number }
-    onRendered?: (html: string) => void
-    budget?: RenderBudget
-  },
+  } & Drawing,
 ): Promise<Result<unknown>> {
   const { chrome, flags, params, onRendered, budget } = input
   if (isDesign(entry) && params.theme === "dark")
@@ -204,14 +203,10 @@ export async function readArtifactPage(ctx: Ctx, name: string, page?: string) {
   const source = await registeredSource(ctx, selected.data)
   if (!source.ok || !/<script\b/i.test(source.data.html)) return source
   let html = source.data.html
-  const drawn = await shotCmd(
-    ctx,
-    at.data,
-    name,
-    page === undefined ? {} : { page },
-    (rendered) => {
+  const drawn = await shotCmd(ctx, at.data, name, page === undefined ? {} : { page }, {
+    onRendered: (rendered) => {
       html = rendered
     },
-  )
+  })
   return drawn.ok ? ok({ ...source.data, html }) : drawn
 }

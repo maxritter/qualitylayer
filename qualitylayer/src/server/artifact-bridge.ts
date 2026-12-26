@@ -440,6 +440,12 @@ ${PAGE_PLACES}${PAGE_EDIT}  const describe = (raw) => {
     drawn.style.width = Math.abs(b.x - a.x) + "px"; drawn.style.height = Math.abs(b.y - a.y) + "px";
   };
   const dropBox = () => { if (drawn) { drawn.remove(); drawn = null; } };
+  const focusFirst = () => {
+    const active = document.activeElement;
+    if (active && active !== document.body && active !== document.documentElement) return;
+    const first = document.querySelector("a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])");
+    if (first && first.focus) first.focus({ preventScroll: true });
+  };
   const arm = (on) => {
     if (armed === on) return;
     press = null; dropBox(); unhover();
@@ -448,12 +454,10 @@ ${PAGE_PLACES}${PAGE_EDIT}  const describe = (raw) => {
     (document.head || document.documentElement).appendChild(armedStyle);
     const selection = getSelection();
     if (selection) selection.removeAllRanges();
-    const active = document.activeElement;
-    if (!active || active === document.body || active === document.documentElement) {
-      const first = document.querySelector("a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])");
-      if (first && first.focus) first.focus({ preventScroll: true });
-    }
+    focusFirst();
   };
+  // A browser may refuse this until the page itself has the keyboard: then it is done when that comes.
+  addEventListener("focus", (event) => { if (armed && event.target === window) focusFirst(); });
   // One mark ends single-shot mode; select mode stays armed while the person points.
   const marked = (data) => { if (!selecting) arm(false); post(Object.assign({ kind: "mark" }, data)); };
   const elementMark = (el, py, extra) => {

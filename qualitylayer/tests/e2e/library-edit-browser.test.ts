@@ -110,7 +110,8 @@ browserTest(
     await frame.locator("h1").click()
     await page.keyboard.press("End")
     await page.keyboard.type(" now")
-    await frame.locator("p").click()
+    // The page is drawn a little smaller, which the middle of a short line does not allow for.
+    await frame.locator("p").click({ position: { x: 20, y: 4 } })
     await page.keyboard.press("End")
     await page.keyboard.type(" Or ask us for an invoice, we send one the same day.", { delay: 40 })
     await page.keyboard.press("Enter")

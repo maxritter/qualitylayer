@@ -50,10 +50,12 @@ async function renderTerminalShow(
         ...(flags.project === true ? { project: true } : {}),
         ...(flags.page === undefined ? {} : { page: flags.page }),
       },
-      (page) => {
-        rendered = page
+      {
+        onRendered: (page) => {
+          rendered = page
+        },
+        budget: { timeoutMs: LOOKS_WITHIN_S * 1000 },
       },
-      { timeoutMs: LOOKS_WITHIN_S * 1000 },
     )
     if (shot.ok) picture = String((shot.data as { picture: string }).picture)
     else guidance = shot.error.message

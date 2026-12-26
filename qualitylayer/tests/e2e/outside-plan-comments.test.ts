@@ -193,9 +193,13 @@ inApp("words typed on the Plan's page are there for a person who left at once an
     await page.getByTestId("stop-edit").click()
     const low = frame.locator("#p6")
     await webExpect(low).toHaveAttribute("data-ql-text", "")
-    await low.click()
+    // The page may still scroll there; a click then lands beside the words.
+    await webExpect(async () => {
+      await low.click()
+      await webExpect(frame.locator("#p6[data-ql-chosen]")).toHaveCount(1, { timeout: 500 })
+    }).toPass()
     await page.keyboard.type("NAV2 ")
-    await page.getByRole("button", { name: /^Home/ }).first().click()
+    await page.getByRole("button", { name: /^Home/ }).first().click({ delay: 60 })
     await webExpect.poll(() => Bun.file(file).text()).toContain("NAV2")
     await page.goBack()
     await webExpect(frame.locator("#p6")).toContainText("NAV2", { timeout: 20_000 })

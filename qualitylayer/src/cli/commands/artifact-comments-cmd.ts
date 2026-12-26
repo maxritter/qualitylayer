@@ -37,8 +37,10 @@ async function addCommentSub(
     )
   let html = await ctx.fs.readFile(page.path)
   if (/<script\b/i.test(html) && findChrome((n) => ctx.env.get(n)) !== null) {
-    const shot = await shotCmd(ctx, at, name, flags, (rendered) => {
-      html = rendered
+    const shot = await shotCmd(ctx, at, name, flags, {
+      onRendered: (rendered) => {
+        html = rendered
+      },
     })
     if (!shot.ok) return shot
   }

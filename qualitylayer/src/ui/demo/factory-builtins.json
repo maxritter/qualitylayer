@@ -1944,7 +1944,7 @@
             "origin": "builtin",
             "kind": "check",
             "version": "1.0.0",
-            "digest": "90e1aeaebe66db5695ece4381a1b985b684f60aa8527cf7d24c2e1d80d92f8e5"
+            "digest": "d6588930985c6855b4b4c88b0d78e14415937235ec802f3c63aaa1b871143de8"
           },
           "ql/review/concurrency-and-races": {
             "origin": "builtin",

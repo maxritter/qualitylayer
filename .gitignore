@@ -36,6 +36,8 @@ lib/
 !docs/site/src/lib/
 lib64/
 parts/
+# The screens the demo's pages are built from (src/ui/demo/pages/source/build.ts)
+!qualitylayer/src/ui/demo/pages/source/parts/
 sdist/
 var/
 wheels/

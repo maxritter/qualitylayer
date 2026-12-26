@@ -13,7 +13,7 @@ import { readSent, recordOutsideApproval, sendFinal } from "../../src/core/integ
 import { outsideState, sendFromApp } from "../../src/core/integrations/approval-app.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { readShipRecord } from "../../src/core/ship/choice.ts"
-import { listTasks, type Task } from "../../src/core/task/store.ts"
+import { appendEvent, listTasks, type Task } from "../../src/core/task/store.ts"
 import { type Ctx, realCtx } from "../../src/ctx.ts"
 import { type FakeGitHub, fakeGitHub } from "../helpers/fakeGitHub.ts"
 import { leaveAtPlan, runAgent } from "../helpers/scriptedAgent.ts"
@@ -183,6 +183,12 @@ test("an approval its reviewer took back, or one of a commit the checkout has le
   await repo.git(["commit", "--quiet", "--allow-empty", "-m", "another session's"])
   github.setPr([approved])
   await nothing()
+  // The same while the agents check that commit again.
+  const events = join(task.runtimeDir, "events.ndjson")
+  const recorded = readFileSync(events)
+  await appendEvent(ctx, task, { event: "verify_reopened", from: "verify", to: "verify" })
+  await nothing()
+  writeFileSync(events, recorded)
   github.setPr([])
   await repo.git(["reset", "--quiet", "--keep", head])
 })

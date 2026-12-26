@@ -2,15 +2,17 @@
 // `&state=no-licence`, `signed-out` or `done`), `no-agent` (a new computer), `first-run`, `handover` and `browser`.
 // Each one renders the real component on an in-memory API, so nothing leaves the page.
 
-import { type AgentHealth, accountShown } from "../../core/agents/health-types.ts"
-import type { FoundProject } from "../../core/agents/history.ts"
-import { AGENT_NAMES, BINARIES, NATIVE_AGENTS, type NativeAgent } from "../../core/agents/ids.ts"
+import type { AgentHealth } from "../../core/agents/health-types.ts"
+import type { NativeAgent } from "../../core/agents/ids.ts"
 import type { SetupMilestone } from "../../server/setup.ts"
-import type { Api, Licence, SetupState } from "../api.ts"
+import type { Api, SetupState } from "../api.ts"
 import type { Page } from "../Handover.tsx"
 import type { SetupPageApi } from "../Setup.tsx"
 import { demoAgentSetup } from "./agent-setup.ts"
-import { demoKeyRefusal, demoLicenceNamed, TRIAL_DAYS } from "./licence.ts"
+import { notInstalled, setupAgents, setupHealth, signedOut } from "./setup-agents.ts"
+import { demoFoundProjects } from "./setup-found-projects.ts"
+import { licenceRequest, NEW_TRIAL, openingLicence } from "./setup-licence.ts"
+import { setupMomentFrom } from "./setup-moments.ts"
 import { DEMO_VERSION } from "./version.ts"
 
 export const SCREENS = ["setup", "no-agent", "first-run", "handover", "browser"] as const
@@ -19,103 +21,6 @@ export type Screen = (typeof SCREENS)[number]
 export function screenFrom(search: string): Screen | undefined {
   const asked = new URLSearchParams(search).get("screen")
   return SCREENS.find((screen) => screen === asked)
-}
-
-const agent = (name: NativeAgent, version: string | null): SetupState["agents"][number] => ({
-  agent: name,
-  label: AGENT_NAMES[name],
-  path: version === null ? null : `/usr/local/bin/${BINARIES[name]}`,
-  version,
-  ready: version !== null,
-})
-
-/**
- * The repositories Setup finds in the demo's agents' history: three worked in this week or last, one
- * a while ago. Made-up folders; none is on any disk.
- */
-function demoFoundProjects(now = Date.now()): FoundProject[] {
-  const day = 86_400_000
-  // The story (`?story`) finds the projects its day is in: acme/platform, acme/payments and the website.
-  if (typeof location !== "undefined" && new URLSearchParams(location.search).has("story"))
-    return [
-      {
-        path: "/Users/you/code/platform",
-        sessions: 42,
-        lastAt: now - 2 * day,
-        agents: ["claude-code", "codex", "cursor"],
-        recent: true,
-      },
-      {
-        path: "/Users/you/code/payments",
-        sessions: 23,
-        lastAt: now - 3 * day,
-        agents: ["claude-code", "codex"],
-        recent: true,
-      },
-      {
-        path: "/Users/you/code/website",
-        sessions: 18,
-        lastAt: now - 4 * day,
-        agents: ["claude-code", "opencode"],
-        recent: true,
-      },
-      {
-        path: "/Users/you/code/docs-site",
-        sessions: 2,
-        lastAt: now - 21 * day,
-        agents: ["claude-code", "pi"],
-        recent: false,
-      },
-    ]
-  return [
-    {
-      path: "/Users/you/code/platform",
-      sessions: 42,
-      lastAt: now - 2 * day,
-      agents: ["claude-code", "codex", "cursor"],
-      recent: true,
-    },
-    {
-      path: "/Users/you/code/web",
-      sessions: 18,
-      lastAt: now - 4 * day,
-      agents: ["claude-code", "grok"],
-      recent: true,
-    },
-    {
-      path: "/Users/you/code/infra",
-      sessions: 9,
-      lastAt: now - 6 * day,
-      agents: ["codex", "antigravity", "copilot"],
-      recent: true,
-    },
-    {
-      path: "/Users/you/code/docs-site",
-      sessions: 2,
-      lastAt: now - 21 * day,
-      agents: ["claude-code", "pi"],
-      recent: false,
-    },
-  ]
-}
-
-/**
- * The states of `?screen=setup` a new person meets besides the default: no licence yet, a trial that
- * ended, no connection for the licence, agents installed but none signed in, and every step done.
- */
-export type SetupMoment = "no-licence" | "trial-ended" | "offline" | "signed-out" | "done"
-
-const SETUP_MOMENTS: readonly SetupMoment[] = [
-  "no-licence",
-  "trial-ended",
-  "offline",
-  "signed-out",
-  "done",
-]
-
-export function setupMomentFrom(search: string): SetupMoment | undefined {
-  const asked = new URLSearchParams(search).get("state")
-  return SETUP_MOMENTS.find((moment) => moment === asked)
 }
 
 /**
@@ -140,69 +45,16 @@ const INSTALL_STEPS: readonly (readonly [string, SetupMilestone])[] = [
 const pause = (ms: number) =>
   ms > 0 ? new Promise<void>((resolve) => setTimeout(resolve, ms)) : Promise.resolve()
 
-/** `?state=signed-out`: every installed agent reads as signed out, so none is ready yet. */
-function signedOut(row: AgentHealth): AgentHealth {
-  if (row.status !== "available") return row
-  return {
-    ...row,
-    ...accountShown({
-      state: "signed-out",
-      checkedAt: row.checkedAt ?? Date.now(),
-      source: "Illustrative sign-in",
-    }),
-  }
-}
-
-/** The agents Setup lists: each with the version a found install reports, none when nothing is found. */
-function setupAgents(found: boolean, moment: SetupMoment | undefined): SetupState["agents"] {
-  const installed = (name: NativeAgent, version: string, there = found) =>
-    agent(name, there ? version : null)
-  return [
-    installed("claude-code", "2.1.289"),
-    installed("antigravity", "1.4.4"),
-    installed("codex", "0.160.0", found && moment !== "done"),
-    installed("pi", "1.2.0"),
-    installed("oh-my-pi", "19.4.9"),
-    installed("opencode", "2.0.29"),
-    installed("cursor", "2026.10.19"),
-    installed("grok", "1.0.62"),
-    installed("copilot", "1.0.105"),
-  ]
-}
-
-const OFFLINE = "Your licence could not be checked. Check your connection, then try again."
-
-/** A whole licence reading, as Setup's state holds it. */
-const setupLicence = (licence: Licence): SetupState["licence"] => ({
-  tier: null,
-  email: "",
-  expires: null,
-  daysLeft: null,
-  portal: "",
-  buy: "",
-  ...licence,
-  state: (licence.state ?? "missing") as SetupState["licence"]["state"],
-})
-
-const NEW_TRIAL: Licence = { state: "active", tier: "trial", email: "", daysLeft: TRIAL_DAYS }
-
-function startingLicence(found: boolean, moment: SetupMoment | undefined): Licence {
-  if (moment === "no-licence") return demoLicenceNamed("missing")
-  if (moment === "trial-ended") return demoLicenceNamed("trial-ended")
-  if (moment === "offline") return { state: "validation_required" }
-  return found ? demoLicenceNamed("bought") : NEW_TRIAL
-}
-
 /**
  * Setup as the App Model draws it: a bought licence, the agents signed in with their plans and the projects from their
  * history; `no-agent` finds no agent at all. `?state=signed-out` has Claude Code and Codex installed but signed out, and
  * `?state=done` has Claude Code ready and no Codex. Open runs the installer's real steps, paced
- * `stepMs` apart, so the page shows its three milestones filling.
+ * `stepMs` apart, so the page shows its three milestones filling. `putConfig` is the demo App's own
+ * config writer: a pick at Setup lands where Settings reads it.
  */
 export function demoSetup(
   screen: Screen,
   search = "",
-  /** The demo App's own config writer: a pick at Setup lands where Settings reads it. */
   putConfig: (patch: unknown) => Promise<unknown> = async () => undefined,
   source?: Pick<
     Api,
@@ -215,44 +67,21 @@ export function demoSetup(
   const state: SetupState = {
     agents: setupAgents(found, moment),
     app: { folder: "/Applications/QualityLayer.app", installed: false },
-    licence: setupLicence(startingLicence(found, moment)),
+    licence: openingLicence(found, moment),
     entry: "/Users/you/.qualitylayer/bin/qualitylayer",
     asksPermissions: true,
     download: { mb: 133, diskMb: 483 },
   }
-  let asked = 0
-  const health = async (check: boolean): Promise<AgentHealth[]> => {
-    const observed = check ? await source?.checkAgents?.() : await source?.agentHealth?.()
-    return NATIVE_AGENTS.map((id) => {
-      if (!state.agents.some((entry) => entry.agent === id && entry.path !== null))
-        return {
-          agent: id,
-          status: "not-found",
-          checkedAt: Date.now(),
-          path: null,
-          version: null,
-          detail: "Not installed in this illustrative setup.",
-        }
-      const row: AgentHealth = observed?.find((entry) => entry.agent === id) ?? {
-        agent: id,
-        status: "not-checked",
-        checkedAt: null,
-        path: null,
-        version: null,
-        detail: null,
-      }
-      return moment === "signed-out" ? signedOut(row) : row
-    })
-  }
+  const health = setupHealth(state.agents, moment, source)
   return {
     state: async () => state,
     identity: async () => {
       const [config, who] = await Promise.all([source?.config(), source?.identity()])
       return { name: config?.profile?.name ?? who?.name ?? "" }
     },
-    agentHealth: () => health(false),
-    checkAgents: () => health(true),
-    agentSignIns: () => health(false),
+    agentHealth: health.read,
+    checkAgents: health.check,
+    agentSignIns: health.read,
     // The same agent rows as the App's own Setup: each agent's mark, plan and one action.
     agentSetup: async () => demoAgentSetup(),
     agentIntegration: source?.agentIntegration,
@@ -268,19 +97,7 @@ export function demoSetup(
       path,
     }),
     putConfig: async (patch) => putConfig(patch),
-    licence: async (key) => {
-      const refusal = demoKeyRefusal(key)
-      if (refusal !== null) throw new Error(refusal)
-      asked += 1
-      if (key === "") {
-        if (moment === "trial-ended") return
-        // The page asks once as it opens; the demo keeps these two on screen until the person asks.
-        if (moment === "no-licence" && asked === 1) return
-        if (moment === "offline" && asked === 1) throw new Error(OFFLINE)
-      }
-      if (state.licence.state !== "active" || key !== "")
-        state.licence = setupLicence(key === "" ? NEW_TRIAL : demoLicenceNamed("bought"))
-    },
+    licence: licenceRequest(state, moment),
     finish: async (onStep) => {
       for (const [step, milestone] of INSTALL_STEPS) {
         onStep(step, milestone)
@@ -301,14 +118,7 @@ export function afterSetup(api: Api, screen: Screen | undefined, search: string)
   if (moment !== "signed-out" && screen !== "no-agent") return null
   const shown = (rows: AgentHealth[]): AgentHealth[] =>
     screen === "no-agent"
-      ? rows.map((row) => ({
-          agent: row.agent,
-          status: "not-found",
-          checkedAt: row.checkedAt ?? Date.now(),
-          path: null,
-          version: null,
-          detail: "Not installed in this illustrative setup.",
-        }))
+      ? rows.map((row) => notInstalled(row.agent, row.checkedAt ?? Date.now()))
       : rows.map(signedOut)
   const base = screen === "no-agent" ? firstRun(api) : { ...api, tasks: async () => [] }
   return {

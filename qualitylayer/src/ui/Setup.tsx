@@ -1,22 +1,10 @@
 // First start and the selected machine's setup. Native installers and sign-in use its managed
 // terminal; Open puts the command line and skills in place, shown as three milestones in the foot.
 
-import {
-  BotIcon,
-  CheckIcon,
-  CircleXIcon,
-  DownloadIcon,
-  InfoIcon,
-  LoaderCircleIcon,
-  RotateCwIcon,
-  ServerIcon,
-  ShieldCheckIcon,
-  SquareTerminalIcon,
-} from "lucide-react"
+import { InfoIcon, ServerIcon } from "lucide-react"
 import type { ReactNode } from "react"
 import { Input } from "@/components/ui/input"
 import type { NativeAgent } from "../core/agents/ids.ts"
-import { BUY_URL } from "../core/licensing-client/links.ts"
 import { api as appApi, type Identity, type SetupApi, type SetupState, setupApi } from "./api.ts"
 import { Logo } from "./Logo.tsx"
 import { machineFrame } from "./machines/framed.ts"
@@ -25,24 +13,13 @@ import { MachineProject } from "./machines/MachineProject.tsx"
 import { CornerSwitch } from "./machines/MachineSwitch.tsx"
 import type { MachineHealthApi } from "./machines/useMachineSetup.ts"
 import type { ProjectTarget } from "./ProjectPicker.tsx"
+import { SetupFooter } from "./SetupFooter.tsx"
 import { ProjectsStep } from "./SetupProjects.tsx"
 import { PromptsStep } from "./SetupPrompts.tsx"
-import {
-  MILESTONES,
-  progressShare,
-  type SetupProgress,
-  type SetupPrompts,
-  useSetupFlow,
-} from "./setup-flow.ts"
-import {
-  Agents,
-  CopyButton,
-  DoneStrip,
-  Licence,
-  Problem,
-  type ProblemView,
-  UNREAD_LICENCE,
-} from "./setup-parts.tsx"
+import { Agents } from "./setup-agents.tsx"
+import { type SetupPrompts, useSetupFlow } from "./setup-flow.ts"
+import { DoneStrip, Licence, UNREAD_LICENCE } from "./setup-licence.tsx"
+import { CopyButton, Problem, type ProblemView } from "./setup-parts.tsx"
 import type { ProjectsApi, useFoundProjects } from "./use-found-projects.ts"
 
 /** The setup routes; `putConfig` is `PUT /api/config`, the App's own when absent. */
@@ -213,224 +190,6 @@ function SetupStepsBody({
       ) : found.available && !limited ? (
         <ProjectsStep found={found} />
       ) : null}
-    </div>
-  )
-}
-
-const MILESTONE_ICONS = [ShieldCheckIcon, SquareTerminalIcon, BotIcon]
-
-/** The milestones where the reason line was: done, at work, stopped, or still to come. */
-function Milestones({ progress }: { progress: SetupProgress }) {
-  const failed = progress.phase === "failed"
-  const opening = progress.phase === "opening"
-  return (
-    <>
-      <span className="q-onb-bar" aria-hidden="true">
-        <i style={{ transform: `scaleX(${progressShare(progress)})` }} />
-      </span>
-      <ol className="q-onb-ms" aria-label="Setting up QualityLayer">
-        {MILESTONES.map((milestone, at) => {
-          const now =
-            opening || at < progress.at
-              ? "done"
-              : at > progress.at
-                ? "next"
-                : failed
-                  ? "fail"
-                  : "work"
-          const Icon = MILESTONE_ICONS[at] ?? BotIcon
-          return (
-            <li key={milestone.id} className={now} data-milestone={milestone.id}>
-              {now === "done" ? (
-                <CheckIcon className="size-3.5" aria-hidden="true" />
-              ) : now === "work" ? (
-                <LoaderCircleIcon className="size-3.5 animate-spin" aria-hidden="true" />
-              ) : now === "fail" ? (
-                <CircleXIcon className="size-3.5" aria-hidden="true" />
-              ) : (
-                <Icon className="size-3.5" aria-hidden="true" />
-              )}
-              {milestone.label}
-              <span className="sr-only">
-                {now === "done"
-                  ? ", done"
-                  : now === "work"
-                    ? ", in progress"
-                    : now === "fail"
-                      ? ", could not finish"
-                      : ", next"}
-              </span>
-            </li>
-          )
-        })}
-      </ol>
-      <span className="sr-only" role="status">
-        {opening
-          ? "QualityLayer is ready"
-          : failed
-            ? "Setup could not finish"
-            : `${MILESTONES[progress.at]?.label ?? ""}, ${Math.round(progressShare(progress) * 100)} percent`}
-      </span>
-    </>
-  )
-}
-
-function BusyButton({ label }: { label: string }) {
-  return (
-    <button type="button" className="q-btn primary end" disabled aria-busy="true">
-      <LoaderCircleIcon className="size-3.5 animate-spin" aria-hidden="true" />
-      {label}
-    </button>
-  )
-}
-
-/** What the foot says beside Open when something waits: one quiet line, never a block. */
-function footNote(flow: ReturnType<typeof useSetupFlow>): string | null {
-  if (flow.guided && !flow.agentReady)
-    return flow.agentInstalled
-      ? "Sign in to an agent to start a task."
-      : "Install an agent to start a task."
-  if (flow.guided && !flow.projectPath.trim()) return "Choose a project to start a task."
-  if (flow.guided) return null
-  if (!flow.agentReady)
-    return flow.agentInstalled
-      ? "You can sign in to an agent later."
-      : "You can install an agent later."
-  return null
-}
-
-/** Said before Setup starts: what it downloads, and the disk space that takes where it was measured. */
-function DownloadNote({ size }: { size: NonNullable<SetupState["download"]> }) {
-  return (
-    <span className="note q-onb-download" data-testid="setup-download">
-      <DownloadIcon className="size-3.5" aria-hidden="true" />
-      <span>
-        Security checks: <span className="whitespace-nowrap">{size.mb} MB download</span>
-        {size.diskMb === undefined ? null : (
-          <>
-            , <span className="whitespace-nowrap">{size.diskMb} MB on disk</span>
-          </>
-        )}
-      </span>
-    </span>
-  )
-}
-
-/** The foot beside Open at rest: what waits, and what Setup downloads. */
-function FootLines({ flow }: { flow: ReturnType<typeof useSetupFlow> }) {
-  const note = footNote(flow)
-  const size = !flow.installed && flow.canInstall ? flow.state?.download : undefined
-  if (note === null && size === undefined) return null
-  return (
-    <span className="q-onb-foot-lines">
-      {note === null ? null : <span className="note">{note}</span>}
-      {size === undefined ? null : <DownloadNote size={size} />}
-    </span>
-  )
-}
-
-/** The main action names how many chosen projects it adds. */
-export function openLabel(chosen: number): string {
-  if (chosen === 0) return "Open QualityLayer"
-  return `Open with ${chosen} ${chosen === 1 ? "project" : "projects"}`
-}
-
-function SetupFooter({
-  flow,
-  canStartTask,
-}: {
-  flow: ReturnType<typeof useSetupFlow>
-  canStartTask: boolean
-}) {
-  const progress = flow.progress
-  const state = flow.state as SetupState
-  const failed = progress?.phase === "failed"
-  let lead: React.ReactNode = null
-  let action: React.ReactNode
-  if (progress !== null) {
-    lead = <Milestones progress={progress} />
-    action = failed ? (
-      <button type="button" className="q-btn primary end" onClick={() => void flow.open()}>
-        <RotateCwIcon className="size-3.5" aria-hidden="true" />
-        Try again
-      </button>
-    ) : (
-      <BusyButton label={progress.phase === "opening" ? "Opening…" : "Setting up…"} />
-    )
-  } else if (flow.working === "open") {
-    action = <BusyButton label="Opening…" />
-  } else if (flow.blocked !== null) {
-    action = (
-      <button type="button" className="q-btn primary end" onClick={flow.recheck}>
-        <RotateCwIcon className="size-3.5" aria-hidden="true" />
-        Check again
-      </button>
-    )
-  } else if (state.licence.state === "trial_expired") {
-    // Reading stays open without a licence: Open leads to the App, a plan is the way on.
-    lead = <FootLines flow={flow} />
-    action = (
-      <span className="q-onb-actions">
-        <button
-          type="button"
-          className="q-btn"
-          disabled={!flow.canOpen}
-          onClick={() => void flow.open()}
-        >
-          Open QualityLayer
-        </button>
-        <a
-          className="q-btn primary"
-          href={state.licence.buy || BUY_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Choose a plan
-        </a>
-      </span>
-    )
-  } else {
-    lead = <FootLines flow={flow} />
-    // One filled button: the task once everything for it is there, until then Open.
-    const startable = canStartTask && flow.guidedStartable
-    const open = (
-      <button
-        type="button"
-        className={`q-btn ${startable ? "" : "primary "}end`}
-        disabled={!flow.canOpen}
-        onClick={() => void flow.open()}
-      >
-        {openLabel(flow.found.available && !flow.guided ? flow.found.chosen.size : 0)}
-      </button>
-    )
-    // Side by side on a guided setup, so the main action never changes its words while typing.
-    action =
-      flow.guided && canStartTask ? (
-        <span className="q-onb-actions">
-          {open}
-          <button
-            type="button"
-            className={`q-btn${startable ? " primary" : ""}`}
-            disabled={!startable}
-            onClick={() => void flow.startTask()}
-          >
-            Start a task
-          </button>
-        </span>
-      ) : (
-        open
-      )
-  }
-  return (
-    <div className="q-onb-tail">
-      {flow.problem !== null ? <Problem problem={flow.problem} /> : null}
-      {flow.problem === null && flow.blocked !== null && progress === null ? (
-        <Problem problem={flow.blocked} />
-      ) : null}
-      <div className={`foot${progress === null ? "" : " q-onb-ft-prog"}${failed ? " failed" : ""}`}>
-        {lead}
-        {action}
-      </div>
     </div>
   )
 }

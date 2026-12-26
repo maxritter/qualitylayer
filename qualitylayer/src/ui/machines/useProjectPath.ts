@@ -13,6 +13,8 @@ type Check =
 /** A pause this long after typing checks the path; leaving the field or Enter checks at once. */
 const PAUSE_MS = 600
 
+const NOT_A_REPOSITORY = "This folder isn’t a Git repository."
+
 /** The path without trailing separators, in one pass (no backtracking regex). */
 function withoutTrailingSlashes(path: string): string {
   let end = path.length
@@ -52,7 +54,7 @@ function useFolderCheck(
       const folder = await api.projectFolder(expandHome(path, home.current))
       next = folder.checkout
         ? { kind: "ok", path, checkout: folder.checkout }
-        : { kind: "bad", path, line: "This folder isn’t a Git repository." }
+        : { kind: "bad", path, line: NOT_A_REPOSITORY }
     } catch {
       next = { kind: "bad", path, line: missing }
     }
@@ -81,6 +83,78 @@ function usePause() {
   return { start, stop }
 }
 
+/** The path field as it stands, for what typing, leaving and choosing do to it. */
+type PathField = {
+  text: string
+  value: string
+  check: Check
+  setText: (text: string) => void
+  onChange: (checkout: string) => void
+  folder: Omit<ReturnType<typeof useFolderCheck>, "check">
+  pause: ReturnType<typeof usePause>
+}
+
+const isChecked = ({ check, value }: Pick<PathField, "check" | "value">, path: string) =>
+  check.kind === "ok" && check.path === path.trim() && value !== ""
+
+/** The footer changes only on a checked path: leaving a checked one clears it once. */
+function leaveChecked({ value, onChange }: PathField) {
+  if (value !== "") onChange("")
+}
+
+function typePath(field: PathField, next: string) {
+  field.setText(next)
+  field.folder.cancel()
+  leaveChecked(field)
+  field.pause.start(() => void field.folder.run(next, true))
+}
+
+function checkNow(field: PathField, next: string) {
+  field.pause.stop()
+  field.setText(next)
+  if (next.trim() === "") return field.folder.cancel()
+  // Leaving a path already checked changes nothing.
+  if (isChecked(field, next)) return
+  leaveChecked(field)
+  void field.folder.run(next, false)
+}
+
+async function chooseFolder(field: PathField, api: FolderApi) {
+  const { folder, pause, setText, onChange } = field
+  try {
+    const picked = await api.pickProjectFolder?.()
+    if (picked?.kind !== "selected") return
+    // The chosen folder wins over a typed path still being checked.
+    pause.stop()
+    folder.cancel()
+    const path = picked.folder.path
+    setText(path)
+    if (picked.folder.checkout) {
+      folder.setCheck({ kind: "ok", path, checkout: picked.folder.checkout })
+      onChange(picked.folder.checkout)
+    } else {
+      folder.setCheck({ kind: "bad", path, line: NOT_A_REPOSITORY })
+      leaveChecked(field)
+    }
+  } catch {
+    folder.setCheck({
+      kind: "bad",
+      path: field.text,
+      line: "The folder couldn’t be chosen. Type its path.",
+    })
+  }
+}
+
+/** The repository as the field stands, for leaving Setup: null when it is empty, "bad" when it says why not. */
+async function settlePath(field: PathField): Promise<{ checkout: string | null } | "bad"> {
+  field.pause.stop()
+  if (field.text.trim() === "") return { checkout: null }
+  if (isChecked(field, field.text)) return { checkout: field.value }
+  const found = await field.folder.run(field.text, false)
+  if (found?.kind === "bad") return "bad"
+  return { checkout: found?.kind === "ok" ? found.checkout : null }
+}
+
 export type SettleProject = ReturnType<typeof useProjectPath>["settle"]
 
 /** The path field: what was typed or chosen, and the check that turns it into a repository. */
@@ -96,57 +170,16 @@ export function useProjectPath({
   api: FolderApi
 }) {
   const [text, setText] = useState(value)
-  const { check, run, cancel, setCheck } = useFolderCheck(api, machine, onChange)
+  const { check, ...folder } = useFolderCheck(api, machine, onChange)
   const pause = usePause()
-  const isChecked = (path: string) =>
-    check.kind === "ok" && check.path === path.trim() && value !== ""
-  // The footer changes only on a checked path: leaving a checked one clears it once.
-  const leaveChecked = () => {
-    if (value !== "") onChange("")
+  const field: PathField = { text, value, check, setText, onChange, folder, pause }
+  return {
+    text,
+    check,
+    ok: isChecked(field, text),
+    type: (next: string) => typePath(field, next),
+    now: (next: string) => checkNow(field, next),
+    choose: () => chooseFolder(field, api),
+    settle: () => settlePath(field),
   }
-  const type = (next: string) => {
-    setText(next)
-    cancel()
-    leaveChecked()
-    pause.start(() => void run(next, true))
-  }
-  const now = (next: string) => {
-    pause.stop()
-    setText(next)
-    if (next.trim() === "") return cancel()
-    // Leaving a path already checked changes nothing.
-    if (isChecked(next)) return
-    leaveChecked()
-    void run(next, false)
-  }
-  const choose = async () => {
-    try {
-      const picked = await api.pickProjectFolder?.()
-      if (picked?.kind !== "selected") return
-      // The chosen folder wins over a typed path still being checked.
-      pause.stop()
-      cancel()
-      const path = picked.folder.path
-      setText(path)
-      if (picked.folder.checkout) {
-        setCheck({ kind: "ok", path, checkout: picked.folder.checkout })
-        onChange(picked.folder.checkout)
-      } else {
-        setCheck({ kind: "bad", path, line: "This folder isn’t a Git repository." })
-        leaveChecked()
-      }
-    } catch {
-      setCheck({ kind: "bad", path: text, line: "The folder couldn’t be chosen. Type its path." })
-    }
-  }
-  /** The repository as the field stands, for leaving Setup: null when it is empty, "bad" when it says why not. */
-  const settle = async (): Promise<{ checkout: string | null } | "bad"> => {
-    pause.stop()
-    if (text.trim() === "") return { checkout: null }
-    if (isChecked(text)) return { checkout: value }
-    const found = await run(text, false)
-    if (found?.kind === "bad") return "bad"
-    return { checkout: found?.kind === "ok" ? found.checkout : null }
-  }
-  return { text, check, ok: isChecked(text), type, now, choose, settle }
 }

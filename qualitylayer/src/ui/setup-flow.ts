@@ -1,151 +1,21 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import type { NativeAgent } from "../core/agents/ids.ts"
-import type { SetupMilestone } from "../server/setup.ts"
-import { api as appApi } from "./api.ts"
-import type { SetupRefusal } from "./api-endpoints.ts"
 import { useQuery } from "./hooks.ts"
-import { ApiError } from "./http.ts"
-import type { MachineHealthApi } from "./machines/useMachineSetup.ts"
 import type { SettleProject } from "./machines/useProjectPath.ts"
 import type { ProjectTarget } from "./ProjectPicker.tsx"
 import type { SetupPageApi } from "./Setup.tsx"
 import { addCheckedProjects } from "./SetupProjects.tsx"
+import { problemOf, runGuidedStart, runSetupFinish } from "./setup-finish.ts"
+import { canStartGuidedTask, deriveSetupFlags } from "./setup-flags.ts"
+import { useLimitedApi, useMachineHealthApi } from "./setup-page-api.ts"
 import { type ProblemView, words } from "./setup-parts.tsx"
+import type { SetupProgress } from "./setup-progress.ts"
 import { useFoundProjects } from "./use-found-projects.ts"
 
-/** The three milestones Setup shows while it installs, in the order they run. */
-export const MILESTONES: readonly { id: SetupMilestone; label: string }[] = [
-  { id: "checks", label: "Security checks" },
-  { id: "cli", label: "Command line" },
-  { id: "agents", label: "Connecting agents" },
-]
-
-/** The install steps each milestone usually holds on a first start (core/install/install.ts). */
-const EXPECTED = [6, 5, 1] as const
+export { MILESTONES, progressShare, type SetupProgress } from "./setup-progress.ts"
 
 /** Whether agents run without permission prompts, or keep their own. */
 export type SetupPrompts = "own" | "bypass"
-
-/** Where an install stands: the milestone it is in, how many of its steps ran, and how it ends. */
-export type SetupProgress = {
-  at: number
-  within: number
-  seen: number
-  phase: "working" | "opening" | "failed"
-}
-
-/** The next step: a named milestone moves forward only; an unnamed one (an older server) is counted. */
-export function advance(progress: SetupProgress, milestone?: SetupMilestone): SetupProgress {
-  const seen = progress.seen + 1
-  const named = MILESTONES.findIndex((m) => m.id === milestone)
-  const at = Math.max(
-    progress.at,
-    named >= 0 ? named : seen <= EXPECTED[0] ? 0 : seen <= EXPECTED[0] + EXPECTED[1] ? 1 : 2,
-  )
-  return { ...progress, seen, at, within: at === progress.at ? progress.within + 1 : 1 }
-}
-
-/** How full the footer's bar is: each milestone a third, never quite full until it opens. */
-export function progressShare(progress: SetupProgress): number {
-  if (progress.phase === "opening") return 1
-  const expected = EXPECTED[progress.at] ?? 1
-  // A milestone that stopped before its first step still shows a red stretch where it stopped.
-  const within = Math.max(progress.within / expected, progress.phase === "failed" ? 0.3 : 0)
-  return (progress.at + Math.min(within, 0.95)) / MILESTONES.length
-}
-
-const STARTED: SetupProgress = { at: 0, within: 0, seen: 0, phase: "working" }
-
-/** A cause as the person reads it: the server's plain words, or a plain sentence over the raw ones. */
-export function problemOf(cause: unknown, fallback: string): ProblemView {
-  if (cause instanceof ApiError) {
-    const said = cause.detail as Partial<SetupRefusal> | undefined
-    if (said && typeof said === "object" && ("move" in said || "detail" in said))
-      return { title: cause.message, move: said.move ?? null, detail: said.detail ?? null }
-    return { title: fallback, move: "Try again.", detail: cause.message }
-  }
-  // A request that never reached the App (fetch's TypeError): the browser's words go to Details.
-  if (cause instanceof TypeError)
-    return {
-      title: fallback,
-      move: "Check that QualityLayer is still open, then try again.",
-      detail: cause.message,
-    }
-  return { title: words(cause), move: null, detail: null }
-}
-
-function canStartGuidedTask(opts: {
-  onStartTask?: (target: ProjectTarget, agent: NativeAgent) => void
-  readyAgent: NativeAgent | null
-  licensed: boolean
-  projectPath: string
-  working: "licence" | "open" | null
-  api: SetupPageApi
-}): boolean {
-  if (!opts.readyAgent || !opts.projectPath.trim() || opts.working !== null) return false
-  if (!opts.api.projectFolder || !opts.api.chooseProjectFolder) return false
-  return Boolean(opts.onStartTask && opts.licensed)
-}
-
-type SetupAnswers = {
-  api: SetupPageApi
-  name: string
-  nameDirty: React.RefObject<boolean>
-  savedName: React.RefObject<string>
-  /** The answer to Setup's permission question; null when it was not asked. */
-  prompts: SetupPrompts | null
-}
-
-/** Save what the person answered, before the install: it sets up the agents by their choice. */
-async function saveAnswers(opts: SetupAnswers): Promise<void> {
-  const trimmed = opts.name.trim()
-  if (opts.nameDirty.current && trimmed.length > 80)
-    throw new Error("Use 80 characters or fewer for your name.")
-  const renamed = opts.nameDirty.current && trimmed !== opts.savedName.current
-  if (renamed || opts.prompts !== null)
-    await (opts.api.putConfig ?? appApi.putConfig)({
-      ...(renamed ? { profile: { name: trimmed } } : {}),
-      ...(opts.prompts !== null ? { perm: opts.prompts } : {}),
-    })
-  if (renamed) {
-    opts.savedName.current = trimmed
-    opts.nameDirty.current = false
-  }
-}
-
-async function runSetupFinish(
-  opts: SetupAnswers & {
-    install: boolean
-    reload: () => void
-    setProgress: React.Dispatch<React.SetStateAction<SetupProgress | null>>
-    leave: () => Promise<void>
-  },
-): Promise<void> {
-  await saveAnswers(opts)
-  // Already installed, or a command line that cannot install: the App opens as it is.
-  if (!opts.install) {
-    await opts.leave()
-    return
-  }
-  opts.setProgress(STARTED)
-  try {
-    await opts.api.finish((_step, milestone) =>
-      opts.setProgress((now) => (now === null ? now : advance(now, milestone))),
-    )
-  } catch (cause) {
-    opts.setProgress((now) => (now === null ? now : { ...now, phase: "failed" }))
-    throw cause
-  }
-  opts.setProgress((now) => ({ ...(now ?? STARTED), phase: "opening" }))
-  opts.reload()
-  try {
-    await opts.leave()
-  } catch (cause) {
-    // Setup itself is done: back to its choices, with what stopped the next step.
-    opts.setProgress(null)
-    throw cause
-  }
-}
 
 function useSetupIdentityName(api: SetupPageApi) {
   const identity = useQuery(() => api.identity?.() ?? Promise.resolve(null), [api])
@@ -159,101 +29,6 @@ function useSetupIdentityName(api: SetupPageApi) {
     savedName.current = next
   }, [identity.data])
   return { name, setName, nameDirty, savedName }
-}
-
-const forbidden = (cause: unknown) => cause instanceof ApiError && cause.status === 403
-
-/**
- * The page's routes, noticing a page that may not check agents or read folders (a `serve` link): its
- * agent check falls back to the last reading, and Setup names the move instead of the refusal.
- */
-function useLimitedApi(api: SetupPageApi) {
-  const [limited, setLimited] = useState(false)
-  const pageApi = useMemo<SetupPageApi>(() => {
-    const { checkAgents, agentHealth, foundProjects } = api
-    return {
-      ...api,
-      ...(checkAgents
-        ? {
-            checkAgents: (async (agent?: NativeAgent) => {
-              try {
-                return await checkAgents.call(api, agent)
-              } catch (cause) {
-                if (!forbidden(cause) || !agentHealth) throw cause
-                setLimited(true)
-                return agentHealth.call(api)
-              }
-            }) as typeof checkAgents,
-          }
-        : {}),
-      ...(foundProjects
-        ? {
-            foundProjects: (async () => {
-              try {
-                return await foundProjects.call(api)
-              } catch (cause) {
-                if (forbidden(cause)) setLimited(true)
-                throw cause
-              }
-            }) as typeof foundProjects,
-          }
-        : {}),
-    }
-  }, [api])
-  return { pageApi, limited }
-}
-
-function useMachineHealthApi(api: SetupPageApi): MachineHealthApi | null {
-  return useMemo<MachineHealthApi | null>(() => {
-    const { agentHealth, checkAgents, agentSignIns } = api
-    if (!agentHealth || !checkAgents) return null
-    return {
-      agentHealth: () => agentHealth.call(api),
-      checkAgents: (agent) => checkAgents.call(api, agent),
-      agentSignIns: () => (agentSignIns ?? agentHealth).call(api),
-    }
-  }, [api])
-}
-
-async function runGuidedStart(opts: {
-  api: SetupPageApi
-  projectPath: string
-  readyAgent: NativeAgent
-  onStartTask: (target: ProjectTarget, agent: NativeAgent) => void
-}): Promise<void> {
-  if (!opts.api.projectFolder || !opts.api.chooseProjectFolder) return
-  const folder = await opts.api.projectFolder(opts.projectPath.trim())
-  if (!folder.checkout) throw new Error("That folder has no Git repository.")
-  const target = await opts.api.chooseProjectFolder(folder.checkout)
-  opts.onStartTask(target, opts.readyAgent)
-}
-
-function deriveSetupFlags(opts: {
-  state: Awaited<ReturnType<SetupPageApi["state"]>> | null
-  machine: Awaited<ReturnType<typeof appApi.agentSetup>> | null
-  machineHealth: MachineHealthApi | null
-  readyAgent: NativeAgent | null
-  shownInstalled: boolean | null
-  working: "licence" | "open" | null
-}) {
-  const { state, machine, machineHealth, readyAgent, shownInstalled, working } = opts
-  const licensed = state?.licence.state === "active"
-  const anyReady = state?.agents.some((a) => a.path !== null && a.ready) === true
-  const canInstall = state != null && (state.app.folder !== null || state.app.cliOnly === true)
-  const installed = state?.app.installed === true
-  const guided = machine !== null && (installed || state?.app.cliOnly === true)
-  const agentReady = machine && machineHealth ? readyAgent !== null : anyReady
-  // An agent installed (as the Agents step shows it, else as found), or agents that could not be looked
-  // for: "sign in later", not "install later".
-  const agentInstalled =
-    state?.agentsUnread === true ||
-    (machine && machineHealth && shownInstalled !== null
-      ? shownInstalled
-      : state?.agents.some((a) => a.path !== null) === true)
-  const blocked = !installed && state?.blocked ? state.blocked : null
-  // The licence, agents and projects can be set up in the App too: only a blocked install holds it shut.
-  const canOpen = state != null && blocked === null && working === null
-  return { licensed, installed, canInstall, guided, agentReady, agentInstalled, blocked, canOpen }
 }
 
 const ASKS_FOR_A_TRIAL = new Set(["missing", "validation_required", "trial_expired"])
@@ -278,13 +53,15 @@ function useSetupActivation(opts: {
       opts.setWorking(null)
     }
   }
-  // A trial that ended may be one of an earlier version: version 16 gives every computer a new one.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: once per page, when the licence is first seen missing
+  const latest = useRef(activate)
+  latest.current = activate
+  // Once per page, when the licence is first seen missing. A trial that ended may be one of an earlier
+  // version: version 16 gives every computer a new one.
   useEffect(() => {
     const licence = opts.licenceState
     if (licence === undefined || !ASKS_FOR_A_TRIAL.has(licence) || trialTried.current) return
     trialTried.current = true
-    void activate("")
+    void latest.current("")
   }, [opts.licenceState])
   return activate
 }
@@ -303,6 +80,37 @@ function useClearedOnLeave(clear: () => void) {
       latest.current()
     }
   }, [])
+}
+
+/** Runs one thing at a time behind Open, and keeps what stopped it. */
+function useGuardedRun(setWorking: (working: "open" | null) => void) {
+  const opening = useRef(false)
+  const [problem, setProblem] = useState<ProblemView | null>(null)
+  const runGuarded = async (task: () => Promise<void>, fallback: string) => {
+    if (opening.current) return
+    opening.current = true
+    setWorking("open")
+    setProblem(null)
+    try {
+      await task()
+    } catch (cause) {
+      setProblem(problemOf(cause, fallback))
+    } finally {
+      opening.current = false
+      setWorking(null)
+    }
+  }
+  return { problem, setProblem, runGuarded }
+}
+
+/** Adds the projects ticked in the list, and the one typed in the path field when it is not among them. */
+async function addChosen(
+  api: SetupPageApi,
+  found: ReturnType<typeof useFoundProjects>,
+  typed: string | null,
+) {
+  if (found.chosen.size > 0) await addCheckedProjects(found)
+  if (typed !== null && !found.chosen.has(typed)) await api.chooseProjectFolder?.(typed)
 }
 
 export function useSetupFlow(
@@ -329,10 +137,9 @@ export function useSetupFlow(
   const asksPrompts = state?.asksPermissions === true && !limited
   const [terminalRoot, setTerminalRoot] = useState<HTMLDivElement | null>(null)
   const { name, setName, nameDirty, savedName } = useSetupIdentityName(api)
-  const opening = useRef(false)
   const [working, setWorking] = useState<"licence" | "open" | null>(null)
   const [licenceError, setLicenceError] = useState<string | null>(null)
-  const [problem, setProblem] = useState<ProblemView | null>(null)
+  const { problem, setProblem, runGuarded } = useGuardedRun(setWorking)
   const [progress, setProgress] = useState<SetupProgress | null>(null)
   useClearedOnLeave(() => {
     setProgress(null)
@@ -364,21 +171,6 @@ export function useSetupFlow(
     api,
   })
 
-  const runGuarded = async (task: () => Promise<void>, fallback: string) => {
-    if (opening.current) return
-    opening.current = true
-    setWorking("open")
-    setProblem(null)
-    try {
-      await task()
-    } catch (cause) {
-      setProblem(problemOf(cause, fallback))
-    } finally {
-      opening.current = false
-      setWorking(null)
-    }
-  }
-
   const answers = { api, name, nameDirty, savedName, prompts: asksPrompts ? prompts : null }
   /** Install what is missing, then go on: a first task needs the command line and skills as Open does. */
   const finishThen = (next: () => Promise<void>, install = !installed && canInstall) =>
@@ -390,33 +182,28 @@ export function useSetupFlow(
       leave: next,
     })
 
-  const open = () =>
-    canOpen
-      ? runGuarded(async () => {
-          // Looked at before the install: a wrong folder stays on screen, where the field says why.
-          const project = (await settleProject.current?.()) ?? { checkout: null }
-          if (project === "bad") return
-          const typed = project.checkout
-          await finishThen(async () => {
-            if (found.chosen.size > 0) await addCheckedProjects(found)
-            if (typed !== null && !found.chosen.has(typed)) await api.chooseProjectFolder?.(typed)
-            onDone()
-          })
-        }, "Setup couldn’t finish")
-      : Promise.resolve()
+  const open = async () => {
+    if (!canOpen) return
+    await runGuarded(async () => {
+      // Looked at before the install: a wrong folder stays on screen, where the field says why.
+      const project = (await settleProject.current?.()) ?? { checkout: null }
+      if (project === "bad") return
+      await finishThen(async () => {
+        await addChosen(api, found, project.checkout)
+        onDone()
+      })
+    }, "Setup couldn’t finish")
+  }
 
   const missing = !installed && canInstall && state?.app.placed !== true
-  const startTask = () =>
-    guidedStartable && readyAgent && onStartTask
-      ? runGuarded(
-          () =>
-            finishThen(
-              () => runGuidedStart({ api, projectPath, readyAgent, onStartTask }),
-              missing,
-            ),
-          !missing ? "That folder couldn’t be opened" : "Setup couldn’t finish",
-        )
-      : Promise.resolve()
+  const startTask = async () => {
+    if (!guidedStartable || !readyAgent || !onStartTask) return
+    await runGuarded(
+      () =>
+        finishThen(() => runGuidedStart({ api, projectPath, readyAgent, onStartTask }), missing),
+      missing ? "Setup couldn’t finish" : "That folder couldn’t be opened",
+    )
+  }
 
   /** Read Setup again: after fixing what blocked the install, or after it could not be read. */
   const recheck = () => {

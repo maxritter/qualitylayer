@@ -1,23 +1,10 @@
-import { CheckIcon, CircleAlertIcon, CopyIcon, KeyRoundIcon, XIcon } from "lucide-react"
-import { type ReactNode, useEffect, useId, useRef, useState } from "react"
-import type { AgentHealth } from "../core/agents/health-types.ts"
-import type { SetupState } from "./api.ts"
-import { AgentHealthStatuses } from "./kit/AgentHealthStatus.tsx"
+import { CheckIcon, CircleAlertIcon, CopyIcon, XIcon } from "lucide-react"
+import { type ReactNode, useState } from "react"
 import { Disclosure } from "./kit/Fold.tsx"
-import { planLine } from "./licence-words.ts"
-import type { SetupPageApi } from "./Setup.tsx"
-import { useAgentHealth } from "./settings/AgentHealth.tsx"
-import { useIntegration } from "./settings/useIntegration.ts"
-
-type Agent = SetupState["agents"][number]
-export type AgentsApi = Pick<
-  SetupPageApi,
-  "agentHealth" | "checkAgents" | "agentSignIns" | "agentIntegration" | "repairAgent"
->
 
 export const words = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause))
 
-async function copyText(text: string): Promise<boolean> {
+export async function copyText(text: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text)
     return true
@@ -61,13 +48,22 @@ export function CopyButton({ text, label = "Copy" }: { text: string; label?: str
   )
 }
 
+/** The pieces between the backticks, each with where it starts; every second one is code. */
+function codePieces(text: string) {
+  let start = 0
+  return text.split("`").map((part, at) => {
+    const piece = { start, part, code: at % 2 === 1 }
+    start += part.length + 1
+    return piece
+  })
+}
+
 /** Text with `code` in backticks drawn as code chips. */
 export function WithCode({ text }: { text: string }) {
   return (
     <>
-      {text.split("`").map((part, at) =>
-        // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one fixed sentence, never reordered
-        at % 2 === 1 ? <code key={at}>{part}</code> : <span key={at}>{part}</span>,
+      {codePieces(text).map(({ start, part, code }) =>
+        code ? <code key={start}>{part}</code> : <span key={start}>{part}</span>,
       )}
     </>
   )
@@ -97,311 +93,6 @@ export function Problem({ problem, children }: { problem: ProblemView; children?
         ) : null}
         {children}
       </div>
-    </div>
-  )
-}
-
-function AgentRows({
-  health,
-  checking,
-  api,
-}: {
-  health: AgentHealth[]
-  checking: boolean
-  api?: AgentsApi
-}) {
-  const integration = useIntegration(api)
-  const { reload } = integration
-  const was = useRef(checking)
-  useEffect(() => {
-    if (was.current && !checking) void reload()
-    was.current = checking
-  }, [checking, reload])
-  return (
-    <>
-      <AgentHealthStatuses
-        agents={health}
-        checking={checking}
-        integration={integration.rows}
-        reading={integration.reading}
-        repairing={integration.repairing}
-        onRepair={api?.repairAgent ? (agent) => void integration.repair(agent) : undefined}
-        onCopy={copyText}
-      />
-      {integration.said !== null ? <p className="q-onb-small">{integration.said}</p> : null}
-      {integration.problem !== null ? (
-        <p role="alert" className="m-0 text-destructive">
-          {integration.problem}
-        </p>
-      ) : null}
-    </>
-  )
-}
-
-export function Agents({
-  agents,
-  healthApi,
-  onChecked,
-}: {
-  agents: Agent[]
-  healthApi?: AgentsApi
-  onChecked?: () => void
-}) {
-  const {
-    agents: health,
-    checking,
-    error,
-    check,
-  } = useAgentHealth(healthApi, { checkOnMount: true })
-  const initialized = agents.some((agent) => agent.path !== null && agent.ready)
-  return (
-    <div className="q-onb-st" data-testid="agents-step">
-      <Mark state={initialized ? "ok" : "you"} />
-      <span className="t">Agents</span>
-      <span className="r">
-        <button
-          type="button"
-          className="q-link"
-          onClick={async () => {
-            await check()
-            onChecked?.()
-          }}
-          disabled={checking || (!healthApi?.checkAgents && !onChecked)}
-          aria-label="Check agents again"
-        >
-          {checking ? "Checking…" : "Check again"}
-        </button>
-      </span>
-      <div className="d grid gap-1" aria-busy={checking}>
-        <AgentRows health={health} checking={checking} api={healthApi} />
-        {!initialized ? (
-          <p className="m-0 text-muted-foreground">
-            {agents.some((agent) => agent.path !== null)
-              ? "Start an installed agent once, then check again to connect QualityLayer."
-              : "Install one of these agents and start it once, then check again to connect QualityLayer."}
-          </p>
-        ) : null}
-        {error ? (
-          <p role="alert" className="m-0 text-destructive">
-            {error}
-          </p>
-        ) : null}
-      </div>
-    </div>
-  )
-}
-
-const licenceSays = (state: SetupState["licence"]): string =>
-  `${planLine(state)}${state.email !== "" ? ` · ${state.email}` : ""}`
-
-/** A paid licence that is active: one quiet line with a small check. */
-export function DoneStrip({ licence }: { licence: SetupState["licence"] }) {
-  return (
-    <div className="q-onb-done" data-testid="setup-done">
-      <span data-testid="licence-step">
-        <CheckIcon className="size-3.5" aria-label="Done" />
-        <b>{planLine(licence)}</b> {licence.email}
-      </span>
-    </div>
-  )
-}
-
-/** The licence row while setup cannot be read: it takes a key, and starts no trial. */
-export const UNREAD_LICENCE: SetupState["licence"] = {
-  state: "validation_required",
-  tier: null,
-  email: "",
-  expires: null,
-  daysLeft: null,
-  portal: "",
-  buy: "",
-}
-
-/** The words the licence server's absence ends on: "try again" becomes the action itself. */
-const TRY_AGAIN = /try again\.$/
-
-function LicenceError({
-  id,
-  error,
-  onRetry,
-  checks,
-}: {
-  id: string
-  error: string
-  onRetry: (() => void) | null
-  /** Asking again is the way on here, so it is offered whatever the words end on. */
-  checks: boolean
-}) {
-  const retry = onRetry !== null && TRY_AGAIN.test(error)
-  return (
-    <p role="alert" id={id} className="q-onb-err">
-      <CircleAlertIcon className="size-3.5" aria-hidden="true" />
-      <span>
-        <WithCode text={retry ? error.replace(TRY_AGAIN, "") : error} />
-        {retry ? (
-          <>
-            <button type="button" className="q-link" onClick={onRetry}>
-              try again
-            </button>
-            .
-          </>
-        ) : checks && onRetry !== null ? (
-          <>
-            {" "}
-            <button type="button" className="q-link" onClick={onRetry}>
-              Try again
-            </button>
-          </>
-        ) : null}
-      </span>
-    </p>
-  )
-}
-
-/** The key, as the path field reads: a key icon, the mono value, and Activate inside the frame. */
-function KeyField({
-  disabled,
-  error,
-  onActivate,
-  extra,
-  checks = false,
-}: {
-  disabled: boolean
-  error: string | null
-  onActivate: (key: string) => void
-  /** Asking without a key means something: the licence of this computer is checked again. */
-  checks?: boolean
-  extra?: ReactNode
-}) {
-  const [key, setKey] = useState("")
-  const problem = useId()
-  const typed = key.trim() !== ""
-  return (
-    <div className="d">
-      <form
-        className="q-onb-keyfield"
-        onSubmit={(event) => {
-          event.preventDefault()
-          if (typed && !disabled) onActivate(key)
-        }}
-      >
-        <KeyRoundIcon className="size-3.5" aria-hidden="true" />
-        <input
-          aria-label="Licence key"
-          placeholder="Licence key"
-          spellCheck={false}
-          autoComplete="off"
-          value={key}
-          aria-invalid={(error !== null && typed) || undefined}
-          aria-describedby={error !== null ? problem : undefined}
-          onChange={(event) => setKey(event.target.value)}
-          // Not disabled: the field keeps the focus while the key is checked.
-          readOnly={disabled}
-        />
-        <button type="submit" className="q-btn sm" disabled={disabled || !typed}>
-          Activate
-        </button>
-      </form>
-      {extra}
-      {error !== null ? (
-        <LicenceError
-          id={problem}
-          error={error}
-          checks={checks}
-          onRetry={(typed || checks) && !disabled ? () => onActivate(key) : null}
-        />
-      ) : null}
-    </div>
-  )
-}
-
-export function Licence({
-  state,
-  disabled,
-  error,
-  onActivate,
-  retry = true,
-}: {
-  state: SetupState["licence"]
-  disabled: boolean
-  error: string | null
-  onActivate: (key: string) => void
-  /** Whether the row may check the licence again on its own (not while setup itself is unread). */
-  retry?: boolean
-}) {
-  const [keying, setKeying] = useState(false)
-  const active = state.state === "active"
-  const ended = state.state === "trial_expired"
-  const showKey = keying || (!active && !ended) || (active && error !== null)
-  const right =
-    active && state.tier === "trial" ? (
-      <>
-        {planLine(state)}
-        <span className="q-onb-act">
-          {" · "}
-          <button type="button" className="q-link" onClick={() => setKeying((on) => !on)}>
-            I have a licence key
-          </button>
-        </span>
-      </>
-    ) : active ? (
-      licenceSays(state)
-    ) : ended ? (
-      "Trial ended"
-    ) : state.state === "validation_required" ? (
-      "Not checked yet"
-    ) : (
-      "Needed"
-    )
-  return (
-    <div className="q-onb-st" data-testid="licence-step">
-      <Mark state={active ? "ok" : "you"} />
-      <span className="t">Licence</span>
-      <span className="r">{right}</span>
-      {ended ? (
-        <div className="d">
-          Your tasks and plans are kept. Choose a plan, or{" "}
-          <button type="button" className="q-link" onClick={() => setKeying((on) => !on)}>
-            enter a licence key
-          </button>
-          .
-        </div>
-      ) : null}
-      {showKey ? (
-        <KeyField
-          disabled={disabled}
-          error={error}
-          onActivate={onActivate}
-          checks={retry && state.state === "validation_required"}
-          extra={
-            state.state === "missing" ? (
-              <p className="q-onb-trial">
-                No key yet?{" "}
-                <button
-                  type="button"
-                  className="q-link"
-                  disabled={disabled}
-                  onClick={() => onActivate("")}
-                >
-                  Start a trial
-                </button>
-              </p>
-            ) : state.state === "validation_required" && retry && error === null ? (
-              <p className="q-onb-trial">
-                Your licence couldn’t be checked yet.{" "}
-                <button
-                  type="button"
-                  className="q-link"
-                  disabled={disabled}
-                  onClick={() => onActivate("")}
-                >
-                  Check again
-                </button>
-              </p>
-            ) : null
-          }
-        />
-      ) : null}
     </div>
   )
 }

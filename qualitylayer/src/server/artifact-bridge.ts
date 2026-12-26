@@ -5,7 +5,13 @@
 
 import { SET_PAGE_THEME } from "../core/artifact/page-theme.ts"
 import { PAGE_EDIT } from "./artifact-bridge-edit.ts"
-import { CODE_LINKS, PAGE_HEADINGS, PAGE_HEIGHT, PAGE_PLACES } from "./artifact-bridge-page.ts"
+import {
+  CODE_LINKS,
+  PAGE_HEADINGS,
+  PAGE_HEIGHT,
+  PAGE_PLACES,
+  PAGE_WINDOWS,
+} from "./artifact-bridge-page.ts"
 
 /** What an artifact may load: nothing from anywhere; inline styles and scripts, `data:` pictures and fonts.
  * A form sends nothing: the App's frame refuses it, and so does the exported file. */
@@ -122,7 +128,7 @@ export const BRIDGE = `(() => {
     if (right - left <= 0 || right - left >= box.width - 1) return null;
     return { left: Math.round(left + scrollX), width: Math.round(right - left) };
   };
-${PAGE_HEIGHT}${PAGE_HEADINGS}  let last = "";
+${PAGE_HEIGHT}${PAGE_HEADINGS}${PAGE_WINDOWS}  let last = "";
   const report = () => {
     const root = document.documentElement, body = document.body;
     const declared = stateNames();
@@ -168,7 +174,9 @@ ${PAGE_HEIGHT}${PAGE_HEADINGS}  let last = "";
         : [...change.addedNodes, ...change.removedNodes].some(containsPart))) soon();
     });
     mo.observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ["id", "data-screen-label", "data-ql-state"] });
-    addEventListener("pagehide", (event) => { if (event.persisted) return; ro.disconnect(); mo.disconnect(); });
+    const wo = new MutationObserver(() => lookForWindows());
+    watchWindows(wo);
+    addEventListener("pagehide", (event) => { if (event.persisted) return; ro.disconnect(); mo.disconnect(); wo.disconnect(); });
   };
   if (document.body) watch(); else addEventListener("DOMContentLoaded", watch);
   setTimeout(report, 400);
@@ -661,6 +669,8 @@ ${CODE_LINKS}  const canScroll = (target, x, y) => {
   };
   const pan = (event, x, y, unit) => {
     if (!panning || event.defaultPrevented || canScroll(event.target, x, y)) return;
+    // The page behind an open window stays where it is.
+    if (placedWindows.size) { event.preventDefault(); return; }
     if (!Number.isFinite(x) || !Number.isFinite(y) || (x === 0 && y === 0)) return;
     event.preventDefault();
     post({ kind: "scroll", x: Math.max(-4096, Math.min(4096, x)), y: Math.max(-4096, Math.min(4096, y)), unit });

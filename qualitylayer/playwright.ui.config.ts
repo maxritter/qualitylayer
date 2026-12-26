@@ -88,8 +88,9 @@ export default defineConfig({
       ? [
           {
             name: "desktop-webkit",
-            // The terminal specs only: the others drive Chrome's CDP, which WebKit lacks.
-            testMatch: /terminal-[\w-]+\.spec\.ts/,
+            // The terminal, and the windows a page opens (the Mac App shows them in WebKit): the others drive
+            // Chrome's CDP, which WebKit lacks.
+            testMatch: /(?:terminal-[\w-]+|page-windows)\.spec\.ts/,
             // launchOptions replaces the Chrome executable and flags above.
             use: { browserName: "webkit" as const, viewport: { width: 1440, height: 1000 }, colorScheme: "dark" as const, launchOptions: {} },
           },

@@ -220,3 +220,54 @@ export const CODE_LINKS = `
   addEventListener("keydown", (event) => { if (event.key === "Enter") openCode(event); });
   const focusCode = (path) => { const at = codePlaces().find((place) => place.path === path); if (at) at.el.focus({ preventScroll: true }); };
 `
+
+/**
+ * A window the page opens over itself: a dialog, or a layer fixed over everything. The page's own window
+ * is as tall as the page, so such a layer would stand in the middle of the page, often far from what the
+ * person sees. It goes into the part that is in view, which the browser knows even across the sandbox.
+ */
+export const PAGE_WINDOWS = `
+  const MODAL = "dialog[open],[role=dialog],[role=alertdialog],[aria-modal=true]";
+  const SET = ["top", "bottom", "height", "max-height", "margin-top", "margin-bottom"];
+  const placedWindows = new Map();
+  const layers = () => {
+    const found = new Set();
+    for (const el of [...document.querySelectorAll(MODAL), ...Array.from(document.body ? document.body.children : []).slice(0, 2048)]) {
+      if (el.hasAttribute("data-ql-bridge-ui") || !el.getClientRects().length) continue;
+      const css = getComputedStyle(el);
+      if (css.position === "fixed" && css.visibility !== "hidden" && (el.matches(MODAL) || el.offsetHeight >= innerHeight - 2)) found.add(el);
+    }
+    return found;
+  };
+  const unplace = (el) => { for (const [name, [value, rank]] of placedWindows.get(el)) { if (value) el.style.setProperty(name, value, rank); else el.style.removeProperty(name); } placedWindows.delete(el); };
+  const place = (el, view) => {
+    if (placedWindows.has(el)) unplace(el);
+    const fills = el.offsetHeight >= innerHeight - 2, room = fills ? view.height : Math.max(120, view.height - 32);
+    placedWindows.set(el, SET.map((name) => [name, [el.style.getPropertyValue(name), el.style.getPropertyPriority(name)]]));
+    const set = (name, value) => el.style.setProperty(name, value, "important");
+    set("margin-top", "0"); set("margin-bottom", "0"); set("bottom", "auto");
+    if (fills) set("height", Math.round(room) + "px");
+    else if (el.offsetHeight > room) set("max-height", Math.round(room) + "px");
+    set("top", "0");
+    // What a transform of its own still moves it by is taken off again.
+    const at = el.getBoundingClientRect(), want = view.top + Math.max(0, (view.height - at.height) / 2);
+    set("top", Math.round(want - at.top) + "px");
+  };
+  const showWindows = () => {
+    const open = layers();
+    for (const el of Array.from(placedWindows.keys())) if (!open.has(el)) unplace(el);
+    if (!open.size || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver((seen) => {
+      io.disconnect();
+      const view = seen[seen.length - 1].intersectionRect;
+      if (view.height < 1 || view.height >= innerHeight - 1) return;
+      for (const el of open) if (el.isConnected && !placedWindows.has(el)) place(el, view);
+    });
+    io.observe(document.documentElement);
+  };
+  // Called with the page's other watchers, once it has a body.
+  const watchWindows = (observer) => observer.observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ["open", "hidden", "aria-hidden", "aria-modal"] });
+  let looking = false;
+  const lookForWindows = () => { if (looking) return; looking = true; setTimeout(() => { looking = false; showWindows(); }, 0); };
+  for (const name of ["click", "keyup", "close", "cancel"]) addEventListener(name, lookForWindows, true);
+`

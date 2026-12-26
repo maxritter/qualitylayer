@@ -68,6 +68,10 @@ export function sessionKey(env: Pick<Env, "get">): string | null {
   return null
 }
 
+/** No agent session names itself: a script or a person's own shell, so nobody is at work on what it starts. */
+export const outsideAgentSession = (env: Pick<Env, "get">): boolean =>
+  sessionKey(env) === null && detectAgent(env) === "unknown"
+
 type Binding = { slug: string; at: number; source?: "workflow" }
 
 function sessionsDir(ctx: Pick<Ctx, "home">, repoId: string): string {

@@ -2,6 +2,7 @@
 
 import { describe, expect, test } from "bun:test"
 import { join } from "node:path"
+import { APP_EXPORT_THEME_CONTROL } from "../../src/core/export/theme-toggle.ts"
 import { drawings, pageLead, pageMarkdown, pageStory } from "../../src/core/stop/markdown.ts"
 
 const page = (body: string) =>
@@ -37,6 +38,12 @@ $ run
 ok  \`1\`
 \`\`\`
 `)
+  })
+
+  test("the light and dark switch of an exported file is none of the page's words", () => {
+    expect(text(`${APP_EXPORT_THEME_CONTROL}<main><h1>Invoice 431</h1><p>Open</p></main>`)).toBe(
+      "# Invoice 431\n\nOpen\n",
+    )
   })
 
   test("a table keeps its columns, a spanned cell is said in each row, a bar in a cell stays text", () => {

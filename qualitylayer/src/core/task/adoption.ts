@@ -129,6 +129,8 @@ export type AdoptOptions = {
   answers?: Answers
   /** What the person wants beside the plan: their own words, in the request. */
   words?: string
+  /** No agent session takes the task: it waits on Home. */
+  script?: true
 }
 
 /** The first Markdown heading of the plan, as the task's name when none is given. */
@@ -289,6 +291,7 @@ async function createAndRecordAdoptedTask(
       type: params.options.type ?? "feature",
       answers: params.options.answers,
       origin: "existing-plan",
+      script: params.options.script,
     },
   )
   if (!started.ok) return started

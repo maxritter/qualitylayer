@@ -9,7 +9,7 @@ import { resolveBoundRepo } from "../../core/paths.ts"
 import { parseProductStoryLink } from "../../core/product/story-link.ts"
 import { validatePlanners } from "../../core/review/planners.ts"
 import { installedAgents } from "../../core/review/vendors.ts"
-import { sessionKey } from "../../core/task/binding.ts"
+import { outsideAgentSession } from "../../core/task/binding.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { stdinBytes } from "./next.ts"
 import { type ParsedTaskStart, parseTaskStartArgs } from "./task-start-args.ts"
@@ -118,16 +118,14 @@ async function startLinked(
   const there = serverStart(input, choice)
   if (there) return startInNewPlace(ctx, input, { ...there, linked })
   const launch = buildLaunch(input, linked, script, choice?.files)
-  return !script || input.source !== undefined
-    ? startManagedTask(ctx, launch)
-    : startScriptTask(ctx, launch)
+  return script ? startScriptTask(ctx, launch) : startManagedTask(ctx, launch)
 }
 
 async function executeStart(ctx: Ctx, input: ParsedTaskStart): Promise<Result<unknown>> {
   const choice = await launchChoice(ctx, input)
   if (!choice.ok) return choice
   // No agent session names itself: a script starts the task, and it waits on Home.
-  const script = input.plan || (sessionKey(ctx.env) === null && detectAgent(ctx.env) === "unknown")
+  const script = input.plan || outsideAgentSession(ctx.env)
   const refused = await plannersRefusal(ctx, input, script)
   if (refused !== null) return refused
   const linkInfo = await resolveLinkedStart(ctx, input, script)

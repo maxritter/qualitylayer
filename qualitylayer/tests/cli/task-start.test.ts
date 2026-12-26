@@ -105,6 +105,32 @@ describe("task start", () => {
     expect(await mem.ctx.fs.exists(`${task.runtimeDir}/question.json`)).toBe(false)
   })
 
+  test("a plan of the person's own waits on Home too, with the short reply", async () => {
+    await mem.fs.writeFile("/repo/plans/export.md", "# Export as CSV\n\nOne file per month.\n")
+    const repo = await repoOf()
+
+    const { code, reply } = await cli.json([
+      "task",
+      "start",
+      "--from-plan",
+      "/repo/plans/export.md",
+    ])
+
+    expect(code).toBe(0)
+    expect(reply).toMatchObject({ title: "Export as CSV", step: "plan", planning: "waiting" })
+    expect(reply).not.toHaveProperty("instructions")
+    const task = await loadTask(mem.ctx, repo, String(reply.task))
+    if (task === null) throw new Error("the task was not created")
+    expect(task.origin).toBe("existing-plan")
+    expect(await mem.ctx.fs.exists(`${task.runtimeDir}/session.json`)).toBe(false)
+    expect(await mem.ctx.fs.exists(`${task.runtimeDir}/question.json`)).toBe(false)
+    const summary = await taskSummary(mem.ctx, String(reply.id))
+    if (!summary.ok) throw new Error(summary.error.message)
+    const now = mem.clock.now() + 60_000
+    const { shell } = forYouIn({ tasks: [summary.data], project: "", agent: "", now })
+    expect(shell.idle.map((idle) => idle.id)).toEqual([String(reply.id)])
+  })
+
   test("a second identical call creates a second task", async () => {
     const first = await cli.json(["task", "start", "Add CSV export"])
     const second = await cli.json(["task", "start", "Add CSV export"])

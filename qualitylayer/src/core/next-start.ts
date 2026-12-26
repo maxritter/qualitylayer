@@ -17,6 +17,7 @@ import { reviewBrief } from "./review/review-only-brief.ts"
 import { startReviewTask } from "./review/review-only-start.ts"
 import { adoptPlan } from "./share/open-plan.ts"
 import { type OriginalSource, originalFile } from "./task/adoption.ts"
+import { titleForAgent } from "./task/adoption-context.ts"
 import { startTask } from "./task/startup.ts"
 import type { Task, TaskType } from "./task/store.ts"
 
@@ -46,12 +47,14 @@ export async function startFromPlan(
   const adopted = await adoptPlan(ctx, repo, source, {
     type: options.type === "feature" || options.type === "bugfix" ? options.type : undefined,
     title: options.title,
-    answers: options.answers,
+    ...startTaskOptions(options),
   })
   if (!adopted.ok) return adopted
   const { task, created } = adopted.data
-  const payload = await planPayload(ctx, task)
   const message = `${created ? "Started a new task" : "Continuing the task"} from your existing plan: ${task.slug}. The plan is kept exactly as given in ${await originalFile(ctx, task)}; the Plan maps it.`
+  if (options.script === true)
+    return ok({ ...waitingAtPlan(task), title: await titleForAgent(ctx, task), message })
+  const payload = await planPayload(ctx, task)
   const raw = {
     ...payload,
     ...(created ? { created: true } : { already: true }),
@@ -77,6 +80,11 @@ function startTaskOptions(options: StartOptions) {
 function scriptedStart(task: Task, step: string | null): NextPayload {
   return { task: task.slug, id: `${task.repoId}~${task.slug}`, title: task.title, step }
 }
+
+const waitingAtPlan = (task: Task): NextPayload => ({
+  ...scriptedStart(task, "plan"),
+  moves: movesOf({ stage: "plan", gate: "none" }),
+})
 
 /**
  * `task start --type review ["<pull request link>"]`: what it checks is found first, so a link gh cannot
@@ -126,10 +134,11 @@ export async function startWorkflowTask(
       ? ok({ ...scriptedStart(task, flowStepOf(task.stage)), ...own })
       : finish(ctx, task, "task start", ok(own))
   if (options.script === true)
-    return ok({
-      ...scriptedStart(task, chat ? "chat" : "plan"),
-      moves: movesOf(chat ? { stage: "chat" } : { stage: "plan", gate: "none" }),
-    })
+    return ok(
+      chat
+        ? { ...scriptedStart(task, "chat"), moves: movesOf({ stage: "chat" }) }
+        : waitingAtPlan(task),
+    )
   const payload = await startedPayload(ctx, repo, task, created)
   const waiting = (await waitingShips(ctx, repo)).map(({ slug }) => ({
     task: slug,

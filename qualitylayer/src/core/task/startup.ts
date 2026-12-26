@@ -61,6 +61,7 @@ async function startScriptTask(
     answers?: Answers
     factory?: FactoryLaunchSelection
     factoryRun?: ResolvedFactoryRun
+    origin?: "existing-plan"
   },
 ): Promise<Result<{ task: Task; created: boolean }>> {
   // Whatever session the script runs in neither owns the task nor is asked about it, and an
@@ -78,6 +79,7 @@ async function startScriptTask(
     approvals: place.approvals,
     ...(params.factory ? { factory: params.factory } : {}),
     ...(params.factoryRun ? { factoryRun: params.factoryRun } : {}),
+    ...(params.origin ? { origin: params.origin } : {}),
   })
   return ok({ task, created: true })
 }
@@ -267,6 +269,7 @@ export async function startTask(
       answers: options.answers,
       factory: options.factory,
       factoryRun: options.factoryRun,
+      ...origin,
     })
   // With nothing chosen, a workflow task started in an agent first asks where to answer from now on.
   const ask = !isOneStepType(type) && placeFor(await readConfig(ctx), ctx.env, options.answers).ask

@@ -15,6 +15,7 @@ import {
   type SharedOriginal,
 } from "../task/adoption.ts"
 import { replaceSharedPlan, takesVersion } from "../task/adoption-version.ts"
+import { outsideAgentSession } from "../task/binding.ts"
 import type { Task } from "../task/store.ts"
 import { type Bundle, contentDigest, PLAN_TEXT, textOf } from "./bundle.ts"
 import { readBundle } from "./bundle-read.ts"
@@ -110,7 +111,8 @@ export async function openAsPlan(
   bundle: Bundle,
   options: Pick<PlanOptions, "answers"> = {},
 ): Promise<Result<Task>> {
-  const started = await startShared(ctx, repo, bundle, options)
+  const waits = outsideAgentSession(ctx.env) ? { script: true as const } : {}
+  const started = await startShared(ctx, repo, bundle, { ...options, ...waits })
   return started.ok ? ok(started.data.task) : started
 }
 

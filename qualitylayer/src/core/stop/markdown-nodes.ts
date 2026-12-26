@@ -74,6 +74,10 @@ const worksThePage = (element: Element): boolean =>
   element.tagName === "label" &&
   element.childNodes.some((child) => isElement(child) && child.tagName === "input")
 
+/** The light and dark switch an exported page carries. */
+const isThemeSwitch = (element: Element): boolean =>
+  attrOf(element, "data-ql-theme-toggle") !== undefined
+
 /** The section QualityLayer fills with the proof; what an agent typed there counts for nothing. */
 export const isProof = (element: Element): boolean => attrOf(element, "data-ql-proof") !== undefined
 
@@ -83,7 +87,7 @@ const isPin = (element: Element): boolean =>
 
 /** Whether a person sees an element's words. A hidden view of a switch counts: exports show every one. */
 export function isShown(element: Element): boolean {
-  if (SILENT.has(element.tagName) || worksThePage(element)) return false
+  if (SILENT.has(element.tagName) || worksThePage(element) || isThemeSwitch(element)) return false
   if (attrOf(element, "data-ql-state-off") !== undefined) return false
   if (element.tagName === "dialog" && attrOf(element, "open") === undefined) return false
   return (

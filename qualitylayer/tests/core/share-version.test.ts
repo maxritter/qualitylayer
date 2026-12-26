@@ -324,6 +324,12 @@ describe("a later version of a plan", () => {
   const read = (task: Task, path: string) => readFile(join(task.dir, path), "utf8")
   const start = async (w: World, bundle: Bundle) => unwrap(await openAsPlan(w.ctx, w.repo, bundle))
 
+  test("a plan opened outside an agent's session has nobody at work on it", async () => {
+    const w = await world()
+    const task = await start(w, plan())
+    expect(await w.ctx.fs.exists(join(task.runtimeDir, "session.json"))).toBe(false)
+  })
+
   test("brings its designs along and keeps every text of the one before", async () => {
     const w = await world()
     const first = plan()

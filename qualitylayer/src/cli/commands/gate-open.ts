@@ -37,13 +37,10 @@ function parseOpenArgs(rest: string[]): Result<ParsedOpen> {
   const via = viaAt >= 0 ? viaOf(rest[viaAt + 1]) : undefined
   const asked = askedAt >= 0 ? rest[askedAt + 1] : undefined
   const extra = (viaAt >= 0 ? 2 : 0) + (askedAt >= 0 ? 2 : 0)
-  if (
-    target === undefined ||
-    rest.length > 1 + extra ||
-    via === null ||
-    (viaAt >= 0 && target !== gate.FINAL) ||
-    (askedAt >= 0 && viaAt < 0)
-  )
+  const viaWithoutFinal = viaAt >= 0 && target !== gate.FINAL
+  const askedWithoutVia = askedAt >= 0 && viaAt < 0
+  const misplaced = viaWithoutFinal || askedWithoutVia || rest.length > 1 + extra
+  if (target === undefined || via === null || misplaced)
     return err({ code: "bad_args", message: OPEN_USAGE })
   return ok({ target, via, asked })
 }
@@ -131,9 +128,7 @@ async function presentLocalGate(
   const externalGateWait = externalWaitNote
     ? {
         wait: GATE_WAIT,
-        ...(gated.data.then === "qualitylayer next"
-          ? { then: GATE_WAIT } // NOSONAR — JSON CLI protocol string field, not a thenable
-          : {}),
+        ...(gated.data.then === "qualitylayer next" ? gate.withFollowUpCommand({}, GATE_WAIT) : {}),
       }
     : {}
   // A comment the person left meanwhile comes back with the reply, before they are told.

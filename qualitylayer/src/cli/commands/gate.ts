@@ -7,11 +7,19 @@
 
 import { chatWorkflowRefusal } from "../../core/chat/task.ts"
 import { isOneStepType } from "../../core/task/kinds.ts"
+import type { Task } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { decideGateCmd } from "./gate-decide.ts"
 import { openGateCmd } from "./gate-open.ts"
 import { closedWait, waitGateCmd } from "./gate-wait.ts"
 import { requireTask } from "./shared.ts"
+
+/** The wait on the open task; once the approval closed it, the closing step answers instead. */
+async function waitOnTask(ctx: Ctx, task: Result<Task>, rest: string[]): Promise<Result<unknown>> {
+  if (task.ok) return waitGateCmd(ctx, task.data, rest)
+  const closed = task.error.code === "no_task" ? await closedWait(ctx) : null
+  return closed === null ? task : ok(closed)
+}
 
 export async function gateCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
   const [sub, ...rest] = args
@@ -19,11 +27,7 @@ export async function gateCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>
   if (task.ok && isOneStepType(task.data.type)) return chatWorkflowRefusal(task.data.type)
   if (sub === "open") return openGateCmd(ctx, task, rest)
   if (sub === "decide") return task.ok ? decideGateCmd(ctx, task.data, rest) : task
-  if (sub === "wait") {
-    if (task.ok) return waitGateCmd(ctx, task.data, rest)
-    const closed = task.error.code === "no_task" ? await closedWait(ctx) : null
-    return closed === null ? task : ok(closed)
-  }
+  if (sub === "wait") return waitOnTask(ctx, task, rest)
   return err({
     code: "bad_args",
     message:

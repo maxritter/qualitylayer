@@ -5,13 +5,8 @@ import { type Ctx, err, type Result } from "../../ctx.ts"
 import { answeredQuestionCmd } from "./question-answered.ts"
 import { askSingleCmd } from "./question-ask.ts"
 import { askBatchCmd } from "./question-batch.ts"
-import {
-  cancelQuestionCmd,
-  linkQuestionCmd,
-  pollQuestionCmd,
-  progressQuestionCmd,
-  replyQuestionCmd,
-} from "./question-manage.ts"
+import { cancelQuestionCmd, pollQuestionCmd, progressQuestionCmd } from "./question-manage.ts"
+import { linkQuestionCmd, replyQuestionCmd } from "./question-reply.ts"
 import {
   asExitQuestion,
   askWaits,

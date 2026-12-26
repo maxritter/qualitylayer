@@ -1,5 +1,6 @@
-// `cancel`, `poll`, `reply`, `link`, and `progress` subcommands for `qualitylayer question`.
+// `cancel`, `poll`, and `progress` subcommands for `qualitylayer question`.
 
+import { withFollowUpCommand } from "../../core/follow-up.ts"
 import {
   TASK_GONE,
   taskGone,
@@ -19,11 +20,9 @@ import {
 import {
   cancelBatch,
   clarificationInstructions,
-  linkPoints,
   pendingClarifications,
   pollBatch,
   readBatch,
-  replyBatch,
 } from "../../core/task/question-batch.ts"
 import { askedInAgent } from "../../core/task/sides.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
@@ -32,11 +31,10 @@ import {
   decidedGateForPoll,
   type Host,
   NEVER,
-  pointsFlag,
   questionUsage,
   TERMINAL_NEVER,
-  withDir,
 } from "./question-shared.ts"
+import { parseWaitSeconds } from "./wait-seconds.ts"
 
 type Flags = Record<string, string | true>
 
@@ -58,20 +56,22 @@ export async function cancelQuestionCmd(
 }
 
 function parsePollWait(flags: Flags): Result<{ wait: boolean; seconds?: number }> {
-  if (flags["wait-seconds"] === undefined) return ok({ wait: flags.wait === true })
-  if (typeof flags["wait-seconds"] !== "string")
-    return err({ code: "bad_args", message: "--wait-seconds needs an integer from 1 to 540" })
-  const seconds = Number(flags["wait-seconds"])
-  if (!Number.isInteger(seconds) || seconds < 1 || seconds > 540)
-    return err({ code: "bad_args", message: "--wait-seconds must be an integer from 1 to 540" })
-  return ok({ wait: true, seconds })
+  const seconds = parseWaitSeconds(flags["wait-seconds"])
+  if (!seconds.ok) return seconds
+  return seconds.data === undefined
+    ? ok({ wait: flags.wait === true })
+    : ok({ wait: true, seconds: seconds.data })
+}
+
+/** The answers the person sent back for more words, of one batch when it is named. */
+async function clarificationsOf(ctx: Ctx, task: Host, batch: string | undefined) {
+  return (await pendingClarifications(ctx, task)).filter(
+    (request) => batch === undefined || request.batch === batch,
+  )
 }
 
 async function isPollReady(ctx: Ctx, task: Host, batch?: string): Promise<boolean> {
-  const clarifications = (await pendingClarifications(ctx, task)).filter(
-    (request) => batch === undefined || request.batch === batch,
-  )
-  if (clarifications.length > 0) return true
+  if ((await clarificationsOf(ctx, task, batch)).length > 0) return true
   if (batch !== undefined) {
     const current = await readBatch(ctx, task, batch)
     return current === null || current.questions.length === 0
@@ -126,25 +126,24 @@ function formatPollReply({
   }
   if (timedOut) {
     const batchFlag = batch ? ` --batch ${batch}` : ""
-    return {
-      // Read again and again while the person thinks: only what is new, and the one command.
-      ...Object.fromEntries(
-        Object.entries(taken).filter(
-          ([key, value]) =>
-            key !== "links" && key !== "receipts" && !(Array.isArray(value) && value.length === 0),
-        ),
+    // Read again and again while the person thinks: only what is new, and the one command.
+    const news = Object.fromEntries(
+      Object.entries(taken).filter(
+        ([key, value]) =>
+          key !== "links" && key !== "receipts" && !(Array.isArray(value) && value.length === 0),
       ),
-      waiting: true,
-      then: `Still waiting. Run \`qualitylayer question poll${batchFlag} --wait --json\` again.`, // NOSONAR — JSON CLI protocol string field, not a thenable
-    }
+    )
+    return withFollowUpCommand(
+      { ...news, waiting: true },
+      `Still waiting. Run \`qualitylayer question poll${batchFlag} --wait --json\` again.`,
+    )
   }
   if (decidedGate !== null) {
-    return {
-      ...taken,
-      gate: decidedGate,
-      then: "The gate decision is recorded. Run `qualitylayer next` to continue.", // NOSONAR — JSON CLI protocol string field, not a thenable
-      never,
-    }
+    const reply = withFollowUpCommand(
+      { ...taken, gate: decidedGate },
+      "The gate decision is recorded. Run `qualitylayer next` to continue.",
+    )
+    return { ...reply, never }
   }
   return {
     ...taken,
@@ -171,69 +170,21 @@ export async function pollQuestionCmd(
         waitSliceMs(ctx, waitOpts.data.seconds),
       )) === null
     : false
-  if (waitOpts.data.wait && (await taskGone(ctx, task))) return ok({ then: TASK_GONE }) // NOSONAR — JSON CLI protocol string field, not a thenable
+  if (waitOpts.data.wait && (await taskGone(ctx, task)))
+    return ok(withFollowUpCommand({}, TASK_GONE))
   const completion = await reconcilePickerCompletions(ctx, task)
   const taken = { ...(await pollBatch(ctx, task, batch)), ...pickerPending(completion) }
-  const clarifications = (await pendingClarifications(ctx, task)).filter(
-    (request) => batch === undefined || request.batch === batch,
-  )
+  const clarifications = await clarificationsOf(ctx, task, batch)
   const more = batch === undefined ? await takeMoreRequest(ctx, task) : null
   if (more?.status === "more")
-    return ok({ ...taken, ...more, then: thenOf(more, undefined, false, false), never: NEVER }) // NOSONAR — JSON CLI protocol string field, not a thenable
+    return ok({
+      ...withFollowUpCommand({ ...taken, ...more }, thenOf(more, undefined, false, false)),
+      never: NEVER,
+    })
   const decidedGate = await decidedGateForPoll(ctx, task, taken)
   return ok(
     formatPollReply({ taken, clarifications, batch, timedOut, never: validated.data, decidedGate }),
   )
-}
-
-function parseReplyArgs(flags: Flags): Result<{ text: string; at: number | undefined }> {
-  if (typeof flags.text !== "string")
-    return err({
-      code: "bad_args",
-      message: "usage: qualitylayer question reply <id> --text <what you changed>",
-    })
-  const at = flags["answer-at"] === undefined ? undefined : Number(flags["answer-at"])
-  if (at !== undefined && (!Number.isSafeInteger(at) || at <= 0))
-    return err({
-      code: "bad_args",
-      message: "--answer-at needs the saved timestamp from the receipt",
-    })
-  return ok({ text: flags.text, at })
-}
-
-export async function replyQuestionCmd(
-  ctx: Ctx,
-  task: Host,
-  raw: string,
-  flags: Flags,
-): Promise<Result<unknown>> {
-  const parsed = parseReplyArgs(flags)
-  if (!parsed.ok) return parsed
-  const linked = await pointsFlag(ctx, task, flags.points)
-  if (!linked.ok) return linked
-  const result = await replyBatch(ctx, task, raw, parsed.data.text, parsed.data.at)
-  if (!result.ok) return result
-  if (linked.data !== null) {
-    const set = await linkPoints(ctx, withDir(task), raw, linked.data)
-    if (!set.ok) return set
-  }
-  return ok({ receipts: result.data, ...(linked.data !== null ? { points: linked.data } : {}) })
-}
-
-export async function linkQuestionCmd(
-  ctx: Ctx,
-  task: Host,
-  raw: string,
-  points: string | true | undefined,
-): Promise<Result<unknown>> {
-  if (raw === "" || points === undefined)
-    return err({
-      code: "bad_args",
-      message: "usage: qualitylayer question link <question-id> --points 1,3 (or --points none)",
-    })
-  const linked = await pointsFlag(ctx, task, points)
-  if (!linked.ok) return linked
-  return linkPoints(ctx, withDir(task), raw, linked.data ?? [])
 }
 
 export async function progressQuestionCmd(

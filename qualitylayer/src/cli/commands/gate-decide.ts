@@ -19,42 +19,12 @@ import {
 import { approvesInAgent } from "../../core/task/sides.ts"
 import type { Task } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
+import { alreadyDecidedReply } from "./gate-decided.ts"
 import { decideOwnStage } from "./stage-decide.ts"
 
 type Caller = ReturnType<typeof whoDecides>
 /** Only the person at a terminal of their own is no session. */
 const isPerson = (caller: Caller): boolean => caller.ok && caller.data === null
-
-async function alreadyDecidedReply(
-  ctx: Ctx,
-  task: Task,
-  currentGate: Awaited<ReturnType<typeof gate.readGate>>,
-): Promise<Result<unknown> | null> {
-  if (currentGate === null || currentGate.decision === "pending") return null
-  // A request for changes may have sent the task back from Verify already.
-  const sentBack = currentGate.decision === "changes" && task.stage === "implement"
-  const stageMatchesTarget =
-    (currentGate.target === "final" &&
-      (task.stage === "verify" || task.stage === "shipped" || sentBack)) ||
-    (currentGate.target !== "final" && (task.stage === "plan" || task.stage === "implement"))
-  if (currentGate.settled === true && !stageMatchesTarget) return null
-  if (currentGate.settled !== true) {
-    await gate.settle(ctx, task, currentGate)
-  }
-  const subject = currentGate.target === "final" ? "The change" : "The Plan"
-  const verb = currentGate.decision === "approved" ? "approved" : "answered"
-  const where = currentGate.by === "cockpit" ? " in the App" : ""
-  return ok(
-    gate.withFollowUpCommand(
-      {
-        decided: currentGate.decision,
-        message: `${subject} is already ${verb}${where}. Run \`qualitylayer next\` to continue.`,
-        already: true,
-      },
-      "qualitylayer next",
-    ),
-  )
-}
 
 async function verifyAskedWords(
   ctx: Ctx,

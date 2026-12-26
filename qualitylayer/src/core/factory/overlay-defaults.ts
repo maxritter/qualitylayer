@@ -1,6 +1,6 @@
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
-import type { FactorySpec } from "../../factory-contracts.ts"
+import type { FactoryParameterDef, FactorySpec } from "../../factory-contracts.ts"
 import { type Config, readConfig } from "../config.ts"
 import { assertSafeRuntimeId, checkoutIdOf } from "../factory-runtime/paths.ts"
 import { projectRuntimeDir } from "../paths.ts"
@@ -11,9 +11,11 @@ import {
   securityScansModeOf,
 } from "../review-modes.ts"
 import { sha256Text } from "./components/digest.ts"
-import { readStandardOverlay } from "./overlay.ts"
+import { harmonize, type Values } from "./harmonized-values.ts"
+import { readStandardOverlay } from "./standard-overlay.ts"
 
-export type Values = Record<string, string | boolean | number>
+export { harmonize, type Values } from "./harmonized-values.ts"
+
 export function projectOverlayContext(ctx: Ctx, projectId: string, root: string): Ctx {
   return {
     ...ctx,
@@ -53,23 +55,25 @@ export function validateDefaults(spec: FactorySpec, values: Record<string, unkno
   }
 }
 
+type AssignedValue = string | boolean | number | null
+
+/** What is written after `=`, as the parameter's own type; text that does not fit stays text. */
+function assignedValue(raw: string, type: FactoryParameterDef["type"] | undefined): AssignedValue {
+  if (raw === "null" || raw === "default") return null
+  const takesBoolean = type === "boolean" || type === undefined
+  if (takesBoolean && (raw === "true" || raw === "false")) return raw === "true"
+  const isNumber = raw.trim() !== "" && Number.isFinite(Number(raw))
+  return type === "number" && isNumber ? Number(raw) : raw
+}
+
 /** `key=value` → the parameter's own type; `null` or `default` removes the key. */
 export function parseAssignments(spec: FactorySpec, pairs: readonly string[]) {
-  const patch: Record<string, string | boolean | number | null> = {}
+  const patch: Record<string, AssignedValue> = {}
   for (const pair of pairs) {
     const at = pair.indexOf("=")
     if (at <= 0) throw new Error(`Write each change as key=value (got "${pair}").`)
     const key = pair.slice(0, at)
-    const raw = pair.slice(at + 1)
-    const type = spec.parameters[key]?.type
-    patch[key] =
-      raw === "null" || raw === "default"
-        ? null
-        : (type === "boolean" || type === undefined) && (raw === "true" || raw === "false")
-          ? raw === "true"
-          : type === "number" && raw.trim() !== "" && Number.isFinite(Number(raw))
-            ? Number(raw)
-            : raw
+    patch[key] = assignedValue(pair.slice(at + 1), spec.parameters[key]?.type)
   }
   return patch
 }
@@ -85,29 +89,6 @@ export function validateLaunchParameters(spec: FactorySpec, values: Record<strin
       )
   }
   return values as Values
-}
-
-export function harmonize(values: Values): Values {
-  const result = { ...values }
-  if (values.approvalCadence !== undefined) {
-    result.planApproval ??= values.approvalCadence === "two-gates" ? "ask" : "skip"
-    result.finalApproval ??= values.approvalCadence === "autonomous" ? "skip" : "ask"
-  }
-  // Final approval Skip runs end to end: the Plan gate cannot stop it either (the final review
-  // still opens; the reducer never skips the final gate).
-  if (result.finalApproval === "skip") result.planApproval = "skip"
-  if (result.planApproval !== undefined)
-    result.approvalCadence =
-      result.planApproval === "skip"
-        ? result.finalApproval === "skip"
-          ? "autonomous"
-          : "verify-only"
-        : "two-gates"
-  if (values.sessionMode !== undefined)
-    result.planHandover = values.sessionMode === "same" ? "continue" : "fresh"
-  else if (values.planHandover !== undefined)
-    result.sessionMode = values.planHandover === "continue" ? "same" : "fresh"
-  return result
 }
 
 /**

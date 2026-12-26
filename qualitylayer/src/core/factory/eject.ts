@@ -3,6 +3,7 @@ import type { Ctx } from "../../ctx.ts"
 import {
   FACTORIES_REPO_DIR,
   type FactoryRef,
+  type FactorySpec,
   STANDARD_FACTORY_ID,
 } from "../../factory-contracts.ts"
 import { resolveContainedPath } from "../factory-runtime/paths.ts"
@@ -12,6 +13,74 @@ import { buildEjectedFactoryFiles } from "./overlay.ts"
 import { effectiveStandard } from "./overlay-defaults.ts"
 import { validateFactoryFiles } from "./validator.ts"
 import { editYamlPreservingCst } from "./yaml-cst.ts"
+
+type CopiedFile = { relPath: string; rel: string; abs: string; content: string }
+
+/** Standard's copy carries the defaults the person set on it, written into its own parameters. */
+function withEffectiveDefaults(content: string, source: FactorySpec, effective: FactorySpec) {
+  return editYamlPreservingCst(content, (doc) => {
+    for (const [key, def] of Object.entries(effective.parameters)) {
+      if (source.parameters[key]?.default !== def.default)
+        doc.setIn(["x-qualitylayer", "parameters", key, "default"], def.default)
+    }
+  })
+}
+
+async function buildCopy(
+  ctx: Ctx,
+  root: string,
+  ref: FactoryRef,
+  dir: string,
+  naming: { targetName: string; suffix: string },
+): Promise<CopiedFile[]> {
+  const source = await loadFactoryForCheckout(ctx, root, ref)
+  if (!source.spec.valid) throw new Error("Repair the source factory before copying it.")
+  const standard =
+    source.spec.id === STANDARD_FACTORY_ID
+      ? await effectiveStandard(ctx, source.spec, ref.projectId, root)
+      : null
+  const files = buildEjectedFactoryFiles({
+    sourceFiles: source.rawFiles,
+    targetName: naming.targetName,
+    displayName: source.spec.name + naming.suffix,
+  })
+  return files.map(({ relPath, content }) => {
+    const rel = `${dir}/${relPath}`
+    return {
+      relPath,
+      rel,
+      abs: resolveContainedPath(root, rel, { allowMissingLeaf: true }),
+      content:
+        standard && relPath === "factory.yaml"
+          ? withEffectiveDefaults(content, source.spec, standard.spec)
+          : content,
+    }
+  })
+}
+
+async function assertValidCopy(
+  ctx: Ctx,
+  root: string,
+  ref: FactoryRef,
+  target: { id: string; relDir: string },
+  output: readonly CopiedFile[],
+): Promise<void> {
+  const rawFiles = Object.fromEntries(
+    output.map(({ relPath, content }) => [relPath, { content, sha256: sha256Text(content) }]),
+  )
+  const checked = await validateFactoryFiles({
+    ctx,
+    checkoutRoot: root,
+    ...target,
+    builtIn: false,
+    rawFiles,
+    scope: ref,
+  })
+  if (!checked.valid)
+    throw new Error(
+      checked.diagnostics.find((d) => d.severity === "error")?.message ?? "Invalid factory copy.",
+    )
+}
 
 export async function copyFactory(
   ctx: Ctx,
@@ -25,50 +94,11 @@ export async function copyFactory(
   const path = resolveContainedPath(root, dir, { allowMissingLeaf: true })
   const collision = { collision: true as const, target: dir, factoryId: target }
   if (!overwrite && (await ctx.fs.exists(path))) return collision
-  const source = await loadFactoryForCheckout(ctx, root, ref)
-  if (!source.spec.valid) throw new Error("Repair the source factory before copying it.")
-  const state =
-    source.spec.id === STANDARD_FACTORY_ID
-      ? await effectiveStandard(ctx, source.spec, ref.projectId, root)
-      : null
-  const displayName = source.spec.name + (mode === "copy" ? " (Copy)" : " (Ejected)")
-  const files = buildEjectedFactoryFiles({
-    sourceFiles: source.rawFiles,
+  const output = await buildCopy(ctx, root, ref, dir, {
     targetName: target,
-    displayName,
+    suffix: mode === "copy" ? " (Copy)" : " (Ejected)",
   })
-  const output = files.map((file) => {
-    const rel = `${dir}/${file.relPath}`
-    const abs = resolveContainedPath(root, rel, { allowMissingLeaf: true })
-    if (!state || file.relPath !== "factory.yaml") return { rel, abs, content: file.content }
-    const content = editYamlPreservingCst(file.content, (doc) => {
-      for (const [key, def] of Object.entries(state.spec.parameters)) {
-        const keyPath = ["x-qualitylayer", "parameters", key]
-        if (source.spec.parameters[key]?.default !== def.default)
-          doc.setIn([...keyPath, "default"], def.default)
-      }
-    })
-    return { rel, abs, content }
-  })
-  const rawFiles = Object.fromEntries(
-    output.map((f) => [
-      f.rel.slice(dir.length + 1),
-      { content: f.content, sha256: sha256Text(f.content) },
-    ]),
-  )
-  const checked = await validateFactoryFiles({
-    ctx,
-    checkoutRoot: root,
-    id: target,
-    builtIn: false,
-    relDir: dir,
-    rawFiles,
-    scope: ref,
-  })
-  if (!checked.valid)
-    throw new Error(
-      checked.diagnostics.find((d) => d.severity === "error")?.message ?? "Invalid factory copy.",
-    )
+  await assertValidCopy(ctx, root, ref, { id: target, relDir: dir }, output)
   return ctx.fs.withLock(join(ctx.home, "factory-copy.lock"), async () => {
     if (!overwrite && (await ctx.fs.exists(path))) return collision
     for (const file of output) {

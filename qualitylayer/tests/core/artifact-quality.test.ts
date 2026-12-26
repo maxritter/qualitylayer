@@ -19,5 +19,5 @@ test("artifact check distinguishes native source validation from rendered qualit
       "unique-id",
     ]),
   )
-  expect(bad.then).toContain("390")
+  expect(bad.then_do).toContain("390")
 })

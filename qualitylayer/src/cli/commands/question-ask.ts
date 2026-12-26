@@ -19,7 +19,7 @@ import { askedInAgent } from "../../core/task/sides.ts"
 import { appendEvent } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { needsYou } from "../browser.ts"
-import { appWaitReply, thenOf } from "./question-batch.ts"
+import { appWaitReply, thenDoOf } from "./question-batch.ts"
 import {
   asExitQuestion,
   askWaits,
@@ -135,11 +135,11 @@ async function formatAppReply(
     reply.status !== "waiting"
       ? {
           ...(reply.status === "more" ? { wait: "qualitylayer question poll" } : {}),
-          then: thenOf(reply, question.gate, approval, task.stage === "shipped"), // NOSONAR — JSON CLI protocol string field, not a thenable
+          then_do: thenDoOf(reply, question.gate, approval, task.stage === "shipped"),
         }
       : askWaits(task)
         ? appWaitReply(ctx, task)
-        : { then: BUILD_ASKED } // NOSONAR — JSON CLI protocol string field, not a thenable
+        : { then_do: BUILD_ASKED }
   return ok({
     ...reply,
     ...(await takeMeanwhile(ctx, task)),
@@ -178,7 +178,7 @@ async function askInApp(
       ...(already ? { already: true, since: new Date(question.asked).toISOString() } : {}),
       ...(await takeMeanwhile(ctx, task)),
       ...(app !== undefined ? { app, cockpit: app } : {}),
-      then: already ? BUILD_ALREADY_ASKED : BUILD_ASKED,
+      then_do: already ? BUILD_ALREADY_ASKED : BUILD_ASKED,
       never: NEVER,
     })
   }

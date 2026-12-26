@@ -150,7 +150,7 @@ export async function planPayload(
     ...(task.ui ? await artifactToolsField(ctx, task) : {}),
     ...flowFields(flow),
     ...(review !== null ? { reviews: [handleOf(task, review, outsideApp(ctx, task))] } : {}),
-    then: drafted ? "qualitylayer gate open plan" : "qualitylayer plan draft",
+    then_do: drafted ? "qualitylayer gate open plan" : "qualitylayer plan draft",
     ...(errors !== undefined ? { errors } : {}),
   })
 }

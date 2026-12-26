@@ -369,7 +369,7 @@ export const api = {
   chatPromotion: (id: string) =>
     call<{ allowed: boolean; running: string[] }>(`/api/tasks/${enc(id)}/chat/promote`),
   promoteChat: (id: string, type: "feature" | "bugfix", fromSavedPlan = false) =>
-    call<{ task: unknown; then: string }>(`/api/tasks/${enc(id)}/chat/promote`, {
+    call<{ task: unknown; then_do: string }>(`/api/tasks/${enc(id)}/chat/promote`, {
       method: "POST",
       body: JSON.stringify({ type, ...(fromSavedPlan ? { fromSavedPlan } : {}) }),
     }),

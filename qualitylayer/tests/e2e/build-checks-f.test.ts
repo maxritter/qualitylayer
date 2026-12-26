@@ -9,7 +9,7 @@ import { helperBrief } from "../helpers/brief.ts"
 import { buildHelpers, readme, recordJudge, runtimeDir } from "../helpers/buildSuite.ts"
 import { approveInCockpit } from "../helpers/cockpit.ts"
 import { cardsOfSlices } from "../helpers/fixtures.ts"
-import { fillVerify, taskFolder, thenArgs } from "../helpers/scriptedAgent.ts"
+import { commandArgs, fillVerify, taskFolder } from "../helpers/scriptedAgent.ts"
 import { ensureBuilt, type TmpRepo } from "../helpers/tmpRepo.ts"
 import { carryOn, ladder } from "../helpers/walkedRepo.ts"
 
@@ -118,7 +118,7 @@ describe("build: checks, the judge and the build log", () => {
     await at("verify")
     const selected = (await repo.run(["brief", "verify"])).json
     expect(selected.command).toBe("qualitylayer verify --json")
-    expect((await repo.run(thenArgs(String(selected.command)))).json.ok).toBe(true)
+    expect((await repo.run(commandArgs(String(selected.command)))).json.ok).toBe(true)
     const assigned = (
       await repo.run(["verify", "judge"], { env: { CLAUDE_CODE_SESSION_ID: "s-effort" } })
     ).json
@@ -130,7 +130,7 @@ describe("build: checks, the judge and the build log", () => {
   test("verify hands the judge a brief with the documents and the iteration it records", async () => {
     const trace = await at("verify")
     expect(trace.final.json.helper).toBeUndefined()
-    expect(trace.final.json.then).toBe("qualitylayer verify judge")
+    expect(trace.final.json.then_do).toBe("qualitylayer verify judge")
     const assigned = await assignJudge()
     const helper = assigned.helper as {
       role: string

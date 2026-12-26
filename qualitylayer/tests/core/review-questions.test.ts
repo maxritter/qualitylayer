@@ -159,10 +159,10 @@ describe("the final review's wait", () => {
     expect(outcome.ok).toBe(true)
     if (!outcome.ok || outcome.data.decision !== "comments") throw new Error("no comments decision")
     expect(outcome.data.comments.map((c) => c.remark)).toEqual(["Why not a flag?"])
-    expect(outcome.data.then).toContain("changes no code")
-    expect(outcome.data.then).toContain("qualitylayer comments resolve <id> --answer")
+    expect(outcome.data.then_do).toContain("changes no code")
+    expect(outcome.data.then_do).toContain("qualitylayer comments resolve <id> --answer")
     // `next` is the one way to continue: the reply names it as the move after the answers.
-    expect(outcome.data.then).toContain("qualitylayer next")
+    expect(outcome.data.then_do).toContain("qualitylayer next")
   })
 
   test("an approval leaves comments on lines out of the agent's notes: they are the pull request's", async () => {

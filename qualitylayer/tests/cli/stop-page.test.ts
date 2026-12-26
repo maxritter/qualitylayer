@@ -89,11 +89,11 @@ test("without Chrome the check still leads on: read the source, never a picture 
   for (const flags of [[], ["--render"]]) {
     const checked = unwrap(await artifactCmd(ctx, ["check", "page-plan", ...flags])) as {
       valid: boolean
-      then?: string
+      then_do?: string
       next: string
     }
     expect(checked.valid).toBe(true)
-    expect(checked.then).toBeUndefined()
+    expect(checked.then_do).toBeUndefined()
     expect(checked.next).toContain("Read its source once")
     expect(JSON.stringify(checked)).not.toContain("artifact shot")
   }

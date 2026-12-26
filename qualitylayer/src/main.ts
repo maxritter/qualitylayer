@@ -61,7 +61,7 @@ import { checkCommandAccess } from "./cli/licence-gate.ts"
 import { emit } from "./cli/output.ts"
 import { wakeServerToSend } from "./core/automations/queue.ts"
 import { FLOW_STEPS } from "./core/flow.ts"
-import { checkThen, takeSetNeeds } from "./core/need/need.ts"
+import { needThenDo, takeSetNeeds } from "./core/need/need.ts"
 import { ownValue } from "./core/own-value.ts"
 import { resolveRepo } from "./core/paths.ts"
 import { hideChildWindows } from "./core/platform.ts"
@@ -378,7 +378,7 @@ async function withSetNeeds(ctx: Ctx, result: Result<unknown>): Promise<Result<u
     if (set.length === 0) return result
     const lines = set.map(
       (need) =>
-        `**The person set what ${need.for} needs**${need.set?.note ? ` ("${need.set.note}")` : ""}. ${checkThen(need)}`,
+        `**The person set what ${need.for} needs**${need.set?.note ? ` ("${need.set.note}")` : ""}. ${needThenDo(need)}`,
     )
     const data = result.data as Record<string, unknown>
     return {

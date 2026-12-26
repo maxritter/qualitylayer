@@ -189,7 +189,7 @@ test("candidate: a recorded staging release permission blocker ends Verify at it
     case: "release-validation-preempts-human-need",
     phases: [first.data.phase, second.data.phase],
     instructions: first.data.instructions,
-    then: first.data.then,
+    then_do: first.data.then_do,
     need: (await readNeeds(f.ctx, task)).map((n) => ({ for: n.for, kind: n.kind, state: n.state })),
     finalApproval: "not supplied",
     execution: "none",

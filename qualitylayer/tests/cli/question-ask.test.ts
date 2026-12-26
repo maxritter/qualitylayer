@@ -259,7 +259,7 @@ describe("question ask during the build", () => {
       expect(asked).toMatchObject({ ok: true, data: { status: "asked", id: `build-${stage}` } })
       if (!asked.ok) throw new Error(asked.error.message)
       const reply = asked.data as Record<string, unknown>
-      expect(reply.then).toBe(BUILD_ASKED_TEXT)
+      expect(reply.then_do).toBe(BUILD_ASKED_TEXT)
       expect(reply.wait).toBeUndefined()
       expect(w.clock.now()).toBe(began)
       expect(await readHeartbeat(w.ctx, t)).toBeNull()
@@ -291,7 +291,7 @@ describe("question ask during the build", () => {
     expect(asked.ok).toBe(true)
     if (!asked.ok) throw new Error(asked.error.message)
     const reply = asked.data as Record<string, unknown>
-    expect(reply.then).toBe(
+    expect(reply.then_do).toBe(
       "The App shows the questions. Go on with everything that does not depend on an answer; do not wait for them and do not end your turn on them. The answers come with a later reply: as answered_meanwhile in the reply of a later QualityLayer command, or sooner with `qualitylayer question poll --batch build-batch`.",
     )
     expect(reply.wait).toBeUndefined()
@@ -306,7 +306,10 @@ describe("question ask during the build", () => {
       "--wait-seconds",
       "1",
     ])
-    expect(waited).toMatchObject({ ok: true, data: { status: "waiting", then: BUILD_ASKED_TEXT } })
+    expect(waited).toMatchObject({
+      ok: true,
+      data: { status: "waiting", then_do: BUILD_ASKED_TEXT },
+    })
     if (!waited.ok) throw new Error(waited.error.message)
     expect((waited.data as Record<string, unknown>).wait).toBeUndefined()
   })
@@ -327,7 +330,7 @@ describe("question ask during the build", () => {
       })
       if (!waited.ok) throw new Error(waited.error.message)
       // Outside the App nothing but the wait brings the agent back.
-      expect(String((waited.data as Record<string, unknown>).then)).toContain(
+      expect(String((waited.data as Record<string, unknown>).then_do)).toContain(
         "run `qualitylayer question poll --wait --json`",
       )
     })
@@ -348,13 +351,13 @@ describe("question ask during the build", () => {
     expect(askWaits(current)).toBe(false)
     const began = f.clock.now()
     // Sent a second time it is open already: the reply says so, and tells the agent what to do.
-    for (const then of [BUILD_ASKED_TEXT, BUILD_ALREADY_ASKED]) {
+    for (const thenDo of [BUILD_ASKED_TEXT, BUILD_ALREADY_ASKED]) {
       const asked = await questionCmd(f.ctx, ["ask", JSON.stringify(exit)])
       expect(asked).toMatchObject({ ok: true, data: { status: "asked", id: exit.id } })
       if (!asked.ok) throw new Error(asked.error.message)
       const said = asked.data as Record<string, unknown>
-      expect(said.then).toBe(then)
-      expect(said.already).toBe(then === BUILD_ALREADY_ASKED ? true : undefined)
+      expect(said.then_do).toBe(thenDo)
+      expect(said.already).toBe(thenDo === BUILD_ALREADY_ASKED ? true : undefined)
       expect(said.wait).toBeUndefined()
     }
     expect(f.clock.now()).toBe(began)
@@ -446,12 +449,12 @@ describe("question ask during the build", () => {
         JSON.stringify({ needs: [{ for: "T1", what: "The staging API key", state: "open" }] }),
       )
       const began = w.clock.now()
-      for (const then of [BUILD_ASKED_TEXT, BUILD_ALREADY_ASKED]) {
+      for (const thenDo of [BUILD_ASKED_TEXT, BUILD_ALREADY_ASKED]) {
         const asked = await questionCmd(w.ctx, ["ask", question("need-T1-key")])
         expect(asked).toMatchObject({ ok: true, data: { status: "asked", id: "need-T1-key" } })
         if (!asked.ok) throw new Error(asked.error.message)
         const said = asked.data as Record<string, unknown>
-        expect(said.then).toBe(then)
+        expect(said.then_do).toBe(thenDo)
         expect(said.wait).toBeUndefined()
       }
       expect(w.clock.now()).toBe(began)
@@ -596,7 +599,7 @@ describe("question ask", () => {
         ok: true,
         wait: "qualitylayer question poll --batch wait-reply --wait",
       })
-      expect(String(opened.json.then)).toContain(
+      expect(String(opened.json.then_do)).toContain(
         "qualitylayer question poll --batch wait-reply --wait --json",
       )
     } finally {
@@ -670,10 +673,10 @@ describe("question ask", () => {
       const waited = await repo.run(["question", "ask", question("bounded"), "--wait-seconds", "1"])
       expect(waited.json).toMatchObject({ status: "waiting", app: shown.json.app })
       expect(waited.json.wait).toBe("qualitylayer question poll --wait")
-      expect(String(waited.json.then)).toContain("qualitylayer question poll --wait --json")
-      expect(String(waited.json.then)).not.toContain("with the app link")
-      expect(String(waited.json.then)).not.toContain(String(shown.json.app))
-      expect(String(waited.json.then)).not.toContain("Run the same command again")
+      expect(String(waited.json.then_do)).toContain("qualitylayer question poll --wait --json")
+      expect(String(waited.json.then_do)).not.toContain("with the app link")
+      expect(String(waited.json.then_do)).not.toContain(String(shown.json.app))
+      expect(String(waited.json.then_do)).not.toContain("Run the same command again")
       expect((await answerFromApp(ctx, await task(), { id: "bounded", choice: 0 })).ok).toBe(true)
       // The agent's next verb reply (here its brief) carries the answer, once.
       const resumed = await repo.run(["brief"])
@@ -705,7 +708,7 @@ describe("question ask", () => {
     const { result } = asking("q5", { QUALITYLAYER_ASK_SLICE_MS: "800" })
     const { json } = await result
     expect(json).toMatchObject({ status: "waiting", id: "q5" })
-    expect(String(json.then)).toContain("qualitylayer question poll")
+    expect(String(json.then_do)).toContain("qualitylayer question poll")
     expect(Date.now() - began).toBeLessThan(15_000)
   })
 
@@ -759,7 +762,7 @@ describe("question ask", () => {
       ])
       expect(Date.now() - began).toBeLessThan(15_000)
       expect(reply.json).toMatchObject({ ok: true, status: "decided", decision: "approved" })
-      expect(String(reply.json.then)).toContain("qualitylayer next")
+      expect(String(reply.json.then_do)).toContain("qualitylayer next")
       // Nothing was asked anywhere: neither on the shipped task nor on the App's home page.
       const home = homeQuestionDir(projectRuntimeDir(shippedCtx, found.data.id))
       expect(await shippedCtx.fs.exists(join(home, "question.json"))).toBe(false)

@@ -71,7 +71,7 @@ export type Host = Pick<Task, "runtimeDir" | "stage" | "repoId"> & {
 /** How a question asked in the agent's chat is handed over: the person is waited for, or the build goes on. */
 export type ChatAsk = "waits" | "build" | "build-again"
 
-const DEFAULT_CHAT_THEN: Record<ChatAsk, string> = {
+const DEFAULT_CHAT_THEN_DO: Record<ChatAsk, string> = {
   waits:
     "Say your_turn, then ask each native picker call exactly as given. If the native picker is unavailable or closes with no answer (an empty result is never an answer), display chat_questions.fallback.calls as numbered choices. With numbered choices, end your turn and record the person's next answer with qualitylayer question answered --id <question-id>. Never choose for the person.",
   build: BUILD_ASKED_IN_CHAT,
@@ -143,20 +143,23 @@ export function standaloneQuestionCopy(
     question.gate !== undefined ||
     question.item !== undefined
   )
-    return DEFAULT_CHAT_THEN
-  return { ...DEFAULT_CHAT_THEN, [how]: `${DEFAULT_CHAT_THEN[how]} ${appAnswerPickup(task.slug)}` }
+    return DEFAULT_CHAT_THEN_DO
+  return {
+    ...DEFAULT_CHAT_THEN_DO,
+    [how]: `${DEFAULT_CHAT_THEN_DO[how]} ${appAnswerPickup(task.slug)}`,
+  }
 }
 
 export async function terminalQuestions(
   ctx: Ctx,
   questions: Question[],
   how: ChatAsk = "waits",
-  CHAT_THEN = DEFAULT_CHAT_THEN,
+  chatThenDo = DEFAULT_CHAT_THEN_DO,
 ) {
   return {
     your_turn: TERMINAL_YOUR_TURN,
     chat_questions: await chatQuestions(ctx, questions),
-    then: CHAT_THEN[how],
+    then_do: chatThenDo[how],
     never: TERMINAL_NEVER,
   }
 }

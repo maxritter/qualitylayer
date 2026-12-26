@@ -12,7 +12,6 @@ import { parseMarkers } from "../docs/markers.ts"
 import { folderDoc } from "../docs/names.ts"
 import { tidyLeftoverSlots } from "../docs/slots.ts"
 import { validateDoc } from "../docs/validate.ts"
-import { withFollowUpCommand } from "../follow-up.ts"
 import { planProofWarnings } from "../plan-proof.ts"
 import { missingCheckError, missingFromPlan } from "../required-lines.ts"
 import {
@@ -43,7 +42,7 @@ export type Drafted = {
   /** Writing-rule warnings and the design check's open items; none of them holds the draft back. */
   warnings: ValidationError[]
   message: string
-  then: string
+  then_do: string
 }
 
 /** Written once the Plan was drafted: `next` then names the gate as the step after the Plan. */
@@ -170,7 +169,7 @@ async function draftUnlocked(ctx: Ctx, task: Task): Promise<Result<Drafted>> {
     `${JSON.stringify({ at: ctx.clock.now(), review: run?.state ?? null })}\n`,
   )
   await appendEvent(ctx, task, { event: "plan_drafted", review: run?.by ?? null })
-  const then = "qualitylayer gate open plan"
+  const openGate = "qualitylayer gate open plan"
   const lead = `${draftedWords(document, warnings)}${draftWarningsAside(warnings.length)}`
   if (run === null)
     return ok({
@@ -180,8 +179,8 @@ async function draftUnlocked(ctx: Ctx, task: Task): Promise<Result<Drafted>> {
       warnings,
       message:
         `${lead} No review of the Plan runs: ${await noReviewReason(ctx, task)}. ` +
-        `Reread the Plan once as a reviewer would, then run \`${then}\`.`,
-      then,
+        `Reread the Plan once as a reviewer would, then run \`${openGate}\`.`,
+      then_do: openGate,
     })
   const handle = handleOf(task, run, outsideApp(ctx, task))
   const coverage = draftReviewNote(await planReviewCoverage(ctx, task, run))
@@ -198,17 +197,17 @@ async function draftUnlocked(ctx: Ctx, task: Task): Promise<Result<Drafted>> {
   const fold =
     `fold the findings in (under each finding in ${handle.file} write \`Answer: Taken · <what changed>\`, ` +
     "`Answer: Kept · <why the Plan stays>` or `Answer: Ask · <the question>`)"
-  const payload = {
-    drafted: true as const,
+  return ok({
+    drafted: true,
     document,
     reviews: [handle],
     warnings,
     message:
       run.state === "running"
-        ? `${lead} ${reading} Run \`${then}\` now: the Plan can be read while the review runs; Approve asks whether to wait for it. ` +
-          `When the findings arrive, ${fold}, then run \`${then}\` again.`
+        ? `${lead} ${reading} Run \`${openGate}\` now: the Plan can be read while the review runs; Approve asks whether to wait for it. ` +
+          `When the findings arrive, ${fold}, then run \`${openGate}\` again.`
         : `${lead} ${reading} ${coverage}Reread the Plan as the reviewer will and ${fold}. ` +
-          `Then run \`${then}\`: the person is told once the gate is open and the findings are processed.`,
-  }
-  return ok(withFollowUpCommand(payload, then) as unknown as Drafted)
+          `Then run \`${openGate}\`: the person is told once the gate is open and the findings are processed.`,
+    then_do: openGate,
+  })
 }

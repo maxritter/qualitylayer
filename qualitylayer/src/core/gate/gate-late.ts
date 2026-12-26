@@ -115,7 +115,7 @@ const batchPollCommand = (batch: string) => `qualitylayer question poll --batch 
 export async function planReviewQuestionMove(
   ctx: Ctx,
   task: Task,
-): Promise<{ message: string; then: string } | null> {
+): Promise<{ message: string; then_do: string } | null> {
   const batch = await readBatch(ctx, task)
   const single = await openQuestion(ctx, task)
   for (const question of [...(batch?.questions ?? []), single]) {
@@ -123,7 +123,7 @@ export async function planReviewQuestionMove(
     if (question && finding)
       return {
         message: `Plan review finding ${finding.slice("plan:finding:".length)} waits for the answer to question ${question.id}.`,
-        then: "qualitylayer next", // NOSONAR — JSON CLI protocol string field, not a thenable
+        then_do: "qualitylayer next",
       }
   }
   return null
@@ -131,13 +131,13 @@ export async function planReviewQuestionMove(
 
 /**
  * The planner's side of that lock: the person waits on it, not the other way round. The sentence
- * for its reply and the `then` it can run now: reading each batch with an answer it has not read,
+ * for its reply and the `then_do` it can run now: reading each batch with an answer it has not read,
  * first, then recording each fold it can record; null when no late answer waits.
  */
 export async function lateAnswerMove(
   ctx: Ctx,
   task: Task,
-): Promise<{ message: string; then: string } | null> {
+): Promise<{ message: string; then_do: string } | null> {
   const answers = await unfoldedLateAnswers(ctx, task)
   if (answers.length === 0) return null
   const one = answers.length === 1
@@ -148,9 +148,9 @@ export async function lateAnswerMove(
     message:
       `The person's ${one ? "answer" : "answers"} to ${questionsNamed(answers)} ${one ? "is" : "are"} saved; Approve stays locked until you fold ${one ? "it" : "them"} into the Plan. ` +
       (unread.length > 0
-        ? `Read ${unread.length === 1 ? "the new answer" : "the new answers"} with \`then\` first, fold ${unread.length === 1 ? "it" : "each"} in, and record what you did with \`qualitylayer question reply <id> --text "<what you did>" --answer-at <receipt.saved>\`, also when the Plan does not change.`
-        : "Record each with `then`, also when the Plan does not change."),
-    then: [...reads, ...replies].join("; "),
+        ? `Read ${unread.length === 1 ? "the new answer" : "the new answers"} with the command in \`then_do\` first, fold ${unread.length === 1 ? "it" : "each"} in, and record what you did with \`qualitylayer question reply <id> --text "<what you did>" --answer-at <receipt.saved>\`, also when the Plan does not change.`
+        : "Record each with the command in `then_do`, also when the Plan does not change."),
+    then_do: [...reads, ...replies].join("; "),
   }
 }
 

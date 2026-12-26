@@ -101,7 +101,7 @@ test("terminal Ship handoffs stay untouched and repeated active context keeps it
       phase: "ship",
       task: "done",
       instructions: "Finish the closing handoff.",
-      then: "done",
+      then_do: "done",
     })
     expect(await withTaskMemory(ctx, shipped)).toBe(shipped)
     expect(await Bun.file(join(ctx.home, "memory", "catalog.sqlite")).exists()).toBe(false)
@@ -121,7 +121,7 @@ test("terminal Ship handoffs stay untouched and repeated active context keeps it
       phase: "plan",
       task: created.slug,
       instructions: "Read the code first.",
-      then: "qualitylayer next",
+      then_do: "qualitylayer next",
     })
     const first = await withTaskMemory(ctx, reply)
     const again = await withTaskMemory(ctx, reply)
@@ -274,7 +274,7 @@ async function lookupFixture() {
     phase: "plan",
     task: task.slug,
     instructions: "Write the Plan.",
-    then: "qualitylayer next",
+    then_do: "qualitylayer next",
   })
   const lessons = async () => {
     const result = await withTaskMemory(ctx, reply)
@@ -306,7 +306,7 @@ test("helper-only waits preserve their payload without retrieving or repeating p
       const reply = ok({
         task: f.task.slug,
         instructions: "Wait for the running helper's report.",
-        then: "qualitylayer next",
+        then_do: "qualitylayer next",
         ...state,
       })
       for (let n = 0; n < 3; n++) expect(await withTaskMemory(f.ctx, reply)).toBe(reply)
@@ -334,7 +334,7 @@ test("waiting alongside new work, feedback or a commit still supplies bounded me
       instructions: "Wait for the running helper's report.",
       next_task: null,
       fix_running: { id: "fix-1" },
-      then: "qualitylayer next",
+      then_do: "qualitylayer next",
     }
     let sent = 0
     let pointed = 0
@@ -426,14 +426,14 @@ test("Review still captures lessons and supplies context while the approval gate
         task: f.task.slug,
         waiting: true,
         instructions: "The change is waiting for the user.",
-        then: "qualitylayer gate wait",
+        then_do: "qualitylayer gate wait",
       }),
     )
     expect(capture).toHaveBeenCalledTimes(1)
     expect(reply.ok && (reply.data as { instructions: string }).instructions).toContain(
       capturePrompt,
     )
-    expect(reply.ok && (reply.data as { then: string }).then).toBe("qualitylayer gate wait")
+    expect(reply.ok && (reply.data as { then_do: string }).then_do).toBe("qualitylayer gate wait")
   } finally {
     capture.mockRestore()
     await f.close()
@@ -484,7 +484,7 @@ test("Review keeps a lesson whose file the task changed: the reply lists it to k
     const reviewReply = (instructions: string) =>
       withTaskMemory(
         f.ctx,
-        ok({ phase: "verify", task: f.task.slug, instructions, then: "qualitylayer next" }),
+        ok({ phase: "verify", task: f.task.slug, instructions, then_do: "qualitylayer next" }),
       )
     const verifying = await advance(f.ctx, f.task, "tasks_complete")
     if (!verifying.ok) throw new Error(verifying.error.message)
@@ -602,7 +602,12 @@ test("Review hands at most eight lessons to keep, a changed one before newer unc
     await appendEvent(f.ctx, verifying.data, { event: "verify_result", passed: true, iteration: 1 })
     const result = await withTaskMemory(
       f.ctx,
-      ok({ phase: "verify", task: f.task.slug, instructions: "Review.\n\nApprove.", then: "next" }),
+      ok({
+        phase: "verify",
+        task: f.task.slug,
+        instructions: "Review.\n\nApprove.",
+        then_do: "next",
+      }),
     )
     if (!result.ok) throw new Error(result.error.message)
     const toKeep = (result.data as { lessons_to_keep?: { id: string; sources: string }[] })
@@ -654,7 +659,7 @@ test("one task's waits leave another task's actionable context independent", asy
         phase: "plan",
         task: f.task.slug,
         instructions: "Write the Plan.",
-        then: "qualitylayer next",
+        then_do: "qualitylayer next",
       }),
     )
     // The first task's step sent its lesson already: the other task's reply did not reset that.
@@ -770,7 +775,7 @@ async function implementMemory() {
     phase: "implement",
     task: task.slug,
     instructions: "Build the next slice.\n\nKeep the approved contract.",
-    then: "qualitylayer next",
+    then_do: "qualitylayer next",
     stop: "unchanged",
   })
   const call = async () => {
@@ -780,7 +785,7 @@ async function implementMemory() {
       phase: string
       task: string
       instructions: string
-      then: string
+      then_do: string
       stop: string
       memory_issue?: string
     }

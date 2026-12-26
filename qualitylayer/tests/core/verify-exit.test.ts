@@ -102,7 +102,7 @@ describe("the fix rounds", () => {
     expect((exit.question as { choices: { label: string }[] }).choices.map((c) => c.label)).toEqual(
       [EXIT_AMEND, EXIT_ROUND, EXIT_STOP],
     )
-    expect(exit.then).toContain("question ask")
+    expect(exit.then_do).toContain("question ask")
     expect(String(exit.agents_document)).toContain("agents/03-verify.md")
     expect((await f.reload()).stage).toBe("verify")
     const registered = await askQuestion(f.ctx, await f.reload(), exit.question)
@@ -215,7 +215,7 @@ describe("every exit ends the same way", () => {
     const exit = await verifyVerbCmd(f.ctx, "judge")
     expect((data(exit).exit as { reason?: string }).reason).toBe("environment")
     await answered(f, exit, EXIT_ROUND)
-    expect(data(await verifyNow(f)).then).toBe("qualitylayer verify fix")
+    expect(data(await verifyNow(f)).then_do).toBe("qualitylayer verify fix")
     expect(data(await verifyVerbCmd(f.ctx, "fix")).mode).toBe("fixing")
     // Nothing of the task's to fix: the task stays in Verify and the record shows the round asked.
     expect((await f.reload()).stage).toBe("verify")
@@ -229,7 +229,7 @@ describe("every exit ends the same way", () => {
     expect(again.assignment).toBeString()
     expect(again.iteration).toBe(2)
     expect((again.helper as { role?: string } | undefined)?.role).toBe("judge")
-    expect(again.then).toBe("qualitylayer verify judge")
+    expect(again.then_do).toBe("qualitylayer verify judge")
     // Asked once more while that judge has not reported: no circling, the judge is named again.
     const once = data(await verifyVerbCmd(f.ctx, "judge"))
     expect(once.circling).toBeUndefined()
@@ -390,7 +390,7 @@ describe("the answer's authority", () => {
     await answered(f, exit, EXIT_ROUND)
     // The reply while the answer is read names the command that acts on it.
     const told = data(await verifyNow(f))
-    expect(told.then).toBe("qualitylayer verify fix")
+    expect(told.then_do).toBe("qualitylayer verify fix")
     expect(told.answer).toMatchObject({ choice: EXIT_ROUND })
     const round = data(await verifyVerbCmd(f.ctx, "fix"))
     expect(round.mode).toBe("fixing")
@@ -475,7 +475,7 @@ describe("the answer's authority", () => {
     const exit = await atTheCap(f)
     await answered(f, exit, EXIT_STOP)
     const told = data(await verifyNow(f))
-    expect(told.then).toBe("qualitylayer task abandon")
+    expect(told.then_do).toBe("qualitylayer task abandon")
     const stopped = data(await taskAbandon(f.ctx))
     expect(stopped.done).toBe(true)
     const task = await f.reload()
@@ -513,13 +513,19 @@ describe("the answer's authority", () => {
 const QUIET = { env: { QUALITYLAYER_NO_COCKPIT: "1", QUALITYLAYER_NO_BROWSER: "1" } }
 
 describe("the exit question once it is with the person", () => {
-  type Asked = { status?: string; id?: string; number?: number; then?: string; already?: boolean }
+  type Asked = {
+    status?: string
+    id?: string
+    number?: number
+    then_do?: string
+    already?: boolean
+  }
 
   test("Verify says it is asked and since when, and never hands out `question ask` again", async () => {
     const f = await verifyFixture(undefined, QUIET)
     const exit = data(await atTheCap(f))
     const question = exit.question as { id: string }
-    expect(exit.then).toContain("question ask")
+    expect(exit.then_do).toContain("question ask")
     // The exit names its own moves rather than a section no phase text has.
     expect(String(exit.instructions)).not.toContain("When it does not pass")
     expect(String(exit.instructions)).toContain("this reply's `question` once")
@@ -533,7 +539,7 @@ describe("the exit question once it is with the person", () => {
       expect(again.exit).toMatchObject({ reason: "fix_cap" })
       // Nothing to ask again: no question to send and no command that sends one.
       expect(again.question).toBeUndefined()
-      expect(String(again.then ?? "")).not.toContain("question ask")
+      expect(String(again.then_do ?? "")).not.toContain("question ask")
       expect(String(again.instructions)).not.toContain("question ask")
       expect(again.asked).toMatchObject({
         id: question.id,
@@ -543,7 +549,7 @@ describe("the exit question once it is with the person", () => {
       expect(String(again.instructions)).toContain("is with the person since")
       // A move the agent can take on its own, and the one way to wait.
       expect(String(again.instructions)).toContain("does not depend on the answer")
-      expect(again.then).toBe("qualitylayer question poll --wait --json")
+      expect(again.then_do).toBe("qualitylayer question poll --wait --json")
     }
     // The judge verb names the same wait.
     expect(moves(await verifyVerbCmd(f.ctx, "judge"))).toEqual(["qualitylayer next"])
@@ -557,7 +563,7 @@ describe("the exit question once it is with the person", () => {
     if (!first.ok) throw new Error(first.error.message)
     const one = first.data as Asked
     expect(one.status).toBe("asked")
-    expect(one.then).toBe(BUILD_ASKED)
+    expect(one.then_do).toBe(BUILD_ASKED)
     const opened = await openQuestion(f.ctx, await f.reload())
     const second = await questionCmd(f.ctx, ["ask", raw])
     if (!second.ok) throw new Error(second.error.message)
@@ -566,8 +572,8 @@ describe("the exit question once it is with the person", () => {
     expect(two.already).toBe(true)
     expect(two.id).toBe(one.id)
     expect(two.number).toBe(one.number)
-    expect(two.then).toBe(BUILD_ALREADY_ASKED)
-    expect(two.then).not.toBe(one.then)
+    expect(two.then_do).toBe(BUILD_ALREADY_ASKED)
+    expect(two.then_do).not.toBe(one.then_do)
     // One card: the same question, asked once.
     expect(await openQuestion(f.ctx, await f.reload())).toEqual(opened)
     expect(

@@ -82,7 +82,7 @@ export type AmendResult = {
   details: string
   /** Steps of the Plan's Done means that name what the cards no longer hold: a file, a slice or a branch now gone. */
   stale_steps?: StaleStep[]
-  then: string
+  then_do: string
   message: string
 }
 
@@ -170,7 +170,7 @@ function emptyAmendResult(plan: string, by: AmendOptions["by"]): Result<AmendRes
     rebound: [],
     lines: [],
     details: "",
-    then: "qualitylayer next",
+    then_do: "qualitylayer next",
     message:
       `Nothing in the approved Plan changed, so nothing was amended. A card is yours to change in ${agentFileOf("implement")} without an amendment. ` +
       `To amend, change ${plan} first, then run plan amend. Something the person decided during the build goes in ${plan} as a quote block ` +
@@ -255,7 +255,7 @@ async function recordAmendment(input: {
     lines: [line],
     details: taskDocPath(task, "implement"),
     ...(steps.length > 0 ? { stale_steps: steps } : {}),
-    then: "qualitylayer next",
+    then_do: "qualitylayer next",
     message: formatAmendMessage({
       plan,
       stale,

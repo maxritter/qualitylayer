@@ -82,7 +82,7 @@ async function openFinalGate(ctx: Ctx, task: Task): Promise<Result<OpenResult>> 
     message: "Review the change, give feedback or approve once.",
     ...pageFields(page),
     your_turn: "Ready for code review and approval",
-    then: "qualitylayer next",
+    then_do: "qualitylayer next",
     chat_review: review,
     ...picker,
   })
@@ -198,7 +198,7 @@ async function openDocumentGate(ctx: Ctx, task: Task, target: string): Promise<R
     ...picker,
     ...finalOpenBatchFields(task, target, identity.id, chat),
     ...(yourTurn !== undefined ? { your_turn: yourTurn } : {}),
-    then: folding?.then ?? findingQuestion?.then ?? "qualitylayer next",
+    then_do: folding?.then_do ?? findingQuestion?.then_do ?? "qualitylayer next",
   })
 }
 

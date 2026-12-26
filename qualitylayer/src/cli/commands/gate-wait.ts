@@ -3,7 +3,6 @@
 // the App or the reviewers finish.
 
 import { ownDecision } from "../../core/factory-runtime/person-request.ts"
-import { withFollowUpCommand } from "../../core/follow-up.ts"
 import * as gate from "../../core/gate/gate.ts"
 import { waitingShips } from "../../core/next/ship.ts"
 import { resolveBoundRepo } from "../../core/paths.ts"
@@ -38,12 +37,11 @@ export async function closedWait(ctx: Ctx): Promise<Record<string, unknown> | nu
   const slug = repo.ok ? (await waitingShips(ctx, repo.data))[0]?.slug : undefined
   return slug === undefined
     ? null
-    : withFollowUpCommand({ decision: "approved", target: gate.FINAL, task: slug }, shipNext(slug))
+    : { decision: "approved", target: gate.FINAL, task: slug, then_do: shipNext(slug) }
 }
 
 async function checkGateWait(ctx: Ctx, task: Task): Promise<Record<string, unknown> | null> {
-  if (await taskGone(ctx, task))
-    return withFollowUpCommand({ decision: "none", target: task.stage }, TASK_GONE)
+  if (await taskGone(ctx, task)) return { decision: "none", target: task.stage, then_do: TASK_GONE }
   await reconcilePickerCompletions(ctx, task).catch(() => {})
   const own = await ownDecision(ctx, task)
   if (own) return own.waiting ? null : own
@@ -54,10 +52,8 @@ async function checkGateWait(ctx: Ctx, task: Task): Promise<Record<string, unkno
 }
 
 /** The wait's own words, after where the person reads the stop while the call to it did not arrive. */
-const missedCall = (missed: ShownStop | null, then: string) =>
-  missed === null
-    ? withFollowUpCommand({}, then)
-    : withFollowUpCommand({ url: missed.url }, `${missed.words} ${then}`)
+const missedCall = (missed: ShownStop | null, wait: string) =>
+  missed === null ? { then_do: wait } : { url: missed.url, then_do: `${missed.words} ${wait}` }
 
 export async function waitGateCmd(ctx: Ctx, task: Task, rest: string[]): Promise<Result<unknown>> {
   const seconds = parseWaitArgs(rest)

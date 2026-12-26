@@ -89,8 +89,8 @@ test("a repeated wait answers in one short line, with only what is new", async (
   const poll = async () =>
     data(await pollQuestionCmd(w.ctx, w.task, { wait: true, batch: "b1", "wait-seconds": "1" }))
   const still = await poll()
-  expect(Object.keys(still).sort()).toEqual(["then", "waiting"])
-  expect(String(still.then).length).toBeLessThan(120)
+  expect(Object.keys(still).sort()).toEqual(["then_do", "waiting"])
+  expect(String(still.then_do).length).toBeLessThan(120)
   // One of two answers is there: it is handed over, and the wait goes on.
   await w.answer("q1")
   expect(await poll()).toMatchObject({ waiting: true, answered_meanwhile: [{ id: "q1" }] })
@@ -104,7 +104,7 @@ describe("a wait without a limit", () => {
       waitGateCmd(w.ctx, w.task, []),
     ])
     await setArchived(w.ctx, w.task, true)
-    for (const reply of await waits) expect(String(data(reply).then)).toContain("next")
+    for (const reply of await waits) expect(String(data(reply).then_do)).toContain("next")
   })
 
   test.skipIf(process.platform === "win32")(

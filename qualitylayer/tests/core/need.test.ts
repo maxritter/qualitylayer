@@ -5,13 +5,13 @@
 import { describe, expect, test } from "bun:test"
 import { needCmd } from "../../src/cli/commands/need.ts"
 import {
-  checkThen,
   KEY_REFUSED,
   looksLikeKey,
   markReopened,
   markResolved,
   markSet,
   neededTasks,
+  needThenDo,
   readNeeds,
   recordNeed,
   takeSetNeeds,
@@ -226,7 +226,7 @@ describe("need", () => {
     const told = await takeSetNeeds(ctx, task)
     expect(told.map((n) => n.for)).toEqual(["T14"])
     expect(await takeSetNeeds(ctx, task)).toEqual([])
-    expect(checkThen(told[0] as (typeof told)[number])).toContain(
+    expect(needThenDo(told[0] as (typeof told)[number])).toContain(
       "Check that STRIPE_TEST_SECRET_KEY exists without printing its value",
     )
     const back = await markReopened(ctx, task, "T14", "STRIPE_TEST_SECRET_KEY is not in .env.local")

@@ -397,7 +397,7 @@ describe("an unread judge record the code moved past", () => {
       mode: "fixing",
       message:
         "Recorded the earlier failed review after the worktree changed. If you’ve fixed what it found, run qualitylayer verify recheck again to request a fresh judge for the current code.",
-      then: "qualitylayer verify recheck",
+      then_do: "qualitylayer verify recheck",
     })
     expect(counted.data.helper).toBeUndefined()
     expect(counted.data.failed_lines).toBeDefined()
@@ -450,7 +450,7 @@ describe("the project checks list decides which red check counts", () => {
     expect(reply.data.helper).toBeUndefined()
     expect(reply.data.assignment).toBeUndefined()
     expect(reply.data.command).toBe("qualitylayer verify --json")
-    expect(reply.data.then).toBe("qualitylayer verify judge")
+    expect(reply.data.then_do).toBe("qualitylayer verify judge")
     expect(String(reply.data.instructions)).not.toContain("exited")
   })
 
@@ -483,7 +483,7 @@ describe("the project checks list decides which red check counts", () => {
     expect(reply.data.helper).toBeUndefined()
     expect(reply.data.assignment).toBeUndefined()
     expect(reply.data.command).toBe("qualitylayer verify --json")
-    expect(reply.data.then).toBe("qualitylayer verify judge")
+    expect(reply.data.then_do).toBe("qualitylayer verify judge")
   })
 })
 

@@ -46,7 +46,7 @@ describe("build: the judge's records and the build log", () => {
     expect(reply).toMatchObject({
       ok: true,
       phase: "verify",
-      then: "qualitylayer verify recheck",
+      then_do: "qualitylayer verify recheck",
     })
     expect(reply.moved).toMatchObject([{ iteration: 1, exercised: ["src/main.ts"], others: [] }])
     expect(await replyInstructions(reply)).toContain("verify recheck")
@@ -130,7 +130,7 @@ describe("build: the judge's records and the build log", () => {
     await Bun.write(record, valid.replace("[PASS] dod T1:", "[USER] dod T1:"))
     const refused = await repo.run(["verify", "judge"])
     expect(refused.json.phase).toBe("verify")
-    expect(refused.json.then).toBe("qualitylayer verify judge")
+    expect(refused.json.then_do).toBe("qualitylayer verify judge")
     expect(refused.json.errors).toContainEqual(
       expect.objectContaining({
         rule: "verdicts-complete",
@@ -160,7 +160,7 @@ describe("build: the judge's records and the build log", () => {
     )
     const refused = await repo.run(["brief", "verify"])
     expect(refused.json.phase).toBe("verify")
-    expect(refused.json.then).toBe("qualitylayer verify judge")
+    expect(refused.json.then_do).toBe("qualitylayer verify judge")
     expect((await readme(repo.repo, trace.taskSlug)).iterations).toBe("0")
     const again = (await repo.run(["verify", "judge"])).json
     expect(again.assignment).toBeString()

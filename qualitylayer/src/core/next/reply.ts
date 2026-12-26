@@ -170,7 +170,7 @@ export async function served(
     ...marked,
     ...meanwhile,
     ...(typeof clarification === "string"
-      ? { instructions: clarification, then: clarification }
+      ? { instructions: clarification, then_do: clarification }
       : {}),
   })
 }

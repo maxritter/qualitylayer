@@ -143,13 +143,13 @@ test("in the agent's chat the request is a command, and every reply names a move
   expect(review.message).toContain("it goes back to Fix, and the stages after it run again")
   expect(review.moves.map(({ command }) => command).join()).toContain("gate decide changes")
   const decided = unwrap(await gateCmd(at.ctx, ["decide", "changes", "Name", "it"])) as {
-    then: string
+    then_do: string
     message: string
   }
-  expect(decided.then).toBe("qualitylayer next")
+  expect(decided.then_do).toBe("qualitylayer next")
   expect(decided.message).toContain("Name it")
   const again = unwrap(await gateCmd(at.ctx, ["decide", "changes", "Name", "it"]))
-  expect(again).toMatchObject({ already: true, then: "qualitylayer next" })
+  expect(again).toMatchObject({ already: true, then_do: "qualitylayer next" })
   expect(unwrap(await gateCmd(at.ctx, ["wait", "--wait-seconds", "1"]))).toMatchObject({
     decision: "changes",
     message: expect.stringContaining("Name it"),

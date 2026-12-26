@@ -33,7 +33,7 @@ const ITEM_NOTE =
   "A comment with an `item` and a `kind` is the user's answer to that one item; its `quote` names the item and its `remark` is what they wrote."
 
 /** After an approval that carried answers. */
-const NOTES_THEN = `The user approved and sent these notes along: answer each with \`qualitylayer comments resolve <id> --answer "<one line>"\`, then run \`qualitylayer next\`. ${ITEM_NOTE}`
+const NOTES_THEN_DO = `The user approved and sent these notes along: answer each with \`qualitylayer comments resolve <id> --answer "<one line>"\`, then run \`qualitylayer next\`. ${ITEM_NOTE}`
 
 async function buildSettledOutcome(
   ctx: Ctx,
@@ -53,14 +53,14 @@ async function buildSettledOutcome(
       decision: "approved",
       next: "qualitylayer next",
       ...(gate.target === PLAN_TARGET ? { afterApproval: PLAN_APPROVED_RULE } : {}),
-      ...(open.length > 0 ? { notes: open, then: NOTES_THEN } : {}), // NOSONAR — JSON CLI protocol string field, not a thenable
+      ...(open.length > 0 ? { notes: open, then_do: NOTES_THEN_DO } : {}),
     })
   }
   return ok({
     decision: "changes",
     ...(gate.requestChanges ? { requestChanges: gate.requestChanges } : {}),
     comments: [...open, ...(await takenSince(ctx, task, targets, gate.opened)).map(asComment)],
-    then:
+    then_do:
       gate.target === FINAL
         ? `Apply each comment, answer each with \`qualitylayer comments resolve <id> --answer "<one line on what changed>"\`, then run \`qualitylayer next\`. ${ITEM_NOTE}`
         : `Apply every comment, answer each with \`qualitylayer comments resolve <id> --answer "<one line on what changed>"\`, then run \`${gateOpenCommand(gate.target)}\`. ${ITEM_NOTE}`,

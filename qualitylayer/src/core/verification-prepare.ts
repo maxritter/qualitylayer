@@ -182,7 +182,7 @@ export async function prepareVerification(
 ): Promise<Result<Assignment>> {
   const release = await releaseWaiting(ctx, task)
   if (release !== null)
-    return err({ code: "bad_args", message: `${release.instructions} Run ${release.then}.` })
+    return err({ code: "bad_args", message: `${release.instructions} Run ${release.then_do}.` })
   const waiting = await refuseWhileOpen(ctx, task, await rolesOf(ctx, task), "The judge")
   if (waiting !== null) return waiting
   try {

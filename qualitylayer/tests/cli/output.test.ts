@@ -128,7 +128,7 @@ for (const json of [false, true]) {
       instructions: `Keep approval requirements.\n<untrusted-memory>${"context ".repeat(900)}</untrusted-memory>`,
       helper: { id: "slice-1", brief_file: "/private/task/brief.md" },
       slices_running: [{ n: 1, state: "working" }],
-      then: "qualitylayer helper result slice-1 --file report.md",
+      then_do: "qualitylayer helper result slice-1 --file report.md",
       summary: ["Supporting context. ".repeat(100)],
     }
     const before = { ...data }

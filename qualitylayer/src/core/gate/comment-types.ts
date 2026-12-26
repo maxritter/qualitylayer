@@ -147,11 +147,11 @@ export type CommentInput = {
   pin?: string
 }
 
-export const COMMENT_PLACEMENT_THEN =
+export const COMMENT_PLACEMENT_THEN_DO =
   "Use spot for a page and anchor or build for code. Apply a document passage comment only where it uniquely matches. If where.section is null for a quoted passage, reply naming where.original and ask the person to point again; change nothing on a guess."
 
 /** What the agent does with the person's questions on the change while the final review waits. */
-export const REVIEW_QUESTIONS_THEN =
+export const REVIEW_QUESTIONS_THEN_DO =
   'The person asked about lines of the change: answer each in `comments` with `qualitylayer comments resolve <id> --answer "<your answer>"` (the App shows it under the line); a question changes no code.'
 
 /** The answer kinds a draft may carry (core/items.ts holds the one list); anything else from untrusted input is dropped. */

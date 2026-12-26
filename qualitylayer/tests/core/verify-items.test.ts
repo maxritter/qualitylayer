@@ -194,7 +194,7 @@ describe("Human-only Review evidence and final authority", () => {
     await saveDecision(f.ctx, task, "changes", { by: "cockpit" })
     const handed = await waitGate(f.ctx, task)
     if (!handed.ok) throw new Error(handed.error.message)
-    return { f, reply: handed.data as { comments?: unknown[]; then?: string } }
+    return { f, reply: handed.data as { comments?: unknown[]; then_do?: string } }
   }
 
   // The person's comment no longer sends the build to Implement as a gap (plan §3.1, §3.2): it
@@ -213,7 +213,7 @@ describe("Human-only Review evidence and final authority", () => {
         }),
       ]),
     )
-    expect(typeof reply.then).toBe("string")
+    expect(typeof reply.then_do).toBe("string")
     expect(["rechecking", "yours"]).toContain(String(await readVerifyMode(f.ctx, await f.reload())))
   })
 })

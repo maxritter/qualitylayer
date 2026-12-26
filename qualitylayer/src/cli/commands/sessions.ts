@@ -138,7 +138,7 @@ async function stopOne(ctx: Ctx, id: string, quote: string | undefined): Promise
     ...(resumable(ctx, readRun(ctx.home, run.id) ?? run)
       ? {
           message: "Its conversation is kept.",
-          then: `qualitylayer sessions resume ${run.id} ${ASKED}`, // NOSONAR — JSON CLI protocol string field, not a thenable
+          then_do: `qualitylayer sessions resume ${run.id} ${ASKED}`,
         }
       : {}),
   })

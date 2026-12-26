@@ -126,7 +126,7 @@ const VERIFY_FINISH: Record<VerifyMode, string | null> = {
   asked: "the exit question is asked, or the person's answer to it is acted on",
   fixing: "the fixes are verified with `qualitylayer verify recheck`",
   rechecking: "`qualitylayer verify recheck` settles the review",
-  checking: "checks pass and the review turns to the person (follow each reply's `then`)",
+  checking: "checks pass and the review turns to the person (follow each reply's `then_do`)",
 }
 
 async function verifyAutonomousStep(

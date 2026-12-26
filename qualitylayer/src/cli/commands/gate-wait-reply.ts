@@ -2,7 +2,6 @@
 // finished.
 
 import { requestWorked, taskRequest } from "../../core/factory-runtime/person-request.ts"
-import { withFollowUpCommand } from "../../core/follow-up.ts"
 import { roundFeedback } from "../../core/gate/comment-listing.ts"
 import { recoverRound } from "../../core/gate/comment-round.ts"
 import { takeReviewQuestions } from "../../core/gate/comments.ts"
@@ -27,23 +26,22 @@ export const shipNext = (slug: string) =>
 
 /** The approval's reply: the Plan's stop honours the approval's handover; the final one ships. */
 async function approvedReply(ctx: Ctx, task: Task, approved: gate.GateFile): Promise<Reply> {
-  if (approved.target === gate.FINAL) return withFollowUpCommand({}, shipNext(task.slug))
+  if (approved.target === gate.FINAL) return { then_do: shipNext(task.slug) }
   // Approve ▾ › Choose where to build: the person starts the build from the App.
   if (approved.handover === "manual")
-    return withFollowUpCommand(
-      {},
-      "The Plan was approved in the QualityLayer App; the person chooses there where the build runs. End your turn without running `qualitylayer build start`.",
-    )
+    return {
+      then_do:
+        "The Plan was approved in the QualityLayer App; the person chooses there where the build runs. End your turn without running `qualitylayer build start`.",
+    }
   // The wait wakes on the saved decision, often before its settle has moved the task to Implement:
   // apply it here (settle runs once and waits for one in progress), so the stop honours the handover.
   if (approved.settled !== true) await gate.settle(ctx, task, approved).catch(() => null)
   const stop = await planApprovedReply(ctx, task)
   if (stop === null)
-    return withFollowUpCommand(
-      {},
-      `The Plan was approved in the QualityLayer App. Run \`qualitylayer build start --task ${task.slug} --json\` to start implementing.`,
-    )
-  return withFollowUpCommand(stop, stop.instructions as string)
+    return {
+      then_do: `The Plan was approved in the QualityLayer App. Run \`qualitylayer build start --task ${task.slug} --json\` to start implementing.`,
+    }
+  return { ...stop, then_do: stop.instructions as string }
 }
 
 /** The step whose review a wait may be for; other steps have none. */
@@ -56,10 +54,7 @@ const secondOpinionIn = (file: string): string =>
 
 function secondOpinionReply(task: Task, current: gate.GateFile): Reply {
   const file = reviewFile(task, "verify")
-  return withFollowUpCommand(
-    { decision: "review-ready", target: current.target, file },
-    secondOpinionIn(file),
-  )
+  return { decision: "review-ready", target: current.target, file, then_do: secondOpinionIn(file) }
 }
 
 /**
@@ -70,18 +65,22 @@ export async function reviewWithoutGate(ctx: Ctx, task: Task): Promise<Reply | n
   const point = reviewPoint(task)
   const run = point === null ? null : await readRun(ctx, task, point)
   if (point === null || run === null)
-    return withFollowUpCommand(
-      { decision: "none", target: task.stage },
-      "No gate is open. Run `qualitylayer next --json`.",
-    )
+    return {
+      decision: "none",
+      target: task.stage,
+      then_do: "No gate is open. Run `qualitylayer next --json`.",
+    }
   if (run.state === "running") return null
   const file = reviewFile(task, point)
-  return withFollowUpCommand(
-    { decision: "review-ready", target: point, file },
-    point === "plan"
-      ? `${PLAN_REVIEW_HANDOFF} Its findings are in ${file}.`
-      : secondOpinionIn(file),
-  )
+  return {
+    decision: "review-ready",
+    target: point,
+    file,
+    then_do:
+      point === "plan"
+        ? `${PLAN_REVIEW_HANDOFF} Its findings are in ${file}.`
+        : secondOpinionIn(file),
+  }
 }
 
 /**
@@ -115,19 +114,18 @@ async function decidedReply(ctx: Ctx, task: Task, current: gate.GateFile): Promi
   if (final && current.settled !== true) await gate.settle(ctx, task, current).catch(() => null)
   const asked = await taskRequest(ctx, task)
   const remark = current.requestChanges?.text ?? current.asked
-  return withFollowUpCommand(
-    {
-      decision: "changes",
-      target: current.target,
-      ...(remark && !asked?.includes(remark) ? { remark } : {}),
-      ...(asked === null ? {} : { message: asked }),
-    },
-    asked !== null
-      ? "Run `qualitylayer next --json` for this stage's moves."
-      : final
-        ? 'Changes were requested in the QualityLayer App. Run `qualitylayer comments list --json`, apply each comment test first, answer each with `qualitylayer comments resolve <id> --answer "<what changed>"`, then run `qualitylayer verify recheck`.'
-        : "Changes were requested in the QualityLayer App. Run `qualitylayer comments list --json` to read the feedback and address it.",
-  )
+  return {
+    decision: "changes",
+    target: current.target,
+    ...(remark && !asked?.includes(remark) ? { remark } : {}),
+    ...(asked === null ? {} : { message: asked }),
+    then_do:
+      asked !== null
+        ? "Run `qualitylayer next --json` for this stage's moves."
+        : final
+          ? 'Changes were requested in the QualityLayer App. Run `qualitylayer comments list --json`, apply each comment test first, answer each with `qualitylayer comments resolve <id> --answer "<what changed>"`, then run `qualitylayer verify recheck`.'
+          : "Changes were requested in the QualityLayer App. Run `qualitylayer comments list --json` to read the feedback and address it.",
+  }
 }
 
 /** Comments the person left while the gate waits, taken so they are handed over once. */
@@ -137,12 +135,15 @@ async function commentsReply(ctx: Ctx, task: Task, current: gate.GateFile): Prom
       ? await takeReviewQuestions(ctx, task)
       : await takePlanningComments(ctx, task)
   if (comments.length === 0) return null
-  return withFollowUpCommand(
-    { decision: "comments", target: current.target, comments },
-    current.target === gate.FINAL
-      ? 'The person asked about lines of the change: answer each with `qualitylayer comments resolve <id> --answer "<your answer>"` (a question changes no code), then run `qualitylayer gate wait --json` again.'
-      : "The person left comments in the QualityLayer App. Run `qualitylayer comments list --json`, address each comment, and update the gate.",
-  )
+  return {
+    decision: "comments",
+    target: current.target,
+    comments,
+    then_do:
+      current.target === gate.FINAL
+        ? 'The person asked about lines of the change: answer each with `qualitylayer comments resolve <id> --answer "<your answer>"` (a question changes no code), then run `qualitylayer gate wait --json` again.'
+        : "The person left comments in the QualityLayer App. Run `qualitylayer comments list --json`, address each comment, and update the gate.",
+  }
 }
 
 /** What an open gate has for the session: a decision, a finished review or comments; null waits on. */

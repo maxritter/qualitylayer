@@ -25,7 +25,7 @@ export async function inspectTokens(
   entry: ArtifactFile,
   name: string,
   lasting: boolean,
-): Promise<{ tokens: Record<string, unknown>; then?: string }> {
+): Promise<{ tokens: Record<string, unknown>; then_do?: string }> {
   const drift = await tokenDrift(ctx, targetOf(root, entry.path, entry.folder))
   const tokens = {
     state: drift.state,
@@ -37,7 +37,7 @@ export async function inspectTokens(
   const count = drift.count ?? 0
   return {
     tokens,
-    then: `${count} token${count === 1 ? "" : "s"} differ${count === 1 ? "s" : ""} from the design file; run qualitylayer artifact tokens ${name} to see them, ${lasting ? "and draft on this artifact in a task to update them" : "or --refresh to update them"}.`,
+    then_do: `${count} token${count === 1 ? "" : "s"} differ${count === 1 ? "s" : ""} from the design file; run qualitylayer artifact tokens ${name} to see them, ${lasting ? "and draft on this artifact in a task to update them" : "or --refresh to update them"}.`,
   }
 }
 
@@ -103,7 +103,7 @@ async function reportTokenCheck(
     changed: result.changed ?? [],
     ...(result.state === "drifted"
       ? {
-          then: found.lasting
+          then_do: found.lasting
             ? `${count} token${count === 1 ? "" : "s"} differ from the design file. A lasting artifact changes through a task: draft on it (qualitylayer artifact new <draft> --on ${found.entry.name}), then run qualitylayer artifact tokens <draft> --refresh --if-match <revision> there.`
             : `Update them with qualitylayer artifact tokens ${name} --refresh --if-match ${check.revision}: it rewrites exactly these values and nothing else.`,
         }

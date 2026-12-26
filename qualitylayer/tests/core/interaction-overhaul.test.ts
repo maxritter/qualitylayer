@@ -107,7 +107,7 @@ test("gate open plan auto-approves cleanly in verify-only mode", async () => {
   if (opened.ok) {
     expect(opened.data.autoApproved).toBe(true)
     expect(opened.data.gateMode).toBe("verify-only")
-    expect(opened.data.then).toBe("qualitylayer build start")
+    expect(opened.data.then_do).toBe("qualitylayer build start")
   }
 })
 
@@ -150,14 +150,14 @@ test("an auto-approval blocked by the person's questions waits for their answers
   expect(outside.autoApproved).toBeUndefined()
   expect(outside.message).toContain("Auto-approval waits for the person")
   expect(outside.wait).toBe("qualitylayer question poll --wait")
-  expect(outside.then).toBe("qualitylayer question poll --wait --json")
+  expect(outside.then_do).toBe("qualitylayer question poll --wait --json")
   // Questions answered in the App still need the wait when only approvals happen in the chat.
   const approvesInChat = await blockedByQuestions(undefined, true)
   expect(approvesInChat.wait).toBe("qualitylayer question poll --wait")
   const inApp = await blockedByQuestions({ QUALITYLAYER_RUN: "run-1" })
   expect(inApp.wait).toBeUndefined()
-  expect(inApp.then).toContain("End your turn while the person answers")
-  expect(inApp.then).not.toContain("gate open plan")
+  expect(inApp.then_do).toContain("End your turn while the person answers")
+  expect(inApp.then_do).not.toContain("gate open plan")
 })
 
 test("a blocked auto-approval names the blocker and the command that approves, never the person", async () => {
@@ -186,7 +186,7 @@ test("a blocked auto-approval names the blocker and the command that approves, n
   expect(opened.data.message).toContain("`qualitylayer gate open plan` again to auto-approve")
   expect(opened.data.message).not.toContain("ready for the person")
   // The person's answers are the blocker: the move is their wait, not the gate again.
-  expect(opened.data.then).toBe("qualitylayer question poll --wait --json")
+  expect(opened.data.then_do).toBe("qualitylayer question poll --wait --json")
   const { state } = await moveStateOf(mem.ctx, task)
   expect(messageOf(task, state, "verify-only")).toContain("run it again to auto-approve")
   expect(messageOf(task, state, "two-gates")).toContain("wait for the person to approve")

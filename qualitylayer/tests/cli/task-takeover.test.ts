@@ -113,7 +113,7 @@ describe("qualitylayer task takeover", () => {
       stage: "plan",
       agent: "codex",
       previous_agent: "claude-code",
-      then: `qualitylayer next --json --task ${task.slug}`,
+      then_do: `qualitylayer next --json --task ${task.slug}`,
     })
     expect(typeof (taken.data as { message: unknown }).message).toBe("string")
 
@@ -240,7 +240,7 @@ describe("qualitylayer task takeover", () => {
         agent: "codex",
         previous_agent: "claude-code",
         stopped_runs: [runId],
-        then: `qualitylayer next --json --task ${task.slug}`,
+        then_do: `qualitylayer next --json --task ${task.slug}`,
       })
       await sleeper.exited
       expect(identityState(hostId as ProcessIdentity)).toBe("dead")
@@ -339,7 +339,7 @@ describe("qualitylayer task takeover", () => {
         agent: "codex",
         previous_agent: "claude-code",
         stopped_runs: [managed.id],
-        then: `qualitylayer next --json --task ${task.slug}`,
+        then_do: `qualitylayer next --json --task ${task.slug}`,
       })
       await hostProc.exited
       const latestRun = readRun(ownerCtx.home, managed.id)

@@ -116,9 +116,9 @@ describe("#2 global --json and --task extraction stops at --", () => {
 })
 
 describe("#3, #4, #5, #6, #7 workflow phase text, moves, and background worker", () => {
-  test("#3 implement.md enters Verify through build done's `then`, naming no second command", () => {
+  test("#3 implement.md enters Verify through build done's `then_do`, naming no second command", () => {
     const text = readFileSync(join(REPO_SRC, "workflow/phases/implement.md"), "utf8")
-    expect(text).toContain("run `qualitylayer build done` and follow its `then`")
+    expect(text).toContain("run `qualitylayer build done` and follow its `then_do`")
     expect(text).not.toContain("qualitylayer verify --json")
   })
 

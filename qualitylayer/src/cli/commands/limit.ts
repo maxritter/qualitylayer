@@ -31,6 +31,6 @@ export async function limitCmd(ctx: Ctx, args: string[]): Promise<Result<unknown
           ],
         }
       : {}),
-    then: `Implement lists it under Known limits. A limit outside this task is also a follow-up: name its owner under Notes in ${agentFileOf("implement")}. Nothing stops: go on with the build.`,
+    then_do: `Implement lists it under Known limits. A limit outside this task is also a follow-up: name its owner under Notes in ${agentFileOf("implement")}. Nothing stops: go on with the build.`,
   })
 }

@@ -84,7 +84,7 @@ async function openViaOutside(
       revision: sent.data.head.slice(0, 12),
     },
     message,
-    then: "qualitylayer next",
+    then_do: "qualitylayer next",
   })
 }
 
@@ -128,7 +128,7 @@ async function presentLocalGate(
   const externalGateWait = externalWaitNote
     ? {
         wait: GATE_WAIT,
-        ...(gated.data.then === "qualitylayer next" ? gate.withFollowUpCommand({}, GATE_WAIT) : {}),
+        ...(gated.data.then_do === "qualitylayer next" ? { then_do: GATE_WAIT } : {}),
       }
     : {}
   // A comment the person left meanwhile comes back with the reply, before they are told.

@@ -671,10 +671,10 @@ test("every reply in the person's review captures, the ship step once more, and 
   try {
     const task = await f.prepare("Export rows")
     const reply = (phase: string) =>
-      ok({ phase, task: task.slug, instructions: "Review it.", then: "qualitylayer next" })
+      ok({ phase, task: task.slug, instructions: "Review it.", then_do: "qualitylayer next" })
     for (let n = 0; n < 2; n++) {
       const result = await withTaskMemory(f.ctx, reply("verify"))
-      expect(result.ok && (result.data as { then: string }).then).toBe("qualitylayer next")
+      expect(result.ok && (result.data as { then_do: string }).then_do).toBe("qualitylayer next")
     }
     expect(await f.lessons()).toHaveLength(4)
     // A late amendment is captured by the ship step.
@@ -694,7 +694,7 @@ test("every reply in the person's review captures, the ship step once more, and 
     await mkdir(join(task.runtimeDir, "memory-captured.json"))
     const failed = await withTaskMemory(f.ctx, ship)
     expect(failed.ok && (failed.data as { memory_issue?: string }).memory_issue).toBeDefined()
-    expect(failed.ok && (failed.data as { then: string }).then).toBe("qualitylayer next")
+    expect(failed.ok && (failed.data as { then_do: string }).then_do).toBe("qualitylayer next")
   } finally {
     await f.close()
   }
@@ -712,10 +712,10 @@ test("unavailable memory leaves a Verify reply as it was", async () => {
         phase: "verify",
         task: task.slug,
         instructions: "Review it.",
-        then: "qualitylayer next",
+        then_do: "qualitylayer next",
       }),
     )
-    expect(result.ok && (result.data as { then: string }).then).toBe("qualitylayer next")
+    expect(result.ok && (result.data as { then_do: string }).then_do).toBe("qualitylayer next")
     expect(result.ok && (result.data as { instructions: string }).instructions).toBe("Review it.")
   } finally {
     blocked.mockRestore()

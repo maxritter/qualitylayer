@@ -133,7 +133,7 @@ function offeredMoves(
   )
   if (question === null) return moves
   return [
-    { command: question.then, does: "hear the answer to the review question", by: "person" },
+    { command: question.then_do, does: "hear the answer to the review question", by: "person" },
     ...moves,
   ]
 }

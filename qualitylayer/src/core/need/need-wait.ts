@@ -4,7 +4,14 @@ import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { isAutonomousBuildStage } from "../flow.ts"
 import type { Task } from "../task/store.ts"
 import { readVerifyMode } from "../task/verify-mode.ts"
-import { checkThen, type Need, parseNeedTaskId, readNeeds, updateNeed, writeNeeds } from "./need.ts"
+import {
+  type Need,
+  needThenDo,
+  parseNeedTaskId,
+  readNeeds,
+  updateNeed,
+  writeNeeds,
+} from "./need.ts"
 
 /** How long one need wait slice holds before returning. */
 const NEED_WAIT_SLICE_MS = 100_000
@@ -19,14 +26,14 @@ function needSliceMs(ctx: Ctx, untilEvent = false): number {
 }
 
 export type WaitOutcome =
-  | { state: "deferred"; need: Need; until: "verify"; then: string }
-  | { state: "set"; need: Need; then: string }
+  | { state: "deferred"; need: Need; until: "verify"; then_do: string }
+  | { state: "set"; need: Need; then_do: string }
   | { state: "resolved"; need: Need }
   /** `--until-event`: the need was reopened (by another command) while this wait held. */
-  | { state: "reopened"; need: Need; then: string }
+  | { state: "reopened"; need: Need; then_do: string }
   /** `--until-event`: a comment arrived; it is delivered as `wait` delivers it. */
-  | { state: "comment"; need: Need; event: unknown; then: string }
-  | { state: "waiting"; need: Need; again: true; then: string }
+  | { state: "comment"; need: Need; event: unknown; then_do: string }
+  | { state: "waiting"; need: Need; again: true; then_do: string }
 
 async function waitInAutonomousStage(
   ctx: Ctx,
@@ -44,7 +51,7 @@ async function waitInAutonomousStage(
       told: true,
       waiting: null,
     }))
-    return told.ok ? ok({ state: "set", need: told.data, then: checkThen(told.data) }) : told
+    return told.ok ? ok({ state: "set", need: told.data, then_do: needThenDo(told.data) }) : told
   }
   const kept =
     need.waiting === null
@@ -55,7 +62,7 @@ async function waitInAutonomousStage(
         state: "deferred",
         need: kept.data,
         until: "verify",
-        then: `Keep ${need.for} unverified for the person's review in Verify. Continue available work with \`qualitylayer next\`; the person is not asked while the agents build and check.`,
+        then_do: `Keep ${need.for} unverified for the person's review in Verify. Continue available work with \`qualitylayer next\`; the person is not asked while the agents build and check.`,
       })
     : kept
 }
@@ -80,7 +87,7 @@ async function checkUntilEventSignal(
     return ok({
       state: "reopened",
       need,
-      then: `Reopened: ${need.reopened?.why ?? ""}. The person is asked again in the App; build what does not wait for ${need.for}.`, // NOSONAR — JSON CLI protocol string field, not a thenable
+      then_do: `Reopened: ${need.reopened?.why ?? ""}. The person is asked again in the App; build what does not wait for ${need.for}.`,
     })
   }
   return null
@@ -100,7 +107,7 @@ async function resolvePolledNeed(
       poll.task,
       needs.map((n) => (n.for === need.for && n.state === "set" ? { ...n, told: true } : n)),
     )
-    return ok({ state: "set", need, then: checkThen(need) })
+    return ok({ state: "set", need, then_do: needThenDo(need) })
   }
   return null
 }
@@ -149,6 +156,6 @@ export async function waitForNeed(
     state: "waiting",
     need,
     again: true,
-    then: again(need.for), // NOSONAR — JSON CLI protocol string field, not a thenable
+    then_do: again(need.for),
   })
 }

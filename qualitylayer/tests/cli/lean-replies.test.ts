@@ -80,5 +80,5 @@ test("a normal full Plan reply uses the brief file before native tool output is 
   if (!again.ok) throw new Error(again.error.message)
   expect(JSON.stringify(again.data).length).toBeLessThanOrEqual(INLINE_REPLY_LIMIT)
   expect((await ctx.fs.readFile(String(again.data.instructions_ref))).length).toBeGreaterThan(0)
-  expect(again.data.then).toBe(reply.data.then)
+  expect(again.data.then_do).toBe(reply.data.then_do)
 })

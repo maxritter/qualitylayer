@@ -137,7 +137,11 @@ const question = (id: string) =>
     recommended: 1,
   })
 
-type Reply = { status?: string; then: string; chat_questions: { tool?: string; calls: unknown[] } }
+type Reply = {
+  status?: string
+  then_do: string
+  chat_questions: { tool?: string; calls: unknown[] }
+}
 
 /** A task whose questions are asked in `picker.agent`'s chat, bound to `session`. */
 async function fixture(picker: Picker, session: string, named = true) {
@@ -233,10 +237,14 @@ describe("a build question asked in the agent's chat", () => {
         const id = `push-${stage}`
         const first = await f.ask(question(id))
         expect(first.status).toBe("asked_in_chat")
-        expect(first.then).toStartWith("Go on with everything that does not depend on the answer.")
-        expect(first.then).toContain("pass chat_questions.calls unchanged to the named picker once")
-        expect(first.then).toContain("read the full question ask reply with --json")
-        expect(first.then).toContain("show chat_questions.fallback.calls")
+        expect(first.then_do).toStartWith(
+          "Go on with everything that does not depend on the answer.",
+        )
+        expect(first.then_do).toContain(
+          "pass chat_questions.calls unchanged to the named picker once",
+        )
+        expect(first.then_do).toContain("read the full question ask reply with --json")
+        expect(first.then_do).toContain("show chat_questions.fallback.calls")
         expect(first.chat_questions.tool).toBe(picker.tool)
         expect(first.chat_questions.calls).toHaveLength(1)
         // Following the reply: the picker call it handed out is not refused.
@@ -256,22 +264,24 @@ describe("a build question asked in the agent's chat", () => {
         // Asked again, the reply is another one, with the same call and still no instruction to
         // stop for it.
         const again = await f.ask(question(id))
-        expect(again.then).not.toBe(first.then)
-        expect(again.then).toContain("already")
-        expect(again.then.indexOf("Go on with everything")).toBeLessThan(
-          again.then.indexOf("pass chat_questions.calls unchanged"),
+        expect(again.then_do).not.toBe(first.then_do)
+        expect(again.then_do).toContain("already")
+        expect(again.then_do.indexOf("Go on with everything")).toBeLessThan(
+          again.then_do.indexOf("pass chat_questions.calls unchanged"),
         )
         expect(again.chat_questions.calls).toEqual(first.chat_questions.calls)
         if (stage === "implement") {
           for (const reply of [first, again]) {
-            expect(reply.then).toContain(`qualitylayer question poll --task ${f.task.slug} --json`)
-            expect(reply.then).toContain("answered_meanwhile")
-            expect(reply.then).toContain("all unread answers for the task once")
-            expect(reply.then).toContain("Use the saved answer without asking for it again")
+            expect(reply.then_do).toContain(
+              `qualitylayer question poll --task ${f.task.slug} --json`,
+            )
+            expect(reply.then_do).toContain("answered_meanwhile")
+            expect(reply.then_do).toContain("all unread answers for the task once")
+            expect(reply.then_do).toContain("Use the saved answer without asking for it again")
           }
         } else {
-          expect(first.then).not.toContain("answered_meanwhile")
-          expect(again.then).not.toContain("answered_meanwhile")
+          expect(first.then_do).not.toContain("answered_meanwhile")
+          expect(again.then_do).not.toContain("answered_meanwhile")
         }
         expect((await questionCmd(f.cli, ["cancel", "--id", id])).ok).toBe(true)
         // Once the question is gone, so is its way through the guard.
@@ -327,12 +337,12 @@ describe("a build question asked in the agent's chat", () => {
       const exit = JSON.stringify({ id: "verify-exit-3", recommended: 1 })
       const asked = await f.ask(exit)
       expect(asked.status).toBe("asked_in_chat")
-      expect(asked.then).toBe(BUILD_ASKED_IN_CHAT)
+      expect(asked.then_do).toBe(BUILD_ASKED_IN_CHAT)
       expect(JSON.stringify(asked.chat_questions.calls[0])).toContain("How should Verify go on?")
       expect(await f.heard(asked.chat_questions.calls[0])).not.toContain("deny")
       // Asked again it is the question that is open already, not a second one to stop for.
       const again = await f.ask(exit)
-      expect(again.then).toBe(BUILD_ALREADY_IN_CHAT)
+      expect(again.then_do).toBe(BUILD_ALREADY_IN_CHAT)
       expect(again.chat_questions.calls).toEqual(asked.chat_questions.calls)
     })
 
@@ -352,10 +362,10 @@ describe("a build question asked in the agent's chat", () => {
         })
         const asked = await f.ask(need)
         expect(asked.status).toBe("asked_in_chat")
-        expect(asked.then).toBe(BUILD_ASKED_IN_CHAT)
+        expect(asked.then_do).toBe(BUILD_ASKED_IN_CHAT)
         expect(await f.heard(asked.chat_questions.calls[0])).not.toContain("deny")
         const again = await f.ask(need)
-        expect(again.then).toBe(BUILD_ALREADY_IN_CHAT)
+        expect(again.then_do).toBe(BUILD_ALREADY_IN_CHAT)
         expect((await questionCmd(f.cli, ["cancel", "--id", `need-T1-${stage}`])).ok).toBe(true)
       }
     })
@@ -376,11 +386,11 @@ describe("a build question asked in the agent's chat", () => {
       })),
     })
     const first = await f.ask("--batch", batch)
-    expect(first.then).toStartWith("Go on with everything that does not depend on the answer.")
+    expect(first.then_do).toStartWith("Go on with everything that does not depend on the answer.")
     for (const call of first.chat_questions.calls) expect(await f.heard(call)).not.toContain("deny")
     const again = await f.ask("--batch", batch)
-    expect(again.then).not.toBe(first.then)
-    expect(again.then).toContain("already")
+    expect(again.then_do).not.toBe(first.then_do)
+    expect(again.then_do).toContain("already")
   })
 
   test("before the build the chat reply is the one that waits for the person", async () => {
@@ -388,7 +398,7 @@ describe("a build question asked in the agent's chat", () => {
     for (const stage of ["plan"]) {
       await f.stage(stage)
       const asked = await f.ask(question(`scope-${stage}`))
-      expect(asked.then).toContain("end your turn and record the person's next answer")
+      expect(asked.then_do).toContain("end your turn and record the person's next answer")
       expect((await questionCmd(f.cli, ["cancel", "--id", `scope-${stage}`])).ok).toBe(true)
     }
   })

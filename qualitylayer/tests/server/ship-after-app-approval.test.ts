@@ -57,7 +57,7 @@ test("a bare ship after the App's approval lands the shipped task", async () => 
   expect((next.json.moves as { command: string }[])[0]?.command).toBe(command)
   const waited = await repo.run(["gate", "wait", "--json"], { env })
   expect(waited.json).toMatchObject({ ok: true, decision: "approved", task: row.slug })
-  expect(waited.json.then).toContain(command)
+  expect(waited.json.then_do).toContain(command)
   const shipped = await repo.run(["ship"], { env })
   expect(shipped.json.ok, shipped.stdout).toBe(true)
   expect(shipped.json.task).toBe(row.slug)

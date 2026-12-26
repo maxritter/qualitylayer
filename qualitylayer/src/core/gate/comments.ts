@@ -21,7 +21,7 @@ export {
   BUILD_KINDS,
   type BuildAnchor,
   buildAnchor,
-  COMMENT_PLACEMENT_THEN,
+  COMMENT_PLACEMENT_THEN_DO,
   type Comment,
   type CommentInput,
   codeLine,
@@ -32,7 +32,7 @@ export {
   isArtifactDoc,
   openDocComment,
   openReviewQuestion,
-  REVIEW_QUESTIONS_THEN,
+  REVIEW_QUESTIONS_THEN_DO,
   readComments,
   reviewAsk,
 } from "./comment-types.ts"

@@ -366,7 +366,7 @@ export async function buildDone(
       stage: "verify",
       message:
         "The build is in Verify: the checks, then a fresh reviewer that never wrote the code.",
-      then: "qualitylayer brief verify",
+      then_do: "qualitylayer brief verify",
     }),
   )
 }

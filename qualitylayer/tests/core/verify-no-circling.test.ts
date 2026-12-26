@@ -1,7 +1,7 @@
 // The "no circling" property for Verify (Max, 9 November 2026): whatever plausible thing goes
 // wrong, an agent that runs the command each reply names reaches the person's review and approval,
 // or ends at a question only the person can answer, within a bounded number of calls, and no reply
-// comes back unchanged three times. The agent below is naive on purpose: it runs `then`, `command`,
+// comes back unchanged three times. The agent below is naive on purpose: it runs `then_do`, `command`,
 // a refusal's first move and an assignment exactly as the replies name them, and uses no knowledge
 // of the harness. Each scenario injects one adversarial but plausible event. A walk that stops at a
 // Verify exit question is a person's wait (a hard limit) unless the scenario's agent has removed the
@@ -155,7 +155,7 @@ async function walk(scenario: Scenario) {
       mode,
       phase: d.phase,
       command: d.command,
-      then: d.then,
+      then_do: d.then_do,
       iteration: d.iteration,
       assignment: typeof d.assignment === "string",
       errors: (d.errors as { rule: string }[] | undefined)?.map((e) => e.rule),
@@ -168,9 +168,13 @@ async function walk(scenario: Scenario) {
       end = "circling"
       break
     }
-    const then = String(d.then ?? "")
-    if (d.exit !== undefined && d.answer !== undefined && then.startsWith("qualitylayer verify")) {
-      command = then
+    const thenDo = String(d.then_do ?? "")
+    if (
+      d.exit !== undefined &&
+      d.answer !== undefined &&
+      thenDo.startsWith("qualitylayer verify")
+    ) {
+      command = thenDo
       continue
     }
     if (d.done === true || stage === "shipped") {
@@ -199,7 +203,7 @@ async function walk(scenario: Scenario) {
         }
       } else if (kind !== "never") await writeBlock(f, d, kind)
       await finish(f, d)
-      command = then === "" ? "qualitylayer verify judge" : then
+      command = thenDo === "" ? "qualitylayer verify judge" : thenDo
       continue
     }
     // Sent back and untouched: the page is not the person's again until the request is answered.
@@ -223,12 +227,12 @@ async function walk(scenario: Scenario) {
         { kind: "all" },
         scenario.check?.(runs.check, f) ?? (async () => ({ exit: 0, ms: 5, output: "ok\n" })),
       )
-      command = then === "" ? "qualitylayer brief verify" : then
+      command = thenDo === "" ? "qualitylayer brief verify" : thenDo
       continue
     }
     if (d.mode === "fixing") {
       f.commitCode()
-      command = then === "" ? "qualitylayer verify recheck" : then
+      command = thenDo === "" ? "qualitylayer verify recheck" : thenDo
       continue
     }
     if (d.phase === "final") {
@@ -270,8 +274,8 @@ async function walk(scenario: Scenario) {
     // The compass names its moves; the naive agent takes the first.
     const moves = d.moves as { command: string }[] | undefined
     command =
-      then !== ""
-        ? then
+      thenDo !== ""
+        ? thenDo
         : moves?.[0]?.command === undefined
           ? "qualitylayer brief verify"
           : moves[0].command

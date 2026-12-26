@@ -49,7 +49,7 @@ const line = (reply: Reply): string =>
     ? JSON.stringify({
         phase: reply.data.phase,
         command: reply.data.command,
-        then: reply.data.then,
+        then_do: reply.data.then_do,
         assignment: typeof reply.data.assignment === "string" ? "assigned" : undefined,
         errors: (reply.data.errors as { rule: string }[] | undefined)?.map((e) => e.rule),
         exit: (reply.data.exit as { reason?: string } | undefined)?.reason,
@@ -180,7 +180,7 @@ describe("a judge's record the harness cannot read, whoever wrote it", () => {
   // next/verify.ts `explicitReassignment` replaces one unmatched block only. verification.ts
   // `verificationErrors` checks the LAST block against the current assignment, so a stale judge that
   // writes after the current one leaves two blocks and the valid one is never read: every reply is
-  // "Cannot read the judge's record" with `then: next "judge"`, which refuses again. verify.md
+  // "Cannot read the judge's record" with `then_do: next "judge"`, which refuses again. verify.md
   // forbids rewriting another reviewer's block, so the agent has no move.
   test("a stale judge's late block does not hide the current judge's valid block", async () => {
     const f = await verifyFixture()

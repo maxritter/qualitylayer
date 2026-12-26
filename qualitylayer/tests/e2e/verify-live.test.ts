@@ -183,7 +183,7 @@ describe("the live checklist", () => {
       "Independent review · skipped",
     )
     // The final gate is open: outside the App the agent waits for the person with `gate wait`.
-    expect(trace.final.json.then).toBe("qualitylayer gate wait")
+    expect(trace.final.json.then_do).toBe("qualitylayer gate wait")
     expect(trace.final.json.wait).toBe("qualitylayer gate wait")
   })
   test("a judge's verdict calls fill the list step by step, and the server streams the change", async () => {
@@ -210,7 +210,7 @@ describe("the live checklist", () => {
     expect(before.stage).toBe("verify")
     expect(rows(before)["done:1"]).toMatchObject({ state: "running", who: "Checking" })
     expect(rows(before)["done:2"]?.state).toBe("waiting")
-    expect(rows(before)["review"]?.state).toBe("waiting")
+    expect(rows(before).review?.state).toBe("waiting")
     const passedBefore = before.checklist?.passed ?? 0
 
     // The page is told when a verdict lands: the stream carries a task-changed event for it.

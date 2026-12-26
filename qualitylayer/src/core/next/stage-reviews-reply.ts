@@ -38,7 +38,7 @@ export async function stageReviewsReply(ctx: Ctx, task: Task): Promise<Result<Ne
         phase: "reviews",
         message:
           `Every review ${stage.displayName} needs has its verdict. ${idle.join(" ")}`.trim(),
-        then: complete,
+        then_do: complete,
       }),
     )
   const staffed = await staff(ctx, helpers)
@@ -58,7 +58,7 @@ export async function stageReviewsReply(ctx: Ctx, task: Task): Promise<Result<Ne
         .filter((part) => part !== "")
         .join("\n\n"),
       ...helperFields(staffed.on),
-      then: complete,
+      then_do: complete,
     }),
   )
 }

@@ -48,7 +48,7 @@ async function resolveLinkedStart(
           from: linked.from,
           already: true,
           message: `${existing.slug} already started from this link; nothing new was started.`,
-          then: `qualitylayer status --json --task ${existing.slug}`,
+          then_do: `qualitylayer status --json --task ${existing.slug}`,
         }),
       })
     }

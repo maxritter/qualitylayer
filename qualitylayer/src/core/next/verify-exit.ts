@@ -180,7 +180,7 @@ async function unansweredReply(
       ...shared,
       question: await exitQuestionNow(ctx, task, exit),
       instructions: `${lead}${SAYS[exit.reason]} Verify ends here: record what lies outside the task as follow-ups in agents/03-verify.md, then ask this reply's \`question\` once, exactly as given.`,
-      then: "qualitylayer question ask '<question as JSON>'",
+      then_do: "qualitylayer question ask '<question as JSON>'",
     })
   const since = new Date(waiting.asked).toISOString()
   const waits = outsideApp(ctx, task) && !askedInAgent(task, [waiting])
@@ -194,7 +194,7 @@ async function unansweredReply(
       ...(waiting.why !== undefined ? { why: waiting.why } : {}),
     },
     instructions: `${lead}${SAYS[exit.reason]} The question is with the person since ${since}: it is asked once, so do not send it again. Go on with what does not depend on the answer, or ${waits ? waitWords(ctx, ANSWER_WAIT, "the person answers") : "end your turn cleanly until they reply."} \`qualitylayer next\` checks their answer.`,
-    then: waits ? ANSWER_WAIT : "qualitylayer next",
+    then_do: waits ? ANSWER_WAIT : "qualitylayer next",
   })
 }
 
@@ -217,6 +217,6 @@ export async function exitReply(
     // Only a change of Done means carries the person's words; a choice named by words is that choice.
     answer: { choice: chosen, ...(pick.words !== undefined ? { words: pick.words } : {}) },
     instructions: ANSWER_INSTRUCTIONS[chosen] ?? DEFAULT_AMEND_INSTRUCTIONS,
-    then: answerMove(chosen),
+    then_do: answerMove(chosen),
   })
 }

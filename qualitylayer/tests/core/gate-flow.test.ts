@@ -502,7 +502,7 @@ describe("a finding every reviewer of a panel backs", () => {
     const move = "qualitylayer next"
     expect(await open(mem.ctx, task, PLAN_DOC)).toMatchObject({
       ok: true,
-      data: { message: expect.stringContaining(message), then: move },
+      data: { message: expect.stringContaining(message), then_do: move },
     })
     expect(await compass(mem.ctx, task.slug)).toMatchObject({
       ok: true,
@@ -513,7 +513,7 @@ describe("a finding every reviewer of a panel backs", () => {
     })
     expect(await wait(mem.ctx, task, { untilDecided: true })).toMatchObject({
       ok: true,
-      data: { decision: "review-ready", then: expect.stringContaining("qualitylayer next") },
+      data: { decision: "review-ready", then_do: expect.stringContaining("qualitylayer next") },
     })
     expect(
       (typeof choice === "number"

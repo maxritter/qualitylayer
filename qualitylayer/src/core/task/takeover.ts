@@ -39,7 +39,7 @@ export type TakeoverResult = {
   previous_agent?: string
   stopped_runs?: string[]
   message: string
-  then: string
+  then_do: string
 }
 
 async function validateTakeoverTarget(ctx: Ctx, task: Task): Promise<Result<Task>> {
@@ -157,6 +157,6 @@ export async function takeoverTask(
     ...(previousAgent ? { previous_agent: previousAgent } : {}),
     ...(stoppedRuns.length > 0 ? { stopped_runs: stoppedRuns } : {}),
     message,
-    then: `qualitylayer next --json --task ${task.slug}`, // NOSONAR — JSON CLI protocol string field, not a thenable
+    then_do: `qualitylayer next --json --task ${task.slug}`,
   })
 }

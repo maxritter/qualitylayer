@@ -97,8 +97,8 @@ describe("5. Artifact CLI, guide, check, library and template fixes", () => {
     const html =
       '<!doctype html><html lang="en"><head><title>Preview</title><meta name="description" content="Sample"></head><body><script>fetch("/api/items")</script></body></html>'
     const checked = checkArtifactSource(html)
-    expect(checked.then).toContain("Render at 1280 and 390")
-    expect(checked.then).toContain("artifact shot --matrix")
+    expect(checked.then_do).toContain("Render at 1280 and 390")
+    expect(checked.then_do).toContain("artifact shot --matrix")
     const localAsset = checked.findings.find((f) => f.rule === "local-assets")
     expect(localAsset?.message).toContain("ql:source-digest")
     expect(localAsset?.message).toContain('class="source-preview"')
@@ -187,7 +187,7 @@ describe("6. question batch and Plan brief/schema wording", () => {
     ])
     expect(res.ok).toBe(true)
     if (res.ok) {
-      const replyText = String((res.data as Record<string, unknown>).then)
+      const replyText = String((res.data as Record<string, unknown>).then_do)
       expect(replyText).toContain("Questions are open in the App")
     }
   })

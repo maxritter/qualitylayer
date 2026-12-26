@@ -438,10 +438,10 @@ describe("the browser and the desktop, where no App page is open", () => {
     await showStop(w.ctx, task, "review the finished change", screen().reach)
     // No App runs here, so the call cannot be made.
     const reply = unwrap(await waitGateCmd(w.ctx, task, ["--wait-seconds", "1"])) as {
-      then: string
+      then_do: string
     }
-    expect(reply.then).toContain("03-verify.md")
-    expect(reply.then).toContain("gate wait --json")
+    expect(reply.then_do).toContain("03-verify.md")
+    expect(reply.then_do).toContain("gate wait --json")
   })
 
   test("a call that did not arrive is not made for the stop after it", async () => {

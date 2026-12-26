@@ -131,7 +131,7 @@ test("artifact comments --task lists, adds and resolves that task's comments fro
     expect(listed.json.path).toBe(join(a.dir, "artifacts/draft.html"))
     expect((listed.json.comments as { id: string }[]).map((c) => c.id)).toEqual([comment.id])
     // The next commands it names reach the same task.
-    expect(listed.json.then).toContain(
+    expect(listed.json.then_do).toContain(
       `resolve <id> --answer "<one line on what changed>" --task ${a.slug}`,
     )
     // The other task's draft of the same name has no comments.
@@ -166,7 +166,7 @@ test("artifact comments --task lists, adds and resolves that task's comments fro
       { answer: "Shorter heading" },
       { answer: "Tax fixed" },
     ])
-    expect(answered.json.then).toBeUndefined()
+    expect(answered.json.then_do).toBeUndefined()
     const refused = await call(repo.ctx, [
       "artifact",
       "comments",

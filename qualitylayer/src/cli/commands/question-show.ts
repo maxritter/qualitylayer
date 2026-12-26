@@ -47,7 +47,8 @@ async function showById(ctx: Ctx, task: Host, id: string): Promise<Result<unknow
   return shown.ok
     ? ok({
         ...shown.data,
-        then: "`batch` is what `question ask --batch` takes: change what you need and send it again; the answers in `answers` are kept. To answer one Tell me more request, use `question more <id> --file <json>` instead.",
+        then_do:
+          "`batch` is what `question ask --batch` takes: change what you need and send it again; the answers in `answers` are kept. To answer one Tell me more request, use `question more <id> --file <json>` instead.",
       })
     : shown
 }
@@ -83,7 +84,7 @@ export async function showQuestionCmd(ctx: Ctx, task: Host, raw: string): Promis
     wait: waits.wait,
     ...(app !== undefined ? { app, cockpit: app } : {}),
     instructions:
-      `${waits.then} ` +
+      `${waits.then_do} ` +
       "qualitylayer question ask with the same JSON remains available and returns the question's answer.",
   })
 }
@@ -147,7 +148,7 @@ export async function moreQuestionCmd(
     })
   return ok({
     ...answered.data,
-    then: `The request is answered and the App shows the new wording.${answered.data.ignored ? ` Passed over, the stored question keeps them: ${answered.data.ignored.join(", ")}.` : ""} Poll for the rest of the batch with qualitylayer question poll --batch ${answered.data.batch}.`,
+    then_do: `The request is answered and the App shows the new wording.${answered.data.ignored ? ` Passed over, the stored question keeps them: ${answered.data.ignored.join(", ")}.` : ""} Poll for the rest of the batch with qualitylayer question poll --batch ${answered.data.batch}.`,
     never: NEVER,
   })
 }

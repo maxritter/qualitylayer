@@ -52,7 +52,7 @@ export async function finalCheckGate(
         message:
           "The pass stands. The page turns to the person once the project checks have passed on the final source.",
         ...flowFields(await taskFlow(ctx, task)),
-        then: "qualitylayer verify judge",
+        then_do: "qualitylayer verify judge",
       }),
     )
   }

@@ -131,7 +131,7 @@ export function promoteDemoChat(
     files: taskFiles(task.projectName, task.slug, type, (role) => role === "plan"),
   })
   onChange()
-  return { task: clone(task), then: "Plan" }
+  return { task: clone(task), then_do: "Plan" }
 }
 
 export function readTaskSections(task: TaskDetail, id: string, name: string) {

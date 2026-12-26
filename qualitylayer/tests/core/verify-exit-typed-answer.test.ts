@@ -60,7 +60,7 @@ describe("typed words that name an exit choice are that choice", () => {
       const f = await verifyFixture()
       await typed(f, await atTheCap(f), "one more round", via)
       const told = data(await exitNow(f))
-      expect(told.then).toBe("qualitylayer verify fix")
+      expect(told.then_do).toBe("qualitylayer verify fix")
       expect(told.answer).toEqual({ choice: EXIT_ROUND })
       expect(JSON.stringify(told)).not.toContain("plan amend")
       const round = data(await verifyVerbCmd(f.ctx, "fix"))
@@ -76,19 +76,19 @@ describe("typed words that name an exit choice are that choice", () => {
       const f = await verifyFixture()
       await typed(f, await atTheCap(f), "stop", via)
       const told = data(await exitNow(f))
-      expect(told.then).toBe("qualitylayer task abandon")
+      expect(told.then_do).toBe("qualitylayer task abandon")
       expect(JSON.stringify(told)).not.toContain("plan amend")
       expect(data(await taskAbandon(f.ctx)).done).toBe(true)
     })
 
     test(`${via}: the exact labels still work`, async () => {
-      for (const [label, then] of [
+      for (const [label, thenDo] of [
         [EXIT_ROUND, "qualitylayer verify fix"],
         [EXIT_STOP, "qualitylayer task abandon"],
       ]) {
         const f = await verifyFixture()
         await typed(f, await atTheCap(f), label as string, via)
-        expect(data(await exitNow(f)).then).toBe(then as string)
+        expect(data(await exitNow(f)).then_do).toBe(thenDo as string)
       }
     })
   }
@@ -102,7 +102,7 @@ describe("words that name no choice", () => {
     const again = data(await exitNow(f))
     expect(JSON.stringify(again)).not.toContain("plan amend")
     expect(again.answer).toBeUndefined()
-    expect(again.then).toContain("question ask")
+    expect(again.then_do).toContain("question ask")
     const question = again.question as { id: string; choices: { label: string }[] }
     expect(question.id).toBe("verify-exit-3-1-r1")
     expect(question.choices.map((c) => c.label)).toEqual([EXIT_AMEND, EXIT_ROUND, EXIT_STOP])
@@ -111,7 +111,7 @@ describe("words that name no choice", () => {
     // A round is refused until the person answers clearly, and nothing was amended.
     expect((await verifyVerbCmd(f.ctx, "fix")).ok).toBe(false)
     await typed(f, { ok: true, data: again } as Reply, "2", "chat")
-    expect(data(await exitNow(f)).then).toBe("qualitylayer verify fix")
+    expect(data(await exitNow(f)).then_do).toBe("qualitylayer verify fix")
     expect(data(await verifyVerbCmd(f.ctx, "fix")).mode).toBe("fixing")
   })
 
@@ -124,7 +124,7 @@ describe("words that name no choice", () => {
       const f = await verifyFixture()
       await typed(f, await atTheCap(f), said as string, "chat")
       const told = data(await exitNow(f))
-      expect(told.then).toBe('qualitylayer plan amend --by user --note "<their words>"')
+      expect(told.then_do).toBe('qualitylayer plan amend --by user --note "<their words>"')
       expect(told.answer).toEqual({ choice: EXIT_AMEND, words: words as string })
     }
   })
@@ -147,7 +147,7 @@ describe("words that name no choice", () => {
     })
 
   test("Not sure on the amend recommendation is no amendment; on the round it takes the round", async () => {
-    for (const [recommended, then] of [
+    for (const [recommended, thenDo] of [
       [0, null],
       [1, "qualitylayer verify fix"],
     ] as const) {
@@ -162,10 +162,10 @@ describe("words that name no choice", () => {
       if (!done.ok) throw new Error(done.error.message)
       const told = data(await exitNow(f))
       expect(JSON.stringify(told)).not.toContain("plan amend")
-      if (then === null) {
+      if (thenDo === null) {
         expect(told.answer).toBeUndefined()
         expect((told.question as { id: string }).id).toBe("verify-exit-3-1-r1")
-      } else expect(told.then).toBe(then)
+      } else expect(told.then_do).toBe(thenDo)
     }
   })
 
@@ -173,7 +173,7 @@ describe("words that name no choice", () => {
     const f = await verifyFixture()
     await typed(f, await atTheCap(f), "Print the commit too, support needs it", "app")
     const told = data(await exitNow(f))
-    expect(told.then).toBe('qualitylayer plan amend --by user --note "<their words>"')
+    expect(told.then_do).toBe('qualitylayer plan amend --by user --note "<their words>"')
     expect(told.answer).toEqual({
       choice: EXIT_AMEND,
       words: "Print the commit too, support needs it",

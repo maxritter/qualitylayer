@@ -114,7 +114,7 @@ describe("verification contracts", () => {
     const { ctx } = await fixture()
     const reply = await verifyNow(ctx)
     expect(reply.ok && reply.data.helper).toBeUndefined()
-    expect(reply.ok && reply.data.then).toBe("qualitylayer verify judge")
+    expect(reply.ok && reply.data.then_do).toBe("qualitylayer verify judge")
     const assigned = await verifyVerbCmd(ctx, "judge")
     expect(assigned.ok && assigned.data.helper).toMatchObject({
       role: "judge",
@@ -133,7 +133,7 @@ describe("verification contracts", () => {
     const refused = await verifyVerbCmd(f.ctx, "judge")
     if (!refused.ok) throw new Error(refused.error.message)
     expect(refused.data.errors).toEqual([expect.objectContaining({ rule: "verdicts-complete" })])
-    expect(refused.data.then).toBe("qualitylayer verify judge")
+    expect(refused.data.then_do).toBe("qualitylayer verify judge")
     expect((await f.reload()).iterations).toBe(0)
     expect((await f.rounds()).judgeRuns).toBe(0)
     await f.ctx.fs.writeFile(path, valid)
@@ -190,7 +190,7 @@ describe("verification contracts", () => {
     )
     const refused = await verifyNow(f.ctx)
     if (!refused.ok) throw new Error(refused.error.message)
-    expect(refused.data.then).toBe("qualitylayer verify judge")
+    expect(refused.data.then_do).toBe("qualitylayer verify judge")
     expect(refused.data.errors).toContainEqual(
       expect.objectContaining({ rule: "verification-assignment" }),
     )
@@ -375,7 +375,7 @@ describe("verification contracts", () => {
       expect(again.data.assignment).toBe(first.data.assignment)
       expect(again.data.helper).toBeUndefined()
       expect(again.data.helpers).toBeUndefined()
-      expect(again.data.then).toBe("qualitylayer verify judge")
+      expect(again.data.then_do).toBe("qualitylayer verify judge")
       expect(String(again.data.instructions)).toContain(
         `qualitylayer progress done --agent ${helper}`,
       )
@@ -627,7 +627,7 @@ describe("a large build is judged by several judges side by side", () => {
     expect(shares.flatMap((s) => s.tasks)).toHaveLength(40)
     expect(shares.flatMap((s) => s.scenarios)).toEqual([])
     expect(new Set(helpers.map((h) => h.id)).size).toBe(helpers.length)
-    expect(payload.then).toBe("qualitylayer verify judge")
+    expect(payload.then_do).toBe("qualitylayer verify judge")
   })
 
   test("a small build keeps its one judge", async () => {

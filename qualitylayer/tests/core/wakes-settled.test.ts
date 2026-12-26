@@ -131,7 +131,7 @@ describe("one question in the App", () => {
       if (!polled.ok) throw new Error(polled.error.message)
       return polled.data as Record<string, unknown>
     }
-    return { ...w, reply: reply.data as { then: string; wait: string }, question, poll }
+    return { ...w, reply: reply.data as { then_do: string; wait: string }, question, poll }
   }
 
   test("its answer wakes the agent, once", async () => {
@@ -163,10 +163,10 @@ describe("one question in the App", () => {
   test("the reply says how this session waits: woken by the App, or by a command of its own", async () => {
     const outside = await asked()
     expect(outside.reply.wait).toBe("qualitylayer question poll --wait")
-    expect(outside.reply.then).toContain("`qualitylayer question poll --wait --json`")
+    expect(outside.reply.then_do).toContain("`qualitylayer question poll --wait --json`")
     const inside = await asked({ QUALITYLAYER_RUN: "run-1" })
     expect(inside.reply.wait).toBe("qualitylayer question poll")
-    expect(inside.reply.then).toContain("QualityLayer wakes this session")
+    expect(inside.reply.then_do).toContain("QualityLayer wakes this session")
   })
 
   test("the wait for it lasts although an earlier batch is all answered", async () => {

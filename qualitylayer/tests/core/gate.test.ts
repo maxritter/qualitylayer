@@ -354,12 +354,12 @@ describe("the one gate before any code", () => {
     const show = async (name: string, note: string) => {
       const shown = await artifactCmd(asTask, ["show", name, "--changed", note])
       if (!shown.ok) throw new Error(shown.error.message)
-      return shown.data as { message: string; then?: string }
+      return shown.data as { message: string; then_do?: string }
     }
     const amend = 'qualitylayer plan amend --by agent --note "<what changed and why>"'
     // Before any approval the note changes nothing anyone approved: the reply is as it was.
     const before = await show("screen", "First draft")
-    expect(before.then).toBeUndefined()
+    expect(before.then_do).toBeUndefined()
     expect(before.message).not.toContain("plan amend")
     expect((await open(mem.ctx, task, DOC)).ok).toBe(true)
     expect((await record(mem.ctx, task, "approved", { by: "cockpit" })).ok).toBe(true)
@@ -367,14 +367,14 @@ describe("the one gate before any code", () => {
     expect(await approvalCurrent(mem.ctx, task, DOC)).toBe(true)
     // An artifact the Plan does not show leaves the approval bound and the reply as it was.
     const aside = await show("aside", "Moved the note")
-    expect(aside.then).toBeUndefined()
+    expect(aside.then_do).toBeUndefined()
     expect(aside.message).not.toContain("plan amend")
     // The note in the shown artifact changes what the approval covers: the reply says so now.
     const after = await show("screen", "New header")
     expect(await approvalCurrent(mem.ctx, task, DOC)).toBe(false)
-    expect(after.then).toBe(amend)
+    expect(after.then_do).toBe(amend)
     expect(after.message).toContain(
-      "This note changed artifacts/screen.html, which the approved Plan binds: record it with `then`",
+      "This note changed artifacts/screen.html, which the approved Plan binds: record it with the command in `then_do`",
     )
   })
   test("ordinary engineering proposals do not invent approval questions", async () => {
@@ -571,7 +571,7 @@ describe("the one gate before any code", () => {
     const { mem, task } = await planTask()
     const opened = await open(mem.ctx, task, DOC)
     if (!opened.ok) throw new Error(opened.error.message)
-    expect(opened.data.then).toBe("qualitylayer next")
+    expect(opened.data.then_do).toBe("qualitylayer next")
     await askBatch(mem.ctx, task, {
       id: "plan-late",
       questions: [
@@ -600,9 +600,9 @@ describe("the one gate before any code", () => {
         cwd: mem.ctx.env.cwd,
       },
     }
-    // Runs a reply's `then` as the agent would, its placeholder filled in; a refusal fails the test.
-    const run = async (then: unknown) => {
-      for (const command of String(then).split("; ")) {
+    // Runs a reply's `then_do` as the agent would, its placeholder filled in; a refusal fails the test.
+    const run = async (thenDo: unknown) => {
+      for (const command of String(thenDo).split("; ")) {
         const words = (command.match(/"[^"]*"|\S+/g) ?? []).map((w) => w.replace(/^"|"$/g, ""))
         const [program, name, ...args] = words.map((w) =>
           w === "<what you did>" ? "Folded in" : w,
@@ -629,27 +629,30 @@ describe("the one gate before any code", () => {
         status: expect.any(String),
       })
       const thens = [
-        reopened.data.then,
-        waited.ok && "then" in waited.data ? waited.data.then : null,
+        reopened.data.then_do,
+        waited.ok && "then_do" in waited.data ? waited.data.then_do : null,
       ]
       expect(new Set(thens).size).toBe(1)
-      return { then: reopened.data.then, message: String(reopened.data.message) }
+      return { then_do: reopened.data.then_do, message: String(reopened.data.message) }
     }
     // Not read yet: the move is to read the answer; a reply now would be refused.
     const unread = await replies()
-    expect(unread.then).toBe("qualitylayer question poll --batch plan-late --json")
+    expect(unread.then_do).toBe("qualitylayer question poll --batch plan-late --json")
     expect(unread.message).toContain("Read")
-    await run(unread.then)
+    await run(unread.then_do)
     // Read: the move is the reply that records the fold.
     const read = await replies()
-    expect(read.then).toBe(
+    expect(read.then_do).toBe(
       `qualitylayer question reply switch --text "<what you did>" --answer-at ${at}`,
     )
-    await run(read.then)
+    await run(read.then_do)
     // Folded: every reply is back to waiting on the person, as before.
     const again = await open(mem.ctx, task, DOC)
     if (!again.ok) throw new Error(again.error.message)
-    expect([again.data.message, again.data.then]).toEqual([opened.data.message, opened.data.then])
+    expect([again.data.message, again.data.then_do]).toEqual([
+      opened.data.message,
+      opened.data.then_do,
+    ])
     expect((await record(mem.ctx, task, "approved", { by: "cockpit" })).ok).toBe(true)
   })
 

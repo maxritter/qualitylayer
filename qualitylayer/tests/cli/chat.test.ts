@@ -94,7 +94,7 @@ test("the executable saves a plan, builds two slices, checks, reviews and promot
     const promoted = await repo.run(["chat", "promote", "--type", "feature"])
     expect(promoted.code).toBe(0)
     expect(promoted.json.task).toMatchObject({ slug, type: "feature", stage: "plan" })
-    expect(promoted.json.then).toContain("qualitylayer next")
+    expect(promoted.json.then_do).toContain("qualitylayer next")
     expect((await repo.run(["chat", "promote", "--type", "bugfix"])).code).not.toBe(0)
   } finally {
     repo.cleanup()

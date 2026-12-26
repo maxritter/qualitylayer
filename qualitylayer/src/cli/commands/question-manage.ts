@@ -1,6 +1,5 @@
 // `cancel`, `poll`, and `progress` subcommands for `qualitylayer question`.
 
-import { withFollowUpCommand } from "../../core/follow-up.ts"
 import {
   TASK_GONE,
   taskGone,
@@ -26,7 +25,7 @@ import {
 } from "../../core/task/question-batch.ts"
 import { askedInAgent } from "../../core/task/sides.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
-import { thenOf } from "./question-batch.ts"
+import { thenDoOf } from "./question-batch.ts"
 import {
   decidedGateForPoll,
   type Host,
@@ -120,7 +119,7 @@ function formatPollReply({
     return {
       ...taken,
       more_requests: clarifications,
-      then: clarificationInstructions(clarifications),
+      then_do: clarificationInstructions(clarifications),
       never,
     }
   }
@@ -133,21 +132,24 @@ function formatPollReply({
           key !== "links" && key !== "receipts" && !(Array.isArray(value) && value.length === 0),
       ),
     )
-    return withFollowUpCommand(
-      { ...news, waiting: true },
-      `Still waiting. Run \`qualitylayer question poll${batchFlag} --wait --json\` again.`,
-    )
+    return {
+      ...news,
+      waiting: true,
+      then_do: `Still waiting. Run \`qualitylayer question poll${batchFlag} --wait --json\` again.`,
+    }
   }
   if (decidedGate !== null) {
-    const reply = withFollowUpCommand(
-      { ...taken, gate: decidedGate },
-      "The gate decision is recorded. Run `qualitylayer next` to continue.",
-    )
-    return { ...reply, never }
+    return {
+      ...taken,
+      gate: decidedGate,
+      then_do: "The gate decision is recorded. Run `qualitylayer next` to continue.",
+      never,
+    }
   }
   return {
     ...taken,
-    then: "Fold each answer into its linked Done means points before dependent work. Record what you did with `qualitylayer question reply <id> --text <reply>`. Keep working on independent tasks.",
+    then_do:
+      "Fold each answer into its linked Done means points before dependent work. Record what you did with `qualitylayer question reply <id> --text <reply>`. Keep working on independent tasks.",
     never,
   }
 }
@@ -170,15 +172,16 @@ export async function pollQuestionCmd(
         waitSliceMs(ctx, waitOpts.data.seconds),
       )) === null
     : false
-  if (waitOpts.data.wait && (await taskGone(ctx, task)))
-    return ok(withFollowUpCommand({}, TASK_GONE))
+  if (waitOpts.data.wait && (await taskGone(ctx, task))) return ok({ then_do: TASK_GONE })
   const completion = await reconcilePickerCompletions(ctx, task)
   const taken = { ...(await pollBatch(ctx, task, batch)), ...pickerPending(completion) }
   const clarifications = await clarificationsOf(ctx, task, batch)
   const more = batch === undefined ? await takeMoreRequest(ctx, task) : null
   if (more?.status === "more")
     return ok({
-      ...withFollowUpCommand({ ...taken, ...more }, thenOf(more, undefined, false, false)),
+      ...taken,
+      ...more,
+      then_do: thenDoOf(more, undefined, false, false),
       never: NEVER,
     })
   const decidedGate = await decidedGateForPoll(ctx, task, taken)

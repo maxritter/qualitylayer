@@ -6,10 +6,10 @@ import { join } from "node:path"
 import { iterationBlock } from "./fixtures.ts"
 import {
   CHECK_COMMANDS,
+  commandArgs,
   fixtureOutputPath,
   frontmatterOf,
   taskFolder,
-  thenArgs,
 } from "./scriptedAgent.ts"
 import type { TmpRepo } from "./tmpRepo.ts"
 
@@ -93,7 +93,7 @@ export function buildHelpers(getRepo: () => TmpRepo) {
     if (selected.command !== undefined) {
       if (typeof selected.command !== "string") throw new Error("Final check command is not text")
       expect(CHECK_COMMANDS).toContain(selected.command)
-      const checked = (await repo.run([...thenArgs(String(selected.command)), ...task])).json
+      const checked = (await repo.run([...commandArgs(String(selected.command)), ...task])).json
       expect(checked.ok).toBe(true)
       expect(checked.passed ?? checked.ok).toBe(true)
     }

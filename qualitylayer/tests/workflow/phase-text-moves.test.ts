@@ -52,7 +52,7 @@ describe("each phase text names the one move the CLI takes", () => {
   test("Implement and Verify name one entry into Verify, one card run and no extra fix call", () => {
     const implement = text("implement")
     expect(implement).not.toContain("qualitylayer verify --json")
-    expect(implement).toContain("follow its `then`")
+    expect(implement).toContain("follow its `then_do`")
     expect(implement).not.toContain("When a card's `verify:` command passes")
     const verify = text("verify")
     expect(verify).not.toContain("run `qualitylayer verify fix`")

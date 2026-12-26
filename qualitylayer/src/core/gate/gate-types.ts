@@ -156,7 +156,7 @@ export type GateOutcome =
       /** While a helper runs: the one line for the user, and that the gate is still open. */
       status?: string
       gate?: "open"
-      then?: string
+      then_do?: string
     }
   | {
       decision: "approved"
@@ -164,7 +164,7 @@ export type GateOutcome =
       /** The answers and comments the person sent along with the approval, each with its item and kind. */
       notes?: Comment[]
       /** What to do with them; present with `notes`. */
-      then?: string
+      then_do?: string
       /** The Plan's approval in a task: how the approved Plan is changed from now on. */
       afterApproval?: string
     }
@@ -172,11 +172,11 @@ export type GateOutcome =
       decision: "changes"
       comments: Comment[]
       requestChanges?: FormalRequestChanges
-      then: string
+      then_do: string
     }
-  | { decision: "review-ready"; file: string; then: string }
+  | { decision: "review-ready"; file: string; then_do: string }
   /** A planning gate is still open, and the person commented: answer, then wait again. */
-  | { decision: "comments"; comments: Comment[]; then: string }
+  | { decision: "comments"; comments: Comment[]; then_do: string }
   | { decision: "timeout"; resume: string }
 
 /** One question of a gate's chat review: asked after `question show` with its `gate` and `item`. */
@@ -205,7 +205,7 @@ export type OpenResult = {
   message: string
   /** The page the person reads here, while something is left to do on it. */
   page?: import("../stop/reply.ts").PageField["page"]
-  then: string
+  then_do: string
   /** The other agent's review of this document, started with the gate. */
   reviews?: ReviewHandle[]
   /** The questions the agent asks the person in its picker to decide the gate in the chat. */

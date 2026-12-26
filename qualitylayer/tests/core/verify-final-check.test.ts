@@ -157,7 +157,7 @@ describe("with Independent review off", () => {
     expect(brief.ok && brief.data).toMatchObject({
       phase: "verify",
       command: "qualitylayer verify --json",
-      then: "qualitylayer verify judge",
+      then_do: "qualitylayer verify judge",
     })
     const open = await verifyVerbCmd(f.ctx, "judge")
     expect(open.ok && open.data).toMatchObject({ phase: "verify", unproven: ["A1", "A2"] })

@@ -57,7 +57,7 @@ function personWait(
   ctx: Ctx,
   task: Task,
   blocked: string,
-): Pick<OpenResult, "then" | "wait"> | null {
+): Pick<OpenResult, "then_do" | "wait"> | null {
   if (blocked !== OPEN_PLAN_QUESTIONS && blocked !== OPEN_PLAN_DECISIONS) return null
   // Questions are answered on the questions' side, the Plan's decisions on the approvals' side.
   const inChat = blocked === OPEN_PLAN_QUESTIONS ? asksInAgent(task) : approvesInAgent(task)
@@ -68,9 +68,9 @@ function personWait(
       ? "their answers come back to this session"
       : "they settle the Plan's decisions and approve it, and the approval comes back to this session"
   if (!outsideApp(ctx, task) || inChat)
-    return { then: `End your turn while the person answers; ${back}.` }
+    return { then_do: `End your turn while the person answers; ${back}.` }
   const wait = blocked === OPEN_PLAN_QUESTIONS ? "qualitylayer question poll --wait" : GATE_WAIT
-  return { wait, then: `${wait} --json` }
+  return { wait, then_do: `${wait} --json` }
 }
 
 /** What blocks the auto-approval, the move while it does, and the command that approves after. */
@@ -83,14 +83,14 @@ function blockedAutoApproval(
 ): OpenResult {
   const rerun = `Once that is settled, run \`qualitylayer gate open plan\` again to auto-approve (${gateMode} mode).`
   // A named move (a late answer to fold in, a review question) stays the next step.
-  if (data.then !== "qualitylayer next") return { ...data, message: `${data.message} ${rerun}` }
+  if (data.then_do !== "qualitylayer next") return { ...data, message: `${data.message} ${rerun}` }
   const person = personWait(ctx, task, blocked)
   return person !== null
     ? { ...data, message: `Auto-approval waits for the person: ${blocked} ${rerun}`, ...person }
     : {
         ...data,
         message: `Auto-approval waits: ${blocked} ${rerun}`,
-        then: "qualitylayer gate open plan",
+        then_do: "qualitylayer gate open plan",
       }
 }
 
@@ -117,7 +117,7 @@ async function autoApprovedReply(
   const here: OpenResult = {
     ...base,
     message: `Plan validated and auto-approved (${gateMode} mode). Do not wait for the person — run \`qualitylayer build start\` now to proceed directly to Implement.`,
-    then: "qualitylayer build start",
+    then_do: "qualitylayer build start",
   }
   // The same handover the stop guard reads, so the reply and the guard agree on who builds.
   if (approvedHandover(approved, await taskConfig(ctx, task)) === "continue") return here
@@ -137,7 +137,7 @@ async function autoApprovedReply(
       return {
         ...base,
         message: `Plan validated and auto-approved (${gateMode} mode). ${handover}`,
-        then: handover,
+        then_do: handover,
       }
     } catch {
       // The run moved on (a new generation): the approved Plan's reply below.
@@ -152,7 +152,7 @@ async function autoApprovedReply(
     ...stop,
     ...base,
     message: said(stop.message, here.message),
-    then: said(stop.instructions, here.then),
+    then_do: said(stop.instructions, here.then_do),
   }
 }
 

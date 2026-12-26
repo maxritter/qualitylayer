@@ -2,10 +2,10 @@ import { join } from "node:path"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { leftWords, soFarWords, timeLeft } from "../estimate.ts"
 import { runningNow } from "../helpers.ts"
-import { FRESH_COMMENTS_THEN, takePlanningComments } from "../planning-comments.ts"
+import { FRESH_COMMENTS_THEN_DO, takePlanningComments } from "../planning-comments.ts"
 import { PLAN_REVIEW_HANDOFF, planReviewWork } from "../review/cross.ts"
 import { appendEvent, type Task } from "../task/store.ts"
-import { REVIEW_QUESTIONS_THEN, takeReviewQuestions } from "./comments.ts"
+import { REVIEW_QUESTIONS_THEN_DO, takeReviewQuestions } from "./comments.ts"
 import { lateAnswerMove } from "./gate-late.ts"
 import { finalApprovalUnheard, planApprovalUnheard } from "./gate-phase.ts"
 import { settle } from "./gate-settle.ts"
@@ -80,7 +80,7 @@ export async function pollGatePlanState(
       return ok({
         decision: "review-ready",
         file: work.file,
-        then: `${PLAN_REVIEW_HANDOFF} Run qualitylayer next for the planner handoff.`,
+        then_do: `${PLAN_REVIEW_HANDOFF} Run qualitylayer next for the planner handoff.`,
       })
     }
   }
@@ -92,7 +92,7 @@ export async function pollGatePlanState(
         again: true,
         gate: "open",
         status: folding.message,
-        then: folding.then,
+        then_do: folding.then_do,
       })
     }
   }
@@ -110,7 +110,7 @@ async function pollGateComments(
       return ok({
         decision: "comments",
         comments: asked,
-        then: `${REVIEW_QUESTIONS_THEN} Then run \`qualitylayer next\`.`,
+        then_do: `${REVIEW_QUESTIONS_THEN_DO} Then run \`qualitylayer next\`.`,
       })
     }
     return null
@@ -120,7 +120,7 @@ async function pollGateComments(
     return ok({
       decision: "comments",
       comments: fresh,
-      then: `${FRESH_COMMENTS_THEN} Then run \`qualitylayer next\`.`,
+      then_do: `${FRESH_COMMENTS_THEN_DO} Then run \`qualitylayer next\`.`,
     })
   }
   return null
@@ -172,7 +172,8 @@ async function pollGateDeadlines(
         again: true,
         status,
         gate: "open",
-        then: "The gate is still open. Run `qualitylayer gate wait --json` again to keep waiting. Do not approve for the person.",
+        then_do:
+          "The gate is still open. Run `qualitylayer gate wait --json` again to keep waiting. Do not approve for the person.",
       })
     }
   }

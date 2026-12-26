@@ -1,6 +1,5 @@
 import { parse } from "parse5"
 import { networkUses } from "../docs/visuals.ts"
-import { withFollowUpCommand } from "../follow-up.ts"
 import { artifactMeta, metaContent } from "./format.ts"
 
 type SourceNode = {
@@ -179,14 +178,12 @@ export function checkArtifactSource(html: string) {
   checkNetworkUses(html, findings, notes)
   checkRolesAndIds(document, new Set<string>(), findings)
   const width = meta.width ?? 1280
-  return withFollowUpCommand(
-    {
-      valid: findings.length === 0,
-      findings,
-      ...(notes.length > 0 ? { notes } : {}),
-      sections: meta.sections,
-      verification: "source only",
-    },
-    `Render at ${width} and ${secondViewWidth(width, html)} in light and dark with artifact shot --matrix, inspect the pictures, and exercise the main path and recovery. Source validation does not establish visual quality.`,
-  )
+  return {
+    valid: findings.length === 0,
+    findings,
+    ...(notes.length > 0 ? { notes } : {}),
+    sections: meta.sections,
+    verification: "source only",
+    then_do: `Render at ${width} and ${secondViewWidth(width, html)} in light and dark with artifact shot --matrix, inspect the pictures, and exercise the main path and recovery. Source validation does not establish visual quality.`,
+  }
 }

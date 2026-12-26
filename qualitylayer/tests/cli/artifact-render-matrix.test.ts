@@ -248,7 +248,7 @@ describe("artifact check --render", () => {
       const pagesOf = async (name: string, ...flags: string[]) => {
         const { json } = await repo.run(["artifact", "check", name, ...flags])
         expect(json.scope).toBe("project")
-        return (json.pages ?? [json]) as { then?: string; next?: string }[]
+        return (json.pages ?? [json]) as { then_do?: string; next?: string }[]
       }
       for (const [name, count] of [
         ["single", 1],
@@ -256,12 +256,12 @@ describe("artifact check --render", () => {
       ] as const) {
         const source = await pagesOf(name)
         expect(source).toHaveLength(count)
-        for (const each of source) expect(each.then).toContain("Render at 900 and 1024 in")
+        for (const each of source) expect(each.then_do).toContain("Render at 900 and 1024 in")
         const rendered = await pagesOf(name, "--render")
         expect(rendered).toHaveLength(count)
         for (const each of rendered) {
           expect(each.next).toContain("loaded at 900 and 1024 px")
-          expect(each).not.toHaveProperty("then")
+          expect(each).not.toHaveProperty("then_do")
         }
       }
     },

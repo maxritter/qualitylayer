@@ -189,7 +189,7 @@ describe("one task from the Plan to the start of the build against the built bin
     expect(result.json.ok).toBe(true)
     expect(result.json.phase).toBe("plan")
     expect(taskSlug).toContain("version-flag")
-    expect(result.json.then).toBe("qualitylayer plan draft")
+    expect(result.json.then_do).toBe("qualitylayer plan draft")
     const next = await repo.run(["next"])
     expect(next.json.moves).toContainEqual({
       command: "qualitylayer plan draft",
@@ -262,7 +262,7 @@ describe("one task from the Plan to the start of the build against the built bin
     await writePlan(TASK_PLAN)
     const drafted = await repo.run(["plan", "draft"])
     expect(drafted.json).toMatchObject({ ok: true, drafted: true })
-    expect(drafted.json.then).toBe("qualitylayer gate open plan")
+    expect(drafted.json.then_do).toBe("qualitylayer gate open plan")
     const opened = await repo.run(["gate", "open", "plan"], {
       env: { CLAUDE_CODE_SESSION_ID: "abc" },
     })

@@ -4,7 +4,6 @@
 import { join, resolve } from "node:path"
 import { artifactOfCheck, artifactReviewFile } from "../../core/artifact-check.ts"
 import { REVIEWS_DIR } from "../../core/docs/names.ts"
-import { withFollowUpCommand } from "../../core/follow-up.ts"
 import { reportProgress, saveHelperResult } from "../../core/helpers.ts"
 import { recordSecurityReport } from "../../core/polish-record.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
@@ -38,27 +37,19 @@ async function formatSecurityHelperResult(
   const outcome = await recordSecurityReport(ctx, task, report)
   const heading = outcome.recheck ? "### Security re-check" : "### Security"
   if (outcome.recorded) {
-    return ok(
-      withFollowUpCommand(
-        {
-          ...saved,
-          recorded: true,
-          record_in: outcome.file,
-        },
-        `Recorded ${heading} in ${outcome.file}. Run \`qualitylayer verify judge\` to continue.`,
-      ),
-    )
+    return ok({
+      ...saved,
+      recorded: true,
+      record_in: outcome.file,
+      then_do: `Recorded ${heading} in ${outcome.file}. Run \`qualitylayer verify judge\` to continue.`,
+    })
   }
-  return ok(
-    withFollowUpCommand(
-      {
-        ...saved,
-        recorded: false,
-        record_in: outcome.file,
-      },
-      `Saved to ${saved.file}. Write ${heading} (with a **Result:** line) between \`<!-- quality-record:${outcome.slot} -->\` and \`<!-- /quality-record:${outcome.slot} -->\` in ${outcome.file}, then run \`qualitylayer verify judge\`.`,
-    ),
-  )
+  return ok({
+    ...saved,
+    recorded: false,
+    record_in: outcome.file,
+    then_do: `Saved to ${saved.file}. Write ${heading} (with a **Result:** line) between \`<!-- quality-record:${outcome.slot} -->\` and \`<!-- /quality-record:${outcome.slot} -->\` in ${outcome.file}, then run \`qualitylayer verify judge\`.`,
+  })
 }
 
 async function formatHelperResult(
@@ -74,7 +65,7 @@ async function formatHelperResult(
   if (artifact === null) {
     return ok({
       ...saved,
-      then: `Read ${saved.file} when you fold this helper's answers into the research document; it stays on disk if your context is compacted.`,
+      then_do: `Read ${saved.file} when you fold this helper's answers into the research document; it stays on disk if your context is compacted.`,
     })
   }
   const review = artifactReviewFile(artifact)
@@ -83,7 +74,7 @@ async function formatHelperResult(
   return ok({
     ...saved,
     file: review,
-    then: `This is the check of artifact ${artifact}: its report is filed as ${review}. Fix the findings you take, and under each finding write \`Answer: Taken · <what you changed>\` or \`Answer: Kept · <why it stays>\`.`,
+    then_do: `This is the check of artifact ${artifact}: its report is filed as ${review}. Fix the findings you take, and under each finding write \`Answer: Taken · <what you changed>\` or \`Answer: Kept · <why it stays>\`.`,
   })
 }
 

@@ -69,8 +69,8 @@ test("an auto-approved Plan hands an App planner over to a fresh build at its tu
     const opened = await open(inRun(repo.ctx, planner.id), task, "01-plan.md")
     if (!opened.ok) throw new Error(opened.error.message)
     expect(opened.data.autoApproved).toBe(true)
-    expect(opened.data.then).toContain("end your turn now")
-    expect(opened.data.then).not.toBe("qualitylayer build start")
+    expect(opened.data.then_do).toContain("end your turn now")
+    expect(opened.data.then_do).not.toBe("qualitylayer build start")
     expect(readRun(w.home, planner.id)?.pendingHandover).toMatchObject({
       mode: "fresh",
       task: id,
@@ -106,8 +106,8 @@ test("an auto-approved Plan tells a session outside the App to hand the build to
     const opened = await open(repo.ctx, task, "01-plan.md")
     if (!opened.ok) throw new Error(opened.error.message)
     expect(opened.data.autoApproved).toBe(true)
-    expect(opened.data.then).toContain("fresh build session")
-    expect(opened.data.then).toContain("qualitylayer build start")
+    expect(opened.data.then_do).toContain("fresh build session")
+    expect(opened.data.then_do).toContain("qualitylayer build start")
     expect((opened.data as Record<string, unknown>).prompt).toEqual(expect.any(String))
   } finally {
     await w.cleanup()
@@ -125,7 +125,7 @@ test("an auto-approved Plan gives a session no running App planner names the fre
     const opened = await open(inRun(repo.ctx, "run-that-is-gone"), task, "01-plan.md")
     if (!opened.ok) throw new Error(opened.error.message)
     expect(opened.data.autoApproved).toBe(true)
-    expect(opened.data.then).toContain("fresh build session")
+    expect(opened.data.then_do).toContain("fresh build session")
     expect((opened.data as Record<string, unknown>).prompt).toEqual(expect.any(String))
   } finally {
     await w.cleanup()
@@ -141,7 +141,7 @@ test("an auto-approved Plan builds in this session when Settings continue in it"
     const opened = await open(repo.ctx, task, "01-plan.md")
     if (!opened.ok) throw new Error(opened.error.message)
     expect(opened.data.autoApproved).toBe(true)
-    expect(opened.data.then).toBe("qualitylayer build start")
+    expect(opened.data.then_do).toBe("qualitylayer build start")
   } finally {
     await w.cleanup()
   }

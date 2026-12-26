@@ -43,7 +43,7 @@ describe("the draft and next", () => {
     expect(drafted.warnings.map((w) => w.rule)).toContain("done-means-step")
     expect(drafted.message).toContain(NO_STEP)
     expect(drafted.message).not.toContain("valid")
-    expect(drafted.then).toBe("qualitylayer gate open plan")
+    expect(drafted.then_do).toBe("qualitylayer gate open plan")
     expect(next.message).toContain(NO_STEP)
   })
 

@@ -191,5 +191,5 @@ test("the batch reply leads with the line to say, before the echoed batch", asyn
   const asked = await questionCmd(w.ctx, ["ask", "--batch", "--file", file])
   if (!asked.ok) throw new Error(asked.error.message)
   const keys = Object.keys(asked.data as object)
-  expect(keys.indexOf("then")).toBeLessThan(keys.indexOf("batch"))
+  expect(keys.indexOf("then_do")).toBeLessThan(keys.indexOf("batch"))
 })

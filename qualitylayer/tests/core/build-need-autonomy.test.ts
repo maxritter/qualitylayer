@@ -88,7 +88,7 @@ test("a note already supplied during the build is delivered for a real check, ne
   const start = clock.now()
   const waited = await waitForNeed(ctx, { ...task, stage: "verify" }, "T25", async () => {})
   expect(waited.ok && waited.data).toMatchObject({ state: "set" })
-  expect(waited.ok && "then" in waited.data && waited.data.then).toContain("without printing")
+  expect(waited.ok && "then_do" in waited.data && waited.data.then_do).toContain("without printing")
   expect(clock.now()).toBe(start)
   expect(await readNeeds(ctx, task)).toMatchObject([{ state: "set", told: true, resolved: null }])
 })

@@ -481,7 +481,7 @@ for (const width of WINDOWS)
                       "gate",
                       "decision",
                       "comments",
-                      "then",
+                      "then_do",
                       "errors",
                     ].includes(key),
                   ),

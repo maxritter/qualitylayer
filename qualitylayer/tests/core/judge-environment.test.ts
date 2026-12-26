@@ -54,7 +54,7 @@ test("release validation must pass at HEAD before judges are assigned", async ()
   expect(await words(f, refused.data)).toContain(
     "Release slice 3 has not passed validation at head",
   )
-  expect(refused.data.then).toBe("qualitylayer check slice 3")
+  expect(refused.data.then_do).toBe("qualitylayer check slice 3")
   const path = join(f.task.runtimeDir, "checks.json")
   const before = JSON.parse(await f.ctx.fs.readFile(path))
   const record = { ...before[0], scope: "slice 3", command: "check-staging-version", head: "head" }
@@ -91,7 +91,7 @@ test("a stale release asks the lead to redeploy the granted target, never main o
   expect(text).toContain("--for T4")
   // A preview built from the task branch is a granted target too; the push still opens no PR.
   expect(text).toContain("push only that branch and open no pull request")
-  expect(waiting.data.then).toBe("qualitylayer check slice 3")
+  expect(waiting.data.then_do).toBe("qualitylayer check slice 3")
   expect((await f.reload()).stage).toBe("verify")
 })
 
@@ -115,7 +115,7 @@ test("a need recorded on the release task ends Verify with its question; an unre
   })
   expect(other.ok).toBe(true)
   const still = await verifyVerbCmd(f.ctx, "judge")
-  expect(still.ok && still.data.then).toBe("qualitylayer check slice 3")
+  expect(still.ok && still.data.then_do).toBe("qualitylayer check slice 3")
   const asked = await recordNeed(f.ctx, f.task, {
     for: "T4",
     kind: "permission",
@@ -134,7 +134,7 @@ test("with the independent review off, a need on the release task ends Verify wi
   const f = await verifyFixture(releasePlan)
   await writeConfig(f.ctx, { independentReview: { enabled: false } })
   const waiting = await brief(f.ctx, "verify")
-  expect(waiting.ok && waiting.data.then).toBe("qualitylayer check slice 3")
+  expect(waiting.ok && waiting.data.then_do).toBe("qualitylayer check slice 3")
   const asked = await recordNeed(f.ctx, f.task, {
     for: "T4",
     kind: "permission",
@@ -180,7 +180,7 @@ for (const independent of [true, false])
     await f.recordChecks()
     const reply = await brief(f.ctx, "verify")
     expect(phaseOf(reply)).not.toBe("verify:yours")
-    expect(reply.ok && reply.data.then).toBe("qualitylayer check slice 4")
+    expect(reply.ok && reply.data.then_do).toBe("qualitylayer check slice 4")
     await nothingSettled(f)
   })
 

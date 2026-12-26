@@ -672,7 +672,7 @@ test("a session outside the App that wakes on the saved approval hears its Appro
     if (!reply.ok) throw new Error(reply.error.message)
     const data = reply.data as Record<string, unknown>
     expect(data.stop).toBe("implement")
-    expect(String(data.then)).toContain("This approval asks for a fresh build session")
+    expect(String(data.then_do)).toContain("This approval asks for a fresh build session")
     expect((await loadTask(repo.ctx, repo.ref, task.slug))?.stage).toBe("implement")
   } finally {
     await w.cleanup()

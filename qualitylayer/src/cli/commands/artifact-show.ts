@@ -145,7 +145,7 @@ async function finalizeShow(
         unbound,
       }) + blank,
     ...(unbound
-      ? { then: 'qualitylayer plan amend --by agent --note "<what changed and why>"' }
+      ? { then_do: 'qualitylayer plan amend --by agent --note "<what changed and why>"' }
       : {}),
   })
 }

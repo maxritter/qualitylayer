@@ -22,7 +22,7 @@ export function environmentOnly(iteration: Iteration): boolean {
 
 export type ReleaseWait = {
   instructions: string
-  then: string
+  then_do: string
   /**
    * The redeploy cannot finish here: a need is open on the release slice's task. Waiting again would
    * loop, so the live checks go to Review as unverified instead.
@@ -65,7 +65,7 @@ function releaseWaitForSlice(
   if (commands.length === 0)
     return {
       instructions: `Release slice ${slice.n} has not passed validation at ${head}. Add an automated deployed-version check to its Validation and amend the Plan.`,
-      then: "qualitylayer plan amend",
+      then_do: "qualitylayer plan amend",
       exhausted: false,
     }
   const ids = slice.tasks.map((t) => t.id)
@@ -78,7 +78,7 @@ function releaseWaitForSlice(
     : "the code changed after the last deploy, so the deployed version is stale"
   return {
     instructions: `Release slice ${slice.n} has not passed validation at ${head}: ${why}. If the approved Plan explicitly grants this verification deploy, redeploy this commit only to the target named by ${deployTask}. A release label or a validation result is not a grant. When that exact granted target is a preview built by pushing the task branch, push only that branch and open no pull request; never main, a merge, a pull request merge or production. Wait until it is live (a queued deploy is not ready for judges), then run qualitylayer check slice ${slice.n}. Without that grant, or if access is missing, deployment fails or the person declines, do not deploy: record qualitylayer need --kind permission "<what the person must allow or do, and where>. <why the live checks need it>" --for ${deployTask}, then run qualitylayer next. Review shows the blocked live checks as unverified.`,
-    then: `qualitylayer check slice ${slice.n}`,
+    then_do: `qualitylayer check slice ${slice.n}`,
     exhausted: needs.some((need) => ids.includes(need.for)),
   }
 }

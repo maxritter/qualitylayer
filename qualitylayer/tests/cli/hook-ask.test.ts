@@ -377,7 +377,7 @@ describe("--asked: the agent records what the person asked for in their own word
     expect(again.json).toMatchObject({
       ok: true,
       decided: "approved",
-      then: "qualitylayer next",
+      then_do: "qualitylayer next",
     })
     expect(again.json.message).toContain("is already approved")
   })

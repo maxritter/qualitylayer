@@ -77,12 +77,12 @@ test("the first plan draft is taken and hands out the missing artifact checks be
   const data = reply.data as {
     drafted: boolean
     helpers: { role: string; when: string; brief_file: string }[]
-    then: string
+    then_do: string
     design_check: string
     warnings: { rule: string; severity: string }[]
   }
   expect(data.drafted).toBe(true)
-  expect(data.then).toBe("qualitylayer gate open plan")
+  expect(data.then_do).toBe("qualitylayer gate open plan")
   expect(data.design_check).toContain("artifact-check")
   // The reply hands the checks out, so it does not also warn that none was handed out yet.
   expect(data.warnings.filter((w) => w.rule.startsWith("artifact-check"))).toEqual([])
@@ -489,7 +489,7 @@ test("plan draft lists a finding of an artifact's report that has no answer, and
   if (!answered.ok) throw new Error("plan draft refused")
   expect(answered.data.warnings.map((e) => e.rule)).not.toContain("artifact-check-answered")
   // The gate is opened with its word, not the Plan's file name.
-  expect(answered.data.then).toBe("qualitylayer gate open plan")
+  expect(answered.data.then_do).toBe("qualitylayer gate open plan")
 })
 
 test("plan draft names an unclosed `ql:artifact` marker as a warning and still drafts", async () => {

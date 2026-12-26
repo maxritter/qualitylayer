@@ -131,7 +131,7 @@ export async function afterDecision(
     return {
       ...outcome,
       next: "qualitylayer ship",
-      then: outcome.then ?? "qualitylayer ship",
+      then_do: outcome.then_do ?? "qualitylayer ship",
       moves,
     }
   }
@@ -145,7 +145,8 @@ export async function afterDecision(
     )
     return {
       ...outcome,
-      then: 'Apply each comment test first, answer each with qualitylayer comments resolve <id> --answer "<what changed>", then qualitylayer verify recheck.',
+      then_do:
+        'Apply each comment test first, answer each with qualitylayer comments resolve <id> --answer "<what changed>", then qualitylayer verify recheck.',
       moves: movesOf((await moveStateOf(ctx, now)).state),
     }
   }

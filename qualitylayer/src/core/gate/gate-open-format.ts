@@ -116,8 +116,8 @@ export function formatOpenGateMessage(input: {
   shownCoverage: PlanReviewCoverage | undefined
   /** What the agent is told of an approval opened before the Plan was written. */
   unwritten: string | null
-  folding: { message: string; then: string } | null
-  findingQuestion: { message: string; then: string } | null
+  folding: { message: string; then_do: string } | null
+  findingQuestion: { message: string; then_do: string } | null
 }): string {
   const prefix = couldNotRunLead(input.review) + planReviewCoverageNote(input.shownCoverage)
   const body = input.folding?.message ?? input.findingQuestion?.message ?? openGateBody(input)

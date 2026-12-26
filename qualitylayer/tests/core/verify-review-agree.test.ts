@@ -109,7 +109,7 @@ describe("a card left unticked after the pass (the run that could not move)", ()
     const first = data(await verifyNow(f))
     expect(first.phase).toBe("verify")
     expect(String(first.message)).toContain("T2 is not ticked in the task cards")
-    expect(first.then).toBe("qualitylayer verify judge")
+    expect(first.then_do).toBe("qualitylayer verify judge")
     // `verify judge` agrees with the brief: the same words, no assignment, no flip to the review.
     const judged = data(await verifyVerbCmd(f.ctx, "judge"))
     expect(judged.phase).toBe("verify")

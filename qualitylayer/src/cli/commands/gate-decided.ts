@@ -25,14 +25,10 @@ export async function alreadyDecidedReply(
   const subject = currentGate.target === "final" ? "The change" : "The Plan"
   const verb = currentGate.decision === "approved" ? "approved" : "answered"
   const where = currentGate.by === "cockpit" ? " in the App" : ""
-  return ok(
-    gate.withFollowUpCommand(
-      {
-        decided: currentGate.decision,
-        message: `${subject} is already ${verb}${where}. Run \`qualitylayer next\` to continue.`,
-        already: true,
-      },
-      "qualitylayer next",
-    ),
-  )
+  return ok({
+    decided: currentGate.decision,
+    message: `${subject} is already ${verb}${where}. Run \`qualitylayer next\` to continue.`,
+    already: true,
+    then_do: "qualitylayer next",
+  })
 }

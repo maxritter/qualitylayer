@@ -103,7 +103,7 @@ test("list and inspect say how many tokens differ; tokens lists them", async () 
   const inspected = await run(repo, "inspect", "app", "--project")
   expect(inspected.tokens).toMatchObject({ state: "drifted", count: 2 })
   expect(inspected.tokens.changed.length).toBe(2)
-  expect(inspected.then).toBe(
+  expect(inspected.then_do).toBe(
     "2 tokens differ from the design file; run qualitylayer artifact tokens app to see them, or --refresh to update them.",
   )
 
@@ -240,7 +240,7 @@ test("a lasting artifact lists its drift but is refreshed through a task draft",
   const listed = await run(repo, "list", "--lasting")
   expect(listed.lasting_artifacts[0].tokens).toEqual({ state: "drifted", count: 2 })
   const detail = await run(repo, "tokens", "app")
-  expect(detail.then).toContain("draft on it")
+  expect(detail.then_do).toContain("draft on it")
   expect(
     await refused(repo, "tokens", "app", "--refresh", "--if-match", detail.revision),
   ).toContain("changes through a task")

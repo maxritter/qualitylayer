@@ -64,7 +64,7 @@ async function probe(independent: boolean, checked: boolean, blocker: "T4" | "T1
     releaseCardChecked: checked,
     blocker,
     phases: [first.data.phase, second.data.phase],
-    then: first.data.then,
+    then_do: first.data.then_do,
     instructions: first.data.instructions,
     assignment: first.data.assignment ?? null,
     needs: (await readNeeds(f.ctx, task)).map((need) => ({
@@ -99,7 +99,7 @@ test("an unrelated Need must not waive missing staging release validation", asyn
   const result = await probe(true, true, "T1")
   expect(result.first.phase).toBe("verify")
   expect(result.first.instructions).toContain("Release slice 3 has not passed validation")
-  expect(result.first.then).toBe("qualitylayer check slice 3")
+  expect(result.first.then_do).toBe("qualitylayer check slice 3")
   expect(result.first.assignment).toBeUndefined()
   expect(result.record.verificationCurrent).toBe(false)
 })

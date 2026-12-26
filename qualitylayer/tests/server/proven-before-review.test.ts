@@ -196,7 +196,7 @@ describe("a small change, proven by its checks", () => {
     for (const verb of ["judge", "recheck"]) {
       const again = await at.verify(verb)
       expect(again).toMatchObject({ phase: "verify", unproven: ["A1", "A2"] })
-      expect(again.then).toBe("qualitylayer verify judge")
+      expect(again.then_do).toBe("qualitylayer verify judge")
     }
     expect((await at.next()).message).toContain("No green check proves A1 and A2 on this code")
 
@@ -267,7 +267,7 @@ describe("with the independent review off", () => {
     expect((await at.verify()).ok).toBe(true)
     const author = unwrap(await brief(at.ctx, "verify"))
     expect(author).toMatchObject({ phase: "verify", command: "qualitylayer verify --json" })
-    expect(author.then).toBe("qualitylayer verify judge")
+    expect(author.then_do).toBe("qualitylayer verify judge")
     const text = `${author.instructions} ${author.instructions_ref ?? ""}`
     const file = /`([^`]+\.md)`/.exec(text)?.[1] ?? ""
     expect(await at.ctx.fs.readFile(file)).toContain("Draw the page")
@@ -320,7 +320,7 @@ describe("a change a fresh reviewer judges", () => {
     await at.verify()
     const moved = await at.judge(await at.verify("judge"), () => at.edit("export const one = 5"))
     expect(moved.phase).toBe("verify")
-    expect(moved.then).toBe("qualitylayer verify recheck")
+    expect(moved.then_do).toBe("qualitylayer verify recheck")
     expect(String(moved.message)).toContain("changed")
     expect(await at.mode()).toBe("checking")
     expect((await at.app()).called).toBe(false)

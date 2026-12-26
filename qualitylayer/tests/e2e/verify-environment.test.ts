@@ -155,7 +155,7 @@ process.exit(state.status === "ready" && state.head === head ? 0 : 1)
   expect((await repo.run(["check", "slice", "2"])).json.passed).toBe(false)
   const queued = (await repo.run(["verify", "judge"])).json
   expect(queued.assignment).toBeUndefined()
-  expect(queued.then).toBe("qualitylayer check slice 2")
+  expect(queued.then_do).toBe("qualitylayer check slice 2")
   await Bun.write(statePath, JSON.stringify({ status: "ready", head: "older-version" }))
   expect((await repo.run(["check", "slice", "2"])).json.passed).toBe(false)
   expect((await repo.run(["verify", "judge"])).json.assignment).toBeUndefined()

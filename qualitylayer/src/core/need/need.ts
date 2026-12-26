@@ -225,7 +225,7 @@ export const markReopened = (ctx: Ctx, task: Pick<Task, "runtimeDir">, word: str
   })
 
 /** What the agent is told once the person said it is set: check it, never print it, and say how it went. */
-export const checkThen = (need: Need): string =>
+export const needThenDo = (need: Need): string =>
   `${need.check !== null ? `Check that ${need.check} exists` : "Check that it is there"} without printing its value, then run \`qualitylayer need resolved ${need.for}\`, or \`qualitylayer need reopen ${need.for} "<what you did not find>"\`.`
 
 /** The needs the person set that the agent has not been told about yet; they are marked told. */

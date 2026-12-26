@@ -131,7 +131,7 @@ export type ScriptedAgentOptions = {
   startArgs?: string[]
   /** Extra environment for every command, such as the agent's own session id. */
   env?: Record<string, string>
-  /** What the agent runs once the build is declared ready, instead of the reply's `then` (such as `verify judge`). */
+  /** What the agent runs once the build is declared ready, instead of the reply's `then_do` (such as `verify judge`). */
   afterBuild?: string[]
 }
 
@@ -155,19 +155,19 @@ export const CHECK_COMMANDS: readonly string[] = [
   "qualitylayer check all --recorded-tree",
 ]
 
-/** Turn a `then` command line into binary args (drops the leading "qualitylayer"). */
-export function thenArgs(then: string): string[] {
-  const tokens = then.match(/"[^"]*"|\S+/g) ?? []
+/** Turn a `then_do` command line into binary args (drops the leading "qualitylayer"). */
+export function commandArgs(line: string): string[] {
+  const tokens = line.match(/"[^"]*"|\S+/g) ?? []
   const parts = tokens.map((t) => (t.startsWith('"') && t.endsWith('"') ? t.slice(1, -1) : t))
   return parts[0] === "qualitylayer" ? parts.slice(1) : parts
 }
 
 /**
- * The command a reply points to: its `then`, else its `next`. A `then` that is prose (a reply that
+ * The command a reply points to: its `then_do`, else its `next`. A `then_do` that is prose (a reply that
  * hands over notes to answer) is no command, so the scripted agent takes the reply's `next`.
  */
 export function replyCommand(reply: Record<string, unknown>): string | undefined {
-  return [reply.then, reply.next].find(
+  return [reply.then_do, reply.next].find(
     (line): line is string => typeof line === "string" && line.startsWith("qualitylayer "),
   )
 }
@@ -184,9 +184,9 @@ export async function waitForGateDecision(
   waiting: RunResult,
   externalDone?: () => boolean,
 ): Promise<RunResult> {
-  if (!taskSlug || typeof waiting.json.then !== "string")
+  if (!taskSlug || typeof waiting.json.then_do !== "string")
     throw new Error("The fixture gate supplied no task-bound wait command")
-  const args = thenArgs(waiting.json.then)
+  const args = commandArgs(waiting.json.then_do)
   if (args[0] === "wait" || args[0] === "next" || (args[0] === "gate" && args[1] === "wait")) {
     const deadline = Date.now() + 30_000
     let settleBy: number | undefined
@@ -795,7 +795,7 @@ export async function runAgent(
     if (data.done === true) return done(reply)
 
     const command = replyCommand(data)
-    const then = command !== undefined ? thenArgs(command) : ["next"]
+    const nextArgs = command !== undefined ? commandArgs(command) : ["next"]
     const root = cwd
 
     if (data.stop === "implement") {
@@ -955,13 +955,13 @@ export async function runAgent(
     if (phase === "verify") {
       if (data.quality_step !== undefined) {
         await qualityStep(data, root)
-        reply = await run(then)
+        reply = await run(nextArgs)
         continue
       }
       // A failed judgement stays in Verify: the gaps come back to be fixed, then a recheck.
       if (data.mode === "fixing" && data.gaps !== undefined) {
         await commitFix(data, root, `round ${fixes + 1}`)
-        reply = await run(then)
+        reply = await run(nextArgs)
         continue
       }
       // Without a reviewer the recorded checks are the proof: the reply names the steps still open.
@@ -970,19 +970,19 @@ export async function runAgent(
           const proved = await run(["check", "step", step, "--", "bun", "test"])
           if (proved.json.passed !== true) return done(proved)
         }
-        reply = await run(then)
+        reply = await run(nextArgs)
         continue
       }
       if (typeof data.assignment !== "string") {
         const command = data.command
         if (typeof command !== "string" || !CHECK_COMMANDS.includes(command)) {
-          reply = await run(then)
+          reply = await run(nextArgs)
           continue
         }
         // The CLI records the project checks before it assigns the judge.
-        const checked = await run(thenArgs(command))
+        const checked = await run(commandArgs(command))
         if (checked.json.ok !== true) return done(checked)
-        reply = await run(then)
+        reply = await run(nextArgs)
         continue
       }
       // The judge appends its iteration to the Verify document.
@@ -1059,7 +1059,7 @@ export async function runAgent(
       }
       await Bun.write(path, `${log.trimEnd()}\n\n${recorded}`)
       await finishHelpers(data)
-      reply = await run(then)
+      reply = await run(nextArgs)
       continue
     }
 
@@ -1092,7 +1092,7 @@ export async function runAgent(
         outcome.json.done === true
           ? outcome
           : await run([
-              ...thenArgs(replyCommand(outcome.json) ?? "qualitylayer ship"),
+              ...commandArgs(replyCommand(outcome.json) ?? "qualitylayer ship"),
               "--task",
               taskSlug,
             ])

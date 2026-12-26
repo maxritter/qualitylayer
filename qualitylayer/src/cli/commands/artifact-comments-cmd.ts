@@ -135,7 +135,7 @@ async function listCommentsSub(
     comments: open.map((c) => commentRow(c, health)),
     ...(open.some((c) => c.answer === undefined)
       ? {
-          then:
+          then_do:
             `Each comment is about the spot it names (page pixels at 100 %, in its section). Change ${entry.path} for it, ` +
             `run qualitylayer artifact show ${entry.name} --changed "<what changed>"${taskFlag}, then answer each unanswered comment: ${resolveWith}.` +
             staleNotes(health),

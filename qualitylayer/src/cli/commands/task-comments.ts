@@ -3,7 +3,7 @@
 import { folderDoc } from "../../core/docs/names.ts"
 import { listedComments } from "../../core/gate/comment-listing.ts"
 import {
-  COMMENT_PLACEMENT_THEN,
+  COMMENT_PLACEMENT_THEN_DO,
   commentPlaces,
   readComments,
   resolveComments,
@@ -37,7 +37,7 @@ async function takeOpenGateComments(
       : 'New review feedback arrives with the Plan decision (qualitylayer next). If an earlier comment blocks reopening the Plan, run qualitylayer comments list, then qualitylayer comments resolve <id> --answer "<what you did>".',
     ...(comments.length > 0
       ? {
-          then: `${COMMENT_PLACEMENT_THEN} Apply each comment like feedback in the chat, then run: qualitylayer comments resolve all`,
+          then_do: `${COMMENT_PLACEMENT_THEN_DO} Apply each comment like feedback in the chat, then run: qualitylayer comments resolve all`,
         }
       : {}),
   })
@@ -69,7 +69,7 @@ async function takeCommentsCmd(ctx: Ctx, task: Task): Promise<Result<unknown>> {
   return ok({
     comments,
     ...attachmentHint(comments),
-    ...(comments.length > 0 ? { then: `${COMMENT_PLACEMENT_THEN} ${followUp}` } : {}),
+    ...(comments.length > 0 ? { then_do: `${COMMENT_PLACEMENT_THEN_DO} ${followUp}` } : {}),
   })
 }
 

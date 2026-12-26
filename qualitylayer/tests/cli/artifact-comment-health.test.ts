@@ -75,7 +75,7 @@ test("on a task artifact a comment on a removed section is reported missing; one
   }
   type Reply = {
     comments: { remark: string; anchor?: string; written?: string }[]
-    then: string
+    then_do: string
   }
   const before = (await read()) as unknown as Reply
   const by = (remark: string) => before.comments.find((c) => c.remark === remark)
@@ -83,7 +83,7 @@ test("on a task artifact a comment on a removed section is reported missing; one
   expect(by("Hero is fine")).not.toHaveProperty("written")
   expect(by("Older hero note")).toMatchObject({ written: "earlier" })
   expect(by("Older hero note")).not.toHaveProperty("anchor")
-  expect(before.then).toContain("written")
+  expect(before.then_do).toContain("written")
 
   // Removing the pricing section orphans its comment, and every comment is now from an earlier revision.
   await Bun.write(
@@ -94,6 +94,6 @@ test("on a task artifact a comment on a removed section is reported missing; one
   const pricing = after.comments.find((c) => c.remark === "Pricing is wrong")
   expect(pricing).toMatchObject({ anchor: "missing", written: "earlier" })
   expect(after.comments.find((c) => c.remark === "Hero is fine")).not.toHaveProperty("anchor")
-  expect(after.then).toContain('anchor "missing"')
-  expect(after.then).toContain("ask the person")
+  expect(after.then_do).toContain('anchor "missing"')
+  expect(after.then_do).toContain("ask the person")
 })

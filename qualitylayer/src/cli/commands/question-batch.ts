@@ -16,7 +16,7 @@ import {
   terminalQuestions,
 } from "./question-shared.ts"
 
-const THEN_BY_STATUS: Record<
+const THEN_DO_BY_STATUS: Record<
   Exclude<AskReply["status"], "decided" | "answered" | "unsure" | "waiting">,
   string
 > = {
@@ -31,7 +31,7 @@ const THEN_BY_STATUS: Record<
 }
 
 /** What the agent does with each outcome; `shipped`: the decided review shipped the task. */
-export function thenOf(
+export function thenDoOf(
   reply: Exclude<AskReply, { status: "waiting" }>,
   gate: string | undefined,
   approval: boolean,
@@ -51,7 +51,7 @@ export function thenOf(
   }
   if (reply.status === "unsure")
     return `The person is not sure: QualityLayer recorded \`Not known · assumed ${reply.recommended}\` in *Decided with you*. Use that assumption in the agent's details, then go on. Never edit the document's managed markers.`
-  return THEN_BY_STATUS[reply.status]
+  return THEN_DO_BY_STATUS[reply.status]
 }
 
 const buildBatchAsked = (batch: string) =>
@@ -64,28 +64,33 @@ function wokenWithAnswers(ctx: Ctx, task: Host): boolean {
 }
 
 /** How the agent waits for the answer to one question the App shows. */
-export function appWaitReply(ctx: Ctx, task: Host): { then: string; wait: string } {
+export function appWaitReply(ctx: Ctx, task: Host): { then_do: string; wait: string } {
   return wokenWithAnswers(ctx, task)
     ? {
         wait: "qualitylayer question poll",
-        then: "No answer yet; the question stays in the App. Keep working on what does not depend on it, then end your turn: QualityLayer wakes this session with the answer (or check with `qualitylayer question poll`).", // NOSONAR — JSON CLI protocol string field, not a thenable
+        then_do:
+          "No answer yet; the question stays in the App. Keep working on what does not depend on it, then end your turn: QualityLayer wakes this session with the answer (or check with `qualitylayer question poll`).",
       }
     : {
         wait: "qualitylayer question poll --wait",
-        then: `No answer yet; the question stays in the App. Do any independent work that does not depend on it, then ${waitWords(ctx, ANSWER_WAIT, "the person answers")}`, // NOSONAR — JSON CLI protocol string field, not a thenable
+        then_do: `No answer yet; the question stays in the App. Do any independent work that does not depend on it, then ${waitWords(ctx, ANSWER_WAIT, "the person answers")}`,
       }
 }
 
-function appBatchWaitReply(ctx: Ctx, task: Host, batchId: string): { then: string; wait: string } {
+function appBatchWaitReply(
+  ctx: Ctx,
+  task: Host,
+  batchId: string,
+): { then_do: string; wait: string } {
   if (wokenWithAnswers(ctx, task)) {
     return {
       wait: `qualitylayer question poll --batch ${batchId}`,
-      then: `Questions are open in the App. Say "🔔 Your turn: open the QualityLayer App." once, now: never again for the answers that follow. Keep working on what does not depend on an answer, then end your turn so the App wakes you when the batch is answered (or check with \`qualitylayer question poll --batch ${batchId}\`). Fold the answers, then run \`qualitylayer question reply <id> --text "<what you did>"\` for each.`, // NOSONAR — JSON CLI protocol string field, not a thenable
+      then_do: `Questions are open in the App. Say "🔔 Your turn: open the QualityLayer App." once, now: never again for the answers that follow. Keep working on what does not depend on an answer, then end your turn so the App wakes you when the batch is answered (or check with \`qualitylayer question poll --batch ${batchId}\`). Fold the answers, then run \`qualitylayer question reply <id> --text "<what you did>"\` for each.`,
     }
   }
   return {
     wait: `qualitylayer question poll --batch ${batchId} --wait`,
-    then: `Questions are open in the App. Say "🔔 Your turn: open the QualityLayer App." once, now: never again for the answers that follow. Do any independent work that does not depend on an answer, then ${waitWords(ctx, `qualitylayer question poll --batch ${batchId} --wait --json`, "the person has answered")} Fold the answers, then run \`qualitylayer question reply <id> --text "<what you did>"\` for each.`, // NOSONAR — JSON CLI protocol string field, not a thenable
+    then_do: `Questions are open in the App. Say "🔔 Your turn: open the QualityLayer App." once, now: never again for the answers that follow. Do any independent work that does not depend on an answer, then ${waitWords(ctx, `qualitylayer question poll --batch ${batchId} --wait --json`, "the person has answered")} Fold the answers, then run \`qualitylayer question reply <id> --text "<what you did>"\` for each.`,
   }
 }
 
@@ -140,8 +145,8 @@ export async function askBatchCmd(
   const building = !askWaits(task)
   const waitingReply = building ? null : appBatchWaitReply(ctx, task, result.data.id)
   return ok({
-    // `then` leads, so the line to say comes before the echoed batch.
-    then: waitingReply ? waitingReply.then : buildBatchAsked(result.data.id), // NOSONAR — JSON CLI protocol string field, not a thenable
+    // `then_do` leads, so the line to say comes before the echoed batch.
+    then_do: waitingReply ? waitingReply.then_do : buildBatchAsked(result.data.id),
     batch: batchEcho(result.data),
     ...(result.data.warnings?.length ? { warnings: result.data.warnings } : {}),
     ...(result.data.kept?.length

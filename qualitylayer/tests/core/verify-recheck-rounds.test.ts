@@ -89,7 +89,7 @@ describe("the round a recheck follows", () => {
     expect(task.iterations).toBe(2)
     // Its pass covers the code it was handed, so the person is not called for the code as it stands.
     expect(lastIteration(await readBuildRecord(f.ctx, task))?.result).toBe("pass")
-    expect(read).toMatchObject({ phase: "verify", then: "qualitylayer verify recheck" })
+    expect(read).toMatchObject({ phase: "verify", then_do: "qualitylayer verify recheck" })
     expect(await readVerifyMode(f.ctx, task)).not.toBe("yours")
     expect((await readEvents(f.ctx, task)).some((e) => e.event === "verification_superseded")).toBe(
       false,

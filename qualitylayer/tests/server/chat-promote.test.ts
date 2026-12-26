@@ -43,7 +43,7 @@ test("the paired HTTP promotion route enters the Plan and exposes Reader documen
     expect(promoted.status).toBe(200)
     expect(await promoted.json()).toMatchObject({
       task: { type: "feature", stage: "plan" },
-      then: expect.stringContaining("qualitylayer next"),
+      then_do: expect.stringContaining("qualitylayer next"),
     })
     expect((await call("chat/promote", { type: "bugfix" })).status).not.toBe(200)
   } finally {

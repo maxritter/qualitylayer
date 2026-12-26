@@ -86,7 +86,7 @@ async function recordChangesDecision(
   if (!recorded.ok || recorded.data.target !== gate.FINAL) return recorded
   const asked = await taskRequest(ctx, task)
   const reply = { ...recorded.data, ...(asked === null ? {} : { message: asked }) }
-  return ok(gate.withFollowUpCommand(reply, "qualitylayer next"))
+  return ok({ ...reply, then_do: "qualitylayer next" })
 }
 
 async function recordApproval(

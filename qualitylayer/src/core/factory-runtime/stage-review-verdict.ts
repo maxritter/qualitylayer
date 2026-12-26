@@ -123,7 +123,7 @@ export async function recordReviewLine(
   return ok({
     recorded: true,
     ...entry,
-    then: `qualitylayer verdict finish ${assigned.assignment.id} --task ${task.slug}`,
+    then_do: `qualitylayer verdict finish ${assigned.assignment.id} --task ${task.slug}`,
   })
 }
 

@@ -31,7 +31,7 @@ export async function factoryGate(ctx: Ctx, task: Task): Promise<Result<NextPayl
       ...(reviewers.off ? { instructions: reviewers.off } : {}),
       ...helperFields(reviewers.on),
       ...flowFields(flow),
-      then: "qualitylayer verify judge",
+      then_do: "qualitylayer verify judge",
     }),
   )
 }

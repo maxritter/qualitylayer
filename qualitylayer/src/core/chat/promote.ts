@@ -10,7 +10,7 @@ import { activeChatHelpers, heldByChatHelpers } from "./build.ts"
 import { chatLock, currentChat } from "./documents.ts"
 import { promotionContext } from "./promote-context.ts"
 
-type PromotionResult = Result<{ task: Task; then: string }>
+type PromotionResult = Result<{ task: Task; then_do: string }>
 
 function heldByActiveSlices(active: string[]): Result<never> {
   return err({ code: "held", message: heldByChatHelpers(active) })
@@ -46,7 +46,8 @@ async function applyPromotion(
     return adopted.ok
       ? ok({
           task: adopted.data,
-          then: "Run qualitylayer next to continue this task at the Plan in the same session: map the saved plan, kept as original-plan.md.",
+          then_do:
+            "Run qualitylayer next to continue this task at the Plan in the same session: map the saved plan, kept as original-plan.md.",
         })
       : adopted
   }
@@ -61,7 +62,8 @@ async function applyPromotion(
   return advanced.ok
     ? ok({
         task: advanced.data,
-        then: "The task is at Plan in this session: run qualitylayer brief plan for the step's text, and qualitylayer next for its moves.",
+        then_do:
+          "The task is at Plan in this session: run qualitylayer brief plan for the step's text, and qualitylayer next for its moves.",
       })
     : advanced
 }

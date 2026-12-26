@@ -320,7 +320,7 @@ describe("the result's page", () => {
     expect(first).toMatchObject({
       command: "qualitylayer verify --json",
       page: { file: "artifacts/page-verify.html" },
-      then: "qualitylayer verify judge",
+      then_do: "qualitylayer verify judge",
     })
     await draw(task, "verify", HTML("Result"), later())
     expect(unwrap(await verifyVerbCmd(w.ctx, "judge")).page).toBeUndefined()

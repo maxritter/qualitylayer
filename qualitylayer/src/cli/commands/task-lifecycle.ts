@@ -80,7 +80,7 @@ export async function lifecycleCmd(
     message: archived
       ? "Task archived. Its stage, documents, approvals and evidence are kept. Restore it before continuing."
       : "Task restored. No agent was started.",
-    then: archived // NOSONAR — JSON CLI protocol string field, not a thenable
+    then_do: archived
       ? `qualitylayer task restore ${task.slug}`
       : `qualitylayer status --json --task ${task.slug}`,
   })

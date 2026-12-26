@@ -15,7 +15,7 @@ const PLANNING_DOCS: Partial<Record<string, readonly DocRole[]>> = {
 }
 
 /** What the agent does with a comment handed over in a reply, before anything else. */
-export const FRESH_COMMENTS_THEN =
+export const FRESH_COMMENTS_THEN_DO =
   "**The person commented on a document.** Before anything else, apply each comment in " +
   "`comments` to its quoted passage (answer it instead when it is a question), then answer each " +
   'with `qualitylayer comments resolve <id> --answer "<what changed, in one line>"` (add `--changed` ' +
@@ -45,8 +45,8 @@ export async function withTaskComments<T extends Record<string, unknown>>(
   const comments = [...earlier, ...fresh]
   const instructions =
     typeof payload.instructions === "string"
-      ? leadInstructions(payload.instructions, FRESH_COMMENTS_THEN)
-      : FRESH_COMMENTS_THEN
+      ? leadInstructions(payload.instructions, FRESH_COMMENTS_THEN_DO)
+      : FRESH_COMMENTS_THEN_DO
   // Reserve these keys first: bounded tool output must reach the person's words before long errors.
   return Object.assign({ comments, instructions }, payload, { comments, instructions })
 }

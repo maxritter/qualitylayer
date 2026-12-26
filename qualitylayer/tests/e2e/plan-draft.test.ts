@@ -370,7 +370,7 @@ describe("plan draft", () => {
     })
     // The planner opens the gate while the review runs, so the Plan can be read with Approve locked;
     // outside the App nothing wakes an ended turn, so the review's wait is `gate wait`.
-    expect(String(drafted.json.then)).toContain("qualitylayer gate open plan")
+    expect(String(drafted.json.then_do)).toContain("qualitylayer gate open plan")
     // The handle names the gate before its wait: `gate wait` before the gate opens skips the reading.
     const handleText = String(reviews[0]?.instructions)
     expect(handleText.indexOf("qualitylayer gate open plan")).toBeGreaterThanOrEqual(0)
@@ -512,10 +512,10 @@ describe("the gate after the draft", () => {
     await atPlan()
     const next = await repo.run(["brief", "plan"])
     expect(next.json).toMatchObject({ ok: true, phase: "plan" })
-    expect(String(next.json.then)).toBe("qualitylayer plan draft")
+    expect(String(next.json.then_do)).toBe("qualitylayer plan draft")
     await repo.run(["plan", "draft"])
     const after = await repo.run(["brief", "plan"])
-    expect(String(after.json.then)).toBe("qualitylayer gate open plan")
+    expect(String(after.json.then_do)).toBe("qualitylayer gate open plan")
     expect((after.json.reviews as { point: string }[])[0]?.point).toBe("plan")
   })
 

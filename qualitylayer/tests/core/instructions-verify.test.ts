@@ -30,7 +30,7 @@ test("Verify's first quality handout carries Verify's instructions once per brie
   expect((first.data.helper as { role: string }).role).toBe("security")
   expect(first.data.command).toBeUndefined()
   expect(first.data.assignment).toBeUndefined()
-  expect(first.data.then).toBe("qualitylayer verify judge")
+  expect(first.data.then_do).toBe("qualitylayer verify judge")
   const text = await ownText(first.data)
   expect(text.split("VERIFY-MARK").length - 1).toBe(1)
   expect(text).toContain("GENERAL-MARK")

@@ -129,7 +129,7 @@ describe("comments outside a gate", () => {
     const comments = taken.json.comments as { remark: string; delivered: boolean }[]
     expect(comments.map((c) => c.remark)).toEqual(["also print the commit"])
     expect(comments[0]?.delivered).toBe(true)
-    expect(taken.json.then as string).toContain("comments resolve all")
+    expect(taken.json.then_do as string).toContain("comments resolve all")
     // Pending planning feedback remains recoverable until explicitly acknowledged.
     expect((await repo.run(["comments", "take"])).json.comments).toEqual(comments)
     expect((await repo.run(["comments", "resolve", "all"])).json.resolved).toHaveLength(1)
@@ -640,7 +640,7 @@ describe("an external gate callback and its native waiter", () => {
     code: 0,
     stdout: "",
     stderr: "",
-    json: { then: "qualitylayer wait" },
+    json: { then_do: "qualitylayer wait" },
   }
 
   test("a Plan read during approval is not a request for changes", async () => {

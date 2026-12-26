@@ -122,7 +122,7 @@ test("a small change sent back: its code changed, every step is proven again bef
     // No reply asked for the person while steps were open.
     for (const { result } of trace.steps)
       if (Array.isArray(result.json.unproven))
-        expect(JSON.stringify([result.json.next, result.json.then])).not.toContain("gate")
+        expect(JSON.stringify([result.json.next, result.json.then_do])).not.toContain("gate")
   } finally {
     repo.cleanup()
   }
@@ -172,7 +172,7 @@ test("with the checks green and no reviewer, build done hands Verify to the auth
     expect(handed).toMatchObject({
       phase: "verify",
       command: "qualitylayer verify --json",
-      then: "qualitylayer verify judge",
+      then_do: "qualitylayer verify judge",
     })
     const text = `${handed?.instructions} ${handed?.instructions_ref ?? ""}`
     const file = /`([^`]+\.md)`/.exec(text)?.[1]

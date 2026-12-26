@@ -199,9 +199,9 @@ describe("2B. event-driven wait for batch answers and gates", () => {
     const polled = await questionCmd(ctx, ["poll", "--batch", "b-timeout", "--wait"])
     expect(polled.ok).toBe(true)
     if (polled.ok) {
-      const data = polled.data as { waiting?: boolean; then?: string }
+      const data = polled.data as { waiting?: boolean; then_do?: string }
       expect(data.waiting).toBe(true)
-      expect(data.then).toContain("qualitylayer question poll --batch b-timeout --wait --json")
+      expect(data.then_do).toContain("qualitylayer question poll --batch b-timeout --wait --json")
     }
   })
 
@@ -219,10 +219,10 @@ describe("2B. event-driven wait for batch answers and gates", () => {
     const timedOut = await gateCmd(ctx, ["wait"])
     expect(timedOut.ok).toBe(true)
     if (timedOut.ok) {
-      const data = timedOut.data as { status?: string; waiting?: boolean; then?: string }
+      const data = timedOut.data as { status?: string; waiting?: boolean; then_do?: string }
       expect(data.status).toBe("waiting")
       expect(data.waiting).toBe(true)
-      expect(data.then).toContain("qualitylayer gate wait --json")
+      expect(data.then_do).toContain("qualitylayer gate wait --json")
     }
 
     // 2. An approved decision wakes the wait.
@@ -244,13 +244,13 @@ describe("2B. event-driven wait for batch answers and gates", () => {
         decision?: string
         target?: string
         stop?: string
-        then?: string
+        then_do?: string
       }
       expect(data.decision).toBe("approved")
       expect(data.target).toBe("01-plan.md")
       // The wait applies the saved approval itself, so its reply is the Implement stop.
       expect(data.stop).toBe("implement")
-      expect(data.then).toContain(`qualitylayer build start --task ${task.slug}`)
+      expect(data.then_do).toContain(`qualitylayer build start --task ${task.slug}`)
     }
   })
 
@@ -279,9 +279,9 @@ describe("2B. event-driven wait for batch answers and gates", () => {
 
     expect(waited.ok).toBe(true)
     if (waited.ok) {
-      const data = waited.data as { decision?: string; then?: string }
+      const data = waited.data as { decision?: string; then_do?: string }
       expect(data.decision).toBe("changes")
-      expect(data.then).toContain("qualitylayer comments list --json")
+      expect(data.then_do).toContain("qualitylayer comments list --json")
     }
   })
 
@@ -325,17 +325,17 @@ describe("2B. event-driven wait for batch answers and gates", () => {
     ])
     expect(extBatch.ok).toBe(true)
     if (extBatch.ok) {
-      const data = extBatch.data as { wait?: string; then?: string }
+      const data = extBatch.data as { wait?: string; then_do?: string }
       expect(data.wait).toBe("qualitylayer question poll --batch b-ext --wait")
-      expect(data.then).toContain("qualitylayer question poll --batch b-ext --wait --json")
-      expect(data.then).not.toContain("end your turn so the App wakes you")
+      expect(data.then_do).toContain("qualitylayer question poll --batch b-ext --wait --json")
+      expect(data.then_do).not.toContain("end your turn so the App wakes you")
     }
     const extGate = await gateCmd(external.ctx, ["open", "plan"])
     expect(extGate.ok).toBe(true)
     if (extGate.ok) {
-      const data = extGate.data as { wait?: string; then?: string; message?: string }
+      const data = extGate.data as { wait?: string; then_do?: string; message?: string }
       expect(data.wait).toBe("qualitylayer gate wait")
-      expect(data.then).toBe("qualitylayer gate wait")
+      expect(data.then_do).toBe("qualitylayer gate wait")
       expect(data.message).toContain("qualitylayer gate wait --json")
     }
 
@@ -353,17 +353,17 @@ describe("2B. event-driven wait for batch answers and gates", () => {
     ])
     expect(manBatch.ok).toBe(true)
     if (manBatch.ok) {
-      const data = manBatch.data as { wait?: string; then?: string }
+      const data = manBatch.data as { wait?: string; then_do?: string }
       expect(data.wait).toBe("qualitylayer question poll --batch b-man")
-      expect(data.then).toContain("end your turn so the App wakes you")
+      expect(data.then_do).toContain("end your turn so the App wakes you")
     }
     const manGate = await gateCmd(managed.ctx, ["open", "plan"])
     expect(manGate.ok).toBe(true)
     if (manGate.ok) {
-      const data = manGate.data as { wait?: string; then?: string }
+      const data = manGate.data as { wait?: string; then_do?: string }
       // The App wakes its own session: no wait command for it to run.
       expect(data.wait).toBeUndefined()
-      expect(data.then).not.toContain("qualitylayer gate wait")
+      expect(data.then_do).not.toContain("qualitylayer gate wait")
     }
   })
 })

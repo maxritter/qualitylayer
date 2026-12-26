@@ -28,7 +28,7 @@ type Source = { findings: { rule: string; message: string }[]; notes?: string[] 
 
 /** The source check where no browser draws the page: every follow-up that needs one is left out. */
 function undrawn<S extends Source>(source: S) {
-  const { then: _then, ...checked } = source as S & { then?: string }
+  const { then_do: _render, ...checked } = source as S & { then_do?: string }
   return { ...checked, next: NOT_SEEN }
 }
 
@@ -73,7 +73,7 @@ async function renderCheck<S extends Source>(
     stopPage === null ? DESIGN_LOOK : `Look at it once: qualitylayer artifact shot ${stopPage}.`
   const next = `The page loaded at ${sizes} px in light and dark, ${renderIssues.length ? "with the issues above" : "with no runtime errors or blocked requests"}. ${look}`
   // The source check's follow-up asks for the render that just happened.
-  const { then: _done, ...checked } = source as S & { then?: string }
+  const { then_do: _render, ...checked } = source as S & { then_do?: string }
   return {
     ...checked,
     ...(rendered !== undefined ? { sections: pageSections(rendered) } : {}),

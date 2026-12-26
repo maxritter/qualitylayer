@@ -32,7 +32,7 @@ async function add(ctx: Ctx, rest: string[]): Promise<Result<unknown>> {
   if (saved.status !== 200) return err({ code: "bad_args", message: String(saved.body.error) })
   return ok({
     added: { step, line: words, source: "you" },
-    then: "Your next task requires it; a running task keeps the lines it started with.",
+    then_do: "Your next task requires it; a running task keeps the lines it started with.",
   })
 }
 
@@ -74,6 +74,6 @@ async function record(ctx: Ctx, sub: "done" | "skip", rest: string[]): Promise<R
   if (!recorded.ok) return recorded
   return ok({
     recorded: recorded.data,
-    then: "Review shows it to the person. Go on with the step.",
+    then_do: "Review shows it to the person. Go on with the step.",
   })
 }

@@ -551,7 +551,7 @@ describe("artifact inside a task", () => {
         section: "1 The first part",
       }),
     ])
-    expect(String(read.json.then)).toContain("artifact show settings")
+    expect(String(read.json.then_do)).toContain("artifact show settings")
     const id = (read.json.comments as { id: string }[])[0]?.id as string
     const answered = await repo.run([
       "artifact",

@@ -57,7 +57,7 @@ describe("gate wait outside the App", () => {
     const reply = data(await waitGateCmd(w.ctx, w.task, []))
     expect(reply.decision).toBe("approved")
     expect(reply.stop).toBe("implement")
-    expect(String(reply.then)).toContain("prefer a fresh build session")
+    expect(String(reply.then_do)).toContain("prefer a fresh build session")
     expect(String(reply.message).split("\n")[1]).toStartWith("Another session or agent")
     expect((await readEvents(w.ctx, w.task)).map((e) => e.event)).toContain("implement_stop_shown")
   })
@@ -67,7 +67,7 @@ describe("gate wait outside the App", () => {
     await patchReadme(w.ctx, w.task, { stage: "implement" })
     await gate(w, { decision: "approved", settled: true, by: "cockpit" })
     const reply = data(await waitGateCmd(w.ctx, w.task, []))
-    expect(String(reply.then)).toContain("Start implementation immediately")
+    expect(String(reply.then_do)).toContain("Start implementation immediately")
     expect(String(reply.message).split("\n")[1]).toStartWith("Build here now")
   })
 
@@ -78,7 +78,7 @@ describe("gate wait outside the App", () => {
     // Approve ▾ › Continue in this session, kept on the gate by the App.
     await gate(w, { decision: "approved", settled: true, by: "cockpit", handover: "continue" })
     const reply = data(await waitGateCmd(w.ctx, w.task, []))
-    expect(String(reply.then)).toContain("Start implementation immediately")
+    expect(String(reply.then_do)).toContain("Start implementation immediately")
     await waitGateCmd(w.ctx, w.task, [])
     const shown = (await readEvents(w.ctx, w.task)).filter(
       (e) => e.event === "implement_stop_shown",
@@ -88,7 +88,7 @@ describe("gate wait outside the App", () => {
     // A fresh session picked with this approval, whatever Settings say.
     await writeConfig(w.ctx, { planHandover: "continue" })
     await gate(w, { decision: "approved", settled: true, by: "cockpit", handover: "fresh" })
-    expect(String(data(await waitGateCmd(w.ctx, w.task, [])).then)).toContain(
+    expect(String(data(await waitGateCmd(w.ctx, w.task, [])).then_do)).toContain(
       "This approval asks for a fresh build session",
     )
   })
@@ -99,8 +99,8 @@ describe("gate wait outside the App", () => {
     await gate(w, { decision: "approved", by: "cockpit", handover: "manual" })
     const reply = data(await waitGateCmd(w.ctx, w.task, []))
     expect(reply.decision).toBe("approved")
-    expect(String(reply.then)).toContain("the person chooses there where the build runs")
-    expect(String(reply.then)).not.toContain("Run `qualitylayer build start")
+    expect(String(reply.then_do)).toContain("the person chooses there where the build runs")
+    expect(String(reply.then_do)).not.toContain("Run `qualitylayer build start")
   })
 
   test("a running Plan review keeps the wait; a finished one returns its findings", async () => {
@@ -109,11 +109,11 @@ describe("gate wait outside the App", () => {
     await review(w, "running")
     const waiting = data(await waitGateCmd(w.ctx, w.task, ["--wait-seconds", "1"]))
     expect(waiting.waiting).toBe(true)
-    expect(String(waiting.then)).toContain("the review")
+    expect(String(waiting.then_do)).toContain("the review")
     await review(w, "done")
     const ready = data(await waitGateCmd(w.ctx, w.task, []))
     expect(ready.decision).toBe("review-ready")
-    expect(String(ready.then)).toContain("open the Plan gate again")
+    expect(String(ready.then_do)).toContain("open the Plan gate again")
   })
 
   test("before the gate opens, the drafted Plan's review is waited for the same way", async () => {
@@ -225,7 +225,7 @@ describe("gate wait hears no decision twice", () => {
     await run("running")
     const waiting = data(await waitGateCmd(w.ctx, task, ["--wait-seconds", "1"]))
     expect(waiting.waiting).toBe(true)
-    expect(String(waiting.then)).toContain("Still waiting for the review")
+    expect(String(waiting.then_do)).toContain("Still waiting for the review")
     await run("done")
     const ready = data(await waitGateCmd(w.ctx, task, ["--wait-seconds", "1"]))
     expect(ready.decision).toBe("review-ready")

@@ -374,8 +374,8 @@ describe.skipIf(process.platform === "win32")("a Plan's review panel", () => {
     // The late answer keeps Approve locked until the planner folds it in; the replies name each
     // move, and the planner runs them as given (a refused one fails the test).
     expect(String((await row(server)).gate?.locked)).toContain("folded your answer")
-    const runThen = async (then: unknown) => {
-      for (const command of String(then).split("; ")) {
+    const runMoves = async (thenDo: unknown) => {
+      for (const command of String(thenDo).split("; ")) {
         const words = (command.match(/"[^"]*"|\S+/g) ?? []).map((w) => w.replace(/^"|"$/g, ""))
         expect(words[0]).toBe("qualitylayer")
         const ran = await repo.run(
@@ -387,13 +387,13 @@ describe.skipIf(process.platform === "win32")("a Plan's review panel", () => {
       }
     }
     // First it reads the answer, which nothing has handed it yet...
-    expect(String(settled.json.then)).toBe("qualitylayer question poll --batch plan-asks --json")
-    await runThen(settled.json.then)
+    expect(String(settled.json.then_do)).toBe("qualitylayer question poll --batch plan-asks --json")
+    await runMoves(settled.json.then_do)
     expect(String((await row(server)).gate?.locked)).toContain("folded your answer")
     // ...then it records what it did with it, and Approve unlocks.
     const read = await repo.run(["gate", "open", "plan"])
-    expect(String(read.json.then)).toContain("qualitylayer question reply finding-2 --text")
-    await runThen(read.json.then)
+    expect(String(read.json.then_do)).toContain("qualitylayer question reply finding-2 --text")
+    await runMoves(read.json.then_do)
     expect((await row(server)).gate?.locked ?? null).toBeNull()
     const approved = await decide(server, id, "approved")
     expect(approved.status).toBe(200)

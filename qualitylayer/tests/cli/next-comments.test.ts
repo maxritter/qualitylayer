@@ -180,7 +180,7 @@ test("a bound Change resolved without prose preserves its thread and lets the Pl
   expect(drafted.ok).toBe(true)
   if (drafted.ok) {
     // Nothing is held back: the next step is the Plan's draft (a light Plan has no review to wait for).
-    expect(drafted.data.then).toBe("qualitylayer plan draft")
+    expect(drafted.data.then_do).toBe("qualitylayer plan draft")
     expect(drafted.data.comments).toBeUndefined()
   }
   expect((await open(ctx, task, "01-plan.md")).ok).toBe(true)
@@ -208,7 +208,7 @@ test("answered Plan comments keep their threads and let the agent go on to the P
   expect(drafted.ok).toBe(true)
   if (!drafted.ok) throw new Error("brief refused the fixture")
   expect(drafted.data.comments).toBeUndefined()
-  expect(drafted.data.then).toBe("qualitylayer plan draft")
+  expect(drafted.data.then_do).toBe("qualitylayer plan draft")
   expect(await readComments(ctx, task)).toEqual(
     expect.arrayContaining(
       threads.map((id) =>

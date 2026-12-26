@@ -20,7 +20,7 @@ import { realCtx } from "../../src/ctx.ts"
 import { approveInCockpit, type Decision } from "../helpers/cockpit.ts"
 import { fakeExecutable } from "../helpers/fakeExecutable.ts"
 import { iterationBlock } from "../helpers/fixtures.ts"
-import { CHECK_COMMANDS, runAgent, SECURITY_CLEAN, thenArgs } from "../helpers/scriptedAgent.ts"
+import { CHECK_COMMANDS, commandArgs, runAgent, SECURITY_CLEAN } from "../helpers/scriptedAgent.ts"
 import { PATTERN_LINE, PLAN_CONTRACT, TASK_CARDS } from "../helpers/taskDocs.ts"
 import { type RunResult, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 
@@ -107,6 +107,8 @@ async function walkFeature(): Promise<Walk> {
   walk.planApproved = await Bun.file(join(dir, "01-plan.md")).text()
   const run = async (args: string[]) => {
     const result = await repo.run(args)
+    // A reply with a `then` would look like a promise to whoever awaits it.
+    expect(result.json).not.toHaveProperty("then")
     if (typeof result.json.patterns === "string") walk.patterns.push(result.json.patterns)
     return result
   }
@@ -129,7 +131,7 @@ async function walkFeature(): Promise<Walk> {
     const phase = String(data.phase ?? "")
     if (walk.phases.at(-1) !== phase) walk.phases.push(phase)
     if (data.done === true) return stop(reply)
-    const then = typeof data.then === "string" ? thenArgs(data.then) : ["next"]
+    const nextArgs = typeof data.then_do === "string" ? commandArgs(data.then_do) : ["next"]
     if (phase === "implement") {
       const cardsPath = String(data.record_in)
       // The build session cuts the cards from the approved Plan first, in the file the reply names.
@@ -210,18 +212,18 @@ async function walkFeature(): Promise<Walk> {
           appendToSection(await Bun.file(path).text(), "Security", SECURITY_CLEAN),
         )
         await finishHelpers(data)
-        reply = await run(then)
+        reply = await run(nextArgs)
         continue
       }
       if (typeof data.assignment !== "string") {
         if (data.command !== undefined) {
           if (typeof data.command !== "string") throw new Error("Unexpected check command type")
           expect(CHECK_COMMANDS).toContain(data.command)
-          const checked = await run(thenArgs(String(data.command)))
+          const checked = await run(commandArgs(String(data.command)))
           if (checked.json.ok !== true) return stop(checked)
           expect(checked.json.passed ?? checked.json.ok).toBe(true)
         }
-        reply = await run(then)
+        reply = await run(nextArgs)
         continue
       }
       // The judge appends its iteration to the Verify record, with its evidence.
@@ -252,7 +254,7 @@ async function walkFeature(): Promise<Walk> {
       await finishHelpers(data)
       await repo.git(["add", "--", `docs/plans/${slug}`])
       await repo.git(["commit", "--quiet", "-m", `verify: iteration ${n}`])
-      reply = await run(then)
+      reply = await run(nextArgs)
       continue
     }
     if (phase === "final") {

@@ -143,7 +143,7 @@ describe("cross-verb step-text deduplication", () => {
     if (!done.ok) throw new Error(done.error.message)
     expect(done.data.phase).toBe("verify")
     expect(done.data.command).toBe("qualitylayer verify --json")
-    expect(done.data.then).toBe("qualitylayer verify judge")
+    expect(done.data.then_do).toBe("qualitylayer verify judge")
     expect(await mem.ctx.fs.readFile(String(done.data.instructions_ref))).toContain("Verify:")
   })
 })

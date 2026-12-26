@@ -91,10 +91,20 @@ export async function geometry(page: Page): Promise<void> {
   expect(escaped, "Home row content must stay inside its click target").toEqual([])
 }
 
+/**
+ * Axe with the rules every check asks for. In WebKit, Base UI gives the two invisible stops around an open
+ * dialog or menu the role of a button on purpose, so VoiceOver stays inside; axe asks such a button for a
+ * name. They are the library's, so they are left out there.
+ */
+export function axe(page: Page): AxeBuilder {
+  const builder = new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+  return page.context().browser()?.browserType().name() === "webkit"
+    ? builder.exclude("[data-base-ui-focus-guard]")
+    : builder
+}
+
 export async function accessible(page: Page): Promise<void> {
-  const results = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
-    .analyze()
+  const results = await axe(page).analyze()
   await test.info().attach("axe-results", {
     body: JSON.stringify(results, null, 2),
     contentType: "application/json",

@@ -196,7 +196,7 @@ export function ArtifactCard(props: ArtifactCardProps) {
           title={title}
           onClick={() => props.open(row)}
         >
-          {title}
+          <span className="line-clamp-2">{title}</span>
         </button>
         <span className="lib-card-meta">
           <CardWhere

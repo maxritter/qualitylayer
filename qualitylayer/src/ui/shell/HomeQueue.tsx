@@ -113,7 +113,7 @@ export function QueueRow({
             aria-describedby={described.filter(Boolean).join(" ")}
             onClick={onOpen}
           >
-            {row.title}
+            <span className="line-clamp-2">{row.title}</span>
           </button>
           <span className="hf-meta">
             {row.origin !== undefined ? <ProjectOrigin project={project} /> : null}

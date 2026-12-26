@@ -139,6 +139,7 @@ describe("About", () => {
       ["Licence check", "Once a day"],
       ["Update checks", "Once an hour"],
       ["Tool downloads", "In Setup and after updates"],
+      ["Shared links", "Only when you make a link"],
       ["Webhooks", "Only if you add one"],
       ["Your machines", "Only if you add one"],
       ["Issues you open", "When you open the link"],

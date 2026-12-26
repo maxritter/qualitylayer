@@ -1,16 +1,12 @@
 // Helpers the three-step browser specs share. A slice's own spec imports what it needs from here
 // and never edits `fixtures.ts`; a new helper that more than one spec needs is added here.
 
-import AxeBuilder from "@axe-core/playwright"
 import type { Locator, Page } from "@playwright/test"
-import { expect } from "./fixtures.ts"
+import { axe, expect } from "./fixtures.ts"
 
 /** Axe over one part of the page, for a check about that part and not about the page around it. */
 export async function accessibleWithin(page: Page, selector: string): Promise<void> {
-  const results = await new AxeBuilder({ page })
-    .include(selector)
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
-    .analyze()
+  const results = await axe(page).include(selector).analyze()
   expect(results.violations).toEqual([])
 }
 
@@ -77,8 +73,7 @@ export async function goToStep(page: Page, name: RegExp): Promise<void> {
 
 /** The steps' names in order, without the marks and counts that sit in their buttons. */
 export async function trackNames(page: Page): Promise<string[]> {
-  const tabs = await stepTrack(page).getByRole("button").all()
-  return Promise.all(tabs.map(async (tab) => (await tab.innerText()).split("\n")[0]?.trim() ?? ""))
+  return stepTrack(page).locator(".ir-track-name").allInnerTexts()
 }
 
 /** Open the task's cost: its own button, or the task menu where the header folds it in. */

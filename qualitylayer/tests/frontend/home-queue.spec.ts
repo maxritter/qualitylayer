@@ -135,7 +135,7 @@ test.describe("Home's queues", () => {
         if (node) node.nodeValue = text
       }
       for (const row of document.querySelectorAll("[data-testid=home] .hf-row")) {
-        const title = row.querySelector(".hf-title")
+        const title = row.querySelector(".hf-title > span")
         if (title) set(title, words.repeat(3))
         const quote = row.querySelector(".hf-quote")
         if (quote) set(quote, words.repeat(4))
@@ -154,6 +154,18 @@ test.describe("Home's queues", () => {
       )
     })
     expect(longest, "every title was replaced by a long one").toBeGreaterThan(200)
+    // Two lines at most, also in WebKit (the App's window), which does not hold a button itself to them.
+    const lines = await page
+      .locator("[data-testid=home] .hf-title")
+      .evaluateAll((titles) =>
+        titles.map((title) =>
+          Math.round(
+            title.getBoundingClientRect().height /
+              Number.parseFloat(getComputedStyle(title).lineHeight),
+          ),
+        ),
+      )
+    expect(new Set(lines)).toEqual(new Set([2]))
     await columnsFit(page)
     await geometry(page)
   })

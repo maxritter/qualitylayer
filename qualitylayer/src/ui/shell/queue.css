@@ -48,11 +48,9 @@
   gap: 5px;
   min-width: 0;
 }
+/* Two lines at most, held by the span inside: WebKit, which the App runs in, never clamps a button. */
 .hf-title {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  display: block;
   padding: 0;
   border: 0;
   background: none;

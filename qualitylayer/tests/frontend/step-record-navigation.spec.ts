@@ -13,9 +13,13 @@ for (const width of [1440, 1100])
     test(`${step.label}: Files opens the whole Reader and Back restores the page at ${width}px`, async ({
       page,
       context,
+      browserName,
     }) => {
       await page.setViewportSize({ width, height: 1000 })
-      await context.grantPermissions(["clipboard-read", "clipboard-write"])
+      // WebKit asks for no permission to write, and Playwright refuses one it does not know.
+      await context.grantPermissions(
+        browserName === "webkit" ? ["clipboard-read"] : ["clipboard-read", "clipboard-write"],
+      )
       await page.goto(`/app-demo/?moment=${step.moment}&story&run=plan-ready#/task/platform~demo`)
       await expect(page.getByTestId("right-sidebar")).toBeVisible()
       const read = (await openFiles(page))

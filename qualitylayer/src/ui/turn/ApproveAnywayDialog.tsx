@@ -13,13 +13,22 @@ import {
 
 function wordsOf({
   editing,
+  asleep,
   working,
   reviewState,
 }: {
   editing: boolean
+  /** Nobody has the edit yet. */
+  asleep: boolean
   working: boolean
   reviewState: string | undefined
 }): { title: string; question: string } {
+  if (asleep)
+    return {
+      title: "Waiting for the planner",
+      question:
+        "Your edit has not reached the planner yet. Press Wake agent at the top and wait, or approve now?",
+    }
   if (editing)
     return {
       title: "Taking in your edit",
@@ -46,6 +55,7 @@ export function ApproveAnywayDialog({
 }: {
   open: boolean
   editing: boolean
+  asleep: boolean
   working: boolean
   reviewState: string | undefined
   saving: boolean

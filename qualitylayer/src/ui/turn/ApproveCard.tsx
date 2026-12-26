@@ -222,6 +222,7 @@ export function ApproveCard({
       <ApproveAnywayDialog
         open={confirm.open}
         editing={state.editing}
+        asleep={state.asleep}
         working={state.working}
         reviewState={state.review?.state}
         saving={saving}

@@ -7,7 +7,7 @@ import type { TaskDetail } from "../api.ts"
 import type { TaskSurfaceProps } from "../interaction/props.ts"
 import { approvalLockReason, pendingGate } from "../model.ts"
 import { approvesOutside } from "../outside.ts"
-import { editOnItsWay } from "../steps/stop/plan-approval.ts"
+import { editWait } from "../steps/stop/plan-approval.ts"
 
 export const ANOTHER_AGENT_LABEL = "Another session or agent…"
 
@@ -76,11 +76,6 @@ function reviewLabelOf(state: string | undefined, working: boolean): string {
   if (state === "running") return "Reviewing"
   if (state === "done") return working ? "Incorporating…" : "Waiting for the planner"
   return "Review paused"
-}
-
-const TAKING_EDIT = {
-  label: "Taking in your edit",
-  explanation: "The planner brings the Plan's text in line with the page. Click to approve anyway.",
 }
 
 export const SAVING_DECISION = "Saving your decision."
@@ -156,7 +151,8 @@ export function computeApproveCardState(
   const reason = approvalReasonOf(surface.task, open.length, questions.length)
   const reviewRunning = review?.state === "running"
   /** Nothing else holds the Plan: only its text is behind the page the person changed. */
-  const editing = !notReady && !reviewPending && changes === 0 && editOnItsWay(surface.task, now)
+  const edit = !notReady && !reviewPending && changes === 0 ? editWait(surface.task, now) : null
+  const editing = edit !== null
   const disabled = busy || surface.live.busy || notReady || Boolean(surface.buildHere?.waiting)
   const calls = open.filter((item) => item.call !== undefined)
   const callsLeft = calls.length > 0 && calls.length === open.length && questions.length === 0
@@ -180,12 +176,13 @@ export function computeApproveCardState(
     working,
     /** A click asks first: the agents are still at the Plan. */
     editing,
+    asleep: edit?.asleep === true,
     waitsForAgents: reviewPending || editing,
-    agentsBusy: reviewRunning || editing,
-    waitLabel: editing ? TAKING_EDIT.label : reviewLabelOf(review?.state, working),
-    explanation: editing
-      ? TAKING_EDIT.explanation
-      : explanationOf(locked, review?.state, reason, busy || surface.live.busy, working),
+    agentsBusy: reviewRunning || edit?.asleep === false,
+    waitLabel: edit?.label ?? reviewLabelOf(review?.state, working),
+    explanation:
+      edit?.explanation ??
+      explanationOf(locked, review?.state, reason, busy || surface.live.busy, working),
     buildHere,
     here: buildHere?.available === true,
     waiting: buildHere?.waiting,

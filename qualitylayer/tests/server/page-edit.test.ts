@@ -5,6 +5,7 @@ import { afterEach, describe, expect, test } from "bun:test"
 import { writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { runCanvas } from "../../src/core/artifact/canvas.ts"
+import { changesMessage } from "../../src/core/artifact/page-changes.ts"
 import type { InlineRun } from "../../src/core/artifact/page-text.ts"
 import { listedComments, roundFeedback } from "../../src/core/gate/comment-listing.ts"
 import { resolveComments } from "../../src/core/gate/comments.ts"
@@ -178,11 +179,15 @@ describe("the Plan's text after an edit of its page", () => {
 
   test("is settled once the planner answers the note it got", async () => {
     const { w, task, id, gate, at } = await told()
-    const { comment } = unwrap(
-      await postArtifactComment(w.ctx, "task", id, FILE, { remark: "I changed the page" }),
-    )
+    const change = { under: "", before: "Bill usage", after: "Bill what they use" }
+    const say = async (remark: string) =>
+      unwrap(await postArtifactComment(w.ctx, "task", id, FILE, { remark })).comment
+    const older = await say("Make the drawing larger")
+    const note = await say(changesMessage([change], { file: FILE, document: PLAN }))
+    // An answer to another comment on the page says nothing about the edit.
+    await resolveComments(w.ctx, await w.load(task.slug), [older.id], "It is larger.")
     expect((await gate())?.edited).toEqual({ at })
-    await resolveComments(w.ctx, await w.load(task.slug), [comment.id], "The Plan says it already.")
+    await resolveComments(w.ctx, await w.load(task.slug), [note.id], "The Plan says it already.")
     expect((await gate())?.edited).toBeUndefined()
   })
 })

@@ -5,6 +5,7 @@
 import { createHash } from "node:crypto"
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
+import { textsChanged } from "../artifact/page-changes.ts"
 import { parseDoc } from "../docs/frontmatter.ts"
 import { withoutMarkerText } from "../docs/markers.ts"
 import { stopPageOfFile } from "../stop/names.ts"
@@ -48,9 +49,10 @@ export async function planEdit(ctx: Ctx, task: Task, gate: GateFile): Promise<Pl
   if (gate.target !== PLAN_TARGET || gate.decision !== "pending" || gate.settled) return null
   const told = await readTold(ctx, task)
   if (told === null || gate.opened > told.at) return null
-  const answered = (await readComments(ctx, task)).some(
-    (comment) => stopPageOfFile(comment.doc) === told.page && (comment.answered ?? 0) > told.at,
+  // Its own note, never an answer to another comment on the page.
+  const note = (await readComments(ctx, task)).findLast(
+    ({ doc, remark }) => stopPageOfFile(doc) === told.page && textsChanged(remark) !== null,
   )
-  if (answered) return null
+  if ((note?.answered ?? 0) > told.at) return null
   return { at: told.at, ...((await planText(ctx, task)) === told.text ? {} : { written: true }) }
 }

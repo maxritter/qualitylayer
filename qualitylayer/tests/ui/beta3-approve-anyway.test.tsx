@@ -150,6 +150,18 @@ describe("Plan approval with pending second opinion and autonomous cadence", () 
     await rtl.waitFor(() => expect(decide).toHaveBeenCalledWith("approved"))
   })
 
+  test("while no planner has the edit, Approve says to wake it first", async () => {
+    const { surface } = edited({})
+    surface.task.pendingWake = { count: 1, since: editedAt, trigger: "feedback-batch" }
+    const view = rtl.render(<ApproveCard items={[]} busy={false} surface={surface} />)
+    const badge = view.getByTestId("approve-review-badge")
+    expect(badge.textContent).toBe("Waiting for the planner")
+    expect(badge.querySelector("[data-running='true']")).toBeNull()
+    rtl.fireEvent.click(view.getByRole("button", { name: /Approve Plan/ }))
+    const dialog = await rtl.waitFor(() => view.getByTestId("approve-anyway-dialog"))
+    expect(dialog.textContent).toContain("Press Wake agent at the top and wait, or approve now?")
+  })
+
   test("the wait ends when the planner is done: its text is written and it rests, or its turn is over", () => {
     const waits = (gate: Record<string, unknown>, live?: object) => {
       const { surface } = edited(gate, live)

@@ -2,6 +2,7 @@
 // or behind them. Read from the task's gate and, once a later gate took its place, from the run.
 
 import { pageAhead } from "../../../core/factory-runtime/stage-hold.ts"
+import { undeliveredWakeAttention } from "../../../core/interaction-shell/attention-agent.ts"
 import { flattenItems, type ItemAnswer } from "../../../core/items.ts"
 import { livenessOf } from "../../../core/live/liveness.ts"
 import type { TaskDetail } from "../../api.ts"
@@ -52,13 +53,30 @@ export function planApproval(task: TaskDetail): PlanApproval {
  * Whether the planner has yet to bring the Plan's text in line with the person's edit of its page: it
  * has not ended a turn since it was told, and what it wrote it may still be writing.
  */
-export function editOnItsWay(task: TaskDetail, now: number): boolean {
+function editOnItsWay(task: TaskDetail, now: number): boolean {
   const edited = pendingGate(task) === null ? undefined : task.gate?.edited
   if (edited === undefined) return false
   const signals = task.live?.signals
   if (signals?.end?.kind === "turn-end" && signals.end.at > edited.at) return false
   const working = signals != null && livenessOf(signals, now).state === "working"
   return working || !edited.written
+}
+
+const TAKING_EDIT = {
+  label: "Taking in your edit",
+  explanation: "The planner brings the Plan's text in line with the page. Click to approve anyway.",
+}
+/** No planner has the edit: the bar at the top offers Wake agent. */
+const EDIT_WAITS = {
+  label: "Waiting for the planner",
+  explanation: "Your edit has not reached the planner yet. Click to approve anyway.",
+}
+
+/** What Approve says while the person's edit is on its way; null once nothing is. */
+export function editWait(task: TaskDetail, now: number) {
+  if (!editOnItsWay(task, now)) return null
+  const asleep = undeliveredWakeAttention(task, now) !== null
+  return { asleep, ...(asleep ? EDIT_WAITS : TAKING_EDIT) }
 }
 
 /** The Plan's own calls the person has not answered yet, a pick not sent yet counted as answered. */

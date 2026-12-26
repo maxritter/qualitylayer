@@ -133,7 +133,7 @@ test("artifact HTML exports native inert HTML with real text, tables and SVG, ne
   expect(html).toContain("Chart label")
   expect(html).toContain(".export-page-0 .k{color:red}")
   expect(html).toContain("Mixed document section")
-  expect(html).toContain('class="document artifact-page export-page-0"')
+  expect(html).toContain('class="document artifact-page export-page-0 ')
   expect(html).toContain('class="document export-page-1"')
   expect(html).not.toContain("Static page image")
   expect(html).not.toContain("data:image/png")

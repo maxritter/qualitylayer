@@ -4,6 +4,7 @@ import { zip } from "../core/export/zip.ts"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
 import { withoutBridge } from "./artifact-bridge.ts"
 import { designBodies } from "./export-design.ts"
+import { darkLook } from "./export-document-body.ts"
 import { htmlDocument, renderHtmlToPdf, renderPagePictures } from "./export-files-html.ts"
 import {
   MAX_BYTES,
@@ -29,6 +30,12 @@ function exportStem(name: string): string {
 
 const printable = ({ html, kind }: ExportPage) =>
   kind === "document" ? html : withAllViews(withoutBridge(html))
+
+/** A file has a switch as soon as one of its pages can turn dark with it. */
+function turnsDark(pages: readonly ExportPage[]): "switch" | "system" | null {
+  const looks = pages.map(darkLook)
+  return looks.find((look) => look === "switch") ?? looks.find((look) => look !== null) ?? null
+}
 
 type BuiltExport = {
   file: Uint8Array
@@ -130,7 +137,7 @@ async function buildRenderedExport(
       : input
   const { bodies, warning } = await designBodies(ctx, printed, assets)
   const html = htmlDocument(input.title, bodies, "", {
-    themeToggle: input.format === "html" && !hasOwnToggle,
+    turnsDark: input.format === "html" && !hasOwnToggle ? turnsDark(input.pages) : null,
   })
   if (input.format === "html") {
     return { file: utf8Bytes(html), extension: "html", type: "text/html;charset=utf-8" }

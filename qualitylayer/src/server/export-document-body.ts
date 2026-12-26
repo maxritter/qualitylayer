@@ -1,11 +1,13 @@
 // One exported page as a section of the document: its own styles scoped to it, its pictures embedded.
 import { type DefaultTreeAdapterTypes as Html, parse, serialize } from "parse5"
 import { prepareSharedArtifact } from "../core/artifact/inert.ts"
-import { scopeArtifactCss } from "../core/export/scope-css.ts"
+import { darkLookOf } from "../core/export/theme-toggle.ts"
 import type { ExportPage } from "../core/export/types.ts"
+import { withoutBridge } from "./artifact-bridge.ts"
 import { readableFigures } from "./export-figures.ts"
 import { escapeHtml, pngSize, type suppliedAssets } from "./export-files-validate.ts"
 import { attrOf, replaceLiveComponentFrames } from "./export-live-frames.ts"
+import { pageSheet } from "./export-page-sheet.ts"
 
 export type SuppliedAsset = ReturnType<typeof suppliedAssets>[number]
 
@@ -50,15 +52,15 @@ function collectRoot(node: Html.Element, out: Collected): void {
 function collectBodyAndStyles(parent: Html.ParentNode, scopeClass: string, out: Collected): void {
   for (const node of parent.childNodes) {
     if (!("tagName" in node)) continue
-    if (node.tagName === "style") {
-      const scoped = scopeArtifactCss(serialize(node), scopeClass, out.classes)
-      const media = attrOf(node, "media")
-      if (scoped)
-        out.styles += `<style${media ? ` media="${escapeHtml(media)}"` : ""}>${scoped}</style>`
-    } else if (node.tagName === "body") out.body = serialize(node)
+    if (node.tagName === "style") out.styles += pageSheet(node, scopeClass, out.classes)
+    else if (node.tagName === "body") out.body = serialize(node)
     else collectBodyAndStyles(node, scopeClass, out)
   }
 }
+
+/** How a page's section turns dark in a file without scripts; plain text does with the file's switch. */
+export const darkLook = ({ kind, html }: ExportPage) =>
+  kind === "document" ? "switch" : darkLookOf(withoutBridge(html))
 
 export function documentBody(page: ExportPage, assets: SuppliedAsset[], index = 0): string {
   const source = parse(page.html)
@@ -80,5 +82,6 @@ export function documentBody(page: ExportPage, assets: SuppliedAsset[], index = 
       ? `<h1>${escapeHtml(page.title)}</h1>`
       : ""
   const wide = page.kind === "document" ? "" : " artifact-page"
-  return `${out.styles}<section class="document${wide} ${scopeClass}${own}"${inline}>${heading}${readableFigures(out.body, pngSize)}</section>`
+  const oneLook = darkLook(page) ? "" : " ql-one-look"
+  return `${out.styles}<section class="document${wide} ${scopeClass}${own}${oneLook}"${inline}>${heading}${readableFigures(out.body, pngSize)}</section>`
 }

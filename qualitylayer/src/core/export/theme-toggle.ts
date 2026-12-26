@@ -14,6 +14,19 @@ export function hasExistingThemeToggle(html: string): boolean {
   )
 }
 
+const SWITCH = "#ql-export-theme"
+/** What a rule of the dark and of the light theme starts with in a file without scripts: as its switch
+ * says it on a light system. `followSystem` (system-theme.ts) turns it over for a dark one. */
+export const DARK_NOW = `html:has(${SWITCH}:checked)`
+export const LIGHT_NOW = `html:not(:has(${SWITCH}:checked))`
+
+/** A page without a dark look among others that turn dark. */
+const ONE_LOOK_CSS =
+  ".ql-one-look{background:#fff;color:#171717}.ql-one-look.document.document{color-scheme:light!important}"
+
+/** A file whose pages ask the reader's system themselves: its own ground follows them. */
+export const APP_EXPORT_SYSTEM_CSS = `@media (prefers-color-scheme:dark){html{color-scheme:dark;background:#111318;color:#e6eaf2}}${ONE_LOOK_CSS}`
+
 /** Pure-CSS styles for zero-JS App HTML exports (`script-src 'none'`). */
 export const APP_EXPORT_THEME_CSS =
   ".ql-theme-input{position:fixed;top:0;right:0;width:1px;height:1px;opacity:0;margin:0;pointer-events:none}" +
@@ -22,14 +35,17 @@ export const APP_EXPORT_THEME_CSS =
   ".ql-theme-toggle:active{transform:translateY(1px)}" +
   ".ql-theme-input:focus-visible+.ql-theme-toggle{outline:2px solid #2563eb;outline-offset:2px}" +
   ".ql-theme-sun,.ql-theme-label-light{display:none}" +
-  ".ql-theme-input:checked+.ql-theme-toggle{background:rgba(24,24,27,.94);border-color:rgba(255,255,255,.18);color:#f4f4f5;box-shadow:0 2px 8px rgba(0,0,0,.35)}" +
-  ".ql-theme-input:checked+.ql-theme-toggle:hover{background:#27272a;border-color:rgba(255,255,255,.3)}" +
-  ".ql-theme-input:checked+.ql-theme-toggle .ql-theme-moon,.ql-theme-input:checked+.ql-theme-toggle .ql-theme-label-dark{display:none}" +
-  ".ql-theme-input:checked+.ql-theme-toggle .ql-theme-sun,.ql-theme-input:checked+.ql-theme-toggle .ql-theme-label-light{display:inline}" +
-  "html:has(#ql-export-theme:checked){color-scheme:dark;background:#111318;color:#e6eaf2}" +
-  "html:has(#ql-export-theme:checked) .document:not(.artifact-page) td,html:has(#ql-export-theme:checked) .document:not(.artifact-page) th{border-color:#353b48}" +
-  "html:has(#ql-export-theme:checked) .document:not(.artifact-page) a{color:#93c5fd}" +
-  "html:has(#ql-export-theme:checked) .document:not(.artifact-page) code,html:has(#ql-export-theme:checked) .document:not(.artifact-page) pre{background:#1a1f29;color:#e6eaf2}" +
+  `${DARK_NOW} .ql-theme-toggle{background:rgba(24,24,27,.94);border-color:rgba(255,255,255,.18);color:#f4f4f5;box-shadow:0 2px 8px rgba(0,0,0,.35)}` +
+  `${DARK_NOW} .ql-theme-toggle:hover{background:#27272a;border-color:rgba(255,255,255,.3)}` +
+  `${DARK_NOW} :is(.ql-theme-moon,.ql-theme-label-dark){display:none}` +
+  `${DARK_NOW} :is(.ql-theme-sun,.ql-theme-label-light){display:inline}` +
+  `${DARK_NOW}{color-scheme:dark;background:#111318;color:#e6eaf2}` +
+  `${DARK_NOW} .document:not(.artifact-page) :is(td,th){border-color:#353b48}` +
+  `${DARK_NOW} .document:not(.artifact-page) a{color:#93c5fd}` +
+  `${DARK_NOW} .document:not(.artifact-page) :is(code,pre){background:#1a1f29;color:#e6eaf2}` +
+  // `light-dark()` in a page asks this property; a page without a dark look keeps its light sheet.
+  `:where(${DARK_NOW}) .artifact-page{color-scheme:dark!important}:where(${LIGHT_NOW}) .artifact-page{color-scheme:light!important}` +
+  ONE_LOOK_CSS +
   "@media print{.ql-theme-input,.ql-theme-toggle{display:none!important}}"
 
 /** Pure-CSS accessible toggle markup for zero-JS App HTML exports. */
@@ -56,13 +72,13 @@ const CLI_TOGGLE_SNIPPET =
   `${CLI_TOGGLE_STYLE}<button type="button" class="ql-theme-toggle" data-ql-theme-toggle aria-label="Switch between light and dark mode" aria-pressed="false" title="Switch between light and dark mode">${DARK_ICON}${LIGHT_ICON}<span class="ql-theme-label-dark">Dark mode</span><span class="ql-theme-label-light">Light mode</span></button>` +
   "<script>(function(){" +
   'var btn=document.querySelector("[data-ql-theme-toggle]");if(!btn)return;' +
-  'if(window.parent!==window){btn.hidden=true;btn.style.display="none";return;}' +
+  'if(window.parent!==window){btn.hidden=true;btn.style.display="none"}' +
   'var key="ql-export-theme";' +
   'function saved(){try{var v=localStorage.getItem(key);return v==="dark"||v==="light"?v:null}catch(_){return null}}' +
   `function apply(t,persist){${SET_PAGE_THEME}(t);` +
   'btn.setAttribute("aria-pressed",t==="dark"?"true":"false");if(persist){try{localStorage.setItem(key,t)}catch(_){}}try{window.dispatchEvent(new CustomEvent("ql:artifact-mode",{detail:{theme:t}}))}catch(_){}}' +
-  'var initial=saved()||(document.documentElement.dataset.theme==="dark"?"dark":document.documentElement.dataset.theme==="light"?"light":document.documentElement.classList.contains("dark")?"dark":(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"));' +
-  "apply(initial,false);" +
+  // The reader's own choice, else their system's: the page has both looks.
+  'apply(saved()||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"),false);' +
   'btn.addEventListener("click",function(){apply(document.documentElement.dataset.theme==="dark"?"light":"dark",true)});' +
   "})();</script>"
 
@@ -78,6 +94,13 @@ const hasDarkLook = (html: string): boolean =>
     const dark = DARK_RULE.exec(rule)
     return dark !== null && SETS_TOKEN.test(rule.slice(dark.index + dark[0].length))
   })
+
+/** How a page without its scripts turns dark: with the file's switch, with the reader's system alone, or
+ * not at all, and then it keeps the light sheet it was written for. */
+export function darkLookOf(html: string): "switch" | "system" | null {
+  if (hasDarkLook(html)) return "switch"
+  return /prefers-color-scheme:\s*dark/.test(html) ? "system" : null
+}
 
 /** The page's script sets the theme itself, by its own button or its own rule. */
 const SETS_THEME =

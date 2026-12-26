@@ -1,4 +1,6 @@
+import { followSystem } from "../core/export/system-theme.ts"
 import {
+  APP_EXPORT_SYSTEM_CSS,
   APP_EXPORT_THEME_CONTROL,
   APP_EXPORT_THEME_CSS,
   hasExistingThemeToggle,
@@ -22,12 +24,17 @@ export function htmlDocument(
   title: string,
   content: string,
   styles = "",
-  options: { themeToggle?: boolean } = {},
+  { turnsDark = null }: { turnsDark?: "switch" | "system" | null } = {},
 ): string {
-  const showToggle = options.themeToggle === true && !hasExistingThemeToggle(content)
-  const toggleStyles = showToggle ? APP_EXPORT_THEME_CSS : ""
-  const toggleMarkup = showToggle ? APP_EXPORT_THEME_CONTROL : ""
-  return `<!doctype html><html lang="en" data-theme="light" style="color-scheme:light"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${POLICY}"><title>${escapeHtml(title)}</title><style>*{box-sizing:border-box;print-color-adjust:exact;-webkit-print-color-adjust:exact}html{color-scheme:light;background:white;color:#171717}body{margin:0 auto;font:15px/1.5 system-ui,sans-serif}img,svg{max-width:100%;height:auto}pre{white-space:pre-wrap;overflow-wrap:anywhere}.document:not(.artifact-page) table{border-collapse:collapse;width:100%;table-layout:auto}.document:not(.artifact-page) td,.document:not(.artifact-page) th{border:1px solid #bbb;padding:6px;text-align:left;overflow-wrap:anywhere;word-break:normal}[data-export-short-cell]{white-space:nowrap}.document:not(.artifact-page) td:first-child{min-width:3ch}.document{max-width:680px;margin:0 auto;break-after:page;overflow-wrap:break-word}.document:last-child{break-after:auto}.document.artifact-page{max-width:none;width:100%;height:auto!important;max-height:none!important;overflow:visible!important}@page{size:A4;margin:12mm}h1,h2,h3,h4{break-after:avoid}img,svg,tr,figure,pre,blockquote{break-inside:avoid}${figureStyles}${toggleStyles}${styles}</style></head><body>${toggleMarkup}${content}</body></html>`
+  const look = hasExistingThemeToggle(content) ? null : turnsDark
+  const toggleStyles = {
+    switch: () => followSystem(APP_EXPORT_THEME_CSS),
+    system: () => APP_EXPORT_SYSTEM_CSS,
+    none: () => "",
+  }[look ?? "none"]()
+  const toggleMarkup = look === "switch" ? APP_EXPORT_THEME_CONTROL : ""
+  const sheet = look === null ? ' style="color-scheme:light"' : ""
+  return `<!doctype html><html lang="en" data-theme="light"${sheet}><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${POLICY}"><title>${escapeHtml(title)}</title><style>*{box-sizing:border-box;print-color-adjust:exact;-webkit-print-color-adjust:exact}html{color-scheme:light;background:white;color:#171717}body{margin:0 auto;font:15px/1.5 system-ui,sans-serif}img,svg{max-width:100%;height:auto}pre{white-space:pre-wrap;overflow-wrap:anywhere}.document:not(.artifact-page) table{border-collapse:collapse;width:100%;table-layout:auto}.document:not(.artifact-page) td,.document:not(.artifact-page) th{border:1px solid #bbb;padding:6px;text-align:left;overflow-wrap:anywhere;word-break:normal}[data-export-short-cell]{white-space:nowrap}.document:not(.artifact-page) td:first-child{min-width:3ch}.document{max-width:680px;margin:0 auto;break-after:page;overflow-wrap:break-word}.document:last-child{break-after:auto}.document.artifact-page{max-width:none;width:100%;height:auto!important;max-height:none!important;overflow:visible!important}@page{size:A4;margin:12mm}h1,h2,h3,h4{break-after:avoid}img,svg,tr,figure,pre,blockquote{break-inside:avoid}${figureStyles}${toggleStyles}${styles}</style></head><body>${toggleMarkup}${content}</body></html>`
 }
 
 export async function renderPagePictures(

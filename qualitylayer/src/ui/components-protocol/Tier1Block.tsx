@@ -35,82 +35,56 @@ export type Tier1BlockProps = {
   onIntent?: (intent: ComponentIntent) => void
 }
 
-function renderNodeBody(
-  node: RenderNode,
-  ctx: {
-    data: unknown
-    theme: "light" | "dark"
-    readOnly: boolean
-    onIntent?: (intent: ComponentIntent) => void
-  },
-): ReactElement | null {
-  const renderChildren = (children: readonly RenderNode[]) =>
-    children
-      .map((child, idx) => renderNode(child, `${idx}`, ctx))
-      .filter((el): el is ReactElement => el !== null)
-
-  switch (node.as) {
-    case "text":
-      return <TextPrimitive node={node} data={ctx.data} />
-    case "key-rows":
-      return (
-        <KeyRowsPrimitive
-          node={node}
-          data={ctx.data}
-          onIntent={ctx.onIntent}
-          readOnly={ctx.readOnly}
-        />
-      )
-    case "bullets":
-    case "numbered":
-      return <ListPrimitive node={node} data={ctx.data} />
-    case "callout":
-      return <CalloutPrimitive node={node} data={ctx.data} />
-    case "table":
-      return (
-        <TablePrimitive
-          node={node}
-          data={ctx.data}
-          onIntent={ctx.onIntent}
-          readOnly={ctx.readOnly}
-        />
-      )
-    case "cards":
-      return (
-        <CardsPrimitive
-          node={node}
-          data={ctx.data}
-          onIntent={ctx.onIntent}
-          readOnly={ctx.readOnly}
-        />
-      )
-    case "checklist":
-      return <ChecklistPrimitive node={node} data={ctx.data} />
-    case "metrics-strip":
-      return <MetricsStripPrimitive node={node} data={ctx.data} />
-    case "diff":
-      return <DiffPrimitive node={node} data={ctx.data} />
-    case "diagram":
-      return <DiagramPrimitive node={node} data={ctx.data} />
-    case "gallery":
-      return <GalleryPrimitive node={node} data={ctx.data} theme={ctx.theme} />
-    case "fold":
-      return <FoldPrimitive node={node} renderChildren={renderChildren} />
-    case "tabs":
-      return <TabsPrimitive node={node} renderChildren={renderChildren} onIntent={ctx.onIntent} />
-  }
+type NodeContext = {
+  data: unknown
+  theme: "light" | "dark"
+  readOnly: boolean
+  onIntent?: (intent: ComponentIntent) => void
 }
 
-function renderNode(
-  node: RenderNode,
-  key: string,
-  ctx: {
-    data: unknown
-    theme: "light" | "dark"
-    readOnly: boolean
-    onIntent?: (intent: ComponentIntent) => void
-  },
-): ReactElement | null {
+type NodeBody<Kind extends RenderNode["as"]> = (
+  node: Extract<RenderNode, { as: Kind }>,
+  ctx: NodeContext,
+) => ReactElement | null
+
+const childrenRenderer = (ctx: NodeContext) => (children: readonly RenderNode[]) =>
+  children
+    .map((child, idx) => renderNode(child, `${idx}`, ctx))
+    .filter((el): el is ReactElement => el !== null)
+
+const NODE_BODIES: { [Kind in RenderNode["as"]]: NodeBody<Kind> } = {
+  text: (node, { data }) => <TextPrimitive node={node} data={data} />,
+  "key-rows": (node, { data, onIntent, readOnly }) => (
+    <KeyRowsPrimitive node={node} data={data} onIntent={onIntent} readOnly={readOnly} />
+  ),
+  bullets: (node, { data }) => <ListPrimitive node={node} data={data} />,
+  numbered: (node, { data }) => <ListPrimitive node={node} data={data} />,
+  callout: (node, { data }) => <CalloutPrimitive node={node} data={data} />,
+  table: (node, { data, onIntent, readOnly }) => (
+    <TablePrimitive node={node} data={data} onIntent={onIntent} readOnly={readOnly} />
+  ),
+  cards: (node, { data, onIntent, readOnly }) => (
+    <CardsPrimitive node={node} data={data} onIntent={onIntent} readOnly={readOnly} />
+  ),
+  checklist: (node, { data }) => <ChecklistPrimitive node={node} data={data} />,
+  "metrics-strip": (node, { data }) => <MetricsStripPrimitive node={node} data={data} />,
+  diff: (node, { data }) => <DiffPrimitive node={node} data={data} />,
+  diagram: (node, { data }) => <DiagramPrimitive node={node} data={data} />,
+  gallery: (node, { data, theme }) => <GalleryPrimitive node={node} data={data} theme={theme} />,
+  fold: (node, ctx) => <FoldPrimitive node={node} renderChildren={childrenRenderer(ctx)} />,
+  tabs: (node, ctx) => (
+    <TabsPrimitive node={node} renderChildren={childrenRenderer(ctx)} onIntent={ctx.onIntent} />
+  ),
+}
+
+function renderNodeBody(node: RenderNode, ctx: NodeContext): ReactElement | null | undefined {
+  // A manifest that failed its schema can still name a primitive that does not exist: an empty node.
+  if (!Object.hasOwn(NODE_BODIES, node.as)) return undefined
+  const body = NODE_BODIES[node.as] as NodeBody<RenderNode["as"]>
+  return body(node, ctx)
+}
+
+function renderNode(node: RenderNode, key: string, ctx: NodeContext): ReactElement | null {
   if (!evaluateWhen(ctx.data, node.when)) return null
   const body = renderNodeBody(node, ctx)
   if (body === null) return null

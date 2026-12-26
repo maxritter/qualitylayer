@@ -4,14 +4,10 @@
 import { createElement, type ReactElement } from "react"
 import type { ComponentIntent, ComponentSectionView } from "../../factory-contracts.ts"
 import { ComponentFrame } from "./ComponentFrame.tsx"
-import {
-  evaluateWhen,
-  formatRenderValue,
-  isSafeGallerySrc,
-  renderTier1ToMarkdown,
-  resolvePointer,
-} from "./pointer.ts"
+import { evaluateWhen, resolvePointer } from "./pointer.ts"
+import { formatRenderValue, isSafeGallerySrc } from "./render-value.ts"
 import { Tier1Block } from "./Tier1Block.tsx"
+import { renderTier1ToMarkdown } from "./tier1-markdown.ts"
 import type { ComponentTheme } from "./tokens.ts"
 
 export { ComponentBridgeGuard } from "./bridge.ts"

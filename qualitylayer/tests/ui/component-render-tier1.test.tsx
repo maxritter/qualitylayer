@@ -236,6 +236,16 @@ describe("Tier1Block — all 14 native primitives & graceful fallback", () => {
     )
   })
 
+  test("a primitive that does not exist leaves its place empty and never breaks the page", () => {
+    const unknown = { as: "hologram", from: "/title", title: "Later" } as unknown as RenderNode
+    const tree: RenderNode[] = [unknown, { as: "text", from: "/title" }]
+    const view = rtl.render(<Tier1Block tree={tree} data={{ title: "Shown" }} />)
+    expect(
+      [...view.container.querySelectorAll(".cp-node")].map((node) => node.textContent),
+    ).toEqual(["Later", "Shown"])
+    expect(renderTier1ToMarkdown([unknown], { title: "Shown" }, "As written")).toBe("As written")
+  })
+
   test("renderTier1ToMarkdown produces readable static Markdown", () => {
     const md = renderTier1ToMarkdown(
       [

@@ -104,6 +104,33 @@ function isFromFrame(event: MessageEvent, iframeWindow: Window | null): boolean 
   )
 }
 
+type FrameOutcome = ReturnType<ComponentBridgeGuard["handleMessage"]>
+
+/** What the hook does for each thing a frame may say; a message with no outcome changes nothing. */
+type FrameAnswers = {
+  onReady: () => void
+  onHeight: (height: number) => void
+  onIntent: ComponentFrameProps["onIntent"]
+  onViolation: (reason: string) => void
+}
+
+function answerFrame(outcome: FrameOutcome, answers: FrameAnswers): void {
+  switch (outcome.kind) {
+    case "ready":
+      answers.onReady()
+      break
+    case "resize":
+      answers.onHeight(outcome.height)
+      break
+    case "intent":
+      answers.onIntent?.(outcome.intent)
+      break
+    case "fallback":
+      answers.onViolation(outcome.reason)
+      break
+  }
+}
+
 /** Host side of the ql:component-v1 bridge: one guarded conversation with one mounted frame. */
 function useFrameBridge({
   mount,
@@ -133,26 +160,19 @@ function useFrameBridge({
     const onMessage = (event: MessageEvent) => {
       const iframeWindow = iframeRef.current?.contentWindow ?? null
       if (!isFromFrame(event, iframeWindow)) return
-      const outcome = guard.handleMessage(event, iframeWindow)
-      switch (outcome.kind) {
-        case "ready": {
-          const init = guard.nextInitMessage({ id, version, kind }, state)
-          if (init.ok) {
-            setReady(true)
-            iframeWindow?.postMessage(init.message, OPAQUE_FRAME_TARGET)
-          } else setViolation(init.reason)
-          break
-        }
-        case "resize":
-          setHeight(outcome.height)
-          break
-        case "intent":
-          onIntentRef.current?.(outcome.intent)
-          break
-        case "fallback":
-          setViolation(outcome.reason)
-          break
+      const greet = () => {
+        const init = guard.nextInitMessage({ id, version, kind }, state)
+        if (init.ok) {
+          setReady(true)
+          iframeWindow?.postMessage(init.message, OPAQUE_FRAME_TARGET)
+        } else setViolation(init.reason)
       }
+      answerFrame(guard.handleMessage(event, iframeWindow), {
+        onReady: greet,
+        onHeight: setHeight,
+        onIntent: onIntentRef.current,
+        onViolation: setViolation,
+      })
     }
     window.addEventListener("message", onMessage)
     return () => window.removeEventListener("message", onMessage)

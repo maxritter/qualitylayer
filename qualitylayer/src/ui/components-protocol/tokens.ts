@@ -3,88 +3,49 @@
 
 export type ComponentTheme = "light" | "dark"
 
-export type ClosedComponentTokenName =
-  | "--ql-bg"
-  | "--ql-bg-sunken"
-  | "--ql-surface"
-  | "--ql-surface-2"
-  | "--ql-surface-3"
-  | "--ql-border"
-  | "--ql-border-strong"
-  | "--ql-line"
-  | "--ql-text"
-  | "--ql-text-muted"
-  | "--ql-text-dim"
-  | "--ql-text-on-accent"
-  | "--ql-accent"
-  | "--ql-accent-soft"
-  | "--ql-accent-line"
-  | "--ql-mint"
-  | "--ql-mint-soft"
-  | "--ql-success"
-  | "--ql-success-soft"
-  | "--ql-amber"
-  | "--ql-amber-soft"
-  | "--ql-danger"
-  | "--ql-danger-soft"
-  | "--ql-font-text"
+const FONT_TEXT = '"Geist", ui-sans-serif, system-ui, sans-serif'
 
-export const CLOSED_COMPONENT_TOKENS: Readonly<
-  Record<ComponentTheme, Readonly<Record<ClosedComponentTokenName, string>>>
-> = {
-  light: {
-    "--ql-bg": "#ffffff",
-    "--ql-bg-sunken": "#fafafa",
-    "--ql-surface": "#ffffff",
-    "--ql-surface-2": "#f2f2f2",
-    "--ql-surface-3": "#ebebeb",
-    "--ql-border": "#e6e6e6",
-    "--ql-border-strong": "#a8a8a8",
-    "--ql-line": "#ebebeb",
-    "--ql-text": "#171717",
-    "--ql-text-muted": "#4d4d4d",
-    "--ql-text-dim": "#6b6b6b",
-    "--ql-text-on-accent": "#ffffff",
-    "--ql-accent": "#2076c5",
-    "--ql-accent-soft": "rgb(32 118 197 / 8%)",
-    "--ql-accent-line": "rgb(32 118 197 / 35%)",
-    "--ql-mint": "#2076c5",
-    "--ql-mint-soft": "rgb(32 118 197 / 8%)",
-    "--ql-success": "#171717",
-    "--ql-success-soft": "#f2f2f2",
-    "--ql-amber": "#f7b23b",
-    "--ql-amber-soft": "rgb(247 178 59 / 12%)",
-    "--ql-danger": "hsl(358 66% 48%)",
-    "--ql-danger-soft": "hsl(358 66% 48% / 8%)",
-    "--ql-font-text": '"Geist", ui-sans-serif, system-ui, sans-serif',
-  },
-  dark: {
-    "--ql-bg": "#0a0a0a",
-    "--ql-bg-sunken": "#000000",
-    "--ql-surface": "#0a0a0a",
-    "--ql-surface-2": "#1a1a1a",
-    "--ql-surface-3": "#1f1f1f",
-    "--ql-border": "#2e2e2e",
-    "--ql-border-strong": "#737373",
-    "--ql-line": "#292929",
-    "--ql-text": "#ededed",
-    "--ql-text-muted": "#a1a1a1",
-    "--ql-text-dim": "#a1a1a1",
-    "--ql-text-on-accent": "#081522",
-    "--ql-accent": "#5da3e5",
-    "--ql-accent-soft": "rgb(93 163 229 / 10%)",
-    "--ql-accent-line": "rgb(93 163 229 / 35%)",
-    "--ql-mint": "#5da3e5",
-    "--ql-mint-soft": "rgb(93 163 229 / 10%)",
-    "--ql-success": "#ededed",
-    "--ql-success-soft": "#1a1a1a",
-    "--ql-amber": "#f7b23b",
-    "--ql-amber-soft": "rgb(247 178 59 / 12%)",
-    "--ql-danger": "hsl(358 100% 69%)",
-    "--ql-danger-soft": "hsl(358 100% 69% / 10%)",
-    "--ql-font-text": '"Geist", ui-sans-serif, system-ui, sans-serif',
-  },
-} as const
+/** Every token with its value in each theme. */
+const TOKEN_VALUES = {
+  "--ql-bg": { light: "#ffffff", dark: "#0a0a0a" },
+  "--ql-bg-sunken": { light: "#fafafa", dark: "#000000" },
+  "--ql-surface": { light: "#ffffff", dark: "#0a0a0a" },
+  "--ql-surface-2": { light: "#f2f2f2", dark: "#1a1a1a" },
+  "--ql-surface-3": { light: "#ebebeb", dark: "#1f1f1f" },
+  "--ql-border": { light: "#e6e6e6", dark: "#2e2e2e" },
+  "--ql-border-strong": { light: "#a8a8a8", dark: "#737373" },
+  "--ql-line": { light: "#ebebeb", dark: "#292929" },
+  "--ql-text": { light: "#171717", dark: "#ededed" },
+  "--ql-text-muted": { light: "#4d4d4d", dark: "#a1a1a1" },
+  "--ql-text-dim": { light: "#6b6b6b", dark: "#a1a1a1" },
+  "--ql-text-on-accent": { light: "#ffffff", dark: "#081522" },
+  "--ql-accent": { light: "#2076c5", dark: "#5da3e5" },
+  "--ql-accent-soft": { light: "rgb(32 118 197 / 8%)", dark: "rgb(93 163 229 / 10%)" },
+  "--ql-accent-line": { light: "rgb(32 118 197 / 35%)", dark: "rgb(93 163 229 / 35%)" },
+  "--ql-mint": { light: "#2076c5", dark: "#5da3e5" },
+  "--ql-mint-soft": { light: "rgb(32 118 197 / 8%)", dark: "rgb(93 163 229 / 10%)" },
+  "--ql-success": { light: "#171717", dark: "#ededed" },
+  "--ql-success-soft": { light: "#f2f2f2", dark: "#1a1a1a" },
+  "--ql-amber": { light: "#f7b23b", dark: "#f7b23b" },
+  "--ql-amber-soft": { light: "rgb(247 178 59 / 12%)", dark: "rgb(247 178 59 / 12%)" },
+  "--ql-danger": { light: "hsl(358 66% 48%)", dark: "hsl(358 100% 69%)" },
+  "--ql-danger-soft": { light: "hsl(358 66% 48% / 8%)", dark: "hsl(358 100% 69% / 10%)" },
+  "--ql-font-text": { light: FONT_TEXT, dark: FONT_TEXT },
+} as const satisfies Record<`--ql-${string}`, Record<ComponentTheme, string>>
+
+export type ClosedComponentTokenName = keyof typeof TOKEN_VALUES
+
+type ClosedTokens = Readonly<Record<ClosedComponentTokenName, string>>
+
+const tokensOf = (theme: ComponentTheme): ClosedTokens =>
+  Object.fromEntries(
+    Object.entries(TOKEN_VALUES).map(([name, value]) => [name, value[theme]]),
+  ) as ClosedTokens
+
+export const CLOSED_COMPONENT_TOKENS: Readonly<Record<ComponentTheme, ClosedTokens>> = {
+  light: tokensOf("light"),
+  dark: tokensOf("dark"),
+}
 
 const ALLOWED_TOKEN_NAMES = new Set<string>(Object.keys(CLOSED_COMPONENT_TOKENS.light))
 

@@ -8,7 +8,8 @@ import type {
   RenderNode,
   RenderTone,
 } from "../../../factory-contracts.ts"
-import { formatRenderValue, readItemField, resolvePointer } from "../pointer.ts"
+import { readItemField, resolvePointer } from "../pointer.ts"
+import { formatRenderValue } from "../render-value.ts"
 import { resolvePrimitiveIcon } from "./icons.tsx"
 
 export type PrimitiveRenderProps = {

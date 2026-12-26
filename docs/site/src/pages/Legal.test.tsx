@@ -78,6 +78,8 @@ describe("the legal pages", () => {
     const page = text(await html("/privacy"));
     expect(page).toContain("Pilot Shell 11 asks Polar directly");
     for (const recipient of ["Vercel Web Analytics", "Vercel Speed Insights", "Cloudflare", "GitHub", "osv.dev", "Google Workspace", "Polar Software, Inc.", "Resend, Inc.", "Upstash, Inc.", "Neon"]) expect(page).toContain(recipient);
+    expect(page).toContain("Setup downloads the scanner tools from GitHub Releases; a scan does not download them.");
+    expect(page).toContain("scans then send no package names. The local copy is downloaded from Google's servers and refreshed from there.");
     expect(page).toContain("The App sends no usage events.");
     // build-all.sh injects Web Analytics into the docs too.
     expect(page).toContain("Vercel Web Analytics counts page views on the website and in the docs");

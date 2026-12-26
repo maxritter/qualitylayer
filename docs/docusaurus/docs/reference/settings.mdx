@@ -115,7 +115,7 @@ Scans run on your computer and cost no model tokens.
 | **Always** | The same, plus a secrets scan of the files edited in each turn |
 | **Off** | No scans, unless you run `qualitylayer verify --security` |
 
-**Dependency advisories**: **osv.dev** sends the names and versions of a changed lockfile's packages to Google's open vulnerability database; your code stays here. **Local copy** downloads that database the first time a project needs it (about 250 MB for npm and PyPI) and keeps it up to date; nothing about your project leaves this computer. See [Code health](code-health.mdx#security-scans).
+**Dependency advisories**: **osv.dev** sends the names and versions of a changed lockfile's packages to Google's open vulnerability database; your code stays here. **Local copy** downloads that database the first time a project needs it (about 250 MB for npm and PyPI) and keeps it up to date from Google's servers; your package names stay on this computer. See [Code health](code-health.mdx#security-scans).
 
 ## Agents {#defaults}
 

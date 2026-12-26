@@ -72,9 +72,7 @@ test("General keeps only approved personal/machine rows and links workflow mecha
     .getByTestId("dependency-advisories-choice")
     .getByRole("radio", { name: /Local copy/i })
     .click()
-  await expect(page.getByTestId("dependency-advisories")).toContainText(
-    "Nothing leaves this computer.",
-  )
+  await expect(page.getByTestId("dependency-advisories")).toContainText("no package names are sent")
 })
 
 test("Models shows the 4 machine role defaults and removes the global Second opinion pairing matrix", async ({

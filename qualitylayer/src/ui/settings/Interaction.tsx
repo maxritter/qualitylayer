@@ -132,7 +132,8 @@ export function placePatch(
 
 const ADVISORIES_SAY: Record<Advisories, string> = {
   online: "Changed lockfile package names and versions are checked against osv.dev.",
-  local: "Local advisory database only. Nothing leaves this computer.",
+  local:
+    "Checked on this computer; no package names are sent. Scans update the copy from Google's servers.",
 }
 
 export type LocalAdvisoryStatus = "ready" | "missing"
@@ -228,8 +229,8 @@ function SecurityDataGroup({
         <p className="q-sg-foot">
           Secrets (Betterleaks), vulnerable packages (OSV-Scanner on lockfiles), GitHub workflows
           (zizmor), and code checks (OpenGrep) run at 0 model tokens. With osv.dev, only package
-          names and versions leave this computer. The local copy is about 250 MB and refreshes
-          daily.
+          names and versions leave this computer. The local copy is about 250 MB, and a scan updates
+          it.
         </p>
       </SettingsMore>
     </SettingsGroup>

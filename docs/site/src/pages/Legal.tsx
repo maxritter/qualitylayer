@@ -75,7 +75,7 @@ function Privacy() {
         The App looks for new versions on qualitylayer.dev and the CLI on GitHub; downloads come from GitHub Releases. These requests carry your IP address and ordinary request data, such as the time and the program making the request. GitHub, Inc. (USA) handles those it receives as its own controller under its privacy statement.
       </p>
       <p>
-        Security scans download their scanner tools from GitHub Releases the first time they run. To find known vulnerable dependencies, OSV-Scanner checks the names and versions of changed packages in a lockfile against Google's osv.dev by default. No source code is sent. Google LLC (USA) handles these lookups under its own terms. You can switch to a local copy of the advisory database in Settings › General › Security data › Dependency advisories; scans then send nothing. The local copy is downloaded once from Google's servers.
+        Setup downloads the scanner tools from GitHub Releases; a scan does not download them. To find known vulnerable dependencies, OSV-Scanner checks the names and versions of changed packages in a lockfile against Google's osv.dev by default. No source code is sent. Google LLC (USA) handles these lookups under its own terms. You can switch to a local copy of the advisory database in Settings › General › Security data › Dependency advisories; scans then send no package names. The local copy is downloaded from Google's servers and refreshed from there.
       </p>
 
       <h2>Licence check and trial</h2>

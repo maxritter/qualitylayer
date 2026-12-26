@@ -163,7 +163,7 @@ describe("About", () => {
     }
     expect(row("online")).toContain("To osv.dev: the package names and versions")
     expect(row("local")).not.toContain("osv.dev")
-    expect(row("local")).toContain("Nothing is sent.")
+    expect(row("local")).toContain("No package names are sent.")
   })
 
   test("with no button to offer the row has no control cell", () => {

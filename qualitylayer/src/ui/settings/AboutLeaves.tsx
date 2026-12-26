@@ -30,7 +30,7 @@ const ADVISORIES: Record<Advisories, Pick<Leaving, "hint" | "when">> = {
     when: "When a check reads a lockfile",
   },
   local: {
-    hint: "Nothing is sent. The advisory database is downloaded and read here.",
+    hint: "No package names are sent. The advisory database comes from Google's servers and is read here.",
     when: "Download only",
   },
 }

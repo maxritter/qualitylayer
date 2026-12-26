@@ -302,7 +302,7 @@ describe("General (one column, App Model Settings › General)", () => {
       },
     })
     expect(local.getByTestId("dependency-advisories").textContent).toContain(
-      "Local advisory database only. Nothing leaves this computer.",
+      "Checked on this computer; no package names are sent. Scans update the copy from Google's servers.",
     )
     expect(local.queryByTestId("advisories-local-missing")).toBeNull()
     rtl.cleanup()

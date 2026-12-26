@@ -276,12 +276,12 @@
                 <section className="st-g" id="settings-security-data" data-testid="security-data-group" data-screen-label="Security data">
                   <h2>Security data</h2>
                   <div className="st-r" data-testid="dependency-advisories">
-                    <div className="st-l"><b><RowI name="database" />Dependency advisories</b><span>{advisories === "online" ? "Changed lockfile package names and versions are checked against osv.dev." : "Local advisory database only. Nothing leaves this computer."}</span>
+                    <div className="st-l"><b><RowI name="database" />Dependency advisories</b><span>{advisories === "online" ? "Changed lockfile package names and versions are checked against osv.dev." : "Checked on this computer; no package names are sent. Scans update the copy from Google's servers."}</span>
                       {localMissing ? <div className="st-recovery" role="alert" data-testid="advisories-local-missing"><Icon name="triangle-alert" size={14} /><span>Local advisory database is missing. Scans stay offline until you download it or switch to osv.dev.</span><span className="st-recovery-acts"><Btn sm onClick={() => { set({ advisoriesMissing: false }); app.toast("Downloading the local copy · simulated"); }}>Download local copy</Btn><Btn sm quiet onClick={() => set({ advisories: "online" })}>Use osv.dev</Btn></span></div> : null}
                     </div>
                     <Seg label="Dependency advisories" value={advisories} options={[{ value: "online", label: "osv.dev", icon: "cloud" }, { value: "local", label: "Local copy", icon: "hard-drive" }]} onChange={(v) => set({ advisories: v })} />
                   </div>
-                  <details className="st-more"><summary><Icon name="chevron-right" size={14} />What each scan covers</summary><p className="st-foot">Secrets (Betterleaks), vulnerable packages (OSV-Scanner on lockfiles), GitHub workflows (zizmor), and code checks (OpenGrep) run at 0 model tokens. With osv.dev, only package names and versions leave this computer. The local copy is about 250 MB and refreshes daily.</p></details>
+                  <details className="st-more"><summary><Icon name="chevron-right" size={14} />What each scan covers</summary><p className="st-foot">Secrets (Betterleaks), vulnerable packages (OSV-Scanner on lockfiles), GitHub workflows (zizmor), and code checks (OpenGrep) run at 0 model tokens. With osv.dev, only package names and versions leave this computer. The local copy is about 250 MB, and a scan updates it.</p></details>
                 </section>
               </div>
             );
@@ -459,7 +459,7 @@
                 <div className="st-r"><div className="st-l"><b><RowIcon m="support" />Something wrong or a wish?</b><span>Opens a prefilled GitHub issue in your browser; opening it sends GitHub your App, OS and agent versions, the page and the error count. Every issue is read; there is no promise when or whether it ships.</span></div><Btn onClick={() => app.toast("Opens a prefilled GitHub issue in the browser")}>Open issue</Btn></div>
               </section>
               {/* What leaves this computer (AboutLeaves.tsx): every connection, one line a row, with when. Dependency
-                  advisories follows Settings › General: with the local copy it reads "Nothing is sent." and "Download only". */}
+                  advisories follows Settings › General: with the local copy it reads "No package names are sent." and "Download only". */}
               <section className="st-g" data-testid="privacy-disclosure" data-screen-label="What leaves this computer"><h2>What leaves this computer<span className="st-rec"><a className="lnk" href="https://qualitylayer.dev/docs/reference/files#privacy" target="_blank" rel="noopener noreferrer" onClick={(event) => event.preventDefault()}>Privacy</a></span></h2>
                 <div className="st-r"><div className="st-l"><b><RowIcon m="data.agents" />Your agents</b><span>To each agent's own provider: your requests and what the agent reads. Its models and plan limits come from there.</span></div><span className="st-v">While you use them</span></div>
                 <div className="st-r"><div className="st-l"><b><RowIcon m="data.git" />Git and tickets</b><span>To GitHub, GitLab, Bitbucket or Jira, with your own sign-in: commits, pull requests and comments.</span></div><span className="st-v">When a task uses them</span></div>

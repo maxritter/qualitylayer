@@ -1,7 +1,8 @@
 /**
  * The pages a seller in Germany links from every page: the imprint (§ 5 DDG), the privacy policy
  * (Art. 13 GDPR) and the terms. Max approved the imprint on 19 October 2026 and the terms and privacy
- * policy of the paid version 16 on 22 December 2026, and the point about shared links on 26 December 2026.
+ * policy of the paid version 16 on 22 December 2026, and the points about shared links and security scans
+ * on 26 December 2026.
  */
 export const LEGAL_PATHS = ["/imprint", "/privacy", "/terms"] as const;
 

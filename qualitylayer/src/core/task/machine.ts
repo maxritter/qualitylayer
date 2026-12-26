@@ -11,11 +11,10 @@ import {
   type ReducerResult,
 } from "../factory-runtime/reducer.ts"
 import { recordCards } from "../gate/baseline.ts"
-import type { GateFile } from "../gate/gate-types.ts"
 import { reopenWorkingRecords } from "../git/working-records.ts"
 import { originalIntact } from "./adoption.ts"
 import { clearTaskBindings } from "./binding.ts"
-import { gateKeyOf, gateTakingChanges, projection, transitionInput } from "./factory-transition.ts"
+import { projection, transitionInput } from "./factory-transition.ts"
 import { stageAfter } from "./stage-after.ts"
 import type { Stage, TaskEvent } from "./stages.ts"
 import {
@@ -23,6 +22,7 @@ import {
   classifyTaskLayout,
   EARLIER_LAYOUT_REASON,
   isTerminal,
+  readEvents,
   saveStage,
   type Task,
   type TaskType,
@@ -155,7 +155,11 @@ export async function advance(
     return applied.ok ? ok(updated) : applied
   }
   const run = task.layout === "factory-v1" ? await readTaskFactoryRun(ctx, task.runtimeDir) : null
-  if (await retriesClosing(ctx, task, run, event, options)) return commit("shipped")
+  if (await retriesClosing(ctx, task, run, event, options)) {
+    const closed = await commit("shipped")
+    if (closed.ok) await recordRetriedClosing(ctx, task, closed.data, event)
+    return closed
+  }
   const result =
     task.layout === "factory-v1"
       ? await projectFactoryTransition(ctx, task, {
@@ -168,6 +172,19 @@ export async function advance(
   return result
 }
 
+const isStageMove = ({ from, to }: Record<string, unknown>) =>
+  typeof from === "string" && typeof to === "string"
+
+/**
+ * A closing cut off before its transition was recorded records it now. One whose record only failed
+ * to publish was recorded then; the sessions that took the task up since are released all the same.
+ */
+async function recordRetriedClosing(ctx: Ctx, task: Task, updated: Task, event: string) {
+  const lastMove = (await readEvents(ctx, task)).findLast(isStageMove)
+  if (lastMove?.to === updated.stage) await clearTaskBindings(ctx, updated)
+  else await recordTransition(ctx, task, updated, event)
+}
+
 async function recordTransition(ctx: Ctx, task: Task, updated: Task, event: string) {
   const to = updated.stage
   if (isTerminal(to)) await clearTaskBindings(ctx, updated)
@@ -175,42 +192,6 @@ async function recordTransition(ctx: Ctx, task: Task, updated: Task, event: stri
   if (to === "verify") await recordCards(ctx, updated)
   if (event === "follow_up") await reopenWorkingRecords(ctx, updated).catch(() => {})
   await appendEvent(ctx, task, { event, from: task.stage, to })
-}
-
-/** How often a request reads the run again when a result was saved on it meanwhile. */
-const REQUEST_TRIES = 5
-
-/**
- * The person asked for changes at the Plan's or the final gate: the run takes the way back its pinned
- * factory names. Standard's final review stays in Verify; Bugfix's goes back to its fix, and the stages
- * between run again. Without a run at that gate, or without such a way, the task stays where it is.
- * Repeating it moves nothing.
- */
-export async function returnForChanges(
-  ctx: Ctx,
-  task: Task,
-  { id, opened, target, by, requestChanges }: GateFile,
-): Promise<void> {
-  if (task.layout !== "factory-v1") return
-  const surface = target === "final" ? "verify" : "plan"
-  const remark = requestChanges?.text
-  for (let tries = 1; ; tries++) {
-    const at = gateTakingChanges(task, await readTaskFactoryRun(ctx, task.runtimeDir), surface)
-    if (at === null) return
-    const moved = await advance(ctx, task, {
-      expectedRevision: at.run.revision,
-      inputId: `changes:${id ?? opened}`,
-      event: {
-        type: "gate.decided",
-        decision: "changes-requested",
-        decidedBy: by === "cockpit" ? "app" : "cli",
-        ...(remark ? { remark } : {}),
-        gateKey: gateKeyOf(at.run, at.attempt, at.gate),
-      },
-    })
-    if (moved.ok) return
-    if (moved.code !== "conflict" || tries >= REQUEST_TRIES) throw new Error(moved.message)
-  }
 }
 
 // The reducer owns attempts. Persist the task projection only after it accepts the input,

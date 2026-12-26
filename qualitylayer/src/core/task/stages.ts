@@ -133,7 +133,7 @@ type Table = Record<Stage, Partial<Record<TaskEvent, Stage>>>
  * Plan → Implement → Verify. The Plan's approval starts the build; the build's end starts Verify; the
  * final approval ships. Nothing Verify finds sends a task back: what it does is its mode
  * (`verifyModeOf`). Only the person's request for changes does, where the task's factory names an
- * earlier stage for it (machine.ts, `returnForChanges`).
+ * earlier stage for it (return-for-changes.ts).
  */
 export const transitions: Table = {
   chat: { workflow_started: "plan", plan_adopted: "plan", user_abandoned: "abandoned" },

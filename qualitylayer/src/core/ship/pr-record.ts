@@ -50,6 +50,8 @@ export type PrRemarkRow = {
   outside?: true
   text?: string
   url?: string
+  /** With `outside`: its own mark (`heldMark`), which a hand-over covers. */
+  heldComments?: string[]
   handed?: number
 }
 
@@ -79,7 +81,7 @@ export type PrThreadRow = {
    * this is absent, until another such comment comes.
    */
   outside?: true
-  /** With `outside`: the ids of the comments by people without write access, which a hand-over covers. */
+  /** With `outside`: the marks (`heldMark`) of the comments by people without write access, which a hand-over covers. */
   heldComments?: string[]
   /** With `outside`: who wrote the last of them, as the card names them. */
   heldBy?: string
@@ -87,7 +89,7 @@ export type PrThreadRow = {
   handed?: number
 }
 
-/** A hand-over: when, and which outside comments the thread held then. */
+/** A hand-over: when, and the marks of the outside comments held then. */
 export type PrHanded = { at: number; comments: string[] }
 
 /** Whether each commenter of the pull request can write to the repository, asked once per person. */
@@ -228,23 +230,33 @@ function checkRows(value: unknown): PrCheck[] {
 }
 
 /**
- * A held row the person handed over is ordinary when the hand-over covers every outside comment it
- * holds; a later outside comment holds it again.
+ * When a held row was handed over: the hand-over covers every outside comment it holds. A later or an
+ * edited one is not covered, nor is a row of an older version that names none.
  */
-function withHandOver(row: PrThreadRow, handed: Map<string, PrHanded>): PrThreadRow {
+function handedAt(
+  row: PrThreadRow | PrRemarkRow,
+  handed: Map<string, PrHanded>,
+): number | undefined {
   const over = handed.get(row.id)
-  if (row.outside !== true || over === undefined) return row
-  if (!(row.heldComments ?? []).every((id) => over.comments.includes(id))) return row
-  const { outside: _held, heldComments: _ids, heldBy: _by, ...ordinary } = row
-  return { ...ordinary, handed: over.at }
+  const held = row.heldComments ?? []
+  if (row.outside !== true || over === undefined || held.length === 0) return undefined
+  return held.every((mark) => over.comments.includes(mark)) ? over.at : undefined
 }
 
-/** A held remark the person handed over is an ordinary one from then on. */
+/** A held thread the person handed over is an ordinary one, until another outside comment comes. */
+function withHandOver(row: PrThreadRow, handed: Map<string, PrHanded>): PrThreadRow {
+  const at = handedAt(row, handed)
+  if (at === undefined) return row
+  const { outside: _held, heldComments: _ids, heldBy: _by, ...ordinary } = row
+  return { ...ordinary, handed: at }
+}
+
+/** A held remark the person handed over is an ordinary one, until it is edited. */
 function remarkWithHandOver(row: PrRemarkRow, handed: Map<string, PrHanded>): PrRemarkRow {
-  const over = handed.get(row.id)
-  if (row.outside !== true || over === undefined) return row
-  const { outside: _held, text: _text, url: _url, ...ordinary } = row
-  return { ...ordinary, handed: over.at }
+  const at = handedAt(row, handed)
+  if (at === undefined) return row
+  const { outside: _held, text: _text, url: _url, heldComments: _marks, ...ordinary } = row
+  return { ...ordinary, handed: at }
 }
 
 const textField = (value: unknown): { text?: PrText } =>
@@ -260,8 +272,8 @@ export const handedPath = (task: Pick<Task, "runtimeDir">) =>
   join(task.runtimeDir, "pull-request-handed.json")
 
 /**
- * The held threads and remarks the person handed to the agent, by GitHub's id, with when and the outside comments
- * the hand-over covers: only the person writes this file (`pr-hand.ts`), so a read of the pull request
+ * The held threads and remarks the person handed to the agent, by GitHub's id, with when and the marks of the
+ * comments the hand-over covers: only the person writes this file (`pr-hand.ts`), so a read of the pull request
  * never loses a hand-over it did not see.
  */
 export async function readHanded(
@@ -302,7 +314,7 @@ export async function readPullRequestRecord(
       ? parsed.number
       : Number(PULL_NUMBER.exec(parsed.url)?.[1] ?? Number.NaN)
   const handed = await readHanded(ctx, task, parsed.url)
-  // A thread the person handed over is an ordinary thread, until another outside comment comes.
+  // A thread the person handed over is an ordinary thread, until another outside comment comes or one is edited.
   const threads = threadRows(parsed.threads).map((row) => withHandOver(row, handed))
   const remarks = remarkRows(parsed.remarks).map((row) => remarkWithHandOver(row, handed))
   return {

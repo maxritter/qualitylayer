@@ -1,7 +1,7 @@
 // The person hands a held review thread to the agent (`pr-access.ts` holds a thread with a comment by
 // someone who cannot write to the repository, and a comment outside the threads by one). From then on
 // it is an ordinary one: a thread waits in Your turn, both wake the agent and reach it. The hand-over covers the outside comments the thread
-// holds now; a later one holds it again. Only the person decides this, in the App or with `pr hand`.
+// holds now, as they read now; a later or an edited one holds it again. Only the person decides this, in the App or with `pr hand`.
 
 import { join } from "node:path"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
@@ -26,7 +26,7 @@ export async function handThread(
     return bad(`The pull request has no unresolved thread or comment "${thread}" held for you.`)
   const by = row?.heldBy ?? held.by
   if (held.outside !== true) return ok({ thread, by })
-  const comments = row === undefined ? [thread] : (row.heldComments ?? [])
+  const comments = held.heldComments ?? []
   await ctx.fs.mkdir(task.runtimeDir)
   await ctx.fs.withLock(join(task.runtimeDir, "pull-request-handed.lock"), async () => {
     const handed = await readHanded(ctx, task, record.url)

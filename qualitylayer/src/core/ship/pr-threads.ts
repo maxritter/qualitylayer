@@ -5,7 +5,7 @@
 
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import type { Task } from "../task/store.ts"
-import { accessFor, isOutside, outsideComments, readable } from "./pr-access.ts"
+import { accessFor, heldMark, isOutside, outsideComments, readable } from "./pr-access.ts"
 import { recordSeen } from "./pr-life.ts"
 import {
   type PrAccess,
@@ -219,7 +219,7 @@ function heldOf(thread: PrThread, access: PrAccess): Partial<PrThreadRow> {
   const last = outside.at(-1)
   return last === undefined
     ? {}
-    : { outside: true, heldComments: outside.map((c) => c.id), heldBy: last.by }
+    : { outside: true, heldComments: outside.map(heldMark), heldBy: last.by }
 }
 
 /** Every comment of a thread: the page it came with, then the pages after it. */
@@ -388,7 +388,12 @@ export const remarkRowOf = (remark: PrRemark, access: PrAccess = {}): PrRemarkRo
   at: remark.at,
   ...(remark.bot ? { bot: true as const } : {}),
   ...(isOutside(remark, access)
-    ? { outside: true as const, text: remark.text.slice(0, HELD_WORDS), url: remark.url }
+    ? {
+        outside: true as const,
+        text: remark.text.slice(0, HELD_WORDS),
+        url: remark.url,
+        heldComments: [heldMark(remark)],
+      }
     : {}),
 })
 

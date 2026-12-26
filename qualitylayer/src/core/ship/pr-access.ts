@@ -5,9 +5,11 @@
 // access is read the way the GitHub approval reads it, with the person's own `gh`, once per commenter
 // and pull request: definite answers stay in the pull request's record.
 //
-// A hand-over covers the outside comments the thread held when the person handed it over (their ids
-// are kept); a later comment by someone without write access holds the thread again.
+// A hand-over covers the outside comments the thread held when the person handed it over, as they read
+// then (`heldMark`); a later comment by someone without write access, or an edit of one handed over,
+// holds the thread again.
 
+import { createHash } from "node:crypto"
 import type { Ctx } from "../../ctx.ts"
 import { writePermission } from "../review/review-only-source.ts"
 import type { Task } from "../task/store.ts"
@@ -35,13 +37,17 @@ export function outsideComments(thread: PrThread, access: PrAccess): PrComment[]
   return thread.comments.filter((c) => isOutside(c, access))
 }
 
-/** The thread is held: it has an outside comment the person has not handed over (`handed`: comment ids). */
+/** What a hand-over covers: a comment's id with a digest of its words, so an edited one is not covered. */
+export const heldMark = ({ id, text }: Pick<PrComment, "id" | "text">): string =>
+  `${id}:${createHash("sha256").update(text).digest("hex")}`
+
+/** The thread is held: it has an outside comment the person has not handed over (`handed`: their marks). */
 export function isHeld(
   thread: PrThread,
   access: PrAccess,
   handed: ReadonlySet<string> = new Set(),
 ): boolean {
-  return outsideComments(thread, access).some((c) => !handed.has(c.id))
+  return outsideComments(thread, access).some((c) => !handed.has(heldMark(c)))
 }
 
 /** What the agent may read of a conversation: all of it but what is held for the person. */
@@ -52,7 +58,10 @@ export function readable(
 ): PrConversation {
   return {
     threads: threads.filter((t) => !isHeld(t, access, new Set(handed.get(t.id)?.comments ?? []))),
-    remarks: remarks.filter((r: PrRemark) => handed.has(r.id) || !isOutside(r, access)),
+    remarks: remarks.filter(
+      (r: PrRemark) =>
+        !isOutside(r, access) || handed.get(r.id)?.comments.includes(heldMark(r)) === true,
+    ),
   }
 }
 

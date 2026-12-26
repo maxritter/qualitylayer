@@ -32,9 +32,10 @@ A held thread waits in no Your turn, wakes nobody, and no agent-facing reply
 its id. The pull request card shows it under Reviews with why it is held, Open
 the line and Hand to agent. The person's hand-over (the App, or `pr hand
 <thread-id>`) is kept in `pull-request-handed.json` with the outside comments
-the thread held then; from then on the thread is an ordinary one, and the
-hand-over is when it became new for the wake. A later comment by someone without
-write access holds it again. A comment outside the threads is held the same way:
+the thread held then, each with a digest of its words; from then on the thread
+is an ordinary one, and the hand-over is when it became new for the wake. A
+later comment by someone without write access, or an edit of one handed over,
+holds it again. A comment outside the threads is held the same way:
 its row under Reviews has Open the comment and Hand to agent, and once handed
 over it goes to the agent and leaves the card. `pr watch` marks as told only the threads the same
 read gave the agent.

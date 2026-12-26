@@ -40,7 +40,12 @@ export function remarkRows(value: unknown): PrRemarkRow[] {
     at: typeof r.at === "number" ? r.at : 0,
     ...(r.bot === true ? { bot: true as const } : {}),
     ...(r.outside === true
-      ? { outside: true as const, text: String(r.text ?? ""), url: String(r.url ?? "") }
+      ? {
+          outside: true as const,
+          text: String(r.text ?? ""),
+          url: String(r.url ?? ""),
+          heldComments: heldMarks(r.heldComments),
+        }
       : {}),
   }))
 }
@@ -76,15 +81,16 @@ export function threadRows(value: unknown): PrThreadRow[] {
   }))
 }
 
+/** The marks of the comments that hold a row (`heldMark`). */
+const heldMarks = (value: unknown): string[] =>
+  rowsOf(value, (mark): mark is string => typeof mark === "string")
+
 /** A held row's fields as the record keeps them: an outside row lists the comments that hold it. */
 function heldFields(t: Record<string, unknown>): Partial<PrThreadRow> {
   if (t.outside !== true) return {}
-  const ids = Array.isArray(t.heldComments)
-    ? t.heldComments.filter((id): id is string => typeof id === "string")
-    : []
   return {
     outside: true,
-    heldComments: ids,
+    heldComments: heldMarks(t.heldComments),
     ...(typeof t.heldBy === "string" ? { heldBy: t.heldBy } : {}),
   }
 }

@@ -119,6 +119,9 @@
   width: 100%;
   min-width: 0;
   min-height: 34px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  outline-offset: -2px;
 }
 .q-project-options {
   max-height: min(280px, calc(var(--available-height, 380px) - 60px));

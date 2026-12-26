@@ -91,6 +91,24 @@ test("review workspace: the file list ends with what it folds, and Show draws it
   await expect(tree.locator('.rw-file-go[title*="/generated/"]')).toHaveCount(0)
 })
 
+test("review workspace: the last file of a step can be reached in the change flow", async ({
+  page,
+}) => {
+  const workspace = await openWorkspace(page)
+  await workspace.getByRole("button", { name: "Change flow" }).click()
+  const pane = workspace.getByTestId("review-diagrams-pane")
+  await expect(pane.getByTestId("slice-flow-detail")).toBeVisible()
+  await pane.hover()
+  await page.mouse.wheel(0, 4000)
+  const left = () =>
+    pane.evaluate((el) => {
+      const foot = document.querySelector(".rw-foot")?.getBoundingClientRect().top ?? 0
+      const detail = el.querySelector('[data-testid="slice-flow-detail"]')
+      return Math.round((detail?.getBoundingClientRect().bottom ?? 9999) - foot)
+    })
+  await expect.poll(left).toBeLessThanOrEqual(0)
+})
+
 test("code review applies the saved syntax palette to highlighted tokens", async ({ page }) => {
   await page.addInitScript(() => {
     if (window !== window.top) return

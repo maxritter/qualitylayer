@@ -13,6 +13,10 @@ for (const fixture of ["zero", "one", "checkouts"] as const) {
     await expect(card.getByRole("button", { name: "Choose folder…" })).toBeEnabled()
     if (fixture === "checkouts") {
       await select.click()
+      // The search field's focus line follows its rounded corners.
+      const search = page.getByRole("textbox", { name: "Search projects or folders" })
+      await expect(search).toBeFocused()
+      await expect(search).toHaveCSS("border-radius", "6px")
       await page
         .getByRole("option", { name: "acme/payments · /demo/acme/payments-worktree", exact: true })
         .click()

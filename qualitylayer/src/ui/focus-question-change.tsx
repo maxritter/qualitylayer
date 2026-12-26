@@ -1,5 +1,6 @@
 import { useState } from "react"
 import type { AnsweredQuestion } from "../core/task/question.ts"
+import { recommendedIndices } from "../interaction/question-recommendations.ts"
 import type { ChangedAnswer, QuestionActions } from "./focus-question-model.ts"
 import { InlineMarkdown } from "./reader/DocReader.tsx"
 import { ChoiceList } from "./turn/ChoiceList.tsx"
@@ -79,7 +80,12 @@ export function ChangeCard({
         </h2>
         <ChoiceList
           choices={labels.map((label) => ({ label }))}
-          recommended={[]}
+          recommended={
+            last.recommended === undefined
+              ? []
+              : recommendedIndices({ ...last, recommended: last.recommended })
+          }
+          inOrder={false}
           grade={1}
           theme="light"
           idPrefix={`change-${last.number}`}

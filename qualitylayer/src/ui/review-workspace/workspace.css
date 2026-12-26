@@ -716,7 +716,14 @@
   color: var(--ql-text-muted);
 }
 .rw-diagrams-pane {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
   padding: 16px;
+}
+/* The wheel scrolls the pane over the graph too; a pinch zooms it. */
+.rw-diagrams-pane .q-panzoom {
+  overscroll-behavior: auto;
 }
 
 @media (max-width: 760px) {

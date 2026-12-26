@@ -95,4 +95,17 @@ describe("Change on a one-answer question", () => {
     await rtl.waitFor(() => expect(sent.length).toBe(1))
     expect(sent).toEqual([{ number: 4, choice: 2, replaces: 1 }])
   })
+
+  test("numbers and marks the choices as the question asked them, the recommended one first", async () => {
+    const { view, sent } = mount(given({ choice: "First start", recommended: 1 }))
+    const rows = view.getAllByTestId("focus-change-choice")
+    expect(rows.map((row) => row.textContent)).toEqual([
+      "1RecommendedDocs guide",
+      "2First start",
+      "3README line",
+      "4Closing message",
+    ])
+    rtl.fireEvent.click(rows[0] as HTMLElement)
+    await rtl.waitFor(() => expect(sent).toEqual([{ number: 4, choice: 1, replaces: 1 }]))
+  })
 })

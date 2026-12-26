@@ -3,9 +3,10 @@
 // invents progress: a row works only while a helper, a running check or the session's report says so.
 
 import { setupHint } from "../../../core/code-quality/scanners/not-run.ts"
+import { BLOCK_NAMES } from "../../../core/factory/block-names.ts"
 import type { VerifyLaneId } from "../../../core/flow.ts"
 import { type LaneRow, type LaneState, withoutStateWord } from "../../../core/pages/lanes.ts"
-import type { ProofRow } from "../../../core/stop/types.ts"
+import type { ProofRow, StopFacts } from "../../../core/stop/types.ts"
 import { fixRoundsOf } from "../../../core/task/stages.ts"
 import type { FactoryReviewDef } from "../../../factory-contracts.ts"
 import type { TaskDetail } from "../../api.ts"
@@ -154,10 +155,27 @@ function fixItem({ phase, round, lanes, activity }: VerifyRun): StageItem[] {
 /** Verify's own reviewer reads the code, and its second opinion is the one Settings start. */
 const OWN_REVIEWS = new Set<FactoryReviewDef["kind"]>(["code", "independent", "second-opinion"])
 
+type NotRun = StopFacts["notRun"]
+
+/** Verify's work that can be due without a lane that says it did not run. */
+const WITHOUT_LANE = new Set<string | undefined>([BLOCK_NAMES.qlty, TITLE.second])
+
+/** What the line above the page counts as not run and no row names yet. */
+const missedItems = (notRun: NotRun, items: readonly StageItem[]): StageItem[] =>
+  notRun
+    .filter(({ name }) => WITHOUT_LANE.has(name) && !items.some(({ title }) => title === name))
+    .map(({ name, why = "" }) => ({
+      key: `not-run-${name}`,
+      title: name,
+      state: "not-run",
+      gist: `${why}${setupHint(why)}`,
+    }))
+
 export function verifyItems(
   task: TaskDetail,
   place: FactoryPlace | null,
   proof: readonly ProofRow[],
+  notRun: NotRun = [],
 ): StageItem[] {
   const run = verifyRun(task)
   const suite = place?.stage.suite ? checkItems(task, place) : []
@@ -172,10 +190,10 @@ export function verifyItems(
     const kind = place?.run.pinnedSpec.reviews[id]?.kind
     return kind !== undefined && !OWN_REVIEWS.has(kind) && !(kind === "security" && security)
   })
-  return [
+  const items = [
     ...suite,
     ...lanes.map((lane) => laneItem(lane, task, proof, run.activity)),
     ...(place ? reviewItems(place, added) : []),
-    ...fixItem(run),
   ]
+  return [...items, ...missedItems(notRun, items), ...fixItem(run)]
 }

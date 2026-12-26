@@ -165,6 +165,40 @@ test("no step chip is cut or overlaps another, and approval actions fit beside o
   await expect(page.getByTestId("plan-review-actions")).toContainText("Approve Plan")
 })
 
+test("a short project name stands beside the title with no room left between them", async ({
+  page,
+}) => {
+  await openAt(page, 1440, "verify-checking")
+  const gap = await page.getByTestId("project-origin").evaluate((origin) => {
+    const name = origin.querySelector(".pj-origin-name")
+    if (name) name.textContent = "repo"
+    const column = origin.closest('[data-origin="true"]')
+    const title = column?.querySelector(".q-title")?.getBoundingClientRect().left ?? 9999
+    return Math.round(title - origin.getBoundingClientRect().right)
+  })
+  expect(gap).toBeLessThanOrEqual(28)
+})
+
+test("a long project name gives way before the step in view is cut", async ({ page }) => {
+  for (const moment of ["verify-checking", "verify-rechecking"]) {
+    await openAt(page, 1600, moment)
+    await page.getByTestId("project-origin").evaluate((origin) => {
+      const name = origin.querySelector(".pj-origin-name")
+      if (name) name.textContent = "billing-service-with-a-rather-long-repository-name"
+    })
+    for (let width = 1600; width >= 1024; width -= 26) {
+      await page.setViewportSize({ width, height: 900 })
+      const past = () =>
+        stepTrack(page).evaluate((track) => {
+          const step = track.querySelector('[aria-current="step"]')?.getBoundingClientRect()
+          const column = track.closest('[data-origin="true"]')?.getBoundingClientRect()
+          return Math.round((step?.right ?? 9999) - (column?.right ?? 0))
+        })
+      await expect.poll(past, { message: `${moment} at ${width}` }).toBeLessThanOrEqual(0)
+    }
+  }
+})
+
 test("an artifact's right sidebar button has the step page's box", async ({ page }) => {
   await openAt(page, 1440)
   const onStep = await page.getByTestId("sidebar-button").boundingBox()

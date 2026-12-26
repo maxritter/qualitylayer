@@ -27,6 +27,10 @@
   font: inherit;
   line-height: 1.5;
 }
+/* The box around it draws the ring; the card's own rule for its fields would draw a second one inside. */
+.question-composer textarea:focus-visible {
+  outline: 0;
+}
 .question-composer-actions {
   display: flex;
   flex-wrap: wrap;

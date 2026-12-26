@@ -1,5 +1,5 @@
 // A task while it opens (App Model: task-loading): the App's frame stays. The header is the loaded
-// task's own (the band with the project and name, the boxed three-step strip) and the sidebar's four
+// task's own (the band with the project and name, the three steps after it) and the sidebar's three
 // tabs are fixed, so they show at once and nothing moves when the task arrives; only the page waits, as
 // an outline under one status line, and a failed open gets one card.
 import { FLOW_STEPS, type FlowStepId } from "../core/flow.ts"
@@ -23,7 +23,7 @@ const TABS: StageTab[] = FLOW_STEPS.map((step) => ({
   added: 0,
 }))
 
-const SIDEBAR_TABS = ["Conversation", "Terminal", "Files", "Feedback"]
+const SIDEBAR_TABS = ["Conversation", "Terminal", "Files"]
 
 export function TaskLoading({
   title,
@@ -83,11 +83,11 @@ export function TaskLoading({
             <h1 className="q-title" title={title}>
               <span className="truncate">{title || "Your task"}</span>
             </h1>
+            <div data-steps-host="true" aria-hidden="true" inert>
+              <StepTrack tabs={TABS} step={step} onOpen={() => {}} approves look="header" />
+            </div>
           </div>
           <div className="q-tools" />
-        </div>
-        <div className="ir-workflow-row" aria-hidden="true" inert>
-          <StepTrack tabs={TABS} step={step} onOpen={() => {}} approves />
         </div>
       </div>
       <div className="q-tl-page">

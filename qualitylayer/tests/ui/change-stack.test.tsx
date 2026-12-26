@@ -50,7 +50,7 @@ const SAMPLE_WALK: Walkthrough = {
     {
       n: 1,
       title: "Persist approved build route",
-      summary: "Stores chosen build target on the gate record.",
+      summary: "Stores chosen build target on the `gate` record.",
       points: [1],
       tasks: [{ id: "T1", title: "Store build route", done: true }],
       decisions: ["Kept the route inside the gate JSON."],
@@ -156,6 +156,11 @@ describe("The change step by step in the code", () => {
     rtl.fireEvent.click(view.getByRole("button", { name: "Open in Code" }))
     expect(view.queryByTestId("review-diagrams-pane")).toBeNull()
     expect(view.getByTestId("review-slice-scope").textContent).toContain("Only step 1")
+
+    // The step's own sentence reads as text, as it does in the change flow.
+    const said = view.getByText(/Stores chosen build target/)
+    expect(said.textContent).toBe("Stores chosen build target on the gate record.")
+    expect(said.querySelector("code")?.textContent).toBe("gate")
 
     // Round delta control is present because SAMPLE_WALK has 2 rounds
     const sinceBtn = view.getByRole("button", { name: /Since R1/ })

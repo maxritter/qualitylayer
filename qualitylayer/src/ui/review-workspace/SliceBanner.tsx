@@ -61,7 +61,11 @@ export function SliceBanner({
           </button>
         ) : null}
       </div>
-      {slice.summary !== "" ? <p className="rw-slice-sum">{slice.summary}</p> : null}
+      {slice.summary !== "" ? (
+        <p className="rw-slice-sum">
+          <InlineMarkdown text={slice.summary} />
+        </p>
+      ) : null}
       {slice.decisions.length > 0 ? (
         <Disclosure
           className="rw-slice-dec"
@@ -69,7 +73,9 @@ export function SliceBanner({
         >
           <ul>
             {slice.decisions.map((decision) => (
-              <li key={decision}>{decision}</li>
+              <li key={decision}>
+                <InlineMarkdown text={decision} />
+              </li>
             ))}
           </ul>
         </Disclosure>

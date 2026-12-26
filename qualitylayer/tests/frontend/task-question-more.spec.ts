@@ -199,3 +199,13 @@ test("a multi-select question: toggles, Pick one or more, one Send for all that 
     /answered: .* \+ .*/,
   )
 })
+
+test("the own answer's field has one ring: its box's", async ({ page }) => {
+  await open(page)
+  const field = card(page).locator(".question-composer textarea")
+  await field.focus()
+  await page.keyboard.type("a")
+  const ring = (el: Element) => getComputedStyle(el).outlineStyle
+  expect(await field.evaluate(ring)).toBe("none")
+  expect(await card(page).locator(".question-composer").evaluate(ring)).toBe("solid")
+})

@@ -32,12 +32,10 @@ test("a task that is opening keeps its name and steps, says which step it opens,
   expect(
     strip.getByRole("button", { hidden: true, name: /^Plan/ }).getAttribute("aria-current"),
   ).toBe("step")
-  expect(
-    view
-      .getByTestId("task-loading-header")
-      .querySelector(".ir-workflow-row")
-      ?.hasAttribute("inert"),
-  ).toBe(true)
+  // They stand after the title in the one header row, where the loaded task has them.
+  const head = view.getByTestId("task-loading-header")
+  expect(head.querySelector("[data-steps-host]")?.hasAttribute("inert")).toBe(true)
+  expect(head.querySelector(".q-title + [data-steps-host] [data-look='header']")).toBeTruthy()
   for (const name of ["Conversation", "Terminal", "Files", "Feedback"])
     expect(view.queryByText(name)).toBeNull()
   expect(view.getByRole("status").textContent).toBe("Opening the Plan")
@@ -68,8 +66,9 @@ test("the header carries the project and name where the loaded header does, and 
   expect(head.getByText("acme/platform")).toBeTruthy()
   rtl.fireEvent.click(head.getByRole("button", { name: "Show the task list" }))
   expect(onOpen).toHaveBeenCalledTimes(1)
-  for (const name of ["Conversation", "Terminal", "Files", "Feedback"])
+  for (const name of ["Conversation", "Terminal", "Files"])
     expect(view.getByText(name)).toBeTruthy()
+  expect(view.queryByText("Feedback")).toBeNull()
 })
 
 test("with no step in the address the status names the task, never an internal word", () => {

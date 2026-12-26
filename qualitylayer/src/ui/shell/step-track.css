@@ -174,6 +174,15 @@
   flex: 0 1 auto;
   min-width: 96px;
 }
+/* A long project name gives way before the steps do, down to its tile. The bar it stands in keeps a
+   project whole everywhere else. */
+.ir-topbar[data-unified="true"]
+  > .q-head
+  > [data-origin="true"]:has(> [data-steps-host])
+  > [data-origin-host] {
+  flex-shrink: 4;
+  min-width: 40px;
+}
 [data-origin="true"]:has(> [data-steps-host]) > .q-sub {
   flex: 0 1 auto;
   flex-basis: auto;
@@ -346,6 +355,12 @@
   [data-origin="true"]:has(> [data-steps-host]) > .ir-factory-chip {
     gap: 0;
     font-size: 0;
+  }
+}
+/* The narrowest column: the title's start gives way before the last ring is cut. */
+@container task-title (max-width: 270px) {
+  .ir-topbar[data-unified="true"] [data-origin="true"]:has(> [data-steps-host]) > .q-title {
+    min-width: 64px;
   }
 }
 @container task-title (max-width: 395px) {

@@ -8,6 +8,7 @@ import { BUNDLE_VERSION, type Bundle, PLAN_TEXT, RESULT_TEXT, type SharedFile } 
 import { type Groups, isWire, list, readGroups, type Wire } from "./bundle-files.ts"
 import { readComments } from "./comments.ts"
 import { SHARE_ANCESTORS_MAX, SHARE_PURPOSE_MAX, SHARE_TITLE_MAX } from "./limits.ts"
+import { DESIGN_FILE } from "./paths.ts"
 import { damaged, shareRefused } from "./refusal.ts"
 import type { Lineage, ShareKind, ShareShape } from "./types.ts"
 import { oneLine } from "./words.ts"
@@ -21,6 +22,7 @@ const KINDS: readonly string[] = [
 ] satisfies ShareKind[]
 const SHAPES: readonly string[] = ["page", "folder", "design", "text"] satisfies ShareShape[]
 const DIGEST = /^[0-9a-f]{64}$/
+const APP = /^\d{1,4}(?:\.\d{1,4}){1,3}(?:-(?:beta|rc)\.\d{1,4})?$/
 const ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
 
 const words = (value: unknown, max: number): string =>
@@ -46,7 +48,8 @@ function complete(
   { files, documents }: Groups,
 ): boolean {
   if (shape === "text") return has(documents, kind === "plan" ? PLAN_TEXT : RESULT_TEXT)
-  if (shape === "design") return has(files, DESIGN_ENTRY)
+  if (shape === "design")
+    return has(files, DESIGN_ENTRY) && files.every(({ path }) => DESIGN_FILE.test(path))
   if (shape === "page" && files.length !== 1) return false
   return ARTIFACT_PAGE_NAME.test(entry) && has(files, entry)
 }
@@ -54,7 +57,8 @@ function complete(
 function tooNew(wire: Wire): Result<never> | null {
   if (!Number.isSafeInteger(wire.v) || (wire.v as number) < 1) return damaged("it has no version")
   if ((wire.v as number) <= BUNDLE_VERSION) return null
-  const app = words(wire.app, 40)
+  // Only a version number is repeated: the rest of the page is still unread.
+  const app = typeof wire.app === "string" && APP.test(wire.app) ? wire.app : ""
   return shareRefused(
     "newer",
     `This page was made with a newer QualityLayer${app ? ` (${app})` : ""}. Update QualityLayer, then open it again.`,

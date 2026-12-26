@@ -2,7 +2,7 @@
 
 import { describe, expect, test } from "bun:test"
 import type { Comment } from "../../src/core/gate/comment-types.ts"
-import { cleanerFor } from "../../src/core/share/clean.ts"
+import { cleaned, cleanerFor } from "../../src/core/share/clean.ts"
 import { openComments } from "../../src/core/share/comments.ts"
 import { datedProof } from "../../src/core/share/gather-stop.ts"
 import { keyWarning } from "../../src/core/share/keys.ts"
@@ -27,6 +27,11 @@ describe("a page leaves without", () => {
     ],
     ["a<!-- ql:pack left out: secret/plan.png -->b", "ab"],
     ['<meta name="ql:draft-on" content="app-model">\n<p>', "<p>"],
+    ['<a href="#"data-ql-code="src/auth.ts">', '<a href="#">'],
+    ['<a href="#"data-ql-code="src/auth.ts"id="x">', '<a href="#"id="x">'],
+    ['<span data-ql-code="src/db.ts"class="y">', '<span class="y">'],
+    ["<p/data-ql-code='src/a.ts'>", "<p/>"],
+    ['a{} /* left out "../../secret/tokens.css": no such file */ b{}', "a{}  b{}"],
   ])("%s", (from, to) => {
     expect(clean(from)).toBe(to)
   })
@@ -40,6 +45,13 @@ describe("a page leaves without", () => {
     ["/home/ben/repos/x", "[path]"],
     [String.raw`C:\Users\ben\x.txt`, "[path]"],
     [String.raw`"C:\\Users\\ben\\x.txt"`, '"[path]"'],
+    ["/Users/anna/My Projects/secret.ts", "[path]"],
+    ["/Users/ben/My Projects (old)/R&D/plan b.ts.", "[path]"],
+    ["/Users/ben/Tide Clock/very secret plan.md", "[path]"],
+    [String.raw`C:\Users\ben\My Projects\x.txt`, "[path]"],
+    [String.raw`"\/Users\/anna\/repos\/tide"`, '"[path]"'],
+    ["/Users/anna/a.ts and src/b.ts", "[path] and src/b.ts"],
+    ["url(/Users/anna/a.woff2) format(x)", "url([path]) format(x)"],
   ])("the folder in %s", (from, to) => {
     expect(clean(from)).toBe(to)
   })
@@ -52,6 +64,8 @@ describe("a page leaves without", () => {
       "/Users/annabelle",
       "/Volumes/work/tide-clock-two",
       'class="data-ql-coded"',
+      `document.querySelector("[data-ql-code]")`,
+      "/* left out on purpose */",
       "<!-- a plain comment -->",
     ])
       expect(clean(text)).toBe(text)
@@ -162,6 +176,46 @@ test("only open words of the person travel, without a name, a time or a file", (
   expect(openComments([kept, ...gone.map(comment)], docs, clean)).toEqual([
     { remark: "Bigger", section: "top", spot: { x: 1, y: 2, section: "top", target: { id: "a" } } },
   ])
+})
+
+test("every word of a comment's place and of a canvas is cleaned, and no file is named", () => {
+  const home = "/Users/anna/My Projects/tide.ts"
+  const spot = {
+    ...{ x: 1, y: 2, section: home, page: home, quote: home },
+    target: { id: home, text: home, selector: home, screen: home, file: home },
+    targets: [{ testId: home, role: home, file: home }],
+    places: [{ x: 1, y: 1, section: home }],
+  }
+  const comments = [
+    { ...{ id: "c", doc: "a.html", quote: "", section: home, remark: home, created: 1 }, spot },
+  ]
+  const said = JSON.stringify(openComments(comments, new Set(["a.html", "b.html"]), clean))
+  expect(said).not.toContain("anna")
+  expect(said).not.toContain("tide.ts")
+  const frame = { page: home, group: home, section: home, reference: home, note: home }
+  const layout = { frames: [frame], links: [{ element: home }], pages: [home] }
+  expect(JSON.stringify(cleaned(layout, clean))).not.toContain("anna")
+})
+
+test("a picture that stands in a file here leaves its words, however it is written", () => {
+  const text = sharedDocument(
+    [
+      "![Dial][one] ![Two][] ![three] ![a [b] c](evidence/a(1).png) ![Web][web]",
+      "",
+      "[one]: evidence/secret-one.png",
+      "[Two]: <evidence/secret two.png> 'Title'",
+      "[three]:",
+      "  evidence/secret-three.png",
+      "[web]: https://tide.test/web.png",
+      '<img src="evidence/secret-four.png"> <img src="https://tide.test/b.png">',
+    ].join("\n"),
+    clean,
+  )
+  expect(text).not.toContain("secret")
+  expect(text).not.toContain("evidence")
+  expect(text).toContain("Dial Two three a [b] c ![Web][web]")
+  expect(text).toContain("[web]: https://tide.test/web.png")
+  expect(text).toContain('<img src="https://tide.test/b.png">')
 })
 
 test("the rows of proof say when they were read; an empty section says nothing", () => {

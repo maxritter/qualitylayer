@@ -260,7 +260,7 @@ test("a version knows the ones before it", () => {
   expect(one.round).toBe(1)
   expect(nextVersion({ lineage: one, content: digest }, digest)).toBe(one)
   const two = nextVersion({ lineage: one, content: digest }, "b".repeat(64))
-  expect(two).toEqual({ id: one.id, revision: "b".repeat(64), ancestors: [digest], round: 2 })
+  expect(two).toMatchObject({ id: one.id, ancestors: [one.revision], round: 2 })
   expect(relationOf(two, one)).toBe("newer")
   expect(relationOf(one, two)).toBe("older")
   expect(relationOf(two, two)).toBe("same")

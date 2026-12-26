@@ -113,7 +113,9 @@ async function offlineProof(browser: Browser, proof: string, step: string) {
     })
     for (const sentinel of ["FIRST", "MIDDLE", "LAST"])
       expect(state.text).toContain(`${step}-${sentinel}-SENTINEL`)
-    expect(state.images.length).toBeGreaterThanOrEqual(9)
+    // The HTML file is the page Share gives: its diagrams, and no picture from the task's records.
+    expect(state.images.length).toBeGreaterThanOrEqual(3)
+    expect(state.text).not.toContain("evidence/export-picture")
     expect(
       state.images.every(
         (image) => image.width > 0 && image.type.startsWith("data:image/png;base64,"),

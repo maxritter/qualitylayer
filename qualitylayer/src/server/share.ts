@@ -60,9 +60,18 @@ export async function shareState(ctx: Ctx, target: ShareTarget): Promise<Result<
   return ok(stateOf(ctx, version.data, await sharedPage(ctx, target.repoId, target.page)))
 }
 
-/** What came with a page is settled once this computer shares a version of its own. */
-const receivedStill = (before: SharedPage | undefined, { revision }: Lineage) =>
-  before?.received && before.lineage.revision === revision ? { received: before.received } : {}
+/** Someone else's page stays theirs. The comments that came with it are settled by a version of one's own. */
+function receivedStill(before: SharedPage | undefined, { revision }: Lineage) {
+  if (before?.received === undefined) return {}
+  const { at, comments } = before.received
+  return {
+    received: { at, comments: before.lineage.revision === revision ? comments : [] },
+    ...(before.from ? { from: before.from } : {}),
+  }
+}
+
+const UNCHECKED =
+  "ShipStatic says the page is locked, but it did not answer when QualityLayer looked. Open the link yourself before you send it."
 
 /** Makes a link to the page as it is now. An earlier link stays as it is until it ends. */
 export async function sharePage(
@@ -90,11 +99,12 @@ export async function sharePage(
     ...receivedStill(before, version.data.lineage),
   }
   await saveSharedPage(ctx, target.repoId, kept)
+  const notes = [page.data.warning, link.data.unchecked ? UNCHECKED : undefined].filter(Boolean)
   // Read again: comments that stayed here are still counted for the next link.
   const now = asked.comments === false ? await currentVersion(ctx, target) : version
   return ok({
     ...stateOf(ctx, now.ok ? now.data : version.data, kept),
-    ...(page.data.warning ? { note: page.data.warning } : {}),
+    ...(notes.length > 0 ? { note: notes.join(" ") } : {}),
     link: kept.link,
   })
 }
@@ -107,7 +117,7 @@ export async function sharedFile(
 ): Promise<Result<SharePage>> {
   const version = await currentVersion(ctx, target, choice)
   if (!version.ok) return version
-  const page = await buildSharePage(ctx, target, version.data, { own: true })
+  const page = await buildSharePage(ctx, target, version.data)
   if (!page.ok) return page
   const { content, lineage } = version.data
   const before = await sharedPage(ctx, target.repoId, target.page)
@@ -120,6 +130,7 @@ export async function sharedFile(
       at: ctx.clock.now(),
       lineage,
       content,
+      ...receivedStill(before, lineage),
     })
   return page
 }

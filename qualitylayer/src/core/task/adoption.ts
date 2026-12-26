@@ -13,12 +13,7 @@ import { RECORDS_DIR } from "../docs/names.ts"
 import { projectRuntimeDir, type RepoRef } from "../paths.ts"
 import type { Lineage } from "../share/types.ts"
 import { HTML_ORIGINAL } from "./adoption-page.ts"
-import {
-  documentsIntact,
-  type KeptDocument,
-  keepDocuments,
-  keepEarlier,
-} from "./adoption-shared.ts"
+import { documentsIntact, type KeptDocument, keepDocuments } from "./adoption-shared.ts"
 import {
   checkOriginal,
   isHtml,
@@ -29,7 +24,6 @@ import {
   type OriginalSource,
   planInput,
   readOriginalBytes,
-  type SharedOriginal,
 } from "./adoption-source.ts"
 import { sessionKey } from "./binding.ts"
 import { advance } from "./machine.ts"
@@ -49,8 +43,11 @@ export {
 export const ADOPTION_RECORD = `${RECORDS_DIR}/adoption.json`
 export type AdoptionRecord = {
   version: 1
-  /** The source's kind and, for a file, its name only; a local folder path is not kept or shared. */
-  source: { kind: OriginalSource["kind"] | "chat-plan"; name?: string }
+  /**
+   * The source's kind and, for a file, its name only; a local folder path is not kept or shared.
+   * `foreign`: an artifact that someone else shared.
+   */
+  source: { kind: OriginalSource["kind"] | "chat-plan"; name?: string; foreign?: true }
   /** The agent that supplied the plan, as detected; `unknown` when none is. */
   supplier: string
   adopted_at: number
@@ -62,7 +59,11 @@ export type AdoptionRecord = {
 }
 
 const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex")
-const refused = (message: string) => err({ code: "bad_args", message })
+export const refused = (message: string) => err({ code: "bad_args", message })
+
+/** Whether the plan is someone else's: its words are a proposal, and only the person approves it. */
+export const isForeign = (record: { source: { kind: string; foreign?: true } } | null): boolean =>
+  record?.source.kind === "shared" || record?.source.foreign === true
 
 export const isAdopted = (task: Pick<Task, "origin">): boolean => task.origin === "existing-plan"
 export const originalPath = (task: Pick<Task, "dir">, file: OriginalFile = ORIGINAL_FILE): string =>
@@ -159,6 +160,7 @@ async function resumedAdoptedTask(
 type AdoptedSource = {
   source: OriginalSource
   name?: string
+  foreign?: true
   text: string
   digest: string
   byteLength: number
@@ -177,12 +179,17 @@ async function ensureAdoptionRecord(
   return writeAdoption(ctx, task, params)
 }
 
-async function writeAdoption(ctx: Ctx, task: Task, params: AdoptedSource): Promise<Result<void>> {
+export async function writeAdoption(
+  ctx: Ctx,
+  task: Task,
+  params: AdoptedSource,
+  folder?: string,
+): Promise<Result<void>> {
   const { source } = params
   const shared =
     source.kind === "shared"
       ? {
-          documents: await keepDocuments(ctx, task, source.documents),
+          documents: await keepDocuments(ctx, task, source.documents, folder),
           lineage: source.lineage,
         }
       : {}
@@ -191,6 +198,7 @@ async function writeAdoption(ctx: Ctx, task: Task, params: AdoptedSource): Promi
     source: {
       kind: source.kind,
       ...(params.name !== undefined ? { name: params.name } : {}),
+      ...(params.foreign ? { foreign: true } : {}),
     },
     supplier: detectAgent(ctx.env),
     adopted_at: ctx.clock.now(),
@@ -212,36 +220,42 @@ async function writeAdoption(ctx: Ctx, task: Task, params: AdoptedSource): Promi
   return ok(undefined)
 }
 
-async function readValidatedSource(
+type ValidatedSource = {
+  bytes: Uint8Array
+  name?: string
+  text: string
+  digest: string
+  foreign?: true
+}
+
+export async function readValidatedSource(
   ctx: Ctx,
   repo: RepoRef,
   source: OriginalSource,
-): Promise<Result<{ bytes: Uint8Array; name?: string; text: string; digest: string }>> {
+): Promise<Result<ValidatedSource>> {
   const read = await planInput(ctx, repo, source)
   if (!read.ok) return read
-  const { bytes, name } = read.data
+  const { bytes, name, foreign } = read.data
   const limit = source.kind === "shared" ? keptLimitFor(name) : limitFor(name)
   const checked = checkOriginal(bytes, name, limit)
   if (!checked.ok) return checked
   return ok({
-    bytes: read.data.bytes,
-    name: read.data.name,
-    text: checked.data,
-    digest: sha256(read.data.bytes),
+    ...{ bytes, name, text: checked.data, digest: sha256(bytes) },
+    ...(foreign ? { foreign } : {}),
   })
+}
+
+/** Someone else's plan waits for the person's own approval, whatever Settings skip for their work. */
+async function approvedByPerson(ctx: Ctx, task: Task): Promise<Task> {
+  if (task.stage !== "plan" || task.gateMode === "two-gates") return task
+  await patchReadme(ctx, task, { gate_mode: "two-gates" })
+  return { ...task, gateMode: "two-gates" }
 }
 
 async function createAndRecordAdoptedTask(
   ctx: Ctx,
   repo: RepoRef,
-  params: {
-    source: OriginalSource
-    bytes: Uint8Array
-    name?: string
-    text: string
-    digest: string
-    options: AdoptOptions
-  },
+  params: ValidatedSource & { source: OriginalSource; options: AdoptOptions },
 ): Promise<Result<{ task: Task; created: boolean }>> {
   const html = isHtml(params.name)
   const title =
@@ -251,7 +265,8 @@ async function createAndRecordAdoptedTask(
       : headingOf(params.text)) ??
     params.name ??
     "Existing plan"
-  const plan = params.source.kind === "shared" ? "plan someone shared" : "existing plan"
+  const theirs = isForeign({ source: params.source }) || params.foreign === true
+  const plan = theirs ? "plan someone shared" : "existing plan"
   const started = await startTask(
     ctx,
     repo,
@@ -276,8 +291,13 @@ async function createAndRecordAdoptedTask(
     text: params.text,
     digest: params.digest,
     byteLength: params.bytes.length,
+    ...(params.foreign ? { foreign: params.foreign } : {}),
   })
-  return recorded.ok ? ok({ task, created: started.data.created }) : recorded
+  if (!recorded.ok) return recorded
+  return ok({
+    task: theirs ? await approvedByPerson(ctx, task) : task,
+    created: started.data.created,
+  })
 }
 
 /**
@@ -293,7 +313,7 @@ export async function adoptExistingPlan(
 ): Promise<Result<{ task: Task; created: boolean }>> {
   const validated = await readValidatedSource(ctx, repo, source)
   if (!validated.ok) return validated
-  const { bytes, name, text, digest } = validated.data
+  const { name, digest } = validated.data
   const key = sessionKey(ctx.env)
   const journal = key
     ? join(projectRuntimeDir(ctx, repo.id), "sessions", `${key}.adopted.json`)
@@ -308,11 +328,8 @@ export async function adoptExistingPlan(
   )
   if (resumed !== null) return ok({ task: resumed, created: false })
   const adopted = await createAndRecordAdoptedTask(ctx, repo, {
+    ...validated.data,
     source,
-    bytes,
-    name,
-    text,
-    digest,
     options,
   })
   if (adopted.ok && journal !== null) {
@@ -383,29 +400,4 @@ export async function adoptChatPlan(
   const entered = await advance(ctx, { ...task, origin: "existing-plan" }, "plan_adopted", { type })
   if (!entered.ok) await undo()
   return entered
-}
-
-/**
- * A shared plan that is still being planned takes a later version: the earlier original goes beside
- * it, the record names the new one, and an approval asked for on the old text no longer stands.
- */
-export async function replaceSharedPlan(
-  ctx: Ctx,
-  task: Task,
-  source: SharedOriginal,
-): Promise<Result<void>> {
-  const record = await readAdoption(ctx, task)
-  if (task.stage !== "plan" || record?.source.kind !== "shared")
-    return refused(
-      "This task no longer takes another version of its plan. Start a new task from it.",
-    )
-  const validated = await readValidatedSource(
-    ctx,
-    { root: task.repoRoot, id: task.repoId, commonDir: "" },
-    source,
-  )
-  if (!validated.ok) return validated
-  await keepEarlier(ctx, task, record.original.file, record.lineage?.round ?? 1)
-  const { bytes, ...read } = validated.data
-  return writeAdoption(ctx, task, { source, ...read, byteLength: bytes.length })
 }

@@ -9,9 +9,11 @@ import {
 } from "../../core/artifact/canvas-authority.ts"
 import type { CanvasDocument } from "../../core/artifact/canvas-types.ts"
 import type { ArtifactHome } from "../../core/artifact/store.ts"
+import { isReceived } from "../../core/share/received.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { asksForPlan, keepForPlan } from "./artifact-canvas-plan.ts"
 import { referencePicture } from "./artifact-canvas-reference.ts"
+import { shownCanvas } from "./artifact-canvas-words.ts"
 import { type Operation, variationEdit, writeAuthorization } from "./artifact-canvas-write.ts"
 import {
   type ArtifactFlags,
@@ -40,11 +42,11 @@ async function readOperation(ctx: Ctx, at: Where, flags: ArtifactFlags): Promise
 }
 
 /** A point names the frame the App was handed for Follow; whether the person's view follows stays theirs. */
-function pointedAt(doc: CanvasDocument, point: Operation | undefined) {
+function pointedAt(doc: CanvasDocument, point: Operation | undefined, theirs: boolean) {
   const frame = point && doc.frames.find(({ id }) => id === point.frame)
   if (!frame) return {}
   const element = typeof point.element === "string" ? { element: point.element } : {}
-  return { pointed: { frame: frame.id, name: frame.name, ...element } }
+  return { pointed: { frame: frame.id, ...(theirs ? {} : { name: frame.name }), ...element } }
 }
 
 /** The canvas without its pictures and pages, and what the person's current message covers of it. */
@@ -52,7 +54,7 @@ async function canvasReply(
   ctx: Ctx,
   home: ArtifactHome,
   address: CanvasAddress,
-  doc: CanvasDocument,
+  { doc, theirs }: { doc: CanvasDocument; theirs: boolean },
 ) {
   const request = canvasReferenceSession(ctx, address)
   const assigned = new Set(request?.targets.map(({ source }) => source))
@@ -60,12 +62,12 @@ async function canvasReply(
     edit: request.targets.map(({ frame, element }) => ({ frame, element })),
     fork: request.own ? "any view" : "the views above",
   }
+  const shown = shownCanvas(doc, theirs)
   return {
     ...(covers ? { request: covers } : {}),
-    ...doc,
-    frames: doc.frames.map(({ image: _image, ...frame }) => frame),
+    ...shown,
     variations: await Promise.all(
-      doc.variations.map(async ({ html, ...entry }) => {
+      shown.variations.map(async ({ html, ...entry }) => {
         const file = assigned.has(entry.id)
           ? await variationFile(ctx, home, { id: entry.id, html })
           : undefined
@@ -129,10 +131,12 @@ async function operateCanvas(ctx: Ctx, opened: Opened, operation: unknown) {
     object?.kind === "fork" || object?.kind === "save"
       ? await variationEdit(ctx, opened, doc, object)
       : undefined
+  const { scope, owner: id, file } = address
+  const theirs = await isReceived(ctx, { scope, id, file })
   return ok({
-    ...pointedAt(doc, point),
+    ...pointedAt(doc, point, theirs),
     ...edit,
-    ...(await canvasReply(ctx, home, address, doc)),
+    ...(await canvasReply(ctx, home, address, { doc, theirs })),
   })
 }
 

@@ -1,7 +1,14 @@
-import type { DraftOn, FoldPreview, FoldResult } from "../core/artifact/format.ts"
+import { join } from "node:path"
+import {
+  type DraftOn,
+  type FoldPreview,
+  type FoldResult,
+  LASTING_ARTIFACTS,
+} from "../core/artifact/format.ts"
 import { adoptDraft } from "../core/artifact/lasting-adopt.ts"
 import { foldArtifact, foldPreview } from "../core/artifact/lasting-fold.ts"
 import { draftOnArtifact, type WriteTask } from "../core/artifact/lasting-write.ts"
+import { carryReceived } from "../core/share/received.ts"
 import { isArchived } from "../core/task/archive.ts"
 import type { Task } from "../core/task/store.ts"
 import { type Ctx, ok, type Result } from "../ctx.ts"
@@ -148,5 +155,11 @@ export async function draftOnOfTask(
   if (!parsed.ok) return parsed
   const source = await resolveDraftSource(ctx, task, parsed.data.project)
   if (!source.ok) return source
-  return runDraftOnTask(task, parsed.data, source.data)
+  const made = await runDraftOnTask(task, parsed.data, source.data)
+  if (made.ok) {
+    const root = source.data?.root ?? task.repoRoot
+    const from = join(root, LASTING_ARTIFACTS, parsed.data.artifact)
+    await carryReceived(ctx, from, join(task.dir, made.data.file))
+  }
+  return made
 }

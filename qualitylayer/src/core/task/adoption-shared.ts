@@ -15,10 +15,11 @@ export async function keepDocuments(
   ctx: Ctx,
   task: Pick<Task, "dir">,
   documents: readonly { path: string; text: string }[],
+  folder = ORIGINAL_FOLDER,
 ): Promise<KeptDocument[]> {
   const kept: KeptDocument[] = []
   for (const { path, text } of documents) {
-    const file = `${ORIGINAL_FOLDER}/${path}`
+    const file = `${folder}/${path}`
     await ctx.fs.mkdir(dirname(join(task.dir, file)))
     await ctx.fs.atomicWrite(join(task.dir, file), text)
     kept.push({ file, sha256: digest(text), bytes: Buffer.byteLength(text) })
@@ -47,17 +48,14 @@ export const documentsIntact = async (
 ): Promise<boolean> =>
   (await documentDigests(ctx, task, documents)).every(([, now, recorded]) => now === recorded)
 
-/** The original a later version takes the place of, kept to look back at. */
-export async function keepEarlier(
+/** A name under `original/` that nothing has: every version of the plan stays there. */
+export async function freeOriginalName(
   ctx: Ctx,
   task: Pick<Task, "dir">,
-  file: string,
-  round: number,
-): Promise<void> {
-  const path = join(task.dir, file)
-  if (!(await ctx.fs.exists(path))) return
-  const kept = join(task.dir, ORIGINAL_FOLDER, `version-${round}-${file}`)
-  await ctx.fs.mkdir(dirname(kept))
-  await ctx.fs.atomicWrite(kept, await ctx.fs.readFile(path))
-  await ctx.fs.remove(path)
+  name: string,
+): Promise<string> {
+  for (let count = 1; ; count++) {
+    const free = `${ORIGINAL_FOLDER}/${count === 1 ? "" : `${count}-`}${name}`
+    if (!(await ctx.fs.exists(join(task.dir, free)))) return free
+  }
 }

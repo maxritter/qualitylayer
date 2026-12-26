@@ -196,7 +196,9 @@ describe("making a link", () => {
     ]) {
       ship.requests.length = 0
       ship.next.api = answer
-      expect(reasonOf(await publishPage(ctx, PAGE, undefined))).toBe("refused")
+      const answered = await publishPage(ctx, PAGE, undefined)
+      expect(reasonOf(answered)).toBe("uncertain")
+      if (!answered.ok) expect(answered.error.message).toContain("a second link")
       expect(ship.requests.filter(({ method }) => method === "POST")).toHaveLength(1)
     }
     ship.next.api = () =>
@@ -209,6 +211,45 @@ describe("making a link", () => {
     expect(reasonOf(await publishPage(cut, PAGE, undefined))).toBe("offline")
   })
 
+  test("that may exist already is told apart from one that was never sent", async () => {
+    const lost = (after: "POST" | "GET"): Ctx => ({
+      ...ctx,
+      http: {
+        fetch: async (url, init) => {
+          const method = init?.method ?? "GET"
+          if (method === after) {
+            // The whole page arrived; only the answer is lost.
+            if (after === "POST") await ctx.http.fetch(url, init)
+            throw new DOMException("Timed out", "TimeoutError")
+          }
+          return ctx.http.fetch(url, init)
+        },
+      },
+    })
+    const before = ship.sites.size
+    expect(reasonOf(await publishPage(lost("POST"), PAGE, undefined))).toBe("uncertain")
+    expect(ship.sites.size).toBe(before + 1)
+    expect(reasonOf(await publishPage(lost("GET"), PAGE, undefined))).toBe("offline")
+    expect(ship.sites.size).toBe(before + 1)
+    ship.next.api = () =>
+      Response.json({ error: "validation_failed", message: "No", status: 400 }, { status: 400 })
+    expect(reasonOf(await publishPage(ctx, PAGE, undefined))).toBe("refused")
+  })
+
+  test("keeps the link and the address that claims it when only the lock could not be seen", async () => {
+    for (const page of [
+      () => new Response("", { status: 503 }),
+      () => new Response("", { status: 404 }),
+    ]) {
+      ship.next.page = page
+      const link = await publishPage(ctx, PAGE, "slack-water")
+      if (!link.ok) throw new Error(link.error.message)
+      expect(link.data).toMatchObject({ password: "slack-water", unchecked: true })
+      expect(link.data.claim).toContain("https://my.shipstatic.com/claim/")
+    }
+    expect((await made("slack-water")).unchecked).toBeUndefined()
+  })
+
   const answered = (over: Record<string, unknown>) => () =>
     Response.json(
       { url: "https://calm-page.shipstatic.com", expires: 1_900_000_000, password: false, ...over },
@@ -218,7 +259,7 @@ describe("making a link", () => {
   test("fails when the answer names another place or no end", async () => {
     for (const over of [{ url: "https://evil.test/" }, { url: 7 }, { expires: "soon" }]) {
       ship.next.api = answered(over)
-      expect(reasonOf(await publishPage(ctx, PAGE, undefined))).toBe("refused")
+      expect(reasonOf(await publishPage(ctx, PAGE, undefined))).toBe("uncertain")
     }
     ship.next.api = answered({ claim: "https://evil.test/claim/0123456789abcdef" })
     const link = await publishPage(ctx, PAGE, undefined)

@@ -10,7 +10,7 @@ import { withBridge } from "./artifact-bridge.ts"
 import { body, json } from "./http-result.ts"
 import { openShared, placeIn, previewShared, readShared } from "./open-shared.ts"
 import { readArtifactBody } from "./request-body.ts"
-import { keepReading, readingOf } from "./share-readings.ts"
+import { keepReading, openedOnce, readingOf } from "./share-readings.ts"
 import type { ShareCall } from "./share-routes.ts"
 
 /** The page of a link, or the file that came as the request's body. */
@@ -48,18 +48,20 @@ function overOf(value: unknown): ShareOver | undefined {
 
 async function open({ ctx, request, onOpened }: ShareCall): Promise<Result<OpenedShare>> {
   const asked = await body(request)
-  const html = readingOf(ctx, String(asked.ticket))
+  const ticket = String(asked.ticket)
+  const html = readingOf(ctx, ticket)
   if (html === null) return gone()
   if ((asked.as !== "plan" && asked.as !== "page") || typeof asked.project !== "string")
     return err({ code: "bad_args", message: "Choose what it becomes and in which project." })
-  const place = await placeIn(ctx, asked.project)
-  if (!place.ok) return place
-  const read = await readShared(html)
-  if (!read.ok) return read
+  const { as, project } = asked
   const over = overOf(asked.over)
-  const opened = await openShared(ctx, place.data, read.data, {
-    as: asked.as,
-    ...(over ? { over } : {}),
+  const opened = await openedOnce(ticket, [project, as, over], async () => {
+    const place = await placeIn(ctx, project)
+    if (!place.ok) return place
+    const read = await readShared(html)
+    return read.ok
+      ? openShared(ctx, place.data, read.data, { as, ...(over ? { over } : {}) })
+      : read
   })
   if (opened.ok) onOpened()
   return opened

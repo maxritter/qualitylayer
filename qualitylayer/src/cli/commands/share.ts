@@ -1,6 +1,7 @@
 // `artifact share`, `plan share` and `verify share`: the App's Share, by command. A link cannot be
 // taken back, so what looks like a key stops the command before anything is sent.
 
+import { quotedBlock } from "../../core/quoted.ts"
 import { newPassword } from "../../core/share/new-password.ts"
 import type { ShareContents } from "../../core/share/types.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
@@ -59,10 +60,12 @@ export async function shareTarget(
   if (!password.ok) return password
   const state = await shareState(ctx, target)
   if (!state.ok) return state
+  // It names a file of the page, and that name can be someone else's.
+  const told = (words: string) => (state.data.received ? quotedBlock(words) : words)
   if (state.data.warning !== undefined && flags.anyway === undefined)
     return err({
       code: "bad_args",
-      message: `Nothing was shared. ${state.data.warning} Add --anyway to share it as it is.`,
+      message: `Nothing was shared. ${told(state.data.warning)} Add --anyway to share it as it is.`,
     })
   const shared = await sharePage(
     ctx,
@@ -75,10 +78,12 @@ export async function shareTarget(
   return ok({
     url: link.url,
     ends: new Date(link.ends).toISOString(),
-    ...(link.password === undefined ? {} : { password: link.password }),
+    ...(flags.password === undefined || link.password === undefined
+      ? {}
+      : { password: link.password }),
     version: round,
     holds: holdsWords(contents),
-    ...(warning ? { warning } : {}),
+    ...(warning ? { warning: told(warning) } : {}),
     message: `Anyone with the link${link.password ? " and the password" : ""} can read it until it ends. It reads in any browser; QualityLayer opens it with \`qualitylayer open-shared\`. To keep it longer, use Share in the App.`,
   })
 }

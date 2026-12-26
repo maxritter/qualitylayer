@@ -13,7 +13,7 @@ export type ShareShape = "page" | "folder" | "design" | "text"
 export type Lineage = {
   /** Made at random when the page is first shared. */
   id: string
-  /** This version: the digest of what it holds. */
+  /** This version: one place in the history, made from the version before it and what it holds. */
   revision: string
   /** The versions before it, the newest first. */
   ancestors: string[]
@@ -54,6 +54,8 @@ export type ShareLink = {
   claim?: string
   /** The open comments stayed here, as the sender chose. */
   comments?: false
+  /** ShipStatic said it locked the page, but the page itself did not answer when it was looked at. */
+  unchecked?: true
 }
 
 /** The share of one page, as its card shows it. */
@@ -87,6 +89,8 @@ export type ShareReason =
   /** Made by a newer QualityLayer. */
   | "newer"
   | "offline"
+  /** The page was sent and nobody confirmed it: it may be online, and trying again makes a second link. */
+  | "uncertain"
   /** ShipStatic asks to wait. */
   | "busy"
   /** The preview is gone: read the link or the file again. */
@@ -105,7 +109,13 @@ export type KnownShare = {
   /** The copy here was changed since it was opened or shared. */
   changedHere: boolean
 } /** `task`: it is one of this task's designs, not the project's. */ & (
-  | { kind: "artifact"; file: string; task?: string }
+  | {
+      kind: "artifact"
+      file: string
+      task?: string
+      /** Where a new version leaves the one that is here: in its History, or as a copy beside it. */
+      earlier: "history" | "copy"
+    }
   /** `replace`: its Plan is still being written, so the opened version can take the original's place. */
   | { kind: "task"; task: string; replace: boolean }
 )
@@ -153,5 +163,7 @@ export type OpenedShare =
       file: string
       title: string
       replaced: boolean
+      /** The version before, kept as an artifact of its own: History could not hold all of it. */
+      earlier?: { name: string; file: string; title: string }
     }
   | { kind: "task"; project: string; task: string; title: string; replaced: boolean }

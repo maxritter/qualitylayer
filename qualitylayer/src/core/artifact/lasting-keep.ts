@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { dirname, join, resolve } from "node:path"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
+import { carryReceived } from "../share/received.ts"
 import {
   ARTIFACT_NAME,
   type KeepResult,
@@ -170,7 +171,10 @@ export async function keepArtifact(
   const filtered = await applyKeepPageFilter(source.data, input.pages)
   if (!filtered.ok) return filtered
   const targetMeta: KeepTargetMeta = { name: input.name, ...meta.data }
-  return input.where === "repository"
-    ? keepInRepository(root, source.data, targetMeta)
-    : keepOnMac(ctx, root, source.data, targetMeta)
+  const kept =
+    input.where === "repository"
+      ? await keepInRepository(root, source.data, targetMeta)
+      : await keepOnMac(ctx, root, source.data, targetMeta)
+  if (kept.ok) await carryReceived(ctx, from, join(root, kept.data.path))
+  return kept
 }

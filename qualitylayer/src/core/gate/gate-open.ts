@@ -57,6 +57,7 @@ import {
 } from "./gate-types.ts"
 import { lockPath } from "./lock.ts"
 import { GATE_WAIT, outsideApp } from "./outside-wait.ts"
+import { approvalsOf } from "./plan-approval.ts"
 import { gateRevision } from "./revision.ts"
 
 async function openFinalGate(ctx: Ctx, task: Task): Promise<Result<OpenResult>> {
@@ -330,7 +331,7 @@ async function openDocumentGate(ctx: Ctx, task: Task, target: string): Promise<R
   }
   await persistOpenedGate(ctx, task, target, openedGate)
   if (target === PLAN_TARGET && waitsFor === undefined) await dropPlanReviewWake(ctx, task)
-  const gateMode = task.gateMode ?? (await readConfig(ctx)).gateMode
+  const gateMode = await approvalsOf(ctx, task)
   const skipHumanApproval =
     waitsFor !== undefined || (target === PLAN_TARGET && skipsPlanGate(gateMode))
   const chat = skipHumanApproval ? [] : await chatReview(ctx, task, target)

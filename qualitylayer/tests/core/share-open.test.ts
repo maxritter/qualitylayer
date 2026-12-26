@@ -10,40 +10,16 @@ import { readLasting } from "../../src/core/artifact/lasting.ts"
 import { keepArtifact } from "../../src/core/artifact/lasting-keep.ts"
 import { mutateArtifact, sourceRevision } from "../../src/core/artifact/workspace.ts"
 import { initDesignArtifact } from "../../src/core/design/store.ts"
-import { type Bundle, sha256, textFile } from "../../src/core/share/bundle.ts"
+import { sha256, textFile } from "../../src/core/share/bundle.ts"
 import { sharedPages } from "../../src/core/share/records.ts"
-import type { ShareOver } from "../../src/core/share/types.ts"
 import { resolveArtifactAgentContext } from "../../src/server/artifact-agent.ts"
-import { knownCopies, openShared } from "../../src/server/open-shared.ts"
 import { sharedFile } from "../../src/server/share.ts"
 import { targetOfFile } from "../../src/server/share-target.ts"
-import { approve, cleanWorlds, planned, unwrap, type World, world } from "../helpers/stopWorld.ts"
+import { knownCopies } from "../../src/server/shared-copies.ts"
+import { homeOf, made, open, opened, page } from "../helpers/shareWorld.ts"
+import { approve, cleanWorlds, planned, unwrap, world } from "../helpers/stopWorld.ts"
 
 afterAll(cleanWorlds)
-
-const page = (words: string) =>
-  `<!doctype html><html><head><title>Tide</title></head><body><h1>${words}</h1></body></html>`
-const made = (over: Partial<Bundle> = {}): Bundle => ({
-  ...{ kind: "artifact", shape: "page", title: "Tide", purpose: "", entry: "index.html" },
-  sharedAt: 1,
-  lineage: { id: crypto.randomUUID(), revision: sha256("1"), ancestors: [], round: 1 },
-  files: [textFile("index.html", page("Tide"))],
-  ...{ canvases: [], documents: [], designs: [], comments: [], omitted: [] },
-  ...over,
-})
-const homeOf = (w: World) => ({ scope: "project" as const, root: w.cwd, repoId: w.repo.id })
-const open = (w: World, bundle: Bundle, over?: ShareOver) =>
-  openShared(
-    w.ctx,
-    { repo: w.repo, home: homeOf(w) },
-    { page: page("shown"), bundle, bytes: 1 },
-    { as: "page", ...(over ? { over } : {}) },
-  )
-const opened = async (w: World, bundle: Bundle, over?: ShareOver) => {
-  const result = unwrap(await open(w, bundle, over))
-  if (result.kind !== "artifact") throw new Error("Not an artifact")
-  return result
-}
 
 test("a taken name, also one of the Library, is left alone", async () => {
   const w = await world()

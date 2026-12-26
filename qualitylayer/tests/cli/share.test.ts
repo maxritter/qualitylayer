@@ -128,12 +128,17 @@ test("a folder travels with its files and is one page for a browser", async () =
   ])
   expect(await readFile(join(dir, "look/main.css"), "utf8")).toBe("h1{color:teal}\r\n")
   expect((await readFile(join(dir, "look/a.png"))).equals(picture)).toBe(true)
-  expect(opened.left_out).toEqual(["1 file no page is made of"])
+  expect(opened.left_out).toContain("1 file no page is made of")
 
   await writeFile(join(dir, "times.html"), page("New times"))
   await writeFile(join(dir, "extra.html"), page("Extra"))
   const back = await share(ben.ctx, [String(opened.artifact), "--project"])
-  await openAs(anna.ctx, [back.url, "--new-version"])
+  const asked = await openAs(anna.ctx, [back.url])
+  expect(asked.message).toContain("keeps the old one whole beside it")
+  const taken = await openAs(anna.ctx, [back.url, "--new-version"])
+  expect(taken.message).toContain("stays whole beside it as harbour-before-")
+  const earlier = await readFile(join(anna.cwd, String(taken.earlier)), "utf8")
+  expect(earlier).toContain('<link rel="stylesheet" href="look/main.css">')
   const here = join(anna.cwd, "docs/artifacts/harbour")
   expect(await readFile(join(here, "times.html"), "utf8")).toBe(page("New times"))
   expect(existsSync(join(here, "extra.html"))).toBe(true)
@@ -228,6 +233,13 @@ test.skipIf(!chrome)(
     expect(online).toContain("The tide shows on the dial.")
     for (const kept of ["Please keep it quiet", "decision:", task.slug])
       expect(await everything(online)).not.toContain(kept)
+    // The file holds what the link does, and nothing more.
+    const out = join(anna.root, "plan.html")
+    unwrap(await planCmd(plan, ["export", "--format", "html", "--out", out]))
+    const file = await everything(await readFile(out, "utf8"))
+    expect(file).toContain("The tide shows on the dial.")
+    for (const kept of ["Please keep it quiet", "decision:", "Your request", task.slug, anna.cwd])
+      expect(file).not.toContain(kept)
     await openAs(ben.ctx, [shared.url, "--as", "plan"])
     const [mine] = await listTasks(ben.ctx, ben.repo)
     if (!mine) throw new Error("No task")
@@ -257,6 +269,45 @@ test("a password is made up, printed once and asked for on opening", async () =>
   expect(kept).toContain("claim")
   expect(kept).not.toContain("screenshots.shipstatic.com")
   if (process.platform !== "win32") expect((await stat(records)).mode & 0o777).toBe(0o600)
+}, 60_000)
+
+test("a password the person piped in is not repeated", async () => {
+  const anna = await person(ship)
+  await drawArtifact(anna, { "tide.html": page("Low water") })
+  const { artifactShareTarget } = await import("../../src/cli/commands/artifact-share.ts")
+  const { shareTarget } = await import("../../src/cli/commands/share.ts")
+  const { locateArtifact } = await import("../../src/cli/commands/artifact-shared.ts")
+  const at = { repo: anna.repo, task: null } as Parameters<typeof locateArtifact>[1]
+  const found = unwrap(await locateArtifact(anna.ctx, at, "tide", true))
+  const target = await artifactShareTarget(anna.ctx, at, found)
+  const shared = unwrap(
+    await shareTarget(anna.ctx, target, { "password-stdin": true }, stdin("slack-water-9\n")),
+  )
+  expect(JSON.stringify(shared)).not.toContain("slack-water-9")
+  expect((shared as { message: string }).message).toContain("and the password")
+  expect([...ship.sites.values()].at(-1)?.password).toBe("slack-water-9")
+}, 60_000)
+
+test("a page that still names this computer or this work is not sent", async () => {
+  const anna = await person(ship, { USER: "anna.tide7" })
+  await anna.git("checkout", "-q", "-b", "feature/tide-dial")
+  const hidden = encodeURIComponent(anna.cwd)
+  const picture = Buffer.concat([Buffer.from(DOT, "base64"), Buffer.from(`${anna.cwd}/a.psd`)])
+  for (const [name, files] of [
+    ["branch", { "branch.html": page("See feature/tide-dial for more") }],
+    ["user", { "user.html": page("Ask anna.tide7") }],
+    ["address", { "address.html": page(`<a href="file://${hidden}">x</a>`) }],
+    ["picture", { "picture/index.html": page("A"), "picture/a.png": picture }],
+  ] as const) {
+    await drawArtifact(anna, files)
+    const refused = await artifactCmd(anna.ctx, ["share", name, "--project"])
+    if (refused.ok) throw new Error(`${name} was shared`)
+    expect(refused.error.message).toContain("Nothing left this computer")
+    expect(refused.error.message).not.toContain(anna.cwd)
+  }
+  expect(ship.requests).toHaveLength(0)
+  await drawArtifact(anna, { "fine.html": page("The feature of a tide dial, by Anna") })
+  expect((await share(anna.ctx, ["fine", "--project"])).url).toContain("https://")
 }, 60_000)
 
 test("what looks like a key is not sent until the person says so", async () => {

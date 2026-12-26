@@ -25,8 +25,11 @@ export const keptLimitFor = (name?: string) => (isHtml(name) ? KEPT_HTML_LIMIT :
 export type OriginalFile = typeof ORIGINAL_FILE | typeof HTML_ORIGINAL
 
 export type OriginalSource =
-  /** A Markdown or text file on this computer; its bytes are kept, its folder is not recorded. */
-  | { kind: "file"; path: string; uploaded?: boolean }
+  /**
+   * A Markdown or text file on this computer; its bytes are kept, its folder is not recorded.
+   * `foreign`: it is known to be someone else's.
+   */
+  | { kind: "file"; path: string; uploaded?: boolean; foreign?: true }
   | { kind: "artifact"; name: string }
   /** Text handed over directly (stdin, a pasted plan): kept exactly as submitted. */
   | { kind: "pasted"; bytes: Uint8Array }
@@ -92,7 +95,9 @@ export async function readOriginalBytes(ctx: Ctx, path: string, limit: number) {
   return new TextEncoder().encode(await ctx.fs.readFile(path))
 }
 
-type PlanFile = { bytes: Uint8Array; name?: string }
+/** `foreign`: someone else shared the page this comes from. */
+type PlanFile = { bytes: Uint8Array; name?: string; foreign?: true }
+const decoded = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
 type DiskSource = Exclude<OriginalSource, { kind: "pasted" | "shared" }>
 
 async function sourcePath(ctx: Ctx, repo: RepoRef, source: DiskSource): Promise<Result<string>> {
@@ -113,10 +118,19 @@ async function sourcePath(ctx: Ctx, repo: RepoRef, source: DiskSource): Promise<
   return found
 }
 
+async function isSomeoneElses(ctx: Ctx, path: string, source: DiskSource, text: string) {
+  if (source.kind === "file" && source.foreign) return true
+  const { isMarkedAsShared, isReceivedAt } = await import("../share/received.ts")
+  return isMarkedAsShared(text) || (await isReceivedAt(ctx, path))
+}
+
 async function fromDisk(ctx: Ctx, path: string, source: DiskSource): Promise<Result<PlanFile>> {
   const name = basename(path)
   const bytes = await readOriginalBytes(ctx, path, limitFor(name) + 1)
-  if (!isHtml(name) || (source.kind === "file" && source.uploaded)) return ok({ bytes, name })
+  const foreign = isHtml(name) && (await isSomeoneElses(ctx, path, source, decoded(bytes)))
+  const theirs = foreign ? { foreign } : {}
+  if (!isHtml(name) || (source.kind === "file" && source.uploaded))
+    return ok({ bytes, name, ...theirs })
   const checked = checkOriginal(bytes, name)
   if (!checked.ok) return checked
   const packed = await packPlanPage(ctx, path, checked.data)
@@ -125,7 +139,7 @@ async function fromDisk(ctx: Ctx, path: string, source: DiskSource): Promise<Res
     source.kind === "artifact"
       ? `${source.name.replace(/\.html$/, "").replace("/", "-")}.html`
       : name
-  return ok({ name: title, bytes: new TextEncoder().encode(packed.data) })
+  return ok({ name: title, bytes: new TextEncoder().encode(packed.data), ...theirs })
 }
 
 /** Resolve the page before a task or worktree is created. Uploads cannot read sibling files. */

@@ -18,12 +18,18 @@ export type SharedPage = LastVersion & {
   link?: ShareLink
   /** The digest of what the page held when the link was made; an exported file moves `content` on. */
   linked?: string
+  /** The digest of the page as it was opened, where `content` says that the next share is a new version. */
+  opened?: string
+  /** The shared plan that brought this design, by the plan's lineage. */
+  from?: string
   received?: { at: number; comments: SharedComment[] }
 }
 
 /** The name of a project's artifact here: one in the Library is another page than one on this computer. */
 export const artifactPage = (name: string, library: boolean): string =>
   `${library ? "library" : "project"}:${name}`
+
+export const isLibraryPage = (page: string): boolean => page.startsWith("library:")
 
 /** The name of a task's page at a stop, or of one of its designs. */
 export const taskPage = (slug: string, name: string): string => `task:${slug}/${name}`
@@ -54,9 +60,12 @@ export async function sharedPages(ctx: Ctx, repoId: string): Promise<SharedPage[
 export const sharedPage = async (ctx: Ctx, repoId: string, page: string) =>
   (await sharedPages(ctx, repoId)).find((each) => each.page === page)
 
-/** The newest pages that fit; the oldest go first. */
+/** The pages that fit; the oldest go first, and the person's own before what came from someone else. */
 function withinCaps(pages: SharedPage[]): string {
-  const kept = [...pages].sort((a, b) => b.at - a.at).slice(0, SHARED_PAGES_KEPT)
+  const theirs = ({ received }: SharedPage) => (received === undefined ? 0 : 1)
+  const kept = [...pages]
+    .sort((a, b) => theirs(b) - theirs(a) || b.at - a.at)
+    .slice(0, SHARED_PAGES_KEPT)
   for (;;) {
     const text = `${JSON.stringify({ v: 1, pages: kept }, null, 2)}\n`
     if (kept.length <= 1 || Buffer.byteLength(text) <= SHARED_PAGES_MAX_BYTES) return text

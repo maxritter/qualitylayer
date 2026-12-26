@@ -217,3 +217,37 @@ test("what does not hold together is refused in words", async () => {
   expect((await call("/api/projects/a/artifacts/%E0%A4%A/share")).status).toBe(400)
   expect((await call(`/api/projects/${w.repo.id}/share/plan`)).status).toBe(400)
 })
+
+test("a page is opened once for each choice, however often it is clicked", async () => {
+  const look = async (words: string) =>
+    (await call<SharePreview>("/api/shared/preview", { method: "POST", html: page(words) })).json
+      ?.ticket
+  const ticket = await look("Neap")
+  const asked = { ticket, project: w.repo.id, as: "page" }
+  const opened = await Promise.all(
+    [1, 2, 3].map(() => post<OpenedShare>("/api/shared/open", asked)),
+  )
+  const files = new Set(opened.map(({ json }) => json?.kind === "artifact" && json.file))
+  expect(files.size).toBe(1)
+  expect((await post<OpenedShare>("/api/shared/open", asked)).json).toEqual(
+    opened[0]?.json as never,
+  )
+  // One that did not work can be tried again, here or in another project.
+  const second = await look("Spring")
+  const nowhere = { ticket: second, project: "none", as: "page" }
+  expect((await post("/api/shared/open", nowhere)).status).toBe(404)
+  const again = await post<OpenedShare>("/api/shared/open", { ...nowhere, project: w.repo.id })
+  expect(again.json).toMatchObject({ kind: "artifact", replaced: false })
+})
+
+test("a link whose lock could not be looked at is kept, and the card says so", async () => {
+  ship.next.page = () => new Response("", { status: 503 })
+  const made = await post<ShareState>(sharePath(), { password: "slack-water-3" })
+  expect(made.json?.link).toMatchObject({ password: "slack-water-3", unchecked: true })
+  expect(made.json?.note).toContain("Open the link yourself")
+  expect((await call<ShareState>(sharePath())).json?.link).toEqual(made.json?.link as never)
+
+  ship.next.api = () => new Response("", { status: 502 })
+  const lost = await post<ShareState>(sharePath(), {})
+  expect(lost).toMatchObject({ status: 422, json: { error: { reason: "uncertain" } } })
+})

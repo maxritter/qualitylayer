@@ -20,6 +20,7 @@ import { readComments } from "../../core/gate/comments.ts"
 import type { Task } from "../../core/task/store.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { inventoryCmd } from "./artifact-inventory.ts"
+import { withTheirsQuoted } from "./artifact-list-received.ts"
 import {
   type ArtifactFlags,
   badArgs,
@@ -142,6 +143,7 @@ function toCompactRow(row: Record<string, unknown>) {
     ...(row.marker ? { marker: row.marker } : {}),
     ...(row.title ? { title: row.title } : {}),
     ...(row.purpose ? { purpose: row.purpose } : {}),
+    ...(row.words ? { from_someone_else: true, words: row.words } : {}),
     ...(row.broken ? { broken: true, reason: row.reason } : {}),
     // A page the design file does not apply to says nothing.
     ...(tokens !== undefined && tokens.state !== "n/a" ? { tokens } : {}),
@@ -170,15 +172,17 @@ export async function listCmd(ctx: Ctx, at: Where, flags: ArtifactFlags): Promis
         budget,
       }),
     )
-  const lastingRows = await listLastingRows(at, matches, tokensOf)
+  const theirs = <T extends { name: string; scope: string }>(rows: T[]) =>
+    withTheirsQuoted(ctx, at.repo.id, rows, at.task?.slug)
+  const lastingRows = await theirs(await listLastingRows(at, matches, tokensOf))
   const projectRows =
     flags.lasting === true
       ? []
-      : (await shapeHomeRows(ctx, at, projectHome(at.repo), tokensOf)).filter(matches)
+      : await theirs((await shapeHomeRows(ctx, at, projectHome(at.repo), tokensOf)).filter(matches))
   const taskRows =
     flags.lasting === true || at.task === null
       ? []
-      : (await shapeHomeRows(ctx, at, taskHome(at.task), tokensOf)).filter(matches)
+      : await theirs((await shapeHomeRows(ctx, at, taskHome(at.task), tokensOf)).filter(matches))
   if (flags.compact === true)
     return ok({ artifacts: [...lastingRows, ...projectRows, ...taskRows].map(toCompactRow) })
   return ok({

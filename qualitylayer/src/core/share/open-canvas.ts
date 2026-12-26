@@ -18,6 +18,8 @@ import { oneLine } from "./words.ts"
 
 const VARIATIONS_MAX = 60
 const NOTE_MAX = 1200
+/** An id is repeated in commands, so it is never a sentence. */
+const ID = /^[\w-]{1,90}$/
 const MAIN: Placement = {
   id: "main",
   name: "Design",
@@ -40,12 +42,12 @@ const text = (wire: Wire, name: string, max: number) => {
 }
 
 function readFrame(value: unknown): Placement[] {
-  if (!isWire(value)) return []
+  if (!isWire(value) || typeof value.id !== "string" || !ID.test(value.id)) return []
   const { x, y, width, height } = value as Record<string, number>
   const image = typeof value.image === "string" ? { image: value.image } : {}
   return [
     {
-      ...text(value, "id", 90),
+      id: value.id,
       ...text(value, "source", 90),
       ...text(value, "page", 90),
       ...text(value, "name", 90),
@@ -72,7 +74,7 @@ const readLink = (value: unknown): CanvasLink[] => {
 function readVariation(value: unknown): SavedVariation[] {
   if (!isWire(value)) return []
   const { id, html, basedOn } = value
-  if (typeof id !== "string" || !/^[\w-]{1,90}$/.test(id)) return []
+  if (typeof id !== "string" || !ID.test(id)) return []
   if (typeof html !== "string" || !/<html\b/i.test(html)) return []
   const revision = sourceRevision(html)
   return [{ id, html, revision, basedOn: typeof basedOn === "string" ? basedOn : revision }]
@@ -151,14 +153,16 @@ function merged(here: OpenedCanvas | null, came: OpenedCanvas | null): OpenedCan
   }
 }
 
-/** Puts what came beside `file`. The person's own variations and notes stay. */
-export async function openCanvas(
+/** A canvas as it will stand beside its page, and as it is now. */
+export type NextCanvas = { path: string; text: string; before: string | null }
+
+/** What came, beside what is there: the person's own variations and notes stay. Nothing is written. */
+export async function nextCanvas(
   ctx: Ctx,
   home: ArtifactHome,
   file: string,
   { canvas, comments }: { canvas: OpenedCanvas | null; comments: readonly SharedComment[] },
-): Promise<void> {
-  if (canvas === null && comments.length === 0) return
+): Promise<NextCanvas> {
   const path = canvasPath(home, file)
   await safeArtifactPath(ctx, artifactAnchor(home), path)
   const here = await savedCanvas(ctx, home, file)
@@ -175,5 +179,9 @@ export async function openCanvas(
     layout: next,
     variations,
   }
-  await ctx.fs.atomicWrite(path, JSON.stringify(saved))
+  return {
+    path,
+    text: JSON.stringify(saved),
+    before: here === null ? null : JSON.stringify(here),
+  }
 }

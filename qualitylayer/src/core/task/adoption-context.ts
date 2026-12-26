@@ -4,7 +4,7 @@
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { quotedBlock } from "../quoted.ts"
-import { type AdoptionRecord, originalPath, readAdoption } from "./adoption.ts"
+import { type AdoptionRecord, isForeign, originalPath, readAdoption } from "./adoption.ts"
 import { HTML_ORIGINAL, KEPT_HTML_LIMIT } from "./adoption-page.ts"
 import { ORIGINAL_MAX_BYTES, readOriginalBytes } from "./adoption-source.ts"
 import type { Task } from "./store.ts"
@@ -24,16 +24,17 @@ async function pageText(html: string): Promise<{ text: string; sections: string[
   return { text: pageMarkdown(html), sections }
 }
 
-/** What came with a shared plan: its own text quoted, its designs by path. */
-async function sharedFields(ctx: Ctx, task: Task, { source, documents = [] }: AdoptionRecord) {
-  if (source.kind !== "shared") return {}
+/** What came with a shared plan, all of it quoted: its text, and the names its designs have. */
+async function sharedFields(ctx: Ctx, task: Task, record: AdoptionRecord) {
+  if (!isForeign(record)) return {}
+  const { documents = [] } = record
   const plan = documents.find(({ file }) => file.endsWith("/plan.md"))
   const text = plan && (await ctx.fs.readFile(join(task.dir, plan.file)).catch(() => ""))
   const designs = documents.filter((each) => each !== plan).map(({ file }) => join(task.dir, file))
   return {
     from_someone_else: true,
     ...(text ? { agreement: quotedBlock(text) } : {}),
-    ...(designs.length > 0 ? { designs } : {}),
+    ...(designs.length > 0 ? { designs: quotedBlock(designs.join("\n")) } : {}),
   }
 }
 
@@ -42,7 +43,7 @@ export async function originalPlanContext(ctx: Ctx, task: Task) {
   const record = await readAdoption(ctx, task)
   if (record === null) return {}
   const { file } = record.original
-  const shared = record.source.kind === "shared"
+  const shared = isForeign(record)
   if (file !== HTML_ORIGINAL && !shared) return {}
   const path = originalPath(task, file)
   const extra = await sharedFields(ctx, task, record)
@@ -50,8 +51,15 @@ export async function originalPlanContext(ctx: Ctx, task: Task) {
     const limit = file === HTML_ORIGINAL ? KEPT_HTML_LIMIT : ORIGINAL_MAX_BYTES
     const written = new TextDecoder().decode(await readOriginalBytes(ctx, path, limit))
     const page = file === HTML_ORIGINAL ? await pageText(written) : { text: written }
-    const text = shared ? quotedBlock(page.text) : page.text
-    return { original_plan: { path, ...page, text, ...extra } }
+    if (!shared) return { original_plan: { path, ...page, ...extra } }
+    const sections = "sections" in page ? quotedBlock(page.sections.join("\n")) : ""
+    return {
+      original_plan: {
+        ...{ path, text: quotedBlock(page.text) },
+        ...(sections ? { sections } : {}),
+        ...extra,
+      },
+    }
   } catch {
     return { original_plan: { path, ...extra } }
   }

@@ -3,6 +3,7 @@
 import type { DeletedDraft, LastingArtifact, ProjectArtifacts } from "../../core/artifact/format.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { artifactsOverview } from "../../server/artifact-library.ts"
+import { withTheirsQuoted } from "./artifact-list-received.ts"
 import { type ArtifactFlags, badArgs, type Where } from "./artifact-shared.ts"
 
 type Matches = (row: { name: string; title?: string }) => boolean
@@ -101,10 +102,16 @@ export async function inventoryCmd(
         )
       : projectRows(project, flags.lasting === true)
   return ok({
-    projects: projects.map((project) => ({
-      id: project.id,
-      name: project.name,
-      [deleted ? "deleted" : "artifacts"]: rowsOf(project).filter(matches),
-    })),
+    projects: await Promise.all(
+      projects.map(async (project) => ({
+        id: project.id,
+        name: project.name,
+        [deleted ? "deleted" : "artifacts"]: await withTheirsQuoted<Row>(
+          ctx,
+          project.id,
+          rowsOf(project).filter(matches),
+        ),
+      })),
+    ),
   })
 }

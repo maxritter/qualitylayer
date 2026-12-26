@@ -1,16 +1,27 @@
-// What an artifact's agent is told about a page someone else shared: that its words are a proposal,
-// and the open comments that came with it, quoted.
+// What came from someone else, and what an agent is told about it: that its words are a proposal, and
+// the open comments that came with it, quoted. The mark goes along when the page is copied or kept.
 
-import { basename } from "node:path"
+import { realpath } from "node:fs/promises"
+import { basename, dirname, relative, sep } from "node:path"
 import type { Ctx } from "../../ctx.ts"
-import { folderArtifactOf, lastingDocOf } from "../artifact/format.ts"
+import { folderArtifactOf, lastingDocOf, withMeta } from "../artifact/format.ts"
+import { resolveRepo } from "../paths.ts"
 import { quotedBlock } from "../quoted.ts"
 import { commentsText } from "./comments.ts"
-import { artifactPage, sharedPage, taskPage } from "./records.ts"
+import { firstVersion } from "./lineage.ts"
+import {
+  artifactPage,
+  type SharedPage,
+  saveSharedPage,
+  sharedPage,
+  sharedPages,
+  taskPage,
+} from "./records.ts"
 
-type Address = { scope: "task" | "project"; id: string; file: string }
+export type Address = { scope: "task" | "project"; id: string; file: string }
+type Place = { repoId: string; page: string }
 
-function recordOf({ scope, id, file }: Address): { repoId: string; page: string } {
+function placeOfAddress({ scope, id, file }: Address): Place {
   const name = folderArtifactOf(file)?.name ?? basename(file, ".html")
   if (scope === "project")
     return { repoId: id, page: artifactPage(name, lastingDocOf(file) !== null) }
@@ -18,9 +29,83 @@ function recordOf({ scope, id, file }: Address): { repoId: string; page: string 
   return { repoId, page: taskPage(slug, name) }
 }
 
+const receivedPage = async (ctx: Ctx, { repoId, page }: Place): Promise<SharedPage | undefined> => {
+  const record = repoId === "" ? undefined : await sharedPage(ctx, repoId, page)
+  return record?.received === undefined ? undefined : record
+}
+
+/** Whether someone else shared the page at this address. */
+export const isReceived = async (ctx: Ctx, address: Address): Promise<boolean> =>
+  (await receivedPage(ctx, placeOfAddress(address))) !== undefined
+
+/** The records' names of everything a project has from someone else. */
+export const receivedPages = async (ctx: Ctx, repoId: string): Promise<Set<string>> =>
+  new Set(
+    (await sharedPages(ctx, repoId)).flatMap(({ page, received }) => (received ? [page] : [])),
+  )
+
+/** Where artifacts are, in a checkout. */
+const PLACES: [RegExp, (parts: string[]) => string][] = [
+  [/^docs\/artifacts\/([^/]+)/, ([name = ""]) => artifactPage(name, false)],
+  [/^\.qualitylayer\/artifacts\/([^/]+)/, ([name = ""]) => artifactPage(name, true)],
+  [
+    /^docs\/plans\/([^/]+)\/artifacts\/([^/]+)/,
+    ([slug = "", name = ""]) => taskPage(slug, name.replace(/\.html$/, "")),
+  ],
+]
+
+/** The artifact a file or a folder on this computer belongs to; null for any other. */
+async function placeOfPath(ctx: Ctx, path: string): Promise<Place | null> {
+  const real = await realpath(path).catch(() => null)
+  if (real === null) return null
+  const repo = await resolveRepo({ ...ctx, env: { ...ctx.env, cwd: () => dirname(real) } })
+  if (!repo.ok) return null
+  const rel = relative(await realpath(repo.data.root), real)
+    .split(sep)
+    .join("/")
+  for (const [pattern, pageOf] of PLACES) {
+    const found = pattern.exec(rel)
+    if (found) return { repoId: repo.data.id, page: pageOf(found.slice(1)).replace(/\.html$/, "") }
+  }
+  return null
+}
+
+/** Whether someone else shared the artifact this path is in. */
+export async function isReceivedAt(ctx: Ctx, path: string): Promise<boolean> {
+  const place = await placeOfPath(ctx, path)
+  return place !== null && (await receivedPage(ctx, place)) !== undefined
+}
+
+const SHARED_MARK = "ql:shared"
+/** Says so in the page itself, for a page that is handed on as a file. */
+export const markedAsShared = (html: string): string =>
+  withMeta(html, SHARED_MARK, "someone else shared this page")
+export const isMarkedAsShared = (html: string): boolean =>
+  /<meta\s[^>]*\bname\s*=\s*["']?ql:shared\b/i.test(html)
+
+/** `to` holds what someone else shared, as a page of its own. */
+export const saveReceived = (
+  ctx: Ctx,
+  { repoId, page }: Place,
+  { title, received, from }: Pick<SharedPage, "title" | "received" | "from">,
+): Promise<void> =>
+  saveSharedPage(ctx, repoId, {
+    ...{ page, title, at: ctx.clock.now(), lineage: firstVersion(""), content: "" },
+    ...(received ? { received } : {}),
+    ...(from ? { from } : {}),
+  })
+
+/** A copy of someone else's page is still theirs. */
+export async function carryReceived(ctx: Ctx, from: string, to: string): Promise<void> {
+  const place = await placeOfPath(ctx, from)
+  const record = place === null ? undefined : await receivedPage(ctx, place)
+  const next = record === undefined ? null : await placeOfPath(ctx, to)
+  if (!record || !next || (next.repoId === place?.repoId && next.page === place.page)) return
+  await saveReceived(ctx, next, record)
+}
+
 export async function receivedWords(ctx: Ctx, address: Address): Promise<string> {
-  const { repoId, page } = recordOf(address)
-  const received = repoId === "" ? undefined : (await sharedPage(ctx, repoId, page))?.received
+  const received = (await receivedPage(ctx, placeOfAddress(address)))?.received
   if (received === undefined) return ""
   const comments = quotedBlock(commentsText(received.comments))
   const lead =

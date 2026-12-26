@@ -1,9 +1,9 @@
 // What the data block of a shared page holds: the page's own source, what belongs to it and where
 // this version stands. `write` packs it; `readBundle` takes nothing on trust.
 
-import { createHash } from "node:crypto"
 import { VERSION } from "../version.ts"
 import { packBlock } from "./block.ts"
+import { sha256 } from "./digest.ts"
 import type { Lineage, SharedComment, ShareKind, ShareShape } from "./types.ts"
 
 /** The format this QualityLayer writes and the newest it reads. New fields need no new number. */
@@ -40,8 +40,7 @@ export type Bundle = {
 /** The groups of files a bundle has, in the order they are written. */
 export const FILE_GROUPS = ["files", "canvases", "documents", "designs"] as const
 
-export const sha256 = (bytes: Uint8Array | string): string =>
-  createHash("sha256").update(bytes).digest("hex")
+export { sha256 }
 
 export const textFile = (path: string, text: string): SharedFile => ({
   path,
@@ -77,13 +76,15 @@ export function writeBundle(bundle: Bundle): string | null {
   })
 }
 
-/** What a version is known by: every file it holds and its open comments, never when or by whom. */
-export function contentDigest(
-  bundle: Pick<Bundle, (typeof FILE_GROUPS)[number] | "comments" | "title">,
-): string {
+/**
+ * What a version is known by: everything it holds and says about itself, its open comments with it,
+ * never when it was shared or by whom.
+ */
+export function contentDigest(bundle: Omit<Bundle, "sharedAt" | "lineage" | "omitted">): string {
   const files = FILE_GROUPS.flatMap((group) =>
     bundle[group].map(({ path, bytes }) => [group, path, sha256(bytes)]),
   )
   files.sort((a, b) => a.join("\0").localeCompare(b.join("\0")))
-  return sha256(JSON.stringify([bundle.title, files, bundle.comments]))
+  const { kind, shape, title, purpose, entry, type = "", comments } = bundle
+  return sha256(JSON.stringify([kind, shape, title, purpose, entry, type, files, comments]))
 }

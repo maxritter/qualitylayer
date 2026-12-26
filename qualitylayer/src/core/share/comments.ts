@@ -5,7 +5,7 @@
 import { spotOf } from "../../server/artifact-spot.ts"
 import type { ArtifactAnchor, ArtifactElementRef } from "../artifact/format.ts"
 import type { Comment } from "../gate/comment-types.ts"
-import type { Cleaner } from "./clean.ts"
+import { type Cleaner, cleaned } from "./clean.ts"
 import { SHARE_COMMENT_MAX, SHARE_COMMENTS_MAX } from "./limits.ts"
 import type { SharedComment } from "./types.ts"
 import { oneLine, plainWords } from "./words.ts"
@@ -54,7 +54,7 @@ export function openComments(
       ...(quote || spot?.quote ? { quote: clean(quote || (spot?.quote ?? "")) } : {}),
       ...((section ?? spot?.section) ? { section: clean(section ?? spot?.section ?? "") } : {}),
       ...(docs.size > 1 ? { page: doc.split("/").at(-1) ?? "" } : {}),
-      ...(spot ? { spot: sharedSpot(spot) } : {}),
+      ...(spot ? { spot: cleaned(sharedSpot(spot), clean) } : {}),
     }))
 }
 

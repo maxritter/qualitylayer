@@ -1,6 +1,7 @@
 // An artifact's page as the original a task can start from.
 
 import { artifactAnchor, safeArtifactPath } from "../core/artifact/workspace.ts"
+import { isReceived, markedAsShared } from "../core/share/received.ts"
 import { HTML_LIMIT, HTML_ORIGINAL, packPlanPage, tooLarge } from "../core/task/adoption-page.ts"
 import { checkOriginal } from "../core/task/adoption-source.ts"
 import { type Ctx, err, ok } from "../ctx.ts"
@@ -22,7 +23,9 @@ export async function originalArtifact(
     const checked = checkOriginal(await ctx.fs.readRegularFile(path, HTML_LIMIT), HTML_ORIGINAL)
     if (!checked.ok) return checked
     const packed = await packPlanPage(ctx, path, checked.data)
-    return packed.ok ? ok({ html: packed.data }) : packed
+    if (!packed.ok) return packed
+    const theirs = await isReceived(ctx, { scope, id, file })
+    return ok({ html: theirs ? markedAsShared(packed.data) : packed.data })
   } catch (error) {
     return err({
       code: "bad_args",

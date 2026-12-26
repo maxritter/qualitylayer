@@ -24,6 +24,12 @@ import { sharedDocument } from "./plan-text.ts"
 import { shareRefused } from "./refusal.ts"
 import type { ShareKind } from "./types.ts"
 
+/** The folders whose paths do not leave with a task's page; a plan names its evidence by its own. */
+export const planRoots = ({ repoRoot, slug }: Pick<Task, "repoRoot" | "slug">): string[] => [
+  repoRoot,
+  `docs/plans/${slug}`,
+]
+
 export type SharedStop = { task: Task; stop: Stop; kind: Exclude<ShareKind, "artifact"> }
 
 /** The designs a plan shows, by the name it uses for each. */

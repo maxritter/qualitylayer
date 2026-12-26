@@ -1,6 +1,7 @@
 import { dirname, join } from "node:path"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { artifactAliasWrite, moveArtifactWithRecords } from "../records/record-aliases.ts"
+import { carryReceived } from "../share/received.ts"
 import { renameSharedArtifact } from "../share/records.ts"
 import { changeDraft } from "./deleted-drafts.ts"
 import { folderArtifactOf, lastingDocOf } from "./format.ts"
@@ -160,11 +161,14 @@ export async function mutateArtifact(
     const folder = await workspaceFolder(ctx, home)
     const lock = join(folder, ".workspace-lock")
     await safeArtifactPath(ctx, artifactAnchor(home), lock)
-    return await ctx.fs.withLock(lock, async () =>
+    const done = await ctx.fs.withLock(lock, async () =>
       isDraftChange(change)
         ? mutateDraft(ctx, home, file, change)
         : runLockedMutation(ctx, home, file, path, change),
     )
+    if (done.ok && (change.action === "copy" || change.action === "copyDraft"))
+      await carryReceived(ctx, path, await checkedPath(ctx, home, done.data.file))
+    return done
   } catch (cause) {
     return failure(cause)
   }

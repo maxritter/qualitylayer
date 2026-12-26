@@ -60,10 +60,26 @@ function withoutPrivateSections(body: string): string {
     .join("\n")
 }
 
+/** `[dial]: evidence/dial.png`, the place a picture or a link names further up. */
+const LOCAL_PLACE = /^ {0,3}\[([^\]\n]+)\]:[ \t]*\n?[ \t]*<?(?!https?:|data:|mailto:|#)\S.*$/gim
+const PICTURE = /!\[((?:[^[\]]|\[[^\]]*\])*)\](?:\((?:[^()]|\([^()]*\))*\)|\[([^\]]*)\])?/g
+const ONLINE = /^!\[[\s\S]*\]\(\s*<?(?:https?|data):/i
+const labelOf = (text: string): string => text.trim().replace(/\s+/g, " ").toLowerCase()
+
 /** Pictures stand in files here, and comments are notes to an agent. */
 function withoutLocalMarks(body: string): string {
-  const comments = body.replace(/<!--[\s\S]*?-->/g, "")
-  return comments.replace(/!\[([^\]]*)\]\((?!https?:|data:)[^)]*\)/g, "$1")
+  const gone = new Set<string>()
+  const text = body.replace(/<!--[\s\S]*?-->/g, "").replace(LOCAL_PLACE, (_, label: string) => {
+    gone.add(labelOf(label))
+    return ""
+  })
+  return text
+    .replace(PICTURE, (picture, words: string, label?: string) => {
+      const inline = /\]\((?:[^()]|\([^()]*\))*\)$/.test(picture)
+      if (inline) return ONLINE.test(picture) ? picture : words
+      return gone.has(labelOf(label || words)) ? words : picture
+    })
+    .replace(/<img\b[^>]*>/gi, (tag) => (/\bsrc\s*=\s*["']?(?:https?|data):/i.test(tag) ? tag : ""))
 }
 
 export function sharedDocument(

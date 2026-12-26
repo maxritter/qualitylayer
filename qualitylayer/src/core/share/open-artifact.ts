@@ -20,7 +20,7 @@ import { ensureProjectRegistered, workspaceFolder } from "../artifact/workspace-
 import { exportName } from "../export/prepare.ts"
 import { ARTIFACT_SOURCE_MAX_BYTES } from "../home-caps.ts"
 import { type Bundle, type SharedFile, textOf } from "./bundle.ts"
-import { type OpenedCanvas, openCanvas, readCanvas } from "./open-canvas.ts"
+import { type NextCanvas, nextCanvas, type OpenedCanvas, readCanvas } from "./open-canvas.ts"
 import { shareRefused } from "./refusal.ts"
 import type { SharedComment } from "./types.ts"
 
@@ -61,7 +61,7 @@ export function plainPage(html: string, title: string): Result<OpenedPage> {
 }
 
 /** Names with a meaning of their own: a task's pages, a design fixed in a plan, a picture in the chat. */
-const RESERVED = /^(?:page|selection|show-me)-/
+export const RESERVED = /^(?:page|selection|show-me)-/
 
 /** A free name for the page. The Library's names count too: one name finds one artifact. */
 async function freeName(ctx: Ctx, home: ProjectHome, title: string): Promise<string> {
@@ -81,18 +81,22 @@ async function freeName(ctx: Ctx, home: ProjectHome, title: string): Promise<str
   }
 }
 
-export const configText = ({ shape, title, purpose, entry }: OpenedPage): string =>
-  `${JSON.stringify(
-    {
-      v: 1,
-      ...(shape === "design" ? { kind: "design" } : {}),
-      title,
-      purpose,
-      entry: shape === "design" ? "index.html" : entry,
-    },
-    null,
-    2,
-  )}\n`
+/** The page of a folder that is looked at first. */
+export const entryOf = ({ shape, entry }: OpenedPage): string =>
+  shape === "design" ? "index.html" : entry
+
+export const configText = (page: OpenedPage, before: object = {}): string => {
+  const { shape, title, purpose } = page
+  const config = {
+    ...before,
+    v: 1,
+    ...(shape === "design" ? { kind: "design" } : {}),
+    title,
+    purpose,
+    entry: entryOf(page),
+  }
+  return `${JSON.stringify(config, null, 2)}\n`
+}
 
 /** A design outside the Library is looked at as a page, drawn here from its own files. */
 async function drawDesign(dir: string, title: string): Promise<string> {
@@ -106,13 +110,13 @@ async function drawDesign(dir: string, title: string): Promise<string> {
   return withTitle(html, title)
 }
 
-/** `drawn`: a design also gets the page it is looked at by; the Library shows it without one. */
-export async function writeFiles(dir: string, page: OpenedPage, drawn = true): Promise<void> {
+/** The files that came; a design also gets the page it is looked at by. */
+export async function writeFiles(dir: string, page: OpenedPage): Promise<void> {
   for (const { path, bytes } of page.files) {
     await mkdir(dirname(join(dir, path)), { recursive: true })
     await writeFile(join(dir, path), bytes)
   }
-  if (drawn && page.shape === "design")
+  if (page.shape === "design")
     await writeFile(join(dir, "index.html"), await drawDesign(dir, page.title))
 }
 
@@ -124,26 +128,12 @@ export const describedPage = ({ title, purpose, files }: OpenedPage): string => 
     : withMeta(withTitle(html, title), "description", purpose)
 }
 
-async function newFolder(home: ProjectHome, name: string, page: OpenedPage): Promise<string> {
-  const parts = PROJECT_ARTIFACTS.split("/")
-  const problem = await ensureFolders(home.root, parts)
-  if (problem !== null) throw new Error(problem)
-  await appearing(join(home.root, ...parts, name), async (staging) => {
-    await writeFiles(staging, page)
-    await writeFile(join(staging, LASTING_CONFIG), configText(page))
-  })
-  const entry = page.shape === "design" ? "index.html" : page.entry
-  return `${PROJECT_ARTIFACTS}/${name}/${entry}`
-}
-
-/** Everything that stands beside the pages: each canvas with its page, a comment with the page it names. */
-export async function openBeside(
+async function canvasesFor(
   ctx: Ctx,
   home: ArtifactHome,
   file: string,
   { shape, entry, files, canvases, comments }: OpenedPage,
-): Promise<void> {
-  await workspaceFolder(ctx, home)
+): Promise<NextCanvas[]> {
   const folder = shape === "folder"
   const main = folder ? entry : "index.html"
   const own = new Set(folder ? files.map(({ path }) => path) : [main])
@@ -152,13 +142,63 @@ export async function openBeside(
     ...canvases.keys().filter((page) => own.has(page)),
     ...comments.map(pageOf),
   ])
-  for (const page of pages) {
-    const at = folder ? `${dirname(file)}/${page}` : file
-    await openCanvas(ctx, home, at, {
-      canvas: canvases.get(page) ?? null,
-      comments: comments.filter((comment) => pageOf(comment) === page),
-    })
+  return Promise.all(
+    [...pages].map((page) =>
+      nextCanvas(ctx, home, folder ? `${dirname(file)}/${page}` : file, {
+        canvas: canvases.get(page) ?? null,
+        comments: comments.filter((comment) => pageOf(comment) === page),
+      }),
+    ),
+  )
+}
+
+/**
+ * Puts everything that stands beside the pages in place (each canvas with its page, a comment with the
+ * page it names), then the pages with `put`. When either fails, what stood beside them is as it was.
+ */
+export async function withBeside<T>(
+  ctx: Ctx,
+  home: ArtifactHome,
+  { file, page }: { file: string; page: OpenedPage },
+  put: () => Promise<Result<T>>,
+): Promise<Result<T>> {
+  await workspaceFolder(ctx, home)
+  const canvases = await canvasesFor(ctx, home, file, page)
+  const undo = async () => {
+    for (const { path, before } of canvases)
+      await (before === null ? ctx.fs.remove(path) : ctx.fs.atomicWrite(path, before))
   }
+  try {
+    for (const { path, text } of canvases) await ctx.fs.atomicWrite(path, text)
+    const done = await put()
+    if (!done.ok) await undo()
+    return done
+  } catch (cause) {
+    await undo()
+    throw cause
+  }
+}
+
+/** Writes the pages of a new artifact, whole or not at all. */
+async function putNew(
+  ctx: Ctx,
+  home: ProjectHome,
+  { name, file }: { name: string; file: string },
+  page: OpenedPage,
+): Promise<Result<{ name: string; file: string }>> {
+  if (page.shape === "page") {
+    const written = await mutateArtifact(ctx, home, file, {
+      action: "write",
+      expected: "0",
+      html: describedPage(page),
+    })
+    return written.ok ? ok({ name, file }) : written
+  }
+  await appearing(join(home.root, PROJECT_ARTIFACTS, name), async (staging) => {
+    await writeFiles(staging, page)
+    await writeFile(join(staging, LASTING_CONFIG), configText(page))
+  })
+  return ok({ name, file })
 }
 
 /** A new artifact of the project, only on this computer. */
@@ -169,21 +209,16 @@ export async function openAsNew(
 ): Promise<Result<{ name: string; file: string }>> {
   try {
     await ensureProjectRegistered(ctx, home)
+    const problem = await ensureFolders(home.root, PROJECT_ARTIFACTS.split("/"))
+    if (problem !== null) throw new Error(problem)
     const name = await freeName(ctx, home, page.title)
-    let file: string
-    if (page.shape === "page") {
-      const written = await mutateArtifact(ctx, home, `${PROJECT_ARTIFACTS}/${name}.html`, {
-        action: "write",
-        expected: "0",
-        html: describedPage(page),
-      })
-      if (!written.ok) return written
-      file = written.data.file
-    } else file = await newFolder(home, name, page)
+    const at = page.shape === "page" ? `${name}.html` : `${name}/${entryOf(page)}`
+    const file = `${PROJECT_ARTIFACTS}/${at}`
     const common = await ctx.git.commonDir(home.root)
     if (common !== null) await excludeArtifacts(ctx, common, "project")
-    await openBeside(ctx, home, file, page)
-    return ok({ name, file })
+    return await withBeside(ctx, home, { file, page }, () =>
+      putNew(ctx, home, { name, file }, page),
+    )
   } catch (cause) {
     return openFailed(cause)
   }

@@ -13,7 +13,7 @@ import { readLasting } from "../core/artifact/lasting.ts"
 import { lastingHome } from "../core/artifact/lasting-home.ts"
 import { type ArtifactHome, findArtifact } from "../core/artifact/store.ts"
 import type { SharedArtifact } from "../core/share/gather.ts"
-import type { SharedStop } from "../core/share/gather-stop.ts"
+import { planRoots, type SharedStop } from "../core/share/gather-stop.ts"
 import { artifactPage, taskPage } from "../core/share/records.ts"
 import { stopPageName } from "../core/stop/names.ts"
 import { finalStop, planStop, type Stop, stopOfFile, taskStops } from "../core/stop/stops.ts"
@@ -35,7 +35,7 @@ function kindOf(task: Task, stop: Stop): SharedStop["kind"] {
 export const stopTarget = (task: Task, stop: Stop): ShareTarget => ({
   repoId: task.repoId,
   page: taskPage(task.slug, stopPageName(stop.id)),
-  roots: [task.repoRoot],
+  roots: planRoots(task),
   stop: { task, stop, kind: kindOf(task, stop) },
 })
 

@@ -10,6 +10,7 @@ import {
 } from "../../core/artifact/lasting-write.ts"
 import { excludeArtifacts, findArtifact } from "../../core/artifact/store.ts"
 import { keepArtifactRevision } from "../../core/artifact/workspace.ts"
+import { carryReceived, isReceivedAt } from "../../core/share/received.ts"
 import { registerProject } from "../../core/task/store.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { copyProjectPage } from "./artifact-copy.ts"
@@ -46,6 +47,11 @@ async function copyLastingAsProject(
     ...(typeof flags.purpose === "string" ? { purpose: flags.purpose.trim() } : {}),
   })
   if (!copied.ok) return copied
+  await carryReceived(
+    ctx,
+    join(at.repo.root, LASTING_ARTIFACTS, asked.artifact),
+    join(at.repo.root, copied.data.file),
+  )
   await excludeArtifacts(ctx, at.repo.commonDir, "project")
   await registerProject(ctx, at.repo)
   const found = await findArtifact(ctx, projectHome(at.repo), copied.data.draft)
@@ -107,8 +113,11 @@ async function draftOnInTask(
   const initial = await keepArtifactRevision(ctx, home, file)
   if (!initial.ok) return initial
   await excludeArtifacts(ctx, at.repo.commonDir, "task")
+  const from = join(task.repoRoot, LASTING_ARTIFACTS, asked.artifact)
+  await carryReceived(ctx, from, path)
   const lasting = await readLasting(task.repoRoot, asked.artifact)
-  const title = lasting.ok ? lasting.data.config.title : asked.artifact
+  const own = lasting.ok && !(await isReceivedAt(ctx, from))
+  const title = own ? lasting.data.config.title : asked.artifact
   const label = `${title}${draftOn.page !== undefined ? ` (${draftOn.page})` : ""}`
   const current = await startCurrent(ctx, home, at, draft, initial.data.revision)
   return ok({

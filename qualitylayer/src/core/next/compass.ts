@@ -5,11 +5,11 @@
 
 import { freshHandoverMessage, isWaitMove, messageOf, moveStateOf, outsideWaitOf } from "#engine"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
-import { readConfig } from "../config.ts"
 import type { CompassOpen } from "../engine-client/contract.ts"
 import { withFactoryStage } from "../factory-runtime/stage-compass.ts"
 import { flowStepOf, type GateMode } from "../flow.ts"
 import { planReviewQuestionMove, readGate } from "../gate/gate.ts"
+import { approvalsOf } from "../gate/plan-approval.ts"
 import { type SharedCheckoutOverlap, sharedOverlapNotice } from "../git/session-edits.ts"
 import { matchingStartRoute, readStart } from "../handoff/start.ts"
 import { hasBriefBeenSeen } from "../next-once.ts"
@@ -165,8 +165,7 @@ async function taskCompass(ctx: Ctx, task: Task, words: string): Promise<Result<
   const named = words.toLowerCase().includes(task.slug)
   const meant = words === "" || named ? null : (meantVerb(words, state) ?? startOf(words))
   const moves = offeredMoves(state, briefSeen ? briefed : null, findingQuestion)
-  const gateMode =
-    state.stage === "plan" ? (task.gateMode ?? (await readConfig(ctx)).gateMode) : undefined
+  const gateMode = state.stage === "plan" ? await approvalsOf(ctx, task) : undefined
   const outside = outsideWaitOf(ctx, task, state, gateMode)
   const line =
     outside?.message ??

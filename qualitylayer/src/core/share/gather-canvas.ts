@@ -13,7 +13,7 @@ import {
   sourceRevision,
 } from "../artifact/workspace.ts"
 import { type SharedFile, textFile } from "./bundle.ts"
-import type { Cleaner } from "./clean.ts"
+import { type Cleaner, cleaned } from "./clean.ts"
 
 export type SharedCanvas = {
   layout: CanvasLayout
@@ -37,17 +37,9 @@ export async function savedCanvas(
   return JSON.parse(await boundedRead(ctx, path, CANVAS_MAX_BYTES)) as SavedCanvas
 }
 
-function cleanLayout({ frames, links, pages }: CanvasLayout, clean: Cleaner): CanvasLayout {
-  return {
-    pages,
-    links,
-    frames: frames.map((frame) => ({
-      ...frame,
-      name: clean(frame.name),
-      ...(frame.note === undefined ? {} : { note: clean(frame.note) }),
-    })),
-  }
-}
+/** The parts of a layout by name, so nothing a later canvas keeps beside them leaves unseen. */
+const cleanLayout = ({ frames, links, pages }: CanvasLayout, clean: Cleaner): CanvasLayout =>
+  cleaned({ frames, links, pages }, clean)
 
 /** One page's canvas as it travels; null while the page has nothing beside it. */
 export async function gatherCanvas(

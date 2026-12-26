@@ -4,10 +4,11 @@
 import { artifactExportInput } from "../core/export/prepare.ts"
 import type { ExportInput, ExportPage } from "../core/export/types.ts"
 import { withBlock } from "../core/share/block.ts"
-import { contentDigest, textFile, textOf, writeBundle } from "../core/share/bundle.ts"
+import { type Bundle, contentDigest, textFile, textOf, writeBundle } from "../core/share/bundle.ts"
 import { cleanerFor } from "../core/share/clean.ts"
 import { type Gathered, gatherArtifact, type SharedArtifact } from "../core/share/gather.ts"
 import { datedProof, gatherStop, type SharedStop } from "../core/share/gather-stop.ts"
+import { stillNames } from "../core/share/last-look.ts"
 import { SHARE_PAGE_MAX_BYTES } from "../core/share/limits.ts"
 import { nextVersion } from "../core/share/lineage.ts"
 import { sharedPage } from "../core/share/records.ts"
@@ -70,13 +71,10 @@ function dated(gathered: Gathered, at: number): Gathered {
   }
 }
 
-/** `own`: the person's own file, whose document reads as their Export always did. */
-type Drawn = Gathered & { own: boolean }
-
 function drawnInput(
   ctx: Ctx,
   target: ShareTarget,
-  gathered: Drawn,
+  gathered: Gathered,
   pages: ExportPage[],
 ): Promise<Result<ExportInput>> {
   const [document] = gathered.documents
@@ -85,14 +83,14 @@ function drawnInput(
   const step = target.stop.kind === "plan" ? "plan" : "verify"
   return writtenDocumentInput(ctx, target.stop.task, step, {
     format: "html",
-    ...(gathered.own ? {} : { text: textOf(document) }),
+    text: textOf(document),
   })
 }
 
 async function drawnPage(
   ctx: Ctx,
   target: ShareTarget,
-  gathered: Drawn,
+  gathered: Gathered,
   pages: ExportPage[],
 ): Promise<Result<string>> {
   const input = await drawnInput(ctx, target, gathered, pages)
@@ -113,6 +111,9 @@ export type SharePage = {
   warning?: string
 }
 
+/** What of it is packed: a reader's pages are looked at as they were drawn. */
+const sharedParts = ({ readable: _, hidden: _h, ...bundle }: Gathered & Bundle): Bundle => bundle
+
 const hiddenPages = (hidden: number) =>
   hidden === 0
     ? ""
@@ -128,12 +129,12 @@ export async function buildSharePage(
   ctx: Ctx,
   target: ShareTarget,
   version: SharedVersion,
-  { own = false }: { own?: boolean } = {},
 ): Promise<Result<SharePage>> {
   const at = ctx.clock.now()
-  const gathered = { ...dated(version.gathered, at), own }
+  const gathered = dated(version.gathered, at)
   const { readable } = gathered
-  const block = writeBundle({ ...gathered, sharedAt: at, lineage: version.lineage })
+  const bundle = { ...gathered, sharedAt: at, lineage: version.lineage }
+  const block = writeBundle(bundle)
   const views = readable.length > 1 ? [readable, readable.slice(0, 1)] : [readable]
   let refusal: Result<never> = shareRefused(
     "too_large",
@@ -154,6 +155,12 @@ export async function buildSharePage(
     block === null ? undefined : drawn.find(({ html }) => fits(withBlock(html, block)))
   const chosen = withSource ?? drawn.find(({ html }) => fits(html))
   if (!chosen) return refusal
+  const named = await stillNames(ctx, target, { html: chosen.html, bundle: sharedParts(bundle) })
+  if (named !== null)
+    return shareRefused(
+      "refused",
+      `Nothing left this computer: the page still names ${named}. Take it out of the page or its comments, then try again.`,
+    )
   const notes = [hiddenPages(chosen.hidden), withSource ? "" : NO_SOURCE].filter(Boolean)
   return ok({
     title: gathered.title,

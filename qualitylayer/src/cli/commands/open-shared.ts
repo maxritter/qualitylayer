@@ -18,7 +18,7 @@ const describe = ({ kind, title, round, contents, omitted, comments }: Preview) 
   kind,
   ...(round === null ? {} : { version: round }),
   holds: holdsWords(contents),
-  ...(omitted.length > 0 ? { left_out: omitted } : {}),
+  ...(omitted.length > 0 ? { left_out: quotedBlock(omitted.join("\n")) } : {}),
   words: quotedBlock([title, commentsText(comments)].filter(Boolean).join("\n\n")),
 })
 
@@ -60,7 +60,7 @@ function openQuestion(
   const changed = changedHere ? " and was changed here since" : ""
   return nothingYet(
     preview,
-    `${same}${changed}. Ask the person: --new-version puts this one over it and keeps the old one in its history, --copy makes a separate one.`,
+    `${same}${changed}. Ask the person: --new-version puts this one over it and keeps the old one ${copy.kind === "artifact" && copy.earlier === "copy" ? "whole beside it" : "in its history"}, --copy makes a separate one.`,
   )
 }
 
@@ -80,8 +80,9 @@ function openedReply(opened: OpenedShare, preview: Preview): Result<unknown> {
     opened: true,
     artifact: opened.name,
     file: opened.file,
+    ...(opened.earlier ? { earlier: opened.earlier.file } : {}),
     message: opened.replaced
-      ? "The new version is in place; the earlier one is in the artifact's history."
+      ? `The new version is in place; ${opened.earlier ? `the earlier one stays whole beside it as ${opened.earlier.name}.` : "the earlier one is in the artifact's history."}`
       : `It is on this computer only; Git does not see it. Look at it with qualitylayer artifact show ${opened.name} --project.`,
   })
 }

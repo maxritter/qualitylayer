@@ -8,6 +8,7 @@ import { commentsHolder } from "../core/artifact/store.ts"
 import { type Comment, readComments, resolveArtifactComment } from "../core/gate/comments.ts"
 import { resolveThread } from "../core/interaction-docs/threads.ts"
 import { startAnswering } from "../core/review/answers.ts"
+import { isReceived } from "../core/share/received.ts"
 import { isArchived } from "../core/task/archive.ts"
 import type { Task } from "../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
@@ -176,7 +177,8 @@ export async function openArtifact(
   if (!found.ok) return found
   const path = await openableArtifact(found.data.folder, found.data.path, body.how)
   if (!path.ok) return path
-  if (body.how === "browser" && body.viewer === true)
-    return openInViewer(scope, id, file, body, browser)
+  // Someone else's page never runs outside the viewer's closed frame.
+  const closed = body.viewer === true || (await isReceived(ctx, { scope, id, file }))
+  if (body.how === "browser" && closed) return openInViewer(scope, id, file, body, browser)
   return openFile(path.data.how, path.data.path, opener.platform, opener.run)
 }

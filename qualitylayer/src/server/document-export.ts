@@ -154,7 +154,7 @@ export async function writtenDocumentInput(
     title: documentTitle(task.title, step),
     state: text === undefined ? recordedDecision(await currentTaskGate(ctx, task)) : "",
     designs: await drawDesigns(ctx, task, markdown),
-    evidence: await readPictures(ctx, task, markdown),
+    evidence: text === undefined ? await readPictures(ctx, task, markdown) : {},
   })
   return prepared(chrome, html)
 }

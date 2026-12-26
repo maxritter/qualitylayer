@@ -6,7 +6,7 @@ The agent uses `qualitylayer check task T<n> --repo <checkout>` for a card's Ver
 
 QualityLayer never auto-commits in either repository. Verify and Review inspect `git diff <base>...HEAD`, the working tree, and untracked files in each approved checkout directly. The primary checkout's branch and release destination stay with the primary repository.
 
-When the person adds to an approved Plan during Implement, record their addition in `01-plan.md` as an `> [!ADDED] build · <why>` block. Then run `qualitylayer plan amend --by user --note "<what changed>" --asked "<their exact words>"`. The words are found in the chat, an answer or a comment since the approval; without them the command is refused (`src/core/gate/amend-asked.ts`).
+When the person adds to an approved Plan during Implement, record their addition in `01-plan.md` as an `> [!ADDED] build · <why>` block. Then run `qualitylayer plan amend --by user --note "<what changed>" --asked "<their exact words>"`. The words are found in the chat, an answer or a comment since the approval, or in a note that went out with it; without them the command is refused (`src/core/gate/amend-asked.ts`).
 
 ## Approved Plan waiting for an outside build
 

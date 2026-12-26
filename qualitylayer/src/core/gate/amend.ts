@@ -174,7 +174,7 @@ function emptyAmendResult(plan: string, by: AmendOptions["by"]): Result<AmendRes
     message:
       `Nothing in the approved Plan changed, so nothing was amended. A card is yours to change in ${agentFileOf("implement")} without an amendment. ` +
       `To amend, change ${plan} first, then run plan amend. Something the person decided during the build goes in ${plan} as a quote block ` +
-      'that opens `> [!ADDED] build · <why>`, its text on the `>` lines after it, then `plan amend --by user --asked "<their exact words>"`. ' +
+      'that opens `> [!ADDED] build · <why>`, its text on the `>` lines after it, then `qualitylayer plan amend --by user --note "<what changed and why>" --asked "<their exact words>"`. ' +
       "A note that changes no promise goes under Notes as a tactical line.",
   })
 }

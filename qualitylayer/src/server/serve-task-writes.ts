@@ -82,18 +82,19 @@ async function handleTaskSpecialRoutes(
 
 /** The person's approvals and answers on a task. */
 const BY_PERSON = new Set(["gate", "build-here", "factory-gate", "landing", "question"])
+/** Where they write to their agents, whose words `plan amend --asked` can quote. */
+const SAID_BY_PERSON = new Set(["comments", "feedback", "verify-feedback"])
 const ONLY_PERSON =
-  "Only the person approves and answers: in the App, or in their agent's chat. The App's key does not do it for them."
+  "Only the person approves, answers and comments: in the App, or in their agent's chat. The App's key does not do it for them."
 
-/** Whether this is an approval or an answer from a program that only holds the key: it never signed in. */
-function decidesWithoutPerson(deps: TaskRouteDeps, parts: string[], request: Request): boolean {
-  const theirs =
-    BY_PERSON.has(parts[3] ?? "") || (parts[3] === "interaction" && parts[4] === "turn")
-  return (
-    theirs &&
-    request.method !== "GET" &&
-    sessionAuthority(request, deps.checked)?.keyPaired !== true
-  )
+/** Whether a program that only holds the key approves, answers or comments here: it never signed in. */
+function speaksForPerson(deps: TaskRouteDeps, parts: string[], request: Request): boolean {
+  if (request.method === "GET") return false
+  const authority = sessionAuthority(request, deps.checked)
+  const [, , , part = "", , action = ""] = parts
+  if (SAID_BY_PERSON.has(part === "artifacts" ? action : part)) return authority === null
+  const theirs = BY_PERSON.has(part) || (part === "interaction" && parts[4] === "turn")
+  return theirs && authority?.keyPaired !== true
 }
 
 export async function handleTasksApiRoute(
@@ -104,7 +105,7 @@ export async function handleTasksApiRoute(
 ): Promise<Response | null> {
   const id = parts[2]
   if (id === undefined) return handleTaskCollectionRoute(deps, request, url)
-  if (decidesWithoutPerson(deps, parts, request))
+  if (speaksForPerson(deps, parts, request))
     return json(err({ code: "not_owner", message: ONLY_PERSON }))
   const mayChange =
     sessionAuthority(request, deps.checked)?.keyPaired === true ||

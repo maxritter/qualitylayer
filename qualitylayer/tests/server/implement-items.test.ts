@@ -10,6 +10,7 @@ import type { Item } from "../../src/core/items.ts"
 import { type Ctx, realCtx } from "../../src/ctx.ts"
 import { admitted } from "../helpers/admission.ts"
 import { runAgent, taskFolder } from "../helpers/scriptedAgent.ts"
+import { signedIn } from "../helpers/signedIn.ts"
 import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 
 const TOKEN = "test-token-test-token-test-token"
@@ -46,7 +47,10 @@ async function world(): Promise<World> {
   const ctx = realCtx({ env: repo.env, cwd: repo.repo })
   const { createHandler } = await import("../../src/server/serve.ts")
   const { Hub } = await import("../../src/server/watch.ts")
-  const handle = createHandler(admitted(ctx), { port: PORT, token: TOKEN }, new Hub())
+  const handle = signedIn(
+    createHandler(admitted(ctx), { port: PORT, token: TOKEN }, new Hub()),
+    TOKEN,
+  )
   const call = (path: string, init: RequestInit = {}) =>
     handle(
       new Request(`${BASE}${path}`, {

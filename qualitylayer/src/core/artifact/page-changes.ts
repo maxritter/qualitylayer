@@ -130,6 +130,16 @@ export function changesMessage(
   return `${head}${follow}\n\n${listed(changes)}`
 }
 
+/** The person's own words in a message to their agent: of a page they changed, what its texts say now. */
+export function ownTexts(message: string): string {
+  if (textsChanged(message) === null) return message
+  return message
+    .split("\n")
+    .filter((line) => line.startsWith("   ") && !line.startsWith("   Before: "))
+    .map((line) => line.replace(/^ {3}(?:After: )?/, ""))
+    .join("\n")
+}
+
 /** How many texts such a message is about, for a person who reads it back; null for their own words. */
 export function textsChanged(message: string): number | null {
   const said = /^I changed (?:a text|(\d+) texts) on \S+ myself\./.exec(message)

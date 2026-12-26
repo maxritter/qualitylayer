@@ -2,7 +2,7 @@ import { basename } from "node:path"
 import { type DefaultTreeAdapterMap, parse } from "parse5"
 import { sessionIdentity } from "../../core/agents/detect.ts"
 import { type ArtifactFile, type ArtifactHome, commentsHolder } from "../../core/artifact/store.ts"
-import { addArtifactComment } from "../../core/gate/comments.ts"
+import { addPageComment } from "../../core/gate/comment-places.ts"
 import { heldIn } from "../../core/task/prompts.ts"
 import { userMessages } from "../../core/task/session-proof.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
@@ -98,12 +98,9 @@ export async function addTypedArtifactComment(
           ...(section === undefined ? {} : { section }),
           ...(page === undefined ? {} : { page }),
         }
-  const comment = await addArtifactComment(
-    ctx,
-    commentsHolder(ctx, home),
-    entry.file,
-    asked,
-    location,
-  )
+  const comment = await addPageComment(ctx, commentsHolder(ctx, home), entry.file, {
+    ...{ remark: asked, via: "chat" },
+    ...(location === undefined ? {} : { spot: location }),
+  })
   return ok({ artifact: entry.name, file: entry.file, comment })
 }

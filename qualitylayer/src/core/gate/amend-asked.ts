@@ -3,6 +3,7 @@
 
 import { pickOf } from "#engine"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
+import { ownTexts } from "../artifact/page-changes.ts"
 import { readVerifyExit } from "../next/verify-exit-file.ts"
 import { aboutTask, askedInChat, whoDecides } from "../run/person-asked.ts"
 import { asksBack, saidInFull } from "../task/prompt-words.ts"
@@ -39,9 +40,11 @@ async function saidOnTask(ctx: Ctx, task: Task, quote: string, since = 0): Promi
       answered.findLast(({ id }) => id === exit.id),
     )
   if (picked?.words) answers.push(picked.words)
+  // A note they wrote before they approved and nobody had answered by then went along as work to do.
   const comments = (await readComments(ctx, task))
-    .filter(({ created, source, via }) => created > since && !source && !via)
-    .map(({ remark }) => remark)
+    .filter(({ source, via }) => !source && !via)
+    .filter(({ answered, resolved }) => (answered ?? resolved ?? Infinity) > since)
+    .map(({ remark }) => ownTexts(remark))
   return [...answers, ...comments].some((said) => saidInFull(said, quote, { pasted: true }))
 }
 

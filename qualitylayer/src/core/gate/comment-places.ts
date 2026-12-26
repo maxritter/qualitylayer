@@ -132,7 +132,7 @@ export async function addPageComment(
   ctx: Ctx,
   holder: Holder,
   file: string,
-  { spot, ...said }: Pick<Comment, "remark" | "spot" | "from_someone_else">,
+  { spot, ...said }: Pick<Comment, "remark" | "spot" | "via" | "from_someone_else">,
 ): Promise<Comment> {
   return ctx.fs.withLock(join(holder.runtimeDir, "comments.lock"), async () => {
     const current = await readComments(ctx, holder)

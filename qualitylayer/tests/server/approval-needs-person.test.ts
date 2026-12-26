@@ -2,6 +2,7 @@
 // a program that only read the server's key. Everything runs against a real listening server.
 
 import { afterAll, beforeAll, beforeEach, expect, mock, test } from "bun:test"
+import { readComments } from "../../src/core/gate/comments.ts"
 import { open } from "../../src/core/gate/gate.ts"
 import { readGate } from "../../src/core/gate/gate-types.ts"
 import type { Task } from "../../src/core/task/store.ts"
@@ -71,7 +72,7 @@ test("the App's key approves and answers nothing, and says who does", async () =
   expect(refused.status).toBe(403)
   const { error } = (await refused.json()) as { error: { code: string; message: string } }
   expect(error.code).toBe("not_owner")
-  expect(error.message).toStartWith("Only the person approves and answers: in the App")
+  expect(error.message).toStartWith("Only the person approves, answers and comments: in the App")
   for (const path of [
     "build-here",
     "factory-gate",
@@ -81,6 +82,22 @@ test("the App's key approves and answers nothing, and says who does", async () =
   ])
     expect([path, (await post(path, byKey, await approval())).status]).toEqual([path, 403])
   expect(await decision()).toBe("pending")
+})
+
+test("the key alone writes no comment in the person's name; a browser that signed in does", async () => {
+  const said = { comments: [{ quote: "", remark: "Yes, send the version." }], doc: PLAN }
+  const put = (headers: Record<string, string>) =>
+    fetch(`http://127.0.0.1:${server.port}/api/tasks/${encodeURIComponent(id)}/comments`, {
+      method: "PUT",
+      headers: { "content-type": "application/json", ...headers },
+      body: JSON.stringify(said),
+    })
+  expect((await put(byKey)).status).toBe(403)
+  for (const path of ["comments/build", "verify-feedback", "artifacts/plan.html/comments"])
+    expect([path, (await post(path, byKey, { text: "Yes" })).status]).toEqual([path, 403])
+  expect(await readComments(w.ctx, task)).toEqual([])
+  expect((await put(await byBrowser(true))).status).toBe(200)
+  expect(await readComments(w.ctx, task)).toMatchObject([{ remark: "Yes, send the version." }])
 })
 
 test("the key still reads the task and wakes its agent", async () => {

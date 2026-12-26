@@ -33,7 +33,7 @@ export const APPROVE_PULL_REQUEST = "Approve and open a pull request"
 export const APPROVE_ONLY = "Approve only"
 
 /** The Plan is approved: any later edit of it goes through `plan amend` so what changed is on record. */
-export const PLAN_APPROVED_RULE = `The Plan is approved. Every edit to it from now on goes through \`qualitylayer plan amend --by agent --note "<what changed, and why>"\`; leave that call's block exactly as it is.`
+export const PLAN_APPROVED_RULE = `The Plan is approved. Every edit to it from now on goes through \`qualitylayer plan amend --by agent --note "<what changed, and why>"\`, or, where it changes what the person agreed, through \`--by user\` with \`--asked "<their exact words>"\` added; leave that call's block exactly as it is.`
 
 /** What the person is told when their typed approval came before the App showed the final gate. */
 export const NOT_SHOWN_YET =

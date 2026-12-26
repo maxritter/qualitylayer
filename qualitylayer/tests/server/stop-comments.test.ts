@@ -28,6 +28,7 @@ import { createHandler } from "../../src/server/serve.ts"
 import { decideStageGate } from "../../src/server/stage-decisions.ts"
 import { Hub } from "../../src/server/watch.ts"
 import { admitted } from "../helpers/admission.ts"
+import { signedIn } from "../helpers/signedIn.ts"
 import { replaceBody, TASK_PLAN, TASK_PLAN_AGENTS } from "../helpers/taskDocs.ts"
 import { type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 import { type FixtureApi, sendComments } from "../release/page-feedback.ts"
@@ -160,7 +161,7 @@ async function fixture(factory: string, stop: string) {
     })
   }
   const token = "test-round"
-  const handler = createHandler(admitted(ctx), { port: 41976, token }, new Hub())
+  const handler = signedIn(createHandler(admitted(ctx), { port: 41976, token }, new Hub()), token)
   const origin = "http://127.0.0.1:41976"
   const api: FixtureApi = (path, init) =>
     handler(

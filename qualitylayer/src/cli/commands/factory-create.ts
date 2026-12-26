@@ -133,7 +133,13 @@ export async function handleCopy(
     checkoutId: scope.checkoutId,
     factoryId: sourceId,
   }
-  const copy = await copyFactory(ctx, scope.root, sourceRef, targetName, mode, on("overwrite"))
+  const copy = await copyFactory(ctx, {
+    root: scope.root,
+    ref: sourceRef,
+    target: targetName,
+    mode,
+    overwrite: on("overwrite"),
+  })
   if (copy.collision)
     return bad(
       `Factory already exists at ${copy.target}. Choose a new --as name or confirm with --overwrite.`,

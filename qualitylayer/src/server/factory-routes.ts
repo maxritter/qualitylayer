@@ -232,14 +232,13 @@ async function handleCopyOrEject(deps: FactoryRouteDeps, request: Request): Prom
     )
   }
 
-  const result = await copyFactory(
-    deps.ctx,
-    checkout.root,
-    { projectId, checkoutId: checkout.checkoutId, factoryId },
-    validName,
+  const result = await copyFactory(deps.ctx, {
+    root: checkout.root,
+    ref: { projectId, checkoutId: checkout.checkoutId, factoryId },
+    target: validName,
     mode,
-    raw.overwrite === true,
-  )
+    overwrite: raw.overwrite === true,
+  })
   if (result.collision)
     return errJson(409, "factory_exists", "Choose a different name or confirm overwrite.", result)
   const writtenFiles = result.files

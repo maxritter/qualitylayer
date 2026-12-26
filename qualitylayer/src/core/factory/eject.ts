@@ -82,14 +82,18 @@ async function assertValidCopy(
     )
 }
 
-export async function copyFactory(
-  ctx: Ctx,
-  root: string,
-  ref: FactoryRef,
-  target: string,
-  mode: "copy" | "eject",
-  overwrite = false,
-) {
+export type FactoryCopyRequest = {
+  /** The checkout the copy is written to. */
+  root: string
+  ref: FactoryRef
+  /** The copy's own factory id. */
+  target: string
+  mode: "copy" | "eject"
+  overwrite: boolean
+}
+
+export async function copyFactory(ctx: Ctx, request: FactoryCopyRequest) {
+  const { root, ref, target, mode, overwrite } = request
   const dir = `${FACTORIES_REPO_DIR}/${target}`
   const path = resolveContainedPath(root, dir, { allowMissingLeaf: true })
   const collision = { collision: true as const, target: dir, factoryId: target }

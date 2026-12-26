@@ -586,6 +586,12 @@ jobs:
         env:
           QL_RELEASE_EXPORTS: "{}"
         shell: bash
+      - name: Test the backend package as deployment prepares it
+        working-directory: docs/site
+        run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py" bash "${{ github.workspace }}/.github/private-workflows/ci-commands/8980c6f4a7f734a7146663f217b7f2a7723e55456b9029b0a7af3d3bcc9ddbfd.sh"
+        env:
+          QL_RELEASE_EXPORTS: "{}"
+        shell: bash
       - name: Build production pages and App demo with only site dependencies
         working-directory: docs/site
         env:

@@ -18,6 +18,7 @@ on:
       - .github/workflows/scripts/**
       - .github/actions/unlock/**
       - .github/scripts/check_source_policy.py
+      - .github/scripts/source_policy_*.py
       - .github/private-paths.txt
       - .github/private-folders.txt
       - .github/private-workflows/ci-commands/**
@@ -39,6 +40,7 @@ on:
       - install.ps1
       - .github/workflows/qualitylayer-ci.yml
       - .github/scripts/check_source_policy.py
+      - .github/scripts/source_policy_*.py
       - .github/private-paths.txt
       - .github/private-folders.txt
   workflow_dispatch:

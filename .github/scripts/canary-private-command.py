@@ -364,16 +364,21 @@ def cockpit_runner_case(root, workspace, file):
     package = workspace / "qualitylayer"
     scripts = package / "scripts"
     scripts.mkdir()
+    # Any readable file says this copy is unlocked, so the runner builds the stand-in binary below.
+    licence = package / "src/core/licence/index.ts"
+    licence.parent.mkdir(parents=True)
+    licence.write_text("export {}\n")
     actual = Path(__file__).resolve().parents[2] / "qualitylayer/scripts"
-    runner_files = ("test.ts", "smoke-files.ts", "test-output.ts", "test-reaper.ts", "test-run-record.ts",
-                    "test-source-snapshot.ts", "test-tiers.ts", "test-ui-assets.ts", "test-ui-preload.ts")
-    for name in runner_files:
-        shutil.copyfile(actual / name, scripts / name)
+    # Every file of the runner, however it is split: a list of names here went stale each time.
+    for source in (*actual.glob("test*.ts"), actual / "smoke-files.ts", actual / "unlocked.ts"):
+        shutil.copyfile(source, scripts / source.name)
     shutil.copytree(actual / "test-source-snapshot", scripts / "test-source-snapshot")
     (package / "package.json").write_text(json.dumps({
-        "scripts": {"test": "bun run scripts/test.ts", "build": "bun run scripts/build.ts"},
+        "scripts": {"test": "bun run scripts/test.ts", "build": "bun run scripts/build/build.ts"},
     }))
-    (scripts / "build.ts").write_text("""import { writeFileSync } from "node:fs"
+    (scripts / "build").mkdir()
+    (scripts / "build/entitled-home.ts").write_text("export {}\n")
+    (scripts / "build/build.ts").write_text("""import { writeFileSync } from "node:fs"
 const output = process.argv[process.argv.indexOf("--out") + 1]
 if (!output) throw new Error("Missing fixture binary path")
 writeFileSync(output, "#!/bin/sh\\nexit 0\\n", { mode: 0o700 })

@@ -110,8 +110,9 @@ browserTest(
     await frame.locator("h1").click()
     await page.keyboard.press("End")
     await page.keyboard.type(" now")
-    // The page is drawn a little smaller, which the middle of a short line does not allow for.
-    await frame.locator("p").click({ position: { x: 20, y: 4 } })
+    // Behind the words, so the cursor stands at their end, and high in the line: the page is drawn a
+    // little smaller, which the middle of a short line does not allow for.
+    await frame.locator("p").click({ position: { x: 500, y: 4 } })
     await page.keyboard.press("End")
     await page.keyboard.type(" Or ask us for an invoice, we send one the same day.", { delay: 40 })
     await page.keyboard.press("Enter")

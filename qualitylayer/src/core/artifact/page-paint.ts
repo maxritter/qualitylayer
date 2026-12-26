@@ -17,12 +17,13 @@ export const PAGE_PAINT = `(() => {
   const control = /^(?:canvas|video|audio|iframe|object|embed|input|textarea|select|button|progress|meter)$/i;
   const ours = (el) => el.hasAttribute("data-ql-bridge-ui") || el.hasAttribute("data-ql-theme-toggle");
   const placed = (box) => box.width >= 2 && box.height >= 2 && box.right + scrollX > 0 && box.bottom + scrollY > 0;
-  const named = (el) => el.getAttribute("role") === "img" || el.hasAttribute("aria-label");
-  const boxed = (el, css, box) => css.backgroundImage.includes("url(") || (named(el) && css.backgroundImage !== "none") || (box.width * box.height < innerWidth * innerHeight / 2
-    && (!/^(?:transparent|rgba\\(0, 0, 0, 0\\))$/.test(css.backgroundColor) || parseFloat(css.borderTopWidth) > 0));
+  const colour = (css) => /^(?:transparent|rgba\\(0, 0, 0, 0\\))$/.test(css.backgroundColor) ? "" : css.backgroundColor;
+  /** A gradient or a picture, a coloured area, a small box; a large one in the colour it stands on is only the page's ground. */
+  const boxed = (css, box, ground) => css.backgroundImage !== "none" || !["", ground].includes(colour(css))
+    || (box.width * box.height < innerWidth * innerHeight / 2 && (colour(css) !== "" || parseFloat(css.borderTopWidth) > 0));
   const pictured = (el) => /^img$/i.test(el.tagName) ? el.naturalWidth > 0 : /^svg$/i.test(el.tagName) && el.childElementCount > 0;
-  const drawn = (el, css, box) => placed(box) && el !== root && el !== body
-    && (control.test(el.tagName) || pictured(el) || boxed(el, css, box) || (el.tagName.includes("-") && !el.childNodes.length));
+  const drawn = (el, css, box, ground) => placed(box) && el !== root && el !== body
+    && (control.test(el.tagName) || pictured(el) || boxed(css, box, ground) || (el.tagName.includes("-") && !el.childNodes.length));
   const words = (text) => {
     if (!text.data.trim()) return false;
     const range = document.createRange();
@@ -37,16 +38,16 @@ export const PAGE_PAINT = `(() => {
   const lifts = (css) => [css.transform, css.filter, css.perspective].some((value) => value !== "none") || /paint|layout|strict|content/.test(css.contain);
   /** What a closed box around it hides, by position: in the flow, absolute and fixed. */
   const flow = { absolute: 1, fixed: 2 };
-  const seen = (el, shut) => {
+  const seen = (el, shut, ground) => {
     if (silent.test(el.tagName) || ours(el)) return false;
     const css = getComputedStyle(el), box = el.getBoundingClientRect(), visible = css.visibility === "visible";
     if (gone(css)) return false;
     const hidden = shut[flow[css.position] || 0];
-    if (visible && !hidden && drawn(el, css, box)) return true;
+    if (visible && !hidden && drawn(el, css, box, ground)) return true;
     const inside = hidden || closes(el, css, box);
     const within = [true, css.position !== "static" || lifts(css), lifts(css)].map((holds, at) => holds ? inside : shut[at]);
     return [...(el.shadowRoot ? el.shadowRoot.childNodes : []), ...el.childNodes]
-      .some((node) => node.nodeType === 1 ? seen(node, within) : node.nodeType === 3 && visible && !inside && words(node));
+      .some((node) => node.nodeType === 1 ? seen(node, within, colour(css) || ground) : node.nodeType === 3 && visible && !inside && words(node));
   };
   const hides = { display: "none", visibility: "hidden", opacity: "0" };
   const ruleOf = (el, name, rules) => {
@@ -64,7 +65,7 @@ export const PAGE_PAINT = `(() => {
     return "<" + el.tagName.toLowerCase() + "> has " + name + ": " + hides[name] + (rule ? ', from the rule "' + rule.slice(0, 120) + '"' : "");
   };
   if (!body) return { shows: false, content: false };
-  if (seen(root, [false, false, false])) return { shows: true, content: true };
+  if (seen(root, [false, false, false], "rgb(255, 255, 255)")) return { shows: true, content: true };
   const authored = (script) => !script.hasAttribute("data-ql") && !script.textContent.includes('"ql:artifact"');
   const content = [...body.childNodes].some((node) => node.nodeType === 3 && node.data.trim()) || [...body.querySelectorAll("*")].some((el) => !silent.test(el.tagName) && !ours(el))
     || [...document.scripts].some(authored);

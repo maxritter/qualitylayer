@@ -1,7 +1,8 @@
 // What the App says where a framed page shows nothing, and the ways on from there. The page itself is not
 // drawn here: its watcher's messages stand in for it (tests/server/blank-page.test.ts draws real ones).
 
-import { afterAll, afterEach, expect, mock, test } from "bun:test"
+import { afterAll, afterEach, expect, mock, spyOn, test } from "bun:test"
+import { PAGE_PAINT } from "../../src/core/artifact/page-paint.ts"
 import type { ArtifactMark } from "../../src/ui/artifact/ArtifactPageFrame.tsx"
 import { mountDom, unmountDom } from "../helpers/dom.ts"
 
@@ -34,6 +35,47 @@ const drawn = (extra: Extra = {}) => (
     {...extra}
   />
 )
+
+/** A browser's initial values, which the DOM here leaves empty. */
+const INITIAL = {
+  ...{ display: "block", opacity: "1", visibility: "visible", overflow: "visible" },
+  ...{ transform: "none", filter: "none", perspective: "none", contain: "none" },
+  ...{ position: "static", borderTopWidth: "0px" },
+}
+
+/** What the page's own look at itself says of one area as large as the window. */
+function paintOf(area: Partial<CSSStyleDeclaration>, page = "") {
+  const box = { width: 900, height: 600, right: 900, bottom: 600 } as DOMRect
+  const measured = spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(box)
+  const styled = spyOn(globalThis, "getComputedStyle").mockImplementation((element) => {
+    const { backgroundColor, backgroundImage } = (element as HTMLElement).style
+    return {
+      ...INITIAL,
+      backgroundColor: backgroundColor || "rgba(0, 0, 0, 0)",
+      backgroundImage: backgroundImage || "none",
+    } as CSSStyleDeclaration
+  })
+  document.body.innerHTML = "<div></div>"
+  document.body.style.backgroundColor = page
+  Object.assign((document.body.firstElementChild as HTMLElement).style, area)
+  try {
+    return new Function(`return ${PAGE_PAINT}()`)() as { shows: boolean; content: boolean }
+  } finally {
+    measured.mockRestore()
+    styled.mockRestore()
+    document.body.innerHTML = ""
+    document.body.style.backgroundColor = ""
+  }
+}
+
+test("a page drawn only with a gradient or a coloured area shows it, in the page's own colour nothing", () => {
+  const shows = { shows: true, content: true }
+  const blank = { shows: false, content: true }
+  expect(paintOf({ backgroundImage: "linear-gradient(red, blue)" })).toEqual(shows)
+  expect(paintOf({ backgroundColor: "rgb(0, 128, 128)" })).toEqual(shows)
+  expect(paintOf({ backgroundColor: "rgb(255, 255, 255)" })).toEqual(blank)
+  expect(paintOf({ backgroundColor: "rgb(17, 17, 17)" }, "rgb(17, 17, 17)")).toEqual(blank)
+})
 
 test("a page that shows in the other theme is offered there, and the notice leaves once it shows", () => {
   const view = rtl.render(drawn())

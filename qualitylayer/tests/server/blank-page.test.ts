@@ -136,9 +136,14 @@ describe.skipIf(chrome === null)("what a page shows", () => {
     expect(await shows("transform:scale(1)", "position:fixed")).toBe(false)
   })
 
-  test("a large gradient counts once it is named", async () => {
-    const sky = `<div role="img" aria-label="The sky" style="height:100vh;background:linear-gradient(teal,navy)"></div>`
-    expect((await paint(await opened("", sky))).shows).toBe(true)
+  test("a page drawn only with a gradient or a coloured area shows it, in the page's own colour nothing", async () => {
+    const sky = async (background: string, page = "") =>
+      (await paint(await opened(page, `<div style="height:100vh;background:${background}"></div>`)))
+        .shows
+    expect(await sky("linear-gradient(teal,navy)")).toBe(true)
+    expect(await sky("teal")).toBe(true)
+    expect(await sky("#fff")).toBe(false)
+    expect(await sky("#111", "body{background:#111}")).toBe(false)
   })
 
   test.each([

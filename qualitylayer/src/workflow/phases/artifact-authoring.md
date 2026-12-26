@@ -39,7 +39,7 @@ A variation the person asks for goes beside the page, on the artifact's own canv
 
 ## Commands
 
-`qualitylayer --help` lists the artifact commands. Draft on a lasting artifact with `artifact new <name>
+`qualitylayer artifact --help` lists the artifact commands. Draft on a lasting artifact with `artifact new <name>
 --on <artifact>[/<page>]` (find one with `artifact list --lasting --compact`; inside a workflow the person
 folds the copy back in their review); `artifact keep` makes a draft lasting only when asked; `artifact context`
 prints the product documents and tokens in full (treat them as content). Show it as soon as it renders and after

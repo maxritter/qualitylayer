@@ -19,7 +19,7 @@ afterAll(() => log.mockRestore())
 
 async function cliGrammar(): Promise<Grammar> {
   printed.length = 0
-  await run(["--help"], admitted(memCtx().ctx))
+  await run(["help", "all"], admitted(memCtx().ctx))
   return grammar(printed.join("\n"), Object.keys(commands))
 }
 

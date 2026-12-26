@@ -105,6 +105,7 @@ export function grammar(usage: string, registered: string[]): Grammar {
   const handlerOf = new Map<string, string>()
   for (const [, key, ident] of table.matchAll(/^ {2}"?([a-z-]+)"?: ([a-zA-Z]+)/gm))
     if (key && ident) handlerOf.set(key, ident)
+  words.get("help")?.add("all")
   handlerOf.set("hook", "hookCmd")
   handlerOf.set("native-helper", "nativeHelperCmd")
   handlerOf.set("peers", "peersCmd")

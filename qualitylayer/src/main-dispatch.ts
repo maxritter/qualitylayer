@@ -75,15 +75,28 @@ function asksGeneralHelp(command: string, rest: string[]): boolean {
   return rest.includes("--help") || (rest.includes("-h") && !FREE_TEXT.has(command))
 }
 
+type HelpTexts = {
+  startPage: string
+  usage: string
+  usageOf: (cmd: string) => string
+  hasCommand: (cmd: string) => boolean
+}
+
+/** `help` is one page for a person, `help all` every command, `help <command>` that command's usage. */
+function helpPage(topic: string | undefined, texts: HelpTexts): string {
+  if (topic === undefined) return texts.startPage
+  return topic === "all" ? texts.usage : texts.usageOf(topic)
+}
+
 function handleHelpOrMeta(
   argv: string[],
   command: string | undefined,
   rest: string[],
   json: boolean,
-  meta: { usage: string; usageOf: (cmd: string) => string; hasCommand: (cmd: string) => boolean },
+  meta: HelpTexts,
 ): number | null {
   if (command === undefined || command === "help" || command === "--help") {
-    console.log(meta.usage)
+    console.log(helpPage(rest[0], meta))
     return command === undefined ? 1 : 0
   }
   if (command === "--version" || command === "version") {
@@ -152,7 +165,7 @@ export async function runSpecialCommand(
   ctx: Ctx,
   argv: string[],
   parsed: { command: string | undefined; rest: string[]; json: boolean },
-  meta: { usage: string; usageOf: (cmd: string) => string; hasCommand: (cmd: string) => boolean },
+  meta: HelpTexts,
 ): Promise<number | null> {
   const { command, rest, json } = parsed
   const metaCode = handleHelpOrMeta(argv, command, rest, json, meta)

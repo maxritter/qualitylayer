@@ -40,7 +40,37 @@ describe("help after a command", () => {
     })
   }
 
-  for (const args of [["--help"], ["quality", "--help"], ["quality", "scan", "--help"]]) {
+  test("help is one short page for a person; help all lists every command", async () => {
+    const shown = async (...args: string[]) => {
+      printed.length = 0
+      expect(await run(args, admitted(memCtx().ctx))).toBe(0)
+      return printed.join("\n")
+    }
+    const page = await shown("help")
+    expect(page).toBe(
+      [
+        "Start here",
+        "  qualitylayer app                  open the App",
+        '  qualitylayer task start "<idea>"  start a task',
+        "  qualitylayer tasks                see your tasks",
+        "  qualitylayer doctor               check that all is well",
+        "  qualitylayer licence status       see your licence",
+        "",
+        "All commands, also the agents' ones: qualitylayer help all",
+      ].join("\n"),
+    )
+    expect(await shown("--help")).toBe(page)
+    const all = await shown("help", "all")
+    expect(all).toContain("  qualitylayer brief [plan | implement | verify]")
+    expect(await shown("--help", "all")).toBe(all)
+    expect(await shown("help", "gate")).toBe(await shown("gate", "--help"))
+  })
+
+  for (const args of [
+    ["help", "all"],
+    ["quality", "--help"],
+    ["quality", "scan", "--help"],
+  ]) {
     test(`${args.join(" ")} advertises the security scan and its scope`, async () => {
       expect(await run(args, admitted(memCtx().ctx))).toBe(0)
       const line = printed
@@ -231,7 +261,7 @@ describe("what help offers an agent", () => {
   })
 
   test("the help lists the commands the build added, each on a line of its own", async () => {
-    expect(await run(["help"], admitted(memCtx().ctx))).toBe(0)
+    expect(await run(["help", "all"], admitted(memCtx().ctx))).toBe(0)
     const lines = printed.join("\n").split("\n")
     for (const form of ["qualitylayer build start", "qualitylayer build done"])
       expect(lines.some((line) => line.includes(form) && line.includes("("))).toBe(true)
@@ -251,7 +281,7 @@ describe("what help offers an agent", () => {
   })
 
   test("factory help lists overlay and makes the template optional", async () => {
-    expect(await run(["help"], admitted(memCtx().ctx))).toBe(0)
+    expect(await run(["help", "all"], admitted(memCtx().ctx))).toBe(0)
     expect(printed.join("\n")).toContain(
       "init <name> [--template <blueprint>] [--extends | --mode overlay|custom|eject]",
     )
@@ -265,7 +295,7 @@ describe("what help offers an agent", () => {
   })
 
   test("the general help names artifact shot --matrix, which artifact check points to", async () => {
-    expect(await run(["help"], admitted(memCtx().ctx))).toBe(0)
+    expect(await run(["help", "all"], admitted(memCtx().ctx))).toBe(0)
     const shot = printed
       .join("\n")
       .split("\n")

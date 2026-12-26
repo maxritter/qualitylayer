@@ -80,6 +80,21 @@ import { leadInstructions } from "./workflow/notice.ts"
 
 export { VERSION }
 
+/** What a person sees first; the full list is written mostly for agents. */
+const FIRST_COMMANDS = [
+  ["app", "open the App"],
+  ['task start "<idea>"', "start a task"],
+  ["tasks", "see your tasks"],
+  ["doctor", "check that all is well"],
+  ["licence status", "see your licence"],
+] as const
+const START_PAGE = [
+  "Start here",
+  ...FIRST_COMMANDS.map(([command, does]) => `  qualitylayer ${command.padEnd(21)}${does}`),
+  "",
+  "All commands, also the agents' ones: qualitylayer help all",
+].join("\n")
+
 const USAGE = `qualitylayer — ${FLOW_STEPS.map((step) => step.label).join(" → ")}: the planning-first harness for any coding agent
 
 workflow (ask your agent to plan or implement using QualityLayer or QL); \`next\` reads, every change is a verb:
@@ -406,7 +421,7 @@ async function runRegisteredCommand(
 ): Promise<number> {
   const handler = ownValue(commands, command)
   if (handler === undefined) {
-    const message = `unknown command "${command}". See them all: qualitylayer help`
+    const message = `unknown command "${command}". See them all: qualitylayer help all`
     return emit(err({ code: "bad_args", message }), json)
   }
   const denied = await checkCommandAccess(ctx, command, rest)
@@ -434,7 +449,12 @@ export async function run(argv: string[], baseCtx: Ctx): Promise<number> {
     ctx,
     argv,
     { command, rest, json },
-    { usage: USAGE, usageOf, hasCommand: (cmd) => Object.hasOwn(commands, cmd) },
+    {
+      startPage: START_PAGE,
+      usage: USAGE,
+      usageOf,
+      hasCommand: (cmd) => Object.hasOwn(commands, cmd),
+    },
   )
   if (specialCode !== null) return specialCode
   return runRegisteredCommand(ctx, command as string, rest, json)

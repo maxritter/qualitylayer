@@ -1,4 +1,5 @@
 import { pickProblem } from "../../core/interaction-docs/attachment-rules.ts"
+import { commandEnd, controlEnd, shortEnd, withoutSequences } from "../terminal-escapes.ts"
 
 export type TerminalImageUpload = (
   draft: string,
@@ -27,10 +28,7 @@ export const imagePaste = (path: string): string => `\x1b[200~ ${JSON.stringify(
  */
 export function imageEchoed(output: string, drawn: ReadonlySet<string>): string | undefined {
   // Escape sequences (colors, cursor moves, titles) can sit around and inside the drawn mark.
-  const escapes =
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: terminal output carries escape sequences
-    /\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-_])/g
-  const plain = output.replace(escapes, "")
+  const plain = withoutSequences(output, [controlEnd, commandEnd, shortEnd])
   return plain.match(/\[Image ?#?\d+\]/g)?.find((found) => !drawn.has(found))
 }
 

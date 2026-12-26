@@ -1,10 +1,7 @@
+import { commandEnd, controlEnd, withoutSequences } from "../terminal-escapes.ts"
+
 /** Show a saved terminal record as plain text; its original bytes stay in the record. */
 export function terminalText(text: string): string {
-  return (
-    text
-      // biome-ignore lint/suspicious/noControlCharactersInRegex: terminal OSC decorations, including hyperlink wrappers
-      .replace(/\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)/g, "")
-      // biome-ignore lint/suspicious/noControlCharactersInRegex: terminal CSI colour and cursor controls
-      .replace(/\u001b\[[0-?]*[ -/]*[@-~]/g, "")
-  )
+  // Titles and links go first: what they stood between can then close up to a colour of its own.
+  return withoutSequences(withoutSequences(text, [commandEnd]), [controlEnd])
 }

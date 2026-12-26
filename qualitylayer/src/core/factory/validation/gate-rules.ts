@@ -1,0 +1,123 @@
+// The gates of a factory: its one final approval, what it publishes, and what its automations may do.
+import { EXT, extensionOf, type Fields, listOf } from "../document-values.ts"
+import { isRecord, recordOrEmpty } from "../plain-record.ts"
+import type { RuleContext } from "./context.ts"
+import { addDiag } from "./diagnostics.ts"
+import { expectParameter } from "./parameter-rules.ts"
+import type { FlatStage } from "./tree.ts"
+
+type FlatGate = { name: string; gate: Fields; ext: Fields; stageExt: Fields; where: string }
+
+const gatesOf = ({ stage, path }: FlatStage): FlatGate[] =>
+  Object.entries(recordOrEmpty(stage.gates)).flatMap(([name, gate]) =>
+    isRecord(gate)
+      ? [
+          {
+            name,
+            gate,
+            ext: extensionOf(gate),
+            stageExt: extensionOf(stage),
+            where: `factory.yaml#${path}/gates/${name}`,
+          },
+        ]
+      : [],
+  )
+
+function checkFinalApproval({ kind, out }: RuleContext, gates: readonly FlatGate[]): void {
+  if (kind === "automation") return
+  const finals = gates.filter(({ ext }) => ext.final === true)
+  if (finals.length !== 1) {
+    addDiag(
+      out,
+      "ql.final-gate",
+      "factory.yaml#/blueprint",
+      `a ${kind} factory has exactly one final approval, found ${finals.length}`,
+    )
+  }
+  for (const { gate, stageExt, where } of finals) {
+    // A review builds nothing, so it has no Verify: its final approval is the last stage's own.
+    if (stageExt.surface !== "verify" && kind !== "review") {
+      addDiag(out, "ql.final-gate", where, "the final approval sits on the verify surface")
+    }
+    if (gate.when !== undefined) {
+      addDiag(out, "ql.final-gate", where, "the final approval always opens: it takes no `when`")
+    }
+  }
+}
+
+function checkPublishGates(
+  { root, out }: RuleContext,
+  gates: readonly FlatGate[],
+  actions: readonly string[],
+): void {
+  if (actions.some((action) => action.startsWith("pr.")) && !isRecord(root.pr)) {
+    addDiag(
+      out,
+      "ql.publish-gate",
+      `factory.yaml#/${EXT}`,
+      "a pull request action needs the pr block",
+    )
+  }
+  const pr = recordOrEmpty(root.pr)
+  if (actions.includes("pr.merge-own") && pr.merge !== "own-on-request") {
+    addDiag(
+      out,
+      "ql.merge",
+      `factory.yaml#/${EXT}/pr`,
+      "a merge gate needs pr.merge: own-on-request",
+    )
+  }
+  const creates = recordOrEmpty(pr.create).gate
+  if (typeof creates !== "string") return
+  const gate = gates.find(({ name }) => name === creates)
+  if (gate?.ext.kind !== "publish" || gate.ext.action !== "pr.create") {
+    addDiag(
+      out,
+      "ql.publish-gate",
+      `factory.yaml#/${EXT}/pr/create`,
+      `${creates} is no publish gate with action pr.create`,
+    )
+  }
+}
+
+function checkAutomationFactory(
+  { model, root, kind, out }: RuleContext,
+  actions: readonly string[],
+): void {
+  if (kind !== "automation") return
+  if (listOf(recordOrEmpty(root.triggers).from).length > 0) {
+    addDiag(
+      out,
+      "ql.automation",
+      `factory.yaml#/${EXT}/triggers`,
+      "an automation factory is not started by hand",
+    )
+  }
+  if (Object.keys(model.automations).length === 0) {
+    addDiag(out, "ql.automation", "automations/", "an automation factory needs an automation")
+  }
+  for (const [name, { frontmatter }] of Object.entries(model.automations)) {
+    const granted = listOf(extensionOf(frontmatter).grants).map(String)
+    for (const action of actions.filter((each) => !granted.includes(each))) {
+      addDiag(
+        out,
+        "ql.automation-grants",
+        `automations/${name}/automation.md`,
+        `${action} is asked for by a gate and missing from grants`,
+      )
+    }
+  }
+}
+
+export function checkGates(context: RuleContext): void {
+  const gates = context.stages.flatMap(gatesOf)
+  checkFinalApproval(context, gates)
+  for (const { ext, where } of gates) {
+    if (isRecord(ext.skipWhen)) expectParameter(context, ext.skipWhen, null, where)
+  }
+  const actions = gates
+    .filter(({ ext }) => ext.kind === "publish")
+    .map(({ ext }) => String(ext.action ?? ""))
+  checkPublishGates(context, gates, actions)
+  checkAutomationFactory(context, actions)
+}

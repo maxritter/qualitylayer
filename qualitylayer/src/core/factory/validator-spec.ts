@@ -1,826 +1,142 @@
 // Projects validated OFS v0.2.0 + x-qualitylayer documents into the frozen `FactorySpec` DTO.
 import {
-  type AutomationPolicy,
-  type CheckBlockId,
-  type ComponentRef,
-  type ComponentResultFormat,
-  type DeterministicEdgeFact,
-  type FactoryAutomationDef,
-  type FactoryBuiltinCheckUse,
   type FactoryDiagnostic,
-  type FactoryEdgeDef,
-  type FactoryGateDef,
   type FactoryJiraPolicy,
   type FactoryParameterDef,
   type FactoryPrPolicy,
-  type FactoryReviewDef,
-  type FactoryRoleId,
   type FactorySpec,
-  type FactoryStageDef,
-  type FactorySuiteDef,
-  type FactorySuiteStep,
-  type FactoryWorkerDef,
-  type FindingSeverity,
-  type LegacyStepProjection,
-  type MemoryStagePolicy,
-  type ModeInput,
   OFS_SCHEMA_VERSION,
-  type OfsWorkerRole,
-  type OutwardAction,
-  type ParamCondition,
-  type ParamRef,
-  type PermissionCeiling,
-  type PlanCustomSectionFormat,
-  type PlanSectionEdit,
   QL_FACTORY_PROFILE,
-  type StageGuardrails,
-  type StageSurface,
-  type WhenCondition,
-  type WorkerBindingSpec,
-  type WorkerFallbackEntry,
 } from "../../factory-contracts.ts"
-import type { PinnedComponentClosure } from "./components/expand.ts"
-import { parseDurationSeconds, parseParameterDefs } from "./components/manifest.ts"
+import { parseParameterDefs } from "./components/manifest.ts"
+import {
+  EXT,
+  type Fields,
+  flagOf,
+  given,
+  listOf,
+  oneOf,
+  recordOf,
+  stringsOf,
+  textOf,
+} from "./document-values.ts"
 import { stageOrderFrom } from "./graph.ts"
-import type { FrontmatterDocument, ParsedYamlDocument } from "./yaml-cst.ts"
-import { yamlSpanAt } from "./yaml-cst.ts"
+import { isRecord, recordOrEmpty } from "./plain-record.ts"
+import { buildAutomations, factoryPolicy, ownedCleanTreeCleanup } from "./spec/automations.ts"
+import { parseEdges } from "./spec/conditions.ts"
+import { buildReviews } from "./spec/reviews.ts"
+import { buildStagesMap, type StageSources } from "./spec/stages.ts"
+import { buildSuites } from "./spec/suites.ts"
+import { buildWorkers, permissionCeilingOf } from "./spec/workers.ts"
+import type { FrontmatterDocument } from "./yaml-cst.ts"
 
-const EXT = "x-qualitylayer"
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-}
-
-function normalizeMode(value: unknown): ModeInput | undefined {
-  if (value === false || value === "off") return "off"
-  if (value === "auto" || value === "always") return value
-  if (isRecord(value) && typeof value.param === "string") return { param: value.param }
-  return undefined
-}
-
-function parseCondition(value: unknown): ParamCondition | undefined {
-  if (!isRecord(value) || typeof value.param !== "string") return undefined
-  if (
-    "is" in value &&
-    (typeof value.is === "string" || typeof value.is === "boolean" || typeof value.is === "number")
-  ) {
-    return { param: value.param, is: value.is }
-  }
-  if (Array.isArray(value.in)) {
-    return { param: value.param, in: value.in as (string | boolean | number)[] }
-  }
-  return undefined
-}
-
-function parseEdges(
-  rawTo: unknown,
-  parsedDoc: ParsedYamlDocument | null,
-  baseSegments: readonly (string | number)[],
-): FactoryEdgeDef[] {
-  if (typeof rawTo === "string") return [{ stage: rawTo }]
-  if (!Array.isArray(rawTo)) return []
-  return rawTo.flatMap((entry, idx) => {
-    if (!isRecord(entry) || typeof entry.stage !== "string") return []
-    const ext = isRecord(entry[EXT]) ? entry[EXT] : null
-    const span = yamlSpanAt(parsedDoc, [...baseSegments, idx], "factory.yaml")
-    return [
-      {
-        stage: entry.stage,
-        ...(typeof entry.when === "string" ? { when: entry.when } : {}),
-        ...(ext && typeof ext.fact === "string" ? { fact: ext.fact as DeterministicEdgeFact } : {}),
-        ...(ext && typeof ext.gate === "string" ? { gate: ext.gate } : {}),
-        ...(span ? { span } : {}),
-      },
-    ]
-  })
-}
-
-export function parseSectionEdits(
-  rawEdits: unknown,
-  originFile?: string,
-): PlanSectionEdit[] | undefined {
-  if (!Array.isArray(rawEdits)) return undefined
-  const out: PlanSectionEdit[] = []
-  for (const item of rawEdits) {
-    if (!isRecord(item)) continue
-    if (typeof item.add === "string") {
-      const side = typeof item.before === "string" ? "before" : "after"
-      const target = String(item[side] ?? "")
-      out.push({
-        op: "add",
-        id: item.add,
-        title: String(item.title ?? item.add),
-        as: (item.as as PlanCustomSectionFormat) ?? "text",
-        anchor: { side, target },
-        ...(typeof item.hint === "string" ? { hint: item.hint } : {}),
-        ...(originFile ? { originFile } : {}),
-      })
-    } else if (typeof item.component === "string") {
-      const hasBefore = typeof item.before === "string"
-      const hasAfter = typeof item.after === "string"
-      out.push({
-        op: "component",
-        component: item.component as ComponentRef,
-        ...(typeof item.title === "string" ? { title: item.title } : {}),
-        ...(hasBefore
-          ? { anchor: { side: "before" as const, target: item.before as string } }
-          : hasAfter
-            ? { anchor: { side: "after" as const, target: item.after as string } }
-            : {}),
-      })
-    } else if (typeof item.move === "string") {
-      const side = typeof item.before === "string" ? "before" : "after"
-      const target = String(item[side] ?? "")
-      out.push({
-        op: "move",
-        target: item.move,
-        anchor: { side, target },
-      })
-    } else if (typeof item.omit === "string") {
-      out.push({ op: "omit", target: item.omit })
-    }
-  }
-  return out
-}
-
-function defaultStepProjection(
-  surface: StageSurface,
-  explicit: unknown,
-  previous: LegacyStepProjection | null,
-): LegacyStepProjection | null {
-  if (explicit === "plan" || explicit === "implement" || explicit === "verify") return explicit
-  if (surface === "plan") return "plan"
-  if (surface === "build") return "implement"
-  if (surface === "checks" || surface === "reviews" || surface === "verify") return "verify"
-  return previous ?? "implement"
-}
-
-function parseMemoryPolicy(value: unknown): MemoryStagePolicy {
-  if (value === false || value === "off") return "off"
-  if (value === "auto" || value === "read-only") return value
-  if (isRecord(value)) {
-    return {
-      read: Array.isArray(value.read)
-        ? (value.read as ("project" | "personal")[])
-        : Boolean(value.read),
-      capture: Boolean(value.capture),
-      maintain: Boolean(value.maintain),
-      ...(Array.isArray(value.tags) ? { tags: value.tags.map(String) } : {}),
-    }
-  }
-  return "auto"
-}
-
-/** The factory's files and components a stage refers to. */
-type StageSources = {
-  parsedDoc: ParsedYamlDocument | null
-  prompts: Record<string, FrontmatterDocument>
-  pages: Readonly<Record<string, string>>
-  components: PinnedComponentClosure
-}
-
-function buildStagesMap(
-  rawStages: Record<string, unknown>,
-  sources: StageSources,
-  baseSegments: readonly (string | number)[],
-  defaultWorker: string,
-): Record<string, FactoryStageDef> {
-  const { parsedDoc, prompts, pages, components } = sources
-  const stages: Record<string, FactoryStageDef> = {}
-  let prevStep: LegacyStepProjection | null = null
-
-  for (const [key, raw] of Object.entries(rawStages)) {
-    if (!isRecord(raw)) continue
-    const stagePath = [...baseSegments, key]
-    const ext = isRecord(raw[EXT]) ? raw[EXT] : {}
-    const surface = (typeof ext.surface === "string" ? ext.surface : "stage") as StageSurface
-    const stepProjection = defaultStepProjection(surface, ext.step, prevStep)
-    prevStep = stepProjection
-
-    const promptObj = isRecord(raw.prompt) ? raw.prompt : null
-    const promptFile = promptObj && typeof promptObj.file === "string" ? promptObj.file : undefined
-    const promptInline =
-      typeof raw.prompt === "string"
-        ? raw.prompt
-        : promptObj && typeof promptObj.inline === "string"
-          ? promptObj.inline
-          : undefined
-
-    const promptFm = promptFile ? prompts[promptFile]?.frontmatter : null
-    const fmExt = promptFm && isRecord(promptFm[EXT]) ? promptFm[EXT] : null
-    const pageFile = typeof ext.page === "string" ? ext.page : null
-    const pageText = pageFile === null ? undefined : pages[pageFile]
-    const allBlocks = (Array.isArray(ext.blocks) ? ext.blocks.map(String) : []) as ComponentRef[]
-    const buildBlocks = allBlocks.filter((ref) => components[ref]?.kind === "build-block")
-    const verifyBlocks = allBlocks.filter((ref) => components[ref]?.kind === "verify-block")
-    // A Plan block listed under `blocks` is a Plan section, placed where the block says it goes.
-    // A page of the stage's own names every section itself.
-    const planSections =
-      pageFile !== null
-        ? []
-        : [
-            ...(parseSectionEdits(fmExt?.sections, promptFile) ??
-              parseSectionEdits(ext.sections, "factory.yaml") ??
-              []),
-            ...allBlocks
-              .filter(
-                (ref) =>
-                  surface === "plan" && !buildBlocks.includes(ref) && !verifyBlocks.includes(ref),
-              )
-              .map((component) => ({ op: "component" as const, component })),
-          ]
-
-    const gates: Record<string, FactoryGateDef> = {}
-    const gateOrder: string[] = []
-    if (isRecord(raw.gates)) {
-      for (const [gateId, rawGate] of Object.entries(raw.gates)) {
-        if (!isRecord(rawGate)) continue
-        gateOrder.push(gateId)
-        const gExt = isRecord(rawGate[EXT]) ? rawGate[EXT] : {}
-        const gSpan = yamlSpanAt(parsedDoc, [...stagePath, "gates", gateId], "factory.yaml")
-        gates[gateId] = {
-          id: gateId,
-          ...(typeof rawGate.when === "string" ? { when: rawGate.when } : {}),
-          prompt: String(rawGate.prompt ?? ""),
-          outputs: String(rawGate.outputs ?? ""),
-          kind: (gExt.kind as FactoryGateDef["kind"]) ?? "approve",
-          final: gExt.final === true,
-          ...(parseCondition(gExt.skipWhen) ? { skipWhen: parseCondition(gExt.skipWhen) } : {}),
-          ...(typeof gExt.action === "string" ? { action: gExt.action as OutwardAction } : {}),
-          ...(gSpan ? { span: gSpan } : {}),
-        }
-      }
-    }
-
-    const sessionRaw = isRecord(ext.session) ? ext.session : {}
-    const sessionStartRaw = sessionRaw.start
-    const sessionStart: FactoryStageDef["session"]["start"] =
-      sessionStartRaw === "continue" ||
-      sessionStartRaw === "same" ||
-      sessionStartRaw === "fresh" ||
-      sessionStartRaw === "inherit"
-        ? sessionStartRaw
-        : isRecord(sessionStartRaw) && typeof sessionStartRaw.param === "string"
-          ? { param: sessionStartRaw.param }
-          : "inherit"
-    const sessionWrites: "none" | "workspace" =
-      sessionRaw.writes === "workspace" || (sessionRaw.writes === undefined && surface === "build")
-        ? "workspace"
-        : "none"
-
-    const loopRaw = isRecord(ext.loop) ? ext.loop : {}
-    const questionsRaw = ext.questions
-    const questions: FactoryStageDef["questions"] =
-      questionsRaw === "ask" || questionsRaw === "non-blocking"
-        ? questionsRaw
-        : questionsRaw === "off" || questionsRaw === false
-          ? "off"
-          : surface === "plan"
-            ? "ask"
-            : "off"
-
-    const nestedScope = isRecord(raw.stages)
-      ? (() => {
-          const startObj = isRecord(raw.start) ? raw.start : {}
-          const nested = buildStagesMap(
-            raw.stages,
-            sources,
-            [...stagePath, "stages"],
-            typeof raw.worker === "string" ? raw.worker : defaultWorker,
-          )
-          const start = parseEdges(startObj.to, parsedDoc, [...stagePath, "start", "to"])
-          return { start, stages: nested, stageOrder: stageOrderFrom(start, nested) }
-        })()
-      : undefined
-
-    const wb = isRecord(ext.whileBuilding) ? ext.whileBuilding : null
-    const concurrencyRaw = isRecord(ext.concurrency) ? ext.concurrency : null
-    const span = yamlSpanAt(parsedDoc, stagePath, "factory.yaml")
-
-    stages[key] = {
-      id: key,
-      ...(isRecord(ext.when) ? { when: ext.when as WhenCondition } : {}),
-      ...(isRecord(ext.guardrails) ? { guardrails: ext.guardrails as StageGuardrails } : {}),
-      displayName: typeof raw.displayName === "string" ? raw.displayName : key,
-      ...(typeof raw.description === "string" ? { description: raw.description } : {}),
-      worker: typeof raw.worker === "string" ? raw.worker : defaultWorker,
-      ...(typeof raw.inputs === "string" ? { inputs: raw.inputs } : {}),
-      ...(typeof raw.outputs === "string" ? { outputs: raw.outputs } : {}),
-      ...(promptFile ? { promptFile } : {}),
-      ...(promptInline ? { promptInline } : {}),
-      ...(nestedScope ? { scope: nestedScope } : {}),
-      gates,
-      gateOrder,
-      to: parseEdges(raw.to, parsedDoc, [...stagePath, "to"]),
-      surface,
-      stepProjection,
-      ...(typeof ext.icon === "string" ? { icon: ext.icon } : {}),
-      ...(typeof ext.uses === "string"
-        ? { usesOverride: ext.uses as FactoryStageDef["usesOverride"] }
-        : {}),
-      runner:
-        typeof ext.runner === "string"
-          ? ext.runner
-          : surface === "checks"
-            ? "ql/local-shell"
-            : "ql/local-cli",
-      questions,
-      session: { start: sessionStart, writes: sessionWrites },
-      loop: {
-        maxRounds: typeof loopRaw.maxRounds === "number" ? loopRaw.maxRounds : null,
-        onBlocked:
-          loopRaw.onBlocked === "ask" || loopRaw.onBlocked === "stop"
-            ? loopRaw.onBlocked
-            : "handback",
-      },
-      memory: parseMemoryPolicy(ext.memory),
-      ...(planSections.length > 0 ? { planSections } : {}),
-      ...(pageFile !== null && pageText !== undefined
-        ? { page: { file: pageFile, from: "factory" as const, text: pageText } }
-        : {}),
-      ...(buildBlocks.length > 0 ? { buildBlocks } : {}),
-      ...(wb
-        ? {
-            whileBuilding: {
-              ...(Array.isArray(wb.onSlice)
-                ? { onSlice: wb.onSlice.map(String) as (CheckBlockId | ComponentRef)[] }
-                : {}),
-              ...(Array.isArray(wb.onTurnEnd)
-                ? { onTurnEnd: wb.onTurnEnd.map(String) as (CheckBlockId | ComponentRef)[] }
-                : {}),
-              ...(parseCondition(wb.when) ? { when: parseCondition(wb.when) } : {}),
-            },
-          }
-        : {}),
-      ...(verifyBlocks.length > 0 ? { verifyBlocks } : {}),
-      ...(typeof ext.component === "string" ? { component: ext.component as ComponentRef } : {}),
-      ...(typeof ext.suite === "string" ? { suite: ext.suite } : {}),
-      ...(Array.isArray(ext.parallel) ? { parallel: ext.parallel.map(String) } : {}),
-      ...(concurrencyRaw && typeof concurrencyRaw.max === "number"
-        ? { concurrencyMax: concurrencyRaw.max }
-        : {}),
-      ...(span ? { span } : {}),
-    }
-  }
-
-  return stages
-}
-
-function buildSuites(
-  rawRoot: Record<string, unknown>,
-  parsedDoc: ParsedYamlDocument | null,
-): Record<string, FactorySuiteDef> {
-  const suites: Record<string, FactorySuiteDef> = {}
-  const checksObj = isRecord(rawRoot.checks) ? rawRoot.checks : null
-  const rawSuites = checksObj && isRecord(checksObj.suites) ? checksObj.suites : {}
-  for (const [id, rawSuite] of Object.entries(rawSuites)) {
-    if (!isRecord(rawSuite)) continue
-    const rawSteps = Array.isArray(rawSuite.steps) ? rawSuite.steps : []
-    const steps: FactorySuiteStep[] = []
-    for (const [idx, rawStep] of rawSteps.entries()) {
-      if (!isRecord(rawStep)) continue
-      const span = yamlSpanAt(
-        parsedDoc,
-        [EXT, "checks", "suites", id, "steps", idx],
-        "factory.yaml",
-      )
-      const whenObj = isRecord(rawStep.when) ? rawStep.when : null
-      const common = {
-        id:
-          typeof rawStep.id === "string"
-            ? rawStep.id
-            : typeof rawStep.use === "string"
-              ? rawStep.use
-              : typeof rawStep.component === "string"
-                ? (rawStep.component.split("/").at(-1) ?? `step-${idx}`)
-                : `step-${idx}`,
-        ...(typeof rawStep.label === "string" ? { label: rawStep.label } : {}),
-        required: rawStep.required !== false,
-        timeoutSeconds: parseDurationSeconds(rawStep.timeout, rawStep.use === "tla-ts" ? 60 : 120),
-        onUnavailable: (rawStep.onUnavailable === "recover" || rawStep.onUnavailable === "fail"
-          ? rawStep.onUnavailable
-          : "warn") as "recover" | "warn" | "fail",
-        onFail: (rawStep.onFail === "loop-to-implement" ? "loop-to-implement" : "evidence-only") as
-          | "loop-to-implement"
-          | "evidence-only",
-        ...(whenObj ? { when: whenObj as WhenCondition } : {}),
-        ...(whenObj && Array.isArray(whenObj.changed)
-          ? { whenChanged: whenObj.changed.map(String) }
-          : {}),
-        ...(Array.isArray(rawStep.cleanup) ? { cleanup: rawStep.cleanup.map(String) } : {}),
-        ...(typeof rawStep.enabled === "boolean"
-          ? { enabled: rawStep.enabled }
-          : isRecord(rawStep.enabled) && typeof rawStep.enabled.param === "string"
-            ? { enabled: { param: rawStep.enabled.param } }
-            : {}),
-        ...(span ? { span } : {}),
-      }
-      if (typeof rawStep.use === "string") {
-        const mode = normalizeMode(rawStep.mode)
-        const withObj = isRecord(rawStep.with) ? rawStep.with : undefined
-        steps.push({
-          ...common,
-          kind: "builtin",
-          use: rawStep.use as FactoryBuiltinCheckUse,
-          ...(mode ? { mode } : {}),
-          ...(withObj
-            ? {
-                with: withObj as {
-                  mode?: "structure" | "duplication"
-                  failOnNew?: boolean
-                  command?: string
-                  projectFile?: string
-                },
-              }
-            : {}),
-        })
-      } else if (typeof rawStep.component === "string") {
-        steps.push({
-          ...common,
-          kind: "component",
-          component: rawStep.component as ComponentRef,
-          ...(isRecord(rawStep.with)
-            ? { with: rawStep.with as Record<string, string | boolean | number> }
-            : {}),
-          resultFormat: "ql-check-result/v1" as ComponentResultFormat,
-          onSlice: rawStep.onSlice === true,
-        })
-      } else if (typeof rawStep.run === "string") {
-        steps.push({
-          ...common,
-          kind: "custom",
-          run: rawStep.run,
-          cwd: typeof rawStep.cwd === "string" ? rawStep.cwd : ".",
-          ...(typeof rawStep.since === "string" ? { since: rawStep.since } : {}),
-          ...(Array.isArray(rawStep.localTools)
-            ? { localTools: rawStep.localTools.map(String) }
-            : {}),
-        })
-      }
-    }
-    suites[id] = {
-      ...(typeof rawSuite.parallel === "boolean" ? { parallel: rawSuite.parallel } : {}),
-      ...(isRecord(rawSuite.concurrency) && typeof rawSuite.concurrency.max === "number"
-        ? { concurrency: { max: rawSuite.concurrency.max } }
-        : {}),
-      id,
-      ...(typeof rawSuite.label === "string" ? { label: rawSuite.label } : {}),
-      ...(typeof rawSuite.description === "string" ? { description: rawSuite.description } : {}),
-      ...(typeof rawSuite.base === "string" ||
-      (isRecord(rawSuite.base) && typeof rawSuite.base.param === "string")
-        ? { base: rawSuite.base as string | ParamRef }
-        : {}),
-      steps,
-    }
-  }
-  return suites
-}
-
-function buildReviews(rawRoot: Record<string, unknown>): Record<string, FactoryReviewDef> {
-  const reviews: Record<string, FactoryReviewDef> = {}
-  const rawReviews = isRecord(rawRoot.reviews) ? rawRoot.reviews : {}
-  for (const [id, raw] of Object.entries(rawReviews)) {
-    if (!isRecord(raw)) continue
-    const kind = (
-      typeof raw.kind === "string"
-        ? raw.kind
-        : typeof raw.component === "string"
-          ? "command"
-          : "code"
-    ) as FactoryReviewDef["kind"]
-    const mode = normalizeMode(raw.mode)
-    const when = isRecord(raw.when) ? (raw.when as WhenCondition) : undefined
-    const brief =
-      isRecord(raw.brief) && typeof raw.brief.file === "string" ? raw.brief.file : undefined
-    const fallback = isRecord(raw.fallback) ? raw.fallback : {}
-    const blocking =
-      isRecord(raw.blocking) && Array.isArray(raw.blocking.severities)
-        ? (raw.blocking.severities as FindingSeverity[])
-        : undefined
-    const points = isRecord(raw.points)
-      ? {
-          ...(typeof raw.points.plan === "string"
-            ? { plan: raw.points.plan as "off" | "risky" | "always" }
-            : {}),
-          ...(typeof raw.points.change === "string"
-            ? { change: raw.points.change as "off" | "risky" | "always" }
-            : {}),
-        }
-      : undefined
-    reviews[id] = {
-      id,
-      kind,
-      ...(typeof raw.component === "string" ? { component: raw.component as ComponentRef } : {}),
-      ...(typeof raw.label === "string" ? { label: raw.label } : {}),
-      ...(mode ? { mode } : {}),
-      ...(when ? { when } : {}),
-      ...(raw.point === "plan" || raw.point === "change" ? { point: raw.point } : {}),
-      ...(points ? { points } : {}),
-      ...(typeof raw.worker === "string" ? { worker: raw.worker } : {}),
-      ...(typeof raw.uses === "string"
-        ? { uses: raw.uses as FactoryRoleId }
-        : isRecord(raw.uses) && typeof raw.uses.param === "string"
-          ? { uses: { param: raw.uses.param } }
-          : {}),
-      ...(brief ? { briefFile: brief } : {}),
-      isolation:
-        raw.isolation === "read-only-worktree" || raw.isolation === "read-only-copy"
-          ? raw.isolation
-          : "auto",
-      familyConstraint:
-        raw.familyConstraint === "different-family" ||
-        (raw.familyConstraint === undefined && kind === "second-opinion")
-          ? "different-family"
-          : "any",
-      fallbackOtherwise:
-        fallback.otherwise === "not-run" || fallback.otherwise === "block"
-          ? fallback.otherwise
-          : "fresh-session",
-      required:
-        typeof raw.required === "boolean"
-          ? raw.required
-          : kind === "independent" || kind === "security",
-      writes:
-        raw.writes === "tests-and-docs" || (raw.writes === undefined && kind === "independent")
-          ? "tests-and-docs"
-          : "none",
-      ...(blocking ? { blockingSeverities: blocking } : {}),
-      recheck: raw.recheck === "full" ? "full" : "failed-only",
-      ...(typeof raw.timeout === "string"
-        ? { timeoutSeconds: parseDurationSeconds(raw.timeout) }
-        : {}),
-    }
-  }
-  return reviews
-}
-
-function buildWorkers(
-  rawWorkers: Record<string, FrontmatterDocument>,
-): Record<string, FactoryWorkerDef> {
-  const workers: Record<string, FactoryWorkerDef> = {}
-  for (const [id, doc] of Object.entries(rawWorkers)) {
-    const fm = doc.frontmatter ?? {}
-    const ext = isRecord(fm[EXT]) ? fm[EXT] : {}
-    const perm = isRecord(ext.permission) ? ext.permission : null
-    const pin = isRecord(ext.pin) ? (ext.pin as WorkerBindingSpec) : undefined
-    const uses = typeof ext.uses === "string" ? (ext.uses as FactoryWorkerDef["uses"]) : undefined
-    workers[id] = {
-      id,
-      workerRole: (typeof fm.workerRole === "string" ? fm.workerRole : "custom") as OfsWorkerRole,
-      ...(uses ? { uses } : {}),
-      ...(pin ? { pin } : {}),
-      allowOverride: typeof ext.allowOverride === "boolean" ? ext.allowOverride : pin === undefined,
-      ...(Array.isArray(ext.fallback) ? { fallback: ext.fallback as WorkerFallbackEntry[] } : {}),
-      ...(typeof ext.smallChangeRole === "string"
-        ? { smallChangeRole: ext.smallChangeRole as FactoryWorkerDef["smallChangeRole"] }
-        : {}),
-      ...(typeof ext.subagentRole === "string"
-        ? { subagentRole: ext.subagentRole as FactoryWorkerDef["subagentRole"] }
-        : {}),
-      readOnly: ext.readOnly === true,
-      ...(perm && (perm.max === "own" || perm.max === "fewer")
-        ? { permissionMax: perm.max as PermissionCeiling }
-        : {}),
-      instructionsFile: `workers/${id}/worker.md`,
-    }
-  }
-  return workers
-}
-
-function automationPolicy(
-  ext: Record<string, unknown>,
-): AutomationPolicy & { repositories?: string[] } {
+function workspaceOf(raw: unknown): FactorySpec["workspace"] {
+  const workspace = recordOrEmpty(raw)
+  const worktree = recordOrEmpty(workspace.worktree)
   return {
-    ...(Array.isArray(ext.repositories) ? { repositories: ext.repositories.map(String) } : {}),
-    ...(isRecord(ext.delta) ? { delta: ext.delta } : {}),
-    ...(ext.dispatchMode === "task" || ext.dispatchMode === "run-log"
-      ? { dispatchMode: ext.dispatchMode }
-      : {}),
-    ...(typeof ext.minPlanLeftPercent === "number"
-      ? { minPlanLeftPercent: ext.minPlanLeftPercent }
-      : {}),
-    ...(typeof ext.timeoutSeconds === "number" ? { timeoutSeconds: ext.timeoutSeconds } : {}),
-    ...(isRecord(ext.prPolicy) ? { prPolicy: ext.prPolicy as AutomationPolicy["prPolicy"] } : {}),
-    ...(isRecord(ext.escalations) && ext.escalations.mode === "runs-inbox"
-      ? {
-          escalations: {
-            mode: "runs-inbox",
-            ...(Array.isArray(ext.escalations.on) ? { on: ext.escalations.on.map(String) } : {}),
-          },
-        }
-      : {}),
+    mode: oneOf(workspace.mode, ["checkout", "branch", "worktree"] as const) ?? "launch-choice",
+    locked: workspace.locked === true,
+    branchTemplate: textOf(workspace.branch) ?? "{type}/{slug}",
+    ...given({
+      worktreeRoot: textOf(worktree.root),
+      cleanup: isRecord(worktree.cleanup) ? ownedCleanTreeCleanup(worktree.cleanup) : undefined,
+    }),
   }
 }
-function buildAutomations(
-  defaults: AutomationPolicy,
-  rawAutomations: Record<string, FrontmatterDocument>,
-): Record<string, FactoryAutomationDef> {
-  const out: Record<string, FactoryAutomationDef> = {}
-  for (const [id, doc] of Object.entries(rawAutomations)) {
-    const fm = doc.frontmatter ?? {}
-    const ext = isRecord(fm[EXT]) ? fm[EXT] : {}
-    const events = isRecord(ext.events) ? ext.events : null
-    const dedupe = isRecord(ext.dedupe) ? ext.dedupe : null
-    const cleanup =
-      isRecord(ext.cleanup) && isRecord(ext.cleanup.worktrees) ? ext.cleanup.worktrees : null
-    const triggers = Array.isArray(fm.triggers)
-      ? fm.triggers.flatMap((t) => {
-          if (!isRecord(t)) return []
-          const sched = isRecord(t.schedule) ? t.schedule : null
-          return [
-            {
-              provider: String(t.provider ?? "schedule"),
-              event: String(t.event ?? "tick"),
-              ...(isRecord(t.filter) ? { filter: t.filter } : {}),
-              ...(sched && (typeof sched.cron === "string" || typeof sched.cronUtc === "string")
-                ? {
-                    schedule: {
-                      ...(typeof sched.name === "string" ? { name: sched.name } : {}),
-                      cronUtc: String(sched.cron ?? sched.cronUtc),
-                    },
-                  }
-                : {}),
-            },
-          ]
-        })
-      : []
-    out[id] = {
-      id,
-      ...defaults,
-      ...automationPolicy(ext),
-      enabledInDefinition: fm.enabled !== false,
-      target:
-        typeof fm.stage === "string"
-          ? { kind: "stage", stage: fm.stage }
-          : { kind: "worker", worker: String(fm.worker ?? "lead") },
-      triggers,
-      ...(events && (events.via === "polling" || events.via === "local-listener")
-        ? {
-            eventsVia: {
-              via: events.via,
-              intervalSeconds: parseDurationSeconds(events.interval, 120),
-            },
-          }
-        : {}),
-      missed: ext.missed === "skip" ? "skip" : "coalesce",
-      ...(typeof ext.maxLateness === "string"
-        ? { maxLatenessSeconds: parseDurationSeconds(ext.maxLateness) }
-        : {}),
-      overlap: ext.overlap === "queue-one" ? "queue-one" : "skip",
-      ...(ext.pullRequests === "authored-by-me" || ext.pullRequests === "all-open"
-        ? { pullRequests: ext.pullRequests }
-        : {}),
-      ...(dedupe && Array.isArray(dedupe.key)
-        ? { dedupeKey: dedupe.key as FactoryAutomationDef["dedupeKey"] }
-        : {}),
-      ...(dedupe && Array.isArray(dedupe.against)
-        ? { dedupeAgainst: dedupe.against as FactoryAutomationDef["dedupeAgainst"] }
-        : {}),
-      taskMode: ext.task === "none" || ext.task === "create" ? ext.task : "link-existing",
-      grants: Array.isArray(ext.grants) ? (ext.grants as OutwardAction[]) : [],
-      ...(cleanup
-        ? {
-            worktreeCleanup: {
-              when: cleanup.when === "merged" ? "merged" : "never",
-              requireClean: true as const,
-              requireOwned: true as const,
-              requireInactive: true as const,
-            },
-          }
-        : {}),
-      automationFile: `automations/${id}/automation.md`,
-    }
+
+function permissionsOf(raw: unknown): FactorySpec["permissions"] {
+  if (!isRecord(raw)) return undefined
+  return {
+    ...given({ max: permissionCeilingOf(raw.max) }),
+    unattendedMax: raw.unattendedMax === "own" ? "own" : "fewer",
   }
-  return out
 }
 
-export function assembleFactorySpec(input: {
-  id: string
-  builtIn: boolean
-  relDir: string | null
-  extendsRef?: string
-  extendsRequires?: string
-  doc: Record<string, unknown>
-  parsedDoc: ParsedYamlDocument | null
-  workers: Record<string, FrontmatterDocument>
-  automations: Record<string, FrontmatterDocument>
-  prompts: Record<string, FrontmatterDocument>
-  pages: Readonly<Record<string, string>>
-  components: PinnedComponentClosure
-  preservedFiles: readonly string[]
-  diagnostics: readonly FactoryDiagnostic[]
-}): FactorySpec {
-  const root = isRecord(input.doc[EXT]) ? input.doc[EXT] : {}
-  const policy: AutomationPolicy = {
-    dispatchMode: root.kind === "automation" ? "run-log" : "task",
-    ...automationPolicy(root),
-    ...automationPolicy(isRecord(root.triggers) ? root.triggers : {}),
+const repositoriesOf = (raw: unknown) =>
+  listOf(raw).flatMap((entry) => {
+    const { owner, name, codeForge, deferred } = recordOrEmpty(entry)
+    if (typeof owner !== "string" || typeof name !== "string") return []
+    return [{ owner, name, ...given({ codeForge: textOf(codeForge), deferred: flagOf(deferred) }) }]
+  })
+
+function jiraWriteBackOf(raw: unknown): FactoryJiraPolicy["writeBack"] {
+  if (!isRecord(raw)) return undefined
+  return {
+    mode: raw.mode === "manual" ? "manual" : "off",
+    include: listOf(raw.include) as NonNullable<FactoryJiraPolicy["writeBack"]>["include"],
   }
-  const bp = isRecord(input.doc.blueprint) ? input.doc.blueprint : {}
-  const foreman = typeof bp.worker === "string" ? bp.worker : "lead"
-  const rawStages = isRecord(bp.stages) ? bp.stages : {}
-  const stages = buildStagesMap(rawStages, input, ["blueprint", "stages"], foreman)
-  const startObj = isRecord(bp.start) ? bp.start : {}
-  const start = parseEdges(startObj.to, input.parsedDoc, ["blueprint", "start", "to"])
-  const ws = isRecord(root.workspace) ? root.workspace : {}
-  const wt = isRecord(ws.worktree) ? ws.worktree : null
-  const wtClean = wt && isRecord(wt.cleanup) ? wt.cleanup : null
-  const perms = isRecord(root.permissions) ? root.permissions : null
-  const repos = Array.isArray(input.doc.repositories)
-    ? input.doc.repositories.flatMap((r) =>
-        isRecord(r) && typeof r.owner === "string" && typeof r.name === "string"
-          ? [
-              {
-                owner: r.owner,
-                name: r.name,
-                ...(typeof r.codeForge === "string" ? { codeForge: r.codeForge } : {}),
-                ...(typeof r.deferred === "boolean" ? { deferred: r.deferred } : {}),
-              },
-            ]
-          : [],
-      )
-    : []
+}
 
-  const parameters = parseParameterDefs(root.parameters) as Record<string, FactoryParameterDef>
-  const prRaw = isRecord(root.pr) ? (root.pr as unknown as FactoryPrPolicy) : undefined
-  const jiraRaw = isRecord(root.jira)
-    ? ({
-        ...(Array.isArray(root.jira.projects) ? { projects: root.jira.projects.map(String) } : {}),
-        read: root.jira.read === "off" || root.jira.read === false ? "off" : "on-link",
-        ...(isRecord(root.jira.writeBack)
-          ? {
-              writeBack: {
-                mode:
-                  root.jira.writeBack.mode === "manual" ? ("manual" as const) : ("off" as const),
-                include: Array.isArray(root.jira.writeBack.include)
-                  ? (root.jira.writeBack.include as NonNullable<
-                      FactoryJiraPolicy["writeBack"]
-                    >["include"])
-                  : [],
-              },
-            }
-          : {}),
-      } satisfies FactoryJiraPolicy)
-    : undefined
+function jiraOf(raw: unknown): FactoryJiraPolicy | undefined {
+  if (!isRecord(raw)) return undefined
+  return {
+    ...given({ projects: stringsOf(raw.projects) }),
+    read: raw.read === "off" || raw.read === false ? "off" : "on-link",
+    ...given({ writeBack: jiraWriteBackOf(raw.writeBack) }),
+  }
+}
 
+function blueprintOf(raw: unknown, sources: StageSources): FactorySpec["blueprint"] {
+  const blueprint = recordOrEmpty(raw)
+  const foreman = textOf(blueprint.worker) ?? "lead"
+  const stages = buildStagesMap(recordOrEmpty(blueprint.stages), {
+    sources,
+    baseSegments: ["blueprint", "stages"],
+    defaultWorker: foreman,
+  })
+  const start = parseEdges(recordOrEmpty(blueprint.start).to, sources.parsedDoc, [
+    "blueprint",
+    "start",
+    "to",
+  ])
+  return { foreman, start, stages, stageOrder: stageOrderFrom(start, stages) }
+}
+
+export function assembleFactorySpec(
+  input: StageSources & {
+    id: string
+    builtIn: boolean
+    relDir: string | null
+    extendsRef?: string
+    extendsRequires?: string
+    doc: Fields
+    workers: Record<string, FrontmatterDocument>
+    automations: Record<string, FrontmatterDocument>
+    preservedFiles: readonly string[]
+    diagnostics: readonly FactoryDiagnostic[]
+  },
+): FactorySpec {
+  const root = recordOrEmpty(input.doc[EXT])
+  const policy = factoryPolicy(root)
   return {
     id: input.id,
     schemaVersion: OFS_SCHEMA_VERSION,
     profile: QL_FACTORY_PROFILE,
-    name: typeof input.doc.name === "string" ? input.doc.name : input.id,
-    ...(typeof input.doc.description === "string" ? { description: input.doc.description } : {}),
+    name: textOf(input.doc.name) ?? input.id,
+    ...given({ description: textOf(input.doc.description) }),
     builtIn: input.builtIn,
-    ...(input.extendsRef ? { extendsRef: input.extendsRef } : {}),
-    ...(input.extendsRequires ? { extendsRequires: input.extendsRequires } : {}),
+    ...given({
+      extendsRef: input.extendsRef || undefined,
+      extendsRequires: input.extendsRequires || undefined,
+    }),
     relDir: input.relDir,
-    kind: root.kind === "review" || root.kind === "automation" ? root.kind : "task",
-    ...(typeof root.category === "string" ? { category: root.category } : {}),
-    ...(typeof root.icon === "string" ? { icon: root.icon } : {}),
+    kind: oneOf(root.kind, ["review", "automation"] as const) ?? "task",
+    ...given({ category: textOf(root.category), icon: textOf(root.icon) }),
     taskTypes: Array.isArray(root.taskTypes)
       ? (root.taskTypes as ("feature" | "bugfix")[])
       : ["feature", "bugfix"],
-    ...(typeof root.baseBranch === "string" ? { baseBranch: root.baseBranch } : {}),
-    workspace: {
-      mode:
-        ws.mode === "checkout" || ws.mode === "branch" || ws.mode === "worktree"
-          ? ws.mode
-          : "launch-choice",
-      locked: ws.locked === true,
-      branchTemplate: typeof ws.branch === "string" ? ws.branch : "{type}/{slug}",
-      ...(wt && typeof wt.root === "string" ? { worktreeRoot: wt.root } : {}),
-      ...(wtClean
-        ? {
-            cleanup: {
-              when: wtClean.when === "merged" ? "merged" : "never",
-              requireClean: true,
-              requireOwned: true,
-              requireInactive: true,
-            },
-          }
-        : {}),
-    },
-    ...(perms
-      ? {
-          permissions: {
-            ...(perms.max === "own" || perms.max === "fewer"
-              ? { max: perms.max as PermissionCeiling }
-              : {}),
-            unattendedMax: perms.unattendedMax === "own" ? "own" : "fewer",
-          },
-        }
-      : {}),
-    repositories: repos,
-    parameters,
+    ...given({ baseBranch: textOf(root.baseBranch) }),
+    workspace: workspaceOf(root.workspace),
+    ...given({ permissions: permissionsOf(root.permissions) }),
+    repositories: repositoriesOf(input.doc.repositories),
+    parameters: parseParameterDefs(root.parameters) as Record<string, FactoryParameterDef>,
     suites: buildSuites(root, input.parsedDoc),
     reviews: buildReviews(root),
-    ...(prRaw ? { pr: prRaw } : {}),
-    ...(jiraRaw ? { jira: jiraRaw } : {}),
-    blueprint: {
-      foreman,
-      start,
-      stages,
-      stageOrder: stageOrderFrom(start, stages),
-    },
+    ...given({
+      pr: recordOf(root.pr) as FactoryPrPolicy | undefined,
+      jira: jiraOf(root.jira),
+    }),
+    blueprint: blueprintOf(input.doc.blueprint, input),
     workers: buildWorkers(input.workers),
     dispatchMode: policy.dispatchMode,
     automations: buildAutomations(policy, input.automations),

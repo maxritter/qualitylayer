@@ -1,18 +1,12 @@
 // Strict Ajv 2020-12 schema registry reading pinned schemas directly from `#factory-components`.
 // Works identically in source/dev mode and inside standalone compiled binaries.
 
-import Ajv2020Default, { type AnySchemaObject, type ErrorObject } from "ajv/dist/2020.js"
+import Ajv2020Default, { type AnySchemaObject } from "ajv/dist/2020.js"
 import { catalog } from "#factory-components"
 import type { FactoryDiagnostic } from "../../factory-contracts.ts"
 import { byCode } from "../code-order.ts"
-import { decodeJsonPointer, type ParsedYamlDocument, yamlPositionAt } from "./yaml-cst.ts"
-
-export type AjvSourceContext = {
-  parsed?: ParsedYamlDocument | null
-  overlayParsed?: ParsedYamlDocument | null
-  basePath?: readonly (string | number)[]
-  line?: number
-}
+import { type AjvSourceContext, formatAjvMessage, schemaDiagnostics } from "./schema-errors.ts"
+import { buildAjvFixHint } from "./schema-hints.ts"
 
 type AjvCtor = typeof Ajv2020Default
 const Ajv2020: AjvCtor =
@@ -83,235 +77,28 @@ function getQlAjv(): InstanceType<AjvCtor> {
   return cachedQlAjv
 }
 
-function schemaHintCommand(ref: string): string {
-  const clean = ref.split("#")[0]?.replace(/\.schema\.json$/, "") ?? "x-qualitylayer"
-  if (
-    clean === "component" ||
-    clean === "render" ||
-    clean === "check-result" ||
-    clean === "bridge" ||
-    clean === "imports-lock" ||
-    clean === "local-state"
-  ) {
-    return `qualitylayer component schema ${clean}`
-  }
-  return `qualitylayer factory schema ${clean}`
+type SchemaReport = {
+  code: string
+  file: string
+  diagnostics: FactoryDiagnostic[]
+  lineOrSource: number | AjvSourceContext | undefined
 }
 
-function buildAjvFixHint(e: ErrorObject, ref: string): string {
-  const path = e.instancePath || "/"
-  const params = e.params as Record<string, unknown>
-
-  if (e.keyword === "additionalProperties" || e.keyword === "unevaluatedProperties") {
-    const prop = String(params.additionalProperty ?? params.unevaluatedProperty ?? "")
-    if (prop === "autoPublish" || prop === "autoMerge" || prop === "autoCommit") {
-      return `QualityLayer forbids "${prop}". Use an explicit publish gate with confirm: always (or pr.merge: own-on-request) instead.`
-    }
-    if (prop === "enabledLocally") {
-      return `Remove "enabledLocally" from tracked automation.md; enable automations per machine in Settings or factories.local.json.`
-    }
-    if (prop === "skipWhen") {
-      return `Final approval and publish gates cannot be skipped; remove "skipWhen" from this gate.`
-    }
-    return `Remove unknown property "${prop}" at ${path} (inspect allowed keys with \`${schemaHintCommand(ref)}\`).`
-  }
-
-  if (e.keyword === "required") {
-    const missing = String(params.missingProperty ?? "")
-    if (missing === "to") {
-      return `Add required "to" at ${path} (e.g. \`to: <next-stage>\`, \`to: end\`, or \`to: [{ stage: ..., when: ... }]\`).`
-    }
-    if (missing === "prompt") {
-      return `Add \`prompt: { file: stages/${path.split("/").at(-1)}.md }\` to this stage and write what it does there.`
-    }
-    if (missing === "schemaVersion") {
-      return `Add \`schemaVersion: "0.2.0"\` at the top of factory.yaml.`
-    }
-    if (missing === "suite") {
-      return `Add \`suite: <suite-id>\` matching an entry under x-qualitylayer.checks.suites.`
-    }
-    return `Add required property "${missing}" at ${path}.`
-  }
-
-  if (e.keyword === "enum" && Array.isArray(params.allowedValues)) {
-    const values = params.allowedValues.map((v) => JSON.stringify(v)).join(", ")
-    if (path.endsWith("/permission/max") || path === "/permission/max") {
-      return `Permission ceiling cannot be "bypass"; set permission.max to one of: ${values}.`
-    }
-    if (path.endsWith("/workerRole")) {
-      return `Set workerRole to one of: ${values}.`
-    }
-    if (path.endsWith("/merge")) {
-      return `Automatic merge is forbidden; set pr.merge to one of: ${values}.`
-    }
-    if (path.endsWith("/surface")) {
-      return `Set x-qualitylayer.surface to one of: ${values}.`
-    }
-    return `Set ${path} to one of: ${values}.`
-  }
-
-  if (e.keyword === "const") {
-    const allowed = JSON.stringify(params.allowedValue)
-    if (path.endsWith("/confirm")) {
-      return `PR creation always requires human confirmation; set confirm: ${allowed}.`
-    }
-    if (path.endsWith("/requireClean")) {
-      return `Worktree cleanup must require a clean tree; set requireClean: ${allowed}.`
-    }
-    return `Set ${path} to ${allowed}.`
-  }
-
-  if (e.keyword === "type") {
-    const expected = String(params.type ?? "valid value")
-    if (path.endsWith("/start")) {
-      return `OFS requires \`start: { to: <stage-id> }\` (or \`to: [{ stage: <id>, when: ... }]\`).`
-    }
-    if (path.endsWith("/to")) {
-      return `Set \`to: <stage-id>\`, \`to: end\`, or an array of edge objects \`[{ stage: <id>, when: ... }]\`.`
-    }
-    return `Change ${path} to a ${expected} (see \`${schemaHintCommand(ref)}\`).`
-  }
-
-  if (e.keyword === "not") {
-    if (path.includes("/steps/") && path.endsWith("/run")) {
-      return `Check commands must not run git commit/push or agent permission-bypass flags.`
-    }
-    if (path.includes("/sections")) {
-      return `Protected Plan sections (decided-with-you, your-turn) cannot be omitted or moved.`
-    }
-    return `Remove the forbidden value at ${path} (see \`${schemaHintCommand(ref)}\`).`
-  }
-
-  if (e.keyword === "pattern") {
-    if (path.includes("/steps/") && path.endsWith("/run")) {
-      return `Check commands must not invoke git commit/push or agent permission-bypass flags.`
-    }
-    return `Update ${path} to match pattern ${String(params.pattern ?? "")}.`
-  }
-
-  if (path.endsWith("/start") || path.endsWith("/to")) {
-    return `Use a valid OFS stage transition: \`start: { to: <stage> }\` and \`to: <stage> | end | [{ stage, when }]\`.`
-  }
-  if (path.includes("/sections")) {
-    return `Plan section edits must use \`{ add | move | omit | component, after | before }\` and cannot omit or move protected slots.`
-  }
-  return `Check ${path} against \`${schemaHintCommand(ref)}\`.`
-}
-
-function formatAjvMessage(e: ErrorObject): string {
-  const params = e.params as { additionalProperty?: string; unevaluatedProperty?: string }
-  const extra = params.additionalProperty
-    ? ` (${params.additionalProperty})`
-    : params.unevaluatedProperty
-      ? ` (${params.unevaluatedProperty})`
-      : ""
-  return `${e.instancePath || "/"} ${e.message ?? "invalid"}${extra}`
-}
-
-function resolveAjvPosition(
-  e: ErrorObject,
-  source: AjvSourceContext | undefined,
-): { line?: number; column?: number } {
-  if (!source) return {}
-  if (!source.parsed && !source.overlayParsed) {
-    return source.line !== undefined ? { line: source.line } : {}
-  }
-  const base = source.basePath ?? []
-  const instanceSegs = decodeJsonPointer(e.instancePath)
-  const params = e.params as { additionalProperty?: string; unevaluatedProperty?: string }
-  const prop = params.additionalProperty ?? params.unevaluatedProperty
-  const targetSegs = prop ? [...base, ...instanceSegs, prop] : [...base, ...instanceSegs]
-  const fallbackSegs = [...base, ...instanceSegs]
-
-  // When validating an expanded overlay, prefer the exact line in the user's thin overlay file if present.
-  if (source.overlayParsed) {
-    const exact =
-      yamlPositionAt(source.overlayParsed, targetSegs, { strict: true }) ??
-      (prop ? yamlPositionAt(source.overlayParsed, fallbackSegs, { strict: true }) : undefined)
-    if (exact) return exact
-  }
-  if (source.parsed) {
-    const resolved =
-      yamlPositionAt(source.parsed, targetSegs, { strict: true }) ??
-      yamlPositionAt(source.parsed, fallbackSegs)
-    if (resolved) return resolved
-  }
-  return source.line !== undefined ? { line: source.line } : {}
-}
-
-function normalizeSource(lineOrSource?: number | AjvSourceContext): AjvSourceContext | undefined {
-  if (lineOrSource === undefined) return undefined
-  return typeof lineOrSource === "number" ? { line: lineOrSource } : lineOrSource
-}
-
-/**
- * One mistake, one error. For a value that fits none of several shapes Ajv reports every shape's
- * complaint, the choice itself and each `if`: what stays is the shape the value comes closest to.
- */
-function plainErrors(errors: readonly ErrorObject[]): ErrorObject[] {
-  const choices = errors.filter(({ keyword }) => keyword === "oneOf" || keyword === "anyOf")
-  const dropped = new Set<ErrorObject>(
-    errors.length > 1 ? errors.filter(({ keyword }) => keyword === "if") : [],
-  )
-  for (const choice of choices) {
-    const shapes = new Map<string, ErrorObject[]>()
-    for (const error of errors) {
-      const shape = /^\/(\d+)\//.exec(
-        error.schemaPath.startsWith(`${choice.schemaPath}/`)
-          ? error.schemaPath.slice(choice.schemaPath.length)
-          : "",
-      )?.[1]
-      if (shape === undefined || !error.instancePath.startsWith(choice.instancePath)) continue
-      shapes.set(shape, [...(shapes.get(shape) ?? []), error])
-    }
-    const absent = [...shapes.values()].filter((shape) =>
-      shape.every(
-        ({ keyword, instancePath }) =>
-          keyword === "required" && instancePath === choice.instancePath,
-      ),
-    )
-    // Only shapes told apart by what they require are compared; other choices keep every complaint.
-    if (shapes.size < 2 || absent.length !== shapes.size) continue
-    const held = ([first]: ErrorObject[]) => {
-      const data = first?.data as object
-      return ((first?.schema as string[] | undefined) ?? []).filter((key) => key in data).length
-    }
-    const [closest, ...others] = absent.toSorted((a, b) => held(b) - held(a) || a.length - b.length)
-    if (closest === undefined) continue
-    dropped.add(choice)
-    for (const error of others.flat()) dropped.add(error)
-  }
-  return errors.filter((error) => !dropped.has(error))
-}
+const sourceOf = (lineOrSource: number | AjvSourceContext | undefined) =>
+  typeof lineOrSource === "number" ? { line: lineOrSource } : lineOrSource
 
 function runAjv(
   ajv: InstanceType<AjvCtor>,
   ref: string,
   value: unknown,
-  code: string,
-  file: string,
-  diagnostics: FactoryDiagnostic[],
-  lineOrSource?: number | AjvSourceContext,
+  { code, file, diagnostics, lineOrSource }: SchemaReport,
 ): boolean {
   const validate = ajv.getSchema(ref)
   if (!validate) throw new Error(`Unknown schema ref: ${ref}`)
-  const valid = Boolean(validate(value))
-  if (!valid) {
-    const source = normalizeSource(lineOrSource)
-    for (const error of plainErrors(validate.errors ?? [])) {
-      const pos = resolveAjvPosition(error, source)
-      diagnostics.push({
-        severity: "error",
-        code,
-        message: formatAjvMessage(error),
-        file,
-        ...(pos.line !== undefined ? { line: pos.line } : {}),
-        ...(pos.column !== undefined ? { column: pos.column } : {}),
-        hint: buildAjvFixHint(error, ref),
-      })
-    }
-  }
-  return valid
+  if (validate(value)) return true
+  const source = sourceOf(lineOrSource)
+  diagnostics.push(...schemaDiagnostics(validate.errors ?? [], { ref, code, file, source }))
+  return false
 }
 
 export function validateOfsSchema(
@@ -322,7 +109,7 @@ export function validateOfsSchema(
   lineOrSource?: number | AjvSourceContext,
 ): boolean {
   const code = `ofs.schema:${schemaFile.replace(/\.schema\.json$/, "")}`
-  return runAjv(getOfsAjv(), schemaFile, value, code, file, diagnostics, lineOrSource)
+  return runAjv(getOfsAjv(), schemaFile, value, { code, file, diagnostics, lineOrSource })
 }
 
 export function validateQlDef(
@@ -332,15 +119,9 @@ export function validateQlDef(
   diagnostics: FactoryDiagnostic[],
   lineOrSource?: number | AjvSourceContext,
 ): boolean {
-  return runAjv(
-    getQlAjv(),
-    `x-qualitylayer.schema.json#/$defs/${def}`,
-    value,
-    `ql.schema:${def}`,
-    file,
-    diagnostics,
-    lineOrSource,
-  )
+  const code = `ql.schema:${def}`
+  const ref = `x-qualitylayer.schema.json#/$defs/${def}`
+  return runAjv(getQlAjv(), ref, value, { code, file, diagnostics, lineOrSource })
 }
 
 export function validateQlSchemaFile(
@@ -351,7 +132,7 @@ export function validateQlSchemaFile(
   lineOrSource?: number | AjvSourceContext,
 ): boolean {
   const code = `ql.schema:${schemaFile.replace(/\.schema\.json$/, "")}`
-  return runAjv(getQlAjv(), schemaFile, value, code, file, diagnostics, lineOrSource)
+  return runAjv(getQlAjv(), schemaFile, value, { code, file, diagnostics, lineOrSource })
 }
 
 /** Compiles an untrusted component `data.schema.json` safely with Draft 2020-12 and validates `data`. */

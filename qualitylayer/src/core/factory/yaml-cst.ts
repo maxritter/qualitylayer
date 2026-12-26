@@ -1,20 +1,15 @@
 // YAML 1.2 CST parser & comment/order/anchor-preserving editor built on `yaml`.
 // Tracks exact 1-indexed line/column spans and verifies YAML 1.1 compatibility (`ql.yaml11`).
-import {
-  type Document,
-  isMap,
-  isNode,
-  isPair,
-  isScalar,
-  isSeq,
-  LineCounter,
-  parseDocument,
-  parse as parseYamlRaw,
-  visit,
-  YAMLMap,
-  YAMLSeq,
-} from "yaml"
-import type { FactoryDiagnostic, SourceSpan } from "../../factory-contracts.ts"
+import { type Document, LineCounter, parseDocument, parse as parseYamlRaw, visit } from "yaml"
+import type { FactoryDiagnostic } from "../../factory-contracts.ts"
+
+export {
+  appendYamlSeqAt,
+  editYamlPreservingCst,
+  ensureYamlMapPath,
+  setYamlKeyAt,
+} from "./yaml-edit.ts"
+export { yamlPositionAt, yamlSpanAt } from "./yaml-position.ts"
 
 export type ParsedYamlDocument = {
   value: unknown
@@ -158,169 +153,4 @@ export function splitFrontmatterCst(
       ? (parsed.value as Record<string, unknown>)
       : null
   return { frontmatter: fm, body: lf.slice(tail + 5), parsed }
-}
-
-/** Decodes an RFC 6901 JSON Pointer (e.g. `/blueprint/stages/plan`) into path segments. */
-export function decodeJsonPointer(pointer: string): string[] {
-  if (!pointer || pointer === "/") return []
-  const trimmed = pointer.startsWith("/") ? pointer.slice(1) : pointer
-  return trimmed.split("/").map((seg) => seg.replace(/~1/g, "/").replace(/~0/g, "~"))
-}
-
-function stepYamlNode(
-  current: unknown,
-  seg: string | number,
-  isLast: boolean,
-): { matched: boolean; next: unknown; anchor?: unknown } {
-  if (isMap(current)) {
-    const pair = current.items.find(
-      (item) => isPair(item) && isScalar(item.key) && String(item.key.value) === String(seg),
-    )
-    if (!pair) return { matched: false, next: undefined }
-    const anchor = isLast
-      ? isScalar(pair.value) && pair.value.range
-        ? pair.value
-        : isNode(pair.key) && pair.key.range
-          ? pair.key
-          : pair.value
-      : isNode(pair.key) && pair.key.range
-        ? pair.key
-        : pair.value
-    return { matched: true, next: pair.value, anchor }
-  }
-  if (isSeq(current)) {
-    const idx = typeof seg === "number" ? seg : /^\d+$/.test(String(seg)) ? Number(seg) : -1
-    if (idx < 0 || idx >= current.items.length) return { matched: false, next: undefined }
-    const item = current.items[idx]
-    return { matched: true, next: item, anchor: isNode(item) && item.range ? item : undefined }
-  }
-  return { matched: false, next: undefined }
-}
-
-/**
- * Resolves the 1-indexed line and column of a path inside a parsed YAML CST document.
- * By default (`strict: false`), falls back to the deepest matched ancestor node so missing
- * required properties still point directly at their enclosing block instead of line 1.
- */
-export function yamlPositionAt(
-  parsed: ParsedYamlDocument | null | undefined,
-  pathSegments: readonly (string | number)[],
-  options?: { strict?: boolean },
-): { line: number; column?: number } | undefined {
-  if (!parsed?.doc) return undefined
-  let current: unknown = parsed.doc.contents
-  let bestNode: unknown = isNode(current) ? current : undefined
-
-  for (let i = 0; i < pathSegments.length; i++) {
-    const seg = pathSegments[i]
-    if (seg === undefined) continue
-    const step = stepYamlNode(current, seg, i === pathSegments.length - 1)
-    if (!step.matched) {
-      if (options?.strict) return undefined
-      break
-    }
-    if (step.anchor !== undefined) bestNode = step.anchor
-    current = step.next
-  }
-
-  if (!isNode(bestNode) || !bestNode.range) return undefined
-  const pos = parsed.lineCounter.linePos(bestNode.range[0])
-  return {
-    line: pos.line + parsed.lineOffset,
-    column: pos.col,
-  }
-}
-
-/** Resolves the exact 1-indexed SourceSpan of a JSON-pointer-like path inside a parsed YAML doc. */
-export function yamlSpanAt(
-  parsed: ParsedYamlDocument | null,
-  pathSegments: readonly (string | number)[],
-  file: string,
-): SourceSpan | undefined {
-  if (!parsed?.doc) return undefined
-  let current: unknown = parsed.doc.contents
-  for (const seg of pathSegments) {
-    if (isMap(current)) {
-      const pair = current.items.find(
-        (item) => isPair(item) && isScalar(item.key) && String(item.key.value) === String(seg),
-      )
-      if (!pair) return undefined
-      current = pair.value
-    } else if (isSeq(current) && typeof seg === "number") {
-      current = current.items[seg]
-    } else {
-      return undefined
-    }
-  }
-  if (!isNode(current) || !current.range) return undefined
-  const [startOffset, endOffset] = current.range
-  const start = parsed.lineCounter.linePos(startOffset)
-  const end = parsed.lineCounter.linePos(Math.max(startOffset, endOffset - 1))
-  return {
-    file,
-    startLine: start.line + parsed.lineOffset,
-    endLine: end.line + parsed.lineOffset,
-  }
-}
-
-/**
- * Edits a YAML document through its CST/AST preserving existing comments, key order, and anchors.
- * Returns the updated YAML text ending with a single LF newline.
- */
-export function editYamlPreservingCst(text: string, mutate: (doc: Document) => void): string {
-  const doc: Document = parseDocument(text, {
-    version: "1.2",
-    uniqueKeys: true,
-    keepSourceTokens: true,
-  })
-  if (doc.errors.length > 0) {
-    throw new Error(`Cannot edit invalid YAML: ${doc.errors[0]?.message ?? "parse error"}`)
-  }
-  mutate(doc)
-  const rendered = doc.toString({ lineWidth: 120 })
-  return rendered.endsWith("\n") ? rendered : `${rendered}\n`
-}
-
-/** Ensures a nested mapping path exists on a YAML `Document` without disturbing existing keys. */
-export function ensureYamlMapPath(doc: Document, path: readonly string[]): YAMLMap {
-  if (!doc.contents || !isMap(doc.contents)) {
-    doc.contents = new YAMLMap()
-  }
-  let current: YAMLMap = doc.contents as YAMLMap
-  for (const key of path) {
-    const existing = current.get(key, true)
-    if (isMap(existing)) {
-      current = existing
-    } else {
-      const created = new YAMLMap()
-      current.set(key, created)
-      current = created
-    }
-  }
-  return current
-}
-
-/** Appends an item to a YAML sequence at `path` (creating intermediate maps/seq if absent). */
-export function appendYamlSeqAt(
-  doc: Document,
-  parentPath: readonly string[],
-  seqKey: string,
-  item: unknown,
-): void {
-  const parent = ensureYamlMapPath(doc, parentPath)
-  const existing = parent.get(seqKey, true)
-  const seq = isSeq(existing) ? existing : new YAMLSeq()
-  if (!isSeq(existing)) parent.set(seqKey, seq)
-  seq.add(doc.createNode(item))
-}
-
-/** Sets a key on a YAML mapping at `parentPath`, preserving sibling order and comments. */
-export function setYamlKeyAt(
-  doc: Document,
-  parentPath: readonly string[],
-  key: string,
-  value: unknown,
-): void {
-  const parent = ensureYamlMapPath(doc, parentPath)
-  parent.set(key, doc.createNode(value))
 }

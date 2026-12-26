@@ -18,17 +18,19 @@ import {
   readRepoFolder,
   sha256Text,
 } from "./components/digest.ts"
-import { resolveFactoryComponentClosure } from "./components/expand.ts"
+import {
+  type ComponentReferenceSite,
+  type PinnedComponentClosure,
+  resolveFactoryComponentClosure,
+} from "./components/expand.ts"
+import { given } from "./document-values.ts"
 import { automaticCycle } from "./graph.ts"
 import { expandFactoryOverlay } from "./overlay.ts"
 import { readBuiltinBlueprintFiles } from "./standard.ts"
-import { type LoadedFactoryTree, runFactoryValidationRules } from "./validator-rules.ts"
+import { readFactoryTree } from "./validation/read-tree.ts"
+import { runFactoryValidationRules } from "./validator-rules.ts"
 import { assembleFactorySpec } from "./validator-spec.ts"
-import { type ParsedYamlDocument, parseYamlCst, splitFrontmatterCst } from "./yaml-cst.ts"
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-}
+import { parseYamlCst } from "./yaml-cst.ts"
 
 export type ValidateFactoryInput = {
   id: string
@@ -42,181 +44,70 @@ export type ValidateFactoryInput = {
   scope?: ComponentScope
 }
 
+const reservedNameProblem = (id: string): FactoryDiagnostic => ({
+  severity: "error",
+  code: "ql.reserved-name",
+  message: `Factory folder name "${id}" is reserved (reserved: ${RESERVED_FACTORY_NAMES.join(", ")})`,
+  file: "factory.yaml",
+  line: 1,
+  hint: `Rename the folder (reserved: ${RESERVED_FACTORY_NAMES.join(", ")}). To validate the built-in blueprint, run \`qualitylayer factory validate ql/standard\`.`,
+})
+
+const MISSING_FACTORY_YAML: FactoryDiagnostic = {
+  severity: "error",
+  code: "ofs.layout",
+  message: "missing",
+  file: "factory.yaml",
+  line: 1,
+  hint: "Create a valid OFS v0.2.0 factory.yaml in the factory directory.",
+}
+
+/** The components the factory names; none are resolved without a checkout to find them in. */
+async function componentClosure(
+  { ctx, checkoutRoot, scope }: ValidateFactoryInput,
+  sites: readonly ComponentReferenceSite[],
+  diagnostics: FactoryDiagnostic[],
+): Promise<PinnedComponentClosure> {
+  if (!ctx || !checkoutRoot || !scope || sites.length === 0) return {}
+  const { closure } = await resolveFactoryComponentClosure(
+    ctx,
+    checkoutRoot,
+    scope,
+    sites,
+    diagnostics,
+  )
+  return closure
+}
+
 export async function validateFactoryFiles(
   input: ValidateFactoryInput,
 ): Promise<{ valid: boolean; diagnostics: FactoryDiagnostic[]; spec: FactorySpec }> {
   const links = input.links ?? []
   const diagnostics: FactoryDiagnostic[] = links.map(linkProblem)
-
-  if (!input.builtIn && RESERVED_FACTORY_NAMES.includes(input.id)) {
-    diagnostics.push({
-      severity: "error",
-      code: "ql.reserved-name",
-      message: `Factory folder name "${input.id}" is reserved (reserved: ${RESERVED_FACTORY_NAMES.join(", ")})`,
-      file: "factory.yaml",
-      line: 1,
-      hint: `Rename the folder (reserved: ${RESERVED_FACTORY_NAMES.join(", ")}). To validate the built-in blueprint, run \`qualitylayer factory validate ql/standard\`.`,
-    })
-  }
+  if (!input.builtIn && RESERVED_FACTORY_NAMES.includes(input.id))
+    diagnostics.push(reservedNameProblem(input.id))
 
   // Expand thin overlay (`blueprint.extends: ql/standard` + `x-qualitylayer.requires`) if present.
-  const expanded = expandFactoryOverlay(input.rawFiles, diagnostics)
-  const files = expanded.files
-  const overlayFactoryParsed =
-    expanded.extendsRef && input.rawFiles["factory.yaml"]
-      ? parseYamlCst(input.rawFiles["factory.yaml"].content, "factory.yaml", [])
-      : null
+  const { files, extendsRef, extendsRequires } = expandFactoryOverlay(input.rawFiles, diagnostics)
+  const thinOverlay = extendsRef ? input.rawFiles["factory.yaml"] : undefined
+  const overlayParsed = thinOverlay ? parseYamlCst(thinOverlay.content, "factory.yaml", []) : null
+  // A link in the place of factory.yaml is reported as the link it is.
+  if (!files["factory.yaml"] && links.length === 0) diagnostics.push({ ...MISSING_FACTORY_YAML })
 
-  const runnersParsed: Record<string, ParsedYamlDocument | null> = {}
-  const webhooksParsed: Record<string, ParsedYamlDocument | null> = {}
-  const importsParsed: Record<string, ParsedYamlDocument | null> = {}
-
-  const model: LoadedFactoryTree = {
-    factory: null,
-    factoryParsed: null,
-    overlayFactoryParsed,
-    workers: {},
-    automations: {},
-    runners: {},
-    runnersParsed,
-    webhooks: {},
-    webhooksParsed,
-    imports: {},
-    importsParsed,
-    prompts: {},
-    pages: {},
-    scorers: {},
-    benchmarkSuites: {},
-    benchmarkTasks: {},
-    has: (relPath: string) => Object.hasOwn(files, relPath),
-  }
-
-  const preservedFiles: string[] = []
-  let parsedFactoryDoc: ParsedYamlDocument | null = null
-
-  if (!files["factory.yaml"]) {
-    if (links.length === 0)
-      diagnostics.push({
-        severity: "error",
-        code: "ofs.layout",
-        message: "missing",
-        file: "factory.yaml",
-        line: 1,
-        hint: "Create a valid OFS v0.2.0 factory.yaml in the factory directory.",
-      })
-  } else {
-    parsedFactoryDoc = parseYamlCst(files["factory.yaml"].content, "factory.yaml", diagnostics)
-    model.factoryParsed = parsedFactoryDoc
-    model.factory = isRecord(parsedFactoryDoc.value) ? parsedFactoryDoc.value : null
-  }
-
-  for (const [relPath, file] of Object.entries(files)) {
-    if (relPath === "factory.yaml") continue
-    const workerMatch = /^workers\/([^/]+)\/worker\.md$/.exec(relPath)
-    if (workerMatch?.[1]) {
-      model.workers[workerMatch[1]] = splitFrontmatterCst(file.content, relPath, diagnostics, true)
-      continue
-    }
-    const autoMatch = /^automations\/([^/]+)\/automation\.md$/.exec(relPath)
-    if (autoMatch?.[1]) {
-      model.automations[autoMatch[1]] = splitFrontmatterCst(
-        file.content,
-        relPath,
-        diagnostics,
-        true,
-      )
-      continue
-    }
-    const runnerMatch = /^runners\/([^/]+)\.yaml$/.exec(relPath)
-    if (runnerMatch?.[1]) {
-      const p = parseYamlCst(file.content, relPath, diagnostics)
-      model.runners[runnerMatch[1]] = isRecord(p.value) ? p.value : null
-      runnersParsed[runnerMatch[1]] = p
-      continue
-    }
-    const webhookMatch = /^webhooks\/([^/]+)\.yaml$/.exec(relPath)
-    if (webhookMatch?.[1]) {
-      const p = parseYamlCst(file.content, relPath, diagnostics)
-      model.webhooks[webhookMatch[1]] = isRecord(p.value) ? p.value : null
-      webhooksParsed[webhookMatch[1]] = p
-      continue
-    }
-    const importMatch = /^imports\/([^/]+)\.ya?ml$/.exec(relPath)
-    if (importMatch?.[1]) {
-      const p = parseYamlCst(file.content, relPath, diagnostics)
-      model.imports[importMatch[1]] = isRecord(p.value) ? p.value : null
-      importsParsed[importMatch[1]] = p
-      continue
-    }
-    if (/^stages\/[^/]+\.md$/.test(relPath)) {
-      model.prompts[relPath] = splitFrontmatterCst(file.content, relPath, diagnostics, false)
-      continue
-    }
-    if (/^pages\/[^/]+\.md$/.test(relPath)) {
-      model.pages[relPath] = file.content
-      continue
-    }
-    const scorerMatch = /^scorers\/([^/]+)\/scorer\.md$/.exec(relPath)
-    if (scorerMatch?.[1]) {
-      const fm = splitFrontmatterCst(file.content, relPath, diagnostics, true)
-      model.scorers[scorerMatch[1]] = { file: relPath, doc: fm }
-      continue
-    }
-    const benchSuiteMatch = /^benchmarks\/([^/]+)\/suite\.yaml$/.exec(relPath)
-    if (benchSuiteMatch?.[1]) {
-      const p = parseYamlCst(file.content, relPath, diagnostics)
-      model.benchmarkSuites[benchSuiteMatch[1]] = {
-        file: relPath,
-        value: isRecord(p.value) ? p.value : null,
-        parsed: p,
-      }
-      continue
-    }
-    const benchTaskMatch = /^benchmarks\/([^/]+)\/tasks\/([^/]+)\.yaml$/.exec(relPath)
-    if (benchTaskMatch?.[1] && benchTaskMatch[2]) {
-      const p = parseYamlCst(file.content, relPath, diagnostics)
-      model.benchmarkTasks[`${benchTaskMatch[1]}/${benchTaskMatch[2]}`] = {
-        file: relPath,
-        value: isRecord(p.value) ? p.value : null,
-        parsed: p,
-      }
-      continue
-    }
-    if (
-      !/^prompts\/[^/]+\.md$/.test(relPath) &&
-      !/^skills\//.test(relPath) &&
-      !/^workers\/[^/]+\/skills\//.test(relPath)
-    ) {
-      preservedFiles.push(relPath)
-    }
-  }
-
+  const { model, preservedFiles } = readFactoryTree(files, overlayParsed, diagnostics)
   const { componentSites } = runFactoryValidationRules(model, diagnostics)
-
-  const closureResult =
-    input.ctx && input.checkoutRoot && input.scope && componentSites.length > 0
-      ? await resolveFactoryComponentClosure(
-          input.ctx,
-          input.checkoutRoot,
-          input.scope,
-          componentSites,
-          diagnostics,
-        )
-      : { closure: {}, resolved: new Map() }
-
   const spec = assembleFactorySpec({
     id: input.id,
     builtIn: input.builtIn,
     relDir: input.relDir,
-    ...(expanded.extendsRef ? { extendsRef: expanded.extendsRef } : {}),
-    ...(expanded.extendsRequires ? { extendsRequires: expanded.extendsRequires } : {}),
+    ...given({ extendsRef, extendsRequires }),
     doc: model.factory ?? {},
-    parsedDoc: parsedFactoryDoc,
+    parsedDoc: model.factoryParsed,
     workers: model.workers,
     automations: model.automations,
     prompts: model.prompts,
     pages: model.pages,
-    components: closureResult.closure,
+    components: await componentClosure(input, componentSites, diagnostics),
     preservedFiles: preservedFiles.sort(byCode),
     diagnostics,
   })
@@ -226,11 +117,7 @@ export async function validateFactoryFiles(
     diagnostics.push({ severity: "error", code: "ql.loop", file: "factory.yaml", message: cycle })
     spec.valid = false
   }
-  return {
-    valid: spec.valid,
-    diagnostics,
-    spec,
-  }
+  return { valid: spec.valid, diagnostics, spec }
 }
 
 export async function validateFactoryDraftPayload(

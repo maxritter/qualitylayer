@@ -1,0 +1,196 @@
+// Open Factory Spec cross-file rules (SPEC.md §5.1 to §5.5).
+import { normalize } from "node:path"
+import type { FactoryDiagnostic } from "../../../factory-contracts.ts"
+import { type Fields, listOf, textOf } from "../document-values.ts"
+import { isRecord, recordOrEmpty } from "../plain-record.ts"
+import { addDiag } from "./diagnostics.ts"
+import { type FlatScope, type FlatStage, type LoadedFactoryTree, targetsOf } from "./tree.ts"
+
+export type OfsRuleInput = {
+  model: LoadedFactoryTree
+  doc: Fields
+  scopes: readonly FlatScope[]
+  stages: readonly FlatStage[]
+  stageKeys: ReadonlySet<string>
+  foremen: readonly string[]
+  out: FactoryDiagnostic[]
+}
+
+export const foremenOf = (model: LoadedFactoryTree): string[] =>
+  Object.entries(model.workers)
+    .filter(([, worker]) => worker.frontmatter?.workerRole === "foreman")
+    .map(([name]) => name)
+
+function checkCodeForges({ doc, out }: OfsRuleInput): void {
+  const repositories = listOf(doc.repositories).filter(isRecord)
+  if (listOf(doc.codeForges).length > 1 && repositories.some((repo) => !repo.codeForge)) {
+    addDiag(
+      out,
+      "ofs.code-forge",
+      "factory.yaml",
+      "several code forges: every repository must name its own",
+    )
+  }
+}
+
+function checkForeman({ model, doc, foremen, out }: OfsRuleInput): void {
+  if (foremen.length !== 1) {
+    addDiag(
+      out,
+      "ofs.foreman",
+      "workers/",
+      `exactly one foreman is needed, found ${foremen.length}`,
+    )
+  }
+  if (!isRecord(doc.blueprint)) return
+  if (doc.blueprint.worker !== foremen[0]) {
+    addDiag(
+      out,
+      "ofs.root-worker",
+      "factory.yaml#/blueprint/worker",
+      "the root scope's worker must be the foreman",
+    )
+  }
+  for (const [name, worker] of Object.entries(model.workers)) {
+    if (worker.frontmatter?.spawnableBy !== undefined) {
+      addDiag(
+        out,
+        "ofs.spawnable-by",
+        `workers/${name}/worker.md`,
+        "spawnableBy is not allowed beside a blueprint",
+      )
+    }
+  }
+}
+
+/** A worker of this factory that has no file; a name with a slash belongs to another package. */
+const isUnknownWorker = (model: LoadedFactoryTree, name: unknown): name is string =>
+  typeof name === "string" && !model.workers[name] && !name.includes("/")
+
+const isFactoryFile = (model: LoadedFactoryTree, file: string): boolean =>
+  !normalize(file).startsWith("..") && !file.startsWith("/") && model.has(file)
+
+function checkStage(
+  model: LoadedFactoryTree,
+  { stage, scope, path }: FlatStage,
+  out: FactoryDiagnostic[],
+): void {
+  if (!stage.extends && isUnknownWorker(model, stage.worker)) {
+    addDiag(
+      out,
+      "ofs.stage-worker",
+      `factory.yaml#${path}/worker`,
+      `no workers/${stage.worker}/worker.md`,
+    )
+  }
+  const file = textOf(recordOrEmpty(stage.prompt).file)
+  if (file !== undefined && !isFactoryFile(model, file)) {
+    addDiag(
+      out,
+      "ofs.prompt-file",
+      `factory.yaml#${path}/prompt`,
+      `${file} is not a file inside the factory root`,
+    )
+  }
+  for (const target of targetsOf(stage.to)) {
+    if (target === "end" || target in scope.stages) continue
+    addDiag(
+      out,
+      "ofs.edge-target",
+      `factory.yaml#${path}/to`,
+      `${target} is no stage of this scope`,
+    )
+  }
+}
+
+function checkStages({ model, stages, out }: OfsRuleInput): void {
+  const seen = new Set<string>()
+  for (const flat of stages) {
+    if (seen.has(flat.key)) {
+      addDiag(
+        out,
+        "ofs.stage-unique",
+        `factory.yaml#${flat.path}`,
+        "stage names are unique across the whole blueprint",
+      )
+    }
+    seen.add(flat.key)
+    checkStage(model, flat, out)
+  }
+}
+
+function reachesEnd({ start, stages }: FlatScope): boolean {
+  const reached = new Set<string>()
+  const queue = targetsOf(start?.to)
+  for (const at of queue) {
+    if (at === "end") return true
+    if (reached.has(at) || !(at in stages)) continue
+    reached.add(at)
+    queue.push(...targetsOf(stages[at]?.to))
+  }
+  return false
+}
+
+function checkScopes({ scopes, out }: OfsRuleInput): void {
+  for (const scope of scopes) {
+    for (const target of targetsOf(scope.start?.to)) {
+      if (target !== "end" && target in scope.stages) continue
+      addDiag(
+        out,
+        "ofs.edge-target",
+        `factory.yaml#${scope.path}/start`,
+        `${target} is no stage of this scope`,
+      )
+    }
+    if (!reachesEnd(scope)) {
+      addDiag(
+        out,
+        "ofs.end-reachable",
+        `factory.yaml#${scope.path}`,
+        "end cannot be reached from start",
+      )
+    }
+  }
+}
+
+const isUnnamedSchedule = (trigger: unknown): boolean => {
+  const { schedule } = recordOrEmpty(trigger)
+  return isRecord(schedule) && !schedule.name
+}
+
+function checkAutomations({ model, stageKeys, out }: OfsRuleInput): void {
+  for (const [name, automation] of Object.entries(model.automations)) {
+    const { stage, worker, triggers } = automation.frontmatter ?? {}
+    const where = `automations/${name}/automation.md`
+    if (typeof stage === "string" && !stageKeys.has(stage)) {
+      addDiag(out, "ofs.automation-stage", where, `${stage} is no stage of the blueprint`)
+    }
+    if (isUnknownWorker(model, worker)) {
+      addDiag(out, "ofs.automation-worker", where, `no workers/${worker}/worker.md`)
+    }
+    if (listOf(triggers).filter(isUnnamedSchedule).length > 1) {
+      addDiag(out, "ofs.schedule-name", where, "at most one inline schedule may omit its name")
+    }
+  }
+}
+
+function checkRunners({ model, doc, out }: OfsRuleInput): void {
+  const named = [
+    recordOrEmpty(doc.workerDefaults).runner,
+    ...Object.values(model.workers).map((worker) => worker.frontmatter?.runner),
+  ]
+  for (const ref of named) {
+    if (typeof ref === "string" && !ref.includes("/") && !model.runners[ref]) {
+      addDiag(out, "ofs.runner", "factory.yaml", `no runners/${ref}.yaml`)
+    }
+  }
+}
+
+export function checkOfsRules(input: OfsRuleInput): void {
+  checkCodeForges(input)
+  checkForeman(input)
+  checkStages(input)
+  checkScopes(input)
+  checkAutomations(input)
+  checkRunners(input)
+}

@@ -1,7 +1,7 @@
 # ql/blueprint/version-upgrade: the new version is tried before anything changes, then old and new code run on the same inputs.
 schemaVersion: "0.2.0"
 name: Version upgrade
-description: For moving a library, framework or runtime to a new major version. Your agent tries it first and shows you what really breaks; then old and new run on the same inputs.
+description: For moving a library, framework or runtime to a new major version. Your agent tries it first and shows you what really breaks.
 repositories: []
 workerDefaults:
   model: ql/role

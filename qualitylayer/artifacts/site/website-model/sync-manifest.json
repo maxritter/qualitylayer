@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "sourceDigest": "8224703d7b7aaf902ebf134a5c781c6e28a5f61798e14f07acbcd0c0e1f4b86c",
+  "sourceDigest": "04a0201ae1f071ddf18ea90c9667d976fb5bde4dc4ca4238efc9eaf05fd29f73",
   "source": [
     {
       "path": "LICENSE",
@@ -1369,18 +1369,18 @@
     },
     {
       "path": "qualitylayer/artifacts/site/website-model/docs/assets/blog-software-factories-as-code-dark.png",
-      "bytes": 86282,
-      "sha256": "a5495f51730b1ee9f0b40ee1b4c617fb2c9cd8e091ca7e380a0fae207150a6f3"
+      "bytes": 89164,
+      "sha256": "ea90d83c43993a16a0ff7b64173a38f258fd274b2419e9946387db7b23fdfcb6"
     },
     {
       "path": "qualitylayer/artifacts/site/website-model/docs/assets/blog-software-factories-as-code-factories-dark.webp",
-      "bytes": 201528,
-      "sha256": "afad02c2df923930e331d335b66a6e0266b93587db3cf8eeeac690d11ec65dc1"
+      "bytes": 255658,
+      "sha256": "6d780581824b1801daf74b8f53afbaae54e88f524e44087e341ab8cdd8844a61"
     },
     {
       "path": "qualitylayer/artifacts/site/website-model/docs/assets/blog-software-factories-as-code-factories-light.webp",
-      "bytes": 217830,
-      "sha256": "3613ae28fcb73abd7a023bfd57032eab9b66e78a812885f180a59d3097c64802"
+      "bytes": 276908,
+      "sha256": "c08931b066d3d67657ae15682dc70fb72d16946702f38e0722ebe366565aad6a"
     },
     {
       "path": "qualitylayer/artifacts/site/website-model/docs/assets/blog-software-factories-as-code-plan-page-dark.webp",
@@ -1394,13 +1394,13 @@
     },
     {
       "path": "qualitylayer/artifacts/site/website-model/docs/assets/blog-software-factories-as-code-result-page-dark.webp",
-      "bytes": 234122,
-      "sha256": "ed6522d06d6f85706ae3816785f5062576618e4edd931a07d93e2817dccc60e7"
+      "bytes": 230090,
+      "sha256": "3ef09e55f79c8311058f1df61e18d3c0a282b929ebfa33e0335c4277b81a5e33"
     },
     {
       "path": "qualitylayer/artifacts/site/website-model/docs/assets/blog-software-factories-as-code-result-page-light.webp",
-      "bytes": 243862,
-      "sha256": "95aaff2c940630ab023cd9eb6d4ce3ea8e6884b58d14a2c596ddb8d607a0209c"
+      "bytes": 241160,
+      "sha256": "d7b9a8f576870787c1b0a2281ed7050404b48c45b22bed9c384e1c482df0a48c"
     },
     {
       "path": "qualitylayer/artifacts/site/website-model/docs/assets/blog-software-factories-as-code-studio-dark.webp",
@@ -1414,8 +1414,8 @@
     },
     {
       "path": "qualitylayer/artifacts/site/website-model/docs/assets/blog-software-factories-as-code.png",
-      "bytes": 80680,
-      "sha256": "21af738976a4b20e9657812020a164af4deeee533542fb77a1f136bc2c3b725b"
+      "bytes": 82532,
+      "sha256": "2127d99bce8fc17025fc9baaa1ed64beadd0c21e8cac0ee45fcc2634ce980b9e"
     },
     {
       "path": "qualitylayer/artifacts/site/website-model/docs/assets/board-dark.webp",
@@ -2239,8 +2239,8 @@
     },
     {
       "path": "qualitylayer/artifacts/site/website-model/docs/copy.json",
-      "bytes": 254984,
-      "sha256": "e99ee5e36a9bcc673d71be496ee38029573a60e84bf99af1c53cac08d813773b"
+      "bytes": 254901,
+      "sha256": "674dfd60870437411032543bd8a9d46bc889bd6e5b4864597332acc243298f71"
     },
     {
       "path": "qualitylayer/artifacts/site/website-model/docs/docs.css",
@@ -2264,8 +2264,8 @@
     },
     {
       "path": "qualitylayer/artifacts/site/website-model/docs/factories--index.html",
-      "bytes": 20196,
-      "sha256": "e735d797e3e5f5bcdd58384a38757f23566bffb2eb04369d73190be283913527"
+      "bytes": 20113,
+      "sha256": "a4e98f76fbdb1ab854fd7e7da7152f40e6cc9f8c5ed298c376a30e4509bbe736"
     },
     {
       "path": "qualitylayer/artifacts/site/website-model/docs/factories--triggers.html",
@@ -17899,8 +17899,8 @@
     },
     {
       "path": "qualitylayer/src/ui/demo/factory-builtins.json",
-      "bytes": 424579,
-      "sha256": "1bd0d5823ae3ad853710aec164689f389ce06efd04cfab923372a6d257ceb7b2"
+      "bytes": 424330,
+      "sha256": "8d792b635641c318d6a95384702423ddb8d01cc7f8a78aa81b8a719597c45c3d"
     },
     {
       "path": "qualitylayer/src/ui/demo/factory-catalog.ts",
@@ -25077,82 +25077,82 @@
     {
       "path": "billing-business.html",
       "bytes": 2075,
-      "sha256": "9f52a29e2f1eecb58bcb5637009be55c89d8a1de66552c2aa3b8af7084bc4492"
+      "sha256": "bb80de87a91f599dfdf64d388ca8207fe061bb183414cc23b13af9c0432981a0"
     },
     {
       "path": "billing.html",
       "bytes": 2064,
-      "sha256": "168df1dce03fd0b4d86585266d4b89f945fc96831e6624168ffc9911df87f67b"
+      "sha256": "9051a5e912a0f6718d22abc260a8c8a38ba47adddbc370f4dfa99fe3536c0f9b"
     },
     {
       "path": "checkout-success.html",
       "bytes": 2085,
-      "sha256": "864943b5e782a5d2a3ca3c4b0a90c0d75c5e9fccf1843f966f93b88cc6a33d84"
+      "sha256": "7a54b964009083f45965f6f82384a35eecdd137c518b4bffdf88395c0bbddfcf"
     },
     {
       "path": "compare-bmad-method.html",
       "bytes": 2086,
-      "sha256": "7d9d4213d3ea5a15cf13170cffbbada7871b90dfd3efd546ff2edc33070acbe3"
+      "sha256": "3664feeb2a00d11dd637263655db75dca96e5aae2231883d0c707386f561813e"
     },
     {
       "path": "compare-claude-code-plan-mode.html",
       "bytes": 2116,
-      "sha256": "c405b99f391403badc6bb882cd47056d9ce403098bef1fc8253a39a22f5d6a57"
+      "sha256": "aaa84cbc078fbd392fff4a6b1adc7366109c514c277b5aa9e1a4e0a7e89530ec"
     },
     {
       "path": "compare-compound-engineering.html",
       "bytes": 2113,
-      "sha256": "c473f02dab54ab99a26bad6604ca496018f418b00625b74c43ed2e4bbaf13e16"
+      "sha256": "ef63b0dc21248bb1f0b78299faac14038fd95d7fae3ee09441f55f95f713478f"
     },
     {
       "path": "compare-cursor-plan-mode.html",
       "bytes": 2101,
-      "sha256": "7268b1ebcceff1d0e2900483b3b4f9d2a7cfbea37745334fad846d04cdd94d8f"
+      "sha256": "0459d67e09084a0bc5dbf83d4271f75a4a4d996f4655c0fdc81dda0147dc1b75"
     },
     {
       "path": "compare-gsd.html",
       "bytes": 2062,
-      "sha256": "585382f4e13afef7e35bc07ab7b40423939ef6b14bedc5b49eaa96b8c3445a5f"
+      "sha256": "1e214d7cc2053a018e07d7756522eed73a0bf9a60a6abc67ec8e95bfcd505458"
     },
     {
       "path": "compare-humanlayer.html",
       "bytes": 2083,
-      "sha256": "11765e55d3a9aaac789f628c8d7552174b8dface453d1c0c9a5bc3941f341360"
+      "sha256": "5385b11914561d0dd07f68fe84e256ef93e689fb7b9db8ffe3e2b7e25bc67f87"
     },
     {
       "path": "compare-kiro.html",
       "bytes": 2065,
-      "sha256": "5a81d0aacb5c68c14e79f064d918f0f704a437c3f2c411a12f5ab758ec0a23f6"
+      "sha256": "d74079e8f392969696720cb9f8a50b198037cc65d223b3764c30d1a8eed6b3c9"
     },
     {
       "path": "compare-openspec.html",
       "bytes": 2077,
-      "sha256": "49dcae9890267dc57481e112ed4434a8ab434a2258d7213bcf18ca5087b2170d"
+      "sha256": "1158cb9a0f3c0e139fc84d3af7db108b4a25fba000888c1f22a1b251b3ce27ac"
     },
     {
       "path": "compare-spec-kit.html",
       "bytes": 2091,
-      "sha256": "870894a6b975e1d5c98e58173eda34b0a399214a92cf13f6fdfe7583bbb7ac53"
+      "sha256": "a9a2b27f2dba58aa007a87657922e798250306e082700e858fee9890181ee549"
     },
     {
       "path": "compare-superpowers.html",
       "bytes": 2086,
-      "sha256": "5469036863d344bc974c5f9f0696735e98b7914a4137b959ab42492c75e19190"
+      "sha256": "fa030887f1af09fc409367e0d0cb8b098e5fc616d2891c2baa3d181005119773"
     },
     {
       "path": "compare-traycer.html",
       "bytes": 2074,
-      "sha256": "a6d135ce9fbe1f5cef7cf5fece4c49cbda496ffb098dad65e48519dca8ef9d54"
+      "sha256": "b5766819627f6d47f8be439b3a4df3a7845252285912b26659925bf4c2c835df"
     },
     {
       "path": "compare.html",
       "bytes": 2060,
-      "sha256": "4f161fe5cffa172f4f8cd417982f6d3ddf541c291a40e34cdc68a5504a32564e"
+      "sha256": "b8f34d0c8ec1d32305572949db0aeb20ce4ae756b9ceecfe8e152cfdee9567df"
     },
     {
       "path": "deep-dive.html",
       "bytes": 2049,
-      "sha256": "ff05b64a734cc562861a967ca82ef11cb576066c66083307b92cffb3876fb31e"
+      "sha256": "92270e31a469a8288024496abf8a37a7bc8c322ba75700a4e1c3b2a97a1303bc"
     },
     {
       "path": "docs--agents--native.html",
@@ -25231,8 +25231,8 @@
     },
     {
       "path": "docs--factories--index.html",
-      "bytes": 20754,
-      "sha256": "71c59f2c909b292c767f2035ea085314fd904f43258147e135c616f34964fb99"
+      "bytes": 20671,
+      "sha256": "94920da5e43925c6a767fe606e11067489b3c1d6b7b5ab81f3a5dc30c961433c"
     },
     {
       "path": "docs--factories--triggers.html",
@@ -25446,18 +25446,18 @@
     },
     {
       "path": "documentation/assets/blog-software-factories-as-code-dark.png",
-      "bytes": 86282,
-      "sha256": "a5495f51730b1ee9f0b40ee1b4c617fb2c9cd8e091ca7e380a0fae207150a6f3"
+      "bytes": 89164,
+      "sha256": "ea90d83c43993a16a0ff7b64173a38f258fd274b2419e9946387db7b23fdfcb6"
     },
     {
       "path": "documentation/assets/blog-software-factories-as-code-factories-dark.webp",
-      "bytes": 201528,
-      "sha256": "afad02c2df923930e331d335b66a6e0266b93587db3cf8eeeac690d11ec65dc1"
+      "bytes": 255658,
+      "sha256": "6d780581824b1801daf74b8f53afbaae54e88f524e44087e341ab8cdd8844a61"
     },
     {
       "path": "documentation/assets/blog-software-factories-as-code-factories-light.webp",
-      "bytes": 217830,
-      "sha256": "3613ae28fcb73abd7a023bfd57032eab9b66e78a812885f180a59d3097c64802"
+      "bytes": 276908,
+      "sha256": "c08931b066d3d67657ae15682dc70fb72d16946702f38e0722ebe366565aad6a"
     },
     {
       "path": "documentation/assets/blog-software-factories-as-code-plan-page-dark.webp",
@@ -25471,13 +25471,13 @@
     },
     {
       "path": "documentation/assets/blog-software-factories-as-code-result-page-dark.webp",
-      "bytes": 234122,
-      "sha256": "ed6522d06d6f85706ae3816785f5062576618e4edd931a07d93e2817dccc60e7"
+      "bytes": 230090,
+      "sha256": "3ef09e55f79c8311058f1df61e18d3c0a282b929ebfa33e0335c4277b81a5e33"
     },
     {
       "path": "documentation/assets/blog-software-factories-as-code-result-page-light.webp",
-      "bytes": 243862,
-      "sha256": "95aaff2c940630ab023cd9eb6d4ce3ea8e6884b58d14a2c596ddb8d607a0209c"
+      "bytes": 241160,
+      "sha256": "d7b9a8f576870787c1b0a2281ed7050404b48c45b22bed9c384e1c482df0a48c"
     },
     {
       "path": "documentation/assets/blog-software-factories-as-code-studio-dark.webp",
@@ -25491,8 +25491,8 @@
     },
     {
       "path": "documentation/assets/blog-software-factories-as-code.png",
-      "bytes": 80680,
-      "sha256": "21af738976a4b20e9657812020a164af4deeee533542fb77a1f136bc2c3b725b"
+      "bytes": 82532,
+      "sha256": "2127d99bce8fc17025fc9baaa1ed64beadd0c21e8cac0ee45fcc2634ce980b9e"
     },
     {
       "path": "documentation/assets/board-dark.webp",
@@ -26262,7 +26262,7 @@
     {
       "path": "download.html",
       "bytes": 2029,
-      "sha256": "03e9a9cbe37540daaa847477a84126549d3e5da3da590d11da56522fc013340a"
+      "sha256": "63f48ef9e2a499f9a3936f6dab11302b279da508324ecee75473a1c11428e296"
     },
     {
       "path": "hero-b-images/question-dark.webp",
@@ -26282,12 +26282,12 @@
     {
       "path": "imprint.html",
       "bytes": 2034,
-      "sha256": "e3e8cba995915f10c591f8f26da881a768fec61f96da86bbb2ca022cc98a31c0"
+      "sha256": "e5d402eb3c715b6025cecc8b7e80b489c80fe79ebc2537c4885a1f5b52d4ea58"
     },
     {
       "path": "index.html",
       "bytes": 2021,
-      "sha256": "4bf4efa1518278add4e9946fdb9243a38e826e05d906ed2e4d651f51c5c48530"
+      "sha256": "47da65bc958c2cc9bfa41d2c0478e3223ce75c651774e664ea3d6547c962db91"
     },
     {
       "path": "natural-language.html",
@@ -26332,22 +26332,22 @@
     {
       "path": "pricing.html",
       "bytes": 2034,
-      "sha256": "5d563c8abfe43f8fde5abdcebe81bf27280d0fc4821de20ee2a9dd4d285db616"
+      "sha256": "30fbff2f902582a3c32ca809f995e03909616ab1bf475445c5385b5dc9aeb405"
     },
     {
       "path": "privacy.html",
       "bytes": 2048,
-      "sha256": "078d639df1a5fc12ca4930296cd87c026ded6c4de1f976bef3a10d6675194eb7"
+      "sha256": "1ee080e9a2693917e0ffd0d3f6b463092eaf0eec8d0e155790101a6eb1c82131"
     },
     {
       "path": "spec-driven-tools.html",
       "bytes": 2105,
-      "sha256": "dc475233605afecc57dc33d5b6660975cb3ae08b7a91e4470eaff41247803dee"
+      "sha256": "526debd95a4564b84490078dfed14b0bcb189a6c66c702e09a6dbe2c855fadb2"
     },
     {
       "path": "terms.html",
       "bytes": 2050,
-      "sha256": "dcb70319346764919847fdfb5a9e615be3979c931fc26ff6242c95fb7b5d1a4d"
+      "sha256": "d29d0058435a91d878dcc88bb0a8e4c76bf0a84aab26c4481e46124388b77595"
     },
     {
       "path": "vite_react_shadcn_ts.css",

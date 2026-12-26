@@ -3,7 +3,7 @@ kind: blueprint
 name: version-upgrade
 version: 1.0.0
 title: Version upgrade
-description: For moving a library, framework or runtime to a new major version. Your agent tries it first and shows you what really breaks; then old and new run on the same inputs.
+description: For moving a library, framework or runtime to a new major version. Your agent tries it first and shows you what really breaks.
 icon: package
 license: Apache-2.0
 compat:

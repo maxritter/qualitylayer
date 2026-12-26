@@ -42,8 +42,8 @@ Start from one, then extend it. In a command its name starts with `ql/`, as in `
 | `migration-zero-downtime` | For a database change without downtime. You sign off the schema and rollback Plan, and the migration runs on a scratch database first. | task |
 | `data-logic-change` | For a change to how numbers are calculated. You agree on worked examples first, then see old and new results side by side, with a reason for every difference. | task |
 | `ci-flake-healer` | For a test that fails now and then. Your agent finds the cause, fixes it and proves it with five green runs in a row. | task |
-| `version-upgrade` | For moving a library, framework or runtime to a new major version. Your agent tries it first and shows you what really breaks; then old and new run on the same inputs. | task |
-| `performance-fix` | For an endpoint, query or job that is too slow. Your agent tries up to three fixes and shows you what each one gains; you pick one, and it is timed against the old code. | task |
+| `version-upgrade` | For moving a library, framework or runtime to a new major version. Your agent tries it first and shows you what really breaks. | task |
+| `performance-fix` | For an endpoint, query or job that is too slow. Your agent tries up to three fixes and shows what each one gains; you pick one. | task |
 | `docs-and-release` | For docs and a changelog that match a change. Copy, links and pictures are checked before you sign off. | task |
 | `pr-review-triage` | For a pull request someone else wrote. You get draft comments on its lines, ready to copy. None of its code runs, and nothing is posted. | review |
 | `continuous-pr-maintainer` | Every hour, a report on all open pull requests in this repository or the ones you list: what changed and what needs you. It only reads. | automation |

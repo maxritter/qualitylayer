@@ -1,7 +1,7 @@
 # ql/blueprint/performance-fix: measured trials first, the person picks one, then old against new.
 schemaVersion: "0.2.0"
 name: Performance fix
-description: For an endpoint, query or job that is too slow. Your agent tries up to three fixes and shows you what each one gains; you pick one, and it is timed against the old code.
+description: For an endpoint, query or job that is too slow. Your agent tries up to three fixes and shows what each one gains; you pick one.
 repositories: []
 workerDefaults:
   model: ql/role

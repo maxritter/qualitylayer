@@ -9,7 +9,7 @@ import { withManagedRunNext } from "../../core/run/bind.ts"
 import { withPlanPresentation } from "../../core/run/presentation.ts"
 import { readmePath, type Task } from "../../core/task/store.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
-import { okWithLine } from "../output.ts"
+import { textWithLine } from "../output.ts"
 import { withTaskExtras } from "./next.ts"
 import type { ParsedTaskStart } from "./task-start-args.ts"
 import { requireTaskNamed } from "./task-start-place.ts"
@@ -129,5 +129,6 @@ export async function startScriptTask(ctx: Ctx, launch: StartLaunch): Promise<Re
     ...planning,
     ...(template ? { template } : {}),
   }
-  return planning.planning === "waiting" ? okWithLine(data, WAITS_ON_HOME) : ok(data)
+  if (planning.planning !== "waiting") return ok(data)
+  return { ok: true, data, terminalText: textWithLine(data, WAITS_ON_HOME) }
 }

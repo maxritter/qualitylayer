@@ -29,7 +29,7 @@ import { installCmd, uninstallCmd, updateCmd } from "./cli/commands/install.ts"
 import { instructionsCmd } from "./cli/commands/instructions.ts"
 import { licenceCmd } from "./cli/commands/licence.ts"
 import { limitCmd } from "./cli/commands/limit.ts"
-import { cardCmd, doctorCmd, findCmd, showCmd, tasksCmd } from "./cli/commands/lookup.ts"
+import { cardCmd, doctorCmd, showCmd } from "./cli/commands/lookup.ts"
 import { machinesCmd } from "./cli/commands/machines.ts"
 import { memoryCmd } from "./cli/commands/memory.ts"
 import { needCmd } from "./cli/commands/need.ts"
@@ -53,6 +53,7 @@ import { shipCmd } from "./cli/commands/ship.ts"
 import { statusCmd } from "./cli/commands/status.ts"
 import { commentsCmd, taskCmd } from "./cli/commands/task.ts"
 import { START_USAGE } from "./cli/commands/task-start-args.ts"
+import { findCmd, tasksCmd } from "./cli/commands/tasks.ts"
 import { usageCmd } from "./cli/commands/usage.ts"
 import { validateCmd } from "./cli/commands/validate.ts"
 import { attestCmd, verdictCmd } from "./cli/commands/verdict.ts"
@@ -226,7 +227,8 @@ lookup and repair:
   qualitylayer memory mcp   (four Memory tools over MCP on stdin and stdout)
   qualitylayer product context [query] [--json] · product search [query] [--kind <kind>] [--related <ref>] [--limit <count>] [--cursor <cursor>] [--json] · product read <ref> [--cursor <cursor>] [--json]
   qualitylayer product library status|recent|preview <folder>|link <folder> --source-revision <rev> --if-match <rev>   (preview and link a specific MakeKit copy)
-  qualitylayer find "<text>" · tasks [--status <s>] [--since 30d] · doctor [--repair]
+  qualitylayer find "<text>" [--all] · tasks [--status <s>] [--since 30d] [--all]   (archived tasks only with --all)
+  qualitylayer doctor [--repair]
   qualitylayer tasks --cost [--since <period>]   (each task of the last 30 days, or of the period, newest first, with its step and cost: {usd, active_ms, tokens}; usd is null where QualityLayer cannot price the task. It reads for at most 20 seconds: tasks not reached have cost null, the reply says complete false and how many are pending, and asking again continues)
   qualitylayer projects list | add <folder> [--init] | rename <project> "<name>" | hide|show <project>   (the repositories the App lists, with their ids; --init makes an empty folder a Git repository)
   qualitylayer notifications list | clear [--project <id>] [--agent <id>]   (what the App's bell shows; clear removes the settled ones)

@@ -167,7 +167,7 @@ event=$(cat)
 
 | Command | Returns |
 | --- | --- |
-| `tasks --json` | The project's tasks with id, title, step and dates |
+| `tasks --json` | The project's tasks with id, title, step and dates; an archived one says `"archived": true` |
 | `status --task <task> --json` | One task's step, progress and what it waits for |
 | `tasks --cost --since 30d --json` | Each task of the period with its step, cost, active time and tokens |
 | `task start "<request>" --json` | A new task that waits on Home, with its id |

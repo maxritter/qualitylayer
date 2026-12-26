@@ -129,7 +129,7 @@ const cardRows = (cards: BoardState["cards"]) =>
 /** The cards of one project's board; `command` is the read that was asked for. */
 export function boardLines(board: BoardState, command: string): string {
   return page(
-    board.paused ? ["Planning is paused. Go on: qualitylayer board resume"] : [],
+    board.paused ? ["Planning is paused."] : [],
     board.cards.length > 0 ? cardRows(board.cards) : ["No cards."],
     [
       ...(board.inbox.length > 0

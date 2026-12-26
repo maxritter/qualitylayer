@@ -3,8 +3,8 @@
 // called directly.
 
 import { beforeEach, describe, expect, test } from "bun:test"
-import { costRows } from "../../src/cli/commands/lookup.ts"
 import { taskCmd } from "../../src/cli/commands/task.ts"
+import { costRows } from "../../src/cli/commands/tasks.ts"
 import type { Entry } from "../../src/core/find/scan.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { memCtx } from "../helpers/memCtx.ts"

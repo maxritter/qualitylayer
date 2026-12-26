@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
-import { costRows } from "../../src/cli/commands/lookup.ts"
+import { costRows } from "../../src/cli/commands/tasks.ts"
 import { taskCost } from "../../src/core/cost/index.ts"
 import { scan } from "../../src/core/find/scan.ts"
 import { resolveRepo } from "../../src/core/paths.ts"

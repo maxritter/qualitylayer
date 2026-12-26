@@ -95,9 +95,9 @@ export function renderText(result: Result<unknown>): string {
   return lines.join("\n")
 }
 
-/** The reply as text mode prints it, with one plain line for the person under it; --json stays as it is. */
-export function okWithLine(data: Record<string, unknown>, line: string): Result<unknown> {
-  return { ok: true, data, terminalText: `${renderText({ ok: true, data })}\n\n${line}` }
+/** What text mode prints for `data`, with one plain line for the person under it. */
+export function textWithLine(data: Record<string, unknown>, line: string): string {
+  return `${renderText({ ok: true, data })}\n\n${line}`
 }
 
 /** Print a result and return the process exit code. */

@@ -162,7 +162,7 @@ describe("board list", () => {
       ),
     ).toBe(
       [
-        "Planning is paused. Go on: qualitylayer board resume",
+        "Planning is paused.",
         "",
         "  B-1    Idea       Export",
         "  B-12   Building   Rate limit",

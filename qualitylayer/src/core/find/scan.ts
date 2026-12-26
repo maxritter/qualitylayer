@@ -10,6 +10,7 @@ import type { Answers } from "../config-values.ts"
 import { parseDoc } from "../docs/frontmatter.ts"
 import { worktrees } from "../git/repo.ts"
 import { plansDir, type RepoRef } from "../paths.ts"
+import { isArchived } from "../task/archive.ts"
 import { listTasks, readmePath } from "../task/store.ts"
 
 export type Entry = {
@@ -30,6 +31,8 @@ export type Entry = {
   created: number
   /** v11 single-file plans are listed, never touched. */
   readonly: boolean
+  /** Put away in the App or with `task archive`; absent for every other task. */
+  archived?: true
   match?: string
 }
 
@@ -95,6 +98,7 @@ async function collectTasksFromRoot(
       touched: Array.isArray(frontmatter.touched) ? frontmatter.touched.map(String) : [],
       created: task.created,
       readonly: false,
+      ...((await isArchived(ctx, task)) ? { archived: true } : {}),
     })
     texts.set(task.slug, await docsText(ctx, task.dir))
   }
@@ -128,7 +132,9 @@ function filterScannedEntries(
   options: ScanOptions,
 ): Entry[] {
   let list = [...entries.values()]
-  if (options.status !== undefined) list = list.filter((e) => e.status === options.status)
+  const { status } = options
+  if (status === "archived") list = list.filter((e) => e.archived)
+  else if (status !== undefined) list = list.filter((e) => e.status === status)
   if (options.sinceMs !== undefined) {
     const from = ctx.clock.now() - options.sinceMs
     list = list.filter((e) => e.created >= from)

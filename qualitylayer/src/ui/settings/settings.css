@@ -141,6 +141,9 @@
     padding: 12px 16px;
     border-top: 1px solid var(--ql-line);
   }
+  .q-sg-more > .q-sr {
+    background: var(--ql-head);
+  }
   .q-sg > .q-sr:first-child,
   .q-sg > .q-sg-h + .q-sr,
   .q-sg > .q-sg-h + div > .q-sr:first-child,
@@ -240,9 +243,6 @@
   }
   .q-sg-more[open] > summary svg {
     transform: rotate(90deg);
-  }
-  .q-sg-more > .q-sr {
-    background: var(--ql-head);
   }
   /* In a dialog the fold sits in the dialog's own padding: its line and text start at the edge. */
   [data-slot="dialog-content"] .q-sg-more > summary {
@@ -976,6 +976,9 @@
     padding: 6px 8px;
     font-size: 13.5px;
   }
+  .q-set-hit > svg {
+    color: var(--ql-text-dim);
+  }
   .q-set-nav .q-sitem svg {
     color: var(--ql-text-dim);
   }
@@ -991,9 +994,6 @@
     padding-left: 34px;
     color: var(--ql-text-muted);
     font-size: 12.5px;
-  }
-  .q-set-hit > svg {
-    color: var(--ql-text-dim);
   }
   /* The rule between the sidebar's runs of sections: the work, how the App behaves, your account. */
   .q-set-sep {

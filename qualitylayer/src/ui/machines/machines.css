@@ -243,6 +243,13 @@
 .mp-row > svg {
   color: var(--ql-text-muted);
 }
+.ma-sheet-h > svg {
+  flex: none;
+  color: var(--ql-text-muted);
+}
+.ma-fact > svg {
+  flex: none;
+}
 .mp-row.done > svg {
   color: var(--ql-text);
 }
@@ -326,11 +333,6 @@
   background: var(--ql-surface-2);
   box-shadow: var(--ql-shadow-window);
 }
-/* The host key wraps: its end is where people compare it. */
-.ma-fact.ma-fp > span {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
 .ma-pw-f input.ma-wrong-field {
   border-color: var(--ql-amber-line);
 }
@@ -339,10 +341,6 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
-}
-.ma-sheet-h > svg {
-  flex: none;
-  color: var(--ql-text-muted);
 }
 .ma-sheet-h h3 {
   margin: 0;
@@ -373,13 +371,15 @@
   font-size: 12px;
   color: var(--ql-text-dim);
 }
-.ma-fact > svg {
-  flex: none;
-}
 .ma-fact > span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* The host key wraps: its end is where people compare it. */
+.ma-fact.ma-fp > span {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .ma-cmd {
   display: grid;

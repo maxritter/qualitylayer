@@ -75,11 +75,11 @@
 .ses-chev {
   transition: transform 0.15s ease-out;
 }
-.ses-card.open .ses-chev {
-  transform: rotate(180deg);
-}
 :where(:root[data-motion="gentle"]) .ses-chev {
   transition: none;
+}
+.ses-card.open .ses-chev {
+  transform: rotate(180deg);
 }
 @media (prefers-reduced-motion: reduce) {
   :where(:root:not([data-motion])) .ses-chev {

@@ -748,6 +748,9 @@ button.cv-tool:focus-visible,
   gap: 6px;
   font-size: 12.5px;
 }
+.cv-error span {
+  color: var(--ql-text-muted);
+}
 .cv-deny label span {
   color: var(--ql-text-muted);
 }
@@ -796,9 +799,6 @@ button.cv-tool:focus-visible,
 .cv-error b {
   display: block;
   font-weight: 500;
-}
-.cv-error span {
-  color: var(--ql-text-muted);
 }
 .cv-error-acts {
   display: flex;

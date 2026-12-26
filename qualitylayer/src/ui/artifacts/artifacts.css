@@ -38,9 +38,20 @@
     white-space: nowrap;
     cursor: pointer;
   }
-  .ds-seg button svg {
+  .ds-dim svg {
+    width: 12px;
+    height: 12px;
+  }
+  .lib-layout svg {
     width: 14px;
     height: 14px;
+  }
+  .lib-pc svg {
+    flex: none;
+  }
+  .lib-pv-path svg {
+    flex: none;
+    margin-top: 2px;
   }
   .ds-seg button:hover {
     color: var(--ql-text);
@@ -105,10 +116,6 @@
       color-mix(in oklab, var(--ql-line) 70%, transparent) 8px 9px
     );
   }
-  .ds-th.ph svg {
-    width: 22px;
-    height: 22px;
-  }
   .ds-name {
     min-width: 0;
     margin: 0;
@@ -122,10 +129,6 @@
     display: inline-flex;
     align-items: center;
     color: var(--ql-text-dim);
-  }
-  .ds-dim svg {
-    width: 12px;
-    height: 12px;
   }
 
   .ds-tt {
@@ -519,10 +522,6 @@
     outline: 2px solid var(--ql-accent);
     outline-offset: 1px;
   }
-  .lib-layout svg {
-    width: 14px;
-    height: 14px;
-  }
   .lib-body {
     padding: 16px var(--pg-gutter) 56px;
   }
@@ -534,13 +533,13 @@
     color: var(--ql-text-muted);
     font-size: 13px;
   }
-  .lib-bare > .lib-prj {
-    margin-top: 8px;
-  }
   .lib-prj {
     border: 1px solid var(--ql-line);
     border-radius: 12px;
     background: var(--ql-bg);
+  }
+  .lib-bare > .lib-prj {
+    margin-top: 8px;
   }
   .lib-prj + .lib-prj {
     margin-top: 10px;
@@ -600,9 +599,6 @@
     color: var(--ql-text-dim);
     transition: transform 150ms;
   }
-  .lib-pt[aria-expanded="true"] .lib-chev {
-    transform: rotate(90deg);
-  }
   .lib-pn {
     font-size: 14px;
     font-weight: 600;
@@ -619,9 +615,6 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
-  }
-  .lib-pc svg {
-    flex: none;
   }
   .lib-pb {
     display: inline-flex;
@@ -660,12 +653,6 @@
   .lib-more[data-popup-open] {
     background: var(--ql-surface-3);
     color: var(--ql-text);
-  }
-  .lib-row .lib-prev svg {
-    transition: transform 150ms;
-  }
-  .lib-row .lib-prev[aria-expanded="true"] svg {
-    transform: rotate(90deg);
   }
   .lib-rows {
     margin: 0;
@@ -713,9 +700,6 @@
   }
   .lib-star[aria-pressed="true"] {
     color: var(--ql-text);
-  }
-  .lib-star[aria-pressed="true"] svg {
-    fill: currentColor;
   }
   .lib-star:focus-visible {
     outline: 2px solid var(--ql-accent);
@@ -974,10 +958,6 @@
     font-size: 12.5px;
     line-height: 1.45;
   }
-  .lib-pv-path svg {
-    flex: none;
-    margin-top: 2px;
-  }
   .lib-pv-path code {
     min-width: 0;
     overflow-wrap: anywhere;
@@ -1120,14 +1100,11 @@
     min-width: 0;
     padding: 10px 12px 12px;
   }
-  /* The title may take two lines, so a long name stays readable; the card's whole face opens it. */
+  /* The title may take two lines, so a long name stays readable; the card's whole face opens it. The span
+     inside holds it to two: WebKit, which the App runs in, never clamps a button. */
   .lib-card-title {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
+    display: block;
     max-width: 100%;
-    overflow: hidden;
     font-size: 14px;
     font-weight: 600;
     line-height: 1.35;
@@ -1189,11 +1166,6 @@
     opacity: 0;
     transition: opacity 120ms;
   }
-  .lib-card:hover .lib-card-acts,
-  .lib-card:focus-within .lib-card-acts,
-  .lib-card-acts:has([aria-pressed="true"], [data-popup-open]) {
-    opacity: 1;
-  }
   @media (hover: none) {
     .lib-card-acts {
       opacity: 1;
@@ -1204,6 +1176,31 @@
   :where(:root[data-motion="gentle"]) .lib-card,
   :where(:root[data-motion="gentle"]) .lib-card-acts {
     transition: none;
+  }
+  .lib-card:hover .lib-card-acts,
+  .lib-card:focus-within .lib-card-acts,
+  .lib-card-acts:has([aria-pressed="true"], [data-popup-open]) {
+    opacity: 1;
+  }
+  .ds-seg button svg {
+    width: 14px;
+    height: 14px;
+  }
+  .lib-star[aria-pressed="true"] svg {
+    fill: currentColor;
+  }
+  .lib-row .lib-prev svg {
+    transition: transform 150ms;
+  }
+  .ds-th.ph svg {
+    width: 22px;
+    height: 22px;
+  }
+  .lib-row .lib-prev[aria-expanded="true"] svg {
+    transform: rotate(90deg);
+  }
+  .lib-pt[aria-expanded="true"] .lib-chev {
+    transform: rotate(90deg);
   }
   @media (max-width: 760px) {
     .ds-shell .lib-star {

@@ -57,9 +57,6 @@
 .hp-picks > .q-project-trigger {
   padding-inline: 8px;
 }
-.hp-picks .q-project-trigger b {
-  max-width: none;
-}
 .hp-picks .q-project-trigger small {
   display: none;
 }
@@ -171,6 +168,9 @@
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.hp-picks .q-project-trigger b {
+  max-width: none;
 }
 .hp-start .fac-strip {
   flex: none;

@@ -73,6 +73,9 @@
     align-items: flex-start;
     white-space: normal;
   }
+  .ql-graph-bar-title > svg {
+    color: var(--ql-text-dim);
+  }
   .review-approval-menu [role="menuitemradio"] > svg {
     flex: none;
     margin-top: 3px;
@@ -176,9 +179,6 @@
     font-size: 12.5px;
     font-weight: 600;
     color: var(--ql-text);
-  }
-  .ql-graph-bar-title > svg {
-    color: var(--ql-text-dim);
   }
   .ql-graph-actions {
     display: inline-flex;

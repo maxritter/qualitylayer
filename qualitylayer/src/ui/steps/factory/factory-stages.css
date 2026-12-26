@@ -286,10 +286,6 @@
   font-weight: 600;
 }
 
-.cpr-block h3 svg {
-  color: var(--ql-text-muted);
-}
-
 .cpr-files {
   display: grid;
   gap: 4px;
@@ -311,6 +307,10 @@
 .cpr-files svg {
   flex: none;
   transform: translateY(2px);
+}
+
+.cpr-block h3 svg {
+  color: var(--ql-text-muted);
 }
 
 .cpr-files code {

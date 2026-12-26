@@ -38,6 +38,9 @@
 :where(:root[data-motion="gentle"]) .q-xp-chev {
   transition: none;
 }
+.q-nt .q-xp-chev {
+  order: 1;
+}
 .q-xp[data-open] .q-xp-chev {
   transform: rotate(90deg);
 }
@@ -157,9 +160,6 @@
 .q-nt .q-xp-toggle > svg:not(.q-xp-chev) {
   width: 14px;
   height: 14px;
-}
-.q-nt .q-xp-chev {
-  order: 1;
 }
 .q-nt .q-xp-title {
   width: calc(var(--nt-label) - 30px);

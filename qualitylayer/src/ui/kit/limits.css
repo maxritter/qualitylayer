@@ -185,9 +185,6 @@
 .q-lim-fold > summary::-webkit-details-marker {
   display: none;
 }
-.q-lim-fold[open] > summary svg {
-  transform: rotate(90deg);
-}
 .q-lim-fold > .q-lim-silent-row {
   display: flex;
   margin-top: 8px;
@@ -206,4 +203,7 @@
 .q-lim-credit svg {
   flex: none;
   margin-top: 2px;
+}
+.q-lim-fold[open] > summary svg {
+  transform: rotate(90deg);
 }

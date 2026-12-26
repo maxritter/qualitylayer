@@ -233,9 +233,6 @@
 .rw-base {
   flex: none;
 }
-.rw-row.viewed .rw-nm {
-  color: var(--ql-text-dim);
-}
 .rw-ct {
   display: flex;
   gap: 5px;
@@ -606,20 +603,11 @@
 .rw.rw-focused .rw-tree {
   display: none;
 }
-.rw.rw-focused .rw-top,
-.rw.rw-focused .rw-reading-controls,
-.rw.rw-focused .rw-foot {
-  grid-column: 1;
-}
 .rw-focus-toggle[aria-pressed="true"],
 .rw-diagrams-toggle[aria-pressed="true"] {
   border-color: var(--ql-accent-line);
   background: var(--ql-accent-soft);
   color: var(--ql-accent-hover);
-}
-.dark .rw-focus-toggle[aria-pressed="true"],
-.dark .rw-diagrams-toggle[aria-pressed="true"] {
-  color: var(--ql-accent);
 }
 
 /* Clickable slice headers and scope bar in Tree */
@@ -820,6 +808,11 @@
   border-bottom: 1px solid var(--ql-line);
   min-width: 0;
 }
+.rw.rw-focused .rw-top,
+.rw.rw-focused .rw-reading-controls,
+.rw.rw-focused .rw-foot {
+  grid-column: 1;
+}
 .rw-navigation,
 .rw-mode {
   display: flex;
@@ -831,6 +824,13 @@
 .rw-mode > span {
   font-size: 12px;
   color: var(--ql-text-muted);
+  white-space: nowrap;
+}
+.rw-bulk > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
   white-space: nowrap;
 }
 .rw-reading-controls .rw-seg button {
@@ -852,13 +852,6 @@
   margin: 0;
   border: 0;
   font-size: 12px;
-}
-.rw-bulk > button {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 30px;
-  white-space: nowrap;
 }
 .rw-bulk > button:disabled {
   color: var(--ql-text-dim);
@@ -889,6 +882,13 @@
   min-width: 0;
   flex: 1;
 }
+.rw-row.viewed .rw-nm {
+  color: var(--ql-text-dim);
+}
+.dark .rw-focus-toggle[aria-pressed="true"],
+.dark .rw-diagrams-toggle[aria-pressed="true"] {
+  color: var(--ql-accent);
+}
 .rw-file-go .rw-ct {
   flex: none;
 }
@@ -900,16 +900,16 @@
   accent-color: var(--ql-accent);
   cursor: pointer;
 }
-.rw-main > .rw-note h2 {
-  font-size: 16px;
-  margin: 0 0 8px;
+.rw-prose p {
+  margin: 0 0 14px;
+}
+.rw-scope-details p {
+  margin-top: 10px;
+  overflow-wrap: anywhere;
 }
 .rw-main > .rw-note p {
   line-height: 1.55;
   margin: 8px 0;
-}
-.rw-main > .rw-note code {
-  overflow-wrap: anywhere;
 }
 .rw-rendered-note {
   display: flex;
@@ -943,8 +943,9 @@
   font-weight: 600;
   margin: 28px 0 10px;
 }
-.rw-prose p {
-  margin: 0 0 14px;
+.rw-main > .rw-note h2 {
+  font-size: 16px;
+  margin: 0 0 8px;
 }
 .rw-prose ul {
   padding-left: 20px;
@@ -969,6 +970,9 @@
   padding: 0;
   color: inherit;
   font: inherit;
+}
+.rw-main > .rw-note code {
+  overflow-wrap: anywhere;
 }
 @media (max-width: 1100px) {
   .rw.rw-file-choice,
@@ -1021,8 +1025,8 @@
     justify-content: space-between;
   }
   .rw-reading-controls .rw-btn,
-  .rw-reading-controls .rw-seg button,
   .rw-bulk > button,
+  .rw-reading-controls .rw-seg button,
   .rw-file-go {
     min-height: 44px;
   }
@@ -1054,8 +1058,4 @@
 }
 .rw-scope-details summary {
   cursor: pointer;
-}
-.rw-scope-details p {
-  margin-top: 10px;
-  overflow-wrap: anywhere;
 }

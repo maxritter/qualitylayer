@@ -73,6 +73,36 @@
 .fac-ready-state svg {
   color: var(--ql-amber-ink);
 }
+
+.fac-role-cell > svg {
+  margin-top: 2px;
+}
+.fac-insp-title > svg,
+.fac-saved > svg {
+  color: var(--ql-text-dim);
+}
+.fac-cfg-banner > svg {
+  grid-row: span 2;
+  margin-top: 1px;
+  color: var(--ql-accent);
+}
+.fac-cfg-ovr > svg {
+  color: var(--ql-text-dim);
+}
+.fac-cfg-l > svg {
+  flex: none;
+  color: var(--ql-text-dim);
+}
+.fac-cfg-err > svg {
+  color: var(--ql-danger);
+}
+.fac-change h3 > svg {
+  color: var(--ql-text-muted);
+}
+.fac-path b > svg {
+  flex: none;
+  color: var(--ql-text-dim);
+}
 .fac-ready-state[data-tone="danger"] svg {
   color: var(--ql-danger);
 }
@@ -536,10 +566,6 @@
   gap: 6px;
   width: 100%;
   min-width: 0;
-}
-
-.fac-role-cell > svg {
-  margin-top: 2px;
 }
 
 .fac-path-wrap {
@@ -1635,13 +1661,6 @@
   font-size: 13px;
   font-weight: 500;
 }
-.fac-change h3 > svg {
-  color: var(--ql-text-muted);
-}
-.fac-change h3 > span {
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
 .fac-change h3 > span[data-kind="add"] {
   color: var(--ql-pass);
 }
@@ -1673,10 +1692,6 @@
   padding: 10px 14px;
   font-size: 13px;
   font-weight: 600;
-}
-.fac-insp-title > svg,
-.fac-saved > svg {
-  color: var(--ql-text-dim);
 }
 .fac-saved {
   display: inline-flex;
@@ -1810,14 +1825,6 @@
   border-radius: 12px;
   background: var(--ql-bg-sunken);
 }
-.fac-std > .fac-bpc-ic {
-  width: 38px;
-  height: 38px;
-  border: 1px solid var(--ql-border);
-  border-radius: 10px;
-  background: var(--ql-bg);
-  color: var(--ql-text);
-}
 .fac-std-main {
   flex: 1;
   min-width: 0;
@@ -1887,10 +1894,6 @@
   border-radius: 10px;
   background: var(--ql-bg);
 }
-.fac-bpc:hover {
-  border-color: var(--ql-border-strong);
-  background: var(--ql-bg-sunken);
-}
 .fac-bpc header {
   display: flex;
   align-items: center;
@@ -1906,6 +1909,18 @@
   border-radius: 8px;
   background: var(--ql-surface-2);
   color: var(--ql-text-muted);
+}
+.fac-std > .fac-bpc-ic {
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--ql-border);
+  border-radius: 10px;
+  background: var(--ql-bg);
+  color: var(--ql-text);
+}
+.fac-bpc:hover {
+  border-color: var(--ql-border-strong);
+  background: var(--ql-bg-sunken);
 }
 .fac-bpc-name {
   flex: 1;
@@ -2078,11 +2093,6 @@
   border-radius: 10px;
   background: var(--ql-accent-soft);
 }
-.fac-cfg-banner > svg {
-  grid-row: span 2;
-  margin-top: 1px;
-  color: var(--ql-accent);
-}
 .fac-cfg-banner b {
   font-size: 13px;
   font-weight: 600;
@@ -2107,9 +2117,6 @@
   border: 1px solid var(--ql-line);
   border-radius: 10px;
   font-size: 13px;
-}
-.fac-cfg-ovr > svg {
-  color: var(--ql-text-dim);
 }
 .fac-cfg-ovr > span {
   display: flex;
@@ -2174,10 +2181,6 @@
   font-size: 13px;
   font-weight: 500;
 }
-.fac-cfg-l > svg {
-  flex: none;
-  color: var(--ql-text-dim);
-}
 .fac-cfg-dot {
   width: 6px;
   height: 6px;
@@ -2234,9 +2237,6 @@
   background: var(--ql-accent-soft);
   color: var(--ql-text);
 }
-.fac-cfg-chips button[aria-pressed="true"] > svg {
-  color: var(--ql-accent);
-}
 .fac-cfg-who {
   display: flex;
   align-items: center;
@@ -2278,9 +2278,6 @@
   color: var(--ql-text);
   font-size: 12.5px;
 }
-.fac-cfg-err > svg {
-  color: var(--ql-danger);
-}
 .fac-cfg-reset {
   display: flex;
   flex-wrap: wrap;
@@ -2304,11 +2301,6 @@
   gap: 7px;
   font-size: 13px;
   font-weight: 600;
-}
-.fac-cfg-refine b small {
-  color: var(--ql-text-dim);
-  font-size: 12px;
-  font-weight: 400;
 }
 .fac-cfg-refine p {
   margin: 0;
@@ -2450,9 +2442,8 @@
   font-size: 13px;
   font-weight: 600;
 }
-.fac-path b > svg {
-  flex: none;
-  color: var(--ql-text-dim);
+.fac-cfg-chips button[aria-pressed="true"] > svg {
+  color: var(--ql-accent);
 }
 .fac-path[data-on="true"] b > svg {
   color: var(--ql-accent);
@@ -2527,6 +2518,11 @@
   font-size: 11.5px;
   white-space: nowrap;
 }
+.fac-cfg-refine b small {
+  color: var(--ql-text-dim);
+  font-size: 12px;
+  font-weight: 400;
+}
 .fac-tpl[data-on="true"] {
   border-color: var(--ql-accent);
   box-shadow: 0 0 0 2px var(--ql-accent-soft);
@@ -2536,6 +2532,10 @@
   align-items: center;
   gap: 6px;
   font-size: 12.5px;
+}
+.fac-change h3 > span {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 .fac-receipt [data-s="valid"] {
   color: var(--ql-pass);

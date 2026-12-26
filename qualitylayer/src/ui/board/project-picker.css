@@ -126,6 +126,10 @@
 .bb-picker-option[aria-selected="true"] > svg {
   color: var(--ql-accent);
 }
+.bb-picker-long > span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .bb-picker footer,
 .bb-picker footer span,
 .bb-picker kbd {
@@ -160,10 +164,6 @@
 .bb-picker-option.bb-picker-long {
   grid-template-columns: 16px minmax(0, 1fr) 16px;
   gap: 3px 10px;
-}
-.bb-picker-long > span {
-  white-space: normal;
-  overflow-wrap: anywhere;
 }
 .bb-picker-long > bdi {
   grid-column: 2;

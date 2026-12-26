@@ -146,9 +146,13 @@
   height: 16px;
   transition: transform 160ms var(--ql-ease);
 }
-.cl-row.open .cl-chev svg,
-.cl-row.open .cl-chev-btn svg {
-  transform: rotate(180deg);
+.cl-tick svg {
+  width: 14px;
+  height: 14px;
+}
+.cl-fk svg {
+  width: 15px;
+  height: 15px;
 }
 .cl-chev-btn {
   position: absolute;
@@ -194,10 +198,6 @@
   background: var(--ql-bg);
   color: var(--ql-text-on-accent);
 }
-.cl-tick svg {
-  width: 14px;
-  height: 14px;
-}
 .cl-multi:has(input:checked) .cl-tick {
   border-color: var(--ql-accent);
   background: var(--ql-accent);
@@ -242,10 +242,6 @@
   height: 20px;
   color: var(--ql-text-dim);
 }
-.cl-fk svg {
-  width: 15px;
-  height: 15px;
-}
 .cl-go {
   display: flex;
   gap: 8px;
@@ -254,6 +250,10 @@
   flex: none;
   width: 14px;
   height: 14px;
+}
+.cl-row.open .cl-chev svg,
+.cl-row.open .cl-chev-btn svg {
+  transform: rotate(180deg);
 }
 
 /* Reserve a left-to-right drawing's row before Mermaid loads; the frame then follows the drawing, up to

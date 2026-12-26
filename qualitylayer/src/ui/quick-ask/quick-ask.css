@@ -224,10 +224,6 @@
   z-index: var(--ql-z-cover);
   pointer-events: none;
 }
-.qa-layer .qa-pop,
-.qa-layer .qa-status {
-  pointer-events: auto;
-}
 .qa-send {
   min-width: 28px;
   height: 28px;
@@ -282,6 +278,9 @@
   border-color: var(--ql-accent);
   box-shadow: 0 0 0 2px var(--ql-accent-soft);
 }
+.qa-chip > svg {
+  color: var(--ql-text-muted);
+}
 .qa-files li > svg {
   color: var(--ql-text-muted);
 }
@@ -314,6 +313,10 @@
   font: 12.5px / 1.4 var(--font-sans);
   width: max-content;
   max-width: calc(100vw - 24px);
+}
+.qa-layer .qa-pop,
+.qa-layer .qa-status {
+  pointer-events: auto;
 }
 .qa-status.delivered {
   border-color: var(--ql-accent-line);
@@ -385,9 +388,6 @@
   font-size: 12px;
   text-align: left;
   cursor: pointer;
-}
-.qa-chip > svg {
-  color: var(--ql-text-muted);
 }
 .qa-chip:hover {
   border-color: var(--ql-border);

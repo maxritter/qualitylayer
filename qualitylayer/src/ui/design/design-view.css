@@ -120,19 +120,14 @@
   width: 100%;
   max-width: 1480px;
 }
-.ql-flows > section > h3,
-.ql-checks > h3 {
+.ql-checks > h3,
+.ql-flows > section > h3 {
   display: flex;
   align-items: center;
   gap: 8px;
   margin-bottom: 12px;
   font-size: 14px;
   font-weight: 600;
-}
-.ql-flows > section > h3 svg {
-  width: 15px;
-  height: 15px;
-  color: var(--ql-text-muted);
 }
 :is(.ql-flows > section, .ql-checks) > h3 small {
   color: var(--ql-text-muted);
@@ -143,6 +138,15 @@
   display: flex;
   flex-wrap: wrap;
   gap: 20px 44px;
+}
+.ql-checks li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+}
+.ql-checks li + li {
+  border-top: 1px solid var(--ql-line);
 }
 .ql-flows > section > ol > li {
   position: relative;
@@ -245,14 +249,9 @@
   border: 1px solid var(--ql-border);
   border-radius: 10px;
 }
-.ql-checks li {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 14px 16px;
-}
-.ql-checks li + li {
-  border-top: 1px solid var(--ql-line);
+.ql-des-empty svg {
+  width: 20px;
+  height: 20px;
 }
 .ql-checks li > svg {
   flex: none;
@@ -260,6 +259,11 @@
   height: 16px;
   margin-top: 2px;
   color: var(--ql-amber-ink);
+}
+.ql-flows > section > h3 svg {
+  width: 15px;
+  height: 15px;
+  color: var(--ql-text-muted);
 }
 .ql-check-words {
   display: grid;
@@ -298,10 +302,6 @@
   color: var(--ql-text-muted);
   font-size: 13px;
   text-align: center;
-}
-.ql-des-empty svg {
-  width: 20px;
-  height: 20px;
 }
 .ql-des-empty svg.pass {
   color: var(--ql-pass);

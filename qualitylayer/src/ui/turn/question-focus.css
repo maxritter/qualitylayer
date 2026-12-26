@@ -9,6 +9,17 @@
   flex-direction: column;
   gap: 12px;
 }
+.fq-next {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px dashed var(--ql-border-strong);
+  border-radius: 10px;
+  color: var(--ql-text-muted);
+  font-size: 13px;
+}
 .fq-page > .qbc,
 .fq-page > .qbc-rc,
 .fq-page > .fq-next,
@@ -32,26 +43,10 @@
 .qbc-yt.off {
   color: var(--ql-text-muted);
 }
-.qbc-yt.off svg {
-  width: 13px;
-  height: 13px;
-  color: var(--ql-text);
-}
 .qbc-live.off i {
   border: 1.5px solid var(--ql-text-dim);
   background: transparent;
   box-shadow: none;
-}
-.fq-next {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0;
-  padding: 10px 12px;
-  border: 1px dashed var(--ql-border-strong);
-  border-radius: 10px;
-  color: var(--ql-text-muted);
-  font-size: 13px;
 }
 .fq-kept {
   display: flex;
@@ -73,6 +68,11 @@
   height: 16px;
   margin-top: 2px;
   color: var(--ql-accent);
+}
+.qbc-yt.off svg {
+  width: 13px;
+  height: 13px;
+  color: var(--ql-text);
 }
 
 /* What Found for you, the stopped agent and the Plan's check say, in the card's column. */

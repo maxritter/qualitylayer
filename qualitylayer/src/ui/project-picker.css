@@ -65,6 +65,11 @@
   min-width: 0;
   gap: 8px;
 }
+.q-project-path-line span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .q-project-options [role="option"] > span:first-child {
   display: grid;
   flex: 1;
@@ -98,11 +103,6 @@
 }
 .q-project-path-line {
   display: flex;
-}
-.q-project-path-line span:first-child {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .q-project-path-line span:last-child {
   flex: none;

@@ -240,6 +240,30 @@
   font-weight: 600;
   text-wrap: pretty;
 }
+.bb-field-group :where(label) > span,
+.bb-track span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.bb-agent {
+  margin-inline-start: auto;
+  white-space: nowrap;
+}
+.bb-line > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.bb-pick-label > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.bb-machine-chip > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .bb-card small,
 .bb-card .bb-agent,
 .bb-card .bb-context-badges > span,
@@ -258,10 +282,6 @@
 }
 .bb-card .bb-chevron {
   margin-inline-start: auto;
-}
-.bb-agent {
-  margin-inline-start: auto;
-  white-space: nowrap;
 }
 .bb-card .bb-agent + .bb-chevron {
   margin-inline-start: 0;
@@ -408,11 +428,6 @@
   text-align: left;
   border-bottom: 1px solid var(--ql-line);
 }
-.bb-line > span {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
 .bb-line > svg {
   flex-shrink: 0;
 }
@@ -441,11 +456,6 @@ button.bb-line:hover,
   min-width: 0;
   padding: 6px 0;
   cursor: pointer;
-}
-.bb-pick-label > span {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
 }
 .bb-pick:has(:checked) {
   background: var(--ql-accent-soft);
@@ -481,12 +491,10 @@ button.bb-line:hover,
   padding: 16px 24px 0;
 }
 .bb-dialog-header h2,
-.bb-field-group :where(label) > span,
 .bb-fields summary,
 .bb-evidence-title,
 .bb-task-facts,
 .bb-track,
-.bb-track span,
 .bb-hint {
   display: flex;
   align-items: center;
@@ -827,10 +835,6 @@ button.bb-line:hover,
   white-space: nowrap;
   max-width: 165px;
   min-width: 0;
-}
-.bb-machine-chip > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .bb-machine-chip.bb-machine-offline {
   border-style: dashed;

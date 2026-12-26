@@ -1384,6 +1384,10 @@
   font-size: 12px;
   line-height: 1.3;
 }
+.q-info-hint svg {
+  width: 14px;
+  height: 14px;
+}
 .q-model-side .ir-home-nav > svg,
 .q-model-side .ir-product-nav > svg,
 .q-model-side .ir-artifacts-nav > svg {
@@ -1484,8 +1488,4 @@
 }
 .q-info-hint:hover {
   color: var(--ql-text);
-}
-.q-info-hint svg {
-  width: 14px;
-  height: 14px;
 }

@@ -81,9 +81,6 @@
 .more-t b {
   font-weight: 600;
 }
-.more-st[data-phase="late"] .more-t b {
-  color: var(--ql-amber-ink);
-}
 .more-steps {
   display: flex;
   flex-wrap: wrap;
@@ -153,6 +150,9 @@
 .more-st.done b {
   color: var(--ql-text);
   font-weight: 600;
+}
+.more-st[data-phase="late"] .more-t b {
+  color: var(--ql-amber-ink);
 }
 .more-st.done > svg {
   width: 14px;

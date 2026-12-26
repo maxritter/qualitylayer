@@ -57,9 +57,6 @@
   font-weight: 600;
   overflow-wrap: anywhere;
 }
-.q-outside-card.waiting .q-outside-now b {
-  color: var(--ql-amber-ink);
-}
 .q-outside-now small {
   color: var(--ql-text-muted);
   font-size: 12.5px;
@@ -151,6 +148,9 @@
 .q-outside-events b {
   color: var(--ql-text);
   font-weight: 500;
+}
+.q-outside-card.waiting .q-outside-now b {
+  color: var(--ql-amber-ink);
 }
 .q-outside-continue {
   display: inline-flex;

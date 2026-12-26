@@ -49,6 +49,11 @@
     font-size: 12px;
     pointer-events: none;
   }
+  .preview-actions-row svg {
+    width: 13px;
+    height: 13px;
+    flex: none;
+  }
   .dg-prv .dg-prv-more svg {
     width: 13px;
     height: 13px;
@@ -202,6 +207,12 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .preview-actions-row .meta {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .dg-prv .bar .meta {
     min-width: 0;
     overflow: hidden;
@@ -264,21 +275,10 @@
       display: none;
     }
   }
-  .preview-actions-row .meta {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
   .preview-actions-row .preview-ago {
     display: inline-flex;
     align-items: center;
     gap: 4px;
-  }
-  .preview-actions-row svg {
-    width: 13px;
-    height: 13px;
-    flex: none;
   }
   .preview-actions-row .q-btn svg {
     width: 14px;

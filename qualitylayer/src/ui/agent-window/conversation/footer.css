@@ -69,6 +69,19 @@
   background: none;
   opacity: 0.7;
 }
+svg.cv-mark {
+  color: var(--ql-accent);
+}
+svg.cv-mark-failed {
+  color: var(--cv-amber);
+}
+.cv-chip > svg {
+  flex: none;
+  color: var(--ql-text-dim);
+}
+.cv-row-two > svg {
+  margin-top: 0;
+}
 .cv-pick.bypass,
 .cv-pick.bypass > svg {
   color: var(--cv-amber);
@@ -77,12 +90,6 @@
    failed one keeps the running value with an alert. */
 .cv-pick[data-mark] {
   color: var(--ql-text);
-}
-svg.cv-mark {
-  color: var(--ql-accent);
-}
-svg.cv-mark-failed {
-  color: var(--cv-amber);
 }
 /* Where the settings cannot be changed from here a chip is text: no pointer, no hover. */
 .cv-pick-static {
@@ -149,10 +156,6 @@ svg.cv-mark-failed {
 .cv-chip:focus-visible {
   outline: 2px solid var(--ql-accent);
   outline-offset: 1px;
-}
-.cv-chip > svg {
-  flex: none;
-  color: var(--ql-text-dim);
 }
 .cv-chip .cv-add {
   color: var(--ql-text-muted);
@@ -298,9 +301,6 @@ svg.cv-mark-failed {
 .cv-row-two > span {
   display: grid;
   gap: 1px;
-}
-.cv-row-two > svg {
-  margin-top: 0;
 }
 .cv-row-two small {
   color: var(--ql-text-dim);

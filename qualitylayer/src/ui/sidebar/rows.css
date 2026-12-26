@@ -24,6 +24,11 @@
   border-radius: 50%;
   background: var(--ql-accent);
 }
+/* A live row's progress line holds the task toggle (live-card.css): it keeps the toggle's height even
+   when its marks drop, so the toggle never lands on the status line above it. */
+.ses-card .tmeta {
+  min-height: 20px;
+}
 .q-model-side .q-sitem.two > .tmeta {
   grid-row: 3;
   grid-column: 2 / -1;
@@ -98,6 +103,10 @@
 .tmeta > .tm-pr.fail > svg:last-child {
   color: var(--ql-danger);
 }
+.tmeta > .tm-stage > svg {
+  width: 13px;
+  height: 13px;
+}
 /* A finished pull request recedes by its icon only: the dim ink is below 4.5:1 on a selected row. */
 .tmeta > .tm-pr.merged > svg,
 .tmeta > .tm-pr.closed > svg {
@@ -121,10 +130,6 @@
   gap: 4px;
   font-size: 12px;
   white-space: nowrap;
-}
-.tmeta > .tm-stage > svg {
-  width: 13px;
-  height: 13px;
 }
 /* The current step's ring and name (StepMark.tsx). A factory's stage may have a long name: it gives
    way after the factory's own, so the marks at the end stay inside the row. */
@@ -172,11 +177,6 @@
 }
 .q-model-side .q-sitem.two > .age > .ir-row-live {
   flex: none;
-}
-/* A live row's progress line holds the task toggle (live-card.css): it keeps the toggle's height even
-   when its marks drop, so the toggle never lands on the status line above it. */
-.ses-card .tmeta {
-  min-height: 20px;
 }
 /* At the minimum the toggle's bars drop (live-card.css) and the age joins the end of the status line, so
    the title keeps its line. The step's mark is as small as the agent's and stays; the unread dot and the

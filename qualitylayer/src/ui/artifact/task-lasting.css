@@ -4,15 +4,9 @@
 .ir-files .ir-draft-row {
   align-items: flex-start;
 }
-.ir-files .ir-draft-row > svg {
-  margin-top: 3px;
-}
 .ir-files .ir-draft-row:has(> .ir-thumb) {
   align-items: center;
   padding-block: 4px;
-}
-.ir-files .ir-draft-row > small {
-  margin-top: 2px;
 }
 .ir-files .ir-draft-row > .ir-draft-text {
   display: grid;
@@ -598,6 +592,9 @@ span.dg-on {
   font-size: 12px;
   white-space: nowrap;
 }
+.ir-files .ir-draft-row > small {
+  margin-top: 2px;
+}
 .ap-to {
   border-color: var(--ql-accent-line, var(--ql-border));
   background: var(--ql-accent-soft);
@@ -618,6 +615,9 @@ span.dg-on {
 .ap-fold svg,
 .ap-warn svg {
   flex: none;
+}
+.ir-files .ir-draft-row > svg {
+  margin-top: 3px;
 }
 .ap-warn {
   color: var(--ql-amber-ink);

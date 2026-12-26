@@ -315,6 +315,9 @@ button.chg-changes:hover {
   color: var(--ql-text-muted);
   font-size: 12.5px;
 }
+.chg-request > svg {
+  color: var(--ql-text-dim);
+}
 .ir-files .ir-library-empty > svg {
   flex: none;
   color: var(--ql-text-dim);
@@ -323,9 +326,6 @@ button.chg-changes:hover {
 .chg-changes.chg-request {
   border-radius: 0;
   background: transparent;
-}
-.chg-request > svg {
-  color: var(--ql-text-dim);
 }
 .chg-request > .chg-pr {
   gap: 5px;

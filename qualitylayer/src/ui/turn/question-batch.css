@@ -3,12 +3,6 @@
    title, the strip), the question, one column of choices (choice-list.css), the own answer and a
    helpers row. While the batch waits, one row stands for the step's document (qbc-doc). */
 
-.ir-stage-decision > .qbc,
-.ir-stage-decision > .qbc-doc {
-  box-sizing: border-box;
-  width: min(var(--qx-measure, 1200px), calc(100% - 48px));
-  margin-inline: auto;
-}
 .qbc {
   position: relative;
   display: flex;
@@ -73,9 +67,6 @@
   font-weight: 400;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.qbc .bq-strip {
-  margin-left: auto;
 }
 .qbc .bq-i {
   min-width: 28px;
@@ -208,18 +199,6 @@
   color: var(--ql-text-muted);
   font-size: 12.5px;
 }
-
-/* The own answer is one row: the field, Attach and Send side by side; the hint stays out. Files and
-   errors fall under the row. */
-.qbc .question-composer {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: 6px 10px;
-  margin-top: 0;
-  padding: 6px 8px 6px 12px;
-  border-color: var(--ql-border-strong);
-}
 .qbc .question-composer > textarea {
   grid-column: 1;
   min-height: 36px;
@@ -237,8 +216,22 @@
 .qbc .question-composer > :not(textarea, label, .question-composer-actions) {
   grid-column: 1 / -1;
 }
-.qbc .question-composer-hint {
-  display: none;
+.qbc-saved svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.qbc-hbl svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--ql-text-dim);
+}
+.qbc-doc > svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  color: var(--ql-text-dim);
 }
 
 .qbc .q-btn > svg,
@@ -247,10 +240,6 @@
   width: 14px;
   height: 14px;
   color: var(--ql-text-muted);
-}
-
-.qbc .q-btn.primary > svg {
-  color: currentColor;
 }
 
 /* Tell me more, Use all recommended, and Saved at the right. */
@@ -272,11 +261,6 @@
   font: inherit;
   font-size: 12.5px;
   cursor: default;
-}
-.qbc-saved svg {
-  flex: none;
-  width: 14px;
-  height: 14px;
 }
 
 /* The handed-back card (HandedBack.tsx): a closed task's quiet record in the same layout. The mark is the
@@ -302,12 +286,6 @@
   font-size: 12.5px;
   font-weight: 600;
   line-height: 1;
-}
-.qbc-hbl svg {
-  flex: none;
-  width: 14px;
-  height: 14px;
-  color: var(--ql-text-dim);
 }
 .qbc-hbc {
   box-sizing: border-box;
@@ -343,11 +321,34 @@
   border-top: 1px solid var(--ql-line);
   font-size: 12.5px;
 }
-.qbc-doc > svg {
-  flex: none;
-  width: 15px;
-  height: 15px;
-  color: var(--ql-text-dim);
+
+.ir-stage-decision > .qbc,
+.ir-stage-decision > .qbc-doc {
+  box-sizing: border-box;
+  width: min(var(--qx-measure, 1200px), calc(100% - 48px));
+  margin-inline: auto;
+}
+.qbc .bq-strip {
+  margin-left: auto;
+}
+
+/* The own answer is one row: the field, Attach and Send side by side; the hint stays out. Files and
+   errors fall under the row. */
+.qbc .question-composer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 6px 10px;
+  margin-top: 0;
+  padding: 6px 8px 6px 12px;
+  border-color: var(--ql-border-strong);
+}
+.qbc .question-composer-hint {
+  display: none;
+}
+
+.qbc .q-btn.primary > svg {
+  color: currentColor;
 }
 .qbc-file {
   font: 12.5px var(--font-mono);
@@ -377,12 +378,12 @@
 }
 
 @media (max-width: 820px) {
+  .qbc {
+    margin-block-start: 14px;
+  }
   .ir-stage-decision > .qbc,
   .ir-stage-decision > .qbc-doc {
     width: calc(100% - 24px);
-  }
-  .qbc {
-    margin-block-start: 14px;
   }
   .qbc-question > :is(h2, h3) {
     font-size: 16px;

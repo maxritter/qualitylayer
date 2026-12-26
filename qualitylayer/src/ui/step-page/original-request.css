@@ -25,6 +25,9 @@
     color: var(--ql-text-dim);
     transition: transform 0.15s;
   }
+  :where(:root[data-motion="gentle"]) .sp-original-request summary > svg {
+    transition: none;
+  }
   .sp-original-request details[open] > summary > svg {
     transform: rotate(90deg);
   }
@@ -61,8 +64,5 @@
     overflow-wrap: anywhere;
     tab-size: 2;
     color: var(--ql-text);
-  }
-  :where(:root[data-motion="gentle"]) .sp-original-request summary > svg {
-    transition: none;
   }
 }

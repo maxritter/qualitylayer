@@ -40,13 +40,16 @@
 .ir-step-label .k {
   color: var(--ql-text-dim);
 }
-.ir-step-turn > .ir-step-label + header {
-  padding-top: 8px;
-}
 .ir-step-turn > header,
 .ir-steps-agent > header,
 .ir-step-item {
   padding: 18px;
+}
+.ir-step-turn > header {
+  border-bottom: 0;
+}
+.ir-step-turn > .ir-step-label + header {
+  padding-top: 8px;
 }
 .ir-agent-line .ir-agent-continue {
   margin: 0 0 0 auto;
@@ -68,9 +71,6 @@
 .ir-steps-agent p {
   margin: 4px 0 12px;
   color: var(--ql-text-muted);
-}
-.ir-step-turn > header {
-  border-bottom: 0;
 }
 /* What the card offers beside its decisions: padded like the card's own rows, never against its edge. */
 .ir-step-turn > footer,
@@ -115,11 +115,9 @@
 .ir-step-details {
   margin: 0 0 12px;
 }
-.ir-step-details > summary,
-.ir-step-notes li > details > summary {
-  cursor: pointer;
-  color: var(--ql-text-muted);
-  font-size: 13px;
+.ir-step-receipts p {
+  width: 100%;
+  margin: 0;
 }
 .ir-step-details > p,
 .ir-step-notes li > details > p {
@@ -144,8 +142,14 @@
   font-size: 13px;
   cursor: pointer;
 }
-.ir-step-notes > summary span {
+.ir-step-details > summary,
+.ir-step-notes li > details > summary {
+  cursor: pointer;
   color: var(--ql-text-muted);
+  font-size: 13px;
+}
+.ir-steps-agent :where(li) > span {
+  flex: 1;
 }
 .ir-step-notes ul {
   margin: 0;
@@ -197,9 +201,6 @@
   color: var(--ql-text-muted);
   font-size: 13px;
 }
-.ir-step-item form textarea {
-  margin-block: 0;
-}
 .ir-step-item textarea {
   display: block;
   width: 100%;
@@ -210,6 +211,9 @@
   background: var(--ql-surface);
   border: 1px solid var(--ql-line);
   border-radius: 6px;
+}
+.ir-step-item form textarea {
+  margin-block: 0;
 }
 .ir-step-doc {
   margin: 0 18px 16px;
@@ -247,9 +251,6 @@
 .ir-steps-agent :where(li[data-state="now"]) svg {
   color: var(--ql-accent);
 }
-.ir-steps-agent :where(li) > span {
-  flex: 1;
-}
 .ir-steps-agent small {
   display: block;
   color: var(--ql-text-muted);
@@ -261,6 +262,9 @@
 }
 .ir-steps-agent :where(footer) > span {
   flex: none;
+  color: var(--ql-text-muted);
+}
+.ir-step-notes > summary span {
   color: var(--ql-text-muted);
 }
 .ir-agent-stopped {
@@ -329,10 +333,6 @@
 .ir-step-receipts li > span {
   margin-inline-start: auto;
   color: var(--ql-text-muted);
-}
-.ir-step-receipts p {
-  width: 100%;
-  margin: 0;
 }
 .ir-step-turn .q-need {
   border: 0;

@@ -69,6 +69,15 @@
     font-size: 13px;
     line-height: 1.4;
   }
+  .bd-fjump > svg,
+  .bd-fjump > .q-m {
+    flex: none;
+    align-self: center;
+  }
+  .bd-fjump > svg {
+    width: 14px;
+    height: 14px;
+  }
   .bd-facts li > svg {
     flex: none;
     align-self: center;
@@ -79,10 +88,6 @@
   .bd-facts li.danger {
     border-color: var(--ql-danger-line);
     background: var(--ql-danger-soft);
-  }
-  .bd-facts li.danger > svg,
-  .bd-facts li.danger b {
-    color: var(--ql-danger);
   }
   .bd-facts b {
     font-weight: 600;
@@ -100,14 +105,9 @@
     font: inherit;
     cursor: pointer;
   }
-  .bd-fjump > svg,
-  .bd-fjump > .q-m {
-    flex: none;
-    align-self: center;
-  }
-  .bd-fjump > svg {
-    width: 14px;
-    height: 14px;
+  .bd-facts li.danger > svg,
+  .bd-facts li.danger b {
+    color: var(--ql-danger);
   }
   .bd-facts li.now:has(.bd-fjump):hover {
     border-color: var(--ql-border-strong);

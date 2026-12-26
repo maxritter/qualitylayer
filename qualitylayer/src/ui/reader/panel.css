@@ -205,6 +205,11 @@
   padding: 30px 10px 10px;
   overflow: hidden;
 }
+.visual-corner svg {
+  width: 13px;
+  height: 13px;
+  color: var(--ql-text-dim);
+}
 .visual[data-enlarge="true"] .mermaid-body svg {
   flex: none;
   width: auto;
@@ -223,11 +228,6 @@
   color: var(--ql-text-muted);
   font-size: 12px;
   pointer-events: none;
-}
-.visual-corner svg {
-  width: 13px;
-  height: 13px;
-  color: var(--ql-text-dim);
 }
 .visual-enlarge {
   position: absolute;

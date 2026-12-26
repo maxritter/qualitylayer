@@ -167,16 +167,16 @@
     grid-row: 1;
   }
 }
-
-.q-sr-c > .q-variant-pick {
-  width: 360px;
-  max-width: 100%;
-}
 .q-variant-pick {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 128px;
   gap: 6px;
   min-width: 0;
+}
+
+.q-sr-c > .q-variant-pick {
+  width: 360px;
+  max-width: 100%;
 }
 .q-variant-pick > .q-dpick {
   width: 100%;

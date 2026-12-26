@@ -151,10 +151,6 @@
   overflow-wrap: anywhere;
   font-family: var(--font-mono);
 }
-/* A path in a record's Markdown (the pull request's file lines) breaks rather than widens the page. */
-.ir-record-reader .page code {
-  overflow-wrap: anywhere;
-}
 .ir-files {
   padding: 16px;
   font-size: 12px;
@@ -255,6 +251,10 @@
   white-space: nowrap;
   font-size: 11px;
 }
+/* A path in a record's Markdown (the pull request's file lines) breaks rather than widens the page. */
+.ir-record-reader .page code {
+  overflow-wrap: anywhere;
+}
 .ir-file-path .rs-acts {
   margin: 0;
   gap: 6px;
@@ -304,6 +304,11 @@
 }
 .ir-files .ir-file-row[aria-disabled="true"]:hover {
   background: transparent;
+}
+.ir-history-head small {
+  font-size: inherit;
+  color: var(--ql-text-dim);
+  font-weight: 400;
 }
 .ir-files h3,
 .ir-files h3 > span:last-child,
@@ -540,6 +545,10 @@ button.ir-doc-step:hover {
   height: 14px;
   flex: none;
 }
+.ir-history-answer span {
+  color: var(--ql-text-muted);
+  font-weight: 600;
+}
 .ir-doc-actions .rs-act span {
   display: none;
 }
@@ -626,10 +635,6 @@ button.ir-doc-step:hover {
   white-space: normal;
   font: inherit;
 }
-.ir-review .ir-review-open .ir-review-text b {
-  font-size: 13px;
-  font-weight: 500;
-}
 .ir-review-open .ir-review-text small {
   color: var(--ql-text-muted);
   font-size: 11.5px;
@@ -662,10 +667,6 @@ button.ir-doc-step:hover {
   outline: 2px solid var(--ql-text);
   outline-offset: 2px;
 }
-.ir-files .ir-files-support > summary small {
-  margin-left: auto;
-  font-size: 11px;
-}
 .ir-files .ir-files-support-chev {
   flex: none;
   transition: transform 0.12s ease;
@@ -686,10 +687,9 @@ button.ir-doc-step:hover {
   gap: 6px;
   font-weight: 600;
 }
-.ir-history-head small {
-  font-size: inherit;
-  color: var(--ql-text-dim);
-  font-weight: 400;
+.ir-files .ir-files-support > summary small {
+  margin-left: auto;
+  font-size: 11px;
 }
 .ir-history {
   display: grid;
@@ -719,6 +719,10 @@ button.ir-doc-step:hover {
   font-weight: 600;
   color: var(--ql-text);
 }
+.ir-review .ir-review-open .ir-review-text b {
+  font-size: 13px;
+  font-weight: 500;
+}
 .ir-history q {
   quotes: none;
   color: var(--ql-text-muted);
@@ -730,10 +734,6 @@ button.ir-doc-step:hover {
 .ir-history p {
   margin: 0;
   overflow-wrap: anywhere;
-}
-.ir-history-answer span {
-  color: var(--ql-text-muted);
-  font-weight: 600;
 }
 /* A row named in words, not by a file. */
 .ir-file-row.ir-words-row > span {

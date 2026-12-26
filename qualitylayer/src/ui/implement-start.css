@@ -110,13 +110,6 @@
   outline: 2px solid var(--ql-accent);
   outline-offset: 2px;
 }
-.q-start-subagents > summary small {
-  font-size: 12.5px;
-  color: var(--ql-text);
-}
-.q-start-subagents[open] > summary svg {
-  transform: rotate(90deg);
-}
 .q-start-subagents .q-model-field {
   width: min(240px, 100%);
   margin-top: 6px;
@@ -270,6 +263,10 @@
   white-space: nowrap;
   font-size: 12px;
 }
+.q-start-subagents > summary small {
+  font-size: 12.5px;
+  color: var(--ql-text);
+}
 .q-start-go {
   display: flex;
   flex-wrap: wrap;
@@ -313,4 +310,7 @@
 .q-start-note.q-start-credit svg {
   flex: none;
   margin-top: 2px;
+}
+.q-start-subagents[open] > summary svg {
+  transform: rotate(90deg);
 }

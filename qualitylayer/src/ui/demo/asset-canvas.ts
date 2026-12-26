@@ -6,6 +6,7 @@ import { createDemoArtifacts } from "./artifacts.ts"
 import billingPreviews from "./billing-previews.json" with { type: "json" }
 import { FLAGSHIP_ARTIFACTS } from "./flagship-mockups.ts"
 import { switchPanel } from "./queue-console.ts"
+import { DemoRefusal } from "./refusal.ts"
 
 type DemoDoc = CanvasDocument & { image?: string }
 const PAGES = createDemoArtifacts({ markOf: () => undefined, projects: () => [] })
@@ -86,7 +87,7 @@ const layoutOf = ({ doc }: DemoEntry): CanvasLayout =>
 function step(entry: DemoEntry, undo: boolean) {
   const [from, to] = undo ? [entry.past, entry.future] : [entry.future, entry.past]
   const previous = from.pop()
-  if (!previous) throw Error("There are no more changes in that direction.")
+  if (!previous) throw new DemoRefusal("canvas-history")
   to.push(layoutOf(entry))
   Object.assign(entry.doc, previous)
 }
@@ -122,10 +123,9 @@ export function demoCanvas() {
     docs.set(key, entry)
     const { doc } = entry
     if (path.at(-1) === "canvas-picture") return pictured(doc, file, url.searchParams)
-    if (path.at(-1) !== "canvas")
-      throw Error("Open a local project to work with saved selections and Product records.")
+    if (path.at(-1) !== "canvas") throw new DemoRefusal("canvas-project")
     if (!change.kind) return doc
-    if (change.expected !== doc.revision) throw Error("Reload the demo to continue.")
+    if (change.expected !== doc.revision) throw new DemoRefusal("canvas-changed")
     // The demo keeps one page: choosing a variation shows the way back, nothing more.
     if (change.kind === "adopt") return doc
     if (change.kind === "undoLast" || change.kind === "redoLast")

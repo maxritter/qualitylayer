@@ -2,7 +2,9 @@
 // and Standard's defaults. The demo's own factories answer (`factory-api.ts`).
 
 import type { StandardDefaultsTarget } from "../api-factories.ts"
+import { ApiError } from "../http.ts"
 import { json } from "./fetch-json.ts"
+import { refusalWords } from "./refusal.ts"
 
 type FactoryRequest = {
   url: URL
@@ -49,6 +51,18 @@ async function demoFactoryRead({ url, method, param, ref }: FactoryRequest) {
     : null
 }
 
+/** What the demo's factories refuse (`factory-api.ts`), by the code they refuse it with. */
+const REFUSED = new Map(
+  [
+    { status: 400, error: { code: "bad_args", message: "Choose a value this setting offers." } },
+    { status: 404, error: { code: "not_found", message: "This is not in the demo." } },
+    {
+      status: 409,
+      error: { code: "conflict", message: "Reload Standard defaults before saving." },
+    },
+  ].map((refused) => [refused.error.code, refused]),
+)
+
 /** `/api/factories*`: listings by scope, a factory and its files, and Standard's defaults. */
 export async function demoFactoryAnswer(
   url: URL,
@@ -67,9 +81,9 @@ export async function demoFactoryAnswer(
       ? await demoOverlayAnswer(request)
       : await demoFactoryRead(request)
   } catch (reason) {
-    const status = (reason as { status?: number }).status ?? 500
-    const code = (reason as { code?: string }).code ?? "error"
-    const message = reason instanceof Error ? reason.message : String(reason)
-    return json({ ok: false, error: { code, message } }, status)
+    const known = reason instanceof ApiError ? REFUSED.get(reason.code) : undefined
+    return known
+      ? json({ ok: false, error: known.error }, known.status)
+      : json({ ok: false, error: { code: "error", message: refusalWords(reason) } }, 500)
   }
 }

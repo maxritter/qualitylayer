@@ -4,6 +4,7 @@ import type { BoardAction } from "../../core/board/types.ts"
 import type { createDemoBoard } from "./board.ts"
 import { DEMO_BOARD_PRODUCT_SOURCES } from "./board-product.ts"
 import { json } from "./fetch-json.ts"
+import { refusalWords } from "./refusal.ts"
 
 type DemoBoard = ReturnType<typeof createDemoBoard>
 type BoardState = ReturnType<DemoBoard["read"]>
@@ -48,7 +49,7 @@ function act(shown: Shown, project: string, body: Record<string, unknown>): Resp
   try {
     return oneBoard(shown, project, shown.board.write(project, body as BoardAction))
   } catch (reason) {
-    return refused(reason instanceof Error ? reason.message : String(reason), 400)
+    return refused(refusalWords(reason), 400)
   }
 }
 

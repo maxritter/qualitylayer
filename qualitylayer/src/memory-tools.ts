@@ -130,8 +130,8 @@ export const scopeOf = (project: string): "repo" | "you" =>
 
 /**
  * An agent's search of this repository and the lessons about the person, the query embedded once.
- * The repository's hits keep their relevance order, then the person's, who keep up to
- * two slots of the page.
+ * A lesson that holds every word typed leads; then the repository's hits in their relevance order,
+ * then the person's, who keep up to two slots of the page.
  */
 export async function searchLessons(
   service: MemoryToolService,
@@ -150,7 +150,7 @@ export async function searchLessons(
   const [first = [], second = []] = found.lessons
   const lessons =
     scope === "all"
-      ? composeHits(first, second, limit)
+      ? composeHits(first, second, limit, found.exact)
       : composeHits(scope === "repo" ? first : [], scope === "you" ? first : [], limit)
   return { lessons, semantic: found.semantic, ...(found.issue ? { issue: found.issue } : {}) }
 }

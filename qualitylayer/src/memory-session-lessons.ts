@@ -81,5 +81,5 @@ export async function loadMatchedLessons(
   const personalHits = access.personal
     ? (found.lessons[access.project ? 1 : 0] ?? []).filter(eligible)
     : []
-  return composeHits(projectHits, personalHits, MATCHED_MAX)
+  return composeHits(projectHits, personalHits, MATCHED_MAX, found.exact)
 }

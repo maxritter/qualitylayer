@@ -41,12 +41,13 @@ export class MemorySearch {
     const embedQuery = options.embedQuery ?? (() => this.runtime.embedTexts([text]))
     const pool = await new MemoryCandidates(this.runtime, query).collect(embedQuery)
     const found = searchResults(query, pool, limit)
-    const lessons = (await this.scope.withSources(found)).filter(
+    const lessons = (await this.scope.withSources(found.lessons)).filter(
       (lesson) => lesson.state === "active" || options.includeRetired === true,
     )
     return {
       lessons,
       semantic: pool.semantic,
+      exact: found.exact,
       ...(this.runtime.embeddingIssue ? { issue: this.runtime.embeddingIssue } : {}),
     }
   }
@@ -55,7 +56,12 @@ export class MemorySearch {
     projects: string[],
     text: string,
     limit?: number,
-  ): Promise<{ lessons: MemoryPreview[][]; semantic: MemorySemantic; issue?: string }> {
+  ): Promise<{
+    lessons: MemoryPreview[][]
+    semantic: MemorySemantic
+    exact: string[]
+    issue?: string
+  }> {
     let asked: Promise<Float32Array[] | null> | undefined
     const embedQuery = () => {
       asked ??= this.runtime.embedTexts([text])
@@ -75,6 +81,7 @@ export class MemorySearch {
     const states = results.map((result) => result.semantic)
     return {
       lessons: results.map((result) => result.lessons),
+      exact: results.flatMap((result) => result.exact ?? []),
       semantic: states.includes("partial") ? "partial" : states.includes("full") ? "full" : "off",
       ...(this.runtime.embeddingIssue ? { issue: this.runtime.embeddingIssue } : {}),
     }

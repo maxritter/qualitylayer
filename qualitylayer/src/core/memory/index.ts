@@ -87,7 +87,13 @@ export type MemoryService = MemoryApi & {
     projects: string[],
     query: string,
     limit?: number,
-  ): Promise<{ lessons: MemoryPreview[][]; semantic: MemorySemantic; issue?: string }>
+  ): Promise<{
+    lessons: MemoryPreview[][]
+    semantic: MemorySemantic
+    /** Lessons of any of these projects that hold every word typed. */
+    exact?: string[]
+    issue?: string
+  }>
   context(project: string, query: string): Promise<MemoryPreview[]>
   contextVersion(project: string): Promise<string>
   /**

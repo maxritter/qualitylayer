@@ -1,6 +1,14 @@
 import type { MemoryPreview } from "../../../memory-contracts.ts"
 import { localFacts } from "../local-facts.ts"
-import { cutChars, fuseRanks, MIN_COSINE, SPECIFIC_COSINE, strongPersonalHit } from "../ranking.ts"
+import {
+  contentWords,
+  cutChars,
+  exactFirst,
+  fuseRanks,
+  MIN_COSINE,
+  SPECIFIC_COSINE,
+  strongPersonalHit,
+} from "../ranking.ts"
 import { preview } from "../validation.ts"
 import type { SearchCandidates } from "./candidates.ts"
 import type { MemoryQuery } from "./query.ts"
@@ -68,9 +76,17 @@ const GIST_CHARS = 160
  * The ids whose lesson shows strong evidence for the query: a close meaning, or two words shared
  * with its title and the start of its body. A long body shares two words with almost any query.
  */
-function strongOnly(query: MemoryQuery, pool: SearchCandidates, ranked: string[]) {
+function strongOnly(
+  query: MemoryQuery,
+  pool: SearchCandidates,
+  ranked: string[],
+  exact: ReadonlySet<string>,
+) {
+  // Someone who types one name expects the lesson that says it, wherever in its text.
+  const named = contentWords(query.input.text).length === 1 ? exact : new Set<string>()
   const similarities = new Map(pool.near.map((row) => [row.id, row.cosine]))
   return ranked.filter((id) => {
+    if (named.has(id)) return true
     const record = query.db.read(id)
     if (record === null) return false
     const gist = `${record.title}\n${cutChars(record.content, GIST_CHARS)}`
@@ -80,11 +96,18 @@ function strongOnly(query: MemoryQuery, pool: SearchCandidates, ranked: string[]
 
 export function searchResults(query: MemoryQuery, pool: SearchCandidates, limit: number) {
   const { wordHits, candidates } = narrow(query, pool)
-  const fused = fuseRanks(wordHits, candidates, query.cap)
-  const ranked = query.input.options.strongOnly ? strongOnly(query, pool, fused) : fused,
+  const exact = query.exact(wordHits)
+  const fused = fuseRanks(wordHits, candidates, query.cap, exact)
+  const ranked = query.input.options.strongOnly ? strongOnly(query, pool, fused, exact) : fused,
     pins = new Set(query.db.pinnedIds(query.input.project))
   if (query.paths.length) ranked.sort((a, b) => Number(query.byPath(b)) - Number(query.byPath(a)))
-  // Stable sorting keeps relevance within each pinned/unpinned group.
+  // Stable sorting keeps relevance within each group: what was typed, then pinned, then the rest.
   ranked.sort((a, b) => Number(pins.has(b)) - Number(pins.has(a)))
-  return project(query, ranked, pins, limit)
+  const lessons = project(
+    query,
+    exactFirst(ranked, exact, (id) => id),
+    pins,
+    limit,
+  )
+  return { lessons, exact: lessons.map(({ id }) => id).filter((id) => exact.has(id)) }
 }

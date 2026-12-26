@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto"
+import { exactFirst } from "../core/memory/ranking.ts"
 import type { MemoryPage, MemoryPreview, MemoryQuery } from "../memory-contracts.ts"
 import { type MemoryHandlerService, MemoryRequestError } from "./memory-http.ts"
 
@@ -120,8 +121,10 @@ export async function listMemoryRecords(
     ...(input.scope && input.scope !== "all" ? { scope: input.scope } : {}),
   }
   const found: MemoryPreview[][] = []
+  const exact = new Set<string>()
   for (const project of projects) {
     const result = await service.search(project, words, SEARCH_PER_PROJECT, options)
+    for (const id of result.exact ?? []) exact.add(id)
     found.push(
       result.lessons.filter(
         (lesson) =>
@@ -130,7 +133,7 @@ export async function listMemoryRecords(
       ),
     )
   }
-  const items = interleaveByRank(found)
+  const items = exactFirst(interleaveByRank(found), exact, ({ id }) => id)
   const end = place.offset + (input.limit ?? 20)
   const next =
     end < items.length

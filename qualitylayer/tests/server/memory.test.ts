@@ -6,6 +6,8 @@ import { join } from "node:path"
 import { createMemoryService } from "../../src/core/memory/index.ts"
 import { realCtx } from "../../src/ctx.ts"
 import { createMemoryHandler } from "../../src/server/memory.ts"
+import type { MemoryHandlerService } from "../../src/server/memory-http.ts"
+import { listMemoryRecords } from "../../src/server/memory-search.ts"
 
 const folders: string[] = []
 afterEach(async () => {
@@ -287,4 +289,25 @@ test("cached discovery registers each request's transient service; only explicit
       await after.close()
     }
   }
+})
+
+test("a search of every project shows the lesson that says the word before each project's closest one", async () => {
+  const found: Record<string, { ids: string[]; exact: string[] }> = {
+    birds: { ids: ["hawk", "owl"], exact: [] },
+    logs: { ids: ["kestrel", "disk"], exact: ["kestrel"] },
+  }
+  const service = {
+    settings: async () => ({ enabled: true }),
+    projects: async () => ({
+      items: Object.keys(found).map((id) => ({ id, count: 2 })),
+      next: null,
+    }),
+    search: async (project: string) => ({
+      lessons: found[project]?.ids.map((id) => ({ id, state: "active" })),
+      exact: found[project]?.exact,
+      semantic: "full",
+    }),
+  } as unknown as MemoryHandlerService
+  const page = await listMemoryRecords(service, { query: "kestrel" })
+  expect(page.items.map(({ id }) => id)).toEqual(["kestrel", "hawk", "owl", "disk"])
 })

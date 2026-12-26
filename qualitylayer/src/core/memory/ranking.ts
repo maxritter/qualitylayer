@@ -27,6 +27,28 @@ export function contentWords(query: string): string[] {
   return words.filter((word) => !STOPWORDS.has(word.toLowerCase())).slice(0, 20)
 }
 
+/**
+ * Tells whether a text holds every content word of the query as a word of its own, in any order and
+ * case: such a lesson says what was typed and comes before one that only means something similar.
+ * Null for a query without content words.
+ */
+export function exactWords(query: string): ((text: string) => boolean) | null {
+  // The dash between two words, or in front of an option, is no part of a word.
+  const words = contentWords(query)
+    .map((word) => word.replace(/^[-_]+/, ""))
+    .filter((word) => word !== "")
+  if (words.length === 0) return null
+  // Query words hold only letters, digits, `_` and `-`: nothing a pattern reads as its own.
+  const patterns = words.map(
+    (word) => new RegExp(`(?<![\\p{L}\\p{N}])${word}(?![\\p{L}\\p{N}])`, "iu"),
+  )
+  return (text) => patterns.every((pattern) => pattern.test(text))
+}
+
+/** The same order, with the ids in `first` ahead of the others. */
+export const exactFirst = <T>(rows: T[], first: ReadonlySet<string>, id: (row: T) => string): T[] =>
+  rows.toSorted((a, b) => Number(first.has(id(b))) - Number(first.has(id(a))))
+
 /** The text cut to at most `max` characters, never inside a surrogate pair. */
 export function cutChars(text: string, max: number): string {
   if (text.length <= max) return text
@@ -124,12 +146,13 @@ const K = 10
  * meaning only when the cosines are within 0.045 of each other. The meaning term is the cosine
  * itself, not its position in the list: a position gives rank 1 and rank 2 almost the same credit
  * however far apart their cosines are. Cosines under `MIN_COSINE` add nothing. Both lists empty
- * returns nothing.
+ * returns nothing. Ids in `exact` hold every word typed (`exactWords`) and come first, before the cut.
  */
 export function fuseRanks(
   fts: string[],
   vector: { id: string; cosine: number }[],
   limit: number,
+  exact: ReadonlySet<string> = new Set(),
 ): string[] {
   const score = new Map<string, number>()
   const add = (id: string, amount: number) => score.set(id, (score.get(id) ?? 0) + amount)
@@ -138,10 +161,8 @@ export function fuseRanks(
     .filter((entry) => entry.cosine >= MIN_COSINE)
     .sort((a, b) => b.cosine - a.cosine || a.id.localeCompare(b.id))
   for (const entry of near) add(entry.id, VECTOR_WEIGHT * entry.cosine)
-  return [...score.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, Math.max(0, limit))
-    .map(([id]) => id)
+  const ranked = [...score.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id)
+  return exactFirst(ranked, exact, (id) => id).slice(0, Math.max(0, limit))
 }
 
 /** The slots a page keeps for the person's lessons, so a full page of the repository's cannot hide them. */
@@ -170,14 +191,16 @@ export function strongPersonalHit(query: string, gist: string, similarity: numbe
  * One page from two ranked lists: the repository's relevance order, then the person's. Source
  * freshness remains a fact on each hit, not a new relevance order. The person keeps up to `PERSONAL_SLOTS` slots,
  * but never the page's last repository slot when it has more than one, and gets what the repository
- * leaves free. The total stays within `limit`.
+ * leaves free. The total stays within `limit`. On the page, lessons in `exact` lead whoever they are about.
  */
-export function composeHits<T extends { sources?: { state: string } }>(
+export function composeHits<T extends { id: string; sources?: { state: string } }>(
   repo: T[],
   you: T[],
   limit: number,
+  exact: readonly string[] = [],
 ): T[] {
   const kept = Math.min(you.length, PERSONAL_SLOTS, Math.max(limit - 1, 0))
   const first = repo.slice(0, limit - kept)
-  return [...first, ...you.slice(0, limit - first.length)]
+  const page = [...first, ...you.slice(0, limit - first.length)]
+  return exactFirst(page, new Set(exact), ({ id }) => id)
 }

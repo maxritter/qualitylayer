@@ -9,6 +9,7 @@ import {
   contentWords,
   cosine,
   cutChars,
+  exactWords,
   fuseRanks,
   MIN_COSINE,
   PERSONAL_MIN_COSINE,
@@ -16,8 +17,10 @@ import {
   strongPersonalHit,
 } from "../../src/core/memory/ranking.ts"
 import { realCtx } from "../../src/ctx.ts"
+import { PERSONAL_PROJECT } from "../../src/memory-contracts.ts"
 import { createEmbedder, EMBED_MODEL } from "../../src/memory-embed/index.ts"
 import { MemoryCatalog } from "../../src/memory-store/catalog.ts"
+import { searchLessons } from "../../src/memory-tools.ts"
 import set from "../fixtures/memory/ranking-set.json"
 
 const embedder = createEmbedder()
@@ -231,6 +234,79 @@ describe("cutChars", () => {
   test("a cut never leaves half of a surrogate pair", () => {
     expect(cutChars("a😀b", 2)).toBe("a")
     expect(cutChars("a😀b", 3)).toBe("a😀")
+  })
+})
+
+describe("a lesson that names what you typed comes first", () => {
+  const birds = [
+    {
+      title: "Birds in the logo keep their colours",
+      content: "The hawk and the owl in the logo keep their own colours in dark mode.",
+    },
+    {
+      title: "Sparrow is the test payment provider",
+      content: "Use Sparrow for payments in tests; it answers like the real bird of prey.",
+    },
+    {
+      title: "Falcon server restarts need a warning",
+      content: "Tell everyone before the Falcon server restarts.",
+    },
+    {
+      title: "Log files are kept ninety days",
+      content:
+        "Log files of every service are deleted after ninety days, because the disk was full twice and nobody reads older ones. The one exception is what Kestrel writes, which stays a year.",
+    },
+  ]
+
+  test("the exact word comes before a closer meaning, and similar lessons still follow", async () => {
+    const { service, ids } = await fixture({ embedder }, birds)
+    for (const query of ["kestrel", "what does Kestrel write?"]) {
+      const { lessons, semantic } = await service.search("example", query)
+      expect(semantic).toBe("full")
+      const order = lessons.map((lesson) => ids.indexOf(lesson.id))
+      if (query === "kestrel") expect(order[0]).toBe(3)
+      expect(order).toContain(3)
+      expect(order.length).toBeGreaterThan(1)
+    }
+    // Every word counts, in any case and order, also beside a hyphen; a longer word is another one.
+    expect((await service.search("example", "Kestrel exception")).lessons[0]?.id).toBe(ids[3])
+    const holds = exactWords("kestrel exception")
+    expect(holds?.("The exception: kestrel-server")).toBe(true)
+    expect(holds?.("The exception: kestrels")).toBe(false)
+    expect(holds?.("kestrel")).toBe(false)
+    expect(exactWords("kestrel - exception")?.("Kestrel, an exception")).toBe(true)
+    expect(exactWords("what is the")).toBeNull()
+  })
+
+  test("it leads a pinned lesson and many closer ones", async () => {
+    const { service, ids } = await fixture({ embedder }, [
+      ...birds,
+      ...Array.from({ length: 40 }, (_, index) => ({
+        title: `Bird of prey ${index}`,
+        content: `A falcon or a hawk, sighting ${index}.`,
+      })),
+    ])
+    const pinned = await service.store({
+      project: "example",
+      title: "Kestrels and falcons are birds of prey",
+      content: "A falcon is a bird of prey, and so is a hawk.",
+    })
+    await service.pin(pinned.id, true)
+    const found = (await service.search("example", "kestrel")).lessons.map((lesson) => lesson.id)
+    expect(found.slice(0, 2)).toEqual([ids[3] as string, pinned.id])
+  })
+
+  test("a lesson about you with the word leads the repository's similar ones", async () => {
+    const { service } = await fixture({ embedder }, birds.slice(0, 3))
+    await service.registerPersonal()
+    const mine = await service.store({
+      project: PERSONAL_PROJECT,
+      ...(birds[3] as (typeof birds)[number]),
+      kind: "preference",
+    })
+    const { lessons } = await searchLessons(service, "example", "kestrel", 8)
+    expect(lessons[0]?.id).toBe(mine.id)
+    expect(lessons.length).toBeGreaterThan(1)
   })
 })
 

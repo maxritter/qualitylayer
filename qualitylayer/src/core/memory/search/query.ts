@@ -2,6 +2,7 @@ import type { MemoryRecord, MemorySearchOptions } from "../../../memory-contract
 import type { MemoryCatalogAdapter } from "../index.ts"
 import {
   cutChars,
+  exactWords,
   matchesPaths,
   queryPaths,
   querySymbols,
@@ -63,6 +64,18 @@ export class MemoryQuery {
     const source = options.source === undefined || record.source === options.source
     const scope = options.scope === undefined || record.visibility === options.scope
     return active && source && scope
+  }
+
+  /** Of the lessons found by their words, those that hold every word typed. */
+  exact(wordHits: readonly string[]): Set<string> {
+    const holds = exactWords(this.input.text)
+    if (!holds) return new Set()
+    return new Set(
+      wordHits.filter((id) => {
+        const record = this.db.read(id)
+        return record !== null && holds(searchText(record))
+      }),
+    )
   }
 
   keywordRelevance(near: SimilarLesson[]) {

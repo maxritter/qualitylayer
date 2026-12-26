@@ -289,6 +289,8 @@ export type MemorySearchOptions = {
 }
 export type MemorySearchResult = {
   lessons: MemoryPreview[]
+  /** The lessons among them that hold every word typed: they come first, also across projects. */
+  exact?: string[]
   semantic: MemorySemantic
   /** Why meaning was not used, when the embedder failed. */
   issue?: string

@@ -3,6 +3,7 @@ import { mountDom, unmountDom } from "../helpers/dom.ts"
 
 const rtl = await mountDom()
 const { useScrollMemory } = await import("../../src/ui/hooks.ts")
+const { taskPageOf } = await import("../../src/ui/app-layout-helpers.ts")
 const { PREF, storeScroll, storedScroll } = await import("../../src/ui/prefs.ts")
 afterEach(() => {
   rtl.cleanup()
@@ -60,8 +61,29 @@ function Probe({ route }: { route: string }) {
   useScrollMemory(route, true)
   return <div key={route} data-scroll-root data-testid="scroll-root" />
 }
+test("the next task starts at its top in the scroller it takes over, unless the address names a place", () => {
+  const Page = ({ route, fromTop }: { route: string; fromTop: boolean }) => {
+    useScrollMemory(route, true, "", fromTop)
+    return <div data-scroll-root data-testid="scroll-root" />
+  }
+  const view = rtl.render(<Page route="#/task/r~a" fromTop />)
+  const root = view.getByTestId("scroll-root")
+  root.scrollTop = 700
+  view.rerender(<Page route="#/task/r~b" fromTop />)
+  expect(root.scrollTop).toBe(0)
+  root.scrollTop = 300
+  view.rerender(<Page route="#/task/r~b/01-plan.md/risk" fromTop={false} />)
+  expect(root.scrollTop).toBe(300)
+})
+test("a stage that is read by name keeps its place while another one starts", () => {
+  const task = { view: "task", id: "r~t", doc: null } as const
+  expect(taskPageOf(task, "compare")).toEqual(["compare", true])
+  expect(taskPageOf({ ...task, stageId: "compare" }, "verify")).toEqual(["", true])
+  expect(taskPageOf({ ...task, doc: "01-plan.md", at: "risk" }, "verify")).toEqual(["", false])
+  expect(taskPageOf({ view: "board" }, null)).toEqual(["", false])
+})
 function Task({ stage }: { stage: string }) {
-  useScrollMemory("#/task/r~t", true, stage)
+  useScrollMemory("#/task/r~t", true, stage, true)
   return <div data-scroll-root data-testid="scroll-root" />
 }
 test("a task's next step starts at its top, and the step before it keeps its place", () => {

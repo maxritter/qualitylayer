@@ -84,6 +84,14 @@ export function isScrollMemoryReady(
   return true
 }
 
+/** Which step a task's own address shows, and whether the route names no place inside its page. */
+export function taskPageOf(route: Route, stage: string | null): [stage: string, fromTop: boolean] {
+  if (route.view !== "task") return ["", false]
+  const named = route.doc !== null || route.stageId !== undefined
+  const place = route.at ?? route.query ?? route.focus
+  return [named ? "" : (stage ?? ""), place === undefined]
+}
+
 export function attachTerminalKeyGuard(root: HTMLDivElement | null) {
   if (!root) return
   const key = (event: KeyboardEvent) => {

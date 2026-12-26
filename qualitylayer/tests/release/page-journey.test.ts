@@ -141,6 +141,14 @@ test("asking for the brief starts no reviewer: the page has to stand by its firs
   const read = judge(0, "test", "verify")
   if (!read) throw new Error("Missing judge")
   expect(read.checks).toHaveLength(1)
+  const refused = fixture()
+  const other = observeJudge(refused.root, "/usr/bin/false", env)
+  for (const args of [
+    ["verify", "judge"],
+    ["artifact", "check", "page-verify"],
+  ])
+    expect(Bun.spawnSync([join(refused.root, "observed/qualitylayer"), ...args]).exitCode).toBe(1)
+  expect(other(0, "test", "verify")?.checks).toEqual([])
   const task = { runtimeDir: join(root, "runtime") }
   mkdirSync(task.runtimeDir, { recursive: true })
   expect(await reviewerBegan(ctx, task, read.at)).toBeNull()

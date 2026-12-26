@@ -21,6 +21,7 @@ import {
 import { useFeedKnownModels } from "./known-models.ts"
 import { setNoticeSound } from "./live-notify.ts"
 import type { Need } from "./model.ts"
+import { viewedFactoryStage } from "./model-tabs-factory.ts"
 import { useMotion } from "./motion.ts"
 import { PREF, stored, usePref } from "./prefs.ts"
 import type { AgentLaunchValue } from "./run/AgentLaunchFields.tsx"
@@ -145,7 +146,9 @@ export function useAppPageController(opts: {
   const layout = useAppLayout({
     route,
     config: q.config.data,
-    openTaskStage: q.open.data?.stage ?? null,
+    openTaskStage: q.open.data
+      ? (viewedFactoryStage(q.open.data, { doc: null }) ?? q.open.data.stage)
+      : null,
     firstRead: q.firstRead,
     usageClock,
     isDefaultApi: api === defaultApi,

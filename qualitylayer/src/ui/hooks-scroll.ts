@@ -48,18 +48,22 @@ function attachScrollMemory(root: HTMLElement, route: string): () => void {
   }
 }
 
-/** `stage`: the step a task's own address shows. Each step is a page of its own and starts at its top. */
-export function useScrollMemory(route: string, ready: boolean, stage = ""): void {
-  const shown = useRef<{ route: string; stage: string } | null>(null)
+/**
+ * `stage`: the step a task's own address shows, a page of its own. `fromTop`: a page not scrolled before
+ * starts at its top, also where it takes over the last page's scroller.
+ */
+export function useScrollMemory(route: string, ready: boolean, stage = "", fromTop = false): void {
+  const last = useRef<{ root: HTMLElement; page: string } | null>(null)
   useEffect(() => {
     if (!ready) return
     const root = document.querySelector<HTMLElement>("[data-scroll-root]")
     if (root === null) return
-    const nextStep = shown.current?.route === route && shown.current.stage !== stage
-    shown.current = { route, stage }
-    if (nextStep) root.scrollTop = 0
-    return attachScrollMemory(root, stage === "" ? route : `${route} ${stage}`)
-  }, [route, ready, stage])
+    const page = stage === "" ? route : `${route} ${stage}`
+    const takesOver = last.current?.root === root && last.current.page !== page
+    last.current = { root, page }
+    if (takesOver && fromTop && storedScroll(page) === 0) root.scrollTop = 0
+    return attachScrollMemory(root, page)
+  }, [route, ready, stage, fromTop])
 }
 
 const decidedByInstall = (route: Route): boolean => route.view === "setup"

@@ -13,6 +13,7 @@ import {
   railShown,
   routeScopeOf,
   SLOT_MIN,
+  taskPageOf,
 } from "./app-layout-helpers.ts"
 import { artifactFileOfView } from "./artifact/TaskArtifact.tsx"
 import { type Route, routeHash, useScrollMemory, useViewportWidth } from "./hooks.ts"
@@ -72,7 +73,7 @@ function useAppQuotaVisibility(opts: {
 export function useAppLayout(opts: {
   route: Route
   config: Config | null
-  /** The open task's step; null until the task is read. */
+  /** The step the open task shows by itself; null until the task is read. */
   openTaskStage: string | null
   firstRead: boolean
   usageClock: number
@@ -117,7 +118,7 @@ export function useAppLayout(opts: {
   useScrollMemory(
     routeHash(route),
     isScrollMemoryReady(route, openTaskStage !== null, config, firstRead),
-    route.view === "task" && route.doc === null ? (openTaskStage ?? "") : "",
+    ...taskPageOf(route, openTaskStage),
   )
   const slotShared = !compact && width < SLOT_MIN
   const railAutoOpen = rail === "auto" && !compact && !externalAgentTask

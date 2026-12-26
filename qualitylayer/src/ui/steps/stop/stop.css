@@ -316,6 +316,10 @@
     box-shadow: var(--ql-shadow-sm);
     font-size: 13px;
   }
+  /* Below the title row, which stays in view while the page is edited (stage-frame.css). */
+  .stage-frame:has(.edit-tools) .stop-newer {
+    top: 50px;
+  }
 
   /* ── The drawn page ──────────────────────────────────────── */
   .stop-drawn {

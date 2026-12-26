@@ -10,7 +10,7 @@ import type { Task } from "../../src/core/task/store.ts"
 import { type Ctx, realCtx } from "../../src/ctx.ts"
 
 type Witness = { slug: string; stop: string; digest: string; drawnAt: number }
-/** `checks`: when the agent checked this stop's page, each a moment at which the page stood. */
+/** `checks`: when a check of this stop's page passed, each a moment at which the page stood. */
 export type JudgeRead = { at: number; page?: Witness; checks?: number[] }
 
 const seenAt = (dir: string, prefix: string) =>
@@ -41,7 +41,7 @@ export function firstJudge(
   const since = (prefix: string) => seenAt(dir, prefix).filter((mark) => mark.at >= from)
   const first = since("judge.").sort((a, b) => a.at - b.at)[0]
   if (!first) return null
-  const checks = stop === "" ? [] : since(`${stopPageName(stop)}.check.`).map((mark) => mark.at)
+  const checks = stop === "" ? [] : since(`${stopPageName(stop)}.stood.`).map((mark) => mark.at)
   try {
     const pages = JSON.parse(readFileSync(`${join(dir, first.name)}.json`, "utf8")) as Witness[]
     const page = pages.find((p) => p.slug === slug && p.stop === stop)

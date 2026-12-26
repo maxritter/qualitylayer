@@ -18,7 +18,7 @@ export function blankWords({ blank, errors }: Pick<ShotDiagnostics, "blank" | "e
 
 const THEMES = ["light", "dark"] as const
 /** An agent waits for the reply. A blank page is looked at for 2 s in each theme, so this is not less. */
-const LOOKS_WITHIN_S = 10
+export const LOOKS_WITHIN_S = 10
 
 const unknown = (name: string, why: string) =>
   ` ${why}, so whether it shows anything is not known. Look with qualitylayer artifact check ${name} --render.`

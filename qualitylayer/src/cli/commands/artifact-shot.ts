@@ -6,7 +6,7 @@ import type { ArtifactFile, ArtifactHome } from "../../core/artifact/store.ts"
 import { screenAddress } from "../../core/design/screens.ts"
 import { capFolder, SCREEN_ROWS_KEPT } from "../../core/home-caps.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
-import { findChrome, NO_CHROME, writePicture } from "../../server/render.ts"
+import { findChrome, NO_CHROME, type RenderBudget, writePicture } from "../../server/render.ts"
 import { isDesign } from "./artifact-design.ts"
 import { drawViews, matrixViews, shotOutputPath, type View } from "./artifact-render.ts"
 import {
@@ -100,6 +100,7 @@ export async function shotCmd(
   name: string,
   flags: ArtifactFlags,
   onRendered?: (html: string) => void,
+  budget?: RenderBudget,
 ): Promise<Result<unknown>> {
   const params = validateShotParams(flags)
   if (!params.ok) return params
@@ -114,6 +115,7 @@ export async function shotCmd(
     flags,
     params: params.data,
     onRendered,
+    budget,
   })
 }
 
@@ -138,9 +140,10 @@ async function renderAndSaveShot(
     flags: ArtifactFlags
     params: { matrix: boolean; theme: "light" | "dark"; askedWidth: number }
     onRendered?: (html: string) => void
+    budget?: RenderBudget
   },
 ): Promise<Result<unknown>> {
-  const { chrome, flags, params, onRendered } = input
+  const { chrome, flags, params, onRendered, budget } = input
   if (isDesign(entry) && params.theme === "dark")
     return err({
       code: "bad_args",
@@ -166,6 +169,7 @@ async function renderAndSaveShot(
     {
       ...(query !== undefined ? { query } : {}),
       ...(part !== undefined ? { section: part } : {}),
+      ...(budget !== undefined ? { budget } : {}),
     },
     onRendered,
   )

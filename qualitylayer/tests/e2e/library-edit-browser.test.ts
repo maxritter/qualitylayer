@@ -57,7 +57,8 @@ beforeAll(async () => {
   const long = join(repo.root, LONG)
   await mkdir(long)
   await repo.git(["init", "-q"], long)
-  await repo.git(["commit", "-q", "--allow-empty", "-m", "start"], long)
+  const who = ["-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+  await repo.git([...who, "commit", "-q", "--allow-empty", "-m", "start"], long)
   await register(long)
   server = await startCockpit(repo)
   browser = await chromium.launch({ executablePath: chrome, headless: true })
@@ -88,11 +89,23 @@ const uncut = (name: Locator) =>
 const rightOf = (el: Locator) => el.evaluate((node) => node.getBoundingClientRect().right)
 
 browserTest(
-  "one text after another is changed on a Library artifact, and each is kept",
+  "Edit chosen before the page is there waits for it; one text after another is kept",
   async () => {
+    // The page itself comes last: Edit is offered, and chosen, while it is still read.
+    let open = () => {}
+    const chosen = new Promise<void>((resolve) => {
+      open = resolve
+    })
+    await page.route(/\/artifacts\/[^/]*checkout[^/]*index\.html$/, async (route) => {
+      await chosen
+      await route.continue()
+    })
     await go(artifactHash("checkout"))
     const frame = page.getByTestId("artifact-page-frame").contentFrame()
     await page.getByTestId("artifact-edit").click()
+    await webExpect(page.getByTestId("edit-done")).toBeVisible()
+    await webExpect(frame.locator("h1")).toHaveCount(0)
+    open()
     await webExpect(frame.locator("h1")).toHaveAttribute("data-ql-text", "")
     await frame.locator("h1").click()
     await page.keyboard.press("End")

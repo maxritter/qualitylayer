@@ -17,88 +17,21 @@ import { activeAutonomousStep, isBuildRun } from "./autonomous-step.ts"
 import { picksUpBuild } from "./build-pickup.ts"
 import type { StopCause } from "./contracts.ts"
 import { richWorkflowProgress } from "./stop-guard-progress.ts"
+import {
+  guardPathByKey,
+  mutatePath,
+  mutateState,
+  readState,
+  type StopGuardState,
+} from "./stop-guard-state.ts"
 
 const MAX_REVISITS_PER_FINGERPRINT = 2
 export const MAX_CONTINUATIONS_PER_TURN = 6
-
-export type StopGuardState = {
-  /**
-   * Why the session may end its turn: the person asked something, for this turn or until the session
-   * goes back to the workflow (`question`), or asked it to stop, until they send it on (`stop`).
-   */
-  off: "question" | "stop" | null
-  /** The person's stop still stands: no wake but their own act sends the agent on. */
-  held: boolean
-  continuations: number
-  /** The task's own record at the last continuation: once it moved, the build moves, and the cap counts anew. */
-  record: string | null
-  seenFingerprints: Record<string, number>
-  updatedAt: number
-}
 
 export type StopGuardDecision =
   /** `halt`: the step is not finished and nothing waits. */
   | { action: "allow"; reason: string; halt?: StopCause }
   | { action: "continue"; reason: string; fingerprint: string }
-
-function defaultState(now: number): StopGuardState {
-  return {
-    off: null,
-    held: false,
-    continuations: 0,
-    record: null,
-    seenFingerprints: {},
-    updatedAt: now,
-  }
-}
-
-function guardPathByKey(runtimeDir: string, sessionKeyHash: string): string {
-  return join(runtimeDir, "stop-intent", `${sessionKeyHash}.json`)
-}
-
-async function readState(ctx: Ctx, path: string): Promise<StopGuardState> {
-  try {
-    const raw = JSON.parse(await ctx.fs.readFile(path)) as Partial<StopGuardState>
-    return {
-      off: raw.off === "question" || raw.off === "stop" ? raw.off : null,
-      held: raw.held === true,
-      continuations: typeof raw.continuations === "number" ? raw.continuations : 0,
-      record: typeof raw.record === "string" ? raw.record : null,
-      seenFingerprints:
-        raw.seenFingerprints && typeof raw.seenFingerprints === "object"
-          ? { ...raw.seenFingerprints }
-          : {},
-      updatedAt: typeof raw.updatedAt === "number" ? raw.updatedAt : ctx.clock.now(),
-    }
-  } catch {
-    return defaultState(ctx.clock.now())
-  }
-}
-
-async function mutatePath<T>(
-  ctx: Ctx,
-  runtimeDir: string,
-  path: string,
-  fn: (state: StopGuardState) => T,
-): Promise<T> {
-  await ctx.fs.mkdir(join(runtimeDir, "stop-intent"))
-  return ctx.fs.withLock(`${path}.lock`, async () => {
-    const current = await readState(ctx, path)
-    const out = fn(current)
-    if (current.off !== "question") current.held = current.off === "stop"
-    current.updatedAt = ctx.clock.now()
-    await ctx.fs.atomicWrite(path, `${JSON.stringify(current)}\n`)
-    return out
-  })
-}
-
-const mutateState = <T>(
-  ctx: Ctx,
-  task: Pick<Task, "runtimeDir">,
-  session: string,
-  fn: (state: StopGuardState) => T,
-): Promise<T> =>
-  mutatePath(ctx, task.runtimeDir, guardPathByKey(task.runtimeDir, keyOf(session)), fn)
 
 /**
  * A new turn. A message the harness wrote is not the person's: nothing changes, the caps included.
@@ -221,6 +154,28 @@ function decide(state: StopGuardState, at: StopAt): StopGuardDecision {
   }
 }
 
+/** Sends a session that stopped inside its unfinished step on, unless nothing it runs can go on now. */
+async function decideInStep(
+  ctx: Ctx,
+  task: Task,
+  session: string,
+  payload: Record<string, unknown>,
+  step: StopAt["step"],
+): Promise<StopGuardDecision> {
+  // Every command it would be sent back to refuses: the agent stops and says why. Never the network.
+  const licensed = await (ctx.admission?.check() ?? verify(ctx, { passive: true }))
+  if (!licensed.ok) return { action: "allow", reason: "no-licence", halt: { kind: "unfinished" } }
+
+  // Its own background work starts its next turn: it waits, and the build is running.
+  const open = await backgroundWait(ctx, task, session, payload)
+  if (open === "work") return { action: "allow", reason: "own-background-work" }
+  const unsure = open === "unsure"
+  const progress = await richWorkflowProgress(ctx, task, unsure)
+  return mutateState(ctx, task, session, (state) =>
+    decide(state, { ...progress, unsure, step, slug: task.slug }),
+  )
+}
+
 /**
  * Decides whether a clean Stop event on an active workflow task should be blocked to keep the
  * agent moving, or allowed because a real human boundary, wait, or safety cap was hit.
@@ -236,16 +191,5 @@ export async function evaluateStopGuard(
     return { action: "allow", reason: "not-workflow-owner" }
   const step = await activeAutonomousStep(ctx, task, session)
   if (step === null) return { action: "allow", reason: "boundary-or-wait" }
-  // Every command it would be sent back to refuses: the agent stops and says why. Never the network.
-  const licensed = await (ctx.admission?.check() ?? verify(ctx, { passive: true }))
-  if (!licensed.ok) return { action: "allow", reason: "no-licence", halt: { kind: "unfinished" } }
-
-  // Its own background work starts its next turn: it waits, and the build is running.
-  const open = await backgroundWait(ctx, task, session, payload)
-  if (open === "work") return { action: "allow", reason: "own-background-work" }
-  const unsure = open === "unsure"
-  const progress = await richWorkflowProgress(ctx, task, unsure)
-  return mutateState(ctx, task, session, (state) =>
-    decide(state, { ...progress, unsure, step, slug: task.slug }),
-  )
+  return decideInStep(ctx, task, session, payload, step)
 }

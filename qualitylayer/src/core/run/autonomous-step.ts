@@ -29,6 +29,13 @@ import { listRuns } from "./registry.ts"
 type GateRecord = Awaited<ReturnType<typeof readGate>>
 type AutonomousStepHint = { stepLabel: string; finishLabel: string }
 
+/** The cadence approved the Plan and hands its build to the session that planned it. */
+function buildsOnAfterApproval(gate: GateRecord, config: Config): boolean {
+  if (gate?.decision !== "approved" || gate.target !== folderDoc("plan")) return false
+  // Auto-approval hands the build over as an App approval does: a fresh session builds then.
+  return approvedHandover(gate, config) === "continue"
+}
+
 async function planAutoApproveStep(
   ctx: Ctx,
   task: Task,
@@ -37,9 +44,7 @@ async function planAutoApproveStep(
 ): Promise<AutonomousStepHint | null> {
   if (!skipsPlanGate(task.gateMode ?? config.gateMode)) return null
   if ((await readCrossRun(ctx, task, "plan"))?.state === "running") return null
-  if (gate?.decision !== "approved" || gate.target !== folderDoc("plan")) return null
-  // Auto-approval hands the build over as an App approval does: a fresh session builds then.
-  if (approvedHandover(gate, config) !== "continue") return null
+  if (!buildsOnAfterApproval(gate, config)) return null
   if ((await readBuildStart(ctx, task)) !== null) return null
   return {
     stepLabel: "Plan (auto-approved)",

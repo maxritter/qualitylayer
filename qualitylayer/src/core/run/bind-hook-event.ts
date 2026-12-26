@@ -1,6 +1,4 @@
-import { realpathSync } from "node:fs"
 import type { Ctx } from "../../ctx.ts"
-import { currentBranch } from "../git/repo.ts"
 import { acceptedStopEvent, informationalRunEvent, retainEvents } from "./bind-boundary.ts"
 import type { HookPayload } from "./bind-hook.ts"
 import { discoversLeadSession, isLeadCheckoutEvent } from "./bind-workspace.ts"
@@ -12,7 +10,6 @@ import {
   stoppedReason,
 } from "./contracts.ts"
 import { INTENT_HELPER_WAIT } from "./intent.ts"
-import { refreshRunLeases } from "./lease.ts"
 
 const text = (value: unknown) => (typeof value === "string" ? value.slice(0, 256) : "")
 const WAIT_CLEAR_EVENTS = new Set([
@@ -184,34 +181,4 @@ export function buildHookPatch(input: {
     ...(lead && current.intent ? { intent } : {}),
   }
   return { patch, row, capturedSession, leadCheckout }
-}
-
-export async function applyHookLeaseClaim(
-  ctx: Ctx,
-  run: RunRecord,
-  capturedSession: string | undefined,
-  leadCheckout: string | undefined,
-): Promise<void> {
-  if (!capturedSession && !leadCheckout) return
-  const claim: Partial<Pick<RunRecord, "nativeSession" | "cwd" | "branch">> = capturedSession
-    ? { nativeSession: capturedSession }
-    : {}
-  if (leadCheckout) {
-    const actual = realpathSync(leadCheckout)
-    const [originalCommon, actualCommon, root] = await Promise.all([
-      ctx.git.commonDir(run.cwd),
-      ctx.git.commonDir(actual),
-      ctx.git.topLevel(actual),
-    ])
-    const sameRepo =
-      Boolean(originalCommon) &&
-      Boolean(actualCommon) &&
-      Boolean(root) &&
-      realpathSync(originalCommon as string) === realpathSync(actualCommon as string)
-    if (!sameRepo)
-      throw new Error("The native checkout is not a worktree of this run's original repository")
-    claim.cwd = realpathSync(root as string)
-    claim.branch = (await currentBranch(ctx, claim.cwd)) ?? undefined
-  }
-  await refreshRunLeases(ctx, run, claim)
 }

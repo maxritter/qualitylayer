@@ -1,5 +1,6 @@
 import { type Ctx, realCtx } from "../../ctx.ts"
 import type { LaunchRecord } from "./contracts.ts"
+import { HeldMessages } from "./host-held-messages.ts"
 import { isGuardedRunCurrent, writeGuardedBytes } from "./host-input-guard.ts"
 import { LIMITS, type ServerFrame } from "./protocol.ts"
 import { readRun } from "./registry.ts"
@@ -26,17 +27,17 @@ export type InputPump = {
   dispose(): void
 }
 
-/** A menu redraws in pieces: its screen is read once it has settled. */
-const MENU_SETTLE_MS = 300
-
 class InputPumpImpl implements InputPump {
   private readonly inputCtx: Ctx
   private inputAllowed = true
   private inputQueue: (Uint8Array | number)[] = []
   private inputBytes = 0
   private inputTimer: ReturnType<typeof setTimeout> | undefined
-  private heldMessages: Uint8Array[] = []
-  private menuTimer: ReturnType<typeof setTimeout> | undefined
+  private readonly held = new HeldMessages(
+    // A permission dialog that follows the menu would take the message's Enter as its answer.
+    () => this.inputAllowed && this.prompt() === undefined,
+    (message) => this.write(inputSteps(message), message.length),
+  )
   private guardedInput: GuardedInput | undefined
   private pumping = false
   private pty: Bun.Terminal | undefined
@@ -149,13 +150,12 @@ class InputPumpImpl implements InputPump {
 
   queue = (bytes: Uint8Array): boolean => {
     if (bytes.length === 0) return true
-    const waiting = this.heldMessages.reduce((sum, held) => sum + held.length, 0)
+    const waiting = this.held.bytes
     if (!this.inputAllowed || waiting + this.inputBytes + bytes.length > LIMITS.inboundBytes)
       return false
     const steps = inputSteps(bytes.slice())
     if (steps.length > 1 && (waiting > 0 || this.prompt() === "menu")) {
-      this.heldMessages.push(bytes.slice())
-      this.drawn()
+      this.held.hold(bytes.slice())
       return true
     }
     this.write(steps, bytes.length)
@@ -168,16 +168,7 @@ class InputPumpImpl implements InputPump {
     void this.pump()
   }
 
-  drawn = (): void => {
-    if (this.heldMessages.length === 0 || this.menuTimer) return
-    this.menuTimer = setTimeout(() => {
-      this.menuTimer = undefined
-      // A permission dialog that follows the menu would take the message's Enter as its answer.
-      if (!this.inputAllowed || this.prompt() !== undefined) return
-      for (const message of this.heldMessages.splice(0))
-        this.write(inputSteps(message), message.length)
-    }, MENU_SETTLE_MS)
-  }
+  drawn = (): void => this.held.drawn()
 
   disable(): void {
     this.inputAllowed = false
@@ -188,8 +179,7 @@ class InputPumpImpl implements InputPump {
   dispose(): void {
     if (this.inputTimer) clearTimeout(this.inputTimer)
     this.inputTimer = undefined
-    if (this.menuTimer) clearTimeout(this.menuTimer)
-    this.menuTimer = undefined
+    this.held.dispose()
   }
 }
 

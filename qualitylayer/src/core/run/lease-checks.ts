@@ -1,12 +1,8 @@
-import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
-import { RUN_LEASES_MAX_BYTES } from "../home-caps.ts"
 import { UNFINISHED_START } from "./abandoned-checks.ts"
 import type { FactoryPurpose, RunRecord } from "./contracts.ts"
 import type { RunLease } from "./lease.ts"
 import { activeRun, readRun } from "./registry.ts"
-
-export const leaseFile = (ctx: Ctx) => join(ctx.home, "runs", "leases.json")
 
 /** One agent at a time works on a factory's draft. */
 export const factoryLeaseKey = (purpose: FactoryPurpose): string =>
@@ -17,34 +13,6 @@ export function runTaskLeaseKey(run: Pick<RunRecord, "task" | "purpose">): strin
   return run.purpose.kind === "artifact"
     ? `artifact:${run.purpose.scope}:${run.purpose.id}:${run.purpose.file}`
     : (run.task ?? (run.purpose.kind === "task" ? run.purpose.task : undefined))
-}
-
-function isValidLeaseRow(row: unknown): row is RunLease {
-  if (!row || typeof row !== "object") return false
-  const r = row as Record<string, unknown>
-  return (
-    typeof r.run === "string" &&
-    typeof r.generation === "number" &&
-    Number.isSafeInteger(r.generation) &&
-    typeof r.checkout === "string"
-  )
-}
-
-export async function readLeases(ctx: Ctx): Promise<RunLease[]> {
-  const path = leaseFile(ctx)
-  if (!(await ctx.fs.exists(path))) return []
-  if (((await ctx.fs.stat?.(path))?.size ?? 0) > RUN_LEASES_MAX_BYTES)
-    throw new Error("run leases exceed their byte bound")
-  const text = await ctx.fs.readFile(path)
-  if (Buffer.byteLength(text) > RUN_LEASES_MAX_BYTES)
-    throw new Error("run leases exceed their byte bound")
-  const rows: unknown = JSON.parse(text)
-  if (!Array.isArray(rows) || !rows.every(isValidLeaseRow))
-    throw new Error("run leases are unreadable")
-  // A lease written before the rename keys an artifact run as `design:…`.
-  return rows.map((row) =>
-    row.task?.startsWith("design:") ? { ...row, task: `artifact:${row.task.slice(7)}` } : row,
-  )
 }
 
 export function stillHeld(ctx: Ctx, lease: RunLease): boolean {

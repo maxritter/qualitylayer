@@ -4,10 +4,10 @@ import type { ProcessIdentity, RunRecord } from "./contracts.ts"
 import {
   assertNoLeaseConflicts,
   branchChangePending,
-  leaseFile,
   runTaskLeaseKey,
   stillHeld,
 } from "./lease-checks.ts"
+import { leaseFile } from "./lease-file.ts"
 import {
   attachPlanningHandoff,
   checkoutLeaseStatus,

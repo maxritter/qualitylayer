@@ -7,14 +7,8 @@ import type { ProcessIdentity, RunRecord } from "./contracts.ts"
 import { wakeableTurnBoundary } from "./idle.ts"
 import { leadCaller } from "./lead-process.ts"
 import type { LeasePatch, RunLease } from "./lease.ts"
-import {
-  branchChangePending,
-  leaseFile,
-  leaseHolder,
-  planningPair,
-  readLeases,
-  stillHeld,
-} from "./lease-checks.ts"
+import { branchChangePending, leaseHolder, planningPair, stillHeld } from "./lease-checks.ts"
+import { leaseFile, readLeases } from "./lease-file.ts"
 import { replaceRunRecord } from "./record-rename.ts"
 import { identityState, readHost, readRun } from "./registry.ts"
 import { settleDeadHost } from "./settle.ts"

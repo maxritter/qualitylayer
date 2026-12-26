@@ -23,8 +23,9 @@ import {
   taskBriefsDirectory,
   writeGeneratedBrief,
 } from "./bind-briefs.ts"
-import { continueRunIntent, recordRunHook, settleRunStop } from "./bind-hook.ts"
+import { recordRunHook } from "./bind-hook.ts"
 import { managedPlanningContext, withManagedRunNext } from "./bind-next.ts"
+import { continueRunIntent, settleRunStop } from "./bind-stop.ts"
 import type { RunEvent, RunRecord } from "./contracts.ts"
 import { leadCaller } from "./lead-process.ts"
 import { readRun } from "./registry.ts"

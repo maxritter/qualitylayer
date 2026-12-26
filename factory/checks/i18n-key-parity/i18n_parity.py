@@ -6,41 +6,23 @@ Layouts: <dir>/<locale>.json, or <dir>/<locale>/<namespace>.json. Nested objects
 to dotted keys. Placeholders: {name}, {{name}}, %s / %d / %(name)s, and ICU {count, plural, ...}.
 """
 import argparse
-import glob
-import json
 import os
 import re
 import subprocess
 import sys
-import time
-from typing import NoReturn
 
-START = time.monotonic()
-LOCALE_DIRS = ("locales", "i18n", "lang", "translations", "messages")
-LOCALE_NAME = re.compile(r"^[a-z]{2,3}(?:[-_][A-Za-z0-9]{2,8})*$")
+# A component's folder is hashed: importing a neighbour must not leave a __pycache__ in it.
+sys.dont_write_bytecode = True
+
+from check_result import emit, finding
+from locale_files import find_dirs, load_locales, parse_locales
+
 PLACEHOLDER = re.compile(
     r"\{\{\s*([\w.]+)\s*\}\}"
     r"|\{\s*(\w+)\s*,\s*(?:plural|select|selectordinal|number|date|time)\b"
     r"|\{\s*([\w.]+)\s*(?:,[^{}]*)?\}"
     r"|%\((\w+)\)[sd]|%[sd]"
 )
-
-
-def emit(status, summary, findings=(), checked=None, not_checked=()) -> NoReturn:
-    out = {
-        "format": "ql-check-result/v1",
-        "status": status,
-        "summary": summary[:300],
-        "durationMs": int((time.monotonic() - START) * 1000),
-        "tool": {"name": "i18n-key-parity", "version": "1.0.0"},
-        "findings": list(findings)[:500],
-    }
-    if checked is not None:
-        out["checked"] = checked
-    if not_checked:
-        out["notChecked"] = list(not_checked)[:200]
-    print(json.dumps(out))
-    sys.exit(0)
 
 
 def changed_files(worktree, since):
@@ -56,16 +38,6 @@ def changed_files(worktree, since):
     return names
 
 
-def flatten(node, prefix=""):
-    out = {}
-    if isinstance(node, dict):
-        for key, value in node.items():
-            out.update(flatten(value, f"{prefix}.{key}" if prefix else str(key)))
-    else:
-        out[prefix] = node
-    return out
-
-
 def placeholders(value):
     if not isinstance(value, str):
         return set()
@@ -73,68 +45,6 @@ def placeholders(value):
     for m in PLACEHOLDER.finditer(value):
         found.add(next((g for g in m.groups() if g), m.group(0)))
     return found
-
-
-def find_dirs(worktree, explicit):
-    if explicit:
-        return [explicit]
-    dirs = []
-    for name in LOCALE_DIRS:
-        for full in glob.glob(os.path.join(worktree, "**", name), recursive=True):
-            rel = os.path.relpath(full, worktree)
-            parts = rel.split(os.sep)
-            if os.path.isdir(full) and "node_modules" not in parts and not any(p.startswith(".") for p in parts):
-                dirs.append(rel)
-    return sorted(set(dirs))
-
-
-def load_locales(root):
-    """{locale: {namespace: path}} for both supported layouts."""
-    locales = {}
-    for entry in sorted(os.listdir(root)):
-        full = os.path.join(root, entry)
-        if entry.endswith(".json") and LOCALE_NAME.match(entry[:-5]):
-            locales.setdefault(entry[:-5], {})[""] = full
-        elif os.path.isdir(full) and LOCALE_NAME.match(entry):
-            locales.setdefault(entry, {})
-            for ns in sorted(os.listdir(full)):
-                if ns.endswith(".json"):
-                    locales.setdefault(entry, {})[ns[:-5]] = os.path.join(full, ns)
-    return locales
-
-
-def line_of(path, key):
-    leaf = key.split(".")[-1]
-    try:
-        with open(path, encoding="utf-8") as fh:
-            for i, line in enumerate(fh, 1):
-                if f'"{leaf}"' in line:
-                    return i
-    except OSError:
-        pass
-    return None
-
-
-def finding(worktree, rule, path, key, message):
-    rel = os.path.relpath(path, worktree)
-    line = line_of(path, key) if os.path.exists(path) else None
-    return {
-        "id": f"i18n-key-parity/{rule}/{rel}/{key}", "file": rel, "startLine": line, "endLine": line,
-        "severity": "low" if rule == "orphan" else "medium", "classification": "unambiguous", "message": message,
-        "ruleId": f"i18n-key-parity/{rule}"}
-
-
-def parse_locales(worktree, locales):
-    """({(locale, namespace): flat keys}, unreadable files)"""
-    parsed, not_checked = {}, []
-    for loc, namespaces in locales.items():
-        for ns, path in namespaces.items():
-            try:
-                with open(path, encoding="utf-8") as fh:
-                    parsed[(loc, ns)] = flatten(json.load(fh))
-            except (OSError, ValueError) as err:
-                not_checked.append({"path": os.path.relpath(path, worktree), "reason": f"invalid JSON: {str(err)[:120]}"})
-    return parsed, not_checked
 
 
 def key_gaps(label, base_locale, base_keys, keys):

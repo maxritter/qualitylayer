@@ -6,29 +6,8 @@ import { exec, json, str } from "../integrations/approval-store.ts"
 import { signedOutWords } from "../integrations/tickets.ts"
 import { PR_LINK, type ReviewSource, type ReviewStart, reviewTarget } from "./review-only.ts"
 
-/** Whether `login` can write to `repo` (owner/name), read the way the GitHub approval reads it. */
-export async function canWriteRepo(
-  ctx: Ctx,
-  root: string,
-  repo: string,
-  login: string,
-): Promise<boolean> {
-  const permission = await exec(ctx, root, [
-    "gh",
-    "api",
-    `repos/${repo}/collaborators/${login}/permission`,
-    "--jq",
-    ".permission",
-  ])
-  return (
-    permission !== null &&
-    permission.code === 0 &&
-    /^(admin|maintain|write)$/.test(permission.stdout.trim())
-  )
-}
-
 /**
- * The same lookup with its doubt kept: "write" or "none" when GitHub gave a definite answer (a
+ * Whether `login` can write to `repo` (owner/name): "write" or "none" when GitHub gave a definite answer (a
  * permission, or 404 for no such collaborator), null when `gh` is missing or could not say (403,
  * network, rate limit), so a caller can ask again later instead of remembering a guess.
  */
@@ -93,7 +72,8 @@ async function pullRequestStart(ctx: Ctx, root: string, ref: string): Promise<Re
     number: Number(pr.number),
     url,
     by: login,
-    canWrite: bot || login === viewer || (await canWriteRepo(ctx, root, repo, login)),
+    canWrite:
+      bot || login === viewer || (await writePermission(ctx, root, repo, login)) === "write",
     branch: str(pr.headRefName),
     base: str(pr.baseRefName),
     title: str(pr.title),

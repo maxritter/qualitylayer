@@ -18,10 +18,14 @@ function lastWords(reviews: readonly Review[]): Review[] {
   return [...last.values()]
 }
 
-/** Whether a writer's request for changes is still open, on whichever commit: GitHub holds a merge then too. */
+/**
+ * Whether a writer's request for changes is still open, on whichever commit: GitHub holds a merge then too.
+ * While GitHub cannot say whether its author writes here, it holds as well.
+ */
 async function changesWanted(words: readonly Review[], read: Read): Promise<boolean> {
   for (const { state, login } of words)
-    if (state === "CHANGES_REQUESTED" && login !== "" && (await read.canWrite(login))) return true
+    if (state === "CHANGES_REQUESTED" && login !== "" && (await read.permission(login)) !== "none")
+      return true
   return false
 }
 
@@ -40,7 +44,8 @@ async function approvingReview(
     if (review.state !== "APPROVED" || review.commit !== sent.head) continue
     if (review.login === "" || review.login === sent.sender) continue
     if (sent.seen.includes(review.id) || counted(review)) continue
-    if (await read.canWrite(review.login)) return (await changesWanted(words, read)) ? null : review
+    if ((await read.permission(review.login)) === "write")
+      return (await changesWanted(words, read)) ? null : review
   }
   return null
 }

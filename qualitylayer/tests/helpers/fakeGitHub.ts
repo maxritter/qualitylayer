@@ -14,6 +14,8 @@ export type FakeGitHub = {
   state: string
   /** The reviews on the pull request (`commit: "head"` reads the branch's tip). */
   setPr(reviews: unknown[]): void
+  /** Whose permission gh cannot look up for now, as in a rate limit; null for nobody. */
+  unanswered(login: string | null): void
   /** The person creates the pull request for `branch` on GitHub's page; `url` names it. */
   create(branch: string, url?: string): void
 }
@@ -26,6 +28,8 @@ export function fakeGitHub(root: string, bare: string, firstUrl: string): FakeGi
   const setPr = (reviews: unknown[]) =>
     writeFileSync(join(state, "pr.json"), JSON.stringify({ reviews }))
   setPr([])
+  const unanswered = (login: string | null) => writeFileSync(join(state, "unanswered"), login ?? "")
+  unanswered(null)
   fakeExecutable(
     bin,
     "gh",
@@ -39,6 +43,9 @@ const head = () => {
 }
 if (args[0] === "api" && args[1] === "user") { console.log("sam-rivera"); process.exit(0) }
 if (args[0] === "api" && /collaborators\\/(\\w[\\w-]*)\\/permission/.test(args[1])) {
+  if (args[1].split("/")[4] === fs.readFileSync(path.join(state, "unanswered"), "utf8")) {
+    console.error("gh: API rate limit exceeded (HTTP 403)"); process.exit(1)
+  }
   console.log(/collaborators\\/(?:klee|ana)\\//.test(args[1]) ? "write" : "read"); process.exit(0)
 }
 // The pull request's state (OPEN, or CLOSED once closed) and the link the next create gives.
@@ -78,15 +85,18 @@ if (args[0] === "pr" && args[1] === "close") {
   fs.writeFileSync(path.join(state, "state"), "CLOSED"); process.exit(0)
 }
 if (args[0] === "api" && args[1] === "graphql") {
-  // GitHub's answer to the pull request query, with only what was asked for.
+  // GitHub's answer to the pull request query: the newest page of reviews, or the one before a cursor.
   const pr = JSON.parse(fs.readFileSync(path.join(state, "pr.json"), "utf8"))
   const oid = head()
   const who = (a) => ({ login: a.login })
-  const reviews = pr.reviews.map((r) => ({
+  const before = args.find((a) => a.startsWith("before="))?.slice(7)
+  const end = before === undefined ? pr.reviews.length : Number(before)
+  const start = Math.max(0, end - 100)
+  const reviews = pr.reviews.slice(start, end).map((r) => ({
     id: r.id, state: r.state, url: prUrl() + "#pullrequestreview-" + r.id,
     commit: { oid: r.commit === "head" ? oid : r.commit }, author: who(r.author),
   }))
-  console.log(JSON.stringify({ data: { repository: { pullRequest: { state: prState(), headRefOid: oid, reviews: { nodes: reviews } } } } }))
+  console.log(JSON.stringify({ data: { repository: { pullRequest: { state: prState(), headRefOid: oid, reviews: { nodes: reviews, pageInfo: { hasPreviousPage: start > 0, startCursor: String(start) } } } } } }))
   process.exit(0)
 }
 console.error("unknown command: " + args.join(" ")); process.exit(1)
@@ -99,5 +109,5 @@ console.error("unknown command: " + args.join(" ")); process.exit(1)
     writeFileSync(join(state, "created.json"), JSON.stringify({ branch }))
     rmSync(join(state, "closed.json"), { force: true })
   }
-  return { bin, state, setPr, create }
+  return { bin, state, setPr, unanswered, create }
 }

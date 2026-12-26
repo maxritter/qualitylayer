@@ -183,6 +183,17 @@ test("a writer's open change request holds the task while another writer approve
     expect((await readGate(ctx, task))?.decision).toBe("pending")
     expect(await readSent(ctx, task)).toEqual(before)
   }
+  // Nor is it lost behind a hundred later remarks, or while GitHub cannot say whether she may write.
+  const asked = said("H1", "ana", "CHANGES_REQUESTED")
+  const remarks = Array.from({ length: 99 }, (_, n) => said(`C${n}`, "dana", "COMMENTED"))
+  github.setPr([asked, ...remarks, approved])
+  await look()
+  expect((await readGate(ctx, task))?.decision).toBe("pending")
+  github.setPr([asked, approved])
+  github.unanswered("ana")
+  await look()
+  expect((await readGate(ctx, task))?.decision).toBe("pending")
+  github.unanswered(null)
 })
 
 test("an approval its reviewer took back, or one of a commit the checkout has left, settles nothing", async () => {

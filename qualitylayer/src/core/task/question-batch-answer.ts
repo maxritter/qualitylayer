@@ -1,10 +1,9 @@
-import { type Ctx, err, ok, type Result } from "../../ctx.ts"
+import { type Ctx, ok, type Result } from "../../ctx.ts"
 import type { BatchAnswer, DeliveryReceipt } from "../../interaction/contracts.ts"
 import type { AnswerUpload } from "./answer-files.ts"
 import { terminalTaskFor } from "./chat-questions.ts"
 import {
   type AnsweredQuestion,
-  answeredQuestions,
   answerQuestion,
   type Question,
   questionRevision,
@@ -14,6 +13,7 @@ import {
   recordBatchAnswerWithFiles,
   validateBatchAnswerSelection,
 } from "./question-batch-answer-apply.ts"
+import { reuseSavedBatchAnswer } from "./question-batch-replay.ts"
 import {
   answeredMember,
   type BatchHost,
@@ -26,7 +26,6 @@ import {
   withBatchLock,
   writeStoredBatches,
 } from "./question-batch-store.ts"
-import { batchReceipts } from "./question-batch-views.ts"
 import type { Task } from "./store.ts"
 
 export async function answerBatchInChat(ctx: Ctx, task: BatchHost, id: string, words: string) {
@@ -39,51 +38,9 @@ export async function answerBatchInChat(ctx: Ctx, task: BatchHost, id: string, w
   })
 }
 
-/** A replay must match what was saved. Files cannot be identified by their names alone. */
-function sameAnswer(saved: AnsweredQuestion, answer: BatchAnswer): boolean {
-  if ("more" in answer || saved.files?.length) return false
-  if ("unsure" in answer || saved.kind === "unsure")
-    return "unsure" in answer && saved.kind === "unsure"
-  if ("text" in answer) return saved.words === true && answer.text.trim() === saved.choice
-  if (saved.words) return false
-  if ("choice" in answer) return !saved.picked && saved.choices?.[answer.choice] === saved.choice
-  const picks = [...answer.choices].sort((a, b) => a - b)
-  return JSON.stringify(picks) === JSON.stringify(saved.picked)
-}
-
-async function reuseSavedBatchAnswer(
-  ctx: Ctx,
-  task: Pick<Task, "runtimeDir">,
-  batch: StoredBatch,
-  answer: BatchAnswer,
-  options: AnswerUpload & { note?: string },
-): Promise<
-  Result<{ batchId: string; answer: AnsweredQuestion; receipt: DeliveryReceipt; reused?: true }>
-> {
-  const saved =
-    answer.revision === undefined
-      ? undefined
-      : (await answeredQuestions(ctx, task)).findLast(
-          (entry) =>
-            entry.id === answer.id && entry.revision === answer.revision && !entry.reopened,
-        )
-  if (saved) {
-    if (options.files?.length || saved.note !== options.note?.trim() || !sameAnswer(saved, answer))
-      return err({
-        code: "held",
-        message: "This question was already answered. Your answer wasn’t saved.",
-      })
-    const receipt = (await batchReceipts(ctx, task)).find(
-      (row) => row.id === `${batch.id}:${answer.id}:${saved.at}`,
-    )
-    if (receipt) return ok({ batchId: batch.id, answer: saved, receipt, reused: true })
-  }
-  return badBatch("The question changed. Read the current question before answering.")
-}
-
 function matchesExpectedBatchQuestion(
   q: Question,
-  expected: Pick<Question, "asked" | "question" | "gateId" | "found" | "session"> | undefined,
+  expected: ExpectedQuestion | undefined,
 ): boolean {
   if (!expected) return true
   return (
@@ -103,8 +60,14 @@ async function saveBatchMoreRequest(
     q: Question
     request: string
     files?: AnswerUpload["files"]
+    replaces?: number
   },
 ): Promise<Result<{ batchId: string; more: Question }>> {
+  // Asking about an answered question takes the answer back: the question waits again.
+  if (params.replaces !== undefined) {
+    const reopened = await reopenAnswer(ctx, task, params.q.id, params.replaces)
+    if (!reopened.ok) return reopened
+  }
   if (params.files?.length) return badBatch("Send files with an answer, rather than Tell me more.")
   const { q } = params
   const updated: Question = {
@@ -120,14 +83,73 @@ async function saveBatchMoreRequest(
   return ok({ batchId: params.batch.id, more: updated })
 }
 
+async function saveBatchAnswer(
+  ctx: Ctx,
+  task: BatchHost & Partial<Task>,
+  params: {
+    batch: StoredBatch
+    q: Question
+    answer: Exclude<BatchAnswer, { more: unknown }>
+    options: AnswerUpload & { note?: string }
+    replaces?: number
+  },
+): Promise<Result<{ batchId: string; answer: AnsweredQuestion; receipt: DeliveryReceipt }>> {
+  const { replaces, ...given } = params
+  const words = validateBatchAnswerSelection(given.q, given.answer)
+  if (!words.ok) return words
+  const saved = await recordBatchAnswerWithFiles(ctx, task, {
+    ...given,
+    words: words.data,
+    ...(replaces !== undefined ? { replaces } : {}),
+  })
+  return saved.ok ? ok({ batchId: given.batch.id, ...saved.data }) : saved
+}
+
+/** The question `answer` answers: one that waits, or an answered one whose answer it replaces. */
+async function answeredBy(
+  ctx: Ctx,
+  task: BatchHost,
+  batch: StoredBatch,
+  answer: BatchAnswer,
+): Promise<Result<{ q: Question | undefined; replaces?: number }>> {
+  const { id, replaces } = answer
+  if (replaces === undefined) {
+    const view = await currentBatchView(ctx, task, batch)
+    return ok({ q: view.questions.find((it) => it.id === id) })
+  }
+  const q = await answeredMember(ctx, task, batch, { id, at: replaces })
+  if (!q) return badBatch("that answer has changed since you saw it")
+  if (task.stage !== "plan" || (await planBatchClosed(ctx, task, batch)))
+    return badBatch("this answer is part of the approved Plan now")
+  return ok({ q, replaces })
+}
+
+/** The batch that holds the answered question, while the batch the answer was given in still exists. */
+const batchAnswered = (batches: StoredBatch[], answer: BatchAnswer): StoredBatch | undefined =>
+  batches.some((b) => b.id === answer.batch) ? holdingBatch(batches, answer.id) : undefined
+
+/** Whether the question reads differently now than when it was answered. */
+const revisedSince = (q: Question, answer: BatchAnswer): boolean =>
+  answer.revision !== undefined && questionRevision(q) !== answer.revision
+
+type ExpectedQuestion = Pick<Question, "asked" | "question" | "gateId" | "found" | "session">
+
+/** Whether an answer typed in a chat comes from a session that is no longer bound to this Terminal task. */
+async function chatLeftTask(
+  ctx: Ctx,
+  task: BatchHost,
+  via: AnswerUpload["via"],
+  expected: ExpectedQuestion | undefined,
+): Promise<boolean> {
+  if (via !== "chat" || !expected?.session) return false
+  return (await terminalTaskFor(ctx, expected.session))?.runtimeDir !== task.runtimeDir
+}
+
 export async function answerBatch(
   ctx: Ctx,
   task: BatchHost & Partial<Task>,
   answer: BatchAnswer,
-  options: AnswerUpload & {
-    expected?: Pick<Question, "asked" | "question" | "gateId" | "found" | "session">
-    note?: string
-  } = {},
+  options: AnswerUpload & { expected?: ExpectedQuestion; note?: string } = {},
 ): Promise<
   Result<
     | { batchId: string; answer: AnsweredQuestion; receipt: DeliveryReceipt; reused?: true }
@@ -135,56 +157,27 @@ export async function answerBatch(
   >
 > {
   return withBatchLock(ctx, task, async () => {
-    if (
-      options.via === "chat" &&
-      options.expected?.session &&
-      (await terminalTaskFor(ctx, options.expected.session))?.runtimeDir !== task.runtimeDir
-    )
+    if (await chatLeftTask(ctx, task, options.via, options.expected))
       return badBatch("that session is no longer bound to this Terminal task")
     const batches = await readStoredBatches(ctx, task)
-    const batch = holdingBatch(batches, answer.id)
-    if (!batch || !batches.some((b) => b.id === answer.batch))
-      return badBatch("that batch is no longer current")
-    const replaces = answer.replaces
-    const changing =
-      replaces === undefined
-        ? undefined
-        : await answeredMember(ctx, task, batch, { id: answer.id, at: replaces })
-    if (replaces !== undefined && !changing)
-      return badBatch("that answer has changed since you saw it")
-    if (changing && (task.stage !== "plan" || (await planBatchClosed(ctx, task, batch))))
-      return badBatch("this answer is part of the approved Plan now")
-    const q =
-      changing ??
-      (await currentBatchView(ctx, task, batch)).questions.find((it) => it.id === answer.id)
-    if (!q || (answer.revision !== undefined && questionRevision(q) !== answer.revision))
+    const batch = batchAnswered(batches, answer)
+    if (!batch) return badBatch("that batch is no longer current")
+    const found = await answeredBy(ctx, task, batch, answer)
+    if (!found.ok) return found
+    const { q, replaces } = found.data
+    if (!q || revisedSince(q, answer))
       return reuseSavedBatchAnswer(ctx, task, batch, answer, options)
     if (!matchesExpectedBatchQuestion(q, options.expected))
       return badBatch("that question changed before the answer was recorded")
-    if ("more" in answer) {
-      // Asking about an answered question takes the answer back: the question waits again.
-      if (changing && replaces !== undefined) {
-        const reopened = await reopenAnswer(ctx, task, answer.id, replaces)
-        if (!reopened.ok) return reopened
-      }
+    if ("more" in answer)
       return saveBatchMoreRequest(ctx, task, {
         batches,
         batch,
         q,
         request: answer.more.request,
         files: options.files,
+        replaces,
       })
-    }
-    const words = validateBatchAnswerSelection(q, answer)
-    if (!words.ok) return words
-    const saved = await recordBatchAnswerWithFiles(ctx, task, {
-      batch,
-      q,
-      answer,
-      words: words.data,
-      options,
-      ...(changing && replaces !== undefined ? { replaces } : {}),
-    })
-    return saved.ok ? ok({ batchId: batch.id, ...saved.data }) : saved
+    return saveBatchAnswer(ctx, task, { batch, q, answer, options, replaces })
   })
 }

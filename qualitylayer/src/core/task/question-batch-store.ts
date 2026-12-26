@@ -2,7 +2,7 @@ import { createHash } from "node:crypto"
 import { join } from "node:path"
 import { type Ctx, err } from "../../ctx.ts"
 import type { BatchContinuation, QuestionBatch } from "../../interaction/contracts.ts"
-import { PLAN_TARGET, readGate } from "../gate/gate-types.ts"
+import { type GateFile, PLAN_TARGET, readGate } from "../gate/gate-types.ts"
 import { type AnsweredQuestion, answeredQuestions, type Question } from "./question.ts"
 import type { Task } from "./store.ts"
 
@@ -69,6 +69,13 @@ export async function currentBatchView(
   }
 }
 
+/** Whether the review a question belongs to still waits for its decision; true outside a review. */
+function reviewUndecided(q: Question, gate: GateFile | null): boolean {
+  if (q.gate === undefined) return true
+  if (gate?.decision !== "pending" || gate.target !== q.gate) return false
+  return q.gateId === (gate.id ?? String(gate.opened))
+}
+
 /** The members that wait or can still be answered again: not cancelled, their review not decided. */
 async function askedMembers(
   ctx: Ctx,
@@ -76,14 +83,7 @@ async function askedMembers(
   batch: StoredBatch,
 ): Promise<Question[]> {
   const gate = await readGate(ctx, task)
-  return batch.questions.filter(
-    (q) =>
-      !batch.cancelled?.[q.id] &&
-      (q.gate === undefined ||
-        (gate?.decision === "pending" &&
-          gate.target === q.gate &&
-          q.gateId === (gate.id ?? String(gate.opened)))),
-  )
+  return batch.questions.filter((q) => !batch.cancelled?.[q.id] && reviewUndecided(q, gate))
 }
 
 /** The question of `batch` whose answer, given at `answerAt`, still stands and can be changed. */

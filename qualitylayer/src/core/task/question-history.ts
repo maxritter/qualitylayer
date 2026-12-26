@@ -2,7 +2,7 @@ import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import type { Attachment } from "../interaction-docs/attachments.ts"
 import { dropAnswerWakes } from "../run/pending-wake.ts"
 import { holdingBatch, planBatchClosed, readStoredBatches } from "./question-batch-store.ts"
-import { matchOptions } from "./question-parse.ts"
+import { computeNextAnswer, type NextAnswer } from "./question-next-answer.ts"
 import { answeredQuestions, withQuestionLock, writeAnswered } from "./question-store.ts"
 import {
   type AnswerChange,
@@ -11,55 +11,72 @@ import {
   type Meanwhile,
   type Runtime,
   replyOf,
-  trimQuestionText,
 } from "./question-types.ts"
 
-type NextAnswer = Pick<AnsweredQuestion, "choice" | "words" | "picked" | "pickedLabels" | "note">
+type Batch = ReturnType<typeof holdingBatch>
 
-function computeMultiChange(
-  labels: string[],
-  asked: number[] | undefined,
-  own: string | undefined,
-): Result<NextAnswer> {
-  const picks = [...(asked ?? [])].sort((a, b) => a - b)
-  const invalid =
-    new Set(picks).size !== picks.length ||
-    picks.some((i) => !Number.isInteger(i) || labels[i] === undefined) ||
-    (picks.length === 0 && own === undefined)
-  if (invalid)
-    return err({ code: "bad_args", message: "pick at least one choice, each at most once" })
-  if (picks.length > 0) {
-    const chosen = picks.map((i) => labels[i] ?? "")
-    return ok({
-      choice: [...chosen, ...(own !== undefined ? [own] : [])].join(" + "),
-      picked: picks,
-      pickedLabels: chosen,
-      ...(own !== undefined ? { note: own } : {}),
-    })
-  }
-  const named = matchOptions(
-    own ?? "",
-    labels.map((label) => ({ label })),
+/** The answer `input` names, while it is the current one and nothing approved holds it. */
+async function changeableAnswer(
+  ctx: Ctx,
+  task: Runtime,
+  input: AnswerChange,
+  all: AnsweredQuestion[],
+): Promise<Result<{ entry: AnsweredQuestion; batch: Batch }>> {
+  const matching = all.filter(
+    (a) => a.number === input.number && (input.id === undefined || a.id === input.id),
   )
-  return ok({
-    choice: own ?? "",
-    words: true,
-    ...(named !== null ? { picked: named, pickedLabels: named.map((i) => labels[i] ?? "") } : {}),
-  })
+  const entry = matching.at(-1)
+  if (entry === undefined)
+    return err({ code: "bad_args", message: `question ${input.number} has no answer to change` })
+  const replaced = input.replaces !== undefined && input.replaces !== lastAnsweredAt(entry)
+  if (entry.reopened || replaced || matching.some((a) => a.id !== entry.id))
+    return err({ code: "bad_args", message: "Read the current answer before changing it." })
+  const batch = entry.id ? holdingBatch(await readStoredBatches(ctx, task), entry.id) : undefined
+  if (batch && (await planBatchClosed(ctx, task, batch)))
+    return err({ code: "bad_args", message: "This answer is part of the approved Plan now." })
+  if (entry.gate !== undefined)
+    return err({
+      code: "bad_args",
+      message: "a review question is changed on its item, not here",
+    })
+  return ok({ entry, batch })
 }
 
-function computeNextAnswer(entry: AnsweredQuestion, input: AnswerChange): Result<NextAnswer> {
-  const labels = entry.choices ?? []
-  const own = trimQuestionText(input.text, 2000)
-  const asked = input.choices ?? (input.choice !== undefined ? [input.choice] : undefined)
-  if (entry.multi === true && (asked !== undefined || own !== undefined))
-    return computeMultiChange(labels, asked, own)
-  if (input.choices !== undefined)
-    return err({ code: "bad_args", message: "this question takes one choice, not several" })
-  const label = input.choice !== undefined ? labels[input.choice] : own
-  if (label === undefined)
-    return err({ code: "bad_args", message: "expected { number, choice | choices | text }" })
-  return ok({ choice: label, ...(labels.includes(label) ? {} : { words: true as const }) })
+const lastAnsweredAt = (entry: AnsweredQuestion): number => entry.changed?.at ?? entry.at
+
+function saysTheSame(entry: AnsweredQuestion, next: NextAnswer, files: Attachment[]): boolean {
+  return (
+    next.choice === entry.choice &&
+    JSON.stringify(next.picked) === JSON.stringify(entry.picked) &&
+    next.note === entry.note &&
+    files.length + (entry.files?.length ?? 0) === 0
+  )
+}
+
+/** The record with its new answer; one the agent has not heard yet shows no change. */
+function withNextAnswer(
+  entry: AnsweredQuestion,
+  next: NextAnswer,
+  { files, batch, now }: { files: Attachment[]; batch: Batch; now: number },
+): AnsweredQuestion {
+  const {
+    kind: _kind,
+    words: _words,
+    picked: _picked,
+    pickedLabels: _pickedLabels,
+    note: _note,
+    files: _files,
+    ...rest
+  } = entry
+  const at = Math.max(now, lastAnsweredAt(entry) + 1)
+  const changed: AnsweredQuestion = {
+    ...rest,
+    ...(batch ? { at } : {}),
+    ...next,
+    ...(files.length > 0 ? { files } : {}),
+    changed: { at, was: entry.changed?.was ?? entry.choice, delivered: false },
+  }
+  return entry.delivered === false ? (({ changed: _c, ...plain }) => plain)(changed) : changed
 }
 
 /** Change on a receipt: the person corrects an answer they gave; `files` are all it carries now. */
@@ -71,54 +88,14 @@ export async function changeAnswer(
 ): Promise<Result<AnsweredQuestion>> {
   return withQuestionLock(ctx, task, async () => {
     const all = await answeredQuestions(ctx, task)
-    const matching = all.filter(
-      (a) => a.number === input.number && (input.id === undefined || a.id === input.id),
-    )
-    const entry = matching.at(-1)
-    if (entry === undefined)
-      return err({ code: "bad_args", message: `question ${input.number} has no answer to change` })
-    if (
-      entry.reopened ||
-      matching.some((a) => a.id !== entry.id) ||
-      (input.replaces !== undefined && input.replaces !== (entry.changed?.at ?? entry.at))
-    )
-      return err({ code: "bad_args", message: "Read the current answer before changing it." })
-    const batch = entry.id && holdingBatch(await readStoredBatches(ctx, task), entry.id)
-    if (batch && (await planBatchClosed(ctx, task, batch)))
-      return err({ code: "bad_args", message: "This answer is part of the approved Plan now." })
-    if (entry.gate !== undefined)
-      return err({
-        code: "bad_args",
-        message: "a review question is changed on its item, not here",
-      })
+    const found = await changeableAnswer(ctx, task, input, all)
+    if (!found.ok) return found
+    const { entry, batch } = found.data
     const computed = computeNextAnswer(entry, input)
     if (!computed.ok) return computed
     const next = computed.data
-    const unchanged =
-      next.choice === entry.choice &&
-      JSON.stringify(next.picked) === JSON.stringify(entry.picked) &&
-      next.note === entry.note &&
-      files.length + (entry.files?.length ?? 0) === 0
-    if (unchanged) return ok(entry)
-    const {
-      kind: _kind,
-      words: _words,
-      picked: _picked,
-      pickedLabels: _pickedLabels,
-      note: _note,
-      files: _files,
-      ...rest
-    } = entry
-    const at = Math.max(ctx.clock.now(), (entry.changed?.at ?? entry.at) + 1)
-    const changed: AnsweredQuestion = {
-      ...rest,
-      ...(batch ? { at } : {}),
-      ...next,
-      ...(files.length > 0 ? { files } : {}),
-      changed: { at, was: entry.changed?.was ?? entry.choice, delivered: false },
-    }
-    const final: AnsweredQuestion =
-      entry.delivered === false ? (({ changed: _c, ...plain }) => plain)(changed) : changed
+    if (saysTheSame(entry, next, files)) return ok(entry)
+    const final = withNextAnswer(entry, next, { files, batch, now: ctx.clock.now() })
     await writeAnswered(
       ctx,
       task,

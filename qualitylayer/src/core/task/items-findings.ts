@@ -1,104 +1,13 @@
 import type { Ctx } from "../../ctx.ts"
 import type { CrossReviewPoint } from "../config-values.ts"
-import { findingAnswerLine } from "../docs/record-lines.ts"
 import type { Item } from "../items.ts"
 import { readRun, reviewFile } from "../review/cross.ts"
-import { backingLine } from "../review/line-readers.ts"
-import { clipText, makeItem, plainText, readOptionalText } from "./items-helpers.ts"
+import { makeItem, readOptionalText } from "./items-helpers.ts"
+import { type Finding, reviewFindings } from "./review-findings.ts"
 import type { Task } from "./store.ts"
 
 export { checkFacts, noteItems } from "./items-facts.ts"
-
-/**
- * One finding of the other agent's review, with the working agent's own answer under it, when it
- * has one. `ask`: the agent could not settle it and asks the person; `answer` is its question.
- */
-export type Finding = {
-  what: string
-  detail: string
-  panel?: { backing: "all" | "split" | "one"; who: string }
-  stance?: "taken" | "kept" | "ask"
-  answer?: string
-}
-
-/** The heading of a review's closing section: `*Not checked:*`, `**Not checked:**` or `*Not checked*`. */
-const NOT_CHECKED_LINE = /^\s*(\*{1,2})Not checked:?\1/i
-
-function parseFindingBlock(lines: string[]): Finding {
-  const [title, ...details] = lines
-  const asked = title === undefined ? [] : [title]
-  let answer: { stance?: "taken" | "kept" | "ask"; text: string } | undefined
-  let panel: Finding["panel"]
-  for (const line of details) {
-    const backed = backingLine(line)
-    if (backed !== null) {
-      panel = {
-        backing: (backed[1] ?? "").toLowerCase() as "all" | "split" | "one",
-        who: (backed[2] ?? "").trim(),
-      }
-      continue
-    }
-    const said = findingAnswerLine(line)
-    if (said !== null) answer = { ...said, text: plainText(said.text) }
-    else asked.push(line)
-  }
-  const joined = plainText(asked.join(" "))
-  const first = joined.split(/(?<=[.!?])\s/)[0] ?? joined
-  return {
-    what: clipText(first, 200),
-    detail: clipText(joined.slice(first.length).trim(), 360),
-    ...(panel !== undefined ? { panel } : {}),
-    ...(answer !== undefined && answer.text !== ""
-      ? { answer: answer.text, ...(answer.stance !== undefined ? { stance: answer.stance } : {}) }
-      : {}),
-  }
-}
-
-/**
- * The numbered findings of a review file, each with the `Answer: Taken · …`, `Answer: Kept · …` or
- * `Answer: Ask · <the question>` line the working agent wrote under it. The header line and the
- * verdict line are not findings.
- */
-export function reviewFindings(markdown: string): Finding[] {
-  const blocks: string[][] = []
-  let open = false
-  let answers = false
-  let cursor = 0
-  const answered = new Set<number>()
-  for (const raw of markdown.split(/\r?\n/)) {
-    if (/^\s*#{1,6}\s/.test(raw)) {
-      answers = /^#{1,6}\s+(?:(?:planner\s+)?answers|responses)\s*:?$/i.test(raw.trim())
-      open = false
-      continue
-    }
-    const lead = /^\s*(\d+)[.)](?=\s)/.exec(raw)
-    const numbered = lead && { number: lead[1], body: raw.slice(lead[0].length).trimStart() }
-    const body = numbered?.body ?? raw.replace(/^\s*[-+*]\s+/, "")
-    const answer = answers && !/^\s*Answer\b/i.test(body) ? `Answer: ${body}` : body
-    const said = findingAnswerLine(answer)
-    if (answers || (numbered && said?.stance)) {
-      if (said?.stance) {
-        while (answered.has(cursor)) cursor++
-        const index = numbered ? Number(numbered.number) - 1 : cursor
-        if (blocks[index]) {
-          blocks[index].push(answer)
-          answered.add(index)
-        }
-      }
-      open = false
-      continue
-    }
-    if (numbered) {
-      blocks.push([body])
-      open = true
-    } else if (NOT_CHECKED_LINE.test(raw)) open = false
-    else if (open) {
-      if (said?.stance) answered.add(blocks.length - 1)
-      blocks.at(-1)?.push(raw)
-    }
-  }
-  return blocks.map(parseFindingBlock)
-}
+export { reviewFindings } from "./review-findings.ts"
 
 function findingToItem(
   finding: Finding,

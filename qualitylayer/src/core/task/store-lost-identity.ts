@@ -66,6 +66,23 @@ export async function lostIdentity(ctx: Ctx, repo: RepoRef): Promise<LostIdentit
   }
 }
 
+/** The `task_created` line of the task's records; a line that is not JSON is passed over. */
+async function creationRecord(
+  ctx: Ctx,
+  runtimeDir: string,
+): Promise<{ ts?: number; type?: string } | undefined> {
+  const events = (await ctx.fs.readFile(join(runtimeDir, "events.ndjson")))
+    .split("\n")
+    .flatMap((line) => {
+      try {
+        return [JSON.parse(line) as { ts?: number; event?: string; type?: string }]
+      } catch {
+        return []
+      }
+    })
+  return events.find((e) => e.event === "task_created")
+}
+
 /**
  * `plan draft` on a task in Plan whose `01-plan.md` lost its front matter: write the front matter a
  * new task has back above what the agent wrote (title from its heading, type from the task's
@@ -80,16 +97,7 @@ export async function restoreLostIdentity(ctx: Ctx, repo: RepoRef): Promise<stri
   if (await pastPlan(ctx, runtimeDir)) return null
   const file = join(repo.root, lost.path)
   const body = await ctx.fs.readFile(file)
-  const events = (await ctx.fs.readFile(join(runtimeDir, "events.ndjson")))
-    .split("\n")
-    .flatMap((line) => {
-      try {
-        return [JSON.parse(line) as { ts?: number; event?: string; type?: string }]
-      } catch {
-        return []
-      }
-    })
-  const created = events.find((e) => e.event === "task_created")
+  const created = await creationRecord(ctx, runtimeDir)
   const title = body.match(/^# (.+)$/m)?.[1]?.trim() || lost.slug
   const { answers } = placeFor(await readConfig(ctx), ctx.env)
   const frontmatter: Frontmatter = {

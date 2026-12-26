@@ -109,6 +109,9 @@ function sameFactorySelection(
   return JSON.stringify(a) === JSON.stringify(b)
 }
 
+const isStarting = (task: Task | null, type: TaskType): boolean =>
+  task?.type === type && (task.stage === "plan" || task.stage === "chat")
+
 async function shouldRetryStartup(
   ctx: Ctx,
   repo: RepoRef,
@@ -125,9 +128,7 @@ async function shouldRetryStartup(
   if (!previous || previous.words !== request || previous.type !== type) return false
   if (!sameFactorySelection(previous.factory, factory)) return false
   if (!previous.complete) return true
-  const candidate = await loadTask(ctx, repo, previous.slug)
-  if (candidate?.type !== type) return false
-  if (candidate.stage !== "plan" && candidate.stage !== "chat") return false
+  if (!isStarting(await loadTask(ctx, repo, previous.slug), type)) return false
   const binding = await ctx.fs
     .readFile(join(project, "sessions", `${key}.json`))
     .then((text) => JSON.parse(text) as { slug?: string })
@@ -199,32 +200,62 @@ async function startLockedSessionTask(
   return params.finish(task, existed === null)
 }
 
+/** Starts a session's task under the project's startup lock, so an exact retry finds its journal. */
+async function startSessionTask(
+  ctx: Ctx,
+  repo: RepoRef,
+  params: Omit<Parameters<typeof startLockedSessionTask>[2], "project" | "journal">,
+): Promise<Result<{ task: Task; created: boolean }>> {
+  const project = projectRuntimeDir(ctx, repo.id)
+  const journal = join(project, "sessions", `${params.key}.startup.json`)
+  try {
+    return await ctx.fs.withLock(join(project, "startup.lock"), () =>
+      startLockedSessionTask(ctx, repo, { ...params, project, journal }),
+    )
+  } catch (cause) {
+    return bad(cause instanceof Error ? cause.message : String(cause))
+  }
+}
+
+type StartOptions = {
+  title?: string
+  type?: TaskType
+  answers?: Answers
+  factory?: FactoryLaunchSelection
+  factoryRun?: ResolvedFactoryRun
+  origin?: "existing-plan"
+  /** A start by script (`task start`): no agent session takes the task, so it waits on Home. */
+  script?: true
+}
+
+/** The options with the factory the task starts on; a one-step task has none. */
+async function withLaunch(
+  ctx: Ctx,
+  repo: RepoRef,
+  options: StartOptions,
+): Promise<Result<StartOptions & { type: TaskType }>> {
+  const type = options.type ?? "feature"
+  if (isOneStepType(type)) return ok({ ...options, type })
+  try {
+    const launched = { ...options, ...(await resolveTaskLaunch(ctx, repo, options)) }
+    return ok({ ...launched, type: factoryTaskType(launched.factoryRun, type) })
+  } catch (cause) {
+    return bad(cause instanceof Error ? cause.message : String(cause))
+  }
+}
+
 /** New requests and exact startup retries share canonical creation. No session: no retry claim. */
 export async function startTask(
   ctx: Ctx,
   repo: RepoRef,
   words: string,
-  options: {
-    title?: string
-    type?: TaskType
-    answers?: Answers
-    factory?: FactoryLaunchSelection
-    factoryRun?: ResolvedFactoryRun
-    origin?: "existing-plan"
-    /** A start by script (`task start`): no agent session takes the task, so it waits on Home. */
-    script?: true
-  } = {},
+  asked: StartOptions = {},
 ): Promise<Result<{ task: Task; created: boolean }>> {
   const key = sessionKey(ctx.env)
-  let type = options.type ?? "feature"
-  if (!isOneStepType(type)) {
-    try {
-      options = { ...options, ...(await resolveTaskLaunch(ctx, repo, options)) }
-      type = factoryTaskType(options.factoryRun, type)
-    } catch (cause) {
-      return bad(cause instanceof Error ? cause.message : String(cause))
-    }
-  }
+  const launched = await withLaunch(ctx, repo, asked)
+  if (!launched.ok) return launched
+  const options = launched.data
+  const { type } = options
   const request = words.trim()
   const title = taskTitle(request, options.title)
   const origin = options.origin ? { origin: options.origin } : {}
@@ -255,25 +286,15 @@ export async function startTask(
     await touchSession(ctx, task, detectAgent(ctx.env))
     return finish(task, true)
   }
-  const project = projectRuntimeDir(ctx, repo.id)
-  const journal = join(project, "sessions", `${key}.startup.json`)
-  try {
-    return await ctx.fs.withLock(join(project, "startup.lock"), () =>
-      startLockedSessionTask(ctx, repo, {
-        key,
-        project,
-        journal,
-        request,
-        title,
-        type,
-        answers: options.answers,
-        factory: options.factory,
-        factoryRun: options.factoryRun,
-        origin,
-        finish,
-      }),
-    )
-  } catch (cause) {
-    return bad(cause instanceof Error ? cause.message : String(cause))
-  }
+  return startSessionTask(ctx, repo, {
+    key,
+    request,
+    title,
+    type,
+    answers: options.answers,
+    factory: options.factory,
+    factoryRun: options.factoryRun,
+    origin,
+    finish,
+  })
 }

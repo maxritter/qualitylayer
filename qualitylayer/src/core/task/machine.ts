@@ -7,16 +7,15 @@ import type { ResolvedFactoryRun } from "../../factory-contracts.ts"
 import { readTaskFactoryRun } from "../factory-runtime/pin-store.ts"
 import {
   advanceFactoryRun,
-  type ReducerEvent,
   type ReducerInput,
   type ReducerResult,
 } from "../factory-runtime/reducer.ts"
-import { changesEdge, standardDecides } from "../factory-runtime/stage-hold.ts"
 import { recordCards } from "../gate/baseline.ts"
 import type { GateFile } from "../gate/gate-types.ts"
 import { reopenWorkingRecords } from "../git/working-records.ts"
 import { originalIntact } from "./adoption.ts"
 import { clearTaskBindings } from "./binding.ts"
+import { gateKeyOf, gateTakingChanges, projection, transitionInput } from "./factory-transition.ts"
 import { stageAfter } from "./stage-after.ts"
 import type { Stage, TaskEvent } from "./stages.ts"
 import {
@@ -104,12 +103,33 @@ type AdvanceOptions = {
   decidedBy?: "app" | "cli"
 }
 
-function projection(run: ResolvedFactoryRun, fallback: Stage): Stage {
-  if (run.status === "completed") return "shipped"
-  if (run.status === "cancelled") return "abandoned"
-  return run.executingStageId
-    ? (run.pinnedSpec.blueprint.stages[run.executingStageId]?.stepProjection ?? fallback)
-    : fallback
+/**
+ * A closing that still needs to publish its local record reads as Verify. Retry that effect against
+ * the saved approval without reducing it twice.
+ */
+async function retriesClosing(
+  ctx: Ctx,
+  task: Task,
+  run: ResolvedFactoryRun | null,
+  event: TaskEvent,
+  options: AdvanceOptions,
+): Promise<boolean> {
+  if (run?.status !== "completed" || run.runId !== task.factory?.runId) return false
+  if (task.stage !== "verify" || event !== "gate_approved" || !options.effect) return false
+  return ctx.fs.exists(join(task.runtimeDir, "closing-pending"))
+}
+
+/** The reducer moved the run: the task's step follows it. */
+function advanceByInput(ctx: Ctx, task: Task, input: ReducerInput): Promise<ReducerResult> {
+  return advanceFactoryRun(ctx, task.runtimeDir, input, async (run) => {
+    if (run.runId !== task.factory?.runId) return false
+    const to = projection(run, task.stage)
+    if (to !== task.stage) {
+      const updated = await saveStage(ctx, task, to)
+      await recordTransition(ctx, task, updated, input.event.type)
+    }
+    return true
+  })
 }
 
 /** Advance a task through the transition table or its locked factory. The sole stage writer. */
@@ -126,56 +146,26 @@ export async function advance(
   event: TaskEvent | ReducerInput,
   options: AdvanceOptions = {},
 ): Promise<Result<Task> | ReducerResult> {
-  if (typeof event !== "string") {
-    return advanceFactoryRun(ctx, task.runtimeDir, event, async (run) => {
-      if (run.runId !== task.factory?.runId) return false
-      const to = projection(run, task.stage)
-      if (to !== task.stage) {
-        const updated = await saveStage(ctx, task, to)
-        await recordTransition(ctx, task, updated, event.event.type)
-      }
-      return true
-    })
-  }
+  if (typeof event !== "string") return advanceByInput(ctx, task, event)
   const checked = await validateAdvance(ctx, task, event, options.type)
   if (!checked.ok) return checked
   const commit = async (to: Stage) => {
     const updated = await saveStage(ctx, task, to, options.type)
     const applied = await applyAdvanceEffect(ctx, task, updated, options)
-    if (!applied.ok) return applied
-    return ok(updated)
+    return applied.ok ? ok(updated) : applied
   }
-  let result: Result<Task>
-  if (task.layout === "factory-v1") {
-    const run = await readTaskFactoryRun(ctx, task.runtimeDir)
-    // A closing that still needs to publish its local record reads as Verify.
-    // Retry that effect against the saved approval without reducing it twice.
-    if (
-      run?.status === "completed" &&
-      run.runId === task.factory?.runId &&
-      task.stage === "verify" &&
-      event === "gate_approved" &&
-      options.effect &&
-      (await ctx.fs.exists(join(task.runtimeDir, "closing-pending")))
-    )
-      return commit("shipped")
-    const input =
-      run &&
-      run.runId === task.factory?.runId &&
-      transitionInput(task, run, event, options.decidedBy)
-    if (!input)
-      return err({
-        code: "illegal_transition",
-        from: task.stage,
-        event,
-        message: "Reload this task and complete its active factory attempt before continuing.",
-      })
-    result = await projectFactoryTransition(ctx, task, input, commit)
-  } else result = await commit(checked.data)
-  if (!result.ok) return result
-  const updated = result.data
-  await recordTransition(ctx, task, updated, event)
-  return ok(updated)
+  const run = task.layout === "factory-v1" ? await readTaskFactoryRun(ctx, task.runtimeDir) : null
+  if (await retriesClosing(ctx, task, run, event, options)) return commit("shipped")
+  const result =
+    task.layout === "factory-v1"
+      ? await projectFactoryTransition(ctx, task, {
+          event,
+          input: transitionInput(task, run, event, options.decidedBy),
+          commit,
+        })
+      : await commit(checked.data)
+  if (result.ok) await recordTransition(ctx, task, result.data, event)
+  return result
 }
 
 async function recordTransition(ctx: Ctx, task: Task, updated: Task, event: string) {
@@ -185,46 +175,6 @@ async function recordTransition(ctx: Ctx, task: Task, updated: Task, event: stri
   if (to === "verify") await recordCards(ctx, updated)
   if (event === "follow_up") await reopenWorkingRecords(ctx, updated).catch(() => {})
   await appendEvent(ctx, task, { event, from: task.stage, to })
-}
-
-function transitionInput(
-  task: Task,
-  run: ResolvedFactoryRun,
-  event: TaskEvent,
-  decidedBy: "app" | "cli" = (task.approvals ?? task.answers) === "app" ? "app" : "cli",
-): ReducerInput | null {
-  const active = run.attempts.find((a) => a.attemptId === run.executingAttemptId)
-  const input = (action: ReducerEvent) => ({
-    expectedRevision: run.revision,
-    inputId: `${run.runId}:${run.revision}:${event}`,
-    event: action,
-  })
-  if (event === "follow_up") return input({ type: "follow_up" })
-  if (!active) return null
-  const attemptId = active.attemptId
-  if (event === "user_abandoned" || event === "handed_back")
-    return input({ type: "recovery.resolve", action: "cancel", attemptId })
-  const stage = run.pinnedSpec.blueprint.stages[active.stageId]
-  if (!stage || (stage.stepProjection && stage.stepProjection !== task.stage)) return null
-  const gate = active.gates.find((g) => g.state === "pending")
-  // The Plan's and Verify's gates settle here; a stage's own gate only on its own page.
-  if (event === "gate_approved" && gate?.kind === "approve" && standardDecides(stage, gate)) {
-    return input({
-      type: "gate.decided",
-      localOnly: true,
-      decision: "approved",
-      decidedBy,
-      gateKey: {
-        runId: run.runId,
-        attemptId,
-        gateId: gate.gateId,
-        revisionDigest: gate.revisionDigest,
-        candidateDigest: active.candidate?.combinedDigest ?? null,
-      },
-    })
-  }
-  if (gate || active.surface === "checks" || active.surface === "reviews") return null
-  return input({ type: "stage.completed", attemptId })
 }
 
 /** How often a request reads the run again when a result was saved on it meanwhile. */
@@ -245,28 +195,17 @@ export async function returnForChanges(
   const surface = target === "final" ? "verify" : "plan"
   const remark = requestChanges?.text
   for (let tries = 1; ; tries++) {
-    const run = await readTaskFactoryRun(ctx, task.runtimeDir)
-    const attempt = run?.attempts.find((a) => a.attemptId === run.executingAttemptId)
-    const stage = attempt ? run?.pinnedSpec.blueprint.stages[attempt.stageId] : undefined
-    const gate = attempt?.gates.find((g) => g.state === "pending")
-    if (!run || run.runId !== task.factory?.runId || !attempt || !stage) return
-    if (stage.surface !== surface || gate?.kind !== "approve") return
-    if (!standardDecides(stage, gate) || changesEdge(stage, gate.gateId) === null) return
+    const at = gateTakingChanges(task, await readTaskFactoryRun(ctx, task.runtimeDir), surface)
+    if (at === null) return
     const moved = await advance(ctx, task, {
-      expectedRevision: run.revision,
+      expectedRevision: at.run.revision,
       inputId: `changes:${id ?? opened}`,
       event: {
         type: "gate.decided",
         decision: "changes-requested",
         decidedBy: by === "cockpit" ? "app" : "cli",
         ...(remark ? { remark } : {}),
-        gateKey: {
-          runId: run.runId,
-          attemptId: attempt.attemptId,
-          gateId: gate.gateId,
-          revisionDigest: gate.revisionDigest,
-          candidateDigest: attempt.candidate?.combinedDigest ?? null,
-        },
+        gateKey: gateKeyOf(at.run, at.attempt, at.gate),
       },
     })
     if (moved.ok) return
@@ -279,9 +218,20 @@ export async function returnForChanges(
 async function projectFactoryTransition(
   ctx: Ctx,
   task: Task,
-  input: ReducerInput,
-  commit: (stage: Stage) => Promise<Result<Task>>,
+  params: {
+    event: TaskEvent
+    input: ReducerInput | null
+    commit: (stage: Stage) => Promise<Result<Task>>
+  },
 ): Promise<Result<Task>> {
+  const { event, input, commit } = params
+  if (!input)
+    return err({
+      code: "illegal_transition",
+      from: task.stage,
+      event,
+      message: "Reload this task and complete its active factory attempt before continuing.",
+    })
   let saved: Result<Task> | undefined
   const reduced = await advanceFactoryRun(ctx, task.runtimeDir, input, async (run) => {
     saved = await commit(projection(run, task.stage))

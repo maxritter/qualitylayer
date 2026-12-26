@@ -2,47 +2,22 @@
 // its frontmatter; the runtime folder under ~/.qualitylayer carries what only matters while a
 // session is alive. A folder without a Plan file (or an earlier task's 01-discuss.md) is not a task.
 
-import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
-import type { FactoryLaunchSelection, ResolvedFactoryRun } from "../../factory-contracts.ts"
-import { readConfig } from "../config.ts"
 import type { Answers, GateMode } from "../config-values.ts"
-import {
-  type Frontmatter,
-  parseDoc,
-  patchFrontmatter,
-  withFrontmatter,
-} from "../docs/frontmatter.ts"
-import {
-  AGENTS_DIR,
-  agentFileOf,
-  type DocRole,
-  EARLIER_IDENTITY_FILE,
-  FACTORY_LAYOUT,
-  folderDoc,
-  IDENTITY_FILE,
-  LAYOUT,
-} from "../docs/names.ts"
-import { agentsTemplateFor, docTypeOf, schemaForDoc, templateFrom } from "../docs/schema.ts"
-import {
-  bindStagedFactoryPin,
-  readTaskFactoryRun,
-  stageFactoryPin,
-} from "../factory-runtime/pin-store.ts"
+import { type Frontmatter, parseDoc, patchFrontmatter } from "../docs/frontmatter.ts"
+import { FACTORY_LAYOUT } from "../docs/names.ts"
+import { docTypeOf } from "../docs/schema.ts"
+import { readTaskFactoryRun } from "../factory-runtime/pin-store.ts"
 import { advanceFactoryRun } from "../factory-runtime/reducer.ts"
 import { standardDecides } from "../factory-runtime/stage-hold.ts"
-import { projectRuntimeDir, type RepoRef, taskDir, taskRuntimeDir } from "../paths.ts"
 import { answerModeStamp, approvalModeStamp } from "./answer-mode.ts"
-import { placeFor } from "./answers.ts"
-import { factoryTaskType, resolveTaskLaunch } from "./factory-start.ts"
-import { isOneStepType } from "./kinds.ts"
+import { standingOf } from "./factory-transition.ts"
 // Type-only import: store must not import machine values (machine imports store).
 import type { Stage } from "./machine.ts"
 import { TERMINAL_STAGES } from "./stages.ts"
-import { claimTaskReservation } from "./store-reservation.ts"
-import { appendEvent } from "./store-session.ts"
-import { slugify, taskTitle, withoutBareSlots } from "./store-title.ts"
+import { readmePath } from "./store-paths.ts"
 
+export { createTask, reserveTaskSlug } from "./store-create.ts"
 export {
   listTasks,
   loadTask,
@@ -50,6 +25,8 @@ export {
   restoreLostIdentity,
   TaskUnreadable,
 } from "./store-identity.ts"
+export { planDetailsText, readmePath, taskDocPath } from "./store-paths.ts"
+export { registerProject } from "./store-project.ts"
 export { resolveBoundTask, resolveTask } from "./store-resolve.ts"
 export {
   appendEvent,
@@ -129,274 +106,8 @@ export const isCurrentLayout = (task: Pick<Task, "earlier">): boolean => task.ea
 export const EARLIER_LAYOUT_REASON =
   "Made with the earlier seven-step workflow; it cannot be continued. Its files stay as they are: open them in Files, or start a new task."
 
-/** The task's identity file: the Plan, whose front matter holds the layout, type, stage and settings. */
-export function readmePath(task: Pick<Task, "dir"> & { earlier?: true }): string {
-  return join(task.dir, task.earlier === true ? EARLIER_IDENTITY_FILE : IDENTITY_FILE)
-}
-
-/** The file a role has in this task; a details role is a section of the document that owns it. */
-export function taskDocPath(task: Pick<Task, "dir">, role: DocRole): string {
-  return join(task.dir, folderDoc(role))
-}
-
-/**
- * The text the build and its checks read the plan from, or null before it exists: the Plan, its
- * agents' file (patterns and project checks) and the build's cards together. A reader of the slices
- * and cards takes the cards' own reader, not this text.
- */
-export async function planDetailsText(ctx: Ctx, task: Pick<Task, "dir">): Promise<string | null> {
-  const paths = [
-    taskDocPath(task, "plan"),
-    join(task.dir, agentFileOf("plan")),
-    taskDocPath(task, "implement"),
-    join(task.dir, agentFileOf("implement")),
-  ]
-  const texts: string[] = []
-  for (const path of paths) if (await ctx.fs.exists(path)) texts.push(await ctx.fs.readFile(path))
-  return texts.length === 0 ? null : texts.join("\n\n")
-}
-
 export function isTerminal(stage: Stage): boolean {
   return TERMINAL_STAGES.includes(stage)
-}
-
-async function uniqueSlug(ctx: Ctx, repo: RepoRef, base: string): Promise<string> {
-  let slug = base
-  for (let n = 2; ; n++) {
-    const taken =
-      (await ctx.fs.exists(taskDir(repo.root, slug))) ||
-      (await ctx.fs.exists(taskRuntimeDir(ctx, repo.id, slug)))
-    if (!taken) return slug
-    slug = `${base}-${n}`
-  }
-}
-
-export async function registerProject(ctx: Ctx, repo: RepoRef): Promise<void> {
-  const dir = projectRuntimeDir(ctx, repo.id)
-  await ctx.fs.mkdir(dir)
-  const path = join(dir, "project.json")
-  let paths: string[] = []
-  let remoteCheckouts: Record<string, string> | undefined
-  if (await ctx.fs.exists(path)) {
-    try {
-      const current = JSON.parse(await ctx.fs.readFile(path)) as {
-        paths?: string[]
-        remoteCheckouts?: Record<string, string>
-      }
-      paths = current.paths ?? []
-      if (current.remoteCheckouts && typeof current.remoteCheckouts === "object")
-        remoteCheckouts = current.remoteCheckouts
-    } catch {
-      paths = []
-    }
-  }
-  if (!paths.includes(repo.root)) paths.push(repo.root)
-  const name = repo.id.replace(/-[0-9a-f]{12}$/, "")
-  const project = {
-    id: repo.id,
-    name,
-    commonDir: repo.commonDir,
-    paths,
-    lastSeen: ctx.clock.now(),
-    ...(remoteCheckouts ? { remoteCheckouts } : {}),
-  }
-  await ctx.fs.atomicWrite(path, `${JSON.stringify(project, null, 2)}\n`)
-}
-
-export type CreateOptions = {
-  board?: { id: string; from?: string }
-  factory?: FactoryLaunchSelection
-  /** Pre-pinned immutable factory run to bind atomically into `factory.lock.json` after reservation. */
-  factoryRun?: ResolvedFactoryRun
-  /** Both sides from a flag or an App start; unset, the chosen rows, CI or the agent decide. */
-  answers?: Answers
-  /** Approvals on their own side, as the place question's pick may set them. */
-  approvals?: Answers
-  type?: TaskType
-  title?: string
-  /** A startup journal reserved this filename for this session. */
-  reservation?: { slug: string; owner: string }
-  /**
-   * The task starts from a plan the person already has: its Plan file starts as the task's record only
-   * (front matter and Your request, as a Chat's); the Plan then maps the original.
-   */
-  origin?: "existing-plan"
-}
-
-export async function reserveTaskSlug(ctx: Ctx, repo: RepoRef, title: string): Promise<string> {
-  const date = new Date(ctx.clock.now()).toISOString().slice(0, 10)
-  return uniqueSlug(ctx, repo, `${date}-${slugify(title)}`)
-}
-
-function quoteRequest(request: string): string {
-  // A line's leading `>` marks stay a quote inside the quote (a ticket's text arrives quoted); the
-  // rest is shown as typed.
-  return request
-    .split("\n")
-    .map((line) => {
-      const marks = /^(?:> ?)*/.exec(line)?.[0] ?? ""
-      const rest = line.slice(marks.length)
-      return `> ${marks}${rest
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/([\\`*_[\]#])/g, "\\$1")}`
-    })
-    .join("\n")
-}
-
-async function writeNewTaskFiles(
-  ctx: Ctx,
-  task: Task,
-  frontmatter: Frontmatter,
-  request: string,
-  plain: boolean,
-): Promise<void> {
-  const quoted = quoteRequest(request)
-  const withRequest = (text: string): string =>
-    text.replace(
-      /(## Your request\n)(?:\n<!-- fill: [\s\S]*? -->)?/,
-      (_match, heading: string) => `${heading}\n${quoted}\n`,
-    )
-  const schema = plain ? undefined : schemaForDoc(folderDoc("plan"), { type: task.type })
-  const body =
-    schema === undefined
-      ? `# ${task.title}\n\n## Your request\n`
-      : withoutBareSlots(templateFrom(schema, task.title))
-  await ctx.fs.writeFile(readmePath(task), withFrontmatter(frontmatter, withRequest(body)))
-  const agents = plain ? undefined : agentsTemplateFor(folderDoc("plan"), task, task.title)
-  if (agents !== undefined) {
-    await ctx.fs.mkdir(join(task.dir, AGENTS_DIR))
-    await ctx.fs.writeFile(join(task.dir, agentFileOf("plan")), withRequest(agents))
-  }
-}
-
-export async function createTask(
-  ctx: Ctx,
-  repo: RepoRef,
-  words: string,
-  options: CreateOptions = {},
-): Promise<Task> {
-  const request = words.trim()
-  const title = taskTitle(request, options.title)
-  const created = ctx.clock.now()
-  const reserved = options.reservation
-  if (reserved) {
-    const existing = await claimTaskReservation(ctx, repo, reserved, request)
-    if (existing !== null) return existing
-  }
-  const oneStep = isOneStepType(options.type ?? "feature")
-  const run = oneStep ? undefined : (await resolveTaskLaunch(ctx, repo, options)).factoryRun
-  const type = factoryTaskType(run, options.type ?? "feature")
-  const slug = reserved?.slug ?? (await reserveTaskSlug(ctx, repo, title))
-  const runtimeDir = taskRuntimeDir(ctx, repo.id, slug)
-  const dir = taskDir(repo.root, slug)
-  const config = await readConfig(ctx)
-  const place = placeFor(config, ctx.env, options.answers)
-  const answers = place.answers
-  const approvals = options.approvals ?? place.approvals
-  const split = approvals !== answers
-  // A task keeps the approval cadence it started with; a board card always takes both approvals.
-  const planApproval = run?.parameters.planApproval?.value
-  const cadence =
-    planApproval === "ask"
-      ? "two-gates"
-      : planApproval === "skip"
-        ? run?.parameters.finalApproval?.value === "skip"
-          ? "autonomous"
-          : "verify-only"
-        : run?.parameters.approvalCadence?.value
-  const gateMode: GateMode = options.board
-    ? "two-gates"
-    : cadence === "two-gates" || cadence === "verify-only" || cadence === "autonomous"
-      ? cadence
-      : run
-        ? "two-gates"
-        : config.gateMode
-  const isFactory = !!run
-  const factoryMeta = run
-    ? { id: run.factoryId, runId: run.runId, definitionDigest: run.definitionDigest }
-    : undefined
-  const start = run?.pinnedSpec.blueprint.start[0]?.stage
-  const task: Task = {
-    answers,
-    ...(split ? { approvals } : {}),
-    slug,
-    title,
-    type,
-    ui: false,
-    overrides: [],
-    stage: oneStep
-      ? "chat"
-      : (start && run?.pinnedSpec.blueprint.stages[start]?.stepProjection) || "plan",
-    iterations: 0,
-    ...(options.origin ? { origin: options.origin } : {}),
-    ...(isFactory && factoryMeta
-      ? { layout: FACTORY_LAYOUT, factory: factoryMeta }
-      : { layout: LAYOUT }),
-    gateMode,
-    created,
-    repoRoot: repo.root,
-    repoId: repo.id,
-    dir,
-    runtimeDir,
-  }
-  // Stage immutable `factory.lock.json` BEFORE task folder creation so crashes leave no half-bound pin.
-  const staged = run ? await stageFactoryPin(ctx, run) : null
-  await ctx.fs.mkdir(dir)
-  await ctx.fs.mkdir(runtimeDir)
-  await registerProject(ctx, repo)
-  const frontmatter: Frontmatter = {
-    answers,
-    ...answerModeStamp(ctx, null, answers, "initial"),
-    ...(split ? { approvals, ...approvalModeStamp(ctx, null, approvals, "initial") } : {}),
-    title,
-    // A Chat is renamed after its first reply; what the person wrote stays.
-    ...(request !== title || type === "chat" ? { request } : {}),
-    type: task.type,
-    ui: false,
-    overrides: [],
-    stage: task.stage,
-    iterations: 0,
-    gate: null,
-    ...(options.origin ? { origin: options.origin } : {}),
-    created,
-    ...(reserved ? { startup_owner: reserved.owner } : {}),
-    gate_mode: gateMode,
-    ...(options.board
-      ? {
-          board_card: options.board.id,
-          ...(options.board.from ? { from: options.board.from } : {}),
-        }
-      : {}),
-    layout: isFactory ? FACTORY_LAYOUT : LAYOUT,
-    ...(factoryMeta
-      ? {
-          factory_id: factoryMeta.id,
-          factory_run_id: factoryMeta.runId,
-          ...(factoryMeta.definitionDigest ? { factory_digest: factoryMeta.definitionDigest } : {}),
-        }
-      : {}),
-  }
-  const plain = oneStep || options.origin === "existing-plan"
-  await writeNewTaskFiles(ctx, task, frontmatter, request, plain)
-  if (staged !== null) {
-    const bound = await bindStagedFactoryPin(ctx, repo.id, staged.launchId, { taskSlug: slug })
-    const started = await advanceFactoryRun(ctx, runtimeDir, {
-      inputId: `start:${bound.record.run.runId}`,
-      expectedRevision: 0,
-      event: { type: "start" },
-    })
-    if (!started.ok) throw new Error(started.message)
-  }
-  await appendEvent(ctx, task, {
-    event: "task_created",
-    type: task.type,
-    ...(factoryMeta
-      ? { layout: FACTORY_LAYOUT, factoryId: factoryMeta.id, factoryRunId: factoryMeta.runId }
-      : {}),
-  })
-  return task
 }
 
 /** Stamp a new stage into the README frontmatter. Only advance() calls this. */
@@ -456,9 +167,7 @@ export async function readmeFrontmatter(ctx: Ctx, task: Pick<Task, "dir">): Prom
 async function syncFactoryGate(ctx: Ctx, runtimeDir: string, value: unknown) {
   if (typeof value !== "string") return
   const run = await readTaskFactoryRun(ctx, runtimeDir)
-  const active = run?.attempts.find((a) => a.attemptId === run.executingAttemptId)
-  const gate = active?.gates.find((g) => g.state === "pending")
-  const stage = active ? run?.pinnedSpec.blueprint.stages[active.stageId] : undefined
+  const { attempt: active, stage, gate } = standingOf(run)
   if (run?.status !== "running" || !active || !stage) return
   if (gate?.kind !== "approve" || !standardDecides(stage, gate)) return
   const waiting = await advanceFactoryRun(ctx, runtimeDir, {

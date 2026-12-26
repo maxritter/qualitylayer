@@ -1,32 +1,17 @@
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { filesIn } from "../../files.ts"
-import { gateModeOf } from "../config-values.ts"
 import { type Frontmatter, parseDoc } from "../docs/frontmatter.ts"
-import {
-  EARLIER_IDENTITY_FILE,
-  FACTORY_LAYOUT,
-  IDENTITY_FILE,
-  isFactoryFrontmatter,
-  isTaskFrontmatter,
-  LAYOUT,
-} from "../docs/names.ts"
-import { docTypeOf } from "../docs/schema.ts"
+import { EARLIER_IDENTITY_FILE, IDENTITY_FILE, isTaskFrontmatter } from "../docs/names.ts"
 import { plansDir, type RepoRef, taskDir, taskRuntimeDir } from "../paths.ts"
-import { OVERRIDES } from "../scaling.ts"
 import type { Stage } from "./machine.ts"
 import { STAGE_ORDER } from "./stages.ts"
 import type { Task } from "./store.ts"
+import { buildTaskFromFrontmatter } from "./store-from-frontmatter.ts"
 
 export { lostIdentity, restoreLostIdentity } from "./store-lost-identity.ts"
 
 const KNOWN_STAGES = new Set<string>(STAGE_ORDER)
-
-/** The stored overrides, keeping only the words the scaling rules know. */
-function storedOverrides(value: unknown): string[] {
-  if (!Array.isArray(value)) return []
-  return value.filter((v): v is string => (OVERRIDES as readonly unknown[]).includes(v))
-}
 
 /**
  * A task folder whose first document is there but whose front matter cannot be used: none, an
@@ -56,65 +41,6 @@ export async function listTaskDirs(ctx: Ctx, dir: string): Promise<string[]> {
       .sort((a, b) => a.localeCompare(b))
   } catch {
     return []
-  }
-}
-
-function buildTaskFromFrontmatter(params: {
-  frontmatter: Frontmatter
-  stage: Stage
-  earlier: boolean
-  slug: string
-  repo: Pick<RepoRef, "root" | "id">
-  dir: string
-  runtimeDir: string
-}): Task {
-  const { frontmatter, stage, earlier, slug, repo, dir, runtimeDir } = params
-  const approvals =
-    frontmatter.approvals === "terminal" || frontmatter.approvals === "app"
-      ? frontmatter.approvals
-      : undefined
-  const gateMode =
-    frontmatter.gate_mode === "two-gates" ||
-    frontmatter.gate_mode === "verify-only" ||
-    frontmatter.gate_mode === "autonomous"
-      ? gateModeOf(frontmatter.gate_mode)
-      : undefined
-  const isFactory = !earlier && isFactoryFrontmatter(frontmatter)
-  const factoryMeta =
-    isFactory &&
-    typeof frontmatter.factory_id === "string" &&
-    typeof frontmatter.factory_run_id === "string"
-      ? {
-          id: frontmatter.factory_id,
-          runId: frontmatter.factory_run_id,
-          ...(typeof frontmatter.factory_digest === "string"
-            ? { definitionDigest: frontmatter.factory_digest }
-            : {}),
-        }
-      : undefined
-  return {
-    slug,
-    answers: frontmatter.answers === "terminal" ? "terminal" : "app",
-    ...(approvals ? { approvals } : {}),
-    ...(gateMode !== undefined ? { gateMode } : {}),
-    title: typeof frontmatter.title === "string" ? frontmatter.title : slug,
-    type: docTypeOf(frontmatter.type),
-    ui: frontmatter.ui === true,
-    ...(frontmatter.profile === "small" ? { profile: "small" as const } : {}),
-    overrides: storedOverrides(frontmatter.overrides),
-    stage,
-    iterations: typeof frontmatter.iterations === "number" ? frontmatter.iterations : 0,
-    ...(typeof frontmatter.branch === "string" && frontmatter.branch !== ""
-      ? { branch: frontmatter.branch }
-      : {}),
-    ...(frontmatter.origin === "existing-plan" ? { origin: "existing-plan" as const } : {}),
-    ...(earlier ? { earlier: true as const } : { layout: isFactory ? FACTORY_LAYOUT : LAYOUT }),
-    ...(factoryMeta ? { factory: factoryMeta } : {}),
-    created: typeof frontmatter.created === "number" ? frontmatter.created : 0,
-    repoRoot: repo.root,
-    repoId: repo.id,
-    dir,
-    runtimeDir,
   }
 }
 

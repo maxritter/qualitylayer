@@ -67,6 +67,11 @@ export async function knownProjectFolders(ctx: Ctx): Promise<KnownProjectFolders
   return { folders, truncated }
 }
 
+export const NO_REPOSITORY =
+  "This folder has no Git repository. Choose a checkout or explicitly initialize an empty folder."
+
+const isMissing = (cause: unknown): boolean => (cause as NodeJS.ErrnoException).code === "ENOENT"
+
 export async function projectDirectory(value: unknown): Promise<string> {
   if (
     typeof value !== "string" ||
@@ -75,7 +80,9 @@ export async function projectDirectory(value: unknown): Promise<string> {
     !isAbsolute(value)
   )
     throw new Error("Enter an absolute folder path.")
-  const path = await realpath(value)
+  const path = await realpath(value).catch((cause: unknown) => {
+    throw isMissing(cause) ? new Error(`There is no folder at ${value}.`) : cause
+  })
   if (!(await stat(path)).isDirectory()) throw new Error("Choose a folder, rather than a file.")
   return path
 }
@@ -111,11 +118,7 @@ export async function chooseProjectFolder(ctx: Ctx, value: unknown, initialize: 
   const selected = inFolder(ctx, path)
   let repo = await resolveRepo(selected)
   if (!repo.ok) {
-    if (!initialize) {
-      throw new Error(
-        "This folder has no Git repository. Choose a checkout or explicitly initialize an empty folder.",
-      )
-    }
+    if (!initialize) throw new Error(NO_REPOSITORY)
     if ((await readdir(path)).length !== 0)
       throw new Error("Git can be initialized here only when the selected folder is empty.")
     const result = await ctx.git.run(path, ["init"])

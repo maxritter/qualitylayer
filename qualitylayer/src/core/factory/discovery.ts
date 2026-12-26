@@ -202,7 +202,10 @@ export async function loadFactoryForCheckout(
   const relDir = `${FACTORIES_REPO_DIR}/${ref.factoryId}`
   const tree = await readRepoFolder(ctx, checkoutRoot, relDir)
   if (!tree.files["factory.yaml"] && tree.symlinks.length === 0) {
-    throw new Error(`Factory "${ref.factoryId}" not found at ${relDir}/factory.yaml`)
+    const shipped = galleryNames().some((name) => name === ref.factoryId)
+    throw new Error(
+      `Factory "${ref.factoryId}" not found at ${relDir}/factory.yaml${shipped ? `. The built-in one is ql/${ref.factoryId}` : ""}`,
+    )
   }
   const validated = await validateFactoryFiles({
     id: ref.factoryId,

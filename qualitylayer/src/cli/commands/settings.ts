@@ -132,7 +132,8 @@ export async function settingsCmd(ctx: Ctx, args: string[]): Promise<Result<unkn
     parts.length > 0 &&
     parts.every(safeKeyPart) &&
     (OPTIONAL_TOP_ROOTS.has(parts[0] ?? "") || REVIEWER_EFFORT.test(key ?? ""))
-  if (held === MISSING && !optionalRoot) return bad(`${key} is not a setting`)
+  if (held === MISSING && !optionalRoot)
+    return bad(`${key} is not a setting. \`qualitylayer settings get\` shows them all.`)
   if (sub === "get") return ok({ key, value: held })
   return applySetting(ctx, key ?? "", parts, held === MISSING ? undefined : held, text)
 }

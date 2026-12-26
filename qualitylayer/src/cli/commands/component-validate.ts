@@ -40,11 +40,7 @@ function toComponentValidateResult(
 ): Result<unknown> {
   const consentHint = consentHintFor(descriptor.trust, descriptor.capabilities)
   if (!descriptor.valid) {
-    return validationFailed(
-      `Component "${label}" failed validation`,
-      descriptor.diagnostics,
-      "Fix the reported schema or sidecar issue.",
-    )
+    return validationFailed(`Component "${label}" failed validation`, descriptor.diagnostics)
   }
   return {
     ok: true,
@@ -134,7 +130,6 @@ export async function handleValidate(ctx: Ctx, args: string[]): Promise<Result<u
     return validationFailed(
       `${invalid.length} local component(s) failed validation`,
       invalid.flatMap((c) => c.diagnostics),
-      "Fix the reported component issue.",
     )
   }
   return {

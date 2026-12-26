@@ -52,6 +52,8 @@ async function readFileSource(ctx: Ctx, source: string): Promise<Result<string>>
     if (!ctx.fs.readRegularFile) throw new Error("this file system cannot check it")
     return ok(new TextDecoder().decode(await ctx.fs.readRegularFile(path, SHARE_PAGE_MAX_BYTES)))
   } catch (cause) {
+    if ((cause as NodeJS.ErrnoException).code === "ENOENT")
+      return bad(`There is no file at ${path}.`)
     const why = cause instanceof Error ? cause.message : String(cause)
     return why.includes("oversized")
       ? shareRefused("too_large", "This page is larger than QualityLayer opens.")

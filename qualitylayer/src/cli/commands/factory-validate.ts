@@ -55,7 +55,6 @@ function toFactoryValidateResult(input: {
     return validationFailed(
       `Factory "${input.label}" failed validation with ${input.diagnostics.length} issue(s)`,
       input.diagnostics,
-      "Fix the reported schema or cross-file issue.",
     )
   }
   return {
@@ -168,7 +167,6 @@ export async function handleValidate(ctx: Ctx, args: string[]): Promise<Result<u
         ? "One or more shared pages failed validation"
         : "One or more factories failed validation",
       [...results.flatMap((r) => r.diagnostics), ...pages],
-      "Fix the reported issue.",
     )
   return {
     ok: true,

@@ -1,6 +1,7 @@
 import type { MemoryPreview } from "../../memory-contracts.ts"
 import type { MemoryService } from "./index.ts"
 import { pinRetry } from "./local-facts.ts"
+import { MEMORY_NOT_FOUND } from "./not-found.ts"
 import type { MemoryProjects } from "./projects.ts"
 import type { MemoryRuntime } from "./runtime.ts"
 import { preview, segment } from "./validation.ts"
@@ -17,7 +18,7 @@ export class MemoryNavigation {
     if (typeof pinned !== "boolean") throw new Error("Invalid memory pin")
     return this.runtime.mutate(async (db) => {
       const record = db.read(id)
-      if (!record) throw new Error("Memory was not found")
+      if (!record) throw new Error(MEMORY_NOT_FOUND)
       this.projects.get(db, record.project)
       const was = db.isPinned(id)
       if (pinned && record.state !== "active")
@@ -61,7 +62,7 @@ export class MemoryNavigation {
       throw new Error("Choose 1 to 3 neighbours.")
     const db = await this.runtime.catalog(),
       record = db.read(id)
-    if (!record) throw new Error("Memory was not found")
+    if (!record) throw new Error(MEMORY_NOT_FOUND)
     if (!this.runtime.engine || record.state !== "active") return []
     try {
       const pins = new Set(db.pinnedIds(record.project)),

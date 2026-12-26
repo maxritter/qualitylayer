@@ -134,6 +134,13 @@ describe("help after a command", () => {
   test("an unknown command with --help shows the whole usage and fails", async () => {
     expect(await run(["nonsense", "--help"], admitted(memCtx().ctx))).toBe(1)
     expect(printed.join("\n")).toContain("the planning-first harness")
+    const said = spyOn(process.stdout, "write").mockImplementation(() => true)
+    try {
+      expect(await run(["tsk"], admitted(memCtx().ctx))).toBe(1)
+      expect(said.mock.calls.join("\n")).toContain("See them all: qualitylayer help")
+    } finally {
+      said.mockRestore()
+    }
   })
 })
 

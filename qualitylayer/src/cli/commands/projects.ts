@@ -5,9 +5,11 @@ import { resolve } from "node:path"
 import { ownValue } from "../../core/own-value.ts"
 import type { LookPatch } from "../../core/project-look.ts"
 import { readLooks, setLook } from "../../core/project-look-store.ts"
+import { shellQuote } from "../../core/shell.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { listProjects } from "../../server/api.ts"
 import { chooseProjectFolder } from "../../server/projects.ts"
+import { NO_REPOSITORY } from "../../server/projects-folders.ts"
 import { strictArgs } from "./shared.ts"
 
 const LIST = "qualitylayer projects list"
@@ -46,6 +48,9 @@ async function listCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
   }
 }
 
+const noRepository = (folder: string) =>
+  `${folder} has no Git repository. Name a checkout, or make an empty folder one: qualitylayer projects add ${shellQuote(folder)} --init`
+
 async function addCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
   const parsed = strictArgs(args, ADD, { switches: ["init"] })
   if (!parsed.ok) return parsed
@@ -56,7 +61,8 @@ async function addCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
     const { project, path: root } = await chooseProjectFolder(ctx, path, parsed.data.on("init"))
     return ok({ id: project.id, name: project.name, path: root, message: "Added." })
   } catch (cause) {
-    return bad(cause instanceof Error ? cause.message : "The folder could not be added.")
+    const why = cause instanceof Error ? cause.message : "The folder could not be added."
+    return bad(why === NO_REPOSITORY ? noRepository(folder) : why)
   }
 }
 

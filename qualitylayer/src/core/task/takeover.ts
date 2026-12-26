@@ -71,7 +71,10 @@ async function findNamedTakeoverTask(
   if (!found) {
     const lost = await lostIdentity(ctx, repo)
     if (lost !== null) return err({ code: "task_unreadable", message: lost.message })
-    return err({ code: "no_task", message: `No task named ${named} in this repository.` })
+    return err({
+      code: "no_task",
+      message: `No task named ${named} in this repository. \`qualitylayer tasks\` lists them.`,
+    })
   }
   return validateTakeoverTarget(ctx, found)
 }

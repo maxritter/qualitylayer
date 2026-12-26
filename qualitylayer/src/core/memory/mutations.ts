@@ -4,6 +4,7 @@ import { PERSONAL_NO_CONFIRM, PERSONAL_PROJECT } from "../../memory-contracts.ts
 import type { MemoryCatalogAdapter, MemoryService } from "./index.ts"
 import { saveLifecycle } from "./lifecycle.ts"
 import { checkedKey, localFacts } from "./local-facts.ts"
+import { MEMORY_NOT_FOUND } from "./not-found.ts"
 import type { MemoryProjects } from "./projects.ts"
 import type { MemoryRuntime } from "./runtime.ts"
 import { segment } from "./validation.ts"
@@ -50,7 +51,7 @@ export class MemoryMutations {
       throw new Error(`A retirement reason is text of at most ${REASON_MAX} characters.`)
     return this.runtime.mutate(async (db) => {
       const old = db.read(id)
-      if (!old) throw new Error("Memory was not found")
+      if (!old) throw new Error(MEMORY_NOT_FOUND)
       const record = await this.setLifecycle(db, old, active, why)
       return {
         ...record,
@@ -66,7 +67,7 @@ export class MemoryMutations {
       throw new Error(`A reason is text of at most ${REASON_MAX} characters.`)
     return this.runtime.mutate(async (db) => {
       const record = db.read(id)
-      if (!record) throw new Error("Memory was not found")
+      if (!record) throw new Error(MEMORY_NOT_FOUND)
       if (record.project === PERSONAL_PROJECT) throw new Error(PERSONAL_NO_CONFIRM)
       if (record.state !== "active")
         throw new Error("A retired lesson cannot be confirmed. Restore it first.")

@@ -406,7 +406,8 @@ async function runRegisteredCommand(
 ): Promise<number> {
   const handler = ownValue(commands, command)
   if (handler === undefined) {
-    return emit(err({ code: "bad_args", message: `unknown command "${command}"` }), json)
+    const message = `unknown command "${command}". See them all: qualitylayer help`
+    return emit(err({ code: "bad_args", message }), json)
   }
   const denied = await checkCommandAccess(ctx, command, rest)
   if (denied !== null) return emit(denied, json)

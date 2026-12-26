@@ -4,6 +4,7 @@ import { MemoryChangedLessons } from "./changed-lessons.ts"
 import type { MemoryService, MemoryServiceOptions } from "./index.ts"
 import { localFacts } from "./local-facts.ts"
 import type { MemoryMutations } from "./mutations.ts"
+import { MEMORY_NOT_FOUND } from "./not-found.ts"
 import type { MemoryProjects } from "./projects.ts"
 import type { MemoryRuntime } from "./runtime.ts"
 import { MemorySourceObservation, sourceLessons, uncheckedSources } from "./source-observation.ts"
@@ -85,7 +86,7 @@ export class MemorySourceCatalog {
     if (!segment(id)) throw new Error("Invalid memory identity")
     const db = await this.runtime.catalog(),
       record = db.read(id)
-    if (!record) throw new Error("Memory was not found")
+    if (!record) throw new Error(MEMORY_NOT_FOUND)
     const [view] = await this.withSources([
       { ...record, ...localFacts(db, id), pinned: db.isPinned(id), shared: db.isShared(id) },
     ])

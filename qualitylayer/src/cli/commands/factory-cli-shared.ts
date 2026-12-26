@@ -73,11 +73,11 @@ export async function writeDraftFilesTo(
   return written
 }
 
-/** Diagnostics as a refusal's errors; `fallbackHint` stands where a diagnostic brings no hint. */
+/** Diagnostics as a refusal's errors; `fallbackHint` stands where a diagnostic brings no hint of its own. */
 export function validationFailed(
   message: string,
   diagnostics: readonly FactoryDiagnostic[],
-  fallbackHint: string,
+  fallbackHint = "",
 ) {
   return err({
     code: "validation_failed",

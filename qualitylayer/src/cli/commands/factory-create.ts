@@ -13,6 +13,7 @@ import {
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import {
   FACTORIES_REPO_DIR,
+  type FactoryGitVisibility,
   type FactoryRef,
   STANDARD_FACTORY_ID,
 } from "../../factory-contracts.ts"
@@ -66,6 +67,14 @@ function parseInitArgs(args: string[]): Result<NewFactory> {
   return ok({ name, mode: mode.data, template })
 }
 
+/** What Git makes of the new files, and what is left to do for the team to get them. */
+function gitNote(overall: FactoryGitVisibility["overall"], name: string, dir: string): string {
+  if (overall === "uncommitted") return `Git sees it. Commit ${dir}/ to share it.`
+  if (overall === "ignored")
+    return `Git ignores it. To share it, run \`qualitylayer factory check-ignore ${name} --apply\` and commit it.`
+  return `git: ${overall}`
+}
+
 export async function handleInit(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
   const scope = await resolveScope(ctx)
   const parsed = parseInitArgs(args)
@@ -86,10 +95,6 @@ export async function handleInit(ctx: Ctx, args: string[]): Promise<Result<unkno
   const written = await writeDraftFilesTo(ctx, scope.root, dir, draft.files)
   const loaded = await loadFactoryForCheckout(ctx, scope.root, ref)
   const visibility = await computeGitVisibility(ctx, scope.root, written)
-  const gitNote =
-    visibility.overall === "uncommitted" && !visibility.runtimeFilesStillIgnored
-      ? "no .gitignore rule currently ignores .qualitylayer/ (files are visible to Git; add a rule if you want runtime state ignored)"
-      : visibility.overall
   return {
     ok: true,
     data: {
@@ -101,8 +106,9 @@ export async function handleInit(ctx: Ctx, args: string[]): Promise<Result<unkno
       gitVisibility: visibility,
     },
     terminalText: [
-      `created: ${name} (${mode}, valid: ${String(loaded.spec.valid)}, git: ${gitNote})`,
+      `created: ${name} (${mode}, valid: ${String(loaded.spec.valid)})`,
       ...written.map((f) => `  ${f}`),
+      gitNote(visibility.overall, name, dir),
     ].join("\n"),
   }
 }
@@ -156,6 +162,6 @@ export async function handleCopy(
       files: written,
       gitVisibility: visibility,
     },
-    terminalText: `${mode === "copy" ? `copied ${sourceId} as` : "ejected"} runnable factory "${targetName}" to ${destination}/ (${written.length} files, git: ${visibility.overall})`,
+    terminalText: `${mode === "copy" ? `copied ${sourceId} as` : "ejected"} runnable factory "${targetName}" to ${destination}/ (${written.length} files)\n${gitNote(visibility.overall, targetName, destination)}`,
   }
 }

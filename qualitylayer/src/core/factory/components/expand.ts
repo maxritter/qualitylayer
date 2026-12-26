@@ -1,17 +1,19 @@
 // Resolves and validates every component reference inside a factory, verifying kind match,
 // `onSlice` eligibility, `with:` parameter types, and producing the pinned component closure.
 import type { Ctx } from "../../../ctx.ts"
-import type {
-  CatalogKind,
-  ComponentOrigin,
-  ComponentRef,
-  ComponentScope,
-  FactoryDiagnostic,
-  FactoryParameterDef,
+import {
+  type CatalogKind,
+  COMPONENTS_REPO_DIR,
+  type ComponentOrigin,
+  type ComponentRef,
+  type ComponentScope,
+  type FactoryDiagnostic,
+  type FactoryParameterDef,
 } from "../../../factory-contracts.ts"
 import { ownValue } from "../../own-value.ts"
+import { near } from "../near-name.ts"
 import type { ParsedComponent } from "./manifest.ts"
-import { resolveComponent } from "./resolve.ts"
+import { builtinComponentMap, repoFolderNames, resolveComponent } from "./resolve.ts"
 
 export type ComponentReferenceSite = {
   ref: ComponentRef
@@ -142,6 +144,22 @@ function siteProblems(site: ComponentReferenceSite, comp: ParsedComponent): Fact
   return [...problems, ...withParamProblems(site, comp.descriptor.params)]
 }
 
+/** The name that was probably meant, and the command that lists every one of that kind. */
+async function missingHint(
+  ctx: Ctx,
+  checkoutRoot: string,
+  { ref, expectedKinds }: ComponentReferenceSite,
+): Promise<string> {
+  const shipped = [...builtinComponentMap().values()]
+    .filter(({ descriptor }) => expectedKinds.includes(descriptor.kind))
+    .map(({ descriptor }) => descriptor.ref)
+  const own = await repoFolderNames(ctx, checkoutRoot, COMPONENTS_REPO_DIR)
+  const meant = near<string>(ref, [...shipped, ...own.map((name) => `local/${name}`)], 2)
+  const [kind] = expectedKinds
+  const list = `qualitylayer component list${kind && expectedKinds.length === 1 ? ` --kind ${kind}` : ""}`
+  return `${meant ? `Did you mean ${meant}? ` : ""}\`${list}\` shows every name.`
+}
+
 /**
  * Resolves all referenced components for a factory, records cross-file diagnostics for missing,
  * invalid, wrong-kind, or ineligible components, and returns the exact pinned closure map.
@@ -163,13 +181,14 @@ export async function resolveFactoryComponentClosure(
     const comp =
       resolved.get(site.ref) ?? (await resolveComponent(ctx, checkoutRoot, scope, site.ref))
     if (!comp) {
-      diagnostics.push(
-        siteProblem(
+      diagnostics.push({
+        ...siteProblem(
           site,
           "ql.component.not-found",
           `Referenced component "${site.ref}" was not found`,
         ),
-      )
+        hint: await missingHint(ctx, checkoutRoot, site),
+      })
       continue
     }
     resolved.set(site.ref, comp)

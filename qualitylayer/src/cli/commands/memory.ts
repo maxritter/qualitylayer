@@ -1,4 +1,5 @@
 import { basename } from "node:path"
+import { MEMORY_NOT_FOUND } from "../../core/memory/not-found.ts"
 import { ownValue } from "../../core/own-value.ts"
 import { resolveRepo } from "../../core/paths.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
@@ -146,9 +147,11 @@ export async function memoryCmd(
     await service.registerPersonal()
     return await runProjectAction(ctx, service, repo.data.id, parsed)
   } catch (cause) {
+    const why = cause instanceof Error ? cause.message : "Memory command could not finish."
     return err({
       code: "bad_args",
-      message: cause instanceof Error ? cause.message : "Memory command could not finish.",
+      message:
+        why === MEMORY_NOT_FOUND ? `${why}. \`qualitylayer memory list\` shows each id.` : why,
     })
   } finally {
     await service?.close()

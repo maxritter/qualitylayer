@@ -33,7 +33,10 @@ export async function resolveLifecycleTask(ctx: Ctx, name: string): Promise<Resu
   )
   return task
     ? ok(task)
-    : err({ code: "no_task", message: `No task named ${name} in this repository.` })
+    : err({
+        code: "no_task",
+        message: `No task named ${name} in this repository. \`qualitylayer tasks\` lists them.`,
+      })
 }
 
 export async function lifecycleCmd(

@@ -18,7 +18,10 @@ function actionFirst(data: Record<string, unknown>): Record<string, unknown> {
 
 function renderErrors(errors: ValidationError[]): string {
   return errors
-    .map((e) => `  line ${e.line} [${e.rule}] ${e.message}\n    fix: ${e.fix_hint}`)
+    .map(
+      (e) =>
+        `  line ${e.line} [${e.rule}] ${e.message}${e.fix_hint === "" ? "" : `\n    fix: ${e.fix_hint}`}`,
+    )
     .join("\n")
 }
 

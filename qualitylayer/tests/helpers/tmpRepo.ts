@@ -331,9 +331,12 @@ export async function tmpRepo(options: TmpRepoOptions = {}): Promise<TmpRepo> {
     // A test run started from inside an agent session must never start that session's real agent
     // for a review: the stand-ins on PATH are the only agents a test knows.
     QUALITYLAYER_SESSION_BINARY: "off",
-    // Polar, the licence service and the tool downloads are a closed local port: no test reaches the network.
+    // Polar, the licence service, the releases and the tool downloads are a closed local port: no test
+    // reaches the network.
     POLAR_API_BASE: "http://127.0.0.1:9",
     QUALITYLAYER_API_BASE: "http://127.0.0.1:9",
+    QUALITYLAYER_RELEASE_BASE: "http://127.0.0.1:9",
+    QUALITYLAYER_RELEASE_API: "http://127.0.0.1:9",
     QUALITYLAYER_QLTY_RELEASE_BASE: "http://127.0.0.1:9",
     QUALITYLAYER_SCANNER_RELEASE_BASE: "http://127.0.0.1:9",
   }

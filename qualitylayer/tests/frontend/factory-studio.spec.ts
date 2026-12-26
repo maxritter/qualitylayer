@@ -536,9 +536,9 @@ test.describe("Factory Studio", () => {
     await expect(own.locator("article")).toHaveCount(3)
     await pick(/acme\/payments/)
     await expect(own.locator("article")).toHaveCount(1)
-    await pick(/acme\/web/)
+    await pick(/^website/)
     await expect(page.getByTestId("no-own-factory")).toContainText(
-      "New tasks in acme/web use Standard",
+      "New tasks in website use Standard",
     )
     await pick(/All repositories/)
     const card = page.getByTestId("own-card-platform-acme-delivery")

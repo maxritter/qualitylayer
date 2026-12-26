@@ -59,7 +59,7 @@ test("the Plan asks a batch of 4: the strip, one question in focus, answers tick
 }, testInfo) => {
   await openMoment(page, "plan-q")
   await expect(card(page)).toBeVisible()
-  await expect(strip(page)).toContainText("Scope and what done means")
+  await expect(strip(page)).toContainText("Scope and the agreed result")
   await expect(items(page)).toHaveCount(4)
   await expect(page.getByTestId("batch-strip-place")).toHaveText(/question 1 of 4/)
   await expect(items(page).nth(0)).toHaveAttribute("aria-current", "true")

@@ -212,8 +212,10 @@ test("compiled Pilot import keeps source bytes and actual private results throug
             await dialog.getByRole("button", { name: "Select repo", exact: true }).click()
           } else await chooseYours(page)
           const action = await readyImport(page)
-          await action.focus()
-          expect(await action.evaluate((node) => node === document.activeElement)).toBe(true)
+          await browserExpect(async () => {
+            await action.focus()
+            await browserExpect(action).toBeFocused({ timeout: 500 })
+          }).toPass()
           const mappingGeometry = await geometry(page)
           await page.screenshot({ path: join(output, `${theme}-${width}-mapping.png`) })
           await action.press("Enter")

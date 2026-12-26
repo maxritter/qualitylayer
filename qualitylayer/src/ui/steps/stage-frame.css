@@ -200,6 +200,16 @@
     border-bottom: 1px solid var(--ql-line);
     content: "";
   }
+  /* A stage without a line under its title: the title row holds the rule's place itself. */
+  .stage-frame .stage-head:has(.edit-tools):not(:has(+ .stage-line:not(:empty))) {
+    margin-bottom: 7px;
+  }
+  .stage-frame .stage-head:has(.edit-tools):not(:has(+ .stage-line:not(:empty)))::after {
+    position: absolute;
+    inset: auto 0 -7px;
+    border-bottom: 1px solid var(--ql-line);
+    content: "";
+  }
   .stage-line > .bd-meta {
     margin: 0;
     padding: 3px 0;

@@ -74,7 +74,11 @@ export function useArtifactEditor({
   tellRef: RefObject<((data: Record<string, unknown>) => void) | null>
 }) {
   const { where = NOWHERE, file = null } = manager ?? {}
-  const page = useHeldPage(`${where.scope}:${where.id}:${file ?? ""}`, html, failed)
+  const of = `${where.scope}:${where.id}:${file ?? ""}`
+  const page = useHeldPage(of, html, failed)
+  // Edit may be chosen while its page is still read: that page is on its way, not gone.
+  const chosenFor = useRef<string | null>(null)
+  const coming = !failed && chosenFor.current === of
   const tell = useCallback((data: Record<string, unknown>) => tellRef.current?.(data), [tellRef])
   const latest = useRef(manager)
   latest.current = manager
@@ -91,10 +95,14 @@ export function useArtifactEditor({
     where,
     file,
     html: page.html,
-    can: can && page.html !== null,
+    can: can && (page.html !== null || coming),
     tell,
     onPage,
   })
-  const offered: PageEditor | null = can || editor.on ? editor : null
+  const start = () => {
+    chosenFor.current = of
+    editor.start()
+  }
+  const offered: PageEditor | null = can || editor.on ? { ...editor, start } : null
   return { editor: offered, page }
 }

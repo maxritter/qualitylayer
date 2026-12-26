@@ -19,7 +19,7 @@ import { textFence } from "../../core/terminal/render.ts"
 import { sketch } from "../../core/terminal/sketch.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { appCmd, artifactAppRoute } from "./app.ts"
-import { blankNotice } from "./artifact-blank.ts"
+import { blankNotice, LOOKS_WITHIN_S } from "./artifact-blank.ts"
 import { formatShowMessage, isTerminalShow, type TerminalShowView } from "./artifact-render.ts"
 import {
   type ArtifactFlags,
@@ -50,8 +50,11 @@ async function renderTerminalShow(
         ...(flags.project === true ? { project: true } : {}),
         ...(flags.page === undefined ? {} : { page: flags.page }),
       },
-      (page) => {
-        rendered = page
+      {
+        onRendered: (page) => {
+          rendered = page
+        },
+        budget: { timeoutMs: LOOKS_WITHIN_S * 1000 },
       },
     )
     if (shot.ok) picture = String((shot.data as { picture: string }).picture)

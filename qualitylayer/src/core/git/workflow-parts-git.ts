@@ -2,7 +2,8 @@ import type { Ctx } from "../../ctx.ts"
 import type { Task } from "../task/store.ts"
 import { GIT_AT_ONCE, mapBounded } from "./bounded.ts"
 import { taskDiffArgs } from "./task-diff.ts"
-import { type VerifyRange, verifyDiffArgs, verifyPaths, verifyRange } from "./verify-range.ts"
+import { verifyPaths } from "./verify-paths.ts"
+import { type VerifyRange, verifyDiffArgs, verifyRange } from "./verify-range.ts"
 import { buildOwnedPart, type OwnedPart, type PartSource } from "./workflow-parts.ts"
 
 export type RawFile = {

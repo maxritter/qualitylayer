@@ -10,6 +10,7 @@ import type { Page } from "@playwright/test"
 import { readComments } from "../../src/core/gate/comments.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { listRuns } from "../../src/core/run/registry-state.ts"
+import { keyOf } from "../../src/core/task/binding.ts"
 import { loadTask } from "../../src/core/task/store.ts"
 import { realCtx } from "../../src/ctx.ts"
 import { findChrome, pairedUrl } from "../helpers/chrome.ts"
@@ -62,6 +63,11 @@ async function world() {
   const task = await loadTask(ctx, ref.data, trace.taskSlug)
   if (task === null)
     throw new Error(`The task is missing: ${JSON.stringify(trace.final.json).slice(0, 900)}`)
+  // The agent that asks owns the step; a scripted one is no process QualityLayer could find.
+  await ctx.fs.atomicWrite(
+    join(task.runtimeDir, "live", "owner.json"),
+    JSON.stringify({ key: keyOf(session), at: Date.now() }),
+  )
   const server = await startCockpit(repo)
   const url = `${server.base}/?token=${server.token}&in=app#/task/${encodeURIComponent(`${ref.data.id}~${task.slug}`)}/01-plan.md`
   return {
@@ -187,9 +193,13 @@ inApp("words typed on the Plan's page are there for a person who left at once an
     await page.getByTestId("stop-edit").click()
     const low = frame.locator("#p6")
     await webExpect(low).toHaveAttribute("data-ql-text", "")
-    await low.click()
+    // The page may still scroll there; a click then lands beside the words.
+    await webExpect(async () => {
+      await low.click()
+      await webExpect(frame.locator("#p6[data-ql-chosen]")).toHaveCount(1, { timeout: 500 })
+    }).toPass()
     await page.keyboard.type("NAV2 ")
-    await page.getByRole("button", { name: /^Home/ }).first().click()
+    await page.getByRole("button", { name: /^Home/ }).first().click({ delay: 60 })
     await webExpect.poll(() => Bun.file(file).text()).toContain("NAV2")
     await page.goBack()
     await webExpect(frame.locator("#p6")).toContainText("NAV2", { timeout: 20_000 })

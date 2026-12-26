@@ -288,7 +288,7 @@ test.concurrent("keyboard answers retry once, show their artifact once, and poll
     ).toBe("Keep the command\nand its version")
     await page.press("Enter")
     await page.waitFor(
-      "document.querySelector('.ir-draft-error')?.textContent.includes('The App lost the connection.')",
+      "document.querySelector('.ir-draft-error')?.textContent.includes('The App cannot reach QualityLayer')",
     )
     if (process.env.QUALITYLAYER_SHELL_SHOTS)
       await Bun.write(
@@ -304,7 +304,7 @@ test.concurrent("keyboard answers retry once, show their artifact once, and poll
       "window.__retryClicks=[];for(const kind of ['pointerdown','pointerup','click','focusin','scroll'])document.addEventListener(kind,event=>{const b=document.querySelector('.qbc .question-composer button[type=submit]'),r=b?.getBoundingClientRect();window.__retryClicks.push({kind,target:event.target.tagName,text:event.target.textContent?.slice(0,80),x:event.clientX,y:event.clientY,hit:event.clientX===undefined?null:document.elementFromPoint(event.clientX,event.clientY)?.tagName,button:r?{x:r.x,y:r.y,width:r.width,height:r.height}:null,active:document.activeElement?.tagName,scroll:document.querySelector('[data-testid=task-scroll]')?.scrollTop});},true);true",
     )
     await page.waitFor(
-      "document.querySelector('.ir-draft-error')?.textContent.includes('The App lost the connection.') && document.querySelector('.qbc .question-composer button[type=submit]')?.getAttribute('aria-label')==='Try again' && !document.querySelector('.qbc .question-composer button[type=submit]').disabled",
+      "document.querySelector('.ir-draft-error')?.textContent.includes('The App cannot reach QualityLayer') && document.querySelector('.qbc .question-composer button[type=submit]')?.getAttribute('aria-label')==='Try again' && !document.querySelector('.qbc .question-composer button[type=submit]').disabled",
     )
     await page.evaluate(
       "(() => {const button=document.querySelector('.qbc .question-composer button[type=submit]');button.scrollIntoView({block:'center',behavior:'instant'});window.__retryButtonGeometry=null;window.__retryButtonStable=0;return true})()",

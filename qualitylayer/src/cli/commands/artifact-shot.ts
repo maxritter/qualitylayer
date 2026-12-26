@@ -6,7 +6,7 @@ import type { ArtifactFile, ArtifactHome } from "../../core/artifact/store.ts"
 import { screenAddress } from "../../core/design/screens.ts"
 import { capFolder, SCREEN_ROWS_KEPT } from "../../core/home-caps.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
-import { findChrome, NO_CHROME, writePicture } from "../../server/render.ts"
+import { findChrome, NO_CHROME, type RenderBudget, writePicture } from "../../server/render.ts"
 import { isDesign } from "./artifact-design.ts"
 import { drawViews, matrixViews, shotOutputPath, type View } from "./artifact-render.ts"
 import {
@@ -94,12 +94,15 @@ async function saveShotPictures(
   return ok(pictures)
 }
 
+/** Who hears of the page as it was drawn, and what drawing it may cost. */
+type Drawing = { onRendered?: (html: string) => void; budget?: RenderBudget }
+
 export async function shotCmd(
   ctx: Ctx,
   at: Where,
   name: string,
   flags: ArtifactFlags,
-  onRendered?: (html: string) => void,
+  drawing: Drawing = {},
 ): Promise<Result<unknown>> {
   const params = validateShotParams(flags)
   if (!params.ok) return params
@@ -113,7 +116,7 @@ export async function shotCmd(
     chrome,
     flags,
     params: params.data,
-    onRendered,
+    ...drawing,
   })
 }
 
@@ -137,10 +140,9 @@ async function renderAndSaveShot(
     chrome: string
     flags: ArtifactFlags
     params: { matrix: boolean; theme: "light" | "dark"; askedWidth: number }
-    onRendered?: (html: string) => void
-  },
+  } & Drawing,
 ): Promise<Result<unknown>> {
-  const { chrome, flags, params, onRendered } = input
+  const { chrome, flags, params, onRendered, budget } = input
   if (isDesign(entry) && params.theme === "dark")
     return err({
       code: "bad_args",
@@ -166,6 +168,7 @@ async function renderAndSaveShot(
     {
       ...(query !== undefined ? { query } : {}),
       ...(part !== undefined ? { section: part } : {}),
+      ...(budget !== undefined ? { budget } : {}),
     },
     onRendered,
   )
@@ -200,14 +203,10 @@ export async function readArtifactPage(ctx: Ctx, name: string, page?: string) {
   const source = await registeredSource(ctx, selected.data)
   if (!source.ok || !/<script\b/i.test(source.data.html)) return source
   let html = source.data.html
-  const drawn = await shotCmd(
-    ctx,
-    at.data,
-    name,
-    page === undefined ? {} : { page },
-    (rendered) => {
+  const drawn = await shotCmd(ctx, at.data, name, page === undefined ? {} : { page }, {
+    onRendered: (rendered) => {
       html = rendered
     },
-  )
+  })
   return drawn.ok ? ok({ ...source.data, html }) : drawn
 }

@@ -3,6 +3,7 @@ import { shellQuote } from "../shell.ts"
 import { readmeFrontmatter, type Task } from "../task/store.ts"
 import { buildBase, effectiveBase } from "./base.ts"
 import { commitId } from "./review-worktrees.ts"
+import { verifyPaths } from "./verify-paths.ts"
 
 export type VerifyRange = { base: string; head: string; commits: string[] }
 export type WorkingTreeDiffSummary = {
@@ -13,7 +14,6 @@ export type WorkingTreeDiffSummary = {
   untracked: string[]
   allFiles: string[]
 }
-export const verifyPaths = [".", ":(exclude)docs/plans/**"]
 
 export async function defaultVerifyBase(
   ctx: Ctx,

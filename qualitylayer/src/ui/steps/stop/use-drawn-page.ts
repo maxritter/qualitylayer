@@ -79,6 +79,8 @@ export function useDrawnPage({
   const [attempt, setAttempt] = useState(0)
   /** The versions the person made here; another list with each one they add. */
   const own = useRef<string[]>([])
+  /** Whose page was read since it was opened: until then what shows is only what was remembered. */
+  const read = useRef<string | null>(null)
   const latest = useRef({ host, isReading })
   latest.current = { host, isReading }
 
@@ -94,7 +96,9 @@ export function useDrawnPage({
         if (!live || (typedOn && own.current.includes(html))) return
         count.current += 1
         const version = { n: count.current, file, html }
-        setHeld((was) => arrive(heldBy(was, owner), version, latest.current.isReading()))
+        const reading = read.current === owner && latest.current.isReading()
+        read.current = owner
+        setHeld((was) => arrive(heldBy(was, owner), version, reading))
       },
       (cause: unknown) => {
         if (live) setError(wordsOf(cause))

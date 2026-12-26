@@ -4,60 +4,12 @@ import {
   generate,
   ident,
   parse as parseCss,
-  type Selector,
+  type SelectorList,
   walk,
 } from "css-tree"
+import { extractLeadingTheme, isRootType, themePrefixNodes } from "./root-selector.ts"
 
 const UNSCOPED_ATRULES = new Set(["keyframes", "-webkit-keyframes", "font-face", "page"])
-
-function isRootType(node: CssNode | undefined): boolean {
-  if (!node) return false
-  if (node.type === "TypeSelector") return node.name === "html" || node.name === "body"
-  return node.type === "PseudoClassSelector" && node.name === "root"
-}
-
-function themeAttrValue(node: CssNode | undefined): "dark" | "light" | null {
-  if (node?.type !== "AttributeSelector") return null
-  if (node.name.name.toLowerCase() !== "data-theme" || node.matcher !== "=" || !node.value)
-    return null
-  const raw =
-    node.value.type === "String"
-      ? node.value.value
-      : node.value.type === "Identifier"
-        ? node.value.name
-        : ""
-  const lower = raw.toLowerCase()
-  return lower === "dark" || lower === "light" ? lower : null
-}
-
-function negatedThemeValue(node: CssNode | undefined): "dark" | "light" | null {
-  if (node?.type !== "PseudoClassSelector" || node.name.toLowerCase() !== "not") return null
-  const children = node.children?.toArray() ?? []
-  if (children.length !== 1) return null
-  const inner = children[0]
-  const attr =
-    inner?.type === "SelectorList"
-      ? inner.children.first?.type === "Selector"
-        ? inner.children.first.children.first
-        : undefined
-      : inner
-  const val = themeAttrValue(attr ?? undefined)
-  if (val === "light") return "dark"
-  if (val === "dark") return "light"
-  return null
-}
-
-function extractLeadingTheme(
-  nodes: CssNode[],
-): { theme: "dark" | "light"; rest: CssNode[] } | null {
-  const firstTheme = themeAttrValue(nodes[0]) ?? negatedThemeValue(nodes[0])
-  if (firstTheme !== null) return { theme: firstTheme, rest: nodes.slice(1) }
-  if (isRootType(nodes[0])) {
-    const secondTheme = themeAttrValue(nodes[1]) ?? negatedThemeValue(nodes[1])
-    if (secondTheme !== null) return { theme: secondTheme, rest: nodes.slice(2) }
-  }
-  return null
-}
 
 /** `html body .x` and `html.wide body .x` name the root twice; the page's section stands in for both. */
 function withoutSecondRoot(rest: CssNode[]): CssNode[] {
@@ -71,15 +23,6 @@ function startsAtRoot(nodes: CssNode[], rootClasses: ReadonlySet<string>): boole
   return (end < 0 ? nodes : nodes.slice(0, end)).some(
     (node) => node.type === "ClassSelector" && rootClasses.has(ident.decode(node.name)),
   )
-}
-
-function themePrefixNodes(theme: "dark" | "light"): CssNode[] {
-  const expr =
-    theme === "dark"
-      ? "html:has(#ql-export-theme:checked)"
-      : "html:not(:has(#ql-export-theme:checked))"
-  const parsed = parseCss(expr, { context: "selector" }) as Selector
-  return parsed.children.toArray()
 }
 
 function scopeSelector(selector: CssNode, scopeClass: string): void {
@@ -106,6 +49,33 @@ function scopeSelector(selector: CssNode, scopeClass: string): void {
   selector.children.prependData({ type: "ClassSelector", name: scopeClass })
 }
 
+/** A selector that starts at a root class, for the page's section itself; null when it cannot be it. */
+function atScopedRoot(selector: CssNode, scopeClass: string): CssNode | null {
+  if (selector.type !== "Selector") return null
+  const [first, ...rest] = selector.children.toArray()
+  // `div.app` is never the page's root, `*.app` is.
+  if (!first || (first.type === "TypeSelector" && first.name !== "*")) return null
+  const nodes = first.type === "TypeSelector" ? rest : [first, ...rest]
+  selector.children.fromArray([{ type: "ClassSelector", name: scopeClass }, ...nodes])
+  return selector
+}
+
+function scopeSelectorList(
+  { children }: SelectorList,
+  scopeClass: string,
+  rootClasses: ReadonlySet<string>,
+): void {
+  const atRoot = children
+    .toArray()
+    .filter((s) => s.type === "Selector" && startsAtRoot(s.children.toArray(), rootClasses))
+    .map((s) => clone(s))
+  for (const selector of children) scopeSelector(selector, scopeClass)
+  for (const selector of atRoot) {
+    const scoped = atScopedRoot(selector, scopeClass)
+    if (scoped) children.appendData(scoped)
+  }
+}
+
 /** Scope every stylesheet rule to `scopeClass` so multi-page exports cannot leak styles across pages.
  * `rootClasses` are the classes of the page's `html` and `body`, which the scoped section carries. */
 export function scopeArtifactCss(
@@ -122,20 +92,7 @@ export function scopeArtifactCss(
           return
         // A nested rule follows its outer one, which is scoped.
         if (this.rule || node.prelude.type !== "SelectorList") return
-        const atRoot = node.prelude.children
-          .toArray()
-          .filter((s) => s.type === "Selector" && startsAtRoot(s.children.toArray(), rootClasses))
-          .map((s) => clone(s))
-        for (const selector of node.prelude.children) scopeSelector(selector, scopeClass)
-        for (const selector of atRoot) {
-          if (selector.type !== "Selector") continue
-          const [first, ...rest] = selector.children.toArray()
-          // `div.app` is never the page's root, `*.app` is.
-          if (!first || (first.type === "TypeSelector" && first.name !== "*")) continue
-          const nodes = first.type === "TypeSelector" ? rest : [first, ...rest]
-          selector.children.fromArray([{ type: "ClassSelector", name: scopeClass }, ...nodes])
-          node.prelude.children.appendData(selector)
-        }
+        scopeSelectorList(node.prelude, scopeClass, rootClasses)
       },
     })
     return generate(tree)

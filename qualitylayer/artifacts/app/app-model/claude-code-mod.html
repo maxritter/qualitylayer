@@ -8,7 +8,9 @@
        the broader page status is unchanged. -->
   <!-- Status polling: the first timeout after a successful read keeps the same session's band.
        A second consecutive timeout, or a timeout without a successful read for this session,
-       shows Status unavailable. The next successful read restores the current state. -->
+       shows Status unavailable. The next successful read restores the current state.
+       A read has 12 seconds, because the command waits up to 10 for git; when git stays silent the
+       band shows Status unavailable and the pane says: Git did not answer within 10 seconds. -->
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Claude Code band and pane</title>

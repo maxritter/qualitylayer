@@ -15,12 +15,18 @@ import { awaitingBuildStart } from "./manager.ts"
 const LIVE_MS = 24 * 60 * 60_000
 const UNSETTLED_MS = 5_000
 
-/** `raw` keeps the output as git wrote it: porcelain lines start with a meaningful space. */
-export function git(
-  cwd: string,
-  args: string[],
-  options: { raw?: boolean; timeout?: number } = {},
-) {
+/** How long a status read waits for git: a large repository or a cold disk takes seconds. */
+export const GIT_WAIT_MS = 10_000
+
+/** Git gave no answer in time, which says nothing about the folder or its task. */
+export class GitSilent extends Error {
+  constructor(waitMs: number) {
+    super(`Git did not answer within ${waitMs / 1000} seconds.`)
+  }
+}
+
+/** Git's answer in `cwd`, or null when it has none. Throws `GitSilent` after `waitMs`. */
+function git(cwd: string, args: string[], waitMs: number): string | null {
   const searchPath = (process.env.PATH ?? (process.platform === "win32" ? "" : "/usr/bin:/bin"))
     .split(delimiter)
     .map((entry) => (process.platform === "win32" ? entry.replace(/^"(.*)"$/, "$1") : entry))
@@ -30,18 +36,19 @@ export function git(
   if (!executable || !isAbsolute(executable)) return null
   const run = spawnSync(realGit(executable), ["-C", cwd, "--no-optional-locks", ...args], {
     encoding: "utf8",
-    timeout: options.timeout ?? 2000,
+    timeout: waitMs,
     env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" },
   })
-  if (run.status !== 0) return null
-  return options.raw === true ? run.stdout : run.stdout.trim()
+  if ((run.error as NodeJS.ErrnoException | undefined)?.code === "ETIMEDOUT")
+    throw new GitSilent(waitMs)
+  return run.status === 0 ? run.stdout.trim() : null
 }
 
 /** The checkout at `cwd`, from one git call; its branch is read from HEAD itself. */
 export type Checkout = { repo: RepoRef; branch: string | null }
 
-export function probeCheckout(cwd: string): Checkout | null {
-  const out = git(cwd, ["rev-parse", "--show-toplevel", "--git-common-dir", "--git-dir"])
+export function probeCheckout(cwd: string, waitMs = GIT_WAIT_MS): Checkout | null {
+  const out = git(cwd, ["rev-parse", "--show-toplevel", "--git-common-dir", "--git-dir"], waitMs)
   if (out === null) return null
   const [top, common, own] = out.split("\n")
   if (top === undefined || common === undefined || own === undefined) return null

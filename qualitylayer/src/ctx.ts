@@ -198,6 +198,8 @@ export type HarnessError =
   | { code: "earlier_layout"; message: string }
   | { code: "not_a_repo"; message: string }
   | { code: "wrong_checkout"; message: string }
+  /** Git gave no answer in time: nothing is known about the folder or its task. */
+  | { code: "git_silent"; message: string }
   | { code: "no_gate"; message: string }
   /** A resource another party already holds. */
   | { code: "held"; message: string }

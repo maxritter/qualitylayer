@@ -15,7 +15,7 @@ import {
   heldByPerson,
   recordTurnInterrupted,
 } from "../../core/run/stop-guard.ts"
-import { liveTaskFor, probeCheckout } from "../../core/status/report.ts"
+import { GitSilent, liveTaskFor, probeCheckout } from "../../core/status/report.ts"
 import { isArchived } from "../../core/task/archive.ts"
 import { keyOf } from "../../core/task/binding.ts"
 import { reviewFindings } from "../../core/task/items-findings.ts"
@@ -150,6 +150,21 @@ async function resolveLiveStop(
   return { blocked: false, continueReason: null, ended: { task, halt, held } }
 }
 
+/** An agent ends a hook after 5 to 10 seconds, so git gets less time here than in a status read. */
+const HOOK_GIT_WAIT_MS = 2000
+
+/** The session's task by the folder it is in; none when git does not answer in a hook's time. */
+async function checkoutTask(ctx: Ctx, session: string): Promise<Task | null> {
+  try {
+    const checkout = probeCheckout(ctx.env.cwd(), HOOK_GIT_WAIT_MS)
+    if (checkout === null) return null
+    return (await liveTaskFor(ctx, checkout, session, { boundOnly: true }))?.task ?? null
+  } catch (cause) {
+    if (cause instanceof GitSilent) return null
+    throw cause
+  }
+}
+
 export async function stopHook(
   ctx: Ctx,
   payload: Prompt,
@@ -164,13 +179,7 @@ export async function stopHook(
     if (bound) await recordTurnInterrupted(ctx, bound, session).catch(() => {})
     return { blocked: true, continueReason: null }
   }
-  const task =
-    bound ??
-    (() => {
-      const checkout = probeCheckout(ctx.env.cwd())
-      return checkout ? liveTaskFor(ctx, checkout, session, { boundOnly: true }) : null
-    })()
-  const resolved = task instanceof Promise ? ((await task)?.task ?? null) : task
+  const resolved = bound ?? (await checkoutTask(ctx, session))
   if (!resolved || (await isArchived(ctx, resolved)))
     return { blocked: false, continueReason: null }
   return resolveLiveStop(ctx, resolved, session, payload, event)

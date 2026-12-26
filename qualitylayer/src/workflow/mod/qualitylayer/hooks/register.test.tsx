@@ -1088,11 +1088,11 @@ test('a single timeout keeps this session’s status, a second reports failure, 
   const ui = await band($)
   seen.slow = true
   await clock.advance(5000)
-  await clock.advance(2000)
+  await clock.advance(12_000)
   expect(await leafText(ui, 'Version flag')).toBeDefined()
   expect(await leafText(ui, 'Status unavailable')).toBeUndefined()
   await clock.advance(3000)
-  await clock.advance(2000)
+  await clock.advance(12_000)
   expect(await leafText(ui, 'Status unavailable')).toBeDefined()
   expect(await leafText(ui, 'Version flag')).toBeUndefined()
   seen.complete?.()
@@ -1114,9 +1114,20 @@ test('a previous session cannot mask the first timeout in a new session', async 
   seen.sessionId = 'different-session'
   seen.slow = true
   await clock.advance(5000)
-  await clock.advance(2000)
+  await clock.advance(12_000)
   expect(await leafText(ui, 'Version flag')).toBeUndefined()
   expect(await leafText(ui, 'Status unavailable')).toBeDefined()
+  await ui.unmount()
+})
+
+test('a git that does not answer is named in the pane', async ($, on) => {
+  const { world: seen, clock } = world(on, WAITING)
+  await start($)
+  Object.assign(seen, { exitCode: 1, stdout: '{"ok":false,"error":{"code":"git_silent","message":"Git did not answer within 10 seconds."}}' })
+  await clock.advance(5000)
+  await $.command.run({ command: 'task-pane' } as any)
+  const ui = await pane($)
+  expect(await ui.find({ type: 'Text', text: /Git did not answer within 10 seconds/ })).toBeDefined()
   await ui.unmount()
 })
 

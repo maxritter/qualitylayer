@@ -9,7 +9,7 @@ import { movesOf } from "../../core/next/moves.ts"
 import { hasBriefBeenSeen } from "../../core/next-once.ts"
 import { reviewCompass } from "../../core/review/review-only-brief.ts"
 import { readBoard } from "../../core/status/board.ts"
-import { probeCheckout, statusFor } from "../../core/status/report.ts"
+import { GitSilent, probeCheckout, statusFor } from "../../core/status/report.ts"
 import { loadTask, resolveTask } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 
@@ -97,6 +97,7 @@ export async function statusCmd(ctx: Ctx, args: string[]): Promise<Result<unknow
   try {
     return await readCheckoutStatus(ctx, session)
   } catch (cause) {
+    if (cause instanceof GitSilent) return err({ code: "git_silent", message: cause.message })
     return err({
       code: "bad_args",
       message: `status could not be read: ${cause instanceof Error ? cause.message : String(cause)}`,

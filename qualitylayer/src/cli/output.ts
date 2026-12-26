@@ -37,6 +37,8 @@ function splitFindings(errors: ValidationError[]): {
 }
 
 function renderFailure(error: Extract<Result<unknown>, { ok: false }>["error"]): string {
+  // A slow git is no mistake in the command.
+  if (error.code === "git_silent") return error.message
   let text = `error (${error.code}): ${error.message}`
   if (error.code === "validation_failed") {
     const { errors, warnings } = splitFindings(error.errors)

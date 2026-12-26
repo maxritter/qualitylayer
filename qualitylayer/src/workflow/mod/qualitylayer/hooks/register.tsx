@@ -17,7 +17,7 @@ import { boardFrom, hasStalePr, type BoardControl } from './board-model'
 import { modelName, sessionId, themeSetting, useWords } from './session-use'
 import { paletteOf } from './palette'
 import { drawPaneContent } from './pane'
-import { parseStatusReport, progressCueAction, statusToastMessages, type CueControl } from './status'
+import { failureWords, parseStatusReport, progressCueAction, statusToastMessages, type CueControl } from './status'
 
 export { boardFrom }
 
@@ -75,7 +75,7 @@ async function runStatusCommand($: any, id: string, cues: CueControl): Promise<a
     cues.lastGoodSession = null
     return null
   }
-  if (run.exitCode !== 0) throw new Error(`exit ${run.exitCode}`)
+  if (run.exitCode !== 0) throw new Error(failureWords(run))
   return run
 }
 

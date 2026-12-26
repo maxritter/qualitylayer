@@ -31,6 +31,17 @@ const validReport = (report: any): boolean => {
   return [validTaskShape(report.task), validReportCollections(report), validReportOptionals(report)].every(Boolean)
 }
 
+/** Why the call failed in the CLI's own words, or its exit code when it gave none. */
+export function failureWords(run: { exitCode: number; stdout?: string }): string {
+  try {
+    const message = JSON.parse(run.stdout ?? '')?.error?.message
+    if (typeof message === 'string') return message
+  } catch {
+    // It said nothing that can be read.
+  }
+  return `exit ${run.exitCode}`
+}
+
 export function parseStatusReport(stdout: string): Snapshot | null {
   let report: (Snapshot & { task: Snapshot['task'] | null }) | null
   try {

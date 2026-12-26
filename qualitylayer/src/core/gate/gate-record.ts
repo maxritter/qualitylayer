@@ -7,13 +7,46 @@ import { persistRecordedDecision } from "./gate-record-persist.ts"
 import { checkGateIdentity, resolveRecordableGate } from "./gate-record-resolve.ts"
 import { settle } from "./gate-settle.ts"
 import { unsentAnswers } from "./gate-standing.ts"
-import { FINAL, type Recorded, type RecordOptions, readGate } from "./gate-types.ts"
+import { FINAL, type GateFile, type Recorded, type RecordOptions, readGate } from "./gate-types.ts"
 import { lockPath } from "./lock.ts"
+
+type Decision = "approved" | "changes"
+type Asked = { ctx: Ctx; task: Task; gate: GateFile; asked: Decision; options: RecordOptions }
+
+/** The answers a decision takes along; an approval in the App with a change among them asks for changes. */
+async function answersIn({ ctx, task, gate, asked, options }: Asked) {
+  const fromApp = options.by === "cockpit" || options.carryAnswers === true
+  const { covered, unsent } = await unsentAnswers(ctx, task, gate, fromApp)
+  const pendingNonFinal = fromApp && gate.target !== FINAL && gate.decision === "pending"
+  if (pendingNonFinal) await applyAppDraftSideEffects(ctx, task, unsent, covered)
+  const turned =
+    pendingNonFinal &&
+    asked === "approved" &&
+    changeCount(unsent.flatMap((c) => (c.kind !== undefined ? [{ kind: c.kind }] : []))) > 0
+  return { fromApp, covered, unsent, turned }
+}
+
+/** Whether the gate still takes this decision; an approval comes back with the revision it stands on. */
+async function decidable({
+  ctx,
+  task,
+  gate,
+  asked,
+  options,
+}: Asked): Promise<Awaited<ReturnType<typeof validateApprovalGuards>>> {
+  if (gate.decision !== "pending") {
+    return err({
+      code: "no_gate",
+      message: `this was already decided (${gate.decision}, by ${gate.by ?? "chat"})`,
+    })
+  }
+  return asked === "approved" ? validateApprovalGuards(ctx, task, gate, options) : ok(undefined)
+}
 
 async function recordUnlocked(
   ctx: Ctx,
   initialTask: Task,
-  initialDecision: "approved" | "changes",
+  initialDecision: Decision,
   options: RecordOptions,
 ): Promise<Result<Recorded>> {
   const resolved = await resolveRecordableGate(ctx, initialTask, initialDecision, options)
@@ -24,28 +57,16 @@ async function recordUnlocked(
   if (!identity.ok || identity.data === "already_approved")
     return identity.ok ? ok({ target: FINAL, decision: initialDecision }) : identity
 
-  const fromApp = options.by === "cockpit" || options.carryAnswers === true
-  const { covered, unsent } = await unsentAnswers(ctx, task, gate, fromApp)
-  const pendingNonFinal = fromApp && gate.target !== FINAL && gate.decision === "pending"
-  if (pendingNonFinal) await applyAppDraftSideEffects(ctx, task, unsent, covered)
-
-  const asking =
-    pendingNonFinal && initialDecision === "approved"
-      ? changeCount(unsent.flatMap((c) => (c.kind !== undefined ? [{ kind: c.kind }] : [])))
-      : 0
-  const decision: "approved" | "changes" = asking > 0 ? "changes" : initialDecision
-
-  const guarded =
-    decision === "approved" && gate.decision === "pending"
-      ? await validateApprovalGuards(ctx, task, gate, options)
-      : ok(undefined)
+  const { fromApp, covered, unsent, turned } = await answersIn({
+    ctx,
+    task,
+    gate,
+    asked: initialDecision,
+    options,
+  })
+  const decision = turned ? "changes" : initialDecision
+  const guarded = await decidable({ ctx, task, gate, asked: decision, options })
   if (!guarded.ok) return guarded
-  if (gate.decision !== "pending") {
-    return err({
-      code: "no_gate",
-      message: `this was already decided (${gate.decision}, by ${gate.by ?? "chat"})`,
-    })
-  }
   const page = await decidedPage(ctx, task, gate, decision, options)
   if (!page.ok) return page
   return persistRecordedDecision({
@@ -58,7 +79,7 @@ async function recordUnlocked(
     page: page.data,
     answers: decision === "changes" || fromApp ? unsent : [],
     covered,
-    turned: asking > 0,
+    turned,
   })
 }
 
@@ -70,7 +91,7 @@ async function recordUnlocked(
 export async function saveDecision(
   ctx: Ctx,
   task: Task,
-  decision: "approved" | "changes",
+  decision: Decision,
   options: RecordOptions = {},
 ): Promise<Result<Recorded>> {
   return ctx.fs.withLock(lockPath(task), () => recordUnlocked(ctx, task, decision, options))
@@ -86,7 +107,7 @@ export async function saveDecision(
 export async function record(
   ctx: Ctx,
   task: Task,
-  decision: "approved" | "changes",
+  decision: Decision,
   options: RecordOptions = {},
 ): Promise<Result<Recorded>> {
   const recorded = await saveDecision(ctx, task, decision, options)

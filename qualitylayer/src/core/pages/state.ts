@@ -112,7 +112,7 @@ export async function pageState(
   const findings = await collectFindings(ctx, task, last)
   const fixNeeds = collectFixNeeds(last)
   const byChecks = await proofByChecks(ctx, task)
-  const proof = await collectProofRows(ctx, task, done, last, attestations, byChecks)
+  const proof = await collectProofRows(ctx, task, { done, last, attestations, byChecks })
   const checks = await securityChecks(ctx, task)
 
   const finalDecision = [...decided].reverse().find((d) => d.target === "final")

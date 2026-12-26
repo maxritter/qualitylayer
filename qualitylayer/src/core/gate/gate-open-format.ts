@@ -81,6 +81,14 @@ export function chatTurn(target: string): string {
 type ReviewRun = Awaited<ReturnType<typeof readRun>>
 type PlannerWork = Awaited<ReturnType<typeof planReviewWork>>
 
+/** What the person can do while another agent still reviews. */
+function reviewingBody(review: NonNullable<ReviewRun>, target: string, gateMode: GateMode): string {
+  if (target !== FINAL && skipsPlanGate(gateMode)) {
+    return `${reviewerOf(review)} is reviewing the Plan; wait for it to finish, fold in its findings, and run \`qualitylayer gate open plan\` again to auto-approve (${gateMode} mode) into Implement.`
+  }
+  return `${reviewerOf(review)} is reviewing ${target === FINAL ? "the change" : "the Plan"}; the person can read it now, and Approve unlocks once you fold in its findings and open the gate again.`
+}
+
 function openGateBody(input: {
   task: Task
   target: string
@@ -90,12 +98,7 @@ function openGateBody(input: {
   unwritten: string | null
 }): string {
   const { task, target, gateMode = "two-gates", review, plannerWork } = input
-  if (review?.state === "running") {
-    if (target !== FINAL && skipsPlanGate(gateMode)) {
-      return `${reviewerOf(review)} is reviewing the Plan; wait for it to finish, fold in its findings, and run \`qualitylayer gate open plan\` again to auto-approve (${gateMode} mode) into Implement.`
-    }
-    return `${reviewerOf(review)} is reviewing ${target === FINAL ? "the change" : "the Plan"}; the person can read it now, and Approve unlocks once you fold in its findings and open the gate again.`
-  }
+  if (review?.state === "running") return reviewingBody(review, target, gateMode)
   if (plannerWork !== null && plannerWork.pending.length > 0) {
     return `${reviewerOf(plannerWork.run)}'s review is in and needs planner work in ${plannerWork.file}: read it, write an Answer line under each finding (Answer: Taken · <what changed>, Answer: Kept · <why>, or Answer: Ask · <the question>), then open the gate again.${unanimousKeptLine(plannerWork.unanimousKept)}`
   }

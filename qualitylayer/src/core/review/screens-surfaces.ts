@@ -98,6 +98,25 @@ function collectTaskArtifactNames(
   return names
 }
 
+/** One page of the task as the surfaces the Plan refers to it by: its sections, or the page itself. */
+function taskSurfaces(
+  key: string,
+  html: string,
+  references: readonly ArtifactReference[],
+): ScreenSurface[] {
+  const file = `artifacts/${key.endsWith(".html") ? key : `${key}.html`}`
+  const identities = references.filter(
+    (reference) => reference.scope === "task" && reference.file === file,
+  )
+  return (identities.length > 0 ? identities : [{ key, file }]).map((identity) => ({
+    key: identity.key,
+    width: artifactMeta(html).width ?? 1280,
+    artifactDigest: digestBytes(html),
+    artifact: { kind: "html", source: html },
+    reference: referenceName(identity),
+  }))
+}
+
 async function loadTaskSurfaces(
   ctx: Ctx,
   task: Task,
@@ -113,20 +132,7 @@ async function loadTaskSurfaces(
     if (!safeScreenKey(key)) continue
     const html = await loadTaskSurfaceHtml(ctx, task, key)
     if (html === null) continue
-    const relative = key.endsWith(".html") ? key : `${key}.html`
-    const identities = references.filter(
-      (reference) => reference.scope === "task" && reference.file === `artifacts/${relative}`,
-    )
-    const list = identities.length ? identities : [{ key, file: `artifacts/${relative}` }]
-    for (const identity of list) {
-      out.push({
-        key: identity.key,
-        width: artifactMeta(html).width ?? 1280,
-        artifactDigest: digestBytes(html),
-        artifact: { kind: "html", source: html },
-        reference: referenceName(identity),
-      })
-    }
+    out.push(...taskSurfaces(key, html, references))
   }
   return out
 }

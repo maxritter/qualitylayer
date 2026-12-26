@@ -98,10 +98,17 @@ function checkedRows(
 export async function collectProofRows(
   ctx: Ctx,
   task: Task,
-  done: readonly DonePoint[],
-  last: VerificationRun | undefined,
-  attestations: readonly Attestation[],
-  byChecks: ProofByChecks | null,
+  {
+    done,
+    last,
+    attestations,
+    byChecks,
+  }: {
+    done: readonly DonePoint[]
+    last: VerificationRun | undefined
+    attestations: readonly Attestation[]
+    byChecks: ProofByChecks | null
+  },
 ): Promise<ProofRow[]> {
   const attested = new Map(attestations.map((a) => [a.item, a]))
   if (byChecks !== null) return checkedRows(done, byChecks, attested)

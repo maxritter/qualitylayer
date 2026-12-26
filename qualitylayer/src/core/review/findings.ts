@@ -5,45 +5,24 @@
 // its reviewer (a disagreement), open, or noted without stopping anything; and what the person did with
 // it: made it their change request, or dismissed it with a reason, which becomes a project lesson.
 
-import { createHash } from "node:crypto"
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
-import type {
-  ComponentCheckRecord,
-  QlCheckFinding,
-  ResolvedFactoryRun,
-} from "../../factory-contracts.ts"
 import { verifyLogPath } from "../docs/build-log.ts"
 import { readTaskFactoryRun } from "../factory-runtime/pin-store.ts"
-import { recordedChecks } from "../factory-runtime/recorded-checks.ts"
 import { parseQualityPass } from "../polish.ts"
 import { reviewFindings } from "../task/items.ts"
 import type { Task } from "../task/store.ts"
 import { reviewFile } from "./cross.ts"
+import { anchorIn, clip, type FindingDisposition, type LineFinding } from "./line-finding.ts"
+import { stageFindings } from "./stage-findings.ts"
 
-/** `noted`: reported below what blocks, so nobody has to act on it. */
-export type FindingState = "fixed" | "kept" | "open" | "noted"
-
-export type FindingDisposition = {
-  kind: "adopted" | "dismissed"
-  /** Why it is not a problem: saved as a project lesson. */
-  reason?: string
-  at: number
-}
-
-export type LineFinding = {
-  /** Stable across reads: the source and the reviewer's own number. */
-  id: string
-  /** Who found it, in the words the thread shows: "Security review", "Second opinion · Codex". */
-  by: string
-  file: string
-  line: number
-  what: string
-  state: FindingState
-  /** The build's reason for keeping it, when it kept it. */
-  reason?: string
-  disposition?: FindingDisposition
-}
+export {
+  anchorIn,
+  type FindingDisposition,
+  type FindingState,
+  type LineFinding,
+} from "./line-finding.ts"
+export { stageFindings } from "./stage-findings.ts"
 
 /** One finding a reviewer asked from the workspace reported (review/another.ts). */
 export type AskedFinding = { n: number; file: string; line: number; what: string }
@@ -79,24 +58,6 @@ async function readJson<T>(ctx: Ctx, path: string, fallback: T): Promise<T> {
 
 export const readAnotherRuns = (ctx: Ctx, task: Pick<Task, "runtimeDir">) =>
   readJson<AnotherRun[]>(ctx, anotherRunsPath(task), [])
-
-/** A file and line the text cites, as one of the changed files: `src/a.ts:12`, `a.ts#L12`, `a.ts line 12`. */
-export function anchorIn(
-  text: string,
-  files: readonly string[],
-): { file: string; line: number } | null {
-  const cited = /(?<![\w@./-])([\w@./-]+\.[A-Za-z0-9]+)(?::(\d+)|#L(\d+)|,? line (\d+))/g
-  for (const m of text.matchAll(cited)) {
-    const path = (m[1] as string).replace(/^\.\//, "")
-    const line = Number(m[2] ?? m[3] ?? m[4])
-    const file = files.find((f) => f === path || f.endsWith(`/${path}`))
-    if (file !== undefined && line > 0) return { file, line }
-  }
-  return null
-}
-
-const clip = (text: string, max: number) =>
-  text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text
 
 /** The Security review's critical and high findings that name a line of a changed file. */
 async function securityFindings(ctx: Ctx, task: Task, files: readonly string[]) {
@@ -152,69 +113,6 @@ async function askedFindings(ctx: Ctx, task: Task): Promise<LineFinding[]> {
       state: "open" as const,
     })),
   )
-}
-
-/** One finding of a check through its rounds: as it was last named, and the record that named it. */
-type Followed = { id: string; label: string; check: string } & Named
-type Named = { finding: QlCheckFinding; record: ComponentCheckRecord }
-
-const sameWords = (a: QlCheckFinding, b: QlCheckFinding): boolean =>
-  a.file === b.file && a.message === b.message
-
-/**
- * What each check and review reported on lines, through all rounds. A finding is known by its words and
- * its line, or, where its line moved since the round before, by its words: a reviewer numbers its
- * findings anew each round.
- */
-function followed(run: ResolvedFactoryRun): (Followed & { latest: boolean })[] {
-  const all: Followed[] = []
-  const last = new Map<string, ComponentCheckRecord>()
-  for (const { record, check, label = record.stepId } of recordedChecks(run)) {
-    if (record.outcome === "not-needed" || record.outcome === "unavailable") continue
-    const before = last.get(check)
-    last.set(check, record)
-    const take = (finding: QlCheckFinding, moved: boolean): boolean => {
-      const known = all.find(
-        (each) =>
-          each.check === check &&
-          sameWords(each.finding, finding) &&
-          (moved ? each.record === before : each.finding.startLine === finding.startLine),
-      )
-      if (known) Object.assign(known, { finding, record })
-      return known !== undefined
-    }
-    for (const finding of record.findings.filter((each) => !take(each, false))) {
-      if (take(finding, true)) continue
-      const { file, message, startLine } = finding
-      let id = JSON.stringify([check, file, message, startLine])
-      // The one first named on this line moved on, and another came in its place.
-      while (all.some((each) => each.id === id)) id += "+"
-      all.push({ id, label, check, finding, record })
-    }
-  }
-  return all.map((each) => ({ ...each, latest: last.get(each.check) === each.record }))
-}
-
-/** What the factory's own checks and reviews found: open while it blocks, fixed once a later run is without it. */
-export function stageFindings(run: ResolvedFactoryRun, files: readonly string[]): LineFinding[] {
-  return followed(run).flatMap(({ id, label, finding, record, latest }): LineFinding[] => {
-    const { file: named, startLine: line } = finding
-    const file = named ? files.find((f) => f === named || f.endsWith(`/${named}`)) : undefined
-    if (!file || !line) return []
-    const blocked = record.outcome === "failed"
-    // Something small that a later run no longer names was never waited for: it needs no "fixed".
-    if (!latest && !blocked) return []
-    return [
-      {
-        id: `stage:${createHash("sha256").update(id).digest("hex").slice(0, 16)}`,
-        by: label,
-        file,
-        line,
-        what: clip(finding.message, 300),
-        state: latest ? (blocked ? "open" : "noted") : "fixed",
-      },
-    ]
-  })
 }
 
 /** Every finding on a line of the change, with what the person did with it. */

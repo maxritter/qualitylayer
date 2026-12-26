@@ -2,158 +2,18 @@
 
 import type { Ctx } from "../../ctx.ts"
 import { proofOf } from "../acceptance.ts"
-import { readAttestations } from "../attestations.ts"
-import { type ProofList, type ProofStep, stepsOfPoint } from "../docs/acceptance.ts"
-import { type BuildLog, lastIteration, readBuildRecord, type Verdict } from "../docs/build-log.ts"
-import { evidenceIn } from "../docs/outline.ts"
+import type { ProofList, ProofStep } from "../docs/acceptance.ts"
+import { type BuildLog, readBuildRecord } from "../docs/build-log.ts"
 import { insteadWords } from "../docs/proof-kind.ts"
 import { buildRevision } from "../gate/revision.ts"
 import { provenOtherwise } from "../proof-words.ts"
 import { movedSinceChecks, type ProofByChecks, proofByChecks } from "../step-proof.ts"
 import type { Task } from "../task/store.ts"
-import { acceptanceVerdicts, type VerdictEntry } from "../verdicts.ts"
-import type {
-  AcceptanceAsRun,
-  AcceptancePointRow,
-  AcceptanceRow,
-  EvidenceMode,
-  EvidenceRun,
-} from "./screen-evidence.ts"
-import { outputKind, type StandingProof, standingProof } from "./screens-standing.ts"
+import { passedBy, type RoundProof, type RoundVerdict, roundProof } from "./acceptance-round.ts"
+import { projectAcceptance, recordedFiles, type StepProjection } from "./acceptance-rows.ts"
+import type { AcceptanceAsRun, AcceptanceRow, EvidenceRun } from "./screen-evidence.ts"
+import { outputKind } from "./screens-standing.ts"
 import { evidenceByRun } from "./screens-store.ts"
-
-type StepProjection = Pick<AcceptanceRow, "evidence" | "mode" | "run" | "check" | "by"> & {
-  step: ProofStep
-}
-
-function projectAcceptance(
-  list: ProofList,
-  resolved: StepProjection[],
-): { steps: AcceptanceRow[]; points?: AcceptancePointRow[] } {
-  const steps = resolved.map(
-    ({ step, evidence, mode, run, check, by }): AcceptanceRow => ({
-      id: step.id,
-      n: step.n,
-      text: step.text,
-      action: step.action,
-      expected: step.expected,
-      ...(step.before !== "" ? { before: step.before } : {}),
-      evidence,
-      ...(mode !== undefined ? { mode } : {}),
-      ...(run !== undefined ? { run } : {}),
-      ...(check !== undefined ? { check } : {}),
-      ...(by !== undefined ? { by } : {}),
-    }),
-  )
-  return {
-    steps,
-    points: list.points.map((point) => ({
-      n: point.n,
-      text: point.text,
-      steps: stepsOfPoint(list, point.n).flatMap((step) => {
-        const row = steps.find((r) => r.id === step.id)
-        return row === undefined ? [] : [row]
-      }),
-      ...(point.promised.length > 0 ? { promised: point.promised } : {}),
-    })),
-  }
-}
-
-/**
- * The Plan's steps as rows, each with the files `evidenceOf` gives it, grouped under the Done means
- * point each proves (a step that proves two shows under both), each step's action and what passes
- * kept apart.
- */
-export function acceptanceRows(
-  list: ProofList,
-  evidenceOf: (step: ProofStep) => AcceptanceRow["evidence"],
-  modeOf: (step: ProofStep) => EvidenceMode | undefined = () => undefined,
-  runOf: (step: ProofStep) => string | undefined = () => undefined,
-): { steps: AcceptanceRow[]; points?: AcceptancePointRow[] } {
-  const resolved = list.steps.map((step) => ({
-    step,
-    evidence: evidenceOf(step),
-    mode: modeOf(step),
-    run: runOf(step),
-  }))
-  return projectAcceptance(list, resolved)
-}
-
-type RoundVerdict = Pick<VerdictEntry, "verdict" | "evidence" | "run" | "mode">
-
-/** What the counted round says of each step, and whether the person confirmed one only they can judge. */
-type RoundProof = {
-  /** The round itself failed: a run that passed before it says nothing of its steps. */
-  failed: boolean
-  verdicts: ReadonlyMap<string, RoundVerdict>
-  carried: ReadonlyMap<string, StandingProof>
-  confirmed: ReadonlySet<number>
-}
-
-/** Who passed a step; null while it is open, undefined where the round says nothing of it. */
-function passedBy(step: ProofStep, round: RoundProof): "review" | "person" | null | undefined {
-  const verdict = round.carried.get(step.id)?.verdict ?? round.verdicts.get(step.id)?.verdict
-  if (verdict === undefined) return undefined
-  const word = verdict.toLowerCase()
-  if (word === "pass") return "review"
-  return word === "user" && step.points.some((n) => round.confirmed.has(n)) ? "person" : null
-}
-
-/** The Done means points the person confirmed themselves. */
-async function confirmedPoints(ctx: Ctx, task: Task): Promise<Set<number>> {
-  const points = (await readAttestations(ctx, task)).map(
-    ({ item }) => /^done:(\d+)$/.exec(item)?.[1],
-  )
-  return new Set(points.filter((point) => point !== undefined).map(Number))
-}
-
-/** A written round's step lines, each with what the judge's receipt of the same verdict adds. */
-function writtenVerdicts(
-  lines: readonly Verdict[],
-  receipts: ReadonlyMap<string, VerdictEntry>,
-): RoundProof["verdicts"] {
-  const verdicts = new Map<string, RoundVerdict>()
-  for (const line of lines) {
-    if (line.kind !== "acceptance") continue
-    const id = line.subject.toUpperCase()
-    const verdict = line.verdict.toLowerCase() as VerdictEntry["verdict"]
-    const receipt = receipts.get(id)
-    const same = receipt?.verdict === verdict ? receipt : undefined
-    const evidence = same?.evidence ?? evidenceIn(line.text)[0]
-    verdicts.set(id, { ...same, verdict, ...(evidence === undefined ? {} : { evidence }) })
-  }
-  return verdicts
-}
-
-/**
- * The counted round as its written lines say it, the same lines the points are read from. A judge's
- * own receipt of a line that says the same adds the evidence, the run and how it happened.
- */
-async function roundProof(
-  ctx: Ctx,
-  task: Task,
-  runs: EvidenceRun[],
-  record: BuildLog,
-): Promise<RoundProof> {
-  const standing = await standingProof(ctx, task, runs, record)
-  const receipts = new Map<string, VerdictEntry>()
-  for (const [id, entry] of await acceptanceVerdicts(ctx, task))
-    receipts.set(id.toUpperCase(), entry)
-  for (const [id, entry] of standing.current ?? []) receipts.set(id.toUpperCase(), entry)
-  const last = lastIteration(record)
-  return {
-    failed: last?.result === "fail",
-    verdicts: last === null ? receipts : writtenVerdicts(last.verdicts, receipts),
-    carried: standing.carried,
-    confirmed: await confirmedPoints(ctx, task),
-  }
-}
-
-/** The pictures and outputs a run recorded for a step. */
-const recordedFiles = (run: EvidenceRun | undefined, step: ProofStep): AcceptanceRow["evidence"] =>
-  (run?.records ?? []).flatMap((row) =>
-    row.step === step.id && row.file !== null ? [{ file: row.file, kind: row.kind }] : [],
-  )
 
 function recordedAcceptance(list: ProofList, run: EvidenceRun, round: RoundProof | null) {
   const resolved = list.steps.map((step): StepProjection => {

@@ -8,23 +8,29 @@ type Cell = { text: string; head: boolean }
 const spanOf = (cell: Element, name: string): number =>
   Math.min(50, Math.max(1, Number.parseInt(attrOf(cell, name) ?? "1", 10) || 1))
 
+/** Puts a cell into the rows it reaches, from column `x` on; its words stand in the first one only. */
+function place(cell: Element, said: Cell, reached: readonly Cell[][], x: number): number {
+  const across = spanOf(cell, "colspan")
+  for (const line of reached)
+    for (let column = 0; column < across; column++)
+      line[x + column] = column === 0 ? said : { text: "", head: said.head }
+  return x + across
+}
+
 /** The table's rows with every spanned cell said again where it reaches. */
 function gridOf(table: Element, say: (cell: Element) => string): Cell[][] {
   const rows = readWithin(table).filter((each) => each.tagName === "tr")
   const grid: Cell[][] = rows.map(() => [])
-  rows.forEach((row, y) => {
+  for (const [y, row] of rows.entries()) {
+    const line = grid[y] as Cell[]
     let x = 0
     for (const cell of row.childNodes) {
       if (!isElement(cell) || !/^t[dh]$/.test(cell.tagName)) continue
-      const line = grid[y] as Cell[]
       while (line[x] !== undefined) x++
-      const said = { text: say(cell), head: cell.tagName === "th" }
-      const down = spanOf(cell, "rowspan")
-      for (let column = 0; column < spanOf(cell, "colspan"); column++, x++)
-        for (let below = 0; below < down && grid[y + below] !== undefined; below++)
-          (grid[y + below] as Cell[])[x] = column === 0 ? said : { text: "", head: said.head }
+      const reached = grid.slice(y, y + spanOf(cell, "rowspan"))
+      x = place(cell, { text: say(cell), head: cell.tagName === "th" }, reached, x)
     }
-  })
+  }
   return grid.map((line) => Array.from(line, (cell) => cell ?? { text: "", head: false }))
 }
 

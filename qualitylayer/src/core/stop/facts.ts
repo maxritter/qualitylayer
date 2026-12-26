@@ -4,16 +4,12 @@
 
 import type { Ctx } from "../../ctx.ts"
 import type { ResolvedFactoryRun } from "../../factory-contracts.ts"
-import { type CheckRecord, latestRuns, readCheckRecords } from "../checks.ts"
+import { readCheckRecords } from "../checks.ts"
 import { readCodeHealth } from "../code-health-record.ts"
 import { didNotRun, shortReason } from "../code-quality/scanners/not-run.ts"
 import { readTaskScans } from "../code-quality/scanners/task-scans.ts"
-import { BLOCK_NAMES, blockId } from "../factory/block-names.ts"
-import { recordedChecks } from "../factory-runtime/recorded-checks.ts"
-import { buildRevision } from "../gate/revision.ts"
 import { passRoles, qualityRowsFor } from "../polish.ts"
 import type { PassJudgedOn } from "../proof-words.ts"
-import { excusedChecks } from "../red-checks.ts"
 import { readRun, reasonOf } from "../review/cross.ts"
 import type { ReviewOnlyRecord } from "../review/review-only.ts"
 import { otherVendorInstalled } from "../review/vendors.ts"
@@ -22,80 +18,15 @@ import type { Task } from "../task/store.ts"
 import { readVerifyMode } from "../task/verify-mode.ts"
 import { taskFlow } from "../task-flow.ts"
 import { countProven } from "./count.ts"
-import { factsWords, KEPT_RED, RED_ON_BASE } from "./facts-words.ts"
+import { factoryChecks, nameOf, none, projectChecks } from "./facts-checks.ts"
+import { factsWords } from "./facts-words.ts"
 import type { Stop } from "./stops.ts"
 import type { ProofRow, StopFacts } from "./types.ts"
 
+export { factoryChecks } from "./facts-checks.ts"
 export { factsWords } from "./facts-words.ts"
 
 type NotRun = StopFacts["notRun"]
-type Checked = Pick<StopFacts, "notRun" | "red"> & { passed: number; failed: number }
-
-const none = (): Checked => ({ passed: 0, failed: 0, notRun: [], red: [] })
-
-const nameOf = (ref: string): string => {
-  const id = blockId(ref)
-  const words = id.replace(/[-_]+/g, " ")
-  return BLOCK_NAMES[id] ?? `${words.charAt(0).toUpperCase()}${words.slice(1)}`
-}
-
-/** The latest `check all`: each command passed, failed, did not run, or is red for another reason. */
-async function projectChecks(
-  ctx: Ctx,
-  task: Task,
-  records: readonly CheckRecord[],
-): Promise<Checked> {
-  const found = none()
-  const latest = latestRuns(records.filter((record) => record.scope === "all"))
-  const green = (record: CheckRecord) => record.ran && record.exit === 0
-  const missed = (record: CheckRecord) => !record.ran || record.notRun !== undefined
-  const open = latest.some((record) => !missed(record) && !green(record))
-  const revision = open ? await buildRevision(ctx, task).catch(() => null) : null
-  const standing = open ? (await excusedChecks(ctx, task, records, revision)).standing : new Map()
-  for (const record of latest) {
-    const name = record.command
-    if (missed(record))
-      found.notRun.push({ name, ...(record.notRun ? { why: record.notRun } : {}) })
-    else if (green(record)) found.passed++
-    else if (standing.get(record)?.state === "on_base") found.red.push({ name, why: RED_ON_BASE })
-    else if (standing.get(record)?.state === "kept") found.red.push({ name, why: KEPT_RED })
-    else found.failed++
-  }
-  return found
-}
-
-/** What the factory's own checks and reviews recorded up to this stop, the newest round of each stage. */
-export function factoryChecks(
-  run: ResolvedFactoryRun,
-  stop: Pick<Stop, "id">,
-  hasProjectChecks: boolean,
-): Checked {
-  const found = none()
-  const order = run.pinnedSpec.blueprint.stageOrder
-  const reached = order.slice(0, order.indexOf(stop.id) + 1)
-  const latest = new Map(
-    recordedChecks(run)
-      .filter(({ stageId }) => reached.includes(stageId))
-      .map((recorded) => [recorded.check, recorded]),
-  )
-  for (const { record, label } of latest.values()) {
-    const id = record.component?.startsWith("ql/") ? record.component : record.stepId
-    // The commands behind it are counted one by one where the task recorded them itself.
-    if (hasProjectChecks && blockId(id) === "project-checks") continue
-    const review = record.point === "review"
-    if (record.outcome === "unavailable" || record.outcome === "unverified")
-      found.notRun.push({
-        name: label ?? nameOf(id),
-        ...(record.reason ? { why: record.reason } : {}),
-      })
-    // A review with findings is what the page is about, not a check that failed.
-    else if (review || record.outcome === "not-needed") continue
-    else if (record.outcome === "passed") found.passed++
-    else found.failed++
-  }
-  return found
-}
-
 /** Verify's own work that was due and did not run: scans, code health, security areas, second opinion. */
 async function verifyNotRun(ctx: Ctx, task: Task): Promise<NotRun> {
   const [scans, health, flowed, second] = await Promise.all([

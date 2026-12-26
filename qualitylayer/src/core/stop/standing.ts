@@ -43,6 +43,17 @@ const SETTLED: Partial<Record<AttemptGate["state"], State>> = {
   "changes-requested": "working",
 }
 
+/** A stop of the attempt that runs now, not settled yet. */
+async function waitingState(
+  ctx: Ctx,
+  task: Task,
+  stop: Stop,
+  run: ResolvedFactoryRun,
+): Promise<State> {
+  if (stop.surface === "plan" || stop.surface === "verify") return gateState(ctx, task, stop)
+  return run.status === "waiting-human" ? "open" : "working"
+}
+
 export async function stopState(
   ctx: Ctx,
   task: Task,
@@ -55,7 +66,5 @@ export async function stopState(
   if (!attempt || !gate) return "none"
   const settled = SETTLED[gate.state]
   if (settled !== undefined) return settled
-  if (attempt.attemptId !== run.executingAttemptId) return "none"
-  if (stop.surface === "plan" || stop.surface === "verify") return gateState(ctx, task, stop)
-  return run.status === "waiting-human" ? "open" : "working"
+  return attempt.attemptId === run.executingAttemptId ? waitingState(ctx, task, stop, run) : "none"
 }

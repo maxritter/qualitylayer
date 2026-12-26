@@ -74,6 +74,9 @@ const worksThePage = (element: Element): boolean =>
   element.tagName === "label" &&
   element.childNodes.some((child) => isElement(child) && child.tagName === "input")
 
+/** The section QualityLayer fills with the proof; what an agent typed there counts for nothing. */
+export const isProof = (element: Element): boolean => attrOf(element, "data-ql-proof") !== undefined
+
 /** `<i>` with a sign or a number in it: an icon, or the pin that ties a sentence to a picture. */
 const isPin = (element: Element): boolean =>
   element.tagName === "i" && element.childNodes.map(textOf).join("").trim().length <= 2

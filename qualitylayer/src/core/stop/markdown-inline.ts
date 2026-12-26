@@ -47,31 +47,34 @@ function wrapped(inner: string, mark: string): string {
   return words.includes(mark) ? `${lead}${words}${end}` : `${lead}${mark}${words}${mark}${end}`
 }
 
+/** A link to the web keeps its address; one inside the page or the repository leads nowhere from here. */
+function link(node: Element, inner: string): string {
+  const href = attrOf(node, "href") ?? ""
+  const words = inner.trim()
+  return words !== "" && /^(?:https?|mailto):/i.test(href)
+    ? `[${words}](${href.replace(/[()\s]/g, encodeURIComponent)})`
+    : inner
+}
+
+const bold = (_node: Element, inner: string): string => wrapped(inner, "**")
+const codeOf = (node: Element): string => codeText(rawText(node))
+
+const MARKS: ReadonlyMap<string, (node: Element, inner: string) => string> = new Map([
+  ["b", bold],
+  ["strong", bold],
+  ["em", (_node, inner) => wrapped(inner, "_")],
+  ["code", codeOf],
+  ["kbd", codeOf],
+  ["samp", codeOf],
+  ["a", link],
+])
+
 function element(node: Element, style: Style): string {
   if (!isRead(node)) return ""
   if (node.tagName === "br") return " "
   const inner = inlineOf(node.childNodes, style)
   if (style === "plain") return inner
-  switch (node.tagName) {
-    case "b":
-    case "strong":
-      return wrapped(inner, "**")
-    case "em":
-      return wrapped(inner, "_")
-    case "code":
-    case "kbd":
-    case "samp":
-      return codeText(rawText(node))
-    case "a": {
-      const href = attrOf(node, "href") ?? ""
-      const words = inner.trim()
-      return words !== "" && /^(?:https?|mailto):/i.test(href)
-        ? `[${words}](${href.replace(/[()\s]/g, encodeURIComponent)})`
-        : inner
-    }
-    default:
-      return inner
-  }
+  return MARKS.get(node.tagName)?.(node, inner) ?? inner
 }
 
 /** Words a page draws apart by its styles: two elements side by side, or a label and its sentence. */

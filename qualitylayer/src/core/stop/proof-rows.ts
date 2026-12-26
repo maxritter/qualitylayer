@@ -72,13 +72,11 @@ export async function proofRows(ctx: Ctx, task: Task, mode: ProofMode): Promise<
   ])
   // Verify turned to the person, or the task ended: nothing is still being checked.
   const settled = task.stage === "shipped" || verifying === "yours"
-  const recorded = await collectProofRows(
-    ctx,
-    task,
-    points.map(({ n, text, how }) => ({ n, outcome: text, how })),
-    readableIteration(record, task, settled) ?? undefined,
+  const recorded = await collectProofRows(ctx, task, {
+    done: points.map(({ n, text, how }) => ({ n, outcome: text, how })),
+    last: readableIteration(record, task, settled) ?? undefined,
     attestations,
     byChecks,
-  )
+  })
   return resultRows(points, recorded, acceptance, settled)
 }

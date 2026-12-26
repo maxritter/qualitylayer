@@ -285,14 +285,12 @@ export async function amendWithin(
   const reopened = reopenedTasks(task, cards, baseline, options.afterApproval === true)
   const decided = options.by === "user" ? await unagreedBuildAdditions(ctx, task) : []
 
-  const nothingChanged =
-    stale.length === 0 &&
-    reopened.length === 0 &&
-    decided.length === 0 &&
-    !(await commandsMoved(ctx, task, baseline))
-  if (nothingChanged) return emptyAmendResult(plan, options.by)
-  if (options.by === "agent" && (baseline === null || moved.agreed || moved.decided || moved.page))
-    return userDecisionGuardError(ctx, task, plan)
+  const changed = [stale, reopened, decided].some((found) => found.length > 0)
+  if (!changed && !(await commandsMoved(ctx, task, baseline)))
+    return emptyAmendResult(plan, options.by)
+  // Without a baseline nobody can tell what the person decided, so it counts as theirs.
+  const theirs = baseline === null || [moved.agreed, moved.decided, moved.page].some(Boolean)
+  if (options.by === "agent" && theirs) return userDecisionGuardError(ctx, task, plan)
 
   const validated = await validateAmendedDocs(ctx, task, stale)
   if (!validated.ok) return validated

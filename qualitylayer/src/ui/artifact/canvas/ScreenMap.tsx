@@ -135,7 +135,6 @@ function SourcePages({
             onClick={() => open(p.file)}
           >
             {p.thumb ? (
-              // biome-ignore lint/performance/noImgElement: the App's own thumbnail
               <img loading="lazy" alt="" src={thumbSrc(manager.where, p.file, p.thumb)} />
             ) : (
               <FileIcon aria-hidden="true" />
@@ -305,7 +304,7 @@ function LinkList({
   if (!rows.length)
     return (
       <MapNote Icon={LinkIcon} title="No links yet">
-        <p>Select a control in Design to connect two views.</p>
+        <p>Select a control in Side by side to connect two views.</p>
       </MapNote>
     )
   return (

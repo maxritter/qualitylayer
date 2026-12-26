@@ -1,5 +1,6 @@
 import { Switch as SwitchPrimitive } from "@base-ui/react/switch"
 import { cn } from "cn"
+import { useId } from "react"
 
 function Switch({
   className,
@@ -9,8 +10,11 @@ function Switch({
   className?: string
   size?: "sm" | "default"
 }) {
+  // With a name, Base UI keeps its hidden input beside the control, not at the window's corner.
+  const name = useId()
   return (
     <SwitchPrimitive.Root
+      name={name}
       data-slot="switch"
       data-size={size}
       className={cn(

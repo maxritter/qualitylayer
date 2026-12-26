@@ -79,7 +79,6 @@ export function DraftArtifactRow({
       >
         <span className="ir-thumb" aria-hidden="true">
           {thumb !== undefined ? (
-            // biome-ignore lint/performance/noImgElement: the App's own thumbnail
             <img src={thumb} alt="" loading="lazy" decoding="async" />
           ) : (
             <ImageIcon size={13} />

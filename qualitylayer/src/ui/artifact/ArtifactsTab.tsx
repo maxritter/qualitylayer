@@ -40,7 +40,6 @@ function Thumb({ where, artifact }: { where: ArtifactWhere; artifact: Artifact }
   const key = artifact.thumb
   return (
     <span className="tn" aria-hidden="true">
-      {/* biome-ignore lint/performance/noImgElement: the App's own thumbnail */}
       <img
         src={thumbSrc(where, artifact.file, key)}
         alt=""

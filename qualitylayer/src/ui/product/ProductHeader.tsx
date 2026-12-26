@@ -68,13 +68,11 @@ export function ProductHeader(props: HeaderProps) {
       back={onLibrary && <ProductsBack onClick={onLibrary} />}
       title={onLibrary && data?.initialized ? data.product.name : "Product"}
       lead={
-        <>
-          {onLibrary ? (
-            <ProjectName project={props.projects.find(({ id }) => id === activeProjectId)} />
-          ) : (
-            <ProjectSelect {...props} />
-          )}
-        </>
+        onLibrary ? (
+          <ProjectName project={props.projects.find(({ id }) => id === activeProjectId)} />
+        ) : (
+          <ProjectSelect {...props} />
+        )
       }
       actions={
         <>

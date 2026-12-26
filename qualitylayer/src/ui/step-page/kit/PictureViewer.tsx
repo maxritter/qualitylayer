@@ -78,7 +78,6 @@ function Thumb({
       onClick={(event) => onOpen(event.currentTarget)}
     >
       <span className="pv-img">
-        {/* biome-ignore lint/performance/noImgElement: raster capture served from task evidence */}
         <img src={picture.src} alt="" loading="lazy" decoding="async" />
       </span>
     </button>
@@ -312,7 +311,6 @@ function ViewerDialog({
         <RunIndex latestFirst={latestFirst} pictures={pictures} onPick={onPickIndex} />
       ) : (
         <div className="pv-view" data-actual={actual}>
-          {/* biome-ignore lint/performance/noImgElement: raster capture served from task evidence */}
           <img
             src={picture.src}
             alt={[picture.caption, modeOf(picture)].filter(Boolean).join(", ")}

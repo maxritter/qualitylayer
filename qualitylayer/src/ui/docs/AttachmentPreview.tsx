@@ -103,7 +103,6 @@ function PreviewBody({
       data-actual={actual}
     >
       {kind === "image" && !result?.error ? (
-        // biome-ignore lint/performance/noImgElement: the person's own attachment
         <img src={file.url ?? undefined} alt={file.name} onError={onImageError} />
       ) : null}
       {result?.error ? <p role="alert">{result.error}</p> : null}

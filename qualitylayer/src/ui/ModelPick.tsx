@@ -203,12 +203,15 @@ function PlainPick({
   triggerRef,
 }: PickProps & { triggerRef?: Ref<HTMLButtonElement> }) {
   const row = look === "row" || look === "setting"
+  // With a name, Base UI keeps its hidden input beside the control, not at the window's corner.
+  const name = useId()
   const picked = options.find((o) => o.id === value)
   const lead = options.some((o) => o.icon !== undefined)
   const hasDefault = options.some((o) => o.note === DEFAULT_NOTE)
   const changed = look === "setting" && hasDefault && picked?.note !== DEFAULT_NOTE
   return (
     <Select.Root
+      name={name}
       value={value}
       onValueChange={(next) => {
         if (next === null) return

@@ -450,13 +450,3 @@
     color: var(--ql-text-dim);
   }
 }
-
-/*
- * Base UI keeps a hidden native input beside each switch, radio and select, for forms. Its own style
- * pins that input to the window's corner; here it stays where its control is.
- */
-input[aria-hidden="true"][tabindex="-1"][style*="clip-path"] {
-  position: absolute !important;
-  top: auto !important;
-  left: auto !important;
-}

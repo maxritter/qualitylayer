@@ -1,8 +1,11 @@
 import { Radio as RadioPrimitive } from "@base-ui/react/radio"
 import { RadioGroup as RadioGroupPrimitive } from "@base-ui/react/radio-group"
+import { useId } from "react"
 
 function RadioGroup<Value>({ ...props }: RadioGroupPrimitive.Props<Value>) {
-  return <RadioGroupPrimitive data-slot="radio-group" {...props} />
+  // With a name, Base UI keeps each hidden input beside its item, not at the window's corner.
+  const name = useId()
+  return <RadioGroupPrimitive data-slot="radio-group" name={name} {...props} />
 }
 
 /** An item is a native button with the radio role; its hidden form input sits after it. */

@@ -15,6 +15,10 @@
     "enabled": true,
     "rules": {
       "preset": "recommended",
+      "performance": {
+        // Asks for next/image; the App is no Next.js app and has no such component.
+        "noImgElement": "off"
+      },
       "suspicious": {
         "noExplicitAny": "error",
         "noThenProperty": "off"

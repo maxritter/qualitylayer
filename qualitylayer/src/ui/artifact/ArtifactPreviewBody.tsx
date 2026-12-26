@@ -182,7 +182,6 @@ export function ArtifactPreviewBody({
           data-focused={section ? "true" : undefined}
         >
           {near && still ? (
-            // biome-ignore lint/performance/noImgElement: this endpoint serves the immutable captured PNG
             <img
               key={still.url}
               src={still.url}

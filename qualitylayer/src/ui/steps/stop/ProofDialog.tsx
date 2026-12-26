@@ -43,7 +43,6 @@ function Evidence({ row, live }: { row: ProofRow; live: Read }) {
   return (
     <>
       {pictures.map((file, at) => (
-        // biome-ignore lint/performance/noImgElement: a recorded screen capture
         <img
           key={file}
           className="stop-picture"

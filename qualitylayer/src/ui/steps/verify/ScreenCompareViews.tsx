@@ -100,7 +100,6 @@ function renderSideBySide(
 
 function renderSwipeNode(src: string | undefined, alt: string, fallback: ReactNode) {
   if (!src) return fallback
-  // biome-ignore lint/performance/noImgElement: raster screen capture
   return <img src={src} alt={alt} className="rvw-swipe-img" />
 }
 

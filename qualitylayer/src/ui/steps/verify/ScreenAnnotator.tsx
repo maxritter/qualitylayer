@@ -25,14 +25,12 @@ export function SideBySideCompare({
         <figcaption className="rvw-sbs-head">
           <span>{leftLabel}</span>
         </figcaption>
-        {/* biome-ignore lint/performance/noImgElement: raster screen capture */}
         <img src={leftSrc} alt={`${leftLabel} ${name}`} />
       </figure>
       <figure className="rvw-sbs-card m-0">
         <figcaption className="rvw-sbs-head">
           <span>{rightLabel}</span>
         </figcaption>
-        {/* biome-ignore lint/performance/noImgElement: raster screen capture */}
         <img src={rightSrc} alt={`${rightLabel} ${name}`} />
       </figure>
     </div>

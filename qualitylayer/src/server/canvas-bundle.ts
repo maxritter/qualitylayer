@@ -55,7 +55,7 @@ export async function retainBundle(
     throw Error("The selection is too large. Reduce its embedded assets and try again.")
   const digest = sourceRevision(data)
   const folder = join(commentsHolder(ctx, home).runtimeDir, "selection-sources")
-  const file = join(folder, digest + ".json")
+  const file = join(folder, `${digest}.json`)
   await safeArtifactPath(ctx, ctx.home, file)
   await ctx.fs.mkdir(folder)
   await safeArtifactPath(ctx, ctx.home, file)
@@ -83,7 +83,7 @@ type BundleReceipt = {
 export async function validBundle(ctx: Ctx, dir: string, receipt: BundleReceipt) {
   const { bundle: digest, packedRevision: packed, kitRevision: kit, transitions: path } = receipt
   if (!ctx.fs.readRegularFile || !/^[a-f0-9]{64}$/.test(digest)) return false
-  const file = join(dir, "selection-sources", digest + ".json")
+  const file = join(dir, "selection-sources", `${digest}.json`)
   await safeArtifactPath(ctx, ctx.home, file)
   // Other machines receive the verified still and its receipt only.
   if (!(await ctx.fs.exists(file))) return true

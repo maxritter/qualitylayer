@@ -5,7 +5,13 @@ import { useId } from "react"
 import { cutLines } from "./cut-text"
 import { OVERLAY_COLLISION } from "./placement"
 
-const Select = SelectPrimitive.Root
+function Select<Value, Multiple extends boolean | undefined = false>({
+  ...props
+}: SelectPrimitive.Root.Props<Value, Multiple>) {
+  // With a name, Base UI keeps its hidden input beside the control, not at the window's corner.
+  const name = useId()
+  return <SelectPrimitive.Root name={name} {...props} />
+}
 
 function SelectValue({ ...props }: SelectPrimitive.Value.Props) {
   return <SelectPrimitive.Value data-slot="select-value" {...props} />

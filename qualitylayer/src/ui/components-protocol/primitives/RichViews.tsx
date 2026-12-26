@@ -116,7 +116,6 @@ export function GalleryPrimitive({
     <div className="cp-gallery" data-primitive="gallery">
       {figures.map((fig) => (
         <figure key={fig.key} className="cp-gallery-item">
-          {/* biome-ignore lint/performance/noImgElement: local validated data/relative asset capture */}
           <img src={fig.src} alt={fig.caption || "Component capture"} loading="lazy" />
           {fig.caption ? <figcaption>{fig.caption}</figcaption> : null}
         </figure>

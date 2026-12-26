@@ -29,7 +29,7 @@ type ListProps = {
   entries: OutlineEntry[]
   active: string | null
   /** `false` says the section is gone, so the list's button keeps the focus. */
-  onJump: (slug: string) => boolean | void
+  onJump: (slug: string) => unknown
 }
 
 function entryTitle(entry: OutlineEntry): string {

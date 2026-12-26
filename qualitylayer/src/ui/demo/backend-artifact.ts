@@ -20,7 +20,7 @@ svg{width:100%;height:auto;display:block}
 .lbl{fill:var(--dim);font:600 12.5px Geist,system-ui,sans-serif;letter-spacing:.07em}
 .edge{stroke:var(--edge);fill:none;stroke-width:1.4}.events{stroke-dasharray:4 4}
 .chip{fill:none;stroke:var(--ink);stroke-opacity:.6}.chipt{fill:var(--ink);font:500 12.5px Geist,system-ui,sans-serif}
-.soft{fill:var(--soft);stroke:none}.risk{stroke:var(--amber);stroke-width:1.6}
+.soft{fill:var(--soft);stroke:none}
 table{width:100%;border-collapse:collapse;margin-top:12px;font-size:14px;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
 th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--dim);font-weight:500;font-size:13px}
 tr:last-child td{border-bottom:0}
@@ -79,7 +79,7 @@ ${box({ x: 40, y: 382, w: 320, h: 112, title: "Customer portal", lines: ["Plan a
 <text class="s" x="462" y="270">Admin API · audited, Finance-only</text>
 <rect class="soft" x="462" y="300" width="296" height="30" rx="15"/><text class="s" x="478" y="320">WAF · 2,000 req/s per account</text>
 <rect class="soft" x="462" y="340" width="296" height="30" rx="15"/><text class="s" x="478" y="360">Metering adds under 2 ms at p99</text>
-<rect class="soft risk" x="462" y="380" width="296" height="30" rx="15" fill="none"/><text class="s" x="478" y="400">Risky: every request passes the meter</text>
+<rect class="soft" x="462" y="380" width="296" height="30" rx="15"/><text class="s" x="478" y="400">Every request passes the meter</text>
 ${edge(360, 126, 440, 150)}${edge(360, 282, 440, 270)}${edge(360, 438, 440, 330)}
 <text class="lbl" x="860" y="52">STORES</text>
 ${box({ x: 860, y: 70, w: 340, h: 132, title: "Postgres · ledger and accounts", lines: ["41 tables: accounts, plans, invoices,", "usage windows written once, audit log"], cls: "store" })}
@@ -106,7 +106,7 @@ const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>
 <section class="cards" data-screen-label="Summary">
 <div class="card"><b>11 services · 2 regions</b><span>one gateway per region, one ledger for both</span></div>
 <div class="card"><b>Usage billing · 1 November</b><span>4 schema changes, built and in review</span></div>
-<div class="card"><b>2 open risks</b><span>meter latency at p99, the ninety-day backfill window</span></div>
+<div class="card"><b>2 limits</b><span>meter latency at p99, the ninety-day backfill window</span></div>
 <div class="card"><b>~$4,900 a month</b><span>at today's volume; usage billing adds about $310</span></div>
 </section>
 <h2>How a request travels</h2>

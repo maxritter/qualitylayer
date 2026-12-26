@@ -119,6 +119,27 @@ test.skipIf(!chrome)(
       await webExpect(frame.locator("#pay")).toHaveText("Pay €29", { timeout: 45_000 })
       await webExpect(chip).toContainText("Undone", { timeout: 45_000 })
       expect(await Bun.file(join(dir, FILE)).text()).toBe(page("Pay €29", "Pay names the amount"))
+
+      // Undo back to a version the person typed ends the same way.
+      await view.getByTestId("artifact-edit").click()
+      const title = frame.locator("h1")
+      await webExpect(title).toHaveAttribute("data-ql-text", "")
+      await title.click()
+      await view.keyboard.press("End")
+      await view.keyboard.type(" today")
+      await view.keyboard.press("Enter")
+      await webExpect.poll(() => Bun.file(join(dir, FILE)).text()).toContain("Payment today</h1>")
+      await view.getByTestId("edit-done").click()
+      await webExpect(view.getByTestId("artifact-edit")).toBeVisible()
+      const typed = await Bun.file(join(dir, FILE)).text()
+      await Bun.write(join(dir, FILE), typed.replace("Pay €29", "Pay €30"))
+      await webExpect(frame.locator("#pay")).toHaveText("Pay €30", { timeout: 45_000 })
+      await webExpect(chip).toContainText("1 change", { timeout: 45_000 })
+      await chip.getByRole("button", { name: "Undo" }).click()
+      await webExpect(frame.locator("#pay")).toHaveText("Pay €29", { timeout: 45_000 })
+      await webExpect(chip).toContainText("Undone", { timeout: 45_000 })
+      await webExpect(chip.getByRole("button", { name: "Redo" })).toBeEnabled()
+      expect(await Bun.file(join(dir, FILE)).text()).toBe(typed)
       if (process.env.QUALITYLAYER_ARTIFACT_PROOF_DIR)
         await view.screenshot({
           path: join(process.env.QUALITYLAYER_ARTIFACT_PROOF_DIR, "states-changes.png"),

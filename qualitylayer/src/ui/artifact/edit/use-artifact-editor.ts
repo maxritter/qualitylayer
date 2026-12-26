@@ -18,16 +18,25 @@ type Held = {
   drawn: string | null
   /** Another number loads the frame anew. */
   n: number
+  /** The person's own versions that were not read back yet. */
+  due: readonly string[]
 }
-const NOTHING = { html: null, drawn: null }
+const NOTHING = { html: null, drawn: null, due: [] }
+
+/** Another version was read: the person's own on its way back, or one that takes its place. */
+function readAgain(held: Held, read: string | null): Held {
+  const at = read === null ? -1 : held.due.indexOf(read)
+  if (at >= 0) return { ...held, read, due: read === held.html ? [] : held.due.slice(at + 1) }
+  // The frame was loaded with this very page, and what was typed in it since is still there.
+  const stale = held.drawn !== null && held.drawn === read
+  return { ...NOTHING, read, n: stale ? held.n + 1 : held.n }
+}
 
 function useHeldPage(read: string | null) {
   const own = useRef<string[]>([])
   const isOwn = useCallback((html: string) => own.current.includes(html), [])
   const [held, setHeld] = useState<Held>({ read, ...NOTHING, n: 0 })
-  // The version read now is either the person's own coming back, or somebody else's in its place.
-  if (held.read !== read)
-    setHeld({ ...held, read, ...(read !== null && isOwn(read) ? {} : NOTHING) })
+  if (held.read !== read) setHeld(readAgain(held, read))
   const adopt = useCallback((html: string, redraw: boolean) => {
     own.current = [...own.current, html].slice(-OWN_KEPT)
     setHeld((was) => ({
@@ -35,6 +44,7 @@ function useHeldPage(read: string | null) {
       html,
       drawn: redraw ? html : (was.drawn ?? was.read),
       n: redraw ? was.n + 1 : was.n,
+      due: [...was.due, html].slice(-OWN_KEPT),
     }))
   }, [])
   return { html: held.html ?? read, drawn: held.drawn ?? read, n: held.n, adopt, isOwn }

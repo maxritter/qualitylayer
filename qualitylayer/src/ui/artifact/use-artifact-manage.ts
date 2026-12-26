@@ -71,6 +71,7 @@ export function useArtifactManageData(manager: ArtifactManager, onClose: () => v
   const [provenance, setProvenance] = useState<ArtifactHistory | null>(null)
   const [title, setTitle] = useState("")
   const [purpose, setPurpose] = useState("")
+  const [name, setName] = useState("")
   const [html, setHtml] = useState("")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -130,6 +131,8 @@ export function useArtifactManageData(manager: ArtifactManager, onClose: () => v
     setTitle,
     purpose,
     setPurpose,
+    name,
+    setName,
     html,
     setHtml,
     busy,

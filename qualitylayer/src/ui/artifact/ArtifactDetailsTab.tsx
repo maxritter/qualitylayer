@@ -57,6 +57,8 @@ export function DetailsTab({
   setTitle,
   purpose,
   setPurpose,
+  name,
+  setName,
   busy,
   readOnly,
   expected,
@@ -70,12 +72,14 @@ export function DetailsTab({
   setTitle: (v: string) => void
   purpose: string
   setPurpose: (v: string) => void
+  /** The new name typed for a copy or a rename. */
+  name: string
+  setName: (v: string) => void
   busy: boolean
   readOnly: boolean
   expected: string
   onChange: (mutation: ArtifactMutation) => void
 }) {
-  const [name, setName] = useState("")
   return (
     <>
       {error ? null : (

@@ -152,6 +152,8 @@ export function ArtifactManage({
           setTitle={data.setTitle}
           purpose={data.purpose}
           setPurpose={data.setPurpose}
+          name={data.name}
+          setName={data.setName}
           busy={data.busy}
           readOnly={readOnly || lasting}
           expected={expected}

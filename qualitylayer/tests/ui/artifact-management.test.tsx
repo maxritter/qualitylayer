@@ -90,6 +90,33 @@ test("a failed delete keeps the artifact and unsaved title available for the sam
   ])
 })
 
+test("the name typed for a copy is still there after a look at the source", async () => {
+  const artifactMutate = mock(async () => ({ file: "artifacts/other.html", revision: "b" }))
+  const api = {
+    artifactSource: async () => source,
+    artifactHistory: async () => [],
+    artifactMutate,
+  } as unknown as Api
+  const where = { scope: "task" as const, id: "t" }
+  const manager = { api, where, file: source.file, readOnly: false, onChanged: mock() }
+  const view = rtl.render(<ArtifactManage manager={manager} onClose={mock()} />)
+  rtl.fireEvent.change(await view.findByLabelText("New artifact name"), {
+    target: { value: "my-new-name" },
+  })
+  rtl.fireEvent.click(view.getByText("Source"))
+  expect(view.queryByLabelText("New artifact name")).toBeNull()
+  rtl.fireEvent.click(view.getByText("Details"))
+  expect((view.getByLabelText("New artifact name") as HTMLInputElement).value).toBe("my-new-name")
+  rtl.fireEvent.click(view.getByRole("button", { name: "Duplicate" }))
+  await rtl.waitFor(() =>
+    expect(artifactMutate.mock.calls.at(0) as unknown[]).toEqual([
+      where,
+      source.file,
+      { action: "copy", name: "my-new-name", expected: source.revision },
+    ]),
+  )
+})
+
 const lastingView = (fixed: boolean, api: Partial<Api>) =>
   rtl.render(
     <ArtifactManage

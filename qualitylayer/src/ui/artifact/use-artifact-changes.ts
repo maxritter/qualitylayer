@@ -75,7 +75,7 @@ function useExpiry(active: boolean, ms: number, expire: () => void, watched: unk
 /** The pages seen so far, by their file: what a new one is compared with. */
 function useSeen() {
   const seen = useRef(new Map<string, Seen>())
-  return useCallback((page: string, now: Seen): Seen | null => {
+  const compare = useCallback((page: string, now: Seen): Seen | null => {
     const pages = seen.current
     // A page drawn before its artifact's details arrived was kept under no name: it is this one.
     const before = pages.get(page) ?? pages.get("")
@@ -87,6 +87,12 @@ function useSeen() {
     pages.set(page, now)
     return before === undefined || before.html === now.html ? null : before
   }, [])
+  /** The page seen is the person's version from now on, whenever its frame reports next. */
+  const typed = useCallback((page: string, html: string) => {
+    const before = seen.current.get(page)
+    if (before) seen.current.set(page, { ...before, html })
+  }, [])
+  return { compare, typed }
 }
 
 function canUndoOf(manager: ArtifactManager | undefined, file: string | null): boolean {
@@ -159,14 +165,19 @@ export function useArtifactChanges({
   isOwn?: (html: string) => boolean
 }) {
   const page = file ?? ""
-  const compare = useSeen()
+  const { compare, typed } = useSeen()
   const marks = useMarks(page)
   const { chip, washing, setChip, setWashing, undoing, settle } = marks
+
+  // An Undo that brings a version of theirs back is told by its own snapshot.
+  useEffect(() => {
+    if (html !== null && undoing.current === null && isOwn?.(html)) typed(page, html)
+  }, [html, page, isOwn, typed, undoing])
 
   const onSnapshot = useCallback(
     (items: ArtifactSnapshotItem[], document?: string) => {
       const before = html === null ? null : compare(page, { html, items, document })
-      if (before === null || html === null || isOwn?.(html)) return
+      if (before === null || html === null) return
       const step = undoing.current
       settle()
       // Undo and Redo bring back a page the person already saw: the chip turns, nothing washes, and
@@ -180,7 +191,7 @@ export function useArtifactChanges({
       setChip((shown) => chipFor(before, html, boxes, shown))
       if (boxes.length > 0) setWashing(boxes)
     },
-    [html, page, compare, isOwn, settle, setChip, setWashing, undoing],
+    [html, page, compare, settle, setChip, setWashing, undoing],
   )
 
   const pins = useMemo<ArtifactPinOverlay[]>(

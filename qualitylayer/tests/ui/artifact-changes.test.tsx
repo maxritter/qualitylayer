@@ -307,6 +307,73 @@ test("Undo, Redo and closing the chip leave no change marks on the page", async 
   expect(hook.result.current.pins).toEqual([])
 })
 
+/** The page of a person who typed `mine` in it, and what Undo wrote. */
+async function ownPage(first: string, mine: string) {
+  const { useArtifactChanges } = await import("../../src/ui/artifact/ArtifactChanges.tsx")
+  const wrote: string[] = []
+  const manager = {
+    api: {
+      artifactSource: async () => ({ revision: "r" }),
+      artifactMutate: async (_where: unknown, _file: string, { html }: { html: string }) => {
+        wrote.push(html)
+        return { file: "checkout.html", revision: "s" }
+      },
+    } as never,
+    where: { scope: "project" as const, id: "p" },
+    file: "checkout.html",
+    readOnly: false,
+    onChanged: () => {},
+  }
+  const hook = rtl.renderHook(
+    ({ html }: { html: string }) =>
+      useArtifactChanges({
+        file: "checkout.html",
+        html,
+        manager,
+        isOwn: (version) => version === mine,
+      }),
+    { initialProps: { html: first } },
+  )
+  const lands = (html: string, document = html) => {
+    hook.rerender({ html })
+    rtl.act(() => hook.result.current.onSnapshot([item("#a", html, 0)], document))
+  }
+  lands(first)
+  return { hook, lands, wrote }
+}
+const [FIRST, MINE, AGENT, NEXT] = [
+  "<p id='a'>First</p>",
+  "<p id='a'>Mine</p>",
+  "<p id='a'>Agent</p>",
+  "<p id='a'>Next</p>",
+]
+
+test("Undo of the agent's revision keeps what the person typed before it", async () => {
+  for (const reported of [true, false]) {
+    const { hook, lands, wrote } = await ownPage(FIRST, MINE)
+    // The frame holds what was typed without loading again; it says so once Edit ends, or not in time.
+    if (reported) lands(MINE, FIRST)
+    else hook.rerender({ html: MINE })
+    expect(hook.result.current.chip).toBeNull()
+    lands(AGENT)
+    await rtl.act(async () => hook.result.current.undo())
+    expect(wrote).toEqual([MINE])
+  }
+})
+
+test("Undo back to a version the person typed turns to Redo, and the agent's next one is a change", async () => {
+  const { hook, lands } = await ownPage(MINE, MINE)
+  lands(AGENT)
+  await rtl.act(async () => hook.result.current.undo())
+  lands(MINE)
+  expect(hook.result.current.chip).toMatchObject({ undone: true, busy: false })
+  lands(NEXT)
+  expect(hook.result.current.chip).toMatchObject({ count: 1, undone: false, busy: false })
+  // Typed by hand with no Undo under way, it is still no news.
+  lands(MINE)
+  expect(hook.result.current.chip).toMatchObject({ undone: false, before: MINE, after: NEXT })
+})
+
 test("the page before still reports after the next one arrived: the change is said all the same", async () => {
   const { useArtifactChanges } = await import("../../src/ui/artifact/ArtifactChanges.tsx")
   const hook = rtl.renderHook(

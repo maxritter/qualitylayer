@@ -186,6 +186,12 @@ test.skipIf(chrome === null && process.env.QUALITYLAYER_REQUIRE_RENDER !== "1")(
         expect(told).toContain(words)
       await shot(page, "real-plan-done")
 
+      // The agent draws it again and takes that back: the person's own version is on the screen again.
+      await Bun.write(at.file, wanted.replace("Print the version", "Print it"))
+      await webExpect(frame.locator("h1")).toHaveText("Print it", { timeout: 45_000 })
+      await Bun.write(at.file, wanted)
+      await webExpect(frame.locator("h1")).toHaveText("Print the version", { timeout: 45_000 })
+
       // The version from before the edit is refused; the one on the screen is taken.
       const old = await at.server.api(`${route}/gate`, {
         method: "POST",

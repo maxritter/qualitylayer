@@ -29,6 +29,7 @@ export function arrive(held: Held, version: DrawnVersion, reading: boolean): Hel
   if (held.shown === null || held.shown.file !== version.file)
     return { ...held, shown: version, next: null, newer: null }
   if (held.shown.html === version.html) return { ...held, next: null, newer: null }
+  if (held.next?.html === version.html) return held
   return reading ? { ...held, next: null, newer: version } : { ...held, next: version, newer: null }
 }
 
@@ -76,7 +77,7 @@ export function useDrawnPage({
   })
   const [error, setError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
-  /** The versions the person made here: one that arrives again is nothing new. */
+  /** The versions the person made here; another list with each one they add. */
   const own = useRef<string[]>([])
   const latest = useRef({ host, isReading })
   latest.current = { host, isReading }
@@ -85,9 +86,12 @@ export function useDrawnPage({
   useEffect(() => {
     let live = true
     setError(null)
+    const before = own.current
     latest.current.host.load(file).then(
       (html) => {
-        if (!live || own.current.includes(html)) return
+        // The person typed on while this was read: their earlier version is late. Otherwise it is the page.
+        const typedOn = own.current !== before
+        if (!live || (typedOn && own.current.includes(html))) return
         count.current += 1
         const version = { n: count.current, file, html }
         setHeld((was) => arrive(heldBy(was, owner), version, latest.current.isReading()))

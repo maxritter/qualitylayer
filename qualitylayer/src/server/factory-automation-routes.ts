@@ -41,46 +41,58 @@ export async function handleAutomationsList(deps: FactoryRouteDeps, url: URL): P
   }
   const engine = deps.engine ?? factoryEngine
   const loaded = await engine.loadFactory(deps.ctx, ref)
-  const items = await listAutomationRuntimeStates(
-    deps.ctx,
+  const items = await listAutomationRuntimeStates(deps.ctx, {
     ref,
-    checkout.root,
-    loaded.spec,
-    loaded.treeDigest,
-  )
+    checkoutRoot: checkout.root,
+    spec: loaded.spec,
+    definitionDigest: loaded.treeDigest,
+  })
   return okJson({ items })
 }
 
-export async function handleAutomationToggle(
-  deps: FactoryRouteDeps,
-  request: Request,
-): Promise<Response> {
-  if (!deps.mayChange) return forbiddenWatchOnly()
+const text = (value: unknown): string => (typeof value === "string" ? value : "")
+
+type Toggle = {
+  projectId: string
+  checkoutId: string
+  factoryId: string
+  automationId: string
+  definitionDigest: string
+  enabled: boolean
+}
+
+/** The switch a request asks for, or why it cannot be asked. */
+async function toggleOf(deps: FactoryRouteDeps, request: Request): Promise<Toggle | Response> {
   const raw = await body(request)
-  const projectId = typeof raw.projectId === "string" ? raw.projectId : ""
-  const checkoutId = typeof raw.checkoutId === "string" ? raw.checkoutId : ""
-  const factoryId = typeof raw.factoryId === "string" ? raw.factoryId : ""
-  const automationId = typeof raw.automationId === "string" ? raw.automationId : ""
+  const named = {
+    projectId: text(raw.projectId),
+    factoryId: text(raw.factoryId),
+    automationId: text(raw.automationId),
+    definitionDigest: text(raw.definitionDigest),
+  }
   const enabled = typeof raw.enabled === "boolean" ? raw.enabled : null
-  const definitionDigest = typeof raw.definitionDigest === "string" ? raw.definitionDigest : ""
-  const named = [projectId, factoryId, automationId, definitionDigest].every(Boolean)
   // It then works on this computer by itself, so switching it on is the person's own act, as allowing
   // a component's commands is. Anyone who may change things may switch it off.
   if (enabled === true && deps.humanSessionId === null)
     return errJson(403, "forbidden", "Only the person switches an automation on, in the App.")
-  if (!named || enabled === null) {
+  if (!Object.values(named).every(Boolean) || enabled === null)
     return errJson(
       400,
       "bad_args",
       "projectId, factoryId, automationId, enabled, and definitionDigest are required.",
     )
-  }
-  const checkout = await resolveCheckout(deps.ctx, projectId, checkoutId)
+  return { ...named, checkoutId: text(raw.checkoutId), enabled }
+}
+
+/** Switches one trigger of the factory as it is now. */
+async function applyToggle(deps: FactoryRouteDeps, toggle: Toggle): Promise<Response> {
+  const { automationId, enabled, definitionDigest } = toggle
+  const checkout = await resolveCheckout(deps.ctx, toggle.projectId, toggle.checkoutId)
   if (!checkout) return errJson(404, "not_found", "Project or checkout not found.")
   const ref: FactoryRef = {
     projectId: checkout.projectId,
     checkoutId: checkout.checkoutId,
-    factoryId,
+    factoryId: toggle.factoryId,
   }
   const engine = deps.engine ?? factoryEngine
   const loaded = await engine.loadFactory(deps.ctx, ref)
@@ -92,16 +104,21 @@ export async function handleAutomationToggle(
     )
   const item = await setAutomationLocallyEnabled(
     deps.ctx,
-    ref,
-    checkout.root,
-    loaded.spec,
-    automationId,
-    enabled,
-    definitionDigest,
+    { ref, checkoutRoot: checkout.root, spec: loaded.spec, definitionDigest },
+    { automationId, enabled },
   )
   if (!item) return errJson(404, "not_found", `Automation "${automationId}" not found.`)
   deps.onMutated?.()
   return okJson({ item })
+}
+
+export async function handleAutomationToggle(
+  deps: FactoryRouteDeps,
+  request: Request,
+): Promise<Response> {
+  if (!deps.mayChange) return forbiddenWatchOnly()
+  const toggle = await toggleOf(deps, request)
+  return toggle instanceof Response ? toggle : applyToggle(deps, toggle)
 }
 
 export async function handleAutomationTest(
@@ -109,10 +126,10 @@ export async function handleAutomationTest(
   request: Request,
 ): Promise<Response> {
   const raw = await body(request)
-  const projectId = typeof raw.projectId === "string" ? raw.projectId : ""
-  const checkoutId = typeof raw.checkoutId === "string" ? raw.checkoutId : ""
-  const factoryId = typeof raw.factoryId === "string" ? raw.factoryId : ""
-  const automationId = typeof raw.automationId === "string" ? raw.automationId : ""
+  const projectId = text(raw.projectId)
+  const checkoutId = text(raw.checkoutId)
+  const factoryId = text(raw.factoryId)
+  const automationId = text(raw.automationId)
   const sampleEvent =
     raw.sampleEvent && typeof raw.sampleEvent === "object" && !Array.isArray(raw.sampleEvent)
       ? (raw.sampleEvent as Record<string, unknown>)

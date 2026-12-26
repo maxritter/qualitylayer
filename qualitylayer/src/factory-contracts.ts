@@ -43,12 +43,31 @@ export type LegacyStepProjection = "plan" | "implement" | "verify"
 // 2. 5-Family Composable Building Blocks & PlanSectionEdit
 // ---------------------------------------------------------------------------
 
-export type PlanBuiltinSlotId =
+/** Sections every Plan keeps, each at its own place. */
+type UnomittablePlanSlotId =
   | "your-turn"
   | "approve"
   | "your-request"
   | "summary"
+  | "decided-with-you"
+  | "prerequisites"
+  | "reviews"
+  | "added-while-building"
+  | "read-the-plan"
+
+/** Sections that stay at their own place; a factory may leave some of them out. */
+type ImmovablePlanSlotId =
+  | UnomittablePlanSlotId
   | "success-measure"
+  | "decisions-made-for-you"
+  | "technical"
+  | "current-system"
+  | "data-and-interfaces"
+  | "engineering-decisions"
+  | "assumptions"
+
+export type PlanBuiltinSlotId =
+  | ImmovablePlanSlotId
   | "interface"
   | "diagrams"
   | "what-breaks"
@@ -60,17 +79,6 @@ export type PlanBuiltinSlotId =
   | "scope"
   | "first-release"
   | "done-means"
-  | "decided-with-you"
-  | "decisions-made-for-you"
-  | "prerequisites"
-  | "reviews"
-  | "added-while-building"
-  | "technical"
-  | "current-system"
-  | "data-and-interfaces"
-  | "engineering-decisions"
-  | "assumptions"
-  | "read-the-plan"
 
 export type PlanOptionalBlockId =
   | "ql/plan/migration-rollback"
@@ -82,16 +90,9 @@ export type PlanOptionalBlockId =
   | "ql/plan/observability-plan"
 
 export type CheckBlockId =
-  | "ql/check/project-checks"
+  // The checks QualityLayer runs itself, then the blocks with a script of their own.
+  | `ql/check/${FactoryBuiltinCheckUse}`
   | "ql/check/shell"
-  | "ql/check/qlty"
-  | "ql/check/betterleaks"
-  | "ql/check/osv-scanner"
-  | "ql/check/zizmor"
-  | "ql/check/opengrep"
-  | "ql/check/sonar"
-  | "ql/check/tla-ts"
-  | "ql/check/regression-test"
   | "ql/check/flake-soak"
   | "ql/check/bundle-budget"
   | "ql/check/migration-dry-run"

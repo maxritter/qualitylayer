@@ -356,13 +356,12 @@ describe("UTC cron watermark sleep coalescing, cross-source PR ledger, and overl
         valid: true,
       }
 
-      const disabled = await listAutomationRuntimeStates(
-        f.ctx,
+      const disabled = await listAutomationRuntimeStates(f.ctx, {
         ref,
-        f.checkoutRoot,
+        checkoutRoot: f.checkoutRoot,
         spec,
-        "digest-1",
-      )
+        definitionDigest: "digest-1",
+      })
       expect(disabled[0]?.enabledLocally).toBe(false)
       expect(disabled[0]?.nextRunAt).toBeNull()
 
@@ -370,13 +369,12 @@ describe("UTC cron watermark sleep coalescing, cross-source PR ledger, and overl
         enabledLocally: true,
         consentedDefinitionDigest: "digest-1",
       })
-      const enabled = await listAutomationRuntimeStates(
-        f.ctx,
+      const enabled = await listAutomationRuntimeStates(f.ctx, {
         ref,
-        f.checkoutRoot,
+        checkoutRoot: f.checkoutRoot,
         spec,
-        "digest-1",
-      )
+        definitionDigest: "digest-1",
+      })
       expect(enabled[0]?.enabledLocally).toBe(true)
       expect(typeof enabled[0]?.nextRunAt).toBe("number")
 

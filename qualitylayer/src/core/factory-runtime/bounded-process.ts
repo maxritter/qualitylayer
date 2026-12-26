@@ -1,0 +1,128 @@
+// One check's process: a group of its own, bounded in time and output, ended as a group.
+
+import { MAX_CHECK_OUTPUT_BYTES } from "../factory/components/result.ts"
+
+const KILL_GRACE_MS = 1500
+
+async function killProcessGroup(pid: number): Promise<void> {
+  if (pid <= 0) return
+  if (process.platform === "win32") {
+    try {
+      process.kill(pid, "SIGTERM")
+    } catch {
+      // already gone
+    }
+    return
+  }
+  try {
+    process.kill(-pid, "SIGTERM")
+  } catch {
+    try {
+      process.kill(pid, "SIGTERM")
+    } catch {
+      return
+    }
+  }
+  await new Promise((resolve) => setTimeout(resolve, KILL_GRACE_MS))
+  try {
+    process.kill(-pid, "SIGKILL")
+  } catch {
+    try {
+      process.kill(pid, "SIGKILL")
+    } catch {
+      // already terminated
+    }
+  }
+}
+
+async function readBoundedStream(
+  stream: ReadableStream<Uint8Array> | null,
+  maxBytes: number,
+  onOverflow: () => void,
+): Promise<{ text: string; bytes: number; exceeded: boolean }> {
+  if (!stream) return { text: "", bytes: 0, exceeded: false }
+  const reader = stream.getReader()
+  const chunks: Uint8Array[] = []
+  let bytes = 0
+  let exceeded = false
+  try {
+    for (;;) {
+      const chunk = await reader.read()
+      if (chunk.done) break
+      bytes += chunk.value.length
+      if (bytes > maxBytes) {
+        exceeded = true
+        const allowed = Math.max(0, maxBytes - (bytes - chunk.value.length))
+        if (allowed > 0) chunks.push(chunk.value.subarray(0, allowed))
+        onOverflow()
+        await reader.cancel().catch(() => {})
+        break
+      }
+      chunks.push(chunk.value)
+    }
+  } catch {
+    // Stream closed on abort/kill.
+  } finally {
+    reader.releaseLock()
+  }
+  return {
+    text: Buffer.concat(chunks).toString("utf8"),
+    bytes,
+    exceeded,
+  }
+}
+
+export type Ran = {
+  stdout: string
+  stderr: string
+  exitCode: number | null
+  timedOut: boolean
+  outputExceeded: boolean
+}
+
+/** Start the process, bound its time and output, and wait for it. */
+export async function runBounded(
+  argv: string[],
+  options: { cwd: string; env: Record<string, string>; timeoutMs: number; signal?: AbortSignal },
+): Promise<Ran> {
+  const proc = Bun.spawn(argv, {
+    cwd: options.cwd,
+    env: options.env,
+    stdin: "ignore",
+    stdout: "pipe",
+    stderr: "pipe",
+    detached: process.platform !== "win32",
+    // `cmd` reads its command as it is written: no second round of quotes.
+    windowsVerbatimArguments: process.platform === "win32",
+  })
+  let timedOut = false
+  let outputExceeded = false
+  const stop = () => {
+    timedOut = true
+    void killProcessGroup(proc.pid)
+  }
+  const overflow = () => {
+    outputExceeded = true
+    void killProcessGroup(proc.pid)
+  }
+  if (options.signal?.aborted) stop()
+  else options.signal?.addEventListener("abort", stop, { once: true })
+  const timer = setTimeout(stop, options.timeoutMs)
+  try {
+    const [stdout, stderr, exitCode] = await Promise.all([
+      readBoundedStream(proc.stdout, MAX_CHECK_OUTPUT_BYTES, overflow),
+      readBoundedStream(proc.stderr, MAX_CHECK_OUTPUT_BYTES, overflow),
+      proc.exited,
+    ])
+    return {
+      stdout: stdout.text,
+      stderr: stderr.text,
+      exitCode,
+      timedOut,
+      outputExceeded: outputExceeded || stdout.bytes + stderr.bytes > MAX_CHECK_OUTPUT_BYTES,
+    }
+  } finally {
+    clearTimeout(timer)
+    options.signal?.removeEventListener("abort", stop)
+  }
+}

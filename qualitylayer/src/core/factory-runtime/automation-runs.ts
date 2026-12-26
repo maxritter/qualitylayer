@@ -159,9 +159,7 @@ async function isolatedTick(
   ctx: Ctx,
   root: string,
   run: HeadlessRunner,
-  prompt: string,
-  items: PrDeltaItem[],
-  timeout: number,
+  { prompt, items, timeout }: { prompt: string; items: PrDeltaItem[]; timeout: number },
 ) {
   const cwd = await mkdtemp(join(tmpdir(), "ql-tick-"))
   let added = false
@@ -189,33 +187,32 @@ async function isolatedTick(
   }
 }
 
-export async function executeRunLog(
-  ctx: Ctx,
-  input: {
-    ref: FactoryRef
-    automation: FactoryAutomationDef
-    checkoutRoot: string
-    runner?: HeadlessRunner
-    planLeftPercent?: number
-    instructions?: string
-  },
-  items: PrDeltaItem[],
-  envelope: string,
-) {
-  let page: string | undefined
-  const def = input.automation
-  const start = ctx.clock.now()
-  const escalations: Array<AutomationRun["escalations"][number]> = []
-  const denied: string[] = []
-  const record: AutomationRun = {
-    ...input.ref,
-    automationId: def.id,
+type RunLogInput = {
+  ref: FactoryRef
+  automation: FactoryAutomationDef
+  checkoutRoot: string
+  runner?: HeadlessRunner
+  planLeftPercent?: number
+  instructions?: string
+}
+/** What a run leaves for the person, and the moves its policy kept from them. */
+type Asked = { escalations: Array<AutomationRun["escalations"][number]>; denied: string[] }
+
+function newRecord(
+  { ref, automation }: RunLogInput,
+  items: readonly PrDeltaItem[],
+  { escalations, denied }: Asked,
+  now: number,
+): AutomationRun {
+  return {
+    ...ref,
+    automationId: automation.id,
     runId: randomUUID(),
     dispatchMode: "run-log",
-    createdAt: start,
-    updatedAt: start,
+    createdAt: now,
+    updatedAt: now,
     status: "completed",
-    title: def.id,
+    title: automation.id,
     prs: items.map((p) => ({
       repository: p.repository,
       number: p.number,
@@ -228,11 +225,64 @@ export async function executeRunLog(
     escalations,
     denied,
   }
+}
+
+/** Whether the agent's plan is below the reserve the automation keeps. */
+async function belowReserve(ctx: Ctx, input: RunLogInput): Promise<boolean> {
+  const min = input.automation.minPlanLeftPercent ?? 0
+  const left = min > 0 ? (input.planLeftPercent ?? (await planLeft(ctx))) : null
+  // Only a plan known to run low holds a run back: an API key has none, and an unread one says nothing.
+  return left !== null && left < min
+}
+
+const itemOf = (
+  items: readonly PrDeltaItem[],
+  { repository, number }: { repository?: string; number?: number },
+) => items.find((p) => p.repository === repository && p.number === number)
+
+function askAboutMoves(
+  def: FactoryAutomationDef,
+  items: readonly PrDeltaItem[],
+  moves: readonly Proposal[],
+  asked: Asked,
+): void {
+  for (const { action, ...request } of moves) {
+    const item = itemOf(items, request)
+    if (!item || !["push", "merge", "reply"].includes(action)) continue
+    const { repository, number } = item
+    if (maySuggest(def, item, action))
+      asked.escalations.push({ repository, number, question: SUGGESTED[action] })
+    else asked.denied.push(`${repository} #${number} ${action}`)
+  }
+}
+
+function askQuestions(
+  items: readonly PrDeltaItem[],
+  questions: AutomationRun["escalations"],
+  asked: Asked,
+): void {
+  for (const ask of questions) {
+    if (typeof ask.question !== "string" || !ask.question.trim()) continue
+    const item = itemOf(items, ask)
+    asked.escalations.push({
+      question: ask.question.slice(0, 500),
+      ...(item ? { repository: item.repository, number: item.number } : {}),
+    })
+  }
+}
+
+export async function executeRunLog(
+  ctx: Ctx,
+  input: RunLogInput,
+  items: PrDeltaItem[],
+  envelope: string,
+) {
+  let page: string | undefined
+  const def = input.automation
+  const asked: Asked = { escalations: [], denied: [] }
+  const record = newRecord(input, items, asked, ctx.clock.now())
   try {
-    const min = def.minPlanLeftPercent ?? 0
-    const left = min > 0 ? (input.planLeftPercent ?? (await planLeft(ctx))) : null
-    // Only a plan known to run low holds a run back: an API key has none, and an unread one says nothing.
-    if (left !== null && left < min) {
+    if (await belowReserve(ctx, input)) {
       record.status = "paused"
       record.title = "Below the plan reserve"
     } else {
@@ -242,39 +292,14 @@ export async function executeRunLog(
         input.instructions ?? def.id,
         envelope,
       ].join("\n")
-      const result = await isolatedTick(
-        ctx,
-        input.checkoutRoot,
-        input.runner ?? localHeadlessRunner(ctx),
-        prompt,
-        items,
-        Math.min(600, Math.max(1, def.timeoutSeconds ?? 300)) * 1000,
-      )
+      const timeout = Math.min(600, Math.max(1, def.timeoutSeconds ?? 300)) * 1000
+      const runner = input.runner ?? localHeadlessRunner(ctx)
+      const result = await isolatedTick(ctx, input.checkoutRoot, runner, { prompt, items, timeout })
       record.title = result.summary.slice(0, 2000)
-      for (const request of result.actions ?? []) {
-        const item = items.find(
-          (p) => p.repository === request.repository && p.number === request.number,
-        )
-        if (!item || !["push", "merge", "reply"].includes(request.action)) continue
-        const label = `${item.repository} #${item.number} ${request.action}`
-        if (!maySuggest(def, item, request.action)) denied.push(label)
-        else
-          escalations.push({
-            repository: item.repository,
-            number: item.number,
-            question: SUGGESTED[request.action],
-          })
-      }
-      for (const ask of result.escalations ?? []) {
-        if (typeof ask.question !== "string" || !ask.question.trim()) continue
-        const item = items.find((p) => p.repository === ask.repository && p.number === ask.number)
-        escalations.push({
-          question: ask.question.slice(0, 500),
-          ...(item ? { repository: item.repository, number: item.number } : {}),
-        })
-      }
+      askAboutMoves(def, items, result.actions ?? [], asked)
+      askQuestions(items, result.escalations ?? [], asked)
       page = result.html
-      if (escalations.length) record.status = "waiting-human"
+      if (asked.escalations.length) record.status = "waiting-human"
     }
   } catch (error) {
     record.status = "failed"

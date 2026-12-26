@@ -19,34 +19,40 @@ export async function changedFilesSince(ctx: Ctx, root: string, base: string) {
 }
 
 // Unknown diffs cannot justify skipping a check.
+function changeReason(when: WhenCondition, files: readonly string[] | null): string | null {
+  if (!files) return null
+  const matches = (pattern: string) => {
+    const glob = new Bun.Glob(pattern)
+    return files.some((path) => glob.match(path))
+  }
+  if (when.changed?.length && !when.changed.some(matches))
+    return `Nothing changed in ${when.changed.join(", ")}.`
+  return when.notChanged?.some(matches) ? `The change touches ${when.notChanged.join(", ")}.` : null
+}
+
+function paramReason(when: WhenCondition, params: ConditionInput["params"]): string | null {
+  if (!when.param) return null
+  const value = params?.[when.param]
+  const wanted = when.in ?? [when.is ?? true]
+  if (value !== undefined && wanted.includes(value)) return null
+  return `Runs only when ${when.param} is ${wanted.join(" or ")}.`
+}
+
 export function skipReason(
   when: WhenCondition | undefined,
   files: readonly string[] | null,
   params: ConditionInput["params"],
 ): string | null {
   if (!when) return null
-  const matches = (pattern: string) => {
-    const glob = new Bun.Glob(pattern)
-    return files?.some((path) => glob.match(path))
-  }
-  if (files && when.changed?.length && !when.changed.some(matches))
-    return `Nothing changed in ${when.changed.join(", ")}.`
-  if (files && when.notChanged?.some(matches))
-    return `The change touches ${when.notChanged.join(", ")}.`
-  if (when.param) {
-    const value = params?.[when.param]
-    if (value === undefined || !(when.in ? when.in.includes(value) : value === (when.is ?? true)))
-      return `Runs only when ${when.param} is ${when.in ? when.in.join(" or ") : (when.is ?? true)}.`
-  }
+  const own = changeReason(when, files) ?? paramReason(when, params)
+  if (own) return own
   for (const clause of when.all ?? []) {
     const reason = skipReason(clause, files, params)
     if (reason) return reason
   }
-  if (when.any) {
-    const reasons = when.any.map((c) => skipReason(c, files, params))
-    if (!reasons.includes(null)) return reasons.join(" or ") || "No alternative matched"
-  }
-  return null
+  if (!when.any) return null
+  const reasons = when.any.map((c) => skipReason(c, files, params))
+  return reasons.includes(null) ? null : reasons.join(" or ") || "No alternative matched"
 }
 
 export async function runBoundedParallel<T, R>(

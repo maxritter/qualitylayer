@@ -68,6 +68,47 @@ const goOn = (attemptId: string): Missing => ({
   move: `qualitylayer factory complete --attempt ${attemptId} --not-run "<why>"`,
 })
 
+type StageSuiteRun = Awaited<ReturnType<typeof runStageSuite>>
+
+function driftRefusal({ stage, attempt }: At, ran: StageSuiteRun) {
+  return refused(
+    [
+      `The code changed while ${stage.displayName} ran, so its results cover neither version.`,
+      quotedBlock(changedLine(ran.driftedFiles)),
+    ]
+      .filter(Boolean)
+      .join("\n"),
+    [
+      {
+        what: "the checks on the code as it is now",
+        move: `qualitylayer factory complete --attempt ${attempt.attemptId}`,
+      },
+    ],
+  )
+}
+
+function missedRefusal({ stage, attempt }: At, ran: StageSuiteRun) {
+  return refused(
+    `${stage.displayName}: ${ran.held.length} required ${ran.held.length === 1 ? "check" : "checks"} could not run.\n${foundBlock(ran.held)}`,
+    [
+      ...ran.held.map((record) => ({
+        what: record.stepId,
+        move: `make it run, then qualitylayer factory complete --attempt ${attempt.attemptId}`,
+      })),
+      goOn(attempt.attemptId),
+    ],
+  )
+}
+
+/** Why the suite's results do not complete the stage, once they are kept; null when they do. */
+async function suiteHold(ctx: Ctx, task: Task, at: At, ran: StageSuiteRun) {
+  const drifted = ran.treeDrifted && ran.fact !== "suite.failed"
+  if (!drifted && ran.held.length === 0) return null
+  const saved = await keepSuite(ctx, task, at.attempt.attemptId, ran)
+  if (!saved.ok) return saved
+  return drifted ? driftRefusal(at, ran) : missedRefusal(at, ran)
+}
+
 /** The suite's result, or the refusal that names what holds the stage. */
 async function suiteResult(
   ctx: Ctx,
@@ -75,7 +116,7 @@ async function suiteResult(
   at: At,
   notRun: string | undefined,
 ): Promise<Result<StageResult>> {
-  const { run, stage, attempt } = at
+  const { run, stage } = at
   const candidate = await computeCandidateProofDigest(ctx, task.repoRoot)
   if (!stage.suite) return ok({ records: [], candidate, fact: "suite.passed" })
   // Results that stand on this very code are not run twice; a red or held one is.
@@ -84,37 +125,9 @@ async function suiteResult(
   if (kept && kept.fact !== "suite.failed" && kept.held.length === 0)
     return ok({ records: kept.records, candidate, fact: kept.fact })
   const ran = await runStageSuite(ctx, task, { run, stage, change: await stageChange(ctx, task) })
-  if (ran.treeDrifted && ran.fact !== "suite.failed" && notRun === undefined) {
-    const saved = await keepSuite(ctx, task, attempt.attemptId, ran)
-    if (!saved.ok) return saved
-    return refused(
-      [
-        `The code changed while ${stage.displayName} ran, so its results cover neither version.`,
-        quotedBlock(changedLine(ran.driftedFiles)),
-      ]
-        .filter(Boolean)
-        .join("\n"),
-      [
-        {
-          what: "the checks on the code as it is now",
-          move: `qualitylayer factory complete --attempt ${attempt.attemptId}`,
-        },
-      ],
-    )
-  }
-  if (ran.held.length > 0 && notRun === undefined) {
-    const saved = await keepSuite(ctx, task, attempt.attemptId, ran)
-    if (!saved.ok) return saved
-    return refused(
-      `${stage.displayName}: ${ran.held.length} required ${ran.held.length === 1 ? "check" : "checks"} could not run.\n${foundBlock(ran.held)}`,
-      [
-        ...ran.held.map((record) => ({
-          what: record.stepId,
-          move: `make it run, then qualitylayer factory complete --attempt ${attempt.attemptId}`,
-        })),
-        goOn(attempt.attemptId),
-      ],
-    )
+  if (notRun === undefined) {
+    const hold = await suiteHold(ctx, task, at, ran)
+    if (hold !== null) return hold
   }
   const why = notRun?.trim()
   const held = new Set(ran.held.map((record) => record.stepId))

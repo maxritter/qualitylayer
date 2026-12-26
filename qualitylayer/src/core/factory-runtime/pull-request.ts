@@ -33,6 +33,20 @@ export function prRules(run: ResolvedFactoryRun | null) {
   }
 }
 
+/** A line without what its `ql:ship` markers keep private, and whether a private block is open after it. */
+function publicPart(line: string, openBefore: boolean) {
+  let privateBlock = openBefore
+  let text = ""
+  let offset = 0
+  for (const marker of line.matchAll(/<!--\s*(\/?)ql:ship\s*-->/gi)) {
+    if (!privateBlock) text += line.slice(offset, marker.index)
+    privateBlock = !marker[1]
+    offset = marker.index + marker[0].length
+  }
+  if (!privateBlock) text += line.slice(offset)
+  return { text, privateBlock }
+}
+
 // Keep literal Markdown examples in fences. A broken opening marker fails closed.
 export function stripShip(markdown: string) {
   const prose = new Set(proseLines(markdown).map((l) => l.line))
@@ -44,15 +58,9 @@ export function stripShip(markdown: string) {
       continue
     }
     if (/^##\s+Ship\s*#*$/i.test(line.trim())) break
-    let publicText = ""
-    let offset = 0
-    for (const marker of line.matchAll(/<!--\s*(\/?)ql:ship\s*-->/gi)) {
-      if (!privateBlock) publicText += line.slice(offset, marker.index)
-      privateBlock = !marker[1]
-      offset = marker.index + marker[0].length
-    }
-    if (!privateBlock) publicText += line.slice(offset)
-    if (!privateBlock || publicText) lines.push(publicText)
+    const read = publicPart(line, privateBlock)
+    privateBlock = read.privateBlock
+    if (!privateBlock || read.text) lines.push(read.text)
   }
   return lines.join("\n").trim()
 }

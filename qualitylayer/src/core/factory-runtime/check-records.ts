@@ -26,34 +26,39 @@ const SEVERITIES = new Set<QlCheckFinding["severity"]>([
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
 
-function wellFormedFinding(value: unknown): boolean {
-  return (
-    isObject(value) &&
-    typeof value.id === "string" &&
-    typeof value.message === "string" &&
-    SEVERITIES.has(value.severity as QlCheckFinding["severity"]) &&
-    (value.classification === "unambiguous" || value.classification === "ambiguous") &&
-    (value.file === null || typeof value.file === "string")
-  )
-}
+const isText = (value: unknown): boolean => typeof value === "string"
 
-const wellFormedGap = (value: unknown): boolean =>
-  isObject(value) && typeof value.reason === "string"
+/** Each field a stored object must hold, with what makes it well-formed, in the order they are named. */
+type FieldRules = ReadonlyArray<readonly [field: string, holds: (value: unknown) => boolean]>
+
+const firstBadField = (value: Record<string, unknown>, rules: FieldRules): string | null =>
+  rules.find(([field, holds]) => !holds(value[field]))?.[0] ?? null
+
+const listOf = (rules: FieldRules) => (value: unknown) =>
+  Array.isArray(value) && value.every((each) => isObject(each) && !firstBadField(each, rules))
+
+const FINDING_RULES: FieldRules = [
+  ["id", isText],
+  ["message", isText],
+  ["severity", (value) => SEVERITIES.has(value as QlCheckFinding["severity"])],
+  ["classification", (value) => value === "unambiguous" || value === "ambiguous"],
+  ["file", (value) => value === null || isText(value)],
+]
+
+const RECORD_RULES: FieldRules = [
+  ["stepId", (value) => isText(value) && value !== ""],
+  ["outcome", (value) => OUTCOMES.has(value as CheckOutcome)],
+  ["summary", isText],
+  ["candidateDigest", isText],
+  ["durationMs", (value) => typeof value === "number"],
+  ["point", (value) => ["slice", "suite", "review"].includes(value as string)],
+  ["findings", listOf(FINDING_RULES)],
+  ["notChecked", listOf([["reason", isText]])],
+]
 
 /** The first field of a record that is missing or malformed; null when the record is whole. */
-function badField(value: unknown): string | null {
-  if (!isObject(value)) return "record"
-  if (typeof value.stepId !== "string" || value.stepId === "") return "stepId"
-  if (!OUTCOMES.has(value.outcome as CheckOutcome)) return "outcome"
-  if (typeof value.summary !== "string") return "summary"
-  if (typeof value.candidateDigest !== "string") return "candidateDigest"
-  if (typeof value.durationMs !== "number") return "durationMs"
-  if (!["slice", "suite", "review"].includes(value.point as string)) return "point"
-  if (!Array.isArray(value.findings) || !value.findings.every(wellFormedFinding)) return "findings"
-  if (!Array.isArray(value.notChecked) || !value.notChecked.every(wellFormedGap))
-    return "notChecked"
-  return null
-}
+const badField = (value: unknown): string | null =>
+  isObject(value) ? firstBadField(value, RECORD_RULES) : "record"
 
 /** Why these records cannot be kept, or null. */
 export function recordsProblem(records: unknown): string | null {

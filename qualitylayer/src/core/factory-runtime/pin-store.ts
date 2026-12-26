@@ -1,117 +1,36 @@
 // Immutable content-addressed pinFormat: 2 store (`factory.lock.json`) and append-only execution
 // journal (`factory-journal.ndjson`). Fails closed on older/unknown pin formats or corrupted state.
 
-import { createHash, randomUUID } from "node:crypto"
+import { randomUUID } from "node:crypto"
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
-import type { FactoryRef, ResolvedFactoryRun } from "../../factory-contracts.ts"
-import { projectRuntimeDir, taskRuntimeDir } from "../paths.ts"
-import { withWholeRecords } from "./check-records.ts"
+import type { ResolvedFactoryRun } from "../../factory-contracts.ts"
+import { taskRuntimeDir } from "../paths.ts"
+import { assertSafeRuntimeId, factoryLockPath, factoryRunsDir, stagedPinDir } from "./paths.ts"
 import {
-  assertSafeRuntimeId,
-  factoryJournalPath,
-  factoryLockPath,
-  factoryOutboxPath,
-  factoryRunsDir,
-  stagedPinDir,
-} from "./paths.ts"
+  assertValidPinRecord,
+  PIN_FORMAT_VERSION,
+  type PinStoreRecord,
+  REDUCER_VERSION,
+  readFactoryPin,
+} from "./pin-record.ts"
+import { writeRunIndexEntry } from "./run-index.ts"
+import { appendFactoryJournal } from "./run-journal.ts"
 
-export const PIN_FORMAT_VERSION = 2 as const
-export const REDUCER_VERSION = 1 as const
-
-export type FactoryJournalEntry = {
-  seq: number
-  ts: number
-  runId: string
-  revision: number
-  inputId: string
-  event: string
-  stageId?: string | null
-  attemptId?: string | null
-  detail?: Record<string, unknown>
-}
-
-export type FactoryOutboxIntent = {
-  id: string
-  ts: number
-  runId: string
-  revision: number
-  kind:
-    | "enter-stage"
-    | "run-suite"
-    | "run-reviews"
-    | "await-human"
-    | "blocked-recovery"
-    | "completed"
-    | "failed"
-    | "cancelled"
-  stageId?: string | null
-  attemptId?: string | null
-  workerId?: string | null
-  payload?: Record<string, unknown>
-}
-
-export type PinStoreRecord = {
-  pinFormat: typeof PIN_FORMAT_VERSION
-  reducerVersion: typeof REDUCER_VERSION
-  run: ResolvedFactoryRun
-  /** Ordered applied inputIds for strict reducer idempotency. */
-  appliedInputIds: string[]
-  /** Optional pinned raw files (e.g. component view.html) captured at launch time. */
-  pinnedComponentViews?: Record<string, { html: string; viewDigest: string }>
-}
-
-export class FactoryPinError extends Error {
-  override name = "FactoryPinError"
-}
-
-/** Compute canonical SHA-256 digest for any content payload. */
-export function sha256Text(text: string): string {
-  return createHash("sha256").update(text).digest("hex")
-}
-
-/** Validate a loaded pin record strictly; fails closed on older/unknown pin formats. */
-export function assertValidPinRecord(raw: unknown): PinStoreRecord {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
-    throw new FactoryPinError("factory.lock.json must be a JSON object.")
-  }
-  const obj = raw as Partial<PinStoreRecord>
-  if (obj.pinFormat !== PIN_FORMAT_VERSION) {
-    throw new FactoryPinError(
-      `Unsupported factory.lock.json pinFormat (${String(obj.pinFormat)}); expected ${PIN_FORMAT_VERSION}.`,
-    )
-  }
-  if (obj.reducerVersion !== REDUCER_VERSION) {
-    throw new FactoryPinError(
-      `Unsupported factory.lock.json reducerVersion (${String(obj.reducerVersion)}); expected ${REDUCER_VERSION}.`,
-    )
-  }
-  const run = obj.run
-  if (
-    !run ||
-    typeof run !== "object" ||
-    run.pinFormat !== PIN_FORMAT_VERSION ||
-    run.reducerVersion !== REDUCER_VERSION ||
-    typeof run.runId !== "string" ||
-    typeof run.factoryId !== "string" ||
-    typeof run.definitionDigest !== "string" ||
-    !Array.isArray(run.attempts) ||
-    !Array.isArray(run.scopeStack)
-  ) {
-    throw new FactoryPinError("factory.lock.json contains an invalid ResolvedFactoryRun payload.")
-  }
-  return {
-    pinFormat: PIN_FORMAT_VERSION,
-    reducerVersion: REDUCER_VERSION,
-    run: withWholeRecords(run),
-    appliedInputIds: Array.isArray(obj.appliedInputIds)
-      ? obj.appliedInputIds.filter((id): id is string => typeof id === "string")
-      : [],
-    ...(obj.pinnedComponentViews && typeof obj.pinnedComponentViews === "object"
-      ? { pinnedComponentViews: obj.pinnedComponentViews }
-      : {}),
-  }
-}
+export {
+  FactoryPinError,
+  type PinStoreRecord,
+  readFactoryPin,
+  sha256Text,
+} from "./pin-record.ts"
+export { listFactoryRuns, locateFactoryRunDir } from "./run-index.ts"
+export {
+  appendFactoryJournal,
+  appendFactoryOutbox,
+  type FactoryOutboxIntent,
+  readFactoryJournal,
+  readFactoryOutbox,
+} from "./run-journal.ts"
 
 /** Stage an immutable factory pin before task reservation completes (crash-safe launch transaction). */
 export async function stageFactoryPin(
@@ -191,21 +110,6 @@ export async function writeFactoryPin(
   return valid
 }
 
-/** Read and strictly validate `factory.lock.json` from a task or standalone run directory. */
-export async function readFactoryPin(ctx: Ctx, runDir: string): Promise<PinStoreRecord | null> {
-  const path = factoryLockPath(runDir)
-  if (!(await ctx.fs.exists(path))) return null
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(await ctx.fs.readFile(path))
-  } catch (error) {
-    throw new FactoryPinError(
-      `factory.lock.json is unreadable: ${error instanceof Error ? error.message : String(error)}`,
-    )
-  }
-  return assertValidPinRecord(parsed)
-}
-
 /** Read only the ResolvedFactoryRun from a task runtime folder, returning null if none exists. */
 export async function readTaskFactoryRun(
   ctx: Ctx,
@@ -213,169 +117,4 @@ export async function readTaskFactoryRun(
 ): Promise<ResolvedFactoryRun | null> {
   const record = await readFactoryPin(ctx, runtimeDir)
   return record ? record.run : null
-}
-
-/** Append one immutable journal line to `factory-journal.ndjson`. */
-export async function appendFactoryJournal(
-  ctx: Ctx,
-  runDir: string,
-  entry: FactoryJournalEntry,
-): Promise<void> {
-  await ctx.fs.mkdir(runDir)
-  await ctx.fs.append(factoryJournalPath(runDir), `${JSON.stringify(entry)}\n`)
-}
-
-/** Read all valid execution journal entries for a run directory. */
-export async function readFactoryJournal(ctx: Ctx, runDir: string): Promise<FactoryJournalEntry[]> {
-  const path = factoryJournalPath(runDir)
-  if (!(await ctx.fs.exists(path))) return []
-  const raw = await ctx.fs.readFile(path)
-  const entries: FactoryJournalEntry[] = []
-  for (const line of raw.split("\n")) {
-    const trimmed = line.trim()
-    if (!trimmed) continue
-    try {
-      entries.push(JSON.parse(trimmed) as FactoryJournalEntry)
-    } catch {
-      // Ignore a trailing torn line from a mid-write crash; earlier lines stand.
-    }
-  }
-  return entries
-}
-
-/** Append an outbox intent written by the reducer to be executed outside the lock. */
-export async function appendFactoryOutbox(
-  ctx: Ctx,
-  runDir: string,
-  intent: FactoryOutboxIntent,
-): Promise<void> {
-  await ctx.fs.mkdir(runDir)
-  await ctx.fs.append(factoryOutboxPath(runDir), `${JSON.stringify(intent)}\n`)
-}
-
-/** Read pending/recorded outbox intents for a run directory. */
-export async function readFactoryOutbox(ctx: Ctx, runDir: string): Promise<FactoryOutboxIntent[]> {
-  const path = factoryOutboxPath(runDir)
-  if (!(await ctx.fs.exists(path))) return []
-  const raw = await ctx.fs.readFile(path)
-  const out: FactoryOutboxIntent[] = []
-  for (const line of raw.split("\n")) {
-    const trimmed = line.trim()
-    if (!trimmed) continue
-    try {
-      out.push(JSON.parse(trimmed) as FactoryOutboxIntent)
-    } catch {
-      // Ignore torn line.
-    }
-  }
-  return out
-}
-
-type RunIndexEntry = {
-  runId: string
-  projectId: string
-  checkoutId: string
-  factoryId: string
-  taskSlug: string | null
-  runDir: string
-  updatedAt: number
-}
-
-async function writeRunIndexEntry(
-  ctx: Ctx,
-  run: ResolvedFactoryRun,
-  runDir: string,
-): Promise<void> {
-  const indexDir = factoryRunsDir(ctx, run.projectId)
-  await ctx.fs.mkdir(indexDir)
-  const indexPath = join(indexDir, `${assertSafeRuntimeId(run.runId, "runId")}.index.json`)
-  const entry: RunIndexEntry = {
-    runId: run.runId,
-    projectId: run.projectId,
-    checkoutId: run.checkoutId,
-    factoryId: run.factoryId,
-    taskSlug: run.taskSlug,
-    runDir,
-    updatedAt: run.updatedAt,
-  }
-  await ctx.fs.atomicWrite(indexPath, `${JSON.stringify(entry, null, 2)}\n`)
-}
-
-/** Locate the run directory for a given `(projectId, runId)`. */
-export async function locateFactoryRunDir(
-  ctx: Ctx,
-  projectId: string,
-  runId: string,
-): Promise<string | null> {
-  const indexPath = join(
-    factoryRunsDir(ctx, projectId),
-    `${assertSafeRuntimeId(runId, "runId")}.index.json`,
-  )
-  if (await ctx.fs.exists(indexPath)) {
-    try {
-      const entry = JSON.parse(await ctx.fs.readFile(indexPath)) as Partial<RunIndexEntry>
-      if (typeof entry.runDir === "string" && (await ctx.fs.exists(factoryLockPath(entry.runDir))))
-        return entry.runDir
-    } catch {
-      // Fall through to scan.
-    }
-  }
-  const tasksDir = join(projectRuntimeDir(ctx, projectId), "tasks")
-  if (await ctx.fs.exists(tasksDir)) {
-    for (const slug of await ctx.fs.readdir(tasksDir)) {
-      const candidate = join(tasksDir, slug)
-      try {
-        const pin = await readFactoryPin(ctx, candidate)
-        if (pin?.run.runId === runId) return candidate
-      } catch {
-        // Ignore invalid/unrelated task folders.
-      }
-    }
-  }
-  return null
-}
-
-/** List all pinned runs matching a checkout-scoped `FactoryRef`, newest first. */
-export async function listFactoryRuns(ctx: Ctx, ref: FactoryRef): Promise<ResolvedFactoryRun[]> {
-  const seen = new Map<string, ResolvedFactoryRun>()
-  const visited = new Set<string>()
-  const collect = async (dir: string) => {
-    if (visited.has(dir)) return
-    const pin = await readFactoryPin(ctx, dir)
-    visited.add(dir)
-    if (!pin || pin.run.projectId !== ref.projectId || pin.run.factoryId !== ref.factoryId) return
-    if (!ref.checkoutId || pin.run.checkoutId === ref.checkoutId) seen.set(pin.run.runId, pin.run)
-  }
-  const indexDir = factoryRunsDir(ctx, ref.projectId)
-  if (await ctx.fs.exists(indexDir)) {
-    for (const name of await ctx.fs.readdir(indexDir)) {
-      if (!name.endsWith(".index.json")) continue
-      try {
-        const entry = JSON.parse(
-          await ctx.fs.readFile(join(indexDir, name)),
-        ) as Partial<RunIndexEntry>
-        if (
-          (ref.checkoutId && entry.checkoutId !== ref.checkoutId) ||
-          entry.factoryId !== ref.factoryId ||
-          typeof entry.runDir !== "string"
-        )
-          continue
-        await collect(entry.runDir)
-      } catch {
-        // Skip corrupt index entries without hiding healthy runs.
-      }
-    }
-  }
-  const tasksDir = join(projectRuntimeDir(ctx, ref.projectId), "tasks")
-  if (await ctx.fs.exists(tasksDir)) {
-    for (const slug of await ctx.fs.readdir(tasksDir)) {
-      const candidate = join(tasksDir, slug)
-      try {
-        await collect(candidate)
-      } catch {
-        // Skip corrupt pins.
-      }
-    }
-  }
-  return [...seen.values()].sort((a, b) => b.createdAt - a.createdAt)
 }

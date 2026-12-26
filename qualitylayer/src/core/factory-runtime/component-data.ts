@@ -12,67 +12,12 @@ import type {
 } from "../../factory-contracts.ts"
 import { renderFallbackMarkdown } from "../factory/component-render.ts"
 import type { ComponentEnginePort } from "../factory/ports.ts"
-import { fenceBodyStart, skipWhitespace } from "../text-boundaries.ts"
 import { resolveContainedPath } from "./paths.ts"
+import { extractQlDataFences } from "./ql-data-fences.ts"
+
+export { extractQlDataFences } from "./ql-data-fences.ts"
 
 const MAX_DATA_FILE_BYTES = 192 * 1024
-const QL_DATA_OPEN = "```ql-data"
-const REF_PREFIX = "component="
-
-function refEnd(text: string, at: number): number {
-  let end = at
-  while (end < text.length && text.charAt(end) !== "`" && !/\s/.test(text.charAt(end))) end++
-  return end
-}
-
-/** `/```ql-data\s+(?:component=)?([^\s`]+)\s*\r?\n([\s\S]*?)```/g` in one linear pass. */
-function* qlDataFences(markdown: string): Generator<{ ref: string; body: string }> {
-  let open = markdown.indexOf(QL_DATA_OPEN)
-  while (open !== -1) {
-    const afterOpen = open + QL_DATA_OPEN.length
-    const refStart = skipWhitespace(markdown, afterOpen)
-    const end = refEnd(markdown, refStart)
-    const bodyStart = refStart > afterOpen && end > refStart ? fenceBodyStart(markdown, end) : -1
-    if (bodyStart === -1) {
-      open = markdown.indexOf(QL_DATA_OPEN, open + 1)
-      continue
-    }
-    // No later block can close once this one cannot.
-    const close = markdown.indexOf("```", bodyStart)
-    if (close === -1) return
-    // The optional prefix needs a reference after it; otherwise `component=` itself is the reference.
-    const prefixed = markdown.startsWith(REF_PREFIX, refStart) && end > refStart + REF_PREFIX.length
-    yield {
-      ref: markdown.slice(prefixed ? refStart + REF_PREFIX.length : refStart, end),
-      body: markdown.slice(bodyStart, close),
-    }
-    open = markdown.indexOf(QL_DATA_OPEN, close + 3)
-  }
-}
-
-/**
- * Extract fenced ` ```ql-data <component-ref> ` or ` ```ql-data component=<component-ref> `
- * JSON payload blocks from a Markdown document.
- */
-export function extractQlDataFences(
-  markdown: string,
-): Map<ComponentRef, { rawJson: string; data: unknown | null; error?: string }> {
-  const out = new Map<ComponentRef, { rawJson: string; data: unknown | null; error?: string }>()
-  for (const fence of qlDataFences(markdown)) {
-    const ref = fence.ref as ComponentRef
-    const body = fence.body
-    try {
-      out.set(ref, { rawJson: body, data: JSON.parse(body) })
-    } catch (error) {
-      out.set(ref, {
-        rawJson: body,
-        data: null,
-        error: error instanceof Error ? error.message : "Invalid JSON inside ql-data block.",
-      })
-    }
-  }
-  return out
-}
 
 /** Read `.qualitylayer/tasks/<slug>/data/<stage>.json` safely within the checkout boundary. */
 export async function readStageDataFile(
@@ -94,88 +39,110 @@ export async function readStageDataFile(
   }
 }
 
+type SectionInput = {
+  component: ComponentRef
+  componentDigest: string
+  title: string
+  render: ComponentRenderSpec
+  source: ComponentDataSource
+  markdown: string
+  fileContent?: string | null
+  explicitData?: unknown
+  readOnly?: boolean
+}
+
+type SectionData = {
+  data: unknown | null
+  fallbackMarkdown: string
+  diagnostics: FactoryDiagnostic[]
+}
+
+/** Data handed over as it is; the Markdown is drawn from it when that gives any. */
+function explicitSectionData(input: SectionInput): SectionData {
+  const tree = input.render.tier === 1 ? input.render.tree : input.render.fallback
+  const generated = renderFallbackMarkdown(tree, input.explicitData)
+  const fallbackMarkdown = generated.trim().length > 0 ? generated : input.markdown
+  return { data: input.explicitData, fallbackMarkdown, diagnostics: [] }
+}
+
+/** The data as the component engine reads it; null when it cannot. */
+function engineSectionData(
+  input: SectionInput,
+  port: Pick<ComponentEnginePort, "resolveSectionData">,
+): SectionData | null {
+  try {
+    const res = port.resolveSectionData({
+      render: input.render,
+      source: input.source,
+      markdown: input.markdown,
+      file: input.fileContent ?? null,
+    })
+    return {
+      data: res.data,
+      fallbackMarkdown: res.fallbackMarkdown || input.markdown,
+      diagnostics: [...res.diagnostics],
+    }
+  } catch {
+    // Fall back to direct fence/file parsing.
+    return null
+  }
+}
+
+function fenceData(input: SectionInput): Pick<SectionData, "data" | "diagnostics"> {
+  const hit = extractQlDataFences(input.markdown).get(input.component)
+  if (!hit?.error) return { data: hit?.data ?? null, diagnostics: [] }
+  const file = `${input.component}:ql-data`
+  return {
+    data: null,
+    diagnostics: [{ severity: "warning", code: "ql-data-invalid-json", message: hit.error, file }],
+  }
+}
+
+function fileData(
+  component: ComponentRef,
+  content: string,
+): Pick<SectionData, "data" | "diagnostics"> {
+  try {
+    return { data: JSON.parse(content), diagnostics: [] }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Invalid stage data JSON."
+    const file = `${component}:data`
+    return {
+      data: null,
+      diagnostics: [{ severity: "warning", code: "stage-data-invalid-json", message, file }],
+    }
+  }
+}
+
+/** The data read straight from the document's fence or the stage's data file. */
+function parsedSectionData(input: SectionInput): SectionData {
+  const fallbackMarkdown = input.markdown
+  if (input.source === "fence") return { ...fenceData(input), fallbackMarkdown }
+  if (input.source === "file" && input.fileContent)
+    return { ...fileData(input.component, input.fileContent), fallbackMarkdown }
+  return { data: null, fallbackMarkdown, diagnostics: [] }
+}
+
 /**
  * Project one component section safely with document-first degradation:
  * Missing or malformed `ql-data` NEVER blanks or rejects the section — the human-readable
  * Markdown always survives cleanly alongside non-blocking diagnostics.
  */
 export function projectComponentSection(
-  input: {
-    component: ComponentRef
-    componentDigest: string
-    title: string
-    render: ComponentRenderSpec
-    source: ComponentDataSource
-    markdown: string
-    fileContent?: string | null
-    explicitData?: unknown
-    readOnly?: boolean
-  },
+  input: SectionInput,
   port?: Pick<ComponentEnginePort, "resolveSectionData">,
 ): { view: ComponentSectionView; diagnostics: FactoryDiagnostic[] } {
-  const diagnostics: FactoryDiagnostic[] = []
-  let resolvedData: unknown | null = null
-  let fallbackMarkdown = input.markdown
-
-  if (input.explicitData !== undefined) {
-    resolvedData = input.explicitData
-    const tree = input.render.tier === 1 ? input.render.tree : input.render.fallback
-    const generated = renderFallbackMarkdown(tree, resolvedData)
-    if (generated.trim().length > 0) fallbackMarkdown = generated
-  } else {
-    let resolvedByPort = false
-    if (port) {
-      try {
-        const res = port.resolveSectionData({
-          render: input.render,
-          source: input.source,
-          markdown: input.markdown,
-          file: input.fileContent ?? null,
-        })
-        resolvedData = res.data
-        fallbackMarkdown = res.fallbackMarkdown || input.markdown
-        diagnostics.push(...res.diagnostics)
-        resolvedByPort = true
-      } catch {
-        // Fall back to direct fence/file parsing.
-      }
-    }
-    if (!resolvedByPort) {
-      if (input.source === "fence") {
-        const fences = extractQlDataFences(input.markdown)
-        const hit = fences.get(input.component)
-        if (hit?.error) {
-          diagnostics.push({
-            severity: "warning",
-            code: "ql-data-invalid-json",
-            message: hit.error,
-            file: `${input.component}:ql-data`,
-          })
-        } else if (hit) {
-          resolvedData = hit.data
-        }
-      } else if (input.source === "file" && input.fileContent) {
-        try {
-          resolvedData = JSON.parse(input.fileContent)
-        } catch (error) {
-          diagnostics.push({
-            severity: "warning",
-            code: "stage-data-invalid-json",
-            message: error instanceof Error ? error.message : "Invalid stage data JSON.",
-            file: `${input.component}:data`,
-          })
-        }
-      }
-    }
-  }
-
+  const { data, fallbackMarkdown, diagnostics } =
+    input.explicitData !== undefined
+      ? explicitSectionData(input)
+      : ((port ? engineSectionData(input, port) : null) ?? parsedSectionData(input))
   return {
     view: {
       component: input.component,
       componentDigest: input.componentDigest,
       title: input.title,
       render: input.render,
-      data: resolvedData,
+      data,
       fallbackMarkdown: fallbackMarkdown || input.markdown,
       readOnly: input.readOnly ?? true,
     },

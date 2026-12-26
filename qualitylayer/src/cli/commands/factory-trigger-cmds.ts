@@ -65,7 +65,11 @@ async function listTriggers(ctx: Ctx, place: Place, id?: string): Promise<Result
   for (const each of ids) {
     const { ref, spec, treeDigest } = await loadAt(ctx, place, each)
     items.push(
-      ...(await listAutomationRuntimeStates(ctx, ref, place.root, spec, treeDigest, running)),
+      ...(await listAutomationRuntimeStates(
+        ctx,
+        { ref, checkoutRoot: place.root, spec, definitionDigest: treeDigest },
+        running,
+      )),
     )
   }
   const lines = items.map(stateLine)
@@ -111,7 +115,11 @@ async function tryTrigger(named: Named): Promise<Result<unknown>> {
 async function triggerOff(named: Named): Promise<Result<unknown>> {
   const { ctx, place, id } = named
   const { ref, spec, treeDigest } = await withTrigger(named)
-  const item = await setAutomationLocallyEnabled(ctx, ref, place.root, spec, id, false, treeDigest)
+  const item = await setAutomationLocallyEnabled(
+    ctx,
+    { ref, checkoutRoot: place.root, spec, definitionDigest: treeDigest },
+    { automationId: id, enabled: false },
+  )
   return {
     ok: true,
     data: { item },

@@ -10,9 +10,9 @@
 import { join } from "node:path"
 import { reduce } from "#engine"
 import type { Ctx } from "../../ctx.ts"
-import type { FactoryGateDef, FactorySpec, ResolvedFactoryRun } from "../../factory-contracts.ts"
+import type { ResolvedFactoryRun } from "../../factory-contracts.ts"
 import type { ReducerInput, ReducerResult } from "../engine-client/contract.ts"
-import { automaticCycle } from "../factory/graph.ts"
+import { assertCompletableGraph } from "./completable-graph.ts"
 import { changedFilesSince } from "./conditions.ts"
 import { type Refusal, settleDecision } from "./decisions.ts"
 import { engineOverstep } from "./engine-check.ts"
@@ -31,82 +31,7 @@ export type {
   ReducerResult,
   SuiteFact,
 } from "../engine-client/contract.ts"
-
-function isFinalNonSkippableGate(gate: FactoryGateDef): boolean {
-  return gate.kind === "approve" && gate.final === true && gate.skipWhen === undefined
-}
-
-/**
- * Prove static execution invariants on a `FactorySpec`:
- * 1. Every completing path of a `task` or `review` factory crosses a non-skippable `final: true`
- *    human approval gate (including when custom stage components are used).
- * 2. Every automatic cycle has a finite per-source return budget (`loop.maxRounds !== null && >= 1`).
- */
-export function assertCompletableGraph(
-  spec: FactorySpec,
-): { ok: true } | { ok: false; message: string } {
-  const stages = spec.blueprint.stages
-  const order =
-    spec.blueprint.stageOrder.length > 0 ? spec.blueprint.stageOrder : Object.keys(stages)
-  if (order.length === 0) return { ok: false, message: "Factory blueprint declares no stages." }
-
-  const cycle = automaticCycle(spec.blueprint)
-  if (cycle) return { ok: false, message: cycle }
-
-  if (spec.kind === "automation") return { ok: true }
-
-  // DFS from start stages: ensure no completing path skips a non-skippable final approval gate.
-  const starts =
-    spec.blueprint.start.length > 0
-      ? spec.blueprint.start.map((e) => e.stage)
-      : order[0]
-        ? [order[0]]
-        : []
-
-  const visited = new Set<string>()
-  const dfs = (stageId: string, sawFinalApprove: boolean): string | null => {
-    const stateKey = `${stageId}:${sawFinalApprove ? "1" : "0"}`
-    if (visited.has(stateKey)) return null
-    visited.add(stateKey)
-
-    if (stageId === "end") {
-      return sawFinalApprove
-        ? null
-        : 'Completing path ending at "end" does not cross a non-skippable final: true approval gate.'
-    }
-
-    const stage = stages[stageId]
-    if (!stage) return `Unknown stage "${stageId}" in blueprint graph.`
-
-    const hasOwnFinal = Object.values(stage.gates).some(isFinalNonSkippableGate)
-    const nextSaw = sawFinalApprove || hasOwnFinal
-
-    // A stage can complete the run if it has no forward/success outgoing edge (loopback edges like
-    // `gate.changes-requested`, `suite.failed`, `reviews.blocking` do not prevent completion here).
-    const forwardOutgoing = stage.to.filter(
-      (edge) =>
-        edge.stage !== stageId &&
-        edge.fact !== "gate.changes-requested" &&
-        edge.fact !== "suite.failed" &&
-        edge.fact !== "reviews.blocking",
-    )
-    if (forwardOutgoing.length === 0 && !nextSaw) {
-      return `Completing path ending at "${stageId}" does not cross a non-skippable final: true approval gate.`
-    }
-    for (const edge of stage.to) {
-      if (edge.stage === stageId) continue
-      const err = dfs(edge.stage, nextSaw)
-      if (err !== null) return err
-    }
-    return null
-  }
-
-  for (const startId of starts) {
-    const err = dfs(startId, false)
-    if (err !== null) return { ok: false, message: err }
-  }
-  return { ok: true }
-}
+export { assertCompletableGraph } from "./completable-graph.ts"
 
 /** New commits or feedback on the change take back an approval already given. */
 function withdrawApprovals(run: ResolvedFactoryRun, now: number): ReducerResult {

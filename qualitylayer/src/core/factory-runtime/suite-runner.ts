@@ -21,12 +21,13 @@ import type { ParsedComponent } from "../factory/components/manifest.ts"
 import { resolveComponent } from "../factory/components/resolve.ts"
 import { type DeterministicVerifyReport, runDeterministicVerify } from "../verify-deterministic.ts"
 import { builtinResult, type CheckResult, SCAN_OF } from "./builtin-checks.ts"
-import { type CandidateState, candidateState } from "./candidate-digest.ts"
+import { candidateState } from "./candidate-digest.ts"
 import { DEFAULT_SLICE_TIMEOUT_SECONDS, runScrubbedCheckCommand } from "./component-commands.ts"
 import { hasValidGrant } from "./component-consent.ts"
 import { type ConditionInput, runBoundedParallel, skipReason } from "./conditions.ts"
 import type { SuiteFact } from "./reducer.ts"
 import { regressionTest } from "./regression-test.ts"
+import { trackedChanged, untrackedChanges } from "./suite-drift.ts"
 import type { SuiteWatch } from "./suite-progress.ts"
 
 export type SuiteRunInput = {
@@ -219,25 +220,23 @@ function otherVersion(run: Run, { ref, digest, version }: ParsedComponent["descr
   return `${ref} changed since this task started: it runs ${which(pinned.version, pinned.digest)}, and the checkout holds ${which(version, digest)}. Put the block's files back as they were, or start a new task to use the new version.`
 }
 
-async function runComponent(
+type ComponentStep = Extract<FactorySuiteStep, { kind: "component" }>
+
+/** A block without a command names a built-in check, which runs in its place. */
+async function withoutCommand(run: Run, component: ParsedComponent, ref: string) {
+  const use = builtinUse(component.engineId)
+  return use ? builtin(run, use) : notRun(`${ref} has no command.`)
+}
+
+/** Why a block's command does not run here, or null: nothing for it to check, or no permission yet. */
+async function commandHold(
   run: Run,
-  step: Extract<FactorySuiteStep, { kind: "component" }>,
-): Promise<ComponentCheckRecord> {
-  const component = await resolveComponent(run.ctx, run.repoRoot, run.scope, step.component)
-  if (!component) return recordOf(run, step, notRun(`${step.component} is not in this checkout.`))
-  const { command, descriptor } = component
-  const changed = otherVersion(run, descriptor)
-  if (changed !== null) return recordOf(run, step, notRun(changed))
-  if (!command) {
-    const use = builtinUse(component.engineId)
-    return recordOf(
-      run,
-      step,
-      use ? await builtin(run, use) : notRun(`${step.component} has no command.`),
-    )
-  }
-  const idle = step.when ? null : skipReason({ changed: command.whenChanged }, run.changedFiles, {})
-  if (idle) return recordOf(run, step, { outcome: "not-needed", summary: idle, reason: idle })
+  step: ComponentStep,
+  descriptor: ParsedComponent["descriptor"],
+  whenChanged: NonNullable<ParsedComponent["command"]>["whenChanged"],
+): Promise<CheckResult | null> {
+  const idle = step.when ? null : skipReason({ changed: whenChanged }, run.changedFiles, {})
+  if (idle) return { outcome: "not-needed", summary: idle, reason: idle }
   const allowed =
     descriptor.origin === "builtin" ||
     (await hasValidGrant(run.ctx, run.scope, {
@@ -246,12 +245,23 @@ async function runComponent(
       digest: descriptor.digest,
       capabilities: ["commands"],
     }))
-  if (!allowed)
-    return recordOf(run, step, {
-      outcome: "unverified",
-      summary: NEEDS_PERMISSION,
-      reason: `${step.component} runs once a person allows it: Factories › ${run.owner.id} in the App.`,
-    })
+  if (allowed) return null
+  return {
+    outcome: "unverified",
+    summary: NEEDS_PERMISSION,
+    reason: `${step.component} runs once a person allows it: Factories › ${run.owner.id} in the App.`,
+  }
+}
+
+async function runComponent(run: Run, step: ComponentStep): Promise<ComponentCheckRecord> {
+  const component = await resolveComponent(run.ctx, run.repoRoot, run.scope, step.component)
+  if (!component) return recordOf(run, step, notRun(`${step.component} is not in this checkout.`))
+  const { command, descriptor } = component
+  const changed = otherVersion(run, descriptor)
+  if (changed !== null) return recordOf(run, step, notRun(changed))
+  if (!command) return recordOf(run, step, await withoutCommand(run, component, step.component))
+  const hold = await commandHold(run, step, descriptor, command.whenChanged)
+  if (hold !== null) return recordOf(run, step, hold)
   return withComponentFiles(component, (componentDir) =>
     runScrubbedCheckCommand(run.ctx, {
       stepId: step.id,
@@ -306,30 +316,6 @@ export function suiteVerdict(
     fact: drifted || missed.length > 0 ? "suite.incomplete" : "suite.passed",
     held: missed.filter(({ step }) => step.onUnavailable !== "warn").map(({ record }) => record),
   }
-}
-
-/** Whether tracked code changed between two digests. */
-function trackedChanged(a: CandidateProofDigest, b: CandidateProofDigest): boolean {
-  return (
-    a.headSha !== b.headSha ||
-    a.indexDigest !== b.indexDigest ||
-    a.workingTreeDigest !== b.workingTreeDigest
-  )
-}
-
-/** A changed input stays an input on retry. Only files first created by the suite can be outputs. */
-function untrackedChanges(
-  start: CandidateState,
-  end: CandidateState,
-  own: SuiteRunInput["ownOutput"],
-) {
-  const edited = [...start.untracked].flatMap(([path, sum]) =>
-    end.untracked.get(path) === sum || own?.[path] === sum ? [] : [path],
-  )
-  const outputs = [...end.untracked].filter(
-    ([path]) => !start.untracked.has(path) || own?.[path] === start.untracked.get(path),
-  )
-  return { edited, outputs: Object.fromEntries(outputs) }
 }
 
 export async function runFactorySuite(ctx: Ctx, input: SuiteRunInput): Promise<SuiteRunResult> {

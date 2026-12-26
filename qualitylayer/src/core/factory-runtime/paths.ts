@@ -8,15 +8,18 @@ import { projectRuntimeDir } from "../paths.ts"
 const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/
 const WINDOWS_DRIVE_OR_UNC = /^(?:[A-Za-z]:|\\\\|\/\/)/
 
+/** The checkout's own path behind any link; the path as given when it cannot be read. */
+function realRootOf(checkoutRoot: string): string {
+  try {
+    return realpathSync(checkoutRoot)
+  } catch {
+    return resolve(checkoutRoot)
+  }
+}
+
 /** Deterministic opaque checkout id derived from a checkout's real top-level path. */
 export function checkoutIdOf(checkoutRoot: string): string {
-  let canonical = checkoutRoot
-  try {
-    canonical = realpathSync(checkoutRoot)
-  } catch {
-    canonical = resolve(checkoutRoot)
-  }
-  return createHash("sha256").update(canonical).digest("hex").slice(0, 16)
+  return createHash("sha256").update(realRootOf(checkoutRoot)).digest("hex").slice(0, 16)
 }
 
 /** Validate a single path segment or identifier used in runtime file paths. */
@@ -43,6 +46,36 @@ export function linkInside(checkoutRoot: string, relPath: string): string | null
   return null
 }
 
+/** What stands at a path itself, a link unfollowed; null when nothing does. Any other failure is thrown. */
+function entryAt(path: string) {
+  try {
+    return lstatSync(path)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException | undefined)?.code === "ENOENT") return null
+    throw error
+  }
+}
+
+/** Walk existing ancestors to block symlink / junction escapes. */
+function refuseLinksAlong(
+  realRoot: string,
+  segments: readonly string[],
+  relPath: string,
+  allowMissingLeaf: boolean,
+): void {
+  let cursor = realRoot
+  for (const part of segments) {
+    cursor = join(cursor, part)
+    const stat = entryAt(cursor)
+    if (stat === null) {
+      if (allowMissingLeaf) return
+      throw new Error(`Path does not exist: ${relPath}`)
+    }
+    if (stat.isSymbolicLink())
+      throw new Error(`Symbolic link is forbidden inside contained path: ${relPath}`)
+  }
+}
+
 /**
  * Resolve a repo-relative path strictly inside `checkoutRoot`.
  * Rejects NUL bytes, drive/UNC prefixes, absolute paths, `..` traversal, and symlinks/junctions
@@ -64,35 +97,13 @@ export function resolveContainedPath(
   if (segments.some((part) => part === "..")) {
     throw new Error(`Path traversal is forbidden: ${relPath}`)
   }
-  let realRoot: string
-  try {
-    realRoot = realpathSync(checkoutRoot)
-  } catch {
-    realRoot = resolve(checkoutRoot)
-  }
+  const realRoot = realRootOf(checkoutRoot)
   const candidate = resolve(realRoot, ...segments.filter(Boolean))
   const rel = relative(realRoot, candidate)
   if (rel.startsWith("..") || isAbsolute(rel)) {
     throw new Error(`Path escapes checkout root: ${relPath}`)
   }
-  // Walk existing ancestors to block symlink / junction escapes.
-  let cursor = realRoot
-  for (const part of segments.filter(Boolean)) {
-    cursor = join(cursor, part)
-    try {
-      const stat = lstatSync(cursor)
-      if (stat.isSymbolicLink()) {
-        throw new Error(`Symbolic link is forbidden inside contained path: ${relPath}`)
-      }
-    } catch (error) {
-      const code = (error as NodeJS.ErrnoException | undefined)?.code
-      if (code === "ENOENT") {
-        if (options.allowMissingLeaf) break
-        throw new Error(`Path does not exist: ${relPath}`)
-      }
-      throw error
-    }
-  }
+  refuseLinksAlong(realRoot, segments.filter(Boolean), relPath, options.allowMissingLeaf === true)
   const finalPrefix = realRoot.endsWith(sep) ? realRoot : `${realRoot}${sep}`
   if (candidate !== realRoot && !candidate.startsWith(finalPrefix)) {
     throw new Error(`Resolved path escapes checkout root: ${relPath}`)

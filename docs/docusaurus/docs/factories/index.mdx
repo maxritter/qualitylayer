@@ -28,7 +28,7 @@ Every factory has a Blueprint: your agent does each stage, and the amber points 
 ![A Blueprint: Start, Plan with your approval, Implement, Checks and reviews with a way back for fixes, Verify with your approval, then the pull request](pathname:///img/diagrams/factory-blueprint-light.svg)
 ![A Blueprint: Start, Plan with your approval, Implement, Checks and reviews with a way back for fixes, Verify with your approval, then the pull request](pathname:///img/diagrams/factory-blueprint-dark.svg)
 
-## 11 blueprints {#blueprints}
+## 13 blueprints {#blueprints}
 
 Start from one, then extend it. In a command its name starts with `ql/`, as in `ql/bugfix`; only `factory init --template` takes the bare name. **Preview** in Factories marks a blueprint still being tested, and says what is missing. All are open source (Apache-2.0) in [`factory/blueprints/`](https://github.com/maxritter/qualitylayer/tree/main/factory/blueprints). Writing, checking and previewing a factory needs no licence; running one needs a trial or a [licence](../reference/settings.mdx#licence).
 
@@ -41,10 +41,16 @@ Start from one, then extend it. In a command its name starts with `ql/`, as in `
 | `security-hardening` | For a change that touches access, secrets or untrusted input. You get a threat Plan, security scans and a separate audit before you sign off. | task |
 | `migration-zero-downtime` | For a database change without downtime. You sign off the schema and rollback Plan, and the migration runs on a scratch database first. | task |
 | `ci-flake-healer` | For a test that fails now and then. Your agent finds the cause, fixes it and proves it with five green runs in a row. | task |
+| `version-upgrade` | For moving a library, framework or runtime to a new major version. Your agent tries it first and shows you what really breaks; then old and new run on the same inputs. | task |
+| `performance-fix` | For an endpoint, query or job that is too slow. Your agent measures it, tries up to three fixes and shows you their numbers; you pick one, and it is measured again against the old code. | task |
 | `docs-and-release` | For docs and a changelog that match a change. Copy, links and pictures are checked before you sign off. | task |
 | `pr-review-triage` | For a pull request someone else wrote. You get draft comments on its lines, ready to copy. None of its code runs, and nothing is posted. | review |
 | `continuous-pr-maintainer` | Every hour, a report on all open pull requests in this repository or the ones you list: what changed and what needs you. It only reads. | automation |
 | `watcher` | Every five minutes, a report when one of your own open pull requests changed: what is new and what needs you. It only reads. | automation |
+
+**Version upgrade** compares with `compare.json`: a setup command and the inputs from the trial. Old and new code each get a fresh checkout with their own lockfile, and a result that differs without your agreement sends the change back. If the old version no longer installs, the comparison reads **Not run**, never passed. The dependency and API scans only report. For patch versions, Standard is enough.
+
+**Performance fix** measures on your computer, not in production: the old and the new code run in turn on the same workload, and a gain inside the noise or a changed result goes back to Build.
 
 To review someone's pull request, choose **+ New › Review**, name the pull request and pick **Pull request review** under **Factory**. By command: `qualitylayer task start "<pull request link>" --factory ql/pr-review-triage`. Approve the drafts together or ask for changes. Nothing is posted. Copy the comments you want to use.
 
@@ -89,7 +95,7 @@ blueprint:
 | `guardrails` | stage | `maxAttempts`, `maxMinutes`, `onExceed: pause-human \| fail \| skip`, so a stage cannot circle. `pause-human` applies to stages without a gate of their own; Plan, build and Verify stages already wait for you |
 | `parallel`, `concurrency` | check suite | Run independent checks at once, up to `concurrency.max` |
 
-Use a specialised blueprint when the work has a different shape: `bugfix` when a confirmed reproduction must come before any code, `hotfix` for an urgent production fix, `migration-zero-downtime` for schema changes, and `continuous-pr-maintainer` for a report on a schedule.
+Use a specialised blueprint when the work has a different shape: `bugfix` when a confirmed reproduction must come before any code, `hotfix` for an urgent production fix, `migration-zero-downtime` for schema changes, `version-upgrade` for a new major version, `performance-fix` for code that is too slow, and `continuous-pr-maintainer` for a report on a schedule.
 
 ## Building blocks {#building-blocks}
 
@@ -97,7 +103,7 @@ Add blocks to any stage without rewriting prompts.
 
 | Family | Built-in IDs | Where they run |
 | --- | --- | --- |
-| [Checks](https://github.com/maxritter/qualitylayer/tree/main/factory/checks) (0 tokens) | `ql/check/openapi-breaking-diff`, `license-compliance`, `i18n-key-parity`, `dead-code-check`, `qlty`, `betterleaks`, `osv-scanner`, `zizmor`, `opengrep`, `sonar`, `tla-ts`, `regression-test`, `project-checks` … | In a checks stage and at Verify |
+| [Checks](https://github.com/maxritter/qualitylayer/tree/main/factory/checks) (0 tokens) | `ql/check/compare-with-base`, `openapi-breaking-diff`, `license-compliance`, `i18n-key-parity`, `dead-code-check`, `qlty`, `betterleaks`, `osv-scanner`, `zizmor`, `opengrep`, `sonar`, `tla-ts`, `regression-test`, `project-checks` … | In a checks stage and at Verify |
 | [Reviews](https://github.com/maxritter/qualitylayer/tree/main/factory/reviews) | `ql/review/concurrency-and-races`, `sql-query-plan`, `prompt-injection-audit`, `accessibility-audit`, `security`, `independent`, `api-breaking`, `second-opinion` … | Parallel read-only review lanes |
 | [Plan blocks](https://github.com/maxritter/qualitylayer/tree/main/factory/blocks/plan) | `ql/plan/blast-radius-map`, `backward-compat-matrix`, `observability-plan`, `threat-matrix`, `migration-rollback`, `performance-budget`, `release-notes-preview` | On the Plan page |
 

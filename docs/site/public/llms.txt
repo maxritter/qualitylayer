@@ -2,7 +2,7 @@
 
 > Software factories as code, with you in the loop. You read pages, agents do the work between. You approve one page with the Plan before any code, agents build and check the change, and you approve one page with the result, with the code beside it. A pull request is optional. QualityLayer is paid and source-available: a 14-day trial, then €149 once for one person or €29 a seat a month for companies. The blueprints and building blocks in `factory/` are open source under Apache-2.0.
 
-QualityLayer works with Claude Code, Codex, OpenCode, Pi, Oh My Pi, Cursor, Grok, Antigravity and GitHub Copilot. The Standard factory takes a change through three steps: Plan, Implement and Verify. A factory is a folder of YAML in your repository; start from one of 11 blueprints and change its stages, checks, reviews and approvals. Wherever a factory stops for a person, the agent draws one HTML page for that decision. The agent builds test first, and the result is checked against every agreed outcome. Pages, plans and evidence are files in your repository.
+QualityLayer works with Claude Code, Codex, OpenCode, Pi, Oh My Pi, Cursor, Grok, Antigravity and GitHub Copilot. The Standard factory takes a change through three steps: Plan, Implement and Verify. A factory is a folder of YAML in your repository; start from one of 13 blueprints and change its stages, checks, reviews and approvals. Wherever a factory stops for a person, the agent draws one HTML page for that decision. The agent builds test first, and the result is checked against every agreed outcome. Pages, plans and evidence are files in your repository.
 
 ## Docs
 
@@ -39,4 +39,4 @@ QualityLayer works with Claude Code, Codex, OpenCode, Pi, Oh My Pi, Cursor, Grok
 ## Source
 
 - [GitHub repository](https://github.com/maxritter/qualitylayer): readable source under the QualityLayer licence, except the encrypted licence check, workflow engine, billing and release build
-- [factory/](https://github.com/maxritter/qualitylayer/tree/main/factory): 11 blueprints, checks, reviews and blocks, Apache-2.0, usable without a QualityLayer licence
+- [factory/](https://github.com/maxritter/qualitylayer/tree/main/factory): 13 blueprints, checks, reviews and blocks, Apache-2.0, usable without a QualityLayer licence

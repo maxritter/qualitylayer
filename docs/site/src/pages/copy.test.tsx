@@ -34,7 +34,7 @@ describe("the site's copy", () => {
     const html = await new Response(stream).text();
     const chip = html.match(/<a class="mx-chip ql-news"[^>]*>[\s\S]*?<\/a>/)?.[0] ?? "";
     expect(chip).toContain(`href="${STORY_URL}"`);
-    expect(chip).toContain("11 open-source factories");
+    expect(chip).toContain("13 open-source factories");
     expect(html.indexOf("ql-news")).toBeLessThan(html.indexOf("mx-qbd"));
     expect(html).not.toMatch(/trial|14 days/i);
   });

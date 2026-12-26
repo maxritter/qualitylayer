@@ -6,7 +6,7 @@ import type { RepoRef } from "../../core/paths.ts"
 import type { Ctx } from "../../ctx.ts"
 import { taskFactoryProblem } from "../../server/api-projects.ts"
 import { defaultFactoryFor } from "../../server/factory-control.ts"
-import { launchParameters } from "./task-start.ts"
+import { launchParameters } from "./task-start-factory.ts"
 
 /** The card's new choice: null follows the default, undefined leaves it. Without `--factory`, parameters add to the card's own. */
 export async function cardFactory(

@@ -1,21 +1,18 @@
 // Argument parsing and validation for `qualitylayer task start`.
 
 import { isNativeAgent, NATIVE_AGENTS } from "../../core/agents/ids.ts"
-import { ARTIFACT_NAME } from "../../core/artifact/format.ts"
 import { GATE_MODES, type GateMode } from "../../core/flow.ts"
 import { type ExtraPlanner, PLANNERS_USAGE, parsePlanners } from "../../core/review/planners.ts"
 import type { OriginalSource } from "../../core/task/adoption.ts"
 import type { TaskType } from "../../core/task/store.ts"
-import { err, ok, type Result } from "../../ctx.ts"
+import { ok, type Result } from "../../ctx.ts"
 import type { LaunchOptions } from "./launch-options.ts"
 import { parseArgs } from "./shared.ts"
+import { readOriginalSource, validateTypeSources } from "./task-start-sources.ts"
+import { bad, START_USAGE } from "./task-start-usage.ts"
 import { splitWords } from "./task-start-words.ts"
 
-/** The parser's own flag list; `qualitylayer --help` and `task start --help` print it as is. */
-export const START_USAGE =
-  'usage: qualitylayer task start "<request>" [--type feature|bug|chat] [--title <words>] [--terminal | --app] [--factory <ref>] [--param <key>=<value>]... [--gates two-gates|verify-only|autonomous] [--from <ticket link>] [--plan [--agent <id>] [--model <id>] [--effort <level>] [--branch <name> | --worktree[=<name>]] [--attach <file>]...] [--planners <agent:model[:effort]>[,<agent:model[:effort]>]] · task start --from-plan <artifact|file.html|file.md|file.txt|-> [--title <words>] · task start --type review ["<pull request link>"] [--title <words>]'
-
-const bad = (message: string): Result<never> => err({ code: "bad_args", message })
+export { START_USAGE }
 
 export type ParsedTaskStart = {
   said: string
@@ -57,27 +54,6 @@ function parseTaskType(flag: string | true | undefined): TaskType | null {
   return (typeof flag === "string" && TASK_TYPES.get(flag)) || null
 }
 
-function validateSources(
-  said: string,
-  from: string | true | undefined,
-  fromPlan: string | true | undefined,
-): Result<null> {
-  if (from === true || (from !== undefined && fromPlan !== undefined))
-    return bad(
-      `--from takes one ticket link, and a task starts from a link or from a plan, not both. ${START_USAGE}`,
-    )
-  const missingAll = fromPlan === undefined && said === "" && from === undefined
-  const planWithWords = fromPlan !== undefined && said !== ""
-  if (fromPlan === true || missingAll || planWithWords) {
-    return bad(
-      fromPlan === undefined
-        ? START_USAGE
-        : `--from-plan takes the plan only: put your words in the plan, or name the task with --title. ${START_USAGE}`,
-    )
-  }
-  return ok(null)
-}
-
 function parseExtraPlanners(
   flag: string | true | undefined,
   chosenType: TaskType,
@@ -115,41 +91,6 @@ function validateBasicFlags(
     )
   const answers = flags.terminal === true ? "terminal" : flags.app === true ? "app" : undefined
   return ok({ answers, agent })
-}
-
-async function readOriginalSource(
-  fromPlan: string | true | undefined,
-  readStdin: () => Promise<Uint8Array>,
-): Promise<Result<OriginalSource | undefined>> {
-  if (typeof fromPlan !== "string") return ok(undefined)
-  try {
-    return ok(
-      fromPlan === "-"
-        ? { kind: "pasted", bytes: await readStdin() }
-        : ARTIFACT_NAME.test(fromPlan)
-          ? { kind: "artifact", name: fromPlan }
-          : { kind: "file", path: fromPlan },
-    )
-  } catch (cause) {
-    return bad(
-      cause instanceof Error ? cause.message : "The original plan could not be read from stdin.",
-    )
-  }
-}
-
-/** A review takes a pull request link, or nothing for the current branch; other tasks check their sources. */
-function validateTypeSources(
-  said: string,
-  flags: Record<string, string | true>,
-  chosenType: TaskType,
-): Result<null> {
-  if (chosenType !== "review") return validateSources(said, flags.from, flags["from-plan"])
-  const extra = ["from", "from-plan", "planners", "plan", "agent"].find(
-    (name) => flags[name] !== undefined,
-  )
-  return extra === undefined
-    ? ok(null)
-    : bad(`A review takes a pull request link or nothing: drop --${extra}. ${START_USAGE}`)
 }
 
 function validateTaskStartFlags(

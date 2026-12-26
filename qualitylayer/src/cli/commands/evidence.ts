@@ -11,13 +11,8 @@ import type { Task } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { findChrome, loopbackUrl, renderUrl, type UrlShotSpec } from "../../server/render.ts"
 import { clickOptions } from "../../server/render-states.ts"
-import {
-  ADD_USAGE,
-  addEvidenceCmd,
-  captureSource,
-  evidenceSource,
-  unknownEvidenceOption,
-} from "./evidence-capture.ts"
+import { ADD_USAGE, addEvidenceCmd, evidenceSource, unknownEvidenceOption } from "./evidence-add.ts"
+import { captureSource } from "./evidence-capture.ts"
 import { parseArgs, requireTask } from "./shared.ts"
 
 const SHOT_USAGE =

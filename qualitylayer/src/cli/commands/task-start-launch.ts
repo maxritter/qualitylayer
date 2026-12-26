@@ -1,0 +1,124 @@
+// Starting the task itself: in the agent's own session, or from a script, where it waits on Home.
+
+import { keepLink, type LinkedRequest } from "../../core/integrations/start.ts"
+import type { Incoming } from "../../core/interaction-docs/attachments.ts"
+import { taskStart } from "../../core/next.ts"
+import { type ExtraPlanner, plannerSpec, writePlanners } from "../../core/review/planners.ts"
+import { withManagedRunNext } from "../../core/run/bind.ts"
+import { withPlanPresentation } from "../../core/run/presentation.ts"
+import { readmePath, type Task } from "../../core/task/store.ts"
+import { type Ctx, ok, type Result } from "../../ctx.ts"
+import { withTaskExtras } from "./next.ts"
+import type { ParsedTaskStart } from "./task-start-args.ts"
+import { requireTaskNamed } from "./task-start-place.ts"
+import { boundRunRefusal, startPlanning } from "./task-start-plan.ts"
+
+async function attachStartMetadata(
+  ctx: Ctx,
+  slug: string,
+  linked: LinkedRequest | undefined,
+  planners: ExtraPlanner[],
+): Promise<Task | null> {
+  const named = await requireTaskNamed(ctx, slug)
+  if (named !== null && linked !== undefined) await keepLink(ctx, named, linked.from)
+  if (named !== null && planners.length > 0) await writePlanners(ctx, named, planners)
+  return named
+}
+
+type StartLaunch = {
+  files: Incoming[]
+  input: ParsedTaskStart
+  linked: LinkedRequest | undefined
+  request: string
+  options: Parameters<typeof taskStart>[2]
+  replyExtras: Record<string, unknown>
+}
+
+export function buildLaunch(
+  input: ParsedTaskStart,
+  linked: LinkedRequest | undefined,
+  script: boolean,
+  files: Incoming[] = [],
+): StartLaunch {
+  const title = input.title ?? linked?.title
+  const linkReply = linked
+    ? {
+        from: linked.from,
+        ...(linked.ticket ? { ticket: linked.ticket } : {}),
+        ...(linked.unread ? { unread: linked.unread } : {}),
+      }
+    : {}
+  const plannersReply =
+    input.planners.length > 0 ? { planners: input.planners.map(plannerSpec) } : {}
+  return {
+    files,
+    input,
+    linked,
+    request: linked?.request ?? input.said,
+    options: {
+      type: linked?.type ?? input.chosenType,
+      ...(title !== undefined ? { title } : {}),
+      ...(input.answers !== undefined ? { answers: input.answers } : {}),
+      ...(input.source !== undefined ? { fromPlan: input.source } : { script }),
+    },
+    replyExtras: { ...linkReply, ...plannersReply },
+  }
+}
+
+export function startManagedTask(ctx: Ctx, launch: StartLaunch): Promise<Result<unknown>> {
+  return withManagedRunNext(
+    ctx,
+    [],
+    async (bound) => {
+      // A run bound to a task refuses a new request before any folder is written.
+      if (launch.input.source === undefined) {
+        const refusal = await boundRunRefusal(bound, launch.request)
+        if (refusal !== null) return refusal
+      }
+      const started = await withTaskExtras(
+        bound,
+        await taskStart(bound, launch.request, launch.options),
+      )
+      if (!started.ok) return started
+      if (launch.linked !== undefined || launch.input.planners.length > 0)
+        await attachStartMetadata(
+          bound,
+          String(started.data.task ?? ""),
+          launch.linked,
+          launch.input.planners,
+        )
+      return ok({ ...withPlanPresentation(bound, started.data), ...launch.replyExtras })
+    },
+    { allowRebindFromClosed: true },
+  )
+}
+
+export async function startScriptTask(ctx: Ctx, launch: StartLaunch): Promise<Result<unknown>> {
+  const started = await taskStart(ctx, launch.request, launch.options)
+  if (!started.ok) return started
+  // The task exists either way; planning starts only when asked for and the server takes it.
+  const named = await attachStartMetadata(
+    ctx,
+    String(started.data.task),
+    launch.linked,
+    launch.input.planners,
+  )
+  const planning =
+    launch.input.plan && named !== null
+      ? await startPlanning(ctx, named, {
+          ...launch.input.launch,
+          agent: launch.input.agent,
+          files: launch.files,
+        })
+      : { planning: "waiting" as const }
+  const template =
+    launch.input.gateMode && named?.layout === "factory-v1"
+      ? await ctx.fs.readFile(readmePath(named))
+      : undefined
+  return ok({
+    ...started.data,
+    ...launch.replyExtras,
+    ...planning,
+    ...(template ? { template } : {}),
+  })
+}

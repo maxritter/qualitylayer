@@ -18,11 +18,10 @@ export function WatchOnlyHint({ on, children }: { on: boolean; children: ReactNo
   return (
     <TooltipProvider>
       <Tooltip>
+        {/* A disabled button takes no focus, so the trigger around it does: a Tab reads the reason. */}
         <TooltipTrigger
-          render={
-            // biome-ignore lint/a11y/noNoninteractiveTabindex: a disabled button takes no focus, its reason has to
-            <fieldset className="ir-plan-approve-target" aria-label={WATCH_ONLY} tabIndex={0} /> // NOSONAR — keyboard users reach the reason here
-          }
+          tabIndex={0}
+          render={<fieldset className="ir-plan-approve-target" aria-label={WATCH_ONLY} />}
         >
           {children}
         </TooltipTrigger>

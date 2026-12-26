@@ -25,24 +25,20 @@ import {
   withRequiredLine,
 } from "../../core/required-parse.ts"
 import { toBlocks } from "../reader/DocReader.tsx"
+import { sanitizeWithoutTargets } from "../reader/doc-markdown.ts"
 import { Pick } from "./Rows.tsx"
 
-/** The text as it renders, through the reader's sanitiser; a link is never followed from here. */
+/** The text as it renders, through the reader's sanitiser, its links without their targets. */
 export function InstructionsPreview({ text }: { text: string }) {
   return (
-    // biome-ignore lint/a11y/useKeyWithClickEvents: the click only stops a link from navigating
-    // biome-ignore lint/a11y/noStaticElementInteractions: same
-    <div
-      className="q-ins-prev"
-      data-testid="instructions-preview"
-      onClick={(event) => {
-        if ((event.target as HTMLElement).closest("a") !== null) event.preventDefault()
-      }}
-    >
+    <div className="q-ins-prev" data-testid="instructions-preview">
       {toBlocks(text).map((block) =>
         block.kind === "html" || block.kind === "added" ? (
-          // biome-ignore lint/security/noDangerouslySetInnerHtml: sanitised by DOMPurify in toBlocks
-          <div key={block.key} dangerouslySetInnerHTML={{ __html: block.html }} />
+          <div
+            key={block.key}
+            // biome-ignore lint/security/noDangerouslySetInnerHtml: sanitised by DOMPurify right here
+            dangerouslySetInnerHTML={{ __html: sanitizeWithoutTargets(block.html) }}
+          />
         ) : null,
       )}
     </div>

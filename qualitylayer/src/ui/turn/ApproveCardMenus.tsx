@@ -384,13 +384,14 @@ export function ApprovePrimaryControl({
   return (
     <TooltipProvider>
       <Tooltip>
+        {/* A disabled button takes no focus, so the trigger around it does: a Tab reads the reason. */}
         <TooltipTrigger
+          tabIndex={lockedButton ? 0 : undefined}
           render={
             <fieldset
               className={`ir-plan-approve-target${split ? " review-approval-split" : ""}`}
               data-second={second ? "true" : undefined}
               data-review-pending={showReviewBadge ? "true" : undefined}
-              tabIndex={lockedButton ? 0 : undefined}
               aria-label={lockedButton ? "Why Approve Plan is unavailable" : undefined}
             />
           }

@@ -140,7 +140,8 @@
   opacity: 1;
 }
 .ql-pc-fields,
-.ql-pc-form {
+.ql-pc-form,
+.ql-pc-menu {
   margin: 0;
   border: 0;
   min-width: 0;
@@ -239,12 +240,6 @@ header.ql-pc-text > .ql-pc-text {
   display: grid;
   gap: var(--pc-space);
   min-width: 0;
-}
-.ql-pc-listrow .ql-pc-text-button {
-  text-decoration: none;
-}
-.ql-pc-listrow .ql-pc-text-button:hover {
-  text-decoration: underline;
 }
 .ql-pc-part small,
 .ql-pc-muted {
@@ -379,6 +374,12 @@ header.ql-pc-text > .ql-pc-text {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+.ql-pc-listrow .ql-pc-text-button {
+  text-decoration: none;
+}
+.ql-pc-listrow .ql-pc-text-button:hover {
+  text-decoration: underline;
+}
 .ql-pc-separator {
   display: flex;
   align-items: center;
@@ -447,6 +448,9 @@ header.ql-pc-text > .ql-pc-text {
 }
 .ql-pc-overlay {
   display: flex;
+  min-width: 0;
+  margin: 0;
+  border: 0;
   flex-flow: column;
   align-items: start;
   gap: calc(var(--pc-space) * 2);

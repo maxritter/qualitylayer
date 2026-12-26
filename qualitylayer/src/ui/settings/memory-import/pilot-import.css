@@ -37,19 +37,15 @@
     font-weight: 600;
   }
   .q-pilot-sources > label {
-    display: flex;
-    gap: 10px;
-    align-items: flex-start;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 3px 10px;
+    align-items: start;
     padding: 10px 0;
     cursor: pointer;
   }
-  .q-pilot-sources > label > span {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    min-width: 0;
-  }
-  .q-pilot-sources > label > span > span {
+  .q-pilot-sources span {
+    grid-column: 2;
     color: var(--ql-text-muted);
   }
   .q-pilot-sources input,
@@ -57,6 +53,7 @@
     accent-color: var(--ql-accent);
   }
   .q-pilot-sources input {
+    grid-row: span 2;
     margin-top: 4px;
   }
   .q-pilot-path {

@@ -130,12 +130,14 @@ export function SettledItemsSection({
   showSettled,
   onToggle,
   renderRow,
+  onKeyDown,
 }: {
   settled: readonly Item[]
   settledLine?: string | undefined
   showSettled: boolean
   onToggle: () => void
   renderRow: (item: Item, index: number) => ReactNode
+  onKeyDown: (event: KeyboardEvent<HTMLElement>) => void
 }) {
   if (settled.length === 0) return null
   return (
@@ -154,7 +156,9 @@ export function SettledItemsSection({
       </button>
       {showSettled ? (
         <section className="q-settled-list" aria-label="Settled">
-          <ul className="q-items">{settled.map((item) => renderRow(item, -1))}</ul>
+          <ul className="q-items" onKeyDown={onKeyDown}>
+            {settled.map((item) => renderRow(item, -1))}
+          </ul>
         </section>
       ) : null}
     </div>

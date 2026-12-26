@@ -50,7 +50,9 @@ function scrubNodeAttributes(node: Element): void {
 // DOM silently returns its input unchanged.
 let purifier: { window: Window; purify: ReturnType<typeof DOMPurify> } | null = null
 
-export function sanitize(html: string): string {
+const FORBIDDEN = ["style", "onerror", "onclick"]
+
+function clean(html: string, forbidden: string[]): string {
   if (purifier === null || purifier.window !== window) {
     const purify = DOMPurify(window)
     purify.addHook("afterSanitizeAttributes", scrubNodeAttributes)
@@ -59,9 +61,15 @@ export function sanitize(html: string): string {
   if (!purifier.purify.isSupported) throw new Error("no DOM to sanitise the document with")
   return purifier.purify.sanitize(html, {
     FORBID_TAGS: ["style", "iframe", "form", "object", "embed"],
-    FORBID_ATTR: ["style", "onerror", "onclick"],
+    FORBID_ATTR: forbidden,
   })
 }
+
+export const sanitize = (html: string): string => clean(html, FORBIDDEN)
+
+/** For a preview nobody leaves: a link keeps its look and has nowhere to go. */
+export const sanitizeWithoutTargets = (html: string): string =>
+  clean(html, [...FORBIDDEN, "href", "xlink:href"])
 
 /** A ```diff fence as a review tool shows it: added, removed and hunk lines marked one by one. */
 export function diffHtml(source: string): string {

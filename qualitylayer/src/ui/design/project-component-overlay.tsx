@@ -172,8 +172,8 @@ export function ProjectOverlay(input: ComponentPartProps) {
   }
   if (gone) return null
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: The wrapper handles Escape from its controls and hover on both trigger and card.
-    <div
+    <fieldset
+      aria-label={print(props.trigger, type)}
       className={`ql-pc-overlay ${overlayShade(type, dim)}`}
       data-overlay={type}
       data-side={print(props.side, "right")}
@@ -207,6 +207,6 @@ export function ProjectOverlay(input: ComponentPartProps) {
           )}
         </OverlayBox>
       )}
-    </div>
+    </fieldset>
   )
 }

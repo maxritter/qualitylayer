@@ -5,6 +5,7 @@
 
 .pj {
   position: relative;
+  min-width: 0;
   margin-top: 6px;
 }
 .pj-head {
@@ -40,6 +41,9 @@
   flex: none;
   color: var(--ql-text-dim);
   transition: transform 160ms var(--ql-ease);
+}
+:where(:root[data-motion="gentle"]) .pj-chev {
+  transition: none;
 }
 .pj-toggle .pj-chev {
   justify-self: center;
@@ -321,10 +325,6 @@
   gap: 0 10px;
   height: 32px;
   padding-block: 0;
-}
-
-:where(:root[data-motion="gentle"]) .pj-chev {
-  transition: none;
 }
 
 /* Phone, the sheet below 900 px: 44 px rows and the header's actions always shown. */

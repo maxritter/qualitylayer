@@ -248,10 +248,8 @@ export function PilotSource({
                   onChange({ kind })
                 }}
               />
-              <span>
-                <strong>{sourceNames[kind]}</strong>
-                <span>{sourceHints[kind]}</span>
-              </span>
+              <strong>{sourceNames[kind]}</strong>
+              <span>{sourceHints[kind]}</span>
             </label>
           ))}
         </fieldset>

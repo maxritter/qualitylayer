@@ -119,8 +119,8 @@ function ProjectSection({
   onRevealMore: (nextLimit: number) => void
 }) {
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: the group is where a dragged header lands; the keys do the same moves
-    <section
+    <fieldset
+      aria-label={group.label}
       className={cn(
         "pj",
         !group.folded && "open",
@@ -154,7 +154,7 @@ function ProjectSection({
         onToggleDone={onToggleDone}
         rowOptions={rowOptions}
       />
-    </section>
+    </fieldset>
   )
 }
 
@@ -169,7 +169,7 @@ function startProjectDrag(event: React.DragEvent, id: string): void {
 
 function useProjectListMenu(args: {
   props: Props
-  root: React.RefObject<HTMLDivElement | null>
+  root: React.RefObject<HTMLElement | null>
   move: (id: string, step: -1 | 1) => void
   setRenaming: (id: string | null) => void
 }) {
@@ -252,7 +252,7 @@ function useProjectDrag(args: {
 export function ProjectList(props: Props) {
   const { view, tasks, route, go, now, interaction, onTaskMenu, onLook, onOrder } = props
   const [hiddenOpen, setHiddenOpen] = useState(false)
-  const root = useRef<HTMLDivElement | null>(null)
+  const root = useRef<HTMLFieldSetElement | null>(null)
   const [renaming, setRenaming] = useState<string | null>(null)
   const [revealed, setRevealed] = useState<Record<string, number>>({})
   const refocus = useRef<string | null>(null)
@@ -288,10 +288,10 @@ export function ProjectList(props: Props) {
   }
   const draggable = onOrder !== undefined && view.groups.length > 1
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: the list's keys (↑ ↓ ← → ⌥↑ ⌥↓) act on the buttons inside it
-    <div
+    <fieldset
       ref={root}
-      className="pj-list"
+      aria-label="Projects"
+      className="pj-list min-w-0"
       data-testid="project-list"
       onKeyDown={(event) =>
         handleProjectListKeyDown({
@@ -349,6 +349,6 @@ export function ProjectList(props: Props) {
         onLook={onLook}
       />
       {onLook !== undefined ? menu.node : null}
-    </div>
+    </fieldset>
   )
 }

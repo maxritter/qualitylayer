@@ -4,7 +4,7 @@
 // Keyboard: ↑ and ↓ move between the items (↓ on a page nothing has focus on enters the first one),
 // Enter on an item picks its first answer.
 
-import { type ReactNode, useRef, useState } from "react"
+import { type KeyboardEvent, type ReactNode, useRef, useState } from "react"
 import {
   answeredInChat,
   type Item,
@@ -87,16 +87,12 @@ export function NeedsYou({
       tabIndex={index === 0 ? 0 : -1}
     />
   )
+  // The arrows go through the items of both lists.
+  const onKeyDown = (event: KeyboardEvent<HTMLElement>) =>
+    handleNeedsKeyDown({ event, card: card.current, open, answers, onAnswer })
   const allDone = keepSettled && waiting === 0 && ordered.length > 0
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: arrow keys move between the items, each of which is focusable
-    <div
-      className="grid gap-3.5"
-      ref={card}
-      onKeyDown={(event) =>
-        handleNeedsKeyDown({ event, card: card.current, open, answers, onAnswer })
-      }
-    >
+    <div className="grid gap-3.5" ref={card}>
       {open.length > 0 || settled.length === 0 ? (
         <section className="q-calls" data-testid="needs-you" aria-label="Needs you">
           <div className="q-calls-h">
@@ -116,7 +112,9 @@ export function NeedsYou({
             <p className="q-empty m-0">{empty}</p>
           ) : null}
           {open.length > 0 ? (
-            <ul className="q-items">{open.map((item, index) => renderRow(item, index))}</ul>
+            <ul className="q-items" onKeyDown={onKeyDown}>
+              {open.map((item, index) => renderRow(item, index))}
+            </ul>
           ) : null}
         </section>
       ) : null}
@@ -127,6 +125,7 @@ export function NeedsYou({
         showSettled={showSettled}
         onToggle={() => setShowSettled((was) => !was)}
         renderRow={renderRow}
+        onKeyDown={onKeyDown}
       />
     </div>
   )

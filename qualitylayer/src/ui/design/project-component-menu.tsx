@@ -69,8 +69,8 @@ export function ProjectMenu(input: ComponentPartProps) {
     setOpen(true)
   }
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: Escape handles bubbled events from the contained controls.
-    <div
+    <fieldset
+      aria-label={print(command ? props.placeholder : (props.trigger ?? props.area), "Menu")}
       className={`ql-pc-menu ${context ? "ql-pc-context" : ""}`}
       onContextMenu={context ? openAtPointer : undefined}
       onKeyDown={(event) => {
@@ -99,6 +99,6 @@ export function ProjectMenu(input: ComponentPartProps) {
           }}
         />
       )}
-    </div>
+    </fieldset>
   )
 }

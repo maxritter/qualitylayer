@@ -27,8 +27,8 @@ export function ProjectCalendar({ part, play }: ComponentPartProps) {
     setMonth(new Date(month.getFullYear(), month.getMonth() + delta, 1))
   const disabled = isDisabled(part)
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: Escape from calendar controls closes its picker.
-    <div
+    <fieldset
+      aria-label={print(props.label, picker ? "Date" : "Calendar")}
       className="ql-pc-fields"
       onKeyDown={(event) => {
         if (picker && event.key === "Escape") setOpen(false)
@@ -91,6 +91,6 @@ export function ProjectCalendar({ part, play }: ComponentPartProps) {
           </div>
         </div>
       )}
-    </div>
+    </fieldset>
   )
 }

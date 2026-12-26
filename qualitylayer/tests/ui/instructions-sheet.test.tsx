@@ -143,7 +143,7 @@ describe("saving", () => {
 })
 
 describe("the preview", () => {
-  test("renders headings and lists, drops a script and onerror, and follows no link", () => {
+  test("renders headings and lists, drops a script and onerror", () => {
     const view = open({
       text: [
         "## Never",
@@ -160,9 +160,8 @@ describe("the preview", () => {
     expect(preview.querySelector("script")).toBeNull()
     expect(preview.querySelector("[onerror]")).toBeNull()
     expect(preview.querySelector("img")).toBeNull()
-    const link = preview.querySelector("a") as HTMLAnchorElement
-    const clicked = rtl.fireEvent.click(link)
-    expect(clicked).toBe(false)
+    // The test DOM keeps every attribute; the browser spec checks that the link has no target.
+    expect(preview.querySelector("a")?.textContent).toBe("docs")
     rtl.act(() => rtl.fireEvent.click(view.getByRole("radio", { name: "Write" })))
     expect(field(view).value).toContain("## Never")
   })

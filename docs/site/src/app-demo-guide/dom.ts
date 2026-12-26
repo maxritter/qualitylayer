@@ -42,16 +42,22 @@ const STATIC_TAG_ROLES: Record<string, string> = {
   h6: "heading",
 }
 
+/** The tags whose role depends on their attributes. */
+const ATTRIBUTE_TAG_ROLES: Record<string, (element: Element) => string | null> = {
+  a: (element) => (element.hasAttribute("href") ? "link" : null),
+  input: (element) => INPUT_ROLES[(element as HTMLInputElement).type] ?? "textbox",
+  select: (element) => ((element as HTMLSelectElement).multiple ? "listbox" : "combobox"),
+  // A section is a landmark only once it has a name.
+  section: (element) =>
+    element.hasAttribute("aria-label") || element.hasAttribute("aria-labelledby") ? "region" : null,
+}
+
 export function roleOf(element: Element): string | null {
   const explicit = element.getAttribute("role")?.trim().split(/\s+/)[0]
   if (explicit) return explicit
   const tag = element.tagName.toLowerCase()
-  if (tag === "a") return element.hasAttribute("href") ? "link" : null
-  if (tag === "input") return INPUT_ROLES[(element as HTMLInputElement).type] ?? "textbox"
-  if (tag === "select") return (element as HTMLSelectElement).multiple ? "listbox" : "combobox"
-  // A section is a landmark only once it has a name.
-  if (tag === "section") return element.hasAttribute("aria-label") || element.hasAttribute("aria-labelledby") ? "region" : null
-  return STATIC_TAG_ROLES[tag] ?? null
+  const byAttributes = ATTRIBUTE_TAG_ROLES[tag]
+  return byAttributes ? byAttributes(element) : (STATIC_TAG_ROLES[tag] ?? null)
 }
 
 /** The accessible name, by aria-labelledby, aria-label, a label, then the element's own text. */

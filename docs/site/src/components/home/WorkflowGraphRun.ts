@@ -44,38 +44,101 @@ export const COLUMNS: NodeId[][] = [["ask"], ["plan"], ["approve"], ["implement"
 const ORDER = COLUMNS.flat();
 
 export type Rail = "review" | "pr" | null;
-type Beat = { now: NodeId[]; back?: NodeId; rail?: Rail; who: Who; say: string };
+type Beat = { now: NodeId[]; back?: NodeId; rail?: Rail; who: Who; say: Record<FactoryMode, string> };
 
-const STANDARD_RUN: Beat[] = [
-  { now: ["ask"], who: "you", say: "You ask for usage-based billing." },
-  { now: ["plan"], who: "agent", say: "Your agent reads the code, asks four questions and draws one page." },
-  { now: ["approve"], who: "you", say: "You read the page and approve the Plan." },
-  { now: ["implement"], who: "agent", say: "Your agent works through a short list of steps, a failing test before each change." },
-  { now: ["checks"], who: "check", say: "Tests, types, linters, qlty and security scans run without model tokens." },
-  { now: ["security", "review", "design", "second"], who: "check", say: "Agents that did not write the code run the change against twelve points." },
-  { now: [], back: "review", rail: "review", who: "check", say: "Independent review sends it back: a retried request was metered twice." },
-  { now: ["implement"], rail: "review", who: "agent", say: "The build agent fixes it and adds a regression test." },
-  { now: ["checks"], who: "check", say: "The checks run again." },
-  { now: ["review"], who: "check", say: "Only the failed point and the changed lines are reviewed again." },
-  { now: ["look"], who: "you", say: "One page: twelve of twelve points proven. You read it, look into the code and approve." },
-  { now: ["pr"], who: "agent", say: "You press Create pull request and confirm. Pull request #412 opens." },
-  { now: ["merge"], who: "you", say: "You merge." },
-];
-
-const CUSTOM_RUN: Beat[] = [
-  { now: ["ask"], who: "you", say: "A Jira link starts Feature delivery." },
-  { now: ["plan"], who: "agent", say: "Your agent draws the Plan page with the sections your factory asks for." },
-  { now: ["approve"], who: "you", say: "You read the page and approve the Plan." },
-  { now: ["implement"], who: "agent", say: "Your agent builds the change, then simplifies it." },
-  { now: ["checks"], who: "check", say: "Your own list of checks runs without model tokens." },
-  { now: ["security", "review", "design", "second"], who: "check", say: "The reviews run side by side." },
-  { now: [], back: "review", rail: "review", who: "check", say: "A review finds a blocking problem and sends the change back." },
-  { now: ["implement"], rail: "review", who: "agent", say: "Your agent fixes it and adds a regression test." },
-  { now: ["checks"], who: "check", say: "The checks run again." },
-  { now: ["review"], who: "check", say: "Only the review that failed reads it again." },
-  { now: ["look"], who: "you", say: "You read the result page, look into the code and approve." },
-  { now: ["pr"], who: "agent", say: "You confirm the pull request. Your agent watches its checks." },
-  { now: ["merge"], who: "you", say: "You merge. Agents never do." },
+/** The example run, beat by beat: both factories take the same way and say it in their own words. */
+const RUN: Beat[] = [
+  {
+    now: ["ask"], who: "you",
+    say: {
+      standard: "You ask for usage-based billing.",
+      custom: "A Jira link starts Feature delivery.",
+    },
+  },
+  {
+    now: ["plan"], who: "agent",
+    say: {
+      standard: "Your agent reads the code, asks four questions and draws one page.",
+      custom: "Your agent draws the Plan page with the sections your factory asks for.",
+    },
+  },
+  {
+    now: ["approve"], who: "you",
+    say: {
+      standard: "You read the page and approve the Plan.",
+      custom: "You read the page and approve the Plan.",
+    },
+  },
+  {
+    now: ["implement"], who: "agent",
+    say: {
+      standard: "Your agent works through a short list of steps, a failing test before each change.",
+      custom: "Your agent builds the change, then simplifies it.",
+    },
+  },
+  {
+    now: ["checks"], who: "check",
+    say: {
+      standard: "Tests, types, linters, qlty and security scans run without model tokens.",
+      custom: "Your own list of checks runs without model tokens.",
+    },
+  },
+  {
+    now: ["security", "review", "design", "second"], who: "check",
+    say: {
+      standard: "Agents that did not write the code run the change against twelve points.",
+      custom: "The reviews run side by side.",
+    },
+  },
+  {
+    now: [], back: "review", rail: "review", who: "check",
+    say: {
+      standard: "Independent review sends it back: a retried request was metered twice.",
+      custom: "A review finds a blocking problem and sends the change back.",
+    },
+  },
+  {
+    now: ["implement"], rail: "review", who: "agent",
+    say: {
+      standard: "The build agent fixes it and adds a regression test.",
+      custom: "Your agent fixes it and adds a regression test.",
+    },
+  },
+  {
+    now: ["checks"], who: "check",
+    say: {
+      standard: "The checks run again.",
+      custom: "The checks run again.",
+    },
+  },
+  {
+    now: ["review"], who: "check",
+    say: {
+      standard: "Only the failed point and the changed lines are reviewed again.",
+      custom: "Only the review that failed reads it again.",
+    },
+  },
+  {
+    now: ["look"], who: "you",
+    say: {
+      standard: "One page: twelve of twelve points proven. You read it, look into the code and approve.",
+      custom: "You read the result page, look into the code and approve.",
+    },
+  },
+  {
+    now: ["pr"], who: "agent",
+    say: {
+      standard: "You press Create pull request and confirm. Pull request #412 opens.",
+      custom: "You confirm the pull request. Your agent watches its checks.",
+    },
+  },
+  {
+    now: ["merge"], who: "you",
+    say: {
+      standard: "You merge.",
+      custom: "You merge. Agents never do.",
+    },
+  },
 ];
 
 const HINT = "Pick a step to see what happens there.";
@@ -84,16 +147,16 @@ const BEAT_MS = 2100;
 
 export type State = "rest" | "todo" | "now" | "done" | "back";
 
-function statesAt(beat: number | null, run: Beat[]): Record<NodeId, State> {
+function statesAt(beat: number | null): Record<NodeId, State> {
   const all = (state: State) => Object.fromEntries(ORDER.map((id) => [id, state])) as Record<NodeId, State>;
   if (beat === null) return all("rest");
   const states = all("todo");
   for (let i = 0; i <= beat; i++) {
-    const { now, back } = run[i];
+    const { now, back } = RUN[i];
     for (const id of ORDER) if (states[id] === "now") states[id] = "done";
     if (back) states[back] = "back";
     for (const id of now) states[id] = "now";
-    if (i > 0 && run[i - 1].back && now.includes("implement")) states.checks = "todo";
+    if (i > 0 && RUN[i - 1].back && now.includes("implement")) states.checks = "todo";
   }
   return states;
 }
@@ -105,7 +168,7 @@ function lineFor(picked: NodeId | null, current: Beat | null, ended: boolean, mo
     const node = nodeForMode(picked, mode);
     return { who: node.who, lead: node.name, text: node.about };
   }
-  if (current) return { who: current.who, lead: null, text: current.say };
+  if (current) return { who: current.who, lead: null, text: current.say[mode] };
   return { who: null, lead: null, text: ended ? ENDED : HINT };
 }
 
@@ -133,18 +196,17 @@ export function useWorkflowRun(root: RefObject<HTMLDivElement | null>) {
   const [picked, setPicked] = useState<NodeId | null>(null);
   const [ended, setEnded] = useState(false);
 
-  const run = mode === "standard" ? STANDARD_RUN : CUSTOM_RUN;
   const play = useCallback((from = 0) => { setPicked(null); setBeat(from); setPlaying(true); }, []);
   usePlayOnView(root, play);
 
   useEffect(() => {
     if (!playing || beat === null) return;
     const timer = window.setTimeout(() => {
-      if (beat + 1 < run.length) setBeat(beat + 1);
+      if (beat + 1 < RUN.length) setBeat(beat + 1);
       else { setPlaying(false); setBeat(null); setEnded(true); }
     }, BEAT_MS);
     return () => window.clearTimeout(timer);
-  }, [playing, beat, run.length]);
+  }, [playing, beat]);
 
   const setMode = (next: FactoryMode) => {
     if (next === mode) return;
@@ -155,7 +217,7 @@ export function useWorkflowRun(root: RefObject<HTMLDivElement | null>) {
     setEnded(false);
   };
 
-  const current = beat === null ? null : run[beat];
+  const current = beat === null ? null : RUN[beat];
   return {
     mode,
     setMode,
@@ -163,7 +225,7 @@ export function useWorkflowRun(root: RefObject<HTMLDivElement | null>) {
     playing,
     picked,
     play,
-    states: statesAt(beat, run),
+    states: statesAt(beat),
     rail: (current?.rail ?? null) as Rail,
     line: lineFor(picked, current, ended, mode),
     pick: (id: NodeId) => { setPlaying(false); setPicked(picked === id ? null : id); },

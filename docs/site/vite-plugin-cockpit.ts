@@ -51,6 +51,19 @@ export function globalsFirst(html: string): string {
   return globals === first ? html : html.replace(globals, "").replace(first, globals + first);
 }
 
+const isGuideDialog = (source: string, from: string | undefined) =>
+  source === "@base-ui/react/dialog" && from !== undefined && path.normalize(from) === DIALOG_SOURCE;
+
+const isDemoPage = (source: string, from: string | undefined) =>
+  from !== undefined && source.endsWith(".html") && path.dirname(path.normalize(from)) === DEMO_PAGES;
+
+/** The source folder `@/` stands for in this importer: the App's own for its files, else the website's. */
+function aliasBase(importer: string | undefined): string {
+  // Vite names importers with forward slashes; on Windows the folder is spelled with backslashes.
+  const inCockpit = importer !== undefined && path.normalize(importer).startsWith(COCKPIT_SOURCE);
+  return inCockpit ? COCKPIT_SOURCE : path.resolve(import.meta.dirname, "src");
+}
+
 /** Both browser builds and prerendering resolve each app's shadcn imports from its own source. */
 export default function cockpitDemo(): Plugin {
   return {
@@ -58,16 +71,12 @@ export default function cockpitDemo(): Plugin {
     enforce: "pre",
     async resolveId(source, importer) {
       const from = importer?.split("?")[0];
-      if (source === "@base-ui/react/dialog" && from !== undefined && path.normalize(from) === DIALOG_SOURCE)
-        return GUIDE_DIALOG;
+      if (isGuideDialog(source, from)) return GUIDE_DIALOG;
       if (source === "/qualitylayer-cockpit-demo.tsx") return path.join(COCKPIT_SOURCE, "demo/main.tsx");
       // The demo's drawn pages are imported as text (`with { type: "text" }`), which Vite spells `?raw`.
-      if (from !== undefined && source.endsWith(".html") && path.dirname(path.normalize(from)) === DEMO_PAGES)
-        return `${path.join(DEMO_PAGES, source)}?raw`;
+      if (isDemoPage(source, from)) return `${path.join(DEMO_PAGES, source)}?raw`;
       if (!source.startsWith("@/")) return null;
-      // Vite names importers with forward slashes; on Windows the folder is spelled with backslashes.
-      const base = importer !== undefined && path.normalize(importer).startsWith(COCKPIT_SOURCE) ? COCKPIT_SOURCE : path.resolve(import.meta.dirname, "src");
-      return this.resolve(path.join(base, source.slice(2)), importer, { skipSelf: true });
+      return this.resolve(path.join(aliasBase(importer), source.slice(2)), importer, { skipSelf: true });
     },
     load(id) {
       if (id === GUIDE_DIALOG) return guideDialog;

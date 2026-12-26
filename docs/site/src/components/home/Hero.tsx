@@ -54,9 +54,23 @@ function Stations({ active, onPick, line }: { active: number | null; onPick: (st
   );
 }
 
+/** The slogan, its human word and its unbroken phrase marked. */
+function SloganPart({ text }: { text: string }) {
+  if (text === "you") return <span className="sx-human">{text}</span>;
+  if (text.endsWith("code,")) return <span className="sx-keep">{text}</span>;
+  return text;
+}
+
+function DownloadLink() {
+  const download = useDownload();
+  const face = <><Download size={18} aria-hidden="true" />{download.label}</>;
+  return (
+    <Button asChild size="xl">{download.direct ? <a href={download.href}>{face}</a> : <Link to={download.href}>{face}</Link>}</Button>
+  );
+}
+
 /** Opens on the brand line, the slogan and its working action (the visitor's own download and the film on YouTube), beside the App playing the three steps. */
 const Hero = () => {
-  const download = useDownload();
   const showcase = useRef<ShowcaseHandle>(null);
   const line = useRef<HTMLOListElement>(null);
   const [step, setStep] = useState<number | null>(null);
@@ -73,10 +87,10 @@ const Hero = () => {
             </a>
           </div>
           <p className="mx-qbd"><span aria-hidden="true" className="w7-mark" />{BRAND_LINE}</p>
-          <h1 id="hero-h" className="sx-h1">{SLOGAN_LINES.map((words, line) => <span className="sx-h1-line" key={line}>{line ? " " : null}{words.split(/(factories as code,|\byou\b)/).map((part, i) => part === "you" ? <span className="sx-human" key={i}>{part}</span> : part.endsWith("code,") ? <span className="sx-keep" key={i}>{part}</span> : part)}</span>)}</h1>
+          <h1 id="hero-h" className="sx-h1">{SLOGAN_LINES.map((words, line) => <span className="sx-h1-line" key={line}>{line ? " " : null}{words.split(/(factories as code,|\byou\b)/).map((part, i) => <SloganPart text={part} key={i} />)}</span>)}</h1>
           <p className="sx-lede"><span className="sr-only">{DESCRIPTION}</span><span aria-hidden="true"><span className="sx-lead">{LEDE_LEAD}<br /><AgentName />.</span><span className="sx-lede-rest">{LEDE_REST}</span></span></p>
           <div className="sx-ctas">
-            <Button asChild size="xl">{download.direct ? <a href={download.href}><Download size={18} aria-hidden="true" />{download.label}</a> : <Link to={download.href}><Download size={18} aria-hidden="true" />{download.label}</Link>}</Button>
+            <DownloadLink />
             <Button asChild variant="outline" size="xl">
               <a href={OVERVIEW_VIDEO_URL} target="_blank" rel="noopener noreferrer" aria-label={`Watch the film, ${clock(FILMS.overview.duration)}`}>
                 <svg className="mx-play" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.53.85l10.4-6.5a1 1 0 0 0 0-1.7L9.53 4.65A1 1 0 0 0 8 5.5z" /></svg>

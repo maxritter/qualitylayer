@@ -10,222 +10,44 @@
 import { PAGE_SURFACES, sharedPageFile } from "../../core/factory/page-files.ts"
 import type { PageSurface } from "../../core/factory/page-outline.ts"
 import {
-  type AutomationRun,
-  type ComponentBrowserApi,
-  type ComponentDescriptor,
-  type ComponentSectionView,
   type FactoryBrowserApi,
-  type FactoryDiscoveryEntry,
   type FactoryGitVisibility,
   type FactorySpec,
   type FactoryTeammateReadiness,
   type LocalAutomationRuntimeState,
   type LocalRoleBinding,
-  type ResolvedFactoryRun,
   type SharedPageView,
   type SharedPlace,
   STANDARD_FACTORY_ID,
 } from "../../factory-contracts.ts"
-import type { TaskDetail } from "../api.ts"
-import type {
-  StandardDefaultsApi,
-  StandardDefaultsState,
-  StandardDefaultsTarget,
-} from "../api-factories.ts"
-import { ApiError } from "../http.ts"
-import builtinCatalog from "./factory-builtins.json" with { type: "json" }
+import type { StandardDefaultsTarget } from "../api-factories.ts"
+import {
+  BUILTINS,
+  builtinSpec,
+  checkoutOf,
+  DEMO_TREE_DIGEST,
+  notFound,
+  repoEntries,
+  repoFactory,
+} from "./factory-catalog.ts"
+import { demoComponentsApi } from "./factory-components.ts"
 import { demoFactoryDrafts } from "./factory-draft.ts"
-import repoCatalog from "./factory-repos.json" with { type: "json" }
+import { DEMO_AUTOMATIONS, demoRuns } from "./factory-runs.ts"
+import { demoStandardDefaultsApi } from "./factory-standard-defaults.ts"
 import { PROJECTS } from "./fixtures.ts"
-import { DEMO_TASK_ID, REPORT_RUN } from "./identity.ts"
-import { taskInRuns } from "./run-tasks.ts"
 
-/** Factories as the App's server lists and loads them. */
-export type DemoFactoryCatalog = {
-  entries: FactoryDiscoveryEntry[]
-  factories: Record<
-    string,
-    {
-      spec: FactorySpec
-      treeDigest: string
-      files: Record<string, { content: string; sha256: string }>
-    }
-  >
-}
+export {
+  DEMO_REPO_FACTORIES,
+  type DemoFactoryCatalog,
+  type DemoRepoCatalog,
+} from "./factory-catalog.ts"
+export { createDemoStandardDefaults, demoStandardDefaultsApi } from "./factory-standard-defaults.ts"
 
-const BUILTINS = builtinCatalog as unknown as DemoFactoryCatalog
-const DEMO_TREE_DIGEST = "sha256:demo000000000000000000000000000000000000000000000000000000000001"
 const DEMO_GIT_VISIBILITY: FactoryGitVisibility = {
   overall: "committed",
   runtimeFilesStillIgnored: false,
   files: [],
 }
-
-/** The folders in `factories/` each demo repository holds; the other repositories have none. */
-export const DEMO_REPO_FACTORIES: Readonly<Record<string, readonly string[]>> = {
-  platform: ["acme-delivery", "acme-bugfix", "api-review"],
-  pay: ["pr-watcher"],
-}
-
-/** The repository factories, with the building blocks their pages name and each one's example. */
-export type DemoRepoCatalog = DemoFactoryCatalog & {
-  components: Record<
-    string,
-    {
-      descriptor: ComponentDescriptor
-      files: readonly string[]
-      example: unknown
-      view: ComponentSectionView
-    }
-  >
-}
-
-const REPOS = repoCatalog as unknown as DemoRepoCatalog
-
-const checkoutOf = (projectId: string) => PROJECTS.find((p) => p.id === projectId)?.paths[0] ?? ""
-
-function repoEntries(projectId?: string): FactoryDiscoveryEntry[] {
-  return Object.entries(DEMO_REPO_FACTORIES).flatMap(([project, ids]) =>
-    projectId && project !== projectId
-      ? []
-      : REPOS.entries
-          .filter((entry) => ids.includes(entry.id))
-          .map((entry) => ({
-            ...entry,
-            projectId: project,
-            projectName: PROJECTS.find((p) => p.id === project)?.name ?? project,
-            checkoutId: checkoutOf(project),
-          })),
-  )
-}
-
-const repoFactory = (projectId: string, factoryId: string) =>
-  repoEntries(projectId).some((entry) => entry.id === factoryId)
-    ? REPOS.factories[factoryId]
-    : undefined
-
-function notFound(what: string): never {
-  throw new ApiError(`${what} not found.`, 404, "not_found")
-}
-
-// ---------------------------------------------------------------------------------------------
-// Standard's defaults: personal and per repository, kept in memory for this demo session.
-
-type ParamValue = string | boolean | number
-type Values = Record<string, ParamValue>
-
-function builtinSpec(factoryId: string): FactorySpec | null {
-  return BUILTINS.factories[factoryId]?.spec ?? null
-}
-
-function standardSpec(): FactorySpec {
-  return builtinSpec(STANDARD_FACTORY_ID) ?? notFound("Standard")
-}
-
-/** Standard with the given values as its parameter defaults: what new tasks start with. */
-function withDefaults(spec: FactorySpec, values: Values): FactorySpec {
-  const parameters = Object.fromEntries(
-    Object.entries(spec.parameters).map(([id, def]) => [
-      id,
-      values[id] === undefined ? def : { ...def, default: values[id] },
-    ]),
-  ) as FactorySpec["parameters"]
-  return { ...spec, parameters }
-}
-
-/** The server's check: a known parameter, a value of its type, an enum choice it offers. */
-function validate(spec: FactorySpec, patch: Record<string, ParamValue | null>) {
-  for (const [id, value] of Object.entries(patch)) {
-    const def = spec.parameters[id]
-    if (!def) throw new ApiError(`Standard has no parameter "${id}".`, 400, "bad_args")
-    if (value === null) continue
-    const ok =
-      def.type === "enum"
-        ? def.choices.some((choice) => choice.value === value)
-        : def.type === "boolean"
-          ? typeof value === "boolean"
-          : def.type === "number"
-            ? typeof value === "number"
-            : typeof value === "string"
-    if (!ok)
-      throw new ApiError(
-        `"${String(value)}" is not a choice for ${def.label ?? id}.`,
-        400,
-        "bad_args",
-      )
-  }
-}
-
-export function createDemoStandardDefaults(): StandardDefaultsApi {
-  let personal: Values = {}
-  const projects = new Map<string, Values>()
-  const revisions = new Map<string, number>()
-  const key = (target: StandardDefaultsTarget) =>
-    target.scope === "project" ? `project:${target.projectId ?? ""}` : "personal"
-  const revisionOf = (scope: string) => `demo-${scope}-${revisions.get(scope) ?? 0}`
-  const bump = (scope: string) => revisions.set(scope, (revisions.get(scope) ?? 0) + 1)
-
-  const read = (target: StandardDefaultsTarget): StandardDefaultsState => {
-    const spec = standardSpec()
-    const builtin = Object.fromEntries(
-      Object.entries(spec.parameters).map(([id, def]) => [id, def.default]),
-    ) as Values
-    const project = target.scope === "project" ? (projects.get(target.projectId ?? "") ?? {}) : {}
-    const scoped = target.scope === "project" && Object.keys(project).length > 0
-    const personalRevision = revisionOf("personal")
-    const projectRevision = revisionOf(key(target))
-    return {
-      scope: target.scope,
-      parameters: target.scope === "project" ? { ...project } : { ...personal },
-      personal: { ...personal },
-      project: { ...project },
-      builtin,
-      spec: withDefaults(spec, { ...builtin, ...personal, ...project }),
-      revision: scoped ? projectRevision : personalRevision,
-      overlayRevision: `${personalRevision}|${projectRevision}`,
-    }
-  }
-
-  const check = (target: StandardDefaultsTarget, expected: string | undefined) => {
-    if (!expected) return
-    const now = read(target)
-    const known = [now.revision, now.overlayRevision, revisionOf(key(target))]
-    if (!known.includes(expected))
-      throw new ApiError("Reload Standard defaults before saving.", 409, "conflict")
-  }
-
-  return {
-    read: async (target) => read(target),
-    write: async (target, patch, expectedRevision) => {
-      check(target, expectedRevision)
-      validate(standardSpec(), patch)
-      const scope = key(target)
-      const next: Values = {
-        ...(target.scope === "project" ? (projects.get(target.projectId ?? "") ?? {}) : personal),
-      }
-      for (const [id, value] of Object.entries(patch)) {
-        if (value === null) delete next[id]
-        else next[id] = value
-      }
-      if (target.scope === "project") projects.set(target.projectId ?? "", next)
-      else personal = next
-      bump(scope)
-      return read(target)
-    },
-    reset: async (target, expectedRevision) => {
-      check(target, expectedRevision)
-      if (target.scope === "project") projects.delete(target.projectId ?? "")
-      else personal = {}
-      bump(key(target))
-      return read(target)
-    },
-  }
-}
-
-/** The demo session's Standard defaults: the Studio's Config and the page's own requests share them. */
-export const demoStandardDefaultsApi: StandardDefaultsApi = createDemoStandardDefaults()
-
-// ---------------------------------------------------------------------------------------------
 
 const AGENTS = {
   claude: {
@@ -264,69 +86,6 @@ function readinessFor(spec: FactorySpec, projectId: string): FactoryTeammateRead
   }
 }
 
-const DEMO_COMPONENTS: readonly ComponentDescriptor[] = [
-  {
-    ref: "ql/check/qlty",
-    origin: "builtin",
-    kind: "check",
-    name: "qlty",
-    version: "1.0.0",
-    title: "Qlty maintainability",
-    description: "0-token complexity and smell check on changed files.",
-    license: "Apache-2.0",
-    relDir: "checks/qlty",
-    digest: "sha256:qlty",
-    capabilities: ["commands"],
-    trust: "builtin",
-    params: {},
-    usedBy: ["acme-delivery"],
-    gitShareState: "committed",
-    valid: true,
-    diagnostics: [],
-  },
-]
-
-const demoComponentsApi: ComponentBrowserApi = {
-  list: async () => ({
-    components: [
-      ...DEMO_COMPONENTS,
-      ...Object.values(REPOS.components).map(({ descriptor }) => descriptor),
-    ],
-    catalogDigest: DEMO_TREE_DIGEST,
-  }),
-  get: async (_scope, ref) =>
-    REPOS.components[ref] ?? {
-      descriptor: DEMO_COMPONENTS[0] as ComponentDescriptor,
-      files: ["component.yaml"],
-      example: { status: "passed", summary: "0 issues", findings: [] },
-    },
-  validateDraft: async () => ({ valid: true, diagnostics: [] }),
-  componentView: async () => ({ html: "", client: "", viewDigest: DEMO_TREE_DIGEST }),
-  preview: async (_scope, ref) => ({
-    ...(REPOS.components[ref]?.view ?? {
-      component: ref,
-      componentDigest: DEMO_TREE_DIGEST,
-      title: "Qlty maintainability",
-      render: { tier: 1, tree: [] },
-      data: { status: "passed", summary: "0 issues" },
-      fallbackMarkdown: "Qlty maintainability: 0 issues",
-      readOnly: true,
-    }),
-    diagnostics: [],
-  }),
-  grants: async () => ({ epoch: 0, grants: [] }),
-  prepareConsent: async () => ({
-    challenge: "demo",
-    digest: DEMO_TREE_DIGEST,
-    summary: "Demo preview only",
-    expiresAt: Date.now() + 60_000,
-  }),
-  confirmConsent: async () => {
-    throw new Error("Consent grants are disabled in the interactive demo.")
-  },
-  revokeGrant: async () => ({ epoch: 0 }),
-}
-
 /** A factory's spec: a built-in (Standard with the session's defaults) or a repository's own. */
 async function specFor(projectId: string, factoryId: string): Promise<FactorySpec> {
   if (factoryId === STANDARD_FACTORY_ID)
@@ -361,219 +120,6 @@ const defaultsTarget = (input: {
   input.scope === "project" || (input.scope === undefined && input.projectId)
     ? { scope: "project", projectId: input.projectId ?? "" }
     : { scope: "personal" }
-
-const NOW = Date.now()
-
-function runStatus(task: TaskDetail): ResolvedFactoryRun["status"] {
-  if (task.stage === "shipped") return "completed"
-  if (task.stage === "abandoned") return "cancelled"
-  return task.action === null ? "running" : "waiting-human"
-}
-
-/** One of the demo's tasks as its Standard run; none once the task is deleted. */
-function demoRun(
-  runId: string,
-  taskId: string,
-  ago: { started: number; updated: number },
-): ResolvedFactoryRun[] {
-  const task = taskInRuns(taskId)
-  if (!task) return []
-  const status = runStatus(task)
-  const over = status === "completed" || status === "cancelled"
-  const stage = over ? "verify" : task.stage
-  return [
-    {
-      runId,
-      projectId: task.project,
-      projectName: task.projectName,
-      factoryId: STANDARD_FACTORY_ID,
-      factoryName: "Standard",
-      status,
-      waitingOnHuman: status === "waiting-human",
-      taskId,
-      taskSlug: taskId.split("~").pop() ?? taskId,
-      title: task.title,
-      stage,
-      checkoutId: checkoutOf(task.project),
-      revision: 6,
-      executingStageId: over ? null : stage,
-      executingAttemptId: over ? null : `att-${stage}`,
-      createdAt: NOW - ago.started * 60_000,
-      updatedAt: NOW - ago.updated * 60_000,
-      trigger: { kind: "manual", by: "app" },
-      attempts: [],
-      bindings: {},
-      pinnedSpec: standardSpec(),
-    } as unknown as ResolvedFactoryRun,
-  ]
-}
-
-/** Finished tasks on acme's own delivery factory: [title, days ago, minutes and thousand tokens per stage]. */
-const DELIVERED: readonly (readonly [string, number, readonly (readonly [number, number])[]])[] = [
-  [
-    "Export invoices as CSV",
-    2,
-    [
-      [9, 410],
-      [31, 2_900],
-      [5, 380],
-      [4, 0],
-      [11, 920],
-      [8, 540],
-    ],
-  ],
-  [
-    "Search customers by VAT ID",
-    4,
-    [
-      [7, 350],
-      [22, 2_100],
-      [4, 290],
-      [3, 0],
-      [9, 780],
-      [6, 430],
-    ],
-  ],
-  [
-    "Seat limit in the admin API",
-    8,
-    [
-      [12, 520],
-      [44, 3_800],
-      [6, 450],
-      [5, 0],
-      [14, 1_150],
-      [9, 610],
-    ],
-  ],
-]
-
-function deliveredRun(
-  [title, days, stages]: (typeof DELIVERED)[number],
-  index: number,
-): ResolvedFactoryRun {
-  const spec = repoFactory("platform", "acme-delivery")?.spec ?? notFound("acme-delivery")
-  const endedAt = NOW - days * 86_400_000
-  return {
-    runId: `demo-run-delivered-${index}`,
-    projectId: "platform",
-    projectName: PROJECTS.find((p) => p.id === "platform")?.name ?? "platform",
-    factoryId: spec.id,
-    factoryName: spec.name,
-    status: "completed",
-    taskId: null,
-    title,
-    stage: "end",
-    checkoutId: checkoutOf("platform"),
-    executingStageId: null,
-    executingAttemptId: null,
-    createdAt: endedAt - 3 * 3_600_000,
-    updatedAt: endedAt,
-    trigger: { kind: "manual", by: "app" },
-    returnBudgetsUsed: index === 2 ? { implement: 1 } : {},
-    attempts: spec.blueprint.stageOrder.map((stageId, at) => ({
-      stageId,
-      durationMs: (stages[at]?.[0] ?? 0) * 60_000,
-      resolvedAgent: stageId === "checks" ? null : stageId === "reviews" ? "codex" : "claude-code",
-      telemetry: { checkOutcomes: {} },
-    })),
-    stageUsage: Object.fromEntries(
-      spec.blueprint.stageOrder.map((stageId, at) => [
-        stageId,
-        { ms: (stages[at]?.[0] ?? 0) * 60_000, tokens: (stages[at]?.[1] ?? 0) * 1_000 },
-      ]),
-    ),
-  } as unknown as ResolvedFactoryRun
-}
-
-/** The hourly watcher's last report. */
-const REPORTS: readonly AutomationRun[] = [
-  {
-    projectId: "pay",
-    checkoutId: checkoutOf("pay"),
-    factoryId: "pr-watcher",
-    dispatchMode: "run-log",
-    runId: REPORT_RUN,
-    automationId: "open-pull-requests",
-    createdAt: NOW - 14 * 60_000,
-    updatedAt: NOW - 12 * 60_000,
-    status: "completed",
-    title:
-      "One of your three pull requests needs you: Anna asked a question on the webhook retries.",
-    hasPage: true,
-    prs: [
-      report(417, "passed", "REVIEW_REQUIRED", ["comments"]),
-      report(419, "pending", "REVIEW_REQUIRED", ["opened"]),
-      report(414, "passed", "REVIEW_REQUIRED", []),
-    ],
-    escalations: [],
-    denied: [],
-  },
-]
-
-function report(number: number, build: string, approval: string, changes: readonly string[]) {
-  return {
-    repository: "acme/payments",
-    number,
-    headSha: `demo${number}`,
-    build,
-    approval,
-    changes,
-    own: true,
-  }
-}
-
-const reportRun = (automationRun: AutomationRun): ResolvedFactoryRun =>
-  ({
-    runId: automationRun.runId,
-    projectId: "pay",
-    projectName: PROJECTS.find((p) => p.id === "pay")?.name ?? "pay",
-    factoryId: "pr-watcher",
-    factoryName: "pr-watcher",
-    status: automationRun.status,
-    taskSlug: null,
-    title: automationRun.title,
-    checkoutId: automationRun.checkoutId,
-    executingStageId: null,
-    executingAttemptId: null,
-    createdAt: automationRun.createdAt,
-    updatedAt: automationRun.updatedAt,
-    trigger: {
-      kind: "automation",
-      automationId: automationRun.automationId,
-      eventKey: "hourly",
-      coalescedCount: 0,
-    },
-    returnBudgetsUsed: {},
-    attempts: [],
-    automationRun,
-  }) as unknown as ResolvedFactoryRun
-
-const demoRuns = (): readonly ResolvedFactoryRun[] => [
-  ...REPORTS.map(reportRun),
-  ...DELIVERED.map((run, index) => deliveredRun(run, index)),
-  ...demoRun("demo-run-billing", DEMO_TASK_ID, { started: 36, updated: 2 }),
-  ...demoRun("demo-run-webhook", "webhook", { started: 22, updated: 1 }),
-]
-
-const DEMO_AUTOMATIONS: readonly LocalAutomationRuntimeState[] = [
-  {
-    ref: { projectId: "pay", checkoutId: checkoutOf("pay"), factoryId: "pr-watcher" },
-    automationId: "open-pull-requests",
-    enabledLocally: true,
-    consentedDefinitionDigest: "demo",
-    consentStale: false,
-    hostRunning: true,
-    nextRunAt: NOW + 46 * 60_000,
-    timezone: "UTC",
-    lastTickAt: NOW - 14 * 60_000,
-    lastOutcome: "dispatched",
-    latestRun: REPORTS[0],
-    noOpCountSinceLastDispatch: 0,
-    missedTicksCoalesced: 0,
-    expiredSlotsSkipped: 0,
-  },
-]
 
 /** The pages written in this demo session, by repository or person, and stage. */
 const sharedTexts = new Map<string, string | null>()

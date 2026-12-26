@@ -62,14 +62,25 @@ function applyTerminalAppearance(
   for (const [name, color] of Object.entries(palette)) root.style.setProperty(`--cc-${name}`, color)
 }
 
+type StatusScene = {
+  scene: keyof typeof SYNTHETIC_AGENT_OUTPUT
+  when: (run: RunWindow) => boolean
+}
+
+/** The scenes a session's state shows instead of its story; the first that fits. */
+const STATUS_SCENES: readonly StatusScene[] = [
+  { scene: "other", when: (run) => run.agent === "other" },
+  { scene: "starting", when: (run) => run.status === "starting" },
+  { scene: "menu", when: (run) => run.terminalPrompt === "menu" },
+  { scene: "stopped", when: (run) => run.status === "stopped" },
+  { scene: "waiting", when: (run) => run.attention === "waiting" },
+]
+
 function statusOutputText(next: RunWindow): string | undefined {
   if (next.purpose.kind === "terminal" && next.purpose.shell)
     return "Synthetic project shell\n~/code/qualitylayer-demo\n\n$ "
-  if (next.agent === "other") return SYNTHETIC_AGENT_OUTPUT.other
-  if (next.status === "starting") return SYNTHETIC_AGENT_OUTPUT.starting
-  if (next.terminalPrompt === "menu") return SYNTHETIC_AGENT_OUTPUT.menu
-  if (next.status === "stopped") return SYNTHETIC_AGENT_OUTPUT.stopped
-  return next.attention === "waiting" ? SYNTHETIC_AGENT_OUTPUT.waiting : undefined
+  const fitting = STATUS_SCENES.find(({ when }) => when(next))
+  return fitting && SYNTHETIC_AGENT_OUTPUT[fitting.scene]
 }
 
 /** What the window shows while its agent runs: its task's story, or one of the scenes the address asks for. */

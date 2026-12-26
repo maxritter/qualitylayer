@@ -1,122 +1,20 @@
-import { isNativeAgent } from "../../core/agents/ids.ts"
 import type { BoardAction, BoardCard, BoardState } from "../../core/board/types.ts"
 import type { TaskDetail } from "../api.ts"
-import { card, feedback, seed } from "./board-data.ts"
-import { DEMO_TASK_ID } from "./identity.ts"
+import { applyBoardAction, recordActivity } from "./board-actions.ts"
+import { seed } from "./board-data.ts"
+import { addNeighbourCards, followWaitingTask, planSources } from "./board-linked.ts"
+import { DemoRefusal } from "./refusal.ts"
 
-function editCard(board: BoardState, idea: BoardCard, action: BoardAction) {
-  if (action.title !== undefined) {
-    if (!action.title.trim()) throw new Error("Provide an outcome.")
-    idea.title = action.title.trim()
-  }
-  if (action.priority === "high" || action.priority === "normal" || action.priority === "low")
-    idea.priority = action.priority
-  if (isNativeAgent(action.agent)) idea.agent = action.agent
-  if (action.dependsOn !== undefined) {
-    const seen = new Set([idea.id])
-    let next = action.dependsOn
-    while (next) {
-      if (seen.has(next)) throw new Error("That dependency creates a cycle.")
-      seen.add(next)
-      next = board.cards.find((entry) => entry.id === next)?.dependsOn ?? null
-    }
-    idea.dependsOn = action.dependsOn ?? undefined
-  }
-  if (action.context)
-    idea.context = action.op === "link" ? [...idea.context, ...action.context] : action.context
-  if (action.reports) {
-    const picked = board.inbox.filter((report) => action.reports?.includes(report.id))
-    if (picked.length !== new Set(action.reports).size)
-      throw new Error("Some feedback has already moved.")
-    idea.context.push(...picked.map((report) => feedback(report.text, report.source)))
-    board.inbox = board.inbox.filter((report) => !picked.includes(report))
-  }
-}
-
-const DEMO_MOVES: Record<string, BoardCard["state"]> = {
-  start: "scheduled",
-  retry: "scheduled",
-  withdraw: "idea",
-  restore: "idea",
-  archive: "archived",
-}
-const DEMO_VERBS: Record<string, string> = {
-  create: "Created",
-  edit: "Updated",
-  link: "Linked context to",
-  "archive-task": "Archived task",
-  "restore-task": "Restored task",
-  "delete-task": "Deleted task",
-  "delete-idea": "Deleted idea",
-  "link-task": "Linked workflow to",
-  start: "Scheduled",
-  retry: "Retried",
-  withdraw: "Returned to Ideas",
-  restore: "Restored",
-  archive: "Archived",
-  reorder: "Reordered",
-}
-
-function moveCard(board: BoardState, idea: BoardCard, index?: number) {
-  board.cards = board.cards.filter((entry) => entry !== idea)
-  const before =
-    index === undefined
-      ? undefined
-      : board.cards.filter((entry) => entry.state === idea.state)[index]
-  board.cards.splice(before ? board.cards.indexOf(before) : board.cards.length, 0, idea)
-}
-
-/** The task each other project's board links, besides its idea: the ones Home lists as waiting. */
-const WAITING: Record<string, { id: number; task: string; card: Partial<BoardCard> }> = {
-  platform: { id: 2, task: DEMO_TASK_ID, card: { agent: "claude-code", updated: 26 } },
-  web: { id: 6, task: "export", card: { agent: "claude-code", updated: 26 } },
-}
-
-/** A linked card follows its task, as the core's workflow state does. */
-function linkedState(task: TaskDetail): Partial<BoardCard> {
-  const base = { task: task.id, stage: task.stage }
-  if (task.stage === "shipped") return { ...base, state: "shipped", shipped: "Today" }
-  const waiting =
-    task.action === "review"
-      ? "Review the Plan"
-      : task.action === "final"
-        ? "Review the change"
-        : task.action === "implement"
-          ? "Start the build"
-          : undefined
-  if (waiting) return { ...base, state: "needs-you", status: waiting }
-  const doing =
-    task.stage === "plan" ? "Planning" : task.stage === "verify" ? "Verifying" : "Building"
-  return { ...base, state: "active", status: doing }
-}
-
-/** Pause, resume, capture and dismiss change the board, not a card: the Activity line, or null. */
-function boardWideOp(board: BoardState, action: BoardAction): string | null {
-  if (action.op === "pause" || action.op === "resume") {
-    board.paused = action.op === "pause"
-    return board.paused ? "Paused new starts" : "Resumed planning"
-  }
-  if (action.op === "capture") {
-    const body = action.text?.trim()
-    if (!body) throw new Error("Provide feedback or a note.")
-    const source = action.source?.trim() || "Note"
-    board.inbox.unshift({ id: `R-${board.revision + 3}`, source, text: body })
-    return `Captured feedback from ${source}`
-  }
-  if (action.op === "dismiss") {
-    const report = board.inbox.find((entry) => entry.id === action.id)
-    if (!report) throw new Error("That feedback has already moved.")
-    board.inbox = board.inbox.filter((entry) => entry.id !== report.id)
-    return `Dismissed feedback ${report.id}`
-  }
-  return null
-}
-
-/** A new card for a workflow task linked from the Board. */
-function linkedCard(task: TaskDetail): Partial<BoardCard> {
-  const state: BoardCard["state"] =
-    task.stage === "shipped" ? "shipped" : task.gate || task.action ? "needs-you" : "active"
-  return { task: task.id, stage: task.stage, agent: task.session?.agent ?? "codex", state }
+/** The scheduled card the next free start takes: none while the board is paused or a plan is in work. */
+function nextToPlan(board: BoardState): BoardCard | undefined {
+  const planning = board.cards.some((entry) => entry.stage === "plan" && entry.state === "active")
+  if (board.paused || planning) return undefined
+  const shipped = new Set(
+    board.cards.filter((entry) => entry.state === "shipped").map((entry) => entry.id),
+  )
+  return board.cards.find(
+    (entry) => entry.state === "scheduled" && (!entry.dependsOn || shipped.has(entry.dependsOn)),
+  )
 }
 
 export function createDemoBoard(deps: {
@@ -133,67 +31,21 @@ export function createDemoBoard(deps: {
   const example = deps.example ?? "pay"
   const initial = (project: string) => {
     const state = seed(project, example)
-    if (deps.projects && project !== example && (project === "platform" || project === "web")) {
-      state.cards.push(
-        project === "platform"
-          ? card(1, "Keep filters after sign-in", {
-              updated: 23.5,
-              context: [{ kind: "note", text: "Restore the last search." }],
-            })
-          : card(7, "Show rate limits in the docs", {
-              updated: 25,
-              context: [{ kind: "note", text: "Include the retry interval." }],
-            }),
-      )
-      // Home's waiting tasks have their cards here too, so both list the same ones.
-      const linked = deps.tasks().find((task) => task.id === WAITING[project]?.task)
-      const waiting = WAITING[project]
-      if (linked && waiting)
-        state.cards.push(
-          card(waiting.id, linked.title, { ...linkedState(linked), ...waiting.card }),
-        )
-    }
+    if (deps.projects && project !== example) addNeighbourCards(state, project, deps.tasks())
     return state
   }
   const read = (project: string) => {
     const stored = records.get(project) ?? initial(project)
-    // Home's waiting card keeps following its task after a Board write stored the board.
-    const waiting = deps.projects ? WAITING[project] : undefined
-    const linked = waiting && deps.tasks().find((task) => task.id === waiting.task)
-    const own = linked && stored.cards.find((entry) => entry.task === linked.id)
-    if (own && own.state !== "archived") Object.assign(own, linkedState(linked))
-    const sources = deps
-      .tasks()
-      .filter(
-        (task) =>
-          task.project === project &&
-          task.stage === "chat" &&
-          task.docs.some((doc) => doc.name === "chat-plan.md" && doc.exists),
-      )
-      .map((task) => ({
-        kind: "plan" as const,
-        text: task.title,
-        ref: task.id,
-        section: "chat-plan.md",
-      }))
+    if (deps.projects) followWaitingTask(stored, project, deps.tasks())
+    const others = stored.sources?.filter(({ kind }) => kind !== "plan") ?? []
     return {
       ...stored,
       cwd: deps.location(project),
-      sources: [...(stored.sources?.filter(({ kind }) => kind !== "plan") ?? []), ...sources],
+      sources: [...others, ...planSources(project, deps.tasks())],
     }
   }
   function pickup(project: string, board: BoardState) {
-    if (
-      board.paused ||
-      board.cards.some((entry) => entry.stage === "plan" && entry.state === "active")
-    )
-      return
-    const next = board.cards.find(
-      (entry) =>
-        entry.state === "scheduled" &&
-        (!entry.dependsOn ||
-          board.cards.some(({ id, state }) => id === entry.dependsOn && state === "shipped")),
-    )
+    const next = nextToPlan(board)
     if (!next) return
     next.task = deps.start(project, next)
     next.state = "active"
@@ -203,79 +55,11 @@ export function createDemoBoard(deps: {
   function write(project: string, action: BoardAction) {
     const board = structuredClone(read(project))
     if (action.revision !== undefined && action.revision !== board.revision)
-      throw new Error("The board changed. Reopen the idea and retry.")
+      throw new DemoRefusal("board-changed")
     board.revision++
-    let text: string
-    let idea: BoardCard | undefined
-    let moved: BoardCard["priority"] | undefined
-    const wide = boardWideOp(board, action)
-    if (wide !== null) {
-      text = wide
-    } else {
-      const verb = Object.hasOwn(DEMO_VERBS, action.op) ? DEMO_VERBS[action.op] : undefined
-      if (!verb) throw new Error("Choose a board action.")
-      idea = board.cards.find((entry) => entry.id === action.id)
-      const task =
-        action.op === "link-task"
-          ? deps.tasks().find((entry) => entry.id === action.ref && entry.project === project)
-          : undefined
-      if (task) idea = board.cards.find((entry) => entry.task === task.id)
-      if (!idea) {
-        if (!task && (action.id || (action.op !== "create" && action.op !== "start")))
-          throw new Error("Choose an existing idea or workflow task.")
-        idea = card(board.revision + 24, task?.title ?? "", task ? linkedCard(task) : {})
-        board.cards.push(idea)
-      }
-      if (action.op.startsWith("delete-") && action.confirm !== idea.id)
-        throw Error("Confirm deletion first.")
-      if (action.op === "delete-idea") {
-        if (idea.task || idea.state !== "archived")
-          throw Error("Archive the idea before deleting it.")
-        if (board.cards.some((c) => c.dependsOn === idea?.id))
-          throw Error("Remove dependent links first.")
-        board.cards = board.cards.filter((c) => c !== idea)
-        for (const entry of board.activity) if (entry.card === idea.id) delete entry.card
-      } else if (action.op.endsWith("-task") && action.op !== "link-task") {
-        if (!idea.task || idea.task !== action.ref) throw Error("Choose a linked workflow.")
-        const key = `${project}~${idea.id}`
-        if (action.op === "archive-task") archived.set(key, idea.state)
-        deps.changeTask?.(idea.task, action.op)
-        idea.state = action.op === "restore-task" ? (archived.get(key) ?? "active") : "archived"
-        if (action.op === "delete-task") {
-          delete idea.task
-          delete idea.stage
-          delete idea.status
-        }
-        if (action.op !== "archive-task") archived.delete(key)
-      } else {
-        const tier = idea.priority
-        editCard(board, idea, action)
-        if (action.op === "reorder" && idea.priority !== tier) moved = idea.priority
-      }
-      const state = Object.hasOwn(DEMO_MOVES, action.op) ? DEMO_MOVES[action.op] : undefined
-      if (state) idea.state = state
-      if (state || action.op === "reorder") moveCard(board, idea, action.index)
-      idea.updated = Date.now()
-      text = moved
-        ? `Moved ${idea.id} to ${moved[0]?.toUpperCase()}${moved.slice(1)} · ${idea.title}`
-        : `${verb} ${idea.id} · ${idea.title}`
-    }
+    const change = applyBoardAction(board, action, { ...deps, project, archived })
     pickup(project, board)
-    // As the core does, repeated reorders of one card join into its newest Activity line.
-    const last = board.activity[0]
-    if (
-      action.op === "reorder" &&
-      last?.text === text &&
-      last.actor === "You" &&
-      last.card === idea?.id
-    )
-      board.activity.shift()
-    board.activity.unshift({
-      actor: "You",
-      text,
-      card: action.op === "delete-idea" ? undefined : idea?.id,
-      at: Date.now(),
-    })
+    recordActivity(board, action, change)
     records.set(project, board)
     return board
   }

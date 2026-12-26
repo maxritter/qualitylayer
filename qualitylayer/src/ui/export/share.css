@@ -1,6 +1,6 @@
 /* Share's own parts; the card and its File side keep export.css. */
 .q-share.q-export {
-  width: min(340px, calc(100vw - 16px));
+  width: min(360px, calc(100vw - 16px));
   max-height: min(640px, var(--available-height, 640px));
   overflow-y: auto;
 }
@@ -18,7 +18,7 @@
   align-items: center;
   gap: 2px;
   min-width: 0;
-  padding: 3px 4px 3px 10px;
+  padding: 3px 3px 3px 9px;
   border: 1px solid var(--ql-border);
   border-radius: 8px;
   background: var(--ql-bg);
@@ -36,7 +36,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font: 12.5px / 28px var(--font-mono);
+  font: 12px / 28px var(--font-mono);
   color: var(--ql-text);
   user-select: all;
 }

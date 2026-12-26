@@ -173,7 +173,7 @@
         "qualitylayer/src/ui/review-workspace/workspace.css"
       ],
       "demo": null,
-      "note": "Approved by Max 23 Dec 2026 (docs/artifacts/plan-as-a-page). The full window viewer with the switch in its header; the App Model keeps the viewer itself (review-files.html)."
+      "note": "Approved by Max 23 Dec 2026 (docs/artifacts/plan-as-a-page). The full window viewer with the switch in its header, where on a stage's page it stands beside the title and is a little narrower in a row short of room (26 December 2026); the App Model keeps the viewer itself (review-files.html)."
     },
     "after-approval.html": {
       "status": "built",

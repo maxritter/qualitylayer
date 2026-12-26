@@ -56,7 +56,9 @@ export function RequestField({
     const el = field.current
     if (el === null) return
     el.style.height = "auto"
-    el.style.height = `${Math.min(el.scrollHeight + 2, FIELD_MAX)}px`
+    // While the text fits, the height is the window's to say (new-task.css).
+    if (el.scrollHeight > el.clientHeight)
+      el.style.height = `${Math.min(el.scrollHeight + 2, FIELD_MAX)}px`
   }, [value])
   useEffect(() => {
     if (focused) field.current?.focus()

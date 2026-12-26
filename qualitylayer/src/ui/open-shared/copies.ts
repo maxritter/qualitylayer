@@ -64,19 +64,25 @@ export function overCopy(copy: KnownShare): ShareOver {
   return { artifact: copy.file, ...(copy.task ? { task: copy.task } : {}) }
 }
 
-function keptWords(copy: KnownShare, version: Version): string {
-  if (version === "copy") return "It stays as it is."
-  if (copy.kind === "task" && !copy.page) return "The task keeps it beside this one."
+function keptWords(what: string, copy: KnownShare): string {
+  if (copy.kind === "task" && !copy.page) return `${what} is kept.`
   return copy.kind === "task" || copy.earlier === "history"
-    ? "It is kept in History."
-    : "It is kept as an artifact beside it."
+    ? `${what} is kept in History.`
+    : `${what} is kept as an artifact beside it.`
 }
 
-/** What is here, and what happens to it. */
-export function copyWords(copy: KnownShare, version: Version): string {
+/** What is here, and what happens to it once this version, number `round`, is opened. */
+export function copyWords(copy: KnownShare, version: Version, round: number | null): string {
   if (copy.relation === "same" && !copy.changedHere) return "This version is here already."
+  const stays = "It stays as it is."
   if (isReturned(copy) && copy.changedHere)
-    return `Version ${copy.round} is here, and you changed it since. ${version === "copy" ? "It stays as it is." : "Your page is kept in History."}`
+    return `Version ${copy.round} is here, and you changed it since. ${version === "copy" ? stays : "Your page is kept in History."}`
+  if (version === "new" && copy.relation === "newer" && round !== null) {
+    const here = copy.kind === "task" ? " in this task" : ""
+    const old = `${copy.changedHere ? "Your changed version" : "Version"} ${copy.round}`
+    return `Version ${round} replaces version ${copy.round}${here}. ${keptWords(old, copy)}`
+  }
   const changed = copy.changedHere && copy.relation !== "other" ? ", changed since" : ""
-  return `${STANDS[copy.relation](copy.round)}${changed}. ${keptWords(copy, version)}`
+  const then = version === "copy" ? stays : keptWords("It", copy)
+  return `${STANDS[copy.relation](copy.round)}${changed}. ${then}`
 }

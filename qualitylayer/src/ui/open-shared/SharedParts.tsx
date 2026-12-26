@@ -3,6 +3,7 @@
 
 import {
   EyeIcon,
+  EyeOffIcon,
   FileTextIcon,
   LoaderCircleIcon,
   LockIcon,
@@ -20,10 +21,13 @@ import { type ReactNode, useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import type { SharedComment, SharePreview } from "../../core/share/types.ts"
 import { openSharedApi } from "../api-share.ts"
+import { useArtifactTheme } from "../artifact/artifact-page-hooks.ts"
 import { Disclosure } from "../kit/Fold.tsx"
 import { Frame } from "../reader/ArtifactFrame.tsx"
 import { FullscreenDialog } from "../reader/VisualParts.tsx"
 import { commentPlace, commentsWords, dayWords, holdsWords, kindWords } from "../share-words.ts"
+import { Hint } from "../sidebar/Hint.tsx"
+import { inAppTheme } from "./shared-look.ts"
 import type { SharedReading } from "./use-reading.ts"
 import "./open-shared.css"
 
@@ -47,6 +51,7 @@ function PasswordAsked({
 }) {
   const field = useRef<HTMLInputElement | null>(null)
   const [password, setPassword] = useState(given)
+  const [shown, setShown] = useState(false)
   useEffect(() => field.current?.select(), [])
   const unlock = () => {
     if (password.trim() !== "") onUnlock(password.trim())
@@ -57,7 +62,7 @@ function PasswordAsked({
         <LockIcon aria-hidden="true" />
         <input
           ref={field}
-          type="text"
+          type={shown ? "text" : "password"}
           className="os-mono"
           aria-label="Password"
           aria-invalid={wrong}
@@ -72,6 +77,17 @@ function PasswordAsked({
             unlock()
           }}
         />
+        <Hint label={shown ? "Hide password" : "Show password"}>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Show password"
+            aria-pressed={shown}
+            onClick={() => setShown((was) => !was)}
+          >
+            {shown ? <EyeOffIcon aria-hidden="true" /> : <EyeIcon aria-hidden="true" />}
+          </Button>
+        </Hint>
         <Button variant="outline" size="sm" disabled={password.trim() === ""} onClick={unlock}>
           <LockOpenIcon aria-hidden="true" />
           Unlock
@@ -116,6 +132,7 @@ function PageLook({ preview }: { preview: SharePreview }) {
   const opener = useRef<HTMLButtonElement | null>(null)
   const [html, setHtml] = useState<string | null>(null)
   const [problem, setProblem] = useState(false)
+  const [theme] = useArtifactTheme()
   const show = () => {
     setProblem(false)
     openSharedApi.page(preview.ticket).then(setHtml, () => setProblem(true))
@@ -130,11 +147,13 @@ function PageLook({ preview }: { preview: SharePreview }) {
       <FullscreenDialog
         open={html !== null}
         title={preview.title}
-        bar={<strong className="os-look">{preview.title}</strong>}
+        bar={<strong>{preview.title}</strong>}
         returnFocus={opener}
         onClose={close}
       >
-        {html === null ? null : <Frame html={html} title={preview.title} fill onEscape={close} />}
+        {html === null ? null : (
+          <Frame html={inAppTheme(html, theme)} title={preview.title} fill onEscape={close} />
+        )}
       </FullscreenDialog>
     </>
   )
@@ -144,6 +163,11 @@ function PageLook({ preview }: { preview: SharePreview }) {
 export function SharedFacts({ preview, end }: { preview: SharePreview; end?: ReactNode }) {
   const { kind, title, round, sharedAt, contents, comments, omitted } = preview
   const Icon = ICONS[kind]
+  const said = [
+    kindWords(kind, round),
+    holdsWords({ kind, contents }),
+    ...(sharedAt === null ? [] : [`Shared ${dayWords(sharedAt)}`]),
+  ]
   return (
     <section className="os-facts" aria-label="What was shared" data-testid="shared-facts">
       <div className="os-title">
@@ -151,11 +175,7 @@ export function SharedFacts({ preview, end }: { preview: SharePreview; end?: Rea
         <b title={title}>{title}</b>
         {end}
       </div>
-      <p className="os-line">
-        <span>{kindWords(kind, round)}</span>
-        <span>{holdsWords({ kind, contents })}</span>
-        {sharedAt === null ? null : <span>Shared {dayWords(sharedAt)}</span>}
-      </p>
+      <p className="os-line">{said.join(" · ")}</p>
       {omitted.length > 0 ? <p className="os-line">Left out: {omitted.join(", ")}</p> : null}
       <div className="os-more">
         <CommentList comments={comments} />

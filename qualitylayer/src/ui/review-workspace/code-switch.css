@@ -25,6 +25,10 @@
   white-space: nowrap;
   cursor: pointer;
 }
+/* On a stage's title row that is short of room (StageFrame). */
+[data-fold~="5"] > .code-switch button {
+  padding-inline: 8px;
+}
 .code-switch button:hover {
   color: var(--ql-text);
   background: var(--ql-surface-2);

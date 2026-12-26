@@ -144,12 +144,14 @@
     flex: none;
   }
   /* Below ~1100 px of bar the breadcrumb's project name gives way; the bar sets narrow from its measured width. */
-  .dg-bar:is(.narrow, .folded) .dg-heading .ds-pn {
+  .dg-bar:is(.narrow, .folded, [data-fold~="1"]) .dg-heading .ds-pn {
     display: none;
   }
   /* In a small window the back arrow says it alone, so the artifact's name keeps its place. */
   @media (max-width: 1180px) {
-    .dg-bar:is(.narrow, .folded) .dg-heading :is(.ds-crumb-link, .ds-crumb-link + .ds-sl) {
+    .dg-bar:is(.narrow, .folded, [data-fold~="1"])
+      .dg-heading
+      :is(.ds-crumb-link, .ds-crumb-link + .ds-sl) {
       display: none;
     }
   }
@@ -589,7 +591,7 @@
     display: block;
     border: 0;
     border-radius: inherit;
-    background: #ffffff;
+    background: Canvas;
     transform-origin: 0 0;
   }
   .dg-cvs .dg-note {

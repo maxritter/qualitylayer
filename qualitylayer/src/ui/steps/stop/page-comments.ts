@@ -3,6 +3,7 @@
 // page is asked where each one stands now.
 
 import type { ArtifactAnchor } from "../../../core/artifact/format.ts"
+import { textsChanged } from "../../../core/artifact/page-changes.ts"
 import type { Comment } from "../../../core/gate/comments.ts"
 import type { TaskDetail } from "../../api.ts"
 import type { ArtifactPageMark } from "../../artifact/ArtifactPage.tsx"
@@ -106,7 +107,8 @@ export function placeOfComment(comment: Comment, located: readonly LocatedPlace[
   const own = text.length <= LONGEST_NAME ? text : ""
   const said = [spot?.quote, own, spot?.section, comment.quote, text].find(Boolean)
   const more = spot?.places?.length ?? 0
-  const words = `${said ?? "The whole page"}${more > 0 ? ` and ${more} more` : ""}`
+  const whole = textsChanged(comment.remark) === null ? "The whole page" : "Page edits"
+  const words = `${said ?? whole}${more > 0 ? ` and ${more} more` : ""}`
   return {
     words,
     top: found !== undefined && found.how !== "gone" ? found.box.y : null,

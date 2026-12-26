@@ -50,7 +50,7 @@
     border-radius: 12px;
     background: var(--ql-bg);
   }
-  .q-nt-ask:has(> .q-nt-in:focus-visible) {
+  .q-nt-ask:focus-within {
     border-color: var(--ql-accent);
     box-shadow: 0 0 0 3px var(--ql-accent-soft);
   }
@@ -77,6 +77,20 @@
   }
   .q-nt-in::placeholder {
     color: var(--ql-text-muted);
+  }
+  /* A low window keeps every launch setting above the footer, Permissions first of all. */
+  @media (max-height: 760px) {
+    .q-nt-body {
+      gap: 8px;
+      padding-bottom: 10px;
+    }
+    .q-nt-body > .q-nt-rows {
+      gap: 6px;
+      padding-top: 0;
+    }
+    .q-nt-in {
+      min-height: 38px;
+    }
   }
   /* A whole plan is read as it is pasted: more room, and the person can take more. */
   [data-existing] > .q-nt-ask > .q-nt-in {

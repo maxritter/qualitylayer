@@ -35,7 +35,7 @@ const WAYS = [
   { id: "file", label: "File", icon: <DownloadIcon aria-hidden="true" /> },
 ] as const
 
-/** The page is somebody else's: the open comments that came with it. */
+/** The page is somebody else's: the open comments that came with it stay here. */
 function CameWith({ comments }: { comments: readonly SharedComment[] }) {
   if (comments.length === 0) return null
   return (
@@ -44,10 +44,9 @@ function CameWith({ comments }: { comments: readonly SharedComment[] }) {
       head={
         <>
           <MessagesSquareIcon className="size-3.5" aria-hidden="true" />
-          Comments that came with this page
+          {comments.length} received {comments.length === 1 ? "comment" : "comments"} · not included
         </>
       }
-      count={comments.length}
     >
       <ul>
         {comments.map((comment, at) => (
@@ -64,15 +63,17 @@ function CameWith({ comments }: { comments: readonly SharedComment[] }) {
 
 function LinkSide({ shared, unit, held }: { shared: SharedLink; unit: string; held: boolean }) {
   const { link, state } = shared
+  const cameWith = <CameWith comments={state?.received?.comments ?? []} />
+  if (link === null || state === null)
+    return (
+      <ShareLinkForm shared={shared} unit={unit} held={held}>
+        {cameWith}
+      </ShareLinkForm>
+    )
   return (
-    <>
-      {link !== null && state !== null ? (
-        <ShareLinkMade link={link} state={state} onRenew={shared.renew} />
-      ) : (
-        <ShareLinkForm shared={shared} unit={unit} held={held} />
-      )}
-      <CameWith comments={state?.received?.comments ?? []} />
-    </>
+    <ShareLinkMade link={link} state={state} onRenew={shared.renew}>
+      {cameWith}
+    </ShareLinkMade>
   )
 }
 

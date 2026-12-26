@@ -107,6 +107,7 @@ const lastingView = (fixed: boolean, api: Partial<Api>) =>
 const revisions = [
   { id: "2", file: source.file, revision: source.revision, at: 2, action: "changed", title: "Now" },
   { id: "1", file: source.file, revision: "b".repeat(64), at: 1, action: "changed", title: "Then" },
+  { id: "0", file: source.file, revision: source.revision, at: 0, action: "changed", title: "Now" },
 ]
 
 test("a lasting artifact's revisions open beside the page and come back; its name is the Library's", async () => {
@@ -127,6 +128,9 @@ test("a lasting artifact's revisions open beside the page and come back; its nam
   rtl.fireEvent.click(view.getByText("History"))
   // The revision that is the page now has nothing to compare or restore.
   expect(view.getAllByRole("button", { name: "Restore" })).toHaveLength(1)
+  expect(view.getAllByText("Current")).toHaveLength(1)
+  expect(view.getAllByText("Same as current")).toHaveLength(1)
+  expect(view.queryByText(/not recorded/)).toBeNull()
   rtl.fireEvent.click(view.getByRole("button", { name: "Open and compare" }))
   await rtl.waitFor(() => expect(artifactRevision).toHaveBeenCalledTimes(1))
   expect(view.getByTestId("compare-dialog")).toBeDefined()

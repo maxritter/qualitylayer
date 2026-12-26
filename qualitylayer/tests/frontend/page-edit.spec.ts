@@ -40,7 +40,9 @@ const places = (page: Page) =>
     }
     const head = document.querySelector(".stage-head") as HTMLElement
     const frame = at("[data-testid=stop-page] iframe")
+    const toCode = document.querySelector(".stage-head > .code-switch")?.getBoundingClientRect()
     return {
+      toCode: toCode?.left,
       head: at(".stage-head"),
       line: at(".stage-line"),
       top: frame?.[0],
@@ -72,6 +74,7 @@ for (const colorScheme of ["light", "dark"] as const)
         const text = drawn(page).locator("p").first()
         await type(page, text, " And more.")
         await expect(page.getByTestId("edit-count")).toHaveText("1 change")
+        await expect(page.getByTestId("edit-count").getByText("change")).toBeVisible()
         expect({ ...(await places(page)), h1: await headingTop(page) }).toEqual(before)
         for (const name of ["Undo", "Redo"])
           await expect(page.getByRole("button", { name, exact: true })).toBeVisible()

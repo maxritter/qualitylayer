@@ -1,16 +1,17 @@
 // Edit's tools, in the place of the page's own while it is edited: on a stop's title row and in an
 // artifact's bar alike. The words go first where the room is short, then alignment and space share one
-// menu (edit-tools.css); Undo, Redo and Done always stand.
+// menu (edit-tools.css); Undo, Redo, how much changed and Done always stand. Beside its variations the
+// page's own tools are away: each variation brings its own.
 
 import {
   AlignCenterIcon,
   AlignLeftIcon,
   AlignRightIcon,
-  ArrowDownToLineIcon,
   CheckIcon,
   CopyPlusIcon,
   HistoryIcon,
   type LucideIcon,
+  MoveVerticalIcon,
   Redo2Icon,
   TypeIcon,
   Undo2Icon,
@@ -63,17 +64,17 @@ function Tool({
 
 const Line = () => <span className="edit-line" aria-hidden="true" />
 
-function SpaceItems({ editor }: { editor: PageEditor }) {
+function SpaceItems({ editor, inset = false }: { editor: PageEditor; inset?: boolean }) {
   const { space: now, spaceBy = "margin-top" } = editor.chosen ?? {}
   return SPACES.map((space) => (
     <DropdownMenuItem
       key={space}
+      {...(inset ? { inset } : {})}
       role="menuitemradio"
       aria-checked={space === now}
       disabled={editor.chosen?.canSpace !== true}
       onClick={() => editor.look(spaceBy, `${space}px`)}
     >
-      <ArrowDownToLineIcon aria-hidden="true" />
       {space === 0 ? "No space above" : `${space} px above`}
       {space === now ? <CheckIcon className="ml-auto" aria-hidden="true" /> : null}
     </DropdownMenuItem>
@@ -99,9 +100,9 @@ function Menu({
 
 /** Alignment and the space above, for the text that is chosen. */
 function Format({ editor }: { editor: PageEditor }) {
-  const { chosen, look, view } = editor
-  const align = view === "page" && chosen?.canAlign === true
-  const space = view === "page" && chosen?.canSpace === true
+  const { chosen, look } = editor
+  const align = chosen?.canAlign === true
+  const space = chosen?.canSpace === true
   return (
     <>
       <span className="edit-format">
@@ -119,7 +120,7 @@ function Format({ editor }: { editor: PageEditor }) {
         <Menu
           trigger={
             <Tool
-              Icon={ArrowDownToLineIcon}
+              Icon={MoveVerticalIcon}
               label="Space above"
               word="Space above"
               title={chosen === null ? FIRST : "The space above this text"}
@@ -159,17 +160,36 @@ function Format({ editor }: { editor: PageEditor }) {
             </DropdownMenuItem>
           ))}
           <DropdownMenuSeparator />
-          <SpaceItems editor={editor} />
+          <SpaceItems editor={editor} inset />
         </Menu>
       </span>
     </>
   )
 }
 
+function PageTools({ editor }: { editor: PageEditor }) {
+  const { canUndo, canRedo, undo, redo } = editor
+  return (
+    <>
+      <Tool Icon={Undo2Icon} label="Undo" disabled={!canUndo} onClick={undo} />
+      <Tool Icon={Redo2Icon} label="Redo" disabled={!canRedo} onClick={redo} />
+      <Line />
+      <Format editor={editor} />
+      <Line />
+    </>
+  )
+}
+
 /** How to begin, and once something changed how much: quiet words in one place, so no tool moves. */
-function said({ changes, chosen, view }: PageEditor): string {
-  if (changes > 0) return changes === 1 ? "1 change" : `${changes} changes`
-  return chosen === null && view === "page" ? "Click a text" : ""
+function Said({ changes, chosen, view }: PageEditor) {
+  if (changes > 0)
+    return (
+      <>
+        {changes}
+        <span>{changes === 1 ? " change" : " changes"}</span>
+      </>
+    )
+  return chosen === null && view === "page" ? <span>Click a text</span> : null
 }
 
 export function EditTools({
@@ -187,21 +207,7 @@ export function EditTools({
   const onPage = view === "page"
   return (
     <div className="edit-tools" role="toolbar" aria-label="Edit the page" data-testid="edit-tools">
-      <Tool
-        Icon={Undo2Icon}
-        label="Undo"
-        disabled={!editor.canUndo || !onPage}
-        onClick={editor.undo}
-      />
-      <Tool
-        Icon={Redo2Icon}
-        label="Redo"
-        disabled={!editor.canRedo || !onPage}
-        onClick={editor.redo}
-      />
-      <Line />
-      <Format editor={editor} />
-      <Line />
+      {onPage ? <PageTools editor={editor} /> : null}
       <Tool
         Icon={CopyPlusIcon}
         label="Variations"
@@ -225,7 +231,7 @@ export function EditTools({
         onClick={onSource}
       />
       <output className="edit-count" data-testid="edit-count">
-        {said(editor)}
+        <Said {...editor} />
       </output>
       <button
         type="button"

@@ -52,6 +52,47 @@ export function SourceTab({
   )
 }
 
+type Revision = ArtifactHistory["revisions"][number]
+
+/** A version whose text is the page's own now. */
+const SameText = ({ newest }: { newest: boolean }) => (
+  <small data-current={newest || undefined}>{newest ? "Current" : "Same as current"}</small>
+)
+
+/** What an earlier version is there for: to look at beside the page, and to bring back. */
+function EarlierActions({
+  busy,
+  onCompare,
+  onRestore,
+}: {
+  busy: boolean
+  onCompare: (() => void) | undefined
+  onRestore: (() => void) | undefined
+}) {
+  return (
+    <div className="dm-actions">
+      {onCompare ? (
+        <button type="button" className="q-btn quiet sm" onClick={onCompare}>
+          <Columns2Icon size={13} aria-hidden="true" />
+          Open and compare
+        </button>
+      ) : null}
+      {onRestore ? (
+        <button
+          type="button"
+          className="q-btn quiet sm"
+          data-testid="artifact-restore"
+          disabled={busy}
+          onClick={onRestore}
+        >
+          <RotateCcwIcon size={13} aria-hidden="true" />
+          Restore
+        </button>
+      ) : null}
+    </div>
+  )
+}
+
 export function HistoryTab({
   history,
   currentRevision,
@@ -69,8 +110,21 @@ export function HistoryTab({
   expected: string
   onOpenTask?: (id: string) => void
   onChange: (mutation: ArtifactMutation) => void
-  onCompare?: (revision: ArtifactHistory["revisions"][number]) => void
+  onCompare?: (revision: Revision) => void
 }) {
+  // Newest first: an undone or restored text can be the current one several times over.
+  const newest = history.find(({ revision }) => revision === currentRevision)
+  const restore = (id: string) => () => onChange({ action: "restore", expected, id })
+  const end = (revision: Revision) =>
+    revision.revision === currentRevision ? (
+      <SameText newest={revision === newest} />
+    ) : (
+      <EarlierActions
+        busy={busy}
+        onCompare={onCompare && (() => onCompare(revision))}
+        onRestore={readOnly ? undefined : restore(revision.id)}
+      />
+    )
   return (
     <>
       {history.length ? (
@@ -82,34 +136,7 @@ export function HistoryTab({
                 {new Date(revision.at).toLocaleString()} · {actionWord(revision.action)}
               </small>
               <Recorder recordedBy={revision.recordedBy} onOpenTask={onOpenTask} />
-              {revision.revision === currentRevision ? (
-                <small>The page as it is now</small>
-              ) : (
-                <div className="dm-actions">
-                  {onCompare ? (
-                    <button
-                      type="button"
-                      className="q-btn quiet sm"
-                      onClick={() => onCompare(revision)}
-                    >
-                      <Columns2Icon size={13} aria-hidden="true" />
-                      Open and compare
-                    </button>
-                  ) : null}
-                  {readOnly ? null : (
-                    <button
-                      type="button"
-                      className="q-btn quiet sm"
-                      data-testid="artifact-restore"
-                      disabled={busy}
-                      onClick={() => onChange({ action: "restore", expected, id: revision.id })}
-                    >
-                      <RotateCcwIcon size={13} aria-hidden="true" />
-                      Restore
-                    </button>
-                  )}
-                </div>
-              )}
+              {end(revision)}
             </li>
           ))}
         </ol>

@@ -228,16 +228,18 @@ export function SecondOpinionLine({
   )
 }
 
-/** The comments the agent has not answered yet, each with its place on the page as it is now. */
 /** What Edit kept for the decision is written for the agent; the page itself shows the person their words. */
 function CommentWords({ comment: { remark } }: { comment: Comment }) {
   const texts = textsChanged(remark)
   if (texts === null) return <span>{remark}</span>
   return (
-    <span title={remark}>You changed {texts === 1 ? "a text" : `${texts} texts`} yourself</span>
+    <span title={remark}>
+      You edited {texts} {texts === 1 ? "passage" : "passages"}.
+    </span>
   )
 }
 
+/** The comments the agent has not answered yet, each with its place on the page as it is now. */
 export function CommentsLine({
   comments,
   held,

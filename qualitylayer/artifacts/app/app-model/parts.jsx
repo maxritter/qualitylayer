@@ -162,7 +162,7 @@
     // Artifacts: following an artifact, folding it into a base, the frame's height, a commit, finding in a page
     // A prompt the person pastes into their agent (the handed-back card's Ready prompt)
     "prompt": "clipboard",
-    "follow": "bell-plus", "fold.base": "git-merge", "frame.height": "move-vertical", "commit": "git-commit-horizontal", "find": "search",
+    "follow": "bell-plus", "fold.base": "git-merge", "frame.height": "move-vertical", "space.above": "move-vertical", "secret.show": "eye", "secret.hide": "eye-off", "page.source": "code-xml", "commit": "git-commit-horizontal", "find": "search",
     // The step pages' facts (EARLY): what a question or plan card counts and says, with the marks the review added
     "fact.slices": "list-tree", "fact.tasks": "list-todo", "fact.trust": "shield", "fact.review": "scan-search",
     "time": "clock", "adds": "circle-plus", "evidence": "clipboard-check" /* not flask-conical: that is the beta channel */, "why": "info",

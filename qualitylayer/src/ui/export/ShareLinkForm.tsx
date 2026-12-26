@@ -10,7 +10,7 @@ import {
   RefreshCwIcon,
   TriangleAlertIcon,
 } from "lucide-react"
-import { useId } from "react"
+import { type ReactNode, useId } from "react"
 import { Button } from "@/components/ui/button"
 import { SHARE_PASSWORD_MAX, SHARE_PASSWORD_MIN } from "../../core/share/limits.ts"
 import type { ShareState } from "../../core/share/types.ts"
@@ -101,10 +101,13 @@ export function ShareLinkForm({
   shared,
   unit,
   held,
+  children,
 }: {
   shared: SharedLink
   unit: string
   held: boolean
+  /** What stays here, beside what goes out. */
+  children?: ReactNode
 }) {
   const { choices, state, doing, problem, make } = shared
   const making = doing === "making"
@@ -128,6 +131,7 @@ export function ShareLinkForm({
         </p>
       ) : null}
       <CommentsChoice count={state?.contents.comments ?? 0} choices={choices} busy={making} />
+      {children}
       <p className="q-share-row">
         <ClockIcon aria-hidden="true" />
         <span>Stored at ShipStatic for about 3 days</span>

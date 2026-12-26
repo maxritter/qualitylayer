@@ -308,6 +308,15 @@
     font: 400 11.5px var(--font-mono);
     color: var(--ql-text-muted);
   }
+  /* What the dialog shows, by its name. */
+  .visual-bar > :is(b, strong):not([class]) {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--ql-text);
+    font: 600 14px / 20px var(--font-sans);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .visual-kind {
     color: var(--ql-text-muted);
   }

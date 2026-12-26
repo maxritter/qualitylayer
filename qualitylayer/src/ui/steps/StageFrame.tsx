@@ -1,10 +1,11 @@
-// The one frame around every stage of every factory: icon and title with the tools on one row, then one
-// quiet line: what it needs from the person, QualityLayer's facts, and what else there is to open. Below
+// The one frame around every stage of every factory: icon, title and the page or code switch with the
+// tools at the end of the same row, then one quiet line: what it needs from the person, QualityLayer's facts, and what else there is to open. Below
 // it stands either the page at a stop (StopPage) or the list of what agents do (StageList). Nothing here
 // looks at what a stage is called.
 
 import { GitBranchIcon, type LucideIcon } from "lucide-react"
 import { type ReactElement, type ReactNode, type Ref, useLayoutEffect, useRef } from "react"
+import { watchFolds } from "../kit/tool-folds.ts"
 import { useStepSupporting } from "./context.ts"
 import "./stage-frame.css"
 
@@ -39,31 +40,14 @@ export type StageFrameProps = {
  * gaps, and last the rare ones their place in the row. While the page is edited the first five are
  * Edit's (edit-tools.css). Every tool keeps its icon; only below all of that may the row wrap.
  */
-const FOLDS = Array.from({ length: 8 }, (_, at) =>
-  Array.from({ length: at }, (_, each) => each + 1).join(" "),
-)
+const FOLDS = 7
 
 /** Keeps title and tools on one row at the width there is. Measured, because every stage has other tools. */
 function useToolFold() {
   const row = useRef<HTMLDivElement | null>(null)
   useLayoutEffect(() => {
     const el = row.current
-    if (el === null) return
-    const fold = () => {
-      for (const folded of FOLDS) {
-        el.dataset.fold = folded
-        if (el.scrollWidth <= el.clientWidth) return
-      }
-    }
-    fold()
-    const size = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(fold)
-    size?.observe(el)
-    const content = new MutationObserver(fold)
-    content.observe(el, { childList: true, subtree: true, characterData: true })
-    return () => {
-      size?.disconnect()
-      content.disconnect()
-    }
+    return el === null ? undefined : watchFolds(el, FOLDS)
   }, [])
   return row
 }
@@ -101,12 +85,8 @@ export function StageFrame({
               <Icon className="bd-title-icon" aria-hidden="true" />
               {title}
             </h1>
-            {switcher || actions ? (
-              <div className="bd-gist-actions">
-                {switcher}
-                {actions}
-              </div>
-            ) : null}
+            {switcher}
+            {actions ? <div className="bd-gist-actions">{actions}</div> : null}
           </div>
           <div className="stage-line">
             {meta ? (

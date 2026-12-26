@@ -187,13 +187,18 @@ describe("what can go wrong", () => {
       },
     )
     paste(shared, LINK)
-    const field = () => shared.view.findByRole("textbox", { name: "Password" })
+    const field = () => shared.view.findByLabelText("Password")
     rtl.fireEvent.change(await field(), { target: { value: "nope-nope" } })
     rtl.fireEvent.keyDown(await field(), { key: "Enter" })
     expect((await shared.view.findByRole("alert")).textContent).toContain(
       "That is not the password",
     )
     expect(((await field()) as HTMLInputElement).value).toBe("nope-nope")
+    expect(((await field()) as HTMLInputElement).type).toBe("password")
+    const show = shared.view.getByRole("button", { name: "Show password" })
+    rtl.fireEvent.click(show)
+    expect(show.getAttribute("aria-pressed")).toBe("true")
+    expect(((await field()) as HTMLInputElement).type).toBe("text")
     rtl.fireEvent.change(await field(), { target: { value: "harbour-moon" } })
     rtl.fireEvent.click(shared.view.getByRole("button", { name: "Unlock" }))
     await shared.view.findByTestId("shared-facts")
@@ -241,9 +246,7 @@ describe("where it goes", () => {
   test("a plan goes on in New task, with its file and the project", async () => {
     const shared = open()
     paste(shared, LINK)
-    expect(
-      await shared.view.findByText("A new task at Plan. You approve it yourself."),
-    ).toBeTruthy()
+    expect(await shared.view.findByText("New task. You approve the Plan.")).toBeTruthy()
     rtl.fireEvent.click(shared.view.getByRole("button", { name: "Start from this plan" }))
     await rtl.waitFor(() => expect(shared.onPlan).toHaveBeenCalledTimes(1))
     const [plan, target] = shared.onPlan.mock.calls[0] ?? []
@@ -265,7 +268,9 @@ describe("where it goes", () => {
     const shared = open({}, { lookAtLink: async () => known })
     paste(shared, LINK)
     const versions = await shared.view.findByTestId("shared-version")
-    expect(versions.textContent).toContain("Version 2 is here. It is kept in History.")
+    expect(versions.textContent).toContain(
+      "Version 3 replaces version 2. Version 2 is kept in History.",
+    )
     expect(shared.view.queryByRole("button", { name: "Start from this plan" })).toBeNull()
     rtl.fireEvent.click(shared.view.getByRole("button", { name: "Save as new version" }))
     await rtl.waitFor(() => expect(shared.open).toHaveBeenCalledTimes(1))
@@ -301,7 +306,7 @@ describe("where it goes", () => {
     const shared = open({}, { lookAtLink: async () => ({ ...PAGE, known }) })
     paste(shared, LINK)
     expect((await shared.view.findByTestId("shared-version")).textContent).toContain(
-      "It is kept as an artifact beside it.",
+      "Version 2 is kept as an artifact beside it.",
     )
   })
 
@@ -331,7 +336,7 @@ describe("where it goes", () => {
       "Version 2 is here, and you changed it since. Your page is kept in History.",
     )
     expect(shared.view.getByTestId("open-shared").textContent).toContain(
-      "Its agent brings the Plan in line. You approve it yourself.",
+      "Its agent updates the Plan. You approve it.",
     )
     rtl.fireEvent.click(shared.view.getByRole("radio", { name: "Separate copy" }))
     expect(choice.textContent).toContain("It stays as it is.")

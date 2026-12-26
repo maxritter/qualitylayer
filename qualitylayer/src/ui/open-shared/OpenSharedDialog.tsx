@@ -50,11 +50,14 @@ export type OpenSharedProps = {
 
 function VersionChoice({
   copy,
+  round,
   version,
   disabled,
   onChange,
 }: {
   copy: KnownShare
+  /** The number of the version that was shared. */
+  round: number | null
   version: Version
   disabled: boolean
   onChange: (version: Version) => void
@@ -77,7 +80,7 @@ function VersionChoice({
         ]}
         onChange={onChange}
       />
-      <p className="os-hint">{copyWords(copy, version)}</p>
+      <p className="os-hint">{copyWords(copy, version, round)}</p>
     </div>
   )
 }
@@ -109,12 +112,12 @@ function footLine({ isPlan, target, copy, planCopy, version }: Placing): string 
   if (target === null) return "Choose the project it goes to."
   if (isReturned(copy) && version === "new")
     return isPlan
-      ? "Its agent brings the Plan in line. You approve it yourself."
+      ? "Its agent updates the Plan. You approve it."
       : "The page goes into the task. Nothing is approved."
   if (!isPlan) return null
   return planCopy && version === "new"
-    ? "The task takes this version. You approve it yourself."
-    : "A new task at Plan. You approve it yourself."
+    ? "You approve the updated Plan."
+    : "New task. You approve the Plan."
 }
 
 function Actions({
@@ -204,6 +207,7 @@ function Opening({ preview, props }: { preview: SharePreview; props: OpenSharedP
       {placing.copy ? (
         <VersionChoice
           copy={placing.copy}
+          round={preview.round}
           version={placing.version}
           disabled={busy !== null}
           onChange={placing.setChosen}

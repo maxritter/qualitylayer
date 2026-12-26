@@ -1694,7 +1694,7 @@
         ) : tab === "source" ? (
           <div className="dw-form"><textarea className="field mono" rows={12} aria-label="HTML source" defaultValue={"<!doctype html>\n<html lang=\"en\">\n<!-- " + d.file + " -->\n…"} /><Btn sm onClick={() => app.toast("Saved. A wrong edit is one restore away in History.")}>Save source</Btn><span className="dim">Source is checked before saving. History keeps earlier versions for restoration.</span></div>
         ) : (
-          <ul className="dw-hist">{revs.map(([id, who, what]) => <li key={id}><span><b>{who}</b><br /><span className="dim">{what}</span></span>{id === "now" ? <span className="dim">The page as it is now</span> : <span className="row"><Btn sm quiet onClick={() => app.toast("Opens beside the page as it is now: Before, Split, Side-by-Side or After.")}>Open and compare</Btn><Btn sm quiet onClick={() => app.toast("Restored. The current version is kept in History.")}>Restore</Btn></span>}</li>)}</ul>
+          <ul className="dw-hist">{revs.map(([id, who, what]) => <li key={id}><span><b>{who}</b><br /><span className="dim">{what}</span></span>{id === "now" ? <span className="dim">Current</span> : <span className="row"><Btn sm quiet onClick={() => app.toast("Opens beside the page as it is now: Before, Split, Side-by-Side or After.")}>Open and compare</Btn><Btn sm quiet onClick={() => app.toast("Restored. The current version is kept in History.")}>Restore</Btn></span>}</li>)}</ul>
         )}
       </aside>
     );

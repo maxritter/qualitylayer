@@ -256,6 +256,20 @@ test("the tools: every one is named, says when it needs a text, and counts quiet
   expect(tool("Align center").disabled).toBe(true)
   expect(tool("Align center").title).toBe("Click a text on the page first")
   expect(view.getByTestId("edit-count").textContent).toBe("1 change")
+
+  view.rerender(
+    <EditTools
+      editor={still({ view: "variations", changes: 2 })}
+      variations={2}
+      onSource={onSource}
+    />,
+  )
+  expect(view.getAllByRole("button").map((button) => button.textContent)).toEqual([
+    "Variations 2",
+    "Source and history",
+    "Done",
+  ])
+  expect(view.getByTestId("edit-count").textContent).toBe("2 changes")
 })
 
 test("Space above uses the style that moves this text", async () => {

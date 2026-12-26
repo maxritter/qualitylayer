@@ -35,6 +35,9 @@ const caseTest = Object.assign(
       test.concurrent.skipIf(skipped)(name, inItsOwnFixture(body)),
   },
 )
+/** Chooses one of the views in an artifact's details. */
+const SHOW = (view: "Source" | "History") =>
+  `[...document.querySelectorAll("[data-testid=artifact-manager] [role=radio]")].find((each) => each.textContent === ${JSON.stringify(view)}).click()`
 const board = (title: string) =>
   `<!doctype html><html lang="en"><head><title>${title}</title><meta name="description" content="Illustrative onboarding direction"><meta name="viewport" content="width=1280"><style>body{margin:0;padding:32px;font:16px/1.5 system-ui;background:white;color:#171717}h1{font-size:32px}button{padding:12px 18px;border:0;border-radius:8px;background:#2076c5;color:white}html[data-theme=dark] body{background:#171717;color:#ededed}</style></head><body><h1>${title}</h1><p>Plan your first change with your agent.</p><button onclick="this.textContent='Project selected'">Choose a project</button></body></html>`
 
@@ -176,13 +179,13 @@ for (const width of [1440, 390])
           await page.waitFor(
             "document.querySelector('[data-testid=artifact-manager] [role=status]')?.textContent==='Artifact saved'",
           )
-          await page.click('[aria-label="Show artifact source"]')
+          await page.evaluate(SHOW("Source"))
           await page.type(".dm-source", board(`Source ${width} ${theme}`), { replace: true })
           await page.click('[aria-label="Save artifact source"]')
           await page.waitFor(
             `document.querySelector('[data-testid=artifact-name]').textContent.includes(${JSON.stringify(`Source ${width} ${theme}`)})`,
           )
-          await page.click('[aria-label="Show artifact history"]')
+          await page.evaluate(SHOW("History"))
           await page.waitFor("document.querySelector('[data-testid=artifact-restore]')")
           await page.click("[data-testid=artifact-restore]")
           await page.waitFor(

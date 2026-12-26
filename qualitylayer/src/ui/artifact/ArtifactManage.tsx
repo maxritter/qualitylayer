@@ -1,7 +1,9 @@
+import { CodeXmlIcon, HistoryIcon, InfoIcon } from "lucide-react"
 import { useState } from "react"
 import { lastingDocOf } from "../../core/artifact/format.ts"
 import type { ArtifactHistory, ArtifactMutation } from "../../core/artifact/workspace.ts"
 import type { Api, ArtifactWhere } from "../api.ts"
+import { Segmented } from "../Segmented.tsx"
 import { DetailsTab } from "./ArtifactDetailsTab.tsx"
 import { HistoryTab, SourceTab } from "./ArtifactTextTabs.tsx"
 import { CompareDialog, type CompareSides } from "./CompareArtifacts.tsx"
@@ -45,8 +47,12 @@ function revisionSides(
   }
 }
 
-const TAB_LABELS = { details: "Details", source: "Source", history: "History" } as const
-type Tab = keyof typeof TAB_LABELS
+const TABS = {
+  details: { label: "Details", icon: <InfoIcon aria-hidden="true" /> },
+  source: { label: "Source", icon: <CodeXmlIcon aria-hidden="true" /> },
+  history: { label: "History", icon: <HistoryIcon aria-hidden="true" /> },
+} as const
+type Tab = keyof typeof TABS
 const ALL_TABS: readonly Tab[] = ["details", "source", "history"]
 /** A stop's page keeps its name and place: only its text and its versions are there to change. */
 const TEXT_TABS: readonly Tab[] = ["source", "history"]
@@ -114,20 +120,13 @@ export function ArtifactManage({
           </button>
         </div>
       ) : null}
-      <fieldset className="dm-tabs" aria-label="Artifact details view">
-        {tabs.map((value) => (
-          <button
-            key={value}
-            type="button"
-            className="q-btn quiet sm"
-            aria-pressed={tab === value}
-            aria-label={`Show artifact ${value}`}
-            onClick={() => setTab(value)}
-          >
-            {TAB_LABELS[value]}
-          </button>
-        ))}
-      </fieldset>
+      <Segmented
+        size="md"
+        label="Artifact details view"
+        value={tab}
+        options={tabs.map((id) => ({ id, ...TABS[id] }))}
+        onChange={setTab}
+      />
       {readOnly ? (
         <p>
           {lasting

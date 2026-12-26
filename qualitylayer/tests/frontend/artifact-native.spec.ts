@@ -117,17 +117,17 @@ test("CLI-created artifact supports native UI duplicate, rename, source/history 
   await manager.getByRole("textbox", { name: "Title", exact: true }).fill("Updated incident alerts")
   await manager.getByRole("button", { name: "Save artifact details", exact: true }).click()
   await expect(title).toContainText("Updated incident alerts")
-  await manager.getByRole("button", { name: "Show artifact source", exact: true }).click()
+  await manager.getByRole("radio", { name: "Source" }).click()
   const source = manager.getByRole("textbox", { name: "HTML source", exact: true })
   await source.fill(
     (await source.inputValue()).replaceAll("Updated incident alerts", "Revised incident alerts"),
   )
   await manager.getByRole("button", { name: "Save artifact source", exact: true }).click()
   await expect(title).toContainText("Revised incident alerts")
-  await manager.getByRole("button", { name: "Show artifact history", exact: true }).click()
+  await manager.getByRole("radio", { name: "History" }).click()
   await manager.getByTestId("artifact-restore").first().click()
   await expect(title).toContainText("Updated incident alerts")
-  await manager.getByRole("button", { name: "Show artifact details", exact: true }).click()
+  await manager.getByRole("radio", { name: "Details" }).click()
   await manager.getByRole("button", { name: "Delete…", exact: true }).click()
   await manager
     .getByRole("group", { name: "Delete this artifact", exact: true })

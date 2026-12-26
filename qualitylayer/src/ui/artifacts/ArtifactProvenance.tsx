@@ -21,34 +21,41 @@ function ArtifactTime({ at }: { at: number }) {
   )
 }
 
+type TaskOpener = ((id: string) => void) | undefined
+
+function RecordedTask({
+  task,
+  onOpenTask,
+}: {
+  task: NonNullable<ArtifactAttribution["task"]>
+  onOpenTask: TaskOpener
+}) {
+  if (!onOpenTask) return task.title
+  return (
+    <button type="button" className="q-link" onClick={() => onOpenTask(task.id)}>
+      {task.title}
+    </button>
+  )
+}
+
+/** The task and the session a version came from; nothing where neither was recorded. */
 export function Recorder({
   recordedBy,
   onOpenTask,
 }: {
   recordedBy?: ArtifactAttribution
-  onOpenTask?: (id: string) => void
+  onOpenTask?: TaskOpener
 }) {
-  const task = recordedBy?.task
+  const { task, session } = recordedBy ?? {}
+  if (!task && !session) return null
   return (
     <span className="ds-dim ds-recorder">
-      {task ? (
-        onOpenTask ? (
-          <button type="button" className="q-link" onClick={() => onOpenTask(task.id)}>
-            {task.title}
-          </button>
-        ) : (
-          task.title
-        )
-      ) : (
-        "Task not recorded."
-      )}
-      {recordedBy?.session ? (
+      {task ? <RecordedTask task={task} onOpenTask={onOpenTask} /> : null}
+      {task && session ? <br /> : null}
+      {session ? (
         <>
-          <br />
-          {isNativeAgent(recordedBy.session.agent)
-            ? AGENT_NAMES[recordedBy.session.agent]
-            : "Agent"}{" "}
-          · <code title={recordedBy.session.id}>{recordedBy.session.id}</code>
+          {isNativeAgent(session.agent) ? AGENT_NAMES[session.agent] : "Agent"} ·{" "}
+          <code title={session.id}>{session.id}</code>
         </>
       ) : null}
     </span>

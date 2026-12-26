@@ -8,12 +8,6 @@ import type { ArtifactPageProps } from "./artifact-page-props.ts"
 import type { ArtifactViewer } from "./use-artifact-viewer.ts"
 import { useToolbarFold } from "./use-toolbar-fold.ts"
 
-/** The bar gives up its parts one after the other as its room shrinks; Edit's tools have more to give. */
-function mostFolds(joined: boolean, editing: boolean): number {
-  if (editing) return 5
-  return joined ? 6 : 3
-}
-
 const updatedWords = (artifact: Artifact | null) =>
   artifact !== null && artifact.updated > 0 ? `Updated ${agoPhrase(artifact.updated)}` : ""
 
@@ -49,7 +43,8 @@ export function ArtifactPageBar({
     ...[Boolean(props.agent), joined ? Math.round(barRoom / 8) : ""],
     ...[viewer.variations.count, viewer.inCanvas, editing],
   ].join("|")
-  const fold = useToolbarFold(viewer.toolbar, barRoom, foldKey, mostFolds(joined, editing))
+  // In a task's header three more steps follow: the words of Export, of Annotate, of the switch.
+  const fold = useToolbarFold(viewer.toolbar, barRoom, foldKey, { editing, most: joined ? 6 : 3 })
   const inTarget = canvasMode !== null && target !== undefined
   return (
     <ArtifactPageToolbar

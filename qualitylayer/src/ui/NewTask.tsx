@@ -150,7 +150,7 @@ export function NewTask(props: NewTaskProps) {
             label={m.existing ? planWords(m).ask : words.ask}
             value={m.prompt}
             placeholder={placeholderOf(m)}
-            rows={m.shared ? 2 : 3}
+            rows={m.shared ? 1 : 3}
             disabled={m.starting}
             onChange={m.onPrompt}
             onFiles={m.addFiles}

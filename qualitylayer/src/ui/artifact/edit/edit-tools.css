@@ -37,7 +37,7 @@
   }
 
   /* Short of room: the words go one by one (each tool keeps its name and its tooltip), then alignment
-     and space share one menu, then the gaps close. */
+     and space share one menu, then the gaps close, and last the count is its number alone. */
   [data-fold~="1"] [data-testid="edit-space"] .edit-word,
   [data-fold~="2"] [data-testid="edit-variations"] .edit-word,
   [data-fold~="3"] [data-testid="edit-source"] .edit-word {
@@ -49,10 +49,20 @@
   [data-fold~="4"] .edit-format-menu {
     display: contents;
   }
-  [data-fold~="5"] :is(.edit-line, .edit-count) {
+  [data-fold~="4"] .edit-count {
+    min-width: 0;
+  }
+  [data-fold~="5"] .edit-line,
+  [data-fold~="6"] .edit-count > span {
     display: none;
   }
   [data-fold~="5"] .edit-tools {
     gap: 4px;
+  }
+  [data-fold~="5"] .edit-tools .q-btn {
+    padding-inline: 7px;
+  }
+  [data-fold~="5"] .edit-count {
+    padding-inline: 2px;
   }
 }

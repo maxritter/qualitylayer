@@ -11,7 +11,7 @@ import {
   LinkIcon,
   TriangleAlertIcon,
 } from "lucide-react"
-import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { Button, ButtonLink } from "@/components/ui/button"
 import { linkText } from "../../core/share/link.ts"
 import type { ShareLink, ShareState } from "../../core/share/types.ts"
@@ -113,12 +113,14 @@ function LinkStatus({
         ) : (
           <CircleCheckIcon className="q-share-ok" aria-hidden="true" />
         )}
-        <span>{changed ? "This page changed since" : ready}</span>
+        <span>{changed ? "This link shows an older version" : ready}</span>
       </p>
-      <Button variant={changed ? "outline" : "ghost"} size="sm" onClick={onRenew}>
-        <LinkIcon aria-hidden="true" />
-        New link
-      </Button>
+      {changed ? null : (
+        <Button variant="ghost" size="sm" onClick={onRenew}>
+          <LinkIcon aria-hidden="true" />
+          New link
+        </Button>
+      )}
     </div>
   )
 }
@@ -127,28 +129,40 @@ export function ShareLinkMade({
   link,
   state,
   onRenew,
+  children,
 }: {
   link: ShareLink
   state: ShareState
   onRenew: () => void
+  /** What else there is to know before the link goes out. */
+  children?: ReactNode
 }) {
+  const { changed } = state
   const clip = useCopied()
   const main = useRef<HTMLButtonElement | null>(null)
   // Before the card notices that Create link, which had the focus, is gone.
   useLayoutEffect(() => main.current?.focus(), [])
-  const both = link.password === undefined ? "link" : "link and password"
+  const all = `${changed ? "old " : ""}link${link.password === undefined ? "" : " and password"}`
   const done = clip.copied === "all"
   return (
     <>
-      <LinkStatus link={link} changed={state.changed} onRenew={onRenew} />
+      <LinkStatus link={link} changed={changed} onRenew={onRenew} />
       <Addresses link={link} clip={clip} />
+      {children}
+      {changed ? (
+        <Button ref={main} className="q-export-go" onClick={onRenew}>
+          <LinkIcon aria-hidden="true" />
+          New link
+        </Button>
+      ) : null}
       <Button
-        ref={main}
+        ref={changed ? undefined : main}
+        variant={changed ? "outline" : "default"}
         className="q-export-go"
         onClick={() => void clip.copy("all", linkText(link.url, link.password))}
       >
         {done ? <CheckIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}
-        {done ? "Copied" : `Copy ${both}`}
+        {done ? "Copied" : `Copy ${all}`}
       </Button>
       <span className="sr-only" role="status">
         {clip.copied === null ? "" : "Copied"}
@@ -186,7 +200,7 @@ export function ShareLinkMade({
       </div>
       <p className="q-share-row">
         <ImportIcon aria-hidden="true" />
-        <span>Opens in any browser, or with Open shared in QualityLayer</span>
+        <span>Opens in any browser or in QualityLayer</span>
       </p>
     </>
   )

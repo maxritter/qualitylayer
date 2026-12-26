@@ -22,7 +22,6 @@
   min-height: 0;
 }
 .dm-head,
-.dm-tabs,
 .dm-actions {
   display: flex;
   flex-wrap: wrap;
@@ -36,10 +35,6 @@
   font-size: 16px;
   font-weight: 600;
   margin: 0;
-}
-.dm-tabs [aria-pressed="true"] {
-  background: var(--ql-surface-2);
-  color: var(--ql-text);
 }
 .dm-panel label {
   display: flex;
@@ -92,6 +87,10 @@
 }
 .dm-history small {
   color: var(--muted-foreground);
+}
+.dm-history small[data-current] {
+  color: var(--ql-text);
+  font-weight: 600;
 }
 @media (max-width: 700px) {
   .dm-panel {

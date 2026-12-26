@@ -103,6 +103,13 @@
   border-radius: 8px;
   background: var(--ql-surface-2);
 }
+/* In a low window New task needs the room for its launch settings. */
+@media (max-height: 760px) {
+  .q-nt-body .os-facts {
+    gap: 2px;
+    padding-block: 8px;
+  }
+}
 .os-title {
   display: flex;
   align-items: flex-start;
@@ -128,9 +135,6 @@
   -webkit-line-clamp: 2;
 }
 .os-line {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 14px;
   padding-left: 25px;
   color: var(--ql-text-muted);
   font-size: 12.5px;
@@ -207,10 +211,4 @@
 .os-actions .q-btn[aria-disabled="true"] {
   opacity: 0.6;
   cursor: default;
-}
-.os-look {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }

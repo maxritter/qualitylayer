@@ -148,8 +148,8 @@ test("a refusal, a page that changed since and its new link", async ({ page }) =
   )
   await page.getByTestId("share-trigger").click()
   const card = page.getByTestId("share-card")
-  await expect(card.getByText("This page changed since")).toBeVisible()
-  await expect(card.getByRole("button", { name: "Copy link", exact: true })).toBeVisible()
+  await expect(card.getByText("This link shows an older version")).toBeVisible()
+  await expect(card.getByRole("button", { name: "Copy old link", exact: true })).toBeVisible()
   await accessible(page)
   await card.getByRole("button", { name: "New link" }).click()
   await card.getByRole("button", { name: "Create link" }).click()
@@ -185,7 +185,7 @@ test("Open shared says what a link is, asks for its password and starts a task f
   await accessible(page)
   const link = dialog.getByRole("textbox", { name: "Link" })
   await link.fill("https://locked-harbour-1a2b3c4.shipstatic.com")
-  const password = dialog.getByRole("textbox", { name: "Password" })
+  const password = dialog.getByLabel("Password", { exact: true })
   await password.fill("not-it-at-all")
   await password.press("Enter")
   await expect(dialog.getByRole("alert")).toContainText("That is not the password")
@@ -208,6 +208,13 @@ test("Open shared says what a link is, asks for its password and starts a task f
   const card = page.getByTestId("new-task")
   await expect(card.getByTestId("shared-facts")).toContainText("Delivery notes on the invoice")
   await expect(card.getByTestId("new-task-field")).toBeFocused()
+  // What it may do without asking stands above the footer, also in the lowest window.
+  await expect(card.getByText("Permissions", { exact: true })).toBeInViewport({ ratio: 1 })
+  await expect
+    .poll(() =>
+      card.locator(".q-nt-body").evaluate((body) => body.scrollHeight - body.clientHeight),
+    )
+    .toBeLessThanOrEqual(1)
   await expect(dialog).toHaveCount(0)
   await accessible(page)
   await card.getByRole("button", { name: "Remove this plan" }).click()
@@ -227,7 +234,9 @@ test("the next version of a page that is here, an ended link and one from elsewh
   await accessible(page)
   await link.fill("https://again-harbour-1a2b3c4.shipstatic.com")
   const versions = dialog.getByTestId("shared-version")
-  await expect(versions).toContainText("Version 1 is here. It is kept in History.")
+  await expect(versions).toContainText(
+    "Version 2 replaces version 1. Version 1 is kept in History.",
+  )
   await fits(page, dialog)
   await accessible(page)
   await versions.getByRole("radio", { name: "Separate copy" }).click()

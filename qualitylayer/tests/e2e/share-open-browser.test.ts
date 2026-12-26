@@ -204,7 +204,7 @@ async function shareLink(page: Page, name: string, password?: string) {
   const again = card.getByRole("button", { name: "New link" })
   await webExpect(again.or(card.getByText(/^(The Plan page|The page|All \d)/))).toBeVisible()
   if (await again.isVisible()) {
-    await webExpect(card.getByText("This page changed since")).toBeVisible()
+    await webExpect(card.getByText("This link shows an older version")).toBeVisible()
     await shot(page, `${name}-changed`)
     await again.click()
   }
@@ -300,7 +300,7 @@ test.skipIf(!on)(
 
     // Open shared asks for the password as well, and says when it is not the one.
     const locked = await openShared(at, url)
-    await locked.getByRole("textbox", { name: "Password" }).fill("not this one")
+    await locked.getByLabel("Password", { exact: true }).fill("not this one")
     await locked.getByRole("button", { name: "Unlock" }).click()
     await webExpect(locked.getByRole("alert")).toContainText("That is not the password")
     await shot(page, "open-wrong-password")
@@ -308,7 +308,7 @@ test.skipIf(!on)(
     const dialog = await openShared(at, linkText(url, PASSWORD))
     expect(await facts(dialog)).toContain("Print the build date too?")
     await into(page, dialog, there)
-    await webExpect(dialog.getByText("A new task at Plan. You approve it yourself.")).toBeVisible()
+    await webExpect(dialog.getByText("New task. You approve the Plan.")).toBeVisible()
     await shot(page, "open-plan")
     await dialog.getByRole("button", { name: "Start from this plan" }).click()
     const card = page.getByTestId("new-task")
@@ -338,7 +338,9 @@ test.skipIf(!on)(
     const second = await shareLink(page, "plan-share-again")
     const next = await openShared(at, second)
     expect(await facts(next)).toContain("version 2")
-    await webExpect(next.getByTestId("shared-version")).toContainText("Version 1 is here")
+    await webExpect(next.getByTestId("shared-version")).toContainText(
+      "Version 2 replaces version 1 in this task. Version 1 is kept.",
+    )
     await shot(page, "open-plan-new-version")
     await next.getByRole("button", { name: "Update the task" }).click()
     await webExpect(next).toHaveCount(0)

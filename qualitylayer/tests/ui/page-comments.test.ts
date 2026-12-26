@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test"
+import { changesMessage } from "../../src/core/artifact/page-changes.ts"
 import type { Comment } from "../../src/core/gate/comments.ts"
 import type { ArtifactMark } from "../../src/ui/artifact/ArtifactPageFrame.tsx"
 import {
@@ -50,6 +51,8 @@ test("its row names the words and how many places go with them", () => {
   const spot = { x: 1, y: 2, kind: "text" as const, quote: "from 10:05", places: [{ x: 3, y: 4 }] }
   expect(placeOfComment(comment({ spot }), []).words).toBe("from 10:05 and 1 more")
   expect(placeOfComment(comment({}), []).words).toBe("The whole page")
+  const edits = changesMessage([{ under: "", before: "One", after: "Two" }], { file: "page.html" })
+  expect(placeOfComment(comment({ remark: edits }), []).words).toBe("Page edits")
 })
 
 test("a comment from before keeps its passage as the words to find", () => {

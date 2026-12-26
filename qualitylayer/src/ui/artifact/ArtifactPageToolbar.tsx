@@ -252,9 +252,6 @@ function EditButton({ labelled, onStart }: { labelled: boolean; onStart: () => v
   )
 }
 
-/** The folds so far, as Edit's tools read them (edit-tools.css): `1 2 3`. */
-const foldNames = (fold: number) => Array.from({ length: fold }, (_, at) => at + 1).join(" ")
-
 type Props = {
   toolbar: RefObject<HTMLDivElement | null>
   toolbarHost?: HTMLElement | null
@@ -434,7 +431,6 @@ export function ArtifactPageToolbar(props: Props) {
         )}
         role="toolbar"
         aria-label="Artifact"
-        data-fold={props.editor?.on ? foldNames(fold) : undefined}
         data-testid={header !== undefined && !fullScreen ? "artifact-header" : undefined}
       >
         {!fullScreen && menu !== null ? (

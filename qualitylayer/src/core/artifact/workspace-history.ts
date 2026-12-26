@@ -65,20 +65,42 @@ function parseSavedRevision(name: string, text: string): ArtifactRevision | null
   }
 }
 
-async function readHistoryEntries(ctx: Ctx, home: ArtifactHome): Promise<ArtifactRevision[]> {
+async function readHistoryEntry(ctx: Ctx, dir: string, name: string) {
+  const path = join(dir, name)
+  await safeArtifactPath(ctx, ctx.home, path)
+  const text = await boundedRead(ctx, path, ARTIFACT_SOURCE_MAX_BYTES * 6 + 4096).catch(() => "")
+  return parseSavedRevision(name, text)
+}
+
+/** The kept versions of every file here by name, the newest first: a name begins with its time. */
+async function historyNames(ctx: Ctx, home: ArtifactHome): Promise<string[]> {
   const dir = historyDir(ctx, home)
   await safeArtifactPath(ctx, ctx.home, dir)
+  const names = await ctx.fs.readdir(dir).catch(() => [])
+  return names.filter((name) => REVISION_FILE.test(name)).sort((a, b) => b.localeCompare(a))
+}
+
+async function readHistoryEntries(ctx: Ctx, home: ArtifactHome): Promise<ArtifactRevision[]> {
   const all: ArtifactRevision[] = []
-  for (const name of (await ctx.fs.readdir(dir).catch(() => [])).filter((n) =>
-    REVISION_FILE.test(n),
-  )) {
-    const path = join(dir, name)
-    await safeArtifactPath(ctx, ctx.home, path)
-    const text = await boundedRead(ctx, path, ARTIFACT_SOURCE_MAX_BYTES * 6 + 4096).catch(() => "")
-    const parsed = parseSavedRevision(name, text)
+  for (const name of await historyNames(ctx, home)) {
+    const parsed = await readHistoryEntry(ctx, historyDir(ctx, home), name)
     if (parsed !== null) all.push(parsed)
   }
-  return all.sort((a, b) => b.at - a.at || b.id.localeCompare(a.id))
+  return all
+}
+
+/** Whether the newest version kept of this page is this very text. Reads no further than to that one. */
+export async function isNewestKept(
+  ctx: Ctx,
+  home: ArtifactHome,
+  file: string,
+  html: string,
+): Promise<boolean> {
+  for (const name of await historyNames(ctx, home)) {
+    const kept = await readHistoryEntry(ctx, historyDir(ctx, home), name)
+    if (kept?.file === file) return kept.revision === sourceRevision(html)
+  }
+  return false
 }
 
 export async function artifactHistory(

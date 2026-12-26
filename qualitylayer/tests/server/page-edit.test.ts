@@ -71,6 +71,18 @@ describe("a text changed on the Plan's page", () => {
     expect(stale.ok).toBe(false)
   })
 
+  test("each text kept is one version in the page's history", async () => {
+    const { text, w, id, disk } = await plan()
+    await text("Bill what they use", ["Bill usage"])
+    await text("Bill usage", ["Bill what is used"])
+    const { revisions: kept } = unwrap(
+      await artifactWorkspaceRead(w.ctx, "task", id, FILE, "history"),
+    ) as { revisions: { revision: string }[] }
+    expect(kept).toHaveLength(3)
+    expect(new Set(kept.map(({ revision }) => revision)).size).toBe(3)
+    expect(await disk()).toContain("Bill what is used")
+  })
+
   test("undo and redo go in order, and what is undone is nothing to tell", async () => {
     const { text, edit, disk } = await plan()
     await text("Bill what they use", ["Bill usage"])

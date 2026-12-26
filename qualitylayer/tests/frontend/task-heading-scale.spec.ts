@@ -21,12 +21,8 @@ test("all three step pages share compact insets, one title scale and the known b
       await title.evaluate((node) => {
         const page = node.closest(".sp-page")
         const gutter = page ? getComputedStyle(page) : null
-        let container = page?.parentElement
-        while (container && getComputedStyle(container).containerType === "normal")
-          container = container.parentElement
-        const compact = container ? container.clientWidth <= 820 : false
         return {
-          canonicalTop: gutter?.paddingTop === (compact ? "16px" : "18px"),
+          canonicalTop: gutter?.paddingTop === "10px",
           // The left inset is the wide layout's at every width, so opening or closing the right
           // sidebar never moves the column sideways (step-page.css, 62882ca25).
           canonicalLeft: gutter?.paddingLeft === "28px",

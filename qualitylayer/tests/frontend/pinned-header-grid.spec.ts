@@ -15,7 +15,7 @@ test("a focused sidebar hint does not intercept the Plan approval menu", async (
   await expect(page.getByRole("menu")).toContainText("Choose where to build")
 })
 
-// Selecting text in a long document scrolls it, which pins the header and hides the step tabs.
+// Scrolling a long document pins the header and hides the step tabs.
 // The page grid places its parts in order, so the hidden tabs once let the document slide into
 // the sidebar's narrow column and the sidebar drop below it.
 test("a pinned header keeps the document and the sidebar in their columns", async ({ page }) => {
@@ -28,20 +28,12 @@ test("a pinned header keeps the document and the sidebar in their columns", asyn
   await expect(side).toBeVisible()
   const before = { main: await main.boundingBox(), side: await side.boundingBox() }
 
-  // Drag a selection from a paragraph down past the window's foot: the document scrolls and pins.
-  const para = main
-    .locator("p")
-    .filter({ hasText: /\w{4,}.*\w{4,}/ })
-    .first()
-  await para.scrollIntoViewIfNeeded()
-  const box = await para.boundingBox()
-  if (box === null) throw new Error("no paragraph to select")
-  const height = page.viewportSize()?.height ?? 800
-  await page.mouse.move(box.x + 2, box.y + 8)
-  await page.mouse.down()
-  await page.mouse.move(box.x + 200, height - 2, { steps: 12 })
+  // The page drawn for the Plan is a frame at its full length: the wheel over it scrolls the document.
+  const box = await main.boundingBox()
+  if (box === null) throw new Error("no page to scroll")
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.wheel(0, 900)
   await expect(page.getByTestId("task-head")).toHaveAttribute("data-pinned", "true")
-  await page.mouse.up()
 
   const after = { main: await main.boundingBox(), side: await side.boundingBox() }
   for (const at of [before, after]) {

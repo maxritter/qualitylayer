@@ -7,9 +7,8 @@
 
 export const PAGE_EDIT = `
   const EDIT_CLOSED = "script,style,noscript,template,textarea,svg,math,iframe,object,select,pre,[data-ql-proof],[data-ql-bridge-ui]";
-  const editStyle = document.createElement("style");
-  editStyle.setAttribute("data-ql-bridge-ui", "1");
-  editStyle.textContent = "[data-ql-text]{cursor:text !important}[data-ql-text]:hover:not([data-ql-chosen],:has([data-ql-text]:hover)){outline:1.5px dashed rgb(32 118 197 / 70%) !important;outline-offset:4px !important}[data-ql-chosen]{outline:2px solid #2076c5 !important;outline-offset:4px !important}[data-ql-bare][data-ql-chosen]{border-radius:4px !important}[data-ql-chosen][contenteditable]{cursor:text !important;user-select:text !important;-webkit-user-select:text !important;-webkit-user-modify:read-write !important}td[data-ql-text],th[data-ql-text]{outline-offset:-1px !important}td[data-ql-chosen],th[data-ql-chosen]{outline-offset:-2px !important}[data-ql-evidence],[data-ql-evidence-missing]{cursor:not-allowed !important}";
+  const EDIT_CSS = "[data-ql-text]{cursor:text !important}[data-ql-text]:hover:not([data-ql-chosen],:has([data-ql-text]:hover)){outline:1.5px dashed rgb(32 118 197 / 70%) !important;outline-offset:4px !important}[data-ql-chosen]{outline:2px solid #2076c5 !important;outline-offset:4px !important}[data-ql-bare][data-ql-chosen]{border-radius:4px !important}[data-ql-chosen][contenteditable]{cursor:text !important;user-select:text !important;-webkit-user-select:text !important;-webkit-user-modify:read-write !important}td[data-ql-text],th[data-ql-text]{outline-offset:-1px !important}td[data-ql-chosen],th[data-ql-chosen]{outline-offset:-2px !important}[data-ql-evidence],[data-ql-evidence-missing]{cursor:not-allowed !important}";
+  let editStyle = null;
   let editing = null, textUnits = new Map(), lockTag = null;
   const flatWords = (text) => String(text || "").replace(/\\s+/g, " ").trim();
   const inClosed = (el) => Boolean(el.closest(EDIT_CLOSED));
@@ -189,6 +188,9 @@ export const PAGE_EDIT = `
     if (on === editOn) return;
     editOn = on;
     if (on) {
+      editStyle = document.createElement("style");
+      editStyle.setAttribute("data-ql-bridge-ui", "1");
+      editStyle.textContent = EDIT_CSS;
       (document.head || document.documentElement).appendChild(editStyle);
       if (typeof data.choose === "string") chooseById(data.choose);
       return;

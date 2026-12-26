@@ -26,7 +26,7 @@ import {
   workspaceRecordOwner,
 } from "./workspace-adopt.ts"
 import { validateMutationGuards } from "./workspace-guards.ts"
-import { rememberRevision } from "./workspace-history.ts"
+import { isNewestKept, rememberRevision } from "./workspace-history.ts"
 import { expectedSource, mutationPayload } from "./workspace-payload.ts"
 
 const bad = (message: string): Result<never> => err({ code: "bad_args", message })
@@ -118,7 +118,9 @@ export async function runLockedMutation(
   const prepared = await prepareWrite({ ctx, home, file, path }, change)
   if (!prepared.ok) return prepared
   const { old, siblings } = prepared.data
-  if (old !== null)
+  // A text typed by hand is one version, not two: the one before it was kept when it was made.
+  const again = change.action === "write" || change.action === "restore"
+  if (old !== null && !(again && (await isNewestKept(ctx, home, file, old))))
     await rememberRevision({ ctx, home, file, html: old, action: change.action, attribute: false })
   for (const sibling of siblings) await ctx.fs.atomicWrite(sibling.path, sibling.content)
   if (change.action !== "delete") return commitArtifactWrite(prepared.data)

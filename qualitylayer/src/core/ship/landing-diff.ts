@@ -3,7 +3,7 @@
 
 import type { Ctx } from "../../ctx.ts"
 import { newFileDiff } from "../git/repo.ts"
-import { contentsNow, objectOf, sameContent } from "./approved-change.ts"
+import { contentsNow, objectOf, sameContent } from "./file-contents.ts"
 
 export type LandingDiffFile = { path: string; added: number; removed: number }
 export type LandingDiff = { files: LandingDiffFile[]; patch: string; truncated: boolean }
@@ -48,6 +48,14 @@ async function linkPatch(ctx: Ctx, cwd: string, path: string, approved: string, 
   return `${head}--- a/${path}\n+++ b/${path}${run.stdout.slice(at)}`
 }
 
+/** What changed in a file since the version git's object store keeps of it. */
+async function patchFromStored(ctx: Ctx, cwd: string, path: string, approved: string, now: string) {
+  const run = await ctx.git.run(cwd, [...DIFF, objectOf(approved), "--", path], { fresh: true })
+  if (run.code === 0) return withMode(run.stdout, path, modeChange(approved, now))
+  // The approved bytes are gone from the object store: what no commit holds yet is shown instead.
+  return (await ctx.git.run(cwd, [...DIFF, "HEAD", "--", path], { fresh: true })).stdout
+}
+
 /** One approved file against the checkout: what each holds, null for no file. */
 async function patchOf(
   ctx: Ctx,
@@ -56,21 +64,16 @@ async function patchOf(
   approved: string | null,
   now: string | null,
 ): Promise<string> {
-  if (approved !== null && sameContent(approved, now)) return ""
+  if (sameContent(approved, now)) return ""
   if (now === null)
-    return approved === null
-      ? ""
-      : `diff --git a/${path} b/${path}\ndeleted file mode ${approved.match(/^(\d+) /)?.[1] ?? "100644"}\n`
+    return `diff --git a/${path} b/${path}\ndeleted file mode ${approved?.match(/^(\d+) /)?.[1] ?? "100644"}\n`
   if (!approved) return (await newFileDiff(ctx, cwd, path)).stdout
   if (isLink(approved) || isLink(now)) {
     const patch = await linkPatch(ctx, cwd, path, approved, now)
     // An approval of an earlier version did not keep where the link pointed: it is shown as it is now.
     return patch ?? (await newFileDiff(ctx, cwd, path)).stdout
   }
-  const run = await ctx.git.run(cwd, [...DIFF, objectOf(approved), "--", path], { fresh: true })
-  if (run.code === 0) return withMode(run.stdout, path, modeChange(approved, now))
-  // The approved bytes are gone from the object store: what no commit holds yet is shown instead.
-  return (await ctx.git.run(cwd, [...DIFF, "HEAD", "--", path], { fresh: true })).stdout
+  return patchFromStored(ctx, cwd, path, approved, now)
 }
 
 /** What changed in approved files no commit holds, between what was approved and the checkout now. */

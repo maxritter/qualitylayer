@@ -3,24 +3,9 @@ import type { Ctx } from "../../ctx.ts"
 import { sliceCommits } from "../git/build-start.ts"
 import type { RepoRef } from "../paths.ts"
 import { listTasks, type Task } from "../task/store.ts"
-import {
-  corrected,
-  landedBy,
-  landsWork,
-  takeCommit,
-  type Uncommitted,
-  uncommittedOf,
-  waitsForCommit,
-} from "./landing-change.ts"
-import {
-  baseTips,
-  commitOf,
-  commitsSince,
-  describeCommits,
-  isAncestor,
-  type LandingCommit,
-  pushTarget,
-} from "./landing-git.ts"
+import { corrected, landedBy, landsWork, takeCommit } from "./landing-change.ts"
+import { commitsSince, describeCommits, type LandingCommit } from "./landing-commits.ts"
+import { baseTips, commitOf, isAncestor, pushTarget } from "./landing-git.ts"
 import {
   type LandedHow,
   type LandingRecord,
@@ -30,6 +15,7 @@ import {
   recordUnreadable,
   updateRecord,
 } from "./landing-record.ts"
+import { type Uncommitted, uncommittedOf, waitsForCommit } from "./landing-uncommitted.ts"
 import { readPullRequestRecord } from "./pr-record.ts"
 
 export type LandingState = {
@@ -97,6 +83,26 @@ async function mergedHolds(
 }
 
 /**
+ * Whether the merged pull request landed the task: only when its head holds what was approved and
+ * everything on the branch since. A record kept from an earlier approval, or commits pushed after the
+ * merge, fall through to what git shows.
+ */
+async function landedByRequest(
+  ctx: Ctx,
+  task: Task,
+  record: LandingRecord,
+  tip: string | null,
+): Promise<boolean> {
+  const pull = await readPullRequestRecord(ctx, task)
+  // One merged while approved files waited for a commit did not carry them.
+  if (pull?.state !== "merged" || waitsForCommit(record)) return false
+  // One merged into another branch (staging, a release) has not landed in this base.
+  if (record.base !== null && pull.base !== record.base) return false
+  if (!(await mergedHolds(ctx, task.repoRoot, pull.head, record, tip))) return false
+  return landsWork(ctx, task, record, tip ?? pull.head)
+}
+
+/**
  * How the work landed, or null. Git is asked only when the base tips or the branch tip moved since the
  * last answer (`checked`), so a task that never lands costs a few `rev-parse` calls per round.
  */
@@ -106,20 +112,7 @@ export async function detect(
   record: LandingRecord,
   tip: string | null,
 ): Promise<{ how: Exclude<LandedHow, "legacy" | "person"> | null; key: string | null }> {
-  // A merged pull request lands the task only when its head holds what was approved and everything on
-  // the branch since: a record kept from an earlier approval, or commits pushed after the merge, fall
-  // through to what git shows.
-  // A pull request merged into another branch (staging, a release) has not landed in this base.
-  // One merged while approved files waited for a commit did not carry them.
-  const pull = await readPullRequestRecord(ctx, task)
-  if (
-    pull?.state === "merged" &&
-    !waitsForCommit(record) &&
-    (record.base === null || pull.base === record.base) &&
-    (await mergedHolds(ctx, task.repoRoot, pull.head, record, tip)) &&
-    (await landsWork(ctx, task, record, tip ?? pull.head))
-  )
-    return { how: "pull-request", key: null }
+  if (await landedByRequest(ctx, task, record, tip)) return { how: "pull-request", key: null }
   const targets = await baseTips(ctx, task.repoRoot, record)
   // The key names what was approved too: Approve change moves the approved head, so it asks again.
   const key = `${record.approvedHead}|${targets.join(",")}|${tip ?? ""}`

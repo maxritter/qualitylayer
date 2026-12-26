@@ -3,17 +3,20 @@
 
 import { join } from "node:path"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
-import { createForgePullRequest } from "../factory-runtime/forge-adapter.ts"
-import { readTaskFactoryRun } from "../factory-runtime/pin-store.ts"
 import { recordSliceCommit } from "../git/build-start.ts"
 import { patchReadme, type Task } from "../task/store.ts"
-import { readShipRecord, writeShipRecord } from "./choice.ts"
-import { type Committed, commitApproved, type Stopped } from "./commit-approved.ts"
-import { isAncestor } from "./landing-git.ts"
+import { type Committed, commitApproved } from "./commit-approved.ts"
+import type { Stopped } from "./commit-stopped.ts"
 import { updateRecord } from "./landing-record.ts"
 import { askingGit, forgetGit, personGit } from "./person-git.ts"
-import { readPullRequestRecord } from "./pr-record.ts"
-import { settlePublication } from "./publish-gate.ts"
+import { createStep } from "./publish-create.ts"
+import {
+  elsewhere,
+  NOT_YET,
+  type PublishInput,
+  type PublishStep,
+  type StepResult,
+} from "./publish-step.ts"
 import {
   blockedBy,
   branchTaken,
@@ -26,41 +29,11 @@ import {
   subjectOf,
   uncommitted,
 } from "./publish-subject.ts"
-import { pullRequestOf, remember } from "./pull-request.ts"
 import { branchHolds } from "./pull-request-commands.ts"
-import { nothingToPush, openRequest, type RequestInput } from "./pull-request-open.ts"
-import {
-  branchThere,
-  forgetPushed,
-  goesNow,
-  notePushed,
-  type PushTarget,
-  pushShown,
-  pushTarget,
-  shown,
-} from "./push-target.ts"
+import { nothingToPush } from "./pull-request-open.ts"
+import { notePushed, type PushTarget, pushShown, pushTarget } from "./push-target.ts"
 
-export type PublishInput = {
-  revision?: unknown
-  /** The destination the sheet showed. */
-  to?: unknown
-  /** The commit an earlier step of the same click made: the revision the sheet showed is before it. */
-  commit?: unknown
-  message?: unknown
-  branch?: unknown
-  title?: unknown
-  body?: unknown
-  draft?: unknown
-  base?: unknown
-  reviewers?: unknown
-}
-
-export type PublishStep = "commit" | "push" | "create"
-export type StepDone =
-  | Committed
-  | { done: true; branch: string; commit: string }
-  | { done: true; url: string | null; number: number | null; existing?: true; note?: string }
-export type StepResult = StepDone | Stopped
+export type { PublishInput, PublishStep, StepResult } from "./publish-step.ts"
 
 /** The branch to create, or why its name does not do; null when the work is on a branch already. */
 async function newBranchFor(
@@ -164,168 +137,6 @@ async function pushStep(
   return ok({ done: true, branch, commit: subject.head })
 }
 
-const notOpened = (subject: Subject, why: string, output?: string): Result<StepResult> =>
-  ok({
-    done: false,
-    why,
-    state: `${subject.branch} is pushed. Trying again creates the pull request.`,
-    ...(output ? { output } : {}),
-  })
-
-/**
- * Why the branch the request would be opened from does not show the approved commit, asked of that
- * repository itself: a push of ours says nothing about what others did to the branch since.
- */
-async function notThere(
-  ctx: Ctx,
-  task: Task,
-  subject: Subject,
-  { source }: PushTarget,
-  branch: string,
-): Promise<Stopped | null> {
-  if (source === undefined) return null
-  const there = await branchThere(ctx, task.repoRoot, source, branch)
-  const stop = (why: string, state: string, output?: string): Stopped => ({
-    done: false,
-    why,
-    state: `${NOT_YET.create} ${state}`,
-    ...(output ? { output } : {}),
-  })
-  if ("failed" in there)
-    return stop(`Git could not read ${branch} on ${shown(source)}`, "Try again.", there.failed)
-  if (there.commit === subject.head) return null
-  await forgetPushed(ctx, task)
-  if (there.commit === null)
-    return stop(`${branch} is not on ${shown(source)} any more`, "Trying again pushes it first.")
-  return stop(
-    `${branch} on ${shown(source)} is at another commit (${there.commit.slice(0, 7)}) than the one you approved`,
-    "Pull that commit and look at it here, or take it off the branch there. Then try again.",
-  )
-}
-
-/**
- * Why an open request is not what was approved: it shows a commit the approved one does not hold. An
- * earlier commit of the branch is GitHub still catching up with the push.
- */
-async function showsOther(ctx: Ctx, task: Task, subject: Subject, url: string) {
-  const record = await readPullRequestRecord(ctx, task)
-  if (record === null || record.url !== url || record.head === "") return null
-  if (record.head === subject.head) return null
-  if (await isAncestor(ctx, task.repoRoot, record.head, subject.head)) return null
-  return `The pull request shows another commit (${record.head.slice(0, 7)}) than the one you approved`
-}
-
-type Opened = { url: string | null; number: number | null; existing?: true; note?: string }
-
-/** The request is open: a factory stage that waited for it goes on. */
-async function opened(ctx: Ctx, task: Task, request: Opened): Promise<Result<StepResult>> {
-  const unsettled = await settlePublication(ctx, task, request.url)
-  return ok({ done: true, ...request, ...(unsettled === null ? {} : { note: unsettled }) })
-}
-
-/**
- * The open request an earlier click created from this branch, also one GitHub could not show since:
- * another press never creates a second one, whatever target it names. Null when there is none.
- */
-async function createdBefore(ctx: Ctx, task: Task, branch: string): Promise<Opened | null> {
-  const kept = await readPullRequestRecord(ctx, task)
-  const ship = await readShipRecord(ctx, task)
-  const mine =
-    kept === null
-      ? ship?.state === "open" && ship.url === undefined && ship.branch === branch
-      : kept.state === "open" && ["", branch].includes(kept.branch)
-  if (!mine) return null
-  const seen = await pullRequestOf(ctx, task, true, branch).catch(() => null)
-  if (seen?.state === "merged" || seen?.state === "closed") return null
-  return { url: seen?.url ?? kept?.url ?? null, number: seen?.number ?? null, existing: true }
-}
-
-/** Create the request and keep that it exists, before anything reads it back. */
-async function createOnGitHub(
-  ctx: Ctx,
-  task: Task,
-  branch: string,
-  input: RequestInput,
-): Promise<Result<Opened>> {
-  const made = await openRequest(ctx, task, input)
-  if (!made.ok) return made
-  const { url, existing, note } = made.data
-  if (url !== null) await remember(ctx, task, url)
-  await writeShipRecord(ctx, task, {
-    choice: "pull-request",
-    state: "open",
-    ...(url === null ? { branch } : { url }),
-  })
-  // Reads it back for the page and posts the comments left open at the approval as notes. When GitHub
-  // does not show it yet, the task's page and the pull request poll read it again.
-  const seen = await pullRequestOf(ctx, task, true, branch).catch(() => null)
-  return ok({
-    url: url ?? seen?.url ?? null,
-    number: seen?.number ?? null,
-    ...(existing ? { existing: true as const } : {}),
-    ...(note === undefined ? {} : { note }),
-  })
-}
-
-async function createStep(
-  ctx: Ctx,
-  task: Task,
-  subject: Subject,
-  target: PushTarget,
-  input: PublishInput,
-): Promise<Result<StepResult>> {
-  const title = said(input.title)
-  const body = said(input.body)
-  const base = said(input.base).replace(/^refs\/heads\//, "")
-  const branch = subject.branch
-  if (title === "" || body === "")
-    return refuse("The pull request needs a title and a description.")
-  if (base === "" || base.startsWith("-") || base === branch || branch === null)
-    return refuse("Choose another target branch.")
-  if (uncommitted(subject).length > 0) return refuse("The change is not committed yet.")
-  const reviewers = Array.isArray(input.reviewers)
-    ? input.reviewers.map(said).filter((name) => name !== "" && !name.startsWith("-"))
-    : []
-  const moved = await notThere(ctx, task, subject, target, branch)
-  if (moved !== null) return ok(moved)
-  const run = await readTaskFactoryRun(ctx, task.runtimeDir).catch(() => null)
-  const draft = input.draft === true
-  if (run?.pinnedSpec.pr?.forge === "bitbucket") {
-    const made = await createForgePullRequest(ctx, {
-      repoRoot: task.repoRoot,
-      forge: "bitbucket",
-      baseBranch: base,
-      headBranch: branch,
-      approvedHeadSha: subject.head,
-      title,
-      body,
-      draft,
-      reviewers,
-    })
-    if (!made.ok) return notOpened(subject, "Bitbucket did not create it", made.message)
-    return opened(ctx, task, { url: made.url, number: made.number })
-  }
-  const before = await createdBefore(ctx, task, branch)
-  const made =
-    before !== null
-      ? ok(before)
-      : await createOnGitHub(ctx, task, branch, {
-          title,
-          body,
-          branch: target.headOf(branch),
-          base,
-          draft,
-          reviewers,
-          repository: `${target.request.host}/${target.request.project}`,
-        })
-  if (!made.ok) return notOpened(subject, "GitHub did not create it", made.error.message)
-  const { url } = made.data
-  const other = url === null ? null : await showsOther(ctx, task, subject, url)
-  if (other !== null)
-    return ok({ done: false, why: other, state: `It is open at ${url}. Look at it there.` })
-  return opened(ctx, task, made.data)
-}
-
 const STEPS: Record<
   PublishStep,
   (
@@ -349,18 +160,6 @@ const isSeen = (subject: Subject, input: PublishInput) =>
   (uncommitted(subject).length === 0 &&
     subject.head === said(input.commit) &&
     ["", subject.branch].includes(said(input.branch)))
-
-const NOT_YET: Record<PublishStep, string> = {
-  commit: "Nothing was committed or pushed.",
-  push: "Nothing was pushed.",
-  create: "No pull request was created.",
-}
-
-const elsewhere = (step: PublishStep, target: PushTarget): Stopped => ({
-  done: false,
-  why: "The place this goes to changed since the sheet was opened",
-  state: `${NOT_YET[step]} ${goesNow(target)} Try again if that is right.`,
-})
 
 /** Why the step is not taken: the change or its destination is not what the person saw. */
 function unseen(

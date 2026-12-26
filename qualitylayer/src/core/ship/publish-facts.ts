@@ -6,7 +6,7 @@ import { readTaskFactoryRun } from "../factory-runtime/pin-store.ts"
 import { senderOf } from "../integrations/approval-git.ts"
 import type { ReviewDestination } from "../integrations/review-destination.ts"
 import type { Task } from "../task/store.ts"
-import { dirtyPaths } from "./approved-change.ts"
+import { dirtyPaths } from "./change-paths.ts"
 import { askingGit, personGit } from "./person-git.ts"
 import {
   type Blocked,
@@ -49,27 +49,37 @@ export type PublishFacts = {
   blocked?: Blocked
 }
 
-/** Why the App does not open the request itself, or null when it does. */
-async function copyReason(
-  ctx: Ctx,
-  task: Task,
-  { request: destination, to }: PushTarget,
-  forge: string,
-): Promise<string | null> {
-  if (to.length === 0)
-    return "This repository has no remote, so there is nowhere to open a pull request."
-  if (forge === "bitbucket") return null
+/** Why the request cannot be opened on GitHub from where the push goes, or null when it can. */
+function notOnGitHub({ request: destination, to }: PushTarget): string | null {
   if (destination.host === "")
     return "Its remote is not a website. Open the review where you do it."
   if (destination.host !== "github.com")
     return `The App opens pull requests on GitHub. On ${destination.host}, paste this draft.`
   if (!to.some((place) => place.startsWith("github.com/")))
     return `The push goes to ${to.join(" and ")}, not to GitHub. Open the pull request where you do it.`
+  return null
+}
+
+/** Why the GitHub CLI cannot open the request for the person, or null when it can. */
+async function ghNotReady(ctx: Ctx, task: Task): Promise<string | null> {
   if (!ghInstalled(ctx))
     return "The GitHub CLI (gh) is not installed. Install it, or paste this draft on GitHub."
   if ((await senderOf(ctx, task.repoRoot).catch(() => null)) === null)
     return "gh is not signed in. Run gh auth login, or paste this draft on GitHub."
   return null
+}
+
+/** Why the App does not open the request itself, or null when it does. */
+async function copyReason(
+  ctx: Ctx,
+  task: Task,
+  target: PushTarget,
+  forge: string,
+): Promise<string | null> {
+  if (target.to.length === 0)
+    return "This repository has no remote, so there is nowhere to open a pull request."
+  if (forge === "bitbucket") return null
+  return notOnGitHub(target) ?? (await ghNotReady(ctx, task))
 }
 
 /** An earlier click pushed the approved commit to this very place, and the branch is still at it. */

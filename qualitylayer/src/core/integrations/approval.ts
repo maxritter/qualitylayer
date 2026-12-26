@@ -12,7 +12,8 @@ import { currentBranch, headSha } from "../git/repo.ts"
 import { refused } from "../next/refusal.ts"
 import { holdsWork, openFiles } from "../ship/approved-change.ts"
 import { ensureDraftDescription } from "../ship/closing-record.ts"
-import { commitsSince, isAncestor } from "../ship/landing-git.ts"
+import { commitsSince } from "../ship/landing-commits.ts"
+import { isAncestor } from "../ship/landing-git.ts"
 import { describeChange } from "../ship/pr-body.ts"
 import type { PrFix } from "../ship/pr-words.ts"
 import { commitsOf } from "../ship/publish-facts.ts"
@@ -90,6 +91,73 @@ export async function finalSend(ctx: Ctx, task: Task): Promise<PrFix | null> {
   return { head, commits: commits.map(({ sha, subject }) => ({ sha, subject })), places, to }
 }
 
+const IN_APP = {
+  what: "the person's approval in the App",
+  move: "qualitylayer next",
+}
+
+type ReadyToSend = { sender: string; repo: string; base: string; branch: string; head: string }
+
+/** What a final review would be sent from here, or why this checkout cannot send one now. */
+async function readyToSend(
+  ctx: Ctx,
+  task: Task,
+  shown: { head: unknown } | undefined,
+): Promise<Result<ReadyToSend>> {
+  const root = task.repoRoot
+  const ready = await preflight(ctx, root)
+  if (!ready.ok) return ready
+  const { sender, repo } = ready.data
+  const base = (await finalBase(ctx, task)) ?? ready.data.base
+  const problem = await finalBranchProblem(ctx, task)
+  const branch = await currentBranch(ctx, root)
+  if (problem !== null || branch === null)
+    return refused(
+      `${problem ?? "The checkout is on no branch"}: the person approves it in the App.`,
+      [
+        ...(task.branch !== undefined && task.branch !== branch
+          ? [{ what: "the task's branch", move: `git switch ${task.branch}` }]
+          : []),
+        IN_APP,
+      ],
+    )
+  const head = (await git(ctx, root, ["rev-parse", "HEAD"])).stdout.trim()
+  if (shown !== undefined && shown.head !== head)
+    return refused(
+      `${branch} moved since this was shown. Nothing was pushed: look at the commits again.`,
+      [],
+    )
+  return ok({ sender, repo, base, branch, head })
+}
+
+/** Push the commit under review to the place that was shown, or say why nothing went out. */
+async function pushForReview(
+  ctx: Ctx,
+  task: Task,
+  { base, branch, head }: ReadyToSend,
+  to: unknown,
+): Promise<Result<null>> {
+  const empty = await nothingToSend(ctx, task, head, base)
+  if (empty !== null)
+    return refused(empty, [
+      { what: "the change committed", move: "commit the task's files when the person asks for it" },
+      IN_APP,
+    ])
+  const sending = await pushShown(ctx, task.repoRoot, { commit: head, branch, to })
+  if (sending.moved !== null)
+    return refused(
+      `The place this goes to changed since this was shown. Nothing was pushed. ${goesNow(sending.moved)}`,
+      [],
+    )
+  const { code, said } = sending.pushed
+  if (code !== 0)
+    return failed(`${branch} could not be pushed to origin`, { code, stdout: "", stderr: said }, [
+      { what: "push access to origin", move: `${GH.login}, or check the remote` },
+      IN_APP,
+    ])
+  return ok(null)
+}
+
 /**
  * Send the change for its final review: push the commit the task's own branch is at and answer with
  * GitHub's compare page for it, the Verify page as its description. A change on the base branch has
@@ -100,55 +168,15 @@ export async function sendFinal(
   task: Task,
   shown?: { head: unknown; to: unknown },
 ): Promise<Result<Sent>> {
-  const root = task.repoRoot
-  const ready = await preflight(ctx, root)
+  const ready = await readyToSend(ctx, task, shown)
   if (!ready.ok) return ready
-  const { sender, repo } = ready.data
-  const base = (await finalBase(ctx, task)) ?? ready.data.base
-  const inApp = {
-    what: "the person's approval in the App",
-    move: "qualitylayer next",
-  }
-  const problem = await finalBranchProblem(ctx, task)
-  const branch = await currentBranch(ctx, root)
-  if (problem !== null || branch === null)
-    return refused(
-      `${problem ?? "The checkout is on no branch"}: the person approves it in the App.`,
-      [
-        ...(task.branch !== undefined && task.branch !== branch
-          ? [{ what: "the task's branch", move: `git switch ${task.branch}` }]
-          : []),
-        inApp,
-      ],
-    )
-  const head = (await git(ctx, root, ["rev-parse", "HEAD"])).stdout.trim()
-  if (shown !== undefined && shown.head !== head)
-    return refused(
-      `${branch} moved since this was shown. Nothing was pushed: look at the commits again.`,
-      [],
-    )
-  const to = shown === undefined ? (await pushTarget(ctx, root)).id : shown.to
+  const { sender, repo, base, branch, head } = ready.data
+  const to = shown === undefined ? (await pushTarget(ctx, task.repoRoot)).id : shown.to
   const previous = await readSent(ctx, task)
   const live = await standing(ctx, task)
   if (live !== null && live.head === head) return ok(live)
-  const empty = await nothingToSend(ctx, task, head, base)
-  if (empty !== null)
-    return refused(empty, [
-      { what: "the change committed", move: "commit the task's files when the person asks for it" },
-      inApp,
-    ])
-  const sending = await pushShown(ctx, root, { commit: head, branch, to })
-  if (sending.moved !== null)
-    return refused(
-      `The place this goes to changed since this was shown. Nothing was pushed. ${goesNow(sending.moved)}`,
-      [],
-    )
-  const { code, said } = sending.pushed
-  if (code !== 0)
-    return failed(`${branch} could not be pushed to origin`, { code, stdout: "", stderr: said }, [
-      { what: "push access to origin", move: `${GH.login}, or check the remote` },
-      inApp,
-    ])
+  const pushed = await pushForReview(ctx, task, ready.data, to)
+  if (!pushed.ok) return pushed
   const link = compareUrl(repo, base, branch, task.title, "")
   const body = await finalBody(ctx, task, head, MAX_LINK - link.length)
   const sent: Sent = {

@@ -100,6 +100,20 @@ async function showsApproved(ctx: Ctx, task: Task, url: string): Promise<boolean
   return isAncestor(ctx, task.repoRoot, approval.approvedHead, pull.head)
 }
 
+/** The notes on their lines, or as one text when GitHub will not take that; why it took neither, or null. */
+async function sendNotes(
+  ctx: Ctx,
+  task: Task,
+  endpoint: string,
+  notes: readonly Comment[],
+): Promise<string | null> {
+  let sent = await sendReview(ctx, task, endpoint, reviewOf(notes))
+  if (sent === null || sent.code !== 0)
+    sent = await sendReview(ctx, task, endpoint, listedReviewOf(notes))
+  if (sent !== null && sent.code === 0) return null
+  return `GitHub did not take the notes: ${sent?.stderr.trim() || "gh is not installed"}`
+}
+
 /**
  * Post the open line comments to the pull request at `url` and mark them sent; how many went, and
  * why none did when GitHub refused both ways. Every read of an open pull request calls this, so a
@@ -111,22 +125,16 @@ export async function postPullRequestNotes(
   url: string,
 ): Promise<{ posted: number; error?: string }> {
   const notes = (await readComments(ctx, task)).filter(pullRequestNote)
-  if (notes.length === 0) return { posted: 0 }
-  if (!(await showsApproved(ctx, task, url))) return { posted: 0 }
+  if (notes.length === 0 || !(await showsApproved(ctx, task, url))) return { posted: 0 }
   const last = refused.get(url)
   if (last !== undefined && ctx.clock.now() - last < RETRY_MS)
     return { posted: 0, error: "GitHub refused the notes a moment ago; they are tried again soon" }
   const endpoint = reviewEndpoint(url)
   if (endpoint === null) return { posted: 0, error: "the pull request's address could not be read" }
-  let sent = await sendReview(ctx, task, endpoint, reviewOf(notes))
-  if (sent === null || sent.code !== 0)
-    sent = await sendReview(ctx, task, endpoint, listedReviewOf(notes))
-  if (sent === null || sent.code !== 0) {
+  const error = await sendNotes(ctx, task, endpoint, notes)
+  if (error !== null) {
     refused.set(url, ctx.clock.now())
-    return {
-      posted: 0,
-      error: `GitHub did not take the notes: ${sent?.stderr.trim() || "gh is not installed"}`,
-    }
+    return { posted: 0, error }
   }
   refused.delete(url)
   await markPullRequestNotes(

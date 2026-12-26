@@ -5,66 +5,20 @@
 // or a point no run has proven, is left out rather than named empty. A result page the agent drew is
 // written out instead (`pageBody`): it already leaves QualityLayer's own work out.
 
-import { proseLines, sectionRanges } from "../docs/rules/types.ts"
+import { sectionRanges } from "../docs/rules/types.ts"
 import { forReaders } from "../integrations/for-readers.ts"
 import { type ReadStep, readProof } from "../proof-words.ts"
+import { forGitHub } from "./pr-markdown.ts"
 
 /** Sections that report QualityLayer's own work, not the change. */
 const INTERNAL: ReadonlySet<string> = new Set(["Code", "Checks", "Changed from the Plan"])
 
-const LOCAL = "(?!https?:|mailto:|#)[^)\\s]+"
 /** An evidence file at the end of a proven step, with the run it came from. */
 const CITED = /(?: · (?:`(?:evidence|records|artifacts|assets)\/[^`]+`(?:, )?)+)(?: · run \d+)?$/
 
 /** A path on this computer, or a scratch folder: a command that names one cannot be run by a reader. */
 const ON_THIS_COMPUTER =
   /(?:^|[\s'"=(])(?:~\/|\/(?:private|tmp|var|home|Users|root)\/|[A-Za-z]:[\\/])/
-
-/** Markdown without comments, drawn artifacts and links into the task's folder; code blocks as written. */
-function forGitHub(markdown: string): string {
-  const prose = new Set(proseLines(markdown).map((line) => line.line))
-  const kept: string[] = []
-  let hidden: "comment" | "artifact" | null = null
-  for (const [index, line] of markdown.replace(/\r\n?/g, "\n").split("\n").entries()) {
-    if (!prose.has(index + 1)) {
-      if (hidden === null) kept.push(line)
-      continue
-    }
-    if (hidden === "artifact") {
-      if (/<!--\s*\/ql:artifact\s*-->/.test(line)) hidden = null
-      continue
-    }
-    const from: string = hidden === "comment" ? line.replace(/^.*?-->/, "") : line
-    if (hidden === "comment" && from === line) continue
-    if (/<!--\s*ql:artifact\b/.test(from)) {
-      hidden = "artifact"
-      continue
-    }
-    const text: string = from.replace(/<!--[\s\S]*?-->/g, "")
-    hidden = text.includes("<!--") ? "comment" : null
-    keepShown(kept, line, text)
-  }
-  return kept
-    .join("\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim()
-}
-
-/** Keeps what a reader on GitHub can see of a line; `text` is the line without its comments. */
-function keepShown(kept: string[], line: string, text: string): void {
-  const shown = text
-    .replace(/<!--.*$/, "")
-    .replace(new RegExp(`!\\[[^\\]]*\\]\\(${LOCAL}\\)`, "g"), "")
-    .replace(new RegExp(`\\[([^\\]]*)\\]\\(${LOCAL}\\)`, "g"), "$1")
-  if (shown.trim() !== "" || line.trim() === "") kept.push(shown.trimEnd())
-  else if (/!\[/.test(text)) dropLead(kept)
-}
-
-/** The line that led to a picture which stays here, "The running app, as built:", leads nowhere. */
-function dropLead(kept: string[]): void {
-  const last = kept.findLastIndex((line) => line.trim() !== "")
-  if (kept[last]?.trimEnd().endsWith(":")) kept.length = last
-}
 
 export const section = (heading: string, text: string) =>
   text.trim() === "" ? "" : `## ${heading}\n\n${text.trim()}`

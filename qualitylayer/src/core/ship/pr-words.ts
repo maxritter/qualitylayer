@@ -2,6 +2,9 @@
 // App reads this module too, so Home, the sidebar and the Review page use the same words.
 
 import type { PrReviewer, PrReviewerState, PrStats, PullRequestRecord } from "./pr-record.ts"
+import { lowered, type PrWatch, speaks, watchWords } from "./pr-watch-words.ts"
+
+export { type PrWatch, type PrWatchState, watchWords } from "./pr-watch-words.ts"
 
 /** What of the pull request waits on the person, in counts. */
 export type PrWaiting = {
@@ -20,33 +23,6 @@ export type PrWaiting = {
   left: boolean
   /** When what waits first showed on a read; null when nothing waits or it was never read here. */
   since: number | null
-}
-
-/** Where the agent's watch of its own pull request stands (`pr-watch.ts` writes it). */
-export type PrWatchState =
-  | "watching"
-  | "fixing"
-  | "resolving"
-  | "green"
-  | "gave-up"
-  | "no-checks"
-  | "timed-out"
-
-/** The agent's watch of the pull request, as the App shows it. */
-export type PrWatch = {
-  /** The pull request it belongs to. */
-  url: string
-  state: PrWatchState
-  /** Fix attempts begun, of `max`. */
-  attempt: number
-  max: number
-  /** The failing checks of the last read (the ones being fixed, or the ones that still fail). */
-  failing: string[]
-  /** The branch it merges into, and the files git names in a conflict. */
-  base: string
-  files: string[]
-  /** When the watch last wrote. */
-  at: number
 }
 
 /**
@@ -96,51 +72,6 @@ export type PullRequestLife = Omit<PullRequestRecord, "text"> & {
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
-
-/** The failing checks as the watch's words name them: one by name, several as the first and a count. */
-function namesOf(names: string[]): string {
-  const [first, ...rest] = names
-  if (first === undefined) return ""
-  return rest.length === 0 ? first : `${first} and ${rest.length} more`
-}
-
-const WATCH_WORDS: Record<PrWatchState, (watch: PrWatch) => string | null> = {
-  watching: () => "Agent is watching checks",
-  fixing: (watch) =>
-    watch.failing.length > 0
-      ? `Fixing ${namesOf(watch.failing)} · attempt ${watch.attempt} of ${watch.max}`
-      : `Fixing checks · attempt ${watch.attempt} of ${watch.max}`,
-  resolving: () => "Resolving conflicts",
-  green: () => "Checks pass",
-  "gave-up": (watch) => {
-    const what =
-      watch.failing.length > 0
-        ? `${namesOf(watch.failing)} still ${watch.failing.length === 1 ? "fails" : "fail"}`
-        : "conflicts still remain"
-    return `Stopped after ${watch.max} attempts: ${what}`
-  },
-  "timed-out": () => "Stopped waiting: checks still running",
-  "no-checks": () => null,
-}
-
-/**
- * What the agent's watch says, in the words of the card and (after "Pull request · ") of the sidebar:
- * "Agent is watching checks", "Fixing test · attempt 2 of 3", "Resolving conflicts", "Checks pass",
- * "Stopped after 3 attempts: test still fails". Null when there is no watch or it has nothing to say.
- */
-export function watchWords(watch: PrWatch | null | undefined): string | null {
-  if (watch === null || watch === undefined) return null
-  return WATCH_WORDS[watch.state]?.(watch) ?? null
-}
-
-/** The watch's words after "Pull request · ", their first letter lowered as the sidebar's other lines are. */
-const lowered = (words: string): string => words.charAt(0).toLowerCase() + words.slice(1)
-
-/** The agent has the failing check or the conflict in hand, or gave it up: the watch speaks in place of the count. */
-const speaks = (watch: PrWatch | null | undefined): watch is PrWatch =>
-  watch !== null &&
-  watch !== undefined &&
-  (watch.state === "fixing" || watch.state === "resolving" || watch.state === "gave-up")
 
 /** "Pull request · 2 threads, 1 check failing": what the lines of Home and the sidebar say; null when nothing waits. */
 export function waitingWords(

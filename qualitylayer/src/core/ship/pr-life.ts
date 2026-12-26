@@ -156,6 +156,15 @@ export async function recordSeen(ctx: Ctx, task: Task): Promise<PullRequestRecor
   return record
 }
 
+/** Why the checkout's branch is not the one the pull request comes from, or null when it is. */
+function otherBranch(task: Task, record: PullRequestRecord, branch: string | null): string | null {
+  const wrong = wrongBranch(task, branch)
+  if (wrong !== null) return `${wrong}. Check ${task.branch} out first.`
+  if (task.branch === undefined && record.branch !== "" && branch !== record.branch)
+    return `The pull request comes from ${record.branch}. Nothing was pushed: check it out first.`
+  return null
+}
+
 async function checkPushTarget(
   ctx: Ctx,
   task: Task,
@@ -165,14 +174,30 @@ async function checkPushTarget(
   if (record.state !== "open")
     return err(bad(`The pull request is ${record.state}; nothing to push to.`))
   const branch = await currentBranch(ctx, task.repoRoot)
-  const wrong = wrongBranch(task, branch)
-  if (wrong !== null) return err(bad(`${wrong}. Check ${task.branch} out first.`))
-  if (task.branch === undefined && record.branch !== "" && branch !== record.branch)
-    return err(
-      bad(`The pull request comes from ${record.branch}. Nothing was pushed: check it out first.`),
-    )
-  if (branch === null) return err(bad("The checkout is on no branch; check one out first."))
+  const other = otherBranch(task, record, branch)
+  if (other !== null || branch === null)
+    return err(bad(other ?? "The checkout is on no branch; check one out first."))
   return ok({ record, branch })
+}
+
+/** The commit a push of the fix sends: the one the card showed, or why there is nothing to send. */
+async function fixHead(
+  ctx: Ctx,
+  task: Task,
+  { record, branch }: { record: PullRequestRecord; branch: string },
+  shown: unknown,
+): Promise<Result<string>> {
+  const unpushed = await unpushedCommits(ctx, task, record.head)
+  if (unpushed !== null && unpushed.length === 0)
+    return err(bad(`Nothing to push: ${branch} has no commit that its remote branch lacks.`))
+  const head = await headSha(ctx, task.repoRoot)
+  if (head === null || head !== shown)
+    return err(
+      bad(
+        `${branch} moved since this card was read. Nothing was pushed: look at the commits again.`,
+      ),
+    )
+  return ok(head)
 }
 
 /**
@@ -189,17 +214,9 @@ export async function pushFix(
   const target = await checkPushTarget(ctx, task)
   if (!target.ok) return target
   const { record, branch } = target.data
-  const unpushed = await unpushedCommits(ctx, task, record.head)
-  if (unpushed !== null && unpushed.length === 0)
-    return err(bad(`Nothing to push: ${branch} has no commit that its remote branch lacks.`))
-  const head = await headSha(ctx, task.repoRoot)
-  if (head === null || head !== shown.head)
-    return err(
-      bad(
-        `${branch} moved since this card was read. Nothing was pushed: look at the commits again.`,
-      ),
-    )
-  const sent = await pushShown(ctx, task.repoRoot, { commit: head, branch, to: shown.to })
+  const fix = await fixHead(ctx, task, target.data, shown.head)
+  if (!fix.ok) return fix
+  const sent = await pushShown(ctx, task.repoRoot, { commit: fix.data, branch, to: shown.to })
   forgetGit(served)
   if (sent.moved !== null)
     return err(

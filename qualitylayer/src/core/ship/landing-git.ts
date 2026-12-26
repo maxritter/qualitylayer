@@ -1,22 +1,11 @@
 // What git alone says about a shipped task's landing (core/ship/landing.ts): whether the base holds
-// the approved work, whether a merge of it would change nothing (squash, rebase and cherry-pick
-// merges), and the commits made after the approved head. No `gh`, no network.
+// the approved work, and whether a merge of it would change nothing (squash, rebase and cherry-pick
+// merges). No `gh`, no network.
 
 import type { Ctx } from "../../ctx.ts"
 
-export type LandingCommit = {
-  sha: string
-  subject: string
-  files: number
-  added: number
-  removed: number
-}
-
 /** What the approval covered: the head, the branch it is on and the base it goes into. */
 export type ApprovedWork = { approvedHead: string; base: string | null; branch: string | null }
-
-/** How many commits after an approval are listed. */
-export const SINCE_LIMIT = 50
 
 async function out(ctx: Ctx, cwd: string, args: string[]): Promise<string | null> {
   const result = await ctx.git.run(cwd, args)
@@ -163,57 +152,4 @@ export async function mergedBy(
   if (keeps !== true) return unlessSure(keeps === null || contained.unsure)
   const same = await anyYes(targets, (target) => changesNothing(ctx, cwd, target, head))
   return same.yes ? "same-tree" : unlessSure(contained.unsure || same.unsure)
-}
-
-function parseLog(text: string): LandingCommit[] {
-  return text
-    .split("\x1e")
-    .slice(1)
-    .map((entry) => {
-      const [header = "", ...lines] = entry.split("\n")
-      const [sha = "", subject = ""] = header.split("\x1f")
-      const commit: LandingCommit = { sha, subject, files: 0, added: 0, removed: 0 }
-      for (const line of lines) {
-        const [added, removed] = line.split("\t")
-        if (added === undefined || removed === undefined) continue
-        commit.files += 1
-        commit.added += Number(added) || 0
-        commit.removed += Number(removed) || 0
-      }
-      return commit
-    })
-}
-
-/** Named commits with their subjects and line totals, in the order given; unknown ones are left out. */
-export async function describeCommits(
-  ctx: Ctx,
-  cwd: string,
-  shas: string[],
-): Promise<LandingCommit[]> {
-  const commits: LandingCommit[] = []
-  for (const sha of shas.slice(0, SINCE_LIMIT)) {
-    const log = await ctx.git.run(cwd, ["log", "-1", "--format=%x1e%H%x1f%s", "--numstat", sha])
-    if (log.code === 0) commits.push(...parseLog(log.stdout))
-  }
-  return commits
-}
-
-/** The commits after the approved head, newest first, at most 50. A rewritten branch has none. */
-export async function commitsSince(
-  ctx: Ctx,
-  cwd: string,
-  approvedHead: string,
-  tip: string | null,
-): Promise<LandingCommit[]> {
-  if (tip === null || tip === approvedHead || !(await isAncestor(ctx, cwd, approvedHead, tip)))
-    return []
-  const log = await ctx.git.run(cwd, [
-    "log",
-    "--first-parent",
-    `--max-count=${SINCE_LIMIT}`,
-    "--format=%x1e%H%x1f%s",
-    "--numstat",
-    `${approvedHead}..${tip}`,
-  ])
-  return log.code === 0 ? parseLog(log.stdout) : []
 }

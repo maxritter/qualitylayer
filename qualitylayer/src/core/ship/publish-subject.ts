@@ -8,8 +8,10 @@ import { readTaskFactoryRun } from "../factory-runtime/pin-store.ts"
 import { branchState, suggestedBranch } from "../git/branch.ts"
 import { currentBranch, headSha } from "../git/repo.ts"
 import type { Task } from "../task/store.ts"
-import { type ApprovedChange, approvedChange, changedSince } from "./approved-change.ts"
-import { commitsSince, isAncestor, SINCE_LIMIT } from "./landing-git.ts"
+import { type ApprovedChange, approvedChange } from "./approved-change.ts"
+import { changedSince } from "./file-contents.ts"
+import { commitsSince, SINCE_LIMIT } from "./landing-commits.ts"
+import { isAncestor } from "./landing-git.ts"
 import { type LandingRecord, landingScope, readRecord } from "./landing-record.ts"
 import { currentRecord } from "./landing-state.ts"
 import { stagePublication } from "./publish-text.ts"
@@ -40,6 +42,21 @@ export type Subject = {
 export const refuse = (message: string) => err({ code: "bad_args" as const, message })
 export const said = (value: unknown) => (typeof value === "string" ? value.trim() : "")
 
+/** What the final review approved, as the landing record keeps it. */
+async function reviewedSubject(
+  ctx: Ctx,
+  task: Task,
+  read: LandingRecord,
+  here: string | null,
+): Promise<Result<Subject>> {
+  const record = await currentRecord(ctx, task, read)
+  if (record.landed !== null) return refuse("This change has landed: there is nothing to create.")
+  const base = record.base ?? (await branchState(ctx, task)).base
+  if (base === null) return refuse("This repository has no main branch to open a request into.")
+  const change = record.change ?? { committed: true, open: {} }
+  return ok({ head: record.approvedHead, branch: record.branch, here, base, change, record })
+}
+
 /** The approved change as it stands: from the landing record, or for a stage's publication from the checkout. */
 export async function subjectOf(ctx: Ctx, task: Task): Promise<Result<Subject>> {
   const run = await readTaskFactoryRun(ctx, task.runtimeDir).catch(() => null)
@@ -47,14 +64,7 @@ export async function subjectOf(ctx: Ctx, task: Task): Promise<Result<Subject>> 
   // A publication that follows the final review is about what that review approved.
   const read =
     task.stage === "shipped" || stagePublication(run) ? await readRecord(ctx, task) : null
-  if (read !== null) {
-    const record = await currentRecord(ctx, task, read)
-    if (record.landed !== null) return refuse("This change has landed: there is nothing to create.")
-    const base = record.base ?? (await branchState(ctx, task)).base
-    if (base === null) return refuse("This repository has no main branch to open a request into.")
-    const change = record.change ?? { committed: true, open: {} }
-    return ok({ head: record.approvedHead, branch: record.branch, here, base, change, record })
-  }
+  if (read !== null) return reviewedSubject(ctx, task, read, here)
   if (!stagePublication(run)) return refuse("Approve the change before creating its pull request.")
   const head = await headSha(ctx, task.repoRoot)
   const base = (await branchState(ctx, task)).base

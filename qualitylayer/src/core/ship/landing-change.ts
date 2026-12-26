@@ -3,32 +3,17 @@
 // record written before this was kept is read again once: "the base holds the approved head" said
 // nothing while that head was only the commit the build started from.
 
-import { createHash } from "node:crypto"
 import type { Ctx } from "../../ctx.ts"
 import { currentBranch, headSha } from "../git/repo.ts"
 import type { Task } from "../task/store.ts"
-import {
-  type ApprovedChange,
-  approvedChange,
-  commitOfOpen,
-  contentsNow,
-  differing,
-  dirtyPaths,
-  holdsWork,
-  missingIn,
-  ownFiles,
-} from "./approved-change.ts"
+import { approvedChange, commitOfOpen, holdsWork, ownFiles } from "./approved-change.ts"
+import { missingIn } from "./file-contents.ts"
 import { baseTips, commitOf, isAncestor, mergedBy } from "./landing-git.ts"
 import { type LandingRecord, landingScope, onBase, updateRecord } from "./landing-record.ts"
+import { openOf, waitsForCommit } from "./landing-uncommitted.ts"
 import { readPullRequestRecord } from "./pr-record.ts"
 
 const COMMITTED = { committed: true, open: {} }
-
-const openOf = (record: LandingRecord) => record.change?.open ?? {}
-
-/** Approved files wait for a commit. */
-export const waitsForCommit = (record: LandingRecord): boolean =>
-  Object.keys(openOf(record)).length > 0
 
 /**
  * The commit the approved files would be committed on, when it is another one than the approved head:
@@ -148,13 +133,12 @@ export async function corrected(
   task: Task,
   record: LandingRecord,
 ): Promise<LandingRecord> {
-  if (record.change !== undefined) return record
-  if (record.landed !== null && record.landed.how !== "contains") return record
+  const landedOtherwise = record.landed !== null && record.landed.how !== "contains"
+  if (record.change !== undefined || landedOtherwise) return record
   const change = await approvedChange(ctx, task, record.approvedHead).catch(() => null)
   if (change === null) return record
   // A head with work is judged as before: what is changed in the checkout now may be another task's.
-  if (change.committed) return keep(ctx, task, record, (fresh) => ({ ...fresh, change: COMMITTED }))
-  if (await wentElsewhere(ctx, task, record, Object.keys(change.open)))
+  if (change.committed || (await wentElsewhere(ctx, task, record, Object.keys(change.open))))
     return keep(ctx, task, record, (fresh) => ({ ...fresh, change: COMMITTED }))
   return keep(ctx, task, record, ({ checked: _checked, ...fresh }) => ({
     ...fresh,
@@ -202,43 +186,4 @@ export async function landsWork(
 ): Promise<boolean> {
   if (record.change?.committed !== false) return true
   return tip !== null && tip !== record.approvedHead && (await holdsWork(ctx, task, tip))
-}
-
-/**
- * The approved files no commit holds yet. `gone`: the checkout has none of them changed any more.
- * `changed`: the ones that hold something else now, and `now` naming exactly that, for the approval.
- */
-export type Uncommitted = { files: string[]; gone: boolean; changed?: string[]; now?: string }
-
-export async function uncommittedOf(
-  ctx: Ctx,
-  task: Task,
-  record: LandingRecord,
-  tip: string | null,
-): Promise<Uncommitted | null> {
-  if (!waitsForCommit(record)) return null
-  const head = onBase(record) ? record.approvedHead : (tip ?? record.approvedHead)
-  const files =
-    (await missingIn(ctx, task.repoRoot, head, openOf(record))) ?? Object.keys(openOf(record))
-  if (files.length === 0) return null
-  const still = await dirtyPaths(
-    ctx,
-    task.repoRoot,
-    files.map((path) => `:(literal)${path}`),
-  )
-  const gone = still.length === 0
-  // Read once: what is named here is what the files are said to hold.
-  const now = gone ? {} : await contentsNow(ctx, task.repoRoot, Object.keys(openOf(record)))
-  const changed = gone ? [] : differing(now, openOf(record))
-  return {
-    files: files.sort((a, b) => a.localeCompare(b)),
-    gone,
-    ...(changed.length > 0 ? { changed, now: filesValue(now) } : {}),
-  }
-}
-
-/** One value for what these files hold: `files:<sha256>`. */
-export function filesValue(open: ApprovedChange["open"]): string {
-  const rows = Object.entries(open).sort(([a], [b]) => (a < b ? -1 : 1))
-  return `files:${createHash("sha256").update(JSON.stringify(rows)).digest("hex")}`
 }

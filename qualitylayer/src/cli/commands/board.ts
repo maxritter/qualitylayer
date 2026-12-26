@@ -3,6 +3,7 @@ import { boardSources } from "../../core/board/sources.ts"
 import { readLedger } from "../../core/board/store.ts"
 import { type RepoRef, resolveBoundRepo } from "../../core/paths.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
+import { boardsLines } from "../plain-lines.ts"
 import { appCmd } from "./app.ts"
 import { askFromCli } from "./board-ask.ts"
 import { type CardCall, changeCard, type Flags } from "./board-change.ts"
@@ -71,16 +72,31 @@ async function acrossProjects(
     )
   const { collectBoards } = await import("../../server/board-collection.ts")
   const { boards, unavailable } = await collectBoards(ctx)
-  return ok({
-    unavailable,
-    boards: boards.map(({ project, name, board }) => {
-      const ref = { project, name, revision: board.revision }
-      if (op === "inbox") return { ...ref, inbox: board.inbox }
-      if (op === "activity") return { ...ref, activity: board.activity }
-      selectCards(board, op, id, flags as Record<string, string>)
-      return { ...ref, paused: board.paused, cards: board.cards }
-    }),
+  const refOf = ({ project, name, board }: (typeof boards)[number]) => ({
+    project,
+    name,
+    revision: board.revision,
   })
+  if (op === "inbox")
+    return ok({
+      unavailable,
+      boards: boards.map((entry) => ({ ...refOf(entry), inbox: entry.board.inbox })),
+    })
+  if (op === "activity")
+    return ok({
+      unavailable,
+      boards: boards.map((entry) => ({ ...refOf(entry), activity: entry.board.activity })),
+    })
+  const listed = boards.map((entry) => {
+    const { board } = entry
+    selectCards(board, op, id, flags as Record<string, string>)
+    return { ...refOf(entry), paused: board.paused, cards: board.cards }
+  })
+  return {
+    ok: true as const,
+    data: { unavailable, boards: listed },
+    terminalText: boardsLines(listed, unavailable, `board ${op} --all`),
+  }
 }
 
 function checkFlags(op: string, flags: Flags, params: string[]) {

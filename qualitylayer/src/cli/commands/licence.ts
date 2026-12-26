@@ -7,6 +7,7 @@ import { ADD_UPDATES_URL, PORTAL_URL, TRIAL_DAYS } from "../../core/licensing-cl
 import { dayOf } from "../../core/update/release-dates.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { openInBrowser } from "../browser.ts"
+import { licenceLines } from "../plain-lines.ts"
 
 const badArgs = (message: string) => err({ code: "bad_args", message })
 
@@ -77,7 +78,8 @@ async function licenceStatus(ctx: Ctx): Promise<Result<unknown>> {
   } else {
     message = `Licensed (${info.tier})${info.email !== "" ? ` to ${info.email}` : ""}.${updatesLine(info)}`
   }
-  return ok({ ...info, message })
+  const data = { ...info, message }
+  return { ok: true, data, terminalText: licenceLines(data) }
 }
 
 async function licenceDeactivate(ctx: Ctx): Promise<Result<unknown>> {

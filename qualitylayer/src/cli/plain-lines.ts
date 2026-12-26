@@ -1,0 +1,159 @@
+// What a person reads when they type `doctor`, `licence status`, `agents list` or `board list`. The
+// same records in full are one `--json` away.
+
+import { AGENT_SETUP, type AgentHealth } from "../core/agents/health-types.ts"
+import { AGENT_NAMES, type NativeAgent } from "../core/agents/ids.ts"
+import type { BoardState } from "../core/board/types.ts"
+import type { IntegrationHealth } from "../core/install/integration.ts"
+import type { QuestionPicker } from "../core/install/question-pickers.ts"
+import type { LicenceStatus } from "../core/licensing-client/contract.ts"
+import type { DoctorReport } from "../core/task/doctor.ts"
+import { cardStatus } from "../ui/board/presentation.ts"
+import { daysWords, renewsWords } from "../ui/licence-words.ts"
+
+const fullData = (command: string) => `For the full data: qualitylayer ${command} --json`
+
+/** Rows as aligned columns, two spaces in; an empty last cell leaves no trailing space. */
+export function columns(rows: readonly (readonly string[])[]): string[] {
+  const widths = (rows[0] ?? []).map((_, at) =>
+    Math.max(...rows.map((row) => row[at]?.length ?? 0)),
+  )
+  return rows.map((row) =>
+    `  ${row.map((cell, at) => cell.padEnd(widths[at] ?? 0)).join("   ")}`.trimEnd(),
+  )
+}
+
+/** Blocks of lines with one empty line between them; an empty block is left out. */
+const page = (...blocks: readonly (readonly string[])[]): string =>
+  blocks
+    .filter((block) => block.length > 0)
+    .map((block) => block.join("\n"))
+    .join("\n\n")
+
+const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+
+function pickerWords({ state, reason }: QuestionPicker): string {
+  if (state === "off") return `off (${reason})`
+  return state === "ready" ? "ready" : "numbered choices"
+}
+
+export function doctorLines(found: {
+  consistent: boolean
+  reports: readonly DoctorReport[]
+  holders: readonly { message: string }[]
+  launcher: string | null
+  pickers: readonly QuestionPicker[]
+}): string {
+  const { consistent, reports, holders, launcher, pickers } = found
+  const told = [
+    ...reports.filter((report) => !report.consistent || report.repaired),
+    ...holders,
+  ].map(({ message }) => message)
+  const open = reports.length === 0 ? "No open task" : count(reports.length, "open task")
+  return page(
+    [
+      consistent ? "Everything is consistent." : "Something needs attention.",
+      `${open} in this repository.`,
+    ],
+    [...told, ...(launcher === null ? [] : [launcher])],
+    pickers.length === 0
+      ? []
+      : [
+          "Question picker",
+          ...columns(pickers.map((picker) => [AGENT_NAMES[picker.agent], pickerWords(picker)])),
+        ],
+    [fullData("doctor")],
+  )
+}
+
+export function licenceLines(info: LicenceStatus & { message: string }): string {
+  const paid = info.state === "active" && info.tier !== "trial"
+  const trial = info.state === "active" && !paid
+  const renews = paid ? renewsWords(info.renews) : null
+  return page(
+    [
+      trial ? `Trial: ${daysWords(info.daysLeft ?? 0)}. Licences: ${info.buy}` : info.message,
+      ...(renews === null ? [] : [`It ${renews}.`]),
+      ...(paid ? [`Billing account: ${info.portal}`] : []),
+    ],
+    [fullData("licence status")],
+  )
+}
+
+type AgentRow = AgentHealth & { integration?: IntegrationHealth }
+
+function programWords({ status, version, detail }: AgentRow): string {
+  if (status === "available") return version ?? "installed"
+  if (status === "failed") return `needs attention${detail === null ? "" : ` (${detail})`}`
+  return status === "not-found" ? "not installed" : "not checked"
+}
+
+const INTEGRATION_WORDS: Record<IntegrationHealth["status"], string> = {
+  ready: "set up",
+  repair: "needs repair",
+  absent: "not set up",
+}
+
+export function agentsLines(agents: readonly AgentRow[], repaired: NativeAgent | null): string {
+  const broken = agents.find(({ integration }) => integration?.status === "repair")
+  const missing = agents.length === 1 && agents[0]?.status === "not-found" ? agents[0] : undefined
+  return page(
+    repaired === null ? [] : [`Repaired ${AGENT_NAMES[repaired]}.`],
+    [
+      ...columns([
+        ["Agent", "Program", "QualityLayer", "Sign-in"],
+        ...agents.map((row) => [
+          AGENT_NAMES[row.agent],
+          programWords(row),
+          INTEGRATION_WORDS[row.integration?.status ?? "absent"],
+          row.account ?? "",
+        ]),
+      ]),
+    ],
+    [
+      ...(agents.some(({ status }) => status === "not-checked")
+        ? ["Check them now: qualitylayer agents check"]
+        : []),
+      ...(broken
+        ? [`Put QualityLayer's files back: qualitylayer agents repair ${broken.agent}`]
+        : []),
+      ...(missing ? [`Install it: ${AGENT_SETUP[missing.agent]}`] : []),
+      fullData("agents list"),
+    ],
+  )
+}
+
+const cardRows = (cards: BoardState["cards"]) =>
+  columns(cards.map((card) => [card.id, cardStatus(card) || "Idea", card.title]))
+
+/** The cards of one project's board; `command` is the read that was asked for. */
+export function boardLines(board: BoardState, command: string): string {
+  return page(
+    board.paused ? ["Planning is paused. Go on: qualitylayer board resume"] : [],
+    board.cards.length > 0 ? cardRows(board.cards) : ["No cards."],
+    [
+      ...(board.inbox.length > 0
+        ? [`${count(board.inbox.length, "report")} in the inbox: qualitylayer board inbox`]
+        : []),
+      fullData(command),
+    ],
+  )
+}
+
+/** The same across projects, each under its name. */
+export function boardsLines(
+  boards: readonly { name: string; cards: BoardState["cards"] }[],
+  unavailable: readonly string[],
+  command: string,
+): string {
+  const filled = boards.filter(({ cards }) => cards.length > 0)
+  return page(
+    ...(filled.length > 0
+      ? filled.map(({ name, cards }) => [name, ...cardRows(cards)])
+      : [["No cards."]]),
+    [
+      ...(unavailable.length > 0 ? [`Could not be read: ${unavailable.join(", ")}`] : []),
+      fullData(command),
+    ],
+  )
+}

@@ -8,6 +8,7 @@ import { readLedger, snapshot } from "../../core/board/store.ts"
 import type { BoardState } from "../../core/board/types.ts"
 import type { RepoRef } from "../../core/paths.ts"
 import { type Ctx, ok } from "../../ctx.ts"
+import { boardLines } from "../plain-lines.ts"
 
 export const READ_OPS = [
   "list",
@@ -78,5 +79,6 @@ export async function readBoard(
   if (op === "inbox") return ok({ revision: state.revision, inbox: state.inbox })
   if (op === "activity") return ok({ revision: state.revision, activity: state.activity })
   selectCards(state, op, id, f)
-  return ok(state)
+  const words = op === "search" && id ? ` ${JSON.stringify(id)}` : ""
+  return { ok: true as const, data: state, terminalText: boardLines(state, `board ${op}${words}`) }
 }

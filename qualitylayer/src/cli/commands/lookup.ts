@@ -16,6 +16,7 @@ import { doctor, inspectInstalledMod } from "../../core/task/reconcile.ts"
 import { isTerminal, listTasks, loadTask, type Task } from "../../core/task/store.ts"
 import { taskCard } from "../../core/task-card.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
+import { doctorLines } from "../plain-lines.ts"
 import { parseArgs, requireTask } from "./shared.ts"
 
 export async function findCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
@@ -161,8 +162,10 @@ export async function doctorCmd(ctx: Ctx, args: string[]): Promise<Result<unknow
   // A hook that could not reach the App stayed silent; this is where the person learns of it.
   const launcher = await readLauncherProblem(ctx)
   const pickers = await questionPickers(ctx)
-  return ok({
-    consistent: reports.every((r) => r.consistent) && leases.length === 0,
+  const consistent = reports.every((r) => r.consistent) && leases.length === 0
+  const problem = launcher === null ? null : launcherProblemText(launcher)
+  const data = {
+    consistent,
     reports,
     leases,
     checkout_holders: holders,
@@ -174,9 +177,11 @@ export async function doctorCmd(ctx: Ctx, args: string[]): Promise<Result<unknow
         : reports.map((r) => r.message).join("\n"),
       ...holders.map((holder) => holder.message),
       ...pickers.map(questionPickerLine),
-      ...(launcher !== null ? [launcherProblemText(launcher)] : []),
+      ...(problem !== null ? [problem] : []),
     ].join("\n"),
-  })
+  }
+  const terminalText = doctorLines({ consistent, reports, holders, launcher: problem, pickers })
+  return { ok: true, data, terminalText }
 }
 
 /** `card T<n>`: one task card and the contract sections it names, read-only. */

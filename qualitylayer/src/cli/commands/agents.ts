@@ -3,7 +3,8 @@ import { AGENT_SETUP } from "../../core/agents/health-types.ts"
 import { isNativeAgent, NATIVE_AGENTS, type NativeAgent } from "../../core/agents/ids.ts"
 import { repairAgent } from "../../core/install/install.ts"
 import { integrationHealth } from "../../core/install/integration.ts"
-import { type Ctx, err, ok } from "../../ctx.ts"
+import { type Ctx, err } from "../../ctx.ts"
+import { agentsLines } from "../plain-lines.ts"
 
 const USAGE = `usage: qualitylayer agents list|check [all|${NATIVE_AGENTS.join("|")}] · qualitylayer agents repair <${NATIVE_AGENTS.join("|")}>`
 
@@ -48,8 +49,10 @@ export async function agentsCmd(ctx: Ctx, args: string[]) {
   const repaired =
     request.action === "repair" ? await repairAgent(ctx, request.selected[0] as NativeAgent) : null
   if (repaired !== null && !repaired.ok) return repaired
-  return ok({
-    ...(repaired !== null ? { repaired: repaired.data } : {}),
-    ...(await report(ctx, request)),
-  })
+  const read = await report(ctx, request)
+  return {
+    ok: true as const,
+    data: { ...(repaired !== null ? { repaired: repaired.data } : {}), ...read },
+    terminalText: agentsLines(read.agents, repaired?.data.agent ?? null),
+  }
 }

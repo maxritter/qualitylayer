@@ -72,7 +72,7 @@ function promptOf(choice: NewTaskChoice, type: TaskKind, request: string): strin
   // An existing plan is handed over as its file, kept exactly as given: the agent starts the task with
   // `task start --from-plan` and maps the plan instead of planning it again.
   // Somebody else's plan is not read as a file: the task's brief quotes it.
-  if (choice.fromPlan?.endsWith(SHARED_PLAN_FILE))
+  if (choice.fromPlan?.split(/[\\/]/).at(-1) === SHARED_PLAN_FILE)
     return `${invocation} plan from a plan someone shared with me. Start the task with: qualitylayer task start --from-plan ${shellQuote(choice.fromPlan)}${type === "bugfix" ? " --type bug" : ""}${request === "" ? "" : `\n\n${request}`}`
   if (choice.fromPlan !== undefined)
     return `${invocation} implement my existing plan in ${JSON.stringify(choice.fromPlan)}. Start the task with: qualitylayer task start --from-plan ${shellQuote(choice.fromPlan)}${type === "bugfix" ? " --type bug" : ""}`

@@ -80,6 +80,16 @@ describe("quoting", () => {
       await rm(cwd, { recursive: true, force: true })
     }
   })
+  test("only the shared plan's own file name reads as somebody else's plan", () => {
+    const said = (fromPlan: string) =>
+      newTaskCommand({ agent: "other", model: "", effort: "high", where: "new", fromPlan }, "")
+        .command
+    for (const shared of ["/a/shared-plan.html", "C:\\a\\shared-plan.html", "shared-plan.html"])
+      expect(said(shared)).toContain("plan from a plan someone shared with me.")
+    for (const own of ["/a/team-shared-plan.html", "q3-shared-plan.html"])
+      expect(said(own)).toContain(`implement my existing plan in ${JSON.stringify(own)}.`)
+  })
+
   test("Claude Code's double quotes escape backslash, double quote, dollar and backtick", () => {
     expect(doubleQuoted('a "b" $c `d` \\e')).toBe('"a \\"b\\" \\$c \\`d\\` \\\\e"')
     expect(doubleQuoted("it's")).toBe(`"it's"`)

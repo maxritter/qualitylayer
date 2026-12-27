@@ -83,6 +83,11 @@ const go = (hash: string) => page.goto(`${server.base}/?in=app${hash}`)
 const artifactHash = (name: string) =>
   `#/artifact/${encodeURIComponent(project)}/${encodeURIComponent(`.qualitylayer/artifacts/${name}/index.html`)}`
 
+/**
+ * Behind the words of a line, so the cursor stands at their end, and high in it: the page is drawn a
+ * little smaller, which the middle of a short line does not allow for.
+ */
+const BEHIND = { position: { x: 700, y: 4 } }
 /** Every word of the element is on the screen: nothing of it is cut. */
 const uncut = (name: Locator) =>
   webExpect.poll(() => name.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThan(2)
@@ -110,9 +115,7 @@ browserTest(
     await frame.locator("h1").click()
     await page.keyboard.press("End")
     await page.keyboard.type(" now")
-    // Behind the words, so the cursor stands at their end, and high in the line: the page is drawn a
-    // little smaller, which the middle of a short line does not allow for.
-    await frame.locator("p").click({ position: { x: 500, y: 4 } })
+    await frame.locator("p").click(BEHIND)
     await page.keyboard.press("End")
     await page.keyboard.type(" Or ask us for an invoice, we send one the same day.", { delay: 40 })
     await page.keyboard.press("Enter")
@@ -140,7 +143,7 @@ browserTest("a blank artifact opens with its name, and Edit changes its line at 
   )
   await page.getByTestId("artifact-edit").click()
   await webExpect(frame.locator("p")).toHaveAttribute("data-ql-text", "")
-  await frame.locator("p").click()
+  await frame.locator("p").click(BEHIND)
   await page.keyboard.press("End")
   await page.keyboard.type(" Ship on Friday.")
   await page.keyboard.press("Enter")

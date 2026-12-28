@@ -34,6 +34,10 @@ const nativeRuntime: IdentityRuntime = {
   userSid: windowsUserSid,
 }
 
+/** What a computer without a machine ID reads; a licence key works there as anywhere else. */
+export const NO_MACHINE_ID =
+  "A trial needs this computer's machine ID, and it has none. Create one with `tr -d - </proc/sys/kernel/random/uuid | sudo tee /etc/machine-id`, then try again. Or enter a licence key."
+
 const LINUX_IDS = ["/etc/machine-id", "/var/lib/dbus/machine-id"]
 
 /** 32 hexadecimal digits that say something: an empty, "uninitialized" or all-zero file names no computer. */

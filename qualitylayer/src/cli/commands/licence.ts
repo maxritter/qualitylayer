@@ -3,6 +3,7 @@
 
 import { activate, deactivate, status, verify } from "#licence"
 import type { LicenceStatus } from "../../core/licensing-client/contract.ts"
+import { machineIdentity, NO_MACHINE_ID } from "../../core/licensing-client/identity.ts"
 import { ADD_UPDATES_URL, PORTAL_URL, TRIAL_DAYS } from "../../core/licensing-client/links.ts"
 import { dayOf } from "../../core/update/release-dates.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
@@ -66,13 +67,20 @@ async function licenceRefresh(ctx: Ctx): Promise<Result<unknown>> {
   return checked.ok ? licenceStatus(ctx) : checked
 }
 
+/** Why no trial has started where the computer has no ID of its own, as `next` says it; empty elsewhere. */
+async function noTrialYet(ctx: Ctx, state: LicenceStatus["state"]): Promise<string> {
+  if (state !== "missing" && state !== "trial_expired") return ""
+  return (await machineIdentity.hasOwnId(ctx.fs)) ? "" : `${NO_MACHINE_ID} `
+}
+
 async function licenceStatus(ctx: Ctx): Promise<Result<unknown>> {
   const info = await status(ctx)
   let message: string
   if (info.newTrial) {
     message = `Your new ${TRIAL_DAYS}-day trial is ready; it starts when you open the App or run qualitylayer licence refresh.`
   } else if (info.state !== "active") {
-    message = `Not licensed (${info.state.replaceAll("_", " ")}). Licences: ${info.buy}`
+    const start = await noTrialYet(ctx, info.state)
+    message = `Not licensed (${info.state.replaceAll("_", " ")}). ${start}Licences: ${info.buy}`
   } else if (info.tier === "trial") {
     message = `Trial: ${info.daysLeft} day(s) left. Licences: ${info.buy}`
   } else {

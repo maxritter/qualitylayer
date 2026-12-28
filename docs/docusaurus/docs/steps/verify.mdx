@@ -66,10 +66,12 @@ If a check needs access or a decision only you can give, your agent asks and oth
 
 <Screenshot name="verify" alt="Verify ready for you: the facts beside the task's name, the page the agent drew with the built screens, and Approve result at the top right" />
 
-<span id="live"></span>Once the checks have passed, your agent draws the result as one short page: what was built, what is different from the Plan you approved, and what was tested. It does not repeat the Plan, which stays one click away.
+<span id="live"></span>Once the checks have passed, your agent draws the result as one short page that reads like the pull request you would show your team. It says what people can do now and how it was tested, also to a colleague who never saw the Plan. The Plan stays one click away.
 
 <CardGroup cols={2}>
-  <Card title="Real screenshots" icon="shapes">The finished product as your agent photographed it while testing, so you see how it looks and works before you try it. Never a drawing.</Card>
+  <Card title="Real screenshots" icon="shapes">The finished product as your agent photographed it while testing, so you see how it looks and works before you try it. Never a drawing. A small diagram explains how it works where that is not obvious.</Card>
+  <Card title="Checked" icon="list-todo">One table: the tests and the run in the real product with their results, code health, security, and each review with the agent and model that did it and what it found. A check that did not run is named too.</Card>
+  <Card title="For the reviewer" icon="lightbulb">Which files to read closely, which choices you may see differently, what is different from the Plan and why, and known limits.</Card>
   <Card title="How it was proven" icon="badge-check">The rows you approved, now with their results. Click one to see its picture or output, and whether it was proven differently than planned.</Card>
   <Card title="The facts" icon="shield-check">Beside the task's name, for example **6 of 6 proven**. A check that failed, did not run or was red before this change stands first. Click a fact to see what is behind it.</Card>
   <Card title="Code" icon="code-xml">Open **Code** for as much as you want, or click a part of the page marked **Code** to open the file behind it. One approval covers both.</Card>

@@ -98,7 +98,7 @@ test("each packs into one page: React from the program for the App Model, its fi
     ["app-model", "index.html", "QLApp"],
     ["app-model", "terminal.html", "QL_TERMINAL_PREVIEW"],
     ["workflow", "index.html", "Agents do the work between"],
-    ["workflow", "plan.html", "How we prove it"],
+    ["workflow", "plan.html", "What the agent is told"],
     ["workflow", "factories.html", "window.FACTORIES"],
   ] as const) {
     const read = await readLasting(REPO, name)

@@ -4,16 +4,25 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>A stop, after the build</title>
-<meta name="description" content="The result page of a finished change: the facts, what is different from the Plan, how it was proven, and the decision at the top.">
+<meta name="description" content="The result page of a finished change: the facts, the pull request as a page, how it was proven, and the decision at the top.">
 <link rel="stylesheet" href="workflow.css">
 </head>
 <body>
 <main>
 <a class="back" href="index.html">← Workflow</a>
 <header><h1>A stop, after the build</h1>
-<p class="lead">The last stage turns to you once everything is checked. The page says what came of the Plan and does not tell the Plan again: what was built, what is different from what you approved, and what was tested. It is short, and its words open the pull request.</p></header>
+<p class="lead">The last stage turns to you once everything is checked. The page is the pull request you would show your team: what people can do now, the real product, how it was tested and by whom. It works for a colleague who never saw the Plan, and it does not tell the Plan again (Max, 28 December 2026).</p></header>
 
 <section><figure class="pic"><img class="lt" src="pictures/stop-result-light.webp" alt="Verify: the facts above the result page."><img class="dk" src="pictures/stop-result-dark.webp" alt="Verify: the facts above the result page."><figcaption>The agent draws <code>artifacts/page-verify.html</code> after the checks and before the reviewer reads the change. After a fix round it redraws only what moved.</figcaption></figure></section>
+
+<section><h2>What the agent draws</h2><p class="sub">From <code>_page-result.md</code>. What a change does not have is left out.</p>
+<table><tbody><tr><td>What people can do now</td><td>In a sentence or two, and why it matters</td></tr>
+<tr><td>The evidence</td><td>Screenshots taken while testing, real output or a measured comparison, each with a sentence on what it shows. Before beside after where something changed</td></tr>
+<tr><td>How it works</td><td>One simple diagram of what was built, where that is not obvious</td></tr>
+<tr><td>Checked</td><td>One table: tests, the run in the real product, code health, security, each review with what it found and what came of it, and what did not run. A line above it names the agents and models</td></tr>
+<tr><td>Where to look</td><td>The size in source and in tests, and the few files worth reading closely</td></tr>
+<tr><td>For the reviewer</td><td>What somebody may disagree with, what differs from the Plan and why, known limits, what has to be merged first</td></tr></tbody></table>
+<p class="note">Checked is the agent's summary. The facts above the page and the rows under it come from QualityLayer's records.</p></section>
 
 <section><h2>The facts</h2><p class="sub">They stand in the task's first row, beside its name. QualityLayer writes them from its own records, once, for the App, the agent's reply, exports and the pull request. They stand outside the page, so no page can change them. What failed or changed stands first and never folds; the rest folds into +1. An export and the pull request carry them as text over the rows, under How it was proven.</p>
 <table><tbody>
@@ -48,7 +57,7 @@
 <tr><td>Lessons used and changed</td><td>Behind Memory in the title row.</td></tr></tbody></table></section>
 
 <section><h2>Who writes what</h2>
-<table><thead><tr><th>Part</th><th>Who</th></tr></thead><tbody><tr><td>The story, the screens, what is different</td><td>The agent, on the page. The reviewer reads it against the change</td></tr>
+<table><thead><tr><th>Part</th><th>Who</th></tr></thead><tbody><tr><td>The story, the screens, Checked, what a reviewer should know</td><td>The agent, on the page. The reviewer reads it against the change</td></tr>
 <tr><td>Facts, rows, results, changed files</td><td>QualityLayer, from the records of the run</td></tr>
 <tr><td>The pull request's text</td><td>QualityLayer, from the words of the result page; you can edit it in the sheet. Once you approved, it is the version you read, and the commit message, the Jira summary and <code>03-verify.md</code> tell the same one</td></tr>
 <tr><td><code>03-verify.md</code></td><td>The same result as a document. QualityLayer keeps the page's words under What changed, and Code names the points that pass and every check that failed, did not run or is red. Where no page was drawn, you read this file, with Why from the agent</td></tr>

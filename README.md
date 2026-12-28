@@ -172,7 +172,7 @@ Your agent builds step by step, a failing test before each change. Every step sh
 
 ### 3 · Verify
 
-Your tests, [code health](https://qualitylayer.dev/docs/reference/code-health) checks and security scans run locally, and a separate agent reviews larger changes. You approve one page: what was built, what is different from the Plan and what was tested. [Verify guide](https://qualitylayer.dev/docs/steps/verify)
+Your tests, [code health](https://qualitylayer.dev/docs/reference/code-health) checks and security scans run locally, and a separate agent reviews larger changes. You approve one page that reads like the pull request: real screenshots, what was tested and what the reviews found. [Verify guide](https://qualitylayer.dev/docs/steps/verify)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/site/public/product/verify-dark.webp">

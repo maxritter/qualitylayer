@@ -18,7 +18,7 @@ export const NODES: Record<NodeId, Node> = {
   review: { id: "review", name: "Independent review", who: "check", icon: ScanEye, about: "An agent that did not write the code runs the change against every point you approved, and reads the result page beside the code." },
   design: { id: "design", name: "Design review", who: "check", icon: Palette, about: "A separate agent checks each finished design." },
   second: { id: "second", name: "Second opinion", who: "check", icon: Users, about: "Another coding agent reads the change. Optional." },
-  look: { id: "look", name: "Approve", who: "you", icon: Eye, about: "Read the result page: what was built, what differs from the Plan and how it was proven. One approval covers the page and the code beside it." },
+  look: { id: "look", name: "Approve", who: "you", icon: Eye, about: "Read the result page: what was built, how it was tested and what the reviews found. One approval covers the page and the code beside it." },
   pr: { id: "pr", name: "Create PR", who: "agent", icon: GitPullRequest, about: "The one button after you approve. You read the text, taken from the result page, and confirm. Your agent then fixes failing checks and drafts replies to reviewers." },
   merge: { id: "merge", name: "You merge", who: "you", icon: GitMerge, about: "Merging stays yours." },
 };

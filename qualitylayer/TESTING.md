@@ -34,7 +34,8 @@ caught the bug; it adds one only when there is none and the list above names it.
 - guards one old bug, or behaviour the product no longer has;
 - fails now and then for its own reasons, or measures time or resources.
 
-`bun run test:budget` refuses more than the limits in `scripts/test-budget.ts`, at commit and in CI.
+`bun run test:budget` refuses more than the limits in `scripts/test-budget.ts`, at commit and in CI:
+one for the App's suite, one for its browser tests and one for the website and its backend (`docs/site`).
 Only Max raises a limit. After a cleanup, lower it. Prove a doubtful cut by planting the bug: when the
 suite stays green, the test was needed.
 

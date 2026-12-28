@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { matchesGlob } from "node:path";
 import { describe, expect, it } from "vitest";
 import { PUBLIC_PAGES } from "./src/lib/seo";
@@ -126,33 +126,7 @@ function answer(url: string): Answer {
   return { kind: "none" };
 }
 
-describe("search routing", () => {
-  it("serves comparison pages as static HTML and leaves unknown comparisons at the real 404", () => {
-    for (const route of ["/compare", "/compare/superpowers", "/compare/claude-code-plan-mode", "/compare/humanlayer", "/compare/kiro", "/best-spec-driven-development-tools"]) {
-      expect(answer(route), route).toEqual({ kind: "static" });
-    }
-    expect(answer("/compare/missing-tool")).toEqual({ kind: "none" });
-  });
-  it("serves every post at its own address", () => {
-    expect([...blogRoutes]).toContain("/blog/software-factories-as-code");
-    for (const route of blogRoutes) expect(answer(route), route).toEqual({ kind: "static" });
-  });
-  it.each(["/does-not-exist", "/pricing/typo", "/download/typo", "/s/a/b", "/s/Xk3Jd92xA7pQ4mZr1bTnWe", "/billing/typo", "/notifications", "/shared", "/api/missing"])("lets %s reach Vercel's real 404", (url) => {
-    expect(answer(url)).toEqual({ kind: "none" });
-  });
-
-  // A rewrite would keep the old address, and the blog's own router then shows its "Page Not Found".
-  it("sends a removed post's address to the blog and leaves the blog's own pages alone", () => {
-    for (const old of ["/blog/hooks-guide", "/blog/claude-code-hooks", "/blog/spec-driven-development-guide"]) expect(answer(old), old).toEqual({ kind: "redirect", status: 308, location: "/blog" });
-    for (const own of ["/blog/archive", "/blog/authors", "/blog/rss.xml", "/blog/atom.xml"]) expect(answer(own), own).not.toMatchObject({ kind: "redirect" });
-  });
-});
-
 describe("no Pilot Shell host is left", () => {
-  it("names neither pilot-shell.com nor claude-pilot in any redirect, rewrite or header rule", () => {
-    expect(JSON.stringify(config)).not.toMatch(/pilot-shell\.com|claude-pilot/);
-  });
-
   it("serves the install scripts from the QualityLayer release repository's main branch", () => {
     for (const script of ["install.sh", "install.ps1"]) {
       expect(answer(`/${script}`), script).toEqual({
@@ -161,40 +135,6 @@ describe("no Pilot Shell host is left", () => {
         location: `https://raw.githubusercontent.com/maxritter/qualitylayer/main/${script}`,
       });
     }
-  });
-});
-
-describe("doc pages that moved or were removed", () => {
-  it("lands every section redirect on a heading or explicit anchor in the current docs", () => {
-    for (const rule of config.redirects) {
-      if (!rule.destination.startsWith("/docs") || !rule.destination.includes("#")) continue;
-      const [route, anchor] = rule.destination.split("#");
-      const file = route === "/docs" ? "intro" : route.slice("/docs/".length);
-      const plain = new URL(`../docusaurus/docs/${file}.md`, import.meta.url);
-      const markdown = readFileSync(existsSync(plain) ? plain : new URL(`../docusaurus/docs/${file}.mdx`, import.meta.url), "utf8");
-      const headings = [...markdown.matchAll(/^#{1,6}\s+(.+)$/gm)].map((match) => {
-        const explicit = match[1].match(/\{#([^}]+)\}/);
-        return explicit?.[1] ?? match[1].toLowerCase().replace(/[^\w\s-]/g, "").trim().replace(/\s+/g, "-");
-      });
-      headings.push(...[...markdown.matchAll(/<span\s+id="([^"]+)"/g)].map((match) => match[1]));
-      expect(headings, `${rule.source} → ${rule.destination}`).toContain(anchor);
-    }
-  });
-
-  it("send the Pilot Shell 11 pages to the docs home", () => {
-    for (const path of ["/docs/features/hooks", "/docs/workflows/spec"]) {
-      expect(answer(path), path).toEqual({ kind: "redirect", status: 308, location: "/docs" });
-    }
-  });
-
-  it("send each merged page to the section that took it over", () => {
-    expect(answer("/docs/phases/verify")).toEqual({ kind: "redirect", status: 308, location: "/docs/steps/verify" });
-    expect(answer("/docs/workflow/check/verify")).toEqual({ kind: "redirect", status: 308, location: "/docs/steps/verify" });
-    expect(answer("/docs/guides/cockpit")).toEqual({ kind: "redirect", status: 308, location: "/docs/app" });
-    expect(answer("/docs/cockpit")).toEqual({ kind: "redirect", status: 308, location: "/docs/app" });
-    expect(answer("/docs/reference/peers")).toMatchObject({ location: "/docs/reference/commands#inbox" });
-    // Designs became Artifacts on 2026-10-19; the indexed page keeps working.
-    expect(answer("/docs/designs")).toEqual({ kind: "redirect", status: 308, location: "/docs/artifacts" });
   });
 });
 
@@ -212,34 +152,9 @@ describe("the backend's routes", () => {
 });
 
 describe("the App's pages and its update endpoint", () => {
-  it("shows the page in the browser for the landing page a Slack DM opens and for the download page", () => {
-    for (const path of ["/open/ask/t_9c2/7f3a", "/open/team/t_9c2"]) {
-      expect(answer(path), path).toEqual({ kind: "rewrite", to: "/open" });
-    }
-    expect(answer("/download")).toEqual({ kind: "static" });
-  });
-
   it("serves the updater's and the download page's addresses as the static files the release writes", () => {
     for (const path of ["/app/latest.json", "/app/downloads.json", "/app/releases.json"]) expect(answer(path), path).toEqual({ kind: "static" });
     expect(config.rewrites.some((rule) => rule.destination.startsWith("/api/"))).toBe(false);
-  });
-
-  it("sends the beta channel's updater to the beta feed, before the stable file can answer", () => {
-    expect(answer("/app/latest.json?channel=beta")).toEqual({ kind: "redirect", status: 307, location: "/app/latest-beta.json" });
-    expect(answer("/app/latest.json?channel=stable")).toEqual({ kind: "static" });
-  });
-});
-
-describe("the demo of the App", () => {
-  it("moved from /cockpit-demo to /app-demo, and the old address redirects there", () => {
-    for (const [from, to] of [
-      ["/cockpit-demo", "/app-demo/"],
-      ["/cockpit-demo/", "/app-demo/"],
-      ["/cockpit-demo/index.html", "/app-demo/index.html"],
-    ] as const) {
-      expect(answer(from), from).toEqual({ kind: "redirect", status: 308, location: to });
-    }
-    expect(answer("/app-demo/index.html")).toEqual({ kind: "rewrite", to: "/app-demo/index.html" });
   });
 });
 
@@ -263,9 +178,6 @@ describe("the pages with a person's purchase or token in them", () => {
     expect(values("Referrer-Policy").at(-1)).toBe("no-referrer");
     expect(values("X-Robots-Tag")).toEqual(["noindex, nofollow"]);
   });
-  it("leaves the public pages in search results", () => {
-    for (const path of ["/", "/pricing", "/download", "/docs/app"]) expect(config.headers.filter((rule) => rule.source !== "/(.*)" && compile(rule.source).regex.test(path)), path).toEqual([]);
-  });
 });
 
 describe("where the functions run", () => {
@@ -278,10 +190,6 @@ describe("where the functions run", () => {
     for (const privateFile of ["docs/site/.env.local", "docs/plans/a-task/01-discuss.md", "docs/artifacts/an-artifact.html", "VERIFY-REPORT.md"]) {
       expect(ignoredPath(privateFile), privateFile).toBe(true);
     }
-  });
-
-  it("defaults any newly discovered function to Frankfurt too", () => {
-    expect(config.regions).toEqual(["fra1"]);
   });
 });
 

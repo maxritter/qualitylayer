@@ -139,10 +139,9 @@ artifact and Settings controls. Illustrative state controls do not send messages
 write files, access providers or establish production parity. Changed pages remain
 planned until the implementation is compared at real consumer widths in both themes.
 
-## Consolidated v14 scope and later work
+## Consolidated scope and later work
 
-`v14-scope.html` is the current contract index. Review settings, direct planner
-controls, task-local Extra planners and link intake retain their canonical pages;
+Review settings, direct planner controls, task-local Extra planners and link intake retain their canonical pages;
 old copied shells and seven-step examples do not override them. GitHub-only Plan
 presentation and acceptance as actually run belong to the three-step Workflow model.
 

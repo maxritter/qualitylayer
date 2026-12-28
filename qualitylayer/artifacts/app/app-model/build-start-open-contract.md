@@ -21,12 +21,6 @@ model roles and approved the displayed revision with a compact Agent selector.
   Short windows scroll the body while keeping those actions available. Escape,
   focus containment, keyboard selectors and both themes follow LaunchCard.
 
-Preview: build-models-next.html#build-models. Shared shell and controls come from
-the current App Model. app-polish-next.jsx and app-polish-next.css own only this
-proposed composition; ImplementStart.tsx is unchanged. Preview data/actions are
-illustrative and do not approve a Plan, launch an agent, copy a real task or save
-defaults.
-
 ## Compact revision (31 October 2026)
 
 Approved by Max with the UI review. At 1024 x 720 the card was 858 px tall and

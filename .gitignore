@@ -366,3 +366,8 @@ qualitylayer/artifacts/app/workflow/generator/inputs/verify/01-discuss.md
 qualitylayer/artifacts/app/workflow/generator/inputs/verify/04-outline.md
 qualitylayer/artifacts/app/workflow/generator/inputs/verify/06-verify.md
 qualitylayer/artifacts/app/app-model/task-attribution-parity.json
+
+# The App as the App Model's pages mount it: written by `bun run app:model`.
+qualitylayer/artifacts/app/app-model/*.bundle.js
+qualitylayer/artifacts/app/app-model/*.bundle.css
+qualitylayer/artifacts/app/app-model/current-demo.css

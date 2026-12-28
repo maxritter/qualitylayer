@@ -1,8 +1,0 @@
-(function(){
-const mount=window.ChangeMap.mount;
-const input=window.REVIEW_TASK_INPUT;
-const map=input.map,paths=input.recordedPaths;
-const names=(card,path)=>path===card.path||path.startsWith(card.path.replace(/\/$/,'')+'/');
-const spec={...map,example:'Recorded Seamless Plan and historical verification diff; not current build proof',totalFiles:paths.length,lineStats:'unknown',cards:map.cards.map(c=>({...c,unknownLines:true,built:c.change?paths.some(p=>names(c,p)):undefined})),offMap:paths.filter(p=>!map.cards.some(c=>names(c,p))).map(path=>({path,add:0,del:0,unknownLines:true}))};
-window.ChangeMap.mount=function(root,source,opts){return mount(root,root.id==='review-map'?spec:source,root.id==='review-map'?{...opts,review:true,feedback:false}:opts)};
-})();

@@ -13,7 +13,6 @@ import {
 import { useDiagramBodyFit, useDiagramPins, useMermaidRender } from "./mermaid-hooks.ts"
 import { fitToDrawing, type Placed } from "./mermaid-layout.ts"
 import {
-  endLifelines,
   type KindCaption,
   kindCaption,
   loadMermaidFrom,
@@ -26,7 +25,6 @@ import {
 import { VisualLegend } from "./VisualLegend.tsx"
 
 export {
-  endLifelines,
   fitToDrawing,
   kindCaption,
   loadMermaidFrom,

@@ -1,3 +1,6 @@
+import "../../../src/ui/brand/palette.css"
+import "../../../src/ui/kit/kit.css"
+import "../../../src/ui/shell/shell.css"
 import { useEffect, useState } from "react"
 import { createRoot } from "react-dom/client"
 import type { ShellSnapshot } from "../../../src/interaction/contracts.ts"

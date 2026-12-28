@@ -1,3 +1,4 @@
+import "../../../src/ui/globals.css"
 import React, { useState } from "react"
 import { DEMO_TASK_ID } from "../../../src/ui/demo/identity.ts"
 import { createRoot } from "react-dom/client"

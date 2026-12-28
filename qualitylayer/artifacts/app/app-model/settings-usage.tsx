@@ -1,3 +1,4 @@
+import "../../../src/ui/globals.css"
 import React, { useEffect, useRef, useState } from "react"
 import { createRoot } from "react-dom/client"
 import { CoinsIcon, WifiIcon, BatteryFullIcon, GaugeIcon, RotateCwIcon, ChevronRightIcon, SettingsIcon, ExternalLinkIcon, DownloadIcon, PowerIcon } from "lucide-react"
@@ -12,7 +13,7 @@ import { DEFAULT_USAGE_DISPLAY, usageDisplayOf, type UsageDisplay } from "../../
 import type { UsageMenuRow } from "../../../src/core/cost/usage-menu.ts"
 import { resetIn } from "../../../src/ui/agent-window/conversation/limit-values.ts"
 import { usageSnapshot } from "../../../src/core/cost/usage-snapshot.ts"
-import "./usage-display.css"
+import "./settings-usage.css"
 
 const params = new URLSearchParams(window.QL_PREVIEW_QUERY ?? location.search)
 const scene = params.get("state") ?? "normal"

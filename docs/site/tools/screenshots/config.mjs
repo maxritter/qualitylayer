@@ -88,6 +88,8 @@ export const desktopHeights = {
 /** The page the agent drew, inside its frame. */
 export const drawnPage = (page) => page.getByTestId("stop-page").frameLocator("iframe").first();
 export const codeButton = (page) => page.getByTestId("code-tab").first();
+/** The task the agent works on: the only one with its details open. */
+export const stepInWork = (page) => page.locator("[data-task-id]").filter({ has: page.getByTestId("task-detail") }).first();
 const approvePlan = (page) => page.getByRole("button", { name: "Approve Plan", exact: true }).first();
 const approve = (page) => page.getByRole("button", { name: "Approve result", exact: true }).first();
 
@@ -95,7 +97,7 @@ const approve = (page) => page.getByRole("button", { name: "Approve result", exa
 export const TOUR_TARGETS = {
   plan: { title: (page) => drawnPage(page).locator("#top h1"), lead: (page) => drawnPage(page).locator("#top p").first() },
   "plan-screen": { views: (page) => drawnPage(page).locator("#screen-account .head").getByRole("button", { name: "After", exact: true }).locator("xpath=.."), approve: approvePlan },
-  implement: { item: (page) => page.locator("[data-task-id]").filter({ has: page.getByTestId("task-detail") }).first(), code: codeButton },
+  implement: { item: stepInWork, code: codeButton },
   "implement-code": { diff: (page) => page.getByRole("region", { name: "Diff", exact: true }) },
   verify: { facts: (page) => page.getByTestId("task-facts").locator("button[data-fact]:visible").first() },
   "verify-proof": { proof: (page) => page.getByTestId("proof-rows").first(), approve },

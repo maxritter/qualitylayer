@@ -11,12 +11,6 @@
 <dl class="meta"><dt>Drawn from</dt><dd>The gateway, the billing service and the admin, with one real account: Northwind Traders and its October requests, read from the access logs.</dd>
 <dt>You decided</dt><dd><ul><li>Seat customers stay on seats until Finance moves them.</li><li>Every plan starts with some free requests.</li><li>A request that arrives late goes on the next invoice. A sent invoice never changes.</li><li>At the limit we keep serving and bill the extra.<!--cap:decided--></li></ul></dd></dl></header>
 
-<section id="changes" data-screen-label="What changes, and for whom"><h2>What changes, and for whom</h2><p class="sub">Two groups see something new.</p>
-<table class="table"><thead><tr><th style="width:18%">Who</th><th style="width:41%">Today</th><th>After this</th></tr></thead><tbody>
-<tr><td>API customers</td><td>Pay per seat, even when a script makes most of their requests.</td><td>Pay per request, see their use against a limit they set, and get an email at 80 % and at 100 %.</td></tr>
-<tr><td>Finance</td><td>Asks an engineer to change how an account is billed.</td><td>Compares both invoices and switches the account, with a reason.</td></tr>
-<tr><td>Seat customers</td><td>Get an invoice for their seats.</td><td>Get exactly that invoice.</td></tr></tbody></table></section>
-
 <section id="flow" data-screen-label="How it works"><h2>How it works</h2><p class="sub">The gateway is the door every request passes through. Today it lets them in and forgets them.</p>
 <pre class="mermaid" id="parts" data-screen-label="The parts">
 flowchart TD
@@ -51,6 +45,12 @@ sequenceDiagram
   %% 7: One total for each account and five minutes. The invoice adds them up.
   </pre>
 <div class="try" data-try><button type="button" class="btn" data-again>Retry req_8f2a</button><button type="button" class="btn" data-fresh>Send a new request</button><p aria-live="polite"><b data-sent>1 sent</b>, <b data-counted>1 counted</b>, <b data-cost>$0.0080</b> on the invoice</p></div></section>
+
+<section id="changes" data-screen-label="What changes, and for whom"><h2>What changes, and for whom</h2><p class="sub">Two groups see something new.</p>
+<table class="table"><thead><tr><th style="width:18%">Who</th><th style="width:41%">Today</th><th>After this</th></tr></thead><tbody>
+<tr><td>API customers</td><td>Pay per seat, even when a script makes most of their requests.</td><td>Pay per request, see their use against a limit they set, and get an email at 80 % and at 100 %.</td></tr>
+<tr><td>Finance</td><td>Asks an engineer to change how an account is billed.</td><td>Compares both invoices and switches the account, with a reason.</td></tr>
+<tr><td>Seat customers</td><td>Get an invoice for their seats.</td><td>Get exactly that invoice.</td></tr></tbody></table></section>
 
 <section id="screen-account" data-screen-label="Screen 1: Finance switches an account"><div class="head"><div><h2>Screen 1: Finance switches an account</h2><p class="sub">Admin, account page. Try it: give a reason and switch.</p></div><div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap"><label class="tick"><input type="checkbox" data-outline checked>Outline what is new</label><div class="seg" role="group" aria-label="Screen 1" data-switch="account"><button type="button" data-to="before" aria-pressed="false">Before</button><button type="button" data-to="after" aria-pressed="true">After</button></div></div></div>
 <div data-view="account:before" data-ql-view="Before" hidden><div class="acme"><div class="top"><span class="brand"><i></i>Acme admin</span><nav class="hide-s"><span>Accounts</span><span class="on">Billing</span><span>Invoices</span><span>Refunds</span><span>Audit log</span></nav><span class="me">Priya Shah · Finance<span class="av">PS</span></span></div>

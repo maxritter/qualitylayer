@@ -1,12 +1,7 @@
 import type { RunAdapter, RunControlRequest, RunStart, RunWindow } from "../run-context.tsx"
 import { applyRunControl, buildStartedRun } from "./agent-window-control.ts"
 import { attachDemoFiles, readDemoConversation } from "./agent-window-conv.ts"
-import {
-  buildInitialRuns,
-  demoRun,
-  type RunDemoMoment,
-  runMomentFrom,
-} from "./agent-window-runs.ts"
+import { buildInitialRuns, type RunDemoMoment, runMomentFrom } from "./agent-window-runs.ts"
 import { syntheticView } from "./agent-window-view.ts"
 import {
   demoAnswered,
@@ -22,7 +17,7 @@ import { demoLimits } from "./limits.ts"
 import { placeOf } from "./story-place.ts"
 import { demoUsage, demoUsageFails, demoUsageScenario } from "./usage.ts"
 
-export { demoRun, type RunDemoMoment, runMomentFrom }
+export { type RunDemoMoment, runMomentFrom }
 
 export type DemoRunAdapter = RunAdapter & {
   reset(): void

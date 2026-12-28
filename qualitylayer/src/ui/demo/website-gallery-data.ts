@@ -80,8 +80,6 @@ export const websiteLooks = (scene: WebsiteScene | undefined): ProjectLooks =>
       }
     : WEBSITE_LOOKS
 
-export const WEBSITE_FOLDED = [IDENTITY.id]
-
 export const HOMES: Record<string, string | null> = {
   queue: BILLING.id,
   invoice: BILLING.id,

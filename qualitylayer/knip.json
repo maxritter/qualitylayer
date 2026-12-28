@@ -6,6 +6,8 @@
     "src/ui/main.tsx",
     // The demo, built by the website (docs/site/vite.config.ts).
     "src/ui/demo/main.tsx",
+    // Run by hand to draw the demo's pages and their pictures.
+    "src/ui/demo/pages/source/*.{ts,css}",
     // The App model draws its pages with the real parts.
     "artifacts/app/**/*.tsx",
     "scripts/*.ts",
@@ -37,8 +39,6 @@
   "project": ["src/**/*.{ts,tsx,css}", "scripts/**/*.ts", "tests/**/*.{ts,tsx}"],
   "compilers": { "css": true },
   "ignore": [
-    // The website's Cockpit tour imports this demo source (docs/site/vite.config.ts).
-    "src/ui/demo/**",
     // The Claude Code mod: loaded by Claude Code through hooks.json, embedded by src/workflow/mod-files.ts.
     "src/workflow/mod/**",
     // The reference projects the release gate and the evals hand to a real agent.

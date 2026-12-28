@@ -9,9 +9,7 @@ import {
   documentsFor,
   HOMES,
   projectOfWorld,
-  WEBSITE_FOLDED,
   WEBSITE_LOOKS,
-  WEBSITE_SCENES,
   type WebsiteScene,
   WORLD,
   websiteLooks,
@@ -23,9 +21,7 @@ import { websiteTask } from "./website-gallery-task.ts"
 
 export {
   documentsFor,
-  WEBSITE_FOLDED,
   WEBSITE_LOOKS,
-  WEBSITE_SCENES,
   type WebsiteScene,
   websiteLooks,
   websiteMoment,

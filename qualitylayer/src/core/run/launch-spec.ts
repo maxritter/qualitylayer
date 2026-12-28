@@ -23,7 +23,6 @@ import {
   permissionModes,
   reportedPermission,
   resolvePermission,
-  supportsPermission,
   type TurnRecordFormat,
   withPermission,
 } from "./launch-permissions.ts"
@@ -59,7 +58,6 @@ export {
   resolvePermission,
   resumeLine,
   stagePrompt,
-  supportsPermission,
   type TurnRecordFormat,
   taskLaunchPrompt,
   withPermission,

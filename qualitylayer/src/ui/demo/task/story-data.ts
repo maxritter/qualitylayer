@@ -83,9 +83,6 @@ export const donePoints = (capped: boolean): StoryPoint[] => [
   ),
 ]
 
-/** The results as approved: with the cap. */
-export const DONE_MEANS: StoryPoint[] = donePoints(true)
-
 export type StoryStep = {
   n: number
   title: string

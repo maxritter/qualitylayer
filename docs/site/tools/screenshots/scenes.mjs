@@ -97,7 +97,7 @@ const READY_HANDLERS = {
   },
   implement: async (page, phone) => {
     // Every step stands open, so the one in work can be further down than the picture reaches.
-    if (!phone) await positionInScroller(stepInWork(page), 440);
+    if (!phone) await positionInScroller(stepInWork(page), 380);
   },
   "implement-code": openCode,
   "verify-review": async (page) => {

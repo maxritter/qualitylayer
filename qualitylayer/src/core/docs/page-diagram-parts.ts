@@ -25,10 +25,9 @@ export function partKinds(source: string): Map<string, string> {
   if (!/^\s*(?:flowchart|graph)\b/.test(first)) return new Map()
   const bare = source.replace(/"[^"\n]*"/g, "")
   return new Map(
-    [...bare.matchAll(/([\w-]+)(\[\(|\(\[|\(\(|\{)/g)].map(([, part = "", shape = ""]) => [
-      part,
-      KINDS[shape] ?? "",
-    ]),
+    [...bare.matchAll(/(?<![\w-])([\w-]+)(\[\(|\(\[|\(\(|\{)/g)].map(
+      ([, part = "", shape = ""]) => [part, KINDS[shape] ?? ""],
+    ),
   )
 }
 
@@ -107,7 +106,7 @@ export function markParts(svg: string, source: string): string {
         .filter(([tag]) => attr(tag, "data-et") === "participant")
         .map(([tag]) => [
           attr(tag, "data-id"),
-          toneOf(Number(/\d+$/.exec(attr(tag, "id"))?.[0] ?? 0)),
+          toneOf(Number(attr(tag, "id").split("-").at(-1)) || 0),
         ]),
     ),
     groups: 0,

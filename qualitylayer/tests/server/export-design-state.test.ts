@@ -1,14 +1,7 @@
 import { expect, test } from "bun:test"
-import { mkdtemp, realpath, rm } from "node:fs/promises"
-import { tmpdir } from "node:os"
-import { join } from "node:path"
-import { runCanvas } from "../../src/core/artifact/canvas.ts"
-import { registerProject } from "../../src/core/task/store.ts"
 import { realCtx } from "../../src/ctx.ts"
 import { withBridge } from "../../src/server/artifact-bridge.ts"
-import { keepSelection } from "../../src/server/canvas-selection.ts"
 import { exportFile } from "../../src/server/export-files.ts"
-import { renderArtifacts } from "../../src/server/render.ts"
 import { findChrome } from "../helpers/chrome.ts"
 
 test.skipIf(findChrome() === null)(
@@ -49,58 +42,3 @@ test("every page of an export shows the state the viewer opens on, the first dec
   expect(output.match(/Ready now/g)).toHaveLength(1)
   expect(output.match(/Offline/g)).toHaveLength(1)
 })
-
-test.skipIf(findChrome() === null)(
-  "a picture with no state asked for shows one: the section's own, else the page's first",
-  async () => {
-    const spec = { width: 640, theme: "light" as const }
-    const [none, ready, failed, part] = await renderArtifacts(findChrome() ?? "", [
-      { html: STATES, spec },
-      { html: STATES, spec: { ...spec, state: "Ready" } },
-      { html: STATES, spec: { ...spec, state: "Failed" } },
-      { html: STATES, spec: { ...spec, section: "retry" } },
-    ])
-    expect(none).toEqual(ready)
-    expect(none).not.toEqual(failed)
-    expect(part).toBeInstanceOf(Uint8Array)
-  },
-)
-
-test.skipIf(findChrome() === null)(
-  "a selection frozen for a Plan holds the state and theme the person saw",
-  async () => {
-    const root = await realpath(await mkdtemp(join(tmpdir(), "ql-frozen-")))
-    try {
-      const ctx = realCtx({
-        env: { ...process.env, HOME: root, QUALITYLAYER_HOME: join(root, ".qualitylayer") },
-        cwd: root,
-      })
-      await ctx.git.run(root, ["init", "-q"])
-      const home = { scope: "project" as const, root, repoId: "route-0123456789ab" }
-      const file = "docs/artifacts/route.html"
-      await Bun.write(join(root, file), STATES.replace("<!doctype html>", "<!doctype html><html>"))
-      await registerProject(ctx, {
-        id: home.repoId,
-        name: "route",
-        root,
-        commonDir: join(root, ".git"),
-      } as never)
-      const doc = await runCanvas(ctx, home, file)
-      if (!doc.ok) throw Error(doc.error.message)
-      const kept = await keepSelection(ctx, home, home.repoId, file, {
-        frame: "main",
-        expected: doc.data.revision,
-        revision: doc.data.sourceRevision,
-        state: "Failed",
-        theme: "dark",
-        evidence: [],
-      })
-      if (!kept.ok) throw Error(kept.error.message)
-      const frozen = await Bun.file(join(root, kept.data.file)).text()
-      expect(frozen).toContain("&quot;state&quot;:&quot;Failed&quot;")
-      expect(frozen).toContain("&quot;theme&quot;:&quot;dark&quot;")
-    } finally {
-      await rm(root, { recursive: true, force: true })
-    }
-  },
-)

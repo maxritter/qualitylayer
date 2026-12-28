@@ -1,7 +1,6 @@
 // The final review through the built binary and the App: the scripted agent does what each reply says,
 // the person reads and decides in the App. They are called when every step is proven on the code as it
-// stands, first and again after they sent the change back, whether the agent touched only the page or
-// the code too; and Verify's brief reaches the author before that.
+// stands, first and again after they sent the change back.
 
 import { expect, setDefaultTimeout, test } from "bun:test"
 import { appendFile, mkdir } from "node:fs/promises"

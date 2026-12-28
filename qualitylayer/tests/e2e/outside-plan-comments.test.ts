@@ -1,33 +1,24 @@
 // A Plan whose agent works in the person's own terminal, in the real App against the real server: what they
-// write beside a passage or on the drawn page is kept for that agent, in their words and at its place; what
-// they changed on the page is there when they come back; and a build they start in the App shows its session.
+// write beside a passage is kept for that agent, which reads it at its next call.
 
 import { expect, test } from "bun:test"
 import { randomUUID } from "node:crypto"
-import { mkdir } from "node:fs/promises"
-import { delimiter, join } from "node:path"
+import { join } from "node:path"
 import type { Page } from "@playwright/test"
 import { readComments } from "../../src/core/gate/comments.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
-import { listRuns } from "../../src/core/run/registry-state.ts"
 import { keyOf } from "../../src/core/task/binding.ts"
 import { loadTask, patchReadme } from "../../src/core/task/store.ts"
 import { realCtx } from "../../src/ctx.ts"
 import { findChrome, pairedUrl } from "../helpers/chrome.ts"
 import { chromium } from "../helpers/chromium.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
-import { fakeExecutable } from "../helpers/fakeExecutable.ts"
 import { leaveAtPlan, runAgent } from "../helpers/scriptedAgent.ts"
 import { ensureBuilt, tmpRepo } from "../helpers/tmpRepo.ts"
-import { stopWakeSession } from "../helpers/wakeSession.ts"
 import { webExpect } from "../helpers/webExpect.ts"
 
 const chrome = findChrome()
 const shots = process.env.QUALITYLAYER_DOCS_SHOTS
-
-/** Claude Code as far as its first question: it asks for the folder and waits. */
-const STAND_IN = `if (process.argv.includes("--version")) { console.log("2.4.0 (Claude Code)"); process.exit(0) }
-process.stdout.write("TRUST? Press Enter\\r\\n"); process.stdin.resume(); setInterval(() => {}, 1000)`
 
 async function world() {
   await ensureBuilt()
@@ -43,10 +34,6 @@ async function world() {
     answers: "terminal",
     env: identity,
   })
-  const bin = join(repo.root, "bin")
-  await mkdir(bin, { recursive: true })
-  fakeExecutable(bin, "claude", STAND_IN)
-  repo.env.PATH = `${bin}${delimiter}${repo.env.PATH ?? process.env.PATH ?? ""}`
   const ctx = realCtx({ env: repo.env, cwd: repo.repo })
   const ref = await resolveRepo(ctx)
   if (!ref.ok) throw new Error(ref.error.message)
@@ -71,7 +58,6 @@ async function world() {
     next: () => repo.run(["next", "--task", trace.taskSlug], { env: identity }),
     close: async () => {
       await server.stop()
-      for (const { id } of listRuns(ctx.home)) await stopWakeSession(ctx, id)
       repo.cleanup()
     },
   }

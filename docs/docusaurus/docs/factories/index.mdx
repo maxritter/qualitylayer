@@ -115,7 +115,7 @@ Add blocks to any stage without rewriting prompts.
 
 | Family | Built-in IDs | Where they run |
 | --- | --- | --- |
-| [Checks](https://github.com/maxritter/qualitylayer/tree/main/factory/checks) (0 tokens) | `ql/check/compare-with-base`, `openapi-breaking-diff`, `license-compliance`, `i18n-key-parity`, `dead-code-check`, `qlty`, `betterleaks`, `osv-scanner`, `zizmor`, `opengrep`, `sonar`, `tla-ts`, `regression-test`, `project-checks` … | In a checks stage and at Verify |
+| [Checks](https://github.com/maxritter/qualitylayer/tree/main/factory/checks) (0 tokens) | `ql/check/compare-with-base`, `openapi-breaking-diff`, `license-compliance`, `i18n-key-parity`, `dead-code-check`, [`qlty`](https://github.com/qltysh/qlty), [`betterleaks`](https://github.com/betterleaks/betterleaks), [`osv-scanner`](https://github.com/google/osv-scanner), [`zizmor`](https://github.com/zizmorcore/zizmor), [`opengrep`](https://github.com/opengrep/opengrep), `sonar`, `tla-ts`, `regression-test`, `project-checks` … | In a checks stage and at Verify |
 | [Reviews](https://github.com/maxritter/qualitylayer/tree/main/factory/reviews) | `ql/review/concurrency-and-races`, `sql-query-plan`, `prompt-injection-audit`, `accessibility-audit`, `security`, `independent`, `api-breaking`, `second-opinion` … | Parallel read-only review lanes |
 | [Plan blocks](https://github.com/maxritter/qualitylayer/tree/main/factory/blocks/plan) | `ql/plan/blast-radius-map`, `backward-compat-matrix`, `observability-plan`, `threat-matrix`, `migration-rollback`, `performance-budget`, `release-notes-preview` | On the Plan page |
 

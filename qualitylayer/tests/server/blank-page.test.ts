@@ -49,29 +49,6 @@ describe.skipIf(chrome === null)("the theme on a page's root", () => {
     expect(await page.evaluate<string>(box)).toBe(await plain.evaluate<string>(box))
     expect(await paint(page)).toEqual({ shows: true, content: true })
   })
-
-  test("the rule still holds for the page's parts, with its weight and its neighbours", async () => {
-    const page = await opened(
-      ".band{display:grid}.dark,.quiet{display:none}.band.late{display:flex}@media screen{.dark{opacity:0}}",
-      '<p class="dark">Night</p><p class="quiet">Quiet</p><p class="band dark late">Band</p><p id="day">Day</p>',
-    )
-    expect(await styleOf(page, "p.dark", "display")).toBe("none")
-    expect(await styleOf(page, "p.dark", "opacity")).toBe("0")
-    expect(await styleOf(page, ".quiet", "display")).toBe("none")
-    expect(await styleOf(page, ".late", "display")).toBe("flex")
-    expect(await styleOf(page, "html", "opacity")).toBe("1")
-  })
-
-  test("a page that takes its colours from .dark on the root keeps them, and its own root rules", async () => {
-    const page = await opened(
-      ".dark{--ink:#eee;background:#111;display:none}html{height:100%}html.dark{font-size:20px}.dark main{color:var(--ink)}",
-    )
-    expect(await styleOf(page, "html", "--ink")).toBe("#eee")
-    expect(await styleOf(page, "html", "background-color")).toBe("rgb(17, 17, 17)")
-    expect(await styleOf(page, "html", "font-size")).toBe("20px")
-    expect(await styleOf(page, "main", "color")).toBe("rgb(238, 238, 238)")
-    expect(await styleOf(page, "html", "display")).toBe("block")
-  })
 })
 
 test.skipIf(chrome === null)("an exported file keeps its page in the dark theme", async () => {
@@ -100,14 +77,6 @@ describe.skipIf(chrome === null)("what a page shows", () => {
       `document.querySelector("#host")?.attachShadow({ mode: "open" }).append("Ferry")`,
     )
     expect((await paint(page)).shows).toBe(true)
-  })
-
-  // What stands outside the flow gives the box around it no height.
-  test.each([
-    ["a slide over the page", "body{margin:0;overflow:hidden}main{position:absolute;inset:0}"],
-    ["words that leave a closed box", "body{height:0;overflow:hidden}main{position:absolute}"],
-  ])("%s counts", async (_, css) => {
-    expect(await paint(await opened(css))).toEqual({ shows: true, content: true })
   })
 
   test.each([

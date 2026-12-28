@@ -23,7 +23,7 @@ export const SLOW: Record<string, string> = {
   "tests/private/e2e/paid-journey.test.ts":
     "browser: one buyer from the trial to the refund through the compiled App, the website's pages and the prepared backend package, with install.sh run again at each change of the licence",
   "tests/e2e/outside-plan-comments.test.ts":
-    "browser: the compiled App and the outside agent's own CLI calls around one open Plan: remarks on the text and on the drawn page, words typed and left at once, and a build started in the App whose session waits at its first question",
+    "browser: the compiled App and the outside agent's own CLI calls around one open Plan: two remarks on the text that the agent reads at its next call",
   "tests/e2e/pilot-memory-import-ui.test.ts":
     "browser: real compiled App imports private fixture knowledge, validates source-change recovery and readonly bytes, then stops and retries actual indexed writes and closes an active batch; small96+32-record fixtures retain the interruption boundaries",
   "tests/core/publish-commit.test.ts":
@@ -32,10 +32,6 @@ export const SLOW: Record<string, string> = {
     "flow: real Git merge, squash, rebase and reset of a change approved before it was committed; each case needs a repository of its own",
   "tests/core/closing-record-git.test.ts":
     "flow: real Git tracked/untracked closing records, private-index hooks and parent retries, plus full approved Gate formatter-basis/risk checks and fresh-clone reads; each full-Gate case is bounded to 20 seconds",
-  "tests/e2e/task-delete-runs.test.ts":
-    "flow: real owned PTY and child cleanup through archived-task HTTP deletion across task, allocated-planner and plain-terminal associations; unrelated/outside process preservation and an actual subsequent new-branch start",
-  "tests/e2e/chat-workflow-regression.test.ts":
-    "flow: two real CLI journeys retain Feature and Bugfix Plan/Review gates, with independent command witnesses that Chat documents cannot grant approval-baseline authority",
   "tests/e2e/terminal-journey.test.ts":
     "flow: two isolated native session formats traverse the three steps and shipping through the compiled CLI, with real Git, an App answer race and desktop attempt witnesses",
   "tests/e2e/artifact-launch-cwd.test.ts":
@@ -69,38 +65,24 @@ export const SLOW: Record<string, string> = {
   "tests/core/checks.test.ts": "flow: qualitylayer check",
   "tests/core/lasting-artifacts.test.ts":
     "flow: Drafting on a lasting artifact, keeping an artifact, folding a draft in at Review, and the artifact's",
-  "tests/e2e/agent-attach.test.ts": "flow: agent attach",
   "tests/e2e/agent-host.test.ts":
-    "measures: idle agent host, bounded PTY replay and process-tree cleanup; runs alone",
+    "flow: precise process ownership, bounded PTY replay and process-tree cleanup; runs alone",
   "tests/e2e/agent-runs-api.test.ts": "flow: agent runs api",
   "tests/e2e/agent-runs-binding.test.ts": "flow: agent runs binding",
-  "tests/e2e/build-checks-a.test.ts": "flow: The second session",
-  "tests/e2e/build-checks-d.test.ts": "flow: The second session",
   "tests/e2e/build-security-recheck.test.ts":
     "flow: Verify's quality pass on a change that crosses a trust boundary",
   "tests/e2e/build.test.ts": "flow: The second session",
-  "tests/e2e/cockpit-gate.test.ts": "flow: The App round trip through the real binary",
   "tests/e2e/cross-review.test.ts": "flow: The other agent's independent review, end to end",
-  "tests/e2e/artifact-page.test.ts":
-    "browser: A page-layout Plan opens its artifact in the full viewer, through the built binary's App",
   "tests/e2e/artifact-product-roundtrip.test.ts":
     "flow: Chrome follows a MakeKit claim through Board and approval, then checks the exact Plan image and Verify correction with the source offline",
-  "tests/e2e/artifact-workspace-ui.test.ts": "browser: artifact workspace ui",
-  "tests/e2e/holds.test.ts":
-    "flow: The App round trip for the two moments a build stops and asks, through the real binary",
-  "tests/e2e/implement-by-words.test.ts": 'flow: "Implement this using QualityLayer" names no task',
   "tests/e2e/interaction-docs-browser.test.ts": "browser: interaction docs browser",
   "tests/e2e/interaction-shell-death.test.ts": "browser: interaction shell death",
   "tests/e2e/interaction-shell-flow.test.ts": "browser: interaction shell flow",
-  "tests/e2e/interaction-turn-flow.test.ts": "browser: interaction turn flow",
-  "tests/e2e/launchd-path.test.ts": "install/release: Bug 2 of beta.13",
   "tests/e2e/library-connected-browser.test.ts": "browser: library connected browser",
   "tests/e2e/share-account-browser.test.ts":
     "browser: a ShipStatic key, a link with an end of its own, and its deletion that takes a while",
   "tests/e2e/share-open-browser.test.ts":
     "browser: a page shared, read by a stranger, opened in another project and sent back",
-  "tests/e2e/stop-decision-browser.test.ts": "browser: a page redrawn while the person reads it",
-  "tests/e2e/task-build-session.test.ts": "flow: The build session cuts the cards and builds",
   "tests/e2e/plan-draft.test.ts":
     "flow: The Plan's review starts with the first full draft and the person is told once its findings are",
   "tests/e2e/planning.test.ts":
@@ -111,16 +93,12 @@ export const SLOW: Record<string, string> = {
     "flow: A held review thread from someone without write access, through the built binary and the App's server, to its hand-over",
   "tests/e2e/resource-budget.test.ts":
     "measures: measures a minute of the idle App server: CPU, memory, git spawns, home growth",
-  "tests/e2e/responsiveness-matrix.test.ts":
-    "measures: measures how fast what a person does in the App reaches a busy agent",
   "tests/e2e/serve-stream-close.test.ts":
     "measures: closed event streams, idle socket timeout and SIGTERM process exit against unchanged wall-clock limits, alone after other suite files",
   "tests/e2e/review-sent-back.test.ts":
     "flow: the final review sent back and rechecked through the built binary and the App",
   "tests/e2e/three-to-shipped.test.ts":
     "flow: full feature and bugfix walks through the built binary from task start to shipped",
-  "tests/e2e/stale-server.test.ts":
-    "install/release: A new App must never attach to a server of another build, and an install or an update must leave non",
   "tests/e2e/verify-live.test.ts": "flow: Verify's list through the real binary",
   "tests/memory-e2e/git-installer.test.ts": "install/release: git installer",
   "tests/helpers/processTree.test.ts":

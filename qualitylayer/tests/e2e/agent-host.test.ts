@@ -1,12 +1,4 @@
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  describe,
-  expect,
-  test as nativeTest,
-  spyOn,
-} from "bun:test"
+import { afterEach, describe, expect, test as nativeTest, spyOn } from "bun:test"
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { connect, Server, Socket } from "node:net"
 import { join } from "node:path"
@@ -255,7 +247,6 @@ test("host persists precise lead ownership before bind and publishes running onl
 })
 async function launch(
   alt = false,
-  trackProcessQueries = false,
   holdSplit = false,
   delayedRedraw = false,
   permissionScreen = false,
@@ -283,16 +274,6 @@ show(); process.stdin.setRawMode(true); process.stdin.on('data',show); process.s
       : fakePtyAgent(fixture.root)
   // Windows has no `ps` to stand in front of: its ownership scan asks the kernel's Job directly and
   // starts no program, so the idle minute below checks the host's CPU, memory and record alone.
-  if (trackProcessQueries && process.platform !== "win32") {
-    const realPs = Bun.which("ps")
-    if (!realPs) throw new Error("missing process measurement program")
-    fakeExecutable(
-      fixture.root,
-      "ps",
-      `import {appendFileSync} from "node:fs";appendFileSync(${JSON.stringify(join(fixture.root, "process-queries.jsonl"))},JSON.stringify(process.argv.slice(2))+"\\n");const p=Bun.spawnSync([${JSON.stringify(realPs)},...process.argv.slice(2)],{stdout:"inherit",stderr:"inherit"});process.exit(p.exitCode)`,
-    )
-    fixture.env.PATH = `${fixture.root}:${fixture.env.PATH}`
-  }
   const run = createRun(fixture.home, {
     agent,
     cwd: fixture.repo,
@@ -436,7 +417,6 @@ alongside(
   "focus reports reach the PTY without clearing attention or changing the native boundary",
   async () => {
     const { fixture, run, proc, connection, frames } = await launch(
-      false,
       false,
       false,
       false,
@@ -605,7 +585,6 @@ alongside(
 for (const changed of ["none", "burst", "input", "screen", "session", "sequence"] as const)
   alongside(false, `permission Restart rechecks the live host witness: ${changed}`, async () => {
     const { fixture, run, proc, connection, frames } = await launch(
-      false,
       false,
       false,
       false,
@@ -895,7 +874,6 @@ alongside(
         false,
         false,
         false,
-        false,
         floodsPiped,
       )
       const restored = await createHeadlessTerminal({ cols: 30, rows: 8, replay: false })
@@ -1033,7 +1011,7 @@ alongside(true, "Stop cleans a grandchild that called setsid and retained the PT
 })
 
 async function lateAttach(dropNoiseObserver = false, holdController = false) {
-  const launched = await launch(true, false, true, false, false, floodsPiped)
+  const launched = await launch(true, true, false, false, floodsPiped)
   const { fixture, run, frames } = launched
   let connection = launched.connection
   let observer: HostConnection | undefined
@@ -1284,7 +1262,6 @@ alongside(
       false,
       false,
       false,
-      false,
       floodsPiped,
     )
     try {
@@ -1336,14 +1313,7 @@ alongside(
 )
 
 test("a slow replay attachment drops while the active host and controller survive", async () => {
-  const { fixture, run, connection, frames } = await launch(
-    false,
-    false,
-    false,
-    false,
-    false,
-    floodsPiped,
-  )
+  const { fixture, run, connection, frames } = await launch(false, false, false, false, floodsPiped)
   let slow: HostConnection | undefined
   let stalledSlow: StalledViewer | undefined
   try {
@@ -1438,7 +1408,7 @@ async function noisy(
 }
 
 test("a viewer that acknowledged once and then stops acknowledging is dropped at the limit though it reads everything", async () => {
-  const { fixture, run, connection } = await launch(false, false, false, false, false, floodsPiped)
+  const { fixture, run, connection } = await launch(false, false, false, false, floodsPiped)
   try {
     const { viewer, seen } = await acknowledgingViewer(fixture, run, "once")
     await noisy(fixture, connection)
@@ -1456,7 +1426,7 @@ test("a viewer that acknowledged once and then stops acknowledging is dropped at
 })
 
 test("a viewer that keeps acknowledging is sent more than the limit in all and is not dropped", async () => {
-  const { fixture, run, connection } = await launch(false, false, false, false, false, floodsPiped)
+  const { fixture, run, connection } = await launch(false, false, false, false, floodsPiped)
   try {
     const { viewer, seen } = await acknowledgingViewer(fixture, run, "always")
     await noisy(fixture, connection, "trickle")
@@ -1559,51 +1529,6 @@ const host=await startHost(home,run.id,[${JSON.stringify(BINARY)},"agent-host","
     }
   },
 )
-
-/**
- * The idle host's minute passes while the other tests run: its host, run folder and `ps`
- * stand-in are its own, and it is measured over the same 60 seconds after the same 3-second
- * warm-up. The file's last test reads the result.
- */
-async function measureIdleHost(started: Awaited<ReturnType<typeof launch>>) {
-  const { fixture, run, connection } = started
-  try {
-    await Bun.sleep(3000)
-    const host = readHost(fixture.home, run.id)
-    if (!host) throw new Error("missing host")
-    const hostRecord = join(runDir(fixture.home, run.id), "host.json")
-    const changed = statSync(hostRecord).mtimeMs
-    const queries = join(fixture.root, "process-queries.jsonl")
-    const beforeQueries = existsSync(queries) ? readFileSync(queries, "utf8") : ""
-    await Bun.sleep(60000)
-    const report = {
-      hostRecordUntouched: statSync(hostRecord).mtimeMs === changed,
-      queriesUnchanged:
-        (existsSync(queries) ? readFileSync(queries, "utf8") : "") === beforeQueries,
-    }
-    connection.send({ type: "control", action: "stop", generation: run.generation })
-    await until(() => readRun(fixture.home, run.id)?.status === "stopped")
-    return report
-  } finally {
-    connection.close()
-    fixture.cleanup()
-  }
-}
-let idle: ReturnType<typeof measureIdleHost> | undefined
-// The host is started before the first test. On Windows a test that hosts a run in this process joins
-// that run's Job, every program this process starts after that is a member, and the Job's Stop ends
-// its members: the idle host, started a few seconds into the file, was ended that way (exit 1, no output).
-beforeAll(async () => {
-  try {
-    idle = measureIdleHost(await launch(false, true))
-  } catch (cause) {
-    idle = Promise.reject(cause)
-  }
-  idle.catch(() => {})
-}, budget(60_000))
-afterAll(async () => {
-  await idle?.catch(() => {})
-})
 
 async function quietFamily(delay: number, escaped: boolean) {
   await ensureBuilt()

@@ -44,6 +44,7 @@ html{scroll-padding-top:76px}
 .w7-lead{color:var(--mx-ink2)}
 .w7-faql{border-top-color:var(--mx-line)}
 .w7-faql p{color:var(--mx-ink2)}
+.w7-faql p a{color:var(--mx-ink);text-decoration:underline;text-underline-offset:3px}
 .w7-cmd{border-color:var(--mx-line2);border-radius:4px;background:var(--mx-panel)}
 .w7-cmd button{height:auto;border-radius:0;border-left-color:var(--mx-line2);background:var(--mx-btn);color:var(--mx-btn-ink)}
 .w7-cmd button:hover{background:var(--mx-btn-hover)}

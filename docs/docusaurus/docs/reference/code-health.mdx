@@ -20,7 +20,7 @@ When your agent ends a turn, the files it edited are compared with the code befo
 
 ## Security scans {#security-scans}
 
-In [Verify](../steps/verify.mdx#lanes), `qualitylayer verify` runs your project checks, Qlty code health and the scans below. They cost no model tokens.
+In [Verify](../steps/verify.mdx#lanes), `qualitylayer verify` runs your project checks, [Qlty](https://github.com/qltysh/qlty) code health and the scans below. They cost no model tokens.
 
 - **What they read:** the task's change, which is `git diff <base>...HEAD` and its uncommitted and untracked files. Other work in the same folder is left out.
 - **When they run:** on **Auto** (default) or **Always** in [Settings](settings.mdx#security-scans), or when you pass `--security`.
@@ -28,15 +28,15 @@ In [Verify](../steps/verify.mdx#lanes), `qualitylayer verify` runs your project 
 
 | Scan | Reads | Tool |
 | --- | --- | --- |
-| Secrets | Every changed and untracked file | Betterleaks |
-| Dependencies | Changed lockfiles | OSV-Scanner |
-| GitHub workflows | Changed workflows or actions | zizmor |
+| Secrets | Every changed and untracked file | [Betterleaks](https://github.com/betterleaks/betterleaks) |
+| Dependencies | Changed lockfiles | [OSV-Scanner](https://github.com/google/osv-scanner) |
+| GitHub workflows | Changed workflows or actions | [zizmor](https://github.com/zizmorcore/zizmor) |
 | Code | Changed JavaScript, TypeScript and Python | OpenGrep, with QualityLayer's rules |
-| Maintainability | Changed source files | Qlty, plus Sonar or `tla-ts` if you use them |
+| Maintainability | Changed source files | Qlty, plus [Sonar](https://www.sonarsource.com/products/sonarqube/) or `tla-ts` if you use them |
 
 The Security review starts from these findings, and the Independent review rules on them. A scan with nothing to read says **not needed**; a scan that could not read a file says **not checked**, never clean. Secrets found in task records are removed before you commit.
 
-<Note>Only dependency advisories leave your computer: when a lockfile changes, its package names and versions are checked against osv.dev. Choose **Local copy** in [Settings](settings.mdx#security-scans) to keep them here; the database is about 250 MB.</Note>
+<Note>Only dependency advisories leave your computer: when a lockfile changes, its package names and versions are checked against [osv.dev](https://osv.dev). Choose **Local copy** in [Settings](settings.mdx#security-scans) to keep them here; the database is about 250 MB.</Note>
 
 ## What a finding means {#what-a-finding-means}
 

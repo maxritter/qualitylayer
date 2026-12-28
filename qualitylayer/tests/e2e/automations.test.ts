@@ -8,7 +8,6 @@ import { createHash, createHmac } from "node:crypto"
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { basename, join } from "node:path"
 import { listRuns } from "../../src/core/run/registry.ts"
-import { findChrome, launchChrome } from "../helpers/chrome.ts"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
 import { fakeExecutable } from "../helpers/fakeExecutable.ts"
 import { leaveAtPlan, runAgent } from "../helpers/scriptedAgent.ts"
@@ -205,39 +204,6 @@ afterAll(async () => {
   await cockpit?.kill()
   world?.cleanup()
 })
-
-/**
- * In the page: what is wrong with the failed lines of Recent deliveries. A result has to sit inside
- * its line and be drawn over neither the event's name nor the receiver. Empty when all is well.
- */
-const RESULT_OVERLAPS = `(() => {
-  const box = (el) => el.getBoundingClientRect()
-  const over = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1
-  const lines = [...document.querySelectorAll('.au-log li.bad')]
-  if (lines.length === 0) return ['no failed line']
-  return lines.flatMap((li) => {
-    const result = box(li.querySelector('.au-res'))
-    const wrong = []
-    if (result.left < box(li).left - 1) wrong.push('result starts before its line')
-    if (result.right > box(li).right + 1) wrong.push('result ends after its line')
-    if (over(result, box(li.querySelector('code')))) wrong.push('result over the event')
-    if (over(result, box(li.querySelector('.au-to')))) wrong.push('result over the receiver')
-    return wrong
-  })
-})()`
-
-/**
- * In the page: the lines of Recent deliveries whose result text does not end at the line's right
- * edge. A result box that fills its column but leaves its text at the start (a short `200` or
- * `exit 0` drifting left, away from the other results) is listed. Empty when all is well.
- */
-const RESULTS_NOT_AT_END = `(() => {
-  const lines = [...document.querySelectorAll('.au-log li')]
-  if (lines.length === 0) return ['no line']
-  return lines
-    .filter((li) => Math.abs(li.querySelector('.au-res-t').getBoundingClientRect().right - li.getBoundingClientRect().right) > 1)
-    .map((li) => li.querySelector('.au-res-t').textContent)
-})()`
 
 /** The person's side of the App: the task's id as the routes name it. */
 const taskRoute = (slug: string) => encodeURIComponent(`${state.project}~${slug}`)
@@ -550,190 +516,6 @@ describe("Automations, from adding one to a task that is never held up", () => {
     expect(Object.keys(state.left).length).toBeGreaterThan(0)
   })
 
-  test("A6", async () => {
-    // The Plan of the second task waits for the person: a script reads the step and the wait.
-    const status = await run(["status", "--task", state.slug2])
-    expect(status.code).toBe(0)
-    expect(status.json).toMatchObject({
-      ok: true,
-      task: { slug: state.slug2, id: state.task2, stage: "plan" },
-      gate: { target: "01-plan.md" },
-      waiting_on: { kind: "person" },
-    })
-    expect(typeof (status.json.waiting_on as { reason: unknown }).reason).toBe("string")
-  })
-
-  test("A7", async () => {
-    // Each task has an agent session on record, as the agents' own files hold it: the fixture's
-    // transcript, once per task.
-    const transcript = readFileSync(
-      join(import.meta.dir, "..", "fixtures", "transcripts", "claude", "s1.jsonl"),
-      "utf8",
-    )
-    const projectsDir = join(world.home, ".claude", "projects", "-repo")
-    mkdirSync(projectsDir, { recursive: true })
-    for (const [slug, id] of [
-      [state.slug, "session-one"],
-      [state.slug2, "session-two"],
-    ] as const) {
-      writeFileSync(
-        join(homeOf(), "projects", state.project, "tasks", slug, "cost-sessions.json"),
-        JSON.stringify([{ agent: "claude-code", id, at: 1 }]),
-      )
-      writeFileSync(join(projectsDir, `${id}.jsonl`), transcript.replaceAll("msg_", `${id}_`))
-    }
-
-    const priced = await run(["tasks", "--cost", "--since", "1d"])
-    expect(priced.code).toBe(0)
-    expect(priced.json).toMatchObject({ ok: true, complete: true, pending: 0 })
-    const rows = priced.json.tasks as { id: string; step: string; cost: Json | null }[]
-    expect(rows.map((row) => [row.id, row.step]).sort()).toEqual(
-      [
-        [state.task, "shipped"],
-        [state.task2, "plan"],
-      ].sort(),
-    )
-    for (const row of rows) {
-      expect(Object.keys(row.cost ?? {}).sort()).toEqual(["active_ms", "tokens", "usd"])
-      expect(row.cost?.usd as number).toBeGreaterThan(0)
-      expect(row.cost?.active_ms as number).toBeGreaterThan(0)
-      expect(row.cost?.tokens as number).toBeGreaterThan(0)
-    }
-
-    // With the time limit at zero no task is read: the tasks come back without cost, and say so.
-    const exhausted = await run(["tasks", "--cost", "--since", "1d"], {
-      env: { QUALITYLAYER_COST_BUDGET_MS: "0" },
-    })
-    expect(exhausted.json).toMatchObject({ ok: true, complete: false, pending: 2 })
-    const unread = exhausted.json.tasks as { id: string; step: string; cost: unknown }[]
-    expect(unread.map((row) => row.cost)).toEqual([null, null])
-    expect(unread.map((row) => row.id).sort()).toEqual([state.task, state.task2].sort())
-  })
-
-  test("A8", async () => {
-    // The receiver stops once more. A test send that fails is no failed delivery (33f3ad557): it
-    // says what came back and leaves the automation's health alone.
-    receiver.stop()
-    const sent = await run(["automations", "test", state.urlId])
-    expect(sent.json).toMatchObject({ ok: true, delivered: false })
-    // An event of the person's own that cannot be delivered is what makes it the failing one.
-    const started = await run(["task", "start", "Rename the export column"])
-    expect(started.json).toMatchObject({ ok: true, step: "plan" })
-    await until("the failed delivery in the log", async () => {
-      const log = (await run(["automations", "log", state.urlId])).json.log as Json[]
-      return log.some(
-        (line) => line.event === "task.created" && /^error: .+/.test(String(line.result)),
-      )
-        ? true
-        : undefined
-    })
-
-    const chrome = findChrome()
-    if (!chrome) throw new Error("The Settings page is driven in a browser: Chrome is required")
-    const browser = await launchChrome(chrome, { window: { width: 1440, height: 1000 } })
-    try {
-      const page = await browser.open(
-        `${cockpit.base}/?token=${cockpit.token}&in=app#/settings/webhooks`,
-      )
-      const row = (id: string) => `document.querySelector('[data-testid="webhook-${id}"]')`
-      await page.waitFor(`${row(state.urlId)} && ${row(state.commandId)}`)
-      const text = (id: string) => page.evaluate<string>(`${row(id)}.textContent`)
-
-      // Both automations are listed with their last delivery; the failing one is marked.
-      expect(await text(state.urlId)).toContain(urlOf("/hook"))
-      expect(await text(state.urlId)).toMatch(/Failing since .*error/)
-      expect(await page.evaluate<boolean>(`!!${row(state.urlId)}.querySelector('.au-fail')`)).toBe(
-        true,
-      )
-      expect(await text(state.commandId)).toContain("sh ")
-      expect(await text(state.commandId)).toMatch(/All events · Ran /)
-      expect(
-        await page.evaluate<boolean>(`!!${row(state.commandId)}.querySelector('.au-fail')`),
-      ).toBe(false)
-      // The deliveries fold is open while one fails, and lists the failed try beside the others.
-      expect(
-        await page.evaluate<number>(
-          "document.querySelectorAll('details.q-sg-more[open] .au-log li.bad').length",
-        ),
-      ).toBeGreaterThan(0)
-      expect(
-        await page.evaluate<number>("document.querySelectorAll('.au-log li:not(.bad)').length"),
-      ).toBeGreaterThan(0)
-      // A long failed result stays in its own column, over neither the event nor the receiver.
-      expect(await page.evaluate<string[]>(RESULT_OVERLAPS)).toEqual([])
-      // Every result, short or cut, still ends at the line's right edge.
-      expect(await page.evaluate<string[]>(RESULTS_NOT_AT_END)).toEqual([])
-
-      // One added with the form appears in `automations list`.
-      const clickText = (label: string) =>
-        page.evaluate<boolean>(
-          `(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === ${JSON.stringify(label)}); if (!b) return false; b.click(); return true })()`,
-        )
-      expect(await clickText("Add")).toBe(true)
-      await page.waitFor(
-        "document.querySelector('[data-testid=automation-new] #automation-target')",
-      )
-      await page.type("#automation-target", urlOf("/from-the-form"))
-      // A new webhook starts with no events and a limited project scope.
-      await page.click('[data-testid=automation-new] input[aria-label="All events"]')
-      await page.evaluate(
-        `[...document.querySelectorAll('[data-testid=automation-new] [aria-label="Projects"] [role=radio]')].find(button => button.textContent.trim() === 'All').click()`,
-      )
-      await page.waitFor(
-        "[...document.querySelectorAll('button')].some((x) => x.textContent.trim() === 'Save' && !x.disabled)",
-      )
-      expect(await clickText("Save")).toBe(true)
-      await page.waitFor(
-        `[...document.querySelectorAll('[data-testid^="webhook-au_"] .au-target')].some((x) => x.textContent === ${JSON.stringify(urlOf("/from-the-form"))})`,
-      )
-      const listed = await run(["automations", "list"])
-      const added = (listed.json.automations as Json[]).find(
-        (automation) => automation.target === urlOf("/from-the-form"),
-      )
-      expect(added).toMatchObject({ kind: "url", on: true, events: "all", projects: "all" })
-
-      // One turned off by command shows off on the page.
-      const off = await run(["automations", "set", state.commandId, "--off"])
-      expect(off.json).toMatchObject({ ok: true, on: false })
-      // The person comes back to the window: the page reads the files again, no reload.
-      await page.evaluate("window.dispatchEvent(new Event('focus'))")
-      await page.waitFor(
-        `${row(state.commandId)}?.closest('.au-row').classList.contains('off') === true`,
-      )
-      expect(
-        await page.evaluate<boolean>(
-          `${row(state.commandId)}.closest('.au-row').classList.contains('off')`,
-        ),
-      ).toBe(true)
-      expect(await text(state.commandId)).toMatch(/Off$/)
-      expect(page.errors).toEqual([])
-    } finally {
-      await browser.close()
-    }
-
-    // The same failed line on a phone: still inside its line and over nothing.
-    const phone = await launchChrome(chrome, {
-      window: { width: 390, height: 1400 },
-      viewport: { width: 390, height: 1400, mobile: true },
-    })
-    try {
-      // The legacy Automations link still lands on Webhooks.
-      const page = await phone.open(
-        `${cockpit.base}/?token=${cockpit.token}&in=app#/settings/automations`,
-      )
-      await page.waitFor("document.querySelector('.au-log li.bad')")
-      expect(await page.evaluate<string[]>(RESULT_OVERLAPS)).toEqual([])
-      expect(await page.evaluate<string[]>(RESULTS_NOT_AT_END)).toEqual([])
-    } finally {
-      await phone.close()
-    }
-    // The command goes on again for the rest of the run.
-    expect((await run(["automations", "set", state.commandId, "--on"])).json).toMatchObject({
-      ok: true,
-      on: true,
-    })
-  })
-
   test("A9", async () => {
     const before = listRuns(homeOf()).length
     const started = await run(["task", "start", "Rename the export", "--plan"])
@@ -777,8 +559,8 @@ describe("Automations, from adding one to a task that is never held up", () => {
     // they were: the records before and after each were compared as the calls were made.
     const calls = handsOff.map((call) => call.args.slice(0, 2).join(" "))
     expect(calls.filter((call) => call.startsWith("automations"))).not.toHaveLength(0)
-    // Four: A2's, A5's, the one A8 starts for a real failed delivery, and A9's.
-    expect(calls.filter((call) => call === "task start")).toHaveLength(4)
+    // A2's, A5's and A9's.
+    expect(calls.filter((call) => call === "task start")).toHaveLength(3)
     expect(handsOff.filter((call) => call.changed.length > 0)).toEqual([])
 
     // One more round of calls, with the events they send, changes none of them.

@@ -9,14 +9,15 @@ import { readFile } from "node:fs/promises"
 import { join } from "node:path"
 
 const LIMITS = {
-  /** Every test that drives a real browser: the Playwright checks as they run, and the suite's browser files. */
+  /** Tests that use the App or a page in a real browser: the Playwright checks as they run, and the suite's files with a browser driver. */
   browser: 300,
   all: 18_000,
 }
 
 const root = join(import.meta.dir, "..")
-const CASE = /^\s*(?:test|it)(?:\.(?:each|skipIf|if|only|failing)\([^\n]*\))?\(/gm
-const DRIVES_BROWSER = /helpers\/chrome\.ts"|\bchromium\b/
+const CASE =
+  /^\s*(?:test|it|inApp)(?:\.(?:concurrent|(?:each|skipIf|if|only|failing)\([^\n]*\)))?\(/gm
+const DRIVES_BROWSER = /(?:helpers\/chrom(?:e|ium)|scripts\/chrome)\.ts"/
 
 /** `browser`: a file of the suite that starts a browser; Playwright counts its own. */
 type TestFile = { file: string; tests: number; browser: boolean; seconds: number }

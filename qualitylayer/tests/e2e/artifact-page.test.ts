@@ -93,7 +93,7 @@ beforeAll(async () => {
 })
 
 afterAll(async () => {
-  await cockpit?.kill()
+  await cockpit?.stop()
   repo?.cleanup()
 })
 

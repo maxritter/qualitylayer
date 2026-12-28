@@ -27,9 +27,9 @@ You read pages. Agents do the work between.</p>
   </picture>
 </p><p><a href="https://qualitylayer-media.max-ritter.workers.dev/overview-v2026122701.mp4"><img src="documentation/assets/watch-the-film.svg" alt="Watch the film, 5:29" width="208" height="44"></a>&nbsp;<a href="https://qualitylayer.dev/inside"><img src="documentation/assets/inside-qualitylayer-deep-dive.svg" alt="Inside QualityLayer, a 28-minute deep dive" width="258" height="44"></a></p>
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://qualitylayer-media.max-ritter.workers.dev/readme-walkthrough-dark-v2026122701.webp">
-  <img src="https://qualitylayer-media.max-ritter.workers.dev/readme-walkthrough-light-v2026122701.webp" alt="A billing idea moves from Board to an agent, through Plan, Implement and Verify, and into a pull request." width="804">
-</picture><p><sub>Watch the <a href="https://qualitylayer-media.max-ritter.workers.dev/hero-walkthrough-v2026122701.mp4">full-resolution video</a> or <a href="https://qualitylayer.dev/app-demo/?story&amp;guide">try the demo</a> in your browser. Fictional project.</sub></p>
+  <source media="(prefers-color-scheme: dark)" srcset="https://qualitylayer-media.max-ritter.workers.dev/readme-walkthrough-dark-v2026122801.webp">
+  <img src="https://qualitylayer-media.max-ritter.workers.dev/readme-walkthrough-light-v2026122801.webp" alt="A billing idea moves from Board to an agent, through Plan, Implement and Verify, and into a pull request." width="804">
+</picture><p><sub>Watch the <a href="https://qualitylayer-media.max-ritter.workers.dev/hero-walkthrough-v2026122801.mp4">full-resolution video</a> or <a href="https://qualitylayer.dev/app-demo/?story&amp;guide">try the demo</a> in your browser. Fictional project.</sub></p>
 </div><hr>
 <blockquote>
 <p>“With QualityLayer, developing software with agents finally feels like doing real engineering again.”</p>
@@ -48,7 +48,7 @@ You read pages. Agents do the work between.</p>
 </tr>
 <tr>
 <td><strong>Your agents</strong></td>
-<td>Claude Code, Antigravity, Codex, Cursor, Grok, Pi, Oh My Pi, OpenCode or Copilot, with your own login. They can do almost everything the App does.</td>
+<td>Claude Code, Antigravity, Codex, Cursor, Grok, Pi, Oh My Pi, OpenCode or Copilot, with your own login. They can do almost everything the App does. <a href="https://qualitylayer.dev/docs/agents/native">Set up an agent</a></td>
 </tr>
 <tr>
 <td><strong>Your computer</strong></td>
@@ -78,7 +78,7 @@ You read pages. Agents do the work between.</p>
 </tr>
 <tr>
 <td><a href="https://github.com/maxritter/qualitylayer/tree/main/factory/checks/"><strong>Checks</strong></a></td>
-<td>Commands that cost no model tokens: <code>qlty</code>, <code>betterleaks</code>, <code>osv-scanner</code>, <code>zizmor</code>, <code>opengrep</code> and more</td>
+<td>Commands that cost no model tokens: <a href="https://github.com/qltysh/qlty"><code>qlty</code></a>, <a href="https://github.com/betterleaks/betterleaks"><code>betterleaks</code></a>, <a href="https://github.com/google/osv-scanner"><code>osv-scanner</code></a>, <a href="https://github.com/zizmorcore/zizmor"><code>zizmor</code></a>, <a href="https://github.com/opengrep/opengrep"><code>opengrep</code></a> and more</td>
 </tr>
 <tr>
 <td><a href="https://github.com/maxritter/qualitylayer/tree/main/factory/reviews/"><strong>Reviews</strong></a></td>
@@ -99,7 +99,7 @@ You read pages. Agents do the work between.</p>
 <p>In Windows PowerShell:</p>
 <pre><code class="language-powershell">irm https://qualitylayer.dev/install.ps1 | iex
 </code></pre>
-<p>You’ll need Git. <a href="https://qualitylayer.dev/docs/agents/other">Other agents</a> can use the CLI. To work over SSH, open <strong>Settings › Machines</strong>. <a href="https://qualitylayer.dev/docs/install">Install guide</a></p>
+<p>You’ll need <a href="https://git-scm.com/downloads">Git</a>. <a href="https://qualitylayer.dev/docs/agents/other">Other agents</a> can use the CLI. To work over SSH, open <strong>Settings › Machines</strong>. <a href="https://qualitylayer.dev/docs/install">Install guide</a></p>
 <details>
 <summary><b>Uninstall</b></summary><p>Run <code>qualitylayer uninstall</code>. Your plans stay on disk. If the command is unavailable on Windows, run <code>&amp; ([scriptblock]::Create((irm https://qualitylayer.dev/install.ps1))) -Uninstall</code>.</p>
 </details><h3 id="quick-start">Quick start</h3><p>In the App, choose <strong>+ New → Task</strong>, pick your repository and agent, and try:</p>
@@ -191,7 +191,7 @@ You read pages. Agents do the work between.</p>
 <td>Send task events to your own tools.</td>
 </tr>
 </tbody></table>
-<p><strong>Herdr Desktop</strong> is our recommended companion: its side panel puts tasks and artifacts beside your agent. Orca, T3 Code or any terminal or IDE work too.</p>
+<p><a href="https://herdr.dev/"><strong>Herdr Desktop</strong></a> is our recommended companion: its <a href="https://qualitylayer.dev/docs/work-in-your-agent#herdr">side panel</a> puts tasks and artifacts beside your agent. <a href="https://orca.dev/">Orca</a>, <a href="https://t3.codes/">T3 Code</a> or any terminal or IDE work too.</p>
 <p>Your code and task files stay on machines you control until you share them. Your agent may send context to its provider. <a href="https://qualitylayer.dev/docs/reference/files#privacy">Files and privacy</a></p>
 <hr>
 <div align="center"><p>The source is readable under the <a href="docs--license-source.html">QualityLayer licence</a>; <code>factory/</code> is Apache-2.0. The App has a 14-day trial, then you <a href="https://qualitylayer.dev/pricing">buy it once</a>. Issues and wishes are welcome: every one is read, with no promise when or whether it ships.</p>

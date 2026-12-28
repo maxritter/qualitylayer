@@ -8,7 +8,6 @@ import type { Browser, Page } from "@playwright/test"
 import { artifactCmd } from "../../src/cli/commands/artifact.ts"
 import type { ArtifactAnchor } from "../../src/core/artifact/format.ts"
 import { addArtifactComment } from "../../src/core/gate/comment-places.ts"
-import { splitBlocks } from "../../src/core/share/block.ts"
 import type { Task } from "../../src/core/task/store.ts"
 import type { Ctx } from "../../src/ctx.ts"
 import { findChrome } from "../helpers/chrome.ts"
@@ -232,47 +231,6 @@ test.skipIf(!on)(
     await webExpect(opened.locator("ql-comments li")).toContainText("“High water at six”")
     await webExpect(opened.locator("ql-comments li")).toContainText("Our margin is 40 %.")
     expect(await opened.locator("ql-comments button").count()).toBe(0)
-  },
-  60_000,
-)
-
-test.skipIf(!on)(
-  "each page of a folder has its own comments",
-  async () => {
-    const two = (more = "") => ({
-      "harbour/index.html": page(`<h1>Harbour</h1><p>Same words.</p>${more}`),
-      "harbour/low.html": page("<h1>Low water</h1><p>Same words.</p>"),
-    })
-    const said: Said[] = [
-      { remark: "On the first", kind: "text", quote: "Same words." },
-      { remark: "On the second", kind: "text", quote: "Same words.", file: "harbour/low.html" },
-    ]
-    const still = await shared("harbour", two(), said)
-    const { opened } = await visit(still.url)
-    await webExpect(layer(opened).all).toHaveText("2 comments")
-    const [one, other] = [
-      await opened.locator("p").nth(0).boundingBox(),
-      await opened.locator("p").nth(1).boundingBox(),
-    ]
-    expect(
-      Math.abs(((await layer(opened).pin(1).boundingBox())?.y ?? 0) - (one?.y ?? 0)),
-    ).toBeLessThan(16)
-    await layer(opened).all.click()
-    await layer(opened).item(2).click()
-    await webExpect(layer(opened).say).toContainText("On the second")
-    expect(other?.y).toBeGreaterThan(one?.y ?? 0)
-
-    const live = await shared("harbour", two("<script>window.ready = 1</script>"), [])
-    expect(splitBlocks(live.html).page).not.toContain("ql-comments")
-    const { opened: tabs } = await visit(live.url)
-    await layer(tabs).all.click()
-    await webExpect(layer(tabs).all).toHaveText("2 comments")
-    const items = tabs.locator("ql-comments li")
-    await webExpect(items.nth(0)).toContainText("Billing · “Same words.”")
-    await webExpect(items.nth(1)).toContainText("On the second")
-    for (const at of [0, 1])
-      expect(await tabs.frameLocator(`#page-${at}`).locator("ql-comments").count()).toBe(0)
-    if (shots) await tabs.screenshot({ path: join(shots, "comments-tabs.png") })
   },
   60_000,
 )

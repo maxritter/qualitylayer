@@ -2,7 +2,7 @@
 <figure class="kit-shot"><a class="ql-diagram" data-illustration-theme="light" href="documentation/assets/code-health-light.webp" target="_blank" rel="noopener noreferrer" aria-label="Open illustration full size: Verify's checks for the example task: project checks, security scans, the security review, the independent review and the second opinion"><img src="documentation/assets/code-health-light.webp" alt="Verify's checks for the example task: project checks, security scans, the security review, the independent review and the second opinion"><span>Open full size</span></a><a class="ql-diagram" data-illustration-theme="dark" href="documentation/assets/code-health-dark.webp" target="_blank" rel="noopener noreferrer" aria-label="Open illustration full size: Verify's checks for the example task: project checks, security scans, the security review, the independent review and the second opinion"><img src="documentation/assets/code-health-dark.webp" alt="Verify's checks for the example task: project checks, security scans, the security review, the independent review and the second opinion"><span>Open full size</span></a><figcaption>An example task in a fictional project.</figcaption></figure><h2 id="what-happens-as-you-work">What happens as you work</h2><p><a class="ql-diagram" data-illustration-theme="light" href="documentation/assets/code-health-light.svg" target="_blank" rel="noopener noreferrer" aria-label="Open illustration full size: Edited code is checked locally. Your agent fixes what the change added, or records why Qlty misreads the code. Tests verify the change."><img src="documentation/assets/code-health-light.svg" alt="Edited code is checked locally. Your agent fixes what the change added, or records why Qlty misreads the code. Tests verify the change."><span>Open full size</span></a>
 <a class="ql-diagram" data-illustration-theme="dark" href="documentation/assets/code-health-dark.svg" target="_blank" rel="noopener noreferrer" aria-label="Open illustration full size: Edited code is checked locally. Your agent fixes what the change added, or records why Qlty misreads the code. Tests verify the change."><img src="documentation/assets/code-health-dark.svg" alt="Edited code is checked locally. Your agent fixes what the change added, or records why Qlty misreads the code. Tests verify the change."><span>Open full size</span></a></p>
 <p>When your agent ends a turn, the files it edited are compared with the code before that turn; with <strong>Security scans</strong> on <strong>Always</strong>, for secrets too. If something is new or worse, your agent is asked once to fix it. Older findings are not mentioned, and you get no message.</p>
-<h2 id="security-scans">Security scans</h2><p>In <a href="docs--steps--verify.html#lanes">Verify</a>, <code>qualitylayer verify</code> runs your project checks, Qlty code health and the scans below. They cost no model tokens.</p>
+<h2 id="security-scans">Security scans</h2><p>In <a href="docs--steps--verify.html#lanes">Verify</a>, <code>qualitylayer verify</code> runs your project checks, <a href="https://github.com/qltysh/qlty">Qlty</a> code health and the scans below. They cost no model tokens.</p>
 <ul>
 <li><strong>What they read:</strong> the task&#39;s change, which is <code>git diff &lt;base&gt;...HEAD</code> and its uncommitted and untracked files. Other work in the same folder is left out.</li>
 <li><strong>When they run:</strong> on <strong>Auto</strong> (default) or <strong>Always</strong> in <a href="docs--reference--settings.html#security-scans">Settings</a>, or when you pass <code>--security</code>.</li>
@@ -19,17 +19,17 @@
 <tbody><tr>
 <td>Secrets</td>
 <td>Every changed and untracked file</td>
-<td>Betterleaks</td>
+<td><a href="https://github.com/betterleaks/betterleaks">Betterleaks</a></td>
 </tr>
 <tr>
 <td>Dependencies</td>
 <td>Changed lockfiles</td>
-<td>OSV-Scanner</td>
+<td><a href="https://github.com/google/osv-scanner">OSV-Scanner</a></td>
 </tr>
 <tr>
 <td>GitHub workflows</td>
 <td>Changed workflows or actions</td>
-<td>zizmor</td>
+<td><a href="https://github.com/zizmorcore/zizmor">zizmor</a></td>
 </tr>
 <tr>
 <td>Code</td>
@@ -39,11 +39,11 @@
 <tr>
 <td>Maintainability</td>
 <td>Changed source files</td>
-<td>Qlty, plus Sonar or <code>tla-ts</code> if you use them</td>
+<td>Qlty, plus <a href="https://www.sonarsource.com/products/sonarqube/">Sonar</a> or <code>tla-ts</code> if you use them</td>
 </tr>
 </tbody></table>
 <p>The Security review starts from these findings, and the Independent review rules on them. A scan with nothing to read says <strong>not needed</strong>; a scan that could not read a file says <strong>not checked</strong>, never clean. Secrets found in task records are removed before you commit.</p>
-<div class="kit-callout kit-note" role="note"><span class="kit-callout-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></span><div><span class="kit-sr">Note: </span>Only dependency advisories leave your computer: when a lockfile changes, its package names and versions are checked against osv.dev. Choose <strong>Local copy</strong> in <a href="docs--reference--settings.html#security-scans">Settings</a> to keep them here; the database is about 250 MB.</div></div><h2 id="what-a-finding-means">What a finding means</h2><table>
+<div class="kit-callout kit-note" role="note"><span class="kit-callout-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></span><div><span class="kit-sr">Note: </span>Only dependency advisories leave your computer: when a lockfile changes, its package names and versions are checked against <a href="https://osv.dev">osv.dev</a>. Choose <strong>Local copy</strong> in <a href="docs--reference--settings.html#security-scans">Settings</a> to keep them here; the database is about 250 MB.</div></div><h2 id="what-a-finding-means">What a finding means</h2><table>
 <thead>
 <tr>
 <th>Finding</th>

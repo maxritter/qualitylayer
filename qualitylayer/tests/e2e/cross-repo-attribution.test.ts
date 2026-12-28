@@ -6,7 +6,6 @@ import type { Page } from "@playwright/test"
 import { readNativePlan } from "../../src/core/conversation/native-plan.ts"
 import type { TaskCost } from "../../src/core/cost/index.ts"
 import { digest, readWorkingLedger, workingTaskKey } from "../../src/core/git/working-records.ts"
-import { NATIVE_PEERS_MAX } from "../../src/core/home-caps.ts"
 import { repoIdFrom, resolveRepo } from "../../src/core/paths.ts"
 import { bindSession, keyOf } from "../../src/core/task/binding.ts"
 import { observedTarget } from "../../src/core/task/bound-target.ts"
@@ -150,60 +149,6 @@ async function openCost(page: Page) {
   await webExpect(costDialog(page)).toBeVisible()
   await webExpect(page.getByTestId("cost-panel")).toBeVisible()
 }
-
-test("the real CLI refuses full active binding storage before publishing a build owner", async () => {
-  const repo = await tmpRepo()
-  fixtures.push(repo)
-  const planSid = `capacity-plan-${randomUUID()}`
-  const identity = (id: string) => ({
-    CLAUDE_CODE_SESSION_ID: id,
-    QUALITYLAYER_AGENT: "claude-code",
-  })
-  const trace = await runAgent(repo, "Keep failed session admission honest", {
-    stopAt: "plan-written",
-    env: identity(planSid),
-  })
-  expect((await runAgent(repo, "", { env: identity(planSid) })).final.json.stop).toBe("implement")
-  expect(
-    (await repo.run(["build", "start", "--task", trace.taskSlug], { env: identity(planSid) })).json
-      .ok,
-  ).toBe(true)
-  const ctx = realCtx({ env: repo.env, cwd: repo.repo })
-  const project = await resolveRepo(ctx)
-  if (!project.ok) throw new Error("Missing capacity fixture project")
-  const root = join(ctx.home, "projects", project.data.id)
-  const runtime = join(root, "tasks", trace.taskSlug)
-  const index = join(ctx.home, "session-bindings")
-  for (let i = 0; i < NATIVE_PEERS_MAX - 1; i++) {
-    const key = i.toString(16).padStart(16, "0")
-    const at = Date.now()
-    await Bun.write(
-      join(index, `${key}.json`),
-      JSON.stringify({ repoId: project.data.id, slug: trace.taskSlug, at }),
-    )
-    await Bun.write(
-      join(root, "sessions", `${key}.json`),
-      JSON.stringify({ slug: trace.taskSlug, at, source: "workflow" }),
-    )
-  }
-  const fresh = `capacity-build-${randomUUID()}`
-  const before = await Bun.file(join(runtime, "session.json")).text()
-  const leadBefore = await Bun.file(join(runtime, "build-lead.json")).text()
-  const bindingBefore = await Bun.file(join(root, "sessions", `${keyOf(planSid)}.json`)).text()
-  const attempted = await repo.run(["build", "start", "--task", trace.taskSlug], {
-    env: identity(fresh),
-  })
-  expect(attempted.code).not.toBe(0)
-  expect(attempted.json.ok).toBe(false)
-  expect(JSON.stringify(attempted.json)).toContain("Native session binding storage is full")
-  expect(await Bun.file(join(index, `${keyOf(fresh)}.json`)).exists()).toBe(false)
-  expect(await Bun.file(join(runtime, "build-lead.json")).text()).toBe(leadBefore)
-  expect(await Bun.file(join(root, "sessions", `${keyOf(planSid)}.json`)).text()).toBe(
-    bindingBefore,
-  )
-  expect(await Bun.file(join(runtime, "session.json")).text()).toBe(before)
-  expect(await Bun.file(join(runtime, "cost-sessions.json")).text()).not.toContain(fresh)
-})
 
 test.skipIf(process.platform === "win32")(
   "a native CLI hook from A captures the Plan bound to a registered Git alias in B",

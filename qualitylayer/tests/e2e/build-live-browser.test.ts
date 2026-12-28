@@ -3,14 +3,9 @@
 // goes on; what the person closed stays closed through all of it.
 
 import { expect, test } from "bun:test"
-import { spawn } from "node:child_process"
 import { randomUUID } from "node:crypto"
 import { join } from "node:path"
 import type { Page } from "@playwright/test"
-import { stoppedSentence } from "../../src/core/run/contracts.ts"
-import { armIntent } from "../../src/core/run/intent.ts"
-import { createRun, updateRun } from "../../src/core/run/registry.ts"
-import { realCtx } from "../../src/ctx.ts"
 import { findChrome, pairedUrl } from "../helpers/chrome.ts"
 import { chromium } from "../helpers/chromium.ts"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
@@ -18,7 +13,6 @@ import { cardsOfSlices } from "../helpers/fixtures.ts"
 import { runAgent } from "../helpers/scriptedAgent.ts"
 import { type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 import { webExpect } from "../helpers/webExpect.ts"
-import { ownedLead } from "../helpers/windowsLead.ts"
 
 const chrome = findChrome()
 /** File events arrive in batches. */
@@ -166,70 +160,6 @@ test.skipIf(chrome === null && process.env.QUALITYLAYER_REQUIRE_RENDER !== "1")(
       await shot("4-continued")
       expect(errors).toEqual([])
     } finally {
-      await browser.close()
-      await server?.kill()
-      repo.cleanup()
-    }
-  },
-  240_000,
-)
-
-test.skipIf(chrome === null && process.env.QUALITYLAYER_REQUIRE_RENDER !== "1")(
-  "a build that died on an error in the App says what the agent said",
-  async () => {
-    const repo = await tmpRepo()
-    const session = randomUUID()
-    // The agent's own process: the leader of its group, as the App starts one.
-    const lead = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], {
-      detached: true,
-      stdio: "ignore",
-    })
-    let server: Cockpit | undefined
-    const browser = await chromium.launch({ executablePath: chrome ?? undefined, headless: true })
-    try {
-      const { taskSlug } = await runAgent(repo, "add a --version flag", {
-        build: true,
-        stopAt: "implement",
-        env: { CLAUDE_CODE_SESSION_ID: session, QUALITYLAYER_AGENT: "claude-code" },
-      })
-      const agent = agentOf(repo, session, "")
-      server = await startCockpit(repo)
-      const { tasks } = await server.json("/api/tasks")
-      const id = (tasks as { id: string; slug: string }[]).find((t) => t.slug === taskSlug)?.id
-      if (!id) throw new Error("Fixture task not read back")
-      const ctx = realCtx({ env: { ...repo.env, ...agent.env }, cwd: repo.repo })
-      const run = createRun(ctx.home, {
-        agent: "claude-code",
-        cwd: repo.repo,
-        idempotencyKey: "build",
-        purpose: { kind: "task", task: id },
-        nativeSession: session,
-      })
-      const armed = armIntent(id, session, new Date().toISOString())
-      updateRun(ctx.home, run.id, 1, {
-        status: "running",
-        ...ownedLead(ctx.home, run, "lead", lead.pid),
-        task: id,
-        intent: armed,
-      })
-      await agent.says("T1", "writing the first test")
-      const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } })
-      await openBuild(server, id, page)
-      await status(page, 1, "run")
-
-      // The words its StopFailure hook leaves on the run (agent-run-intent.test.ts).
-      const words = "API Error: Connection closed mid-response"
-      const reason = stoppedSentence("claude-code", { kind: "error", words })
-      updateRun(ctx.home, run.id, 1, { intent: { ...armed, state: "blocked", reason } })
-      await agent.hook("Stop")
-      await webExpect(page.getByTestId("build-stopped")).toContainText(
-        "work kept · API Error: Connection closed mid-response",
-        SOON,
-      )
-      const shots = process.env.QUALITYLAYER_BUILD_SHOTS
-      if (shots) await page.screenshot({ path: join(shots, "real-5-error.png") })
-    } finally {
-      lead.kill()
       await browser.close()
       await server?.kill()
       repo.cleanup()

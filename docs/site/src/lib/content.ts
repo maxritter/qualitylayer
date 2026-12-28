@@ -1,7 +1,8 @@
 import { formatPrice, INDIVIDUAL, TRIAL_DAYS } from "./pricing";
 
-export type Faq = { question: string; answer: string };
-const faq = (question: string, answer: string): Faq => ({ question, answer });
+/** `links`: words of the answer that lead somewhere, each with its address. */
+export type Faq = { question: string; answer: string; links?: Readonly<Record<string, string>> };
+const faq = (question: string, answer: string, links?: Faq["links"]): Faq => ({ question, answer, links });
 
 export const FAQS: Faq[] = [
   faq("Can I use my existing agents and subscriptions?", "Yes. Use your coding agent's existing login or API key. QualityLayer adds no AI usage bill."),
@@ -11,11 +12,12 @@ export const FAQS: Faq[] = [
     "QualityLayer keeps pages, plans and evidence as files in your project, and they stay there until you share them. It doesn’t host your code or project work. Your coding agent sends context to its provider under your own account and settings.",
   ),
   faq("What about small changes and bugs?", "A small change gets a small page, and your agent reproduces a bug before it plans the fix. For free-form work, use Chat and turn it into a task when it needs a plan."),
-  faq("Can I work in the App or my own agent?", "Both. In your own terminal or IDE, each page opens in your browser and you approve in the chat. We recommend Herdr Desktop: its side panel shows your tasks beside your agent."),
+  faq("Can I work in the App or my own agent?", "Both. In your own terminal or IDE, each page opens in your browser and you approve in the chat. We recommend Herdr Desktop: its side panel shows your tasks beside your agent.", { "Herdr Desktop": "https://herdr.dev/" }),
   faq("Can I share a factory with my team in Git?", "Yes. Commit the factory's YAML, and everyone who pulls the repository gets it. Each person keeps their own agent and models."),
   faq(
     "Can I read the source?",
     "Yes. The App, the CLI and the workflows are on GitHub: read them, change your fork and open a pull request. The licence check, the workflow engine, billing and the release build are encrypted. The factories in factory/ are open source under Apache-2.0, and you can use them without a QualityLayer licence.",
+    { GitHub: "https://github.com/maxritter/qualitylayer", "factory/": "https://github.com/maxritter/qualitylayer/tree/main/factory" },
   ),
 ];
 

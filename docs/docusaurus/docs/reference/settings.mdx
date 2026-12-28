@@ -24,7 +24,7 @@ Open **Settings** with the gear at the bottom of the sidebar. **Find a setting**
 | **Offer QualityLayer** | On (default): your agent asks once when you ask it to plan without naming QualityLayer |
 | [Your instructions](#instructions) | Standing instructions for every task |
 | **Answer questions in** · **Approve in** | **In the App** or **In my own agent**. Only the place you set asks; when your agent's session has ended, the App takes over ([guide](../work-in-your-agent.mdx#where)) |
-| **Panel in Herdr** | On (default): Herdr Desktop gets QualityLayer's side panel ([guide](../work-in-your-agent.mdx#herdr)) |
+| **Panel in Herdr** | On (default): [Herdr Desktop](https://herdr.dev/) gets QualityLayer's side panel ([guide](../work-in-your-agent.mdx#herdr)) |
 | [Dependency advisories](#security-scans) | **osv.dev** (default) or **Local copy** |
 
 ### Standard's defaults {#standard-defaults}
@@ -111,7 +111,7 @@ Scans run on your computer and cost no model tokens.
 
 | Security scans | What runs |
 | --- | --- |
-| **Auto** (default) | In Verify, on the changed files only: Betterleaks for secrets, OSV-Scanner when a lockfile changes, zizmor when `.github/workflows/` changes, OpenGrep on code |
+| **Auto** (default) | In Verify, on the changed files only: [Betterleaks](https://github.com/betterleaks/betterleaks) for secrets, [OSV-Scanner](https://github.com/google/osv-scanner) when a lockfile changes, [zizmor](https://github.com/zizmorcore/zizmor) when `.github/workflows/` changes, [OpenGrep](https://github.com/opengrep/opengrep) on code |
 | **Always** | The same, plus a secrets scan of the files edited in each turn |
 | **Off** | No scans, unless you run `qualitylayer verify --security` or the task's own factory asks for them |
 

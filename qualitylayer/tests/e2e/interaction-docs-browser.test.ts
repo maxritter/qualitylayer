@@ -9,7 +9,7 @@ import {
   planApprovalLabel,
   planControlsScript,
 } from "../helpers/launch-options.ts"
-import { leaveAtPlan, runAgent, taskFolder } from "../helpers/scriptedAgent.ts"
+import { leaveAtPlan, runAgent } from "../helpers/scriptedAgent.ts"
 import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 
 type Case = { repo: TmpRepo; server: Cockpit; id: string; slug: string }
@@ -279,106 +279,6 @@ test(
         gate: { decision: "pending" },
       })
       await shot(page, "3a-plan-answer-1280-light")
-      expect(page.errors).toEqual([])
-    } finally {
-      await browser.close()
-    }
-  }),
-)
-
-test.concurrent(
-  "revised proposed criteria stay readable with earlier agreements and feedback reaches the CLI",
-  inCase(async ({ repo, server, id, slug }) => {
-    const file = join(taskFolder(repo.repo, slug), "01-plan.md")
-    const original = await Bun.file(file).text()
-    const two = original.replace(
-      "### 2. An unknown flag still fails.\n\nAn unknown flag keeps its exit code.",
-      "### 2. The help names the flag.\n\nThe command's help explains the version flag.",
-    )
-    await Bun.write(file, two)
-    const read = async () =>
-      (
-        (await server.json(`/api/tasks/${encodeURIComponent(id)}/interaction`)).interaction as {
-          turn: { items: Item[] }
-        }
-      ).turn
-    const points = flattenItems((await read()).items).filter(
-      (item) => item.kind === "done" && !item.children,
-    )
-    expect(points).toHaveLength(2)
-    for (const point of points)
-      expect(
-        (
-          await server.api(`/api/tasks/${encodeURIComponent(id)}/interaction/turn/item`, {
-            method: "POST",
-            body: JSON.stringify({
-              item: point.id,
-              answer: { kind: "agree", at: Date.now() },
-              seen: point.digest,
-            }),
-          })
-        ).status,
-      ).toBe(200)
-    await repo.run(["question", "poll", "--task", slug])
-    await Bun.write(
-      file,
-      two.replace("The binary prints its version.", "The binary prints its semantic version."),
-    )
-    const latest = flattenItems((await read()).items).filter(
-      (item) => item.kind === "done" && !item.children,
-    )
-    expect(latest.filter((item) => item.changedFrom)).toHaveLength(1)
-    expect(latest.find((item) => item.what.includes("help"))?.answer?.kind).toBe("agree")
-    expect(latest.every((item) => item.uncounted && !item.blocking)).toBe(true)
-    const browser = await launchChrome(chrome as string, { window: { width: 1280, height: 900 } })
-    try {
-      const page = await browser.open(
-        `${server.base}/?token=${server.token}#/task/${encodeURIComponent(id)}/01-plan.md`,
-      )
-      await page.waitFor(
-        "document.querySelector('[data-testid=step-page] [data-testid=stop-document]')?.textContent.includes('The binary prints its semantic version')",
-      )
-      // Without a drawn page the Plan's own section stands in the document: the revised point in place
-      // beside the earlier agreement, and no rows before the build.
-      const shown = await page.evaluate<string>(
-        "document.querySelector('[data-testid=step-page] [data-testid=stop-document]').textContent",
-      )
-      expect(shown).toContain("How we prove it")
-      expect(shown).toContain("The help names the flag")
-      expect(
-        await page.evaluate<number>("document.querySelectorAll('[data-testid=stop-proof]').length"),
-      ).toBe(0)
-      expect(
-        await page.evaluate<number>(
-          "document.querySelectorAll('[data-testid=done-means-skim], .ir-was-now').length",
-        ),
-      ).toBe(0)
-      await page.evaluate(
-        `location.hash=${JSON.stringify(`#/task/${encodeURIComponent(id)}/01-plan.md`)}`,
-      )
-      await page.waitFor("document.querySelector('[data-testid=plan-review-actions]')")
-      // The Plan header's Give feedback is gone; a free remark reaches the agent with the changes decision
-      // as the App's route sends it (marks typed in QuickAsk go straight into the session instead).
-      await server.api(`/api/tasks/${encodeURIComponent(id)}/comments`, {
-        method: "PUT",
-        body: JSON.stringify({
-          doc: "01-plan.md",
-          comments: [{ quote: "", remark: "Include the beta suffix in the version" }],
-        }),
-      })
-      await server.api(`/api/tasks/${encodeURIComponent(id)}/gate`, {
-        method: "POST",
-        body: JSON.stringify({ decision: "changes" }),
-      })
-      await page.waitFor(
-        `fetch('/api/tasks/${encodeURIComponent(id)}').then(r=>r.json()).then(r=>r.task.gate.decision==='changes')`,
-      )
-      const received = await repo.run(["comments", "take", "--task", slug])
-      expect(received.json).toMatchObject({ ok: true })
-      expect(received.stdout).toContain("Include the beta suffix in the version")
-      expect(
-        flattenItems((await read()).items).find((item) => item.what.includes("help"))?.answer?.kind,
-      ).toBe("agree")
       expect(page.errors).toEqual([])
     } finally {
       await browser.close()

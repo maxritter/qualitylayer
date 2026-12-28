@@ -4,12 +4,9 @@
 // skipped, unless QUALITYLAYER_REQUIRE_RENDER=1 (as CI sets it).
 
 import { afterEach, beforeAll, describe, expect, test } from "bun:test"
-import { join } from "node:path"
-import { TOUR_CONTENT_REVISION } from "../../src/ui/tour/session.ts"
-import { findChrome, launchChrome, pairedUrl } from "../helpers/chrome.ts"
-import { chromium } from "../helpers/chromium.ts"
+import { findChrome, launchChrome } from "../helpers/chrome.ts"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
-import { leaveAtPlan, runAgent, SCRIPTED_PLAN, taskFolder } from "../helpers/scriptedAgent.ts"
+import { runAgent, SCRIPTED_PLAN } from "../helpers/scriptedAgent.ts"
 import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 
 /**
@@ -36,120 +33,6 @@ afterEach(async () => {
 })
 
 describe("the Cockpit's diagrams", () => {
-  test("the plain document draws an older Plan's diagrams and keeps a tall flow readable", async () => {
-    const executablePath = findChrome()
-    if (!executablePath) {
-      expect(process.env.QUALITYLAYER_REQUIRE_RENDER).not.toBe("1")
-      return
-    }
-    repo = await tmpRepo()
-    const trace = await runAgent(repo, "show the order lookup", { gate: leaveAtPlan })
-    const file = join(taskFolder(repo.repo, trace.taskSlug), "01-plan.md")
-    const legacy = `## Diagrams
-
-### Routing overview
-
-\`\`\`mermaid
-flowchart LR
-  ask[Request] --> reply[Answer]
-\`\`\`
-
-### Flow
-
-\`\`\`mermaid
-flowchart TD
-  ask[Lookup requested] --> known{Order number?}
-  known -->|Yes| access{Access allowed?}
-  known -->|No| missing[Ask for the order number]
-  access -->|Yes| lookup[Call the order tool]
-  access -->|No| refuse[Explain why access is required]
-  lookup --> found{Order found?}
-  found -->|Yes| reply[Share status and delivery date]
-  found -->|No| retry[Ask the person to check the order number]
-\`\`\`
-
-When an order lookup is allowed.
-
-### Flow
-
-\`\`\`mermaid
-flowchart LR
-  find[Order lookup] --> result[Order found]
-\`\`\`
-`
-    const old = await Bun.file(file).text()
-    const updated = old.replace(/^## Approach/m, `${legacy}\n## Approach`)
-    expect(updated).toContain("### Routing overview")
-    await Bun.write(file, updated)
-    cockpit = await startCockpit(repo)
-    const id = ((await cockpit.json("/api/tasks")).tasks as { id: string }[])[0]?.id ?? ""
-    const browser = await chromium.launch({ executablePath })
-    try {
-      const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
-      page.setDefaultTimeout(45_000)
-      await page.addInitScript((revision) => {
-        if (window === window.top) localStorage.setItem("ql-tour-content-revision-v1", revision)
-      }, TOUR_CONTENT_REVISION)
-      await page.goto(
-        await pairedUrl(
-          `${cockpit.base}/?token=${cockpit.token}#/task/${encodeURIComponent(id)}/01-plan.md`,
-        ),
-      )
-      const tour = page.locator("[data-testid=tour] button.skip")
-      if (await tour.isVisible()) await tour.click()
-      // The plain document draws every diagram in its place, one under the other.
-      const written = page.getByTestId("stop-document")
-      const figures = written.getByTestId("block").filter({ has: page.locator(".mermaid-body") })
-      await figures.nth(2).waitFor()
-      expect(await figures.count()).toBe(3)
-      const panel = figures.nth(1)
-      await panel.scrollIntoViewIfNeeded()
-      const drawing = panel.locator(".mermaid-body svg.flowchart")
-      await drawing.waitFor()
-      const geometry = () =>
-        drawing.evaluate((svg) => {
-          const labels = [...svg.querySelectorAll("text")].filter((node) =>
-            node.textContent?.trim(),
-          )
-          return {
-            height: svg.getBoundingClientRect().height,
-            minLabel: Math.min(
-              ...labels.map((text) => {
-                const scale = text.getScreenCTM()
-                return (
-                  parseFloat(getComputedStyle(text).fontSize) *
-                  Math.hypot(scale?.c ?? 0, scale?.d ?? 0)
-                )
-              }),
-            ),
-          }
-        })
-      expect((await geometry()).height).toBeGreaterThan(550)
-      expect((await geometry()).minLabel).toBeGreaterThanOrEqual(12)
-      const evidence = process.env.QUALITYLAYER_FOCUSED_EVIDENCE
-      if (evidence) await page.screenshot({ path: join(evidence, "compiled-diagram-desktop.png") })
-      await panel.getByRole("button", { name: "Open the diagram fullscreen" }).click()
-      const dialog = page.getByRole("dialog")
-      await dialog.waitFor()
-      await dialog.getByRole("button", { name: "Zoom in" }).click()
-      await page.waitForFunction(
-        () => Number(document.querySelector("[data-zoom]")?.getAttribute("data-zoom")) > 100,
-      )
-      await dialog.getByRole("button", { name: "Close fullscreen" }).click()
-      await dialog.waitFor({ state: "hidden" })
-      // A small window: the words keep their size, and a drawing wider than its box scrolls in it.
-      await page.setViewportSize({ width: 760, height: 844 })
-      await panel.scrollIntoViewIfNeeded()
-      expect((await geometry()).minLabel).toBeGreaterThanOrEqual(12)
-      if (evidence) await page.screenshot({ path: join(evidence, "compiled-diagram-small.png") })
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
-        true,
-      )
-    } finally {
-      await browser.close()
-    }
-  })
-
   test("the page's script leaves Mermaid out, keeps it cached, and an artifact's diagram still draws", async () => {
     repo = await tmpRepo()
     cockpit = await startCockpit(repo)

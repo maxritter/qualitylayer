@@ -266,6 +266,7 @@ job_qualitylayer() {
   # Only what is staged is this commit's: another session's unfinished files do not block it.
   if [ "$typescript_staged" = "1" ]; then
     bun run typecheck || return 1
+    bun run --silent test:budget || return 1
   fi
   if [ "${#qualitylayer_files[@]}" -gt 0 ] && [ -x ./node_modules/.bin/biome ]; then
     ./node_modules/.bin/biome check --diagnostic-level=error --max-diagnostics=none \

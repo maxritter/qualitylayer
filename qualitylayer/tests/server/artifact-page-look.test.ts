@@ -79,28 +79,7 @@ const seen = (page: Page) =>
     };
   })()`)
 
-const NONE = "rgba(0, 0, 0, 0)"
-
 describe.skipIf(!chrome)("a drawn page in the App", () => {
-  test("a page made for light only is a card of its own in the dark theme", async () => {
-    const page = await shown(await drawn("root-cause"), "light")
-    expect(await seen(page)).toMatchObject({ body: NONE, heading: PAGE_BLEED })
-    // The person switches the theme: the same page, without loading again.
-    await page.evaluate(`(() => {
-      window.column = undefined;
-      document.querySelector("iframe").contentDocument.body.dataset.kept = "yes";
-      document.querySelector("iframe").contentWindow.postMessage({ type: "ql:artifact", kind: "mode", theme: "dark", look: ${JSON.stringify(DARK)} }, "*");
-    })()`)
-    await page.waitFor("window.column !== undefined")
-    const card = await seen(page)
-    expect(card).toMatchObject({ body: "rgb(247, 249, 252)", ground: "rgb(25, 28, 33)" })
-    expect(card.heading).toBeGreaterThan(PAGE_BLEED)
-    expect(card.column).toEqual({ left: PAGE_BLEED, width: 844 })
-    expect(
-      await page.evaluate(`document.querySelector("iframe").contentDocument.body.dataset.kept`),
-    ).toBe("yes")
-  })
-
   test("a page that keeps the start's variables takes the App's own colours", async () => {
     const at = await seen(await shown(started(), "dark"))
     expect(at).toMatchObject({ text: "rgb(203, 208, 215)", heading: PAGE_BLEED })

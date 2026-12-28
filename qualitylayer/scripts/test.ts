@@ -32,7 +32,7 @@ const parsed = parseTestCli(root, process.argv.slice(2))
 const timings = knownTimings(timingsPath)
 const expected = (file: string) => timings[file] ?? 10
 
-const { selected: matching, discovered } = await discoverTestFiles(root, parsed.wanted, parsed.all)
+const matching = await discoverTestFiles(root, parsed.wanted)
 if (matching.length === 0) {
   console.error("no test files match")
   process.exit(1)
@@ -54,11 +54,8 @@ const files = parsed.shardPart
   : shardFilesSelected
 const shardLabel = parsed.shard ? `${parsed.shard.index}/${parsed.shard.total}` : ""
 const partLabel = parsed.shardPart ? `:${parsed.shardPart.index}/${parsed.shardPart.total}` : ""
-const fastTier = parsed.wanted.length === 0 && !parsed.all
-const slowLeftOut = fastTier ? discovered - selected.length : 0
 console.log(
-  `Selected ${files.length} test files${parsed.shard ? ` (shard ${shardLabel}${partLabel})` : ""}` +
-    (fastTier ? ` · smoke gate; --all adds ${slowLeftOut} regression files` : ""),
+  `Selected ${files.length} test files${parsed.shard ? ` (shard ${shardLabel}${partLabel})` : ""}`,
 )
 
 const snapshot = process.env.QUALITYLAYER_TEST_BINARY

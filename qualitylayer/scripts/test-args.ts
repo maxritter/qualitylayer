@@ -1,6 +1,5 @@
 import { readFileSync, realpathSync } from "node:fs"
 import { join, relative, resolve, sep } from "node:path"
-import { SMOKE_FILES } from "./smoke-files.ts"
 import { requestTestCancellation } from "./test-run-record.ts"
 
 export type ShardRange = { index: number; total: number }
@@ -11,7 +10,6 @@ export type ParsedTestArgs = {
   shardPart: ShardRange | null
   namePattern: string | null
   writeTimings: boolean
-  all: boolean
   explicitWorkers: number | undefined
 }
 
@@ -69,11 +67,11 @@ export function parseTestCli(root: string, args: string[]): ParsedTestArgs {
   let shardPart: ShardRange | null = null
   let namePattern: string | null = null
   let writeTimings = false
-  let all = false
   for (let i = 0; i < args.length; i++) {
     const arg = args[i] ?? ""
     if (arg === "--write-timings") writeTimings = true
-    else if (arg === "--all") all = true
+    // Every file is the default; CI still says so.
+    else if (arg === "--all") continue
     else if (arg === "--shard") {
       const parsed = parseShardOption(args[++i], shard)
       shard = parsed.shard
@@ -92,7 +90,7 @@ export function parseTestCli(root: string, args: string[]): ParsedTestArgs {
       namePattern = value
     }
   }
-  return { wanted, shard, shardPart, namePattern, writeTimings, all, explicitWorkers }
+  return { wanted, shard, shardPart, namePattern, writeTimings, explicitWorkers }
 }
 
 /** Seconds each file took in an earlier full run; missing or unreadable means "no history". */
@@ -109,11 +107,7 @@ export function knownTimings(timingsPath: string): Record<string, number> {
   }
 }
 
-export async function discoverTestFiles(
-  root: string,
-  wanted: string[],
-  all: boolean,
-): Promise<{ selected: string[]; discovered: number }> {
+export async function discoverTestFiles(root: string, wanted: string[]): Promise<string[]> {
   const files: string[] = []
   for await (const file of new Bun.Glob("tests/**/*.test.{ts,tsx}").scan({ cwd: root })) {
     const portable = file.split(sep).join("/")
@@ -123,11 +117,7 @@ export async function discoverTestFiles(
     )
       files.push(portable)
   }
-  if (wanted.length === 0)
-    return {
-      selected: files.filter((f) => all || SMOKE_FILES.includes(f)).sort(),
-      discovered: files.length,
-    }
+  if (wanted.length === 0) return files.sort()
   const paths = wanted.map((w) => {
     const path = resolve(root, w)
     let canonical = path
@@ -144,10 +134,7 @@ export async function discoverTestFiles(
     console.error(`no test files match: ${missing.join(", ")}`)
     process.exit(1)
   }
-  return {
-    selected: files.filter((f) => paths.some((p) => matches(f, p))).sort(),
-    discovered: files.length,
-  }
+  return files.filter((f) => paths.some((p) => matches(f, p))).sort()
 }
 
 export function shardFiles(

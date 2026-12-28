@@ -1,2 +1,0 @@
-// Compatibility alias for the shared beta and stable release gate.
-import "./test.ts"

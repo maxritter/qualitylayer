@@ -370,7 +370,7 @@ def cockpit_runner_case(root, workspace, file):
     licence.write_text("export {}\n")
     actual = Path(__file__).resolve().parents[2] / "qualitylayer/scripts"
     # Every file of the runner, however it is split: a list of names here went stale each time.
-    for source in (*actual.glob("test*.ts"), actual / "smoke-files.ts", actual / "unlocked.ts"):
+    for source in (*actual.glob("test*.ts"), actual / "unlocked.ts"):
         shutil.copyfile(source, scripts / source.name)
     shutil.copytree(actual / "test-source-snapshot", scripts / "test-source-snapshot")
     (package / "package.json").write_text(json.dumps({

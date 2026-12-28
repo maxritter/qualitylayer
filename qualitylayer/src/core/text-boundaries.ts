@@ -108,3 +108,10 @@ export function codeEnds(text: string): Map<number, number> {
   }
   return ends
 }
+
+/**
+ * `mark` as a plain character of Markdown. The backslashes right before it are doubled, or the last of
+ * them would undo the one added here.
+ */
+export const escapeMark = (text: string, mark: "|" | "]"): string =>
+  text.replace(mark === "|" ? /(?<!\\)(\\*)\|/g : /(?<!\\)(\\*)\]/g, `$1$1\\${mark}`)

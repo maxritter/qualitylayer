@@ -22,7 +22,7 @@ const ownHtml = (page: ExportPage) => withoutBridge(page.html).replace(STORAGE_T
 export const runsScripts = (page: ExportPage): boolean =>
   page.kind !== "document" && /<script[\s>]/i.test(ownHtml(page))
 
-const asScript = (code: string) => `<script>${code.replaceAll("</script", "<\\/script")}</script>`
+const asScript = (code: string) => `<script>${code.replace(/<\/(?=script)/gi, "<\\/")}</script>`
 
 /** Whether a page leaves as a whole. A selected part leaves alone, without the rest of its page, unless
  * the page has no other part to leave out. */

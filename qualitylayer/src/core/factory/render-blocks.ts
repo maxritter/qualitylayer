@@ -1,5 +1,7 @@
 // The Tier 1 primitives that show one block: diffs, diagrams, callouts and image galleries.
 // Browser-safe.
+
+import { escapeMark } from "../text-boundaries.ts"
 import { isRecord } from "./plain-record.ts"
 import { fieldOf, formatRenderValue } from "./render-value.ts"
 
@@ -36,7 +38,7 @@ export function renderGallery(
       const src = safeImageSrc(rawSrc)
       if (!src) return []
       const caption = itemSpec.caption ? formatRenderValue(fieldOf(entry, itemSpec.caption)) : ""
-      return [`![${caption.replace(/\]/g, "\\]")}](${src})`]
+      return [`![${escapeMark(caption, "]")}](${src})`]
     })
     .join("\n\n")
 }

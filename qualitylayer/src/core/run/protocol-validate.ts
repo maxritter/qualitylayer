@@ -113,7 +113,7 @@ export function validateFrame(value: unknown, direction?: Direction): Frame {
   if (!value || typeof value !== "object") throw new Error("invalid frame")
   const f = value as Record<string, unknown>
   const type = f.type as keyof typeof FRAME_SCHEMA
-  const schema = FRAME_SCHEMA[type]
+  const schema = Object.hasOwn(FRAME_SCHEMA, type) ? FRAME_SCHEMA[type] : undefined
   if (!schema || (direction && schema.direction !== direction))
     throw new Error("unknown or wrong-direction frame")
   if (!FRAME_VALIDATORS[type](f)) throw new Error(`invalid ${type} frame`)

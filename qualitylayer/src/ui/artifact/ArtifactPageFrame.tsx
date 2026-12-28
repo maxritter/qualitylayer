@@ -177,8 +177,6 @@ type Props = FrameHandlers & {
    * takes the heights of an ordinary window, so it can also get shorter, and says its headings.
    */
   full?: boolean
-  /** The page takes the keyboard also where nothing in it does, so the keys scroll what it stands in. */
-  focusable?: boolean
   /** The App's colours, for a page dressed in them (steps/stop/page-look.ts), again when they change. */
   look?: Readonly<Record<string, string>> | undefined
   /** Saved comments to find on this page (`onLocated`); a stable array, or it is asked again. */
@@ -379,7 +377,6 @@ function DrawnPageFrame({
   theme: given,
   still = false,
   full = false,
-  focusable = false,
   look,
   places,
   code = NO_CODE,
@@ -461,7 +458,6 @@ function DrawnPageFrame({
         ref={frame}
         title={title}
         className={className}
-        tabIndex={focusable ? 0 : undefined}
         sandbox="allow-scripts"
         referrerPolicy="no-referrer"
         srcDoc={source}

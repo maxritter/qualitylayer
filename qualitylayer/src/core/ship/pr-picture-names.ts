@@ -21,6 +21,8 @@ export const withoutPictures = (body: string): string =>
     ? body
     : body
         .replace(NAMED, "")
-        .replace(/[ \t]+$/gm, "")
+        .split("\n")
+        .map((line) => line.trimEnd())
+        .join("\n")
         .replace(/\n{3,}/g, "\n\n")
         .trim()

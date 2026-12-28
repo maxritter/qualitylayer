@@ -9,75 +9,71 @@ export type PageTopic = { title: string; hint: string }
 /** `auto`: the agent shows it when the change has it. */
 export type TopicChoice = "auto" | "always" | "never"
 
+const topic = (title: string, hint: string): PageTopic => ({ title, hint })
+
 export const PAGE_TOPICS: Record<PageSurface, readonly PageTopic[]> = {
   plan: [
-    {
-      title: "Screens and output",
-      hint: "Everything that will look, read or count differently, today beside after.",
-    },
-    {
-      title: "How the parts connect",
-      hint: "A diagram of the parts this touches, with what is new or changed marked.",
-    },
-    {
-      title: "One run, step by step",
-      hint: "A sequence diagram of one real case, and what happens when a step fails.",
-    },
-    {
-      title: "Data and interfaces",
-      hint: "Stored data, requests and answers that change, with real names, fields and an example.",
-    },
-    {
-      title: "Decisions and alternatives",
-      hint: "What was chosen and by whom, beside the strongest other way and what each costs.",
-    },
-    {
-      title: "What stays and what is left out",
-      hint: "What ships first, what keeps working as today, and what comes later or not at all.",
-    },
-    {
-      title: "Release and way back",
-      hint: "The order of the steps, what has to be there first, how to go back and what to watch.",
-    },
-    {
-      title: "How we know it was worth it",
-      hint: "The number or behaviour that should change, and what it is today.",
-    },
+    topic(
+      "Screens and output",
+      "Everything that will look, read or count differently, today beside after.",
+    ),
+    topic(
+      "How the parts connect",
+      "A diagram of the parts this touches, with what is new or changed marked.",
+    ),
+    topic(
+      "One run, step by step",
+      "A sequence diagram of one real case, and what happens when a step fails.",
+    ),
+    topic(
+      "Data and interfaces",
+      "Stored data, requests and answers that change, with real names, fields and an example.",
+    ),
+    topic(
+      "Decisions and alternatives",
+      "What was chosen and by whom, beside the strongest other way and what each costs.",
+    ),
+    topic(
+      "What stays and what is left out",
+      "What ships first, what keeps working as today, and what comes later or not at all.",
+    ),
+    topic(
+      "Release and way back",
+      "The order of the steps, what has to be there first, how to go back and what to watch.",
+    ),
+    topic(
+      "How we know it was worth it",
+      "The number or behaviour that should change, and what it is today.",
+    ),
   ],
   build: [],
   verify: [
-    {
-      title: "Screens as built",
-      hint: "Screenshots or output recorded while testing, each with what it shows, before beside after.",
-    },
-    {
-      title: "How it works now",
-      hint: "A simple diagram of the built parts, with what this change touched marked.",
-    },
-    {
-      title: "Checked",
-      hint: "One table: the tests, the run in the real product, code health, security and each review, with results.",
-    },
-    {
-      title: "Agents and models",
-      hint: "Which agents and models built the change and which reviewed it.",
-    },
-    {
-      title: "Where to look",
-      hint: "The size in source and in tests, and the few files worth reading closely.",
-    },
-    {
-      title: "For the reviewer",
-      hint: "Choices somebody may see differently, known limits, and what has to be merged first.",
-    },
-    {
-      title: "Different from the Plan",
-      hint: "What the Plan showed, what was built, and why.",
-    },
-    {
-      title: "Before and after in numbers",
-      hint: "What was measured, against which limit or earlier value.",
-    },
+    topic(
+      "Screens as built",
+      "Screenshots or output recorded while testing, each with what it shows, before beside after.",
+    ),
+    topic(
+      "How it works now",
+      "A simple diagram of the built parts, with what this change touched marked.",
+    ),
+    topic(
+      "Checked",
+      "One table: the tests, the run in the real product, code health, security and each review, with results.",
+    ),
+    topic("Agents and models", "Which agents and models built the change and which reviewed it."),
+    topic(
+      "Where to look",
+      "The size in source and in tests, and the few files worth reading closely.",
+    ),
+    topic(
+      "For the reviewer",
+      "Choices somebody may see differently, known limits, and what has to be merged first.",
+    ),
+    topic("Different from the Plan", "What the Plan showed, what was built, and why."),
+    topic(
+      "Before and after in numbers",
+      "What was measured, against which limit or earlier value.",
+    ),
   ],
 }
 

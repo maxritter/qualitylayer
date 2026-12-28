@@ -954,6 +954,29 @@ describe("live signals", () => {
     expect(live?.end?.kind).toBe("turn-end")
   })
 
+  test("the agent's own question dialog is no permission request, whatever its hooks call it", async () => {
+    const { ctx, task } = setup()
+    const say = (payload: Record<string, unknown>) =>
+      recordHook(ctx, { session_id: "s1", ...payload }, "", () => 9)
+    const end = async () => (await readLive(ctx, task, probe({}, new Set([9]))))?.end ?? null
+    await say({
+      hook_event_name: "PreToolUse",
+      tool_name: "AskUserQuestion",
+      tool_use_id: "ask-1",
+      tool_input: {},
+    })
+    const prompt = { hook_event_name: "Notification", notification_type: "permission_prompt" }
+    await say({ ...prompt, message: "Claude needs your permission to use AskUserQuestion" })
+    expect(await end()).toBeNull()
+    await say({ ...prompt, message: "Claude Code needs your attention" })
+    expect(await end()).toBeNull()
+    await say({ hook_event_name: "PermissionRequest", tool_name: "AskUserQuestion" })
+    expect(await end()).toBeNull()
+    // Another tool's permission still counts, also beside an open question.
+    await say({ ...prompt, message: "Claude needs your permission to use Bash" })
+    expect((await end())?.kind).toBe("permission")
+  })
+
   test("a generic notification preserves an active permission until the tool resumes", async () => {
     const { ctx, task, clock } = setup()
     await recordHook(ctx, { session_id: "s1", hook_event_name: "PermissionRequest" }, "", () => 9)

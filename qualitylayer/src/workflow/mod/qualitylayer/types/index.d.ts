@@ -16,8 +16,9 @@ export type Snapshot = {
   open_items?: number | null
   /** Whether the task stands in Home's Needs you, with the App's words; null when it does not. */
   needs_you?: { words: string } | null
-  /** The question the agent asks next in its own window, when one is open. */
+  /** The open question, and the one place that asks it; an older report does not say where. */
   question?: string | null
+  asked_in?: 'app' | 'agent' | null
   /** The task's steps grouped Plan, Build and Check, with where the task stands: Plan, Implement and Verify. */
   track: { id: string; label: string; group: 'Plan' | 'Build' | 'Check'; state: 'done' | 'now' | 'todo' }[]
   /** Whose turn the CLI records; older reports may omit it. */

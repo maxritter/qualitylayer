@@ -150,7 +150,14 @@ export type TaskSummary = TaskFactoryIdentity & {
    * an agent is at work: the person is called once it stands (core/stop/drawing.ts).
    */
   pageDue?: { since: number }
-  pendingWake?: { count: number; since: number; trigger: string; error?: string }
+  pendingWake?: {
+    count: number
+    since: number
+    trigger: string
+    /** The person asked to be told more: the agent has something to do while questions stay open. */
+    more?: true
+    error?: string
+  }
   closing: {
     shipped: string | null
     slices: number

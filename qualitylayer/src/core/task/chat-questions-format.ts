@@ -9,20 +9,10 @@ import { renderTerminal } from "../terminal/render.ts"
 import type { ChatQuestions } from "./chat-questions.ts"
 import { buildNativeEntry, packNativeCalls, type RenderedChoice } from "./chat-questions-native.ts"
 import { choiceDescription } from "./choice-description.ts"
+import { PICKER_TOOLS } from "./picker-tools.ts"
 import type { Question } from "./question.ts"
 
 export { PLAN_APPROVAL_QUESTION_ID } from "./chat-questions-native.ts"
-
-/** Each picker agent's question tool, as its session record names it. */
-const PICKER_TOOLS: Partial<Record<NativeAgent, string>> = {
-  "claude-code": "AskUserQuestion",
-  codex: "request_user_input",
-  pi: "ql_ask",
-  opencode: "question",
-  antigravity: "ask_question",
-  grok: "ask_user_question",
-  copilot: "ask_user",
-}
 
 async function codexDisabled(ctx: Ctx): Promise<boolean> {
   const home = homeVariable(ctx.env)

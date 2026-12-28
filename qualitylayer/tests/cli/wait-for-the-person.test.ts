@@ -82,6 +82,7 @@ test("only agents a finished background command wakes wait without a limit", asy
   expect(words(claude.ctx)).toContain("in the background, once, and end your turn")
   expect(words(codex.ctx)).toContain("run it again each time")
   expect(words(codex.ctx)).toContain("send you any message")
+  expect(words(codex.ctx)).toContain("write_stdin")
 })
 
 test("a repeated wait answers in one short line, with only what is new", async () => {

@@ -2,7 +2,7 @@
 
 Plan is step 1 of 3. Understand the codebase, settle with the person only what they must decide, write the exact agreement, draw the page they decide on, and get one approval before code.
 
-**Done when** every person-only choice is answered, `{plan_doc}` says what gets built and how each result is proven, the page shows it, and the Plan gate is open.
+**Done when** every person-only choice is answered, `{plan_doc}` says what gets built and how each result is proven, the page presents it, and the Plan gate is open.
 
 ## 1. Understand the request (scaled to size)
 
@@ -16,7 +16,7 @@ Ask early, right after reading the touched code, in order of impact: problem/goa
 
 ## 3. Write the agreement
 
-`{plan_doc}` is the exact text the build and Verify work from. Fill its template in plain, short sentences: concrete names, numbers and observable outcomes. The story, the screens and the drawings belong on the page.
+`{plan_doc}` is the exact text the build and Verify work from. Fill its template in plain, short sentences: concrete names, numbers and observable outcomes. The story, the screens and the drawings belong on the page; every rule and edge case belongs here.
 
 - **Summary:** one or two plain lines on what the user gets, plus `**Size:**` and `**Trust boundary:**`.
 - **Done means:** the template's shape (`Runs as:`, `### <n>.` points, step tables `A1`, `A2` …); every point has a step that can fail. A point's title is the row the person reads, so write a result they can check. Open the sentence under it with what will prove it: `By a test:`, `By a load test:`, `By a screenshot:`, or `By you:` where it takes the person's own account or device; agree now how that will be shown. A judgement about a design or a wording is made when they approve the page. A step that shows a screen names that screen and its state.
@@ -27,9 +27,9 @@ Ask early, right after reading the touched code, in order of impact: problem/goa
 
 1. Draw the page as *Draw the page* below says. One approval covers it together with the agreement.
 2. Run `qualitylayer plan draft --json`.
-3. Run `qualitylayer gate open plan --json` at once; while a Plan review (`reviews`) runs, the person can read, and Approve asks whether to wait for the review or approve anyway. When the review or a design check reports, read it in `{reviews_dir}/`, write `Answer: Taken · …` or `Answer: Kept · …` under each finding, change the agreement, the design and the page wherever you took one, and open the gate again.
+3. Run `qualitylayer gate open plan --json` at once; while a Plan review (`reviews`) runs, the person can read, and Approve asks whether to wait for the review or approve anyway. When the review or a design check reports, read it in `{reviews_dir}/`, write `Answer: Taken · …` or `Answer: Kept · …` under each finding, change the agreement and the design wherever you took one, the page only where it now shows something else, and open the gate again.
 4. In `verify-only` or `autonomous` gate mode, once `gate open plan` returns `autoApproved: true`, do not wait for the person: follow its reply.
-5. Otherwise announce the Plan; with a `chat_review` in the reply, present that picker, else the App asks and you do not. Write no second plan in your harness's own plan view. If the reply names a `wait` command, run it (in the background if your harness wakes on completion); otherwise end your turn and QualityLayer wakes you.
+5. Otherwise announce the Plan by its title, not by a path; with a `chat_review` in the reply, present that picker, else the App asks and you do not. Write no second plan in your harness's own plan view, and do not mention it. If the reply names a `wait` command, run it (in the background if your harness wakes on completion); otherwise end your turn and QualityLayer wakes you.
 6. On a wake, run `qualitylayer next --json` and follow its reply. Respect native permission denials. Later changes to approved scope go through `qualitylayer plan amend --by agent --note "<what changed, and why>"`; one the person agreed to, in the chat or the App, takes `--by user` and `--asked "<their exact words>"`.
 
 If the person asks for a plain prompt instead, run `qualitylayer task handback "<reason>" --prompt "<prompt>"`.

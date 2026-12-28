@@ -89,7 +89,7 @@ async function renderCheck<S extends Source>(
 const STAYS_LIGHT = {
   rule: "dark-theme",
   message:
-    'The page does not follow the dark theme: there it stays light, and the App shows it as a light card. Use the --page- variables it started with for its ground and text, or give your own colours a dark value under :root[data-theme="dark"].',
+    'The page does not follow the dark theme: there it stays light, and the App shows it as a light card. Use the --ql- variables it started with for its ground and text, or give your own colours a dark value under :root[data-theme="dark"].',
 }
 
 const DESIGN_LOOK =

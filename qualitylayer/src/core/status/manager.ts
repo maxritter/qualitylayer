@@ -8,8 +8,8 @@ import { readNeeds } from "../need/need.ts"
 import { readShipRecord, type ShipChoice } from "../ship/choice.ts"
 import { answerModeInfo, approvalModeInfo } from "../task/answer-mode.ts"
 import { isArchived } from "../task/archive.ts"
-import { openQuestion } from "../task/question.ts"
-import { approvalsOf } from "../task/sides.ts"
+import { openQuestion, type Question } from "../task/question.ts"
+import { approvalsOf, askedInAgent } from "../task/sides.ts"
 import { readmeFrontmatter, readSession, type Task } from "../task/store.ts"
 import { resolveWaitingOn, type WaitingOn } from "./waiting-on.ts"
 
@@ -64,6 +64,9 @@ async function latestDecision(
   }
 }
 
+const askedIn = (task: Task, question: Question): "app" | "agent" =>
+  askedInAgent(task, [question]) ? "agent" : "app"
+
 export async function managerStatus(
   ctx: Ctx,
   task: Task,
@@ -92,6 +95,7 @@ export async function managerStatus(
   })
   return {
     question: question?.question ?? null,
+    asked_in: question === null ? null : askedIn(task, question),
     waiting_on,
     last_decision: lastDecision,
     answer_mode: answerModeInfo(frontmatter, task.answers),

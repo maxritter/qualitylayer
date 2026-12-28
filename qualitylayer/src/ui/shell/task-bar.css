@@ -304,7 +304,7 @@
 .tb-head .ir-header-decisions {
   order: 0;
 }
-.tb-head .ir-header-decisions:not(:has(fieldset, .tb-decide > *)) {
+.tb-head .ir-header-decisions:not(:has(fieldset, .tb-decide > *, .sp-outside)) {
   display: none;
 }
 .tb-head :where(.ir-header-decisions) button {

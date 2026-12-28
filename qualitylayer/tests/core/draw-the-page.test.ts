@@ -68,7 +68,9 @@ describe("every built-in factory", () => {
   })
 
   test("wants nothing on a page that the instruction leaves to the agents' file", async () => {
-    expect(phaseText("page")).toContain("**Leave out what only agents need:** commands that build")
+    expect(phaseText("page")).toContain(
+      "keep local paths, session details and agent notes out of it",
+    )
     for (const { spec, texts } of await builtins())
       for (const [id, stage] of Object.entries(spec.blueprint.stages)) {
         const [, wanted = ""] = stageText(runOf(spec, id, texts), id).split("**This factory wants")
@@ -124,26 +126,21 @@ describe("the instruction", () => {
     expect(own).toEndWith("- **Risks** (only if needed)")
   })
 
-  test("says what a Plan makes clear, what a result does, and leaves the form to the agent", () => {
+  test("says what the page is for and leaves what stands on it to the agent", () => {
     const [plan = "", result = "", stage = ""] = (["plan", "verify", "stage"] as const).map(
       (surface) => drawPage("x", "Review it.", { surface }),
     )
     for (const text of [plan, result, stage]) {
       expect(text).toContain(`<pre class="mermaid">`)
-      for (const kind of ["flowchart", "sequenceDiagram", "stateDiagram-v2", "erDiagram"])
-        expect(text).toContain(`\`${kind}\``)
-      expect(text).toContain("Headings, order and look are yours")
-      // Every form is on offer, and none is asked for (Max, 28 December 2026).
-      expect(text).toContain("none of them is a must")
-      expect(text).toContain("Many pages need none, and three are the most")
+      expect(text).toContain("as you would an artifact they had asked you for")
       expect(text).not.toContain("{shape}")
+      // Pages drawn freely were better than pages drawn to a list of duties (Max, 28 December 2026).
+      expect(text.split(/\s+/).length).toBeLessThan(420)
     }
-    // What version 15's Plan had a section for has to be clear on the page.
-    for (const word of ["problem", "stored data", "interfaces", "assumed", "keep working", "back"])
-      expect(plan).toContain(word)
-    expect(result).toContain("does not tell the Plan again")
-    expect(result).toContain("**What was tested:**")
-    expect(stage).toContain("on one real case")
+    expect(plan).toContain("present it to their team")
+    expect(plan).toContain("the page does not repeat them")
+    expect(result).toContain("what differs from the Plan")
+    expect(stage).toContain("on a real case")
   })
 
   test("leaves the proof to QualityLayer and lets no stop wait for the page", () => {
@@ -151,9 +148,7 @@ describe("the instruction", () => {
     expect(text).toContain("<section data-ql-proof></section>")
     expect(text).toContain("data-ql-evidence=")
     expect(text).toContain("data-ql-view=")
-    expect(text).toContain("nothing waits for the page")
-    // The pull request, the commit message and Jira take their words from the page.
-    expect(text).toContain("names no folder of this computer, no session and no agent note")
+    expect(text).toContain("If you cannot draw here, write the same in plain words")
   })
 
   test("a task without a factory run gets it at Plan and at Verify, never while it builds", async () => {

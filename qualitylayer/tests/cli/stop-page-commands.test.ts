@@ -116,7 +116,9 @@ test("artifact export and plan export write the page with its rows; the agent's 
     // The words are stored as they are in the archive.
     const zip = (await readFile(out(name))).toString()
     expect(zip).toContain("The command line will say which build it is.")
-    expect(zip).toContain("## How we prove it\n\n- The binary prints its version")
+    expect(zip).toMatch(
+      /## How we prove it\n\n(?:\*\*1 agreed result\*\*\n\n)?- The binary prints its version/,
+    )
   }
   const folder = await planCmd(f.ctx, ["export", "--out", out("folder")])
   if (!folder.ok) throw new Error(folder.error.message)

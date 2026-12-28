@@ -988,6 +988,12 @@ test("the band names the question the agent asks next, in place of a count, and 
   await ui.unmount()
   expect(seen.registered.join(' ')).toContain('task-pane')
   expect(seen.registered.join(' ')).not.toContain('ql-app')
+  // Where the person answers in the App, the band sends them there.
+  seen.report = { ...WAITING, question: 'Keep?', asked_in: 'app' }
+  await start($)
+  const inApp = await band($)
+  expect(await leafText(inApp, 'answer in the App: Keep?')).toBeDefined()
+  await inApp.unmount()
   // Once the question is answered the band is the step's own words again.
   seen.report = { ...WAITING, open_items: 5 }
   await start($)

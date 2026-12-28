@@ -3,13 +3,15 @@ import { continueAnsweredBatch } from "../core/run/answer-continuation.ts"
 import { appAnswerOf } from "../core/task/question-app.ts"
 import { answerBatch, askBatch, cancelBatchMore, undoBatch } from "../core/task/question-batch.ts"
 import type { Task } from "../core/task/store.ts"
-import { type Ctx, err, ok, type Result } from "../ctx.ts"
+import { type Ctx, err, type HarnessError, ok, type Result } from "../ctx.ts"
 import { refuseAskedThere } from "./one-place.ts"
 import { wakeTaskSession } from "./task-wake.ts"
 
+const STATUS: Partial<Record<HarnessError["code"], number>> = { no_task: 404, held: 409 }
+
 export const turnResponse = (result: Result<unknown>) =>
   Response.json(result.ok ? { ok: true, ...(result.data as object) } : result, {
-    status: result.ok ? 200 : result.error.code === "no_task" ? 404 : 400,
+    status: result.ok ? 200 : (STATUS[result.error.code] ?? 400),
     headers: { "cache-control": "no-store" },
   })
 

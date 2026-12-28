@@ -31,10 +31,25 @@ export function sameContent(a: Content | undefined, b: Content | undefined): boo
 
 const HASH_BATCH = 200
 
+type Hashed = { code: number }
+
+/**
+ * Names bytes, and keeps them in the repository's object store when asked to. An agent's sandbox may
+ * not let its commands write there: then the names alone still say what was approved.
+ */
+async function named<T extends Hashed>(
+  store: boolean,
+  hash: (flags: string[]) => Promise<T>,
+): Promise<T> {
+  const kept = await hash(store ? ["-w"] : [])
+  return store && kept.code !== 0 ? hash([]) : kept
+}
+
 async function linkContent(ctx: Ctx, cwd: string, path: string, store: boolean): Promise<string> {
   const target = await readlink(join(cwd, path))
-  const args = ["hash-object", ...(store ? ["-w"] : []), "--stdin"]
-  const run = await personGit(ctx, cwd, args, { input: target })
+  const run = await named(store, (flags) =>
+    personGit(ctx, cwd, ["hash-object", ...flags, "--stdin"], { input: target }),
+  )
   return run.code === 0 ? `120000 ${run.out.trim()}` : ""
 }
 
@@ -99,8 +114,9 @@ async function regularContents(
 ): Promise<Contents> {
   // Where the disk keeps no modes, git's index does, and a new file has none set.
   const known = modes ?? (await trackedModes(ctx, cwd, batch))
-  const args = ["hash-object", ...(store ? ["-w"] : []), "--", ...batch]
-  const run = await ctx.git.run(cwd, args, { fresh: true })
+  const run = await named(store, (flags) =>
+    ctx.git.run(cwd, ["hash-object", ...flags, "--", ...batch], { fresh: true }),
+  )
   const ids = run.code === 0 ? run.stdout.split("\n") : []
   const held: Contents = {}
   for (const [i, path] of batch.entries()) {

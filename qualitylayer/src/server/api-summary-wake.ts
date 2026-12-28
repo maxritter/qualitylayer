@@ -28,6 +28,9 @@ export async function pendingWakeOf(
     count: wakes.length,
     since,
     trigger: oldest?.trigger.kind ?? "gate-approved",
+    ...(wakes.some(({ trigger }) => trigger.kind === "answers-ready" && trigger.more === true)
+      ? { more: true as const }
+      : {}),
     ...(error ? { error } : {}),
   }
 }

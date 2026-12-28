@@ -3,7 +3,7 @@
 import type { TaskAttention } from "../../interaction/contracts.ts"
 import { livenessOf } from "../live/liveness.ts"
 import { STARTUP_PROMPT_LINES } from "../run/startup-prompt.ts"
-import { type AttentionTaskInput, sinceOf } from "./attention-task.ts"
+import { type AttentionTaskInput, openBatchCount, sinceOf } from "./attention-task.ts"
 
 export function terminalAttention(task: AttentionTaskInput, now: number): TaskAttention | null {
   if (task.startupPrompt !== undefined) {
@@ -69,7 +69,9 @@ export function undeliveredWakeAttention(
     return null
   const failed = Boolean(wake.error)
   const stale = wake.count > 0 && now - wake.since >= UNDELIVERED_WAKE_DELAY_MS
-  if (!failed && !stale) return null
+  // The person still answers: the agent goes on once it has every answer of the batch.
+  const answering = wake.trigger === "answers-ready" && !wake.more && openBatchCount(task) > 0
+  if (!failed && (!stale || answering)) return null
   return {
     kind: "undelivered-wake",
     summary: wake.error ?? WAKE_LABELS[wake.trigger] ?? "Wake-up waiting for agent",

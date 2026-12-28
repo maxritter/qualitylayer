@@ -4,6 +4,7 @@
 // the agent typed there is never shown. A page's own script could still repaint the rows, so in the App
 // they and the facts line stand outside the page, and an approval rests on those.
 
+import { agreedResults } from "./proof-count.ts"
 import { attrOf, type Element, elementsOf, escapeHtml, splice } from "./splice.ts"
 import type { ProofRow } from "./types.ts"
 
@@ -44,9 +45,19 @@ const factsLine = (mode: ProofMode, facts: string): string =>
 const body = (rows: readonly ProofRow[], mode: ProofMode, facts: string): string =>
   rows.length === 0
     ? ""
-    : `${STYLE}<h2>${PROOF_HEADING[mode]}</h2>${factsLine(mode, facts)}<table class="ql-proof"><tbody>${rows
-        .map((row) => rowHtml(row, mode))
-        .join("")}</tbody></table>`
+    : `${STYLE}${headed(
+        `<h2>${PROOF_HEADING[mode]}</h2>`,
+        `${factsLine(mode, facts)}<table class="ql-proof"><tbody>${rows
+          .map((row) => rowHtml(row, mode))
+          .join("")}</tbody></table>`,
+        mode === "planned" ? rows.length : null,
+      )}`
+
+/** Before the build the rows are the agreement's, one click away: the page tells its story without them. */
+const headed = (heading: string, content: string, folded: number | null): string =>
+  folded === null
+    ? `${heading}${content}`
+    : `${heading}<details><summary>${agreedResults(folded)}</summary>${content}</details>`
 
 /** An id and a label let the App jump to the section and keep a comment on it; the agent's own win. */
 function startTag(html: string, section: Element, heading: string): string {

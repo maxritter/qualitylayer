@@ -130,12 +130,33 @@ function formatTokensNote(product: ProductTokens | null): string {
   return `Tokens: read from ${product.source}: its colours (a dark twin where the file has one), type, radii and spacing; ${fonts}. Draw with these and add no colour of your own.`
 }
 
-/** The template with its token placeholders filled: the product's tokens, else the scaffold. */
+/** The variables the App gives a stop's page (ui/steps/stop/page-look.ts), by the scaffold's names. */
+const APP_LOOK: Readonly<Record<string, string>> = {
+  bg: "ground",
+  surface: "soft",
+  border: "line",
+  text: "text",
+  muted: "muted",
+  accent: "accent",
+}
+
+/**
+ * The template with its token placeholders filled: the product's tokens, else the scaffold. A page a
+ * person decides on, in a project without a look of its own, takes the App's look around it.
+ */
 export function withTokens(template: string, product: ProductTokens | null): string {
+  const appLook = template.includes("data-ql-proof") && (product === null || product.empty)
+  const scaffold = (name: string, value: string) =>
+    appLook ? `var(--page-${APP_LOOK[name]}, ${value})` : value
   const colours = new Map<string, Colour>(
-    SCAFFOLD_COLOURS.map(([name, light, dark]) => [name, { light, dark, twin: true }]),
+    SCAFFOLD_COLOURS.map(([name, light, dark]) => [
+      name,
+      { light: scaffold(name, light), dark: scaffold(name, dark), twin: true },
+    ]),
   )
   const others = new Map<string, string>(SCAFFOLD_OTHERS)
+  if (appLook)
+    others.set("--page-font", "Geist, system-ui, sans-serif").set("--font-sans", "var(--page-font)")
   if (product !== null) {
     for (const [name, colour] of product.colours) colours.set(name, colour)
     for (const [name, value] of product.others) others.set(name, value)

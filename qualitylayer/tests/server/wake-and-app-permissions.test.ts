@@ -125,6 +125,32 @@ describe("App permission prompts and undelivered wake-up visibility (#287)", () 
     })
   })
 
+  test("one answer of a batch asks nobody to wake the agent while the person still answers the rest", () => {
+    const at = Date.now()
+    const waiting = (open: number, more?: true) =>
+      resolveTaskAttention(
+        {
+          stage: "plan",
+          action: "answer",
+          created: at - 60_000,
+          batch: {
+            members: [{ id: "q1", answer: {} }, ...(open > 0 ? [{ id: "q2" }] : [])],
+          },
+          pendingWake: {
+            count: 1,
+            since: at - 30_000,
+            trigger: "answers-ready",
+            ...(more ? { more } : {}),
+          },
+        } as unknown as Parameters<typeof resolveTaskAttention>[0],
+        at,
+      )?.kind
+    expect(waiting(1)).not.toBe("undelivered-wake")
+    expect(waiting(0)).toBe("undelivered-wake")
+    // Tell me more needs the agent while the question stays open.
+    expect(waiting(1, true)).toBe("undelivered-wake")
+  })
+
   test("retryPendingWakes returns external fallback when no managed run exists and host.log appends safely", async () => {
     const repo = await tmpRepo()
     repos.push(repo)

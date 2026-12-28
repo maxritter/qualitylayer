@@ -150,8 +150,9 @@ export type StatusReport = {
   open_items: number
   /** Whether the task stands in Home's Needs you, with the App's words for it; null when it does not. */
   needs_you: { words: string } | null
-  /** The question the agent asks next in its own window, when one is open: the band names it. */
+  /** The open question: the band names it, and `asked_in` says which place asks it. */
   question: string | null
+  asked_in: "app" | "agent" | null
   /** Where the build stands during Implement: step and task. */
   progress: (BuildProgress & { words: ProgressWords }) | null
   /** What the build needs from the person (a key, a login), still open; `waiting` once nothing else is left. */

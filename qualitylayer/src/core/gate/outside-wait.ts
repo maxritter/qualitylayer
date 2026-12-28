@@ -28,10 +28,16 @@ export function outsideApp(ctx: Ctx, task: Pick<Task, "repoId" | "slug" | "repoR
  * command that ends starts the agent's next turn, one wait lasts as long as the person takes; any
  * other agent has to stay in its turn, and says once how the person can bring it back.
  */
-export const waitWords = (ctx: Ctx, command: string, until: string): string =>
-  commandEndWakes(detectAgent(ctx.env))
-    ? `run \`${command}\` in the background, once, and end your turn: it ends when ${until}, however long that takes, and that starts your next turn.`
-    : `run \`${command}\` and stay with it in this turn: when your shell hands back while it still runs, keep waiting on that same command, and run it again each time it says it is still waiting. Left in the background it cannot bring you back when ${until}. If you must end your turn before that, tell the person once that they only have to send you any message afterwards.`
+export function waitWords(ctx: Ctx, command: string, until: string): string {
+  const agent = detectAgent(ctx.env)
+  if (commandEndWakes(agent))
+    return `run \`${command}\` in the background, once, and end your turn: it ends when ${until}, however long that takes, and that starts your next turn.`
+  const handedBack =
+    agent === "codex"
+      ? "each time the shell hands back while it still runs, call `write_stdin` on its session with empty `chars` and the longest `yield_time_ms` it takes"
+      : "when your shell hands back while it still runs, keep waiting on that same command"
+  return `run \`${command}\` and stay in this turn until ${until}: ${handedBack}, and run it again each time it says it is still waiting. Your work is not done while it runs, and nothing starts your next turn when it ends. Only if you have to end your turn before that, tell the person once to send you any message afterwards.`
+}
 
 /** Whether this session waits for the person's decision in the App with `gate wait`. */
 export function waitsOutside(

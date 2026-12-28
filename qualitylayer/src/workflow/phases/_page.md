@@ -1,25 +1,21 @@
 ## Draw the page
 
-At this stop the person reads one HTML page from top to bottom: `artifacts/{page}.html`. It is for this: **{ask}**
-
-**The bar:** someone who does not know this code reads it once and can explain it to a colleague. They would notice if something was wrong. They see it before they read it: a picture comes first, and words say only what it can't.
+The person will use `artifacts/{page}.html` for this: **{ask}**
 
 {shape}
 
-**Show rather than tell, with the form that suits this change.** These are your building blocks, and none of them is a must: a screen drawn from the project's real components, a chart with its numbers on it, a table of real rows, a message or an output as it is printed, two versions side by side, a diagram, a few plain sentences. A page about a screen may live from the screen alone, and a new service from how its parts work together. Headings, order and look are yours, and another change deserves another page. Keep every constraint, edge case and promise that matters, and cut every sentence that repeats a picture.
+Read `qualitylayer artifact guide` once this session, then start with `qualitylayer artifact new {page}`; in a later round, change only what moved. Draw it in the project's own look, as you would an artifact they had asked you for.
 
-- **Two versions** of a thing carry their names and show the real difference, never a description of it. Give a wide screen a switch between them, each side marked `data-ql-view="<its caption>"` so a printed copy shows both; put small things side by side; give a measured change both numbers. Mark what is new, and make it work when it can be clicked. Start a product's screen from its own components and styles, or from the project's lasting artifact of it (`qualitylayer artifact list --lasting`), and show a small change in its section of the screen, not in the whole application.
-- **A diagram** is worth its place where a reader learns more from it than from a screen, a table or a sentence, such as new parts that work together or an order that matters. Many pages need none, and three are the most. Write it as Mermaid in a `<pre class="mermaid">`; QualityLayer draws it in the reader's own theme and gives stored data, questions and groups their colours, so set none. A `flowchart` shows parts and how they connect, or a rule with its outcomes on the arrows; a `sequenceDiagram` one run, who calls whom; a `stateDiagram-v2` a lifecycle; an `erDiagram` stored data. Draw what you read in the code, never from names alone. Its heading says what it explains. Keep it compact, `flowchart TD` unless it has only three or four short nodes. `<br/>` starts a quieter second line, such as the file with its path. Mark the one or two parts to notice, as in `A["Save"]:::focal`, and against today `:::new`, `:::changed` and `:::removed`. `end`, `style`, `class` and `default` cannot be node ids.
-- **It answers a click** with the part's connections and your line about it. So keep the boxes short and put what a reader may want to know next into comments of the diagram, one line each: `%% A: What it does here and what changes in it.`, or `%% 2: …` for the second message of a sequence.
-- **What people type and read is text:** commands, options, requests, answers and output that belong to the product stand in a `<pre>`, exactly as they are, so they can be selected.
-- **A built screen is a screenshot,** never a drawing: `<img data-ql-evidence="evidence/<file>">` shows one that `qualitylayer evidence` recorded. Give a part `data-ql-code="<path of the changed file behind it>"`, and a click on it opens that file in Code.
-- **End with an empty `<section data-ql-proof></section>`.** QualityLayer writes *How we prove it* there from Done means, and the results after the build. Never write those rows yourself.
-- **Leave out what only agents need:** commands that build or test it, file lists, review rounds, and decisions nobody but a builder would notice. They go into the agents' file, or into the file you complete the stage with. The page may go to other people, so it names no folder of this computer, no session and no agent note.
+The App shows the whole page, light and dark: no viewport heights, nothing fixed or sticky. The page may go to other people, so keep local paths, session details and agent notes out of it. What drawing shows to be wrong in your work, fix there first; a choice it opens, ask before you hand over.
 
-The page starts with a ground, text colours and type that follow the person's theme; the project's own look belongs to the screens you draw. Size follows the change: a small one fits on about one screen, a large one gets what it needs and nothing twice. Explain a term the first time. Invent nothing: run it, read it, or say that it is an example.
+QualityLayer understands these marks:
 
-If drawing or measuring shows that something in your work is wrong, fix that first; if it opens a new choice for the person, ask it before you hand over. The page never hands over a known problem as finished, and nothing on it is still open or asks to be checked: find it out, settle it or ask first.
+- `data-ql-view="<caption>"` on each view of a switch, so a printed copy shows them all.
+- `<pre class="mermaid">` is drawn in the reader's theme, so set no colours; use a diagram only where it explains more than a screen or a sentence, three at the most. `:::focal`, `:::new`, `:::changed` and `:::removed` mark a node; `<br/>` starts a quieter second line. `%% A: …` is what a click on node A says, `%% 2: …` on the second message of a sequence. `end`, `style`, `class` and `default` cannot be node ids.
+- `<img data-ql-evidence="evidence/<file>">` shows a screenshot `qualitylayer evidence` recorded.
+- `data-ql-code="<changed file>"` on a part opens that file in Code.
+- `<section data-ql-proof></section>` stays empty at the end: QualityLayer fills it from its records.
 
-The page is a QualityLayer artifact: read `qualitylayer artifact guide` once in this session for the craft, then start with `qualitylayer artifact new {page}`; in a later round, change only what moved. The App shows the page at full length, light and dark, so use no viewport heights and nothing fixed or sticky. Run `qualitylayer artifact check {page} --render` and follow its `next`, all before the command that hands this stop to the person: they are called once the page stands.
+Run `qualitylayer artifact check {page} --render` and follow its `next`, all before the command that hands this stop to the person.
 
-If you cannot draw here, nothing waits for the page: write the same in plain words under *Approach* in the Plan, under *Why* in Verify, or in the file you complete the stage with, comparisons and trade-offs included.
+If you cannot draw here, write the same in plain words under *Approach* in the Plan, under *Why* in Verify, or in the file you complete the stage with.

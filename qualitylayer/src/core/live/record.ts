@@ -23,6 +23,7 @@ import { readRun } from "../run/registry.ts"
 import { isArchived } from "../task/archive.ts"
 import { boundSlug, keyOf, sessionKey } from "../task/binding.ts"
 import { observedTarget } from "../task/bound-target.ts"
+import { isPickerTool } from "../task/picker-tools.ts"
 import { loadTask, type Task } from "../task/store.ts"
 import type { EndKind } from "./liveness.ts"
 import { agentProcess, lookupProbe, ownAgentProcess, type ProcessProbe } from "./process-probe.ts"
@@ -75,7 +76,8 @@ export type HookRow = {
   run?: { id: string; generation: number }
 }
 
-export type OpenTool = { at: number; words: string }
+/** `picker`: the call is the agent's own question dialog. */
+export type OpenTool = { at: number; words: string; picker?: boolean }
 export type ProcessRow = {
   pid: number
   agent: string | null
@@ -179,6 +181,48 @@ function endOf(event: string, payload: HookPayload): EndKind | undefined {
   return EVENT_ENDS[event]
 }
 
+/** The process walk costs time: it runs when somebody asks, and once. */
+function askedOnce(pidOf: () => number | null): () => number | null {
+  let pid: number | null | undefined
+  return () => {
+    if (pid === undefined) pid = pidOf()
+    return pid
+  }
+}
+
+async function noteNativePlan(
+  ctx: Ctx,
+  payload: HookPayload,
+  fallbackEvent: string,
+  processPid: () => number | null,
+): Promise<void> {
+  if (nativePlanReceipt(payload, fallbackEvent) && processPid() !== null)
+    await recordNativePlan(ctx, payload, fallbackEvent)
+}
+
+/**
+ * Whether a permission prompt is the agent's own question dialog, by the tool it names, else by the one
+ * that runs. That dialog waits for an answer, not for a permission, and the question itself says so.
+ */
+async function promptsQuestion(
+  ctx: Ctx,
+  dir: string,
+  end: EndKind | undefined,
+  payload: HookPayload,
+): Promise<boolean> {
+  if (end !== "permission") return false
+  const named =
+    str(payload.tool_name) || /permission to use (\w+)/i.exec(str(payload.message))?.[1] || ""
+  if (named !== "") return isPickerTool(named)
+  const open = join(dir, "open")
+  const rows = await Promise.all(
+    (await ctx.fs.readdir(open).catch(() => [] as string[])).map((file) =>
+      readJson<OpenTool>(ctx, join(open, file)),
+    ),
+  )
+  return rows.some((row) => row?.picker === true)
+}
+
 /** A review's page shows its checks stage from the first check command its agent runs. */
 async function noteReviewCheck(
   ctx: Ctx,
@@ -220,19 +264,9 @@ export async function recordHook(
     const dir = sessionDir(task.runtimeDir, key)
     await ctx.fs.mkdir(dir)
     const agent = agentOf(ctx, payload)
-    let observedPid: number | null | undefined
-    const processPid = () => {
-      if (observedPid === undefined) observedPid = pidOf()
-      return observedPid
-    }
-    if (
-      !run &&
-      agent === "codex" &&
-      nativePlanReceipt(payload, fallbackEvent) &&
-      processPid() !== null
-    ) {
-      await recordNativePlan(ctx, payload, fallbackEvent)
-    }
+    const processPid = askedOnce(pidOf)
+    if (!run && agent === "codex") await noteNativePlan(ctx, payload, fallbackEvent, processPid)
+    if (await promptsQuestion(ctx, dir, end, payload)) return
     const words = await recordHookActivity(ctx, { dir, now, event, end, payload })
     await noteReviewCheck(ctx, task, event, payload, now)
     // A turn or a session that ended runs no tool any more.

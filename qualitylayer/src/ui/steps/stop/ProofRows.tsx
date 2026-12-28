@@ -4,6 +4,7 @@
 
 import { ChevronRightIcon, LockIcon } from "lucide-react"
 import type { ReactElement } from "react"
+import { agreedResults } from "../../../core/stop/proof-count.ts"
 import type { ProofRow } from "../../../core/stop/types.ts"
 import { InlineMarkdown } from "../../reader/DocReader.tsx"
 
@@ -69,6 +70,18 @@ export function ProofSection({
 }): ReactElement | null {
   if (rows.length === 0) return null
   const heading = proofHeading(rows)
+  const title = (
+    <h2 id={PROOF_ID}>
+      {heading}
+      {locked ? (
+        <span className="stop-proof-lock" data-testid="proof-lock">
+          <LockIcon aria-hidden="true" />
+          From the records
+        </span>
+      ) : null}
+    </h2>
+  )
+  const listed = <ProofRows rows={rows} onOpen={onOpen} />
   return (
     <section
       className="stop-proof-section"
@@ -76,16 +89,21 @@ export function ProofSection({
       data-testid="stop-proof"
       style={column === null ? undefined : { marginLeft: column.left, maxWidth: column.width }}
     >
-      <h2 id={PROOF_ID}>
-        {heading}
-        {locked ? (
-          <span className="stop-proof-lock" data-testid="proof-lock">
-            <LockIcon aria-hidden="true" />
-            From the records
-          </span>
-        ) : null}
-      </h2>
-      <ProofRows rows={rows} onOpen={onOpen} />
+      {proofPlanned(rows) ? (
+        <details className="stop-proof-fold">
+          <summary>
+            <ChevronRightIcon className="stop-proof-chevron size-4" aria-hidden="true" />
+            {title}
+            <small className="stop-proof-count">{agreedResults(rows.length)}</small>
+          </summary>
+          {listed}
+        </details>
+      ) : (
+        <>
+          {title}
+          {listed}
+        </>
+      )}
     </section>
   )
 }

@@ -2,6 +2,7 @@
 
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
+import { isPickerTool } from "../task/picker-tools.ts"
 import type { EndKind } from "./liveness.ts"
 import type { HookPayload, OpenTool, ProcessRow, SubagentRow } from "./record.ts"
 import { toolWords } from "./tool-words.ts"
@@ -76,6 +77,7 @@ export async function recordHookActivity(
       await write(ctx, join(dir, "open", `${call}.json`), {
         at: now,
         words: said.now,
+        ...(isPickerTool(tool) ? { picker: true } : {}),
       } satisfies OpenTool)
     }
     return said.hook

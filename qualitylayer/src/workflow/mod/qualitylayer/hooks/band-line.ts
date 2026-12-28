@@ -33,7 +33,8 @@ const makeBandLine = (parts: string[], turn: Turn, extras: string[] = []): BandL
 const needsBandLine = (snap: Snapshot): BandLine | null => {
   const yours = snap.needs_you != null
   if (yours && typeof snap.question === 'string' && snap.question !== '' && !building(snap)) {
-    return makeBandLine([`the agent asks next: ${snap.question}`], 'you')
+    const where = snap.asked_in === 'app' ? 'answer in the App' : 'the agent asks next'
+    return makeBandLine([`${where}: ${snap.question}`], 'you')
   }
   const needs = snap.needs ?? []
   const waitsFor = needs.find(need => need.waiting)

@@ -61,7 +61,7 @@ def _tracked_test_paths(tree):
         metadata, path = row.split(b"\t", 1)
         mode, kind, _oid = metadata.split()
         decoded = path.decode("utf-8")
-        is_tracked_test = decoded.endswith((".test.ts", ".test.tsx"))
+        is_tracked_test = decoded.endswith((".test.ts", ".test.tsx", ".spec.ts"))
         if mode in (b"100644", b"100755") and kind == b"blob" and is_tracked_test:
             tracked.add(decoded)
     return tracked

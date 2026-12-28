@@ -25,6 +25,8 @@ RECORD_STATES = ("passed", "failed", "interrupted", "incomplete")
 BUILD_MODES = ("private-binary-build-source", "provided-runtime")
 HEADER_LINE_RE = re.compile(r"──── (?:FAIL )?(?:tests|src)/[^\r\n]+ ────")
 ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
+BROWSER_FAILURE_RE = re.compile(
+    r"^::error file=(qualitylayer/tests/frontend/[A-Za-z0-9_-]+\.spec\.ts),[^\r\n]*?\bline=([1-9][0-9]{0,5}),", re.MULTILINE)
 KIND_PATTERNS = (
     (re.compile(r"(?:^|\n)(?:TimeoutError:|error: Test [^\n]* timed out after [0-9]+ ?ms)"), "timeout"),
     (re.compile(r"(?:^|\n)(?:AssertionError:|error: expect\()"), "assertion"),
@@ -132,9 +134,25 @@ def failed_test_locations(scope, files, log):
         return []
 
 
+def failed_browser_tests(scope, log):
+    """Playwright writes no run record; its GitHub reporter names the file and line of each failure."""
+    try:
+        require(scope is not None and log is not None)
+        tracked = scope[2]
+        clean = ANSI_RE.sub("", read_bounded_regular(log, 8 * 1024 * 1024).decode("utf-8", errors="strict"))
+        found = {(file, int(line)) for file, line in BROWSER_FAILURE_RE.findall(clean) if file in tracked}
+        require(len(found) <= 256)
+        return [{"file": file, "line": line, "kind": "browser"} for file, line in sorted(found)]
+    except Exception:
+        return []
+
+
 def failure_metadata(scope, started, log=None):
     files = failed_test_paths(scope, (started, time.time()))
     locations = failed_test_locations(scope, files, log)
+    if not files:
+        locations = failed_browser_tests(scope, log)
+        files = sorted({row["file"] for row in locations})
     metadata = {"failedTestFiles": files, "failedTestLocations": locations}
     # Keep exact JSON values without allowing tracked filenames to become Actions commands.
     return json.dumps(metadata, ensure_ascii=True, separators=(",", ":")).replace("::", "\\u003a\\u003a").replace("#", "\\u0023").replace("%", "\\u0025")

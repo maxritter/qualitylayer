@@ -13,7 +13,7 @@ The App's Artifacts library reads the lasting registrations in
 | --- | --- |
 | App Model | `qualitylayer/artifacts/app/app-model/` |
 | Workflow | `qualitylayer/artifacts/app/workflow/` |
-| Website | `qualitylayer/artifacts/site/website-model/current/` |
+| Website | `qualitylayer/artifacts/site/website-model/`, built into its `current/` |
 | Backend | `qualitylayer/artifacts/collaboration-data-model/` |
 
 Those source paths are live dependencies of the viewer and checks, and the App
@@ -22,10 +22,9 @@ their registrations and sources together when moving them. Those directories
 hold executable model code, assets and checks.
 
 The four lasting artifacts are App Model, Backend, Website and Workflow.
-Documentation belongs to Website: its canonical sources and generated guides stay
-in `qualitylayer/artifacts/site/website-model/docs/`; the Website exporter makes
-top-level `docs--*.html` pages in `current/` with local links. Removing the redundant
-Docs registration does not delete that directory, its assets or its guide content.
+Documentation belongs to Website. `bun run site:model` (from `qualitylayer/`) builds it: the guides from
+`docs/docusaurus/docs` and `README.md`, the pages from `docs/site`. The result in `current/`, with the guides as
+`docs--*.html`, is ignored by git.
 
 Open the App Model in QualityLayer Artifacts. For a browser preview, run
 `bun run dev:models` (or `bun artifacts/app/serve.ts`) from `qualitylayer/`, then open
@@ -33,7 +32,7 @@ Open the App Model in QualityLayer Artifacts. For a browser preview, run
 and `coverage.json` are checked by `bun run check:models`) is at
 `http://127.0.0.1:8766/workflow/index.html`. The Website (`/website/<page>.html`), the docs
 (`/docs/<page>.html`) and the backend model (`/collaboration-data-model/<page>.html`)
-are served the same way: a reviewer whose browser refuses `file://` pages reads
+are served the same way, the first two after `bun run site:model`: a reviewer whose browser refuses `file://` pages reads
 them here. Every route packs the registered local
 source with QualityLayer's React runtime and content policy. Model checks live in
 `qualitylayer/artifacts/app/check/`; current App/browser testing is described in

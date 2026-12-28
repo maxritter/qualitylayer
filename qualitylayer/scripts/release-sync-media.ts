@@ -1,22 +1,19 @@
 #!/usr/bin/env bun
-// One-command media, showcase-hash, and website-model refresh.
-// Runs in the exact required order so screenshots, demo beats and website exports stay in lockstep.
+// Website pictures and showcase hashes in one go, in the order they depend on each other.
+// Pictures are retaken only for the scenes you name: what looks as before keeps its picture.
 //
 // Usage:
-//   bun run release:sync-media           # refresh captures, hashes & website model
-//   bun run release:sync-media --no-capture # sync hashes & website model without re-shooting
+//   bun run release:sync-media                      # hashes only
+//   bun run release:sync-media --only plan,verify   # retake these scenes first
 
 import { createHash } from "node:crypto"
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 
 const QL_DIR = join(import.meta.dir, "..")
 const REPO_ROOT = join(QL_DIR, "..")
 const SITE_DIR = join(REPO_ROOT, "docs/site")
 const SHOWCASE_PATH = join(SITE_DIR, "src/lib/showcase-shots.json")
-const DOCS_MODEL_DIR = join(QL_DIR, "artifacts/site/website-model/docs")
-const DOCS_MODEL_ASSETS_MAP = join(DOCS_MODEL_DIR, "assets.json")
-const DOCS_MODEL_ASSETS_DIR = join(DOCS_MODEL_DIR, "assets")
 
 function runOrThrow(label: string, cmd: string[], cwd: string): void {
   const started = performance.now()
@@ -51,43 +48,17 @@ function syncShowcaseHashes(): number {
   return changed
 }
 
-function syncDocsModelAssets(): number {
-  const assets = JSON.parse(readFileSync(DOCS_MODEL_ASSETS_MAP, "utf8")) as Record<string, string>
-  mkdirSync(DOCS_MODEL_ASSETS_DIR, { recursive: true })
-  let changed = 0
-  for (const [name, relSource] of Object.entries(assets)) {
-    const src = join(REPO_ROOT, relSource)
-    if (!existsSync(src)) throw new Error(`Missing docs-model source asset: ${src}`)
-    const dst = join(DOCS_MODEL_ASSETS_DIR, name)
-    if (!existsSync(dst) || sha256File(src) !== sha256File(dst)) {
-      copyFileSync(src, dst)
-      changed++
-    }
-  }
-  console.log(`website-model docs/assets: ${changed} asset(s) updated`)
-  return changed
-}
-
 if (import.meta.main) {
-  const skipCapture = process.argv.includes("--no-capture")
+  const at = process.argv.indexOf("--only")
+  const scenes = at < 0 ? undefined : process.argv[at + 1]
+  if (at >= 0 && !scenes) throw new Error("--only needs scene names, such as plan,verify")
   const totalStart = performance.now()
 
-  if (!skipCapture) {
-    runOrThrow("docs/site media:refresh", ["npm", "run", "media:refresh"], SITE_DIR)
+  if (scenes) {
+    runOrThrow("screenshots", ["npm", "run", "screenshots", "--", "--only", scenes], SITE_DIR)
   }
   syncShowcaseHashes()
-  syncDocsModelAssets()
-  runOrThrow(
-    "website-model docs render",
-    ["node", join(DOCS_MODEL_DIR, "render.mjs"), "--write", "--check-source"],
-    REPO_ROOT,
-  )
-  runOrThrow(
-    "website-model sync-source",
-    ["bun", join(QL_DIR, "artifacts/site/website-model/sync-source.mjs")],
-    REPO_ROOT,
-  )
-  runOrThrow("check:models --release", ["bun", "run", "check:models", "--release"], QL_DIR)
+  runOrThrow("check:models", ["bun", "run", "check:models"], QL_DIR)
   runOrThrow("showcase.test.ts", ["npx", "vitest", "run", "src/lib/showcase.test.ts"], SITE_DIR)
   runOrThrow("media:check", ["npm", "run", "media:check"], SITE_DIR)
 

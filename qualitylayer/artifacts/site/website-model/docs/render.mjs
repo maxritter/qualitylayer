@@ -1,31 +1,26 @@
-// Renders the guide pages of this model from copy.json.
-//   node render.mjs                 check: every generated page matches copy.json
-//   node render.mjs --check-source  also check docs/docusaurus/docs/*.md(x) and the shared assets
-//   node render.mjs --patch         print an apply_patch-style patch for the pages that differ
-//   node render.mjs --write         rewrite the generated pages that differ, and name them
-//   --pages <a.md,b.md>             limit the check, patch or write to these pages (copy.json keys);
-//                                   the shared assets are not pages and are left out
-// Every drifted page is reported, one per line on stderr, and the exit code is 1. --write touches
-// only the generated .html pages of this folder; authored markdown and other files are never written.
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+// Builds the docs part of the Website model into built/ (ignored by git): every guide of docs/docusaurus/docs and
+// the README as a page, the licence, the blog and changelog pages kept in this folder, and the pictures they show.
+//   node render.mjs
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, posix, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Marked } from "marked";
 
 const folder = dirname(fileURLToPath(import.meta.url));
 const repository = resolve(folder, "../../../../..");
-const { pages } = JSON.parse(readFileSync(join(folder, "copy.json"), "utf8"));
+const built = join(folder, "built");
+const guides = join(repository, "docs/docusaurus/docs");
+/** Each guide's text by its path, and the README. The changelog reads GitHub Releases; its pages are kept here. */
+const pages = { "readme.md": readFileSync(join(repository, "README.md"), "utf8") };
+for (const name of readdirSync(guides, { recursive: true }).map((path) => path.replaceAll("\\", "/")).sort())
+  if (name.endsWith(".mdx") && name !== "reference/changelog.mdx") pages[name] = readFileSync(join(guides, name), "utf8");
 const assets = JSON.parse(readFileSync(join(folder, "assets.json"), "utf8"));
-const assetRoots = ["docs/docusaurus/static/", "docs/site/public/brand/", "docs/site/public/product/", "docs/img/"];
-const relative = (path) => typeof path === "string" && path !== "" && !path.startsWith("/") && !path.includes("\\") && !path.includes("\0") && !/^[A-Za-z]:/.test(path) && path.split("/").every((part) => part !== "" && part !== "." && part !== "..");
-if (!assets || typeof assets !== "object" || Array.isArray(assets) || Object.entries(assets).some(([name, source]) => !relative(name) || name.includes("/") || !/\.(?:css|woff2|txt|webp|png|svg)$/.test(name) || !relative(source) || !(source === "qualitylayer/src/ui/brand/palette.css" || assetRoots.some((root) => source.startsWith(root))))) throw new Error("assets.json needs model filenames mapped to repository asset paths");
 const escape = (text) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
 const slug = (text) => text.replace(/<[^>]+>/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-const filename = (key) => key === "memory.md" || key === "memory.mdx" ? "index.html" : key.replace(/\.mdx?$/, ".html").replaceAll("/", "--");
-/** A guide's copy.json key from its name without extension: pages become .mdx one by one. */
-const keyOf = (base) => [`${base}.mdx`, `${base}.md`].find((key) => Object.hasOwn(pages, key)) ?? null;
+const filename = (key) => key === "memory.mdx" ? "index.html" : key.replace(/\.mdx?$/, ".html").replaceAll("/", "--");
+const keyOf = (base) => Object.hasOwn(pages, `${base}.mdx`) ? `${base}.mdx` : null;
 const groups = [
-  ["Get started", ["intro", "install", "machines", "first-task", "work-in-your-agent", "agents/native", "agents/other", "moving-from-pilot-shell"]],
+  ["Get started", ["intro", "install", "machines", "first-task", "work-in-your-agent", "agents/native", "agents/other"]],
   ["Workflow", ["steps/plan", "steps/implement", "steps/verify", "steps/pull-request"]],
   ["App and projects", ["app", "chat", "artifacts", "reference/code-health", "memory", "automations"]],
   ["Reference", ["reference/commands", "reference/settings", "reference/files", "reference/antivirus"]],
@@ -202,78 +197,26 @@ for (const [key, source] of Object.entries(pages)) {
   const toc = headings.map(({ text, id }) => `<a href="#${id}">${text}</a>`).join("");
   const theme = '<button type="button" class="theme-toggle" aria-label="Switch to dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.2A8.3 8.3 0 0 1 9.8 4a8.3 8.3 0 1 0 10.2 10.2Z"/></svg></button>';
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escape(title(key))} · Documentation model</title><meta name="description" content="Documentation review using QualityLayer’s existing Docusaurus palette and type, with selected current App illustrations."><link rel="stylesheet" href="docs.css"><script src="docs.js" defer></script></head><body><a class="skip" href="#main">Skip to main content</a><aside class="prototype-note">Local Docs model · Guide copy with selected current App illustrations. Example projects and people are fictional.</aside><header class="navbar"><a class="brand" href="intro.html">QualityLayer</a><a href="intro.html">Docs</a><button class="nav-toggle" type="button" aria-expanded="false" aria-controls="docs-nav">Browse docs</button>${theme}</header><div class="docs-layout"><nav id="docs-nav" class="docs-nav" aria-label="Docs sidebar">${nav}</nav><main id="main" tabindex="-1"><div class="breadcrumbs">Documentation</div><article id="docs-page" class="markdown" data-screen-label="${escape(title(key))}">${article}</article><footer><a href="intro.html">Overview</a> · <a href="reference--commands.html">Command reference</a><p id="retained-history">Historical changelog entries stay unchanged at their existing production URLs.</p></footer></main><nav class="toc" aria-label="On this page">${toc}</nav></div></body></html>\n`;
-  output.push({ key, name: filename(key), text: html });
+  output.push({ name: filename(key), text: html });
 }
 // These captured model states own their article bodies; the current guide renderer owns their shared navigation.
 for (const name of ["changelog.html", "changelog-loading.html", "changelog-error.html", "changelog-history.html", "changelog-history-error.html"]) {
-  const path = join(folder, name);
-  if (!existsSync(path)) throw new Error(`Retained Docs model state missing: ${name}`);
-  const source = readFileSync(path, "utf8");
+  const source = readFileSync(join(folder, name), "utf8");
   const sidebar = /(<nav\b[^>]*\bclass="docs-nav"[^>]*>)[\s\S]*?<\/nav>/g;
   if ([...source.matchAll(sidebar)].length !== 1) throw new Error(`Retained Docs model state needs one sidebar: ${name}`);
-  let text = source.replace(sidebar, (_whole, opening) => `${opening}${navigation(name.startsWith("changelog") ? "@changelog" : null)}</nav>`);
+  let text = source.replace(sidebar, (_whole, opening) => `${opening}${navigation("@changelog")}</nav>`);
   if (["changelog-loading.html", "changelog-error.html"].includes(name)) {
     text = text.replace(/<nav\b[^>]*\bclass="toc"[^>]*>[\s\S]*?<\/nav>/, "");
   }
-  output.push({ key: `@${name}`, name, text });
+  output.push({ name, text });
 }
 const licence = readFileSync(join(repository, "LICENSE"), "utf8");
-output.push({ key: "@license-source", name: "license-source.html", text: `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Repository licence · Documentation model</title><meta name="description" content="The exact repository LICENSE, reproduced for source inspection without changing its terms."><link rel="stylesheet" href="docs.css"><script src="docs.js" defer></script></head><body><a class="skip" href="#main">Skip to main content</a><aside class="prototype-note">Local Website model · Exact repository licence text, not a new grant.</aside><header class="navbar"><a class="brand" href="intro.html">QualityLayer</a><a href="intro.html">Docs</a><button class="nav-toggle" type="button" aria-expanded="false" aria-controls="docs-nav">Browse docs</button></header><div class="docs-layout"><nav id="docs-nav" class="docs-nav" aria-label="Docs sidebar">${navigation(null)}</nav><main id="main" tabindex="-1"><article class="markdown" data-screen-label="Repository licence"><h1>Repository licence</h1><pre tabindex="0" aria-label="Exact repository LICENSE">${escape(licence)}</pre></article></main></div></body></html>\n` });
-const args = process.argv.slice(2);
-const pagesFlag = args.indexOf("--pages");
-const only = pagesFlag === -1 ? null : (args[pagesFlag + 1] ?? "").split(",").map((key) => key.trim()).filter(Boolean);
-if (only !== null) {
-  const unknown = only.filter((key) => !(key in pages));
-  if (only.length === 0 || unknown.length > 0) {
-    console.error(only.length === 0 ? "--pages needs page names from copy.json, such as artifacts.mdx,reference/commands.md" : `Unknown page: ${unknown.join(", ")}`);
-    process.exit(1);
-  }
-}
-const selected = output.filter(({ key }) => only === null || only.includes(key));
-const read = (path) => existsSync(path) ? readFileSync(path, "utf8") : null;
-if (args.includes("--patch")) {
-  console.log("*** Begin Patch");
-  for (const { name, text } of selected) {
-    const path = join(folder, name);
-    const current = read(path);
-    if (current !== null) {
-      if (current === text) continue;
-      console.log(`*** Update File: ${path}\n@@\n${current.trimEnd().split("\n").map((line) => `-${line}`).join("\n")}\n${text.trimEnd().split("\n").map((line) => `+${line}`).join("\n")}`);
-      continue;
-    }
-    console.log(`*** Add File: ${path}\n${text.split("\n").filter((line, i, all) => i < all.length - 1).map((line) => `+${line}`).join("\n")}`);
-  }
-  console.log("*** End Patch");
-} else {
-  if (args.includes("--write")) {
-    const written = [];
-    for (const { name, text } of selected) {
-      if (read(join(folder, name)) === text) continue;
-      writeFileSync(join(folder, name), text);
-      written.push(name);
-    }
-    console.log(written.length === 0 ? "No generated page needed writing." : `Wrote ${written.length} generated page${written.length === 1 ? "" : "s"}: ${written.join(", ")}`);
-  }
-  const drift = [];
-  for (const { name, text } of selected) {
-    if (read(join(folder, name)) !== text) drift.push(`Docs model drift: ${name}`);
-  }
-  if (args.includes("--check-source")) {
-    for (const [key, text] of Object.entries(pages)) {
-      if (only !== null && !only.includes(key)) continue;
-      const path = key === "readme.md" ? join(repository, "README.md") : join(repository, "docs/docusaurus/docs", key);
-      if (read(path) !== text) drift.push(`Docs copy drift: ${key}`);
-    }
-    if (only === null) {
-      for (const [name, source] of Object.entries(assets)) {
-        const model = join(folder, "assets", name);
-        const shipped = join(repository, source);
-        if (!existsSync(model) || !existsSync(shipped) || !readFileSync(model).equals(readFileSync(shipped))) drift.push(`Docs asset drift: ${name}`);
-      }
-    }
-  }
-  if (drift.length > 0) {
-    console.error(drift.join("\n"));
-    process.exitCode = 1;
-  } else console.log(`Docs model matches ${selected.length} authored guide pages.`);
-}
+output.push({ name: "license-source.html", text: `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Repository licence · Documentation model</title><meta name="description" content="The exact repository LICENSE, reproduced for source inspection without changing its terms."><link rel="stylesheet" href="docs.css"><script src="docs.js" defer></script></head><body><a class="skip" href="#main">Skip to main content</a><aside class="prototype-note">Local Website model · Exact repository licence text, not a new grant.</aside><header class="navbar"><a class="brand" href="intro.html">QualityLayer</a><a href="intro.html">Docs</a><button class="nav-toggle" type="button" aria-expanded="false" aria-controls="docs-nav">Browse docs</button></header><div class="docs-layout"><nav id="docs-nav" class="docs-nav" aria-label="Docs sidebar">${navigation(null)}</nav><main id="main" tabindex="-1"><article class="markdown" data-screen-label="Repository licence"><h1>Repository licence</h1><pre tabindex="0" aria-label="Exact repository LICENSE">${escape(licence)}</pre></article></main></div></body></html>\n` });
+
+rmSync(built, { recursive: true, force: true });
+mkdirSync(built);
+cpSync(join(folder, "assets"), join(built, "assets"), { recursive: true });
+for (const [name, source] of Object.entries(assets)) copyFileSync(join(repository, source), join(built, "assets", name));
+for (const name of readdirSync(folder)) if (/\.(?:html|css|js)$/.test(name)) copyFileSync(join(folder, name), join(built, name));
+for (const { name, text } of output) writeFileSync(join(built, name), text);
+console.log(`Built ${output.length} docs pages.`);

@@ -14,7 +14,7 @@ const MODELS: Record<string, string> = {
   "app-model": "app/app-model",
   workflow: "app/workflow",
   website: "site/website-model/current",
-  docs: "site/website-model/docs",
+  docs: "site/website-model/docs/built",
 }
 
 /** The browser checks use the same local source, packer, runtime and policy as Artifacts. */

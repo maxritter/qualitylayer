@@ -1,5 +1,25 @@
 # Website model
 
+This folder shows the website and the docs as they are in the source. From `qualitylayer/`:
+
+```sh
+bun run site:model
+```
+
+It takes a second, needs the installed packages of `docs/site` and `qualitylayer`, and contacts nothing. The result
+is ignored by git: build it again after a change, and never edit it.
+
+| Part | Source | Built into |
+| --- | --- | --- |
+| Website pages | `docs/site`, through `source-entry.tsx` and `source-runtime.ts` | `current/` |
+| Guides and README | `docs/docusaurus/docs`, `README.md`, through `docs/render.mjs` | `docs/built/`, then `current/docs--*.html` |
+| Pictures in the guides | the shipped files named in `docs/assets.json` | `current/documentation/assets/` |
+| Blog and changelog states | kept in `docs/`; `docs/capture-blog.mjs` and `docs/changelog-render.mjs` write them | `current/docs--*.html` |
+| Wording preview | `natural-language.html` | `current/` |
+
+The Website artifact (`.qualitylayer/artifacts/website/artifact.json`) opens `current/`, so build once on a new
+checkout. To change the website, change its source and build. Before Max approves a design, do that in an isolated copy.
+
 ## Buying QualityLayer, 22 December 2026
 
 `/pricing` follows the design Max approved (`docs/artifacts/pricing-buy-once`): two plans, what
@@ -46,17 +66,6 @@ FAQ describes the published commercial source and contribution permissions rathe
 than a future publication; private build components and licensed product use remain
 distinct. This is the scope Max delegated for completion, not a new visual direction.
 
-The lasting **Website** artifact is registered at
-`.qualitylayer/artifacts/website/artifact.json`. Its source folder is
-`qualitylayer/artifacts/site/website-model/current`: the homepage, pricing,
-download and billing pages, the comparison pages, a static capture of the page
-a retired share link opens, and the natural-language wording preview. Documentation
-belongs to this same Website artifact: `docs/` retains its canonical `copy.json`,
-`render.mjs`, pages and assets. The normal Website exporter adds those guides as
-top-level `current/docs--*.html` pages with local navigation and rebased asset links,
-because the Library lists top-level HTML pages. Their authoring sources are never
-deleted or replaced by the redundant Library registration's removal.
-
 The v14 workflow is Plan, Implement and Verify, with the Plan approval and the
 final approval in Verify. Historical capture decisions below retain their dates
 and earlier step names as provenance; they do not define a second current workflow.
@@ -92,10 +101,7 @@ page does not promise Max reads or receives a cancellation message: owner email
 alerts are retired. Its copy is “What made you decide to cancel? Pick any that
 apply.” and “Thanks for telling us why.”; the cancellation flow is unchanged.
 
-`docs/site/index.html` is a fingerprinted source input too. Its literal
-`noscript` fallback is exported as `current/noscript.html`, with the same
-illustrations embedded unchanged, so fallback copy is visible in this model
-and cannot drift outside the source inventory.
+The literal `noscript` fallback of `docs/site/index.html` is shown as `current/noscript.html`.
 
 The application code in `docs/site` owns the interface. `source-entry.tsx`
 imports its real page components, shared navigation, styles and palette.
@@ -128,7 +134,6 @@ in TypeScript and Vite; the site's separate Radix select is not a substitute.
 The production build and prerender server share the same importer-aware aliases
 and dependency deduplication. Shared App components keep their own source imports
 while React and its consuming packages resolve from the Site's dependency root.
-The export fingerprints both that resolver and the prerender configuration.
 The screenshot producer uses a separate Vite cache from the live demo and test servers.
 The desktop homepage hero retains its approved Plan-decision framing: a1280×900
 App viewport,2664×1904with the shared neutral surround, and a readable full
@@ -161,7 +166,7 @@ captured at the native390px phone width so the current rich choices remain
 readable. Its desktop Hero viewport is unchanged. Other phone recipes keep their
 complete native groups. Draft proofs stay with the private 12.10 release
 records, outside the repository; canonical media
-and this model's export wait for the committed final App and capture inputs.
+wait for the committed final App and capture inputs.
 Plan's conversation stays at its latest message, with the composer visible and
 Jump to latest dismissed by the real scrolling behavior. The capture must not
 reset that log to the top and leave a chip covering a cut-off message.
@@ -172,25 +177,9 @@ unqualified until the current source and the displayed core-image replacement
 have passed their required checks and approval. Until that displayed approval,
 760px is used only through `--only implement-start --output-dir …
 --desktop-height 760`; the published preset stays unchanged.
-`sync-source.mjs` builds them with the site's installed Vite, React and Tailwind
-packages. The generated files in `current/` (`website.js`, the stylesheet,
-`assets-*.js`, the page HTML, `shared*.html`, `guest.css`) are not editable
-source; change `docs/site` and regenerate. One hand-written page sits beside
-them: `hero-b.html` with `hero-b-images/`. The exporter fingerprints it but does
-not write it.
-
-From the repository root:
-
-```sh
-bun qualitylayer/artifacts/site/website-model/sync-source.mjs           # regenerate (needs Chrome, about a minute)
-bun qualitylayer/artifacts/site/website-model/sync-source.mjs --check
-bun test qualitylayer/artifacts/site/website-model/check/
-bun qualitylayer/artifacts/site/website-model/check/browser.ts          # packed-viewer render check; evidence in /private/tmp/ql-website-source-review/
-```
 
 The guided demo and the presenter share `docs/site/tools/demo/story.mjs` and
-`overlay.js`. Both browser modules are committed production inputs and are
-fingerprinted by the exporter and its model checker. `present.mjs` is the
+`overlay.js`. Both browser modules are committed production inputs. `present.mjs` is the
 committed Node entry for `npm run demo` and `demo:check`; it is not bundled into
 the browser. Generated demo captures and other local demo files stay ignored.
 On a phone the storyboard opens the App's existing Menu control with or without
@@ -202,10 +191,6 @@ the guide: Next, Back, length and hide controls stay readable and keyboard
 reachable. Taking focus in the guide does not dismiss the example dialog. This
 applies only to `/app-demo` with the `guide` query; ordinary demo pages and the
 native App keep their production modal focus behavior. No approval is implied.
-
-Generation reads local source and installed dependencies. It does not run the
-production site's build or deploy plugins, load `.env` files, start the site's
-API, contact Polar, download a release or launch the installed App.
 
 ## Site navigation and author portrait
 
@@ -230,12 +215,7 @@ combined site serve the same portrait. The current `/inside` page has no separat
 speaker portrait; its existing poster, video and generated share image stay as
 they are.
 
-## Exporter files
-
-`sync-source.mjs` (the exporter), `source-entry.tsx` (the page bundle entry),
-`source-runtime.ts` (the review adapter), `guest-entry.tsx` (the guest preview
-entry) and `natural-language.html` (copied as is). `qualitylayer/scripts/models/website.ts`
-lists the same files for `bun run check:models`.
+## What the model replaces
 
 `source-runtime.ts` supplies local API responses, guards external destinations,
 connects the host theme to the site's theme store, and dispatches validated form
@@ -254,26 +234,6 @@ change.
 Max retired every public share link of older versions on 11 November 2026. `/s/<id>` answers with the site's
 404 page and reads neither the link's id nor its key. `/api/share` and its store stay as they are, so older
 Apps that still call it get valid answers.
-
-## Manifest
-
-`sync-manifest.json` records a SHA-256 for every export input (website source
-without tests, shared App source without bundles, public images and fonts, the
-site's package files, the shared App package version and the exporter files) and for every file in `current/`.
-The demo and connected tour keep that display version when substituting illustrative licence fields; no other source account fields are copied.
-`--check` fails for added, removed or changed inputs and for altered output; the
-tests show both failures in a disposable copy. `bun run check:models` and the
-commit hook use the same manifest.
-
-## Changing the website
-
-The model comes first. Prepare the proposed website source diff in an isolated
-copy with the same dependencies, run the exporter there, and bring only its
-`current/` and `sync-manifest.json` into the Website artifact for review. The
-source check against the production working files reports drift until the
-proposal is approved. After approval, apply that source diff, regenerate from
-the real files and run `--check`. Never hand-write a second set of page
-components or copy changes back from generated output.
 
 The local fixtures show the interface and its sandbox integration. Production
 billing, external media, real downloads, the installed App and deployment are

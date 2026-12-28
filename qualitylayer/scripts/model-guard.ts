@@ -48,7 +48,6 @@ function commitTree(commit: string): Tree {
     label: commit,
     list: (prefix) => [...all()].filter((path) => path.startsWith(prefix)).sort(),
     read: (path) => bytes(path)?.toString("utf8"),
-    bytes,
     has: (path) => all().has(path),
   }
 }

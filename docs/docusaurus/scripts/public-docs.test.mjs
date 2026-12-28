@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { test } from "node:test";
@@ -234,12 +233,3 @@ test("navigation names supported agents without changing their route", () => {
   for (const name of ["Claude Code", "Codex", "Cursor", "Grok", "Antigravity", "Pi", "OpenCode", "GitHub Copilot"]) assert.ok(text("agents/native/").includes(name), name);
   assert.match(page("reference/settings/"), /id="defaults"/);
 });
-
-test("the docs artifact matches the shipped guides (a docs edit without its artifact is red here)", () => {
-  const renderer = fileURLToPath(new URL("../../../qualitylayer/artifacts/site/website-model/docs/render.mjs", import.meta.url));
-  const result = spawnSync(process.execPath, [renderer, "--check-source"], { encoding: "utf8" });
-  const drift = result.stderr.split("\n").filter((line) => /^Docs (?:model|copy|asset) drift: /.test(line)).join("; ") || result.stderr;
-  assert.equal(result.status, 0, `Update qualitylayer/artifacts/site/website-model/docs/copy.json, then regenerate the pages with render.mjs --write (or inspect them with --patch): ${drift}`);
-  assert.match(result.stdout, /Docs model matches \d+ authored guide pages/);
-});
-

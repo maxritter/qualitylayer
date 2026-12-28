@@ -1,5 +1,6 @@
-import { createHash } from "node:crypto"
-import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises"
+// Builds the Website model into current/ (ignored by git): the docs pages first, then the website itself.
+//   bun run site:model   (from qualitylayer/)
+import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { createRequire } from "node:module"
 import { dirname, extname, join, relative, resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
@@ -8,56 +9,20 @@ const here = dirname(fileURLToPath(import.meta.url))
 const repo = resolve(here, "../../../..")
 const site = join(repo, "docs/site")
 const current = join(here, "current")
-const manifestPath = join(here, "sync-manifest.json")
-const sha = bytes => createHash("sha256").update(bytes).digest("hex")
 const slash = path => path.split("\\").join("/")
-async function walk(dir, skipNodeModules = false) {
+async function walk(dir) {
   const paths = []
   for (const item of await readdir(dir, { withFileTypes: true })) {
     if (item.name === ".DS_Store") continue
     const path = join(dir, item.name)
-    if (item.isDirectory()) {
-      if (skipNodeModules && item.name === "node_modules") continue
-      paths.push(...await walk(path, skipNodeModules))
-    }
+    if (item.isDirectory()) paths.push(...await walk(path))
     else if (item.isFile()) paths.push(path)
     else throw new Error(`Source export refuses non-regular entry ${path}`)
   }
   return paths.sort()
 }
-async function records(paths, root = repo) {
-  return Promise.all(paths.map(async path => {
-    const bytes = await readFile(path)
-    return { path: slash(relative(root, path)), bytes: bytes.length, sha256: sha(bytes) }
-  }))
-}
-async function sourceRecords() {
-  const source = (await walk(join(site, "src"), true)).filter(path => !/\.(test|spec)\./.test(path))
-  // The Cockpit build writes this index next to its chunks. Neither is an input.
-  const routes = join(repo, "qualitylayer/src/server/ui/route-chunks.generated.js")
-  const shared = (await walk(join(repo, "qualitylayer/src"), true)).filter(path => path !== routes && !path.endsWith(".bundle"))
-  const assets = (await walk(join(site, "public"))).filter(path => /\.(webp|png|svg|woff2)$/.test(path))
-  return records([...source, ...shared, ...assets,
-    ...await walk(join(here, "docs")),
-    join(repo, "qualitylayer/package.json"), join(repo, "LICENSE"), join(site, "index.html"), join(site, "package.json"), join(site, "package-lock.json"), join(site, "vite.config.ts"), join(site, "vercel.json"),
-    join(site, "vite-plugin-cockpit.ts"), join(site, "vite-plugin-prerender.ts"),
-    join(site, "tools/demo/overlay.js"), join(site, "tools/demo/story.mjs"),
-    join(site, "public/inside/inside-qualitylayer-share.jpg"),
-    ...["sync-source.mjs", "source-entry.tsx", "source-runtime.ts", "natural-language.html"].map(file => join(here, file)),
-  ].sort())
-}
-export async function checkSourceSync() {
-  const manifest = JSON.parse(await readFile(manifestPath, "utf8"))
-  const source = await sourceRecords()
-  if (JSON.stringify(source) !== JSON.stringify(manifest.source)) throw new Error("Website source drift: run bun qualitylayer/artifacts/site/website-model/sync-source.mjs")
-  if (sha(JSON.stringify(source)) !== manifest.sourceDigest) throw new Error("Website source digest differs from its inventory")
-  const generated = await records(await walk(current), current)
-  if (JSON.stringify(generated) !== JSON.stringify(manifest.generated)) throw new Error("Website export drift: regenerate; generated files are not editable source")
-  return { sourceFiles: source.length, generatedFiles: generated.length, sourceDigest: manifest.sourceDigest }
-}
-
 async function generate() {
-  const source = await sourceRecords()
+  await import("./docs/render.mjs")
   const requireSite = createRequire(join(site, "package.json"))
   const dependency = async name => import(pathToFileURL(requireSite.resolve(name)).href)
   const [{ build }, { default: react }, { default: tailwind }, parse5] = await Promise.all([
@@ -100,7 +65,8 @@ async function generate() {
     },
   })
   const outputs = Array.isArray(result) ? result.flatMap(value => value.output) : result.output
-  await mkdir(current, { recursive: true })
+  await rm(current, { recursive: true, force: true })
+  await mkdir(current)
   for (const file of outputs) {
     const raw = file.type === "chunk" ? file.code : file.source
     const bytes = file.fileName.endsWith(".css") ? String(raw).replace(/(\d*\.?\d+)(?:s|d)?vh\b/g, (_all, number) => `calc(var(--source-preview-height)*${Number(number) / 100})`) : raw
@@ -121,7 +87,6 @@ async function generate() {
   }
   await flush()
   const css = outputs.filter(file => file.fileName.endsWith(".css")).map(file => `<link rel="stylesheet" href="${file.fileName}">`).join("")
-  const digest = sha(JSON.stringify(source))
   const pages = [["index", "/", "Website"], ["download", "/download", "Download"],
     ["pricing", "/pricing", "Pricing"],
     ["billing", "/billing", "Billing · bought once"],
@@ -145,11 +110,11 @@ async function generate() {
     ["terms", "/terms", "Terms of service"],
     ["imprint", "/imprint", "Imprint"])
   for (const [name, route, title] of pages) await writeFile(join(current, `${name}.html`), `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Current website source, exported locally. Release and billing data are illustrative."><meta name="ql:source-digest" content="${digest}"><meta name="ql:ready-selector" content="${route === "/" ? "#hero-h" : route === "/download" ? "#dl-h" : "#root main h1"}"><title>${title} · QualityLayer</title>${css}
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Current website source, exported locally. Release and billing data are illustrative."><meta name="ql:ready-selector" content="${route === "/" ? "#hero-h" : route === "/download" ? "#dl-h" : "#root main h1"}"><title>${title} · QualityLayer</title>${css}
 <style>:root{--source-preview-height:900px}#root{height:var(--source-preview-height);overflow:auto;position:relative}.source-preview{font:13px system-ui;padding:10px 16px;border-bottom:1px solid currentColor;background:var(--ql-bg,#fff);color:var(--ql-text,#222);position:relative;z-index:100}.source-preview label{margin-left:12px}#preview-destination{max-width:36rem;padding:24px}#preview-destination::backdrop{background:#0008}</style></head>
 <body data-route="${route}"><aside class="source-preview">Local source preview. Downloads and accounts are examples; external services stay offline. <a href="docs--intro.html" data-ql-model-page>Documentation guides</a><label>State <select id="preview-scenario"><option value="ready">Ready</option><option value="loading">Loading</option><option value="error">Service error</option></select></label></aside><div id="root"><h1>${title}</h1><p>Loading the current website components.</p><noscript>This interactive source export needs JavaScript.</noscript></div><dialog id="preview-destination"><h2>External destination</h2><p></p><form method="dialog"><button>Close</button></form></dialog>${maps.map(file => `<script src="${file}"></script>`).join("")}<script src="website.js"></script></body></html>\n`)
-  await writeFile(join(current,"natural-language.html"),await readFile(join(here,"natural-language.html")))
-  pages.push(["natural-language","/natural-language","Natural-language tasks and recovery · wording preview"])
+  for (const authored of ["natural-language.html"])
+    await cp(join(here, authored), join(current, authored), { recursive: true })
   const entry = await readFile(join(site, "index.html"), "utf8")
   const fallback = /<noscript>([\s\S]*?)<\/noscript>/.exec(entry)?.[1]
   if (fallback === undefined) throw new Error("Website entry has no no-script fallback")
@@ -165,19 +130,12 @@ async function generate() {
   const localFallback = fallback.replace(/\b(src|srcset)="([^"]+)"/g, (attribute, name, value) =>
     fallbackAssets.has(value) ? `${name}="${fallbackAssets.get(value)}"` : attribute)
   await writeFile(join(current, "noscript.html"), `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Website without JavaScript</title><meta name="description" content="Literal no-script fallback from the website entry; existing illustrations are embedded unchanged."></head><body id="noscript-copy" data-screen-label="Website without JavaScript">${localFallback}</body></html>\n`)
-  pages.push(["noscript", "/", "Website without JavaScript · literal source fallback"])
-  await integrateDocumentation(pages, parse5)
-  const generated = await records(await walk(current), current)
-  const manifest = { schema: 1, sourceDigest: digest, source, generated,
-    pages: pages.map(([name, route]) => ({ page: `${name}.html`, route })),
-    adaptations: ["MemoryRouter replaces BrowserRouter for the sandbox", "API responses are local illustrative data", "public assets are embedded without re-encoding", "external destinations and film are explained locally", "analytics omitted", "validated form events stay within the sandbox", "a 900px review viewport maps viewport units and forwards source scroll measurements", "Documentation pages retain their canonical docs source and are emitted as top-level docs-- pages with rebased local links and model navigation"],
-  }
-  await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`)
-  console.log(JSON.stringify(await checkSourceSync()))
+  await integrateDocumentation(parse5)
+  console.log(`Built the Website model: ${(await walk(current)).length} files in current/.`)
 }
 
-async function integrateDocumentation(pages, parse5) {
-  const folder = join(here, "docs")
+async function integrateDocumentation(parse5) {
+  const folder = join(here, "docs/built")
   const inputs = await walk(folder)
   const documents = inputs.filter(path => dirname(path) === folder && path.endsWith(".html"))
   const names = new Map(documents.map(path => [relative(folder, path), `docs--${relative(folder, path)}`]))
@@ -211,9 +169,6 @@ async function integrateDocumentation(pages, parse5) {
     if (dependencies.has(name)) return `documentation/${value}`
     throw new Error(`Documentation model has an unresolved local destination: ${value}`)
   }
-  await rm(join(current, "documentation"), { recursive: true, force: true })
-  for (const name of await readdir(current))
-    if (/^docs--.*\.html$/.test(name)) await rm(join(current, name))
   for (const input of inputs) {
     const name = slash(relative(folder, input))
     if (name.startsWith("assets/") || /\.(?:css|js)$/.test(name)) {
@@ -234,11 +189,7 @@ async function integrateDocumentation(pages, parse5) {
       }).join(", ")}"`)
       .replace(/(<body\b[^>]*>)/i, `$1${navigation}`)
     await writeFile(join(current, names.get(name)), local)
-    pages.push([names.get(name).replace(/\.html$/, ""), `/docs/${name === "index.html" ? "memory" : name.replace(/\.html$/, "").replaceAll("--", "/")}`, "Documentation guide"])
   }
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
-  if (process.argv.includes("--check")) console.log(JSON.stringify(await checkSourceSync()))
-  else await generate()
-}
+await generate()

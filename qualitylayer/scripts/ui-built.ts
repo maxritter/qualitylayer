@@ -3,6 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { endProcesses, orphans } from "./test-reaper.ts"
+import { sweepOldResults } from "./test-sweep.ts"
 import { withEngine } from "./unlocked.ts"
 
 type Launch = (
@@ -80,6 +81,7 @@ if (import.meta.main) {
       `Ended ${left.length} process${left.length === 1 ? "" : "es"} earlier test runs left running`,
     )
   }
+  sweepOldResults(join(import.meta.dir, ".."))
   try {
     process.exit(await runUiChecks(process.argv.slice(2)))
   } catch (cause) {

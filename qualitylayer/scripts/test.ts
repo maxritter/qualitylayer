@@ -14,7 +14,7 @@ import { withoutPrivateParts } from "./test-locked.ts"
 import { TestRunRecord } from "./test-run-record.ts"
 import { noteSourceDrift, prepareTestEnvironment, prepareTestRuntime } from "./test-runtime.ts"
 import { retryFailedFiles, summarizeTestOutcomes, writeRunReport } from "./test-summary.ts"
-import { sweepStaleRunsAndOrphans } from "./test-sweep.ts"
+import { sweepOldResults, sweepStaleRunsAndOrphans } from "./test-sweep.ts"
 import { createFileRunner, freeWorkers, type Outcome, reportOutcome } from "./test-worker.ts"
 import { isUnlocked } from "./unlocked.ts"
 
@@ -71,6 +71,7 @@ if (files.length === 0) {
 }
 
 sweepStaleRunsAndOrphans()
+sweepOldResults(root)
 const runRoot = createRunRoot()
 const record = new TestRunRecord(join(root, "dist", "test-runs"), files)
 console.log(`Run record: ${record.file}`)

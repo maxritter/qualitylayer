@@ -19,21 +19,13 @@
 //             page's coverage entry staged too; and the App Model coverage check passes on the index
 //   workflow  a staged phase text, schema, core/flow.ts, core/task/stages.ts or core/docs/names.ts needs
 //             a staged Workflow artifact change; and the Workflow check passes on the index
-//   website   a staged website source file (docs/site/…, the exporter) the sync manifest records with
-//             another hash, or a new or removed one, needs the refreshed export; shared App source the
-//             export renders is a note only
 
 import type { Coverage } from "./app-coverage.ts"
-import {
-  checkAppGuardRule,
-  checkWebsiteGuardRule,
-  checkWorkflowGuardRule,
-  type GuardContext,
-} from "./guard-rules.ts"
+import { checkAppGuardRule, checkWorkflowGuardRule, type GuardContext } from "./guard-rules.ts"
 import type { Tree } from "./tree.ts"
 
 export type Change = { status: string; path: string; from?: string }
-export type Block = { rule: "app" | "workflow" | "website"; message: string; fix: string }
+export type Block = { rule: "app" | "workflow"; message: string; fix: string }
 export type Verdict = { blocks: Block[]; notes: string[]; escape?: string }
 
 /**
@@ -100,7 +92,6 @@ export async function judgeCommit(
   const ctx: GuardContext = { changes, paths, staged, index, head, options, blocks, notes }
   checkAppGuardRule(ctx)
   await checkWorkflowGuardRule(ctx)
-  checkWebsiteGuardRule(ctx)
   return { blocks, notes, escape: blocks.length ? escapeReason(message) : undefined }
 }
 

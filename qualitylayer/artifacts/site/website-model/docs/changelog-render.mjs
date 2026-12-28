@@ -35,7 +35,8 @@ function releases(state) {
 }
 const inert = html => html.replaceAll(' id="', ' data-cl-id="');
 const templates = `<template id="cl-loaded-template">${inert(releases("ready"))}</template><template id="cl-loading-template">${busy}</template><template id="cl-error-template">${problem}</template><template id="cl-history-template">${inert(releases("history"))}</template><template id="cl-history-error-template">${inert(releases("history-error"))}</template><template id="cl-older-template">${inert(release(legacy[1]))}</template>`;
-const shell = readFileSync(join(folder, "intro.html"), "utf8");
+// The page around the notes comes from the built intro guide: run render.mjs first.
+const shell = readFileSync(join(folder, "built/intro.html"), "utf8");
 for (const state of Object.keys(states)) {
   const article = `<article id="docs-page" class="markdown" data-screen-label="Native changelog"><h1 id="changelog" tabindex="-1">Changelog</h1><p>Notable changes to QualityLayer and its predecessor, Pilot Shell.</p><div id="release-content" aria-busy="${state === "loading"}">${state === "loading" ? busy : state === "error" ? problem : releases(state)}</div><p class="cl-source"><a href="${content.source}" target="_blank" rel="noopener noreferrer">Published releases on GitHub</a></p></article>`;
   const note = `<aside class="prototype-note cl-preview-note"><span>Local changelog proposal · Real, selected public releases</span><label for="changelog-state">State <select id="changelog-state">${Object.entries(states).map(([value, label]) => `<option value="${value}"${value === state ? " selected" : ""}>${label}</option>`).join("")}</select></label></aside>`;

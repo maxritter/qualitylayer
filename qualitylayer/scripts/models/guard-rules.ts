@@ -1,9 +1,6 @@
-import { APP_MODEL } from "./app-coverage.ts"
-import { checkDocs, touchesDocs } from "./docs.ts"
 import type { Finding } from "./finding.ts"
 import type { Block, Change, JudgeCommitOptions } from "./guard.ts"
 import type { Tree } from "./tree.ts"
-import { MANIFEST, REFRESH, readManifest, staleSource, websiteFindings } from "./website.ts"
 import { checkWorkflow, FLOW, NAMES, PHASES, SCHEMAS, STAGES, WORKFLOW_MODEL } from "./workflow.ts"
 
 export { checkAppGuardRule } from "./guard-app.ts"
@@ -56,24 +53,4 @@ export async function checkWorkflowGuardRule(ctx: GuardContext): Promise<void> {
       fix: `change the Workflow artifact first (${WORKFLOW_MODEL}model.json: steps, sections and their order, what the person is asked or approves; or a step page) and stage it (or name an earlier model commit with \`${UPDATED_IN}\`); if the steps, the sections and what the person sees and does are unchanged, add the line \`${TRAILER}\``,
     })
   if (!ctx.options.pairingOnly) addWholeFindings(ctx, "workflow", await checkWorkflow(ctx.index))
-}
-
-export function checkWebsiteGuardRule(ctx: GuardContext): void {
-  if (touchesDocs(ctx.paths)) addWholeFindings(ctx, "website", checkDocs(ctx.index))
-  const manifest = readManifest(ctx.index)
-  if (!manifest || ctx.paths.includes(MANIFEST)) return
-  const stale = staleSource(
-    manifest,
-    ctx.paths.filter((path) => !path.startsWith(APP_MODEL)),
-    (path) => ctx.index.bytes(path),
-  )
-  for (const finding of websiteFindings(stale, false)) {
-    if (finding.level === "error")
-      ctx.blocks.push({
-        rule: "website",
-        message: `${finding.message}; the website model is stale`,
-        fix: `${finding.fix}; if the change cannot alter a rendered page, add the line \`${TRAILER}\``,
-      })
-    else ctx.notes.push(`${finding.message}. Refresh with \`${REFRESH}\` before a release.`)
-  }
 }

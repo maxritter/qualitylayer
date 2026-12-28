@@ -31,7 +31,7 @@ colors.
 
 The command rejects internal beta-build content, remote requests and real API
 calls. A failing scene leaves its last good published image in place; fix the
-fixture or selector and rerun it. Review `capture-manifest.json` alongside the
+fixture or selector and rerun it. `npm run media:check` compares the docs' copies. Look at the
 images. Run the focused site checks and a desktop/phone pass of the affected
 gallery and its full-size image dialog.
 

@@ -1,8 +1,6 @@
-import { createHash } from "node:crypto";
-import { mkdir, rename, writeFile } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import sharp from "sharp";
-import { storyUrl } from "./config.mjs";
 
 export async function positionInScroller(locator, margin = 20) {
   await locator.evaluate((element, margin) => {
@@ -54,7 +52,7 @@ export async function presentationFrame(context, png, { phone, theme }) {
   }
 }
 
-export async function mobileHero(page, theme, output, rawOutput) {
+export async function mobileHero(page, theme, output) {
   await page.setViewportSize({ width: 390, height: 1200 });
   await fitPhoneQuestion(page);
   const card = page.getByTestId("focus-card").first();
@@ -64,26 +62,9 @@ export async function mobileHero(page, theme, output, rawOutput) {
   const box = await card.boundingBox();
   if (!box || box.x < 16 || box.y < 16) throw new Error("hero: the question card has no room for its margin: " + JSON.stringify(box));
   const png = await page.screenshot({ animations: "disabled", clip: { x: box.x - 16, y: box.y - 16, width: box.width + 32, height: box.height + 32 } });
-  const raw = await sharp(png).metadata();
   const file = `your-turn-${theme}.webp`;
-  const folder = resolve(output, "hero");
-  await mkdir(folder, { recursive: true });
-  await writeFile(resolve(rawOutput, `hero-${file.replace(/\.webp$/, ".png")}`), png);
-  const bytes = await sharp(png).webp({ lossless: true }).toBuffer();
-  await writeFile(resolve(folder, file + ".tmp"), bytes);
-  await rename(resolve(folder, file + ".tmp"), resolve(folder, file));
-  console.log(`hero/${file} ${raw.width}x${raw.height}`);
-  return {
-    file,
-    scene: "question",
-    assetGroup: "hero",
-    story: storyUrl("question"),
-    width: raw.width,
-    height: raw.height,
-    sha256: createHash("sha256").update(bytes).digest("hex"),
-    raw: { file: `hero-${file.replace(/\.webp$/, ".png")}`, width: raw.width, height: raw.height, sha256: createHash("sha256").update(png).digest("hex") },
-    frame: { kind: "consumer", padding: 12, theme },
-    sourceViewport: page.viewportSize(),
-    capture: "mobile-hero-question",
-  };
+  await mkdir(resolve(output, "hero"), { recursive: true });
+  const { width, height } = await sharp(png).webp({ lossless: true }).toFile(resolve(output, "hero", file));
+  console.log(`hero/${file} ${width}x${height}`);
+  return { file, scene: "question", hero: true };
 }

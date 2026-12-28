@@ -19,5 +19,6 @@
   // Capture scripts use createRequire(qualitylayer/package.json), where Playwright is declared.
   "ignoreDependencies": ["@playwright/test"],
   // An export that its own file still uses is code in use, not dead code.
+  "ignoreBinaries": ["cwebp", "webpmux"],
   "ignoreExportsUsedInFile": true
 }

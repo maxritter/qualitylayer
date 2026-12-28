@@ -13,7 +13,7 @@ export const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
 const STEP_LIMIT = 90_000
 
 /** Each length and motion setting once, in the two themes. */
-export const TOURS = [
+const TOURS = [
   { mode: "short", motion: "no-preference", theme: "dark" },
   { mode: "short", motion: "reduce", theme: "light" },
   { mode: "full", motion: "no-preference", theme: "light" },

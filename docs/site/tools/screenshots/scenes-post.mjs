@@ -75,5 +75,4 @@ export async function finalizeScene(page, { scene, phone, sidebarContext }) {
   if (context === "conversation") await verifyConversationComposer(page, scene);
   await POST_HANDLERS[scene]?.(page);
   await page.evaluate(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); });
-  return context;
 }

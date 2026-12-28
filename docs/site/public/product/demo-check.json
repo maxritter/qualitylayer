@@ -1,6 +1,6 @@
 {
-  "sourceCommit": "2d7807e78d35d0a964bed424c0b9a3f0f461ed97",
-  "sourceTree": "1593c8749079a869e6edbc56915e0d54f0c5ce13",
+  "sourceCommit": "8957ca7ec725205ff1f5a54076a85befbbbd232c",
+  "sourceTree": "a0b1c43575e5b76e15421f99150dde6bcccb8c58",
   "sourceInputs": {
     "docs/site/app-demo/index.html": "2ba81256d7cdf9b9e8aa7320433bd17ecaa007b78ca6706d9f8846b7f8967ead",
     "docs/site/package-lock.json": "473972330d0eb8321cddd4378e67ee69385145aefacbd5c15f6d730593e73543",
@@ -30,7 +30,7 @@
     "docs/site/tools/screenshots/layout.mjs": "85cf1c9e8d691f3869a04d060f9ca5f8394cefe81f51acc090ccb51602a4ac63",
     "docs/site/tools/screenshots/publish.mjs": "044abe5729e3d6bb151897c17daf60d194d3a7257a2798017717537bd5566671",
     "docs/site/tools/screenshots/scenes-post.mjs": "cfcd1e58f7ca7e8916e5f433216d126f885da67390174a546c1e348a2a29a057",
-    "docs/site/tools/screenshots/scenes.mjs": "dcb7d16f74b0049de8729ae513f9df3aa64522a40f16437aa6cef257cb9e3b1b",
+    "docs/site/tools/screenshots/scenes.mjs": "e52ae4c7092517d8892411ab76119ae245c08f90cee2b78795612c007d0e240c",
     "docs/site/tools/website-screenshots.mjs": "aab165eb51718b8c34784314801f1bffaaeedcb92e12d7eeeeaa056e9e90680a",
     "docs/site/vite-plugin-cockpit.ts": "12857d60870586ad508bc6a9c319b66cabeac293fdee6e8cd5f5b71ba74ec72b",
     "docs/site/vite.config.ts": "2293d16fba0c3fb814c06301ab29e4b032f7a8aff4ac7238ad6bf29c5b133bd0",
@@ -2217,7 +2217,7 @@
     "docs/site/tools/screenshots/layout.mjs": "85cf1c9e8d691f3869a04d060f9ca5f8394cefe81f51acc090ccb51602a4ac63",
     "docs/site/tools/screenshots/publish.mjs": "044abe5729e3d6bb151897c17daf60d194d3a7257a2798017717537bd5566671",
     "docs/site/tools/screenshots/scenes-post.mjs": "cfcd1e58f7ca7e8916e5f433216d126f885da67390174a546c1e348a2a29a057",
-    "docs/site/tools/screenshots/scenes.mjs": "dcb7d16f74b0049de8729ae513f9df3aa64522a40f16437aa6cef257cb9e3b1b",
+    "docs/site/tools/screenshots/scenes.mjs": "e52ae4c7092517d8892411ab76119ae245c08f90cee2b78795612c007d0e240c",
     "docs/site/tools/website-screenshots.mjs": "aab165eb51718b8c34784314801f1bffaaeedcb92e12d7eeeeaa056e9e90680a",
     "docs/site/vite-plugin-cockpit.ts": "12857d60870586ad508bc6a9c319b66cabeac293fdee6e8cd5f5b71ba74ec72b",
     "docs/site/vite.config.ts": "2293d16fba0c3fb814c06301ab29e4b032f7a8aff4ac7238ad6bf29c5b133bd0",
@@ -4378,7 +4378,7 @@
   "sourceDirtyFiles": [],
   "status": "passed",
   "mode": "private-source-build",
-  "checkedAt": "2026-12-28T09:40:34.180Z",
+  "checkedAt": "2026-12-28T09:53:57.372Z",
   "chapters": [
     "setup",
     "welcome",

@@ -56,5 +56,10 @@ export async function showVariations(page: Page): Promise<void> {
   await expect(page.getByTestId("artifact-zoom").or(shown).first()).toBeVisible()
   if (await shown.isVisible()) return shown.click()
   await artifactTools(page).click()
-  await page.getByRole("menuitem", { name: "Try a variation" }).or(shown).first().click()
+  const first = page.getByRole("menuitem", { name: "Try a variation" })
+  await expect(first.or(shown).first()).toBeVisible()
+  if (await first.isVisible()) return first.click()
+  // The switch came while the menu opened: the menu lies over it.
+  await page.keyboard.press("Escape")
+  await shown.click()
 }

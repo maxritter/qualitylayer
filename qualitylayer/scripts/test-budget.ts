@@ -10,8 +10,8 @@ import { join } from "node:path"
 
 const LIMITS = {
   /** Tests that use the App or a page in a real browser: the Playwright checks as they run, and the suite's files with a browser driver. */
-  browser: 300,
-  all: 18_000,
+  browser: 150,
+  all: 1_200,
 }
 
 const root = join(import.meta.dir, "..")

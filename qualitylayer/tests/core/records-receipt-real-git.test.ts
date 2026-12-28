@@ -1,6 +1,0 @@
-// A small change on a real repository: the final check receipt must stay valid while `next` runs in
-// Verify, and the task's own records are committed once, at the counted pass. Committing them
-// earlier moved HEAD between `check all` and `next judge`: the receipt, bound to HEAD's tree, went
-// stale, the checks ran again, rewrote the build log, and the next `next` committed it again
-// (the release gate stuck on the wordcount task).
-

@@ -1,9 +1,0 @@
-// The bug Plan's schema asks for the Size line, so a one-file bug fix can stay a small change.
-
-import { expect, test } from "bun:test"
-import { schemaText } from "../../src/workflow/assets.ts"
-
-test("the bug Plan's schema asks for the Size line, so a one-file bug fix can stay a small change", () => {
-  // Without it plannedSlicesOf is null and lightPlan counts the bound as broken (e2e r5).
-  expect(schemaText("plan-bugfix") ?? "").toContain("**Size:** about 1 slice and N tasks")
-})

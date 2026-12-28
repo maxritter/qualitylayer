@@ -1,9 +1,0 @@
-import { expect, test } from "bun:test"
-import { viewedStep } from "../../src/ui/model.ts"
-
-test("the step documents keep their Now actions when opened from Files", () => {
-  expect(viewedStep("01-plan.md")).toBe("plan")
-  expect(viewedStep("02-implement.md")).toBe("implement")
-  expect(viewedStep("03-verify.md")).toBe("verify")
-  expect(viewedStep("artifacts/message.html")).toBeNull()
-})

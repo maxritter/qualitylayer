@@ -18,11 +18,6 @@
     // Playwright --config entry and Bun.build browser fixtures named by e2e tests.
     "tests/fixtures/browser/*.tsx",
     "tests/release/*.ts",
-    // Run by hand against an installed App (native-flow.md), or spawned by git-installer.test.ts.
-    "tests/memory-e2e/installed-ui-browser.ts",
-    "tests/memory-e2e/installed-ui-observe.ts",
-    "tests/memory-e2e/native-flow-run.ts",
-    "tests/memory-e2e/git-installer-native-probe.ts",
     // scripts/build/build.ts bundles it as the file of its own that the server serves as /mermaid.js.
     "src/ui/reader/mermaid-entry.ts",
     // Opened headless by server/document-export.ts for `plan export` and `verify export`.

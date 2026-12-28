@@ -1,6 +1,0 @@
-import { send } from "./net.mjs"
-
-// Pushes one batch of postings to the service. In production this answers 401 or 503 most of the time.
-export async function syncBatch(batch) {
-  return send("/batches", batch)
-}

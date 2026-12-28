@@ -1,5 +1,0 @@
-import { send } from "./net.mjs"
-
-export async function publish(rows) {
-  return send("/rows", rows)
-}

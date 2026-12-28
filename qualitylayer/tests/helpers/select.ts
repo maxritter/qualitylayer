@@ -1,9 +1,0 @@
-// Choosing from a select in a component test. A select commits a mouse click only when the press
-// began on that option, so the test presses it, then clicks, as a pointer does.
-
-import type { Rtl } from "./dom.ts"
-
-export function chooseOption(rtl: Rtl, option: Element): void {
-  rtl.fireEvent.pointerDown(option)
-  rtl.fireEvent.click(option)
-}

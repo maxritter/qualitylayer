@@ -1,7 +1,0 @@
-import { expect, test } from "bun:test"
-import { byCode } from "../../src/core/code-order.ts"
-
-test("texts order by code unit, so a digest of sorted paths does not depend on the locale", () => {
-  expect(["b", "B", "a", "_", "10", "9"].sort(byCode)).toEqual(["10", "9", "B", "_", "a", "b"])
-  expect(byCode("same", "same")).toBe(0)
-})

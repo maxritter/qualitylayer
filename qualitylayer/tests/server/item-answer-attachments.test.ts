@@ -20,6 +20,8 @@ const base = "http://127.0.0.1:41973"
 
 async function world() {
   repo = await tmpRepo()
+  // A computer with a screen, on Linux too: without one, a new task asks in the terminal only.
+  repo.env.DISPLAY = ":0"
   const ctx = realCtx({ env: repo.env, cwd: repo.repo })
   const found = await resolveRepo(ctx)
   if (!found.ok) throw new Error(found.error.message)

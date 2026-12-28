@@ -35,6 +35,8 @@ const batch = {
 
 async function setup() {
   repo = await tmpRepo()
+  // A computer with a screen, on Linux too: without one, a new task asks in the terminal only.
+  repo.env.DISPLAY = ":0"
   repo.env.QUALITYLAYER_SESSION = "more-session"
   await repo.run(["task", "start", "more context"])
   outside = mkdtempSync(join(tmpdir(), "ql-outside-"))

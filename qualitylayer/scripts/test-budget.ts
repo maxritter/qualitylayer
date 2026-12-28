@@ -1,0 +1,98 @@
+// How many tests there may be. Tests only ever grew: each fix added one and nothing took one away, until
+// a release waited hours for tests that proved nothing new. `bun run test:budget` counts them and refuses
+// more than the limits below; `--report` says where they are and which files cost most.
+//
+// Raising a limit is Max's decision. To add a test at the limit, delete or merge a weaker one
+// (TESTING.md, "Which tests to keep"). After a cleanup, lower the limits to what is left.
+
+import { readFile } from "node:fs/promises"
+import { join } from "node:path"
+
+const LIMITS = {
+  /** Every test that drives a real browser: the Playwright checks as they run, and the suite's browser files. */
+  browser: 300,
+  all: 18_000,
+}
+
+const root = join(import.meta.dir, "..")
+const CASE = /^\s*(?:test|it)(?:\.(?:each|skipIf|if|only|failing)\([^\n]*\))?\(/gm
+const DRIVES_BROWSER = /helpers\/chrome\.ts"|\bchromium\b/
+
+/** `browser`: a file of the suite that starts a browser; Playwright counts its own. */
+type TestFile = { file: string; tests: number; browser: boolean; seconds: number }
+
+function countTests(file: string, text: string): Omit<TestFile, "seconds"> {
+  const browser = !file.startsWith("tests/frontend/") && DRIVES_BROWSER.test(text)
+  return { file, tests: text.match(CASE)?.length ?? 0, browser }
+}
+
+async function testFiles(): Promise<TestFile[]> {
+  const seconds: Record<string, number> = JSON.parse(
+    await readFile(join(root, "scripts/test-timings.json"), "utf8"),
+  )
+  const files = await Array.fromAsync(new Bun.Glob("tests/**/*.{test,spec}.{ts,tsx}").scan(root))
+  return Promise.all(
+    files.map(async (file) => ({
+      ...countTests(file, await readFile(join(root, file), "utf8")),
+      seconds: seconds[file] ?? 0,
+    })),
+  )
+}
+
+/** The Playwright checks as they run: a loop over widths or states makes many of one line. */
+function browserChecks(): number {
+  const listed = Bun.spawnSync(
+    [
+      process.execPath,
+      "x",
+      "--no-install",
+      "playwright",
+      "test",
+      "--list",
+      "--config",
+      "playwright.ui.config.ts",
+    ],
+    { cwd: root, stdout: "pipe", stderr: "inherit" },
+  )
+  const found = /^Total: (\d+) tests?/m.exec(listed.stdout.toString())?.[1]
+  if (listed.exitCode !== 0 || found === undefined)
+    throw new Error("Playwright could not list its tests; its message is above.")
+  return Number(found)
+}
+
+const total = (files: TestFile[]) => files.reduce((sum, { tests }) => sum + tests, 0)
+
+function report(files: TestFile[]): void {
+  const folders = Map.groupBy(files, ({ file }) => file.split("/")[1] ?? "")
+  const rows = [...folders].map(([folder, own]) => ({
+    folder,
+    files: own.length,
+    tests: total(own),
+    minutes: Math.round(own.reduce((sum, { seconds }) => sum + seconds, 0) / 6) / 10,
+  }))
+  console.table(rows.sort((a, b) => b.minutes - a.minutes))
+  console.table(files.toSorted((a, b) => b.seconds - a.seconds).slice(0, 40))
+}
+
+async function main(args: string[]): Promise<number> {
+  const files = await testFiles()
+  if (args.includes("--report")) report(files)
+  const counted = {
+    browser: browserChecks() + total(files.filter(({ browser }) => browser)),
+    all: total(files),
+  }
+  let over = false
+  for (const kind of ["browser", "all"] as const) {
+    const line = `${kind === "all" ? "All tests" : "Browser tests"}: ${counted[kind]} of ${LIMITS[kind]}`
+    if (counted[kind] <= LIMITS[kind]) console.log(line)
+    else {
+      over = true
+      console.error(
+        `${line}. Delete or merge weaker ones first (TESTING.md, "Which tests to keep"); only Max raises the limit.`,
+      )
+    }
+  }
+  return over ? 1 : 0
+}
+
+if (import.meta.main) process.exit(await main(process.argv.slice(2)))

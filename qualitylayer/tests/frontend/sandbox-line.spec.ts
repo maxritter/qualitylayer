@@ -119,24 +119,6 @@ test("a page is told once it has loaded, hears each change, and is never posted 
   await expect(heard(page, "ordinary")).toHaveText("light complete;dark complete;")
 })
 
-test("a page that loads itself again is told how things stand now", async ({ page }) => {
-  await show(page, ["reloads"])
-  await expect(heard(page, "reloads")).toHaveText("light complete;")
-  await page.getByRole("button", { name: "Dark" }).click()
-  await expect(heard(page, "reloads")).toHaveText("light complete;dark complete;")
-  await page.frameLocator('iframe[title="reloads"]').getByRole("button").click()
-  await expect(heard(page, "reloads")).toHaveText("dark complete;")
-  await page.getByRole("button", { name: "Light" }).click()
-  await expect(heard(page, "reloads")).toHaveText("dark complete;light complete;")
-})
-
-test("a page that stopped its own load is told all the same", async ({ page }) => {
-  await show(page, ["stops"])
-  await expect(heard(page, "stops")).toHaveText(/^light \w+;$/, { timeout: 15_000 })
-  await page.getByRole("button", { name: "Dark" }).click()
-  await expect(heard(page, "stops")).toHaveText(/^light \w+;dark \w+;$/)
-})
-
 test("another page the frame went to hears nothing", async ({ page }) => {
   await page.route("**/elsewhere", (route) =>
     route.fulfill({

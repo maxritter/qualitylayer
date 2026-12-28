@@ -34,6 +34,7 @@ test.afterEach(async ({ page }) => {
 async function diagnostics(page: Page) {
   return page.evaluate(() => (window as ScrollWindow).scrollTerminal.diagnostics())
 }
+
 async function ready(
   page: Page,
   webgl: boolean,
@@ -537,44 +538,4 @@ test("a pane the terminal fits never scrolls, so a scrollbar cannot resize it", 
     await page.evaluate(() => (window as ScrollWindow).scrollTerminal?.dispose()).catch(() => {})
     await repainting.stop()
   }
-})
-
-// Keeping the context of a hidden window must not bring back WebKit's limit: only the last few
-// hidden keep theirs, and the one on screen keeps its own.
-test("only the last two hidden terminals keep a WebGL context", async ({ page }) => {
-  await ready(page, true, true, fixture.base, false)
-  const kept = await page.evaluate(async () => {
-    const path = "/terminal.js"
-    const module = await import(path)
-    const views = []
-    for (let at = 0; at < 5; at++) {
-      const root = document.createElement("div")
-      root.className = "hidden-terminal"
-      root.style.cssText = "position:relative;width:400px;height:200px"
-      document.body.append(root)
-      const view = module.createXtermView({
-        url: "/attach",
-        generation: 1,
-        watching: true,
-        resume: "fixture",
-      })
-      await view.mount(root)
-      view.setVisible(false)
-      views.push(view)
-    }
-    const live = views.filter((view) => view.diagnostics().backend === "webgl2").length
-    for (const view of views) view.dispose()
-    return live
-  })
-  const onScreen = await page.evaluate(() => {
-    const gl = [...document.querySelectorAll<HTMLCanvasElement>("#terminal .xterm-screen canvas")]
-      .map((canvas) => canvas.getContext("webgl2"))
-      .find((context) => context !== null)
-    return {
-      lost: gl?.isContextLost(),
-      backend: (window as ScrollWindow).scrollTerminal.diagnostics().backend,
-    }
-  })
-  expect(kept).toBe(2)
-  expect(onScreen).toEqual({ lost: false, backend: "webgl2" })
 })

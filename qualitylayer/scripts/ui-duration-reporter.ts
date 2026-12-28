@@ -2,7 +2,7 @@ import { relative, sep } from "node:path"
 import type { FullConfig, FullResult, Reporter, Suite, TestResult } from "@playwright/test/reporter"
 import { writeUiHistoryReport } from "./ui-history-reporter.ts"
 
-const PROJECTS = new Set(["desktop-light", "desktop-dark", "desktop-small", "desktop-webkit"])
+const PROJECTS = new Set(["desktop", "desktop-webkit"])
 const MAX_ROWS = 128
 const MAX_ATTEMPTS = 20_000
 type DurationCase = {

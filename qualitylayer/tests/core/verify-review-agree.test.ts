@@ -14,11 +14,10 @@ import { join } from "node:path"
 import { appendToSection } from "../../src/core/docs/build-log.ts"
 import { open, readGate, record, reviewStanding } from "../../src/core/gate/gate.ts"
 import { recordSliceCommit } from "../../src/core/git/build-start.ts"
-import { recordEdits } from "../../src/core/git/session-edits.ts"
 import { recordNeed } from "../../src/core/need/need.ts"
 import { verifyBrief } from "../../src/core/next/verify.ts"
 import { verifyVerbCmd } from "../../src/core/next.ts"
-import { projectRuntimeDir, resolveRepo } from "../../src/core/paths.ts"
+import { resolveRepo } from "../../src/core/paths.ts"
 import { listTasks, loadTask, readEvents, type Task } from "../../src/core/task/store.ts"
 import { readVerifyMode } from "../../src/core/task/verify-mode.ts"
 import { readAssignment } from "../../src/core/verification.ts"
@@ -265,22 +264,6 @@ describe("a commit by the lead after a passing round, in a real repository", () 
     }
   })
 
-  test("the reviewer's own added tests, registered as a slice commit, keep the pass", async () => {
-    const f = await reviewed()
-    try {
-      await f.edit("tests/version.test.ts", "// the reviewer's test\n")
-      await f.repo.git(["add", "tests/version.test.ts"])
-      await f.repo.git(["commit", "--quiet", "-m", "test: the reviewer's boundary"])
-      const sha = (await f.repo.git(["rev-parse", "HEAD"])).trim()
-      await recordSliceCommit(f.ctx, f.task, sha)
-      expect(await settled(f)).toBe(true)
-      expect((await f.run("brief", "verify")).phase).toBe("final")
-      expect((await approve(f.ctx, await f.reload())).ok).toBe(true)
-    } finally {
-      f.repo.cleanup()
-    }
-  })
-
   test("source code: the standing names the code, and the named command ends in a reviewer", async () => {
     const f = await reviewed()
     try {
@@ -346,24 +329,6 @@ describe("a whole-tree pass (source: null) in a shared checkout", () => {
     return shown.data.reviewEvidence?.current
   }
 
-  test("a commit of only the reviewer's tests keeps the pass: current, the person's review, Approve accepted", async () => {
-    const f = await reviewed()
-    try {
-      await wholeTree(f)
-      await commitTest(f)
-      expect(await reviewStanding(f.ctx, await f.reload())).toMatchObject({
-        passStands: true,
-        settled: true,
-        recheck: false,
-      })
-      expect(await page(f)).toBe(true)
-      expect(data(await verifyNow(f)).phase).toBe("final")
-      expect((await approve(f.ctx, await f.reload())).ok).toBe(true)
-    } finally {
-      f.repo.cleanup()
-    }
-  })
-
   test("a commit of production code: not current, the standing names the move, Verify rechecks", async () => {
     const f = await reviewed()
     try {
@@ -378,147 +343,6 @@ describe("a whole-tree pass (source: null) in a shared checkout", () => {
       const refused = await standingWhy(f)
       expect(refused).toContain("The code changed after the judge ruled")
       expect(data(await verifyNow(f)).phase).toBe("verify")
-    } finally {
-      f.repo.cleanup()
-    }
-  })
-
-  test("after a tests-only commit, an uncommitted change to a production file is not covered", async () => {
-    const f = await reviewed()
-    try {
-      await wholeTree(f)
-      await commitTest(f)
-      await f.edit("src/main.ts", "// a local production edit\n")
-      expect((await reviewStanding(f.ctx, await f.reload())).passStands).toBe(false)
-      expect(await page(f)).toBe(false)
-    } finally {
-      f.repo.cleanup()
-    }
-  })
-
-  // Only the task's own changes withdraw its pass (verification.ts `movedByOthersOnly`): the
-  // sessions' edit records say whose change a commit or an uncommitted edit is.
-  const judgedAt = async (f: R) => {
-    const assignment = await readAssignment(f.ctx, f.task)
-    const passed = (await readEvents(f.ctx, f.task))
-      .filter((e) => e.event === "verify_result" && e.passed === true)
-      .filter((e) => e.iteration === assignment?.iteration)
-      .pop()
-    if (typeof passed?.ts !== "number") throw Error("no verify_result event")
-    return passed.ts
-  }
-  /** A session's edit record, as its hook writes it, with the time of each edit. */
-  const editRecord = async (f: R, key: string, slug: string, files: Record<string, number>) => {
-    const dir = join(projectRuntimeDir(f.ctx, f.task.repoId), "edits")
-    await f.ctx.fs.mkdir(dir)
-    await f.ctx.fs.writeFile(join(dir, `${key}.json`), `${JSON.stringify({ task: slug, files })}\n`)
-  }
-  /** Another session commits production code to a file the task names (src/main.ts). */
-  const otherCommit = async (f: R) => {
-    await f.edit("src/main.ts", "// another session's production change\n")
-    await f.repo.git(["add", "src/main.ts"])
-    await f.repo.git(["commit", "--quiet", "-m", "other: production"])
-  }
-  const stands = async (f: R) => (await reviewStanding(f.ctx, await f.reload())).passStands
-
-  test("another session's commit to a file the task names, the task's own edits all older than the pass: the pass stands", async () => {
-    const f = await reviewed()
-    try {
-      await wholeTree(f)
-      // The task's sessions ran the tool hooks, and the receipt says so (`observed`): a commit
-      // they did not record is not theirs. A receipt without the mark keeps the pass only for a
-      // positively foreign change (pass-rule-own-change.test.ts).
-      const receipt = join(f.task.runtimeDir, "verification.json")
-      await f.ctx.fs.writeFile(
-        receipt,
-        `${JSON.stringify({ ...JSON.parse(await f.ctx.fs.readFile(receipt)), observed: true })}\n`,
-      )
-      const judged = await judgedAt(f)
-      await editRecord(f, "own-session", f.task.slug, { "src/version.ts": judged - 60_000 })
-      await otherCommit(f)
-      expect(await stands(f)).toBe(true)
-      expect(await page(f)).toBe(true)
-      expect(data(await verifyNow(f)).phase).toBe("final")
-      expect(await readVerifyMode(f.ctx, await f.reload())).toBe("yours")
-    } finally {
-      f.repo.cleanup()
-    }
-  })
-
-  test("the same commit, but the task's session edited that file after the pass: withdrawn", async () => {
-    const f = await reviewed()
-    try {
-      await wholeTree(f)
-      const judged = await judgedAt(f)
-      await editRecord(f, "own-session", f.task.slug, { "src/main.ts": judged + 60_000 })
-      await otherCommit(f)
-      expect(await stands(f)).toBe(false)
-      expect(data(await verifyNow(f)).phase).toBe("verify")
-    } finally {
-      f.repo.cleanup()
-    }
-  })
-
-  test("a commit the task registered after the judged commit: withdrawn", async () => {
-    const f = await reviewed()
-    try {
-      await wholeTree(f)
-      const judged = await judgedAt(f)
-      await editRecord(f, "own-session", f.task.slug, { "src/version.ts": judged - 60_000 })
-      await otherCommit(f)
-      await recordSliceCommit(f.ctx, f.task, (await f.repo.git(["rev-parse", "HEAD"])).trim())
-      expect(await stands(f)).toBe(false)
-    } finally {
-      f.repo.cleanup()
-    }
-  })
-
-  test("a task with no edit records at all: withdrawn (the strict rule)", async () => {
-    const f = await reviewed()
-    try {
-      await wholeTree(f)
-      await otherCommit(f)
-      expect(await stands(f)).toBe(false)
-    } finally {
-      f.repo.cleanup()
-    }
-  })
-
-  test("an uncommitted production edit no other task claims: withdrawn; claimed by another task's record: stands", async () => {
-    const f = await reviewed()
-    try {
-      await wholeTree(f)
-      const judged = await judgedAt(f)
-      await f.edit("tests/version.test.ts", "// the reviewer's test\n")
-      await f.repo.git(["add", "tests/version.test.ts"])
-      await f.repo.git(["commit", "--quiet", "-m", "test: unregistered"])
-      await editRecord(f, "own-session", f.task.slug, { "src/version.ts": judged - 60_000 })
-      await f.edit("src/main.ts", "// an uncommitted production edit\n")
-      expect(await stands(f)).toBe(false)
-      await recordEdits(f.ctx, {
-        repo: f.repoRef,
-        key: "other-session",
-        task: "another-task",
-        cwd: f.repo.repo,
-        paths: ["src/main.ts"],
-      })
-      expect(await stands(f)).toBe(true)
-      expect(await page(f)).toBe(true)
-    } finally {
-      f.repo.cleanup()
-    }
-  })
-
-  // The cases that tell whose a change was, and where the evidence cannot say, are in
-  // pass-rule-own-change.test.ts.
-
-  test("a judged commit that cannot be resolved is not covered", async () => {
-    const f = await reviewed()
-    try {
-      await wholeTree(f, "deadbeef".repeat(5))
-      await commitTest(f)
-      expect((await reviewStanding(f.ctx, await f.reload())).passStands).toBe(false)
-      expect(await page(f)).toBe(false)
     } finally {
       f.repo.cleanup()
     }

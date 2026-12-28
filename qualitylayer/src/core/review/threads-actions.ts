@@ -1,4 +1,4 @@
-// Validating Cockpit review actions into typed ReviewEvents.
+// Validating review actions into typed ReviewEvents.
 
 import { randomUUID } from "node:crypto"
 import { err, ok, type Result } from "../../ctx.ts"
@@ -13,7 +13,6 @@ import {
 import { reviewAnchor } from "./threads-wire.ts"
 
 const MAX_TEXT = 4000
-const VERDICT_STATES = new Set(["approved", "changes", "commented"])
 
 const bad = (message: string) => err({ code: "bad_args" as const, message })
 const words = (value: unknown) => (typeof value === "string" ? value.trim() : "")
@@ -80,21 +79,7 @@ function decisionEvent(
   })
 }
 
-function verdictEvent(
-  action: Extract<ReviewAction, { t: "verdict" }>,
-  at: EventMeta,
-): Result<ReviewEvent> {
-  if (!VERDICT_STATES.has(action.state)) return bad("unknown verdict")
-  const note = words(action.text)
-  return ok({
-    ...at,
-    t: "verdict",
-    state: action.state,
-    ...(note !== "" ? { text: note.slice(0, MAX_TEXT) } : {}),
-  })
-}
-
-/** Check what the Cockpit sent and give it its ids; the thread it names must exist. */
+/** Check a word for the log and give it its ids; the thread it names must exist. */
 export function eventFrom(
   action: ReviewAction,
   made: { id: string; now: number; by: string; src: ReviewSource },
@@ -117,7 +102,6 @@ export function eventFrom(
         ? ok({ ...at, t: "reopen", thread: a.thread })
         : bad(`the review has no thread "${a.thread}"`)
     },
-    verdict: () => verdictEvent(action as Extract<ReviewAction, { t: "verdict" }>, at),
     rereview: () => {
       const to = words((action as Extract<ReviewAction, { t: "rereview" }>).to)
       return to === "" ? bad("name who to ask again") : ok({ ...at, t: "rereview", to })

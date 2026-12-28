@@ -139,6 +139,7 @@ async function moveEntry(io: MemoryRepositoryIO, entry: Entry): Promise<boolean>
   return replace && entry.current !== null
 }
 
+// Until version 17: lessons in `.qualitylayer/memories`, which 15.x moved at an export.
 /** The caller holds the repository lock. Import and ordinary reads never invoke this move. */
 export async function migrateLegacyMemories(
   io: MemoryRepositoryIO,

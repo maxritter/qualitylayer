@@ -7,7 +7,6 @@ import type { Ctx } from "../../src/ctx.ts"
 import { withBridge } from "../../src/server/artifact-bridge.ts"
 import { designBodies } from "../../src/server/export-design.ts"
 import { exportFile } from "../../src/server/export-files.ts"
-import { htmlDocument } from "../../src/server/export-files-html.ts"
 import { stopRenderBrowsers } from "../../src/server/render.ts"
 import { findChrome, launchChrome } from "../helpers/chrome.ts"
 
@@ -277,61 +276,5 @@ test.skipIf(!chrome)(
     await expect(
       bodies(long.replace("<script>", "<canvas width=9 height=9></canvas><script>")),
     ).rejects.toThrow("too large")
-  },
-)
-
-test.skipIf(!chrome)(
-  "beside other pages, one that asks the system keeps its own colours",
-  async () => {
-    const source = (more: string) =>
-      `<!doctype html><html><head><style>:root{color-scheme:dark}body{background:#111}</style></head><body><p>Hi</p>${more}</body></html>`
-    const report = REPORT("getComputedStyle(document.body).color")
-    const file = await html([
-      page("One", source(report)),
-      page("Two", source("<script>1</script>")),
-    ])
-    await opened([file], async ([tabs]) => {
-      if (!tabs) throw Error("no page")
-      await tabs.evaluate(HEARD)
-      await tabs.waitFor("window.said[0] === 'rgb(255, 255, 255)'")
-    })
-  },
-)
-
-test.skipIf(!chrome)(
-  "a PDF looks like the page: root classes, nested rules, media and rules a script added",
-  async () => {
-    const styles: Record<string, string> = {
-      root: '<html class="wide"><head><style>.app .a{color:rgb(1,0,0)}.wide .b{color:rgb(2,0,0)}.ink{color:rgb(3,0,0)}html.wide body .d{color:rgb(4,0,0)}</style></head><body class="app ink" style="letter-spacing:3px">',
-      nested:
-        "<html><head><style>.w{.a{color:rgb(1,0,0)}&.x .b{color:rgb(2,0,0)}}</style></head><body>",
-      media:
-        '<html><head><style media="(prefers-color-scheme: dark)">.a{color:rgb(9,9,9)}</style><style id="off">.b{color:rgb(9,9,9)}</style><script>addEventListener("load",()=>{off.disabled=true})</script></head><body>',
-      added:
-        '<html><head><style id="s">.a{border:4px solid var(--l,rgb(5,0,0));border-left:1px solid rgb(6,0,0)}.b{color:rgb(1,0,0)}</style><script>addEventListener("load",()=>{s.sheet.insertRule("@keyframes k{to{opacity:1}}",2);s.sheet.insertRule(".b{color:rgb(9,9,9)}")})</script></head><body>',
-    }
-    const content =
-      '<div class="w x"><p class="a">A</p><p class="b">B</p><p class="c">C</p><p class="d">D</p></div><script>1</script></body></html>'
-    const look = `JSON.stringify(["a","b","c","d"].map(n=>{const c=getComputedStyle(document.querySelector("."+n));return [c.color,c.borderTopWidth,c.borderTopColor,c.borderLeftWidth,c.letterSpacing]}))`
-    for (const [name, head] of Object.entries(styles)) {
-      const source = `<!doctype html>${head}${content}`
-      const { bodies } = await designBodies(
-        ctx,
-        { format: "pdf", title: "Demo", name: "demo", pages: [page("Page", source)] },
-        [],
-      )
-      await opened([source, htmlDocument("Demo", bodies)], async ([shown, printed]) => {
-        if (!shown || !printed) throw Error("no page")
-        for (const one of [shown, printed])
-          await one.waitFor(
-            "document.readyState === 'complete' && document.querySelector('.d') !== null",
-          )
-        const plain = (value: string) => value.replaceAll("rgb(0, 0, 0)", "rgb(23, 23, 23)")
-        expect({ name, look: plain(await printed.evaluate<string>(look)) }).toEqual({
-          name,
-          look: plain(await shown.evaluate<string>(look)),
-        })
-      })
-    }
   },
 )

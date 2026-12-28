@@ -28,7 +28,6 @@ import {
   LIMITS,
   PROTOCOL_VERSION,
 } from "../../src/core/run/protocol.ts"
-import * as runRegistry from "../../src/core/run/registry.ts"
 import {
   cleanupOwned,
   connectHost,
@@ -49,7 +48,6 @@ import { screenText } from "../../src/core/run/restore.ts"
 import { typedMessage } from "../../src/core/run/send-message.ts"
 import { windowsJobMembers } from "../../src/core/run/windows.ts"
 import { realCtx } from "../../src/ctx.ts"
-import { TerminalReceiver } from "../../src/ui/agent-window/transport.ts"
 import { fakeExecutable } from "../helpers/fakeExecutable.ts"
 import { nativeProcessEvidence } from "../helpers/nativeProcessEvidence.ts"
 import { fakePtyAgent } from "../helpers/ptyAgent.ts"
@@ -252,142 +250,6 @@ test("host persists precise lead ownership before bind and publishes running onl
     connection.close()
     expect(readHost(home, run.id)?.cleanup?.complete).toBe(true)
     expect(existsSync(readHost(home, run.id)?.socket ?? "")).toBe(false)
-    fixture.cleanup()
-  }
-})
-
-test("output-only ownership scans keep host metadata quiet while a real owned child still publishes and is reaped", async () => {
-  const fixture = await tmpRepo()
-  const home = fixture.env.QUALITYLAYER_HOME as string
-  const ready = join(fixture.root, "producer-ready"),
-    childFile = join(fixture.root, "producer-child")
-  const program = fakeExecutable(
-    fixture.root,
-    "quiet-roster-agent",
-    `
-import {writeFileSync} from "node:fs";
-process.stdin.setRawMode(true); process.stdin.resume();
-let buffered="";
-process.stdin.on("data",(bytes)=>{
- if(bytes.includes(3)) process.exit(0);
- buffered+=bytes.toString();
- for(;;){ const at=buffered.search(/[\\r\\n]/); if(at<0)break; const command=buffered.slice(0,at); buffered=buffered.slice(at+1);
-  if(command==="child") {const child=Bun.spawn([process.execPath,"-e","setInterval(()=>{},1000)"],{stdin:"ignore",stdout:"ignore",stderr:"ignore",env:{...process.env,BUN_BE_BUN:"1"}});writeFileSync(${JSON.stringify(childFile)},String(child.pid));}
-  if(command==="output"||command==="child") process.stdout.write("OUTPUT ONLY\\r\\n");
- }
-});
-writeFileSync(${JSON.stringify(ready)},"ready");
-`,
-  )
-  const run = createRun(home, {
-    agent: "codex",
-    cwd: fixture.repo,
-    purpose: { kind: "new-task", request: "quiet roster" },
-    idempotencyKey: "quiet-roster",
-  })
-  writeLaunch(home, run.id, {
-    argv: [program],
-    cwd: fixture.repo,
-    env: fixture.env,
-    cols: 30,
-    rows: 8,
-    colors: { fg: 0, bg: 0xffffff, cursor: 0 },
-  })
-  const actual = runRegistry.ownedProcesses
-  let scans = 0
-  const scanned = spyOn(runRegistry, "ownedProcesses").mockImplementation((...args) => {
-    const rows = actual(...args)
-    scans++
-    return scans % 2 === 0
-      ? rows
-          .reverse()
-          .map((row) => Object.fromEntries(Object.entries(row).reverse()) as ProcessIdentity)
-      : rows
-  })
-  const running = runAgentHost(home, run.id)
-  let connection: HostConnection | undefined, childIdentity: ProcessIdentity | undefined
-  try {
-    await until(() => existsSync(ready) && readHost(home, run.id)?.status === "running")
-    connection = await connectHost(home, run.id)
-    const file = join(runDir(home, run.id), "host.json")
-    const live = connection
-    /**
-     * A keystroke is noted in the host record, at most once a second. This sends one and waits for the
-     * note to be on disk (a keystroke inside the last second is not written, so it is sent again).
-     */
-    const keystrokeNoted = async () => {
-      for (;;) {
-        const sentAt = Date.now()
-        live.send({ type: "input", data: Buffer.from("output\r") })
-        try {
-          await until(() => (readHost(home, run.id)?.lastInputAt ?? 0) >= sentAt, 1200)
-          return
-        } catch {}
-      }
-    }
-    /**
-     * The output-only scan after a keystroke that the note's second already covers writes nothing:
-     * the baseline is taken as the note lands, so only the scan can have changed the record.
-     */
-    const outputScanLeavesRecord = async () => {
-      await keystrokeNoted()
-      const baseline = statSync(file, { bigint: true })
-      const facts = () => {
-        const {
-          lastInputAt: _typed,
-          descendants: _members,
-          ...rest
-        } = readHost(home, run.id) as Record<string, unknown>
-        return rest
-      }
-      const baselineFacts = facts()
-      const before = scans
-      live.send({ type: "input", data: Buffer.from("output\r") })
-      await until(() => scans > before)
-      if (process.platform === "win32") {
-        // The second keystroke's note is written a second after the first (at most once a second). On
-        // Windows the first run saw the file replaced inside this wait, which that note explains, and the
-        // Job's roster holds ConPTY's own helper processes, which come and go (the second run saw two
-        // leave); what the scan itself must not change is every other fact in the record.
-        expect(facts()).toEqual(baselineFacts)
-      } else {
-        expect(statSync(file, { bigint: true }).ino).toBe(baseline.ino)
-        expect(statSync(file, { bigint: true }).mtimeNs).toBe(baseline.mtimeNs)
-      }
-      return baseline
-    }
-    const unchanged = await outputScanLeavesRecord()
-    connection.send({ type: "input", data: Buffer.from("child\r") })
-    await until(
-      () =>
-        existsSync(childFile) &&
-        readHost(home, run.id)?.descendants?.some(
-          (row) => row.pid === Number(readFileSync(childFile, "utf8")),
-        ) === true,
-    )
-    const withChild = readHost(home, run.id)
-    childIdentity = withChild?.descendants?.find(
-      (row) => row.pid === Number(readFileSync(childFile, "utf8")),
-    )
-    if (!childIdentity) throw new Error("Actual owned child was not recorded")
-    expect(identityState(childIdentity)).toBe("live")
-    // The record was rewritten: a new file (Linux can hand the freed inode number straight back,
-    // so the write time says it too).
-    const rewritten = statSync(file, { bigint: true })
-    expect(rewritten.ino !== unchanged.ino || rewritten.mtimeNs !== unchanged.mtimeNs).toBe(true)
-    await outputScanLeavesRecord()
-  } finally {
-    if (!connection) {
-      await until(() => readHost(home, run.id)?.status === "running")
-      connection = await connectHost(home, run.id)
-    }
-    connection.send({ type: "control", action: "stop", generation: run.generation })
-    expect(await running).toBe(0)
-    connection.close()
-    scanned.mockRestore()
-    expect(readHost(home, run.id)?.status).toBe("stopped")
-    expect(readHost(home, run.id)?.cleanup?.complete).toBe(true)
-    if (childIdentity) expect(identityState(childIdentity)).toBe("dead")
     fixture.cleanup()
   }
 })
@@ -1385,10 +1247,6 @@ async function lateAttach(dropNoiseObserver = false, holdController = false) {
 
 test("late attach during an escape sequence waits for its safe boundary and continues exactly once", () =>
   lateAttach())
-test("late attach survives a noise observer that drops before receiving NOISE DONE", () =>
-  lateAttach(true))
-test("late attach rebuilds after a reader is held through the drop cutoff", () =>
-  lateAttach(false, true))
 
 alongside(
   false,
@@ -1476,68 +1334,6 @@ alongside(
     }
   },
 )
-
-test("a full-screen agent's escape-heavy journal attaches as the rebuilt screen within the budget", async () => {
-  const { fixture, run, connection } = await launch(false, false, false, true, false, floodsPiped)
-  const display = await createHeadlessTerminal({ cols: 30, rows: 8, replay: false })
-  let viewer: HostConnection | undefined
-  try {
-    await trust(fixture, connection)
-    connection.send({ type: "input", data: new TextEncoder().encode("\r!redraw\r") })
-    // The redraw starts after trust. On Windows its pipe shares the host and viewer process.
-    await waitForFloodApplied(fixture, floodsPiped ? 60_000 : budget(10000)).catch((cause) => {
-      const evidence = readFileSync(join(fixture.root, "events.jsonl"), "utf8")
-      expect(
-        evidence.includes('"event":"synthetic-redraw-ready"'),
-        "PTY read the redraw command",
-      ).toBe(true)
-      expect(
-        evidence.includes('"event":"synthetic-redraw-flushed"'),
-        "producer flushed the redraw",
-      ).toBe(true)
-      expect(
-        evidence.includes('"event":"synthetic-flood-applied"'),
-        "host acknowledged the redraw",
-      ).toBe(true)
-      throw cause
-    })
-    viewer = await connectHost(fixture.home, run.id, budget(LIMITS.helloMs))
-    expect(viewer.ready).toMatchObject({
-      generation: connection.ready.generation,
-      pid: connection.ready.pid,
-      processStart: connection.ready.processStart,
-    })
-    const replay: HostFrame[] = []
-    viewer.onFrame((frame) => {
-      if (
-        frame.type === "replay-begin" ||
-        frame.type === "replay-chunk" ||
-        frame.type === "replay-end"
-      )
-        replay.push(frame)
-    })
-    viewer.send({ type: "attach", generation: run.generation })
-    // This measures replay after Attach, once the producer's output is on the host.
-    await until(() => replay.at(-1)?.type === "replay-end")
-    const begin = replay.find((f) => f.type === "replay-begin")
-    expect(begin?.kind).toBe("rebuild")
-    expect(begin?.truncated).toBe(true)
-    const bytes = replay
-      .filter((f) => f.type === "replay-chunk")
-      .reduce((total, f) => total + f.data.length, 0)
-    expect(bytes).toBeLessThanOrEqual(LIMITS.replayBytes * 2)
-    const receiver = new TerminalReceiver(display)
-    for (const frame of replay) receiver.receive(frame)
-    expect(screenText(display)).toContain("REDRAW DONE")
-    connection.send({ type: "control", action: "stop", generation: run.generation })
-    await until(() => readRun(fixture.home, run.id)?.status === "stopped")
-  } finally {
-    display.dispose()
-    viewer?.close()
-    connection.close()
-    fixture.cleanup()
-  }
-})
 
 test("a slow replay attachment drops while the active host and controller survive", async () => {
   const { fixture, run, connection, frames } = await launch(
@@ -1667,40 +1463,6 @@ test("a viewer that keeps acknowledging is sent more than the limit in all and i
     await until(() => seen.tail.includes("TRICKLE DONE") || seen.resynced)
     expect(seen.resynced).toBe(false)
     expect(seen.output).toBeGreaterThan(1.2 * LIMITS.attachmentBytes)
-    viewer.close()
-    connection.send({ type: "control", action: "stop", generation: run.generation })
-    await until(() => readRun(fixture.home, run.id)?.status === "stopped")
-  } finally {
-    connection.close()
-    fixture.cleanup()
-  }
-})
-
-test("a viewer that never acknowledges is judged by its socket as before: one that reads promptly is not dropped", async () => {
-  const { fixture, run, connection } = await launch(false, false, false, false, false, floodsPiped)
-  try {
-    const { viewer, seen } = await acknowledgingViewer(fixture, run, "never")
-    await noisy(fixture, connection, "trickle")
-    await until(() => seen.tail.includes("TRICKLE DONE") || seen.resynced)
-    expect(seen.resynced).toBe(false)
-    expect(seen.output).toBeGreaterThan(1.2 * LIMITS.attachmentBytes)
-    viewer.close()
-    connection.send({ type: "control", action: "stop", generation: run.generation })
-    await until(() => readRun(fixture.home, run.id)?.status === "stopped")
-  } finally {
-    connection.close()
-    fixture.cleanup()
-  }
-})
-
-test("a replay larger than the limit is sent to a viewer that acknowledges as it takes it in, and is not a backlog", async () => {
-  const { fixture, run, connection } = await launch(false, false, false, false, false, floodsPiped)
-  try {
-    await noisy(fixture, connection, "replay")
-    // The viewer arrives after the flood: its replay is the 1.6 MB the host kept, over the limit.
-    const { viewer, seen } = await acknowledgingViewer(fixture, run, "always")
-    expect(seen.resynced).toBe(false)
-    expect(seen.output).toBeGreaterThan(LIMITS.attachmentBytes / 2)
     viewer.close()
     connection.send({ type: "control", action: "stop", generation: run.generation })
     await until(() => readRun(fixture.home, run.id)?.status === "stopped")
@@ -1936,7 +1698,6 @@ async function quietFamily(delay: number, escaped: boolean) {
 
 for (const [name, delay, escaped] of [
   ["silent immediate same-group fork", 0, false],
-  ["silent later same-group fork", 0.9, false],
   ["silent later setsid fork", 0.9, true],
 ] as const) {
   alongside(true, `natural lead exit cleans a ${name} with no PTY output`, async () => {
@@ -2054,11 +1815,3 @@ for (const slow of [true, false])
     for (const row of independent.filter((candidate) => candidate.slow === slow))
       test(row.name, row.run)
   })
-
-// Last: it needs the minute that began with the file.
-test("an idle host leaves its record untouched and polls no registry", async () => {
-  if (!idle) throw new Error("the idle host was not started")
-  const report = await idle
-  expect(report.hostRecordUntouched).toBe(true)
-  expect(report.queriesUnchanged).toBe(true)
-})

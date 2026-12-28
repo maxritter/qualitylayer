@@ -10,13 +10,12 @@ import {
   type ReviewEvent,
   readReview,
   sayInReview,
-  toWire,
 } from "../../src/core/review/threads.ts"
 import { settleDecisions } from "../../src/core/review/triage.ts"
 import type { Task } from "../../src/core/task/store.ts"
 import { readOwn } from "../../src/core/team/own-log.ts"
 import { memCtx } from "../helpers/memCtx.ts"
-import { storeTeamComments } from "../helpers/team-comments.ts"
+import { asWritten, storeTeamComments } from "../helpers/team-comments.ts"
 
 let counter = 0
 const say = (
@@ -70,7 +69,7 @@ describe("foldReview", () => {
     const member = (name: string, email: string, state: "changes" | "approved") => {
       const event = say(name, { t: "verdict", state })
       const opened = fromWire({
-        ...toWire(event),
+        ...asWritten(event),
         id: event.id,
         author: name,
         source: "team",
@@ -193,8 +192,8 @@ describe("foldReview", () => {
   })
 })
 
-describe("the wire form", () => {
-  test("every event survives a comment on the team backend", () => {
+describe("a review an older App shared", () => {
+  test("every event is read back from the comment it was carried in", () => {
     const bodies: ReviewBody[] = [
       { t: "thread", thread: "t1", anchor: done2, text: "Hm." },
       { t: "reply", thread: "t1", text: "Checking." },
@@ -207,15 +206,12 @@ describe("the wire form", () => {
     ]
     for (const body of bodies) {
       const event = say("Ben", body)
-      const wire = toWire(event)
-      // The backend needs a remark or a verdict on every comment.
-      expect(wire.remark !== "" || wire.verdict !== undefined).toBe(true)
       const back = fromWire({
         id: "9",
         author: "Ben",
         created: event.at,
         source: "team",
-        ...wire,
+        ...asWritten(event),
         ...(body.t === "decision" || body.t === "rereview" ? { owner: true as const } : {}),
       })
       expect(back).toMatchObject({ ...body, by: "Ben", at: event.at, src: "team" })
@@ -245,12 +241,6 @@ describe("the wire form", () => {
         remark: "y",
       }),
     ).toBeNull()
-  })
-
-  test("a verdict carries the vote the team backend already understands", () => {
-    expect(toWire(say("Ben", { t: "verdict", state: "approved" })).verdict).toBe("approve")
-    expect(toWire(say("Ben", { t: "verdict", state: "changes" })).verdict).toBe("changes")
-    expect(toWire(say("Ben", { t: "verdict", state: "commented" })).verdict).toBeUndefined()
   })
 })
 

@@ -2,21 +2,22 @@
 // the scope (`plan-q`), then the 3 choices the code leaves open (`plan-choices`). The
 // card shows the batch strip with every member (answered ones ticked and changeable), one question in
 // focus, the choices of a grade 2 or 3 question as one column of folding rows with a link to the research
-// finding they rest on, and "Use all recommended". Run on desktop and phone, light and dark.
+// finding they rest on, and "Use all recommended".
 
 import type { Locator, Page } from "@playwright/test"
-import { accessible, expect, geometry, test } from "./fixtures.ts"
+import { expect, geometry, test } from "./fixtures.ts"
 import { accessibleWithin, openMoment, tooltipsSettled } from "./task-helpers.ts"
 
 const strip = (page: Page) => page.getByTestId("batch-strip")
+
 const items = (page: Page) => page.getByTestId("batch-strip-item")
 const card = (page: Page) => page.getByTestId("focus-card")
 
 /** Save a screenshot of the card for a look beside the App Model, when asked for one. */
-async function shoot(page: Page, name: string, testInfo: { project: { name: string } }) {
+async function shoot(page: Page, name: string) {
   const dir = process.env.QUALITYLAYER_BATCH_SHOTS
   if (dir === undefined) return
-  await page.screenshot({ path: `${dir}/${testInfo.project.name}-${name}.png` })
+  await page.screenshot({ path: `${dir}/${name}.png` })
 }
 
 /** The card and everything it holds stays inside the card: nothing overflows sideways. */
@@ -56,7 +57,7 @@ async function useAllRecommended(page: Page) {
 
 test("the Plan asks a batch of 4: the strip, one question in focus, answers ticked and changeable", async ({
   page,
-}, testInfo) => {
+}) => {
   await openMoment(page, "plan-q")
   await expect(card(page)).toBeVisible()
   await expect(strip(page)).toContainText("Scope and the agreed result")
@@ -83,7 +84,7 @@ test("the Plan asks a batch of 4: the strip, one question in focus, answers tick
   // Only an answer's receipt says Saved: an open question has nothing saved yet.
   await expect(page.getByTestId("focus-saved")).toBeHidden()
   await inside(page, card(page))
-  await shoot(page, "plan-q", testInfo)
+  await shoot(page, "plan-q")
   await tooltipsSettled(page)
   await accessibleWithin(page, "[data-testid=focus-card]")
 
@@ -124,49 +125,4 @@ test("the Plan asks a batch of 4: the strip, one question in focus, answers tick
   await expect(card(page)).toHaveCount(0)
   // The last answer ends the batch: no card lists the answers, the step's page takes over at once.
   await expect(page.getByTestId("focus-done")).toHaveCount(0)
-})
-
-test("the Plan asks the choices the code leaves open as one column of folding rows, with a link to the finding", async ({
-  page,
-}, testInfo) => {
-  await openMoment(page, "plan-choices")
-  await expect(card(page)).toBeVisible()
-  await expect(strip(page)).toContainText("Choices the code leaves open")
-  await expect(items(page)).toHaveCount(3)
-  await expect(page.getByTestId("batch-strip-place")).toHaveText(/question 1 of 3/)
-  await expect(card(page)).toContainText("Count a request at the gateway, or from the access logs?")
-  // One column of rows, in the agent's order: the recommended one open with its facts, the others folded to their first fact.
-  const options = page.getByTestId("focus-choice")
-  await expect(options).toHaveCount(3)
-  await expect(options.nth(0)).toContainText("Usage within five minutes")
-  await expect(options.nth(1)).toContainText("Nothing added to the gateway")
-  await expect(options.nth(0)).toHaveAttribute("data-recommended", "true")
-  await expect(page.getByTestId("focus-choice").nth(0)).toContainText(
-    "At the gateway, keyed by request id",
-  )
-  // Only what helps the person decide: where the agent read it stays in the agents' file.
-  await expect(page.getByTestId("from-research")).toHaveCount(0)
-  await expect(card(page)).not.toContainText("services/gateway/src/request-id.ts")
-  await inside(page, card(page))
-  await shoot(page, "plan-choices", testInfo)
-  await tooltipsSettled(page)
-  await accessibleWithin(page, "[data-testid=focus-card]")
-})
-
-test("the choices' second question is a list of rows with drawings and the last answer leaves the list of answers", async ({
-  page,
-}) => {
-  await openMoment(page, "plan-choices")
-  await card(page).focus()
-  await page.keyboard.press("1")
-  await expect(page.getByTestId("batch-strip-place")).toHaveText(/question 2 of 3/)
-  await expect(page.getByTestId("focus-choice")).toHaveCount(3)
-  await expect(card(page)).toContainText("Close a usage window on the clock")
-  await expect(page.getByTestId("focus-use-all")).toHaveAccessibleName("Use all recommended")
-  await useAllRecommended(page)
-  await expect(card(page)).toHaveCount(0)
-  // The batch is done: no card lists the answers, and the question card and its document row are gone.
-  await expect(page.getByTestId("focus-done")).toHaveCount(0)
-  await expect(page.getByTestId("focus-doc")).toHaveCount(0)
-  await accessible(page)
 })

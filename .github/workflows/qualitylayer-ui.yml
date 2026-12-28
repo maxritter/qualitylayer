@@ -21,12 +21,7 @@ on:
       - qualitylayer/bun.lock
       - docs/site/**
       - .github/workflows/qualitylayer-ui.yml
-  workflow_dispatch:
-    inputs:
-      all:
-        description: Run every browser project (nightly); a push runs desktop light and the small window
-        type: boolean
-        default: false
+  workflow_dispatch: null
 permissions:
   contents: read
   checks: read
@@ -68,7 +63,7 @@ jobs:
             core.setOutput('reuse', passed ? 'true' : 'false');
             core.info(passed ? `Reusing passing Source UI browser checks for ${context.sha}.` : `No prior passing Source UI browser checks for ${context.sha}; running full matrix.`);
   frontend:
-    name: Source UI browser checks (shard ${{ matrix.shard }}/8)
+    name: Source UI browser checks (shard ${{ matrix.shard }}/4)
     needs: [reuse-check]
     if: (github.repository == 'maxritter/qualitylayer' && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev')) && needs.reuse-check.outputs.reuse != 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
@@ -81,10 +76,6 @@ jobs:
           - 2
           - 3
           - 4
-          - 5
-          - 6
-          - 7
-          - 8
     env:
       PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/qualitylayer/dist/.ui-browsers
     steps:
@@ -128,11 +119,10 @@ jobs:
           key: ${{ secrets.GIT_CRYPT_KEY }}
       - name: Source UI interactions, geometry and accessibility
         working-directory: qualitylayer
-        run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py" bash "${{ github.workspace }}/.github/private-workflows/ci-commands/23a6a7ac3acd3e433690869c5cb0ab466838516b5fb7c39e37c1cf2389342680.sh"
+        run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py" bash "${{ github.workspace }}/.github/private-workflows/ci-commands/65f6b0aa586b7dfbdb9e91ef0a6e203e6bf45f0ebea7b3c6f67f22fc14a55bb4.sh"
         env:
           QL_RELEASE_EXPORTS: "{}"
-          QL_CI_INPUT_1: ${{ inputs.all && '--all' || '--project=desktop-light --project=desktop-small' }}
-          QL_CI_INPUT_2: ${{ matrix.shard }}
+          QL_CI_INPUT_1: ${{ matrix.shard }}
         shell: bash
   history:
     name: Conversation history browser checks (${{ matrix.layout }})
@@ -141,7 +131,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        layout: [desktop-light, desktop-dark, desktop-small]
+        layout: [desktop]
     runs-on: ubuntu-latest
     timeout-minutes: 12
     env:

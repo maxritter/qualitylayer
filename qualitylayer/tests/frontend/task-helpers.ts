@@ -71,11 +71,6 @@ export async function goToStep(page: Page, name: RegExp): Promise<void> {
   }
 }
 
-/** The steps' names in order, without the marks and counts that sit in their buttons. */
-export async function trackNames(page: Page): Promise<string[]> {
-  return stepTrack(page).locator(".tb-step-name").allInnerTexts()
-}
-
 /** The task's first row: its name, what it asks, what is known, the decision and the More menu. */
 export const taskRow = (page: Page): Locator => page.getByTestId("task-head")
 
@@ -93,24 +88,6 @@ export async function openTaskAction(page: Page, name: string | RegExp): Promise
   return more
 }
 
-/** Open what the task cost. */
-export async function openCost(page: Page): Promise<void> {
-  await openTaskAction(page, /^What it cost/)
-}
-
-/** One way to copy the page that is open, from Copy as in the More menu. */
-export async function copyAs(page: Page, name: string | RegExp): Promise<void> {
-  await taskMore(page).click()
-  await page.getByTestId("copy-menu").click()
-  await page.getByRole("menuitem", { name }).click()
-}
-
-/** One choice of the open code's View menu. */
-export async function pickCodeView(page: Page, name: string | RegExp): Promise<void> {
-  await page.getByTestId("code-view").click()
-  await page.locator(".rw-view-menu [role^=menuitem]").filter({ hasText: name }).click()
-}
-
 /** Open the right sidebar on its Files tab, in the phone sheet or beside the page. */
 export async function openFiles(page: Page): Promise<Locator> {
   const sidebar = page.getByTestId("right-sidebar")
@@ -121,56 +98,6 @@ export async function openFiles(page: Page): Promise<Locator> {
   const files = sidebar.getByRole("tab", { name: /^Files/ })
   if ((await files.getAttribute("aria-selected")) !== "true") await files.click()
   return sidebar.getByTestId("files-tab")
-}
-
-/** The width the right sidebar opens at (320 to 760), set before the page loads as the App stores it. */
-export async function railWidthAt(page: Page, width: number): Promise<void> {
-  await page.addInitScript((value) => {
-    if (window === window.top)
-      localStorage.setItem("qualitylayer-terminal-layout", JSON.stringify({ width: value }))
-  }, width)
-}
-
-/** The sidebar is as wide as asked, so a check at a width is not a check at the default. */
-export async function expectRailWidth(page: Page, width: number): Promise<void> {
-  await expect
-    .poll(async () => (await page.getByTestId("right-sidebar").boundingBox())?.width ?? 0)
-    .toBeGreaterThanOrEqual(width - 2)
-  const box = await page.getByTestId("right-sidebar").boundingBox()
-  expect(box?.width ?? 0).toBeLessThanOrEqual(width + 2)
-}
-
-/**
- * What a card in the sidebar gets wrong at its width: a label that wraps (a leaf of text taller than
- * one line, so a word broke), an element outside the card's box, and a card that scrolls sideways.
- */
-export async function cardFlaws(
-  page: Page,
-  selector: string,
-): Promise<{ wrapped: string[]; outside: string[]; scrolls: boolean }> {
-  return page.evaluate((sel) => {
-    const card = document.querySelector(sel)
-    if (card === null) return { wrapped: ["missing"], outside: [], scrolls: false }
-    const frame = card.getBoundingClientRect()
-    const all = [...card.querySelectorAll<HTMLElement>("*")].filter(
-      (el) => el.getBoundingClientRect().width > 0,
-    )
-    const wrapped = all
-      .filter((el) => el.children.length === 0 && (el.textContent ?? "").trim() !== "")
-      .filter((el) => {
-        const style = getComputedStyle(el)
-        const line = Number.parseFloat(style.lineHeight) || Number.parseFloat(style.fontSize) * 1.3
-        return el.getBoundingClientRect().height > line * 1.4
-      })
-      .map((el) => `wraps: ${el.textContent}`)
-    const outside = all
-      .filter((el) => {
-        const box = el.getBoundingClientRect()
-        return box.left < frame.left - 1 || box.right > frame.right + 1
-      })
-      .map((el) => `outside: ${el.className || el.tagName}`)
-    return { wrapped, outside, scrolls: card.scrollWidth > card.clientWidth + 1 }
-  }, selector)
 }
 
 /** A jump marks its section and fades the mark; axe reads the colours mid-fade, so wait for it to end. */

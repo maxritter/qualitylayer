@@ -1,9 +1,7 @@
-// Task mutations, review threads, landing, and archiving routes for the demo API (api.ts).
+// Task mutations, landing, and archiving routes for the demo API (api.ts).
 
-import { reviewComments } from "../../core/review/comments.ts"
 import type { Api, TaskDetail } from "../api.ts"
 import { clone } from "./api-config.ts"
-import { answerInDemo } from "./api-docs-comments.ts"
 import { applyPublishStep, demoPublishFacts } from "./publish.ts"
 import type { StoryPath } from "./story-path.ts"
 
@@ -12,7 +10,6 @@ export type DemoLifecycleDeps = {
   tasks: () => TaskDetail[]
   setTasks: (next: TaskDetail[]) => void
   onChange: () => void
-  nextId: () => number
   gate: Api["gate"]
   path: StoryPath
 }
@@ -49,35 +46,6 @@ function applyFinding(
   )
   onChange()
   return clone(task.findings)
-}
-
-function appendReviewThread(
-  task: TaskDetail,
-  action: Parameters<Api["review"]>[1],
-  nextId: () => number,
-  onChange: () => void,
-) {
-  if (action.t !== "thread") return { review: null }
-  if (action.thread && task.comments.some((comment) => comment.thread?.id === action.thread))
-    return { review: null }
-  const at = Date.now()
-  task.comments.push(
-    ...reviewComments({
-      threads: [
-        {
-          id: action.thread ?? `demo-review-${nextId()}`,
-          anchor: action.anchor,
-          messages: [{ id: `d${nextId()}`, by: task.me.name, at, text: action.text, src: "me" }],
-          state: "open",
-          created: at,
-          by: task.me.name,
-          src: "me",
-        },
-      ],
-    }),
-  )
-  onChange()
-  return { review: null }
 }
 
 function applyPushFix(task: TaskDetail, onChange: () => void) {
@@ -212,7 +180,7 @@ function applyDeleteTask(deps: DemoLifecycleDeps, id: string) {
 }
 
 export function buildLifecycleRoutes(deps: DemoLifecycleDeps) {
-  const { get, onChange, nextId } = deps
+  const { get, onChange } = deps
   return {
     finding: async (id: string, findingId: string, body: Parameters<Api["finding"]>[2]) =>
       applyFinding(get(id), findingId, body, onChange),
@@ -225,32 +193,6 @@ export function buildLifecycleRoutes(deps: DemoLifecycleDeps) {
       record.comment = { ...record.comment, posted: record.source.url }
       onChange()
       return record.source.url
-    },
-    anotherReview: async (id: string, file: string | null) => {
-      const task = get(id)
-      const run = {
-        id: String(Date.now()),
-        by: "Codex",
-        model: "gpt-6.3-astra",
-        ...(file !== null ? { file } : {}),
-        state: "done" as const,
-        started: Date.now(),
-        ended: Date.now(),
-      }
-      task.anotherReviews = [...(task.anotherReviews ?? []), run]
-      onChange()
-      return clone(run)
-    },
-    askAgain: async (id: string, commentId: string) => {
-      const task = get(id)
-      task.comments = task.comments.map((c) => {
-        if (c.id !== commentId) return c
-        const { noAnswer: _gone, ...rest } = c
-        return rest
-      })
-      answerInDemo(task, commentId, onChange)
-      onChange()
-      return clone(task.comments)
     },
     buildComment: async (
       id: string,
@@ -280,12 +222,6 @@ export function buildLifecycleRoutes(deps: DemoLifecycleDeps) {
       onChange()
       return { thread: clone(comment) }
     },
-    answerItem: async (_id: string, body: Parameters<Api["answerItem"]>[1]) => {
-      onChange()
-      return { answered: body.kind }
-    },
-    review: async (id: string, action: Parameters<Api["review"]>[1]) =>
-      appendReviewThread(get(id), action, nextId, onChange),
     needSet: async (id: string, need: string, note: string) => {
       const found = get(id).live?.needs.find((n) => n.for === need)
       if (found === undefined) throw new Error(`no need is recorded for ${need}`)

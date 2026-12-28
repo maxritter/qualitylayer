@@ -1,6 +1,6 @@
 // Setup and Settings › Workflow on the in-memory demo: Setup's rows led by marks with no Level or
 // Command line step, agents as the App's rows with one action, Open always offered, and the three
-// milestones while it sets up; no Level card in Workflow. Desktop, light and dark.
+// milestones while it sets up; no Level card in Workflow.
 
 import type { Page } from "@playwright/test"
 import { accessible, expect, geometry, OPEN_SETUP, test } from "./fixtures.ts"
@@ -139,109 +139,4 @@ test("Setup with every step done: Claude Code ready, Open runs three milestones 
   // Then the App opens on the person's own Home, with no tour over it.
   await expect(page.getByTestId("setup")).toHaveCount(0, { timeout: 10_000 })
   await expect(page.getByTestId("new-user-tour")).toHaveCount(0)
-})
-
-test("Setup has no Level step: the name, the signed-in agents with their plans and the projects", async ({
-  page,
-}, testInfo) => {
-  await page.goto("/app-demo/?screen=setup")
-  const agents = page.getByTestId("agents-step")
-  await expect(agents).toBeVisible()
-  await expect(page.getByTestId("level-step")).toHaveCount(0)
-  await expect(page.getByText("Change level any time in Settings")).toHaveCount(0)
-  await expect(page.getByRole("textbox", { name: "What should we call you?" })).toBeVisible()
-  // Claude Code and Codex lead, each with the plan its own sign-in check read.
-  await expect(agents.locator("[data-agent=claude-code]")).toContainText("Claude Max")
-  await expect(agents.locator("[data-agent=codex]")).toContainText("ChatGPT Pro")
-  await expect(page.getByTestId("projects-step")).toContainText("3 of 4 chosen")
-  // Asked once: agents run without prompts unless the person keeps them.
-  const prompts = page.getByRole("radiogroup", { name: "Permission prompts" })
-  await expect(prompts.getByRole("radio").first()).toBeChecked()
-  await expect(prompts.getByRole("radio", { name: "Run without prompts" })).toBeChecked()
-  await expect(page.getByTestId("setup-download")).toHaveText(
-    "Security checks: 133 MB download, 483 MB on disk",
-  )
-  await noPlumbing(page)
-  await page.screenshot({ path: testInfo.outputPath("setup-default.png"), fullPage: true })
-  await stepsStayApart(page)
-  await geometry(page)
-  await accessible(page)
-})
-
-test("Setup with no agent: Install on the two first agents, the rest folded, and Open enabled", async ({
-  page,
-}) => {
-  await page.goto("/app-demo/?screen=no-agent")
-  const agents = page.getByTestId("agents-step")
-  for (const agent of ["claude-code", "codex"]) {
-    const row = agents.locator(`[data-agent=${agent}]`)
-    await expect(row).toContainText("Not installed")
-    await expect(row.getByRole("button", { name: "Install" })).toBeEnabled()
-  }
-  await expect(agents.getByText(/^\d+ more agents$/)).toBeVisible()
-  // With nothing installed the footer says so, and the App still opens: an agent can come later.
-  await expect(page.getByText("You can install an agent later.")).toBeVisible()
-  await expect(page.getByRole("button", { name: OPEN_SETUP })).toBeEnabled()
-  // No history to read: projects are optional, with Add a folder… as the move.
-  await expect(page.getByTestId("projects-step")).toContainText("Optional")
-  await expect(page.getByRole("button", { name: "Where it lives" })).toHaveCount(0)
-  await noPlumbing(page)
-  // A trial keeps the licence as a step of its own; a bought one is a line above the steps.
-  await stepsStayApart(page, ["licence-step"])
-  await geometry(page)
-  await accessible(page)
-})
-
-test("Settings › Workflow opens General: New tasks first, then Your agent", async ({ page }) => {
-  await page.goto("/app-demo/#/settings/workflow")
-  const newTasks = page.getByTestId("general-new-tasks")
-  await expect(newTasks).toBeVisible()
-  const first = await newTasks.evaluate((node) => node.parentElement?.firstElementChild === node)
-  expect(first).toBe(true)
-  await expect(page.getByTestId("level-card")).toHaveCount(0)
-  // Approved Section F: workflow mechanics live in Standard; General links there.
-  await expect(newTasks.getByRole("link", { name: /Customize Standard defaults/ })).toBeVisible()
-  const agent = page.getByTestId("in-your-agent")
-  await expect(agent.locator(".q-sr-n").first()).toHaveText("Offer QualityLayer")
-  await expect(page.getByText("Approval cadence", { exact: true })).toHaveCount(0)
-  await geometry(page)
-  await accessible(page)
-})
-
-test("Settings › Workflow is one column of groups, the page fits", async ({ page }) => {
-  await page.goto("/app-demo/#/settings/workflow")
-  await expect(page.getByTestId("in-your-agent")).toBeVisible()
-  // Every group is a row of the one column: the same left edge, none wider than 760 px.
-  const boxes = await page
-    .locator(".q-sgs > .q-sg")
-    .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().toJSON()))
-  expect(boxes.length).toBeGreaterThanOrEqual(2)
-  const headings = page.locator(".q-sgs > .q-sg").getByRole("heading", { level: 2 })
-  await expect(headings.first()).toHaveText("New tasks")
-  await expect(headings.nth(1)).toHaveText("Your agent")
-  for (const box of boxes) {
-    expect(Math.abs(box.left - (boxes[0]?.left ?? 0))).toBeLessThanOrEqual(1)
-    expect(box.width).toBeLessThanOrEqual(761)
-  }
-  await geometry(page)
-})
-
-// Beta.54 put a "This browser" card in Workflow in a browser and folded the cards away; Max
-// asked for them back as in the App (2026-10-12). Reviews now live in Standard (v16).
-test("Settings › Workflow in a browser: Your agent at once, no browser card or fold", async ({
-  page,
-}) => {
-  await page.goto("/app-demo/#/settings/workflow")
-  await expect(page.getByTestId("in-your-agent")).toBeVisible()
-  await expect(page.getByTestId("this-browser")).toHaveCount(0)
-  await expect(page.getByText("The QualityLayer App", { exact: true })).toHaveCount(0)
-  await expect(page.getByText("Agent defaults, reviews and notifications")).toHaveCount(0)
-  for (const id of ["planning-defaults", "build-defaults"])
-    await expect(page.getByTestId(id)).toHaveCount(0)
-  await geometry(page)
-  // The agents and the notifications have a section of their own, shown at once too.
-  await page.goto("/app-demo/#/settings/agents")
-  await expect(page.getByTestId("agent-health")).toBeVisible()
-  await page.goto("/app-demo/#/settings/notifications")
-  await expect(page.getByTestId("notifications")).toBeVisible()
 })

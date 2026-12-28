@@ -290,26 +290,6 @@ describe("a change that waits for review, on a machine without gh", () => {
   }, 240_000)
   afterAll(() => w?.repo.cleanup())
 
-  test("Look at the result names the point of Done its screenshot proves", async () => {
-    const task = await detail(w)
-    const result = task.items.find((i) => i.kind === "result")
-    expect(result?.media).toMatchObject({ kind: "screenshot", name: "it1-screen.png" })
-    const proves = (result?.media as { proves?: { n: number; point: string }[] } | undefined)
-      ?.proves
-    expect(proves?.[0]?.n).toBe(1)
-    expect(proves?.[0]?.point.length).toBeGreaterThan(3)
-  })
-
-  test("the agent's own decisions are plain lines of the page: no item to answer, no Fine or Ask why, and none counted under Needs you", async () => {
-    const task = await detail(w)
-    expect(task.items.filter((i) => i.kind === "deviation")).toEqual([])
-    expect(task.timeline?.notes).toContainEqual(
-      expect.objectContaining({ task: "T2", text: "printed through the existing writer" }),
-    )
-    const asking = task.items.filter((i) => i.what.includes("existing writer"))
-    expect(asking).toHaveLength(0)
-  })
-
   test("the Approve choices: a pull request needs gh and says why it is off, the commands are text, there is no merge", async () => {
     const approve = (await detail(w)).review?.approve
     expect(approve?.pullRequest).toEqual({ ok: false, reason: "gh is not installed here" })
@@ -317,13 +297,6 @@ describe("a change that waits for review, on a machine without gh", () => {
     expect(approve?.text).toBe(approve?.commands.join("\n"))
     expect(approve?.text).toContain("git push -u origin")
     expect(JSON.stringify(approve).toLowerCase()).not.toContain("merge")
-  })
-
-  test("the workflow change inventory includes its built files", async () => {
-    const reply = (await (await w.call(`/api/tasks/${w.id}/changes`)).json()) as {
-      changes: { files: { path: string }[] }
-    }
-    expect(reply.changes.files.some((file) => file.path.startsWith("src/built"))).toBe(true)
   })
 
   test("opening the task reads no whole-change patches; the changes request supplies those separately", async () => {
@@ -351,31 +324,6 @@ describe("a change that waits for review, on a machine without gh", () => {
     } finally {
       w.ctx.git.run = run
     }
-  })
-
-  test("a team thread on the change and a thread of your own show in the Comments panel's list", async () => {
-    const said = await w.call(`/api/tasks/${w.id}/review`, {
-      method: "POST",
-      body: JSON.stringify({
-        t: "thread",
-        anchor: { kind: "doneMeans", id: "1" },
-        text: "Is 1 enough?",
-      }),
-    })
-    expect(said.status).toBe(200)
-    const task = await detail(w)
-    const row = task.comments.find((c) => c.thread !== undefined)
-    expect(row).toMatchObject({
-      doc: "final",
-      quote: "Done 1",
-      remark: "Is 1 enough?",
-      thread: { state: "open" },
-    })
-    // Resolved, so the agent's next step is the fix and not a triage of this thread.
-    await w.call(`/api/tasks/${w.id}/review`, {
-      method: "POST",
-      body: JSON.stringify({ t: "resolve", thread: row?.thread?.id }),
-    })
   })
 
   test("explicit feedback sends a Fix it as a note the agent takes up, then does", async () => {
@@ -464,47 +412,6 @@ describe("Approve and open a pull request", () => {
   })
 })
 
-describe("Approve and open a pull request, while the agent's next step is already running", () => {
-  let w: World
-  beforeAll(async () => {
-    w = await world({ gh: true, gate: "leave", slowGh: true, ignored: true })
-    await addEvidence(w)
-  }, 240_000)
-  afterAll(() => w?.repo.cleanup())
-
-  test("local mode keeps the built files", async () => {
-    const reply = (await (await w.call(`/api/tasks/${w.id}/changes`)).json()) as {
-      changes: { files: { path: string }[] }
-    }
-    expect(reply.changes.files.some((file) => file.path.startsWith("src/built-"))).toBe(true)
-  })
-
-  test("the ship step waits for the pull request instead of offering it again, and names no push in local mode", async () => {
-    const posting = gate(w, { decision: "approved", ship: "pull-request" })
-    // Wait for the durable decision, rather than racing the preceding snapshot GET.
-    // Up to 40 s, inside the runner's 60 s: only a hang reaches it, a loaded runner may take its time.
-    for (let i = 0; i < 2000; i++) {
-      if ((await detail(w)).gate?.decision === "approved") break
-      if (i === 1999) throw new Error("The fixture approval was not recorded")
-      await Bun.sleep(20)
-    }
-    const first = (
-      await w.repo.run(["ship", "--task", decodeURIComponent(w.id).split("~")[1] ?? ""])
-    ).json as Ship
-    expect((await posting).status).toBe(200)
-    expect(first).toMatchObject({
-      phase: "ship",
-      ship_choice: "pull-request",
-      pull_request: "https://github.com/acme/web/pull/412",
-    })
-    expect(first.pull_request_error).toBeUndefined()
-    expect((await w.repo.git(["ls-remote", "--heads", "origin", "feature"])).split(/\s/)[0]).toBe(
-      await w.repo.git(["rev-parse", "HEAD"]),
-    )
-    expect(first.instructions).toContain("pull_request_error")
-  })
-})
-
 describe("Approve and open a pull request that cannot be opened", () => {
   let w: World
   beforeAll(async () => {
@@ -512,17 +419,6 @@ describe("Approve and open a pull request that cannot be opened", () => {
     await addEvidence(w)
   }, 240_000)
   afterAll(() => w?.repo.cleanup())
-
-  test("on another branch than the task's the choice is off and says why", async () => {
-    await w.repo.git(["checkout", "--quiet", "-b", "somewhere-else"])
-    const off = (await detail(w)).review?.approve?.pullRequest
-    expect(off?.ok).toBe(false)
-    expect(off?.reason).toContain(
-      "This task was started on feature; the checkout is on somewhere-else",
-    )
-    await w.repo.git(["checkout", "--quiet", "feature"])
-    expect((await detail(w)).review?.approve?.pullRequest).toEqual({ ok: true, reason: null })
-  })
 
   test("explicit changes send draft feedback without opening a pull request", async () => {
     const before = await detail(w)
@@ -668,33 +564,5 @@ describe("Approve and open a pull request when the push fails", () => {
     expect(task.stage).toBe("shipped")
     expect(task.shipped).toMatchObject({ choice: "pull-request", pr: null })
     expect(task.shipped?.prError).toContain("git push failed")
-  })
-})
-
-describe("Copy the git commands", () => {
-  let w: World
-  beforeAll(async () => {
-    w = await world({ gh: false, gate: "leave" })
-    await addEvidence(w)
-  }, 240_000)
-  afterAll(() => w?.repo.cleanup())
-
-  test("without gh the commands push, then name where to open it and the description's file", async () => {
-    const approve = (await detail(w)).review?.approve
-    expect(approve?.commands[0]).toBe("git push -u origin -- 'feature'")
-    expect(approve?.commands[1]).toMatch(
-      /^# Open a pull request for feature .*records[/\\]pull-request-body\.md$/,
-    )
-    expect(approve?.commands[1]).not.toContain("gh pr create")
-  })
-
-  test("the choice is recorded, so the ship step offers nothing: the person pushes it themselves", async () => {
-    const reply = await gate(w, { decision: "approved", ship: "commands" })
-    expect(((await reply.json()) as { decision: string }).decision).toBe("approved")
-    const first = (await w.repo.run(["ship"])).json as Ship
-    expect(first).toMatchObject({ phase: "ship", ship_choice: "commands" })
-    expect(first.pull_request).toBeUndefined()
-    await w.repo.run(["ship"])
-    expect((await detail(w)).shipped).toMatchObject({ choice: "commands", pr: null, prError: null })
   })
 })

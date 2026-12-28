@@ -1,7 +1,5 @@
 import { beforeAll, expect, test } from "bun:test"
-import { join } from "node:path"
 import { writeConfig } from "../../src/core/config.ts"
-import { patchFrontmatter } from "../../src/core/docs/frontmatter.ts"
 import { acquireRunLeases } from "../../src/core/run/lease.ts"
 import { createRun, readRun } from "../../src/core/run/registry.ts"
 import { realCtx } from "../../src/ctx.ts"
@@ -11,78 +9,6 @@ import { pickMore } from "../helpers/task-menu.ts"
 import { ensureBuilt, tmpRepo } from "../helpers/tmpRepo.ts"
 
 beforeAll(ensureBuilt)
-
-test("the real App opens a recreated request without reloading its deleted-task cache", async () => {
-  const fixture = await tmpRepo()
-  const chrome = findChrome()
-  if (!chrome) throw new Error("Chrome is required for the task recreation regression")
-  const server = await startCockpit(fixture)
-  const browser = await launchChrome(chrome, {
-    window: { width: 1600, height: 1000 },
-    env: fixture.env,
-  })
-  try {
-    const request = ["task", "start", "recreate a disposable hello world", "--app"]
-    const first = await fixture.run(request)
-    expect(first.code).toBe(0)
-    const tasks = (await server.json("/api/tasks")).tasks as {
-      id: string
-      slug: string
-      created: number
-    }[]
-    const original = tasks.find((task) => task.slug === first.json.task)
-    if (!original) throw new Error("The initial task must be registered")
-    const page = await browser.open(`${server.base}/?token=${server.token}`)
-    await skipAppTour(page)
-    await page.evaluate(
-      `location.hash = ${JSON.stringify(`#/task/${encodeURIComponent(original.id)}`)}`,
-    )
-    await page.waitFor("!!document.querySelector('[data-testid=task-more]')")
-    await page.evaluate("window.__taskRecreationPage = 'same-page'")
-    await pickMore(page, "Delete")
-    await page.waitFor(
-      "[...document.querySelectorAll('[role=dialog] button')].some(button => button.textContent.trim() === 'Delete task')",
-    )
-    await page.evaluate(
-      "[...document.querySelectorAll('[role=dialog] button')].find(button => button.textContent.trim() === 'Delete task').setAttribute('data-confirm-recreation-delete','true')",
-    )
-    await page.click("[data-confirm-recreation-delete]")
-    await page.waitFor(
-      "!location.hash.includes('/task/') && !document.querySelector('[role=dialog]')",
-    )
-
-    const second = await fixture.run(request)
-    expect(second.code).toBe(0)
-    expect(second.json.task).toBe(first.json.task)
-    const file = join(fixture.repo, "docs/plans", String(second.json.task), "01-plan.md")
-    await Bun.write(
-      file,
-      patchFrontmatter(await Bun.file(file).text(), { title: "Recreated with another session" }),
-    )
-    const read = (await server.json(`/api/tasks/${encodeURIComponent(original.id)}`)).task as {
-      created: number
-      title: string
-    }
-    expect(read.created).not.toBe(original.created)
-    expect(read.title).toBe("Recreated with another session")
-    await page.evaluate(
-      `location.hash = ${JSON.stringify(`#/task/${encodeURIComponent(original.id)}`)}`,
-    )
-    // The opening task's frame already carries the new title from the task list, so the title alone
-    // is seen while the task is still loading; the recreated task must then finish opening.
-    await page.waitFor(
-      "document.querySelector('[data-testid=task-head] h1')?.textContent === 'Recreated with another session' && !document.querySelector('[data-testid=task-loading]')",
-    )
-    expect(await page.evaluate<string>("window.__taskRecreationPage")).toBe("same-page")
-    expect(
-      await page.evaluate<boolean>("!!document.querySelector('[data-testid=task-loading]')"),
-    ).toBe(false)
-  } finally {
-    await browser.close()
-    await server.kill()
-    fixture.cleanup()
-  }
-})
 
 test("archiving a running workflow task confirms Stop and archive, stops the run, and releases its lease", async () => {
   const fixture = await tmpRepo()

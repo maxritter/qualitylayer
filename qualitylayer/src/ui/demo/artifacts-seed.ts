@@ -1,6 +1,6 @@
 // Seed data, types, and HTML page rendering for the demo's lasting artifacts (artifacts.ts).
 
-import type { DraftOn, FoldPage, HistoryEntry, TaskMark } from "../../core/artifact/format.ts"
+import type { DraftOn, HistoryEntry, TaskMark } from "../../core/artifact/format.ts"
 import type { Project } from "../api.ts"
 import { artifactThumb, type ThumbKind } from "./artifact-thumbs.ts"
 import { BACKEND_PAGES } from "./backend-artifact.ts"
@@ -33,7 +33,7 @@ export type DemoDraft = {
   purpose: string
   pages: Page[]
   draftOn?: DraftOn
-  changes: { page: string; status: FoldPage["status"] }[]
+  changes: { page: string; status: "new" | "changed" }[]
 }
 
 export type DemoPersonal = { project: string; name: string; title: string; purpose: string }
@@ -51,8 +51,6 @@ export type DemoArtifactsStore = {
   state: { lasting: DemoLasting[]; drafts: DemoDraft[] }
   kept: DemoLasting[]
   personal: DemoPersonal[]
-  folded: Set<string>
-  moved: Set<string>
   lastSwitchShown: boolean
   options: DemoArtifactsOptions
 }

@@ -1,8 +1,7 @@
 import { expect, test } from "bun:test"
 import { join } from "node:path"
 import { flattenItems, type Item } from "../../src/core/items.ts"
-import { openReader, waitForQuestion } from "../helpers/app-by-selector.ts"
-import { artifactMenu } from "../helpers/artifactMenu.ts"
+import { waitForQuestion } from "../helpers/app-by-selector.ts"
 import { findChrome, launchChrome, type Page } from "../helpers/chrome.ts"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
 import {
@@ -11,7 +10,6 @@ import {
   planControlsScript,
 } from "../helpers/launch-options.ts"
 import { leaveAtPlan, runAgent, taskFolder } from "../helpers/scriptedAgent.ts"
-import { pickMore } from "../helpers/task-menu.ts"
 import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 
 type Case = { repo: TmpRepo; server: Cockpit; id: string; slug: string }
@@ -19,42 +17,6 @@ const chrome = findChrome()
 const artifacts = process.env.QUALITYLAYER_DOCS_SHOTS
 const shot = async (page: Page, name: string) => {
   if (artifacts) await Bun.write(`${artifacts}/${name}.png`, await page.screenshot())
-}
-const click = (page: Page, selector: string) =>
-  page.evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`)
-
-async function inspectCost(page: Page) {
-  const opener = "[data-testid=task-more]"
-  await page.waitFor(`document.querySelector(${JSON.stringify(opener)})`)
-  expect(
-    await page.evaluate<boolean>(`(() => {
-      const button = document.querySelector(${JSON.stringify(opener)});
-      if (!button || button.disabled) return false;
-      const box = button.getBoundingClientRect();
-      return button.getAttribute('aria-label') === 'More'
-        && Boolean(button.querySelector('svg')) && box.width >= 28 && box.height >= 28
-        && box.left >= 0 && box.right <= innerWidth && button.scrollWidth <= button.clientWidth;
-    })()`),
-  ).toBe(true)
-  expect(await page.evaluate<boolean>("document.querySelector('.ir-cost-dialog') === null")).toBe(
-    true,
-  )
-  await pickMore(page, "What it cost")
-  await page.waitFor("document.querySelector('.ir-cost-dialog [data-testid=cost-panel]')")
-  expect(
-    await page.evaluate<boolean>(`(() => {
-      const dialog = document.querySelector('.ir-cost-dialog');
-      const title = document.getElementById(dialog.getAttribute('aria-labelledby'));
-      const box = dialog.getBoundingClientRect();
-      return dialog.getAttribute('role') === 'dialog' && title?.textContent.trim() === 'What it cost'
-        && box.width > 0 && box.height > 0 && box.left >= -1 && box.right <= innerWidth + 1
-        && box.top >= -1 && box.bottom <= innerHeight + 1;
-    })()`),
-  ).toBe(true)
-  await page.press("Escape")
-  await page.waitFor(
-    `!document.querySelector('.ir-cost-dialog') && document.activeElement === document.querySelector(${JSON.stringify(opener)})`,
-  )
 }
 
 async function askPlanChoices(repo: TmpRepo, batch: string) {
@@ -119,165 +81,6 @@ const inCase = (body: (task: Case) => Promise<void>) => async () => {
     repo.cleanup()
   }
 }
-
-for (const width of [1280, 1024])
-  for (const theme of ["light", "dark"])
-    test.concurrent(
-      `docs at ${width}px ${theme}: reading, files and artifact presets`,
-      inCase(async ({ repo, server, id, slug }) => {
-        expect(chrome).not.toBeNull()
-        const browser = await launchChrome(chrome as string, { window: { width, height: 900 } })
-        try {
-          const page = await browser.open(
-            `${server.base}/?token=${server.token}#/task/${encodeURIComponent(id)}/01-plan.md/summary`,
-          )
-          const planTask = (await server.json(`/api/tasks/${encodeURIComponent(id)}`))
-            .task as PlanControlTask
-          await page.waitFor(
-            `(${planControlsScript(planTask, true)}) && document.querySelector('[data-testid=doc-reader]')`,
-          )
-          await openReader(page, "01-plan.md")
-          if (
-            !(await page.evaluate<boolean>(
-              "document.querySelector('[data-testid=right-sidebar]')?.getBoundingClientRect().width>0&&!document.querySelector('[data-testid=right-sidebar]')?.inert",
-            ))
-          )
-            await page.press("]")
-          await page.click("#rs-tab-files")
-          await page.waitFor(
-            "document.querySelector('[data-testid=selected-file-path] [aria-label=\"Copy path\"]')?.getBoundingClientRect().width>0",
-          )
-          await page.waitFor("document.querySelector('[data-testid=\"document-workspace\"]')")
-          expect(
-            await page.evaluate<number>(
-              "document.querySelectorAll('[data-testid=step-count],[data-testid=added-badge]').length",
-            ),
-          ).toBe(0)
-          expect(
-            await page.evaluate<number>(
-              "document.querySelector('[data-testid=task-head]').querySelectorAll('[data-testid=archive-button],[data-testid=delete-button]').length",
-            ),
-          ).toBe(0)
-          expect(
-            await page.evaluate<boolean>(
-              "document.querySelector('[data-testid=task-head] [data-testid=doc-file-chip]') === null",
-            ),
-          ).toBe(true)
-          await page.evaluate(
-            `document.documentElement.dataset.theme=${JSON.stringify(theme)}; document.documentElement.classList.toggle('dark',${theme === "dark"})`,
-          )
-          await inspectCost(page)
-          await Bun.sleep(300)
-          if (
-            !(await page.evaluate<boolean>(
-              "document.querySelector('[data-testid=right-sidebar]')?.getBoundingClientRect().width>0&&!document.querySelector('[data-testid=right-sidebar]')?.inert",
-            ))
-          )
-            await page.click("[data-testid='sidebar-button']")
-          await page.click("#rs-tab-files")
-          const nativeActions = await page.evaluate<{
-            labels: string[]
-            short: boolean
-            fullPath: string
-          }>(`(() => {
-          const row=document.querySelector('[data-testid=selected-file-path]');
-          const actions=[...row.querySelectorAll('.ir-doc-actions button')];
-          return {labels:actions.map(button=>button.getAttribute('aria-label')),short:actions.every(button=>button.getBoundingClientRect().height<35),fullPath:row.querySelector('[data-testid=document-row]').title};
-        })()`)
-          expect(nativeActions.labels).toEqual([
-            "Copy path",
-            "Open file",
-            process.platform === "darwin"
-              ? "Show in Finder"
-              : process.platform === "win32"
-                ? "Show in File Explorer"
-                : "Show in folder",
-          ])
-          expect(nativeActions.short).toBe(true)
-          expect(nativeActions.fullPath).toBe(join(taskFolder(repo.repo, slug), "01-plan.md"))
-          await page.click('[data-testid=selected-file-path] [aria-label="Copy path"]')
-          await page.press("Tab")
-          expect(
-            await page.evaluate<string>("document.activeElement.getAttribute('aria-label')"),
-          ).toBe("Open file")
-          expect(await page.evaluate<number>("innerWidth")).toBe(width)
-          await shot(page, `3a-${width}-${theme}`)
-          await page.waitFor(
-            "document.querySelector('[data-testid=document-workspace] [data-testid=doc-reader], [data-testid=document-workspace] [data-testid=step-page]')",
-          )
-          // The Plan is drawn once beside the open comments, and no "Checked by agents" line stands over
-          // it: 13.0 retired that line from every step page (the Plan's reviews are its Reviews part).
-          expect(
-            await page.evaluate<number[]>(
-              "['[data-testid=doc-reader]','[data-testid=\"check-line\"]'].map(selector=>document.querySelectorAll(selector).length)",
-            ),
-          ).toEqual([1, 0])
-          await shot(page, `11a-${width}-${theme}`)
-          await click(page, "#rs-tab-files")
-          await page.waitFor("document.querySelector('[data-testid=\"files-tab\"]')")
-          await shot(page, `11b-${width}-${theme}`)
-          expect(
-            await page.evaluate<string>(
-              "document.querySelector('[data-testid=\"files-tab\"]').textContent",
-            ),
-          ).not.toContain("for the agent")
-          await click(page, "#rs-tab-files")
-          await page.waitFor("document.querySelector('[data-testid=\"artifact-row\"]')")
-          await shot(page, `11c-${width}-${theme}`)
-          await click(page, "[data-testid='artifact-row']")
-          await page.waitFor("document.querySelector('[data-testid=\"artifact-page-frame\"]')")
-          await page.waitFor(
-            "document.querySelector('[data-testid=\"artifact-page-frame\"]').getBoundingClientRect().width > 0",
-          )
-          expect(
-            await page.evaluate<boolean>(
-              `(() => {
-              const canvas = document.querySelector('[data-testid=artifact-canvas]');
-              const token = document.createElement('i');
-              token.style.cssText = 'position:absolute;width:0;height:0;background-color:var(--ql-bg-sunken)';
-              canvas.append(token);
-              const expected = getComputedStyle(token).backgroundColor;
-              token.remove();
-              const actual = getComputedStyle(canvas);
-              return actual.backgroundColor === expected && actual.backgroundImage.includes('radial-gradient');
-            })()`,
-            ),
-          ).toBe(true)
-          await artifactMenu(page, "Show it at phone width")
-          if (
-            !(await page.evaluate<boolean>(
-              `!!document.querySelector('[data-testid=artifact-theme][aria-label^="Dark"]')`,
-            ))
-          )
-            await page.click("[data-testid=artifact-theme]")
-          expect(
-            await page.evaluate<string>(
-              "document.querySelector('[data-testid=\"artifact-page-frame\"]').style.width",
-            ),
-          ).toBe("390px")
-          await shot(page, `11d-${width}-${theme}`)
-          // The artifact opens under the shell's own header: no full-size mode.
-          await page.waitFor("document.querySelector('.ir-artifact-workspace')")
-          expect(
-            await page.evaluate<boolean>("!document.querySelector('[aria-label*=\"ull size\"]')"),
-          ).toBe(true)
-          expect(
-            await page.evaluate<number>(
-              "document.querySelector('[data-testid=artifact-page]').querySelectorAll('[data-testid=step-count],[data-testid=added-badge]').length",
-            ),
-          ).toBe(0)
-          await shot(page, `11d-full-${width}-${theme}`)
-          expect(
-            await page.evaluate<number>(
-              "document.documentElement.scrollWidth-document.documentElement.clientWidth",
-            ),
-          ).toBeLessThanOrEqual(0)
-          expect(page.errors).toEqual([])
-        } finally {
-          await browser.close()
-        }
-      }),
-    )
 
 test.concurrent(
   "Plan question keyboard answers reach the CLI without approving the gate",

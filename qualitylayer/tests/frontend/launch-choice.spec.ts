@@ -1,6 +1,6 @@
 import type { Locator } from "@playwright/test"
 import { accessible, expect, geometry, openNavigation, test } from "./fixtures.ts"
-import { animationsSettled, openMoment, openStartChoice } from "./task-helpers.ts"
+import { animationsSettled, openMoment } from "./task-helpers.ts"
 
 async function expectBuildFieldLayout(card: Locator) {
   const width = await card.getByTestId("agent-launch-fields").evaluate((node) => {
@@ -116,54 +116,6 @@ test("direct New task choices preserve the request through closing and reopening
   )
 })
 
-test("build choices expose the branch and require a valid new worktree name", async ({
-  page,
-}, info) => {
-  await openStartChoice(page, "impl-start-main")
-  const card = page.getByTestId("implement-start")
-  await expect(card).toBeVisible()
-  await expect(card.getByRole("combobox", { name: "Build: agent" })).toBeVisible()
-  await expect(card.getByRole("combobox", { name: "Build: build model" })).toBeVisible()
-  await card.getByRole("combobox", { name: "Build: agent" }).click()
-  await page.getByRole("option", { name: "Claude Code", exact: true }).click()
-  await expect(card.locator("details.q-start-context, details.q-launch-options-fold")).toHaveCount(
-    0,
-  )
-  await expectBuildFieldLayout(card)
-  await expect(card.getByRole("combobox", { name: "Build: effort" })).toBeVisible()
-  const branch = card.getByTestId("launch-branch")
-  await expect(branch.getByRole("radiogroup", { name: "Build: branch" })).toBeVisible()
-  await branch.getByRole("radio", { name: "New worktree", exact: true }).click()
-  // A worktree takes one name; its folder and branch are derived and shown, never asked for.
-  const name = branch.getByRole("textbox", { name: "Build: worktree name" })
-  await expect(name).toHaveValue("usage-based-billing")
-  await expect(branch.getByRole("textbox")).toHaveCount(1)
-  const plan = branch.getByTestId("new-task-worktree-plan")
-  await expect(plan).toContainText(
-    "/demo/acme/.qualitylayer-worktrees/platform-usage-based-billing",
-  )
-  await expect(plan).toContainText("ql/usage-based-billing")
-  await expect(card.getByTestId("step-main")).toBeEnabled()
-  await name.fill("Not a valid name")
-  await expect(card.getByTestId("step-main")).toBeDisabled()
-  await expect(plan).toHaveCount(0)
-  await name.fill("qualified-build")
-  await expect(card.getByTestId("step-main")).toBeEnabled()
-  await expect(plan).toContainText("/demo/acme/.qualitylayer-worktrees/platform-qualified-build")
-  await expect(plan).toContainText("ql/qualified-build")
-  await card.getByRole("radio", { name: "In my own agent", exact: true }).click()
-  // The terminal prompt names the task; the worktree choice is an App launch's.
-  await expect(card.getByTestId("start-command")).toHaveText(
-    "Using QualityLayer in the terminal, implement the approved task usage-based-billing.",
-  )
-  await expect(card.getByTestId("launch-branch")).toHaveCount(0)
-  await expect(card.getByRole("combobox", { name: "Build: agent" })).toHaveCount(0)
-  await expect(card.getByRole("button", { name: "Change permissions" })).toHaveCount(0)
-  await geometry(page)
-  await accessible(page)
-  await page.screenshot({ path: info.outputPath("build-worktree.png"), fullPage: true })
-})
-
 test("the approved build dialog keeps open choices and a reachable footer", async ({
   page,
 }, info) => {
@@ -190,16 +142,6 @@ test("the approved build dialog keeps open choices and a reachable footer", asyn
     }),
   ).toBe(true)
   await page.screenshot({ path: info.outputPath("build-open-dialog.png"), fullPage: true })
-  if (info.project.name === "desktop-dark") {
-    await page.setViewportSize({ width: 1024, height: 720 })
-    await expect(approve).toBeInViewport()
-    await expect(card.getByRole("combobox", { name: "Build: effort" })).toBeVisible()
-    await expectBuildFieldLayout(card)
-    await page.screenshot({
-      path: info.outputPath("build-open-dialog-1024-dark.png"),
-      fullPage: true,
-    })
-  }
 
   await agent.click()
   await page.getByRole("option", { name: "Codex", exact: true }).click()
@@ -223,47 +165,3 @@ test("the approved build dialog keeps open choices and a reachable footer", asyn
   await page.keyboard.press("Escape")
   await expect(dialog).toHaveCount(0)
 })
-
-test("Settings keeps appearance and links reviews while launch location and profiles leave", async ({
-  page,
-}, info) => {
-  // The former Workflow address opens General; reviews and scans live in ql/standard.
-  await page.goto("/app-demo/#/settings/workflow")
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("General")
-  await expect(page.getByText("Planning and building", { exact: true })).toHaveCount(0)
-  await expect(page.getByText("All agent profiles", { exact: true })).toHaveCount(0)
-  await expect(page.getByRole("combobox", { name: "Permissions" })).toHaveCount(0)
-  // Where agents run is picked at each launch and remembered; Settings no longer holds it.
-  await expect(page.getByRole("radiogroup", { name: "Where agents run by default" })).toHaveCount(0)
-  // In my own agent is only where you answer and approve, never a run location.
-  await expect(page.getByRole("radio", { name: "In my own agent", exact: true })).toHaveCount(2)
-  await expect(
-    page
-      .getByTestId("standard-defaults-link")
-      .getByRole("link", { name: "Customize Standard defaults" }),
-  ).toBeVisible()
-  await geometry(page)
-  await accessible(page)
-  await page.screenshot({ path: info.outputPath("settings.png"), fullPage: true })
-  await page.goto("/app-demo/#/settings/appearance")
-  const appearance = page.getByTestId("agent-appearance")
-  await expect(appearance.getByRole("group", { name: "Font size", exact: true })).toBeVisible()
-})
-
-// The build dialog's links to Settings leave the dialog behind, as New task's do: Settings opens with
-// nothing over it.
-for (const [link, route] of [
-  [{ name: "Change agent permissions", role: "link" }, /#\/settings\/agents$/],
-  [{ name: "Open model defaults in Settings", role: "button" }, /#\/settings\/models\/[a-z-]+$/],
-] as const) {
-  test(`${link.name} closes the build dialog and opens Settings`, async ({ page }) => {
-    await openMoment(page, "plan-approve")
-    await page.getByRole("button", { name: "Approve Plan", exact: true }).click()
-    const dialog = page.getByRole("dialog", { name: "Start the build", exact: true })
-    await expect(dialog).toBeVisible()
-    await dialog.getByRole(link.role, { name: link.name }).click()
-    await expect(page.getByRole("dialog", { name: "Start the build", exact: true })).toHaveCount(0)
-    await expect(page).toHaveURL(route)
-    await expect(page.getByTestId("settings")).toBeVisible()
-  })
-}

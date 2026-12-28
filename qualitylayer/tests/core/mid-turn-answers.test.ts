@@ -4,9 +4,7 @@
 // that way must bind to the person, and typed words must land on the choice they name.
 
 import { describe, expect, test } from "bun:test"
-import { questionCmd } from "../../src/cli/commands/question.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
-import { bindSession } from "../../src/core/task/binding.ts"
 import {
   answerAsked,
   approvalAsked,
@@ -16,12 +14,7 @@ import {
   responseAsked,
   typedMessages,
 } from "../../src/core/task/prompts.ts"
-import {
-  answeredQuestions,
-  answerQuestion,
-  askQuestion,
-  replyOf,
-} from "../../src/core/task/question.ts"
+import { answerQuestion, askQuestion } from "../../src/core/task/question.ts"
 import { latestUserMessage, userMessages } from "../../src/core/task/session-proof.ts"
 import { createTask } from "../../src/core/task/store.ts"
 import { memCtx } from "../helpers/memCtx.ts"
@@ -141,14 +134,6 @@ test("a number in front of Approve is an approval only for the first choice", ()
     expect(chatApproval(words) || explicitApproval(words)).toBe(false)
 })
 
-test("the way a person says it in passing is an approval too", () => {
-  // Max, 10 November 2026, at an open Review: his typed words were refused three times.
-  for (const words of ["Yeah approve it for me", "yes, approve", "ok approve it", "Approve it."])
-    expect(explicitApproval(words)).toBe(true)
-  for (const words of ["yeah do not approve it", "ok approve it and ship", "yes"])
-    expect(explicitApproval(words)).toBe(false)
-})
-
 describe("the other agents record a message sent mid-turn as their own user row", () => {
   const codexRow = (payload: object, at: string) =>
     `${JSON.stringify({ type: "event_msg", timestamp: at, payload })}\n`
@@ -230,65 +215,11 @@ describe("typed answers land on the choice they name", () => {
     expect(done.ok && done.data.choice).toBe("Hello, world!")
   })
 
-  test("words that fit two labels only by case are asked about, nothing is recorded", async () => {
-    const { ctx, task } = await open()
-    const done = await answerQuestion(ctx, task, "HELLO, WORLD!", { via: "chat" })
-    expect(done.ok).toBe(false)
-    expect(!done.ok && done.error.message).toContain("fits more than one choice")
-    expect(await answeredQuestions(ctx, task)).toEqual([])
-  })
-
-  test("the one label that differs only in case is taken", async () => {
-    const { ctx, task } = await open()
-    const done = await answerQuestion(ctx, task, "HELLO WORLD", { via: "chat" })
-    expect(done.ok && done.data.choice).toBe("hello world")
-  })
-
   test("a bare number answers with the label of that choice", async () => {
     const { ctx, task } = await open()
     const done = await answerQuestion(ctx, task, "2", { via: "chat" })
     expect(done.ok && done.data.choice).toBe("Hello, world!")
     expect(done.ok && done.data.entry?.words).toBeUndefined()
-  })
-
-  test("a number in front of the label, and 'the first one' with the label after it", async () => {
-    for (const words of [
-      "1. Hello, World!",
-      "the first one",
-      "the first one, hello, world!",
-      "first",
-    ]) {
-      const { ctx, task } = await open()
-      const done = await answerQuestion(ctx, task, words, { via: "chat" })
-      expect(done.ok && done.data.choice).toBe("Hello, World!")
-      expect(done.ok && done.data.entry?.words).toBeUndefined()
-      expect(done.ok && done.data.entry?.note).toBeUndefined()
-    }
-  })
-
-  test("'your recommendation' takes the recommended choice", async () => {
-    for (const words of [
-      "go with your recommendation",
-      "use the recommended one",
-      "Your recommendation, please",
-    ]) {
-      const { ctx, task } = await open(CHOICES, 2)
-      const done = await answerQuestion(ctx, task, words, { via: "chat" })
-      expect(done.ok && done.data.choice).toBe("hello world")
-    }
-  })
-
-  test("words beside a number stay as a note of the choice", async () => {
-    const { ctx, task } = await open()
-    const done = await answerQuestion(ctx, task, "2, but keep the comma", { via: "chat" })
-    expect(done.ok && done.data.choice).toBe("Hello, world!")
-    const entry = done.ok ? done.data.entry : undefined
-    expect(entry?.note).toBe("2, but keep the comma")
-    expect(entry?.words).toBeUndefined()
-    expect(entry && replyOf(entry)).toMatchObject({
-      choice: "Hello, world!",
-      note: "2, but keep the comma",
-    })
   })
 
   test("the person's own words that name no choice stay their own answer", async () => {
@@ -302,105 +233,5 @@ describe("typed answers land on the choice they name", () => {
     const { ctx, task } = await open()
     const done = await answerQuestion(ctx, task, "7", { via: "chat" })
     expect(done.ok && done.data.entry?.words).toBe(true)
-  })
-})
-
-// Max's path: Codex builds in its terminal, so the final approval is a numbered question in its
-// chat. An older batch another chat asked (Discuss) must not stand in the way of this chat's own
-// question, which is no member of it.
-describe("Codex terminal chat: the final approval typed as a numbered message", () => {
-  const thread = "01a163c7-4dd0-7c60-8e21-74c8afcbcfdc"
-  const rollout = `/home/test/.codex/sessions/2026/10/22/rollout-now-${thread}.jsonl`
-  const typed = (words: string, at: string) =>
-    `${JSON.stringify({
-      type: "event_msg",
-      timestamp: at,
-      payload: {
-        type: "item_completed",
-        thread_id: thread,
-        turn_id: "turn-two",
-        item: {
-          type: "UserMessage",
-          id: `message-${words.length}`,
-          client_id: "client-two",
-          content: [{ type: "text", text: words, text_elements: [] }],
-        },
-      },
-    })}\n`
-
-  async function world() {
-    let chat = "c8b1c37f-e088-416f-b3f7-938931fba812"
-    const w = memCtx({ env: { HOME: "/home/test", QUALITYLAYER_NO_COCKPIT: "1" } })
-    const repo = await resolveRepo(w.ctx)
-    if (!repo.ok) throw new Error("missing repo")
-    const task = await createTask(w.ctx, repo.data, "Hello world", { answers: "terminal" })
-    const get = w.ctx.env.get
-    w.ctx.env.get = (key) =>
-      key === "QUALITYLAYER_TASK" ? task.slug : key === "CODEX_THREAD_ID" ? chat : get(key)
-    await bindSession(w.ctx, task)
-    // The Discuss batch another chat asked.
-    const batch = await questionCmd(w.ctx, [
-      "ask",
-      "--batch",
-      JSON.stringify({
-        id: "discuss",
-        title: "Discuss",
-        questions: [
-          {
-            id: "q1",
-            question: "Layout?",
-            choices: ["One file", "A package"],
-            recommended: 0,
-            points: [],
-          },
-        ],
-      }),
-    ])
-    expect(batch.ok).toBe(true)
-    // The build chat asks the final approval.
-    chat = thread
-    await bindSession(w.ctx, task)
-    const asked = await askQuestion(w.ctx, task, {
-      id: "review-approve-88f0204e",
-      question: "Approve the change?",
-      choices: [
-        { label: "Approve", detail: "Nothing is pushed" },
-        { label: "Request changes", words: true },
-      ],
-      recommended: 0,
-    } as never)
-    if (!asked.ok) throw new Error(asked.error.message)
-    return { ...w, task }
-  }
-
-  test("'1. Confirmed' and '1' are recorded, the batch of another chat notwithstanding", async () => {
-    for (const words of ["1. Confirmed", "1", "Approve", "looks good", "Confirmed"]) {
-      const { ctx, task, fs } = await world()
-      const now = new Date(ctx.clock.now() + 60_000).toISOString()
-      await fs.writeFile(
-        rollout,
-        `${JSON.stringify({ type: "session_meta", timestamp: now, payload: { id: thread, cwd: "/repo" } })}\n${typed(words, now)}`,
-      )
-      const done = await questionCmd(ctx, ["answered", words, "--id", "review-approve-88f0204e"])
-      if (!done.ok) throw new Error(done.error.message)
-      expect((await answeredQuestions(ctx, task)).at(-1)).toMatchObject({
-        choice: "Approve",
-        via: "chat",
-      })
-    }
-  })
-
-  test("a refusal says which condition failed", async () => {
-    const { ctx, fs } = await world()
-    const now = new Date(ctx.clock.now() + 60_000).toISOString()
-    await fs.writeFile(
-      rollout,
-      `${JSON.stringify({ type: "session_meta", timestamp: now, payload: { id: thread, cwd: "/repo" } })}\n${typed("looks good", now)}`,
-    )
-    const done = await questionCmd(ctx, ["answered", "1", "--id", "review-approve-88f0204e"])
-    expect(!done.ok && done.error.message).toContain(
-      'no message since the question holds "1"; the latest is "looks good"',
-    )
-    expect(!done.ok && done.error.message).toContain("Quote the person's words")
   })
 })

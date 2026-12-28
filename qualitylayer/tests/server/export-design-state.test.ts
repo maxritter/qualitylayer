@@ -104,17 +104,3 @@ test.skipIf(findChrome() === null)(
     }
   },
 )
-
-test("a static section's default state matches its normalized name", async () => {
-  const html = `<!doctype html><title>List</title><body><section id="list"><div data-ql-state="Has   items">Three items</div><div data-ql-state="Empty" hidden>Nothing yet</div></section></body>`
-  const result = await exportFile(realCtx(), {
-    format: "html",
-    title: "List",
-    name: "list",
-    pages: [{ html, width: 640, title: "List", section: "list" }],
-  })
-  if (!result.ok) throw Error(result.error.message)
-  const output = Buffer.from(result.data.base64, "base64").toString()
-  expect(output).toContain("Three items")
-  expect(output).not.toContain("Nothing yet")
-})

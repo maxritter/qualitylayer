@@ -9,7 +9,6 @@ import {
   type ComponentSectionView,
   type FactoryBrowserApi,
   type FactoryDiscoveryEntry,
-  type FactoryRef,
   STANDARD_FACTORY_ID,
 } from "../../factory-contracts.ts"
 import {
@@ -64,8 +63,6 @@ export type FactoryPageProps = {
   api?: FactoryBrowserApi
   defaultsApi?: StandardDefaultsApi | null
   renderComponent?: (section: ComponentSectionView) => ReactElement | null
-  /** @deprecated The route is the source of truth; use onNavigate. */
-  onSelectFactory?: (ref: FactoryRef) => void
   /** Opens New task, or New review, with this factory chosen. */
   onNewTask?: StartFactory
   /** Moves the route. Without it the page keeps its own navigation (standalone mounts). */

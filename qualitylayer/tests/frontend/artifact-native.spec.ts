@@ -2,7 +2,6 @@ import { spawnSync } from "node:child_process"
 import { readFileSync } from "node:fs"
 import { createServer } from "node:net"
 import { join } from "node:path"
-import AxeBuilder from "@axe-core/playwright"
 import { test as base, expect, type Page } from "@playwright/test"
 import { commentHere, startEdit } from "../helpers/artifactView.ts"
 import { builtAppBinary, withBuiltAppProcess } from "../helpers/built-app-process.ts"
@@ -14,6 +13,7 @@ type ArtifactApp = {
   stop: () => Promise<void>
 }
 const root = new URL("../..", import.meta.url).pathname
+
 async function artifactTool(page: Page, name: string) {
   const item = page.getByRole("menuitem", { name, exact: true })
   // The bar is drawn again when the artifact arrives, which closes a menu opened before that.
@@ -109,9 +109,8 @@ test("CLI-created artifact supports native UI duplicate, rename, source/history 
   await expect(title).toContainText("Incident alerts")
   await artifactTool(page, "Source and history")
   const manager = page.getByTestId("artifact-manager")
-  const suffix = info.project.name.replaceAll(/[^a-z0-9-]/g, "-")
-  const copy = `incident-copy-${suffix}`
-  const renamed = `incident-renamed-${suffix}`
+  const copy = `incident-copy`
+  const renamed = `incident-renamed`
   await manager.getByRole("textbox", { name: "New artifact name", exact: true }).fill(copy)
   await manager.getByRole("button", { name: "Duplicate", exact: true }).click()
   await expect(page).toHaveURL(new RegExp(copy))
@@ -174,7 +173,7 @@ test("canvas focus returns to an artifact and a click while editing opens the co
   await commentHere(page)
   const field = page.getByTestId("quick-ask")
   await expect(field).toBeVisible()
-  await field.getByRole("textbox").fill(`Keep this heading concise (${info.project.name})`)
+  await field.getByRole("textbox").fill(`Keep this heading concise`)
   await expect(field.getByRole("textbox")).toBeFocused()
   expect(errors).toEqual([])
   await info.attach("artifact-spot-comment", {
@@ -183,64 +182,10 @@ test("canvas focus returns to an artifact and a click while editing opens the co
   })
 })
 
-test("artifact toolbar reflows after Canvas and sidebar changes without losing hit targets", async ({
-  page,
-  artifactApp,
-}, info) => {
-  await page.goto(await artifactApp.pair())
-  await page.goto(
-    `${artifactApp.base}/?in=app#/task/${encodeURIComponent(artifactApp.id)}/${encodeURIComponent("artifacts/incident-alerts.html")}`,
-  )
-  await artifactTool(page, "Compare artboards")
-  await page.getByRole("button", { name: "Back to artifact", exact: true }).click()
-  const show = page.getByRole("button", { name: /Show the agent and files$/ })
-  if (await show.count()) await show.click()
-  await expect(page.locator(".rs-side")).toBeVisible()
-  const outside = await page.locator(".tb-bars").evaluate((bar) => {
-    const bounds = bar.getBoundingClientRect()
-    return [...bar.querySelectorAll("button")].flatMap((button) => {
-      // The ruler that measures the steps is never on the screen.
-      if (button.closest("[inert]")) return []
-      const rect = button.getBoundingClientRect()
-      const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)
-      return rect.right > bounds.right + 1 || rect.left < bounds.left - 1 || !button.contains(hit)
-        ? [button.getAttribute("aria-label") || button.textContent?.trim()]
-        : []
-    })
-  })
-  expect(outside).toEqual([])
-  // The frame refits to the canvas after the sidebar opens; wait for that, not for a fixed time.
-  await expect
-    .poll(() =>
-      page.locator(".dg-cvs").evaluate((canvas) => {
-        const rendered = canvas.querySelector("iframe")?.getBoundingClientRect().width ?? 0
-        return rendered > 0 && rendered <= canvas.clientWidth + 1
-      }),
-    )
-    .toBe(true)
-  expect(
-    await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
-  ).toBeLessThanOrEqual(1)
-  const result = await new AxeBuilder({ page })
-    .include(".tb-bars")
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
-    .analyze()
-  expect(result.passes.length).toBeGreaterThan(0)
-  expect(result.violations).toEqual([])
-  await info.attach("artifact-toolbar-axe", {
-    body: JSON.stringify(result),
-    contentType: "application/json",
-  })
-  await info.attach("artifact-toolbar-sidebar", {
-    body: await page.screenshot(),
-    contentType: "image/png",
-  })
-})
-
 test("artifact edits and renamed alternatives preserve the original Plan return", async ({
   page,
   artifactApp,
-}, info) => {
+}) => {
   await page.goto(await artifactApp.pair())
   await page.goto(
     `${artifactApp.base}/?in=app#/task/${encodeURIComponent(artifactApp.id)}/01-plan.md`,
@@ -265,8 +210,8 @@ test("artifact edits and renamed alternatives preserve the original Plan return"
   await expect(page.getByTestId("task-head").getByRole("heading")).toContainText(
     "Incident alerts return check",
   )
-  const copy = `return-copy-${info.project.name}`
-  const renamed = `return-renamed-${info.project.name}`
+  const copy = `return-copy`
+  const renamed = `return-renamed`
   await manager.getByRole("textbox", { name: "New artifact name", exact: true }).fill(copy)
   await manager.getByRole("button", { name: "Duplicate", exact: true }).click()
   await expect(page).toHaveURL(new RegExp(copy))

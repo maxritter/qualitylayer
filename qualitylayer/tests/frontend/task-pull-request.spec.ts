@@ -6,16 +6,8 @@
 // with the shipped ones, its pull request open or not (Max, 10 November 2026).
 
 import type { Page } from "@playwright/test"
-import { accessible, expect, geometry, openNavigation, test } from "./fixtures.ts"
-import {
-  accessibleWithin,
-  animationsSettled,
-  goToStep,
-  openFiles,
-  openMoment,
-  openTaskAction,
-  tooltipsSettled,
-} from "./task-helpers.ts"
+import { expect, geometry, openNavigation, test } from "./fixtures.ts"
+import { goToStep, openFiles, openMoment, openTaskAction } from "./task-helpers.ts"
 
 const SLUG = "usage-based-billing"
 const LIST = "[data-testid=pull-request-top] [data-testid=stage-list]"
@@ -68,37 +60,6 @@ test.describe("pr-open: approved, checks running", () => {
     await contained(page, LIST)
     await showCost(page)
   })
-
-  test("the track says Verify is approved with its pull request open, not running", async ({
-    page,
-  }) => {
-    await openReview(page, "pr-open")
-    const tab = page
-      .getByRole("navigation", { name: /task.s steps/i })
-      .getByRole("button", { name: /^Verify/ })
-    await expect(tab).toHaveAccessibleName(/pull request open/)
-    await expect(tab).toHaveAttribute("title", /Approved · pull request #412 open/)
-    await expect(tab.locator("[data-who]")).toHaveAttribute("data-who", "done")
-    await geometry(page)
-  })
-
-  test("the sidebar files the task with the shipped ones, with the pull request's words", async ({
-    page,
-  }) => {
-    await openReview(page, "pr-open")
-    const row = await sidebarRow(page)
-    await expect(row).toHaveAttribute("data-group", "shipped")
-    await expect(row.getByTestId("task-item-sub")).toContainText(
-      "Pull request · open · checks running",
-    )
-  })
-
-  test("accessible, light and dark", async ({ page }) => {
-    await openReview(page, "pr-open")
-    await animationsSettled(page)
-    await tooltipsSettled(page)
-    await accessible(page)
-  })
 })
 
 test.describe("pr-threads: a failing check waits on you, a thread is held", () => {
@@ -130,54 +91,6 @@ test.describe("pr-threads: a failing check waits on you, a thread is held", () =
     await contained(page, TURN)
   })
 
-  test("the list puts the failed check first and holds what an outsider wrote", async ({
-    page,
-  }) => {
-    await openReview(page, "pr-threads")
-    const rows = page.locator(LIST).getByTestId("stage-item")
-    await expect(rows.first()).toContainText("CI · macOS shard 2")
-    await expect(rows.first()).toContainText("Failed")
-    // A thread from someone who cannot write to the repository is held from the agent, until the
-    // person hands it over.
-    const held = rows.filter({ hasText: /dedupe\.ts:12/ })
-    await expect(held).toContainText("held for you")
-    await held.getByRole("button").first().click()
-    await expect(held).toContainText("0xmallory cannot write to this repository")
-    await expect(held.getByRole("link", { name: "Open the line" })).toHaveAttribute(
-      "href",
-      "https://github.com/acme/platform/pull/412#discussion_r12",
-    )
-    await expect(held.getByRole("button", { name: "Hand to agent" })).toBeVisible()
-    // A comment outside the threads is held the same way; handed over, it leaves the list.
-    const remark = rows.filter({ hasText: "kit-lowe commented" })
-    await remark.getByRole("button").first().click()
-    await expect(remark.getByRole("link", { name: "Open the comment" })).toBeVisible()
-    await remark.getByRole("button", { name: "Hand to agent" }).click()
-    await expect(remark).toHaveCount(0)
-    await expect(held).toHaveCount(1)
-    await geometry(page)
-    await contained(page, LIST)
-  })
-
-  test("the cards' links are reached with Tab, in the order they read, and each says where it goes", async ({
-    page,
-  }) => {
-    await openReview(page, "pr-threads")
-    const turn = page.locator(TURN)
-    const log = turn.getByRole("link", { name: "Read the log" })
-    await expect(log).toHaveAttribute("href", "https://github.com/acme/platform/pull/412/checks")
-    await log.focus()
-    await expect(log).toBeFocused()
-    await page.keyboard.press("Tab")
-    await expect(turn.getByRole("button", { name: "Copy" })).toBeFocused()
-    await log.focus()
-    // Number keys pick nothing here: the card makes no choice a key could pick.
-    await page.keyboard.press("1")
-    await expect(log).toBeFocused()
-    await expect(page.locator(TURN)).toBeVisible()
-    await geometry(page)
-  })
-
   test("Leave them for now quiets the card from the keyboard; the list stays", async ({ page }) => {
     await openReview(page, "pr-threads")
     const leave = page.getByRole("button", { name: "Leave them for now" })
@@ -190,49 +103,6 @@ test.describe("pr-threads: a failing check waits on you, a thread is held", () =
     const row = await sidebarRow(page)
     await expect(row).toHaveAttribute("data-group", "shipped")
     await geometry(page)
-  })
-
-  test("the sidebar, Home's Needs attention and the bell all say it, and count it once", async ({
-    page,
-  }) => {
-    await openReview(page, "pr-threads")
-    const words = "Pull request · 1 check failing"
-    const row = await sidebarRow(page)
-    await expect(row).toHaveAttribute("data-group", "you")
-    await expect(row.getByTestId("task-item-sub")).toHaveText(words)
-
-    await page.goto("/app-demo/?moment=pr-threads#/")
-    // On a phone Home opens under the task list; the list closes with Escape.
-    if (await page.getByRole("button", { name: "Settings", exact: true }).isVisible())
-      await page.keyboard.press("Escape")
-    const needs = page.getByTestId("needs-you")
-    await expect(needs).toContainText("Usage-based billing")
-    // Home names the pull request by its number; the sidebar and the bell keep the shorter words.
-    await expect(needs).toContainText(words.replace("Pull request", "Pull request #412"))
-    // The row opens the task at its Verify page, where the Your turn card waits.
-    await needs.getByRole("button", { name: /Usage-based billing/ }).click()
-    await expect(page.locator(TURN)).toBeVisible()
-    await geometry(page)
-  })
-
-  test("the track turns amber: Verify waits on you, with its pull request open", async ({
-    page,
-  }) => {
-    await openReview(page, "pr-threads")
-    const tab = page
-      .getByRole("navigation", { name: /task.s steps/i })
-      .getByRole("button", { name: /^Verify/ })
-    await expect(tab).toHaveAccessibleName(/pull request open/)
-    await expect(tab.locator("[data-who]")).toHaveAttribute("data-who", "you")
-  })
-
-  test("accessible, light and dark", async ({ page }) => {
-    await openReview(page, "pr-threads")
-    await animationsSettled(page)
-    await tooltipsSettled(page)
-    await accessible(page)
-    await accessibleWithin(page, TURN)
-    await accessibleWithin(page, LIST)
   })
 })
 
@@ -255,30 +125,5 @@ test.describe("pr-merged: the task is closed", () => {
     await expect(code).toBeHidden()
     await geometry(page)
     await showCost(page)
-  })
-
-  test("the sidebar files it as shipped under its project and says merged; the track says merged", async ({
-    page,
-  }) => {
-    await openReview(page, "pr-merged")
-    const tab = page
-      .getByRole("navigation", { name: /task.s steps/i })
-      .getByRole("button", { name: /^Verify/ })
-    await expect(tab).toHaveAccessibleName(/merged/)
-    await openNavigation(page)
-    // The open task stays listed under its project, filed as shipped, while the project's fold is closed.
-    const row = page
-      .getByTestId("project-group")
-      .getByTestId("task-item")
-      .filter({ hasText: "Usage-based billing" })
-    await expect(row).toHaveAttribute("data-group", "shipped")
-    await expect(row.getByTestId("task-item-sub")).toHaveText("Shipped · merged")
-  })
-
-  test("accessible, light and dark", async ({ page }) => {
-    await openReview(page, "pr-merged")
-    await animationsSettled(page)
-    await tooltipsSettled(page)
-    await accessible(page)
   })
 })

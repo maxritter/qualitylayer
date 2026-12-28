@@ -3,11 +3,13 @@
 import { resolve } from "node:path"
 import { adoptionDetails, adoptionRevision } from "../../core/artifact/adoption.ts"
 import { folderRevision } from "../../core/artifact/deleted-drafts.ts"
+import { mayHoldDiagram } from "../../core/artifact/diagram-look.ts"
 import type { LastingRead } from "../../core/artifact/lasting.ts"
 import type { ArtifactFile, ArtifactHome } from "../../core/artifact/store.ts"
 import { readArtifactSource } from "../../core/artifact/workspace.ts"
 import { injectInteractiveThemeToggle } from "../../core/export/theme-toggle.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
+import { withDiagrams } from "../../server/page-diagrams.ts"
 import { writePullOutput } from "./artifact-revision.ts"
 import {
   type ArtifactFlags,
@@ -27,16 +29,24 @@ export type WorkspaceInput = {
 
 export const READS: ReadonlySet<string> = new Set(["inspect", "pull", "export"])
 
-/** `pull` writes the page as it is, `export` with the light and dark switch a reader needs. */
+const DIAGRAMS_AS_TEXT =
+  "Its Mermaid diagrams are text here. `qualitylayer artifact export <name> --out <html>` writes the page with them drawn."
+
+/** `pull` writes the page as it is, `export` with its diagrams drawn and the light and dark switch a reader needs. */
 async function writePage(
   ctx: Ctx,
   { sub, flags }: WorkspaceInput,
   file: string,
   source: { html: string; revision: string },
 ) {
-  const html = sub === "export" ? injectInteractiveThemeToggle(source.html) : source.html
+  const exported = sub === "export"
+  const html = exported
+    ? injectInteractiveThemeToggle((await withDiagrams(ctx, source.html)).html)
+    : source.html
   const written = await writePullOutput(ctx, flags.out, html)
-  return written.ok ? ok({ file, path: written.data, revision: source.revision }) : written
+  if (!written.ok) return written
+  const note = !exported && mayHoldDiagram(html) ? { note: DIAGRAMS_AS_TEXT } : {}
+  return ok({ file, path: written.data, revision: source.revision, ...note })
 }
 
 export async function readLastingPage(

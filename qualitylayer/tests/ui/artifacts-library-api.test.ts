@@ -117,38 +117,6 @@ test("keepArtifact posts the request to the project's keep route and answers wha
   expect(JSON.parse(String(init?.body))).toEqual(request)
 })
 
-test("foldPreview asks for the draft's preview; foldArtifact posts the pages", async () => {
-  const preview = {
-    draft: "d",
-    artifact: "x",
-    project: "p",
-    folder: "f",
-    message: "m",
-    pages: [],
-    conflicts: [],
-  }
-  const fetched = answer({ ok: true, preview })
-  expect(await api.foldPreview("p~t", "my draft")).toEqual(preview)
-  expect(fetched.mock.calls[0]?.[0]).toBe("/api/tasks/p~t/artifacts/fold?draft=my%20draft")
-  answer({ ok: true, folded: false, preview })
-  const stopped = await api.foldArtifact("p~t", { draft: "d", pages: ["a.html"] })
-  expect(stopped).toEqual({ folded: false, preview })
-  const sent = answer({
-    ok: true,
-    folded: true,
-    commit: "abc",
-    subject: "s",
-    files: ["f"],
-    preview,
-  })
-  const done = await api.foldArtifact("p~t", { draft: "d", pages: ["a.html"], force: true })
-  expect(done).toEqual({ folded: true, commit: "abc", subject: "s", files: ["f"], preview })
-  const [path, init] = sent.mock.calls[0] ?? []
-  expect(path).toBe("/api/tasks/p~t/artifacts/fold")
-  expect(init?.method).toBe("POST")
-  expect(JSON.parse(String(init?.body))).toEqual({ draft: "d", pages: ["a.html"], force: true })
-})
-
 test("a refusal becomes an ApiError with the server's words and status", async () => {
   answer({ ok: false, error: { code: "bad_args", message: "name already exists" } }, 400)
   const failure = await api

@@ -29,10 +29,9 @@ import {
 import { type LastingConfig, parseLastingConfig } from "./lasting-config.ts"
 import { adoptLibraryRecords } from "./library-adoption.ts"
 
-export { blobId, fileBlobId, pageTitle } from "./lasting-cache.ts"
+export { fileBlobId, pageTitle } from "./lasting-cache.ts"
 export {
   cleanLink,
-  cleanSource,
   type LastingConfig,
   parseLastingConfig,
 } from "./lasting-config.ts"

@@ -1,6 +1,7 @@
 import { parse } from "parse5"
 import { networkUses } from "../docs/visuals.ts"
 import { tagsOf } from "../spans.ts"
+import { stopPageOfFile } from "../stop/names.ts"
 import { artifactMeta, metaContent } from "./format.ts"
 
 type SourceNode = {
@@ -165,8 +166,15 @@ function checkRolesAndIds(node: SourceNode, ids: Set<string>, findings: Finding[
   if (node.content) checkRolesAndIds(node.content, ids, findings)
 }
 
-/** The second width `--matrix` draws: 390 px for a phone, or another desktop width on a `ql:surface` desktop page. */
-export function secondViewWidth(width: number, html: string): number {
+/** How wide the App shows a task's page beside the agent, its narrowest place on a desktop. */
+const BESIDE_AGENT = 680
+
+/**
+ * The second width a page is drawn in: 390 px for a phone, another desktop width on a `ql:surface` desktop
+ * page, or for a page of a task (`file`) its width in the App.
+ */
+export function secondViewWidth(width: number, html: string, file = ""): number {
+  if (stopPageOfFile(file) !== null) return BESIDE_AGENT
   return metaContent(html, "ql:surface") === "desktop" ? (width === 1024 ? 1440 : 1024) : 390
 }
 

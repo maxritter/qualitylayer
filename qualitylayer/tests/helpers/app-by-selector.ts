@@ -1,20 +1,8 @@
-// What a person does in the App, for the browser tests that drive it by selectors: puts the build choice
-// away, goes to a question, opens a step or a document.
+// What a person does in the App, for the browser tests that drive it by selectors: goes to a question,
+// opens a step or a document.
 
 import { folderDoc } from "../../src/core/docs/names.ts"
 import type { Page } from "./chrome.ts"
-
-/**
- * A task whose approved Plan waits for its build opens a "Choose how to implement" dialog once per
- * page open, over every step page; "Choose later" puts it away, leaving the Plan page's start card.
- */
-export async function declineImplementChoice(page: Page) {
-  if (!(await page.evaluate<boolean>("!!document.querySelector('.q-build-launch-dialog')"))) return
-  await page.evaluate(
-    "(() => { const dialog = document.querySelector('.q-build-launch-dialog'); [...dialog.querySelectorAll('button')].find(button => button.textContent.trim() === 'Cancel')?.click(); return true })()",
-  )
-  await page.waitFor("!document.querySelector('.q-build-launch-dialog')")
-}
 
 export async function jumpToTurn(page: Page) {
   await page.click("[data-testid=task-ask-action]")

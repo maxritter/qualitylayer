@@ -93,16 +93,6 @@ afterAll(async () => {
   repo?.cleanup()
 })
 
-test("the App shows the held threads; Your turn holds only the writer's", async () => {
-  const pr = await life()
-  expect(pr.threads.map((t) => [t.id, t.outside === true])).toEqual([
-    ["T-anna", false],
-    ["T-mallory", true],
-    ["T-eve", true],
-  ])
-  expect(pr.waiting.threadIds).toEqual(["T-anna"])
-})
-
 test("`review threads` and `next` never carry a held thread's words", async () => {
   const listed = await repo.run(["review", "threads", "--task", slug])
   expect((listed.json.threads as { id: string }[]).map((t) => t.id)).toEqual(["pr:T-anna"])

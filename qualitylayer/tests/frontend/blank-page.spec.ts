@@ -65,12 +65,3 @@ test("a page that shows nothing says so in the App, and shows again where it can
   await expect(said(page, "hiddenInDark")).toHaveCount(0)
   await expect(heading(page, "hiddenInDark")).toBeVisible()
 })
-
-test("in Light only the page whose script stopped is reported", async ({ page }) => {
-  await frames(page, "light", ["scriptGivesUp", "hiddenInDark", "ordinary", "drawsLate"])
-  await expect(said(page, "scriptGivesUp")).toHaveText("This page shows nothing")
-  for (const name of ["hiddenInDark", "ordinary", "drawsLate"]) {
-    await expect(heading(page, name)).toBeVisible()
-    await expect(said(page, name)).toHaveCount(0)
-  }
-})

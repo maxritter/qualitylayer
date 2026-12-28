@@ -1,15 +1,13 @@
 // Every question on a line of the change gets an answer. The session waiting at Review answers
 // first; a question it did not take within 15 s, or took and then went quiet on for a minute, goes to
 // one fresh helper (a session visibly at work keeps it); with no session waiting the helper starts at
-// once. A question neither answered says
-// why, and Ask again sends it round once more. The worker's helper is a stand-in here: no agent runs.
+// once. A question neither answered says why. The worker's helper is a stand-in here: no agent runs.
 
 import { describe, expect, test } from "bun:test"
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import {
-  askAgain,
   type Comment,
   claimForHelper,
   putDrafts,
@@ -135,23 +133,6 @@ describe("who holds a question", () => {
       [undefined, "Sonnet ran out of time after 4 min"],
       ["The session's answer.", undefined],
     ])
-  })
-
-  test("Ask again puts an unanswered question back as new; an answered one stays", async () => {
-    const { ctx } = memCtx()
-    const [a] = await asked(ctx, ["A?"])
-    if (a === undefined) throw new Error("not saved")
-    await claimForHelper(ctx, task, () => true)
-    await settleHelperQuestions(ctx, task, new Map(), [a.id], "no answer")
-    expect(await askAgain(ctx, task, a.id)).toBe(true)
-    const [back] = await readComments(ctx, task)
-    expect([back?.delivered, back?.answeredBy, back?.noAnswer]).toEqual([
-      undefined,
-      undefined,
-      undefined,
-    ])
-    await resolveComments(ctx, task, [a.id], "Answered.")
-    expect(await askAgain(ctx, task, a.id)).toBe(false)
   })
 })
 

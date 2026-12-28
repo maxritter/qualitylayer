@@ -1,8 +1,8 @@
-// Wire encoding and anchor validation for team review comments.
+// The comment a team's review was carried in, and the check of what a thread is about.
 
-import { REVIEW_DOC, type TeamComment } from "../team/comments.ts"
+import type { TeamComment } from "../team/comments.ts"
 import { isRecord } from "../team/own-log.ts"
-import { REVIEW_KINDS, type ReviewAnchor, type ReviewEvent, type ReviewKind } from "./threads.ts"
+import { REVIEW_KINDS, type ReviewAnchor, type ReviewKind } from "./threads.ts"
 
 export { fromWire } from "./threads-from-wire.ts"
 
@@ -10,73 +10,6 @@ export { fromWire } from "./threads-from-wire.ts"
 export type WireComment = Omit<TeamComment, "remote_id" | "taken">
 
 export const FALLBACK_REMARK = "commented"
-
-const refOf = (ev: { ref?: string }) => (ev.ref !== undefined ? { ref: ev.ref } : {})
-
-type WireSpec = { fields: object; remark: string; verdict?: "approve" | "changes" }
-
-function verdictWireSpec(v: Extract<ReviewEvent, { t: "verdict" }>): WireSpec {
-  const verdict = v.state === "approved" ? "approve" : v.state === "changes" ? "changes" : undefined
-  return {
-    fields: { state: v.state },
-    remark: v.text ?? (v.state === "commented" ? FALLBACK_REMARK : ""),
-    ...(verdict !== undefined ? { verdict } : {}),
-  }
-}
-
-function wireSpecFor(ev: ReviewEvent): WireSpec {
-  const byType: Record<ReviewEvent["t"], () => WireSpec> = {
-    thread: () => ({
-      fields: {
-        thread: (ev as Extract<ReviewEvent, { t: "thread" }>).thread,
-        anchor: (ev as Extract<ReviewEvent, { t: "thread" }>).anchor,
-        ...refOf(ev as { ref?: string }),
-      },
-      remark: (ev as Extract<ReviewEvent, { t: "thread" }>).text,
-    }),
-    reply: () => ({
-      fields: {
-        thread: (ev as Extract<ReviewEvent, { t: "reply" }>).thread,
-        ...refOf(ev as { ref?: string }),
-      },
-      remark: (ev as Extract<ReviewEvent, { t: "reply" }>).text,
-    }),
-    resolve: () => ({
-      fields: { thread: (ev as Extract<ReviewEvent, { t: "resolve" }>).thread },
-      remark: "resolved the thread",
-    }),
-    reopen: () => ({
-      fields: { thread: (ev as Extract<ReviewEvent, { t: "reopen" }>).thread },
-      remark: "reopened the thread",
-    }),
-    verdict: () => verdictWireSpec(ev as Extract<ReviewEvent, { t: "verdict" }>),
-    rereview: () => ({
-      fields: { to: (ev as Extract<ReviewEvent, { t: "rereview" }>).to },
-      remark: `asked ${(ev as Extract<ReviewEvent, { t: "rereview" }>).to} to review again`,
-    }),
-    decision: () => ({
-      fields: {
-        thread: (ev as Extract<ReviewEvent, { t: "decision" }>).thread,
-        kind: (ev as Extract<ReviewEvent, { t: "decision" }>).kind,
-        round: (ev as Extract<ReviewEvent, { t: "decision" }>).round,
-        head: (ev as Extract<ReviewEvent, { t: "decision" }>).head,
-      },
-      remark: (ev as Extract<ReviewEvent, { t: "decision" }>).note,
-    }),
-  }
-  return byType[ev.t]()
-}
-
-export function toWire(ev: ReviewEvent): Pick<WireComment, "doc" | "quote" | "remark" | "verdict"> {
-  const mine = ev.src === "me" ? { o: 1, at: ev.at } : {}
-  const spec = wireSpecFor(ev)
-  return {
-    doc: REVIEW_DOC,
-    quote: JSON.stringify({ t: ev.t, ...spec.fields, ...mine }),
-    remark: spec.remark,
-    ...(spec.verdict !== undefined ? { verdict: spec.verdict } : {}),
-  }
-}
 
 /** A well-formed anchor from untrusted input, or undefined. */
 export function reviewAnchor(value: unknown): ReviewAnchor | undefined {

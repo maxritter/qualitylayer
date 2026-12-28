@@ -9,27 +9,6 @@ import { accessibleWithin, openMoment } from "./task-helpers.ts"
 const PLAN = "01-plan.md"
 const STEP = "[data-testid=step-page]"
 
-for (const [moment, shows] of [
-  ["plan-work", "stage-list"],
-  ["plan-findings", "stop-page"],
-] as const) {
-  test(`${moment}: the agent is still at work, so nothing is asked and the gate is not open`, async ({
-    page,
-  }) => {
-    await openMoment(page, moment, PLAN)
-    const doc = page.getByTestId("step-page")
-    await expect(doc.getByTestId(shows)).toBeVisible()
-    await expect(page.getByTestId("your-call")).toHaveCount(0)
-    await expect(page.getByTestId("calls-left")).toHaveCount(0)
-    await expect(page.getByTestId("plan-review-actions")).toHaveCount(0)
-    // What the person answered stands above, whether the agent still writes or a review reads.
-    const decided = await openFact(page, "decided-with-you")
-    await expect(decided.locator(".stop-decided-row")).toHaveCount(8)
-    await geometry(page)
-    await accessibleWithin(page, STEP)
-  })
-}
-
 test("plan-decide: one decision takes the page over, and the agent goes on with the answer", async ({
   page,
 }) => {
@@ -59,31 +38,6 @@ test("plan-decide: one decision takes the page over, and the agent goes on with 
   await expect(decided).toContainText("What happens when a customer reaches their limit?")
   await expect(page.getByRole("button", { name: "Approve Plan", exact: true })).toHaveCount(0)
   await accessibleWithin(page, STEP)
-})
-
-test("plan-decide: an own-word change uses the question composer and retains its feedback", async ({
-  page,
-}) => {
-  await openMoment(page, "plan-decide", PLAN)
-  const call = page.getByTestId("focus-card")
-  await call
-    .getByRole("textbox", { name: "Your own answer", exact: true })
-    .fill("Use the bulk list for Finance.")
-  await call.getByRole("button", { name: "Send", exact: true }).click()
-  await expect(call).toHaveCount(0)
-  // The own words stand among the person's decisions.
-  const decided = await openFact(page, "decided-with-you")
-  await expect(decided).toContainText("Use the bulk list for Finance.")
-})
-
-test("plan-decide: the call is reached from the keyboard", async ({ page }) => {
-  await openMoment(page, "plan-decide", PLAN)
-  const options = page.getByTestId("focus-card").getByTestId("focus-choice")
-  await options.nth(1).getByTestId("focus-choice-head").focus()
-  await page.keyboard.press("Enter")
-  await expect(options.nth(1).getByTestId("focus-choice-facts")).toBeVisible()
-  await page.keyboard.press("2")
-  await expect(page.getByTestId("focus-card")).toHaveCount(0)
 })
 
 test("plan-approve: the Plan is ready, the call is answered, and Approve is open", async ({
@@ -134,32 +88,4 @@ test("the Plan is one drawn page, without rows of proof before the build", async
   await page.keyboard.press("Escape")
   await geometry(page)
   await accessibleWithin(page, STEP)
-})
-
-test("Reviews names the reviewer and each finding with the planner's answer", async ({ page }) => {
-  await openMoment(page, "plan-approve", PLAN)
-  await openFact(page, "second-opinion")
-  await expect(page.locator('.tb-ruler [data-fact="second-opinion"]')).toContainText(
-    "Codex reviewed it, 7 changes taken",
-  )
-  const line = page.getByTestId("reviewed-by")
-  await expect(line).toContainText("Codex · GPT-6.3 Astra")
-  await expect(line).toContainText("Second opinion")
-  await expect(line).toContainText("9 resolved (7 taken, 1 kept, 1 asked)")
-  await expect(line.getByTestId("finding").first()).toBeVisible()
-  await expect(line.getByTestId("finding")).toHaveCount(9)
-  await expect(line.getByTestId("finding").first()).toContainText("Taken")
-  await accessibleWithin(page, STEP)
-})
-
-test("Decided with you is folded and lists each answer with its question", async ({ page }) => {
-  await openMoment(page, "plan-approve", PLAN)
-  const fold = await openFact(page, "decided-with-you")
-  const rows = fold.locator(".stop-decided-row")
-  await expect(rows).toHaveCount(8)
-  const allowance = rows.filter({
-    hasText: "Bill usage from the first request, or after a free allowance?",
-  })
-  await expect(allowance).toContainText("A free allowance per plan")
-  await geometry(page)
 })

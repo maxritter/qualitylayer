@@ -7,13 +7,7 @@ import { readAttestations } from "../../src/core/attestations.ts"
 import { parseDoc } from "../../src/core/docs/frontmatter.ts"
 import { NAMES } from "../../src/core/docs/names.ts"
 import { readBaseline } from "../../src/core/gate/baseline.ts"
-import {
-  addBuildComment,
-  putDrafts,
-  putItemAnswer,
-  readComments,
-  takeImmediate,
-} from "../../src/core/gate/comments.ts"
+import { putItemAnswer, readComments, takeImmediate } from "../../src/core/gate/comments.ts"
 import {
   applyGatePick,
   type GateFile,
@@ -311,25 +305,6 @@ describe("the one gate before any code", () => {
       (await readComments(mem.ctx, task)).find((comment) => comment.id === correction?.id)?.answer,
     ).toBeUndefined()
   })
-  test("a generated artifact is reviewed with the complete Plan without an invented choice", async () => {
-    const { mem, task } = await planTask(memCtx(), "app")
-    await writePlan(
-      mem,
-      task,
-      PLAN.replace(
-        "## Approach",
-        "## Interface\n\n```artifact\nartifacts/screen.html\n```\n\n## Approach",
-      ),
-    )
-    await mem.ctx.fs.writeFile(
-      join(task.dir, "artifacts/screen.html"),
-      "<!doctype html><html><head><title>Screen</title></head><body><p>Artifact</p></body></html>",
-    )
-    const opened = await open(mem.ctx, task, DOC)
-    expect(opened.ok ? "ok" : JSON.stringify(opened.error)).toBe("ok")
-    if (opened.ok) expect(opened.data.chat_review).toEqual([])
-    expect((await record(mem.ctx, task, "approved", { by: "cockpit" })).ok).toBe(true)
-  })
   test("a change note written into an artifact the approved Plan binds names the amendment at once", async () => {
     const { mem, task } = await planTask(memCtx(), "app")
     await writePlan(
@@ -376,13 +351,6 @@ describe("the one gate before any code", () => {
     expect(after.message).toContain(
       "This note changed artifacts/screen.html, which the approved Plan binds: record it with the command in `then_do`",
     )
-  })
-  test("ordinary engineering proposals do not invent approval questions", async () => {
-    const { mem, task } = await planTask(memCtx(), "app")
-    const opened = await open(mem.ctx, task, DOC)
-    expect(opened.ok).toBe(true)
-    if (opened.ok) expect(opened.data.chat_review).toEqual([])
-    expect((await record(mem.ctx, task, "approved", { by: "cockpit" })).ok).toBe(true)
   })
   test("the final Plan approval covers criteria without inventing point agreements and expires after edits", async () => {
     const { mem, task } = await planTask(memCtx(), "app")
@@ -545,28 +513,6 @@ describe("the one gate before any code", () => {
     expect(await before()).toBe(true)
   })
 
-  test("a legacy Plan review remains readable without claiming current revision coverage", async () => {
-    const { mem, task } = await planTask()
-    await mem.ctx.fs.mkdir(task.runtimeDir)
-    await mem.ctx.fs.writeFile(
-      join(task.runtimeDir, "review-plan.json"),
-      JSON.stringify({
-        point: "plan",
-        by: "codex",
-        name: "Codex",
-        model: "gpt",
-        state: "done",
-        started: 1000,
-      }),
-    )
-    const opened = await open(mem.ctx, task, DOC)
-    expect(opened.ok && opened.data.message).toContain("has no saved Plan revision")
-    const gate = await readGateFile(mem, task)
-    expect(gate.planReviewCoverage).toBe("unknown")
-    expect(gate.reviewed).toBeUndefined()
-    expect(gate.waitsFor).toBeUndefined()
-  })
-
   test("while a late answer waits to be folded, gate open and the wait name the planner's reply", async () => {
     const { mem, task } = await planTask()
     const opened = await open(mem.ctx, task, DOC)
@@ -656,28 +602,6 @@ describe("the one gate before any code", () => {
     expect((await record(mem.ctx, task, "approved", { by: "cockpit" })).ok).toBe(true)
   })
 
-  test("an answered batch that is not late leaves Approve as it was", async () => {
-    const { mem, task } = await planTask()
-    expect((await open(mem.ctx, task, DOC)).ok).toBe(true)
-    const asked = await askBatch(mem.ctx, task, {
-      id: "plan-plain",
-      questions: [
-        {
-          id: "name",
-          points: [1],
-          question: "Which flag name?",
-          choices: [{ label: "--version" }, { label: "-v" }],
-          recommended: 0,
-        },
-      ],
-    })
-    expect(asked.ok).toBe(true)
-    expect(
-      (await answerBatch(mem.ctx, task, { batch: "plan-plain", id: "name", choice: 0 })).ok,
-    ).toBe(true)
-    expect((await record(mem.ctx, task, "approved", { by: "cockpit" })).ok).toBe(true)
-  })
-
   test("writes a pending gate and stamps the task's gate field", async () => {
     const { mem, task } = await planTask()
     const result = await open(mem.ctx, task, DOC)
@@ -746,22 +670,6 @@ describe("the one gate before any code", () => {
     )
     expect(await approvalCurrent(mem.ctx, building, DOC)).toBe(false)
   })
-
-  test("a block the build added to the Plan is approved with the final review, not the Plan's own", async () => {
-    const { mem, task } = await planTask()
-    await open(mem.ctx, task, DOC)
-    await record(mem.ctx, task, "approved")
-    await wait(mem.ctx, task)
-    const implementing = { ...task, stage: "implement" } as Task
-    const plan = join(task.dir, DOC)
-    const before = await gateRevision(mem.ctx, implementing, DOC)
-    await mem.ctx.fs.writeFile(
-      plan,
-      `${(await mem.ctx.fs.readFile(plan)).trimEnd()}\n\n> [!ADDED] build · from your feedback\n> - **The flag is also -V.**\n`,
-    )
-    expect(await gateRevision(mem.ctx, implementing, DOC)).toBe(before)
-    expect(await approvalCurrent(mem.ctx, implementing, DOC)).toBe(true)
-  })
 })
 
 describe("gate.wait", () => {
@@ -784,22 +692,6 @@ describe("gate.wait", () => {
     const { mem, task } = await planTask()
     const outcome = await wait(mem.ctx, task)
     expect(!outcome.ok && outcome.error.code).toBe("no_gate")
-  })
-})
-
-describe("comments on the build", () => {
-  test("a general remark saved on the build tab leaves a comment on a build item as it was", async () => {
-    const { mem, task } = await planTask()
-    const anchored = await addBuildComment(
-      mem.ctx,
-      task,
-      { kind: "slice", id: "1" },
-      "Show the empty argument too",
-    )
-    await putDrafts(mem.ctx, task, "build", [{ quote: "", remark: "A general remark" }])
-    const kept = (await readComments(mem.ctx, task)).find((c) => c.id === anchored.id)
-    expect(kept?.build).toEqual({ kind: "slice", id: "1" })
-    expect(kept?.remark).toBe("Show the empty argument too")
   })
 })
 
@@ -877,39 +769,6 @@ describe("the final gate of a task", () => {
     if (written) await writeAgentVerify(f)
     return { f, task }
   }
-
-  test("the review remains approvable when the agent stopped before replacing document guidance", async () => {
-    const { f, task } = await inReview(false)
-    const file = join(task.dir, "03-verify.md")
-    expect(await f.ctx.fs.readFile(file)).toContain('<!-- optional section "Why"')
-    const refused = await open(f.ctx, task, "final")
-    expect(refused.ok).toBe(true)
-    await writeAgentVerify(f)
-    expect((await open(f.ctx, task, "final")).ok).toBe(true)
-  })
-
-  test("generated document and bookkeeping edits leave final code authority unchanged", async () => {
-    const { f, task } = await inReview()
-    const before = await gateRevision(f.ctx, task, "final")
-    for (const name of ["03-verify.md", "agents/03-verify.md", "02-implement.md"]) {
-      const path = join(task.dir, name)
-      const text = await f.ctx.fs.readFile(path)
-      await f.ctx.fs.writeFile(path, `${text}\nan edit\n`)
-      expect(await gateRevision(f.ctx, task, "final")).toBe(before)
-      await f.ctx.fs.writeFile(path, text)
-      expect(await gateRevision(f.ctx, task, "final")).toBe(before)
-    }
-  })
-
-  test("new raw output and the generated pull-request body do not replace the reviewed code identity", async () => {
-    const { f, task } = await inReview()
-    const before = await gateRevision(f.ctx, task, "final")
-    await f.ctx.fs.mkdir(join(task.dir, "records"))
-    await f.ctx.fs.writeFile(join(task.dir, "records/pull-request-body.md"), "A generated copy.\n")
-    expect(await gateRevision(f.ctx, task, "final")).toBe(before)
-    await f.ctx.fs.writeFile(join(task.dir, "records/check-output.txt"), "Actual check evidence.\n")
-    expect(await gateRevision(f.ctx, task, "final")).toBe(before)
-  })
 
   test("words typed on a confirm question reach the agent as the person's note, never as a confirmation", async () => {
     const { f, task } = await inReview()

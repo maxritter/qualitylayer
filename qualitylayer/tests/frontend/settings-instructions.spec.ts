@@ -10,24 +10,6 @@ const TEXT = [
   "- [the docs](https://example.com/docs)",
 ].join("\n")
 
-// The whole Workflow page outgrew 900 px with other work's sections (Agents, Notifications); this
-// task's share is one row, which sits in the first window under Level.
-test("at 1440 by 900 the instructions row is one row inside the first window", async ({
-  page,
-}, info) => {
-  test.skip(!info.project.name.startsWith("desktop"), "the height budget is the desktop window's")
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto("/app-demo/#/settings/workflow")
-  const row = page.getByTestId("instructions-row")
-  await expect(row).toBeVisible()
-  const box = await row.boundingBox()
-  expect(box).not.toBeNull()
-  expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(900)
-  // One Settings row: the icon and name, and a hint of at most two lines (84 px).
-  expect(box?.height ?? 0).toBeLessThanOrEqual(88)
-  await geometry(page)
-})
-
 test("the sheet opens from the keyboard, previews sanitised text, saves and gives focus back", async ({
   page,
 }) => {

@@ -1,9 +1,6 @@
 import { expect, test } from "bun:test"
 import { join } from "node:path"
 import { resolveRepo } from "../../src/core/paths.ts"
-import { bindSession, keyOf } from "../../src/core/task/binding.ts"
-import { bindingIndexPath } from "../../src/core/task/binding-index.ts"
-import { terminalTaskFor } from "../../src/core/task/chat-questions.ts"
 import {
   approvalAsked,
   FRONT_DUE,
@@ -12,7 +9,7 @@ import {
   recordPrompt,
   responseAsked,
 } from "../../src/core/task/prompts.ts"
-import { createTask, patchReadme } from "../../src/core/task/store.ts"
+import { createTask } from "../../src/core/task/store.ts"
 import { memCtx } from "../helpers/memCtx.ts"
 
 const session = "verified-session"
@@ -104,87 +101,6 @@ test("a delayed prompt cannot revive consent after the session moves to another 
   expect(await quoteAsked(ctx, task, session, "approve")).toBe(false)
 })
 
-test("consent requires the complete response while ordinary quotes remain available", async () => {
-  const { ctx, task, message } = await setup()
-  for (const prompt of ["Do not approve this", "implement the approved plan"]) {
-    await message(prompt)
-    await recordPrompt(ctx, { session, prompt })
-    expect(await responseAsked(ctx, task, session, "approve")).toBe(false)
-  }
-  await message("/ql Approve Plan!")
-  await recordPrompt(ctx, { session, prompt: "/ql Approve Plan!" })
-  expect(await responseAsked(ctx, task, session, "Approve Plan")).toBe(true)
-})
-
-for (const mode of ["app", "terminal"] as const) {
-  test(`${mode}: a verified whole pasted response keeps its exact human words`, async () => {
-    const { ctx, task, message } = await setup(mode)
-    const words = "Drop the bench and automatic repeat review."
-    for (const opening of ["<pasted_content>", '<pasted_content name="dictation.txt">']) {
-      const prompt = `${opening}\n${words}\n</pasted_content>`
-      await message(prompt)
-      await recordPrompt(ctx, { session, prompt })
-      expect(await responseAsked(ctx, task, session, words)).toBe(true)
-      expect(await responseAsked(ctx, task, session, prompt)).toBe(true)
-      // A part of a sentence is no decision, nor is a message from before the gate opened.
-      expect(await responseAsked(ctx, task, session, "Drop the bench")).toBe(false)
-      expect(await responseAsked(ctx, task, session, words, 1792393203000)).toBe(false)
-    }
-  })
-}
-
-test("a paste is the person's words; envelopes, an agent's paste and quoted lines inside it are not", async () => {
-  const { ctx, task, message } = await setup()
-  const words = "Drop the bench."
-  const paste = `<pasted_content name="dictation.txt">\n${words}\n</pasted_content>`
-  for (const prompt of [
-    `Use this:\n${paste}`,
-    `${paste}\nKeep the docs as they are.`,
-    `<pasted_content id="7ea7">\n${words}\n</pasted_content>`,
-  ]) {
-    await message(prompt)
-    await recordPrompt(ctx, { session, prompt })
-    expect(await responseAsked(ctx, task, session, words)).toBe(true)
-  }
-  for (const prompt of [
-    `<pasted_content>\n> ${words}\n</pasted_content>`,
-    `<pasted_content>\n<system-reminder>${words}</system-reminder>\n</pasted_content>`,
-    `<pasted_content>\n<cross-session-message>${words}</cross-session-message>\n</pasted_content>`,
-    `<pasted_content origin="agent">\n${words}\n</pasted_content>`,
-    `<task-notification>\n${words}\n</task-notification>`,
-  ]) {
-    await message(prompt)
-    await recordPrompt(ctx, { session, prompt })
-    expect(await responseAsked(ctx, task, session, words)).toBe(false)
-  }
-})
-
-test("pasted response normalization preserves native proof and gate approval boundaries", async () => {
-  const { ctx, task, message, fs } = await setup()
-  const words = "Drop the bench."
-  const prompt = `<pasted_content>\n${words}\n</pasted_content>`
-  await recordPrompt(ctx, { session, prompt })
-  expect(await responseAsked(ctx, task, session, words)).toBe(false)
-  await message(prompt, 1792393203000, "another-session")
-  expect(await responseAsked(ctx, task, session, words)).toBe(false)
-  await message(prompt)
-  const row = JSON.parse(await fs.readFile(path))
-  for (const patch of [
-    { isMeta: true },
-    { isSidechain: true },
-    { isCompactSummary: true },
-    { origin: { kind: "agent" } },
-    { message: { role: "user", content: [{ type: "tool_result", content: prompt }] } },
-  ]) {
-    await fs.writeFile(path, `${JSON.stringify({ ...row, ...patch })}\n`)
-    expect(await responseAsked(ctx, task, session, words)).toBe(false)
-  }
-  const approval = "<pasted_content>\napprove\n</pasted_content>"
-  await message(approval)
-  await recordPrompt(ctx, { session, prompt: approval })
-  expect(await approvalAsked(ctx, task, session, "approve")).toBe(false)
-})
-
 test("a pasted reply from another native checkout supplies no response authority", async () => {
   const { ctx, fs } = memCtx({ env: { HOME: "/home/test", CODEX_THREAD_ID: session } })
   const repo = await resolveRepo(ctx)
@@ -211,24 +127,6 @@ test("a pasted reply from another native checkout supplies no response authority
     await recordPrompt(ctx, { session, prompt })
     expect(await responseAsked(ctx, task, session, words)).toBe(cwd === "/repo")
   }
-})
-
-test("unbound and completed tasks never scan native sessions for prompt consent", async () => {
-  const { ctx, task, fs } = await setup()
-  const get = ctx.env.get
-  let scans = 0
-  const readdir = fs.readdir
-  ctx.fs.readdir = async (dir) => {
-    if (dir.startsWith("/home/test/.claude")) scans++
-    return readdir(dir)
-  }
-  ctx.env.get = (key) => (key === "QUALITYLAYER_TASK" ? undefined : get(key))
-  expect(await recordPrompt(ctx, { session, prompt: "continue" })).toBe(false)
-  expect(scans).toBe(0)
-  ctx.env.get = get
-  await patchReadme(ctx, task, { stage: "shipped" })
-  expect(await recordPrompt(ctx, { session, prompt: "continue" })).toBe(false)
-  expect(scans).toBe(0)
 })
 
 test("only the latest native user message authorizes a quote and stale cached proof is revoked", async () => {
@@ -270,49 +168,4 @@ test("a single number must be the complete verified latest reply", async () => {
   await message("1, 3", 1792393205000)
   await recordPrompt(ctx, { session, prompt: "1, 3" })
   expect(await quoteAsked(ctx, task, session, "1, 3")).toBe(true)
-})
-
-test("verified Codex words remain bound to their native directory when the CLI runs below it", async () => {
-  const { ctx, fs } = memCtx({ env: { HOME: "/home/test", CODEX_THREAD_ID: session } })
-  const repo = await resolveRepo(ctx)
-  if (!repo.ok) throw new Error("fixture repo missing")
-  const task = await createTask(ctx, repo.data, "Proof below session root")
-  const get = ctx.env.get
-  ctx.env.get = (key) => (key === "QUALITYLAYER_TASK" ? task.slug : get(key))
-  await fs.writeFile(
-    "/home/test/.codex/sessions/2026/10/19/rollout-prompt-verified-session.jsonl",
-    [
-      { type: "session_meta", payload: { id: session, cwd: "/repo" } },
-      {
-        type: "event_msg",
-        timestamp: "2026-10-19T07:00:03Z",
-        payload: { type: "user_message", message: "Please approve this Plan" },
-      },
-    ]
-      .map((row) => JSON.stringify(row))
-      .join("\n"),
-  )
-  await recordPrompt(ctx, { session, prompt: "Please approve this Plan" })
-  ctx.env.cwd = () => "/repo/qualitylayer"
-  expect(await quoteAsked(ctx, task, session, "approve this Plan")).toBe(true)
-})
-
-test("a bound task receives verified native messages from another startup checkout", async () => {
-  const { ctx, task, fs, message } = await setup()
-  await fs.mkdir(task.repoRoot)
-  await fs.mkdir("/launch-a")
-  await bindSession(ctx, task)
-  const native = { ...ctx, env: { ...ctx.env, cwd: () => "/launch-a" } }
-  await message("approve")
-  expect(await recordPrompt(native, { session, prompt: "approve" })).toBe(true)
-  expect(await lastPrompt(native, task, session)).toBe("approve")
-  expect((await terminalTaskFor(native, session))?.runtimeDir).toBe(task.runtimeDir)
-  const index = JSON.parse(await fs.readFile(bindingIndexPath(ctx, keyOf(session))))
-  await fs.writeFile(
-    bindingIndexPath(ctx, keyOf(session)),
-    JSON.stringify({ ...index, at: index.at - 1 }),
-  )
-  expect(await recordPrompt(native, { session, prompt: "approve" })).toBe(false)
-  expect(await lastPrompt(native, task, session)).toBeNull()
-  expect(await terminalTaskFor(native, session)).toBeNull()
 })

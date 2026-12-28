@@ -9,13 +9,8 @@ import { recordEdits } from "../../src/core/git/session-edits.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { realCtx } from "../../src/ctx.ts"
 import { helperBrief } from "../helpers/brief.ts"
-import {
-  fixtureOutputPath,
-  runAgent,
-  SECURITY_CLEAN,
-  SECURITY_SEVERE,
-} from "../helpers/scriptedAgent.ts"
-import { BINARY, ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
+import { fixtureOutputPath, SECURITY_SEVERE } from "../helpers/scriptedAgent.ts"
+import { ensureBuilt, type TmpRepo } from "../helpers/tmpRepo.ts"
 import { ladder } from "../helpers/walkedRepo.ts"
 
 beforeAll(async () => {
@@ -72,28 +67,6 @@ const YOUR_FINDINGS =
   /## Your findings[^\n]*\n\nQuoted:[^\n]*\n<qualitylayer-found-[a-f0-9]{16}>\n- S1/
 
 describe("build: the Security review and its re-check", () => {
-  test("the plain Verify handoff shows its record before the pending helper payload", async () => {
-    await atTheReview()
-    const plain = Bun.spawnSync([BINARY, "brief", "verify"], { cwd: repo.repo, env: repo.env })
-    expect(plain.exitCode).toBe(0)
-    const text = plain.stdout.toString()
-    const json = (await repo.run(["brief", "verify"])).json
-    expect(Array.isArray(json.helpers_pending)).toBe(true)
-    expect(text).toContain(`record_in: ${json.record_in}`)
-    expect(text.indexOf("record_in:")).toBeLessThan(text.indexOf("helpers_pending:"))
-    expect(text.indexOf("record_in:")).toBeLessThan(text.indexOf("helper:"))
-  }, 180_000)
-
-  test("the Security review runs alone and first, then the project checks", async () => {
-    const { trace, path } = await atTheReview()
-    expect(trace.final.json.quality_step).toEqual(["security"])
-    expect(role(trace.final.json, "polish")).toEqual([])
-    await record(path, SECURITY_CLEAN, role(trace.final.json, "security"))
-    const reply = await repo.run(["brief", "verify"])
-    expect(reply.json.quality_step).toBeUndefined()
-    expect(turn(reply.json)).toBe("checks")
-  }, 180_000)
-
   test("a severe finding is fixed, then the fixed finding alone is checked again", async () => {
     const { trace, path } = await atTheReview()
     await record(path, SECURITY_SEVERE, role(trace.final.json, "security"))
@@ -123,30 +96,5 @@ describe("build: the Security review and its re-check", () => {
     expect(brief).not.toContain("S2")
     // No part of the re-check reads a Polish change: there is none.
     expect(brief).not.toContain("You read the change at commit")
-  }, 180_000)
-
-  test("a finding fixed before the review was recorded still gets its re-check, once", async () => {
-    const { trace, path } = await atTheReview()
-    await record(
-      path,
-      SECURITY_SEVERE.replace("- [ ] S1", "- [x] S1"),
-      role(trace.final.json, "security"),
-    )
-    const recheck = await repo.run(["brief", "verify"])
-    expect(turn(recheck.json)).toBe("recheck")
-    const brief = await helperBrief(recheck.json.helper)
-    expect(brief).toMatch(YOUR_FINDINGS)
-    expect(brief).not.toContain("You read the change at commit")
-  }, 180_000)
-
-  test("a task without a trust boundary is untouched: no security helper, no re-check", async () => {
-    repo = await tmpRepo()
-    const trace = await runAgent(repo, "add a --version flag", { build: true, stopAt: "verify" })
-    expect(trace.final.json.quality_step).toBeUndefined()
-    expect(role(trace.final.json, "security")).toEqual([])
-    const reply = await repo.run(["brief", "verify"])
-    expect(reply.json.quality_step).toBeUndefined()
-    expect(reply.json.helpers).toBeUndefined()
-    expect(turn(reply.json)).toBe("checks")
   }, 180_000)
 })

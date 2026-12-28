@@ -1,6 +1,5 @@
 import { requestStage } from "../core/factory-runtime/person-request.ts"
 import { approvalWouldAskChanges, FINAL, readGate, record, settle } from "../core/gate/gate.ts"
-import { planReviewWork } from "../core/review/cross-handles.ts"
 import { listRuns } from "../core/run/registry.ts"
 import { belongsToTask, stopTaskRuns } from "../core/run/task-stop.ts"
 import { applyOverrides } from "../core/scaling.ts"
@@ -228,20 +227,4 @@ export async function postGate(
     force: body.force === true,
     startFresh: options?.startFresh,
   })
-}
-
-/** Wake the task's session to read and fold in completed Plan review findings. */
-export async function postWakeReview(ctx: Ctx, id: string) {
-  const found = await locate(ctx, id)
-  if (!found.ok) return found
-  const { task } = found.data
-  const work = await planReviewWork(ctx, task)
-  const wake = await wakeTaskSession(ctx, task, {
-    kind: "review-done",
-    point: "plan",
-    reviewer: work?.run.name ?? "Reviewer",
-    file: work?.file ?? "reviews/plan.md",
-    findings: work?.pending.length ?? work?.run.findings ?? 1,
-  })
-  return ok({ wake })
 }

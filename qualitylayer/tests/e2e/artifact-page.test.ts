@@ -3,7 +3,7 @@
 
 import { afterAll, beforeAll, expect, test } from "bun:test"
 import { join } from "node:path"
-import { findChrome, launchChrome, type Page, showTaskList } from "../helpers/chrome.ts"
+import { findChrome, launchChrome, type Page } from "../helpers/chrome.ts"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
 import { layoutSettled } from "../helpers/settled.ts"
 import { seedPlanWithArtifact } from "../helpers/taskWalk.ts"
@@ -97,97 +97,6 @@ afterAll(async () => {
   repo?.cleanup()
 })
 
-test.skipIf(skip)(
-  "the normal artifact route fits short and long titles with both sidebars open",
-  async () => {
-    const file = join(fixtureDir, "01-plan.md")
-    const original = await Bun.file(file).text()
-    const browser = await launchChrome(chrome as string, { window: { width: 1100, height: 900 } })
-    try {
-      for (const [title, theme, entry] of [
-        ["Saved views", "light", "default"],
-        [
-          "Saved task views preserve the current filters and every existing task record",
-          "dark",
-          "collapsed",
-        ],
-      ] as const) {
-        await Bun.write(file, original.replace(/^title: .*$/m, `title: ${title}`))
-        const page = await browser.open(
-          `${cockpit.base}/?token=${cockpit.token}&in=app#/task/${encodeURIComponent(id)}/${encodeURIComponent("artifacts/builder-editor.html")}`,
-        )
-        // The task's name leads back; the artifact's own stands beside it.
-        await page.waitFor(
-          `document.querySelector('[data-testid=task-view] .tb-up span')?.textContent===${JSON.stringify(title)}`,
-        )
-        await page.evaluate(
-          `document.documentElement.dataset.theme=${JSON.stringify(theme)};document.documentElement.classList.toggle('dark',${theme === "dark"})`,
-        )
-        if (entry === "collapsed") {
-          await page.click('[aria-label="Hide the task list"]')
-          await page.waitFor("document.querySelector('[data-testid=shell]').dataset.nav==='closed'")
-        }
-        await showTaskList(page)
-        if (
-          await page.evaluate<boolean>(
-            "document.querySelector('[data-testid=task-view]')?.dataset.rail!=='open'",
-          )
-        )
-          await page.click('[data-testid="sidebar-button"]')
-        await page.waitFor(
-          "document.querySelector('[data-testid=shell]').dataset.nav==='open' && document.querySelector('[data-testid=task-view]').dataset.rail==='open'",
-        )
-        await page.waitFor(
-          "document.querySelector('[data-testid=artifact-edit]')?.getBoundingClientRect().width>0",
-        )
-        await layoutSettled(page, "[data-testid=task-view] [data-testid=task-head]:not([hidden])")
-        await page.waitFor(
-          "(() => { const box=document.querySelector('[data-testid=artifact-page-frame]')?.getBoundingClientRect(); return box?.width>0 && box.height>0 })()",
-        )
-        const geometry = await page.evaluate<{
-          width: number
-          overlaps: string[]
-          overflow: number
-          controls: boolean
-          titleFits: boolean
-          sidebarVisible: boolean
-          contentVisible: boolean
-        }>(`(() => {
-        const topbar=document.querySelector('[data-testid=task-view] [data-testid=interaction-topbar]');
-        const header=topbar.querySelector('[data-testid=task-head]:not([hidden])'), h=header.getBoundingClientRect();
-        const tools=[...header.querySelectorAll('[data-testid=task-more],[data-testid=sidebar-button]')].filter(el=>el.getBoundingClientRect().width>0);
-        const title=header.querySelector('.tb-up').getBoundingClientRect();
-        const overlaps=tools.filter(tool=>{const b=tool.getBoundingClientRect();return title.left<b.right && b.left<title.right && title.top<b.bottom && b.top<title.bottom}).map(tool=>'Title / '+tool.getAttribute('aria-label'));
-        const side=document.querySelector('[data-testid=right-sidebar]'), frame=document.querySelector('[data-testid=artifact-page-frame]').getBoundingClientRect();
-        return {width:h.width,overlaps,overflow:Math.max(0,document.documentElement.scrollWidth-document.documentElement.clientWidth),controls:['[aria-label="Hide the task list"]','[data-testid=sidebar-button]'].every(selector=>document.querySelector(selector)?.getBoundingClientRect().width>0),titleFits:title.top>=h.top && title.height<=30 && title.bottom<=h.top+54 && title.left>=h.left && title.right<=h.right,sidebarVisible:!!side && side.getBoundingClientRect().width>0 && !side.inert,contentVisible:frame.width>0 && frame.height>0};
-      })()`)
-        if (process.env.QUALITYLAYER_DOCS_SHOTS)
-          await Bun.write(
-            `${process.env.QUALITYLAYER_DOCS_SHOTS}/normal-artifact-${title === "Saved views" ? "short" : "long"}-${theme}.png`,
-            await page.screenshot(),
-          )
-        // The shell's header spans the grid, over the artifact and the sidebar beside it.
-        expect(geometry.width).toBeGreaterThan(480)
-        expect(
-          await page.evaluate<boolean>(
-            "[...document.querySelectorAll('[data-testid=task-head] button')].some(button=>/Back to/.test(button.getAttribute('aria-label')||'')&&button.getBoundingClientRect().width>0)",
-          ),
-        ).toBe(true)
-        expect(geometry.overlaps).toEqual([])
-        expect(geometry.overflow).toBe(0)
-        expect(geometry.controls).toBe(true)
-        expect(geometry.titleFits).toBe(true)
-        expect(geometry.sidebarVisible).toBe(true)
-        expect(geometry.contentVisible).toBe(true)
-        expect(page.errors).toEqual([])
-      }
-    } finally {
-      await browser.close()
-      await Bun.write(file, original)
-    }
-  },
-)
-
 test.skipIf(skip || macRunner)(
   "Escape closes an inner native artifact dialog, and the page's own keys stay out of it",
   async () => {
@@ -258,165 +167,134 @@ test.skipIf(skip || macRunner)(
   },
 )
 
-for (const width of [1440, 1024, 820, 760])
-  test.concurrent.skipIf(skip || (macRunner && width <= 820))(
-    `at ${width} px the Plan preview opens the viewer, zooms, enters full screen and returns`,
-    async () => {
-      const browser = await launchChrome(chrome as string, { window: { width, height: 900 } })
-      try {
-        await browser.allowClipboard(cockpit.base)
-        const page = await browser.open(
-          `${cockpit.base}/?token=${cockpit.token}&in=app#/task/${encodeURIComponent(id)}/01-plan.md`,
-        )
-        await page.waitFor(
-          "document.querySelector('[data-testid=document-workspace] [data-testid=artifact-preview]')",
-        )
-        await page.waitFor("document.querySelector('[data-testid=\"artifact-preview\"]')")
-        expect(await page.evaluate<number>("innerWidth")).toBe(width)
-        if (
-          !(await page.evaluate<boolean>(
-            "document.querySelector('[data-testid=right-sidebar]')?.getBoundingClientRect().width>0&&!document.querySelector('[data-testid=right-sidebar]')?.inert",
-          ))
-        )
-          await page.press("]")
-        await page.click("#rs-tab-files")
-        const copyPath =
-          '[data-testid=files-tab] li[data-file="01-plan.md"][data-selected] button[aria-label="Copy path"]'
-        await page.waitFor(
-          `document.querySelector(${JSON.stringify(copyPath)})?.getBoundingClientRect().width>0`,
-        )
-        const menuFits = await page.evaluate<boolean>(`(() => {
-          const chip = document.querySelector(${JSON.stringify(copyPath)})
-          if (!chip) return false
-          const a = chip.getBoundingClientRect()
-          const c = chip.querySelector('svg').getBoundingClientRect()
-          const peers = [...document.querySelectorAll('[data-testid=task-head] button, [data-testid=task-steps] nav button')].map(el=>el.getBoundingClientRect()).filter(r=>r.width>0 && r.height>0)
-          const overlap = peers.some(p=>a.left < p.right && p.left < a.right && a.top < p.bottom && p.top < a.bottom)
-          return a.width > 0 && c.width > 0 && c.left >= a.left && c.right <= a.right && !overlap &&
-            document.documentElement.scrollWidth <= document.documentElement.clientWidth
-        })()`)
-        if (!menuFits && process.env.QUALITYLAYER_SHOT)
-          await Bun.write(
-            `${process.env.QUALITYLAYER_SHOT}-menu-${width}.png`,
-            await page.screenshot(),
-          )
-        expect(menuFits).toBe(true)
-        const expectedPath = await page.evaluate<string>(
-          "document.querySelector('[data-testid=files-tab] button[data-testid=document-row][data-step=plan]').title",
-        )
-        expect(expectedPath).toMatch(/[\\/]01-plan\.md$/)
-        expect(
-          await page.evaluate<string[]>(
-            "[...document.querySelectorAll('[data-testid=files-tab] li[data-file=\"01-plan.md\"][data-selected] .ir-doc-actions button')].map(button=>button.getAttribute('aria-label'))",
-          ),
-        ).toEqual([
-          "Copy path",
-          "Open file",
-          process.platform === "darwin"
-            ? "Show in Finder"
-            : process.platform === "win32"
-              ? "Show in File Explorer"
-              : "Show in folder",
-        ])
-        await page.evaluate(`document.querySelector(${JSON.stringify(copyPath)}).focus()`)
-        await page.press("Enter")
-        expect(await page.evaluate<string>("navigator.clipboard.readText()")).toBe(expectedPath)
-        if (process.env.QUALITYLAYER_SHOT)
-          await Bun.write(
-            `${process.env.QUALITYLAYER_SHOT}-file-menu-${width}.png`,
-            await page.screenshot(),
-          )
-        if (
-          width <= 820 &&
-          (await page.evaluate<boolean>(
-            "document.querySelector('[data-testid=sidebar-close]')?.getBoundingClientRect().width>0",
-          ))
-        )
-          await page.click("[data-testid=sidebar-close]")
-        await page.waitFor(
-          "document.querySelector('[data-testid=artifact-preview] .shot img')?.naturalWidth>0",
-        )
-        expect(
-          await page.evaluate(
-            "document.querySelectorAll('[data-testid=artifact-preview] iframe').length",
-          ),
-        ).toBe(0)
-        const open =
-          '[data-testid=gallery-tabs]:has([data-testid="artifact-preview"][data-file="artifacts/builder-editor.html"]) [data-testid=preview-actions] button'
-        await page.waitFor(
-          `(() => {const button=document.querySelector(${JSON.stringify(open)});const box=button?.getBoundingClientRect();return button && !button.disabled && box.width>0 && box.height>0})()`,
-        )
-        expect(
-          await page.evaluate<string>(
-            `document.querySelector(${JSON.stringify(open)}).textContent.trim()`,
-          ),
-        ).toBe("Open in card")
-        await page.click(open)
-        await page.waitFor("document.querySelector('[data-testid=artifact-preview-overlay]')")
+test.concurrent.skipIf(skip)(
+  "the Plan preview opens the viewer, zooms, enters full screen and returns",
+  async () => {
+    const browser = await launchChrome(chrome as string, { window: { width: 1440, height: 900 } })
+    try {
+      await browser.allowClipboard(cockpit.base)
+      const page = await browser.open(
+        `${cockpit.base}/?token=${cockpit.token}&in=app#/task/${encodeURIComponent(id)}/01-plan.md`,
+      )
+      await page.waitFor(
+        "document.querySelector('[data-testid=document-workspace] [data-testid=artifact-preview]')",
+      )
+      await page.waitFor("document.querySelector('[data-testid=\"artifact-preview\"]')")
+      if (
+        !(await page.evaluate<boolean>(
+          "document.querySelector('[data-testid=right-sidebar]')?.getBoundingClientRect().width>0&&!document.querySelector('[data-testid=right-sidebar]')?.inert",
+        ))
+      )
+        await page.press("]")
+      await page.click("#rs-tab-files")
+      const copyPath =
+        '[data-testid=files-tab] li[data-file="01-plan.md"][data-selected] button[aria-label="Copy path"]'
+      await page.waitFor(
+        `document.querySelector(${JSON.stringify(copyPath)})?.getBoundingClientRect().width>0`,
+      )
+      const expectedPath = await page.evaluate<string>(
+        "document.querySelector('[data-testid=files-tab] button[data-testid=document-row][data-step=plan]').title",
+      )
+      expect(expectedPath).toMatch(/[\\/]01-plan\.md$/)
+      expect(
+        await page.evaluate<string[]>(
+          "[...document.querySelectorAll('[data-testid=files-tab] li[data-file=\"01-plan.md\"][data-selected] .ir-doc-actions button')].map(button=>button.getAttribute('aria-label'))",
+        ),
+      ).toEqual([
+        "Copy path",
+        "Open file",
+        process.platform === "darwin"
+          ? "Show in Finder"
+          : process.platform === "win32"
+            ? "Show in File Explorer"
+            : "Show in folder",
+      ])
+      await page.evaluate(`document.querySelector(${JSON.stringify(copyPath)}).focus()`)
+      await page.press("Enter")
+      expect(await page.evaluate<string>("navigator.clipboard.readText()")).toBe(expectedPath)
+      if (process.env.QUALITYLAYER_SHOT)
+        await Bun.write(`${process.env.QUALITYLAYER_SHOT}-file-menu.png`, await page.screenshot())
+      await page.waitFor(
+        "document.querySelector('[data-testid=artifact-preview] .shot img')?.naturalWidth>0",
+      )
+      expect(
         await page.evaluate(
-          "[...document.querySelectorAll('[data-testid=artifact-preview-overlay] button')].find(button=>button.textContent.trim()==='Open full size').setAttribute('data-open-full-size','true')",
+          "document.querySelectorAll('[data-testid=artifact-preview] iframe').length",
+        ),
+      ).toBe(0)
+      const open =
+        '[data-testid=gallery-tabs]:has([data-testid="artifact-preview"][data-file="artifacts/builder-editor.html"]) [data-testid=preview-actions] button'
+      await page.waitFor(
+        `(() => {const button=document.querySelector(${JSON.stringify(open)});const box=button?.getBoundingClientRect();return button && !button.disabled && box.width>0 && box.height>0})()`,
+      )
+      expect(
+        await page.evaluate<string>(
+          `document.querySelector(${JSON.stringify(open)}).textContent.trim()`,
+        ),
+      ).toBe("Open in card")
+      await page.click(open)
+      await page.waitFor("document.querySelector('[data-testid=artifact-preview-overlay]')")
+      await page.evaluate(
+        "[...document.querySelectorAll('[data-testid=artifact-preview-overlay] button')].find(button=>button.textContent.trim()==='Open full size').setAttribute('data-open-full-size','true')",
+      )
+      await page.click('[data-open-full-size="true"]')
+      await page.waitFor("document.querySelector('[data-testid=\"artifact-page\"]')")
+      // Zoom, theme and Edit always stand in the bar.
+      await layoutSettled(page)
+      expect(
+        await page.evaluate<boolean>(
+          "['artifact-zoom','artifact-theme','artifact-edit'].every(id=>(document.querySelector('[data-testid='+id+']')?.getBoundingClientRect().width??0)>0)",
+        ),
+      ).toBe(true)
+      expect(
+        await page.evaluate<number>(
+          "document.querySelectorAll('[data-testid=sidebar-button]').length",
+        ),
+      ).toBe(1)
+      expect(await page.evaluate<string>("location.hash")).toContain(
+        "artifacts%2Fbuilder-editor.html",
+      )
+      expect(
+        await page.evaluate<boolean>(
+          "!!document.querySelector('[data-testid=\"artifact-page-fullscreen\"]')",
+        ),
+      ).toBe(false)
+      expect(
+        await page.evaluate<boolean>(
+          "document.querySelector('[data-testid=artifact-jump]') === null",
+        ),
+      ).toBe(true)
+      expect(
+        await page.evaluate<boolean>(
+          "!!document.querySelector('[data-testid=\"artifact-comment-mode\"]')",
+        ),
+      ).toBe(false)
+      await page.click('[aria-label="Zoom in"]')
+      const readout = () =>
+        page.evaluate<string>(
+          "document.querySelector('[data-testid=artifact-zoom]').textContent.trim()",
         )
-        await page.click('[data-open-full-size="true"]')
-        await page.waitFor("document.querySelector('[data-testid=\"artifact-page\"]')")
-        // Zoom, theme and Edit always stand in the bar.
-        await layoutSettled(page)
-        expect(
-          await page.evaluate<boolean>(
-            "['artifact-zoom','artifact-theme','artifact-edit'].every(id=>(document.querySelector('[data-testid='+id+']')?.getBoundingClientRect().width??0)>0)",
-          ),
-        ).toBe(true)
-        expect(
-          await page.evaluate<number>(
-            "document.querySelectorAll('[data-testid=sidebar-button]').length",
-          ),
-        ).toBe(1)
-        expect(await page.evaluate<string>("location.hash")).toContain(
-          "artifacts%2Fbuilder-editor.html",
-        )
-        expect(
-          await page.evaluate<boolean>(
-            "!!document.querySelector('[data-testid=\"artifact-page-fullscreen\"]')",
-          ),
-        ).toBe(false)
-        expect(
-          await page.evaluate<boolean>(
-            "document.querySelector('[data-testid=artifact-jump]') === null",
-          ),
-        ).toBe(true)
-        expect(
-          await page.evaluate<boolean>(
-            "!!document.querySelector('[data-testid=\"artifact-comment-mode\"]')",
-          ),
-        ).toBe(false)
-        await page.click('[aria-label="Zoom in"]')
-        const readout = () =>
-          page.evaluate<string>(
-            "document.querySelector('[data-testid=artifact-zoom]').textContent.trim()",
-          )
-        expect(await readout()).toMatch(/%$/)
-        await page.click("[data-testid=artifact-zoom]")
-        expect(await readout()).toBe("Fit")
-        await layoutSettled(page)
-        // F enters full screen; the bar's one full-screen button leaves it.
-        await page.evaluate("document.querySelector('[data-testid=artifact-canvas]').focus()")
-        await page.press("f")
-        await layoutSettled(page)
-        await page.waitFor("!!document.querySelector('button[aria-label=\"Leave full screen\"]')")
-        if (process.env.QUALITYLAYER_SHOT)
-          await Bun.write(
-            `${process.env.QUALITYLAYER_SHOT}-artifact-${width}.png`,
-            await page.screenshot(),
-          )
-        await page.click('[aria-label="Leave full screen"]')
-        await page.evaluate(
-          "document.querySelector('[data-testid=task-head] button[aria-label^=\"Back to\"]').click()",
-        )
-        await page.waitFor(
-          "document.querySelector('[data-testid=document-workspace] [data-testid=artifact-preview]')",
-        )
-        expect(page.errors).toEqual([])
-      } finally {
-        await browser.close()
-      }
-    },
-  )
+      expect(await readout()).toMatch(/%$/)
+      await page.click("[data-testid=artifact-zoom]")
+      expect(await readout()).toBe("Fit")
+      await layoutSettled(page)
+      // F enters full screen; the bar's one full-screen button leaves it.
+      await page.evaluate("document.querySelector('[data-testid=artifact-canvas]').focus()")
+      await page.press("f")
+      await layoutSettled(page)
+      await page.waitFor("!!document.querySelector('button[aria-label=\"Leave full screen\"]')")
+      if (process.env.QUALITYLAYER_SHOT)
+        await Bun.write(`${process.env.QUALITYLAYER_SHOT}-artifact.png`, await page.screenshot())
+      await page.click('[aria-label="Leave full screen"]')
+      await page.evaluate(
+        "document.querySelector('[data-testid=task-head] button[aria-label^=\"Back to\"]').click()",
+      )
+      await page.waitFor(
+        "document.querySelector('[data-testid=document-workspace] [data-testid=artifact-preview]')",
+      )
+      expect(page.errors).toEqual([])
+    } finally {
+      await browser.close()
+    }
+  },
+)

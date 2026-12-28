@@ -514,7 +514,9 @@ test("plan draft names an unclosed `ql:artifact` marker as a warning and still d
 })
 
 test("a desktop product's page is looked at in two desktop widths, never at a phone's", () => {
-  const widths = (html: string) => [...new Set(shotsOf(html).map((shot) => shot.width))]
+  const widths = (html: string) => [
+    ...new Set(shotsOf(html, "sketch.html").map((shot) => shot.width)),
+  ]
   expect(widths('<html><head><meta name="ql:surface" content="desktop"></head></html>')).toEqual([
     1440, 1024,
   ])

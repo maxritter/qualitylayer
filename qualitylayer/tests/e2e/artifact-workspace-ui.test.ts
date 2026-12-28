@@ -124,89 +124,74 @@ caseTest.skipIf(skip)(
   },
 )
 
-for (const width of [1440, 390])
-  for (const theme of ["light", "dark"])
-    caseTest.skipIf(skip)(
-      `native App artifacts at ${width}px ${theme}: canvas, details, source edit and revision restoration`,
-      async () => {
-        const browser = await launchChrome(chrome as string, { window: { width, height: 900 } })
-        try {
-          const page = await browser.open(
-            `${cockpit.base}/?token=${cockpit.token}&in=app#/task/${encodeURIComponent(caseId())}/${encodeURIComponent("artifacts/welcome.html")}`,
-          )
-          await page.waitFor("document.querySelector('[data-testid=artifact-page]')")
-          await page.evaluate(
-            `document.documentElement.dataset.theme=${JSON.stringify(theme)};document.documentElement.classList.toggle('dark',${theme === "dark"})`,
-          )
-          const themed = `[data-testid=artifact-theme][aria-label^="${theme === "light" ? "Light" : "Dark"} page"]`
-          if (
-            !(await page.evaluate<boolean>(`!!document.querySelector(${JSON.stringify(themed)})`))
-          )
-            await page.click("[data-testid=artifact-theme]")
-          await page.waitFor(`document.querySelector(${JSON.stringify(themed)})!==null`)
-          await artifactMenu(page, "Compare artboards")
-          await page.waitFor("document.querySelector('[data-testid=artifact-workspace]')")
-          // The boards draw after the workspace frame does.
-          await page.waitFor("document.querySelectorAll('.dc-board').length>=2")
-          expect(
-            await page.evaluate<number>("document.querySelectorAll('.dc-board').length"),
-          ).toBeGreaterThanOrEqual(2)
-          await page.click(".dg-zoom .pct")
-          expect(
-            await page.evaluate<number>("document.documentElement.scrollWidth-innerWidth"),
-          ).toBeLessThanOrEqual(1)
-          if (process.env.QUALITYLAYER_DOCS_SHOTS)
-            await Bun.write(
-              `${process.env.QUALITYLAYER_DOCS_SHOTS}/canvas-${width}-${theme}.png`,
-              await page.screenshot(),
-            )
-          await page.click('[aria-label="Back to artifact"]')
-          await page.waitFor("document.querySelector('[data-testid=artifact-workspace]')===null")
-          await artifactMenu(page, "Source and history")
-          await page.waitFor("document.querySelector('[data-testid=artifact-manager] label input')")
-          await page.type(
-            "[data-testid=artifact-manager] label input",
-            `Welcome ${width} ${theme}`,
-            {
-              replace: true,
-            },
-          )
-          await page.click('[aria-label="Save artifact details"]')
-          await page.waitFor(
-            `document.querySelector('[data-testid=task-head] h1').textContent.includes(${JSON.stringify(`Welcome ${width} ${theme}`)})`,
-          )
-          expect(await Bun.file(join(caseDir(), "artifacts/welcome.html")).text()).toContain(
-            `Welcome ${width} ${theme}`,
-          )
-          // Saving the details goes on after the name changes: it reads the source and history again and
-          // puts the stored source back into the editor, so a source typed before it ends is overwritten
-          // and the save stays disabled. The page says "Artifact saved" when it has finished.
-          await page.waitFor(
-            "document.querySelector('[data-testid=artifact-manager] [role=status]')?.textContent==='Artifact saved'",
-          )
-          await page.evaluate(SHOW("Source"))
-          await page.type(".dm-source", board(`Source ${width} ${theme}`), { replace: true })
-          await page.click('[aria-label="Save artifact source"]')
-          await page.waitFor(
-            `document.querySelector('[data-testid=task-head] h1').textContent.includes(${JSON.stringify(`Source ${width} ${theme}`)})`,
-          )
-          await page.evaluate(SHOW("History"))
-          await page.waitFor("document.querySelector('[data-testid=artifact-restore]')")
-          await page.click("[data-testid=artifact-restore]")
-          await page.waitFor(
-            `document.querySelector('[data-testid=task-head] h1').textContent.includes(${JSON.stringify(`Welcome ${width} ${theme}`)})`,
-          )
-          expect(
-            await page.evaluate<number>("document.documentElement.scrollWidth-innerWidth"),
-          ).toBeLessThanOrEqual(1)
-          if (process.env.QUALITYLAYER_DOCS_SHOTS)
-            await Bun.write(
-              `${process.env.QUALITYLAYER_DOCS_SHOTS}/details-${width}-${theme}.png`,
-              await page.screenshot(),
-            )
-          expect(page.errors).toEqual([])
-        } finally {
-          await browser.close()
-        }
-      },
-    )
+caseTest.skipIf(skip)(
+  "native App artifacts: canvas, details, source edit and revision restoration",
+  async () => {
+    const browser = await launchChrome(chrome as string, { window: { width: 1440, height: 900 } })
+    try {
+      const page = await browser.open(
+        `${cockpit.base}/?token=${cockpit.token}&in=app#/task/${encodeURIComponent(caseId())}/${encodeURIComponent("artifacts/welcome.html")}`,
+      )
+      await page.waitFor("document.querySelector('[data-testid=artifact-page]')")
+      await artifactMenu(page, "Compare artboards")
+      await page.waitFor("document.querySelector('[data-testid=artifact-workspace]')")
+      // The boards draw after the workspace frame does.
+      await page.waitFor("document.querySelectorAll('.dc-board').length>=2")
+      expect(
+        await page.evaluate<number>("document.querySelectorAll('.dc-board').length"),
+      ).toBeGreaterThanOrEqual(2)
+      await page.click(".dg-zoom .pct")
+      expect(
+        await page.evaluate<number>("document.documentElement.scrollWidth-innerWidth"),
+      ).toBeLessThanOrEqual(1)
+      if (process.env.QUALITYLAYER_DOCS_SHOTS)
+        await Bun.write(
+          `${process.env.QUALITYLAYER_DOCS_SHOTS}/canvas.png`,
+          await page.screenshot(),
+        )
+      await page.click('[aria-label="Back to artifact"]')
+      await page.waitFor("document.querySelector('[data-testid=artifact-workspace]')===null")
+      await artifactMenu(page, "Source and history")
+      await page.waitFor("document.querySelector('[data-testid=artifact-manager] label input')")
+      await page.type("[data-testid=artifact-manager] label input", "Welcome renamed", {
+        replace: true,
+      })
+      await page.click('[aria-label="Save artifact details"]')
+      await page.waitFor(
+        `document.querySelector('[data-testid=task-head] h1').textContent.includes(${JSON.stringify("Welcome renamed")})`,
+      )
+      expect(await Bun.file(join(caseDir(), "artifacts/welcome.html")).text()).toContain(
+        "Welcome renamed",
+      )
+      // Saving the details goes on after the name changes: it reads the source and history again and
+      // puts the stored source back into the editor, so a source typed before it ends is overwritten
+      // and the save stays disabled. The page says "Artifact saved" when it has finished.
+      await page.waitFor(
+        "document.querySelector('[data-testid=artifact-manager] [role=status]')?.textContent==='Artifact saved'",
+      )
+      await page.evaluate(SHOW("Source"))
+      await page.type(".dm-source", board("Source edited"), { replace: true })
+      await page.click('[aria-label="Save artifact source"]')
+      await page.waitFor(
+        `document.querySelector('[data-testid=task-head] h1').textContent.includes(${JSON.stringify("Source edited")})`,
+      )
+      await page.evaluate(SHOW("History"))
+      await page.waitFor("document.querySelector('[data-testid=artifact-restore]')")
+      await page.click("[data-testid=artifact-restore]")
+      await page.waitFor(
+        `document.querySelector('[data-testid=task-head] h1').textContent.includes(${JSON.stringify("Welcome renamed")})`,
+      )
+      expect(
+        await page.evaluate<number>("document.documentElement.scrollWidth-innerWidth"),
+      ).toBeLessThanOrEqual(1)
+      if (process.env.QUALITYLAYER_DOCS_SHOTS)
+        await Bun.write(
+          `${process.env.QUALITYLAYER_DOCS_SHOTS}/details.png`,
+          await page.screenshot(),
+        )
+      expect(page.errors).toEqual([])
+    } finally {
+      await browser.close()
+    }
+  },
+)

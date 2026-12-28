@@ -4,7 +4,7 @@ import { createServer } from "node:net"
 import { join } from "node:path"
 import { expect, test } from "@playwright/test"
 import { TASK_ARTIFACTS } from "../../src/core/artifact/format.ts"
-import { chooseDevice, chooseTheme, fitWidth, zoomIn } from "../helpers/artifactView.ts"
+import { chooseTheme, fitWidth, zoomIn } from "../helpers/artifactView.ts"
 import { builtAppBinary, withBuiltAppProcess } from "../helpers/built-app-process.ts"
 
 const root = new URL("../..", import.meta.url).pathname
@@ -70,8 +70,7 @@ test("View theme preserves scene, draft and playback; replay and inner scroll st
   copyFileSync(join(root, "artifacts/site/motion-tour.html"), join(tour, "index.html"))
   const assets = ["geist-latin.woff2", "geist-mono-latin.woff2"]
   for (const scene of ["discuss", "plan", "implement", "review"])
-    for (const size of ["", "-phone"])
-      for (const theme of ["light", "dark"]) assets.push(`${scene}${size}-${theme}.webp`)
+    for (const theme of ["light", "dark"]) assets.push(`${scene}-${theme}.webp`)
   // The tour still names the old Discuss and Review scenes; the site now ships Plan, Implement and
   // Verify, so a scene image that is gone is skipped and its <img> stays empty.
   for (const asset of assets) {
@@ -193,10 +192,6 @@ test("View theme preserves scene, draft and playback; replay and inner scroll st
         await page.emulateMedia({ reducedMotion: "no-preference" })
         const viewport = frame.locator("[data-motion-viewport]")
         await expect(viewport).toBeVisible()
-        const phone = info.project.name.startsWith("phone")
-        if (phone) {
-          await chooseDevice(page, "Phone")
-        }
         await fitWidth(page)
         await expect(frame.locator(".prompt")).toHaveCount(0)
         const plan = frame.locator('a[href="#plan"]').first()
@@ -215,9 +210,7 @@ test("View theme preserves scene, draft and playback; replay and inner scroll st
           await chooseTheme(page, theme as "Dark" | "Light")
           await expect(frame.locator("html")).toHaveAttribute("data-theme", theme.toLowerCase())
           await expect(plan).toHaveAttribute("aria-current", /step|true|page/)
-          const photo = readFileSync(
-            join(tour, `assets/plan${phone ? "-phone" : ""}-${theme.toLowerCase()}.webp`),
-          )
+          const photo = readFileSync(join(tour, `assets/plan-${theme.toLowerCase()}.webp`))
           const expectedPhoto = `data:image/webp;base64,${photo.toString("base64")}`
           await expect
             .poll(
@@ -237,18 +230,6 @@ test("View theme preserves scene, draft and playback; replay and inner scroll st
         await page.emulateMedia({ reducedMotion: "reduce" })
         await expect(planPicture).toBeVisible()
         await expect(planPicture).toHaveCSS("transform", "none")
-        if (info.project.name === "desktop-light") {
-          for (const width of [1360, 760]) {
-            await page.setViewportSize({ width, height: 1000 })
-            await expect(page.getByTestId("artifact-page-frame")).toBeVisible()
-            await page.screenshot({
-              path: join(
-                root,
-                `../docs/plans/2026-10-14-agent-native-pattern-adoption/evidence/slice-15-${width}.png`,
-              ),
-            })
-          }
-        }
         for (const [local, title] of [
           ["index", "QualityLayer Website"],
           ["download", "QualityLayer Download"],
@@ -267,7 +248,7 @@ test("View theme preserves scene, draft and playback; replay and inner scroll st
               message: `${local} has a bounded embedded document`,
             })
             .toBeLessThanOrEqual(1000)
-          if (local === "index" && !phone) {
+          if (local === "index") {
             const rail = frame
               .locator(".ed-scroll.numbered .ed-rail")
               .filter({ visible: true })

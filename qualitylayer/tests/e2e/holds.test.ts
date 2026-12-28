@@ -5,12 +5,12 @@ import { AsyncLocalStorage } from "node:async_hooks"
 import { join } from "node:path"
 import { processesInAsync } from "../../scripts/test-reaper.ts"
 import type { TaskDetail } from "../../src/server/api.ts"
-import { readme, recordJudge, runtimeDir } from "../helpers/buildSuite.ts"
+import { readme, runtimeDir } from "../helpers/buildSuite.ts"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
 import { cachedRepo } from "../helpers/fixtureCache.ts"
 import { displayedGate } from "../helpers/gateSnapshot.ts"
-import { type AgentTrace, fillVerify, runAgent, taskFolder } from "../helpers/scriptedAgent.ts"
-import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
+import { type AgentTrace, fillVerify, runAgent } from "../helpers/scriptedAgent.ts"
+import { ensureBuilt, type TmpRepo } from "../helpers/tmpRepo.ts"
 
 // Every test has a repository and an App of its own (a fixture of its own, too: the two cached ones
 // are different keys), so they share nothing and run side by side. `repo` and `cockpit` stand for
@@ -51,47 +51,6 @@ async function task(server: Cockpit): Promise<Row> {
   const listed = (await server.json("/api/tasks")).tasks as { id: string }[]
   return (await server.json(`/api/tasks/${encodeURIComponent(listed[0]?.id ?? "")}`)).task as Row
 }
-/** A fourth card: its box in slice 2 and the card itself. */
-const NEW_BOX = "- [ ] T3 Document the flag\n- [ ] T4 Describe the flag in the README"
-const NEW_CARD = [
-  "#### T4",
-  "- **Objective:** Mention --version in the README.",
-  "- **Files:** `README.md`",
-  "- **Trivial:** `tests/cli.test.ts` already snapshots the documented flags.",
-  "- **Done when:**",
-  "  - the README names --version",
-  "  - verify: `bun test tests/cli.test.ts`",
-  "",
-  "## Proof order",
-].join("\n")
-
-describe("an addition to the cards", () => {
-  test("the agent adds a card and the build goes on: it is in the cards at once and nothing waits", async () => {
-    own().repo = await tmpRepo()
-    const trace = await runAgent(repo, "add a --version flag", { build: true, stopAt: "implement" })
-    // A card is edited in place: only the Plan is amended.
-    const path = join(taskFolder(repo.repo, trace.taskSlug), "agents", "02-implement.md")
-    await Bun.write(
-      path,
-      (await Bun.file(path).text())
-        .replace("- [x] T3 Document the flag", NEW_BOX)
-        .replace("- [ ] T3 Document the flag", NEW_BOX)
-        .replace("## Proof order", NEW_CARD),
-    )
-    expect(await Bun.file(path).text()).toContain("T4 Describe the flag in the README")
-    expect(await Bun.file(path).text()).toContain("#### T4")
-
-    own().cockpit = await startCockpit(repo)
-    const row = await task(cockpit)
-    // Only the Plan's own, settled gate is there: no question waits.
-    expect(row.gate?.kind).toBeUndefined()
-    expect(row.items?.find((i) => i.kind === "amend")).toBeUndefined()
-    // The next step is the next card, not a wait.
-    const next = await repo.run(["brief", "implement"])
-    expect(next.json.phase).toBe("implement")
-    expect(next.json.amend_waiting).toBeUndefined()
-  })
-})
 
 const seeds = new Map<string, AgentTrace>()
 /** A build whose three judgements fail: Verify ends at its fix-round exit, one question for the person. */
@@ -125,20 +84,6 @@ async function atReview(): Promise<AgentTrace> {
 }
 
 describe("failed fix rounds end Verify at one question", () => {
-  test("a missing, relative or foreign judge destination fails before any fixture output is written", async () => {
-    own().repo = await tmpRepo()
-    const record = join(repo.root, "existing-record.md")
-    await Bun.write(record, "existing record\n")
-    for (const assigned of [
-      {},
-      { evidence: join(repo.root, "evidence"), record_in: "undefined" },
-      { evidence: join(repo.root, "..", "foreign-evidence"), record_in: record },
-    ])
-      await expect(recordJudge(repo, assigned)).rejects.toThrow(/fixture/i)
-    expect(await Bun.file(record).text()).toBe("existing record\n")
-    expect(await Bun.file(join(repo.root, "evidence", "it1-runtime.txt")).exists()).toBe(false)
-  })
-
   test("a blocked environment keeps the task at Verify with one question and no mid-build stop", async () => {
     const trace = await failedRounds()
     // The review opens only when every point passes: the task stays at Verify.

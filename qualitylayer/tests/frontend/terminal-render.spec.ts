@@ -18,6 +18,7 @@ function inputBytes(events: string) {
     })
   return Buffer.from(bytes)
 }
+
 async function terminalSize(page: Page) {
   return page.evaluate(() => {
     const frames = (
@@ -45,6 +46,7 @@ type Fixture = {
   process: ChildProcessWithoutNullStreams
   stop(): Promise<void>
 }
+
 async function fixture(
   colors = { fg: 0x171717, bg: 0xfafafa, cursor: 0x171717 },
 ): Promise<Fixture> {
@@ -289,8 +291,7 @@ test("embedded terminal auto renderer draws agent glyphs, watches without focus,
   browserName,
 }, info) => {
   test.setTimeout(60000)
-  const dark = info.project.use.colorScheme === "dark"
-  const f = await fixture(dark ? { fg: 0xededed, bg: 0, cursor: 0x5da3e5 } : undefined)
+  const f = await fixture()
   const errors: string[] = [],
     external: string[] = []
   page.on("pageerror", (error) => errors.push(error.message))
@@ -326,9 +327,7 @@ test("embedded terminal auto renderer draws agent glyphs, watches without focus,
       .toEqual({ foreground: 1, background: 1 })
     const initialPtyInput = inputBytes(f.events).length
     const hostReplies = inputBytes(f.events).toString()
-    expect(hostReplies).toContain(
-      dark ? "\x1b]11;rgb:0000/0000/0000" : "\x1b]11;rgb:fafa/fafa/fafa",
-    )
+    expect(hostReplies).toContain("\x1b]11;rgb:fafa/fafa/fafa")
     expect(
       hostReplies.split("\x1b]10;").length - 1,
       "The host answers the foreground query once",

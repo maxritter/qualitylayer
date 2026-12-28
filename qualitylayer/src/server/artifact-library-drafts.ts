@@ -1,9 +1,8 @@
 import type { Artifact, Changing, TaskMark } from "../core/artifact/format.ts"
-import type { OtherDrafts } from "../core/artifact/lasting-fold.ts"
 import { listArtifacts } from "../core/artifact/store.ts"
 import type { Task } from "../core/task/store.ts"
 import type { Ctx } from "../ctx.ts"
-import { listAllTasks, listProjects, type Project } from "./api.ts"
+import { listAllTasks, type Project } from "./api.ts"
 import {
   changedPages,
   draftEntry as makeDraftEntry,
@@ -37,33 +36,6 @@ export async function draftsOf(
       if (artifact.showMe !== true) found.push({ project, task, artifact })
   }
   return found
-}
-
-async function allProjectDrafts(ctx: Ctx): Promise<FoundDraft[]> {
-  const found: FoundDraft[] = []
-  for (const each of await listProjects(ctx)) found.push(...(await draftsOf(ctx, each)))
-  return found
-}
-
-/** Other open tasks of the project drafting on the same page of an artifact. */
-export function othersDrafting(ctx: Ctx, project: Project, exceptSlug: string): OtherDrafts {
-  let drafts: Promise<FoundDraft[]> | null = null
-  return async (artifact, page) => {
-    // Tasks of other projects can draft on this project's artifact too (one it is listed under).
-    drafts ??= allProjectDrafts(ctx)
-    const others: { id: string; title: string }[] = []
-    for (const { task, artifact: draft, project: home } of await drafts) {
-      const on = draft.draftOn
-      const matchesTarget =
-        task.slug !== exceptSlug &&
-        on !== undefined &&
-        on.artifact === artifact &&
-        (on.project ?? home.id) === project.id
-      if (matchesTarget && (await changedPages(task, draft)).includes(page))
-        others.push({ id: taskId(task), title: task.title })
-    }
-    return others
-  }
 }
 
 /** The open tasks' drafts of every project, the marks of the tasks that have one, and each project's tasks. */

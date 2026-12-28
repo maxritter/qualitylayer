@@ -1,19 +1,12 @@
 import { join } from "node:path"
-import {
-  type DraftOn,
-  type FoldPreview,
-  type FoldResult,
-  LASTING_ARTIFACTS,
-} from "../core/artifact/format.ts"
+import { type DraftOn, LASTING_ARTIFACTS } from "../core/artifact/format.ts"
 import { adoptDraft } from "../core/artifact/lasting-adopt.ts"
-import { foldArtifact, foldPreview } from "../core/artifact/lasting-fold.ts"
 import { draftOnArtifact, type WriteTask } from "../core/artifact/lasting-write.ts"
 import { carryReceived } from "../core/share/received.ts"
 import { isArchived } from "../core/task/archive.ts"
 import type { Task } from "../core/task/store.ts"
 import { type Ctx, ok, type Result } from "../ctx.ts"
 import { locate } from "./api.ts"
-import { othersDrafting } from "./artifact-library-drafts.ts"
 import { badLibraryArg, rootsOf } from "./artifact-library-tasks.ts"
 import { findProject } from "./artifacts.ts"
 
@@ -25,53 +18,6 @@ const writeTask = (task: Task): WriteTask => ({
   repoId: task.repoId,
   runtimeDir: task.runtimeDir,
 })
-
-/** `GET /api/tasks/<id>/artifacts/fold?draft=<name>`: what folding the draft in would write and what is in the way. */
-export async function foldPreviewOfTask(
-  ctx: Ctx,
-  id: string,
-  draft: string,
-): Promise<Result<{ preview: FoldPreview }>> {
-  const found = await locate(ctx, id)
-  if (!found.ok) return found
-  const preview = await foldPreview(
-    writeTask(found.data.task),
-    draft,
-    othersDrafting(ctx, found.data.project, found.data.task.slug),
-  )
-  return preview.ok ? ok({ preview: preview.data }) : preview
-}
-
-function parseFoldBody(
-  body: Record<string, unknown>,
-): Result<{ draft: string; pages: string[]; force?: true }> {
-  if (typeof body.draft !== "string") return badLibraryArg("name the draft to fold in")
-  if (!Array.isArray(body.pages) || body.pages.some((p) => typeof p !== "string"))
-    return badLibraryArg("pages is the list of pages to fold in")
-  if (body.force !== undefined && typeof body.force !== "boolean")
-    return badLibraryArg("force is true or false")
-  return ok({
-    draft: body.draft,
-    pages: body.pages as string[],
-    ...(body.force === true ? { force: true } : {}),
-  })
-}
-
-/** `POST /api/tasks/<id>/artifacts/fold`: `{ draft, pages, force? }`. */
-export async function foldTaskDraft(
-  ctx: Ctx,
-  id: string,
-  body: Record<string, unknown>,
-): Promise<Result<FoldResult>> {
-  const found = await locate(ctx, id)
-  if (!found.ok) return found
-  const { project, task } = found.data
-  if ((await isArchived(ctx, task)) || ["shipped", "abandoned"].includes(task.stage))
-    return badLibraryArg("This task is closed; its artifacts are read-only")
-  const parsed = parseFoldBody(body)
-  if (!parsed.ok) return parsed
-  return foldArtifact(ctx, writeTask(task), parsed.data, othersDrafting(ctx, project, task.slug))
-}
 
 type DraftOnFields = {
   artifact: string

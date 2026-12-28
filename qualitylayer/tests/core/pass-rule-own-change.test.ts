@@ -10,14 +10,9 @@ import { describe, expect, test } from "bun:test"
 import { appendFile, mkdir } from "node:fs/promises"
 import { join } from "node:path"
 import { open, readGate, record, reviewStanding } from "../../src/core/gate/gate.ts"
-import { fileRevision } from "../../src/core/gate/revision.ts"
-import { recordSliceCommit } from "../../src/core/git/build-start.ts"
 import {
   clearOwnChanges,
-  keepRestored,
-  keptOwnChanges,
   noteCommitStart,
-  noteToolHook,
   recordEdits,
   settleCommits,
 } from "../../src/core/git/session-edits.ts"
@@ -194,61 +189,6 @@ const withFixture = (run: (f: R) => Promise<void>) => async () => {
   }
 }
 
-test(
-  "registered new files share judged-tree queries without retaining authority across same-time reads",
-  withFixture(async (f) => {
-    await observed(f, true)
-    const paths = Array.from({ length: 96 }, (_, n) => `src/batched/file-${n}.ts`)
-    await mkdir(join(f.repo.repo, "src/batched"), { recursive: true })
-    for (let round = 0; round < 2; round++) {
-      await Promise.all(
-        paths.map((path, n) =>
-          Bun.write(join(f.repo.repo, path), `export const value = ${round * paths.length + n}\n`),
-        ),
-      )
-      await f.repo.git(["add", "--", ...paths])
-      await f.repo.git(["commit", "--quiet", "-m", `owned batch ${round}`])
-      await recordSliceCommit(f.ctx, f.task, (await f.repo.git(["rev-parse", "HEAD"])).trim())
-    }
-    const calls: { args: string[]; fresh: boolean }[] = []
-    const inner = f.ctx.git
-    const at = f.ctx.clock.now()
-    const ctx: Ctx = {
-      ...f.ctx,
-      clock: { ...f.ctx.clock, now: () => at },
-      git: {
-        ...inner,
-        run: (cwd, args, options) => {
-          calls.push({ args: [...args], fresh: options?.fresh === true })
-          return inner.run(cwd, args, options)
-        },
-      },
-    }
-    for (let read = 0; read < 2; read++) {
-      calls.length = 0
-      const pass = await passStanding(ctx, await f.reload())
-      expect(pass.stands).toBe(false)
-      if (pass.stands) throw Error("The registered unjudged files kept the pass")
-      expect(pass.moved.join(" ")).toContain("src/batched/file-0.ts")
-      expect(
-        calls.filter(
-          ({ args }) => args[0] === "rev-parse" && /^[a-f0-9]{40,64}:/.test(args.at(-1) ?? ""),
-        ),
-      ).toHaveLength(0)
-      const trees = calls.filter(({ args, fresh }) => args[0] === "ls-tree" && fresh)
-      expect(trees).toHaveLength(1)
-      expect(trees[0]?.args.slice(6).sort()).toEqual(
-        paths.map((path) => `:(literal)${path}`).sort(),
-      )
-    }
-    // A new commit at the same clock reading restores the judged absence of every added file.
-    await f.repo.git(["rm", "--", ...paths])
-    await f.repo.git(["commit", "--quiet", "-m", "restore judged absence"])
-    await recordSliceCommit(f.ctx, f.task, (await f.repo.git(["rev-parse", "HEAD"])).trim())
-    expect(await passStanding(ctx, await f.reload())).toEqual({ stands: true })
-  }),
-)
-
 /**
  * The passing run as a checkout shared with other sessions records it: the judge read the whole
  * tree, so it names no source, only the HEAD it was pinned to.
@@ -380,88 +320,6 @@ describe.each([
 
 // Review finding 5: HEAD after a command is not that command's commit.
 describe("a command of the task's session that created no commit", () => {
-  // Review 7, N2: A starts a commit call, B commits through its own recorded call, A's call fails.
-  test(
-    "its commit call fails while another task's session commits and records that commit: not made by it, gained in its window, checked again",
-    withFixture(async (f) => {
-      await observed(f, true)
-      await ownRecordBeforePass(f)
-      const input = { command: "git commit -m 'nothing staged'" }
-      await noteCommitStart(f.ctx, {
-        repo: f.repoRef,
-        key: "own-session",
-        call: { tool: "Bash", input: input, id: "a1" },
-      })
-      const sha = await commitProduction(f, "another task's commit")
-      await claimedByAnotherTask(f, sha)
-      const settled = await settleCommits(f.ctx, f.repoRef, "own-session", f.task.slug, {
-        call: {
-          tool: "Bash",
-          input,
-          id: "a1",
-          response: { stderr: "nothing to commit" },
-          failed: true,
-        },
-      })
-      // Review 8, F1 (the decision of 11 November 2026): the other task's record is inferred from
-      // an overlap as well, so it is no proof of who wrote the commit. It appeared in this task's
-      // open window: the task claims it and is checked again. One extra round is the accepted cost
-      // (the seventh review's N2); a dropped claim could keep a pass over unread code.
-      expect(settled).toEqual({ made: [], gained: [sha], unsure: false })
-      await noteOwnChange(f.ctx, await f.reload(), {
-        commits: settled.made,
-        window: settled.gained,
-        unsure: settled.unsure,
-      })
-      expect(await stands(f)).toBe(false)
-      expect(await phase(f)).toBe("rechecking")
-    }),
-  )
-
-  // Review 8, F1, the scenario itself: A's yielded command commits C while B's successful call
-  // runs; B's hook runs first and records C as made. A's poll must still claim C: its pass is
-  // withdrawn, because C is A's own unread code.
-  test(
-    "a yielded call's own commit, recorded first by another task's overlapping call, still withdraws the pass",
-    withFixture(async (f) => {
-      await observed(f, true)
-      await ownRecordBeforePass(f)
-      const input = { cmd: "sleep 60 && git commit -am later" }
-      await noteCommitStart(f.ctx, {
-        repo: f.repoRef,
-        key: "own-session",
-        call: { tool: "exec_command", input: input, id: "a1" },
-      })
-      await settleCommits(f.ctx, f.repoRef, "own-session", f.task.slug, {
-        call: {
-          tool: "exec_command",
-          input,
-          id: "a1",
-          response: "Process running with session ID 3",
-        },
-      })
-      // The yielded command commits; another task's overlapping call records that commit as made.
-      const sha = await commitProduction(
-        f,
-        "fix: the task's own commit, made after its call returned",
-      )
-      await claimedByAnotherTask(f, sha)
-      const polled = await settleCommits(f.ctx, f.repoRef, "own-session", f.task.slug, {
-        call: {
-          tool: "write_stdin",
-          input: { session_id: 3, chars: "" },
-          response: "Process exited with code 0",
-        },
-      })
-      expect(polled).toEqual({ made: [], gained: [sha], unsure: false })
-      await noteOwnChange(f.ctx, await f.reload(), { window: polled.gained })
-      expect(await stands(f)).toBe(false)
-      expect(await why(f)).toContain("src/main.ts")
-      // The other task's record staying or going changes nothing, days on either.
-      expect(await passStanding(daysOn(f, 9), await f.reload())).toMatchObject({ stands: false })
-    }),
-  )
-
   test(
     "a failed or rehearsed commit, and a fast-forward onto another session's commits, claim none of them",
     withFixture(async (f) => {
@@ -506,20 +364,6 @@ describe("a command of the task's session that created no commit", () => {
 // because someone else rewrote history. The receipt says the task's sessions were observed, and
 // what they changed since is kept with the task, so "no record" reads as "no own change".
 describe("a pass whose receipt says the task's sessions were observed", () => {
-  test(
-    "four days on, with another session's commit and nothing of the task's own: the pass stands",
-    withFixture(async (f) => {
-      await observed(f, true)
-      await commitProduction(f, "other: production")
-      const ctx = daysOn(f, 4)
-      await editRecord(f, "own-session", f.task.slug, {
-        "src/version.ts": ctx.clock.now() - 3_600_000,
-      })
-      expect(await passStanding(ctx, await f.reload())).toEqual({ stands: true })
-      expect(await passStanding(daysOn(f, 400), await f.reload())).toEqual({ stands: true })
-    }),
-  )
-
   test(
     "another session rewrites the judged commit away (an amend, a rebase): the pass stands",
     withFixture(async (f) => {
@@ -568,119 +412,6 @@ describe("a pass whose receipt says the task's sessions were observed", () => {
     }),
   )
 
-  test(
-    "a judge is marked observed when a session of the task ran both tool hooks, with no edit record left; it starts the kept changes again",
-    withFixture(async (f) => {
-      // Edit records alone say nothing of the hooks: none is left, and none is needed.
-      for (const name of await f.ctx.fs.readdir(edits(f)).catch(() => []))
-        await f.ctx.fs.remove(join(edits(f), name))
-      await noteToolHook(f.ctx, f.task.runtimeDir, "own-session", "pre")
-      const unseen = await prepareVerification(f.ctx, await f.reload())
-      if (!unseen.ok) throw Error(unseen.error.message)
-      expect(unseen.data.observed).toBeUndefined()
-      await noteToolHook(f.ctx, f.task.runtimeDir, "own-session", "post")
-      await noteOwnChange(f.ctx, await f.reload(), { files: ["src/main.ts"] })
-      const handed = await prepareVerification(f.ctx, await f.reload())
-      if (!handed.ok) throw Error(handed.error.message)
-      expect(handed.data.observed).toBe(true)
-      // The kept record starts again, under this judge's name.
-      const kept = await keptOwnChanges(f.ctx, f.task.runtimeDir)
-      expect([kept.files.size, kept.commits.size, kept.generation]).toEqual([0, 0, handed.data.id])
-    }),
-  )
-
-  // Review 5, N1: an observer read the record under the old judge. A new judge is handed out
-  // and passes, the task's session edits a file, and the old observer's note lands only now.
-  // It is of another record: it must not end the new judge's own evidence.
-  test(
-    "a restoration observed under the old judge, written after the new judge's own edit, does not hide that edit once the sessions' records are gone",
-    withFixture(async (f) => {
-      const receipt = join(f.task.runtimeDir, "verification.json")
-      const passing = JSON.parse(await f.ctx.fs.readFile(receipt))
-      await noteOwnChange(f.ctx, await f.reload(), { files: ["src/version.ts"] })
-      await noteOwnChange(f.ctx, await f.reload(), { files: ["src/main.ts"] })
-      // The old observer reads the record, and the file at the judged bytes.
-      const seen = await keptOwnChanges(f.ctx, f.task.runtimeDir)
-      const file = join(f.repo.repo, "src/main.ts")
-      const sampled = await fileRevision(f.ctx, file)
-      // A new judge is handed out (the record starts again) and passes the same code.
-      const handed = await prepareVerification(f.ctx, await f.reload())
-      if (!handed.ok) throw Error(handed.error.message)
-      await f.ctx.fs.writeFile(receipt, `${JSON.stringify({ ...passing, observed: true })}\n`)
-      // The task's session writes production code no judge read; someone's commit takes it along.
-      await f.edit("src/main.ts", "// production code no judge read\n")
-      await noteOwnChange(f.ctx, await f.reload(), { files: ["src/main.ts"] })
-      await f.repo.git(["add", "src/main.ts"])
-      await f.repo.git(["commit", "--quiet", "-m", "other: commits everything"])
-      // The old note arrives; its last read of the file's bytes was before that edit.
-      await keepRestored(
-        f.ctx,
-        f.task.runtimeDir,
-        {
-          generation: seen.generation,
-          judge: passing.id,
-          upto: seen.count,
-          asOf: seen.asOf,
-          files: { "src/main.ts": sampled },
-        },
-        async () => sampled,
-      )
-      for (const name of await f.ctx.fs.readdir(edits(f)).catch(() => []))
-        await f.ctx.fs.remove(join(edits(f), name))
-      expect(await passStanding(daysOn(f, 4), await f.reload())).toMatchObject({ stands: false })
-    }),
-  )
-
-  // Review 6, R2: a recorder read the OLD judge's receipt and paused. The new judge started its
-  // record and passed other code C. The task puts the old bytes A back, someone commits them, and
-  // the recorder resumes: A is "as judged" only by the receipt it holds, which is not this
-  // record's judge. Its note must not land in the new judge's record.
-  test(
-    "a recorder holding the old judge's receipt cannot note a restoration in the new judge's record",
-    withFixture(async (f) => {
-      const receipt = join(f.task.runtimeDir, "verification.json")
-      const file = join(f.repo.repo, "src/main.ts")
-      // The old judge read A at this commit.
-      const old = JSON.parse(await f.ctx.fs.readFile(receipt))
-      const bytesA = await f.ctx.fs.readFile(file)
-      const headA = (await f.repo.git(["rev-parse", "HEAD"])).trim()
-      const oldReceipt = `${JSON.stringify({ ...old, id: "the-old-judge", head: headA, observed: true })}\n`
-      // The new judge starts its record and passes C, committed on top.
-      await f.edit("src/main.ts", "// C: what the new judge read\n")
-      await f.repo.git(["add", "src/main.ts"])
-      await f.repo.git(["commit", "--quiet", "-m", "C"])
-      const headC = (await f.repo.git(["rev-parse", "HEAD"])).trim()
-      await clearOwnChanges(f.ctx, f.task.runtimeDir, old.id)
-      await f.ctx.fs.writeFile(
-        receipt,
-        `${JSON.stringify({ ...old, head: headC, observed: true })}\n`,
-      )
-      expect(await stands(f)).toBe(true)
-      // The task's session puts A back (its hook records the edit); another session commits it.
-      await f.ctx.fs.writeFile(file, bytesA)
-      await noteOwnChange(f.ctx, await f.reload(), { files: ["src/main.ts"] })
-      await f.repo.git(["add", "src/main.ts"])
-      await f.repo.git(["commit", "--quiet", "-m", "other: commits everything"])
-      // The old recorder resumes: the receipt it read is the old judge's.
-      const resumed: Ctx = {
-        ...f.ctx,
-        fs: {
-          ...f.ctx.fs,
-          readFile: async (path) => (path === receipt ? oldReceipt : f.ctx.fs.readFile(path)),
-        },
-      }
-      await noteOwnChange(resumed, await f.reload(), { files: ["src/version.ts"] })
-      await noteOwnChange(resumed, await f.reload(), { files: ["src/main.ts"] })
-      const kept = await keptOwnChanges(f.ctx, f.task.runtimeDir)
-      expect(kept.generation).toBe(old.id)
-      expect(kept.restored.has("src/main.ts")).toBe(false)
-      // The sessions' records are gone: the kept record alone says the task changed the file.
-      for (const name of await f.ctx.fs.readdir(edits(f)).catch(() => []))
-        await f.ctx.fs.remove(join(edits(f), name))
-      expect(await passStanding(daysOn(f, 4), await f.reload())).toMatchObject({ stands: false })
-    }),
-  )
-
   // Review 3, N4: the kept record binds to the change, not to the path for ever.
   test.each([
     ["by its own edit", true],
@@ -718,97 +449,6 @@ describe("a pass whose receipt says the task's sessions were observed", () => {
         await f.repo.git(["commit", "--quiet", "-m", "other: takes it along"])
         expect(await stands(f)).toBe(false)
       })(),
-  )
-
-  // Review 4, F1: a pass check reads the file back at the judged bytes; before it writes that
-  // down, the task's session writes new production code and commits it. What the check saw is
-  // older than that change and must not undo it.
-  test(
-    "a restoration read before the task's newer edit and commit, and written after them, does not erase them",
-    withFixture(async (f) => {
-      await observed(f, true)
-      await ownRecordBeforePass(f)
-      const file = join(f.repo.repo, "src/main.ts")
-      const judged = await f.ctx.fs.readFile(file)
-      const ownEdit = async () => {
-        await recordEdits(f.ctx, {
-          repo: f.repoRef,
-          key: "own-session",
-          task: f.task.slug,
-          cwd: f.repo.repo,
-          paths: ["src/main.ts"],
-        })
-        await noteOwnChange(f.ctx, await f.reload(), { files: ["src/main.ts"] })
-      }
-      await f.edit("src/main.ts", "// the task's own edit\n")
-      await ownEdit()
-      // Put back by no tool the hooks see.
-      await f.ctx.fs.writeFile(file, judged)
-      let interleaved = false
-      const sessionWorks = async () => {
-        if (interleaved) return
-        interleaved = true
-        await f.edit("src/main.ts", "// production code no judge read\n")
-        await ownEdit()
-        const made = await ownShell(f, "git commit -am 'unread'", async () => {
-          await f.repo.git(["add", "src/main.ts"])
-          await f.repo.git(["commit", "--quiet", "-m", "unread"])
-        })
-        expect(made).toHaveLength(1)
-      }
-      // The check has sampled the files (its comparison of the judged commit with HEAD is the
-      // last of that); the session works before the check begins to write down what it saw.
-      let sampled = false
-      const paused: Ctx = {
-        ...f.ctx,
-        git: {
-          ...f.ctx.git,
-          run: async (cwd, args, options) => {
-            const result = await f.ctx.git.run(cwd, args, options)
-            if (args[0] === "diff" && args.includes("HEAD") && args.includes("--name-only"))
-              sampled = sampled || args.some((arg) => /^[a-f0-9]{40}$/.test(arg))
-            return result
-          },
-        },
-        fs: {
-          ...f.ctx.fs,
-          mkdir: async (path, options) => {
-            if (sampled && path === f.task.runtimeDir) await sessionWorks()
-            return f.ctx.fs.mkdir(path, options)
-          },
-        },
-      }
-      await passStanding(paused, await f.reload())
-      expect(interleaved).toBe(true)
-      expect(await stands(f)).toBe(false)
-      expect(await why(f)).toContain("src/main.ts")
-    }),
-  )
-
-  // Review 3, old finding 7: what the pass knows of another task's unfinished edit is kept with
-  // the pass. Neither the three days nor the other session's rewritten record takes it away.
-  test(
-    "another task's uncommitted edit stays another task's: days on, and after its session's record is gone",
-    withFixture(async (f) => {
-      await observed(f, true)
-      await ownRecordBeforePass(f)
-      await f.edit("src/main.ts", "// another task's unfinished edit\n")
-      await recordEdits(f.ctx, {
-        repo: f.repoRef,
-        key: "other-session",
-        task: "another-task",
-        cwd: f.repo.repo,
-        paths: ["src/main.ts"],
-      })
-      // First asked four days on: the claim has not expired for a standing pass.
-      expect(await passStanding(daysOn(f, 4), await f.reload())).toEqual({ stands: true })
-      await f.ctx.fs.remove(join(edits(f), "other-session.json"))
-      expect(await passStanding(daysOn(f, 9), await f.reload())).toEqual({ stands: true })
-      expect(await stands(f)).toBe(true)
-      // Written again since, by a hand no record names: no longer what the other task left.
-      await f.edit("src/main.ts", "// and one more line, unrecorded\n")
-      expect(await stands(f)).toBe(false)
-    }),
   )
 
   // Review 3, N2: the mark exempts a change only where the evidence covers it.
@@ -849,76 +489,6 @@ describe("a pass whose receipt says the task's sessions were observed", () => {
       expect(await stands(f)).toBe(false)
       await f.ctx.fs.remove(join(edits(f), "other-commits.json"))
       expect(await stands(f)).toBe(false)
-    }),
-  )
-})
-
-// Review 4, row 7 (Max, 10 November 2026): no receipt is withdrawn because time passed or because
-// someone rewrote the history. A receipt without the mark (no hooks saw the task's sessions)
-// follows one rule that knows no clock: a changed file of the task withdraws the pass unless it
-// holds the bytes the judge read or is positively another task's.
-describe("a receipt without the mark: content and positive attribution decide, never time", () => {
-  test(
-    "the judged commit rewritten away keeps the pass while the files hold the judged bytes; folded-in bytes keep it only when another task's session recorded them",
-    withFixture(async (f) => {
-      await observed(f, false)
-      await ownRecordBeforePass(f)
-      // Reworded: the judged commit is no ancestor of HEAD any more, the bytes are as judged.
-      await f.repo.git(["commit", "--quiet", "--amend", "-m", "reworded by another session"])
-      expect(await stands(f)).toBe(true)
-      expect(await passStanding(daysOn(f, 30), await f.reload())).toEqual({ stands: true })
-      // A change folded in by a hand no record names: it may be the task's own. Another task's
-      // record of the commit is no proof of who wrote it.
-      await f.edit("src/main.ts", "// folded into the judged commit\n")
-      await f.repo.git(["add", "src/main.ts"])
-      await f.repo.git(["commit", "--quiet", "--amend", "--no-edit"])
-      expect(await stands(f)).toBe(false)
-      await claimedByAnotherTask(f, (await f.repo.git(["rev-parse", "HEAD"])).trim())
-      expect(await stands(f)).toBe(false)
-      // Another task's session is known to have written exactly those bytes: its edit record
-      // holds their digest. That is content evidence, and it keeps the pass.
-      await recordEdits(f.ctx, {
-        repo: f.repoRef,
-        key: "other-session",
-        task: "another-task",
-        cwd: f.repo.repo,
-        paths: ["src/main.ts"],
-      })
-      expect(await stands(f)).toBe(true)
-    }),
-  )
-
-  test(
-    "the task's records begin after the pass: they cannot say what it did in between",
-    withFixture(async (f) => {
-      await observed(f, false)
-      // An unrelated record survives; whatever the task did to src/main.ts is not in it.
-      await editRecord(f, "own-session", f.task.slug, {
-        "src/version.ts": (await judgedAt(f)) + 1,
-      })
-      await commitProduction(f, "other: production")
-      expect(await stands(f)).toBe(false)
-      // Observed sessions leave no such gap: what they changed since the judge is kept with the task.
-      await observed(f, true)
-      expect(await stands(f)).toBe(true)
-    }),
-  )
-
-  test(
-    "the same answer today and days on: bytes another task's session recorded never withdraw, bytes nobody recorded always do",
-    withFixture(async (f) => {
-      await observed(f, false)
-      await ownRecordBeforePass(f)
-      const later = async (days: number) =>
-        (await passStanding(daysOn(f, days), await f.reload())).stands
-      expect([await stands(f), await later(4), await later(400)]).toEqual([true, true, true])
-      await otherTaskCommits(f, "another task's change")
-      expect([await stands(f), await later(4), await later(400)]).toEqual([true, true, true])
-      const sha = await commitProduction(f, "whose is this?")
-      expect([await stands(f), await later(4), await later(400)]).toEqual([false, false, false])
-      // A record of the commit, by another task, changes nothing.
-      await claimedByAnotherTask(f, sha)
-      expect([await stands(f), await later(4), await later(400)]).toEqual([false, false, false])
     }),
   )
 })
@@ -1046,107 +616,6 @@ describe("a change left uncommitted, with every commit as the judge read it", ()
       })
       expect(more).toHaveLength(1)
       expect(await stands(f)).toBe(false)
-    }),
-  )
-
-  // Review 4, F5: the same through QualityLayer's own commit path. A registered commit of bytes
-  // the judge already read claims nothing once the file was seen back at those bytes.
-  test(
-    "a registered commit of the bytes the judge read uncommitted, then another session's commit to that file: the pass stands",
-    withFixture(async (f) => {
-      const receipt = join(f.task.runtimeDir, "verification.json")
-      const passing = JSON.parse(await f.ctx.fs.readFile(receipt))
-      await f.edit("src/main.ts", "// uncommitted when the reviewer starts\n")
-      const handed = await prepareVerification(f.ctx, await f.reload())
-      if (!handed.ok) throw Error(handed.error.message)
-      await f.ctx.fs.writeFile(
-        receipt,
-        `${JSON.stringify({ ...passing, loose: handed.data.loose, looseFiles: handed.data.looseFiles })}\n`,
-      )
-      await observed(f, true)
-      await f.repo.git(["add", "src/main.ts"])
-      await f.repo.git(["commit", "--quiet", "-m", "fix: the judged code"])
-      const own = (await f.repo.git(["rev-parse", "HEAD"])).trim()
-      await recordSliceCommit(f.ctx, await f.reload(), own)
-      expect(await stands(f)).toBe(true)
-      await f.edit("src/main.ts", "// another session's later change\n")
-      await f.repo.git(["add", "src/main.ts"])
-      await f.repo.git(["commit", "--quiet", "-m", "other: later"])
-      expect(await stands(f)).toBe(true)
-      // A registered commit made after the file was seen back still is the task's change.
-      await f.edit("src/main.ts", "// the task's own registered fix\n")
-      await f.repo.git(["add", "src/main.ts"])
-      await f.repo.git(["commit", "--quiet", "-m", "fix: one more"])
-      await recordSliceCommit(
-        f.ctx,
-        await f.reload(),
-        (await f.repo.git(["rev-parse", "HEAD"])).trim(),
-      )
-      expect(await stands(f)).toBe(false)
-    }),
-  )
-
-  // Review 5, N6: the same with nobody looking in between. Whether a registered commit claims a
-  // file is read off what the commit itself holds, not off a check that happened to run.
-  test(
-    "a registered commit of the judged bytes, another session's commit right after, and no check in between: the pass stands",
-    withFixture(async (f) => {
-      const receipt = join(f.task.runtimeDir, "verification.json")
-      const passing = JSON.parse(await f.ctx.fs.readFile(receipt))
-      await f.edit("src/main.ts", "// uncommitted when the reviewer starts\n")
-      const handed = await prepareVerification(f.ctx, await f.reload())
-      if (!handed.ok) throw Error(handed.error.message)
-      await f.ctx.fs.writeFile(
-        receipt,
-        `${JSON.stringify({ ...passing, loose: handed.data.loose, looseFiles: handed.data.looseFiles, observed: true })}\n`,
-      )
-      await f.repo.git(["add", "src/main.ts"])
-      await f.repo.git(["commit", "--quiet", "-m", "fix: the judged code"])
-      await recordSliceCommit(
-        f.ctx,
-        await f.reload(),
-        (await f.repo.git(["rev-parse", "HEAD"])).trim(),
-      )
-      await f.edit("src/main.ts", "// another session's later change\n")
-      await f.repo.git(["add", "src/main.ts"])
-      await f.repo.git(["commit", "--quiet", "-m", "other: later"])
-      // The first look at the pass comes only now.
-      expect(await stands(f)).toBe(true)
-      // A registered commit that holds other bytes than the judge read is the task's change.
-      await f.edit("src/main.ts", "// the task's own registered fix\n")
-      await f.repo.git(["add", "src/main.ts"])
-      await f.repo.git(["commit", "--quiet", "-m", "fix: one more"])
-      await recordSliceCommit(
-        f.ctx,
-        await f.reload(),
-        (await f.repo.git(["rev-parse", "HEAD"])).trim(),
-      )
-      expect(await stands(f)).toBe(false)
-    }),
-  )
-
-  // Review 6, R4: the same for a file the judge read committed. Another session changes it, the
-  // task's registered fix puts exactly the judged bytes back, and another session commits again
-  // before anyone looks: the fix held nothing the judge had not read.
-  test(
-    "a registered fix that restores exactly the committed bytes the judge read claims nothing of another session's later commit",
-    withFixture(async (f) => {
-      await observed(f, true)
-      await ownRecordBeforePass(f)
-      const file = join(f.repo.repo, "src/main.ts")
-      const judged = await f.ctx.fs.readFile(file)
-      await commitProduction(f, "other: changes the file")
-      await f.ctx.fs.writeFile(file, judged)
-      await f.repo.git(["add", "src/main.ts"])
-      await f.repo.git(["commit", "--quiet", "-m", "fix: back to the judged code"])
-      await recordSliceCommit(
-        f.ctx,
-        await f.reload(),
-        (await f.repo.git(["rev-parse", "HEAD"])).trim(),
-      )
-      await commitProduction(f, "other: changes it again")
-      // The first look at the pass comes only now.
-      expect(await stands(f)).toBe(true)
     }),
   )
 

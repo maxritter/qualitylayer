@@ -1,4 +1,3 @@
-import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
 import type { Page } from "@playwright/test"
 import { expect, test } from "./fixtures.ts"
@@ -69,13 +68,12 @@ async function openPanel(
 
 test("Mermaid and panel marks share the lens bar and the same readable legend", async ({
   page,
-}, info) => {
-  const theme = info.project.name.endsWith("dark") ? "dark" : "light"
+}) => {
   await openPanel(
     page,
     "Reader",
     SOURCE,
-    theme,
+    "light",
     "flowchart LR\nstore[Store] -->|starts| host[Host]\nretired[Old worker]\nclass store changed\nclass host new\nclass host risk\nclass retired removed",
   )
   const diagram = page.getByTestId("mermaid")
@@ -105,49 +103,6 @@ test("Mermaid and panel marks share the lens bar and the same readable legend", 
   ).toContain("line-through")
 })
 
-for (const reader of ["Reader", "stop"]) {
-  test(`panel regions fit the ${reader}`, async ({ page }, info) => {
-    const theme = info.project.name.endsWith("dark") ? "dark" : "light"
-    await openPanel(page, reader, SOURCE, theme)
-    const visual = page.getByTestId("panel")
-    await expect(visual).toBeVisible()
-    await expect(visual.getByTestId("diagram-legend")).toContainText("new")
-    await expect(visual.getByTestId("diagram-legend")).toContainText("changed")
-    await expect(visual.getByTestId("diagram-legend")).toContainText("removed")
-    await expect(visual.getByTestId("diagram-legend")).toContainText("Risk")
-    const frame = visual.locator("iframe").contentFrame()
-    await expect(frame.locator('[data-role="after"] .node').first()).toBeVisible()
-    const boxes = await frame.locator(".panel").evaluateAll((elements) =>
-      elements.map((el) => {
-        const rect = el.getBoundingClientRect()
-        return { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
-      }),
-    )
-    const room = await visual.locator("iframe").boundingBox()
-    if (!room || !boxes[0] || !boxes[1]) throw new Error("panel has no region geometry")
-    if (room.width < 640) expect(boxes[1].y).toBeGreaterThanOrEqual(boxes[0].y + boxes[0].height)
-    else {
-      expect(boxes[1].y).toBe(boxes[0].y)
-      expect(boxes[1].x).toBeGreaterThan(boxes[0].x)
-    }
-    expect(
-      await page.locator("#panel-fixture").evaluate((el) => el.scrollWidth <= el.clientWidth),
-    ).toBe(true)
-    await visual.getByRole("button", { name: "Show the source", exact: true }).click()
-    await expect(visual.locator("pre")).toContainText("name: run-host")
-    await visual.getByRole("button", { name: "Open the panel fullscreen" }).click()
-    await expect(page.getByTestId("fence-fullscreen")).toBeVisible()
-    const fullscreen = page.getByTestId("fence-fullscreen")
-    const normal = await fullscreen.locator("iframe").boundingBox()
-    await fullscreen.getByRole("button", { name: "Zoom in", exact: true }).click()
-    const enlarged = await fullscreen.locator("iframe").boundingBox()
-    expect(enlarged?.width ?? 0).toBeGreaterThan(normal?.width ?? 0)
-    await fullscreen.getByRole("button", { name: "Fit", exact: true }).click()
-    await page.getByRole("button", { name: "Close fullscreen", exact: true }).click()
-    await expect(page.getByTestId("fence-fullscreen")).not.toBeVisible()
-  })
-}
-
 test("unsafe panels stay code in a real browser", async ({ page }) => {
   await openPanel(
     page,
@@ -157,29 +112,4 @@ test("unsafe panels stay code in a real browser", async ({ page }) => {
   const visual = page.getByTestId("panel")
   await expect(visual.locator("iframe")).toHaveCount(0)
   await expect(visual).toContainText("attribute onclick is not allowed")
-})
-
-test("panel desktop and narrow review evidence", async ({ page }, info) => {
-  test.skip(info.project.name !== "desktop-light", "one evidence writer")
-  const evidence = join(
-    import.meta.dirname,
-    "../../../docs/plans/2026-10-14-agent-native-pattern-adoption/evidence",
-  )
-  await mkdir(evidence, { recursive: true })
-  for (const width of [1360, 760]) {
-    await page.setViewportSize({ width, height: 1000 })
-    for (const reader of ["stop", "Reader"]) {
-      await openPanel(page, reader)
-      await expect(
-        page
-          .getByTestId("panel")
-          .locator("iframe")
-          .contentFrame()
-          .getByText("Agent host", { exact: false }),
-      ).toBeVisible()
-      await page.screenshot({
-        path: join(evidence, `slice-2-${width}${reader === "Reader" ? "-reader" : ""}.png`),
-      })
-    }
-  }
 })

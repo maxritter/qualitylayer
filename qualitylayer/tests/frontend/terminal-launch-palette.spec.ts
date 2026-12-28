@@ -3,7 +3,7 @@ import { expect, openBuiltApp, openNavigation, builtTest as test } from "./fixtu
 test("the built App passes its current terminal colours to a new agent run", async ({
   app,
   page,
-}, testInfo) => {
+}) => {
   let colors: unknown
   await page.route("**/api/subagents", (route) =>
     route.fulfill({
@@ -47,11 +47,7 @@ test("the built App passes its current terminal colours to a new agent run", asy
   await expect(card.getByRole("combobox", { name: "Project / folder" })).not.toContainText("Choose")
   await card.getByRole("button", { name: "Start planning", exact: true }).click()
   await expect(card).toContainText("Palette checked; no agent started.")
-  expect(colors).toEqual(
-    testInfo.project.use.colorScheme === "dark"
-      ? { fg: 0xcbd0d7, bg: 0x191c21, cursor: 0x81b4e5 }
-      : { fg: 0x171717, bg: 0xfafafa, cursor: 0x2076c5 },
-  )
+  expect(colors).toEqual({ fg: 0x171717, bg: 0xfafafa, cursor: 0x2076c5 })
   await expect(page.getByTestId("new-task-field")).toHaveValue(
     "QualityLayer test: check terminal colours",
   )

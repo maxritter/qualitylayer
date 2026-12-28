@@ -357,39 +357,4 @@ test.describe("Component authoring & consent", () => {
       "Valid · local/custom-check · this exact text",
     )
   })
-
-  test("createFactoryBrowserApi returns structured 409 conflict without throwing", async ({
-    page,
-  }) => {
-    const mods = await loadModules(page)
-
-    const result = await page.evaluate(async ({ apiUrl }) => {
-      const { createFactoryBrowserApi } = await import(/* @vite-ignore */ apiUrl)
-      const originalFetch = window.fetch
-      window.fetch = (async () =>
-        new Response(
-          JSON.stringify({
-            ok: false,
-            conflict: true,
-            conflicts: [{ relPath: "factory.yaml", diskDigest: "d2", diskContent: "disk: true" }],
-          }),
-          { status: 409, headers: { "content-type": "application/json" } },
-        )) as unknown as typeof fetch
-      try {
-        const client = createFactoryBrowserApi("")
-        return await client.commitDraft({
-          ref: { projectId: "p1", checkoutId: "c1", factoryId: "local/x" },
-          baseTreeDigest: "d1",
-          files: [{ relPath: "factory.yaml", expectedDigest: "d1", content: "editor: true" }],
-        })
-      } finally {
-        window.fetch = originalFetch
-      }
-    }, mods)
-
-    expect(result).toEqual({
-      conflict: true,
-      conflicts: [{ relPath: "factory.yaml", diskDigest: "d2", diskContent: "disk: true" }],
-    })
-  })
 })

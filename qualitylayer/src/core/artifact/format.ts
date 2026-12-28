@@ -395,54 +395,6 @@ export type LastingLookup = {
 
 export type ArtifactHistoryList = { entries: HistoryEntry[]; truncated: boolean }
 
-export type FoldConflict = {
-  page: string
-  /** The file the page uses that the conflict is about; absent when it is the page itself. */
-  file?: string
-  /**
-   * `changed`: the lasting artifact's page differs from the one the draft began from; `removed`: it is
-   * gone; `exists`: a page of that name was added meanwhile; `also-drafted`: another open task
-   * drafts on the same page.
-   */
-  kind: "changed" | "removed" | "exists" | "also-drafted"
-  /** A blocking conflict stops the fold until the person goes on anyway (`force`). */
-  blocking: boolean
-  tasks?: { id: string; title: string }[]
-}
-
-export type FoldPage = {
-  page: string
-  status: "new" | "changed" | "unchanged"
-  /** The lasting artifact's page now (null for a new page) and the draft's, as doc names. */
-  before: string | null
-  after: string
-  /** The files the page uses that the fold would copy too, from the draft's folder. */
-  files: string[]
-}
-
-export type FoldPreview = {
-  draft: string
-  artifact: string
-  project: string
-  /** Where the pages land, from the repository's root. */
-  folder: string
-  /** The message the fold commits with. */
-  message: string
-  pages: FoldPage[]
-  conflicts: FoldConflict[]
-}
-
-export type FoldResult =
-  | { folded: false; preview: FoldPreview }
-  | {
-      folded: true
-      /** The commit's short hash; null when the chosen pages already matched the lasting artifact. */
-      commit: string | null
-      subject: string | null
-      files: string[]
-      preview: FoldPreview
-    }
-
 export type KeepResult = {
   name: string
   where: "repository" | "mac"

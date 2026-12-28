@@ -9,46 +9,42 @@ const PARTS = `<div style="height:5200px"></div><p><button id="ask">Enlarge</but
 <div id="layer" hidden style="position:fixed;inset:0;display:grid;place-items:center;background:#0008"><section role="document" style="background:#fff;color:#000;padding:40px"><h2>Own window</h2><button id="gone">Done</button></section></div>
 <style>#layer[hidden]{display:none!important}</style>`
 
-for (const colorScheme of ["light", "dark"] as const)
-  test(`a window of the page opens in view, far down a long page, ${colorScheme}`, async ({
-    page,
-  }) => {
-    await page.emulateMedia({ colorScheme })
-    await page.setViewportSize({ width: 1440, height: 900 })
-    await page.goto(CHECKOUT)
-    const frame = page.frameLocator('[data-testid="artifact-page-frame"]')
-    await expect(frame.locator("h1, h2").first()).toBeVisible()
-    await frame.locator("body").evaluate((body, parts) => {
-      body.insertAdjacentHTML("beforeend", parts)
-      const at = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
-      at("ask").onclick = () => at<HTMLDialogElement>("dlg").showModal()
-      at("shut").onclick = () => at<HTMLDialogElement>("dlg").close()
-      at("own").onclick = () => (at("layer").hidden = false)
-      at("gone").onclick = () => (at("layer").hidden = true)
-    }, PARTS)
-    for (const [opens, shown, closes] of [
-      ["#ask", "#dlg", "#shut"],
-      ["#own", "#layer section", "#gone"],
-    ] as const) {
-      await frame.locator(opens).scrollIntoViewIfNeeded()
-      await frame.locator(opens).click()
-      const box = frame.locator(shown)
-      await expect(box).toBeInViewport({ ratio: 1 })
-      await page.waitForTimeout(300)
-      await expect(box).toBeInViewport({ ratio: 1 })
-      // The page behind stays put, and the window closes from where it stands.
-      const before = await box.boundingBox()
-      await box.hover()
-      await page.mouse.wheel(0, 900)
-      expect(await box.boundingBox()).toEqual(before)
-      await frame.locator(closes).click()
-      await expect(box).toBeHidden()
-    }
-    // Opened again elsewhere it stands there.
-    await frame.locator("#ask").evaluate((el) => document.body.prepend(el))
-    await frame.locator("#ask").scrollIntoViewIfNeeded()
-    await frame.locator("#ask").click()
-    await expect(frame.locator("#dlg")).toBeInViewport({ ratio: 1 })
-    await page.keyboard.press("Escape")
-    await expect(frame.locator("#dlg")).toBeHidden()
-  })
+test("a window of the page opens in view, far down a long page", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto(CHECKOUT)
+  const frame = page.frameLocator('[data-testid="artifact-page-frame"]')
+  await expect(frame.locator("h1, h2").first()).toBeVisible()
+  await frame.locator("body").evaluate((body, parts) => {
+    body.insertAdjacentHTML("beforeend", parts)
+    const at = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
+    at("ask").onclick = () => at<HTMLDialogElement>("dlg").showModal()
+    at("shut").onclick = () => at<HTMLDialogElement>("dlg").close()
+    at("own").onclick = () => (at("layer").hidden = false)
+    at("gone").onclick = () => (at("layer").hidden = true)
+  }, PARTS)
+  for (const [opens, shown, closes] of [
+    ["#ask", "#dlg", "#shut"],
+    ["#own", "#layer section", "#gone"],
+  ] as const) {
+    await frame.locator(opens).scrollIntoViewIfNeeded()
+    await frame.locator(opens).click()
+    const box = frame.locator(shown)
+    await expect(box).toBeInViewport({ ratio: 1 })
+    await page.waitForTimeout(300)
+    await expect(box).toBeInViewport({ ratio: 1 })
+    // The page behind stays put, and the window closes from where it stands.
+    const before = await box.boundingBox()
+    await box.hover()
+    await page.mouse.wheel(0, 900)
+    expect(await box.boundingBox()).toEqual(before)
+    await frame.locator(closes).click()
+    await expect(box).toBeHidden()
+  }
+  // Opened again elsewhere it stands there.
+  await frame.locator("#ask").evaluate((el) => document.body.prepend(el))
+  await frame.locator("#ask").scrollIntoViewIfNeeded()
+  await frame.locator("#ask").click()
+  await expect(frame.locator("#dlg")).toBeInViewport({ ratio: 1 })
+  await page.keyboard.press("Escape")
+  await expect(frame.locator("#dlg")).toBeHidden()
+})

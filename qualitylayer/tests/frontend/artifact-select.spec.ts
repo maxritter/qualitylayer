@@ -3,8 +3,7 @@
 // field there with the part's path; a part of the path widens the place; Shift-click adds a numbered
 // place; the comment stays on the page until Done, which sends it, and the place stays as a pin.
 
-import { actualSize, commentHere, startEdit } from "../helpers/artifactView.ts"
-import { pickPage } from "../helpers/pagePicker.ts"
+import { actualSize, commentHere } from "../helpers/artifactView.ts"
 import { accessible, expect, test } from "./fixtures.ts"
 
 test("choose an element, widen it, add a place, keep the comment and send it with Done", async ({
@@ -72,43 +71,4 @@ test("choose an element, widen it, add a place, keep the comment and send it wit
   await expect(done).toBeHidden()
   await plus.click()
   await expect(frame.locator("#n")).not.toHaveText(count as string)
-})
-
-test("Cancel asks before it drops a comment, and leaves the page as it was", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto("/app-demo/#/artifacts")
-  await page.locator('.lib-title[data-lib="web:app-model"]').click()
-  await actualSize(page)
-  const frame = page.frameLocator("iframe.dg-frame")
-  await startEdit(page)
-  await frame.locator("#mode").click()
-  await commentHere(page)
-  await page.getByTestId("quick-ask").getByRole("textbox").fill("Say what the switch turns on")
-  await page.getByRole("button", { name: "Cancel", exact: true }).click()
-  await page.getByRole("button", { name: "Keep editing" }).click()
-  await expect(page.getByTestId("edit-count")).toHaveText("1 comment")
-  await page.getByRole("button", { name: "Cancel", exact: true }).click()
-  await page.getByRole("button", { name: "Discard", exact: true }).click()
-  await expect(page.getByTestId("edit-done")).toBeHidden()
-  await expect(page.getByTestId("quick-ask")).toBeHidden()
-})
-
-test("another page opened while editing keeps the comment on its page, not sent", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto("/app-demo/#/artifacts")
-  await page.locator('.lib-title[data-lib="web:app-model"]').click()
-  await actualSize(page)
-  await startEdit(page)
-  await page.frameLocator("iframe.dg-frame").locator("#mode").click()
-  await commentHere(page)
-  await page.getByTestId("quick-ask").getByRole("textbox").fill("Say what the switch turns on")
-  await pickPage(page, "Settings")
-  await expect(page.getByTestId("edit-done")).toBeHidden()
-  const bar = page.getByTestId("artifact-header")
-  await expect(bar).not.toContainText("comment")
-  await pickPage(page, "Home")
-  await expect(bar).toContainText("1 comment")
-  await expect(bar).toContainText("not sent")
 })

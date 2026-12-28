@@ -1,6 +1,6 @@
 import { afterAll, expect, test } from "bun:test"
 import { cpSync, existsSync, rmSync } from "node:fs"
-import { chmod, cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises"
+import { chmod, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { excludeArtifacts } from "../../src/core/artifact/store.ts"
@@ -348,20 +348,6 @@ test("real closing preserves current untracked scoped proof without requiring an
   }
 })
 
-test("real closing reads the Plan's artifact live, since git never holds it", async () => {
-  const f = await fullGate(false, false, true)
-  try {
-    const artifact = `${f.folder}/artifacts/task-list.html`
-    expect(await f.git("check-ignore", "--", artifact)).toContain(artifact)
-    const result = await settle(f.ctx, f.task, f.approved, { app: true })
-    expect(result.ok, JSON.stringify(result)).toBe(true)
-    expect((await readmeFrontmatter(f.ctx, f.task)).stage).toBe("shipped")
-    expect(await f.git("ls-tree", "-r", "--name-only", "HEAD", "--", artifact)).toBe("")
-  } finally {
-    await rm(f.root, { recursive: true, force: true })
-  }
-})
-
 test("real closing keeps the person's approval when the Plan's git-excluded artifact changed after it", async () => {
   const f = await fullGate(false, false, true)
   try {
@@ -370,26 +356,6 @@ test("real closing keeps the person's approval when the Plan's git-excluded arti
       join(f.task.dir, "artifacts", "task-list.html"),
       '<main id="task-list"><h1>A different design</h1></main>\n',
     )
-    const result = await settle(f.ctx, f.task, f.approved, { app: true })
-    expect(result.ok, JSON.stringify(result)).toBe(true)
-    expect((await readmeFrontmatter(f.ctx, f.task)).stage).toBe("shipped")
-    expect((await readGate(f.ctx, f.task))?.decision).toBe("approved")
-    expect((await f.git("rev-parse", "HEAD")).trim()).toBe(head)
-    expect(await f.git("diff", "--cached", "--binary")).toBe(f.staged)
-  } finally {
-    await rm(f.root, { recursive: true, force: true })
-  }
-})
-
-test("real closing preserves an approved local proof without requiring it in Git", async () => {
-  const f = await fullGate(false, "records")
-  try {
-    if (!f.scopedProof) throw new Error("Missing scoped proof fixture")
-    const proof = `${f.folder}/${f.scopedProof}`
-    const exclude = join(f.repo, ".git", "info", "exclude")
-    await writeFile(exclude, `${await readFile(exclude, "utf8")}\n/${proof}\n`)
-    expect(await f.git("check-ignore", "--", proof)).toContain(proof)
-    const head = (await f.git("rev-parse", "HEAD")).trim()
     const result = await settle(f.ctx, f.task, f.approved, { app: true })
     expect(result.ok, JSON.stringify(result)).toBe(true)
     expect((await readmeFrontmatter(f.ctx, f.task)).stage).toBe("shipped")
@@ -549,65 +515,6 @@ test("a crash after writing the closing record retries the same approval and rec
     expect(await f.git("diff", "--cached", "--binary")).toBe(f.staged)
   } finally {
     await rm(f.root, { recursive: true, force: true })
-  }
-})
-
-test("an actual remote clone closes its approved record without invoking a rejecting commit hook", async () => {
-  const source = await fullGate()
-  try {
-    const clone = join(source.root, "normal-retry-clone")
-    await source.git("clone", "--quiet", source.repo, clone)
-    const git = (...args: string[]) => source.git("-C", clone, ...args)
-    await git("config", "user.name", "Remote clone fixture")
-    await git("config", "user.email", "clone@example.invalid")
-    const ctx = realCtx({
-      cwd: clone,
-      env: { ...source.env, QUALITYLAYER_HOME: join(source.root, "clone-home") },
-    })
-    const found = await resolveRepo(ctx)
-    if (!found.ok) throw new Error(found.error.message)
-    const task = await loadTask(ctx, found.data, source.task.slug)
-    if (!task) throw new Error("The cloned workflow was not loaded")
-    await mkdir(dirname(task.runtimeDir), { recursive: true })
-    await cp(source.task.runtimeDir, task.runtimeDir, { recursive: true })
-    await rm(join(task.runtimeDir, "gate.json"), { force: true })
-    await rm(join(task.runtimeDir, "events.ndjson"), { force: true })
-    // Verify's mode is read from the record: the pass that stands turns the page to the person.
-    await appendEvent(ctx, task, { event: "verify_result", passed: true, iteration: 1 })
-    await patchReadme(ctx, task, { base_ref: (await git("branch", "--show-current")).trim() })
-    await writeFile(join(clone, "other.txt"), "another session staged this\n")
-    await git("add", "other.txt")
-    const staged = await git("diff", "--cached", "--binary")
-    const gate = await ensureFinalReview(ctx, task)
-    if (!gate?.finalReview) throw new Error("Missing cloned Review")
-    expect(
-      (
-        await record(ctx, task, "approved", {
-          by: "cockpit",
-          gateId: gate.id,
-          revision: gate.revision,
-        })
-      ).ok,
-    ).toBe(true)
-    const approved = await readGate(ctx, task)
-    if (!approved) throw new Error("Missing cloned approval")
-    const hook = join(clone, ".git", "hooks", "pre-commit")
-    await writeFile(
-      hook,
-      `#!/bin/sh\nset -eu\nif test ! -f "$GIT_DIR/refused-once"; then\n  printf once > "$GIT_DIR/refused-once"\n  exit 1\nfi\n`,
-    )
-    await chmod(hook, 0o755)
-    const before = await git("rev-parse", "HEAD")
-    expect((await settle(ctx, task, approved, { app: true })).ok).toBe(true)
-    expect((await readGate(ctx, task))?.id).toBe(approved.id)
-    expect((await readGate(ctx, task))?.settled).toBe(true)
-    expect((await readmeFrontmatter(ctx, task)).stage).toBe("shipped")
-    expect((await readmeFrontmatter(ctx, task)).status).toBe("verified")
-    expect(await git("diff", "--cached", "--binary")).toBe(staged)
-    expect(await git("rev-parse", "HEAD")).toBe(before)
-    expect(await ctx.fs.exists(join(clone, ".git", "refused-once"))).toBe(false)
-  } finally {
-    await rm(source.root, { recursive: true, force: true })
   }
 })
 

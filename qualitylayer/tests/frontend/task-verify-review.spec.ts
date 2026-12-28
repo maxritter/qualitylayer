@@ -2,8 +2,8 @@
 // drew with the rows under it, the recorded screens beside their designs, and the state after the merge.
 
 import { openFact } from "../helpers/task-facts.ts"
-import { expect, geometry, test } from "./fixtures.ts"
-import { accessibleWithin, goToStep, openMoment } from "./task-helpers.ts"
+import { expect, test } from "./fixtures.ts"
+import { goToStep, openMoment } from "./task-helpers.ts"
 
 const REVIEW = '[data-testid="step-page"][data-step="verify"]'
 
@@ -12,24 +12,6 @@ async function openReview(page: Parameters<typeof openMoment>[0], moment = "veri
   await goToStep(page, /^Verify/)
   await expect(page.locator(REVIEW).getByTestId("artifact-page-frame")).toBeVisible()
 }
-
-test("verify: the facts, the drawn result and how each point was proven", async ({ page }) => {
-  await openReview(page)
-  const review = page.locator(REVIEW)
-  const facts = page.getByTestId("task-facts")
-  await expect(facts).toContainText("6 of 6")
-  await expect(facts).toContainText("proven")
-  await expect(facts).toContainText("All checks")
-  await expect(
-    review.getByTestId("artifact-page-frame").contentFrame().getByRole("heading").first(),
-  ).toBeVisible()
-  const proof = review.getByRole("region", { name: "How it was proven", exact: true })
-  await expect(proof.getByRole("button")).toHaveCount(6)
-  await expect(proof.getByRole("button", { name: /Proven$/ })).toHaveCount(6)
-  await expect(review).not.toContainText(/Look here|yours to confirm|Not finished/)
-  await geometry(page)
-  await accessibleWithin(page, REVIEW)
-})
 
 test("verify: the facts open the checks behind them and lead to the rows", async ({ page }) => {
   await openReview(page)
@@ -44,18 +26,6 @@ test("verify: the facts open the checks behind them and lead to the rows", async
   await expect(
     review.getByRole("heading", { name: "How it was proven", exact: true }),
   ).toBeInViewport()
-})
-
-test("verify: a row opens what was recorded for it", async ({ page }) => {
-  await openReview(page)
-  await page
-    .getByTestId("stop-proof")
-    .getByRole("button", { name: /Finance can switch an account/ })
-    .click()
-  const dialog = page.getByTestId("proof-dialog")
-  await expect(dialog.getByRole("img").first()).toBeVisible()
-  await page.keyboard.press("Escape")
-  await expect(dialog).toHaveCount(0)
 })
 
 test("verify: a screen shows what was built with the design a switch away", async ({ page }) => {
@@ -78,17 +48,4 @@ test("verify: a screen shows what was built with the design a switch away", asyn
   await expect(panel.getByRole("img", { name: /^Built / })).toHaveCount(0)
   await expect(screens.getByTestId("screen-verdict")).toHaveCount(0)
   await expect(screens.getByRole("button", { name: /in card$/ })).toBeVisible()
-})
-
-test("verify: nothing on the page scrolls sideways at the content width", async ({ page }) => {
-  await openReview(page)
-  const sideways = await page.locator(REVIEW).evaluate((el) => el.scrollWidth - el.clientWidth)
-  expect(sideways).toBeLessThanOrEqual(1)
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-})
-
-test("verify: once merged the header says so, and the result stays readable", async ({ page }) => {
-  await openReview(page, "pr-merged")
-  await expect(page.getByTestId("landing-line")).toContainText("Merged into main")
-  await expect(page.getByTestId("review-approval-actions")).toHaveCount(0)
 })

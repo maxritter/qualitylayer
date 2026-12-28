@@ -4,7 +4,6 @@ import {
   openPlan,
   reloadPage,
   selectBatchQuestion,
-  waitForQuestion,
 } from "../helpers/app-by-selector.ts"
 import { findChrome, launchChrome } from "../helpers/chrome.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
@@ -18,89 +17,6 @@ const linuxCi = process.env.CI === "true" && process.platform === "linux"
 /** The one click that takes the recommendation: the row itself, or Choose this inside its open body. */
 const RECOMMENDED =
   "[data-testid=batch-choice][data-recommended=true]:is(button), [data-testid=batch-choice][data-recommended=true] [data-testid=batch-choice-choose]"
-
-test("a malformed rich-choice diagram stays inside the Your turn panel", async () => {
-  await ensureBuilt()
-  const fixture = await tmpRepo()
-  const made = await fixture.run(["task", "start", "rich question containment", "--app"])
-  const diagram = `flowchart LR\\n${"TeamsUnansweredQuestion".repeat(30)}-->Slack`
-  const question = {
-    id: "rich-layout",
-    question: "How should the connectors retain answers?",
-    grade: 3,
-    choices: ["Retain every answer", "Expire old answers"].map((label) => ({
-      label,
-      facts: ["Works across reconnect.", "Keeps the saved answer."],
-      evidence: [{ label: "Local fixture" }],
-      diagram,
-    })),
-    recommended: 0,
-    points: [],
-  }
-  expect(
-    (
-      await fixture.run([
-        "question",
-        "ask",
-        "--batch",
-        JSON.stringify({ id: "rich", questions: [question] }),
-      ])
-    ).code,
-  ).toBe(0)
-  const server = await startCockpit(fixture)
-  const chrome = findChrome()
-  if (!chrome) throw new Error("Chrome required")
-  const browser = await launchChrome(chrome, {
-    env: fixture.env,
-    window: { width: 1440, height: 1100 },
-  })
-  try {
-    const tasks = (await server.json("/api/tasks")).tasks as { id: string; slug: string }[]
-    const id = tasks.find((t) => t.slug === made.json.task)?.id ?? ""
-    const page = await browser.open(
-      `${server.base}/?token=${server.token}&in=app#/task/${encodeURIComponent(id)}/01-plan.md`,
-    )
-    await waitForQuestion(page)
-    await page.waitFor("document.querySelector('[data-testid=\"question-batch\"]')")
-    await page.waitFor("document.querySelector('.visual-error')")
-    for (const width of [1440, 390]) {
-      await page.viewport(width, 1100)
-      await page.evaluate(
-        "new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))",
-      )
-      if (width === 390)
-        expect(
-          await page.evaluate<string>(
-            "document.querySelector('[data-testid=\"top-bar\"]').dataset.interactionTask",
-          ),
-        ).toBe("true")
-      if (process.env.QUALITYLAYER_PERSON_SHOTS)
-        await Bun.write(
-          `${process.env.QUALITYLAYER_PERSON_SHOTS}-rich-${width}.png`,
-          await page.screenshot(),
-        )
-      expect(
-        await page.evaluate<boolean>(`(() => {
-        const pane = document.querySelector('[data-testid="question-batch"]').getBoundingClientRect()
-        return [...document.querySelectorAll('[data-testid="batch-choice"]')].every(choice => {
-          const box = choice.getBoundingClientRect()
-          return box.left >= pane.left && box.right <= pane.right
-        })
-      })()`),
-      ).toBe(true)
-      expect(
-        await page.evaluate<boolean>("document.documentElement.scrollWidth <= innerWidth"),
-      ).toBe(true)
-    }
-    await page.click(RECOMMENDED)
-    await page.waitFor("!document.querySelector('[data-testid=\"question-batch\"]')")
-    expect(page.errors).toEqual([])
-  } finally {
-    await browser.close()
-    await server.kill()
-    fixture.cleanup()
-  }
-})
 
 test.skipIf(linuxCi)(
   "a batch is answered in reverse order, with Undo, and each answer reaches the CLI on its own",

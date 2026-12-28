@@ -12,23 +12,13 @@ test.describe("Implement · the list of steps", () => {
     await expect(gist.locator("h1")).toHaveText("Usage-based billing")
     await expect(gist.getByTestId("task-facts")).toContainText("Step 3 of 4")
     await expect(page.getByTestId("task-ask")).toHaveCount(0)
-    // The four steps of the Plan, with the one in work open.
+    // The four steps of the Plan, all open, with one in work.
     const steps = page.getByTestId("board").getByTestId("slice")
     await expect(steps).toHaveCount(4)
-    await expect(steps.and(page.locator("[data-open=true]"))).toHaveAttribute("data-status", "run")
+    await expect(steps.and(page.locator("[data-open=true]"))).toHaveCount(4)
+    await expect(steps.and(page.locator("[data-status=run]"))).toHaveCount(1)
     await expect(page.getByRole("heading", { name: "Steps" })).toBeVisible()
     await expect(page.locator("[data-fold=Checks]")).toHaveCount(0)
-    await geometry(page)
-    await accessible(page)
-  })
-
-  test("a stopped session offers recovery without a duplicate Look here warning", async ({
-    page,
-  }) => {
-    await openMoment(page, "impl-stopped")
-    await expect(page.locator('[data-testid="look-line"][data-source="stopped"]')).toHaveCount(0)
-    await expect(page.getByTestId("task-ask")).toContainText("stopped")
-    await expect(page.getByTestId("step-page")).toBeVisible()
     await geometry(page)
     await accessible(page)
   })

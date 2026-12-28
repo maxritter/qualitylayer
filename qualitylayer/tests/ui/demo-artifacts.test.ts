@@ -124,65 +124,8 @@ test("Keep adds an artifact where it was asked to and refuses an existing name",
   ).toEqual(["queue-mac"])
 })
 
-test("Fold in: a warning for the other task, then a blocking conflict for the one that comes second", async () => {
-  const { api } = fresh()
-  const first = await api.foldPreview("sso", "sso-settings")
-  expect(first).toMatchObject({
-    artifact: "app-model",
-    message: expect.stringContaining("sso-settings"),
-  })
-  expect(first.pages.map((p) => [p.page, p.status])).toEqual([["settings.html", "changed"]])
-  expect(first.conflicts).toEqual([
-    expect.objectContaining({ page: "settings.html", kind: "also-drafted", blocking: false }),
-  ])
-  const done = await api.foldArtifact("sso", { draft: "sso-settings", pages: ["settings.html"] })
-  expect(done).toMatchObject({
-    folded: true,
-    files: [".qualitylayer/artifacts/app-model/settings.html"],
-  })
-  // The artifact's history has it, with the task; the task no longer changes the page.
-  const history = await api.lastingHistory("web", "app-model")
-  expect(history.entries[0]).toMatchObject({ task: { id: "sso" } })
-  let model = lasting(projectOf((await api.artifactsOverview()).projects, "web"), "app-model")
-  expect(model.changing.map((c) => c.task.id)).toEqual(["tokens"])
-  expect(model.lastChange?.task?.id).toBe("sso")
-  // The second task meets the first one's change before folding.
-  const second = await api.foldPreview("tokens", "tokens-app")
-  expect(second.conflicts).toContainEqual({
-    page: "settings.html",
-    kind: "changed",
-    blocking: true,
-  })
-  const stopped = await api.foldArtifact("tokens", {
-    draft: "tokens-app",
-    pages: ["settings.html", "index.html"],
-  })
-  expect(stopped.folded).toBe(false)
-  const forced = await api.foldArtifact("tokens", {
-    draft: "tokens-app",
-    pages: ["settings.html", "index.html"],
-    force: true,
-  })
-  expect(forced).toMatchObject({ folded: true })
-  model = lasting(projectOf((await api.artifactsOverview()).projects, "web"), "app-model")
-  expect(model.changing).toEqual([])
-  // Folding the same pages again changes nothing.
-  expect(
-    await api.foldArtifact("tokens", { draft: "tokens-app", pages: ["settings.html"] }),
-  ).toMatchObject({ folded: true, commit: null, files: [] })
-  for (const bad of [
-    { draft: "ghost", pages: ["a.html"] },
-    { draft: "tokens-app", pages: [] },
-    { draft: "tokens-app", pages: ["ghost.html"] },
-  ]) {
-    const refused = await api.foldArtifact("tokens", bad).catch((cause) => cause)
-    expect(refused, JSON.stringify(bad)).toBeInstanceOf(ApiError)
-  }
-})
-
 test("a reset brings the artifacts back as they were", async () => {
   const demo = fresh()
-  await demo.api.foldArtifact("sso", { draft: "sso-settings", pages: ["settings.html"] })
   await demo.api.keepArtifact("pay", {
     name: "extra",
     title: "Extra",

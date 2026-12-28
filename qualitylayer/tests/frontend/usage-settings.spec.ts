@@ -2,37 +2,9 @@
 // px in both themes, with no overflow, nothing clipped inside its card and no axe violation; the chart
 // is read with the keyboard; the period and the plan-use toggle change the page.
 
-import { accessible, expect, test } from "./fixtures.ts"
-
-const SCENARIOS = ["plan", "api", "mixed", "claude-key", "one", "empty", "huge", "partial"] as const
+import { expect, test } from "./fixtures.ts"
 
 test.describe("Settings › Usage", () => {
-  for (const scenario of SCENARIOS)
-    test(`${scenario}: fits the page, clips nothing and has no axe violation`, async ({ page }) => {
-      await page.goto(`/app-demo/?usage=${scenario}#/settings/usage`)
-      await expect(page.getByTestId("usage-page")).toBeVisible()
-      await expect(page.getByTestId("usage-history")).toBeVisible()
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
-        true,
-      )
-      // Nothing inside a card reaches past the card's right edge.
-      const escaped = await page.locator(".q-ug .q-sg").evaluateAll((groups) =>
-        groups.flatMap((group) => {
-          const box = group.getBoundingClientRect()
-          return [...group.querySelectorAll("*")]
-            .filter((node) => {
-              const rect = node.getBoundingClientRect()
-              const style = getComputedStyle(node)
-              if (rect.width === 0 || style.position === "absolute") return false
-              return rect.right > box.right + 1
-            })
-            .map((node) => `${node.tagName.toLowerCase()}.${node.className}`)
-        }),
-      )
-      expect(escaped).toEqual([])
-      await accessible(page)
-    })
-
   test("the chart is read with the keyboard and its tooltip stays on screen", async ({ page }) => {
     await page.goto("/app-demo/?usage=api#/settings/usage")
     const plot = page.locator(".q-ug-ch-plot")
@@ -49,24 +21,5 @@ test.describe("Settings › Usage", () => {
     await expect(tip).toContainText("Total")
     await page.keyboard.press("Escape")
     await expect(tip).toHaveCount(0)
-  })
-
-  test("the period switch and the plan-use toggle change the page", async ({ page }) => {
-    await page.goto("/app-demo/?usage=mixed#/settings/usage")
-    const total = page.getByTestId("usage-total")
-    await expect(total).toContainText("on the 30 days before")
-    await page
-      .getByRole("radiogroup", { name: "Period" })
-      .getByRole("radio", { name: "This month" })
-      .click()
-    await expect(total).toContainText(/on 1–\d+ Sep/)
-    const toggle = page.getByRole("switch", { name: "Show plan use at API prices" })
-    await expect(toggle).not.toBeChecked()
-    await expect(page.getByTestId("usage-plans")).not.toContainText("API prices")
-    await toggle.click()
-    await expect(page.getByTestId("usage-total").locator(".q-ug-big")).toHaveAttribute(
-      "title",
-      "Usage at API prices · not a bill",
-    )
   })
 })

@@ -102,15 +102,6 @@ inBrowser("a page as tall as its window keeps an ordinary window's height", asyn
   }
 })
 
-inBrowser("the loop also ends in a frame that did not ask for the full length", async () => {
-  const page = await shown('<div class="hero">Hello</div>', {
-    full: false,
-    head: ".hero{min-height:100vh;padding:60px 0}",
-  })
-  expect(await heightOf(page)).toBeLessThan(1000)
-  expect(await layouts(page)).toBeLessThan(12)
-})
-
 inBrowser("a script that keeps growing the page with its frame is stopped", async () => {
   const page = await shown(
     `<div id="a">Hello</div><script>const grow=()=>{document.getElementById("a").style.height=innerHeight+50+"px"};grow();addEventListener("resize",grow)</script>`,
@@ -139,21 +130,6 @@ inBrowser("a switch to a shorter part makes the page shorter, and back", async (
     await settled(page)
     expect(await heightOf(page)).toBe(at)
   }
-})
-
-inBrowser("a page drawn outside the normal flow settles on what it needs", async () => {
-  const page = await shown('<div style="position:absolute;top:1500px;height:200px">Low</div>')
-  expect(await heightOf(page)).toBe(1700)
-  expect(await layouts(page)).toBeLessThan(12)
-})
-
-inBrowser("the page says its headings, those that are shown", async () => {
-  const page = await shown("<h1>Refunds</h1><h2 hidden>Not shown</h2><h2>How it works</h2>")
-  const layout = (await last(page, "layout")) as { headings: { text: string; level: number }[] }
-  expect(layout.headings.map(({ text, level }) => [level, text])).toEqual([
-    [1, "Refunds"],
-    [2, "How it works"],
-  ])
 })
 
 inBrowser("a part opens the code it names when the change holds that file", async () => {

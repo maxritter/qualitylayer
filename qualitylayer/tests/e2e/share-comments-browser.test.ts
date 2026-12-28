@@ -237,41 +237,6 @@ test.skipIf(!on)(
 )
 
 test.skipIf(!on)(
-  "such a page works in its frame as it does alone, light and dark",
-  async () => {
-    const look =
-      "<style>:root[data-theme=dark]{--page:#111;--ink:#eee}body{background:var(--page,#fff);color:var(--ink,#111)}</style>"
-    const script = `<script>let n = 0; document.querySelector("button").onclick = (event) => { localStorage.setItem("n", ++n); event.target.textContent = "Pressed " + localStorage.getItem("n") }</script>`
-    const live = page(`<h1>Tide</h1><p>High water at six.</p><button>Press</button>${script}`, look)
-    const said: Said[] = [{ remark: "Six or seven?", kind: "text", quote: "High water at six" }]
-    const { opened } = await visit((await shared("live", { "live.html": live }, said)).url)
-    const frame = opened.frameLocator("#page-0")
-    await frame.getByRole("button").click()
-    await webExpect(frame.getByRole("button")).toHaveText("Pressed 1")
-    expect(await opened.getByRole("tablist").count()).toBe(0)
-    await layer(opened).all.click()
-    const [mine, theirs] = [
-      await layer(opened).all.boundingBox(),
-      await opened.getByText("Dark mode").boundingBox(),
-    ]
-    expect((mine?.y ?? 0) + (mine?.height ?? 0)).toBeLessThanOrEqual(theirs?.y ?? 0)
-    await opened.getByText("Dark mode").click()
-    const ground = (of: Page | ReturnType<Page["frameLocator"]>, what: string) =>
-      of
-        .locator(what)
-        .first()
-        .evaluate((el) => getComputedStyle(el).backgroundColor)
-    await webExpect.poll(() => ground(frame, "body")).toBe("rgb(17, 17, 17)")
-    expect(await ground(opened, "ql-comments summary")).toBe("rgb(31, 34, 39)")
-    if (shots) await opened.screenshot({ path: join(shots, "comments-framed-dark.png") })
-    await opened.getByText("Light mode").click()
-    await webExpect.poll(() => ground(frame, "body")).toBe("rgb(255, 255, 255)")
-    if (shots) await opened.screenshot({ path: join(shots, "comments-framed-light.png") })
-  },
-  60_000,
-)
-
-test.skipIf(!on)(
   "each page of a folder has its own comments",
   async () => {
     const two = (more = "") => ({
@@ -336,20 +301,6 @@ test.skipIf(!on)(
     if (shots) await opened.screenshot({ path: join(shots, "comments-switched-dark.png") })
     await opened.emulateMedia({ media: "print" })
     await webExpect(all).toBeHidden()
-  },
-  60_000,
-)
-
-test.skipIf(!on)(
-  "without comments nothing is added, and reading a page back leaves the layer out",
-  async () => {
-    const bare = await shared("bare", { "bare.html": page(BODY) }, [])
-    expect(bare.html).toContain("script-src 'none'")
-    expect(bare.html).not.toContain("<script data-ql>")
-    await addArtifactComment(w.ctx, task, "artifacts/bare.html", "Why?")
-    const said = unwrap(await artifactCmd(ctx, ["share", "bare"])) as Shared
-    expect(ship.pageOf(said.url)).toContain("<ql-comments>")
-    expect(splitBlocks(ship.pageOf(said.url)).page).toBe(splitBlocks(bare.html).page)
   },
   60_000,
 )

@@ -139,22 +139,6 @@ test.describe("Website explanatory motion", () => {
     await expect(image).toHaveCSS("transition-duration", "0s")
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   })
-
-  test("a failed real screenshot retains its chapter and recovery path", async ({ page }) => {
-    await page.route("**/product/plan*.webp", (route) => route.abort())
-    await page.goto("/")
-    const plan = page.locator("#plan")
-    await plan.scrollIntoViewIfNeeded()
-    await expect(plan.getByText("Plan image unavailable. Open the preview to retry.")).toBeVisible()
-    await plan.getByRole("button", { name: "Enlarge Plan", exact: true }).click()
-    const dialog = page.getByRole("dialog")
-    await expect(dialog).toBeVisible()
-    await expect(dialog.getByText("Plan image unavailable. Use Full size to retry.")).toBeVisible()
-    await expect(dialog.getByRole("link", { name: "Open the full-size image" })).toHaveAttribute(
-      "href",
-      /plan-(light|dark)\.webp$/,
-    )
-  })
 })
 
 test.describe("Website without JavaScript", () => {
@@ -217,9 +201,7 @@ test.describe("Website without JavaScript", () => {
 
   test("keeps the hero, screenshot and download readable", async ({ page }, info) => {
     const desktop = page.viewportSize() ?? { width: 1440, height: 1000 }
-    const viewports =
-      info.project.name === "desktop-small" ? [desktop] : [desktop, { width: 390, height: 844 }]
-    for (const viewport of viewports) {
+    for (const viewport of [desktop, { width: 390, height: 844 }]) {
       await page.setViewportSize(viewport)
       const response = await page.goto(origin)
       expect(response?.status()).toBe(200)

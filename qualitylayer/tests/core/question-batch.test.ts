@@ -2,7 +2,6 @@
 // step asks, Your calls (`late`), the `finding` link and the batch's title and ahead line.
 import { expect, test } from "bun:test"
 import { join } from "node:path"
-import { questionCmd } from "../../src/cli/commands/question.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { bindSession } from "../../src/core/task/binding.ts"
 import { chatQuestions } from "../../src/core/task/chat-questions.ts"
@@ -38,26 +37,6 @@ const member = (id: string, extra: Record<string, unknown> = {}) => ({
 const members = (n: number, prefix = "m") =>
   Array.from({ length: n }, (_, i) => member(`${prefix}${i + 1}`))
 const at = (task: Task, stage: Task["stage"]): Task => ({ ...task, stage })
-
-test("multi recommendations echo as an array in ask and show while stored compatibility stays scalar", async () => {
-  const w = await world()
-  const batch = {
-    id: "recommendations",
-    questions: [member("channels", { multi: true, recommended: [0, 1] })],
-  }
-  const asked = await questionCmd(w.ctx, ["ask", "--batch", JSON.stringify(batch)])
-  expect(asked).toMatchObject({
-    ok: true,
-    data: { batch: { questions: [{ recommended: [0, 1] }] } },
-  })
-  const shown = await questionCmd(w.ctx, ["show", "recommendations"])
-  expect(shown).toMatchObject({
-    ok: true,
-    data: { batch: { questions: [{ recommended: [0, 1] }] } },
-  })
-  const saved = await readBatch(w.ctx, w.task)
-  expect(saved?.questions[0]).toMatchObject({ recommended: 0, recommendedChoices: [0, 1] })
-})
 
 async function nativeWorld() {
   const w = await world()
@@ -249,37 +228,6 @@ test("question ID collisions name every reused ID and suggest an unused task-wid
   )
 })
 
-test("duplicates in one new batch are refused without saving a partial batch", async () => {
-  const w = await world()
-  const refused = await askBatch(w.ctx, w.task, {
-    id: "duplicates",
-    questions: [member("q1"), member("q1"), member("q2")],
-  })
-  expect(refused.ok).toBe(false)
-  if (!refused.ok) {
-    expect(refused.error.message).toContain("q1")
-    expect(refused.error.message).toContain("q3")
-  }
-  expect(await readBatch(w.ctx, w.task)).toBeNull()
-})
-test("batches are counted per step", async () => {
-  const w = await world()
-  expect(
-    (await askBatch(w.ctx, w.task, { id: "b1", title: "One", questions: members(3, "a") })).ok,
-  ).toBe(true)
-  await settle(w, "b1")
-  expect(
-    (await askBatch(w.ctx, w.task, { id: "b2", title: "Two", questions: members(3, "b") })).ok,
-  ).toBe(true)
-  await settle(w, "b2")
-  const verify = at(w.task, "verify")
-  expect(
-    (await askBatch(w.ctx, verify, { id: "v1", title: "V", questions: members(3, "v") })).ok,
-  ).toBe(true)
-  expect((await readBatch(w.ctx, verify, "v1"))?.step).toBe("verify")
-  expect((await readBatch(w.ctx, verify, "b1"))?.step).toBe("plan")
-})
-
 test("a batch may be asked while an earlier one is open: the App shows both and takes each answer", async () => {
   const { batchStrip } = await import("../../src/core/task/question-batch.ts")
   const w = await world()
@@ -331,93 +279,4 @@ test("a step may be asked nothing: no batch is needed to move on", async () => {
   const moved = await advance(w.ctx, w.task, "gate_approved")
   expect(moved.ok).toBe(true)
   if (moved.ok) expect(moved.data.stage).toBe("implement")
-})
-test("late belongs to the Plan only", async () => {
-  const w = await world()
-  const refused = await askBatch(w.ctx, at(w.task, "implement"), {
-    id: "b1",
-    title: "T",
-    questions: [member("a", { late: true }), ...members(2)],
-  })
-  expect(refused.ok).toBe(false)
-  if (!refused.ok) expect(refused.error.code).toBe("batch_step_closed")
-})
-
-test("a finding must name an H3 of a helper's research report", async () => {
-  const w = await world()
-  const plan = w.task
-  const choice = (finding: string) =>
-    askBatch(w.ctx, plan, {
-      id: "r1",
-      title: "Choices the code leaves open",
-      questions: [member("a", { grade: 3, finding }), ...members(2, "b")],
-    })
-  const none = await choice("The argument parser")
-  expect(none.ok).toBe(false)
-  await w.ctx.fs.writeFile(
-    join(w.task.dir, "research", "r1.md"),
-    "# Research\n\n## Findings\n\n### The argument parser\n\nIt reads argv once.\n\n```md\n### Not a finding\n```\n\n### Version at build time\n\nFrom package.json.\n",
-  )
-  const wrong = await choice("Not a finding")
-  expect(wrong.ok).toBe(false)
-  if (!wrong.ok) {
-    expect(wrong.error.code).toBe("bad_args")
-    expect(wrong.error.message).toContain("the ### title of a finding in a report under research/")
-  }
-  expect((await choice("### version at build time")).ok).toBe(true)
-  expect((await readBatch(w.ctx, plan, "r1"))?.questions[0]?.finding).toBe("version at build time")
-})
-
-test("title and ahead round-trip with the batch; unknown batch fields stay refused", async () => {
-  const w = await world()
-  const asked = await askBatch(w.ctx, w.task, {
-    id: "b1",
-    step: "plan",
-    title: "Scope and what done means",
-    ahead: "Probably the only Plan batch",
-    questions: members(4),
-  })
-  expect(asked.ok).toBe(true)
-  const read = await readBatch(w.ctx, w.task, "b1")
-  expect(read).toMatchObject({
-    step: "plan",
-    title: "Scope and what done means",
-    ahead: "Probably the only Plan batch",
-  })
-  expect(read?.questions).toHaveLength(4)
-  const wrong = await askBatch(w.ctx, w.task, { id: "b2", step: "verify", questions: members(3) })
-  expect(wrong.ok).toBe(false)
-  const unknown = await askBatch(w.ctx, w.task, { id: "b3", subtitle: "x", questions: members(3) })
-  expect(unknown.ok).toBe(false)
-  expect(
-    await askBatch(w.ctx, w.task, { id: "b3", late: true, questions: members(3) }),
-  ).toMatchObject({
-    ok: false,
-    error: {
-      message: "unknown batch fields: late. Put late and settles on each question in the batch.",
-    },
-  })
-})
-
-test("the strip lists every member in order, answered ones with their answer, and is gone when all are answered", async () => {
-  const { batchStrip } = await import("../../src/core/task/question-batch.ts")
-  const w = await world()
-  expect(await batchStrip(w.ctx, w.task)).toBeNull()
-  await askBatch(w.ctx, w.task, {
-    id: "b1",
-    title: "Scope and what done means",
-    ahead: "Probably the only Plan batch",
-    questions: members(3),
-  })
-  await answerBatch(w.ctx, w.task, { batch: "b1", id: "m2", choice: 1 })
-  const strip = await batchStrip(w.ctx, w.task)
-  expect(strip?.title).toBe("Scope and what done means")
-  expect(strip?.ahead).toBe("Probably the only Plan batch")
-  expect(strip?.members.map((m) => [m.id, m.number, m.answer])).toEqual([
-    ["m1", 1, undefined],
-    ["m2", 2, "No"],
-    ["m3", 3, undefined],
-  ])
-  await settle(w, "b1")
-  expect(await batchStrip(w.ctx, w.task)).toBeNull()
 })

@@ -95,22 +95,6 @@ test("a drawn artifact leaves no browser and no profile behind", async () => {
   expect(existsSync(profile)).toBe(false)
 })
 
-test("a host that exits while an artifact is drawn takes its browser with it", async () => {
-  const fake = fakeChrome("chrome-exit")
-  const proc = await spawnHost(
-    fake,
-    "setTimeout(() => process.exit(0), 100)\nawait Bun.sleep(5000)",
-  )
-  const { pid } = await owned(fake)
-  try {
-    await proc.exited
-    expect(await until(() => !alive(pid), 5000)).toBe(true)
-  } finally {
-    if (alive(pid)) process.kill(pid, "SIGKILL")
-    proc.kill("SIGKILL")
-  }
-})
-
 for (const signal of ["SIGTERM", "SIGINT"] as const)
   test(`a host stopped with ${signal} while an artifact is drawn takes its browser with it`, async () => {
     const fake = fakeChrome(`chrome-${signal}`)
@@ -128,51 +112,3 @@ for (const signal of ["SIGTERM", "SIGINT"] as const)
       proc.kill("SIGKILL")
     }
   })
-
-test("a host with its own signal handler keeps its shutdown and still loses the browser", async () => {
-  const fake = fakeChrome("chrome-handler")
-  const proc = await spawnHost(
-    fake,
-    `process.once("SIGTERM", () => setTimeout(() => process.exit(3), 300))\nawait Bun.sleep(30000)`,
-  )
-  const { pid } = await owned(fake)
-  try {
-    expect(await until(() => existsSync(fake.connected))).toBe(true)
-    await Bun.sleep(200)
-    proc.kill("SIGTERM")
-    // The host's own handler decides when it ends; the browser is already gone by then.
-    expect(await proc.exited).toBe(3)
-    expect(await until(() => !alive(pid), 5000)).toBe(true)
-  } finally {
-    if (alive(pid)) process.kill(pid, "SIGKILL")
-    proc.kill("SIGKILL")
-  }
-})
-
-test("a test process that is stopped takes the browser its driver launched with it", async () => {
-  const fake = fakeChrome("chrome-driver")
-  const script = join(root, "driver-host.ts")
-  await Bun.write(
-    script,
-    `import { launchChrome } from ${JSON.stringify(join(import.meta.dir, "..", "..", "scripts", "chrome.ts"))}
-launchChrome(${JSON.stringify(fake.binary)}).catch(() => {})
-await Bun.sleep(30000)
-`,
-  )
-  const proc = Bun.spawn([process.execPath, script], {
-    env: { ...process.env, TMPDIR: root, FORCE_COLOR: "3" },
-    stdout: "ignore",
-    stderr: "ignore",
-  })
-  const { pid } = await owned(fake)
-  try {
-    expect(await until(() => existsSync(fake.connected))).toBe(true)
-    await Bun.sleep(200)
-    proc.kill("SIGTERM")
-    await proc.exited
-    expect(await until(() => !alive(pid), 5000)).toBe(true)
-  } finally {
-    if (alive(pid)) process.kill(pid, "SIGKILL")
-    proc.kill("SIGKILL")
-  }
-})

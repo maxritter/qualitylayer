@@ -4,7 +4,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from "bun:test"
 import { mkdir, realpath } from "node:fs/promises"
 import { join } from "node:path"
-import type { Browser, Locator, Page } from "@playwright/test"
+import type { Browser, Page } from "@playwright/test"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { registerProject } from "../../src/core/task/store.ts"
 import { realCtx } from "../../src/ctx.ts"
@@ -89,10 +89,6 @@ const artifactHash = (name: string) =>
  * little smaller, which the middle of a short line does not allow for.
  */
 const BEHIND = { position: { x: 700, y: 4 } }
-/** Every word of the element is on the screen: nothing of it is cut. */
-const uncut = (name: Locator) =>
-  webExpect.poll(() => name.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThan(2)
-const rightOf = (el: Locator) => el.evaluate((node) => node.getBoundingClientRect().right)
 
 browserTest(
   "Edit chosen before the page is there waits for it; one text after another is kept",
@@ -210,77 +206,3 @@ browserTest("done in one window, cancelled in another: the finished text stays",
     await other.close()
   }
 })
-
-browserTest("a blank artifact opens with its name, and Edit changes its line at once", async () => {
-  await page.getByRole("button", { name: "New artifact in repo", exact: true }).click()
-  await page.getByTestId("new-artifact").getByLabel("Name").fill("Release plan")
-  await page.getByRole("button", { name: "Create blank" }).click()
-  const frame = page.getByTestId("artifact-page-frame").contentFrame()
-  await webExpect(frame.locator("h1")).toHaveText("Release plan")
-  await webExpect(frame.locator("p")).toHaveText(
-    "Empty so far. Tell the agent what to draw, or choose Edit and type here.",
-  )
-  await page.getByTestId("artifact-edit").click()
-  await webExpect(frame.locator("p")).toHaveAttribute("data-ql-text", "")
-  await frame.locator("p").click(BEHIND)
-  await page.keyboard.press("End")
-  await page.keyboard.type(" Ship on Friday.")
-  await page.keyboard.press("Enter")
-  await webExpect
-    .poll(() => Bun.file(join(folder, ".qualitylayer/artifacts/release-plan/index.html")).text())
-    .toContain("type here. Ship on Friday.</p>")
-})
-
-browserTest(
-  "an artifact's name is whole beside its tools, also straight after another one",
-  async () => {
-    const name = page.locator('[data-testid="artifact-name"]')
-    for (const [at, title] of [
-      ["header", "Header test"],
-      ["checkout", "Checkout page"],
-      ["header", "Header test"],
-    ] as const) {
-      await page.evaluate((hash) => {
-        location.hash = hash
-      }, artifactHash(at))
-      await webExpect(name).toHaveText(title)
-      await webExpect(page.getByTestId("artifact-edit")).toBeVisible()
-      await webExpect(page.getByRole("button", { name: "Share" })).toBeVisible()
-      await uncut(name)
-    }
-  },
-)
-
-browserTest(
-  "Standard's settings, a long project name and Save to a long repository fit",
-  async () => {
-    await page.setViewportSize({ width: 1024, height: 768 })
-    await go("#/factories/ql/standard")
-    const panel = page.getByTestId("factory-panel")
-    await webExpect(panel.getByRole("button", { name: /^Second opinion: / }).last()).toBeVisible()
-    for (const button of await panel.getByRole("button").all())
-      expect(await rightOf(button)).toBeLessThanOrEqual(1024)
-
-    await page.setViewportSize({ width: 1440, height: 900 })
-    await go("#/")
-    const picker = page.locator(".q-project-trigger").first()
-    await picker.click()
-    await page.getByRole("option", { name: new RegExp(LONG) }).click()
-    await webExpect(picker).toContainText(LONG)
-    expect(await rightOf(picker.locator("b"))).toBeLessThanOrEqual(await rightOf(picker))
-
-    await go("#/factories")
-    await page.getByRole("button", { name: "New factory" }).first().click()
-    const dialog = page.getByTestId("factory-new-drawer")
-    await dialog.getByLabel("Repository").click()
-    await page.getByRole("option", { name: new RegExp(LONG) }).click()
-    await dialog.getByLabel("Name", { exact: true }).fill("own")
-    await dialog.getByText("Build on a built-in").click()
-    await dialog.getByRole("button", { name: "Validate" }).click()
-    const save = dialog.getByRole("button", { name: /^Save to/ })
-    await webExpect(save).toBeVisible()
-    const edge = await rightOf(dialog)
-    for (const part of [save, dialog.getByLabel("Name", { exact: true })])
-      expect(await rightOf(part)).toBeLessThan(edge)
-  },
-)

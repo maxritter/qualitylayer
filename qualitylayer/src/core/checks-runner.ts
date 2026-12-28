@@ -11,7 +11,7 @@ import { LAST_OUTPUT_MS } from "./probe.ts"
 import type { Task } from "./task/store.ts"
 
 /** Each command may run this long before it is stopped. */
-export const CHECK_TIMEOUT_MS = 15 * 60_000
+const CHECK_TIMEOUT_MS = 15 * 60_000
 /** How long a check waits for another running check of the task: longer than one check may run. */
 export const CHECK_LOCK_WAIT_MS = 20 * 60_000
 

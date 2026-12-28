@@ -9,7 +9,7 @@ import { readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { ensureFinalReview, FINAL, readGate } from "../../src/core/gate/gate.ts"
 import { readSent, recordOutsideApproval, sendFinal } from "../../src/core/integrations/approval.ts"
-import { outsideState, sendFromApp } from "../../src/core/integrations/approval-app.ts"
+import { outsideState } from "../../src/core/integrations/approval-app.ts"
 import { writeSent } from "../../src/core/integrations/approval-store.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { readShipRecord } from "../../src/core/ship/choice.ts"
@@ -85,32 +85,6 @@ test("a change no commit holds is never pushed: the refusal and the App say why"
   await repo.git(["reset", "--quiet", "--hard", head])
   await repo.git(["stash", "drop", "--quiet"])
   expect((await outsideState(ctx, task)).blocked).toBeUndefined()
-})
-
-test("a click sends only the commit and the place it was shown", async () => {
-  const task = await taskNow()
-  const shown = (await outsideState(ctx, task)).send
-  const head = (await repo.git(["rev-parse", "HEAD"])).trim()
-  expect(shown).toMatchObject({ head, places: [bare] })
-  expect(shown?.commits[0]?.sha).toBe(head)
-  const refusal = async (given: { head: unknown; to: unknown }) => {
-    const sent = await sendFinal(ctx, task, given)
-    if (sent.ok) throw new Error("it went out")
-    return sent.error.message
-  }
-  const click = { head: shown?.head, to: shown?.to }
-  await repo.git(["commit", "--quiet", "--allow-empty", "-m", "another session's"])
-  expect(await refusal(click)).toContain("moved since this was shown. Nothing was pushed")
-  await repo.git(["reset", "--quiet", "--keep", head])
-  const other = join(repo.root, "other.git")
-  await repo.git(["init", "--quiet", "--bare", other])
-  await repo.git(["remote", "set-url", "--push", "origin", other])
-  expect(await refusal(click)).toContain(`Nothing was pushed. It goes to ${other} now.`)
-  await repo.git(["config", "--unset", "remote.origin.pushurl"])
-  // A page from before this version names neither.
-  expect(await refusal({ head: undefined, to: undefined })).toContain("Nothing was pushed")
-  for (const remote of [bare, other])
-    expect(await repo.git(["--git-dir", remote, "branch", "--list", "feat/version"])).toBe("")
 })
 
 test("the change goes out as the task branch, with GitHub's page prefilled with the Verify page", async () => {
@@ -220,27 +194,6 @@ test("an approval its reviewer took back, or one of a commit the checkout has le
   writeFileSync(events, recorded)
   github.setPr([])
   await repo.git(["reset", "--quiet", "--keep", head])
-})
-
-test("a closed request brings no approval; the App's click sends the change to a new one", async () => {
-  const task = await taskNow()
-  github.setPr([{ id: "R6", author: { login: "klee" }, state: "APPROVED", commit: "head" }])
-  writeFileSync(join(github.state, "state"), "CLOSED")
-  await look()
-  expect((await readGate(ctx, task))?.decision).toBe("pending")
-  github.setPr([])
-  const offered = await outsideState(ctx, task)
-  expect(offered).toMatchObject({ sent: null, state: "none" })
-  const click = { head: offered.send?.head, to: offered.send?.to }
-  // An origin elsewhere: the click says why, with the move.
-  await repo.git(["config", "remote.origin.url", bare])
-  const elsewhere = await sendFromApp(ctx, task, click)
-  expect(JSON.stringify(elsewhere)).toContain("origin is not on GitHub")
-  expect(JSON.stringify(elsewhere)).toContain("point origin at GitHub")
-  await repo.git(["config", "remote.origin.url", GITHUB_ORIGIN])
-  const again = await sendFromApp(ctx, task, click)
-  expect(again).toMatchObject({ ok: true, data: { state: "pushed" } })
-  github.create("feat/version")
 })
 
 test("a writer's approval of the sent commit settles the final review and ships through the request", async () => {

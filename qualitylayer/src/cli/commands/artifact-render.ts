@@ -30,16 +30,9 @@ import { shownPage } from "./artifact-stop-page.ts"
 export type View = { width: number; theme: "light" | "dark" }
 export type TerminalShowView = { printed: string; picture?: string; guidance?: string }
 
-/** How wide the App shows a stop's page beside the agent, its narrowest place on a desktop. */
-export const STOP_PAGE_WIDTH = 680
-
 /** The pictures `--matrix` draws: the authored width and a second supported viewport; each light, then dark. */
-export function matrixViews(
-  width: number,
-  html = "",
-  second = secondViewWidth(width, html),
-): View[] {
-  return [...new Set([width, second])].flatMap((each) => [
+export function matrixViews(width: number, html = "", file = ""): View[] {
+  return [...new Set([width, secondViewWidth(width, html, file)])].flatMap((each) => [
     { width: each, theme: "light" as const },
     { width: each, theme: "dark" as const },
   ])

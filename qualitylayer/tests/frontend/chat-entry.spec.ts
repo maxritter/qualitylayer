@@ -29,35 +29,6 @@ test("New task Chat reaches its own Conversation with empty history", async ({ p
   await geometry(page)
 })
 
-test("Chat launch and conversation fit both requested review widths", async ({ page }) => {
-  const evidence = `${import.meta.dirname}/../../../docs/plans/2026-10-23-users-max-repos-pilot-shell-https-github/evidence`
-  for (const width of [1360, 760]) {
-    await page.setViewportSize({ width, height: 900 })
-    await page.goto("/app-demo/?chat-entry=empty&tier=solo#/home")
-    await openNavigation(page)
-    await page.getByTestId("sidebar").getByTestId("new-task-button").click()
-    await page.getByRole("menuitem", { name: /^Chat/ }).click()
-    const dialog = page.getByTestId("new-task")
-    await dialog
-      .getByTestId("new-task-field")
-      .fill("Investigate missing exports for archived accounts with long reporting periods")
-    await dialog.getByRole("combobox", { name: "Project / folder" }).click()
-    await page
-      .getByRole("option", { name: /platform/ })
-      .first()
-      .click()
-    await geometry(page)
-    await expect(page.getByRole("listbox")).toBeHidden()
-    await page.screenshot({ path: `${evidence}/slice-7-new-task-${width}.png` })
-    await dialog.getByRole("button", { name: "Start chat", exact: true }).click()
-    await expect(
-      page.getByRole("textbox", { name: "Message Claude Code", exact: true }),
-    ).toBeFocused()
-    await geometry(page)
-    await page.screenshot({ path: `${evidence}/slice-7-${width}.png` })
-  }
-})
-
 outsideTest(
   "outside Chat keeps native history, progress and each answer destination at both widths",
   async ({ page }) => {

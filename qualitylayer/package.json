@@ -13,8 +13,7 @@
         "bun run test:smoke": ["dist", "src/server/ui"],
         "bun run test:beta": ["dist", "src/server/ui"],
         "bun run test --all": ["dist", "src/server/ui"],
-        "bun run test:ui": ["dist", "src/server/ui"],
-        "bun run test:ui --all": ["dist", "src/server/ui"]
+        "bun run test:ui": ["dist", "src/server/ui"]
       },
       "tools": ["cargo", "rustc", "cc"]
     }
@@ -46,7 +45,7 @@
     "lint": "biome check . && bun scripts/check-css.ts && bun scripts/unlocked.ts --optional biome check --config-path=biome.private.json .",
     "check:css": "bun scripts/check-css.ts",
     "lint:fix": "biome check --write .",
-    "deadcode": "bun scripts/unlocked.ts knip",
+    "deadcode": "bun scripts/unlocked.ts knip && bun scripts/expired-code.ts",
     "test": "bun run scripts/test.ts",
     "test:beta": "bun run scripts/test-beta.ts",
     "test:smoke": "bun run scripts/test.ts",
@@ -59,6 +58,7 @@
     "app:install": "bun scripts/unlocked.ts bun run scripts/build/app-install.ts",
     "app:dev": "bun scripts/unlocked.ts bun run scripts/build/app.ts --run",
     "dev:ui": "bun run scripts/ui-dev.ts",
+    "test:budget": "bun scripts/test-budget.ts",
     "test:ui": "bun scripts/unlocked.ts bun scripts/ui-built.ts",
     "test:ui:headed": "bun scripts/unlocked.ts bun scripts/ui-built.ts --headed",
     "install:local": "bun scripts/unlocked.ts bun run scripts/build/install-local.ts",

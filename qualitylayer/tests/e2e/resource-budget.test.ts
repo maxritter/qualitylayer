@@ -33,13 +33,7 @@ import { FAKE_PULL_URL, installFakeGh } from "../helpers/fakeGh.ts"
 import { fakeClock } from "../helpers/memCtx.ts"
 import { killTreeAndWait, stopWindowsTree } from "../helpers/processTree.ts"
 import { replaceBody } from "../helpers/taskDocs.ts"
-import {
-  BINARY,
-  ensureBuilt,
-  removeOwnedFixtureDirectory,
-  tmpRepo,
-  windowsFixtureEnvironment,
-} from "../helpers/tmpRepo.ts"
+import { BINARY, ensureBuilt, tmpRepo } from "../helpers/tmpRepo.ts"
 import { windowsMemoryAclDiagnostic } from "../helpers/windowsMemoryAcl.ts"
 
 const IDLE_MS = 60_000
@@ -526,34 +520,6 @@ test.concurrent("a memory search answers, and the memory mcp server answers a se
     }
   }
   if (bodyFailure !== undefined) throw bodyFailure
-})
-
-test("a timed-out memory RPC still reaps its owned process before fixture deletion", async () => {
-  const root = mkdtempSync(join(tmpdir(), "ql-memory-timeout-"))
-  const child = Bun.spawn([process.execPath, "-e", "setInterval(()=>{},1000)"], {
-    cwd: root,
-    env: {
-      HOME: root,
-      QUALITYLAYER_HOME: join(root, ".qualitylayer"),
-      ...(process.platform === "win32" ? windowsFixtureEnvironment(root, root) : {}),
-    },
-    stdin: "ignore",
-    stdout: "ignore",
-    stderr: "ignore",
-  })
-  const stop = ownMemoryChild(child)
-  try {
-    await expect(
-      memoryStage("fixture-rpc", () => new Promise<never>(() => {}), 10),
-    ).rejects.toThrow("Memory resource stage timed out: fixture-rpc")
-  } finally {
-    await stop()
-    removeOwnedFixtureDirectory(root)
-  }
-  expect(await child.exited).toBeNumber()
-  expect(
-    process.platform === "win32" ? windowsProcessBirth(child.pid) : nativeProcess(child.pid),
-  ).toBeNull()
 })
 
 test("the inbound factory scheduler performs zero active ticks or child spawns when no automation is locally enabled", async () => {

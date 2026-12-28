@@ -6,8 +6,9 @@ import type { Api, TaskDetail } from "./api.ts"
 import { useApprovedThere } from "./asked-there.ts"
 import type { ClipboardCopy } from "./clipboard.ts"
 import { FocusQuestion, type useFocus, type useQuestionCard } from "./FocusQuestion.tsx"
+import { agentName } from "./focus-question-model.ts"
 import { NeedsYou } from "./kit/NeedsYou.tsx"
-import { agentInfo, autonomous, fileOf, reviewGate } from "./model.ts"
+import { autonomous, fileOf, reviewGate } from "./model.ts"
 import { OutsideDecide } from "./OutsideDecide.tsx"
 import { StartupPromptCard } from "./run/StartupPromptCard.tsx"
 import type { RunWindow } from "./run-context.tsx"
@@ -140,7 +141,7 @@ function StepDecision({
 }: StepControls) {
   const approvedThere = useApprovedThere(task)
   if (approvedThere && derived.step.primary?.kind === "approve")
-    return <OutsideDecide move="Approve" agent={agentInfo(task.session?.agent).name} />
+    return <OutsideDecide move="Approve" agent={agentName(task, undefined)} />
   return (
     <StepActions
       {...(readsPlanReview ? { backToPlan: () => open(fileOf(task, "plan")) } : {})}

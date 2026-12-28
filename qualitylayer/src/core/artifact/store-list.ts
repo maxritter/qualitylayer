@@ -16,6 +16,8 @@ import { folderSays, keptAs, type ReadArtifactResult, readArtifact } from "./sto
 export type ListOptions = {
   /** Every comment of the home (the task's store, or the project's artifacts folder). */
   comments: Comment[]
+  /** Also the pages of the task's steps, which the App shows as the step and not as an artifact. */
+  stepPages?: boolean
   /** The Plan's text, for "Shown in the Plan". */
   plan?: string
   /**
@@ -141,7 +143,8 @@ export async function listArtifacts(
   const shownInPlan = artifactsInPlan(options.plan ?? "")
   const { open, openIn } = countOpenComments(options.comments)
   const artifacts: Artifact[] = []
-  const reserved = home.scope === "task" ? await reservedPages(ctx, home) : new Set<string>()
+  const reserved =
+    home.scope === "task" && !options.stepPages ? await reservedPages(ctx, home) : new Set<string>()
   for (const entry of await artifactFiles(ctx, home)) {
     if (reserved.has(entry.name)) continue
     const item = await buildArtifactItem(ctx, home, entry, options, { shownInPlan, open, openIn })

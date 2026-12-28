@@ -3,7 +3,7 @@
 import type { KeepResult } from "../../core/artifact/format.ts"
 import type { LibraryMutation, LibraryResult } from "../../core/artifact/library-manage.ts"
 import { ApiError, type KeepRequest, type NewArtifactRequest } from "../api.ts"
-import { assertArtifactName, refuseBadArgs } from "./artifacts-draft-fold.ts"
+import { assertArtifactName, refuseBadArgs } from "./artifacts-draft-on.ts"
 import type { DemoArtifactsStore, DemoDraft, DemoLasting, DemoPersonal } from "./artifacts-seed.ts"
 import { changingFor, findLasting, revisionOf } from "./artifacts-views.ts"
 

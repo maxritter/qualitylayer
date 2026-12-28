@@ -3,7 +3,7 @@ import { join, resolve } from "node:path"
 import UiDurationReporter from "../../scripts/ui-duration-reporter.ts"
 
 const frontend = resolve(import.meta.dir, "../frontend")
-const item = (file: string, project = "desktop-light") => ({
+const item = (file: string, project = "desktop") => ({
   location: { file: join(frontend, file) },
   parent: { project: () => ({ name: project }) },
 })
@@ -20,7 +20,7 @@ test("completed-attempt timings aggregate per file/project and retain retry cost
   const { reporter, lines } = fixture()
   reporter.onTestEnd(item("home.spec.ts"), { duration: 120, retry: 0 })
   reporter.onTestEnd(item("home.spec.ts"), { duration: 80, retry: 1 })
-  reporter.onTestEnd(item("home.spec.ts", "desktop-dark"), { duration: 40, retry: 0 })
+  reporter.onTestEnd(item("home.spec.ts", "desktop-webkit"), { duration: 40, retry: 0 })
   reporter.onTestEnd(item("reader.spec.ts"), { duration: 300, retry: 0 })
   reporter.onEnd({ duration: 900 })
   expect(JSON.parse(lines[0]?.slice("QL_UI_DURATION_SUMMARY ".length) ?? "")).toEqual({
@@ -34,7 +34,7 @@ test("completed-attempt timings aggregate per file/project and retain retry cost
   expect(rows(lines)).toEqual([
     {
       file: "tests/frontend/reader.spec.ts",
-      project: "desktop-light",
+      project: "desktop",
       attempts: 1,
       retryAttempts: 0,
       testDurationMs: 300,
@@ -42,7 +42,7 @@ test("completed-attempt timings aggregate per file/project and retain retry cost
     },
     {
       file: "tests/frontend/home.spec.ts",
-      project: "desktop-light",
+      project: "desktop",
       attempts: 2,
       retryAttempts: 1,
       testDurationMs: 200,
@@ -50,7 +50,7 @@ test("completed-attempt timings aggregate per file/project and retain retry cost
     },
     {
       file: "tests/frontend/home.spec.ts",
-      project: "desktop-dark",
+      project: "desktop-webkit",
       attempts: 1,
       retryAttempts: 0,
       testDurationMs: 40,

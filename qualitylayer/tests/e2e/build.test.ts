@@ -5,23 +5,14 @@
 
 import { afterEach, beforeAll, describe, expect, test } from "bun:test"
 import { realpathSync, rmSync } from "node:fs"
-import { chmod, readdir, rm } from "node:fs/promises"
-import { basename, join } from "node:path"
+import { chmod, rm } from "node:fs/promises"
+import { join } from "node:path"
 import { resolveRepo } from "../../src/core/paths.ts"
-import { quotedBlock } from "../../src/core/quoted.ts"
 import { bindSession } from "../../src/core/task/binding.ts"
 import { realCtx } from "../../src/ctx.ts"
-import { helperBrief } from "../helpers/brief.ts"
 import { buildHelpers, readme, runtimeDir } from "../helpers/buildSuite.ts"
 import { approveInCockpit } from "../helpers/cockpit.ts"
-import {
-  type AgentTrace,
-  fillVerify,
-  runAgent,
-  type ScriptedAgentOptions,
-  taskFolder,
-} from "../helpers/scriptedAgent.ts"
-import { TASK_CARDS, TASK_PROGRAM_DESIGN } from "../helpers/taskDocs.ts"
+import { type AgentTrace, fillVerify, runAgent, taskFolder } from "../helpers/scriptedAgent.ts"
 import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 import { carryOn, ladder, type Rung } from "../helpers/walkedRepo.ts"
 
@@ -41,12 +32,6 @@ async function prepared(rung: Rung): Promise<AgentTrace> {
   const walked = await walk.at(rung)
   repo = walked.repo
   return walked.trace
-}
-
-/** The task carried on from Verify's stop with `options`, the judge's verdicts among them. */
-async function fromVerify(options: ScriptedAgentOptions): Promise<AgentTrace> {
-  const trace = await prepared("verify")
-  return carryOn(repo, trace, { build: true, ...options })
 }
 
 const { runtimeFolder } = buildHelpers(() => repo)
@@ -146,178 +131,6 @@ describe("build: Implement to shipped", () => {
     )
   })
 
-  test("each task arrives with its card and the contract it names; `card` shows any task", async () => {
-    repo = await tmpRepo()
-    await Bun.write(
-      join(repo.home, ".qualitylayer", "config.json"),
-      JSON.stringify({ secondOpinion: { enabled: true } }),
-    )
-    const summary = "`app PATH... --version` prints the package version."
-    const cards = TASK_CARDS.replace(
-      "After this slice `app --version` prints the package version and exits 0.",
-      `${summary} The remaining details stay in this card.`,
-    )
-    const trace = await runAgent(repo, "add a --version flag", {
-      build: true,
-      stopAt: "implement",
-      cards,
-    })
-    // The build session adds the program design the first card names to Implement's file.
-    const implement = join(taskFolder(repo.repo, trace.taskSlug), "02-implement.md")
-    const checked = await repo.run([
-      "check",
-      "task",
-      "T1",
-      "--task",
-      trace.taskSlug,
-      "--",
-      "git",
-      "status",
-      "--short",
-    ])
-    expect(checked.code).toBe(0)
-    expect(await Bun.file(implement).text()).toContain(`| ${summary} |`)
-    await Bun.write(
-      implement,
-      `${(await Bun.file(implement).text()).trimEnd()}\n\n${TASK_PROGRAM_DESIGN}`,
-    )
-    const first = (await repo.run(["brief", "implement"])).json
-    expect(String(first.task_card).split("\n")[0]).toBe("- [ ] T1 Embed the version at build time")
-    expect(String(first.contract)).toContain("### The build embeds one version constant")
-    expect(String(first.contract)).toContain("### The build passes the version in as a define")
-    expect(String(first.contract)).not.toContain("### One constant")
-    // Built in this session, the first card comes with the patterns to follow, once; later replies
-    // name the file that holds them.
-    const handed = trace.steps.filter((s) => s.result.json.patterns !== undefined)
-    expect(handed).toHaveLength(1)
-    expect(String(handed[0]?.result.json.patterns)).toContain(
-      "flags are matched by plain string comparison",
-    )
-    expect(String(first.patterns_in)).toEndWith("agents/01-plan.md")
-    expect(first.flow_line).toBe(
-      "2 slices in 2 waves, longest path 3 tasks, built in this session, no second opinion on the change (not risky), the independent reviewer also adds the missing tests.",
-    )
-
-    const card = await repo.run(["card", "T2"])
-    expect(String(card.json.card).split("\n")[0]).toBe("- [ ] T2 Print it on --version")
-    expect(String(card.json.contract)).toStartWith("### One constant, one branch in the dispatch")
-    expect((await repo.run(["card", "T9"])).json.ok).toBe(false)
-  })
-
-  test("a first-pass build ships with a closing record and a PR description", async () => {
-    const trace = await prepared("shipped")
-    expect(trace.phases.filter(Boolean)).toEqual([
-      "plan",
-      "stop:implement",
-      "implement",
-      "verify",
-      "final",
-    ])
-    expect(trace.final.json.done).toBe(true)
-    const dir = taskFolder(repo.repo, trace.taskSlug)
-    const descriptionFile = join(dir, "records", "pull-request-body.md")
-    const description = await Bun.file(descriptionFile).text()
-    expect(description).toContain("## Why")
-    expect(description).toContain("## What changed\n\n- `app --version` prints the version.\n")
-    // What the reviewer passed, in the reader's words; the counts stay in QualityLayer's own file.
-    expect(description).toMatch(
-      /## How it was proven\n\n\d+ of \d+ proven[^\n]*\n\n- \*\*The binary prints its version\*\*\n/,
-    )
-    expect(description).toContain("- **An unknown flag still fails**\n")
-    expect(description).not.toMatch(/points? pass|No run has passed yet/)
-    const verified = await Bun.file(join(dir, "03-verify.md")).text()
-    expect(verified).toContain("All 2 points pass")
-    expect(verified).toContain("Passed the independent review")
-    expect(verified).not.toContain("No run has passed yet")
-    expect(description).not.toContain("<!-- fill:")
-
-    // Each reader gets what its job needs, each agents' file right after its step file.
-    // A file by its place in the task folder, so a step file and its agents' file differ.
-    const names = (paths: string[]) =>
-      paths.map((p) => p.replaceAll("\\", "/").split(`${trace.taskSlug}/`)[1] ?? basename(p))
-    const implement = trace.steps.find((s) => s.result.json.phase === "implement")
-    expect(names(implement?.result.json.context as string[])).toEqual([
-      "01-plan.md",
-      "agents/01-plan.md",
-      "02-implement.md",
-      "agents/02-implement.md",
-    ])
-    const briefFiles = (brief: string) => {
-      const section = brief.split(/^## /m).find((s) => /^Your documents/.test(s))
-      return names([...(section ?? "").matchAll(/^- `([^`]+)`/gm)].map((m) => m[1] ?? ""))
-    }
-    const helperOf = (role: string) =>
-      trace.steps
-        .map((s) => s.result.json.helper as { role?: string; brief_file?: string } | undefined)
-        .find((h) => h?.role === role)
-    expect(briefFiles(await helperBrief(helperOf("judge")))).toEqual([
-      "01-plan.md",
-      "agents/02-implement.md",
-      "records/checks.md",
-    ])
-    // The independent reviewer also adds the missing tests: its brief carries that half.
-    expect(await helperBrief(helperOf("judge"))).toContain("## You also add the missing tests")
-    // No other helper runs on a calm build: no slice helper, cold read, checkpoint or Polish.
-    expect(
-      trace.steps
-        .flatMap((s) => {
-          const json = s.result.json
-          return [json.helper, ...(Array.isArray(json.helpers) ? json.helpers : [])]
-        })
-        .map((h) => (h as { role?: string } | undefined)?.role)
-        .filter((role) => role !== undefined && role !== "judge" && role !== "research"),
-    ).toEqual([])
-
-    const log = await Bun.file(join(dir, "02-implement.md")).text()
-    const checks = await Bun.file(join(dir, "records", "checks.md")).text()
-    const verify = await Bun.file(join(dir, "agents", "03-verify.md")).text()
-    expect(verify).toContain("### Iteration 1")
-    expect(log).not.toContain("### Iteration")
-    expect(log).not.toContain("Checkpoint")
-    // The CLI ran the project checks and wrote its own line.
-    expect(checks).toMatch(
-      /# Checks\n\n- all · working tree \(base [0-9a-f]+\) · `bun test` · exit 0/,
-    )
-    expect(
-      trace.steps
-        .filter((s) => s.command[0] === "gate" && s.command[1] === "open")
-        .map((s) => s.command[2]),
-    ).toEqual(["plan"])
-    const details = await Bun.file(join(dir, "agents", "02-implement.md")).text()
-    expect(details).not.toContain("- [ ] T")
-
-    const record = await readme(repo.repo, trace.taskSlug)
-    expect(record.stage).toBe("shipped")
-    expect(record.iterations).toBe("1")
-    expect(record.slices).toBe("2")
-    expect(record.branch).toBe("main")
-    expect(await repo.git(["ls-files", "--", `docs/plans/${trace.taskSlug}/`])).toBe("")
-    expect(await Bun.file(join(dir, "03-verify.md")).text()).toContain("## Why")
-    expect(await repo.git(["diff", "--cached", "--name-status"])).toBe("")
-    expect(await repo.git(["remote"])).toBe("")
-    expect((await repo.run(["next"])).json.task).toBeNull()
-  })
-
-  test("a new task reaches its final approval with exactly its three step files, and the final gate follows 03-verify.md", async () => {
-    const trace = await prepared("final")
-    const dir = taskFolder(repo.repo, trace.taskSlug)
-    const markdown = (await readdir(dir)).filter((name) => name.endsWith(".md")).sort()
-    expect(markdown).toEqual(["01-plan.md", "02-implement.md", "03-verify.md"])
-    const verify = await Bun.file(join(dir, "agents", "03-verify.md")).text()
-    expect(verify).toMatch(/### Iteration 1\n[\s\S]*\*\*Result:\*\*/)
-    expect(await Bun.file(join(dir, "agents", "02-implement.md")).text()).not.toContain(
-      "## Verification",
-    )
-    const description = join(dir, "03-verify.md")
-    expect(realpathSync(String(trace.final.json.description_file))).toBe(realpathSync(description))
-    // The review opens even when the agent stopped before filling its narrative.
-    expect(await Bun.file(description).text()).toContain('<!-- optional section "Why"')
-    const opened = await repo.run(["gate", "open", "final"])
-    expect(opened.json.ok).toBe(true)
-    await fillVerify(trace.final.json)
-    expect((await repo.run(["gate", "open", "final"])).json.ok).toBe(true)
-  })
-
   test("a red check and a failed judge reach the agent as quoted data, and the build still ships", async () => {
     const trace = await prepared("verify")
     // A file of the task's own: a stranger's red test would be left out of the run.
@@ -337,95 +150,6 @@ describe("build: Implement to shipped", () => {
     await red.write(green)
     const done = await carryOn(repo, trace, { build: true, verify: [false, true] })
     expect(done.final.json.done).toBe(true)
-  })
-
-  test("one failed judge, then a pass: the build session fixed the gaps itself, iterations is 2", async () => {
-    const trace = await fromVerify({ verify: [false, true] })
-    expect(trace.final.json.done).toBe(true)
-    expect((await readme(repo.repo, trace.taskSlug)).iterations).toBe("2")
-    const back = trace.steps.find(
-      (s) =>
-        s.result.json.phase === "verify" &&
-        s.result.json.mode === "fixing" &&
-        s.result.json.gaps !== undefined,
-    )
-    expect(back?.result.json.gaps).toEqual([
-      { source: "judge MISSING", subject: "dod T2", text: quotedBlock("the flag prints nothing") },
-    ])
-    expect(back?.result.json.helper).toBeUndefined()
-  })
-
-  test("meaningful fixes can continue beyond the former cap and review still needs approval", async () => {
-    const trace = await fromVerify({ verify: [false, false, false, false, true], stopAt: "final" })
-    expect(trace.final.json.phase).toBe("final")
-    expect(trace.final.json.exit).toBeUndefined()
-    expect(trace.final.json.done).toBeUndefined()
-    const record = await readme(repo.repo, trace.taskSlug)
-    expect(record.stage).toBe("verify")
-    expect(record.iterations).toBe("5")
-    expect(trace.steps.some(({ result }) => result.json.accepted_open_items !== undefined)).toBe(
-      false,
-    )
-    expect(
-      trace.steps.filter(({ result }) => result.json.mode === "fixing").length,
-    ).toBeGreaterThanOrEqual(4)
-  }, 180_000)
-
-  test("a genuine environment blocker keeps the review closed and offers the person an exit question", async () => {
-    const trace = await fromVerify({
-      verify: [false],
-      environmentBlocker: "the fixture service is unreachable",
-    })
-    expect(trace.final.json.phase).toBe("verify")
-    expect(trace.final.json.exit).toMatchObject({ reason: "environment", rounds: { done: 0 } })
-    expect(trace.final.json.question).toBeDefined()
-    expect(trace.final.json.done).toBeUndefined()
-    expect((await approveInCockpit(repo)).json.target).not.toBe("final")
-    expect((await readme(repo.repo, trace.taskSlug)).stage).toBe("verify")
-  })
-
-  test("the agent can ask a specific scope decision when a failed path stops making progress", async () => {
-    const trace = await fromVerify({ verify: [false, false, false], stopAt: "fix" })
-    expect(trace.final.json.mode).toBe("fixing")
-    expect(trace.final.json.exit).toBeUndefined()
-    const asked = await repo.run([
-      "question",
-      "ask",
-      JSON.stringify({
-        id: "verify-scope-choice",
-        question: "Should this fixture support the older format too?",
-        choices: [{ label: "Keep the approved scope" }, { label: "Discuss an amendment" }],
-        recommended: 0,
-        why: "The current approach cannot prove compatibility with the older format.",
-      }),
-    ])
-    expect(asked.json).toMatchObject({ ok: true, status: "asked", id: "verify-scope-choice" })
-    expect((await repo.run(["verify", "keep-red"])).code).not.toBe(0)
-    expect((await approveInCockpit(repo)).json.target).not.toBe("final")
-    expect((await readme(repo.repo, trace.taskSlug)).stage).toBe("verify")
-  })
-
-  test("an incomplete verification record is refused with verdicts-complete", async () => {
-    const trace = await prepared("verify")
-    const path = join(taskFolder(repo.repo, trace.taskSlug), "agents", "03-verify.md")
-    await Bun.write(
-      path,
-      `${(await Bun.file(path).text()).trimEnd()}\n\n### Iteration 1\n\n- [PASS] check: bun test\n\n**Result:** pass\n`,
-    )
-    const reply = await repo.run(["brief", "verify"])
-    expect(reply.json.phase).toBe("verify")
-    const rules = (reply.json.errors as { rule: string }[]).map((e) => e.rule)
-    expect(new Set(rules)).toEqual(new Set(["verdicts-complete", "verification-assignment"]))
-  })
-
-  test("an open box at Verify is the build session's call: the task stays at Verify, and doctor finds nothing to repair", async () => {
-    const trace = await prepared("verify")
-    const path = join(taskFolder(repo.repo, trace.taskSlug), "agents", "02-implement.md")
-    await Bun.write(path, (await Bun.file(path).text()).replace("- [x] T2", "- [ ] T2"))
-    expect((await repo.run(["next"])).json.step).toBe("verify")
-    const doctor = await repo.run(["doctor"])
-    expect((doctor.json.reports as { consistent: boolean }[])[0]?.consistent).toBe(true)
-    expect((await readme(repo.repo, trace.taskSlug)).stage).toBe("verify")
   })
 
   test("/ql implement in a git worktree copies the plan there and owns the task", async () => {

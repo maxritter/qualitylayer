@@ -25,9 +25,8 @@ import type { AnswerKind } from "../core/items.ts"
 import type { LicenceStatus } from "../core/licensing-client/contract.ts"
 import type { Need } from "../core/need/need.ts"
 import type { ReviewFileSource, SourceRequest } from "../core/review/file-source.ts"
-import type { AnotherRun, LineFinding } from "../core/review/findings.ts"
+import type { LineFinding } from "../core/review/findings.ts"
 import type { PullRequestView } from "../core/review/summary.ts"
-import type { ReviewAction } from "../core/review/threads.ts"
 import type { SessionsView, StopOutcome } from "../core/run/sessions-view.ts"
 import type { ServerPortView } from "../core/server-port.ts"
 import type { LandingState } from "../core/ship/landing.ts"
@@ -169,13 +168,6 @@ export type KeepRequest = {
 
 /** What New artifact sends: the artifact's name (lower-case, dashes), its title and what it shows. */
 export type NewArtifactRequest = { name: string; title: string; purpose: string; checkout?: string }
-
-/** What Fold in sends: the draft, the pages to fold in, and whether to go on over a blocking conflict. */
-export type FoldRequest = {
-  draft: string
-  pages: string[]
-  force?: boolean
-}
 
 /**
  * What Draft on sends: the lasting artifact, one of its pages (absent: all of them), and the name the
@@ -455,17 +447,6 @@ export const api = {
     call<{ url: string }>(`/api/tasks/${enc(id)}/review-post`, { method: "POST" }).then(
       (r) => r.url,
     ),
-  /** Ask another reviewer: one file, or the whole change when `file` is null. */
-  anotherReview: (id: string, file: string | null) =>
-    call<{ run: Omit<AnotherRun, "findings" | "pid"> }>(`/api/tasks/${enc(id)}/another-review`, {
-      method: "POST",
-      body: JSON.stringify(file !== null ? { file } : {}),
-    }).then((r) => r.run),
-  /** A question on a line that ended without an answer goes round once more. */
-  askAgain: (id: string, commentId: string) =>
-    call<{ comments: Comment[] }>(`/api/tasks/${enc(id)}/comments/${enc(commentId)}/ask-again`, {
-      method: "POST",
-    }).then((r) => r.comments),
   /**
    * A comment on a line of the code, stored on the task and brought to the agent; `wake` says how.
    * With `hold` it waits for the person's decision.
@@ -489,12 +470,6 @@ export const api = {
       body: form,
     })
   },
-  /** Say something in the Review: a thread, a reply, resolving it, asking a reviewer again. */
-  review: (id: string, action: ReviewAction) =>
-    call<{ review: unknown }>(`/api/tasks/${enc(id)}/review`, {
-      method: "POST",
-      body: JSON.stringify(action),
-    }),
   gate: (
     ...args: [
       id: string,
@@ -538,23 +513,6 @@ export const api = {
     }>(`/api/tasks/${enc(id)}/wake`, {
       method: "POST",
       body: JSON.stringify({}),
-    }),
-  wakeReview: (id: string) =>
-    call<{ wake: unknown }>(`/api/tasks/${enc(id)}/wake-review`, {
-      method: "POST",
-      body: JSON.stringify({}),
-    }),
-  /**
-   * Answer an item of the running build at once: Fine or Ask why on a choice it made, Add or Skip it on
-   * an addition to the Plan, how to go on after a stop (`note` is the hint, or the change to the Plan).
-   */
-  answerItem: (
-    id: string,
-    body: { item: string; kind: AnswerKind; note?: string; gateId?: string },
-  ) =>
-    call<{ answered: AnswerKind }>(`/api/tasks/${enc(id)}/items/answer`, {
-      method: "POST",
-      body: JSON.stringify(body),
     }),
   /** Answer the question card: a choice (its index), own words, Tell me more, or Not sure. Sent at once. */
   answerQuestion: (

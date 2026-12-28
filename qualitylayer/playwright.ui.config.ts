@@ -69,21 +69,10 @@ export default defineConfig({
     stdout: "pipe",
     stderr: "pipe",
   },
+  // One desktop window in light. dark.spec.ts draws the main pages once in dark, and a check that needs a
+  // smaller window sets it itself: nobody runs QualityLayer on a phone (Max, 2026-10-15).
   projects: [
-    { name: "desktop-light", use: { viewport: { width: 1440, height: 1000 }, colorScheme: "light" } },
-    {
-      name: "desktop-dark",
-      // Settings sets both widths and both color schemes in its own matrix.
-      testIgnore: /settings-agents\.spec\.ts/,
-      use: { viewport: { width: 1440, height: 1000 }, colorScheme: "dark" },
-    },
-    // Nobody runs QualityLayer on a phone (Max, 2026-10-15): the narrow case is a small desktop window.
-    {
-      name: "desktop-small",
-      // The footer suite already tests 1440×900 and 1024×720 in both themes.
-      testIgnore: [/conversation-footer\.spec\.ts/, /settings-agents\.spec\.ts/],
-      use: { viewport: { width: 1024, height: 720 }, colorScheme: "light" },
-    },
+    { name: "desktop", use: { viewport: { width: 1440, height: 1000 }, colorScheme: "light" } },
     ...(webkit
       ? [
           {

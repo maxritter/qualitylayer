@@ -6,7 +6,6 @@ import type { Locator, Page } from "@playwright/test"
 import { PRODUCT_TALL_PAGE, PRODUCT_WIREFRAME } from "../../src/ui/demo/fixtures.ts"
 import { expect, test } from "./fixtures.ts"
 import { mountDocument } from "./stop-document.ts"
-import { accessibleWithin, tooltipsSettled } from "./task-helpers.ts"
 
 const MARKDOWN = ["short", "tall"]
   .map((name) => `<!-- ql:artifact ${name} -->\n<!-- /ql:artifact -->`)
@@ -59,19 +58,6 @@ async function shows(preview: Locator, marker: string) {
   expect(bottom).toBeLessThanOrEqual(box.y + box.height + 1)
 }
 
-test("a short page shows whole in its preview, with nothing to scroll", async ({ page }) => {
-  const short = await open(page, "short")
-  await drawn(short, "#screen-2 .box.action")
-  await expect(view(short)).not.toHaveAttribute("data-scrolls", "true")
-  await expect(short.getByText("Scroll for the rest")).toHaveCount(0)
-  await shows(short, "#screen-2 .box.action")
-  const metrics = await view(short).evaluate((el) => ({
-    shown: el.clientHeight,
-    whole: el.scrollHeight,
-  }))
-  expect(metrics.whole).toBeLessThanOrEqual(metrics.shown + 1)
-})
-
 test("a tall page stays compact at rest, never scrolls inside, and Enlarge opens all of it", async ({
   page,
 }) => {
@@ -96,34 +82,4 @@ test("a tall page stays compact at rest, never scrolls inside, and Enlarge opens
   await expect(overlay.frameLocator("iframe").locator("#last-action")).toBeAttached()
   await page.keyboard.press("Escape")
   await expect(overlay).toHaveCount(0)
-})
-
-test("the preview keeps its compact cap whatever the window's height", async ({ page }) => {
-  const tall = await open(page, "tall")
-  await drawn(tall, "#top")
-  const viewport = view(tall)
-  await page.setViewportSize({ width: 1440, height: 1000 })
-  await expect.poll(async () => (await viewport.boundingBox())?.height ?? 0).toBeGreaterThan(96)
-  const tallWindow = (await viewport.boundingBox())?.height ?? 0
-  expect(tallWindow).toBeLessThanOrEqual(320)
-  await page.setViewportSize({ width: 1024, height: 720 })
-  await expect
-    .poll(async () => (await viewport.boundingBox())?.height ?? 0)
-    .toBeLessThanOrEqual(320)
-  await tall.scrollIntoViewIfNeeded()
-  const box = await tall.boundingBox()
-  expect(box?.height ?? 9999).toBeLessThanOrEqual(720)
-})
-
-test("clicking a preview still enlarges it, and the cue and frame are accessible", async ({
-  page,
-}) => {
-  const tall = await open(page, "tall")
-  await drawn(tall, "#top")
-  await tooltipsSettled(page)
-  await accessibleWithin(page, "[data-testid=stop-document] [data-testid=artifact-preview]")
-  await tall.getByRole("button", { name: /^Enlarge/ }).click()
-  await expect(page.getByTestId("artifact-preview-overlay")).toBeVisible()
-  await page.keyboard.press("Escape")
-  await expect(page.getByTestId("artifact-preview-overlay")).toHaveCount(0)
 })

@@ -14,7 +14,7 @@ import { useGateDecision } from "./useGateDecision.ts"
 export type Foreground = { task: string; view: string; reader: boolean }
 
 type ApprovalContext = {
-  api: Pick<Api, "gate" | "review">
+  api: Pick<Api, "gate">
   task: TaskDetail
   view: string
   answers: Record<string, ItemAnswer>

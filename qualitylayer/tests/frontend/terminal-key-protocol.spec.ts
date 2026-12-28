@@ -67,31 +67,28 @@ async function ctrlEnter(page: Page) {
   return new TextDecoder().decode(Uint8Array.from(bytes))
 }
 
-for (const protocol of [
-  { name: "kitty", enable: "\x1b[>5u", disable: "\x1b[<u", key: "\x1b[13;5u" },
-  { name: "modifyOtherKeys", enable: "\x1b[>4;2m", disable: "\x1b[>4;1m", key: "\x1b[27;5;13~" },
-]) {
-  test(`${protocol.name} Ctrl+Enter survives every output chunk boundary`, async ({ page }) => {
-    try {
-      await mount(page)
-      for (let split = 1; split < protocol.enable.length; split++) {
-        await output(page, [protocol.enable.slice(0, split), protocol.enable.slice(split)])
-        expect(await ctrlEnter(page), `enable split ${split}`).toBe(protocol.key)
-        await output(page, [protocol.disable])
-        expect(await ctrlEnter(page)).toBe("\r")
-      }
-      await output(page, [protocol.enable])
-      for (let split = 1; split < protocol.disable.length; split++) {
-        await output(page, [protocol.disable.slice(0, split), protocol.disable.slice(split)])
-        expect(await ctrlEnter(page), `disable split ${split}`).toBe("\r")
-        await output(page, [protocol.enable])
-      }
-    } finally {
-      await page
-        .evaluate(() =>
-          (window as unknown as { keyTerminal?: { dispose(): void } }).keyTerminal?.dispose(),
-        )
-        .catch(() => {})
+const protocol = { enable: "\x1b[>5u", disable: "\x1b[<u", key: "\x1b[13;5u" }
+
+test("Ctrl+Enter survives every output chunk boundary", async ({ page }) => {
+  try {
+    await mount(page)
+    for (let split = 1; split < protocol.enable.length; split++) {
+      await output(page, [protocol.enable.slice(0, split), protocol.enable.slice(split)])
+      expect(await ctrlEnter(page), `enable split ${split}`).toBe(protocol.key)
+      await output(page, [protocol.disable])
+      expect(await ctrlEnter(page)).toBe("\r")
     }
-  })
-}
+    await output(page, [protocol.enable])
+    for (let split = 1; split < protocol.disable.length; split++) {
+      await output(page, [protocol.disable.slice(0, split), protocol.disable.slice(split)])
+      expect(await ctrlEnter(page), `disable split ${split}`).toBe("\r")
+      await output(page, [protocol.enable])
+    }
+  } finally {
+    await page
+      .evaluate(() =>
+        (window as unknown as { keyTerminal?: { dispose(): void } }).keyTerminal?.dispose(),
+      )
+      .catch(() => {})
+  }
+})

@@ -2,7 +2,7 @@
 
 import { syncTaskToJira } from "../core/integrations/jira-sync.ts"
 import { postReviewComment } from "../core/review/review-only-task.ts"
-import { type Ctx, err, ok } from "../ctx.ts"
+import { type Ctx, ok } from "../ctx.ts"
 import * as api from "./api.ts"
 import { locate } from "./api-locate.ts"
 import { body, json } from "./http-result.ts"
@@ -55,18 +55,12 @@ export const TASK_POST_HANDLERS: Record<string, TaskPostHandler> = {
     json(await api.openTaskFile(ctx, id, await body(request), extras.opener)),
   comments: async (ctx, id, parts, request) => {
     if (parts[4] === "build") return json(await api.postBuildComment(ctx, id, await body(request)))
-    if (parts[5] === "ask-again")
-      return json(await api.postAskAgain(ctx, id, decodeURIComponent(parts[4] ?? "")))
     return null
   },
   findings: async (ctx, id, parts, request) =>
     parts[4] !== undefined
       ? json(await api.postFinding(ctx, id, decodeURIComponent(parts[4]), await body(request)))
       : null,
-  "another-review": async (ctx, id, _parts, request) =>
-    json(await api.postAnotherReview(ctx, id, await body(request))),
-  review: async (ctx, id, _parts, request) =>
-    json(await api.postReview(ctx, id, await body(request))),
   question: handleTaskQuestionPost,
   gate: async (ctx, id, _parts, request, extras) => {
     const { runs } = extras
@@ -85,7 +79,6 @@ export const TASK_POST_HANDLERS: Record<string, TaskPostHandler> = {
     if (!found.ok) return json(found)
     return json(ok({ wake: await retryPendingWakes(ctx, found.data.task) }))
   },
-  "wake-review": async (ctx, id) => json(await api.postWakeReview(ctx, id)),
   needs: async (ctx, id, parts, request) =>
     parts[4] !== undefined && parts[5] === "set"
       ? json(await api.postNeedSet(ctx, id, parts[4], await body(request)))
@@ -126,13 +119,4 @@ export const TASK_POST_HANDLERS: Record<string, TaskPostHandler> = {
     })
     return json(ok({ ...synced, wake }))
   },
-  // Stop checking and review, retired in 13.0: an App page loaded before it still offers it.
-  accept: async () =>
-    json(
-      err({
-        code: "bad_args",
-        message:
-          "This App page is older than QualityLayer, which no longer has Stop checking. Reload the App. When Verify cannot go on by itself, it asks you how to go on.",
-      }),
-    ),
 }

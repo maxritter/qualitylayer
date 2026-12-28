@@ -5,7 +5,7 @@ import { putDrafts, readComments } from "../../src/core/gate/comments.ts"
 import { recordSliceCommit } from "../../src/core/git/build-start.ts"
 import { resolveThread } from "../../src/core/interaction-docs/threads.ts"
 import { appendEvent, patchReadme } from "../../src/core/task/store.ts"
-import { postReview, putComments, taskChanges } from "../../src/server/api.ts"
+import { putComments, taskChanges } from "../../src/server/api.ts"
 import { lineDraftsAfter } from "../../src/ui/review-workspace/line-drafts.ts"
 import { world } from "../helpers/lastingWorld.ts"
 import { verifyFixture } from "../helpers/verifyFixture.ts"
@@ -74,7 +74,7 @@ test("answered and person-only saved records are not advertised as pending agent
   expect(await readComments(f.ctx, task)).toHaveLength(2)
 })
 
-test("the actual code Agent payload reaches its scoped API and CLI consumer; a named-person review thread stays separate", async () => {
+test("the actual code Agent payload reaches its scoped API and CLI consumer", async () => {
   const w = await world()
   try {
     const repo = await w.repo("code-feedback-consumption")
@@ -106,17 +106,6 @@ test("the actual code Agent payload reaches its scoped API and CLI consumer; a n
           expect.objectContaining({ remark: "Please adjust this line", anchor, ask: "change" }),
         ],
       },
-    })
-    const person = await postReview(repo.ctx, id, {
-      t: "thread",
-      thread: "code-human",
-      anchor: { kind: "diff", id: anchor.file, side: anchor.side, line: anchor.line, stamp },
-      text: "A named person's review discussion",
-    })
-    expect(person.ok).toBe(true)
-    expect(await commentsCmd(repo.ctx, ["take"])).toMatchObject({
-      ok: true,
-      data: { comments: [] },
     })
   } finally {
     await w.cleanup()

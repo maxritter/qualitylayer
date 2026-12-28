@@ -213,6 +213,11 @@ describe("artifact new --on", () => {
     expect((listed.json.lasting_artifacts as { name: string }[]).map((d) => d.name)).toEqual([
       "app-model",
     ])
+    // A draft of the same name comes first; its path names the lasting one.
+    await repo.run(["artifact", "new", "app-model"])
+    const checked = async (name: string) => (await repo.run(["artifact", "check", name])).stdout
+    expect(await checked("app-model")).toContain("docs/artifacts/app-model.html")
+    expect(await checked(`${ARTIFACTS}/app-model`)).toContain(`${ARTIFACTS}/app-model/index.html`)
   })
 })
 

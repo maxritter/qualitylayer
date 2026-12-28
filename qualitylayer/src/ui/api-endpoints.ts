@@ -123,8 +123,6 @@ export const memoryApi: MemoryApi = {
 
 /** Additive build API. Kept separate so demo and test implementations of Api remain valid. */
 export const interactionApi = {
-  turnHome: <T>(project: string, action = "", init?: RequestInit) =>
-    call<T>(`/api/interaction/turn/home/${enc(project)}${action ? `/${action}` : ""}`, init),
   task: (id: string) =>
     call<{ interaction: import("../interaction/contracts.ts").InteractionSnapshot }>(
       `/api/tasks/${enc(id)}/interaction`,

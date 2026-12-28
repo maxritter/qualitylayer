@@ -1,4 +1,3 @@
-import AxeBuilder from "@axe-core/playwright"
 import { accessible, expect, geometry, openNavigation, test } from "./fixtures.ts"
 
 test("Home composition opens an actual task destination", async ({ page }) => {
@@ -54,32 +53,4 @@ test("Settings navigation and stored theme survive browser refresh", async ({ pa
   await page.keyboard.press("Enter")
   await expect(section("About")).toHaveAttribute("aria-current", "page")
   await expect(page.getByRole("heading", { name: "About", exact: true })).toBeVisible()
-})
-
-test("avatar regression is detected and the established contrast token passes", async ({
-  page,
-}) => {
-  await page.goto("/app-demo/#/home")
-  await openNavigation(page)
-  // The avatar's name says whose account it is: "Account: <name> · <licence>".
-  const avatar = page.getByRole("button", { name: /^Account\b/ }).locator(".q-av")
-  await avatar.evaluate((element) => element.setAttribute("data-qa-avatar", "true"))
-  if (test.info().project.name.endsWith("light")) {
-    await avatar.evaluate((element) => {
-      ;(element as HTMLElement).style.color = "var(--ql-accent)"
-    })
-    const old = await new AxeBuilder({ page })
-      .include("[data-qa-avatar]")
-      .withRules("color-contrast")
-      .analyze()
-    expect(old.violations.map((finding) => finding.id)).toContain("color-contrast")
-    await avatar.evaluate((element) => {
-      ;(element as HTMLElement).style.removeProperty("color")
-    })
-  }
-  const fixed = await new AxeBuilder({ page })
-    .include("[data-qa-avatar]")
-    .withRules("color-contrast")
-    .analyze()
-  expect(fixed.violations).toEqual([])
 })

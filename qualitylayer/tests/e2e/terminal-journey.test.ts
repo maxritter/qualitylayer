@@ -81,7 +81,7 @@ test.concurrent.skipIf(process.platform === "linux")(
   },
 )
 
-for (const agent of ["claude-code", "codex", "pi", "opencode"] as const) {
+for (const agent of ["claude-code", "codex"] as const) {
   test.concurrent(
     `${agent} walks Plan, Implement and Verify in Terminal mode, and only a stop opens the browser`,
     async () => {

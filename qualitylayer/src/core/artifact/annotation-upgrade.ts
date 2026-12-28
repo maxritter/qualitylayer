@@ -103,6 +103,7 @@ async function legacyWorkerBusy(ctx: Ctx, owner: RecordOwner) {
   return false
 }
 
+// Until version 17: a project's own `artifacts/comments.json`, which 15.x kept read-only.
 export async function standaloneAnnotationStatus(
   ctx: Ctx,
   projectId: string,

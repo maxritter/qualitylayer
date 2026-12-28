@@ -15,11 +15,12 @@ const inBothThemes = (widths: readonly number[]): Shot[] =>
     { width, theme: "dark" as const },
   ])
 
-/** The widths and themes a page is looked at in: wide and phone, or two desktop widths for a desktop product. */
-export const shotsOf = (html: string): Shot[] => inBothThemes([WIDE, secondViewWidth(WIDE, html)])
+/** The widths and themes a page is looked at in; `file` says whether it is a page of a task. */
+export const shotsOf = (html: string, file: string): Shot[] =>
+  inBothThemes([WIDE, secondViewWidth(WIDE, html, file)])
 
 /** Every picture a check can have left, at whichever widths the page had then. */
-const ANY_SHOTS = inBothThemes([WIDE, 1024, 390])
+const ANY_SHOTS = inBothThemes([WIDE, 1024, 680, 390])
 
 /** An artifact's review, from the task folder. */
 export const artifactReviewFile = (name: string): string => `${REVIEWS_DIR}/artifact-${name}.md`

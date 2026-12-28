@@ -158,7 +158,7 @@ export async function dueArtifactChecks(ctx: Ctx, task: Task, plan: string): Pro
     const pages = draft.pages.map((page) => ({
       page: page.name,
       file: page.path,
-      shots: shotsOf(page.html).map((s) => ({
+      shots: shotsOf(page.html, basename(page.path)).map((s) => ({
         ...s,
         out: join(picturesDir(task), pictureName(draft, page, s)),
       })),

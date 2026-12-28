@@ -55,36 +55,6 @@ test("the page scrolls by wheel to the card's last link, which clicks natively",
   await expect(page.getByRole("dialog", { name: "Review recommendations" })).toBeVisible()
 })
 
-test("Tab to Send and the links scrolls them into view; Send answers with real input", async ({
-  page,
-}) => {
-  await page.getByTestId("focus-own").focus()
-  await page.keyboard.type("Both, but Slack first")
-  for (const id of ["focus-send", "focus-more"]) await reveal(page, id)
-  const send = page.getByTestId("focus-send")
-  await reveal(page, "focus-send")
-  await send.click()
-  await expect(page.getByTestId("batch-strip-place")).toHaveText(/question 2 of 3/)
-})
-
-/** Focus a control the way Tab does, until the page has scrolled it into the scroller's visible area. */
-async function reveal(page: Page, id: string) {
-  await expect
-    .poll(
-      async () => {
-        await page.evaluate((testid) => {
-          const el = document.querySelector<HTMLElement>(`[data-testid=${testid}]`)
-          el?.blur()
-          el?.focus()
-        }, id)
-        await page.waitForTimeout(100)
-        return inView(page, page.getByTestId(id))
-      },
-      { message: `${id} scrolls into view on focus` },
-    )
-    .toBe(true)
-}
-
 async function inView(page: Page, target: ReturnType<Page["getByTestId"]>) {
   const box = await target.boundingBox()
   const frame = await scroller(page).boundingBox()

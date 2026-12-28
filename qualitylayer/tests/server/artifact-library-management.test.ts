@@ -152,7 +152,7 @@ test("unpaired callers, invalid bodies and stale revisions cannot mutate files",
   expect(await readFile(join(repo.dir, "app/style.css"), "utf8")).toContain("red")
 })
 
-test("drafting on another project's artifact preserves its owner and the Review project boundary", async () => {
+test("drafting on another project's artifact preserves its owner", async () => {
   const { repo, target, call } = await fresh()
   const task = await target.task("Reuse navigation")
   const drafted = await call(
@@ -170,11 +170,6 @@ test("drafting on another project's artifact preserves its owner and the Review 
   expect(await readFile(join(task.dir, "artifacts/navigation/settings.html"), "utf8")).toContain(
     "Settings",
   )
-  const fold = await call(
-    `/api/tasks/${enc(`${task.repoId}~${task.slug}`)}/artifacts/fold?draft=navigation`,
-  )
-  expect(fold.status).toBe(400)
-  expect(fold.data.error.message).toContain("another project")
   expect(await readFile(join(repo.dir, "app/settings.html"), "utf8")).toContain("Settings")
 })
 

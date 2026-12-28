@@ -644,6 +644,11 @@
   background: transparent;
   cursor: pointer;
 }
+/* The name of the file and Viewed go before these words. */
+.rw-fh-line > .rw-shown {
+  flex: 0 9 auto;
+  min-width: 34px;
+}
 .rw-shown:hover {
   background: var(--ql-surface-2);
 }

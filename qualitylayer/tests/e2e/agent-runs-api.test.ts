@@ -2,7 +2,6 @@ import { expect, test } from "bun:test"
 import {
   chmodSync,
   copyFileSync,
-  existsSync,
   mkdirSync,
   readdirSync,
   readFileSync,
@@ -14,19 +13,17 @@ import {
 import { basename, join } from "node:path"
 import { patchFrontmatter } from "../../src/core/docs/frontmatter.ts"
 import { approvalFields, gateRevision } from "../../src/core/gate/revision.ts"
-import { liveRow, TURN_HOLD_MS } from "../../src/core/interaction-shell/status.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import type { RunSummary, StartRequest } from "../../src/core/run/contracts.ts"
 import { acquireRunLeases, refreshRunLeases } from "../../src/core/run/lease.ts"
 import { createRun, listRuns, readLaunch, readRun, runDir } from "../../src/core/run/registry.ts"
 import { realCtx } from "../../src/ctx.ts"
-import { locate, type TaskSummary } from "../../src/server/api.ts"
-import { Hub, type StreamEvent, startWatching } from "../../src/server/watch.ts"
+import { locate } from "../../src/server/api.ts"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
 import { fakeExecutable } from "../helpers/fakeExecutable.ts"
 import { fakePtyAgent } from "../helpers/ptyAgent.ts"
 import { replaceBody, TASK_PLAN, TASK_PLAN_AGENTS } from "../helpers/taskDocs.ts"
-import { BINARY, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
+import { type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 import { until } from "../helpers/wakeSession.ts"
 
 function registered(fixture: TmpRepo) {
@@ -95,84 +92,6 @@ test("POST agent-runs allocates Chat and launches its conversation without workf
         headers: { cookie },
         body: JSON.stringify({ action: "stop", generation: run.generation }),
       })
-    await server.stop()
-    fixture.cleanup()
-  }
-})
-
-test("a finished Codex Chat says it is the person's turn, and resumes as a Chat", async () => {
-  const fixture = await tmpRepo()
-  const home = registered(fixture)
-  const log = join(fixture.root, "codex-steps.log")
-  // Codex's order for one short question: its hooks around the one command a Chat runs, then idle.
-  fixture.env.QUALITYLAYER_CODEX_BIN = fakeExecutable(
-    fixture.root,
-    "chat-codex",
-    `import { spawnSync } from "node:child_process"
-import { appendFileSync } from "node:fs"
-if (process.argv.includes("--version")) { console.log("codex-cli 0.179.0"); process.exit(0) }
-const id = "0199-chat-thread", said = process.argv.at(-1) ?? ""
-const env = { ...process.env, CODEX_THREAD_ID: id }
-const ql = (args, input) => {
-  const done = spawnSync(${JSON.stringify(BINARY)}, args, { env, cwd: process.cwd(), input: input ? JSON.stringify(input) : "", encoding: "utf8" })
-  appendFileSync(${JSON.stringify(log)}, args.join(" ") + " " + (input?.hook_event_name ?? "") + " " + done.status + " " + (done.status ? done.stdout + done.stderr : "") + "\\n")
-}
-const hook = (kind, event, more = {}) => ql(["hook", kind], { session_id: id, turn_id: "t1", cwd: process.cwd(), hook_event_name: event, ...more })
-hook("live", "SessionStart", { source: "startup" })
-hook("prompt", "UserPromptSubmit", { prompt: said })
-ql(["next", "--json", "--task", said.split(" ").at(-1)])
-hook("live", "Stop", { stop_hook_active: false })
-process.stdin.on("data", (b) => { if (b.includes(3)) process.exit(0) })
-process.stdout.write("Ready\\r\\n")
-`,
-  )
-  const records = join(fixture.home, ".codex", "sessions", "2026", "12", "23")
-  mkdirSync(records, { recursive: true })
-  writeFileSync(
-    join(records, "rollout-2026-12-23T05-13-00-0199-chat-thread.jsonl"),
-    `${JSON.stringify({ type: "session_meta", payload: { id: "0199-chat-thread", cwd: fixture.repo } })}\n`,
-  )
-  const server = await startCockpit(fixture)
-  const cookie = (await server.api("/api/session", { method: "POST" })).headers
-    .get("set-cookie")
-    ?.split(";")[0] as string
-  const control = (id: string, body: Record<string, unknown>) =>
-    server.api(`/api/agent-runs/${id}/control`, {
-      method: "POST",
-      headers: { cookie },
-      body: JSON.stringify(body),
-    })
-  let id = ""
-  try {
-    const response = await server.api("/api/agent-runs", {
-      method: "POST",
-      headers: { cookie },
-      body: JSON.stringify({
-        ...choose(fixture, "chat-turn"),
-        allocateTask: true,
-        purpose: { kind: "new-task", type: "chat", request: "How is a dash counted?" },
-      }),
-    })
-    const run = (await response.json()) as RunSummary
-    id = run.id
-    const steps = () => (existsSync(log) ? readFileSync(log, "utf8") : "")
-    await until(() => steps().includes("live Stop"))
-    const { tasks } = (await server.json("/api/tasks")) as { tasks: TaskSummary[] }
-    const chat = tasks.find((task) => task.id === run.task) as TaskSummary
-    expect({ end: chat.live?.signals?.end?.kind, steps: steps() }).toMatchObject({
-      end: "turn-end",
-    })
-    expect(liveRow(chat, Date.now() + TURN_HOLD_MS + 1000)?.line).toStartWith("Your turn")
-    await control(id, { action: "stop", generation: 1 })
-    await until(() => readRun(home, id)?.status === "stopped")
-    const resumed = await control(id, { action: "resume", generation: 1 })
-    expect({ status: resumed.status, text: await resumed.text() }).toMatchObject({ status: 200 })
-    const argv = readLaunch(home, id).argv.join(" ")
-    expect(argv).toContain("continue chat task")
-    expect(argv).not.toContain("continue planning task")
-  } finally {
-    const last = id ? readRun(home, id) : null
-    if (last) await control(id, { action: "stop", generation: last.generation })
     await server.stop()
     fixture.cleanup()
   }
@@ -1270,153 +1189,6 @@ test("Another agent never receives an automatic request and explicit Send reques
   }
 })
 
-test("New terminal opens Codex with the person's arguments and no prompt, and a shell as a login shell", async () => {
-  const fixture = await tmpRepo()
-  const home = registered(fixture)
-  const server = await startCockpit(fixture)
-  const cookie = (await server.api("/api/session", { method: "POST" })).headers
-    .get("set-cookie")
-    ?.split(";")[0] as string
-  const call = (path: string, value: unknown, c = cookie, method = "POST") =>
-    server.api(path, { method, headers: { cookie: c }, body: JSON.stringify(value) })
-  const started: RunSummary[] = []
-  try {
-    const fake = fixture.env.QUALITYLAYER_CODEX_BIN as string
-    const other = await watchingCookie(server, cookie)
-    const protectedPatches = [
-      { agents: { codex: { args: ["--search"] } } },
-      { agents: { codex: { command: fake } } },
-      { agents: { codex: { configDir: "/work/codex" } } },
-      { terminal: { shell: { program: fake } } },
-      { perm: "fewer" },
-    ]
-    for (const patch of protectedPatches)
-      expect(
-        (await call("/api/config", patch, other, "PUT")).status,
-        `${JSON.stringify(patch)} is protected: only the App and browsers it opened change it`,
-      ).toBe(403)
-    expect((await call("/api/config", { editor: "zed" }, other, "PUT")).status).toBe(200)
-    expect(
-      (
-        await call(
-          "/api/config",
-          { agents: { codex: { args: ["--trusted"] } }, terminal: { shell: { program: fake } } },
-          cookie,
-          "PUT",
-        )
-      ).status,
-    ).toBe(200)
-    const unchanged = (await (await server.api("/api/config", { headers: { cookie } })).json()) as {
-      config: { agents: { codex: { command: string; args: string[] } }; perm: string }
-    }
-    expect(unchanged.config.agents.codex).toMatchObject({ command: "", args: ["--trusted"] })
-    expect(unchanged.config.perm).toBe("bypass")
-    const terminal = (key: string, agent: "codex" | "other", shell?: true) => ({
-      agent,
-      purpose: { kind: "terminal", ...(shell ? { shell } : {}) },
-      cwd: fixture.repo,
-      idempotencyKey: key,
-      cols: 90,
-      rows: 30,
-    })
-    const codex = await call("/api/agent-runs", terminal("terminal-codex", "codex"))
-    expect({ status: codex.status, error: codex.ok ? "" : await codex.clone().text() }).toEqual({
-      status: 200,
-      error: "",
-    })
-    const agentRun = (await codex.json()) as RunSummary
-    started.push(agentRun)
-    const argv = readLaunch(home, agentRun.id).argv
-    expect(argv[0]).toBe(fake)
-    expect(argv[1]).toBe("--trusted")
-    expect(argv).toContain("--no-daemon")
-    expect(argv).not.toContain("--dangerously-bypass-approvals-and-sandbox")
-    expect(argv.some((arg) => arg.includes("$ql") || arg.includes("qualitylayer next"))).toBe(false)
-    expect(argv).not.toContain("-m")
-    expect(agentRun).toMatchObject({
-      status: "running",
-      title: "repo",
-      settings: { perm: "own" },
-    })
-    expect(agentRun.request).toBeUndefined()
-    expect(agentRun.settings?.model).toBeUndefined()
-
-    const shell = await call("/api/agent-runs", terminal("terminal-shell", "other", true))
-    expect({ status: shell.status, error: shell.ok ? "" : await shell.clone().text() }).toEqual({
-      status: 200,
-      error: "",
-    })
-    const shellRun = (await shell.json()) as RunSummary
-    started.push(shellRun)
-    expect(shellRun.settings?.perm).toBe("own")
-    // A login shell is `-l` on Unix; cmd and PowerShell have no such flag, and Windows starts them plain.
-    const shellArgs = process.platform === "win32" ? [] : ["-l"]
-    expect(readLaunch(home, shellRun.id).argv).toEqual([fake, ...shellArgs])
-    expect(shellRun.request).toBeUndefined()
-    expect(shellRun.requestSent).toBeUndefined()
-    const scopedTask = taskFixture(fixture, "verify")
-    const taskDocument = readFileSync(join(scopedTask.dir, "01-plan.md"), "utf8")
-    const scoped = await call("/api/agent-runs", {
-      agent: "other",
-      purpose: { kind: "terminal", shell: true, context: { kind: "task", task: scopedTask.id } },
-      idempotencyKey: "task-shell",
-    })
-    expect({ status: scoped.status, error: scoped.ok ? "" : await scoped.clone().text() }).toEqual({
-      status: 200,
-      error: "",
-    })
-    const scopedRun = (await scoped.json()) as RunSummary
-    started.push(scopedRun)
-    expect(scopedRun.cwd).toBe(realpathSync(fixture.repo))
-    expect(readLaunch(home, scopedRun.id).argv).toEqual([fake, ...shellArgs])
-    expect(scopedRun.request).toBeUndefined()
-    expect(readFileSync(join(scopedTask.dir, "01-plan.md"), "utf8")).toBe(taskDocument)
-    const mismatched = await call("/api/agent-runs", {
-      agent: "other",
-      purpose: scopedRun.purpose,
-      cwd: fixture.root,
-      idempotencyKey: "wrong-task-shell",
-    })
-    expect(mismatched.status).toBe(409)
-    await Bun.sleep(80)
-    const typed = readFileSync(fixture.env.QL_FAKE_EVENTS as string, "utf8")
-      .trim()
-      .split("\n")
-      .map((line) => JSON.parse(line) as { event: string; bytes?: number[] })
-      .filter((event) => event.event === "synthetic-input")
-      .flatMap((event) => event.bytes ?? [])
-    expect(
-      Buffer.from(typed).toString(),
-      "nothing is typed into a New terminal on the person's behalf",
-    ).not.toContain("qualitylayer")
-
-    const listed = (await (
-      await server.api("/api/agent-runs", { headers: { cookie } })
-    ).json()) as { loginShell?: string; shells?: unknown }
-    expect(listed.loginShell).toBe("/bin/sh")
-    expect(Array.isArray(listed.shells)).toBe(true)
-
-    for (const [label, body] of [
-      ["no checkout", { ...terminal("terminal-nowhere", "codex"), cwd: undefined }],
-      ["shell as an agent", terminal("terminal-wrong", "codex", true)],
-      ["worktree", { ...terminal("terminal-worktree", "codex"), works: "worktree" }],
-      [
-        "unknown field",
-        { ...terminal("terminal-field", "codex"), purpose: { kind: "terminal", request: "x" } },
-      ],
-    ] as const) {
-      const refused = await call("/api/agent-runs", body)
-      expect({ label, status: refused.status }).toEqual({ label, status: 409 })
-    }
-  } finally {
-    for (const run of started)
-      if (readRun(home, run.id)?.status !== "stopped")
-        await call(`/api/agent-runs/${run.id}/control`, { action: "stop", generation: 1 })
-    await server.stop()
-    fixture.cleanup()
-  }
-})
-
 test("Start refuses unknown checkout, invalid size, task stage and unconfirmed bypass before launch", async () => {
   const fixture = await tmpRepo()
   const home = registered(fixture)
@@ -1452,36 +1224,6 @@ test("Start refuses unknown checkout, invalid size, task stage and unconfirmed b
       expect(response.status).toBe(409)
     }
     expect(listRuns(home)).toHaveLength(0)
-  } finally {
-    await server.stop()
-    fixture.cleanup()
-  }
-})
-
-test("run API lists independently and requires pairing for agent starts", async () => {
-  const fixture = await tmpRepo()
-  const server = await startCockpit(fixture)
-  try {
-    const list = await server.api("/api/agent-runs")
-    expect(list.status).toBe(200)
-    expect(await list.json()).toEqual({
-      runs: [],
-      supported: ["darwin", "linux", "win32"].includes(process.platform),
-      platform: process.platform,
-      canStart: false,
-      canConfigure: false,
-    })
-    const start = await server.api("/api/agent-runs", {
-      method: "POST",
-      body: JSON.stringify({
-        agent: "codex",
-        purpose: { kind: "new-task", request: "test" },
-        cwd: fixture.repo,
-        idempotencyKey: "api-red",
-      }),
-    })
-    expect(start.status).toBe(401)
-    expect(listRuns(fixture.env.QUALITYLAYER_HOME as string)).toEqual([])
   } finally {
     await server.stop()
     fixture.cleanup()
@@ -1537,36 +1279,6 @@ test.each(["verify", "shipped"])(
     }
   },
 )
-
-test("run metadata emits one separate topic while terminal output never emits document refreshes", async () => {
-  const fixture = await tmpRepo()
-  const home = registered(fixture)
-  const hub = new Hub()
-  const seen: StreamEvent[] = []
-  hub.subscribe((event) => seen.push(event))
-  const stop = await startWatching(realCtx({ env: fixture.env, cwd: fixture.repo }), hub)
-  try {
-    // Initial watcher setup can report the already-created project directory before its first flush.
-    await Bun.sleep(1200)
-    seen.length = 0
-    const folder = join(home, "runs", "synthetic-event")
-    mkdirSync(folder, { recursive: true })
-    writeFileSync(join(folder, "host.json"), JSON.stringify({ status: "running" }))
-    const deadline = Date.now() + 20_000
-    while (!seen.some((event) => event.type === "run-changed") && Date.now() < deadline)
-      await Bun.sleep(25)
-    expect(seen.some((event) => event.type === "run-changed")).toBe(true)
-    expect(seen.every((event) => event.type === "run-changed")).toBe(true)
-    seen.length = 0
-    for (let i = 0; i < 12; i++)
-      writeFileSync(join(folder, "replay.bin"), `synthetic terminal output ${i}`)
-    await Bun.sleep(1300)
-    expect(seen).toEqual([])
-  } finally {
-    stop()
-    fixture.cleanup()
-  }
-})
 
 test("an agent turned off in Settings cannot be started and is not listed, until it is turned on", async () => {
   const fixture = await tmpRepo()

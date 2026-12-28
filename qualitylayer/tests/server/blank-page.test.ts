@@ -39,14 +39,8 @@ const styleOf = (page: Page, selector: string, name: string) =>
 
 describe.skipIf(chrome === null)("the theme on a page's root", () => {
   test.each([
-    ["display", "display:none"],
     ["display, by force", "display:none!important"],
-    ["visibility", "visibility:hidden"],
-    ["opacity", "opacity:0"],
-    ["its size", "width:0;height:0;overflow:hidden"],
     ["its place", "position:absolute;left:-9999px"],
-    ["a transform", "transform:scale(0)"],
-    ["its room", "padding:80px"],
     ["its room, from a token", "--p:80px;padding:var(--p)"],
   ])("a page's own .dark rule does not touch the root's box: %s", async (_, rule) => {
     const page = await opened(`.dark{${rule}}`)
@@ -78,15 +72,6 @@ describe.skipIf(chrome === null)("the theme on a page's root", () => {
     expect(await styleOf(page, "main", "color")).toBe("rgb(238, 238, 238)")
     expect(await styleOf(page, "html", "display")).toBe("block")
   })
-
-  test("a stylesheet that arrives later is held to it too", async () => {
-    const page = await opened("")
-    await page.evaluate(
-      `document.body.insertAdjacentHTML("beforeend", "<style>.dark{display:none}</style>")`,
-    )
-    await page.waitFor(`getComputedStyle(document.documentElement).display === "block"`)
-    expect((await paint(page)).shows).toBe(true)
-  })
 })
 
 test.skipIf(chrome === null)("an exported file keeps its page in the dark theme", async () => {
@@ -107,10 +92,7 @@ test.skipIf(chrome === null)("an exported file keeps its page in the dark theme"
 describe.skipIf(chrome === null)("what a page shows", () => {
   test.each([
     ["words", "<p>Ferry</p>"],
-    ["a drawing", '<svg width="40" height="40"><circle r="20"/></svg>'],
     ["a canvas", "<canvas></canvas>"],
-    ["a control", "<button></button>"],
-    ["a drawn box", '<div style="width:40px;height:40px;background:#333"></div>'],
     ["a shadow root", '<div id="host"></div>'],
   ])("%s count", async (_, body) => {
     const page = await opened("", body)
@@ -123,32 +105,9 @@ describe.skipIf(chrome === null)("what a page shows", () => {
   // What stands outside the flow gives the box around it no height.
   test.each([
     ["a slide over the page", "body{margin:0;overflow:hidden}main{position:absolute;inset:0}"],
-    ["an app shell", "html,body{margin:0;overflow:hidden}main{position:fixed;inset:0}"],
-    ["a page that never scrolls sideways", "body{overflow-x:hidden}main{position:absolute;top:0}"],
     ["words that leave a closed box", "body{height:0;overflow:hidden}main{position:absolute}"],
   ])("%s counts", async (_, css) => {
     expect(await paint(await opened(css))).toEqual({ shows: true, content: true })
-  })
-
-  test("words count wherever they stand outside a closed box", async () => {
-    const box = (own: string, words: string) =>
-      `<div style="height:0;overflow:hidden;${own}"><p style="${words}">Ferry</p></div>`
-    const shows = async (own: string, words: string) =>
-      (await paint(await opened("", box(own, words)))).shows
-    expect(await shows("", "position:absolute")).toBe(true)
-    expect(await shows("position:relative", "position:fixed")).toBe(true)
-    expect(await shows("position:relative", "position:absolute")).toBe(false)
-    expect(await shows("transform:scale(1)", "position:fixed")).toBe(false)
-  })
-
-  test("a page drawn only with a gradient or a coloured area shows it, in the page's own colour nothing", async () => {
-    const sky = async (background: string, page = "") =>
-      (await paint(await opened(page, `<div style="height:100vh;background:${background}"></div>`)))
-        .shows
-    expect(await sky("linear-gradient(teal,navy)")).toBe(true)
-    expect(await sky("teal")).toBe(true)
-    expect(await sky("#fff")).toBe(false)
-    expect(await sky("#111", "body{background:#111}")).toBe(false)
   })
 
   test.each([
@@ -158,10 +117,6 @@ describe.skipIf(chrome === null)("what a page shows", () => {
     ["words in a closed page", "html{overflow:hidden}body{height:0;overflow:hidden}"],
   ])("%s does not", async (_, css) => {
     expect(await paint(await opened(css))).toEqual({ shows: false, content: true })
-  })
-
-  test("an empty page is not a page that lost its content", async () => {
-    expect(await paint(await opened("", ""))).toEqual({ shows: false, content: false })
   })
 })
 

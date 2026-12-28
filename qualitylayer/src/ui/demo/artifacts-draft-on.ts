@@ -1,9 +1,9 @@
-// Draft-on and fold operations for the demo's lasting artifacts (artifacts.ts).
+// Draft-on operations for the demo's lasting artifacts (artifacts.ts).
 
-import type { DraftOn, FoldResult } from "../../core/artifact/format.ts"
-import { ApiError, type DraftedOn, type DraftOnRequest, type FoldRequest } from "../api.ts"
-import { type DemoArtifactsStore, type DemoLasting, type Page, SHA } from "./artifacts-seed.ts"
-import { buildFoldPreview, findLasting } from "./artifacts-views.ts"
+import type { DraftOn } from "../../core/artifact/format.ts"
+import { ApiError, type DraftedOn, type DraftOnRequest } from "../api.ts"
+import type { DemoArtifactsStore, DemoLasting, Page } from "./artifacts-seed.ts"
+import { findLasting } from "./artifacts-views.ts"
 
 export const refuseBadArgs = (message: string): never => {
   throw new ApiError(message, 400, "bad_args")
@@ -113,51 +113,4 @@ export function draftOnArtifact(
   const call: DraftOnCall = { store, task, project, artifact, request, page }
   if (request.draft !== undefined) return attachExistingDraft(call)
   return createNewDraftOn(call)
-}
-
-export function foldDraft(
-  store: DemoArtifactsStore,
-  task: string,
-  request: FoldRequest,
-): FoldResult {
-  const before = buildFoldPreview(store, task, request.draft)
-  if (request.pages.length === 0) refuseBadArgs("choose the pages to fold in")
-  for (const name of request.pages)
-    if (!before.pages.some((p) => p.page === name))
-      refuseBadArgs(`${request.draft} has no page ${name} to fold in`)
-  const stops = before.conflicts.filter((c) => c.blocking && request.pages.includes(c.page))
-  if (stops.length > 0 && request.force !== true)
-    return { folded: false, preview: structuredClone(before) }
-  const draft = store.state.drafts.find((x) => x.task === task && x.name === request.draft)
-  const target = findLasting(store, before.project, before.artifact)
-  const chosen = before.pages.filter(
-    (p) => request.pages.includes(p.page) && p.status !== "unchanged",
-  )
-  if (draft === undefined || target === undefined || chosen.length === 0) {
-    return {
-      folded: true,
-      commit: null,
-      subject: null,
-      files: [],
-      preview: structuredClone(before),
-    }
-  }
-  for (const p of chosen) {
-    store.folded.add(`${draft.name}/${p.page}`)
-    store.moved.add(`${before.artifact}/${p.page}`)
-  }
-  const commitHash = SHA(target.history.length + 10)
-  target.history.unshift({
-    sha: `${commitHash}0000000000000000000000000000000000`.slice(0, 40),
-    at: store.now(),
-    subject: before.message,
-    task: { id: task, title: store.options.markOf(task)?.title ?? task },
-  })
-  return {
-    folded: true,
-    commit: commitHash,
-    subject: before.message,
-    files: chosen.map((p) => `${before.folder}/${p.page}`),
-    preview: structuredClone(buildFoldPreview(store, task, request.draft)),
-  }
 }

@@ -89,7 +89,7 @@ const SUB_USAGE = {
   keep: 'qualitylayer artifact keep <name> [--only-here] [--project] [--to <name>] [--pages <page>[,<page>…]] [--title "<title>"] [--purpose "<line>"] [--link <Claude Design URL>]',
   list: "qualitylayer artifact list [--project] [--task <slug>] [--lasting] [--name <name or title>] [--compact] · artifact list --all [--lasting] [--name <name or title>] (every project) · artifact list --deleted [--all] (Recently deleted, with the command that restores each)",
   check:
-    "qualitylayer artifact check <name> [--project] [--task <slug>] [--page <page>] [--render]",
+    "qualitylayer artifact check <name> [--project] [--task <slug>] [--page <page>] [--render]   (beside a draft of the same name, .qualitylayer/artifacts/<name> is the lasting one)",
   shot: "qualitylayer artifact shot <name> [--page <page>] [--query <state-parameters>] [--width <px>] [--theme light|dark] [--matrix] [--section <label>] [--frame <canvas view> | --revision <history id>] [--views] [--clean] [--out <file>] [--task <slug>] (--views shows every side of a data-ql-view switch in one picture, --clean leaves out data-ql-controls)",
   comments:
     'qualitylayer artifact comments <name> [--task <slug>] [--page <page>] [resolve <id…|all> [--answer "<one line>"]] · artifact comments add <name> [--task <slug>] [--page <page>] [--section <id>] --asked "<the person\'s words>" · artifact comments <name> --resolved · artifact comments <name> reopen|reply <id> --asked "<the person\'s words>" (a task\'s artifacts only)',
@@ -99,10 +99,10 @@ const SUB_USAGE = {
   inspect:
     "qualitylayer artifact inspect <name> [--project] [--page <page>] [--revision <history id>]",
   push: "qualitylayer artifact push <name> --from <html> --if-match <revision|0> [--project]",
-  pull: "qualitylayer artifact pull <name> --out <html> [--project] [--page <page>] [--revision <history id>]",
+  pull: "qualitylayer artifact pull <name> --out <html> [--project] [--task <slug>] [--page <page>] [--revision <history id>]",
   import: "qualitylayer artifact import <name> --from <html> --if-match <revision|0> [--project]",
   export:
-    "qualitylayer artifact export <name> --out <html> [--project] [--page <page>] · artifact export <name> --format html|pdf|png|markdown [--page <page>] [--section <id>] [--state <name>] [--out <file>] · artifact export <name> --format html|pdf|png|markdown --all-pages [--out <file>] (several PNG pages become one .zip; pdf and png need Chrome; a whole artifact as html opens again with open-shared, and --comments adds its open comments)",
+    "qualitylayer artifact export <name> --out <html> [--project] [--task <slug>] [--page <page>] (the page alone, its diagrams drawn) · artifact export <name> --format html|pdf|png|markdown [--page <page>] [--section <id>] [--state <name>] [--out <file>] · artifact export <name> --format html|pdf|png|markdown --all-pages [--out <file>] (several PNG pages become one .zip; pdf and png need Chrome; a whole artifact as html opens again with open-shared, and --comments adds its open comments)",
   share: ARTIFACT_SHARE_USAGE,
   copy: "qualitylayer artifact copy <name> --to <name> --if-match <revision> [--project]",
   rename: "qualitylayer artifact rename <name> --to <name> --if-match <revision> [--project]",

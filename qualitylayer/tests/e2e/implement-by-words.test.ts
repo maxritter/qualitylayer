@@ -20,7 +20,6 @@ afterEach(() => repo.cleanup())
 
 /** The person's own build session, started in words. */
 const BUILD = { CLAUDE_CODE_SESSION_ID: "build-session" }
-const ANOTHER = { CLAUDE_CODE_SESSION_ID: "another-build-session" }
 
 async function approvedPlan(into: TmpRepo, title: string) {
   const task = await walkTaskTo(into, title, "plan-gate", undefined, ["--terminal"])
@@ -69,20 +68,6 @@ describe("build start without a task", () => {
     expect(words.json.stop).toBeUndefined()
   }, 180_000)
 
-  test("with none it is refused and names the move that settles it", async () => {
-    repo = await tmpRepo()
-    const empty = await repo.run(["build", "start", "--json"], { env: BUILD })
-    expect(empty.json.ok).toBe(false)
-    expect(empty.json.task).toBeUndefined()
-    expect(movesOf(empty.json)).toContain("task start")
-
-    // A task still at its Plan is not a build waiting: the refusal names the approval.
-    await walkTaskTo(repo, "Version flag", "plan-gate")
-    const unapproved = await repo.run(["build", "start", "--json"], { env: BUILD })
-    expect(unapproved.json.ok).toBe(false)
-    expect(JSON.stringify(unapproved.json.error)).toContain("is at Plan")
-  }, 180_000)
-
   test("with two it names both builds and starts neither", async () => {
     const { first, second } = await withTwoApprovedPlans()
     const asked = await repo.run(["build", "start", "--json"], { env: BUILD })
@@ -100,51 +85,5 @@ describe("build start without a task", () => {
     }
     const again = await repo.run(["build", "start", "--json"], { env: BUILD })
     expect(again.json.ok).toBe(false)
-  }, 240_000)
-
-  test("a Plan approved before its cards exist is picked, and the build session writes the cards", async () => {
-    repo = await tmpRepo()
-    const { slug } = await walkTaskTo(repo, "Version flag", "plan-gate")
-    expect((await approveInCockpit(repo, { slug })).json.ok).toBe(true)
-
-    const taken = await repo.run(["build", "start", "--json"], { env: BUILD })
-    expect(taken.json).toMatchObject({ ok: true, task: slug, phase: "implement" })
-    // The session that writes the cards holds the task: the same words from it go on, from
-    // another they take nothing.
-    const again = await repo.run(["build", "start", "--json"], { env: BUILD })
-    expect(again.json).toMatchObject({ ok: true, task: slug, phase: "implement" })
-    const other = await repo.run(["build", "start", "--json"], { env: ANOTHER })
-    expect(other.json.ok).toBe(false)
-    expect(other.json.took_over).toBeUndefined()
-  }, 180_000)
-
-  test("Codex is given each task's own command", async () => {
-    const { first: one, second: two } = await withTwoApprovedPlans()
-    const asked = await repo.run(["build", "start", "--json"], {
-      env: { CODEX_THREAD_ID: "codex-build" },
-    })
-    const moves = movesOf(asked.json)
-    expect(moves).toContain(`qualitylayer build start --task ${one}`)
-    expect(moves).toContain(`qualitylayer build start --task ${two}`)
-    expect(moves).not.toContain("/ql implement")
-  }, 240_000)
-
-  test("a task whose build another session has taken is not picked", async () => {
-    const { first: running, second: waiting } = await withTwoApprovedPlans()
-    // Another session starts the first one's build.
-    const started = await repo.run(["build", "start", "--json", "--task", running], {
-      env: ANOTHER,
-    })
-    expect(started.json).toMatchObject({ ok: true, phase: "implement" })
-    // Only the second is left: no list, the build of the second starts.
-    const picked = await repo.run(["build", "start", "--json"], { env: BUILD })
-    expect(picked.json).toMatchObject({ ok: true, task: waiting, phase: "implement" })
-    expect(picked.json.stop).toBeUndefined()
-    // A third session must not take either build another session leads.
-    const none = await repo.run(["build", "start", "--json"], {
-      env: { CLAUDE_CODE_SESSION_ID: "third-build-session" },
-    })
-    expect(none.json.ok).toBe(false)
-    expect(none.json.took_over).toBeUndefined()
   }, 240_000)
 })

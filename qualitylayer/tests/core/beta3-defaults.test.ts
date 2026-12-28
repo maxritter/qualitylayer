@@ -17,12 +17,11 @@ import {
 import { open, readGate, record } from "../../src/core/gate/gate.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { writeRun } from "../../src/core/review/cross-runs.ts"
-import { readPendingWakes } from "../../src/core/run/pending-wake.ts"
 import { createTask, loadTask, readmePath } from "../../src/core/task/store.ts"
 import { independentReviewDue } from "../../src/core/task-flow.ts"
 import { runDeterministicVerify } from "../../src/core/verify-deterministic.ts"
 import { realCtx } from "../../src/ctx.ts"
-import { postGate, postWakeReview } from "../../src/server/api-gates.ts"
+import { postGate } from "../../src/server/api-gates.ts"
 import { parseStatusReport } from "../../src/workflow/mod/qualitylayer/hooks/status.ts"
 import { memCtx } from "../helpers/memCtx.ts"
 import { keepRequest, TASK_PLAN, TASK_PLAN_AGENTS } from "../helpers/taskDocs.ts"
@@ -323,7 +322,7 @@ describe("15.0.0-beta.3 defaults and fixes", () => {
     }
   })
 
-  test("Approve anyway (force: true) settles Plan gate while review is running/unfolded, and wake-review queues review-done wake", async () => {
+  test("Approve anyway (force: true) settles Plan gate while review is running/unfolded", async () => {
     const repo = await tmpRepo()
     try {
       const ctx = realCtx({ cwd: repo.repo, env: { ...process.env, ...repo.env } })
@@ -358,12 +357,6 @@ describe("15.0.0-beta.3 defaults and fixes", () => {
       const opened = await open(ctx, task, "01-plan.md")
       expect(opened.ok).toBe(true)
       const taskId = `${task.repoId}~${task.slug}`
-
-      // Wake-review enqueues a review-done wake for the idle agent.
-      const woke = await postWakeReview(ctx, taskId)
-      expect(woke.ok).toBe(true)
-      const wakes = await readPendingWakes(ctx, task)
-      expect(wakes.some((w) => w.trigger.kind === "review-done")).toBe(true)
 
       // Without force, approval is locked by review_pending.
       const blocked = await record(ctx, task, "approved", { by: "cockpit" })

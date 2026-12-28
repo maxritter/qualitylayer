@@ -143,12 +143,6 @@ export function buildArtifactRoutes(deps: DemoArtifactDeps) {
       onChange()
       return made
     },
-    foldPreview: async (task: string, draft: string) => artifactsDemo.foldPreview(task, draft),
-    foldArtifact: async (task: string, request: Parameters<Api["foldArtifact"]>[1]) => {
-      const result = artifactsDemo.fold(task, request)
-      if (result.folded) onChange()
-      return result
-    },
     artifactComment: (
       where: { scope: "project" | "task"; id: string },
       file: string,

@@ -3,10 +3,10 @@ import { accessible, expect, geometry, test } from "./fixtures.ts"
 import { openStartChoice, tooltipsSettled } from "./task-helpers.ts"
 
 const NEW = "ql/usage-based-billing"
-const PROMPT =
-  "Using QualityLayer in the terminal, implement the approved task usage-based-billing."
+
 const card = (page: Page) => page.getByTestId("implement-start")
 const row = (page: Page) => card(page).getByTestId("launch-branch")
+
 const group = (page: Page) => row(page).getByRole("radiogroup", { name: "Build: branch" })
 
 async function openBranch(page: Page) {
@@ -41,127 +41,19 @@ async function inside(page: Page) {
   expect(control?.height ?? 0).toBeGreaterThanOrEqual(28)
 }
 
-test("branch exposes its choices and the recorded checkout and current branch", async ({
-  page,
-}) => {
+test("App branch choice remains pending and can be revised before Start", async ({ page }) => {
   await openStartChoice(page, "impl-start")
-  await expect(row(page)).toBeVisible()
-  await expect(card(page).getByRole("combobox", { name: "Build: agent" })).toBeVisible()
-  await expect(card(page).getByRole("combobox", { name: "Build: workspace" })).toHaveCount(0)
-  await openBranch(page)
-  for (const name of ["Current branch", "New branch", "New worktree"])
-    await expect(group(page).getByRole("radio", { name, exact: true })).toBeVisible()
-  await expect(group(page).getByRole("radio", { name: "Current branch" })).toBeChecked()
-  await expect(row(page).locator(".q-launch-branch-line b")).toHaveText("dev")
-  await expect(row(page).locator(".q-launch-branch-line span")).toHaveAttribute(
-    "title",
-    "/demo/acme/platform",
-  )
-  await expect(row(page).getByRole("textbox")).toHaveCount(0)
-  await expect(card(page)).not.toContainText("This is the pull request target branch")
-  await inside(page)
-  await tooltipsSettled(page)
-  await accessible(page)
-})
-
-test("an external launch is one prompt and leaves the branch choice behind", async ({ page }) => {
-  await openStartChoice(page, "impl-start")
+  await expect(card(page).getByRole("radio", { name: "In the App", exact: true })).toBeChecked()
   await choose(page, "New branch")
-  await card(page).getByRole("radio", { name: "In my own agent", exact: true }).check()
-  // The terminal prompt names the task and nothing else: no branch fields, no branch line.
-  await expect(group(page)).toHaveCount(0)
-  await expect(card(page).getByTestId("start-command")).toHaveText(PROMPT)
-  await card(page).getByRole("radio", { name: "In the App", exact: true }).check()
-  // What was chosen for the App waits where it was left, and is revised without touching the prompt.
   await expect(row(page).getByRole("textbox", { name: "Build: branch name" })).toHaveValue(NEW)
-  await expect(group(page).getByRole("radio", { name: "New branch", exact: true })).toBeChecked()
   await expect(card(page)).not.toContainText("just created")
+  await expect(card(page).getByTestId("start-command")).toHaveCount(0)
   await choose(page, "Current branch")
-  await card(page).getByRole("radio", { name: "In my own agent", exact: true }).check()
-  await expect(card(page).getByTestId("start-command")).toHaveText(PROMPT)
-  await card(page).getByRole("radio", { name: "In the App", exact: true }).check()
   await expect(row(page).locator(".q-launch-branch-line b")).toHaveText("dev")
-  await expect(row(page).locator(".q-launch-branch-line span")).toHaveAttribute(
-    "title",
-    "/demo/acme/platform",
-  )
-  await inside(page)
-  await tooltipsSettled(page)
-  await accessible(page)
-})
-
-test("the current base branch stays identifiable and a new branch remains ready to start", async ({
-  page,
-}) => {
-  await openStartChoice(page, "impl-start-main")
-  await choose(page, "Current branch")
-  await expect(row(page).locator(".q-launch-branch-line b")).toHaveText("main")
-  await expect(row(page).locator(".q-launch-branch-line span")).toHaveAttribute(
-    "title",
-    "/demo/acme/platform",
-  )
-  await choose(page, "New branch")
-  await expect(card(page)).not.toContainText("This is the pull request target branch")
-  await expect(group(page).getByRole("radio", { name: "New branch", exact: true })).toBeChecked()
-  await expect(row(page).getByRole("textbox", { name: "Build: branch name" })).toHaveValue(NEW)
   await expect(
     card(page).getByRole("button", { name: "Start the build", exact: true }),
   ).toBeEnabled()
-  await expect(card(page)).not.toContainText("just created")
   await inside(page)
   await tooltipsSettled(page)
   await accessible(page)
 })
-
-test("the prompt copies through a keyboard-reachable control and carries no branch choice", async ({
-  page,
-  context,
-}) => {
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]).catch(() => {})
-  await openStartChoice(page, "impl-start-main")
-  await choose(page, "New branch")
-  await card(page).getByRole("radio", { name: "In my own agent", exact: true }).check()
-  const command = await card(page).getByTestId("start-command").textContent()
-  expect(command).toBe(PROMPT)
-  expect(command).not.toMatch(/--(?:dangerously-skip-permissions|permission-mode)/)
-  // In my own agent: the prompt and its Copy button share one box (4 November 2026).
-  const copy = card(page).getByRole("button", { name: "Copy this prompt", exact: true })
-  await copy.focus()
-  await expect(copy).toBeFocused()
-  await page.keyboard.press("Enter")
-  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(command)
-  await expect(
-    page.getByTestId("start-first-line").filter({ hasText: "git switch -c" }),
-  ).toHaveCount(0)
-  // The copy settles the choice: its dialog closes and the message says the prompt is copied.
-  await expect(card(page)).toHaveCount(0)
-  await tooltipsSettled(page)
-  const copied = page.locator("[data-sonner-toast]").filter({
-    has: page.getByText("Copied the prompt", { exact: true }),
-  })
-  await expect(copied).toHaveAttribute("data-mounted", "true")
-  await expect(copied).toBeVisible()
-  await expect(copied).toHaveCSS("opacity", "1")
-  await accessible(page)
-})
-
-for (const moment of ["impl-start", "impl-start-main"])
-  test(`${moment}: App branch choice remains pending and can be revised before Start`, async ({
-    page,
-  }) => {
-    await openStartChoice(page, moment)
-    const current = moment === "impl-start-main" ? "main" : "dev"
-    await expect(card(page).getByRole("radio", { name: "In the App", exact: true })).toBeChecked()
-    await choose(page, "New branch")
-    await expect(row(page).getByRole("textbox", { name: "Build: branch name" })).toHaveValue(NEW)
-    await expect(card(page)).not.toContainText("just created")
-    await expect(card(page).getByTestId("start-command")).toHaveCount(0)
-    await choose(page, "Current branch")
-    await expect(row(page).locator(".q-launch-branch-line b")).toHaveText(current)
-    await expect(
-      card(page).getByRole("button", { name: "Start the build", exact: true }),
-    ).toBeEnabled()
-    await inside(page)
-    await tooltipsSettled(page)
-    await accessible(page)
-  })

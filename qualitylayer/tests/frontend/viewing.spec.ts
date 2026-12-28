@@ -136,7 +136,7 @@ const test = base.extend<
 test("Plan and Reader sections, artifact navigation and Home publish only their current viewing identity", async ({
   page,
   app,
-}, info) => {
+}) => {
   test.setTimeout(90_000)
   const locations: Record<string, unknown>[] = []
   const failures: string[] = []
@@ -161,22 +161,6 @@ test("Plan and Reader sections, artifact navigation and Home publish only their 
       { timeout: 15_000 },
     )
     .toBe(true)
-  if (info.project.name === "desktop-light") {
-    const evidence = join(
-      root,
-      "..",
-      "docs/plans/2026-10-14-agent-native-pattern-adoption/evidence",
-    )
-    mkdirSync(evidence, { recursive: true })
-    for (const width of [1360, 760]) {
-      await page.setViewportSize({ width, height: 1000 })
-      await expect(page.getByTestId("task-view")).toBeVisible()
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
-        true,
-      )
-      await page.screenshot({ path: join(evidence, `slice-8-${width}.png`) })
-    }
-  }
   await page.goto(`${task}/${encodeURIComponent("artifacts/incident-alerts.html")}`)
   await expect(page.getByTestId("task-head").getByRole("heading")).toContainText("Incident alerts")
   await expect
@@ -198,16 +182,6 @@ test("Plan and Reader sections, artifact navigation and Home publish only their 
       { timeout: 15_000 },
     )
     .toBe(true)
-  if (info.project.name === "desktop-light") {
-    for (const width of [1360, 760]) {
-      await page.setViewportSize({ width, height: 1000 })
-      await expect(page.getByTestId("artifact-canvas")).toBeVisible()
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
-        true,
-      )
-      await page.screenshot({ path: info.outputPath(`viewing-artifact-${width}.png`) })
-    }
-  }
   await page.goto(`${app.base}/?in=app#/`)
   await expect(page.getByTestId("home")).toBeVisible()
   await expect.poll(() => locations.at(-1), { timeout: 15_000 }).toEqual({ clear: true })

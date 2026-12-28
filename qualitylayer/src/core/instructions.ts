@@ -62,6 +62,7 @@ export function withThreeStepHeadings(text: string): string {
   return changed ? lines.join("\n") : text
 }
 
+// Until version 17: instructions with the seven steps' headings, which 15.x still renamed.
 /**
  * Rename the earlier steps' headings in `~/.qualitylayer/instructions.md` once, keeping the file as
  * it was beside it (`instructions.seven-steps.md`, never overwritten). A file with none of them is

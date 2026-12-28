@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { matrixViews, STOP_PAGE_WIDTH } from "../../src/cli/commands/artifact-render.ts"
+import { matrixViews } from "../../src/cli/commands/artifact-render.ts"
 
 test("default surfaces retain both themes and phone, desktop-only designs use a compact desktop", () => {
   const widths = (html: string) => matrixViews(1440, html).map((v) => [v.width, v.theme])
@@ -21,5 +21,7 @@ test("default surfaces retain both themes and phone, desktop-only designs use a 
 })
 
 test("a stop's page is drawn as wide as the App shows it beside the agent, not for a phone", () => {
-  expect(matrixViews(1280, "", STOP_PAGE_WIDTH).map((v) => v.width)).toEqual([1280, 1280, 680, 680])
+  expect(matrixViews(1280, "", "artifacts/page-plan.html").map((v) => v.width)).toEqual([
+    1280, 1280, 680, 680,
+  ])
 })

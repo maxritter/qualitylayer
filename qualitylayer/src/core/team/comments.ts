@@ -32,6 +32,7 @@ type Where = Pick<Task, "runtimeDir">
 const filePath = (task: Where) => join(task.runtimeDir, "team-comments.json")
 const lockPath = (task: Where) => join(task.runtimeDir, "team-comments.lock")
 
+// Until version 17: `team-comments.json`, which 15.x still read and answered.
 export async function readTeamComments(ctx: Ctx, task: Where): Promise<TeamComment[]> {
   if (await hasAnnotationMigration(ctx, task)) return []
   if (!(await ctx.fs.exists(filePath(task)))) return []

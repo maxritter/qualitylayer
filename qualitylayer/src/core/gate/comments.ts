@@ -37,7 +37,6 @@ export {
   reviewAsk,
 } from "./comment-types.ts"
 export {
-  askAgain,
   claimForHelper,
   markPullRequestNotes,
   markTold,

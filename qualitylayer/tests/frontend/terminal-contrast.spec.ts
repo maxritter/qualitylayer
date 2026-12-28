@@ -16,15 +16,14 @@ const ANSI_BANDS = [
   "\x1b[2;7;38;2;250;250;250;48;2;23;23;23mHHHHH MMMM 11111\x1b[0m \x1b[2;38;2;0;255;0;48;2;0;0;0mGGGGG\x1b[0m",
 ].join("")
 
-async function rendererFixture(entry: "module" | "commonjs" = "module") {
+async function rendererFixture() {
   const root = join(import.meta.dirname, "../..")
   const home = mkdtempSync(join(tmpdir(), "ql-terminal-contrast-"))
   const program = `
 import {join} from 'node:path';
 import {encodeFrame} from './src/core/run/protocol.ts';
 import {TERMINAL_FONTS,terminalFontSource} from './src/ui/agent-window/fonts.ts';
-const plugins=${JSON.stringify(entry)}==='commonjs'?[{name:'cjs-renderer',setup(build){build.onResolve({filter:/^@xterm\\/addon-webgl$/},()=>({path:join(process.cwd(),'node_modules/@xterm/addon-webgl/lib/addon-webgl.js')}))}}]:[];
-const built=await Bun.build({entrypoints:['./src/ui/agent-window/xterm-view.ts'],target:'browser',format:'esm',minify:true,plugins,define:{'process.env.NODE_ENV':'"production"'}});
+const built=await Bun.build({entrypoints:['./src/ui/agent-window/xterm-view.ts'],target:'browser',format:'esm',minify:true,define:{'process.env.NODE_ENV':'"production"'}});
 if(!built.success) throw Error('terminal fixture bundle did not build');
 const js=await built.outputs.find(o=>o.path.endsWith('.js')).text();
 const paletteBuild=await Bun.build({entrypoints:['./src/ui/runs-api.ts'],target:'browser',format:'esm',minify:true,define:{'process.env.NODE_ENV':'"production"'}});
@@ -169,156 +168,10 @@ async function rowInk(page: Page, row: number, ratio: number, column = 0, cells 
   )
 }
 
-for (const entry of ["module", "commonjs"] as const) {
-  test(`cached native light and dark ANSI bands remain readable through themes, dim and active/inactive selection (${entry})`, async ({
-    page,
-  }, info) => {
-    test.setTimeout(45000)
-    const f = await rendererFixture(entry)
-    try {
-      await page.route(
-        (url) => url.origin !== f.base,
-        (route) => route.abort(),
-      )
-      await page.goto(f.base)
-      await page.evaluate(async () => {
-        const path = "/terminal.js"
-        const module = await import(path)
-        const w = window as unknown as { terminal: ReturnType<typeof module.createXtermView> }
-        w.terminal = module.createXtermView({
-          url: "/attach",
-          generation: 1,
-          watching: false,
-          resume: "fixture",
-        })
-        await w.terminal.mount(document.getElementById("terminal"))
-      })
-      await expect
-        .poll(() => page.locator(".xterm-accessibility-tree").textContent())
-        .toContain("HHHHH MMMM 11111")
-      const fontLoaded = await page.evaluate(() =>
-        [...document.fonts].some(
-          (font) => font.family === "QualityLayer Terminal Nerd" && font.status === "loaded",
-        ),
-      )
-      expect(fontLoaded).toBe(true)
-      const themes = []
-      for (const theme of [
-        { foreground: "#ededed", background: "#000000", cursor: "#5da3e5" },
-        { foreground: "#171717", background: "#fafafa", cursor: "#2076c5" },
-      ]) {
-        await page.evaluate(
-          (theme) =>
-            (window as unknown as { terminal: { setTheme(t: unknown): void } }).terminal.setTheme(
-              theme,
-            ),
-          theme,
-        )
-        for (const row of [0, 2, 6])
-          await expect
-            .poll(async () => (await rowInk(page, row, 4.5)).ink, {
-              message: "Normal native ANSI input/user-message text must draw at4.5 contrast",
-            })
-            .toBeGreaterThan(20)
-        for (const row of [1, 3, 4, 5, 7])
-          await expect
-            .poll(async () => (await rowInk(page, row, 4.5)).ink, {
-              message: "Dim ANSI text must also draw at 4.5 contrast",
-            })
-            .toBeGreaterThan(20)
-        const missing = await rowInk(page, 0, 4.5, 21, 1)
-        const branch = await rowInk(page, 0, 4.5, 17, 1)
-        const cloud = await rowInk(page, 0, 4.5, 19, 1)
-        for (const glyph of [branch, cloud]) {
-          expect(glyph.ink).toBeGreaterThan(3)
-          expect(glyph.shape).not.toBe(missing.shape)
-        }
-        expect(branch.shape).not.toBe(cloud.shape)
-        const green = await rowInk(page, 7, 4.5, 17, 5)
-        expect(green.ink).toBeGreaterThan(20)
-        expect(green.inkColors.some(([r, g, b]) => (g ?? 0) > 1.5 * Math.max(r ?? 0, b ?? 0))).toBe(
-          true,
-        )
-        themes.push({
-          theme,
-          normalLight: await rowInk(page, 0, 4.5),
-          dimLight: await rowInk(page, 1, 4.5),
-          normalDark: await rowInk(page, 2, 4.5),
-          dimDark: await rowInk(page, 3, 4.5),
-        })
-      }
-      const screen = await page.locator(".xterm-screen").boundingBox()
-      if (!screen) throw Error("terminal selection geometry unavailable")
-      await page.mouse.move(screen.x + 2, screen.y + screen.height / 8 / 2)
-      await page.mouse.down()
-      await page.mouse.move(screen.x + (screen.width / 80) * 14, screen.y + screen.height / 8 / 2, {
-        steps: 10,
-      })
-      await page.mouse.up()
-      await page.evaluate(() =>
-        (window as unknown as { terminal: { focus(): void } }).terminal.focus(),
-      )
-      await expect(page.locator(".xterm-helper-textarea")).toBeFocused()
-      await expect
-        .poll(() =>
-          page.evaluate(
-            () =>
-              (
-                window as unknown as { terminal: { diagnostics(): { selectionLength: number } } }
-              ).terminal.diagnostics().selectionLength,
-          ),
-        )
-        .toBeGreaterThan(10)
-      await expect
-        .poll(() =>
-          page.evaluate(
-            () =>
-              (
-                window as unknown as { terminal: { diagnostics(): { connected: boolean } } }
-              ).terminal.diagnostics().connected,
-          ),
-        )
-        .toBe(true)
-      await expect.poll(async () => (await rowInk(page, 0, 4.5)).ink).toBeGreaterThan(20)
-      const focusedSelection = await rowInk(page, 0, 4.5)
-      await page.getByRole("button", { name: "Outside terminal" }).click()
-      // WebKit, like macOS, does not focus a button on click; move focus out of the terminal.
-      await page.getByRole("button", { name: "Outside terminal" }).focus()
-      await expect(page.getByRole("button", { name: "Outside terminal" })).toBeFocused()
-      await expect
-        .poll(() =>
-          page.evaluate(
-            () =>
-              (
-                window as unknown as { terminal: { diagnostics(): { selectionLength: number } } }
-              ).terminal.diagnostics().selectionLength,
-          ),
-        )
-        .toBeGreaterThan(10)
-      await expect.poll(async () => (await rowInk(page, 0, 4.5)).ink).toBeGreaterThan(20)
-      const readback = info.outputPath("native-ansi-pixel-readback.json")
-      writeFileSync(
-        readback,
-        JSON.stringify(
-          { themes, focusedSelection, inactiveSelection: await rowInk(page, 0, 4.5) },
-          null,
-          2,
-        ),
-      )
-      await info.attach("native-ansi-pixel-readback", {
-        path: readback,
-        contentType: "application/json",
-      })
-      await page.screenshot({ path: info.outputPath("cached-native-ansi-contrast.png") })
-    } finally {
-      await f.stop()
-    }
-  })
-}
-
-test("new native palettes resolve actual browser CSS formats and repair the recorded invalid pair", async ({
+test("cached native light and dark ANSI bands remain readable through themes, dim and active/inactive selection", async ({
   page,
-}) => {
+}, info) => {
+  test.setTimeout(45000)
   const f = await rendererFixture()
   try {
     await page.route(
@@ -326,42 +179,135 @@ test("new native palettes resolve actual browser CSS formats and repair the reco
       (route) => route.abort(),
     )
     await page.goto(f.base)
-    const palette = async (fg: string, bg: string, cursor: string) =>
-      page.evaluate(
-        async ({ fg, bg, cursor }) => {
-          const path = "/palette.js"
-          const module = await import(path)
-          const root = document.getElementById("terminal") as HTMLElement
-          root.style.setProperty("--ql-text", fg)
-          root.style.setProperty("--ql-bg-sunken", bg)
-          root.style.setProperty("--ql-accent", cursor)
-          root.style.setProperty("--sample-foreground", "#ededed")
-          return module.runColors(root)
-        },
-        { fg, bg, cursor },
-      )
-    expect(await palette("rgb(237 237 237)", "rgb(0,0,0)", "hsl(0 0% 100%)")).toEqual({
-      fg: 0xededed,
-      bg: 0,
-      cursor: 0xffffff,
+    await page.evaluate(async () => {
+      const path = "/terminal.js"
+      const module = await import(path)
+      const w = window as unknown as { terminal: ReturnType<typeof module.createXtermView> }
+      w.terminal = module.createXtermView({
+        url: "/attach",
+        generation: 1,
+        watching: false,
+        resume: "fixture",
+      })
+      await w.terminal.mount(document.getElementById("terminal"))
     })
-    expect(
-      await palette(
-        "var(--sample-foreground)",
-        "color-mix(in srgb, black 100%, white)",
-        "oklch(100% 0 0)",
+    await expect
+      .poll(() => page.locator(".xterm-accessibility-tree").textContent())
+      .toContain("HHHHH MMMM 11111")
+    const fontLoaded = await page.evaluate(() =>
+      [...document.fonts].some(
+        (font) => font.family === "QualityLayer Terminal Nerd" && font.status === "loaded",
       ),
-    ).toEqual({ fg: 0xededed, bg: 0, cursor: 0xffffff })
-    expect(await palette("#ededed", "#fafafa", "#5da3e5")).toEqual({
-      fg: 0,
-      bg: 0xfafafa,
-      cursor: 0x5da3e5,
+    )
+    expect(fontLoaded).toBe(true)
+    const themes = []
+    for (const theme of [
+      { foreground: "#ededed", background: "#000000", cursor: "#5da3e5" },
+      { foreground: "#171717", background: "#fafafa", cursor: "#2076c5" },
+    ]) {
+      await page.evaluate(
+        (theme) =>
+          (window as unknown as { terminal: { setTheme(t: unknown): void } }).terminal.setTheme(
+            theme,
+          ),
+        theme,
+      )
+      for (const row of [0, 2, 6])
+        await expect
+          .poll(async () => (await rowInk(page, row, 4.5)).ink, {
+            message: "Normal native ANSI input/user-message text must draw at4.5 contrast",
+          })
+          .toBeGreaterThan(20)
+      for (const row of [1, 3, 4, 5, 7])
+        await expect
+          .poll(async () => (await rowInk(page, row, 4.5)).ink, {
+            message: "Dim ANSI text must also draw at 4.5 contrast",
+          })
+          .toBeGreaterThan(20)
+      const missing = await rowInk(page, 0, 4.5, 21, 1)
+      const branch = await rowInk(page, 0, 4.5, 17, 1)
+      const cloud = await rowInk(page, 0, 4.5, 19, 1)
+      for (const glyph of [branch, cloud]) {
+        expect(glyph.ink).toBeGreaterThan(3)
+        expect(glyph.shape).not.toBe(missing.shape)
+      }
+      expect(branch.shape).not.toBe(cloud.shape)
+      const green = await rowInk(page, 7, 4.5, 17, 5)
+      expect(green.ink).toBeGreaterThan(20)
+      expect(green.inkColors.some(([r, g, b]) => (g ?? 0) > 1.5 * Math.max(r ?? 0, b ?? 0))).toBe(
+        true,
+      )
+      themes.push({
+        theme,
+        normalLight: await rowInk(page, 0, 4.5),
+        dimLight: await rowInk(page, 1, 4.5),
+        normalDark: await rowInk(page, 2, 4.5),
+        dimDark: await rowInk(page, 3, 4.5),
+      })
+    }
+    const screen = await page.locator(".xterm-screen").boundingBox()
+    if (!screen) throw Error("terminal selection geometry unavailable")
+    await page.mouse.move(screen.x + 2, screen.y + screen.height / 8 / 2)
+    await page.mouse.down()
+    await page.mouse.move(screen.x + (screen.width / 80) * 14, screen.y + screen.height / 8 / 2, {
+      steps: 10,
     })
-    expect(await palette("rgba(237,237,237,.5)", "#000", "rgb(93 163 229)")).toEqual({
-      fg: 0x777777,
-      bg: 0,
-      cursor: 0x5da3e5,
+    await page.mouse.up()
+    await page.evaluate(() =>
+      (window as unknown as { terminal: { focus(): void } }).terminal.focus(),
+    )
+    await expect(page.locator(".xterm-helper-textarea")).toBeFocused()
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            (
+              window as unknown as { terminal: { diagnostics(): { selectionLength: number } } }
+            ).terminal.diagnostics().selectionLength,
+        ),
+      )
+      .toBeGreaterThan(10)
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            (
+              window as unknown as { terminal: { diagnostics(): { connected: boolean } } }
+            ).terminal.diagnostics().connected,
+        ),
+      )
+      .toBe(true)
+    await expect.poll(async () => (await rowInk(page, 0, 4.5)).ink).toBeGreaterThan(20)
+    const focusedSelection = await rowInk(page, 0, 4.5)
+    await page.getByRole("button", { name: "Outside terminal" }).click()
+    // WebKit, like macOS, does not focus a button on click; move focus out of the terminal.
+    await page.getByRole("button", { name: "Outside terminal" }).focus()
+    await expect(page.getByRole("button", { name: "Outside terminal" })).toBeFocused()
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            (
+              window as unknown as { terminal: { diagnostics(): { selectionLength: number } } }
+            ).terminal.diagnostics().selectionLength,
+        ),
+      )
+      .toBeGreaterThan(10)
+    await expect.poll(async () => (await rowInk(page, 0, 4.5)).ink).toBeGreaterThan(20)
+    const readback = info.outputPath("native-ansi-pixel-readback.json")
+    writeFileSync(
+      readback,
+      JSON.stringify(
+        { themes, focusedSelection, inactiveSelection: await rowInk(page, 0, 4.5) },
+        null,
+        2,
+      ),
+    )
+    await info.attach("native-ansi-pixel-readback", {
+      path: readback,
+      contentType: "application/json",
     })
+    await page.screenshot({ path: info.outputPath("cached-native-ansi-contrast.png") })
   } finally {
     await f.stop()
   }

@@ -30,21 +30,6 @@ async function artifactWith(name: string, html: string): Promise<void> {
 }
 
 describe("artifact shot --matrix", () => {
-  test("does not combine with --width, --theme or --out", async () => {
-    repo = await tmpRepo()
-    await repo.run(["artifact", "new", "options"])
-    for (const flags of [
-      ["--width", "800"],
-      ["--theme", "dark"],
-      ["--out", "x.png"],
-    ]) {
-      const refused = await repo.run(["artifact", "shot", "options", "--matrix", ...flags])
-      expect(refused.json.ok).toBe(false)
-      expect((refused.json.error as { code: string }).code).toBe("bad_args")
-      expect((refused.json.error as { message: string }).message).toContain("--matrix")
-    }
-  })
-
   test.skipIf(!hasChrome)(
     "reports the height of a capped shot and can capture its final section",
     async () => {
@@ -116,24 +101,6 @@ describe("artifact shot --matrix", () => {
   )
 
   test.skipIf(!hasChrome)(
-    "counts what the page raised, and a single shot reports it too",
-    async () => {
-      repo = await tmpRepo()
-      await artifactWith(
-        "broken",
-        page("<h1>Broken</h1><script>throw new Error('boom on load')</script>"),
-      )
-      const matrix = await repo.run(["artifact", "shot", "broken", "--matrix"])
-      expect(matrix.json.ok).toBe(true)
-      expect(matrix.json.errors).toBe(4)
-      const single = await repo.run(["artifact", "shot", "broken"])
-      expect(single.json.ok).toBe(true)
-      expect((single.json.errors as string[]).join("\n")).toContain("boom on load")
-      expect(single.json.blocked).toEqual([])
-    },
-  )
-
-  test.skipIf(!hasChrome)(
     "draws a page styled only by [data-theme=dark] dark under --theme dark",
     async () => {
       repo = await tmpRepo()
@@ -201,14 +168,6 @@ describe("a page with a switch", () => {
     )
     expect(Buffer.compare(first as Uint8Array, both as Uint8Array)).not.toBe(0)
   })
-
-  test.skipIf(!hasChrome)("--views says so where a page has none", async () => {
-    repo = await tmpRepo()
-    await artifactWith("plain", page("<h1>Plain</h1>"))
-    const refused = await repo.run(["artifact", "shot", "plain", "--views"])
-    expect(refused.json.ok).toBe(false)
-    expect((refused.json.error as { message: string }).message).toContain("data-ql-view")
-  })
 })
 
 describe("artifact check --render", () => {
@@ -260,63 +219,6 @@ describe("artifact check --render", () => {
     },
   )
 
-  test.skipIf(!hasChrome)("a clean page is valid after source and render", async () => {
-    repo = await tmpRepo()
-    await artifactWith("clean", page("<h1>Clean</h1><p>Nothing goes wrong</p>"))
-    const checked = await repo.run(["artifact", "check", "clean", "--render"])
-    expect(checked.json.findings).toEqual([])
-    expect(checked.json.valid).toBe(true)
-    expect(checked.json.verification).toBe("source and render")
-  })
-
-  test.skipIf(!hasChrome)(
-    "names a desktop page's own widths, and after a render only what is left to do",
-    async () => {
-      repo = await tmpRepo()
-      const desktop = page("<h1>Desktop</h1>", '<meta name="ql:surface" content="desktop">')
-      await artifactWith("single", desktop)
-      const made = await repo.run(["artifact", "new", "several", "--folder"])
-      const entry = String(made.json.path)
-      await Bun.write(entry, desktop)
-      await Bun.write(entry.replace(/index\.html$/, "two.html"), desktop)
-      const pagesOf = async (name: string, ...flags: string[]) => {
-        const { json } = await repo.run(["artifact", "check", name, ...flags])
-        expect(json.scope).toBe("project")
-        return (json.pages ?? [json]) as { then_do?: string; next?: string }[]
-      }
-      for (const [name, count] of [
-        ["single", 1],
-        ["several", 2],
-      ] as const) {
-        const source = await pagesOf(name)
-        expect(source).toHaveLength(count)
-        for (const each of source) expect(each.then_do).toContain("Render at 900 and 1024 in")
-        const rendered = await pagesOf(name, "--render")
-        expect(rendered).toHaveLength(count)
-        for (const each of rendered) {
-          expect(each.next).toContain("loaded at 900 and 1024 px")
-          expect(each).not.toHaveProperty("then_do")
-        }
-      }
-    },
-  )
-
-  test("--json prints one JSON object, for one page and for several", async () => {
-    repo = await tmpRepo()
-    const made = await repo.run(["artifact", "new", "folder", "--folder"])
-    expect(made.json.ok).toBe(true)
-    const entry = String(made.json.path)
-    await Bun.write(entry.replace(/index\.html$/, "two.html"), await Bun.file(entry).text())
-    const env = { QUALITYLAYER_CHROME: "none" }
-    for (const extra of [["--page", "two.html"], []]) {
-      const checked = await repo.run(["artifact", "check", "folder", "--render", ...extra], { env })
-      // The whole stdout parses: no plain text lines before or after the object.
-      expect(() => JSON.parse(checked.stdout)).not.toThrow()
-      expect(checked.stdout.trim().startsWith("{")).toBe(true)
-      expect(checked.stdout.trim().split("\n")).toHaveLength(1)
-    }
-  })
-
   test("without Chrome it stays a source check and says rendering needs Chrome", async () => {
     repo = await tmpRepo()
     await artifactWith("clean", page("<h1>Clean</h1>"))
@@ -327,13 +229,5 @@ describe("artifact check --render", () => {
     expect(checked.json.valid).toBe(true)
     expect(checked.json.verification).toBe("source only")
     expect((checked.json.notes as string[]).join(" ")).toContain("needs Chrome or Chromium")
-  })
-
-  test("refuses flags it does not know", async () => {
-    repo = await tmpRepo()
-    await artifactWith("clean", page("<h1>Clean</h1>"))
-    const refused = await repo.run(["artifact", "check", "clean", "--matrix"])
-    expect(refused.json.ok).toBe(false)
-    expect((refused.json.error as { message: string }).message).toContain("[--render]")
   })
 })

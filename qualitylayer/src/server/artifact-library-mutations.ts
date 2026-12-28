@@ -15,7 +15,7 @@ import { locate, type Project } from "./api.ts"
 import { badLibraryArg, rootsOf } from "./artifact-library-tasks.ts"
 import { findProject, projectHomes } from "./artifacts.ts"
 
-export { draftOnOfTask, foldPreviewOfTask, foldTaskDraft } from "./artifact-library-draft-ops.ts"
+export { draftOnOfTask } from "./artifact-library-draft-ops.ts"
 export { manageLasting } from "./artifact-library-manage.ts"
 
 type KeepBody = Record<string, unknown>

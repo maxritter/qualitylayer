@@ -1,11 +1,14 @@
 import { expect, test } from "bun:test"
 import { join } from "node:path"
 import { readAttestations } from "../../src/core/attestations.ts"
+import { take } from "../../src/core/gate/comments.ts"
 import { open, readGate } from "../../src/core/gate/gate.ts"
+import { attachmentDir } from "../../src/core/interaction-docs/attachments.ts"
 import { flattenItems } from "../../src/core/items.ts"
 import { verifyVerbCmd } from "../../src/core/next.ts"
 import { sayInReview } from "../../src/core/review/threads.ts"
 import { readShipRecord } from "../../src/core/ship/choice.ts"
+import { takeTeam } from "../../src/core/team/comments.ts"
 import type { TaskDetail } from "../../src/server/api.ts"
 import { createHandler } from "../../src/server/serve.ts"
 import { Hub } from "../../src/server/watch.ts"
@@ -251,4 +254,49 @@ test("a required teammate ask left in an old task folder does not lock the owner
   expect((await f.detail()).gate?.locked).toBeNull()
   expect((await f.approve()).status).toBe(200)
   expect(await readAttestations(f.ctx, f.task)).toEqual([])
+})
+
+test("an open task from before the update shows its reviewers' comments and saved files, lets the person approve, and hands both to the agent", async () => {
+  const f = await reviewing()
+  const { runtimeDir } = f.task
+  const answer = { name: "steps.txt", type: "text/plain" as const, size: 9 }
+  const path = join(attachmentDir(f.task, "c1-old"), answer.name)
+  await f.ctx.fs.mkdir(attachmentDir(f.task, "c1-old"))
+  await f.ctx.fs.writeFile(path, "try again")
+  const reply = { id: "r1", author: { name: "You", email: "" }, text: "Yes", at: 3, via: "app" }
+  const said = { doc: "03-verify.md", quote: "", created: 1 }
+  const reviewers = [
+    { ...said, id: "team-1", source: "team", author: "Ben", remark: "Fine by me" },
+    { ...said, id: "link-2", source: "link", author: "Guest", remark: "Is it fast?" },
+  ]
+  await f.ctx.fs.writeFile(
+    join(runtimeDir, "comments.json"),
+    JSON.stringify([
+      { ...said, id: "c1-old", remark: "See my steps", files: [{ ...answer, path }] },
+      { ...reviewers[0], verdict: "approve", teamReplies: [reply], delivered: true },
+      { ...reviewers[1], verdict: "changes", delivered: true },
+    ]),
+  )
+  await f.ctx.fs.writeFile(
+    join(runtimeDir, "team-comments.json"),
+    JSON.stringify([{ ...reviewers[0], id: "team-9", remote_id: "9", remark: "One more" }]),
+  )
+
+  const view = await f.detail()
+  expect(view.comments.map((c) => [c.id, c.author, c.remark])).toEqual([
+    ["c1-old", undefined, "See my steps"],
+    ["team-1", "Ben", "Fine by me"],
+    ["link-2", "Guest", "Is it fast?"],
+    ["team-9", "Ben", "One more"],
+  ])
+  const threads = await f.call(`${f.route}/interaction/docs/threads`)
+  expect(JSON.stringify(await threads.json())).toContain('"text":"Yes"')
+  expect(view.comments[0]?.files).toEqual([{ ...answer, path }])
+
+  expect(view.gate?.locked).toBeNull()
+  expect((await f.approve()).status).toBe(200)
+  expect((await readGate(f.ctx, f.task))?.decision).toBe("approved")
+  const heard = await take(f.ctx, f.task)
+  expect(heard.find((c) => c.id === "c1-old")?.files?.[0]?.path).toBe(path)
+  expect((await takeTeam(f.ctx, f.task)).map((c) => c.id)).toEqual(["team-9"])
 })

@@ -12,12 +12,11 @@ import { extractTaskFlag, withTask } from "./cli/commands/shared.ts"
 import { statuslineCmd } from "./cli/commands/statusline.ts"
 import { verifySubUsage } from "./cli/commands/verify.ts"
 import { installView } from "./cli/install-view.ts"
-import { emit } from "./cli/output.ts"
 import { recordCall } from "./core/live/record.ts"
 import { ownValue } from "./core/own-value.ts"
 import { refreshCurrent } from "./core/pages/refresh.ts"
 import { VERSION } from "./core/version.ts"
-import { type Ctx, err, type Result } from "./ctx.ts"
+import type { Ctx, Result } from "./ctx.ts"
 import { withTaskMemory } from "./task-memory.ts"
 
 /** The same command with the environment naming the task, as `--task <slug>` does for any command. */
@@ -89,10 +88,8 @@ function helpPage(topic: string | undefined, texts: HelpTexts): string {
 }
 
 function handleHelpOrMeta(
-  argv: string[],
   command: string | undefined,
   rest: string[],
-  json: boolean,
   meta: HelpTexts,
 ): number | null {
   if (command === undefined || command === "help" || command === "--help") {
@@ -102,39 +99,6 @@ function handleHelpOrMeta(
   if (command === "--version" || command === "version") {
     console.log(VERSION)
     return 0
-  }
-  // Legacy HTML artifact commands once used `design <new|open|...>`: redirect those subcommands to
-  // `artifact`, while letting the structured `design <init|inspect|apply|check|export>` CLI run.
-  const LEGACY_ARTIFACT_SUBS = new Set([
-    "new",
-    "open",
-    "list",
-    "keep",
-    "fold",
-    "draft",
-    "guide",
-    "review",
-    "comment",
-    "resolve",
-    "archive",
-    "restore",
-    "delete",
-    "rename",
-    "copy",
-    "serve",
-  ])
-  if (command === "design" && rest[0] !== undefined && LEGACY_ARTIFACT_SUBS.has(rest[0])) {
-    const same = argv
-      .slice(argv.indexOf("design") + 1)
-      .filter((arg) => arg !== "--json")
-      .join(" ")
-    return emit(
-      err({
-        code: "bad_args",
-        message: `"design" is now "artifact": run qualitylayer artifact${same === "" ? "" : ` ${same}`}`,
-      }),
-      json,
-    )
   }
   if (asksGeneralHelp(command, rest)) {
     // `artifact <sub> --help` and `quality <sub> --help` print that subcommand's own usage.
@@ -163,12 +127,11 @@ export const SPECIAL_COMMANDS = Object.keys(DIRECT_SPECIAL)
 
 export async function runSpecialCommand(
   ctx: Ctx,
-  argv: string[],
   parsed: { command: string | undefined; rest: string[]; json: boolean },
   meta: HelpTexts,
 ): Promise<number | null> {
   const { command, rest, json } = parsed
-  const metaCode = handleHelpOrMeta(argv, command, rest, json, meta)
+  const metaCode = handleHelpOrMeta(command, rest, meta)
   if (metaCode !== null) return metaCode
   const direct = ownValue(DIRECT_SPECIAL, command)
   if (direct !== undefined) return direct(ctx, rest)

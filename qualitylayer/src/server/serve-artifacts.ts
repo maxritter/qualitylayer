@@ -69,12 +69,6 @@ async function projectLibraryArtifactRoute(
 async function taskDraftArtifactRoute(rc: ArtifactRouteContext): Promise<Response | null> {
   const [file, action] = rc.rest
   if (action !== undefined) return null
-  if (file === "fold" && rc.method === "GET")
-    return json(
-      await library.foldPreviewOfTask(rc.ctx, rc.id, rc.url.searchParams.get("draft") ?? ""),
-    )
-  if (file === "fold" && rc.method === "POST")
-    return json(await library.foldTaskDraft(rc.ctx, rc.id, await body(rc.request)))
   if (file === "draft-on" && rc.method === "POST")
     return json(await library.draftOnOfTask(rc.ctx, rc.id, await body(rc.request)))
   return null

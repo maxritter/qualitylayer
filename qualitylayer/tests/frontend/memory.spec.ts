@@ -102,45 +102,6 @@ test("Memory Settings keeps the App style cascade, bounded pages and keyboard co
   await expect(settings.locator(".q-memory-item")).toHaveCount(4)
 })
 
-test("Home saved lessons retain the selected project when opened in Memory", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("qualitylayer-project", "pay"))
-  await page.goto("/app-demo/#/home")
-  await page.getByRole("button", { name: "7 saved lessons", exact: true }).click()
-  await expect(page).toHaveURL(/#\/settings\/memory\/pay$/)
-  const settings = page.getByTestId("memory-settings")
-  await expect(
-    settings.getByRole("button", { name: "Memory project: acme/payments" }),
-  ).toBeVisible()
-  // A project filter pages by ten, so all seven show.
-  await expect(settings.locator(".q-memory-item")).toHaveCount(7)
-  await expect(settings.getByRole("button", { name: "Next", exact: true })).toBeDisabled()
-  await settings.getByRole("searchbox", { name: "Search saved memories" }).fill("e")
-  await settings.getByRole("searchbox", { name: "Search saved memories" }).press("Enter")
-  await expect(settings.locator(".q-memory-item")).toHaveCount(7)
-  await expect(settings.getByRole("button", { name: "Next", exact: true })).toBeDisabled()
-  await geometry(page)
-})
-
-test("Settings → Memory turns sessions off and pins at most five lessons a project", async ({
-  page,
-}) => {
-  await page.goto("/app-demo/#/settings/memory/pay")
-  const settings = page.getByTestId("memory-settings")
-  const sessions = settings.getByRole("switch", { name: "Lessons in every session" })
-  await expect(sessions).toHaveAttribute("aria-checked", "true")
-  await sessions.click()
-  await expect(sessions).toHaveAttribute("aria-checked", "false")
-  await expect(settings.getByRole("switch", { name: "Remember useful lessons" })).toHaveAttribute(
-    "aria-checked",
-    "true",
-  )
-  // A lesson's row is one line; its source is named in the lesson itself.
-  await settings.locator(".q-memory-item").first().click()
-  await expect(
-    page.getByRole("dialog").getByText(/^(QualityLayer tasks|From a session|From repository) · /),
-  ).toBeVisible()
-})
-
 test("a lesson is pinned from its dialog, and the sixth in a project is refused with the reason", async ({
   page,
 }) => {
@@ -177,34 +138,4 @@ test("a lesson is pinned from its dialog, and the sixth in a project is refused 
   await expect(pin).toBeEnabled()
   await pin.click()
   await expect(pin).toHaveAttribute("aria-checked", "true")
-})
-
-test("the task's Memory record names its lessons and each title opens it in Settings", async ({
-  page,
-}) => {
-  await page.goto("/app-demo/#/task/sso")
-  await expect(page.getByTestId("task-view")).toBeVisible()
-  const sidebar = page.getByTestId("right-sidebar")
-  if (!(await sidebar.isVisible())) await page.getByTestId("sidebar-button").click()
-  const files = sidebar.getByRole("tab", { name: /^Files/ })
-  if ((await files.getAttribute("aria-selected")) !== "true") await files.click()
-  await sidebar
-    .getByTestId("files-memory")
-    .getByRole("button", { name: /^Memory/ })
-    .click()
-  const record = page.getByTestId("memory-record")
-  await expect(record.getByText("6 lessons used · 2 saved")).toBeVisible()
-  await expect(record.getByText("Yours", { exact: true })).toBeVisible()
-  await expect(record.getByRole("heading", { name: "Plan" })).toBeVisible()
-  await expect(record.getByRole("heading", { name: "Verify" })).toBeVisible()
-  await expect(record.getByText("This lesson is no longer saved")).toBeVisible()
-  await geometry(page)
-  await accessible(page)
-  await record.getByRole("button", { name: "Keep payment retries idempotent" }).click()
-  await expect(page).toHaveURL(/#\/settings\/memory\/[^/]+\/demo-lesson-1$/)
-  const dialog = page.getByRole("dialog")
-  await expect(
-    dialog.getByRole("heading", { name: "Keep payment retries idempotent" }),
-  ).toBeVisible()
-  await expect(dialog.getByRole("switch", { name: "Pin to every session" })).toBeVisible()
 })

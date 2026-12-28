@@ -3,7 +3,6 @@
 
 import type { Locator } from "@playwright/test"
 import { agentName } from "../../src/core/live/liveness.ts"
-import type { Page } from "./chrome.ts"
 
 const FOLD = "details.q-launch-options-fold, details.q-start-context"
 
@@ -49,35 +48,7 @@ export function terminalPlanControlsScript(enabled?: boolean, _waitingLead?: str
   })()`
 }
 
-/** Select the alternate launch explicitly when the terminal planner still offers its own session. */
-export async function openTerminalPlanAlternate(page: Page, waitingLead?: string) {
-  await page.waitFor(terminalPlanControlsScript(true, waitingLead))
-  if (waitingLead) {
-    await page.click('button[aria-label="Ways to build"]')
-    await page.waitFor("document.querySelector('[role=menu]')")
-    await page.evaluate(`(() => {
-      const choices=[...document.querySelectorAll('[role=menu] [role=menuitem]')].filter(item=>item.textContent.trim().startsWith('Another session or agent…'));
-      if(choices.length!==1 || choices[0].getAttribute('aria-disabled')==='true')throw new Error('The alternate build choice is unavailable');
-      choices[0].setAttribute('data-terminal-plan-alternate','true');
-    })()`)
-  } else {
-    await page.evaluate(
-      "[...document.querySelectorAll('[data-testid=plan-review-actions] button')].find(button=>button.textContent.trim()==='Approve Plan').setAttribute('data-terminal-plan-alternate','true')",
-    )
-  }
-  await page.click('[data-terminal-plan-alternate="true"]')
-  await page.waitFor("document.querySelector('[role=dialog] [data-testid=implement-start]')")
-}
-
-/**
- * A script for a page driven over CDP (`page.evaluate`): opens every shut Options line inside the
- * element `rootSelector` names (the whole page without one). Opening an open one changes nothing.
- */
-export function openOptionsScript(rootSelector = "body"): string {
-  return `(() => { const root=document.querySelector(${JSON.stringify(rootSelector)}); if(root)for(const fold of root.querySelectorAll(${JSON.stringify(FOLD)}))fold.open=true })()`
-}
-
-/** The same for a Playwright locator: opens the Options line inside `root` unless it is open. */
+/** Opens the Options line inside `root` unless it is open. */
 export async function openOptions(root: Locator): Promise<void> {
   for (const fold of await root.locator(FOLD).all())
     if ((await fold.getAttribute("open")) === null) await fold.locator("summary").click()

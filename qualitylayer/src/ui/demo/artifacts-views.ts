@@ -1,13 +1,10 @@
-// Read projections (overview, drafts, fold preview, rendered pages) for demo artifacts (artifacts.ts).
+// Read projections (overview, drafts, rendered pages) for demo artifacts (artifacts.ts).
 
 import {
   type AlsoArtifact,
   type Artifact,
   type ArtifactsOverview,
   type DraftEntry,
-  type FoldConflict,
-  type FoldPage,
-  type FoldPreview,
   folderArtifactOf,
   type LastingArtifact,
   lastingDoc,
@@ -16,7 +13,6 @@ import {
 } from "../../core/artifact/format.ts"
 import type { ProjectLooks } from "../../core/project-look.ts"
 import { withBridge } from "../../server/artifact-bridge.ts"
-import { ApiError } from "../api.ts"
 import {
   DAY,
   type DemoArtifactsStore,
@@ -42,9 +38,7 @@ export function changingFor(store: DemoArtifactsStore, d: DemoLasting) {
     .filter((x) => x.draftOn?.artifact === d.name && (x.draftOn.project ?? x.project) === d.project)
     .flatMap((x) => {
       const mark = store.options.markOf(x.task)
-      const pages = x.changes
-        .filter((c) => !store.folded.has(`${x.name}/${c.page}`))
-        .map((c) => c.page)
+      const pages = x.changes.map((c) => c.page)
       return mark === undefined || (pages.length === 0 && x.changes.length > 0)
         ? []
         : [
@@ -181,67 +175,6 @@ export function buildDraftsOf(store: DemoArtifactsStore, task: string): Artifact
       })),
       ...(x.draftOn !== undefined ? { draftOn: structuredClone(x.draftOn) } : {}),
     }))
-}
-
-function pageConflicts(
-  store: DemoArtifactsStore,
-  task: string,
-  draft: DemoDraft,
-  artifact: string,
-  p: FoldPage,
-): FoldConflict[] {
-  if (p.status === "unchanged") return []
-  const conflicts: FoldConflict[] = []
-  if (store.moved.has(`${artifact}/${p.page}`) && !store.folded.has(`${draft.name}/${p.page}`))
-    conflicts.push({ page: p.page, kind: "changed", blocking: true })
-  const others = store.state.drafts
-    .filter(
-      (x) =>
-        x.task !== task &&
-        x.draftOn?.artifact === artifact &&
-        !store.folded.has(`${x.name}/${p.page}`) &&
-        x.changes.some((c) => c.page === p.page),
-    )
-    .flatMap((x) => {
-      const mark = store.options.markOf(x.task)
-      return mark === undefined ? [] : [{ id: mark.id, title: mark.title }]
-    })
-  if (others.length > 0)
-    conflicts.push({ page: p.page, kind: "also-drafted", blocking: false, tasks: others })
-  return conflicts
-}
-
-export function buildFoldPreview(
-  store: DemoArtifactsStore,
-  task: string,
-  draftName: string,
-): FoldPreview {
-  const draft = store.state.drafts.find((x) => x.task === task && x.name === draftName)
-  if (draft?.draftOn === undefined)
-    throw new ApiError(`${draftName} does not draft on a lasting artifact`, 400, "bad_args")
-  const artifact = draft.draftOn.artifact
-  const target = findLasting(store, draft.project, artifact)
-  const pages: FoldPage[] = draft.pages.map((p) => {
-    const change = draft.changes.find((c) => c.page === p.page)
-    const done = store.folded.has(`${draft.name}/${p.page}`)
-    return {
-      page: p.page,
-      status: change === undefined || done ? "unchanged" : change.status,
-      before: change?.status === "new" ? null : lastingDoc(artifact, p.page),
-      after: `artifacts/${draft.name}/${p.page}`,
-      files: [],
-    }
-  })
-  const conflicts = pages.flatMap((p) => pageConflicts(store, task, draft, artifact, p))
-  return {
-    draft: draft.name,
-    artifact,
-    project: draft.project,
-    folder: target === undefined ? "" : `.qualitylayer/artifacts/${artifact}`,
-    message: `artifact: fold ${draft.name} into ${artifact} (${store.options.markOf(task)?.title ?? task})`,
-    pages,
-    conflicts,
-  }
 }
 
 function renderLastingPage(

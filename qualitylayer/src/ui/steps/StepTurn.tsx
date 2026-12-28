@@ -2,6 +2,7 @@ import { useState } from "react"
 import { flattenItems, type Item, type ItemAnswer } from "../../core/items.ts"
 import { useApprovedThere } from "../asked-there.ts"
 import { FocusQuestion } from "../FocusQuestion.tsx"
+import { agentName } from "../focus-question-model.ts"
 import type { TaskSurfaceProps } from "../interaction/props.ts"
 import { Disclosure } from "../kit/Fold.tsx"
 import { agentInfo, autonomous as agentsWork, fileOf, pendingGate, viewedStep } from "../model.ts"
@@ -105,7 +106,7 @@ function FinalGateTurn({
         <OutsideBar
           testId="review-approval-outside"
           label="Agent location"
-          words={`${agentInfo(task.outside?.agent ?? task.session?.agent).name} stays outside the App. You can approve or give feedback here without moving the agent.`}
+          words={`${agentName(task, undefined)} stays outside the App. You can approve or give feedback here without moving the agent.`}
         />
       ) : null}
       <ReviewDecisionQueue
@@ -116,7 +117,7 @@ function FinalGateTurn({
       >
         {(itemsReady) =>
           there ? (
-            <OutsideDecide move="Approve" agent={agentInfo(task.session?.agent).name} />
+            <OutsideDecide move="Approve" agent={agentName(task, undefined)} />
           ) : (
             <StepActions
               step={stepWithApproveDisabled(approvalStep, blocked || !itemsReady)}

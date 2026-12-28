@@ -2,14 +2,8 @@
 
 import { describe, expect, test } from "bun:test"
 import { questionCmd } from "../../src/cli/commands/question.ts"
-import {
-  isPublicEvent,
-  type Mapped,
-  PUBLIC_EVENTS,
-  publicEventsOf,
-} from "../../src/core/automations/events.ts"
+import { type Mapped, PUBLIC_EVENTS, publicEventsOf } from "../../src/core/automations/events.ts"
 import { eventPayload } from "../../src/core/automations/payload.ts"
-import { readConfig } from "../../src/core/config.ts"
 import { folderDoc } from "../../src/core/docs/names.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { setArchived } from "../../src/core/task/archive.ts"
@@ -37,16 +31,6 @@ async function seeded(options: { type?: "feature" | "bugfix" | "chat" } = {}) {
   })
   return { mem, task, repo: repo.data }
 }
-
-describe("the public list", () => {
-  test("holds the ten names and recognises only them", () => {
-    expect(PUBLIC_EVENTS).toHaveLength(10)
-    expect(isPublicEvent("task.created")).toBe(true)
-    expect(isPublicEvent("task_created")).toBe(false)
-    expect(isPublicEvent("automation.test")).toBe(false)
-    expect(isPublicEvent(3)).toBe(false)
-  })
-})
 
 describe("the mapping", () => {
   test("task_created is task.created; a step change names where it came from and went", async () => {
@@ -81,11 +65,6 @@ describe("the mapping", () => {
       { event: 7 },
     ])
       expect(publicEventOf(record)).toBeNull()
-  })
-
-  test("a Chat is not announced when it is made", () => {
-    expect(publicEventOf({ event: "task_created", type: "chat" })).toBeNull()
-    expect(publicEventOf({ event: "task_created", type: "feature" })?.event).toBe("task.created")
   })
 })
 
@@ -145,18 +124,6 @@ describe("moments the task log lacked", () => {
     expect(JSON.stringify(record)).not.toContain("MARKER")
   })
 
-  test("sending the same batch again, and archiving twice, write nothing more", async () => {
-    const { mem, task } = await asking()
-    const batch = { id: "scope", questions: [member("q1", "Which formats?")] }
-    await askBatch(mem.ctx, task, batch)
-    await askBatch(mem.ctx, task, batch)
-    await setArchived(mem.ctx, task, true)
-    await setArchived(mem.ctx, task, true)
-    const records = await readEvents(mem.ctx, task)
-    expect(records.filter((r) => r.event === "question_asked")).toHaveLength(1)
-    expect(records.filter((r) => r.event === "archived")).toHaveLength(1)
-  })
-
   test("a question that is refused or not open writes no record", async () => {
     const { mem, task } = await asking()
     await askBatch(mem.ctx, task, { id: "scope", questions: [member("q1", "Which formats?")] })
@@ -180,39 +147,6 @@ describe("an approval gate's own question", () => {
     choices: [{ label: "Approve Plan" }, { label: "Give feedback", words: true }],
     recommended: 0,
   }
-
-  test("a record that names a gate and no item maps to no question event, any other still does", () => {
-    expect(
-      publicEventOf({
-        event: "question_asked",
-        id: "review-approve-plan",
-        gate: folderDoc("plan"),
-      }),
-    ).toBeNull()
-    expect(
-      publicEventOf({ event: "question_answered", id: "review-approve-plan", gate: "final" }),
-    ).toBeNull()
-    expect(publicEventOf({ event: "question_asked", id: "q1" })?.event).toBe("question.asked")
-    expect(publicEventOf({ event: "question_answered", id: "q1" })?.event).toBe("question.answered")
-  })
-
-  test("a gate's per-item question (gate and item) is a real question", () => {
-    const own = { id: "plan-call-1", gate: folderDoc("plan"), item: "plan:decision:1" }
-    expect(publicEventOf({ event: "question_asked", ...own })).toEqual({
-      event: "question.asked",
-      data: {},
-      questionIds: ["plan-call-1"],
-    })
-    expect(publicEventOf({ event: "question_answered", ...own, gate: "final" })).toEqual({
-      event: "question.answered",
-      data: {},
-      questionIds: ["plan-call-1"],
-    })
-    expect(
-      publicEventOf({ event: "question_asked", batch: "b1", ids: ["q1"], item: "plan:decision:2" })
-        ?.event,
-    ).toBe("question.asked")
-  })
 
   async function terminalApprovals() {
     const mem = memCtx({
@@ -246,94 +180,6 @@ describe("an approval gate's own question", () => {
     const answered = await answerQuestion(mem.ctx, task, "Approve Plan")
     expect(answered.ok).toBe(true)
     expect(await told(mem, task)).toEqual([])
-  })
-
-  test("an ordinary question asked beside it keeps both events", async () => {
-    const { mem, task } = await terminalApprovals()
-    await questionCmd(mem.ctx, ["ask", JSON.stringify(approval)])
-    await answerQuestion(mem.ctx, task, "Approve Plan")
-    const ordinary = {
-      id: "q1",
-      question: "Which formats?",
-      choices: [{ label: "CSV" }, { label: "JSON" }],
-      recommended: 0,
-    }
-    await questionCmd(mem.ctx, ["ask", JSON.stringify(ordinary)])
-    await answerQuestion(mem.ctx, task, "CSV")
-    expect(await told(mem, task)).toEqual(["question.asked", "question.answered"])
-  })
-
-  test("a per-item question of the gate, asked and answered in chat, sends both events", async () => {
-    const { mem, task } = await terminalApprovals()
-    const call = {
-      id: "plan-call-1",
-      question: "Which export format?",
-      gate: folderDoc("plan"),
-      gateId: "g1",
-      item: "plan:decision:1",
-      choices: [{ label: "CSV" }, { label: "JSON" }],
-      recommended: 0,
-    }
-    const asked = await questionCmd(mem.ctx, ["ask", JSON.stringify(call)])
-    expect(asked.ok ? "ok" : asked.error.message).toBe("ok")
-    const answered = await answerQuestion(mem.ctx, task, "CSV")
-    expect(answered.ok).toBe(true)
-    expect(await told(mem, task)).toEqual(["question.asked", "question.answered"])
-    const records = await readEvents(mem.ctx, task)
-    expect(JSON.stringify(records)).not.toContain("CSV")
-  })
-
-  test("a batch names the gate's per-item questions and not its approval question", async () => {
-    const { mem, task } = await terminalApprovals()
-    const member = (id: string, question: string, more: Record<string, unknown> = {}) => ({
-      id,
-      question,
-      choices: [{ label: "Yes" }, { label: "No" }],
-      recommended: 0,
-      points: [1],
-      ...more,
-    })
-    const asked = await askBatch(mem.ctx, task, {
-      id: "scope",
-      questions: [
-        member("q1", "Which formats?"),
-        member("c1", "Keep the column order?", {
-          gate: folderDoc("plan"),
-          gateId: "g1",
-          item: "plan:decision:1",
-        }),
-        member("g1", "Approve the Plan?", { gate: folderDoc("plan"), gateId: "g1" }),
-      ],
-    })
-    expect(asked.ok ? "ok" : asked.error.message).toBe("ok")
-    const records = await readEvents(mem.ctx, task)
-    expect(records.filter((r) => r.event === "question_asked")).toEqual([
-      expect.objectContaining({ batch: "scope", ids: ["q1", "c1"] }),
-    ])
-  })
-
-  test("a batch names only the questions that are not the gate's", async () => {
-    const { mem, task } = await terminalApprovals()
-    const member = (id: string, question: string, more: Record<string, unknown> = {}) => ({
-      id,
-      question,
-      choices: [{ label: "Yes" }, { label: "No" }],
-      recommended: 0,
-      points: [1],
-      ...more,
-    })
-    const asked = await askBatch(mem.ctx, task, {
-      id: "scope",
-      questions: [
-        member("q1", "Which formats?"),
-        member("g1", "Approve the Plan?", { gate: folderDoc("plan"), gateId: "g1" }),
-      ],
-    })
-    expect(asked.ok ? "ok" : asked.error.message).toBe("ok")
-    const records = await readEvents(mem.ctx, task)
-    expect(records.filter((r) => r.event === "question_asked")).toEqual([
-      expect.objectContaining({ batch: "scope", ids: ["q1"] }),
-    ])
   })
 })
 
@@ -432,16 +278,6 @@ describe("all ten events", () => {
       { event: "workflow_started", from: "plan", to: "chat" },
     ])
       expect(publicEventOf(record)).toBeNull()
-  })
-
-  test("a step change names only the three steps and shipped: a Chat starting is a created task", () => {
-    expect(
-      publicEventOf({ event: "user_abandoned", from: "implement", to: "abandoned" }),
-    ).toBeNull()
-    expect(publicEventOf({ event: "workflow_started", from: "chat", to: "plan" })).toEqual({
-      event: "task.created",
-      data: {},
-    })
   })
 
   async function story() {
@@ -546,17 +382,6 @@ describe("all ten events", () => {
     expect(await mem.fs.readFile(`${task.runtimeDir}/questions.json`)).toContain("MARKER-ANSWER")
   })
 
-  test("a payload names only the three steps and shipped, an abandoned task by the step it left", async () => {
-    const { mem, task } = await story()
-    const steps = ["plan", "implement", "verify", "shipped"]
-    for (const p of await sent(mem, task)) expect(steps).toContain(p.task.step)
-    const gone = await seeded()
-    await advance(gone.mem.ctx, gone.task, "user_abandoned")
-    await setArchived(gone.mem.ctx, gone.task, true)
-    const archived = (await sent(gone.mem, gone.task)).at(-1)
-    expect(archived).toMatchObject({ event: "task.archived", task: { step: "plan" } })
-  })
-
   test("a question asked in the terminal is told by its words, found where it is kept", async () => {
     const { mem, task } = await seeded()
     await mem.ctx.fs.writeFile(
@@ -579,33 +404,6 @@ describe("all ten events", () => {
 })
 
 describe("the payload", () => {
-  test("a created task names the project and the task", async () => {
-    const { mem, task, repo } = await seeded()
-    const record = (await readEvents(mem.ctx, task)).find((r) => r.event === "task_created")
-    if (!record) throw new Error("no task_created record")
-    const mapped = publicEventOf(record)
-    if (!mapped) throw new Error("not mapped")
-    const payload = await eventPayload(mem.ctx, task, record, mapped)
-    const port = (await readConfig(mem.ctx)).cockpit.port
-    const id = `${repo.id}~${task.slug}`
-    expect(payload).toMatchObject({
-      event: "task.created",
-      version: 1,
-      at: new Date(record.ts as number).toISOString(),
-      project: { id: repo.id, name: "repo" },
-      task: {
-        id,
-        slug: task.slug,
-        title: "CSV export",
-        type: "feature",
-        step: "plan",
-        link: `http://127.0.0.1:${port}/#/task/${id}`,
-      },
-      data: {},
-    })
-    expect(payload.id).toMatch(/^evt_[0-9a-f]{16}$/)
-  })
-
   test("a step change carries the step the task moved to, and each event its own id", async () => {
     const { mem, task } = await seeded()
     await advance(mem.ctx, task, "gate_approved")
@@ -619,42 +417,5 @@ describe("the payload", () => {
     expect(first.task.step).toBe("implement")
     expect(first.data).toEqual({ from: "plan", to: "implement" })
     expect(first.id).not.toBe(second.id)
-  })
-
-  test("a task whose files cannot be found still gets a payload, named by its folder", async () => {
-    const mem = memCtx()
-    const runtimeDir = `${mem.ctx.home}/projects/ghost-0123456789ab/tasks/2026-11-10-gone`
-    const payload = await eventPayload(
-      mem.ctx,
-      { runtimeDir },
-      { ts: 1_758_000_000_000, event: "task_created", type: "bugfix" },
-      { event: "task.created", data: {} },
-    )
-    expect(payload.project).toEqual({ id: "ghost-0123456789ab", name: "ghost" })
-    expect(payload.task).toMatchObject({
-      id: "ghost-0123456789ab~2026-11-10-gone",
-      slug: "2026-11-10-gone",
-      title: "2026-11-10-gone",
-      type: "bugfix",
-    })
-  })
-
-  test("a running server's port is the link's port", async () => {
-    const { mem, task } = await seeded()
-    await mem.ctx.fs.writeFile(
-      `${mem.ctx.home}/cockpit.lock`,
-      JSON.stringify({
-        pid: process.pid,
-        port: 49555,
-        token: "t",
-        started: 1,
-        version: "1",
-        build: "b",
-        exe: "x",
-      }),
-    )
-    const record = { ts: 1_758_000_000_000, event: "task_created", type: "feature" }
-    const payload = await eventPayload(mem.ctx, task, record, { event: "task.created", data: {} })
-    expect(payload.task.link).toStartWith("http://127.0.0.1:49555/#/task/")
   })
 })

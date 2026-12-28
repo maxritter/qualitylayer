@@ -77,6 +77,7 @@ async function shapeHomeRow(
 
 async function shapeHomeRows(ctx: Ctx, at: Where, home: ArtifactHome, tokensOf: TokenReader) {
   const entries = await listArtifacts(ctx, home, {
+    stepPages: true,
     comments: home.scope === "project" ? [] : await readComments(ctx, commentsHolder(ctx, home)),
     ...(home.scope === "task" && at.task !== null ? { plan: await docText(ctx, at.task) } : {}),
   })

@@ -78,25 +78,6 @@ async function sentBack(repo: TmpRepo, options: ScriptedAgentOptions) {
   return { trace, seen, steps: steps.length }
 }
 
-test("a small change sent back: only its page redrawn, no step runs again", async () => {
-  const repo = await fixture({ independentReview: { enabled: true, mode: "auto" } })
-  try {
-    const { seen, steps, trace } = await sentBack(repo, {
-      profile: "small",
-      onChanges: (root, slug) => drawPage(root, slug, "Who is affected"),
-    })
-    for (const { mode, proven, stop, gate } of seen.filter(({ at }) => at === "final")) {
-      expect({ mode, stop, gate }).toEqual({ mode: "yours", stop: "open", gate: "pending" })
-      expect(proven).toStartWith("2 of 2 proven")
-    }
-    expect(seen.filter(({ at }) => at === "final")).toHaveLength(2)
-    expect(steps).toBe(2)
-    expect(trace.steps.some(({ result }) => typeof result.json.assignment === "string")).toBe(false)
-  } finally {
-    repo.cleanup()
-  }
-})
-
 test("a small change sent back: its code changed, every step is proven again before the call", async () => {
   const repo = await fixture({ independentReview: { enabled: true, mode: "auto" } })
   try {
@@ -149,38 +130,5 @@ test("a judged change sent back: its page alone keeps the pass, its code goes to
     } finally {
       repo.cleanup()
     }
-  }
-})
-
-test("with the checks green and no reviewer, build done hands Verify to the author before the person", async () => {
-  const repo = await fixture({ independentReview: { enabled: false, mode: "off" } })
-  try {
-    const { run } = repo
-    let handed: Record<string, unknown> | undefined
-    repo.run = async (args, options) => {
-      if (args[0] !== "build" || args[1] !== "done") return run(args, options)
-      const checks = await run(["check", "all"], options)
-      expect(checks.json.passed, checks.stdout.slice(0, 600)).toBe(true)
-      const reply = await run(args, options)
-      handed = reply.json
-      return reply
-    }
-    const trace = await runAgent(repo, "add a --version flag", {
-      build: true,
-      startArgs: ["--factory", "ql/standard"],
-    })
-    expect(handed).toMatchObject({
-      phase: "verify",
-      command: "qualitylayer verify --json",
-      then_do: "qualitylayer verify judge",
-    })
-    const text = `${handed?.instructions} ${handed?.instructions_ref ?? ""}`
-    const file = /`([^`]+\.md)`/.exec(text)?.[1]
-    expect(file === undefined ? text : await Bun.file(file).text()).toContain("Draw the page")
-    // The author's work done, the review opens and the walk ends approved.
-    expect(trace.phases).toContain("final")
-    expect(trace.final.json.done === true || trace.final.json.phase === "ship").toBe(true)
-  } finally {
-    repo.cleanup()
   }
 })

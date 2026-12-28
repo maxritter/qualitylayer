@@ -68,6 +68,7 @@ const LABELS = [
   "Chat",
   "Artifacts",
   "Open an artifact",
+  "Factories",
   "Settings",
   "Usage",
 ]
@@ -417,6 +418,10 @@ test("first task, connected tour, real approval/build and retained return", asyn
   await expect(tip.getByRole("heading")).toHaveText("Open an artifact")
   await expect(page.getByTestId("artifact-canvas")).toBeVisible()
   await next()
+  await expect(tip.getByRole("heading")).toHaveText("Factories")
+  await ready()
+  await expect(page.getByTestId("factories-place")).toBeVisible()
+  await next()
   await expect(tip.getByRole("heading")).toHaveText("Settings")
   await ready()
   await expect(page.getByTestId("settings")).toBeVisible()
@@ -430,7 +435,7 @@ test("first task, connected tour, real approval/build and retained return", asyn
     expect(agents.card.x).toBeGreaterThan(agents.unit.x + agents.unit.w / 2)
     expect(agents.card.y).toBeGreaterThan(agents.unit.y + agents.unit.h / 2)
   }
-  await page.screenshot({ path: info.outputPath("tour-15-settings.png") })
+  await page.screenshot({ path: info.outputPath("tour-16-settings.png") })
   await next()
   await expect(tip.getByRole("heading")).toHaveText("Usage")
   await expect(tip.getByRole("button", { name: "Done", exact: true })).toBeVisible()
@@ -439,7 +444,7 @@ test("first task, connected tour, real approval/build and retained return", asyn
   const limits = await shown(page, "[data-testid=plan-limits]")
   if (!limits.card || !limits.unit) throw new Error("The Usage stop has no geometry")
   expect(overlap(limits.card, limits.unit)).toBe(false)
-  await page.screenshot({ path: info.outputPath("tour-16-usage.png") })
+  await page.screenshot({ path: info.outputPath("tour-17-usage.png") })
   const box = await tip.boundingBox(),
     size = page.viewportSize()
   if (!box || !size) throw new Error("Tour card has no measurable viewport")

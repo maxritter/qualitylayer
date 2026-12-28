@@ -56,6 +56,7 @@ async function asReviewed(ctx: Ctx, task: Task, record: LandingRecord): Promise<
   }))
 }
 
+// Until version 17: landing records of 15.x, which do not say what the approval covers.
 /**
  * A record of an earlier version with what its approval covers, put right once. It could say "landed"
  * about a head without work: that is taken back unless the work can have gone in another way. What

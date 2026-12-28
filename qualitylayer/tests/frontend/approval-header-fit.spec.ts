@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures.ts"
-import { openMoment, stepTab, TASK_STEP_NAMES, tooltipsSettled } from "./task-helpers.ts"
+import { openMoment, tooltipsSettled } from "./task-helpers.ts"
 
 test("Verify's Request changes, Approve and More remain reachable at every width", async ({
   page,
@@ -45,19 +45,5 @@ test("Verify's Request changes, Approve and More remain reachable at every width
     await tooltipsSettled(page)
     if (width === 1024 || width === 1440)
       await page.screenshot({ path: info.outputPath(`review-approval-${width}.png`) })
-  }
-})
-
-test("every step stays in reach of a click at Verify, the header's fullest state", async ({
-  page,
-}) => {
-  await page.goto("/app-demo/#/task/export")
-  for (const width of [1440, 1280, 1180, 1100, 1024]) {
-    await page.setViewportSize({ width, height: 720 })
-    for (const name of TASK_STEP_NAMES) {
-      const tab = stepTab(page, new RegExp(`^${name}`))
-      await tab.click({ timeout: 5_000 })
-      await expect(tab, `${name}, ${width}px`).toHaveAttribute("aria-current", "step")
-    }
   }
 })

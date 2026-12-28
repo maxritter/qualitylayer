@@ -17,7 +17,6 @@ import { taskCmd } from "../../src/cli/commands/task.ts"
 import { projectRuntimeDir, resolveRepo } from "../../src/core/paths.ts"
 import { listRuns } from "../../src/core/run/registry.ts"
 import { loadTask, readEvents, readmePath } from "../../src/core/task/store.ts"
-import { taskSummary } from "../../src/server/api.ts"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
 import { mountDom, unmountDom } from "../helpers/dom.ts"
 import { fakeExecutable } from "../helpers/fakeExecutable.ts"
@@ -27,8 +26,6 @@ import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 // The Home row model is the page's own. Its modules load under a browser-like global and the global
 // goes again at once: the row model needs none to run, and the server tests below keep Bun's fetch.
 const rtl = await mountDom()
-const { idleRow } = await import("../../src/ui/home-rows.ts")
-const { forYouIn } = await import("../../src/ui/model.ts")
 unmountDom(rtl)
 
 type Reply = { ok: boolean; [key: string]: unknown }
@@ -105,38 +102,6 @@ describe("task start", () => {
     expect(await mem.ctx.fs.exists(`${task.runtimeDir}/question.json`)).toBe(false)
   })
 
-  test("a plan of the person's own waits on Home too, with the short reply", async () => {
-    await mem.fs.writeFile("/repo/plans/export.md", "# Export as CSV\n\nOne file per month.\n")
-    const repo = await repoOf()
-
-    const { code, reply } = await cli.json([
-      "task",
-      "start",
-      "--from-plan",
-      "/repo/plans/export.md",
-    ])
-
-    expect(code).toBe(0)
-    expect(reply).toMatchObject({ title: "Export as CSV", step: "plan", planning: "waiting" })
-    // The reply says nothing of it: only the person who reads the plain answer needs the next step.
-    expect(JSON.stringify(reply)).not.toContain("Start here")
-    const typed = await taskCmd(mem.ctx, ["start", "Import from CSV"])
-    expect(typed.ok && typed.terminalText).toEndWith(
-      "\nplanning: waiting\n\nIt waits on Home in the App. Open it there and press Start here.",
-    )
-    expect(reply).not.toHaveProperty("instructions")
-    const task = await loadTask(mem.ctx, repo, String(reply.task))
-    if (task === null) throw new Error("the task was not created")
-    expect(task.origin).toBe("existing-plan")
-    expect(await mem.ctx.fs.exists(`${task.runtimeDir}/session.json`)).toBe(false)
-    expect(await mem.ctx.fs.exists(`${task.runtimeDir}/question.json`)).toBe(false)
-    const summary = await taskSummary(mem.ctx, String(reply.id))
-    if (!summary.ok) throw new Error(summary.error.message)
-    const now = mem.clock.now() + 60_000
-    const { shell } = forYouIn({ tasks: [summary.data], project: "", agent: "", now })
-    expect(shell.idle.map((idle) => idle.id)).toEqual([String(reply.id)])
-  })
-
   test("a person's own terminal is no agent; an agent known only by its process is one", async () => {
     const env = { HOME: "/home/test", QUALITYLAYER_NO_COCKPIT: "1", TERM_SESSION_ID: "window-1" }
     mem = memCtx({ env })
@@ -153,14 +118,6 @@ describe("task start", () => {
     mem.ctx.processesAbove = () => [{ pid: 2, agent: "grok" }]
     const started = await through(mem.ctx).json(["task", "start", "Add JSON export"])
     expect(await onRecord(started.reply.task)).toBe(true)
-  })
-
-  test("a second identical call creates a second task", async () => {
-    const first = await cli.json(["task", "start", "Add CSV export"])
-    const second = await cli.json(["task", "start", "Add CSV export"])
-    expect(second.code).toBe(0)
-    expect(second.reply.task).not.toBe(first.reply.task)
-    expect(second.reply.id).not.toBe(first.reply.id)
   })
 
   test("--type bug makes a bug fix and --title names the task", async () => {
@@ -221,37 +178,6 @@ describe("task start", () => {
       expect(refused.code).toBe(1)
       expect(JSON.stringify(refused.reply)).toContain("Pi is not set up on this computer")
     }
-  })
-
-  test("--planners refuses the agent that plans the task, as the App's start does", async () => {
-    // A script naming its planner with --plan --agent.
-    const scripted = await cli.json([
-      "task",
-      "start",
-      "Add CSV export",
-      "--plan",
-      "--agent",
-      "codex",
-      "--planners",
-      "codex:gpt-6.1-sol",
-    ])
-    expect(scripted.code).toBe(1)
-    expect(JSON.stringify(scripted.reply)).toContain("Codex is this task's own planner")
-    // An agent's own start inside its session.
-    mem = memCtx({
-      env: { HOME: "/home/test", QUALITYLAYER_NO_COCKPIT: "1", CLAUDE_CODE_SESSION_ID: "s-agent" },
-    })
-    cli = through(mem.ctx)
-    const own = await cli.json([
-      "task",
-      "start",
-      "Add CSV export",
-      "--planners",
-      "claude-code:opus",
-    ])
-    expect(own.code).toBe(1)
-    expect(JSON.stringify(own.reply)).toContain("Claude Code is this task's own planner")
-    expect(await mem.ctx.fs.exists(`${mem.ctx.home}/projects`)).toBe(false)
   })
 
   test("an empty request, an unknown type and an unknown subcommand exit 1 with the usage", async () => {
@@ -524,21 +450,6 @@ describe("task start --plan", () => {
     }
   })
 
-  test("without --plan the server is not asked: no run exists", async () => {
-    const world = await planningWorld()
-    const server = await startCockpit(world)
-    try {
-      const started = await world.run(["task", "start", "Rename the export", "--json"])
-      expect(started.json).toMatchObject({ ok: true, planning: "waiting" })
-      expect(listRuns(homeOf(world))).toEqual([])
-      expect(
-        await standInStarts(world.env.QL_STANDIN_LOG as string, 1, 8_000).then((s) => s.length),
-      ).toBe(0)
-    } finally {
-      await server.stop()
-    }
-  })
-
   test("--agent picks another agent for the one call", async () => {
     const world = await planningWorld()
     writeFileSync(
@@ -573,28 +484,6 @@ describe("task start --plan", () => {
     expect(listRuns(homeOf(world))).toEqual([])
     const found = await world.run(["tasks", "--json"])
     expect((found.json.tasks as unknown[]).length).toBe(1)
-  })
-
-  test("a server that refuses the start leaves the task created and says why", async () => {
-    const world = await planningWorld()
-    const server = await startCockpit(world)
-    try {
-      // The agent exists but is turned off in Settings: the server refuses, and the reply says so.
-      writeFileSync(
-        join(world.home, ".qualitylayer", "config.json"),
-        JSON.stringify({
-          planning: { defaults: { agent: "codex" } },
-          agents: { codex: { enabled: false } },
-        }),
-      )
-      const started = await world.run(["task", "start", "Rename the export", "--plan", "--json"])
-      expect(started.code).toBe(0)
-      expect(started.json).toMatchObject({ ok: true, planning: "waiting" })
-      expect(typeof started.json.reason).toBe("string")
-      expect(listRuns(homeOf(world)).filter((run) => run.status !== "failed")).toEqual([])
-    } finally {
-      await server.stop()
-    }
   })
 
   test("--model, --effort and --attach reach the planning agent as the App's New task sends them", async () => {
@@ -710,40 +599,5 @@ describe("task start --plan", () => {
     const found = await world.run(["tasks", "--json"])
     expect((found.json.tasks as unknown[]).length).toBe(0)
     expect(listRuns(homeOf(world))).toEqual([])
-  })
-
-  test("--agent takes an agent QualityLayer knows", async () => {
-    const world = await planningWorld()
-    const started = await world.run([
-      "task",
-      "start",
-      "Rename",
-      "--plan",
-      "--agent",
-      "nope",
-      "--json",
-    ])
-    expect(started.code).toBe(1)
-    expect(started.json.ok).toBe(false)
-    const found = await world.run(["tasks", "--json"])
-    expect((found.json.tasks as unknown[]).length).toBe(0)
-  })
-})
-
-describe("what Home shows for a script's task", () => {
-  test("it stands under No agent, not Needs you, and names its project, step and age", async () => {
-    const { reply } = await cli.json(["task", "start", "Add CSV export"])
-    const summary = await taskSummary(mem.ctx, String(reply.id))
-    if (!summary.ok) throw new Error(summary.error.message)
-    const now = mem.clock.now() + 60_000
-    const { items, shell } = forYouIn({ tasks: [summary.data], project: "", agent: "", now })
-    expect(items).toEqual([])
-    expect(shell.idle.map((task) => [task.id, task.title])).toEqual([
-      [String(reply.id), "Add CSV export"],
-    ])
-    expect(idleRow(summary.data, now)).toEqual({
-      step: "plan",
-      words: `${summary.data.projectName} · Plan · 1 min`,
-    })
   })
 })

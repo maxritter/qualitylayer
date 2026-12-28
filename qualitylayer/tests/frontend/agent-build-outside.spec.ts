@@ -7,54 +7,6 @@ import { animationsSettled, openMoment } from "./task-helpers.ts"
 // and never offers to interrupt or message a session the App does not run. The step page says where
 // the step ran.
 
-const cases = [
-  ["impl-outside", "Building in Codex outside the App", "working", "Working"],
-  ["impl-outside-waits", "Building in Codex outside the App", "waiting", "waits for you"],
-  ["impl-outside-stopped", "Codex stopped outside the App", "stopped", "Stopped at"],
-] as const
-
-for (const [moment, heading, state, words] of cases)
-  test(`the Agent tab follows a build outside the App: ${moment}`, async ({ page }, info) => {
-    await openMoment(page, moment)
-    await page.getByRole("tab", { name: CONVERSATION_TAB }).click()
-    const lead = page.getByTestId("outside-lead")
-    await expect(lead).toBeVisible()
-    await expect(lead).toHaveAttribute("data-state", state)
-    // The tab, the button beside it and its status describe the same session.
-    await expect(page.getByTestId("interaction-agent-chip")).toHaveAttribute(
-      "data-state",
-      state === "waiting" ? "waits-for-you" : state,
-    )
-    await expect(lead.getByRole("heading", { level: 2 })).toHaveText(heading)
-    await expect(lead.getByRole("status")).toContainText(words)
-    await expect(lead.getByRole("list", { name: "Latest events" })).toContainText(
-      "Implement started",
-    )
-    // The four-ways facts, as the App Model words them.
-    const facts = lead.locator("dl")
-    await expect(facts).toContainText("Your own agent · Codex")
-    await expect(facts).toContainText("In Claude Code · App")
-    await expect(facts).toContainText("Implement · step 3 of 4")
-    // Working, the status names the build's place in its slices, as the App's own build does.
-    if (state === "working")
-      await expect(lead.getByRole("status")).toContainText("step 3 of 4 · task 2 of 8 (T14)")
-    // Nothing here speaks for, interrupts or stops the outside session.
-    await expect(page.getByTestId("task-agent-launch")).toHaveCount(0)
-    await expect(page.getByRole("textbox", { name: /Message/ })).toHaveCount(0)
-    await expect(lead.getByRole("button", { name: /Interrupt|Stop/ })).toHaveCount(0)
-    await expect(lead.getByRole("button", { name: "Open a plain terminal" })).toBeVisible()
-    const go = lead.getByRole("button", {
-      name: "Continue it here",
-    })
-    await expect(go).toBeVisible()
-    if (state === "stopped") await expect(go).toHaveClass(/primary/)
-    else await expect(go).not.toHaveClass(/primary/)
-    await animationsSettled(page)
-    await geometry(page)
-    await accessible(page)
-    await page.screenshot({ path: info.outputPath(`${moment}.png`) })
-  })
-
 test("Continue it here waits for the running outside session, and resumes its conversation in one click once it stopped", async ({
   page,
 }, info) => {
@@ -71,19 +23,6 @@ test("Continue it here waits for the running outside session, and resumes its co
   await page.getByTestId("outside-lead").getByRole("button", { name: "Continue it here" }).click()
   await expect(page.getByRole("button", { name: "Continuing Codex here…" })).toBeVisible()
   await expect(page.getByTestId("task-agent-launch")).toHaveCount(0)
-})
-
-test("the session menu offers Continue it here instead of running outside again", async ({
-  page,
-}) => {
-  await openMoment(page, "impl-outside")
-  await page.getByRole("tab", { name: CONVERSATION_TAB }).click()
-  await page.getByRole("button", { name: "Agent controls", exact: true }).click()
-  await expect(page.getByRole("menuitem", { name: "Continue it here" })).toBeVisible()
-  await expect(page.getByRole("menuitem", { name: "Open a plain terminal" })).toBeVisible()
-  await expect(page.getByRole("menuitem", { name: /Run it in my own agent/ })).toHaveCount(0)
-  await page.getByRole("menuitem", { name: "Continue it here" }).click()
-  await expect(page.getByTestId("outside-wait")).toBeVisible()
 })
 
 test("questions asked in the agent are read in the App and answered there", async ({
@@ -122,42 +61,18 @@ test("questions asked in the agent are read in the App and answered there", asyn
   )
 })
 
-test("the row says that the outside build stopped, once, and leads to continuing it here", async ({
-  page,
-}, info) => {
-  await openMoment(page, "impl-outside-stopped")
-  const banner = page.getByTestId("task-ask")
-  await expect(banner).toContainText("Codex stopped")
-  await expect(page.getByTestId("interaction-agent-turn")).toHaveCount(0)
-  await page.screenshot({ path: info.outputPath("stopped-banner.png") })
-  // The rail opens on Files for an outside build: the row opens where it continues.
-  await banner.getByRole("button", { name: "Continue" }).click()
-  await expect(page.getByTestId("outside-lead")).toContainText(
-    "start Codex again in your own agent",
-  )
-  await page.getByTestId("outside-lead").getByRole("button", { name: "Continue it here" }).click()
-  await expect(page.getByRole("tab", { name: CONVERSATION_TAB })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  )
-  await expect(page.getByRole("button", { name: "Continuing Codex here…" })).toBeVisible()
-})
-
-test("at Verify, the terminal agent keeps owner approval and the code in the App", async ({
+test("at Verify, the terminal agent takes the approval, and the App keeps the page and the code", async ({
   page,
 }, info) => {
   await openMoment(page, "verify-outside")
-  // The owner's approval stands in the header; the lead card, under Conversation (the rail opens
-  // on Files for an outside agent), says where the agent is.
+  // Only one place asks: the header points to the agent, and the lead card, under Conversation (the
+  // rail opens on Files for an outside agent), says where that agent is.
   await page.getByRole("tab", { name: CONVERSATION_TAB }).click()
   const lead = page.getByTestId("outside-lead")
   await expect(lead).toContainText("Codex outside the App")
   await expect(lead).toContainText("The Verify is ready for your decision.")
-  const approve = page.getByRole("button", { name: "Approve result", exact: true })
-  await expect(approve).toBeVisible()
-  // Nothing open holds the owner's approval.
-  await expect(approve).toBeEnabled()
-  await expect(page.getByTestId("asked-outside")).toHaveCount(0)
+  await expect(page.getByTestId("decide-outside")).toContainText("Approve in ")
+  await expect(page.getByRole("button", { name: "Approve result", exact: true })).toHaveCount(0)
   await expect(page.getByTestId("outside-lead")).toBeVisible()
   // The decision is in the first row, the code in the second.
   await expect(page.getByTestId("code-tab")).toBeVisible()

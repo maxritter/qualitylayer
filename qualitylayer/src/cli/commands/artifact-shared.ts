@@ -8,7 +8,7 @@ import {
   lastingDoc,
 } from "../../core/artifact/format.ts"
 import { type LastingRead, readLasting } from "../../core/artifact/lasting.ts"
-import { foldPreview } from "../../core/artifact/lasting-fold.ts"
+import { changedDraftPages } from "../../core/artifact/lasting-changed.ts"
 import { lastingHome } from "../../core/artifact/lasting-home.ts"
 import type { WriteTask } from "../../core/artifact/lasting-write.ts"
 import {
@@ -130,11 +130,13 @@ export async function locateArtifact(
   project: boolean,
 ): Promise<Result<{ home: ArtifactHome; entry: ArtifactFile; lasting?: LastingRead }>> {
   const homes = [...(at.task !== null && !project ? [taskHome(at.task)] : []), projectHome(at.repo)]
-  for (const home of homes) {
+  // By its path, a lasting artifact is found beside a draft of the same name.
+  const named = name.replace(`${LASTING_ARTIFACTS}/`, "")
+  for (const home of named === name ? homes : []) {
     const entry = await findArtifact(ctx, home, name)
     if (entry !== null) return ok({ home, entry })
   }
-  const base = name.replace(/\.html$/, "")
+  const base = named.replace(/\.html$/, "")
   const lasting = await readLasting(at.repo.root, base)
   if (lasting.ok) {
     const first = lasting.data.pages[0] as string
@@ -187,12 +189,8 @@ function collectPages(entry: ArtifactFile, names: readonly string[]): ArtifactFi
 }
 
 async function changedTaskPages(task: Task, entry: ArtifactFile): Promise<ArtifactFile[] | null> {
-  const preview = await foldPreview(writeTaskOf(task), entry.name)
-  if (!preview.ok) return null
-  const names = preview.data.pages
-    .filter((each) => each.status !== "unchanged")
-    .map((each) => basename(each.after))
-  return collectPages(entry, names)
+  const names = await changedDraftPages(writeTaskOf(task), entry.name)
+  return names === null ? null : collectPages(entry, names)
 }
 
 /**

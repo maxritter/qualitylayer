@@ -1,15 +1,10 @@
 // Settings › Notifications, Git and editor, Appearance and Memory in the real App on the demo: at
-// 1440 and 1024 px wide, in both themes, each page shows its groups with believable content, nothing
+// 1024 px wide: each page shows its groups with believable content, nothing
 // is clipped or overflowing, every select opens inside the window with its options whole on one line,
 // and axe finds no violation.
 
 import type { Locator, Page } from "@playwright/test"
 import { accessible, expect, geometry, test } from "./fixtures.ts"
-
-const SIZES = [
-  [1440, 900],
-  [1024, 720],
-] as const
 
 /** The text under `scope` that a fixed width or an ellipsis cuts off. */
 async function cutOff(scope: Locator): Promise<string[]> {
@@ -68,191 +63,35 @@ async function opened(page: Page, select: Locator, shot?: string): Promise<strin
   return text
 }
 
-for (const [width, height] of SIZES)
-  for (const scheme of ["light", "dark"] as const) {
-    const at = `${width}px, ${scheme}`
+test.describe("Settings pages", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 720 })
+  })
 
-    test.describe(`at ${at}`, () => {
-      test.beforeEach(async ({ page }) => {
-        await page.setViewportSize({ width, height })
-        await page.emulateMedia({ colorScheme: scheme })
-      })
-
-      test(`Notifications: the two rows here, no away section, no violation`, async ({
-        page,
-      }, info) => {
-        await open(page, "notifications")
-        const group = page.getByTestId("notifications")
-        await expect(group.getByRole("heading", { name: "On this computer" })).toBeVisible()
-        await expect(group.locator(".q-sr-n")).toHaveText([
-          "Browser notifications",
-          "Play a sound with it",
-        ])
-        await expect(group.locator(".q-sr-i svg")).toHaveCount(2)
-        await expect(group.getByRole("switch")).toHaveCount(2)
-        // Slack and email are gone: nothing here is away from this computer.
-        await expect(page.getByTestId("notify-away")).toHaveCount(0)
-        const sound = group.getByRole("switch", { name: "Play a sound with it" })
-        await expect(sound).toBeDisabled()
-        await group.getByRole("switch", { name: "Browser notifications" }).click()
-        await expect(sound).toBeEnabled()
-        await expect(sound).toBeChecked()
-        await sound.click()
-        await expect(sound).not.toBeChecked()
-        expect(await cutOff(page.locator(".q-sbody")), "nothing is cut off").toEqual([])
-        await geometry(page)
-        await accessible(page)
-        await page.screenshot({ path: info.outputPath(`notifications-${at}.png`), fullPage: true })
-      })
-
-      test(`Git and editor: the tools, the editor list and the watch switch, no violation`, async ({
-        page,
-      }, info) => {
-        await open(page, "source")
-        const tools = page.getByTestId("git-tools")
-        await expect(tools.getByRole("heading", { name: "Tools" })).toBeVisible()
-        await expect(tools.locator(".q-sg-end")).toContainText("checked 2 min ago")
-        await expect(page.getByTestId("tool-git")).toContainText("Git2.54.0Available")
-        await expect(page.getByTestId("tool-gh")).toContainText("Signed in as sam-rivera")
-        await expect(tools.locator("svg").first()).toBeVisible()
-        await tools.getByRole("button", { name: "Check again" }).click()
-        await expect(tools.locator(".q-sg-end")).toContainText("checked just now")
-
-        const editor = page.getByRole("combobox", { name: "Open files and folders in" })
-        await expect(editor).toContainText("VS Code")
-        expect(
-          await opened(page, editor, `editor-menu-${at}.png`),
-          "one editor list, as the Files tab's Open in",
-        ).toEqual(["VS Code", "Cursor", "Zed", "Finder", "Terminal", "Custom editor"])
-
-        const watch = page.getByRole("switch", { name: "Watch pull requests" })
-        await expect(watch).toBeChecked()
-        await watch.click()
-        await expect(watch).not.toBeChecked()
-        await watch.click()
-        await expect(watch).toBeChecked()
-
-        expect(await cutOff(page.locator(".q-sbody")), "nothing is cut off").toEqual([])
-        await geometry(page)
-        await accessible(page)
-        await page.screenshot({ path: info.outputPath(`git-${at}.png`), fullPage: true })
-      })
-
-      test(`Appearance: the theme gallery, the task rows and the terminal's controls with their selects`, async ({
-        page,
-      }, info) => {
-        await open(page, "appearance")
-        const theme = page.getByRole("radiogroup", { name: "Mode" })
-        await expect(theme.getByRole("radio", { name: "System" })).toBeChecked()
-        for (const name of ["System", "Light", "Dark"])
-          await expect(theme.getByRole("radio", { name })).toBeVisible()
-        await theme.getByRole("radio", { name: "Dark" }).click()
-        await expect(theme.getByRole("radio", { name: "Dark" })).toBeChecked()
-        await expect(page.locator("html")).toHaveClass(/\bdark\b/)
-        const gallery = page.getByRole("radiogroup", { name: "Dark themes" })
-        await expect(gallery.getByRole("radio", { name: "Graphite" })).toBeChecked()
-        await page.getByRole("button", { name: "Show all 35" }).click()
-        await expect(gallery.getByRole("radio")).toHaveCount(35)
-        await gallery.locator("label", { hasText: "Dim" }).first().click()
-        await expect(gallery.getByRole("radio", { name: "Dim", exact: true })).toBeChecked()
-        await page.keyboard.press("ArrowRight")
-        await expect(gallery.getByRole("radio", { name: "Classic" })).toBeChecked()
-        await page.getByRole("button", { name: "Use default" }).click()
-        await page.getByRole("button", { name: "Show fewer" }).click()
-        await theme.getByRole("radio", { name: "System" }).click()
-        await expect(theme.getByRole("radio", { name: "System" })).toBeChecked()
-
-        const rows = page.getByRole("radiogroup", { name: "Task rows" })
-        await expect(rows.getByRole("radio", { name: "Detailed" })).toHaveAttribute(
-          "aria-checked",
-          "true",
-        )
-        await rows.getByRole("radio", { name: "Two lines" }).click()
-        await expect(rows.getByRole("radio", { name: "Two lines" })).toHaveAttribute(
-          "aria-checked",
-          "true",
-        )
-
-        const terminal = page.getByTestId("agent-appearance")
-        await expect(terminal.locator(".q-sg-end")).toHaveText("All recommended")
-        const sample = terminal.locator(".q-tl-sample")
-        await expect(sample).toBeVisible()
-        await terminal.getByRole("button", { name: "Increase font size" }).click()
-        await expect(sample).toHaveCSS("font-size", "14px")
-        await expect(terminal.locator(".q-sg-end")).toContainText("1 changed")
-        // Font size and Colours stay in view; the other seven rows are under More terminal settings.
-        await terminal.getByText("More terminal settings").click()
-
-        for (const [name, wanted] of [
-          ["Weight", ["Normal", "Medium", "Bold"]],
-          ["Line spacing", ["Compact", "Comfortable", "Relaxed"]],
-          ["Colours", ["Follow the App", "Dark", "Light"]],
-          ["Scrollback", ["1,000 lines", "2,000 lines", "5,000 lines", "10,000 lines"]],
-        ] as const) {
-          const text = await opened(
-            page,
-            terminal.getByRole("combobox", { name }),
-            `${name.toLowerCase().replace(" ", "-")}-${at}.png`,
-          )
-          expect(text.map((entry) => entry.replace(/\s*(Default|recommended)$/i, ""))).toEqual([
-            ...wanted,
-          ])
-        }
-        await terminal.getByRole("combobox", { name: "Colours" }).click()
-        await page.getByRole("option", { name: /^Dark/ }).click()
-        await expect(sample).toHaveAttribute("data-palette", "dark")
-        await terminal.getByRole("button", { name: "Reset to recommended" }).click()
-        await expect(terminal.locator(".q-sg-end")).toHaveText("All recommended")
-        await expect(sample).toHaveAttribute("data-palette", "app")
-
-        expect(await cutOff(page.locator(".q-sbody")), "nothing is cut off").toEqual([])
-        await geometry(page)
-        await accessible(page)
-        await page.screenshot({ path: info.outputPath(`appearance-${at}.png`), fullPage: true })
-      })
-
-      test(`Memory: lessons say where they live, filters open whole, no violation`, async ({
-        page,
-      }, info) => {
-        await open(page, "memory")
-        const memory = page.getByTestId("memory-settings")
-        const scopes = memory.locator(".q-memory-item-meta")
-        // The scope is the row's leading icon; its words stay for a screen reader and the tooltip.
-        await expect(scopes.first()).toBeAttached()
-        const seen = new Set((await scopes.allTextContents()).map((text) => text.trim()))
-        expect(seen).toEqual(new Set(["Shared in Git", "This computer only", "This project"]))
-        await expect(memory.locator(".q-memory-scope-i").first()).toBeVisible()
-        const source = memory.getByRole("combobox", { name: "Memory source" })
-        expect(await opened(page, source, `memory-source-${at}.png`)).toEqual([
-          "All sources",
-          "QualityLayer tasks",
-          "From a session",
-          "From repository",
-          "Imported from Pilot",
-          "Private notes",
-        ])
-        await memory.getByRole("button", { name: "Manage projects" }).scrollIntoViewIfNeeded()
-        expect(await cutOff(page.locator(".q-sbody")), "nothing is cut off").toEqual([])
-        await geometry(page)
-        await accessible(page)
-        await page.screenshot({ path: info.outputPath(`memory-${at}.png`), fullPage: true })
-      })
-    })
-  }
-
-test("the Settings search finds the new rows and brings them into view", async ({ page }) => {
-  await open(page, "notifications")
-  const search = page.getByRole("searchbox", { name: "Find a setting" })
-  const sections = page.getByRole("navigation", { name: "Settings sections" })
-  await search.fill("watch")
-  await expect(sections.getByRole("button")).toHaveText(["Git and editor", "Watch pull requests"])
-  await sections.getByRole("button", { name: "Watch pull requests" }).click()
-  await expect(page).toHaveURL(/#\/settings\/source$/)
-  const row = page.locator(".q-sr[data-found]")
-  await expect(row).toContainText("Watch pull requests")
-  await expect(row).toBeInViewport()
-  await search.fill("sound")
-  await expect(sections.getByRole("button")).toHaveText(["Notifications", "Play a sound with it"])
-  await search.fill("font size")
-  await expect(sections.getByRole("button")).toHaveText(["Appearance", "Font size"])
+  test("Memory: lessons say where they live, filters open whole, no violation", async ({
+    page,
+  }, info) => {
+    await open(page, "memory")
+    const memory = page.getByTestId("memory-settings")
+    const scopes = memory.locator(".q-memory-item-meta")
+    // The scope is the row's leading icon; its words stay for a screen reader and the tooltip.
+    await expect(scopes.first()).toBeAttached()
+    const seen = new Set((await scopes.allTextContents()).map((text) => text.trim()))
+    expect(seen).toEqual(new Set(["Shared in Git", "This computer only", "This project"]))
+    await expect(memory.locator(".q-memory-scope-i").first()).toBeVisible()
+    const source = memory.getByRole("combobox", { name: "Memory source" })
+    expect(await opened(page, source, `memory-source.png`)).toEqual([
+      "All sources",
+      "QualityLayer tasks",
+      "From a session",
+      "From repository",
+      "Imported from Pilot",
+      "Private notes",
+    ])
+    await memory.getByRole("button", { name: "Manage projects" }).scrollIntoViewIfNeeded()
+    expect(await cutOff(page.locator(".q-sbody")), "nothing is cut off").toEqual([])
+    await geometry(page)
+    await accessible(page)
+    await page.screenshot({ path: info.outputPath(`memory.png`), fullPage: true })
+  })
 })

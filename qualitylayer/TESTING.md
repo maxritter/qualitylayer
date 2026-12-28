@@ -42,14 +42,12 @@ An asset-folder environment variable alone cannot redirect server source imports
 those tests need the default private build and its source-bound receipt.
 
 Linux/macOS CI and beta/stable release approval use the same finite gate. The
-source browser gate selects eleven connected feature suites across desktop light,
-dark and compact windows in two shards. Plaintext protection, site/API checks,
+source browser gate runs the whole Playwright suite in four shards. Plaintext protection, site/API checks,
 Windows runtime smoke, overflow, supply-chain/security, six-target native artifact
 qualification, signing and same-byte installed-App checks remain required.
 Known business bugs block release; an incomplete check is never a pass.
 
-`bun run test --all` and `bun run test:ui --all` keep deep regression coverage
-available explicitly. The whole suite runs on Linux for every push to `main` and
+`bun run test --all` keeps deep regression coverage available explicitly. The whole suite runs on Linux for every push to `main` and
 through CI's manual `full_regression` input; macOS joins with the `macos` input, which
 the nightly run on `dev` sets. Exhaustive Windows regression runs nightly and on demand;
 hour-long soak jobs are on demand. Missing CI may invoke the finite smoke fallback;
@@ -73,12 +71,12 @@ This command uses illustrative data. It does not rebuild the CLI or native App, 
 
 ```sh
 bun run test:ui
-bun run test:ui --all
+bun run test:ui -- tests/frontend/page-edit.spec.ts
 bun run test:ui --grep "Home composition"
 bun run test:ui:headed
 ```
 
-Playwright starts and closes its own loopback server. While working, `bun run test:ui` runs desktop light only, a third of the work. `--all` adds desktop dark and a small desktop window (1024 × 720), as CI does; `--project <name>` runs one. A check reads the column it lays out in, not the window: a 1024 px window with both sidebars open gives the narrow-column layouts. Nobody uses the App on a phone, so there are no phone projects. Checks use fixed data time, locale and timezone. Locally a third of the cores (at most 6) run as parallel workers against that one server, each test in its own browser context; CI keeps one worker per job and splits every project's checks over eight parallel jobs (`--all --shard i/8`), and `QUALITYLAYER_UI_WORKERS=<n>` sets the number. A full local run takes about 4 minutes instead of 12. Tests use isolated browser contexts, block external requests, and assert that the demo makes no `/api/` calls. Home destination rows, Settings navigation, stored theme state, geometry, keyboard focus and axe checks use production components.
+Playwright starts and closes its own loopback server. The suite is one project, a desktop window in light, and holds what only a real browser can prove: one test per flow, and layout, focus, drag, scroll and iframes once per component. `dark.spec.ts` draws the main pages once in dark with axe. A check that needs a smaller window sets it itself; never repeat a check per width, theme, state or agent. Nobody uses the App on a phone. Checks use fixed data time, locale and timezone. Locally a third of the cores (at most 6) run as parallel workers against that one server, each test in its own browser context; CI keeps one worker per job and splits the suite over four parallel jobs (`--shard i/4`), and `QUALITYLAYER_UI_WORKERS=<n>` sets the number. Tests use isolated browser contexts, block external requests, and assert that the demo makes no `/api/` calls. Home destination rows, Settings navigation, stored theme state, geometry, keyboard focus and axe checks use production components.
 
 The sidebar's keyboard resize separator is a legitimate focus target. Check deliberate control sequences, such as Workflow → Tab → Licence → Enter, instead of assuming the first focus target is always a button. Fixture initialization is limited to the top-level page; sandboxed artifact frames keep their isolation.
 
@@ -147,9 +145,8 @@ It writes 16 illustrative scenes in desktop/phone and light/dark variants to `do
 refreshes the existing copies in `docs/docusaurus/static/img/app/`, and records dimensions and hashes in
 `docs/site/capture-manifest.json`. Plan captures scroll to the actual account-billing wireframe, retaining approval
 in the shared header. The capture uses current New App session and Feedback controls, blocks remote/API
-requests and rejects personal/internal build labels. Check the gallery with
-`bun run test:ui -- tests/frontend/agent-native-example.spec.ts`; check the mounted website tour, image
-recovery, replay, reduced motion and no-JavaScript fallback with `bun run test:ui -- tests/frontend/website.spec.ts`.
+requests and rejects personal/internal build labels. Check the mounted website tour, replay, reduced
+motion and no-JavaScript fallback with `bun run test:ui -- tests/frontend/website.spec.ts`.
 
 | Layer | Command or evidence | Coverage |
 | --- | --- | --- |
@@ -218,7 +215,24 @@ A new test goes to the cheapest level that proves the behaviour:
   can show, and one flow per journey, not one per case. A case that differs in data is a unit test
   next to the one flow.
 
-A bug fix adds the cheapest test that fails without the fix. Share one fixture per file when the
+## Which tests to keep
+
+A test earns its place when it fails for something a person would notice, and no other test would
+fail too. A fix first looks for the test that should have caught the bug and corrects it; it adds a
+new one, at the cheapest level, only when there is none. Delete a test that
+
+- repeats a claim another test makes, at another level, theme, width, agent or with other words;
+- pins exact wording, pixels, class names, file lists or how the code is built;
+- guards one old bug that a general test now covers, or behaviour the product no longer has;
+- fails now and then for its own reasons and has caught nothing real.
+
+Keep one test for every real flow and every boundary: licence and payment, sign-in, who may approve,
+data loss, security and privacy, upgrade and rollback, what is pushed.
+
+`bun run test:budget` counts the tests and refuses more than the limits in `scripts/test-budget.ts`;
+`--report` lists folders and the slowest files. Only Max raises a limit. After a cleanup, lower it.
+
+Share one fixture per file when the
 tests do not need their own (`beforeAll`), rather than a repository and a server per test. Wait for
 the condition, never a fixed time: poll with a deadline, or use a fake clock. A sleep that proves
 nothing happens stays short. Tests for retired behaviour leave with the code.

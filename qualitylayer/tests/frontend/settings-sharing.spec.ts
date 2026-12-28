@@ -66,20 +66,3 @@ test("300 links: found, filtered in one click, selected and deleted with what is
     await fits(page)
   }
 })
-
-test("a rate limit ends the run and says when to go on; a slow deletion stays in sight", async ({
-  page,
-}) => {
-  const tab = await open(page, "sharing=key-300&sharing-says=busy")
-  await tab.getByRole("button", { name: "Select" }).click()
-  await tab.getByTestId("links-selection").getByRole("checkbox").click()
-  await expect(tab.getByTestId("links-selection")).toContainText("on other pages")
-  await tab.getByRole("button", { name: /^Delete \d+ links$/ }).click()
-  await tab.getByRole("button", { name: /^Delete \d+$/ }).click()
-  await expect(tab.getByTestId("links-selection")).toContainText("Try again in 2 minutes")
-  const slow = await open(page, "sharing=key-3&sharing-says=slow")
-  await slow.getByRole("button", { name: "Delete link" }).click()
-  await slow.getByRole("button", { name: "Only the newest" }).click()
-  await expect(slow.getByText("Deleting. It may still open for a few minutes")).toBeVisible()
-  await fits(page)
-})

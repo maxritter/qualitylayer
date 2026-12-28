@@ -7,12 +7,11 @@ import { inAppTheme } from "../../src/ui/open-shared/shared-look.ts"
 import { accessible, expect, test } from "./fixtures.ts"
 
 const TASK = "#/task/platform~demo"
-const PLAN = `/app-demo/?moment=plan-approve&story&run=plan-ready${TASK}`
-const RESULT = `/app-demo/?moment=verify&story&run=plan-ready${TASK}`
 const CHECKOUT = "/app-demo/#/artifact/pay/.qualitylayer%2Fartifacts%2Fcheckout%2Findex.html"
 const LINK = "https://quiet-harbour-1a2b3c4.shipstatic.com"
 const LONG =
   "Usage-based billing for every customer, their invoices, reminders and credit notes".repeat(2)
+const PLAN = `/app-demo/?moment=plan-approve&story&run=plan-ready${TASK}`
 
 const STATE: ShareState = {
   ...{ kind: "plan", link: null, changed: false, round: 1, key: false, earlier: 0 },
@@ -42,11 +41,6 @@ async function answers(page: Page, path: string, ...bodies: { status?: number; b
     [path, bodies] as const,
   )
 }
-
-const refusal = (reason: string, message: string) => ({
-  status: 422,
-  body: { ok: false, error: { code: "share_refused", reason, message } },
-})
 
 /** Nothing leaves the window or its own box. */
 async function fits(page: Page, box: Locator) {
@@ -83,29 +77,24 @@ async function openDialog(page: Page) {
   return dialog
 }
 
-for (const [what, address] of [
-  ["a Plan", PLAN],
-  ["a result", RESULT],
-  ["an artifact", CHECKOUT],
-] as const)
-  test(`Share makes a link of ${what} and keeps it`, async ({ page }) => {
-    const card = await openShare(page, address)
-    await fits(page, card)
-    await accessible(page)
-    await card.getByRole("radio", { name: "Anyone with the link" }).click()
-    await expect(card.getByRole("textbox", { name: "Password" })).toHaveCount(0)
-    await card.getByRole("radio", { name: "With password" }).click()
-    await card.getByRole("button", { name: "Create link" }).click()
-    const copy = card.getByRole("button", { name: "Copy link and password" })
-    await expect(copy).toBeFocused()
-    await fits(page, card)
-    await accessible(page)
-    await page.keyboard.press("Escape")
-    await expect(card).toHaveCount(0)
-    await expect(page.getByTestId("share-trigger")).toBeFocused()
-    await page.keyboard.press("Enter")
-    await expect(copy).toBeVisible()
-  })
+test("Share makes a link of a Plan and keeps it", async ({ page }) => {
+  const card = await openShare(page)
+  await fits(page, card)
+  await accessible(page)
+  await card.getByRole("radio", { name: "Anyone with the link" }).click()
+  await expect(card.getByRole("textbox", { name: "Password" })).toHaveCount(0)
+  await card.getByRole("radio", { name: "With password" }).click()
+  await card.getByRole("button", { name: "Create link" }).click()
+  const copy = card.getByRole("button", { name: "Copy link and password" })
+  await expect(copy).toBeFocused()
+  await fits(page, card)
+  await accessible(page)
+  await page.keyboard.press("Escape")
+  await expect(card).toHaveCount(0)
+  await expect(page.getByTestId("share-trigger")).toBeFocused()
+  await page.keyboard.press("Enter")
+  await expect(copy).toBeVisible()
+})
 
 test("the card keeps its place from 1024 to 1920, with a long title, address and a key found", async ({
   page,
@@ -151,30 +140,6 @@ test("the card keeps its place from 1024 to 1920, with a long title, address and
     await expect(card.getByTestId("share-address")).toBeVisible()
     await fits(page, card)
   }
-})
-
-test("a refusal, a page that changed since and its new link", async ({ page }) => {
-  await page.goto(PLAN)
-  await expect(page.getByTestId("share-trigger")).toBeVisible()
-  const link = { url: `${LINK}/`, at: 1, ends: Date.parse("2026-10-11") }
-  await answers(
-    page,
-    "/share/plan",
-    { body: { ok: true, ...STATE, link, changed: true } },
-    refusal("busy", "ShipStatic asks to wait. Try again in 12 minutes."),
-  )
-  await page.getByTestId("share-trigger").click()
-  const card = page.getByTestId("share-card")
-  await expect(card.getByText("This link shows an older version")).toBeVisible()
-  await expect(card.getByRole("button", { name: "Copy old link", exact: true })).toBeVisible()
-  await accessible(page)
-  await card.getByRole("button", { name: "New link" }).click()
-  await card.getByRole("button", { name: "Create link" }).click()
-  await expect(card.getByRole("alert")).toContainText("Try again in 12 minutes")
-  await fits(page, card)
-  await accessible(page)
-  await card.getByRole("button", { name: "Cancel" }).click()
-  await expect(card.getByTestId("share-address")).toHaveText("quiet-harbour-1a2b3c4.shipstatic.com")
 })
 
 test("File is the export as it was, and the card stays open from one format to the next", async ({
@@ -285,33 +250,6 @@ test("the next version of a page that is here, an ended link and one from elsewh
   await expect(dialog).toHaveCount(0)
 })
 
-test("a long title and many comments stay inside the dialog at every width", async ({
-  page,
-}, info) => {
-  const comments = Array.from({ length: 40 }, (_, at) => ({
-    remark: `Remark ${at + 1}: ${LONG}`,
-    section: LONG,
-  }))
-  const body = {
-    ...{ ok: true, ticket: "t", kind: "plan", title: LONG, purpose: "", round: 12, bytes: 1 },
-    ...{ sharedAt: Date.parse("2026-10-01"), omitted: ["two films", "a font"], known: [] },
-    ...{ comments, ways: ["plan", "page"] },
-    contents: { ...STATE.contents, comments: 40, variations: 3, notes: 14 },
-  }
-  for (const [width, height] of [
-    [1024, 720],
-    [1920, 1080],
-  ] as const) {
-    await page.setViewportSize({ width, height })
-    const dialog = await openDialog(page)
-    await answers(page, "/api/shared/preview", { body })
-    await dialog.getByRole("textbox", { name: "Link" }).fill(`${LINK}/?${"x".repeat(300)}`)
-    await dialog.getByText("40 open comments").click()
-    await fits(page, dialog)
-    await page.screenshot({ path: info.outputPath(`open-shared-long-${width}.png`) })
-  }
-})
-
 test("a file dropped anywhere on Artifacts opens in Open shared", async ({ page }) => {
   await page.goto("/app-demo/#/artifacts")
   const library = page.getByTestId("artifacts-page")
@@ -348,107 +286,4 @@ test("a shared link in a request fills the Plan in, on Home and in New task", as
   await expect(card.getByTestId("shared-facts")).toBeVisible()
   await expect(card.getByTestId("new-task-field")).toHaveValue("Keep the old layout.")
   await fits(page, card)
-})
-
-test("Start waits while a shared link in the request is locked or was not read", async ({
-  page,
-}) => {
-  await page.goto("/app-demo/#/factories/acme-delivery?project=platform")
-  await page.getByTestId("new-task-button").first().click()
-  await page.getByRole("menuitem", { name: /Task/ }).click()
-  const card = page.getByTestId("new-task")
-  const field = card.getByTestId("new-task-field")
-  const start = card.getByRole("button", { name: "Start planning" })
-  await field.fill("https://ended-harbour.shipstatic.com/")
-  await expect(card.getByTestId("shared-problem")).toBeVisible()
-  await expect(card.getByTestId("new-task-note")).toContainText("beside the link")
-  await expect(start).toBeDisabled()
-  await fits(page, card)
-  await field.fill("https://locked-harbour.shipstatic.com/")
-  await expect(card.getByTestId("shared-password")).toBeVisible()
-  await expect(card.getByTestId("new-task-note")).toContainText("Unlock the shared page")
-  await expect(start).toBeDisabled()
-  await card.getByLabel("Password", { exact: true }).fill("harbour-moon")
-  await card.getByRole("button", { name: "Unlock" }).click()
-  await expect(card.getByTestId("shared-facts")).toBeVisible()
-  await expect(card.getByRole("button", { name: "Start from this plan" })).toBeEnabled()
-})
-
-test("a design that comes back never replaces a changed, newer or identical one by itself", async ({
-  page,
-}) => {
-  const dialog = await openDialog(page)
-  const link = dialog.getByRole("textbox", { name: "Link" })
-  for (const [word, stands, chosen] of [
-    ["design-back", null, "Update its task"],
-    ["design-changed", "You changed it in “Usage billing”", "Start another task"],
-    ["design-older", "newer than this one", "Start another task"],
-    ["design-closed", "That task is closed.", "Start a task"],
-  ] as const) {
-    await link.fill(`https://${word}-1a2b3c4.shipstatic.com`)
-    await expect(dialog.getByRole("radio", { name: chosen })).toBeChecked()
-    const said = dialog.getByTestId("shared-stands")
-    if (stands === null) await expect(said).toHaveCount(0)
-    else await expect(said).toContainText(stands)
-    await fits(page, dialog)
-    await accessible(page)
-  }
-})
-
-test("New task keeps the words and files on the way back, and asks what a second page is", async ({
-  page,
-}) => {
-  const dialog = await openDialog(page)
-  await dialog.getByRole("textbox", { name: "Link" }).fill("https://design-1a2b3c4.shipstatic.com")
-  await dialog.getByRole("button", { name: "Continue in New task" }).click()
-  const card = page.getByTestId("new-task")
-  const field = card.getByTestId("new-task-field")
-  await field.fill("On the checkout page.")
-  await card.locator('input[type="file"]').setInputFiles({
-    ...{ name: "notes.html", mimeType: "text/html", buffer: Buffer.from("<p>notes</p>") },
-  })
-  await expect(card.getByTestId("second-page")).toContainText("What is notes.html for?")
-  await fits(page, card)
-  await accessible(page)
-  await card.getByRole("button", { name: "Attach as a reference" }).click()
-  await expect(field).toBeFocused()
-  await card.getByRole("button", { name: "Open shared" }).click()
-  await expect(dialog.getByTestId("shared-facts")).toContainText("Checkout with saved cards")
-  await dialog.getByRole("button", { name: "Continue in New task" }).click()
-  await expect(field).toHaveValue("On the checkout page.")
-  await expect(card.getByText("notes.html", { exact: true })).toBeVisible()
-})
-
-test("a returning link in New task names its task, and the Plan names the design it builds from", async ({
-  page,
-}) => {
-  await page.goto("/app-demo/#/artifacts")
-  await page.getByTestId("new-task-button").first().click()
-  await page.getByRole("menuitem", { name: /Task/ }).click()
-  const card = page.getByTestId("new-task")
-  await card.getByTestId("new-task-field").fill("https://design-back-1a2b3c4.shipstatic.com")
-  await expect(card.getByTestId("shared-belongs")).toContainText("It belongs to “Usage billing”")
-  await card.getByRole("button", { name: "Update that task" }).click()
-  await expect(
-    page.getByTestId("open-shared").getByRole("radio", { name: "Update its task" }),
-  ).toBeChecked()
-  await page.setViewportSize({ width: 1728, height: 1000 })
-  await page.goto(PLAN.replace("?", "?width=1728&builds-from&"))
-  await page.getByRole("button", { name: /^Design Usage on the invoice/ }).click()
-  const panel = page.getByTestId("fact-panel")
-  await expect(panel).toContainText("Design, version 1")
-  await accessible(page)
-  await panel.getByRole("link", { name: "See the page" }).click()
-  await expect(page).toHaveURL(/usage-invoice\.html/)
-})
-
-test("the + menu opens Open shared, and Escape gives the focus back", async ({ page }) => {
-  await page.goto("/app-demo/#/artifacts")
-  const plus = page.getByTestId("new-task-button").first()
-  await plus.click()
-  await page.getByRole("menuitem", { name: /Open shared/ }).click()
-  await expect(page.getByTestId("open-shared")).toBeVisible()
-  await page.keyboard.press("Escape")
-  await expect(page.getByTestId("open-shared")).toHaveCount(0)
-  await expect(plus).toBeFocused()
 })

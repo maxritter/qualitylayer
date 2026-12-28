@@ -234,23 +234,3 @@ export async function markPullRequestNotes(
     )
   })
 }
-
-/** Ask again: the question goes back to the waiting session or a fresh helper, as when first asked. */
-export async function askAgain(
-  ctx: Ctx,
-  task: Pick<Task, "runtimeDir">,
-  id: string,
-): Promise<boolean> {
-  return ctx.fs.withLock(join(task.runtimeDir, "comments.lock"), async () => {
-    const current = await readComments(ctx, task)
-    const known = current.find((c) => c.id === id && c.ask === "question" && c.answer === undefined)
-    if (known === undefined) return false
-    const { delivered: _d, pickedAt: _p, answeredBy: _b, noAnswer: _n, ...fresh } = known
-    await writeComments(
-      ctx,
-      task,
-      current.map((c) => (c.id === id ? { ...fresh, created: ctx.clock.now() } : c)),
-    )
-    return true
-  })
-}

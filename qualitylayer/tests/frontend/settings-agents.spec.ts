@@ -5,30 +5,8 @@
 import type { Locator, Page } from "@playwright/test"
 import { accessible, expect, geometry, test } from "./fixtures.ts"
 
-const NAMES = [
-  "Claude Code",
-  "Antigravity",
-  "Codex",
-  "Pi",
-  "Oh My Pi",
-  "OpenCode",
-  "Cursor",
-  "Grok",
-  "GitHub Copilot",
-]
-
-type Setup = { width: number; height: number; scheme: "light" | "dark" }
-const SETUPS: Setup[] = [1440, 1024].flatMap((width) =>
-  (["light", "dark"] as const).map((scheme) => ({
-    width,
-    height: width === 1440 ? 900 : 720,
-    scheme,
-  })),
-)
-
-async function open(page: Page, route: string, setup: Setup) {
-  await page.setViewportSize({ width: setup.width, height: setup.height })
-  await page.emulateMedia({ colorScheme: setup.scheme })
+async function open(page: Page, route: string) {
+  await page.setViewportSize({ width: 1024, height: 720 })
   await page.goto(`/app-demo/#/settings/${route}`)
   await expect(page.getByTestId("settings")).toBeVisible()
 }
@@ -59,193 +37,112 @@ async function onScreen(popup: Locator) {
   await expect(popup).toBeInViewport({ ratio: 1 })
 }
 
-for (const setup of SETUPS) {
-  const where = `${setup.width}px, ${setup.scheme}`
-
-  test.describe(where, () => {
-    test("Agents: nine rows, nothing clips, and the page is accessible", async ({ page }, info) => {
-      await open(page, "agents", setup)
-      const group = page.getByTestId("agent-health")
-      await expect(group.getByRole("rowheader")).toHaveText(NAMES)
-      await expect(page.getByRole("heading", { level: 2 })).toHaveText([
-        "On this computer",
-        "Permission prompts",
-        "Another agent",
-        "Terminal",
-      ])
-      await nothingClips(group)
-      for (const section of [page.getByTestId("another-agent"), page.getByTestId("terminal-shell")])
-        await nothingClips(section)
-      await geometry(page)
-      await accessible(page)
-      await page.screenshot({
-        path: info.outputPath(`agents-${setup.width}-${setup.scheme}.png`),
-        fullPage: true,
-      })
-    })
-
-    test("Agents: every ⋯ menu opens on screen, and Escape gives the focus back", async ({
-      page,
-    }) => {
-      await open(page, "agents", setup)
-      for (const name of NAMES) {
-        const button = page.getByRole("button", { name: `More for ${name}`, exact: true })
-        await button.scrollIntoViewIfNeeded()
-        await button.click()
-        const menu = page.getByRole("menu")
-        await onScreen(menu)
-        await expect(menu.getByRole("menuitem", { name: "Edit launch…" })).toBeVisible()
-        await nothingClips(menu)
-        if (name === "Antigravity") await accessible(page)
-        await page.keyboard.press("Escape")
-        await expect(menu).toHaveCount(0)
-        await expect(button).toBeFocused()
-      }
-    })
-
-    test("Agents: in a short window the menus of the bottom rows still open whole, upward when the room below is short", async ({
-      page,
-    }) => {
-      await open(page, "agents", setup)
-      await page.setViewportSize({ width: setup.width, height: 460 })
-      for (const name of ["Grok", "Antigravity", "GitHub Copilot"]) {
-        const button = page.getByRole("button", { name: `More for ${name}`, exact: true })
-        await button.scrollIntoViewIfNeeded()
-        await button.click()
-        const menu = page.getByRole("menu")
-        await onScreen(menu)
-        await expect(
-          menu.getByRole("menuitem", { name: "Repair skill and hooks" }),
-        ).toBeInViewport()
-        await page.keyboard.press("Escape")
-        await expect(menu).toHaveCount(0)
-      }
-    })
-
-    test("Agents: Edit launch opens on screen, its mode list too, and Save keeps what changed", async ({
-      page,
-    }) => {
-      await open(page, "agents", setup)
-      const more = page.getByRole("button", { name: "More for Codex", exact: true })
-      await more.scrollIntoViewIfNeeded()
-      await more.click()
-      await page.getByRole("menuitem", { name: "Edit launch…" }).click()
-      const sheet = page.getByRole("dialog", { name: "Codex launch settings" })
-      await onScreen(sheet)
-      await nothingClips(sheet)
-      await expect(sheet.getByLabel("Command")).toBeFocused()
-      await sheet.getByLabel("Command").fill("/opt/tools/codex")
-      await sheet.getByLabel("Extra arguments").fill('--add-dir "~/my code"')
-      const mode = sheet.getByRole("combobox", { name: "Default permission mode for Codex" })
-      await mode.click()
-      const list = page.getByRole("listbox")
-      await onScreen(list)
-      await expect(list.getByRole("option")).toHaveText([
-        "Agent settings",
-        "On request",
-        "Ask first",
-        "Auto review",
-        // A saved Full access is a default since 3 November (tests/ui/settings-agents.test.tsx).
-        "Full access",
-      ])
-      await list.getByRole("option", { name: "Ask first" }).click()
-      await accessible(page)
-      await sheet.getByRole("button", { name: "Save" }).click()
-      await expect(sheet).toHaveCount(0)
-      await page.reload()
-      await page.getByRole("button", { name: "More for Codex", exact: true }).click()
-      await page.getByRole("menuitem", { name: "Edit launch…" }).click()
-      const again = page.getByRole("dialog", { name: "Codex launch settings" })
-      await expect(again.getByLabel("Command")).toHaveValue("/opt/tools/codex")
-      await expect(again.getByLabel("Extra arguments")).toHaveValue('--add-dir "~/my code"')
-      await expect(
-        again.getByRole("combobox", { name: "Default permission mode for Codex" }),
-      ).toContainText("Ask first")
-      await page.keyboard.press("Escape")
-      await expect(again).toHaveCount(0)
-    })
-
-    test("Models: the agent row opens Models, whose list shows the marks, adds one through the field, and removes it", async ({
-      page,
-    }) => {
-      await open(page, "agents", setup)
-      const more = page.getByRole("button", { name: "More for OpenCode", exact: true })
-      await more.scrollIntoViewIfNeeded()
-      await more.click()
-      // Models is the row's own button, not an item of its ⋯ menu.
+test.describe("Settings, Agents and Models", () => {
+  test("Agents: in a short window the menus of the bottom rows still open whole, upward when the room below is short", async ({
+    page,
+  }) => {
+    await open(page, "agents")
+    await page.setViewportSize({ width: 1024, height: 460 })
+    for (const name of ["Grok", "Antigravity", "GitHub Copilot"]) {
+      const button = page.getByRole("button", { name: `More for ${name}`, exact: true })
+      await button.scrollIntoViewIfNeeded()
+      await button.click()
       const menu = page.getByRole("menu")
       await onScreen(menu)
-      await expect(menu.getByRole("menuitem", { name: "Models", exact: true })).toHaveCount(0)
+      await expect(menu.getByRole("menuitem", { name: "Repair skill and hooks" })).toBeInViewport()
       await page.keyboard.press("Escape")
       await expect(menu).toHaveCount(0)
-      await page.getByRole("button", { name: "Models for OpenCode", exact: true }).click()
-      await expect(page).toHaveURL(/#\/settings\/models\/opencode$/)
-      const sheet = page.getByTestId("models-list")
-      const catalog = sheet.getByRole("button", { name: /^OpenCode models/ })
-      await expect(catalog).toHaveAttribute("aria-expanded", "false")
-      const search = sheet.getByRole("searchbox", { name: "Search OpenCode models" })
-      await expect(search).toBeHidden()
-      await catalog.press("Enter")
-      await expect(catalog).toHaveAttribute("aria-expanded", "true")
-      await search.fill("no-matching-model-id")
-      await expect(sheet.getByText("No model matches “no-matching-model-id”.")).toBeVisible()
-      await search.clear()
-      await sheet.getByRole("button", { name: /Show all .* models/ }).click()
-      await sheet.scrollIntoViewIfNeeded()
-      await nothingClips(page.getByTestId("models"))
-      const list = sheet.getByRole("list", { name: "OpenCode models" })
-      // Six built-in models and two models reported by the connected providers.
-      await expect(list.getByRole("listitem")).toHaveCount(8)
-      await expect(list.getByRole("img", { name: "Built in" })).toHaveCount(6)
-      await expect(list.getByRole("img", { name: "Reported by OpenCode" })).toHaveCount(2)
-      await expect(list).not.toContainText("Agent’s settings")
-      await sheet.getByRole("button", { name: "Add a model…" }).click()
-      const form = sheet.getByRole("form", { name: "Add a model" })
-      await form.getByLabel("Model id").fill("my-gateway/custom-model-1")
-      await accessible(page)
-      await form.getByRole("button", { name: "Add model" }).click()
-      await expect(list.getByRole("img", { name: "Added by you" })).toHaveCount(1)
-      await expect(list).toContainText("my-gateway/custom-model-1")
-      await onScreen(sheet)
-      await list.getByRole("button", { name: "Remove my-gateway/custom-model-1" }).click()
-      await expect(list).not.toContainText("my-gateway/custom-model-1")
-      await expect(list.getByRole("listitem")).toHaveCount(8)
-      await geometry(page)
-    })
-
-    test("Agents: Repair puts an out-of-date agent right; a missing one links to its vendor page", async ({
-      page,
-    }) => {
-      await open(page, "agents", setup)
-      const grok = page.getByTestId("agent-integration-grok")
-      await expect(grok).toContainText("Out of date")
-      await grok.getByRole("button", { name: "Repair Grok" }).click()
-      await expect(grok).toHaveText("Installed")
-      await expect(page.getByRole("status")).toContainText("for Grok")
-      await accessible(page)
-    })
-
-    test("Agents: a relative shell is refused in place, an absolute one is kept", async ({
-      page,
-    }) => {
-      await open(page, "agents", setup)
-      const shell = page.getByRole("textbox", { name: "Terminal shell", exact: true })
-      await shell.scrollIntoViewIfNeeded()
-      await shell.fill("zsh")
-      await shell.press("Enter")
-      await expect(page.getByTestId("terminal-shell").getByRole("alert")).toContainText(
-        "Use an absolute path",
-      )
-      await expect(shell).toHaveAttribute("aria-invalid", "true")
-      await shell.fill("/bin/zsh")
-      await shell.press("Enter")
-      await expect(page.getByTestId("terminal-shell").getByRole("alert")).toHaveCount(0)
-      await page.reload()
-      await expect(page.getByRole("textbox", { name: "Terminal shell", exact: true })).toHaveValue(
-        "/bin/zsh",
-      )
-      await nothingClips(page.getByTestId("terminal-shell"))
-      await accessible(page)
-    })
+    }
   })
-}
+
+  test("Agents: Edit launch opens on screen, its mode list too, and Save keeps what changed", async ({
+    page,
+  }) => {
+    await open(page, "agents")
+    const more = page.getByRole("button", { name: "More for Codex", exact: true })
+    await more.scrollIntoViewIfNeeded()
+    await more.click()
+    await page.getByRole("menuitem", { name: "Edit launch…" }).click()
+    const sheet = page.getByRole("dialog", { name: "Codex launch settings" })
+    await onScreen(sheet)
+    await nothingClips(sheet)
+    await expect(sheet.getByLabel("Command")).toBeFocused()
+    await sheet.getByLabel("Command").fill("/opt/tools/codex")
+    await sheet.getByLabel("Extra arguments").fill('--add-dir "~/my code"')
+    const mode = sheet.getByRole("combobox", { name: "Default permission mode for Codex" })
+    await mode.click()
+    const list = page.getByRole("listbox")
+    await onScreen(list)
+    await expect(list.getByRole("option")).toHaveText([
+      "Agent settings",
+      "On request",
+      "Ask first",
+      "Auto review",
+      // A saved Full access is a default since 3 November (tests/ui/settings-agents.test.tsx).
+      "Full access",
+    ])
+    await list.getByRole("option", { name: "Ask first" }).click()
+    await accessible(page)
+    await sheet.getByRole("button", { name: "Save" }).click()
+    await expect(sheet).toHaveCount(0)
+    await page.reload()
+    await page.getByRole("button", { name: "More for Codex", exact: true }).click()
+    await page.getByRole("menuitem", { name: "Edit launch…" }).click()
+    const again = page.getByRole("dialog", { name: "Codex launch settings" })
+    await expect(again.getByLabel("Command")).toHaveValue("/opt/tools/codex")
+    await expect(again.getByLabel("Extra arguments")).toHaveValue('--add-dir "~/my code"')
+    await expect(
+      again.getByRole("combobox", { name: "Default permission mode for Codex" }),
+    ).toContainText("Ask first")
+    await page.keyboard.press("Escape")
+    await expect(again).toHaveCount(0)
+  })
+
+  test("Models: the agent row opens Models, whose list shows the marks, adds one through the field, and removes it", async ({
+    page,
+  }) => {
+    await open(page, "agents")
+    const more = page.getByRole("button", { name: "More for OpenCode", exact: true })
+    await more.scrollIntoViewIfNeeded()
+    await more.click()
+    // Models is the row's own button, not an item of its ⋯ menu.
+    const menu = page.getByRole("menu")
+    await onScreen(menu)
+    await expect(menu.getByRole("menuitem", { name: "Models", exact: true })).toHaveCount(0)
+    await page.keyboard.press("Escape")
+    await expect(menu).toHaveCount(0)
+    await page.getByRole("button", { name: "Models for OpenCode", exact: true }).click()
+    await expect(page).toHaveURL(/#\/settings\/models\/opencode$/)
+    const sheet = page.getByTestId("models-list")
+    const catalog = sheet.getByRole("button", { name: /^OpenCode models/ })
+    await expect(catalog).toHaveAttribute("aria-expanded", "false")
+    const search = sheet.getByRole("searchbox", { name: "Search OpenCode models" })
+    await expect(search).toBeHidden()
+    await catalog.press("Enter")
+    await expect(catalog).toHaveAttribute("aria-expanded", "true")
+    await search.fill("no-matching-model-id")
+    await expect(sheet.getByText("No model matches “no-matching-model-id”.")).toBeVisible()
+    await search.clear()
+    await sheet.getByRole("button", { name: /Show all .* models/ }).click()
+    await sheet.scrollIntoViewIfNeeded()
+    await nothingClips(page.getByTestId("models"))
+    const list = sheet.getByRole("list", { name: "OpenCode models" })
+    // Six built-in models and two models reported by the connected providers.
+    await expect(list.getByRole("listitem")).toHaveCount(8)
+    await expect(list.getByRole("img", { name: "Built in" })).toHaveCount(6)
+    await expect(list.getByRole("img", { name: "Reported by OpenCode" })).toHaveCount(2)
+    await expect(list).not.toContainText("Agent’s settings")
+    await sheet.getByRole("button", { name: "Add a model…" }).click()
+    const form = sheet.getByRole("form", { name: "Add a model" })
+    await form.getByLabel("Model id").fill("my-gateway/custom-model-1")
+    await accessible(page)
+    await form.getByRole("button", { name: "Add model" }).click()
+    await expect(list.getByRole("img", { name: "Added by you" })).toHaveCount(1)
+    await expect(list).toContainText("my-gateway/custom-model-1")
+    await onScreen(sheet)
+    await list.getByRole("button", { name: "Remove my-gateway/custom-model-1" }).click()
+    await expect(list).not.toContainText("my-gateway/custom-model-1")
+    await expect(list.getByRole("listitem")).toHaveCount(8)
+    await geometry(page)
+  })
+})

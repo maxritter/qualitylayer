@@ -7,8 +7,6 @@ import { existsSync } from "node:fs"
 import { readFile } from "node:fs/promises"
 import { join } from "node:path"
 import { listLasting, readLasting } from "../../src/core/artifact/lasting.ts"
-import { foldArtifact } from "../../src/core/artifact/lasting-fold.ts"
-import { draftOnArtifact } from "../../src/core/artifact/lasting-write.ts"
 import { libraryRevision, manageLibrary } from "../../src/core/artifact/library-manage.ts"
 import { config, page, type World, world } from "../helpers/lastingWorld.ts"
 
@@ -75,22 +73,4 @@ test("a Library change saves into the artifact folder and leaves the old folder 
   expect(await readFile(join(repo.dir, current, "settings.html"), "utf8")).toContain("Settings")
   expect(await readFile(join(repo.dir, stored, "design.json"), "utf8")).toBe(oldManifest)
   expect(existsSync(join(repo.dir, stored, "index.html"))).toBe(true)
-})
-
-test("folding a draft into an old lasting design lands in the artifact folder", async () => {
-  const repo = await fresh()
-  const task = await repo.task("Change settings")
-  const made = await draftOnArtifact(task, { artifact: "model", page: "settings" })
-  if (!made.ok) throw new Error(made.error.message)
-  await repo.write({
-    [join(task.dir, "artifacts", made.data.draft, "settings.html").slice(repo.dir.length + 1)]:
-      page("Settings", "Settings, changed"),
-  })
-  const folded = await foldArtifact(repo.ctx, task, {
-    draft: made.data.draft,
-    pages: ["settings.html"],
-  })
-  expect(folded.ok && folded.data.folded).toBe(true)
-  expect(await readFile(join(repo.dir, current, "settings.html"), "utf8")).toContain("changed")
-  expect(await readFile(join(repo.dir, stored, "settings.html"), "utf8")).not.toContain("changed")
 })

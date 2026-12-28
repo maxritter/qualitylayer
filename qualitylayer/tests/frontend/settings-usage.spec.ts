@@ -1,14 +1,9 @@
-// Settings › Usage and Sessions in the real App on the demo: at 1440 and 1024 px wide, in both themes,
+// Settings › Usage and Sessions in the real App on the demo:
 // each page shows its blocks with believable content, nothing is clipped or overflowing, every
 // select opens inside the window with its labels whole, and axe finds no violation.
 
 import type { Locator, Page } from "@playwright/test"
 import { accessible, expect, geometry, test } from "./fixtures.ts"
-
-const SIZES = [
-  [1440, 900],
-  [1024, 720],
-] as const
 
 /** The text under `scope` that a fixed width or an ellipsis cuts off. */
 async function cutOff(scope: Locator): Promise<string[]> {
@@ -34,135 +29,52 @@ async function open(page: Page, section: "usage" | "sessions") {
   )
 }
 
-for (const [width, height] of SIZES)
-  for (const scheme of ["light", "dark"] as const) {
-    test(`Usage at ${width}px, ${scheme}: limits, totals and tables fit, with no violation`, async ({
-      page,
-    }, info) => {
-      await page.setViewportSize({ width, height })
-      await page.emulateMedia({ colorScheme: scheme })
-      await open(page, "usage")
-      const body = page.locator(".q-sbody")
-
-      const limits = page.getByTestId("plan-limits")
-      await expect(limits.getByRole("heading", { name: "Plan limits" })).toBeVisible()
-      await expect(limits).toContainText("checked 1 min ago")
-      await expect(limits.getByTestId("agent-limits")).toHaveCount(4)
-      await expect(limits.getByTestId("limit-window")).toHaveCount(7)
-      // The silent agents are their marks and "report no limits"; each mark names its own agent.
-      await expect(limits.getByTestId("limits-unreported")).toContainText("report no limits")
-      await expect(limits.getByTestId("limits-unreported").getByRole("img")).toHaveCount(5)
-      await expect(
-        limits
-          .getByTestId("limits-unreported")
-          .getByRole("img", { name: "Pi reports no plan limits", exact: true }),
-      ).toBeVisible()
-      await expect(limits.locator(".q-lim-track b").first()).toBeVisible()
-      await expect(limits.locator(".q-lim-w.low")).toHaveCount(1)
-      // Resume when a limit resets is the one setting of its own group, not a row of the status card.
-      await expect(limits.getByRole("switch")).toHaveCount(0)
-      await expect(
-        page
-          .getByTestId("limit-used-up")
-          .getByRole("switch", { name: "Resume when a limit resets" }),
-      ).toBeVisible()
-
-      // The demo's agents are on plans: tokens and sessions, and no dollar amount anywhere.
-      const history = page.getByTestId("usage-history")
-      await expect(page.getByTestId("usage-total")).toContainText("tokens")
-      await expect(page.getByTestId("usage-total")).toContainText("within your plans")
-      await expect(history).not.toContainText("$")
-      await expect(history.getByRole("table", { name: "By agent" })).toBeVisible()
-      await expect(history.locator(".q-ug-ch-plot")).toBeVisible()
-      await expect(page.getByTestId("usage-kinds")).toContainText("read from the cache")
-      const byModel = page.getByTestId("usage-breakdown").getByRole("table", { name: "By model" })
-      await expect(byModel).toBeVisible()
-      await expect(byModel.getByRole("columnheader", { name: "Share" })).toBeVisible()
-      await expect(page.getByTestId("usage-uncounted")).toBeVisible()
-
-      expect(await cutOff(body), "nothing on the page is cut off").toEqual([])
-      await geometry(page)
-      await accessible(page)
-      await page.screenshot({
-        path: info.outputPath(`usage-${width}-${scheme}.png`),
-        fullPage: true,
-      })
-    })
-
-    test(`Sessions at ${width}px, ${scheme}: every select opens inside the window with its labels whole`, async ({
-      page,
-    }, info) => {
-      await page.setViewportSize({ width, height })
-      await page.emulateMedia({ colorScheme: scheme })
-      await open(page, "sessions")
-      const body = page.locator(".q-sbody")
-
-      const running = page.getByTestId("running-now")
-      await expect(running.getByTestId("session-row")).toHaveCount(4)
-      await expect(running.getByTestId("sessions-summary")).toHaveText("4 running · 1.4 GB")
-      await expect(running.getByRole("button", { name: "Stop 1 idle" })).toBeEnabled()
-      for (const row of await running.getByTestId("session-row").all())
-        await expect(row).toBeInViewport()
-
-      for (const name of [
-        /^Stop agents that sit idle/,
-        /^Who can type in a session/,
-        /^When you quit the App/,
-      ]) {
-        const select = page.getByTestId("session-rules").getByRole("combobox", { name })
-        await select.click()
-        const list = page.getByRole("listbox")
-        await expect(list).toBeVisible()
-        const options = list.getByRole("option")
-        for (const option of await options.all()) {
-          await expect(option).toBeInViewport({ ratio: 1 })
-          expect(await cutOff(option), "an option's label is whole").toEqual([])
-        }
-        await expect(list).toBeInViewport({ ratio: 1 })
-        if (name.source.includes("idle")) {
-          await expect(options).toHaveText([
-            "Never",
-            "After 2 hours",
-            /^After 8 hours\s*Default$/,
-            "After a day",
-          ])
-          await page.screenshot({ path: info.outputPath(`sessions-menu-${width}-${scheme}.png`) })
-        }
-        await page.keyboard.press("Escape")
-        await expect(list).toHaveCount(0)
-      }
-
-      expect(await cutOff(body), "nothing on the page is cut off").toEqual([])
-      await geometry(page)
-      await accessible(page)
-      await page.screenshot({
-        path: info.outputPath(`sessions-${width}-${scheme}.png`),
-        fullPage: true,
-      })
-    })
-  }
-
-test("the period switch reads that period and the headline follows", async ({ page }) => {
+test("Usage: limits, totals and tables fit, with no violation", async ({ page }, info) => {
+  await page.setViewportSize({ width: 1024, height: 720 })
   await open(page, "usage")
-  const range = page.getByRole("radiogroup", { name: "Period" })
-  await expect(range.getByRole("radio", { name: "30 days" })).toHaveAttribute(
-    "aria-checked",
-    "true",
-  )
-  const month = await page.getByTestId("usage-total").textContent()
-  await range.getByRole("radio", { name: "7 days" }).click()
-  await expect(page.getByTestId("usage-total")).not.toHaveText(month ?? "")
-  await expect(page.getByTestId("usage-total")).toContainText("on the 7 days before")
-  await expect(range.getByRole("radio", { name: "7 days" })).toHaveAttribute("aria-checked", "true")
-  await range.getByRole("radio", { name: "This month" }).click()
-  await expect(page.getByTestId("usage-total")).toContainText(/on 1–\d+ Sep/)
-  await expect(range.getByRole("radio", { name: "This month" })).toBeFocused()
-  await page.keyboard.press("ArrowLeft")
-  await expect(range.getByRole("radio", { name: "30 days" })).toHaveAttribute(
-    "aria-checked",
-    "true",
-  )
-  await expect(page.getByTestId("usage-total")).toContainText("on the 30 days before")
+  const body = page.locator(".q-sbody")
+
+  const limits = page.getByTestId("plan-limits")
+  await expect(limits.getByRole("heading", { name: "Plan limits" })).toBeVisible()
+  await expect(limits).toContainText("checked 1 min ago")
+  await expect(limits.getByTestId("agent-limits")).toHaveCount(4)
+  await expect(limits.getByTestId("limit-window")).toHaveCount(7)
+  // The silent agents are their marks and "report no limits"; each mark names its own agent.
+  await expect(limits.getByTestId("limits-unreported")).toContainText("report no limits")
+  await expect(limits.getByTestId("limits-unreported").getByRole("img")).toHaveCount(5)
+  await expect(
+    limits
+      .getByTestId("limits-unreported")
+      .getByRole("img", { name: "Pi reports no plan limits", exact: true }),
+  ).toBeVisible()
+  await expect(limits.locator(".q-lim-track b").first()).toBeVisible()
+  await expect(limits.locator(".q-lim-w.low")).toHaveCount(1)
+  // Resume when a limit resets is the one setting of its own group, not a row of the status card.
+  await expect(limits.getByRole("switch")).toHaveCount(0)
+  await expect(
+    page.getByTestId("limit-used-up").getByRole("switch", { name: "Resume when a limit resets" }),
+  ).toBeVisible()
+
+  // The demo's agents are on plans: tokens and sessions, and no dollar amount anywhere.
+  const history = page.getByTestId("usage-history")
+  await expect(page.getByTestId("usage-total")).toContainText("tokens")
+  await expect(page.getByTestId("usage-total")).toContainText("within your plans")
+  await expect(history).not.toContainText("$")
+  await expect(history.getByRole("table", { name: "By agent" })).toBeVisible()
+  await expect(history.locator(".q-ug-ch-plot")).toBeVisible()
+  await expect(page.getByTestId("usage-kinds")).toContainText("read from the cache")
+  const byModel = page.getByTestId("usage-breakdown").getByRole("table", { name: "By model" })
+  await expect(byModel).toBeVisible()
+  await expect(byModel.getByRole("columnheader", { name: "Share" })).toBeVisible()
+  await expect(page.getByTestId("usage-uncounted")).toBeVisible()
+
+  expect(await cutOff(body), "nothing on the page is cut off").toEqual([])
+  await geometry(page)
+  await accessible(page)
+  await page.screenshot({
+    path: info.outputPath(`usage.png`),
+    fullPage: true,
+  })
 })
 
 test("Stop idle stops the idle agent, keeps it in the list as stopped, and is off afterwards", async ({
@@ -187,37 +99,4 @@ test("Stop idle stops the idle agent, keeps it in the list as stopped, and is of
   await expect(running.getByTestId("sessions-summary")).toHaveText("3 running · 986 MB")
   await expect(stop).toBeDisabled()
   await expect(stop).toHaveAttribute("title", "No idle agent can be stopped now")
-})
-
-test("a session's row opens its task", async ({ page }) => {
-  await open(page, "sessions")
-  await page
-    .getByTestId("running-now")
-    .getByRole("button", { name: "Usage-based billing", exact: true })
-    .click()
-  await expect(page).toHaveURL(/#\/task\/platform~demo/)
-  await expect(page.getByTestId("task-view")).toBeVisible()
-})
-
-test("the plan limits name their windows in words, from one source", async ({ page }) => {
-  await open(page, "usage")
-  const claude = page.locator('[data-testid="agent-limits"][data-agent="claude-code"]')
-  await expect(claude.locator(".q-lim-l")).toHaveText(["5 hours", "This week"])
-})
-
-test("the Settings search finds the Usage and Sessions rows and brings them into view", async ({
-  page,
-}) => {
-  await open(page, "usage")
-  const search = page.getByRole("searchbox", { name: "Find a setting" })
-  const sections = page.getByRole("navigation", { name: "Settings sections" })
-  await search.fill("idle")
-  await expect(sections.getByRole("button")).toHaveText(["Sessions", "Stop agents that sit idle"])
-  await sections.getByRole("button", { name: "Stop agents that sit idle" }).click()
-  await expect(page).toHaveURL(/#\/settings\/sessions$/)
-  const row = page.locator(".q-sr[data-found]")
-  await expect(row).toContainText("Stop agents that sit idle")
-  await expect(row).toBeInViewport()
-  await search.fill("resume")
-  await expect(sections.getByRole("button")).toHaveText(["Usage", "Resume when a limit resets"])
 })

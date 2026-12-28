@@ -1,10 +1,4 @@
-import {
-  askAgain,
-  type Comment,
-  type DiffAnchor,
-  diffAnchor,
-  readComments,
-} from "../core/gate/comments.ts"
+import { readComments } from "../core/gate/comments.ts"
 import { FINAL, readGate } from "../core/gate/gate.ts"
 import { startAnotherReview } from "../core/review/another.ts"
 import {
@@ -13,18 +7,15 @@ import {
   lineFindings,
   readAnotherRuns,
 } from "../core/review/findings.ts"
-import { inPersonReview } from "../core/review/in-review.ts"
 import { findingFileStamp, findingRequest, lineDraftsAfter } from "../core/review/line-drafts.ts"
-import { type ReviewAction, readReview, sayInReview } from "../core/review/threads.ts"
 import { pidAlive } from "../core/self.ts"
 import type { Task } from "../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
 import { projectMemory } from "../memory-runtime.ts"
 import { taskChangedPaths } from "./api-changes.ts"
 import { putComments } from "./api-comments.ts"
-import { answerQuestions } from "./api-detail-helpers.ts"
 import { locate } from "./api-projects.ts"
-import { ownsWorkflowAnchor, workflowProjection } from "./workflow-review.ts"
+import { workflowProjection } from "./workflow-review.ts"
 
 export async function postFinding(
   ctx: Ctx,
@@ -143,82 +134,4 @@ export async function postAnotherReview(ctx: Ctx, id: string, body: { file?: unk
   if ("error" in started) return err({ code: "bad_args", message: started.error })
   const { findings: _f, pid: _p, ...run } = started.run
   return ok({ run })
-}
-
-export async function postAskAgain(
-  ctx: Ctx,
-  id: string,
-  commentId: string,
-): Promise<Result<{ comments: Comment[] }>> {
-  const found = await locate(ctx, id)
-  if (!found.ok) return found
-  if (!(await askAgain(ctx, found.data.task, commentId))) {
-    return err({ code: "bad_args", message: `no unanswered question "${commentId}" on the change` })
-  }
-  const comments = await readComments(ctx, found.data.task)
-  await answerQuestions(ctx, found.data.task, comments)
-  return ok({ comments })
-}
-
-function sameReviewDiffAnchor(
-  previous: { kind: string; id?: string; side?: string; line?: number; stamp?: string } | undefined,
-  anchor: DiffAnchor | undefined,
-): boolean {
-  if (!anchor || previous?.kind !== "diff") return false
-  return (
-    previous.id === anchor.file &&
-    previous.side === anchor.side &&
-    previous.line === anchor.line &&
-    previous.stamp === anchor.stamp
-  )
-}
-
-function reviewDiffAnchorInput(body: Record<string, unknown>): Record<string, unknown> | null {
-  if (body.t !== "thread" || typeof body.anchor !== "object" || body.anchor === null) return null
-  const input = body.anchor as Record<string, unknown>
-  return input.kind === "diff" ? input : null
-}
-
-async function validateReviewThreadAnchor(
-  ctx: Ctx,
-  task: Task,
-  body: Record<string, unknown>,
-): Promise<Result<null>> {
-  const input = reviewDiffAnchorInput(body)
-  if (input === null) return ok(null)
-  const anchor = diffAnchor({
-    file: input.id,
-    side: input.side,
-    line: input.line,
-    stamp: input.stamp,
-  })
-  const previous =
-    typeof body.thread === "string"
-      ? (await readReview(ctx, task)).threads.find((thread) => thread.id === body.thread)?.anchor
-      : undefined
-  if (sameReviewDiffAnchor(previous, anchor)) return ok(null)
-  const scoped = await workflowProjection(ctx, task, { metadata: true, untraced: true })
-  if (!scoped.ok) return scoped
-  return anchor && ownsWorkflowAnchor(scoped.data, anchor)
-    ? ok(null)
-    : err({
-        code: "bad_args",
-        message: "This line is not available in this workflow’s change. Refresh the change.",
-      })
-}
-
-export async function postReview(ctx: Ctx, id: string, body: Record<string, unknown>) {
-  const found = await locate(ctx, id)
-  if (!found.ok) return found
-  const { task } = found.data
-  if (!(await inPersonReview(ctx, task))) {
-    return err({ code: "bad_args", message: "The review opens once the checks have passed." })
-  }
-  if (body.t === "rereview") {
-    return err({ code: "bad_args", message: "There is no other reviewer to ask again." })
-  }
-  const anchorCheck = await validateReviewThreadAnchor(ctx, task, body)
-  if (!anchorCheck.ok) return anchorCheck
-  const said = await sayInReview(ctx, task, body as ReviewAction)
-  return said.ok ? ok({ event: said.data }) : said
 }

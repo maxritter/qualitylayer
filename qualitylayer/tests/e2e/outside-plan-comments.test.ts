@@ -18,23 +18,12 @@ import { chromium } from "../helpers/chromium.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
 import { fakeExecutable } from "../helpers/fakeExecutable.ts"
 import { leaveAtPlan, runAgent } from "../helpers/scriptedAgent.ts"
-import { openFact } from "../helpers/task-facts.ts"
 import { ensureBuilt, tmpRepo } from "../helpers/tmpRepo.ts"
 import { stopWakeSession } from "../helpers/wakeSession.ts"
 import { webExpect } from "../helpers/webExpect.ts"
 
 const chrome = findChrome()
 const shots = process.env.QUALITYLAYER_DOCS_SHOTS
-
-const section = (n: number) =>
-  `<section><h2>Section ${n}</h2><p id="p${n}">Paragraph ${n}, plain words.</p><div style="height:420px"></div></section>`
-const PAGE = `<!doctype html>
-<html><head><title>Plan</title></head><body><main>
-  <h1>Print the version</h1>
-  ${[1, 2, 3, 4, 5, 6].map(section).join("\n  ")}
-  <section data-ql-proof></section>
-</main></body></html>
-`
 
 /** Claude Code as far as its first question: it asks for the folder and waits. */
 const STAND_IN = `if (process.argv.includes("--version")) { console.log("2.4.0 (Claude Code)"); process.exit(0) }
@@ -131,17 +120,6 @@ async function atPlan(run: (page: Page, at: Awaited<ReturnType<typeof world>>) =
   }
 }
 
-/** The agent's page for the Plan, drawn while the person looks. */
-async function drawn(page: Page, dir: string) {
-  const file = join(dir, "artifacts", "page-plan.html")
-  await mkdir(join(dir, "artifacts"), { recursive: true })
-  await Bun.write(file, PAGE)
-  await page.reload()
-  const frame = page.getByTestId("stop-page").frameLocator("iframe").first()
-  await webExpect(frame.locator("h1")).toBeVisible({ timeout: 45_000 })
-  return { file, frame }
-}
-
 const inApp = test.skipIf(chrome === null && process.env.QUALITYLAYER_REQUIRE_RENDER !== "1")
 
 inApp(
@@ -171,69 +149,4 @@ inApp(
       await page.keyboard.press("Escape")
       await webExpect(field).toHaveCount(0)
     }),
-)
-
-inApp("a comment on the drawn Plan reads back in the person's words, at its own place", () =>
-  atPlan(async (page, at) => {
-    const { frame } = await drawn(page, at.task.dir)
-    await frame.locator("#p1").click({ clickCount: 3 })
-    await page.getByTestId("artifact-feedback-chip").click()
-    const field = page.getByTestId("quick-ask").getByRole("textbox")
-    await field.fill("Name the npm build here too")
-    await field.press("Enter")
-    await webExpect.poll(at.said, { timeout: 20_000 }).toEqual(["Name the npm build here too"])
-    const lines = await openFact(page, "stop-comments")
-    await webExpect(lines.locator("li")).toContainText("Paragraph 1, plain words.")
-    await webExpect(lines.locator("li")).not.toContainText("How we prove it")
-    await shot(page, "outside-drawn-comment")
-  }),
-)
-
-inApp("words typed on the Plan's page are there for a person who left at once and came back", () =>
-  atPlan(async (page, at) => {
-    const { file, frame } = await drawn(page, at.task.dir)
-    await page.getByTestId("stop-edit").click()
-    const low = frame.locator("#p6")
-    await webExpect(low).toHaveAttribute("data-ql-text", "")
-    // The page may still scroll there; a click then lands beside the words.
-    await webExpect(async () => {
-      await low.click()
-      await webExpect(frame.locator("#p6[data-ql-chosen]")).toHaveCount(1, { timeout: 500 })
-    }).toPass()
-    // The save is answered after they are back: a busy machine takes its time.
-    await page.route("**/*page-plan.html/edit", async (route) => {
-      const answer = await route.fetch()
-      await Bun.sleep(3_000)
-      await route.fulfill({ response: answer }).catch(() => undefined)
-    })
-    await page.keyboard.type("NAV2 ")
-    await page.getByRole("button", { name: /^Home/ }).first().click({ delay: 60 })
-    await webExpect.poll(() => Bun.file(file).text()).toContain("NAV2")
-    await page.goBack()
-    await webExpect(frame.locator("#p6")).toContainText("NAV2", { timeout: 20_000 })
-    await webExpect(page.locator(".stop-newer")).toHaveCount(0)
-  }),
-)
-
-inApp("a build started in the App shows its session, whose first question waits there", () =>
-  atPlan(async (page) => {
-    await page.getByRole("button", { name: "Ways to build", exact: true }).click()
-    await page.getByRole("menuitem", { name: /^Another session or agent/ }).click()
-    const start = page.getByTestId("implement-start")
-    await start.getByText("In the App", { exact: true }).click()
-    await shot(page, "outside-start")
-    const approve = start.getByRole("button", { name: /^(Approve & start|Try again)/ })
-    // The server is away for a moment: the dialog says so, once and in the App's words.
-    const away = "**/api/tasks/*/gate"
-    await page.route(away, (route) => route.abort())
-    await approve.click()
-    await webExpect(page.getByText("The App cannot reach QualityLayer")).toHaveCount(1)
-    await webExpect(page.getByText("Failed to fetch")).toHaveCount(0)
-    await shot(page, "outside-away")
-    await page.unroute(away)
-    await approve.click()
-    const terminal = page.getByRole("tab", { name: "Terminal", exact: true })
-    await webExpect(terminal).toHaveAttribute("aria-selected", "true", { timeout: 30_000 })
-    await shot(page, "outside-started")
-  }),
 )

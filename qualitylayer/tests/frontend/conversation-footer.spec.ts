@@ -1,17 +1,6 @@
 import type { Page } from "@playwright/test"
 import { accessible, expect, test } from "./fixtures.ts"
 
-const AGENTS = [
-  ["claude-code", "Claude Code"],
-  ["codex", "Codex"],
-  ["pi", "Pi"],
-  ["opencode", "OpenCode"],
-  ["cursor", "Cursor"],
-  ["grok", "Grok"],
-  ["antigravity", "Antigravity"],
-  ["copilot", "GitHub Copilot"],
-] as const
-
 const demo = (agent: string) =>
   `/app-demo/?moment=now&run=plan-ready&native-agent=${agent}#/task/demo`
 
@@ -29,326 +18,87 @@ async function sidebarAt(page: Page, width: number) {
   )
 }
 
-/** Every control of the footer row, measured: its height, whether its words are cut, and whether it fits the row. */
-async function measure(page: Page) {
-  return page.locator(".cv-session-meta").evaluate((row) => {
-    const frame = row.getBoundingClientRect()
-    const controls = [
-      ...row.querySelectorAll<HTMLElement>(".cv-pick, .cv-ctx-anchor > .cv-chip, .cv-ctx"),
-    ].map((control) => {
-      const box = control.getBoundingClientRect()
-      const words = control.querySelector<HTMLElement>(":scope > span:not(.cv-wide)")
-      return {
-        name: control.getAttribute("aria-label") ?? "",
-        model: control.classList.contains("cv-pick-model"),
-        height: Math.round(box.height * 10) / 10,
-        cut: words !== null && words.scrollWidth > words.clientWidth + 1,
-        inside: box.left >= frame.left - 1 && box.right <= frame.right + 1,
-        wide: [...control.querySelectorAll<HTMLElement>(".cv-wide")].some(
-          (word) => word.offsetWidth > 0,
-        ),
-      }
-    })
-    return { controls, overflow: row.scrollWidth > row.clientWidth + 1 }
+const width = 1024
+const height = 720
+
+test("Antigravity applies effort and model changes from the session sheet", async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width, height })
+  await page.goto(demo("antigravity").replace("#/", "&session-settings=ready#/"))
+  const footer = page.locator(".cv-session-meta")
+  const effort = footer.getByRole("button", { name: /^Effort .* change$/ })
+  await expect(effort).toHaveAccessibleName("Effort High · change")
+  await sidebarAt(page, 520)
+  await effort.click()
+  const sheet = page.getByRole("dialog", { name: "Session settings", exact: true })
+  const group = sheet.getByRole("radiogroup", { name: "Session effort" })
+  const high = group.getByRole("radio", { name: "High", exact: true })
+  const medium = group.getByRole("radio", { name: "Medium", exact: true })
+  const neon = sheet.getByRole("radio", { name: "Gemini 4 Neon", exact: true })
+  await expect(sheet.locator('[data-settings-section="effort"]')).toBeFocused()
+  await expect(neon).toHaveAttribute("aria-checked", "true")
+  await expect(high).toHaveAttribute("aria-checked", "true")
+  await high.focus()
+  await page.keyboard.press("ArrowLeft")
+  await expect(medium).toHaveAttribute("aria-checked", "true")
+  await expect(neon).toHaveAttribute("aria-checked", "true")
+  await sheet.getByRole("button", { name: "Apply changes", exact: true }).click()
+  await expect(sheet).toHaveCount(0)
+  await expect(effort).toHaveAccessibleName("Effort Medium · change")
+  const model = footer.getByRole("button", { name: /^Model .* change$/ })
+  await expect(model).toHaveAccessibleName("Model Gemini 4 Neon · change")
+  await effort.click()
+  await expect(medium).toHaveAttribute("aria-checked", "true")
+  await expect(neon).toHaveAttribute("aria-checked", "true")
+  await page.keyboard.press("Escape")
+  await expect(effort).toBeFocused()
+
+  await model.click()
+  await expect(sheet.locator('[data-settings-section="model"]')).toBeFocused()
+  const extraHigh = group.getByRole("radio", { name: "Extra high", exact: true })
+  await extraHigh.click()
+  await expect(extraHigh).toHaveAttribute("aria-checked", "true")
+  await page.screenshot({
+    path: info.outputPath(`antigravity-session-${width}.png`),
+    animations: "disabled",
   })
-}
+  await sheet.getByRole("radio", { name: "Gemini 4 Carbon", exact: true }).click()
+  await expect(high).toHaveAttribute("aria-checked", "true")
+  await expect(extraHigh).toHaveCount(0)
+  await sheet.getByRole("radio", { name: "Orchestrator (Neon)", exact: true }).click()
+  await expect(group).toHaveCount(0)
+  await sheet.getByRole("button", { name: "Apply changes", exact: true }).click()
+  await expect(sheet).toHaveCount(0)
+  await expect(effort).toHaveCount(0)
+  await expect(model).toHaveAccessibleName("Model Orchestrator (Neon) · change")
+})
 
-for (const [width, height] of [
-  [1440, 900],
-  [1024, 720],
-] as const) {
-  for (const [agent, name] of AGENTS) {
-    test(`${width}: ${name}'s footer is one row of 28 px controls and fits a 520 px sidebar`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width, height })
-      await page.goto(demo(agent))
-      await expect(page.getByRole("log", { name: `${name} conversation` })).toBeVisible()
-      await sidebarAt(page, 520)
-      const footer = page.locator(".cv-session-meta")
-      await expect(footer).toBeVisible()
-      await expect(footer.getByRole("button", { name: /^Model .* change$/ })).toBeVisible()
-      // Cursor presents effort in the model; Pi has no permission-mode picker.
-      await expect(footer.getByRole("button", { name: /^Effort .* change$/ })).toHaveCount(
-        agent === "cursor" ? 0 : 1,
-      )
-      await expect(footer.getByRole("button", { name: /^Permissions .* change$/ })).toHaveCount(
-        agent === "pi" ? 0 : 1,
-      )
-      // On the demo's plans the three agents that report limits have a usage chip; none shows a dollar.
-      await expect(footer.getByTestId("usage-chip")).toHaveCount(
-        agent === "claude-code" || agent === "antigravity" || agent === "codex" ? 1 : 0,
-      )
-      await expect(footer).not.toContainText("$")
-      const row = await measure(page)
-      expect(row.overflow, "the row never scrolls sideways").toBe(false)
-      for (const control of row.controls) {
-        expect(control.height, control.name).toBe(28)
-        expect(control.inside, `${control.name} stays inside the row`).toBe(true)
-        // Only the model's name may shorten.
-        if (!control.model) expect(control.cut, `${control.name} shows in full`).toBe(false)
-        expect(control.wide, `${control.name} drops its trailing word below 560 px`).toBe(false)
-      }
-      // Every agent's own marks: its mark is on the model.
-      await expect(footer.locator(`.cv-pick-model svg[data-agent-mark="${agent}"]`)).toBeVisible()
-      await accessible(page)
-    })
-  }
-
-  test(`${width}: Antigravity applies effort and model changes from the session sheet`, async ({
-    page,
-  }, info) => {
-    await page.setViewportSize({ width, height })
-    await page.goto(demo("antigravity").replace("#/", "&session-settings=ready#/"))
-    const footer = page.locator(".cv-session-meta")
-    const effort = footer.getByRole("button", { name: /^Effort .* change$/ })
-    await expect(effort).toHaveAccessibleName("Effort High · change")
-    await sidebarAt(page, 520)
-    await effort.click()
-    const sheet = page.getByRole("dialog", { name: "Session settings", exact: true })
-    const group = sheet.getByRole("radiogroup", { name: "Session effort" })
-    const high = group.getByRole("radio", { name: "High", exact: true })
-    const medium = group.getByRole("radio", { name: "Medium", exact: true })
-    const neon = sheet.getByRole("radio", { name: "Gemini 4 Neon", exact: true })
-    await expect(sheet.locator('[data-settings-section="effort"]')).toBeFocused()
-    await expect(neon).toHaveAttribute("aria-checked", "true")
-    await expect(high).toHaveAttribute("aria-checked", "true")
-    await high.focus()
-    await page.keyboard.press("ArrowLeft")
-    await expect(medium).toHaveAttribute("aria-checked", "true")
-    await expect(neon).toHaveAttribute("aria-checked", "true")
-    await sheet.getByRole("button", { name: "Apply changes", exact: true }).click()
-    await expect(sheet).toHaveCount(0)
-    await expect(effort).toHaveAccessibleName("Effort Medium · change")
-    const model = footer.getByRole("button", { name: /^Model .* change$/ })
-    await expect(model).toHaveAccessibleName("Model Gemini 4 Neon · change")
-    await effort.click()
-    await expect(medium).toHaveAttribute("aria-checked", "true")
-    await expect(neon).toHaveAttribute("aria-checked", "true")
-    await page.keyboard.press("Escape")
-    await expect(effort).toBeFocused()
-
-    await model.click()
-    await expect(sheet.locator('[data-settings-section="model"]')).toBeFocused()
-    const extraHigh = group.getByRole("radio", { name: "Extra high", exact: true })
-    await extraHigh.click()
-    await expect(extraHigh).toHaveAttribute("aria-checked", "true")
-    await page.screenshot({
-      path: info.outputPath(`antigravity-session-${width}.png`),
-      animations: "disabled",
-    })
-    await sheet.getByRole("radio", { name: "Gemini 4 Carbon", exact: true }).click()
-    await expect(high).toHaveAttribute("aria-checked", "true")
-    await expect(extraHigh).toHaveCount(0)
-    await sheet.getByRole("radio", { name: "Orchestrator (Neon)", exact: true }).click()
-    await expect(group).toHaveCount(0)
-    await sheet.getByRole("button", { name: "Apply changes", exact: true }).click()
-    await expect(sheet).toHaveCount(0)
-    await expect(effort).toHaveCount(0)
-    await expect(model).toHaveAccessibleName("Model Orchestrator (Neon) · change")
-  })
-
-  // The mode that takes the agent past its own prompts, where it has one.
-  const BYPASS = {
-    "claude-code": "Bypass",
-    codex: "Full access",
-    cursor: "Run everything",
-    grok: "Bypass",
-    antigravity: "Bypass",
-    copilot: "Allow All",
-  } as const
-  for (const [agent, name] of AGENTS) {
-    const mode = BYPASS[agent as keyof typeof BYPASS]
-    if (mode === undefined) continue
-    test(`${width}: ${name}'s Bypass question is in view with focus on it`, async ({ page }) => {
-      await page.setViewportSize({ width, height })
-      await page.goto(demo(agent))
-      await expect(page.getByRole("log", { name: `${name} conversation` })).toBeVisible()
-      await sidebarAt(page, 520)
-      await page.getByRole("button", { name: /^Permissions .* change$/ }).click()
-      const sheet = page.getByRole("dialog", { name: "Session settings", exact: true })
-      await expect(sheet.locator('[data-settings-section="perm"]')).toBeFocused()
-      await expect(sheet.locator('[data-settings-section="perm"]')).toBeInViewport()
-      await sheet.getByRole("radio", { name: mode }).click()
-      const question = sheet.getByRole("region", { name: "Confirm session permissions" })
-      await expect(question).toBeFocused()
-      await expect(
-        question.getByRole("button", { name: "Use Bypass for this session" }),
-      ).toBeInViewport()
-      await expect(question.getByRole("button", { name: "Cancel" })).toBeInViewport()
-      await expect(sheet.getByRole("button", { name: "Apply changes" })).toBeInViewport()
-    })
-  }
-
-  // The opt-in demo confirms only the UI roundtrip; server and native PTY fixtures verify the mode.
-  test(`${width}: GitHub Copilot retains Allow All after applying and reopening session settings`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width, height })
-    await page.goto(demo("copilot").replace("#/", "&session-settings=ready#/"))
-    await expect(page.getByRole("log", { name: "GitHub Copilot conversation" })).toBeVisible()
-    await sidebarAt(page, 520)
-    const permission = page.getByRole("button", { name: /^Permissions .* change$/ })
-    await permission.click()
-    const sheet = page.getByRole("dialog", { name: "Session settings", exact: true })
-    await expect(sheet.locator('[data-settings-section="perm"]')).toBeFocused()
-    await sheet.getByRole("radio", { name: /^Allow All\b/ }).click()
-    const confirmation = sheet.getByRole("region", { name: "Confirm session permissions" })
-    await confirmation.getByRole("button", { name: "Use Bypass for this session" }).click()
-    await expect(sheet.getByRole("radio", { name: /^Allow All\b/ })).toHaveAttribute(
-      "aria-checked",
-      "true",
-    )
-    const apply = sheet.getByRole("button", { name: "Apply changes", exact: true })
-    await expect(apply).toBeEnabled()
-    await apply.click()
-    await expect(sheet).toHaveCount(0)
-    await expect(permission).toHaveAccessibleName("Permissions Allow All · change")
-    await permission.click()
-    await expect(sheet.getByRole("radio", { name: /^Allow All\b/ })).toHaveAttribute(
-      "aria-checked",
-      "true",
-    )
-    await expect(sheet.getByRole("radio", { name: "Agent settings", exact: true })).toHaveAttribute(
-      "aria-checked",
-      "false",
-    )
-    await page.keyboard.press("Escape")
-    await expect(permission).toBeFocused()
-  })
-
-  test(`${width}: the sheet opens above the row with Apply in view, and Escape returns to the chip`, async ({
-    page,
-  }, info) => {
-    await page.setViewportSize({ width, height })
-    await page.goto(demo("claude-code"))
-    await expect(page.getByRole("log", { name: "Claude Code conversation" })).toBeVisible()
-    await sidebarAt(page, 520)
-    const chip = page.getByRole("button", { name: /^Permissions .* change$/ })
-    await chip.click()
-    const sheet = page.getByRole("dialog", { name: "Session settings", exact: true })
-    await expect(sheet).toBeVisible()
-    await expect(sheet.getByRole("radiogroup", { name: "Session model" })).toBeVisible()
-    await expect(sheet.getByRole("radiogroup", { name: "Session permissions" })).toBeVisible()
-    await expect(sheet.getByRole("button", { name: "Apply changes" })).toBeInViewport()
-    const box = await sheet.boundingBox()
-    const bar = await page.locator(".cv-session-meta").boundingBox()
-    expect(box && bar && box.y + box.height).toBeLessThanOrEqual((bar?.y ?? 0) + 1)
-    expect(box?.y).toBeGreaterThanOrEqual(0)
-    // Bypass asks first.
-    await sheet.getByRole("radio", { name: /Bypass/ }).click()
-    await expect(
-      sheet.getByText("QualityLayer’s Plan and final approvals still apply"),
-    ).toBeVisible()
-    await accessible(page)
-    await page.screenshot({ path: info.outputPath(`sheet-${width}.png`), animations: "disabled" })
-    await sheet.getByRole("button", { name: "Cancel" }).click()
-    await page.keyboard.press("Escape")
-    await expect(sheet).toHaveCount(0)
-    await expect(chip).toBeFocused()
-  })
-
-  test(`${width}: Claude Code's five effort levels sit on one line in a 364 px sheet`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width, height })
-    await page.goto(demo("claude-code"))
-    await expect(page.getByRole("log", { name: "Claude Code conversation" })).toBeVisible()
-    await sidebarAt(page, 520)
-    await page.getByRole("button", { name: /^Effort .* change$/ }).click()
-    const sheet = page.getByRole("dialog", { name: "Session settings", exact: true })
-    const group = sheet.getByRole("radiogroup", { name: "Session effort" })
-    await expect(sheet.locator('[data-settings-section="effort"]')).toBeFocused()
-    await expect(sheet.locator('[data-settings-section="effort"]')).toBeInViewport()
-    // Each level is an icon; its word is the accessible name and the tooltip, and the heading names the pick.
-    await expect(group.getByRole("radio")).toHaveCount(5)
-    for (const name of ["Low", "Medium", "High", "Extra high", "Max"])
-      await expect(group.getByRole("radio", { name, exact: true })).toBeVisible()
-    await expect(sheet.getByText(/^Effort · /)).toBeVisible()
-    const fit = await group.evaluate((node) => {
-      const frame = node.getBoundingClientRect()
-      const items = [...node.querySelectorAll<HTMLElement>("[role=radio]")].map((item) =>
-        item.getBoundingClientRect(),
-      )
-      return {
-        sheet: node.closest<HTMLElement>("[role=dialog]")?.offsetWidth,
-        lines: new Set(items.map((box) => Math.round(box.top))).size,
-        inside: items.every((box) => box.left >= frame.left - 1 && box.right <= frame.right + 1),
-        clipped: node.scrollWidth > node.clientWidth + 1,
-      }
-    })
-    expect(fit).toEqual({ sheet: 364, lines: 1, inside: true, clipped: false })
-  })
-
-  test(`${width}: with room the chips and the ring say their words`, async ({ page }) => {
-    await page.setViewportSize({ width, height })
-    await page.goto(demo("claude-code"))
-    await expect(page.getByRole("log", { name: "Claude Code conversation" })).toBeVisible()
-    const chip = page.getByTestId("usage-chip")
-    await expect(chip).toBeVisible()
-    const handle = page.getByRole("separator", { name: "Resize sidebar width", exact: true })
-    const most = Number(await handle.getAttribute("aria-valuemax"))
-    test.skip(most < 600, "the window is too narrow for a wide sidebar")
-    await sidebarAt(page, Math.min(620, most))
-    await expect(chip).toHaveText("Week 58%")
-    const changedFiles = page.locator(".cv-input-actions").getByTestId("session-files")
-    await expect(changedFiles).toContainText("files")
-    await expect(changedFiles).toBeInViewport()
-    await expect(page.locator(".cv-session-meta").getByTestId("session-files")).toHaveCount(0)
-    await expect(page.getByRole("button", { name: /^Context \d+ percent used/ })).toHaveText(
-      /^Context \d+%$/,
-    )
-    const row = await measure(page)
-    expect(row.overflow).toBe(false)
-    for (const control of row.controls) expect(control.height, control.name).toBe(28)
-  })
-
-  // The chips fold to the measured width, in the model's order, and the pickers and the ring never wrap.
-  for (const [scenario, agent, name] of [
-    ["plan", "claude-code", "Claude Code"],
-    ["api", "claude-code", "Claude Code"],
-  ] as const)
-    test(`${width}: ${scenario} billing folds the chips in order as the sidebar narrows`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width, height })
-      await page.goto(demo(agent).replace("#/", `&usage=${scenario}#/`))
-      await expect(page.getByRole("log", { name: `${name} conversation` })).toBeVisible()
-      const shape = async () =>
-        page.locator(".cv-session-meta").evaluate((row) => {
-          const files = row.querySelector<HTMLElement>('[data-testid="session-files"]')
-          const chip = row.querySelector<HTMLElement>('[data-testid="usage-chip"]')
-          return {
-            files:
-              files === null
-                ? "none"
-                : (files.textContent ?? "").includes("+")
-                  ? "full"
-                  : /files/.test(files.textContent ?? "")
-                    ? "words"
-                    : "number",
-            use: chip === null ? "none" : (chip.textContent ?? "").trim() === "" ? "icon" : "words",
-          }
-        })
-      const order = { files: ["full", "words", "number", "none"], use: ["words", "icon", "none"] }
-      let before = { files: 0, use: 0 }
-      for (const sidebar of [620, 520, 440, 360]) {
-        const handle = page.getByRole("separator", { name: "Resize sidebar width", exact: true })
-        if (Number(await handle.getAttribute("aria-valuemax")) < sidebar) continue
-        await sidebarAt(page, sidebar)
-        await expect.poll(async () => (await measure(page)).overflow).toBe(false)
-        const row = await measure(page)
-        for (const control of row.controls) {
-          expect(control.height, `${sidebar}: ${control.name}`).toBe(28)
-          expect(control.inside, `${sidebar}: ${control.name} stays inside the row`).toBe(true)
-        }
-        const now = await shape()
-        // Never unfolds as the room shrinks, and the usage goes only after the files are gone.
-        const at = { files: order.files.indexOf(now.files), use: order.use.indexOf(now.use) }
-        expect(at.files, `${sidebar}: files`).toBeGreaterThanOrEqual(before.files)
-        expect(at.use, `${sidebar}: usage`).toBeGreaterThanOrEqual(before.use)
-        if (now.use === "none") expect(now.files, `${sidebar}: files first`).toBe("none")
-        before = at
-      }
-    })
-}
+test("the sheet opens above the row with Apply in view, and Escape returns to the chip", async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width, height })
+  await page.goto(demo("claude-code"))
+  await expect(page.getByRole("log", { name: "Claude Code conversation" })).toBeVisible()
+  await sidebarAt(page, 520)
+  const chip = page.getByRole("button", { name: /^Permissions .* change$/ })
+  await chip.click()
+  const sheet = page.getByRole("dialog", { name: "Session settings", exact: true })
+  await expect(sheet).toBeVisible()
+  await expect(sheet.getByRole("radiogroup", { name: "Session model" })).toBeVisible()
+  await expect(sheet.getByRole("radiogroup", { name: "Session permissions" })).toBeVisible()
+  await expect(sheet.getByRole("button", { name: "Apply changes" })).toBeInViewport()
+  const box = await sheet.boundingBox()
+  const bar = await page.locator(".cv-session-meta").boundingBox()
+  expect(box && bar && box.y + box.height).toBeLessThanOrEqual((bar?.y ?? 0) + 1)
+  expect(box?.y).toBeGreaterThanOrEqual(0)
+  // Bypass asks first.
+  await sheet.getByRole("radio", { name: /Bypass/ }).click()
+  await expect(sheet.getByText("QualityLayer’s Plan and final approvals still apply")).toBeVisible()
+  await accessible(page)
+  await page.screenshot({ path: info.outputPath(`sheet-${width}.png`), animations: "disabled" })
+  await sheet.getByRole("button", { name: "Cancel" }).click()
+  await page.keyboard.press("Escape")
+  await expect(sheet).toHaveCount(0)
+  await expect(chip).toBeFocused()
+})

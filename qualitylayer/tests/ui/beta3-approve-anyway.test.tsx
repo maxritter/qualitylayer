@@ -11,7 +11,6 @@ afterAll(() => unmountDom(rtl))
 
 function makeSurface(reviewState: "running" | "done") {
   const gate = mock(async () => ({ ok: true }))
-  const wakeReview = mock(async () => ({ wake: { status: "queued-for-external" } }))
   const reload = mock(() => {})
   const task = {
     id: "repo~dijkstra",
@@ -38,11 +37,11 @@ function makeSurface(reviewState: "running" | "done") {
   } as unknown as TaskDetail
   const surface = {
     task,
-    api: { gate, wakeReview } as unknown as TaskSurfaceProps["api"],
+    api: { gate } as unknown as TaskSurfaceProps["api"],
     reload,
     live: { busy: false, decide: mock(async () => {}) },
   } as unknown as TaskSurfaceProps
-  return { surface, gate, wakeReview, reload }
+  return { surface, gate, reload }
 }
 
 describe("Plan approval with pending second opinion and autonomous cadence", () => {

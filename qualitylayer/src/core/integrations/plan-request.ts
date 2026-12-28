@@ -10,6 +10,7 @@ import { exec, git, readSentFile, writeSentFile } from "./approval-store.ts"
 const planRequestPath = (task: Pick<Task, "runtimeDir">) =>
   join(task.runtimeDir, "outside-approval.json")
 
+// Until version 17: `outside-approval.json`, a Plan 15.x sent to GitHub for approval.
 /** Says who approved the Plan, closes its request and deletes its branch. Best effort, never in the way. */
 export async function closePlanRequest(ctx: Ctx, task: Task): Promise<void> {
   const path = planRequestPath(task)

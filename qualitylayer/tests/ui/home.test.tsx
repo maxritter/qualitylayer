@@ -133,7 +133,6 @@ function home(tasks: ReturnType<typeof summary>[], props: Props = {}) {
       detail({ id, items: [item({ id: "r1", kind: "found" })], comments: [] }),
     ),
     putComments: mock(async (..._a: unknown[]) => ({})),
-    answerItem: mock(async (..._a: unknown[]) => ({ answered: "accept" })),
     archive: mock(async (..._a: unknown[]) => ({})),
     cost: mock(async (_id: string) => ({ total: { usd: 49.7 } })),
   }
@@ -242,13 +241,12 @@ test("Home explains a chat answer is needed and opens the waiting task without a
       checkout: "/repo",
     },
   })
-  const { view, go, api } = home([task], { now })
+  const { view, go } = home([task], { now })
   const attention = rtl.within(view.getByRole("region", { name: "Needs you" }))
   const row = attention.getByTestId("home-task")
   expect(row.textContent).toContain("Claude Code asks you in the chat")
   openRow(row)
   expect(go.mock.calls[0]?.[0]).toMatchObject({ view: "task", id: task.id })
-  expect(api.answerItem).not.toHaveBeenCalled()
 })
 
 test("attention rows are oldest first and opening never sends an answer", () => {
@@ -425,7 +423,7 @@ const askingTask = (answers: "app" | "terminal", open = 3) =>
 
 test("Home says a task that runs in the terminal is answered there, and the row only opens the task", () => {
   const task = askingTask("terminal")
-  const { view, go, api } = home([task])
+  const { view, go } = home([task])
   const row = rtl.within(view.getByRole("region", { name: "Needs you" })).getByTestId("home-task")
   expect(row.querySelector(".hf-chip")?.textContent).toBe("Answer 3 questions in your own agent")
   expect(row.querySelector(".hf-note")?.textContent).toBe(
@@ -436,7 +434,6 @@ test("Home says a task that runs in the terminal is answered there, and the row 
   expect(row.querySelectorAll("button")).toHaveLength(1)
   openRow(row)
   expect(go.mock.calls[0]?.[0]).toMatchObject({ view: "task", id: task.id })
-  expect(api.answerItem).not.toHaveBeenCalled()
 })
 
 test("the terminal wording counts one question, the Plan and the change", () => {

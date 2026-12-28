@@ -79,21 +79,6 @@ export async function skipAppTour(page: Page): Promise<void> {
   throw new Error("The real App entry did not settle after its visible welcome/tour controls")
 }
 
-/** A wide page can already show the task list; a saved collapsed choice opens through its control. */
-export async function showTaskList(page: Page): Promise<void> {
-  const control = 'button[aria-label^="Show the task list"], [aria-label="Expand the task list"]'
-  const expanded = `(() => {
-    const list = document.querySelector('[data-testid=sidebar]');
-    return document.querySelector('[data-testid=shell]')?.dataset.nav === 'open' &&
-      list?.getBoundingClientRect().width > 0 && !list.inert;
-  })()`
-  await page.waitFor(
-    `(${expanded}) || [...document.querySelectorAll(${JSON.stringify(control)})].some(button => button.getBoundingClientRect().width > 0)`,
-  )
-  if (!(await page.evaluate<boolean>(expanded))) await page.click(control)
-  await page.waitFor(expanded)
-}
-
 function normalAppReadiness(page: Page): Page {
   const wrapped: Page = { ...page }
   const raw: Controls = {

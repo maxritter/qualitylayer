@@ -15,16 +15,9 @@ type Launch = (
   },
 ) => { exited: Promise<number> }
 
-/**
- * Playwright's arguments for a run. While working the checks run in one project, desktop light: the
- * same checks run in all four projects (desktop and phone, light and dark), four times the work.
- * `--all` runs every project, as CI does; a named `--project` runs that one.
- */
+/** Playwright's arguments for a run, without the `--` separator: no filter after it would be read. */
 export function playwrightArgs(args: string[]): string[] {
-  // `bun run test:ui --all -- <file>` hands the separator on: Playwright would read no filter after it.
-  const rest = args.filter((arg) => arg !== "--all" && arg !== "--")
-  const named = rest.some((arg) => arg === "--project" || arg.startsWith("--project="))
-  return args.includes("--all") || named ? rest : [...rest, "--project=desktop-light"]
+  return args.filter((arg) => arg !== "--")
 }
 
 export async function runUiChecks(

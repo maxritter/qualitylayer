@@ -218,7 +218,6 @@ export function createDemoApi(...args: DemoApiArgs) {
     },
   })
 
-  let nextId = 1
   const get = (id: string): TaskDetail => findDemoTask(tasks, id, chatRunning)
   const artifactsDemo = createDemoArtifacts({
     markOf: (id) => taskMarkFor(tasks, id),
@@ -269,7 +268,6 @@ export function createDemoApi(...args: DemoApiArgs) {
     planEdited: demoPlanner(get, onChange),
     ...demoReviewCandidate(),
     wakeTask: async () => ({ wake: { status: "delivered", mode: "injected" } }),
-    wakeReview: async () => ({ wake: { status: "no-wake-needed" } }),
     currentTurnLayout: true,
     docsRoute: <T>(id: string, lane: string, action: string, init?: RequestInit) =>
       handleDocsRoute<T>(get(id), lane, action, init, onChange),
@@ -316,7 +314,6 @@ export function createDemoApi(...args: DemoApiArgs) {
         tasks = next
       },
       onChange,
-      nextId: () => nextId++,
       gate,
       path,
     }),

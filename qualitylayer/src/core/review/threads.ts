@@ -10,9 +10,9 @@ import { appendOwnWith, isMirrored, readOwn } from "../team/own-log.ts"
 import type { Person } from "../team/people.ts"
 import { eventFrom, newThreadId } from "./threads-actions.ts"
 import { foldReview } from "./threads-fold.ts"
-import { fromWire, toWire } from "./threads-wire.ts"
+import { fromWire } from "./threads-wire.ts"
 
-export { eventFrom, foldReview, fromWire, newThreadId, toWire }
+export { eventFrom, foldReview, fromWire, newThreadId }
 
 /** The kinds of item in a review a thread can be about. `pr` is a comment made on the pull request. */
 export const REVIEW_KINDS = ["doneMeans", "picture", "check", "plan", "diff", "pr"] as const
@@ -96,15 +96,14 @@ export type Reviewer = {
 export type ReviewState = { threads: ReviewThread[]; reviewers: Reviewer[] }
 
 /**
- * What the Cockpit sends for the author or a teammate; the server adds who, when and the ids.
- * `verdict` is a reviewer's own state; `decision` is the author settling a thread with the agent.
+ * What is added to the log; `sayInReview` adds who, when and the ids. `decision` is the author
+ * settling a thread with the agent.
  */
 export type ReviewAction =
   | { t: "thread"; anchor: ReviewAnchor; text: string; thread?: string; ref?: string }
   | { t: "reply"; thread: string; text: string; ref?: string }
   | { t: "resolve"; thread: string }
   | { t: "reopen"; thread: string }
-  | { t: "verdict"; state: Exclude<ReviewerState, "requested">; text?: string }
   | { t: "rereview"; to: string }
   | {
       t: "decision"

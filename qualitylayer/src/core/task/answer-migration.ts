@@ -78,6 +78,7 @@ export async function taskRecordOwner(ctx: Ctx, task: TaskAddress): Promise<Reco
   return owners[0] as RecordOwner
 }
 
+// Until version 17: `item-answers.json`, where 15.x read a converted task's answers.
 /** No automatic upgrade: only an explicitly completed conversion selects the new readers. */
 export async function currentTaskRecordOwner(ctx: Ctx, task: TaskAddress) {
   if (recordHolderKind(ctx, task) !== "task" || !(await hasAnnotationMigration(ctx, task)))

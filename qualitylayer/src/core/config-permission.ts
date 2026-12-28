@@ -132,6 +132,7 @@ export function withTodaysPermissions(restored: string, today: string | null): s
   return `${JSON.stringify(kept, null, 2)}\n`
 }
 
+// Until version 17: settings of 15.x, which have no `permChosen`.
 /** The saved settings with their permission choice named: a level saved before the question was kept or chosen. */
 export function withPermissionChoice(
   saved: Record<string, unknown>,

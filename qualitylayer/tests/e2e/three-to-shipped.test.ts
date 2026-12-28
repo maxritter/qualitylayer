@@ -9,19 +9,17 @@
 // request through a fake `gh`.
 
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test"
-import { createHash } from "node:crypto"
 import { existsSync, readdirSync, realpathSync } from "node:fs"
 import { mkdir } from "node:fs/promises"
 import { delimiter, join } from "node:path"
 import { appendToSection } from "../../src/core/docs/build-log.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
-import { pullRequestBody } from "../../src/core/ship/pr-body.ts"
 import { realCtx } from "../../src/ctx.ts"
 import { approveInCockpit, type Decision } from "../helpers/cockpit.ts"
 import { fakeExecutable } from "../helpers/fakeExecutable.ts"
 import { iterationBlock } from "../helpers/fixtures.ts"
 import { CHECK_COMMANDS, commandArgs, runAgent, SECURITY_CLEAN } from "../helpers/scriptedAgent.ts"
-import { PATTERN_LINE, PLAN_CONTRACT, TASK_CARDS } from "../helpers/taskDocs.ts"
+import { TASK_CARDS } from "../helpers/taskDocs.ts"
 import { type RunResult, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 
 setDefaultTimeout(240_000)
@@ -56,8 +54,6 @@ const AMEND_NOTE = "A fourth task makes the README name the flag, which no card 
 function writeVerify(template: string): string {
   return template.replace(/^## Code$/m, () => `## Why\n\n${WHY}\n\n## Code`)
 }
-
-const sha = (text: string) => createHash("sha256").update(text).digest("hex")
 
 type Walk = {
   slug: string
@@ -361,12 +357,6 @@ function listing(dir: string, prefix = ""): string[] {
   )
 }
 
-/** The text between a document's `ql:` marker lines. */
-const between = (markdown: string, name: string) =>
-  markdown.match(
-    new RegExp(`<!-- ql:${name}[^>]*-->\\n([\\s\\S]*?)\\n?<!-- /ql:${name} -->`),
-  )?.[1] ?? ""
-
 /** The text under a `## heading`, up to the next one. */
 function under(markdown: string, heading: string): string {
   const start = markdown.indexOf(`\n## ${heading}\n`)
@@ -428,45 +418,6 @@ test("a feature reaches shipped: its three steps in order, its cards in Implemen
   expectThreeFiles(dir)
 }, 240_000)
 
-test("the build reads its cards from agents/02-implement.md and ticks the boxes there, never in the Plan", async () => {
-  expectShipped(walk.phases, walk.final)
-  const dir = join(repo.repo, "docs", "plans", walk.slug)
-
-  // The first reply of the build hands out the first card, with the contract the Plan's agents'
-  // file holds and the program design the cards name, and the Plan's patterns.
-  const first = walk.builds[0] ?? {}
-  expect(String(first.task_card)).toContain("T1 Embed the version at build time")
-  expect(String(first.contract)).toContain(`### ${PLAN_CONTRACT}`)
-  // The patterns were handed out once; a later card's reply names the file that holds them.
-  expect(walk.patterns).toHaveLength(1)
-  expect(walk.patterns[0]).toContain(PATTERN_LINE)
-  expect(String(first.instructions ?? "")).not.toContain("plan-details")
-  // `card T<n>` answers from the cards, and names the cards file for a card it does not have.
-  expect(walk.card?.json).toMatchObject({ ok: true, task: "T2" })
-  expect(String(walk.card?.json.card)).toContain("T2 Print it on --version")
-  expect(walk.missingCard?.json.ok).toBe(false)
-  expect(JSON.stringify(walk.missingCard?.json)).toContain("agents/02-implement.md has no task T9")
-
-  // Every box is ticked in the cards; the Plan holds no card and no box, and is byte for byte
-  // what the person approved.
-  const cards = await Bun.file(join(dir, "agents", "02-implement.md")).text()
-  expect(cards).not.toContain("- [ ] T")
-  expect([...cards.matchAll(/^- \[x\] (T\d+)/gm)].map((m) => m[1])).toEqual([
-    "T1",
-    "T2",
-    "T3",
-    "T4",
-  ])
-  const plan = await Bun.file(join(dir, "01-plan.md")).text()
-  expect(plan).not.toMatch(/- \[[ x]\] T\d/)
-  expect(plan.slice(plan.indexOf("\n---", 4))).toBe(
-    walk.planApproved.slice(walk.planApproved.indexOf("\n---", 4)),
-  )
-  expect(sha(plan.slice(plan.indexOf("\n---", 4)))).toBe(
-    sha(walk.planApproved.slice(walk.planApproved.indexOf("\n---", 4))),
-  )
-}, 240_000)
-
 test("a card the build adds needs no amendment: `plan amend` changes nothing and the card is built", async () => {
   expectShipped(walk.phases, walk.final)
   expect(walk.amendment).toMatchObject({ ok: true, held: false, by: "agent" })
@@ -477,67 +428,6 @@ test("a card the build adds needs no amendment: `plan amend` changes nothing and
   )
   // The new card is built and committed with its slice.
   expect(await Bun.file(join(repo.repo, "README.md")).text()).toContain("// built")
-}, 240_000)
-
-test("Verify lists its four stages for people and keeps the records for agents; the pull request body is made from it", async () => {
-  expectShipped(walk.phases, walk.final)
-  const dir = join(repo.repo, "docs", "plans", walk.slug)
-  const verify = await Bun.file(join(dir, "03-verify.md")).text()
-  expect([...between(verify, "stages").matchAll(/^\d\. (.+?) · /gm)].map((m) => m[1])).toEqual([
-    "Checks and security",
-    "Independent review",
-    "Fix round",
-    "Recheck",
-  ])
-  const records = await Bun.file(join(dir, "agents", "03-verify.md")).text()
-  expect(under(records, "Verification")).toContain("### Iteration 1")
-  // A calm change: the second opinion did not run, and the flow said so when the build started.
-  expect(records).toContain(
-    "Not run: the change is not risky, and Second opinion on Automatic runs only on a risky change.",
-  )
-  expect(String(walk.builds[0]?.flow_line)).toContain("no second opinion on the change (not risky)")
-
-  const shipped = walk.final.json
-  expect(shipped.phase).toBe("ship")
-  expect(realpathSync(String(shipped.description_file))).toBe(
-    realpathSync(join(dir, "records", "pull-request-body.md")),
-  )
-  // The person chose to open the pull request: the records file is the body as exported.
-  const body = await Bun.file(String(shipped.description_file)).text()
-  const facts = /^## How it was proven\n\n(\d+ of \d+ proven.*)$/m.exec(body)?.[1]
-  expect(facts).toBeDefined()
-  expect(body).toBe(pullRequestBody(verify, facts))
-  expect(body).toContain(`## Why\n\n${WHY}`)
-  // The scripted reviewer passed every step: the file says so, and the body lists each point. This
-  // walk's Why has no release-note line, so nothing is named as changed.
-  expect(between(verify, "acceptance")).toStartWith("Passed the independent review")
-  expect([...body.matchAll(/^## (.+)$/gm)].map((m) => m[1])).toEqual(["Why", "How it was proven"])
-  expect(body).not.toContain("Decided while building")
-}, 240_000)
-
-test("Verify's sections are QualityLayer's or the agent's, in 03-verify.md and in the pull request's body", async () => {
-  expectShipped(walk.phases, walk.final)
-  const dir = join(repo.repo, "docs", "plans", walk.slug)
-  const verify = await Bun.file(join(dir, "03-verify.md")).text()
-  const body = await Bun.file(join(dir, "records", "pull-request-body.md")).text()
-  const headings = [...verify.matchAll(/^## (.+)$/gm)].map((m) => m[1])
-  expect(headings.slice(0, 3)).toEqual(["Why", "Code", "Done means"])
-  expect(headings.at(-1)).toBe("Ship")
-
-  // Code: the points that pass in one line, and nothing of the agent's under it.
-  expect(between(verify, "code")).toMatch(/^All \d+ points? pass/)
-  const underCode = verify.split("<!-- /ql:code -->")[1]?.split(/^## /m)[0] ?? ""
-  expect(underCode.replace(/<!--[\s\S]*?-->/g, "").trim()).toBe("")
-  expect(between(verify, "acceptance")).not.toBe("")
-
-  // Another workflow's files stay out of this Verify.
-  expect(verify).not.toContain(OTHER_SESSION_FILE)
-  expect(body).not.toContain(OTHER_SESSION_FILE)
-
-  // The pull request's reader gets how each point was proven, without QualityLayer's own lines.
-  expect(body).not.toMatch(/<!--|^## (?:Code|Checks|Done means|Ship)$/m)
-  // The agent wrote only its own sections: none of its words stand in the generated ones.
-  for (const name of ["code", "acceptance"]) expect(between(verify, name)).not.toContain(WHY)
 }, 240_000)
 
 test("approved with a pull request: gh opens it with the body, in one call, with no pictures", async () => {

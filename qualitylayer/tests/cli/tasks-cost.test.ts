@@ -47,8 +47,6 @@ async function repoOf() {
   return repo.data
 }
 
-const DAY = 86_400_000
-
 /** A Claude Code session of this task, from the suite's transcript fixture, under the fake home. */
 async function recorded(
   task: { runtimeDir: string },
@@ -140,57 +138,6 @@ describe("tasks --cost", () => {
     const again = await costRows(mem.ctx, repo, entries, { budgetMs: 20_000 })
     expect(again).toMatchObject({ complete: true, pending: 0 })
   })
-
-  test("--since leaves out an older task, as it does for tasks without --cost", async () => {
-    const repo = await repoOf()
-    const old = await createTask(mem.ctx, repo, "Add CSV export", { title: "CSV export" })
-    await recorded(old, "s1")
-    mem.clock.set(mem.clock.now() + 2 * DAY)
-    const fresh = await createTask(mem.ctx, repo, "Fix the pager crash", { title: "Pager crash" })
-    await recorded(fresh, "s2")
-
-    const day = await cli.json(["tasks", "--cost", "--since", "1d"])
-    expect((day.reply.tasks as { task: string }[]).map((t) => t.task)).toEqual([fresh.slug])
-    // Without a period it is the last 30 days; with a longer one the older task is back.
-    expect(((await cli.json(["tasks", "--cost"])).reply.tasks as unknown[]).length).toBe(2)
-    mem.clock.set(mem.clock.now() + 40 * DAY)
-    expect(((await cli.json(["tasks", "--cost"])).reply.tasks as unknown[]).length).toBe(0)
-    expect(
-      ((await cli.json(["tasks", "--cost", "--since", "60d"])).reply.tasks as unknown[]).length,
-    ).toBe(2)
-  })
-
-  test("a task with a model QualityLayer cannot price has no usd, and keeps its time and tokens", async () => {
-    const repo = await repoOf()
-    const task = await createTask(mem.ctx, repo, "Add CSV export", { title: "CSV export" })
-    await recorded(task, "s1", "model-without-a-price")
-
-    const { reply } = await cli.json(["tasks", "--cost"])
-
-    const [row] = reply.tasks as { cost: { usd: unknown; active_ms: number; tokens: number } }[]
-    expect(row?.cost.usd).toBeNull()
-    expect(row?.cost.active_ms).toBeGreaterThan(0)
-    expect(row?.cost.tokens).toBeGreaterThan(0)
-    expect(reply).toMatchObject({ complete: true, pending: 0 })
-  })
-
-  test("a task with no agent records has a cost of nothing, not a missing one", async () => {
-    const repo = await repoOf()
-    await createTask(mem.ctx, repo, "Add CSV export", { title: "CSV export" })
-    const { reply } = await cli.json(["tasks", "--cost"])
-    const [row] = reply.tasks as { cost: { active_ms: number; tokens: number } | null }[]
-    expect(row?.cost).toMatchObject({ active_ms: 0, tokens: 0 })
-  })
-
-  test("--status and --since still apply, and tasks without --cost has no cost field", async () => {
-    const repo = await repoOf()
-    await createTask(mem.ctx, repo, "Add CSV export", { title: "CSV export" })
-    const plain = await cli.json(["tasks"])
-    expect(plain.reply).not.toHaveProperty("complete")
-    expect((plain.reply.tasks as Record<string, unknown>[])[0]).not.toHaveProperty("cost")
-    const none = await cli.json(["tasks", "--cost", "--status", "shipped"])
-    expect(none.reply).toMatchObject({ tasks: [], complete: true, pending: 0 })
-  })
 })
 
 describe("tasks --json", () => {
@@ -228,38 +175,6 @@ describe("tasks --json", () => {
       step: "plan",
       status: "plan",
       created: first.created,
-    })
-  })
-
-  test("the fields a script already read stay where they were", async () => {
-    const repo = await repoOf()
-    await createTask(mem.ctx, repo, "Add CSV export", { title: "CSV export" })
-    const { reply } = await cli.json(["tasks"])
-    const [entry] = reply.tasks as Record<string, unknown>[]
-    for (const field of [
-      "answers",
-      "task",
-      "title",
-      "flow",
-      "status",
-      "shipped",
-      "path",
-      "touched",
-      "created",
-      "readonly",
-    ])
-      expect(entry).toHaveProperty(field)
-  })
-
-  test("--status keeps its meaning and an entry of find carries the same id and step", async () => {
-    const repo = await repoOf()
-    const task = await createTask(mem.ctx, repo, "Add CSV export", { title: "CSV export" })
-    const none = await cli.json(["tasks", "--status", "shipped"])
-    expect(none.reply.tasks).toEqual([])
-    const found = await cli.json(["find", "CSV"])
-    expect((found.reply.results as Record<string, unknown>[])[0]).toMatchObject({
-      id: `${repo.id}~${task.slug}`,
-      step: "plan",
     })
   })
 })

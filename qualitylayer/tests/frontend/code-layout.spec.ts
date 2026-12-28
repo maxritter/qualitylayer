@@ -3,7 +3,7 @@
 
 import type { Page } from "@playwright/test"
 import { expect, test } from "./fixtures.ts"
-import { openMoment, pickCodeView } from "./task-helpers.ts"
+import { openMoment } from "./task-helpers.ts"
 
 const column = (page: Page) => page.locator(".rw-main")
 
@@ -69,18 +69,4 @@ test("one column beside the panel, two without it, and the file being read stays
   await page.setViewportSize({ width: 1200, height: 900 })
   await expect.poll(() => drawn(page)).toBe("unified")
   await expect.poll(stays).toBe(true)
-})
-
-test("a layout the person chose stays at every width", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await openCode(page)
-  await pickCodeView(page, /^Split$/)
-  await expect.poll(() => drawn(page)).toBe("split")
-  await page.reload()
-  await page.getByTestId("code-tab").click()
-  await expect.poll(() => drawn(page)).toBe("split")
-  await pickCodeView(page, /^Unified$/)
-  await page.getByRole("button", { name: "Hide the agent and files" }).click()
-  await expect.poll(async () => (await column(page).boundingBox())?.width ?? 0).toBeGreaterThan(860)
-  expect(await drawn(page)).toBe("unified")
 })

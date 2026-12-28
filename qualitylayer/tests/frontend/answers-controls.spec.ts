@@ -5,12 +5,7 @@ import { fileURLToPath } from "node:url"
 import { test as nativeTest } from "@playwright/test"
 import { TOUR_CONTENT_REVISION } from "../../src/ui/tour/session.ts"
 import { builtAppBinary, withBuiltAppProcess } from "../helpers/built-app-process.ts"
-import { expect, geometry, openNavigation, test } from "./fixtures.ts"
-import { openMoment } from "./task-helpers.ts"
-
-const evidence = fileURLToPath(
-  new URL("../../../docs/plans/2026-10-19-headless-mode/evidence/", import.meta.url),
-)
+import { expect, openNavigation } from "./fixtures.ts"
 
 nativeTest(
   "a zero-task native start derives App answers and the default view from its launch location",
@@ -105,75 +100,3 @@ nativeTest(
     )
   },
 )
-
-for (const width of [1360, 760]) {
-  test(`launch location controls answers without extra preferences at ${width}px`, async ({
-    page,
-  }, info) => {
-    await page.setViewportSize({ width, height: 1000 })
-    await page.goto("/app-demo/#/settings/workflow")
-    for (const name of ["Where you answer", "How agent sessions show"])
-      await expect(page.getByRole("radiogroup", { name })).toHaveCount(0)
-    await expect(page.getByRole("checkbox", { name: "Fast", exact: true })).toHaveCount(0)
-    await geometry(page)
-    if (info.project.name !== "desktop-small")
-      await page.screenshot({
-        path: join(evidence, `slice-6-settings-${width}-${info.project.use.colorScheme}.png`),
-        fullPage: true,
-      })
-    await page.evaluate(() => {
-      window.location.hash = "#/"
-    })
-    await openNavigation(page)
-    await page.getByTestId("sidebar").getByTestId("new-task-button").click()
-    await page.getByRole("menuitem", { name: /^Task/ }).click()
-    const card = page.getByTestId("new-task")
-    await page
-      .getByTestId("new-task-field")
-      .fill(
-        "Preserve all request details while planning a longer task with a nested repository path",
-      )
-    await expect(card.getByRole("radiogroup", { name: "New task: answer in" })).toHaveCount(0)
-    await expect(card.getByRole("combobox", { name: "New task: branch" })).toContainText(
-      "Current branch",
-    )
-    await card.getByRole("radio", { name: "In my own agent", exact: true }).click()
-    await expect(page.getByTestId("new-task-command")).toContainText(
-      "Using QualityLayer in the terminal, start feature: Preserve all request details",
-    )
-    await expect(card.getByTestId("new-task-copy")).toBeVisible()
-    // The terminal session picks its own agent, model, effort and branch.
-    for (const name of ["agent", "model", "effort", "branch"])
-      await expect(card.getByRole("combobox", { name: `New task: ${name}` })).toHaveCount(0)
-    await geometry(page)
-    if (info.project.name !== "desktop-small")
-      await page.screenshot({
-        path: join(evidence, `slice-9-new-task-${width}-${info.project.use.colorScheme}.png`),
-        fullPage: true,
-      })
-    await page.keyboard.press("Escape")
-    // A narrow window keeps the start in the attention bar's short "Start build".
-    await openMoment(page, "impl-start")
-    await page
-      .getByRole("button", { name: /^Start (the )?build$/ })
-      .first()
-      .click()
-    await expect(page.getByTestId("implement-start")).toBeVisible()
-    const build = page.getByTestId("implement-start")
-    await expect(build.getByRole("radiogroup", { name: "Build: answer in" })).toHaveCount(0)
-    await expect(build.getByRole("radiogroup", { name: "Build: branch" })).toBeVisible()
-    await build.getByRole("radio", { name: "In my own agent", exact: true }).click()
-    await expect(build).toContainText(
-      "Using QualityLayer in the terminal, implement the approved task",
-    )
-    await expect(build.getByRole("radiogroup", { name: "Build: branch" })).toHaveCount(0)
-    await geometry(page)
-    const overflow = await build.evaluate((el) => el.scrollWidth > el.clientWidth + 1)
-    expect(overflow).toBe(false)
-    if (info.project.name !== "desktop-small")
-      await page.screenshot({
-        path: join(evidence, `slice-9-implement-${width}-${info.project.use.colorScheme}.png`),
-        fullPage: true,
-      })
-  })
-}

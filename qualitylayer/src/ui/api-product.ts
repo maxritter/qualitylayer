@@ -152,11 +152,6 @@ export type ProductDesignClient = {
     ops: readonly DesignOp[],
     ifMatch?: string,
   ): Promise<DesignInspectResponse>
-  checkDesign(projectId: string, name: string): Promise<DesignCheckReport & { revision: string }>
-  exportDesignHtml(
-    projectId: string,
-    name: string,
-  ): Promise<{ artifact: string; html: string; bytes: number }>
 }
 
 export function createProductDesignClient(): ProductDesignClient {
@@ -255,8 +250,6 @@ export function createProductDesignClient(): ProductDesignClient {
         method: "POST",
         body: JSON.stringify({ ops, ...(ifMatch ? { ifMatch } : {}) }),
       }),
-    checkDesign: (projectId, name) => call(`${dBase(projectId, name)}/check`),
-    exportDesignHtml: (projectId, name) => call(`${dBase(projectId, name)}/export`),
   }
 }
 

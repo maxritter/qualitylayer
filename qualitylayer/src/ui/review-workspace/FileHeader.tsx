@@ -55,7 +55,7 @@ export function FileHeader({
         {isGeneratedPath(file.path) ? <span className="rw-tag">generated</span> : null}
         {shown !== undefined ? (
           <button type="button" className="rw-tag pass rw-shown" onClick={shown.open}>
-            {shown.words}
+            <span className="truncate">{shown.words}</span>
             <ChevronRightIcon size={12} aria-hidden="true" />
           </button>
         ) : null}

@@ -1,7 +1,5 @@
 // Local HTTP route handler for `/api/projects/:id/artifacts/:name/design[/*]`.
 
-import { checkDesignModel } from "../core/design/checks.ts"
-import { exportDesignInertHtml } from "../core/design/export-html.ts"
 import type { DesignOp } from "../core/design/schema.ts"
 import {
   applyOpsToDesignDir,
@@ -31,24 +29,11 @@ async function locateDesign(
 }
 
 async function readDesign(
-  { name, subAction }: DesignTarget,
+  { subAction }: DesignTarget,
   { repoRoot, dir }: DesignPlace,
 ): Promise<Response | null> {
-  if (subAction === undefined || subAction === "inspect")
-    return json(await readDesignDir(dir, repoRoot))
-  if (subAction !== "check" && subAction !== "export") return null
-  const loaded = await readDesignDir(dir, repoRoot)
-  if (!loaded.ok) return json(loaded)
-  if (subAction === "check")
-    return json(
-      ok({
-        artifact: name,
-        revision: loaded.data.revision,
-        ...checkDesignModel(loaded.data.model),
-      }),
-    )
-  const html = exportDesignInertHtml(name, loaded.data.model)
-  return json(ok({ artifact: name, html, bytes: html.length }))
+  if (subAction !== undefined && subAction !== "inspect") return null
+  return json(await readDesignDir(dir, repoRoot))
 }
 
 async function changeDesign(

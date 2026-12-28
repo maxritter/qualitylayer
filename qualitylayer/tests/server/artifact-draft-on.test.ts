@@ -153,15 +153,10 @@ describe("POST /api/tasks/<id>/artifacts/draft-on", () => {
     })
     const html = await readFile(join(task.dir, "artifacts", "add-project.html"), "utf8")
     expect(html).toContain('<meta name="ql:draft-on" content="app-model/add-project.html">')
-    // It lists with what it drafts on, and folding it in would add the page.
+    // It lists with what it drafts on.
     const listed = await call(`/api/tasks/${enc(idOf(task))}/artifacts`)
     const mine = (listed.json.task as Artifact[]).find((d) => d.name === "add-project")
     expect(mine?.draftOn).toMatchObject({ artifact: "app-model", page: "add-project.html" })
-    const preview = await call(`/api/tasks/${enc(idOf(task))}/artifacts/fold?draft=add-project`)
-    expect(preview.json.preview).toMatchObject({
-      artifact: "app-model",
-      pages: [{ page: "add-project.html", status: "new", before: null }],
-    })
     // Once it drafts on an artifact it is not recorded again.
     const again = await draftOn(task, { draft: "add-project", artifact: "app-model" })
     expect(again.status).toBe(400)
@@ -225,23 +220,9 @@ describe("POST /api/tasks/<id>/artifacts/draft-on", () => {
         ?.lasting.find((d) => d.name === "queue")?.changing
     }
     expect(await changing()).toMatchObject([{ pages: [] }])
-    const preview = await call(`/api/tasks/${enc(idOf(task))}/artifacts/fold?draft=queue`)
-    expect(
-      (preview.json.preview as { pages: { status: string }[] }).pages.map((p) => p.status),
-    ).toEqual(["unchanged", "unchanged"])
-    // Editing a page makes it a change the fold would carry.
+    // Editing a page makes it a change.
     await writeFile(join(task.dir, "artifacts", "queue", "second.html"), page("Second, edited"))
     expect(await changing()).toMatchObject([{ pages: ["second.html"] }])
-    const edited = await call(`/api/tasks/${enc(idOf(task))}/artifacts/fold?draft=queue`)
-    expect(
-      (edited.json.preview as { pages: { page: string; status: string }[] }).pages.map((p) => [
-        p.page,
-        p.status,
-      ]),
-    ).toEqual([
-      ["index.html", "unchanged"],
-      ["second.html", "changed"],
-    ])
   })
 
   test("recording refuses what does not exist, and a draft that is also copied", async () => {

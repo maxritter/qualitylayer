@@ -180,7 +180,7 @@ export const hhmm = (at: number) =>
   new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false })
 
 export const agentName = (task: TaskDetail, agent: string | undefined) =>
-  agentInfo(agent ?? task.session?.agent).name
+  agentInfo(agent ?? task.outside?.agent ?? task.session?.agent).name
 
 export function phaseOf(
   question: Asked,

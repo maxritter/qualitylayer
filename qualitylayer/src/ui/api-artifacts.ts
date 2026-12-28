@@ -3,8 +3,6 @@ import type {
   ArtifactAnchor,
   ArtifactHistoryList,
   ArtifactsOverview,
-  FoldPreview,
-  FoldResult,
   KeepResult,
   LastingLookup,
 } from "../core/artifact/format.ts"
@@ -22,7 +20,6 @@ import type {
   ArtifactWhere,
   DraftedOn,
   DraftOnRequest,
-  FoldRequest,
   InstructionsOutcome,
   InstructionsText,
   KeepRequest,
@@ -188,15 +185,6 @@ export const artifactApi = {
       method: "POST",
       body: JSON.stringify(request),
     }).then(({ name, where, path, files }): KeepResult => ({ name, where, path, files })),
-  foldPreview: (task: string, draft: string) =>
-    call<{ preview: FoldPreview }>(
-      `/api/tasks/${enc(task)}/artifacts/fold?draft=${enc(draft)}`,
-    ).then((r) => r.preview),
-  foldArtifact: (task: string, request: FoldRequest) =>
-    call<FoldResult & { ok: true }>(`/api/tasks/${enc(task)}/artifacts/fold`, {
-      method: "POST",
-      body: JSON.stringify(request),
-    }).then(({ ok: _ok, ...result }): FoldResult => result),
   alsoShowArtifact: (project: string, ref: string) => updateShownArtifacts(project, ref, "add"),
   stopShowingArtifact: (project: string, ref: string) =>
     updateShownArtifacts(project, ref, "remove"),

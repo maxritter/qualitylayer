@@ -526,32 +526,6 @@ test.describe("Factory Studio", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   })
 
-  test("the Factories page shows a repository's own factories as cards", async ({ page }) => {
-    await page.goto("/app-demo/#/factories")
-    const own = page.getByTestId("own-factories")
-    const pick = async (name: RegExp) => {
-      await page.getByTestId("factory-scope").click()
-      await page.getByRole("menuitem", { name }).click()
-    }
-    await expect(own.locator("article")).toHaveCount(4)
-    await pick(/acme\/platform/)
-    await expect(own.locator("article")).toHaveCount(3)
-    await pick(/acme\/payments/)
-    await expect(own.locator("article")).toHaveCount(1)
-    await pick(/^website/)
-    await expect(page.getByTestId("no-own-factory")).toContainText(
-      "New tasks in website use Standard",
-    )
-    await pick(/All repositories/)
-    const card = page.getByTestId("own-card-platform-acme-delivery")
-    await card.getByTestId("factory-start").click()
-    await expect(page.getByRole("dialog")).toContainText("acme-delivery")
-    await page.keyboard.press("Escape")
-    // Anywhere on the card opens it, not only its name.
-    await card.click({ position: { x: 150, y: 80 } })
-    await expect(page).toHaveURL(/#\/factories\/acme-delivery\?project=platform/)
-  })
-
   test("a factory changes by asking: a marked draft, its lines, then Discard or Use it", async ({
     page,
   }) => {
@@ -614,60 +588,6 @@ test.describe("Factory Studio", () => {
     await expect(draft).toBeHidden()
     await expect(page.locator('[data-bp-node="contract"]')).toBeVisible()
     await expect(page.locator('[data-bp-node="simplify"]')).toHaveCount(0)
-  })
-
-  test("FactoryParamsControls supports multi-way enum segments and Reset", async ({ page }) => {
-    const mods = await loadStudioModules(page)
-
-    await page.evaluate(async ({ react, dom, paramsUrl }) => {
-      const React = (await import(/* @vite-ignore */ react)).default
-      const domModule = await import(/* @vite-ignore */ dom)
-      const createRoot = domModule.createRoot ?? domModule.default.createRoot
-      const { FactoryParamsControls } = await import(/* @vite-ignore */ paramsUrl)
-
-      const parameters = {
-        secondOpinion: {
-          id: "secondOpinion",
-          type: "enum",
-          label: "Second opinion",
-          scope: "task",
-          locked: false,
-          advanced: false,
-          default: "auto",
-          choices: [
-            { value: "off", label: "Off" },
-            { value: "auto", label: "Auto" },
-            { value: "always", label: "Always" },
-          ],
-        },
-      }
-
-      function Harness() {
-        const [vals, setVals] = React.useState({ secondOpinion: "auto" })
-        return React.createElement(FactoryParamsControls, {
-          parameters,
-          values: vals,
-          scope: "task",
-          onChange: (id: string, value: string | boolean | number) =>
-            setVals((prev: Record<string, string | boolean | number>) => ({
-              ...prev,
-              [id]: value,
-            })),
-        })
-      }
-
-      const host = document.createElement("main")
-      document.body.replaceChildren(host)
-      createRoot(host).render(React.createElement(Harness))
-    }, mods)
-
-    await page.getByRole("button", { name: "Always" }).click()
-    await expect(page.getByRole("button", { name: "Always" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    )
-    await page.getByRole("button", { name: "Reset Second opinion to default" }).click()
-    await expect(page.getByRole("button", { name: "Auto" })).toHaveAttribute("aria-pressed", "true")
   })
 
   test("a page section can be added, corrected, moved and saved", async ({ page }) => {

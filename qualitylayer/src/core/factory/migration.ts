@@ -233,6 +233,7 @@ async function migrateUnderLock(
   )
 }
 
+// Until version 17: the settings of 15.x, which became the Standard factory's own.
 /**
  * Crash-safe legacy config migration acquiring `config.lock`, backing up raw bytes to
  * `config.pre-factories.json`, writing validated `factories/standard.override.yaml`,

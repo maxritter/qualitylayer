@@ -4,19 +4,13 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { DESIGN_ENTRY, folderArtifactOf, isArtifactDoc } from "../../src/core/artifact/format.ts"
 import { readLasting } from "../../src/core/artifact/lasting.ts"
+import { changedDraftPages } from "../../src/core/artifact/lasting-changed.ts"
 import { draftOnArtifact } from "../../src/core/artifact/lasting-draft.ts"
-import { foldArtifact } from "../../src/core/artifact/lasting-fold.ts"
-import { planFold } from "../../src/core/artifact/lasting-fold-plan.ts"
 import { listLasting } from "../../src/core/artifact/lasting-list.ts"
 import { readDraft } from "../../src/core/artifact/lasting-read-draft.ts"
-import {
-  applyOpsToDesignDir,
-  initDesignArtifact,
-  readDesignDir,
-} from "../../src/core/design/store.ts"
-import { realCtx } from "../../src/ctx.ts"
+import { applyOpsToDesignDir, initDesignArtifact } from "../../src/core/design/store.ts"
 
-describe("kind=design lasting artifacts, real draftOnArtifact, and whole-folder JSON fold", () => {
+describe("kind=design lasting artifacts, real draftOnArtifact", () => {
   test("format recognizes design.json while preserving strict html rules", () => {
     expect(isArtifactDoc(".qualitylayer/artifacts/stays-app/design.json")).toBe(true)
     expect(folderArtifactOf(".qualitylayer/artifacts/stays-app/design.json")?.page).toBe(
@@ -26,7 +20,7 @@ describe("kind=design lasting artifacts, real draftOnArtifact, and whole-folder 
     expect(isArtifactDoc(".qualitylayer/artifacts/app-model/index.html")).toBe(true)
   })
 
-  test("draftOnArtifact -> mutate -> planFold -> foldArtifact works end to end for kind=design", async () => {
+  test("a draft on a design names its entry once a screen was added", async () => {
     const repo = await realpath(await mkdtemp(join(tmpdir(), "ql-lasting-design-")))
     const home = await realpath(await mkdtemp(join(tmpdir(), "ql-lasting-home-")))
     try {
@@ -59,7 +53,7 @@ describe("kind=design lasting artifacts, real draftOnArtifact, and whole-folder 
         repoRoot: repo,
         repoId: "test-repo",
         slug: "t1",
-        title: "Test fold",
+        title: "Test",
       }
 
       // Real draftOnArtifact with page="design.json" + title/purpose
@@ -92,24 +86,7 @@ describe("kind=design lasting artifacts, real draftOnArtifact, and whole-folder 
       if (!draft.ok) return
       expect(draft.data.pages).toEqual([{ file: DESIGN_ENTRY, page: DESIGN_ENTRY }])
 
-      const fold = await planFold(task, "stays-app", async () => [])
-      expect(fold.ok).toBe(true)
-      if (!fold.ok) return
-      expect(fold.data.preview.pages[0]?.status).toBe("changed")
-      expect(fold.data.preview.pages[0]?.files).toContain("screens/scr_new.json")
-
-      const ctx = { ...realCtx({ cwd: repo }), home }
-      const folded = await foldArtifact(
-        ctx,
-        task,
-        { draft: "stays-app", pages: [DESIGN_ENTRY] },
-        async () => [],
-      )
-      expect(folded.ok).toBe(true)
-      if (folded.ok) expect(folded.data.folded).toBe(true)
-      const after = await readDesignDir(init.data.dir, repo)
-      expect(after.ok).toBe(true)
-      if (after.ok) expect(after.data.model.screens.scr_new?.name).toBe("Checkout")
+      expect(await changedDraftPages(task, "stays-app")).toEqual([DESIGN_ENTRY])
     } finally {
       await rm(repo, { recursive: true, force: true })
       await rm(home, { recursive: true, force: true })

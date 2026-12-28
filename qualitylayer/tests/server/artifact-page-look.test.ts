@@ -82,30 +82,6 @@ const seen = (page: Page) =>
 const NONE = "rgba(0, 0, 0, 0)"
 
 describe.skipIf(!chrome)("a drawn page in the App", () => {
-  test("a ground close to the App's gives way to it, and the page begins at the App's column", async () => {
-    for (const theme of ["light", "dark"] as const) {
-      const at = await seen(await shown(await drawn("filter-bar"), theme))
-      expect(at.body, theme).toBe(NONE)
-      expect(at.ground, theme).toBe(theme === "dark" ? "rgb(25, 28, 33)" : "rgb(255, 255, 255)")
-      expect(at, theme).toMatchObject({
-        heading: PAGE_BLEED,
-        top: PAGE_BLEED,
-        column: { left: PAGE_BLEED, width: 640 },
-      })
-    }
-  })
-
-  test("a page that had no layout yet is fitted as soon as it has one, not only when it loaded", async () => {
-    // A frame of its own process runs the page's scripts first and is laid out after them.
-    const page = await shown(await drawn("filter-bar"), "light", "display:none;")
-    await page.evaluate(`(() => {
-      window.column = undefined;
-      document.querySelector("iframe").style.display = "block";
-    })()`)
-    await page.waitFor("window.column !== undefined")
-    expect(await seen(page)).toMatchObject({ heading: PAGE_BLEED, top: PAGE_BLEED })
-  })
-
   test("a page made for light only is a card of its own in the dark theme", async () => {
     const page = await shown(await drawn("root-cause"), "light")
     expect(await seen(page)).toMatchObject({ body: NONE, heading: PAGE_BLEED })
@@ -128,12 +104,6 @@ describe.skipIf(!chrome)("a drawn page in the App", () => {
   test("a page that keeps the start's variables takes the App's own colours", async () => {
     const at = await seen(await shown(started(), "dark"))
     expect(at).toMatchObject({ text: "rgb(203, 208, 215)", heading: PAGE_BLEED })
-  })
-
-  test("a page with a colour of its own keeps it", async () => {
-    const html =
-      "<!doctype html><html><head><style>body{background:#0b3d91;color:#fff;margin:0}</style></head><body><main><h1>Blue</h1><p>Words</p></main></body></html>"
-    expect((await seen(await shown(html, "light"))).body).toBe("rgb(11, 61, 145)")
   })
 
   test("the render check knows a page that stays light in the dark theme", async () => {

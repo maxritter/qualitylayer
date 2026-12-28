@@ -7,7 +7,6 @@ export { notRunReason } from "./checks-messages.ts"
 export { runCheck } from "./checks-run.ts"
 export {
   CHECK_LOCK_WAIT_MS,
-  CHECK_TIMEOUT_MS,
   type CheckRecord,
   type CheckReply,
   type CheckResult,

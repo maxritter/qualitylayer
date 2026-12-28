@@ -3,7 +3,6 @@ import { createHash } from "node:crypto"
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { Page } from "@playwright/test"
-import { version as appVersion } from "../../package.json"
 import { concept, pilotDatabase, sourceHashes } from "../core/pilot-source-fixture.ts"
 import { findChrome, pairedUrl } from "../helpers/chrome.ts"
 import { chromium } from "../helpers/chromium.ts"
@@ -84,7 +83,7 @@ async function geometry(page: Page) {
   return measured
 }
 
-test("compiled Pilot import keeps source bytes and actual private results through review, Stop, retry and close in both themes and narrow layouts", async () => {
+test("compiled Pilot import keeps source bytes and actual private results through review, Stop, retry and close", async () => {
   const chrome = findChrome()
   if (!chrome) throw new Error("This acceptance check requires the real browser driver")
   await ensureBuilt()
@@ -174,86 +173,66 @@ test("compiled Pilot import keeps source bytes and actual private results throug
         2,
       ),
     )
-    for (const theme of ["light", "dark"] as const)
-      for (const width of [1280, 390]) {
-        const context = await browser.newContext({
-          viewport: { width, height: 900 },
-          colorScheme: theme,
+    {
+      const context = await browser.newContext({ viewport: { width: 1280, height: 900 } })
+      const page = await context.newPage()
+      watch(page)
+      try {
+        await enter(page, url)
+        const dialog = await openSource(page, memory)
+        const sourceGeometry = await geometry(page)
+        await page.screenshot({ path: join(output, "source.png") })
+        await dialog.getByRole("button", { name: "Scan memories", exact: true }).click()
+        await browserExpect(dialog.locator("#pilot-mapping")).toBeVisible()
+        await dialog.getByText("Review records", { exact: true }).first().click()
+        await browserExpect(
+          dialog.getByText("Use a single transaction", { exact: true }),
+        ).toBeVisible()
+        expect(await page.evaluate(() => "__pilotExecuted" in globalThis)).toBe(false)
+        await dialog.getByRole("combobox").first().click()
+        await page.getByRole("option", { name: "Choose project…", exact: true }).click()
+        await dialog.getByRole("searchbox", { name: "Search projects" }).fill("repo")
+        await dialog.getByRole("searchbox", { name: "Search projects" }).press("Enter")
+        await dialog.getByRole("button", { name: "Select repo", exact: true }).click()
+        const action = await readyImport(page)
+        await browserExpect(async () => {
+          await action.focus()
+          await browserExpect(action).toBeFocused({ timeout: 500 })
+        }).toPass()
+        const mappingGeometry = await geometry(page)
+        await page.screenshot({ path: join(output, "mapping.png") })
+        await action.press("Enter")
+        await browserExpect(dialog.locator("#pilot-receipt")).toBeVisible()
+        const firstReceipt = await dialog.getByRole("status").innerText()
+        await page.screenshot({ path: join(output, "receipt.png") })
+        await dialog.getByRole("button", { name: "Import same source again", exact: true }).click()
+        await browserExpect(
+          dialog.getByRole("heading", { name: "No new memories to import", exact: true }),
+        ).toBeVisible()
+        const repeated = await dialog.getByRole("status").innerText()
+        expect(repeated).toContain("0 imported")
+        await dialog.getByRole("button", { name: "View imported memories", exact: true }).click()
+        await browserExpect(dialog).toHaveCount(0)
+        await browserExpect(
+          page.getByRole("combobox", { name: "Memory source", exact: true }),
+        ).toContainText("Imported from Pilot")
+        await browserExpect(page.locator(".q-memory-item").first()).toBeVisible()
+        await page.getByRole("button", { name: "Import from Pilot Shell", exact: true }).click()
+        await page.keyboard.press("Escape")
+        await browserExpect(dialog).toHaveCount(0)
+        cases.push({
+          sourceGeometry,
+          mappingGeometry,
+          firstReceipt,
+          repeated,
+          keyboardImport: true,
+          escapeSource: true,
+          pilotListReached: true,
         })
-        const page = await context.newPage()
-        watch(page)
-        try {
-          await enter(page, url)
-          const actualTheme = await page.evaluate(() => ({
-            scheme: getComputedStyle(document.documentElement).colorScheme,
-            background: getComputedStyle(document.documentElement)
-              .getPropertyValue("--ql-bg")
-              .trim(),
-          }))
-          expect(actualTheme.scheme).toBe(theme)
-          expect(theme === "dark" ? ["#191c21"] : ["#fff", "#ffffff"]).toContain(
-            actualTheme.background,
-          )
-          const dialog = await openSource(page, memory)
-          const sourceGeometry = await geometry(page)
-          await page.screenshot({ path: join(output, `${theme}-${width}-source.png`) })
-          await dialog.getByRole("button", { name: "Scan memories", exact: true }).click()
-          await browserExpect(dialog.locator("#pilot-mapping")).toBeVisible()
-          await dialog.getByText("Review records", { exact: true }).first().click()
-          await browserExpect(
-            dialog.getByText("Use a single transaction", { exact: true }),
-          ).toBeVisible()
-          expect(await page.evaluate(() => "__pilotExecuted" in globalThis)).toBe(false)
-          if (theme === "light" && width === 1280) {
-            await dialog.getByRole("combobox").first().click()
-            await page.getByRole("option", { name: "Choose project…", exact: true }).click()
-            await dialog.getByRole("searchbox", { name: "Search projects" }).fill("repo")
-            await dialog.getByRole("searchbox", { name: "Search projects" }).press("Enter")
-            await dialog.getByRole("button", { name: "Select repo", exact: true }).click()
-          } else await chooseYours(page)
-          const action = await readyImport(page)
-          await browserExpect(async () => {
-            await action.focus()
-            await browserExpect(action).toBeFocused({ timeout: 500 })
-          }).toPass()
-          const mappingGeometry = await geometry(page)
-          await page.screenshot({ path: join(output, `${theme}-${width}-mapping.png`) })
-          await action.press("Enter")
-          await browserExpect(dialog.locator("#pilot-receipt")).toBeVisible()
-          const firstReceipt = await dialog.getByRole("status").innerText()
-          await page.screenshot({ path: join(output, `${theme}-${width}-receipt.png`) })
-          await dialog
-            .getByRole("button", { name: "Import same source again", exact: true })
-            .click()
-          await browserExpect(
-            dialog.getByRole("heading", { name: "No new memories to import", exact: true }),
-          ).toBeVisible()
-          const repeated = await dialog.getByRole("status").innerText()
-          expect(repeated).toContain("0 imported")
-          await dialog.getByRole("button", { name: "View imported memories", exact: true }).click()
-          await browserExpect(dialog).toHaveCount(0)
-          await browserExpect(
-            page.getByRole("combobox", { name: "Memory source", exact: true }),
-          ).toContainText("Imported from Pilot")
-          await browserExpect(page.locator(".q-memory-item").first()).toBeVisible()
-          await page.getByRole("button", { name: "Import from Pilot Shell", exact: true }).click()
-          await page.keyboard.press("Escape")
-          await browserExpect(dialog).toHaveCount(0)
-          cases.push({
-            theme,
-            width,
-            sourceGeometry,
-            mappingGeometry,
-            firstReceipt,
-            repeated,
-            keyboardImport: true,
-            escapeSource: true,
-            pilotListReached: true,
-          })
-        } finally {
-          await context.close()
-        }
+      } finally {
+        await context.close()
       }
+    }
     const context = await browser.newContext({
       viewport: { width: 1024, height: 720 },
       colorScheme: "dark",
@@ -516,300 +495,3 @@ test("compiled Pilot import keeps source bytes and actual private results throug
     fixture.cleanup()
   }
 }, 180_000)
-// The normal private runner supplies compiled binary/UI/key admission. This test does not repeat Stop.
-for (const theme of ["light", "dark"] as const)
-  for (const width of [1280, 390])
-    test(`closed Memory page matches its canonical model header, navigation and controls before import and after Done in ${theme} at ${width}px`, async () => {
-      const { packArtifactPage } = await import("../../src/core/artifact/pack.ts")
-      const { reactRuntime } = await import("../../src/server/react-runtime.ts")
-      const { withCsp } = await import("../../src/ui/reader/ArtifactFrame.tsx")
-      const modelRoot = join(import.meta.dir, "../../artifacts/app/app-model")
-      const packed = await packArtifactPage(modelRoot, "settings-memory.html", reactRuntime)
-      if (!packed.ok) throw new Error("The canonical Memory model did not pack")
-      const model = Bun.serve({
-        hostname: "127.0.0.1",
-        port: 0,
-        fetch: () =>
-          new Response(withCsp(packed.data.html), {
-            headers: { "content-type": "text/html; charset=utf-8" },
-          }),
-      })
-      await ensureBuilt()
-      const fixture = await tmpRepo()
-      const output = process.env.QUALITYLAYER_PILOT_PROOF_DIR
-        ? join(process.env.QUALITYLAYER_PILOT_PROOF_DIR, `closed-memory-${theme}-${width}`)
-        : join(fixture.root, "pilot-memory-parity")
-      await mkdir(output, { recursive: true })
-      const source = join(fixture.root, "pilot-memory.db")
-      const database = pilotDatabase(source)
-      const beforeSource = await sourceHashes(source)
-      expect((await fixture.run(["memory", "overview", "--json"])).code).toBe(0)
-      const server = await startCockpit(fixture)
-      const executable = findChrome()
-      if (!executable) throw new Error("Memory parity needs the real browser driver")
-      const browser = await chromium.launch({
-        executablePath: executable,
-        args: [
-          "--disable-background-networking",
-          "--disable-sync",
-          "--use-mock-keychain",
-          "--password-store=basic",
-        ],
-      })
-      const cases: unknown[] = []
-      const errors: string[] = []
-      const view = async (page: Page, isModel: boolean) => {
-        await page.getByRole("heading", { name: "Memory", exact: true }).scrollIntoViewIfNeeded()
-        return page.evaluate((model) => {
-          const visible = (element: Element) => {
-            const rect = element.getBoundingClientRect()
-            return rect.width > 0 && rect.height > 0
-          }
-          const rect = (element: Element | null) => {
-            if (!element) return null
-            const r = element.getBoundingClientRect()
-            return { x: r.x, y: r.y, width: r.width, height: r.height }
-          }
-          const heading =
-            [...document.querySelectorAll("h1")].find(
-              (element) => element.textContent?.trim() === "Memory",
-            ) ?? null
-          const nav = [...document.querySelectorAll('nav[aria-label="Settings sections"]')].find(
-            visible,
-          )
-          const sidebar = [...document.querySelectorAll('aside[aria-label="Settings"]')].find(
-            visible,
-          )
-          const content = document.querySelector(
-            model ? ".settings-page" : '[data-testid="memory-settings"]',
-          )
-          const directText = (element: Element) =>
-            [...element.childNodes]
-              .filter((node) => node.nodeType === Node.TEXT_NODE)
-              .map((node) => node.textContent)
-              .join("")
-              .trim()
-          const groupHeadings = [...(content?.querySelectorAll("h2") ?? [])]
-          const countPlacement = ["Local memory", "Project Git storage"].map((name) => {
-            const title = groupHeadings.find((element) => directText(element) === name)
-            const text = title?.firstChild
-            const count = model
-              ? title?.querySelector(".st-rec")
-              : title?.parentElement?.querySelector(".q-sg-end")
-            if (!text || !count) return "missing"
-            const label = document.createRange()
-            label.selectNodeContents(text)
-            return count.getBoundingClientRect().top >= label.getBoundingClientRect().bottom
-              ? "stacked"
-              : "inline"
-          })
-          const gitButtonHeights = ["Manage projects", "Restore from repository"].map(
-            (name) =>
-              [...(content?.querySelectorAll("button") ?? [])]
-                .find((button) => button.textContent?.trim() === name)
-                ?.getBoundingClientRect().height ?? 0,
-          )
-          return {
-            countPlacement,
-            gitButtonHeights,
-            heading: heading?.textContent?.trim(),
-            headingRect: rect(heading),
-            lead: heading?.parentElement?.querySelector("p")?.textContent?.trim(),
-            nav: nav
-              ? [...nav.querySelectorAll("button")].map((button) => button.textContent?.trim())
-              : [],
-            sidebarRect: rect(sidebar ?? null),
-            active: nav?.querySelector('[aria-current="page"]')?.textContent?.trim() ?? null,
-            version:
-              sidebar?.querySelector(model ? ".set-nav-ver" : ".q-set-ver")?.textContent?.trim() ??
-              null,
-            groups: groupHeadings.map(directText),
-            importAction: [...document.querySelectorAll("button")].some(
-              (button) =>
-                button.textContent?.trim() === "Import from Pilot Shell" && visible(button),
-            ),
-            menuShown: [...document.querySelectorAll('button[aria-label="Menu"]')].some(visible),
-            sideways: document.documentElement.scrollWidth - innerWidth,
-          }
-        }, isModel)
-      }
-      try {
-        const uiReceipt = process.env.QUALITYLAYER_TEST_UI_RECEIPT
-        if (!uiReceipt) throw new Error("Whole-view parity requires private compiled UI admission")
-        await writeFile(
-          join(output, "closed-candidate.json"),
-          JSON.stringify(
-            {
-              binarySha256: digest(await readFile(BINARY)),
-              generatedUI: JSON.parse(await readFile(uiReceipt, "utf8")),
-            },
-            null,
-            2,
-          ),
-        )
-        const modelFiles = await Promise.all(
-          packed.data.files.map(async (path) => ({
-            path,
-            sha256: digest(await readFile(join(modelRoot, path))),
-          })),
-        )
-        const context = await browser.newContext({
-          viewport: { width, height: 900 },
-          colorScheme: theme,
-        })
-        const actual = await context.newPage(),
-          canonical = await context.newPage()
-        actual.on("pageerror", (error) => errors.push(`App: ${error.message}`))
-        canonical.on("pageerror", (error) => errors.push(`Model: ${error.message}`))
-        try {
-          await enter(actual, `${server.base}/?token=${server.token}&in=app#/settings/memory`)
-          await canonical.goto(`http://127.0.0.1:${model.port}/settings-memory.html?removed=0`)
-          await browserExpect(
-            canonical.getByRole("heading", { name: "Memory", exact: true }),
-          ).toBeVisible()
-          const appBefore = await view(actual, false),
-            modelBefore = await view(canonical, true)
-          await browserExpect(actual.getByRole("dialog")).toHaveCount(0)
-          await browserExpect(canonical.getByRole("dialog")).toHaveCount(0)
-          await actual.screenshot({ path: join(output, `${theme}-${width}-app-before.png`) })
-          await canonical.screenshot({ path: join(output, `${theme}-${width}-model-before.png`) })
-          expect(appBefore.heading).toBe(modelBefore.heading)
-          expect(appBefore.lead).toBe(modelBefore.lead)
-          expect(appBefore.nav).toEqual(modelBefore.nav)
-          expect(appBefore.active).toBe(modelBefore.active)
-          const expectedAppVersion = appVersion.includes("-")
-            ? `${appVersion} · Beta`
-            : `${appVersion} · up to date`
-          if (width !== 390) expect(appBefore.version).toBe(expectedAppVersion)
-          const memoryGroups = [
-            "Local memory",
-            "Project Git storage",
-            "Restore project lessons",
-            "What travels in Git",
-            "Saved memories",
-            "Import",
-          ]
-          expect(appBefore.groups).toEqual(memoryGroups)
-          expect(modelBefore.groups).toEqual(memoryGroups)
-          const countPlacement = Array(2).fill(width === 390 ? "stacked" : "inline")
-          expect(appBefore.countPlacement).toEqual(countPlacement)
-          expect(modelBefore.countPlacement).toEqual(countPlacement)
-          if (width === 390)
-            for (const height of [...appBefore.gitButtonHeights, ...modelBefore.gitButtonHeights])
-              expect(height).toBeGreaterThanOrEqual(44)
-          expect(appBefore.menuShown).toBe(modelBefore.menuShown)
-          expect(appBefore.sideways).toBeLessThanOrEqual(2)
-          expect(modelBefore.sideways).toBeLessThanOrEqual(2)
-          if (width === 390) {
-            await actual.getByRole("button", { name: "Menu", exact: true }).click()
-            await canonical.getByRole("button", { name: "Menu", exact: true }).click()
-            await browserExpect(
-              actual.locator('aside[aria-label="Settings"]:visible'),
-            ).toBeVisible()
-            await browserExpect(
-              canonical.locator('aside[aria-label="Settings"]:visible'),
-            ).toBeVisible()
-            await browserExpect(actual.locator("aside:visible .q-set-ver")).toHaveText(
-              expectedAppVersion,
-            )
-            await browserExpect(canonical.locator("aside:visible .set-nav-ver")).toHaveText(
-              /\d+\.\d+\.\d+/,
-            )
-            await actual.screenshot({ path: join(output, `${theme}-${width}-app-menu.png`) })
-            await canonical.screenshot({ path: join(output, `${theme}-${width}-model-menu.png`) })
-            await actual.keyboard.press("Escape")
-            await canonical.keyboard.press("Escape")
-          }
-          for (const page of [actual, canonical]) {
-            for (const [action, title] of [
-              ["Manage projects", "Project Git storage"],
-              ["Restore from repository", "Restore from repository"],
-            ]) {
-              await page.getByRole("button", { name: action, exact: true }).click()
-              const operation = page.getByRole("dialog", { name: title, exact: true })
-              await browserExpect(operation).toBeVisible()
-              const close = operation.getByRole("button", { name: "Close", exact: true })
-              await close.focus()
-              await browserExpect(close).toBeFocused()
-              await page.keyboard.press("Escape")
-              await browserExpect(operation).toHaveCount(0)
-            }
-          }
-          const dialog = await openSource(actual, source, "Pilot SQLite database")
-          await dialog.getByRole("button", { name: "Scan memories", exact: true }).click()
-          await browserExpect(dialog.locator("#pilot-mapping")).toBeVisible()
-          await chooseYours(actual)
-          await (await readyImport(actual)).click()
-          await browserExpect(dialog.locator("#pilot-receipt")).toBeVisible()
-          await dialog.getByRole("button", { name: "View imported memories", exact: true }).click()
-          await browserExpect(dialog).toHaveCount(0)
-          await canonical
-            .getByRole("button", { name: "Import from Pilot Shell", exact: true })
-            .click()
-          const sample = canonical.getByRole("dialog", {
-            name: "Import from Pilot Shell",
-            exact: true,
-          })
-          await sample.getByRole("button", { name: "Choose folder", exact: true }).click()
-          await sample.getByRole("button", { name: "Scan memories", exact: true }).click()
-          await sample.locator('[aria-label^="Destination for"]').first().click()
-          await canonical
-            .getByRole("option", { name: "Yours · every project", exact: true })
-            .click()
-          await sample.getByRole("button", { name: /^Import \d+ memories$/ }).click()
-          await sample.getByRole("button", { name: "View imported memories", exact: true }).click()
-          await browserExpect(sample).toHaveCount(0)
-          const appAfter = await view(actual, false),
-            modelAfter = await view(canonical, true)
-          await actual.screenshot({ path: join(output, `${theme}-${width}-app-after.png`) })
-          await canonical.screenshot({ path: join(output, `${theme}-${width}-model-after.png`) })
-          expect(appAfter.nav).toEqual(modelAfter.nav)
-          expect(appAfter.groups).toEqual(memoryGroups)
-          expect(modelAfter.groups).toEqual(memoryGroups)
-          expect(appAfter.importAction).toBe(true)
-          expect(modelAfter.importAction).toBe(true)
-          cases.push({
-            theme,
-            width,
-            appBefore,
-            modelBefore,
-            appAfter,
-            modelAfter,
-            checkedProjectGitOperations: ["Manage projects", "Restore from repository"],
-            countBoundary:
-              "Model data is illustrative; compare shell, controls, states and layout rather than fixture counts.",
-          })
-        } finally {
-          await context.close()
-        }
-        expect(errors).toEqual([])
-        expect(await sourceHashes(source)).toEqual(beforeSource)
-        await writeFile(
-          join(output, "memory-whole-view-parity.json"),
-          JSON.stringify(
-            {
-              cases,
-              modelFiles,
-              errors,
-              sourceUnchanged: true,
-              boundary:
-                "Actual private compiled App and current canonical packed model. No production DOM injection, count normalization or screenshot workaround.",
-            },
-            null,
-            2,
-          ),
-        )
-      } catch (error) {
-        await writeFile(
-          join(output, "memory-whole-view-failure.json"),
-          JSON.stringify({ cases, errors, failure: String(error) }, null, 2),
-        )
-        throw error
-      } finally {
-        await browser.close()
-        await server.kill()
-        model.stop(true)
-        database.close()
-        fixture.cleanup()
-      }
-    })

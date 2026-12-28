@@ -182,6 +182,7 @@ async function trustAllowsMigration(
   return { ok: matchesRecordedTrust(trust, config, table, hash), trust, trustId }
 }
 
+// Until version 17: the Codex hooks of earlier installs, `peers session-hook` and PostCompact.
 /** Codex 0.163 accepts context at SessionStart/compact, not at PostCompact; V15 also retires `peers session-hook`. */
 export async function migrateCodexCompactReturn(
   ctx: Ctx,

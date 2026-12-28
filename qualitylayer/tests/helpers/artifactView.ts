@@ -17,12 +17,6 @@ export async function chooseTheme(page: Page, theme: "Light" | "Dark"): Promise<
   await expect(themeTool(page)).toHaveAttribute("aria-label", new RegExp(`^${theme} page`))
 }
 
-export async function chooseDevice(page: Page, device: "Desktop" | "Phone"): Promise<void> {
-  await artifactTools(page).click()
-  await page.getByRole("menuitem", { name: `Show it at ${device.toLowerCase()} width` }).click()
-  await expect(page.getByRole("menu")).toBeHidden()
-}
-
 /** One zoom step in. */
 export const zoomIn = (page: Page): Promise<void> =>
   page.getByRole("button", { name: "Zoom in", exact: true }).click()

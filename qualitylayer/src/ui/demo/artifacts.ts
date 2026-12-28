@@ -1,18 +1,11 @@
 // The demo's lasting artifacts: an App Model, a Workflow and a Website kept by one project (the App Model
 // is changing in two open tasks), a second project with one lasting artifact and a draft, and a project
-// with none. Everything lives in memory: Keep adds an artifact, Fold in lands pages in one and moves its
-// last change; a reset brings it back.
+// with none. Everything lives in memory: Keep adds an artifact; a reset brings it back.
 
 import type { LibraryMutation } from "../../core/artifact/library-manage.ts"
 import type { ProjectLooks } from "../../core/project-look.ts"
-import {
-  ApiError,
-  type DraftOnRequest,
-  type FoldRequest,
-  type KeepRequest,
-  type NewArtifactRequest,
-} from "../api.ts"
-import { draftOnArtifact, foldDraft } from "./artifacts-draft-fold.ts"
+import { ApiError, type DraftOnRequest, type KeepRequest, type NewArtifactRequest } from "../api.ts"
+import { draftOnArtifact } from "./artifacts-draft-on.ts"
 import { createArtifact, keepArtifact, manageArtifact } from "./artifacts-manage.ts"
 import {
   commit,
@@ -21,13 +14,7 @@ import {
   seedDemoArtifacts,
   seedPersonalArtifacts,
 } from "./artifacts-seed.ts"
-import {
-  buildDraftsOf,
-  buildFoldPreview,
-  buildOverview,
-  findLasting,
-  renderArtifactPage,
-} from "./artifacts-views.ts"
+import { buildDraftsOf, buildOverview, findLasting, renderArtifactPage } from "./artifacts-views.ts"
 import { DEMO_TASK_ID } from "./identity.ts"
 
 export type { DemoArtifactsOptions }
@@ -42,8 +29,6 @@ export function createDemoArtifacts(options: DemoArtifactsOptions) {
     state: seedDemoArtifacts(opened, options.story),
     kept: [],
     personal: [...personalSeed],
-    folded: new Set<string>(),
-    moved: new Set<string>(),
     lastSwitchShown: false,
     options,
   }
@@ -64,9 +49,6 @@ export function createDemoArtifacts(options: DemoArtifactsOptions) {
       manageArtifact(store, project, name, request),
     create: (project: string, request: NewArtifactRequest) =>
       createArtifact(store, project, request),
-    foldPreview: (task: string, draft: string) =>
-      structuredClone(buildFoldPreview(store, task, draft)),
-    fold: (task: string, request: FoldRequest) => foldDraft(store, task, request),
     page: (file: string) => renderArtifactPage(store, file),
     showLastSwitch: () => {
       store.lastSwitchShown = true
@@ -86,8 +68,6 @@ export function createDemoArtifacts(options: DemoArtifactsOptions) {
       store.lastSwitchShown = false
       store.state = seedDemoArtifacts(now(), options.story)
       store.kept.length = 0
-      store.folded.clear()
-      store.moved.clear()
       store.personal.splice(0, store.personal.length, ...personalSeed)
     },
   }

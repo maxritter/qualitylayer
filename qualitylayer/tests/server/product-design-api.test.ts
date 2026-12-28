@@ -157,7 +157,7 @@ describe("Product & Design local HTTP server routes", () => {
       })
       expect((await readJson<{ ok: boolean }>(uStale)).ok).toBe(false)
 
-      // Design apply invalid SVG rejected, export inert HTML works
+      // Design apply invalid SVG rejected
       const badSvg = await designArtifactRoute(
         ctx,
         { projectId: projectId, name: "stays-app", subAction: "apply" },
@@ -181,15 +181,6 @@ describe("Product & Design local HTTP server routes", () => {
         },
       )
       expect((await readJson<{ ok: boolean }>(badSvg)).ok).toBe(false)
-
-      const exp = await designArtifactRoute(
-        ctx,
-        { projectId: projectId, name: "stays-app", subAction: "export" },
-        { method: "GET", request: req("http://localhost/export") },
-      )
-      const expBody = await readJson<{ ok: boolean; html: string }>(exp)
-      expect(expBody.ok).toBe(true)
-      expect(expBody.html).not.toMatch(/<script\b/i)
 
       // First-time start-task creates a new task (already: false), second call deduplicates (already: true)
       const start1 = await productRoute(ctx, projectId, ["stories", storyId, "start-task"], {

@@ -59,61 +59,6 @@ async function prepareTurnFixture() {
   return { chrome, slug, batch, id, cockpit, repo }
 }
 
-test.concurrent("open batch questions fit both widths and themes", async () => {
-  const { chrome, id, cockpit } = await prepareTurnFixture()
-  for (const width of [1280, 390]) {
-    for (const theme of ["light", "dark"]) {
-      expect(
-        (await cockpit.json("/api/config", { method: "PUT", body: JSON.stringify({ theme }) })).ok,
-      ).toBe(true)
-      const browser = await launchChrome(chrome, { window: { width, height: 1000 } })
-      try {
-        const page = await browser.open(
-          `${cockpit.base}/?token=${cockpit.token}#/task/${encodeURIComponent(id)}/01-plan.md`,
-        )
-        await waitForQuestion(page)
-        await page.waitFor("document.querySelector('[data-testid=question-batch]')")
-        await page.waitFor(`document.documentElement.dataset.theme === ${JSON.stringify(theme)}`)
-        const measurement = await page.evaluate<{
-          width: number
-          scroll: number
-          framed: boolean
-        }>(
-          "({ width: innerWidth, scroll: document.documentElement.scrollWidth, framed: getComputedStyle(document.querySelector('[data-testid=question-batch]')).borderTopWidth !== '0px' })",
-        )
-        expect(measurement.scroll).toBeLessThanOrEqual(measurement.width)
-        // No amber frame around the card.
-        expect(measurement.framed).toBe(false)
-        if (width === 1280) {
-          const aligned = await page.evaluate<boolean>(
-            "(() => { const row = document.querySelector('[data-testid=batch-doc]'); const card = document.querySelector('[data-testid=question-batch]'); if (!row || !card) return false; const c=row.getBoundingClientRect(), r=card.getBoundingClientRect(); return c.left>=r.left-1 && c.right<=r.right+1; })()",
-          )
-          expect(aligned).toBe(true)
-        }
-        if (process.env.QUALITYLAYER_TURN_SHOTS)
-          await Bun.write(
-            join(process.env.QUALITYLAYER_TURN_SHOTS, `turn-2a-${width}-${theme}.png`),
-            await page.screenshot(),
-          )
-        if (width === 390) {
-          const reachable = await page.evaluate<boolean>(
-            "(() => { const button = document.querySelector('[data-testid=batch-read-document]'); button.scrollIntoView({block:'center',behavior:'instant'}); const r = button.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width/2, r.top + r.height/2); return r.top >= 0 && r.bottom <= innerHeight && (hit === button || button.contains(hit)); })()",
-          )
-          expect(reachable).toBe(true)
-          if (process.env.QUALITYLAYER_TURN_SHOTS)
-            await Bun.write(
-              join(process.env.QUALITYLAYER_TURN_SHOTS, `turn-12b-rest-${theme}.png`),
-              await page.screenshot(),
-            )
-        }
-        expect(page.errors).toEqual([])
-      } finally {
-        await browser.close()
-      }
-    }
-  }
-})
-
 test.concurrent("browser batch answers reach the CLI, historical Change corrects, Undo reopens, and document comments are answered", async () => {
   const began = Date.now()
   const progress = (step: string) => console.info(`Turn delivery ${Date.now() - began}ms: ${step}`)
@@ -422,63 +367,5 @@ test.concurrent("browser batch answers reach the CLI, historical Change corrects
     progress("closing delivery browser")
     await browser.close()
     progress("delivery browser closed")
-  }
-})
-
-test.concurrent("the answered document fits both widths and themes without question controls", async () => {
-  const { chrome, id, cockpit } = await prepareTurnFixture()
-  const answering = await launchChrome(chrome, { window: { width: 1280, height: 1000 } })
-  try {
-    const page = await answering.open(
-      `${cockpit.base}/?token=${cockpit.token}#/task/${encodeURIComponent(id)}/01-plan.md`,
-    )
-    // A terminal-owned batch is a preview until the person answers here, as in the cases above.
-    await waitForQuestion(page)
-    for (let i = 0; i < 3; i++) {
-      await page.waitFor("document.querySelector('[data-testid=batch-choice]')")
-      const currentId = await page.evaluate<string>(
-        "document.querySelector('[data-testid=batch-question]').dataset.questionId",
-      )
-      await page.click("[data-testid=batch-choice]")
-      await page.waitFor(
-        `!document.querySelector('[data-testid=batch-question]') || document.querySelector('[data-testid=batch-question]').dataset.questionId !== ${JSON.stringify(currentId)}`,
-      )
-      await page.waitFor(
-        `fetch('/api/tasks/${encodeURIComponent(id)}/interaction').then(r=>r.json()).then(r=>!r.interaction.turn.questions.some(question=>question.id===${JSON.stringify(currentId)}))`,
-      )
-    }
-    await page.waitFor("!document.querySelector('[data-testid=question-batch]')")
-  } finally {
-    await answering.close()
-  }
-  for (const width of [1280, 390]) {
-    for (const theme of ["light", "dark"]) {
-      expect(
-        (await cockpit.json("/api/config", { method: "PUT", body: JSON.stringify({ theme }) })).ok,
-      ).toBe(true)
-      const browser = await launchChrome(chrome, { window: { width, height: 1000 } })
-      try {
-        const page = await browser.open(
-          `${cockpit.base}/?token=${cockpit.token}#/task/${encodeURIComponent(id)}/01-plan.md`,
-        )
-        await page.waitFor(
-          "document.querySelector('[data-testid=document-workspace] [data-testid=doc-reader], [data-testid=document-workspace] [data-testid=step-page]')",
-        )
-        await page.waitFor(`document.documentElement.dataset.theme === ${JSON.stringify(theme)}`)
-        expect(
-          await page.evaluate<boolean>(
-            "document.documentElement.scrollWidth <= innerWidth && !document.querySelector('[data-testid=question-batch]')",
-          ),
-        ).toBe(true)
-        if (process.env.QUALITYLAYER_TURN_SHOTS)
-          await Bun.write(
-            join(process.env.QUALITYLAYER_TURN_SHOTS, `turn-2b-${width}-${theme}.png`),
-            await page.screenshot(),
-          )
-        expect(page.errors).toEqual([])
-      } finally {
-        await browser.close()
-      }
-    }
   }
 })

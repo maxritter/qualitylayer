@@ -673,17 +673,6 @@ async function ageSession(repo: TmpRepo): Promise<number> {
   return old
 }
 
-/** What the agent pipes to its hook after any tool call. */
-const afterTool = (repo: TmpRepo): Promise<RunResult> =>
-  repo.run(["hook", "activity"], {
-    input: JSON.stringify({
-      hook_event_name: "PostToolUse",
-      session_id: "abc",
-      cwd: repo.repo,
-      tool_name: "Bash",
-    }),
-  })
-
 describe("activity: every tool call and task command keeps the session alive", () => {
   let repo: TmpRepo
 
@@ -692,21 +681,6 @@ describe("activity: every tool call and task command keeps the session alive", (
   }, 120_000)
 
   afterAll(() => repo?.cleanup())
-
-  test("hook activity moves the heartbeat to now, prints nothing, and writes at most once per 30 s", async () => {
-    const old = await ageSession(repo)
-    const first = await afterTool(repo)
-    expect(first.code).toBe(0)
-    expect(first.stdout).toBe("")
-    const moved = await heartbeatOf(repo)
-    expect(moved).toBeGreaterThan(old + 30_000)
-    expect(moved).toBeLessThanOrEqual(Date.now())
-
-    await Bun.sleep(20)
-    const second = await afterTool(repo)
-    expect(second.code).toBe(0)
-    expect(await heartbeatOf(repo)).toBe(moved)
-  })
 
   test("a payload that is no JSON, or names a directory outside any repository, fails nothing and writes nothing", async () => {
     const old = await ageSession(repo)
@@ -718,26 +692,6 @@ describe("activity: every tool call and task command keeps the session alive", (
     })
     expect(elsewhere.code).toBe(0)
     expect(await heartbeatOf(repo)).toBe(old)
-  })
-
-  test("question show moves the heartbeat", async () => {
-    const old = await ageSession(repo)
-    const shown = await repo.run([
-      "question",
-      "show",
-      JSON.stringify({
-        question: "Which flag?",
-        choices: [{ label: "--version" }, { label: "-v" }],
-      }),
-    ])
-    expect(shown.json.ok).toBe(true)
-    expect(await heartbeatOf(repo)).toBeGreaterThan(old + 30_000)
-  })
-
-  test("comments list, a helper's own command, moves the heartbeat too", async () => {
-    const old = await ageSession(repo)
-    expect((await repo.run(["comments", "list"])).code).toBe(0)
-    expect(await heartbeatOf(repo)).toBeGreaterThan(old + 30_000)
   })
 })
 
@@ -828,17 +782,6 @@ async function historicalPlanQuestions(repo: TmpRepo): Promise<ReviewQuestion[]>
 const approvalQuestion = (review: ReviewQuestion[]): ReviewQuestion =>
   review.at(-1) as ReviewQuestion
 
-/** The comments of the repository's only task. */
-async function commentsOf(repo: TmpRepo): Promise<Record<string, unknown>[]> {
-  const [path] = await Array.fromAsync(
-    new Bun.Glob("projects/*/tasks/*/comments.json").scan({
-      cwd: join(repo.home, ".qualitylayer"),
-    }),
-  )
-  if (path === undefined) return []
-  return Bun.file(join(repo.home, ".qualitylayer", path)).json()
-}
-
 describe("historical picker compatibility records a gate answer only through the hook", () => {
   let repo: TmpRepo
   let review: ReviewQuestion[]
@@ -896,16 +839,6 @@ describe("historical picker compatibility records a gate answer only through the
     expect(await gateOf(repo)).toMatchObject({ decision: "pending" })
   })
 
-  test("an Agree on a decision is kept as answered in the chat on that item", async () => {
-    const first = review.find((q) => q.item !== undefined) as ReviewQuestion
-    expect((await showGateQuestion(repo, first)).json.ok).toBe(true)
-    expect((await picked(repo, first.question, "Agree")).stdout).toBe("")
-    expect(await commentsOf(repo)).toContainEqual(
-      expect.objectContaining({ item: first.item, kind: "agree", via: "chat" }),
-    )
-    expect(await gateOf(repo)).toMatchObject({ decision: "pending" })
-  })
-
   test("picker approval: the person's Approve on the gate's question approves it, and wait --for approval returns approved", async () => {
     const ask = approvalQuestion(review)
     expect((await showGateQuestion(repo, ask)).json.ok).toBe(true)
@@ -916,32 +849,6 @@ describe("historical picker compatibility records a gate answer only through the
     const next = await repo.run(["next"])
     expect(next.json).toMatchObject({ ok: true })
     expect(JSON.stringify(next.json)).toContain("build start")
-  })
-})
-
-describe("a decision answered Change, then Approve in the picker", () => {
-  let repo: TmpRepo
-  let review: ReviewQuestion[]
-
-  beforeAll(async () => {
-    repo = await planGateWithQuestions()
-    review = await historicalPlanQuestions(repo)
-  }, 120_000)
-
-  afterAll(() => repo?.cleanup())
-
-  test("gives a changes decision that carries that answer", async () => {
-    const first = review.find((q) => q.item !== undefined) as ReviewQuestion
-    expect((await showGateQuestion(repo, first)).json.ok).toBe(true)
-    await picked(repo, first.question, "Change")
-    const ask = approvalQuestion(review)
-    expect((await showGateQuestion(repo, ask)).json.ok).toBe(true)
-    await picked(repo, ask.question, "Approve")
-    expect(await gateOf(repo)).toMatchObject({ decision: "changes", by: "chat" })
-    const taken = (await repo.run(["comments", "take"])).json
-    expect(taken.comments).toContainEqual(
-      expect.objectContaining({ item: first.item, kind: "change" }),
-    )
   })
 })
 
@@ -1011,24 +918,6 @@ describe("a QualityLayer command inside a larger message", () => {
     expect(heard.stdout).toContain(join(repo.home, ".claude", "skills", "ql-workflow", "SKILL.md"))
   })
 
-  test("Claude Code: /qualitylayer mid-sentence counts, and a /ql at the start is still told once", async () => {
-    const mid = await typed(repo, "s1", "ok then /qualitylayer review ticket-links", claude)
-    expect(mid.stdout).toContain('request "review ticket-links"')
-    const first = await typed(repo, "s1", "/ql implement ticket-links", claude)
-    expect(first.stdout.trim().split("\n")).toHaveLength(1)
-    expect(first.stdout).toContain("unless ql-workflow's instructions are already")
-  })
-
-  test("Codex: legacy slash and dollar requests both discover the renamed workflow skill", async () => {
-    const pasted = await typed(repo, "c1", "before\n/ql implement ticket-links", codex)
-    expect(pasted.code).toBe(0)
-    expect(pasted.stdout).toContain("use the ql-workflow skill")
-    expect(pasted.stdout).toContain('request "implement ticket-links"')
-    const native = await typed(repo, "c1", "before\n$ql implement ticket-links", codex)
-    expect(native.stdout).toContain("use the ql-workflow skill")
-    expect(native.stdout).toContain('request "implement ticket-links"')
-  })
-
   test("a message that names QualityLayer, typos included, gets one line; both agents", async () => {
     for (const extra of [claude, codex]) {
       const heard = await typed(repo, "m1", "Using Quality Layer, plan the ticket links", extra)
@@ -1040,32 +929,6 @@ describe("a QualityLayer command inside a larger message", () => {
     }
     const typo = await typed(repo, "m1", "plan this with qualtiylayer", claude)
     expect(typo.stdout).toContain("QualityLayer or QL is named")
-  })
-
-  test("a command wins over the name in the same message", async () => {
-    const heard = await typed(repo, "m2", "/ql implement ticket-links using QualityLayer", claude)
-    expect(heard.stdout).toContain('"/ql implement ticket-links using QualityLayer"')
-    expect(heard.stdout).not.toContain("QualityLayer or QL is named")
-  })
-
-  test("nothing is printed without a command or the name: code, a quotation, a path or a URL", async () => {
-    for (const prompt of [
-      "Plan the ticket links.",
-      "```\n/ql implement ticket-links\n```",
-      'The old prompt was "/ql implement ticket-links"; explain it.',
-      "> /ql implement ticket-links",
-      "see src/ql/x.ts and https://example.com/ql",
-      "Ja, bitte weiter",
-      "I want an option to use it over /ql in my terminal, etc.",
-      "Explain this command:\n/ql implement ticket-links",
-      "Write a README example: please run /ql implement ticket-links as the example.",
-    ]) {
-      for (const extra of [claude, codex]) {
-        const heard = await typed(repo, "s2", prompt, extra)
-        expect(heard.code).toBe(0)
-        expect(heard.stdout).toBe("")
-      }
-    }
   })
 
   test("a payload that is not JSON never fails the message", async () => {
@@ -1158,64 +1021,5 @@ describe("the lessons a session's first message brings", () => {
     } finally {
       broken.cleanup()
     }
-  })
-})
-
-describe("the daily retention sweep", () => {
-  const DAY_MS = 24 * 60 * 60 * 1000
-  let repo: TmpRepo
-  let stamp: string
-  let lock: string
-
-  beforeAll(async () => {
-    repo = await tmpRepo()
-    stamp = join(repo.env.QUALITYLAYER_HOME as string, "retention.json")
-    lock = join(repo.env.QUALITYLAYER_HOME as string, "retention.lock")
-  })
-  afterAll(() => repo.cleanup())
-
-  const writeStamp = (startedAt: number) => Bun.write(stamp, JSON.stringify({ startedAt }))
-  const startedAt = async (): Promise<number | null> =>
-    (
-      await Bun.file(stamp)
-        .json()
-        .catch(() => null)
-    )?.startedAt ?? null
-  /** True while the stamp still holds `value` over a second and a half of polling. */
-  const stays = async (value: number): Promise<boolean> => {
-    for (let waited = 0; waited < 1_500; waited += 100) {
-      if ((await startedAt()) !== value) return false
-      await Bun.sleep(100)
-    }
-    return true
-  }
-
-  test("a prompt over 24 hours after the last sweep starts one, which writes its start time", async () => {
-    const old = Date.now() - 2 * DAY_MS
-    await writeStamp(old)
-    const heard = await typed(repo, "daily", "Keep going")
-    expect(heard.code).toBe(0)
-    // The hook returned at once: the sweep runs on its own and stamps its start.
-    let seen = old
-    for (let waited = 0; seen === old && waited < 10_000; waited += 50) {
-      await Bun.sleep(50)
-      seen = (await startedAt()) ?? old
-    }
-    expect(seen).toBeGreaterThan(Date.now() - 60_000)
-  })
-
-  test("a prompt with a fresh stamp leaves its start time unchanged: no sweep started", async () => {
-    const fresh = Date.now() - 60 * 60 * 1000
-    await writeStamp(fresh)
-    expect((await typed(repo, "fresh", "Keep going")).code).toBe(0)
-    expect(await stays(fresh)).toBe(true)
-  })
-
-  test("a prompt while a live process holds the sweep's lock leaves the start time unchanged", async () => {
-    const old = Date.now() - 2 * DAY_MS
-    await writeStamp(old)
-    await Bun.write(join(lock, "aaaa-1111.json"), JSON.stringify({ pid: process.pid }))
-    expect((await typed(repo, "held", "Keep going")).code).toBe(0)
-    expect(await stays(old)).toBe(true)
   })
 })

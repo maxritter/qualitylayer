@@ -146,6 +146,7 @@ function useBannerAction() {
   return { busy, error, runAction }
 }
 
+// Until version 17: what became of the settings of 15.x.
 export function MigrationBanner({
   factoryApi,
   initialStatus,

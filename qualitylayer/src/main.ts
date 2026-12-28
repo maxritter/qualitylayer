@@ -454,7 +454,6 @@ export async function run(argv: string[], baseCtx: Ctx): Promise<number> {
   if (badTaskFlag) return emit(err({ code: "bad_args", message: "--task needs a task slug" }), json)
   const specialCode = await runSpecialCommand(
     ctx,
-    argv,
     { command, rest, json },
     {
       startPage: START_PAGE,

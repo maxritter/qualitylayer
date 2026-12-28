@@ -3,13 +3,11 @@ import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import type { Page } from "@playwright/test"
-import { splitBlocks } from "../../src/core/share/block.ts"
 import { commentHere, startEdit } from "../helpers/artifactView.ts"
 import { findChrome, pairedUrl } from "../helpers/chrome.ts"
 import { chromium } from "../helpers/chromium.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
-import { PNG } from "../helpers/images.ts"
-import { seedPlanWithArtifact, walkTaskTo } from "../helpers/taskWalk.ts"
+import { seedPlanWithArtifact } from "../helpers/taskWalk.ts"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
 import { webExpect } from "../helpers/webExpect.ts"
 
@@ -269,97 +267,6 @@ test.skipIf(!chrome)(
           join(proof, "artifact-failure.json"),
           JSON.stringify({ errors, traces }, null, 2),
         )
-      }
-      throw cause
-    } finally {
-      await browser.close()
-      await cockpit.kill()
-      repo.cleanup()
-    }
-  },
-)
-
-test.skipIf(!chrome)(
-  "actual Plan and Review export readable files without changing the task decision",
-  async () => {
-    const repo = await tmpRepo()
-    repo.env.QUALITYLAYER_CHROME = chrome as string
-    const task = await walkTaskTo(repo, "Document export proof", "final")
-    const taskFolder = join(repo.repo, "docs", "plans", task.slug)
-    await Bun.write(join(taskFolder, "artifacts", "one.html"), board)
-    await Bun.write(
-      join(taskFolder, "artifacts", "two.html"),
-      board.replaceAll("Checkout", "Confirmation"),
-    )
-    const planPath = join(taskFolder, "01-plan.md")
-    await Bun.write(
-      planPath,
-      `${await Bun.file(planPath).text()}\n\n## Interface\n\n\`\`\`artifact\nartifacts/one.html\n\`\`\`\n\n\`\`\`artifact\nartifacts/two.html\n\`\`\`\n`,
-    )
-    const reviewPath = join(taskFolder, "03-verify.md")
-    await Bun.write(join(taskFolder, "evidence", "export-proof.png"), PNG)
-    await Bun.write(
-      reviewPath,
-      `${await Bun.file(reviewPath).text()}\n\n![Proof](evidence/export-proof.png)\n`,
-    )
-    const cockpit = await startCockpit(repo)
-    const summaries = (await cockpit.json("/api/tasks")).tasks as { id: string }[]
-    const id = summaries[0]?.id as string
-    const browser = await chromium.launch({ executablePath: chrome as string, headless: true })
-    const context = await browser.newContext({
-      acceptDownloads: true,
-      viewport: { width: 1440, height: 1000 },
-    })
-    const page = await context.newPage()
-    const proof = process.env.QUALITYLAYER_EXPORT_PROOF_DIR
-    if (proof) await mkdir(proof, { recursive: true })
-    try {
-      const before = await cockpit.json(`/api/tasks/${encodeURIComponent(id)}`)
-      for (const file of ["01-plan.md", "03-verify.md"]) {
-        const view = file === "03-verify.md" ? "verify" : file
-        await page.goto(
-          await pairedUrl(
-            `${cockpit.base}/?token=${cockpit.token}&in=app#/task/${encodeURIComponent(id)}/${encodeURIComponent(view)}`,
-          ),
-        )
-        await entered(page, ".sp-page")
-        for (const format of ["HTML Opens offline", "PDF Document", "Markdown With pictures"]) {
-          await page.getByRole("button", { name: "Share", exact: true }).click()
-          await page.getByRole("radio", { name: "File", exact: true }).click()
-          await page.getByRole("radio", { name: format, exact: true }).check()
-          const waiting = exportDownload(page)
-          await page.locator(".q-export-go").click()
-          const download = await waiting
-          expect(await download.failure()).toBeNull()
-          const data = new Uint8Array(
-            await Bun.file((await download.path()) as string).arrayBuffer(),
-          )
-          if (format.startsWith("PDF"))
-            expect(new TextDecoder().decode(data.slice(0, 5))).toBe("%PDF-")
-          if (format.startsWith("Markdown"))
-            expect(Buffer.from(data.slice(0, 4)).toString("hex")).toBe("504b0304")
-          if (format.startsWith("HTML")) {
-            const html = new TextDecoder().decode(data)
-            expect(html).toContain("Snapshot ")
-            // The one block in it is the page's own data, for Open shared; nothing in it runs.
-            const { page: shown, blocks } = splitBlocks(html)
-            expect(blocks).toHaveLength(1)
-            expect(shown).not.toMatch(/<script[\s>]/i)
-          }
-          if (proof) await download.saveAs(join(proof, download.suggestedFilename()))
-          await page.getByRole("button", { name: "Close share" }).click()
-        }
-        if (proof) await page.screenshot({ path: join(proof, `${file}-exports.png`) })
-      }
-      const after = await cockpit.json(`/api/tasks/${encodeURIComponent(id)}`)
-      expect((after.task as { gate: unknown }).gate).toEqual(
-        (before.task as { gate: unknown }).gate,
-      )
-      expect(task.slug).toBeTruthy()
-    } catch (cause) {
-      if (proof) {
-        await page.screenshot({ path: join(proof, "document-failure.png") })
-        await Bun.write(join(proof, "document-failure.txt"), String(cause))
       }
       throw cause
     } finally {

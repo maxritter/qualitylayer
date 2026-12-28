@@ -12,6 +12,7 @@ function hasLegacySecondOpinionOptIn(second: Record<string, unknown>): boolean {
   return hasAgent || hasPlan || hasChange
 }
 
+// Until version 17: settings with one second-opinion model per agent or no `answerPlaceChosen`.
 export function migrateStoredPatch(parsed: unknown): unknown {
   // A file from before the place question: someone who set answers to terminal chose it.
   const saved =
@@ -46,6 +47,7 @@ const DEPRECATED_ANTIGRAVITY_MODELS: ReadonlySet<string> = new Set([
 const upgradeAntigravityModel = (value: string, fallback: string): string =>
   DEPRECATED_ANTIGRAVITY_MODELS.has(value) ? fallback : value
 
+// Until version 17: settings of 14.x, whose defaults 15.x reset once.
 /**
  * One-time V14 → V15 defaults migration: resets V14-era speed/token defaults once.
  * Never re-runs once `defaultsVersion >= 15`.
@@ -89,6 +91,7 @@ function hasDeprecatedAntigravityModels(config: Config): boolean {
   return values.some((value) => DEPRECATED_ANTIGRAVITY_MODELS.has(value))
 }
 
+// Until version 17: settings of 15.x that name retired Antigravity models.
 /**
  * One-time V15 → V16 Antigravity defaults migration: upgrades deprecated Antigravity default IDs
  * to current models while preserving any user-customized current model IDs and V15 settings.

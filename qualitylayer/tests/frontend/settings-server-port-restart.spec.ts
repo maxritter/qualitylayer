@@ -122,9 +122,7 @@ async function start(): Promise<Server> {
 
 const test = base.extend<{ app: Server }>({
   // biome-ignore lint/correctness/noEmptyPattern: Playwright reads the fixtures a function needs from its first parameter
-  app: async ({}, use, info) => {
-    // One real restart is enough: the other projects start no server.
-    if (info.project.name !== "desktop-light") return use(undefined as unknown as Server)
+  app: async ({}, use) => {
     const app = await start()
     try {
       await use(app)
@@ -139,8 +137,7 @@ test.describe.configure({ timeout: 240_000 })
 test("a restart from Settings moves the server and the tab follows it to the new port", async ({
   page,
   app,
-}, info) => {
-  test.skip(info.project.name !== "desktop-light", "one real restart is enough")
+}) => {
   // Only `pair` is read by the helper; the fleet titles are not needed here.
   await openBuiltApp(page, { ...app, pair: await app.pair() } as unknown as BuiltApp)
   await page.goto(`${app.base}/#/settings/about`)

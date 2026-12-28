@@ -25,7 +25,7 @@ const mark = async (page: Page) => {
 
 test("approve leaves the task landing; Mark as merged lands it and offers a follow-up", async ({
   page,
-}, info) => {
+}) => {
   await openMoment(page, "verify")
   await approve(page)
   const line = page.getByTestId("landing-line")
@@ -39,7 +39,7 @@ test("approve leaves the task landing; Mark as merged lands it and offers a foll
   await tooltipsSettled(page)
   if (SHOTS)
     await page.screenshot({
-      path: `${SHOTS}/landing-${info.project.name}-${page.viewportSize()?.width}.png`,
+      path: `${SHOTS}/landing-${page.viewportSize()?.width}.png`,
     })
 
   await (await mark(page)).click()
@@ -53,9 +53,7 @@ test("approve leaves the task landing; Mark as merged lands it and offers a foll
   )
 })
 
-test("a commit after the approval waits for Approve change under Needs you", async ({
-  page,
-}, info) => {
+test("a commit after the approval waits for Approve change under Needs you", async ({ page }) => {
   await page.goto("/app-demo/?moment=verify&landing=changes#/task/demo")
   await expect(page.getByTestId("task-view")).toBeVisible()
   await approve(page)
@@ -77,7 +75,7 @@ test("a commit after the approval waits for Approve change under Needs you", asy
   await expect(dialog).toHaveCSS("opacity", "1")
   if (SHOTS)
     await page.screenshot({
-      path: `${SHOTS}/diff-${info.project.name}-${page.viewportSize()?.width}.png`,
+      path: `${SHOTS}/diff-${page.viewportSize()?.width}.png`,
     })
   await page.keyboard.press("Escape")
   await expect(dialog).toHaveCount(0)

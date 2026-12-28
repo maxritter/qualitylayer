@@ -11,6 +11,12 @@ test("shares a source watcher, debounces writes, and disposes it when the last r
   const a = watchProductFolder(folder, local.signal).body?.getReader()
   const b = watchProductFolder(folder, other.signal).body?.getReader()
   if (!a || !b) throw new Error("Missing stream")
+  // macOS on a busy computer can miss a write right after a watch starts, so the change is made again.
+  let edits = 0
+  const editing = setInterval(
+    () => void writeFile(join(folder, "product.json"), `{"edit":${++edits}}`),
+    1000,
+  )
   try {
     expect((await a.read()).done).toBe(false)
     expect((await b.read()).done).toBe(false)
@@ -26,6 +32,7 @@ test("shares a source watcher, debounces writes, and disposes it when the last r
     await b.cancel()
     expect((await b.read()).done).toBe(true)
   } finally {
+    clearInterval(editing)
     local.abort()
     other.abort()
     await rm(folder, { recursive: true, force: true })

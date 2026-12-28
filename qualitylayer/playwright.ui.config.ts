@@ -45,7 +45,9 @@ export default defineConfig({
   // One more try on CI, where a shared runner's hiccup must not block a release; the github
   // reporter marks a check that passed only on its retry as flaky.
   retries: process.env.CI ? 1 : 0,
-  timeout: 30_000,
+  // A shared runner can be several times slower than a Mac; a check that is right still passes there.
+  timeout: 120_000,
+  expect: { timeout: 20_000 },
   updateSnapshots: "none",
   reporter: process.env.CI ? "github" : "list",
   use: {

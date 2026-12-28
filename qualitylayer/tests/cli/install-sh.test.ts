@@ -298,9 +298,9 @@ describe.skipIf(process.platform === "win32")("install.sh", () => {
     expect(result.first).toContain("over SSH, no screen")
     const output = result.out.replace(/\s+/g, " ")
     const beforeDownload = output.split("Downloading QualityLayer")[0]
-    expect(beforeDownload).toContain("Claude Code and Codex outside QualityLayer")
-    expect(beforeDownload).toContain("qualitylayer settings set perm own")
-    expect(output.match(/qualitylayer settings set perm own/g)).toHaveLength(2)
+    // A version before 16 does not know the setting: only the installed program may name it.
+    expect(beforeDownload).not.toContain("settings set perm own")
+    expect(output.match(/qualitylayer settings set perm own/g)).toHaveLength(1)
     expect(output).toContain("Not installed: Qlty, Betterleaks, OSV-Scanner, zizmor, OpenGrep.")
     expect(output.match(/qualitylayer quality setup/g)).toHaveLength(1)
     expect(manifestOf(repo).kind).toBe("standalone")
@@ -681,6 +681,9 @@ describe.skipIf(process.platform === "win32")("a licence bought once and the ins
     expect(result.err).toBe("")
     expect(result.code).toBe(0)
     expect(result.first).toContain(`QualityLayer ${COVERED} ·`)
+    const beforeDownload = result.out.split("Downloading QualityLayer")[0]
+    expect(beforeDownload).toContain("Claude Code and Codex outside QualityLayer")
+    expect(beforeDownload).toContain("qualitylayer settings set perm own")
     expect(result.out).toContain(
       "Your updates ended on 5 May 2027, so this installs the newest version your licence covers.",
     )

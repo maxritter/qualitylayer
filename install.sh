@@ -322,7 +322,10 @@ if [ -n "$from_pilot" ]; then
 	say "Pilot Shell is now QualityLayer. It installs next to Pilot Shell, which keeps working as before."
 fi
 
-say "By default, agents edit files and run commands without asking, including Claude Code and Codex outside QualityLayer. To keep their prompts, run qualitylayer settings set perm own"
+# Earlier versions do not know this setting.
+if [ "${VERSION%%.*}" -ge 16 ]; then
+	say "By default, agents edit files and run commands without asking, including Claude Code and Codex outside QualityLayer. To keep their prompts, run qualitylayer settings set perm own"
+fi
 
 base="${RELEASE_BASE}/download/v${VERSION}"
 

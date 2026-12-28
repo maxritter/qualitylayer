@@ -1,6 +1,6 @@
 // Where a stop stands and what it needs from the person, in a few words.
 
-import { reviewRechecking } from "../../../core/interaction-shell/status-helpers.ts"
+import { movedOnWords, reviewRechecking } from "../../../core/interaction-shell/status-helpers.ts"
 import type { ReviewOnlyRecord, ReviewStart } from "../../../core/review/review-only.ts"
 import { drawsPage } from "../../../core/stop/drawing.ts"
 import type { TaskDetail } from "../../api.ts"
@@ -78,7 +78,7 @@ export function standsWords(
 
 function resultLine(task: TaskDetail): string {
   if (finalApproved(task)) return recheckLine(task.closing?.pass) ?? APPROVED
-  if (reviewRechecking(task)) return metaLine("rechecking", undefined, "changed since the review")
+  if (reviewRechecking(task)) return movedOnWords(task, Date.now())
   return TO_REVIEW
 }
 

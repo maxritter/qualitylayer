@@ -5,7 +5,7 @@
 import type { AttentionTarget, TaskAttention } from "../../interaction/contracts.ts"
 import { flowStepOf } from "../flow.ts"
 import { stoppedByPerson } from "../run/contracts.ts"
-import { drawsPage } from "../stop/drawing.ts"
+import { drawsPage, rechecks } from "../stop/drawing.ts"
 import { terminalAttention, undeliveredWakeAttention } from "./attention-agent.ts"
 import { factoryAttention } from "./attention-factory.ts"
 import {
@@ -93,10 +93,11 @@ function verifyOrRecoveryAttention(task: AttentionTaskInput, now: number): TaskA
       since: sinceOf(task, now),
     }
   }
-  if (task.stage === "verify" && task.verifyMode === "yours") {
+  const moved = task.verifyMode === "rechecking"
+  if (task.stage === "verify" && (moved ? !rechecks(task, now) : task.verifyMode === "yours")) {
     return {
       kind: "verify-approval",
-      summary: "Verify passed · ready to review",
+      summary: moved ? "Changed since the review" : "Verify passed · ready to review",
       actionLabel: "Review & approve",
       target: { surface: "verify-review" },
       urgent: "amber",

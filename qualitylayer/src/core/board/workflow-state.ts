@@ -6,11 +6,10 @@ import { stageBlocked, stageGateHold } from "../factory-runtime/stage-hold.ts"
 import { openGate } from "../gate/gate-types.ts"
 import { shipStatePath } from "../ship/closing-record.ts"
 import { landingView } from "../ship/landing.ts"
-import { pageDue } from "../stop/page-due.ts"
+import { pageDue, recheckRuns } from "../stop/page-due.ts"
 import { isArchived } from "../task/archive.ts"
 import { openQuestion } from "../task/question-store.ts"
 import { readmeFrontmatter, readSession, type Task } from "../task/store.ts"
-import { readVerifyMode } from "../task/verify-mode.ts"
 import type { BoardCard } from "./types.ts"
 
 type WorkflowState = Pick<
@@ -61,7 +60,7 @@ const drawing = async (ctx: Ctx, task: Task): Promise<boolean> =>
 
 /** The open stop is still the agents': they draw its page or check the change again. */
 const agentsHold = async (ctx: Ctx, task: Task): Promise<boolean> =>
-  (await readVerifyMode(ctx, task)) === "rechecking" || (await drawing(ctx, task))
+  (await recheckRuns(ctx, task, await readSession(ctx, task))) || (await drawing(ctx, task))
 
 async function waitingNow(ctx: Ctx, task: Task, waits: Parameters<typeof waitingStatus>[1]) {
   const held = waits.gate && !waits.question && (await agentsHold(ctx, task))

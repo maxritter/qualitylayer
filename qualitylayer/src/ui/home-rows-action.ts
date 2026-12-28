@@ -4,6 +4,7 @@
 import { questionsBeforeApproval } from "../core/interaction-shell/attention.ts"
 import { doingWords, type shellStatus, unattended } from "../core/interaction-shell/status.ts"
 import {
+  movedOnWords,
   PLAN_UNWRITTEN,
   planUnwritten,
   reviewRechecking,
@@ -76,10 +77,10 @@ function planReviewWords({ task, waits }: ActionContext): OwnWords | null {
 }
 
 /** A finished change waits for the person: a verified build, or a saved review. */
-function finishedWords({ task, waits }: ActionContext): OwnWords | null {
+function finishedWords({ task, waits, now }: ActionContext): OwnWords | null {
   if (task.action === "final") {
     const work = reviewRechecking(task)
-      ? "Rechecking · changed since the review"
+      ? movedOnWords(task, now).replace(/^./, (first) => first.toUpperCase())
       : "Built and verified"
     return { move: "Review the change", work, note: waits }
   }

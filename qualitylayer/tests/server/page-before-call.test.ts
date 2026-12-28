@@ -210,6 +210,52 @@ describe("the last stop", () => {
     expect(await called(w, task)).toBe(true)
   })
 
+  test("a change that moved after its review calls while nobody works on it", async () => {
+    const w = await world()
+    const task = await passed(w)
+    await draw(task, "verify", HTML("Result"), Date.now() + 5_000)
+    await writeFile(join(w.cwd, "app.ts"), "export const one = 3\n")
+    // Nobody ever reported on it.
+    const alone = await surfaces(w, task, soon())
+    expect(alone.detail.verifyMode).toBe("rechecking")
+    expect(alone.says).toEqual(every(true))
+    expect(headerLine(alone.detail)).toBe("changed since the review")
+    const terminal = Bun.spawn(["sleep", "120"])
+    const agent = await agentOf(w, task, terminal.pid)
+    await agent.runs("bun test")
+    expect(await called(w, task)).toBe(false)
+    // Its turn is over, then it works again, then its window is closed.
+    await agent.ends()
+    expect((await surfaces(w, task, soon())).says).toEqual(every(true))
+    await agent.runs("bun test")
+    expect(await called(w, task)).toBe(false)
+    terminal.kill()
+    await terminal.exited
+    const left = await surfaces(w, task, soon())
+    // The header names the recheck it left undone, with the way to go on.
+    expect(left.says).toEqual({ ...every(true), header: false })
+    expect(shellStatus(left.detail, soon()).state).toBe("stopped")
+  })
+
+  test("the Plan's page drawn again says nothing; words changed in the Plan do", async () => {
+    const w = await world()
+    const task = await passed(w)
+    await draw(task, "plan", HTML("Plan, drawn again"))
+    const verify = async () => {
+      const { detail } = await surfaces(w, task, soon())
+      return { mode: detail.verifyMode, words: detail.stops?.verify?.facts?.words }
+    }
+    const before = await verify()
+    expect(before.mode).toBe("yours")
+    expect(before.words).not.toContain("changed since")
+    const plan = join(task.dir, "01-plan.md")
+    const text = await w.ctx.fs.readFile(plan)
+    await writeFile(plan, text.replace("## Summary\n", "## Summary\n\nAlso in French.\n"))
+    const after = await verify()
+    expect(after.mode).toBe("rechecking")
+    expect(after.words).toContain("the Plan or its review changed since")
+  })
+
   test("Approve is taken while the page is still being drawn", async () => {
     const w = await world()
     const task = await passed(w)

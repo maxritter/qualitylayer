@@ -522,8 +522,15 @@ test("an open question or a permission comes before the approval's own words", (
   const verify = (patch: Partial<TaskSummary>) =>
     rowsOf([planGate({ ...built, gate: { ...pendingGate("final"), opened: NOW }, ...patch })])[0]
   expect(verify({})?.row).toMatchObject({ move: "Review the change", work: "Built and verified" })
-  // A change being proven again is the agents' work: the review stays open on its own page.
-  expect(verify({ verifyMode: "rechecking" })).toBeUndefined()
+  // A change being proven again is the agents' work: the review stays open on its own page. Nobody at
+  // work on it, and it waits for the person as before.
+  expect(
+    verify({ verifyMode: "rechecking", live: live({ signals: chatSignals() }) }),
+  ).toBeUndefined()
+  expect(verify({ verifyMode: "rechecking" })?.row).toMatchObject({
+    move: "Review the change",
+    work: "Changed since the review",
+  })
   expect(verify({ live: live({ question: asked }) })?.row).toMatchObject(answer)
   const signals = chatSignals({
     tool: { at: NOW - 1_000, words: "Running bun test" },

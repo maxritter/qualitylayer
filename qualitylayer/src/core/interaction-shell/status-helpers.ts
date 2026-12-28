@@ -5,7 +5,7 @@ import { ownStageName, promptStageOf } from "../factory-runtime/stage-hold.ts"
 import { isAutonomousBuildStage } from "../flow.ts"
 import { type Liveness, type LiveSignals, livenessOf, underWayWords } from "../live/liveness.ts"
 import { launchAgent, stagePrompt } from "../run/launch-spec.ts"
-import { drawsPage } from "../stop/drawing.ts"
+import { drawsPage, workedOn } from "../stop/drawing.ts"
 import { runningHelpers } from "./background-agents.ts"
 import type { StatusInput } from "./status-input.ts"
 
@@ -56,8 +56,8 @@ export const autonomousTask = (task: Pick<StatusInput, "stage" | "verifyMode">):
   isAutonomousBuildStage(task.stage, task.verifyMode ?? undefined)
 
 /**
- * The finished change moved on since its review and is being checked again: the Verify header and Home
- * say so by this one rule. The checked code itself is known only on the task's own page.
+ * The finished change moved on since its review: the Verify header and Home say so by this one rule.
+ * The checked code itself is known only on the task's own page.
  */
 export const reviewRechecking = (
   task: Pick<StatusInput, "stage" | "verifyMode" | "reviewFix"> &
@@ -68,14 +68,22 @@ export const reviewRechecking = (
     task.reviewFix !== undefined ||
     task.reviewEvidence?.current === false)
 
+/** What is said of a change that moved on: it is checked again only while an agent is at work on it. */
+export const movedOnWords = (
+  task: Pick<StatusInput, "live" | "session" | "helpers">,
+  now: number,
+): string =>
+  `${workedOn({ ...task, signals: task.live?.signals }, now) ? "rechecking · " : ""}changed since the review`
+
 /**
  * The person's approval is all the task waits for: an open Plan or final approval, or the gate of a
- * factory's own stage. A recheck, or a Plan not written yet, is still the agent's work.
+ * factory's own stage. A Plan not written yet is still the agent's work, and so is a recheck that runs
+ * (`beforeCall` takes its approval out before this is asked).
  */
 export function awaitsApproval(task: StatusInput): boolean {
   if (task.factory?.gate) return true
   if (task.action === "review") return !planUnwritten(task)
-  return task.action === "final" && task.verifyMode !== "rechecking"
+  return task.action === "final"
 }
 
 /**
@@ -84,7 +92,9 @@ export function awaitsApproval(task: StatusInput): boolean {
  */
 export function agentLiveness(task: StatusInput, signals: LiveSignals, now: number): Liveness {
   const life = livenessOf(signals, now)
-  if (life.state !== "stopped" || !awaitsApproval(task)) return life
+  // One that ended after the change moved on left its recheck undone: it stopped early.
+  const finished = awaitsApproval(task) && task.verifyMode !== "rechecking"
+  if (life.state !== "stopped" || !finished) return life
   return { state: "turn-end", at: life.at, last: life.last }
 }
 

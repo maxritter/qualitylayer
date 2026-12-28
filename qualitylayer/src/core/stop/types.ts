@@ -43,7 +43,7 @@ export type StopFacts = {
   notRun: { name: string; why?: string }[]
   /** Red before this change, or kept red by the person. */
   red: { name: string; why: string }[]
-  /** The code changed since the pass these facts come from. */
+  /** The code, the Plan or its review changed since the pass these facts come from; `words` says which. */
   moved: boolean
   words: string
 }

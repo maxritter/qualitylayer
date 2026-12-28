@@ -1,5 +1,5 @@
 // Show me around (src/ui/tour/stops.ts): Short or Full, Needs you first, then the Board, one planned
-// task, Chat, Artifacts, Settings and Usage. Existing scenes and tour controls remain the model's runtime;
+// task, Chat, Artifacts, Factories, Settings and Usage. Existing scenes and tour controls remain the model's runtime;
 // the Board stop shows the current Board (board.html), which the model's shell does not draw itself.
 (function () {
   const QL = window.QL;
@@ -22,6 +22,13 @@
     id: "settings", label: "Settings", icon: "settings", place: "settings-page", sel: ".ag-group", card: "right",
     text: "Turn agents on, check their sign-in and pick models; Machines and Memory live here too. Workflow settings are under Factories.",
     enter: settingsScene("agents"),
+  };
+  const factories = {
+    // The sidebar's entry, the card under it. The App opens Factories behind it; here that is a page of its
+    // own (factory-studio.html), so Artifacts stays.
+    id: "factories", label: "Factories", icon: "factory", place: "factories", sel: '.nav-place[href="factory-studio.html"]',
+    text: "The workflows your tasks run on. Open one to see its stages, set its checks and where you approve, or make your own.",
+    enter(app) { app.set({ navOpen: true, railOpen: false, run: null }); app.go({ view: "artifacts" }); },
   };
   const usage = {
     id: "usage", label: "Usage", icon: "gauge", place: "usage", sel: "[data-testid=plan-limits]", card: "right",
@@ -67,8 +74,8 @@
     ...stop, card: "end", text: "Choose Edit to rewrite an artifact or tell the agent what to change, and Share to send it as a link or a file.",
   } : stop);
   const [newTask, ...rest] = workflow;
-  const full = [home, newTask, board, ...rest, settings, usage].filter(Boolean);
-  const shortIds = ["status", "new", "board", "questions", "plan", "build", "session", "verify", "review", "chat", "artifacts"];
+  const full = [home, newTask, board, ...rest, factories, settings, usage].filter(Boolean);
+  const shortIds = ["status", "new", "board", "questions", "plan", "build", "session", "verify", "review", "chat", "artifacts", "factories"];
   const selected = (mode, team) => (mode === "short" ? shortIds.map(id => full.find(stop => stop.id === id)).filter(Boolean) : full).filter(stop => !stop.team || team);
   const previous = QL.Onboarding;
   function ExampleBoundary({ app }) {

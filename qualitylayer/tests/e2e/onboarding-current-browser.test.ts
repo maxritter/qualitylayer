@@ -393,7 +393,7 @@ async function runTourMatrixIn(
         .evaluate((button) => getComputedStyle(button).backgroundColor),
     ).not.toBe("rgba(0, 0, 0, 0)")
     await browserExpect(page.locator(".q-tour-count")).toHaveText(`1 of ${stops.length}`)
-    expect(stops).toHaveLength(16)
+    expect(stops).toHaveLength(17)
     const assertPaintedReport = async () => {
       const card = page.locator(".q-tour-tip")
       await browserExpect(card.locator("h2")).toHaveText("Report")
@@ -627,6 +627,7 @@ async function runTourMatrixIn(
           "chat",
           "artifacts",
           "artifact-viewer",
+          "factories",
           "settings",
           "usage",
           "conversation",
@@ -660,6 +661,11 @@ async function runTourMatrixIn(
         await browserExpect(page.getByTestId("artifacts-page")).toBeVisible()
       if (stop.place === "artifact-viewer")
         await browserExpect(page.getByTestId("artifact-canvas")).toBeVisible()
+      if (stop.place === "factories")
+        await browserExpect(page.getByTestId("factories-place")).toHaveAttribute(
+          "aria-current",
+          "page",
+        )
       if (stop.place === "settings") await browserExpect(page.getByTestId("settings")).toBeVisible()
       // The example's own Board, populated: its ideas wait in the first column.
       if (stop.place === "board")
@@ -717,7 +723,7 @@ async function runTourMatrixIn(
       ],
       WALKS_AT_ONCE,
     )
-    expect(TOUR_STOPS).toHaveLength(16)
+    expect(TOUR_STOPS).toHaveLength(17)
     expect(Object.fromEntries(identityReads)).toEqual(expectedIdentityReads)
     expect(unexpected).toEqual([])
   } finally {

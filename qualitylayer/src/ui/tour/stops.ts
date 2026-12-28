@@ -1,13 +1,15 @@
 // The tour's stops (App Model: onboarding-tour-next): Home's Needs you first, the Board where ideas
-// wait, then one task followed from request to approval, Chat, Artifacts and Settings; one real control
-// and one sentence per stop. Short plays the main moments and is the default; Full plays every stop.
-// Icons follow the model's meaning map: the sidebar's places (Home, Board, Artifacts), the header's three
-// step marks (Plan, Implement, Verify), the build's steps, Files, Report and Settings.
+// wait, then one task followed from request to approval, Chat, Artifacts, Factories and Settings; one
+// real control and a few words per stop. Short plays the main moments and is the default; Full plays
+// every stop. Icons follow the model's meaning map: the sidebar's places (Home, Board, Artifacts,
+// Factories), the header's three step marks (Plan, Implement, Verify), the build's steps, Files, Report
+// and Settings.
 
 import {
   BadgeCheckIcon,
   CodeXmlIcon,
   Columns3Icon,
+  FactoryIcon,
   FlagIcon,
   FolderIcon,
   GaugeIcon,
@@ -38,6 +40,7 @@ export type TourPlace =
   | "chat"
   | "artifacts"
   | "artifact-viewer"
+  | "factories"
   | "settings"
   | "usage"
   | "questions"
@@ -318,6 +321,16 @@ export const STOPS: TourStop[] = [
     enter: hold({ nav: false, rail: false }),
   },
   {
+    id: "factories",
+    place: "factories",
+    label: "Factories",
+    icon: FactoryIcon,
+    // The sidebar's entry; the card goes under it, so the factories themselves stay in view.
+    sel: "[data-testid=factories-place]",
+    text: "The workflows your tasks run on. Open one to see its stages, set its checks and where you approve, or make your own.",
+    enter: hold({ nav: true, rail: false }),
+  },
+  {
     id: "settings",
     place: "settings",
     label: "Settings",
@@ -354,6 +367,7 @@ const SHORT_STOPS = new Set([
   "review",
   "chat",
   "artifacts",
+  "factories",
 ])
 
 /** Every stop of the full tour. */

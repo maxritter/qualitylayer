@@ -13,7 +13,8 @@ import { buildOwnPaths, buildRevision, evidenceRevision, gateRevision } from "./
 import { revisionPaths } from "./git/revision-paths.ts"
 import { selectedReviewCandidate } from "./review-candidate.ts"
 import type { ReviewSkip } from "./scaling-line.ts"
-import type { Task } from "./task/store.ts"
+import { PAGE_FIELD, readPageStamp } from "./stop/page-stamp.ts"
+import { readmeFrontmatter, type Task } from "./task/store.ts"
 import { reviewSkipOf } from "./task-flow.ts"
 import {
   type Assignment,
@@ -102,7 +103,7 @@ export async function contextInputs(
   task: Task,
 ): Promise<{ plan: string; deviations: string[] }> {
   return {
-    plan: await gateRevision(ctx, task, folderDoc("plan")),
+    plan: await requirementsRevision(ctx, task),
     deviations: await deviationInputs(ctx, task),
   }
 }
@@ -112,9 +113,14 @@ export async function verificationContextRevision(ctx: Ctx, task: Task): Promise
   return `${plan}:${deviations.join("\n")}`
 }
 
-/** The whole Plan as it stands: what assignments kept before `doneMeansRevision`. */
+/**
+ * The whole Plan as it stands, with the page its approval names: one drawn again since shows the same
+ * Plan to a person and changes nothing the code was built and checked against.
+ */
 export async function requirementsRevision(ctx: Ctx, task: Task): Promise<string> {
-  return gateRevision(ctx, task, folderDoc("plan"))
+  const { approved, [PAGE_FIELD]: page } = await readmeFrontmatter(ctx, task)
+  const named = approved === true ? readPageStamp(page) : null
+  return gateRevision(ctx, task, folderDoc("plan"), named === null ? {} : { page: named })
 }
 
 /**

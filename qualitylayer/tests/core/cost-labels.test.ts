@@ -398,6 +398,11 @@ describe("labels", () => {
     const brief = scanBrief(JSON.stringify({ x: progress("cs2-x2") }))
     expect(brief.helper).toBe("cs2-x2")
     expect(scanBrief("nothing here")).toEqual({ helper: null })
+    expect(scanBrief("run `qualitylayer progress done --agent j3-x1 --task t`").helper).toBe(
+      "j3-x1",
+    )
+    expect(scanBrief('qualitylayer progress "Reading" --agent j3-x1').helper).toBe("j3-x1")
+    expect(scanBrief("qualitylayer progress done\nqualitylayer progress build").helper).toBeNull()
   })
 })
 

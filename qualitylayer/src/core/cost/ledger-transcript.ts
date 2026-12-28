@@ -16,7 +16,7 @@ type Offset = {
 }
 type StoredOffset = Offset & { path: string; reading?: number }
 /** Raised when a transcript is read differently, so what an earlier version kept is read again. */
-const readingOf = (agent: TranscriptAgent) => (agent === "codex" ? 4 : 3)
+const readingOf = (agent: TranscriptAgent) => (agent === "codex" ? 5 : 4)
 type TranscriptAgent = "claude-code" | "codex" | "pi" | "opencode"
 
 /**

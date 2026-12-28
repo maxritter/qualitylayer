@@ -69,6 +69,10 @@ describe("the line of facts", () => {
       "1 check kept red by you (warn)",
       "Code changed since this was checked (warn)",
     ])
+    const plan = "6 of 6 proven, the Plan or its review changed since"
+    expect(said(facts({ moved: true, words: plan })).at(-1)).toBe(
+      "Plan or review changed since this was checked (warn)",
+    )
     expect(said(facts({ checks: { passed: 8, failed: 2 } }))[1]).toBe("2 checks failed (danger)")
   })
 

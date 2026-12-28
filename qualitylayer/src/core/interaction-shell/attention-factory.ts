@@ -71,7 +71,7 @@ function gateAttention(
   const standard = stage && gate ? standardDecides(stage, gate) : false
   // The Plan holds no change to review: its approval is the header's.
   if (standard && stage?.surface === "plan") return planApproval(task, now)
-  if (standard && rechecks(task)) return null
+  if (standard && rechecks(task, now)) return null
   const [summary, actionLabel] = gateWords(run, attempt, gate?.kind === "publish")
   return {
     kind: "factory-gate",

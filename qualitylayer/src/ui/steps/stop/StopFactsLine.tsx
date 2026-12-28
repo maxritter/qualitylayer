@@ -9,7 +9,7 @@ import {
   ShieldCheckIcon,
 } from "lucide-react"
 import type { ReactNode } from "react"
-import { KEPT_RED } from "../../../core/stop/facts-words.ts"
+import { KEPT_RED, PLAN_MOVED } from "../../../core/stop/facts-words.ts"
 import type { StopFacts } from "../../../core/stop/types.ts"
 import { BarFact } from "../../shell/bar-slots.tsx"
 
@@ -31,7 +31,33 @@ export type FactChip = {
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
-/** What the line says, worst first after the count: failed, not run, red before, moved code. */
+/** The checks that are red and hold nothing: from before this change, and those the person kept. */
+function redChips(red: StopFacts["red"]): FactChip[] {
+  const kept = red.filter(({ why }) => why === KEPT_RED)
+  const before = red.filter(({ why }) => why !== KEPT_RED)
+  const groups = [
+    { key: "red", checks: before, words: "red before this change" },
+    { key: "kept", checks: kept, words: "kept red by you" },
+  ] as const
+  return groups
+    .filter(({ checks }) => checks.length > 0)
+    .map(({ key, checks, words }) => ({
+      key,
+      strong: plural(checks.length, "check"),
+      words,
+      tone: "warn",
+      opens: "checks",
+      title: checks.map(({ name, why }) => `${name}: ${why}`).join("\n"),
+    }))
+}
+
+function movedChips({ moved, words }: StopFacts): FactChip[] {
+  if (!moved) return []
+  const strong = words.includes(PLAN_MOVED) ? "Plan or review changed" : "Code changed"
+  return [{ key: "moved", strong, words: "since this was checked", tone: "warn" }]
+}
+
+/** What the line says, worst first after the count: failed, not run, red before, what moved. */
 export function factChips(facts: StopFacts): FactChip[] {
   const { points, checks, notRun, red, moved } = facts
   const chips: FactChip[] = []
@@ -70,28 +96,7 @@ export function factChips(facts: StopFacts): FactChip[] {
       opens: "checks",
       title: notRun.map(({ name, why }) => (why ? `${name}: ${why}` : name)).join("\n"),
     })
-  const kept = red.filter(({ why }) => why === KEPT_RED)
-  const before = red.filter(({ why }) => why !== KEPT_RED)
-  for (const [key, checks, words] of [
-    ["red", before, "red before this change"],
-    ["kept", kept, "kept red by you"],
-  ] as const)
-    if (checks.length > 0)
-      chips.push({
-        key,
-        strong: plural(checks.length, "check"),
-        words,
-        tone: "warn",
-        opens: "checks",
-        title: checks.map(({ name, why }) => `${name}: ${why}`).join("\n"),
-      })
-  if (moved)
-    chips.push({
-      key: "moved",
-      strong: "Code changed",
-      words: "since this was checked",
-      tone: "warn",
-    })
+  chips.push(...redChips(red), ...movedChips(facts))
   return chips
 }
 

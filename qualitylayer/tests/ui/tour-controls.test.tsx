@@ -45,7 +45,7 @@ const ready = (view: ReturnType<Rtl["render"]>) =>
   rtl.waitFor(() => expect(view.getByTestId("tour").getAttribute("aria-busy")).toBe("false"))
 
 describe("the stops", () => {
-  test("the tour covers the Board, planned work, Chat, artifacts, Settings and Usage", () => {
+  test("the tour covers the Board, planned work, Chat, artifacts, Factories, Settings and Usage", () => {
     expect(TOUR_STOPS.map((s) => s.label)).toEqual([
       "Needs you",
       "New task",
@@ -61,6 +61,7 @@ describe("the stops", () => {
       "Chat",
       "Artifacts",
       "Open an artifact",
+      "Factories",
       "Settings",
       "Usage",
     ])
@@ -97,6 +98,7 @@ describe("the stops", () => {
       "Approve the change",
       "Chat",
       "Artifacts",
+      "Factories",
     ])
     // Switching keeps the stop, else the closest stop before it.
     const full = tourStops("full")
@@ -134,6 +136,7 @@ describe("the stops", () => {
       "Work in full-screen Chat, follow the agent's task list, or convert it to a task when you want a planned change.",
       "Designs and documents by project, sorted with View. Open shared keeps what somebody sent you or starts a task from it.",
       "Choose Edit to rewrite an artifact or tell the agent what to change, and Share to send it as a link or a file.",
+      "The workflows your tasks run on. Open one to see its stages, set its checks and where you approve, or make your own.",
       "Turn agents on, check their sign-in and pick models; Machines and Memory live here too. Workflow settings are under Factories.",
       "See how much of each agent's plan is used and when its limits reset.",
     ])

@@ -114,6 +114,10 @@ const SIMPLE_PLACES: Partial<Record<TourPlace, (activate: Activate) => boolean>>
     window.location.hash = `#/board/${TOUR_BOARD_PROJECT}`
     return document.querySelector(".bb-columns") !== null
   },
+  factories: () => {
+    window.location.hash = "#/factories"
+    return document.querySelector("[data-testid=factories-place][aria-current=page]") !== null
+  },
   settings: () => {
     window.location.hash = "#/settings/agents"
     return document.querySelector("[data-testid=agent-health]") !== null

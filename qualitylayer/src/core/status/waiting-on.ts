@@ -8,7 +8,7 @@ import type { GateFile } from "../gate/gate.ts"
 import type { Activity } from "../helpers.ts"
 import { openNeeds, type readNeeds } from "../need/need.ts"
 import { taskHelperWait } from "../run/helper-wait.ts"
-import { pageDue } from "../stop/page-due.ts"
+import { pageDue, recheckRuns } from "../stop/page-due.ts"
 import type { openQuestion } from "../task/question.ts"
 import type { Session, Task } from "../task/store.ts"
 import { readVerifyMode } from "../task/verify-mode.ts"
@@ -46,20 +46,24 @@ const waiting = (
   since: number | null = null,
 ): WaitingOn => ({ kind, reason, since })
 
+async function agentsHaveIt(ctx: Ctx, task: Task, session: Session | null): Promise<boolean> {
+  const mode = (await readVerifyMode(ctx, task)) ?? undefined
+  if (mode === "rechecking") return recheckRuns(ctx, task, session)
+  return isAutonomousBuildStage(task.stage, mode)
+}
+
 async function gateOrQuestionWait(
   ctx: Ctx,
   task: Task,
   gate: GateFile | null,
   question: OpenQuestion,
+  session: Session | null,
 ): Promise<WaitingOn | null> {
   if (question && (!question.gate || question.item))
     return waiting("person", "question", question.asked)
   // A gate left pending while the agents have the task waits for nobody yet: the App's Needs you
   // reads it the same way (ui/model.ts, needsYou).
-  if (
-    gate?.decision === "pending" &&
-    !isAutonomousBuildStage(task.stage, (await readVerifyMode(ctx, task)) ?? undefined)
-  ) {
+  if (gate?.decision === "pending" && !(await agentsHaveIt(ctx, task, session))) {
     if (gate.waitsFor) return waiting("agent", "review", gate.opened)
     return waiting(
       "person",
@@ -142,7 +146,7 @@ export async function resolveWaitingOn(params: {
     if (due) return (await permissionWait(ctx, task)) ?? waiting("agent", "working", due.since)
   }
   const pre =
-    (await gateOrQuestionWait(ctx, task, gate, question)) ??
+    (await gateOrQuestionWait(ctx, task, gate, question, session)) ??
     (await buildPrerequisiteWait(ctx, task, needs, awaitingBuildStart)) ??
     (await permissionWait(ctx, task))
   if (pre) return pre

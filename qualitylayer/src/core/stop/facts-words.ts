@@ -18,8 +18,11 @@ export function openChecks({ checks, notRun, red }: Omit<Counted, "points" | "mo
   ]
 }
 
+/** What moved where the code did not. */
+export const PLAN_MOVED = "the Plan or its review changed since"
+
 function movedWords({ commit, code }: PassJudgedOn): string {
-  if (!code) return "the Plan or its review changed since"
+  if (!code) return PLAN_MOVED
   return `the code changed since${commit ? ` commit ${commit}` : ""}`
 }
 

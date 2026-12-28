@@ -4,11 +4,13 @@
 
 import type { Ctx } from "../../ctx.ts"
 import { readGate } from "../gate/gate-types.ts"
+import { activity } from "../helpers-activity.ts"
 import type { LiveSignals } from "../live/liveness.ts"
 import { readLive } from "../live/read.ts"
 import { planUnwritten } from "../plan-proof.ts"
 import type { Session, Task } from "../task/store.ts"
-import { agentDraws } from "./drawing.ts"
+import { readVerifyMode } from "../task/verify-mode.ts"
+import { agentDraws, workedOn } from "./drawing.ts"
 import { readStopPage } from "./page.ts"
 import { pageOlderThan } from "./record.ts"
 import { stopState } from "./standing.ts"
@@ -50,6 +52,16 @@ export async function pageDue(
   const page = await readStopPage(ctx, task, stop.id)
   if (page !== null && (await pageOlderThan(ctx, task, stop, page)) === null) return null
   return { since }
+}
+
+/** An agent is checking the finished change again; one that only moved since its review waits for the person. */
+export async function recheckRuns(ctx: Ctx, task: Task, session: Session | null): Promise<boolean> {
+  if ((await readVerifyMode(ctx, task)) !== "rechecking") return false
+  const [signals, helpers] = await Promise.all([
+    readLive(ctx, task).catch(() => null),
+    activity(ctx, task),
+  ])
+  return workedOn({ signals, session, helpers }, ctx.clock.now())
 }
 
 /** `pageDue` for the task's summary, read only for one that waits for the person: no other has a stop open. */

@@ -213,7 +213,7 @@ describe("a small change, proven by its checks", () => {
     })
   })
 
-  test("code changed under an open review: rechecking, nobody called, and Approve still saves", async () => {
+  test("code changed under an open review and nobody checks it again: still called, and Approve saves", async () => {
     const at = await reviewed()
     const ready = async () =>
       (await readEvents(at.ctx, await at.load())).filter(({ event }) => event === "verify_ready")
@@ -221,8 +221,8 @@ describe("a small change, proven by its checks", () => {
     await at.edit("export const one = 3")
     expect(await at.mode()).toBe("rechecking")
     const app = await at.app()
-    expect(app).toMatchObject({ called: false, state: "open", moved: true })
-    expect(app.line).toStartWith("rechecking")
+    expect(app).toMatchObject({ called: true, state: "open", moved: true })
+    expect(app.line).toBe("changed since the review")
     expect(await ready()).toHaveLength(before.length)
     expect((await gateCmd(at.ctx, ["open", "final"])).ok).toBe(false)
     await at.decide("approved")
@@ -233,7 +233,7 @@ describe("a small change, proven by its checks", () => {
     const at = await reviewed()
     unwrap(await runStep(at.ctx, await at.load(), "A2", "false"))
     expect(await at.mode()).toBe("rechecking")
-    expect((await at.app()).called).toBe(false)
+    expect((await at.app()).line).toBe("changed since the review")
   })
 
   test("a point only the person can judge holds nothing back, and stands as theirs", async () => {

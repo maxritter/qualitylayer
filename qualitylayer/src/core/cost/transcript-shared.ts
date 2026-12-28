@@ -78,8 +78,11 @@ export function textOf(content: unknown): string {
 /** The helper a brief started, from the progress command every brief carries; null for none. */
 export function helperIdOf(prompt: string | null): string | null {
   if (prompt === null) return null
-  for (const m of prompt.matchAll(/qualitylayer progress ([A-Za-z0-9][\w.-]*)/g)) {
-    if (m[1] !== undefined && m[1] !== "build") return m[1]
+  for (const [, words = ""] of prompt.matchAll(/qualitylayer progress ([^\n`]*)/g)) {
+    // `progress done --agent <id>`; briefs before version 16 said `progress <id> done`.
+    const named = /--agent[ =]([A-Za-z0-9][\w.-]*)/.exec(words)?.[1]
+    const id = named ?? /^[A-Za-z0-9][\w.-]*/.exec(words)?.[0]
+    if (id !== undefined && id !== "build" && id !== "done") return id
   }
   return null
 }

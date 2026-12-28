@@ -1,6 +1,7 @@
 // The result page in Verify's replies: to be drawn once the checks pass, and opened for the person when
 // the pass turns to them.
 
+import { workersField } from "../../core/cost/workers.ts"
 import type { NextPayload } from "../../core/next.ts"
 import { resolveRepo } from "../../core/paths.ts"
 import { notedPage, type PageField, pageFields } from "../../core/stop/reply.ts"
@@ -19,13 +20,13 @@ import { showStop } from "./stop-shown.ts"
 export async function withPageToDraw<T extends DeterministicVerifyReport & { next?: string }>(
   ctx: Ctx,
   reply: T,
-): Promise<T & PageField> {
+): Promise<T & PageField & { agents_and_models?: string }> {
   const repo = await resolveRepo(ctx)
   const task = repo.ok ? await resolveTask(ctx, repo.data).catch(() => null) : null
   if (!reply.ok || task?.stage !== "verify") return reply
   if (task.profile === "small" && reply.next === undefined) return reply
   const page = await notedPage(ctx, task, await finalStop(ctx, task), { agentOnly: true })
-  return { ...reply, ...pageFields(page) }
+  return { ...reply, ...pageFields(page), ...(await workersField(ctx, task)) }
 }
 
 /** The pass just turned to the person: the result page opens, and the reply says where they read it. */

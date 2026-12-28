@@ -4,6 +4,7 @@
 // the rule at its own clock.
 
 import type { TaskDetail, TaskSummary } from "../../server/api-types.ts"
+import { helperAtWork as atWork } from "../interaction-shell/background-agents.ts"
 import { calm, type LiveSignals, livenessOf } from "../live/liveness.ts"
 import type { Session } from "../task/store-session.ts"
 
@@ -23,20 +24,30 @@ function handedOver({ tool, hook, cli }: LiveSignals, session: Session | null): 
   return WAITS.test(tool?.words ?? hook.words)
 }
 
-/** Whether an agent is at work since the stop opened, so that its page may still come. */
-export function agentDraws(
+/** Whether an agent works on the task now: not held by its plan limit, not waiting for the person. */
+export function agentAtWork(
   signals: LiveSignals | null | undefined,
   session: Session | null,
-  since: number,
   now: number,
 ): boolean {
   const live = calm(signals ?? null)
-  if (live === null || now - since >= DRAWING_MAX_MS) return false
+  if (live === null) return false
   if (live.limit != null || (live.ask?.waiting === true && live.ask.alive)) return false
   return livenessOf(live, now).state === "working" && !handedOver(live, session)
 }
 
-type Drawn = Pick<TaskSummary, "pageDue" | "live" | "session" | "batch" | "stopped" | "archived"> &
+/** Whether an agent is at work since the stop opened, so that its page may still come. */
+export const agentDraws = (
+  signals: LiveSignals | null | undefined,
+  session: Session | null,
+  since: number,
+  now: number,
+): boolean => now - since < DRAWING_MAX_MS && agentAtWork(signals, session, now)
+
+type Drawn = Pick<
+  TaskSummary,
+  "pageDue" | "live" | "session" | "helpers" | "batch" | "stopped" | "archived"
+> &
   Partial<Pick<TaskDetail, "question">>
 
 /** What only the person can give, whatever page is due: a question, a need, a second refusal. */
@@ -56,9 +67,27 @@ export function drawsPage(task: Drawn, now: number): boolean {
   )
 }
 
-/** The change moved on since its review, or was sent back: the agents check it again. */
-export const rechecks = (task: Pick<TaskSummary, "stage" | "verifyMode">): boolean =>
-  task.stage === "verify" && task.verifyMode === "rechecking"
+/** The agent or one of its helpers works on the task now. */
+export const workedOn = (
+  {
+    signals,
+    session,
+    helpers,
+  }: { signals: LiveSignals | null | undefined } & Pick<TaskSummary, "session" | "helpers">,
+  now: number,
+): boolean => agentAtWork(signals, session, now) || helpers.some((each) => atWork(each, now))
+
+/**
+ * The agents check the change again: it was sent back to them, or it moved on since its review and one
+ * of them is at work. One that only moved on waits for the person.
+ */
+export const rechecks = (
+  task: Pick<TaskSummary, "stage" | "verifyMode" | "gate" | "live" | "session" | "helpers">,
+  now: number,
+): boolean =>
+  task.stage === "verify" &&
+  task.verifyMode === "rechecking" &&
+  (task.gate?.decision === "changes" || workedOn({ ...task, signals: task.live?.signals }, now))
 
 /**
  * The open stop is still the agents': they draw its page or check the change again, and ask nothing. An
@@ -69,7 +98,7 @@ export const agentsHold = (
   now: number,
 ): boolean =>
   drawsPage(task, now) ||
-  (rechecks(task) && task.gate?.decision !== "approved" && !asksMeanwhile(task))
+  (rechecks(task, now) && task.gate?.decision !== "approved" && !asksMeanwhile(task))
 
 /**
  * The task as it reads before the person is called: the agents' work, with no decision asked yet. That

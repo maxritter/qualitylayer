@@ -33,6 +33,10 @@ function helperStateOf(
   return helper.state ?? (helper.at === null ? "queued" : "running")
 }
 
+/** Whether a helper QualityLayer handed out still runs. */
+export const helperAtWork = (helper: StatusInput["helpers"][number], now: number): boolean =>
+  helperStateOf(helper, now) === "running"
+
 function liveAgentRow(
   agent: NonNullable<LiveSignals["agents"]>[number],
   parent: string | null,

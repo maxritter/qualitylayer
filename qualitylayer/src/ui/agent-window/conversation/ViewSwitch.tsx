@@ -1,9 +1,11 @@
 // The two ways to draw an agent's window, in the tab row beside the session menu: Conversation reads the
 // session as messages and tool calls, Terminal is the agent's own window. Only the drawing changes.
 import { BotMessageSquareIcon, SquareTerminalIcon } from "lucide-react"
-import { useRef } from "react"
+import { type ReactNode, useRef } from "react"
 import type { AgentView } from "../../../core/config-values.ts"
 import { openTabForKey } from "../../kit/tab-keys.ts"
+import { AgentNowMark } from "../../shell/PanelToggle.tsx"
+import { usePanelAgent } from "../../shell/panel-agent.ts"
 import { optionTabId, optionTitle, useCompactSwitch } from "./view-switch-helpers.ts"
 
 const OPTIONS = [
@@ -32,9 +34,30 @@ type OptionButtonProps = {
   onArrowKey: (event: React.KeyboardEvent<HTMLButtonElement>) => void
 }
 
+/** The panel's first tab carries the agent it talks to, and whether that one works now; last, the tab as it is read out. */
+function useTabFace(
+  option: OptionButtonProps["option"],
+  tabs: boolean,
+): [mark: ReactNode, words: ReactNode, heard: { name: string; now?: string }] {
+  const { id, label, Icon } = option
+  const agent = usePanelAgent()
+  if (!tabs || id !== "conversation" || agent === null || agent.state === "nobody")
+    return [<Icon key="icon" size={13} aria-hidden="true" />, label, { name: label }]
+  const works = agent.state === "working"
+  return [
+    <AgentNowMark key="mark" agent={agent.agent} state={agent.state} />,
+    <>
+      {agent.name}
+      {works ? <small className="rs-works">working</small> : null}
+    </>,
+    { name: `${agent.name} ${label.toLowerCase()}`, ...(works ? { now: "working" } : {}) },
+  ]
+}
+
 function ViewOptionButton(props: OptionButtonProps) {
   const { option, value, active, tabs, compact, tabId, plainShell } = props
-  const { id, label, Icon } = option
+  const { id, label } = option
+  const [mark, words, heard] = useTabFace(option, tabs)
   const shellOff = plainShell && (id === "conversation" || active)
   const unavailable =
     id === "conversation" ? !props.conversationAvailable : !props.terminalAvailable
@@ -51,7 +74,8 @@ function ViewOptionButton(props: OptionButtonProps) {
       id={optionTabId(tabs, id, tabId)}
       aria-controls={tabs ? "terminal-right-panel" : undefined}
       aria-disabled={off || undefined}
-      aria-label={tabs || compact ? label : undefined}
+      aria-label={tabs || compact ? heard.name : undefined}
+      aria-description={heard.now}
       title={optionTitle({ id, label, off, shellOff, tabs, compact })}
       tabIndex={selected ? 0 : -1}
       className={selected ? "on" : undefined}
@@ -60,8 +84,8 @@ function ViewOptionButton(props: OptionButtonProps) {
         if (!off) props.onSelect(id)
       }}
     >
-      <Icon size={13} aria-hidden="true" />
-      {compact ? null : <span className={tabs ? "rs-tab-label" : undefined}>{label}</span>}
+      {mark}
+      {compact ? null : <span className={tabs ? "rs-tab-label" : undefined}>{words}</span>}
     </button>
   )
 }

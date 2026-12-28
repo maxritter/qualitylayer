@@ -16,6 +16,7 @@ import {
 import { HTML_ORIGINAL } from "./adoption-page.ts"
 import { freeOriginalName, ORIGINAL_FOLDER } from "./adoption-shared.ts"
 import { isHtml, originalNamed } from "./adoption-source.ts"
+import { isArchived } from "./archive.ts"
 import { readmePath, type Task } from "./store.ts"
 
 /** Whether this task still takes `lineage` as the next version of its plan: the same plan, still at Plan. */
@@ -25,7 +26,8 @@ export async function takesVersion(
   lineage: Lineage,
 ): Promise<Result<AdoptionRecord>> {
   const record = await readAdoption(ctx, task)
-  if (task.stage !== "plan" || record?.source.kind !== "shared")
+  const closed = task.stage !== "plan" || (await isArchived(ctx, task))
+  if (closed || record?.source.kind !== "shared")
     return refused(
       "This task no longer takes another version of its plan. Start a new task from it.",
     )

@@ -25,6 +25,14 @@ export function revealStageDecision(): void {
   )
 }
 
+/** The agent's own window, where its panel may open on the Conversation. */
+export function showAgentTerminal(): void {
+  whenDrawn(
+    () => document.getElementById("rs-tab-terminal") ?? undefined,
+    (tab) => tab.click(),
+  )
+}
+
 /** Where the person writes to the task's agent: the Conversation's field, or its Terminal. */
 export function focusAgentInput(): void {
   whenDrawn(

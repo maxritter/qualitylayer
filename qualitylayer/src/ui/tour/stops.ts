@@ -2,17 +2,17 @@
 // wait, then one task followed from request to approval, Chat, Artifacts and Settings; one real control
 // and one sentence per stop. Short plays the main moments and is the default; Full plays every stop.
 // Icons follow the model's meaning map: the sidebar's places (Home, Board, Artifacts), the header's three
-// step marks (Plan, Implement, Verify), the Conversation and Terminal views, Files, Report and Settings.
+// step marks (Plan, Implement, Verify), the build's steps, Files, Report and Settings.
 
 import {
   BadgeCheckIcon,
-  BotMessageSquareIcon,
   CodeXmlIcon,
   Columns3Icon,
   FlagIcon,
   FolderIcon,
   GaugeIcon,
   HouseIcon,
+  ListTreeIcon,
   type LucideIcon,
   Maximize2Icon,
   MessageCircleQuestionMarkIcon,
@@ -89,7 +89,7 @@ export type Hold = {
   /** The right sidebar. */
   rail?: boolean
   /** Its tab: `terminal` is the Agent tab. */
-  tab?: "terminal" | "files" | "comments"
+  tab?: "terminal" | "files"
   /** The Agent tab's Conversation / Terminal switch. */
   view?: "Conversation" | "Terminal"
   /** A fold on the page that is shown open, so the part inside it can be seen. */
@@ -137,6 +137,8 @@ export const hold =
   }
 
 const RAIL = "[data-testid=right-sidebar]"
+/** The steps of a build with their List or Graph switch. */
+const STEPS = "[data-testid=build-page] section[aria-label=Steps]"
 /** The list of a working stage: Verify's checks and reviewers with where each stands. */
 const PROOF = "[data-testid=stage-list]"
 
@@ -186,6 +188,8 @@ export const STOPS: TourStop[] = [
     label: "Questions",
     icon: MessageCircleQuestionMarkIcon,
     sel: "[data-testid=focus-card]",
+    // Its lower right corner: the question and its first choices stay readable.
+    card: "inside",
     text: "For a planned change, answer your agent's first few questions right here.",
     // No agent runs in the example yet: the sidebar would stand empty beside the questions.
     enter: hold({ nav: false, rail: false }),
@@ -196,11 +200,11 @@ export const STOPS: TourStop[] = [
     label: "Plan",
     icon: NetworkIcon,
     you: true,
-    sel: "[data-testid=step-gist]",
-    also: ".ir-header-decisions",
-    // Under Approve Plan, clear of the title, which starts at the left.
+    // The task's two rows, from its name to Approve Plan, with Edit under it.
+    sel: "[data-testid=interaction-topbar]",
+    // Under Approve Plan, clear of the page's heading, which starts at the left.
     card: "end",
-    text: "Read the Plan as one page your agent drew. Click a spot to comment on it, then approve.",
+    text: "Read one page your agent drew and click into any diagram. Choose Edit to rewrite it or tell the agent what to change, then approve.",
     enter: hold({ nav: false, rail: false }),
   },
   {
@@ -217,19 +221,21 @@ export const STOPS: TourStop[] = [
   {
     id: "session",
     place: "conversation",
-    label: "Conversation and Terminal",
-    icon: BotMessageSquareIcon,
-    sel: RAIL,
-    text: "Read the agent's conversation, or switch to Terminal to see the same session.",
+    label: "Follow the build",
+    icon: ListTreeIcon,
+    // The steps and their switch; the agent stays beside them, and the card on their last rows.
+    sel: STEPS,
+    card: "right",
+    text: "Follow every step down to its tasks, as a List or a Graph, with your agent's conversation and Terminal beside it.",
     enter: hold({ nav: false, rail: true, tab: "terminal" }),
   },
   {
     id: "files",
     place: "files",
-    label: "Files",
+    label: "Agent and files",
     icon: FolderIcon,
     sel: RAIL,
-    text: "The Plan, artifacts, reviews and changed files of this task are all here.",
+    text: "Talk to your agent, switch to Terminal, or open the Plan, artifacts, reviews and changed files of this task.",
     enter: hold({ nav: false, rail: true, tab: "files" }),
   },
   {
@@ -270,10 +276,11 @@ export const STOPS: TourStop[] = [
     label: "Approve the change",
     icon: BadgeCheckIcon,
     you: true,
-    // The page's head: what waits, and the switch to the code.
-    sel: "[data-testid=step-gist]",
-    text: "See the result and how each point was proven, switch to Code for the change, then approve or open a pull request.",
-    card: "right",
+    // The task's two rows: what was proven, the decision, and the change under Code.
+    sel: "[data-testid=interaction-topbar]",
+    text: "See what was built, what differs from the Plan and what was tested. Open Code for the change, then approve. A pull request comes after.",
+    // Under Approve result, clear of the page's heading, which starts at the left.
+    card: "end",
     enter: hold({ nav: false, rail: false }),
   },
   {
@@ -296,7 +303,7 @@ export const STOPS: TourStop[] = [
     // The library's bar and its projects down to the last one; the card goes under them.
     sel: "[data-testid=artifacts-page] .lib-head",
     also: "[data-testid=artifacts-page] [data-testid=artifacts-group]:last-of-type",
-    text: "Keep reusable designs and documents in the Artifacts library, grouped by project.",
+    text: "Designs and documents by project, sorted with View. Open shared keeps what somebody sent you or starts a task from it.",
     enter: hold({ nav: true, rail: false }),
   },
   {
@@ -307,7 +314,7 @@ export const STOPS: TourStop[] = [
     sel: "[data-testid=artifact-header]",
     // Under the bar's right end, clear of the page's heading at the left.
     card: "end",
-    text: "Open an artifact at full size, change its page, and click a spot to ask your agent about it.",
+    text: "Choose Edit to rewrite an artifact or tell the agent what to change, and Share to send it as a link or a file.",
     enter: hold({ nav: false, rail: false }),
   },
   {
@@ -318,7 +325,7 @@ export const STOPS: TourStop[] = [
     // The agents on this computer; Settings keeps the right of its page free for the card.
     sel: "[data-testid=agent-health]",
     card: "right",
-    text: "Turn agents on, check their sign-in and pick models; Machines and Memory live here too.",
+    text: "Turn agents on, check their sign-in and pick models; Machines and Memory live here too. Workflow settings are under Factories.",
   },
   {
     id: "usage",

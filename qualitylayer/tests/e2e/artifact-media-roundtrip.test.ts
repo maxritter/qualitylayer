@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test"
 import { join } from "node:path"
 import type { Page } from "@playwright/test"
+import { showVariations } from "../helpers/artifactView.ts"
 import { findChrome, pairedUrl } from "../helpers/chrome.ts"
 import { chromium } from "../helpers/chromium.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
@@ -94,7 +95,7 @@ test.skipIf(!chrome)(
         const frame = view.frameLocator('[data-testid="artifact-page"] iframe.dg-frame')
         await webExpect(frame.locator("h1").first()).toHaveText("Review visits")
         await webExpect(frame.locator("h1").first()).toHaveCSS("color", "rgb(25, 57, 90)")
-        await view.getByRole("radio", { name: /^Variations/ }).click()
+        await showVariations(view)
         await view.getByRole("button", { name: "Review visits", exact: true }).click()
         await view.getByLabel("Selected text").fill("Your visits")
         await view.getByRole("button", { name: "Apply text", exact: true }).click()

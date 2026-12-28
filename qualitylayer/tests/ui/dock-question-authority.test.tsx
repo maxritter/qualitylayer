@@ -3,6 +3,7 @@ import type { ViewerState } from "../../src/core/run/protocol.ts"
 import type { NativeAnswer } from "../../src/ui/agent-window/conversation/Question.tsx"
 import type { TerminalOptions } from "../../src/ui/agent-window/view.ts"
 import type { RunAdapter, RunWindow } from "../../src/ui/run-context.tsx"
+import { CONVERSATION_TAB } from "../helpers/conversation-tab.ts"
 import { mountDom, unmountDom } from "../helpers/dom.ts"
 
 const rtl = await mountDom()
@@ -128,7 +129,7 @@ test("default Conversation answers after controller replay proof while the hidde
   expect(f.mounts()).toBe(1)
   expect(f.options()?.watching).toBe(false)
   expect(f.visibility).toContain(false)
-  expect(f.view.getByRole("tab", { name: "Conversation" }).getAttribute("aria-selected")).toBe(
+  expect(f.view.getByRole("tab", { name: CONVERSATION_TAB }).getAttribute("aria-selected")).toBe(
     "true",
   )
   const amber = f.view.getByRole("radio", { name: /^Amber/ }) as HTMLButtonElement

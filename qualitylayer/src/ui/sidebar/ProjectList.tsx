@@ -6,8 +6,7 @@
 // rows, ←/→ fold and unfold, ⌥↑/⌥↓ move the focused project.
 
 import { cn } from "cn"
-import { useEffect, useRef, useState } from "react"
-import { toast } from "sonner"
+import { useState } from "react"
 import type { LookPatch, ProjectColor } from "../../core/project-look.ts"
 import type { TaskSummary } from "../api.ts"
 import type { Route } from "../hooks.ts"
@@ -21,14 +20,10 @@ import {
   type RowRenderOptions,
 } from "./ProjectListParts.tsx"
 import { type MenuProject, useProjectMenu } from "./ProjectMenu.tsx"
-import {
-  copyFolderPath,
-  handleProjectListKeyDown,
-  strayRunsOf,
-  toggleOf,
-} from "./project-list-keys.ts"
-import { droppedOrder, movedOrder, type ProjectGroup, type ProjectView } from "./project-model.ts"
+import { copyFolderPath, hideProject, strayRunsOf, toggleOf } from "./project-list-keys.ts"
+import type { ProjectGroup, ProjectView } from "./project-model.ts"
 import { RunRow } from "./TaskRow.tsx"
+import { type ProjectOrder, useProjectOrder } from "./use-project-order.ts"
 
 type Props = {
   view: ProjectView
@@ -69,22 +64,9 @@ type Props = {
   unread?: ReadonlySet<string>
 }
 
-function dropLineClass(
-  drag: string | null,
-  dropOn: string | null,
-  groupId: string,
-  shown: readonly string[],
-): string | null {
-  if (drag === null || dropOn !== groupId || drag === groupId) return null
-  return shown.indexOf(drag) < shown.indexOf(groupId) ? "drop-after" : "drop-before"
-}
-
 function ProjectSection({
   group,
-  shown,
-  drag,
-  dropOn,
-  draggable,
+  order,
   renaming,
   limit,
   rowOptions,
@@ -93,17 +75,10 @@ function ProjectSection({
   onNewTaskIn,
   onProjectMenu,
   onRenameDone,
-  onDragStart,
-  onDragOver,
-  onDragEnd,
-  onDrop,
   onRevealMore,
 }: {
   group: ProjectGroup
-  shown: readonly string[]
-  drag: string | null
-  dropOn: string | null
-  draggable: boolean
+  order: Pick<ProjectOrder, "marks" | "target" | "handle">
   renaming: boolean
   limit: number | undefined
   rowOptions: RowRenderOptions
@@ -112,26 +87,15 @@ function ProjectSection({
   onNewTaskIn?: Props["onNewTaskIn"]
   onProjectMenu?: Props["onProjectMenu"]
   onRenameDone: (label: string | null | undefined) => void
-  onDragStart: (event: React.DragEvent) => void
-  onDragOver: (event: React.DragEvent) => void
-  onDragEnd: () => void
-  onDrop: (event: React.DragEvent) => void
   onRevealMore: (nextLimit: number) => void
 }) {
   return (
     <fieldset
       aria-label={group.label}
-      className={cn(
-        "pj",
-        !group.folded && "open",
-        group.quiet && "quiet",
-        drag === group.id && "dragging",
-        dropLineClass(drag, dropOn, group.id, shown),
-      )}
+      className={cn("pj", !group.folded && "open", group.quiet && "quiet", order.marks(group.id))}
       data-testid="project-group"
       data-project={group.id}
-      onDragOver={drag === null ? undefined : onDragOver}
-      onDrop={drag === null ? undefined : onDrop}
+      {...order.target(group.id)}
     >
       {renaming ? (
         <RenameRow group={group} onDone={onRenameDone} />
@@ -141,9 +105,7 @@ function ProjectSection({
           onToggle={onToggleFold}
           onNewTaskIn={onNewTaskIn}
           onProjectMenu={onProjectMenu}
-          draggable={draggable}
-          onDragStart={onDragStart}
-          onDragEnd={onDragEnd}
+          drag={order.handle(group.id)}
         />
       )}
       <ProjectGroupBody
@@ -156,15 +118,6 @@ function ProjectSection({
       />
     </fieldset>
   )
-}
-
-function startProjectDrag(event: React.DragEvent, id: string): void {
-  try {
-    event.dataTransfer.effectAllowed = "move"
-    event.dataTransfer.setData("text/plain", id)
-  } catch {
-    // a drag without a data transfer still reorders: the list knows what is dragged
-  }
 }
 
 function useProjectListMenu(args: {
@@ -205,75 +158,25 @@ function useProjectListMenu(args: {
       copyPath: (id) => copyFolderPath(view.groups, id),
       hide: (id) => {
         const label = view.groups.find((g) => g.id === id)?.label ?? ""
-        onLook?.(id, { hidden: true })
-        toast.success(`${label} is hidden. Hidden projects at the bottom bring it back.`)
+        if (onLook !== undefined) hideProject(onLook, id, label)
       },
     },
   })
 }
 
-function useProjectDrag(args: {
-  full: string[]
-  shown: string[]
-  onOrder?: (ids: string[]) => void
-  refocus: React.RefObject<string | null>
-}) {
-  const { full, shown, onOrder, refocus } = args
-  const [drag, setDrag] = useState<string | null>(null)
-  const [dropOn, setDropOn] = useState<string | null>(null)
-  const clear = () => {
-    setDrag(null)
-    setDropOn(null)
-  }
-  const start = (event: React.DragEvent, id: string) => {
-    startProjectDrag(event, id)
-    setDrag(id)
-    setDropOn(null)
-  }
-  const over = (event: React.DragEvent, id: string) => {
-    if (drag === id) return
-    event.preventDefault()
-    if (dropOn !== id) setDropOn(id)
-  }
-  const drop = (event: React.DragEvent, targetId: string) => {
-    event.preventDefault()
-    if (drag === null) return
-    const next = droppedOrder(full, shown, drag, targetId)
-    const id = drag
-    clear()
-    if (next !== null && onOrder !== undefined) {
-      refocus.current = id
-      onOrder(next)
-    }
-  }
-  return { drag, dropOn, start, over, drop, clear }
-}
-
 export function ProjectList(props: Props) {
-  const { view, tasks, route, go, now, interaction, onTaskMenu, onLook, onOrder } = props
+  const { view, tasks, route, go, now, interaction, onTaskMenu, onLook } = props
   const [hiddenOpen, setHiddenOpen] = useState(false)
-  const root = useRef<HTMLFieldSetElement | null>(null)
   const [renaming, setRenaming] = useState<string | null>(null)
   const [revealed, setRevealed] = useState<Record<string, number>>({})
-  const refocus = useRef<string | null>(null)
-  useEffect(() => {
-    const id = refocus.current
-    if (id === null || renaming !== null) return
-    refocus.current = null
-    toggleOf(root.current, id)?.focus()
-  })
-
   const shown = view.groups.map((g) => g.id)
-  const full = props.order ?? shown
-  const move = (id: string, step: -1 | 1) => {
-    if (onOrder === undefined) return
-    const next = movedOrder(full, shown, id, step)
-    if (next === null) return
-    refocus.current = id
-    onOrder(next)
-  }
-  const menu = useProjectListMenu({ props, root, move, setRenaming })
-  const dnd = useProjectDrag({ full, shown, onOrder, refocus })
+  const order = useProjectOrder<HTMLFieldSetElement>({
+    full: props.order ?? shown,
+    shown,
+    onOrder: props.onOrder,
+    waiting: renaming !== null,
+  })
+  const menu = useProjectListMenu({ props, root: order.list, move: order.move, setRenaming })
   const onProjectMenu = props.onProjectMenu ?? (onLook !== undefined ? menu.open : undefined)
   const strays = strayRunsOf(props.runs, tasks, props.showRuns)
   const rowOptions: RowRenderOptions = {
@@ -286,22 +189,13 @@ export function ProjectList(props: Props) {
     detailed: props.detailed,
     unread: props.unread,
   }
-  const draggable = onOrder !== undefined && view.groups.length > 1
   return (
     <fieldset
-      ref={root}
+      ref={order.list}
       aria-label="Projects"
       className="pj-list min-w-0"
       data-testid="project-list"
-      onKeyDown={(event) =>
-        handleProjectListKeyDown({
-          event,
-          list: root.current,
-          groups: view.groups,
-          onMove: move,
-          onToggleFold: props.onToggleFold,
-        })
-      }
+      onKeyDown={order.keys(view.groups, props.onToggleFold)}
     >
       {strays.map((run) => (
         <RunRow key={run.id} run={run} onOpen={props.onOpenRun} oneLine={props.oneLine} />
@@ -311,10 +205,7 @@ export function ProjectList(props: Props) {
         <ProjectSection
           key={group.id}
           group={group}
-          shown={shown}
-          drag={dnd.drag}
-          dropOn={dnd.dropOn}
-          draggable={draggable}
+          order={order}
           renaming={renaming === group.id}
           limit={revealed[group.id]}
           rowOptions={rowOptions}
@@ -323,14 +214,10 @@ export function ProjectList(props: Props) {
           onNewTaskIn={props.onNewTaskIn}
           onProjectMenu={onProjectMenu}
           onRenameDone={(label) => {
-            refocus.current = group.id
+            order.refocus(group.id)
             setRenaming(null)
             if (label !== undefined) onLook?.(group.id, { label })
           }}
-          onDragStart={(event) => dnd.start(event, group.id)}
-          onDragOver={(event) => dnd.over(event, group.id)}
-          onDragEnd={dnd.clear}
-          onDrop={(event) => dnd.drop(event, group.id)}
           onRevealMore={(nextLimit) => setRevealed((was) => ({ ...was, [group.id]: nextLimit }))}
         />
       ))}

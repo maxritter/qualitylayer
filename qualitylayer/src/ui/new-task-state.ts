@@ -5,11 +5,12 @@ import { useEffect, useRef, useState } from "react"
 import type { NativeAgent } from "../core/agents/ids.ts"
 import type { DefaultsAgent, PlanningDefaults } from "../core/config-values.ts"
 import type { Project, SubagentModels } from "./api.ts"
-import type { SharedPlan } from "./open-shared/OpenSharedDialog.tsx"
+import type { SharedPage } from "./open-shared/shared-page.ts"
 import type { ProjectFolderApi, ProjectTarget } from "./ProjectPicker.tsx"
 import { type AgentLaunchValue, availableLaunchAgents } from "./run/AgentLaunchFields.tsx"
 import type { LaunchBranchState } from "./run/LaunchBranch.tsx"
 import { NO_AGENT, NO_RUNS } from "./run/launch-copy.ts"
+import { useRequestDraft } from "./run/request-draft.ts"
 import type { RunSupport } from "./runs-api.ts"
 
 export {
@@ -104,8 +105,10 @@ export type NewTaskDraft = {
   /** How a Feature or Bugfix starts: planned here, or from the person's existing plan. Kept only with unfinished work. */
   start?: "plan" | "existing"
   files: File[]
-  /** The plan somebody shared that it starts from. */
-  shared?: SharedPlan
+  /** Web pages the person has still to say the use of (new-task-second-page.ts). */
+  waiting?: File[]
+  /** The plan or the other page somebody shared that it starts from. */
+  shared?: SharedPage
   agent: DefaultsAgent | null
   picks: Picks
   branch: LaunchBranchState
@@ -120,7 +123,8 @@ export function unfinishedNewTaskDraft(
   draft: NewTaskDraft | null | undefined,
 ): NewTaskDraft | null {
   if (!draft || draft.request !== prompt) return null
-  return prompt.trim() !== "" || draft.files.length > 0 || draft.shared !== undefined ? draft : null
+  const files = draft.files.length + (draft.waiting?.length ?? 0)
+  return prompt.trim() !== "" || files > 0 || draft.shared !== undefined ? draft : null
 }
 
 /** What the card starts with: the planning defaults of the agent, over the picks changed here. */
@@ -151,14 +155,14 @@ export function withPick(
 }
 
 /**
- * The request's text: the App's kept draft for a task, a text of its own for New chat (which starts
- * empty and leaves the task draft alone).
+ * The request's text: the App's kept draft for a task, a kept text of its own for New chat and for a
+ * review.
  */
 export function useRequestText(
-  chat: boolean,
+  own: "chat" | "review" | null,
   kept: string,
   keep: (text: string) => void,
 ): [string, (text: string) => void] {
-  const [own, setOwn] = useState("")
-  return [chat ? own : kept, chat ? setOwn : keep]
+  const [words, setWords] = useRequestDraft(`new-${own}`)
+  return own === null ? [kept, keep] : [words, setWords]
 }

@@ -8,6 +8,7 @@ import { createHash } from "node:crypto"
 import { writeFile } from "node:fs/promises"
 import { join, relative, resolve } from "node:path"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
+import { withDiagrams } from "../server/page-diagrams.ts"
 import { parseDoc } from "./docs/frontmatter.ts"
 import { NAMES } from "./docs/names.ts"
 import { approvalCurrent } from "./gate/revision.ts"
@@ -146,7 +147,8 @@ export async function exportPlan(
   // The page the person reads, whole in one file: what they approve stands on it.
   const stop = await planStop(ctx, task)
   const page = stop === null ? null : await filledStopPage(ctx, task, stop)
-  if (stop !== null && page !== null) written.set(`${stopPageName(stop.id)}.html`, page)
+  if (stop !== null && page !== null)
+    written.set(`${stopPageName(stop.id)}.html`, (await withDiagrams(ctx, page)).html)
   if (isAdopted(task)) {
     const file = await originalFile(ctx, task)
     const path = originalPath(task, file)

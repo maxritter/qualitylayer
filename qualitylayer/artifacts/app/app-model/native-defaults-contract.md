@@ -12,7 +12,7 @@ Setup does not add IDE auto-connect or native subagent-model overrides: they can
 
 Claude’s critical-path removal policy stays in force. No dangerous-removal environment override is installed; Claude ignores that variable in settings files.
 
-These native defaults affect ordinary native sessions using those config folders as well as QualityLayer launches. Saved QualityLayer launch overrides remain selected. The inherited row says Agent settings, with a native mode only when known. Explicit Claude Auto and Codex On request remain independently selectable; Codex On request restores workspace-write with on-request approvals. Inheritance never silently substitutes for selecting one of these explicit modes.
+These native defaults affect ordinary native sessions using those config folders as well as QualityLayer launches. Saved QualityLayer launch overrides remain selected. The inherited row says Agent settings, with a native mode only when known. Explicit Claude Auto and Codex On request remain independently selectable; Codex On request restores workspace-write with on-request approvals, and On request and Ask first name the person as the reviewer, so Codex's automatic reviewer does not answer for them. Inheritance never silently substitutes for selecting one of these explicit modes.
 
 Bypass or Full access may be the saved QL launch default (Max, 5 November 2026): Bypass is the first-use default, and a saved mode or Agent settings wins. Explicit per-run escalation still uses its existing confirmation, and extra arguments cannot carry hidden bypass flags. Agent settings intentionally inherits the person's native policy, including native Bypass or Full access. Human Plan/final approvals, verification evidence and visible amendments are unchanged.
 

@@ -52,7 +52,7 @@ test.skipIf(skip)(
       )
       if (
         await page.evaluate(
-          "document.querySelector('[data-testid=sidebar-button]')?.getAttribute('aria-label') === 'Show the sidebar'",
+          "document.querySelector('[data-testid=sidebar-button]')?.getAttribute('aria-label')?.endsWith('Show the agent and files')",
         )
       )
         await page.click('[data-testid="sidebar-button"]')
@@ -69,9 +69,9 @@ test.skipIf(skip)(
         )
         expect(
           await page.evaluate(`(() => {
-            const box = document.querySelector("[data-testid=step-gist]").getBoundingClientRect()
+            const rows = document.querySelector("[data-testid=interaction-topbar]").getBoundingClientRect()
             const request = document.querySelector("[data-testid=step-page] [data-testid=original-request]").getBoundingClientRect()
-            return Math.abs(box.left - request.left) <= 1 && box.bottom <= request.top
+            return request.left >= rows.left && rows.bottom <= request.top
           })()`),
         ).toBe(true)
         if (proof) {

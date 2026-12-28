@@ -2,9 +2,11 @@
 // questions stand first until they are answered, whatever is known of the agent that asked.
 
 import { describe, expect, test } from "bun:test"
+import { resolveTaskAttention } from "../../src/core/interaction-shell/attention.ts"
 import type { TaskSummary } from "../../src/ui/api.ts"
 import { needsRow } from "../../src/ui/home-rows.ts"
 import { forYouIn } from "../../src/ui/model.ts"
+import { askWords } from "../../src/ui/shell/ask-words.ts"
 import { shellGroups } from "../../src/ui/shell/model.ts"
 import { rowLook } from "../../src/ui/sidebar/row-look.ts"
 import { pendingGate, summary } from "../helpers/uiFixtures.ts"
@@ -70,6 +72,20 @@ describe("open questions stand first in Home and the sidebar", () => {
       expect(side).toMatchObject({ sub: "2 questions", mark: "you", tone: "amb" })
       expect(side.state).toBe("waits-for-you")
     })
+})
+
+test("the list and the task's first row say the same number at an approval", () => {
+  const task: TaskSummary = {
+    ...planning(unnamed(1_000), 0),
+    action: "review" as const,
+    gate: pendingGate("01-plan.md"),
+    questionsOpen: 2,
+  }
+  expect(both(task).side.sub).toBe("2 questions")
+  const attention = resolveTaskAttention(task, NOW)
+  if (attention === null) throw new Error("nothing is asked")
+  const reads = { viewed: "plan", stage: null, approving: true }
+  expect(askWords(attention, reads, [])?.words).toBe("2 questions for you")
 })
 
 test("answered questions give the row back to the agent's own state", () => {

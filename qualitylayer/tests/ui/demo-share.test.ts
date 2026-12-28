@@ -27,7 +27,7 @@ test("a link made in the demo is there when the card opens again", async () => {
   const { link } = await shareApi.link(PLACE, { password: "slack-water", comments: true })
   expect(link).toMatchObject({ password: "slack-water" })
   expect((await shareApi.state(PLACE)).link).toEqual(link)
-  expect((await shareApi.file(PLACE, true)).name).toBe("tide.html")
+  expect((await shareApi.file(PLACE, { comments: true })).name).toBe("tide.html")
   expect(await shareApi.state({ task: "platform~demo", step: "plan" })).toMatchObject({
     link: null,
   })
@@ -41,6 +41,9 @@ test("a link of someone else is looked at, its password asked for, and opened", 
   })
   expect(await openSharedApi.lookAtLink("https://returned-plan.shipstatic.com")).toMatchObject({
     known: [{ kind: "task", task: "platform~demo", page: "plan", replace: true }],
+  })
+  expect(await openSharedApi.lookAtLink("https://design-back.shipstatic.com")).toMatchObject({
+    ...{ design: true, known: [{ kind: "artifact", task: "platform~demo" }] },
   })
   const locked = "https://locked-page.shipstatic.com/"
   expect(await refusalOf(openSharedApi.lookAtLink(locked))).toBe("password")

@@ -179,6 +179,7 @@ function useTerminalQuickAskBridge(options: {
     runAskKey(run),
     enabled,
     {
+      menu: () => currentRun.current.terminalPrompt !== undefined,
       attach: (draft, files) =>
         adapter.attachFiles?.(currentRun.current, draft, files) ?? Promise.resolve([]),
       paste: async (paths) =>

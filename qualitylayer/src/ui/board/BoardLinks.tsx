@@ -1,5 +1,5 @@
 import { ArrowLeft, Columns3, Paperclip, Plus } from "lucide-react"
-import { useState } from "react"
+import { type RefObject, useState } from "react"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import type { BoardAction, BoardCard, BoardContext, BoardState } from "../../core/board/types.ts"
 import type { Route } from "../hooks-route.ts"
@@ -50,13 +50,18 @@ export function BoardLinks({
   title,
   go,
   target,
+  menu,
 }: {
   project: string
   title: string
   go: (route: Route) => void
   target: Target
+  /** Opened from a menu, and shown under its button; without it these links have a button of their own. */
+  menu?: { button: RefObject<HTMLElement | null>; open: boolean; onOpen: (open: boolean) => void }
 }) {
-  const [open, setOpen] = useState(false)
+  const [own, setOwn] = useState(false)
+  const open = menu?.open ?? own
+  const setOpen = menu?.onOpen ?? setOwn
   const [adding, setAdding] = useState(false)
   const [creating, setCreating] = useState(false)
   const { board, busy, error, act, refresh } = useBoard(project, !open && !creating)
@@ -100,20 +105,22 @@ export function BoardLinks({
           else reset()
         }}
       >
-        <PopoverTrigger
-          render={
-            <button
-              className="q-btn sm quiet bb-links-trigger"
-              type="button"
-              aria-label="Linked ideas"
-              title="Linked ideas"
-            />
-          }
-        >
-          <Columns3 size={15} aria-hidden="true" />
-          <span>{linkedLabel(linked)}</span>
-        </PopoverTrigger>
-        <PopoverContent align="end" className="bb-link-popover">
+        {menu ? null : (
+          <PopoverTrigger
+            render={
+              <button
+                className="q-btn sm quiet bb-links-trigger"
+                type="button"
+                aria-label="Linked ideas"
+                title="Linked ideas"
+              />
+            }
+          >
+            <Columns3 size={15} aria-hidden="true" />
+            <span>{linkedLabel(linked)}</span>
+          </PopoverTrigger>
+        )}
+        <PopoverContent align="end" anchor={menu?.button} className="bb-link-popover">
           <Problem text={error} />
           <Problem text={failure} />
           {!board && !error && (

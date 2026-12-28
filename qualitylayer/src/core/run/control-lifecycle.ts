@@ -52,9 +52,9 @@ function checkRestartBoundary(
   const permissionInputAt =
     permissionPause && !acceptedTurnBoundary(current) ? (host?.lastInputAt ?? 0) : undefined
   if (current.status !== "running" || (!acceptedTurnBoundary(current) && !permissionPause))
-    throw new Error("Restart needs an accepted turn boundary. Stop and Resume here instead.")
+    throw new Error("Restart needs an accepted turn boundary. Stop it, then choose Continue here.")
   if (host?.guardedRestart !== true)
-    throw new Error("This host cannot guard Restart. Stop and Resume here instead.")
+    throw new Error("This host cannot guard Restart. Stop it, then choose Continue here.")
   if (!nativeSessionFile(ctx, current))
     throw new Error("The native session is gone. Start a fresh run instead.")
   return permissionInputAt

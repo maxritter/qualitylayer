@@ -1,5 +1,6 @@
 import type { HistorySession } from "../core/agents/history-sessions.ts"
 import type { DefaultsAgent, PlanningDefaults, PlanningLaunch } from "../core/config-values.ts"
+import { SHARED_DESIGN_ASK, SHARED_DESIGN_FILE } from "../core/interaction-docs/attachment-rules.ts"
 import type { FactoryLaunchSelection } from "../factory-contracts.ts"
 import type { AgentHistoryApi } from "./agent-history-api.ts"
 import { EXISTING, type NewTaskKind, SHARED } from "./new-task-copy.tsx"
@@ -18,11 +19,12 @@ function ticketStart(opts: {
   prompt: string
   ticket: ReturnType<typeof useTicket>
   kind: NewTaskKind
-  existing: boolean
+  /** The task starts from a plan or a shared page: a link beside it is part of the words. */
+  asGiven: boolean
 }): TicketStart {
   const { ticket, prompt } = opts
   // A review reads its pull request itself: the link starts no ticket task.
-  if (opts.kind === "chat" || opts.kind === "review" || opts.existing) return { prompt }
+  if (opts.kind === "chat" || opts.kind === "review" || opts.asGiven) return { prompt }
   const words = ticketIn(prompt)?.words ?? ""
   if (ticket.state === "unread" && words === "")
     return { problem: `${ticket.problem} Describe the work beside the link to start anyway.` }
@@ -40,6 +42,8 @@ type NewTaskStartOptions = {
   pasted: boolean
   /** The plan is one somebody shared; the field holds the words beside it. */
   shared: boolean
+  /** The title of the shared page the task builds from, when that is no plan. */
+  page: string | null
   prompt: string
   kind: NewTaskKind
   resolved: LaunchBranchResolved
@@ -67,23 +71,32 @@ type NewTaskStartOptions = {
 const planRequest = ({ shared, prompt }: NewTaskStartOptions): string =>
   shared ? `${SHARED.request} ${prompt.trim()}`.trim() : EXISTING.request
 
+/** The request, and the name it cannot give the task: that of a page without words, a link or a review. */
+function askedFor(opts: NewTaskStartOptions, asked: Extract<TicketStart, { prompt: string }>) {
+  const { page, prompt, existing } = opts
+  if (page !== null) {
+    const words = `${SHARED_DESIGN_ASK} ${prompt.trim()}`.trim()
+    const title = prompt.trim() === "" ? { title: page } : {}
+    return { prompt: words, design: SHARED_DESIGN_FILE, ...title }
+  }
+  if (existing) return { prompt: planRequest(opts) }
+  // Work from a link has no words of its own to be named after, nor has a factory's review.
+  const named = asked.from !== undefined || (opts.kind === "review" && opts.factory !== undefined)
+  if (!named) return { prompt: asked.prompt }
+  const words = prompt.trim().replace(/^#?(?=\d+$)/, "Pull request #")
+  return { prompt: asked.prompt, title: workName(words, opts.ticket) }
+}
+
 /** The run a start asks for, with the permissions this agent was last started with. */
 function newTaskRequest(
   opts: NewTaskStartOptions,
   cwd: string,
   asked: Extract<TicketStart, { prompt: string }>,
 ) {
-  // Work from a link has no words of its own to be named after, nor has a factory's review.
-  const named = asked.from !== undefined || (opts.kind === "review" && opts.factory !== undefined)
   const request = startRequest({
     agent: opts.agent,
-    prompt: opts.existing ? planRequest(opts) : asked.prompt,
+    ...askedFor(opts, asked),
     ...(asked.from !== undefined ? { from: asked.from } : {}),
-    ...(named
-      ? {
-          title: workName(opts.prompt.trim().replace(/^#?(?=\d+$)/, "Pull request #"), opts.ticket),
-        }
-      : {}),
     kind: opts.kind,
     cwd,
     resolved: opts.resolved,
@@ -107,7 +120,7 @@ export async function runNewTaskStart(opts: NewTaskStartOptions): Promise<void> 
     )
     return
   }
-  const asked = ticketStart(opts)
+  const asked = ticketStart({ ...opts, asGiven: opts.existing || opts.page !== null })
   if (asked.problem !== undefined) {
     opts.setProblem(asked.problem)
     return

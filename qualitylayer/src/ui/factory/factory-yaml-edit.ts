@@ -1,15 +1,16 @@
 // Edits of one value in a factory's raw YAML that keep its comments and formatting.
-import { inlineKey, setStageKeyInYaml } from "./stage-page-yaml.ts"
+import type { MemoryStagePolicy } from "../../factory-contracts.ts"
+import { addParameterInYaml, inlineKey, inlineValue, setStageKeyInYaml } from "./stage-page-yaml.ts"
 import { indentOf, isBlankOrComment } from "./yaml-lines.ts"
 
 /** Sets a stage's memory where it stands, else in its `x-qualitylayer`; comments and formatting stay. */
 export function updateStageMemoryInYaml(
   yaml: string,
   stageId: string,
-  policy: "auto" | "read-only" | "off",
+  policy: MemoryStagePolicy,
 ): string {
   const target = { section: "stages", entry: stageId, key: "memory" }
-  const value = scalar(policy)
+  const value = typeof policy === "string" ? scalar(policy) : JSON.stringify(policy)
   return entryKeyLine(yaml.split(/\r?\n/), target)?.exists
     ? setEntryKey(yaml, target, value)
     : setStageKeyInYaml(yaml, stageId, { key: "memory", value, what: "Set the memory" })
@@ -21,21 +22,29 @@ export function updateParameterDefaultInYaml(
   paramId: string,
   value: string | boolean | number,
 ): string {
-  return setEntryKey(yaml, { section: "parameters", entry: paramId, key: "default" }, scalar(value))
+  const target = { section: "parameters", entry: paramId, key: "default" }
+  const written = scalar(value)
+  const lines = yaml.split(/\r?\n/)
+  const stands = oneLineEntry(lines, target) !== undefined || entryKeyLine(lines, target) !== null
+  if (stands) return setEntryKey(yaml, target, written)
+  // A factory that extends another one names only what it changes: the parameter is written with it.
+  return /^[ \t]+extends:/m.test(yaml) ? addParameterInYaml(yaml, paramId, written) : yaml
 }
 
 /** Words YAML reads as true, false or nothing when they stand without quotes. */
 const YAML_WORD = /^(?:true|false|null|yes|no|on|off|y|n)$/i
 /** Text that means itself without quotes, in a block and between `{ … }`. */
-const PLAIN_TEXT = /^[a-z][\w./-]*(?: [\w./-]+)*$/i
+const PLAIN_TEXT = /^[a-z][\w./ -]*$/i
+const isPlain = (text: string) =>
+  PLAIN_TEXT.test(text) && !text.includes("  ") && !text.endsWith(" ")
 
 const scalar = (value: string | boolean | number): string =>
-  typeof value === "string" && (YAML_WORD.test(value) || !PLAIN_TEXT.test(value))
+  typeof value === "string" && (YAML_WORD.test(value) || !isPlain(value))
     ? JSON.stringify(value)
     : String(value)
 
 /** One key of one entry in a section: `memory` of `plan` under `stages:`. */
-type EntryKey = { section: string; entry: string; key: string }
+export type EntryKey = { section: string; entry: string; key: string }
 
 /** Writes `key: value` into the entry: over its line, as its last one, or between its `{ … }`. */
 function setEntryKey(yaml: string, target: EntryKey, value: string): string {
@@ -50,6 +59,15 @@ function setEntryKey(yaml: string, target: EntryKey, value: string): string {
   const written = `${" ".repeat(line.indent)}${target.key}: ${value}`
   lines.splice(line.at, line.exists ? endOfValue(lines, line) - line.at : 0, written)
   return lines.join("\n")
+}
+
+/** The text of one key of an entry, without its quotes; undefined where it does not stand. */
+export function valueInYaml(yaml: string, target: EntryKey): string | undefined {
+  const lines = yaml.split(/\r?\n/)
+  const onOneLine = oneLineEntry(lines, target)
+  if (onOneLine !== undefined) return inlineValue(lines[onOneLine] ?? "", target.key)
+  const line = entryKeyLine(lines, target)
+  return line?.exists ? inlineValue(`{ ${(lines[line.at] ?? "").trim()} }`, target.key) : undefined
 }
 
 type SourceLine = { at: number; indent: number; text: string }

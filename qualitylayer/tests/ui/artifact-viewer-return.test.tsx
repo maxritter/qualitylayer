@@ -6,7 +6,7 @@ import { useRef } from "react"
 import { mountDom, unmountDom } from "../helpers/dom.ts"
 
 const rtl = await mountDom()
-const { useArtifactTheme, useCanvasMeasurements } = await import(
+const { useArtifactTheme, useCanvasRoom } = await import(
   "../../src/ui/artifact/artifact-page-hooks.ts"
 )
 afterEach(() => {
@@ -29,18 +29,9 @@ class Watcher {
 
 function Viewer({ inCanvas }: { inCanvas: boolean }) {
   const canvas = useRef<HTMLElement | null>(null)
-  const toolbar = useRef<HTMLDivElement | null>(null)
-  const { room } = useCanvasMeasurements({
-    canvas,
-    toolbar,
-    overview: false,
-    inCanvas,
-    toolbarHost: null,
-    fullScreen: false,
-  })
+  const room = useCanvasRoom({ canvas, overview: false, inCanvas, fullScreen: false })
   return (
     <>
-      <div ref={toolbar} />
       {inCanvas ? <p>canvas</p> : <section ref={canvas} data-testid="page" />}
       <output>{room}</output>
     </>

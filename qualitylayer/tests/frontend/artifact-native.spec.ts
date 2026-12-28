@@ -4,6 +4,7 @@ import { createServer } from "node:net"
 import { join } from "node:path"
 import AxeBuilder from "@axe-core/playwright"
 import { test as base, expect, type Page } from "@playwright/test"
+import { commentHere, startEdit } from "../helpers/artifactView.ts"
 import { builtAppBinary, withBuiltAppProcess } from "../helpers/built-app-process.ts"
 
 type ArtifactApp = {
@@ -14,8 +15,13 @@ type ArtifactApp = {
 }
 const root = new URL("../..", import.meta.url).pathname
 async function artifactTool(page: Page, name: string) {
-  await page.getByRole("button", { name: "More artifact tools", exact: true }).click()
-  await page.getByRole("menuitem", { name, exact: true }).click()
+  const item = page.getByRole("menuitem", { name, exact: true })
+  // The bar is drawn again when the artifact arrives, which closes a menu opened before that.
+  await expect(async () => {
+    await page.getByTestId("task-more").click()
+    await expect(item).toBeVisible({ timeout: 1000 })
+  }).toPass()
+  await item.click()
 }
 const test = base.extend<object, { artifactApp: ArtifactApp }>({
   artifactApp: [
@@ -99,7 +105,7 @@ test("CLI-created artifact supports native UI duplicate, rename, source/history 
   await page.goto(
     `${artifactApp.base}/?in=app#/task/${encodeURIComponent(artifactApp.id)}/${encodeURIComponent("artifacts/incident-alerts.html")}`,
   )
-  const title = page.getByTestId("artifact-name")
+  const title = page.getByTestId("task-head").getByRole("heading")
   await expect(title).toContainText("Incident alerts")
   await artifactTool(page, "Source and history")
   const manager = page.getByTestId("artifact-manager")
@@ -142,7 +148,7 @@ test("CLI-created artifact supports native UI duplicate, rename, source/history 
   })
 })
 
-test("canvas focus returns to an artifact and a click with Feedback on opens the ask field there", async ({
+test("canvas focus returns to an artifact and a click while editing opens the comment field there", async ({
   page,
   artifactApp,
 }, info) => {
@@ -159,14 +165,13 @@ test("canvas focus returns to an artifact and a click with Feedback on opens the
   await page.getByRole("button", { name: "Fit canvas", exact: true }).click()
   await page.getByRole("button", { name: "Focus Incident alerts", exact: true }).click()
   await expect(page.getByTestId("artifact-workspace")).toHaveCount(0)
-  const feedback = page.getByTestId("artifact-feedback")
-  await feedback.click()
-  await expect(feedback).toHaveAttribute("aria-pressed", "true")
+  await startEdit(page)
   const heading = page
     .frameLocator("iframe.dg-frame")
     .getByRole("heading", { name: "Incident alerts", exact: true })
   await expect(heading).toBeVisible()
   await heading.click()
+  await commentHere(page)
   const field = page.getByTestId("quick-ask")
   await expect(field).toBeVisible()
   await field.getByRole("textbox").fill(`Keep this heading concise (${info.project.name})`)
@@ -188,12 +193,14 @@ test("artifact toolbar reflows after Canvas and sidebar changes without losing h
   )
   await artifactTool(page, "Compare artboards")
   await page.getByRole("button", { name: "Back to artifact", exact: true }).click()
-  const show = page.getByRole("button", { name: "Show the sidebar", exact: true })
+  const show = page.getByRole("button", { name: /Show the agent and files$/ })
   if (await show.count()) await show.click()
   await expect(page.locator(".rs-side")).toBeVisible()
-  const outside = await page.locator(".dg-bar").evaluate((bar) => {
+  const outside = await page.locator(".tb-bars").evaluate((bar) => {
     const bounds = bar.getBoundingClientRect()
     return [...bar.querySelectorAll("button")].flatMap((button) => {
+      // The ruler that measures the steps is never on the screen.
+      if (button.closest("[inert]")) return []
       const rect = button.getBoundingClientRect()
       const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)
       return rect.right > bounds.right + 1 || rect.left < bounds.left - 1 || !button.contains(hit)
@@ -215,7 +222,7 @@ test("artifact toolbar reflows after Canvas and sidebar changes without losing h
     await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
   ).toBeLessThanOrEqual(1)
   const result = await new AxeBuilder({ page })
-    .include(".dg-bar")
+    .include(".tb-bars")
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
     .analyze()
   expect(result.passes.length).toBeGreaterThan(0)
@@ -242,8 +249,8 @@ test("artifact edits and renamed alternatives preserve the original Plan return"
     .getByRole("region", { name: "Artifacts", exact: true })
     .getByRole("button")
     .filter({ has: page.getByText("incident-alerts", { exact: true }) })
-  await expect(page.getByRole("button", { name: /^(Show|Hide) the sidebar$/ })).toBeVisible()
-  const show = page.getByRole("button", { name: "Show the sidebar", exact: true })
+  await expect(page.getByRole("button", { name: /(Show|Hide) the agent and files$/ })).toBeVisible()
+  const show = page.getByRole("button", { name: /Show the agent and files$/ })
   if (await show.count()) await show.click()
   await page.getByRole("tab", { name: /^Files/ }).click()
   await expect(page.getByRole("tab", { name: /^Files/ })).toHaveAttribute("aria-selected", "true")
@@ -255,7 +262,9 @@ test("artifact edits and renamed alternatives preserve the original Plan return"
     .getByRole("textbox", { name: "Title", exact: true })
     .fill("Incident alerts return check")
   await manager.getByRole("button", { name: "Save artifact details", exact: true }).click()
-  await expect(page.getByTestId("artifact-name")).toContainText("Incident alerts return check")
+  await expect(page.getByTestId("task-head").getByRole("heading")).toContainText(
+    "Incident alerts return check",
+  )
   const copy = `return-copy-${info.project.name}`
   const renamed = `return-renamed-${info.project.name}`
   await manager.getByRole("textbox", { name: "New artifact name", exact: true }).fill(copy)

@@ -2,6 +2,7 @@
 
 import { posix } from "node:path"
 import { dashedName } from "../dashed-name.ts"
+import { withTags } from "../spans.ts"
 import type { Fence } from "./fence-scanner.ts"
 
 export { extractFences, type Fence } from "./fence-scanner.ts"
@@ -10,7 +11,7 @@ export { extractFences, type Fence } from "./fence-scanner.ts"
 export function networkUses(html: string): { line: number; what: string }[] {
   const found: { line: number; what: string }[] = []
   // Link destinations navigate on activation; they do not load an asset with the page.
-  const links = html.replace(/<(?:a|area)\b[^>]*>/gi, (tag) =>
+  const links = withTags(html, /<(?:a|area)\b/i, (tag) =>
     tag.replace(/\bhref\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, (attribute) =>
       attribute.replace(/[^\r\n]/g, " "),
     ),

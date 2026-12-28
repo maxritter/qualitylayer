@@ -17,6 +17,10 @@
     gap: 10px;
     padding: 14px 52px 8px 20px;
   }
+  .q-nt-h > .q-nt-back {
+    margin-left: -10px;
+    color: var(--ql-text-muted);
+  }
   .q-nt-body {
     display: grid;
     grid-template-columns: minmax(0, 1fr);

@@ -6,9 +6,11 @@ import { connectHost, listRuns, readRun, updateRun } from "../../src/core/run/re
 import { createTask } from "../../src/core/task/store.ts"
 import { touchSession } from "../../src/core/task/store-session.ts"
 import { realCtx } from "../../src/ctx.ts"
+import { commentHere, showVariations, startEdit } from "../helpers/artifactView.ts"
 import { findChrome, pairedUrl } from "../helpers/chrome.ts"
 import { chromium } from "../helpers/chromium.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
+import { CONVERSATION_TAB } from "../helpers/conversation-tab.ts"
 import { fakePtyAgent } from "../helpers/ptyAgent.ts"
 import { seedPlanWithArtifact } from "../helpers/taskWalk.ts"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
@@ -85,23 +87,31 @@ test.skipIf(!chrome)(
       await defaultAgent.click()
       await page.getByRole("option", { name: "Codex", exact: true }).click()
       await app(artifact)
-      const chip = page.getByTestId("artifact-agent-chip")
-      await browserExpect(chip).toContainText("Codex")
-      await control("Choose artifact agent").click()
-      await page.getByRole("combobox", { name: "Artifact agent: agent", exact: true }).click()
+      // The agent is chosen beside the page, in the panel the bar opens.
+      const panel = page.getByTestId("sidebar-button")
+      const showAgent = async () => {
+        await browserExpect(panel).toBeVisible()
+        if (/Show the agent and files$/.test((await panel.getAttribute("aria-label")) ?? ""))
+          await panel.click()
+        const conversation = page.getByRole("tab", { name: CONVERSATION_TAB })
+        if (await conversation.count()) await conversation.last().click()
+      }
+      const agent = page.getByRole("combobox", { name: "Artifact agent: agent", exact: true })
+      await showAgent()
+      await browserExpect(agent).toContainText("Codex")
+      await agent.click()
       await page.getByRole("option", { name: "Claude Code", exact: true }).click()
-      await page.keyboard.press("Escape")
-      await browserExpect(chip).toContainText("Claude Code")
-      await control("Annotate").click()
+      await browserExpect(agent).toContainText("Claude Code")
+      await startEdit(page)
       const frame = page.frameLocator('iframe[data-testid="artifact-page-frame"]')
-      await browserExpect(frame.locator("#target:focus")).toBeVisible()
-      await page.keyboard.press("Enter")
-      await browserExpect(
-        quick.getByRole("button", { name: "Start Claude Code and send" }),
-      ).toBeVisible()
-      await page.keyboard.press("Escape")
-      await page.keyboard.press("Escape")
-      await chip.click()
+      await frame.locator("#target").press("Enter")
+      await commentHere(page)
+      await quick.getByRole("textbox").fill("Say when the visit starts.")
+      await control("Comment").click()
+      await browserExpect(page.getByTestId("edit-done")).toHaveText("Done and send")
+      await control("Cancel").click()
+      await control("Discard").click()
+      await showAgent()
       const textbox = page
         .getByRole("textbox", { name: "What would you like to change?", exact: true })
         .first()
@@ -113,17 +123,26 @@ test.skipIf(!chrome)(
         },
         `/task/${encodeURIComponent(id)}/${encodeURIComponent(taskFile)}`,
       )
+      // Both pages say the same: the task's own bar tells that its page took the place.
+      await browserExpect(page.getByTestId("task-head")).toBeVisible()
       const taskFrame = page.frameLocator('iframe[data-testid="artifact-page-frame"]')
       await browserExpect(taskFrame.locator("#target")).toBeVisible()
-      await control("Annotate").click()
+      // The approved Plan fixes its words: the page opens for comments and says so.
+      await page.getByTestId("artifact-edit").click()
+      await browserExpect(page.getByText(/^This design is fixed in the Plan/)).toBeVisible()
+      await browserExpect(page.getByText("Click anything to say what should change")).toBeVisible()
       await taskFrame.locator("#target").click()
-      await browserExpect(quick.getByRole("button", { name: "Send to Codex" })).toBeVisible()
-      await page.keyboard.press("Escape")
+      await commentHere(page)
+      await quick.getByRole("textbox").fill("Name the visit here.")
+      await control("Comment").click()
+      await browserExpect(page.getByTestId("edit-done")).toHaveText("Done and send")
+      await control("Cancel").click()
+      await control("Discard").click()
       await page.evaluate((hash) => {
         window.location.hash = hash
       }, `/${artifact}`)
-      await browserExpect(chip).toContainText("Claude Code")
-      await chip.click()
+      await showAgent()
+      await browserExpect(agent).toContainText("Claude Code")
       await browserExpect(textbox).toHaveValue("Keep this standalone request with Booking.")
       expect(readRun(ctx.home, expected.id)).toMatchObject({
         generation: first?.generation,
@@ -138,7 +157,9 @@ test.skipIf(!chrome)(
         },
         `/task/${encodeURIComponent(id)}/${encodeURIComponent(taskFile)}`,
       )
-      await page.getByRole("radio", { name: /^Variations/ }).click()
+      await browserExpect(page.getByTestId("task-more")).toBeVisible()
+      await browserExpect(page.getByTestId("artifact-edit")).toBeVisible()
+      await showVariations(page)
       await browserExpect(control("Follow agent")).toHaveAttribute("aria-pressed", "false")
       await control("Follow agent").click()
       await browserExpect(control("Stop following")).toHaveAttribute("aria-pressed", "true")
@@ -191,7 +212,7 @@ test.skipIf(!chrome)(
       const editChips = quick.getByRole("group", { name: "Canvas targets and references" })
       const targetNames = await editChips.innerText()
       expect(targetNames).toContain("Variation")
-      await control("Show the sidebar").click()
+      await page.getByRole("button", { name: /Show the agent and files$/ }).click()
       const terminal = page.getByRole("tab", { name: "Terminal", exact: true })
       if (await terminal.isVisible()) await terminal.click()
       const terminalInput = page.getByRole("textbox", { name: "Terminal input", exact: true })

@@ -5,18 +5,18 @@ export type Film = { src: string; poster: string; duration: number };
 
 export const FILMS = {
   overview: {
-    src: "https://qualitylayer-media.max-ritter.workers.dev/overview.mp4",
-    poster: "https://qualitylayer-media.max-ritter.workers.dev/overview.webp",
-    duration: 286,
+    src: "https://qualitylayer-media.max-ritter.workers.dev/overview-v2026122701.mp4",
+    poster: "https://qualitylayer-media.max-ritter.workers.dev/overview-v2026122701.webp",
+    duration: 329,
   },
   insideTrailer: {
-    src: "https://qualitylayer-media.max-ritter.workers.dev/inside-trailer.mp4",
-    poster: "https://qualitylayer-media.max-ritter.workers.dev/inside-trailer.webp",
-    duration: 55,
+    src: "https://qualitylayer-media.max-ritter.workers.dev/inside-trailer-v2026122701.mp4",
+    poster: "https://qualitylayer-media.max-ritter.workers.dev/inside-trailer-v2026122701.webp",
+    duration: 56,
   },
   inside: {
-    src: "https://qualitylayer-media.max-ritter.workers.dev/inside-qualitylayer.mp4",
-    poster: "https://qualitylayer-media.max-ritter.workers.dev/inside-qualitylayer.webp",
-    duration: 1572,
+    src: "https://qualitylayer-media.max-ritter.workers.dev/inside-qualitylayer-v2026122701.mp4",
+    poster: "https://qualitylayer-media.max-ritter.workers.dev/inside-qualitylayer-v2026122701.webp",
+    duration: 1679,
   },
 } satisfies Record<string, Film>;

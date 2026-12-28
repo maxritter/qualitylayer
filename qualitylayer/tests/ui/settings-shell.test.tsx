@@ -11,7 +11,7 @@ const rtl: Rtl = await mountDom()
 const { SettingsNav, versionLine } = await import("../../src/ui/settings/SettingsNav.tsx")
 const { SECTIONS, findSettings, sectionOf } = await import("../../src/ui/settings/sections.ts")
 const { askReveal, takeReveal } = await import("../../src/ui/settings/reveal.ts")
-const { ROW_ALIASES } = await import("../../src/ui/settings/sections.ts")
+const { ROW_ALIASES, WHATS_NEW } = await import("../../src/ui/settings/sections.ts")
 const { Settings } = await import("../../src/ui/Settings.tsx")
 
 type Api = import("../../src/ui/api.ts").Api
@@ -29,6 +29,7 @@ const LABELS = [
   "Machines",
   "Memory",
   "Git and editor",
+  "Sharing",
   "Webhooks",
   "Notifications",
   "Appearance",
@@ -360,6 +361,14 @@ describe("the Settings page", () => {
         ).toBe(true)
       }
     }
+  })
+
+  test("What's new brings the notes into view, also while they are still loading", () => {
+    const view = page("about")
+    rtl.act(() => askReveal("about", WHATS_NEW))
+    expect(view.container.querySelector("[data-found]")?.getAttribute("data-testid")).toBe(
+      "about-new",
+    )
   })
 
   test("a row asked for in the section already open is marked at once; one asked for elsewhere is dropped", async () => {

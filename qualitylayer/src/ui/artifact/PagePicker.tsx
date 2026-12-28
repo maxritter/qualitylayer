@@ -41,9 +41,6 @@ export function groupedPages(pages: readonly PageChoice[]): PageGroup[] {
   return groups.sort((a, b) => Number(a.name !== null) - Number(b.name !== null))
 }
 
-/** The widest the picker button grows, in px (artifact.css `.dg-pp`): a longer title is cut by this, not by the room. */
-export const PICKER_WIDTH_CAP = 280
-
 /** More pages than this show the filter field. */
 export const FILTER_FROM = 8
 

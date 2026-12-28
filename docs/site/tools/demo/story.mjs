@@ -75,13 +75,34 @@ const peek = async (d, trigger, ms = 1600) => {
   if ((await d.page.locator('[role="menu"], [role="listbox"]').count()) > 0) await trigger.click().catch(() => {})
 }
 /** A closed line of a step page ("Second opinion", "Decided with you", "Screens") by its test id, opened or closed. */
-const fold = async (d, id, open = true) => {
-  const line = testid(d, id)
-  await line.evaluate((element, wanted) => {
-    const part = element.closest("details") ?? element.querySelector("details")
-    if (part) part.open = wanted
-  }, open)
-  return line
+/** A fact in the task's first row, opened: what is behind it shows in a panel under the row. */
+const openFact = async (d, id) => {
+  const row = testid(d, "task-facts")
+  await row.waitFor({ timeout: 10000 })
+  // The row measures its facts on a hidden copy, which comes first; one that does not fit is behind the count.
+  const facts = d.page.locator(`button[data-fact="${id}"]`)
+  if ((await facts.count()) < 2) await d.click(testid(d, "more-facts"))
+  await d.click(facts.last())
+  const panel = testid(d, "fact-panel")
+  await panel.waitFor({ state: "visible", timeout: 10000 })
+  return panel
+}
+/** The changed files, from any step. */
+const openCode = async (d) => {
+  // What an earlier beat opened over the page closes first.
+  await d.page.keyboard.press("Escape")
+  await d.click(testid(d, "code-tab"))
+  const code = testid(d, "review-workspace")
+  await code.waitFor({ state: "visible", timeout: 10000 })
+  await d.focus(code)
+}
+/** A row of the task's menu. */
+const menuRow = async (d, name) => {
+  // The sidebar covers the whole phone screen: it closes first.
+  const close = d.page.getByRole("button", { name: "Close the sidebar", exact: true })
+  if (phone(d) && (await close.count()) > 0) await d.click(close.first())
+  await d.click(testid(d, "task-more"))
+  return d.page.getByRole("menuitem", { name }).first()
 }
 // On a phone (the guided web demo opened on one) the App folds its navigation into Menu, the right sidebar
 // behind its header button and the task's actions into More: below 900 px wide, as App.tsx's NAV_MIN.
@@ -94,20 +115,11 @@ const nav = async (d, control) => {
 }
 /** The right sidebar, opened first where it is folded away. */
 const side = async (d) => {
-  // Its button says Show or Hide; right after a page change it may not be drawn yet.
+  // Its button says that it shows or hides them; right after a page change it may not be drawn yet.
   await testid(d, "sidebar-button").waitFor({ timeout: 4000 }).catch(() => {})
-  const show = d.page.getByRole("button", { name: "Show the sidebar", exact: true })
+  const show = d.page.getByRole("button", { name: /Show the agent and files$/ })
   if ((await show.count()) > 0) await d.click(show.first())
   return d.page.getByTestId("right-sidebar")
-}
-/** A task action from the top bar; under More on a phone, where it can have a longer name. */
-const action = async (d, name, phoneName = name) => {
-  if (!phone(d)) return button(d, name)
-  // The sidebar covers the whole phone screen: it closes first.
-  const close = d.page.getByRole("button", { name: "Close the sidebar", exact: true })
-  if ((await close.count()) > 0) await d.click(close.first())
-  await d.click(testid(d, "task-more"))
-  return d.page.getByRole("menuitem", { name: phoneName, exact: true }).first()
 }
 
 export const CHAPTERS = [
@@ -152,14 +164,15 @@ export const CHAPTERS = [
         act: (d) => d.focus(testid(d, "directory-standard")),
       },
       {
-        // Standard's Studio, its Config narrowed to one stage: Verify holds the scans, reviews and approval.
+        // Standard's Studio, its panel turned to one stage: Verify holds the scans, reviews and approval.
         note: "Open-source building blocks in factory/ snap into any stage: 0-token checks like secret scans, cross-family reviews, and human gates.",
         act: async (d) => {
           await d.click(testid(d, "directory-standard").getByRole("button", { name: "Configure", exact: true }))
-          const config = testid(d, "standard-config")
-          await config.waitFor({ timeout: 8000 })
-          await d.click(config.getByRole("radio", { name: "Verify", exact: true }))
-          await d.focus(config)
+          const panel = testid(d, "factory-panel")
+          await panel.waitFor({ timeout: 8000 })
+          await d.click(panel.getByTestId("factory-stage-picker"))
+          await d.click(d.page.getByRole("menuitem", { name: /^Verify/ }).first())
+          await d.focus(panel)
         },
       },
     ],
@@ -198,10 +211,10 @@ export const CHAPTERS = [
         },
       },
       {
-        note: "Each agent at work shows its state in the list, with its own task list and its helpers; one that needs me says so in amber.",
+        note: "Each agent at work shows its state in the list, with its progress and its helpers; one that needs me says so in amber.",
         act: async (d) => {
           const live = d.page.getByTestId("task-item-live")
-          await d.click(await nav(d, live.first().getByRole("button", { name: /^Show tasks/ })))
+          await d.click(await nav(d, live.first().getByRole("button", { name: /^Show (tasks|helpers) ·/ })))
           await d.focus(live.first())
         },
       },
@@ -338,32 +351,33 @@ export const CHAPTERS = [
       },
       {
         note: "A second agent from another vendor read it. Codex found nine points; seven changed the Plan.",
-        act: async (d) => d.focus(await fold(d, "second-opinion"), { taskPane: true }),
+        act: async (d) => d.focus(await openFact(d, "second-opinion")),
       },
       {
-        note: "What I decided stays beside the page. One click changes an answer.",
+        note: "What I decided stays above the page. One click changes an answer.",
         act: async (d) => {
-          await fold(d, "second-opinion", false)
-          await d.focus(await fold(d, "decided-with-you"), { taskPane: true })
+          await d.page.keyboard.press("Escape")
+          await d.focus(await openFact(d, "decided-with-you"))
         },
       },
       {
         short: true,
-        note: "Something is missing: an extra bill without an end. Annotate, click the place on the page, and say it there.",
+        note: "Something is missing: an extra bill without an end. Edit, click the place on the page, and say it there.",
         // The guided web demo cannot reach into the page's sandboxed frame: the visitor points at it.
-        webNote: "Something is missing: an extra bill without an end. Annotate is on: click any part of the page and ask for a cap there.",
+        webNote: "Something is missing: an extra bill without an end. Edit is on: click a text and choose Tell the agent, then ask for a cap there.",
         web: async (d) => {
           await d.go(at("plan-approve"))
-          await d.click(testid(d, "stop-annotate"))
+          await d.click(testid(d, "stop-edit"))
           await d.focus(testid(d, "stop-page"), { taskPane: true })
-          // The page takes the keyboard while Annotate is on; the guide's arrow keys need it back.
+          // The page takes the keyboard while Edit is on; the guide's arrow keys need it back.
           await testid(d, "artifact-page-frame").evaluate((frame) => frame.blur())
         },
         act: async (d) => {
           await d.go(at("plan-approve"))
-          await d.click(testid(d, "stop-annotate"))
+          await d.click(testid(d, "stop-edit"))
           await d.focus(testid(d, "stop-page"), { taskPane: true })
           await d.clickSpot(d.page.frameLocator('[data-testid="artifact-page-frame"]').getByText("At the limit we keep serving and bill the extra.").first())
+          await d.click(testid(d, "spot-tools").getByRole("button", { name: "Tell the agent…" }))
           const field = testid(d, "quick-ask")
           await field.waitFor({ state: "visible", timeout: 15000 })
           await d.type(field.getByRole("textbox").first(), "Put a cap on the extra. A script could run up any bill.")
@@ -375,7 +389,7 @@ export const CHAPTERS = [
         note: "The agent draws the page again. Compare shows what I read before beside what it says now: the extra ends at 50 %.",
         act: async (d) => {
           await d.go(at("plan-capped"))
-          await d.click(testid(d, "stop-compare-open"))
+          await d.click(await menuRow(d, /^Compare with what I last saw/))
           await d.focus(d.page.getByRole("dialog").first())
         },
       },
@@ -403,38 +417,32 @@ export const CHAPTERS = [
   {
     id: "implement",
     title: "Implement",
-    line: "A short list while agents build",
+    line: "Every step while agents build",
     url: at("impl-start"),
     beats: [
       {
         note: "The Plan is approved. Start build hands it to the agent, with nothing left to explain.",
-        act: (d) => d.focus(testid(d, "attention-banner")),
+        act: (d) => d.focus(testid(d, "task-ask")),
       },
       {
         short: true,
-        note: "While agents build, one short list: four steps, two done, one under way. I am not needed. Commits stay mine; the agents never commit.",
+        note: "While agents build, I see four steps: two done, one under way. I am not needed. Commits stay mine; the agents never commit.",
         act: async (d) => {
           await d.go(at("now"))
-          await d.focus(testid(d, "stage-list"), { taskPane: true })
+          await d.focus(testid(d, "board"), { taskPane: true })
         },
       },
       {
-        note: "A step opens to its tasks. Each starts with a failing test, then the code that makes it pass.",
+        note: "The step in work is open with its tasks. Each starts with a failing test, then the code that makes it pass.",
         act: async (d) => {
-          const step = d.page.getByTestId("stage-item").filter({ hasText: "Show usage to Finance and customers" }).first()
-          await d.click(step.getByRole("button").first())
+          const step = d.page.getByTestId("slice").filter({ hasText: "Show usage to Finance and customers" }).first()
           await d.focus(step, { taskPane: true })
         },
       },
       {
         short: true,
-        note: "Progress and Code are two sides of one page. The code so far is one click away: 27 files, grouped by step.",
-        act: async (d) => {
-          await d.click(testid(d, "code-switch").getByRole("button", { name: /^Code/ }).first())
-          const code = testid(d, "review-workspace")
-          await code.waitFor({ state: "visible", timeout: 10000 })
-          await d.focus(code)
-        },
+        note: "Code stands after the steps, the same from every one of them. The code so far: 27 files, grouped by step.",
+        act: openCode,
       },
       {
         short: true,
@@ -442,7 +450,7 @@ export const CHAPTERS = [
         act: async (d) => {
           await d.go(at("now"))
           const sidebar = await side(d)
-          await d.click(sidebar.getByRole("tab", { name: "Conversation", exact: true }))
+          await d.click(sidebar.getByRole("tab", { name: /conversation$/i }))
           await d.focus(sidebar)
         },
       },
@@ -457,17 +465,17 @@ export const CHAPTERS = [
       {
         note: "The task’s usage value so far, per step and model: recorded Copilot credits where available, otherwise API-price estimates.",
         act: async (d) => {
-          // On a phone the cost sits under More, which the trigger opens first.
-          if (phone(d)) return d.click(await action(d, "Cost", "What it cost"))
-          await peek(d, button(d, "Cost"), 2200)
+          await d.click(await menuRow(d, /^What it cost/))
+          await d.focus(d.page.getByRole("dialog").first())
         },
       },
       {
         note: "Prefer your own terminal or IDE? Any agent builds there, here Codex, and the App follows every step.",
         act: async (d) => {
+          await d.page.keyboard.press("Escape")
           await d.go(at("impl-outside", task, { quiet: true }))
           const sidebar = await side(d)
-          const agentTab = sidebar.getByRole("tab", { name: /^(Agent|Conversation)$/ }).first()
+          const agentTab = sidebar.getByRole("tab", { name: /^agent$|conversation$/i }).first()
           if ((await agentTab.count()) > 0) await d.click(agentTab)
           await d.focus(testid(d, "outside-lead"))
         },
@@ -494,7 +502,7 @@ export const CHAPTERS = [
           // Implement's last beats leave the session as a terminal; its conversation says what Verify does now.
           if (!phone(d)) {
             const sidebar = await side(d)
-            await d.click(sidebar.getByRole("tab", { name: "Conversation", exact: true }))
+            await d.click(sidebar.getByRole("tab", { name: /conversation$/i }))
           }
           await d.focus(testid(d, "stage-list"), { taskPane: true })
         },
@@ -516,8 +524,8 @@ export const CHAPTERS = [
       },
       {
         short: true,
-        note: "Two facts on top, from QualityLayer's own records: six of six results proven, all checks passed.",
-        act: (d) => d.focus(testid(d, "stop-facts"), { taskPane: true }),
+        note: "Beside the name, two facts from QualityLayer's own records: six of six results proven, all checks passed.",
+        act: (d) => d.focus(testid(d, "task-facts")),
       },
       {
         note: "The same six rows I approved in the Plan, now each with its proof.",
@@ -535,22 +543,17 @@ export const CHAPTERS = [
         note: "The built screens beside their designs, at a size to compare them.",
         act: async (d) => {
           await d.page.keyboard.press("Escape")
-          await d.focus(await fold(d, "stop-screens"), { taskPane: true })
+          await d.focus(await openFact(d, "stop-screens"))
         },
       },
       {
         short: true,
-        note: "The switch turns the page to its code: all 61 files, grouped by step, with a line on why each one changed. I mark what I have viewed, and a comment goes on any line.",
-        act: async (d) => {
-          await d.click(testid(d, "code-switch").getByRole("button", { name: /^Code/ }).first())
-          const code = testid(d, "review-workspace")
-          await code.waitFor({ state: "visible", timeout: 10000 })
-          await d.focus(code)
-        },
+        note: "Code opens the whole change: all 61 files, grouped by step, with a line on why each one changed. I mark what I have viewed, and a comment goes on any line.",
+        act: openCode,
       },
       {
         short: true,
-        note: "My second decision: Approve, or Request changes with my comments. If someone else approves, Request review on GitHub.",
+        note: "My second decision: Approve result, or Request changes with my comments. If someone else approves, the menu has Request review on GitHub.",
         act: async (d) => {
           await d.go(at("verify"))
           await d.focus(testid(d, "review-approval-actions"))
@@ -561,7 +564,7 @@ export const CHAPTERS = [
         note: "Create pull request shows what it will push and a description to edit. Nothing is pushed before that click.",
         act: async (d) => {
           await d.go(at("approved"))
-          await d.click(await action(d, "Create pull request"))
+          await d.click(testid(d, "open-create-pr-sheet"))
           await d.focus(d.page.getByRole("dialog").first())
         },
       },
@@ -612,7 +615,7 @@ export const CHAPTERS = [
         },
       },
       {
-        note: "The session stays in reach from the agent's menu in the header: interrupt it, stop it, or resume it later.",
+        note: "The session stays in reach from the agent's menu at the top right: interrupt it, stop it, or resume it later.",
         act: async (d) => {
           await d.page.keyboard.press("Escape")
           await peek(d, testid(d, "interaction-agent-chip"), 2000)
@@ -671,35 +674,36 @@ export const CHAPTERS = [
       },
       {
         short: true,
-        note: "Press Annotate, then click any part of the page: it is selected with its path, and a field opens beside it. Selecting alone sends nothing.",
-        webNote: "Annotate is on: click any part of the page to ask its agent about it. Selecting alone sends nothing.",
+        note: "Press Edit and click a text: rewrite it right there, or choose Tell the agent. Anything else on the page opens the field at once. Nothing is sent yet.",
+        webNote: "Edit is on: click a text to rewrite it, or anything else to say what should change. Nothing is sent yet.",
         web: async (d) => {
-          await d.click(testid(d, "artifact-feedback"))
+          await d.click(testid(d, "artifact-edit"))
           await d.focus(testid(d, "artifact-canvas"))
-          // The page takes the keyboard while Annotate is on; the guide's arrow keys need it back.
+          // The page takes the keyboard while Edit is on; the guide's arrow keys need it back.
           await d.page.locator('[data-testid="artifact-page-frame"]').first().evaluate((frame) => frame.blur())
         },
         act: async (d) => {
-          await d.click(testid(d, "artifact-feedback"))
+          await d.click(testid(d, "artifact-edit"))
           const spot = d.page.frameLocator('[data-testid="artifact-page-frame"]').getByRole("button", { name: /Switch to usage/ }).first()
           await d.clickSpot(spot)
+          await d.click(testid(d, "spot-tools").getByRole("button", { name: "Tell the agent…" }))
           await testid(d, "quick-ask").waitFor({ state: "visible", timeout: 15000 })
           await d.focus(testid(d, "quick-ask"))
         },
       },
       {
         short: true,
-        note: "Say what should change: show who switched the account last. Send hands it to the agent with the place attached; when the edit lands, the changed parts glow.",
+        note: "Say what should change: show who switched the account last. Comment keeps it on the page, and Done and send hands everything to the agent; when its edit lands, the changed parts glow.",
         // The field opens where the visitor clicked; without a click yet, the page stays in view to try it.
-        webNote: "Click a part, then say in its field what should change. Send hands it to the agent with the place attached; when the edit lands, the changed parts glow.",
+        webNote: "Click a part, then say in its field what should change. Comment keeps it on the page, and Done and send hands everything to the agent; when its edit lands, the changed parts glow.",
         web: async (d) => {
           const field = testid(d, "quick-ask")
           if (!(await field.isVisible())) return d.focus(testid(d, "artifact-canvas"))
-          await d.type(field.getByRole("textbox", { name: /^Message for/ }), "Show who switched this account last, right under the button.")
+          await d.type(field.getByRole("textbox", { name: "Your comment" }), "Show who switched this account last, right under the button.")
           await d.focus(field)
         },
         act: async (d) => {
-          const request = testid(d, "quick-ask").getByRole("textbox", { name: /^Message for/ })
+          const request = testid(d, "quick-ask").getByRole("textbox", { name: "Your comment" })
           await request.waitFor({ timeout: 15000 })
           await d.type(request, "Show who switched this account last, right under the button.")
           await d.focus(testid(d, "quick-ask"))

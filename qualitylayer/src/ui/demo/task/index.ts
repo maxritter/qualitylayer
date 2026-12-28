@@ -131,7 +131,7 @@ function gateFor(where: MomentShape, now: number): TaskDetail["gate"] {
       id: "demo-final",
       target: "final",
       targets: ["final"],
-      opened: now - 4 * 60 * 60_000,
+      opened: now - 12 * 60_000,
       decision: "pending",
       settled: false,
     } as TaskDetail["gate"]

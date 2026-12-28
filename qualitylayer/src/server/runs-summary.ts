@@ -137,6 +137,7 @@ export async function summarizeRun(
     agent: run.agent,
     launchFiles: run.launchFiles,
     sharedPlan: run.sharedPlan,
+    sharedDesign: run.sharedDesign,
     toolsFolder: dirname(agentEntry(ctx)),
     answers: settings?.answers,
     artifactPrompt: run.purpose.kind === "artifact" ? run.purpose.request : undefined,

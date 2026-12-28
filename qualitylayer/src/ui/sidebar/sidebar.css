@@ -71,6 +71,9 @@
   .rs-seg:not([data-files="true"]) {
     grid-template-columns: 1fr 1fr;
   }
+  .rs-seg:has(> :only-child) {
+    grid-template-columns: 1fr;
+  }
   /* A really narrow head (the App Model's railhead rule): the tab icons give their room to the names. */
   @container railhead (max-width: 300px) {
     .rs-seg {
@@ -129,8 +132,7 @@
   .rs-ib:focus-visible,
   .rs-act:focus-visible,
   .rs-hb:focus-visible,
-  .q-filechip:focus-visible,
-  .rs-crumb .back:focus-visible {
+  .q-filechip:focus-visible {
     outline: 2px solid var(--ql-accent);
     outline-offset: 1px;
   }
@@ -282,71 +284,12 @@
     text-align: center;
   }
 
-  /* ── The slim bar above a file read from the Files tab ── */
-  .rs-crumb {
-    display: flex;
-    flex: none;
-    align-items: center;
-    gap: 10px;
-    min-width: 0;
-    padding: 8px 32px;
-    border-bottom: 1px solid var(--ql-line);
-    color: var(--ql-text-dim);
-    font-size: 12.5px;
-  }
-  .rs-crumb .back {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    gap: 6px;
-    padding: 2px 6px 2px 2px;
-    border: 0;
-    border-radius: 6px;
-    background: none;
-    color: var(--ql-text-muted);
-    font: inherit;
-    white-space: nowrap;
-    cursor: pointer;
-  }
-  .rs-crumb .back:hover {
-    color: var(--ql-text);
-  }
-  .rs-crumb .back svg {
-    width: 14px;
-    height: 14px;
-  }
-  .rs-crumb .fname {
-    min-width: 0;
-    overflow: hidden;
-    color: var(--ql-text);
-    font-family: var(--font-mono);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .rs-crumb .acts {
-    display: flex;
-    flex: none;
-    align-items: center;
-    gap: 2px;
-    margin-left: auto;
-  }
-  .rs-crumb .rs-ib svg {
-    width: 13px;
-    height: 13px;
-  }
-
   /* With the sidebar open the page column narrows before the window does: the step line's actions
      take their own row, as they do in a narrow window, so its sentence keeps its width. */
   @container (max-width: 899.98px) {
     .q-step .act {
       flex-basis: 100%;
       margin-left: 0;
-    }
-  }
-  @media (max-width: 899.98px) {
-    .rs-crumb {
-      padding-right: 20px;
-      padding-left: 20px;
     }
   }
   .rs-seg.rs-view-tabs {
@@ -356,17 +299,64 @@
   .rs-agent-view-tabs {
     display: contents;
   }
+  /* A tab is never narrower than its words: a longer agent name takes its room from the others. */
   .rs-seg.rs-view-tabs [role="tab"] {
-    flex: 1 1 0;
+    flex: 1 1 auto;
     min-width: 28px;
     padding-inline: 7px;
     white-space: nowrap;
+  }
+  /* What the agent does now opens right beside its tab, before Terminal and Files. */
+  .rs-top:has(> .tb-agent-status) {
+    reading-flow: flex-visual;
+  }
+  .rs-top:has(> .tb-agent-status) > .rs-view-tabs {
+    display: contents;
+  }
+  .rs-top:has(> .tb-agent-status):has(> .rs-view-tabs) > :not(.rs-view-tabs, .tb-agent-status) {
+    order: 3;
+  }
+  .rs-top:has(> .tb-agent-status) > .rs-view-tabs [role="tab"] {
+    order: 2;
+  }
+  .rs-top:has(> .tb-agent-status) > .rs-view-tabs .rs-agent-view-tabs > * [role="tab"]:first-child,
+  .rs-top:has(> .tb-agent-status) > .rs-view-tabs[data-files-first] > [role="tab"] {
+    order: 0;
+  }
+  .rs-top > .tb-agent-status {
+    order: 1;
+  }
+  .rs-seg.rs-view-tabs .rs-tab-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .rs-works {
+    margin-left: 6px;
+    color: var(--ql-text-muted);
+    font-size: 12.5px;
+    font-weight: 400;
   }
   .rs-seg.rs-view-tabs [role="tab"] > svg {
     display: block;
     flex: none;
     width: 13px;
     height: 13px;
+  }
+  /* The turning ring says it works; the word goes before the name is cut. */
+  @container railhead ((max-width: 370px) or ((min-width: 420.02px) and (max-width: 460px))) {
+    .rs-works {
+      display: none;
+    }
+  }
+  @container railhead (max-width: 300px) {
+    .rs-seg.rs-view-tabs .tb-agent,
+    .rs-top > * {
+      margin-inline: -2.5px;
+    }
+    .rs-seg.rs-view-tabs [role="tab"]:first-child {
+      gap: 4px;
+    }
   }
   @container railhead (max-width: 420px) {
     .rs-seg.rs-view-tabs [role="tab"]:not([aria-selected="true"]) .rs-tab-label,

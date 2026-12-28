@@ -2,7 +2,7 @@
 
 Build the approved Plan from start to finish without stopping. Scale to size (`pace` in `next --json`): build small changes directly; for larger work, split into cohesive parts and delegate disjoint parts to subagents (on `subagent_model` when the reply names one) while keeping shared files under one owner.
 
-**Done when** every planned deliverable works and every Done means step ran green on the built working tree. Then run `qualitylayer build done` and follow its `then_do`.
+**Done when** every planned deliverable works and every Done means step ran green on the built working tree; one the Plan leaves to the person (`By you:`) is asked with `qualitylayer question ask` once it can be tried, never ticked for them. Then run `qualitylayer build done` and follow its `then_do`.
 
 ## Build flow
 

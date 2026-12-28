@@ -1,0 +1,34 @@
+/* What an edited page adds to the bar and to the page itself. The bar's own parts are the task bar's. */
+
+.edit-note {
+  color: var(--ql-text-muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.edit-discard {
+  display: grid;
+  gap: 10px;
+  width: max-content;
+  font-size: 13px;
+}
+.edit-discard > b {
+  font-weight: 550;
+}
+.edit-discard > span {
+  display: flex;
+  gap: 6px;
+}
+.tb-spot {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--ql-border);
+  border-radius: 9px;
+  background: var(--ql-surface);
+  color: var(--ql-text);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+  font-size: 13px;
+}

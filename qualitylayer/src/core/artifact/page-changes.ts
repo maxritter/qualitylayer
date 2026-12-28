@@ -77,18 +77,23 @@ export function pageChanges(before: string, after: string): PageChange[] {
 }
 
 const LONGEST = 600
-const quoted = (text: string) =>
-  text.length > LONGEST ? `${text.slice(0, LONGEST).trimEnd()}…` : text
+const BEFORE = "   Before: "
+const AFTER = "   After: "
+const flat = (text: string) => text.replace(/\s+/g, " ").trim()
+const quoted = (given: string) => {
+  const text = flat(given)
+  return text.length > LONGEST ? `${text.slice(0, LONGEST).trimEnd()}…` : text
+}
 
 function changeLines(change: PageChange, at: number): string {
   const { under, before, after, look } = change
   const place = under === "" ? "Top of the page" : under
   const words =
     before === after
-      ? [`   ${quoted(after)}`]
+      ? [`   Text: ${quoted(after)}`]
       : [
-          ...(before === "" ? [] : [`   Before: ${quoted(before)}`]),
-          after === "" ? "   Now removed." : `   After: ${quoted(after)}`,
+          ...(before === "" ? [] : [`${BEFORE}${quoted(before)}`]),
+          after === "" ? "   Now removed." : `${AFTER}${quoted(after)}`,
         ]
   return [`${at + 1}. ${quoted(place)}`, ...words, ...(look ? [`   Now ${look}.`] : [])].join("\n")
 }
@@ -130,14 +135,13 @@ export function changesMessage(
   return `${head}${follow}\n\n${listed(changes)}`
 }
 
-/** The person's own words in a message to their agent: of a page they changed, what its texts say now. */
-export function ownTexts(message: string): string {
-  if (textsChanged(message) === null) return message
-  return message
-    .split("\n")
-    .filter((line) => line.startsWith("   ") && !line.startsWith("   Before: "))
-    .map((line) => line.replace(/^ {3}(?:After: )?/, ""))
-    .join("\n")
+/**
+ * Whether `quote` is a text the person wrote on a page they changed, whole as this message tells it. A
+ * part of one is not: the words beside their change were not theirs. Null for any other message.
+ */
+export function wroteOnPage(message: string, quote: string): boolean | null {
+  if (textsChanged(message) === null) return null
+  return message.split("\n").includes(`${AFTER}${flat(quote)}`)
 }
 
 /** How many texts such a message is about, for a person who reads it back; null for their own words. */

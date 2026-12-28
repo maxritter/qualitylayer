@@ -95,6 +95,7 @@ export async function writeTemporaryLaunchFiles(
   try {
     const saved = await saveAttachments(ctx, { runtimeDir: temporary }, "files", files, {
       plan: true,
+      design: true,
     })
     // saveAttachments nests under attachments; the final folder is intentionally self-contained.
     await rename(join(temporary, "attachments", "files"), join(temporary, "files"))

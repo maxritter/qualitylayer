@@ -26,7 +26,9 @@ async function open(page: Page, width: number, scheme: (typeof SCHEMES)[number])
   await page.setViewportSize({ width, height: width === 1440 ? 900 : 720 })
   await page.emulateMedia({ colorScheme: scheme })
   await page.goto("/app-demo/")
-  await page.waitForSelector('[data-testid="sidebar"]:visible, .ir-topbar:visible')
+  await page.waitForSelector(
+    '[data-testid="sidebar"]:visible, [data-testid="interaction-topbar"]:visible',
+  )
   await tooltipsSettled(page)
   await expect
     .poll(() => page.evaluate(() => getComputedStyle(document.documentElement).colorScheme))

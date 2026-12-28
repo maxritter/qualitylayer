@@ -47,6 +47,10 @@ export default defineConfig(({ mode }) => ({
     sitemapPlugin(),
     prerenderPlugin(),
   ].filter(Boolean),
+  // In development the libraries are gathered before the first page opens. The App's demo cannot be read for
+  // that (its pages are text imports), and one failed read left all of them to be found while someone
+  // clicks, with a reload each time.
+  optimizeDeps: { entries: ["index.html"] },
   resolve: {
     // The lifecycle names its routes and optional steps from the product's own tables.
     alias: { "@ql": path.resolve(import.meta.dirname, "../../qualitylayer/src") },

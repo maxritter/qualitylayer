@@ -83,6 +83,8 @@ export function startRequest(choice: {
   values: PlanningDefaults
   /** The launch file holding the person's existing plan; the server adopts it as the original. */
   fromPlan?: string
+  /** The launch file holding the shared page the task builds from. */
+  design?: string
   /** The ticket link the task starts from; `prompt` is then the words beside it. */
   from?: string
   title?: string
@@ -121,6 +123,7 @@ export function startRequest(choice: {
           : choice.kind,
       ...(choice.from !== undefined ? { from: choice.from } : {}),
       ...(choice.fromPlan !== undefined ? { fromPlan: choice.fromPlan } : {}),
+      ...(choice.design !== undefined ? { design: choice.design } : {}),
     },
     allocateTask: true,
     cwd: choice.cwd,

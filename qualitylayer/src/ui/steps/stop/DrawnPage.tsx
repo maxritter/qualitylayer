@@ -1,9 +1,17 @@
 // The page the agent drew for a stop, at its full length in the task's own scroller: no box and no
-// second scrollbar. Annotate or selected words open the quick field on the spot.
+// second scrollbar. Selected words, or while it is edited any place on it, open the quick field there.
 
-import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react"
+import {
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react"
 import type { ArtifactWhere } from "../../api.ts"
-import { FeedbackHint, SelectionChip } from "../../artifact/ArtifactFeedback.tsx"
+import { SelectionChip } from "../../artifact/ArtifactFeedback.tsx"
 import {
   type ArtifactColumn,
   type ArtifactLayout,
@@ -15,16 +23,21 @@ import {
 } from "../../artifact/ArtifactPageFrame.tsx"
 import type { ArtifactHostValue } from "../../artifact/ArtifactPreview.tsx"
 import { useViewportRoom } from "../../artifact/artifact-preview-hooks.ts"
+import { pageKey } from "../../artifact/edit/note-store.ts"
+import { SpotTools } from "../../artifact/edit/SpotTools.tsx"
 import { type PageEditor, usePageEditor } from "../../artifact/edit/use-page-editor.ts"
+import { useReceived } from "../../artifact/ReceivedPins.tsx"
 import { PREVIEW_SURFACE, previewDelivery } from "../../artifact/use-preview-ask.ts"
 import { LoadingState } from "../../kit/LoadingState.tsx"
 import { QuickAskHost } from "../../quick-ask/QuickAsk.tsx"
 import type { EditTold } from "./edit-told.ts"
 import { type PageJumps, pageJumps, readAt, scrollerOf } from "./page-jumps.ts"
 import { inAppLook, PAGE_BLEED, usePageLook } from "./page-look.ts"
+import type { DrawnVersion } from "./page-versions.ts"
 import { useBlankPage } from "./use-blank-page.ts"
-import { type DrawnVersion, useDrawnPage } from "./use-drawn-page.ts"
+import { useDrawnPage } from "./use-drawn-page.ts"
 import { type KeepComment, usePageAsk } from "./use-page-ask.ts"
+import { type StopNotes, useStopNotes } from "./use-stop-notes.ts"
 import { useVersionLayouts } from "./use-version-layouts.ts"
 
 /** Scrolled this far past the top of the page, the person reads and nothing moves by itself. */
@@ -32,11 +45,14 @@ const READING_FROM = 48
 /** Room for a page whose length is not known yet. */
 const UNKNOWN_LENGTH = 640
 
-/** What the frame above the page can do with it: jump to a heading, switch Annotate. */
+/** What the bars above the page can do with it: jump to a heading, edit it. */
 export type DrawnPageHandle = PageJumps & {
-  annotate: { on: boolean; toggle: () => void } | null
   /** Edit on the page; null where the page is not the person's to change any more. */
   editor: PageEditor | null
+  /** The comments that wait for Done. */
+  notes: number
+  /** Done sent them, and they wait in the App for the agent. */
+  queued: boolean
   /** The person changed the page beside it (its source, a variation): shows it as it is now. */
   refresh: () => void
   /** The version on the screen: what Copy and Export beside the title work on. */
@@ -64,39 +80,61 @@ function useSelectedWords(box: RefObject<HTMLDivElement | null>) {
   return state
 }
 
-/** What is typed on the page goes to its source; Annotate rests meanwhile. */
+/** What is typed on the page goes to its source; the comments made meanwhile end with it. */
 function useStopEditor({
   task,
   file,
   html,
-  edit,
-  ask,
-  adopt,
+  notes,
+  tell,
+  page,
 }: {
   task: string
   file: string
   html: string | undefined
-  /** Absent where nobody changes the page any more. */
-  edit: EditTold | undefined
-  ask: ReturnType<typeof usePageAsk>
-  adopt: (html: string, redraw: boolean) => void
+  notes: StopNotes
+  tell: (data: Record<string, unknown>) => void
+  page: Pick<
+    ReturnType<typeof useDrawnPage>,
+    "shown" | "changing" | "adopt" | "unsaved" | "retry" | "settled" | "newer" | "showNewer"
+  >
 }): PageEditor | null {
   const where = useMemo<ArtifactWhere>(() => ({ scope: "task", id: task }), [task])
-  const { tellRef, setArmed } = ask
-  const tell = useCallback((data: Record<string, unknown>) => tellRef.current?.(data), [tellRef])
-  const can = edit !== undefined && html !== undefined
-  const editor = usePageEditor({ where, file, html, can, tell, onPage: adopt, deliver: edit })
+  const { deliver, comments } = notes
+  const can = deliver !== undefined && html !== undefined
+  const editor = usePageEditor({
+    ...{ where, file, html, can, tell, deliver, comments },
+    ...{
+      onSend: page.changing,
+      onPage: page.adopt,
+      onLost: page.unsaved,
+      frameNow: () => page.shown?.n,
+    },
+  })
+  // Edit begins once the newest version stands still: nothing takes its place under the cursor.
+  const [starting, setStarting] = useState(false)
+  const { settled, newer, showNewer } = page
+  const { start } = editor
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another state of the page is what goes on
+  useEffect(() => {
+    if (!starting) return
+    if (newer !== null) showNewer()
+    if (!settled) return
+    setStarting(false)
+    if (can) start()
+  }, [starting, settled, newer, can])
   if (!can && !editor.on) return null
   return {
     ...editor,
     start: () => {
-      setArmed(false)
-      editor.start()
+      // Its agent may have written since: what is read now is where Edit begins.
+      page.retry()
+      setStarting(true)
     },
   }
 }
 
-/** While Annotate is on, how to choose a place; for selected words, the way to comment on them. */
+/** For selected words, the way to say what should change there. */
 function AskHere({
   ask,
   selection,
@@ -107,10 +145,6 @@ function AskHere({
   clear: () => void
 }) {
   const { onMark } = ask
-  if (ask.armed)
-    return (
-      <FeedbackHint places={ask.places} adding={ask.adding} onCancel={() => ask.handleEscape()} />
-    )
   if (selection === null || onMark === undefined) return null
   return (
     <SelectionChip
@@ -123,13 +157,40 @@ function AskHere({
   )
 }
 
-const annotateOf = (ask: ReturnType<typeof usePageAsk>, shown: DrawnVersion | null) =>
-  ask.canAsk && shown !== null ? { on: ask.armed, toggle: () => ask.setArmed(!ask.armed) } : null
+/** Over the page in front: the tools of the chosen text, and the comments that came with the page. */
+function OverPage({
+  editor,
+  ask,
+  notes,
+  received,
+  located,
+}: {
+  editor: PageEditor | null
+  ask: ReturnType<typeof usePageAsk>
+  notes: StopNotes
+  received: ReturnType<typeof useReceived>
+  located: readonly LocatedPlace[]
+}) {
+  return (
+    <>
+      {editor?.on ? (
+        <SpotTools
+          editor={editor}
+          scale={1}
+          tell={
+            ask.onMark === undefined ? undefined : () => ask.tellRef.current?.({ kind: "edit-ask" })
+          }
+          told={notes.toldAt(editor.chosen?.box)}
+        />
+      ) : null}
+      {received?.draw({ located, scale: 1, file: null })}
+    </>
+  )
+}
 
-/** What the tools beside the title show of Edit, a fixed number of values. */
+/** What the bars show of Edit, a fixed number of values. */
 const editorSays = (editor: PageEditor | null) => [
   editor?.on,
-  editor?.view,
   editor?.chosen,
   editor?.canUndo,
   editor?.canRedo,
@@ -194,6 +255,7 @@ function VersionFrame({
       <ArtifactPageFrame
         {...frame}
         html={inAppLook(version.drawn ?? version.html, worn.first)}
+        now={inAppLook(version.html, worn.first)}
         look={worn.look}
         scale={1}
         full
@@ -220,10 +282,12 @@ function Versions({
   attempt: number
   blank: boolean
   worn: NonNullable<ReturnType<typeof usePageLook>>
+  /** What stands over the version in front. */
+  over: ReactNode
   laidOut: (version: DrawnVersion, said: ArtifactLayout) => void
   own: (version: DrawnVersion) => Partial<FrameProps>
 }) {
-  const { height, laidOut, own, ...each } = frame
+  const { height, laidOut, own, over, ...each } = frame
   const versions = [shown, next].filter((version) => version !== null)
   if (versions.length === 0) return null
   return (
@@ -239,12 +303,14 @@ function Versions({
           own={own(version)}
         />
       ))}
+      {over}
     </div>
   )
 }
 
 export function DrawnPage({
   task,
+  step,
   host,
   file,
   title,
@@ -262,6 +328,8 @@ export function DrawnPage({
   onSeen,
 }: {
   task: string
+  /** Its stage, as a link to this page names it. */
+  step: string
   host: ArtifactHostValue
   file: string
   title: string
@@ -295,28 +363,47 @@ export function DrawnPage({
     file,
     signal,
     isReading: () => writing.current || (readAt(box.current)?.y ?? 0) > READING_FROM,
+    isWriting: () => writing.current,
   })
   const { shown, next, newer, promote, showNewer } = page
   const html = shown?.html
   const blank = useBlankPage(shown, page.retry, onSeen)
+  const notes = useStopNotes({ page: pageKey({ scope: "task", id: task }, file), keep, edit })
+  const [edits, setEdits] = useState(false)
   const ask = usePageAsk({
     ask: host.ask ?? undefined,
     keep,
+    note: edits ? notes.field : undefined,
     file,
     title,
     html: html ?? "",
+    drawn: shown?.drawn ?? html ?? "",
   })
+  const { tellRef } = ask
+  const tell = useCallback((data: Record<string, unknown>) => tellRef.current?.(data), [tellRef])
   const editor = useStopEditor({
     task,
     file,
     html: blank.retry === null ? html : undefined,
-    edit,
-    ask,
-    adopt: page.adopt,
+    notes,
+    tell,
+    page,
   })
-  writing.current = ask.armed || ask.places > 0 || editor?.on === true
+  const editing = editor?.on === true
+  useEffect(() => setEdits(editing), [editing])
+  writing.current = ask.places > 0 || editing
   const [selection, setSelection] = useSelectedWords(box)
-  const pins = useMemo(() => [...savedPins, ...ask.pins], [ask.pins, savedPins])
+  const pins = useMemo(
+    () => [...savedPins, ...notes.pins, ...ask.pins],
+    [ask.pins, savedPins, notes.pins],
+  )
+  const received = useReceived({ task, step }, { version: signal })
+  const from = received?.places
+  const wanted = useMemo(
+    () => [...places, ...notes.places, ...(from ?? [])],
+    [places, notes.places, from],
+  )
+  const [located, setLocated] = useState<readonly LocatedPlace[]>([])
   const { layout, layouts, laidOut } = useVersionLayouts({
     box,
     cache: host.cache,
@@ -333,11 +420,12 @@ export function DrawnPage({
   handleRef.current = {
     ...pageJumps(box, layout, (data) => ask.tellRef.current?.(data)),
     failed,
-    annotate: annotateOf(ask, blank.retry === null ? shown : null),
     editor,
+    notes: notes.count,
+    queued: notes.queued,
     refresh: () => {
       host.load(file).then(
-        (now) => page.adopt(now, true),
+        (now) => page.adopt(now, { redraw: true }),
         () => undefined,
       )
     },
@@ -348,8 +436,8 @@ export function DrawnPage({
   }
   // biome-ignore lint/correctness/useExhaustiveDependencies: these are what the handle offers
   useEffect(onHandle, [
-    ask.armed,
-    ask.canAsk,
+    notes.count,
+    notes.queued,
     layout,
     newer,
     column,
@@ -363,13 +451,16 @@ export function DrawnPage({
     blank: written ? "none" : "card",
     onTrouble: (trouble) => blank.onTrouble(version, trouble),
     onAsk: ask.onMark,
-    armed: ask.armed,
     tellRef: ask.tellRef,
     edit: editor?.frame,
     onEdit: editor?.onSaid,
     pins,
-    places,
-    onLocated,
+    places: wanted,
+    onLocated: (said) => {
+      setLocated(said)
+      notes.onLocated(said)
+      onLocated(said)
+    },
     onColumn: setColumn,
     code: code.files,
     onCode: code.open,
@@ -378,13 +469,7 @@ export function DrawnPage({
     ...(ask.onMark !== undefined ? { onMark: ask.onMark } : {}),
   })
   return (
-    <div
-      className="stop-drawn"
-      ref={box}
-      data-testid="stop-page"
-      data-armed={ask.armed || undefined}
-      hidden={aside}
-    >
+    <div className="stop-drawn" ref={box} data-testid="stop-page" hidden={aside}>
       {editor?.on ? null : (
         <AskHere ask={ask} selection={selection} clear={() => setSelection(null)} />
       )}
@@ -405,6 +490,17 @@ export function DrawnPage({
           theme={host.theme}
           laidOut={laidOut}
           own={own}
+          over={
+            aside ? null : (
+              <OverPage
+                editor={editor}
+                ask={ask}
+                notes={notes}
+                received={received}
+                located={located}
+              />
+            )
+          }
         />
       ) : null}
       <AskField ask={host.ask} file={file} />

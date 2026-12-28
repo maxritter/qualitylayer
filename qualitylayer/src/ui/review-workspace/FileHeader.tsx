@@ -38,7 +38,11 @@ export function FileHeader({
         <FileIcon path={file.path} size={14} />
         <span className="rw-path" title={file.path}>
           {file.from !== undefined ? <span className="dim">{file.from} → </span> : null}
-          <span className="dim rw-path-dir">{dir}</span>
+          {dir === "" ? null : (
+            <span className="dim rw-path-dir">
+              <span>{dir.replace(/\/$/, "")}</span>/
+            </span>
+          )}
           <b>{name}</b>
         </span>
         <span className="rw-stat">

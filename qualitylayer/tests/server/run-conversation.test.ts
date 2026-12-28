@@ -4,6 +4,7 @@ import { join } from "node:path"
 import type { ServerWebSocket } from "bun"
 import {
   addPending,
+  clearPending,
   isOpen,
   isViewed,
   newApprovalId,
@@ -11,6 +12,7 @@ import {
 } from "../../src/core/conversation/approvals.ts"
 import { claudeProjectSlug } from "../../src/core/conversation/locate.ts"
 import { clearConversationCache } from "../../src/core/conversation/service.ts"
+import type { PendingApproval } from "../../src/core/conversation/types.ts"
 import { createRun, updateRun } from "../../src/core/run/registry.ts"
 import { keyOf } from "../../src/core/task/binding.ts"
 import { type AgentSocketData, RunAttachments } from "../../src/server/runs.ts"
@@ -322,7 +324,7 @@ async function viewers(key: string, port: number) {
     const file = join(w.home, "approvals", `claude-code-${keyOf(SESSION)}`, "viewing.json")
     return JSON.parse(readFileSync(file, "utf8")) as { openedAt: number; at: number }
   }
-  const wait = async (approval = newApprovalId()) => {
+  const wait = async (approval = newApprovalId(), target = "bun test") => {
     const added = await addPending(
       repo.ctx,
       {
@@ -330,8 +332,9 @@ async function viewers(key: string, port: number) {
         agent: "claude-code",
         name: "Bash",
         tool: "shell",
-        target: "bun test",
+        target,
         canAllowSession: true,
+        unanswered: "asks" as const,
         createdAt: new Date().toISOString(),
         session: SESSION,
       },
@@ -353,6 +356,7 @@ async function viewers(key: string, port: number) {
     open,
     marker,
     wait,
+    ctx: repo.ctx,
     route: `/api/agent-runs/${run.id}/conversation`,
     done: async () => {
       // The stand-in windows have no socket to close.
@@ -519,6 +523,35 @@ test("two answers at once through the route: one is taken, the other gets a 409"
       .map((response) => response.status)
       .sort()
     expect(statuses).toEqual([200, 409, 409])
+  } finally {
+    await v.done()
+  }
+})
+
+test("a long command reaches the App whole; a cut one is refused with the reason, then handed to the terminal", async () => {
+  const v = await viewers("conversation-long", 41985)
+  try {
+    const answer = (id: string, behavior: string) =>
+      v.call(`/api/agent-runs/${v.run.id}/approvals/${id}`, v.capable, "POST", { behavior })
+    const listed = async () =>
+      ((await (await v.call(v.route, v.capable)).json()) as { approvals?: PendingApproval[] })
+        .approvals ?? []
+    const long = "x".repeat(20_000)
+    const whole = await v.wait(undefined, long)
+    expect(await listed()).toMatchObject([{ id: whole, target: long, cut: false }])
+    expect((await answer(whole, "allow")).status).toBe(200)
+    await clearPending(v.ctx, "claude-code", SESSION, whole)
+
+    const cut = await v.wait(undefined, `${long}x`)
+    expect(await listed()).toMatchObject([{ id: cut, cut: true }])
+    const refused = await answer(cut, "allow")
+    expect(refused.status).toBe(409)
+    expect(await refused.json()).toEqual({
+      error: "This command is too long to show here. Read it in the terminal.",
+    })
+    expect((await answer(cut, "terminal")).status).toBe(200)
+    expect(await listed()).toEqual([])
+    expect((await answer(cut, "nonsense")).status).toBe(400)
   } finally {
     await v.done()
   }

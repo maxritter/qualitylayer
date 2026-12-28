@@ -360,11 +360,11 @@
 }
 
 /* Reorder: the dragged group dims, a 2 px accent line shows where it lands (board "Reorder"). */
-.pj.dragging {
+:is(.pj, .lib-prj).dragging {
   opacity: 0.4;
 }
-.pj.drop-before::before,
-.pj.drop-after::after {
+:is(.pj, .lib-prj).drop-before::before,
+:is(.pj, .lib-prj).drop-after::after {
   content: "";
   position: absolute;
   left: 4px;
@@ -395,11 +395,11 @@
   height: 12px;
   color: var(--ql-text-muted);
 }
-.pj-head.can-drag:hover .pj-tilebox .pj-tile {
+:is(.pj-head, .lib-ph).can-drag:hover .pj-tilebox .pj-tile {
   color: transparent;
   cursor: grab;
 }
-.pj-head.can-drag:hover .pj-grip {
+:is(.pj-head, .lib-ph).can-drag:hover .pj-grip {
   display: block;
 }
 
@@ -799,51 +799,6 @@
   font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-/* The task header: the origin, a slash, then the title, on the title's row; the branch line and the
-   reading chip go below them. */
-[data-origin="true"] {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: 8px;
-}
-[data-origin="true"] > .q-title {
-  flex: 1 1 0;
-  min-width: 0;
-}
-[data-origin="true"] > .q-sub {
-  flex-basis: 100%;
-}
-/* The shell's header lays the title, the branch and the reading chip in one row itself (shell.css). */
-.ir-topbar[data-unified="true"] > .q-head > [data-origin="true"]:has(.q-pick-pill) {
-  flex-wrap: nowrap;
-  gap: 8px;
-}
-.ir-topbar[data-unified="true"] > .q-head > [data-origin="true"]:has(.q-pick-pill) > .q-title {
-  flex: 0 1 auto;
-}
-.ir-topbar[data-unified="true"] > .q-head > [data-origin="true"]:has(.q-pick-pill) > .q-sub {
-  flex-basis: auto;
-}
-[data-origin="true"] > [data-origin-host] {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 8px;
-  max-width: 40%;
-  min-width: 0;
-}
-[data-origin="true"] > [data-origin-host]:not(:empty)::after {
-  content: "/";
-  color: var(--ql-text-dim);
-  font-weight: 400;
-}
-/* A phone keeps the title in the shell's top bar (shell.css hides it here): the origin goes with it. */
-@media (max-width: 480px) {
-  [data-origin="true"] > [data-origin-host] {
-    display: none;
-  }
 }
 
 @media (max-width: 899.98px) {

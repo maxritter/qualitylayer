@@ -98,12 +98,10 @@ test("a removed task draft is not fetched again while its viewer leaves; restori
           file={file}
           version={version}
           back={{ label: "Back to Plan", onClick: back }}
-          status={null}
           rail={{ open: false, onToggle: () => {} }}
           fullScreen={false}
           onFullScreen={() => {}}
           menu={null}
-          compact={false}
           reload={() => {}}
         />
       </>
@@ -160,20 +158,72 @@ test("a link to a sibling page still offers the whole task draft menu", async ()
         file={file}
         version={0}
         back={{ label: "Plan", onClick: () => {} }}
-        status={null}
         rail={{ open: false, onToggle: () => {} }}
         fullScreen={false}
         onFullScreen={() => {}}
         menu={null}
-        compact={false}
         reload={() => {}}
       />
     )
   }
   const view = rtl.render(<Host />)
   await view.findByTestId("artifact-page-frame")
-  rtl.fireEvent.click(view.getByRole("button", { name: "More artifact tools" }))
+  rtl.fireEvent.click(view.getByRole("button", { name: "More: this artifact" }))
   const menu = await view.findByRole("menu")
   for (const name of ["Rename…", "Duplicate…", "Delete…"])
     expect(rtl.within(menu).queryByRole("menuitem", { name })).toBeTruthy()
+})
+
+test("a text edited where nobody works is done, not sent; with an agent at work it is sent", async () => {
+  const world = stepPageApi("plan")
+  const realFetch = globalThis.fetch
+  const edited = {
+    ...{ ok: true, revision: "r2", locked: null, units: [], canUndo: true, canRedo: false },
+    changes: [{ under: "", before: "Pay per seat", after: "Pay per request" }],
+  }
+  globalThis.fetch = Object.assign(
+    async (...call: Parameters<typeof fetch>) =>
+      /\/edit(\?|$)/.test(String(call[0])) ? Response.json(edited) : realFetch(...call),
+    { preconnect: realFetch.preconnect },
+  )
+  const session = {
+    ...{ agent: "codex", phase: "plan", state: "busy", checkout: "/fixture" },
+    ...{ since: Date.now(), heartbeat: Date.now() },
+  }
+  try {
+    for (const [now, label] of [
+      [null, "Done"],
+      [session, "Done and send"],
+    ] as const) {
+      const task = { ...world.task(), session: now } as ReturnType<typeof world.task>
+      const file = (await world.api.taskArtifacts(task.id)).task[0]?.file ?? ""
+      function Host() {
+        const state = useTaskArtifacts(world.api, task, 0, () => {})
+        return (
+          <TaskArtifactView
+            api={world.api}
+            task={task}
+            state={state}
+            file={file}
+            version={0}
+            back={{ label: "Plan", onClick: () => {} }}
+            rail={{ open: false, onToggle: () => {} }}
+            fullScreen={false}
+            onFullScreen={() => {}}
+            menu={null}
+            request={() => ({}) as never}
+            reload={() => {}}
+          />
+        )
+      }
+      const view = rtl.render(<Host />)
+      await view.findByTestId("artifact-page-frame")
+      rtl.fireEvent.click(await view.findByTestId("artifact-edit"))
+      await rtl.waitFor(() => expect(view.getByTestId("edit-count").textContent).toBe("1 edit"))
+      expect(view.getByTestId("edit-done").textContent).toBe(label)
+      view.unmount()
+    }
+  } finally {
+    globalThis.fetch = realFetch
+  }
 })

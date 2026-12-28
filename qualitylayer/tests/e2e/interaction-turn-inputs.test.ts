@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test"
+import { selectBatchQuestion } from "../helpers/app-by-selector.ts"
 import { findChrome, launchChrome } from "../helpers/chrome.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
 import { planWithDoneMeans, writePlanBody } from "../helpers/scriptedAgent.ts"
 import { ensureBuilt, tmpRepo } from "../helpers/tmpRepo.ts"
-import { selectBatchQuestion } from "../release/person-actions.ts"
 
 test("More, literal own words and the recommended row work independently in a narrow batch", async () => {
   await ensureBuilt()

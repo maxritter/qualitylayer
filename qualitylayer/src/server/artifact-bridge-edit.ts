@@ -3,11 +3,14 @@
 // change (core/artifact/page-units.ts); this finds each in the page by its tag, words and position, and
 // only where the page shows exactly what the source says. What a script drew, the proof and recorded
 // pictures stay locked. It answers with words and the numbers of the text's own inner elements, never with
-// markup. Part of the bridge (artifact-bridge.ts), so `post` is the bridge's own.
+// markup. Where the App takes marks, a click on anything that is no text of the source chooses it as a place
+// to comment on, and so does a chosen text once the App asks for it. Part of the bridge
+// (artifact-bridge.ts), so `post`, `spot` and `choose` are the bridge's own.
 
 export const PAGE_EDIT = `
   const EDIT_CLOSED = "script,style,noscript,template,textarea,svg,math,iframe,object,select,pre,[data-ql-proof],[data-ql-bridge-ui]";
   const EDIT_CSS = "[data-ql-text]{cursor:text !important}[data-ql-text]:hover:not([data-ql-chosen],:has([data-ql-text]:hover)){outline:1.5px dashed rgb(32 118 197 / 70%) !important;outline-offset:4px !important}[data-ql-chosen]{outline:2px solid #2076c5 !important;outline-offset:4px !important}[data-ql-bare][data-ql-chosen]{border-radius:4px !important}[data-ql-chosen][contenteditable]{cursor:text !important;user-select:text !important;-webkit-user-select:text !important;-webkit-user-modify:read-write !important}td[data-ql-text],th[data-ql-text]{outline-offset:-1px !important}td[data-ql-chosen],th[data-ql-chosen]{outline-offset:-2px !important}[data-ql-evidence],[data-ql-evidence-missing]{cursor:not-allowed !important}";
+  const ASK_CSS = "[data-ql-hover]{outline:1.5px dashed rgb(32 118 197 / 70%) !important;outline-offset:2px !important;cursor:pointer !important}[data-ql-evidence],[data-ql-evidence-missing]{cursor:pointer !important}";
   let editStyle = null;
   let editing = null, textUnits = new Map(), lockTag = null;
   const flatWords = (text) => String(text || "").replace(/\\s+/g, " ").trim();
@@ -68,8 +71,9 @@ export const PAGE_EDIT = `
     if (!editing) { post({ kind: "edit-chosen", unit: null }); return; }
     const unit = textUnits.get(editing.el);
     if (!unit) return;
+    const r = editing.el.getBoundingClientRect();
     const block = isBlock(editing.el), cell = /^(TD|TH|CAPTION)$/.test(editing.el.tagName);
-    post({ kind: "edit-chosen", unit: unit.id, text: unit.text, align: alignOf(editing.el), space: Math.round(parseFloat(getComputedStyle(editing.el).getPropertyValue(editing.spaceBy)) || 0), spaceBy: editing.spaceBy, canAlign: block, canSpace: block && !cell });
+    post({ kind: "edit-chosen", unit: unit.id, text: unit.text, align: alignOf(editing.el), space: Math.round(parseFloat(getComputedStyle(editing.el).getPropertyValue(editing.spaceBy)) || 0), spaceBy: editing.spaceBy, canAlign: block, canSpace: block && !cell, box: { x: Math.round(r.left + scrollX), y: Math.round(r.top + scrollY), width: Math.round(r.width), height: Math.round(r.height) } });
   };
   // A text as it was: its nodes, not a string, so an element inside keeps what the page's script gave it.
   const takeNodes = (parent) => Array.from(parent.childNodes).map((node) => ({ node, text: node.nodeType === 3 ? node.data : null, inside: node.nodeType === 1 ? takeNodes(node) : null }));
@@ -179,9 +183,12 @@ export const PAGE_EDIT = `
     lockTag.style.cssText = "position:absolute;z-index:2147483647;pointer-events:none;display:flex;align-items:center;gap:5px;padding:3px 8px;border-radius:6px;background:#1f2937;color:#fff;font:500 12px/1.35 system-ui,sans-serif;white-space:nowrap;left:" + Math.round(r.left + scrollX + 8) + "px;top:" + Math.round(r.top + scrollY + 8) + "px";
     document.documentElement.appendChild(lockTag);
   };
-  let editOn = false, editAt = null;
+  let editOn = false, editAt = null, later = null;
+  addEventListener("DOMContentLoaded", () => { if (later) { const said = later; later = null; setEdit(said); } });
   // The mode says it again with every change of the App's: only another source or another state is news.
+  // Heard while the page is still arriving, it waits: a text that is not there yet could not be found again.
   const setEdit = (data) => {
+    if (document.readyState === "loading") { later = data; return; }
     const on = data.on === true;
     if (!on && editOn) leaveText();
     if (on && data.at !== editAt && Array.isArray(data.units)) { editAt = data.at; markTexts(data.units); }
@@ -190,12 +197,14 @@ export const PAGE_EDIT = `
     if (on) {
       editStyle = document.createElement("style");
       editStyle.setAttribute("data-ql-bridge-ui", "1");
-      editStyle.textContent = EDIT_CSS;
+      editStyle.textContent = EDIT_CSS + (commenting() ? ASK_CSS : "");
       (document.head || document.documentElement).appendChild(editStyle);
       if (typeof data.choose === "string") chooseById(data.choose);
       return;
     }
     editAt = null;
+    asking = false;
+    unhover();
     markTexts([]);
     editStyle.remove();
     dropLock();
@@ -206,10 +215,17 @@ export const PAGE_EDIT = `
     for (const [el, each] of textUnits) if (each.id === unit) { el.style.setProperty(property, String(value)); if (editing && editing.el === el) sayChosen(); }
   };
   const chooseById = (id) => { for (const [el, unit] of textUnits) if (unit.id === id) { chooseText(el); return; } };
+  // A press that chooses a place to comment on, until it is let go: the marks below take it from here.
+  let asking = false;
+  const commenting = () => marking && selecting;
+  const asksHere = (event, el) => event.button === 0 && commenting() && (!el || addNext || (event.shiftKey && chosen.length > 0));
   // While the page is edited its own controls rest: a button is a text here, a link leads nowhere.
   const restPage = (event) => {
     if (!editOn) return;
     const el = unitAt(event.target);
+    if (event.type === "pointerdown" && asksHere(event, el)) { asking = true; leaveText(); }
+    if (asking) return;
+    if (event.type === "click") trailingPointer = false;
     event.stopImmediatePropagation();
     if (event.type === "pointerdown") {
       if (event.button !== 0) return;
@@ -226,6 +242,7 @@ export const PAGE_EDIT = `
     if (!editOn) return;
     const picture = event.target instanceof Element ? event.target.closest("[data-ql-evidence],[data-ql-evidence-missing]") : null;
     if (picture) showLock(picture); else dropLock();
+    if (commenting() && !asking) hoverPlace(unitAt(event.target) && !addNext ? null : event.target);
   }, true);
   addEventListener("pointerout", (event) => { if (!event.relatedTarget) dropLock(); }, true);
   // Leaving the page for the App's tools keeps the words; the text stays chosen for alignment and space.
@@ -235,6 +252,8 @@ export const PAGE_EDIT = `
   addEventListener("keydown", (event) => {
     if (!editOn || event.isComposing) return;
     const typing = Boolean(editing && editing.typing);
+    // A control or a picture the keyboard stands on is commented on the way a text is typed in.
+    if (event.key === "Enter" && !editing && commenting()) { const at = deepActive(); if (at && at !== document.body) { event.preventDefault(); event.stopImmediatePropagation(); const r = at.getBoundingClientRect(); spot(at, r.left + scrollX, r.top + scrollY, event.shiftKey); return; } }
     if (event.key === "Escape" && editing) { event.preventDefault(); event.stopImmediatePropagation(); if (typing) undoTyping(); else leaveText(); return; }
     if (event.key === "Enter" && !(typing && event.shiftKey) && editing) { event.preventDefault(); event.stopImmediatePropagation(); if (typing) keepText(); else typeAtEnd(editing.el); return; }
     // The App's own letters (zoom, feedback) rest while the page is edited.
@@ -256,6 +275,10 @@ export const PAGE_EDIT = `
   }, true);
   const onEditMessage = (data) => {
     if (data.kind === "edit-look") { setLook(data); return true; }
+    if (data.kind === "edit-ask") {
+      if (editing && commenting()) { const { el } = editing; leaveText(); choose(el, el.getBoundingClientRect().top + scrollY, false); }
+      return true;
+    }
     if (data.kind === "edit-keep") { keepText(); post({ kind: "edit-kept" }); return true; }
     return false;
   };

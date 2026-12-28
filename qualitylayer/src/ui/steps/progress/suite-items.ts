@@ -51,7 +51,13 @@ function liveItem(
   }
   const at = live?.steps[step.id]
   if (!at) return { ...row, state: "waiting" }
-  if (at.outcome) return { ...row, state: OUTCOME_STATE[at.outcome], since: at.started }
+  if (at.outcome)
+    return {
+      ...row,
+      state: OUTCOME_STATE[at.outcome],
+      since: at.started,
+      ...(at.off ? { word: "Not run" } : {}),
+    }
   const gist = isProjectChecks(step) ? runningFiles(running) : undefined
   return {
     ...row,

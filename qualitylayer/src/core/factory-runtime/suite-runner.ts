@@ -29,6 +29,7 @@ import type { SuiteFact } from "./reducer.ts"
 import { regressionTest } from "./regression-test.ts"
 import { trackedChanged, untrackedChanges } from "./suite-drift.ts"
 import type { SuiteWatch } from "./suite-progress.ts"
+import { type ChoiceOrigins, stepOff, switchedOff } from "./switched-off.ts"
 
 export type SuiteRunInput = {
   scope: ComponentScope
@@ -38,6 +39,8 @@ export type SuiteRunInput = {
   base: string
   changedFiles: readonly string[]
   params?: ConditionInput["params"]
+  /** Where each of those choices was made, for the words of a check that is off. */
+  origins?: ChoiceOrigins["parameters"]
   point?: ComponentCheckRecord["point"]
   /** The factory whose own commands these are: a built-in one needs no permission. */
   owner: { builtIn: boolean; id: string; commandSetDigest?: string }
@@ -45,7 +48,7 @@ export type SuiteRunInput = {
   pinned?: FactorySpec["components"]
   /** Untracked outputs with their contents at the end of the last attempt. */
   ownOutput?: Readonly<Record<string, string>>
-  /** A report the Verify runner already made on this code; without one the suite asks for its own. */
+  /** A report the Verify runner already made on this code; what it lacks, the suite asks for itself. */
   report?: DeterministicVerifyReport
   /** Told as each check starts and ends, for the App's list. */
   watch?: SuiteWatch
@@ -102,41 +105,43 @@ const notRun = (reason: string, summary = "Not run"): CheckResult => ({
   reason,
 })
 
-function paramValue(input: unknown, params: ConditionInput["params"]): unknown {
-  return typeof input === "object" && input !== null && "param" in input
-    ? params?.[(input as { param: string }).param]
-    : input
-}
-
-/** Why a step does not run on this change, or null: turned off, or its condition does not hold. */
-function whyNotNeeded(
-  run: Pick<SuiteRunInput, "params" | "changedFiles">,
+/** The result of a step that does not run on this change, or null: switched off, or its condition does not hold. */
+function idleResult(
+  run: Pick<SuiteRunInput, "params" | "origins" | "owner" | "changedFiles">,
   step: FactorySuiteStep,
-): string | null {
-  const off =
-    paramValue(step.enabled, run.params) === false ||
-    (step.kind === "builtin" && paramValue(step.mode, run.params) === "off")
-  if (off) return "Turned off for this task."
-  return skipReason(step.when ?? { changed: step.whenChanged }, run.changedFiles, run.params)
+): CheckResult | null {
+  const { params = {}, origins = {}, owner } = run
+  const off = stepOff({ factoryId: owner.id, parameters: origins }, params, step)
+  if (off !== null) return switchedOff(off)
+  const idle = skipReason(step.when ?? { changed: step.whenChanged }, run.changedFiles, run.params)
+  return idle === null ? null : { outcome: "not-needed", summary: idle, reason: idle }
 }
 
-/** The Verify runner's report for the built-in checks this change needs: one turned off never starts. */
-function suiteReport(ctx: Ctx, input: SuiteRunInput): Promise<DeterministicVerifyReport> {
-  const steps = input.suite.steps.filter(
-    (step): step is BuiltinStep => step.kind === "builtin" && whyNotNeeded(input, step) === null,
+/**
+ * The Verify runner's report for the built-in checks this change needs: one turned off never starts.
+ * A scan the factory's file has on runs also where Settings turned scans off: a task follows its
+ * factory's own choices (task-settings.ts), so a report made under Settings is completed here.
+ */
+async function suiteReport(ctx: Ctx, input: SuiteRunInput): Promise<DeterministicVerifyReport> {
+  const { report, suite, base } = input
+  const steps = suite.steps.filter(
+    (step): step is BuiltinStep => step.kind === "builtin" && idleResult(input, step) === null,
   )
   const uses = new Set<FactoryBuiltinCheckUse>(steps.map((step) => step.use))
-  const scans = [...uses].flatMap((use) => SCAN_OF[use] ?? [])
-  const checks = steps.find((step) => step.use === "project-checks")
-  return runDeterministicVerify(ctx, {
-    base: input.base,
+  const made = new Set(report?.security.map(({ kind }) => kind))
+  const scans = [...uses].flatMap((use) => SCAN_OF[use] ?? []).filter((kind) => !made.has(kind))
+  if (report && scans.length === 0) return report
+  const checks = report ? undefined : steps.find((step) => step.use === "project-checks")
+  const own = await runDeterministicVerify(ctx, {
+    base,
     includeChecks: checks !== undefined,
     ...(checks ? { timeoutMs: checks.timeoutSeconds * 1000 } : {}),
     includeSecurity: scans.length > 0,
     scanKinds: scans,
-    includeQlty: uses.has("qlty"),
-    includeFormal: uses.has("tla-ts"),
+    includeQlty: !report && uses.has("qlty"),
+    includeFormal: !report && uses.has("tla-ts"),
   })
+  return report ? { ...report, security: [...report.security, ...own.security] } : own
 }
 
 /** Whether the person allowed this factory's own commands on this computer. */
@@ -289,9 +294,8 @@ async function runComponent(run: Run, step: ComponentStep): Promise<ComponentChe
 }
 
 async function runStep(run: Run, step: FactorySuiteStep): Promise<ComponentCheckRecord> {
-  const idle = whyNotNeeded(run, step)
-  if (idle !== null)
-    return recordOf(run, step, { outcome: "not-needed", summary: idle, reason: idle })
+  const idle = idleResult(run, step)
+  if (idle !== null) return recordOf(run, step, idle)
   if (step.kind === "custom") return runCustom(run, step, step)
   if (step.kind === "component") return runComponent(run, step)
   if (step.use === "sonar" && step.with?.command)
@@ -327,7 +331,7 @@ export async function runFactorySuite(ctx: Ctx, input: SuiteRunInput): Promise<S
     ctx,
     before,
     reportOnce: () => {
-      asked ??= input.report ? Promise.resolve(input.report) : suiteReport(ctx, input)
+      asked ??= suiteReport(ctx, input)
       return asked
     },
   }
@@ -338,7 +342,7 @@ export async function runFactorySuite(ctx: Ctx, input: SuiteRunInput): Promise<S
     async (step) => {
       await input.watch?.(step.id)
       const record = await runStep(run, step)
-      await input.watch?.(step.id, record.outcome)
+      await input.watch?.(step.id, record)
       return record
     },
   )

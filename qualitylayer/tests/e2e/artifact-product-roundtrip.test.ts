@@ -12,10 +12,12 @@ import { readPendingWakes } from "../../src/core/run/pending-wake.ts"
 import { loadTask } from "../../src/core/task/store-identity.ts"
 import { realCtx } from "../../src/ctx.ts"
 import { createMakekitFinder } from "../../src/ctx-real-makekit.ts"
+import { artifactTools, showVariations } from "../helpers/artifactView.ts"
 import { findChrome, pairedUrl } from "../helpers/chrome.ts"
 import { chromium } from "../helpers/chromium.ts"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
 import { runAgent } from "../helpers/scriptedAgent.ts"
+import { openFact } from "../helpers/task-facts.ts"
 import { seedPlanWithArtifact } from "../helpers/taskWalk.ts"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
 import { webExpect as playwrightExpect } from "../helpers/webExpect.ts"
@@ -268,7 +270,7 @@ test.skipIf(!chrome || !makekit)(
       const taskRoute = `/task/${encodeURIComponent(id)}`
       const artifactRoute = `${taskRoute}/${encodeURIComponent(file)}`
       await openApp(page, cockpit, artifactRoute)
-      await page.getByRole("radio", { name: /^Variations/ }).click()
+      await showVariations(page)
       await page.frameLocator(".av-live iframe").locator("#shared-times").click()
       await webExpect(page.getByLabel("Selected text")).toHaveValue(story)
       await chip(page, "Product context").click()
@@ -437,8 +439,8 @@ test.skipIf(!chrome || !makekit)(
       expect(built.final.json.ok, JSON.stringify(built.final.json).slice(0, 900)).toBe(true)
       await rename(sourceDir, join(repo.root, "unavailable"))
       await page.goto(appRoute("01-plan.md"))
-      await chip(page, "Linked ideas").click()
-      await chip(page, "Link task").click()
+      await artifactTools(page).click()
+      await page.getByRole("menuitem", { name: "Add to the Board" }).click()
       await page.waitForURL((url) => url.hash.startsWith(`#/board/${encodeURIComponent(project)}/`))
       const card = page.getByRole("dialog")
       const openTask = card.getByRole("button", { name: /Review the change|Open workflow task/ })
@@ -510,20 +512,20 @@ test.skipIf(!chrome || !makekit)(
       await page.goto(appRoute("03-verify.md"))
       const verify = page.getByTestId("screen-compare")
       const backToVerify = chip(page, "Back to Verify")
-      await backToVerify.or(page.getByTestId("stop-screens")).first().waitFor()
+      await backToVerify.or(page.getByTestId("task-facts")).first().waitFor()
       if (await backToVerify.isVisible()) await backToVerify.click()
       // The recorded screen stands beside its design, one click below the page's facts.
-      await page.getByTestId("stop-screens").locator("summary").first().click()
+      await openFact(page, "stop-screens")
 
       await webExpect(verify.getByRole("region", { name: "Product evidence" })).toContainText(
         planClaim,
       )
       await webExpect(verify).not.toContainText(privateClaim)
       await webExpect(verify).not.toContainText(peopleNote)
-      await chip(page, "Annotate").click()
+      await page.getByTestId("verify-annotate-toggle").click()
       await page.getByTestId("verify-screen-annotator-overlay").click()
       const annotation = "Use the approved Compare departures action after the confirmation."
-      await page.getByRole("textbox", { name: "Annotation note" }).fill(annotation)
+      await page.getByRole("textbox", { name: "Your comment" }).fill(annotation)
       await chip(page, "Add pin").click()
       await webExpect(page.getByTestId("verify-annotation-tray")).toContainText(annotation)
       const posted = page.waitForResponse(
@@ -612,8 +614,8 @@ test.skipIf(!chrome)(
         "Booking guide",
       )
       await ownerPage.goto(`${cockpit.base}/?in=app${relativeLink}`)
-      const button = chip(ownerPage, "Linked ideas")
-      await button.click()
+      await artifactTools(ownerPage).click()
+      await ownerPage.getByRole("menuitem", { name: "Open on the Board" }).click()
       await chip(ownerPage, "Add to idea").click()
       await chip(ownerPage, /Review booking wording/).click()
       await webExpect(ownerPage.getByRole("dialog")).toBeVisible()

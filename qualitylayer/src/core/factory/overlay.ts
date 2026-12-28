@@ -151,6 +151,24 @@ function detachFromBlueprint(doc: Document, naming: EjectNaming): void {
   }
 }
 
+/** The comment lines a factory.yaml opens with. */
+const openingComment = (content: string): string => /^(?:#.*\n)*/.exec(content)?.[0] ?? ""
+
+/** A built-in's opening comment is about the built-in; its copy says what it is instead. */
+function withCopyHeader(content: string): string {
+  const [, ref = "", name] = /^# (ql\/(?:blueprint\/)?([\w-]+)): /.exec(content) ?? []
+  const source = BUILTIN_BLUEPRINT_NAMES.find((each) => each === name)
+  if (!source) return content
+  const builtin = readBuiltinBlueprintFiles(source).files["factory.yaml"]?.content ?? ""
+  const opening = openingComment(builtin)
+  if (!content.startsWith(opening)) return content
+  return [
+    `# A full copy of ${ref}, yours to change. Later updates to ${ref} do not reach it.`,
+    "# Open Factory Spec 0.2.0. Everything QualityLayer-specific sits under x-qualitylayer (profile 1).",
+    content.slice(opening.length),
+  ].join("\n")
+}
+
 /**
  * 1-click Eject: materializes `ql/standard` (or an expanded overlay factory) into completely
  * self-contained, portable `.qualitylayer/factories/<name>/` files with zero commercial headers.
@@ -165,7 +183,9 @@ export function buildEjectedFactoryFiles(
       relPath,
       content:
         relPath === "factory.yaml"
-          ? editYamlPreservingCst(file.content, (doc) => detachFromBlueprint(doc, input))
+          ? withCopyHeader(
+              editYamlPreservingCst(file.content, (doc) => detachFromBlueprint(doc, input)),
+            )
           : file.content,
     }))
     .sort((a, b) => byCode(a.relPath, b.relPath))

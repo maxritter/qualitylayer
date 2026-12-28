@@ -126,7 +126,7 @@ export function useConversationView(props: ConversationProps) {
     active && !waiting && (loaded?.state === "working" || workers.length > 0 || incomplete)
   const answered = (approval: PendingApproval, decision: ApprovalDecision) => {
     setAnswers((list) =>
-      [...list, { id: approval.id, text: answerLine(decision), at: Date.now() }].slice(
+      [...list, { id: approval.id, text: answerLine(decision, approval), at: Date.now() }].slice(
         -ANSWERS_KEPT,
       ),
     )
@@ -151,6 +151,10 @@ export function useConversationView(props: ConversationProps) {
   useEffect(() => expireAwaiting(run, now), [run, now])
   const blocks = useMemo(() => buildBlocks(events, working), [events, working])
   const ended = useMemo(() => events.findLast((event) => event.kind === "turn-end")?.id, [events])
+  const compacted = useMemo(
+    () => events.findLast((event) => event.kind === "compaction")?.id,
+    [events],
+  )
   const turnChanges = useTurnChanges(props.loadChanges, on && loaded !== undefined)
   const changes = useMemo(() => placeChanges(blocks, turnChanges), [blocks, turnChanges])
   const sessionTotal = useMemo(() => sessionChanges(turnChanges), [turnChanges])
@@ -208,6 +212,7 @@ export function useConversationView(props: ConversationProps) {
     refresh,
     showMore,
     events,
+    compacted,
     nativeQuestion,
     showQuestion,
     dismissQuestion,

@@ -223,21 +223,13 @@ for (const destination of ["another step", "another task", "unmount"] as const)
     expect(window.location.hash).toBe(before)
   })
 
-test("successful local approval leaves an already-open artifact and Reader for Implement", async () => {
+test("successful local approval leaves an already-open Reader for Implement", async () => {
   const { view, gate, start } = await mount({
     start: async () => {
       throw new Error("Synthetic retry stays available")
     },
   })
-  await rtl.act(async () => {
-    window.location.hash = routeHash({
-      view: "task",
-      id: DEMO_TASK_ID,
-      doc: "artifacts/plan-limits.html",
-    })
-    window.dispatchEvent(new HashChangeEvent("hashchange"))
-    setDocumentFullSize(true)
-  })
+  await rtl.act(async () => setDocumentFullSize(true))
   const Reader = () => <span data-testid="reader-flag">{String(useDocumentFullSize())}</span>
   const flag = rtl.render(<Reader />)
   expect(flag.getByTestId("reader-flag").textContent).toBe("true")

@@ -41,19 +41,42 @@ Run `qualitylayer factory schema --list` to inspect the pinned JSON Schemas bund
 | Key | Purpose |
 | --- | --- |
 | `surface` | `plan` \| `build` \| `checks` \| `reviews` \| `verify` \| `stage` |
-| `page` | On a `plan`, `build` or `verify` stage: a Markdown file with the sections its page always has, for example `pages/plan.md`. It takes the place of `sections` and the Plan's `blocks`. Those of a `build` stage stand on the page of the next stop. Words for a format or layout in the headings of older files are ignored ([sections](../factories/authoring.mdx#page-sections)) |
-| `suite` | Check suite QualityLayer runs itself when the agent completes this stage. A red required check sends the change back; a required check that cannot run is recorded as not run |
-| `sections` | Under `blueprint.stages.plan.x-qualitylayer.sections`, add a block with `- { component: ql/plan/blast-radius-map, after: approach }`. For a section of your own use `- { add: risks, title: Risks, as: text, after: approach }`. The schema needs `as`; it no longer changes how the page looks |
-| `parallel` | Reviews handed to fresh reviewers in this stage; the verdict each one records is its result. A review whose `mode` or `when` does not hold is not needed |
+| `page` | On a `plan`, `build` or `verify` stage: a Markdown file with [what its page always shows or leaves out](../factories/authoring.mdx#page-sections), such as `pages/plan.md`. It takes the place of `sections` and the Plan's `blocks` |
+| `suite` | Check suite QualityLayer runs itself when the agent completes this stage. A red required check sends the change back; one that cannot run is recorded as not run |
+| `sections` | On the `plan` stage: the building blocks and your own sections the Plan shows, as in the example below |
+| `parallel` | Reviews handed to fresh reviewers in this stage. One whose `when` does not hold is not needed; one whose `mode` is `off` is not run |
 | `loop` | `{ maxRounds: number \| null, onBlocked: "ask" \| "handback" \| "stop" }` |
-| `memory` | `"off"` \| `"read-only"` \| `"auto"` \| `{ read, capture, maintain }`: what the agent may do with lessons while this stage is at work. `"auto"` leaves it to Settings; no value allows more than Settings do |
+| `memory` | `"off"` \| `"read-only"` \| `"auto"` \| `{ read, capture, maintain }`: what the agent may do with lessons in this stage. `"auto"` leaves it to Settings; no value allows more than Settings do |
 | `blocks` | [Building blocks](../factories/components.mdx) whose words your agent gets in this stage. A `build-block` or `verify-block` is always your own: a `component.yaml`, and a `prompt.md` when its `description` is not enough |
 
-Some keys only describe the factory; QualityLayer does not act on them: `workspace`, `permissions.unattendedMax`, a stage's `concurrency`, `questions`, `session`, `uses` and `artifacts`, a review's `isolation`, and `whileBuilding`, which older files may still hold. It checks `benchmarks/` and `scorers/` folders against their schema and does not run them.
+```yaml
+blueprint:
+  stages:
+    plan:
+      x-qualitylayer:
+        sections:
+          # a building block, then a section of your own
+          - { component: ql/plan/blast-radius-map, after: approach }
+          - { add: risks, title: Risks, as: text, after: approach }
+```
 
-`taskTypes` with one entry decides the kind of task. A stage's and a worker's text, and the Plan sections and blocks, reach the agent in the brief of the stage they belong to, read from the version pinned to the task.
+The schema needs `as`; it no longer changes how the page looks. Words for a format or layout in the headings of older `page` files are ignored too.
 
-A gate stands under `blueprint.stages.<id>.gates.<gate>`. Its `prompt` says what the person reviews there, and the agent draws the page of that stop for it ([the page at each stop](../factories/authoring.mdx#pages)).
+- **Gates** stand under `blueprint.stages.<id>.gates.<gate>`. The `prompt` says what the person reviews there, and the agent draws [the page of that stop](../factories/authoring.mdx#pages) for it.
+- **`taskTypes`** with one entry decides the kind of task.
+- **What the agent reads** in a stage is the text of that stage and its worker, with the Plan sections and blocks, from the version pinned to the task.
+
+<details>
+<summary>Keys QualityLayer reads but does not act on</summary>
+
+- `workspace` and `permissions.unattendedMax`
+- a stage's `concurrency`, `questions`, `session`, `uses` and `artifacts`
+- a review's `isolation`
+- `whileBuilding`, which older files may still hold
+
+It checks `benchmarks/` and `scorers/` folders against their schema and does not run them.
+
+</details>
 
 ## Built-in building blocks {#blocks-catalog}
 

@@ -2,6 +2,7 @@
 // under them moves, a text is typed where it stands, and what is decided or from the records stays.
 
 import type { Locator, Page } from "@playwright/test"
+import { actualSize } from "../helpers/artifactView.ts"
 import { accessible, expect, test } from "./fixtures.ts"
 
 const TASK = "#/task/platform~demo"
@@ -31,20 +32,20 @@ async function type(page: Page, text: Locator, words: string, keep = "Enter") {
   await page.keyboard.press(keep)
 }
 
-/** Where the title row, the facts and the page's first heading stand. */
+/** Where the task's two rows, the Code tab and the page stand. */
 const places = (page: Page) =>
   page.evaluate(() => {
     const at = (selector: string) => {
       const box = document.querySelector(selector)?.getBoundingClientRect()
       return box ? [box.top, box.height] : null
     }
-    const head = document.querySelector(".stage-head") as HTMLElement
+    const head = document.querySelector("[data-testid=task-steps]") as HTMLElement
     const frame = at("[data-testid=stop-page] iframe")
-    const toCode = document.querySelector(".stage-head > .code-switch")?.getBoundingClientRect()
+    const toCode = document.querySelector("nav [data-testid=code-tab]")?.getBoundingClientRect()
     return {
       toCode: toCode?.left,
-      head: at(".stage-head"),
-      line: at(".stage-line"),
+      head: at("[data-testid=task-steps]"),
+      line: at("[data-testid=task-head]"),
       top: frame?.[0],
       over: head.scrollWidth - head.clientWidth,
     }
@@ -65,16 +66,16 @@ for (const colorScheme of ["light", "dark"] as const)
       for (const address of [PLAN, VERIFY]) {
         await open(page, address)
         const before = { ...(await places(page)), h1: await headingTop(page) }
-        expect(before.head?.[1]).toBeLessThanOrEqual(35)
+        expect(before.head?.[1]).toBeLessThanOrEqual(44)
         expect(before.over).toBeLessThanOrEqual(0)
-        if (width === 1440) expect(before.line?.[1]).toBeLessThanOrEqual(26)
+        expect(before.line?.[1]).toBeLessThanOrEqual(48)
         await page.getByTestId("stop-edit").click()
         await expect(page.getByTestId("edit-done")).toBeVisible()
         expect({ ...(await places(page)), h1: await headingTop(page) }).toEqual(before)
         const text = drawn(page).locator("p").first()
         await type(page, text, " And more.")
-        await expect(page.getByTestId("edit-count")).toHaveText("1 change")
-        await expect(page.getByTestId("edit-count").getByText("change")).toBeVisible()
+        await expect(page.getByTestId("edit-count")).toHaveText("1 edit")
+        await expect(page.getByTestId("edit-count").getByText("edit")).toBeVisible()
         expect({ ...(await places(page)), h1: await headingTop(page) }).toEqual(before)
         for (const name of ["Undo", "Redo"])
           await expect(page.getByRole("button", { name, exact: true })).toBeVisible()
@@ -82,7 +83,7 @@ for (const colorScheme of ["light", "dark"] as const)
       }
     })
 
-/** How far under the title row the note about a newer version stands. */
+/** How far under the task's rows the note about a newer version stands. */
 const noteBelowRow = (page: Page) =>
   page.evaluate(() => {
     const el = document.createElement("div")
@@ -90,7 +91,7 @@ const noteBelowRow = (page: Page) =>
     el.textContent = "A newer version of this page is here."
     document.querySelector("[data-testid=step-core]")?.prepend(el)
     const box = el.getBoundingClientRect()
-    const head = document.querySelector(".stage-head")?.getBoundingClientRect()
+    const head = document.querySelector("[data-testid=task-steps]")?.getBoundingClientRect()
     el.remove()
     return box.top - (head?.bottom ?? 0)
   })
@@ -99,25 +100,18 @@ test("Done stays in view while a text far down the page is edited", async ({ pag
   await page.setViewportSize({ width: 1440, height: 900 })
   for (const address of [PLAN, VERIFY]) {
     await open(page, address)
-    const row = page.locator(".stage-head")
+    const row = page.getByTestId("task-steps")
     const top = (await row.boundingBox())?.y as number
     await page.getByTestId("stop-edit").click()
     await drawn(page).locator("p").last().scrollIntoViewIfNeeded()
     await type(page, drawn(page).locator("p").last(), " And more.")
     expect((await places(page)).top).toBeLessThan(0)
-    await expect(page.getByTestId("edit-count")).toHaveText("1 change")
+    await expect(page.getByTestId("edit-count")).toHaveText("1 edit")
     await expect(page.getByTestId("edit-done")).toBeInViewport({ ratio: 1 })
     expect(Math.abs(((await row.boundingBox())?.y as number) - top)).toBeLessThanOrEqual(12)
     expect(await noteBelowRow(page)).toBe(8)
-    // A stage with a long name in a narrow window takes two rows: the note stands below both.
-    const title = page.locator(".stage-head > h1")
-    await title.evaluate((el) => el.append(" of the migration on both versions"))
-    await page.locator(".stage-frame").evaluate((el) => el.style.setProperty("max-width", "480px"))
-    await expect.poll(async () => (await row.boundingBox())?.height).toBeGreaterThan(50)
-    await expect.poll(() => noteBelowRow(page)).toBeCloseTo(8, 0)
-    await page.locator(".stage-frame").evaluate((el) => el.style.removeProperty("max-width"))
     await page.getByRole("button", { name: "Undo", exact: true }).click()
-    await expect(page.getByTestId("edit-count")).not.toHaveText("1 change")
+    await expect(page.getByTestId("edit-count")).not.toHaveText("1 edit")
   }
 })
 
@@ -134,7 +128,7 @@ test("a paragraph keeps its bold, a table cell takes words, Undo and Redo go in 
   const was = await bold.textContent()
   await type(page, bold, " Twice.")
   await expect(bold.locator("strong, b").first()).toHaveText(strong as string)
-  await expect(page.getByTestId("edit-count")).toHaveText("1 change")
+  await expect(page.getByTestId("edit-count")).toHaveText("1 edit")
 
   // Escape puts a text back while it is being typed.
   const heading = drawn(page).locator("h1").first()
@@ -148,7 +142,8 @@ test("a paragraph keeps its bold, a table cell takes words, Undo and Redo go in 
   const words = await cell.textContent()
   await type(page, cell, " today")
   await expect(cell).toHaveText(`${words} today`)
-  await page.getByRole("button", { name: "Align center" }).click()
+  await page.getByTestId("spot-tools").getByRole("button", { name: "Alignment" }).click()
+  await page.getByRole("menuitemradio", { name: "Align center" }).click()
   await expect(cell).toHaveCSS("text-align", "center")
   await page.getByRole("button", { name: "Undo", exact: true }).click()
   await expect(cell).not.toHaveCSS("text-align", "center")
@@ -186,56 +181,53 @@ test("the page's own controls rest while it is edited, and its records say why t
 test("no Edit on a Plan that was approved", async ({ page }) => {
   await page.goto(`/app-demo/?moment=plan-changed&story&run=plan-ready&open=text:Plan${TASK}`)
   await expect(page.getByTestId("stop-page")).toBeVisible()
-  await expect(page.getByTestId("stop-annotate")).toBeVisible()
+  await expect(drawn(page).locator("h1").first()).toBeVisible()
   await expect(page.getByTestId("stop-edit")).toHaveCount(0)
 })
 
-test("the rare tools stand behind ⋯ where the row has no room", async ({ page }) => {
+test("the rare tools stand in the ⋯ menu", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 720 })
   await open(page, VERIFY)
-  // The narrowest side the App leaves a page: what the row needs is asked of its own container.
-  await page.getByTestId("step-gist").evaluate((el) => {
-    el.style.width = "480px"
-  })
-  await expect(page.getByTestId("stage-more")).toBeVisible()
   const copy = page.getByTestId("copy-menu")
-  await expect(copy).toBeHidden()
-  await page.getByTestId("stage-more").click()
+  await expect(copy).toHaveCount(0)
+  await page.getByTestId("task-more").click()
   await expect(copy).toBeVisible()
+  await expect(page.getByTestId("stop-variations-open")).toBeVisible()
   await page.keyboard.press("Escape")
-  await expect(copy).toBeHidden()
-  for (const tool of ["stop-annotate", "stop-edit"])
-    await expect(page.getByTestId(tool)).toBeVisible()
-  expect((await places(page)).head?.[1]).toBeLessThanOrEqual(35)
+  await expect(copy).toHaveCount(0)
+  await expect(page.getByTestId("stop-edit")).toBeVisible()
+  expect((await places(page)).head?.[1]).toBeLessThanOrEqual(44)
 })
 
 test("an artifact is changed with the same tools, in its own bar", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto(CHECKOUT)
   const bar = page.getByRole("toolbar", { name: "Artifact" })
-  await expect(bar.getByRole("button", { name: "Annotate" })).toBeVisible()
+  await expect(bar.getByTestId("artifact-edit")).toBeVisible()
+  // Playwright misses a part of a scaled page in Google Chrome; a person's mouse does not.
+  await actualSize(page)
   const canvas = page.getByTestId("artifact-canvas").locator("iframe")
   const before = [await canvas.boundingBox(), (await bar.boundingBox())?.height]
   await bar.getByTestId("artifact-edit").click()
   await expect(bar.getByTestId("edit-done")).toBeVisible()
-  await expect(bar.getByRole("button", { name: "Annotate" })).toHaveCount(0)
+  await expect(bar.getByTestId("artifact-edit")).toHaveCount(0)
   expect([await canvas.boundingBox(), (await bar.boundingBox())?.height]).toEqual(before)
   const heading = page.getByTestId("artifact-canvas").frameLocator("iframe").locator("h1").first()
   const words = await heading.textContent()
   await type(page, heading, " now")
-  await expect(bar.getByTestId("edit-count")).toHaveText("1 change")
+  await expect(bar.getByTestId("edit-count")).toHaveText("1 edit")
   await accessible(page)
   await bar.getByRole("button", { name: "Undo", exact: true }).click()
   await expect(heading).toHaveText(words as string)
   await bar.getByTestId("edit-done").click()
-  await expect(bar.getByRole("button", { name: "Annotate" })).toBeVisible()
+  await expect(bar.getByTestId("artifact-edit")).toBeVisible()
 })
 
 test("Ask now sends the words of a mark at once", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, VERIFY)
-  await page.getByTestId("stop-annotate").click()
-  await drawn(page).locator("p").first().click()
+  await drawn(page).locator("p").first().click({ clickCount: 3 })
+  await page.getByTestId("artifact-feedback-chip").click()
   const field = page.getByTestId("quick-ask")
   await expect(field.getByText("With your decision")).toBeVisible()
   await field.getByRole("textbox").fill("What does Finance do first?")

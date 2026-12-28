@@ -47,7 +47,7 @@ function Stations({ active, onPick, line }: { active: number | null; onPick: (st
         })}
       </ol>
       <div className="mx-line-cap">
-        <p>After you approve the change, one button opens the pull request, if you want one.</p>
+        <p>After you approve the change, you can open a pull request.</p>
         <Link className="mx-line-link" to={`#${FIRST_STEP}`}>See each step in the App<ArrowRight size={16} aria-hidden="true" /></Link>
       </div>
     </nav>

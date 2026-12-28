@@ -584,18 +584,7 @@
     const recordHeading = React.useRef(null);
     const recordRow = React.useRef(null);
     React.useEffect(() => { if (recordOpen) recordHeading.current?.focus(); }, [recordOpen]);
-    const [measuredFold, setFold] = useState(0);
-    const fold = window.QL_WNN_MODE !== "current" && app.width <= 480 ? 3 : measuredFold;
     const r = s.route;
-    // Fold one view group into the menu per frame while the artifact or page name is cut or the bar overflows.
-    React.useLayoutEffect(() => {
-      const bar = (window.QL_WNN_MODE === "proposed" && document.querySelector('.wnn-artifact-viewbar')) || document.querySelector('[data-testid="artifact-header"]');
-      if (!bar || fold >= 3) return;
-      const cut = Array.from(bar.querySelectorAll(".ds-name,.ds-page-nm")).some((el) => el.scrollWidth > el.clientWidth + 1);
-      if (cut || bar.scrollWidth > bar.clientWidth + 1) setFold(fold + 1);
-    });
-    React.useEffect(() => setFold(0), [r.page, r.artifactName, s.navOpen, s.railOpen, s.full]);
-    React.useEffect(() => { const again = () => setFold(0); window.addEventListener("resize", again); return () => window.removeEventListener("resize", again); }, []);
     const narrow = app.width <= 640;
     const rail = !!s.railOpen && !s.full;
     const setRail = (on) => app.set({ railOpen: on });
@@ -607,34 +596,24 @@
     const theme = s.artifactTheme || s.theme;
     const device = s.artifactDevice || "desk";
     const information = () => { setInfoOpen(true); app.set({ railOpen: true, route: Object.assign({}, r, { dtab: "activity" }), pop: null }); };
-    const head = (title, f, pick) => (window.QL_WNN_ARTIFACT_HEADER || ((value) => value))(
+    const head = (title, f, pick) => (
       <div className="tb ds-head ds-open-head artifact-agent-header artifact-unified-header" data-testid="artifact-header" role="toolbar" aria-label="Artifact">
         {(!s.navOpen || narrow) && !s.full ? <IconBtn icon="panel-left" label={(narrow ? "Menu" : "Show the task list") + (QL.needsYouOf?.(app) ? " · " + QL.needsYouOf(app) + " need you" : "")} side="right" badge={QL.needsYouOf?.(app) ? (QL.needsYouOf(app) > 9 ? "9+" : QL.needsYouOf(app)) : null} onClick={() => (narrow ? app.set({ sheet: true }) : app.set({ navOpen: true }))} /> : null}
         <IconBtn icon="arrow-left" label={from ? from.label : "Back to Artifacts"} side="right" onClick={back} />
         <nav className="ds-crumbs" aria-label="Where this artifact is">
-          <button type="button" className="ds-crumb-link" onClick={() => { app.set({ libFrom: null, libReturnTo: item ? item.id : null }); app.go({ view: "artifacts" }); }}>Artifacts</button>
-          {f ? <><span className="ds-sl" aria-hidden="true">/</span><Tile f={f} xs /><span className="ds-pn" title={f.label}>{f.label}</span></> : null}
-          <span className="ds-sl" aria-hidden="true">/</span>
+          {f ? <span title={f.label}><Tile f={f} xs /></span> : null}
           <h1 className="ds-name" title={title}>{title}</h1>
           {pick ? <><span className="ds-sl" aria-hidden="true">/</span>{pick}</> : null}
         </nav>
         <span className="ds-sp" />
-        {/* By use: how it looks, the two ways to act on it (feedback, its agent), the one outward action, the rest. */}
+        {/* One row (Max, 27 December 2026): how it looks, Edit and Share, the menu, its agent. */}
         {item ? <>
-          {/* View controls sit in the free space; when the names would be cut they fold into the view menu, device first,
-              then theme, then zoom. Present always lives in that menu. */}
-          {fold < 3 ? <span className="artifact-header-zoom" role="group" aria-label="Zoom"><IconBtn icon="zoom-out" label="Zoom out · −" onClick={() => setZoom(zoom - 25)} /><button type="button" className="btn sm" aria-label={zoom === 100 ? "Fit the width" : zoom + " %, fit the width"} title="Fit the width · 0" onClick={() => setZoom(100)}>{zoom === 100 ? "Fit" : zoom + "%"}</button><IconBtn icon="zoom-in" label="Zoom in · +" onClick={() => setZoom(zoom + 25)} /></span> : null}
-          {fold < 2 ? <span className="artifact-header-seg" role="group" aria-label="Theme">{[["light", "sun", "Light"], ["dark", "moon", "Dark"]].map(([value, icon, label]) => <IconBtn key={value} icon={icon} label={label} on={theme === value} aria-pressed={theme === value} onClick={() => app.set({ artifactTheme: value })} />)}</span> : null}
-          {fold < 1 ? <span className="artifact-header-seg" role="group" aria-label="Device">{[["desk", "monitor", "Desktop"], ["phone", "smartphone", "Phone"]].map(([value, icon, label]) => <IconBtn key={value} icon={icon} label={label} on={device === value} aria-pressed={device === value} onClick={() => app.set({ artifactDevice: value })} />)}</span> : null}
-          {fold ? <span className="dv-menu"><IconBtn icon="sliders-horizontal" label="More view options" aria-haspopup="menu" aria-expanded={s.pop === "lasting-view"} on={s.pop === "lasting-view"} onClick={() => app.togglePop("lasting-view")} />{s.pop === "lasting-view" ? <div className="pop menu" role="menu" aria-label="More view options" style={{ right: 0, top: "calc(100% + 6px)" }}>
-            {fold >= 3 ? <><QL.MenuItem icon={QL.ICON["zoom.in"]} onClick={() => setZoom(zoom + 25)}>Zoom in <span className="kbd-hint">+</span></QL.MenuItem><QL.MenuItem icon={QL.ICON["zoom.out"]} onClick={() => setZoom(zoom - 25)}>Zoom out <span className="kbd-hint">−</span></QL.MenuItem><QL.MenuItem radio checked={zoom === 100} icon={QL.ICON["zoom.fit"]} onClick={() => setZoom(100)}>Fit the width <span className="kbd-hint">0</span></QL.MenuItem></> : null}
-            {fold >= 2 ? <>{fold >= 3 ? <div className="menu-sep" /> : null}{["light", "dark"].map((value) => <QL.MenuItem key={value} radio checked={theme === value} icon={QL.ICON["theme." + value]} onClick={() => app.set({ artifactTheme: value, pop: null })}>{value === "light" ? "Light" : "Dark"}</QL.MenuItem>)}</> : null}
-            {fold >= 1 ? <>{fold >= 2 ? <div className="menu-sep" /> : null}{[["desk", "Desktop"], ["phone", "Phone"]].map(([value, label]) => <QL.MenuItem key={value} radio checked={device === value} icon={QL.ICON[value === "desk" ? "device.desktop" : "device.phone"]} onClick={() => app.set({ artifactDevice: value, pop: null })}>{label}</QL.MenuItem>)}</> : null}
-          </div> : null}</span> : null}
+          <span className="artifact-header-zoom" role="group" aria-label="Zoom"><IconBtn icon="zoom-out" label="Zoom out · −" onClick={() => setZoom(zoom - 25)} /><button type="button" className="btn sm" aria-label={zoom === 100 ? "Fit the width" : zoom + " %, fit the width"} title="Fit the width · 0" onClick={() => setZoom(100)}>{zoom === 100 ? "Fit" : zoom + "%"}</button><IconBtn icon="zoom-in" label="Zoom in · +" onClick={() => setZoom(zoom + 25)} /></span>
+          <IconBtn icon={theme === "dark" ? "sun" : "moon"} label={theme === "dark" ? "Show the page in light" : "Show the page in dark"} on={theme !== s.theme} onClick={() => app.set({ artifactTheme: theme === "dark" ? "light" : "dark" })} />
           <span className="tb-sep" />
-          <button type="button" className="chip artifact-header-agent" aria-label={"Open Agent for " + item.title} title={QL.agentNameOf(s.artifactAgents?.[item.id]?.agent || s.config.planAgent || "claude") + " · " + (s.artifactAgents?.[item.id]?.status === "running" ? "working" : "ready") + " · Open Agent for " + item.title} onClick={() => app.set({ railOpen: true, route: Object.assign({}, r, { dtab: "agent" }), pop: null })}>{(() => { const run = s.artifactAgents?.[item.id]; const live = run && !["idle", "external"].includes(run.status); const named = live && ["claude", "codex", "pi", "opencode"].includes(run.agent); const shown = named ? run.agent : (s.config.planAgent || "claude"); return <><QL.AgentMark agent={shown} size={14} /><b>{QL.agentNameOf(shown)}</b>{live && run.status === "running" ? <QL.Mark state="work" sm /> : null}</>; })()}</button>
-          <span className="artifact-header-feedback-tools artifact-feedback-tools"><button ref={feedbackButton} type="button" className={"btn sm" + (s.artifactCommenting ? " on" : "")} aria-label="Annotate" aria-pressed={s.artifactCommenting} title="Select anything on the page and say what should change" onClick={() => { setAskSpot(null); app.set({ artifactCommenting: !s.artifactCommenting }); }}><Icon name="message-square-plus" size={14}/><span>Annotate</span></button><QL.ArtifactExportModel app={app} title={item.title} pages={item.pages.length}/></span>
+          <span className="artifact-header-feedback-tools artifact-feedback-tools"><button ref={feedbackButton} type="button" className={"btn sm" + (s.artifactCommenting ? " on" : "")} aria-label="Edit" aria-pressed={s.artifactCommenting} title="Edit: rewrite it, or tell the agent what to change" onClick={() => { setAskSpot(null); app.set({ artifactCommenting: !s.artifactCommenting }); }}><Icon name="pencil" size={14}/><span>Edit</span></button><QL.ArtifactExportModel app={app} title={item.title} pages={item.pages.length}/></span>
           <QL.LibMenu app={app} rec={item} here={item.project} inViewer viewerTools={[
+            { key: "device", icon: device === "phone" ? "monitor" : "smartphone", text: device === "phone" ? "Show it at desktop width" : "Show it at phone width", run: () => app.set({ artifactDevice: device === "phone" ? "desk" : "phone" }) },
             { key: "favorite", icon: "star", text: (s.libFavorites || []).includes(item.id) ? "Remove from favorites" : "Add to favorites", run: () => QL.libActions.favorite(app, item, !(s.libFavorites || []).includes(item.id)) },
             { key: "information", icon: "info", text: "Artifact information and history", run: information },
             { key: "source", icon: "history", text: "Source and history", run: () => { information(); setManageOpen(true); } },
@@ -642,8 +621,8 @@
           ]} />
           {s.full ? <IconBtn icon="minimize-2" label="Leave full screen · Esc" onClick={() => app.set({ full: false, artifactZoom: 100 })} /> : null}
         </> : null}
-        {item && !s.full ? <><span className="tb-sep" /><IconBtn icon={rail ? "panel-right-close" : "panel-right-open"} label={(rail ? "Hide" : "Show") + " artifact sidebar"} side="left" on={rail} onClick={() => setRail(!rail)} /></> : null}
-      </div>, app
+        {item && !s.full ? (() => { const run = s.artifactAgents?.[item.id], live = run && !["idle", "external"].includes(run.status); return rail ? <IconBtn icon="panel-right-close" label="Hide the agent and files" side="left" onClick={() => setRail(false)} /> : <button type="button" className="btn sm" aria-label={(live ? QL.agentNameOf(run.agent) : "No agent yet") + ". Show the agent and files"} onClick={() => setRail(true)}>{live ? <QL.AgentMark agent={run.agent} size={14} /> : <Icon name="bot" size={14} />}<span>{live ? "Agent" : "No agent"}</span><Icon name="panel-right-open" size={14} /></button>; })() : null}
+      </div>
     );
     // An artifact that is no longer in the Library: a link from a task, an old bookmark or an artifact just deleted.
     if (!item) {
@@ -697,11 +676,11 @@
         {item.archived ? <div className="lb-banner" role="status"><Icon name="archive" size={14} /><span><b>Archived {QL.agoWords(Date.now() - item.archived)}.</b> It's hidden from the Library{changing.length ? "; " + changing.map((c) => c.title).join(" and ") + " still draft on it and open it here" : ""}.</span><Btn sm onClick={() => QL.libActions.restore(app, item)}>Restore</Btn></div> : null}
         <div className="ds-work">
           <div className="ds-canvas" tabIndex={0} aria-label="Artifact page" onMouseUp={event => { if (s.artifactCommenting || event.target.closest('.artifact-feedback-selection')) return; const selection=window.getSelection(),quote=selection?.toString().trim(); if(quote?.length>=3&&selection.rangeCount){const rect=selection.getRangeAt(0).getBoundingClientRect(),bounds=event.currentTarget.getBoundingClientRect();setAskSpot({kind:"text",x:Math.round(rect.left-bounds.left),y:Math.round(rect.top-bounds.top),quote,screenX:rect.left,screenY:rect.top});}else setAskSpot(null); }}>
-            {s.artifactCommenting ? <><div className="artifact-feedback-hint" role="status"><Icon name="mouse-pointer-2" size={14}/><span>Click a spot or drag an area</span><button type="button" aria-label="Cancel feedback" onClick={() => { app.set({ artifactCommenting: false }); feedbackButton.current?.focus(); }}>Esc</button></div><button type="button" className="dv-spot-target" aria-label="Click a spot or drag an area for feedback" onPointerDown={event => { if(event.button!==0)return;event.preventDefault();event.currentTarget.setPointerCapture(event.pointerId);setDragMark({x:event.clientX,y:event.clientY,toX:event.clientX,toY:event.clientY}); }} onPointerMove={event=>{if(dragMark)setDragMark({...dragMark,toX:event.clientX,toY:event.clientY});}} onPointerCancel={()=>setDragMark(null)} onPointerUp={event => { if(!dragMark)return; const bounds=event.currentTarget.parentElement.getBoundingClientRect();markArtifact({x:Math.round(dragMark.x-bounds.left),y:Math.round(dragMark.y-bounds.top),quote:page,...(Math.abs(event.clientX-dragMark.x)+Math.abs(event.clientY-dragMark.y)>6?{region:{x:Math.round(Math.min(event.clientX,dragMark.x)-bounds.left),y:Math.round(Math.min(event.clientY,dragMark.y)-bounds.top),w:Math.round(Math.abs(event.clientX-dragMark.x)),h:Math.round(Math.abs(event.clientY-dragMark.y))}}:{})}); }} onKeyDown={event => { if(event.key==='Enter'||event.key===' '){event.preventDefault();markArtifact({x:40,y:40,quote:page});} }}/></> : null}
+            {s.artifactCommenting ? <><div className="artifact-feedback-hint" role="status"><Icon name="mouse-pointer-2" size={14}/><span>Click a text to rewrite it, or anything to say what should change</span><button type="button" aria-label="Cancel" onClick={() => { app.set({ artifactCommenting: false }); feedbackButton.current?.focus(); }}>Esc</button></div><button type="button" className="dv-spot-target" aria-label="Click a spot or drag an area for feedback" onPointerDown={event => { if(event.button!==0)return;event.preventDefault();event.currentTarget.setPointerCapture(event.pointerId);setDragMark({x:event.clientX,y:event.clientY,toX:event.clientX,toY:event.clientY}); }} onPointerMove={event=>{if(dragMark)setDragMark({...dragMark,toX:event.clientX,toY:event.clientY});}} onPointerCancel={()=>setDragMark(null)} onPointerUp={event => { if(!dragMark)return; const bounds=event.currentTarget.parentElement.getBoundingClientRect();markArtifact({x:Math.round(dragMark.x-bounds.left),y:Math.round(dragMark.y-bounds.top),quote:page,...(Math.abs(event.clientX-dragMark.x)+Math.abs(event.clientY-dragMark.y)>6?{region:{x:Math.round(Math.min(event.clientX,dragMark.x)-bounds.left),y:Math.round(Math.min(event.clientY,dragMark.y)-bounds.top),w:Math.round(Math.abs(event.clientX-dragMark.x)),h:Math.round(Math.abs(event.clientY-dragMark.y))}}:{})}); }} onKeyDown={event => { if(event.key==='Enter'||event.key===' '){event.preventDefault();markArtifact({x:40,y:40,quote:page});} }}/></> : null}
             {s.loading ? <QL.LoadingState app={app} kind="artifact" what={s.loading === "finding" ? "Opening the artifact" : "Drawing " + page} why={<>The page's script stopped: <code>TypeError: steps is undefined</code>. Other pages of {item.title} still open.</>} back={["Back to Artifacts", back]} />
               : <div className="ds-frame artifact-header-preview" data-theme={theme} style={{ width: device === "phone" ? 390 : "100%", maxWidth: "none", transform: "scale(" + zoom / 100 + ")", transformOrigin: "top left" }}><PageMock item={item} page={page} f={f} /></div>}
             {dragMark ? <div className="artifact-feedback-area" style={{left:Math.min(dragMark.x,dragMark.toX),top:Math.min(dragMark.y,dragMark.toY),width:Math.abs(dragMark.toX-dragMark.x),height:Math.abs(dragMark.toY-dragMark.y)}}/> : null}
-            {askSpot && !s.artifactCommenting ? <button type="button" className="artifact-feedback-selection" style={{left:Math.max(8,Math.min(askSpot.screenX,app.width-112)),top:Math.max(8,askSpot.screenY-34)}} onPointerDown={event=>event.preventDefault()} onClick={()=>markArtifact(askSpot)}><Icon name="message-square-plus" size={14}/>Annotate</button> : null}
+            {askSpot && !s.artifactCommenting ? <button type="button" className="artifact-feedback-selection" style={{left:Math.max(8,Math.min(askSpot.screenX,app.width-112)),top:Math.max(8,askSpot.screenY-34)}} onPointerDown={event=>event.preventDefault()} onClick={()=>markArtifact(askSpot)}><Icon name="message-square" size={14}/>Comment</button> : null}
           </div>
           {open ? (
             <aside className="rs ds-side agent-rail artifact-agent-rail" aria-label={item.title + ": Conversation, Terminal and Files"} data-testid="artifact-side" style={{ width: narrow ? "min(520px,92%)" : app.railWidth }}>

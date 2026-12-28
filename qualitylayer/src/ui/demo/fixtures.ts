@@ -108,6 +108,7 @@ function task(id: string, title: string, patch: Partial<TaskDetail>): TaskDetail
   const slices = planned ? slicesOf(id, finished) : []
   const total = slices.reduce((n, s) => n + s.tasks.length, 0)
   const checked = slices.reduce((n, s) => n + s.tasks.filter((t) => t.checked).length, 0)
+  const shipped = patch.closing?.shipped
   return {
     ...ON_STANDARD,
     id,
@@ -122,7 +123,8 @@ function task(id: string, title: string, patch: Partial<TaskDetail>): TaskDetail
     stage,
     ...verifyModeField(modeOfStage(stage)),
     iterations: 0,
-    created: time - 2 * 3600_000,
+    // A shipped task began before the day it shipped.
+    created: (shipped ? Date.parse(shipped) : time) - 2 * 3600_000,
     dir: `/demo/${project}/docs/plans/${slug}`,
     archived: false,
     branch: "main",

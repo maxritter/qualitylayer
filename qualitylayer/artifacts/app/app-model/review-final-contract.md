@@ -1,5 +1,7 @@
 # Review: code first, final decision last
 
+Since 27 December 2026 Code is a tab beside the steps: a click on any step or Esc leaves it, and there is no Finish code review button. The dated decision below keeps the old name.
+
 Approved by Max on 3 November: the viewed-progress row sits above the change map and Review the code uses the existing filled accent button. Finish code review closes the workspace directly to its opening view; it does not open a completion menu, mark unread files viewed, send a review, or approve the task. Actual recorded reading progress and saved comments remain available. Max explicitly said to treat both changes as approved and include them in12.9 without another browser-preview approval.
 
 Status: The adopted Review surface is recorded as built in `coverage.json`, with its retained 12.4 parity evidence. Max directly authorized implementation and release 12.4 while away and waived further design approval. The 30 October approve-only synchronization now passes the scoped source/model comparisons at 1440/1024 in both themes, including its settled step mark and retained Review. Evidence: `combined-audit-2026-10-30/opus-model-code-review/fix/render-final-stable`. Installed-candidate qualification and the requested native visual opinion remain separate. Preview: `review-simplified.html#review-final`.
@@ -47,7 +49,7 @@ Default Approve does not push. Its menu explicitly chooses Approve and create PR
 
 ### After the approval
 
-Max, 3 November and 23 December 2026: approval does not end the conversation. A shipped task is landing until Git shows the merge (a merged pull request, the approved head in the base, or a merge that changes nothing: squash, rebase, cherry-pick) or the person chooses Mark as merged in More. While landing, Resume and a fresh conversation work, and the result page stays readable. One line in the header says what the change still lacks, with the one button that goes with it; the Workflow model's `after-approval.html` holds every state. There is no card with the change's files: the pull request sheet names them.
+Max, 3 November and 23 December 2026: approval does not end the conversation. A shipped task is landing until Git shows the merge (a merged pull request, the approved head in the base, or a merge that changes nothing: squash, rebase, cherry-pick) or the person chooses Mark as merged in More. While landing, Continue previous session and a fresh conversation work, and the result page stays readable. One line in the header says what the change still lacks, with the one button that goes with it; the Workflow model's `after-approval.html` holds every state. There is no card with the change's files: the pull request sheet names them.
 
 Commits after the approval make the task Needs you, and the header offers View the change and Approve change, which approves only that head. The dialog holds the commits, the file list and the patch of the approved head against the pending head as Git reads it (a commit made outside QualityLayer's receipts included; the patch stops at 400 KB with the line "Showing the first 400 KB" and the file list stays complete), so the head Approve change approves is always the one shown. With an open pull request they are listed quietly and the merge accepts them. Tasks shipped before the landing record stay closed unless Git shows their merge.
 

@@ -89,6 +89,8 @@ test("standalone viewer keeps local metadata without mounting retired hosted rea
   expect(view.queryByRole("button", { name: "Give feedback on a spot" })).toBeNull()
   expect(view.queryByRole("tab", { name: "Feedback" })).toBeNull()
   expect(network.mock.calls.map(([url]) => url)).toEqual([
+    // This computer's own record of sharing: the link the page has, and comments that came with it.
+    "/api/projects/web/artifacts/.qualitylayer%2Fartifacts%2Fapp-model%2Findex.html/share/received",
     // How many variations the page has, for the switch above it.
     "/api/projects/web/artifacts/.qualitylayer%2Fartifacts%2Fapp-model%2Findex.html/canvas",
     "/api/projects/web/board?compact=1",

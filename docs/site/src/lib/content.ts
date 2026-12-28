@@ -5,13 +5,13 @@ const faq = (question: string, answer: string): Faq => ({ question, answer });
 
 export const FAQS: Faq[] = [
   faq("Can I use my existing agents and subscriptions?", "Yes. Use your coding agent's existing login or API key. QualityLayer adds no AI usage bill."),
-  faq("How is this different from plan mode?", "Plan mode ends with a plan. QualityLayer draws it as a page you approve, builds it test first, runs your checks and can have another agent review the result. Then you get a second page: what was built, how it was proven, and the code beside it."),
+  faq("How is this different from plan mode?", "Plan mode ends with a plan. QualityLayer goes on after you approve it: your agent builds the change test first, your checks run, and you get a second page with the result and how it was proven."),
   faq(
     "Where do my code and plans live?",
     "QualityLayer keeps pages, plans and evidence as files in your project, and they stay there until you share them. It doesn’t host your code or project work. Your coding agent sends context to its provider under your own account and settings.",
   ),
   faq("What about small changes and bugs?", "A small change gets a small page, and your agent reproduces a bug before it plans the fix. For free-form work, use Chat and turn it into a task when it needs a plan."),
-  faq("Can I work in the App or my own agent?", "Both. Run your agent beside your task in the App or browser, or stay in your own terminal or IDE. There, each page opens in your browser and you approve in the chat. We recommend Herdr Desktop: its side panel shows your tasks beside your agent."),
+  faq("Can I work in the App or my own agent?", "Both. In your own terminal or IDE, each page opens in your browser and you approve in the chat. We recommend Herdr Desktop: its side panel shows your tasks beside your agent."),
   faq("Can I share a factory with my team in Git?", "Yes. Commit the factory's YAML, and everyone who pulls the repository gets it. Each person keeps their own agent and models."),
   faq(
     "Can I read the source?",

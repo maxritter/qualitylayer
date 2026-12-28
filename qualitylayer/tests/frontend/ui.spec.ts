@@ -48,7 +48,8 @@ test("Settings navigation and stored theme survive browser refresh", async ({ pa
   await expect(section("Agents")).toBeFocused()
   await page.keyboard.press("ArrowUp")
   await expect(section("General")).toBeFocused()
-  for (let i = 0; i < 12; i++) await page.keyboard.press("ArrowDown")
+  const below = (await sections.getByRole("button").count()) - 1
+  for (let i = 0; i < below; i++) await page.keyboard.press("ArrowDown")
   await expect(section("About")).toBeFocused()
   await page.keyboard.press("Enter")
   await expect(section("About")).toHaveAttribute("aria-current", "page")

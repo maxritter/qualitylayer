@@ -3,6 +3,7 @@ import type { AnsweredQuestion, Question } from "../../src/core/task/question.ts
 import type { TaskDetail } from "../../src/ui/api.ts"
 import { mountDom, type Rtl, unmountDom } from "../helpers/dom.ts"
 import { stepPageApi } from "../helpers/stepPageApi.ts"
+import { chooseFromMore } from "../helpers/taskMore.ts"
 
 const rtl: Rtl = await mountDom()
 const { App } = await import("../../src/ui/App.tsx")
@@ -82,18 +83,20 @@ test("attention counts human questions and the Plan and final gates while build 
       onCopy: () => {},
       reload: () => {},
       live: { busy: false, decide: async () => true, quote: () => {} },
+      asks: { attention: null, onAction: () => {}, waking: false, pendingApproval: null },
+      onRevealTurn: () => {},
     } as unknown as import("../../src/ui/interaction/props.ts").TaskSurfaceProps
-    const mounted = rtl.render(<TaskTopBar {...props} actions={false} />)
-    const pill = mounted.container.querySelector<HTMLButtonElement>(".ir-turn-pill")
+    const mounted = rtl.render(<TaskTopBar {...props} />)
+    const ask = mounted.container.querySelector(".tb-ask-words")
     const result = {
       attention: attentionCount(task, view, snapshot),
-      text: pill?.textContent ?? null,
+      text: ask?.textContent ?? null,
       approval: mounted.queryAllByRole("button", { name: "Approve Plan" }).length,
     }
     mounted.unmount()
     return result
   }
-  expect(show(base)).toEqual({ attention: 1, text: "Your turn · 1", approval: 0 })
+  expect(show(base)).toEqual({ attention: 1, text: "1 thing for you", approval: 0 })
   const answer = {
     id: q.id,
     number: 1,
@@ -169,7 +172,7 @@ test("attention counts human questions and the Plan and final gates while build 
   })
   expect(show(empty, { stage: "implement", action: "implement" }, "implement")).toEqual({
     attention: 1,
-    text: "Your turn · 1",
+    text: "1 thing for you",
     approval: 0,
   })
   expect(show(empty, needed, "verify")).toEqual({ attention: 0, text: null, approval: 0 })
@@ -596,7 +599,7 @@ test("current-question shortcuts work from navigation without taking editable, d
   ).toBe("Send")
 })
 
-test("a waiting agent chip opens actual status instead of jumping to the turn", async () => {
+test("a waiting agent chip opens actual status", async () => {
   const world = stepPageApi("plan")
   const task = {
     ...world.task(),
@@ -610,12 +613,10 @@ test("a waiting agent chip opens actual status instead of jumping to the turn", 
       checkout: "/fixture",
     },
   } as TaskDetail
-  const jump = mock(() => {})
-  const view = rtl.render(<AgentChip task={task} api={world.api} onCopy={() => {}} onGo={jump} />)
+  const view = rtl.render(<AgentChip task={task} api={world.api} onCopy={() => {}} />)
   rtl.fireEvent.click(view.getByRole("button", { name: "Agent status · Codex · waits for you" }))
   expect(await view.findByTestId("interaction-status-panel")).toBeTruthy()
   expect(view.getByTestId("status-panel-body").textContent).toContain("1 open for you")
-  expect(jump).not.toHaveBeenCalled()
 })
 
 test("the header hides dollars and requested cost separates known prices from tokens", async () => {
@@ -650,10 +651,8 @@ test("the header hides dollars and requested cost separates known prices from to
     reload: () => {},
   } as unknown as import("../../src/ui/interaction/props.ts").TaskSurfaceProps
   const view = rtl.render(<TaskTopBar {...props} cost={cost} />)
-  const button = view.getByRole("button", { name: "Cost" })
-  expect(view.getByTestId("task-header-actions").textContent).not.toContain("$")
-  expect(view.getByTestId("task-header-actions").textContent).not.toContain("tokens")
-  rtl.fireEvent.click(button)
+  expect(view.getByTestId("task-head").textContent).not.toMatch(/\$|tokens/)
+  await chooseFromMore(rtl, view, /^What it cost/)
   expect(await view.findByTestId("cost-headline")).toBeTruthy()
   expect(view.getByTestId("cost-headline").querySelector("b")?.textContent).toBe("$4.00")
   expect(view.getByTestId("cost-headline").textContent).not.toMatch(/tokens|\+/)
@@ -669,9 +668,9 @@ test("the header hides dollars and requested cost separates known prices from to
       }}
     />,
   )
-  rtl.fireEvent.click(missing.getByRole("button", { name: "Cost" }))
+  await chooseFromMore(rtl, missing, /^What it cost/)
   expect((await missing.findByTestId("cost-headline")).querySelector("b")?.textContent).toBe("—")
-  expect(missing.getByTestId("task-header-actions").textContent).not.toContain("$0.00")
+  expect(missing.getByTestId("task-head").textContent).not.toContain("$0.00")
 })
 
 describe("the current App ask", () => {

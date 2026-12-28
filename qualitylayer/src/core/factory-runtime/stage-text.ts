@@ -5,7 +5,8 @@
 import { phaseText } from "#workflow"
 import type { Ctx } from "../../ctx.ts"
 import type { FactoryStageDef, ResolvedFactoryRun, StageSurface } from "../../factory-contracts.ts"
-import { pageText } from "../factory/page-schema.ts"
+import { withoutNotice } from "../../workflow/notice.ts"
+import { leftOut, pageText } from "../factory/page-schema.ts"
 import { stopOf, stopPageName } from "../stop/names.ts"
 import type { Task } from "../task/store.ts"
 import { readTaskFactoryRun } from "./pin-store.ts"
@@ -40,15 +41,32 @@ export function stopAsk(
   return gate.prompt.trim() || (ASK[stage.surface] ?? "Review what this stage found.")
 }
 
-/** How to draw the page of `stop`, and what its factory always wants on it. */
-export function drawPage(stop: string, ask: string, always = ""): string {
+/** A Plan shows everything before it exists, a result what came of it; another stage tells its own case. */
+const SHAPE: Partial<Record<StageSurface, string>> = { plan: "page-plan", verify: "page-result" }
+
+/** How to draw the page of `stop`: what belongs on it at such a stage, and what its factory always wants. */
+export function drawPage(
+  stop: string,
+  ask: string,
+  {
+    surface = "stage",
+    always = "",
+    never = [],
+  }: { surface?: StageSurface; always?: string; never?: readonly string[] } = {},
+): string {
+  const shape = withoutNotice(phaseText(SHAPE[surface] ?? "page-stage") ?? "").trimEnd()
   const text = (phaseText("page") ?? "")
     .trimEnd()
     .replaceAll("{page}", stopPageName(stop))
+    .replace("{shape}", () => shape)
     .replace("{ask}", () => ask)
-  return always === ""
-    ? text
-    : `${text}\n\n**This factory wants these parts on the page,** in the form that shows them best. One for the proof is the empty section above. Leave out an *only if* that does not apply.\n\n${always}`
+  const wants =
+    always &&
+    `**This factory wants these parts on the page,** in the form that shows them best. One for the proof is the empty section above. Leave out an *only if* that does not apply.\n\n${always}`
+  const spares =
+    never.length > 0 &&
+    `**This factory leaves these off the page:** ${never.join("; ")}. Should the person need one of them to decide, one sentence says it where it matters.`
+  return [text, wants, spares].filter(Boolean).join("\n\n")
 }
 
 /** One stage's brief beside the workflow's own text: the factory's words for it, then its page. */
@@ -67,7 +85,15 @@ export function stageText(run: ResolvedFactoryRun, stageId: string): string {
   return [
     ...(parts.length > 0 ? [`## ${stage.displayName} in the ${run.factoryName} factory`] : []),
     ...parts,
-    ...(ask === null ? [] : [drawPage(stage.id, ask, pageText(run, stage))]),
+    ...(ask === null
+      ? []
+      : [
+          drawPage(stage.id, ask, {
+            surface: stage.surface,
+            always: pageText(run, stage),
+            never: leftOut(run, stage),
+          }),
+        ]),
   ].join("\n\n")
 }
 
@@ -85,8 +111,9 @@ export async function stepText(ctx: Ctx, task: Task, step: string): Promise<stri
   if (!Object.hasOwn(SURFACE_OF, step)) return ""
   const run = await pinnedRunOf(ctx, task)
   if (run === null) {
-    const ask = ASK[SURFACE_OF[step as keyof typeof SURFACE_OF]]
-    return ask === undefined ? "" : drawPage(step, ask)
+    const surface = SURFACE_OF[step as keyof typeof SURFACE_OF]
+    const ask = ASK[surface]
+    return ask === undefined ? "" : drawPage(step, ask, { surface })
   }
   const stage = run.executingStageId
     ? run.pinnedSpec.blueprint.stages[run.executingStageId]

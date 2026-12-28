@@ -179,34 +179,31 @@ async function chipMenu() {
 const closeMenu = () =>
   rtl.fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" })
 
-test("one 48px header: title, view switch, agent chip, Cost, View changes, Archive, Delete, Convert to task", async () => {
+test("the Chat's first row: its name, Convert to task, the menu and the agent; the view switch stands in the second", async () => {
   fixture()
-  const header = await rtl.screen.findByTestId("chat-header")
+  const rows = await rtl.screen.findByTestId("chat-header")
   await rtl.screen.findByRole("button", { name: /^Agent status · Codex/ })
-  // The second row, the bell and the buttons the chip's menu replaces are gone.
-  expect(document.querySelector(".q-chat-head")).toBeNull()
-  expect(document.querySelector(".q-chat-notifications")).toBeNull()
-  expect(rtl.within(header).queryByRole("button", { name: /^Interrupt/ })).toBeNull()
-  expect(rtl.within(header).queryByRole("button", { name: "Stop session" })).toBeNull()
-  expect(rtl.within(header).queryByRole("button", { name: "Agent controls" })).toBeNull()
-  expect(rtl.within(header).queryByRole("button", { name: "Start the workflow" })).toBeNull()
-  // The view switch sits in the header, right after the title.
-  expect(rtl.within(header).getByRole("radio", { name: "Conversation" })).toBeTruthy()
-  const order = [...header.querySelectorAll("h1, [role=radiogroup], .ir-agent-chip, button")].map(
-    (node) => node.getAttribute("aria-label") ?? node.tagName,
+  const [head, pages] = [rows.querySelector("header"), rtl.screen.getByTestId("chat-tabs")]
+  if (head === null) throw new Error("no first row")
+  // What the chip's menu holds has no button of its own.
+  for (const name of [/^Interrupt/, "Stop session", "Agent controls", "Start the workflow", "Cost"])
+    expect(rtl.within(rows).queryByRole("button", { name })).toBeNull()
+  const names = [...head.querySelectorAll("h1, button")].map(
+    (node) => node.getAttribute("aria-label") ?? node.textContent,
   )
-  expect(order.indexOf("H1")).toBeLessThan(
-    order.findIndex((name) => name.startsWith("Agent status")),
+  const at = (start: string) => names.findIndex((name) => name?.startsWith(start))
+  expect(head.querySelectorAll("h1")).toHaveLength(1)
+  expect(at("Convert to task")).toBeGreaterThan(
+    names.indexOf(head.querySelector("h1")?.textContent ?? ""),
   )
-  expect(order.indexOf("Cost")).toBeLessThan(
-    order.findIndex((name) => name.startsWith("View changes")),
-  )
-  const convert = rtl.within(header).getByRole("button", { name: "Convert to task" })
+  expect(at("More")).toBeGreaterThan(at("Convert to task"))
+  expect(at("Agent status")).toBe(names.length - 1)
+  const convert = rtl.within(head).getByRole("button", { name: "Convert to task" })
   expect((convert as HTMLButtonElement).disabled).toBe(false)
-  // The approval slot is the last control of the header (a Chat has no right sidebar to toggle).
-  expect(header.lastElementChild?.contains(convert) || header.lastElementChild === convert).toBe(
-    true,
+  expect(rtl.within(pages).getByRole("button", { name: "Chat" }).getAttribute("aria-current")).toBe(
+    "page",
   )
+  expect(rtl.within(pages).getByRole("radio", { name: "Conversation" })).toBeTruthy()
 })
 
 test("the Chat's session menu opens the existing project plain terminal", async () => {
@@ -231,32 +228,22 @@ test("the Chat menu does not offer to open the shell that is already showing", a
   expect(rtl.within(menu).queryByRole("menuitem", { name: /plain terminal/ })).toBeNull()
 })
 
-test("Convert to task sits in the approval frame a workflow's Approve Plan uses", async () => {
-  fixture()
-  const convert = await rtl.screen.findByRole("button", { name: "Convert to task" })
-  expect(convert.closest(".ir-header-decisions")).not.toBeNull()
-})
-
 test("Convert to task waits for a restored Chat", async () => {
   fixture({ archived: true })
   const convert = await rtl.screen.findByRole("button", { name: "Convert to task" })
   expect((convert as HTMLButtonElement).disabled).toBe(true)
 })
 
-test("Chat reuses task actions without sharing and opens only its own changes", async () => {
+test("Chat reuses task actions without sharing and opens only its own code", async () => {
   const f = fixture()
   await rtl.screen.findByRole("button", { name: /^Agent status · Codex/ })
   expect(rtl.screen.queryByRole("button", { name: "Share" })).toBeNull()
-  expect(rtl.screen.getByRole("button", { name: "Cost" })).toBeTruthy()
-  rtl.fireEvent.click(rtl.screen.getByRole("button", { name: /View changes/ }))
-  await rtl.screen.findByRole("dialog", { name: "Review the code" })
-  expect(f.reads).toEqual([f.task.id])
-  rtl.fireEvent.click(rtl.screen.getByRole("button", { name: "Exit" }))
-  await rtl.waitFor(() =>
-    expect(rtl.screen.queryByRole("dialog", { name: "Review the code" })).toBeNull(),
-  )
+  // Nothing says that files changed, so there is no Code tab; what opens the code reads this Chat's own.
+  expect(rtl.screen.queryByTestId("code-tab")).toBeNull()
+  await rtl.waitFor(() => expect(f.reads).toEqual([f.task.id]))
   rtl.fireEvent.click(rtl.screen.getByRole("button", { name: "More" }))
   await rtl.screen.findByRole("menu")
+  expect(rtl.screen.getByRole("menuitem", { name: /^What it cost/ })).toBeTruthy()
   expect(rtl.screen.getByRole("menuitem", { name: "Delete…" })).toBeTruthy()
 })
 
@@ -277,7 +264,7 @@ test("the agent chip's menu holds Interrupt with its Esc key, Stop session with 
   expect(menu.getByRole("menuitem", { name: /^Move to my own agent/ })).toBeTruthy()
   expect(menu.getByRole("menuitem", { name: /^Copy resume command/ })).toBeTruthy()
   // A running session offers Stop, not Resume.
-  expect(menu.queryByRole("menuitem", { name: /^Resume/ })).toBeNull()
+  expect(menu.queryByRole("menuitem", { name: /^Continue/ })).toBeNull()
 })
 
 test("the chip's session rows open this window's own panels and actions", async () => {
@@ -299,7 +286,7 @@ test("a stopped session offers Resume in the chip's menu and no Stop", async () 
   const stopped = await chipMenu()
   expect(stopped.queryByRole("menuitem", { name: /^Stop session/ })).toBeNull()
   expect(stopped.queryByRole("menuitem", { name: /^Interrupt/ })).toBeNull()
-  expect(stopped.getByRole("menuitem", { name: /^Resume session/ })).toBeTruthy()
+  expect(stopped.getByRole("menuitem", { name: /^Continue session/ })).toBeTruthy()
 })
 
 test("an interrupt stays requested until an observed accepted turn boundary", async () => {

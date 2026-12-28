@@ -49,6 +49,7 @@ import { retentionCmd } from "./cli/commands/retention.ts"
 import { reviewCmd } from "./cli/commands/review.ts"
 import { sessionsCmd } from "./cli/commands/sessions.ts"
 import { settingsCmd } from "./cli/commands/settings.ts"
+import { shareCmd } from "./cli/commands/share-account.ts"
 import { shipCmd } from "./cli/commands/ship.ts"
 import { statusCmd } from "./cli/commands/status.ts"
 import { commentsCmd, taskCmd } from "./cli/commands/task.ts"
@@ -101,7 +102,7 @@ const USAGE = `qualitylayer — ${FLOW_STEPS.map((step) => step.label).join(" �
 workflow (ask your agent to plan or implement using QualityLayer or QL); \`next\` reads, every change is a verb:
   qualitylayer next   (where the task is, what is open, who is waited for, and the moves open now; reads only, changes nothing)
   qualitylayer brief [plan | implement | verify]   (the step's text and payload, once per session; may start the step's helpers)
-  ${START_USAGE.replace(/^usage: /, "")}   (a task at Plan, or a Chat with --type chat; from a script with no agent session the reply is {task, id, title, step, planning} and the task waits on Home, --plan also asks the local server to start the planning agent; --from reads a GitHub or GitLab issue or pull request with your own gh or glab, its text becomes the request and the task keeps the link, and a Jira or Confluence link goes to the agent to read with its own tools; --from-plan keeps the person's own plan as given; --gates sets this task's approvals instead of Settings, and verify-only or autonomous skips the Plan approval; --factory runs the task on another factory (qualitylayer factory list) and --param <key>=<value> sets one of its parameters for this task)
+  ${START_USAGE.replace(/^usage: /, "")}   (a task at Plan, or a Chat with --type chat; from a script with no agent session the reply is {task, id, title, step, planning} and the task waits on Home, --plan also asks the local server to start the planning agent; --from reads a GitHub or GitLab issue or pull request with your own gh or glab, its text becomes the request and the task keeps the link, and a Jira or Confluence link goes to the agent to read with its own tools; --from-plan keeps the person's own plan as given; --design keeps a page someone shared as the task's artifact and builds from it, with the person's words or without any; --gates sets this task's approvals instead of Settings, and verify-only or autonomous skips the Plan approval; --factory runs the task on another factory (qualitylayer factory list) and --param <key>=<value> sets one of its parameters for this task)
   qualitylayer plan draft   (validates the Plan and starts its review; every error names its fix)
   qualitylayer gate open plan | final · gate open final --via github [--asked "<the person's words>"] · gate wait [--wait-seconds <n>] · gate decide changes "<remark>"   (--via github also pushes the task's branch for the final review and opens GitHub's prefilled compare page, where the person creates the pull request; an approving review there by someone else with write access settles the gate when QualityLayer reads it, once no such reviewer still asks for changes; comments stay on the pull request; gate wait blocks event-driven in outside-App sessions until the person approves, requests changes, or comments)
   qualitylayer gate decide approve --asked "<their exact words>"   (only when the person asked for the approval in this chat: their words from a message since the gate opened)
@@ -177,7 +178,10 @@ workflow (ask your agent to plan or implement using QualityLayer or QL); \`next\
   qualitylayer artifact list --all [--name <name or title>] · artifact list --deleted [--all]   (every project's artifacts; Recently deleted, with the command that restores each)
   qualitylayer artifact inspect <name> [--page <page>] [--revision <id>] · artifact pull <name> --out <html> [--page <page>] [--revision <id>]   (the page's source; --revision reads an earlier version from artifact history without restoring it)
   qualitylayer artifact export <name> --format html|pdf|png|markdown [--page <page> | --all-pages] [--section <id>] [--state <name>] [--out <file>]   (the App's Export as a file; Markdown comes as a .zip with its pictures, several PNG pages too)
-  qualitylayer artifact share <name> [--project] [--password | --password-stdin] [--anyway] · plan share | verify share [--password | --password-stdin] [--anyway]   (makes a link anyone can open, stored by ShipStatic for a few days; --password makes one up and prints it; only when the person asked for it, because a link cannot be taken back; what looks like a key stops it until --anyway)
+  qualitylayer artifact share <name> [--project] [--password | --password-stdin] [--days <1-365> | --no-end] [--anyway] · plan share | verify share [the same options]   (makes a link anyone can open, stored by ShipStatic; --password makes one up and prints it; it ends after about three days, or with the person's ShipStatic key after 7, --days or never; only when the person asked for it; what looks like a key stops it until --anyway)
+  qualitylayer share key [--stdin | test | remove]   (the person's own ShipStatic key, optional: with it links can be deleted and work as long as they choose; it asks for the key without showing it, or says whether there is one)
+  qualitylayer share links [<words>] [--show all|tidy|open|locked|none|week] [--page <n>]   (every link this computer made that still works, over all projects; tidy: open to anyone without an end)
+  qualitylayer share delete <address>...   (deletes links this computer made with the key, one after the other, and looks whether they still open; only when the person asked for it)
   qualitylayer open-shared <link|file.html> [--project <project or folder>] [--as plan|page] [--new-version | --copy] [--password-stdin]   (opens what someone shared: a Plan starts a new task at Plan, unapproved; anything else becomes an artifact Git does not see; where the person has a choice it asks and writes nothing)
   qualitylayer artifact comments <name> [--page <page>] [--resolved] · artifact comments <name> resolve <id…|all> | reopen|reply <id> --asked "<the person's words>"   (the comments on a task's artifact)
   qualitylayer artifact canvas <name> [--page <page>] [--project] [--operation <json>] [--json]   (read a page's variations, make one, edit it, or make it the page: artifact canvas --help)
@@ -227,7 +231,7 @@ lookup and repair:
   qualitylayer memory mcp   (four Memory tools over MCP on stdin and stdout)
   qualitylayer product context [query] [--json] · product search [query] [--kind <kind>] [--related <ref>] [--limit <count>] [--cursor <cursor>] [--json] · product read <ref> [--cursor <cursor>] [--json]
   qualitylayer product library status|recent|preview <folder>|link <folder> --source-revision <rev> --if-match <rev>   (preview and link a specific MakeKit copy)
-  qualitylayer find "<text>" [--all] · tasks [--status <s>] [--since 30d] [--all]   (archived tasks only with --all)
+  qualitylayer find "<text>" [--all] · tasks [--status <s>] [--since 30d] [--all]   (an open task's status is what it waits for, as on Home; archived tasks only with --all)
   qualitylayer doctor [--repair]
   qualitylayer tasks --cost [--since <period>]   (each task of the last 30 days, or of the period, newest first, with its step and cost: {usd, active_ms, tokens}; usd is null where QualityLayer cannot price the task. It reads for at most 20 seconds: tasks not reached have cost null, the reply says complete false and how many are pending, and asking again continues)
   qualitylayer projects list | add <folder> [--init] | rename <project> "<name>" | hide|show <project>   (the repositories the App lists, with their ids; --init makes an empty folder a Git repository)
@@ -285,6 +289,7 @@ export const commands: Record<string, Handler> = {
   task: taskCmd,
   artifact: artifactCmd,
   "open-shared": openSharedCmd,
+  share: shareCmd,
   board: boardCmd,
   product: productCmd,
   design: designCmd,

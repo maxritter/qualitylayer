@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url"
 import { type Page, test, expect as waitFor } from "@playwright/test"
 import { tourStops } from "../../src/ui/tour/stops.ts"
+import { CONVERSATION_TAB } from "../helpers/conversation-tab.ts"
 
 // Each stop loads the whole App again: on a busy machine that takes longer than the usual 5 s.
 const expect = waitFor.configure({ timeout: 20_000 })
@@ -59,8 +60,8 @@ const LABELS = [
   "Questions",
   "Plan",
   "Start the build",
-  "Conversation and Terminal",
-  "Files",
+  "Follow the build",
+  "Agent and files",
   "Report",
   "Verify",
   "Approve the change",
@@ -249,13 +250,14 @@ test("first task, connected tour, real approval/build and retained return", asyn
   await expect(tip.getByRole("heading")).toHaveText("Plan")
   await expect(tip).toContainText("You approve")
   await ready()
-  const plan = await shown(page, "[data-testid=step-gist]")
+  const plan = await shown(page, "[data-testid=interaction-topbar]")
   if (!plan.ring || !plan.unit || !plan.card) throw new Error("The Plan stop has no geometry")
-  // One rectangle round the heading and summary and the step bar with the build-choice action; the card
-  // sits under its right end, under Approve Plan, and leaves the summary's start free.
-  expect(plan.ring.y).toBeLessThanOrEqual(plan.unit.y)
+  // One rectangle round the task's two rows, inside the window; the card sits under its right end, under
+  // Approve Plan.
+  expect(plan.ring.y).toBeLessThanOrEqual(6)
   expect(plan.card.y).toBeGreaterThanOrEqual(plan.ring.y + plan.ring.h)
-  expect(Math.abs(plan.card.x + plan.card.w - (plan.ring.x + plan.ring.w))).toBeLessThanOrEqual(2)
+  // The rows reach the window's edge, where the ring stands a few pixels in.
+  expect(Math.abs(plan.card.x + plan.card.w - (plan.ring.x + plan.ring.w))).toBeLessThanOrEqual(8)
   await expect(page.getByRole("button", { name: "Approve Plan", exact: true })).toBeVisible()
   await page.screenshot({ path: info.outputPath("tour-03-plan.png") })
   // The build-choice action opens the launch card before approval, which the tour moved right of the card.
@@ -315,44 +317,50 @@ test("first task, connected tour, real approval/build and retained return", asyn
     })
   await page.screenshot({ path: info.outputPath("tour-04-build.png") })
   await launch.getByRole("button", { name: "Approve & start", exact: true }).click()
-  // The example's own synthetic agent runs; nothing real starts. The Conversation shows beside the task.
+  // The example's own synthetic agent runs; nothing real starts. The agent stands beside the steps.
   await expect(page.getByTestId("agent-window")).toBeVisible()
-  await expect(tip.getByRole("heading")).toHaveText("Conversation and Terminal")
-  await expect(page.getByRole("tab", { name: "Conversation", exact: true })).toHaveAttribute(
+  await expect(tip.getByRole("heading")).toHaveText("Follow the build")
+  await expect(page.getByRole("tab", { name: CONVERSATION_TAB })).toHaveAttribute(
     "aria-selected",
     "true",
   )
   await ready()
-  const rail = await shown(page, "[data-testid=right-sidebar]")
-  if (!rail.ring || !rail.unit) throw new Error("The Conversation stop has no geometry")
-  // The ring frames the whole Agent sidebar.
-  expect(rail.ring.x).toBeLessThanOrEqual(rail.unit.x)
-  expect(rail.ring.y + rail.ring.h).toBeGreaterThanOrEqual(
-    Math.min(rail.unit.y + rail.unit.h, rail.window.h - 6) - 2,
-  )
+  // The ring stands round the build's steps with their List or Graph switch; the card is beside them.
+  const steps = await shown(page, "[data-testid=build-page] section[aria-label=Steps]")
+  if (!steps.ring || !steps.card || !steps.unit) throw new Error("The build stop has no geometry")
+  expect(steps.ring.x).toBeLessThanOrEqual(steps.unit.x)
+  expect(overlap(steps.card, steps.unit)).toBe(false)
+  await expect(page.getByRole("radiogroup", { name: "Steps view" })).toBeVisible()
   await page.screenshot({ path: info.outputPath("tour-05-conversation.png") })
   // A key typed in the message box stays there; the arrows only move the tour outside editors.
   await page.getByRole("textbox", { name: /Message Claude Code/ }).focus()
   await page.keyboard.press("ArrowLeft")
-  await expect(tip.getByRole("heading")).toHaveText("Conversation and Terminal")
+  await expect(tip.getByRole("heading")).toHaveText("Follow the build")
   await tip.getByRole("button", { name: "Next", exact: true }).focus()
   await page.getByRole("tab", { name: "Terminal", exact: true }).click()
-  await expect(tip.getByRole("heading")).toHaveText("Conversation and Terminal")
+  await expect(tip.getByRole("heading")).toHaveText("Follow the build")
   await expect(page.getByRole("tab", { name: "Terminal", exact: true })).toHaveAttribute(
     "aria-selected",
     "true",
   )
   await ready()
   await page.screenshot({ path: info.outputPath("tour-06-terminal.png") })
-  await page.getByRole("tab", { name: "Conversation", exact: true }).click()
-  await expect(page.getByRole("tab", { name: "Conversation", exact: true })).toHaveAttribute(
+  await page.getByRole("tab", { name: CONVERSATION_TAB }).click()
+  await expect(page.getByRole("tab", { name: CONVERSATION_TAB })).toHaveAttribute(
     "aria-selected",
     "true",
   )
   await next()
-  await expect(tip.getByRole("heading")).toHaveText("Files")
+  await expect(tip.getByRole("heading")).toHaveText("Agent and files")
   await expect(page.locator("#rs-tab-files")).toHaveAttribute("aria-selected", "true")
   await ready()
+  const rail = await shown(page, "[data-testid=right-sidebar]")
+  if (!rail.ring || !rail.unit) throw new Error("The Agent and files stop has no geometry")
+  // The ring frames the whole sidebar.
+  expect(rail.ring.x).toBeLessThanOrEqual(rail.unit.x)
+  expect(rail.ring.y + rail.ring.h).toBeGreaterThanOrEqual(
+    Math.min(rail.unit.y + rail.unit.h, rail.window.h - 6) - 2,
+  )
   await page.screenshot({ path: info.outputPath("tour-07-files.png") })
   await next()
   await expect(tip.getByRole("heading")).toHaveText("Report")
@@ -378,14 +386,13 @@ test("first task, connected tour, real approval/build and retained return", asyn
   await expect(tip.getByRole("heading")).toHaveText("Approve the change")
   await expect(tip).toContainText("You approve")
   await ready()
-  await expect(page.getByTestId("step-gist")).toBeVisible()
-  // The page keeps its right edge free: the card sits beside the page's head and covers none of it.
-  const review = await shown(page, "[data-testid=step-gist]")
+  await expect(page.getByTestId("interaction-topbar")).toBeVisible()
+  // The ring stands round the task's two rows; the card sits under them and covers neither.
+  const review = await shown(page, "[data-testid=interaction-topbar]")
   if (!review.ring || !review.card || !review.unit)
     throw new Error("The Review stop has no geometry")
-  expect(review.card.x).toBeGreaterThanOrEqual(review.ring.x + review.ring.w)
+  expect(review.card.y).toBeGreaterThanOrEqual(review.ring.y + review.ring.h)
   expect(review.card.x + review.card.w).toBeLessThanOrEqual(review.window.w)
-  expect(review.unit.x + review.unit.w).toBeLessThanOrEqual(review.card.x)
   await page.screenshot({ path: info.outputPath("tour-11-review.png") })
   await next()
   await expect(tip.getByRole("heading")).toHaveText("Chat")

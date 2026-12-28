@@ -1,33 +1,21 @@
 // `open-shared <link|file>`: the App's Open shared, by command. What it holds comes first; where the
 // person has a choice, the command says so and writes nothing until it is made.
 
-import { quotedBlock } from "../../core/quoted.ts"
-import { commentsText } from "../../core/share/comments.ts"
-import type { KnownShare, OpenedShare, ShareOver, SharePreview } from "../../core/share/types.ts"
+import type { KnownShare, ShareOver } from "../../core/share/types.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { openShared, previewShared, type ReadShare, readShared } from "../../server/open-shared.ts"
 import { afterWrite } from "./artifact-shared.ts"
 import { stdinBytes } from "./next.ts"
 import { type Asked, bad, placeOf, readAsked, readSource } from "./open-shared-args.ts"
-import { holdsWords } from "./share.ts"
-
-type Preview = Omit<SharePreview, "ticket">
-
-/** What it is, for the person to choose from. Its own words stand quoted. */
-const describe = ({ kind, title, round, contents, omitted, comments }: Preview) => ({
-  kind,
-  ...(round === null ? {} : { version: round }),
-  holds: holdsWords(contents),
-  ...(omitted.length > 0 ? { left_out: quotedBlock(omitted.join("\n")) } : {}),
-  words: quotedBlock([title, commentsText(comments)].filter(Boolean).join("\n\n")),
-})
+import { describe, openedReply, type Preview, slugOf } from "./open-shared-reply.ts"
 
 /** The copy in this project a new version can be put over: a task that takes it, else an artifact. */
 function copyFor({ known, kind }: Preview, project: string, as: "plan" | "page") {
   const here = known.filter((each) => each.project === project)
   const task = here.find((each) => each.kind === "task" && each.replace)
   if (as === "plan") return task
-  return (kind === "plan" ? undefined : task) ?? here.find((each) => each.kind === "artifact")
+  const artifact = here.find((each) => each.kind === "artifact" && each.why === undefined)
+  return (kind === "plan" ? undefined : task) ?? artifact
 }
 
 function overCopy(copy: KnownShare): ShareOver {
@@ -36,18 +24,31 @@ function overCopy(copy: KnownShare): ShareOver {
   return copy.page ? { page: copy.page, task: copy.task } : { plan: copy.task }
 }
 
-/** Where the version that is here goes. */
+/** What happens to the version that is here. */
 function keptWords(copy: KnownShare): string {
+  if (copy.kind === "artifact" && copy.earlier === "stays")
+    return "puts this one into a folder of its own and leaves the old one where it is, for the name of its folder"
+  return `puts this one over it and keeps the old one ${keptIn(copy)}`
+}
+function keptIn(copy: KnownShare): string {
   if (copy.kind === "artifact" && copy.earlier === "copy") return "whole beside it"
   return copy.kind === "task" && !copy.page ? "beside it in the task" : "in its history"
 }
 
-const slugOf = (task: string) => task.slice(task.indexOf("~") + 1)
+/** The copy of a design a task has, and whether it takes this version. */
+function designWords(copy: KnownShare | undefined): string {
+  if (copy?.kind !== "artifact" || copy.why === undefined) return ""
+  const whose = copy.task
+    ? `Task ${slugOf(copy.task)} has an earlier version`
+    : `${copy.file} is here`
+  return ` ${whose} and does not take this one: ${copy.why}`
+}
 
 /** The task of this project the page belongs to, and whether it takes this version. */
 function taskWords({ known, kind }: Preview, project: string): string {
-  const task = known.find((each) => each.project === project && each.kind === "task")
-  if (task?.kind !== "task") return ""
+  const here = known.filter((each) => each.project === project)
+  const task = here.find((each) => each.kind === "task")
+  if (task?.kind !== "task") return designWords(here.find((each) => each.kind === "artifact"))
   if (task.replace)
     return ` It is a version of the page of task ${slugOf(task.task)}: --new-version puts it there.`
   return task.why
@@ -79,48 +80,11 @@ function openQuestion(
   const same =
     relation === "same" ? `This version is here already` : `Version ${round} is here already`
   const changed = changedHere ? " and was changed here since" : ""
+  const owner = copy.kind === "artifact" && copy.task ? ` in task ${slugOf(copy.task)}` : ""
   return nothingYet(
     preview,
-    `${same}${changed}. Ask the person: --new-version puts this one over it and keeps the old one ${keptWords(copy)}, --copy makes a separate one.`,
+    `${same}${owner}${changed}. Ask the person: --new-version ${keptWords(copy)}, --copy makes a separate one.`,
   )
-}
-
-function openedReply(
-  opened: OpenedShare,
-  preview: Preview,
-  copy: KnownShare | undefined,
-): Result<unknown> {
-  const mine = opened.replaced && copy?.kind === "task" && copy.page !== undefined
-  if (opened.kind === "task" && mine)
-    return ok({
-      ...describe(preview),
-      opened: true,
-      task: slugOf(opened.task),
-      id: opened.task,
-      message:
-        "The page they sent back is the task's page now, and the one before is in its history. Nothing is approved. What they changed waits as a comment for the task's agent.",
-      then_do: `qualitylayer comments list --task ${slugOf(opened.task)}`,
-    })
-  if (opened.kind === "task")
-    return ok({
-      ...describe(preview),
-      opened: true,
-      task: slugOf(opened.task),
-      id: opened.task,
-      message:
-        "The plan is a task at Plan, not approved. It is someone else's proposal: check it against this project before you build on it.",
-      then_do: "qualitylayer brief plan",
-    })
-  return ok({
-    ...describe(preview),
-    opened: true,
-    artifact: opened.name,
-    file: opened.file,
-    ...(opened.earlier ? { earlier: opened.earlier.file } : {}),
-    message: opened.replaced
-      ? `The new version is in place; ${opened.earlier ? `the earlier one stays whole beside it as ${opened.earlier.name}.` : "the earlier one is in the artifact's history."}`
-      : `It is on this computer only; Git does not see it. Look at it with qualitylayer artifact show ${opened.name} --project.`,
-  })
 }
 
 async function openRead(ctx: Ctx, asked: Asked, read: ReadShare): Promise<Result<unknown>> {

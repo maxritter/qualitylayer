@@ -2,6 +2,7 @@
 // projects, finds tasks and the open task's files, and hands every choice to the App.
 
 import { afterAll, afterEach, describe, expect, mock, test } from "bun:test"
+import { useEffect } from "react"
 import { mountDom, type Rtl, unmountDom } from "../helpers/dom.ts"
 import { summary } from "../helpers/uiFixtures.ts"
 
@@ -12,7 +13,7 @@ const { useState } = await import("react")
 const { CommandBox } = await import("../../src/ui/kit/CommandBox.tsx")
 const { useCommandKeys } = await import("../../src/ui/kit/command-keys.ts")
 const { TooltipProvider } = await import("../../src/ui/components/ui/tooltip.tsx")
-const { useReviewWorkspaceOpener } = await import("../../src/ui/review-workspace/open.ts")
+const { useOpenedCode } = await import("../../src/ui/review-workspace/open.ts")
 
 afterEach(() => {
   rtl.cleanup()
@@ -349,7 +350,12 @@ describe("the open task's files", () => {
     rtl.fireEvent.change(input(), { target: { value: "/prorat" } })
     await rtl.waitFor(() => expect(options()).toHaveLength(1))
     const workspace = mock((_file: string | null, _slice: number | null) => {})
-    rtl.renderHook(() => useReviewWorkspaceOpener("p~a", workspace))
+    rtl.renderHook(() => {
+      const opened = useOpenedCode("p~a")
+      useEffect(() => {
+        if (opened !== null) workspace(opened.file, opened.slice)
+      }, [opened])
+    })
     rtl.fireEvent.keyDown(input(), { key: "Enter" })
     // A changed file opens the Review workspace at that file; the page does not move.
     expect(workspace).toHaveBeenCalledWith("services/invoicing/src/proration.ts", null)

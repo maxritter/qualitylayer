@@ -68,6 +68,23 @@ export async function savePageReturned(
   return comment
 }
 
+/**
+ * A design of a task has a new version someone sent: the planner hears of it at once, later the agent
+ * that answers comments.
+ */
+export async function saveDesignReturned(
+  ctx: Ctx,
+  task: Task,
+  file: string,
+  said: { remark: string; from_someone_else?: string },
+): Promise<void> {
+  const stop = await waitingStop(ctx, task)
+  const holder = stop?.surface === "plan" ? { ...task, stop: stop.id } : task
+  const comment = await addPageComment(ctx, holder, file, said)
+  if (task.stage === "plan") await wakePlanner(ctx, task, file, [comment], [])
+  else await startAnswering(ctx, task).catch(() => {})
+}
+
 function draftStop(stop: Awaited<ReturnType<typeof waitingStop>>, doc: string) {
   if (!stop) return undefined
   if (doc === "final" || doc === `stage:${stop.id}`) return stop.id

@@ -2,6 +2,7 @@ import { expect, test } from "bun:test"
 import { join } from "node:path"
 import type { Page } from "@playwright/test"
 import type { CanvasDocument } from "../../src/core/artifact/canvas-types.ts"
+import { showVariations } from "../helpers/artifactView.ts"
 import { findChrome, pairedUrl } from "../helpers/chrome.ts"
 import { chromium } from "../helpers/chromium.ts"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
@@ -213,7 +214,7 @@ test.skipIf(!chrome)(
       await webExpect(rightRail).toBeVisible()
       const rails = { taskList: "opened with keyboard", artifactSidebar: "opened with keyboard" }
       const first = performance.now()
-      await view.getByRole("radio", { name: /^Variations/ }).click()
+      await showVariations(view)
       await webExpect(view.locator(scene)).toHaveCount(24)
       await webExpect(shell).toHaveAttribute("data-nav", "open")
       await webExpect(rightRail).toBeVisible()

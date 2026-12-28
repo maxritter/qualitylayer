@@ -10,7 +10,9 @@ import type { ProofRow, StopFacts, StopView } from "../core/stop/types.ts"
 import type { StageSurface } from "../factory-contracts.ts"
 import type { TurnSnapshot } from "../interaction/contracts.ts"
 import { type StageTab, stageTabs, type TabTone } from "../ui/model-tabs.ts"
-import { doneWords, endWords, type StageItemState } from "../ui/steps/progress/items.ts"
+import { buildView, type CardState, type StepStatus } from "../ui/steps/implement/view.ts"
+import { doneWords, endWords, type StageItemState, spanWords } from "../ui/steps/progress/items.ts"
+import { agentsOn } from "../ui/steps/progress/place.ts"
 import { stageItemsOf } from "../ui/steps/progress/stage-items.ts"
 import { type StageView, stageView } from "../ui/steps/stage-view.ts"
 import type { TaskDetail } from "./api-types.ts"
@@ -105,7 +107,49 @@ function proofRowsOf(proof: readonly ProofRow[]): HerdrRows | null {
   }
 }
 
+const STEP_MARK: Record<StepStatus, HerdrMark> = {
+  done: "done",
+  run: "working",
+  progress: "next",
+  wait: "next",
+}
+const CARD_MARK: Record<CardState, HerdrMark> = {
+  done: "done",
+  building: "working",
+  stopped: "stopped",
+  next: "next",
+}
+
+/** The steps of a build with the tasks they open to; null for one that keeps none. */
+function buildRowsOf(detail: TaskDetail, view: StageView, now: number): HerdrRows | null {
+  const { steps } = buildView(detail, agentsOn(detail, view, now).active, now)
+  if (steps.length === 0) return null
+  return {
+    title: "Steps",
+    count: `${steps.filter(({ status }) => status === "done").length} of ${steps.length}`,
+    rows: steps.map(({ n, title, status, since, cards }) => ({
+      key: `step-${n}`,
+      title: plain(title),
+      words:
+        status === "run"
+          ? ["working", since === undefined ? "" : spanWords(now - since)]
+              .filter(Boolean)
+              .join(" · ")
+          : "",
+      mark: STEP_MARK[status],
+      parts: cards.map((card) => ({
+        key: card.id,
+        title: plain(card.title),
+        words: "",
+        mark: CARD_MARK[card.state],
+      })),
+    })),
+  }
+}
+
 function listRowsOf(detail: TaskDetail, view: StageView, now: number): HerdrRows | null {
+  const build = view.surface === "build" ? buildRowsOf(detail, view, now) : null
+  if (build !== null) return build
   const { title, items } = stageItemsOf(detail, view, now)
   if (items.length === 0) return null
   return {

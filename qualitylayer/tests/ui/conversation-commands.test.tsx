@@ -1,5 +1,6 @@
-import { afterAll, afterEach, expect, mock, test } from "bun:test"
+import { afterAll, afterEach, expect, mock, setSystemTime, test } from "bun:test"
 import type { CommandCatalog } from "../../src/core/conversation/commands/types.ts"
+import type { ConversationEvent } from "../../src/core/conversation/types.ts"
 import type { ConversationProps } from "../../src/ui/agent-window/conversation/Conversation.tsx"
 import type { RunWindow } from "../../src/ui/run-context.tsx"
 import { mountDom, unmountDom } from "../helpers/dom.ts"
@@ -140,6 +141,43 @@ test("compact and fresh actions require confirmation, never raw PTY message send
   rtl.fireEvent.click(h.view.getByRole("button", { name: "Compact" }))
   await rtl.waitFor(() => expect(h.command).toHaveBeenCalledWith("compact"))
   expect(h.send).not.toHaveBeenCalled()
+})
+test("Compact empties the message field, and its notice goes once the conversation is compacted", async () => {
+  const output = createPulse()
+  const events: ConversationEvent[] = [
+    { id: "hello", kind: "user", text: "Keep this task" },
+    { id: "end", kind: "turn-end" },
+  ]
+  const h = show({
+    output,
+    load: async () => ({
+      question: null,
+      checklist: null,
+      agent: "claude-code",
+      source: "transcript",
+      cursor: `at-${events.length}`,
+      events: [...events],
+      truncated: false,
+      state: "idle",
+      workers: [],
+    }),
+  })
+  const field = (await h.view.findByRole("textbox")) as HTMLTextAreaElement
+  rtl.fireEvent.change(field, { target: { value: "/compact" } })
+  await h.view.findByRole("option", { name: /Compact conversation/ })
+  rtl.fireEvent.keyDown(field, { key: "Enter" })
+  rtl.fireEvent.click(h.view.getByRole("button", { name: "Compact" }))
+  await h.view.findByText(/^Compaction requested/)
+  expect(field.value).toBe("")
+  events.push({ id: "done", kind: "compaction" })
+  // Output is read at most once a second.
+  setSystemTime(Date.now() + 1_100)
+  try {
+    output.notify()
+    await rtl.waitFor(() => expect(h.view.queryByText(/^Compaction requested/)).toBeNull())
+  } finally {
+    setSystemTime()
+  }
 })
 test("unknown native commands open Terminal and retain the draft", async () => {
   const h = show()

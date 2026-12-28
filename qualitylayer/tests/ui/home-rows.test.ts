@@ -345,7 +345,7 @@ test("a session the person ended keeps its Resume words", () => {
   const [one] = rowsOf([stoppedTask({ at: NOW - H, kind: "session-end" })])
   expect(one?.row).toMatchObject({
     tone: "stop",
-    move: "Resume Codex",
+    move: "Continue Codex",
     work: "Stopped · building",
     note: "26 h",
   })

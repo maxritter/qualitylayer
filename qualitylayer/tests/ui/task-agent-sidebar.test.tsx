@@ -4,6 +4,7 @@ import { DEFAULT_CONFIG } from "../../src/core/config-values.ts"
 import type { ContextDraftTarget } from "../../src/ui/agent-window/conversation/context-draft.ts"
 import type { TaskAgentControls } from "../../src/ui/agent-window/task-controls.ts"
 import type { RunAdapter, RunWindow } from "../../src/ui/run-context.tsx"
+import { CONVERSATION_TAB } from "../helpers/conversation-tab.ts"
 import { mountDom, unmountDom } from "../helpers/dom.ts"
 import { detail } from "../helpers/uiFixtures.ts"
 
@@ -258,7 +259,7 @@ test("a bound native context opens Conversation without starting, typing or losi
     expect(retainedDrafts("context-run")?.current.context?.quote).toBe("Quoted selection")
     expect(h.view.getByRole("group", { name: "Context attachment" })).toBeTruthy()
     expect((h.view.getByRole("button", { name: "Send" }) as HTMLButtonElement).disabled).toBe(false)
-    expect(h.view.getByRole("tab", { name: "Conversation" }).getAttribute("aria-selected")).toBe(
+    expect(h.view.getByRole("tab", { name: CONVERSATION_TAB }).getAttribute("aria-selected")).toBe(
       "true",
     )
     expect(retainedDrafts("context-run")?.previous[0]?.files[0]).toBe(file)
@@ -268,7 +269,7 @@ test("a bound native context opens Conversation without starting, typing or losi
     rtl.fireEvent.click(h.view.getByRole("tab", { name: "Terminal" }))
     await h.view.findByRole("textbox", { name: "context-run input" })
     expect(retainedDrafts("context-run")?.current.context?.revision).toBe("r1")
-    rtl.fireEvent.click(h.view.getByRole("tab", { name: "Conversation" }))
+    rtl.fireEvent.click(h.view.getByRole("tab", { name: CONVERSATION_TAB }))
     await h.view.findByRole("group", { name: "Context attachment" })
     rtl.fireEvent.click(h.view.getByRole("button", { name: "Switch drafts" }))
     expect(
@@ -369,7 +370,7 @@ test("a generation change recovers a queued context with its exact File referenc
   })
   try {
     await rtl.waitFor(() => expect(retainedDrafts(run.id)?.queue).toBeUndefined())
-    rtl.fireEvent.click(h.view.getByRole("tab", { name: "Conversation" }))
+    rtl.fireEvent.click(h.view.getByRole("tab", { name: CONVERSATION_TAB }))
     const switcher = await h.view.findByRole("button", { name: "Switch drafts" })
     rtl.fireEvent.click(switcher)
     await h.view.findByRole("group", { name: "Context attachment" })
@@ -443,7 +444,7 @@ test("the initial run list resolves before mode controls, then Terminal survives
     },
   }
   const h = fixture([starting], undefined, waiting)
-  expect(h.view.queryByRole("tab", { name: "Conversation" })).toBeNull()
+  expect(h.view.queryByRole("tab", { name: CONVERSATION_TAB })).toBeNull()
   expect(h.view.queryByRole("tab", { name: "Terminal" })).toBeNull()
   rtl.act(() => release?.())
   const terminal = await h.view.findByRole("tab", { name: "Terminal" })
@@ -458,7 +459,7 @@ test("the initial run list resolves before mode controls, then Terminal survives
   ).toBe("terminal")
   h.publish([{ ...record("new-view", true), settings: starting.settings }])
   await rtl.waitFor(() => expect(h.attach).toHaveBeenCalledTimes(2))
-  expect(h.view.getByRole("tab", { name: "Conversation" }).getAttribute("aria-selected")).toBe(
+  expect(h.view.getByRole("tab", { name: CONVERSATION_TAB }).getAttribute("aria-selected")).toBe(
     "true",
   )
 })
@@ -516,7 +517,7 @@ test("an empty mode choice is discarded when the workspace changes before a run 
   rtl.fireEvent.click(await h.view.findByRole("tab", { name: "Terminal" }))
   h.workspace({ agentRunId: null, agentScopeKey: "second-scope" })
   await rtl.waitFor(() =>
-    expect(h.view.getByRole("tab", { name: "Conversation" }).getAttribute("aria-selected")).toBe(
+    expect(h.view.getByRole("tab", { name: CONVERSATION_TAB }).getAttribute("aria-selected")).toBe(
       "true",
     ),
   )
@@ -534,7 +535,7 @@ test("an empty mode choice is discarded when the workspace changes before a run 
     },
   ])
   await rtl.waitFor(() => expect(h.attach).toHaveBeenCalledTimes(1))
-  expect(h.view.getByRole("tab", { name: "Conversation" }).getAttribute("aria-selected")).toBe(
+  expect(h.view.getByRole("tab", { name: CONVERSATION_TAB }).getAttribute("aria-selected")).toBe(
     "true",
   )
   expect(
@@ -619,7 +620,7 @@ test("build handover has one editable lead and separately watched planning histo
   ).toBe(true)
   const historyMenu = await menu(h.view)
   expect(historyMenu.queryByRole("menuitem", { name: /Interrupt|Stop|Model|Move/ })).toBeNull()
-  expect(h.view.queryByRole("button", { name: /Type here|Resume here|Start a fresh/ })).toBeNull()
+  expect(h.view.queryByRole("button", { name: /Type here|Continue here|Start a fresh/ })).toBeNull()
   rtl.fireEvent.click(historyMenu.getByRole("menuitem", { name: "Current agent" }))
   await rtl.waitFor(() =>
     expect(h.view.getByRole("textbox", { name: "builder input" })).toBe(buildInput),
@@ -653,7 +654,7 @@ test("explicit outside-detail mode hides the workspace while retaining its origi
 
 test("empty Agent stays available beside Files, with one persistent cancelable width control", async () => {
   const h = fixture([])
-  expect(await h.view.findByRole("tab", { name: "Conversation" })).toBeDefined()
+  expect(await h.view.findByRole("tab", { name: CONVERSATION_TAB })).toBeDefined()
   expect(await h.view.findByText("External session instructions fixture")).toBeDefined()
   const separator = h.view.getByRole("separator", { name: "Resize sidebar width" })
   const before = Number(separator.getAttribute("aria-valuenow"))
@@ -706,7 +707,7 @@ test("the latest exact-task build remains current after ending and unrelated run
   expect(await h.view.findByText("Session ended · work kept")).toBeDefined()
   expect(h.view.queryByRole("textbox", { name: "ended input" })).toBeNull()
   expect(h.view.queryByRole("textbox", { name: /foreign|mismatched|helper|planner/ })).toBeNull()
-  expect(h.view.getByRole("button", { name: "Resume previous session" })).toBeDefined()
+  expect(h.view.getByRole("button", { name: "Continue previous session" })).toBeDefined()
   expect(h.view.getByRole("alert").textContent).toBe("Fixture prerequisite needs your decision.")
   expect(h.control).not.toHaveBeenCalled()
   expect(h.start).not.toHaveBeenCalled()
@@ -757,7 +758,7 @@ test("an ended scoped shell returns to the shared launcher without restarting or
   expect(await h.view.findByText("Session ended · work kept")).toBeDefined()
   expect(h.view.getByText("External session instructions fixture")).toBeDefined()
   expect(h.view.queryByRole("textbox", { name: "ended-shell input" })).toBeNull()
-  expect(h.view.queryByRole("button", { name: "Resume previous session" })).toBeNull()
+  expect(h.view.queryByRole("button", { name: "Continue previous session" })).toBeNull()
   expect(h.start).not.toHaveBeenCalled()
   expect(h.control).not.toHaveBeenCalled()
 })
@@ -770,7 +771,7 @@ test.each([null, "missing", "helper"])(
       agentRunId: id,
       agentScopeKey: "artifact:empty-address",
     })
-    expect(await h.view.findByRole("tab", { name: "Conversation" })).toBeDefined()
+    expect(await h.view.findByRole("tab", { name: CONVERSATION_TAB })).toBeDefined()
     expect(h.view.getByText("External session instructions fixture")).toBeDefined()
     expect(h.view.queryByRole("textbox", { name: /helper input|task-builder input/ })).toBeNull()
     expect(h.attach).not.toHaveBeenCalled()
@@ -787,7 +788,7 @@ test("workflow control observation keeps its Dock menu; a Chat header that owns 
         reported.push(controls)
       },
     })
-    await h.view.findByRole("tab", { name: "Conversation" })
+    await h.view.findByRole("tab", { name: CONVERSATION_TAB })
     if (keepSessionControls) {
       const items = await menu(h.view)
       expect(items.queryByRole("menuitem", { name: "Interrupt" })).not.toBeNull()

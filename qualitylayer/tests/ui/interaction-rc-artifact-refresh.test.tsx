@@ -1,16 +1,21 @@
 import { afterAll, afterEach, expect, test } from "bun:test"
 import type { TurnSnapshot } from "../../src/interaction/contracts.ts"
 import { mountDom, unmountDom } from "../helpers/dom.ts"
+import { answerPageEdit } from "../helpers/page-edit-answer.ts"
 import { stepPageApi } from "../helpers/stepPageApi.ts"
 
 const rtl = await mountDom()
 const { TaskView } = await import("../../src/ui/TaskView.tsx")
 const { publishTurn, resetTurnProjection } = await import("../../src/ui/turn/projection.ts")
+const restoreFetch = answerPageEdit()
 afterEach(() => {
   rtl.cleanup()
   resetTurnProjection()
 })
-afterAll(() => unmountDom(rtl))
+afterAll(() => {
+  restoreFetch()
+  return unmountDom(rtl)
+})
 
 for (const transition of ["arrival", "refresh"] as const)
   test(`a quick field on an artifact survives turn snapshot ${transition} and keeps its words`, async () => {
@@ -48,8 +53,9 @@ for (const transition of ["arrival", "refresh"] as const)
     )
     const frame = await view.findByTestId("artifact-page-frame")
     await rtl.waitFor(() => expect(frame.getAttribute("srcdoc")).toBeTruthy())
-    // With Feedback armed, a click on a spot of the page opens the quick field there.
-    rtl.fireEvent.click(await view.findByTestId("artifact-feedback"))
+    // While the page is edited, a click on a spot of the page opens the quick field there.
+    rtl.fireEvent.click(await view.findByTestId("artifact-edit"))
+    await view.findByTestId("edit-done")
     rtl.act(() => {
       window.dispatchEvent(
         new MessageEvent("message", {
@@ -68,7 +74,7 @@ for (const transition of ["arrival", "refresh"] as const)
         }),
       )
     })
-    const field = await view.findByLabelText(/^Message for /)
+    const field = await view.findByLabelText("Your comment")
     const popover = view.getByTestId("quick-ask")
     rtl.fireEvent.change(field, { target: { value: "Name the task on the button" } })
     if (transition === "refresh") {

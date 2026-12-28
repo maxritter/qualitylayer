@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useSyncExternalStore } from "react"
 import { flattenItems, type Item, openCount } from "../../core/items.ts"
 import { needsOf } from "../../core/needs.ts"
+import { questionsOwed } from "../../core/task/questions-owed.ts"
 import type { TurnSnapshot } from "../../interaction/contracts.ts"
 import type { TaskDetail, TaskSummary } from "../api.ts"
 import { BoundedCache } from "../bounded-cache.ts"
@@ -116,6 +117,7 @@ export function projectTurnTask<T extends TaskSummary>(task: T): T {
     question: turn.questions[0] ?? null,
     answeredQuestions: turn.answered,
     openItems: openCount(waiting),
+    questionsOpen: questionsOwed(turn.questions),
     needs: needsOf(waiting),
     ...(task.live
       ? {

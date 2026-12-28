@@ -1,6 +1,7 @@
 import { afterAll, afterEach, expect, mock, test } from "bun:test"
 import type { Artifact } from "../../src/core/artifact/format.ts"
 import { mountDom, unmountDom } from "../helpers/dom.ts"
+import { answerPageEdit } from "../helpers/page-edit-answer.ts"
 import { stepPageApi } from "../helpers/stepPageApi.ts"
 import { SLUG } from "../helpers/stepPageFixture.ts"
 
@@ -11,6 +12,7 @@ const { ArtifactHostProvider, ArtifactPreview } = await import(
   "../../src/ui/artifact/ArtifactPreview.tsx"
 )
 const { previewCache } = await import("../../src/ui/artifact/preview-cache.ts")
+const restoreFetch = answerPageEdit()
 afterEach(() => {
   rtl.cleanup()
   resetTurnProjection()
@@ -25,7 +27,8 @@ test("the initial turn snapshot keeps an artifact's quick field and its words", 
   const view = rtl.render(<App api={world.api} events={false} />)
   const frame = (await view.findByTestId("artifact-page-frame")) as HTMLIFrameElement
   await rtl.waitFor(() => expect(frame.getAttribute("srcdoc")).toBeTruthy())
-  rtl.fireEvent.click(await view.findByTestId("artifact-feedback"))
+  rtl.fireEvent.click(await view.findByTestId("artifact-edit"))
+  await view.findByTestId("edit-done")
   rtl.act(() =>
     window.dispatchEvent(
       new MessageEvent("message", {
@@ -44,7 +47,7 @@ test("the initial turn snapshot keeps an artifact's quick field and its words", 
       }),
     ),
   )
-  const editor = (await view.findByLabelText(/^Message for /)) as HTMLTextAreaElement
+  const editor = (await view.findByLabelText("Your comment")) as HTMLTextAreaElement
   const popover = view.getByTestId("quick-ask")
   rtl.fireEvent.change(editor, { target: { value: "Keep the task name here" } })
   rtl.act(() =>
@@ -59,10 +62,13 @@ test("the initial turn snapshot keeps an artifact's quick field and its words", 
     }),
   )
   expect(view.getByTestId("quick-ask")).toBe(popover)
-  expect(view.getByLabelText(/^Message for /)).toBe(editor)
+  expect(view.getByLabelText("Your comment")).toBe(editor)
   expect(editor.value).toBe("Keep the task name here")
 })
-afterAll(() => unmountDom(rtl))
+afterAll(() => {
+  restoreFetch()
+  return unmountDom(rtl)
+})
 
 test("a page's artifact opens before the artifact list finishes loading", async () => {
   const world = stepPageApi("plan")

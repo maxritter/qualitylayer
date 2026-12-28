@@ -3,10 +3,6 @@
 @import "../shell/shell.css";
 @import "../docs/docs.css";
 @import "../steps/steps.css";
-
-.ir-topbar[data-unified="true"] > .ir-step-tabs-cell {
-  display: none;
-}
 .ir-workspace {
   display: flex;
   flex: 1;

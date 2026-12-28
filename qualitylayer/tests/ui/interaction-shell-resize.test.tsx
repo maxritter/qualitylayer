@@ -1,5 +1,6 @@
 import { afterAll, afterEach, expect, test } from "bun:test"
 import { DEMO_TASK_ID } from "../../src/ui/demo/identity.ts"
+import { CONVERSATION_TAB } from "../helpers/conversation-tab.ts"
 import { mountDom, unmountDom } from "../helpers/dom.ts"
 
 const rtl = await mountDom()
@@ -27,7 +28,7 @@ test("entering a narrow task keeps its controls available until its sidebar is r
   const toggle = v.getByTestId("sidebar-button")
   rtl.fireEvent.click(toggle)
   expect(await v.findByRole("dialog")).toBeTruthy()
-  expect(v.getByRole("tab", { name: "Conversation" })).toBeTruthy()
+  expect(v.getByRole("tab", { name: CONVERSATION_TAB })).toBeTruthy()
 })
 test("at 1920 px both panes keep a 700 px drag and protect 520 px in the middle", async () => {
   Object.defineProperty(window, "innerWidth", { configurable: true, value: 1920 })

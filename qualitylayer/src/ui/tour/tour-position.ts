@@ -58,7 +58,7 @@ export function readyFor(stop: TourStop): boolean {
   if (
     step &&
     !document
-      .querySelector("nav.ir-inline-steps [aria-current=step]")
+      .querySelector("[data-testid=task-steps] nav [aria-current=step]")
       ?.textContent?.startsWith(step)
   )
     return false
@@ -166,20 +166,25 @@ export function useTourPosition(
   i: number,
   stop: TourStop | undefined,
   tip: RefObject<HTMLDivElement | null>,
-): PositionedStop | null {
+): { positioned: PositionedStop | null; gone: boolean } {
   const [positioned, setPositioned] = useState<PositionedStop | null>(null)
+  // The part is not on the page: it never opened, or the person closed it.
+  const [gone, setGone] = useState(false)
 
   useLayoutEffect(() => {
     if (!stop) return
     let frame = 0
-    let gone = false
+    let over = false
     const opened = performance.now()
     const resize = new ResizeObserver(() => schedule())
     const run = () => {
-      if (!gone) measureStop({ i, stop, opened, tip: tip.current, resize, schedule, setPositioned })
+      if (!over) {
+        setGone(ringOf(stop) === null)
+        measureStop({ i, stop, opened, tip: tip.current, resize, schedule, setPositioned })
+      }
     }
     const schedule = () => {
-      if (frame || gone) return
+      if (frame || over) return
       frame = requestAnimationFrame(() => {
         frame = 0
         run()
@@ -188,7 +193,7 @@ export function useTourPosition(
     const unlisten = subscribeLayoutEvents(schedule)
     run()
     return () => {
-      gone = true
+      over = true
       cancelAnimationFrame(frame)
       resize.disconnect()
       unlisten()
@@ -203,5 +208,5 @@ export function useTourPosition(
     setPositioned({ ...positioned, ring, place })
   }, [i, positioned, tip])
 
-  return positioned
+  return { positioned, gone }
 }

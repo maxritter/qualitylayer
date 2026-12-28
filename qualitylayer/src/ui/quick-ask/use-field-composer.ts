@@ -3,12 +3,15 @@
 import { useEffect, useRef, useState } from "react"
 import { pickProblem } from "../../core/interaction-docs/attachment-rules.ts"
 import { contextualDraft, type MessageDraft } from "../agent-window/conversation/context-draft.ts"
+import { saidWith } from "../artifact/edit/edit-notes.ts"
 import { type Failed, named } from "./QuickAskParts.tsx"
-import { keepDraft, type QuickAskMark, takeDraft } from "./store.ts"
+import { keepDraft, type NoteField, type QuickAskMark, takeDraft } from "./store.ts"
 
 /** Words closed without sending come back with the next mark; a prefill ("Add a state: ") wins. */
 function openingDraft(mark: QuickAskMark, failed: Failed | null) {
   if (failed) return { text: failed.text, canvas: failed.canvas, files: failed.files }
+  const was = mark.note?.was
+  if (was) return { text: was.text, canvas: mark.canvas, files: was.files }
   const kept = mark.prefill ? null : takeDraft()
   return {
     text: mark.prefill ?? kept?.text ?? "",
@@ -48,40 +51,52 @@ function useFieldFiles(
 
 export type ChangeTarget = "page" | "variation"
 
-/** Said with the words, so the agent and the conversation both show what was asked for. */
-const AS_VARIATION = "Make this a variation beside the page. Leave the page as it is."
+/** Whether the change goes on the page or into a variation, kept with the words while they are written. */
+function useTarget(mark: QuickAskMark, text: string, files: readonly File[]) {
+  const [target, setTarget] = useState<ChangeTarget>(
+    mark.note?.was?.variation ? "variation" : "page",
+  )
+  const variation = target === "variation"
+  // An untouched prefill keeps nothing; words cleared by hand clear what was kept.
+  useEffect(() => {
+    if (mark.prefill && text.trim() === mark.prefill.trim() && !files.length) return
+    keepDraft(text, files, variation)
+  }, [text, files, variation, mark.prefill])
+  return { target, setTarget, variation }
+}
 
 export function useFieldComposer(
   mark: QuickAskMark,
   failed: Failed | null,
   onSend: (draft: MessageDraft) => void,
+  /** The comment the words become; absent where they are sent, also when the person asks now. */
+  note: NoteField | undefined,
 ) {
   const [opening] = useState(() => openingDraft(mark, failed))
   const [text, setText] = useState(opening.text)
   const [canvas, setCanvas] = useState(opening.canvas)
   const [problem, setProblem] = useState<string>()
   const { files, fresh, add, remove } = useFieldFiles(opening.files, setProblem)
-  // An untouched prefill keeps nothing; words cleared by hand clear what was kept.
-  useEffect(() => {
-    if (mark.prefill && text.trim() === mark.prefill.trim() && !files.length) return
-    keepDraft(text, files)
-  }, [text, files, mark.prefill])
+  const { target, setTarget, variation } = useTarget(mark, text, files)
   const [busy, setBusy] = useState(false)
-  const [target, setTarget] = useState<ChangeTarget>("page")
 
   const send = async () => {
     const words = text.trim()
     if (!canSendDraft(text, files.length, mark.prefill) || busy) return
+    if (note) {
+      note.save({ text: words, files: [...files], variation })
+      return
+    }
     setBusy(true)
     setProblem(undefined)
     try {
       const context = await mark.context()
       onSend({
         ...contextualDraft({ ...context, ...(mark.canvas ? { canvas } : {}) }),
-        text: target === "variation" ? `${words}\n\n${AS_VARIATION}` : words,
+        text: saidWith({ text: words, variation }),
         files: [...files],
       })
-      if (target === "variation") mark.onVariation?.()
+      if (variation) mark.onVariation?.()
     } catch (cause) {
       setBusy(false)
       setProblem(cause instanceof Error ? cause.message : "The marked place could not be read.")

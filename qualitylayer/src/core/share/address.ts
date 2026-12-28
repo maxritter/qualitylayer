@@ -22,10 +22,10 @@ function standIn(ctx: Ctx): string | null {
 export function shipFetch(ctx: Ctx): Http["fetch"] {
   const local = standIn(ctx)
   return (url, init) => {
-    const { origin, hostname, pathname } = new URL(url)
+    const { origin, hostname, pathname, search } = new URL(url)
     if (origin !== SHIP_API && sharedPageUrl(url) === null)
       return Promise.reject(new Error("This is not a ShipStatic address."))
-    const at = local === null ? url : `${local}/${hostname.split(".")[0]}${pathname}`
+    const at = local === null ? url : `${local}/${hostname.split(".")[0]}${pathname}${search}`
     return ctx.http.fetch(at, init)
   }
 }

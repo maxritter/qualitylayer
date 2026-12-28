@@ -13,7 +13,7 @@ import {
   sequence,
 } from "./project-component-parts.tsx"
 
-export function ProjectField({ part, play, fidelity, press }: ComponentPartProps) {
+export function ProjectField({ part, play, press }: ComponentPartProps) {
   const { props, state, component } = part
   const kind = component?.shadcn
   const id = useId()
@@ -88,7 +88,7 @@ export function ProjectField({ part, play, fidelity, press }: ComponentPartProps
   return (
     <div className="ql-pc-fields">
       {label && <label htmlFor={id}>{label}</label>}
-      {fidelity === "low" && !play ? <span className="ql-des-bar-line" /> : control}
+      {control}
     </div>
   )
 }

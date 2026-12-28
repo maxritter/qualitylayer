@@ -28,8 +28,6 @@ export type StepLive = {
   dir: string
   /** What the step title's Copy menu adds to the document's own copies. */
   copyDoc?: {
-    /** The task's branch, for Copy branch name; null when it has none. */
-    branch: string | null
     /** The prompt that starts the build in any agent, once the Plan is approved. */
     forAgent?: string
     /** A feature or bug-fix task's Plan: its Markdown copy says what the Plan export writes. */

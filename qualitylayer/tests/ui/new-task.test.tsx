@@ -12,11 +12,15 @@ const rtl: Rtl = await mountDom()
 const { NewTask } = await import("../../src/ui/NewTask.tsx")
 const { RunProvider } = await import("../../src/ui/run-context.tsx")
 const { createDemoRunAdapter } = await import("../../src/ui/demo/agent-window.ts")
+const { keepRequest } = await import("../../src/ui/run/request-draft.ts")
 const { useState } = await import("react")
 
 type Props = Parameters<typeof NewTask>[0]
 
-afterEach(() => rtl.cleanup())
+afterEach(() => {
+  rtl.cleanup()
+  keepRequest("new-chat", "")
+})
 afterAll(() => unmountDom(rtl))
 
 const AGENT = (agent: "claude-code" | "codex") => ({
@@ -267,7 +271,7 @@ describe("in the App", () => {
     window.history.replaceState(null, "", "/")
   })
 
-  test("a Chat keeps no draft: Task after it opens on Feature with the task's own request", async () => {
+  test("a Chat keeps its own words: Task after it opens on Feature with the task's own request", async () => {
     const view = await app()
     const button = await view.findByTestId("new-task-button")
     const dialog = () => rtl.within(view.getByRole("dialog", { name: /New (task|chat)/ }))
@@ -279,7 +283,7 @@ describe("in the App", () => {
     rtl.fireEvent.click(button)
     rtl.fireEvent.click(await view.findByRole("menuitem", { name: /Chat/ }))
     await view.findByTestId("new-task")
-    // New chat starts empty, whatever task draft the App holds.
+    // New chat starts without them, whatever task draft the App holds.
     expect((dialog().getByRole("textbox") as HTMLTextAreaElement).value).toBe("")
     rtl.fireEvent.change(dialog().getByRole("textbox"), { target: { value: "Why is export slow" } })
     rtl.fireEvent.keyDown(document, { key: "Escape" })
@@ -291,6 +295,12 @@ describe("in the App", () => {
     )
     expect(dialog().queryByRole("radio", { name: "Chat" })).toBeNull()
     expect((dialog().getByRole("textbox") as HTMLTextAreaElement).value).toBe(PROMPT)
+    rtl.fireEvent.keyDown(document, { key: "Escape" })
+    await rtl.waitFor(() => expect(view.queryByTestId("new-task")).toBeNull())
+    rtl.fireEvent.click(button)
+    rtl.fireEvent.click(await view.findByRole("menuitem", { name: /Chat/ }))
+    await view.findByTestId("new-task")
+    expect((dialog().getByRole("textbox") as HTMLTextAreaElement).value).toBe("Why is export slow")
     window.history.replaceState(null, "", "/")
   })
 

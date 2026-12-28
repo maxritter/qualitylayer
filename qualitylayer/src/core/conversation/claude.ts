@@ -59,6 +59,8 @@ export type ClaudeState = {
   contextMost: number
   costUsd?: number
   lastBoundary?: string
+  /** The person's latest line when it was a command; its output shows that the agent ran it by itself. */
+  command?: Extract<ConversationEvent, { kind: "user" }>
 }
 
 export function claudeState(parent?: string, scope?: ClaudeSettingsScope): ClaudeState {

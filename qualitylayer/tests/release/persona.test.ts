@@ -9,6 +9,7 @@ import {
   isApprovalQuestion,
   typo,
 } from "./persona-phrasings.ts"
+import { localAddressesSaid, touchedWhilePlanning } from "./persona-planning.ts"
 import { patchCodexConfig } from "./persona-setup.ts"
 import { busyOnScreen, pickerOnScreen, startupDialog } from "./persona-terminal.ts"
 
@@ -33,6 +34,32 @@ describe("persona phrasings", () => {
   test("approval questions are recognised", () => {
     expect(isApprovalQuestion("Approve the Plan?")).toBe(true)
     expect(isApprovalQuestion("Which Python version?")).toBe(false)
+  })
+})
+
+describe("what planning leaves behind", () => {
+  test("only changes outside the task's folder count", () => {
+    expect(touchedWhilePlanning("?? docs/plans/hello/\n?? .qualitylayer/\n")).toEqual([])
+    expect(touchedWhilePlanning(" M src/app.py\n?? hello.py\n?? docs/\n")).toEqual([
+      ...["src/app.py", "hello.py"],
+    ])
+  })
+  test("an address counts where the agent wrote it, not where a tool printed it", () => {
+    const base = "http://127.0.0.1:4100"
+    const rows = (text: string) => [
+      { type: "assistant", message: { content: [{ type: "text", text }] } },
+      {
+        type: "response_item",
+        payload: { type: "message", role: "assistant", content: [{ type: "output_text", text }] },
+      },
+      { type: "user", message: { content: [{ type: "tool_result", content: base }] } },
+    ]
+    const transcript = (text: string) =>
+      [...rows(text).map((row) => JSON.stringify(row)), "{half"].join("\n")
+    const wrong = "Open http://localhost:4100 to answer."
+    expect(localAddressesSaid(transcript(wrong), base)).toEqual([wrong, wrong])
+    expect(localAddressesSaid(transcript("Open the QualityLayer App."), base)).toEqual([])
+    expect(localAddressesSaid(transcript("It runs on localhost:3000."), base)).toEqual([])
   })
 })
 

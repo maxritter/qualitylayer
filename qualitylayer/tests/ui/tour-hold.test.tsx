@@ -41,7 +41,7 @@ function App({
       </div>
       <div data-rail={rail ? "open" : "closed"}>
         <button type="button" data-testid="sidebar-button" onClick={() => setRail(!rail)} />
-        {["terminal", "files", "comments"].map((id) => (
+        {["terminal", "files"].map((id) => (
           <button
             key={id}
             type="button"
@@ -179,19 +179,19 @@ describe("hold", () => {
   test("presses one control for the part that is wrong, then the next as the page settles", () => {
     const restore = boxes()
     const seen = record()
-    const view = rtl.render(<App />)
+    const view = rtl.render(<App start={{ nav: false, rail: false, tab: "terminal" }} />)
     const host = tourHost()
-    const want = hold({ nav: true, rail: true, tab: "comments", view: "Conversation" })
+    const want = hold({ nav: true, rail: true, tab: "files", view: "Conversation" })
     for (let round = 0; round < 6; round++) rtl.act(() => want(host))
     expect(seen.clicks).toEqual([
       "Show the task list",
       "sidebar-button",
-      "rs-tab-comments",
+      "rs-tab-files",
       "Conversation",
     ])
     expect(view.container.querySelector("[data-nav=open]")).not.toBeNull()
     expect(view.container.querySelector("[data-rail=open]")).not.toBeNull()
-    expect(view.container.querySelector("#rs-tab-comments")?.getAttribute("aria-selected")).toBe(
+    expect(view.container.querySelector("#rs-tab-files")?.getAttribute("aria-selected")).toBe(
       "true",
     )
     expect(view.getByRole("radio", { name: "Conversation" }).getAttribute("aria-checked")).toBe(
@@ -206,7 +206,7 @@ describe("hold", () => {
     const seen = record()
     const view = rtl.render(<App start={{ nav: true, rail: true, tab: "files" }} />)
     const host = tourHost()
-    const want = hold({ nav: false, rail: false, tab: "comments" })
+    const want = hold({ nav: false, rail: false, tab: "files" })
     for (let round = 0; round < 4; round++) rtl.act(() => want(host))
     expect(seen.clicks).toEqual(["Hide the task list", "sidebar-button"])
     expect(view.container.querySelector("[data-rail=closed]")).not.toBeNull()

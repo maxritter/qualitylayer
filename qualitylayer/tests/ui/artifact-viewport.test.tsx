@@ -42,14 +42,19 @@ test("a Library page uses its own declared width and keeps the default fallback"
   expect(frame.style.width).toBe("1280px")
 })
 
-test("the explicit Phone choice survives source updates and Desktop restores the page width", () => {
+test("the explicit Phone choice survives source updates and Desktop restores the page width", async () => {
   const view = rtl.render(<ArtifactPage {...props} />)
   const frame = view.getByTestId("artifact-page-frame") as HTMLIFrameElement
-  rtl.fireEvent.click(view.getByRole("button", { name: "Phone" }))
+  // The choice stands in the bar's menu.
+  const show = async (width: string) => {
+    rtl.fireEvent.click(view.getByRole("button", { name: "More: this artifact" }))
+    rtl.fireEvent.click(await view.findByRole("menuitem", { name: `Show it at ${width} width` }))
+  }
+  await show("phone")
   expect(frame.style.width).toBe("390px")
   view.rerender(<ArtifactPage {...props} html={html(1100)} />)
   expect(frame.style.width).toBe("390px")
-  rtl.fireEvent.click(view.getByRole("button", { name: "Desktop" }))
+  await show("desktop")
   expect(frame.style.width).toBe("1100px")
 })
 

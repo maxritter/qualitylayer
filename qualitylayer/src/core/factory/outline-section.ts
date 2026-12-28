@@ -6,6 +6,8 @@ export type OutlineSection = {
   end: number
   /** `needed`, or the author's words after `only if`; null when the section is always written. */
   onlyIf: string | null
+  /** The agent leaves it off the page. */
+  leaveOut: boolean
   /** The group it stands in; null before the first one. */
   group: OutlineGroup | null
   /** The QualityLayer part this section stands for, by its id. */
@@ -30,6 +32,7 @@ export function sectionAt(title: string, line: number): OutlineSection {
     line,
     end: line,
     onlyIf: null,
+    leaveOut: false,
     group: null,
     part: null,
     block: null,

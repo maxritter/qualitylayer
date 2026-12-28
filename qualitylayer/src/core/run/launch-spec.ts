@@ -87,6 +87,8 @@ export type LaunchSpecInput = {
   launchFiles?: readonly { path: string; name?: string }[]
   /** One of them, `SHARED_PLAN_FILE`, is the plan someone shared. */
   sharedPlan?: boolean
+  /** What the agent is told of the shared page its task builds from; the page is in the task. */
+  sharedDesign?: string
   answers?: "app" | "terminal"
   agent: AgentKind
   purpose: RunPurpose

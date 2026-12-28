@@ -21,6 +21,8 @@ export function deliveryWords(item: MessageDraft, attached: readonly Attachment[
 }
 
 export type TerminalInput = {
+  /** A menu or a request has the keyboard: words typed now would go into it. */
+  menu?(): boolean
   attach?: (draft: string, files: readonly File[]) => Promise<Attachment[]>
   paste(paths: readonly string[]): Promise<boolean>
   prepareCanvas?(request: CanvasRequest, words: string): Promise<void>
@@ -33,6 +35,7 @@ export async function typeQuickAsk(
   item: MessageDraft,
   io: TerminalInput,
 ): Promise<TerminalReceipt | undefined> {
+  if (io.menu?.()) throw new Error("A menu is open in the terminal. Close it, then send again.")
   const attached = item.files.length ? await io.attach?.(item.id, item.files) : []
   if (item.files.length && !attached?.length)
     throw new Error("Could not attach these files. Your words and files are kept.")

@@ -19,9 +19,9 @@ async function observeFrame(page: Page, view: StopView, theme: string, result: S
   await front.or(document).first().waitFor({ state: "visible" })
   if ((await page.locator(".stage-frame:visible").getAttribute("data-stage")) !== view.stop)
     throw new Error("The App opened another stop")
-  // The Code switch loads from the walkthrough independently of the page, notably on PRs.
+  // The Code tab loads from the walkthrough independently of the page, notably on PRs.
   if (view.gate === "final")
-    await page.getByTestId("code-switch").first().waitFor({ state: "visible" })
+    await page.getByTestId("code-tab").first().waitFor({ state: "visible" })
   const fallback = await document.isVisible()
   if (result.fallback !== null && result.fallback !== fallback)
     result.errors.push("Stop view changed between themes")
@@ -72,10 +72,12 @@ async function observeFrame(page: Page, view: StopView, theme: string, result: S
   const expected = view.proof.map((row) => (row.state === "planned" ? row.label : row.words))
   if (JSON.stringify(ends) !== JSON.stringify(expected))
     result.errors.push("App proof rows differ from the API")
-  if (
-    view.facts?.words &&
-    (await page.getByTestId("stop-facts").getAttribute("aria-label")) !== view.facts.words
-  )
+  // Every count stands in the row's hidden measure, also one folded behind "+N".
+  const points = view.facts?.points
+  const said = await page
+    .locator("[data-testid=task-facts] .tb-ruler [data-fact=stop-points]")
+    .allTextContents()
+  if (points && points.total > 0 && !said[0]?.startsWith(`${points.proven} of ${points.total}`))
     result.errors.push("App facts differ from the API")
 }
 

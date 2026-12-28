@@ -1,11 +1,11 @@
-// "Refine with agent" opens on the agent the person picked last, as New task does.
+// The field to ask an agent opens on the agent the person picked last, as New task does.
 import { afterAll, afterEach, expect, test } from "bun:test"
 import { DEFAULT_CONFIG, type PlanningLaunch } from "../../src/core/config-values.ts"
 import type { RunWindow } from "../../src/ui/run-context.tsx"
 import { mountDom, type Rtl, unmountDom } from "../helpers/dom.ts"
 
 const rtl: Rtl = await mountDom()
-const { AskCard } = await import("../../src/ui/factory/FactoryAgentPanel.tsx")
+const { FactoryAsk } = await import("../../src/ui/factory/FactoryAsk.tsx")
 const { RunProvider } = await import("../../src/ui/run-context.tsx")
 const { createDemoRunAdapter } = await import("../../src/ui/demo/agent-window.ts")
 const { lastPickedStart } = await import("../../src/ui/planning-start.ts")
@@ -38,12 +38,15 @@ const refined = (at: number) =>
 const open = (installed: string[]) =>
   rtl.render(
     <RunProvider adapter={{ ...createDemoRunAdapter(), list: async () => [] }}>
-      <AskCard
+      <FactoryAsk
         factoryRef={{ projectId: "p", checkoutId: "c", factoryId: "delivery" }}
-        factoryName="Delivery"
         relDir=".qualitylayer/factories/delivery"
         stage={null}
-        onClearStage={() => {}}
+        broken={null}
+        open
+        onOpen={() => {}}
+        onStarted={() => {}}
+        onStarting={() => {}}
         settings={{
           config,
           installed: installed.map((agent) => ({ agent, runnable: true, models: [] })) as never,

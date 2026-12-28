@@ -40,14 +40,18 @@ Run tasks on a Mac Mini, a Linux server or a dev container, and follow them from
       <Tab value="linux" label="Linux">Install `openssh-server`.</Tab>
     </Tabs>
   </Step>
-  <Step title="Add it in the App">**Settings › Machines › Add machine**, or **Add machine** in the sidebar's switch. Under **Computer**, type `user@host` (`user@host:port` works), or pick a Mac from **Nearby** or a host from your ssh config, then **Add**.</Step>
-  <Step title="Let it pair">One progress view runs the steps: Reachable, Key, ssh config, System, QualityLayer, Licence, Connect. **Hide** keeps it going; **Settings › Machines** shows it again with **Show**.</Step>
-  <Step title="Give the password once, if asked">If the machine accepts no key of yours, QualityLayer makes `~/.ssh/qualitylayer_ed25519` and asks for the machine's password once, in a sheet that shows the host key it trusts. The password goes straight to ssh and is never stored. A machine that takes keys only shows a `ssh-copy-id` command to run once, then **Done · try again**.</Step>
+  <Step title="Add it in the App">**Settings › Machines › Add machine**, or **Add machine** in the sidebar's switch. Under **Computer**, type `user@host` or `user@host:port`, or pick a Mac from **Nearby** or a host from your ssh config, then **Add**.</Step>
+  <Step title="Let it pair">One progress view shows each step. **Hide** keeps it going; **Settings › Machines** shows it again with **Show**.</Step>
   <Step title="Set up your agent">When pairing finishes, choose **Open mac-mini**. On its Setup page, choose **Install** or **Sign in** beside your agent; sign-in opens the machine’s terminal in the App.</Step>
   <Step title="Choose your project">Select a repository found on the machine, or enter its path, then choose **Start a task**.</Step>
 </Steps>
 
-<Note>If your own key already works, nothing is asked. Pairing preserves your existing ssh settings and adds only its own marked configuration and trusted host key.</Note>
+If your own ssh key works, nothing is asked. Otherwise:
+
+- **With a password:** QualityLayer makes `~/.ssh/qualitylayer_ed25519` and asks for the machine's password once, in a sheet that shows the host key it trusts. The password goes straight to ssh and is never stored.
+- **With keys only:** it shows a `ssh-copy-id` command to run once, then **Done · try again**.
+
+Your existing ssh settings stay. Pairing adds only its own marked configuration and the trusted host key.
 
   </Tab>
   <Tab value="dev-container" label="Dev container">
@@ -73,7 +77,7 @@ Run tasks on a Mac Mini, a Linux server or a dev container, and follow them from
 <Tabs groupId="where">
   <Tab value="app" label="In the App">
 
-With the machine chosen, start a task with **+ New** as on your laptop. The agent runs on the machine, and its Terminal pane shows it here. Its questions open as cards in the App. Approve the Plan with **Approve Plan**.
+With the machine chosen, everything works as on your laptop: start a task with **+ New**, answer its questions and approve the Plan. The agent runs on the machine.
 
 <Screenshot name="machines-machine" alt="A Plan on mac-mini, open in the App on the laptop" />
 
@@ -93,7 +97,11 @@ What waits on another machine raises the count on the sidebar's head. Its notifi
 
 ## Remove a machine {#remove}
 
-Under **Settings › Machines**, choose **Remove**. Its tasks keep running there; their [Board](app.mdx#board) cards turn to **Workflow unavailable** with **Return to Ideas** or **Archive idea**. **Remove QualityLayer’s key from it**, with its ssh config entry here, is on by default. Tick **Also release its licence** so the machine stops counting against your licence; do this before you delete a container.
+Under **Settings › Machines**, choose **Remove**:
+
+- Its tasks keep running there. Their [Board](app.mdx#board) cards turn to **Workflow unavailable** with **Return to Ideas** or **Archive idea**.
+- **Remove QualityLayer’s key from it**, with its ssh config entry here, is on by default.
+- Tick **Also release its licence** so the machine stops counting against your licence; do this before you delete a container.
 
 ## When something is off {#troubleshooting}
 

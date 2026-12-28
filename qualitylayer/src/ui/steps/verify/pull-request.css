@@ -159,18 +159,14 @@
   }
 }
 
-/* The pull request as a page: its number and standing beside the title. */
+/* The pull request as a page: its own title begins it. */
 @layer components {
-  .prp-number {
-    color: var(--ql-text-dim);
-    font-weight: 400;
-    font-variant-numeric: tabular-nums;
-  }
-  .prp-stand[data-state="open"] svg {
-    color: var(--ql-accent);
-  }
-  .prp-stand[data-state="merged"] svg {
-    color: var(--ql-check);
+  .prp-title {
+    margin: 0 0 12px;
+    font-size: 24px;
+    font-weight: 650;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
   }
 }
 

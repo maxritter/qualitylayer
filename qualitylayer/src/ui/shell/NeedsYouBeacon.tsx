@@ -26,21 +26,15 @@ function itemMeta(item: ForYouItem) {
   return { Icon: HelpCircleIcon, reason: label || "Needs you" }
 }
 
-export function NeedsYouBeacon({ currentTaskId }: { currentTaskId?: string | undefined } = {}) {
+export function NeedsYouBeacon() {
   const { count, items, questions, onJump, onOpenHome } = useNeedsYouInbox()
   const [open, setOpen] = useState(false)
   const openQuestions = questions.filter(
     (entry): entry is typeof entry & { question: NonNullable<typeof entry.question> } =>
       entry.question !== null,
   )
-  const otherItems = currentTaskId
-    ? items.filter((item) => item.own.task.id !== currentTaskId)
-    : items
-  const total = currentTaskId
-    ? otherItems.length + openQuestions.length
-    : Math.max(count, items.length + openQuestions.length)
+  const total = Math.max(count, items.length + openQuestions.length)
   if (total === 0) return null
-  const shownItems = currentTaskId ? otherItems : items
   const now = Date.now()
 
   return (
@@ -88,7 +82,7 @@ export function NeedsYouBeacon({ currentTaskId }: { currentTaskId?: string | und
           ) : null}
         </div>
         <ul className="ql-beacon-list">
-          {shownItems.map((item) => {
+          {items.map((item) => {
             const { Icon, reason } = itemMeta(item)
             const age = ago(item.since, now)
             return (

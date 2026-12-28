@@ -71,9 +71,8 @@ Marking is how a person talks to the task's agent about something they see (Max,
 11 November 2026; ask-plan.html, ask-artifact.html, ask-code.html, ask-sent.html).
 Selecting Plan or Review text, or clicking, dragging or Shift-clicking code line
 numbers in the Review workspace opens a quick field right there. An artifact works
-normally until Feedback is explicitly armed for one spot or area. Completing that
-mark disarms Feedback; Cancel or Escape leaves the page interactive. Selected
-artifact words offer a Feedback chip: selecting or copying them alone opens no
+normally until Edit is chosen. Done or Cancel leaves the page interactive. Selected
+artifact words offer a Comment chip: selecting or copying them alone opens no
 field. Keyboard users use that chip, Shift+F10 on selected document words or the
 workspace's Lines field. The field shows the place and a short quote, grows to six
 lines, takes pasted images and other files, and names where it goes. Enter sends;

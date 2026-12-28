@@ -8,6 +8,7 @@ import {
   useState,
 } from "react"
 import {
+  type Content,
   centreOf,
   fitView,
   keyTravel,
@@ -25,7 +26,7 @@ export { usePointerPan } from "./use-pointer-pan.ts"
 
 export type PanZoomModel = {
   room: Size | null
-  content: Size | null
+  content: Content | null
   free: View | null
   smooth: boolean
   panning: boolean
@@ -58,8 +59,9 @@ function handlePanZoomKey(
 }
 
 /** The pan and zoom of one drawing, shared by the viewport and the controls beside it. */
-export function usePanZoom(options?: { maxFitScale?: number }) {
+export function usePanZoom(options?: { maxFitScale?: number; minFitScale?: number }) {
   const maxFitScale = options?.maxFitScale ?? Number.POSITIVE_INFINITY
+  const minFitScale = options?.minFitScale ?? 0
   const [model, setModel] = useState<PanZoomModel>({
     room: null,
     content: null,
@@ -75,8 +77,10 @@ export function usePanZoom(options?: { maxFitScale?: number }) {
 
   const current = useCallback((): View | null => {
     const { room, content, free } = latest.current
-    return room === null || content === null ? null : (free ?? fitView(room, content, maxFitScale))
-  }, [maxFitScale])
+    return room === null || content === null
+      ? null
+      : (free ?? fitView(room, content, maxFitScale, minFitScale))
+  }, [maxFitScale, minFitScale])
 
   const zoomAround = useCallback(
     (factor: number, at: Point | null, smooth: boolean) => {
@@ -88,11 +92,12 @@ export function usePanZoom(options?: { maxFitScale?: number }) {
             room,
             content,
             maxScale: maxFitScale,
+            minScale: minFitScale,
           }),
           smooth,
         })
     },
-    [current, maxFitScale, update],
+    [current, maxFitScale, minFitScale, update],
   )
   const zoomIn = useCallback(() => zoomAround(ZOOM_STEP, null, true), [zoomAround])
   const zoomOut = useCallback(() => zoomAround(1 / ZOOM_STEP, null, true), [zoomAround])
@@ -112,10 +117,12 @@ export function usePanZoom(options?: { maxFitScale?: number }) {
 
   const { room, content, free } = model
   const view =
-    room !== null && content !== null ? (free ?? fitView(room, content, maxFitScale)) : null
+    room !== null && content !== null
+      ? (free ?? fitView(room, content, maxFitScale, minFitScale))
+      : null
   const percent =
     view !== null && room !== null && content !== null
-      ? Math.round(zoomLevel(view, room, content, maxFitScale) * 100)
+      ? Math.round(zoomLevel(view, room, content, maxFitScale, minFitScale) * 100)
       : 100
 
   return {
@@ -129,7 +136,7 @@ export function usePanZoom(options?: { maxFitScale?: number }) {
     fit,
     onKeyDown,
     /** For PanZoomViewport only. */
-    inner: { latest, update, current, zoomAround, maxFitScale },
+    inner: { latest, update, current, zoomAround, maxFitScale, minFitScale },
   }
 }
 
@@ -138,7 +145,7 @@ export type PanZoom = ReturnType<typeof usePanZoom>
 export function useViewportSizeObservers(args: {
   frame: HTMLDivElement | null
   layer: RefObject<HTMLDivElement | null>
-  measure: (layer: HTMLElement) => Size | null
+  measure: (layer: HTMLElement) => Content | null
   contentKey: string
   inner: PanZoom["inner"]
 }) {
@@ -180,7 +187,7 @@ export function useViewportWheelGestures(
   inner: PanZoom["inner"],
   wheel: "all" | "pinch" = "all",
 ) {
-  const { latest, update, current, zoomAround, maxFitScale } = inner
+  const { latest, update, current, zoomAround, maxFitScale, minFitScale } = inner
   useEffect(() => {
     if (frame === null) return
     const at = (event: { clientX: number; clientY: number }): Point => {
@@ -208,6 +215,7 @@ export function useViewportWheelGestures(
           room,
           content,
           maxScale: maxFitScale,
+          minScale: minFitScale,
         }),
         smooth: false,
       })
@@ -220,5 +228,5 @@ export function useViewportWheelGestures(
       frame.removeEventListener("gesturestart", onGestureStart)
       frame.removeEventListener("gesturechange", onGestureChange)
     }
-  }, [frame, current, latest, maxFitScale, update, wheel, zoomAround])
+  }, [frame, current, latest, maxFitScale, minFitScale, update, wheel, zoomAround])
 }

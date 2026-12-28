@@ -78,10 +78,34 @@ describe("Claude user records", () => {
       prompt("<bash-input>git status</bash-input>"),
       prompt("<bash-stdout>clean</bash-stdout><bash-stderr></bash-stderr>"),
     )
-    expect(events.map((e) => (e.kind === "user" ? e.text : e.kind))).toEqual([
+    // The shortcut comes a second time under its own id, marked as run (the test below).
+    const shown = [...new Map(events.map((event) => [event.id, event])).values()]
+    expect(shown.map((e) => (e.kind === "user" ? e.text : e.kind))).toEqual([
       "/review main..HEAD",
       "! git status",
     ])
+  })
+
+  test("a command Claude Code ran by itself is marked: no turn follows it", () => {
+    const command = (name: string) =>
+      prompt(
+        `<command-name>${name}</command-name>\n<command-message>x</command-message>\n<command-args></command-args>`,
+      )
+    const { events } = map(
+      command("/review"),
+      command("/compact"),
+      prompt("<local-command-stdout>Compacted</local-command-stdout>"),
+      prompt("<bash-input>git status</bash-input>"),
+      prompt("<bash-stdout>clean</bash-stdout><bash-stderr></bash-stderr>"),
+    )
+    const last = new Map(events.map((event) => [event.id, event]))
+    expect([...last.values()].map((e) => (e.kind === "user" ? [e.text, e.local] : e.kind))).toEqual(
+      [
+        ["/review", undefined],
+        ["/compact", true],
+        ["! git status", true],
+      ],
+    )
   })
 
   test("text blocks and attached images make one prompt", () => {

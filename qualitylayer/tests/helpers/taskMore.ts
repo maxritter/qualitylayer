@@ -1,17 +1,11 @@
-// Task actions are direct on a wide desktop and wait in More on a compact one or a phone.
+// A task's rare actions are the rows of one menu.
 
 import type { Rtl } from "./dom.ts"
 
 type Scope = { getByRole: (role: string, options: { name: string | RegExp }) => HTMLElement }
 
-/** Pick the existing labelled task control, or its phone/stage menu item. */
+/** Pick a row of the task's More menu. */
 export async function chooseFromMore(rtl: Rtl, view: Scope, name: string | RegExp) {
-  const actions = rtl.screen.queryByTestId("task-header-actions")
-  const direct = actions ? rtl.within(actions).queryByRole("button", { name }) : null
-  if (direct) {
-    rtl.fireEvent.click(direct)
-    return
-  }
   rtl.fireEvent.click(view.getByRole("button", { name: "More" }))
   rtl.fireEvent.click(await rtl.screen.findByRole("menuitem", { name }))
 }

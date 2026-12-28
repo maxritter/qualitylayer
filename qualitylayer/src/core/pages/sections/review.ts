@@ -19,8 +19,8 @@ export { acceptanceMarkdown, screensMarkdown } from "./review-format.ts"
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`
 
 /**
- * *Changed from the Plan*: what left the approved Plan, in one line when nothing did. The agent reads it and
- * names where to look first under *Code*.
+ * *Changed from the Plan*: the files outside the cards and the amendments, in one line when there are none.
+ * The agent reads it and names where to look first under *Code*.
  */
 export function riskMarkdown(risk: RiskAtMerge, pending = false): string {
   const dependencies = risk.dependencies.filter((path) => risk.outside.includes(path))
@@ -46,7 +46,8 @@ export function riskMarkdown(risk: RiskAtMerge, pending = false): string {
       : []),
   ]
   if (lines.length > 0) return lines.join("\n")
-  return pending ? "" : "As planned."
+  // Only what the records show: what the change does differently is told by the result page.
+  return pending ? "" : "No file outside the task cards, no amendment to the approved Plan."
 }
 
 /** The points line as `codeMarkdown` writes it while the pass stands, at the start of the Code line. */

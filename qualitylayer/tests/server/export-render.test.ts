@@ -119,6 +119,49 @@ test.skipIf(chrome === null)(
 )
 
 test.skipIf(chrome === null)(
+  "a page with screenshots prints each once, and the sides of a switch start on the first page",
+  async () => {
+    const root = await mkdtemp(join(tmpdir(), "ql-export-screens-pdf-"))
+    try {
+      const shot = await exportFile(ctx, {
+        format: "png",
+        title: "App",
+        name: "app",
+        pages: [{ title: "App", html: '<div style="height:900px">The app</div>', width: 1440 }],
+      })
+      if (!shot.ok) throw new Error(shot.error.message)
+      const side = (name: string) =>
+        `<div data-ql-view="${name}"><img src="data:image/png;base64,${shot.data.base64}" alt="${name}"></div>`
+      const result = await exportFile(ctx, {
+        format: "pdf",
+        title: "Built",
+        name: "built",
+        pages: [
+          {
+            title: "Built",
+            width: 1120,
+            html: `<h1>Built</h1><p style="height:120px">Words</p><figure>${side("In light")}${side("In dark")}</figure>`,
+          },
+        ],
+      })
+      if (!result.ok) throw new Error(result.error.message)
+      const file = join(root, "built.pdf")
+      await writeFile(file, Buffer.from(result.data.base64, "base64"))
+      const extractor = Bun.which("pdftotext")
+      if (extractor) {
+        const child = Bun.spawn([extractor, file, "-"], { stdout: "pipe", stderr: "pipe" })
+        const pages = (await new Response(child.stdout).text()).split("\f").slice(0, -1)
+        expect(pages).toHaveLength(2)
+        expect(pages[0]).toContain("In light")
+        expect(pages[1]).toContain("In dark")
+      }
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  },
+)
+
+test.skipIf(chrome === null)(
   "oversized images and render budget failures reap the browser/profile and release the export slot",
   async () => {
     if (!chrome) throw new Error("Chrome missing")

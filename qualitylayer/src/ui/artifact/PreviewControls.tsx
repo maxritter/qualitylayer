@@ -3,7 +3,7 @@ import {
   ChevronDownIcon,
   FocusIcon,
   HistoryIcon,
-  MessageSquarePlusIcon,
+  MessageSquareIcon,
 } from "lucide-react"
 import { Fragment, type MouseEvent, type ReactNode } from "react"
 
@@ -68,12 +68,13 @@ export function PreviewHeader({
           <button
             type="button"
             className="q-btn sm"
+            aria-label={`Comment on ${name}`}
             disabled={cardDisabled}
             data-testid="preview-annotate"
             onClick={onAnnotate}
           >
-            <MessageSquarePlusIcon aria-hidden="true" />
-            Annotate
+            <MessageSquareIcon aria-hidden="true" />
+            Comment
           </button>
         ) : null}
       </div>
@@ -129,13 +130,13 @@ export function PreviewActions({
         <button
           type="button"
           className="q-btn sm"
-          aria-label={`Annotate ${name}`}
+          aria-label={`Comment on ${name}`}
           disabled={cardDisabled}
           data-testid="preview-annotate"
           onClick={onAnnotate}
         >
-          <MessageSquarePlusIcon aria-hidden="true" />
-          Annotate
+          <MessageSquareIcon aria-hidden="true" />
+          Comment
         </button>
       ) : null}
     </span>

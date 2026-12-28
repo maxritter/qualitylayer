@@ -2,7 +2,8 @@ import { useId, useMemo, useRef, useState } from "react"
 import type { AgentHealth } from "../core/agents/health-types.ts"
 import type { HistorySession } from "../core/agents/history-sessions.ts"
 import type { Config, DefaultsAgent, PlanningLaunch } from "../core/config-values.ts"
-import { pickProblem } from "../core/interaction-docs/attachment-rules.ts"
+import { type LaunchSource, pickProblem } from "../core/interaction-docs/attachment-rules.ts"
+import { sharedNoun } from "../core/share/page-nouns.ts"
 import type { FactoryBrowserApi } from "../factory-contracts.ts"
 import { type AgentHistoryApi, agentHistoryApi } from "./agent-history-api.ts"
 import type { Project, SubagentModels } from "./api.ts"
@@ -13,6 +14,7 @@ import { deriveNewTaskComputed } from "./new-task-derived.ts"
 import { useFactoryChoice } from "./new-task-factory-choice.ts"
 import { useNewTaskFields } from "./new-task-fields.ts"
 import { type TicketApi, ticketApi, useTicket, workName } from "./new-task-link.tsx"
+import { pickedPages, waitsFor } from "./new-task-second-page.ts"
 import { useNewTaskShared } from "./new-task-shared.tsx"
 import {
   type NewTaskDraft,
@@ -23,7 +25,8 @@ import {
   useSavedPaths,
   withPick,
 } from "./new-task-state.ts"
-import type { SharedPlan } from "./open-shared/OpenSharedDialog.tsx"
+import type { OpenSharedStart } from "./open-shared/OpenSharedDialog.tsx"
+import { isPlan, type SharedPage } from "./open-shared/shared-page.ts"
 import type { ProjectFolderApi, ProjectTarget } from "./ProjectPicker.tsx"
 import { rememberedStart } from "./planning-start.ts"
 import type { AgentLaunchValue } from "./run/AgentLaunchFields.tsx"
@@ -40,10 +43,12 @@ export type NewTaskProps = {
   initialKind?: "task" | "chat" | "review"
   /** The factory whose page opened the card: chosen from the start, in the App that runs it. */
   initialFactory?: Pick<FactoryStart, "id" | "name" | "taskTypes"> | null
-  /** The plan chosen in Open shared: the card opens with it filled in. */
-  initialShared?: SharedPlan | null
-  /** A pasted link that is no plan goes on in Open shared. */
-  onOpenShared?: (link: string) => void
+  /** The page chosen in Open shared: the card opens with it filled in. */
+  initialShared?: SharedPage | null
+  /** A page that belongs to a task here can go into that task: Open shared does it. */
+  onOpenShared?: (start: OpenSharedStart) => void
+  /** The way back to Open shared, for a card that came from there. */
+  onBackToShared?: (page: SharedPage, target: ProjectTarget | null) => void
   projects: Project[]
   project?: string
   prompt: string
@@ -73,8 +78,10 @@ export type NewTaskProps = {
 }
 
 function addLaunchFiles(opts: {
-  plan: boolean
+  source: LaunchSource
   picked: FileList | File[]
+  /** The page somebody shared travels with them and counts as one of them. */
+  page: File | undefined
   files: File[]
   blocked: boolean
   setProblem: (p: string | null) => void
@@ -83,8 +90,8 @@ function addLaunchFiles(opts: {
 }): void {
   if (opts.blocked || !opts.picked.length) return
   const next = [...opts.files, ...Array.from(opts.picked)]
-  const found =
-    pickProblem(next, { plan: opts.plan })?.replace("to a comment", "to this launch") ?? null
+  const all = opts.page ? [opts.page, ...next] : next
+  const found = pickProblem(all, opts.source)?.replace("to a comment", "to this launch") ?? null
   opts.setProblem(found)
   if (!found) {
     opts.setFiles(next)
@@ -100,12 +107,14 @@ function useNewTaskCallbacks(opts: {
   copying: boolean
   onTarget?: (target: ProjectTarget) => void
   setProblem: (p: string | null) => void
+  page: File | undefined
 }) {
-  const { fields, computed, canStart, starting, copying, onTarget, setProblem } = opts
+  const { fields, computed, canStart, starting, copying, onTarget, setProblem, page } = opts
   const addFiles = (picked: FileList | File[]) =>
     addLaunchFiles({
       picked,
-      plan: computed.existing,
+      source: { plan: computed.existing, design: page !== undefined && !computed.existing },
+      page,
       files: fields.files,
       blocked: starting || copying || (computed.inApp && !canStart),
       setProblem,
@@ -146,7 +155,7 @@ function targetPath(target: ProjectTarget | null): string | null {
   return target && target.available !== false ? target.path : null
 }
 
-/** What the request names: a plan somebody shared, a ticket behind a link, or the person's own words. */
+/** What the request names: a page somebody shared, a ticket behind a link, or the person's own words. */
 function useStartingPoint(
   fields: ReturnType<typeof useNewTaskFields>,
   opts: {
@@ -158,17 +167,18 @@ function useStartingPoint(
   },
 ) {
   const { chatCard, reads, tickets, onProblem } = opts
-  const existing = !chatCard && fields.startMode === "existing"
   const pastedShared = useNewTaskShared(fields, { enabled: !chatCard, onProblem })
-  const shared = existing ? fields.shared : null
-  const ticket = useTicket(reads && !existing ? fields.prompt : "", tickets)
-  const named = shared?.preview.title ?? workName(fields.prompt, ticket)
+  const shared = chatCard ? null : fields.shared
+  const own = shared === null && (chatCard || fields.startMode !== "existing")
+  const ticket = useTicket(reads && own ? fields.prompt : "", tickets)
+  const wordless = shared !== null && (isPlan(shared.preview) || fields.prompt.trim() === "")
+  const named = wordless ? shared.preview.title : workName(fields.prompt, ticket)
   return { pastedShared, shared, ticket, named }
 }
 
-/** The attached files, after the plan the task starts from. */
+/** The attached files, after the plan or the page the task starts from. */
 function useLaunchFiles(
-  shared: SharedPlan | null,
+  shared: SharedPage | null,
   { existing, pasted }: { existing: boolean; pasted: boolean },
   { prompt, files }: { prompt: string; files: File[] },
 ): File[] {
@@ -231,7 +241,7 @@ export function useNewTaskModel(props: NewTaskProps) {
   const computed = deriveNewTaskComputed({
     named,
     shared,
-    hold: pastedShared.hold,
+    hold: pastedShared.hold ?? waitsFor(fields.waiting),
     props,
     kind,
     startMode: fields.startMode,
@@ -255,6 +265,7 @@ export function useNewTaskModel(props: NewTaskProps) {
   const credits = useCreditsNote(computed.own ?? undefined)
   const sessions = useFolderSessions(historyApi, branchPath, kind === "chat" && computed.inApp)
   const savedPaths = useSavedPaths(launchFiles, saveAttachments)
+  const page = shared && !isPlan(shared.preview) ? shared.preview : null
   const promptFor = (attached: readonly string[]) =>
     formatNewTaskPrompt({
       attached,
@@ -267,6 +278,7 @@ export function useNewTaskModel(props: NewTaskProps) {
       empty: computed.empty,
       prompt: fields.prompt,
       factory: fields.factoryId,
+      page: page && sharedNoun(page),
     })
   const previewText = promptFor(launchFiles.map((file) => file.name))
   const { addFiles, chooseTarget, changeAgent } = useNewTaskCallbacks({
@@ -277,6 +289,17 @@ export function useNewTaskModel(props: NewTaskProps) {
     copying,
     onTarget,
     setProblem,
+    page: shared?.file,
+  })
+  const pages = pickedPages({
+    waiting: fields.waiting,
+    setWaiting: fields.setWaiting,
+    reading: pastedShared.readingPage,
+    startsFrom: shared !== null,
+    // A person's own plan may be a page, and a chat or a review takes none.
+    takes: !chatCard && (shared !== null || !computed.existing),
+    read: pastedShared.readPage,
+    attach: addFiles,
   })
   const start = () =>
     computed.startBlocked || factory.blocked
@@ -289,6 +312,7 @@ export function useNewTaskModel(props: NewTaskProps) {
           existing: computed.existing,
           pasted: computed.pasted,
           shared: shared !== null,
+          page: page?.title ?? null,
           prompt: fields.prompt,
           kind,
           resolved: computed.resolved,
@@ -345,10 +369,10 @@ export function useNewTaskModel(props: NewTaskProps) {
   return {
     ...computed,
     ...fields,
-    /** The shared plan the task starts from, while an existing plan is what it starts from. */
+    /** The plan or the other page somebody shared that the task starts from. */
     shared,
     pastedShared,
-    onOpenShared: props.onOpenShared,
+    secondPage: pages.second,
     kind,
     onlyKind: factory.onlyKind,
     needsPullRequest: factory.needsPullRequest,
@@ -375,7 +399,8 @@ export function useNewTaskModel(props: NewTaskProps) {
     credits,
     sessions,
     previewText,
-    addFiles,
+    /** Files picked, pasted or dropped; a web page among them is what the task starts from. */
+    addFiles: pages.pick,
     changeAgent,
     factoryState,
     selectedFactorySpec: factoryState.detail?.spec ?? null,

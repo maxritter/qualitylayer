@@ -15,7 +15,7 @@ export function LaunchAttachments({
   disabled = false,
   scope,
   lead,
-  plan = false,
+  onPick,
 }: {
   files: readonly File[]
   onChange: (files: File[]) => void
@@ -23,15 +23,17 @@ export function LaunchAttachments({
   scope: string
   /** Choices that share the button's row, before it. */
   lead?: ReactNode
-  plan?: boolean
+  /** Takes the picked files instead, web pages among them, and says itself what is wrong with them. */
+  onPick?: (files: File[]) => void
 }) {
   const id = useId()
   const shown = usePendingFiles(files)
   const [issue, setIssue] = useState<{ files: readonly File[]; message: string } | null>(null)
   const add = (picked: FileList | null) => {
     if (disabled || !picked?.length) return
+    if (onPick) return onPick([...picked])
     const next = [...files, ...Array.from(picked)]
-    const problem = pickProblem(next, { plan })?.replace("to a comment", "to this launch") ?? null
+    const problem = pickProblem(next)?.replace("to a comment", "to this launch") ?? null
     setIssue(problem ? { files, message: problem } : null)
     if (!problem) onChange(next)
   }
@@ -63,7 +65,7 @@ export function LaunchAttachments({
               id={id}
               type="file"
               multiple
-              accept={plan ? `${ATTACHMENT_ACCEPT},.html,.markdown` : ATTACHMENT_ACCEPT}
+              accept={onPick ? `${ATTACHMENT_ACCEPT},.html,.markdown` : ATTACHMENT_ACCEPT}
               aria-label="Attach files"
               aria-describedby={`${id}-limits`}
               disabled={disabled}

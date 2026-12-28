@@ -193,7 +193,7 @@ export default Plugin.define({
       asking.set(request.id, { controller: waiter, sessionID: request.sessionID })
       try {
         const root = await rootSession(request.sessionID)
-        const payload = { session_id: root, cwd: ctx.location.directory, hook_event_name: "PermissionRequest", tool_name: request.action, tool_use_id: request.source?.id, tool_input: { ...request.metadata, resources: request.resources } }
+        const payload = { session_id: root, cwd: ctx.location.directory, hook_event_name: "PermissionRequest", tool_name: request.action, tool_use_id: request.source?.id, tool_input: { ...request.metadata, resources: request.resources }, save: request.save }
         const { output } = await run(root, ["hook", "approve", "--agent", "opencode"], JSON.stringify(payload), 560_000, waiter.signal)
         const decision = waiter.signal.aborted ? null : answer(output)
         if (!decision) return

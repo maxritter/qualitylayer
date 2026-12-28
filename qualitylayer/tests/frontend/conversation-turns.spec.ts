@@ -115,9 +115,9 @@ for (const [width, height] of [
     // A commit opens the task's changes in the Review workspace, at the first file, and Esc returns to the
     // turn; a task document opens in the Reader. Back returns to the turn.
     await log.getByRole("button", { name: "Open commit 9ece81d" }).click()
-    await expect(page.getByRole("dialog", { name: "Review the code" })).toBeVisible()
+    await expect(page.getByRole("region", { name: "Review the code" })).toBeVisible()
     await page.keyboard.press("Escape")
-    await expect(page.getByRole("dialog", { name: "Review the code" })).toHaveCount(0)
+    await expect(page.getByRole("region", { name: "Review the code" })).toHaveCount(0)
     await log.getByRole("button", { name: "Open 01-plan.md" }).first().click()
     await expect(page).toHaveURL(/#\/task\/platform~demo\/01-plan\.md$/)
     await page.goBack()

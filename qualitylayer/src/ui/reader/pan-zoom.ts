@@ -7,6 +7,8 @@
 // centred; the zoom shown to the person (100 %, 125 %) is the scale relative to it.
 
 export type Size = { width: number; height: number }
+/** A drawing, and how far from its left edge the part to show first stands. */
+export type Content = Size & { focusX?: number }
 export type Point = { x: number; y: number }
 export type View = { scale: number; x: number; y: number }
 
@@ -32,19 +34,34 @@ export function fitScale(
   content: Size,
   padding = FIT_PADDING,
   maxScale = Number.POSITIVE_INFINITY,
+  minScale = 0,
 ): number {
   const width = Math.max(1, room.width - padding * 2)
   const height = Math.max(1, room.height - padding * 2)
-  return Math.min(maxScale, width / content.width, height / content.height)
+  return Math.max(minScale, Math.min(maxScale, width / content.width, height / content.height))
 }
 
-/** The whole drawing, as large as the viewport allows and centred in it. */
-export function fitView(room: Size, content: Size, maxScale = Number.POSITIVE_INFINITY): View {
-  const scale = fitScale(room, content, FIT_PADDING, maxScale)
+/** Centred; where it is longer than the room, with `focus` in the middle and no empty edge. */
+const placed = (room: number, length: number, focus = 0) =>
+  length > room
+    ? clamp(room / 2 - focus, room - length - FIT_PADDING, FIT_PADDING)
+    : (room - length) / 2
+
+/**
+ * The whole drawing, as large as the viewport allows and centred in it. One that would get smaller than
+ * `minScale` keeps that size and shows the part in focus, else its beginning.
+ */
+export function fitView(
+  room: Size,
+  content: Content,
+  maxScale = Number.POSITIVE_INFINITY,
+  minScale = 0,
+): View {
+  const scale = fitScale(room, content, FIT_PADDING, maxScale, minScale)
   return {
     scale,
-    x: (room.width - content.width * scale) / 2,
-    y: (room.height - content.height * scale) / 2,
+    x: placed(room.width, content.width * scale, (content.focusX ?? 0) * scale),
+    y: placed(room.height, content.height * scale),
   }
 }
 
@@ -54,8 +71,9 @@ export function zoomLevel(
   room: Size,
   content: Size,
   maxScale = Number.POSITIVE_INFINITY,
+  minScale = 0,
 ): number {
-  return view.scale / fitScale(room, content, FIT_PADDING, maxScale)
+  return view.scale / fitScale(room, content, FIT_PADDING, maxScale, minScale)
 }
 
 /** Move the view back until some of the drawing is inside the viewport on each axis. */
@@ -76,12 +94,12 @@ export function moveBy(view: View, dx: number, dy: number, room: Size, content: 
   return keepInReach({ scale: view.scale, x: view.x + dx, y: view.y + dy }, room, content)
 }
 
-export type ZoomBounds = { room: Size; content: Size; maxScale?: number }
+export type ZoomBounds = { room: Size; content: Size; maxScale?: number; minScale?: number }
 
 /** Zoom to `scale` within fitted bounds so `at` stays under the pointer. */
 export function zoomInBounds(view: View, scale: number, at: Point, bounds: ZoomBounds): View {
-  const { room, content, maxScale = Number.POSITIVE_INFINITY } = bounds
-  const base = fitScale(room, content, FIT_PADDING, maxScale)
+  const { room, content, maxScale = Number.POSITIVE_INFINITY, minScale = 0 } = bounds
+  const base = fitScale(room, content, FIT_PADDING, maxScale, minScale)
   const next = clamp(scale, base * ZOOM_MIN, Math.max(base * ZOOM_MAX, 2))
   const ratio = next / view.scale
   return keepInReach(

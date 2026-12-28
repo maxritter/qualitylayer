@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test"
 import { join } from "node:path"
+import { waitForQuestion } from "../helpers/app-by-selector.ts"
 import { findChrome, launchChrome, skipAppTour } from "../helpers/chrome.ts"
 import { readLockFile, startCockpit } from "../helpers/cockpit.ts"
 import { present } from "../helpers/present"
 import { BINARY, ensureBuilt, tmpRepo } from "../helpers/tmpRepo.ts"
-import { answerHereInstead } from "../release/person-actions.ts"
 
 test("an idle App reports its stopped server and follows a restarted server without losing the task", async () => {
   await ensureBuilt()
@@ -74,7 +74,7 @@ test("an idle App reports its stopped server and follows a restarted server with
     await page.evaluate(
       `location.hash=${JSON.stringify(`#/task/${encodeURIComponent(id)}/01-plan.md`)}`,
     )
-    await answerHereInstead(page)
+    await waitForQuestion(page)
     await page.waitFor(
       "document.querySelector('[data-testid=question-batch]')?.textContent.includes('Did the restarted server reach you?')",
     )

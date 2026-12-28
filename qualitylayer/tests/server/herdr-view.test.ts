@@ -201,10 +201,27 @@ describe("the stages of a task", () => {
   })
 
   test("the build is the App's own list: its steps, closed, with the tasks they open to", () => {
-    const card = (id: string, checked: boolean) => ({ id, title: `Card ${id}`, checked, files: [] })
+    const card = (id: string, checked: boolean) => ({
+      id,
+      title: `Card ${id}`,
+      checked,
+      files: [],
+      dod: [],
+    })
     const task = detail({
       stage: "implement",
-      live: { progress: { activeSlices: [2, 3] }, needs: [] },
+      live: {
+        progress: {
+          activity: [2, 3].map((slice) => ({
+            slice,
+            task: `T${slice}`,
+            line: "",
+            at: NOW,
+            started: NOW - 5 * 60_000,
+          })),
+        },
+        needs: [],
+      },
       timeline: {
         slices: [
           { n: 1, title: "Count `requests`", tasks: [card("T1", true)] },
@@ -224,6 +241,12 @@ describe("the stages of a task", () => {
     ])
     expect(build.rows?.rows[0]?.parts).toEqual([
       { key: "T1", title: "Card T1", words: "", mark: "done" },
+    ])
+    // Two steps run side by side, each with its own time.
+    expect(build.rows?.rows.map(({ words }) => words)).toEqual([
+      "",
+      "working · 5 min",
+      "working · 5 min",
     ])
     expect(at(read(task), "plan").route).toBe("step/p~t/plan")
   })

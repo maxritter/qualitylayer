@@ -52,3 +52,7 @@ export function agentsOn(task: TaskDetail, place: StagePlace, now: number) {
   const theirs = task.stage !== "shipped" && !personVerify(task)
   return { active: works && isCurrent(task, place), fixing: works && open && theirs }
 }
+
+/** One round of one stage of one task: what a page keeps while its records are half written. */
+export const placeKey = (task: TaskDetail, { stage, step, attempt }: StagePlace): string =>
+  `${task.id}:${stage?.id ?? step}:${attempt?.attemptId ?? ""}`

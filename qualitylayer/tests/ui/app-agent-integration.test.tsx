@@ -11,6 +11,7 @@ const { resetTurnProjection } = await import("../../src/ui/turn/projection.ts")
 const { buildRunForTask } = await import("../../src/ui/runs-api.ts")
 
 import type { RunAdapter, RunWindow } from "../../src/ui/run-context.tsx"
+import { CONVERSATION_TAB } from "../helpers/conversation-tab.ts"
 
 const originalRect = HTMLElement.prototype.getBoundingClientRect
 HTMLElement.prototype.getBoundingClientRect = function () {
@@ -126,7 +127,7 @@ test("detail entry keeps the list choice and shows the task rail; Agent close st
   const foreign = record("foreign", { kind: "task", task: "different" }, "different")
   const runs = adapter([foreign, planning])
   const view = rtl.render(<App api={world.api} events={false} runAdapter={runs.value} />)
-  const agent = await view.findByRole("tab", { name: "Conversation" })
+  const agent = await view.findByRole("tab", { name: CONVERSATION_TAB })
   // Opening a task no longer collapses the list: the choice stays the person's. Untouched at this width, the
   // task page keeps the right sidebar's slot and shows the task rail.
   expect(localStorage.getItem("qualitylayer-nav")).toBeNull()
@@ -142,7 +143,9 @@ test("detail entry keeps the list choice and shows the task rail; Agent close st
   expect(view.getByTestId("task-view").dataset.rail).toBe("closed")
   expect(view.queryByRole("tablist", { name: "Terminal sessions" })).toBeNull()
   rtl.fireEvent.click(view.getByTestId("sidebar-button"))
-  expect(view.getByRole("tab", { name: "Conversation" }).getAttribute("aria-selected")).toBe("true")
+  expect(view.getByRole("tab", { name: CONVERSATION_TAB }).getAttribute("aria-selected")).toBe(
+    "true",
+  )
   await navigate("#/settings/workflow")
   // The legacy Workflow link lands on its v16 section.
   await view.findByRole("heading", { level: 1, name: "General" })
@@ -159,7 +162,7 @@ test("an explicit existing-task planning launch never creates a new task or inhe
   const world = createDemoApi(undefined, "plan", {}, "plan-q")
   const runs = adapter([])
   const view = rtl.render(<App api={world.api} events={false} runAdapter={runs.value} />)
-  rtl.fireEvent.click(await view.findByRole("tab", { name: "Conversation" }))
+  rtl.fireEvent.click(await view.findByRole("tab", { name: CONVERSATION_TAB }))
   const launch = await view.findByTestId("task-agent-launch")
   await rtl.waitFor(() =>
     expect(
@@ -226,8 +229,8 @@ test("an artifact binds the exact selected page and keeps its live lead ahead of
     <App api={world.api} events={false} runAdapter={runs.value} artifactFeedbackApi={feedback} />,
   )
   expect((await view.findByTestId("artifact-shell")).dataset.side).toBe("closed")
-  rtl.fireEvent.click(await view.findByRole("button", { name: /^Show artifact sidebar/ }))
-  rtl.fireEvent.click(await view.findByRole("tab", { name: "Conversation" }))
+  rtl.fireEvent.click(await view.findByRole("button", { name: /Show the agent and files/ }))
+  rtl.fireEvent.click(await view.findByRole("tab", { name: CONVERSATION_TAB }))
   await rtl.waitFor(() => expect(runs.attached).toContain("exact-artifact-lead"))
   expect(runs.attached).not.toContain("failed-attempt")
   expect(runs.attached).not.toContain("other-page")
@@ -261,10 +264,12 @@ test("a task artifact keeps its task agent across canvas pages instead of select
   )
   await view.findByTestId("task-view")
   expect(view.getByTestId("task-view").dataset.rail).toBe("closed")
+  // The page has been read: its tools stand in the row.
+  await view.findByRole("group", { name: "Zoom" })
   rtl.fireEvent.click(await view.findByTestId("sidebar-button"))
   await view.findByRole("tab", { name: "Files" })
   expect(view.queryByRole("tab", { name: /^Feedback/ })).toBeNull()
-  rtl.fireEvent.click(view.getByRole("tab", { name: "Conversation" }))
+  rtl.fireEvent.click(await view.findByRole("tab", { name: CONVERSATION_TAB }))
   await rtl.waitFor(() => expect(runs.attached).toContain("workflow-lead"))
   expect(runs.attached).not.toContain("draft-first")
   await pickPageByTitle(rtl, view, second.title)

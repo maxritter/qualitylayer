@@ -11,6 +11,7 @@ import { parseDoc } from "../docs/frontmatter.ts"
 import { worktrees } from "../git/repo.ts"
 import { plansDir, type RepoRef } from "../paths.ts"
 import { isArchived } from "../task/archive.ts"
+import type { Stage } from "../task/stages.ts"
 import { listTasks, readmePath } from "../task/store.ts"
 
 export type Entry = {
@@ -20,7 +21,7 @@ export type Entry = {
   /** `<project id>~<slug>`: the id the App, `status` and the events name the task by. */
   id: string
   /** The step the task is at (its stage); null for a v11 plan, which has none. */
-  step: string | null
+  step: Stage | null
   title: string
   /** Which workflow wrote it: today's, or a v11 single-file plan. */
   flow: "current" | "v11"
@@ -33,6 +34,8 @@ export type Entry = {
   readonly: boolean
   /** Put away in the App or with `task archive`; absent for every other task. */
   archived?: true
+  /** An open task's words on Home: what it waits for, or what its agent does. `tasks` and `find` add them. */
+  words?: string
   match?: string
 }
 

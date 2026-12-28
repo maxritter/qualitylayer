@@ -17,6 +17,7 @@
 import { realpath } from "node:fs/promises"
 import { err, ok, type Result } from "../../ctx.ts"
 import { byCode } from "../code-order.ts"
+import { tagsOf } from "../spans.ts"
 import {
   ARTIFACT_PACK_CACHE_ENTRIES,
   ARTIFACT_PACK_CACHE_MAX_BYTES,
@@ -103,7 +104,8 @@ export async function packPageSource(
 ): Promise<Result<Packed>> {
   const body = await packHtmlPage(packer, source)
   const doctype = body.match(/^\s*<!doctype[^>]*>/i)?.[0] ?? ""
-  const charset = /<meta\b[^>]*\bcharset\s*=/i.test(body) ? "" : '<meta charset="utf-8">'
+  const said = tagsOf(body, /<meta\b/i).some((tag) => /\bcharset\s*=/i.test(tag))
+  const charset = said ? "" : '<meta charset="utf-8">'
   const react = packer.usesReact ? `<script>${scriptText(await runtime())}</script>` : ""
   const html = `${doctype}${charset}${STORAGE_TAG}${react}${body.slice(doctype.length)}`
   if (Buffer.byteLength(html) > ARTIFACT_PACKED_MAX_BYTES)
@@ -138,11 +140,18 @@ export const packCacheSize = (): number => kept.size
  * The packed page, from memory while no file of the artifact changed its path, size or time. The cost
  * of a hit is one walk of the folder's stats; nothing watches and nothing polls.
  */
-export async function packedPage(
+export const packedPage = (
   dir: string,
   page: string,
   runtime: PackRuntime,
   clean?: (text: string) => string,
+): Promise<Result<Packed>> => keptPage(dir, page, () => packArtifactPage(dir, page, runtime, clean))
+
+/** The same, with `pack` for a page that is not in memory. */
+export async function keptPage(
+  dir: string,
+  page: string,
+  pack: () => Promise<Result<Packed>>,
 ): Promise<Result<Packed>> {
   const stamp = await stampFolder(dir)
   if (!stamp.ok) return stamp
@@ -153,7 +162,7 @@ export async function packedPage(
     kept.set(key, hit)
     return ok(hit.packed)
   }
-  const packed = await packArtifactPage(dir, page, runtime, clean)
+  const packed = await pack()
   if (!packed.ok) return packed
   const old = kept.get(key)
   if (old !== undefined) {

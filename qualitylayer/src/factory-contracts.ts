@@ -4,7 +4,7 @@
 // Pure types + import-free constants only. Zero server/Node imports — safe for CLI, server, browser UI & demo.
 
 import type { NativeAgent } from "./core/agents/ids.ts"
-import type { DefaultsEffort, EffortChoice } from "./core/config-values.ts"
+import type { EffortChoice } from "./core/config-values.ts"
 import type { MemoryKeptList } from "./memory-contracts.ts"
 
 export const OFS_SCHEMA_VERSION = "0.2.0" as const
@@ -264,7 +264,8 @@ export type PermissionCeiling = "own" | "fewer"
 export type WorkerBindingSpec = {
   agent: NativeAgent
   model?: string
-  effort?: DefaultsEffort
+  /** Empty leaves it to the agent's own settings. */
+  effort?: EffortChoice
 }
 
 export type WorkerFallbackEntry = { uses: FactoryRoleId } | WorkerBindingSpec
@@ -1422,6 +1423,13 @@ export type ComponentCheckRecord = {
   /** Content digests of untracked files created by the suite. */
   outputs?: Readonly<Record<string, string>>
 }
+
+/** A check someone switched off: it settles like one that was not needed, and its summary says it did not run. */
+export const isSwitchedOff = ({
+  outcome,
+  summary,
+}: Pick<ComponentCheckRecord, "outcome" | "summary">): boolean =>
+  outcome === "not-needed" && summary === "Not run"
 
 export type ComponentCapability = "commands" | "view" | "prompt"
 export type ComponentTrustState = "builtin" | "allowed" | "needs-consent" | "drifted" | "unresolved"

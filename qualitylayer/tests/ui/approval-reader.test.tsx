@@ -66,6 +66,8 @@ function surface(view: string, stage: "plan" | "implement" = "plan"): TaskSurfac
     live: { busy: false, decide: mock(async () => true) } as never,
     step: {} as never,
     tabs: [],
+    asks: { attention: null, onAction: () => {}, waking: false, pendingApproval: null },
+    onRevealTurn: mock(() => {}),
     onOpen: mock(() => {}),
     onOpenDoc: mock(() => {}),
     onSidebar: mock(() => {}),
@@ -103,11 +105,7 @@ test("opening the document from the focused stage keeps reading mode after its h
 function render(p: TaskSurfaceProps, markdown: string) {
   return rtl.render(
     <>
-      <TaskTopBar {...p} actions={false}>
-        <div data-testid="task-head">
-          <div className="q-tools" />
-        </div>
-      </TaskTopBar>
+      <TaskTopBar {...p} />
       <TaskWorkspace now={<YourTurn {...p} />}>
         <DocumentWorkspace {...p}>
           <DocReader
@@ -130,9 +128,7 @@ test("settled Plan items keep complete normal-size reading and one approval acti
   expect(view.getByText("Keep each agent call with its time.")).toBeTruthy()
   expect(view.getByTestId("document-workspace").dataset.fullSize).toBe("false")
   expect(view.getAllByRole("button", { name: "Approve Plan" })).toHaveLength(1)
-  expect(
-    view.getByTestId("plan-review-actions").closest('[data-testid="task-gate-row"]'),
-  ).toBeTruthy()
+  expect(view.getByTestId("task-head").contains(view.getByTestId("plan-review-actions"))).toBe(true)
   expect(view.queryByTestId("approve-card")).toBeNull()
   expect(view.queryByTestId("decision-card")).toBeNull()
   rtl.fireEvent.click(view.getByRole("button", { name: "Approve Plan" }))
@@ -166,10 +162,7 @@ test("an answered feedback note does not require a hidden acknowledgement before
   const button = view.getByRole("button", { name: "Approve Plan" }) as HTMLButtonElement
   expect(button.disabled).toBe(false)
   expect(view.queryByText(/choice still needs your answer/)).toBeNull()
-  expect(
-    rtl.within(view.getByTestId("task-gate-row")).queryByRole("button", { name: /^Your turn/ }) ===
-      null,
-  ).toBe(true)
+  expect(view.queryByTestId("task-ask")).toBeNull()
   expect(view.getByText("The full Plan remains open.")).toBeTruthy()
   expect(p.live.decide).not.toHaveBeenCalled()
 })
@@ -205,7 +198,7 @@ test("an active Plan question stays reachable instead of opening a past-step rea
   expect(view.getByRole("button", { name: /Small/ })).toBeTruthy()
   expect(view.getByTestId("document-workspace").dataset.fullSize).toBe("false")
 })
-test("reading and the header Your turn control preserve the selected decision", async () => {
+test("reading and Show in the first row preserve the selected decision", async () => {
   const p = surface("01-plan.md")
   p.task = {
     ...p.task,
@@ -236,7 +229,7 @@ test("reading and the header Your turn control preserve the selected decision", 
   expect(context.closest(".fq-decision .qbc-help")).not.toBeNull()
   rtl.fireEvent.click(context)
   expect(await view.findByText("The complete document.")).toBeTruthy()
-  rtl.fireEvent.click(view.getByRole("button", { name: "Your turn · 2" }))
+  rtl.fireEvent.click(view.getByRole("button", { name: "Show" }))
   expect(view.getByText("Choice 2")).toBeTruthy()
   expect(view.getByTestId("document-workspace")).toBeTruthy()
 })

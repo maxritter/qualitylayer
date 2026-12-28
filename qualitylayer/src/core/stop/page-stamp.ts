@@ -28,3 +28,11 @@ export const unopenedVersion = (digest: string): string => `${UNOPENED}${digest}
 
 export const unopenedDigest = (seen: string): string | null =>
   seen.startsWith(UNOPENED) ? seen.slice(UNOPENED.length) : null
+
+const MIXED = "mixed:"
+
+/** What a decision names when that version stood there with words of the person that it does not hold. */
+export const mixedVersion = (digest: string): string => `${MIXED}${digest}`
+
+export const mixedDigest = (seen: string): string | null =>
+  seen.startsWith(MIXED) ? seen.slice(MIXED.length) : null

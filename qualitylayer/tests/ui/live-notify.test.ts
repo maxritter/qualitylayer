@@ -6,6 +6,7 @@ import { describe, expect, test } from "bun:test"
 import type { LiveSignals } from "../../src/core/live/liveness.ts"
 import type { Need } from "../../src/core/need/need.ts"
 import type { LiveReport, TaskSummary } from "../../src/server/api.ts"
+import { parseRoute } from "../../src/ui/hooks-route.ts"
 import {
   confirmedQuestions,
   liveNoticesFor,
@@ -455,6 +456,32 @@ describe("a Chat's notifications", () => {
     const look = liveNoticesFor(first([chat()]).seen, [asked(NOW - 5_000)], NOW)
     expect(look.notices).toHaveLength(1)
     expect(liveNoticesFor(look.seen, [asked(NOW - 3_000)], NOW + 2_000).notices).toEqual([])
+  })
+
+  test("a factory agent's permission leads to its factory", () => {
+    const run = {
+      id: "f",
+      generation: 1,
+      agent: "claude-code",
+      title: "Factory",
+      status: "running",
+      attention: "waiting",
+      waitSince: new Date(NOW - 10_000).toISOString(),
+      purpose: {
+        kind: "factory",
+        project: "web",
+        checkout: "/w",
+        factory: "team/review",
+        request: "x",
+      },
+      settings: { answers: "app" },
+    } as never
+    const route = runLiveNoticeOf(run, NOW)?.route ?? ""
+    expect(parseRoute(route)).toMatchObject({
+      view: "factories",
+      project: "web",
+      factoryId: "team/review",
+    })
   })
 
   test("a Chat the App started tells its permission once, from the Chat and not from the run", () => {

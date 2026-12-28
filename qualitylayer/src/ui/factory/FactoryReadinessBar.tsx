@@ -25,6 +25,8 @@ import { bindingAgent, bindingProblem, roleName } from "./factory-words.ts"
 export type FactoryReadinessBarProps = {
   spec: FactorySpec
   readiness: FactoryTeammateReadiness
+  /** The panel beside the drawing already shows a mistake in the definition and what Git ignores. */
+  settingsShown?: boolean
   onApplyGitignorePatch?: () => Promise<void>
   onOpenConsent?: () => void
   /** Allows this factory's own commands on this computer, once the person has read them. */
@@ -207,13 +209,17 @@ function otherGap(readiness: FactoryTeammateReadiness): Gap | null {
 }
 
 /** The one thing to settle first; null when the factory can run here. */
-const firstGap = (spec: FactorySpec, readiness: FactoryTeammateReadiness): Gap | null =>
-  definitionGap(spec, readiness) ??
-  commandGap(readiness) ??
-  agentGap(readiness.bindings) ??
-  toolGap(readiness) ??
-  (spec.builtIn ? null : ignoredGap(readiness)) ??
-  otherGap(readiness)
+function firstGap({ spec, readiness, settingsShown }: FactoryReadinessBarProps): Gap | null {
+  const mistaken = definitionGap(spec, readiness)
+  if (mistaken) return settingsShown ? null : mistaken
+  return (
+    commandGap(readiness) ??
+    agentGap(readiness.bindings) ??
+    toolGap(readiness) ??
+    (spec.builtIn || settingsShown ? null : ignoredGap(readiness)) ??
+    otherGap(readiness)
+  )
+}
 
 const canUnignore = (gap: Gap, { gitVisibility }: FactoryTeammateReadiness): boolean =>
   gap.Icon === GitBranchIcon && Boolean(gitVisibility.suggestedGitignorePatch)
@@ -266,15 +272,10 @@ function ConsentMove({
   ) : null
 }
 
-export function FactoryReadinessBar({
-  spec,
-  readiness,
-  onApplyGitignorePatch,
-  onOpenConsent,
-  commandConsent,
-}: FactoryReadinessBarProps): ReactElement | null {
+export function FactoryReadinessBar(props: FactoryReadinessBarProps): ReactElement | null {
+  const { readiness, onApplyGitignorePatch, onOpenConsent, commandConsent } = props
   const [error, setError] = useState<string | null>(null)
-  const gap = firstGap(spec, readiness)
+  const gap = firstGap(props)
   if (gap === null) return null
   const consent = readiness.unconsentedItems[0]
   const blocked = gap.Icon === BotIcon ? firstBlocked(readiness.bindings) : undefined

@@ -12,6 +12,8 @@ import { walkthroughView } from "../helpers/walkthroughView.ts"
 
 const rtl: Rtl = await mountDom()
 const { ReviewWorkspace } = await import("../../src/ui/review-workspace/ReviewWorkspace.tsx")
+const { loadTaskBars } = await import("../helpers/task-bars.tsx")
+const TaskBars = await loadTaskBars()
 const { loadDiffsFrom } = await import("../../src/ui/review-workspace/load.ts")
 afterEach(() => {
   rtl.cleanup()
@@ -58,16 +60,17 @@ function view(patch: (v: Walkthrough) => void = () => {}): Walkthrough {
 
 async function open(v: Walkthrough, loadDiff = async (path: string) => patchOf(path)) {
   rtl.render(
-    <ReviewWorkspace
-      taskId="t-1"
-      title="Agents never lost"
-      view={v}
-      comments={[]}
-      deciding
-      loadDiff={loadDiff}
-      file={null}
-      onClose={() => {}}
-    />,
+    <TaskBars>
+      <ReviewWorkspace
+        taskId="t-1"
+        view={v}
+        comments={[]}
+        deciding
+        loadDiff={loadDiff}
+        file={null}
+        onClose={() => {}}
+      />
+    </TaskBars>,
   )
   const shown = [...v.slices.flatMap((s) => s.files), ...v.decided, ...v.fixes].filter(
     (f) => !isGeneratedPath(f.path),

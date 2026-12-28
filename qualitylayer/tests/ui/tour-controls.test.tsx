@@ -4,6 +4,7 @@ import { mountDom, type Rtl, unmountDom } from "../helpers/dom.ts"
 
 const rtl: Rtl = await mountDom()
 const { Tour } = await import("../../src/ui/tour/Tour.tsx")
+const { TOUR_WAIT } = await import("../../src/ui/tour/tour-hooks.ts")
 const { STOPS, TOUR_STOPS, tourStops, placeCard, stopAt, stopInLength } = await import(
   "../../src/ui/tour/stops.ts"
 )
@@ -52,8 +53,8 @@ describe("the stops", () => {
       "Questions",
       "Plan",
       "Start the build",
-      "Conversation and Terminal",
-      "Files",
+      "Follow the build",
+      "Agent and files",
       "Report",
       "Verify",
       "Approve the change",
@@ -91,7 +92,7 @@ describe("the stops", () => {
       "Questions",
       "Plan",
       "Start the build",
-      "Conversation and Terminal",
+      "Follow the build",
       "Verify",
       "Approve the change",
       "Chat",
@@ -123,28 +124,29 @@ describe("the stops", () => {
       "The + starts a Task to plan a feature or fix, run by Standard or a factory you pick, or a free-form Chat.",
       "Rank ideas and feedback, start each as a task, and follow it until it ships.",
       "For a planned change, answer your agent's first few questions right here.",
-      "Read the Plan as one page your agent drew. Click a spot to comment on it, then approve.",
+      "Read one page your agent drew and click into any diagram. Choose Edit to rewrite it or tell the agent what to change, then approve.",
       "Choose the lead, its helpers and workspace, then start the build.",
-      "Read the agent's conversation, or switch to Terminal to see the same session.",
-      "The Plan, artifacts, reviews and changed files of this task are all here.",
+      "Follow every step down to its tasks, as a List or a Graph, with your agent's conversation and Terminal beside it.",
+      "Talk to your agent, switch to Terminal, or open the Plan, artifacts, reviews and changed files of this task.",
       "Preview your bug or idea as a public GitHub issue before you send it.",
       "Checks, security scans and independent reviewers go through the change. Open a row to see what it found.",
-      "See the result and how each point was proven, switch to Code for the change, then approve or open a pull request.",
+      "See what was built, what differs from the Plan and what was tested. Open Code for the change, then approve. A pull request comes after.",
       "Work in full-screen Chat, follow the agent's task list, or convert it to a task when you want a planned change.",
-      "Keep reusable designs and documents in the Artifacts library, grouped by project.",
-      "Open an artifact at full size, change its page, and click a spot to ask your agent about it.",
-      "Turn agents on, check their sign-in and pick models; Machines and Memory live here too.",
+      "Designs and documents by project, sorted with View. Open shared keeps what somebody sent you or starts a task from it.",
+      "Choose Edit to rewrite an artifact or tell the agent what to change, and Share to send it as a link or a file.",
+      "Turn agents on, check their sign-in and pick models; Machines and Memory live here too. Workflow settings are under Factories.",
       "See how much of each agent's plan is used and when its limits reset.",
     ])
     for (const s of STOPS) expect(s.text.split(/\s+/).length).toBeLessThanOrEqual(25)
   })
 
-  test("the ring frames the whole unit: the Agent sidebar for the agent stops, the card or part for the rest", () => {
+  test("the ring frames the whole unit: the build's steps, the agent's sidebar, the card or part for the rest", () => {
     const sel = (id: string) => STOPS.find((s) => s.id === id)?.sel
-    for (const id of ["session", "files"]) expect(sel(id)).toBe("[data-testid=right-sidebar]")
+    expect(sel("session")).toBe("[data-testid=build-page] section[aria-label=Steps]")
+    expect(sel("files")).toBe("[data-testid=right-sidebar]")
     expect(sel("questions")).toBe("[data-testid=focus-card]")
     // Review's code comes first; Needs you is ringed alone, not with Running.
-    expect(sel("review")).toBe("[data-testid=step-gist]")
+    expect(sel("review")).toBe("[data-testid=interaction-topbar]")
     expect(sel("status")).toBe("[data-testid=needs-you]")
     expect(sel("report")).toBe("[data-testid=feedback-sheet]")
     // The Board's four columns, the agents on this computer, and the plan limits.
@@ -154,7 +156,7 @@ describe("the stops", () => {
     // Verify's list: the checks and reviewers with where each stands.
     expect(sel("verify")).toBe("[data-testid=stage-list]")
     const plan = STOPS.find((s) => s.id === "plan")
-    expect([plan?.sel, plan?.also]).toEqual(["[data-testid=step-gist]", ".ir-header-decisions"])
+    expect([plan?.sel, plan?.also]).toEqual(["[data-testid=interaction-topbar]", undefined])
   })
 
   test("the card goes below, above, right, then left of the ring; left first beside the launch dialog", () => {
@@ -199,10 +201,12 @@ describe("the stops", () => {
     expect(STOPS.filter((s) => s.card).map((s) => [s.id, s.card])).toEqual([
       ["new", "right"],
       ["board", "inside"],
+      ["questions", "inside"],
       ["plan", "end"],
       ["build", "left"],
+      ["session", "right"],
       ["report", "right"],
-      ["review", "right"],
+      ["review", "end"],
       ["chat", "end"],
       ["artifact-viewer", "end"],
       ["settings", "right"],
@@ -471,6 +475,52 @@ describe("tour controls", () => {
     await rtl.waitFor(() => expect(end).toHaveBeenCalledTimes(1))
   })
 
+  test("a part that never opens, or that the person closes, does not hold the tour", async () => {
+    const wait = { ...TOUR_WAIT }
+    Object.assign(TOUR_WAIT, { open: 30, back: 30 })
+    try {
+      const view = rtl.render(
+        <>
+          <div id="tour-target" />
+          <Tour
+            stops={[
+              stops[0] as Stop,
+              { ...(stops[1] as Stop), sel: "#absent" },
+              { ...(stops[0] as Stop), id: "third", label: "Third example" },
+            ]}
+            onEnd={() => {}}
+          />
+        </>,
+      )
+      await ready(view)
+      click(view, "Next")
+      await heading(view, "Second example")
+      await ready(view)
+      expect(view.getByRole("status").textContent).toContain("not open right now")
+      expect(view.container.querySelector(".q-tour-ring")).toBeNull()
+      click(view, "Next")
+      await heading(view, "Third example")
+      await ready(view)
+      expect(view.queryByRole("status")).toBeNull()
+      expect(view.container.querySelector(".q-tour-ring")).not.toBeNull()
+      // Closed by the person while its stop is open, then opened again.
+      const part = document.querySelector("#tour-target") as HTMLElement
+      part.id = "elsewhere"
+      part.className = "closed"
+      await rtl.waitFor(() =>
+        expect(view.getByRole("status").textContent).toContain("not open right now"),
+      )
+      expect(view.container.querySelector(".q-tour-ring")).toBeNull()
+      expect((view.getByRole("button", { name: "Back" }) as HTMLButtonElement).disabled).toBe(false)
+      part.id = "tour-target"
+      part.className = ""
+      await rtl.waitFor(() => expect(view.queryByRole("status")).toBeNull())
+      expect(view.container.querySelector(".q-tour-ring")).not.toBeNull()
+    } finally {
+      Object.assign(TOUR_WAIT, wait)
+    }
+  })
+
   test("Next keeps the previous disclosure inert until its new target exists, then paints matching copy and ring", async () => {
     const view = rtl.render(
       <>
@@ -502,11 +552,13 @@ describe("tour controls", () => {
   test("a shared document selector cannot advance the card while the previous workflow step is still active", async () => {
     const view = rtl.render(
       <>
-        <nav className="ir-inline-steps">
-          <button type="button" aria-current="step">
-            Plan
-          </button>
-        </nav>
+        <div data-testid="task-steps">
+          <nav>
+            <button type="button" aria-current="step">
+              Plan
+            </button>
+          </nav>
+        </div>
         <div id="tour-target" />
         <Tour
           stops={[stops[0] as Stop, stop("v", "Verify example", { place: "verify" })]}
@@ -592,17 +644,18 @@ describe("above a modal dialog", () => {
 })
 
 describe("Next keeps the focus", () => {
-  test("it takes the focus back 80 ms after a dialog behind the card focused its own field", async () => {
+  /** A dialog's field behind the card; `hold` keeps the 80 ms timers for the test to end. */
+  const behindDialog = async (hold: boolean) => {
     // A plain wrapper, not a spy: Testing Library takes a mock setTimeout for fake timers.
     const later: (() => void)[] = []
     const real = window.setTimeout
     window.setTimeout = ((fn: () => void, ms?: number, ...rest: unknown[]) => {
       if (ms === 80) later.push(fn)
-      return real.call(window, fn, ms, ...rest)
+      return ms === 80 && hold ? 0 : real.call(window, fn, ms, ...rest)
     }) as never
     const view = rtl.render(
       <>
-        <div id="tour-target">
+        <div id="tour-target" data-slot="dialog-content">
           <input aria-label="Dialog field" />
         </div>
         <Tour stops={[...stops]} onEnd={() => {}} />
@@ -612,15 +665,30 @@ describe("Next keeps the focus", () => {
     const next = view.getByRole("button", { name: "Next" })
     // Its first focus lands once the stop is placed; a plain wait, since waitFor prints whole DOM trees.
     await new Promise((resolve) => real.call(window, resolve, 300))
+    window.setTimeout = real
+    const field = view.getByRole("textbox", { name: "Dialog field" })
+    return { view, next, field, settle: () => later.at(-1)?.() }
+  }
+
+  test("it takes the focus back 80 ms after a dialog behind the card focused its own field", async () => {
+    const { next, field, settle } = await behindDialog(false)
     expect(document.activeElement === next).toBe(true)
-    expect(later.length).toBeGreaterThan(0)
     // The dialog opens and focuses its own field; the card's button is no longer the focus.
-    view.getByRole("textbox", { name: "Dialog field" }).focus()
+    field.focus()
     expect(document.activeElement === next).toBe(false)
     // 80 ms after the stop opened, Next takes the focus back.
-    later.at(-1)?.()
+    settle()
     expect(document.activeElement === next).toBe(true)
-    window.setTimeout = real
+  })
+
+  test("an arrow pressed before that still moves the tour; after it the field keeps its arrows", async () => {
+    const { view, field, settle } = await behindDialog(true)
+    field.focus()
+    expect(rtl.fireEvent.keyDown(field, { key: "ArrowRight" })).toBe(false)
+    await heading(view, "Second example")
+    await ready(view)
+    settle()
+    expect(rtl.fireEvent.keyDown(field, { key: "ArrowRight" })).toBe(true)
   })
 })
 

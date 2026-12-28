@@ -8,6 +8,8 @@ import { mountDom, unmountDom } from "../helpers/dom.ts"
 
 const rtl = await mountDom()
 const { RequestReview } = await import("../../src/ui/steps/verify/RequestReview.tsx")
+const { loadTaskBars } = await import("../helpers/task-bars.tsx")
+const TaskBars = await loadTaskBars()
 const { Toaster } = await import("sonner")
 const realFetch = globalThis.fetch
 
@@ -54,21 +56,27 @@ function render(first: OutsideState, after: object = first) {
     branch: "feat/version",
   } as unknown as TaskDetail
   const view = rtl.render(
-    <>
+    <TaskBars>
       <Toaster />
       <RequestReview task={task} disabled={false} reload={reload} />
-    </>,
+    </TaskBars>,
   )
-  return { view, posted, reload, body: rtl.within(document.body) }
+  const body = rtl.within(document.body)
+  /** Picks a row of the task's ⋯ menu, once it is offered. */
+  const pick = async (testId: string) => {
+    rtl.fireEvent.click(view.getByRole("button", { name: "More" }))
+    rtl.fireEvent.click(await body.findByTestId(testId))
+  }
+  return { view, posted, reload, body, pick }
 }
 
 test("the click pushes what the dialog showed and opens GitHub's prefilled page in a tab", async () => {
   const { tab, open } = tabs()
-  const { view, posted, body } = render(
+  const { posted, body, pick } = render(
     { sent: null, state: "none", send },
     { sent: { compare: COMPARE, at: 2 }, state: "pushed", send, open: COMPARE },
   )
-  rtl.fireEvent.click(await view.findByRole("button", { name: "Request review on GitHub…" }))
+  await pick("pull-request")
   rtl.fireEvent.click(await body.findByRole("button", { name: "Push branch and open GitHub" }))
   // The tab opens within the click, so no popup blocker stops it.
   expect(open).toHaveBeenCalledWith("", "_blank")
@@ -78,31 +86,33 @@ test("the click pushes what the dialog showed and opens GitHub's prefilled page 
   await body.findByText("Pushed · create the pull request on GitHub")
 })
 
-test("once created on GitHub the button names it, and its menu opens it", async () => {
-  const { view, body } = render({ sent: created, state: "waiting", send })
-  rtl.fireEvent.click(await view.findByRole("button", { name: /#7 on GitHub, open/ }))
-  expect((await body.findByTestId("request-review-open")).textContent).toBe("#7 on GitHub")
+test("once created on GitHub a fact names it, and it opens from there and from the menu", async () => {
+  const { open } = tabs()
+  const { view, body, pick } = render({ sent: created, state: "waiting", send })
+  rtl.fireEvent.click(await view.findByRole("button", { name: /#7.*asked for review/ }))
+  expect(open).toHaveBeenCalledWith(created.url, "_blank", "noopener")
+  await pick("request-review-open")
+  expect(open).toHaveBeenCalledTimes(2)
   expect(body.queryByTestId("pull-request-update")).toBeNull()
 })
 
-test("a moved change reads update; its menu pushes again without opening a tab", async () => {
+test("a moved change needs the update; the menu pushes again without opening a tab", async () => {
   const { open } = tabs()
-  const { view, posted, body } = render(
+  const { view, posted, body, pick } = render(
     { sent: created, state: "stale", send },
     { sent: created, state: "waiting", send, open: created.url },
   )
-  rtl.fireEvent.click(await view.findByRole("button", { name: /#7 on GitHub/ }))
-  expect(view.getByText("#7 · update")).toBeTruthy()
-  rtl.fireEvent.click(await body.findByTestId("pull-request-update"))
+  await view.findByRole("button", { name: /#7.*needs the update/ })
+  await pick("pull-request-update")
   rtl.fireEvent.click(await body.findByRole("button", { name: "Push branch and update PR" }))
   await rtl.waitFor(() => expect(posted).toHaveLength(1))
   expect(open).not.toHaveBeenCalledWith("", "_blank")
-  await view.findByText("#7 · open")
+  await view.findByRole("button", { name: /#7.*asked for review/ })
 })
 
 test("a push that cannot go says why in a toast with the fix, and closes the tab", async () => {
   const { tab } = tabs()
-  const { view, body } = render(
+  const { body, pick } = render(
     { sent: null, state: "none", send },
     {
       error: {
@@ -111,7 +121,7 @@ test("a push that cannot go says why in a toast with the fix, and closes the tab
       },
     },
   )
-  rtl.fireEvent.click(await view.findByRole("button", { name: "Request review on GitHub…" }))
+  await pick("pull-request")
   rtl.fireEvent.click(await body.findByRole("button", { name: "Push branch and open GitHub" }))
   await body.findByText("Not pushed")
   expect(body.getByText(/gh is not signed in.*Fix: gh auth login/)).toBeTruthy()

@@ -3,7 +3,7 @@
 // browser of their own, and the other project opens them, changes them and sends them back.
 
 import { afterAll, beforeAll, expect, test } from "bun:test"
-import { mkdir, realpath } from "node:fs/promises"
+import { mkdir, readdir, realpath } from "node:fs/promises"
 import { dirname, join } from "node:path"
 import type { BrowserContext, Locator, Page, Route } from "@playwright/test"
 import { startTaskCmd } from "../../src/cli/commands/task-start.ts"
@@ -252,6 +252,22 @@ async function into(page: Page, dialog: Locator, { cwd }: Project) {
     .click()
 }
 
+/** A fact in the task's first row, or behind the button for those that do not fit. */
+async function openFact(page: Page, name: RegExp) {
+  const fact = page.getByRole("button", { name })
+  const more = page.getByTestId("more-facts")
+  await webExpect(fact.or(more).first()).toBeVisible()
+  if (!(await fact.isVisible())) await more.click()
+  await fact.first().click()
+}
+
+async function withCodex(page: Page, card: Locator) {
+  const agent = card.getByRole("combobox", { name: "New task: agent" })
+  if ((await agent.textContent())?.includes("Codex")) return
+  await agent.click()
+  await page.getByRole("option", { name: /Codex/ }).click()
+}
+
 /** Somebody without QualityLayer: a browser of their own. */
 async function stranger(at: Setup, url: string) {
   const context = await at.reach(await at.browser.newContext())
@@ -307,19 +323,15 @@ test.skipIf(!on)(
 
     const dialog = await openShared(at, linkText(url, PASSWORD))
     expect(await facts(dialog)).toContain("Print the build date too?")
-    await into(page, dialog, there)
-    await webExpect(dialog.getByText("New task. You approve the Plan.")).toBeVisible()
+    await webExpect(dialog.getByRole("radio", { name: /Start from this plan/ })).toBeChecked()
     await shot(page, "open-plan")
-    await dialog.getByRole("button", { name: "Start from this plan" }).click()
+    await dialog.getByRole("button", { name: "Continue in New task" }).click()
     const card = page.getByTestId("new-task")
     await webExpect(card.getByTestId("shared-facts")).toBeVisible()
+    await into(page, card, there)
     await card.getByTestId("new-task-field").fill("Keep the old flag too.")
     await shot(page, "new-task-shared")
-    const agent = card.getByRole("combobox", { name: "New task: agent" })
-    if (!(await agent.textContent())?.includes("Codex")) {
-      await agent.click()
-      await page.getByRole("option", { name: /Codex/ }).click()
-    }
+    await withCodex(page, card)
     await card.getByRole("button", { name: "Start from this plan" }).click()
     await webExpect.poll(() => slugs(there).then((all) => all.length)).toBe(1)
     const [copy = ""] = await slugs(there)
@@ -338,7 +350,7 @@ test.skipIf(!on)(
     const second = await shareLink(page, "plan-share-again")
     const next = await openShared(at, second)
     expect(await facts(next)).toContain("version 2")
-    await webExpect(next.getByTestId("shared-version")).toContainText(
+    await webExpect(next).toContainText(
       "Version 2 replaces version 1 in this task. Version 1 is kept.",
     )
     await shot(page, "open-plan-new-version")
@@ -355,7 +367,7 @@ test.skipIf(!on)(
     await goTo(at, planHash(there, copy))
     await webExpect(page.getByTestId("stop-page")).toBeVisible()
     // What came with it stands at the end of the plan they were sent, for the person too.
-    await page.getByText("The plan you were sent").click()
+    await openFact(page, /The plan you were sent/)
     await page.getByRole("button", { name: "Open original plan" }).first().click()
     const sent = page.locator("iframe[title='Original plan']").last().contentFrame()
     await webExpect(sent.getByText("Comments that came with this plan")).toBeVisible()
@@ -371,17 +383,20 @@ test.skipIf(!on)(
     await Bun.write(join(mine.dir, "artifacts/page-plan.html"), changed)
     const back = await openShared(at, returned)
     expect(await facts(back)).toContain("version 3")
-    const choice = back.getByTestId("shared-version")
-    await webExpect(choice).toContainText(`New version of ${mine.title}`)
-    await webExpect(choice).toContainText("Version 2 is here, and you changed it since.")
+    await webExpect(back.getByTestId("shared-stands")).toContainText(
+      `You changed it in “${mine.title}”`,
+    )
+    await webExpect(back.getByRole("radio", { name: /Start another task/ })).toBeChecked()
+    await back.getByRole("radio", { name: /Update its task/ }).check({ force: true })
+    await webExpect(back).toContainText("Version 2 is here, and you changed it since.")
     await shot(page, "open-plan-back")
     await back.getByRole("button", { name: "Update the task" }).click()
     await webExpect(back).toHaveCount(0)
     await webExpect(
       page.getByTestId("stop-page").locator("iframe").first().contentFrame().locator("h1"),
     ).toContainText("and the commit")
-    await webExpect(page.getByTestId("stop-comments")).toBeVisible()
-    await page.getByText("Your comments", { exact: true }).click()
+    await openFact(page, /comments? of yours/)
+    await webExpect(page.getByTestId("stop-comments").first()).toBeVisible()
     await shot(page, "plan-came-back")
     expect(await slugs(here)).toEqual([slug])
 
@@ -414,8 +429,7 @@ test.skipIf(!on)(
     await page.reload()
     const late = await openShared(at, await shareLink(page, "plan-share-late"))
     await facts(late)
-    await into(page, late, here)
-    await webExpect(late.getByTestId("shared-beside")).toContainText("approved already")
+    await webExpect(late.getByTestId("shared-stands")).toContainText("approved already")
     await shot(page, "open-plan-late")
     expect(at.errors).toEqual([])
   },
@@ -452,7 +466,7 @@ test.skipIf(!on)(
     await dialog.getByRole("button", { name: "Save as artifact" }).click()
     await webExpect(page.getByTestId("artifact-page")).toBeVisible()
     const copied = decodeURIComponent(page.url().split("#/artifact/")[1] ?? "")
-    expect(copied).toContain("docs/artifacts/tide")
+    expect(copied).toContain("docs/artifacts/shared-tide")
     await shot(page, "opened-artifact")
 
     const file = copied.slice(copied.indexOf("docs/artifacts"))
@@ -515,4 +529,192 @@ test.skipIf(!on)(
     expect(at.errors).toEqual([])
   },
   180_000,
+)
+
+/** A structured design of the first project, made by the product itself. */
+async function drawsCheckout({ repo }: Setup, ...ops: object[]) {
+  const made =
+    ops.length > 0
+      ? ["apply", "checkout", "--ops", JSON.stringify(ops)]
+      : ["init", "checkout", "--title", "Checkout with saved cards"]
+  const said = await repo.run(["design", ...made])
+  expect(said.stderr + said.stdout).toContain('"ok":true')
+}
+
+const screen = (id: string, text: string) => ({
+  op: "addScreen",
+  screen: {
+    id: `scr_${id}`,
+    name: id,
+    root: { kind: "stack", id, children: [{ kind: "text", id: `${id}-text`, text }] },
+  },
+})
+
+/** What planners were started with: the prompt on the command line of each fake agent. */
+async function prompts() {
+  const all = (await Bun.$`ps -Awwo args`.text()).split("\n")
+  // ps writes the line breaks inside an argument as \\012, or as they are.
+  const from = all.findIndex((line) => line.includes(`${at.repo.root}/codex`))
+  return from < 0 ? "" : all.slice(from).join("\n").replaceAll("\\012", "\n").slice(0, 20_000)
+}
+
+/** Continue in New task, into the other project, on the fake agent; the task that comes of it. */
+async function starts({ page, there }: Setup, dialog: Locator, words: string) {
+  const before = await slugs(there)
+  await dialog.getByRole("radio", { name: /Start a(nother)? task/ }).check({ force: true })
+  await dialog.getByRole("button", { name: "Continue in New task" }).click()
+  const card = page.getByTestId("new-task")
+  await into(page, card, there)
+  if (words !== "") await card.getByTestId("new-task-field").fill(words)
+  await card.locator('input[type="file"]').setInputFiles({
+    ...{ name: "spec.md", mimeType: "text/markdown", buffer: Buffer.from("# Spec\n") },
+  })
+  await withCodex(page, card)
+  await shot(page, `new-task-${words === "" ? "page" : "design"}`)
+  await card.getByRole("button", { name: "Start planning" }).click()
+  await webExpect(card).toHaveCount(0, { timeout: 30_000 })
+  const [slug = ""] = (await slugs(there)).filter((each) => !before.includes(each))
+  return there.load(slug)
+}
+
+test.skipIf(!on)(
+  "a design somebody shared starts a task that builds from it, takes its next version, and a plain page does as well",
+  async () => {
+    const { page, here, there } = at
+    await drawsCheckout(at)
+    await drawsCheckout(at, screen("pay", "Pay with a saved card"))
+    const design = routeHash({
+      ...{ view: "artifact" as const, project: here.ref.id },
+      file: ".qualitylayer/artifacts/checkout/design.json",
+    })
+    await goTo(at, design)
+    const url = await shareLink(page, "design-share")
+
+    const dialog = await openShared(at, url)
+    expect(await facts(dialog)).toContain("Design, version 1")
+    await shot(page, "open-design")
+    const task = await starts(at, dialog, "On the checkout page, for returning customers.")
+    expect(task.title).toBe("On the checkout page, for returning customers.")
+    // The task holds the design as one of its own, and its planner hears where it is and whose.
+    const held = join(task.dir, "artifacts/shared-checkout-with-saved-cards")
+    expect(await Bun.file(join(held, "screens/scr_pay.json")).text()).toContain("Pay with a saved")
+    await webExpect.poll(prompts).toContain(task.slug)
+    const prompt = await prompts()
+    expect(prompt).toContain(`Build this design: ${join(held, "index.html")}`)
+    expect(prompt).toContain("Someone else shared this design.")
+    expect(prompt).toContain("spec.md")
+    const origin = page.getByRole("button", { name: /^Design Checkout with saved cards/ })
+    await webExpect(origin).toBeVisible()
+    await origin.click()
+    await webExpect(page.getByTestId("fact-panel")).toContainText("Shared with you on")
+    await shot(page, "task-from-design")
+
+    await drawsCheckout(at, screen("done", "Paid with your saved card"))
+    await goTo(at, design)
+    const next = await openShared(at, await shareLink(page, "design-share-again"))
+    expect(await facts(next)).toContain("version 2")
+    await webExpect(next.getByRole("radio", { name: /Update its task/ })).toBeChecked()
+    await shot(page, "open-design-back")
+    await next.getByRole("button", { name: "Update the task" }).click()
+    await webExpect(next).toHaveCount(0)
+    expect(await Bun.file(join(held, "screens/scr_done.json")).exists()).toBe(true)
+    expect(await slugs(there)).toContain(task.slug)
+
+    // A page made elsewhere carries no data: it is kept whole and read as a page.
+    await goTo(at, "#/artifacts")
+    await page.getByRole("button", { name: "Open shared" }).first().click()
+    const plain = page.getByTestId("open-shared")
+    await plain.getByTestId("shared-file").setInputFiles({
+      ...{
+        name: "brief.html",
+        mimeType: "text/html",
+        buffer: Buffer.from(drawn("Pricing brief", "One price")),
+      },
+    })
+    expect(await facts(plain)).toContain("Plain page")
+    const second = await starts(at, plain, "")
+    expect(second.title).toBe("Pricing brief")
+    const brief = join(second.dir, "artifacts/pricing-brief.html")
+    expect(await Bun.file(brief).text()).toContain("One price")
+    await webExpect.poll(prompts).toContain(brief)
+    expect(await prompts()).toContain("Someone else shared this page.")
+    await shot(page, "task-from-page")
+    expect(at.errors).toEqual([])
+  },
+  240_000,
+)
+
+test.skipIf(!on)(
+  "a design whose folder and pages have a test's names gets others elsewhere, and its next version stands beside it here",
+  async () => {
+    const { page, here, there } = at
+    const table = (words: string) =>
+      drawn("Boat cards", words, '<p><a href="spec.html">The small card</a></p>')
+    const folder = join(here.cwd, "docs/artifacts/tests")
+    await mkdir(folder, { recursive: true })
+    await Bun.write(join(folder, "index.html"), table("Cards in a row"))
+    await Bun.write(join(folder, "spec.html"), drawn("Small card", "The small card itself"))
+    const hash = ({ ref }: Project, file: string) =>
+      routeHash({ view: "artifact", project: ref.id, file })
+    await goTo(at, hash(here, "docs/artifacts/tests/index.html"))
+    const first = await shareLink(page, "tests-share")
+
+    const dialog = await openShared(at, first)
+    await facts(dialog)
+    const task = await starts(at, dialog, "Use these cards.")
+    const file = JSON.parse(await Bun.file(join(task.dir, "records/shared-design.json")).text())
+      .file as string
+    expect(file).toMatch(/^artifacts\/shared-[a-z-]+\/index\.html$/)
+    const names = await readdir(dirname(join(task.dir, file)))
+    expect(names).toContain("part.html")
+    expect(names).not.toContain("spec.html")
+    expect(await Bun.file(join(task.dir, file)).text()).toContain('href="part.html"')
+    await webExpect.poll(prompts).toContain(join(task.dir, file))
+
+    // The other project keeps it as well, changes it and sends it back.
+    const keep = await openShared(at, first)
+    await facts(keep)
+    await keep.getByRole("radio", { name: /Keep as an artifact/ }).check({ force: true })
+    await into(page, keep, there)
+    await keep.getByRole("button", { name: "Save as artifact" }).click()
+    await webExpect(page).toHaveURL(/shared-/)
+    const kept = decodeURIComponent(page.url()).split(`${there.ref.id}/`)[1]?.split("?")[0] ?? ""
+    await webExpect(
+      page.getByTestId("artifact-page").locator("iframe").first().contentFrame().locator("h1"),
+    ).toHaveText("Cards in a row")
+    const copy = join(there.cwd, kept)
+    const now = await Bun.file(copy).text()
+    await Bun.write(copy, now.replace("Cards in a row", "Cards in two rows"))
+    await goTo(at, hash(there, kept))
+    const second = await shareLink(page, "tests-share-back")
+
+    // Here the old folder keeps its name, and so its place; the new version is what opens.
+    const back = await openShared(at, second)
+    await facts(back)
+    await back.getByRole("radio", { name: /Keep as an artifact/ }).check({ force: true })
+    await into(page, back, here)
+    await back.getByRole("radio", { name: /New version of/ }).click()
+    await webExpect(back.getByTestId("shared-version")).toContainText(
+      "Version 1 stays in “tests”. Version 2 gets a folder of its own.",
+    )
+    await shot(page, "open-tests-back")
+    await back.getByRole("button", { name: "Save as new version" }).click()
+    await webExpect(page).toHaveURL(/shared-/)
+    await webExpect(
+      page.getByTestId("artifact-page").locator("iframe").first().contentFrame().locator("h1"),
+    ).toHaveText("Cards in two rows")
+    await webExpect(page.getByText(/version before is still in “tests”/)).toBeVisible()
+    await shot(page, "tests-beside")
+    expect(await Bun.file(join(folder, "index.html")).text()).toBe(table("Cards in a row"))
+
+    // The task that builds from it takes the next version in its place.
+    const again = await openShared(at, second)
+    await facts(again)
+    await again.getByRole("radio", { name: /Update its task/ }).check({ force: true })
+    await again.getByRole("button", { name: "Update the task" }).click()
+    await webExpect(again).toHaveCount(0)
+    await webExpect.poll(() => Bun.file(join(task.dir, file)).text()).toContain("Cards in two rows")
+    expect(at.errors).toEqual([])
+  },
+  240_000,
 )

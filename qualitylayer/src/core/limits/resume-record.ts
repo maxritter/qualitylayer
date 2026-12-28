@@ -3,6 +3,7 @@
 import type { Ctx } from "../../ctx.ts"
 import type { NativeAgent } from "../agents/ids.ts"
 import type { RunRecord } from "../run/contracts.ts"
+import { informationalRunEvent } from "../run/quiet-events.ts"
 import { runDir } from "../run/registry.ts"
 
 /** The resume goes this long after the window resets, so the first request meets a window that is open. */
@@ -69,18 +70,11 @@ export type ResumeDeps = {
   changed?(): void
 }
 
-/**
- * The run's last event, ignoring what a quiet session adds by itself (its idle notification and a
- * subagent ending): what the person or the agent did last.
- */
+/** The run's last event, ignoring what a quiet session adds by itself: what the person or the agent did last. */
 export function settledSequence(run: RunRecord): number {
   const rows = (run.runEvents ?? []).filter((row) => row.generation === run.generation)
-  while (
-    rows.at(-1)?.event === "SubagentStop" ||
-    (rows.at(-1)?.event === "Notification" && rows.at(-1)?.notificationType === "idle_prompt")
-  )
-    rows.pop()
-  return rows.at(-1)?.sequence ?? 0
+  const last = rows.findLast((row, at) => !informationalRunEvent(row, rows.slice(0, at)))
+  return last?.sequence ?? 0
 }
 
 export const resumeEntryPath = (ctx: Ctx, run: string) =>

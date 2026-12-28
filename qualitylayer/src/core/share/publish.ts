@@ -1,137 +1,124 @@
-// Makes a link through ShipStatic's SDK, always without an account: a token in the environment is
-// neither read nor sent. The SDK is loaded only when somebody shares.
+// Makes a link through ShipStatic's SDK: without an account, or in the person's own with their key.
+// Only with a key can it have an end the person chose, or none, and be deleted later.
 
 import type { DeploymentCreateResponse } from "@shipstatic/ship"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
-import { SHIP_API, sharedPageUrl, shipFetch } from "./address.ts"
+import { askDeletion, farLink, LINK_LABEL, lookUntilGone, statusAt } from "./account.ts"
+import { sharedPageUrl } from "./address.ts"
 import { SHARE_SEND_MS } from "./limits.ts"
+import { linkId } from "./link.ts"
+import { forgetDeleting, keepDeleting } from "./pending-links.ts"
 import { shareRefused } from "./refusal.ts"
+import { failureOf, refusalOf, type ShipClient, shipClient, unanswered } from "./ship-client.ts"
 import type { ShareLink } from "./types.ts"
 
 const CLAIM = /^https:\/\/my\.shipstatic\.com\/claim\/[A-Za-z0-9_-]{16,128}$/
+
+/** `key`: the person's own; `days`: how long the link works, null for no end. Both or neither. */
+export type LinkWish = { password?: string; account?: { key: string; days: number | null } }
+
+const isEnd = (value: unknown, keyed: boolean): value is number | null =>
+  (keyed && value === null) || (typeof value === "number" && Number.isFinite(value))
 
 /**
  * What ShipStatic answered, by name. The address of its preview picture is left behind here: that
  * picture shows a protected page to anyone who has it.
  */
 function linkOf(
-  { url, expires, password, claim }: Partial<DeploymentCreateResponse>,
-  asked: string | undefined,
+  { url, expires, claim }: Partial<DeploymentCreateResponse>,
+  { password, account }: LinkWish,
   at: number,
 ): Result<ShareLink> {
   const page = typeof url === "string" ? sharedPageUrl(url) : null
-  if (page === null || typeof expires !== "number" || !Number.isFinite(expires))
-    return maybeOnline()
-  if (asked !== undefined && password !== true) return notProtected()
+  const keyed = account !== undefined
+  if (page === null || !isEnd(expires, keyed)) return maybeOnline(keyed)
   return ok({
     url: page,
     at,
-    ends: expires * 1000,
-    ...(asked === undefined ? {} : { password: asked }),
+    ends: expires === null ? null : expires * 1000,
+    ...(password === undefined ? {} : { password }),
+    ...(keyed ? { deletable: true } : {}),
     ...(typeof claim === "string" && CLAIM.test(claim) ? { claim } : {}),
   })
 }
 
-const notProtected = () =>
-  shareRefused(
-    "refused",
-    "ShipStatic made the link but did not lock it, so it is not shown. It ends by itself in a few days. Try again later.",
-  )
+/** How long a page that has to go again is looked at. */
+const TAKEN_DOWN_MS = 5000
 
-/** What went out, for what is said when no answer came. */
-type Sending = { seconds: number; created: boolean }
-
-/** The request as it may leave: no sign-in of any kind, and no way to another address. */
-function anonymous(ctx: Ctx, wait: Sending) {
-  const send = shipFetch(ctx)
-  return async (input: string | URL | Request, init: RequestInit = {}) => {
-    const headers = new Headers(init.headers)
-    headers.delete("authorization")
-    const { credentials: _credentials, ...rest } = init
-    wait.created ||= init.method === "POST"
-    const answer = await send(String(input), { ...rest, headers, redirect: "error" })
-    wait.seconds = Number(answer.headers.get("retry-after")) || 0
-    return answer
-  }
+/** Takes a page down again and says how far that came; a deletion that goes on stays in the list. */
+async function takenDown(ctx: Ctx, key: string, made: DeploymentCreateResponse): Promise<string> {
+  const id = linkId(made.url)
+  const asked = await askDeletion(ctx, key, id)
+  if (!asked.ok || asked.data === "unknown")
+    return "it is not shown here. Delete it in the list of all links."
+  for (const link of farLink(made)) await keepDeleting(ctx, link)
+  if ((await lookUntilGone(ctx, made.url, TAKEN_DOWN_MS)) !== "gone")
+    return "it is being deleted again. It may still open for a few minutes."
+  await forgetDeleting(ctx, id)
+  return "it was deleted again."
 }
 
-/** `in 12 minutes`; `later` when ShipStatic did not say, or said more than a day. */
-function whenAgain(seconds: number): string {
-  const minutes = Math.ceil(seconds / 60)
-  if (minutes < 1 || minutes > 1440) return "later"
-  if (minutes === 1) return "in a minute"
-  return minutes < 90 ? `in ${minutes} minutes` : `in ${Math.round(minutes / 60)} hours`
-}
-
-type ShipFailure = { message: string; status?: number; isNetworkError(): boolean }
-
-/** The page went out and nobody said what became of it. */
-const maybeOnline = () =>
-  shareRefused(
-    "uncertain",
-    "ShipStatic did not confirm the page after it was sent, so it may be online already. Trying again makes a second link; the first one ends by itself in a few days.",
-  )
-
-function refusalOf(cause: unknown, wait: Sending): Result<never> {
-  const failure = cause as Partial<ShipFailure>
-  if (failure.status === 429)
-    return shareRefused(
-      "busy",
-      `ShipStatic takes no more pages from here for now. Try again ${whenAgain(wait.seconds)}.`,
-    )
-  const unanswered = failure.isNetworkError?.() === true
-  if (wait.created && (unanswered || (failure.status ?? 500) >= 500)) return maybeOnline()
-  if (unanswered)
-    return shareRefused(
-      "offline",
-      "ShipStatic did not answer, so no link was made. Check your connection, then try again.",
-    )
+/** An open page the person wanted locked is not shown to them, and taken down where that is possible. */
+async function notProtected(
+  ctx: Ctx,
+  made: DeploymentCreateResponse,
+  key?: string,
+): Promise<Result<never>> {
+  const what = key
+    ? await takenDown(ctx, key, made)
+    : "it is not shown. It ends by itself in a few days."
   return shareRefused(
     "refused",
-    `ShipStatic refused the page: ${failure.message ?? "no reason given"}`,
+    `ShipStatic made the link but did not lock it, so ${what} Try again later.`,
   )
 }
 
-/** A protected page answers 401 to anyone without its password; null when nobody could tell. */
-async function isLocked(ctx: Ctx, url: string): Promise<boolean | null> {
-  const answer = await shipFetch(ctx)(url, {
-    redirect: "manual",
-    signal: AbortSignal.timeout(15_000),
-  }).catch(() => null)
-  await answer?.body?.cancel().catch(() => {})
-  if (answer?.ok) return false
-  return answer?.status === 401 ? true : null
+/** The page went out and nobody said what became of it. */
+const maybeOnline = (keyed: boolean) =>
+  shareRefused(
+    "uncertain",
+    `ShipStatic did not confirm the page after it was sent, so it may be online already. Trying again makes a second link; the first one ${keyed ? "is then in your ShipStatic account, and in the list of all links" : "ends by itself in a few days"}.`,
+  )
+
+function notMade(cause: unknown, client: ShipClient): Result<never> {
+  const { status = 500 } = failureOf(cause)
+  if (client.sending.created && (unanswered(cause) || status >= 500))
+    return maybeOnline(client.key !== null)
+  return refusalOf(cause, client, "no link was made")
 }
+
+const DAY = 86_400
 
 /** Puts one page online. The request that creates it is sent once: asking again makes a second link. */
 export async function publishPage(
   ctx: Ctx,
   html: string,
-  password: string | undefined,
+  wish: LinkWish,
 ): Promise<Result<ShareLink>> {
-  const { Ship } = await import("@shipstatic/ship")
-  const wait: Sending = { seconds: 0, created: false }
-  // `session` keeps the SDK from taking a token out of the environment; the request carries none.
-  const ship = new Ship({
-    apiUrl: SHIP_API,
-    session: true,
-    maxRetries: 0,
-    timeout: SHARE_SEND_MS,
-    fetch: anonymous(ctx, wait) as typeof fetch,
-  })
+  const { password, account } = wish
+  const client = await shipClient(ctx, account?.key ?? null, SHARE_SEND_MS)
   const page = new File([html], "index.html", { type: "text/html" })
   try {
-    const answer = await ship.deploy([page], {
+    const answer = await client.ship.deploy([page], {
       spaDetect: false,
       pathDetect: false,
       ...(password === undefined ? {} : { password }),
+      ...(account ? { labels: [LINK_LABEL] } : {}),
+      ...(account?.days ? { ttl: account.days * DAY } : {}),
     })
-    const link = linkOf(answer, password, ctx.clock.now())
+    const link = linkOf(answer, wish, ctx.clock.now())
     if (!link.ok || password === undefined) return link
-    const locked = await isLocked(ctx, link.data.url)
+    const locked = answer.password === true ? await isLocked(ctx, link.data.url) : false
     if (locked === null) return ok({ ...link.data, unchecked: true })
-    return locked ? link : notProtected()
+    return locked ? link : notProtected(ctx, { ...answer, url: link.data.url }, account?.key)
   } catch (cause) {
-    return refusalOf(cause, wait)
+    return notMade(cause, client)
   }
+}
+
+/** A protected page answers 401 to anyone without its password; null when nobody could tell. */
+async function isLocked(ctx: Ctx, url: string): Promise<boolean | null> {
+  const status = await statusAt(ctx, url)
+  if (status === 401) return true
+  return status !== null && status < 300 ? false : null
 }

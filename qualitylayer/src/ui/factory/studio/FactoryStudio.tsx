@@ -7,7 +7,6 @@ import { FactoryAutomationsTab } from "../FactoryAutomationsTab.tsx"
 import { FactoryDefinitionTab } from "../FactoryDefinitionTab.tsx"
 import { FactoryPageEditor } from "../FactoryPageEditor.tsx"
 import { FactoryRunsTab } from "../FactoryRunsTab.tsx"
-import { FactoryStagePreviewModal } from "../FactoryStagePreviewModal.tsx"
 import { FactoryPagesContext } from "../factory-pages.ts"
 import { StudioHeader } from "./StudioHeader.tsx"
 import { StudioWorkspace } from "./StudioWorkspace.tsx"
@@ -21,11 +20,11 @@ function NotFound({ props: { navigate }, studio }: Pick<TabProps, "props" | "stu
   const { notFoundId, project } = studio
   return (
     <div className="fac-empty" data-testid="factory-not-found">
-      <strong>Factory not found: {notFoundId}</strong>
+      <strong>No factory has the name {notFoundId}</strong>
       <span className="fac-note">
         {project
-          ? `${project.name} does not contain this factory.`
-          : "This factory is not available."}{" "}
+          ? `Neither ${project.name} nor QualityLayer has it.`
+          : "QualityLayer has none of that name."}{" "}
         Pick another one above, or go back to all factories.
       </span>
       <Button size="sm" variant="outline" onClick={() => navigate({})}>
@@ -150,19 +149,12 @@ function StudioBody({ props, studio }: Pick<TabProps, "props" | "studio">) {
 
 export function FactoryStudio(props: StudioProps): ReactElement {
   const studio = useStudio(props)
-  const { api, scope, detail, view, pages } = studio
+  const { api, scope, view, pages } = studio
   return (
     <FactoryPagesContext.Provider value={pages}>
       <main className="fac-root" aria-label="Factories" data-testid="factory-studio-page">
         <StudioHeader props={props} studio={studio} />
         <StudioBody props={props} studio={studio} />
-        {view.previewStage ? (
-          <FactoryStagePreviewModal
-            stage={view.previewStage}
-            {...(detail.spec ? { spec: detail.spec } : {})}
-            onClose={() => view.setPreviewStage(null)}
-          />
-        ) : null}
         {view.authorOpen ? (
           <FactoryAuthorDrawer scope={scope} api={api} onClose={() => view.setAuthorOpen(false)} />
         ) : null}

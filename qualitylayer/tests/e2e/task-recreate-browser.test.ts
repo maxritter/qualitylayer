@@ -7,6 +7,7 @@ import { createRun, readRun } from "../../src/core/run/registry.ts"
 import { realCtx } from "../../src/ctx.ts"
 import { findChrome, launchChrome, skipAppTour } from "../helpers/chrome.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
+import { pickMore } from "../helpers/task-menu.ts"
 import { ensureBuilt, tmpRepo } from "../helpers/tmpRepo.ts"
 
 beforeAll(ensureBuilt)
@@ -36,26 +37,9 @@ test("the real App opens a recreated request without reloading its deleted-task 
     await page.evaluate(
       `location.hash = ${JSON.stringify(`#/task/${encodeURIComponent(original.id)}`)}`,
     )
-    await page.waitFor(
-      "!!document.querySelector('[data-testid=task-header-actions] button[title=\"Delete…\"], [data-testid=task-header-actions] [data-testid=task-more]')",
-    )
+    await page.waitFor("!!document.querySelector('[data-testid=task-more]')")
     await page.evaluate("window.__taskRecreationPage = 'same-page'")
-    if (
-      await page.evaluate<boolean>(
-        "!!document.querySelector('[data-testid=task-header-actions] button[title=\"Delete…\"]')",
-      )
-    ) {
-      await page.click('[data-testid=task-header-actions] button[title="Delete…"]')
-    } else {
-      await page.click("[data-testid=task-header-actions] [data-testid=task-more]")
-      await page.waitFor(
-        "[...document.querySelectorAll('[role=menuitem]')].some(item => item.textContent.trim().startsWith('Delete'))",
-      )
-      await page.evaluate(
-        "[...document.querySelectorAll('[role=menuitem]')].find(item => item.textContent.trim().startsWith('Delete')).setAttribute('data-open-recreation-delete','true')",
-      )
-      await page.click("[data-open-recreation-delete]")
-    }
+    await pickMore(page, "Delete")
     await page.waitFor(
       "[...document.querySelectorAll('[role=dialog] button')].some(button => button.textContent.trim() === 'Delete task')",
     )
@@ -87,7 +71,7 @@ test("the real App opens a recreated request without reloading its deleted-task 
     // The opening task's frame already carries the new title from the task list, so the title alone
     // is seen while the task is still loading; the recreated task must then finish opening.
     await page.waitFor(
-      "document.querySelector('h1.q-title')?.textContent === 'Recreated with another session' && !document.querySelector('[data-testid=task-loading]')",
+      "document.querySelector('[data-testid=task-head] h1')?.textContent === 'Recreated with another session' && !document.querySelector('[data-testid=task-loading]')",
     )
     expect(await page.evaluate<string>("window.__taskRecreationPage")).toBe("same-page")
     expect(
@@ -144,27 +128,8 @@ test("archiving a running workflow task confirms Stop and archive, stops the run
       `location.href = ${JSON.stringify(`${server.base}/#/task/${encodeURIComponent(task.id)}`)}`,
     )
     await page.evaluate("location.reload()")
-    const triggerArchive = async () => {
-      if (
-        await page.evaluate<boolean>(
-          "!!document.querySelector('[data-testid=task-header-actions] button[title=\"Archive\"]')",
-        )
-      ) {
-        await page.click('[data-testid=task-header-actions] button[title="Archive"]')
-      } else {
-        await page.click("[data-testid=task-header-actions] [data-testid=task-more]")
-        await page.waitFor(
-          "[...document.querySelectorAll('[role=menuitem]')].some(item => item.textContent.trim() === 'Archive')",
-        )
-        await page.evaluate(
-          "[...document.querySelectorAll('[role=menuitem]')].find(item => item.textContent.trim() === 'Archive').setAttribute('data-test-archive-item','true')",
-        )
-        await page.click("[data-test-archive-item]")
-      }
-    }
-    await page.waitFor(
-      "!!document.querySelector('[data-testid=task-header-actions] button[title=\"Archive\"], [data-testid=task-header-actions] [data-testid=task-more]')",
-    )
+    const triggerArchive = () => pickMore(page, "Archive")
+    await page.waitFor("!!document.querySelector('[data-testid=task-more]')")
     // Wait until the live run is reflected in the UI (RunProvider loaded /api/agent-runs).
     await page.waitFor(
       "!!document.querySelector('[data-testid=usage-foot]') || document.body.textContent.includes('Running')",

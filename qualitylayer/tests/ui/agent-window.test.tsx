@@ -649,7 +649,7 @@ test("a retired attachment's events and control sender cannot affect its replace
 test("an ended sidebar keeps its screen and does not offer an unavailable native resume", async () => {
   const h = show(run({ status: "stopped", canResume: false, nativeSession: undefined }))
   await h.view.findByText("Session ended · work kept")
-  expect(h.view.queryByRole("button", { name: "Resume previous session" })).toBeNull()
+  expect(h.view.queryByRole("button", { name: "Continue previous session" })).toBeNull()
   expect(h.view.queryByRole("region", { name: "Codex's output" })).toBeNull()
   await rtl.waitFor(() => expect(h.attach).toHaveBeenCalledTimes(1))
   expect(h.dispose).not.toHaveBeenCalled()
@@ -799,7 +799,7 @@ test("an older pending list cannot remove a successfully started task Agent", as
 })
 test("sidebar recovery preserves native session settings without protected overrides", async () => {
   const h = show(run({ status: "stopped", canConfigure: false, canResume: true }))
-  const resume = await h.view.findByRole("button", { name: "Resume previous session" })
+  const resume = await h.view.findByRole("button", { name: "Continue previous session" })
   rtl.fireEvent.click(resume)
   await rtl.waitFor(() =>
     expect(h.control).toHaveBeenCalledWith("demo-run", {

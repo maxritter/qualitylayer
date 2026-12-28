@@ -324,7 +324,12 @@ test.describe("Component authoring & consent", () => {
     }, mods)
 
     // Select stage -> trigger challenge-backed consent prepare -> confirm.
-    await page.getByRole("button", { name: /Checks/ }).click()
+    const panel = page.getByTestId("factory-panel")
+    await expect(
+      panel.getByRole("button", { name: "Checks 1 to allow", exact: true }),
+    ).toBeVisible()
+    await page.locator('[data-bp-node="checks"]').click()
+    await expect(panel.getByRole("button", { name: "Page block 1 to allow" })).toBeVisible()
     await page.getByRole("button", { name: "Allow on this computer" }).first().click()
     await expect(page.getByTestId("consent-confirm-local/my-check")).toBeVisible()
     await page.getByRole("button", { name: "Confirm on this computer" }).click()
@@ -333,6 +338,8 @@ test.describe("Component authoring & consent", () => {
         () => (window as unknown as { __consentSteps?: string[] }).__consentSteps,
       ),
     ).toEqual(["prepare", "confirm:chal-42"])
+    await expect(panel.getByRole("button", { name: "Allow on this computer" })).toHaveCount(0)
+    await expect(panel).toContainText("Allowed here")
 
     // Open Definition tab -> click local component -> toggle Light/Dark example preview.
     await page.getByRole("tab", { name: "Definition", exact: true }).click()

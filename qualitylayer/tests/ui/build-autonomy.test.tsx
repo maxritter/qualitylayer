@@ -1,5 +1,4 @@
 import { afterAll, afterEach, expect, mock, spyOn, test } from "bun:test"
-import { ListTreeIcon } from "lucide-react"
 import type { Need } from "../../src/core/need/need.ts"
 import type { TaskSurfaceProps } from "../../src/ui/interaction/props.ts"
 import { mountDom, unmountDom } from "../helpers/dom.ts"
@@ -8,9 +7,8 @@ import { detail } from "../helpers/uiFixtures.ts"
 const rtl = await mountDom()
 const { api, interactionApi } = await import("../../src/ui/api.ts")
 const { TaskWorkspace } = await import("../../src/ui/interaction/TaskWorkspace.tsx")
-const { AttentionBanner, useTaskAttentionAction } = await import(
-  "../../src/ui/shell/AttentionBanner.tsx"
-)
+const { TaskAsk } = await import("../../src/ui/shell/TaskAsk.tsx")
+const { useTaskAttentionAction } = await import("../../src/ui/shell/use-task-attention.ts")
 const { StepTurn } = await import("../../src/ui/steps/StepTurn.tsx")
 const { YourTurn } = await import("../../src/ui/turn/YourTurn.tsx")
 const { StageFrame } = await import("../../src/ui/steps/StageFrame.tsx")
@@ -66,7 +64,7 @@ function props(at: "implement" | "verify" | "yours"): TaskSurfaceProps {
   }
 }
 const Stage = () => (
-  <StageFrame icon={ListTreeIcon} title="Implement">
+  <StageFrame name="Implement">
     <article>Complete implementation document and slice progress</article>
   </StageFrame>
 )
@@ -120,7 +118,13 @@ for (const stage of ["implement", "verify"] as const)
         showConversation: () => {},
         openStep: () => {},
       })
-      return <AttentionBanner attention={attention} onAction={onAction} viewed={stage} />
+      return (
+        <TaskAsk
+          asks={{ attention, onAction, waking: false, pendingApproval: null }}
+          reads={{ viewed: stage, stage: null, approving: false }}
+          tabs={[]}
+        />
+      )
     }
     const view = rtl.render(
       <>

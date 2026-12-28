@@ -18,8 +18,8 @@ import { replaceSharedPlan, takesVersion } from "../task/adoption-version.ts"
 import { outsideAgentSession } from "../task/binding.ts"
 import type { Task } from "../task/store.ts"
 import { type Bundle, contentDigest, PLAN_TEXT, textOf } from "./bundle.ts"
-import { readBundle } from "./bundle-read.ts"
 import { commentsText, placeWords } from "./comments.ts"
+import { readForeign } from "./foreign.ts"
 import { gatherStop, planRoots } from "./gather-stop.ts"
 import { SHARE_PAGE_MAX_BYTES } from "./limits.ts"
 import { planDesigns, putDesigns } from "./plan-designs.ts"
@@ -128,7 +128,7 @@ async function sharedInFile(ctx: Ctx, source: OriginalSource): Promise<Result<Bu
     return ok(null)
   const path = resolve(ctx.env.cwd(), source.path)
   const bytes = await ctx.fs.readRegularFile(path, SHARE_PAGE_MAX_BYTES).catch(() => null)
-  const read = bytes === null ? null : await readBundle(new TextDecoder().decode(bytes))
+  const read = bytes === null ? null : await readForeign(new TextDecoder().decode(bytes))
   if (read === null) return ok(null)
   return read.ok ? ok(read.data.bundle) : read
 }

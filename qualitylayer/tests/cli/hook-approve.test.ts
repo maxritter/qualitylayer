@@ -4,18 +4,27 @@
 // that ends or a stopped hook removes the card. Temp home, the real file system, no built binary.
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs"
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import {
   approvalRequest,
-  awaitApproval,
+  clearSession,
   decide,
   HOOK_BEAT_MS,
   listPending,
   markViewing,
   VIEW_CONFIRM_MS,
 } from "../../src/core/conversation/approvals.ts"
+import { awaitApproval } from "../../src/core/conversation/approvals-wait.ts"
 import { keyOf } from "../../src/core/task/binding.ts"
 import { realCtx } from "../../src/ctx.ts"
 import { memCtx } from "../helpers/memCtx.ts"
@@ -122,6 +131,8 @@ describe("hook approve", () => {
     await markViewing(mem.ctx, "claude-code", session)
     const request = approvalRequest("claude-code", permission({ session_id: session }))
     if (request === null) throw new Error("the payload names a session and a tool")
+    // As the hook finds it for Claude Code, whose own dialog asks the person.
+    request.approval.unanswered = "asks"
     const began = mem.clock.now()
     expect(await awaitApproval(mem.ctx, request)).toBeNull()
     // It did wait for the confirm window, and not much longer than it plus one poll.
@@ -241,6 +252,26 @@ describe("hook approve", () => {
     }
   })
 
+  test("a command that was cut is handed to the terminal: the hook prints nothing and the agent asks", async () => {
+    const stop = view()
+    try {
+      const command = `echo ${"x".repeat(30_000)}`
+      const asked = start(
+        ["approve", "--agent", "claude-code"],
+        permission({ tool_input: { command } }),
+      )
+      const [row] = await waitForPending()
+      expect(row).toMatchObject({ cut: true, target: command.slice(0, 20_000) })
+      const answer = (behavior: "allow" | "terminal") =>
+        decide(ctx(), "claude-code", SESSION, row?.id as string, { behavior })
+      expect(await answer("allow")).toBe(false)
+      expect(await answer("terminal")).toBe(true)
+      expect((await asked.done).stdout).toBe("")
+    } finally {
+      stop()
+    }
+  })
+
   test("Codex files its request under codex, and OpenCode gets the plain decision", async () => {
     const markCodex = () => markViewing(ctx(), "codex", SESSION)
     const timer = setInterval(markCodex, 500)
@@ -281,6 +312,7 @@ describe("hook approve", () => {
         hook_event_name: "PermissionRequest",
         tool_name: "bash",
         tool_input: { resources: ["git push *"] },
+        save: ["git push *"],
       })
       const until = Date.now() + 45_000
       let found = await listPending(ctx(), "opencode", "ses_abc")
@@ -297,6 +329,38 @@ describe("hook approve", () => {
     } finally {
       clearInterval(plugin)
     }
+  })
+
+  test("Codex with its own reviewer: the request is not handed over, and a closed App refuses it", async () => {
+    const session = "codex-reviewer-1"
+    const record = join(root, "codex-reviewer.jsonl")
+    const settings = { turn_id: "t1", approvals_reviewer: "auto_review" }
+    writeFileSync(record, `${JSON.stringify({ type: "turn_context", payload: settings })}\n`)
+    const mark = () => markViewing(ctx(), "codex", session)
+    const timer = setInterval(mark, 500)
+    await mark()
+    const run = start(
+      ["approve", "--agent", "codex"],
+      permission({ session_id: session, turn_id: "t1", transcript_path: record }),
+    )
+    const until = Date.now() + 45_000
+    let found = await listPending(ctx(), "codex", session)
+    while (found.length === 0 && Date.now() < until) {
+      await Bun.sleep(100)
+      found = await listPending(ctx(), "codex", session)
+    }
+    expect(found[0]).toMatchObject({ unanswered: "denied" })
+    await Bun.sleep(1_000)
+    const id = found[0]?.id as string
+    expect(await decide(ctx(), "codex", session, id, { behavior: "terminal" })).toBe(false)
+    // The record of the request goes while nobody has allowed it.
+    clearInterval(timer)
+    await clearSession(ctx(), "codex", session)
+    const { hookSpecificOutput } = JSON.parse((await run.done).stdout)
+    expect(hookSpecificOutput.decision).toEqual({
+      behavior: "deny",
+      message: expect.stringContaining("nobody allowed it in QualityLayer"),
+    })
   })
 
   test("a tool call that went on removes its card and ends the wait without output", async () => {

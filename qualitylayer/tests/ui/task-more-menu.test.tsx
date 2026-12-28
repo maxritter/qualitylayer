@@ -1,22 +1,13 @@
-import { afterAll, afterEach, beforeEach, expect, mock, test } from "bun:test"
+import { afterAll, afterEach, expect, mock, test } from "bun:test"
 import type { TaskSurfaceProps } from "../../src/ui/interaction/props.ts"
 import { mountDom, unmountDom } from "../helpers/dom.ts"
-import { renderInHeader } from "../helpers/headerRoom.tsx"
 import { detail } from "../helpers/uiFixtures.ts"
 
 const rtl = await mountDom()
-const { TaskActions, TaskTopBar } = await import("../../src/ui/shell/TaskTopBar.tsx")
-const { AgentChip } = await import("../../src/ui/shell/AgentChip.tsx")
+const { TaskTopBar } = await import("../../src/ui/shell/TaskTopBar.tsx")
 const { Toaster } = await import("sonner")
-const before = window.innerWidth
-const at = (width: number) =>
-  Object.defineProperty(window, "innerWidth", { configurable: true, value: width })
-beforeEach(() => at(1440))
 afterEach(() => rtl.cleanup())
-afterAll(() => {
-  at(before)
-  unmountDom(rtl)
-})
+afterAll(() => unmountDom(rtl))
 
 const surface = (task = detail({ branch: "feat/usage-billing" }), api: object = {}) =>
   ({
@@ -30,84 +21,57 @@ const surface = (task = detail({ branch: "feat/usage-billing" }), api: object = 
 const openMore = (view: ReturnType<typeof rtl.render>) =>
   rtl.fireEvent.click(view.getByRole("button", { name: "More" }))
 
-test("desktop exposes Cost and More on the header; secondary and lifecycle actions live in More", async () => {
+const rowsOf = async (view: ReturnType<typeof rtl.render>) =>
+  (await view.findAllByRole("menuitem")).map((item) => item.textContent?.trim())
+
+test("everything looked up now and then is one row of the menu; Delete stands last and in red", async () => {
   const view = rtl.render(
     <TaskTopBar {...surface(detail({ stage: "implement", branch: "main" }))} />,
   )
-  const actions = view.getByTestId("task-header-actions")
-  expect([...actions.querySelectorAll("button")].map((b) => b.getAttribute("aria-label"))).toEqual([
-    "Cost",
-    "More",
-  ])
   openMore(view)
-  const items = await view.findAllByRole("menuitem")
-  expect(items.map((item) => item.textContent?.trim())).toEqual([
-    "Copy branch name",
+  expect(await rowsOf(view)).toEqual([
+    "Copy branch namemain",
+    "FactoryClassic",
+    "What it cost",
     "Show task folder",
     "Archive",
     "Delete…",
   ])
-  expect(view.getAllByRole("separator")).toHaveLength(1)
-  expect(items[3]?.getAttribute("data-variant")).toBe("destructive")
+  const items = view.getAllByRole("menuitem")
+  expect(items.at(-1)?.getAttribute("data-variant")).toBe("destructive")
 })
 
-const labels = (view: ReturnType<typeof rtl.render>) =>
-  [...view.getByTestId("task-header-actions").querySelectorAll("button")].map((b) =>
-    b.getAttribute("aria-label"),
-  )
-
-test("a narrow header folds Cost into More", async () => {
-  const p = surface(detail({ stage: "implement", branch: "main" }))
-  const { view, resize, restore } = await renderInHeader(
-    rtl,
-    TaskActions,
-    { ...p, version: 0 },
-    280,
-  )
-  try {
-    expect(labels(view)).toEqual(["Cost", "More"])
-    // Out of room, Cost folds into More too; Delete stays last, after a separator, destructive.
-    await resize(120)
-    expect(labels(view)).toEqual(["More"])
-    openMore(view)
-    const items = await view.findAllByRole("menuitem")
-    expect(items.map((item) => item.textContent?.trim())).toEqual([
-      "Copy branch name",
-      "Show task folder",
-      "What it cost",
-      "Archive",
-      "Delete…",
-    ])
-    expect(view.getAllByRole("separator")).toHaveLength(1)
-    expect(items[4]?.getAttribute("data-variant")).toBe("destructive")
-  } finally {
-    view.unmount()
-    restore()
-  }
-})
-
-test("a folded header's More still copies the branch and keeps Delete behind its confirmation", async () => {
+test("the menu copies the branch and keeps Delete behind its confirmation", async () => {
   const p = surface(detail({ stage: "implement", branch: "feat/x" }))
-  const { view, restore } = await renderInHeader(rtl, TaskActions, { ...p, version: 0 }, 120)
-  try {
-    openMore(view)
-    rtl.fireEvent.click(await view.findByRole("menuitem", { name: "Copy branch name" }))
-    expect(p.onCopy).toHaveBeenCalledWith("feat/x", "Copied the branch name")
-    openMore(view)
-    rtl.fireEvent.click(await view.findByRole("menuitem", { name: "Delete…" }))
-    expect(await view.findByRole("dialog", { name: `Delete “${detail().title}”?` })).toBeTruthy()
-  } finally {
-    view.unmount()
-    restore()
+  const view = rtl.render(<TaskTopBar {...p} />)
+  openMore(view)
+  rtl.fireEvent.click(await view.findByRole("menuitem", { name: /^Copy branch name/ }))
+  expect(p.onCopy).toHaveBeenCalledWith("feat/x", "Copied the branch name")
+  openMore(view)
+  rtl.fireEvent.click(await view.findByRole("menuitem", { name: "Delete…" }))
+  expect(await view.findByRole("dialog", { name: `Delete “${detail().title}”?` })).toBeTruthy()
+})
+
+test("the cost stands beside its row once it is known", async () => {
+  const cost = {
+    steps: [],
+    helpers: [],
+    checks: null,
+    note: "",
+    missing: 0,
+    total: { ms: 1, usd: 3.9, all: 10 },
   }
+  const view = rtl.render(<TaskTopBar {...surface()} cost={cost as never} />)
+  expect(view.container.textContent).not.toContain("$")
+  openMore(view)
+  expect(await rowsOf(view)).toContain("What it cost$3.90")
 })
 
 // 13.0 removed the early exit with its accept panel (app-model coverage.json, review-workspace
 // note, Max, 7 November 2026): Verify runs to the end and turns to the person finished.
-test("Verify has Cost and More on a wide desktop and no early-exit button", () => {
+test("Verify has its menu and no early-exit button", () => {
   const p = { ...surface(detail({ stage: "verify", branch: "main" })), view: "verify" }
   const view = rtl.render(<TaskTopBar {...p} />)
-  expect(view.getByRole("button", { name: "Cost" })).toBeTruthy()
   expect(view.getByRole("button", { name: "More" })).toBeTruthy()
   expect(view.queryByRole("button", { name: /stop checking/i })).toBeNull()
   expect(view.queryByTestId("stop-checking")).toBeNull()
@@ -122,23 +86,17 @@ test("no stage offers a Stop checking and review button", () => {
   }
 })
 
-test("the header has no lone copy icon: the branch is copied from the step page's Copy menu", () => {
+test("the row has no lone copy icon: the branch is copied from the menu", () => {
   const view = rtl.render(<TaskTopBar {...surface()} />)
   expect(view.queryByRole("button", { name: "Copy branch name" })).toBeNull()
   expect(view.queryByLabelText("Copy branch name")).toBeNull()
 })
 
-test("a folded header's More guesses no branch for a task without one", async () => {
-  const p = surface(detail({ branch: undefined }))
-  const { view, restore } = await renderInHeader(rtl, TaskActions, { ...p, version: 0 }, 120)
-  try {
-    openMore(view)
-    await view.findByRole("menuitem", { name: "Show task folder" })
-    expect(view.queryByRole("menuitem", { name: "Copy branch name" })).toBeNull()
-  } finally {
-    view.unmount()
-    restore()
-  }
+test("the menu guesses no branch for a task without one", async () => {
+  const view = rtl.render(<TaskTopBar {...surface(detail({ branch: undefined }))} />)
+  openMore(view)
+  await view.findByRole("menuitem", { name: "Show task folder" })
+  expect(view.queryByRole("menuitem", { name: /Copy branch name/ })).toBeNull()
 })
 
 test("Show task folder opens the task's own folder", async () => {
@@ -235,38 +193,12 @@ test("Delete asks first; confirming the dialog deletes the task", async () => {
 })
 
 test("the menu opens from the keyboard and Escape gives focus back to More", async () => {
-  const p = surface(detail({ stage: "implement" }))
-  const { view, restore } = await renderInHeader(rtl, TaskActions, { ...p, version: 0 }, 150)
-  try {
-    const more = view.getByRole("button", { name: "More" })
-    more.focus()
-    rtl.fireEvent.keyDown(more, { key: "ArrowDown" })
-    const first = await view.findByRole("menuitem", { name: "Show task folder" })
-    rtl.fireEvent.keyDown(first, { key: "Escape" })
-    await rtl.waitFor(() => expect(view.queryByRole("menu") === null).toBe(true))
-    expect(document.activeElement).toBe(more)
-  } finally {
-    view.unmount()
-    restore()
-  }
-})
-
-test("the agent chip shows the agent's mark beside its name", async () => {
-  const task = detail({ session: { agent: "codex" } as never })
-  const view = rtl.render(<AgentChip task={task} api={{} as never} onCopy={() => {}} />)
-  const chip = view.getByTestId("interaction-agent-chip")
-  expect(chip.querySelector('[data-agent-mark="codex"]')).not.toBeNull()
-  expect(chip.textContent).toContain("Codex")
-})
-
-test("an agent QualityLayer does not know gets the neutral mark in the chip", () => {
-  const view = rtl.render(
-    <AgentChip
-      task={detail({ session: { agent: "somebody-else" } as never })}
-      api={{} as never}
-      onCopy={() => {}}
-    />,
-  )
-  const chip = view.getByTestId("interaction-agent-chip")
-  expect(chip.querySelector('[data-agent-mark="other"]')).not.toBeNull()
+  const view = rtl.render(<TaskTopBar {...surface(detail({ stage: "implement" }))} />)
+  const more = view.getByRole("button", { name: "More" })
+  more.focus()
+  rtl.fireEvent.keyDown(more, { key: "ArrowDown" })
+  const [first] = await view.findAllByRole("menuitem")
+  rtl.fireEvent.keyDown(first as HTMLElement, { key: "Escape" })
+  await rtl.waitFor(() => expect(view.queryByRole("menu") === null).toBe(true))
+  expect(document.activeElement).toBe(more)
 })

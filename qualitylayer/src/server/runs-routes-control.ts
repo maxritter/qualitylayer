@@ -25,9 +25,12 @@ export function validateStartUpload(
     (input.agent === "other" || !["new-task", "task", "artifact"].includes(input.purpose.kind))
   )
     return refusal(400, "Attachments require a native task or artifact launch")
-  const planFile = input.purpose.kind === "new-task" ? input.purpose.fromPlan : undefined
-  if (planFile !== undefined && !upload.files.some((file) => file.name === planFile))
+  const { fromPlan, design } = input.purpose.kind === "new-task" ? input.purpose : {}
+  const has = (name: string) => upload.files.some((file) => file.name === name)
+  if (fromPlan !== undefined && !has(fromPlan))
     return refusal(400, "Attach the plan the task starts from")
+  if (design !== undefined && !has(design))
+    return refusal(400, "Attach the page the task builds from")
   if (
     input.settings &&
     PROTECTED_SETTINGS.some((key) => key in (input.settings ?? {})) &&

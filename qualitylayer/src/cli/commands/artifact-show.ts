@@ -108,11 +108,12 @@ async function finalizeShow(
     reread_required: lasting === undefined && (changed !== undefined || ctx.fs.touch !== undefined),
   }
   const terminal = await isTerminalShow(ctx, at, flags)
+  const until = Date.now() + LOOKS_WITHIN_S * 1000
   const terminalView = terminal ? await renderTerminalShow(ctx, at, name, html, flags) : undefined
   const opened =
     !terminal && flags.open === true && route !== null ? await appCmd(ctx, [route]) : null
   if (opened !== null && !opened.ok) return opened
-  const blank = await blankNotice(ctx, at, home, entry)
+  const blank = await blankNotice(ctx, at, { home, entry }, until)
   return ok({
     artifact: entry.name,
     file: entry.file,

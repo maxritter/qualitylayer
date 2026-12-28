@@ -103,7 +103,7 @@ function show(step: "plan" | "verify", patch: Partial<TaskDetail>, doc?: string)
   return { view, go }
 }
 
-test("on Verify's own page the header decides and no bar repeats it; another page's bar opens the diff", async () => {
+test("on Verify's own page the decision stands and nothing repeats it; another page leads there", async () => {
   const patch: Partial<TaskDetail> = {
     stage: "verify",
     action: "final",
@@ -113,13 +113,12 @@ test("on Verify's own page the header decides and no bar repeats it; another pag
   }
   const own = show("verify", patch)
   expect(await own.view.findByTestId("review-approval-actions")).toBeTruthy()
-  expect(own.view.queryByTestId("attention-banner")).toBeNull()
+  expect(own.view.queryByTestId("task-ask")).toBeNull()
   own.view.unmount()
-  const { view } = show("verify", patch, "implement")
-  const banner = await view.findByTestId("attention-banner")
-  rtl.fireEvent.click(rtl.within(banner).getByRole("button", { name: "Review changes" }))
-  const diff = await view.findByTestId("review-workspace")
-  await rtl.waitFor(() => expect(diff.contains(document.activeElement)).toBe(true))
+  const { view, go } = show("verify", patch, "implement")
+  const ask = await view.findByTestId("task-ask")
+  rtl.fireEvent.click(rtl.within(ask).getByRole("button", { name: "Open Verify" }))
+  expect(go).toHaveBeenLastCalledWith(expect.objectContaining({ doc: "verify" }))
 })
 
 test("a Plan that waits for its approval offers no change to review; another page leads to it", async () => {
@@ -131,15 +130,15 @@ test("a Plan that waits for its approval offers no change to review; another pag
   }
   const { view } = show("plan", patch)
   expect(await view.findByRole("button", { name: "Approve Plan" })).toBeTruthy()
-  expect(view.queryByTestId("attention-banner")).toBeNull()
+  expect(view.queryByRole("button", { name: "Open Plan" })).toBeNull()
   view.unmount()
   const other = show("plan", patch, "implement")
-  const banner = await other.view.findByTestId("attention-banner")
-  rtl.fireEvent.click(rtl.within(banner).getByRole("button", { name: "Review the Plan" }))
+  const ask = await other.view.findByTestId("task-ask")
+  rtl.fireEvent.click(rtl.within(ask).getByRole("button", { name: "Open Plan" }))
   expect(other.go).toHaveBeenLastCalledWith(expect.objectContaining({ doc: "01-plan.md" }))
 })
 
-test("a factory's own stage is decided in the header; the bar leads there from another page only", async () => {
+test("a factory's own stage is decided on its page; the row leads there from another page only", async () => {
   const patch: Partial<TaskDetail> = {
     stage: "implement",
     action: null,
@@ -148,11 +147,11 @@ test("a factory's own stage is decided in the header; the bar leads there from a
   }
   const own = show("verify", patch, "stage:stage")
   expect(await own.view.findByTestId("factory-stage-gate")).toBeTruthy()
-  expect(own.view.queryByTestId("attention-banner")).toBeNull()
+  expect(own.view.queryByTestId("task-ask")).toBeNull()
   own.view.unmount()
   const other = show("verify", patch, "01-plan.md")
-  const banner = await other.view.findByTestId("attention-banner")
-  rtl.fireEvent.click(rtl.within(banner).getByRole("button", { name: "Review Reproduce" }))
+  const ask = await other.view.findByTestId("task-ask")
+  rtl.fireEvent.click(rtl.within(ask).getByRole("button", { name: "Open Reproduce" }))
   expect(other.go).toHaveBeenCalled()
 })
 
@@ -218,10 +217,10 @@ test("a build that stopped early says why on the page, with one click to write t
       />
     </RunProvider>,
   )
-  const banner = await view.findByTestId("attention-banner")
-  expect(banner.textContent).toContain(STOPPED)
-  expect(banner.getAttribute("data-tone")).toBe("neutral")
+  const ask = await view.findByTestId("task-ask")
+  expect(ask.textContent).toContain(STOPPED)
+  expect(ask.getAttribute("data-tone")).toBe("neutral")
   expect(view.getByTestId("step-page").getAttribute("data-step")).toBe("implement")
-  rtl.fireEvent.click(rtl.within(banner).getByRole("button", { name: "Send a message" }))
+  rtl.fireEvent.click(rtl.within(ask).getByRole("button", { name: "Send a message" }))
   expect(onRail).toHaveBeenLastCalledWith(true)
 })

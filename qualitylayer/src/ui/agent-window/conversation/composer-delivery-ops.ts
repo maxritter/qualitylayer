@@ -2,7 +2,8 @@ import type { RefObject } from "react"
 import type { Attachment } from "../../../core/interaction-docs/attachments.ts"
 import type { ViewerState } from "../../../core/run/protocol.ts"
 import { prepareCanvasMessage } from "../../quick-ask/canvas-message.ts"
-import { holdForResume, markSent, type QuickAskResult } from "../../quick-ask/deliver.ts"
+import { markSent, type QuickAskResult, queuedInApp } from "../../quick-ask/deliver.ts"
+import { deliverHeld } from "../../quick-ask/received.ts"
 import { deliveryWords } from "../../quick-ask/terminal.ts"
 import type { RunWindow } from "../../run-context.tsx"
 import { nativeImageAttachment } from "../terminal-images.ts"
@@ -12,6 +13,7 @@ import {
   serializeMessageDraft,
 } from "./context-draft.ts"
 import { contextMatchesOwner } from "./context-draft-store.ts"
+import { followResume } from "./draft-queue.ts"
 import type { Held } from "./queue.ts"
 
 export function formatQueueFailure(cause: unknown): string {
@@ -100,7 +102,7 @@ export async function drainHeldQueue(options: {
       const [item] = options.heldRef.current
       if (!item) break
       try {
-        if (!(await options.deliver(item))) break
+        if (!(await deliverHeld(item, options.deliver))) break
         if (!options.updateHeld((list) => list.filter((entry) => entry.id !== item.id))) break
       } catch (cause) {
         if (options.mounted.current) options.onQueueFailure(cause)
@@ -141,7 +143,7 @@ export async function interruptAndDeliverHeld(
     if ((await options.onInterrupt()) === false || !options.mounted.current) return
     options.setUploading(true)
     try {
-      if (await options.deliver(item))
+      if (await deliverHeld(item, options.deliver))
         options.updateHeld((list) => list.filter((entry) => entry.id !== item.id))
     } catch (cause) {
       if (options.mounted.current) options.onQueueFailure(cause)
@@ -152,14 +154,23 @@ export async function interruptAndDeliverHeld(
   }
 }
 
+type Resuming = {
+  run: Pick<RunWindow, "id">
+  onResume(): Promise<boolean | undefined> | undefined
+  hold(draft: Omit<Held, "key">): boolean
+}
+const FULL: QuickAskResult = {
+  status: "failed",
+  reason: "The draft limit is full. Send or remove a draft first.",
+}
+
 function quickAskWhileStopped(
   item: MessageDraft,
-  options: {
+  options: Resuming & {
     canResume: boolean
     earlierTask: boolean
     task: string | undefined
     agentName: string
-    onResume(): void
   },
 ): QuickAskResult {
   if (!options.canResume || options.earlierTask || options.task === undefined)
@@ -168,9 +179,9 @@ function quickAskWhileStopped(
       reason: `${options.agentName} stopped. Continue the task, then send again.`,
     }
   // The planner (or builder) wakes by being sent the message: the session resumes and takes it.
-  holdForResume(options.task, item)
-  options.onResume()
-  return { status: "queued", where: "conversation" }
+  if (!options.hold({ ...item, resumes: true })) return FULL
+  followResume(options.run.id, options.onResume())
+  return queuedInApp(item)
 }
 
 async function deliverQuickAskNow(
@@ -200,7 +211,7 @@ async function deliverQuickAskNow(
 
 export async function receiveQuickAskMessage(
   item: MessageDraft,
-  options: {
+  options: Resuming & {
     active: boolean
     canResume: boolean
     earlierTask: boolean
@@ -213,8 +224,6 @@ export async function receiveQuickAskMessage(
     uploading: boolean
     busy: boolean
     setUploading(value: boolean): void
-    onResume(): void
-    hold(draft: MessageDraft): boolean
     deliver(draft: MessageDraft): Promise<boolean>
   },
 ): Promise<QuickAskResult> {
@@ -227,9 +236,7 @@ export async function receiveQuickAskMessage(
   const waitingToSend = options.queueing || options.messageBlocked.current
   const busySending = options.sending.current || options.uploading || options.busy
   if (waitingToSend || busySending) {
-    return options.hold(item)
-      ? { status: "queued", where: "conversation" }
-      : { status: "failed", reason: "The draft limit is full. Send or remove a draft first." }
+    return options.hold(item) ? queuedInApp(item) : FULL
   }
   return deliverQuickAskNow(item, options)
 }

@@ -4,63 +4,85 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { ArtifactHostValue } from "../../artifact/ArtifactPreview.tsx"
+import type { PageMade } from "../../artifact/edit/page-edit-queue.ts"
 
-/** `drawn`: what the frame was loaded with, when the person changed the page in it since. */
-export type DrawnVersion = { n: number; file: string; html: string; drawn?: string }
-
-type Held = {
-  owner: string
-  shown: DrawnVersion | null
-  /** Laid out behind the shown one, about to take its place. */
-  next: DrawnVersion | null
-  /** Waits until the person asks for it. */
-  newer: DrawnVersion | null
-}
+import {
+  adopted,
+  arrive,
+  asked,
+  type DrawnVersion,
+  type Held,
+  heldBy,
+  NONE,
+  promoted,
+  returned,
+  spoiled,
+} from "./page-versions.ts"
 
 type Host = Pick<ArtifactHostValue, "load" | "identity" | "cache">
 
-const NONE = { shown: null, next: null, newer: null }
-
-/** Enough of the person's own versions for a read that was on its way while they went on typing. */
-const OWN_KEPT = 20
-
-/** What the arrival of `html` changes: nothing, a quiet swap, or a version that waits. */
-export function arrive(held: Held, version: DrawnVersion, reading: boolean): Held {
-  if (held.shown === null || held.shown.file !== version.file)
-    return { ...held, shown: version, next: null, newer: null }
-  if (held.shown.html === version.html) return { ...held, next: null, newer: null }
-  if (held.next?.html === version.html) return held
-  return reading ? { ...held, next: null, newer: version } : { ...held, next: version, newer: null }
-}
-
-/** The version behind is laid out: it takes the place of the one shown. */
-const promoted = (was: Held, n: number): Held =>
-  was.next?.n === n ? { ...was, shown: was.next, next: null } : was
-
-/** The person asked for the version that waited. */
-const asked = (was: Held): Held =>
-  was.newer === null ? was : { ...was, next: was.newer, newer: null }
+/** Reads the page that shows now again, by whose it is. */
+const showing = new Map<string, () => void>()
 
 /**
- * The person's own change of the page: it is the version on the screen at once. The frame shows it
- * already, unless it has to be drawn again (`redraw`: Undo, a restored version).
+ * Whether the person left before a save came back: null while they are here, else what makes the page
+ * they opened since read again.
  */
-function adopted(was: Held, version: DrawnVersion, redraw: boolean): Held {
-  const { shown } = was
-  if (shown === null) return was
-  if (redraw) return { ...was, next: version, newer: null }
-  return { ...was, shown: { ...shown, html: version.html, drawn: shown.drawn ?? shown.html } }
+function useShowing(owner: string, readAgain: () => void) {
+  const gone = useRef(false)
+  useEffect(() => {
+    gone.current = false
+    showing.set(owner, readAgain)
+    return () => {
+      gone.current = true
+      if (showing.get(owner) === readAgain) showing.delete(owner)
+    }
+  }, [owner, readAgain])
+  return useCallback(
+    () => (gone.current ? (showing.get(owner) ?? (() => undefined)) : null),
+    [owner],
+  )
 }
 
-const heldBy = (was: Held, owner: string): Held => (was.owner === owner ? was : { owner, ...NONE })
+/**
+ * Opened again, the page starts from what is remembered: the person's words, not those before. A save
+ * that came back after they left may be older than another one, so nothing is remembered then.
+ */
+function remember({ cache }: Host, file: string, html: string, readAgain: (() => void) | null) {
+  if (readAgain === null) cache?.write(file, html)
+  else {
+    cache?.outdate(file)
+    readAgain()
+  }
+}
 
 const wordsOf = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause))
+
+/** One read of the page; the function it gives back makes its answer count for nothing. */
+function readPage(
+  page: Promise<string>,
+  on: { got: (html: string) => void; failed: (words: string) => void },
+): () => void {
+  let live = true
+  page.then(
+    (html) => {
+      if (live) on.got(html)
+    },
+    (cause: unknown) => {
+      if (live) on.failed(wordsOf(cause))
+    },
+  )
+  return () => {
+    live = false
+  }
+}
 
 export function useDrawnPage({
   host,
   file,
   signal,
   isReading,
+  isWriting = isReading,
 }: {
   host: Host
   file: string
@@ -68,6 +90,8 @@ export function useDrawnPage({
   signal: string
   /** Whether the person is past the top of the page or writing on it, asked when a version lands. */
   isReading: () => boolean
+  /** Whether they are writing a comment or changing the page: nothing takes its place then. */
+  isWriting?: () => boolean
 }) {
   const owner = `${host.identity ?? ""}:${file}`
   const count = useRef(0)
@@ -77,51 +101,85 @@ export function useDrawnPage({
   })
   const [error, setError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
-  /** The versions the person made here; another list with each one they add. */
-  const own = useRef<string[]>([])
-  /** Whose page was read since it was opened: until then what shows is only what was remembered. */
-  const read = useRef<string | null>(null)
-  const latest = useRef({ host, isReading })
-  latest.current = { host, isReading }
+  /** How often the person changed the page here. */
+  const own = useRef(0)
+  /** The read that is asked for, and the last one that came back. */
+  const asking = `${owner}\n${signal}\n${attempt}`
+  const [answered, setAnswered] = useState<string | null>(null)
+  const ownVersion = useCallback(
+    (html: string): DrawnVersion => {
+      own.current += 1
+      count.current += 1
+      return { n: count.current, file, html }
+    },
+    [file],
+  )
+  const latest = useRef({ host, isReading, isWriting })
+  latest.current = { host, isReading, isWriting }
+  /** The next read holds words of theirs that were saved after they left. */
+  const savedSince = useRef(false)
+
+  const land = (html: string) => {
+    count.current += 1
+    const version = { n: count.current, file, html }
+    const theirs = savedSince.current && !latest.current.isWriting()
+    savedSince.current = false
+    const busy = latest.current.isReading()
+    setHeld((was) =>
+      theirs ? returned(heldBy(was, owner), version) : arrive(heldBy(was, owner), version, busy),
+    )
+  }
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the signal and a retry are what read again
   useEffect(() => {
-    let live = true
     setError(null)
     const before = own.current
-    latest.current.host.load(file).then(
-      (html) => {
-        // The person typed on while this was read: their earlier version is late. Otherwise it is the page.
-        const typedOn = own.current !== before
-        if (!live || (typedOn && own.current.includes(html))) return
-        count.current += 1
-        const version = { n: count.current, file, html }
-        const reading = read.current === owner && latest.current.isReading()
-        read.current = owner
-        setHeld((was) => arrive(heldBy(was, owner), version, reading))
+    return readPage(latest.current.host.load(file), {
+      got: (html) => {
+        setAnswered(asking)
+        // The person typed on while this was read: what stood there before their words is late.
+        if (own.current === before) land(html)
       },
-      (cause: unknown) => {
-        if (live) setError(wordsOf(cause))
+      failed: (words) => {
+        setAnswered(asking)
+        setError(words)
       },
-    )
-    return () => {
-      live = false
-    }
+    })
   }, [owner, file, signal, attempt])
 
-  const promote = useCallback((n: number) => setHeld((was) => promoted(was, n)), [])
+  const retry = useCallback(() => setAttempt((n) => n + 1), [])
+  const readSaved = useCallback(() => {
+    savedSince.current = true
+    retry()
+  }, [retry])
+  const openedSince = useShowing(owner, readSaved)
+  /** Opened again before a change is saved, the page is read, not remembered. */
+  const changing = useCallback(() => latest.current.host.cache?.outdate(file), [file])
+
+  const promote = useCallback((n: number) => {
+    const reading = latest.current.isReading()
+    setHeld((was) => promoted(was, n, reading))
+  }, [])
   const showNewer = useCallback(() => setHeld(asked), [])
   const adopt = useCallback(
-    (html: string, redraw: boolean) => {
-      own.current = [...own.current, html].slice(-OWN_KEPT)
-      count.current += 1
-      const version = { n: count.current, file, html }
-      // Opened again, the page starts from what is remembered: the person's words, not those before.
-      latest.current.host.cache?.write(file, html)
-      setHeld((was) => (was.owner === owner ? adopted(was, version, redraw) : was))
+    (html: string, made: PageMade) => {
+      const version = ownVersion(html)
+      remember(latest.current.host, file, html, openedSince())
+      const reading = latest.current.isReading()
+      setHeld((was) => (was.owner === owner ? adopted(was, version, { ...made, reading }) : was))
     },
-    [owner, file],
+    [owner, file, ownVersion, openedSince],
   )
-  const retry = useCallback(() => setAttempt((n) => n + 1), [])
-  return { ...heldBy(held, owner), error, retry, promote, showNewer, adopt }
+  /** A change did not reach the page. */
+  const unsaved = useCallback(
+    (frame?: number) => {
+      setHeld((was) => spoiled(was, frame))
+      retry()
+    },
+    [retry],
+  )
+  const now = heldBy(held, owner)
+  /** The newest version stands on the screen: nothing is read, laid out or waiting. */
+  const settled = answered === asking && now.next === null && now.newer === null
+  return { ...now, error, retry, promote, showNewer, changing, adopt, unsaved, settled }
 }

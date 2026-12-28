@@ -1,35 +1,18 @@
-import { afterEach, describe, expect, test } from "bun:test"
-import * as rtl from "@testing-library/react"
-import { Window } from "happy-dom"
+import { afterAll, afterEach, describe, expect, test } from "bun:test"
 import type { Walkthrough } from "../../src/core/review/walkthrough.ts"
-import { ReviewWorkspace } from "../../src/ui/review-workspace/ReviewWorkspace.tsx"
-import { SliceFlowGraph } from "../../src/ui/steps/verify/SliceFlowGraph.tsx"
+import { mountDom, unmountDom } from "../helpers/dom.ts"
 
-const win = new Window({ url: "http://localhost/" })
-for (const key of [
-  "window",
-  "document",
-  "Element",
-  "HTMLElement",
-  "HTMLInputElement",
-  "Node",
-  "CustomEvent",
-  "Event",
-  "MutationObserver",
-  "localStorage",
-  "getComputedStyle",
-]) {
-  Object.defineProperty(globalThis, key, {
-    value: (win as unknown as Record<string, unknown>)[key],
-    configurable: true,
-    writable: true,
-  })
-}
+const rtl = await mountDom()
+const { ReviewWorkspace } = await import("../../src/ui/review-workspace/ReviewWorkspace.tsx")
+const { SliceFlowGraph } = await import("../../src/ui/steps/verify/SliceFlowGraph.tsx")
+const { loadTaskBars, pickCodeView } = await import("../helpers/task-bars.tsx")
+const TaskBars = await loadTaskBars()
 
 afterEach(() => {
   rtl.cleanup()
   localStorage.clear()
 })
+afterAll(() => unmountDom(rtl))
 
 const SAMPLE_WALK: Walkthrough = {
   acceptance: { run: "it1", mode: "scripted", steps: [] },
@@ -119,38 +102,34 @@ describe("The change step by step in the code", () => {
     expect(jumps).toEqual([{ slice: 2, file: "src/handoff.ts" }])
   })
 
-  test("ReviewWorkspace supports initialSlice, the step's banner, Focus, the round delta and Change flow", () => {
-    const diffsAsked: Array<{ path: string; since?: string }> = []
+  test("ReviewWorkspace supports initialSlice, the step's banner, the file tree, the round delta and Change flow", async () => {
     const view = rtl.render(
       <ReviewWorkspace
         taskId="t-1"
-        title="Handover"
         view={SAMPLE_WALK}
         comments={[]}
         deciding={false}
         file="src/handoff.ts"
         initialSlice={2}
-        loadDiff={async (path, _sig, _rev, since) => {
-          diffsAsked.push({ path, since })
-          return `diff --git a/${path} b/${path}\n--- a/${path}\n+++ b/${path}\n@@ -1 +1 @@\n+ok\n`
-        }}
-        word="Result"
+        loadDiff={async (path) =>
+          `diff --git a/${path} b/${path}\n--- a/${path}\n+++ b/${path}\n@@ -1 +1 @@\n+ok\n`
+        }
         onClose={() => undefined}
       />,
+      { wrapper: TaskBars },
     )
     expect(view.getByTestId("review-slice-scope").textContent).toContain("Only step 2")
     expect(view.getByTestId("review-slice-banner").textContent).toContain("Route handoff in next")
     expect(view.getByTestId("review-slice-banner").textContent).toContain("Builds on step 1")
     // The page behind it names none of these files, so no way back to one is promised.
-    expect(view.queryByRole("button", { name: "Shown in the result" })).toBeNull()
+    expect(view.queryByRole("button", { name: "Shown on the page" })).toBeNull()
 
-    // Focus mode toggles .rw-focused cleanly
-    const focusBtn = view.getByRole("button", { name: "Focus" })
-    rtl.fireEvent.click(focusBtn)
-    expect(view.getByTestId("review-workspace").classList.contains("rw-focused")).toBe(true)
+    // Without the file tree the code has the whole width.
+    await pickCodeView(rtl, "File tree")
+    expect(view.getByTestId("review-workspace").querySelector(".rw-focused")).not.toBeNull()
 
     // Inline Change flow view opens and jumps back to step 1
-    rtl.fireEvent.click(view.getByRole("button", { name: "Change flow" }))
+    await pickCodeView(rtl, "Change flow")
     expect(view.getByTestId("review-diagrams-pane")).toBeTruthy()
     rtl.fireEvent.click(view.getByTestId("slice-flow-node-1"))
     rtl.fireEvent.click(view.getByRole("button", { name: "Open in Code" }))
@@ -163,8 +142,9 @@ describe("The change step by step in the code", () => {
     expect(said.querySelector("code")?.textContent).toBe("gate")
 
     // Round delta control is present because SAMPLE_WALK has 2 rounds
-    const sinceBtn = view.getByRole("button", { name: /Since R1/ })
-    rtl.fireEvent.click(sinceBtn)
-    expect(sinceBtn.getAttribute("aria-pressed")).toBe("true")
+    await pickCodeView(rtl, /^Since round 1/)
+    rtl.fireEvent.click(view.getByTestId("code-view"))
+    const since = await rtl.screen.findByRole("menuitemradio", { name: /^Since round 1/ })
+    expect(since.getAttribute("aria-checked")).toBe("true")
   })
 })

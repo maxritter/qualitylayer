@@ -67,7 +67,7 @@ test("a file's actions keep Copy path and lose Open file and Show in folder", ()
   plain.unmount()
 
   framed()
-  const view = rtl.render(<FileActions {...props} icons />)
+  const view = rtl.render(<FileActions {...props} />)
   expect(view.getByRole("button", { name: "Copy path" })).toBeTruthy()
   expect(view.queryByRole("button", { name: "Open file" })).toBeNull()
   expect(view.queryByRole("button", { name: /^Show in/ })).toBeNull()
@@ -104,11 +104,9 @@ test("the path chip's menu offers no Open file, Show in folder or Open the task 
 test("the task's More menu has no Show task folder", async () => {
   const more = () => (
     <TaskMoreMenu
-      task={{ id: "t", branch: "feat/x", stage: "implement", archived: false }}
+      task={{ ...detail({ id: "t", branch: "feat/x", stage: "implement" }), archived: false }}
       api={{ openFile: mock(async () => undefined) }}
       busy={false}
-      phone={false}
-      fold
       triggerRef={{ current: null }}
       onCopy={() => {}}
       onPanel={() => {}}
@@ -124,7 +122,7 @@ test("the task's More menu has no Show task folder", async () => {
   framed()
   const view = rtl.render(more())
   rtl.fireEvent.click(view.getByTestId("task-more"))
-  await view.findByRole("menuitem", { name: "Copy branch name" })
+  await view.findByRole("menuitem", { name: /^Copy branch name/ })
   expect(view.queryByRole("menuitem", { name: "Show task folder" })).toBeNull()
 })
 

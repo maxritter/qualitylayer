@@ -3,6 +3,7 @@
 import type { Ctx } from "../../ctx.ts"
 import { PLACE_QUESTION_ID } from "./place.ts"
 import { openQuestions, type Question } from "./question.ts"
+import { questionsOwed } from "./questions-owed.ts"
 import type { Task } from "./store.ts"
 
 /** The open questions as `next` counts them: the start's place question is no question of the Plan. */
@@ -16,9 +17,7 @@ export function askedOf(questions: readonly Question[]): { questions?: number; p
 
 /** The questions the Plan's approval waits for; the approval's own question is not one of them. */
 export async function questionsBeforeApproval(ctx: Ctx, task: Task): Promise<number> {
-  return (await openQuestions(ctx, task)).filter(
-    (question) => question.gate === undefined || question.item !== undefined,
-  ).length
+  return questionsOwed(await openQuestions(ctx, task))
 }
 
 export const waitWords = (count: number): string =>

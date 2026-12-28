@@ -51,12 +51,14 @@ export function planApproval(task: TaskDetail): PlanApproval {
 
 /**
  * Whether the planner has yet to bring the Plan's text in line with the person's edit of its page: it
- * has not ended a turn since it was told, and what it wrote it may still be writing.
+ * has not ended a turn since it heard of it, and what it wrote it may still be writing.
  */
 function editOnItsWay(task: TaskDetail, now: number): boolean {
   const edited = pendingGate(task) === null ? undefined : task.gate?.edited
   if (edited === undefined) return false
   const signals = task.live?.signals
+  // It has not heard of it: what it did since was about something else.
+  if (task.pendingWake) return true
   if (signals?.end?.kind === "turn-end" && signals.end.at > edited.at) return false
   const working = signals != null && livenessOf(signals, now).state === "working"
   return working || !edited.written

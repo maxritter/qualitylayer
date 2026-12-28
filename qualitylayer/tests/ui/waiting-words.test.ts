@@ -103,7 +103,7 @@ test("a stopped agent has the stop mark and red words", () => {
     signals({ process: "gone" }),
   )
   expect(row).toMatchObject({ mark: "stop", tone: "red", sub: "Stopped · Continue" })
-  expect(home).toMatchObject({ move: "Resume Claude Code", tone: "stop" })
+  expect(home).toMatchObject({ move: "Continue Claude Code", tone: "stop" })
 })
 
 test("a build whose agent stopped early while its session runs says only Stopped in lists", () => {

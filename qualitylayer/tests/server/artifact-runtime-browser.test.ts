@@ -98,11 +98,17 @@ test("actual sandbox reports its first synchronous error, reloads, and JS-owned 
       "!document.querySelector('[role=alert]') && window.fixtureThemes.length > 0",
       5000,
     )
-    await page.waitFor("!!document.querySelector('fieldset[aria-label=Theme]')", 5000)
-    await page.click('fieldset[aria-label="Theme"] button[aria-label="Dark"]')
-    await page.waitFor("window.fixtureThemes.at(-1)==='dark'", 5000)
-    await page.click('fieldset[aria-label="Theme"] button[aria-label="Light"]')
-    await page.waitFor("window.fixtureThemes.at(-1)==='light'", 5000)
+    // One button in the bar names the page's theme and switches to the other.
+    for (const theme of ["Dark", "Light"]) {
+      const other = theme === "Dark" ? "Light" : "Dark"
+      const button = `[data-testid=artifact-theme][aria-label^="${other} page"]`
+      await page.waitFor(`document.querySelector(${JSON.stringify(button)})!==null`, 5000)
+      await page.click(button)
+      await page.waitFor(
+        `window.fixtureThemes.at(-1)===${JSON.stringify(theme.toLowerCase())}`,
+        5000,
+      )
+    }
     expect(
       await page.evaluate<boolean>(
         "window.fixtureThemes.includes('dark') && window.fixtureThemes.at(-1)==='light'",

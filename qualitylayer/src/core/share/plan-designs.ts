@@ -10,10 +10,11 @@ import { mutateArtifact, sourceRevision } from "../artifact/workspace.ts"
 import { exportName } from "../export/prepare.ts"
 import type { RepoRef } from "../paths.ts"
 import type { Task } from "../task/store.ts"
+import { arriving } from "./arrival.ts"
 import { type Bundle, type SharedFile, textOf } from "./bundle.ts"
 import { RESERVED } from "./open-artifact.ts"
 import { saveReceived } from "./received.ts"
-import { sharedPages, taskPage } from "./records.ts"
+import { forgetPage, sharedPages, taskPage } from "./records.ts"
 
 /** The designs of a plan that are pages; anything else in the list is not one. */
 export const planDesigns = ({ designs }: Bundle): SharedFile[] =>
@@ -77,7 +78,11 @@ export async function putDesigns(
   const undo = async () => {
     for (const { name, before } of done) {
       const path = join(task.dir, TASK_ARTIFACTS, `${name}.html`)
-      await (before === null ? ctx.fs.remove(path) : ctx.fs.atomicWrite(path, before))
+      if (before !== null) await ctx.fs.atomicWrite(path, before)
+      else {
+        await ctx.fs.remove(path)
+        await forgetPage(ctx, task.repoId, taskPage(task.slug, name))
+      }
     }
   }
   const copies = await placeCopies(ctx, task, bundle)
@@ -85,11 +90,17 @@ export async function putDesigns(
   for (const copy of copies) {
     const { name, html, before } = copy
     if (html === before) continue
-    const written = await mutateArtifact(ctx, home, `${TASK_ARTIFACTS}/${name}.html`, {
-      action: "write",
-      expected: before === null ? "0" : sourceRevision(before),
-      html,
-    })
+    const written = await arriving(
+      ctx,
+      { repoId: task.repoId, page: taskPage(task.slug, name) },
+      { title: name, comments: [], from: bundle.lineage.id },
+      () =>
+        mutateArtifact(ctx, home, `${TASK_ARTIFACTS}/${name}.html`, {
+          action: "write",
+          expected: before === null ? "0" : sourceRevision(before),
+          html,
+        }),
+    )
     if (!written.ok) {
       await undo()
       return written

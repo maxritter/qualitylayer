@@ -3,9 +3,11 @@ import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
 import { realCtx } from "../../src/ctx.ts"
 import { chooseProjectFolder } from "../../src/server/projects.ts"
+import { commentHere, startEdit } from "../helpers/artifactView.ts"
 import { findChrome, pairedUrl } from "../helpers/chrome.ts"
 import { chromium } from "../helpers/chromium.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
+import { CONVERSATION_TAB } from "../helpers/conversation-tab.ts"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
 
 test("the actual App keeps the standalone choice on sibling pages and the unsent draft through Files and terminal handoff", async () => {
@@ -59,23 +61,36 @@ test("the actual App keeps the standalone choice on sibling pages and the unsent
     await choose("Agent for new standalone artifacts", "Codex")
     await page.getByTestId("models-artifact").getByText("Codex", { exact: true }).waitFor()
     await app(artifact("docs/artifacts/schedule/index.html"))
-    const chip = page.getByTestId("artifact-agent-chip")
-    await chip.getByText("Codex", { exact: true }).waitFor()
-    await open("Choose artifact agent")
+    // The agent is chosen beside the page, in the panel the bar opens.
+    const panel = page.getByTestId("sidebar-button")
+    const showAgent = async () => {
+      await panel.waitFor()
+      if (/Show the agent and files$/.test((await panel.getAttribute("aria-label")) ?? ""))
+        await panel.click()
+      const conversation = page.getByRole("tab", { name: CONVERSATION_TAB })
+      if (await conversation.count()) await conversation.last().click()
+    }
+    const agentIs = (name: string) =>
+      page
+        .getByRole("combobox", { name: "Artifact agent: agent", exact: true })
+        .getByText(name, { exact: true })
+        .waitFor()
+    await showAgent()
+    await agentIs("Codex")
     await choose("Artifact agent: agent", "Claude Code")
-    await page.keyboard.press("Escape")
-    await chip.getByText("Claude Code", { exact: true }).waitFor()
+    await agentIs("Claude Code")
     await app(artifact("docs/artifacts/schedule/confirmed.html"))
-    await chip.getByText("Claude Code", { exact: true }).waitFor()
+    await showAgent()
+    await agentIs("Claude Code")
     await page.reload()
-    await chip.getByText("Claude Code", { exact: true }).waitFor()
-    await chip.click()
+    await showAgent()
+    await agentIs("Claude Code")
     const draft = page
       .getByRole("textbox", { name: "What would you like to change?", exact: true })
       .first()
     await draft.fill("Keep the confirmation and update the booking wording.")
     await page.getByRole("tab", { name: "Files", exact: true }).click()
-    await chip.click()
+    await showAgent()
     if ((await draft.inputValue()) !== "Keep the confirmation and update the booking wording.")
       throw new Error("Switching Files dropped the draft")
 
@@ -91,18 +106,17 @@ test("the actual App keeps the standalone choice on sibling pages and the unsent
     if ((await draft.inputValue()) !== "Keep this draft when I return.")
       throw new Error("Outside handoff edits did not return")
     await page.getByRole("tab", { name: "Files", exact: true }).click()
-    await open("Annotate")
+    await startEdit(page)
     const content = page.frameLocator('iframe[data-testid="artifact-page-frame"]')
-    // Wait for the sandbox to receive the arm message and focus its first control.
-    // locator.press would focus the button itself before the bridge can own Enter.
-    await content.locator("#recipient-target:focus").waitFor()
-    await page.keyboard.press("Enter")
-    await page.getByTestId("quick-ask").waitFor()
-    await page.getByRole("button", { name: /^Start Claude Code and send$/ }).waitFor()
-    await page.keyboard.press("Escape")
+    await content.locator("#recipient-target").press("Enter")
+    await commentHere(page)
+    await page.getByTestId("quick-ask").getByRole("textbox").fill("Say when the visit starts.")
+    await open("Comment")
+    await page.getByTestId("edit-done").getByText("Done and send", { exact: true }).waitFor()
+    await open("Cancel")
+    await open("Discard")
     await page.setViewportSize({ width: 1024, height: 740 })
-    await chip.waitFor()
-    const box = await chip.boundingBox()
+    const box = await panel.boundingBox()
     if (!box || box.x + box.width > 1024)
       throw new Error("Agent control overflows the narrow header")
 

@@ -48,6 +48,8 @@ export type LibraryRow =
 
 export type LibraryGroup = {
   facts: ProjectFacts
+  /** The person hid the project; it is listed only because a search found something in it. */
+  hidden: boolean
   rows: LibraryRow[]
   /** Rows shown only because they changed during this search (see `keep`). */
   kept: string[]
@@ -133,7 +135,7 @@ function collectLibraryRows(
 }
 
 function buildLibraryGroup(
-  facts: ProjectFacts,
+  { facts, hidden }: Pick<LibraryGroup, "facts" | "hidden">,
   all: LibraryRow[],
   input: LibraryInput,
   query: string,
@@ -148,6 +150,7 @@ function buildLibraryGroup(
   const lasting = all.flatMap((r) => (r.kind === "lasting" ? [r.artifact] : []))
   return {
     facts,
+    hidden,
     rows,
     kept: query === "" ? [] : rows.filter((row) => !matches(row)).map((row) => row.key),
     total: all.length,
@@ -158,7 +161,7 @@ function buildLibraryGroup(
 }
 
 /**
- * The Library by project in the sidebar's order. A deleted artifact never lists; an archived one lists
+ * The Library by project in the sidebar's order; a search also reads the projects the person hid. A deleted artifact never lists; an archived one lists
  * only in Archived, once, under its owner. An artifact another project lists shows there too, opening its
  * owner's. Artifacts only on this computer stay in the Library with their own guarded management.
  */
@@ -166,11 +169,11 @@ export function libraryGroups(input: LibraryInput): LibraryGroup[] {
   const query = input.query.trim()
   const entries = visibleProjectEntries(input)
   const groups: LibraryGroup[] = []
-  for (const { ref, data, facts, byId } of entries) {
+  for (const { ref, data, facts, byId, hidden } of entries) {
     const factsOf = (id: string) =>
       projectFacts({ id, name: byId.get(id)?.name ?? id }, input.looks)
     const all = collectLibraryRows(ref.id, data, input.view, factsOf)
-    const group = buildLibraryGroup(facts, all, input, query)
+    const group = buildLibraryGroup({ facts, hidden }, all, input, query)
     if (group !== null) groups.push(group)
   }
   return groups

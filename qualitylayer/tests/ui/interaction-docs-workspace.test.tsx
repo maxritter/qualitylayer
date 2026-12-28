@@ -14,6 +14,8 @@ const render = async (element: Parameters<typeof rtl.render>[0]) => {
 }
 const { DocumentWorkspace } = await import("../../src/ui/docs/DocumentWorkspace.tsx")
 const { RecordReader } = await import("../../src/ui/docs/RecordReader.tsx")
+const { loadTaskBars } = await import("../helpers/task-bars.tsx")
+const TaskBars = await loadTaskBars()
 const { FilesTab } = await import("../../src/ui/docs/FilesTab.tsx")
 const { TaskArtifactsTab } = await import("../../src/ui/artifact/TaskArtifact.tsx")
 const { TaskView } = await import("../../src/ui/TaskView.tsx")
@@ -268,7 +270,7 @@ test("Files current-step attention follows questions, folding and closed state",
   expect(current().dataset.state).toBe("done")
 })
 
-test("the Plan artifact viewer names the agent and leaves the task's cost to its step page", async () => {
+test("the Plan artifact viewer names the agent and leaves the task's cost to its menu", async () => {
   const world = stepPageApi("plan")
   const task = {
     ...world.task(),
@@ -309,16 +311,14 @@ test("the Plan artifact viewer names the agent and leaves the task's cost to its
     />,
   )
   const chip = await view.findByTestId("interaction-agent-chip")
-  expect(chip.textContent).toContain("Codex")
-  expect(view.container.querySelector(".dg-bar .q-st")).toBeNull()
+  expect(chip.getAttribute("aria-label")).toContain("Codex")
   rtl.fireEvent.click(chip)
   expect(await view.findByTestId("interaction-status-panel")).toBeTruthy()
-  // The artifact's own tools take the header's room: Cost and Board wait one step back.
-  expect(view.queryByRole("button", { name: "Cost details" })).toBeNull()
-  expect(view.queryByRole("button", { name: "Cost" })).toBeNull()
-  expect(
-    view.getByTestId("task-head").contains(view.getByRole("toolbar", { name: "Artifact" })),
-  ).toBe(true)
+  // What it cost stands in the More menu; the artifact's own tools stand in the task's second row.
+  expect(view.getByTestId("task-head").textContent).not.toContain("$")
+  expect(view.getByTestId("page-tools").contains(view.getByRole("group", { name: "Zoom" }))).toBe(
+    true,
+  )
 })
 
 test("the document has no duplicate path chip or full-size controls", async () => {
@@ -370,21 +370,24 @@ test("a task's Markdown record renders fully and returns to the Plan", async () 
       onCopy: () => {},
     } as unknown as import("../../src/ui/interaction/props.ts").TaskSurfaceProps
     const view = await render(
-      <TaskWorkspace now={<AgentTurn {...props} />}>
-        <DocumentWorkspace {...props}>
-          <p>The human Plan</p>
-        </DocumentWorkspace>
-      </TaskWorkspace>,
+      <TaskBars>
+        <TaskWorkspace now={<AgentTurn {...props} />}>
+          <DocumentWorkspace {...props}>
+            <p>The human Plan</p>
+          </DocumentWorkspace>
+        </TaskWorkspace>
+      </TaskBars>,
     )
     const path = "reviews/plan.md"
     rtl.act(() => setDocumentRecord({ taskId: task.id, path }))
     expect(await view.findByText("Findings")).toBeTruthy()
     expect(view.getByTestId("doc-reader").textContent).toContain("server.ts")
     expect(view.getByText("Plan details").tagName).toBe("STRONG")
-    expect(view.getByTestId("record-reader").textContent).toContain("reviews/plan.md")
     expect(view.getByTestId("document-workspace").dataset.fullSize).toBe("false")
     expect(view.queryByTestId("agent-work")).toBeNull()
-    rtl.fireEvent.click(view.getByRole("button", { name: "Back to the step" }))
+    const back = view.getByRole("button", { name: "Back to the step" })
+    expect(back.textContent).toBe("reviews/plan.md")
+    rtl.fireEvent.click(back)
     expect(view.getByText("The human Plan")).toBeTruthy()
     expect(view.getByTestId("document-workspace").dataset.fullSize).toBe("false")
     expect(opened).toEqual([])

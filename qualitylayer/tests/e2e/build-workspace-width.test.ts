@@ -1,12 +1,12 @@
 import { expect, test } from "bun:test"
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
+import { declineImplementChoice } from "../helpers/app-by-selector.ts"
 import { findChrome, launchChrome } from "../helpers/chrome.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
 import { openOptionsScript } from "../helpers/launch-options.ts"
 import { runAgent } from "../helpers/scriptedAgent.ts"
 import { ensureBuilt, tmpRepo } from "../helpers/tmpRepo.ts"
-import { declineImplementChoice } from "../release/person-actions.ts"
 
 const dialog = ".q-build-launch-dialog"
 const card = `${dialog} [data-testid="implement-start"]`
@@ -103,8 +103,8 @@ test("the approved build dialog keeps every workspace choice readable and reacha
         button.setAttribute('data-workspace-sidebar-toggle','true');
         return button.getAttribute('aria-label');
       })()`)
-      expect(["Show the sidebar", "Hide the sidebar"]).toContain(toggleLabel)
-      if (toggleLabel === "Show the sidebar")
+      expect(toggleLabel).toMatch(/(^Hide|Show) the agent and files$/)
+      if (!toggleLabel.startsWith("Hide"))
         await page.click('[data-workspace-sidebar-toggle="true"]')
       await recordSetup("after-sidebar-toggle")
       await page.waitFor(`(() => {
@@ -116,7 +116,7 @@ test("the approved build dialog keeps every workspace choice readable and reacha
       await recordSetup("sidebar-open")
       const readyVisible = `([...document.querySelectorAll('[data-testid=task-agent-build-ready] button')].some(button=>button.textContent.trim()==='Start the build'&&(${visible})(button)))`
       if (!(await page.evaluate<boolean>(readyVisible))) {
-        const agentTab = `[...document.querySelectorAll('[data-testid=right-sidebar] [role=tab]')].find(button=>['Conversation','Agent'].includes(button.getAttribute('aria-label')??button.textContent.trim())&&button.getAttribute('aria-disabled')!=='true'&&(${visible})(button))`
+        const agentTab = `[...document.querySelectorAll('[data-testid=right-sidebar] [role=tab]')].find(button=>/(^Agent|[Cc]onversation)$/.test(button.getAttribute('aria-label')??button.textContent.trim())&&button.getAttribute('aria-disabled')!=='true'&&(${visible})(button))`
         await page.waitFor(`Boolean(${agentTab})`)
         await page.evaluate(`(${agentTab}).setAttribute('data-workspace-agent-tab','true')`)
         await page.click('[data-workspace-agent-tab="true"]')

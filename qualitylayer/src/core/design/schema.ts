@@ -7,9 +7,6 @@ export function isSafeId(id: unknown): id is string {
   return typeof id === "string" && SAFE_ID_RE.test(id)
 }
 
-/** How much of a design the viewer shows: a wireframe, its structure, or everything as drawn. */
-export type ArtifactFidelity = "low" | "medium" | "high"
-
 export type DesignTokens = {
   font?: Record<string, number>
   greys?: Record<string, string>

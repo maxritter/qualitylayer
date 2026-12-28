@@ -58,10 +58,37 @@ function extractUserRawText(content: unknown): string {
     .join("\n")
 }
 
+const LOCAL_COMMAND = /<command-name>|^\s*<bash-input>/
+/** What Claude Code records after a command it ran by itself. */
+const LOCAL_OUTPUT = /^\s*<(?:local-command-std(?:out|err)|bash-std(?:out|err))>/
+
 function isHumanUserRecord(rec: ClaudeJson): boolean {
   if (rec.isMeta === true || rec.isSidechain === true) return false
   const origin = claudeStr(claudeObj(rec.origin)?.kind)
   return origin === undefined || origin === "human"
+}
+
+/** What the person wrote, and once its output is there, that Claude Code ran it by itself. */
+function personLine(
+  content: unknown,
+  line: { id: string; at: string | undefined },
+  state: ClaudeState,
+  out: ConversationEvent[],
+): void {
+  const attachments = conversationAttachments(content)
+  const raw = extractUserRawText(content)
+  if (state.command && LOCAL_OUTPUT.test(raw)) out.push({ ...state.command, local: true })
+  const text = imageMessageText(claudePromptText(raw) ?? "", attachments)
+  if (!text && !attachments.length) return
+  state.prompts[line.id] = true
+  const said = claudeClean({
+    ...line,
+    kind: "user" as const,
+    text: bounded(text, CONVERSATION_LIMITS.textChars),
+    ...(attachments.length ? { attachments } : {}),
+  })
+  state.command = LOCAL_COMMAND.test(raw) ? said : undefined
+  out.push(said)
 }
 
 export function claudeUser(rec: ClaudeJson, state: ClaudeState, out: ConversationEvent[]): void {
@@ -89,18 +116,5 @@ export function claudeUser(rec: ClaudeJson, state: ClaudeState, out: Conversatio
       out.push(claudeClean({ id: uuid, at, parent, kind: "compaction" as const }))
     return
   }
-  if (!isHumanUserRecord(rec)) return
-  const attachments = conversationAttachments(content)
-  const text = imageMessageText(claudePromptText(extractUserRawText(content)) ?? "", attachments)
-  if (!text && !attachments.length) return
-  state.prompts[uuid] = true
-  out.push(
-    claudeClean({
-      id: uuid,
-      at,
-      kind: "user" as const,
-      text: bounded(text, CONVERSATION_LIMITS.textChars),
-      ...(attachments.length ? { attachments } : {}),
-    }),
-  )
+  if (isHumanUserRecord(rec)) personLine(content, { id: uuid, at }, state, out)
 }

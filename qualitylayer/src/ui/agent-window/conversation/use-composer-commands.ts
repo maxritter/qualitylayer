@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useRef, useState } from "react"
+import { type KeyboardEvent, useEffect, useRef, useState } from "react"
 import { isNativeAgent } from "../../../core/agents/ids.ts"
 import type { CommandCatalog } from "../../../core/conversation/commands/types.ts"
 import type { ViewerState } from "../../../core/run/protocol.ts"
@@ -76,6 +76,7 @@ async function runConfirmedCommand(options: {
   setCommandNotice(notice: string): void
   confirmCommand(action: "compact" | "fresh" | undefined): void
   setProblem(message: string | undefined): void
+  accepted(): void
 }): Promise<void> {
   options.commandSending.current = true
   options.setCommandBusy(true)
@@ -88,6 +89,7 @@ async function runConfirmedCommand(options: {
         : "Compaction requested. Waiting for the agent’s confirmation.",
     )
     options.confirmCommand(undefined)
+    options.accepted()
   } catch (cause) {
     options.setProblem(
       cause instanceof Error ? cause.message : "Could not run the action. Your draft is kept.",
@@ -142,6 +144,7 @@ export function useComposerCommands(options: {
   hasNativeQuestion: boolean
   viewer: ViewerState | undefined
   draft: MessageDraft
+  compacted?: string | undefined
   loadCommands?: ((refresh?: boolean) => Promise<CommandCatalog>) | undefined
   command?: ((action: "compact" | "fresh") => Promise<boolean>) | undefined
   supportsCommands?: readonly ("compact" | "fresh")[] | undefined
@@ -157,6 +160,10 @@ export function useComposerCommands(options: {
   const [commandNotice, setCommandNotice] = useState<string>()
   const commandSending = useRef(false)
   const [selectedSkill, selectSkill] = useState<string>()
+  // The notice waits for the compaction, and the finished one is a line in the conversation.
+  useEffect(() => {
+    if (options.compacted) setCommandNotice(undefined)
+  }, [options.compacted])
   const inputLocked = options.locked || commandBusy || options.nativeSending
   const menuOpen = canShowCommandMenu({
     hasNativeQuestion: options.hasNativeQuestion,
@@ -215,6 +222,11 @@ export function useComposerCommands(options: {
       setCommandNotice,
       confirmCommand,
       setProblem: options.setProblem,
+      accepted: () => {
+        // The typed command has run; words that are no command stay.
+        if (check.action === "compact" && commandQuery(options.draft.text))
+          options.onChangeDraft({ ...options.draft, text: "" })
+      },
     })
   }
 

@@ -4,11 +4,21 @@
 
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
-import type { CheckOutcome } from "../../factory-contracts.ts"
+import {
+  type CheckOutcome,
+  type ComponentCheckRecord,
+  isSwitchedOff,
+} from "../../factory-contracts.ts"
 import { pidAlive } from "../self.ts"
 import type { Task } from "../task/store.ts"
 
-export type SuiteStepProgress = { started: number; ended?: number; outcome?: CheckOutcome }
+export type SuiteStepProgress = {
+  started: number
+  ended?: number
+  outcome?: CheckOutcome
+  /** It is switched off, so it did not run. */
+  off?: true
+}
 
 export type SuiteProgress = {
   attemptId: string
@@ -16,8 +26,11 @@ export type SuiteProgress = {
   steps: Record<string, SuiteStepProgress>
 }
 
-/** Told as a check of the suite starts, and again with its outcome. */
-export type SuiteWatch = (stepId: string, outcome?: CheckOutcome) => Promise<void>
+/** Told as a check of the suite starts, and again with its result. */
+export type SuiteWatch = (
+  stepId: string,
+  result?: Pick<ComponentCheckRecord, "outcome" | "summary">,
+) => Promise<void>
 
 type At = Pick<Task, "runtimeDir">
 
@@ -27,12 +40,17 @@ const progressPath = (task: At) => join(task.runtimeDir, "suite-progress.json")
 export function suiteWatch(ctx: Ctx, task: At, attemptId: string): SuiteWatch {
   const progress: SuiteProgress = { attemptId, pid: process.pid, steps: {} }
   let last = Promise.resolve()
-  return (stepId, outcome) => {
+  return (stepId, result) => {
     const at = ctx.clock.now()
     progress.steps[stepId] =
-      outcome === undefined
+      result === undefined
         ? { started: at }
-        : { started: progress.steps[stepId]?.started ?? at, ended: at, outcome }
+        : {
+            started: progress.steps[stepId]?.started ?? at,
+            ended: at,
+            outcome: result.outcome,
+            ...(isSwitchedOff(result) ? { off: true } : {}),
+          }
     const text = `${JSON.stringify(progress)}\n`
     // One after the other: parallel checks would otherwise write an older state over a newer one.
     last = last.then(() => ctx.fs.atomicWrite(progressPath(task), text)).catch(() => {})

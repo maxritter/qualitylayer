@@ -1,5 +1,5 @@
-// The Plan step's fresh look at each artifact draft: one `artifact-check` helper per draft the Plan shows
-// (a folder draft's pages together), with pictures at wide and phone width in both themes held against
+// The Plan step's fresh look at the page the person approves and at each artifact draft the Plan shows: one
+// `artifact-check` helper each (a folder draft's pages together), with pictures at wide and phone width in both themes held against
 // the Done means. Its report goes to `reviews/artifact-<draft>.md` with the planner's answer under each
 // finding, and `plan draft` waits for every finding to be answered.
 
@@ -23,9 +23,11 @@ import { sectionText } from "./docs/build-log.ts"
 import { folderDoc, REVIEWS_DIR } from "./docs/names.ts"
 import { doneMeansPath } from "./done-means.ts"
 import { taskConfig } from "./factory/task-settings.ts"
-import { isLowFidelityDesign } from "./review-modes.ts"
+import { isSketch } from "./review-modes.ts"
 import { smallRequested } from "./scaling.ts"
-import { reservedPages } from "./stop/stops.ts"
+import { stopPageName } from "./stop/names.ts"
+import { readStopPage } from "./stop/page.ts"
+import { planStop, reservedPages } from "./stop/stops.ts"
 import { reviewFindings } from "./task/items.ts"
 import type { Task } from "./task/store.ts"
 
@@ -66,16 +68,21 @@ type DraftPage = { file: string; path: string; name: string; html: string }
 /** A draft the Plan shows: the folder's name, or a single page's; its pages on disk in the Plan's order. */
 type Draft = { key: string; folder: boolean; pages: DraftPage[] }
 
-/** The drafts the Plan shows, each with its pages that exist: one check and one review per draft. */
-async function draftsInPlan(
-  ctx: Ctx,
-  task: Pick<Task, "dir" | "runtimeDir">,
-  plan: string,
-): Promise<Draft[]> {
+/** The page the person approves the Plan on, by its name and file; the screens are drawn on it. */
+async function planPage(ctx: Ctx, task: Task): Promise<{ key: string; file: string } | null> {
+  const stop = await planStop(ctx, task)
+  const page = stop === null ? null : await readStopPage(ctx, task, stop.id)
+  return stop === null || page === null ? null : { key: stopPageName(stop.id), file: page.file }
+}
+
+/** What the Plan shows, each with its pages that exist: one check and one review for each. */
+async function draftsInPlan(ctx: Ctx, task: Task, plan: string): Promise<Draft[]> {
   const drafts = new Map<string, Draft>()
-  // A stop's page is what the person reads, no design to check, also where the Plan names it.
-  const reserved = await reservedPages(ctx, task)
-  for (const file of artifactsInPlan(plan)) {
+  const own = await planPage(ctx, task)
+  // Another stop's page shows what was found or built: no design to check.
+  const reserved = new Set(await reservedPages(ctx, task))
+  if (own !== null) reserved.delete(own.key)
+  for (const file of new Set([...artifactsInPlan(plan), ...(own === null ? [] : [own.file])])) {
     const path = join(task.dir, file)
     if (!(await ctx.fs.exists(path))) continue
     const name = basename(file, ".html")
@@ -126,14 +133,17 @@ export async function dueArtifactChecks(ctx: Ctx, task: Task, plan: string): Pro
   if (!task.ui) return due
   const mode = await designReviewMode(ctx, task)
   const rawUnchecked = await uncheckedArtifacts(ctx, task, plan)
-  if (mode === "off") return rawUnchecked.length > 0 ? { ...due, off: true } : due
+  if (mode === "off") {
+    const page = await planPage(ctx, task)
+    return rawUnchecked.some(({ key }) => key !== page?.key) ? { ...due, off: true } : due
+  }
   if (mode === "auto" && smallRequested(task)) return due
   const unchecked =
     mode === "auto"
       ? rawUnchecked
           .map((draft) => ({
             ...draft,
-            pages: draft.pages.filter((p) => !isLowFidelityDesign(p.html)),
+            pages: draft.pages.filter((p) => !isSketch(p.html)),
           }))
           .filter((draft) => draft.pages.length > 0)
       : rawUnchecked

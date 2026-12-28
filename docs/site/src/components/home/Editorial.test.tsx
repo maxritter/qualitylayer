@@ -71,7 +71,7 @@ it("opens Also in the App on Board, with a crop of the capture that Enlarge stil
   const tabs = screen.getByRole("tablist", { name: "Also in the App" });
   expect(feature(tabs, "Board").getAttribute("aria-selected")).toBe("true");
   expect(screen.getByRole("link", { name: "Try Board in the demo" }).getAttribute("href")).toBe("/app-demo/#/board/pay");
-  expect(screen.getByText(/^Prioritize ideas, review work and try designs\./)).toBeTruthy();
+  expect(screen.getByText(/^Nothing to plan\?/)).toBeTruthy();
   expect(screen.getByRole("link", { name: "How Chat works" }).getAttribute("href")).toBe("/docs/chat");
   const frame = screen.getByRole("button", { name: "Enlarge Board" });
   expect(frame.style.getPropertyValue("--crop-w")).toBe("130.95%");

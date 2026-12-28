@@ -1,9 +1,8 @@
-// The one list of a stage, chosen from its data: the steps of a build, the checks and reviewers of a
-// check, or what the agent itself says it does. Every page and test asks here.
+// The one list of a stage, chosen from its data: the checks and reviewers of a check, or what the agent
+// itself says it does. Every page and test asks here.
 
 import type { TaskDetail } from "../../api.ts"
 import { agentItems } from "./agent-items.ts"
-import { buildItems } from "./build-items.ts"
 import { type StageItem, type StageItems, settleItems } from "./items.ts"
 import { agentsOn, factoryPlace, type StagePlace } from "./place.ts"
 import { reviewItems } from "./record-items.ts"
@@ -18,7 +17,8 @@ function rowsOf(task: TaskDetail, place: StagePlace, active: boolean): StageItem
       ? reviewedItems(record, place.stop?.facts?.notRun ?? [])
       : reviewOnlyItems(progress ?? null, activityOf(task))
   }
-  if (place.surface === "build") return buildItems(task)
+  // A build that keeps steps has a page of its own; this list stands for one that keeps none.
+  if (place.surface === "build") return active ? agentItems(task) : []
   const at = factoryPlace(place)
   if (place.surface === "verify")
     return verifyItems(task, at, place.stop?.proof ?? [], place.stop?.facts?.notRun)

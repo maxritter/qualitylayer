@@ -23,6 +23,7 @@ export function RequestChanges({
   const [open, setOpen] = useState(false)
   const [note, setNote] = useState("")
   const id = useId()
+  const counted = comments === 1 ? "1 comment" : `${comments} comments`
   const send = async () => {
     if (!(await onSend(note.trim()))) return
     setNote("")
@@ -36,12 +37,15 @@ export function RequestChanges({
             type="button"
             variant="outline"
             disabled={disabled}
+            aria-label={comments > 0 ? `Request changes, ${counted}` : "Request changes"}
+            title="Request changes"
             data-testid="stage-gate-changes"
           />
         }
       >
         <MessageSquareIcon size={14} aria-hidden="true" />
-        Request changes{comments > 0 ? ` · ${comments}` : ""}
+        <span className="tb-w3">Request changes</span>
+        {comments > 0 ? <b className="tb-count">{comments}</b> : null}
       </PopoverTrigger>
       <PopoverContent align="end" collisionPadding={8} className="stop-note">
         <label htmlFor={id}>What should change in {stage}?</label>

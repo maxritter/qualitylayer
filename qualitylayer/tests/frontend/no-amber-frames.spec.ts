@@ -5,6 +5,7 @@
 // line, the Review-changed notice and the changed-file note wear no fill either; the last two keep a 2px amber bar.
 
 import type { Page } from "@playwright/test"
+import { CONVERSATION_TAB } from "../helpers/conversation-tab.ts"
 import { expect, test } from "./fixtures.ts"
 
 const B = "/app-demo/"
@@ -18,8 +19,7 @@ type Surface = {
 }
 
 /** The right rail opens on Files; the Agent tab's cards sit under Conversation. */
-const openConversation = (page: Page) =>
-  page.getByRole("tab", { name: "Conversation", exact: true }).click()
+const openConversation = (page: Page) => page.getByRole("tab", { name: CONVERSATION_TAB }).click()
 
 const SURFACES: Surface[] = [
   { name: "Home Needs you", url: `${B}#/home`, selector: ".hf-queue" },

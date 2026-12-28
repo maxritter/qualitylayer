@@ -1,12 +1,14 @@
 // A long document's sections, to see its shape and jump to a part: a column beside the
-// page where the window is wide enough, and a button in the review bar where it is not.
+// page where the window is wide enough, and a button in the task's second row where it is not.
 // A jump goes through the reader's own jump links, so a section inside a fold opens.
 
 import { cn } from "cn"
 import { BotIcon, ListTreeIcon } from "lucide-react"
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { sharedValue } from "../hooks.ts"
+import { useMeasured } from "../shell/use-measured.ts"
 import {
   OUTLINE_MIN,
   type OutlineEntry,
@@ -98,10 +100,21 @@ function OutlineList({ entries, active, onJump }: ListProps) {
   )
 }
 
+/** Whether the sections stand beside the page now: then no button has to open them. */
+const besideNow = sharedValue(false)
+
 /** Beside the page in a wide window, staying in view while the page scrolls. */
 export function OutlineColumn(props: ListProps) {
+  const column = useRef<HTMLElement | null>(null)
+  useMeasured(column, null, () => besideNow.set((column.current?.offsetWidth ?? 0) > 0))
+  useEffect(() => () => besideNow.set(false), [])
   return (
-    <nav className="doc-outline" aria-label="Sections of this document" data-testid="doc-outline">
+    <nav
+      ref={column}
+      className="doc-outline"
+      aria-label="Sections of this document"
+      data-testid="doc-outline"
+    >
       <p className="m-0 mb-1.5 px-2 text-[11.5px] font-medium tracking-wide text-muted-foreground uppercase">
         On this page
       </p>
@@ -110,18 +123,16 @@ export function OutlineColumn(props: ListProps) {
   )
 }
 
-/** In the review bar where the window is narrow; it also names the file the page shows. */
+/** In the task's second row where they are not beside the page; it also names the file the page shows. */
 export function OutlineButton({
   path,
-  always = false,
   ...props
 }: ListProps & {
   path: string
-  /** Shown at every width: a step page has no outline column beside it. */
-  always?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const jumped = useRef(false)
+  if (besideNow.use()) return null
   return (
     <Popover
       open={open}
@@ -135,7 +146,6 @@ export function OutlineButton({
           <Button
             variant="outline"
             size="sm"
-            className={always ? undefined : "@min-[1180px]:hidden"}
             aria-label="On this page"
             title="On this page: the sections of this document"
             data-testid="outline-button"

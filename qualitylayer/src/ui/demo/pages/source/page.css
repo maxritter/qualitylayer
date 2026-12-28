@@ -1,6 +1,6 @@
 /* The demo project's own look, shared by every page. build.ts inlines it. */
 @font-face{font-family:Geist;src:url(geist.woff2) format("woff2");font-weight:100 900}
-:root{color-scheme:light;--bg:#fff;--ink:#15202b;--mute:#566473;--line:#dfe5ea;--soft:#f5f7f9;--blue:#1b66c9;--blue-ink:#fff;--new:#e9f2ff;--new-line:#5b9bec;--ok:#157347;--bad:#b3261e;--bad-soft:#fdeeec;--warn:#9a5b00;--warn-soft:#fff5e2}
+:root{--page-ground:var(--bg);--page-text:var(--ink);--page-muted:var(--mute);--page-accent:var(--blue);color-scheme:light;--bg:#fff;--ink:#15202b;--mute:#566473;--line:#dfe5ea;--soft:#f5f7f9;--blue:#1b66c9;--blue-ink:#fff;--new:#e9f2ff;--new-line:#5b9bec;--ok:#157347;--bad:#b3261e;--bad-soft:#fdeeec;--warn:#9a5b00;--warn-soft:#fff5e2}
 :root[data-theme=dark]{color-scheme:dark;--bg:#191c21;--ink:#e7ecf1;--mute:#a0abb7;--line:#363c44;--soft:#22262c;--blue:#79b0f7;--blue-ink:#0b1420;--new:#1a3049;--new-line:#4d8bd8;--ok:#6cc48c;--bad:#f59a92;--bad-soft:#3b2023;--warn:#f0b65b;--warn-soft:#352a18}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -9,6 +9,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Geist,system-
 h1{font-size:34px;line-height:1.15;letter-spacing:-.025em;margin:0 0 12px;max-width:22em;text-wrap:balance}
 h2{font-size:21px;line-height:1.25;letter-spacing:-.015em;margin:0 0 6px;text-wrap:balance}
 h3{font-size:15px;line-height:1.4;margin:0 0 4px}
+.part{margin-top:34px}
 p{margin:0;text-wrap:pretty}
 b{font-weight:600}
 .lead{font-size:18px;line-height:1.5;max-width:42em}

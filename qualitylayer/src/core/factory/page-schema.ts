@@ -96,7 +96,7 @@ const inComment = (text: string) => text.replaceAll("-->", "→").replace(/\s+/g
 export function pageSchema(standard: DocSchema, page: FactoryPageOutline): DocSchema {
   const known = new Set(standard.sections.map(({ heading }) => titleKey(heading)))
   const extra = page.sections
-    .filter((section) => !section.part && !known.has(titleKey(section.title)))
+    .filter((section) => !section.part && !section.leaveOut && !known.has(titleKey(section.title)))
     .map((section): SectionSpec => {
       const when = onlyIf(section)
       return {
@@ -149,6 +149,10 @@ export function stopSections(stage: FactoryStageDef, run?: PageRun): StopSection
   return own
 }
 
+/** What the author keeps off the page, by title. */
+export const leftOut = (run: PageRun, stage: FactoryStageDef): string[] =>
+  stopSections(stage, run).sections.flatMap(({ leaveOut, title }) => (leaveOut ? [title] : []))
+
 function line(title: string, hint: string, indent = "", condition: string | null = null) {
   const words = hint.replaceAll("\n", `\n${indent}  `)
   return `${indent}- **${title}**${condition ? ` (${condition})` : ""}${words && `: ${words}`}`
@@ -158,7 +162,8 @@ export function pageText(stage: FactoryStageDef): string
 export function pageText(run: PageRun, stage: FactoryStageDef): string
 export function pageText(...args: [FactoryStageDef] | [PageRun, FactoryStageDef]): string {
   const [run, stage] = args.length === 1 ? [undefined, args[0]] : args
-  const { intro, sections } = stopSections(stage, run)
+  const { intro, sections: named } = stopSections(stage, run)
+  const sections = named.filter(({ leaveOut }) => !leaveOut)
   const lines = sections.flatMap((section, at) => {
     const { group, title, block, hint } = section
     const condition = onlyIf(section)

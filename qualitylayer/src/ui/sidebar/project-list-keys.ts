@@ -1,8 +1,12 @@
 import { toast } from "sonner"
+import type { LookPatch } from "../../core/project-look.ts"
 import type { TaskSummary } from "../api.ts"
 import type { RunWindow } from "../run-context.tsx"
 import { runTaskId } from "../runs-api.ts"
 import type { ProjectGroup } from "./project-model.ts"
+
+/** What the keys need of a project in a list. */
+export type KeyedProject = Pick<ProjectGroup, "id" | "folded">
 
 /** The element for one project's header toggle, in the list `root`. */
 export function toggleOf(root: HTMLElement | null, id: string): HTMLElement | null {
@@ -22,6 +26,16 @@ export function copyFolderPath(groups: readonly ProjectGroup[], id: string): voi
     () => toast.success(`Copied ${folder}`),
     () => toast.error("Could not copy. Press ⌘C instead."),
   )
+}
+
+/** Hides a project from every list that shows projects, and says where it comes back. */
+export function hideProject(
+  onLook: (id: string, patch: LookPatch) => void,
+  id: string,
+  label: string,
+): void {
+  onLook(id, { hidden: true })
+  toast.success(`${label} is hidden. Hidden projects at the bottom bring it back.`)
 }
 
 const CLOSED_RUN_STAGES = new Set(["shipped", "abandoned", "deleted"])
@@ -66,7 +80,7 @@ function focusAdjacentNavItem(
 function handleHorizontalFold(args: {
   event: React.KeyboardEvent
   project: string | null
-  groups: readonly ProjectGroup[]
+  groups: readonly KeyedProject[]
   onToggleFold: (id: string) => void
 }): void {
   const { event, project, groups, onToggleFold } = args
@@ -81,7 +95,7 @@ function handleHorizontalFold(args: {
 export function handleProjectListKeyDown(args: {
   event: React.KeyboardEvent
   list: HTMLElement | null
-  groups: readonly ProjectGroup[]
+  groups: readonly KeyedProject[]
   onMove: (id: string, step: -1 | 1) => void
   onToggleFold: (id: string) => void
 }): void {

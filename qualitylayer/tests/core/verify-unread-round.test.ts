@@ -10,7 +10,9 @@ import {
   readableIteration,
   readBuildRecord,
 } from "../../src/core/docs/build-log.ts"
+import { formatFixRounds } from "../../src/core/pages/records-format.ts"
 import { fixLane, judgeLane } from "../../src/core/pages/records-lanes.ts"
+import { recheckStage } from "../../src/core/pages/records-summaries.ts"
 import { pageState } from "../../src/core/pages/state.ts"
 import { verifyFixture } from "../helpers/verifyFixture.ts"
 
@@ -52,7 +54,6 @@ const judgeInput = {
   })),
   proofJudged: 3,
   proofPassed: 3,
-  proofFailed: 0,
   proofYours: 0,
   reusedReceipts: 0,
 }
@@ -81,7 +82,6 @@ test("a passed round names compared screens only; ones not captured are the agen
     effective: iteration(2, "fail"),
     judging: false,
     proofPassed: 2,
-    proofFailed: 1,
     screens: ["3 screens compared"],
   })
   expect(failed.state).toBe("fail")
@@ -94,12 +94,49 @@ test("a passed round names compared screens only; ones not captured are the agen
   expect(compared.result).toBe("done · 3 of 3 Done means · 3 screens compared")
 })
 
+test("a failed round says how many points are proven and which findings it failed on", () => {
+  const verdict = (kind: string, subject: string, text: string) => ({
+    verdict: "FAIL" as const,
+    kind,
+    subject,
+    text,
+    line: 0,
+  })
+  const onFindings = {
+    ...iteration(1, "fail"),
+    verdicts: [verdict("review", "", "bug: one"), verdict("review", "", "bug: two")],
+  }
+  const lane = { ...judgeInput, judging: false, screens: [] }
+  expect(judgeLane({ ...lane, effective: onFindings }).result).toBe(
+    "failed · 3 of 3 Done means proven · 2 findings",
+  )
+  const onPoint = { ...iteration(2, "fail"), verdicts: [verdict("acceptance", "A1", "no start")] }
+  expect(judgeLane({ ...lane, effective: onPoint, proofPassed: 2 }).result).toBe(
+    "failed · 2 of 3 Done means proven",
+  )
+  const both = { ...iteration(3, "fail"), verdicts: [...onFindings.verdicts, ...onPoint.verdicts] }
+  expect(
+    recheckStage({
+      roundCount: 2,
+      reviewing: false,
+      effective: both,
+      proofCount: 3,
+      proofPassed: 2,
+      proofJudged: 3,
+    }),
+  ).toEqual({ state: "fail", result: "2 of 3 Done means proven · 2 findings" })
+  expect(formatFixRounds([onFindings, onPoint, both])).toEqual([
+    "- Round 1 · 2 findings still open",
+    "- Round 2 · 1 point still open",
+    "- Round 3 · 1 point and 2 findings still open",
+  ])
+})
+
 test("the fix round is over once a judge rechecks it", () => {
   const base = {
     roundCount: 1,
     runningHelperIds: [],
     verifyMode: "fixing" as const,
-    built: true,
     reviewing: false,
     effective: iteration(1, "fail"),
   }
@@ -107,6 +144,21 @@ test("the fix round is over once a judge rechecks it", () => {
   expect(fixLane({ ...base, judging: true })).toMatchObject({
     state: "done",
     result: "done · 1 round",
+  })
+})
+
+test("a fix round nobody needed says so, never that it waits", () => {
+  const base = {
+    roundCount: 0,
+    runningHelperIds: [],
+    verifyMode: "checking" as const,
+    reviewing: false,
+    judging: false,
+  }
+  expect(fixLane({ ...base, effective: null })).toMatchObject({ state: "waiting", result: "" })
+  expect(fixLane({ ...base, effective: iteration(1, "pass") })).toMatchObject({
+    state: "skipped",
+    result: "skipped · not needed",
   })
 })
 

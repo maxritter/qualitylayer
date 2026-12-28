@@ -7,6 +7,7 @@ import { fillArtifactPage, unrecordedPictures } from "../../core/stop/fill.ts"
 import type { Task } from "../../core/task/store.ts"
 import type { Ctx } from "../../ctx.ts"
 import { codePaths } from "../../server/api-changes.ts"
+import { withDiagrams } from "../../server/page-diagrams.ts"
 
 /** The task an artifact belongs to; null for a project's. */
 export const taskOfHome = (at: { task: Task | null }, home: ArtifactHome): Task | null =>
@@ -18,7 +19,23 @@ export const shownPage = async (
   task: Task | null,
   entry: Pick<ArtifactFile, "file">,
   html: string,
-): Promise<string> => (task === null ? html : fillArtifactPage(ctx, task, entry.file, html))
+): Promise<string> => (await drawnPage(ctx, task, entry, html)).html
+
+/** The same with what Mermaid could not read of its diagrams. */
+export async function drawnPage(
+  ctx: Ctx,
+  task: Task | null,
+  entry: Pick<ArtifactFile, "file">,
+  html: string,
+): Promise<{ html: string; findings: { rule: string; message: string }[] }> {
+  const filled = task === null ? html : await fillArtifactPage(ctx, task, entry.file, html)
+  const { html: shown, problems } = await withDiagrams(ctx, filled)
+  const findings = problems.map((problem) => ({
+    rule: "diagram-error",
+    message: `A diagram could not be drawn, so the page shows its text. ${problem}`,
+  }))
+  return { html: shown, findings }
+}
 
 /** Pictures a page names as recorded that QualityLayer does not hold, or that changed since. */
 export async function pictureFindings(

@@ -49,7 +49,7 @@ export async function openCmd(
       route.data,
       ...(flags["no-open"] === true ? ["--no-open"] : []),
     ]),
-    blankNotice(ctx, at, found.data.home, selected.data),
+    blankNotice(ctx, at, { home: found.data.home, entry: selected.data }),
   ])
   if (!opened.ok) return opened
   return ok({

@@ -93,6 +93,26 @@ test("idle requires a settled native lead turn, never just old output or an old 
         ],
       }),
     ).toBe(2)
+    // Claude Code compacts a session that has waited about an hour: a helper ends and it starts again.
+    const compacted = [
+      { ...f.stop, sequence: 3, event: "SubagentStop" },
+      { ...f.stop, sequence: 4, event: "SessionStart", accepted: undefined },
+    ]
+    expect(idleRunBoundary({ ...f.run, runEvents: [f.stop, ...compacted] })).toBe(2)
+    for (const patch of [{ nativeSession: "another-session" }, { lead: false }])
+      expect(
+        idleRunBoundary({
+          ...f.run,
+          runEvents: [f.stop, { ...f.stop, sequence: 3, event: "SessionStart", ...patch }],
+        }),
+      ).toBeUndefined()
+    // Compacting in the middle of a turn ends nothing.
+    expect(
+      idleRunBoundary({
+        ...f.run,
+        runEvents: [f.stop, { ...f.stop, sequence: 3, event: "PostToolUse" }, ...compacted],
+      }),
+    ).toBeUndefined()
     const intent = {
       version: 1,
       target: "human-review",

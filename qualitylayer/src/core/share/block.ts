@@ -5,7 +5,8 @@
 import { createGunzip, gzipSync } from "node:zlib"
 import { ok, type Result } from "../../ctx.ts"
 import { beforeBodyEnd } from "../export/theme-toggle.ts"
-import { attrOf, type Element, elementsOf, splice } from "../stop/splice.ts"
+import { type Span, spansOf, withoutSpans } from "../spans.ts"
+import { withoutCommentLayer } from "./comment-layer.ts"
 import { SHARE_PACKED_MAX_BYTES, SHARE_UNPACKED_MAX_BYTES } from "./limits.ts"
 import { BUNDLE_TYPE } from "./link.ts"
 import { damaged, shareRefused } from "./refusal.ts"
@@ -26,22 +27,27 @@ export function packBlock(value: unknown): string | null {
 
 export const withBlock = (html: string, block: string): string => beforeBodyEnd(html, block)
 
-const isBlock = (element: Element): boolean =>
-  element.tagName === "script" &&
-  attrOf(element, "type")?.trim().toLowerCase() === BUNDLE_TYPE &&
-  element.sourceCodeLocation != null
+/** As `packBlock` writes it, and as a page keeps it that another program saved again. */
+const BLOCK = new RegExp(
+  `<script\\s[^<>]{0,200}?${BUNDLE_TYPE.replaceAll(".", "\\.")}["']?[^<>]{0,200}>`,
+  "i",
+)
+const END = "</script>"
 
-/** The page without any block, and the text of each one it had. */
-export function splitBlocks(html: string): { page: string; blocks: string[] } {
+/**
+ * The page as it was before it was shared, and the text of each block it had. They are found by their
+ * text: what a block holds has no `<`, and the page around it is somebody else's, not to be parsed for it.
+ */
+export function splitBlocks(shared: string): { page: string; blocks: string[] } {
+  const html = withoutCommentLayer(shared)
   if (!html.toLowerCase().includes(BUNDLE_TYPE)) return { page: html, blocks: [] }
-  const found = elementsOf(html).filter(isBlock)
-  const places = found.flatMap(({ sourceCodeLocation: at }) =>
-    at ? [{ from: at.startOffset, to: at.endOffset, text: "" }] : [],
+  const inside = ({ from, to }: Span) => html.slice(html.indexOf(">", from) + 1, to - END.length)
+  // One that a comment, a script or an attribute holds as text has more of that text in it or behind it.
+  const places = spansOf(html, BLOCK, END).filter(
+    (span) => !inside(span).includes("<") && /^\s*(?:<|$)/.test(html.slice(span.to, span.to + 200)),
   )
-  const blocks = found.map(({ childNodes }) =>
-    childNodes.map((node) => ("value" in node ? node.value : "")).join(""),
-  )
-  return { page: splice(html, places), blocks }
+  const blocks = places.map(inside)
+  return { page: withoutSpans(html, places), blocks }
 }
 
 /** Unpacks up to the limit and stops there: a small block can claim to hold gigabytes. */

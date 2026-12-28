@@ -38,6 +38,7 @@ export type Prompt = {
   reason?: unknown
   notification_type?: unknown
   source?: unknown
+  trigger?: unknown
 }
 
 export const contextOutput = (hookEventName: string, additionalContext: string) => ({

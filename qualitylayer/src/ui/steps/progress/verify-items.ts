@@ -133,11 +133,17 @@ function laneItem(
   }
 }
 
-/** The fix round stands in the list only once one began: until then nothing says it will be needed. */
+/**
+ * The fix round stands in the list once one began, or once everything passed without one: until then
+ * nothing says whether it will be needed.
+ */
 function fixItem({ phase, round, lanes, activity }: VerifyRun): StageItem[] {
   const lane = lanes.find((each) => each.id === "fix")
   const ran = lane?.state === "done" || round > 1
-  if (phase !== "fixing" && !ran) return []
+  if (phase !== "fixing" && !ran)
+    return lane?.state === "skipped"
+      ? [{ key: "lane-fix", title: TITLE.fix, state: "not-needed" }]
+      : []
   const working = phase === "fixing"
   const at = activity.fix
   return [

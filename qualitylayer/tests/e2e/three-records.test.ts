@@ -123,10 +123,10 @@ test("the people's Verify file is a glance, and the helpers' blocks stand under 
   const verify = await Bun.file(join(dir, "03-verify.md")).text()
   expect(verify).not.toContain("Polish")
   expect(verify).not.toContain("### Iteration")
-  // One numbered line per stage, in the order they run; a calm change skips the recheck.
+  // One numbered line per stage, in the order they run; a calm change needs no fix and no recheck.
   const stages = [...between(verify, "stages").matchAll(/^\d+\. (.+?) ·/gm)].map((m) => m[1])
   expect(stages).toEqual(["Checks and security", "Independent review", "Fix round", "Recheck"])
-  expect(between(verify, "stages")).toContain("skipped")
+  expect(between(verify, "stages")).toContain("3. Fix round · Not needed\n4. Recheck · Not needed")
 
   const agents = await Bun.file(join(dir, "agents", "03-verify.md")).text()
   expect(under(agents, "Verification")).toContain("### Iteration 1")

@@ -1,13 +1,13 @@
 import { expect, test } from "bun:test"
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
+import { declineImplementChoice } from "../helpers/app-by-selector.ts"
 import { findChrome, launchChrome, type Page, skipAppTour } from "../helpers/chrome.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
 import { openOptionsScript } from "../helpers/launch-options.ts"
 import { present } from "../helpers/present"
 import { runAgent } from "../helpers/scriptedAgent.ts"
 import { ensureBuilt, tmpRepo } from "../helpers/tmpRepo.ts"
-import { declineImplementChoice } from "../release/person-actions.ts"
 
 /**
  * The sidebar's Report control as the person sees it at any column width: one visible label inside
@@ -290,12 +290,12 @@ test.concurrent("the reviewed Home and copied New/Start controls fit desktop and
     )
     if (
       await page.evaluate<boolean>(
-        "Boolean(document.querySelector('[data-testid=sidebar-button][aria-label=\"Show the sidebar\"]'))",
+        "Boolean(document.querySelector('[data-testid=sidebar-button][aria-label$=\"Show the agent and files\"]'))",
       )
     )
       await page.click('[data-testid="sidebar-button"]')
     await page.waitFor(
-      "Boolean(document.querySelector('[data-testid=sidebar-button][aria-label=\"Hide the sidebar\"]'))",
+      "Boolean(document.querySelector('[data-testid=sidebar-button][aria-label=\"Hide the agent and files\"]'))",
     )
     if (
       await page.evaluate<boolean>(

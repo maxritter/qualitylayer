@@ -3,6 +3,7 @@
 // message reads back as a chip with the place, a short quote and the files.
 
 import { afterAll, afterEach, expect, mock, test } from "bun:test"
+import { CONVERSATION_TAB } from "../helpers/conversation-tab.ts"
 import { mountDom, unmountDom } from "../helpers/dom.ts"
 
 const rtl = await mountDom()
@@ -14,9 +15,7 @@ const { openQuickAsk, closeQuickAsk, useQuickAskMark } = await import(
 )
 const { boundsOf, place } = await import("../../src/ui/quick-ask/QuickAskParts.tsx")
 const { canSendDraft } = await import("../../src/ui/quick-ask/QuickAskField.tsx")
-const { sendQuickAsk, useQuickAskReceiver, holdForResume, takeHeldForResume } = await import(
-  "../../src/ui/quick-ask/deliver.ts"
-)
+const { sendQuickAsk, useQuickAskReceiver } = await import("../../src/ui/quick-ask/deliver.ts")
 const { readSentMessage } = await import("../../src/ui/quick-ask/sent.ts")
 const { deliveryWords, typeQuickAsk } = await import("../../src/ui/quick-ask/terminal.ts")
 const { contextualDraft, serializeMessageDraft } = await import(
@@ -95,13 +94,6 @@ test("a receiver that mounts while the send waits (the sidebar opening) still ge
   )
   expect(await sent).toEqual({ status: "delivered", where: "terminal" })
   view.unmount()
-})
-
-test("a message for a stopped session waits for the resumed window, once", () => {
-  const draft = contextualDraft(request())
-  holdForResume(TASK, draft)
-  expect(takeHeldForResume(TASK)).toEqual([draft])
-  expect(takeHeldForResume(TASK)).toEqual([])
 })
 
 test("a change on an artifact goes to the page, or into a variation when the person says so", async () => {
@@ -247,6 +239,16 @@ test("a terminal session gets the files saved, the picture pasted, then the word
       { paste: async () => true, type: () => true },
     ),
   ).toBeUndefined()
+})
+
+test("a terminal with a menu open takes no message: the words would go into the menu", async () => {
+  const type = mock(() => true)
+  const typing = typeQuickAsk(
+    { id: "menu", text: "Look", files: [] },
+    { menu: () => true, paste: async () => true, type },
+  )
+  await expect(typing).rejects.toThrow("A menu is open in the terminal")
+  expect(type).not.toHaveBeenCalled()
 })
 
 const LABEL = (agent: string) => `Message for ${agent}`
@@ -705,7 +707,7 @@ test("the real terminal window reports only successful typed context and keeps t
   expect(rtl.within(receipt).getByLabelText("1 picture")).toBeTruthy()
   expect(rtl.within(receipt).getByLabelText("1 file")).toBeTruthy()
   const sends = typed.mock.calls.length
-  rtl.fireEvent.click(view.getByRole("tab", { name: "Conversation" }))
+  rtl.fireEvent.click(view.getByRole("tab", { name: CONVERSATION_TAB }))
   expect(view.queryByTestId("terminal-typed-receipt")).toBeNull()
   rtl.fireEvent.click(view.getByRole("tab", { name: "Terminal" }))
   expect(await view.findByTestId("terminal-typed-receipt")).toBeTruthy()

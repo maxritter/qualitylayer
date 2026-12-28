@@ -3,13 +3,20 @@
 // ?before=<event id> gives the turns before that event and ?event=<event id> that event whole.
 // POST /api/agent-runs/<id>/conversation/closed: the view is no longer open on the session (it closed, switched
 // to the terminal or its window went), so a permission the agent asks for is left to the agent's own dialog.
-// POST /api/agent-runs/<id>/approvals/<approval>: the person's answer to a permission the agent asks for.
+// POST /api/agent-runs/<id>/approvals/<approval>: the person's answer to a permission the agent asks for;
+// "terminal" hands it back to the agent's own dialog.
 // Access is the caller's to check (a paired session, as for watching a window; typing rights to answer).
 // Only a caller with those typing rights renews the view's short lease or sees the prompts; a watch-only
 // browser reads the conversation and nothing more. A read is the only renewal: nothing on the server
 // renews it for a browser that stopped reading (hidden, suspended, crashed).
 
-import { decide, listPending, markViewing, stopViewing } from "../core/conversation/approvals.ts"
+import {
+  decide,
+  listPending,
+  markViewing,
+  notTaken,
+  stopViewing,
+} from "../core/conversation/approvals.ts"
 import { qualifiedCodexPickerVersion } from "../core/conversation/codex-picker.ts"
 import { listPickers } from "../core/conversation/pickers.ts"
 import {
@@ -20,7 +27,11 @@ import {
   readConversation,
   readWorkerConversation,
 } from "../core/conversation/service.ts"
-import type { ConversationQuestion, ConversationSnapshot } from "../core/conversation/types.ts"
+import type {
+  ApprovalAnswer,
+  ConversationQuestion,
+  ConversationSnapshot,
+} from "../core/conversation/types.ts"
 import type { RunRecord } from "../core/run/contracts.ts"
 import { readRun } from "../core/run/registry.ts"
 import type { Ctx } from "../ctx.ts"
@@ -240,6 +251,25 @@ export async function conversationClosedResponse(
   return reply({ ok: true })
 }
 
+/** The answer a request carries, or why it is none. */
+async function answerOf(request: Request): Promise<ApprovalAnswer | Response> {
+  let body: unknown
+  try {
+    body = await request.json()
+  } catch {
+    return reply({ error: "Send the answer as JSON" }, 400)
+  }
+  const { behavior, scope, message } = (body ?? {}) as Record<string, unknown>
+  if (behavior === "terminal") return { behavior }
+  if (behavior !== "allow" && behavior !== "deny")
+    return reply({ error: "The answer must be allow, deny or terminal" }, 400)
+  return {
+    behavior,
+    ...(scope === "session" ? { scope } : {}),
+    ...(typeof message === "string" ? { message } : {}),
+  }
+}
+
 export async function approvalResponse(
   ctx: Ctx,
   request: Request,
@@ -249,21 +279,9 @@ export async function approvalResponse(
   if (run instanceof Response) return run
   if (!nativeRun(run) || !run.nativeSession || !live(run))
     return reply({ error: "This agent session is no longer running" }, 409)
-  let body: unknown
-  try {
-    body = await request.json()
-  } catch {
-    return reply({ error: "Send the answer as JSON" }, 400)
-  }
-  const value = (body ?? {}) as { behavior?: unknown; scope?: unknown; message?: unknown }
-  if (value.behavior !== "allow" && value.behavior !== "deny")
-    return reply({ error: "The answer must be allow or deny" }, 400)
-  const decided = await decide(ctx, run.agent, run.nativeSession, route.approval, {
-    behavior: value.behavior,
-    ...(value.scope === "session" ? { scope: "session" as const } : {}),
-    ...(typeof value.message === "string" ? { message: value.message } : {}),
-  })
-  return decided
-    ? reply({ ok: true })
-    : reply({ error: "This request was already answered or is no longer waiting" }, 409)
+  const answer = await answerOf(request)
+  if (answer instanceof Response) return answer
+  const { agent, nativeSession } = run
+  if (await decide(ctx, agent, nativeSession, route.approval, answer)) return reply({ ok: true })
+  return reply({ error: await notTaken(ctx, agent, nativeSession, route.approval) }, 409)
 }

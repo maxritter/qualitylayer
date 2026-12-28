@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <title>Expanded onboarding tour</title>
   <meta name="ql:group" content="First start">
-  <meta name="description" content="Expanded guided tour: Needs you, New task, the Board, planned work and approvals, Conversation and Terminal, Files, Report, checks, full-screen Chat, Artifacts library and full-size viewer, Team when available, Settings and Usage. Illustrative model only.">
+  <meta name="description" content="Expanded guided tour: Needs you, New task, the Board, planned work and approvals, the build's steps, agent and files, Report, checks, full-screen Chat, Artifacts library and full-size viewer, Settings and Usage. Illustrative model only.">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="ql:ready-selector" content="[data-testid=new-user-tour][data-target-ready=true],.onb-card,.fr-in">
   <link rel="icon" href="data:,">
@@ -34,7 +34,7 @@
     window.QL_PREVIEW_QUERY=onboardingQuery.toString();
     if(onboardingQuery.get("tier")!=="team")document.documentElement.dataset.onboardingCore="";
     window.module={exports:{}};
-    window.QL_REVIEW_SIMPLIFIED=true;window.QL_CHAT_TOUR_REUSE=true;window.QL_CONVERSATION_TASKS=true;
+    window.QL_CHAT_TOUR_REUSE=true;window.QL_CONVERSATION_TASKS=true;
     window.QL_CAPTURE_HIDE_PROTO=true;
     window.QL_CONVERSATION_FOOTER=true;
     window.QL_CONVERSATION_PREVIEW={view:"conversation",agent:"claude",state:"ready"};

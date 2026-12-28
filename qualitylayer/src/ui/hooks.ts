@@ -45,7 +45,12 @@ export function sharedValue<T>(initial: T) {
       for (const watcher of watchers) watcher()
     },
     subscribe,
-    use: () => useSyncExternalStore(subscribe, () => value),
+    use: () =>
+      useSyncExternalStore(
+        subscribe,
+        () => value,
+        () => value,
+      ),
   }
 }
 

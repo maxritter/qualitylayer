@@ -250,6 +250,11 @@ export function withEmbeddedFont(svg: string, woff2Base64: string): string {
 /** What `mermaid.initialize` takes to draw in QualityLayer's style. */
 export function mermaidConfig(theme: DiagramTheme) {
   const p = DIAGRAM_PALETTES[theme]
+  return mermaidConfigOf(p, { dark: theme === "dark", css: themeCss(p) })
+}
+
+/** The same measures and layout for every palette: only colours and CSS differ. */
+export function mermaidConfigOf(p: DiagramPalette, { dark, css }: { dark: boolean; css: string }) {
   return {
     startOnLoad: false,
     securityLevel: "strict" as const,
@@ -257,6 +262,8 @@ export function mermaidConfig(theme: DiagramTheme) {
     look: "classic" as const,
     layout: "elk",
     fontFamily: DIAGRAM_FONT,
+    // A sequence takes its size from here and ignores its own settings.
+    fontSize: 14,
     // SVG text labels: HTML labels are measured through the page's CSS, and a global reset
     // (Tailwind's preflight) blows the layout up to ten times its size.
     htmlLabels: false,
@@ -288,12 +295,9 @@ export function mermaidConfig(theme: DiagramTheme) {
       actorMargin: 56,
       boxMargin: 10,
       messageMargin: 32,
-      actorFontSize: 13,
-      messageFontSize: 13,
-      noteFontSize: 13,
     },
     themeVariables: {
-      darkMode: theme === "dark",
+      darkMode: dark,
       fontFamily: DIAGRAM_FONT,
       fontSize: "14px",
       background: p.paper,
@@ -349,6 +353,6 @@ export function mermaidConfig(theme: DiagramTheme) {
       relationLabelColor: p.muted,
       relationLabelBackground: p.paper,
     },
-    themeCSS: themeCss(p),
+    themeCSS: css,
   }
 }

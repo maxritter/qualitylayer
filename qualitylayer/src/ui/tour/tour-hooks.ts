@@ -1,10 +1,28 @@
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
 import { gentleNow } from "../motion.ts"
 import type { TourEnd } from "./Tour.tsx"
 
 /** How long the words take to fade out before the page changes, and the whole tour before it ends (ms). */
 const MOTION = { full: { leave: 140, out: 200 }, gentle: { leave: 100, out: 160 } }
 export const tourDurations = () => (gentleNow() ? MOTION.gentle : MOTION.full)
+
+/** How long a part may take to open, and how long a part that was there may be away (ms). */
+export const TOUR_WAIT = { open: 8000, back: 1500 }
+
+/** The stop's part did not open, or was closed: the card goes on without a ring instead of waiting. */
+export function useTourLost(at: number, pending: boolean, gone: boolean): boolean {
+  const [lost, setLost] = useState<number | null>(null)
+  const missing = pending || gone
+  useEffect(() => {
+    if (!missing) {
+      setLost(null)
+      return
+    }
+    const timer = window.setTimeout(() => setLost(at), pending ? TOUR_WAIT.open : TOUR_WAIT.back)
+    return () => window.clearTimeout(timer)
+  }, [at, missing, pending])
+  return missing && lost === at
+}
 
 const EDITABLE_TARGET =
   "input, textarea, select, [contenteditable]:not([contenteditable=false]), [role=textbox], .xterm, [data-testid=agent-window]"
@@ -47,19 +65,26 @@ export function useTourAcknowledgePaint(args: {
   }, [tipNode, placed, pending, onShown])
 }
 
-function dispatchTourKey(
-  event: KeyboardEvent,
-  handlers: { onPause: () => void; onForward: () => void; onBack: () => void },
-): void {
+type TourKeys = {
+  onPause: () => void
+  onForward: () => void
+  onBack: () => void
+  /** The stop has just settled: a dialog it opened may hold the focus until Next takes it back. */
+  settling: () => boolean
+}
+
+function dispatchTourKey(event: KeyboardEvent, handlers: TourKeys): void {
   const target = event.target instanceof Element ? event.target : null
-  if (target?.closest('[data-slot="dialog-content"]:not([data-testid="new-task"])')) return
+  const dialog = target?.closest('[data-slot="dialog-content"]:not([data-testid="new-task"])')
+  const stolen = Boolean(dialog) && handlers.settling()
+  if (dialog && !stolen) return
   if (event.key === "Escape") {
     event.preventDefault()
     event.stopPropagation()
     handlers.onPause()
     return
   }
-  if (target?.closest(EDITABLE_TARGET)) return
+  if (!stolen && target?.closest(EDITABLE_TARGET)) return
   if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return
   event.preventDefault()
   event.stopPropagation()
@@ -67,11 +92,7 @@ function dispatchTourKey(
   else handlers.onBack()
 }
 
-export function useTourKeyboard(args: {
-  onPause: () => void
-  onForward: () => void
-  onBack: () => void
-}) {
+export function useTourKeyboard(args: TourKeys) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => dispatchTourKey(event, args)
     window.addEventListener("keydown", onKey, true)

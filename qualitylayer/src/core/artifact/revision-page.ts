@@ -2,10 +2,9 @@
 
 import { dirname } from "node:path"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
-import { reactRuntime } from "../../server/react-runtime.ts"
+import { packPage } from "../../server/artifact-pack.ts"
 import { withoutNotice } from "../../workflow/notice.ts"
 import { artifactMeta, folderArtifactOf } from "./format.ts"
-import { packArtifactPage } from "./pack.ts"
 import type { ArtifactHome } from "./store.ts"
 import { type ArtifactSource, checkedPath, failure, sourceRevision } from "./workspace.ts"
 import { artifactHistory, resolveRestoredHtml } from "./workspace-history.ts"
@@ -45,7 +44,7 @@ export async function revisionPage(
     const page = folderArtifactOf(file)?.page
     if (page === undefined) return ok({ html })
     const dir = dirname(await checkedPath(ctx, home, file))
-    const packed = await packArtifactPage(dir, page, reactRuntime, () => html)
+    const packed = await packPage(dir, page, html)
     return packed.ok ? ok({ html: packed.data.html }) : packed
   } catch (cause) {
     return failure(cause)

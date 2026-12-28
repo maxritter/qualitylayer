@@ -1,6 +1,6 @@
-import { accessible, expect, geometry, test } from "./fixtures.ts"
+import { accessible, expect, geometry, pickLibraryView, test } from "./fixtures.ts"
 
-test("Artifacts names its project and sort in the header at both desktop widths and themes", async ({
+test("Artifacts keeps its header in one row at both desktop widths and themes", async ({
   page,
 }, info) => {
   for (const width of [1024, 1440]) {
@@ -11,20 +11,15 @@ test("Artifacts names its project and sort in the header at both desktop widths 
       await expect(page.getByTestId("artifacts-group").first()).toBeVisible()
       const header = page.locator(".lib-head")
       await expect(header.locator('[role="status"]')).toHaveCount(1)
-      const views = header.getByRole("navigation", { name: "Show" })
-      await expect(views.getByRole("button")).toHaveText(["Active", "Archived"])
+      expect((await header.boundingBox())?.height).toBeLessThanOrEqual(57)
       await header.getByRole("combobox", { name: "Project" }).click()
       await page.getByRole("option", { name: "website", exact: true }).click()
-      await header.getByRole("combobox", { name: "Sort" }).click()
-      await page.getByRole("option", { name: "Name A–Z", exact: true }).click()
+      await pickLibraryView(page, "Name A–Z")
       await expect(header.getByRole("combobox", { name: "Project" })).toContainText("website")
-      await expect(header.getByRole("combobox", { name: "Sort" })).toHaveText("Name A–Z")
       await expect(page.getByTestId("artifacts-group")).toHaveCount(1)
       await expect(page.getByRole("listbox")).toHaveCount(0)
-      await expect(views.getByRole("button", { name: "Active", exact: true })).toHaveAttribute(
-        "aria-pressed",
-        "true",
-      )
+      for (const name of ["View", "Open shared", "New artifact"])
+        await expect(header.getByRole("button", { name, exact: true })).toBeVisible()
       await geometry(page)
       await accessible(page)
       await page.screenshot({

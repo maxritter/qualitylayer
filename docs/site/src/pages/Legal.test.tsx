@@ -52,7 +52,7 @@ describe("the legal pages", () => {
   });
 
   it("each page shows the date its approved wording last changed", async () => {
-    expect(text(await html("/privacy"))).toContain("Last updated 26 December 2026");
+    expect(text(await html("/privacy"))).toContain("Last updated 27 December 2026");
     expect(text(await html("/terms"))).toContain("Last updated 22 December 2026");
   });
 
@@ -60,7 +60,7 @@ describe("the legal pages", () => {
     const page = text(await html("/privacy"));
     const older = page.indexOf("Services for older versions");
     const now = page.indexOf(
-      "When you share a page as a link, QualityLayer uploads that page to ShipStatic (Enhanced SRL, Romania), which stores and serves it and records your IP address. ShipStatic can read it, also with a password. ShipStatic says that providers it uses, such as Cloudflare, operate outside the EEA under Standard Contractual Clauses. It is deleted when the link ends, unless you keep it there. Nothing is uploaded until you create a link.",
+      "When you share a page as a link, QualityLayer uploads that page to ShipStatic (Enhanced SRL, Romania), which stores and serves it and records your IP address. ShipStatic can read it, also with a password. ShipStatic says that providers it uses, such as Cloudflare, operate outside the EEA under Standard Contractual Clauses. It is deleted when the link ends, unless you keep it there. Nothing is uploaded until you create a link. If you add your own ShipStatic key, it stays on your computer. QualityLayer sends it only to ShipStatic, to create, list and delete links in your account.",
     );
     expect(now).toBeGreaterThan(0);
     expect(now).toBeLessThan(older);

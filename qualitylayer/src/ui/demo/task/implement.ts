@@ -10,13 +10,14 @@ import { helperOf, todoOf } from "../live-rows.ts"
 import type { Area } from "./area.ts"
 import { cardsSections } from "./cards.ts"
 import { agentFilesThrough, TASK_AGENT_FILES, TASK_FILES } from "./documents.ts"
-import { MOMENTS, type Moment } from "./moments.ts"
+import { isLight, MOMENTS, type Moment } from "./moments.ts"
 import {
   BUILD_DECISIONS,
   BUILDS,
   type BuildPoint,
   doneOf,
   SLICES,
+  STEP_MINUTES,
   type StoryStep,
   TASK_COUNT,
 } from "./story-data.ts"
@@ -48,6 +49,30 @@ const summaryOf = (build: BuildPoint | null): string =>
     : `${doneTasks(build)} of ${TASK_COUNT} tasks · ${doneSteps(build)} of ${SLICES.length} slices
 Building now: started ${when(Date.now() - build.minutes * 60_000)}, ${build.minutes} min so far.`
 
+const PROGRAM_DESIGN = `### The meter is one middleware with one event
+
+Every billable route calls it after the response is sent, so a slow broker never delays a customer. Events wait on local disk for up to an hour during an outage.
+
+\`\`\`ts
+// services/gateway/meter.ts
+export function meter(request: Request, plan: Plan): MeterEvent | null
+\`\`\`
+
+### What the aggregator writes
+
+A window moves through four states, each written once.
+
+| Window state | Written when | Carries |
+|---|---|---|
+| \`open\` | the first event of a window arrives | the account, meter and region |
+| \`closed\` | five minutes pass | the window's count |
+| \`corrected\` | a late event arrives for a closed window | a correction line for the next invoice |
+| \`invoiced\` | the billing cycle ends | the invoice line's id |
+
+### A window's key is account, meter, region and start
+
+The key makes a replayed window a no-op in the ledger. It is kept with the window and compared before every write.`
+
 const implementText = (build: BuildPoint | null): string => `# Implement: the build as it runs
 
 ## Summary
@@ -75,9 +100,10 @@ ${BUILD_DECISIONS.filter(({ step }) => build === null || step <= build.step)
 ## Known limits
 
 <!-- ql:limits -->
-None.
+${build === null ? "- T10 · Two days in August have no gateway logs; the comparison says which." : "None."}
 <!-- /ql:limits -->
-`
+
+${isLight(toldMoment()) ? "" : `## Program design\n\n${PROGRAM_DESIGN}\n`}`
 
 const resumeOf = (build: BuildPoint | null): string => {
   if (build === null) return "Nothing: every step is done."
@@ -159,7 +185,8 @@ const THIRD_TODO = [
 function signalsAt(moment: Moment, now: number): LiveSignals {
   const quiet = moment === "impl-quiet"
   const gone = moment === "impl-stopped"
-  const last = now - (quiet || gone ? 7 * 60_000 : 4_000)
+  const limited = moment === "impl-limit"
+  const last = now - (quiet || gone || limited ? 7 * 60_000 : 4_000)
   return {
     agent: "claude-code",
     session: "demo-session",
@@ -178,7 +205,17 @@ function signalsAt(moment: Moment, now: number): LiveSignals {
     end: gone ? { at: last, kind: "session-end" } : null,
     // The lead's own task list (its fourth item in hand) and the helper it started: a stopped lead has
     // neither, and a lead is only quiet while no helper of it is at work.
-    agents: gone || quiet ? [] : [helperOf("Explore", now)],
+    agents: gone || quiet || limited ? [] : [helperOf("Explore", now)],
+    ...(limited
+      ? {
+          limit: {
+            at: last,
+            resetsAt: now + 113 * 60_000,
+            resumeAt: now + 114 * 60_000,
+            window: "session",
+          },
+        }
+      : {}),
     ...(gone
       ? {}
       : {
@@ -200,19 +237,34 @@ const progressOf = (build: BuildPoint): Progress => {
     total: TASK_COUNT,
     underWay: 1,
     activeSlices: [step],
+    activity: [
+      {
+        slice: step,
+        task,
+        line: build.line,
+        at: Date.now() - 6_000,
+        started: Date.now() - STEP_MINUTES * 60_000,
+      },
+    ],
     words: { place: `step ${step} of ${SLICES.length} · task ${at} of ${of} (${task})` },
   }
 }
 export const PROGRESS: Progress = progressOf(BUILDS.third)
 
 /** The same build once its agent has stopped: nothing is under way. */
-export const STOPPED_PROGRESS: Progress = { ...PROGRESS, underWay: 0, activeSlices: [] }
+export const STOPPED_PROGRESS: Progress = {
+  ...PROGRESS,
+  underWay: 0,
+  activeSlices: [],
+  activity: [],
+}
 
 const BUILDING: ReadonlySet<Moment> = new Set([
   "impl-first",
   "now",
   "plan-changed",
   "impl-stopped",
+  "impl-limit",
   "impl-need",
   "impl-quiet",
 ])

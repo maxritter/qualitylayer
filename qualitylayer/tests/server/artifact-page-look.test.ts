@@ -39,7 +39,7 @@ const started = () =>
   withTokens(templateText("page") ?? "", null).replace("<h1></h1>", "<h1>Say it</h1>")
 
 /** The page in a frame 1000 px wide, dressed for one theme, as the App's own frame gives it the theme. */
-async function shown(html: string, theme: "light" | "dark"): Promise<Page> {
+async function shown(html: string, theme: "light" | "dark", hidden = ""): Promise<Page> {
   if (browser === null) throw new Error("no Chrome")
   const page = await browser.open("about:blank")
   const themed = html.replace(
@@ -49,13 +49,13 @@ async function shown(html: string, theme: "light" | "dark"): Promise<Page> {
   const source = inAppLook(themed, theme === "dark" ? DARK : LIGHT)
   await page.evaluate(`(() => {
     const frame = document.createElement("iframe");
-    frame.style.cssText = "border:0;width:1000px;height:800px";
+    frame.style.cssText = "${hidden}border:0;width:1000px;height:800px";
     addEventListener("message", (event) => { if (event.data?.kind === "column") window.column = event.data });
     frame.addEventListener("load", () => { window.ready = true });
     frame.srcdoc = ${JSON.stringify(source).replaceAll("</script", "<\\/script")};
     document.body.append(frame);
   })()`)
-  await page.waitFor("window.ready === true && window.column !== undefined")
+  await page.waitFor(`window.ready === true && ${hidden ? "true" : "window.column !== undefined"}`)
   return page
 }
 
@@ -93,6 +93,17 @@ describe.skipIf(!chrome)("a drawn page in the App", () => {
         column: { left: PAGE_BLEED, width: 640 },
       })
     }
+  })
+
+  test("a page that had no layout yet is fitted as soon as it has one, not only when it loaded", async () => {
+    // A frame of its own process runs the page's scripts first and is laid out after them.
+    const page = await shown(await drawn("filter-bar"), "light", "display:none;")
+    await page.evaluate(`(() => {
+      window.column = undefined;
+      document.querySelector("iframe").style.display = "block";
+    })()`)
+    await page.waitFor("window.column !== undefined")
+    expect(await seen(page)).toMatchObject({ heading: PAGE_BLEED, top: PAGE_BLEED })
   })
 
   test("a page made for light only is a card of its own in the dark theme", async () => {

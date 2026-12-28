@@ -3,17 +3,14 @@
 import { afterAll, afterEach, expect, test } from "bun:test"
 import type { NativeAgent } from "../../src/core/agents/ids.ts"
 import { refuseSettingsPatch } from "../../src/core/config.ts"
+import { settleConfig } from "../../src/core/config-settle.ts"
 import { type Config, DEFAULT_CONFIG } from "../../src/core/config-values.ts"
-import type {
-  FactorySpec,
-  FactoryTeammateReadiness,
-  LocalRoleBinding,
-} from "../../src/factory-contracts.ts"
+import type { FactorySpec, FactoryTeammateReadiness } from "../../src/factory-contracts.ts"
 import { mountDom, unmountDom } from "../helpers/dom.ts"
+import { chooseOption } from "../helpers/select.ts"
 
 const rtl = await mountDom()
 const { ModelsTab } = await import("../../src/ui/settings/Models.tsx")
-const { FactoryRoles } = await import("../../src/ui/factory/FactoryRoles.tsx")
 const { FactoryReadinessBar } = await import("../../src/ui/factory/FactoryReadinessBar.tsx")
 afterEach(() => rtl.cleanup())
 afterAll(() => unmountDom(rtl))
@@ -81,18 +78,16 @@ test("a role an agent was chosen for follows the model the page edits", () => {
   expect(fast.textContent).toContain("GPT-6.1 Sol")
 })
 
-test("the Roles list says who stands in for a chosen agent that is missing", () => {
-  const binding = {
-    workerId: "second-opinion",
-    status: "ready",
-    resolvedAgent: "codex",
-    resolvedModel: "gpt-6.3-astra",
-    standsInFor: "claude-code",
-  } as unknown as LocalRoleBinding
-  const view = rtl.render(<FactoryRoles bindings={[binding]} />)
-  expect(view.getByRole("listitem").textContent).toBe(
-    "Codex · GPT-6.3 AstraSecond opinion (standing in for Claude Code)",
-  )
+test("another model for Reviewer keeps the effort chosen on the Factories page", async () => {
+  const config = structuredClone(DEFAULT_CONFIG)
+  config.factoryRoles = { "ql/reviewer": { agent: "claude-code", effort: "low" } }
+  const { view, saved } = page(config, ["claude-code", "codex"], "claude-code")
+  rtl.fireEvent.click(view.getByRole("combobox", { name: "ql/reviewer model in Claude Code" }))
+  chooseOption(rtl, await view.findByRole("option", { name: /^Sonnet/ }))
+  await rtl.waitFor(() => expect(saved).toHaveLength(1))
+  expect(saved[0]).toMatchObject({ models: { "claude-code": { judge: expect.any(String) } } })
+  const after = settleConfig(config, saved[0])
+  expect(after.factoryRoles?.["ql/reviewer"]).toEqual({ agent: "claude-code", effort: "low" })
 })
 
 test("a factory whose role waits for a missing agent leads to the switch in Settings › Models", () => {

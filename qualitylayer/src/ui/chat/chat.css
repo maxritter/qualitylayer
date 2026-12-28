@@ -7,52 +7,15 @@
   min-width: 0;
   background: var(--ql-bg);
 }
-/* The Chat's one header: the workflow header's 48 px row and quiet controls (shell.css, .ir-task-frame). */
-.q-chat-top {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 48px;
-  padding: 0 8px 0 12px;
-  border-bottom: 1px solid var(--ql-line);
-  flex-shrink: 0;
-  container: chat-header / inline-size;
-}
-.q-chat-title {
-  flex: 0 1 auto;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-.q-chat-origin {
-  display: flex;
-  flex: none;
-  gap: 4px;
-  align-items: center;
-  font-size: 12px;
-  color: var(--ql-text-muted);
-}
-.q-chat-origin .pj-origin {
-  display: inline-flex;
-}
-.q-chat-top h1 {
-  font-size: 14px;
-  font-weight: 500;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  margin: 0;
-}
+/* The Chat's two rows are the task's own (shell/task-bar.css); the Dock draws its switch into the second. */
 .q-chat-controls {
   display: flex;
   align-items: center;
   gap: 6px;
   flex: none;
 }
-.q-chat-top > :is(.ir-agent-chip, .ir-task-actions, .q-chat-approval, .q-chat-changes) {
-  flex: none;
+.q-chat-controls[hidden] {
+  display: none;
 }
 /* The chip menu's first row: the agent and its state, the session's model, effort and permission under it. */
 .q-chat-session-facts {
@@ -75,54 +38,16 @@
   font-size: 12px;
   color: var(--ql-text-dim);
 }
-/* The agent chip takes the free room to its left: a spacer element would count as used space in the fold. */
-.q-chat-top .ir-agent-chip {
-  margin-left: auto;
+.tb-head .ir-agent-chip {
+  flex: none;
   height: 28px;
   border-color: transparent;
-  border-radius: 6px;
+  border-radius: 7px;
   background: transparent;
-  font-size: 12px;
+  font-size: 13px;
 }
-.q-chat-top .ir-agent-chip > b {
-  font-weight: 400;
-}
-.q-chat-top .ir-agent-chip.waits-for-you i {
-  background: var(--ql-text-dim);
-}
-.q-chat-top .ir-task-actions {
-  flex-wrap: nowrap;
-  gap: 2px;
-}
-.q-chat-top .ir-task-group-divider {
-  display: none;
-}
-.q-chat-top button.q-btn {
-  min-height: 28px;
-  height: 28px;
-  border-radius: 6px;
-}
-.q-chat-top button.ir-task-icon {
-  width: 28px;
-  min-width: 28px;
-  padding: 0;
-}
-.q-chat-top .ir-task-actions button.q-btn:has(.ir-task-tool-label) {
-  width: auto;
-  min-width: 0;
-  padding-inline: 7px;
-}
-.q-chat-top .ir-task-actions[data-fold="2"] button.q-btn:has(.ir-task-tool-label) {
-  width: 28px;
-  min-width: 28px;
-  padding: 0;
-}
-.q-chat-top .ir-task-actions .ir-task-archive {
-  margin-left: 4px;
-}
-/* The approval slot is shell.css's .ir-header-decisions (28 px, 6 px radius, 12 px words), as a workflow's Approve Plan. */
-.q-chat-approval {
-  margin-left: 4px;
+.tb-head .ir-agent-chip > b {
+  font-weight: 500;
 }
 .q-chat-lifecycle {
   display: flex;
@@ -213,37 +138,6 @@
   background: var(--ql-bg);
   padding-bottom: 12px;
   z-index: 1;
-}
-.q-chat-page[data-compact] .q-chat-top {
-  min-height: 0;
-  padding: 8px 12px;
-  position: relative;
-}
-.q-chat-page[data-compact] .q-chat-title,
-.q-chat-page[data-compact] .q-chat-nav {
-  display: none;
-}
-/* Narrow header (the model's 850 px step): the project origin and the agent's name give way first. */
-@container chat-header (max-width: 850px) {
-  .q-chat-origin,
-  .q-chat-top .ir-agent-chip > b {
-    display: none;
-  }
-}
-@media (max-width: 640px) {
-  /* A phone: Convert to task keeps its icon; its name stays accessible. */
-  .q-chat-convert-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-  .q-chat-approval button {
-    width: 28px;
-    padding: 0;
-    justify-content: center;
-  }
 }
 @media (max-width: 480px) {
   .q-chat-lifecycle {

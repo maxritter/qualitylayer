@@ -3,6 +3,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, mock, test } from "bun:test"
 import { mountDom, type Rtl, unmountDom } from "../helpers/dom.ts"
 import { AT } from "../helpers/stepPageFixture.ts"
+import { chooseFromMore } from "../helpers/taskMore.ts"
 import { detail, pendingGate } from "../helpers/uiFixtures.ts"
 
 const rtl: Rtl = await mountDom()
@@ -56,7 +57,7 @@ describe("the header preserves stored reading without a replacement switch", () 
     })
 })
 
-describe("the header's cost button", () => {
+describe("what the task cost", () => {
   test("reveals the whole figure only after opening the cost details", async () => {
     const cost = async () => ({
       steps: [],
@@ -66,10 +67,8 @@ describe("the header's cost button", () => {
       note: "",
     })
     const view = rtl.render(<TaskTopBar {...surfaceOf(detail(), { cost })} />)
-    const button = view.getByRole("button", { name: "Cost" })
-    expect(button.getAttribute("title")).toBe("Open task cost details")
     expect(view.container.textContent).not.toContain("$12345.67")
-    rtl.fireEvent.click(button)
+    await chooseFromMore(rtl, view, /^What it cost/)
     expect((await view.findByTestId("cost-headline")).textContent).toContain("$12345.67")
   })
 })

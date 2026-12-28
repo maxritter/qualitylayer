@@ -3,22 +3,21 @@ import { toast } from "sonner"
 import { folderArtifactOf } from "../../core/artifact/format.ts"
 import { useTerminalLayout } from "../agent-window/layout.tsx"
 import type { Api, ArtifactWhere } from "../api.ts"
-import { ArtifactAgentChip, useArtifactRecipient } from "../artifact/ArtifactAgentChip.tsx"
 import { ArtifactPage } from "../artifact/ArtifactPage.tsx"
+import { openPageOf } from "../artifact/artifact-folder-page.ts"
+import { useReceived } from "../artifact/ReceivedPins.tsx"
+import { versionOf } from "../artifact/received-places.ts"
 import { markSeen } from "../artifact/seen.ts"
+import { useArtifactRecipient } from "../artifact/use-artifact-recipient.ts"
 import { useMissingRestoredFallback, useQuery } from "../hooks.ts"
 import { readInstalledAgentsWith } from "../quick-ask/agent-start.ts"
 import { QuickAskHost } from "../quick-ask/QuickAsk.tsx"
 import { closeQuickAsk, openQuickAsk } from "../quick-ask/store.ts"
+import { knownProjects, projectFacts } from "../sidebar/project-model.ts"
 import { ArtifactFiles } from "./ArtifactFiles.tsx"
 import type { ArtifactRouteProps } from "./ArtifactRoute.tsx"
 import { ArtifactViewerShell, useArtifactSide } from "./ArtifactViewerShell.tsx"
-import {
-  artifactContextTarget,
-  libraryArtifactDelivery,
-  libraryArtifactMark,
-  libraryAskKey,
-} from "./artifact-context.ts"
+import { artifactContextTarget } from "./artifact-context.ts"
 import { DraftMenuItems, useDraftActions } from "./DraftActions.tsx"
 import { FavoriteFeedback, FavoriteMenuItem } from "./FavoriteButton.tsx"
 import {
@@ -28,6 +27,8 @@ import {
   useArtifactFavorites,
 } from "./favorites.ts"
 import { StandaloneArtifactSidebar } from "./StandaloneArtifactSidebar.tsx"
+import { useBoardMenu } from "./use-board-menu.tsx"
+import { useLibraryTell } from "./use-library-tell.ts"
 
 function personalManagerApi(api: Api, project: string, selectedFile: string, title: string) {
   return new Proxy(api, {
@@ -108,6 +109,22 @@ export function PersonalArtifactView(props: ArtifactRouteProps) {
     side.show(true)
   }
   const askTarget = artifactContextTarget(window.location.href, route.project, shownFile)
+  const { tell, request, ask } = useLibraryTell({
+    ...{ api, target: askTarget, title, file: shownFile, recipient, open: openAgent },
+  })
+  const received = useReceived(
+    { where, file: route.file },
+    { page: openPageOf(artifact?.pages, shownFile), version: versionOf(artifact) },
+  )
+  const board = useBoardMenu({
+    ...{ project: route.project, title, go },
+    target: { file: shownFile, section: route.at },
+  })
+  const known = knownProjects(props.projects, props.tasks)
+  const facts = projectFacts(
+    known.find((value) => value.id === route.project) ?? { id: route.project, name: route.project },
+    props.looks,
+  )
   const manager = {
     api: managerApi,
     where,
@@ -171,42 +188,51 @@ export function PersonalArtifactView(props: ArtifactRouteProps) {
         }}
         loadPage={loadPage}
         onPageChange={setSelectedPage}
-        agent={
-          props.artifactAgent ? (
-            <ArtifactAgentChip recipient={recipient} title={title} onOpen={openAgent} />
-          ) : undefined
-        }
-        moreItems={
-          entry ? (
-            <>
+        ownItems={
+          <>
+            {board.item}
+            {entry ? (
               <FavoriteMenuItem
                 id={personalFavoriteKey(route.project, entry.file)}
                 title={entry.title}
               />
-              {api.artifactMutate && (
-                <DraftMenuItems
-                  choose={(action) =>
-                    void draft.begin(
-                      {
-                        api,
-                        artifact: entry,
-                        owner: route.project,
-                        reload: list.reload,
-                        go,
-                        onDeleted: back,
-                      },
-                      action,
-                    )
-                  }
-                />
-              )}
-            </>
-          ) : null
+            ) : null}
+            {entry && api.artifactMutate ? (
+              <DraftMenuItems
+                choose={(action) =>
+                  void draft.begin(
+                    {
+                      api,
+                      artifact: entry,
+                      owner: route.project,
+                      reload: list.reload,
+                      go,
+                      onDeleted: back,
+                    },
+                    action,
+                  )
+                }
+              />
+            ) : null}
+          </>
         }
+        menuButton={board.button}
+        project={facts}
+        {...(props.artifactAgent
+          ? {
+              panel: {
+                open: side.open,
+                onToggle: () => side.show(!side.open),
+                agent: recipient.agent,
+                name: recipient.name,
+                state: recipient.state,
+              },
+            }
+          : {})}
         notice={<FavoriteFeedback />}
-        onMark={(mark) =>
-          openQuickAsk(libraryArtifactMark({ api, target: askTarget, title, mark }))
-        }
+        tell={tell}
+        {...(received ? { received } : {})}
+        onMark={(mark) => openQuickAsk(request(mark))}
         onUnmark={() => closeQuickAsk()}
         back={{ label: "Artifacts", onClick: back }}
         onRetry={html.reload}
@@ -218,28 +244,12 @@ export function PersonalArtifactView(props: ArtifactRouteProps) {
             })
             .catch((cause: Error) => toast.error(cause.message))
         }
-        rail={{
-          open: side.open,
-          onToggle: () => side.show(!side.open),
-          what: "artifact sidebar",
-        }}
         fullScreen={props.fullScreen}
         onFullScreen={props.onFullScreen}
         menu={props.menu}
-        compact={props.compact}
       />
-      <QuickAskHost
-        task={libraryAskKey(askTarget, shownFile)}
-        agentName={recipient.name}
-        show={openAgent}
-        deliver={libraryArtifactDelivery({
-          target: askTarget,
-          running: recipient.running,
-          validate: recipient.confirmedOwner,
-          blocked: Boolean(recipient.sibling),
-          open: openAgent,
-        })}
-      />
+      {board.links}
+      <QuickAskHost {...ask} />
     </ArtifactViewerShell>
   )
 }

@@ -14,6 +14,8 @@ import {
   type Outline,
   parsePrerequisites,
   prerequisiteSettled,
+  type SliceColumn,
+  sliceColumns,
   type TestFirst,
   type TreeFile,
 } from "./docs/outline.ts"
@@ -86,6 +88,8 @@ export type TryStep = {
 
 export type Timeline = {
   slices: TimelineSlice[]
+  /** The slices in the columns they can be built in, side by side within a column. */
+  columns?: SliceColumn[][]
   notes: Note[]
   /** What the build session says it is doing, with its age. */
   builder: BuildLine | null
@@ -270,6 +274,7 @@ export async function timeline(
 
   return {
     slices,
+    columns: sliceColumns(outline),
     notes: parseNotes(logText),
     builder: await buildLine(ctx, task),
     judge:

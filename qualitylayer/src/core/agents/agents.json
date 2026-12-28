@@ -142,14 +142,21 @@
           "id": "on-request",
           "label": "On request",
           "hint": "Codex asks when it needs more access",
-          "args": ["--sandbox", "workspace-write", "--ask-for-approval", "on-request"],
+          "args": [
+            "-c",
+            "approvals_reviewer=\"user\"",
+            "--sandbox",
+            "workspace-write",
+            "--ask-for-approval",
+            "on-request"
+          ],
           "level": "own"
         },
         {
           "id": "ask",
           "label": "Ask first",
           "hint": "Read-only until you allow",
-          "args": ["-s", "read-only", "-a", "on-request"],
+          "args": ["-c", "approvals_reviewer=\"user\"", "-s", "read-only", "-a", "on-request"],
           "level": "own"
         },
         {

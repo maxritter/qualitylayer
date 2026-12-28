@@ -2,6 +2,7 @@
 // moments (plan-work, plan-findings, plan-decide, plan-approve). Settings' second-opinion rows are
 // covered by tests/ui/settings.test.tsx and task-moments.spec.ts.
 
+import { openFact } from "../helpers/task-facts.ts"
 import { expect, geometry, test } from "./fixtures.ts"
 import { accessibleWithin, openMoment } from "./task-helpers.ts"
 
@@ -22,8 +23,7 @@ for (const [moment, shows] of [
     await expect(page.getByTestId("calls-left")).toHaveCount(0)
     await expect(page.getByTestId("plan-review-actions")).toHaveCount(0)
     // What the person answered stands above, whether the agent still writes or a review reads.
-    const decided = doc.getByTestId("decided-with-you")
-    await decided.locator(":scope > summary").click()
+    const decided = await openFact(page, "decided-with-you")
     await expect(decided.locator(".stop-decided-row")).toHaveCount(8)
     await geometry(page)
     await accessibleWithin(page, STEP)
@@ -55,7 +55,7 @@ test("plan-decide: one decision takes the page over, and the agent goes on with 
   await options.first().getByTestId("focus-choice-choose").click()
   await expect(call).toHaveCount(0)
   // The Plan is written now: Approve comes with its page, and the answer stands there already.
-  const decided = page.getByTestId("step-page").getByTestId("decided-with-you")
+  const decided = await openFact(page, "decided-with-you")
   await expect(decided).toContainText("What happens when a customer reaches their limit?")
   await expect(page.getByRole("button", { name: "Approve Plan", exact: true })).toHaveCount(0)
   await accessibleWithin(page, STEP)
@@ -72,8 +72,7 @@ test("plan-decide: an own-word change uses the question composer and retains its
   await call.getByRole("button", { name: "Send", exact: true }).click()
   await expect(call).toHaveCount(0)
   // The own words stand among the person's decisions.
-  const decided = page.getByTestId("step-page").getByTestId("decided-with-you")
-  await decided.locator(":scope > summary").click()
+  const decided = await openFact(page, "decided-with-you")
   await expect(decided).toContainText("Use the bulk list for Finance.")
 })
 
@@ -94,8 +93,7 @@ test("plan-approve: the Plan is ready, the call is answered, and Approve is open
   await expect(page.getByTestId("decision-card")).toHaveCount(0)
   await expect(page.getByTestId("focus-card")).toHaveCount(0)
   // The answers sit under Decided with you.
-  const decided = page.getByTestId("decided-with-you")
-  await decided.locator(":scope > summary").click()
+  const decided = await openFact(page, "decided-with-you")
   await expect(decided).toContainText(
     "Bill usage from the first request, or after a free allowance?",
   )
@@ -147,9 +145,10 @@ test("the Plan is one drawn page, with the results it promises right under it", 
 
 test("Reviews names the reviewer and each finding with the planner's answer", async ({ page }) => {
   await openMoment(page, "plan-approve", PLAN)
-  const opinion = page.getByTestId("second-opinion")
-  await expect(opinion).toContainText("Codex reviewed it, 7 changes taken")
-  await opinion.locator(":scope > summary").click()
+  await openFact(page, "second-opinion")
+  await expect(page.locator('.tb-ruler [data-fact="second-opinion"]')).toContainText(
+    "Codex reviewed it, 7 changes taken",
+  )
   const line = page.getByTestId("reviewed-by")
   await expect(line).toContainText("Codex · GPT-6.3 Astra")
   await expect(line).toContainText("Second opinion")
@@ -162,8 +161,7 @@ test("Reviews names the reviewer and each finding with the planner's answer", as
 
 test("Decided with you is folded and lists each answer with its question", async ({ page }) => {
   await openMoment(page, "plan-approve", PLAN)
-  const fold = page.getByTestId("decided-with-you")
-  await fold.locator(":scope > summary").click()
+  const fold = await openFact(page, "decided-with-you")
   const rows = fold.locator(".stop-decided-row")
   await expect(rows).toHaveCount(8)
   const allowance = rows.filter({

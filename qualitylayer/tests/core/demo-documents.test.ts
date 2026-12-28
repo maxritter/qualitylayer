@@ -164,3 +164,15 @@ describe("the documents of the other demo tasks", () => {
     expect(await errorsOf(bugDocuments())).toEqual([])
   })
 })
+
+test("the checks of a demo task say whether a fix round ran, as its record does", () => {
+  const checks = (id: string) => storyDocuments(id)["03-verify.md"] ?? ""
+  // Its first review failed, was fixed and passed the recheck.
+  expect(checks("export")).toContain(
+    "3. Fix round · 1 round\n4. Recheck · everything checked passed",
+  )
+  // Shipped at the first review.
+  expect(checks("audit")).toContain("3. Fix round · Not needed\n4. Recheck · Not needed")
+  expect(checks("sso")).toContain("3. Fix round · 1 round\n4. Recheck · ")
+  for (const id of ["export", "audit", "sso"]) expect(checks(id)).not.toContain("waiting")
+})

@@ -10,6 +10,16 @@ import type { QuickAskResult } from "./deliver.ts"
 
 export type ScreenBox = { x: number; y: number; width: number; height: number }
 
+/** The words of a comment that waits on its page until the person finishes editing it. */
+export type NoteField = {
+  save(words: { text: string; files: readonly File[]; variation: boolean }): void
+  /** Where it is stored it can hold words only: no file can be put with it. */
+  wordsOnly?: boolean
+  /** The comment that stands here already, opened again, and the way to take it away. */
+  was?: { text: string; files: readonly File[]; variation: boolean }
+  remove?(): void
+}
+
 export type QuickAskMark = {
   kind: "passage" | "artifact" | "code"
   /** "Plan › Summary", "Plan and limits › Limit", "billing.ts › Lines 10–11". */
@@ -47,9 +57,11 @@ export type QuickAskMark = {
   prefill?: string
   /** A field drawn in its own layer (the Plan's artifact preview dialog), not over the page. */
   surface?: string
+  /** On a page being edited the words stay there as a comment, and Done takes them all. */
+  note?: NoteField
   /** At a stop the words are kept as a comment that goes back with the decision, and not sent now. */
   keep?(draft: MessageDraft): Promise<QuickAskResult>
-  /** Beside `keep`: the person may send the words to the open session at once instead. */
+  /** Beside `keep` or a `note`: the person may send the words to the open session at once instead. */
   now?(draft: MessageDraft): Promise<QuickAskResult>
   /** Another way to the agent than the open session's composer (a line of the code: stored, then sent). */
   send?(draft: MessageDraft): Promise<QuickAskResult>
@@ -68,6 +80,13 @@ let current: QuickAskMark | null = null
 const listeners = new Set<() => void>()
 const notify = () => {
   for (const listen of listeners) listen()
+}
+
+const listenTo = (listen: () => void) => {
+  listeners.add(listen)
+  return () => {
+    listeners.delete(listen)
+  }
 }
 
 export function openQuickAsk(mark: QuickAskMark): void {
@@ -93,23 +112,34 @@ export function closeQuickAskOn(surface: string | undefined): void {
 }
 
 /** Words written and not sent: closing the field keeps them for the next mark, until they are sent. */
-let kept: { text: string; files: readonly File[] } | null = null
-export function keepDraft(text: string, files: readonly File[]): void {
-  kept = text.trim() || files.length ? { text, files } : null
+type KeptDraft = { text: string; files: readonly File[]; variation?: boolean }
+let kept: KeptDraft | null = null
+const setKept = (next: KeptDraft | null) => {
+  const news = (next === null) !== (kept === null)
+  kept = next
+  if (news) notify()
 }
-export function takeDraft(): { text: string; files: readonly File[] } | null {
+export function keepDraft(text: string, files: readonly File[], variation = false): void {
+  setKept(text.trim() || files.length ? { text, files, ...(variation ? { variation } : {}) } : null)
+}
+export function takeDraft(): KeptDraft | null {
   return kept
 }
 export function dropDraft(): void {
-  kept = null
+  setKept(null)
 }
+
+/** Whether there are words that were written and not sent, whatever they are about. */
+export const useHasDraft = (): boolean =>
+  useSyncExternalStore(
+    listenTo,
+    () => kept !== null,
+    () => false,
+  )
 
 export function useQuickAskMark(): QuickAskMark | null {
   return useSyncExternalStore(
-    (listen) => {
-      listeners.add(listen)
-      return () => listeners.delete(listen)
-    },
+    listenTo,
     () => current,
     () => null,
   )

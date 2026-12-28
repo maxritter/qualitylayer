@@ -362,6 +362,8 @@
     useEffect(()=>{if(item.kind === "think")setOpen(thinking === "expanded");},[thinking,item.kind]);
     const [deny, setDeny] = useState(null);
     const [answered, setAnswered] = useState(null);
+    const [handed, setHanded] = useState(false);
+    const asked = query.get("ask"), failing = query.get("handoff") === "failed", unasked = query.get("unasked");
     const id = useRef("cv-i-" + Math.random().toString(36).slice(2)).current;
     if (item.kind === "think" && (thinking === "hidden" || !String(item.text || "").trim())) return null;
     if (item.kind === "think") return <div className="cv-think">
@@ -407,17 +409,26 @@
     }
     if (item.kind === "ask") {
       if (answered) return <p className="cv-note">{answered}</p>;
+      // ?ask=edit names a file change, ?ask=cut a request too long to show; &handoff=failed keeps it when Open terminal fails.
+      // &unasked=1: the agent would not ask in the terminal; &unasked=reviewer: Codex's Auto review decides without an answer.
+      const prefix = item.command.split(" ").slice(0, 2).join(" ");
+      const remembers = { claude: [asked === "edit" ? "Edit(services/**)" : prefix + ":*", "for this session"], opencode: [asked === "edit" ? "edit(services/**)" : prefix + " *", "always in this project"] }[agent];
       return <section className="cv-ask" id="conversation-approval" data-screen-label="Approval" aria-label={a.name + " needs approval"}>
-        <div className="cv-ask-tag"><Mark state="you" sm />{a.name} wants to run a command</div>
-        <pre className="cv-ask-cmd" tabIndex={0}>{item.command}</pre>
+        <div className="cv-ask-tag"><Mark state="you" sm />{a.name} wants to {asked === "edit" ? "edit a file" : "run a command"}</div>
+        {asked === "cut" ? <p className="cv-ask-cut">This command is too long to show here. {unasked === "reviewer" ? "Deny it, or this session’s automatic reviewer decides." : unasked ? "This session would not ask you in the terminal, so you can only deny it." : "Read it in the terminal."}</p> : <pre className="cv-ask-cmd" tabIndex={0}>{asked === "edit" ? "services/ledger/src/write-once.ts" : item.command}</pre>}
+        <span className="cv-ask-note">In <code>/Users/you/code/platform</code></span>
+        {asked === "edit" ? <span>The change itself is not shown here.{unasked ? "" : " Read it in the terminal."}</span> : null}
         {deny !== null ? <form className="cv-deny" onSubmit={(event) => { event.preventDefault(); setAnswered("Denied by you" + (deny.trim() ? " · “" + deny.trim() + "”" : "")); window.__qlApp?.set({cvState:"working"}); }}>
           <label htmlFor="cv-deny-why">Tell {a.name} why <span>(optional)</span></label>
           <textarea id="cv-deny-why" rows={2} value={deny} onChange={(event) => setDeny(event.target.value)} autoFocus />
           <div className="cv-ask-actions"><Btn sm danger type="submit">Deny</Btn><Btn sm quiet onClick={() => setDeny(null)}>Back</Btn></div>
         </form> : <div className="cv-ask-actions">
-          <Btn pri sm onClick={() => {setAnswered("Allowed by you · once");window.__qlApp?.set({cvState:"working"});}}>Allow</Btn>
-          <Btn sm onClick={() => {setAnswered("Allowed by you · for this session");window.__qlApp?.set({cvState:"working"});}}>Allow for this session</Btn>
+          {asked === "cut" ? null : <Btn pri sm onClick={() => {setAnswered("Allowed by you · once");window.__qlApp?.set({cvState:"working"});}}>Allow</Btn>}
+          {/* The rule the agent would remember, whole on its button; Codex names none, so it has no such button. */}
+          {asked === "cut" || !remembers ? null : <Btn sm onClick={() => {setAnswered("Allowed by you · " + remembers[1]);window.__qlApp?.set({cvState:"working"});}}><span className="cv-ask-rule">Allow <code>{remembers[0]}</code> {remembers[1]}</span></Btn>}
+          {!unasked && (asked === "cut" || asked === "edit") ? <Btn pri={asked === "cut"} sm icon="square-terminal" onClick={() => failing ? setHanded(true) : setView("terminal")}>Open terminal</Btn> : null}
           <Btn sm quiet onClick={() => setDeny("")}>Deny…</Btn>
+          {handed ? <><span className="cv-ask-problem" role="alert">The terminal did not get this request. It didn’t go through.</span><Btn sm onClick={() => setHanded(true)}>Try again</Btn></> : null}
         </div>}
       </section>;
     }
@@ -892,7 +903,7 @@
     if (state === "stopped" && COMMANDS && query.get("fresh") === "failed") return <div className="cv-ended">
       <b>The fresh conversation is not ready</b><p>The previous agent stopped safely. Its conversation, your draft and attachments are kept.</p>
       <details><summary>Kept draft</summary><p>{text || "Check the account boundary before continuing."}</p>{files.length ? <p>{files.map(file=>file.name).join(" · ")}</p> : null}</details>
-      <p>Choose one way to continue. Nothing restarts automatically.</p><div className="cv-command-recovery"><Btn sm onClick={()=>setState("ready")}>Resume previous</Btn><Btn sm pri onClick={()=>setState("ready")}>Retry fresh</Btn></div>
+      <p>Choose one way to continue. Nothing restarts automatically.</p><div className="cv-command-recovery"><Btn sm onClick={()=>setState("ready")}>Continue previous</Btn><Btn sm pri onClick={()=>setState("ready")}>Retry fresh</Btn></div>
     </div>;
     if (state === "stopped") return <div className="cv-ended"><p>{a.name} stopped. Your draft and attachments are kept.</p><QL.ContextAttachment request={attached} onRemove={()=>{setAttached(null);requestAnimationFrame(()=>messageInput.current?.focus());}}/><label htmlFor="stopped-draft">Message {a.name}</label><textarea ref={messageInput} id="stopped-draft" className="field" rows={3} value={text} onChange={event => setText(event.target.value)}/>{files.length ? <p>{files.map(file => file.name).join(" · ")}</p> : null}<Btn pri sm onClick={() => setState("ready")}>{context === "chat" ? "Continue chatting" : "Continue this task"}</Btn></div>;
     // The question panel answers Claude Code's and Codex's pickers; while it waits, the message box types an own answer.
@@ -934,7 +945,7 @@
       {commandConfirm ? <section className="cv-command-confirm" aria-label={commandConfirm === "new" ? "Start fresh conversation" : "Compact conversation"}>
         <b>{commandConfirm === "new" ? "Start a fresh conversation?" : "Compact this conversation?"}</b>
         <p>{commandConfirm === "new" ? "A new agent conversation continues this task from its current step. The previous conversation stays available. Your draft and attachments move only after the new session is verified; if it fails, they stay here." : "The agent summarizes older messages. Its saved history stays available; compaction can use agent tokens."}</p>
-        <div><Btn sm onClick={()=>setCommandConfirm(null)}>Cancel</Btn><Btn sm pri disabled={busy || locked} onClick={()=>{setCommandNotice(commandConfirm === "new" ? "Fresh conversation started · previous conversation kept" : "Compaction requested · waiting for the agent’s confirmation");setCommandConfirm(null);setCommandClosed(true);}}> {commandConfirm === "new" ? "Start fresh" : "Compact"}</Btn></div>
+        <div><Btn sm onClick={()=>setCommandConfirm(null)}>Cancel</Btn><Btn sm pri disabled={busy || locked} onClick={()=>{setCommandNotice(commandConfirm === "new" ? "Fresh conversation started · previous conversation kept" : "Compaction requested · waiting for the agent’s confirmation");if (commandConfirm !== "new" && /^\/\S*$/.test(text)) setText("");setCommandConfirm(null);setCommandClosed(true);}}> {commandConfirm === "new" ? "Start fresh" : "Compact"}</Btn></div>
       </section> : null}
       {tasks && (asking || state !== "question") ? <TaskBar tasks={tasks} /> : null}
       {asking ? <QuestionPanel key={nativeQuestionId} questionKey={draftKey+":"+nativeQuestionId} nativeQuestionId={nativeQuestionId} agent={agent} questions={questions} api={panel} onReady={setQReady} onShowTerminal={onShowTerminal} onSend={(submission,{complete,words}) => {
@@ -1078,7 +1089,7 @@
 
   // The switch's choice for this window, then Settings › Agents › How agent sessions show, then the person's level.
   const viewOf = (app) => app.s.agentView || app.s.run?.agentView || PRESET.view || "conversation";
-  const agentOf = (app) => (AGENTS[QL.sesFresh?.()?.agent] ? QL.sesFresh().agent : COMMANDS && AGENTS[query.get("agent")] ? query.get("agent") : AGENTS[app.s.run?.agent] ? app.s.run.agent : PRESET.agent || "claude");
+  const agentOf = (app) => (AGENTS[QL.sesFresh?.()?.agent] ? QL.sesFresh().agent : (COMMANDS || PRESET.state === "approval") && AGENTS[query.get("agent")] ? query.get("agent") : AGENTS[app.s.run?.agent] ? app.s.run.agent : PRESET.agent || "claude");
   const stateOf = (app) => app.s.cvState || PRESET.state || "ready";
 
   function AgentMenuWithSwitch({ app }) {
@@ -1182,13 +1193,13 @@
     const setView = (agentView) => app.set({ agentView });
     const setState = (cvState) => app.set({ cvState });
     if (app.s.planningView || app.s.buildOutside?.history) return <><PlanningHistory app={app} /><Prototype app={app} /></>;
-    // The App draws this strip above the Agent tab when a session has ended (Dock.tsx, q-run-recovery): the work is kept, and Resume previous session appears when the agent's own conversation can be reopened.
+    // The App draws this strip above the Agent tab when a session has ended (Dock.tsx, q-run-recovery): the work is kept, and Continue previous session appears when the agent's own conversation can be reopened.
     const recovering = window.QL_RECOVERY_PREVIEW && (!run || run.recovering);
     return <>
       {recovering ? <div className="q-run-recovery">
         <p>Session ended · work kept</p>
         {app.s.recoveryError ? <p role="alert">{app.s.recoveryError}</p> : null}
-        {run?.nativeSession ? <Btn sm onClick={() => app.set({ run: { ...run, state: "running", recovering: false }, cvState: "ready" })}>Resume previous session</Btn> : null}
+        {run?.nativeSession ? <Btn sm pri onClick={() => app.set({ run: { ...run, state: "running", recovering: false }, cvState: "ready" })}>Continue previous session</Btn> : null}
       </div> : null}
       {!known && app.s.contextualDraft ? <PendingContextDraft app={app}/> : null}
       {known && view === "conversation" ? <Conversation app={app} agent={agent} state={state} setState={setState} setView={setView} /> : <TerminalPanel app={app} />}

@@ -2,6 +2,7 @@
 // One surface carries the card: the Agent tab while it is in view, the task page only when the sidebar
 // is closed; a plain start says nothing.
 
+import { CONVERSATION_TAB } from "../helpers/conversation-tab.ts"
 import { expect, test } from "./fixtures.ts"
 import { accessibleWithin, tooltipsSettled } from "./task-helpers.ts"
 
@@ -12,7 +13,7 @@ test("a run at the trust question is named once, in the Agent tab", async ({ pag
   // The agent's own start-up prompt opens Terminal once; the person may go back to Conversation, which
   // then keeps the view (App Model: Native permissions in Conversation).
   await expect(page.getByTestId("agent-window")).toHaveAttribute("data-view", "terminal")
-  await page.getByRole("tab", { name: "Conversation", exact: true }).click()
+  await page.getByRole("tab", { name: CONVERSATION_TAB }).click()
   await expect(page.getByTestId("agent-window")).toHaveAttribute("data-view", "conversation")
   const cards = page.getByTestId("startup-prompt")
   await expect(cards).toHaveCount(1)
@@ -56,7 +57,7 @@ test("Answer in terminal says where to answer and opens the terminal", async ({ 
   await answer.click()
   await expect(dock).toHaveAttribute("data-view", "terminal")
   // A person who went back to Conversation switches again with the same button.
-  await page.getByRole("tab", { name: "Conversation", exact: true }).click()
+  await page.getByRole("tab", { name: CONVERSATION_TAB }).click()
   await expect(dock).toHaveAttribute("data-view", "conversation")
   await answer.click()
   await expect(dock).toHaveAttribute("data-view", "terminal")
@@ -66,7 +67,7 @@ test("with the sidebar closed the page carries the card, and it opens the termin
   page,
 }) => {
   await page.goto(URL("asking"))
-  await page.getByRole("button", { name: "Hide the sidebar", exact: true }).click()
+  await page.getByRole("button", { name: "Hide the agent and files", exact: true }).click()
   const onPage = page.getByTestId("startup-prompt-slot").getByTestId("startup-prompt")
   await expect(onPage).toBeVisible()
   // One card the person can see: the closed sidebar's copy is not drawn.

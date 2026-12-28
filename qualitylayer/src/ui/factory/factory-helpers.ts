@@ -32,15 +32,12 @@ export {
   findStageLineRange,
   stageIdForFile,
 } from "./factory-source.ts"
-export { updateParameterDefaultInYaml, updateStageMemoryInYaml } from "./factory-yaml-edit.ts"
 export {
   computeTelemetryStrip,
   type FactoryTelemetryStrip,
   runTotalDurationMs,
-  stageTelemetrySummary,
   usualStage,
 } from "./run-telemetry.ts"
-export { addStagePageInYaml } from "./stage-page-yaml.ts"
 
 const AGENT_DISPLAY_NAMES: Record<string, string> = {
   "claude-code": "Claude Code",

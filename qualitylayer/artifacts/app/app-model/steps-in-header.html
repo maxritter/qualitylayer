@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="ql:group" content="Home and shell">
-  <title>Stages in the task header</title>
-  <meta name="description" content="A task's stages stand in its header right after the title, always with their marks, never moving; the decision of a stop stands at the right end. States by ?state=: plan (a stop, ready to approve), questions (your turn), terminal (a Plan made in your own agent), checking (agents at work), verify (the last stop), approved (the line and its one button), open (its pull request), stages (a factory with many stages: long names shorten with their full name as tooltip, then the row scrolls), stages-last (the row scrolled to its end).">
+  <title>The two rows of a task</title>
+  <meta name="description" content="The two rows above a task: its name, facts and decision, then every stage by its name, Code and the page's tools. States by ?state=: plan (a stop, ready to approve), questions (your turn), terminal (a Plan made in your own agent), checking (agents at work), verify (the last stop), approved (the line and its one button), open (its pull request), code (the changed files with their tools), stages (a factory with many stages: those that are done or still to come fold into a counted menu), stages-last (its last stage).">
   <meta name="ql:contract" content="task-header-contract.md">
   <link rel="stylesheet" href="current-demo.css">
   <style>
@@ -14,7 +14,7 @@
   </style>
 </head>
 <body class="source-preview">
-  <div id="current-task" data-screen-label="Stages in the task header" data-moment="plan-approve" data-states="plan=plan-approve questions=plan-q terminal=plan-outside checking=verify-checking verify=verify approved=approved open=pr-open"
+  <div id="current-task" data-screen-label="The two rows of a task" data-moment="plan-approve" data-states="plan=plan-approve questions=plan-q terminal=plan-outside checking=verify-checking verify=verify approved=approved open=pr-open code=verify" data-open-code="code-tab"
     data-bug-stages="bug-cause" data-with-stages="many-stages" data-route-stages="#/task/export-timeout"
     data-bug-stages-last="bug-verify" data-with-stages-last="many-stages" data-route-stages-last="#/task/export-timeout">
     <div id="current-demo-root"></div>

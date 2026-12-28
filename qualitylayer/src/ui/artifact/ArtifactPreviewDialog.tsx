@@ -1,14 +1,9 @@
 // The card an embed opens in: the whole artifact page in a body that scrolls, opened at the
-// referenced section, with Open full size. Annotate points and asks the way Feedback does on an
+// referenced section, with Open full size. Comment points and asks the way Feedback does on an
 // artifact page: click a part (Shift or + adds one), say the change in the quick field at the place,
 // and the words go to the task's planner.
 
-import {
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  Maximize2Icon,
-  MessageSquarePlusIcon,
-} from "lucide-react"
+import { ChevronLeftIcon, ChevronRightIcon, Maximize2Icon, MessageSquareIcon } from "lucide-react"
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { QuickAskHost } from "../quick-ask/QuickAsk.tsx"
 import { FullscreenDialog } from "../reader/VisualParts.tsx"
@@ -36,7 +31,7 @@ export { type PreviewScreenEntry, resolvePagerScreens }
 const PAD = 16
 const LEAD = 12
 const MAX_WIDTH = 1100
-/** Wide enough for the bar on one row: name, pager, Use screen · Annotate and its hint. */
+/** Wide enough for the bar on one row: name, pager, Use screen · Comment and its hint. */
 const MIN_WIDTH = 980
 
 export function DialogPager({
@@ -80,7 +75,7 @@ export function DialogPager({
   )
 }
 
-/** While Annotate points: what a click does now, as its hint says it on an artifact page. */
+/** While Comment points: what a click does now, as its hint says it on an artifact page. */
 export function annotateHint(places: number, adding: boolean): string {
   if (places === 0) return "Click an element or drag an area · Esc exits"
   if (adding) return "Click another place to add it"
@@ -125,12 +120,13 @@ function DialogModeBar({
             </button>
             <button
               type="button"
+              aria-label={`Comment on ${name}`}
               aria-pressed={armed}
               data-testid="annotate-mode-arm"
               onClick={() => onArmed(true)}
             >
-              <MessageSquarePlusIcon size={12} aria-hidden="true" />
-              Annotate
+              <MessageSquareIcon size={12} aria-hidden="true" />
+              Comment
             </button>
           </fieldset>
           {armed ? (
@@ -279,7 +275,7 @@ export function ArtifactPreviewDialog({
   loadScreenHtml?: ((file: string) => Promise<string>) | null
   theme?: "light" | "dark"
   onOpen: (() => void) | null
-  /** Annotate points and asks; the words go to this task's planner. Absent: no Annotate. */
+  /** Comment points and asks; the words go to this task's planner. Absent: no Comment. */
   ask?: PreviewAsk | null
   initialAnnotate?: boolean
   returnFocus: RefObject<HTMLElement | null>

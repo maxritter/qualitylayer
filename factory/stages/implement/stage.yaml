@@ -1,5 +1,5 @@
 displayName: Implement
-description: Build the approved Plan slice by slice with local proof and visible amendments.
+description: Build the approved Plan step by step with local proof and visible amendments.
 inputs: The approved Plan and project checks.
 outputs: Built working tree with passing checks and recorded decisions.
 x-qualitylayer:

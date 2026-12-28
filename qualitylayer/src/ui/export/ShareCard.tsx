@@ -1,19 +1,18 @@
 // Share: a page as a link anyone can open, or as a file on this computer. A page without a place of its
 // own (a scheduled run's report, a stage's own words) leaves as a file only.
 
-import { DownloadIcon, LinkIcon, MessagesSquareIcon, ShareIcon, XIcon } from "lucide-react"
-import { useId, useState } from "react"
+import { DownloadIcon, LinkIcon, LockOpenIcon, ShareIcon, XIcon } from "lucide-react"
+import { type RefObject, useId, useImperativeHandle, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import type { SharedComment } from "../../core/share/types.ts"
-import { type SharePlace, shareApi } from "../api-share.ts"
-import { Disclosure } from "../kit/Fold.tsx"
+import { type SharePlace, shareApi, shareReason } from "../api-share.ts"
 import { Segmented } from "../Segmented.tsx"
-import { commentPlace } from "../share-words.ts"
+import { CommentsStay, PreviewFailed } from "./PreviewFailed.tsx"
+import { CameWith, CommentsChoice } from "./ShareComments.tsx"
 import { type ExportSource, ShareFile } from "./ShareFile.tsx"
-import { CommentsChoice, ShareLinkForm } from "./ShareLinkForm.tsx"
+import { Holds, NotIncluded, ShareLinkForm } from "./ShareLinkForm.tsx"
 import { ShareLinkMade } from "./ShareLinkMade.tsx"
-import { type SharedLink, useShareLink } from "./use-share-link.ts"
+import { type CardLink, useShareLink } from "./use-share-link.ts"
 import "./export.css"
 import "./share.css"
 
@@ -28,6 +27,8 @@ export type ShareCardProps = ExportSource & {
   /** The person still reads the version before: its file is that one, a link takes the newer. */
   held?: boolean
   disabled?: boolean
+  /** Opens the card from elsewhere, as what the bar says of the link does. */
+  openRef?: RefObject<(() => void) | null>
 }
 
 const WAYS = [
@@ -35,33 +36,7 @@ const WAYS = [
   { id: "file", label: "File", icon: <DownloadIcon aria-hidden="true" /> },
 ] as const
 
-/** The page is somebody else's: the open comments that came with it stay here. */
-function CameWith({ comments }: { comments: readonly SharedComment[] }) {
-  if (comments.length === 0) return null
-  return (
-    <Disclosure
-      className="q-share-came"
-      head={
-        <>
-          <MessagesSquareIcon className="size-3.5" aria-hidden="true" />
-          {comments.length} received {comments.length === 1 ? "comment" : "comments"} · not included
-        </>
-      }
-    >
-      <ul>
-        {comments.map((comment, at) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: the list is read once and never reordered
-          <li key={at}>
-            {commentPlace(comment) ? <b>{commentPlace(comment)}</b> : null}
-            {comment.remark}
-          </li>
-        ))}
-      </ul>
-    </Disclosure>
-  )
-}
-
-function LinkSide({ shared, unit, held }: { shared: SharedLink; unit: string; held: boolean }) {
+function LinkSide({ shared, unit, held }: { shared: CardLink; unit: string; held: boolean }) {
   const { link, state } = shared
   const cameWith = <CameWith comments={state?.received?.comments ?? []} />
   if (link === null || state === null)
@@ -71,33 +46,59 @@ function LinkSide({ shared, unit, held }: { shared: SharedLink; unit: string; he
       </ShareLinkForm>
     )
   return (
-    <ShareLinkMade link={link} state={state} onRenew={shared.renew}>
+    <ShareLinkMade link={link} state={state} shared={shared}>
       {cameWith}
     </ShareLinkMade>
   )
 }
+
+const NoPassword = () => (
+  <p className="q-share-row">
+    <LockOpenIcon aria-hidden="true" />
+    <span>A file has no password</span>
+  </p>
+)
 
 function FileSide({
   shared,
   props,
   open,
 }: {
-  shared: SharedLink
+  shared: CardLink
   props: ShareCardProps
   open: boolean
 }) {
   const { place, partial = false } = props
-  const { choices, state } = shared
+  const { choices, preview } = shared
   const whole =
     place === undefined || partial
       ? undefined
-      : (signal: AbortSignal) => shareApi.file(place, choices.comments, signal)
+      : async (signal: AbortSignal, confirm?: string) => {
+          shared.lookedAgain()
+          const asked = { comments: choices.comments, ...shared.mark }
+          return shareApi
+            .file(place, { ...asked, ...(confirm ? { confirm } : {}) }, signal)
+            .catch((cause: unknown) => {
+              if (shareReason(cause) === "comments_changed") shared.lookAgain()
+              throw cause
+            })
+        }
   return (
     <ShareFile
       source={props}
       open={open}
       {...(whole ? { whole } : {})}
-      comments={<CommentsChoice count={state?.contents.comments ?? 0} choices={choices} />}
+      waits={!shared.ready}
+      ask={shared.asks ? (backRef) => <PreviewFailed shared={shared} backRef={backRef} /> : null}
+      goesAlong={
+        <>
+          {shared.ready || shared.asks ? null : <Holds state={null} />}
+          <NotIncluded state={preview} />
+          <CommentsChoice state={preview} choices={choices} changed={shared.changedComments} />
+          <CommentsStay shared={shared} />
+        </>
+      }
+      note={place === undefined ? undefined : <NoPassword />}
     />
   )
 }
@@ -114,6 +115,7 @@ export function ShareCard(props: ShareCardProps) {
   const [way, setWay] = useState<"link" | "file">("link")
   const shared = useShareLink(place, open)
   const linkable = place !== undefined
+  useImperativeHandle(props.openRef, () => () => setOpen(true), [])
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger

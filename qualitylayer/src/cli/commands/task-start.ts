@@ -7,6 +7,7 @@ import { readConfig } from "../../core/config.ts"
 import { type LinkedRequest, linkedRequest, taskFromLink } from "../../core/integrations/start.ts"
 import { resolveBoundRepo } from "../../core/paths.ts"
 import { parseProductStoryLink } from "../../core/product/story-link.ts"
+import { quotedBlock } from "../../core/quoted.ts"
 import { validatePlanners } from "../../core/review/planners.ts"
 import { installedAgents } from "../../core/review/vendors.ts"
 import { outsideAgentSession } from "../../core/task/binding.ts"
@@ -21,6 +22,7 @@ import {
   serverStart,
   startInNewPlace,
 } from "./task-start-place.ts"
+import { readDesign } from "./task-start-sources.ts"
 
 async function resolveLinkedStart(
   ctx: Ctx,
@@ -56,20 +58,34 @@ async function resolveLinkedStart(
   return ok({ linked })
 }
 
+/** The words of the command, with the page they name read. */
+async function readInput(
+  ctx: Ctx,
+  words: string[],
+  readStdin: () => Promise<Uint8Array>,
+): Promise<Result<ParsedTaskStart>> {
+  const parsed = await parseTaskStartArgs(words, readStdin)
+  if (!parsed.ok) return parsed
+  const design = await readDesign(ctx, parsed.data.design, readStdin)
+  if (!design.ok) return design
+  return ok({ ...parsed.data, ...(design.data ? { shared: design.data } : {}) })
+}
+
 /**
  * `task start "<request>"`: a task at Plan. An agent's session gets the Plan's brief and owns the
  * task; a script or a person's own terminal (no agent, or `--plan`) gets the task's names and it
  * waits on Home, where `--plan` also asks the local server to start the planning agent.
- * `--from-plan <file|->` starts it from the person's own plan, kept as given.
+ * `--from-plan <file|->` starts it from the person's own plan, kept as given; `--design <link|file>`
+ * keeps a page someone shared as the task's artifact.
  */
 export async function startTaskCmd(
   ctx: Ctx,
   words: string[],
   readStdin: () => Promise<Uint8Array> = stdinBytes,
 ): Promise<Result<unknown>> {
-  const parsed = await parseTaskStartArgs(words, readStdin)
-  if (!parsed.ok) return parsed
-  const input = parsed.data
+  const read = await readInput(ctx, words, readStdin)
+  if (!read.ok) return read
+  const input = read.data
   const launched = await launchContext(ctx, input)
   if (!launched.ok) return launched
   const scoped = launched.data
@@ -79,7 +95,16 @@ export async function startTaskCmd(
     if (!repo.ok) return repo
     return withStoryStart(scoped, repo.data, story.canonical, () => executeStart(scoped, input))
   }
-  return executeStart(scoped, input)
+  const started = await executeStart(scoped, input)
+  return started.ok
+    ? { ...started, data: { ...(started.data as object), ...leftOut(input) } }
+    : started
+}
+
+/** What of a shared page stayed out of the task, by name. The names are somebody else's words. */
+function leftOut({ shared }: ParsedTaskStart): { left_out?: string } {
+  const omitted = shared?.start.read.bundle?.omitted ?? []
+  return omitted.length > 0 ? { left_out: quotedBlock(omitted.join("\n")) } : {}
 }
 
 /**

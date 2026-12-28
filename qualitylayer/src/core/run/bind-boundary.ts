@@ -1,6 +1,7 @@
 import type { Ctx } from "../../ctx.ts"
 import { AttentionSignals } from "./bind-attention.ts"
 import type { RunEvent, RunRecord } from "./contracts.ts"
+import { informationalRunEvent } from "./quiet-events.ts"
 import { readRun, updateRun } from "./registry.ts"
 
 export { runAttention } from "./run-attention.ts"
@@ -15,18 +16,14 @@ export function retainEvents(rows: RunEvent[]): RunEvent[] {
   return kept
 }
 
-export const informationalRunEvent = (row: RunEvent): boolean =>
-  !row.interrupted &&
-  (row.event === "SubagentStop" ||
-    (row.event === "Notification" && row.notificationType === "idle_prompt"))
-
 /** The actual boundary event survives only known, uninterrupted lifecycle notices. */
 export function inputBoundaryEvent(
   run: Pick<RunRecord, "generation" | "runEvents">,
 ): RunEvent | undefined {
-  for (const row of [...(run.runEvents ?? [])].reverse()) {
+  const rows = run.runEvents ?? []
+  for (const [at, row] of [...rows.entries()].reverse()) {
     if (row.generation !== run.generation || row.interrupted) return undefined
-    if (!informationalRunEvent(row)) return row
+    if (!informationalRunEvent(row, rows.slice(0, at))) return row
   }
   return undefined
 }
@@ -87,7 +84,7 @@ export function reserveRunRestart(
       ? current.runEvents?.at(-1)?.sequence
       : acceptedStopEvent(current)?.sequence
     if (current.status !== "running" || !matchesBoundary || boundarySeq !== sequence)
-      throw new Error("The turn changed before Restart. Stop and Resume here instead.")
+      throw new Error("The turn changed before Restart. Stop it, then choose Continue here.")
     return { status: "stopping", guardedRestart: { sequence, valid: true } }
   })
 }

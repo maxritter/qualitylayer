@@ -829,6 +829,12 @@ describe("browser notifications need the browser's permission", () => {
   })
 })
 
+/** A step in the task's second row, by the start of its spoken name. */
+const stepIn = (view: ReturnType<typeof rtl.render>, name: string) =>
+  rtl
+    .within(view.getByRole("navigation", { name: "The task’s steps" }))
+    .getByRole("button", { name: new RegExp(`^${name}`) })
+
 describe("the shell: ⌘K, narrow windows, trouble, the last place", () => {
   const taskHash = `#/task/${encodeURIComponent(TASK.id)}`
   /** A task whose every step has a document, so each tab can be opened. */
@@ -1053,13 +1059,11 @@ describe("the shell: ⌘K, narrow windows, trouble, the last place", () => {
     const { api } = fakeApi({}, { task: async () => ({ ...open(), stage: "verify" as const }) })
     const view = rtl.render(<App api={api} events={false} />)
     await view.findByRole("heading", { name: TASK.title })
-    rtl.fireEvent.click(view.getByRole("tab", { name: /Implement/ }))
+    rtl.fireEvent.click(stepIn(view, "Implement"))
     await rtl.waitFor(() => expect(window.location.hash).toBe(`${taskHash}/checkpoint`))
-    rtl.fireEvent.click(view.getByRole("tab", { name: /Plan/ }))
+    rtl.fireEvent.click(stepIn(view, "Plan"))
     await rtl.waitFor(() => expect(window.location.hash).toBe(`${taskHash}/01-plan.md`))
-    await rtl.waitFor(() =>
-      expect(view.getByRole("tab", { name: /Plan/ }).getAttribute("aria-selected")).toBe("true"),
-    )
+    await rtl.waitFor(() => expect(stepIn(view, "Plan").getAttribute("aria-current")).toBe("step"))
     expect(window.location.search).toBe("?in=app")
   })
 
@@ -1091,7 +1095,7 @@ describe("the shell: ⌘K, narrow windows, trouble, the last place", () => {
       // Another page of the task has its own place; the first one is not touched.
       window.location.hash = `${taskHash}/01-plan.md`
       await rtl.waitFor(() =>
-        expect(view.getByRole("tab", { name: /Plan/ }).getAttribute("aria-selected")).toBe("true"),
+        expect(stepIn(view, "Plan").getAttribute("aria-current")).toBe("step"),
       )
       scroller(view).scrollTop = 90
       scroller(view).dispatchEvent(new window.Event("scroll"))

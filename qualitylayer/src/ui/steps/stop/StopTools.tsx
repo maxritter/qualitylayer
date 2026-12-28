@@ -43,7 +43,7 @@ function TextCopy({
   const { exportFile, loadArtifact, loadEvidence } = live
   return (
     <CopyMenu
-      labelled
+      inBar
       body={body}
       blocks={blocks}
       theme={live.theme}
@@ -65,14 +65,6 @@ function TextCopy({
         ? {
             pathHint: path,
             copyPath: () => void live.copy(`${live.dir}/${path}`, "Copied the path"),
-          }
-        : {})}
-      {...(live.copyDoc?.branch
-        ? {
-            branch: {
-              name: live.copyDoc.branch,
-              copy: () => void live.copy(live.copyDoc?.branch ?? "", "Copied the branch name"),
-            },
           }
         : {})}
     />

@@ -1,14 +1,13 @@
-// A structured design in the library: the canvas view, its place on the Board, and the quick field that
+// A structured design in the library: the canvas view, and the quick field that
 // asks the agent about what is selected on it.
 
-import { lazy, type ReactNode, Suspense, useRef } from "react"
+import { lazy, Suspense, useRef } from "react"
 import type { LastingArtifact } from "../../core/artifact/format.ts"
-import { BoardLinks } from "../board/BoardLinks.tsx"
+import type { DesignFrame } from "../design/DesignBar.tsx"
 import type { DesignPlaces } from "../design/design-parts.ts"
 import { LoadingState } from "../kit/LoadingState.tsx"
 import { forgetProductDesignOrigin, productDesignOrigin } from "../product/design-origin.ts"
 import { closeQuickAsk, openQuickAsk, type QuickAskMark } from "../quick-ask/store.ts"
-import type { useArtifactSide } from "./ArtifactViewerShell.tsx"
 import {
   artifactContextTarget,
   askArtifactAgentAt,
@@ -40,23 +39,18 @@ export function LastingDesign({
   entry,
   file,
   back,
-  side,
   openAgent,
   ...parts
-}: {
+}: DesignFrame & {
   props: LastingViewerProps
   entry: LastingArtifact
   file: string
   back: Back
-  side: ReturnType<typeof useArtifactSide>
   openAgent: () => void
-  agent: ReactNode
-  toolbarHost: HTMLElement | null
-  header: ReactNode
-  actions: ReactNode
-  notice: ReactNode
+  /** Where on the design the person is. */
+  onSection?: (section?: string) => void
 }) {
-  const { api, route, go } = props
+  const { api, route } = props
   const shown = useRef<QuickAskMark | null>(null)
   const designBack = useDesignBack(props, back)
   const target = artifactContextTarget(window.location.href, route.project, file)
@@ -80,20 +74,9 @@ export function LastingDesign({
         title={entry.title}
         revision={`${entry.revision ?? ""}:${entry.updated}`}
         section={route.at}
-        menu={props.menu}
-        compact={props.compact}
         exportFile={api.exportFile}
         place={{ where: { scope: "project", id: route.project }, file }}
         back={designBack}
-        relation={(section) => (
-          <BoardLinks
-            project={route.project}
-            title={entry.title}
-            go={go}
-            target={{ file, section }}
-          />
-        )}
-        rail={{ open: side.open, onToggle: () => side.show(!side.open) }}
         onAskAgent={(prompt) =>
           askArtifactAgentAt({
             ...{ api, target, title: entry.title, open: openAgent },

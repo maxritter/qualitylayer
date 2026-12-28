@@ -5,7 +5,15 @@
 
 import { cn } from "cn"
 import { InfoIcon } from "lucide-react"
-import { Fragment, type ReactNode, useEffect, useRef, useState } from "react"
+import {
+  createContext,
+  Fragment,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -63,10 +71,14 @@ const behindDialog = (target: EventTarget | null): boolean =>
   (target instanceof Element && target.closest('[role="dialog"], [role="alertdialog"]') !== null) ||
   document.querySelector('[role="dialog"][data-open], [role="alertdialog"][data-open]') !== null
 
+/** Something on the page has to be finished first: the shortcut rests with the button. */
+export const MainShortcutWaits = createContext(false)
+
 /** ⌘↵ and Ctrl+Enter run the main button, unless a field is being typed in, a dialog is open or it is disabled. */
 export function useMainShortcut(main: StepAction | undefined) {
+  const waits = useContext(MainShortcutWaits)
   const latest = useRef(main)
-  latest.current = main
+  latest.current = waits ? undefined : main
   useEffect(() => {
     const on = (event: KeyboardEvent) => {
       if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey) || event.defaultPrevented)

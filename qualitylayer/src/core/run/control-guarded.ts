@@ -30,7 +30,7 @@ function assertRestartBoundaryUnchanged(
     boundaryStillValid(current, permissionPause) &&
     boundarySequence(current, permissionPause) === sequence
   if (!sameBoundary)
-    throw new Error("The turn changed before Restart. Stop and Resume here instead.")
+    throw new Error("The turn changed before Restart. Stop it, then choose Continue here.")
   return sequence
 }
 
@@ -50,7 +50,7 @@ async function waitForGuardedStop(
     if (current?.status === "stopped" && host?.cleanup?.complete) {
       if (current.guardedRestart?.sequence !== sequence || current.guardedRestart.valid !== true)
         throw new Error(
-          "Activity changed after Restart was reserved. The run is stopped; Resume here instead.",
+          "Activity changed after Restart was reserved. The run is stopped: choose Continue here.",
         )
       try {
         await releaseRunLeases(ctx, run.id, run.generation)
@@ -60,7 +60,7 @@ async function waitForGuardedStop(
       }
     }
     if (current?.status === "running" && !boundaryStillValid(current, permissionPause))
-      throw new Error("The turn changed before Restart. Stop and Resume here instead.")
+      throw new Error("The turn changed before Restart. Stop it, then choose Continue here.")
     await Bun.sleep(25)
   }
   throw new Error("Restart did not finish owned-process cleanup; its lease remains held")
@@ -76,14 +76,14 @@ export async function guardedRestartStop(
   const connection = await connectOrRevive(ctx.home, run.id)
   try {
     if (connection.ready.guardedRestart !== true || !sequence)
-      throw new Error("This host cannot guard Restart. Stop and Resume here instead.")
+      throw new Error("This host cannot guard Restart. Stop it, then choose Continue here.")
     let refused: string | undefined
     connection.onFrame((frame) => {
       if (frame.type === "error") refused = frame.message
     })
     if (permissionPause && connection.ready.permissionRestart !== true)
       throw new Error(
-        "This host cannot apply permission changes at a native prompt. Stop and Resume here instead.",
+        "This host cannot apply permission changes at a native prompt. Stop it, then choose Continue here.",
       )
     connection.send({
       type: "restart",

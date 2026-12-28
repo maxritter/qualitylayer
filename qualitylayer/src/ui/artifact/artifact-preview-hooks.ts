@@ -57,7 +57,10 @@ export function useViewportRoom(viewport: RefObject<HTMLDivElement | null>): num
   useLayoutEffect(() => {
     const el = viewport.current
     if (el === null) return
-    const measure = () => setRoom(el.clientWidth)
+    // Out of sight it has no width: what stands in it stays as it is, with what was typed there.
+    const measure = () => {
+      if (el.clientWidth > 0) setRoom(el.clientWidth)
+    }
     measure()
     window.addEventListener("resize", measure)
     if (typeof ResizeObserver === "undefined")

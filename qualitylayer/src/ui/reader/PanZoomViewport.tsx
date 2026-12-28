@@ -10,7 +10,7 @@
 // motion); a drag and a wheel follow the hand at once.
 
 import { type ReactNode, useRef, useState } from "react"
-import type { Size } from "./pan-zoom.ts"
+import type { Content } from "./pan-zoom.ts"
 import {
   type PanZoom,
   usePanZoom,
@@ -24,7 +24,7 @@ export { usePanZoom }
 type ViewportProps = {
   pan: PanZoom
   /** Fits the drawing in `layer` to what it draws and returns its size in pixels; null when it cannot yet. */
-  measure: (layer: HTMLElement) => Size | null
+  measure: (layer: HTMLElement) => Content | null
   /** Another drawing (a new key) is measured again. */
   contentKey: string
   label: string

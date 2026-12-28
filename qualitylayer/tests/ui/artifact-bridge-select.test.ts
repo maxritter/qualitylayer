@@ -102,6 +102,31 @@ test("a click on a word inside a button chooses the button, with its path, and F
   })
 })
 
+test("Edit heard while the page still arrives waits for its texts: a heading is typed in, not commented on", () => {
+  const units = [{ id: "text-1", tag: "h1", text: "Pay now", nth: 0, of: 1, parts: [] }]
+  const state = (value: string) =>
+    Object.defineProperty(document, "readyState", { value, configurable: true })
+  const heading = document.createElement("h1")
+  heading.textContent = "Pay now"
+  heading.dataset.box = "20 0 300 30"
+  state("loading")
+  try {
+    select(false, { select: true, edit: { on: true, at: "early", units } })
+    document.querySelector("#payment")?.prepend(heading)
+    state("interactive")
+    window.dispatchEvent(new Event("DOMContentLoaded"))
+    press(heading)
+    expect(marks()).toEqual([])
+    expect(heading.isContentEditable || heading.getAttribute("contenteditable") === "true").toBe(
+      true,
+    )
+  } finally {
+    select(false, { edit: { on: false } })
+    heading.remove()
+    Reflect.deleteProperty(document, "readyState")
+  }
+})
+
 test("the App widens a place to a part of its path; the mark replaces it in its slot", () => {
   select(true)
   press(document.querySelector("#pay") as Element)
@@ -322,4 +347,70 @@ test("a part the App hides names no place: a click outside every part belongs to
     document.querySelector("main")?.setAttribute("id", "payment")
     for (const added of document.querySelectorAll("#loose, #ql-proof")) added.remove()
   }
+})
+
+const editing = (on: boolean) =>
+  tell({
+    kind: "mode",
+    mark: true,
+    armed: false,
+    select: true,
+    edit: on
+      ? {
+          on,
+          at: "r1",
+          units: [{ id: "text-1", tag: "p", text: "Ready", nth: 0, of: 1, parts: [] }],
+        }
+      : { on },
+  })
+const marksSaid = () => told.filter(({ kind }) => kind === "mark")
+
+test("on an edited page a text takes the cursor and everything else is a place to comment on", () => {
+  editing(true)
+  told.length = 0
+  const text = document.querySelector("[data-ql-text]") as HTMLElement
+  expect(text.textContent).toBe("Ready")
+  press(text)
+  expect(marksSaid()).toEqual([])
+  expect(told.findLast(({ kind }) => kind === "edit-chosen")).toMatchObject({
+    unit: "text-1",
+    box: { x: 20, y: 360, width: 300, height: 20 },
+  })
+  press(document.querySelector("form") as Element)
+  expect(marksSaid()).toEqual([
+    expect.objectContaining({ mark: "element", quote: expect.any(String) }),
+  ])
+  // The text was let go: the App's tools for it leave.
+  expect(told.findLast(({ kind }) => kind === "edit-chosen")?.unit).toBeNull()
+  editing(false)
+})
+
+test("the App asks for the chosen text as a place; + takes a text as the next one", () => {
+  editing(true)
+  const text = document.querySelector("[data-ql-text]") as HTMLElement
+  press(text)
+  told.length = 0
+  tell({ kind: "edit-ask" })
+  expect(marksSaid()).toEqual([expect.objectContaining({ x: 20, y: 360, quote: "Ready" })])
+  tell({ kind: "clear" })
+  press(document.querySelector("form") as Element)
+  tell({ kind: "add" })
+  told.length = 0
+  press(text)
+  expect(marksSaid()).toEqual([expect.objectContaining({ add: true })])
+  editing(false)
+})
+
+test("outside Edit the page keeps its clicks", () => {
+  editing(false)
+  told.length = 0
+  let clicks = 0
+  const pay = document.getElementById("pay") as HTMLElement
+  pay.addEventListener("click", () => {
+    clicks += 1
+  })
+  press(pay)
+  pay.click()
+  expect(clicks).toBe(1)
+  expect(marksSaid()).toEqual([])
 })

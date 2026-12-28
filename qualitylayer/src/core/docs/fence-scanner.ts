@@ -49,3 +49,11 @@ export function extractFences(markdown: string): Fence[] {
   finish(lines.length)
   return fences
 }
+
+/** The numbers of all lines that stand in a fence, its own two included; the first line is 1. */
+export function fencedLines(markdown: string): ReadonlySet<number> {
+  const inside = new Set<number>()
+  for (const { line, endLine } of extractFences(markdown))
+    for (let at = line; at <= endLine; at++) inside.add(at)
+  return inside
+}

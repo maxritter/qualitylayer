@@ -4,22 +4,24 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import {
   type ComponentScope,
   type FactoryRef,
+  type FactorySpec,
   STANDARD_FACTORY_ID,
 } from "../../../factory-contracts.ts"
 import { drawnStages } from "../draft-marks.ts"
 import type { CopyRequest } from "../FactoryCopyDialog.tsx"
 import { draftsVersion, subscribeDrafts } from "../factory-drafts.ts"
 import { errorWords } from "../factory-format.ts"
+import { editedSpec } from "../factory-yaml-read.ts"
 import { shownRuns } from "../run-status.ts"
 import { useFactoryPages } from "../use-factory-pages.tsx"
-import { panelKey, type StudioProps } from "./studio-props.ts"
+import { keepValid, validSpec } from "./last-valid.ts"
+import { type PanelSide, panelKey, type StudioProps } from "./studio-props.ts"
 import {
   type AgentSession,
   useAgentSession,
   useAgentTalk,
   useDraftSettling,
 } from "./use-agent-draft.ts"
-import { useConfigEdits } from "./use-config-edits.ts"
 import { useDefinitionFile } from "./use-definition-file.ts"
 import {
   type FactoryDetail,
@@ -44,7 +46,15 @@ function useOpenFactory(props: StudioProps, onFailed: (cause: unknown) => void) 
     routedFactoryId: nav.factoryId,
     onFailed,
   })
-  const { activeFactoryId, checkoutId } = list
+  const { activeFactoryId, checkoutId, builtinId } = list
+  const { navigate, projectGuessed = false } = props
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the address is put right once a name
+  useEffect(() => {
+    if (!builtinId) return
+    const { project: named, ...rest } = nav
+    const project = named && !projectGuessed ? { project: named } : {}
+    navigate({ ...rest, ...project, factoryId: builtinId }, true)
+  }, [builtinId])
   const activeRef: FactoryRef = useMemo(
     () => ({ projectId, checkoutId, factoryId: activeFactoryId }),
     [activeFactoryId, projectId, checkoutId],
@@ -53,24 +63,44 @@ function useOpenFactory(props: StudioProps, onFailed: (cause: unknown) => void) 
   return { ...list, projectId, project, requestedCheckout, activeRef, scope }
 }
 
-/** The definition as the page draws it: the agent's draft of it once there is one. */
-function drawnFactory({ spec }: FactoryDetail, session: AgentSession) {
+/** The definition the repository has; the last one that could be read while it has a mistake. */
+function useSavedSpec({ spec }: FactoryDetail, factory: string): FactorySpec | null {
+  useEffect(() => {
+    if (spec) keepValid(factory, spec)
+  }, [spec, factory])
+  return useMemo(() => spec && validSpec(factory, spec), [spec, factory])
+}
+
+/** The definition as the page draws it: the agent's draft of it, or the person's own unsaved edits. */
+function useDrawnFactory(spec: FactorySpec | null, session: AgentSession, unsaved?: string) {
   const { draft } = session
-  const changes = draft && draft.files.length > 0 ? draft : null
+  const edited = useMemo(() => {
+    if (!spec) return null
+    return unsaved === undefined || spec.builtIn ? spec : editedSpec(spec, unsaved)
+  }, [spec, unsaved])
   return {
     /** The agent's draft, while it changes something. */
-    changes,
-    shownSpec: session.spec ?? spec,
+    changes: draft && draft.files.length > 0 ? draft : null,
+    savedSpec: spec,
+    shownSpec: session.spec ?? edited,
     stages:
       spec && draft && session.spec ? drawnStages(spec, session.spec, draft.files) : undefined,
     draftYaml: draft?.files.find((file) => file.relPath === "factory.yaml")?.after,
   }
 }
 
+/** What the panel shows: the side the person chose, and the agent's while one works here. */
+function sideOf(chosen: PanelSide | null, { run, live }: AgentSession): PanelSide {
+  if (!run) return chosen === "ask" ? "ask" : "settings"
+  if (chosen === "settings") return chosen
+  return chosen === "agent" || live ? "agent" : "settings"
+}
+
 export function useStudio(props: StudioProps) {
   const { api, draftApi = null, onPanel } = props
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
+  const [agentStarts, setAgentStarts] = useState(false)
   const listFailed = useCallback((cause: unknown) => {
     setError(errorWords(cause, "Could not list factories."))
     setLoading(false)
@@ -86,8 +116,7 @@ export function useStudio(props: StudioProps) {
   const definition = useDefinitionFile(source)
   const yaml = useFactoryYaml(source, definition)
   useSyncExternalStore(subscribeDrafts, draftsVersion, draftsVersion)
-  const edits = useYamlEdits(source, yaml, definition, detail)
-  const config = useConfigEdits(detail, edits, setError)
+  const edits = useYamlEdits(source, yaml, detail)
 
   // Every change of the mode, the tab or the draft reads the text again, not only the first need of it.
   const { load: loadYaml } = yaml
@@ -112,12 +141,20 @@ export function useStudio(props: StudioProps) {
   })
 
   const session = useAgentSession(draftApi, activeRef)
-  const showPanel = (tab: "config" | "agent") =>
-    onPanel({ factory: panelKey(projectId, activeFactoryId), tab })
+  const factory = panelKey(projectId, activeFactoryId)
+  const drawn = useDrawnFactory(useSavedSpec(detail, factory), session, edits.draft?.content)
+  const side = sideOf(props.panel?.factory === factory ? props.panel.side : null, session)
+  const showPanel = (next: PanelSide) => onPanel({ factory, side: next })
+  /** Puts the agent beside the drawing, or the field to ask one. */
   const openAgent = () => {
-    showPanel("agent")
+    showPanel(session.run ? "agent" : "ask")
+    if (view.mode === "split") view.setMode("visual")
     view.showBlueprint()
   }
+  const readText = useCallback(
+    async (relPath: string) => (await api.readFile(activeRef, relPath)).content,
+    [api, activeRef],
+  )
   const tell = useAgentTalk({ activeRef, session, openAgent, setError })
   const settling = useDraftSettling({
     draftApi,
@@ -130,7 +167,8 @@ export function useStudio(props: StudioProps) {
 
   return {
     ...open,
-    ...drawnFactory(detail, session),
+    ...drawn,
+    source,
     api,
     error: error ?? session.problem,
     // Nothing of it is read yet, and nothing went wrong either.
@@ -141,12 +179,16 @@ export function useStudio(props: StudioProps) {
     definition,
     yaml,
     edits,
-    config,
     pages,
     session,
+    /** An agent is being started here: the unsaved text is on its way to it. */
+    agentStarts,
+    setAgentStarts,
     settling,
     tell,
+    side,
     showPanel,
+    readText,
     isStandard: activeFactoryId === STANDARD_FACTORY_ID,
     refresh: () => refresh(activeRef),
     openDefinitionFile: (relPath: string) => {
@@ -156,15 +198,7 @@ export function useStudio(props: StudioProps) {
     openCopy: (mode: CopyRequest["mode"]) => {
       if (spec) props.onCopy(copyRequest(spec, mode, activeRef))
     },
-    /** Puts the agent beside the drawing; a built-in factory is copied to a repository first. */
-    askAgent: () => {
-      if (spec?.builtIn) {
-        props.onAskAbout(activeFactoryId, {})
-        return
-      }
-      if (view.mode === "split") view.setMode("visual")
-      openAgent()
-    },
+    askAgent: openAgent,
   }
 }
 

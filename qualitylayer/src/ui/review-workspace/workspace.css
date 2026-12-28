@@ -1,12 +1,40 @@
-/* The Review workspace: the whole window, above the App's sidebars (App Model review-workspace.css). */
-.rw {
-  position: fixed;
-  inset: 0;
-  z-index: var(--ql-z-window);
+/* The task's code in its page's place, under the task's two rows. */
+.rw-place {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  outline: none;
+  background: var(--ql-bg);
+  container: rw / inline-size;
+}
+/* The page stays as it was read; only the code is there to see and to reach. */
+.ir-task-frame > .rw-place {
+  grid-column: 1;
+  grid-row: 2;
+}
+.ir-task-frame:has(> .rw-place)
+  > :not(.rw-place, .tb-bars, .tb-bars-place, .ir-task-sidebar-column, [data-task-dialogs]),
+.q-chat-page:has(> .rw-place) > :is(.q-chat-body, .q-agent-surface-anchor) {
+  visibility: hidden;
+}
+/* A Chat's code lies over its conversation, which keeps its size and its place under it. */
+.q-chat-page:has(> .rw-place) {
   display: grid;
+  grid-template: repeat(3, auto) minmax(0, 1fr) / minmax(0, 1fr);
+}
+.q-chat-page > .rw-place,
+.q-chat-page:has(> .rw-place) > .q-chat-body {
+  grid-area: 4 / 1;
+}
+.rw {
+  display: grid;
+  flex: 1;
+  min-height: 0;
   /* 288 px, or wider when the longest file name needs it (treeWidth in Tree.tsx). */
   grid-template-columns: var(--rw-tree, 288px) minmax(0, 1fr);
-  grid-template-rows: 48px auto minmax(0, 1fr) 40px;
+  grid-template-rows: minmax(0, 1fr);
   background: var(--ql-bg);
   color: var(--ql-text);
   font-size: 13px;
@@ -32,14 +60,6 @@
 }
 .rw-sp {
   flex: 1;
-}
-.rw-top {
-  grid-column: 1 / 3;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 0 14px;
-  border-bottom: 1px solid var(--ql-line);
 }
 .rw-btn {
   display: inline-flex;
@@ -91,62 +111,6 @@
 }
 .rw-btn:hover {
   background: var(--ql-surface-2);
-}
-.rw-crumb {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-}
-.rw-crumb b {
-  font-weight: 600;
-}
-.rw-prog {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--ql-text-muted);
-  white-space: nowrap;
-}
-.rw-prog i {
-  display: block;
-  width: 110px;
-  height: 6px;
-  border-radius: 3px;
-  background: var(--ql-surface-3);
-  overflow: hidden;
-}
-.rw-prog b {
-  display: block;
-  height: 100%;
-  background: var(--ql-accent);
-  border-radius: 3px;
-}
-.rw-seg {
-  display: inline-flex;
-  margin: 0;
-  padding: 2px;
-  border: 1px solid var(--ql-border);
-  border-radius: 8px;
-  background: var(--ql-bg-sunken);
-}
-.rw-seg button {
-  height: 24px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--ql-text-muted);
-  font: inherit;
-  font-size: 12.5px;
-  cursor: pointer;
-}
-.rw-seg button[aria-pressed="true"] {
-  background: var(--ql-bg);
-  color: var(--ql-text);
-  box-shadow: var(--ql-shadow-sm);
 }
 .rw :focus-visible {
   outline: 2px solid var(--ql-accent);
@@ -224,14 +188,18 @@
   margin-right: 1px;
 }
 .rw-dir {
-  flex: 0 1 auto;
+  flex: 0 9999 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   color: var(--ql-text-dim);
 }
+/* The folder gives way first; a name that still has no room ends in dots, whole in its tooltip. */
 .rw-base {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .rw-ct {
   display: flex;
@@ -297,16 +265,6 @@
   padding: 4px 0 4px 12px;
   border-left: 2px solid var(--ql-amber);
   color: var(--ql-text);
-}
-/* While agents write: what is open stays, and a newer version is one click away. */
-.rw-newer {
-  flex: none;
-  margin: 0;
-  padding: 8px 16px;
-  border-bottom: 1px solid var(--ql-line);
-  background: var(--ql-accent-soft);
-  color: var(--ql-text);
-  font-size: 12.5px;
 }
 /* A file in the tree with a newer version than the one shown. */
 .rw-new {
@@ -402,6 +360,7 @@
   width: 100%;
 }
 .rw-fh {
+  container: rw-fh / inline-size;
   display: flex;
   flex-direction: column;
   height: 74px;
@@ -425,13 +384,58 @@
   font-size: 12.5px;
 }
 .rw-path > b {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
   font-weight: 600;
+  text-overflow: ellipsis;
 }
+/* The folder shortens in front of its "/", so it never runs into the name. */
 .rw-path-dir {
+  display: flex;
+  flex: 0 9999 auto;
+  min-width: 0;
+}
+.rw-path-dir > span {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* Too narrow for even a piece of the folder: the name alone, the whole path in its tooltip. */
+@container rw-fh (max-width: 480px) {
+  .rw-path-dir,
+  .rw-fh-line > .rw-sp {
+    display: none;
+  }
+  .rw-path {
+    flex: 1;
+  }
+  .rw-fh-line {
+    gap: 6px;
+    padding: 0 8px;
+  }
+  .rw-fh-line input:not([type="checkbox"]) {
+    width: 52px;
+  }
+}
+.rw-fh-line > button {
+  flex: none;
+}
+/* Beside the open panel of a small window: the counts stand in the file list, Viewed is its box alone. */
+@container rw-fh (max-width: 300px) {
+  .rw-fh-line > .rw-stat {
+    display: none;
+  }
+  .rw-fh-line > .rw-tag {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .rw-viewed {
+    gap: 0;
+    font-size: 0;
+  }
 }
 .rw-stat {
   display: inline-flex;
@@ -548,51 +552,10 @@
   display: none;
 }
 
-.rw-foot {
-  grid-column: 1 / 3;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 0 14px;
-  border-top: 1px solid var(--ql-line);
-  color: var(--ql-text-dim);
-  font-size: 12px;
-}
-.rw-keys {
-  display: flex;
-  gap: 12px;
-  white-space: nowrap;
-}
-.rw-keys span {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-/* Ordinary all-diff views use j/k below this width; file-choice recovery retains its list. */
-@media (max-width: 1100px) {
+/* Beside an open panel the tree gives up width first; the diff then reads in one column. */
+@container rw (max-width: 900px) {
   .rw {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .rw-tree {
-    display: none;
-  }
-  .rw-top,
-  .rw-foot {
-    grid-column: 1;
-  }
-}
-
-@media (max-width: 1100px) {
-  .rw.rw-file-choice {
-    grid-template-columns: var(--rw-tree, 288px) minmax(0, 1fr);
-  }
-  .rw-file-choice .rw-tree {
-    display: flex;
-  }
-  .rw-file-choice .rw-top,
-  .rw-file-choice .rw-foot {
-    grid-column: 1 / 3;
+    grid-template-columns: clamp(200px, 42%, var(--rw-tree, 288px)) minmax(0, 1fr);
   }
 }
 
@@ -602,12 +565,6 @@
 }
 .rw.rw-focused .rw-tree {
   display: none;
-}
-.rw-focus-toggle[aria-pressed="true"],
-.rw-diagrams-toggle[aria-pressed="true"] {
-  border-color: var(--ql-accent-line);
-  background: var(--ql-accent-soft);
-  color: var(--ql-accent-hover);
 }
 
 /* Clickable slice headers and scope bar in Tree */
@@ -690,8 +647,7 @@
 .rw-shown:hover {
   background: var(--ql-surface-2);
 }
-.rw-shown:focus-visible,
-.rw-newer .rw-lnk:focus-visible {
+.rw-shown:focus-visible {
   outline: 2px solid var(--ql-accent);
   outline-offset: 2px;
 }
@@ -724,31 +680,6 @@
 /* The wheel scrolls the pane over the graph too; a pinch zooms it. */
 .rw-diagrams-pane .q-panzoom {
   overscroll-behavior: auto;
-}
-
-@media (max-width: 760px) {
-  .rw.rw-file-choice {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(140px, 30vh) minmax(0, 1fr) auto;
-  }
-  .rw-file-choice .rw-tree {
-    border-right: 0;
-    border-bottom: 1px solid var(--ql-line);
-  }
-  .rw-file-choice .rw-top,
-  .rw-file-choice .rw-foot {
-    grid-column: 1;
-    flex-wrap: wrap;
-    padding-top: 8px;
-    padding-bottom: 8px;
-  }
-  .rw-file-choice .rw-main {
-    grid-row: 3;
-  }
-  .rw-file-choice .rw-keys {
-    flex-wrap: wrap;
-    white-space: normal;
-  }
 }
 
 /* Filter files, above the tree. */
@@ -805,50 +736,12 @@
   background: var(--ql-surface-2);
 }
 
-.rw-reading-controls {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  gap: 12px 16px;
-  flex-wrap: wrap;
-  padding: 8px 14px;
-  border-bottom: 1px solid var(--ql-line);
-  min-width: 0;
-}
-.rw.rw-focused .rw-top,
-.rw.rw-focused .rw-reading-controls,
-.rw.rw-focused .rw-foot {
-  grid-column: 1;
-}
-.rw-navigation,
-.rw-mode {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-.rw-navigation > span,
-.rw-mode > span {
-  font-size: 12px;
-  color: var(--ql-text-muted);
-  white-space: nowrap;
-}
 .rw-bulk > button {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   min-height: 30px;
   white-space: nowrap;
-}
-.rw-reading-controls .rw-seg button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  white-space: nowrap;
-}
-.rw-reading-controls .rw-seg {
-  flex: none;
 }
 .rw-bulk {
   display: flex;
@@ -891,10 +784,6 @@
 }
 .rw-row.viewed .rw-nm {
   color: var(--ql-text-dim);
-}
-.dark .rw-focus-toggle[aria-pressed="true"],
-.dark .rw-diagrams-toggle[aria-pressed="true"] {
-  color: var(--ql-accent);
 }
 .rw-file-go .rw-ct {
   flex: none;
@@ -980,66 +869,6 @@
 }
 .rw-main > .rw-note code {
   overflow-wrap: anywhere;
-}
-@media (max-width: 1100px) {
-  .rw.rw-file-choice,
-  .rw {
-    grid-template-columns: minmax(260px, 30%) minmax(0, 1fr);
-  }
-  .rw .rw-tree {
-    display: flex;
-  }
-  .rw .rw-top,
-  .rw .rw-foot {
-    grid-column: 1 / -1;
-  }
-  .rw .rw-crumb {
-    display: none;
-  }
-}
-@media (max-width: 760px) {
-  .rw.rw-file-choice,
-  .rw {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto minmax(150px, 25vh) minmax(0, 1fr) auto;
-  }
-  .rw .rw-tree {
-    grid-row: 3;
-    border-right: 0;
-    border-bottom: 1px solid var(--ql-line);
-  }
-  .rw .rw-main,
-  .rw-file-choice .rw-main {
-    grid-row: 4;
-  }
-  .rw .rw-top,
-  .rw .rw-foot {
-    padding: 8px 10px;
-    flex-wrap: wrap;
-  }
-  .rw .rw-foot {
-    grid-row: 5;
-  }
-  .rw .rw-keys {
-    display: none;
-  }
-  .rw-reading-controls {
-    padding: 8px 10px;
-    gap: 8px 12px;
-  }
-  .rw-navigation {
-    width: 100%;
-    justify-content: space-between;
-  }
-  .rw-reading-controls .rw-btn,
-  .rw-bulk > button,
-  .rw-reading-controls .rw-seg button,
-  .rw-file-go {
-    min-height: 44px;
-  }
-  .rw .rw-prog i {
-    display: none;
-  }
 }
 .rw-version {
   display: flex;

@@ -1,5 +1,5 @@
 import { cn } from "cn"
-import type { RefObject } from "react"
+import type { ReactNode, RefObject } from "react"
 import { useScrollStop } from "@/components/ui/scroll-stop"
 import type { ArtifactPageInfo } from "../../core/artifact/format.ts"
 import { LoadingState } from "../kit/LoadingState.tsx"
@@ -11,32 +11,31 @@ import {
   type ArtifactMark,
   ArtifactPageFrame,
   type ArtifactPinOverlay,
+  type ArtifactPlace,
   type ArtifactScroll,
   type ArtifactSnapshotItem,
+  type LocatedPlace,
 } from "./ArtifactPageFrame.tsx"
 import { ArtifactStates } from "./ArtifactStates.tsx"
 import { scrollUnitMultiplier } from "./artifact-page-keys.ts"
-import type { EditSaid, FrameEdit } from "./edit/frame-edit.ts"
+import type { EditSaid } from "./edit/frame-edit.ts"
+import { SpotTools } from "./edit/SpotTools.tsx"
+import type { PageEditor } from "./edit/use-page-editor.ts"
 
+/** How another place joins the ones chosen, while the page is edited; the way to comment on selected words. */
 function CanvasFeedbackOverlays({
-  armed,
-  places,
+  editing,
+  chosenPlaces,
   adding,
   mark,
   selection,
   onSelection,
-  disarm,
-}: {
-  armed: boolean
-  places: number
-  adding: boolean
-  mark?: (said: ArtifactMark) => void
-  selection: ArtifactMark | null
-  onSelection: (next: ArtifactMark | null) => void
-  disarm: (returnFocus: boolean) => void
+}: Pick<Props, "chosenPlaces" | "adding" | "mark" | "selection" | "onSelection"> & {
+  editing: boolean
 }) {
   if (mark === undefined) return null
-  if (armed) return <FeedbackHint places={places} adding={adding} onCancel={() => disarm(true)} />
+  if (editing)
+    return chosenPlaces > 0 ? <FeedbackHint places={chosenPlaces} adding={adding} /> : null
   if (selection === null) return null
   return (
     <SelectionChip
@@ -65,7 +64,7 @@ function CanvasStatusBlocks({
   currentTitle: string | undefined
   title: string
   retryPage: (() => void) | undefined
-  back: { label: string; onClick: () => void; labelled?: boolean }
+  back: { label: string; onClick: () => void }
   onClearRuntimeError: () => void
 }) {
   return (
@@ -98,19 +97,25 @@ function CanvasStatusBlocks({
 type Props = {
   canvas: RefObject<HTMLElement | null>
   fragment: RefObject<{ x: number; y: number } | null>
-  armed: boolean
+  editor: PageEditor | null
+  /** Asks for words about the text that is chosen; absent where no comment is taken. */
+  onAskChosen: (() => void) | undefined
+  /** A comment on that text waits already. */
+  told: boolean
   mark?: (said: ArtifactMark) => void
   selection: ArtifactMark | null
   onSelection: (next: ArtifactMark | null) => void
-  disarm: (returnFocus: boolean) => void
-  /** How many places Annotate has chosen, for the hint. */
-  places?: number
+  /** How many places the open comment is about. */
+  chosenPlaces: number
   /** + was pressed: the next click adds a place. */
-  adding?: boolean
+  adding: boolean
+  /** Comments to find on the page, and where they stand now. */
+  places: readonly ArtifactPlace[]
+  onLocated: (places: LocatedPlace[]) => void
+  /** Drawn over the page, in a box as large as it. */
+  over?: ReactNode
   pins: readonly ArtifactPinOverlay[]
   tellRef: { current: ((data: Record<string, unknown>) => void) | null }
-  /** The texts of the page the person changes on it, and what they typed. */
-  edit?: FrameEdit
   onEdit?: (said: EditSaid) => void
   onSnapshot?: (items: ArtifactSnapshotItem[], document?: string) => void
   changes?: ReturnType<typeof useArtifactChanges>
@@ -128,10 +133,12 @@ type Props = {
   /** Another value loads the page anew. */
   reload: string
   pageHtml: string | null
+  /** The page as it is now, where the person changed it in the frame since that was loaded. */
+  pageNow: string | null
   pageError: string | null
   runtimeError: string | null
   retryPage: (() => void) | undefined
-  back: { label: string; onClick: () => void; labelled?: boolean }
+  back: { label: string; onClick: () => void }
   onClearRuntimeError: () => void
   onLayout: (next: ArtifactLayout) => void
   onRuntimeError: (message: string) => void
@@ -218,16 +225,16 @@ function usePageMoves(props: Props) {
 }
 
 function PageFrame(props: Props & { html: string }) {
-  const { html, mark, armed, onSelection, width, height, scale, shownState } = props
+  const { html, mark, editor, onSelection, width, height, scale, shownState } = props
   const moves = usePageMoves(props)
-  // Annotate stays on while the person points: each click chooses, Escape clears, then leaves.
-  const markProps = mark ? { armed, select: true, onMark: mark, onSelection } : {}
+  const markProps = mark ? { select: true, onMark: mark, onSelection } : {}
   return (
     <div className="dg-stage" style={{ width: width * scale, height: height * scale }}>
       <ArtifactPageFrame
         query={props.viewQuery}
         key={props.reload}
         html={html}
+        now={props.pageNow ?? html}
         title={props.title}
         className="dg-frame"
         width={width}
@@ -237,8 +244,10 @@ function PageFrame(props: Props & { html: string }) {
         {...markProps}
         pins={props.pins}
         tellRef={props.tellRef}
-        edit={props.edit}
+        edit={editor?.frame}
         onEdit={props.onEdit}
+        places={props.places}
+        onLocated={props.onLocated}
         onSnapshot={props.onSnapshot}
         {...(shownState !== undefined ? { state: shownState } : {})}
         onLayout={props.onLayout}
@@ -249,22 +258,14 @@ function PageFrame(props: Props & { html: string }) {
         onKey={props.onKey}
         {...moves}
       />
+      {props.over}
+      <SpotTools editor={editor} scale={scale} tell={props.onAskChosen} told={props.told} />
     </div>
   )
 }
 
 export function ArtifactPageCanvas(props: Props) {
-  const {
-    canvas,
-    fragment,
-    armed,
-    places = 0,
-    title,
-    scale,
-    current,
-    pageHtml,
-    pageManager,
-  } = props
+  const { canvas, fragment, editor, title, scale, current, pageHtml, pageManager } = props
   const { changes, onSelection } = props
   const scroller = useScrollStop(canvas)
   const chip = changes?.chip
@@ -273,20 +274,22 @@ export function ArtifactPageCanvas(props: Props) {
   }
   return (
     <div
-      className={cn("dm-workspace flex min-h-0 flex-1", (armed || chip) && "dg-workspace-armed")}
+      className={cn(
+        "dm-workspace flex min-h-0 flex-1",
+        (props.chosenPlaces > 0 || chip) && "dg-workspace-armed",
+      )}
     >
       <CanvasFeedbackOverlays
-        armed={armed}
-        places={places}
-        adding={props.adding ?? false}
+        editing={editor?.on === true}
+        chosenPlaces={props.chosenPlaces}
+        adding={props.adding}
         mark={props.mark}
         selection={props.selection}
         onSelection={onSelection}
-        disarm={props.disarm}
       />
       <section
         ref={scroller}
-        className={cn("dg-cvs min-w-0 flex-1", armed && places === 0 && "armed")}
+        className="dg-cvs min-w-0 flex-1"
         onScroll={() => onSelection(null)}
         data-testid="artifact-canvas"
         data-quick-ask-bounds

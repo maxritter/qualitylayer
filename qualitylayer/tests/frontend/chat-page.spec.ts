@@ -103,13 +103,16 @@ for (const state of ["empty", "starting", "failed", "archived"]) {
     await page.goto(`/app-demo/?chat=${state}#/task/demo`)
     await expect(page.getByTestId("chat-page")).toBeVisible()
     await expect(page.getByTestId("right-sidebar")).toHaveCount(0)
-    if (state === "empty")
+    if (state === "empty") {
+      // The Chat's agent shows signs of life in its own window: another one starts one click further.
+      await page.getByText("Start another agent here", { exact: true }).click()
       await expect(page.getByRole("button", { name: "Start here", exact: true })).toBeEnabled()
+    }
     if (state === "starting")
       await expect(page.getByTestId("agent-window").filter({ visible: true })).toHaveCount(1)
     if (state === "failed")
       await expect(
-        page.getByRole("button", { name: "Resume previous session", exact: true }),
+        page.getByRole("button", { name: "Continue previous session", exact: true }),
       ).toBeVisible()
     if (state === "archived") {
       const chat = page.getByTestId("chat-page")

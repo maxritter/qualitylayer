@@ -4,6 +4,7 @@
 // size, its parts, the words selected and, once the person arms Feedback, the spot or area they marked.
 
 import { SET_PAGE_THEME } from "../core/artifact/page-theme.ts"
+import { firstTag } from "../core/spans.ts"
 import { PAGE_EDIT } from "./artifact-bridge-edit.ts"
 import {
   CODE_LINKS,
@@ -167,7 +168,8 @@ ${PAGE_HEIGHT}${PAGE_HEADINGS}${PAGE_WINDOWS}  let last = "";
     const ro = new ResizeObserver(soon);
     ro.observe(document.documentElement);
     if (document.body) ro.observe(document.body);
-    const containsPart = (node) => node instanceof Element && (node.matches("[data-screen-label][id],[data-ql-state]") || node.querySelector("[data-screen-label][id],[data-ql-state]"));
+    const PARTS = "[data-screen-label][id],[data-ql-state],[data-ql-code]";
+    const containsPart = (node) => node instanceof Element && (node.matches(PARTS) || node.querySelector(PARTS));
     const mo = new MutationObserver((changes) => {
       if (changes.some((change) => change.type === "attributes"
         ? change.attributeName === "data-screen-label" || change.attributeName === "data-ql-state" || change.target.hasAttribute("data-screen-label")
@@ -371,7 +373,15 @@ ${PAGE_PLACES}${PAGE_EDIT}  const describe = (raw) => {
     if (followTimer) { clearTimeout(followTimer); followTimer = 0; }
   };
   const heldKeys = new Set();
-  const holding = () => armed || trailingPointer;
+  // Armed, or a press on an edited page that chooses a place to comment on.
+  const pointing = () => armed || asking;
+  const holding = () => pointing() || trailingPointer;
+  const hoverPlace = (raw) => {
+    const t = raw && raw.closest && !raw.closest("[data-ql-bridge-ui]") ? (selecting ? placeOf(raw) : pickTarget(raw)) : null;
+    if (t === hovered) return;
+    unhover();
+    if (t && t !== document.documentElement && t !== document.body) { lookInto(t); hovered = t; t.setAttribute("data-ql-hover", ""); showHoverTag(t); }
+  };
   const dropHoverTag = () => { if (hoverTag) { hoverTag.remove(); hoverTag = null; } };
   const unhover = () => { if (hovered) { hovered.removeAttribute("data-ql-hover"); hovered = null; } dropHoverTag(); };
   // The pointer leaving the frame takes the hover with it.
@@ -395,6 +405,11 @@ ${PAGE_PLACES}${PAGE_EDIT}  const describe = (raw) => {
     hoverTag.style.left = Math.max(4, Math.min(Math.round(r.left), innerWidth - tagWidth - 4)) + "px";
     hoverTag.style.top = (r.top - 22 >= 4 ? Math.round(r.top - 22) : Math.max(4, Math.min(Math.round(r.bottom + 4), innerHeight - 22))) + "px";
   };
+  // An outline past the page's edge would make the page larger, and the next measure larger again.
+  const insidePage = (at, size, room) => {
+    const from = Math.max(4, Math.round(at - 3)), to = Math.round(at + size + 3);
+    return [from, Math.max(8, (room > 0 && at < room ? Math.min(to, room - 4) : to) - from)];
+  };
   const renderPins = (pins) => {
     if (pinLayer) { pinLayer.remove(); pinLayer = null; }
     if (!Array.isArray(pins) || pins.length === 0) return;
@@ -407,7 +422,8 @@ ${PAGE_PLACES}${PAGE_EDIT}  const describe = (raw) => {
     for (const p of pins.slice(0, 40)) {
       if (p.kind === "select") {
         const sel = document.createElement("div");
-        sel.style.cssText = "position:absolute;left:" + Math.round(p.x - 3) + "px;top:" + Math.round(p.y - 3) + "px;width:" + Math.max(8, Math.round(p.width + 6)) + "px;height:" + Math.max(8, Math.round(p.height + 6)) + "px;outline:1.5px solid #2076c5;border-radius:3px";
+        const [left, width] = insidePage(p.x, p.width, document.documentElement.clientWidth), [top, height] = insidePage(p.y, p.height, document.documentElement.clientHeight);
+        sel.style.cssText = "position:absolute;left:" + left + "px;top:" + top + "px;width:" + width + "px;height:" + height + "px;outline:1.5px solid #2076c5;border-radius:3px";
         for (const [h, v] of [["left", "top"], ["right", "top"], ["left", "bottom"], ["right", "bottom"]]) {
           const tick = document.createElement("span");
           tick.style.cssText = "position:absolute;width:8px;height:8px;" + h + ":-4px;" + v + ":-4px;border-" + h + ":2.5px solid #2076c5;border-" + v + ":2.5px solid #2076c5";
@@ -420,7 +436,7 @@ ${PAGE_PLACES}${PAGE_EDIT}  const describe = (raw) => {
       if (p.kind === "pending") {
         const dot = document.createElement("span");
         dot.textContent = p.done ? "✓" : String(p.num);
-        dot.style.cssText = "position:absolute;left:" + Math.round(p.x - 9) + "px;top:" + Math.round(p.y - 9) + "px;width:18px;height:18px;border-radius:999px;border:2px solid #fff;background:" + (p.done ? "#1f8a4c" : "#2076c5") + ";color:#fff;font:600 10px/14px system-ui,sans-serif;text-align:center;box-shadow:0 1px 3px rgb(0 0 0 / 25%)";
+        dot.style.cssText = "position:absolute;left:" + Math.max(0, Math.round(p.x - 9)) + "px;top:" + Math.max(0, Math.round(p.y - 9)) + "px;width:18px;height:18px;border-radius:999px;border:2px solid #fff;background:" + (p.done ? "#1f8a4c" : "#2076c5") + ";color:#fff;font:600 10px/14px system-ui,sans-serif;text-align:center;box-shadow:0 1px 3px rgb(0 0 0 / 25%)";
         pinLayer.appendChild(dot);
         continue;
       }
@@ -499,18 +515,16 @@ ${PAGE_PLACES}${PAGE_EDIT}  const describe = (raw) => {
   for (const name of ["mousedown", "mouseup", "click", "dblclick", "auxclick", "contextmenu", "submit", "dragstart", "selectstart", "touchstart", "touchmove", "touchend", "mouseover", "mouseout", "mousemove", "pointerover", "pointerout"]) addEventListener(name, stop, { capture: true, passive: false });
   addEventListener("pointerdown", (event) => {
     if (!armed) trailingPointer = false;
-    if (!stop(event) || !armed || !event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) return;
+    if (!stop(event) || !pointing() || !event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) return;
     press = { x: event.clientX, y: event.clientY, px: event.pageX, py: event.pageY, target: event.target };
   }, true);
   addEventListener("pointermove", (event) => {
-    if (!stop(event) || !armed) return;
+    if (!stop(event) || !pointing()) return;
     if (!press) {
       keysShown(false);
       const first = event.composedPath ? event.composedPath()[0] : event.target;
-      const raw = first instanceof Element ? first : event.target instanceof Element ? event.target : null;
       // The hover outlines what a click would choose.
-      const t = raw && !raw.closest("[data-ql-bridge-ui]") ? (selecting ? placeOf(raw) : pickTarget(raw)) : null;
-      if (t !== hovered) { unhover(); if (t && t !== document.documentElement && t !== document.body) { lookInto(t); hovered = t; t.setAttribute("data-ql-hover", ""); showHoverTag(t); } }
+      hoverPlace(first instanceof Element ? first : event.target instanceof Element ? event.target : null);
       return;
     }
     if (Math.abs(event.clientX - press.x) + Math.abs(event.clientY - press.y) < 8) return;
@@ -518,8 +532,8 @@ ${PAGE_PLACES}${PAGE_EDIT}  const describe = (raw) => {
     drawBox(press, { x: event.clientX, y: event.clientY });
   }, true);
   addEventListener("pointerup", (event) => {
-    if (!stop(event) || !armed) return;
-    const at = press; press = null;
+    if (!stop(event) || !pointing()) return;
+    const at = press; press = null; asking = false;
     if (!at) return;
     trailingPointer = true;
     if (!drawn) { spot(deepAt(at.x, at.y) || at.target, at.px, at.py, event.shiftKey); return; }
@@ -549,7 +563,7 @@ ${PAGE_PLACES}${PAGE_EDIT}  const describe = (raw) => {
     if (selecting) { if (adds) { if (chosen.length < 12) chosen.push({ place: regionPlace, el: null }); } else chosen = [{ place: regionPlace, el: null }]; follow(); }
     marked(Object.assign(selecting ? { place: regionPlace, add: adds } : {}, { mark: "region", x: Math.round(r.left + scrollX), y: Math.round(r.top + scrollY), width: Math.round(r.width), height: Math.round(r.height), section: sectionAt(centre, r.top + scrollY), quote: flat(inside.join(" · "), 300) || owned(centre), boxes: [box(r)] }, targets.length ? { targets } : {}));
   }, true);
-  addEventListener("pointercancel", () => { press = null; trailingPointer = false; dropBox(); }, true);
+  addEventListener("pointercancel", () => { press = null; asking = false; trailingPointer = false; dropBox(); }, true);
   // Keys while armed: Tab moves between the page's controls, Enter or Space marks the focused one,
   // Escape leaves; nothing else reaches the page.
   const keyHold = (event) => {
@@ -710,10 +724,8 @@ ${CODE_LINKS}  const canScroll = (target, x, y) => {
 /** Install diagnostics before authored scripts can throw, with the no-network policy first. */
 export function withBridge(html: string): string {
   const script = `<script>${BRIDGE}</script>`
-  const head = /<head\b[^>]*>/i.exec(html)
-  const at = head
-    ? head.index + head[0].length
-    : (html.match(/^\s*<!doctype[^>]*>/i)?.[0].length ?? 0)
+  const head = firstTag(html, /<head(?=[\s/>])/i)
+  const at = head ? head.to : (html.match(/^\s*<!doctype[^>]*>/i)?.[0].length ?? 0)
   const placed = `${html.slice(0, at)}${script}${html.slice(at)}`
   return withPolicy(placed)
 }

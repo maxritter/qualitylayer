@@ -106,6 +106,7 @@ export async function runStageSuite(
     base: suiteBase(run, stage, change.base),
     changedFiles: change.files,
     params: chosenParameters(run),
+    origins: run.parameters,
     owner: {
       builtIn: run.pinnedSpec.builtIn,
       id: run.factoryId,

@@ -35,7 +35,7 @@ async function settle(
   await tooltipsSettled(page)
 }
 
-const workspace = (page: Page) => page.getByRole("dialog", { name: "Review the code" })
+const workspace = (page: Page) => page.getByTestId("review-workspace")
 
 /** The file the workspace is at: the tree row's button marked current, which carries the path as its title. */
 const currentFile = (page: Page) =>
@@ -236,15 +236,17 @@ for (const width of WIDTHS) {
       await files.getByTestId("changes-line").click()
       const dialog = workspace(page)
       await expect(dialog).toBeVisible()
+      // Beside the panel a small window has room for short names only; closed, every name is whole.
+      if (width === 1024) await page.getByTestId("sidebar-button").click()
       const tree = dialog.getByRole("navigation", { name: "Changed files" })
       const rows = tree.locator(".rw-row")
       // The tree stays at every width (a 260 px column below 1100 px, App Model review-files), and Next and
       // Previous step through the files from the toolbar.
       await expect(tree).toBeVisible()
       const before = await currentFile(page)
-      await dialog.getByRole("button", { name: "Next", exact: true }).click()
+      await page.getByRole("button", { name: "Next file" }).click()
       await expect.poll(() => currentFile(page)).not.toBe(before)
-      await dialog.getByRole("button", { name: "Previous", exact: true }).click()
+      await page.getByRole("button", { name: "Previous file" }).click()
       await expect.poll(() => currentFile(page)).toBe(before)
       {
         await expect(rows.first()).toBeVisible()
@@ -298,9 +300,10 @@ for (const width of WIDTHS) {
       expect(levels.off).toBeLessThanOrEqual(1)
       await animationsSettled(page)
       // The workspace's own parts; the diff viewer's syntax colours are the library's.
-      const parts = [".rw-top", ".rw-tree", ".rw-foot"]
+      const parts = [".rw-tree"]
       for (const part of parts)
         await accessibleWithin(page, `[data-testid="review-workspace"] ${part}`)
+      await accessibleWithin(page, '[data-testid="task-steps"]')
       await page.screenshot({ path: test.info().outputPath(`workspace-${width}-${scheme}.png`) })
     })
 

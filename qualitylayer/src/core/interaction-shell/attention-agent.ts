@@ -10,7 +10,7 @@ export function terminalAttention(task: AttentionTaskInput, now: number): TaskAt
     return {
       kind: "startup-prompt",
       summary: STARTUP_PROMPT_LINES[task.startupPrompt],
-      actionLabel: "Focus Terminal",
+      actionLabel: "Open terminal",
       target: { surface: "terminal" },
       urgent: "amber",
       since: sinceOf(task, now),
@@ -26,7 +26,7 @@ export function terminalAttention(task: AttentionTaskInput, now: number): TaskAt
       return {
         kind: "permission",
         summary: detail,
-        actionLabel: "Focus Terminal",
+        actionLabel: "Open terminal",
         target: { surface: "terminal" },
         urgent: "amber",
         since: lv.at,

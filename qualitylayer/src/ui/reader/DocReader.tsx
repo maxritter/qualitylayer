@@ -4,9 +4,9 @@
 
 import { marked } from "marked"
 import { memo, useRef, useState } from "react"
-import { createPortal } from "react-dom"
 import type { Evidence } from "../api.ts"
 import type { ExportWriter } from "../export/ShareCard.tsx"
+import { BarTools } from "../shell/bar-slots.tsx"
 import { useSectionViewing } from "../viewing.tsx"
 import { AGENTS_SLUG, AgentsPart } from "./AgentsPart.tsx"
 import { agentsPathOf, type Rasterise, type StepFile } from "./copy-out.ts"
@@ -26,7 +26,6 @@ import {
   useReaderSelectionEffect,
 } from "./ReaderBlock.tsx"
 import { browserRasterise } from "./rasterise.ts"
-import { useReaderBarHost } from "./use-reader-bar-host.ts"
 import { useReaderDocument } from "./use-reader-document.ts"
 
 export { passageSection } from "./selected-passage.ts"
@@ -77,6 +76,8 @@ type Props = {
   dimmed?: ReadonlySet<string>
   artifacts?: ArtifactDrawing
   stepFile?: StepFile
+  /** On a page of a task: the tools stand in its second row and in its ⋯ menu. */
+  inBar?: boolean
   /** Without the tools row: the page around the document has its own Copy and Export. */
   bare?: boolean
 }
@@ -107,16 +108,10 @@ function DocReaderContent({
   )
 }
 
-/** The tools stand in the reader bar around the page where there is one, else above the document. */
-function ToolRow({
-  barHost,
-  children,
-}: {
-  barHost: HTMLElement | null
-  children: React.ReactNode
-}) {
-  return barHost !== null ? (
-    createPortal(children, barHost)
+/** The tools stand in the task's second row where the document is a page of one, else above it. */
+function ToolRow({ inBar, children }: { inBar: boolean; children: React.ReactNode }) {
+  return inBar ? (
+    <BarTools>{children}</BarTools>
   ) : (
     <div className="doc-tools" data-testid="doc-tools">
       {children}
@@ -172,6 +167,7 @@ export function DocReader({
   stepFile,
   loadEvidence,
   exportFile,
+  inBar = false,
   bare = false,
 }: Props) {
   const { copied, blocks, folds, detailKeys, passageSections } = useReaderDocument({
@@ -183,7 +179,6 @@ export function DocReader({
     stepFile,
   })
   const page = useRef<HTMLDivElement>(null)
-  const { bar, barHost } = useReaderBarHost(page)
   const [chosen, setChosen] = useState<Record<string, boolean>>({})
 
   useSectionViewing(page, markdown, at)
@@ -221,13 +216,13 @@ export function DocReader({
       stepFile={stepFile}
       forAgent={forAgent}
       planExport={planExport}
-      copyPath={bar?.copyPath != null && barHost !== null ? bar.copyPath : undefined}
+      inBar={inBar}
     />
   )
 
   return (
     <div className="page" ref={page} data-testid="doc-reader">
-      {bare ? null : <ToolRow barHost={barHost}>{toolRow}</ToolRow>}
+      {bare ? null : <ToolRow inBar={inBar}>{toolRow}</ToolRow>}
       <DocReaderContent
         blocks={blocks}
         folds={folds}

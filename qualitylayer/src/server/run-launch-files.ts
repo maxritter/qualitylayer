@@ -1,6 +1,10 @@
 import { lstat } from "node:fs/promises"
 import { join } from "node:path"
-import { SHARED_PLAN_FILE, uploadLimit } from "../core/interaction-docs/attachment-rules.ts"
+import {
+  type LaunchSource,
+  SHARED_PLAN_FILE,
+  uploadLimit,
+} from "../core/interaction-docs/attachment-rules.ts"
 import {
   type Attachment,
   attachmentProblem,
@@ -21,6 +25,21 @@ import {
   writeTemporaryLaunchFiles,
 } from "./run-launch-files-io.ts"
 
+/** Any file a start may be made from; which of them this one is, its purpose says. */
+const ANY_SOURCE: LaunchSource = { plan: true, design: true }
+
+/** What the launch's files start, by the purpose that names one of them. */
+function sourceOf(purpose: RunRecord["purpose"]): LaunchSource {
+  // A fresh conversation of a task takes the files of its first one along, a page among them.
+  if (purpose.kind === "task") return { design: true }
+  if (purpose.kind !== "new-task") return {}
+  return { plan: purpose.fromPlan !== undefined, design: purpose.design !== undefined }
+}
+
+/** The file the task was made from: the task keeps it, so no later conversation is given it again. */
+export const isStartFile = ({ purpose }: RunRecord, name: string): boolean =>
+  purpose.kind === "new-task" && (name === purpose.fromPlan || name === purpose.design)
+
 /** Client fields contain no file paths: only bounded uploaded bytes can create launch attachments. */
 export async function readLaunchBody(
   request: Request,
@@ -40,7 +59,7 @@ export async function readLaunchBody(
   if (
     !parts.length ||
     parts.length > MAX_ATTACHMENTS ||
-    parts.some((part) => typeof part === "string" || part.size > uploadLimit(part.name, true))
+    parts.some((part) => typeof part === "string" || part.size > uploadLimit(part.name, ANY_SOURCE))
   )
     throw new Error("Attach one to six files, each 10 MB or smaller.")
   const files: Incoming[] = []
@@ -48,7 +67,11 @@ export async function readLaunchBody(
     if (typeof part !== "string")
       files.push({ name: part.name, bytes: new Uint8Array(await part.arrayBuffer()) })
   const input = JSON.parse(values[0])
-  const problem = attachmentProblem(files, { plan: typeof input?.purpose?.fromPlan === "string" })
+  const { fromPlan, design } = input?.purpose ?? {}
+  const problem = attachmentProblem(files, {
+    plan: typeof fromPlan === "string",
+    design: typeof design === "string",
+  })
   if (problem) throw new Error(problem.replace("to a comment", "to this launch"))
   return { input, files }
 }
@@ -76,7 +99,7 @@ async function readRegisteredLaunchEntries(
       throw new Error(
         "The original launch file receipt changed. The previous conversation is kept.",
       )
-    const bytes = await boundedLaunchFile(saved.path, uploadLimit(saved.name, true))
+    const bytes = await boundedLaunchFile(saved.path, uploadLimit(saved.name, ANY_SOURCE))
     if (bytes.length !== saved.size || saved.missing)
       throw new Error(
         "An original launch file is missing or changed. The previous conversation is kept.",
@@ -121,9 +144,7 @@ export async function readLaunchFiles(
   const hash = fileDigest(files)
   if (
     hash !== (receipt.contentHash ?? receipt.hash) ||
-    attachmentProblem(files, {
-      plan: run.purpose.kind === "new-task" && run.purpose.fromPlan !== undefined,
-    })
+    attachmentProblem(files, sourceOf(run.purpose))
   )
     throw new Error(
       "The original launch file integrity could not be verified. The previous conversation is kept.",
@@ -146,9 +167,7 @@ export async function keepLaunchFiles(
   const folder = join(directory, "launch-files")
   const exists = await lstat(folder).catch(() => null)
   if (!exists && !files.length) return []
-  const problem = attachmentProblem(files, {
-    plan: run.purpose.kind === "new-task" && run.purpose.fromPlan !== undefined,
-  })
+  const problem = attachmentProblem(files, sourceOf(run.purpose))
   if (problem) throw new Error(problem.replace("to a comment", "to this launch"))
   const hash = fileDigest(files)
   if (exists) return verifyExistingLaunchFiles(folder, hash, files)

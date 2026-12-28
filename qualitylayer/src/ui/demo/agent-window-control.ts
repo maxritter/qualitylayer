@@ -40,7 +40,7 @@ function restartOrResume(
   restart: boolean,
 ): RunWindow {
   if (restart && !run.canRestart)
-    throw new Error("The turn has not ended. Stop and Resume here instead.")
+    throw new Error("The turn has not ended. Stop it, then choose Continue here.")
   return {
     ...run,
     generation: run.generation + 1,

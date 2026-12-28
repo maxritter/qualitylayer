@@ -20,11 +20,11 @@ export function FavoriteButton({ id, title }: { id: string; title: string }) {
       onClick={(event) => {
         const shortcut = event.currentTarget.closest('[data-favorite-shortcut="true"]')
         if (setFavorite(id, title, !selected) && selected && shortcut)
-          // The last favorite takes its section with it: the focus goes to the current view then.
+          // The last favorite takes its section with it: the focus goes to the View menu then.
           requestAnimationFrame(() =>
             (
               document.getElementById("library-favorites-heading") ??
-              document.querySelector<HTMLElement>('.lib-views [aria-pressed="true"]')
+              document.querySelector<HTMLElement>(".lib-view")
             )?.focus({ preventScroll: true }),
           )
       }}

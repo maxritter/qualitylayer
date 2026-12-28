@@ -1,53 +1,19 @@
-/* A stop: the line of facts, the quiet lines above the page, and the page or the document. The drawn
+/* A stop: the quiet lines above the page, and the page or the document. The drawn
    page brings its own look, so this sheet gives it the whole column and nothing around it. */
 
 @layer components {
-  /* ── The facts, in the header ────────────────────────────── */
-  .stop-facts li[data-tone="danger"] {
-    border-color: var(--ql-danger-line);
-    background: var(--ql-danger-soft);
-  }
-  .stop-facts li[data-tone="warn"] {
-    border-color: var(--ql-amber-line);
-    background: var(--ql-amber-soft);
-  }
-  .stop-facts li[data-tone="danger"] :is(svg, b) {
-    color: var(--ql-danger);
-  }
-  .stop-facts li[data-tone="warn"] :is(svg, b) {
-    color: var(--ql-amber-ink);
-  }
-  .stop-facts svg {
-    flex: none;
-    align-self: center;
-    width: 14px;
-    height: 14px;
-    color: var(--ql-text-dim);
-  }
-  .stop-facts li:has(> .bd-fjump:hover) {
-    border-color: var(--ql-border-strong);
-  }
-  .stop-facts .bd-fjump[aria-expanded="true"] b {
-    text-decoration: underline;
-    text-underline-offset: 3px;
-  }
-  .stop-facts .bd-ticks > i.todo {
-    background: var(--ql-border-strong);
-  }
-  /* What a click in the line opened: the whole width under it, whatever stands beside its button. A list
-     with a frame of its own gets no second one around it. */
+  /* What a click on one of the facts opens (shell/BarFacts.tsx). */
   .stop-panel {
-    order: 1;
-    flex: 1 0 100%;
     min-width: 0;
-    max-width: 100%;
-    margin-block: 4px 6px;
     font-size: 13px;
   }
-  .stop-panel:has(> :is(.stop-decided, .stop-comments, .stop-revision, .q-original)) {
-    padding: 4px 14px;
-    border: 1px solid var(--ql-border);
-    border-radius: 10px;
+  .stop-panel h2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 10px;
+    font-size: 14px;
+    font-weight: 600;
   }
 
   /* ── The points with their proof ─────────────────────────── */
@@ -157,72 +123,6 @@
   .stop-proof-end:is([data-state="failed"], [data-state="not-run"]) {
     color: var(--ql-danger);
   }
-
-  /* ── What a click in the line opens ──────────────────────── */
-  /* The button stands in the line and its panel under it: the fold itself has no box between them. */
-  .stop-line {
-    display: contents;
-  }
-  /* On its own: a browser that does not know the part would drop a rule they share. */
-  .stop-line::details-content {
-    display: contents;
-  }
-  .stop-line:not([open]) > .stop-panel {
-    display: none;
-  }
-  .stop-line > summary {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-    max-width: 100%;
-    height: 24px;
-    /* The words stand on the line's own spacing; the ground of a hover reaches past them. */
-    margin-inline: -7px;
-    padding-inline: 7px;
-    border-radius: 6px;
-    color: var(--ql-text-muted);
-    font-size: 12.5px;
-    cursor: pointer;
-    list-style: none;
-  }
-  .stop-line > summary::-webkit-details-marker {
-    display: none;
-  }
-  .stop-line > summary:hover {
-    background: var(--ql-surface-2);
-    color: var(--ql-text);
-  }
-  .stop-line[open] > summary {
-    background: var(--ql-surface-2);
-    color: var(--ql-text);
-  }
-  .stop-line > summary:focus-visible {
-    outline: 2px solid var(--ql-accent);
-    outline-offset: 0;
-  }
-  .stop-line > summary > .q-disc-chev {
-    order: 1;
-    margin-inline-start: -2px;
-    transform: rotate(90deg);
-  }
-  .stop-line.q-disc[open] > .q-disc-sum > .q-disc-chev {
-    transform: rotate(-90deg);
-  }
-  .stop-line-word {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .stop-line-n {
-    font-variant-numeric: tabular-nums;
-    font-weight: 600;
-  }
-  .stop-line-icon {
-    flex: none;
-    color: var(--ql-text-dim);
-  }
   .stop-decided,
   .stop-comments {
     margin: 0;
@@ -316,10 +216,6 @@
     box-shadow: var(--ql-shadow-sm);
     font-size: 13px;
   }
-  /* Below the title row, which stays in view while the page is edited (stage-frame.css). */
-  .stage-frame:has(.edit-tools) .stop-newer {
-    top: calc(var(--stage-head, 34px) + 16px);
-  }
 
   /* ── The drawn page ──────────────────────────────────────── */
   .stop-drawn {
@@ -359,10 +255,6 @@
     inset: 0 auto auto 0;
     visibility: hidden;
     pointer-events: none;
-  }
-  .stop-drawn[data-armed] .stop-frames {
-    border-radius: 6px;
-    box-shadow: 0 0 0 2px var(--ql-accent);
   }
   /* Over the page's upper edge and in view while it scrolls: the page itself never moves for it. */
   .stop-drawn > .dg-mark-hint {
@@ -450,6 +342,28 @@
   .stop-dialog-body > p {
     margin: 0;
   }
+  .stop-steps {
+    display: grid;
+    gap: 18px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .stop-steps > li {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+  }
+  .stop-steps > li + li {
+    padding-top: 18px;
+    border-top: 1px solid var(--ql-line);
+  }
+  .stop-steps p {
+    margin: 0;
+  }
+  .stop-steps .stop-step-do {
+    font-weight: 600;
+  }
   .stop-dialog-actions {
     display: flex;
     justify-content: flex-end;
@@ -472,6 +386,21 @@
     line-height: 1.55;
     overflow-wrap: anywhere;
     white-space: pre-wrap;
+  }
+  .stop-steps > li > .stop-picture {
+    margin-top: 8px;
+  }
+  .stop-output-fold > summary {
+    width: fit-content;
+    color: var(--ql-text-muted);
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .stop-output-fold > summary:hover {
+    color: var(--ql-text);
+  }
+  .stop-output-fold > .stop-output {
+    margin-top: 8px;
   }
   .stop-dim {
     margin: 0;

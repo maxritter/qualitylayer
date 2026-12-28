@@ -1,4 +1,5 @@
 import { afterAll, afterEach, expect, mock, test } from "bun:test"
+import { CONVERSATION_TAB } from "../helpers/conversation-tab.ts"
 import { mountDom, unmountDom } from "../helpers/dom.ts"
 
 const rtl = await mountDom()
@@ -100,10 +101,10 @@ test("a plain terminal keeps the tab row and turns Conversation and Terminal off
     </div>
   )
   const view = rtl.render(row(true))
-  const tab = (name: string) => view.getByRole("tab", { name })
+  const tab = (name: string | RegExp) => view.getByRole("tab", { name })
   expect(tab("Terminal").getAttribute("aria-disabled")).toBe("true")
   expect(tab("Terminal").getAttribute("aria-selected")).toBe("true")
-  expect(tab("Conversation").getAttribute("aria-disabled")).toBe("true")
+  expect(tab(CONVERSATION_TAB).getAttribute("aria-disabled")).toBe("true")
   rtl.fireEvent.click(tab("Terminal"))
   expect(onChange).not.toHaveBeenCalled()
   // From Files or Feedback the Terminal tab leads back to the shell.

@@ -7,6 +7,7 @@ import {
   SquareTerminalIcon,
   XIcon,
 } from "lucide-react"
+import type { ReactNode } from "react"
 import type { useTerminalLayout } from "../agent-window/layout.tsx"
 import { openTabForKey } from "../kit/tab-keys.ts"
 import { Hint } from "./Hint.tsx"
@@ -108,6 +109,7 @@ export function RightSidebarHeader({
   headerToggle,
   onChooseFiles,
   onClose,
+  status,
 }: {
   label: string
   shared: boolean
@@ -122,6 +124,8 @@ export function RightSidebarHeader({
   headerToggle: boolean
   onChooseFiles: () => void
   onClose: () => void
+  /** What the task's agent does now, one click away. */
+  status?: ReactNode
 }) {
   const filesTab = (
     <button
@@ -171,6 +175,7 @@ export function RightSidebarHeader({
           </>
         )}
       </div>
+      {status}
       <TerminalExpandButton show={shared && !sheet && open} terminalLayout={terminalLayout} />
       {/* The active agent's menu stays in the same slot on every tab. */}
       {taskAgent && open && terminalLayout ? (

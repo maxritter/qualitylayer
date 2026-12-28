@@ -7,8 +7,9 @@ import { factoryStageDoc } from "./model-tabs.ts"
 import { openReviewWorkspace } from "./review-workspace/open.ts"
 import type { RunWindow } from "./run-context.tsx"
 import { taskAgentRuns } from "./runs-api.ts"
-import { type BannerPendingApproval, useTaskAttentionAction } from "./shell/AttentionBanner.tsx"
-import { focusAgentInput, revealStageDecision } from "./shell/reveal.ts"
+import type { BannerPendingApproval } from "./shell/PermissionAnswer.tsx"
+import { focusAgentInput, revealStageDecision, showAgentTerminal } from "./shell/reveal.ts"
+import { useTaskAttentionAction } from "./shell/use-task-attention.ts"
 import type { useTaskViewController } from "./task-view-controller.ts"
 import type { TaskViewProps } from "./task-view-types.ts"
 
@@ -18,7 +19,7 @@ function runsThisTask(run: RunWindow, task: string): boolean {
   return run.task === task || (run.purpose.kind === "task" && run.purpose.task === task)
 }
 
-/** The permission this task's session asks for, answered from the banner. */
+/** The permission this task's session asks for, answered from the row beside its name. */
 function bannerApprovalOf(props: TaskViewProps, c: Controller): BannerPendingApproval | null {
   const run = c.windows?.runs.find(
     (entry) => entry.pendingApproval !== undefined && runsThisTask(entry, c.task.id),
@@ -35,6 +36,7 @@ function bannerApprovalOf(props: TaskViewProps, c: Controller): BannerPendingApp
     onFocusTerminal: () => {
       c.terminalLayout?.setPanel("terminal")
       props.onRail(true)
+      showAgentTerminal()
     },
   }
 }
@@ -64,7 +66,9 @@ async function wakeAgent({ api, onCopy, reload }: TaskViewProps, c: Controller) 
     const res = await api.wakeTask(c.task.id)
     if (res.wake.status === "delivered") {
       toast.success(
-        res.wake.mode === "resumed" ? "Resuming agent session…" : "Wake-up delivered to the agent",
+        res.wake.mode === "resumed"
+          ? "Continuing the agent’s session…"
+          : "Wake-up delivered to the agent",
       )
     } else if (res.wake.status === "queued-for-external" && res.wake.copyCommand) {
       void onCopy(res.wake.copyCommand, "Wake command copied")
@@ -120,9 +124,7 @@ export function useTaskAttention(props: TaskViewProps, c: Controller, startBuild
     onOpenFactoryReadiness: (projectId, factoryId) => {
       props.go({ view: "factories", project: projectId, factoryId })
     },
-    onRevealTurn: () => {
-      c.turnFocusState.revealQuestion()
-    },
+    onRevealTurn: () => c.turnFocusState.revealQuestion(),
     onStartBuild: startBuild,
     ...(resumable ? { onResume: () => resumeSession(props, c, resumable) } : {}),
     onWake: () => wakeAgent(props, c),

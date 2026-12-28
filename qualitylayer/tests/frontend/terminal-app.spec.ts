@@ -2,6 +2,7 @@ import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process"
 import { join } from "node:path"
 import { expect, test } from "@playwright/test"
 import { FrameDecoder, type HostFrame, type ServerFrame } from "../../src/core/run/protocol.ts"
+import { CONVERSATION_TAB } from "../helpers/conversation-tab.ts"
 import { FIXTURE_LIFETIME } from "./fixtures.ts"
 
 type Fixture = {
@@ -146,7 +147,7 @@ test("New task connects after delayed host startup and restores Terminal from Co
     expect(created.task).toEqual(expect.any(String))
     await page.goto(`${f.base}/?in=app#/task/${created.task}`)
     const views = page.getByRole("tablist", { name: "Conversation, Terminal and Files" })
-    const conversation = views.getByRole("tab", { name: "Conversation", exact: true })
+    const conversation = views.getByRole("tab", { name: CONVERSATION_TAB })
     const terminal = views.getByRole("tab", { name: "Terminal", exact: true })
     await expect(conversation).toHaveAttribute("aria-selected", "true")
     await terminal.click()
@@ -235,7 +236,7 @@ test("a task-bound Agent starts in Conversation, takes real PTY input and surviv
       await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0)
     }
     const views = page.getByRole("tablist", { name: "Conversation, Terminal and Files" })
-    await expect(views.getByRole("tab", { name: "Conversation", exact: true })).toHaveAttribute(
+    await expect(views.getByRole("tab", { name: CONVERSATION_TAB })).toHaveAttribute(
       "aria-selected",
       "true",
     )
@@ -252,7 +253,7 @@ test("a task-bound Agent starts in Conversation, takes real PTY input and surviv
     await expect
       .poll(() => surface.locator(".xterm-accessibility-tree").textContent(), { timeout: 15000 })
       .toContain("typed-from-the-app-42")
-    await views.getByRole("tab", { name: "Conversation", exact: true }).click()
+    await views.getByRole("tab", { name: CONVERSATION_TAB }).click()
     const composer = page.getByRole("textbox", { name: "Message Codex", exact: true })
     await expect(composer).toBeEnabled()
     await composer.fill("printf 'attachment-message-42\\n'")
@@ -262,7 +263,7 @@ test("a task-bound Agent starts in Conversation, takes real PTY input and surviv
       buffer: Buffer.from("Synthetic browser upload\n"),
     })
     await views.getByRole("tab", { name: "Terminal", exact: true }).click()
-    await views.getByRole("tab", { name: "Conversation", exact: true }).click()
+    await views.getByRole("tab", { name: CONVERSATION_TAB }).click()
     await expect(composer).toHaveValue("printf 'attachment-message-42\\n'")
     await expect(page.getByRole("button", { name: "Remove build.log", exact: true })).toBeVisible()
     const conversationBounds = await page.locator(".cv").boundingBox()
@@ -333,9 +334,9 @@ test("a task-bound Agent starts in Conversation, takes real PTY input and surviv
     await page.getByRole("tab", { name: /^Files/ }).click()
     await expect(surface).toBeHidden()
     await page.getByRole("tab", { name: "Terminal", exact: true }).click()
-    await page.getByRole("button", { name: "Hide the sidebar", exact: true }).click()
+    await page.getByRole("button", { name: "Hide the agent and files", exact: true }).click()
     await expect(surface).toBeHidden()
-    await page.getByRole("button", { name: "Show the sidebar", exact: true }).click()
+    await page.getByRole("button", { name: /Show the agent and files$/ }).click()
     await page.getByRole("tab", { name: "Terminal", exact: true }).click()
     await expect(surface).toBeVisible()
     expect(
@@ -379,7 +380,7 @@ test("a task-bound Agent starts in Conversation, takes real PTY input and surviv
       stopped.getByRole("button", { name: "Read previous conversation", exact: true }),
     ).toBeVisible()
     await expect(
-      stopped.getByRole("button", { name: "Resume previous session", exact: true }),
+      stopped.getByRole("button", { name: "Continue previous session", exact: true }),
     ).toHaveCount(0)
     await expect(surface).toBeHidden()
     await expect.poll(async () => (await readRuns()).runs[0]?.status).toBe("stopped")
@@ -405,7 +406,7 @@ test("the stopped task's History can open an earlier conversation read-only", as
     await expect(page.getByTestId("task-view")).toBeVisible()
     const views = page.getByRole("tablist", { name: "Conversation, Terminal and Files" })
     const terminal = views.getByRole("tab", { name: "Terminal", exact: true })
-    const conversation = views.getByRole("tab", { name: "Conversation", exact: true })
+    const conversation = views.getByRole("tab", { name: CONVERSATION_TAB })
     await terminal.click()
     const stopped = page.getByTestId("agent-switch-ended")
     const previous = stopped.getByRole("button", {
@@ -517,7 +518,7 @@ test("Open a plain terminal opens shells in the exact task and artifact sidebars
         await page.request.get(`${f.base}/api/agent-runs`, { headers: { cookie: f.cookie } })
       ).json()) as { runs: { id: string; generation: number; status: string }[] }
     const openAgent = async () => {
-      const show = page.getByRole("button", { name: /^Show (Agent|Activity|Files|artifact)/ })
+      const show = page.getByRole("button", { name: /Show the agent and files$/ })
       const tab = page.getByRole("tab", { name: "Terminal", exact: true })
       await expect(show.or(tab).filter({ visible: true }).first()).toBeVisible()
       if (await show.isVisible()) await show.click()

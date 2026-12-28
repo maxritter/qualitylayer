@@ -1,6 +1,6 @@
 // The draft an agent made of this factory: what it does to the stages, its text one click away, what
 // keeps it from being saved, and the two ways out.
-import { FileDiffIcon, PencilLineIcon, SaveIcon, Trash2Icon, WorkflowIcon } from "lucide-react"
+import { CheckIcon, FileDiffIcon, PencilLineIcon, Trash2Icon, WorkflowIcon } from "lucide-react"
 import { useState } from "react"
 import type { FactoryDiagnostic, FactoryDraftState } from "../../factory-contracts.ts"
 import { Button } from "../components/ui/button.tsx"
@@ -101,7 +101,7 @@ export function FactoryDraftBar({
       <div className="fac-draft-row">
         <span className="fac-ready-state">
           <PencilLineIcon size={14} aria-hidden="true" />
-          Draft
+          The agent's draft
         </span>
         <DraftSummary stages={stages} draft={draft} />
         <div className="fac-ready-actions">
@@ -123,8 +123,8 @@ export function FactoryDraftBar({
             disabled={busy || !draft.valid}
             onClick={() => onSave(false)}
           >
-            <SaveIcon size={13} aria-hidden="true" />
-            Save
+            <CheckIcon size={13} aria-hidden="true" />
+            Use it
           </Button>
         </div>
       </div>

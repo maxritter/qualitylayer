@@ -210,6 +210,7 @@ export function Conversation(props: ConversationProps) {
           onShowUsage={() => (view.loaded?.usage ? setUsageOpen(true) : onShowTerminal())}
           working={view.working}
           recordLoaded={view.loaded !== undefined}
+          compacted={view.compacted}
           activity={view.activity}
           fileStatus={
             view.sessionTotal ? (

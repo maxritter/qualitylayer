@@ -20,14 +20,15 @@ export const escapeHtml = (text: string): string =>
 /** The page's elements in the order they stand, with their places in the text. */
 export function elementsOf(html: string): Element[] {
   const found: Element[] = []
-  const visit = (parent: Html.ParentNode) => {
-    for (const node of parent.childNodes) {
-      if (!("tagName" in node)) continue
-      found.push(node)
-      visit(node)
-    }
+  // A list instead of a call inside a call: a page may nest deeper than calls can.
+  const open: Html.ChildNode[] = [...parse(html, { sourceCodeLocationInfo: true }).childNodes]
+  open.reverse()
+  for (let node = open.pop(); node !== undefined; node = open.pop()) {
+    if (!("tagName" in node)) continue
+    found.push(node)
+    for (let at = node.childNodes.length - 1; at >= 0; at--)
+      open.push(node.childNodes[at] as Html.ChildNode)
   }
-  visit(parse(html, { sourceCodeLocationInfo: true }))
   return found
 }
 

@@ -41,7 +41,7 @@ function openingFactory(review: boolean, pressed: string | undefined) {
 function startLabel(m: ReturnType<typeof useNewTaskModel>, checking: boolean, review: boolean) {
   if (m.starting) return "Starting…"
   if (checking) return CHECKING
-  if (m.shared) return "Start from this plan"
+  if (m.shared && m.existing) return "Start from this plan"
   return review ? REVIEW.start : "Start planning"
 }
 

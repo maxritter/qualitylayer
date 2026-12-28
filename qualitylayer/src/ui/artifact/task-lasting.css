@@ -118,49 +118,6 @@
   font-size: 12.5px;
   font-weight: 500;
 }
-/* A draft open full size: in its bar after the title, its Draft mark and what it builds on; the
-   second opens the base in the Library. */
-.dg-rel {
-  display: inline-flex;
-  flex: 0 1 auto;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  overflow: hidden;
-  font-size: 12px;
-}
-.dg-kind {
-  flex: none;
-  padding: 1px 8px;
-  border: 1px dashed var(--ql-border-strong);
-  border-radius: 999px;
-  color: var(--ql-text-muted);
-  white-space: nowrap;
-}
-.dg-on {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  max-width: 260px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ql-text-muted);
-  font: inherit;
-  cursor: pointer;
-}
-.dg-on:hover {
-  color: var(--ql-text);
-}
-.dg-on:focus-visible {
-  border-radius: 4px;
-  outline: 2px solid var(--ql-accent);
-  outline-offset: 2px;
-}
-span.dg-on {
-  cursor: default;
-}
 
 /* Save to library: what the draft builds on, and the pages of a folder draft to take. */
 .kd-base {

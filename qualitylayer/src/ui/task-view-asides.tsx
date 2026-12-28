@@ -88,6 +88,7 @@ export function taskAsides(parts: TaskViewParts): TaskAsides {
       task={c.task}
       api={api}
       activity={c.slow}
+      shown={[c.view, props.viewedStageId, props.viewedAttemptId].join()}
       reload={reload}
       {...(onMarkCode ? { onMark: onMarkCode } : {})}
     />

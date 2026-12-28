@@ -7,7 +7,7 @@ import { focusChoice } from "./ChoiceList.tsx"
 const BLOCKED_WINDOW_SELECTOR =
   'input, textarea, select, a, summary, [contenteditable]:not([contenteditable="false"]), [role="menu"], [role="menuitem"]'
 
-const NAV_TAB_SELECTOR = '[role="tab"], .q-tab, #rs-tab-files, #rs-tab-comments'
+const NAV_TAB_SELECTOR = '[role="tab"], .tb-step, #rs-tab-files, #rs-tab-comments'
 
 function isWindowKeyBlocked(event: globalThis.KeyboardEvent, card: HTMLElement | null): boolean {
   if (event.defaultPrevented || card?.contains(event.target as Node)) return true

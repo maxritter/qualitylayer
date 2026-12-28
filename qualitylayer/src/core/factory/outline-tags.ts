@@ -34,7 +34,7 @@ const legacy = new Set([
 ])
 export const ignored = (tag: string) => legacy.has(wordOf(tag)) || /^icon:/i.test(tag)
 const CONDITION = /^(?:only when|if|when|unless|optional|needed)\b/i
-const OPTION = /^(?:folded|half|icon:.*|block:.*|only if\b.*)$/i
+const OPTION = /^(?:folded|half|icon:.*|block:.*|leave out|only if\b.*)$/i
 
 /** Whether a comma after this tag may be part of it: between names, or in the words of a condition. */
 function goesOn(tag: string, piece: string): boolean {
@@ -70,7 +70,7 @@ function unknownTag(tag: string, surface: PageSurface): string {
     return `"${tag}" is not on this page. It has ${partsOf(surface)
       .map((part) => part.id)
       .join(", ")}.`
-  return `Unknown tag "${tag}". Use "only if" or "block:".`
+  return `Unknown tag "${tag}". Use "only if", "leave out" or "block:".`
 }
 
 /** Reads one tag into the section; returns what is wrong with it, or null. */
@@ -83,8 +83,8 @@ export function applyTag(
   if (/^only if\b/.test(lower)) {
     section.onlyIf = tag.slice("only if".length).trim()
     if (section.onlyIf === "") return `Say when: "only if needed", "only if the UI changes".`
-  } else if (partsOf(surface).some((part) => part.id === partIdOf(tag)))
-    section.part = partIdOf(tag)
+  } else if (lower === "leave out") section.leaveOut = true
+  else if (partsOf(surface).some((part) => part.id === partIdOf(tag))) section.part = partIdOf(tag)
   else if (lower.startsWith("block:")) {
     if (section.block !== null) return "Choose one building block for this section."
     section.block = tag.slice("block:".length).trim()

@@ -17,6 +17,7 @@ import { summarizeChanges } from "../../src/ui/files/changes-card.ts"
 import { findChrome, pairedUrl } from "../helpers/chrome.ts"
 import { chromium } from "../helpers/chromium.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
+import { CONVERSATION_TAB } from "../helpers/conversation-tab.ts"
 import { fakeExecutable } from "../helpers/fakeExecutable.ts"
 import { ownedProcessOutput } from "../helpers/ownedProcessOutput.ts"
 import { runAgent } from "../helpers/scriptedAgent.ts"
@@ -144,12 +145,8 @@ async function closeCost(page: Page) {
 }
 
 async function openCost(page: Page) {
-  const button = page.getByRole("button", { name: "Cost", exact: true })
-  if (await button.isVisible()) await button.click()
-  else {
-    await page.getByTestId("task-more").click()
-    await page.getByRole("menuitem", { name: "What it cost", exact: true }).click()
-  }
+  await page.getByTestId("task-more").click()
+  await page.getByRole("menuitem", { name: /^What it cost/ }).click()
   await webExpect(costDialog(page)).toBeVisible()
   await webExpect(page.getByTestId("cost-panel")).toBeVisible()
 }
@@ -485,7 +482,7 @@ for (const fresh of [false, true])
         })
         await hook(actor, planSid, "UserPromptSubmit")
         await webExpect.poll(async () => (await detail()).outside?.phase).toBe("planning")
-        const convTab = page.getByRole("tab", { name: "Conversation", exact: true })
+        const convTab = page.getByRole("tab", { name: CONVERSATION_TAB })
         if (!(await convTab.isVisible())) await page.getByTestId("sidebar-button").click()
         await convTab.click()
         await webExpect(page.getByTestId("outside-lead")).toContainText(
@@ -531,12 +528,12 @@ for (const fresh of [false, true])
           "Building in Claude Code outside the App",
         )
         await webExpect(page.getByTestId("task-agent-launch")).toHaveCount(0)
-        // The step of the build T1 belongs to works; opened, it says what T1's agent does.
-        const step = page.locator('[data-testid="stage-item"][data-state="working"]')
+        // The step of the build T1 belongs to works and stands open: it says what T1's agent does.
+        const step = page.locator('[data-testid="slice"][data-status="run"]')
         await webExpect(step).toHaveCount(1)
-        await step.getByRole("button", { expanded: false }).click()
-        const part = step.getByTestId("stage-item-part").filter({ hasText: progress })
-        await webExpect(part).toContainText("Embed the version at build time")
+        const card = step.locator('[data-task-id="T1"]')
+        await webExpect(card).toContainText("Embed the version at build time")
+        await webExpect(card.getByTestId("task-line")).toContainText(progress)
 
         phase = "file attribution"
         const observer = realCtx({ env: repo.env, cwd: a })
@@ -724,7 +721,7 @@ process.exitCode = await child.exited;`,
         await visibleCost(final.currentCost, "verify-cost")
         await closeCost(page)
         await page.reload()
-        const convAfterReload = page.getByRole("tab", { name: "Conversation", exact: true })
+        const convAfterReload = page.getByRole("tab", { name: CONVERSATION_TAB })
         if (!(await convAfterReload.isVisible())) await page.getByTestId("sidebar-button").click()
         await convAfterReload.click()
         await webExpect(page.getByTestId("outside-lead")).toContainText("outside the App")

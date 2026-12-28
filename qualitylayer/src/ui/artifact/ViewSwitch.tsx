@@ -5,25 +5,19 @@ import { CopyPlusIcon, FileIcon } from "lucide-react"
 import { Segmented } from "../Segmented.tsx"
 
 export type ArtifactView = "page" | "variations"
-export type ArtifactViews = {
+type ArtifactViews = {
   value: ArtifactView
   /** How many variations the page has; the switch says it once there is one. */
   count: number
   onChange: (view: ArtifactView) => void
 }
 
-export function ViewSwitch({
-  value,
-  count,
-  onChange,
-  narrow,
-}: ArtifactViews & { narrow: boolean }) {
+export function ViewSwitch({ value, count, onChange }: ArtifactViews) {
   return (
     <Segmented
       size="sm"
       label="Artifact view"
       value={value}
-      iconOnly={narrow}
       options={[
         { id: "page", label: "Page", icon: <FileIcon />, hint: "The page as it is" },
         {

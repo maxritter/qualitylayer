@@ -44,8 +44,11 @@ export function NeedsYouCountProvider({
   return <NeedsYouContext.Provider value={value}>{children}</NeedsYouContext.Provider>
 }
 
-export function useNeedsYouCount(): number {
-  return useContext(NeedsYouContext).count
+/** How many tasks and questions wait for the person; with `except`, without that task's own. */
+export function useNeedsYouCount(except?: string): number {
+  const { count, items } = useContext(NeedsYouContext)
+  const own = items.filter((item) => item.own.task.id === except).length
+  return Math.max(0, count - own)
 }
 
 export function useNeedsYouInbox(): NeedsYouInbox {

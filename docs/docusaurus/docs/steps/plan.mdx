@@ -19,7 +19,7 @@ Your agent reads the code, asks only what you must decide and draws the Plan as 
   ]}
 />
 
-<Screenshot name="plan" alt="A Plan in the App: the page the agent drew, Approve Plan in the header and the agent's conversation beside it" caption="An example task in a fictional project." />
+<Screenshot name="plan" alt="A Plan in the App: the page the agent drew, Approve Plan at the top right and the agent's conversation beside it" caption="An example task in a fictional project." />
 
 ## Start a Plan {#start}
 
@@ -58,12 +58,12 @@ The Plan is one page, drawn for this change. A small change fits on about one sc
 
 <CardGroup cols={2}>
   <Card title="Before and after" icon="shapes">Every screen, message or number that changes, as it is today and as it will be. New parts are marked, and you can click the mockups to try them.</Card>
-  <Card title="How it works" icon="spline">A few plain steps, with the new part marked.</Card>
-  <Card title="What is in, and what is not" icon="list-todo">What you decided, what is left out and why.</Card>
+  <Card title="How it works" icon="spline">Where a picture explains it better than words, a diagram of the parts or of one run through them. New and changed parts are marked. Click a part to see what it does and what it is connected to.</Card>
+  <Card title="What is in, and what is not" icon="list-todo">What you decided and what your agent settled, what keeps working as today, what is left out and why.</Card>
   <Card title="How we prove it" icon="badge-check">One row for each result you can check, with what will prove it, such as a test, a screenshot or you. [Verify](verify.mdx#items) fills in the results.</Card>
 </CardGroup>
 
-Your agent chooses the sections and how each one looks. You can [name the sections it always includes](../factories/authoring.mdx#pages), for a factory, a repository or only for you. **Decided with you**, above the page, opens all your answers.
+Your agent chooses the sections and the form that shows each thing best: a screen, a diagram, a chart, a table of real rows or an output. You can [settle what it always shows or leaves out](../factories/authoring.mdx#pages), for a factory, a repository or only for you. **Decided with you**, above the page, opens all your answers.
 
 <Note>Behind the page stands `01-plan.md`, the exact agreement your agents build and check against, with **Done means** as the full text of each result. One approval covers both. If your agent can't draw a page, you read this document instead and approve as usual.</Note>
 
@@ -74,11 +74,11 @@ Your agent chooses the sections and how each one looks. You can [name the sectio
 <span id="diagrams"></span><span id="before-it-reaches-you"></span>
 
 <Steps>
-  <Step title="Settle your calls">A choice only you can make shows as **Your call**. If a [second opinion](../reference/settings.mdx#second-opinion) is still reading, you can read the Plan already; your agent folds its findings in. Approving before then asks you to confirm.</Step>
-  <Step title="Ask for changes">Press **Annotate** and click a spot, or select some words, then write what should change and send it. Your agent redraws the page, and **Compare** puts the version you last saw beside the new one. To change words yourself, press **Edit**, type on the page and press **Done**; your agent brings the document in line. While it does, **Approve Plan** says **Taking in your edit**, and a click still lets you approve. An approved page can no longer change.</Step>
+  <Step title="Settle your calls">A choice only you can make shows as **Your call**. If a [second opinion](../reference/settings.mdx#second-opinion) is still reading, approving asks you to confirm.</Step>
+  <Step title="Ask for changes">Press **Edit**. Click a text to change it yourself, or anything else to say what should change. **Done and send** gives it all to your agent, who redraws the page and brings the document in line. **⋯ › Compare with what I last saw** puts the two versions side by side.</Step>
   <Step title="Approve">
     <Tabs groupId="where">
-      <Tab value="app" label="In the App">**Approve Plan** in the header. The build starts the way [**Session mode**](../reference/settings.mdx#standard-defaults) says, or pick another way under **▾**.</Tab>
+      <Tab value="app" label="In the App">**Approve Plan** at the top right. The build starts the way [**Session**](../reference/settings.mdx#standard-defaults) says, or pick another way under **▾**.</Tab>
       <Tab value="agent" label="In my own agent">The page opens in your browser. Pick **Approve Plan** in your agent's chat, or approve in the App: both stay live and the first answer counts.</Tab>
     </Tabs>
   </Step>
@@ -89,11 +89,13 @@ Your agent chooses the sections and how each one looks. You can [name the sectio
 | **Continue in this session** | The planning session builds, keeping what it learned. It starts once its current turn ends. |
 | **Start a fresh build session** | A clean session starts on your Build defaults model and effort. |
 | **Choose where to build** | Pick the agent, model, effort and branch in [Start the build](implement.mdx#start-implement). |
-| **Schedule build…** | Approve now; the build starts at a time you pick or at the next quota reset. Shown for a planner in the App; for one in your own agent, pick **Later** in [Start the build](implement.mdx#start-implement). |
+| **Schedule build…** | Approve now; the build starts at a time you pick or at the next quota reset. For a planner in your own agent, pick **Later** in [Start the build](implement.mdx#start-implement) instead. |
 
-The menu leaves out the option the button already uses. With [**Plan approval**](../reference/settings.mdx#standard-defaults) on **Skip**, the Plan is approved for you and the build starts the same way.
+The menu leaves out the option the button already uses.
 
-Answering a question does not approve the Plan. If the page changes after you approved it, it says so, and **View the change** shows what is different.
+- Answering a question does not approve the Plan. While your agent takes in an edit, the button says **Taking in your edit**, and you can still approve.
+- You can no longer edit an approved page. If it changes anyway, it says so, and **View the change** shows what is different.
+- With [**Your approval**](../reference/settings.mdx#standard-defaults) in Plan on **Skip**, the Plan is approved for you and the build starts the same way.
 
 ## Other kinds of Plan {#a-bug}
 

@@ -2,6 +2,7 @@
 
 import {
   LANE_STAGES,
+  LANE_STATE_WORDS,
   type LaneRow,
   type LaneState,
   STATE_WORD,
@@ -40,6 +41,12 @@ function stageState(own: readonly LaneRow[], ran: readonly LaneRow[]): LaneState
     : defaultStageState(own, ran)
 }
 
+/** What a lane found, or why it did not run; a result that is only its state adds nothing. */
+function factOf({ result }: LaneRow): string[] {
+  const fact = withoutStateWord(result)
+  return fact === "" || LANE_STATE_WORDS.includes(fact) ? [] : [fact]
+}
+
 /** The stages of `LANE_STAGES`, numbered, from the lanes and the recheck's own state. */
 export function stageRows(
   lanes: readonly LaneRow[],
@@ -50,17 +57,25 @@ export function stageRows(
     if (stage.lanes.length === 0) return { n, name: stage.name, ...recheck }
     const own = lanes.filter((lane) => stage.lanes.includes(lane.id))
     const ran = own.filter((lane) => lane.state !== "skipped")
-    const facts = ran.flatMap((lane) => {
-      if (lane.result === "") return []
-      const fact = withoutStateWord(lane.result)
-      return fact === "" ? [] : [fact]
-    })
+    // A stage of which nothing ran says why instead.
+    const facts = (ran.length > 0 ? ran : own).flatMap(factOf)
     return { n, name: stage.name, state: stageState(own, ran), result: facts.join(", ") }
   })
 }
 
+const NOT_NEEDED = "not needed"
+/** A person switched it off: that it did not run is said, never that nothing needed it. */
+const SWITCHED_OFF = /\boff in Settings\b/
+
+/** `Not needed`, with the reason where there is one; `Not run` for a check that is off. */
+function skippedDetail(reason: string): string {
+  if (SWITCHED_OFF.test(reason)) return `Not run · ${reason}`
+  return reason === "" || reason === NOT_NEEDED ? "Not needed" : `Not needed · ${reason}`
+}
+
 /** The words after a stage's name: its state when it is not done, then its facts. */
 function stageDetail(row: StageRow): string {
+  if (row.state === "skipped") return skippedDetail(row.result)
   const word = row.state === "done" ? "" : STATE_WORD[row.state]
   return [word, row.result].filter((part) => part !== "").join(" · ") || "done"
 }

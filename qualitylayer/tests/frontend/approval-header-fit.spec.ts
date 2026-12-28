@@ -1,24 +1,23 @@
 import { expect, test } from "./fixtures.ts"
 import { openMoment, stepTab, TASK_STEP_NAMES, tooltipsSettled } from "./task-helpers.ts"
 
-test("Verify's separate Pull request and Approve remain reachable when the header wraps", async ({
+test("Verify's Request changes, Approve and More remain reachable at every width", async ({
   page,
 }, info) => {
   await openMoment(page, "verify")
   const actions = page.getByTestId("review-approval-actions")
-  // The pull request control reads "Request review on GitHub…" since v16; its test id stays.
-  const pullRequest = actions.getByTestId("pull-request")
+  const more = page.getByTestId("task-more")
   const changes = actions.getByTestId("stage-gate-changes")
-  const approve = actions.getByRole("button", { name: "Approve", exact: true })
+  const approve = actions.getByRole("button", { name: "Approve result", exact: true })
   await expect(actions.getByRole("button", { name: "Approval options", exact: true })).toHaveCount(
     0,
   )
   for (const width of [1920, 1440, 1280, 1100, 1024, 900, 820, 760]) {
     await page.setViewportSize({ width, height: 900 })
     for (const [name, control] of [
-      ["Pull request", pullRequest],
       ["Request changes", changes],
       ["Approve", approve],
+      ["More", more],
     ] as const) {
       await expect(control).toBeVisible()
       const visible = await control.evaluate((button) => {
@@ -35,14 +34,14 @@ test("Verify's separate Pull request and Approve remain reachable when the heade
         true,
       )
     }
-    await pullRequest.focus()
-    await page.keyboard.press("Tab")
-    await expect(changes).toBeFocused()
+    await changes.focus()
     await page.keyboard.press("Tab")
     await expect(approve).toBeFocused()
+    await page.keyboard.press("Tab")
+    await expect(more).toBeFocused()
     await page.keyboard.press("Shift+Tab")
     await page.keyboard.press("Shift+Tab")
-    await expect(pullRequest).toBeFocused()
+    await expect(changes).toBeFocused()
     await tooltipsSettled(page)
     if (width === 1024 || width === 1440)
       await page.screenshot({ path: info.outputPath(`review-approval-${width}.png`) })

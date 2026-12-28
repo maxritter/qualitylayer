@@ -46,18 +46,20 @@ Ask in plain words; your agent picks the skill. An ordinary coding request does 
 
 ## Models and reviews
 
-Pick the agent, model and effort for each task. The planning agent also draws the page you decide on; when a model can't, you read the same content as a plain document and approve as usual. Plans start on High effort, builds on Medium ([Settings › Models](../reference/settings.mdx#models)). OpenCode models without effort levels use their own defaults.
+Pick the agent, model and effort for each task. Plans start on High effort, builds on Medium ([Settings › Models](../reference/settings.mdx#models)).
 
 | Agent | Model choices |
 | --- | --- |
 | Claude Code | Opus, Sonnet, Fable and Haiku. **Reviewer** lists only these, because its subagents take no other ID |
 | Codex | The models your Codex account offers, as Codex lists them; a default your plan lacks moves to Codex's own model |
-| Pi / Oh My Pi / OpenCode | Provider-qualified IDs, such as `openai/gpt-6.3-astra`; subscription providers such as `github-copilot` or `openai-codex` work too |
+| Pi / Oh My Pi / OpenCode | Provider-qualified IDs, such as `openai/gpt-6.3-astra`; subscription providers such as `github-copilot` or `openai-codex` work too. OpenCode models without effort levels use their own defaults |
 | Antigravity | A model, then one of the effort levels it offers; it launches with the exact ID, such as `gemini-4-neon-high` |
 | Cursor | Effort is part of the model name, such as Opus 5.5 (High) |
 | GitHub Copilot | Auto works on every plan; paid plans can choose Claude Opus 5.5 |
 
-Codex, OpenCode and Cursor list the models their own clients report; a chosen model they no longer offer shows **· not offered**. The other menus list the models QualityLayer knows. Except for Cursor, **Add a model…** takes any ID the agent accepts, such as a custom Antigravity model you pass to `agy --model`. OpenCode's Ollama provider waits up to 15 minutes for a reply; set `providers.ollama.settings.headerTimeout` in OpenCode to change that.
+- **Where the list comes from:** Codex, OpenCode and Cursor report their own models; one they no longer offer shows **· not offered**. The other menus list the models QualityLayer knows.
+- **Another model:** except for Cursor, **Add a model…** takes any ID the agent accepts, such as one you pass to `agy --model`.
+- **Ollama in OpenCode** waits up to 15 minutes for a reply; `providers.ollama.settings.headerTimeout` in OpenCode changes that.
 
 Reviewers work in a separate context and edit nothing. Cursor and Antigravity review disposable copies and stop at the first tool that is not read-only ([choosing reviewers](../reference/settings.mdx#second-opinion)).
 
@@ -79,11 +81,7 @@ After a crash, stop the old run and ask "Using QL, continue verification of task
 
 ### Permission modes {#permission-modes}
 
-On a new install, agents run without permission prompts: each starts in the last mode listed below, and edits files and runs commands without asking. An existing install keeps its choice.
-
-Change it for all agents under **Settings › Agents › Permission prompts**. With **Keep their prompts**, each agent asks as its own settings say: Claude Code rarely, Codex when it leaves its sandbox. A mode saved for one agent wins. Hook review, sign-in and another agent's folder trust can still ask when it starts.
-
-A new task opens with the agent and choices you last planned with. A build that continues the planning session keeps its choices, including permission changes you accepted; a fresh build session starts on your Build defaults.
+On a new install, agents edit files and run commands without asking: each starts in the last mode listed below. Change it for all of them under **Settings › Agents › Permission prompts**.
 
 | Agent | Modes |
 | --- | --- |
@@ -97,13 +95,19 @@ A new task opens with the agent and choices you last planned with. A build that 
 | Oh My Pi | Ask first, Accept edits, Bypass |
 | GitHub Copilot | Manual Approval, Assisted Permissions, Allow All; older sessions use the Terminal view's `/permissions` menu |
 
+- An existing install keeps its choice, and a mode saved for one agent wins.
+- With **Keep their prompts**, each agent asks as its own settings say: Claude Code rarely, Codex when it leaves its sandbox.
+- Hook review, sign-in and another agent's folder trust can still ask when it starts.
+- A new task opens with the agent and choices you last planned with. A build that continues the planning session keeps them, including permission changes you accepted; a fresh one starts on your Build defaults.
+
 <Warning>Switching a running session to Bypass, Full access or Run everything asks you to confirm first. **Apply changes** switches after the current turn and keeps the conversation. Pi has no bypass switch, and OpenCode keeps explicit denials. Your Plan and final approvals still apply.</Warning>
 
 ### Plan limits {#plan-limits}
 
-**Claude Code**, **Antigravity**, **Codex** and **GitHub Copilot** show the usage windows their records report, such as **5 hours** and **This week · 58 % used**. [Settings › Usage](../reference/settings.mdx#usage) switches the readings to **Remaining** and can show them in the macOS menu bar. Agents billed by use show the session's estimated cost instead.
+**Claude Code**, **Antigravity**, **Codex** and **GitHub Copilot** show the usage windows their records report, such as **This week · 58 % used**. Agents billed by use show the session's estimated cost instead.
 
-When one of them stops at its limit, the task shows **Limit · resets 17:23**. With **Resume when a limit resets** on, QualityLayer continues the session then; **Cancel resume** stops that. Otherwise copy the command that continues it.
+- [Settings › Usage](../reference/settings.mdx#usage) switches the readings to **Remaining** and can show them in the macOS menu bar.
+- At its limit, the task shows **Limit · resets 17:23**. With **Resume when a limit resets** on, QualityLayer continues the session then; **Cancel resume** stops that. Otherwise copy the command that continues it.
 
 ## How QualityLayer finds your agents {#finding-agents}
 
@@ -124,7 +128,9 @@ When one of them stops at its limit, the task shows **Limit · resets 17:23**. W
 
 ## Setup and removal
 
-`qualitylayer agents list` and `qualitylayer agents check` show what **Settings › Agents** shows; `qualitylayer agents repair <agent>` puts QualityLayer's skills and hooks back in one agent. Pi's files go to `~/.pi/agent`, Oh My Pi's to `~/.omp/agent`, OpenCode's to `~/.config/opencode`, GitHub Copilot's to `~/.copilot`. Updates replace only unchanged files QualityLayer owns; uninstall keeps your logins, settings, session history and edited files.
+- `qualitylayer agents list` and `qualitylayer agents check` show what **Settings › Agents** shows; `qualitylayer agents repair <agent>` puts QualityLayer's skills and hooks back in one agent.
+- Pi's files go to `~/.pi/agent`, Oh My Pi's to `~/.omp/agent`, OpenCode's to `~/.config/opencode`, GitHub Copilot's to `~/.copilot`.
+- Updates replace only unchanged files QualityLayer owns; uninstall keeps your logins, settings, session history and edited files.
 
 <NextSteps items={[
   { title: "Other agents", href: "/docs/agents/other", text: "Any agent that runs shell commands, through the CLI." },

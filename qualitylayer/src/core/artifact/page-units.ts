@@ -4,6 +4,7 @@
 // this list. The page is told tag, words and position of each; it can name one, never a place in the file.
 
 import { type DefaultTreeAdapterTypes as Html, parse } from "parse5"
+import { tagsOf } from "../spans.ts"
 import type { SourceRange, StyledTag } from "./source-style.ts"
 
 /** An element inside a text: its words can change with it, or it stays as it is (`fixed`). */
@@ -114,7 +115,8 @@ function isLine(element: Html.Element, read: UnitReader): boolean {
 }
 
 /** A page another file generates: a change here would be lost with its next build. */
-const isGenerated = (html: string) => /<meta\b[^>]*name=["']ql:source-digest["']/i.test(html)
+export const isGenerated = (html: string) =>
+  tagsOf(html, /<meta\b/i).some((tag) => /name=["']ql:source-digest["']/i.test(tag))
 
 const mayBeLine = (element: Html.Element) =>
   ALWAYS_TEXT.has(element.tagName) || MAY_BE_TEXT.has(element.tagName)

@@ -5,6 +5,7 @@ import { expect, test } from "bun:test"
 import { mkdirSync } from "node:fs"
 import { join } from "node:path"
 import type { Page } from "@playwright/test"
+import { artifactTools, commentHere, startEdit } from "../helpers/artifactView.ts"
 import { findChrome, pairedUrl } from "../helpers/chrome.ts"
 import { chromium } from "../helpers/chromium.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
@@ -94,24 +95,27 @@ for (const theme of ["light", "dark"] as const)
         )
         await entered(view)
         await webExpect(frame.locator("#pay")).toHaveText("Pay")
-        await webExpect(views.getByRole("radio", { name: "Page" })).toBeChecked()
-        // One row holds the task and the artifact's tools.
+        // The switch comes with the first variation.
+        await webExpect(views).toHaveCount(0)
+        // Two rows hold the task, its steps and the artifact's tools.
         const main = await view.locator("main.ir-artifact-workspace").boundingBox()
-        expect(main?.y ?? 999).toBeLessThanOrEqual(50)
+        expect(main?.y ?? 999).toBeLessThanOrEqual(100)
         await shot(view, `${theme}-1-page`)
 
-        // Feedback says where the change goes, and starts with the page.
-        await view.getByTestId("artifact-feedback").click()
+        // A comment says where the change goes, and starts with the page.
+        await startEdit(view)
         await frame.locator("#pay").click()
+        await commentHere(view)
         const where = view.getByRole("radiogroup", { name: "Where the change goes" })
         await webExpect(where.getByRole("radio", { name: "Change this page" })).toBeChecked()
         await where.getByRole("radio", { name: "Try as a variation" }).click()
         await shot(view, `${theme}-2-feedback`)
         await view.keyboard.press("Escape")
-        await view.keyboard.press("Escape")
+        await button("Cancel").click()
 
         // The empty place beside the page says what this view is for.
-        await to(/^Variations/)
+        await artifactTools(view).click()
+        await view.getByRole("menuitem", { name: "Try a variation" }).click()
         await webExpect(view.getByRole("heading", { name: "Try another version" })).toBeVisible()
         await shot(view, `${theme}-3-first`)
         await button("Copy and edit it myself").click()

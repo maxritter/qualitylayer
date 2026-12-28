@@ -97,6 +97,38 @@
   opacity: 1;
   accent-color: var(--ql-accent);
 }
+.q-share-check small {
+  display: block;
+  color: var(--ql-text-muted);
+  font-size: 12.5px;
+}
+/* Four choices in one row of the card. */
+.q-share .q-share-lives [data-slot="segmented-item"] {
+  padding-inline: 6px;
+}
+.q-share-going {
+  display: grid;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--ql-line);
+  border-radius: 8px;
+}
+.q-share-going .q-share-mono {
+  color: var(--ql-text);
+}
+.q-share-ask {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.q-share :is(.q-share-row, .q-export-error) .q-link {
+  font-size: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .q-share-wait {
   color: var(--ql-text-dim);
 }
@@ -117,6 +149,10 @@
 .q-share-actions .q-export-go {
   flex: 1;
   width: auto;
+}
+.q-share-came > summary {
+  color: var(--ql-text-muted);
+  font-size: 12.5px;
 }
 .q-share-came ul {
   display: grid;

@@ -23,7 +23,7 @@ import { keepRequest } from "../run/request-draft.ts"
 import type { RunStanding } from "../run-standing.ts"
 import { useProjectLooks } from "../sidebar/look-context.tsx"
 import { projectLabel } from "../sidebar/project-model.ts"
-import { type AskSettings, askScope } from "./FactoryAgentPanel.tsx"
+import { type AskSettings, askScope } from "./FactoryAsk.tsx"
 import { blueprintName, type StartFactory } from "./FactoryCards.tsx"
 import { type CopyRequest, FactoryCopyDialog } from "./FactoryCopyDialog.tsx"
 import { FactoryDirectoryView } from "./FactoryDirectoryView.tsx"
@@ -46,6 +46,8 @@ export type FactoryPageProps = {
   /** The repository the page is scoped to; empty for built-in blueprints and personal defaults. */
   projectId: string
   projectName?: string
+  /** The address named no repository: `projectId` is only where a factory of its own may stand. */
+  projectGuessed?: boolean
   checkoutId?: string
   initialFactoryId?: string
   runsRevision?: string
@@ -73,6 +75,8 @@ export type FactoryPageProps = {
   draftApi?: FactoryDraftApi | null
   /** Which agents this computer has and the person's defaults, for the first request. */
   agents?: AskSettings
+  /** Saves a setting of this computer, e.g. a role's agent; without it the roles are read only. */
+  onConfig?: (patch: unknown) => Promise<void>
 }
 
 function useNav(props: FactoryPageProps) {
@@ -202,7 +206,7 @@ function FactoryPageInner(props: FactoryPageProps): ReactElement {
   const openFactory = (projectId: string, factoryId: string) =>
     navigate({ factoryId, project: projectId })
   const askAgent = (projectId: string, factoryId: string) =>
-    setPanel({ factory: panelKey(projectId, factoryId), tab: "agent" })
+    setPanel({ factory: panelKey(projectId, factoryId), side: "ask" })
   const openNewFactory = (projectId?: string, template?: string) =>
     setNewFactory(newFactoryRequest(projectId, template))
 

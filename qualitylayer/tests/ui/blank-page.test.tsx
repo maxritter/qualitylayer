@@ -149,3 +149,42 @@ test("only the frame's own watcher is heard, and what it says is bounded", () =>
     readPaint({ type: "ql:paint", state: "blank", theme: "blue", error: "x".repeat(900) }),
   ).toEqual({ error: "x".repeat(300) })
 })
+
+test("a frame starts from the page as it is now whenever it loads again, and only then", () => {
+  const page = (words: string) => `<main>${words}</main>`
+  const view = rtl.render(drawn({ html: page("first"), now: page("first") }))
+  const holds = () => /<main>(.*?)<\/main>/.exec(frameOf(view).srcdoc)?.[1]
+  const show = (html: string, now: string) =>
+    view.rerender(drawn({ html: page(html), now: page(now) }))
+  // What the person types is in the frame already.
+  show("first", "mine")
+  expect(holds()).toBe("first")
+  say(view, { state: "blank", theme: "dark" })
+  rtl.fireEvent.click(view.getByRole("button", { name: "Try again" }))
+  expect(holds()).toBe("mine")
+  // Another version is loaded, and the very first one again when it is put back.
+  show("third", "third")
+  expect(holds()).toBe("third")
+  show("first", "first")
+  expect(holds()).toBe("first")
+  // It holds that very page, and the person typed in it: only a new frame shows it as it was.
+  show("first", "typed")
+  const before = frameOf(view)
+  show("other", "first")
+  expect(holds()).toBe("first")
+  expect(frameOf(view)).not.toBe(before)
+  view.unmount()
+  const anew = rtl.render(drawn({ html: page("first"), now: page("mine") }))
+  expect(frameOf(anew).srcdoc).toContain(page("mine"))
+})
+
+test("what a page says of itself while it is out of sight is not taken as trouble", () => {
+  const told = mock((_trouble: unknown) => {})
+  const at = (hidden: boolean) => <div hidden={hidden}>{drawn({ onTrouble: told })}</div>
+  const view = rtl.render(at(true))
+  say(view, { state: "blank", theme: "dark" })
+  expect(told.mock.calls.every(([trouble]) => trouble === null)).toBe(true)
+  view.rerender(at(false))
+  say(view, { state: "blank", theme: "dark" })
+  expect(told).toHaveBeenLastCalledWith({ theme: "dark" })
+})

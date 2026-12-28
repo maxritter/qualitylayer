@@ -1,7 +1,6 @@
 // The Review workspace: the change read like a pull request's Files changed, in the whole window. Opened from the
 // Review step (Your turn's code row, Look here, any file in Built slice by slice) and from a pull request thread's
-// Open the line; Esc or Exit (the filled button after the viewed count; Finish code review is the exit while a decision waits, and
-// beside Send your review a teammate's Exit is the plain one) returns to the step page. Comments are drafts until Finish code review; a question
+// Open the line; Esc or a click on any step returns to its page. Comments are drafts until the decision; a question
 // goes at once to the session waiting at Review, or to a fresh helper. Illustrative data from QL.data.pr; nothing is
 // sent or stored.
 // File reads keep at most four requests in flight and put the selected file next. Changing selection or
@@ -14,6 +13,23 @@
 // and Mark slice viewed; FileHeader appends the slice tree's file note; ReadingControls offers Focus
 // (collapse left tree), conditional Round delta filter (when >=2 round commits exist), and conditional
 // Diagrams toggle (inline Slice flow architecture graph + task Mermaid diagrams).
+/* The task's two rows above its open code (TaskTopBar.tsx, StepTrack.tsx, CodeTools.tsx). `views` are the View menu's groups. */
+window.QL.CodeRows = function CodeRows({ title, under, chat, decision, files, viewed, total, onStep, onPrevious, onNext, views }) {
+  const { Icon, IconBtn, Btn } = window.QL;
+  const [open, setOpen] = React.useState(false);
+  const steps = [["plan", "Plan", 1], ["implement", "Implement", 1], ["verify", "Verify", 0.5]];
+  return <div className="code-rows">
+    <div className="code-row-1">{under ? <><button type="button" className="btn sm quiet" title={"Back to " + under} onClick={onStep}><Icon name="arrow-left" size={14} /><span>{under}</span></button><span className="dim" aria-hidden="true">/</span><b>Code</b></> : <b title={title}>{title}</b>}<span className="sp" />{decision}</div>
+    <div className="workspace-track two-rows">
+      <nav className="connected-steps s3" aria-label={chat ? "The Chat’s pages" : "Task steps"}>{chat ? <button type="button" onClick={onStep}><Icon name="messages-square" size={14} /><span>Chat</span></button> : steps.map(([id, name, fill]) => <button type="button" key={id} onClick={onStep}><i className={"mk " + (fill === 1 ? "done" : "you")} data-step={id} aria-hidden="true"><window.QL.StepRing fill={fill} /></i><span>{name}</span></button>)}<button type="button" className="tb-code-tab" aria-current="step"><Icon name="file-diff" size={14} /><span>Code</span><small>{files}</small></button></nav>
+      <span className="dim" role="status">{viewed} of {total} viewed</span>
+      <IconBtn icon="chevron-up" label="Previous file" onClick={onPrevious} /><IconBtn icon="chevron-down" label="Next file" onClick={onNext} />
+      <span className="code-view"><Btn sm quiet icon="sliders-horizontal" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>View<Icon name="chevron-down" size={13} /></Btn>
+        {open ? <div className="pop menu" role="menu" aria-label="How the code is shown">{views.map((group, at) => <React.Fragment key={group[0].label}>{at ? <div className="menu-sep" /> : null}{group.map(({ label, icon, on, pick }) => <button key={label} type="button" role="menuitemradio" aria-checked={on} className="mi" onClick={() => { setOpen(false); pick(); }}><Icon name={icon} size={14} /><span>{label}</span>{on ? <Icon name="check" size={13} /> : <span className="n" />}</button>)}</React.Fragment>)}</div> : null}</span>
+    </div>
+  </div>;
+};
+
 (function () {
   const QL = window.QL;
   const { Icon, Btn, fmt } = QL;
@@ -267,30 +283,6 @@
     checked: "fixed in {commit} and checked",
   };
 
-  function FinishPop({ app, comments, onClose, onRequest, remaining = 0, onMarkRemaining }) {
-    const changes = comments.filter((c) => c.kind !== "question" && !c.fix);
-    const popup = React.useRef(null);
-    React.useEffect(() => {
-      if (!onMarkRemaining) return;
-      const before = document.activeElement;
-      popup.current?.focus();
-      return () => { if (before?.isConnected) before.focus(); };
-    }, []);
-    return (
-      <div ref={popup} tabIndex={onMarkRemaining ? -1 : undefined} className="rw-pop" role="dialog" aria-label="Finish code review" onKeyDown={(event) => { if (!onMarkRemaining || event.key !== "Tab") return; const buttons = [...popup.current.querySelectorAll("button:not(:disabled),input:not(:disabled)")]; const first = buttons[0], last = buttons.at(-1); if (event.shiftKey && (document.activeElement === first || document.activeElement === popup.current)) { event.preventDefault(); last?.focus(); } else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); } }}>
-        <div className="rw-pop-h"><b>Finish code review</b><button type="button" className="ib" aria-label="Close" onClick={onClose}><Icon name="x" size={14} /></button></div>
-        {changes.length ? <ul className="rw-pop-l">{changes.map((c) => <li key={c.id}><code>{c.file.split("/").pop()}</code><span className="dim">line {c.line}</span><span className="t">{c.text}</span></li>)}</ul> : <p className="rw-pop-e dim">No change requests yet. Questions were sent as you asked them.</p>}
-        {remaining > 0 && onMarkRemaining ? <div className="rf-finish-progress"><b>{remaining} {remaining === 1 ? "file is" : "files are"} not marked viewed</b><p>Viewed records your reading progress. After finishing, you decide whether to approve on Review.</p></div> : null}
-        <div className="rw-pop-c">
-          {remaining > 0 && onMarkRemaining ? <button type="button" className={"rw-ch" + (changes.length ? "" : " rec")} onClick={() => { onMarkRemaining(); app.set({ workspace: null, navOpen: app.s.wsPrev?.navOpen ?? true, railOpen: app.s.wsPrev?.railOpen ?? true }); }}><span className="n"><Icon name="check" size={13}/></span><span><b>Mark remaining viewed &amp; finish</b><small>Marks the {remaining} remaining files in this review and returns to the final decision.</small></span></button> : null}
-          <button type="button" className={"rw-ch" + (changes.length ? " rec" : "")} onClick={() => { if (changes.length) { onRequest(); onClose(); app.toast(fmt.plural(changes.length, "change request") + " went to " + app.v.agent.name + "; each thread shows how its fix goes."); } else app.set({ workspace: null, navOpen: app.s.wsPrev?.navOpen ?? true, railOpen: app.s.wsPrev?.railOpen ?? true }); }}><span className="n">1</span><span><b>{changes.length ? "Request changes" : "Back to the decision"}</b><small>{changes.length ? "Your " + fmt.plural(changes.length, "comment") + " are saved for the agent; each thread shows its next response." : onMarkRemaining ? "Return to Review to make your final decision." : "Return to Review to make your final decision."}</small></span></button>
-          {changes.length ? <button type="button" className="rw-ch" onClick={() => { app.set({ workspace: null, navOpen: app.s.wsPrev?.navOpen ?? true, railOpen: app.s.wsPrev?.railOpen ?? true }); }}><span className="n">2</span><span><b>Back to the decisions</b><small>Keeps your comments with this review. Approval does not send them to the agent.</small></span></button> : null}
-          <button type="button" className="rw-ch" onClick={onClose}><span className="n">{changes.length ? 3 : 2}</span><span><b>Keep reading</b><small>Nothing is sent; the comments stay as drafts.</small></span></button>
-        </div>
-      </div>
-    );
-  }
-
   function ReviewWorkspace({ app }) {
     const { s } = app;
     const deciding = (s.route.step || app.v.stage) === "review";
@@ -307,7 +299,17 @@
       // Row chrome: border, padding, checkbox, icon, gaps and the comment count.
       return Math.min(420, Math.max(288, Math.ceil(widest + 112)));
     }, [files]);
-    const [split, setSplit] = useState(true);
+    // Until the person chooses, the diff column's own width decides: two sides need 860 px.
+    const [chosenSplit, setSplit] = useState(null);
+    const [wide, setWide] = useState(true);
+    const split = chosenSplit ?? wide;
+    useEffect(() => {
+      const column = document.querySelector(".rw-main");
+      if (!column) return;
+      const watch = new ResizeObserver(() => setWide(column.clientWidth >= 860));
+      watch.observe(column);
+      return () => watch.disconnect();
+    }, []);
     const [focusMode, setFocusMode] = useState(false);
     const [scopedSlice, setScopedSlice] = useState(null);
     const [sinceR1, setSinceR1] = useState(false);
@@ -317,7 +319,6 @@
     // Comments outlive the workspace: closed and opened again, their threads show how the fix went.
     const [comments, setComments] = useState(() => window.__rwComments || []);
     useEffect(() => { window.__rwComments = comments; }, [comments]);
-    const [finish, setFinish] = useState(false);
     // Verify's findings, and those of reviewers asked here; kept across openings like the comments.
     const [findings, setFindings] = useState(() => window.__rwFindings || FINDINGS);
     useEffect(() => { window.__rwFindings = findings; }, [findings]);
@@ -345,7 +346,7 @@
       const onKey = (e) => {
         if (e.target.closest && e.target.closest("textarea,input")) return;
         const i = files.findIndex((f) => f[0] === current);
-        if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); finish ? setFinish(false) : close(); }
+        if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); }
         else if (e.key === "j" && i < files.length - 1) go(files[i + 1][0]);
         else if (e.key === "k" && i > 0) go(files[i - 1][0]);
         else if (e.key === "v") setViewed((v) => { const n = new Set(v); n.has(current) ? n.delete(current) : n.add(current); return n; });
@@ -370,22 +371,18 @@
     const markSliceViewed = () => setViewed((v) => { const n = new Set(v); activeSliceFiles.forEach((r) => n.add(r[0])); return n; });
     return (
       <div className={"rw" + (missingFile ? " rw-file-choice" : "") + (focusMode ? " rw-focus" : "")} role="region" aria-label="Review workspace" style={{ "--rw-tree": focusMode ? "0px" : treeWidth + "px" }}>
-        <div className="rw-top">
-          <span className="rw-crumb"><span className="dim">{t.title}</span><QL.Seg value="code" options={[{ value: "page", label: "Result" }, { value: "code", label: "Code · " + P.files + " files" }]} onChange={close} /><span className="dim rw-facts"> <span className="plus">+{P.add.toLocaleString("en-US")}</span> <span className="minus">−{P.del}</span></span></span>
-          <span className="sp" />
-          <span className="rw-prog" aria-label={read + " of " + P.files + " files viewed"}><span>{read} of {P.files} viewed</span><i><b style={{ width: (P.files>0?Math.round(read / P.files * 100):0) + "%" }} /></i></span>
-          <Btn sm quiet onClick={() => setFocusMode((f) => !f)} aria-pressed={focusMode}>{focusMode ? "Show tree" : "Focus"}</Btn>
-          <QL.Seg value={split ? "split" : "unified"} options={[{ value: "unified", label: "Unified" }, { value: "split", label: "Split" }]} onChange={(v) => setSplit(v === "split")} />
-          <QL.Seg value={sinceR1 ? "since" : "all"} options={[{ value: "all", label: "Round 2" }, { value: "since", label: "Since R1 (2)" }]} onChange={(v) => setSinceR1(v === "since")} />
-          <Btn sm quiet onClick={() => setShowSliceFlow((f) => !f)} aria-pressed={showSliceFlow}>{showSliceFlow ? "Back to diff" : "Change flow"}</Btn>
-          {!deciding ? <Btn sm pri icon="x" onClick={close}>Exit</Btn> : teammate ? <>
+        <QL.CodeRows title={t.title} under={underOf(app)} chat={!!QL.CHAT_TASK} files={P.files} viewed={read} total={P.files} onStep={close}
+          decision={!deciding ? null : teammate ? <>
             <span className="dim rw-from" title={"Read from your checkout of " + P.repo + ": " + P.branch + " at 7d2c1e0, fetched from its origin"}>{QL.data.me.name.split(" ")[0]}'s change · {P.branch} at 7d2c1e0</span>
             <Btn sm pri onClick={() => setSending(true)}>Send your review{comments.length ? " · " + comments.length : ""}</Btn>
-            <Btn sm icon="x" onClick={close}>Exit</Btn>
-          </> : <>
-            <Btn sm pri onClick={close}>Finish code review{pending ? " · " + pending : ""}</Btn>
-          </>}
-        </div>
+          </> : <><Btn sm icon="message-square">Request changes</Btn><Btn sm pri icon="check">Approve result</Btn></>}
+          onPrevious={() => go(files[Math.max(0, files.findIndex((r) => r[0] === current) - 1)][0])}
+          onNext={() => go(files[Math.min(files.length - 1, files.findIndex((r) => r[0] === current) + 1)][0])}
+          views={[
+            [{ label: "Split", icon: "columns-2", on: split, pick: () => setSplit(true) }, { label: "Unified", icon: "rows-2", on: !split, pick: () => setSplit(false) }],
+            [{ label: "Round 2", icon: "layers", on: !sinceR1, pick: () => setSinceR1(false) }, { label: "Since round 1 (2)", icon: "clock", on: sinceR1, pick: () => setSinceR1(true) }],
+            [{ label: "File tree", icon: "panel-left", on: !focusMode, pick: () => setFocusMode((f) => !f) }, { label: "Change flow", icon: "workflow", on: showSliceFlow, pick: () => setShowSliceFlow((f) => !f) }],
+          ]} />
         {focusMode ? null : <aside className="rw-tree" aria-label="Changed files">
           <label className="rw-filter"><Icon name="search" size={13} /><input placeholder="Filter files" aria-label="Filter files" /></label>
           {scopedSlice !== null ? <div className="rw-scope-bar" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "6px 10px", margin: "0 8px 6px", border: "1px solid var(--ql-accent)", borderRadius: 7, fontSize: 12 }}><span>Scoped to Slice {scopedSlice}</span><button type="button" className="lnk" onClick={() => setScopedSlice(null)}>All slices</button></div> : null}
@@ -448,15 +445,17 @@
           <span className="sp" />
           {deciding && pending ? <span className="rw-pend"><b>{pending}</b> {pending === 1 ? "change request goes" : "change requests go"} with your decision</span> : null}
         </div>
-        {finish ? <FinishPop app={app} comments={comments} onClose={() => setFinish(false)} onRequest={requestChanges} /> : null}
         {askingTeam ? <AskTeamPop onClose={() => setAskingTeam(false)} onAsk={(names) => { setAsked(names); app.toast("Pushed " + P.branch + " and asked " + names.map((n) => n.split(" ")[0]).join(" and ") + "; they get the App's notice and Slack."); }} /> : null}
         {sending ? <SendReviewPop app={app} comments={comments} onClose={() => setSending(false)} /> : null}
       </div>
     );
   }
 
+  /** The artifact or file the code lies over: its name leads back to it. */
+  const underOf = ({ s }) => s.route.view === "artifact" ? (QL.data.task.plan.artifacts.find((d) => d.id === s.route.artifactId) || QL.data.task.plan.artifacts[0]).title : s.reading && s.route.file ? s.route.file.replace(/^.*\//, "") : null;
+
   /** Opens the workspace at a file, keeping how the sidebars were so leaving restores them. */
   const openWorkspace = (app, file) => app.set((p) => ({ workspace: { file: file || null }, wsPrev: { navOpen: p.navOpen, railOpen: p.railOpen }, navOpen: false, railOpen: false }));
 
-  Object.assign(QL, { ReviewWorkspace, ReviewWorkspaceFileGroups: groupsOf, openWorkspace, ReviewFileView: FileView, ReviewFinishPop: FinishPop, ReviewFindingsFixture: FINDINGS, ReviewAskTeamPop: AskTeamPop, ReviewSendPop: SendReviewPop });
+  Object.assign(QL, { codeUnderOf: underOf, ReviewWorkspace, ReviewWorkspaceFileGroups: groupsOf, openWorkspace, ReviewFileView: FileView, ReviewFindingsFixture: FINDINGS, ReviewAskTeamPop: AskTeamPop, ReviewSendPop: SendReviewPop });
 })();

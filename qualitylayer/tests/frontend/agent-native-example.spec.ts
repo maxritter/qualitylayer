@@ -1,3 +1,4 @@
+import { openFact } from "../helpers/task-facts.ts"
 import { expect, geometry, test } from "./fixtures.ts"
 import { openFiles, openMoment } from "./task-helpers.ts"
 
@@ -20,11 +21,11 @@ test("the example's result compares a captured screen with its design", async ({
   await openMoment(page, "verify")
   // The person's turn on Verify is the approval beside the step track.
   await expect(page.getByRole("group", { name: "Review actions", exact: true })).toBeVisible()
-  const screens = page.getByTestId("stop-screens")
-  await screens.locator(":scope > summary").click()
+  const screens = await openFact(page, "stop-screens")
   await expect(screens.getByTestId("screen-compare")).toBeVisible()
   await expect(screens.getByRole("img", { name: /^Built / }).first()).toBeVisible()
   await geometry(page)
+  await page.keyboard.press("Escape")
   // Earlier remarks stay as read-only history under Files (the Feedback tab is gone).
   const history = (await openFiles(page)).getByTestId("files-feedback-history")
   await history.locator("summary").click()

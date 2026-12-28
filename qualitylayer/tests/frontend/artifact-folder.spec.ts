@@ -7,7 +7,8 @@ import { readFileSync } from "node:fs"
 import { mkdir, writeFile } from "node:fs/promises"
 import { createServer } from "node:net"
 import { join } from "node:path"
-import { test as base, expect, type Page } from "@playwright/test"
+import { test as base, expect } from "@playwright/test"
+import { actualSize, commentHere, startEdit } from "../helpers/artifactView.ts"
 import { builtAppBinary, withBuiltAppProcess } from "../helpers/built-app-process.ts"
 import { expectOpenPage, pagePicker, pageRows, pickPage } from "../helpers/pagePicker.ts"
 
@@ -20,26 +21,6 @@ type FolderApp = {
   binary: string
 }
 const root = new URL("../..", import.meta.url).pathname
-
-/**
- * Playwright's hit test does not follow a scaled frame, so a click inside an artifact needs it at
- * 100 %. Adjust in either direction from the fitted size, including when a closed sidebar gives
- * the canvas more room, and continue only when the canvas says 1.
- */
-async function actualSize(page: Page): Promise<void> {
-  const canvas = page.getByTestId("artifact-canvas")
-  await canvas.focus()
-  await expect
-    .poll(
-      async () => {
-        const scale = await canvas.getAttribute("data-scale")
-        if (scale !== "1") await page.keyboard.press(Number(scale) > 1 ? "-" : "+")
-        return scale
-      },
-      { timeout: 15_000, intervals: [100, 150, 250] },
-    )
-    .toBe("1")
-}
 
 const test = base.extend<object, { folderApp: FolderApp }>({
   folderApp: [
@@ -233,18 +214,6 @@ test("registered source refreshes HTML, CSS and modules on the selected page and
   expect(await page.evaluate(() => document.fullscreenElement)).toBeNull()
 })
 
-/** The page fits its width: said by the zoom control, or by the options menu a narrow header folds it into. */
-async function expectFitted(page: Page) {
-  const zoom = page.getByTestId("artifact-zoom")
-  const options = page.getByTestId("artifact-view-options")
-  await expect(zoom.or(options).first()).toBeVisible()
-  if (await zoom.isVisible()) return expect(zoom).toHaveText("Fit")
-  await options.click()
-  await expect(page.getByRole("menuitemradio", { name: /^Fit the width/ })).toBeChecked()
-  await page.keyboard.press("Escape")
-  await expect(page.getByRole("menu")).toHaveCount(0)
-}
-
 test("window expansion restores all sidebar combinations and widths and refits after window resize", async ({
   page,
   folderApp,
@@ -276,7 +245,7 @@ test("window expansion restores all sidebar combinations and widths and refits a
       await expect(page.locator("iframe.dg-frame")).toBeVisible()
       await expect(artifact).toHaveAttribute("data-side", "closed")
       if (right === "open")
-        await page.getByRole("button", { name: "Show artifact sidebar", exact: true }).click()
+        await page.getByRole("button", { name: /Show the agent and files$/ }).click()
       // On a desktop window the task list stays as the person left it (098a48754, App Model
       // task-rail.html): an open list stays open, a collapsed one stands as the 52 px task rail.
       await expect(shell).toHaveAttribute("data-nav", left)
@@ -320,7 +289,7 @@ test("window expansion restores all sidebar combinations and widths and refits a
       await page.keyboard.press("f")
       await expect(shell).toHaveAttribute("data-nav", left)
       await expect(artifact).toHaveAttribute("data-side", right)
-      await expectFitted(page)
+      await expect(page.getByTestId("artifact-zoom")).toHaveText("Fit")
       expect(
         await page.evaluate(
           () => (window as unknown as { fullscreenCalls: string[] }).fullscreenCalls,
@@ -368,7 +337,7 @@ test("a folder artifact clicks like the real thing and follows its own links, of
   await expect(iframe).toHaveAttribute("sandbox", "allow-scripts")
   const frame = page.frameLocator("iframe.dg-frame")
 
-  // A React button counts: scripts run, state changes, outside Comment mode.
+  // A React button counts: scripts run, state changes, outside Edit.
   const button = frame.locator("#count")
   await expect(button).toHaveText("Count 0")
   await button.click()
@@ -389,17 +358,12 @@ test("a folder artifact clicks like the real thing and follows its own links, of
   await expectOpenPage(page, "Two pages", "1 of 2")
   await expect(frame.locator("#count")).toHaveText("Count 0")
 
-  // Feedback on the settings page opens the ask field for that page's own element.
+  // Edit on the settings page opens the comment field for that page's own element.
   await pickPage(page, "Settings page")
   await expect(frame.locator("h1")).toHaveText("Settings")
-  const feedback = page.getByTestId("artifact-feedback")
-  await feedback.click()
-  await expect(feedback).toHaveAttribute("aria-pressed", "true")
-  const heading = frame.locator("h1")
-  await expect
-    .poll(() => heading.evaluate((node) => getComputedStyle(node).cursor))
-    .toBe("crosshair")
-  await heading.click()
+  await startEdit(page)
+  await frame.locator("h1").click()
+  await commentHere(page)
   const field = page.getByTestId("quick-ask")
   await expect(field).toBeVisible()
   await field.getByRole("textbox").fill("Settings heading too small")
@@ -424,7 +388,7 @@ test("a folder artifact of ES modules and React runs in the built binary", async
     `${folderApp.base}/?in=app#/task/${encodeURIComponent(folderApp.id)}/${encodeURIComponent("artifacts/modules/index.html")}`,
   )
   // One page: no picker. The page is its modules, bundled, and React from the binary.
-  await expect(page.getByTestId("artifact-name")).toHaveText("Modules")
+  await expect(page.getByTestId("task-head").getByRole("heading")).toHaveText("Modules")
   await expect(pagePicker(page)).toHaveCount(0)
   await actualSize(page)
   const button = page.frameLocator("iframe.dg-frame").locator("#mod-count")

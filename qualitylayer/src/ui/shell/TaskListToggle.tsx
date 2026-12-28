@@ -5,7 +5,7 @@
 // window's text "Menu" button shows the count after its word.
 
 import { cn } from "cn"
-import { PanelLeftIcon } from "lucide-react"
+import { PanelLeftIcon, PanelLeftOpenIcon } from "lucide-react"
 import type { Ref } from "react"
 import { Button } from "@/components/ui/button"
 import { appShortcut, CHORD } from "../kit/command-keys.ts"
@@ -24,18 +24,21 @@ export function TaskListToggle({
   className,
   iconSize,
   ref,
+  task,
 }: {
   /** `ghost` is the ghost icon button, `artifact` the artifact toolbar's `dg-t` tool, `plain` a bare
-   * button that takes the page's own `className`. */
-  look: "ghost" | "artifact" | "plain"
+   * button that takes the page's own `className`, `bar` a task's own first row. */
+  look: "ghost" | "artifact" | "plain" | "bar"
   onOpen: () => void
   /** A narrow window: the text "Menu" button. */
   compact?: boolean
   className?: string
   iconSize?: number
   ref?: Ref<HTMLButtonElement>
+  /** The task on the page: its own request stands beside its name, so only the others count. */
+  task?: string
 }) {
-  const count = useNeedsYouCount()
+  const count = useNeedsYouCount(task)
   const waiting = count > 0
   if (compact) {
     return (
@@ -70,6 +73,25 @@ export function TaskListToggle({
       ) : null}
     </span>
   )
+  if (look === "bar") {
+    return (
+      <button
+        type="button"
+        ref={ref}
+        className={waiting ? "tb-ic tb-list" : "tb-ic"}
+        aria-label={label}
+        title={tip}
+        onClick={onOpen}
+      >
+        <PanelLeftOpenIcon size={16} aria-hidden="true" />
+        {waiting ? (
+          <b data-testid="task-list-count" aria-hidden="true">
+            {badgeText(count)}
+          </b>
+        ) : null}
+      </button>
+    )
+  }
   if (look === "artifact") {
     return (
       <Hint label={tip}>

@@ -73,8 +73,7 @@ test("a finished step's older format findings never read as failing code checks"
       onRail={() => {}}
     />,
   )
-  const chip = await view.findByTestId("checks-chip")
-  expect(chip.textContent).toBe("Older document format · 37 findings")
+  const chip = await view.findByRole("button", { name: "Older document format · 37 findings" })
   expect(view.queryByText(/checks? failing/)).toBeNull()
   rtl.fireEvent.click(chip)
   expect(
@@ -118,9 +117,7 @@ test("current document format findings stay visible while the agent writes", asy
       onRail={() => {}}
     />,
   )
-  expect((await view.findByTestId("checks-chip")).textContent).toBe(
-    "being written · 1 format finding",
-  )
+  expect(await view.findByRole("button", { name: "being written · 1 format finding" })).toBeTruthy()
 })
 
 describe("the task page keeps its top for the document", () => {
@@ -147,10 +144,10 @@ describe("the task page keeps its top for the document", () => {
   })
 
   // Max, 2026-10-03: the route card above the tabs took too much room at the top, so it is gone.
-  test("no route card sits above the tabs, while planning or once the build has started", async () => {
+  test("no route card sits above the steps, while planning or once the build has started", async () => {
     for (const stage of ["plan", "implement"] as const) {
       const view = rtl.render(<TaskView {...props(stage)} />)
-      expect(view.getByTestId("stage-tabs")).toBeDefined()
+      expect(view.getByTestId("task-steps")).toBeDefined()
       expect(view.queryByTestId("route-card")).toBeNull()
       expect(view.queryByText("chosen at the start", { exact: false })).toBeNull()
       view.unmount()
@@ -227,7 +224,7 @@ describe("deciding in the task view", () => {
       }),
       "verify",
     )
-    rtl.fireEvent.click(view.getByRole("button", { name: "Approve" }))
+    rtl.fireEvent.click(view.getByRole("button", { name: "Approve result" }))
     const actions = view.getByRole("group", { name: "Review actions" })
     await rtl.waitFor(() =>
       expect(rtl.within(actions).getByRole("status").textContent).toBe(
@@ -331,20 +328,20 @@ describe("deciding in the task view", () => {
       }),
       "verify",
     )
-    expect(view.getByRole("tab", { name: /Verify/ })).toBeDefined()
-    expect(view.queryByRole("tab", { name: /Review/ })).toBeNull()
-    expect(view.queryByRole("tab", { name: /Approve/ })).toBeNull()
+    const steps = rtl.within(view.getByRole("navigation", { name: "The task’s steps" }))
+    expect(steps.getByRole("button", { name: /^Verify/ })).toBeDefined()
+    expect(steps.queryByRole("button", { name: /^(Review|Approve)/ })).toBeNull()
     expect(view.container.textContent).not.toMatch(/Final approval|Open Approve/)
     // The decision itself keeps its verb: it is the Approve button of the review.
-    expect(view.getAllByRole("button", { name: "Approve" })).toHaveLength(1)
+    expect(view.getAllByRole("button", { name: "Approve result" })).toHaveLength(1)
     expect(
       view
         .getByRole("group", { name: "Review actions" })
-        .contains(view.getByRole("button", { name: "Approve" })),
+        .contains(view.getByRole("button", { name: "Approve result" })),
     ).toBe(true)
   })
 
-  test("the stage tabs open their views; a stage not reached opens to what will happen there", () => {
+  test("the steps open their views; a stage not reached opens to what will happen there", () => {
     const go = mock((_r: unknown) => {})
     const view = rtl.render(
       <TaskView
@@ -360,11 +357,10 @@ describe("deciding in the task view", () => {
         onRail={() => {}}
       />,
     )
-    rtl.fireEvent.click(view.getByRole("tab", { name: /Plan/ }))
+    const steps = rtl.within(view.getByRole("navigation", { name: "The task’s steps" }))
+    rtl.fireEvent.click(steps.getByRole("button", { name: /^Plan/ }))
     expect(go).toHaveBeenLastCalledWith({ view: "task", id: detail().id, doc: "01-plan.md" })
-    const ahead = view.getByRole("tab", { name: /Implement/ })
-    expect(ahead.getAttribute("aria-disabled")).toBe("true")
-    rtl.fireEvent.click(ahead)
+    rtl.fireEvent.click(steps.getByRole("button", { name: /^Implement/ }))
     expect(go).toHaveBeenLastCalledWith({ view: "task", id: detail().id, doc: "checkpoint" })
     expect(view.getByTestId("task-view").dataset.rail).toBe("closed")
   })

@@ -1,6 +1,6 @@
 {
   "name": "qualitylayer",
-  "version": "16.0.0-beta.3",
+  "version": "16.0.0",
   "private": true,
   "type": "module",
   "qualitylayer": {
@@ -71,7 +71,6 @@
     "dev:models": "bun artifacts/app/serve.ts",
     "dev:skill": "bun run scripts/dev-skill.ts",
     "release-gate": "bun run tests/release/run-agent.ts",
-    "person-test": "bun run tests/release/person-session.ts",
     "beta-smoke": "bun run tests/release/beta-smoke.ts",
     "evals": "bun run tests/release/evals.ts",
     "eval:activation": "bun run tests/release/activation.ts",

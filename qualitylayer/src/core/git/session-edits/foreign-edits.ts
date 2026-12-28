@@ -176,5 +176,5 @@ export async function foreignLooseEdits(
     if (edits === null) continue
     for (const path of candidates) claims.observe(edits, path)
   }
-  return candidates.filter((path) => claims.foreign(path, exact[path] !== undefined))
+  return candidates.filter((path) => claims.foreign(path, exact[path]?.sameMode === true))
 }

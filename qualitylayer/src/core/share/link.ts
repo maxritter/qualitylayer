@@ -20,6 +20,9 @@ export function sharedPageUrl(pasted: string): string | null {
   return label === undefined || THEIRS.has(label) ? null : `https://${label}.shipstatic.com/`
 }
 
+/** The name in a link's address, which is what ShipStatic knows it by. */
+export const linkId = (url: string): string => new URL(url).hostname.split(".")[0] ?? ""
+
 /** What Share copies for a page with a password; pasted as it is, it opens the page. */
 export const linkText = (url: string, password?: string): string =>
   password === undefined ? url : `${url}\nPassword: ${password}`

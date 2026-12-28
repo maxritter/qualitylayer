@@ -224,7 +224,7 @@ test.each([
   ["Answer a question", null, "plan"],
   ["Start the build", "implement", undefined],
   ["Review the change", "verify", undefined],
-  ["Resume task", null, undefined],
+  ["Continue task", null, undefined],
 ] as const)("opens the task destination for %s", (status, doc, focus) => {
   const go = mock()
   const view = rtl.render(

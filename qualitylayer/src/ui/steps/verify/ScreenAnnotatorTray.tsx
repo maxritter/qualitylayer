@@ -1,6 +1,6 @@
 // Staged visual annotation tray for Verify built screenshots.
 
-import { PinIcon, SendIcon, XIcon } from "lucide-react"
+import { MessageSquareIcon, SendIcon, XIcon } from "lucide-react"
 import type { ReactNode } from "react"
 import { Button } from "@/components/ui/button"
 import type { WalkScreen } from "../../../core/review/screen-pairs.ts"
@@ -77,7 +77,7 @@ export function VerifyAnnotationTray({
             type="text"
             value={draftText}
             placeholder={`Note at (${draftPos.x}%, ${draftPos.y}%)…`}
-            aria-label="Annotation note"
+            aria-label="Your comment"
             onChange={(e) => onDraftText(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter") onAddDraft()
@@ -164,11 +164,13 @@ export function ScreenActionsBar<T extends string>({
         <Button
           size="sm"
           variant={annotating ? "default" : "outline"}
+          aria-label={`${annotating ? "Commenting" : "Comment"} on ${name}`}
+          aria-pressed={annotating}
           data-testid="verify-annotate-toggle"
           onClick={onToggleAnnotate}
         >
-          <PinIcon className="size-3.5" aria-hidden="true" />
-          {annotating ? "Annotating" : "Annotate"}
+          <MessageSquareIcon className="size-3.5" aria-hidden="true" />
+          {annotating ? "Commenting" : "Comment"}
         </Button>
       ) : null}
       {built && open !== undefined ? <PreviewActions name={name} meta={[]} onCard={open} /> : null}

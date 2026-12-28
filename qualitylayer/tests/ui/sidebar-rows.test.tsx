@@ -475,7 +475,7 @@ test("Your turn is neutral and Stopped early is red with Continue", () => {
   const died = rowOf(view, "Died")
   expect(sub(died)).toBe("Stopped early · Continue")
   expect(within(died).getByTestId("task-item-sub").className).toContain("red")
-  expect(sub(rowOf(view, "Ended"))).toBe("Stopped · Resume")
+  expect(sub(rowOf(view, "Ended"))).toBe("Stopped · Continue")
 })
 
 test("the task toggle is closed by default: one bar per item, done of total, helpers", () => {
@@ -496,6 +496,31 @@ test("the task toggle is closed by default: one bar per item, done of total, hel
   expect(toggle.querySelector(".ses-n")?.textContent).toBe("2/5")
   expect(toggle.querySelector(".ses-bots")?.textContent).toBe("1")
   expect(row.parentElement?.querySelector(".ses-open")).toBeNull()
+})
+
+test("the count of the agent's own list says whose it is, and is not shown beside the build's steps", () => {
+  const todo = todoOf(["done", "now", "next"])
+  const agents = [{ id: "a", words: "Explore", started: NOW - 5_000, stopped: null }]
+  const building = (name: string, slice: { n: number; at: number } | null) =>
+    task(name, {
+      stage: "implement",
+      session: session("claude-code", 25),
+      live: {
+        signals: sig({ todo, agents }),
+        progress: { slices: 4, slice, task: null, done: 13, total: 29, underWay: 0 } as never,
+        needs: [],
+        refusal: null,
+        question: null,
+      },
+    })
+  const view = render([building("Stepped", { n: 3, at: 3 }), building("Small", null)])
+  const toggleOf = (name: string) =>
+    rowOf(view, name).closest(".ses-card")?.querySelector(".ses-sum") as HTMLElement
+  expect(sub(rowOf(view, "Stepped"))).toContain("step 3 of 4 · 13 of 29 tasks")
+  expect(toggleOf("Stepped").querySelector(".ses-n")).toBeNull()
+  expect(toggleOf("Stepped").title).toBe("Show helpers · 1 helper")
+  expect(toggleOf("Small").querySelector(".ses-n")?.textContent).toBe("1/3")
+  expect(toggleOf("Small").title).toBe("Show the agent's own list · 1 of 3 tasks done, 1 helper")
 })
 
 test("a live row keeps its status and its progress on rows of their own, and marks what drops first", () => {

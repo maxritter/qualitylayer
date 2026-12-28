@@ -31,6 +31,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { chromium } from "playwright";
 import sharp from "sharp";
+import { assertFrameWidths } from "./frame-width.mjs";
 
 const site = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const { values } = parseArgs({ options: {
@@ -78,6 +79,7 @@ if (values.board) {
         await page.mouse.move(2,2);
         await page.evaluate(() => document.fonts.ready);
         await page.waitForTimeout(500);
+        await assertFrameWidths(page, `${name}-${theme}`);
         const {x,y,width:w,height:h}=await card.boundingBox();
         const png=await page.screenshot({ animations:"disabled" });
         await sharp(png).extend({left:52,right:52,top:52,bottom:50,background:theme==="dark"?"#1a1d21":"#fff"})

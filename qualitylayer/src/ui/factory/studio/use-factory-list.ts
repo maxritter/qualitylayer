@@ -74,11 +74,17 @@ export function useFactoryList({
 
   // A factory missing from the listing is reported, never silently replaced by another one.
   const missing = here !== null && !found && here.asked.routedFactoryId === routedFactoryId
+  // A built-in one is also asked for by its bare name; a repository's own of that name was found above.
+  const builtinId = missing
+    ? here.factories.find(({ id }) => id === `ql/${activeFactoryId}`)?.id
+    : null
   return {
     factories: here?.factories ?? [],
     checkoutId: here?.checkoutId ?? requestedCheckout ?? "",
     activeFactoryId,
-    notFoundId: missing ? activeFactoryId : null,
+    notFoundId: missing && !builtinId ? activeFactoryId : null,
+    /** The built-in factory the address names without its `ql/`. */
+    builtinId: builtinId ?? null,
     /** The open factory is one of the list: what belongs to it can be read. */
     ready: found,
   }

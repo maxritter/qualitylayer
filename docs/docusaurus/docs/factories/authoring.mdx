@@ -28,7 +28,7 @@ The built-in `factory-authoring` skill has your agent read the pinned schemas fi
 
 ## The page at each stop {#pages}
 
-A stage with a gate stops for you, and your agent draws one page for that stop. The gate's `prompt` says what you review there. It is also what the page is for, so write it as a sentence to a person:
+A stage with a gate stops for you, and your agent draws one page for that stop. The gate's `prompt` says what the page is for, so write it as a sentence to a person:
 
 ```yaml
 blueprint:
@@ -39,22 +39,33 @@ blueprint:
           prompt: Review the root cause, the fix and how it will be proven.
 ```
 
-A stage of your own needs nothing else. Stages without a gate show their progress as a short list.
+A stage of your own needs nothing else. Stages without a gate only show their progress.
 
-### Sections a page always has {#page-sections}
+### What a page always shows or leaves out {#page-sections}
 
-When a page must never miss something, name it in a Markdown file. Each `##` heading is a section, in your order, at most 24 of them. The words under it tell your agent what belongs there. The agent chooses how each section looks.
+Your agent fits each page to the change. Settle a topic when you want it every time, or never: open a stage in **Factories**, choose **Edit page**, and set it to **Always** or **Leave out**. On **Auto** the agent shows it when the change has it.
+
+| Plan | Verify |
+| --- | --- |
+| Screens and output | Screens as built |
+| How the parts connect | Different from the Plan |
+| One run, step by step | How it works now |
+| Data and interfaces | What was tested |
+| Decisions and alternatives | Before and after in numbers |
+| What stays and what is left out | Good to know |
+| Release and way back | |
+| How we know it was worth it | |
+
+**Your own sections** come below the topics. The editor writes both into one Markdown file, which you can also edit by hand: each `##` heading is a topic or a section, at most 24 of them, and the words under it tell your agent what belongs there. The agent chooses how it looks.
 
 ```md
 # Plan
 
 Short enough to read in two minutes.
 
-## Scope
+## How the parts connect
 
-Say what changes and what stays as it is.
-
-## Screens (only if the UI changes)
+## How we know it was worth it (leave out)
 
 ## Threats (block: ql/plan/threat-matrix)
 
@@ -67,11 +78,12 @@ Say what changes and what stays as it is.
 
 | Write | Effect |
 | --- | --- |
+| `leave out` | The page never shows it; what you need for your decision still gets one sentence |
 | `only if needed`, `only if the UI changes` | The agent may leave the section out |
 | `block: ql/plan/threat-matrix` | A [building block](components.mdx), built in or your own, says what belongs there |
 | `# Operations` | A second `#` heading groups the sections after it |
 
-Ask your agent (“Using QualityLayer, always show a rollback on our Plan page”), edit the file, or open a stage in **Factories** and choose **Edit page** to add, rename and move sections. The three [example pages](https://github.com/maxritter/qualitylayer/tree/main/factory/examples/pages/) are ready to copy.
+Or ask your agent: “Using QualityLayer, always show a rollback on our Plan page”. The three [example pages](https://github.com/maxritter/qualitylayer/tree/main/factory/examples/pages/) are ready to copy.
 
 You can name sections for Plan, Implement and Verify. Those for Implement stand on the page of the next stop, because a build stage has no page of its own. Your Verify sections also go into the pull request description.
 
@@ -83,13 +95,15 @@ The first file found counts, for each stage on its own:
 2. `.qualitylayer/pages/plan.md`, `implement.md` or `verify.md`: every factory in this repository without a file of its own, Standard included.
 3. The same names in `~/.qualitylayer/pages/`: you, in every repository.
 
-Without a file, your agent chooses the sections. A task keeps the file it started with; the next one takes your change.
+Without a file, every topic is on Auto. A task keeps the file it started with; the next one takes your change.
 
 ### What QualityLayer adds {#page-parts}
 
-**How we prove it**, its results and the line of facts come from QualityLayer's own records on every page. If a page leaves the rows out, they are added at the end. Your decisions and the code stand beside the page in every factory. A page that is missing or can't be drawn never holds up a stop: you read the same content as a plain document.
+**How we prove it**, its results and the facts above the page come from QualityLayer's own records on every page:
 
-`qualitylayer factory validate` names the line and the fix when a file has a mistake, and so does the editor. A shared file with a mistake is skipped for the next one in the order; the task says so when it starts.
+- Rows a page leaves out are added at the end.
+- A page that is missing or can't be drawn never holds up a stop: you read the same content as a plain document.
+- When a file has a mistake, `qualitylayer factory validate` and the editor name the line and the fix. A task skips a shared file with a mistake for the next one in the order, and says so when it starts.
 
 ## Validate before committing {#validate}
 
@@ -103,8 +117,8 @@ qualitylayer factory validate delivery
 Pass `--json` for structured line-level errors and fix hints.
 
   </Step>
-  <Step title="Open in Factories">Open the factory and choose **Split** to edit the YAML beside its Blueprint. In **Visual**, select a stage and open **Stage details**.</Step>
-  <Step title="Change it by asking">Choose **Refine with agent**, or **Refine this stage** on a selected one. Your agent works beside the drawing on a draft: stages read New, Changed or Removed, and **Show changes** lists the lines. **Save** writes the files, **Discard** leaves them as they were, and running tasks keep the version they started with.</Step>
+  <Step title="Open in Factories">Open the factory and choose **Split** to edit the YAML beside its Blueprint. In **Visual**, select a stage to see and change its settings in the panel beside the drawing. **Save** writes them to `factory.yaml`.</Step>
+  <Step title="Change it by asking">Write what should change in the field at the end of the panel; with a stage selected, it is about that stage. Your agent works beside the drawing on a draft: stages read New, Changed or Removed, and **Show changes** lists the lines. **Use it** writes the files, **Discard…** leaves them as they were, and running tasks keep the version they started with.</Step>
   <Step title="Eject when you want full control">`qualitylayer factory eject ql/standard --as team-standard` copies the built-in blueprint into `.qualitylayer/factories/team-standard/`.</Step>
 </Steps>
 
@@ -125,7 +139,7 @@ qualitylayer factory check-ignore delivery --apply
 | --- | --- | --- |
 | `.qualitylayer/factories/<name>/` | Yes | `factory.yaml`, stage prompts, worker briefs |
 | `.qualitylayer/components/<name>/` | Yes | Shared custom building blocks |
-| `.qualitylayer/pages/` | Yes | The sections your pages always have, for every factory in this repository |
+| `.qualitylayer/pages/` | Yes | What your pages always show or leave out, for every factory in this repository |
 | `~/.qualitylayer/projects/<id>/factories.local.json` | No (local) | Your agent roles and command/Tier 2 trust consent |
 
 ## Teammate agent roles {#agent-roles}
@@ -137,7 +151,7 @@ workerDefaults:
   model: ql/role
 ```
 
-Each role runs on an agent you have installed. To choose another one, open **Settings › Models**, pick the agent and press its button, for example **Use Codex for this role**. So one person runs Claude Code and another Codex on the same factory file.
+Each role runs on an agent you have installed. To choose another agent, model or effort, click the role in the factory's panel or open **Settings › Models**. It counts for every factory on your computer. So one person runs Claude Code and another Codex on the same factory file.
 
 <Tip>Keep personal memory records, credentials and approval bypass flags out of committed factory files.</Tip>
 

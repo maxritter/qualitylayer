@@ -22,6 +22,8 @@ export type MessageDraft = {
   nativeOwner?: string
   nativeChoices?: Record<string, NativeChoice>
   context?: ContextualRequest
+  /** Its words stay where they were written until the agent got them, so a queue that ends lets it go. */
+  recorded?: true
 }
 
 export type NativeChoice = string[] | { own: string }

@@ -53,9 +53,20 @@ export async function cardReports(
   return reports
 }
 
+/** A task in work: its step, its newest report, and since when that step is worked on. */
+export type StepActivity = {
+  slice: number
+  task: string
+  line: string
+  at: number
+  started: number
+}
+
 export type BuildProgress = {
   /** Slices with a recent task report. */
   activeSlices?: number[]
+  /** Every open task reported on lately, one row each; absent from an older machine. */
+  activity?: StepActivity[]
   /** How many slices the Plan has. */
   slices: number
   /** The slice the build is on: its number and its place among the slices (1-based). */
@@ -72,8 +83,8 @@ export type BuildProgress = {
 const REPORT_FRESH_MS = 30 * 60_000
 
 /**
- * What the build is doing right now, from one reading of the reports: the slices whose open tasks
- * were reported on lately, and how many open cards that is. A report older than REPORT_FRESH_MS
+ * What the build is doing right now, from one reading of the reports: a row for each open task that
+ * was reported on lately, the newest of a slice first, and how many that is. A report older than REPORT_FRESH_MS
  * and a ticked card say nothing; one function decides it for both.
  */
 export async function buildActivity(ctx: Ctx, task: Task, slices: ProgressSlice[]) {
@@ -83,33 +94,25 @@ export async function buildActivity(ctx: Ctx, task: Task, slices: ProgressSlice[
     slices.flatMap((slice) => slice.tasks),
   )
   const now = ctx.clock.now()
-  let underWay = 0
-  const rows = slices.flatMap((slice) => {
+  const rows = slices.flatMap((slice): StepActivity[] => {
     const fresh = slice.tasks
       .filter((card) => !card.checked)
       .flatMap((card) => {
         const report = reports[card.id]
         return report !== undefined && now - report.at < REPORT_FRESH_MS ? [{ card, report }] : []
       })
-    underWay += fresh.length
-    const latest = fresh.sort((a, b) => b.report.at - a.report.at)[0]
-    if (latest === undefined) return []
-    return [
-      {
+    const started = Math.min(...slice.tasks.flatMap((card) => reports[card.id]?.started ?? []))
+    return fresh
+      .sort((a, b) => b.report.at - a.report.at)
+      .map(({ card, report: { line, at } }) => ({
         slice: slice.n,
-        task: latest.card.id,
-        line: latest.report.line,
-        at: latest.report.at,
-        started: Math.min(
-          ...slice.tasks.flatMap((card) => {
-            const report = reports[card.id]
-            return report !== undefined ? [report.started] : []
-          }),
-        ),
-      },
-    ]
+        task: card.id,
+        line,
+        at,
+        started,
+      }))
   })
-  return { rows, underWay }
+  return { rows, underWay: rows.length }
 }
 
 export function buildProgressOf(input: {
@@ -174,7 +177,8 @@ export async function readBuildProgress(ctx: Ctx, task: Task): Promise<BuildProg
   const activity = await buildActivity(ctx, task, plan.slices)
   return {
     ...buildProgressOf({ slices, current: line?.task ?? null }),
-    activeSlices: activity.rows.map((row) => row.slice),
+    activeSlices: [...new Set(activity.rows.map((row) => row.slice))],
+    activity: activity.rows,
     underWay: activity.underWay,
   }
 }

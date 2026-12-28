@@ -1,11 +1,12 @@
 import { expect, test } from "bun:test"
 import { join } from "node:path"
+import { openReader, waitForQuestion } from "../helpers/app-by-selector.ts"
 import { findChrome, launchChrome } from "../helpers/chrome.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
 import { writePlanBody } from "../helpers/scriptedAgent.ts"
+import { showFact } from "../helpers/task-menu.ts"
 import { TASK_PLAN } from "../helpers/taskDocs.ts"
 import { ensureBuilt, tmpRepo } from "../helpers/tmpRepo.ts"
-import { answerHereInstead, openReader } from "../release/person-actions.ts"
 
 test("an explicit Plan question survives a fresh browser with its unchanged Done means point", async () => {
   const chrome = findChrome()
@@ -54,7 +55,7 @@ test("an explicit Plan question survives a fresh browser with its unchanged Done
       `${server.base}/?token=${server.token}#/task/${encodeURIComponent(id ?? "")}/01-plan.md`,
     )
     // A question asked in the terminal is a preview until the person answers here.
-    await answerHereInstead(page)
+    await waitForQuestion(page)
     await page.waitFor(
       "document.querySelector('[data-testid=focus-card]')?.textContent.includes('Should unanswered questions survive restart?')",
     )
@@ -106,6 +107,7 @@ test("an explicit Plan question survives a fresh browser with its unchanged Done
       "### 1. Teams recovers.\n\nUnanswered questions survive restart.",
     )
     // The answer stands on the Plan's page while the agent writes on.
+    await showFact(fresh, "decided-with-you")
     const decided = await fresh.evaluate<string>(
       "document.querySelector('[data-testid=decided-with-you]').textContent",
     )

@@ -34,17 +34,20 @@ function textChanges(before: string | undefined, after: string | undefined): str
 }
 
 /** The designs of a returned plan that are not the ones here. */
-export function changedDesigns(mine: Gathered, theirs: Bundle): SharedFile[] {
+export function changedDesigns(mine: Pick<Gathered, "designs">, theirs: Bundle): SharedFile[] {
   const here = new Map(mine.designs.map((file) => [file.path, textOf(file)]))
   return planDesigns(theirs).filter((file) => here.get(file.path) !== textOf(file))
 }
+
+/** For a page whose changes take too long to find. */
+export const NOT_LISTED = quotedBlock("The page changed too much to list here. Read it whole.")
 
 /**
  * What changed, quoted; empty when nothing did. `designs`: where the changed designs of the plan were
  * put, as paths from the task's folder.
  */
 export function returnedWords(
-  { mine, page }: { mine: Gathered; page: string },
+  { mine, page }: { mine: Pick<Gathered, "designs" | "documents">; page: string },
   theirs: Bundle,
   designs: readonly string[],
 ): string {
@@ -60,6 +63,33 @@ export function returnedWords(
     parts.flatMap(([head, text]) => (text === "" ? [] : [`${head}\n${text}`])).join("\n\n"),
   )
 }
+
+/** What is new in a later version of a design, quoted; `null` where a folder of pages came. */
+export function designChanges(
+  pages: { before: string; after: string } | null,
+  comments: Bundle["comments"],
+): string {
+  const changes = pages ? listed(pageChanges(pages.before, pages.after)) : ""
+  const said = commentsText(comments)
+  return quotedBlock(
+    [
+      changes === "" ? "" : `Changed on the page:\n${changes}`,
+      said === "" ? "" : `Open comments that came along:\n${said}`,
+    ]
+      .filter(Boolean)
+      .join("\n\n"),
+  )
+}
+
+/**
+ * What the person asks of their agent about a design whose next version is here. `beside`: the folder the
+ * version before stayed in, where the new one could not take its place.
+ */
+export const designRemark = (
+  round: number,
+  { changedHere, beside }: { changedHere: boolean; beside?: string | undefined },
+): string =>
+  `Someone sent version ${round} of this design, and ${beside === undefined ? "I put it in place of the one before" : `it has a folder of its own: the one before stays in ${beside}`}.${changedHere ? " I had changed it here, and that version is kept." : ""} Bring the work in line with it, and ask me where it contradicts what we decided.`
 
 /** What the person asks of their agent about it. */
 export function returnedRemark(

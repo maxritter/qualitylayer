@@ -8,7 +8,7 @@ import { mountDom, type Rtl, unmountDom } from "../helpers/dom.ts"
 
 const rtl: Rtl = await mountDom()
 const { FactoryPage } = await import("../../src/ui/factory/FactoryPage.tsx")
-const { addStagePageInYaml } = await import("../../src/ui/factory/factory-helpers.ts")
+const { addStagePageInYaml } = await import("../../src/ui/factory/stage-page-yaml.ts")
 const { resetDrafts } = await import("../../src/ui/factory/factory-drafts.ts")
 const { createFactoryBrowserApi } = await import("../../src/ui/api-factories.ts")
 const { ProjectLooksContext } = await import("../../src/ui/sidebar/look-context.tsx")
@@ -47,6 +47,13 @@ async function studio(factoryId: string, api: Partial<FactoryBrowserApi> = {}) {
   return { view, open, area, save }
 }
 
+/** The page of the open stage, unfolded to its sections. */
+async function sections(view: ReturnType<typeof rtl.render>) {
+  const row = await view.findByRole("button", { name: /^Page.*section/ })
+  if (row.getAttribute("aria-expanded") === "false") rtl.fireEvent.click(row)
+  return row.closest(".fac-pan-fold") as HTMLElement
+}
+
 describe("a factory's own page", () => {
   test("lists its sections, and a save writes the page through the factory's draft", async () => {
     const drafts: FactoryDraftPayload[] = []
@@ -57,7 +64,7 @@ describe("a factory's own page", () => {
       },
     })
     await open("plan")
-    const list = await view.findByTestId("factory-page-sections")
+    const list = await sections(view)
     expect(text(list)).toContain("API changesonly if an endpoint changes")
     rtl.fireEvent.click(rtl.within(list).getByRole("button", { name: "Edit page" }))
     const field = await area()
@@ -140,7 +147,7 @@ describe("editing the sections", () => {
   test("adds, edits, moves and removes a section, keeping hints, conditions, blocks and groups", async () => {
     const { view, open, area } = await studio("acme-delivery")
     await open("plan")
-    const list = await view.findByTestId("factory-page-sections")
+    const list = await sections(view)
     rtl.fireEvent.click(rtl.within(list).getByRole("button", { name: "Edit page" }))
     const editor = rtl.within(await view.findByTestId("factory-page-editor"))
     const click = (name: string) => rtl.fireEvent.click(editor.getByRole("button", { name }))
@@ -169,16 +176,33 @@ describe("editing the sections", () => {
     click("Move Costs down")
     click("Remove Costs")
     expect((await area()).value).not.toContain("## Costs")
-    click("Start from Standard")
+    click("Reset")
     expect((await area()).value).not.toContain("API changes")
     click("Undo")
     expect((await area()).value).toContain("API changes")
   })
 
+  test("a settled topic keeps its switch and stays out of the factory's own sections", async () => {
+    const { view, open, area } = await studio("acme-delivery")
+    await open("plan")
+    const list = await sections(view)
+    rtl.fireEvent.click(rtl.within(list).getByRole("button", { name: "Edit page" }))
+    const editor = rtl.within(await view.findByTestId("factory-page-editor"))
+    const titles = () =>
+      editor.getAllByLabelText(/^Title \d+$/).map((el) => (el as HTMLInputElement).value)
+    const before = titles()
+    const group = editor.getByRole("radiogroup", { name: "Screens and output" })
+    rtl.fireEvent.click(rtl.within(group).getByRole("radio", { name: "Always" }))
+    expect(titles()).toEqual(before)
+    rtl.fireEvent.click(editor.getByRole("button", { name: `Move ${before[1]} up` }))
+    expect(titles().slice(0, 2)).toEqual([before[1] ?? "", before[0] ?? ""])
+    expect((await area()).value).toContain("## Screens and output\n")
+  })
+
   test("only the sections that move are editable on Implement", async () => {
     const { view, open, area } = await studio("acme-delivery")
     await open("implement")
-    const list = await view.findByTestId("factory-page-sections")
+    const list = await sections(view)
     rtl.fireEvent.click(rtl.within(list).getByRole("button", { name: "Edit page" }))
     const editor = rtl.within(await view.findByTestId("factory-page-editor"))
     expect(
@@ -189,52 +213,49 @@ describe("editing the sections", () => {
     })
     expect((await area()).value).toContain("Show an example.")
   })
-
-  test("details show the gate sentence and the next stop includes the build sections", async () => {
-    const { view, open } = await studio("acme-delivery")
-    for (const stage of ["plan", "implement", "verify"]) {
-      await open(stage)
-      rtl.fireEvent.click(view.getByRole("button", { name: "Stage details" }))
-      const dialog = await view.findByTestId("factory-stage-preview-modal")
-      if (stage === "plan") {
-        expect(text(dialog)).toContain("Review the Plan before code starts.")
-        expect(text(dialog)).toContain("API changes")
-      } else if (stage === "implement") {
-        expect(text(dialog)).toContain("live list")
-        expect(text(dialog)).not.toContain("How to try it")
-      } else {
-        expect(text(dialog)).toContain("How to try it")
-        expect(text(dialog)).toContain("Release note")
-        expect(text(dialog)).not.toContain("Slices")
-        expect(text(dialog)).not.toContain("Done means")
-      }
-      rtl.fireEvent.click(rtl.within(dialog).getByRole("button", { name: "Done" }))
-      await rtl.waitFor(() => expect(view.queryByTestId("factory-stage-preview-modal")).toBeNull())
-    }
-  })
 })
 
 describe("a page for Standard", () => {
-  test("starts from Standard's sections, is used once saved, and can be removed", async () => {
-    const { view, area, save } = await studio("ql/standard")
-    const row = async () => (await view.findAllByTestId("standard-page-row"))[0] as HTMLElement
-    expect(text(await row())).toContain("The agent chooses the sections.")
-    const menu = async (item: RegExp) => {
-      rtl.fireEvent.click(rtl.within(await row()).getByRole("button", { name: "Edit page" }))
-      rtl.fireEvent.click(await view.findByRole("menuitem", { name: item }))
-    }
-    await menu(/For this repository/)
-    expect((await area()).value).toStartWith("# Plan\n\n## Summary\n")
+  test("starts with every topic on Auto, is used once one is settled, and can be removed", async () => {
+    const { view, open, area, save } = await studio("ql/standard")
+    await open("plan")
+    await choose(view, /^A page for platform/)
+    const topic = (name: string, choice: string) =>
+      rtl.fireEvent.click(
+        rtl.within(view.getByRole("radiogroup", { name })).getByRole("radio", { name: choice }),
+      )
+    await view.findByTestId("factory-page-editor")
+    expect((view.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true)
+    expect(view.queryByRole("alert")).toBeNull()
+    topic("How the parts connect", "Always")
+    topic("Release and way back", "Leave out")
+    topic("Data and interfaces", "Always")
+    topic("Data and interfaces", "Auto")
+    expect((await area()).value).toBe(
+      "# Plan\n\n## How the parts connect\n\nA diagram of the parts this touches, with what is new or changed marked.\n\n## Release and way back (leave out)\n\nThe order of the steps, what has to be there first, how to go back and what to watch.\n",
+    )
     save()
     await rtl.waitFor(() =>
       expect(text(view.getByTestId("factory-page-editor"))).not.toContain("Unsaved"),
     )
     rtl.fireEvent.click(view.getByRole("button", { name: "Back to Blueprint" }))
-    expect(text(await row())).toContain("This repository's page. New tasks use it.")
-    await menu(/Remove this repository's page/)
-    await rtl.waitFor(async () =>
-      expect(text(await row())).toContain("The agent chooses the sections."),
-    )
+    const held = await sections(view)
+    expect(text(held)).toContain("A page for platform, 2 sections")
+    expect(text(held)).toContain("Release and way backleft out")
+    // The person's own page stays within reach beside the one in use.
+    rtl.fireEvent.click(rtl.within(held).getByRole("button", { name: "Another page" }))
+    expect(await view.findByRole("menuitem", { name: /^My page/ })).toBeTruthy()
+    rtl.fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" })
+    rtl.fireEvent.click(rtl.within(held).getByRole("button", { name: "Remove page" }))
+    await view.findByRole("button", { name: "Page of Plan: the agent chooses" })
+  })
+
+  test("the menu names the repository and says the page is written to it for Git", async () => {
+    const { view, open } = await studio("ql/standard")
+    await open("plan")
+    rtl.fireEvent.click(await view.findByRole("button", { name: /^Page of Plan/ }))
+    const item = await view.findByRole("menuitem", { name: /^A page for platform/ })
+    expect(text(item)).toContain("to commit in Git")
   })
 
   const plan = {
@@ -244,28 +265,32 @@ describe("a page for Standard", () => {
     text: "# Plan\n\n## Theirs\n",
     digest: "two",
   } as const
+  /** Another place from the Page row's menu. */
   async function choose(view: Awaited<ReturnType<typeof studio>>["view"], item: RegExp) {
-    const [row] = await view.findAllByTestId("standard-page-row")
-    rtl.fireEvent.click(rtl.within(row as HTMLElement).getByRole("button", { name: "Edit page" }))
+    rtl.fireEvent.click(await view.findByRole("button", { name: /^Page of Plan/ }))
     rtl.fireEvent.click(await view.findByRole("menuitem", { name: item }))
   }
+  const press = async (view: Awaited<ReturnType<typeof studio>>["view"], name: string) =>
+    rtl.fireEvent.click(rtl.within(await sections(view)).getByRole("button", { name }))
 
   test("an unsaved new page still expects no file after reopening and typing", async () => {
     const first = await studio("ql/standard", {
       sharedPages: async () => [{ ...plan, text: null, digest: null }],
     })
-    await choose(first.view, /For this repository/)
+    await first.open("plan")
+    await choose(first.view, /^A page for platform/)
     rtl.fireEvent.change(await first.area(), { target: { value: "# Plan\n\n## Mine\n" } })
     first.view.unmount()
     const writes: (string | null)[] = []
-    const { view, area, save } = await studio("ql/standard", {
+    const { view, open, area, save } = await studio("ql/standard", {
       sharedPages: async () => [plan],
       writeSharedPage: async (_, write) => {
         writes.push(write.expectedDigest)
         return { conflict: true, page: plan }
       },
     })
-    await choose(view, /For this repository/)
+    await open("plan")
+    await press(view, "Edit, not saved yet")
     expect((await area()).value).toContain("Mine")
     rtl.fireEvent.change(await area(), { target: { value: "# Plan\n\n## Mine again\n" } })
     save()
@@ -276,7 +301,7 @@ describe("a page for Standard", () => {
   test("a conflicting removal reports the file and refreshes it for a new decision", async () => {
     let digest = "one"
     const writes: (string | null)[] = []
-    const { view } = await studio("ql/standard", {
+    const { view, open } = await studio("ql/standard", {
       sharedPages: async () => [{ ...plan, digest }],
       writeSharedPage: async (_, write) => {
         writes.push(write.expectedDigest)
@@ -284,9 +309,10 @@ describe("a page for Standard", () => {
         return { conflict: true, page: plan }
       },
     })
-    await choose(view, /Remove this repository/)
+    await open("plan")
+    await press(view, "Remove page")
     expect(text(await view.findByRole("alert"))).toContain(`${plan.file} changed on disk.`)
-    await choose(view, /Remove this repository/)
+    await press(view, "Remove page")
     await rtl.waitFor(() => expect(writes).toEqual(["one", "two"]))
   })
 
@@ -307,9 +333,7 @@ describe("a page for Standard", () => {
       },
     })
     await open("plan")
-    const [row] = await view.findAllByTestId("standard-page-row")
-    rtl.fireEvent.click(rtl.within(row as HTMLElement).getByRole("button", { name: "Edit page" }))
-    rtl.fireEvent.click(await view.findByRole("menuitem", { name: /For this repository/ }))
+    await press(view, "Edit page")
     rtl.fireEvent.change(await area(), { target: { value: "# Plan\n\n## Mine\n" } })
     disk = { text: "# Plan\n\n## Theirs\n", digest: "two" }
     save()
@@ -319,6 +343,83 @@ describe("a page for Standard", () => {
     rtl.fireEvent.click(rtl.within(notice).getByRole("button", { name: "Write mine over it" }))
     await rtl.waitFor(() => expect(disk.text).toContain("Mine"))
     expect(view.queryByTestId("factory-page-notice")).toBeNull()
+  })
+})
+
+describe("a page edited while it is being saved", () => {
+  const start = "# Plan\n\n## Ours\n"
+  /** Standard's Plan page in a repository, in the editor; each write waits until it is let go. */
+  async function saving({ refuses = false } = {}) {
+    const file = {
+      surface: "plan",
+      place: "repository",
+      file: ".qualitylayer/pages/plan.md",
+    } as const
+    const disk = { text: start, digest: "one" }
+    const expected: (string | null)[] = []
+    let answer = () => {}
+    const { view, open, area, save } = await studio("ql/standard", {
+      sharedPages: async () => [{ ...file, ...disk }],
+      writeSharedPage: async (_scope, write) => {
+        expected.push(write.expectedDigest)
+        await new Promise<void>((go) => {
+          answer = go
+        })
+        if (refuses) throw new Error("The disk is full.")
+        Object.assign(disk, { text: write.text ?? "", digest: `after-${expected.length}` })
+        return { saved: true }
+      },
+    })
+    await open("plan")
+    rtl.fireEvent.click(rtl.within(await sections(view)).getByRole("button", { name: "Edit page" }))
+    const type = async (value: string) => rtl.fireEvent.change(await area(), { target: { value } })
+    const letGo = () => rtl.act(async () => answer())
+    const saveAgain = (digests: string[]) =>
+      rtl.waitFor(() => {
+        save()
+        expect(expected).toEqual(digests)
+      })
+    return { view, area, type, saveAgain, letGo, disk }
+  }
+
+  test("newer words stay unsaved on top of the saved page", async () => {
+    const { area, type, saveAgain, letGo, disk } = await saving()
+    await type("# Plan\n\n## First\n")
+    await saveAgain(["one"])
+    await type("# Plan\n\n## Second\n")
+    await letGo()
+    await rtl.waitFor(() => expect(disk.text).toContain("First"))
+    expect((await area()).value).toContain("Second")
+    await saveAgain(["one", "after-1"])
+    await letGo()
+    expect(disk.text).toContain("Second")
+  })
+
+  test("the old words typed again are kept, unsaved, once the save lands", async () => {
+    const { view, area, type, saveAgain, letGo, disk } = await saving()
+    await type("# Plan\n\n## Unwanted\n")
+    await saveAgain(["one"])
+    await type(start)
+    await letGo()
+    await rtl.waitFor(() => expect(disk.text).toContain("Unwanted"))
+    expect((await area()).value).toBe(start)
+    await rtl.waitFor(() =>
+      expect(text(view.getByTestId("factory-page-editor"))).toContain("Unsaved"),
+    )
+    await saveAgain(["one", "after-1"])
+    await letGo()
+    expect(disk.text).toBe(start)
+  })
+
+  test("the old words typed again leave nothing unsaved when the save is refused", async () => {
+    const { view, area, type, saveAgain, letGo } = await saving({ refuses: true })
+    await type("# Plan\n\n## Unwanted\n")
+    await saveAgain(["one"])
+    await type(start)
+    await letGo()
+    await view.findByText("The disk is full.")
+    expect((await area()).value).toBe(start)
+    expect(localStorage.getItem("qualitylayer-factory-drafts")).toBe("{}")
   })
 })
 

@@ -1071,6 +1071,12 @@
     line-height: 1.5;
     text-wrap: pretty;
   }
+  .q-tour-wait {
+    margin: 8px 0 0;
+    color: var(--ql-text-muted);
+    font-size: 13px;
+    line-height: 1.5;
+  }
   .q-tour-tip .acts {
     display: flex;
     align-items: center;

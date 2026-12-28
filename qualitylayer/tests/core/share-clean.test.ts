@@ -5,8 +5,8 @@ import type { Comment } from "../../src/core/gate/comment-types.ts"
 import { cleaned, cleanerFor } from "../../src/core/share/clean.ts"
 import { openComments } from "../../src/core/share/comments.ts"
 import { datedProof } from "../../src/core/share/gather-stop.ts"
-import { keyWarning } from "../../src/core/share/keys.ts"
-import { sharedPath } from "../../src/core/share/paths.ts"
+import { foundKeys, keyWarning } from "../../src/core/share/keys.ts"
+import { travelName } from "../../src/core/share/paths.ts"
 import { sharedDocument } from "../../src/core/share/plan-text.ts"
 import type { Ctx } from "../../src/ctx.ts"
 import { memCtx } from "../helpers/memCtx.ts"
@@ -74,17 +74,27 @@ describe("a page leaves without", () => {
 
 test("a key is told by its first letters and its place, never repeated", () => {
   const key = `sk_live_${"9aB".repeat(8)}`
-  const warning = keyWarning([
-    { name: "index.html", text: `<code>${key}</code>` },
-    { name: "a.css", text: "h1{}" },
+  const found = foundKeys([
+    { place: "file", name: "index.html", text: `<code>${key}</code>` },
+    { place: "page", text: `again ${key}` },
+    { place: "file", name: "a.js", text: `"next\\nghp_${"a1B2".repeat(8)}"` },
   ])
-  expect(warning).toContain("in index.html")
+  expect(found).toEqual([
+    { what: "a Stripe key", where: "in index.html" },
+    { what: "a GitHub token", where: "in a.js" },
+  ])
+  const warning = keyWarning(found)
+  expect(warning).toContain("a Stripe key in index.html")
   expect(warning).not.toContain(key)
   expect(
-    keyWarning([
-      { name: "a.html", text: `<img src="data:image/png;base64,AKIA${"A".repeat(16)}">` },
+    foundKeys([
+      {
+        place: "file",
+        name: "a.html",
+        text: `<img src="data:image/png;base64,AKIA${"A".repeat(16)}">`,
+      },
     ]),
-  ).toBeUndefined()
+  ).toEqual([])
 })
 
 test("a plan's text leaves without the request, the answers, the reviews and the notes to agents", () => {
@@ -227,9 +237,10 @@ test("the rows of proof say when they were read; an empty section says nothing",
   expect(datedProof(page(""), at)).toBe(page(""))
 })
 
-test("only the kinds of file a page is made of travel", () => {
-  for (const path of ["index.html", "look/a.woff2", "a/b.JSON", "Größe.png"])
-    expect(sharedPath(path)).toBe(true)
+test("only the kinds of file a page is made of travel, under plain names", () => {
+  for (const path of ["index.html", "look/a.woff2", "a/b.json", "schema.js", "launch.js"])
+    expect(travelName(path)).toBe(path)
+  expect(travelName("bilder/Größe 1.png")).toBe("bilder/Grosse-1.png")
   for (const path of ["deploy.key", "db.sqlite", "run.sh", ".env", "notes", "a.log", "id_rsa.pem"])
-    expect(sharedPath(path)).toBe(false)
+    expect(travelName(path)).toBeNull()
 })

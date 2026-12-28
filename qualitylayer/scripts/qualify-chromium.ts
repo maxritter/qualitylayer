@@ -114,9 +114,6 @@ async function qualifyWatcher(browser: Browser, options: ChromiumOptions) {
   await phone.goto(options.url)
   const phoneDock = phone.getByTestId("agent-window")
   await phoneDock.waitFor({ state: "visible" })
-  const phoneToggle = phoneDock.locator(".q-run-toggle")
-  if ((await phoneToggle.count()) && (await phoneToggle.getAttribute("aria-expanded")) === "false")
-    await phoneToggle.click()
   await phoneDock.locator("canvas").first().waitFor({ state: "visible" })
   await phone.waitForFunction(
     () =>
@@ -216,9 +213,6 @@ export async function qualifyChromium(options: ChromiumOptions) {
     const controller = await observePage(page)
     await page.screenshot({ path: join(options.out, "chromium-controller.png") })
     await page.reload()
-    const toggle = dock.locator(".q-run-toggle")
-    if ((await toggle.count()) && (await toggle.getAttribute("aria-expanded")) === "false")
-      await toggle.click()
     await terminal.locator("canvas").first().waitFor({ state: "visible" })
     await waitForReplayEnd(page, options.deadline)
     const reconnected = await observePage(page)

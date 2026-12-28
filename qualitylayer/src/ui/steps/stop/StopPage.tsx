@@ -1,11 +1,12 @@
-// A stop: the page the agent drew for the person, or the same content as a plain document, under
-// QualityLayer's own line of facts and the small buttons that stand in it. The decision itself stands in
-// the task's header. One component for every stop of every factory and for a review.
+// A stop: the page the agent drew for the person, or the same content as a plain document. QualityLayer's
+// own facts and the decision stand in the task's first row, the page's tools in the second. One component for every stop of every factory and for a review.
 
 import type { ReactElement, ReactNode } from "react"
 import type { Api, DocSections, TaskDetail } from "../../api.ts"
 import type { ArtifactHostValue } from "../../artifact/ArtifactPreview.tsx"
+import { editHint } from "../../artifact/edit/edit-notes.ts"
 import { openReviewWorkspace } from "../../review-workspace/open.ts"
+import { useBarEditing } from "../../shell/bar-slots.tsx"
 import type { StepDocument } from "../../step-page/document.ts"
 import type { StepLive } from "../../step-page/live.ts"
 import { StageFrame, type StageFrameProps } from "../StageFrame.tsx"
@@ -30,8 +31,8 @@ import { type StopOnScreen, useStopPage } from "./use-stop-page.ts"
 export type StopPageProps = {
   task: TaskDetail
   view: StageView
-  /** The stage's header; the facts and the page's own tools are added here. */
-  frame: Omit<StageFrameProps, "children" | "facts" | "lines" | "title"> & { title: string }
+  /** The stage's frame; the facts and the page's own tools are added here. */
+  frame: Omit<StageFrameProps, "children" | "lines" | "name"> & { name: string }
   host: ArtifactHostValue
   /** The document this stop has without a page: the step's file, or what the stage wrote. */
   markdown: string
@@ -46,8 +47,6 @@ export type StopPageProps = {
   reload: (() => void) | undefined
   /** Copy and Share for what is on the screen: this version of the page, or the document. */
   tools?: (shown: ShownPage | null, draw: DrawTools) => ReactNode
-  /** What this stage read from Memory and saved there. */
-  memory?: ReactNode
   /** What changed in the document's text since its last version, as a button of the line. */
   revisions?: ReactNode
   /** What stands above the page: the small-change choice, a pull request, Jira. */
@@ -63,21 +62,28 @@ type Part = { props: StopPageProps; stop: StopOnScreen }
 const noTools = (_shown: ShownPage | null, draw: DrawTools) => draw({ copy: null, share: null })
 
 function Actions({ props, stop }: Part) {
-  const { frame, tools = noTools, memory, api } = props
+  const { frame, tools = noTools, api } = props
   const { page, drawn, editing, manager, setBeside } = stop
+  const beside = {
+    compare: page?.compare && api !== undefined ? () => setBeside("compare") : undefined,
+    variations: manager && stop.theirs ? () => setBeside("variations") : undefined,
+    source: manager?.api.artifactMutate ? () => setBeside("source") : undefined,
+    back: editing.aside ? () => setBeside(null) : undefined,
+  }
   return (
     <>
-      {editing.on ? null : frame.actions}
+      {editing.on ? null : frame.tools}
       {tools(stop.shown, (parts) => (
         <PageActions
-          page={page}
+          file={page?.file ?? null}
           drawn={drawn}
           outline={stop.outline}
-          memory={memory}
           tools={parts}
+          beside={beside}
           variations={editing.variations.count}
-          onCompare={api === undefined ? undefined : () => setBeside("compare")}
-          onSource={manager?.api.artifactMutate ? () => setBeside("source") : undefined}
+          comments={stop.edits.comments}
+          kept={stop.edits.kept}
+          sends={stop.edits.sends}
         />
       ))}
     </>
@@ -92,17 +98,18 @@ function Drawn({ props, stop }: Part) {
   return (
     <>
       <EditViews
-        drawn={stop.drawn}
+        html={stop.drawn?.html}
         manager={stop.manager}
         host={host}
         title={stop.title}
-        sourcing={stop.beside === "source"}
-        onSourced={() => stop.setBeside(null)}
+        beside={stop.beside}
+        onClose={() => stop.setBeside(null)}
         onCount={editing.variations.setCount}
       />
       <DrawnPage
         key={`${task.id}:${page.file}`}
         task={task.id}
+        step={props.view.key}
         aside={editing.aside}
         edit={stop.told}
         host={host}
@@ -126,8 +133,10 @@ function Drawn({ props, stop }: Part) {
 /** Under the drawn page its results; without one, the document that says the same. */
 function UnderPage({ props, stop }: Part) {
   const { proof, drawn, editing } = stop
+  // The variations stand in the page's place, also while the page behind them is read again.
+  if (editing.aside) return null
   if (stop.shown !== null)
-    return editing.aside ? null : (
+    return (
       <ProofSection
         rows={proof}
         locked={editing.on}
@@ -187,30 +196,27 @@ function Dialogs({ props, stop }: Part) {
 export function StopPage(props: StopPageProps): ReactElement {
   const { task, view, frame } = props
   const stop = useStopPage(props)
-  const { page, facts, proof, working, panel, setPanel, setBeside } = stop
-  const counts = factsPanels({ task, view, now: stop.now }, [panel, setPanel])
+  const { page, facts, proof, working, setBeside } = stop
+  const commentsOnly = stop.drawn?.editor?.commentsOnly === true
+  useBarEditing(stop.editing.on ? editHint({ commentsOnly }) : null)
   return (
     <StageFrame
       {...frame}
-      facts={
-        facts === null ? undefined : (
-          <StopFactsLine facts={facts} proof={proof} behind={counts.behind} />
-        )
-      }
-      branch={view.surface === "verify" ? (task.branch ?? undefined) : undefined}
       lines={
-        <StopPageLines
-          stop={props}
-          proof={proof}
-          comments={stop.comments}
-          drawn={stop.drawn}
-          working={working}
-          panel={panel}
-          show={setPanel}
-          counts={counts.list}
-        />
+        <>
+          {facts === null ? null : (
+            <StopFactsLine facts={facts} behind={factsPanels({ task, view, now: stop.now })} />
+          )}
+          <StopPageLines
+            stop={props}
+            proof={proof}
+            comments={stop.comments}
+            drawn={stop.drawn}
+            working={working}
+          />
+        </>
       }
-      actions={<Actions props={props} stop={stop} />}
+      tools={<Actions props={props} stop={stop} />}
       banner={
         <>
           {frame.banner}

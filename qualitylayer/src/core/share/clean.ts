@@ -2,6 +2,8 @@
 // repository files, the names of recorded pictures, the packer's notes and folders of this computer.
 
 import type { Ctx } from "../../ctx.ts"
+import { spansOf, withoutSpans } from "../spans.ts"
+import { skipWhitespace } from "../text-boundaries.ts"
 
 /**
  * ` data-ql-code="src/a.ts"`, and the same for a recorded picture's file name. The picture stays. A
@@ -9,13 +11,26 @@ import type { Ctx } from "../../ctx.ts"
  */
 const MARK = "data-ql-(?:code|evidence)"
 const FILE_MARKS = new RegExp(
-  String.raw`(?:\s|(?<=["'/]))${MARK}\s*=\s*(?:"[^"]*"|'[^']*'|\{[^}]*\}|[^\s"'>{]+)|\s${MARK}(?=[\s/>])`,
+  String.raw`(?:\s|(?<=["'/]))${MARK}\s*=\s*(?:"[^"]*"|'[^']*'|\{[^}]{0,500}\}|[^\s"'>{]+)|\s${MARK}(?=[\s/>])`,
   "gi",
 )
 /** What the packer could not include, by file name: in a page, and in a style or a script. */
-const PACK_NOTES = /<!--\s*ql:pack\b[\s\S]*?-->|\/\*\s*left out "[\s\S]*?\*\//g
+const PACK_NOTES: [RegExp, string][] = [
+  [/<!--\s*ql:pack\b/, "-->"],
+  [/\/\*\s*left out "/, "*/"],
+]
+const withoutPackNotes = (text: string): string =>
+  PACK_NOTES.reduce((left, [start, end]) => withoutSpans(left, spansOf(left, start, end)), text)
 /** The Library artifact a draft was made from: a name that means nothing elsewhere. */
-const DRAFT_ON = /<meta\s[^>]*\bql:draft-on\b[^>]*>\s*/gi
+function withoutDraftMark(text: string): string {
+  const marks = spansOf(text, /<meta\s/i, ">").filter(({ from, to }) =>
+    /\bql:draft-on\b/i.test(text.slice(from, to)),
+  )
+  return withoutSpans(
+    text,
+    marks.map(({ from, to }) => ({ from, to: skipWhitespace(text, to) })),
+  )
+}
 
 /** What ends a path wherever it stands: in text, HTML, CSS or a script. */
 const HARD = String.raw`\r\n"'\x60<>{}|`
@@ -63,7 +78,7 @@ export function withoutMarks(text: string): string {
 /** A page's or a source file's text as it may leave. */
 export function cleanerFor(ctx: Ctx, roots: readonly string[] = []): Cleaner {
   const folders = withoutFolders(ctx, roots)
-  return (text) => folders(withoutMarks(text.replace(PACK_NOTES, "").replace(DRAFT_ON, "")))
+  return (text) => folders(withoutMarks(withoutDraftMark(withoutPackNotes(text))))
 }
 
 /** Every text in a value, cleaned; pictures inside it stay as they are. */

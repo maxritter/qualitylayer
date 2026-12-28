@@ -16,7 +16,7 @@ import { demoPageEdit } from "./page-edit.ts"
 import { DEMO_PAGES } from "./pages/index.ts"
 import { demoProductLibrary } from "./product-library.ts"
 import { refusalWords } from "./refusal.ts"
-import { demoShareAnswer } from "./share.ts"
+import { createDemoShare } from "./share.ts"
 
 const DEMO_PULL_REQUEST = {
   ok: true,
@@ -132,6 +132,7 @@ export function demoAnswers(
 ) {
   const canvas = demoCanvas(options.pages?.artifactPage)
   const approval = createDemoOutsideApproval()
+  const share = createDemoShare(search)
   const product = options.product ? demoProductLibrary(board) : null
   return async (input: RequestInfo | URL, init?: RequestInit): Promise<Response | null> => {
     const local = new URL(options.base ?? window.location.href)
@@ -141,7 +142,7 @@ export function demoAnswers(
     const body = () => requestBody(input, init)
     return (
       (await canvasAnswer(canvas, url, body)) ??
-      (await demoShareAnswer({ url, method, body }, options.pages)) ??
+      (await share({ url, method, body }, options.pages)) ??
       (await editAnswer(options.pages, url, body)) ??
       (method === "GET" ? await readAnswer(url, options.pages, options.product === true) : null) ??
       (product && PRODUCT.test(url.pathname)

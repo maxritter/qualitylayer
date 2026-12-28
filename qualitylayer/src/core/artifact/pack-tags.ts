@@ -1,6 +1,7 @@
 import { dirname } from "node:path"
-import { attrsOf, replaceAsync, styleText, TAGS, withAttr } from "./pack-assets.ts"
+import { attrsOf, replaceAsync, styleText, withAttr } from "./pack-assets.ts"
 import type { Packer } from "./pack-resolver.ts"
+import { type PageTag, tagsNamingFiles } from "./pack-scan.ts"
 import { packScript } from "./pack-scripts.ts"
 
 const CSS_IMPORT =
@@ -119,23 +120,28 @@ async function packTag(
   return srcset === undefined ? out : withAttr(out, "srcset", await packSrcset(packer, srcset))
 }
 
-async function packTagMatch(
+function packPageTag(
   packer: Packer,
-  m: RegExpMatchArray,
+  { whole, name, attrs, inner }: PageTag,
   deferred: string[],
-): Promise<string> {
-  const whole = m[0]
-  if (whole.startsWith("<!--")) return whole
-  if (m[1] !== undefined) return packScript(packer, whole, m[1], m[2] ?? "", deferred)
-  if (m[3] !== undefined)
-    return `<style${m[3]}>${await packCss(packer, m[4] ?? "", packer.root)}</style>`
-  return packTag(packer, whole, (m[5] as string).toLowerCase(), m[6] ?? "")
+): Promise<string> | string {
+  if (name === "") return whole
+  if (name === "script") return packScript(packer, whole, attrs, inner, deferred)
+  if (name === "style")
+    return packCss(packer, inner, packer.root).then((css) => `<style${attrs}>${css}</style>`)
+  return packTag(packer, whole, name, attrs)
 }
 
 /** The page: tags in order, with what each one points at read into it. */
 export async function packHtmlPage(packer: Packer, html: string): Promise<string> {
   const deferred: string[] = []
-  const body = await replaceAsync(html, TAGS, (m) => packTagMatch(packer, m, deferred))
+  const out: string[] = []
+  let last = 0
+  for (const tag of tagsNamingFiles(html)) {
+    out.push(html.slice(last, tag.index), await packPageTag(packer, tag, deferred))
+    last = tag.index + tag.whole.length
+  }
+  const body = out.join("") + html.slice(last)
   if (deferred.length === 0) return body
   const at = body.toLowerCase().lastIndexOf("</body")
   const scripts = deferred.join("")

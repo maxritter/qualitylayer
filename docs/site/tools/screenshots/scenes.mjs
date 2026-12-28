@@ -4,7 +4,7 @@ import { positionInScroller } from "./layout.mjs";
 async function openCode(page) {
   await codeButton(page).click();
   await page.getByTestId("review-workspace").waitFor({ state: "visible" });
-  const diff = page.getByRole("main", { name: "Diff", exact: true });
+  const diff = page.getByRole("region", { name: "Diff", exact: true });
   await diff.waitFor({ state: "visible" });
   await diff.getByRole("status").waitFor({ state: "hidden", timeout: 15000 });
 }
@@ -28,7 +28,7 @@ const READY_HANDLERS = {
     const frame = page.frameLocator('[data-testid="artifact-page-frame"]');
     await frame.getByText(/Every switch is audited/).first().waitFor({ state: "visible" });
     await page.getByTestId("sidebar-button").click();
-    await page.getByRole("tab", { name: "Conversation", exact: true }).last().click();
+    await page.getByRole("tab", { name: /conversation$/i }).last().click();
     const card = page.getByTestId("artifact-agent-card");
     await card.waitFor({ state: "visible" });
     await card.getByRole("textbox").first().fill(artifactFeedback);
@@ -44,9 +44,8 @@ const READY_HANDLERS = {
     await page.getByTestId("artifact-header").waitFor({ state: "visible" });
     await page.frameLocator('[data-testid="artifact-page-frame"]').getByText("How a request travels", { exact: true }).waitFor({ state: "visible" });
     if (phone) {
-      await page.getByRole("button", { name: "More view options", exact: true }).click();
-      await page.getByRole("menuitemradio", { name: "Phone", exact: true }).click();
-      await page.keyboard.press("Escape");
+      await page.getByTestId("artifact-actions").click();
+      await page.getByRole("menuitem", { name: "Show it at phone width", exact: true }).click();
       await page.getByTestId("artifact-canvas").evaluate((element) => element.scrollTo({ left: 0, top: 0, behavior: "instant" }));
     }
   },
@@ -79,8 +78,8 @@ const READY_HANDLERS = {
     await page.getByRole("heading", { name: "Webhooks", exact: true }).waitFor({ state: "visible" });
   },
   "code-health": async (page) => {
-    // The checks open under the header from the line of facts.
-    await page.getByTestId("stop-facts").getByRole("button", { name: /checks?/i }).first().click();
+    // The checks open under the task's first row. The row measures its facts on a hidden copy, which comes first.
+    await page.locator('button[data-fact="stop-checks"]').last().click();
     await page.getByTestId("stop-checks").getByText("Security scans", { exact: true }).waitFor({ state: "visible" });
   },
   question: async (page) => {
@@ -93,7 +92,7 @@ const READY_HANDLERS = {
   factories: async (page) => {
     const studio = page.getByTestId("factory-studio-page");
     await studio.waitFor({ state: "visible" });
-    await studio.getByTestId("standard-config").getByText("Session mode", { exact: true }).waitFor({ state: "visible" });
+    await studio.getByTestId("factory-panel").getByText("Session", { exact: true }).waitFor({ state: "visible" });
     await studio.getByText("Final approval", { exact: true }).first().waitFor({ state: "visible" });
   },
   "implement-code": openCode,

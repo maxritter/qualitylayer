@@ -156,9 +156,9 @@ test("View theme preserves scene, draft and playback; replay and inner scroll st
             theme === "Dark" ? "rgb(237, 237, 237)" : "rgb(23, 23, 23)",
           )
         }
-        await page.getByTestId("artifact-feedback").click()
-        await expect(frame.locator("h1")).toHaveCSS("cursor", "crosshair")
-        await page.getByTestId("artifact-feedback").click()
+        await page.getByTestId("artifact-edit").click()
+        await page.getByTestId("edit-done").click()
+        await expect(page.getByTestId("artifact-edit")).toBeVisible()
         await zoomIn(page)
         await expect(frame.locator("#selected")).toHaveText("Plan")
         await expect(frame.getByRole("textbox", { name: "Draft" })).toHaveValue("Retain my draft")
@@ -197,9 +197,7 @@ test("View theme preserves scene, draft and playback; replay and inner scroll st
         if (phone) {
           await chooseDevice(page, "Phone")
         }
-        // A folded menu restores focus to its button before the keyboard enters the embedded document.
-        if (await fitWidth(page))
-          await expect(page.getByRole("button", { name: "More view options" })).toBeFocused()
+        await fitWidth(page)
         await expect(frame.locator(".prompt")).toHaveCount(0)
         const plan = frame.locator('a[href="#plan"]').first()
         await plan.focus()

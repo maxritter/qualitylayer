@@ -76,6 +76,15 @@ export function proofMark(acceptance: AcceptanceAsRun, step: AcceptanceRow): str
   return step.by === "review" && acceptance.judged !== true ? BY_REVIEW : ""
 }
 
+/** How one step was proven, for whoever reads the result; null while nothing proved it. */
+export function stepRan({ by, mode, check }: AcceptanceRow): string | null {
+  if (by === "person") return "Confirmed by you"
+  if (mode !== undefined)
+    return mode === "scripted" ? "Run by a script" : "Run by an agent, for real"
+  if (check !== undefined) return "Run as a recorded check"
+  return by === "review" ? "Tried by the reviewer" : null
+}
+
 type Marked = { text: string; proven: boolean; check?: string; person?: true }
 
 /** A step's line without its mark, and what the mark said. */

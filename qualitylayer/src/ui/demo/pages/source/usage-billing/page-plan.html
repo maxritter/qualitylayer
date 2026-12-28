@@ -12,10 +12,38 @@
 <tr><td>Seat customers</td><td>Get an invoice for their seats.</td><td>Get exactly that invoice.</td></tr></tbody></table></section>
 
 <section id="flow" data-screen-label="How it works"><h2>How it works</h2><p class="sub">The gateway is the door every request passes through. Today it lets them in and forgets them.</p>
-<ol class="flow"><li><h3>A request comes in</h3><p>It carries its own number, here req_8f2a. The answer goes out as before.</p></li><li class="a" aria-hidden="true"><svg viewBox="0 0 20 12"><path d="M0 6h18M13 1l5 5-5 5"/></svg></li>
-<li class="n"><h3>New: the gateway counts it</h3><p>A retry carries the same number, so it is counted once.</p></li><li class="a" aria-hidden="true"><svg viewBox="0 0 20 12"><path d="M0 6h18M13 1l5 5-5 5"/></svg></li>
-<li class="n"><h3>New: usage adds up</h3><p>One total for each account, every five minutes.</p></li><li class="a" aria-hidden="true"><svg viewBox="0 0 20 12"><path d="M0 6h18M13 1l5 5-5 5"/></svg></li>
-<li><h3>The invoice goes out</h3><p>Through the billing service we have, now with usage lines.</p></li></ol>
+<pre class="mermaid" id="parts" data-screen-label="The parts">
+flowchart TD
+  customer(["A customer's script"]) -->|"request req_8f2a"| gateway
+  subgraph count [Counting]
+    gateway["Gateway<br/>services/gateway/src/meter.ts"]:::changed -->|"one event a request"| adder["Usage counter<br/>services/aggregator/src/dedupe.ts"]:::new
+    adder -->|"a total every five minutes"| ledger[("Ledger<br/>services/ledger/src/usage-entry.ts")]:::changed
+  end
+  ledger -->|"usage lines"| billing["Billing service<br/>unchanged"]
+  billing --> stripe["Stripe<br/>collects the money"]
+  %% gateway: Answers first and counts afterwards, so counting adds 2 ms at most. If the counter is down, it keeps the counts on disk and sends them later.
+  %% adder: Remembers each request number for 24 hours. A second one with the same number is a retry and is not counted.
+  %% ledger: One entry for each account and five minutes. An entry is written once and never changed.
+  %% billing: Makes the invoice as today. It now also reads the usage lines of accounts that Finance switched.
+  </pre>
+<h3 class="part">A retry is counted once</h3>
+<pre class="mermaid" id="retry" data-screen-label="A retry, step by step">
+sequenceDiagram
+  participant C as Customer's script
+  participant G as Gateway
+  participant U as Usage counter
+  participant L as Ledger
+  C->>G: req_8f2a
+  G-->>C: answer
+  G->>U: count req_8f2a
+  C->>G: the same request again
+  G-->>C: answer
+  G->>U: count req_8f2a
+  Note over U: Already counted, so it drops it
+  U->>L: Northwind, 1 request
+  %% 4: The script never saw the first answer. It sends the same request with the same number.
+  %% 7: One total for each account and five minutes. The invoice adds them up.
+  </pre>
 <div class="try" data-try><button type="button" class="btn" data-again>Retry req_8f2a</button><button type="button" class="btn" data-fresh>Send a new request</button><p aria-live="polite"><b data-sent>1 sent</b>, <b data-counted>1 counted</b>, <b data-cost>$0.0080</b> on the invoice</p></div></section>
 
 <section id="screen-account" data-screen-label="Screen 1: Finance switches an account"><div class="head"><div><h2>Screen 1: Finance switches an account</h2><p class="sub">Admin, account page. Try it: give a reason and switch.</p></div><div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap"><label class="tick"><input type="checkbox" data-outline checked>Outline what is new</label><div class="seg" role="group" aria-label="Screen 1" data-switch="account"><button type="button" data-to="before" aria-pressed="false">Before</button><button type="button" data-to="after" aria-pressed="true">After</button></div></div></div>

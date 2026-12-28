@@ -1,35 +1,38 @@
-// A structured design's header: the artifact viewer's own bar (ArtifactPageToolbar), with the same
-// back arrow, identity, agent, Feedback, Share, menu and sidebar toggle in the same places.
+// A structured design's bar: the one every artifact has (ArtifactBar.tsx). Nobody types on a design, so
+// its one door is Comment, and its screens are drawn in the light theme they are made in.
 
-import { cn } from "cn"
-import { ArrowLeftIcon } from "lucide-react"
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react"
+import type { ReactNode, RefObject } from "react"
 import { designExportPages } from "../../core/design/export-html.ts"
-import type { ArtifactFidelity, DesignModel, DesignScreen } from "../../core/design/schema.ts"
+import type { DesignModel, DesignScreen } from "../../core/design/schema.ts"
 import { artifactExportInput } from "../../core/export/prepare.ts"
 import type { ExportFormat, ExportInput } from "../../core/export/types.ts"
 import type { SharePlace } from "../api-share.ts"
-import { FeedbackButton } from "../artifact/ArtifactFeedback.tsx"
-import { RailToggle, ToolbarHost } from "../artifact/ArtifactPageToolbar.tsx"
+import { ArtifactBar, type ArtifactPanel, type Back } from "../artifact/ArtifactBar.tsx"
+import {
+  Divider,
+  EditDoor,
+  PageTools,
+  ZoomTools,
+  type ZoomToolsProps,
+} from "../artifact/ArtifactBarTools.tsx"
+import { ArtifactMenu } from "../artifact/ArtifactMenu.tsx"
 import { type ExportScope, type ExportWriter, ShareCard } from "../export/ShareCard.tsx"
-import { TaskListToggle } from "../shell/TaskListToggle.tsx"
+import type { Fact } from "../shell/bar-facts.ts"
+import type { ProjectFacts } from "../sidebar/project-model.ts"
 
-/** Below this the bar keeps icons where it can, as the artifact viewer's does. */
-const NARROW = 1100
-
-/** What the artifact's place in the App gives its header; a design opened from Product has less. */
+/** What the artifact's place in the App gives its bar; a design opened from Product has less. */
 export type DesignFrame = {
-  back?: { label: string; onClick: () => void }
-  /** The Library's breadcrumb; the title alone when absent. */
-  header?: ReactNode
-  agent?: ReactNode
-  /** The ⋯ menu and the Library's own actions. */
-  actions?: ReactNode
+  back?: Back
+  project?: ProjectFacts
+  facts?: readonly Fact[]
+  /** The rows of the ⋯ menu: what belongs to the page, and what belongs to the artifact. */
+  moreItems?: ReactNode
+  ownItems?: ReactNode
+  menuButton?: RefObject<HTMLButtonElement | null>
   notice?: ReactNode
   /** The left sidebar is hidden: the bar brings it back. */
   menu?: { compact: boolean; onOpen: () => void } | null
-  compact?: boolean
-  rail?: { open: boolean; onToggle(): void }
+  panel?: ArtifactPanel | undefined
   /** The shell's slot above the design and its sidebar. */
   toolbarHost?: HTMLElement | null
   exportFile?: ExportWriter
@@ -40,32 +43,18 @@ export type DesignFrame = {
 export type ShownScreen = {
   screen: DesignScreen
   variantId: string | null
-  fidelity: ArtifactFidelity
   playHotspots: boolean
-}
-
-function useNarrow() {
-  const bar = useRef<HTMLDivElement>(null)
-  const [narrow, setNarrow] = useState(false)
-  useLayoutEffect(() => {
-    const el = bar.current
-    if (!el || typeof ResizeObserver === "undefined") return
-    const watch = new ResizeObserver(() => setNarrow(el.clientWidth > 0 && el.clientWidth < NARROW))
-    watch.observe(el)
-    return () => watch.disconnect()
-  }, [])
-  return { bar, narrow }
 }
 
 type DesignInView = {
   title: string
   model: DesignModel
   screens: readonly DesignScreen[]
-  /** The screen in view, in its state and detail; absent when the design has none. */
+  /** The screen in view, in its state; absent when the design has none. */
   shown: ShownScreen | undefined
 }
 
-/** The shown screen in its state and detail, or every screen as a page of its own. */
+/** The shown screen in its state, or every screen as a page of its own. */
 async function exportPages(
   { title, model, screens, shown }: DesignInView,
   scope: ExportScope,
@@ -77,7 +66,6 @@ async function exportPages(
       : screens.map((screen) => ({
           screen,
           variantId: null,
-          fidelity: shown?.fidelity ?? "high",
           playHotspots: false,
         }))
   const states = chosen.map(({ screen, ...state }) => ({ screenId: screen.id, ...state }))
@@ -85,84 +73,53 @@ async function exportPages(
 }
 
 export function DesignBar({
-  relation,
+  zoom,
   feedback,
   frame,
   ...view
 }: DesignInView & {
-  relation?: ReactNode
+  /** How large the screen is drawn; absent where no screen is in view. */
+  zoom?: ZoomToolsProps | undefined
   feedback?: { on: boolean; onToggle: () => void }
   frame: DesignFrame
 }) {
   const { title, screens, shown } = view
-  const { bar, narrow } = useNarrow()
-  const { back, menu, rail, compact, toolbarHost } = frame
-  const backLabel = back?.label.startsWith("Back to ") ? back.label : `Back to ${back?.label}`
+  const { back, project, facts, menu, panel, moreItems, ownItems, toolbarHost, notice } = frame
+  const more =
+    moreItems || ownItems ? (
+      <ArtifactMenu ref={frame.menuButton} own={ownItems}>
+        {moreItems}
+      </ArtifactMenu>
+    ) : null
   return (
-    <ToolbarHost target={toolbarHost}>
-      <div
-        ref={bar}
-        className={cn(
-          "dg-bar",
-          "tools",
-          toolbarHost !== undefined && "unified",
-          compact && "compact",
-          (compact || narrow) && "narrow",
-        )}
-        role="toolbar"
-        aria-label="Artifact"
-        data-testid={frame.header === undefined ? undefined : "artifact-header"}
-      >
-        {menu ? (
-          <TaskListToggle look="artifact" compact={menu.compact} onOpen={menu.onOpen} />
-        ) : null}
-        {back ? (
-          <button
-            type="button"
-            className="back"
-            aria-label={backLabel}
-            title={backLabel}
-            onClick={back.onClick}
-          >
-            <ArrowLeftIcon aria-hidden="true" />
-          </button>
-        ) : null}
-        <div className="dg-heading">
-          {frame.header ?? (
-            <h1 className="nm" title={title}>
-              {title}
-            </h1>
-          )}
-          {relation}
-        </div>
-        <span className="dg-vs" aria-hidden="true" />
-        {frame.agent}
-        <span className="dg-mark-tools">
-          {feedback ? (
-            <FeedbackButton
-              armed={feedback.on}
-              labelled={!compact && !narrow}
-              onToggle={feedback.onToggle}
-            />
+    <ArtifactBar
+      {...{ title, project, back, menu, panel, notice, more }}
+      facts={facts}
+      host={toolbarHost}
+      tools={
+        <>
+          {zoom ? (
+            <>
+              <ZoomTools {...zoom} />
+              <Divider />
+            </>
           ) : null}
-          <ShareCard
-            title={title}
-            kind="artifact"
-            unit="screen"
-            pages={shown ? screens.length : 1}
-            write={frame.exportFile}
-            {...(frame.place ? { place: frame.place } : {})}
-            prepare={(format, scope) => exportPages(view, scope, format)}
-          />
-        </span>
-        {frame.actions}
-        {rail ? (
-          <RailToggle
-            rail={{ open: rail.open, onToggle: rail.onToggle, what: "artifact sidebar" }}
-          />
-        ) : null}
-      </div>
-      {frame.notice}
-    </ToolbarHost>
+          <PageTools>
+            {feedback ? (
+              <EditDoor commentsOnly pressed={feedback.on} onStart={feedback.onToggle} />
+            ) : null}
+            <ShareCard
+              title={title}
+              kind="artifact"
+              unit="screen"
+              pages={shown ? screens.length : 1}
+              write={frame.exportFile}
+              {...(frame.place ? { place: frame.place } : {})}
+              prepare={(format, scope) => exportPages(view, scope, format)}
+            />
+          </PageTools>
+        </>
+      }
+    />
   )
 }

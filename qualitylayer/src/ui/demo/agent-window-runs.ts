@@ -2,6 +2,7 @@
 
 import type { ViewerState } from "../../core/run/protocol.ts"
 import type { RunWindow } from "../run-context.tsx"
+import { demoApproval } from "./approval.ts"
 import { demoSessionModel } from "./conversation.ts"
 import { DEMO_TASK_ID } from "./identity.ts"
 import { nativeAgentFrom } from "./route.ts"
@@ -80,6 +81,8 @@ function demoStatus(moment: RunDemoMoment): RunWindow["status"] {
   return moment === "stopped" ? "stopped" : "running"
 }
 
+const nativeOf = (claude: boolean) => (claude ? "claude-code" : "codex")
+
 export function demoRun(moment: RunDemoMoment, task = DEMO_TASK_ID): RunWindow {
   const galleryArtifact =
     typeof location !== "undefined" &&
@@ -89,7 +92,7 @@ export function demoRun(moment: RunDemoMoment, task = DEMO_TASK_ID): RunWindow {
   const starting = moment === "starting" || moment === "asking"
   return {
     id: "synthetic-run",
-    agent: moment === "other" ? "other" : claude ? "claude-code" : "codex",
+    agent: moment === "other" ? "other" : nativeOf(claude),
     cwd: "~/code/qualitylayer-demo",
     purpose: demoPurpose(moment, task, galleryArtifact),
     task,
@@ -118,6 +121,7 @@ export function demoRun(moment: RunDemoMoment, task = DEMO_TASK_ID): RunWindow {
     ...(moment === "asking" ? { startupPrompt: "trust" as const } : {}),
     ...(moment === "menu" ? { terminalPrompt: "menu" as const } : {}),
     attention: moment === "waiting" ? "waiting" : moment === "attention" ? "attention" : "clear",
+    ...(moment === "waiting" ? { pendingApproval: demoApproval(nativeOf(claude)) } : {}),
     truncated: moment === "truncated",
     error: moment === "error" ? "The agent's window disconnected." : undefined,
     request: moment === "other" ? "Build the synthetic demonstration" : undefined,

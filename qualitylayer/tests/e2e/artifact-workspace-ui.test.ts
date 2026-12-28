@@ -63,7 +63,7 @@ caseTest.skipIf(skip)(
         `${cockpit.base}/?token=${cockpit.token}&in=app#/task/${encodeURIComponent(caseId())}/${encodeURIComponent("artifacts/welcome.html")}`,
       )
       await page.waitFor("document.querySelector('[data-testid=artifact-page]')")
-      await artifactMenu(page, "More artifact tools", "Compare artboards")
+      await artifactMenu(page, "Compare artboards")
       // The comparison draws a moment after the menu item is chosen; typing does not wait for its field.
       await page.waitFor("document.querySelector('.dc-tools input[type=\"search\"]')")
       await page.type('.dc-tools input[type="search"]', "A simpler", { replace: true })
@@ -85,7 +85,7 @@ caseTest.skipIf(skip)(
       await page.waitFor("document.querySelectorAll('.dc-board').length===1")
       await page.click('[aria-label="Back to artifact"]')
       await page.waitFor("document.querySelector('[data-testid=artifact-workspace]')===null")
-      await artifactMenu(page, "More artifact tools", "Source and history")
+      await artifactMenu(page, "Source and history")
       await page.waitFor("document.querySelector('[data-testid=artifact-manager] input')")
       await page.type(
         '[data-testid=artifact-manager] input[placeholder="welcome-alternative"]',
@@ -95,7 +95,7 @@ caseTest.skipIf(skip)(
       await page.click(".dm-actions button:first-child")
       await page.waitFor("location.hash.includes('gui-copy')")
       expect(await Bun.file(join(caseDir(), "artifacts/gui-copy.html")).exists()).toBe(true)
-      await artifactMenu(page, "More artifact tools", "Source and history")
+      await artifactMenu(page, "Source and history")
       await page.waitFor("document.querySelector('[data-testid=artifact-manager] input')")
       await page.type(
         '[data-testid=artifact-manager] input[placeholder="welcome-alternative"]',
@@ -105,7 +105,7 @@ caseTest.skipIf(skip)(
       await page.click(".dm-actions button:last-child")
       await page.waitFor("location.hash.includes('gui-renamed')")
       expect(await Bun.file(join(caseDir(), "artifacts/gui-copy.html")).exists()).toBe(false)
-      await artifactMenu(page, "More artifact tools", "Source and history")
+      await artifactMenu(page, "Source and history")
       await page.waitFor("document.querySelector('[data-testid=artifact-manager] input')")
       await page.click("[data-testid=artifact-manager] > .q-btn:last-child")
       await page.waitFor("document.querySelector('[aria-label=\"Delete this artifact\"]')")
@@ -138,8 +138,13 @@ for (const width of [1440, 390])
           await page.evaluate(
             `document.documentElement.dataset.theme=${JSON.stringify(theme)};document.documentElement.classList.toggle('dark',${theme === "dark"})`,
           )
-          await artifactMenu(page, "View", theme === "light" ? "Light" : "Dark")
-          await artifactMenu(page, "More artifact tools", "Compare artboards")
+          const themed = `[data-testid=artifact-theme][aria-label^="${theme === "light" ? "Light" : "Dark"} page"]`
+          if (
+            !(await page.evaluate<boolean>(`!!document.querySelector(${JSON.stringify(themed)})`))
+          )
+            await page.click("[data-testid=artifact-theme]")
+          await page.waitFor(`document.querySelector(${JSON.stringify(themed)})!==null`)
+          await artifactMenu(page, "Compare artboards")
           await page.waitFor("document.querySelector('[data-testid=artifact-workspace]')")
           // The boards draw after the workspace frame does.
           await page.waitFor("document.querySelectorAll('.dc-board').length>=2")
@@ -157,8 +162,8 @@ for (const width of [1440, 390])
             )
           await page.click('[aria-label="Back to artifact"]')
           await page.waitFor("document.querySelector('[data-testid=artifact-workspace]')===null")
-          await artifactMenu(page, "More artifact tools", "Source and history")
-          await page.waitFor("document.querySelector('[data-testid=artifact-manager] input')")
+          await artifactMenu(page, "Source and history")
+          await page.waitFor("document.querySelector('[data-testid=artifact-manager] label input')")
           await page.type(
             "[data-testid=artifact-manager] label input",
             `Welcome ${width} ${theme}`,
@@ -168,7 +173,7 @@ for (const width of [1440, 390])
           )
           await page.click('[aria-label="Save artifact details"]')
           await page.waitFor(
-            `document.querySelector('[data-testid=artifact-name]').textContent.includes(${JSON.stringify(`Welcome ${width} ${theme}`)})`,
+            `document.querySelector('[data-testid=task-head] h1').textContent.includes(${JSON.stringify(`Welcome ${width} ${theme}`)})`,
           )
           expect(await Bun.file(join(caseDir(), "artifacts/welcome.html")).text()).toContain(
             `Welcome ${width} ${theme}`,
@@ -183,13 +188,13 @@ for (const width of [1440, 390])
           await page.type(".dm-source", board(`Source ${width} ${theme}`), { replace: true })
           await page.click('[aria-label="Save artifact source"]')
           await page.waitFor(
-            `document.querySelector('[data-testid=artifact-name]').textContent.includes(${JSON.stringify(`Source ${width} ${theme}`)})`,
+            `document.querySelector('[data-testid=task-head] h1').textContent.includes(${JSON.stringify(`Source ${width} ${theme}`)})`,
           )
           await page.evaluate(SHOW("History"))
           await page.waitFor("document.querySelector('[data-testid=artifact-restore]')")
           await page.click("[data-testid=artifact-restore]")
           await page.waitFor(
-            `document.querySelector('[data-testid=artifact-name]').textContent.includes(${JSON.stringify(`Welcome ${width} ${theme}`)})`,
+            `document.querySelector('[data-testid=task-head] h1').textContent.includes(${JSON.stringify(`Welcome ${width} ${theme}`)})`,
           )
           expect(
             await page.evaluate<number>("document.documentElement.scrollWidth-innerWidth"),

@@ -4,11 +4,13 @@
 import { beforeEach, expect, test } from "bun:test"
 import { findCmd, tasksCmd } from "../../src/cli/commands/tasks.ts"
 import type { Entry } from "../../src/core/find/scan.ts"
+import { ensureFinalReview } from "../../src/core/gate/gate.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { setArchived } from "../../src/core/task/archive.ts"
 import { createTask } from "../../src/core/task/store.ts"
 import type { Result } from "../../src/ctx.ts"
 import { memCtx } from "../helpers/memCtx.ts"
+import { verifyFixture, writeAgentVerify } from "../helpers/verifyFixture.ts"
 
 let mem: ReturnType<typeof memCtx>
 beforeEach(async () => {
@@ -78,4 +80,20 @@ test("tasks --status archived lists them without --all", async () => {
   const { text } = told(await tasksCmd(mem.ctx, ["--status", "archived"]), "tasks")
   expect(text).toContain("Old experiment")
   expect(text).not.toContain("Rate limit")
+})
+
+test("an open task says what it waits for in Home's words, not the Plan's status", async () => {
+  const f = await verifyFixture()
+  await f.judge()
+  await writeAgentVerify(f)
+  if (!(await ensureFinalReview(f.ctx, await f.reload()))) throw new Error("Missing Review")
+  for (const [key, listed] of [
+    ["tasks", await tasksCmd(f.ctx, [])],
+    ["results", await findCmd(f.ctx, [f.task.title])],
+  ] as const) {
+    const { text, marked } = told(listed, key)
+    expect(text).toContain('"status": "Approve the result')
+    // A script still reads the Plan's status.
+    expect(marked).toEqual([["approved", undefined]])
+  }
 })

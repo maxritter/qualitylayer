@@ -3,7 +3,7 @@
 // that survives a reload. Nothing may spill out of the page, and axe stays clean.
 
 import type { Page } from "@playwright/test"
-import { accessible, expect, test } from "./fixtures.ts"
+import { accessible, expect, pickLibraryView, test } from "./fixtures.ts"
 
 const LONG = "Quarterly planning workbook for the payments and platform reliability programme"
 
@@ -45,7 +45,7 @@ test("Gallery draws a card per row with its picture or the placeholder, and List
   const rows = await page.getByTestId("library-row").count()
   expect(rows).toBeGreaterThan(5)
 
-  await page.getByRole("radio", { name: "Gallery" }).click()
+  await pickLibraryView(page, "Gallery")
   await expect(page.getByTestId("library-row")).toHaveCount(0)
   await expect(page.getByTestId("library-card")).toHaveCount(rows)
   // The demo's pictures are data: images that decode.
@@ -61,7 +61,7 @@ test("Gallery draws a card per row with its picture or the placeholder, and List
   await cardsContainTheirText(page)
   await accessible(page)
 
-  await page.getByRole("radio", { name: "List" }).click()
+  await pickLibraryView(page, "List")
   await expect(page.getByTestId("library-card")).toHaveCount(0)
   await expect(page.getByTestId("library-row")).toHaveCount(rows)
 })
@@ -70,7 +70,7 @@ test("a long title takes at most two lines inside its card and keeps its whole t
   page,
 }) => {
   await page.goto("/app-demo/?scale=large#/artifacts")
-  await page.getByRole("radio", { name: "Gallery" }).click()
+  await pickLibraryView(page, "Gallery")
   await page.getByLabel("Find an artifact").fill("Quarterly planning workbook")
   const title = page.locator(".lib-card-title", { hasText: LONG }).first()
   await title.scrollIntoViewIfNeeded()
@@ -93,9 +93,8 @@ test("the layout survives a reload, and a stored view naming the removed filter 
   page,
 }) => {
   await page.goto("/app-demo/#/artifacts")
-  await page.getByRole("radio", { name: "Gallery" }).click()
+  await pickLibraryView(page, "Gallery")
   await page.reload()
-  await expect(page.getByRole("radio", { name: "Gallery" })).toBeChecked()
   await expect(page.getByTestId("library-card").first()).toBeVisible()
   await page.evaluate(() =>
     localStorage.setItem(
@@ -104,10 +103,7 @@ test("the layout survives a reload, and a stored view naming the removed filter 
     ),
   )
   await page.reload()
-  await expect(page.getByRole("button", { name: "Active", exact: true })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  )
-  await expect(page.getByRole("radio", { name: "Gallery" })).toBeChecked()
+  await expect(page.getByTestId("library-card").first()).toBeVisible()
+  await expect(page.locator(".lib-archive-mark")).toHaveCount(0)
   await expect(page.getByTestId("artifacts-group")).toHaveCount(3)
 })

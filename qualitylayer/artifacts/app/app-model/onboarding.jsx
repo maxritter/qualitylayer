@@ -1,5 +1,5 @@
 // The App's first start, played in the model: the optional note for Pilot Shell users, Setup, Home
-// before the first task, a four-stop tour over the real shell, and the celebration when it ends.
+// before the first task, the tour over the real shell, and the celebration when it ends.
 // Mirrors src/ui/Setup.tsx and FirstRun.tsx; the tour mirrors src/ui/tour/. State: s.onb ("setup" |
 // "first" | "tour" | "browser" | …), s.onbStop (the tour's stop), s.onbPaused (a stop to continue from),
 // s.onbCelebrate (play the end-of-tour burst on Home), s.motion ("system" | "full" | "reduced", Settings ›
@@ -22,7 +22,7 @@
       Plan and Verify end in the person's two approvals. */
   const FLOW = [
     { id: "plan", label: "Plan", icon: QL.STEP3_ICON.plan, who: "You answer and approve", you: true, steps: "The agent reads the code and asks; you approve what will be built, once, before any code." },
-    { id: "implement", label: "Implement", icon: QL.STEP3_ICON.implement, who: "Agents build", agents: true, steps: "Agents cut it into slices and build it test first." },
+    { id: "implement", label: "Implement", icon: QL.STEP3_ICON.implement, who: "Agents build", agents: true, steps: "Agents split it into steps and build it test first." },
     { id: "verify", label: "Verify", icon: QL.STEP3_ICON.verify, who: "Agents check, you approve", you: true, steps: "Agents check the change; you read the result page with its proof, look at the code beside it, then approve." },
   ];
   /** The tour follows one task from request to review, one control and one sentence per stop; Team adds Share.
@@ -580,7 +580,7 @@
         // The build as it runs: one running example session stays put while the stops move between its tabs, and
         // each stop draws the real state behind the scrim (the conversation, the terminal view, Files, Feedback).
         app.setMoment("now", true); app.go({ view: "task", step: "implement" });
-        if (!s.run || s.run.id !== "onboarding-example") app.startRun({ id: "onboarding-example", agent: "claude", title: QL.data.task.title, state: "running", folded: false });
+        if (!s.run || s.run.id !== "onboarding-example") app.startRun({ id: "onboarding-example", agent: "claude", title: QL.data.task.title, state: "running", perm: "own", folded: false });
         app.set({ railOpen: stop.place !== "report" || window.innerWidth >= 900, navOpen: stop.place === "report" && window.innerWidth >= 900, railTab: { files: "files", }[stop.place] || "agent", agentView: stop.place === "terminal" ? "terminal" : "conversation", dialog: stop.place === "report" ? "feedback" : null });
       }
     }, [i]);

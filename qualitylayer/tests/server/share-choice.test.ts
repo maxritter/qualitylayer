@@ -2,8 +2,9 @@
 // copies, and a shared plan that starts a task as the file of a launch.
 
 import { afterAll, beforeAll, expect, test } from "bun:test"
-import { writeFile } from "node:fs/promises"
+import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
+import { shareTarget } from "../../src/cli/commands/share.ts"
 import { addArtifactComment } from "../../src/core/gate/comments.ts"
 import { newTaskCommand } from "../../src/core/handoff/new-task.ts"
 import {
@@ -13,6 +14,7 @@ import {
   uploadLimit,
 } from "../../src/core/interaction-docs/attachment-rules.ts"
 import { launchPrompt } from "../../src/core/run/launch-prompts.ts"
+import { textOf } from "../../src/core/share/bundle.ts"
 import { readBundle } from "../../src/core/share/bundle-read.ts"
 import { linkText, sharedIn } from "../../src/core/share/link.ts"
 import { adoptPlan } from "../../src/core/share/open-plan.ts"
@@ -38,7 +40,7 @@ async function commentedPlan() {
   const { task } = await planned(anna)
   await draw(task, "plan", HTML("A dial with the tide"))
   await addArtifactComment(anna.ctx, task, "artifacts/page-plan.html", "Could it show the moon?")
-  return { ...anna, target: unwrap(await targetOfStop(anna.ctx, task, "plan")) }
+  return { ...anna, task, target: unwrap(await targetOfStop(anna.ctx, task, "plan")) }
 }
 
 const commentsIn = async (html: string) =>
@@ -61,6 +63,76 @@ test("open comments stay here when the person leaves them out, and the link stil
   expect(await commentsIn(unwrap(await sharedFile(ctx, target, { comments: false })).html)).toEqual(
     [],
   )
+}, 60_000)
+
+test("a page with scripts cannot reach what is packed beside it, with or without comments", async () => {
+  const { ctx, target, task } = await commentedPlan()
+  await draw(task, "plan", `${HTML("A dial with the tide")}<script>window.ready = 1</script>`)
+  for (const comments of [true, false]) {
+    const { link } = unwrap(await sharePage(ctx, target, { comments }))
+    const html = ship.pageOf(link.url)
+    // The plan's text is in the data: the page stands in a closed frame, the data outside it.
+    expect(html).toContain('sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"')
+    expect(html.indexOf("H4sI")).toBeGreaterThan(html.indexOf("</iframe>"))
+    expect(html.slice(html.indexOf("srcdoc="), html.indexOf("</iframe>"))).not.toContain("H4sI")
+  }
+}, 60_000)
+
+test("no comment leaves that the person was not shown, as a link, a file or by command", async () => {
+  const { ctx, target, task } = await commentedPlan()
+  const { commentsMark } = unwrap(await shareState(ctx, target))
+  expect((await sharePage(ctx, target, { commentsMark })).ok).toBe(true)
+  // Written while the card was open.
+  await addArtifactComment(ctx, task, "artifacts/page-plan.html", "Our margin is 40 %.")
+  ship.requests.length = 0
+  for (const made of [
+    await sharePage(ctx, target, { commentsMark }),
+    await sharedFile(ctx, target, { commentsMark }),
+  ])
+    expect(made).toMatchObject({ ok: false, error: { reason: "comments_changed" } })
+  expect(ship.requests).toHaveLength(0)
+  // Without comments there is nothing to look at; the fresh mark covers the new one.
+  expect((await sharePage(ctx, target, { commentsMark, comments: false })).ok).toBe(true)
+  const fresh = unwrap(await shareState(ctx, target))
+  expect(fresh.comments).toHaveLength(2)
+  const along = unwrap(await sharePage(ctx, target, { commentsMark: fresh.commentsMark }))
+  expect(along.commentsMark).toBe(fresh.commentsMark)
+  expect(await commentsIn(ship.pageOf(along.link.url))).toHaveLength(2)
+
+  // The command reads the page first and sends what it read.
+  let later = false
+  const withLock: typeof ctx.fs.withLock = async (path, ...more) => {
+    if (!later && path.includes("sharing-")) {
+      later = true
+      await addArtifactComment(ctx, task, "artifacts/page-plan.html", "Third")
+    }
+    return ctx.fs.withLock(path, ...more)
+  }
+  expect(await shareTarget({ ...ctx, fs: { ...ctx.fs, withLock } }, target, {})).toMatchObject({
+    ...{ ok: false, error: { reason: "comments_changed" } },
+  })
+}, 60_000)
+
+test("two designs whose names would meet both travel, each under a name of its own", async () => {
+  const w = await person(ship)
+  const { task, plan } = await planned(w)
+  const designs = { "login-settings.html": "One", "login/Settings.html": "Two" }
+  await mkdir(join(task.dir, "artifacts/login"), { recursive: true })
+  for (const [name, words] of Object.entries(designs))
+    await writeFile(join(task.dir, "artifacts", name), HTML(words))
+  const shown = Object.keys(designs).map((name) => `\`\`\`artifact\nartifacts/${name}\n\`\`\``)
+  const written = await readFile(plan, "utf8")
+  await writeFile(plan, written.replace("## Summary\n", `## Summary\n\n${shown.join("\n\n")}\n`))
+  const target = unwrap(await targetOfStop(w.ctx, task, "plan"))
+  const { bundle } = unwrap(await readBundle(unwrap(await sharedFile(w.ctx, target)).html))
+  const came = bundle?.designs.map((file) => [file.path, textOf(file).match(/One|Two/)?.[0]])
+  expect(came).toEqual([
+    ["login-settings.html", "One"],
+    ["login-Settings-2.html", "Two"],
+  ])
+  const text = bundle?.documents.map(textOf).join("") ?? ""
+  expect(text).toContain("designs/login-settings.html")
+  expect(text).toContain("designs/login-Settings-2.html")
 }, 60_000)
 
 test("a launch's plan file that Share made brings its documents, its version and its kind", async () => {

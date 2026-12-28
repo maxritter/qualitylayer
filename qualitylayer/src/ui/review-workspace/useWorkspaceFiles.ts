@@ -6,7 +6,7 @@ import type { Comment } from "../api.ts"
 import type { ReviewFileGroups } from "../timeline/Walkthrough.tsx"
 import { factsOf, titlesOf } from "./details.ts"
 import type { LineNote } from "./line-notes.ts"
-import type { ReadingMode } from "./ReadingControls.tsx"
+import type { ReadingMode } from "./reading.ts"
 import type { ChoiceState } from "./useWorkspaceViewer.ts"
 import {
   deriveFeedbackMaps,

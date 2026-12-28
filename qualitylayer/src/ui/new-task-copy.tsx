@@ -9,6 +9,7 @@ import {
 import type { ReactNode } from "react"
 import { newTaskCommand } from "../core/handoff/new-task.ts"
 import { SHARED_PLAN_ASK } from "../core/interaction-docs/attachment-rules.ts"
+import { type SharedNoun, START_WORDS } from "../core/share/page-nouns.ts"
 import { type PlannerPick, plannerSpec } from "./run/ExtraPlanners.tsx"
 
 export type NewTaskKind = "feature" | "bugfix" | "chat" | "review"
@@ -121,6 +122,15 @@ export const REVIEW = {
   start: "Start review",
 }
 
+/** What the prompt says, or what is still to be written in its place. */
+function wordsOf({ page, prompt, empty, existing, kind }: PromptOptions): string {
+  if (page !== null) return prompt.trim() || START_WORDS[page]
+  if (!empty) return prompt
+  return existing ? `[${EXISTING.need}]` : KINDS[kind].empty
+}
+
+type PromptOptions = Parameters<typeof formatNewTaskPrompt>[0]
+
 export function formatNewTaskPrompt(opts: {
   attached: readonly string[]
   existing: boolean
@@ -132,11 +142,13 @@ export function formatNewTaskPrompt(opts: {
   empty: boolean
   prompt: string
   factory: string
+  /** What the first file is when the task builds from a shared page that is no plan. */
+  page: SharedNoun | null
 }): string {
-  const { existing, pasted, planFile, launchFiles, attached, kind, chosenPlanners, empty, prompt } =
-    opts
+  const { existing, pasted, planFile, launchFiles, attached, kind, chosenPlanners } = opts
   const planAt = !existing ? -1 : pasted ? 0 : planFile ? launchFiles.indexOf(planFile) : -1
-  const context = attached.filter((_, index) => index !== planAt)
+  const context = attached.filter((_, index) => index !== planAt && !(opts.page && index === 0))
+  const [first] = attached
   return newTaskCommand(
     {
       agent: "other",
@@ -147,9 +159,10 @@ export function formatNewTaskPrompt(opts: {
       type: kind,
       ...(context.length ? { files: context } : {}),
       ...(planAt >= 0 && attached[planAt] !== undefined ? { fromPlan: attached[planAt] } : {}),
+      ...(opts.page && first !== undefined ? { design: { path: first, noun: opts.page } } : {}),
       ...(opts.factory ? { factory: opts.factory } : {}),
       ...(chosenPlanners.length ? { planners: chosenPlanners.map(plannerSpec) } : {}),
     },
-    empty ? (existing ? `[${EXISTING.need}]` : KINDS[kind].empty) : prompt,
+    wordsOf(opts),
   ).command
 }

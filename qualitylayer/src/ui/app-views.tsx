@@ -1,4 +1,3 @@
-import type { TaskDetail } from "./api.ts"
 import { AppPrimaryRoute } from "./app-primary-route.tsx"
 import type { AppRoutesProps } from "./app-route-props.ts"
 import { AppSettingsRoute } from "./app-settings-route.tsx"
@@ -9,13 +8,11 @@ import type { useOptionalRuns } from "./run-context.tsx"
 import { NeedsYouBeacon } from "./shell/NeedsYouBeacon.tsx"
 import { TaskListToggle } from "./shell/TaskListToggle.tsx"
 import { NewMenu, type NewPick } from "./sidebar/NewMenu.tsx"
-import { TOP_BAR_TOOLS } from "./TaskView.tsx"
 
 export function AppTopChrome({
   showTopBar,
   productionApi,
   route,
-  openTask,
   compact,
   navToggle,
   onOpenNav,
@@ -25,7 +22,6 @@ export function AppTopChrome({
   showTopBar: boolean
   productionApi: boolean
   route: Route
-  openTask: TaskDetail | null
   compact: boolean
   navToggle: React.RefObject<HTMLButtonElement | null>
   onOpenNav: () => void
@@ -41,13 +37,10 @@ export function AppTopChrome({
     >
       <TaskListToggle look="ghost" compact={compact} ref={navToggle} onOpen={onOpenNav} />
       <Logo className="size-[18px]" />
-      <b className="min-w-0 truncate">
-        {route.view === "task" && openTask !== null ? openTask.title : "QualityLayer"}
-      </b>
+      <b className="min-w-0 truncate">QualityLayer</b>
       <span className="flex-1" />
       <NeedsYouBeacon />
       <NewMenu cardOpen={newTask} onPick={openNewTask} />
-      <span id={TOP_BAR_TOOLS} className="contents" />
     </div>
   )
 }

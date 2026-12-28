@@ -176,8 +176,7 @@ describe("a step not reached opens to one sentence (rule 7b)", () => {
   test("a click on the tab opens the page, and the page says the sentence", () => {
     const go = mock((_r: unknown) => {})
     const { view } = page(early(), "01-plan.md", go)
-    const tab = view.getByRole("tab", { name: /Verify/ })
-    expect(tab.getAttribute("aria-disabled")).toBe("true")
+    const tab = view.getByRole("button", { name: /^Verify/ })
     expect((tab as HTMLButtonElement).disabled).toBe(false)
     rtl.fireEvent.click(tab)
     expect(go).toHaveBeenLastCalledWith({
@@ -203,10 +202,15 @@ describe("a step not reached opens to one sentence (rule 7b)", () => {
 
   test("← and → move across every step, the reached or not", () => {
     const { view } = page(early(), "01-plan.md")
-    const first = view.getByRole("tab", { name: /Plan/ })
-    first.focus()
-    rtl.fireEvent.keyDown(first, { key: "End" })
-    expect(document.activeElement).toBe(view.getByRole("tab", { name: /Verify/ }))
+    const steps = rtl.within(view.getByRole("navigation", { name: "The task’s steps" }))
+    const step = (name: string) => steps.getByRole("button", { name: new RegExp(`^${name}`) })
+    step("Plan").focus()
+    rtl.fireEvent.keyDown(step("Plan"), { key: "ArrowRight" })
+    expect(document.activeElement).toBe(step("Implement"))
+    rtl.fireEvent.keyDown(step("Implement"), { key: "End" })
+    expect(document.activeElement).toBe(step("Verify"))
+    rtl.fireEvent.keyDown(step("Verify"), { key: "Home" })
+    expect(document.activeElement).toBe(step("Plan"))
   })
 })
 
@@ -388,7 +392,7 @@ describe("Verify 1e: the line says why a security review ran first (should-fix 8
 })
 
 describe("Plan 1d: a change handed back counts nothing open (should-fix 11)", () => {
-  test("the Plan tab is a filled dot with no number", () => {
+  test("the Plan's ring is the done one, and nothing beside the name counts", () => {
     const { view } = page(
       detail({
         stage: "plan",
@@ -399,9 +403,10 @@ describe("Plan 1d: a change handed back counts nothing open (should-fix 11)", ()
       } as never),
       "01-plan.md",
     )
-    const tab = view.getByRole("tab", { name: /Plan/ })
-    expect(rtl.within(tab).queryByTestId("step-count")).toBeNull()
-    expect(tab.querySelector(".q-m")?.getAttribute("data-who")).toBe("done")
+    const steps = rtl.within(view.getByRole("navigation", { name: "The task’s steps" }))
+    const tab = steps.getByRole("button", { name: /^Plan/ })
+    expect(tab.textContent).toBe("Plan")
+    expect(tab.querySelector(".ir-step-symbol")?.getAttribute("data-who")).toBe("done")
   })
 })
 
@@ -520,14 +525,13 @@ describe("narrow windows and themes (rule 10)", () => {
   const css = (...parts: string[]) =>
     readFileSync(join(import.meta.dir, "../../src/ui", ...parts), "utf8")
 
-  test("10b: the step tabs scroll sideways instead of wrapping or shrinking", () => {
-    const kit = css("kit", "kit.css")
-    // Match the base rule, not a scoped `.team-task .q-tabs` override earlier in the sheet.
-    const tabs = kit.match(/(?:^|\n) {2}\.q-tabs \{[^}]*\}/)?.[0] ?? ""
-    const tab = kit.match(/(?:^|\n) {2}\.q-tab \{[^}]*\}/)?.[0] ?? ""
-    expect(tabs).toMatch(/overflow-x:\s*auto/)
-    expect(tab).toMatch(/white-space:\s*nowrap/)
-    expect(tab).toMatch(/flex:\s*none|flex-shrink:\s*0/)
+  test("10b: the steps scroll sideways instead of wrapping or shrinking", () => {
+    const bars = css("shell", "task-bar.css")
+    const row = bars.match(/(?:^|\n)\.tb-steps nav \{[^}]*\}/)?.[0] ?? ""
+    const step = bars.match(/(?:^|\n)\.tb-step \{[^}]*\}/)?.[0] ?? ""
+    expect(row).toMatch(/overflow-x:\s*auto/)
+    expect(step).toMatch(/white-space:\s*nowrap/)
+    expect(step).toMatch(/flex:\s*none|flex-shrink:\s*0/)
   })
 
   test("10c: below 900 px an item's answers drop under its words", () => {

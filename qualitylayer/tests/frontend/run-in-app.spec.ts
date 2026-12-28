@@ -122,7 +122,7 @@ for (const [frame, moment] of windows) {
       await expect(recovery).toContainText("Codex stopped")
       await expect(recovery).toContainText("Your task, draft and current work are kept.")
       for (const name of [
-        "Resume previous session",
+        "Continue previous session",
         "Continue in another agent…",
         "Read previous conversation",
       ])
@@ -138,9 +138,9 @@ for (const [frame, moment] of windows) {
     await expect(page.getByRole("button", { name: "Full size", exact: true })).toHaveCount(0)
     if (frame === 7) {
       await page.getByRole("tab", { name: "Terminal", exact: true }).click()
-      await page.getByRole("button", { name: "Hide the sidebar", exact: true }).click()
+      await page.getByRole("button", { name: "Hide the agent and files", exact: true }).click()
       await expect(dock).toBeHidden()
-      await page.getByRole("button", { name: "Show the sidebar", exact: true }).click()
+      await page.getByRole("button", { name: /Show the agent and files$/ }).click()
       await expect(page.getByRole("tab", { name: "Terminal", exact: true })).toHaveAttribute(
         "aria-selected",
         "true",

@@ -15,7 +15,7 @@ import type { ArtifactStart } from "./agent-start.ts"
 import { FieldHead } from "./QuickAskHead.tsx"
 import { boundsOf, Chips, type Failed, MarkOverlays, place } from "./QuickAskParts.tsx"
 import { FieldTools } from "./QuickAskTools.tsx"
-import type { QuickAskMark } from "./store.ts"
+import type { NoteField, QuickAskMark } from "./store.ts"
 import {
   submitOnEnter,
   useEscapeClose,
@@ -54,6 +54,7 @@ const WHEN: { id: When; label: string; icon: ReactNode; hint: string }[] = [
 ]
 
 function placeholderFor(mark: QuickAskMark): string {
+  if (mark.note) return "What should change here?"
   if (mark.kind === "code") return "What needs to change here?"
   return mark.path ? "Describe a change or ask…" : "What should change?"
 }
@@ -120,6 +121,21 @@ function troubleOf({
   return failed ? failedWords(failed, keeps, agentName) : null
 }
 
+/** What the field is called: a comment that stays, or a message to the agent. */
+function namesOf(
+  mark: QuickAskMark,
+  note: NoteField | undefined,
+  keeps: boolean,
+  agentName: string,
+) {
+  const comment = keeps || note !== undefined
+  return {
+    dialog: comment ? `Comment on ${mark.place}` : `Ask ${agentName} about ${mark.place}`,
+    words: comment ? "Your comment" : `Message for ${agentName}`,
+    keys: `${note ? "Enter adds the comment" : "Enter sends"} · Shift+Enter adds a line`,
+  }
+}
+
 export { canSendDraft }
 
 export function QuickAskField({
@@ -144,14 +160,17 @@ export function QuickAskField({
   const [when, setWhen] = useState<When>(failed?.now ? "now" : "decision")
   const now = mark.now !== undefined && when === "now"
   const keeps = mark.keep !== undefined && !now
-  const composer = useFieldComposer(mark, failed, (draft) => onSend(draft, now))
+  const note = now ? undefined : mark.note
+  /** What waits with the page holds words only: no file can be put with it. */
+  const bare = keeps || note?.wordsOnly === true
+  const composer = useFieldComposer(mark, failed, (draft) => onSend(draft, now), note)
   const { text, setText, files, fresh, problem, busy, add, remove, send, canvas, setCanvas } =
     composer
   const [height, setHeight] = useState(200)
   const field = useRef<HTMLTextAreaElement>(null)
   const picker = useRef<HTMLInputElement>(null)
   const pop = useRef<HTMLDivElement>(null)
-  const { over, onDragOver, onDragLeave, onDrop } = useFileDrop(pop, keeps ? () => undefined : add)
+  const { over, onDragOver, onDragLeave, onDrop } = useFileDrop(pop, bare ? () => undefined : add)
   const giveFocusBack = useFieldFocus(field, mark)
   useFieldAutosize({ field, pop, text, setHeight })
   const close = () => {
@@ -161,12 +180,13 @@ export function QuickAskField({
   useEscapeClose(pop, close)
   const paste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
     const list = Array.from(event.clipboardData?.files ?? [])
-    if (!list.length || keeps) return
+    if (!list.length || bare) return
     event.preventDefault()
     add(list, true)
   }
-  const wordsOnly = keeps && files.length > 0
+  const wordsOnly = bare && files.length > 0
   const errorText = troubleOf({ problem, wordsOnly, failed, keeps, agentName })
+  const said = namesOf(mark, note, keeps, agentName)
   const wide = Boolean(mark.path?.length)
   const popClass = cn(
     "qa-pop",
@@ -182,7 +202,7 @@ export function QuickAskField({
         ref={pop}
         className={popClass}
         role="dialog"
-        aria-label={keeps ? `Comment on ${mark.place}` : `Ask ${agentName} about ${mark.place}`}
+        aria-label={said.dialog}
         data-testid="quick-ask"
         style={place(mark.at, height, wide ? WIDE : undefined, mark.avoid, boundsOf(mark))}
         onDragOver={onDragOver}
@@ -207,8 +227,8 @@ export function QuickAskField({
             rows={1}
             value={text}
             disabled={busy}
-            aria-label={keeps ? "Your comment" : `Message for ${agentName}`}
-            title="Enter sends · Shift+Enter adds a line"
+            aria-label={said.words}
+            title={said.keys}
             placeholder={placeholderFor(mark)}
             onChange={(event) => setText(event.target.value)}
             onPaste={paste}
@@ -226,6 +246,8 @@ export function QuickAskField({
             failed={failed}
             keeps={keeps}
             asksWhen={mark.now !== undefined}
+            note={note}
+            bare={bare}
             canSend={!wordsOnly && canSendDraft(text, files.length, mark.prefill)}
             onAdd={add}
             onSend={() => void send()}

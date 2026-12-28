@@ -18,6 +18,7 @@
 .cp-table-scroll thead th{background:var(--mx-sunk);font-weight:500}
 .cp-table-scroll tbody th{width:20%;font-weight:500}
 .cp-table-scroll td{width:40%;color:var(--mx-ink2)}
+.cp-table-scroll .cp-roundup td{width:auto}
 .cp-table-scroll tbody tr{border-top:1px solid var(--mx-line)}
 .cp-links{list-style:none;padding:0;margin:0;border-top:1px solid var(--mx-line)}
 .cp-links li{padding:20px 0;border-bottom:1px solid var(--mx-line)}
@@ -45,6 +46,10 @@
 .cp-glance{min-width:760px!important}
 .cp-glance tbody th,.cp-glance td{width:auto!important}
 .cp-glance tbody th{white-space:nowrap}
+.cp-roundup{min-width:760px!important;table-layout:fixed}
+.cp-roundup th:first-child{width:18%!important}
+.cp-list{max-width:70ch;margin:0 0 16px;padding-left:22px;list-style:disc;color:var(--mx-ink2)}
+.cp-list li{margin-bottom:6px}
 .cp-table-scroll tr.cp-ours{background:var(--mx-sunk)}
 .cp-choose{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
 .cp-choose>div{padding:24px;border:1px solid var(--mx-line2);border-radius:8px;background:var(--mx-panel)}
@@ -56,4 +61,4 @@
 .cp-proof li{display:flex;flex-direction:column;gap:6px;font-size:15px;line-height:1.6;color:var(--mx-ink2)}
 .cp-proof li b{font-weight:500;color:var(--mx-ink);font-size:16px}
 .cp-sources{margin-top:64px}
-.cp-sources p{font-size:14px}
+.cp-sources p{max-width:54ch;font-size:14px}

@@ -12,11 +12,10 @@ const { TaskView } = await import("../../src/ui/TaskView.tsx")
 const { StepLine } = await import("../../src/ui/kit/StepLine.tsx")
 const { NeedsYou } = await import("../../src/ui/kit/NeedsYou.tsx")
 const { SAVE_AFTER_MS, useAnswers } = await import("../../src/ui/useAnswers.ts")
-const { StepTabs } = await import("../../src/ui/StepTabs.tsx")
 const { CommandBox } = await import("../../src/ui/kit/CommandBox.tsx")
 const { Sidebar } = await import("../../src/ui/Sidebar.tsx")
 const { TooltipProvider } = await import("../../src/ui/components/ui/tooltip.tsx")
-const { stageTabs, stepLineFor } = await import("../../src/ui/model.ts")
+const { stepLineFor } = await import("../../src/ui/model.ts")
 
 import type { Api } from "../../src/ui/api.ts"
 
@@ -158,20 +157,6 @@ describe("saving and sending answers", () => {
     expect(putComments).toHaveBeenCalledTimes(2)
   })
 
-  test("returning to the top expands the header even during its layout settling period", () => {
-    const { view } = mount(task([item("a")]))
-    const box = view.getByTestId("task-scroll")
-    Object.defineProperties(box, {
-      scrollHeight: { configurable: true, value: 2000 },
-      clientHeight: { configurable: true, value: 500 },
-    })
-    box.scrollTop = 100
-    rtl.fireEvent.scroll(box)
-    expect((view.getByTestId("step-tabs-row") as HTMLElement).hidden).toBe(true)
-    box.scrollTop = 0
-    rtl.fireEvent.scroll(box)
-    expect((view.getByTestId("step-tabs-row") as HTMLElement).hidden).toBe(false)
-  })
   test("leaving the page immediately still saves the picked answer", async () => {
     const { view, putComments } = mount(task([item("a")]))
     rtl.fireEvent.click(view.getByRole("button", { name: "Agree" }))
@@ -280,20 +265,7 @@ describe("decided elsewhere", () => {
   })
 })
 
-describe("counts and words", () => {
-  test("a step tab counts the open items of its step, from the server's items", () => {
-    const { view } = mount(
-      task([
-        item("a"),
-        item("b", { state: "chosen", answer: { kind: "change", at: 1 } }),
-        item("c", { state: "settled" }),
-        item("r", { step: "verify" }),
-      ]),
-    )
-    expect(view.getByRole("tab", { name: /Plan/ }).textContent).toContain("2")
-    expect(view.getByRole("tab", { name: /Verify/ }).textContent).toContain("1")
-  })
-})
+describe("counts and words", () => {})
 
 describe("keys", () => {
   test("⌘↵ does not run the main button while a dialog is open, nor from inside one", () => {
@@ -335,29 +307,6 @@ describe("keys", () => {
 })
 
 describe("what the review of the shell asked for", () => {
-  test("the step tabs are one stop in the Tab order, and the arrow keys move between them", () => {
-    const t = task([item("a")])
-    const view = rtl.render(
-      <StepTabs
-        tabs={stageTabs(t)}
-        items={t.items}
-        view="01-plan.md"
-        starting={false}
-        onOpen={() => {}}
-      />,
-    )
-    const tabs = view.getAllByRole("tab") as HTMLButtonElement[]
-    expect(tabs.filter((el) => el.tabIndex === 0)).toHaveLength(1)
-    const plan = view.getByRole("tab", { name: /Plan/ }) as HTMLButtonElement
-    expect(plan.tabIndex).toBe(0)
-    plan.focus()
-    rtl.fireEvent.keyDown(plan, { key: "ArrowRight" })
-    // The arrow keys step to the neighbour, whether or not its file exists yet.
-    expect(document.activeElement).toBe(view.getByRole("tab", { name: /Implement/ }))
-    rtl.fireEvent.keyDown(document.activeElement as HTMLElement, { key: "End" })
-    expect(document.activeElement).toBe(tabs[tabs.length - 1] as HTMLElement)
-  })
-
   test("the step line always says Request changes…, and the count lives in Feedback · N", () => {
     const t = task([item("a")], {
       comments: [{ id: "1", doc: "01-plan.md", quote: "", remark: "A note", created: 1 }],

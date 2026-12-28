@@ -12,22 +12,22 @@ Plan is step 1 of 3. Understand the codebase, settle with the person only what t
 
 ## 2. Ask only what you cannot decide
 
-Ask early, right after reading the touched code, in order of impact: problem/goal, scope, observable behaviour, then user-visible trade-offs. Decide reversible implementation details yourself and note them under *Decisions* in `agents/{plan_doc}`; whatever changes what the person gets is a question.
+Ask early, right after reading the touched code, in order of impact: problem/goal, scope, observable behaviour, then user-visible trade-offs. Decide reversible implementation details yourself and note them under *Decisions* in `agents/{plan_doc}`; whatever changes what the person gets is a question. An assumption stands there with its reason and the check that would show it wrong.
 
 ## 3. Write the agreement
 
 `{plan_doc}` is the exact text the build and Verify work from. Fill its template in plain, short sentences: concrete names, numbers and observable outcomes. The story, the screens and the drawings belong on the page.
 
 - **Summary:** one or two plain lines on what the user gets, plus `**Size:**` and `**Trust boundary:**`.
-- **Done means:** the template's shape (`Runs as:`, `### <n>.` points, step tables `A1`, `A2` …); every point has a step that can fail. A point's title is the row the person reads, so write a result they can check. Open the sentence under it with what will prove it: `By a test:`, `By a load test:`, `By a screenshot:`, or `By you:` where only the person can tell.
-- **Scope:** what is in and out. When the change edits a second repository, add `` - **Repository:** `/absolute/path` `` under `### In scope`; only a named checkout's checks and changes count for the task.
-- **For the build,** in `agents/{plan_doc}`: the design with its contracts and data shapes, decisions, and each risk with the test that guards it. Name the repo's runnable test/lint/type/build commands on the `**Project checks:** \`<cmd>\`` line under `## Checks` there (never inside `## Done means`), so `check all` and `verify` can run them.
+- **Done means:** the template's shape (`Runs as:`, `### <n>.` points, step tables `A1`, `A2` …); every point has a step that can fail. A point's title is the row the person reads, so write a result they can check. Open the sentence under it with what will prove it: `By a test:`, `By a load test:`, `By a screenshot:`, or `By you:` where it takes the person's own account or device; agree now how that will be shown. A judgement about a design or a wording is made when they approve the page. A step that shows a screen names that screen and its state.
+- **Scope:** what is in and out. A change people see includes the help, docs, website, release notes and store texts that talk about it. When the change edits a second repository, add `` - **Repository:** `/absolute/path` `` under `### In scope`; only a named checkout's checks and changes count for the task.
+- **For the build,** in `agents/{plan_doc}`: the design with its contracts: changed fields, types and keys, requests and responses, and what today's callers can rely on; the decisions with the way not taken; and each risk with the test that guards it. Name the repo's runnable test/lint/type/build commands on the `**Project checks:** \`<cmd>\`` line under `## Checks` there (never inside `## Done means`), so `check all` and `verify` can run them.
 
 ## 4. Draw, draft and hand off
 
 1. Draw the page as *Draw the page* below says. One approval covers it together with the agreement.
 2. Run `qualitylayer plan draft --json`.
-3. Run `qualitylayer gate open plan --json` at once; while a Plan review (`reviews`) runs, the person can read, and Approve asks whether to wait for the review or approve anyway. When the review reports, read it in `{reviews_dir}/`, write `Answer: Taken · …` or `Answer: Kept · …` under each finding, change the agreement and the page where you took one, and open the gate again.
+3. Run `qualitylayer gate open plan --json` at once; while a Plan review (`reviews`) runs, the person can read, and Approve asks whether to wait for the review or approve anyway. When the review or a design check reports, read it in `{reviews_dir}/`, write `Answer: Taken · …` or `Answer: Kept · …` under each finding, change the agreement, the design and the page wherever you took one, and open the gate again.
 4. In `verify-only` or `autonomous` gate mode, once `gate open plan` returns `autoApproved: true`, do not wait for the person: follow its reply.
 5. Otherwise announce the Plan; for approval in the agent, present the `chat_review` picker. If the reply names a `wait` command, run it (in the background if your harness wakes on completion); otherwise end your turn and QualityLayer wakes you.
 6. On a wake, run `qualitylayer next --json` and follow its reply. Respect native permission denials. Later changes to approved scope go through `qualitylayer plan amend --by agent --note "<what changed, and why>"`; one the person agreed to, in the chat or the App, takes `--by user` and `--asked "<their exact words>"`.
@@ -47,6 +47,8 @@ For a bug, you diagnose directly in this checkout (no research helpers). Everyth
 - **Why**: the exact repro command with its telling output lines, and the root cause in plain words.
 - **Done means**: symptom gone + must-keep-working points, using `| Step | Action | Before the fix | After the fix |` (self-contained fixtures; every bug step fails before the fix).
 - **Scope** (`### In scope` / `### Out of scope`): the smallest fix at the cause.
+
+**On the page,** the wrong result stands beside the right one, on the case that fails, and the page follows the bad value to the place where it goes wrong, with the fix marked there: a few lines of code, a small table or a diagram, whichever makes it plain.
 
 `agents/{plan_doc}` adds **Root cause in code** (`file:line`, confidence, current code, no `diff`), **Investigation** (hypotheses, the option you rejected, boundary/cancellation/concurrency checks), and **Full reproduction output**. Ask only what is hard to reverse or changes scope.
 

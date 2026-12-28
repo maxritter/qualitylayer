@@ -5,10 +5,13 @@ import { AGENT_CAPABILITIES } from "../../../core/run/launch-spec.ts"
 import type { RunWindow } from "../../run-context.tsx"
 import type { MessageDraft } from "./context-draft.ts"
 import type { RetainedQueue } from "./draft-handoff.ts"
-import { prependDrafts, type RetainedDrafts } from "./draft-handoff.ts"
 
 /** A message held back while the agent works: the draft exactly as it was typed. */
-export type Held = MessageDraft & { key: number }
+export type Held = MessageDraft & {
+  key: number
+  /** Sent to a stopped session, which continues for it: it goes along into the session that comes. */
+  resumes?: true
+}
 
 /** Plain Enter steers these native clients without the App sending an interrupt. */
 export const nativeSteering = (agent: RunWindow["agent"]): boolean =>
@@ -53,22 +56,4 @@ export function heldLabel(item: Pick<Held, "text" | "files" | "context">): strin
   if (words) return words
   if (item.context) return item.context.quote || "Context attachment"
   return item.files.length === 1 ? "1 attached file" : `${item.files.length} attached files`
-}
-
-/** A held message put back in front of the draft, so its words come first and nothing typed since is lost. */
-export function restoreHeld(draft: MessageDraft, items: readonly Held[]): RetainedDrafts {
-  if (draft.context || items.some((item) => item.context))
-    return items.reduceRight<RetainedDrafts>(
-      (before, item) => prependDrafts(before, { current: item, previous: [] }),
-      { current: draft, previous: [] },
-    )
-  const words = [...items.map((item) => item.text.trim()), draft.text.trim()].filter(Boolean)
-  return {
-    current: {
-      ...draft,
-      text: words.join("\n"),
-      files: [...items.flatMap((item) => item.files), ...draft.files],
-    },
-    previous: [],
-  }
 }

@@ -5,11 +5,12 @@
 // Chrome the measuring is skipped, unless QUALITYLAYER_REQUIRE_RENDER=1 (as CI sets it).
 
 import { afterEach, beforeAll, describe, expect, test } from "bun:test"
+import { openReader, waitForQuestion } from "../helpers/app-by-selector.ts"
 import { findChrome, launchChrome } from "../helpers/chrome.ts"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
 import { writePlanBody } from "../helpers/scriptedAgent.ts"
+import { showFact } from "../helpers/task-menu.ts"
 import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
-import { answerHereInstead, openReader } from "../release/person-actions.ts"
 
 let repo: TmpRepo
 let cockpit: Cockpit | null = null
@@ -158,7 +159,7 @@ describe("the question card at the width of an App window beside the terminal, a
           await page.waitFor("document.querySelector('.ir-stage-tools button')")
           await page.click(".ir-stage-tools button:first-of-type")
         }
-        await answerHereInstead(page)
+        await waitForQuestion(page)
         await page.waitFor(
           "document.querySelectorAll('[data-testid=focus-card] [data-testid=\"focus-choice-diagram\"] .mermaid-body > svg').length === 1",
         )
@@ -192,12 +193,9 @@ describe("the question card at the width of an App window beside the terminal, a
           "!document.querySelector('[role=dialog]') && [...document.querySelectorAll('[data-testid=document-workspace] [data-testid=doc-reader], [data-testid=document-workspace] [data-testid=step-page]')].some(el=>el.getBoundingClientRect().width>0 && el.getBoundingClientRect().height>0)",
         )
         // The Decided with you line keeps the answer; its saved record keeps its number.
-        const decided = "[data-testid=document-workspace] [data-testid=decided-with-you]"
-        await page.waitFor(`document.querySelector('${decided}')`)
-        if (!(await page.evaluate<boolean>(`document.querySelector('${decided}').open`)))
-          await page.click(`${decided} > summary`)
+        await showFact(page, "decided-with-you")
         const row =
-          "[...document.querySelectorAll('[data-testid=document-workspace] [data-testid=decided-with-you] .stop-decided-row')].find(r=>r.textContent.includes('Where the flag lives'))"
+          "[...document.querySelectorAll('[data-testid=fact-panel] [data-testid=decided-with-you] .stop-decided-row')].find(r=>r.textContent.includes('Where the flag lives'))"
         await page.waitFor(`${row}?.getBoundingClientRect().height>0`)
         expect(await page.evaluate<string>(`${row}.textContent`)).toContain(
           "On the root command only",
@@ -217,7 +215,7 @@ describe("the question card at the width of an App window beside the terminal, a
           await page.evaluate<boolean>("document.documentElement.scrollWidth <= innerWidth"),
         ).toBe(true)
         await page.evaluate(
-          "(() => {const button=[...document.querySelectorAll('.ir-inline-steps .q-tab')].find(button=>button.textContent.trim()==='Plan');button.setAttribute('data-return-question','true');button.scrollIntoView({block:'nearest',behavior:'instant'})})()",
+          "(() => {const button=[...document.querySelectorAll('[data-testid=task-steps] nav .tb-step')].find(button=>button.textContent.trim()==='Plan');button.setAttribute('data-return-question','true');button.scrollIntoView({block:'nearest',behavior:'instant'})})()",
         )
         await page.click("[data-return-question]")
         await page.waitFor(

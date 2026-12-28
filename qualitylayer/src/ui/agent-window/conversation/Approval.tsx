@@ -1,24 +1,94 @@
 // A permission the agent asks for, drawn where the person is reading: what it wants to do, the one thing
-// to decide on, and Allow, Allow for this session or Deny with an optional reason the agent reads.
+// to decide on, and Allow, Allow with its rule or Deny with an optional reason the agent reads.
+import { SquareTerminalIcon } from "lucide-react"
 import { type FormEvent, useId, useState } from "react"
 import { focusOpened } from "@/components/ui/first-focus"
 import { ScrollPre } from "@/components/ui/scroll-stop"
-import type { ApprovalDecision, PendingApproval } from "../../../core/conversation/types.ts"
+import {
+  type ApprovalAnswer,
+  type ApprovalDecision,
+  approvalCut,
+  asksInTerminal,
+  changeHidden,
+  type PendingApproval,
+  refusedWords,
+  rememberedFor,
+  rememberedRules,
+  tooLongWords,
+} from "../../../core/conversation/types.ts"
 import { WhoMark } from "../../kit/WhoMark.tsx"
-
-/** What the agent wants, by the kind of tool. */
-function wants(approval: PendingApproval): string {
-  if (approval.tool === "shell") return "run a command"
-  if (approval.tool === "edit" || approval.tool === "write") return "edit a file"
-  return `use ${approval.name}`
-}
+import { wantsWords } from "../../shell/PermissionAnswer.tsx"
+import { AskedNotes, RememberWords } from "../../shell/permission-parts.tsx"
 
 /** The quiet line that replaces the card once the answer went through. */
-export function answerLine(decision: ApprovalDecision): string {
+export function answerLine(
+  decision: ApprovalDecision,
+  approval: Pick<PendingApproval, "agent">,
+): string {
   if (decision.behavior === "deny") return "Denied by you"
   return decision.scope === "session"
-    ? "Allowed by you · for this session"
+    ? `Allowed by you · ${rememberedFor(approval)}`
     : "Allowed by you · once"
+}
+
+/** What it asks for, whole; or, where it was cut, the way to where it can be read. */
+function Asked({ approval }: { approval: PendingApproval }) {
+  if (approvalCut(approval)) return <p className="cv-ask-cut">{tooLongWords(approval)}</p>
+  return approval.target ? (
+    <ScrollPre name="What it asks for" className="cv-ask-cmd">
+      {approval.target}
+    </ScrollPre>
+  ) : null
+}
+
+/** Allow, once or for the session; what cannot be read here is only allowed in the terminal. */
+function Allowing({
+  approval,
+  sending,
+  onAllow,
+  onTerminal,
+}: {
+  approval: PendingApproval
+  sending: boolean
+  onAllow(scope: "once" | "session"): void
+  onTerminal(): void
+}) {
+  const cut = approvalCut(approval)
+  const terminal = asksInTerminal(approval) ? (
+    <button
+      type="button"
+      className={cut ? "q-btn primary sm" : "q-btn sm"}
+      disabled={sending}
+      onClick={onTerminal}
+    >
+      <SquareTerminalIcon size={13} aria-hidden="true" />
+      Open terminal
+    </button>
+  ) : null
+  if (cut) return terminal
+  return (
+    <>
+      <button
+        type="button"
+        className="q-btn primary sm"
+        disabled={sending}
+        onClick={() => onAllow("once")}
+      >
+        Allow
+      </button>
+      {rememberedRules(approval) ? (
+        <button
+          type="button"
+          className="q-btn sm tb-permit-remember"
+          disabled={sending}
+          onClick={() => onAllow("session")}
+        >
+          <RememberWords approval={approval} />
+        </button>
+      ) : null}
+      {changeHidden(approval) ? terminal : null}
+    </>
+  )
 }
 
 export function Approval({
@@ -26,28 +96,32 @@ export function Approval({
   agentName,
   answer,
   onAnswered,
+  onShowTerminal,
 }: {
   approval: PendingApproval
   agentName: string
   /** Sends the answer; rejects with a plain message when it did not go. */
-  answer(approval: PendingApproval, decision: ApprovalDecision): Promise<void>
+  answer(approval: PendingApproval, decision: ApprovalAnswer): Promise<void>
   onAnswered(approval: PendingApproval, decision: ApprovalDecision): void
+  onShowTerminal(): void
 }) {
   // null: the three buttons; a string: the reason being typed for a denial.
   const [reason, setReason] = useState<string | null>(null)
   const [sending, setSending] = useState(false)
   const [problem, setProblem] = useState<string>()
-  const [last, setLast] = useState<ApprovalDecision>()
+  const [last, setLast] = useState<ApprovalAnswer>()
   const field = useId()
-  const send = async (decision: ApprovalDecision) => {
+  const send = async (decision: ApprovalAnswer) => {
     setSending(true)
     setProblem(undefined)
     setLast(decision)
     try {
       await answer(approval, decision)
-      onAnswered(approval, decision)
+      // Handed back, the agent's own dialog asks in the terminal.
+      if (decision.behavior === "terminal") onShowTerminal()
+      else onAnswered(approval, decision)
     } catch (cause) {
-      setProblem(cause instanceof Error && cause.message ? cause.message : "It didn’t go through.")
+      setProblem(refusedWords(decision, cause))
       setSending(false)
     }
   }
@@ -76,13 +150,10 @@ export function Approval({
     <section className="cv-ask" aria-label={`${agentName} needs approval`} aria-busy={sending}>
       <div className="cv-ask-tag">
         <WhoMark who="you" />
-        {agentName} wants to {wants(approval)}
+        {agentName} wants to {wantsWords(approval)}
       </div>
-      {approval.target ? (
-        <ScrollPre name="What it asks for" className="cv-ask-cmd">
-          {approval.target}
-        </ScrollPre>
-      ) : null}
+      <Asked approval={approval} />
+      <AskedNotes approval={approval} />
       {reason !== null ? (
         <form className="cv-deny" onSubmit={deny}>
           <label htmlFor={field}>
@@ -116,24 +187,12 @@ export function Approval({
         </form>
       ) : (
         <div className="cv-ask-actions">
-          <button
-            type="button"
-            className="q-btn primary sm"
-            disabled={sending}
-            onClick={() => void send({ behavior: "allow", scope: "once" })}
-          >
-            Allow
-          </button>
-          {approval.canAllowSession ? (
-            <button
-              type="button"
-              className="q-btn sm"
-              disabled={sending}
-              onClick={() => void send({ behavior: "allow", scope: "session" })}
-            >
-              Allow for this session
-            </button>
-          ) : null}
+          <Allowing
+            approval={approval}
+            sending={sending}
+            onAllow={(scope) => void send({ behavior: "allow", scope })}
+            onTerminal={() => void send({ behavior: "terminal" })}
+          />
           <button
             type="button"
             className="q-btn quiet sm"

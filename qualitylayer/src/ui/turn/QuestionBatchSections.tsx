@@ -134,9 +134,11 @@ export function QuestionBatchIntro({
     <>
       <h3 ref={title} tabIndex={-1}>
         {update?.reworded ? (
-          <span className="ir-changed">{question.question}</span>
+          <span className="ir-changed">
+            <InlineMarkdown text={question.question} />
+          </span>
         ) : (
-          question.question
+          <InlineMarkdown text={question.question} />
         )}
       </h3>
       {question.earlier?.length ? <EarlierWording earlier={question.earlier} /> : null}

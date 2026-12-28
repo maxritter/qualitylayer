@@ -15,7 +15,7 @@ afterEach(() => {
 })
 afterAll(() => unmountDom(rtl))
 
-test("approved unstarted Implement buttons open Start the build dialog (banner, body, and top bar)", async () => {
+test("approved unstarted Implement buttons open Start the build dialog (body and first row)", async () => {
   const world = stepPageApi("implement", (task) => ({
     ...task,
     stage: "implement",
@@ -58,26 +58,18 @@ test("approved unstarted Implement buttons open Start the build dialog (banner, 
     expect(view.queryByRole("dialog", { name: "Start the build" })).toBeNull(),
   )
 
-  // 2. Clicking "Start build" in the top AttentionBanner also opens Start the build (#293).
-  const banner = view.getByTestId("attention-banner")
-  rtl.fireEvent.click(rtl.within(banner).getByRole("button", { name: "Start build" }))
+  // 2. The request beside the task's name opens the same dialog (#293), and stands there once.
+  const row = rtl.within(view.getByTestId("task-head"))
+  rtl.fireEvent.click(row.getByRole("button", { name: "Start build" }))
   expect(await view.findByRole("dialog", { name: "Start the build" })).toBeTruthy()
   expect(view.getByTestId("implement-start")).toBeTruthy()
   rtl.fireEvent.click(view.getByRole("button", { name: "Cancel" }))
   await rtl.waitFor(() =>
     expect(view.queryByRole("dialog", { name: "Start the build" })).toBeNull(),
   )
-
-  // 3. Clicking the top-bar "Your turn · 1" pill on approved unstarted Implement also opens Start the build.
-  rtl.fireEvent.click(view.getByRole("button", { name: "Your turn · 1" }))
-  expect(await view.findByRole("dialog", { name: "Start the build" })).toBeTruthy()
-  rtl.fireEvent.click(view.getByRole("button", { name: "Cancel" }))
-  await rtl.waitFor(() =>
-    expect(view.queryByRole("dialog", { name: "Start the build" })).toBeNull(),
-  )
 })
 
-test("Your turn opens an initial Plan's question from an artifact and Enter answers it beside the calm draft", async () => {
+test("Answer opens an initial Plan's question from an artifact and Enter answers it beside the calm draft", async () => {
   const question = {
     id: "calm-question",
     number: 1,
@@ -141,7 +133,7 @@ test("Your turn opens an initial Plan's question from an artifact and Enter answ
   }
   const view = rtl.render(<Task />)
   await view.findByTestId("artifact-page-frame")
-  rtl.fireEvent.click(await view.findByRole("button", { name: "Your turn · 1" }))
+  rtl.fireEvent.click(await view.findByRole("button", { name: "Answer" }))
   await view.findByText(question.question)
   expect(view.getByTestId("step-page").textContent).toContain(
     "The Plan opens here when it is ready.",

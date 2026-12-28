@@ -1,8 +1,7 @@
 // What a factory's recorded runs say about it: how a stage usually goes, and the strip above Runs.
-import { tokenWords } from "../../core/cost/labels.ts"
 import { ownValue } from "../../core/own-value.ts"
 import type { FactoryRunRow, FactoryStageUsage } from "../../factory-contracts.ts"
-import { formatDuration, plural } from "./factory-format.ts"
+import { formatDuration } from "./factory-format.ts"
 
 function median(values: readonly number[]): number {
   const sorted = [...values].sort((a, b) => a - b)
@@ -24,24 +23,6 @@ export function usualStage(
     ms: median(seen.map((usage) => usage.ms)),
     tokens: counted.length > 0 ? median(counted.map((usage) => usage.tokens)) : 0,
   }
-}
-
-export function stageTelemetrySummary(
-  runs: readonly FactoryRunRow[],
-  stageId: string,
-): string | null {
-  const usual = usualStage(runs, stageId)
-  if (!usual) return null
-  const checkFails = runs
-    .flatMap((run) => run.attempts)
-    .filter((attempt) => attempt.stageId === stageId)
-    .flatMap((attempt) => Object.values(attempt.telemetry.checkOutcomes))
-    .filter((outcome) => outcome === "failed").length
-  return [
-    `usually ${formatDuration(usual.ms)}`,
-    ...(usual.tokens > 0 ? [`${tokenWords(usual.tokens)} tokens`] : []),
-    ...(checkFails > 0 ? [plural(checkFails, "check failure")] : []),
-  ].join(" · ")
 }
 
 export type FactoryTelemetryStrip = {

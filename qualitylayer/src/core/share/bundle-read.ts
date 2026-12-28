@@ -4,11 +4,20 @@
 import { ok, type Result } from "../../ctx.ts"
 import { ARTIFACT_PAGE_NAME, DESIGN_ENTRY } from "../artifact/format.ts"
 import { readBlock, splitBlocks } from "./block.ts"
-import { BUNDLE_VERSION, type Bundle, PLAN_TEXT, RESULT_TEXT, type SharedFile } from "./bundle.ts"
-import { type Groups, isWire, list, readGroups, type Wire } from "./bundle-files.ts"
+import {
+  BUNDLE_VERSION,
+  type Bundle,
+  PLAN_TEXT,
+  RESULT_TEXT,
+  type SharedFile,
+  textOf,
+} from "./bundle.ts"
+import { type Groups, isWire, type LeftOut, list, readGroups, type Wire } from "./bundle-files.ts"
 import { readComments } from "./comments.ts"
 import { SHARE_ANCESTORS_MAX, SHARE_PURPOSE_MAX, SHARE_TITLE_MAX } from "./limits.ts"
-import { DESIGN_FILE } from "./paths.ts"
+import { computedWords } from "./loaded-files.ts"
+import { underNewNames } from "./named-files.ts"
+import { DESIGN_FILE, isToolFile } from "./paths.ts"
 import { damaged, shareRefused } from "./refusal.ts"
 import type { Lineage, ShareKind, ShareShape } from "./types.ts"
 import { oneLine } from "./words.ts"
@@ -42,14 +51,48 @@ function readLineage(value: unknown): Lineage | null {
 
 const has = (files: readonly SharedFile[], path: string) => files.some((file) => file.path === path)
 
+/** Whether a page's variations can be counted and read at all. */
+function readableCanvas(file: SharedFile): boolean {
+  try {
+    const canvas = JSON.parse(textOf(file)) as unknown
+    if (!isWire(canvas) || !isWire(canvas.layout)) return false
+    const { frames } = canvas.layout
+    return Array.isArray(canvas.variations) && Array.isArray(frames) && frames.every(isWire)
+  } catch {
+    return false
+  }
+}
+
+/** The files of a block, with variations that can be read. */
+function readableGroups(wire: Wire, shape: ShareShape): ReturnType<typeof readGroups> {
+  const read = readGroups(wire, shape)
+  return read.ok && !read.data.groups.canvases.every(readableCanvas)
+    ? damaged("its variations cannot be read")
+    : read
+}
+
+/** What a tool looks for in a `project.json` or `package.json`. No part of a design says any of it. */
+const TOOL_WORDS = ["targets", "scripts", "workspaces", "compilerOptions", "extends", "tasks"]
+
+/** A screen may be called `project`; a file for a tool is none, wherever it lies. */
+function isDesignData(file: SharedFile): boolean {
+  if (!DESIGN_FILE.test(file.path)) return false
+  if (!isToolFile(file.path)) return true
+  try {
+    const data = JSON.parse(textOf(file)) as unknown
+    return isWire(data) && !TOOL_WORDS.some((word) => word in data)
+  } catch {
+    return false
+  }
+}
+
 /** Whether the files are the ones this layout needs. */
 function complete(
   { kind, shape, entry }: Pick<Bundle, "kind" | "shape" | "entry">,
   { files, documents }: Groups,
 ): boolean {
   if (shape === "text") return has(documents, kind === "plan" ? PLAN_TEXT : RESULT_TEXT)
-  if (shape === "design")
-    return has(files, DESIGN_ENTRY) && files.every(({ path }) => DESIGN_FILE.test(path))
+  if (shape === "design") return has(files, DESIGN_ENTRY) && files.every(isDesignData)
   if (shape === "page" && files.length !== 1) return false
   return ARTIFACT_PAGE_NAME.test(entry) && has(files, entry)
 }
@@ -94,19 +137,35 @@ function readIdentity(wire: Wire): Pick<Bundle, "kind" | "shape" | "entry" | "li
   }
 }
 
-/** The checked content of a block. */
-export function checkBundle(value: unknown): Result<Bundle> {
-  if (!isWire(value)) return damaged("it is empty")
-  const newer = tooNew(value)
-  if (newer) return newer
-  const identity = readIdentity(value)
-  if (typeof identity === "string") return damaged(identity)
-  const groups = readGroups(value)
-  if (!groups.ok) return groups
-  return complete(identity, groups.data)
-    ? ok({ ...titled(value), ...identity, ...groups.data })
-    : damaged("its page is missing")
+const NAMED_MAX = 50
+
+/** What stays out, by name. Ours first: what the sender says was left out can be anything, at any length. */
+function omittedOf({ names, computed }: LeftOut, said: readonly string[]): string[] {
+  const more = names.length - NAMED_MAX
+  return [
+    ...names.slice(0, NAMED_MAX).map((path) => oneLine(path, 200)),
+    ...(more > 0 ? [`${more} more files`] : []),
+    ...computedWords(computed.slice(0, NAMED_MAX)),
+    ...said,
+  ]
 }
+
+function readContent(wire: Wire): Result<Bundle> {
+  const came = readIdentity(wire)
+  if (typeof came === "string") return damaged(came)
+  const read = readableGroups(wire, came.shape)
+  if (!read.ok) return read
+  const { leftOut } = read.data
+  const identity = underNewNames(came, leftOut.pages)
+  const groups = underNewNames(read.data.groups, leftOut.pages)
+  if (!complete(identity, groups)) return damaged("its page is missing")
+  const said = underNewNames(titled(wire), leftOut.pages)
+  return ok({ ...said, ...identity, ...groups, omitted: omittedOf(leftOut, said.omitted) })
+}
+
+/** The checked content of a block. */
+export const checkBundle = (value: unknown): Result<Bundle> =>
+  isWire(value) ? (tooNew(value) ?? readContent(value)) : damaged("it is empty")
 
 /** A page as it arrived: itself without the block, and what the block holds; null without one. */
 export async function readBundle(

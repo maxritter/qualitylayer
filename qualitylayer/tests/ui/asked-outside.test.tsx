@@ -234,8 +234,10 @@ test("at the Verify review, a genuine terminal question keeps the header's appro
   })
   const view = reviewTask(props)
   expect(await view.findByTestId("question-batch")).toBeTruthy()
-  expect(view.getAllByRole("button", { name: "Approve" })).toHaveLength(1)
-  expect((view.getByRole("button", { name: "Approve" }) as HTMLButtonElement).disabled).toBe(false)
+  expect(view.getAllByRole("button", { name: "Approve result" })).toHaveLength(1)
+  expect((view.getByRole("button", { name: "Approve result" }) as HTMLButtonElement).disabled).toBe(
+    false,
+  )
   expect(view.queryByText("Answer here instead")).toBeNull()
 })
 
@@ -256,6 +258,8 @@ test("at the Verify review, a genuine App question leaves the final approval in 
   const view = reviewTask(props)
   expect(await view.findByTestId("question-batch")).toBeTruthy()
   expect(view.queryByTestId("asked-outside")).toBeNull()
-  expect(view.getAllByRole("button", { name: "Approve" })).toHaveLength(1)
-  expect((view.getByRole("button", { name: "Approve" }) as HTMLButtonElement).disabled).toBe(false)
+  expect(view.getAllByRole("button", { name: "Approve result" })).toHaveLength(1)
+  expect((view.getByRole("button", { name: "Approve result" }) as HTMLButtonElement).disabled).toBe(
+    false,
+  )
 })

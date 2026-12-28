@@ -1,10 +1,9 @@
 // The task page's holder of its code. It reads the change once for everything that names it
-// (useTaskCode.ts) and draws the Review workspace over the page when anything asks for it (open.ts): the
-// Code side of a stage, a step, a Files row, a Conversation chip, ⌘K. What it opened stands still while
-// agents write; the workspace says when a newer version is there.
+// (useTaskCode.ts) and draws it in the page's place when anything asks for it (open.ts): its tab, a step,
+// a Files row, a Conversation chip, ⌘K. What it opened stands still while agents write; the row above
+// says when a newer version is there.
 
-import { useCallback, useMemo, useState } from "react"
-import { createPortal } from "react-dom"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { findingFileStamp, findingRequest } from "../../core/review/line-drafts.ts"
 import type { Walkthrough } from "../../core/review/walkthrough.ts"
 import type { TaskDetail } from "../api.ts"
@@ -14,14 +13,13 @@ import { offersHostActions } from "../machines/framed.ts"
 import type { QuickAskMark } from "../quick-ask/store.ts"
 import { stepIsWorking } from "../steps/readiness.ts"
 import type { WalkthroughApi } from "../timeline/walkthrough-api.ts"
-import { useSwitchWord } from "./CodeSwitch.tsx"
 import { useFocusLayer } from "./focus.ts"
 import { filesIn, findingsFor, NOTHING_NEWER, newerThan, takeFiles } from "./freshness.ts"
 import { lineComments, lineDraftsAfter } from "./line-drafts.ts"
 import { commentNotes, draftedNotes, findingNotes } from "./line-notes.ts"
 import { finalReviewOpen, lineRoute, stopOpen } from "./line-route.ts"
-import { useReviewWorkspaceOpener } from "./open.ts"
-import { type CodeMark, ExitButton, ReviewWorkspace } from "./ReviewWorkspace.tsx"
+import { closeCode, type OpenedCode, useOpenedCode } from "./open.ts"
+import { type CodeMark, ReviewWorkspace } from "./ReviewWorkspace.tsx"
 import { useShownCode } from "./shown-code.ts"
 import { useTaskCodeRead } from "./useTaskCode.ts"
 
@@ -38,64 +36,36 @@ type Props = {
   onMark?: (mark: CodeMark, route: MarkRoute) => void
 }
 
-/** The workspace's frame before there is a change to draw: it is being read, or could not be. */
-function Opening({
-  reason,
-  retry,
-  close,
-}: {
-  reason: string | null
-  retry: () => void
-  close: () => void
-}) {
-  const focus = useFocusLayer<HTMLDivElement>()
-  return createPortal(
-    <div
+/** The code's place before there is a change to draw: it is being read, or could not be. */
+function Opening({ reason, retry }: { reason: string | null; retry: () => void }) {
+  const focus = useFocusLayer<HTMLElement>()
+  return (
+    <section
       ref={focus}
       tabIndex={-1}
-      className="rw"
-      role="dialog"
-      aria-modal="true"
+      className="rw-place"
       aria-label="Review the code"
       data-testid="review-workspace"
-      onKeyDown={(event) => {
-        if (event.key === "Escape") {
-          event.preventDefault()
-          close()
-        }
-      }}
     >
-      <header className="rw-top">
-        <b>Code</b>
-        <span className="rw-sp" />
-        <ExitButton onClick={close} />
-      </header>
       {reason === null ? (
-        <main className="rw-main">
-          <p className="rw-note" role="status">
-            Reading the changes…
-          </p>
-        </main>
+        <p className="rw-note" role="status">
+          Reading the changes…
+        </p>
       ) : (
-        <main className="rw-main" role="alert">
-          <div className="rw-note">
-            <h2>Couldn't load changes</h2>
-            <p>Try again or exit.</p>
-            <button type="button" className="rw-btn" onClick={retry}>
-              Try again
-            </button>
-            <Disclosure head="Details">
-              <p>{reason}</p>
-            </Disclosure>
-          </div>
-        </main>
+        <div className="rw-note" role="alert">
+          <h2>Couldn't load changes</h2>
+          <p>Try again, or go back to a step.</p>
+          <button type="button" className="rw-btn" onClick={retry}>
+            Try again
+          </button>
+          <Disclosure head="Details">
+            <p>{reason}</p>
+          </Disclosure>
+        </div>
       )}
-    </div>,
-    document.body,
+    </section>
   )
 }
-
-type Asked = { file: string | null; slice: number | null; n: number }
 
 type Finding = Parameters<NonNullable<Parameters<typeof ReviewWorkspace>[0]["onFinding"]>>[0]
 
@@ -146,14 +116,13 @@ function Workspace({
   readAgain,
   onClose,
 }: Omit<Props, "activity"> & {
-  asked: Asked
+  asked: OpenedCode
   latest: Walkthrough
   readAgain: () => void
   onClose: () => void
 }) {
   const { editor } = useEditor(api)
   const { shown, fixed, fresh } = useStillChange(latest, readAgain)
-  const word = useSwitchWord()
   const shownCode = useShownCode()
   const deciding = !fixed && finalReviewOpen(task)
   const comments = useMemo(() => lineComments(task), [task])
@@ -184,8 +153,6 @@ function Workspace({
   return (
     <ReviewWorkspace
       taskId={task.id}
-      title={task.title}
-      word={task.type === "chat" ? "Chat" : word}
       view={shown}
       fresh={fresh}
       comments={comments}
@@ -231,26 +198,26 @@ function Workspace({
   )
 }
 
-export function ReviewWorkspaceHost({ activity, ...page }: Props) {
+export function ReviewWorkspaceHost({
+  activity,
+  shown = "",
+  ...page
+}: Props & {
+  /** Which page of the task is under the code: another one closes it. */
+  shown?: string
+}) {
   const { task, api } = page
-  const [asked, setAsked] = useState<Asked | null>(null)
   const [closed, setClosed] = useState(0)
   const code = useTaskCodeRead({ api, task, activity, marked: closed })
-  useReviewWorkspaceOpener(
-    task.id,
-    useCallback(
-      (file: string | null, slice: number | null) =>
-        setAsked((was) => ({ file, slice, n: (was?.n ?? 0) + 1 })),
-      [],
-    ),
-  )
-  const onClose = useCallback(() => {
-    setAsked(null)
-    setClosed((n) => n + 1)
-  }, [])
+  const asked = useOpenedCode(task.id, shown)
+  const open = asked !== null
+  // Viewed marks were set in it: they are counted again once it closed.
+  useEffect(() => {
+    if (open) return () => setClosed((n) => n + 1)
+  }, [open])
   if (asked === null) return null
   if (code.change === null)
-    return <Opening reason={code.error?.message ?? null} retry={code.reload} close={onClose} />
+    return <Opening reason={code.error?.message ?? null} retry={code.reload} />
   return (
     <Workspace
       key={asked.n}
@@ -258,7 +225,7 @@ export function ReviewWorkspaceHost({ activity, ...page }: Props) {
       asked={asked}
       latest={code.change}
       readAgain={code.reload}
-      onClose={onClose}
+      onClose={closeCode}
     />
   )
 }

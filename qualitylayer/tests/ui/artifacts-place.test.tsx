@@ -9,6 +9,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, mock, test } from "b
 import type { ArtifactsOverview } from "../../src/core/artifact/format.ts"
 import type { LibraryRow } from "../../src/ui/artifacts/model.ts"
 import { mountDom, type Rtl, unmountDom } from "../helpers/dom.ts"
+import { chosenLibraryView, openLibraryView, pickLibraryView } from "../helpers/library-view.ts"
 import { chooseOption } from "../helpers/select.ts"
 
 const rtl: Rtl = await mountDom()
@@ -185,12 +186,7 @@ describe("Library, Archived, search and the way back", () => {
     const { view } = mount()
     await view.findByTestId("artifacts-page")
     await rtl.waitFor(() => expect(groupNames(view)).toContain("website"))
-    const views = rtl.within(view.getByRole("navigation", { name: "Show" }))
-    expect(views.getAllByRole("button").map((b) => b.textContent?.replace(/\d+$/, ""))).toEqual([
-      "Active",
-      "Archived",
-    ])
-    expect(views.getByRole("button", { name: "Active" }).getAttribute("aria-pressed")).toBe("true")
+    expect(view.queryByRole("button", { name: /^Archived/ })).toBeNull()
     const field = view.getByLabelText("Find an artifact") as HTMLInputElement
     rtl.fireEvent.change(field, { target: { value: "checkout" } })
     expect(groupNames(view)).toEqual(["acme/payments"])
@@ -211,8 +207,12 @@ describe("Library, Archived, search and the way back", () => {
     // Archived: nothing is archived in the demo, and it says so in one line.
     await pickOption(view, "Project", "All projects")
     await rtl.waitFor(() => expect(groupNames(view)).toHaveLength(3))
-    rtl.fireEvent.click(views.getByRole("button", { name: "Archived" }))
+    await pickLibraryView(rtl, "Show archived")
     expect(view.getByTestId("artifacts-nothing").textContent).toBe("Nothing archived")
+    // The mark in the header says the archive is open; one click leads back, the focus on View.
+    rtl.fireEvent.click(view.getByRole("button", { name: "Archived, back to the active ones" }))
+    expect(groupNames(view)).toHaveLength(3)
+    expect(document.activeElement).toBe(view.getByRole("button", { name: "View" }))
   })
 
   test("opening an artifact and coming back keeps the search and gives focus back to the row", async () => {
@@ -222,8 +222,7 @@ describe("Library, Archived, search and the way back", () => {
     rtl.fireEvent.change(view.getByLabelText("Find an artifact"), { target: { value: "model" } })
     rtl.fireEvent.click(title("web:app-model") as HTMLElement)
     await view.findByTestId("artifact-header")
-    const crumbs = rtl.within(view.getByRole("navigation", { name: "Where this artifact is" }))
-    rtl.fireEvent.click(crumbs.getByRole("button", { name: "Artifacts" }))
+    rtl.fireEvent.click(view.getByRole("button", { name: "Back to Artifacts" }))
     await view.findByTestId("artifacts-page")
     expect((view.getByLabelText("Find an artifact") as HTMLInputElement).value).toBe("model")
     await rtl.waitFor(() => expect(document.activeElement).toBe(title("web:app-model")))
@@ -242,8 +241,10 @@ describe("a lasting artifact open", () => {
   // The sidebar (Conversation and Files) opens from the header's button when it is closed.
   const openFiles = async () => {
     const mounted = await open()
-    const show = mounted.view.queryByRole("button", { name: "Show artifact sidebar" })
-    if (show) rtl.fireEvent.click(show)
+    // The bar comes with the artifact: until then there is nothing to press.
+    const panel = await mounted.view.findByTestId("sidebar-button")
+    if (/Show the agent and files/.test(panel.getAttribute("aria-label") ?? ""))
+      rtl.fireEvent.click(panel)
     await rtl.waitFor(() =>
       expect(mounted.view.getByTestId("artifact-side").hasAttribute("inert")).toBe(false),
     )
@@ -252,14 +253,14 @@ describe("a lasting artifact open", () => {
     return mounted
   }
 
-  test("the crumb and the page picker with a dot on the pages being changed", async () => {
+  test("the project, the way back and the page picker with a dot on the pages being changed", async () => {
     const { view } = await open()
     expect(window.location.hash).toBe(
       `#/artifact/web/${encodeURIComponent(".qualitylayer/artifacts/app-model/index.html")}`,
     )
-    const crumbs = rtl.within(view.getByRole("navigation", { name: "Where this artifact is" }))
-    expect(crumbs.getByRole("button", { name: "Artifacts" })).toBeTruthy()
-    expect(crumbs.getByText("website")).toBeTruthy()
+    const bar = rtl.within(view.getByTestId("artifact-header"))
+    expect(bar.getByRole("button", { name: "Back to Artifacts" })).toBeTruthy()
+    expect(bar.getByText("website")).toBeTruthy()
     expect(view.getByTestId("artifact-name").textContent).toBe("App Model")
     const picker = view.getByTestId("artifact-page-picker")
     expect(picker.getAttribute("aria-label")).toBe("Page: Home, 1 of 3")
@@ -338,15 +339,15 @@ describe("a lasting artifact open", () => {
     expect(header.getAttribute("role")).toBe("toolbar")
     expect(view.getAllByRole("toolbar", { name: "Artifact" })).toHaveLength(1)
     const tools = rtl.within(header)
-    expect(tools.getByRole("button", { name: "Fit the width" })).toBeTruthy()
-    expect(tools.getByRole("button", { name: "Light" })).toBeTruthy()
-    expect(tools.getByRole("button", { name: "Phone" })).toBeTruthy()
+    await rtl.waitFor(() => expect(tools.getByTestId("artifact-zoom").textContent).toBe("Fit"))
+    expect(tools.getByRole("button", { name: "Light page. Switch to dark" })).toBeTruthy()
     expect(tools.queryByRole("button", { name: "View" })).toBeNull()
     expect(tools.queryByRole("button", { name: "Full screen" })).toBeNull()
-    expect(tools.getByRole("button", { name: "Artifact actions" })).toBeTruthy()
-    expect(tools.getByRole("navigation", { name: "Where this artifact is" })).toBeTruthy()
+    expect(tools.getByRole("button", { name: "More: this artifact" })).toBeTruthy()
+    expect(tools.getByRole("button", { name: "Back to Artifacts" })).toBeTruthy()
+    expect(tools.getByTestId("project-tile")).toBeTruthy()
     expect(view.queryByTestId("new-task-on-artifact")).toBeNull()
-    expect(view.queryByRole("button", { name: "More artifact tools" })).toBeNull()
+    expect(view.getAllByRole("button", { name: "More: this artifact" })).toHaveLength(1)
   })
 })
 
@@ -485,13 +486,6 @@ const pickOption = async (
   await rtl.within(document.body).findByRole("listbox")
   chooseOption(rtl, await rtl.within(document.body).findByRole("option", { name: option }))
 }
-const radio = (view: View, name: string) => {
-  if (["Active", "Archived"].includes(name))
-    return view.getByRole("button", { name }) as HTMLElement
-  return view.getByRole("radio", { name }) as HTMLElement
-}
-const on = (el: HTMLElement) =>
-  (el.getAttribute("aria-checked") ?? el.getAttribute("aria-pressed")) === "true"
 const cards = () => [...document.querySelectorAll<HTMLElement>('[data-testid="library-card"]')]
 const rows = () => [...document.querySelectorAll<HTMLElement>('[data-testid="library-row"]')]
 
@@ -500,17 +494,17 @@ describe("the gallery layout", () => {
     const { view } = mount()
     await view.findByTestId("artifacts-page")
     await rtl.waitFor(() => expect(groupNames(view)).toContain("website"))
-    expect(on(radio(view, "List"))).toBe(true)
+    expect(await chosenLibraryView(rtl)).toContain("List")
     const listed = rows().length
     expect(listed).toBeGreaterThan(3)
     expect(cards()).toHaveLength(0)
 
-    rtl.fireEvent.click(radio(view, "Gallery"))
-    expect(on(radio(view, "Gallery"))).toBe(true)
+    await pickLibraryView(rtl, "Gallery")
+    expect(await chosenLibraryView(rtl)).toContain("Gallery")
     expect(rows()).toHaveLength(0)
     expect(cards()).toHaveLength(listed)
 
-    rtl.fireEvent.click(radio(view, "List"))
+    await pickLibraryView(rtl, "List")
     expect(cards()).toHaveLength(0)
     expect(rows()).toHaveLength(listed)
     expect(document.querySelector(".lib-preview")).toBeNull()
@@ -520,7 +514,7 @@ describe("the gallery layout", () => {
     const { view } = mount()
     await view.findByTestId("artifacts-page")
     await rtl.waitFor(() => expect(groupNames(view)).toContain("website"))
-    rtl.fireEvent.click(radio(view, "Gallery"))
+    await pickLibraryView(rtl, "Gallery")
     const card = title("web:app-model")?.closest("li") as HTMLElement
     expect(card.getAttribute("data-testid")).toBe("library-card")
     const picture = card.querySelector("img") as HTMLImageElement
@@ -549,7 +543,7 @@ describe("the gallery layout", () => {
     })
     await view.findByTestId("artifacts-page")
     await rtl.waitFor(() => expect(groupNames(view)).toContain("website"))
-    rtl.fireEvent.click(radio(view, "Gallery"))
+    await pickLibraryView(rtl, "Gallery")
     const bare = title("web:website")?.closest("li") as HTMLElement
     expect(bare.querySelector("img")).toBeNull()
     expect(bare.querySelector(".ds-th.ph")).not.toBeNull()
@@ -577,7 +571,7 @@ describe("the gallery layout", () => {
     })
     await view.findByTestId("artifacts-page")
     await rtl.waitFor(() => expect(groupNames(view)).toContain("website"))
-    rtl.fireEvent.click(radio(view, "Gallery"))
+    await pickLibraryView(rtl, "Gallery")
     const heading = title("web:website") as HTMLElement
     expect(heading.textContent).toBe(long)
     expect(heading.getAttribute("title")).toBe(long)
@@ -591,7 +585,7 @@ describe("the gallery layout", () => {
     const { view } = mountWith({}, { manageLibraryArtifact: manage as never })
     await view.findByTestId("artifacts-page")
     await rtl.waitFor(() => expect(groupNames(view)).toContain("website"))
-    rtl.fireEvent.click(radio(view, "Gallery"))
+    await pickLibraryView(rtl, "Gallery")
     const card = title("web:website")?.closest("li") as HTMLElement
     // Favorites: the star on the card adds a second card under Favorites, the same artifact.
     rtl.fireEvent.click(rtl.within(card).getByRole("button", { name: "Add Website to favorites" }))
@@ -661,7 +655,7 @@ describe("the gallery layout", () => {
     const first = mount()
     await first.view.findByTestId("artifacts-page")
     await rtl.waitFor(() => expect(groupNames(first.view)).toContain("website"))
-    rtl.fireEvent.click(radio(first.view, "Gallery"))
+    await pickLibraryView(rtl, "Gallery")
     expect(JSON.parse(localStorage.getItem("qualitylayer-artifacts-view-v1") ?? "{}")).toEqual({
       layout: "gallery",
     })
@@ -672,7 +666,7 @@ describe("the gallery layout", () => {
     const second = mount()
     await second.view.findByTestId("artifacts-page")
     await rtl.waitFor(() => expect(groupNames(second.view)).toContain("website"))
-    expect(on(radio(second.view, "Gallery"))).toBe(true)
+    expect(await chosenLibraryView(rtl)).toContain("Gallery")
     expect(cards().length).toBeGreaterThan(3)
   })
 })
@@ -685,7 +679,8 @@ describe("local-first: one person's artifacts", () => {
     expect(view.queryByRole("radiogroup", { name: "Whose artifacts" })).toBeNull()
     expect(view.queryByRole("button", { name: /^(Unfold|Fold) all$/ })).toBeNull()
     expect(view.container.querySelectorAll(".lib-head [role=status]")).toHaveLength(1)
-    expect(view.container.querySelector(".lib-views")?.textContent).toBe("ActiveArchived")
+    // One row: the title, the search and the View menu, no second row of tabs.
+    expect(view.container.querySelectorAll(".lib-head .pg-row")).toHaveLength(1)
     expect(groupNames(view)).not.toContain("Shared with you")
     expect(view.container.textContent).not.toMatch(/Shared with|Yours|teammate/)
     // The count is the number of different artifacts (a listed copy counts once).
@@ -706,8 +701,8 @@ describe("local-first: one person's artifacts", () => {
       const { view } = mount()
       await view.findByTestId("artifacts-page")
       await rtl.waitFor(() => expect(groupNames(view)).toContain("website"))
-      expect(on(radio(view, "Active"))).toBe(true)
-      expect(on(radio(view, "Gallery"))).toBe(true)
+      expect(view.queryByRole("button", { name: /^Archived/ })).toBeNull()
+      expect(await chosenLibraryView(rtl)).toContain("Gallery")
       expect(groupNames(view)).toHaveLength(3)
       expect(cards().length).toBeGreaterThan(3)
       rtl.cleanup()
@@ -732,21 +727,20 @@ describe("local-first: one person's artifacts", () => {
   })
 })
 
-test("the project and the sort in use are named in the header, and changing them keeps the search", async () => {
+test("the header names the project, the View menu the sort in use, and changing them keeps the search", async () => {
   const { view } = mountWith()
   await view.findByTestId("artifacts-page")
   await rtl.waitFor(() => expect(groupNames(view)).toContain("website"))
   const field = view.getByRole("searchbox", { name: "Find an artifact" })
   rtl.fireEvent.change(field, { target: { value: "model" } })
   await pickOption(view, "Project", "website")
-  await pickOption(view, "Sort", "Name A–Z")
+  await pickLibraryView(rtl, "Name A–Z")
   expect(view.getByRole("combobox", { name: "Project" }).textContent).toContain("website")
-  expect(view.getByRole("combobox", { name: "Sort" }).textContent).toContain("Name A–Z")
+  expect(await chosenLibraryView(rtl)).toEqual(["Name A–Z", "List"])
   expect(field).toHaveProperty("value", "model")
-  expect(on(radio(view, "Active"))).toBe(true)
 })
 
-test("a Library without artifacts says how to start, with nothing to find, sort or filter", async () => {
+test("a Library without artifacts says how to start, with nothing to find or filter, and View stays", async () => {
   const { view } = mountWith({
     reshape: (overview) => ({
       ...overview,
@@ -756,6 +750,10 @@ test("a Library without artifacts says how to start, with nothing to find, sort 
   await view.findByText("No artifacts yet")
   expect(view.queryByRole("searchbox", { name: "Find an artifact" })).toBeNull()
   expect(view.queryByRole("combobox")).toBeNull()
+  // The archive stays reachable from a list with nothing in it.
+  await pickLibraryView(rtl, "Show archived")
+  expect(view.getByTestId("artifacts-nothing").textContent).toBe("Nothing archived")
+  rtl.fireEvent.click(view.getByRole("button", { name: /^Archived/ }))
   rtl.fireEvent.click(view.getByRole("button", { name: "New artifact" }))
   expect(await view.findByTestId("new-artifact")).toBeTruthy()
 })
@@ -825,13 +823,26 @@ describe("Being changed", () => {
 })
 
 describe("the Library review changes", () => {
-  test("the two views lead with a mark each and keep their words", async () => {
+  test("the View menu holds the sorting, the layout and the archive with its count", async () => {
     const { view } = mount()
     await view.findByTestId("artifacts-page")
-    const views = view.getByRole("navigation", { name: "Show" })
-    const buttons = [...views.querySelectorAll("button")]
-    expect(buttons.map((b) => b.textContent)).toEqual(["Active", "Archived"])
-    for (const button of buttons) expect(button.querySelector("svg")).not.toBeNull()
+    await rtl.waitFor(() => expect(groupNames(view)).toContain("website"))
+    const menu = await openLibraryView(rtl)
+    expect(
+      [...menu.querySelectorAll('[role="menuitem"], [role="menuitemradio"]')].map(
+        (item) => item.textContent,
+      ),
+    ).toEqual([
+      "Recently changed",
+      "Name A–Z",
+      "Most pages",
+      "Being changed first",
+      "List",
+      "Gallery",
+      "Show archived0",
+    ])
+    expect(rtl.within(menu).getByRole("group", { name: "Sort artifacts by" })).toBeTruthy()
+    expect(rtl.within(menu).getByRole("group", { name: "Show as" })).toBeTruthy()
   })
 
   test("a group's counts are marks and numbers; the sentences are tooltips and names", async () => {
@@ -901,7 +912,7 @@ describe("the Library review changes", () => {
       "Names, pages, projects…",
     )
     rtl.fireEvent.click(rtl.within(nothing).getByRole("button", { name: "Clear search" }))
-    rtl.fireEvent.click(view.getByRole("button", { name: "Archived" }))
+    await pickLibraryView(rtl, "Show archived")
     const archived = view.getByTestId("artifacts-nothing")
     expect(archived.textContent).toBe("Nothing archived")
     expect(archived.querySelector("svg")).not.toBeNull()

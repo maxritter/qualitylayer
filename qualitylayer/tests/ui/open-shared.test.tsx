@@ -6,9 +6,12 @@ import type { KnownShare, SharePreview, ShareReason } from "../../src/core/share
 import type { OpenSharedProps } from "../../src/ui/open-shared/OpenSharedDialog.tsx"
 import type { OpenSharedApi } from "../../src/ui/open-shared/use-reading.ts"
 import { mountDom, type Rtl, unmountDom } from "../helpers/dom.ts"
+import { pickField } from "../helpers/fieldSelect.ts"
+import { chooseOption } from "../helpers/select.ts"
 
 const rtl: Rtl = await mountDom()
 const { OpenSharedDialog } = await import("../../src/ui/open-shared/OpenSharedDialog.tsx")
+const { takers } = await import("../../src/ui/open-shared/purpose.ts")
 const { openSharedApi } = await import("../../src/ui/api-share.ts")
 const { ApiError } = await import("../../src/ui/http.ts")
 afterEach(() => rtl.cleanup())
@@ -39,6 +42,7 @@ const PLAN: SharePreview = {
   ways: ["plan", "page"],
   known: [],
 }
+const DESIGN_FILE = new File(["<p>design</p>"], "shared-design.html", { type: "text/html" })
 const PAGE: SharePreview = {
   ...PLAN,
   ...{ kind: "artifact", ways: ["page"], round: 3 },
@@ -69,9 +73,9 @@ function open(props: Partial<OpenSharedProps> = {}, api: Partial<OpenSharedApi> 
           ...{ title: "A", replaced: false },
         })),
     ),
-    planFile: mock(api.planFile ?? (async () => PLAN_FILE)),
+    pageFile: mock(api.pageFile ?? (async () => PLAN_FILE)),
   }
-  const onPlan = mock((..._given: Parameters<OpenSharedProps["onPlan"]>) => {})
+  const onStart = mock((..._given: Parameters<OpenSharedProps["onStart"]>) => {})
   const onOpened = mock((..._given: Parameters<OpenSharedProps["onOpened"]>) => {})
   const onClose = mock(() => {})
   rtl.render(
@@ -83,15 +87,18 @@ function open(props: Partial<OpenSharedProps> = {}, api: Partial<OpenSharedApi> 
       project="one"
       canChoose={false}
       anchor={{ current: null }}
-      {...{ api: { ...openSharedApi, ...calls }, onPlan, onOpened, onClose }}
+      {...{ api: { ...openSharedApi, ...calls }, onStart, onOpened, onClose }}
       {...props}
     />,
   )
-  return { view: rtl.within(document.body), ...calls, onPlan, onOpened, onClose }
+  return { view: rtl.within(document.body), ...calls, onStart, onOpened, onClose }
 }
 
 const paste = ({ view }: ReturnType<typeof open>, text: string) =>
   rtl.fireEvent.change(view.getByRole("textbox", { name: "Link" }), { target: { value: text } })
+
+const choose = async ({ view }: ReturnType<typeof open>, name: RegExp) =>
+  rtl.fireEvent.click(await view.findByRole("radio", { name }))
 
 describe("what it is", () => {
   test("a link is read once the typing pauses, and what it holds is said", async () => {
@@ -162,6 +169,15 @@ describe("what it is", () => {
     page.mockRestore()
     await rtl.waitFor(() => expect(document.querySelector("iframe")).not.toBeNull())
     expect(shared.open).not.toHaveBeenCalled()
+  })
+
+  test("what is not in the page is named without saying who kept it out, the rest counted", async () => {
+    const names = ["CLAUDE.md", "docs/AGENTS.md", ".claude/settings.json", ".cursor/rules/a.mdc"]
+    const omitted = [...names, "GEMINI.md", "two films"]
+    const shared = open({}, { lookAtLink: async () => ({ ...PAGE, omitted }) })
+    paste(shared, LINK)
+    const line = (await shared.view.findByTestId("shared-facts")).querySelector("[title*=GEMINI]")
+    expect(line?.textContent).toBe(`Not included: ${names.join(", ")} and 2 more`)
   })
 
   test("a plain page says that its source did not come along", async () => {
@@ -246,11 +262,12 @@ describe("where it goes", () => {
   test("a plan goes on in New task, with its file and the project", async () => {
     const shared = open()
     paste(shared, LINK)
-    expect(await shared.view.findByText("New task. You approve the Plan.")).toBeTruthy()
-    rtl.fireEvent.click(shared.view.getByRole("button", { name: "Start from this plan" }))
-    await rtl.waitFor(() => expect(shared.onPlan).toHaveBeenCalledTimes(1))
-    const [plan, target] = shared.onPlan.mock.calls[0] ?? []
-    expect(plan).toEqual({ file: PLAN_FILE, preview: PLAN })
+    const start = await shared.view.findByRole("radio", { name: /Start from this plan/ })
+    expect((start as HTMLInputElement).checked).toBe(true)
+    rtl.fireEvent.click(shared.view.getByRole("button", { name: "Continue in New task" }))
+    await rtl.waitFor(() => expect(shared.onStart).toHaveBeenCalledTimes(1))
+    const [plan, target] = shared.onStart.mock.calls[0] ?? []
+    expect(plan).toEqual({ file: PLAN_FILE, preview: PLAN, source: { link: LINK } })
     expect(target?.project.id).toBe("one")
     expect(shared.open).not.toHaveBeenCalled()
   })
@@ -258,6 +275,7 @@ describe("where it goes", () => {
   test("a plan can be kept as an artifact instead", async () => {
     const shared = open()
     paste(shared, LINK)
+    await choose(shared, /Keep as an artifact/)
     rtl.fireEvent.click(await shared.view.findByRole("button", { name: "Save as artifact" }))
     await rtl.waitFor(() => expect(shared.onOpened).toHaveBeenCalledTimes(1))
     expect(shared.open).toHaveBeenCalledWith({ ticket: "t1", project: "one", as: "page" })
@@ -271,7 +289,6 @@ describe("where it goes", () => {
     expect(versions.textContent).toContain(
       "Version 3 replaces version 2. Version 2 is kept in History.",
     )
-    expect(shared.view.queryByRole("button", { name: "Start from this plan" })).toBeNull()
     rtl.fireEvent.click(shared.view.getByRole("button", { name: "Save as new version" }))
     await rtl.waitFor(() => expect(shared.open).toHaveBeenCalledTimes(1))
     expect(shared.open).toHaveBeenCalledWith({
@@ -310,6 +327,32 @@ describe("where it goes", () => {
     )
   })
 
+  test("a copy that keeps its folder is not called replaced", async () => {
+    const stays = { ...HERE, file: "docs/artifacts/tests/index.html", earlier: "stays" as const }
+    const shared = open({}, { lookAtLink: async () => ({ ...PAGE, known: [stays] }) })
+    paste(shared, LINK)
+    const versions = await shared.view.findByTestId("shared-version")
+    expect(versions.textContent).toContain(
+      "Version 2 stays in “tests”. Version 3 gets a folder of its own.",
+    )
+    expect(versions.textContent).not.toContain("replaces")
+  })
+
+  test("in a task as well, also where the copy was changed", async () => {
+    const known: KnownShare[] = [
+      {
+        ...{ ...HERE, file: "artifacts/my-tests/home.html", earlier: "stays", changedHere: true },
+        ...{ task: "two~cards", taskTitle: "Cards" },
+      },
+    ]
+    const shared = open({}, { lookAtLink: async () => ({ ...PAGE, design: true, known }) })
+    paste(shared, LINK)
+    await choose(shared, /Update its task/)
+    expect(shared.view.getByTestId("open-shared").textContent).toContain(
+      "Your changed version 2 stays in “my-tests”. Version 3 gets a folder of its own.",
+    )
+  })
+
   test("the task that plans it takes the next version of its plan", async () => {
     const { file: _file, earlier: _earlier, ...rest } = HERE
     const known: KnownShare[] = [{ ...rest, kind: "task", task: "t~two", replace: true }]
@@ -321,7 +364,7 @@ describe("where it goes", () => {
       ...{ ticket: "t1", project: "two", as: "plan" },
       over: { plan: "t~two" },
     })
-    expect(shared.onPlan).not.toHaveBeenCalled()
+    expect(shared.onStart).not.toHaveBeenCalled()
   })
 
   test("a Plan that came back goes into the task it was shared from, or stays beside it", async () => {
@@ -330,18 +373,18 @@ describe("where it goes", () => {
     const known: KnownShare[] = [{ ...mine, changedHere: true }]
     const shared = open({}, { lookAtLink: async () => ({ ...PLAN, known }) })
     paste(shared, LINK)
-    const choice = await shared.view.findByTestId("shared-version")
-    expect(choice.textContent).toContain("New version of Delivery notes")
-    expect(choice.textContent).toContain(
+    // What they changed here is said first, and nothing replaces it unless they choose so.
+    const stands = await shared.view.findByTestId("shared-stands")
+    expect(stands.textContent).toContain("You changed it in “Delivery notes” (Website) since.")
+    const another = shared.view.getByRole("radio", { name: /Start another task/ })
+    expect((another as HTMLInputElement).checked).toBe(true)
+    expect(stands.compareDocumentPosition(another)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    await choose(shared, /Update its task/)
+    const dialog = shared.view.getByTestId("open-shared")
+    expect(dialog.textContent).toContain(
       "Version 2 is here, and you changed it since. Your page is kept in History.",
     )
-    expect(shared.view.getByTestId("open-shared").textContent).toContain(
-      "Its agent updates the Plan. You approve it.",
-    )
-    rtl.fireEvent.click(shared.view.getByRole("radio", { name: "Separate copy" }))
-    expect(choice.textContent).toContain("It stays as it is.")
-    expect(shared.view.getByRole("button", { name: "Start from this plan" })).toBeTruthy()
-    rtl.fireEvent.click(shared.view.getByRole("radio", { name: /New version of/ }))
+    expect(dialog.textContent).toContain("Its agent updates the Plan. You approve it.")
     rtl.fireEvent.click(shared.view.getByRole("button", { name: "Update the task" }))
     await rtl.waitFor(() => expect(shared.open).toHaveBeenCalledTimes(1))
     expect(shared.open.mock.calls[0]?.[0]).toEqual({
@@ -356,9 +399,9 @@ describe("where it goes", () => {
     const result = { ...PAGE, kind: "verify" as const, known: [HERE, mine] }
     const shared = open({}, { lookAtLink: async () => result })
     paste(shared, LINK)
-    await shared.view.findByTestId("shared-version")
+    await shared.view.findByRole("radio", { name: /Update its task/ })
     expect(shared.view.getByTestId("open-shared").textContent).toContain("Nothing is approved.")
-    rtl.fireEvent.click(shared.view.getByRole("button", { name: "Save as new version" }))
+    rtl.fireEvent.click(shared.view.getByRole("button", { name: "Update the task" }))
     await rtl.waitFor(() => expect(shared.open).toHaveBeenCalledTimes(1))
     expect(shared.open.mock.calls[0]?.[0]).toMatchObject({
       ...{ as: "page", over: { page: "verify", task: "t~two" } },
@@ -371,11 +414,111 @@ describe("where it goes", () => {
     const known: KnownShare[] = [{ ...rest, kind: "task", task: "t~two", replace: false, why }]
     const shared = open({}, { lookAtLink: async () => ({ ...PLAN, known }) })
     paste(shared, LINK)
-    expect((await shared.view.findByTestId("shared-beside")).textContent).toBe(
-      "Version 2 is here, in “Delivery notes”. That Plan is approved already.",
+    expect((await shared.view.findByTestId("shared-stands")).textContent).toBe(
+      "Version 2 is here, in “Delivery notes” (Website). That Plan is approved already.",
     )
-    expect(shared.view.queryByTestId("shared-version")).toBeNull()
-    expect(shared.view.getByRole("button", { name: "Start from this plan" })).toBeTruthy()
+    expect(shared.view.queryByRole("radio", { name: /Update its task/ })).toBeNull()
+    expect(shared.view.getByRole("radio", { name: /Start from this plan/ })).toBeTruthy()
+  })
+
+  test("a design starts a task by default, with its page and where it goes", async () => {
+    const design = { ...PAGE, design: true as const }
+    const shared = open({}, { lookAtLink: async () => design, pageFile: async () => DESIGN_FILE })
+    paste(shared, LINK)
+    const start = await shared.view.findByRole("radio", { name: /Start a task/ })
+    expect((start as HTMLInputElement).checked).toBe(true)
+    expect(shared.view.getByTestId("shared-facts").textContent).toContain("Design, version 3")
+    rtl.fireEvent.click(shared.view.getByRole("button", { name: "Continue in New task" }))
+    await rtl.waitFor(() => expect(shared.onStart).toHaveBeenCalledTimes(1))
+    expect(shared.pageFile).toHaveBeenCalledWith("t1", "shared-design.html")
+    expect(shared.onStart.mock.calls[0]?.[0].file).toBe(DESIGN_FILE)
+  })
+
+  test("a design goes back into the task it came from, or the one of two that is chosen", async () => {
+    const mine = { ...HERE, task: "two~cards", taskTitle: "Pay with a card" }
+    const other = { ...mine, project: "one", projectName: "Shop", task: "one~form" }
+    const known: KnownShare[] = [mine, { ...other, taskTitle: "Card form", file: "form.html" }]
+    const shared = open({}, { lookAtLink: async () => ({ ...PAGE, design: true, known }) })
+    paste(shared, LINK)
+    // The task of the project it was opened in stands first.
+    const update = await shared.view.findByRole("radio", { name: /Update its task/ })
+    expect(update.closest("label")?.textContent).toContain("“Card form” in Shop")
+    rtl.fireEvent.click(shared.view.getByRole("combobox", { name: "Task" }))
+    chooseOption(rtl, await shared.view.findByRole("option", { name: /Pay with a card/ }))
+    rtl.fireEvent.click(shared.view.getByRole("button", { name: "Update the task" }))
+    await rtl.waitFor(() => expect(shared.open).toHaveBeenCalledTimes(1))
+    expect(shared.open.mock.calls[0]?.[0]).toEqual({
+      ...{ ticket: "t1", project: "two", as: "page" },
+      over: { artifact: "delivery.html", task: "two~cards" },
+    })
+  })
+
+  for (const relation of ["older", "same"] as const)
+    test(`${relation} than the task's own: updating it is never chosen first`, async () => {
+      const known: KnownShare[] = [{ ...HERE, relation, task: "two~cards", taskTitle: "Cards" }]
+      const shared = open({}, { lookAtLink: async () => ({ ...PAGE, design: true, known }) })
+      paste(shared, LINK)
+      expect((await shared.view.findByTestId("shared-stands")).textContent).toContain("“Cards”")
+      const update = shared.view.queryByRole("radio", { name: /Update its task/ })
+      expect((update as HTMLInputElement | null)?.checked ?? false).toBe(false)
+    })
+
+  test("the task New task named is the one that is updated, whichever project is open", async () => {
+    const mine = { ...HERE, task: "two~cards", taskTitle: "Pay with a card" }
+    const other = { ...HERE, project: "one", projectName: "Shop", file: "form.html" }
+    // The same task has the page twice: the copy that was named counts, not only its task.
+    const known: KnownShare[] = [
+      { ...mine, file: "first.html" },
+      mine,
+      { ...other, task: "one~form", taskTitle: "Card form" },
+    ]
+    const preview: SharePreview = { ...PAGE, design: true, known }
+    const named = takers(preview).find(({ copy }) => "file" in copy && copy.file === HERE.file)
+    const shared = open({
+      start: {
+        page: { file: DESIGN_FILE, preview, source: { link: LINK } },
+        purpose: "update",
+        ...(named ? { task: named.id } : {}),
+      },
+    })
+    const update = await shared.view.findByRole("radio", { name: /Update its task/ })
+    expect(update.closest("label")?.textContent).toContain("“Pay with a card” in Website")
+    rtl.fireEvent.click(shared.view.getByRole("button", { name: "Update the task" }))
+    await rtl.waitFor(() => expect(shared.open).toHaveBeenCalledTimes(1))
+    expect(shared.open.mock.calls[0]?.[0]).toEqual({
+      ...{ ticket: "t1", project: "two", as: "page" },
+      over: { artifact: HERE.file, task: "two~cards" },
+    })
+  })
+
+  test("a chosen new version counts for that copy alone: another project starts with its own default", async () => {
+    const known: KnownShare[] = [
+      { ...HERE, project: "one", projectName: "Shop" },
+      { ...HERE, changedHere: true },
+    ]
+    const shared = open({}, { lookAtLink: async () => ({ ...PAGE, known }) })
+    paste(shared, LINK)
+    const version = (name: RegExp | string) => shared.view.getByRole("radio", { name })
+    await shared.view.findByTestId("shared-version")
+    rtl.fireEvent.click(version("Separate copy"))
+    rtl.fireEvent.click(version(/New version of/))
+    await pickField(rtl, "Project", /Website/)
+    expect(version("Separate copy").getAttribute("aria-checked")).toBe("true")
+    rtl.fireEvent.click(shared.view.getByRole("button", { name: "Save as artifact" }))
+    await rtl.waitFor(() => expect(shared.open).toHaveBeenCalledTimes(1))
+    expect(shared.open.mock.calls[0]?.[0]).toEqual({ ticket: "t1", project: "two", as: "page" })
+  })
+
+  test("coming back from New task, the page is there without reading its link again", async () => {
+    const page = { file: DESIGN_FILE, preview: { ...PAGE, design: true as const } }
+    const shared = open({
+      start: { page: { ...page, source: { link: LINK } }, purpose: "start" },
+    })
+    await shared.view.findByTestId("shared-facts")
+    expect((shared.view.getByRole("textbox", { name: "Link" }) as HTMLInputElement).value).toBe(
+      LINK,
+    )
+    expect(shared.lookAtLink).not.toHaveBeenCalled()
   })
 
   test("opening that fails is said, and can be done again", async () => {
@@ -396,6 +539,7 @@ describe("where it goes", () => {
       },
     )
     paste(shared, LINK)
+    await choose(shared, /Keep as an artifact/)
     const save = await shared.view.findByRole("button", { name: "Save as artifact" })
     rtl.fireEvent.click(save)
     expect((await shared.view.findByRole("alert")).textContent).toContain("changed a moment ago")
@@ -406,10 +550,11 @@ describe("where it goes", () => {
   test("without a project it says to choose one, and waits", async () => {
     const shared = open({ projects: [], project: undefined })
     paste(shared, LINK)
+    await choose(shared, /Keep as an artifact/)
     expect(await shared.view.findByText("Choose the project it goes to.")).toBeTruthy()
-    const start = shared.view.getByRole("button", { name: "Start from this plan" })
-    expect(start.getAttribute("aria-disabled")).toBe("true")
-    rtl.fireEvent.click(start)
-    expect(shared.planFile).not.toHaveBeenCalled()
+    const save = shared.view.getByRole("button", { name: "Save as artifact" })
+    expect(save.getAttribute("aria-disabled")).toBe("true")
+    rtl.fireEvent.click(save)
+    expect(shared.open).not.toHaveBeenCalled()
   })
 })

@@ -86,7 +86,7 @@ function EndedRunPanel({
             disabled={!!busy}
             onClick={() => onResume("continue")}
           >
-            Resume here
+            Continue here
           </button>
           <button
             type="button"
@@ -112,7 +112,7 @@ function EndedRunPanel({
         </>
       )}
       {run.resumeLine ? (
-        <Disclosure head="Resume in my terminal">
+        <Disclosure head="Continue in my terminal">
           <code>{run.resumeLine}</code>
         </Disclosure>
       ) : null}

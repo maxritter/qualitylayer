@@ -15,7 +15,7 @@ import { textFile } from "./bundle.ts"
 import { cleanerFor } from "./clean.ts"
 import { openComments } from "./comments.ts"
 import type { Gathered, SharedArtifact } from "./gather.ts"
-import { DESIGN_FILE, sharedPath } from "./paths.ts"
+import { DESIGN_FILE } from "./paths.ts"
 
 const SCREENS_SHOWN = 16
 /** The title and purpose a design outside the Library keeps beside its files. */
@@ -38,7 +38,7 @@ export async function gatherDesign(
   const clean = cleanerFor(ctx, roots)
   const files = await Promise.all(
     listed.data
-      .filter((path) => DESIGN_FILE.test(path) && sharedPath(path))
+      .filter((path) => DESIGN_FILE.test(path))
       .map(async (path) => textFile(path, clean(await readFile(join(dir, path), "utf8")))),
   )
   const config = lasting?.config ?? (await ownConfig(dir))
@@ -46,7 +46,7 @@ export async function gatherDesign(
   const screens = orderedScreens(design.data.model)
   const states = screens
     .slice(0, SCREENS_SHOWN)
-    .map(({ id }) => ({ screenId: id, fidelity: "high" as const, playHotspots: false }))
+    .map(({ id }) => ({ screenId: id, playHotspots: false }))
   const readable = designExportPages(title, design.data.model, states)
   return ok({
     kind: "artifact",

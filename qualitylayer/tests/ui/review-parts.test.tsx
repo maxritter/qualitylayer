@@ -51,7 +51,6 @@ function draw(overrides: Partial<Props> = {}) {
   view.slices = [{ ...slice, files: [file] }]
   const props: Props = {
     taskId: "parts",
-    title: "Own changes",
     view,
     comments: [],
     deciding: true,
@@ -126,23 +125,17 @@ test("a line marked in the second version carries that version's text and stamp"
   })
 })
 
-test("a missing owned part is retryable and still permits returning to the opening view", async () => {
+test("a missing owned part is retryable", async () => {
   let repaired = false
   const view = draw({
     loadDiff: async () =>
       repaired ? patch : patch.split("diff --git").slice(0, 2).join("diff --git"),
   })
   await view.findByRole("alert")
-  expect(
-    (view.getByRole("button", { name: "Finish code review" }) as HTMLButtonElement).disabled,
-  ).toBe(false)
   expect(FakeCodeView.last?.items).toHaveLength(0)
   repaired = true
   rtl.fireEvent.click(view.getByRole("button", { name: "Try again" }))
   await rtl.waitFor(() => expect(FakeCodeView.last?.items).toHaveLength(3))
-  expect(
-    (view.getByRole("button", { name: "Finish code review" }) as HTMLButtonElement).disabled,
-  ).toBe(false)
 })
 
 test("a proven rename reads an earlier own part through the canonical group without relocating legacy anchors", async () => {

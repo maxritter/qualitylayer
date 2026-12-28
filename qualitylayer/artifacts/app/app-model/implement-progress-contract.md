@@ -1,8 +1,8 @@
 # Progress of the build
 
-The build shows the closed list of every working stage (the Workflow model's `implement.html`; code `src/ui/steps/progress/`), one row for each step of the Plan.
+The build has a page of its own (the Workflow model's `implement.html`; code `src/ui/steps/implement/`; approved by Max on 27 December 2026): its steps as a list or a graph, each with its tasks. Every other working stage shows the closed list (`src/ui/steps/progress/`), and so does a build without steps.
 
-A step works while an agent reported on it; several can work at once. Checked cards alone do not prove that an agent is running, so a step with some checked cards and nobody on it reads as waiting, and opening it shows the ticks. A step whose cards are all checked is done and offers its files in Code. A stopped session leaves no row working and erases no completed work. A half-written set of steps never replaces the last whole one.
+A step works while an agent reported on it; several can work at once, and each stands open. Every task an agent reported on is marked as running, also several of one step. The heading counts the steps (“2 of 4 done”). The sidebar row counts the Plan's steps and tasks; while it does, the agent's own list is left out, so there are never two counts; elsewhere the hover calls it “the agent's own list”. When nobody works, the step the build stopped in stands open, else the first one that is not done. What the person opened or closed stays so. Checked cards alone do not prove that an agent is running, so a step with some checked cards and nobody on it does not read as working. A step whose cards are all checked is done and offers its files in Code. A stopped session leaves no row working and erases no completed work: the task it stopped in reads Stopped, or Paused when the build goes on by itself after a usage limit (demo moment `impl-limit`). A half-written set of steps never replaces the last whole one.
 
 ## What waits for the person · 23 December 2026
 

@@ -1,6 +1,7 @@
 import { type RefObject, useEffect, useRef, useState } from "react"
 import type { ViewerState } from "../../../core/run/protocol.ts"
-import { takeHeldForResume, useQuickAskReceiver } from "../../quick-ask/deliver.ts"
+import { useQuickAskReceiver } from "../../quick-ask/deliver.ts"
+import { settle } from "../../quick-ask/received.ts"
 import type { RunWindow } from "../../run-context.tsx"
 import {
   canAutoReleaseQueue,
@@ -12,7 +13,8 @@ import {
 } from "./composer-delivery-ops.ts"
 import type { MessageDraft } from "./context-draft.ts"
 import { retainDrafts } from "./draft-handoff.ts"
-import { type Held, restoreHeld } from "./queue.ts"
+import { restoreHeld } from "./draft-queue.ts"
+import type { Held } from "./queue.ts"
 
 export { deliverComposerDraft }
 
@@ -101,7 +103,7 @@ export function useComposerQueue(options: {
   change(next: MessageDraft): void
   deliver(item: MessageDraft): Promise<boolean>
   onInterrupt(): Promise<boolean | undefined> | boolean | undefined
-  onResume(): void
+  onResume(): Promise<boolean | undefined> | undefined
   mounted: RefObject<boolean>
   messageBlocked: RefObject<boolean>
   sending: RefObject<boolean>
@@ -170,20 +172,22 @@ export function useComposerQueue(options: {
     })
 
   const removeHeld = (item: Held) => {
-    const restored = restoreHeld(options.draft, [item])
+    // Words that are still where they were written do not come into the composer too.
+    const restored = item.recorded ? undefined : restoreHeld(options.draft, [item])
     if (
       updateHeld(
         (list) => list.filter((entry) => entry.key !== item.key),
-        restored.current,
-        restored.previous,
+        restored?.current,
+        restored?.previous,
       )
     ) {
+      settle(item.id, false)
       options.setProblem(undefined)
       setQueueFailed(false)
     }
   }
 
-  const hold = (item: MessageDraft): boolean => {
+  const hold = (item: Omit<Held, "key">): boolean => {
     const key = (heldRef.current.at(-1)?.key ?? 0) + 1
     return updateHeld((list) => [...list, { ...item, key }])
   }
@@ -195,14 +199,6 @@ export function useComposerQueue(options: {
     "conversation",
     options.on,
   )
-
-  // A message that waited while the session resumed joins the queue of the resumed window.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: taken once when the resumed session is ready
-  useEffect(() => {
-    if (options.task === undefined || !options.active || options.readOnly || !options.recordLoaded)
-      return
-    for (const item of takeHeldForResume(options.task)) hold(item)
-  }, [options.task, options.active, options.readOnly, options.recordLoaded])
 
   const switchLocalDraft = () =>
     switchLocalStoredDraft({

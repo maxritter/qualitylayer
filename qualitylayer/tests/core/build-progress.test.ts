@@ -136,6 +136,29 @@ describe("the slices the build session reported on", () => {
     expect((await buildActivity(mem.ctx, task, slices)).rows).toEqual([])
   })
 
+  test("every open task reported on is a row of its own, so the count and the rows agree", async () => {
+    const { mem, task } = await fixture()
+    const both = [
+      {
+        n: 6,
+        tasks: [
+          { id: "T16", checked: false },
+          { id: "T17", checked: false },
+        ],
+      },
+    ]
+    const began = mem.clock.now()
+    await reportBuild(mem.ctx, task, { task: "T16", line: "first card" })
+    mem.clock.set(began + 2 * MIN)
+    await reportBuild(mem.ctx, task, { task: "T17", line: "second card" })
+    const { rows, underWay } = await buildActivity(mem.ctx, task, both)
+    expect(rows.map((row) => [row.slice, row.task, row.line, row.started])).toEqual([
+      [6, "T17", "second card", began],
+      [6, "T16", "first card", began],
+    ])
+    expect(underWay).toBe(2)
+  })
+
   test("the live progress reader reads the Plan's boxes and the builder's latest task, and changes nothing", async () => {
     const { mem, task } = await fixture()
     const cards = FIXTURE_CARDS.replace(/\bT1\b/g, "T16")
@@ -151,6 +174,7 @@ describe("the slices the build session reported on", () => {
     expect(progress?.done).toBe(2)
     expect(progress?.task?.id).toBe("T18")
     expect(progress?.activeSlices).toEqual([7])
+    expect(progress?.activity).toMatchObject([{ slice: 7, task: "T18", line: "third card" }])
     expect(progress?.underWay).toBe(1)
     expect(await readBuildProgress(mem.ctx, { ...task, stage: "verify" })).toBeNull()
     expect(await mem.ctx.fs.readFile(join(task.dir, "agents/02-implement.md"))).toBe(cards)

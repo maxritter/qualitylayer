@@ -2,15 +2,18 @@
 // button, with the Color row of eight swatches and the folder's path at the foot; a right-click on the
 // header opens the same actions at the pointer through the App's point menu, which takes plain items,
 // so its "Color…" opens the dropdown for that project. The menu only draws the choices; what each one
-// does is the list's (`ProjectList`).
+// does is the list's: the task list offers them all, the Artifacts list the moves and Hide. A project
+// that is hidden and shows up in a search has one choice, Show again.
 
 import {
   ArrowDownIcon,
   ArrowUpIcon,
   ChevronsDownUpIcon,
   CopyIcon,
+  EyeIcon,
   EyeOffIcon,
   FolderOpenIcon,
+  type LucideIcon,
   PaletteIcon,
   PencilIcon,
   PlusIcon,
@@ -27,19 +30,21 @@ import { type PointItem, usePointAnchor, usePointMenu } from "../kit/PointMenu.t
 import { offersHostActions } from "../machines/framed.ts"
 import type { ProjectFacts } from "./project-model.ts"
 
-/** A project as the menu needs it: its facts and whether it can move up or down. */
-export type MenuProject = ProjectFacts & { first: boolean; last: boolean }
+/** A project as the menu needs it: its facts, whether it can move up or down, and whether it is hidden. */
+export type MenuProject = ProjectFacts & { first: boolean; last: boolean; hidden?: boolean }
 
 /** What each choice does. An absent action leaves its item out of the menu. */
 export type MenuActions = {
   newTask?: (id: string) => void
-  rename: (id: string) => void
-  color: (id: string, color: ProjectColor) => void
+  rename?: (id: string) => void
+  color?: (id: string, color: ProjectColor) => void
   move: (id: string, step: -1 | 1) => void
-  foldOthers: (id: string) => void
+  foldOthers?: (id: string) => void
   reveal?: (id: string) => void
-  copyPath: (id: string) => void
+  copyPath?: (id: string) => void
   hide: (id: string) => void
+  /** For a hidden project a search found. */
+  show?: (id: string) => void
 }
 
 const COLOR_NAME: Record<ProjectColor, string> = {
@@ -66,72 +71,62 @@ type Entry =
   | { kind: "colors" }
   | { kind: "separator" }
 
+type Choice = [label: string, Icon: LucideIcon, run: ((id: string) => void) | undefined]
+
+/** The choices with something to do, as items of the menu. */
+const itemsOf = (id: string, choices: Choice[]): Entry[] =>
+  choices.flatMap(([label, Icon, run]) =>
+    run === undefined
+      ? []
+      : [
+          {
+            kind: "item" as const,
+            label,
+            icon: <Icon aria-hidden="true" />,
+            run: () => run(id),
+          },
+        ],
+  )
+
+const movesOf = (p: MenuProject, move: MenuActions["move"]): Entry[] => [
+  {
+    kind: "item",
+    label: "Move up",
+    icon: <ArrowUpIcon aria-hidden="true" />,
+    hint: "⌥↑",
+    disabled: p.first,
+    run: () => move(p.id, -1),
+  },
+  {
+    kind: "item",
+    label: "Move down",
+    icon: <ArrowDownIcon aria-hidden="true" />,
+    hint: "⌥↓",
+    disabled: p.last,
+    run: () => move(p.id, 1),
+  },
+]
+
 /** The one list of choices both menus draw. */
 function entriesOf(p: MenuProject, a: MenuActions): Entry[] {
-  const out: Entry[] = []
-  const newTask = a.newTask
-  if (newTask !== undefined)
-    out.push({
-      kind: "item",
-      label: "New task here",
-      icon: <PlusIcon aria-hidden="true" />,
-      run: () => newTask(p.id),
-    })
-  out.push(
-    {
-      kind: "item",
-      label: "Rename",
-      icon: <PencilIcon aria-hidden="true" />,
-      run: () => a.rename(p.id),
-    },
-    { kind: "colors" },
+  if (p.hidden) return itemsOf(p.id, [["Show again", EyeIcon, a.show]])
+  const folder = p.folder !== ""
+  return [
+    ...itemsOf(p.id, [
+      ["New task here", PlusIcon, a.newTask],
+      ["Rename", PencilIcon, a.rename],
+    ]),
+    ...(a.color === undefined ? [] : [{ kind: "colors" as const }]),
     { kind: "separator" },
-    {
-      kind: "item",
-      label: "Move up",
-      icon: <ArrowUpIcon aria-hidden="true" />,
-      hint: "⌥↑",
-      disabled: p.first,
-      run: () => a.move(p.id, -1),
-    },
-    {
-      kind: "item",
-      label: "Move down",
-      icon: <ArrowDownIcon aria-hidden="true" />,
-      hint: "⌥↓",
-      disabled: p.last,
-      run: () => a.move(p.id, 1),
-    },
-    {
-      kind: "item",
-      label: "Fold the others",
-      icon: <ChevronsDownUpIcon aria-hidden="true" />,
-      run: () => a.foldOthers(p.id),
-    },
+    ...movesOf(p, a.move),
+    ...itemsOf(p.id, [["Fold the others", ChevronsDownUpIcon, a.foldOthers]]),
     { kind: "separator" },
-  )
-  const reveal = a.reveal
-  if (reveal !== undefined && p.folder !== "" && offersHostActions())
-    out.push({
-      kind: "item",
-      label: "Open in Finder",
-      icon: <FolderOpenIcon aria-hidden="true" />,
-      run: () => reveal(p.id),
-    })
-  if (p.folder !== "")
-    out.push({
-      kind: "item",
-      label: "Copy path",
-      icon: <CopyIcon aria-hidden="true" />,
-      run: () => a.copyPath(p.id),
-    })
-  out.push({
-    kind: "item",
-    label: "Hide from the list",
-    icon: <EyeOffIcon aria-hidden="true" />,
-    run: () => a.hide(p.id),
-  })
-  return out
+    ...itemsOf(p.id, [
+      ["Open in Finder", FolderOpenIcon, folder && offersHostActions() ? a.reveal : undefined],
+      ["Copy path", CopyIcon, folder ? a.copyPath : undefined],
+      ["Hide project", EyeOffIcon, a.hide],
+    ]),
+  ]
 }
 
 /** Separators only between two items, never first, last or doubled. */
@@ -240,7 +235,7 @@ function ProjectDropdownEntries({
             <ColorSwatches
               key="colors"
               color={project.color}
-              onPick={(color) => actions.color(project.id, color)}
+              onPick={(color) => actions.color?.(project.id, color)}
             />
           )
         return (

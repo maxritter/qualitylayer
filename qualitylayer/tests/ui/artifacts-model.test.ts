@@ -138,7 +138,7 @@ test("local source updates outrank older commits in Library text, sorting and pr
   expect(dirty.lastChange?.at).toBe(NOW - 4 * 86_400_000)
 })
 
-test("groups follow the sidebar's order, leave out hidden projects and find by name", () => {
+test("groups follow the sidebar's order, leave out hidden projects unless a search finds them, and find by name", () => {
   const input = { overview, projects: known, tasks: [], looks, project: "" }
   const groups = (query: string) =>
     libraryGroups({ ...input, query, view: "library", sort: "changed" }).map((g) => [
@@ -150,7 +150,7 @@ test("groups follow the sidebar's order, leave out hidden projects and find by n
     ["a", 2],
   ])
   expect(groups("workflow")).toEqual([["a", 1]])
-  expect(groups("secret")).toEqual([])
+  expect(groups("secret")).toEqual([["b", 1]])
 })
 
 test("Being changed lists each task once, with its pages and a draft to open for every one", () => {

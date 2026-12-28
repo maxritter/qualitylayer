@@ -57,8 +57,7 @@
     outline: 2px solid var(--ql-accent);
     outline-offset: -2px;
   }
-  .as-add:focus-visible,
-  .as-detail button:focus-visible {
+  .as-add:focus-visible {
     outline: 2px solid var(--ql-accent);
     outline-offset: 1px;
   }
@@ -85,59 +84,6 @@
   .as-add:hover {
     border-style: solid;
     color: var(--ql-text);
-  }
-  .as-space {
-    flex: 1;
-  }
-  .as-detail {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-    margin: 0;
-    padding: 0;
-    border: 0;
-  }
-  .as-detail-label {
-    margin-right: 4px;
-    color: var(--ql-text-muted);
-    font-size: 12px;
-  }
-  .as-detail button {
-    display: inline-flex;
-    align-items: flex-end;
-    gap: 2px;
-    height: 26px;
-    padding: 0 7px 7px;
-    border: 0;
-    border-radius: 6px;
-    background: transparent;
-    cursor: pointer;
-  }
-  .as-detail button:hover {
-    background: var(--ql-surface-2);
-  }
-  .as-detail button[aria-pressed="true"] {
-    background: var(--ql-accent-soft);
-  }
-  .as-detail i {
-    width: 3px;
-    border-radius: 1px;
-    background: var(--ql-border-strong);
-  }
-  .as-detail i:nth-child(1) {
-    height: 5px;
-  }
-  .as-detail i:nth-child(2) {
-    height: 8px;
-  }
-  .as-detail i:nth-child(3) {
-    height: 11px;
-  }
-  .as-detail i.on {
-    background: var(--ql-text-muted);
-  }
-  .as-detail button[aria-pressed="true"] i.on {
-    background: var(--ql-accent);
   }
 
   /* What changed: one chip at the canvas bottom after the agent's revision lands. */

@@ -7,7 +7,7 @@
 export const LEGAL_PATHS = ["/imprint", "/privacy", "/terms"] as const;
 
 /** When each page last changed; the page shows it. */
-export const PRIVACY_UPDATED = { iso: "2026-12-26", label: "26 December 2026" } as const;
+export const PRIVACY_UPDATED = { iso: "2026-12-27", label: "27 December 2026" } as const;
 export const TERMS_UPDATED = { iso: "2026-12-22", label: "22 December 2026" } as const;
 
 export const SELLER = {

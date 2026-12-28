@@ -118,46 +118,27 @@ function toggleAt(root: HTMLElement) {
   }
 }
 
-test("a task's artifact has no Full size control and keeps the viewer's own controls", async () => {
+test("a task's own two rows hold its artifact: the way back, zoom, theme, Edit and Share", async () => {
   const view = rtl.render(<Host first="artifacts/settings.html" />)
-  const bar = rtl.within(await view.findByRole("toolbar", { name: "Artifact" }))
-  expect(view.queryByRole("button", { name: /full size/i })).toBeNull()
-  // The task's header has the way back; the artifact's tools stand in the same row.
-  expect(
-    rtl.within(view.getByTestId("task-head")).getByRole("button", { name: /Back to/ }),
-  ).toBeTruthy()
-  for (const name of [
-    "Zoom out",
-    "Zoom in",
-    "Light",
-    "Dark",
-    "Desktop",
-    "Phone",
-    "More artifact tools",
-  ])
-    expect(bar.getByRole("button", { name })).toBeTruthy()
-  // View is no fixed control any more, and there is no full-screen button.
-  expect(bar.queryByRole("button", { name: "View" })).toBeNull()
-  expect(bar.queryByRole("button", { name: "Full screen" })).toBeNull()
-  // Nothing is folded while the names fit.
-  expect(bar.queryByRole("button", { name: "More view options" })).toBeNull()
-  expect(bar.getByRole("button", { name: "Light" }).getAttribute("aria-pressed")).toBe("true")
-  rtl.fireEvent.click(bar.getByRole("button", { name: "Dark" }))
-  expect(bar.getByRole("button", { name: "Dark" }).getAttribute("aria-pressed")).toBe("true")
-  // The right sidebar's button is the header's, not a second one in the viewer's bar.
-  expect(bar.queryByTestId("sidebar-button")).toBeNull()
+  await view.findByTestId("artifact-page-frame")
+  // No second bar: the viewer's own row is only for the Library.
+  expect(view.queryByRole("toolbar", { name: "Artifact" })).toBeNull()
+  const head = rtl.within(view.getByTestId("task-head"))
+  expect(head.getByRole("button", { name: /Back to/ })).toBeTruthy()
+  const rows = rtl.within(view.getByTestId("interaction-topbar"))
+  for (const name of ["Zoom out", "Zoom in", "Edit", "Share"])
+    expect(await rows.findByRole("button", { name })).toBeTruthy()
+  rtl.fireEvent.click(rows.getByRole("button", { name: "Light page. Switch to dark" }))
+  expect(view.getByTestId("artifact-page-frame").getAttribute("data-theme")).toBe("dark")
   expect(view.getAllByTestId("sidebar-button")).toHaveLength(1)
 })
 
 test("the right sidebar's button is in the same place on an artifact page as on a step page", async () => {
   const step = rtl.render(<Host first="01-plan.md" />)
   await step.findByTestId("sidebar-button")
-  expect(step.getByRole("button", { name: "Linked ideas" })).not.toBeNull()
   const onStep = toggleAt(step.container)
   step.unmount()
   const artifact = rtl.render(<Host first="artifacts/settings.html" />)
-  await artifact.findByRole("toolbar", { name: "Artifact" })
-  // The task's own tools wait on the step page while the artifact's stand in the header.
-  expect(artifact.queryByRole("button", { name: "Linked ideas" })).toBeNull()
+  await artifact.findByTestId("artifact-page-frame")
   expect(toggleAt(artifact.container)).toEqual(onStep)
 })

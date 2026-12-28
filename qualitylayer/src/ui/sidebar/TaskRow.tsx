@@ -210,7 +210,11 @@ export function TaskRow({
   const strip = stripOf(task, look)
   // Without a strip the step is a word, kept unless the status line already says it.
   const bare = strip === undefined && stage.toLowerCase() !== look.sub.toLowerCase()
-  const session = look.session
+  // The row's line counts the Plan's steps and tasks; the agent's own list beside it would be a second count.
+  const session =
+    look.session !== null && task.live?.progress?.slice
+      ? { ...look.session, todo: null }
+      : look.session
   const customFactory =
     task.factory && task.factory.id !== STANDARD_FACTORY_ID ? task.factory : null
   const card = detailed && !oneLine && session !== null && hasLiveCard(session)

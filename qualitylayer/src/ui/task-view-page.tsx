@@ -1,5 +1,5 @@
-// One task's page: the header with the step tabs, what waits for the person, and the step, document or
-// file in view, with the sidebar as a column beside it.
+// One task's page: its two rows, then the step, document or file in view, or its code, with the sidebar
+// as a column beside it.
 
 import { cn } from "cn"
 import { ArchiveConfirmDialog } from "./chat/ChatPageDialogs.tsx"
@@ -8,9 +8,7 @@ import { StepWork } from "./interaction/StepWork.tsx"
 import { TaskWorkspace } from "./interaction/TaskWorkspace.tsx"
 import { PageBoundary } from "./kit/PageBoundary.tsx"
 import { viewedStep } from "./model.ts"
-import { AttentionBanner } from "./shell/AttentionBanner.tsx"
-import { SidebarButton } from "./sidebar/HeaderButtons.tsx"
-import { StatusPill } from "./status/StatusPill.tsx"
+import { TaskBarProvider } from "./shell/bar-slots.tsx"
 import { stageOf } from "./steps/stage-view.ts"
 import type { TaskAsides } from "./task-view-asides.tsx"
 import { TaskPrimaryBody } from "./task-view-body.tsx"
@@ -23,12 +21,6 @@ import { YourTurn } from "./turn/YourTurn.tsx"
 
 function taskFrameColumns(railOpen: boolean, compact: boolean, effectiveRailWidth: number): string {
   return railOpen && !compact ? `minmax(0,1fr) ${effectiveRailWidth}px` : "minmax(0,1fr) 0px"
-}
-
-/** The factory stage behind the page in view, when a factory runs the task. */
-function viewedStageOf({ c, props }: TaskViewParts): string | null {
-  const run = c.task.factoryRun
-  return run ? (stageOf(run, c.view, props.viewedStageId)?.id ?? null) : null
 }
 
 const readersOf = ({ c, props, forAgent }: TaskViewParts) =>
@@ -144,21 +136,13 @@ function StepBody({
 }
 
 function TaskMain({ parts }: { parts: TaskViewParts }) {
-  const { c, attention, surfaceProps } = parts
+  const { c, surfaceProps } = parts
   const readers = readersOf(parts)
   return (
     <main
       className="@container flex min-h-0 min-w-0 flex-col"
       data-viewed-step={viewedStep(c.view)}
     >
-      <AttentionBanner
-        attention={attention.attention}
-        onAction={attention.onAction}
-        waking={attention.waking}
-        pendingApproval={attention.pendingApproval}
-        viewed={viewedStep(c.view)}
-        stage={viewedStageOf(parts)}
-      />
       <TaskBanners
         task={c.task}
         decisionError={c.approval.decisionError}
@@ -189,7 +173,7 @@ function TaskMain({ parts }: { parts: TaskViewParts }) {
         <DocumentWorkspace {...surfaceProps}>
           <div className="flex min-h-0 flex-1">
             <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-              {readers.readerBar}
+              {readers.fileInBar}
               <div
                 ref={c.docState.setScroller}
                 data-testid="task-scroll"
@@ -206,23 +190,28 @@ function TaskMain({ parts }: { parts: TaskViewParts }) {
   )
 }
 
+/** The panel on the right, as the button at the end of the first row opens and closes it. */
+export const panelOf = ({ c, props: { railOpen } }: TaskViewParts) => ({
+  open: railOpen,
+  onToggle: () => (railOpen ? c.sidebarState.closeSidebar() : c.sidebarState.reopenSidebar()),
+})
+
 export function TaskPage({ parts, asides }: { parts: TaskViewParts; asides: TaskAsides }) {
   const { c, props, recommendations, stepFeedback, surfaceProps } = parts
-  const { menu, onCopy, railOpen, resizing } = props
-  const toggleSidebar = () =>
-    railOpen ? c.sidebarState.closeSidebar() : c.sidebarState.reopenSidebar()
+  const { menu, railOpen, resizing } = props
+  const run = c.task.factoryRun
+  const stage = run ? stageOf(run, c.view, props.viewedStageId)?.id : props.viewedStageId
   return (
-    <>
+    <TaskBarProvider>
       {stepFeedback.dialog(async () => {
         await c.approval.decide("approved", undefined, "only")
       })}
       {recommendations.dialog}
       {c.docMenu.menu}
       {asides.quickAsk}
-      {asides.reviewWorkspace}
       <div
         className={cn(
-          "ir-task-frame grid min-h-0 flex-1 grid-rows-[auto_auto_minmax(0,1fr)]",
+          "ir-task-frame grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)]",
           !resizing && "transition-[grid-template-columns] duration-200 ease-ql",
         )}
         style={{ gridTemplateColumns: taskFrameColumns(railOpen, c.compact, c.effectiveRailWidth) }}
@@ -234,35 +223,19 @@ export function TaskPage({ parts, asides }: { parts: TaskViewParts; asides: Task
       >
         <TaskHeaderSection
           surfaceProps={surfaceProps}
-          viewedStageId={props.viewedStageId}
+          viewedStageId={stage}
           costData={c.cost.data}
-          task={c.task}
-          visibleTask={c.visibleTask}
-          view={c.view}
-          pinned={c.pinned}
-          compact={c.compact}
-          topBar={c.topBar}
           menu={menu}
-          turnLayoutReady={c.turnLayoutReady}
           isDoc={c.isDoc}
           hasValidation={Boolean(c.content.data?.validation)}
           derived={c.derived}
-          pill={
-            <StatusPill
-              task={c.visibleTask}
-              compact={c.compact}
-              onGo={c.goToStatus}
-              onCopy={onCopy}
-              onOpen={c.open}
-            />
-          }
-          sidebarToggle={<SidebarButton shown={railOpen} onOpen={toggleSidebar} />}
-          onOpen={c.open}
+          panel={panelOf(parts)}
         />
         <TaskMain parts={parts} />
+        {asides.reviewWorkspace}
         {asides.sidebarColumn}
       </div>
       {asides.taskDialogs}
-    </>
+    </TaskBarProvider>
   )
 }

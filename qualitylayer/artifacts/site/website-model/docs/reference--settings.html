@@ -9,11 +9,11 @@
 </thead>
 <tbody><tr>
 <td><strong>Default for new tasks</strong></td>
-<td>The factory a new task starts with: <strong>Standard</strong> (default) or another built-in task factory. <strong>Customize Standard defaults</strong> opens Standard&#39;s own settings. It never starts, stops or changes an automation, and <strong>New task</strong> still lets you pick another factory for one task</td>
+<td><strong>Standard</strong> (default) or another built-in task factory. <strong>New task</strong> still lets you pick another one, and automations are not affected. <strong>Customize Standard defaults</strong> opens Standard&#39;s own settings</td>
 </tr>
 <tr>
 <td><strong>Repository overrides</strong></td>
-<td>Repositories that follow the default are one count. <strong>Add override</strong> picks a repository, then its factory, built-ins or the repository&#39;s own task factories. A pinned repository keeps its factory when the default changes; <strong>Follow default</strong> removes the pin</td>
+<td><strong>Add override</strong> pins a repository to a built-in factory or one of its own. It keeps that factory when the default changes; <strong>Follow default</strong> removes the pin</td>
 </tr>
 <tr>
 <td><strong>Offer QualityLayer</strong></td>
@@ -36,7 +36,7 @@
 <td><strong>osv.dev</strong> (default) or <strong>Local copy</strong></td>
 </tr>
 </tbody></table>
-<h3 id="standard-defaults">Standard&#39;s defaults</h3><p>These live in the Standard factory; <strong>Customize Standard defaults</strong> opens them.</p>
+<h3 id="standard-defaults">Standard&#39;s defaults</h3><p>These live in the Standard factory; <strong>Customize Standard defaults</strong> opens them. They count on this computer, for every repository or only for one you pick there. <strong>Reset</strong> takes a change back.</p>
 <table>
 <thead>
 <tr>
@@ -45,12 +45,12 @@
 </tr>
 </thead>
 <tbody><tr>
-<td><strong>Plan approval</strong> · <strong>Final approval</strong></td>
+<td><strong>Your approval</strong> in Plan and in Verify</td>
 <td><strong>Ask me</strong> (default) or <strong>Skip</strong>. New tasks take them; open tasks keep what they started with. <code>qualitylayer task start … --gates verify-only</code> skips the Plan approval for one task</td>
 </tr>
 <tr>
-<td><strong>Session mode</strong></td>
-<td><strong>Same session</strong> (default) builds where the Plan was written. <strong>Fresh session</strong> starts once the planner&#39;s turn ends, with the Builder’s model and effort. In your own agent you get a prompt to paste into the fresh session. Change it for one task from <strong>Approve Plan ▾</strong></td>
+<td><strong>Session</strong></td>
+<td><strong>Same session</strong> (default) builds where the Plan was written. <strong>Fresh session</strong> starts a new one with the Builder’s model and effort; in your own agent you get a prompt to paste there. <strong>Approve Plan ▾</strong> changes it for one task</td>
 </tr>
 <tr>
 <td><a href="#independent-review">Independent review</a></td>
@@ -88,17 +88,17 @@
 <td>You approve it</td>
 </tr>
 <tr>
-<td><strong>Plan approval</strong> on <strong>Skip</strong></td>
+<td>Plan on <strong>Skip</strong></td>
 <td>Approved for you; the build starts</td>
 <td>You approve it</td>
 </tr>
 <tr>
-<td><strong>Final approval</strong> on <strong>Skip</strong></td>
+<td>Verify on <strong>Skip</strong></td>
 <td>Also approved for you</td>
 <td>Your agents work to the end without stopping; you still review it</td>
 </tr>
 </tbody></table>
-<p>A review row that is on shows the agent and model that run it; <a href="#models">Models</a> sets them. Auto and Always start extra agent runs.</p>
+<p>The panel names the agent, model and effort of each role; a change there counts for every factory, as in <a href="#models">Models</a>. Auto and Always start extra agent runs.</p>
 <h3 id="instructions">Your instructions</h3><p>Write up to 12,000 characters in <code>~/.qualitylayer/instructions.md</code>. Agents, helpers and reviewers read it at every step. A heading such as <code>## Plan</code> or <code>## Verify</code> limits the lines under it to that step. Instructions cannot approve anything.</p>
 <h4 id="step-checks">Step checks</h4><p>A checkbox under a step&#39;s heading is a step check. The agent does it, then records it done, or skipped with a reason.</p>
 <pre><code class="language-md">## Verify
@@ -129,9 +129,9 @@
 <p>Add one in <strong>Your instructions</strong> › <strong>Steps</strong>, ask your agent (&quot;Add a Wiz scan to Verify&#39;s step checks&quot;), or run <code>qualitylayer instructions add verify &quot;&lt;line&gt;&quot;</code>. A task keeps the checks it started with. Commands use the logins already on your computer.</p>
 <h3 id="independent-review">Independent review</h3><p>A fresh agent that did not write the code checks each result you approved in <a href="steps--verify.html">Verify</a>.</p>
 <ul>
-<li><strong>Auto</strong> (default): skips small tasks; reviews full tasks and changes that touch sign-in, secrets, billing or other trust boundaries. On a small task your agent&#39;s own recorded checks prove each result, and the independent review shows as <strong>not needed</strong>.</li>
+<li><strong>Auto</strong> (default): skips small tasks; reviews full tasks and changes that touch sign-in, secrets, billing or other trust boundaries. On a small task your agent&#39;s own recorded checks prove each result, and the independent review shows as <strong>Not needed</strong>.</li>
 <li><strong>Always</strong>: every Verify round.</li>
-<li><strong>Off</strong>: Verify shows the review as not needed.</li>
+<li><strong>Off</strong>: Verify shows the review as <strong>Not run · off in Settings</strong>.</li>
 </ul>
 <p>With an agent&#39;s <code>helpers</code> model set to <code>session</code> (<a href="#models">Models</a>), the lead session reviews its own work and Verify marks the review as not independent.</p>
 <h3 id="second-opinion">Second opinion</h3><p>Another installed agent reads the work without editing files.</p>
@@ -141,7 +141,7 @@
 <li><strong>Always</strong>: every Plan and every Verify change.</li>
 </ul>
 <p>The reviewer is the first agent here from another model family, so GPT reviews Claude and Claude reviews GPT. To pick the agent, model and effort yourself, use <strong>Second opinion</strong> in <a href="#models">Models</a> or run <code>qualitylayer settings set secondOpinion.reviewers.claude-code &#39;{&quot;agent&quot;:&quot;codex&quot;,&quot;model&quot;:&quot;gpt-6.3-astra&quot;,&quot;effort&quot;:&quot;high&quot;}&#39;</code>; if that agent is not installed or signed in, the default reviews.</p>
-<div class="kit-callout kit-note" role="note"><span class="kit-callout-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></span><div><span class="kit-sr">Note: </span>A feature can also take up to two extra planners (agent, model and effort) in <strong>New task</strong>, or with <code>qualitylayer task start &quot;&lt;request&gt;&quot; --planners agent:model[:effort],…</code>. Each must be an installed agent other than the one that plans. They review its Plan in place of the second opinion, even with <strong>Second opinion</strong> Off; two answer each other in a second round. Each review round is an extra paid planning run.</div></div><details>
+<div class="kit-callout kit-note" role="note"><span class="kit-callout-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></span><div><span class="kit-sr">Note: </span>For a feature, <strong>New task</strong> also offers up to two extra planners: installed agents other than the one that plans (<code>--planners agent:model[:effort],…</code> by command). They review its Plan in place of the second opinion, even with <strong>Second opinion</strong> Off; two answer each other in a second round. Each review round is an extra paid planning run.</div></div><details>
 <summary>How the default reviewer is picked</summary><ul>
 <li>Pi, Oh My Pi and OpenCode count by the model they run; Cursor&#39;s Auto never counts as another family.</li>
 <li>Agents that enforce read-only come first: Claude Code, Codex, Grok, Pi, Oh My Pi, OpenCode, then GitHub Copilot. Cursor and Antigravity follow and review a disposable copy.</li>
@@ -165,10 +165,14 @@
 </tr>
 <tr>
 <td><strong>Off</strong></td>
-<td>No scans, unless you run <code>qualitylayer verify --security</code></td>
+<td>No scans, unless you run <code>qualitylayer verify --security</code> or the task&#39;s own factory asks for them</td>
 </tr>
 </tbody></table>
-<p><strong>Dependency advisories</strong>: <strong>osv.dev</strong> sends the names and versions of a changed lockfile&#39;s packages to Google&#39;s open vulnerability database; your code stays here. <strong>Local copy</strong> downloads that database the first time a project needs it (about 250 MB for npm and PyPI) and keeps it up to date from Google&#39;s servers; your package names stay on this computer. See <a href="reference--code-health.html#security-scans">Code health</a>.</p>
+<p><strong>Dependency advisories</strong> has two choices (<a href="reference--code-health.html#security-scans">Code health</a>):</p>
+<ul>
+<li><strong>osv.dev</strong> sends the names and versions of a changed lockfile&#39;s packages to Google&#39;s open vulnerability database. Your code stays here.</li>
+<li><strong>Local copy</strong> downloads that database from Google when a project first needs it (about 250 MB for npm and PyPI) and keeps it up to date. Your package names stay here too.</li>
+</ul>
 <h2 id="defaults">Agents</h2><p><strong>On this computer</strong> lists each agent with its version, sign-in, integration and a <strong>Use</strong> switch. A problem shows <strong>Repair</strong>, <strong>Out of date</strong> or <strong>Not installed</strong>; <strong>Install…</strong> opens the vendor&#39;s page. <strong>Models</strong> in the row opens that agent&#39;s <a href="#models">model settings</a>.</p>
 <p><strong>Permission prompts</strong> applies to all agents. <strong>Run without prompts</strong> is the default on a new install; with <strong>Keep their prompts</strong>, each agent asks as its own settings say, and the permission settings QualityLayer put into Claude Code and Codex are taken out. Your own settings there stay.</p>
 <table>
@@ -284,7 +288,7 @@
 <td><a href="#second-opinion">Agent, model and effort for a second opinion</a>, keyed by the agent whose work it reviews</td>
 </tr>
 </tbody></table>
-<p>For example, <code>qualitylayer settings set models.codex.helpers gpt-6.2-sol</code> sets the helper model. <code>qualitylayer settings set models.codex.design gpt-6.3-astra</code> sets the design review model.</p>
+<p>For example, <code>qualitylayer settings set implement.defaults.codex.subagents gpt-6.2-sol</code> sets the model for Codex build subagents, and <code>qualitylayer settings set models.codex.design gpt-6.3-astra</code> the one for design reviews.</p>
 <h2 id="sessions">Sessions</h2><p><strong>Running now</strong> lists the running agents; <strong>Stop N idle</strong> stops the idle ones, which keep their conversation.</p>
 <table>
 <thead>
@@ -306,9 +310,37 @@
 <td><strong>Agents keep running</strong> (default) or <strong>Stop agents</strong></td>
 </tr>
 </tbody></table>
-<h2 id="machines">Machines</h2><p>Work on another Linux or macOS computer, or a dev container, over ssh (<a href="machines.html">guide</a>). <strong>Add machine</strong> takes <code>user@host</code>, a Mac nearby, a host from your ssh config or a running dev container. It installs QualityLayer there and activates your licence key, asking for the password at most once and storing none. The sidebar&#39;s head then switches between <strong>This computer</strong> and each machine.</p>
-<p>A machine keeps working while this computer sleeps. One that is down says why and offers the fix: <strong>Try now</strong>, <strong>Pair again</strong> or <strong>Trust new key</strong>. <strong>Remove…</strong> also takes QualityLayer&#39;s key off it; tick <strong>Also release its licence</strong> to free the activation.</p>
-<h2 id="memory">Memory</h2><p><strong>Remember useful lessons</strong> and <strong>Lessons in every session</strong> switch capture and recall. <strong>Saved memories</strong> lets you search, pin or retire lessons, including <strong>Yours</strong>, the lessons about you. <strong>Share through Git</strong> exports eligible project lessons for your next commit; personal lessons stay local. <strong>Manage projects</strong> picks which (<a href="index.html">Project memory</a>). <strong>Lessons from removed projects</strong> appears when a project&#39;s folder is gone and moves its lessons to a current project. <a href="reference--commands.html#artifacts">Product lookups</a> follow the active project even when lessons are paused.</p>
+<h2 id="machines">Machines</h2><p>Work on another Linux or macOS computer, or a dev container, over ssh (<a href="machines.html">guide</a>). <strong>Add machine</strong> installs QualityLayer there and activates your licence key. The sidebar&#39;s head then switches between <strong>This computer</strong> and each machine.</p>
+<p>A machine that is down says why and offers the fix: <strong>Try now</strong>, <strong>Pair again</strong> or <strong>Trust new key</strong>. <strong>Remove…</strong> also takes QualityLayer&#39;s key off it; tick <strong>Also release its licence</strong> to free the activation.</p>
+<h2 id="memory">Memory</h2><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Remember useful lessons</strong></td>
+<td>Saves new lessons</td>
+</tr>
+<tr>
+<td><strong>Lessons in every session</strong></td>
+<td>Gives them to your agents</td>
+</tr>
+<tr>
+<td><strong>Saved memories</strong></td>
+<td>Search, pin or retire lessons, including <strong>Yours</strong>, the lessons about you</td>
+</tr>
+<tr>
+<td><strong>Share through Git</strong></td>
+<td>Exports eligible lessons for your next commit, for the projects you pick under <strong>Manage projects</strong>. Personal lessons stay local</td>
+</tr>
+<tr>
+<td><strong>Lessons from removed projects</strong></td>
+<td>Appears when a project&#39;s folder is gone, and moves its lessons to a current project</td>
+</tr>
+</tbody></table>
+<p><a href="reference--commands.html#artifacts">Product lookups</a> follow the active project even when lessons are paused. More in <a href="index.html">Project memory</a>.</p>
 <h2 id="git-and-editor">Git and editor</h2><p>QualityLayer never commits on its own. Verify always reads <code>git diff &lt;base&gt;...HEAD</code>, your working tree and untracked files.</p>
 <table>
 <thead>
@@ -327,10 +359,15 @@
 </tr>
 <tr>
 <td><strong>Watch pull requests</strong></td>
-<td>On (default): a failing check, a change request or a conflict wakes the task&#39;s agent, up to 3 times a day per pull request; reviewers&#39; new comments up to 2 more. It commits a fix, and you push it. Never with less than 10 % of your plan left</td>
+<td>On (default): a failing check, a change request or a conflict wakes the task&#39;s agent, up to 3 times a day per pull request. New comments can wake it 2 more times. It commits a fix; you push it. Nothing wakes it with less than 10 % of your plan left</td>
 </tr>
 </tbody></table>
-<h2 id="permissions">Permissions</h2><p>What local components, commands, views and automations may run in a checkout. It has no row in the sidebar: search for it (or for <strong>component trust</strong>), or choose <strong>Permissions</strong> in a repository factory&#39;s <strong>⋯</strong> menu, which opens that checkout. Every factory in a checkout shares its permissions. Each grant shows its SHA-256 digest to copy, what it may do, when you granted it, and <strong>Revoke</strong>. A changed file asks again; revoking stops queued runs that hold the older approval.</p>
+<h2 id="permissions">Permissions</h2><p>What local components, commands, views and automations may run in a checkout; all its factories share this. To open it, search for <strong>Permissions</strong> or <strong>component trust</strong>, or use a repository factory&#39;s <strong>⋯</strong> menu. It has no row in the sidebar.</p>
+<ul>
+<li>Each grant shows what it may do, when you granted it, its SHA-256 digest to copy, and <strong>Revoke</strong>.</li>
+<li>A changed file asks again. Revoking stops queued runs that hold the older approval.</li>
+</ul>
+<h2 id="sharing">Sharing</h2><p><strong>Your links</strong> lists every <a href="artifacts.html#share">link</a> that still works. <strong>ShipStatic key</strong> is optional: with it you can delete new links and choose how long they work.</p>
 <p><span id="automations"></span></p>
 <h2 id="webhooks">Webhooks</h2><p>Send task events to a URL or a command. See <a href="automations.html">Automations</a>.</p>
 <h2 id="notifications">Notifications</h2><p><strong>Tell me when a task needs me</strong>: a question, approval or stopped agent raises a system notification that brings you to the task. An approval waits until your agent has drawn its page, ten minutes at most. <strong>Play a sound with it</strong> (on by default) adds a sound, never while you type.</p>
@@ -347,7 +384,7 @@
 </tr>
 <tr>
 <td><strong>Theme</strong></td>
-<td>56 themes; <strong>Graphite</strong> is the dark default and <strong>Daylight</strong> the light one. <strong>Create</strong> starts from the selected theme; <strong>Import</strong> takes a QualityLayer or VS Code theme file (up to 1 MiB); <strong>Export</strong> downloads yours</td>
+<td>56 themes; <strong>Graphite</strong> (dark) and <strong>Daylight</strong> (light) are the defaults. <strong>Create</strong> your own, <strong>Import</strong> a QualityLayer or VS Code theme file (up to 1 MiB), or <strong>Export</strong> yours</td>
 </tr>
 <tr>
 <td><strong>Text size</strong></td>
@@ -404,11 +441,16 @@
 </tr>
 </tbody></table>
 <p><strong>What your agents used</strong> charts daily usage by agent and model for 7 days, 30 days or this month. Cursor needs a <a href="reference--commands.html#commands-by-group">CSV import</a>. API-price value is a comparison, not your bill.</p>
-<h2 id="licence">Licence</h2><p>Your plan or trial, and <strong>Open billing account</strong>. The trial has everything for 14 days, once per computer, without a card. To use a key you <a href="https://qualitylayer.dev/pricing">bought</a>, choose <strong>Enter key…</strong> and paste it; Setup has the same field. From a terminal: <code>qualitylayer licence activate &lt;key&gt;</code>. On Windows before the command is on your path, run <code>&amp; &quot;$env:LOCALAPPDATA\QualityLayer\qualitylayer-cli.exe&quot; licence activate &lt;key&gt;</code> in PowerShell.</p>
-<p>A key works on 5 computers, <a href="#machines">machines</a> included; on Business, each assigned seat has its own key. When all 5 are in use, release one under <strong>Licence keys</strong> in your <a href="https://qualitylayer.dev/billing">billing account</a>, run <code>qualitylayer licence deactivate</code> on the old computer, or write to <a href="mailto:hello@qualitylayer.dev">hello@qualitylayer.dev</a>.</p>
-<h3 id="licence-updates">Updates with a licence bought once</h3><p>An Individual licence includes a year of updates. Every version from 16 on that comes out in that year keeps working afterwards, even offline. A version that comes out later is not installed; QualityLayer names it and offers <strong>Add a year of updates</strong>. If updates still run, the new year starts when they end; otherwise it starts the day you buy it.</p>
+<h2 id="licence">Licence</h2><p>Your plan or trial, and <strong>Open billing account</strong>. The trial has everything for 14 days, once per computer, without a card. To use a key you <a href="https://qualitylayer.dev/pricing">bought</a>, choose <strong>Enter key…</strong> and paste it; Setup has the same field.</p>
+<ul>
+<li><strong>From a terminal:</strong> <code>qualitylayer licence activate &lt;key&gt;</code>. On Windows before the command is on your path, run <code>&amp; &quot;$env:LOCALAPPDATA\QualityLayer\qualitylayer-cli.exe&quot; licence activate &lt;key&gt;</code> in PowerShell.</li>
+<li><strong>Computers:</strong> a key works on 5, <a href="#machines">machines</a> included; on Business, each assigned seat has its own key.</li>
+<li><strong>All 5 in use?</strong> Release one under <strong>Licence keys</strong> in your <a href="https://qualitylayer.dev/billing">billing account</a>, run <code>qualitylayer licence deactivate</code> on the old computer, or write to <a href="mailto:hello@qualitylayer.dev">hello@qualitylayer.dev</a>.</li>
+</ul>
+<h3 id="licence-updates">Updates with a licence bought once</h3><p>An Individual licence includes a year of updates. Every version from 16 on that comes out in that year keeps working afterwards, even offline.</p>
+<p>A version that comes out later is not installed; QualityLayer names it and offers <strong>Add a year of updates</strong>. The new year starts when the current one ends, or on the day you buy it if yours is already over.</p>
 <p>A subscription includes updates for as long as you keep it, and works offline for up to 7 days after the last licence check.</p>
 <h2 id="about">About</h2><p>The version and <strong>Check for updates</strong>. <strong>Update channel</strong> is <strong>Stable</strong> (default) or <strong>Beta</strong>, which also moves to each newer stable release (<a href="install.html#updates">Updates</a>). <strong>What leaves this computer</strong> lists what QualityLayer sends (<a href="reference--files.html#privacy">Files and privacy</a>). <strong>App tour</strong> replays the tour, and <strong>Something wrong or a wish?</strong> opens a prefilled GitHub issue.</p>
 <h3 id="server">Server</h3><p><strong>Server port</strong> is 41888 unless you change it (1024 to 65535): type one and choose <strong>Restart on N</strong>. <strong>In use now</strong> shows the real port, for example &quot;41888 was taken, so it uses 41889.&quot; <code>QUALITYLAYER_PORT</code> sets it for one start; <code>qualitylayer settings set cockpit.port &lt;port&gt;</code> sets it from the command line.</p>
 <h2 id="for-one-task">For one task</h2><p>Tell your agent &quot;skip security&quot;, &quot;run the security review&quot;, &quot;get a second opinion&quot; or &quot;no second opinion&quot;.</p>
-<div class="kit-callout kit-note" role="note"><span class="kit-callout-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></span><div><span class="kit-sr">Note: </span>Nothing ships without you: Verify always opens for your final review.</div></div><nav class="kit-next" aria-label="Next steps"><p class="kit-next-label">Next</p><div class="kit-cards kit-cols-3"><a class="kit-card kit-card-link" href="reference--commands.html"><span class="kit-card-head"><span class="kit-card-title">Commands</span><span class="kit-card-arrow"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></span></span><span class="kit-card-body">Every setting and step by command.</span></a><a class="kit-card kit-card-link" href="agents--native.html"><span class="kit-card-head"><span class="kit-card-title">Supported agents</span><span class="kit-card-arrow"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></span></span><span class="kit-card-body">Models, permissions and reviewers per agent.</span></a><a class="kit-card kit-card-link" href="reference--files.html"><span class="kit-card-head"><span class="kit-card-title">Files and privacy</span><span class="kit-card-arrow"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></span></span><span class="kit-card-body">What stays on your computer and what leaves it.</span></a></div></nav></article><footer><a href="intro.html">Overview</a> · <a href="reference--commands.html">Command reference</a><p id="retained-history">Historical changelog entries stay unchanged at their existing production URLs.</p></footer></main><nav class="toc" aria-label="On this page"><a href="#general">General</a><a href="#defaults">Agents</a><a href="#models">Models</a><a href="#sessions">Sessions</a><a href="#machines">Machines</a><a href="#memory">Memory</a><a href="#git-and-editor">Git and editor</a><a href="#permissions">Permissions</a><a href="#webhooks">Webhooks</a><a href="#notifications">Notifications</a><a href="#appearance">Appearance</a><a href="#usage">Usage</a><a href="#licence">Licence</a><a href="#about">About</a><a href="#for-one-task">For one task</a></nav></div></body></html>
+<div class="kit-callout kit-note" role="note"><span class="kit-callout-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></span><div><span class="kit-sr">Note: </span>Nothing ships without you: Verify always opens for your final review.</div></div><nav class="kit-next" aria-label="Next steps"><p class="kit-next-label">Next</p><div class="kit-cards kit-cols-3"><a class="kit-card kit-card-link" href="reference--commands.html"><span class="kit-card-head"><span class="kit-card-title">Commands</span><span class="kit-card-arrow"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></span></span><span class="kit-card-body">Every setting and step by command.</span></a><a class="kit-card kit-card-link" href="agents--native.html"><span class="kit-card-head"><span class="kit-card-title">Supported agents</span><span class="kit-card-arrow"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></span></span><span class="kit-card-body">Models, permissions and reviewers per agent.</span></a><a class="kit-card kit-card-link" href="reference--files.html"><span class="kit-card-head"><span class="kit-card-title">Files and privacy</span><span class="kit-card-arrow"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></span></span><span class="kit-card-body">What stays on your computer and what leaves it.</span></a></div></nav></article><footer><a href="intro.html">Overview</a> · <a href="reference--commands.html">Command reference</a><p id="retained-history">Historical changelog entries stay unchanged at their existing production URLs.</p></footer></main><nav class="toc" aria-label="On this page"><a href="#general">General</a><a href="#defaults">Agents</a><a href="#models">Models</a><a href="#sessions">Sessions</a><a href="#machines">Machines</a><a href="#memory">Memory</a><a href="#git-and-editor">Git and editor</a><a href="#permissions">Permissions</a><a href="#sharing">Sharing</a><a href="#webhooks">Webhooks</a><a href="#notifications">Notifications</a><a href="#appearance">Appearance</a><a href="#usage">Usage</a><a href="#licence">Licence</a><a href="#about">About</a><a href="#for-one-task">For one task</a></nav></div></body></html>

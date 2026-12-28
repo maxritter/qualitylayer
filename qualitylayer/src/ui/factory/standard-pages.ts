@@ -1,9 +1,10 @@
 import type { OutlineSection, PageSurface } from "../../core/factory/page-outline.ts"
 
+/** Standard settles nothing: its pages have a heading only, and the agent chooses the rest. */
 const START: Record<PageSurface, string> = {
-  plan: "# Plan\n\n## Summary\n\n## Scope\n\n## How we prove it (done means)",
-  build: "# Implement\n\n## How to try it",
-  verify: "# Verify\n\n## What changed\n\n## How it was proven (done means)",
+  plan: "# Plan",
+  build: "# Implement",
+  verify: "# Verify",
 }
 
 export const sectionTitle = (title: string, surface: PageSurface) =>
@@ -18,12 +19,14 @@ export function sectionHeading({
   part,
   block,
   onlyIf,
-}: Pick<OutlineSection, "title" | "part" | "block" | "onlyIf">) {
+  leaveOut,
+}: Pick<OutlineSection, "title" | "part" | "block" | "onlyIf" | "leaveOut">) {
   if (!title.trim()) return "##"
   const tags = [
     part && part !== title.toLowerCase() ? part : "",
     block ? `block: ${block}` : "",
     onlyIf ? `only if ${onlyIf}` : "",
+    leaveOut ? "leave out" : "",
   ].filter(Boolean)
   return `## ${title}${tags.length ? ` (${tags.join(", ")})` : ""}`
 }

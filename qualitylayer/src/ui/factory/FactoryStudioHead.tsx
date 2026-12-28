@@ -1,10 +1,8 @@
 // The header of one factory: back to Factories, its name with the switch to another one, where it
-// comes from, and its four views in the second row beside whose defaults they show.
+// comes from, and its four views in the second row.
 import {
   ArrowLeftIcon,
-  BotIcon,
   CalendarClockIcon,
-  CopyIcon,
   FolderGit2Icon,
   FolderTreeIcon,
   HistoryIcon,
@@ -14,11 +12,10 @@ import {
   TriangleAlertIcon,
   WorkflowIcon,
 } from "lucide-react"
-import {
-  type FactoryDiscoveryEntry,
-  type FactorySpec,
-  type FactoryTeammateReadiness,
-  STANDARD_FACTORY_ID,
+import type {
+  FactoryDiscoveryEntry,
+  FactorySpec,
+  FactoryTeammateReadiness,
 } from "../../factory-contracts.ts"
 import type { FactoryStudioTab } from "../hooks-route.ts"
 import { PageHead, PageTabs } from "../kit/PageHead.tsx"
@@ -88,76 +85,46 @@ function Source({ spec, readiness }: { spec: FactorySpec; readiness: FactoryTeam
   )
 }
 
-/** Whose defaults Standard shows: mine, or one repository's. */
-export function defaultsSections(
-  projects: readonly Project[],
-  defaultFor: (projectId: string) => string,
-): ScopeSection[] {
-  const mine = { value: "", label: "My defaults", sub: "Every repository", icon: PackageIcon }
-  if (projects.length === 0) return [{ items: [mine] }]
-  return [
-    { items: [mine] },
-    {
-      head: "Only in one repository",
-      items: projects.map((p) => {
-        const id = defaultFor(p.id)
-        return {
-          value: p.id,
-          label: p.name,
-          repository: true,
-          sub: `Uses ${id === STANDARD_FACTORY_ID ? "Standard" : roleName(id)}`,
-        }
-      }),
-    },
-  ]
-}
-
 export function FactoryStudioHead({
   factoryId,
+  missing = false,
   factories,
   drafted,
   spec,
   readiness,
   project,
-  projects,
-  defaultFor,
   checkoutId,
   tab,
   onTab,
   onBack,
   onSelect,
-  onDefaultsFor,
   onNewFactory,
-  onCopy,
-  onAsk,
+  onEject,
   onNewTask,
 }: {
   factoryId: string
+  /** No factory has this ID: there is a way to another one and back, and nothing to open. */
+  missing?: boolean
   factories: readonly FactoryDiscoveryEntry[]
   drafted: ReadonlySet<string>
   spec: FactorySpec | null
   readiness: FactoryTeammateReadiness | null
   project: Project | undefined
-  projects: readonly Project[]
-  defaultFor: (projectId: string) => string
   checkoutId?: string
   tab: FactoryStudioTab
   onTab: (tab: FactoryStudioTab) => void
   onBack: () => void
   onSelect: (factoryId: string) => void
-  /** Standard's settings for one repository, or everywhere with an empty id. */
-  onDefaultsFor: (projectId: string) => void
   onNewFactory: () => void
-  onCopy: () => void
-  onAsk: () => void
+  /** A factory that builds on another one can stand on its own instead. */
+  onEject?: () => void
   onNewTask?: StartFactory
 }) {
   const entry = factories.find((each) => each.id === factoryId)
-  const isStandard = factoryId === STANDARD_FACTORY_ID
   const name = entry?.name || spec?.name || roleName(blueprintName(factoryId))
   return (
     <PageHead
-      title={name}
+      title={missing ? "Factory not found" : name}
       back={
         <button type="button" className="q-btn sm quiet fac-back" onClick={onBack}>
           <ArrowLeftIcon size={15} aria-hidden="true" /> Factories
@@ -180,18 +147,6 @@ export function FactoryStudioHead({
       }
       actions={
         <>
-          {spec?.builtIn && !isStandard ? (
-            <button type="button" className="q-btn sm" onClick={onCopy}>
-              <CopyIcon size={14} aria-hidden="true" />
-              Copy to repository…
-            </button>
-          ) : null}
-          {spec && !isStandard ? (
-            <button type="button" className="q-btn sm" onClick={onAsk}>
-              <BotIcon size={14} aria-hidden="true" />
-              {spec.builtIn ? "Adapt with agent" : "Refine with agent"}
-            </button>
-          ) : null}
           {onNewTask && entry?.valid ? (
             <StartButton
               factory={{ ...entry, name }}
@@ -205,20 +160,14 @@ export function FactoryStudioHead({
             {...(checkoutId ? { checkoutId } : {})}
             factoryName={name}
             onNewFactory={onNewFactory}
+            {...(onEject ? { onEject } : {})}
           />
         </>
       }
-      tabs={<PageTabs label="Factory views" tabs={TABS} active={tab} onSelect={onTab} sections />}
-      tools={
-        isStandard ? (
-          <FactoryScopeMenu
-            label="Defaults for"
-            value={project?.id ?? ""}
-            sections={defaultsSections(projects, defaultFor)}
-            onChange={onDefaultsFor}
-            testId="standard-scope"
-          />
-        ) : null
+      tabs={
+        missing ? null : (
+          <PageTabs label="Factory views" tabs={TABS} active={tab} onSelect={onTab} sections />
+        )
       }
     />
   )

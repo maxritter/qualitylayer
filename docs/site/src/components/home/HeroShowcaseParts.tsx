@@ -144,7 +144,7 @@ export function ShowcaseCard({ player, theme, step, open, onOpenChange, opener }
             );
           })}
         </ol>
-        <DialogDescription className="hs-card-note">The fictional usage-based billing example, from Board to the pull request. In the demo you click through it yourself. <a href="https://qualitylayer-media.max-ritter.workers.dev/hero-walkthrough-v2026122601.mp4" target="_blank" rel="noopener noreferrer">Watch as video</a>.</DialogDescription>
+        <DialogDescription className="hs-card-note">The fictional usage-based billing example, from Board to the pull request. In the demo you click through it yourself. <a href="https://qualitylayer-media.max-ritter.workers.dev/hero-walkthrough-v2026122701.mp4" target="_blank" rel="noopener noreferrer">Watch as video</a>.</DialogDescription>
       </DialogContent>
     </Dialog>
   );

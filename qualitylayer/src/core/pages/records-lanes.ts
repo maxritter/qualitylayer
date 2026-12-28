@@ -7,11 +7,8 @@ import type { ReviewSkip } from "../scaling-line.ts"
 import type { VerifyMode } from "../task/stages.ts"
 import type { TaskFlow } from "../task-flow.ts"
 import { countedFacts, type LaneRow, laneResult } from "./lanes.ts"
-import { plural, SOLO_WHO } from "./records-format.ts"
+import { plural, pointsWord, provenFacts, SOLO_WHO } from "./records-format.ts"
 import type { ProofRow } from "./render.ts"
-
-// The Plan's points are counted as "Done means", the same words as the Plan's heading.
-export const pointsWord = (n: number): string => `${n} Done means`
 
 function securityWhy(flowed: TaskFlow, boundaryReason: string): string {
   if (!flowed.flow.security) {
@@ -111,7 +108,6 @@ function judgeResult(input: {
   proof: readonly ProofRow[]
   proofJudged: number
   proofPassed: number
-  proofFailed: number
   proofYours: number
   screens: readonly string[]
   reusedReceipts: number
@@ -119,7 +115,7 @@ function judgeResult(input: {
   if (input.withoutJudge) return laneResult("not run", [SKIPPED[input.withoutJudge].result])
   if (input.judging || input.effective === null || input.proof.length === 0) return ""
   if (input.effective.result === "fail") {
-    return laneResult("fail", [`${input.proofFailed} of ${pointsWord(input.proofJudged)}`])
+    return laneResult("fail", provenFacts(input.effective, input))
   }
   const receiptWord = input.reusedReceipts === 1 ? "receipt" : "receipts"
   const passed = input.effective.result === "pass"
@@ -144,7 +140,6 @@ export function judgeLane(input: {
   proof: readonly ProofRow[]
   proofJudged: number
   proofPassed: number
-  proofFailed: number
   proofYours: number
   screens: readonly string[]
   reusedReceipts: number
@@ -167,7 +162,6 @@ export function fixLane(input: {
   roundCount: number
   runningHelperIds: readonly string[]
   verifyMode: VerifyMode | null
-  built: boolean
   reviewing: boolean
   effective: VerificationRun | null
   /** A judge rechecks the fix (or its round waits to be read): the fix round is over. */
@@ -178,13 +172,15 @@ export function fixLane(input: {
     (input.verifyMode === "fixing" && !input.judging)
   const state: LaneRow["state"] = fixActive
     ? "running"
-    : input.roundCount > 0 || input.reviewing || input.effective?.result === "pass"
+    : input.roundCount > 0
       ? "done"
-      : "waiting"
+      : input.reviewing || input.effective?.result === "pass"
+        ? "skipped"
+        : "waiting"
   let result = ""
   if (input.roundCount > 0) result = laneResult(state, [plural(input.roundCount, "round")])
   else if (fixActive) result = laneResult("running", ["fixing current findings"])
-  else if (input.built && (input.reviewing || input.effective?.result === "pass"))
-    result = laneResult("done", ["none needed"])
+  // Nothing was found, so nothing was fixed.
+  else if (state === "skipped") result = laneResult(state, ["not needed"])
   return { id: "fix", who: "the build session", state, result }
 }

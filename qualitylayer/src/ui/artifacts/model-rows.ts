@@ -58,14 +58,21 @@ export type VisibleProjectEntry = {
   data: ProjectArtifacts
   facts: ProjectFacts
   byId: ReadonlyMap<string, ProjectArtifacts>
+  /** The person hid this project; a search still finds what it holds. */
+  hidden: boolean
 }
 
+/**
+ * The projects a list draws, in the person's order: without the hidden ones, unless a search is on.
+ * A search reads every project, the hidden ones last.
+ */
 export function visibleProjectEntries(input: {
   overview: ArtifactsOverview
   projects: Project[]
   tasks: TaskSummary[]
   looks: ProjectLooks
   project?: string
+  query?: string
 }): VisibleProjectEntry[] {
   const byId = new Map(input.overview.projects.map((p) => [p.id, p]))
   const ordered = orderProjects(
@@ -73,15 +80,17 @@ export function visibleProjectEntries(input: {
     input.tasks,
     input.looks,
   )
+  const searching = (input.query ?? "").trim() !== ""
   const entries: VisibleProjectEntry[] = []
   for (const ref of ordered) {
-    if (input.looks.projects[ref.id]?.hidden === true) continue
+    const hidden = input.looks.projects[ref.id]?.hidden === true
+    if (hidden && !searching) continue
     if (input.project && ref.id !== input.project) continue
     const data = byId.get(ref.id)
     if (data === undefined) continue
-    entries.push({ ref, data, facts: projectFacts(ref, input.looks), byId })
+    entries.push({ ref, data, facts: projectFacts(ref, input.looks), byId, hidden })
   }
-  return entries
+  return entries.sort((a, b) => Number(a.hidden) - Number(b.hidden))
 }
 
 /** The project's own drafts as a list shows them: a selection frozen for a Plan is not one of them. */

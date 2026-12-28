@@ -6,7 +6,7 @@ type SpillHit = { el: Element; axis: string; by: number; detail: string }
 export function squeezedTitleHits(tolerance: number): SpillHit[] {
   if (window.innerWidth < 900) return []
   const hits: SpillHit[] = []
-  for (const title of document.querySelectorAll(".q-head .q-title")) {
+  for (const title of document.querySelectorAll(".tb-head .tb-title")) {
     const box = title.getBoundingClientRect()
     if (box.height > tolerance && box.width < 40)
       hits.push({ el: title, axis: "x", by: 40 - box.width, detail: "task name squeezed away" })

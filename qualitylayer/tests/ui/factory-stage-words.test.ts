@@ -4,6 +4,7 @@ import { describe, expect, test } from "bun:test"
 import type { Task } from "../../src/core/task/store.ts"
 import type {
   ComponentCheckRecord,
+  FactorySpec,
   LocalRoleBinding,
   ResolvedFactoryRun,
 } from "../../src/factory-contracts.ts"
@@ -91,8 +92,12 @@ describe("names", () => {
   })
 
   test("a stage says who runs it, a role why no agent can", () => {
-    expect(stageRunner({ runner: "ql/local-shell", worker: "lead" })).toBe("QualityLayer, no agent")
-    expect(stageRunner({ runner: "ql/local-cli", worker: "lead" })).toBe("Lead")
+    const workers = { lead: { uses: "ql/builder" } } as unknown as FactorySpec["workers"]
+    const runner = (id: string, worker: string) => stageRunner({ runner: id, worker }, workers)
+    expect(runner("ql/local-shell", "lead")).toBe("QualityLayer, no agent")
+    // The role's name, as Settings › Models says it, whatever the factory calls its worker.
+    expect(runner("ql/local-cli", "lead")).toBe("Builder")
+    expect(runner("ql/local-cli", "constructor")).toBe("Constructor")
     const missing = {
       status: "missing-cli",
       resolvedAgent: null,

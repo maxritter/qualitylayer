@@ -9,6 +9,9 @@ const rtl = await mountDom()
 const { ApiError, call } = await import("../../src/ui/http.ts")
 const { parseRoute, routeHash } = await import("../../src/ui/hooks-route.ts")
 const { StepTrack } = await import("../../src/ui/shell/StepTrack.tsx")
+const { loadTaskBars } = await import("../helpers/task-bars.tsx")
+const TaskBars = await loadTaskBars()
+const { TaskMoreMenu } = await import("../../src/ui/shell/TaskMoreMenu.tsx")
 const { MemoryRecord } = await import("../../src/ui/docs/MemoryRecord.tsx")
 const { ReviewApproval } = await import("../../src/ui/steps/verify/ReviewApproval.tsx")
 const { CreatePrSheet } = await import("../../src/ui/steps/verify/CreatePrSheet.tsx")
@@ -169,13 +172,11 @@ describe("http.ts 409 payload preservation & factory routing", () => {
   })
 })
 
-describe("StepTrack multi-stage strip & Live jump pill", () => {
-  test("renders 4+ custom stages in full-width strip with Live jump pill and custom factory chip", () => {
+describe("the steps of a factory with its own stages", () => {
+  test("every stage keeps its name, the round says itself, and Live leads back to what runs", () => {
     let jumped = false
-    let openedFactory = false
     const view = rtl.render(
       <StepTrack
-        look="strip"
         step="plan"
         activeKey="stage:plan"
         onOpen={() => {}}
@@ -240,38 +241,34 @@ describe("StepTrack multi-stage strip & Live jump pill", () => {
             hasHumanGate: true,
           },
         ]}
-        livePill={{
+        live={{
           stageLabel: "Pre-PR Checks",
           round: 2,
           onJump: () => {
             jumped = true
           },
         }}
-        factoryChip={{
-          id: "local/delivery",
-          name: "Delivery",
-          onOpen: () => {
-            openedFactory = true
-          },
-        }}
       />,
     )
 
-    expect(view.getByTestId("factory-step-strip")).toBeTruthy()
-    expect(view.getByTestId("all-stages-trigger")).toBeTruthy()
-    // Every stage keeps its name on the row, and the whole of it where a long one is shortened.
-    const long = view.getByRole("button", { name: /^Pre-PR Checks/ })
-    expect(long.querySelector(".ir-track-name")?.textContent).toBe("Pre-PR Checks")
-    expect(long.getAttribute("title")).toBe("Pre-PR Checks · running")
-    expect(long.style.minWidth).toContain("ch")
-    expect(view.getByRole("button", { name: "Simplify" }).style.minWidth).toBe("max-content")
+    const steps = rtl.within(view.getByRole("navigation", { name: "The task’s steps" }))
+    expect(steps.getAllByRole("button").map((step) => step.textContent)).toEqual([
+      "Plan",
+      "Implement",
+      "Simplify",
+      "Pre-PR Checksround 2",
+      "Verify",
+    ])
+    const running = steps.getByRole("button", { name: "Pre-PR Checks, round 2, running" })
+    expect(running.getAttribute("title")).toBe("Pre-PR Checks · running")
+    expect(steps.getByRole("button", { name: /^Plan/ }).getAttribute("aria-current")).toBe("step")
+    expect(steps.getByRole("button", { name: /^Verify/ }).getAttribute("title")).toContain(
+      "You approve here",
+    )
     const livePill = view.getByTestId("live-stage-pill")
     expect(livePill.textContent).toContain("Live · Pre-PR Checks R2")
     rtl.fireEvent.click(livePill)
     expect(jumped).toBe(true)
-
-    rtl.fireEvent.click(view.getByTestId("task-factory-chip"))
-    expect(openedFactory).toBe(true)
   })
 })
 
@@ -360,7 +357,7 @@ describe("Verify Approve vs CreatePrSheet separation", () => {
     } as unknown as Parameters<typeof ReviewApproval>[0]["surface"]
 
     const view = rtl.render(<ReviewApproval surface={surface} />)
-    rtl.fireEvent.click(view.getByRole("button", { name: "Approve" }))
+    rtl.fireEvent.click(view.getByRole("button", { name: "Approve result" }))
     await rtl.waitFor(() => {
       expect(calls).toEqual([{ decision: "approved", ship: "only" }])
     })
@@ -489,43 +486,71 @@ test("PR preview excludes private notes, blocks self-targeting and applies only 
   })
 })
 
-test("task badge opens the pinned snapshot for Standard, repository and Classic tasks", async () => {
-  const { TaskFactoryBadge } = await import("../../src/ui/shell/TaskTopBar.tsx")
-  for (const [id, label, stageCount] of [
-    ["ql/standard", "Standard", 3],
-    ["delivery", "delivery", 6],
-    [null, "Classic", 3],
+async function factoryRow(task: TaskDetail) {
+  const nothing = () => {}
+  const view = rtl.render(
+    <TaskMoreMenu
+      task={task}
+      api={{} as Api}
+      busy={false}
+      triggerRef={{ current: null }}
+      onCopy={nothing}
+      onPanel={nothing}
+      onArchive={nothing}
+    />,
+  )
+  rtl.fireEvent.click(view.getByTestId("task-more"))
+  await rtl.screen.findByRole("menuitem", { name: "Delete…" })
+  return rtl.screen.queryByTestId("task-factory")
+}
+
+test("the menu names the factory with its pinned version, for Standard, repository and Classic tasks", async () => {
+  for (const [id, label, note, stageCount] of [
+    ["ql/standard", "Standard", "Standard", 3],
+    ["delivery", "delivery", "delivery, 6 stages", 6],
+    [null, "Classic", "Classic", 3],
   ] as const) {
-    const task = sampleTask({
-      isClassic: !id,
-      factoryId: id,
-      displayName: label,
-      stageCount,
-      pinDigest: id ? "abcdef" : null,
-    })
-    const view = rtl.render(<TaskFactoryBadge task={task} />)
-    const badge = view.getByTestId("task-factory-chip")
-    expect(badge.textContent).toContain(label)
-    if (id) expect(badge.title).toBe("")
-    else expect(badge.title).toContain("made before version 16, or started as a chat")
-    rtl.fireEvent.click(badge)
-    await rtl.waitFor(() =>
-      expect(view.getByLabelText("Factory snapshot").textContent).toContain(
-        id ? `${stageCount} stages` : badge.title,
-      ),
+    const row = await factoryRow(
+      sampleTask({
+        isClassic: !id,
+        factoryId: id,
+        displayName: label,
+        stageCount,
+        pinDigest: id ? "abcdef" : null,
+      }),
     )
-    if (id) expect(view.getByLabelText("Factory snapshot").textContent).toContain("abcdef")
-    expect(view.getByRole("link").getAttribute("href")).toContain("#/factories")
+    if (row === null) throw new Error("no factory row")
+    expect(row.textContent).toBe(`Factory${note}`)
+    rtl.fireEvent.click(row)
+    const open = await rtl.screen.findByRole("menuitem", {
+      name: id ? "Open factory" : "Browse factories",
+    })
+    const said = open.closest('[role="menu"]')?.textContent
+    expect(said).toContain(label)
+    expect(said).toContain(
+      id ? `${stageCount} stages` : "made before version 16, or started as a chat",
+    )
+    if (id) expect(said).toContain("abcdef")
+    rtl.fireEvent.click(open)
+    expect(window.location.hash).toContain("#/factories")
+    window.location.hash = ""
     rtl.cleanup()
   }
 })
 
-test("a review on its own shows no factory badge", async () => {
-  const { TaskFactoryBadge } = await import("../../src/ui/shell/TaskTopBar.tsx")
-  const task = sampleTask({ type: "review", isClassic: true, factoryId: null })
-  const view = rtl.render(<TaskFactoryBadge task={task} />)
-  expect(view.container.textContent).toBe("")
+test("a review on its own names no factory", async () => {
+  expect(
+    await factoryRow(sampleTask({ type: "review", isClassic: true, factoryId: null })),
+  ).toBeNull()
 })
+
+/** The review is asked for from the ⋯ menu, once the page knows where the code lives. */
+async function askReview(surface: Parameters<typeof ReviewApproval>[0]["surface"]) {
+  const view = rtl.render(<ReviewApproval surface={surface} />, { wrapper: TaskBars })
+  rtl.fireEvent.click(view.getByRole("button", { name: "More" }))
+  rtl.fireEvent.click(await rtl.screen.findByTestId("pull-request"))
+  return view
+}
 
 test("request review waits for a separate publishing click", async () => {
   let pushes = 0
@@ -540,8 +565,7 @@ test("request review waits for a separate publishing click", async () => {
     live: { busy: false },
     reload: () => {},
   } as unknown as Parameters<typeof ReviewApproval>[0]["surface"]
-  const view = rtl.render(<ReviewApproval surface={surface} />)
-  rtl.fireEvent.click(await view.findByTestId("pull-request"))
+  const view = await askReview(surface)
   expect(pushes).toBe(0)
   expect(view.getByText("Push branch and open GitHub")).toBeTruthy()
   rtl.fireEvent.click(view.getByText("Cancel"))
@@ -568,8 +592,7 @@ test("request review names what it sends and where, and its click carries exactl
     live: { busy: false },
     reload: () => {},
   } as unknown as Parameters<typeof ReviewApproval>[0]["surface"]
-  const view = rtl.render(<ReviewApproval surface={surface} />)
-  rtl.fireEvent.click(await view.findByTestId("pull-request"))
+  const view = await askReview(surface)
   expect((await view.findByTestId("request-review-sends")).textContent).toBe(
     "Sends 3f2a1b0 fix: read it once to github.com/acme/web",
   )

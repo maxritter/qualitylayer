@@ -49,15 +49,11 @@ test("an open build need does not create a review queue or lock the sole final a
     onSidebar: () => {},
     live: { busy: false },
   } as unknown as TaskSurfaceProps
-  const view = rtl.render(
-    <TaskTopBar {...props}>
-      <div data-testid="task-head" />
-    </TaskTopBar>,
-  )
-  expect(view.queryByRole("button", { name: "Your turn · 1" })).toBeNull()
-  const approve = view.getByRole("button", { name: "Approve" }) as HTMLButtonElement
+  const view = rtl.render(<TaskTopBar {...props} />)
+  expect(view.queryByTestId("task-ask")).toBeNull()
+  const approve = view.getByRole("button", { name: "Approve result" }) as HTMLButtonElement
   expect(approve.disabled).toBe(false)
-  expect(view.getAllByRole("button", { name: "Approve" })).toHaveLength(1)
+  expect(view.getAllByRole("button", { name: "Approve result" })).toHaveLength(1)
   expect(task.live?.needs[0]?.state).toBe("open")
   expect(view.queryByRole("button", { name: "Nothing needs you" })).toBeNull()
 })

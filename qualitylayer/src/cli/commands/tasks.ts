@@ -5,15 +5,31 @@ import { taskCost } from "../../core/cost/index.ts"
 import type { TaskCost } from "../../core/cost/labels.ts"
 import { type Entry, parseDuration, scan } from "../../core/find/scan.ts"
 import { type RepoRef, resolveRepo } from "../../core/paths.ts"
-import { loadTask, type Task } from "../../core/task/store.ts"
+import { isTerminal, loadTask, type Task } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
+import { taskSummary } from "../../server/api.ts"
+import { statusOf } from "../../ui/live-status.ts"
 import { renderText, textWithLine } from "../output.ts"
 import { parseArgs } from "./shared.ts"
+
+/** `status` is the Plan's own ("approved" from the build on), so an open task also gets Home's words. */
+async function withHomeWords(ctx: Ctx, entries: readonly Entry[]): Promise<Entry[]> {
+  const now = ctx.clock.now()
+  return Promise.all(
+    entries.map(async (entry) => {
+      if (entry.archived || entry.step === null || isTerminal(entry.step)) return entry
+      // A task whose records cannot be read keeps its own status; the others go on.
+      const summary = await taskSummary(ctx, entry.id).catch(() => null)
+      return summary?.ok ? { ...entry, words: statusOf(summary.data, now).row.words } : entry
+    }),
+  )
+}
 
 /**
  * A list as a person reads it: archived tasks only with `--all`, which `again` repeats the command
  * with. `data` keeps every task, an archived one marked, so a script reads what it always read;
- * `about` is what the reader is told of the shown ones alone.
+ * the reader's `status` is Home's words where there are some. `about` is what the reader is told of
+ * the shown ones alone.
  */
 function withoutArchived<K extends "tasks" | "results">(
   data: { [key in K]: readonly Entry[] },
@@ -24,7 +40,10 @@ function withoutArchived<K extends "tasks" | "results">(
   const entries = data[key]
   const visible = entries
     .filter((entry) => shown.all || !entry.archived)
-    .map(({ archived, ...entry }) => (archived ? { ...entry, status: "archived" } : entry))
+    .map(({ archived, words, ...entry }) => ({
+      ...entry,
+      status: archived ? "archived" : (words ?? entry.status),
+    }))
   const hidden = entries.length - visible.length
   const text = { ...data, ...about, [key]: visible }
   const line = `${hidden} archived ${hidden === 1 ? "task" : "tasks"} not shown: ${shown.again} --all`
@@ -45,7 +64,7 @@ export async function findCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>
     return err({ code: "bad_args", message: 'usage: qualitylayer find "<text>" [--all]' })
   const repo = await resolveRepo(ctx)
   if (!repo.ok) return repo
-  const results = await scan(ctx, repo.data, { query })
+  const results = await withHomeWords(ctx, await scan(ctx, repo.data, { query }))
   const again = `qualitylayer find ${JSON.stringify(query)}`
   return withoutArchived({ results }, "results", { all, again })
 }
@@ -139,7 +158,7 @@ export async function tasksCmd(ctx: Ctx, args: string[]): Promise<Result<unknown
     sinceMs = parsed
   }
   const status = typeof flags.status === "string" ? flags.status : undefined
-  const entries = await scan(ctx, repo.data, { status, sinceMs })
+  const entries = await withHomeWords(ctx, await scan(ctx, repo.data, { status, sinceMs }))
   // Asking for the archived ones by status is asking for them.
   const shown = {
     all: flags.all === true || status === "archived",

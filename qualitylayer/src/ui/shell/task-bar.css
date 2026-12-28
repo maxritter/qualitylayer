@@ -1,0 +1,824 @@
+/* The two rows above every page of a task, and the parts an artifact's and a Chat's bar share with them:
+   the task, what it asks and the decision; then its steps, its code and the tools of the open page. */
+
+.tb-bars {
+  position: relative;
+  z-index: 20;
+  grid-column: 1 / -1;
+  flex: none;
+  min-width: 0;
+  background: var(--ql-bg);
+  container: tb-frame / inline-size;
+}
+/* A decision that was refused says why over the panes under the rows as well. */
+.tb-bars:has(.ir-header-decisions [role="alert"]) {
+  z-index: 40;
+}
+/* What stands beside the rows' own words is measured here and never seen (use-measured.ts). */
+.tb-ruler {
+  position: absolute;
+  display: flex;
+  width: max-content;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+/* ── Row 1: the task, and what I decide ── */
+.tb-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 46px;
+  padding: 0 10px 0 14px;
+  min-width: 0;
+}
+.tb-head > .pj-tile {
+  flex: none;
+  margin-right: 3px;
+}
+.tb-project {
+  flex: none;
+  max-width: 180px;
+  overflow: hidden;
+  color: var(--ql-text-muted);
+  font-size: 13.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-title {
+  flex: 0 1 auto;
+  min-width: 110px;
+  margin: 0;
+  overflow: hidden;
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-title[data-short] {
+  flex-shrink: 0;
+  min-width: 0;
+}
+.tb-up {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 1 auto;
+  gap: 6px;
+  min-width: 60px;
+  height: 28px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ql-text-muted);
+  font: 450 14px / 1 var(--font-sans);
+  cursor: pointer;
+}
+.tb-up span {
+  overflow: hidden;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-up svg {
+  flex: none;
+}
+.tb-up:hover {
+  background: var(--ql-surface-2);
+  color: var(--ql-text);
+}
+.tb-slash {
+  color: var(--ql-text-dim);
+}
+.tb-board {
+  flex: none;
+  height: 24px;
+  padding: 0 5px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ql-text-dim);
+  font: 400 12.5px / 1 var(--font-sans);
+  cursor: pointer;
+}
+.tb-board:hover {
+  background: var(--ql-surface-2);
+  color: var(--ql-text);
+}
+.tb-ic {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ql-text-muted);
+  cursor: pointer;
+}
+.tb-ic:hover:not(:disabled),
+.tb-ic[data-popup-open] {
+  background: var(--ql-surface-2);
+  color: var(--ql-text);
+}
+.tb-ic:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.tb-list {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: auto;
+  padding: 0 7px;
+}
+.tb-list b {
+  min-width: 17px;
+  padding: 0 4px;
+  border-radius: 99px;
+  background: var(--ql-amber);
+  color: #171717;
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 17px;
+  text-align: center;
+}
+.tb-hint {
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  min-width: 0;
+  height: 20px;
+  margin: 0 10px 0 12px;
+  overflow: hidden;
+  color: var(--ql-text-muted);
+  font-size: 13px;
+  line-height: 20px;
+}
+/* The hint stands whole or not at all: too long for the row, it wraps out of sight. */
+.tb-hint::before {
+  width: 1px;
+  height: 20px;
+  content: "";
+}
+.tb-hint > span {
+  flex: none;
+  white-space: nowrap;
+}
+
+.tb-space {
+  flex: 1 0 8px;
+}
+
+/* The one request of the task, beside its name. */
+.tb-ask {
+  display: inline-flex;
+  align-items: center;
+  /* It gives way long before the name does. */
+  flex: 0 1000000 auto;
+  gap: 8px;
+  min-width: 0;
+  margin: 0 4px 0 14px;
+  font-size: 13px;
+}
+.tb-ask i {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ql-amber);
+}
+.tb-ask[data-tone="danger"] i {
+  background: var(--ql-danger);
+}
+.tb-ask[data-tone="neutral"] i {
+  background: var(--ql-text-dim);
+}
+.tb-ask-said {
+  display: inline-flex;
+  min-width: 0;
+}
+.tb-ask-words {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-ask-words code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.tb-ask-short {
+  display: none;
+  flex: none;
+  font-weight: 500;
+}
+.tb-ask button {
+  flex: none;
+}
+.tb-permit {
+  display: grid;
+  gap: 10px;
+  width: 420px;
+  font-size: 13px;
+}
+.tb-permit pre {
+  max-height: 40vh;
+  margin: 0;
+  padding: 8px 10px;
+  overflow: auto;
+  border-radius: 7px;
+  background: var(--ql-surface-2);
+  font: 400 12px / 1.5 var(--font-mono);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+/* A rule stands whole on its button: a long one takes more lines. */
+.tb-permit-remember.tb-permit-remember {
+  flex-shrink: 1;
+  height: auto;
+  min-height: 26px;
+  padding-block: 5px;
+  line-height: 1.4;
+  text-align: left;
+  white-space: normal;
+}
+.tb-permit-rule {
+  overflow-wrap: anywhere;
+}
+.tb-permit-note {
+  color: var(--ql-text-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.tb-permit form {
+  display: grid;
+  gap: 8px;
+}
+.tb-permit label span {
+  color: var(--ql-text-muted);
+}
+.tb-permit textarea {
+  height: 52px;
+  padding: 6px 8px;
+  border: 1px solid var(--ql-border);
+  border-radius: 7px;
+  background: var(--ql-bg);
+  color: var(--ql-text);
+  font: inherit;
+  resize: none;
+}
+.tb-permit-answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tb-permit-problem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0;
+  color: var(--ql-danger);
+}
+.tb-permit-terminal {
+  justify-self: start;
+}
+.tb-permit-terminal[data-variant="ghost"] {
+  color: var(--ql-text-muted);
+}
+
+/* ── The decision ── */
+.tb-decide {
+  display: contents;
+}
+.tb-head .ir-header-decisions {
+  order: 0;
+}
+.tb-head .ir-header-decisions:not(:has(fieldset, .tb-decide > *)) {
+  display: none;
+}
+.tb-head :where(.ir-header-decisions) button {
+  font-size: 13px;
+}
+.tb-count {
+  min-width: 17px;
+  padding: 0 4px;
+  border-radius: 99px;
+  background: var(--ql-surface-3);
+  font-size: 11.5px;
+  line-height: 17px;
+  text-align: center;
+}
+
+/* What is known: as many facts as fit (BarFacts.tsx), the rest behind +2. */
+.tb-facts {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1 1 0;
+  min-width: 62px;
+  height: 28px;
+  margin-left: 6px;
+  color: var(--ql-text-muted);
+  font-size: 13px;
+}
+.tb-facts:not(:has(.tb-fact)) {
+  min-width: 8px;
+}
+.tb-fact {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 6px;
+  height: 28px;
+  margin: 0;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+}
+.tb-fact > svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--ql-text-dim);
+}
+.tb-fact b {
+  color: var(--ql-text);
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+.tb-fact[data-tone="bad"],
+.tb-fact[data-tone="bad"] :is(b, svg) {
+  color: var(--ql-danger);
+}
+.tb-fact[data-tone="warn"],
+.tb-fact[data-tone="warn"] :is(b, svg) {
+  color: var(--ql-amber-ink);
+}
+button.tb-fact {
+  cursor: pointer;
+}
+button.tb-fact:hover,
+button.tb-fact:is([aria-expanded="true"], [data-popup-open]) {
+  background: var(--ql-surface-2);
+  color: var(--ql-text);
+}
+.tb-rest {
+  font-variant-numeric: tabular-nums;
+}
+.tb-rest-list {
+  display: grid;
+  gap: 0;
+  justify-items: start;
+  width: max-content;
+  max-width: 420px;
+  padding: 5px;
+  font-size: 13px;
+}
+.tb-fact-panel {
+  display: block;
+  width: min(620px, calc(100vw - 24px));
+  max-height: min(70vh, var(--available-height));
+  padding: 14px 16px;
+  overflow: auto;
+}
+/* Pictures and pages side by side want the room there is. */
+.tb-fact-panel:has([data-wide]) {
+  width: min(1040px, calc(100vw - 24px));
+}
+
+/* ── The panel on the right ── */
+.tb-panel {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  height: 30px;
+  border: 1px solid var(--ql-border);
+  border-radius: 8px;
+  color: var(--ql-text);
+}
+.tb-panel > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  padding: 0 8px 0 5px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  font: 500 13px / 1 var(--font-sans);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tb-panel > button > svg {
+  color: var(--ql-text-muted);
+}
+.tb-panel:hover {
+  border-color: var(--ql-border-strong);
+}
+.tb-panel > button:is(:hover, [data-popup-open]) {
+  background: var(--ql-surface-2);
+}
+.tb-panel > .tb-agent-status {
+  padding: 0 5px;
+  border-left: 1px solid var(--ql-border);
+  border-radius: 0 7px 7px 0;
+}
+.tb-panel[data-split] > button:first-child {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.rs-top .tb-agent-status {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ql-text-muted);
+  cursor: pointer;
+}
+.rs-top .tb-agent-status:is(:hover, [data-popup-open]) {
+  background: var(--ql-surface-2);
+  color: var(--ql-text);
+}
+.tb-agent {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+.tb-agent[data-state="working"]::before {
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid color-mix(in srgb, var(--ql-accent) 25%, transparent);
+  border-top-color: var(--ql-accent);
+  border-radius: 50%;
+  content: "";
+  animation: tb-turn 1.6s steps(8) infinite;
+}
+.tb-agent:is([data-state="waits"], [data-state="stopped"])::after {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid var(--tb-under, var(--ql-bg));
+  border-radius: 50%;
+  background: var(--ql-amber);
+  content: "";
+  box-sizing: content-box;
+}
+/* The dot's ring has the colour it stands on: the open tab, or a button under the pointer. */
+:is([role="tab"]:is([aria-selected="true"], :hover), .tb-panel > button:hover) > .tb-agent {
+  --tb-under: var(--ql-surface-2);
+}
+.tb-agent[data-state="stopped"]::after {
+  background: var(--ql-danger);
+}
+:where(:root[data-motion="gentle"]) .tb-agent[data-state="working"]::before {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(:root:not([data-motion])) .tb-agent[data-state="working"]::before {
+    animation: none;
+  }
+}
+@keyframes tb-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ── Row 2: every step by its name, and the code ── */
+.tb-steps {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 38px;
+  padding: 0 10px 0 8px;
+  border-bottom: 1px solid var(--ql-line);
+}
+.tb-steps nav {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+.tb-step {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 7px;
+  height: 38px;
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  color: var(--ql-text-muted);
+  font: 400 13px / 1 var(--font-sans);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tb-step small {
+  color: var(--ql-text-dim);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.tb-step:hover {
+  color: var(--ql-text);
+}
+.tb-step:focus-visible,
+.tb-ic:focus-visible,
+.tb-panel > button:focus-visible,
+.tb-fact:focus-visible {
+  border-radius: 7px;
+  outline: 2px solid var(--ql-accent);
+  outline-offset: -2px;
+}
+.tb-step[data-tone="todo"]:not([aria-current]) {
+  color: var(--ql-text-dim);
+}
+.tb-step[data-skipped] .tb-step-name {
+  text-decoration: line-through;
+}
+.tb-step[data-tone="bad"] {
+  color: var(--ql-danger);
+}
+.tb-step[aria-current] {
+  color: var(--ql-text);
+  font-weight: 550;
+}
+.tb-step[aria-current]::after {
+  position: absolute;
+  right: 6px;
+  bottom: 0;
+  left: 6px;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--ql-text);
+  content: "";
+}
+.tb-steps nav > .tb-step + .tb-step {
+  margin-left: 22px;
+}
+.tb-steps nav > .tb-step + .tb-step:not(.tb-code)::before {
+  position: absolute;
+  top: 50%;
+  left: -18px;
+  width: 14px;
+  border-top: 1px solid var(--ql-border-strong);
+  opacity: 0.6;
+  content: "";
+}
+.tb-steps nav > .tb-code + .tb-code,
+.tb-steps nav > .tb-step + .tb-code {
+  margin-left: 29px;
+}
+.tb-steps nav > .tb-step + .tb-code::before {
+  position: absolute;
+  top: 11px;
+  left: -15px;
+  height: 16px;
+  border-left: 1px solid var(--ql-border);
+  content: "";
+}
+.tb-live {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 5px;
+  height: 26px;
+  margin: 0 6px;
+  padding: 0 9px;
+  border: 1px solid var(--ql-accent-line);
+  border-radius: 99px;
+  background: var(--ql-accent-soft);
+  color: var(--ql-accent-hover);
+  font: 500 12.5px / 1 var(--font-sans);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tb-tools,
+.tb-edit {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 2px;
+}
+.tb-edit {
+  gap: 4px;
+}
+.tb-edit output {
+  margin: 0 6px;
+  color: var(--ql-text);
+  font-size: 13px;
+  white-space: nowrap;
+}
+:is(.tb-tools, .tb-code-tools) > button {
+  color: var(--ql-text-muted);
+}
+:is(.tb-tools, .tb-code-tools) > button:hover {
+  color: var(--ql-text);
+}
+.tb-tools button[data-slot="button"] {
+  height: 28px;
+  padding-inline: 8px;
+}
+/* The page's own tools bring a button of their own; in the row they stand without its box. */
+.tb-tools button[data-slot="button"].border-border:not(:hover, [data-popup-open]),
+.tb-tools [data-testid="outline-button"]:not(:hover, [data-popup-open]),
+.tb-tools [data-testid="share-trigger"]:not(:hover, [data-popup-open]) {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+/* The open code brings its own tools; the page's wait under it, but for an edit that is not finished. */
+.tb-code-tools {
+  display: contents;
+}
+.tb-tools:has(> .tb-code-tools) > .tb-edit {
+  margin-right: 14px;
+}
+.tb-tools:has(> .tb-code-tools) > :not(.tb-code-tools, .tb-edit) {
+  display: none;
+}
+.tb-says {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 5px;
+  margin-right: 8px;
+  color: var(--ql-text-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.tb-sep {
+  flex: none;
+  width: 1px;
+  height: 18px;
+  margin: 0 5px;
+  background: var(--ql-border);
+}
+
+/* ── Menus ── */
+.tb-menu {
+  width: max-content;
+  min-width: 270px;
+  max-width: 380px;
+}
+/* A row that opens another menu leads with an icon as large as the others. */
+.tb-menu [aria-haspopup="menu"] > svg {
+  width: 14px;
+  height: 14px;
+}
+.tb-menu-head {
+  margin: 0;
+  padding: 6px 8px 3px;
+  color: var(--ql-text-dim);
+  font-size: 12px;
+}
+.tb-menu-note {
+  max-width: 190px;
+  margin-left: auto;
+  padding-left: 18px;
+  overflow: hidden;
+  color: var(--ql-text-dim);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tb-factory-facts {
+  display: grid;
+  gap: 6px;
+  padding: 8px 10px;
+  color: var(--ql-text-muted);
+  font-size: 13px;
+}
+.tb-factory-facts b {
+  color: var(--ql-text);
+  font-weight: 600;
+}
+.tb-factory-facts dl {
+  display: grid;
+  gap: 2px;
+  max-height: 192px;
+  margin: 0;
+  overflow: auto;
+}
+.tb-factory-facts dl:empty {
+  display: none;
+}
+.tb-factory-facts dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.tb-factory-facts dd {
+  margin: 0;
+  font-family: var(--font-mono);
+}
+.tb-digest {
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+
+/* ── What gives way as the window narrows: never a step's name, never the decision ── */
+/* A row whose steps need the room says what its tools do in their names and tooltips alone. */
+.tb-steps[data-compact] :is(.tb-w1, .tb-w2) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.tb-steps[data-compact] .tb-tools [data-testid="share-trigger"] {
+  gap: 0;
+  font-size: 0;
+}
+@container tb-frame (max-width: 1180px) {
+  .tb-project,
+  .tb-head:has(.tb-ask) .tb-board {
+    display: none;
+  }
+}
+@container tb-frame (max-width: 940px) {
+  .tb-board {
+    display: none;
+  }
+  /* Still read out: the button keeps its name, the request its words. */
+  .tb-w1,
+  .tb-ask-words {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .tb-ask-short {
+    display: inline;
+  }
+}
+@container tb-frame (max-width: 780px) {
+  .tb-w2,
+  .tb-w3 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .tb-title {
+    min-width: 90px;
+  }
+}
+/* The narrowest windows keep the name, the decision, the menu and the panel's button in sight. */
+@container tb-frame (max-width: 560px) {
+  .tb-head > .pj-tile {
+    display: none;
+  }
+  .tb-head > .tb-title {
+    flex-shrink: 1;
+    min-width: 40px;
+  }
+}
+@container tb-frame (max-width: 480px) {
+  .tb-head {
+    gap: 3px;
+    padding: 0 6px 0 10px;
+  }
+  .tb-head > .tb-facts,
+  .tb-head > .tb-slash,
+  .tb-head > .tb-up span {
+    display: none;
+  }
+  .tb-head > .tb-up {
+    flex: none;
+    min-width: 28px;
+  }
+}

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="ql:group" content="Artifacts and library">
   <title>Share card</title>
-  <meta name="description" content="Share on a Plan, a result, an artifact or a design: a link anyone can open, with a password unless the person says otherwise, or a file as Export made it. The page mounts the App. ?state= anyone (no password), ready (the link that was made), new (a second one), file (HTML, PDF, images, Markdown) or artifact (an artifact with several pages).">
+  <meta name="description" content="Share on a Plan, a result, an artifact or a design: a link anyone can open, with a password unless the person says otherwise, or a file as Export made it. The page mounts the App. ?state= anyone (no password), ready (the link that was made), new (a second one), key (with the person's ShipStatic key: how long it works), delete (the question before a link is deleted), file (HTML, PDF, images, Markdown) or artifact (an artifact with several pages).">
   <meta name="ql:contract" content="share-and-open-contract.md">
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="current-demo.css">
@@ -21,6 +21,9 @@
     data-open-anyone="share-trigger,text:Anyone with the link"
     data-open-ready="share-trigger,text:Create link"
     data-open-new="share-trigger,text:Create link,text:New link"
+    data-answers-key="?sharing=key-3"
+    data-answers-delete="?sharing=key-3"
+    data-open-delete="share-trigger,text:Create link,text:Delete link"
     data-open-file="share-trigger,text:File"
     data-route-artifact="#/artifacts"
     data-open-artifact="text*:Checkout,text:Open artifact,share-trigger,text:File">

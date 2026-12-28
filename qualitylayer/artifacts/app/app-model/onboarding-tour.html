@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <title>Onboarding tour</title>
   <meta name="ql:group" content="First start">
-  <meta name="description" content="Sixteen guided stops: Needs you on Home, the Board, planned changes, Conversation and Terminal, Files, Report, checks, approval, full-screen Chat, Artifacts library and full-size viewer, Settings and Usage. The current content revision reopens once for legacy profiles at a safe Home boundary; Skip acknowledges it, Escape retains the scene, and Settings About offers replay or Continue. All example data is illustrative.">
+  <meta name="description" content="Sixteen guided stops: Needs you on Home, the Board, planned changes, the build's steps, agent and files, Report, checks, approval, full-screen Chat, Artifacts library and full-size viewer, Settings and Usage. It starts only from Show me around; Escape keeps the stop, and Home offers to continue there. All example data is illustrative.">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="ql:ready-selector" content="[data-testid=new-user-tour][data-target-ready=true],.onb-card,.fr-in">
   <link rel="icon" href="data:,">
@@ -40,7 +40,7 @@
     window.QL_PREVIEW_QUERY=onboardingQuery.toString();
     if(onboardingQuery.get("tier")!=="team")document.documentElement.dataset.onboardingCore="";
     window.module={exports:{}};
-    window.QL_REVIEW_SIMPLIFIED=true;window.QL_CHAT_TOUR_REUSE=true;window.QL_CONVERSATION_TASKS=true;
+    window.QL_CHAT_TOUR_REUSE=true;window.QL_CONVERSATION_TASKS=true;
     window.QL_CAPTURE_HIDE_PROTO=true;
     window.QL_CONVERSATION_FOOTER=true;
     window.QL_CONVERSATION_PREVIEW={view:"conversation",agent:"claude",state:"ready"};

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { mkdir, rename, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import sharp from "sharp";
+import { assertFrameWidths } from "../frame-width.mjs";
 import { DESKTOP_HERO_FILES, DESKTOP_HERO_VIEWPORT } from "../capture-scenes.mjs";
 import { desktopHeights, desktopWidth, ELEMENT_CROPS, elementClip, measureTour, storyUrl, TOUR_TARGETS } from "./config.mjs";
 import { mobileHero, presentationFrame } from "./layout.mjs";
@@ -98,6 +99,7 @@ export async function captureShot(browser, opts) {
   await page.evaluate(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); });
   if (!phone) await page.mouse.move(desktopWidth - 10, desktopHeight - 10);
   sidebarContext = await finalizeScene(page, { scene, phone, sidebarContext });
+  await assertFrameWidths(page, `${scene}/${theme}/${phone ? "phone" : "desktop"}`);
   const tour = !phone && TOUR_TARGETS[scene] ? await measureTour(page, scene) : undefined;
   const words = await page.locator("body").innerText();
   const internal = /beta[. -]?2[67]|qualitylayer wait|Stop hook keeps|(?<!Claude )\bMax\b|Ritter/i.exec(words);

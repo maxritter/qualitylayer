@@ -2,6 +2,7 @@
 // review. `taskStart` in next.ts picks the way; each reply leaves through `finish`.
 
 import { type Ctx, ok, type Result } from "../ctx.ts"
+import { type SharedStart, startFromDesign } from "../server/task-design.ts"
 import type { Answers } from "./config-values.ts"
 import { factoryStartPayload } from "./factory-runtime/stage-compass.ts"
 import { flowStepOf } from "./flow.ts"
@@ -31,6 +32,8 @@ export type StartOptions = {
   script?: boolean
   /** The person's own plan, kept as given; the Plan maps it. */
   fromPlan?: OriginalSource
+  /** The page someone shared that the task builds from, and the person's words beside it. */
+  design?: { words: string; start: SharedStart }
 }
 
 /**
@@ -119,11 +122,14 @@ export async function startWorkflowTask(
   request: string,
   options: StartOptions,
 ): Reply {
-  const started = await startTask(ctx, repo, request, {
+  const asked = {
     ...(options.type !== undefined ? { type: options.type } : {}),
     ...(options.title !== undefined ? { title: options.title } : {}),
     ...startTaskOptions(options),
-  })
+  }
+  const started = await (options.design
+    ? startFromDesign(ctx, repo, options.design, asked)
+    : startTask(ctx, repo, request, asked))
   if (!started.ok) return started
   const { task, created } = started.data
   const chat = task.type === "chat"

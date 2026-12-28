@@ -10,6 +10,9 @@ import artifactTemplate from "./artifacts/artifact.html.tmpl" with { type: "text
 import pageTemplate from "./artifacts/page.html.tmpl" with { type: "text" }
 import wireframeTemplate from "./artifacts/wireframe.html.tmpl" with { type: "text" }
 import page from "./phases/_page.md" with { type: "text" }
+import pagePlan from "./phases/_page-plan.md" with { type: "text" }
+import pageResult from "./phases/_page-result.md" with { type: "text" }
+import pageStage from "./phases/_page-stage.md" with { type: "text" }
 import style from "./phases/_style.md" with { type: "text" }
 import anotherReview from "./phases/another-review.md" with { type: "text" }
 import artifactAuthoring from "./phases/artifact-authoring.md" with { type: "text" }
@@ -74,7 +77,11 @@ const phases: Record<string, string> = {
   "cross-review-round": join(crossReviewRound),
   // How to draw the page of a stop, for every stage of every factory that ends in the person's
   // decision; core/factory-runtime/stage-text.ts names the page and adds what the factory asks for.
+  // What belongs on it depends on the stop: a Plan, a result, or a stage of the factory's own.
   page: join(page),
+  "page-plan": join(pagePlan),
+  "page-result": join(pageResult),
+  "page-stage": join(pageStage),
   // Implement cuts the Plan into slices and cards, then builds them; it asks the person nothing.
   implement: join(implement),
   "implement-bugfix": join(implement, implementBugfix),

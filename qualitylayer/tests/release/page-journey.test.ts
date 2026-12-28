@@ -448,8 +448,8 @@ test("headless stop capture keeps both themes, packed folder page, and document 
       if (new URL(req.url).pathname === "/api/pair") return Response.json({ code: "test" })
       return new Response(
         `<body><main class="stage-frame" data-stage="findings">${fallback ? '<article data-testid="stop-document">Plain</article>' : `<div data-testid="stop-page"><div class="stop-frame"><iframe title="Test, findings" srcdoc="<h1>Shipping</h1>${proof}"></iframe></div></div>`}
-   <fieldset data-testid="code-switch"><button>Code · 1 file</button></fieldset>
-   <div data-testid="stop-facts" aria-label="1 of 1 proven"></div>
+   <button data-testid="code-tab">Code 1</button>
+   <span data-testid="task-facts"><span class="tb-ruler"><button data-fact="stop-points"><b>1 of 1</b><span>proven</span></button></span></span>
    <ol data-testid="proof-rows"><li><button class="stop-proof-row" data-state="proven"><span class="stop-proof-end">Proven</span></button></li></ol>
    </main><script>const media=matchMedia("(prefers-color-scheme: dark)");function apply(){document.documentElement.classList.toggle("dark",media.matches);const f=document.querySelector("iframe");if(f)f.dataset.theme=media.matches?"dark":"light"}apply();media.onchange=apply</script></body>`,
         { headers: { "Content-Type": "text/html" } },

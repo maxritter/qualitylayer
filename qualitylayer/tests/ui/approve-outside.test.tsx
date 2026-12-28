@@ -138,8 +138,8 @@ test("the actual YourTurn consumer does not intercept a matching final gate ques
         </TaskWorkspace>
       </>,
     )
-    const approve = await view.findByRole("button", { name: "Approve" })
-    expect(view.getAllByRole("button", { name: "Approve" })).toHaveLength(1)
+    const approve = await view.findByRole("button", { name: "Approve result" })
+    expect(view.getAllByRole("button", { name: "Approve result" })).toHaveLength(1)
     expect(view.queryByText(question.question)).toBeNull()
     expect(view.getByTestId("interaction-now").hidden).toBe(true)
     expect(view.getByText("The complete Review stays readable.")).toBeTruthy()
@@ -167,10 +167,10 @@ test("the actual YourTurn consumer does not intercept a matching final gate ques
     expect(real.getAllByTestId("focus-choice")).toHaveLength(human.choices.length)
     expect(real.queryByText("Answer here instead")).toBeNull()
     expect(real.getByTestId("interaction-now").hidden).toBe(false)
-    expect(real.getAllByRole("button", { name: "Approve" })).toHaveLength(1)
-    expect((real.getByRole("button", { name: "Approve" }) as HTMLButtonElement).disabled).toBe(
-      false,
-    )
+    expect(real.getAllByRole("button", { name: "Approve result" })).toHaveLength(1)
+    expect(
+      (real.getByRole("button", { name: "Approve result" }) as HTMLButtonElement).disabled,
+    ).toBe(false)
     expect(real.queryByTestId("review-decision-queue")).toBeNull()
   } finally {
     refresh.mockRestore()

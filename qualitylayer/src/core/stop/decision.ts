@@ -7,7 +7,7 @@ import type { Task } from "../task/store.ts"
 import { filled, packed } from "./fill.ts"
 import { stopPageName } from "./names.ts"
 import { readStopPage, type StopPageFile } from "./page.ts"
-import { type PageStamp, unopenedDigest } from "./page-stamp.ts"
+import { mixedDigest, type PageStamp, unopenedDigest } from "./page-stamp.ts"
 import { forgetPageCopy, type KeptCopy, keepPageCopy } from "./record.ts"
 import { keepShown, lastShown, readShown, wasShown } from "./shown.ts"
 import type { Stop } from "./stops.ts"
@@ -17,7 +17,7 @@ const PAGE_CHANGED =
 
 /**
  * The version on the person's screen, null when no page was there, `unopenedVersion` of one that did not
- * open for them; undefined when they have no screen.
+ * open for them, `mixedVersion` of one that stood there with other words in it; undefined when they have no screen.
  */
 export type SeenPage = string | null | undefined
 
@@ -62,10 +62,13 @@ export async function decidedVersion(
   const before = seen === undefined ? await lastShown(ctx, task, stop.id) : seen
   const current =
     seen === undefined ? now === null || (await wasShown(ctx, task, stop.id, now)) : seen === now
+  const file = page?.file ?? `artifacts/${stopPageName(stop.id)}.html`
+  // What they read was no version of the page: it is the one they started from, and they look again.
+  const mixed = typeof seen === "string" ? mixedDigest(seen) : null
+  if (mixed !== null) return { version: { file, digest: mixed }, moved: PAGE_CHANGED }
   // From here on it counts as shown: a refusal names it, and an accepted decision needs its copy.
   if (page !== null && (current || seen === undefined)) await showStopPage(ctx, task, stop)
   const digest = current ? now : before
-  const file = page?.file ?? `artifacts/${stopPageName(stop.id)}.html`
   // Without a screen the words name the file: the agent puts the new version in front of the person.
   const moved = seen === undefined ? `${PAGE_CHANGED} It is \`${file}\`.` : PAGE_CHANGED
   return { version: digest === null ? null : { file, digest }, moved: current ? null : moved }

@@ -1,7 +1,6 @@
-// The small buttons under a stop's title and what each opens: the original request, amendments, the second
+// What a stop says beside its facts, and what each opens: the original request, amendments, the second
 // opinion, decisions, screens and comments.
 
-import type { ReactNode } from "react"
 import type { ProofRow } from "../../../core/stop/types.ts"
 import type { DocSections, TaskDetail } from "../../api.ts"
 import { agentInfo } from "../../model-core.ts"
@@ -18,7 +17,7 @@ import {
   DecidedLine,
   OriginalLine,
   SecondOpinionLine,
-  StopLines,
+  UnsentLine,
 } from "./StopLines.tsx"
 import type { StopPageProps } from "./StopPage.tsx"
 import type { useStopComments } from "./use-stop-comments.ts"
@@ -44,9 +43,6 @@ export function StopPageLines({
   comments,
   drawn,
   working,
-  panel,
-  show,
-  counts,
 }: {
   stop: Pick<
     StopPageProps,
@@ -56,15 +52,15 @@ export function StopPageLines({
   comments: ReturnType<typeof useStopComments>
   drawn: DrawnPageHandle | null
   working: boolean
-  panel: string | null
-  show: (panel: string | null) => void
-  /** The list behind a count of the facts line, when it is open. */
-  counts: ReactNode
 }) {
   const { task, view, document, sections, decided, live, api, reload, revisions } = stop
   const { surface } = view
+  const editor = drawn?.editor ?? null
   return (
-    <StopLines open={panel} show={show}>
+    <>
+      {editor === null || editor.on || drawn?.queued ? null : (
+        <UnsentLine count={drawn?.notes ?? 0} onOpen={editor.start} />
+      )}
       {surface === "plan" ? (
         <OriginalLine task={task} api={api} agreement={document?.markdown ?? ""} />
       ) : null}
@@ -94,7 +90,6 @@ export function StopPageLines({
         onJump={(top) => drawn?.jump(top)}
         onRemove={comments.remove}
       />
-      {counts}
-    </StopLines>
+    </>
   )
 }

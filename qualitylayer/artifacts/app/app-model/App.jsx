@@ -964,9 +964,6 @@ window.QL_WNN_MODE ??= "proposed";
   const QL = window.QL;
   const TopBar = QL.TopBar;
   const GateTrack = QL.GateTrack;
-  const LibMenu = QL.LibMenu;
-  /** The widest window that draws the shell's one-row bar instead of the task header (TaskView.tsx compact). */
-  const TRACK_IN_HEADER = 820;
 
   function mapTree(node, change) {
     if (!React.isValidElement(node)) return node;
@@ -1008,37 +1005,8 @@ window.QL_WNN_MODE ??= "proposed";
 
   QL.TopBar = function ProposalTopBar({ app }) {
     const enabled = useProposal();
-    const [fold, setFold] = React.useState(0);
-    const ref = React.useRef(null);
-    const measured = React.useRef({ context: "", widths: [] });
-    const context = `${app.s.moment}:${app.s.route.view}:${app.s.route.step}`;
-    React.useLayoutEffect(() => {
-      const bar = ref.current;
-      if (!enabled || !bar) return;
-      if (measured.current.context !== context) {
-        measured.current = { context, widths: [] };
-        if (fold !== 0) { setFold(0); return; }
-      }
-      const fit = () => {
-        const children = [...bar.children].filter(child => child.getBoundingClientRect().width > 0 && !child.classList.contains("sp"));
-        const style = getComputedStyle(bar);
-        const used = children.reduce((sum, child) => sum + child.getBoundingClientRect().width, 0) + Math.max(0, children.length - 1) * parseFloat(style.columnGap) + parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
-        const title = bar.querySelector(":scope > .title");
-        const titleRange = document.createRange();
-        if (title) titleRange.selectNodeContents(title);
-        const desiredTitle = Math.min(240, Math.max(120, title ? Math.ceil(titleRange.getBoundingClientRect().width) : 120));
-        const minimum = used - (title?.getBoundingClientRect().width || desiredTitle) + desiredTitle;
-        if (app.width <= 480) return;
-        measured.current.widths[fold] = minimum;
-        if (minimum > bar.clientWidth + 1 && fold < 3) setFold(fold + 1);
-        else if (fold > 0 && measured.current.widths[fold - 1] + 8 <= bar.clientWidth) setFold(fold - 1);
-      };
-      fit();
-      const observer = new ResizeObserver(fit);
-      observer.observe(bar);
-      return () => observer.disconnect();
-    }, [enabled, fold, context, app.s.navOpen]);
-    const bar = TopBar({ app: enabled ? { ...app, wnnFold: fold } : app });
+    // Two rows (TaskTopBar.tsx, Max, 27 December 2026): cost, branch, folder, Archive and Delete are always in More.
+    const bar = TopBar({ app: enabled ? { ...app, wnnFold: 3 } : app });
     const chatBar = !!QL.CHAT_TASK;
     if (!enabled || !["task", "artifact"].includes(app.s.route.view)) return bar;
     const review = app.s.route.step === "review" && app.v.stage === "review" && !app.s.approved;
@@ -1058,10 +1026,11 @@ window.QL_WNN_MODE ??= "proposed";
     })).map(utilityGroups);
     // Verify, once it is yours: the review's Approve stands in the header (ReviewApproval.tsx), a plain Approve
     // that never pushes (Max, 11 Nov: no Approve and create PR). The step page itself is the Workflow model's, so
-    // the model draws it here. Request review on GitHub… stands beside it (agent.jsx GetApproval; get-approval-final.html).
+    // the model draws it here, after Request changes. Request review on GitHub… is a row of ⋯; a request that is
+    // open on GitHub (?pr=) stands in the row (agent.jsx GetApproval; get-approval-final.html).
     // After the approval one line stands where Approve was, with the one button that goes with it (Max, 23 Dec 2026;
     // every state is in the Workflow model's after-approval.html).
-    const reviewApprove = review && !window.QL_REVIEW_SIMPLIFIED ? <span key="review-approve" className="model-approve-wrap">{QL.GetApproval ? <QL.GetApproval ready /> : null}<span className="s3-approve" role="group" aria-label="Review actions"><QL.Btn sm pri icon="check">Approve</QL.Btn></span></span> : null;
+    const reviewApprove = review ? <span key="review-approve" className="model-approve-wrap">{QL.GetApproval && new URLSearchParams(window.QL_PREVIEW_QUERY || location.search).has("pr") ? <QL.GetApproval ready /> : null}<span className="s3-approve" role="group" aria-label="Review actions"><QL.Btn sm icon="message-square">Request changes</QL.Btn><QL.Btn sm pri icon="check">Approve result</QL.Btn></span></span> : null;
     const { s } = app;
     const settled = s.route.view === "task" && s.route.step === "review" && app.v.stage === "review" && s.approved && s.moment !== "approved-opening" && !/^pr-/.test(s.moment);
     const landed = ["merged", "on-main"].includes(s.landing);
@@ -1085,28 +1054,40 @@ window.QL_WNN_MODE ??= "proposed";
       children.splice(Math.max(0, origin), 0, bell);
     }
     children.push(actions, panel);
-    // Max, 11 November 2026: on a task the three-step track stands directly after the title, always in one form
-    // (three marks with their names), so nothing on the right can move it. It is an ordinary part of the header:
-    // when room runs out the header folds its actions, never the track. Where the App's header gives way to the
-    // shell's one-row bar (820 px and narrower, TaskView.tsx compact) the three steps stay in the strip under it.
-    if (app.s.route.view === "task" && !QL.CHAT_TASK && app.width > TRACK_IN_HEADER) {
-      const title = children.findIndex(child => child?.props?.className === "title");
-      if (title >= 0) children.splice(title + 1, 0, <span key="s3-slot" className="s3-slot" data-steps-host="" />);
+    // Closed, the panel's button carries the agent; open, the panel's own head does (PanelToggle.tsx).
+    const agent = children.findIndex(child => child?.props?.style?.display === "inline-flex" && flatten(child.props.children).some(part => part.props?.["aria-label"]?.startsWith("Agent status")));
+    if (agent >= 0) {
+      const [chip] = children.splice(agent, 1);
+      if (!app.s.railOpen && app.width > 480) children.splice(children.length - 1, 0, chip);
     }
-    return React.cloneElement(bar, { ref, "data-actions-folded": String(fold) }, children);
+    const more = children.findIndex(child => child?.props?.className === "acts");
+    if (more >= 0) children.splice(children.indexOf(actions), 0, ...children.splice(more, 1));
+    // A file read in the page's place: the task's name leads back, the file's follows (FileInBar.tsx).
+    const name = children.findIndex(child => child?.props?.className === "title");
+    if (app.s.reading && app.s.route.file && name >= 0) {
+      const back = app.s.readFrom?.label || "Back to the task";
+      children.splice(name, 1, <button key="up" type="button" className="btn sm quiet" aria-label={back} title={back} onClick={() => app.unread()}><QL.Icon name="arrow-left" size={14} /><span>{children[name].props.title}</span></button>, <span key="of" className="tb-sl" aria-hidden="true">/</span>, <span key="file" className="title" title={app.s.route.file}>{app.s.route.file.replace(/^.*\//, "")}</span>);
+    }
+    const kept = children.filter(child => !["kind", "tb-sep", "tb-header-agent-divider"].includes(child?.props?.className));
+    const at = kept.indexOf(actions), acts = kept.findIndex(child => child?.props?.className === "acts");
+    if (acts >= 0 && acts < at) kept.splice(at, 0, ...kept.splice(acts, 1));
+    if (chatBar) {
+      const view = kept.findIndex(child => child?.type === QL.ChatViewSwitch || child?.props?.className === "ses-switch");
+      const [views] = view >= 0 ? kept.splice(view, 1) : [];
+      return <div className="chat-rows">{React.cloneElement(bar, {}, kept)}<div className="workspace-track two-rows"><nav className="connected-steps s3" aria-label="The Chat’s pages"><button type="button" aria-current="step"><QL.Icon name="messages-square" size={14} /><span>Chat</span></button><button type="button" className="tb-code-tab" onClick={() => QL.openWorkspace(app, null)}><QL.Icon name="file-diff" size={14} /><span>Code</span><small>5</small></button></nav>{views}</div></div>;
+    }
+    return React.cloneElement(bar, {}, kept);
   };
 
   QL.GateTrack = function ProposalGateTrack({ app }) {
     const enabled = useProposal();
     const [host, setHost] = React.useState(null);
-    const [gap, setGap] = React.useState(null);
     const track = GateTrack({ app });
     const probe = React.useRef(null);
     React.useLayoutEffect(() => {
       // This App's own header: a page that draws two App frames must not move one's actions into the other's.
       const root = probe.current?.closest(".ql");
       setHost(enabled ? (root?.querySelector("#wnn-top-actions") || document.getElementById("wnn-top-actions")) : null);
-      setGap(enabled ? root?.querySelector(".tb > .s3-slot") ?? null : null);
     }, [enabled, app.s.route.step, app.s.moment, app.width]);
     if (!enabled || !track) return track;
     const rows = React.Children.toArray(track.props.children);
@@ -1114,7 +1095,7 @@ window.QL_WNN_MODE ??= "proposed";
     if (strip.props?.className !== "workspace-track") return track;
     const children = React.Children.toArray(strip.props.children);
     const nav = children.filter(child => child.type === "nav");
-    const actions = children.filter(child => child.type !== "nav" && child.props?.id !== "review-header-approval").map(child => mapTree(child, node => {
+    const actions = children.filter(child => child.type !== "nav").map(child => mapTree(child, node => {
       if (node.props.className === "workspace-approval") {
         const parts = flatten(node.props.children);
         const call = parts.find(child => child.props?.className === "call-chip");
@@ -1130,117 +1111,19 @@ window.QL_WNN_MODE ??= "proposed";
       if (node.props.className === "model-approval-tip") return React.cloneElement(node, {}, "Answer the remaining call before approving the Plan.");
       return node;
     }));
-    // A task's artifact has no step track: only the decision, in the task header (TaskTopBar.tsx track={false}).
-    if (app.s.route.view === "artifact") return <><i ref={probe} hidden />{rows.slice(1)}{host ? ReactDOM.createPortal(actions, host) : null}</>;
-    // The three steps live in the header after the title; no strip under it. The shell's one-row bar keeps the strip.
-    if (app.width > TRACK_IN_HEADER) return <><i ref={probe} hidden />{rows.slice(1)}{gap ? ReactDOM.createPortal(nav, gap) : null}{host ? ReactDOM.createPortal(actions, host) : null}</>;
-    return <>{React.cloneElement(strip, {}, nav.concat(<i key="probe" ref={probe} hidden />))}{rows.slice(1)}{host ? ReactDOM.createPortal(actions, host) : null}</>;
-  };
-
-  window.QL_WNN_ARTIFACT_HEADER = function artifactHeader(bar, app) {
-    if (window.QL_WNN_MODE === "current") return bar;
-    const children = flatten(bar.props.children);
-    const crumbs = children.find(child => child.props?.className === "ds-crumbs");
-    const identity = flatten(crumbs?.props.children);
-    const picker = identity.find(child => child.type === QL.PagePick);
-    const names = identity.filter(child => child !== picker);
-    if (names.at(-1)?.props?.className === "ds-sl") names.pop();
-    const views = children.filter(child => ["artifact-header-zoom", "artifact-header-seg", "dv-menu"].includes(child.props?.className));
-    const bell = children.find(child => child.props?.className === "artifact-header-bell");
-    const panel = children.find(child => child.props?.label?.includes("artifact sidebar"));
-    const agent = children.find(child => child.props?.className === "chip artifact-header-agent");
-    const feedback = children.find(child => child.props?.className?.startsWith("artifact-header-feedback"));
-    const sharing = children.find(child => child.props?.className === "artifact-header-share");
-    const tools = children.find(child => child.type === QL.LibMenu);
-    const left = children.filter(child => child !== crumbs && child !== bell && child !== panel && child !== agent && child !== feedback && child !== sharing && child !== tools && !views.includes(child) && !["tb-sep", "ds-sp"].includes(child.props?.className)).map(child => child.props?.label === "Menu" ? <QL.Btn sm quiet aria-label="Menu" onClick={child.props.onClick}>Menu</QL.Btn> : child);
-    const inlineView = <div className="wnn-artifact-inline-view" role="toolbar" aria-label="Artifact page and view">{picker}{views}{app.width <= 480 ? feedback : null}</div>;
-    // One order on every header (Max, 2 November 2026): labelled actions (Give feedback, Share), then the menu with More, Archive and Delete.
-    // The agent stays in its sidebar here (header contract, 1 November: no duplicate agent chip beside an Agent sidebar).
-    return React.cloneElement(bar, {}, left, React.cloneElement(crumbs, {}, names), inlineView, app.width > 480 ? feedback : null, sharing, tools, <span className="wnn-panel-action">{panel}</span>);
-  };
-
-  const ARTIFACT_FOLD = { utilities: 1, labels: 2, actions: 3, lifecycle: 4 };
-  function actionChildren(parent) {
-    return [...parent.children].flatMap(child => getComputedStyle(child).display === "contents" ? actionChildren(child) : [child]);
-  }
-  function actionRowChildren(bar, node) {
-    const row = node.getBoundingClientRect();
-    return actionChildren(bar).filter(child => {
-      const box = child.getBoundingClientRect();
-      return box.width > 0 && (row.height === 0 || (box.top < row.bottom && box.bottom > row.top));
-    });
-  }
-  function actionTitleRoom(title) {
-    if (!title) return 120;
-    const text = document.createRange();
-    text.selectNodeContents(title);
-    return Math.min(240, Math.max(120, text.getBoundingClientRect().width));
-  }
-  function actionNeededWidth(child) {
-    const box = child.getBoundingClientRect().width;
-    const style = getComputedStyle(child);
-    if ((Number.parseFloat(style.flexGrow) || 0) === 0) return box;
-    const content = document.createRange();
-    content.selectNodeContents(child);
-    const inner = child.childNodes.length === 0 ? 0 : content.getBoundingClientRect().width;
-    const padding = (Number.parseFloat(style.paddingLeft) || 0) + (Number.parseFloat(style.paddingRight) || 0);
-    return Math.min(box, inner + padding);
-  }
-  function actionSpareRoom(bar, node) {
-    const style = getComputedStyle(bar);
-    const children = actionRowChildren(bar, node);
-    const used = children.reduce((total, child) => total + actionNeededWidth(child), 0)
-      + Math.max(0, children.length - 1) * (Number.parseFloat(style.columnGap) || 0)
-      + (Number.parseFloat(style.paddingLeft) || 0) + (Number.parseFloat(style.paddingRight) || 0);
-    const title = bar.querySelector(".q-title, .ds-name, .nm, .q-chat-title h1, :scope > b");
-    const wanted = actionTitleRoom(title);
-    return bar.clientWidth - (used - (title?.getBoundingClientRect().width ?? wanted) + wanted);
-  }
-  // The Library viewer uses production useActionFold's four levels and reverse, 20px unfolding margin.
-  function useArtifactActionFold(ref, phone, width) {
-    const [fold, setFold] = React.useState(0);
-    const measured = React.useRef(null);
-    React.useLayoutEffect(() => {
-      const node = ref.current;
-      const bar = node?.closest('[data-testid="artifact-header"]');
-      if (!bar || !node || phone) return;
-      const measure = () => {
-        if (bar.clientWidth === 0) return;
-        const spare = actionSpareRoom(bar, node);
-        if (measured.current?.node !== node) measured.current = { node, widths: [] };
-        const currentWidth = actionNeededWidth(node);
-        measured.current.widths[fold] = currentWidth;
-        const returning = measured.current.widths[fold - 1] ?? currentWidth;
-        const move = (next) => {
-          window.QL_LIBRARY_FOLD_WITNESS?.({ from: fold, to: next, spare, currentWidth, returning, widths: [...measured.current.widths], bar, node });
-          setFold(next);
-        };
-        if (spare < -1 && fold < ARTIFACT_FOLD.lifecycle) move(fold + 1);
-        else if (fold > 0 && spare + currentWidth - returning > 20) move(fold - 1);
-      };
-      measure();
-      const size = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
-      size?.observe(bar);
-      size?.observe(node);
-      const content = new MutationObserver(measure);
-      content.observe(bar, { childList: true, subtree: true, characterData: true });
-      return () => { size?.disconnect(); content.disconnect(); };
-    }, [phone, fold, width]);
-    return phone ? ARTIFACT_FOLD.lifecycle : fold;
-  }
-  QL.LibMenu = function ProposalArtifactActions(props) {
-    const { app, rec, viewerTools = [] } = props;
-    const ref = React.useRef(null);
-    const compact = app.width <= 480;
-    const fold = useArtifactActionFold(ref, compact, app.width);
-    if (!props.inViewer) return <LibMenu {...props}/>;
-    const button = (icon, label, run, danger = false) => <QL.IconBtn key={label} icon={icon} label={label} danger={danger} onClick={run}/>;
-    const lifecycle = <span className="wnn-destructive">
-      {button(rec.archived ? "archive-restore" : "archive", rec.archived ? "Restore" : "Archive", () => rec.archived ? QL.libActions.restore(app, rec) : QL.libActions.archive(app, rec))}
-      {button("trash-2", "Delete", () => QL.libActions.ask(app, "delete", { id: rec.id }), true)}
-    </span>;
-    const directLifecycle = !compact && fold < ARTIFACT_FOLD.lifecycle;
-    return <span ref={ref} className="wnn-artifact-actions" data-actions-folded={fold}><LibMenu {...props} viewerTools={viewerTools}/>{directLifecycle ? lifecycle : null}</span>;
+    // The second row: every step by its name, then the changed files (StepTrack.tsx).
+    const files = !["discuss", "research", "plan", "outline"].includes(app.v.stage) ? QL.data.pr.files : 0;
+    const steps = nav.map(child => React.cloneElement(child, {}, child.props.children, files > 0 ? <button type="button" key="code" className="tb-code-tab" onClick={() => QL.openWorkspace(app, null)}><QL.Icon name="file-diff" size={14} /><span>Code</span><small>{files}</small></button> : null));
+    // Its right end holds what can be done with the page of a stop (PageActions.tsx): Edit until the decision, Share, On this page.
+    const { step } = app.s.route;
+    const stop = (step === "plan" && ["approve", "decisions"].includes(app.v.gateStep)) || (step === "review" && ["review", "shipped"].includes(app.v.stage));
+    const decided = app.s.approved || app.v.stage === "shipped";
+    const tools = stop && !app.s.reading ? <span key="tools" className="tb-page-tools" role="group" aria-label="This page">
+      {decided ? null : <QL.Btn sm quiet icon="pencil" aria-label="Edit" title="Edit: rewrite it, or tell the agent what to change" onClick={() => app.toast("The page is edited in place; the Workflow model shows it")}><span className="tb-w2">Edit</span></QL.Btn>}
+      <QL.Btn sm quiet icon="share-2" aria-label="Share" onClick={() => app.toast("Opens Share with Link and File")}><span className="tb-w2">Share</span></QL.Btn>
+      <QL.IconBtn icon="list-tree" label="On this page" onClick={() => app.toast("Lists the page's sections")} />
+    </span> : null;
+    return <>{React.cloneElement(strip, { className: "workspace-track two-rows" }, steps.concat(tools, <i key="probe" ref={probe} hidden />))}{rows.slice(1)}{host ? ReactDOM.createPortal(actions, host) : null}</>;
   };
 })();
 

@@ -123,7 +123,7 @@ test("⋯ opens the project's menu: every item, the Color row and the folder pat
     "Fold the others",
     "Open in Finder",
     "Copy path",
-    "Hide from the list",
+    "Hide project",
   ])
   const swatches = menu.getByRole("group", { name: "Color" })
   expect(
@@ -245,7 +245,7 @@ test("Fold the others folds every other project and leaves this one open", async
 test("Hide takes the project off the list; Show again in the Hidden fold brings it back", async () => {
   const { view, look } = render()
   const menu = await openMenu(view, "beta")
-  rtl.fireEvent.click(menu.getByRole("menuitem", { name: "Hide from the list" }))
+  rtl.fireEvent.click(menu.getByRole("menuitem", { name: "Hide project" }))
   expect(look).toHaveBeenCalledWith("beta", { hidden: true })
   await rtl.waitFor(() => expect(names(view)).toEqual(["alpha", "gamma"]))
   rtl.fireEvent.click(view.getByRole("button", { name: "Hidden projects · 1" }))
@@ -331,7 +331,7 @@ test("a right-click on a header opens the same list at the pointer, without the 
     "Fold the others",
     "Open in Finder",
     "Copy path",
-    "Hide from the list",
+    "Hide project",
   ])
   rtl.fireEvent.click(menu.getByRole("menuitem", { name: "Move down" }))
   expect(order).toHaveBeenCalledWith(["alpha", "gamma", "beta"])

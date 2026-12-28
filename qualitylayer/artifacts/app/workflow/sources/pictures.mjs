@@ -10,6 +10,7 @@ import { createRequire } from "node:module"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
+import { assertFrameWidths } from "../../../../../docs/site/tools/frame-width.mjs"
 
 const site = new URL("../../../../../docs/site/package.json", import.meta.url)
 const { chromium } = createRequire(site)("playwright")
@@ -18,13 +19,17 @@ const BILLING = "#/task/platform~demo"
 const at = (moment, more = "") => `/app-demo/?moment=${moment}&story&run=plan-ready${more}${BILLING}`
 /** A page of the demo as its agent drew it, without the App around it. */
 const drawn = (file) => ({ url: new URL(`../../../../src/ui/demo/pages/${file}.html`, import.meta.url).href, height: 1000 })
-const open = (testId) => (page) => page.getByTestId(testId).first().locator("summary, button").first().click()
+/** Opens a fact of the task's first row. The row measures its facts on a hidden copy, which comes first. */
+const open = (fact) => async (page) => {
+  await page.locator(`button[data-fact="${fact}"]`).last().click()
+  await page.getByTestId("fact-panel").waitFor()
+}
 
 /** The page a stop shows, inside its frame. */
 const inPage = (page) => page.getByTestId("stop-page").frameLocator("iframe").first()
 
-/** A stop's title, the line under it and what a click there opened. */
-const HEADER = "step-gist"
+/** What a click on a fact opened. */
+const HEADER = "fact-panel"
 
 /** `clip`: the test id the picture is cut to; without one it is the window. */
 const PICTURES = {
@@ -45,8 +50,9 @@ const PICTURES = {
   "ask-result": {
     url: at("verify"),
     act: async (page) => {
-      await page.getByTestId("stop-annotate").click()
+      await page.getByTestId("stop-edit").click()
       await inPage(page).locator("p").first().click()
+      await page.getByTestId("spot-tools").getByRole("button", { name: "Tell the agent…" }).click()
       await page.getByTestId("quick-ask").getByRole("textbox").fill("Say what Finance has to do first")
     },
   },
@@ -58,8 +64,8 @@ const PICTURES = {
   "list-review": { url: `/app-demo/?review=running${BILLING}` },
   "list-pr": { url: at("pr-open") },
   "after-approved": { url: at("approved") },
-  code: { url: at("verify"), act: (page) => page.getByTestId("code-switch").getByRole("button").last().click() },
-  "code-live": { url: at("now"), act: (page) => page.getByTestId("code-switch").getByRole("button").last().click() },
+  code: { url: at("verify"), act: (page) => page.getByTestId("code-tab").first().click() },
+  "code-live": { url: at("now"), act: (page) => page.getByTestId("code-tab").first().click() },
   "review-page": drawn("usage-export/page-review"),
   "bug-reproduce": drawn("export-timeout/page-reproduce"),
   "bug-root-cause": drawn("export-timeout/page-root-cause"),
@@ -83,6 +89,7 @@ try {
       await page.waitForTimeout(wait)
       if (act) await act(page)
       await page.waitForTimeout(500)
+      await assertFrameWidths(page, `${name}-${theme}`)
       const shot = join(scratch, `${name}-${theme}.png`)
       const target = clip ? page.getByTestId(clip).first() : page
       await target.screenshot({ path: shot })

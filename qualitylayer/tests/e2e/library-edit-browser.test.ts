@@ -8,6 +8,7 @@ import type { Browser, Locator, Page } from "@playwright/test"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { registerProject } from "../../src/core/task/store.ts"
 import { realCtx } from "../../src/ctx.ts"
+import { artifactTools } from "../helpers/artifactView.ts"
 import { findChrome, pairedUrl } from "../helpers/chrome.ts"
 import { chromium } from "../helpers/chromium.ts"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
@@ -119,18 +120,92 @@ browserTest(
     await page.keyboard.press("End")
     await page.keyboard.type(" Or ask us for an invoice, we send one the same day.", { delay: 40 })
     await page.keyboard.press("Enter")
-    await webExpect(page.getByTestId("edit-count")).toHaveText("2 changes")
+    await webExpect(page.getByTestId("edit-count")).toHaveText("2 edits")
     const file = Bun.file(join(folder, ".qualitylayer/artifacts/checkout/index.html"))
     await webExpect
       .poll(() => file.text())
       .toContain(
         "<h1>Checkout now</h1><p>Pay by card. Or ask us for an invoice, we send one the same day.</p>",
       )
+    // Back from the variations, the page still says it.
+    await artifactTools(page).click()
+    await page.getByRole("menuitem", { name: "Try a variation" }).click()
+    await webExpect(frame.locator("h1")).toHaveCount(0)
+    await page.getByRole("radio", { name: "Page", exact: true }).click()
+    await webExpect(frame.locator("h1")).toHaveText("Checkout now")
     await page.getByTestId("edit-done").click()
     await webExpect(page.getByTestId("artifact-edit")).toBeVisible()
     await webExpect(frame.locator("h1")).toHaveText("Checkout now")
   },
 )
+
+browserTest(
+  "the page loaded again in the middle of Edit: Cancel names the edit and takes it back",
+  async () => {
+    await artifact("again", "Loaded again", "<h1>Again</h1><p>Pay by card.</p>")
+    const file = Bun.file(join(folder, ".qualitylayer/artifacts/again/index.html"))
+    const before = await file.text()
+    await go(artifactHash("again"))
+    const frame = page.getByTestId("artifact-page-frame").contentFrame()
+    await page.getByTestId("artifact-edit").click()
+    await webExpect(frame.locator("p")).toHaveAttribute("data-ql-text", "")
+    await frame.locator("p").click(BEHIND)
+    await page.keyboard.press("End")
+    await page.keyboard.type(" Or by invoice.")
+    await page.keyboard.press("Enter")
+    await webExpect(page.getByTestId("edit-count")).toHaveText("1 edit")
+    await page.reload()
+    await page.getByTestId("artifact-edit").click()
+    await webExpect(page.getByTestId("edit-count")).toHaveText("1 edit")
+    await page.getByRole("button", { name: "Cancel", exact: true }).click()
+    await webExpect(page.getByText("Discard 1 edit?")).toBeVisible()
+    await page.getByRole("button", { name: "Discard", exact: true }).click()
+    await webExpect(page.getByTestId("artifact-edit")).toBeVisible()
+    await webExpect(frame.locator("p")).toHaveText("Pay by card.")
+    expect(await file.text()).toBe(before)
+  },
+)
+
+browserTest("done in one window, cancelled in another: the finished text stays", async () => {
+  await artifact("windows", "Two windows", "<h1>Two</h1><p>Pay by card.</p>")
+  const file = Bun.file(join(folder, ".qualitylayer/artifacts/windows/index.html"))
+  const type = async (at: Page, on: string, words: string) => {
+    const text = at.getByTestId("artifact-page-frame").contentFrame().locator(on)
+    await webExpect(text).toHaveAttribute("data-ql-text", "")
+    await text.click(BEHIND)
+    await at.keyboard.press("End")
+    await at.keyboard.type(words)
+    // The other window's edit is counted already: only the answer says that this one is in.
+    const saved = at.waitForResponse(
+      (answer) => answer.request().method() === "POST" && answer.url().endsWith("/edit"),
+    )
+    await at.keyboard.press("Enter")
+    await saved
+    await webExpect(at.getByTestId("edit-count")).toHaveText("1 edit")
+  }
+  await go(artifactHash("windows"))
+  await page.getByTestId("artifact-edit").click()
+  await type(page, "p", " Or by invoice.")
+  const other = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  try {
+    await other.goto(await pairedUrl(`${server.base}/?token=${server.token}&in=app#/artifacts`))
+    await other.goto(page.url())
+    await other.getByTestId("artifact-edit").click()
+    await webExpect(other.getByTestId("edit-count")).toHaveText("1 edit")
+    await page.getByRole("button", { name: "Done", exact: true }).click()
+    await webExpect(page.getByTestId("artifact-edit")).toBeVisible()
+    const finished = await file.text()
+    expect(finished).toContain("Or by invoice.")
+    await type(other, "h1", " windows")
+    await other.getByRole("button", { name: "Cancel", exact: true }).click()
+    await webExpect(other.getByText("Discard 1 edit?")).toBeVisible()
+    await other.getByRole("button", { name: "Discard", exact: true }).click()
+    await webExpect(other.getByTestId("artifact-edit")).toBeVisible()
+    await webExpect.poll(() => file.text()).toBe(finished)
+  } finally {
+    await other.close()
+  }
+})
 
 browserTest("a blank artifact opens with its name, and Edit changes its line at once", async () => {
   await page.getByRole("button", { name: "New artifact in repo", exact: true }).click()
@@ -155,7 +230,7 @@ browserTest("a blank artifact opens with its name, and Edit changes its line at 
 browserTest(
   "an artifact's name is whole beside its tools, also straight after another one",
   async () => {
-    const name = page.locator('[data-testid="artifact-header"] .ds-name')
+    const name = page.locator('[data-testid="artifact-name"]')
     for (const [at, title] of [
       ["header", "Header test"],
       ["checkout", "Checkout page"],
@@ -177,9 +252,9 @@ browserTest(
   async () => {
     await page.setViewportSize({ width: 1024, height: 768 })
     await go("#/factories/ql/standard")
-    const panel = page.locator(".fac-cfg")
-    await webExpect(panel.getByRole("radio", { name: "Verify" })).toBeVisible()
-    for (const button of await panel.getByRole("radio").all())
+    const panel = page.getByTestId("factory-panel")
+    await webExpect(panel.getByRole("button", { name: /^Second opinion: / }).last()).toBeVisible()
+    for (const button of await panel.getByRole("button").all())
       expect(await rightOf(button)).toBeLessThanOrEqual(1024)
 
     await page.setViewportSize({ width: 1440, height: 900 })

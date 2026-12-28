@@ -52,7 +52,8 @@ export function DocumentRevisions({
   return (
     <StopLine
       icon={HistoryIcon}
-      words={`${total} new ${total === 1 ? "line" : "lines"}`}
+      count={total}
+      words={total === 1 ? "new line" : "new lines"}
       title="New since the last version"
       testId="document-revisions"
     >

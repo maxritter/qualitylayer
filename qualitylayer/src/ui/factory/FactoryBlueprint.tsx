@@ -29,6 +29,8 @@ export type FactoryBlueprintProps = {
   yamlDigest: string | null
   yamlLoading: boolean
   yamlReadOnly: boolean
+  /** The line of the mistake that keeps the definition from being read. */
+  yamlMistake?: number
   onYamlChange: (next: string) => void
   onYamlValidate: () => Promise<YamlValidation>
   onYamlSave: () => Promise<YamlSaveResult>
@@ -93,6 +95,7 @@ export function FactoryBlueprint(props: FactoryBlueprintProps): ReactElement {
       followsCursor={mode === "split"}
       onSelectStage={onSelectStage}
       content={yamlContent}
+      mistakeLine={props.yamlMistake}
       digest={props.yamlDigest}
       loading={props.yamlLoading}
       readOnly={props.yamlReadOnly}

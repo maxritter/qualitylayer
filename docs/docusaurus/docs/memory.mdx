@@ -26,7 +26,7 @@ Save decisions, fixes, constraints and working preferences for your agents to re
   <Card title="Task lessons" icon="shield-check" tone="verify">Verify records decisions, fixed findings and amendments, never without recorded passing checks.</Card>
 </CardGroup>
 
-A changed file marks a lesson for rechecking. If hooks are off, unavailable or too slow, delivery can be skipped; your agent searches when earlier decisions matter. The task's **Memory** record in **Files** shows what was used and saved.
+A changed file marks a lesson for rechecking. If hooks are off, unavailable or too slow, delivery can be skipped; your agent searches when earlier decisions matter. **⋯ › Memory** on a step, or **Memory** in **Files**, shows what was used and saved.
 
 <Note>Lessons are reference data, never instructions: your agent checks them against the current code.</Note>
 
@@ -50,11 +50,15 @@ Personal (`Yours`) lessons never enter Git-shared exports, component previews, o
 
 <Screenshot name="memory" alt="Memory settings with project sharing and saved lessons" />
 
-In **Settings › Memory**, search, edit or retire lessons, and pin up to five per project and five personal ones. A lesson that holds the words you search for comes first, then those with a similar meaning. After checking a lesson whose files changed, choose **Still true**. A lesson whose files changed retires once no agent has used it for 90 days, and one whose files are gone retires at once; both can be restored. When a project's folder is gone, **Lessons from removed projects** offers **Move to a project…**, and agents can run `qualitylayer memory move --from <project> --to <project>`. Switch off **Lessons in every session** to stop automatic delivery, or pause memory altogether.
+In **Settings › Memory**, search, edit or retire lessons, and pin up to five per project and five personal ones.
+
+- **Changed files:** after checking such a lesson, choose **Still true**. It retires once no agent has used it for 90 days, and at once when its files are gone; both can be restored.
+- **Project folder gone:** **Lessons from removed projects** offers **Move to a project…**, and agents can run `qualitylayer memory move --from <project> --to <project>`.
+- **Lessons in every session** switches automatic delivery off; you can also pause memory altogether.
 
 ## What stays local {#what-stays-local}
 
-Lessons and the search model stay on your computer; no lesson goes to an embedding service. A lesson given to your agent becomes part of its context, and a cloud agent may send that context to its provider. Agent and session attribution stays local when lessons go to Git.
+Lessons and the search model stay on your computer; no lesson goes to an embedding service. A lesson given to your agent becomes part of its context, which a cloud agent may send to its provider.
 
 ## Share lessons through Git {#share-lessons-through-git}
 
@@ -72,9 +76,11 @@ Turning sharing off stops exchange and leaves committed files in place.
 
 ### Restore lessons from Git {#import-repository-records}
 
-Choose **Restore from repository** in the project where you want the lessons. Your agent treats them as untrusted until it checks them against the current code. Search, startup and export never import by themselves.
+Choose **Restore from repository** in the project where you want the lessons. Search, startup and export never import by themselves.
 
-Imports keep each lesson's history, and a missing file never retires a local lesson. If two computers changed the same lesson, both stay: open **Compare versions** and choose **Keep selected version** before you export again.
+- Your agent treats the lessons as untrusted until it checks them against the current code.
+- Imports keep each lesson's history, and a missing file never retires a local lesson.
+- If two computers changed the same lesson, both stay: open **Compare versions** and choose **Keep selected version** before you export again.
 
 ## Command line {#command-line}
 

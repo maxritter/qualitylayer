@@ -4,18 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>After you approve</title>
-<meta name="description" content="The header after the approval in every state, the pull request sheet, and the last list of a task.">
+<meta name="description" content="The first row after the approval in every state, the pull request sheet, and the last list of a task.">
 <link rel="stylesheet" href="workflow.css">
 </head>
 <body>
 <main>
 <a class="back" href="index.html">← Workflow</a>
 <header><h1>After you approve</h1>
-<p class="lead">One line in the header says what the change still lacks, and one button does the next thing. Committing belongs to Git, so QualityLayer does not explain it with a list of files.</p></header>
+<p class="lead">One line in the task's first row says what the change still lacks, and one button does the next thing. Committing belongs to Git, so QualityLayer does not explain it with a list of files.</p></header>
 
 <section><figure class="pic"><img class="lt" src="pictures/after-approved-light.webp" alt="Verify after the approval: the line and Create pull request stand where Approve was."><img class="dk" src="pictures/after-approved-dark.webp" alt="Verify after the approval: the line and Create pull request stand where Approve was."><figcaption>The line stands where Approve was, on every stage of the task.</figcaption></figure></section>
 
-<section><h2>Every state of the header</h2>
+<section><h2>Every state of that line</h2>
 <table class="after"><tbody>
 <tr><td>Approved, not committed</td><td><div class="hdr"><span>Approved. Ready for a pull request.</span><i class="on">Create pull request</i></div></td><td>A commit of your own counts too</td></tr>
 <tr><td>Committed on a branch</td><td><div class="hdr"><span>Approved. Not merged yet.</span><i class="on">Create pull request</i></div></td><td>Merged on the web? Pull main first</td></tr>
@@ -27,7 +27,7 @@
 <tr><td>Pull request open</td><td><div class="hdr"><span>Pull request #412 · checks running</span><i>Open on GitHub</i></div></td><td>Names what waits for you first</td></tr>
 <tr><td>Pull request closed</td><td><div class="hdr"><span>Pull request #412 was closed without a merge</span></div></td><td></td></tr>
 <tr><td>Merged or pushed</td><td><div class="hdr"><span>Merged into main</span><i>Start a follow-up</i></div></td><td>QualityLayer sees it in Git and closes the task</td></tr></tbody></table>
-<p class="note">Home and the sidebar use the same words. For the rare merge Git can't show, Mark as merged is in the More menu while nothing is open on GitHub; in a terminal it is <code>qualitylayer pr merged --asked</code>. Nothing here ever pushes, merges or commits by itself.</p></section>
+<p class="note">Home and the sidebar use the same words. For the rare merge Git can't show, Mark as merged is in ⋯ while nothing is open on GitHub; in a terminal it is <code>qualitylayer pr merged --asked</code>. Nothing here ever pushes, merges or commits by itself.</p></section>
 
 <section><h2>Create pull request</h2><p class="sub">Nothing happens before the click, and the button names every step it takes.</p>
 <div class="seg" role="group" aria-label="Show"><button type="button" data-show="sheet:sheet" aria-pressed="true">The sheet</button><button type="button" data-show="sheet:main" aria-pressed="false">On the base branch</button><button type="button" data-show="sheet:hook" aria-pressed="false">A step that stops</button><button type="button" data-show="sheet:since" aria-pressed="false">Commits made after</button><button type="button" data-show="sheet:changed" aria-pressed="false">Files changed</button></div>

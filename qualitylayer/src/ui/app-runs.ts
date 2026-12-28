@@ -21,7 +21,7 @@ function matchesFactoryPurpose({ purpose, pendingFresh }: RunWindow, factory: Fa
   )
 }
 
-export const isLiveRun = (run: RunWindow): boolean =>
+export const isLiveRun = (run: Pick<RunWindow, "status">): boolean =>
   ["starting", "running", "stopping"].includes(run.status)
 
 function compareRunsNewest(a: RunWindow, b: RunWindow): number {

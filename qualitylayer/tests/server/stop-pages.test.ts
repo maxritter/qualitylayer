@@ -10,6 +10,7 @@ import { readerPackage } from "../../src/core/build-package.ts"
 import { keepCodeHealth } from "../../src/core/code-health-record.ts"
 import type { ScanResult } from "../../src/core/code-quality/scanners/scan.ts"
 import { keepVerifyScans } from "../../src/core/code-quality/scanners/task-scans.ts"
+import { readConfig, writeConfig } from "../../src/core/config.ts"
 import { parseDoc } from "../../src/core/docs/frontmatter.ts"
 import { amendPlan } from "../../src/core/gate/amend.ts"
 import { draftPlan } from "../../src/core/gate/draft.ts"
@@ -197,16 +198,27 @@ describe("the Plan's page", () => {
     const listed = unwrap(await taskArtifacts(w.ctx, id)).task.map(({ name }) => name)
     expect(listed).toEqual(["page-layout"])
 
-    // Named in the Plan by mistake it still starts no design check and is no screen to show.
-    await writeFile(
-      plan,
-      `${await w.ctx.fs.readFile(plan)}\n<!-- ql:artifact page-plan -->\n<!-- /ql:artifact -->\n`,
-    )
-    const ui = { ...task, ui: true }
+    expect(await screenSurfaces(w.ctx, { ...task, ui: true })).toEqual([])
+    expect(plan).toEndWith("01-plan.md")
+  })
+
+  test("Design review reads the page the person approves the Plan on, and only that one", async () => {
+    const w = await world()
+    const { task, plan } = await planned(w)
+    await draw(task, "plan", HTML("Version flag"))
+    await draw(task, "verify", HTML("What was built"))
     const text = await w.ctx.fs.readFile(plan)
-    expect((await dueArtifactChecks(w.ctx, ui, text)).helpers).toEqual([])
-    expect(await pendingArtifactChecks(w.ctx, ui)).toEqual([])
-    expect(await screenSurfaces(w.ctx, ui)).toEqual([])
+    const checked = async (designReview: "off" | "always", ui = true) => {
+      await writeConfig(w.ctx, { ...(await readConfig(w.ctx)), designReview })
+      const { helpers, handles, off } = await dueArtifactChecks(w.ctx, { ...task, ui }, text)
+      expect(helpers).toHaveLength(handles.length)
+      return { pages: handles.map(({ artifact }) => artifact), off }
+    }
+    expect(await checked("always")).toEqual({ pages: ["page-plan"], off: undefined })
+    expect(await checked("always", false)).toEqual({ pages: [], off: undefined })
+    // Off, nobody is told about a review they switched off.
+    expect(await checked("off")).toEqual({ pages: [], off: undefined })
+    expect(await pendingArtifactChecks(w.ctx, { ...task, ui: true })).toEqual([])
   })
 
   test("a folder page is one page, and each file beside it counts", async () => {

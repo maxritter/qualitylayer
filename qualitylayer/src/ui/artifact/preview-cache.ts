@@ -6,6 +6,8 @@ export type PreviewCache = {
   load(file: string, read: () => Promise<string>): Promise<string>
   /** The page as the person just changed it: opened again, it starts from their own version. */
   write(file: string, text: string): void
+  /** The page was changed since: neither its text nor a read that is on its way answers anybody now. */
+  outdate(file: string): void
   layout(file: string, text: string, layout: ArtifactLayout): void
   /** The page's last known geometry, kept after its text is evicted: it reserves an embed's height. */
   shape(file: string): ArtifactLayout | undefined
@@ -54,6 +56,32 @@ function storeFor(owner: object) {
   return store
 }
 
+/** One read of a page for everybody who asks meanwhile. One dropped from `pending` changes nothing. */
+function readOnce(
+  pending: Map<string, Promise<string>>,
+  key: string,
+  read: () => Promise<string>,
+  done: { got: (text: string) => void; failed: () => void },
+): Promise<string> {
+  const settle = (tell: () => void) => {
+    if (pending.get(key) !== fresh) return
+    pending.delete(key)
+    tell()
+  }
+  const fresh: Promise<string> = read().then(
+    (text) => {
+      settle(() => done.got(text))
+      return text
+    },
+    (cause: unknown) => {
+      settle(done.failed)
+      throw cause
+    },
+  )
+  pending.set(key, fresh)
+  return fresh
+}
+
 /** Warm navigation is bounded and isolated by API instance, authorized task and current person. */
 export function previewCache(owner: object, identity: string): PreviewCache {
   const { pages, pending, shapes } = storeFor(owner)
@@ -75,27 +103,27 @@ export function previewCache(owner: object, identity: string): PreviewCache {
     },
     load(file, read) {
       const key = keyOf(file)
-      const active = pending.get(key)
-      if (active) return active
-      const fresh = read()
-        .then((text) => {
-          const previous = pages.get(key)
-          keep(key, previous?.text === text ? previous : { text })
-          return text
+      return (
+        pending.get(key) ??
+        readOnce(pending, key, read, {
+          got: (text) => {
+            const previous = pages.get(key)
+            keep(key, previous?.text === text ? previous : { text })
+          },
+          failed: () => {
+            pages.delete(key)
+            shapes.delete(key)
+          },
         })
-        .catch((cause) => {
-          pages.delete(key)
-          shapes.delete(key)
-          throw cause
-        })
-        .finally(() => {
-          pending.delete(key)
-        })
-      pending.set(key, fresh)
-      return fresh
+      )
     },
     write(file, text) {
+      pending.delete(keyOf(file))
       keep(keyOf(file), { text })
+    },
+    outdate(file) {
+      pending.delete(keyOf(file))
+      pages.delete(keyOf(file))
     },
     layout(file, text, layout) {
       const key = keyOf(file)

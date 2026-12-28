@@ -26,6 +26,7 @@
     ["memory", "Memory", "brain"],
     ["source", "Git and editor", "git-branch"],
     ["permissions", "Permissions", "shield-check"],
+    ["sharing", "Sharing", "share"],
     ["webhooks", "Webhooks", "webhook"],
     ["notifications", "Notifications", "bell"],
     ["appearance", "Appearance", "palette"],
@@ -55,6 +56,7 @@
     memory: { words: "lessons pin share import pilot shell factories .qualitylayer/factories docs/memories yours local only git sharing", rows: ["Remember useful lessons", "Lessons in every session"], groups: ["Local memory", "What travels in Git"] },
     source: { words: "git github gh pull request checks editor vs code cursor zed finder terminal open watch wake needs you", rows: ["Open files and folders in", "Watch pull requests"], groups: ["Tools"] },
     permissions: { words: "component trust trust grant grants granted consent component components factories.local.json sha digest revoke tier 2 sandbox view command review automation inbound checkout epoch", rows: [], groups: ["Granted permissions"] },
+    sharing: { words: "share shared sharing link links url address password delete remove end expire expiry shipstatic api key online public page", rows: ["ShipStatic key"], groups: ["Your links"] },
     webhooks: { words: "automation automations webhook webhooks outbound inbound schedule schedules trigger triggers cron api event events url command script hook integration zapier n8n jira linear ticket deliver delivery recent deliveries signing secret test add", rows: ["Set up by command", "Events and payload"], groups: ["Outbound webhooks", "From your agent or a script"] },
     notifications: { words: "notify sound system alert browser", rows: ["Tell me when a task needs me", "Play a sound with it"] },
     appearance: { words: "default view conversation terminal agent sessions theme themes palette gallery import export contrast colours colors mode dark mode light mode appearance system text size zoom bigger larger smaller readable scale font typeface geist atkinson hyperlegible animations motion reduce motion full reduced sidebar task rows detailed two lines one line font size weight spacing terminal colours cursor webgl scrollback", rows: ["Mode", "Animations", "Show agent sessions as", "Text size", "Task rows", "Font size", "Font", "Weight", "Letter spacing", "Line spacing", "Colours", "Blinking cursor", "Use WebGL", "Scrollback"], groups: ["Theme", "Text", "Agent sessions", "Agent terminal"] },
@@ -907,7 +909,7 @@
   }
   const settingsLabel = (tab) => (SECTIONS.find(([id]) => id === sectionOf(tab)) || [null, "Settings"])[1];
   // Each section's one lead line, word for word as sections.ts has it.
-  const LEADS = { general: "New tasks, your agent and security data on this computer.", agents: "The coding agents QualityLayer starts on this computer.", models: "Choose which models plan, build and review changes.", sessions: "The agent sessions running on this computer.", machines: "Other computers you reach over ssh. Their agents keep working while this one sleeps.", memory: "Project lessons shared on your terms, and personal lessons that stay on this computer.", source: "Where files open, and the pull requests agents watch.", permissions: "What local components, commands and automations may run in each checkout.", webhooks: "Send outbound task events to your own tools.", notifications: "How QualityLayer tells you a task needs you.", appearance: "How the App and the agent terminal look.", licence: "Your plan, your updates and your key.", usage: "Plan limits now, and what your agents used.", about: "This version, its updates, help and what changed." };
+  const LEADS = { general: "New tasks, your agent and security data on this computer.", agents: "The coding agents QualityLayer starts on this computer.", models: "Choose which models plan, build and review changes.", sessions: "The agent sessions running on this computer.", machines: "Other computers you reach over ssh. Their agents keep working while this one sleeps.", memory: "Project lessons shared on your terms, and personal lessons that stay on this computer.", source: "Where files open, and the pull requests agents watch.", permissions: "What local components, commands and automations may run in each checkout.", sharing: "The links you made, and your ShipStatic key.", webhooks: "Send outbound task events to your own tools.", notifications: "How QualityLayer tells you a task needs you.", appearance: "How the App and the agent terminal look.", licence: "Your plan, your updates and your key.", usage: "Plan limits now, and what your agents used.", about: "This version, its updates, help and what changed." };
   // Usage's lead follows the billing: with no agent on a plan there are no plan limits to name.
   const settingsLead = (tab) => {
     const s = window.__qlApp && window.__qlApp.s;
@@ -1233,6 +1235,7 @@
       : tab === "sessions" ? <SessionsPage app={app} />
       : tab === "machines" ? (QL.MachinesPage ? <QL.MachinesPage app={app} /> : null)
       : tab === "notifications" ? <NotificationsPage app={app} />
+      : tab === "sharing" ? <p className="dim">The App's own page stands in settings-sharing.html.</p>
       : tab === "webhooks" ? <AutomationsPage app={app} />
       : tab === "permissions" ? <TrustPage app={app} />
       : tab === "source" ? <SourcePage app={app} />

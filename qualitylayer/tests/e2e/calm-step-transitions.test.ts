@@ -187,9 +187,9 @@ for (const theme of ["light", "dark"] as const)
           ).toHaveCount(0)
           expect(((await server.json(path)).task as TaskDetail).gate?.decision).toBe("approved")
           await capture("approved-unstarted")
-          // Clicking "Start build" in the top attention banner opens the Start the build dialog (#293).
+          // "Start build" beside the task's name opens the Start the build dialog (#293).
           const bannerStart = page
-            .getByTestId("attention-banner")
+            .getByTestId("task-ask")
             .getByRole("button", { name: "Start build", exact: true })
           await webExpect(bannerStart).toBeVisible()
           await bannerStart.click()
@@ -213,11 +213,10 @@ for (const theme of ["light", "dark"] as const)
           expect((await repo.run(["build", "start", "--task", trace.taskSlug])).json.ok).toBe(true)
           await update(() => Bun.write(cards, scaffold))
           await webExpect(page.getByTestId("stage-list-empty")).toBeVisible()
-          await webExpect(page.getByTestId("stage-list")).toHaveCount(0)
+          await webExpect(page.getByTestId("board")).toHaveCount(0)
           await capture("initial-scaffold")
           await update(() => Bun.write(cards, namedCards))
-          const list = page.getByTestId("stage-list")
-          await list.getByRole("button").first().click()
+          const list = page.getByTestId("board")
           await webExpect(list).toContainText(namedTask)
           await capture("named-board")
           const filesTab = page.getByRole("tab", { name: "Files", exact: true })
@@ -235,15 +234,15 @@ for (const theme of ["light", "dark"] as const)
           await capture("started-full-document")
           if (
             await page
-              .locator('[data-testid="sidebar-button"][aria-label="Hide the sidebar"]')
+              .locator('[data-testid="sidebar-button"][aria-label="Hide the agent and files"]')
               .isVisible()
           )
             await page.getByTestId("sidebar-button").click()
           await page
             .locator('nav[aria-label="The task’s steps"] button[data-step="implement"]')
             .click()
-          await webExpect(list.getByTestId("stage-item").first()).toBeVisible()
-          const closed = list.locator('button.sl-head[aria-expanded="false"]')
+          await webExpect(list.getByTestId("slice").first()).toBeVisible()
+          const closed = list.locator('button.ib-head[aria-expanded="false"]')
           while ((await closed.count()) > 0) await closed.first().click()
           await webExpect(list).toContainText(namedTask)
           await capture("named-board-expanded")
@@ -253,19 +252,27 @@ for (const theme of ["light", "dark"] as const)
           await page.getByTestId("task-scroll").evaluate((root) => {
             root.scrollTop = 120
           })
-          const scroll = await page.getByTestId("task-scroll").evaluate((root) => root.scrollTop)
-          expect(scroll).toBeGreaterThan(0)
+          expect(
+            await page.getByTestId("task-scroll").evaluate((root) => root.scrollTop),
+          ).toBeGreaterThan(0)
+          // What the person reads stands still, whatever is drawn above it.
+          const read = () =>
+            list
+              .getByTestId("slice")
+              .last()
+              .evaluate((row) => Math.round(row.getBoundingClientRect().top))
+          const before = await read()
           stopped = true
           await update(async () => {
             await Bun.write(person, "# Implement\n\n<!-- ql:slices -->\n")
             await Bun.write(cards, scaffold)
           })
           await webExpect(list).toContainText(namedTask)
-          await webExpect(list.locator('[data-state="working"]')).toHaveCount(0)
+          await webExpect(list.locator('[data-state="building"]')).toHaveCount(0)
           await webExpect(page.getByTestId("interaction-agent-turn")).toHaveCount(0)
-          expect(await page.getByTestId("task-scroll").evaluate((root) => root.scrollTop)).toBe(
-            scroll,
-          )
+          // The line that says it stopped has come in above the list by now.
+          await webExpect(page.getByTestId("build-stopped")).toHaveCount(1)
+          expect(await read()).toBe(before)
           await page.setViewportSize({ width, height: 900 })
           await capture("retained-board-stopped")
           stopped = false

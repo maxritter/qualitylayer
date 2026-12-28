@@ -177,10 +177,8 @@ test("exports the selected screen, its inherited master, and disabled controls a
   const html = exportDesignInertHtml("Booked together", snapshot, {
     screenId: "screen",
     variantId: "locked",
-    fidelity: "medium",
   })
   expect(html).toContain("Booking for Emil")
-  expect(html).toContain('data-fidelity="medium"')
   expect(html).toContain('data-state="disabled"')
   expect(html).toContain("Patient name")
   expect(html).toMatch(/<input[^>]+disabled/)

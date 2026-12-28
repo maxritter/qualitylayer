@@ -5,13 +5,14 @@ import type { CanvasRequest } from "../../core/artifact/canvas-assignment-types.
 // and the App's keys pressed inside it, accepted from this frame's own window only. What the App says
 // goes to the page over its own line (`../sandbox-line.ts`).
 
-import { useEffect, useMemo, useRef } from "react"
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { ArtifactElementRef, ArtifactRect } from "../../core/artifact/format.ts"
 import { type BridgeMessage, onScreen, readBridge } from "./artifact-frame-bridge.ts"
 import { buildFrameSource } from "./artifact-frame-source.ts"
 import { BlankPage } from "./BlankPage.tsx"
 import type { EditSaid, FrameEdit } from "./edit/frame-edit.ts"
 import type { PageTheme, PageTrouble } from "./page-watch.ts"
+import { useDiagrams } from "./use-diagrams.ts"
 import { usePageLine } from "./use-page-line.ts"
 import { usePagePaint, useWornTheme } from "./use-page-paint.ts"
 
@@ -136,7 +137,10 @@ type FrameHandlers = {
 
 type Props = FrameHandlers & {
   query?: string
+  /** Another page is loaded into the frame. */
   html: string
+  /** The page as it is now, where the person changed it in the frame since that was loaded. */
+  now?: string | undefined
   title: string
   /** The width the page is laid out at, in its own CSS pixels. */
   width: number
@@ -201,13 +205,16 @@ export const CANVAS_PAD = 24
 /** The width a page may fill in a canvas `room` px wide: the room less the margin on both sides. */
 export const fitRoom = (room: number): number => Math.max(room - 2 * CANVAS_PAD, room / 2)
 
+/** What the page may say now: marks only where they are offered, and only while a click makes one. */
+type Listening = Record<"marking" | "armed" | "editing", boolean>
+
 function dispatchSelectionMessage(
   selection: ArtifactMark | null,
   frame: HTMLIFrameElement,
   handlers: FrameHandlers,
-  live: { marking: boolean; armed: boolean },
+  live: Listening,
 ) {
-  if (!live.marking || live.armed || selection === null) {
+  if (!live.marking || live.armed || live.editing || selection === null) {
     handlers.onSelection?.(null)
     return
   }
@@ -218,9 +225,9 @@ function dispatchMarkMessage(
   mark: ArtifactMark,
   frame: HTMLIFrameElement,
   handlers: FrameHandlers,
-  live: { marking: boolean; armed: boolean },
+  live: Listening,
 ) {
-  if (!live.marking || !live.armed) return
+  if (!live.marking || !(live.armed || live.editing)) return
   const [point] = onScreen(frame, [{ x: mark.x, y: mark.y, width: 0, height: 0 }])
   handlers.onMark?.({
     ...mark,
@@ -233,7 +240,7 @@ function dispatchBridgeMessage(
   said: BridgeMessage,
   frame: HTMLIFrameElement,
   handlers: FrameHandlers,
-  live: { marking: boolean; armed: boolean; code: readonly string[] },
+  live: Listening & { code: readonly string[] },
 ) {
   switch (said.kind) {
     case "layout":
@@ -309,9 +316,40 @@ function modeMessage({ marking, armed, multi, select, pan, full, code, ...said }
   }
 }
 
-export function ArtifactPageFrame({
+/**
+ * What the frame is loaded with. Whatever loads it again (another `html`, a try, `by`), it starts from the
+ * page as it is `now`; the person's change of it alone loads nothing, the frame shows that already.
+ * `again` counts the loads of a source it holds already: only a new frame takes the words typed in it away.
+ */
+function useFrameLoad(
+  build: (page: string) => string,
+  { html, now, by }: { html: string; now: string | undefined; by: string },
+) {
+  const loaded = useRef<{ source: string; again: number } | null>(null)
+  const latest = useRef({ build, now })
+  latest.current = { build, now }
+  // biome-ignore lint/correctness/useExhaustiveDependencies: these are what loads the frame again
+  const load = useMemo(() => {
+    const source = latest.current.build(latest.current.now ?? html)
+    const { again = 0 } = loaded.current ?? {}
+    return { source, again: loaded.current?.source === source ? again + 1 : again }
+  }, [html, by])
+  useLayoutEffect(() => {
+    loaded.current = load
+  }, [load])
+  return load
+}
+
+/** The page, once its diagrams are drawn; most pages have none and are there at once. */
+export function ArtifactPageFrame(props: Props) {
+  const page = useDiagrams(props)
+  return page === null ? null : <DrawnPageFrame {...props} {...page} />
+}
+
+function DrawnPageFrame({
   query,
   html,
+  now,
   title,
   width,
   height,
@@ -352,11 +390,11 @@ export function ArtifactPageFrame({
   const [theme, wear] = useWornTheme(given, html)
   const initialTheme = useRef(theme)
   initialTheme.current = theme
-  const source = useMemo(
-    () => buildFrameSource(html, query, still, initialTheme.current),
-    [html, query, still],
-  )
-  const { attempt, trouble, retry } = usePagePaint({ frame, source, onTrouble })
+  const [attempt, setAttempt] = useState(0)
+  const build = (page: string) => buildFrameSource(page, query, still, initialTheme.current)
+  const { source, again } = useFrameLoad(build, { html, now, by: `${attempt}:${query}:${still}` })
+  const tries = [attempt + again, setAttempt] as const
+  const { trouble, retry } = usePagePaint({ frame, source, onTrouble, tries })
   const handlers: FrameHandlers = {
     onSnapshot,
     onLayout,
@@ -375,7 +413,7 @@ export function ArtifactPageFrame({
   const marking = onMark !== undefined
   // Marks the page reports are only heard while they are offered: a stray message after Feedback
   // was cancelled opens nothing.
-  const live = { marking, armed, code }
+  const live = { marking, armed, editing: edit !== undefined, code }
   const pan = onScroll !== undefined
   const mode = useMemo(
     () =>
@@ -416,7 +454,7 @@ export function ArtifactPageFrame({
   return (
     <>
       <iframe
-        key={attempt}
+        key={attempt + again}
         ref={frame}
         title={title}
         className={className}

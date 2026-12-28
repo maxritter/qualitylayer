@@ -5,8 +5,9 @@
 // as it was; and its sidebar is a column.
 
 import type { Page } from "@playwright/test"
+import { actualSize } from "../helpers/artifactView.ts"
 import { expectOpenPage, pagePicker, pageRows } from "../helpers/pagePicker.ts"
-import { accessible, expect, test } from "./fixtures.ts"
+import { accessible, expect, leaveArchive, pickLibraryView, test } from "./fixtures.ts"
 
 async function noOverflow(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
@@ -20,22 +21,6 @@ async function noOverflow(page: Page) {
       .map((el) => el.getAttribute("data-artifact") ?? el.getAttribute("aria-label"))
   })
   expect(escaped, "nothing may spill out of the page").toEqual([])
-}
-
-/** Playwright's hit test does not follow a scaled frame: the artifact is looked at at 100 %. */
-async function actualSize(page: Page) {
-  const canvas = page.getByTestId("artifact-canvas")
-  await canvas.focus()
-  await expect
-    .poll(
-      async () => {
-        const scale = await canvas.getAttribute("data-scale")
-        if (scale !== "1") await page.keyboard.press(Number(scale) > 1 ? "-" : "+")
-        return scale
-      },
-      { timeout: 15_000, intervals: [100, 150, 250] },
-    )
-    .toBe("1")
 }
 
 const appModel = (page: Page) => page.locator('.lib-title[data-lib="web:app-model"]')
@@ -83,10 +68,9 @@ test("the Artifacts place is the Library: project groups, compact rows, a previe
   await page.keyboard.press("Escape")
   await expect(menu).toHaveCount(0)
 
-  const views = page.locator(".lib-views")
-  await views.getByRole("button", { name: /^Archived/ }).click()
+  await pickLibraryView(page, "Show archived")
   await expect(page.getByTestId("artifacts-nothing")).toHaveText("Nothing archived")
-  await views.getByRole("button", { name: "Active", exact: true }).click()
+  await leaveArchive(page)
 
   await page.getByLabel("Find an artifact").fill("checkout")
   await expect(groups).toHaveCount(1)
@@ -122,12 +106,8 @@ test("a lasting artifact opens, clicks through like the App Model and follows it
   await expectOpenPage(page, "Settings", "2 of 3")
   await expect(frame.locator("h1")).toHaveText("Settings")
   await accessible(page)
-  // The way back brings the Library with focus on the row it opened; a small window has only the arrow.
-  const crumb = page
-    .getByRole("navigation", { name: "Where this artifact is" })
-    .getByRole("button", { name: "Artifacts" })
-  const small = (page.viewportSize()?.width ?? 0) <= 1180
-  await (small ? page.getByRole("button", { name: "Back to Artifacts" }) : crumb).click()
+  // The way back brings the Library with focus on the row it opened.
+  await page.getByRole("button", { name: "Back to Artifacts" }).click()
   await expect(page.getByTestId("artifacts-page")).toBeVisible()
   await expect(appModel(page)).toBeFocused()
 })
@@ -137,10 +117,7 @@ test("its sidebar names who changes it and what changed", async ({ page }, info)
   await appModel(page).click()
   await expect(page.getByTestId("artifact-header")).toBeVisible()
   const side = page.getByTestId("artifact-side")
-  const showDetails = page.getByRole("button", {
-    name: "Show artifact sidebar",
-    exact: true,
-  })
+  const showDetails = page.getByRole("button", { name: /Show the agent and files$/ })
   if (await showDetails.isVisible()) await showDetails.click()
   await expect(side).toBeVisible()
   await side.getByRole("tab", { name: "Files", exact: true }).click()
@@ -178,7 +155,7 @@ test("the page sits as a framed card on a dotted canvas, with the canvas below i
   // The Agent sidebar is open: the bare band used to show under a short page at Fit.
   const side = page.getByTestId("artifact-side")
   if (!(await side.isVisible())) {
-    await page.getByRole("button", { name: /^Show artifact sidebar/ }).click()
+    await page.getByRole("button", { name: /Show the agent and files$/ }).click()
     await expect(side).toBeVisible()
   }
   const look = await canvas.evaluate((el) => {

@@ -221,13 +221,27 @@ export const BUILDS = {
   },
 } as const satisfies Record<string, BuildPoint>
 
+/** Since when the step in work is worked on: less than the first build has run. */
+export const STEP_MINUTES = 5
+
 export const doneOf = (build: BuildPoint, step: StoryStep): number => build.done[step.n - 1] ?? 0
 
-/** What the build settled on its own; the first three stand on the result page too. */
-export const BUILD_DECISIONS: { step: number; what: string }[] = [
+/**
+ * What the build settled; the first three stand on the result page too. `plan`: it changed the Plan, on
+ * the agents' own word or with the person's; the others stay in the agents' file.
+ */
+export const BUILD_DECISIONS: { step: number; what: string; plan?: "amended" | "agreed" }[] = [
   { step: 3, what: "A new limit counts from the next five-minute total" },
   { step: 1, what: "During an outage the gateway keeps its counts on disk for up to an hour" },
   { step: 4, what: "Each invoice line is rounded to the cent, as seat invoices are" },
-  { step: 1, what: "The region is part of a total’s key, so two regions never share one" },
-  { step: 2, what: "The logs are read day by day, so the warehouse stays quick for others" },
+  {
+    step: 1,
+    what: "The region is part of a total’s key, so two regions never share one",
+    plan: "amended",
+  },
+  {
+    step: 2,
+    what: "The logs are read day by day, so the warehouse stays quick for others",
+    plan: "agreed",
+  },
 ]

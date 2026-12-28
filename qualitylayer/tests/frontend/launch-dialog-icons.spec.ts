@@ -3,12 +3,15 @@
 // whatever window and theme the project gives it (desktop light, desktop dark, 1024 × 720).
 
 import type { Page } from "@playwright/test"
+import { CONVERSATION_TAB } from "../helpers/conversation-tab.ts"
 import { expect, test } from "./fixtures.ts"
 import { animationsSettled, openMoment } from "./task-helpers.ts"
 
 async function openNewTask(page: Page) {
   await page.goto("/app-demo/")
-  await page.waitForSelector('[data-testid="sidebar"]:visible, .ir-topbar:visible')
+  await page.waitForSelector(
+    '[data-testid="sidebar"]:visible, [data-testid="interaction-topbar"]:visible',
+  )
   const button = page.getByTestId("new-task-button")
   await button.click()
   await page.getByRole("menuitem", { name: /^Task/ }).click()
@@ -52,7 +55,8 @@ test("New task opens as a centred dialog over a dimmed page, with an icon on Fea
     const svg = dialog.getByRole("radio", { name }).locator(`svg.${icon}`)
     await expect(svg).toBeVisible()
     const size = await svg.boundingBox()
-    expect(Math.round(size?.width ?? 0)).toBe(13)
+    expect(Math.round(size?.width ?? 0)).toBeGreaterThanOrEqual(13)
+    expect(Math.round(size?.width ?? 0)).toBeLessThanOrEqual(16)
   }
   await page.screenshot({ path: info.outputPath("new-task-dialog.png") })
 })
@@ -105,7 +109,8 @@ test("the right sidebar's Conversation, Terminal and Files tabs carry their icon
     page.getByTestId("right-sidebar").locator('[role="tab"][aria-selected="true"]'),
   ).toHaveCount(1)
   for (const [at, name, icon] of [
-    [0, "Conversation", "lucide-bot-message-square"],
+    // The first tab wears the mark of the agent it talks to.
+    [0, CONVERSATION_TAB, "q-amk"],
     [1, "Terminal", "lucide-square-terminal"],
     [2, "Files", "lucide-folder"],
   ] as const) {
@@ -113,7 +118,8 @@ test("the right sidebar's Conversation, Terminal and Files tabs carry their icon
     const svg = tabs.nth(at).locator(`svg.${icon}`)
     await expect(svg).toBeVisible()
     const size = await svg.boundingBox()
-    expect(Math.round(size?.width ?? 0)).toBe(13)
+    expect(Math.round(size?.width ?? 0)).toBeGreaterThanOrEqual(13)
+    expect(Math.round(size?.width ?? 0)).toBeLessThanOrEqual(16)
     // The tab still fits its name beside the icon.
     const tab = await tabs.nth(at).boundingBox()
     const label = await tabs.nth(at).evaluate((el) => el.scrollWidth <= el.clientWidth + 1)

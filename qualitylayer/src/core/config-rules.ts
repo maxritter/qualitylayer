@@ -106,7 +106,7 @@ export const RUN_CHECKS = {
  * The efforts a card may hold for an agent: the levels its entry in `agents.json` lists, or any
  * level for an agent whose effort is part of its model id (it has none of its own to list).
  */
-function effortsOf(agent: StepAgent): readonly string[] {
+export function effortsOf(agent: StepAgent): readonly string[] {
   const own = AGENT_CAPABILITIES[agent].efforts
   return own.length > 0 ? own : DEFAULTS_EFFORTS
 }

@@ -1,108 +1,17 @@
-// Header, footer, and main status chrome for ReviewWorkspace.
+// What stands around the diffs of the open code: a step's own head, and where a version is another one.
 
-import { XIcon } from "lucide-react"
 import type { WalkFile, Walkthrough } from "../../core/review/walkthrough.ts"
 import { SliceFlowGraph } from "../steps/verify/SliceFlowGraph.tsx"
 import type { ReviewFileGroups } from "../timeline/Walkthrough.tsx"
-import { Switch, type SwitchWord } from "./CodeSwitch.tsx"
 import { type FileFacts, whyOf } from "./details.ts"
 import { FileHeader, type ShownAt } from "./FileHeader.tsx"
 import { newerCount } from "./freshness.ts"
 import type { FilePart } from "./parts.ts"
-import type { MarkdownMode, ReadingMode } from "./ReadingControls.tsx"
 import { ReadStatus } from "./ReadStatus.tsx"
 import type { Fresh } from "./ReviewWorkspace.tsx"
+import type { MarkdownMode, ReadingMode } from "./reading.ts"
 import { SliceBanner } from "./SliceBanner.tsx"
 import { type ReviewSource, SourceMarkdown } from "./source.tsx"
-
-/**
- * Leaves the viewer, at the right end of the header after the viewed count. It is the header's filled
- * button; while a decision waits, Finish code review holds that place instead.
- */
-export function ExitButton({ onClick }: { onClick: () => void }) {
-  return (
-    <button type="button" className="rw-btn primary" onClick={onClick}>
-      <XIcon className="size-3.5" aria-hidden="true" />
-      Exit
-    </button>
-  )
-}
-
-export function WorkspaceHeader({
-  title,
-  word,
-  read,
-  total,
-  deciding,
-  mine,
-  onClose,
-}: {
-  title: string
-  word: SwitchWord
-  read: number
-  total: number
-  deciding: boolean
-  mine: number
-  onClose: () => void
-}) {
-  const pct = total === 0 ? 0 : Math.round((read / total) * 100)
-  return (
-    <header className="rw-top">
-      <span className="rw-crumb dim">{title}</span>
-      <Switch word={word} files={total} side="code" onPage={onClose} />
-      <span className="rw-sp" />
-      <span className="rw-prog" data-testid="review-progress">
-        {read} of {total} viewed
-        <i aria-hidden="true">
-          <b style={{ width: `${pct}%` }} />
-        </i>
-      </span>
-      {deciding ? (
-        <button type="button" className="rw-btn primary" onClick={onClose}>
-          Finish code review{mine > 0 ? ` · ${mine} ${mine === 1 ? "request" : "requests"}` : ""}
-        </button>
-      ) : (
-        <ExitButton onClick={onClose} />
-      )}
-    </header>
-  )
-}
-
-/** While agents write: what is open stays as it was opened until the person asks for the newest. */
-function NewerNote({ fresh }: { fresh: Fresh }) {
-  const count = newerCount(fresh.newer)
-  if (count === 0) return null
-  return (
-    <p className="rw-newer" role="status" data-testid="newer-version">
-      Newer version of {count === 1 ? "1 file" : `${count} files`} ·{" "}
-      <button type="button" className="rw-lnk" onClick={fresh.showNewest}>
-        Show newest
-      </button>
-    </p>
-  )
-}
-
-export function WorkspaceFooter({ mine }: { mine: number }) {
-  const changeRequestLine =
-    mine > 0
-      ? `${mine === 1 ? "1 change request goes" : `${mine} change requests go`} with your decision`
-      : ""
-  return (
-    <footer className="rw-foot">
-      <span className="rw-keys">
-        <span>
-          In the file tree: <kbd>↑</kbd>
-          <kbd>↓</kbd> files
-        </span>
-        <span>
-          <kbd>Esc</kbd> exit
-        </span>
-      </span>
-      <span className="rw-sp" />
-      <span>{changeRequestLine}</span>
-    </footer>
-  )
-}
 
 export function WorkspaceMainBody({
   showDiagrams,
@@ -182,7 +91,6 @@ export function WorkspaceMainBody({
 
   return (
     <>
-      <NewerNote fresh={fresh} />
       {showDiagrams ? (
         <div className="rw-diagrams-pane" data-testid="review-diagrams-pane">
           <SliceFlowGraph

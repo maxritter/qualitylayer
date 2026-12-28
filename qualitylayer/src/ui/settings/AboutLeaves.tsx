@@ -73,7 +73,7 @@ const leaving = (advisories: Advisories): Leaving[] => [
   },
   {
     label: "Shared links",
-    hint: "To ShipStatic: the page you share, stored there for about 3 days.",
+    hint: "To ShipStatic: the page you share, for about 3 days or as long as you choose with your own key.",
     when: "Only when you make a link",
     icon: <ShareIcon className={ICON} />,
   },

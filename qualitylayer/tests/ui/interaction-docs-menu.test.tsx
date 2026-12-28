@@ -59,32 +59,20 @@ test("deleting an active task archives it only after confirmation, before deleti
   await rtl.waitFor(() => expect(calls).toEqual(["archive", "delete"]))
 })
 
-test("on a wide desktop Cost stays a button, there is no Share, and the menu does not repeat them", async () => {
+test("the row has no button for the cost or the folder, and the menu holds each once", async () => {
   const before = window.innerWidth
   Object.defineProperty(window, "innerWidth", { configurable: true, value: 1440 })
   try {
     const view = rtl.render(<TaskTopBar {...props()} />)
     expect(view.queryByRole("button", { name: "Share" })).toBeNull()
-    expect(view.getByRole("button", { name: "Cost" })).toBeTruthy()
+    expect(view.queryByRole("button", { name: "Cost" })).toBeNull()
     expect(view.queryByRole("button", { name: "Show task folder" })).toBeNull()
     rtl.fireEvent.click(view.getByRole("button", { name: "More" }))
     await view.findByRole("menu")
     expect(view.queryByRole("menuitem", { name: "Change task role" })).toBeNull()
     expect(view.getByRole("menuitem", { name: "Show task folder" })).toBeTruthy()
     expect(view.queryByRole("menuitem", { name: "Share" })).toBeNull()
-    expect(view.queryByRole("menuitem", { name: "What it cost" })).toBeNull()
-  } finally {
-    Object.defineProperty(window, "innerWidth", { configurable: true, value: before })
-  }
-})
-
-test("on a phone the cost waits in the menu", async () => {
-  const before = window.innerWidth
-  Object.defineProperty(window, "innerWidth", { configurable: true, value: 390 })
-  try {
-    const view = rtl.render(<TaskTopBar {...props()} />)
-    await chooseFromMore(rtl, view, "What it cost")
-    expect(await view.findByRole("dialog", { name: "What it cost" })).toBeTruthy()
+    expect(view.getAllByRole("menuitem", { name: "What it cost" })).toHaveLength(1)
   } finally {
     Object.defineProperty(window, "innerWidth", { configurable: true, value: before })
   }
@@ -117,11 +105,11 @@ test("Verify's header has no early exit, on the bar or in the menu", async () =>
   }
 })
 
-test("the header's Cost button opens its task's cost", async () => {
+test("What it cost reads the cost of its own task", async () => {
   const cost = mock(() => new Promise(() => {}))
   const p = props({ api: { cost } as never })
   const view = rtl.render(<TaskTopBar {...p} />)
-  rtl.fireEvent.click(await view.findByTitle("Open task cost details"))
-  expect(await view.findByText("What it cost")).toBeTruthy()
+  await chooseFromMore(rtl, view, "What it cost")
+  expect(await view.findByRole("dialog", { name: "What it cost" })).toBeTruthy()
   await rtl.waitFor(() => expect(cost).toHaveBeenCalledWith(p.task.id))
 })

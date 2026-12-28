@@ -11,11 +11,12 @@ import { defaultDoc, fileOf } from "./model.ts"
 import { explicitAttention, stoppedBuildReason } from "./run-attention.ts"
 import { type RunWindow, useOptionalRuns } from "./run-context.tsx"
 import { buildRunForTask } from "./runs-api.ts"
+import { TaskBarProvider } from "./shell/bar-slots.tsx"
 import { TaskViewContent } from "./task-view-content.tsx"
-import { type TaskViewProps, TOP_BAR_TOOLS, viewOf } from "./task-view-types.ts"
+import { type TaskViewProps, viewOf } from "./task-view-types.ts"
 import { artifactViewing, ViewingProvider } from "./viewing.tsx"
 
-export { defaultDoc, TOP_BAR_TOOLS }
+export { defaultDoc }
 
 function useTaskViewDocSelection(props: TaskViewProps) {
   const implicitPlan = useRef({
@@ -86,24 +87,25 @@ export function TaskView(props: TaskViewProps) {
   const location = resolveViewingLocation(props.task, selectedDoc, record?.taskId)
   if (chatTask)
     return (
-      <ChatPage
-        archiveRequest={props.archiveRequest}
-        onArchiveRequested={props.onArchiveRequested}
-        version={props.version}
-        onDeleted={() => props.go({ view: "home" })}
-        key={props.task.id}
-        task={chatTask}
-        doc={props.doc}
-        go={props.go}
-        onHandoffFlight={handoffFlight}
-        api={props.api}
-        reload={props.reload}
-        theme={props.theme}
-        onCopy={props.onCopy}
-        menu={props.menu}
-        plainTerminal={props.plainTerminal}
-        plainTerminalShown={props.plainTerminalShown}
-      />
+      <TaskBarProvider key={props.task.id}>
+        <ChatPage
+          archiveRequest={props.archiveRequest}
+          onArchiveRequested={props.onArchiveRequested}
+          version={props.version}
+          onDeleted={() => props.go({ view: "home" })}
+          task={chatTask}
+          doc={props.doc}
+          go={props.go}
+          onHandoffFlight={handoffFlight}
+          api={props.api}
+          reload={props.reload}
+          theme={props.theme}
+          onCopy={props.onCopy}
+          menu={props.menu}
+          plainTerminal={props.plainTerminal}
+          plainTerminalShown={props.plainTerminalShown}
+        />
+      </TaskBarProvider>
     )
   return (
     <ViewingProvider api={props.api} task={props.task.id} location={location} eligible={eligible}>

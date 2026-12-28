@@ -15,7 +15,7 @@ const chrome = findChrome()
 const drawn = (page: Page) => page.getByTestId("review-workspace").locator(".rw-host")
 
 test.skipIf(chrome === null && process.env.QUALITYLAYER_REQUIRE_RENDER !== "1")(
-  "while an agent builds, Code opens beside its progress, stands still, and takes a comment to it",
+  "while an agent builds, Code opens in its place, stands still, and takes a comment to it",
   async () => {
     const repo = await tmpRepo()
     let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined
@@ -73,17 +73,18 @@ test.skipIf(chrome === null && process.env.QUALITYLAYER_REQUIRE_RENDER !== "1")(
       const shot = async (name: string) => {
         if (shots) await page.screenshot({ path: join(shots, `${name}.png`) })
       }
-      await webExpect(page.getByTestId("stage-list")).toBeVisible()
-      const before = await page.getByTestId("code-switch").count()
+      await webExpect(page.getByTestId("board")).toBeVisible()
+      const before = await page.getByTestId("code-tab").count()
 
       await wrote("export const limit = 10\nexport const window = 5\n")
-      const toCode = page.getByTestId("code-switch").getByRole("button", { name: /^Code · / })
+      const toCode = page.getByTestId("code-tab")
       await webExpect(toCode).toBeVisible({ timeout: 45_000 })
       expect(before).toBe(0)
       await shot("1-progress")
       await toCode.click()
       const workspace = page.getByTestId("review-workspace")
-      await webExpect(workspace.getByRole("button", { name: "Progress" })).toBeVisible()
+      await webExpect(workspace).toBeVisible()
+      await webExpect(toCode).toHaveAttribute("aria-current", "page")
       await workspace.getByTitle("src/meter.ts").first().click()
       await webExpect(drawn(page)).toContainText("limit = 10")
 
@@ -95,7 +96,7 @@ test.skipIf(chrome === null && process.env.QUALITYLAYER_REQUIRE_RENDER !== "1")(
       })
       await webExpect(drawn(page)).toContainText("limit = 10")
       await shot("2-newer")
-      await newer.getByRole("button", { name: "Show newest" }).click()
+      await newer.click()
       await webExpect(drawn(page)).toContainText("limit = 20")
       await webExpect(newer).toHaveCount(0)
 
@@ -132,12 +133,15 @@ test.skipIf(chrome === null && process.env.QUALITYLAYER_REQUIRE_RENDER !== "1")(
         { env },
       )
       await webExpect(newer).toBeVisible({ timeout: 45_000 })
-      await newer.getByRole("button", { name: "Show newest" }).click()
+      await newer.click()
       const thread = page.getByTestId("comment-thread")
       await webExpect(thread).toContainText("Renamed to requestLimit.")
       await webExpect(thread).toContainText("done")
       await shot("4-answered")
-      await workspace.getByRole("button", { name: "Progress" }).click()
+      await page
+        .getByTestId("task-steps")
+        .getByRole("button", { name: /^Implement/ })
+        .click()
       await webExpect(page.getByTestId("review-workspace")).toHaveCount(0)
       expect(errors).toEqual([])
     } finally {

@@ -43,7 +43,7 @@ for (const width of [1280, 1440, 1700, 1920])
           `${cockpit.base}/?token=${cockpit.token}&in=app#/task/${encodeURIComponent(id)}/${encodeURIComponent("artifacts/incident-alerts.html")}`,
         )
         await page.waitFor(
-          "document.querySelector('.dg-bar') && document.querySelector('.rs-side')",
+          "document.querySelector('[data-testid=artifact-edit]') && document.querySelector('.rs-side')",
         )
         if (
           await page.evaluate<boolean>(
@@ -68,16 +68,16 @@ for (const width of [1280, 1440, 1700, 1920])
           )
         )
           await page.click('[data-testid="sidebar-button"]')
-        // The theme switch and the closing rail re-lay the bar out; a menu opened while it still
+        // The theme switch and the closing panel re-lay the bar out; a menu opened while it still
         // moves closes again and its item click lands on nothing (seen under a loaded runner).
         await page.waitFor(
           "document.querySelector('[data-testid=task-view]')?.dataset.rail!=='open'",
         )
         await layoutSettled(page)
-        await artifactMenu(page, "More artifact tools", "Compare artboards")
+        await artifactMenu(page, "Compare artboards")
         await page.waitFor("document.querySelector('[data-testid=artifact-workspace]')")
         await page.click('[aria-label="Back to artifact"]')
-        await page.waitFor("document.querySelector('.dg-bar')")
+        await page.waitFor("document.querySelector('[data-testid=artifact-workspace]')===null")
         await page.viewport(width, 900)
         await page.waitFor(
           "document.querySelector('[data-testid=task-view]')?.dataset.rail==='closed'",
@@ -85,7 +85,7 @@ for (const width of [1280, 1440, 1700, 1920])
         const railBefore = await page.evaluate<string | null>(
           "document.querySelector('[data-testid=task-view]')?.dataset.rail ?? null",
         )
-        await page.click('[data-testid="sidebar-button"][aria-label="Show the sidebar"]')
+        await page.click('[data-testid="sidebar-button"][aria-label$="Show the agent and files"]')
         await page.waitFor(
           "document.querySelector('[data-testid=task-view]')?.dataset.rail==='open'",
         )
@@ -108,10 +108,10 @@ for (const width of [1280, 1440, 1700, 1920])
           covered: string[]
           overflow: number
         }>(`(() => {
-            const bar = document.querySelector('.dg-bar');
+            const bar = document.querySelector('.tb-bars');
             const bounds = bar.getBoundingClientRect();
             const side = document.querySelector('.rs-side').getBoundingClientRect();
-            const buttons = [...bar.querySelectorAll('button')].filter(button => button.getBoundingClientRect().width > 0);
+            const buttons = [...bar.querySelectorAll('button')].filter(button => !button.closest('[inert]') && button.getBoundingClientRect().width > 0);
             const name = button => button.getAttribute('aria-label') || button.textContent.trim();
             return {
               sidebarWidth: side.width, barRight: bounds.right,
@@ -129,13 +129,13 @@ for (const width of [1280, 1440, 1700, 1920])
         expect(geometry.outside).toEqual([])
         expect(geometry.covered).toEqual([])
         expect(geometry.overflow).toBeLessThanOrEqual(1)
-        await artifactMenu(page, "More artifact tools", "Source and history")
+        await artifactMenu(page, "Source and history")
         await page.waitFor("document.querySelector('[data-testid=artifact-manager]')")
-        await artifactMenu(page, "More artifact tools", "Source and history")
-        await artifactMenu(page, "More artifact tools", "Compare artboards")
+        await artifactMenu(page, "Source and history")
+        await artifactMenu(page, "Compare artboards")
         await page.waitFor("document.querySelector('[data-testid=artifact-workspace]')")
         await page.click('[aria-label="Back to artifact"]')
-        await page.waitFor("document.querySelector('.dg-bar')")
+        await page.waitFor("document.querySelector('[data-testid=artifact-workspace]')===null")
         if (process.env.QUALITYLAYER_DOCS_SHOTS)
           await Bun.write(
             `${process.env.QUALITYLAYER_DOCS_SHOTS}/toolbar-sidebar-${width}-${theme}.png`,

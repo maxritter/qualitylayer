@@ -6,18 +6,18 @@ import { proofOf } from "../acceptance.ts"
 import { readAttestations } from "../attestations.ts"
 import { readableIteration, readBuildRecord } from "../docs/build-log.ts"
 import { promisedLabel, withoutPromise } from "../docs/proof-kind.ts"
-import type { ProofPoint } from "../docs/proof-list.ts"
+import type { ProofPoint, ProofStep } from "../docs/proof-list.ts"
 import type { ProofRow as RecordedRow } from "../pages/render-types.ts"
 import { collectProofRows } from "../pages/state-verify.ts"
-import { otherwiseWords, RESULT_WORDS } from "../proof-words.ts"
-import type { AcceptanceAsRun } from "../review/screen-evidence.ts"
+import { otherwiseWords, RESULT_WORDS, stepRan } from "../proof-words.ts"
+import type { AcceptanceAsRun, AcceptanceRow } from "../review/screen-evidence.ts"
 import { acceptanceAsRun } from "../review/screens-acceptance.ts"
 import { proofByChecks } from "../step-proof.ts"
 import type { Task } from "../task/store.ts"
 import { readVerifyMode } from "../task/verify-mode.ts"
 import type { ProofMode } from "./proof-section.ts"
 import { resultState } from "./result-state.ts"
-import type { ProofRow } from "./types.ts"
+import type { ProofRow, ProofRowStep } from "./types.ts"
 
 const agreed = (point: ProofPoint) => ({
   point: point.n,
@@ -26,12 +26,34 @@ const agreed = (point: ProofPoint) => ({
   label: promisedLabel(point.how),
 })
 
+const agreedStep = ({
+  id,
+  text,
+  action = text,
+  expected = "",
+  before,
+}: ProofStep | AcceptanceRow): ProofRowStep => ({
+  id,
+  action,
+  expected,
+  ...(before ? { before } : {}),
+  evidence: [],
+})
+
+const ranStep = (step: AcceptanceRow): ProofRowStep => {
+  const ran = stepRan(step)
+  return { ...agreedStep(step), ...(ran === null ? {} : { ran }), evidence: step.evidence }
+}
+
+const withSteps = (steps: ProofRowStep[]) => (steps.length === 0 ? {} : { steps })
+
 export const plannedRows = (points: readonly ProofPoint[]): ProofRow[] =>
   points.map((point) => ({
     ...agreed(point),
     state: "planned",
     words: RESULT_WORDS.planned,
     evidence: [],
+    ...withSteps(point.steps.map(agreedStep)),
   }))
 
 /** Each point with what the records say of it: its state, how it was proven and the files that show it. */
@@ -54,6 +76,7 @@ export function resultRows(
       words: RESULT_WORDS[state],
       ...(otherwise === null ? {} : { otherwise }),
       evidence: [...files.values()],
+      ...withSteps(ran?.steps.map(ranStep) ?? point.steps.map(agreedStep)),
     }
   })
 }

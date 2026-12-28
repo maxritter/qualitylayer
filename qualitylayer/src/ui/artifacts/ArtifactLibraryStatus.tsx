@@ -3,7 +3,6 @@ import { toast } from "sonner"
 import type { LastingArtifact } from "../../core/artifact/format.ts"
 import { ApiError } from "../api.ts"
 import { LoadingState } from "../kit/LoadingState.tsx"
-import { ProjectTile } from "../sidebar/ProjectTile.tsx"
 import type { ProjectFacts } from "../sidebar/project-model.ts"
 import { ArtifactOpeningBar } from "./ArtifactViewerShell.tsx"
 import type { originOf } from "./origin.ts"
@@ -163,36 +162,5 @@ export function ArchivedArtifactNotice({
         {state.restoring ? "Restoring…" : "Restore"}
       </button>
     </div>
-  )
-}
-
-export function ArtifactLibraryIdentity({
-  title,
-  facts,
-  back,
-}: {
-  title: string
-  facts: ProjectFacts
-  back(): void
-}) {
-  return (
-    <nav className="ds-crumbs" aria-label="Where this artifact is">
-      <button type="button" className="ds-crumb-link" onClick={back}>
-        Artifacts
-      </button>
-      <span className="ds-sl" aria-hidden="true">
-        /
-      </span>
-      <ProjectTile letters={facts.letters} color={facts.color} size="row" />
-      <span className="ds-pn" title={facts.label}>
-        {facts.label}
-      </span>
-      <span className="ds-sl" aria-hidden="true">
-        /
-      </span>
-      <h1 className="ds-name" data-testid="artifact-name" title={title}>
-        {title}
-      </h1>
-    </nav>
   )
 }

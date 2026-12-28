@@ -11,19 +11,19 @@ import {
   unfinishedNewTaskDraft,
   useRequestText,
 } from "./new-task-state.ts"
-import type { SharedPlan } from "./open-shared/OpenSharedDialog.tsx"
+import { isPlan, type SharedPage } from "./open-shared/shared-page.ts"
 import type { ProjectTarget } from "./ProjectPicker.tsx"
 import { INITIAL_BRANCH_STATE, type LaunchBranchState } from "./run/LaunchBranch.tsx"
 
-/** What the card starts from: the unfinished draft, or the plan Open shared handed over. */
+/** What the card starts from: the unfinished draft, or the page Open shared handed over. */
 function firstWork(
   held: NewTaskDraft | null,
-  given: SharedPlan | null | undefined,
-): { kind: "feature" | "bugfix"; shared: SharedPlan | null; start: NewTaskStart } {
+  given: SharedPage | null | undefined,
+): { kind: "feature" | "bugfix"; shared: SharedPage | null; start: NewTaskStart } {
   return {
     kind: (held?.kind ?? given?.preview.type) === "bugfix" ? "bugfix" : "feature",
     shared: held?.shared ?? given ?? null,
-    start: held?.start ?? (given ? "existing" : "plan"),
+    start: held?.start ?? (given && isPlan(given.preview) ? "existing" : "plan"),
   }
 }
 
@@ -60,11 +60,16 @@ export function useNewTaskFields(
   held: NewTaskDraft | null,
   remembered: PlanningLaunch | undefined,
 ) {
-  const [prompt, onPrompt] = useRequestText(chatCard, props.prompt, props.onPrompt)
+  const [prompt, onPrompt] = useRequestText(
+    chatCard ? (props.initialKind === "review" ? "review" : "chat") : null,
+    props.prompt,
+    props.onPrompt,
+  )
   const work = useWork(props, chatCard, held)
   const { kind, startMode, shared } = work
   const [chosenWhere, setChosenWhere] = useState(() => firstWhere(props, held, remembered))
   const [files, setFiles] = useState<File[]>(held?.files ?? [])
+  const [waiting, setWaiting] = useState<File[]>(held?.waiting ?? [])
   const [fileRevision, setFileRevision] = useState(0)
   const [asked, setAsked] = useState<DefaultsAgent | null>(() => firstAgent(props, held))
   const [picks, setPicks] = useState<Partial<Record<DefaultsAgent, Partial<PlanningDefaults>>>>(
@@ -94,6 +99,7 @@ export function useNewTaskFields(
         kind,
         start: startMode,
         files,
+        ...(waiting.length > 0 ? { waiting } : {}),
         ...(shared ? { shared } : {}),
         agent: asked,
         picks,
@@ -110,6 +116,7 @@ export function useNewTaskFields(
     kind,
     startMode,
     files,
+    waiting,
     shared,
     asked,
     picks,
@@ -125,6 +132,8 @@ export function useNewTaskFields(
     setChosenWhere,
     files,
     setFiles,
+    waiting,
+    setWaiting,
     fileRevision,
     setFileRevision,
     asked,

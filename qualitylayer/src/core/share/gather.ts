@@ -15,8 +15,11 @@ import { readComments } from "../gate/comments.ts"
 import { type Bundle, type SharedFile, textFile, textOf } from "./bundle.ts"
 import { type Cleaner, cleanerFor } from "./clean.ts"
 import { openComments } from "./comments.ts"
+import { onForeignPage } from "./foreign.ts"
 import { gatherCanvas, type SharedCanvas } from "./gather-canvas.ts"
-import { isTextFile, sharedPath } from "./paths.ts"
+import { computedWords } from "./loaded-files.ts"
+import { underNewNames } from "./named-files.ts"
+import { isTextFile, travelName } from "./paths.ts"
 import type { ShareContents } from "./types.ts"
 
 /** One HTML file shows at most this many pages behind its tabs. */
@@ -27,6 +30,10 @@ export type Gathered = Omit<Bundle, "lineage" | "sharedAt"> & {
   readable: ExportPage[]
   /** Pages of a large folder that only QualityLayer shows. */
   hidden: number
+  /** Files of its folder that stay here, by name. The reader is told how many, never which. */
+  stays?: string[]
+  /** What pages are called where they go, by their names here; the drawn pages keep those. */
+  pages?: Record<string, string>
 }
 
 export type SharedArtifact = {
@@ -59,28 +66,37 @@ async function readablePages({ entry }: SharedArtifact, clean: Cleaner): Promise
   return pages
 }
 
-type Source = Pick<Gathered, "shape" | "entry" | "files" | "omitted">
+type Source = Pick<Gathered, "shape" | "entry" | "files" | "omitted" | "stays" | "pages">
 
-/** A folder's own files: the kinds a page is made of, as the folder holds them. */
+/** Of a file whose name alone keeps it here the name is all there is to know. */
+async function folderFile(dir: string, path: string, clean: Cleaner): Promise<SharedFile> {
+  if (travelName(path) === null) return { path, bytes: new Uint8Array() }
+  const bytes = await readFile(join(dir, path))
+  return isTextFile(path)
+    ? textFile(path, clean(withoutNotice(bytes.toString("utf8"))))
+    : { path, bytes: new Uint8Array(bytes) }
+}
+
+/** A folder's own files that are the page: its pages and what they load. */
 async function folderSource(dir: string, clean: Cleaner): Promise<Result<Source>> {
   const source = await gatherArtifactSource(dir)
   if (!source.ok) return source
-  const names = source.data.files.map(({ rel }) => rel)
-  const files: SharedFile[] = []
-  for (const path of names.filter(sharedPath)) {
-    const bytes = await readFile(join(dir, path))
-    files.push(
-      isTextFile(path)
-        ? textFile(path, clean(withoutNotice(bytes.toString("utf8"))))
-        : { path, bytes: new Uint8Array(bytes) },
-    )
-  }
-  const left = names.length - files.length
+  const all: SharedFile[] = []
+  for (const { rel } of source.data.files) all.push(await folderFile(dir, rel, clean))
+  const loaded = await onForeignPage("files", all)
+  if (!loaded.ok) return loaded
+  const { files, left: stays, computed, pages } = loaded.data
+  const left = stays.length
   return ok({
     shape: "folder",
-    entry: source.data.entry,
+    entry: pages[source.data.entry] ?? source.data.entry,
     files,
-    omitted: left === 0 ? [] : [`${left} ${left === 1 ? "file" : "files"} no page is made of`],
+    pages,
+    omitted: [
+      ...(left === 0 ? [] : [`${left} ${left === 1 ? "file" : "files"} the page does not load`]),
+      ...computedWords(computed),
+    ],
+    ...(left === 0 ? {} : { stays: [...stays, ...computedWords(computed)] }),
   })
 }
 
@@ -98,8 +114,14 @@ async function artifactSource(
 ): Promise<Result<Source>> {
   const { folder } = artifact.entry
   const [shown] = readable
-  if (folder && !isAppSource(artifact)) return folderSource(folder.dir, clean)
   const own = singleSource(shown?.html ?? "")
+  if (folder && !isAppSource(artifact)) {
+    const source = await folderSource(folder.dir, clean)
+    // A first page under a name not every system can store goes as one page that needs nothing else.
+    if (source.ok && !source.data.files.some(({ path }) => path === source.data.entry))
+      return ok({ ...own, omitted: ["the folder's own files, for the name of its first page"] })
+    return source
+  }
   return ok(isAppSource(artifact) ? { ...own, omitted: ["the application's source"] } : own)
 }
 
@@ -123,6 +145,16 @@ async function canvasesOf(
     canvases.push(entry.folder ? canvas : { ...canvas, path: "index.html.json" })
   }
   return { canvases, omitted }
+}
+
+/** The canvases of the pages that go; of a folder that goes as one page, that page's. */
+function standing(canvases: SharedFile[], { shape, files }: Source, shown?: string): SharedFile[] {
+  if (shape !== "page")
+    return canvases.filter(({ path }) => files.some((file) => `${file.path}.json` === path))
+  return canvases
+    .filter(({ path }) => path === "index.html.json" || path === `${shown}.json`)
+    .slice(0, 1)
+    .map((canvas) => ({ ...canvas, path: "index.html.json" }))
 }
 
 /** A structured design, in the Library or opened from a share: there a drawn page stands beside its files. */
@@ -152,7 +184,7 @@ export async function gatherArtifact(
   const readable = await readablePages(artifact, clean)
   const source = await artifactSource(artifact, readable, clean)
   if (!source.ok) return source
-  const canvas = await canvasesOf(ctx, artifact, clean)
+  const canvas = underNewNames(await canvasesOf(ctx, artifact, clean), source.data.pages ?? {})
   const meta = artifactMeta(readable[0]?.html ?? "", entry.name)
   const docs = new Set(
     entry.folder
@@ -165,7 +197,7 @@ export async function gatherArtifact(
     purpose: clean(lasting?.config.purpose ?? meta.purpose),
     ...source.data,
     omitted: [...source.data.omitted, ...canvas.omitted],
-    canvases: canvas.canvases,
+    canvases: standing(canvas.canvases, source.data, readable[0]?.file),
     documents: [],
     designs: [],
     comments: openComments(await readComments(ctx, commentsHolder(ctx, home)), docs, clean),

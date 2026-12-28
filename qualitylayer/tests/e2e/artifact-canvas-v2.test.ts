@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test"
 import { join } from "node:path"
 import type { Page } from "@playwright/test"
+import { showVariations } from "../helpers/artifactView.ts"
 import { findChrome, pairedUrl } from "../helpers/chrome.ts"
 import { chromium } from "../helpers/chromium.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
@@ -78,7 +79,7 @@ test.skipIf(!chrome)(
 
       const button = (name: string) => view.getByRole("button", { name, exact: true }).first()
       await webExpect(button("Screen map")).toHaveCount(0)
-      await view.getByRole("radio", { name: /^Variations/ }).click({ timeout: 45_000 })
+      await showVariations(view)
       const live = view.frameLocator(".av-live iframe")
       // A click before the page inside listens selects nothing; a person clicks again.
       await webExpect(async () => {
@@ -177,7 +178,7 @@ test.skipIf(!chrome)(
         await view.route(integration, (route) => route.fulfill({ json: { ok: true, installed } }))
         await view.reload()
         await entered(view)
-        await view.getByRole("radio", { name: /^Variations/ }).click()
+        await showVariations(view)
         await view.locator(".av-grip").last().click()
         await webExpect(button("Product context")).toHaveCount(installed ? 1 : 0)
         await button("Preview").click()
@@ -209,7 +210,7 @@ test.skipIf(!chrome)(
       expect(content).not.toContain("<script")
       await view.reload()
       await entered(view)
-      await view.getByRole("radio", { name: /^Variations/ }).click()
+      await showVariations(view)
       await webExpect(view.locator(".av-scene")).toHaveCount(3)
       await view.locator(".av-grip").last().click()
       await view
@@ -260,7 +261,7 @@ test.skipIf(!chrome)(
       await webExpect(view.locator(".av-note")).toHaveText("Check this label")
       await view.reload()
       await entered(view)
-      await view.getByRole("radio", { name: /^Variations/ }).click()
+      await showVariations(view)
       await webExpect(view.locator(".av-note")).toHaveText("Check this label")
       await webExpect(view.locator(".av-grip").filter({ hasText: "Checkout" })).toHaveCount(1)
       await button("Remove view").click()

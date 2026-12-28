@@ -1,6 +1,7 @@
 import { hasExistingThemeToggle } from "../core/export/theme-toggle.ts"
 import type { ExportFile, ExportInput, ExportPage } from "../core/export/types.ts"
 import { zip } from "../core/export/zip.ts"
+import type { CommentLayer } from "../core/share/comment-layer.ts"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
 import { withoutBridge } from "./artifact-bridge.ts"
 import { designBodies } from "./export-design.ts"
@@ -16,6 +17,7 @@ import {
 import { leavesWhole, liveDocument, runsScripts } from "./export-live.ts"
 import { markdownDocument, richDocument } from "./export-markdown.ts"
 import { withAllViews } from "./export-views.ts"
+import { withDiagrams } from "./page-diagrams.ts"
 
 let exporting = false
 
@@ -118,6 +120,7 @@ async function buildRenderedExport(
   ctx: Ctx,
   input: ExportInput,
   assets: ReturnType<typeof suppliedAssets>,
+  layer: CommentLayer | null,
 ): Promise<BuiltExport> {
   if (input.format === "png") {
     const pictures = await renderPagePictures(ctx, input, assets)
@@ -125,7 +128,7 @@ async function buildRenderedExport(
   }
   if (input.format === "html" && input.pages.some(runsScripts) && input.pages.every(leavesWhole))
     return {
-      file: utf8Bytes(liveDocument(input.title, input.pages)),
+      file: utf8Bytes(liveDocument(input.title, input.pages, layer?.list)),
       extension: "html",
       type: "text/html;charset=utf-8",
     }
@@ -138,6 +141,7 @@ async function buildRenderedExport(
   const { bodies, warning } = await designBodies(ctx, printed, assets)
   const html = htmlDocument(input.title, bodies, "", {
     turnsDark: input.format === "html" && !hasOwnToggle ? turnsDark(input.pages) : null,
+    comments: input.format === "html" ? (layer?.pins ?? "") : "",
   })
   if (input.format === "html") {
     return { file: utf8Bytes(html), extension: "html", type: "text/html;charset=utf-8" }
@@ -151,8 +155,22 @@ async function buildRenderedExport(
   }
 }
 
+/** In a Markdown file a diagram stays Mermaid's own text, which GitHub and most readers draw. */
+async function withDrawnPages(ctx: Ctx, input: ExportInput): Promise<ExportInput> {
+  if (input.format === "markdown" && !input.copy) return input
+  const pages: ExportPage[] = []
+  for (const page of input.pages)
+    pages.push({ ...page, html: (await withDiagrams(ctx, page.html)).html })
+  return { ...input, pages }
+}
+
 /** Already-read App content only: no project paths, permanent output directory or extra read authority. */
-export async function exportFile(ctx: Ctx, value: unknown): Promise<Result<ExportFile>> {
+export async function exportFile(
+  ctx: Ctx,
+  value: unknown,
+  /** The comments that travel with a shared page; the App's own exports have none. */
+  layer: CommentLayer | null = null,
+): Promise<Result<ExportFile>> {
   if (exporting) {
     return err({
       code: "bad_args",
@@ -161,13 +179,13 @@ export async function exportFile(ctx: Ctx, value: unknown): Promise<Result<Expor
   }
   exporting = true
   try {
-    const input = parseExportInput(value)
+    const input = await withDrawnPages(ctx, parseExportInput(value))
     const assets = suppliedAssets(input)
     const stem = exportStem(input.name)
     const built =
       input.format === "markdown"
         ? await buildMarkdown(ctx, input, stem, assets)
-        : await buildRenderedExport(ctx, input, assets)
+        : await buildRenderedExport(ctx, input, assets, layer)
     if (built.file.length > MAX_BYTES) throw new Error("Export exceeds 20 MiB")
     return ok({
       name: `${stem}.${built.extension}`,

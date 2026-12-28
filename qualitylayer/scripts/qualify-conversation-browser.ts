@@ -9,9 +9,10 @@ const TOOL_ROW =
 
 export function conversationViewControls(page: Page) {
   const picker = page.getByRole("radiogroup", { name: "Show the agent as" })
+  // The panel's first tab is named after its agent: "Claude Code conversation".
   const control = (name: "Conversation" | "Terminal") =>
     page
-      .getByRole("tab", { name, exact: true })
+      .getByRole("tab", { name: new RegExp(`${name}$`, "i") })
       .or(picker.getByRole("radio", { name, exact: true }))
   const selected = async (view: Locator) =>
     (await view.getAttribute(

@@ -19,8 +19,8 @@ Open **Settings** with the gear at the bottom of the sidebar. **Find a setting**
 
 | Setting | Choices |
 | --- | --- |
-| **Default for new tasks** | The factory a new task starts with: **Standard** (default) or another built-in task factory. **Customize Standard defaults** opens Standard's own settings. It never starts, stops or changes an automation, and **New task** still lets you pick another factory for one task |
-| **Repository overrides** | Repositories that follow the default are one count. **Add override** picks a repository, then its factory, built-ins or the repository's own task factories. A pinned repository keeps its factory when the default changes; **Follow default** removes the pin |
+| **Default for new tasks** | **Standard** (default) or another built-in task factory. **New task** still lets you pick another one, and automations are not affected. **Customize Standard defaults** opens Standard's own settings |
+| **Repository overrides** | **Add override** pins a repository to a built-in factory or one of its own. It keeps that factory when the default changes; **Follow default** removes the pin |
 | **Offer QualityLayer** | On (default): your agent asks once when you ask it to plan without naming QualityLayer |
 | [Your instructions](#instructions) | Standing instructions for every task |
 | **Answer questions in** · **Approve in** | **In the App** or **In my own agent**. Both places always accept your answer; the first one counts ([guide](../work-in-your-agent.mdx#where)) |
@@ -29,12 +29,12 @@ Open **Settings** with the gear at the bottom of the sidebar. **Find a setting**
 
 ### Standard's defaults {#standard-defaults}
 
-These live in the Standard factory; **Customize Standard defaults** opens them.
+These live in the Standard factory; **Customize Standard defaults** opens them. They count on this computer, for every repository or only for one you pick there. **Reset** takes a change back.
 
 | Setting | Choices |
 | --- | --- |
-| **Plan approval** · **Final approval** | **Ask me** (default) or **Skip**. New tasks take them; open tasks keep what they started with. `qualitylayer task start … --gates verify-only` skips the Plan approval for one task |
-| **Session mode** | **Same session** (default) builds where the Plan was written. **Fresh session** starts once the planner's turn ends, with the Builder’s model and effort. In your own agent you get a prompt to paste into the fresh session. Change it for one task from **Approve Plan ▾** |
+| **Your approval** in Plan and in Verify | **Ask me** (default) or **Skip**. New tasks take them; open tasks keep what they started with. `qualitylayer task start … --gates verify-only` skips the Plan approval for one task |
+| **Session** | **Same session** (default) builds where the Plan was written. **Fresh session** starts a new one with the Builder’s model and effort; in your own agent you get a prompt to paste there. **Approve Plan ▾** changes it for one task |
 | [Independent review](#independent-review) | **Off**, **Auto** (default) or **Always** |
 | **Design review** | **Off** (default), **Auto** for substantial UI designs, or **Always** for every finished design. Wireframes are never reviewed |
 | [Second opinion](#second-opinion) | **Off** (default), **Auto** or **Always**; needs a second coding agent |
@@ -46,10 +46,10 @@ What each approval asks of you:
 | Setting | The Plan | The result in Verify |
 | --- | --- | --- |
 | Both on **Ask me** | You approve it | You approve it |
-| **Plan approval** on **Skip** | Approved for you; the build starts | You approve it |
-| **Final approval** on **Skip** | Also approved for you | Your agents work to the end without stopping; you still review it |
+| Plan on **Skip** | Approved for you; the build starts | You approve it |
+| Verify on **Skip** | Also approved for you | Your agents work to the end without stopping; you still review it |
 
-A review row that is on shows the agent and model that run it; [Models](#models) sets them. Auto and Always start extra agent runs.
+The panel names the agent, model and effort of each role; a change there counts for every factory, as in [Models](#models). Auto and Always start extra agent runs.
 
 ### Your instructions {#instructions}
 
@@ -78,9 +78,9 @@ Add one in **Your instructions** › **Steps**, ask your agent ("Add a Wiz scan 
 
 A fresh agent that did not write the code checks each result you approved in [Verify](../steps/verify.mdx).
 
-- **Auto** (default): skips small tasks; reviews full tasks and changes that touch sign-in, secrets, billing or other trust boundaries. On a small task your agent's own recorded checks prove each result, and the independent review shows as **not needed**.
+- **Auto** (default): skips small tasks; reviews full tasks and changes that touch sign-in, secrets, billing or other trust boundaries. On a small task your agent's own recorded checks prove each result, and the independent review shows as **Not needed**.
 - **Always**: every Verify round.
-- **Off**: Verify shows the review as not needed.
+- **Off**: Verify shows the review as **Not run · off in Settings**.
 
 With an agent's `helpers` model set to `session` ([Models](#models)), the lead session reviews its own work and Verify marks the review as not independent.
 
@@ -94,7 +94,7 @@ Another installed agent reads the work without editing files.
 
 The reviewer is the first agent here from another model family, so GPT reviews Claude and Claude reviews GPT. To pick the agent, model and effort yourself, use **Second opinion** in [Models](#models) or run `qualitylayer settings set secondOpinion.reviewers.claude-code '{"agent":"codex","model":"gpt-6.3-astra","effort":"high"}'`; if that agent is not installed or signed in, the default reviews.
 
-<Note>A feature can also take up to two extra planners (agent, model and effort) in **New task**, or with `qualitylayer task start "<request>" --planners agent:model[:effort],…`. Each must be an installed agent other than the one that plans. They review its Plan in place of the second opinion, even with **Second opinion** Off; two answer each other in a second round. Each review round is an extra paid planning run.</Note>
+<Note>For a feature, **New task** also offers up to two extra planners: installed agents other than the one that plans (`--planners agent:model[:effort],…` by command). They review its Plan in place of the second opinion, even with **Second opinion** Off; two answer each other in a second round. Each review round is an extra paid planning run.</Note>
 
 <details>
 <summary>How the default reviewer is picked</summary>
@@ -113,9 +113,12 @@ Scans run on your computer and cost no model tokens.
 | --- | --- |
 | **Auto** (default) | In Verify, on the changed files only: Betterleaks for secrets, OSV-Scanner when a lockfile changes, zizmor when `.github/workflows/` changes, OpenGrep on code |
 | **Always** | The same, plus a secrets scan of the files edited in each turn |
-| **Off** | No scans, unless you run `qualitylayer verify --security` |
+| **Off** | No scans, unless you run `qualitylayer verify --security` or the task's own factory asks for them |
 
-**Dependency advisories**: **osv.dev** sends the names and versions of a changed lockfile's packages to Google's open vulnerability database; your code stays here. **Local copy** downloads that database the first time a project needs it (about 250 MB for npm and PyPI) and keeps it up to date from Google's servers; your package names stay on this computer. See [Code health](code-health.mdx#security-scans).
+**Dependency advisories** has two choices ([Code health](code-health.mdx#security-scans)):
+
+- **osv.dev** sends the names and versions of a changed lockfile's packages to Google's open vulnerability database. Your code stays here.
+- **Local copy** downloads that database from Google when a project first needs it (about 250 MB for npm and PyPI) and keeps it up to date. Your package names stay here too.
 
 ## Agents {#defaults}
 
@@ -168,7 +171,7 @@ Set these defaults with `qualitylayer settings set <key> <value>`. Replace `<age
 | `models.<agent>.design` | Design review model |
 | `secondOpinion.reviewers.<agent>` | [Agent, model and effort for a second opinion](#second-opinion), keyed by the agent whose work it reviews |
 
-For example, `qualitylayer settings set models.codex.helpers gpt-6.2-sol` sets the helper model. `qualitylayer settings set models.codex.design gpt-6.3-astra` sets the design review model.
+For example, `qualitylayer settings set implement.defaults.codex.subagents gpt-6.2-sol` sets the model for Codex build subagents, and `qualitylayer settings set models.codex.design gpt-6.3-astra` the one for design reviews.
 
 ## Sessions {#sessions}
 
@@ -182,13 +185,21 @@ For example, `qualitylayer settings set models.codex.helpers gpt-6.2-sol` sets t
 
 ## Machines {#machines}
 
-Work on another Linux or macOS computer, or a dev container, over ssh ([guide](../machines.mdx)). **Add machine** takes `user@host`, a Mac nearby, a host from your ssh config or a running dev container. It installs QualityLayer there and activates your licence key, asking for the password at most once and storing none. The sidebar's head then switches between **This computer** and each machine.
+Work on another Linux or macOS computer, or a dev container, over ssh ([guide](../machines.mdx)). **Add machine** installs QualityLayer there and activates your licence key. The sidebar's head then switches between **This computer** and each machine.
 
-A machine keeps working while this computer sleeps. One that is down says why and offers the fix: **Try now**, **Pair again** or **Trust new key**. **Remove…** also takes QualityLayer's key off it; tick **Also release its licence** to free the activation.
+A machine that is down says why and offers the fix: **Try now**, **Pair again** or **Trust new key**. **Remove…** also takes QualityLayer's key off it; tick **Also release its licence** to free the activation.
 
 ## Memory {#memory}
 
-**Remember useful lessons** and **Lessons in every session** switch capture and recall. **Saved memories** lets you search, pin or retire lessons, including **Yours**, the lessons about you. **Share through Git** exports eligible project lessons for your next commit; personal lessons stay local. **Manage projects** picks which ([Project memory](../memory.mdx)). **Lessons from removed projects** appears when a project's folder is gone and moves its lessons to a current project. [Product lookups](commands.mdx#artifacts) follow the active project even when lessons are paused.
+| Setting | What it does |
+| --- | --- |
+| **Remember useful lessons** | Saves new lessons |
+| **Lessons in every session** | Gives them to your agents |
+| **Saved memories** | Search, pin or retire lessons, including **Yours**, the lessons about you |
+| **Share through Git** | Exports eligible lessons for your next commit, for the projects you pick under **Manage projects**. Personal lessons stay local |
+| **Lessons from removed projects** | Appears when a project's folder is gone, and moves its lessons to a current project |
+
+[Product lookups](commands.mdx#artifacts) follow the active project even when lessons are paused. More in [Project memory](../memory.mdx).
 
 ## Git and editor {#git-and-editor}
 
@@ -198,11 +209,18 @@ QualityLayer never commits on its own. Verify always reads `git diff <base>...HE
 | --- | --- |
 | **Tools** | Whether Git and the GitHub CLI (`gh`) are signed in; pull requests need `gh` |
 | **Open files and folders in** | VS Code, Cursor, Zed, Finder, Terminal or a **Custom editor** (program and arguments; the path goes last) |
-| **Watch pull requests** | On (default): a failing check, a change request or a conflict wakes the task's agent, up to 3 times a day per pull request; reviewers' new comments up to 2 more. It commits a fix, and you push it. Never with less than 10 % of your plan left |
+| **Watch pull requests** | On (default): a failing check, a change request or a conflict wakes the task's agent, up to 3 times a day per pull request. New comments can wake it 2 more times. It commits a fix; you push it. Nothing wakes it with less than 10 % of your plan left |
 
 ## Permissions {#permissions}
 
-What local components, commands, views and automations may run in a checkout. It has no row in the sidebar: search for it (or for **component trust**), or choose **Permissions** in a repository factory's **⋯** menu, which opens that checkout. Every factory in a checkout shares its permissions. Each grant shows its SHA-256 digest to copy, what it may do, when you granted it, and **Revoke**. A changed file asks again; revoking stops queued runs that hold the older approval.
+What local components, commands, views and automations may run in a checkout; all its factories share this. To open it, search for **Permissions** or **component trust**, or use a repository factory's **⋯** menu. It has no row in the sidebar.
+
+- Each grant shows what it may do, when you granted it, its SHA-256 digest to copy, and **Revoke**.
+- A changed file asks again. Revoking stops queued runs that hold the older approval.
+
+## Sharing {#sharing}
+
+**Your links** lists every [link](../artifacts.mdx#share) that still works. **ShipStatic key** is optional: with it you can delete new links and choose how long they work.
 
 <span id="automations"></span>
 
@@ -219,7 +237,7 @@ Send task events to a URL or a command. See [Automations](../automations.mdx).
 | Setting | Choices |
 | --- | --- |
 | **Mode** | **System**, **Light** or **Dark**. Each mode keeps its own theme |
-| **Theme** | 56 themes; **Graphite** is the dark default and **Daylight** the light one. **Create** starts from the selected theme; **Import** takes a QualityLayer or VS Code theme file (up to 1 MiB); **Export** downloads yours |
+| **Theme** | 56 themes; **Graphite** (dark) and **Daylight** (light) are the defaults. **Create** your own, **Import** a QualityLayer or VS Code theme file (up to 1 MiB), or **Export** yours |
 | **Text size** | 90 %, 100 % (default), 115 % or 130 %. ⌘+ / ⌘− resize, ⌘0 resets (Ctrl on Windows and Linux). A browser tab uses its own zoom |
 | **Font** | Geist (default), System or Atkinson Hyperlegible. Code and the terminal keep their own fonts |
 | **Animations** | **Follow system** (default), **Full** or **Reduced** |
@@ -243,13 +261,17 @@ Send task events to a URL or a command. See [Automations](../automations.mdx).
 
 ## Licence {#licence}
 
-Your plan or trial, and **Open billing account**. The trial has everything for 14 days, once per computer, without a card. To use a key you [bought](https://qualitylayer.dev/pricing), choose **Enter key…** and paste it; Setup has the same field. From a terminal: `qualitylayer licence activate <key>`. On Windows before the command is on your path, run `& "$env:LOCALAPPDATA\QualityLayer\qualitylayer-cli.exe" licence activate <key>` in PowerShell.
+Your plan or trial, and **Open billing account**. The trial has everything for 14 days, once per computer, without a card. To use a key you [bought](https://qualitylayer.dev/pricing), choose **Enter key…** and paste it; Setup has the same field.
 
-A key works on 5 computers, [machines](#machines) included; on Business, each assigned seat has its own key. When all 5 are in use, release one under **Licence keys** in your [billing account](https://qualitylayer.dev/billing), run `qualitylayer licence deactivate` on the old computer, or write to hello@qualitylayer.dev.
+- **From a terminal:** `qualitylayer licence activate <key>`. On Windows before the command is on your path, run `& "$env:LOCALAPPDATA\QualityLayer\qualitylayer-cli.exe" licence activate <key>` in PowerShell.
+- **Computers:** a key works on 5, [machines](#machines) included; on Business, each assigned seat has its own key.
+- **All 5 in use?** Release one under **Licence keys** in your [billing account](https://qualitylayer.dev/billing), run `qualitylayer licence deactivate` on the old computer, or write to hello@qualitylayer.dev.
 
 ### Updates with a licence bought once {#licence-updates}
 
-An Individual licence includes a year of updates. Every version from 16 on that comes out in that year keeps working afterwards, even offline. A version that comes out later is not installed; QualityLayer names it and offers **Add a year of updates**. If updates still run, the new year starts when they end; otherwise it starts the day you buy it.
+An Individual licence includes a year of updates. Every version from 16 on that comes out in that year keeps working afterwards, even offline.
+
+A version that comes out later is not installed; QualityLayer names it and offers **Add a year of updates**. The new year starts when the current one ends, or on the day you buy it if yours is already over.
 
 A subscription includes updates for as long as you keep it, and works offline for up to 7 days after the last licence check.
 

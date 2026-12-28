@@ -13,6 +13,7 @@ import {
   parsePageOutline,
   sectionAt,
 } from "../../core/factory/page-outline.ts"
+import { topicOf } from "../../core/factory/page-topics.ts"
 import { Button } from "../components/ui/button.tsx"
 import type { FactoryPageFile, PageBlock } from "./factory-pages.ts"
 import { sectionHeading, sectionTitle } from "./standard-pages.ts"
@@ -198,6 +199,11 @@ export function SectionList({
   const [draft, setDraft] = useState(() => rowsOf(page.text, page.surface))
   if (draft.text !== page.text) setDraft(rowsOf(page.text, page.surface))
   const { rows, tail } = draft
+  // A topic has its own switch above; its lines stay in the text these rows are written back to.
+  const own = rows.flatMap(({ item }, index) => {
+    const settled = item.title === item.original.title && !item.onlyIf && !item.block
+    return settled && topicOf(item.title, page.surface) !== undefined ? [] : [index]
+  })
   const list = useRef<HTMLOListElement>(null)
   const focus = useRef<number | null>(null)
   useLayoutEffect(() => {
@@ -217,11 +223,11 @@ export function SectionList({
     onChange(text)
   }
   function move(index: number, offset: number) {
-    const next = index + offset
+    const next = own[own.indexOf(index) + offset] ?? -1
     const a = rows[index]
     const b = rows[next]
     if (!a || !b) return
-    focus.current = next
+    focus.current = own.indexOf(next)
     commit(rows.with(index, { ...a, item: b.item }).with(next, { ...b, item: a.item }))
   }
   function remove(index: number) {
@@ -229,7 +235,7 @@ export function SectionList({
     commit(remaining.rows, remaining.tail)
   }
   function add() {
-    focus.current = rows.length
+    focus.current = own.length
     const next = withNewRow(draft)
     commit(next.rows, next.tail)
   }
@@ -240,24 +246,26 @@ export function SectionList({
   return (
     <>
       <ol className="fac-section-list" ref={list}>
-        {rows.map(({ group, item }, index) => (
-          <Fragment key={item.key}>
-            {group && group !== rows[index - 1]?.group && (
-              <li className="fac-section-group">
-                <b>{group.title}</b> {group.hint}
-              </li>
-            )}
-            <Row
-              item={item}
-              index={index}
-              count={rows.length}
-              blocks={blocks}
-              update={(patch) => update(index, item, patch)}
-              move={(offset) => move(index, offset)}
-              remove={() => remove(index)}
-            />
-          </Fragment>
-        ))}
+        {rows.map(({ group, item }, index) =>
+          own.includes(index) ? (
+            <Fragment key={item.key}>
+              {group && group !== rows[index - 1]?.group && (
+                <li className="fac-section-group">
+                  <b>{group.title}</b> {group.hint}
+                </li>
+              )}
+              <Row
+                item={item}
+                index={own.indexOf(index)}
+                count={own.length}
+                blocks={blocks}
+                update={(patch) => update(index, item, patch)}
+                move={(offset) => move(index, offset)}
+                remove={() => remove(index)}
+              />
+            </Fragment>
+          ) : null,
+        )}
       </ol>
       <Button size="sm" variant="outline" onClick={add}>
         <PlusIcon />

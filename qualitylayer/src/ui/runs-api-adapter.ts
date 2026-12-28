@@ -10,6 +10,7 @@ import type { ControlRequest, RunSummary, StartRequest } from "../core/run/contr
 import type { TurnChanges } from "../core/run/turn-snapshots.ts"
 import { createTerminalView } from "./agent-window/view.ts"
 import { subscribeEventCount } from "./hooks.ts"
+import { permissionAnswered } from "./permission-toasts.ts"
 import type { RunAdapter } from "./run-context.tsx"
 import { parseSourceSupported, type RunSupport } from "./runs-api.ts"
 import {
@@ -123,7 +124,10 @@ export function createRunAdapter(fetcher: FetchRun = (...args) => fetch(...args)
         "The subagent conversation could not be read.",
       ),
     attachFiles: (run, draft, files) => attachRunFiles(fetcher, run, draft, files),
-    answerApproval: (run, approval, answer) => answerRunApproval(fetcher, run, approval, answer),
+    answerApproval: async (run, approval, answer) => {
+      await answerRunApproval(fetcher, run, approval, answer)
+      permissionAnswered(run, answer)
+    },
     answerPicker: (run, answer, proof, upload) =>
       answerRunPicker(fetcher, run, answer, proof, upload),
     support: () => support,

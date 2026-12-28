@@ -18,6 +18,7 @@ import { routeHash } from "../../src/ui/hooks-route-hash.ts"
 import { findChrome, pairedUrl } from "../helpers/chrome.ts"
 import { chromium } from "../helpers/chromium.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
+import { openFact } from "../helpers/task-facts.ts"
 import { replaceBody, TASK_PLAN, TASK_PLAN_AGENTS } from "../helpers/taskDocs.ts"
 import { ensureBuilt, tmpRepo } from "../helpers/tmpRepo.ts"
 import {
@@ -142,6 +143,18 @@ test.skipIf(chrome === null && process.env.QUALITYLAYER_REQUIRE_RENDER !== "1")(
     const { browser, page, frame, errors } = await openApp(at)
     const { route, version, hash } = at
     try {
+      // The planner writes another version as Edit is pressed: Edit begins on that one.
+      await Bun.write(at.file, PAGE.replace("<td>Nothing</td>", "<td>Something</td>"))
+      await page.getByTestId("stop-edit").click()
+      await webExpect(frame.locator("td").nth(1)).toHaveText("Something")
+      await type(page, "td >> nth=1", " new")
+      await webExpect.poll(() => Bun.file(at.file).text()).toContain("<td>Something new</td>")
+      await page.getByRole("button", { name: "Undo", exact: true }).click()
+      await webExpect.poll(() => Bun.file(at.file).text()).toContain("<td>Something</td>")
+      await page.getByTestId("edit-done").click()
+      await Bun.write(at.file, PAGE)
+      await webExpect(frame.locator("td").nth(1)).toHaveText("Nothing")
+
       const top = () => frame.locator("h1").evaluate((el) => el.getBoundingClientRect().top)
       const before = [await top(), await page.locator(".stop-frame iframe").boundingBox()]
       const read = await version()
@@ -151,8 +164,9 @@ test.skipIf(chrome === null && process.env.QUALITYLAYER_REQUIRE_RENDER !== "1")(
       expect([await top(), await page.locator(".stop-frame iframe").boundingBox()]).toEqual(before)
       await type(page, "p.lead", " Nothing else.")
       await type(page, "td >> nth=1", " at all")
-      await webExpect(page.getByTestId("edit-count")).toHaveText("2 changes")
-      await page.getByRole("button", { name: "Align center" }).click()
+      await webExpect(page.getByTestId("edit-count")).toHaveText("2 edits")
+      await page.getByTestId("spot-tools").getByRole("button", { name: "Alignment" }).click()
+      await page.getByRole("menuitemradio", { name: "Align center" }).click()
       await until(() => Bun.file(at.file).size > PAGE.length + 30)
       await shot(page, "real-plan-edit")
 
@@ -227,7 +241,8 @@ test.skipIf(chrome === null && process.env.QUALITYLAYER_REQUIRE_RENDER !== "1")(
       // Approved: the page is fixed, on the screen and for anyone who asks the server.
       await page.goto(`${at.server.base}/${hash}`)
       await page.reload()
-      await webExpect(page.getByTestId("stop-annotate")).toBeVisible()
+      await webExpect(frame.locator("h1")).toHaveText("Print the version")
+      await webExpect(page.getByTestId("task-more")).toBeVisible()
       await webExpect(page.getByTestId("stop-edit")).toHaveCount(0)
       const late = await at.server.api(
         `${route}/artifacts/${encodeURIComponent("artifacts/page-plan.html")}/edit`,
@@ -255,10 +270,13 @@ test.skipIf(chrome === null && process.env.QUALITYLAYER_REQUIRE_RENDER !== "1")(
     const comments = async () => readComments(at.ctx, await at.load())
     try {
       await page.getByTestId("stop-edit").click()
-      // Its versions are there while it is edited; restoring one shows it at once, behind the dialog.
       await type(page, "h1", " once")
-      await webExpect(page.getByTestId("edit-count")).toHaveText("1 change")
-      await page.getByTestId("edit-source").click()
+      await webExpect(page.getByTestId("edit-count")).toHaveText("1 edit")
+      await page.getByTestId("edit-done").click()
+      await webExpect(page.getByTestId("stop-edit")).toBeVisible()
+      // Its versions are one click away in the menu; restoring one shows it at once, behind the dialog.
+      await page.getByTestId("task-more").click()
+      await page.getByTestId("stop-source-open").click()
       await webExpect(page.getByRole("textbox", { name: "HTML source" })).not.toHaveValue("")
       await shot(page, "real-source")
       await page.getByRole("radio", { name: "History" }).click()
@@ -271,34 +289,41 @@ test.skipIf(chrome === null && process.env.QUALITYLAYER_REQUIRE_RENDER !== "1")(
       expect(await Bun.file(at.file).text()).toBe(PAGE)
       await page.keyboard.press("Escape")
       await webExpect(page.getByTestId("stop-source")).toHaveCount(0)
-      await webExpect(page.getByTestId("edit-count")).toHaveText("")
+      await page.getByTestId("stop-edit").click()
+      // Its agent heard of the first words, so taking them back is an edit it has not heard of yet.
+      await webExpect(page.getByTestId("edit-count")).toHaveText("1 edit · 1 comment")
       await type(page, "h1", " twice")
-      await webExpect(page.getByTestId("edit-count")).toHaveText("1 change")
+      await webExpect(page.getByTestId("edit-count")).toHaveText("1 edit · 1 comment")
       await page.getByTestId("edit-done").click()
-      await webExpect(page.getByTestId("stop-comments")).toBeVisible()
-      await page.getByText("Your comment", { exact: true }).click()
-      await webExpect(page.getByText("You edited 1 passage.")).toBeVisible()
+      await openFact(page, "stop-comments")
+      await webExpect(page.getByText("You edited 1 passage.").last()).toBeVisible()
       await shot(page, "done-comments")
-      const [kept] = await comments()
+      const all = await comments()
+      expect(all).toHaveLength(2)
+      const kept = all.at(-1)
       expect(kept?.remark).toContain("Print the version twice")
       expect(kept?.delivered).not.toBe(true)
       expect(typedText(at.typed)).toBe("")
 
-      await page.getByTestId("stop-annotate").click()
-      await frame.locator("p.lead").click()
+      await page.keyboard.press("Escape")
+      await webExpect(page.getByTestId("fact-panel")).toHaveCount(0)
+      await frame.locator("p.lead").click({ clickCount: 3 })
+      await page.getByTestId("artifact-feedback-chip").click()
       const field = page.getByTestId("quick-ask")
       await field.getByRole("textbox").fill("Which release?")
       await field.getByText("Ask now").click()
       await shot(page, "real-ask-now")
       await field.getByRole("button", { name: /^Send to/ }).click()
       await until(() => typedText(at.typed).includes("Which release?"))
-      expect(await comments()).toHaveLength(1)
+      expect(await comments()).toHaveLength(2)
 
       await page.keyboard.press("Escape")
       await page.getByTestId("stage-gate-changes").click()
       await page.getByTestId("stage-gate-send").click()
       // The round takes the words along: the agent reads them with its next move.
-      await webExpect.poll(async () => (await comments())[0]?.delivered).toBe(true)
+      await webExpect
+        .poll(async () => (await comments()).every(({ delivered }) => delivered))
+        .toBe(true)
       expect(errors).toEqual([])
     } finally {
       await browser.close()

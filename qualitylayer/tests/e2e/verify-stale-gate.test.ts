@@ -62,7 +62,7 @@ test("one App approval accepts the displayed Review through harmless late bookke
     } catch {
       /* Returning profiles have no tour. */
     }
-    const approve = page.getByRole("button", { name: "Approve", exact: true }).first()
+    const approve = page.getByRole("button", { name: "Approve result", exact: true }).first()
     await browserExpect(approve).toBeEnabled()
     const review = join(task.dir, "03-verify.md")
     let changed = false

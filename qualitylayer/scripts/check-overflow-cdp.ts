@@ -274,7 +274,7 @@ export class OverflowPage {
     if (/\b(usage-foot|feedback-button)\b/.test(steps))
       await this.click('button[aria-label="Menu"], button[aria-label^="Menu,"]')
     else if (steps && url.includes("#/task/"))
-      await this.click('[data-testid="sidebar-button"][aria-label="Show the sidebar"]')
+      await this.click('[data-testid="sidebar-button"][aria-label$="Show the agent and files"]')
     const state = await this.call<string>(stepsDone)
     await this.call<string>(settle, 250)
     return state

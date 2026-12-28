@@ -14,37 +14,9 @@
   }
 
   /* Show, and the view switch: segmented buttons. */
-  .ds-seg {
-    display: inline-flex;
-    flex: none;
-    min-width: 0;
-    margin: 0;
-    padding: 2px;
-    border: 1px solid var(--ql-border);
-    border-radius: 8px;
-    gap: 2px;
-  }
-  .ds-seg button {
-    display: inline-grid;
-    place-items: center;
-    height: 26px;
-    padding: 0 10px;
-    border: 0;
-    border-radius: 6px;
-    background: none;
-    color: var(--ql-text-muted);
-    font: inherit;
-    font-size: 12.5px;
-    white-space: nowrap;
-    cursor: pointer;
-  }
   .ds-dim svg {
     width: 12px;
     height: 12px;
-  }
-  .lib-layout svg {
-    width: 14px;
-    height: 14px;
   }
   .lib-pc svg {
     flex: none;
@@ -52,19 +24,6 @@
   .lib-pv-path svg {
     flex: none;
     margin-top: 2px;
-  }
-  .ds-seg button:hover {
-    color: var(--ql-text);
-  }
-  .ds-seg button[aria-pressed="true"] {
-    background: var(--ql-surface-2);
-    color: var(--ql-text);
-    font-weight: 600;
-  }
-  .ds-seg button:focus-visible,
-  .ds-crumb-link:focus-visible {
-    outline: 2px solid var(--ql-accent);
-    outline-offset: 1px;
   }
 
   .ds-body {
@@ -85,12 +44,6 @@
     padding: 24px;
   }
 
-  .ds-pn {
-    margin: 0;
-    font-family: var(--font-mono);
-    font-size: 13px;
-    font-weight: 500;
-  }
   .ds-th {
     display: block;
     position: relative;
@@ -115,15 +68,6 @@
       transparent 0 8px,
       color-mix(in oklab, var(--ql-line) 70%, transparent) 8px 9px
     );
-  }
-  .ds-name {
-    min-width: 0;
-    margin: 0;
-    overflow: hidden;
-    font-size: inherit;
-    font-weight: 600;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   .ds-dim {
     display: inline-flex;
@@ -235,33 +179,6 @@
   }
   .ds-problem:empty {
     display: none;
-  }
-
-  /* The artifact identity inside its shared toolbar. */
-  .ds-crumbs {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-  }
-  .ds-crumb-link {
-    padding: 2px 4px;
-    border: 0;
-    border-radius: 5px;
-    background: none;
-    color: var(--ql-text-muted);
-    font: inherit;
-    font-size: 14px;
-    cursor: pointer;
-  }
-  .ds-crumb-link:hover {
-    color: var(--ql-text);
-  }
-  .ds-sl {
-    color: var(--ql-text-dim);
-  }
-  .ds-crumbs .ds-name {
-    font-size: 14px;
   }
 
   .ds-rsec {
@@ -481,47 +398,12 @@
     .ds-body {
       padding: 16px 14px 40px;
     }
-    .ds-seg button {
-      min-height: 32px;
-    }
     .ds-new-form .q-btn {
       min-height: 44px;
     }
   }
 
   /* ── The Library: projects fold, rows are one line, a preview opens on demand ── */
-  .lib-sort .q-field-pick {
-    width: auto;
-    height: 30px;
-    font-weight: 500;
-  }
-  .lib-layout label {
-    display: grid;
-    position: relative;
-    place-items: center;
-    width: 28px;
-    height: 26px;
-    border-radius: 6px;
-    color: var(--ql-text-muted);
-    cursor: pointer;
-  }
-  .lib-layout label[data-on] {
-    background: var(--ql-surface-2);
-    color: var(--ql-text);
-  }
-  .lib-layout-input {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    margin: 0;
-    opacity: 0;
-    cursor: pointer;
-  }
-  .lib-layout label:has(:focus-visible) {
-    outline: 2px solid var(--ql-accent);
-    outline-offset: 1px;
-  }
   .lib-body {
     padding: 16px var(--pg-gutter) 56px;
   }
@@ -534,12 +416,20 @@
     font-size: 13px;
   }
   .lib-prj {
+    position: relative;
     border: 1px solid var(--ql-line);
     border-radius: 12px;
     background: var(--ql-bg);
   }
-  .lib-bare > .lib-prj {
+  .lib-bare .lib-run {
     margin-top: 8px;
+  }
+  /* The line a dragged project leaves sits in the middle of the gap between two projects. */
+  .lib-prj.drop-before::before {
+    top: -7px;
+  }
+  .lib-prj.drop-after::after {
+    bottom: -7px;
   }
   .lib-prj + .lib-prj {
     margin-top: 10px;
@@ -1181,10 +1071,6 @@
   .lib-card:focus-within .lib-card-acts,
   .lib-card-acts:has([aria-pressed="true"], [data-popup-open]) {
     opacity: 1;
-  }
-  .ds-seg button svg {
-    width: 14px;
-    height: 14px;
   }
   .lib-star[aria-pressed="true"] svg {
     fill: currentColor;

@@ -25,13 +25,13 @@ const ICON_PIXELS = new Map([
 ])
 
 function ButtonPart(input: ComponentPartProps) {
-  const { part, fidelity, press } = input
+  const { part, press } = input
   const { props, variant, state } = part
   return (
     <DesignButton
       label={partLabel(part)}
       icon={print(props.icon)}
-      variant={fidelity !== "high" && variant === "default" ? "outline" : variant}
+      variant={variant}
       className={props.fullWidth === true ? "ql-pc-full" : ""}
       disabled={isDisabled(part)}
       busy={state === "loading"}
@@ -41,10 +41,9 @@ function ButtonPart(input: ComponentPartProps) {
   )
 }
 
-/** A card's second line: its words, or a bar in a wireframe. */
-export function CardDetail({ part, fidelity }: Pick<ComponentPartProps, "part" | "fidelity">) {
+/** A card's second line. */
+export function CardDetail({ part }: Pick<ComponentPartProps, "part">) {
   const { description, meta, total } = part.props
-  if (fidelity === "low" && description) return <span className="ql-des-bar-line" />
   return <small>{print(description ?? meta ?? total)}</small>
 }
 
@@ -59,11 +58,11 @@ function CardTitle({ part, press }: Pick<ComponentPartProps, "part" | "press">) 
   )
 }
 
-function CardPart({ part, fidelity, children, slots, press }: ComponentPartProps) {
+function CardPart({ part, children, slots, press }: ComponentPartProps) {
   return (
     <article className="ql-des-card">
       <CardTitle part={part} press={press} />
-      <CardDetail part={part} fidelity={fidelity} />
+      <CardDetail part={part} />
       {children}
       {slots.content}
       {slots.footer && <footer>{slots.footer}</footer>}

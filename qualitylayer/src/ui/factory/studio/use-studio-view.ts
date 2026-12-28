@@ -1,7 +1,7 @@
 // What of the open factory is on the page: the tab, the drawing's mode, the stage in focus and the
 // window above it.
 import { useState } from "react"
-import type { FactoryStageDef } from "../../../factory-contracts.ts"
+import { STANDARD_FACTORY_ID } from "../../../factory-contracts.ts"
 import type { FactoryStudioTab } from "../../hooks-route.ts"
 import { useStoredWidth } from "../../Resizer.tsx"
 import type { BlueprintMode } from "../FactoryBlueprint.tsx"
@@ -17,11 +17,12 @@ export function useStudioView(
   const [selectedStageId, setSelectedStageId] = useState<string | null>(null)
   const [highlightedStageId, setHighlightedStageId] = useState<string | null>(null)
   const [runsStageId, setRunsStageId] = useState<string | null>(null)
-  const [previewStage, setPreviewStage] = useState<FactoryStageDef | null>(null)
   const [authorOpen, setAuthorOpen] = useState(false)
   const panelWidth = useStoredWidth("qualitylayer-factory-config-width", 420, 320, 560)
 
-  useFactoryReset({ projectId: nav.project ?? "", factoryId }, () => {
+  // Standard's stages are the same for every repository: another one keeps the open stage.
+  const project = factoryId === STANDARD_FACTORY_ID ? "" : (nav.project ?? "")
+  useFactoryReset({ projectId: project, factoryId }, () => {
     setSelectedStageId(null)
     setHighlightedStageId(null)
     setRunsStageId(null)
@@ -43,8 +44,6 @@ export function useStudioView(
     setHighlightedStageId,
     runsStageId,
     setRunsStageId,
-    previewStage,
-    setPreviewStage,
     authorOpen,
     setAuthorOpen,
     panelWidth,

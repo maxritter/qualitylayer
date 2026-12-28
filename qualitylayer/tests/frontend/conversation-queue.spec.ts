@@ -1,6 +1,7 @@
 // A message sent while the agent works waits in the Conversation's queue: "Interrupt and send" sends it
 // now, "Remove from queue" gives its words back to the composer. Drawn in the three desktop projects.
 import type { Page } from "@playwright/test"
+import { CONVERSATION_TAB } from "../helpers/conversation-tab.ts"
 import { accessible, expect, geometry, test } from "./fixtures.ts"
 
 const RUNNING = "/app-demo/?moment=now&run=plan-ready#/task/demo"
@@ -65,7 +66,7 @@ test("Appearance saves the delivery choice and switching views keeps an explicit
   await page.keyboard.press("Enter")
   await expect(queueOf(page)).toContainText(WORDS)
   await page.getByRole("tab", { name: "Terminal", exact: true }).click()
-  await page.getByRole("tab", { name: "Conversation", exact: true }).click()
+  await page.getByRole("tab", { name: CONVERSATION_TAB }).click()
   await expect(queueOf(page)).toContainText(WORDS)
   await expect(composerOf(page)).toHaveValue("")
   await accessible(page)

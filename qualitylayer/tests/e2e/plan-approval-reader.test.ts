@@ -10,6 +10,7 @@ import {
   planControlsScript,
 } from "../helpers/launch-options.ts"
 import { leaveAtPlan, runAgent } from "../helpers/scriptedAgent.ts"
+import { openCopyAs } from "../helpers/task-menu.ts"
 import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 
 let repo: TmpRepo | null = null
@@ -81,7 +82,7 @@ test.skipIf(chrome === null && process.env.QUALITYLAYER_REQUIRE_RENDER !== "1")(
       ).toBe(1)
       expect(
         await page.evaluate<boolean>(
-          `['[data-testid="task-head"]', '[data-testid="task-gate-row"]', '[data-testid="document-workspace"]'].some(scope => document.querySelector(scope)?.querySelector('[aria-label="Document full size · F"], [data-testid="doc-file-chip"]'))`,
+          `['[data-testid="task-head"]', '[data-testid="document-workspace"]'].some(scope => document.querySelector(scope)?.querySelector('[aria-label="Document full size · F"], [data-testid="doc-file-chip"]'))`,
         ),
       ).toBe(false)
       const nav = await page.evaluate<string>(
@@ -98,7 +99,7 @@ test.skipIf(chrome === null && process.env.QUALITYLAYER_REQUIRE_RENDER !== "1")(
         )
         if (evidence)
           await Bun.write(join(evidence, `plan-copy-start-${theme}.png`), await page.screenshot())
-        await page.click('[data-testid="copy-menu"]')
+        await openCopyAs(page)
         await page.waitFor("document.querySelector('[data-testid=copy-markdown]')")
         await page.waitFor(
           "[...document.querySelectorAll('[role=menu]')].every(menu => getComputedStyle(menu).opacity === '1' && menu.getAnimations().every(animation => animation.playState === 'finished'))",
@@ -136,7 +137,7 @@ test.skipIf(chrome === null && process.env.QUALITYLAYER_REQUIRE_RENDER !== "1")(
             await page.screenshot(),
           )
         await page.press("Escape")
-        await page.click('[data-testid="copy-menu"]')
+        await openCopyAs(page)
         await page.waitFor("document.querySelector('[data-testid=copy-for-agent]')")
         await page.click('[data-testid="copy-for-agent"]')
         await page.waitFor(

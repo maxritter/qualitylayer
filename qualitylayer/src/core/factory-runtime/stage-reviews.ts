@@ -21,6 +21,7 @@ import type { Task } from "../task/store.ts"
 import { skipReason } from "./conditions.ts"
 import type { ReducerEvent } from "./reducer.ts"
 import { pinnedRunOf } from "./stage-text.ts"
+import { offWhere, switchedOff } from "./switched-off.ts"
 
 /** The change a stage's checks and reviews look at: where it starts, and the files it touches. */
 export type StageChange = { base: string; files: readonly string[] }
@@ -38,21 +39,29 @@ export function modeOf(run: ResolvedFactoryRun, review: FactoryReviewDef): Revie
   return value === "off" || value === "auto" ? value : "always"
 }
 
-/** Why a review does not run on this change, or null when it does. */
+/** Where a review is switched off, or null when it is on. */
+function offIn(run: ResolvedFactoryRun, review: FactoryReviewDef): string | null {
+  if (review.points?.change === "off") return offWhere(run, null)
+  return modeOf(run, review) === "off" ? offWhere(run, review.mode) : null
+}
+
+/** Why a review that is switched on has nothing to do on this change, or null when it runs. */
 function whyIdle(
   run: ResolvedFactoryRun,
   task: Pick<Task, "profile">,
   review: FactoryReviewDef,
   files: readonly string[],
 ): string | null {
-  const mode = modeOf(run, review)
-  if (mode === "off" || review.points?.change === "off") return "Turned off for this task."
   if (review.point === "plan") return "Reads the Plan, not the change."
   const unmet = skipReason(review.when, files, chosenParameters(run))
   if (unmet !== null) return unmet
-  const due = independentReviewDue({ independentReview: { enabled: true, mode } }, task, {
-    changedFiles: files,
-  })
+  const due = independentReviewDue(
+    { independentReview: { enabled: true, mode: modeOf(run, review) } },
+    task,
+    {
+      changedFiles: files,
+    },
+  )
   return due ? null : "Auto: a small change that touches nothing sensitive."
 }
 
@@ -65,20 +74,6 @@ export type ReviewStanding = {
   state: "open" | "at-work" | "settled"
   record?: ComponentCheckRecord
   assignment?: FactoryReviewAssignment
-}
-
-function idleRecord(
-  review: FactoryReviewDef,
-  reason: string,
-  digest: string,
-): ComponentCheckRecord {
-  return {
-    ...reviewRecord(review, digest),
-    outcome: "not-needed",
-    status: "not-needed",
-    summary: "Not needed",
-    reason,
-  }
 }
 
 /** An empty record of one review, for its verdict to fill. */
@@ -181,14 +176,22 @@ export function stageReviews(
   return (stage.parallel ?? []).flatMap((id): ReviewStanding[] => {
     const review = run.pinnedSpec.reviews[id]
     if (!review) return []
-    const idle = whyIdle(run, task, review, change.files)
-    if (idle !== null)
-      return [{ review, state: "settled", record: idleRecord(review, idle, change.digest) }]
-    if (needsOtherFamily(review)) {
-      const reason = "Needs a reviewer from another model family, and none was available here."
-      const record = { ...reviewRecord(review, change.digest), reason }
-      return [{ review, state: "settled", record }]
-    }
+    const settled = (result: Partial<ComponentCheckRecord>): ReviewStanding[] => [
+      {
+        review,
+        state: "settled",
+        record: { ...reviewRecord(review, change.digest), ...result },
+      },
+    ]
+    const off = offIn(run, review)
+    if (off !== null) return settled({ ...switchedOff(off), status: "not-needed" })
+    const reason = whyIdle(run, task, review, change.files)
+    if (reason !== null)
+      return settled({ outcome: "not-needed", status: "not-needed", summary: "Not needed", reason })
+    if (needsOtherFamily(review))
+      return settled({
+        reason: "Needs a reviewer from another model family, and none was available here.",
+      })
     return [standingOf(run, attempt, review, change.digest)]
   })
 }

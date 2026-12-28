@@ -148,30 +148,6 @@
   .sl-item[data-state="fixing"] .sl-end {
     color: var(--ql-amber-ink);
   }
-  .sl-code {
-    position: relative;
-    z-index: 1;
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    gap: 6px;
-    height: 28px;
-    padding: 0 10px;
-    border: 1px solid var(--ql-border);
-    border-radius: 7px;
-    background: var(--ql-bg);
-    color: var(--ql-text);
-    font: 500 13px / 1 var(--font-sans);
-    white-space: nowrap;
-    cursor: pointer;
-  }
-  .sl-code:hover {
-    border-color: var(--ql-border-strong);
-  }
-  .sl-code:focus-visible {
-    outline: 2px solid var(--ql-accent);
-    outline-offset: 1px;
-  }
   .sl-chev {
     display: inline-grid;
     flex: none;
@@ -225,11 +201,6 @@
   }
   .sl-parts li[data-state="working"] > span {
     color: var(--ql-text);
-  }
-  .sl-line {
-    display: block;
-    color: var(--ql-text-dim);
-    font-size: 12.5px;
   }
   .sl-body small {
     flex: none;

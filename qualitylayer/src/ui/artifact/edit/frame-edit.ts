@@ -1,6 +1,7 @@
 // Edit's words between the App and a page in its frame (server/artifact-bridge-edit.ts). The page is
 // untrusted: it can only say which text is chosen and which words stand in it now.
 
+import type { ArtifactRect } from "../../../core/artifact/format.ts"
 import { type InlineRun, inlineRuns } from "../../../core/artifact/page-text.ts"
 import { type PageUnit, UNIT_TEXT_MAX } from "../../../core/artifact/page-units.ts"
 
@@ -16,6 +17,8 @@ export type ChosenText = {
   spaceBy: "margin-top" | "padding-top"
   canAlign: boolean
   canSpace: boolean
+  /** Where it stands, in page pixels; its tools stand beside it. */
+  box?: ArtifactRect
 }
 
 export type EditSaid =
@@ -32,6 +35,16 @@ const unitOf = (value: unknown): string | null =>
 const wordsOf = (value: unknown): string | null =>
   typeof value === "string" && value.length <= UNIT_TEXT_MAX ? value : null
 
+const SIDES = ["x", "y", "width", "height"] as const
+
+function boxOf(given: unknown): ArtifactRect | null {
+  const said = (given ?? {}) as Record<string, unknown>
+  const [x, y, width, height] = SIDES.map((side) => said[side])
+  const sound = (n: unknown): n is number => typeof n === "number" && Math.abs(n) <= 200_000
+  if (!sound(x) || !sound(y) || !sound(width) || !sound(height)) return null
+  return { x, y, width: Math.max(0, width), height: Math.max(0, height) }
+}
+
 function readChosen(d: Record<string, unknown>): EditSaid | null {
   if (d.unit === null) return { kind: "edit-chosen", chosen: null }
   const [unit, text] = [unitOf(d.unit), wordsOf(d.text)]
@@ -39,8 +52,12 @@ function readChosen(d: Record<string, unknown>): EditSaid | null {
   const space = typeof d.space === "number" && Number.isFinite(d.space) ? d.space : 0
   if (unit === null || text === null || align === undefined) return null
   const spaceBy = d.spaceBy === "padding-top" ? ("padding-top" as const) : ("margin-top" as const)
+  const box = boxOf(d.box)
   const can = { canAlign: d.canAlign === true, canSpace: d.canSpace === true }
-  return { kind: "edit-chosen", chosen: { unit, text, align, space, spaceBy, ...can } }
+  return {
+    kind: "edit-chosen",
+    chosen: { unit, text, align, space, spaceBy, ...can, ...(box ? { box } : {}) },
+  }
 }
 
 function readText(d: Record<string, unknown>): EditSaid | null {

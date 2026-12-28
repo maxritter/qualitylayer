@@ -1,0 +1,138 @@
+/* Received comments over a page. Ink marks, so they are not taken for the person's own blue ones; a
+   light ring keeps them readable on any page. Clicks beside them reach the page. */
+.rcv-layer {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+.rcv-layer :is(button, .rcv-say, .rcv-list, .rcv-renamed) {
+  pointer-events: auto;
+}
+.rcv-pin {
+  position: absolute;
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  padding: 0;
+  border: 2px solid #fff;
+  border-radius: 8px 8px 8px 2px;
+  background: #3b3e44;
+  color: #fff;
+  font: 600 12px / 1 var(--font-sans);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 40%);
+  cursor: pointer;
+}
+.rcv-pin[aria-expanded="true"] {
+  background: #171717;
+}
+.rcv-pin:focus-visible {
+  outline: 2px solid var(--ql-accent);
+  outline-offset: 2px;
+}
+.rcv-say,
+.rcv-list,
+.rcv-renamed {
+  border: 1px solid var(--ql-border);
+  border-radius: 10px;
+  background: var(--ql-bg);
+  color: var(--ql-text);
+  font-size: 13px;
+  line-height: 1.45;
+  box-shadow: 0 8px 28px rgb(0 0 0 / 24%);
+}
+.rcv-say {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  gap: 4px;
+  width: 264px;
+  padding: 9px 12px;
+}
+.rcv-layer small {
+  display: block;
+  color: var(--ql-text-muted);
+  font-size: 12px;
+}
+.rcv-words {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.rcv-foot {
+  position: sticky;
+  bottom: 14px;
+  display: grid;
+  gap: 8px;
+  justify-items: end;
+  margin: 14px;
+}
+.rcv-renamed {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 8px;
+  align-items: start;
+  width: 360px;
+  padding: 8px 6px 9px 12px;
+}
+.rcv-renamed > svg {
+  margin-top: 5px;
+  color: var(--ql-text-muted);
+}
+.rcv-renamed > span {
+  min-width: 0;
+  padding-top: 3px;
+  overflow-wrap: anywhere;
+}
+.rcv-list {
+  width: 320px;
+  max-height: min(420px, 60vh);
+  overflow-y: auto;
+}
+.rcv-list > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 6px 6px 12px;
+  border-bottom: 1px solid var(--ql-line);
+}
+.rcv-list b {
+  font-weight: 600;
+}
+.rcv-list ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rcv-list li {
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  gap: 10px;
+  padding: 9px 12px;
+}
+.rcv-list li + li {
+  border-top: 1px solid var(--ql-line);
+}
+.rcv-list i {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border-radius: 7px 7px 7px 2px;
+  background: #3b3e44;
+  color: #fff;
+  font: 600 12px / 1 var(--font-sans);
+}
+.rcv-list i[data-away] {
+  background: var(--ql-surface-3);
+  color: var(--ql-text-muted);
+}
+.rcv-all {
+  background: var(--ql-bg);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 18%);
+}

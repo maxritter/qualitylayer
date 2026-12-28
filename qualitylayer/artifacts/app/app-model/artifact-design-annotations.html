@@ -1175,7 +1175,7 @@ table.q-table tr:last-child td {
     <h2>What this shows</h2>
     <dl class="about">
       <dt>Purpose</dt>
-      <dd>Feedback on a planned screen inside the Plan, the same way as on any artifact page: <strong>Annotate</strong> points (click a part, Shift-click or <strong>+</strong> adds another, the path widens one), and the quick field at the place sends the words with every place to the task's planner. One way to give feedback everywhere.</dd>
+      <dd>Feedback on a planned screen inside the Plan, the same way as on any artifact page: <strong>Comment</strong> points (click a part, Shift-click or <strong>+</strong> adds another, the path widens one), and the quick field at the place sends the words with every place to the task's planner. One way to give feedback everywhere.</dd>
       <dt>Drawn from</dt>
       <dd><code class="inline">ArtifactPreview.tsx</code>, <code class="inline">PreviewControls.tsx</code>, <code class="inline">ArtifactPreviewDialog.tsx</code>, <code class="inline">use-preview-ask.ts</code>, <code class="inline">quick-ask/QuickAsk.tsx</code> and <code class="inline">server/artifact-bridge.ts</code>; the quick field is the one in <code class="inline">artifact-feedback.html</code>.</dd>
       <dt>Left out on purpose</dt>
@@ -1184,9 +1184,9 @@ table.q-table tr:last-child td {
   </section>
 
   <!-- 1. Direct entry on the Plan's embedded artifact preview -->
-  <section class="art-sec" id="plan-preview-entry" data-screen-label="1 Annotate straight from the Plan">
-    <h2>1. Annotate from the Plan’s screen preview</h2>
-    <p class="art-lead"><strong>Annotate</strong> beside <strong>Open in card</strong> opens the preview dialog already pointing; <strong>Open in card</strong> opens it on <strong>Use screen</strong>.</p>
+  <section class="art-sec" id="plan-preview-entry" data-screen-label="1 Comment straight from the Plan">
+    <h2>1. Comment from the Plan’s screen preview</h2>
+    <p class="art-lead"><strong>Comment</strong> beside <strong>Open in card</strong> opens the preview dialog already pointing; <strong>Open in card</strong> opens it on <strong>Use screen</strong>.</p>
 
     <div class="plan-preview-card">
       <div class="plan-preview-bar">
@@ -1202,7 +1202,7 @@ table.q-table tr:last-child td {
           </button>
           <button type="button" class="q-btn sm primary" id="entry-annotate">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M12 7v6"/><path d="M9 10h6"/></svg>
-            Annotate
+            Comment
           </button>
         </div>
       </div>
@@ -1222,7 +1222,7 @@ table.q-table tr:last-child td {
             <button type="button" id="mode-use" aria-pressed="false">Use screen</button>
             <button type="button" id="mode-annotate" aria-pressed="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M12 7v6"/><path d="M9 10h6"/></svg>
-              Annotate
+              Comment
             </button>
           </div>
           <span class="ann-hint-pill" id="ann-hint-pill" role="status">Shift-click adds a place · Esc clears</span>

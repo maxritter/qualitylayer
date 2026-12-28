@@ -87,7 +87,6 @@ export function buildFactoryStageTabs(task: TaskDetail, run: ResolvedFactoryRun)
           enabled: latest !== undefined || executing || stage.surface === "plan",
           title: stage.description ?? stage.displayName,
         }),
-        ...(hasHumanGate ? {} : { approves: false as const }),
         stageId,
         surface: stage.surface,
         ...(latest ? { attemptId: latest.attemptId } : {}),

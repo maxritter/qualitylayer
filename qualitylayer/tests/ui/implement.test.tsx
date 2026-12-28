@@ -2,7 +2,7 @@
 // a comment on the running build with where it stands.
 
 import { afterAll, afterEach, describe, expect, test } from "bun:test"
-import { defaultAnswers, type Item, KIND_LABEL } from "../../src/core/items.ts"
+import type { Item } from "../../src/core/items.ts"
 import { mountDom, type Rtl, unmountDom } from "../helpers/dom.ts"
 import { detail } from "../helpers/uiFixtures.ts"
 
@@ -29,21 +29,6 @@ const busy = {
   since: now,
   checkout: "/r",
 }
-const noop = () => {}
-
-const item = (id: string, kind: Item["kind"], what: string, patch: Partial<Item> = {}): Item => ({
-  id,
-  step: "implement",
-  family: kind === "deviation" ? "fix" : "answer",
-  kind,
-  kindLabel: KIND_LABEL[kind],
-  what,
-  answers: defaultAnswers(kind),
-  blocking: false,
-  state: "open",
-  ...patch,
-})
-
 /** The tokens plan's slices 2 and 3 building side by side, as the server's timeline says. */
 function together(): Timeline {
   const base = tokensTimeline()
@@ -148,52 +133,6 @@ describe("the step tabs' marks", () => {
       now,
     )
     expect(tabs.find((t) => t.step === "plan")?.tone).toBe("done")
-  })
-
-  test("a step with items that wait for you carries the amber mark and the count", async () => {
-    const { StepTabs } = await import("../../src/ui/StepTabs.tsx")
-    const task = detail({ stage: "plan", docs: docs(false) })
-    const waiting = item("plan:decision:1", "decision", "Decide", { step: "plan" })
-    const view = rtl.render(
-      <StepTabs
-        tabs={stageTabs(task, now)}
-        items={[waiting]}
-        view="01-plan.md"
-        starting={false}
-        onOpen={noop}
-      />,
-    )
-    const tab = view.getAllByRole("tab").find((t) => t.textContent?.startsWith("Plan"))
-    expect(tab?.getAttribute("data-tone")).toBe("you")
-    expect(tab?.querySelector('[data-testid="step-count"]')?.textContent).toBe("1")
-  })
-
-  test("a need counts on its step's tab; the mark turns to you only once the build waits for it", async () => {
-    const { StepTabs } = await import("../../src/ui/StepTabs.tsx")
-    const task = detail({ stage: "implement", session: busy, docs: docs(false) })
-    const implementTab = (blocking: boolean) => {
-      const view = rtl.render(
-        <StepTabs
-          tabs={stageTabs(task, now)}
-          items={[]}
-          needs={{ step: "implement", count: 1, blocking }}
-          view="checkpoint"
-          starting={false}
-          onOpen={noop}
-        />,
-      )
-      const tab = view.getAllByRole("tab").find((t) => t.textContent?.startsWith("Implement"))
-      const seen = {
-        tone: tab?.getAttribute("data-tone"),
-        count: tab?.querySelector('[data-testid="step-count"]')?.textContent,
-      }
-      view.unmount()
-      return seen
-    }
-    const goesOn = implementTab(false)
-    expect(goesOn.count).toBe("1")
-    expect(goesOn.tone).not.toBe("you")
-    expect(implementTab(true)).toEqual({ tone: "you", count: "1" })
   })
 })
 

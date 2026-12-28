@@ -25,7 +25,6 @@ import {
   type ArtifactAddress,
   artifactChoiceKey,
   changed,
-  forgetArtifactChoice,
   patchArtifactChoice,
   rememberArtifactChoice,
   useArtifactChoice,
@@ -36,7 +35,6 @@ import { artifactAskKey, type QuickAskResult, runAskKey } from "./deliver.ts"
 export {
   type ArtifactAddress,
   artifactChoiceKey,
-  forgetArtifactChoice,
   patchArtifactChoice,
   rememberArtifactChoice,
   useArtifactChoice,

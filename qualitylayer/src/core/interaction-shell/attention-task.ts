@@ -35,9 +35,11 @@ export const openBatchCount = (task: AttentionTaskInput): number =>
 
 /**
  * The questions the person owes before the approval they stand at; the approval's own question is not
- * one of them. The list's report leaves a Plan approval's own question out, so there it is a real one.
+ * one of them. The server counts them. A task without its count is read from what it shows: the list's
+ * report leaves a Plan approval's own question out, so there it is a real one.
  */
 export function questionsBeforeApproval(task: AttentionTaskInput): number {
+  if (task.questionsOpen !== undefined) return task.questionsOpen
   const question = waitingQuestion(task)
   const listed = task.question === undefined && task.stage === "plan"
   const approval =

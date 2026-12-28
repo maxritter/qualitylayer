@@ -71,9 +71,6 @@ export const RAIL_FALLBACK: StoredWidth = {
 
 export const VIEWS = new Set(["checkpoint", "implement", "verify", PULL_REQUEST_VIEW])
 
-/** The shell's top bar holds a narrow window's task tools: this is where they go. */
-export const TOP_BAR_TOOLS = "top-bar-tools"
-
 /**
  * The view to show. The Implement start card is for a Plan that waits to be started: once the build
  * has begun (or finished), that address shows the build instead of a prompt that no longer applies.

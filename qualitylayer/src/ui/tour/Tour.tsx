@@ -1,7 +1,8 @@
 // The tour over the real App: one ring around the whole part a person acts on and a card beside it that
 // names it. Between stops the card's words fade out, the page underneath changes, then the ring and the
 // card glide to the new part together and the new words fade in; Done fades the whole tour. Arrows move
-// outside editors; Enter and Space keep native button actions; Escape leaves and keeps the stop.
+// outside editors; Enter and Space keep native button actions; Escape leaves and keeps the stop. A part
+// that does not open, or that the person closed, never holds the tour: the card says so and moves on.
 
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 import { ListIcon, UserRoundIcon, ZapIcon } from "lucide-react"
@@ -22,6 +23,7 @@ import {
   scheduleTourTransition,
   useTourAcknowledgePaint,
   useTourKeyboard,
+  useTourLost,
   useTourReachable,
 } from "./tour-hooks.ts"
 import { CARD, useTourPosition } from "./tour-position.ts"
@@ -129,6 +131,7 @@ function TourPopupCard({
   all,
   pending,
   hasPositioned,
+  lost,
   busy,
   length,
   onLength,
@@ -146,6 +149,8 @@ function TourPopupCard({
   all: readonly TourStop[]
   pending: boolean
   hasPositioned: boolean
+  /** The part the stop names is not on the page. */
+  lost: boolean
   busy: boolean
   length?: TourLength
   onLength?: (length: TourLength) => void
@@ -190,6 +195,11 @@ function TourPopupCard({
       {pending && !hasPositioned ? (
         <p role="status" className="q-tour-wait">
           Opening the next example. You can skip the tour at any time.
+        </p>
+      ) : null}
+      {lost ? (
+        <p role="status" className="q-tour-wait">
+          This part is not open right now. Go on, or go back.
         </p>
       ) : null}
       <TourCardProgress
@@ -256,9 +266,11 @@ export function Tour({
   const next = useRef<HTMLButtonElement>(null)
   const i = Math.min(controlled ?? at, Math.max(0, all.length - 1))
   const stop = all[i]
-  const positioned = useTourPosition(i, stop, tip)
-  const pending = positioned?.index !== i
-  const shown = positioned?.stop ?? stop
+  const { positioned, gone } = useTourPosition(i, stop, tip)
+  const waiting = positioned?.index !== i
+  const lost = useTourLost(i, waiting, gone)
+  const pending = waiting && !lost
+  const shown = lost ? stop : (positioned?.stop ?? stop)
   const sourceDialogKey = positioned?.dialog ?? "page"
   useTourAcknowledgePaint({ tipNode, placed: Boolean(positioned?.place), pending, onShown })
   useEffect(() => () => window.clearTimeout(timer.current), [])
@@ -284,7 +296,9 @@ export function Tour({
     })
   const leaveTour = (how: "skip" | "pause") =>
     scheduleTourLeave({ how, current: i, phase, timer, setPhase, restore, onEnd })
+  const settling = useRef(false)
   useTourKeyboard({
+    settling: () => settling.current,
     onPause: () => leaveTour("pause"),
     onForward: () => goTo(i + 1),
     onBack: () => goTo(i - 1),
@@ -293,19 +307,27 @@ export function Tour({
   useEffect(() => {
     if (pending || phase !== "rest") return
     next.current?.focus({ preventScroll: true })
-    const again = window.setTimeout(() => next.current?.focus({ preventScroll: true }), 80)
-    return () => window.clearTimeout(again)
+    // A dialog behind the card focuses its own first field as it opens; Next takes the focus back.
+    settling.current = true
+    const again = window.setTimeout(() => {
+      next.current?.focus({ preventScroll: true })
+      settling.current = false
+    }, 80)
+    return () => {
+      window.clearTimeout(again)
+      settling.current = false
+    }
   }, [i, pending, phase, sourceDialogKey])
 
   if (stop === undefined) return null
-  const ring = positioned?.ring ?? null
+  const ring = lost ? null : (positioned?.ring ?? null)
   if (positioned?.place) lastPlace.current = positioned.place
   const place = positioned?.place ??
     lastPlace.current ?? {
       left: Math.max(12, window.innerWidth - CARD.w - 12),
       top: 12,
     }
-  const shownIndex = positioned?.index ?? i
+  const shownIndex = lost ? i : (positioned?.index ?? i)
   const busy = pending || phase !== "rest"
   return (
     <div
@@ -337,6 +359,7 @@ export function Tour({
             all={all}
             pending={pending}
             hasPositioned={positioned !== null}
+            lost={lost}
             busy={busy}
             length={length}
             onLength={onLength}

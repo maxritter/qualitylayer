@@ -3,7 +3,6 @@
 
 import { afterAll, beforeAll, expect, test } from "bun:test"
 import { join } from "node:path"
-import { artifactMenu } from "../helpers/artifactMenu.ts"
 import { findChrome, launchChrome, type Page, showTaskList } from "../helpers/chrome.ts"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
 import { layoutSettled } from "../helpers/settled.ts"
@@ -27,7 +26,7 @@ async function fullScreenNotStarted(page: Page) {
     const state = await page.evaluate(`(() => {
       const active = document.activeElement;
       const frame = document.querySelector('[data-testid=artifact-page-frame]');
-      const more = document.querySelector('[aria-label="More artifact tools"]');
+      const more = document.querySelector('[data-testid=task-more]');
       return {
         active: active ? {tag:active.tagName,id:active.id.slice(0,120),testId:active.getAttribute('data-testid')?.slice(0,120),role:active.getAttribute('role')?.slice(0,120),label:active.getAttribute('aria-label')?.slice(0,120)} : null,
         visible:document.visibilityState, documentFocused:document.hasFocus(),
@@ -42,8 +41,8 @@ async function fullScreenNotStarted(page: Page) {
     if (timedOut) console.error(`Artifact frame focus timeout: ${JSON.stringify(focusWitnesses)}`)
     if (file) await Bun.write(file, `${JSON.stringify(focusWitnesses, null, 2)}\n`)
   }
-  // Full screen has no button: F is the way in, and the bar's own button only leaves. The bar measures its
-  // room while the sidebar columns still move (200 ms transition), so read it only once it is still.
+  // Full screen has no button: F is the way in, and the bar's own button only leaves. The sidebar
+  // columns still move for 200 ms, so read the bar only once it is still.
   await layoutSettled(page)
   await witness("before-toolbar-inspection")
   const entered = await page.evaluate<boolean>(
@@ -117,11 +116,9 @@ test.skipIf(skip)(
         const page = await browser.open(
           `${cockpit.base}/?token=${cockpit.token}&in=app#/task/${encodeURIComponent(id)}/${encodeURIComponent("artifacts/builder-editor.html")}`,
         )
+        // The task's name leads back; the artifact's own stands beside it.
         await page.waitFor(
-          "document.querySelector('[data-testid=task-view] [data-testid=task-head] .q-title')",
-        )
-        await page.waitFor(
-          `document.querySelector('[data-testid=task-view] .q-title').textContent===${JSON.stringify(title)}`,
+          `document.querySelector('[data-testid=task-view] .tb-up span')?.textContent===${JSON.stringify(title)}`,
         )
         await page.evaluate(
           `document.documentElement.dataset.theme=${JSON.stringify(theme)};document.documentElement.classList.toggle('dark',${theme === "dark"})`,
@@ -141,7 +138,7 @@ test.skipIf(skip)(
           "document.querySelector('[data-testid=shell]').dataset.nav==='open' && document.querySelector('[data-testid=task-view]').dataset.rail==='open'",
         )
         await page.waitFor(
-          "document.querySelector('[role=toolbar][aria-label=Artifact]')?.getBoundingClientRect().width>0",
+          "document.querySelector('[data-testid=artifact-edit]')?.getBoundingClientRect().width>0",
         )
         await layoutSettled(page, "[data-testid=task-view] [data-testid=task-head]:not([hidden])")
         await page.waitFor(
@@ -149,7 +146,6 @@ test.skipIf(skip)(
         )
         const geometry = await page.evaluate<{
           width: number
-          labels: string[]
           overlaps: string[]
           overflow: number
           controls: boolean
@@ -159,12 +155,11 @@ test.skipIf(skip)(
         }>(`(() => {
         const topbar=document.querySelector('[data-testid=task-view] [data-testid=interaction-topbar]');
         const header=topbar.querySelector('[data-testid=task-head]:not([hidden])'), h=header.getBoundingClientRect();
-        const steps=[...topbar.querySelectorAll('.ir-inline-steps button')];
-        const tools=[...header.querySelectorAll('.ir-agent-chip,[data-testid=task-header-actions] button,.rs-hb')].filter(el=>el.getBoundingClientRect().width>0);
-        const title=header.querySelector('.q-title').getBoundingClientRect();
+        const tools=[...header.querySelectorAll('[data-testid=task-more],[data-testid=sidebar-button]')].filter(el=>el.getBoundingClientRect().width>0);
+        const title=header.querySelector('.tb-up').getBoundingClientRect();
         const overlaps=tools.filter(tool=>{const b=tool.getBoundingClientRect();return title.left<b.right && b.left<title.right && title.top<b.bottom && b.top<title.bottom}).map(tool=>'Title / '+tool.getAttribute('aria-label'));
         const side=document.querySelector('[data-testid=right-sidebar]'), frame=document.querySelector('[data-testid=artifact-page-frame]').getBoundingClientRect();
-        return {width:h.width,labels:steps.filter(step=>getComputedStyle(step.querySelector('.ir-track-label')).display!=='none').map(step=>step.querySelector('.ir-track-label').textContent),overlaps,overflow:Math.max(0,document.documentElement.scrollWidth-document.documentElement.clientWidth),controls:['[aria-label="Hide the task list"]','[data-testid=sidebar-button]'].every(selector=>document.querySelector(selector)?.getBoundingClientRect().width>0),titleFits:title.top>=h.top && title.height<=30 && title.bottom<=h.top+54 && title.left>=h.left && title.right<=h.right,sidebarVisible:!!side && side.getBoundingClientRect().width>0 && !side.inert,contentVisible:frame.width>0 && frame.height>0};
+        return {width:h.width,overlaps,overflow:Math.max(0,document.documentElement.scrollWidth-document.documentElement.clientWidth),controls:['[aria-label="Hide the task list"]','[data-testid=sidebar-button]'].every(selector=>document.querySelector(selector)?.getBoundingClientRect().width>0),titleFits:title.top>=h.top && title.height<=30 && title.bottom<=h.top+54 && title.left>=h.left && title.right<=h.right,sidebarVisible:!!side && side.getBoundingClientRect().width>0 && !side.inert,contentVisible:frame.width>0 && frame.height>0};
       })()`)
         if (process.env.QUALITYLAYER_DOCS_SHOTS)
           await Bun.write(
@@ -173,7 +168,6 @@ test.skipIf(skip)(
           )
         // The shell's header spans the grid, over the artifact and the sidebar beside it.
         expect(geometry.width).toBeGreaterThan(480)
-        expect(geometry.labels).toEqual([])
         expect(
           await page.evaluate<boolean>(
             "[...document.querySelectorAll('[data-testid=task-head] button')].some(button=>/Back to/.test(button.getAttribute('aria-label')||'')&&button.getBoundingClientRect().width>0)",
@@ -185,16 +179,6 @@ test.skipIf(skip)(
         expect(geometry.titleFits).toBe(true)
         expect(geometry.sidebarVisible).toBe(true)
         expect(geometry.contentVisible).toBe(true)
-        expect(
-          await page.evaluate<number>(
-            "document.querySelectorAll('.ir-inline-steps button[title]').length",
-          ),
-        ).toBe(0)
-        expect(
-          await page.evaluate<string>(
-            "document.querySelector('[data-testid=task-view] .ir-agent-chip b').textContent",
-          ),
-        ).toBe("The agent")
         expect(page.errors).toEqual([])
       }
     } finally {
@@ -306,7 +290,7 @@ for (const width of [1440, 1024, 820, 760])
           if (!chip) return false
           const a = chip.getBoundingClientRect()
           const c = chip.querySelector('svg').getBoundingClientRect()
-          const peers = [...document.querySelectorAll('[data-testid=task-header-actions] button, .ir-agent-chip, .ir-inline-steps button')].map(el=>el.getBoundingClientRect()).filter(r=>r.width>0 && r.height>0)
+          const peers = [...document.querySelectorAll('[data-testid=task-head] button, [data-testid=task-steps] nav button')].map(el=>el.getBoundingClientRect()).filter(r=>r.width>0 && r.height>0)
           const overlap = peers.some(p=>a.left < p.right && p.left < a.right && a.top < p.bottom && p.top < a.bottom)
           return a.width > 0 && c.width > 0 && c.left >= a.left && c.right <= a.right && !overlap &&
             document.documentElement.scrollWidth <= document.documentElement.clientWidth
@@ -374,30 +358,17 @@ for (const width of [1440, 1024, 820, 760])
         )
         await page.click('[data-open-full-size="true"]')
         await page.waitFor("document.querySelector('[data-testid=\"artifact-page\"]')")
-        // Theme and device sit in the bar, or in "More view options" once the names need the room.
-        // The bar folds its controls one at a time as it measures (and starts again when its late
-        // notifications arrive), so read it once settled and take both lists in one read.
+        // Zoom, theme and Edit always stand in the bar.
         await layoutSettled(page)
-        const viewBar = await page.evaluate<{ names: string[]; more: boolean }>(
-          "({names:[...document.querySelectorAll('fieldset[aria-label=\"Theme\"] button, fieldset[aria-label=\"Device\"] button')].map(node=>node.getAttribute('aria-label')),more:!!document.querySelector('[aria-label=\"More view options\"]')})",
-        )
-        const viewNames = viewBar.names
-        if (viewBar.more) {
-          await page.click('[aria-label="More view options"]')
-          await page.waitFor("document.querySelector('[role=menuitemradio]')")
-          viewNames.push(
-            ...(await page.evaluate<string[]>(
-              "[...document.querySelectorAll('[role=menuitemradio]')].map(node=>node.textContent.trim())",
-            )),
-          )
-          await page.press("Escape")
-        }
-        const wanted = ["Dark", "Desktop", "Light", "Phone"]
-        expect([...new Set(viewNames)].filter((name) => wanted.includes(name)).sort()).toEqual(
-          wanted,
-        )
         expect(
-          await page.evaluate<number>("document.querySelectorAll('.ir-agent-chip').length"),
+          await page.evaluate<boolean>(
+            "['artifact-zoom','artifact-theme','artifact-edit'].every(id=>(document.querySelector('[data-testid='+id+']')?.getBoundingClientRect().width??0)>0)",
+          ),
+        ).toBe(true)
+        expect(
+          await page.evaluate<number>(
+            "document.querySelectorAll('[data-testid=sidebar-button]').length",
+          ),
         ).toBe(1)
         expect(await page.evaluate<string>("location.hash")).toContain(
           "artifacts%2Fbuilder-editor.html",
@@ -417,25 +388,14 @@ for (const width of [1440, 1024, 820, 760])
             "!!document.querySelector('[data-testid=\"artifact-comment-mode\"]')",
           ),
         ).toBe(false)
-        await artifactMenu(page, "View", "Zoom in")
-        // With zoom folded into the menu the bar has no readout; with it in the bar the readout follows.
-        if (
-          await page.evaluate<boolean>(
-            "!!document.querySelector('[data-testid=\"artifact-zoom\"]')",
+        await page.click('[aria-label="Zoom in"]')
+        const readout = () =>
+          page.evaluate<string>(
+            "document.querySelector('[data-testid=artifact-zoom]').textContent.trim()",
           )
-        ) {
-          expect(
-            await page.evaluate<string>(
-              "document.querySelector('[data-testid=\"artifact-zoom\"]').textContent",
-            ),
-          ).toMatch(/%$/)
-          await page.evaluate("document.querySelector('[data-testid=\"artifact-zoom\"]').click()")
-          expect(
-            await page.evaluate<string>(
-              "document.querySelector('[data-testid=\"artifact-zoom\"]').textContent",
-            ),
-          ).toBe("Fit")
-        }
+        expect(await readout()).toMatch(/%$/)
+        await page.click("[data-testid=artifact-zoom]")
+        expect(await readout()).toBe("Fit")
         await layoutSettled(page)
         // F enters full screen; the bar's one full-screen button leaves it.
         await page.evaluate("document.querySelector('[data-testid=artifact-canvas]').focus()")

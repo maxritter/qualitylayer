@@ -1,69 +1,32 @@
-// The tools beside a stop's title, for the page on the screen: Memory, Compare, Annotate, Edit, Copy,
-// Share and its sections. While the page is edited Edit's own tools stand in their place.
+// What a person can do with a stop's page: Edit, Share and its sections in the task's second row, the rare
+// things in its ⋯ menu. While the page is edited, Edit's own tools stand in the row's place.
 
-import { ColumnsIcon, MessageSquarePlusIcon, PencilIcon } from "lucide-react"
-import type { ReactNode } from "react"
-import type { StopPage as StopPageRecord } from "../../../core/stop/types.ts"
-import { EditTools } from "../../artifact/edit/EditTools.tsx"
+import { ArrowLeftIcon, ColumnsIcon, CopyPlusIcon, HistoryIcon, PencilIcon } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { EditActions } from "../../artifact/edit/EditActions.tsx"
+import type { EditSends } from "../../artifact/edit/edit-notes.ts"
 import type { PageEditor } from "../../artifact/edit/use-page-editor.ts"
 import { OutlineButton } from "../../reader/DocOutline.tsx"
-import { RareTools } from "../StageTools.tsx"
+import { MenuEntry } from "../../shell/bar-menu.tsx"
+import { BarMenu } from "../../shell/bar-slots.tsx"
 import type { DrawnPageHandle } from "./DrawnPage.tsx"
 import type { StopToolParts } from "./StopTools.tsx"
 
 export type OutlineEntry = { text: string; run: () => boolean }
 
-function CompareButton({ onCompare }: { onCompare: () => void }) {
-  return (
-    <button
-      type="button"
-      className="q-btn sm"
-      data-testid="stop-compare-open"
-      title="Compare: the page as you last saw it beside the page as it is now"
-      onClick={onCompare}
-    >
-      <ColumnsIcon className="size-3.5" aria-hidden="true" />
-      <span className="stop-word">Compare</span>
-    </button>
-  )
-}
-
-function AnnotateButton({ on, toggle }: NonNullable<DrawnPageHandle["annotate"]>) {
-  return (
-    <button
-      type="button"
-      className="q-btn sm"
-      aria-pressed={on}
-      data-testid="stop-annotate"
-      title="Annotate: select anything on the page and say what should change"
-      onClick={toggle}
-    >
-      <MessageSquarePlusIcon className="size-3.5" aria-hidden="true" />
-      <span className="stop-word">Annotate</span>
-    </button>
-  )
-}
-
-function EditButton({ editor }: { editor: PageEditor }) {
-  return (
-    <button
-      type="button"
-      className="q-btn sm"
-      data-testid="stop-edit"
-      title="Edit: change the words on the page yourself"
-      onClick={editor.start}
-    >
-      <PencilIcon className="size-3.5" aria-hidden="true" />
-      <span className="stop-word">Edit</span>
-    </button>
-  )
+/** What can be opened beside the page; absent where it cannot be there. */
+export type PageBeside = {
+  compare?: (() => void) | undefined
+  variations?: (() => void) | undefined
+  source?: (() => void) | undefined
+  /** Set while the variations stand in the page's place: back to it. */
+  back?: (() => void) | undefined
 }
 
 function Sections({ path, outline }: { path: string; outline: readonly OutlineEntry[] }) {
   if (outline.length <= 2) return null
   return (
     <OutlineButton
-      always
       path={path}
       entries={outline.map(({ text }, at) => ({
         level: 2,
@@ -77,39 +40,151 @@ function Sections({ path, outline }: { path: string; outline: readonly OutlineEn
   )
 }
 
-export function PageActions({
-  page,
-  drawn,
-  outline,
-  memory,
-  tools,
+function PageRows({
+  compare,
   variations,
-  onCompare,
-  onSource,
-}: {
-  page: StopPageRecord | null
-  drawn: DrawnPageHandle | null
-  outline: readonly OutlineEntry[]
-  memory: ReactNode
-  tools: StopToolParts
-  variations: number
-  /** Absent where earlier copies cannot be read. */
-  onCompare: (() => void) | undefined
-  onSource: (() => void) | undefined
-}) {
-  const editor = drawn?.editor ?? null
-  if (editor?.on) return <EditTools editor={editor} variations={variations} onSource={onSource} />
+  source,
+  count,
+  editing,
+}: PageBeside & { count: number; editing: boolean }) {
   return (
     <>
-      <RareTools>
-        {memory}
-        {page?.compare && onCompare !== undefined ? <CompareButton onCompare={onCompare} /> : null}
-        {tools.copy}
-      </RareTools>
-      {drawn?.annotate ? <AnnotateButton {...drawn.annotate} /> : null}
-      {editor === null ? null : <EditButton editor={editor} />}
+      {compare ? (
+        <MenuEntry
+          icon={<ColumnsIcon aria-hidden="true" />}
+          title="The page as you last saw it beside the page as it is now"
+          data-testid="stop-compare-open"
+          onClick={compare}
+        >
+          Compare with what I last saw
+        </MenuEntry>
+      ) : null}
+      {variations && (count === 0 || editing) ? (
+        <MenuEntry
+          icon={<CopyPlusIcon aria-hidden="true" />}
+          title="Another version beside the page, to compare"
+          note={count > 0 ? String(count) : undefined}
+          data-testid="stop-variations-open"
+          onClick={variations}
+        >
+          {count > 0 ? "Variations" : "Try a variation"}
+        </MenuEntry>
+      ) : null}
+      {source ? (
+        <MenuEntry
+          icon={<HistoryIcon aria-hidden="true" />}
+          title="The page's source, and every earlier version of it"
+          data-testid="stop-source-open"
+          onClick={source}
+        >
+          Source and history
+        </MenuEntry>
+      ) : null}
+    </>
+  )
+}
+
+/** While the page is edited, Edit ends first: its agent hears of the edits, and unsent comments stay. */
+function afterEdit(editor: PageEditor | null, beside: PageBeside): PageBeside {
+  if (editor?.on !== true) return beside
+  const ended = (open: (() => void) | undefined) =>
+    open && (() => void editor.rest().then((over) => over && open()))
+  return {
+    compare: ended(beside.compare),
+    variations: ended(beside.variations),
+    source: ended(beside.source),
+  }
+}
+
+export function PageActions({
+  file,
+  drawn,
+  outline,
+  tools,
+  beside,
+  variations,
+  comments,
+  kept,
+  sends,
+}: {
+  /** The drawn page; null where the stop is a document. */
+  file: string | null
+  drawn: DrawnPageHandle | null
+  outline: readonly OutlineEntry[]
+  tools: StopToolParts
+  beside: PageBeside
+  /** How many variations the page has. */
+  variations: number
+  /** The comments that wait to be sent. */
+  comments: number
+  /** Those among them that go with the decision already. */
+  kept: number
+  sends: EditSends
+}) {
+  const editor = drawn?.editor ?? null
+  const editing = editor?.on === true
+  // The menu stays the same while the page is edited; only the row gives its place to Edit's tools.
+  const menu = (
+    <>
+      <BarMenu id="page" rank={2}>
+        <PageRows {...afterEdit(editor, beside)} count={variations} editing={editing} />
+      </BarMenu>
+      {tools.copy}
+    </>
+  )
+  if (editing)
+    return (
+      <>
+        {menu}
+        <EditActions editor={editor} comments={comments} kept={kept} sends={sends} />
+      </>
+    )
+  if (beside.back)
+    return (
+      <>
+        {menu}
+        <Button
+          size="sm"
+          variant="ghost"
+          title="Leave the variations"
+          data-testid="stop-variations-close"
+          onClick={beside.back}
+        >
+          <ArrowLeftIcon size={14} aria-hidden="true" />
+          Back to the page
+        </Button>
+        {tools.share}
+      </>
+    )
+  return (
+    <>
+      {menu}
+      {variations > 0 && beside.variations ? (
+        <Button
+          size="sm"
+          variant="ghost"
+          title="Its variations, beside each other"
+          data-testid="stop-variations-open"
+          onClick={beside.variations}
+        >
+          <CopyPlusIcon size={14} aria-hidden="true" />
+          <span className="tb-w2">Variations</span> {variations}
+        </Button>
+      ) : null}
+      {editor === null ? null : (
+        <Button
+          size="sm"
+          variant="ghost"
+          title="Edit: rewrite it, or tell the agent what to change"
+          data-testid="stop-edit"
+          onClick={editor.start}
+        >
+          <PencilIcon size={14} aria-hidden="true" />
+          <span className="tb-w2">Edit</span>
+        </Button>
+      )}
       {tools.share}
-      {page === null ? null : <Sections path={page.file} outline={outline} />}
+      {file === null ? null : <Sections path={file} outline={outline} />}
     </>
   )
 }

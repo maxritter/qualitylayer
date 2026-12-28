@@ -1,9 +1,10 @@
 import { resolve } from "node:path"
 import type { Page } from "@playwright/test"
+import { openFact } from "../helpers/task-facts.ts"
 import { expect, geometry, test } from "./fixtures.ts"
 import { accessibleWithin } from "./task-helpers.ts"
 
-test("the actual Verify review screen keeps its name, switch and Open in card in the row in a 700px page", async ({
+test("the actual Verify review screen keeps its name, switch and Open in card in the row in a 700px panel", async ({
   page,
 }, info) => {
   test.skip(info.project.name !== "desktop-light", "this check sets its own width and themes")
@@ -16,14 +17,14 @@ test("the actual Verify review screen keeps its name, switch and Open in card in
       .toBe(theme === "dark")
     const review = page.locator('[data-testid="step-page"][data-step="verify"]')
     await expect(review.getByRole("heading", { name: "Verify", exact: true })).toBeVisible()
-    await review.evaluate((node) => {
+    // The second theme keeps the page, and with it the opened fact.
+    const screens = page.getByTestId("fact-panel")
+    if (!(await screens.isVisible())) await openFact(page, "stop-screens")
+    await expect(screens).toBeVisible()
+    await screens.evaluate((node) => {
       node.style.width = "700px"
       node.style.maxWidth = "700px"
     })
-    const screens = review.getByTestId("stop-screens")
-    // The second theme keeps the page, and with it the opened line.
-    if ((await screens.getAttribute("open")) === null)
-      await screens.locator(":scope > summary").click()
     const bar = screens.locator(".gal-fig-head").first()
     await expect(bar).toBeVisible()
     // The row for both pictures: the name on one line, every
@@ -66,9 +67,12 @@ test("the actual Verify review screen keeps its name, switch and Open in card in
     expect(await layoutOf()).toEqual(fits)
     await page.screenshot({ path: info.outputPath(`review-screen-designed-${theme}.png`) })
     await open.click()
-    await expect(page.getByRole("dialog")).toBeVisible()
+    // The first Escape closes the card alone: the screens it came from stay open.
+    const card = page.getByTestId("artifact-preview-overlay")
+    await expect(card).toBeVisible()
     await page.keyboard.press("Escape")
-    await expect(page.getByRole("dialog")).toHaveCount(0)
+    await expect(card).toHaveCount(0)
+    await expect(screens).toBeVisible()
   }
 })
 

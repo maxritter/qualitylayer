@@ -87,17 +87,6 @@ export function rememberArtifactChoice(address: ArtifactAddress, choice: AgentLa
   changed()
 }
 
-export function forgetArtifactChoice(address: ArtifactAddress): void {
-  const key = artifactChoiceKey(address)
-  const saved = savedChoices()
-  delete saved[key]
-  choices.delete(key)
-  try {
-    window.localStorage.setItem(choiceStorage, JSON.stringify(saved))
-  } catch {}
-  changed()
-}
-
 /** The agent last chosen for this standalone artifact, in either of its provider controls. */
 export function useArtifactChoice(address: ArtifactAddress | null): AgentLaunchValue | null {
   useStore()

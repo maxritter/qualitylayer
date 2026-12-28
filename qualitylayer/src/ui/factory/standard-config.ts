@@ -1,4 +1,4 @@
-// Pure helpers for Standard's Config panel: which controls show, in which stage, in what order,
+// Pure helpers for a factory's settings: which controls show, in which stage, in what order,
 // under which human label. The catalog's parameter metadata (`stage`, `group`, `supersededBy`)
 // drives the grouping; this file only adds the App's wording and choice order.
 import { ownValue } from "../../core/own-value.ts"
@@ -43,15 +43,6 @@ const CHOICE_ORDER: Readonly<Record<string, readonly string[]>> = {
   pullRequest: ["draft", "ready"],
 }
 
-/** Short hints under a control; the catalog description stays in the tooltip. */
-const HINTS: Readonly<Record<string, string>> = {
-  planApproval: "You approve the plan before any code is written.",
-  designReview: "For UI mockups.",
-  finalApproval: "You approve the finished change. Skip also skips Plan approval.",
-  sonar: "When the repository has a Sonar project.",
-  pullRequestWatch: "Wakes the build session for failing checks.",
-}
-
 const SCANNER_LABELS: Readonly<Record<string, string>> = {
   scanSecrets: "Secrets",
   scanDependencies: "Dependencies",
@@ -63,16 +54,6 @@ export function paramLabel(def: FactoryParameterDef): string {
   return (
     ownValue(SCANNER_LABELS, def.id) ?? ownValue(LABELS, def.id) ?? def.label ?? humanizeKey(def.id)
   )
-}
-
-/** Hints that would say the opposite once the person chose Skip. */
-const SKIP_HINTS: Readonly<Record<string, string>> = {
-  planApproval: "The agent builds the plan without asking you.",
-  finalApproval: "The agent finishes without your approval. The plan goes ahead too.",
-}
-
-export function paramHint(def: FactoryParameterDef, value?: ParamValue): string | undefined {
-  return (value === "skip" ? ownValue(SKIP_HINTS, def.id) : undefined) ?? ownValue(HINTS, def.id)
 }
 
 /** `scanRiskyCode` → `Scan risky code`: never show a raw schema key. */
@@ -157,19 +138,4 @@ export function changedKeys(
     .filter(visibleParameter)
     .map((d) => d.id)
     .filter((id) => base[id] !== undefined && values[id] !== base[id])
-}
-
-/**
- * The change one click makes. Final approval Skip also skips Plan approval, as the server's
- * harmonize step does, so the screen never shows a combination the next task will not run.
- */
-export function patchFor(
-  id: string,
-  value: ParamValue,
-  spec: FactorySpec,
-): Record<string, ParamValue> {
-  const patch: Record<string, ParamValue> = { [id]: value }
-  if (id === "finalApproval" && value === "skip" && spec.parameters.planApproval)
-    patch.planApproval = "skip"
-  return patch
 }

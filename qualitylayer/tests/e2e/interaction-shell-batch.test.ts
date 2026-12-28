@@ -1,11 +1,11 @@
 import { expect, test } from "bun:test"
 import { join } from "node:path"
+import { waitForQuestion } from "../helpers/app-by-selector.ts"
 import { findChrome, launchChrome, skipAppTour } from "../helpers/chrome.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
 import { present } from "../helpers/present"
 import { taskFolder, writePlanBody } from "../helpers/scriptedAgent.ts"
 import { ensureBuilt, tmpRepo } from "../helpers/tmpRepo.ts"
-import { answerHereInstead } from "../release/person-actions.ts"
 
 test.concurrent("keyboard answers retry once, show their artifact once, and polling names the receiving agent", async () => {
   await ensureBuilt()
@@ -65,7 +65,7 @@ test.concurrent("keyboard answers retry once, show their artifact once, and poll
     const page = await browser.open(
       `${server.base}/?token=${server.token}#/task/${encodeURIComponent(row.id)}/01-plan.md`,
     )
-    await answerHereInstead(page)
+    await waitForQuestion(page)
     await page.waitFor("document.querySelector('[data-testid=artifact-preview] iframe')")
     if (await page.evaluate<boolean>("document.querySelector('[data-testid=right-sidebar]').inert"))
       await page.press("]")
@@ -100,7 +100,7 @@ test.concurrent("keyboard answers retry once, show their artifact once, and poll
     ).toBe("New · not in the Library")
     // The Files tab and the artifact row come from the task's own data; the question card is drawn
     // when the turn's snapshot arrives, a moment later on a busy machine. M belongs to that card.
-    await answerHereInstead(page)
+    await waitForQuestion(page)
     await page.waitFor("document.querySelector('[data-testid=question-batch]')")
     await page.press("M")
     // M opens the small choice in place, with its first option ready; its own-words field takes focus
@@ -221,7 +221,6 @@ test.concurrent("keyboard answers retry once, show their artifact once, and poll
     await page.waitFor(
       "document.querySelector('[data-testid=task-head] [data-testid=interaction-agent-chip]')?.getBoundingClientRect().width > 0",
     )
-    expect(await page.evaluate<boolean>("!!document.querySelector('.dg-bar .q-st')")).toBe(false)
     await page.click("[data-testid=task-head] [data-testid=interaction-agent-chip]")
     await page.waitFor("document.querySelector('[data-testid=interaction-status-panel]')")
     // The panel has no Cost of its own.
@@ -232,10 +231,10 @@ test.concurrent("keyboard answers retry once, show their artifact once, and poll
     ).toBe(true)
     await page.press("Escape")
     await page.waitFor("!document.querySelector('[data-testid=interaction-status-panel]')")
-    // The artifact's tools take the header's room: Cost waits on the step page.
+    // The artifact's tools stand in the task's second row.
     expect(
       await page.evaluate<boolean>(
-        "!document.querySelector('[data-testid=task-header-actions]') && document.querySelector('[data-testid=task-head]').contains(document.querySelector('[role=toolbar][aria-label=Artifact]'))",
+        "document.querySelector('[data-testid=interaction-topbar]').contains(document.querySelector('[data-testid=artifact-edit]'))",
       ),
     ).toBe(true)
     await page.viewport(390, 900)
@@ -258,21 +257,21 @@ test.concurrent("keyboard answers retry once, show their artifact once, and poll
       "innerWidth===390 && document.querySelector('[data-testid=artifact-canvas] iframe')?.getBoundingClientRect().width > 0",
     )
     await page.evaluate(
-      "document.querySelector('.dg-bar .back').scrollIntoView({block:'center',behavior:'instant'});new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))",
+      "document.querySelector('.tb-head .tb-up').scrollIntoView({block:'center',behavior:'instant'});new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))",
     )
     await page.waitFor(
-      "(() => {const el=document.querySelector('.dg-bar .back');if(!el)return false;const r=el.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return r.width>0 && r.height>0 && el.contains(hit)})()",
+      "(() => {const el=document.querySelector('.tb-head .tb-up');if(!el)return false;const r=el.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return r.width>0 && r.height>0 && el.contains(hit)})()",
     )
     const backHit = await page.evaluate<{ clear: boolean; control: string; hit: string | null }>(
-      `(() => {const el=document.querySelector('.dg-bar .back'),r=el.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return {clear:el.contains(hit),control:el.outerHTML,hit:hit?.outerHTML??null}})()`,
+      `(() => {const el=document.querySelector('.tb-head .tb-up'),r=el.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return {clear:el.contains(hit),control:el.outerHTML,hit:hit?.outerHTML??null}})()`,
     )
     expect(backHit.clear, JSON.stringify(backHit)).toBe(true)
-    await page.click(".dg-bar .back")
+    await page.click(".tb-head .tb-up")
     await page.waitFor(
       "document.querySelector('[data-testid=batch-question]')?.dataset.questionId==='keyboard-q1'",
     )
     // The batch was asked again from the terminal above: it is a preview until the person answers here.
-    await answerHereInstead(page)
+    await waitForQuestion(page)
     await page.evaluate(`window.__keyboardFetch=window.fetch;window.__keyboardCalls=0;window.fetch=(url,init)=>{
       if(String(url).endsWith('/interaction/turn/answer') && ++window.__keyboardCalls===1) return Promise.reject(new TypeError('The App lost the connection.'));
       return window.__keyboardFetch(url,init)
@@ -468,7 +467,7 @@ test.concurrent("grade-three choices keep their recommendation and diagram insid
     const page = await browser.open(
       `${server.base}/?token=${server.token}#/task/${encodeURIComponent(row.id)}/01-plan.md`,
     )
-    await answerHereInstead(page)
+    await waitForQuestion(page)
     // The choices of a grade 2 or 3 question are one column of disclosures: the recommended one is open
     // with its facts and its diagram, the other shows its first fact until it is opened.
     await page.waitFor(
@@ -630,7 +629,7 @@ test.concurrent("phone App panels follow an immediate batch answer delivered to 
     const page = await browser.open(
       `${server.base}/?token=${server.token}&in=app#/task/${encodeURIComponent(id)}/01-plan.md`,
     )
-    await answerHereInstead(page)
+    await waitForQuestion(page)
     await page.waitFor("document.querySelector('[data-testid=question-batch]')")
     await page.waitFor("document.querySelector('[data-testid=interaction-workspace]')")
     // Widening removes the shell top bar. Narrowing must configure the new bar too.
@@ -675,7 +674,7 @@ test.concurrent("phone App panels follow an immediate batch answer delivered to 
         "document.querySelector('[data-testid=document-workspace]')?.dataset.fullSize==='true' && document.querySelector('[data-testid=document-workspace] [data-testid=doc-reader], [data-testid=document-workspace] [data-testid=step-page]') !== null",
       )
       await page.waitFor(
-        "document.querySelector('[data-attention-kind=questions]')?.getBoundingClientRect().height > 0",
+        "document.querySelector('[data-testid=task-ask][data-kind=questions]')?.getBoundingClientRect().height > 0",
       )
       expect(
         await page.evaluate<boolean>(
@@ -684,17 +683,12 @@ test.concurrent("phone App panels follow an immediate batch answer delivered to 
       ).toBe(true)
       // The Plan step brings the single question owner back from the full document.
       await page.evaluate(
-        "(() => {const button=[...document.querySelectorAll('.ir-inline-steps .q-tab')].find(b=>b.textContent.trim()==='Plan');button.setAttribute('data-native-discuss','true');button.scrollIntoView({block:'nearest',behavior:'instant'})})()",
+        "(() => {const button=[...document.querySelectorAll('[data-testid=task-steps] nav .tb-step')].find(b=>b.textContent.trim()==='Plan');button.setAttribute('data-native-discuss','true');button.scrollIntoView({block:'nearest',behavior:'instant'})})()",
       )
       await page.click("[data-native-discuss]")
       await page.waitFor(
         "document.querySelector('[data-testid=question-batch]')?.getBoundingClientRect().height > 0",
       )
-      expect(
-        await page.evaluate<boolean>(
-          "!(document.querySelector('[data-attention-kind=questions]')?.getBoundingClientRect().height > 0)",
-        ),
-      ).toBe(true)
       expect(
         await page.evaluate<boolean>(
           "document.querySelector('[data-testid=document-workspace]')?.dataset.fullSize==='false' && document.querySelectorAll('[data-testid=question-batch]').length===1",
@@ -708,9 +702,8 @@ test.concurrent("phone App panels follow an immediate batch answer delivered to 
       expect(
         await page.evaluate<boolean>(`(() => {
         const card=document.querySelector('[data-testid=question-batch]').getBoundingClientRect();
-        const banner=document.querySelector('[data-testid=attention-banner]')?.getBoundingClientRect();
-        const header=banner?.height > 0 ? banner : document.querySelector('.ir-workflow-row').getBoundingClientRect();
-        // Answering a terminal-owned batch here puts one status line over the card: that line, not the card, sits under the header/banner.
+        const header=document.querySelector('[data-testid=interaction-topbar]').getBoundingClientRect();
+        // Answering a terminal-owned batch here puts one status line over the card: that line, not the card, sits under the task's rows.
         const lead=(document.querySelector('[data-testid=answer-here-note]')??document.querySelector('[data-testid=question-batch]')).getBoundingClientRect();
         return card.top < innerHeight/3 && card.top >= header.bottom && lead.top >= header.bottom && lead.top-header.bottom <= 16;
       })()`),

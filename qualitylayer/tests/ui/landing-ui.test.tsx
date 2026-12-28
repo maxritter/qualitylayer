@@ -230,14 +230,7 @@ test("nothing stands in the header before the approval, for an old task or for a
 /** The More menu of a task's header, opened. */
 async function menu(task: ReturnType<typeof detail>, calls = api(), reload = mock()) {
   const view = rtl.render(
-    <TaskActions
-      task={task}
-      api={calls as never}
-      reload={reload}
-      onCopy={mock()}
-      version={0}
-      planning={undefined as never}
-    />,
+    <TaskActions task={task} api={calls as never} reload={reload} onCopy={mock()} version={0} />,
   )
   rtl.fireEvent.click(view.getByRole("button", { name: "More" }))
   await rtl.waitFor(() => expect(rtl.screen.getByRole("menu")).toBeTruthy())

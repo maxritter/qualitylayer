@@ -42,6 +42,8 @@ export function StoppedAgentSwitch({
   const runs = useRuns()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
+  // The session that knows the work goes on; another agent is the way when it cannot.
+  const resumable = Boolean(run.nativeSession && run.canResume)
   const resume = async () => {
     setBusy(true)
     setError(undefined)
@@ -66,13 +68,24 @@ export function StoppedAgentSwitch({
       <p>Your task, draft and current work are kept.</p>
       {run.error ? <p role="alert">{run.error}</p> : null}
       <SwitchFolder path={run.cwd} />
-      <button type="button" className="q-btn primary" disabled={busy} onClick={onSwitch}>
-        Continue in another agent…
-      </button>
+      {resumable ? (
+        <button
+          type="button"
+          className="q-btn primary"
+          disabled={busy}
+          onClick={() => void resume()}
+        >
+          Continue previous session
+        </button>
+      ) : (
+        <button type="button" className="q-btn primary" disabled={busy} onClick={onSwitch}>
+          Continue in another agent…
+        </button>
+      )}
       <div className="q-switch-ended-links">
-        {run.nativeSession && run.canResume ? (
-          <button type="button" className="q-lnk" disabled={busy} onClick={() => void resume()}>
-            Resume previous session
+        {resumable ? (
+          <button type="button" className="q-lnk" disabled={busy} onClick={onSwitch}>
+            Continue in another agent…
           </button>
         ) : null}
         <button type="button" className="q-lnk" disabled={busy} onClick={onHistory}>

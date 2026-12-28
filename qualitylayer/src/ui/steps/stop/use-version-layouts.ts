@@ -5,8 +5,8 @@ import { type RefObject, useLayoutEffect, useRef, useState } from "react"
 import type { ArtifactLayout } from "../../artifact/ArtifactPageFrame.tsx"
 import type { ArtifactHostValue } from "../../artifact/ArtifactPreview.tsx"
 import { readAt } from "./page-jumps.ts"
+import type { DrawnVersion } from "./page-versions.ts"
 import { placeAt, placeOn, type ReadingPlace } from "./reading-place.ts"
-import type { DrawnVersion } from "./use-drawn-page.ts"
 
 type Layouts = Record<number, ArtifactLayout>
 

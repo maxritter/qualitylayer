@@ -1,5 +1,0 @@
-import { createContext } from "react"
-import type { Api } from "../api.ts"
-
-/** The API the task header's shell calls (the live App's, or an adapter such as the demo's). */
-export const ShellApiContext = createContext<Api | null>(null)

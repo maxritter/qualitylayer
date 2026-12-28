@@ -1,8 +1,23 @@
 import { parseTicketLink } from "../core/integrations/links.ts"
+import { SHARED_DESIGN_FILE } from "../core/interaction-docs/attachment-rules.ts"
 import type { StartRequest } from "../core/run/contracts.ts"
+
+type NewTask = Extract<StartRequest["purpose"], { kind: "new-task" }>
 
 const isTicketLink = (from: unknown): boolean =>
   typeof from === "string" && parseTicketLink(from) !== null
+
+/** The page a task builds from is one file under one name; a plan or a ticket leads another start. */
+function validateDesign({ design, from, fromPlan }: NewTask, buildsNothing: boolean): void {
+  if (design === undefined) return
+  if (
+    design !== SHARED_DESIGN_FILE ||
+    buildsNothing ||
+    from !== undefined ||
+    fromPlan !== undefined
+  )
+    throw new Error("A feature or a bug fix builds from one shared page, without a plan or ticket")
+}
 
 export function validateNewTask(v: StartRequest): void {
   if (v.purpose.kind !== "new-task") return
@@ -19,6 +34,7 @@ export function validateNewTask(v: StartRequest): void {
   )
     throw new Error("The task type must be feature, bugfix, chat or review")
   const buildsNothing = v.purpose.type === "chat" || v.purpose.type === "review"
+  validateDesign(v.purpose, buildsNothing)
   const ticketCannotLead = v.purpose.fromPlan !== undefined || buildsNothing
   if (v.purpose.from !== undefined && (ticketCannotLead || !isTicketLink(v.purpose.from)))
     throw new Error("Only a feature or a bug fix starts from a ticket link")

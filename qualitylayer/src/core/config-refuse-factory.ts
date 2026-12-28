@@ -2,21 +2,19 @@
 
 import { FACTORY_ROLES, type FactoryRoleId } from "../factory-contracts.ts"
 import { isNativeAgent, type NativeAgent, validModelId } from "./agents/ids.ts"
+import { isRoleEffort } from "./config-role-effort.ts"
 import { isRecord } from "./config-rules.ts"
-import { DEFAULTS_EFFORTS, type DefaultsEffort } from "./config-values.ts"
+import { DEFAULTS_EFFORTS } from "./config-values.ts"
 
 const FACTORY_ROLE_KEYS = ["agent", "model", "effort"]
 
 const validRoleModel = (agent: NativeAgent, model: unknown) =>
   typeof model === "string" && (model === "" || validModelId(agent, model))
 
-const validRoleEffort = (effort: unknown) =>
-  typeof effort === "string" && DEFAULTS_EFFORTS.includes(effort as DefaultsEffort)
-
 function refuseRoleChoices(role: string, entry: Record<string, unknown> & { agent: NativeAgent }) {
   if (entry.model !== undefined && !validRoleModel(entry.agent, entry.model))
     return `factoryRoles.${role}.model is not a valid model id for ${entry.agent}`
-  if (entry.effort !== undefined && !validRoleEffort(entry.effort))
+  if (entry.effort !== undefined && !isRoleEffort(entry.effort))
     return `factoryRoles.${role}.effort must be ${DEFAULTS_EFFORTS.join(", ")}`
   return null
 }

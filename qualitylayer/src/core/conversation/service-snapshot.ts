@@ -44,10 +44,14 @@ export function claudeWorkers(
   })
 }
 
+/** Compacting, or a command the agent ran by itself, is no turn: the agent works or waits as before. */
+const leavesTurn = (event: ConversationEvent): boolean =>
+  event.kind === "compaction" || (event.kind === "user" && event.local === true)
+
 export function derivedState(entry: CacheEntry): "working" | "idle" | undefined {
   if (entry.workers?.length || entry.workersIncomplete) return "working"
   let last: ConversationEvent | undefined
-  for (const stored of entry.events.values()) last = stored.event
+  for (const { event } of entry.events.values()) if (!leavesTurn(event)) last = event
   if (!last) return undefined
   return last.kind === "turn-end" || last.kind === "error" ? "idle" : "working"
 }

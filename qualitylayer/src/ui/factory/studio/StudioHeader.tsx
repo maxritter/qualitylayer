@@ -2,10 +2,10 @@
 // agent's draft or what keeps the factory from running on this computer.
 import { type ComponentGrant, STANDARD_FACTORY_ID } from "../../../factory-contracts.ts"
 import { Button } from "../../components/ui/button.tsx"
-import { FactoryDraftBar } from "../FactoryDraftBar.tsx"
 import { type CommandConsentApi, FactoryReadinessBar } from "../FactoryReadinessBar.tsx"
 import { FactoryStudioHead } from "../FactoryStudioHead.tsx"
 import { draftedFactoryIds } from "../factory-drafts.ts"
+import { StudioDraft } from "./StudioDraft.tsx"
 import type { StudioProps } from "./studio-props.ts"
 import type { Studio } from "./use-studio.ts"
 
@@ -18,7 +18,7 @@ function namedFactories({ factories, activeFactoryId, detail: { spec } }: Studio
 }
 
 function StudioHead({ props, studio }: { props: StudioProps; studio: Studio }) {
-  const { nav, navigate, projects, defaultFor, onNewTask, onNewFactory } = props
+  const { navigate, onNewTask, onNewFactory } = props
   const { activeFactoryId, projectId, project, requestedCheckout, detail, view } = studio
 
   function selectFactory(nextId: string) {
@@ -29,56 +29,29 @@ function StudioHead({ props, studio }: { props: StudioProps; studio: Studio }) {
   return (
     <FactoryStudioHead
       factoryId={activeFactoryId || STANDARD_FACTORY_ID}
+      missing={studio.notFoundId !== null}
       factories={namedFactories(studio)}
       drafted={draftedFactoryIds(projectId, studio.checkoutId)}
       spec={detail.spec}
       readiness={detail.readiness}
       project={project}
-      projects={projects}
-      defaultFor={defaultFor}
       {...(requestedCheckout ? { checkoutId: requestedCheckout } : {})}
       tab={view.tab}
       onTab={view.setTab}
       onBack={() => navigate(projectId ? { scope: projectId } : {})}
       onSelect={selectFactory}
-      onDefaultsFor={(next) =>
-        navigate({
-          factoryId: STANDARD_FACTORY_ID,
-          ...(next ? { project: next } : {}),
-          ...(nav.tab ? { tab: nav.tab } : {}),
-        })
-      }
       onNewFactory={() => onNewFactory(projectId || undefined)}
       {...(onNewTask ? { onNewTask } : {})}
-      onCopy={() => studio.openCopy("copy")}
-      onAsk={studio.askAgent}
+      {...(detail.spec?.extendsRef && !detail.spec.builtIn
+        ? { onEject: () => studio.openCopy("eject") }
+        : {})}
     />
   )
 }
 
-function StudioDraft({ studio }: { studio: Studio }) {
-  const { changes, stages, settling, session, view, tell } = studio
-  if (!changes) return null
-  const onBlueprint = view.tab === "blueprint"
-  return (
-    <FactoryDraftBar
-      draft={changes}
-      stages={stages ?? []}
-      moved={settling.moved}
-      showsChanges={settling.showsChanges && onBlueprint}
-      busy={settling.busy}
-      agentWorks={session.live}
-      onShowChanges={() => {
-        settling.setShowsChanges(!onBlueprint || !settling.showsChanges)
-        view.showBlueprint()
-      }}
-      onAsk={(text) => void tell(text)}
-      {...(session.live ? { onMerge: () => void settling.merge() } : {})}
-      onSave={(over) => void settling.save(over)}
-      onDiscard={() => void settling.discard()}
-    />
-  )
-}
+/** The settings stand beside the drawing: what they say of the factory is not said again above it. */
+const settingsShown = ({ view, side, pages }: Studio): boolean =>
+  view.tab === "blueprint" && view.mode !== "split" && side !== "agent" && !pages?.editing
 
 /** Allows the factory's own commands on this computer, then reads it again. */
 function commandConsent({ api, scope, detail, refresh }: Studio): CommandConsentApi {
@@ -106,6 +79,7 @@ function StudioReadiness({ studio }: { studio: Studio }) {
     <FactoryReadinessBar
       spec={spec}
       readiness={readiness}
+      settingsShown={settingsShown(studio)}
       onApplyGitignorePatch={async () => {
         try {
           await api.applyGitignorePatch(activeRef, readiness.gitVisibility.gitignoreDigest ?? null)
@@ -115,7 +89,7 @@ function StudioReadiness({ studio }: { studio: Studio }) {
       }}
       onOpenConsent={() => {
         view.setTab("blueprint")
-        showPanel("config")
+        showPanel("settings")
       }}
       commandConsent={commandConsent(studio)}
     />
@@ -140,7 +114,7 @@ export function StudioHeader(shown: { props: StudioProps; studio: Studio }) {
   return (
     <>
       <StudioHead {...shown} />
-      <StudioDraft studio={shown.studio} />
+      {settingsShown(shown.studio) ? null : <StudioDraft studio={shown.studio} />}
       <StudioReadiness studio={shown.studio} />
       <StudioError studio={shown.studio} />
     </>

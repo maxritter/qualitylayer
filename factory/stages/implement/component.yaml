@@ -3,7 +3,7 @@ kind: stage
 name: implement
 version: 1.0.0
 title: Implement
-description: Builds the approved Plan slice by slice in the task workspace using a single writer session.
+description: Builds the approved Plan step by step in the task workspace using a single writer session.
 icon: hammer
 license: Apache-2.0
 compat:

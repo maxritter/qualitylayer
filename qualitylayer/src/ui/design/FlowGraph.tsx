@@ -55,9 +55,7 @@ const ScreenThumb = memo(function ScreenThumb({
   }, [])
   return (
     <div ref={box} className="ql-flow-thumb" aria-hidden="true" inert>
-      {near ? (
-        <DesignRenderer model={model} screen={screen} fidelity="high" playHotspots={false} />
-      ) : null}
+      {near ? <DesignRenderer model={model} screen={screen} playHotspots={false} /> : null}
     </div>
   )
 })

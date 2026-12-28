@@ -1,49 +1,11 @@
 // One strip on the artboard's top edge for a page's states (App Model artifact-feedback, "States"):
-// `Default · Empty · Error  +` on the left; a design artifact adds its Detail level on the right. It
-// shows only when the page declares states (`data-ql-state`, a design's variants). A standard tablist:
+// `Default · Empty · Error  +` It shows only when the page declares states (`data-ql-state`, a design's variants). A standard tablist:
 // arrows move, Home and End jump. + asks the agent for another state; the person never edits here.
 
 import { PlusIcon } from "lucide-react"
 import { type KeyboardEvent, type RefObject, useLayoutEffect, useRef, useState } from "react"
 import { stateLabel } from "../../core/artifact/states.ts"
-import type { ArtifactFidelity } from "../../core/design/schema.ts"
 import "./states.css"
-
-const LEVELS: { value: ArtifactFidelity; label: string }[] = [
-  { value: "low", label: "Low" },
-  { value: "medium", label: "Medium" },
-  { value: "high", label: "High" },
-]
-
-function DetailLevel({
-  value,
-  onChange,
-}: {
-  value: ArtifactFidelity
-  onChange: (next: ArtifactFidelity) => void
-}) {
-  return (
-    <fieldset className="as-detail" aria-label="Detail" data-testid="design-fidelity-tabs">
-      <span className="as-detail-label" aria-hidden="true">
-        Detail
-      </span>
-      {LEVELS.map((level, index) => (
-        <button
-          key={level.value}
-          type="button"
-          aria-label={level.label}
-          title={`${level.label} detail`}
-          aria-pressed={value === level.value}
-          onClick={() => onChange(level.value)}
-        >
-          {LEVELS.map((bar, at) => (
-            <i key={bar.value} className={at <= index ? "on" : undefined} aria-hidden="true" />
-          ))}
-        </button>
-      ))}
-    </fieldset>
-  )
-}
 
 type HiddenTabs = { left: boolean; right: boolean }
 
@@ -155,7 +117,6 @@ export function ArtifactStates({
   value,
   onChange,
   onAdd,
-  detail,
 }: {
   /** "States of Payment", "Variants of 1.1 Search results". */
   label: string
@@ -164,12 +125,11 @@ export function ArtifactStates({
   onChange: (state: string) => void
   /** + : the agent is asked for another state. */
   onAdd?: () => void
-  detail?: { value: ArtifactFidelity; onChange: (next: ArtifactFidelity) => void }
 }) {
   const list = useRef<HTMLDivElement>(null)
   const more = useHiddenTabs(list, states)
   const several = states.length > 1
-  if (!several && !detail) return null
+  if (!several && !onAdd) return null
   const shown = value !== undefined && states.includes(value) ? value : states[0]
   return (
     <div className="as-strip" data-testid="artifact-states">
@@ -184,8 +144,6 @@ export function ArtifactStates({
         />
       ) : null}
       {onAdd ? <AddState alone={!several} onAdd={onAdd} /> : null}
-      <span className="as-space" />
-      {detail ? <DetailLevel value={detail.value} onChange={detail.onChange} /> : null}
     </div>
   )
 }

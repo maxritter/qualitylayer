@@ -56,10 +56,14 @@ export function useFactoryPages({
 
   const readShared = useCallback(
     () =>
-      api.sharedPages(scope).then(setShared, () => {
+      api
+        .sharedPages(scope)
         // Without them the Studio shows a factory's own pages only.
-        setShared([])
-      }),
+        .catch((): readonly SharedPageView[] => [])
+        .then((pages) => {
+          setShared(pages)
+          return pages
+        }),
     [api, scope],
   )
   useEffect(() => void readShared(), [readShared])

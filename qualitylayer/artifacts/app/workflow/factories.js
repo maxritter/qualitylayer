@@ -24,7 +24,7 @@ window.FACTORIES = [
     "name": "Implement",
     "surface": "build",
     "kind": "work",
-    "ask": "The built change in the working tree, with its slices and what was decided while building.",
+    "ask": "The built change in the working tree, with its steps and what was decided while building.",
     "rows": [],
     "always": [],
     "back": [],

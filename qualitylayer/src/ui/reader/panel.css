@@ -239,9 +239,9 @@
   background: transparent;
 }
 
-/* A document's tools (On this page, risky points, Copy): in the reader's slim bar when it reads under
-   one, otherwise one row that stays at the top of the page. Either way they never scroll away, and a
-   jump leaves room above its target for the sticky row. */
+/* A document's tools (On this page, risky points, Copy): one row that stays at the top of the page
+   (a task has them in its second row). They never scroll away, and a jump leaves room above its
+   target for the sticky row. */
 .doc-tools {
   position: sticky;
   top: 0;
@@ -253,14 +253,6 @@
   margin: -12px 0 4px;
   padding: 6px 0;
   background: var(--ql-bg);
-}
-.rs-crumb .rs-tools {
-  display: flex;
-  flex: 1 1 auto;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-width: 0;
 }
 .page .block.jump-target,
 .page [data-block-key] {

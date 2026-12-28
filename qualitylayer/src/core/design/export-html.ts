@@ -6,13 +6,12 @@ import { DesignRenderer } from "../../ui/design/DesignRenderer.tsx"
 import designCss from "../../ui/design/design.css?inline" with { type: "text" }
 import componentCss from "../../ui/design/project-components.css?inline" with { type: "text" }
 import type { ExportPage } from "../export/types.ts"
-import type { ArtifactFidelity, DesignModel } from "./schema.ts"
+import type { DesignModel } from "./schema.ts"
 import { orderedScreens } from "./screens.ts"
 
 type SnapshotState = {
   screenId: string
   variantId?: string | null
-  fidelity: ArtifactFidelity
   playHotspots?: boolean
 }
 
@@ -59,7 +58,7 @@ h1 { margin: 0 0 16px; font-size: 20px; }
 /** The width a design's screen is exported at. */
 const EXPORT_WIDTH = 1248
 
-/** Each chosen screen, in its state and detail, as an export page of its own. */
+/** Each chosen screen, in its state, as an export page of its own. */
 export function designExportPages(
   title: string,
   model: DesignModel,
@@ -93,7 +92,6 @@ export function exportDesignInertHtml(
         createElement(DesignRenderer, {
           model,
           screen,
-          fidelity: state?.fidelity ?? "high",
           activeVariantId: variant?.id,
           playHotspots: state?.playHotspots ?? true,
           exporting: true,

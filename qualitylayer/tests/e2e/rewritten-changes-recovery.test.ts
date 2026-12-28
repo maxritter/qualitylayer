@@ -79,7 +79,7 @@ test.skipIf(chrome === null)(
           await webExpect(viewer.getByText('"registered-b"', { exact: true }).first()).toBeVisible()
           await webExpect(viewer.getByText('"unregistered"', { exact: true })).toHaveCount(0)
           await viewer.getByRole("button", { name: "Read this version of b-owned.ts" }).click()
-          await webExpect(viewer.getByRole("main", { name: "Full file" })).toBeVisible()
+          await webExpect(viewer.getByRole("region", { name: "Full file" })).toBeVisible()
           await webExpect(viewer.getByText('"registered-b"', { exact: true }).first()).toBeVisible()
           expect(await repo.git(["rev-parse", "HEAD"])).toBe(head)
           expect(await Bun.file(record).text()).toBe(JSON.stringify([recorded]))

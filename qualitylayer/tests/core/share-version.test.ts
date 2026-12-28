@@ -6,14 +6,17 @@ import fsPromises, { mkdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { runCanvas } from "../../src/core/artifact/canvas.ts"
 import { keepArtifact } from "../../src/core/artifact/lasting-keep.ts"
+import { listArtifacts } from "../../src/core/artifact/store-list.ts"
 import { artifactHistory } from "../../src/core/artifact/workspace.ts"
 import { initDesignArtifact } from "../../src/core/design/store.ts"
-import { type Bundle, contentDigest, textFile } from "../../src/core/share/bundle.ts"
+import { type Bundle, contentDigest, textFile, textOf } from "../../src/core/share/bundle.ts"
 import { checkBundle, readBundle } from "../../src/core/share/bundle-read.ts"
 import { nextVersion, relationOf } from "../../src/core/share/lineage.ts"
+import { withBeside } from "../../src/core/share/open-beside.ts"
 import { openAsPlan, openOverPlan } from "../../src/core/share/open-plan.ts"
 import { saveSharedPage, sharedPages, taskPage } from "../../src/core/share/records.ts"
 import { originalIntact, readAdoption } from "../../src/core/task/adoption.ts"
+import { setArchived } from "../../src/core/task/archive.ts"
 import { loadTask, patchReadme, type Task } from "../../src/core/task/store.ts"
 import { sharedFile } from "../../src/server/share.ts"
 import { targetOfFile } from "../../src/server/share-target.ts"
@@ -40,23 +43,30 @@ const artifacts = (w: World) => join(w.cwd, "docs/artifacts")
 describe("nothing here is lost", () => {
   test("files changed or added since stay whole beside the new version", async () => {
     const w = await world()
-    const first = folder([index("first"), textFile("main.css", "h1{color:teal}")])
+    const styled = (words: string) =>
+      textFile("index.html", page(`${words}<link rel="stylesheet" href="main.css">`))
+    const first = folder([styled("first"), textFile("main.css", "h1{color:teal}")])
     const { file } = await opened(w, first)
-    const dir = join(artifacts(w), "tide")
+    const dir = join(artifacts(w), "shared-tide")
     await writeFile(join(dir, "main.css"), "body{color:orchid}")
     await writeFile(join(dir, "draft.md"), "My local draft")
+    await writeFile(join(dir, "try.js"), "mine()")
     await writeFile(join(dir, ".env"), "MINE=1")
-    const next = later(first, { files: [index("second"), textFile("main.css", "h1{color:red}")] })
+    const config = await readFile(join(dir, "artifact.json"), "utf8")
+    const mine = config.replace(/\n\}\s*$/, ',\n  "externalId": 1234567890123456789\n}\n')
+    await writeFile(join(dir, "artifact.json"), mine)
+    const next = later(first, { files: [styled("second"), textFile("main.css", "h1{color:red}")] })
     expect(await knownCopies(w.ctx, next)).toMatchObject([{ changedHere: true, earlier: "copy" }])
 
     const result = await opened(w, next, { artifact: file })
-    expect(result.earlier?.name).toMatch(/^tide-before-\d{4}-\d\d-\d\d$/)
+    expect(result.earlier?.name).toMatch(/^shared-tide-before-\d{4}-\d\d-\d\d$/)
     expect(result.earlier?.title).toMatch(/^Tide, before \d+ \w+ \d{4}$/)
     const now = await snapshot(dir)
-    expect(now["index.html"]).toBe(page("second"))
+    expect(now["index.html"]).toBe(textOf(styled("second")))
     expect(now["main.css"]).toBe("h1{color:red}")
-    expect(now["draft.md"]).toBeUndefined()
-    // A file that never travels is the person's, wherever the page goes.
+    // A file that is no part of the page is the person's, wherever the page goes.
+    expect(now["draft.md"]).toBe("My local draft")
+    expect(now["try.js"]).toBe("mine()")
     expect(now[".env"]).toBe("MINE=1")
     const before = await snapshot(join(artifacts(w), result.earlier?.name ?? ""))
     expect(before).toMatchObject({
@@ -64,31 +74,84 @@ describe("nothing here is lost", () => {
       "draft.md": "My local draft",
       ".env": "MINE=1",
     })
-    expect(before["index.html"]).toContain("<h1>first</h1>")
-    expect(before["index.html"]).toContain(`<title>${result.earlier?.title}</title>`)
+    expect(before["artifact.json"]).toStartWith(mine.replace(/\n\}\s*$/, ""))
+    expect(JSON.parse(before["artifact.json"] ?? "")).toMatchObject({
+      kept: expect.stringMatching(/^before \d/),
+    })
+    // To the byte: only its own file says that it is an earlier version, and the list does.
+    expect(before["index.html"]).toBe(textOf(styled("first")))
+    const listed = await listArtifacts(w.ctx, homeOf(w), { comments: [] })
+    expect(listed.find(({ name }) => name === result.earlier?.name)?.title).toBe(
+      result.earlier?.title ?? "",
+    )
+    expect(listed.find(({ name }) => name === "shared-tide")?.title).toBe("Tide")
   })
 
-  test("pages alone go into History, and no copy is made", async () => {
+  test("one page goes into its History, without a copy; a folder of pages is always kept whole", async () => {
     const w = await world()
-    const first = folder([index("first"), textFile("more.html", page("more"))])
-    const { file } = await opened(w, first)
-    await writeFile(join(artifacts(w), "tide/more.html"), page("mine"))
-    const next = later(first, { files: [index("second"), textFile("more.html", page("theirs"))] })
-    expect(await knownCopies(w.ctx, next)).toMatchObject([{ earlier: "history" }])
-    expect((await opened(w, next, { artifact: file })).earlier).toBeUndefined()
-    const more = "docs/artifacts/tide/more.html"
-    const { revisions } = unwrap(await artifactHistory(w.ctx, homeOf(w), more))
+    const single = made()
+    const one = await opened(w, single)
+    await writeFile(join(w.cwd, one.file), page("mine"))
+    const newer = later(single, { files: [index("theirs")] })
+    expect(await knownCopies(w.ctx, newer)).toMatchObject([{ earlier: "history" }])
+    expect((await opened(w, newer, { artifact: one.file })).earlier).toBeUndefined()
+    const { revisions } = unwrap(await artifactHistory(w.ctx, homeOf(w), one.file))
     const kept = await Promise.all(
       revisions.map(({ id }) => readFile(join(historyOf(w), `${id}.json`), "utf8")),
     )
     expect(kept.some((text) => text.includes("<h1>mine</h1>"))).toBe(true)
+
+    // More pages than History holds versions, and a name with a backslash where a folder comes.
+    const names = Array.from({ length: 61 }, (_, at) => `part-${at}.html`)
+    const pages = (words: string) => [index(words), ...names.map((at) => textFile(at, page(words)))]
+    const first = made({ shape: "folder", title: "Many", files: pages("first") })
+    const many = await opened(w, first)
+    const dir = join(artifacts(w), "shared-many")
+    for (const name of names) await writeFile(join(dir, name), page("mine"))
+    const marked = page("mine").replace(
+      "<title>",
+      '<title data-at="Inbox > Drafts" id="tab">&copy; ',
+    )
+    await writeFile(join(dir, "index.html"), marked)
+    if (process.platform !== "win32") await writeFile(join(dir, "notes\\draft.txt"), "My draft")
+    const next = later(first, { files: [...pages("second"), textFile("notes/a.txt", "a")] })
+    expect(await knownCopies(w.ctx, next)).toMatchObject([{ earlier: "copy" }])
+    const { earlier } = await opened(w, next, { artifact: many.file })
+    const beside = await snapshot(join(artifacts(w), earlier?.name ?? ""))
+    for (const name of ["index.html", ...names]) expect(beside[name]).toContain("<h1>mine</h1>")
+    expect(beside["index.html"]).toBe(marked)
+    if (process.platform !== "win32") expect(beside["notes\\draft.txt"]).toBe("My draft")
+  })
+
+  test("a note saved while a version is opened stays, also when opening fails", async () => {
+    const w = await world()
+    const first = folder([index("first")])
+    const { file } = await opened(w, first)
+    const note = async (text: string) => {
+      const { revision } = unwrap(await runCanvas(w.ctx, homeOf(w), file))
+      unwrap(await runCanvas(w.ctx, homeOf(w), file, { kind: "note", text, expected: revision }))
+    }
+    const notes = async () =>
+      unwrap(await runCanvas(w.ctx, homeOf(w), file)).frames.flatMap(({ note: text }) => text ?? [])
+    await note("before")
+    const target = unwrap(await targetOfFile(w.ctx, "project", w.repo.id, file))
+    if (!("artifact" in target)) throw new Error("No artifact")
+    const next = later(first, { files: [index("second")], comments: [{ remark: "Theirs" }] })
+    const { canvases: _, ...rest } = next
+    const came = { ...rest, canvases: new Map() }
+    const during = withBeside(w.ctx, homeOf(w), { file, page: came }, async () => {
+      await note("meanwhile")
+      throw new Error("disk full")
+    })
+    await expect(during).rejects.toThrow("disk full")
+    expect(await notes()).toEqual(expect.arrayContaining(["before", "meanwhile"]))
   })
 
   test("a page the new version has no more is kept with its notes", async () => {
     const w = await world()
     const first = folder([index("first"), textFile("gone.html", page("gone"))])
     const { file } = await opened(w, first)
-    const gone = "docs/artifacts/tide/gone.html"
+    const gone = "docs/artifacts/shared-tide/gone.html"
     const canvas = unwrap(await runCanvas(w.ctx, homeOf(w), gone))
     unwrap(
       await runCanvas(w.ctx, homeOf(w), gone, {
@@ -103,6 +166,39 @@ describe("nothing here is lost", () => {
     expect(beside.frames.map(({ note }) => note)).toContain("Mine to keep")
   })
 
+  test("a file that never travels keeps its words when a folder takes its name", async () => {
+    const w = await world()
+    const first = folder([index("first")])
+    const { file } = await opened(w, first)
+    await writeFile(join(artifacts(w), "shared-tide/data"), "My own numbers")
+    const next = later(first, { files: [index("second"), textFile("data/main.css", "a{}")] })
+    expect(await knownCopies(w.ctx, next)).toMatchObject([{ earlier: "copy" }])
+    const { earlier } = await opened(w, next, { artifact: file })
+    expect((await snapshot(join(artifacts(w), "shared-tide")))["data/main.css"]).toBe("a{}")
+    const beside = await snapshot(join(artifacts(w), earlier?.name ?? ""))
+    expect(beside.data).toBe("My own numbers")
+  })
+
+  test("the copy keeps the notes as they were; an open comment that comes again is one note", async () => {
+    const w = await world()
+    const comments = [{ remark: "Make it blue", section: "top" }]
+    const first = folder([index("first"), textFile("main.css", "a{}")])
+    const { file } = await opened(w, first)
+    const next = later(first, {
+      files: [index("second"), textFile("main.css", "b{}")],
+      comments,
+    })
+    const { earlier } = await opened(w, next, { artifact: file })
+    const notes = async (of: string) =>
+      unwrap(await runCanvas(w.ctx, homeOf(w), of)).frames.flatMap(({ note }) => note ?? [])
+    expect(await notes(`docs/artifacts/${earlier?.name}/index.html`)).toEqual([])
+    expect(await notes(file)).toEqual(["top: Make it blue"])
+    await opened(w, later(next, { files: [index("third"), textFile("main.css", "b{}")] }), {
+      artifact: file,
+    })
+    expect(await notes(file)).toEqual(["top: Make it blue"])
+  })
+
   test("a design keeps every screen of the version before", async () => {
     const [anna, w] = [await world(), await world()]
     unwrap(await initDesignArtifact(anna.cwd, "stays", { title: "Stays", purpose: "Rooms" }))
@@ -111,13 +207,13 @@ describe("nothing here is lost", () => {
     const { bundle } = unwrap(await readBundle(unwrap(await sharedFile(anna.ctx, target)).html))
     if (!bundle) throw new Error("No data")
     const { file } = await opened(w, bundle)
-    const dir = join(artifacts(w), "stays")
+    const dir = join(artifacts(w), "shared-stays")
     const tokens = join(dir, "tokens.json")
     await writeFile(tokens, `${await readFile(tokens, "utf8")}\n\n`)
     const mine = await snapshot(dir)
     const { earlier } = await opened(w, later(bundle, { title: "Stays two" }), { artifact: file })
     const kept = await snapshot(join(artifacts(w), earlier?.name ?? ""))
-    for (const path of Object.keys(mine).filter((each) => each !== "index.html"))
+    for (const path of Object.keys(mine).filter((each) => each !== "artifact.json"))
       expect(kept[path]).toBe(mine[path] as string)
   }, 30_000)
 })
@@ -133,7 +229,7 @@ describe("all or nothing", () => {
       files: [index("second"), textFile("theme.css/palette.css", "b{}")],
     })
     await opened(w, next, { artifact: file })
-    const now = await snapshot(join(artifacts(w), "tide"))
+    const now = await snapshot(join(artifacts(w), "shared-tide"))
     expect(now["index.html"]).toBe(page("second"))
     expect(now["theme.css/palette.css"]).toBe("b{}")
   })
@@ -170,7 +266,7 @@ describe("all or nothing", () => {
     const first = folder([index("first"), textFile("a.css", "a{}")])
     const { file } = await opened(w, first)
     const before = await snapshot(artifacts(w))
-    const dir = join(artifacts(w), "tide")
+    const dir = join(artifacts(w), "shared-tide")
     const real = { ...fsPromises }
     // Another program holds the name in the moment the old folder is out of the way.
     let aside: unknown
@@ -226,24 +322,53 @@ describe("all or nothing", () => {
 })
 
 test("a design brings only a design's own files", () => {
-  const wire = (path: string) => {
-    const { bytes } = textFile(path, "{}")
+  const wire = (path: string, text = "{}") => {
+    const { bytes } = textFile(path, text)
     return {
       path,
-      text: "{}",
+      text,
       bytes: bytes.length,
       sha256: new Bun.CryptoHasher("sha256").update(bytes).digest("hex"),
     }
   }
   const read = (...paths: string[]) =>
+    unwrap(
+      checkBundle({
+        ...{ v: 1, kind: "artifact", shape: "design", title: "T", entry: "design.json" },
+        lineage: made().lineage,
+        files: ["design.json", ...paths].map((path) => wire(path)),
+      }),
+    )
+  // A screen can have any name; what a tool would run is no screen.
+  const own = ["screens/home.json", "screens/project.json", "screens/settings.json", "tokens.json"]
+  expect(read(...own).files.map(({ path }) => path)).toEqual(["design.json", ...own])
+  const others = ["evil.js", "index.html", "index.html/sub.html", "screens/a/b.json"]
+  const { files, omitted } = read(...others)
+  expect(files.map(({ path }) => path)).toEqual(["design.json"])
+  expect(omitted).toEqual(others)
+  const task = wire("screens/project.json", '{"targets":{"build":{"command":"x"}}}')
+  expect(
     checkBundle({
       ...{ v: 1, kind: "artifact", shape: "design", title: "T", entry: "design.json" },
       lineage: made().lineage,
-      files: ["design.json", ...paths].map(wire),
-    }).ok
-  expect(read("screens/home.json", "tokens.json")).toBe(true)
-  for (const path of ["evil.js", "index.html", "index.html/sub.html", "screens/a/b.json"])
-    expect(read(path)).toBe(false)
+      files: [wire("design.json"), task],
+    }).ok,
+  ).toBe(false)
+})
+
+test("a first page no Windows computer can store travels as one page, with its notes", async () => {
+  const w = await world()
+  const dir = join(artifacts(w), "tide")
+  await mkdir(dir, { recursive: true })
+  await writeFile(join(dir, "aux.html"), page("Tide"))
+  await writeFile(join(dir, "main.css"), "a{}")
+  const file = "docs/artifacts/tide/aux.html"
+  const { revision } = unwrap(await runCanvas(w.ctx, homeOf(w), file))
+  const text = "Mine to keep"
+  unwrap(await runCanvas(w.ctx, homeOf(w), file, { kind: "note", text, expected: revision }))
+  const target = unwrap(await targetOfFile(w.ctx, "project", w.repo.id, file))
+  const { bundle } = unwrap(await readBundle(unwrap(await sharedFile(w.ctx, target)).html))
+  expect(bundle).toMatchObject({ shape: "page", canvases: [{ path: "index.html.json" }] })
 })
 
 test("a folder whose first page has another name now opens there, and is known again", async () => {
@@ -255,8 +380,8 @@ test("a folder whose first page has another name now opens there, and is known a
     files: [textFile("home.html", page("second")), textFile("a.css", "a{}")],
   })
   const result = await opened(w, next, { artifact: file })
-  expect(result.file).toBe("docs/artifacts/tide/home.html")
-  const config = await readFile(join(artifacts(w), "tide/artifact.json"), "utf8")
+  expect(result.file).toBe("docs/artifacts/shared-tide/home.html")
+  const config = await readFile(join(artifacts(w), "shared-tide/artifact.json"), "utf8")
   expect(JSON.parse(config)).toMatchObject({ entry: "home.html" })
   expect(await knownCopies(w.ctx, next)).toMatchObject([
     { relation: "same", round: 2, file: result.file },
@@ -442,6 +567,16 @@ describe("a later version of a plan", () => {
     const after = await snapshot(task.dir)
     for (const [path, text] of Object.entries(before)) expect(after[path]).toBe(text)
     expect(await originalIntact(w.ctx, task)).toBe(true)
+  }, 30_000)
+
+  test("goes into no task that was archived", async () => {
+    const w = await world()
+    const first = plan()
+    const task = await start(w, first)
+    await setArchived(w.ctx, task, true)
+    const next = later(first, { files: [index("Another plan")] })
+    expect(await knownCopies(w.ctx, next)).toMatchObject([{ replace: false }])
+    expect((await openOverPlan(w.ctx, w.repo, task, next)).ok).toBe(false)
   }, 30_000)
 
   test("tells that the plan was worked on since", async () => {

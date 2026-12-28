@@ -1,0 +1,1 @@
+Answer that question with what this stage found, on one real case from this project that you carry through the page: its screen, its output, its record, its numbers. Where it helps to judge it, show how it works, with the part this is about marked. Say what was decided before, what follows from this stage, and where that ends.

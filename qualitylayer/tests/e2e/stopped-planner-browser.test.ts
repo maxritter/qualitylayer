@@ -73,7 +73,7 @@ test.skipIf(chrome === null && process.env.QUALITYLAYER_REQUIRE_RENDER !== "1")(
         nativeSession: "ses_fixture_planner",
       })
       updateRun(ctx.home, run.id, run.generation, { status: "stopped" })
-      const sidebar = page.getByRole("button", { name: /^Show files and feedback/i })
+      const sidebar = page.getByRole("button", { name: /Show the agent and files$/ })
       if (await sidebar.isVisible()) await sidebar.click()
       await webExpect(page.getByTestId("agent-switch-ended")).toContainText("OpenCode stopped")
       if (proof) await page.screenshot({ path: join(proof, "stopped.png") })

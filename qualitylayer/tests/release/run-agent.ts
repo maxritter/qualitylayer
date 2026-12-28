@@ -1605,8 +1605,8 @@ async function main(): Promise<void> {
     )
     process.exit(2)
   }
-  // --app-approves: the gate neither approves the Plan nor the final review; a browser beside the
-  // run (tests/release/installed-observer.ts --approve) presses Approve in the App, as a person does.
+  // --app-approves: the gate neither approves the Plan nor the final review; a person
+  // beside the run presses Approve in the App.
   const appApproves = args.includes("--app-approves") || newTaskInApp
   const correction = args.includes("--correction")
   const probeStaleReview = args.includes("--probe-stale-review")

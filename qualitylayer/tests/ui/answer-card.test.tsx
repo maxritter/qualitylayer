@@ -147,7 +147,7 @@ describe("a question waiting (frame 1)", () => {
     const card = await view.findByTestId("focus-card")
     expect(card.dataset.phase).toBe("waiting")
     expect(view.queryByTestId("focus-ended")).toBeNull()
-    expect(view.getByTestId("status-pill").dataset.state).toBe("waits-for-you")
+    expect(view.getByTestId("interaction-agent-chip").dataset.state).toBe("waits-for-you")
     expect(view.getByTestId("focus-waiting").textContent).toBe("Codex waits")
   })
   test("the card is the question: the count, who waits and the recommended choice first with numbered keys", async () => {
@@ -184,7 +184,8 @@ describe("a question waiting (frame 1)", () => {
       expect(sent).toEqual([{ route: "answer", body: { id: "q7", choice: 1 } }]),
     )
     await rtl.waitFor(() => expect(view.queryByTestId("focus-card") === null).toBe(true))
-    expect(view.queryByTestId("focus-answered")).toBeNull()
+    // The line that it was sent stands only until the task is read again.
+    await rtl.waitFor(() => expect(view.queryByTestId("focus-answered")).toBeNull())
   })
 })
 

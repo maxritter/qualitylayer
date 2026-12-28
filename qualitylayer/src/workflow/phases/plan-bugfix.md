@@ -12,4 +12,6 @@ For a bug, you diagnose directly in this checkout (no research helpers). Everyth
 - **Done means**: symptom gone + must-keep-working points, using `| Step | Action | Before the fix | After the fix |` (self-contained fixtures; every bug step fails before the fix).
 - **Scope** (`### In scope` / `### Out of scope`): the smallest fix at the cause.
 
+**On the page,** the wrong result stands beside the right one, on the case that fails, and the page follows the bad value to the place where it goes wrong, with the fix marked there: a few lines of code, a small table or a diagram, whichever makes it plain.
+
 `agents/{plan_doc}` adds **Root cause in code** (`file:line`, confidence, current code, no `diff`), **Investigation** (hypotheses, the option you rejected, boundary/cancellation/concurrency checks), and **Full reproduction output**. Ask only what is hard to reverse or changes scope.

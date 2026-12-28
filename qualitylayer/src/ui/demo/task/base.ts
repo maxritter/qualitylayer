@@ -14,6 +14,7 @@ import {
   type BuildPoint,
   doneOf,
   SLICES,
+  STEP_MINUTES,
   type StoryStep,
   TASK_COUNT,
   tasksOf,
@@ -50,7 +51,7 @@ function cardOf(
     design: [],
     owner: null,
     userAction: null,
-    ...(inWork ? { started: Date.now() - 18 * 60_000 } : {}),
+    ...(inWork ? { started: Date.now() - STEP_MINUTES * 60_000 } : {}),
   }
 }
 
@@ -93,9 +94,10 @@ const settledBy = (build: BuildPoint | null) =>
 
 const timelineAt = (build: BuildPoint | null): Timeline => ({
   slices: stepsAt(build),
-  notes: settledBy(build).map(({ step, what }, at) => ({
-    task: tasksOf(SLICES[step - 1] as StoryStep)[0]?.id ?? null,
-    kind: "tactical",
+  columns: [[1], [2, 3], [4]].map((wave) => wave.map((n) => ({ n, after: null }))),
+  notes: settledBy(build).map(({ step, what, plan }, at) => ({
+    task: plan ? null : (tasksOf(SLICES[step - 1] as StoryStep)[0]?.id ?? null),
+    kind: plan ?? "tactical",
     text: what,
     full: null,
     line: at + 1,

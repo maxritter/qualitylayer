@@ -9,11 +9,12 @@ import {
   ImageIcon,
   TriangleAlertIcon,
 } from "lucide-react"
-import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react"
+import { type ReactNode, type RefObject, useId, useLayoutEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { exportName } from "../../core/export/prepare.ts"
 import type { ExportFile, ExportFormat, ExportInput } from "../../core/export/types.ts"
 import type { DownloadOutcome } from "./download-export.ts"
+import { KeyFound, useAskedFocus } from "./KeyFound.tsx"
 import { useExportRunner } from "./use-export-runner.ts"
 
 export type ExportWriter = (input: ExportInput, signal?: AbortSignal) => Promise<ExportFile>
@@ -31,7 +32,9 @@ export type ExportSource = {
 }
 
 /** The whole page as the HTML file that opens again in QualityLayer, where there is one. */
-export type WholePage = (signal: AbortSignal) => Promise<ExportFile>
+export type WholePage = (signal: AbortSignal, confirm?: string) => Promise<ExportFile>
+
+type Ask = (backRef: RefObject<HTMLButtonElement | null>) => ReactNode
 
 const formats = {
   html: { title: "HTML", hint: "Opens offline", Icon: GlobeIcon },
@@ -136,22 +139,25 @@ function ScopeOptions({
 }
 
 function ExportAction({
+  go,
   done,
   result,
   busy,
+  waits,
   format,
   onReset,
   onRun,
 }: {
+  go: RefObject<HTMLButtonElement | null>
   done: string
   result: DownloadOutcome | ""
   busy: boolean
+  waits: boolean
   format: ExportFormat
   onReset: () => void
   onRun: () => void
 }) {
   const again = useRef<HTMLButtonElement | null>(null)
-  const go = useRef<HTMLButtonElement | null>(null)
   const goesOn = useRef(false)
   // Each button takes the place of the other, and the focus with it.
   useLayoutEffect(() => {
@@ -161,7 +167,7 @@ function ExportAction({
       goesOn.current = false
       go.current?.focus()
     }
-  }, [done])
+  }, [done, go])
   if (done) {
     return (
       <div className="q-export-done" role="status">
@@ -185,7 +191,13 @@ function ExportAction({
     ? "Exporting…"
     : `Export ${format === "png" ? "images" : formats[format].title}`
   return (
-    <Button ref={go} className="q-export-go" aria-disabled={busy} aria-busy={busy} onClick={onRun}>
+    <Button
+      ref={go}
+      className="q-export-go"
+      aria-disabled={busy || waits}
+      aria-busy={busy}
+      onClick={onRun}
+    >
       <DownloadIcon aria-hidden="true" />
       {label}
     </Button>
@@ -212,18 +224,70 @@ function ExportNotes({ error, result, warning }: Record<"error" | "result" | "wa
   )
 }
 
+/** Making the file and what came of it, or what stopped it. */
+function ExportEnd({
+  runner,
+  format,
+  waits,
+  ask,
+}: {
+  runner: ReturnType<typeof useExportRunner>
+  format: ExportFormat
+  waits: boolean
+  ask: Ask | null
+}) {
+  const { back, go } = useAskedFocus(runner.found !== null || ask !== null)
+  if (runner.found !== null)
+    return (
+      <KeyFound
+        found={runner.found}
+        done="saved"
+        backRef={back}
+        onBack={runner.reset}
+        onAnyway={(confirm) => void runner.run(confirm)}
+      />
+    )
+  if (ask !== null && !runner.done) return ask(back)
+  return (
+    <>
+      <ExportNotes error={runner.error} result={runner.result} warning={runner.warning} />
+      <ExportAction
+        go={go}
+        done={runner.done}
+        result={runner.result}
+        busy={runner.busy}
+        waits={waits}
+        format={format}
+        onReset={runner.reset}
+        onRun={() => {
+          if (!waits) void runner.run()
+        }}
+      />
+    </>
+  )
+}
+
 export function ShareFile({
   source,
   open,
   whole,
-  comments,
+  waits = false,
+  ask = null,
+  goesAlong,
+  note,
 }: {
   source: ExportSource
   /** The card is open; an export ends with it. */
   open: boolean
   whole?: WholePage
-  /** The choice about open comments, for the HTML file that carries them. */
-  comments?: ReactNode
+  /** `whole` waits until the person can see what goes along. */
+  waits?: boolean
+  /** The question that takes the place of its button. */
+  ask?: Ask | null
+  /** What the HTML file that opens again takes along, as the person chooses. */
+  goesAlong?: ReactNode
+  /** What to know about any file made here. */
+  note?: ReactNode
 }) {
   const { title, kind, pages = 1, unit = "page", write, prepare } = source
   const id = useId()
@@ -235,7 +299,7 @@ export function ShareFile({
   // It is saved under the name the card shows, whichever way it is made.
   const opensAgain: WholePage | undefined =
     whole !== undefined && format === "html" && (scope === "all" || pages <= 1)
-      ? async (signal) => ({ ...(await whole(signal)), name: named })
+      ? async (...asked) => ({ ...(await whole(...asked)), name: named })
       : undefined
   const runner = useExportRunner({ write, prepare, format, scope, whole: opensAgain }, open)
   const choices: ExportFormat[] =
@@ -272,15 +336,13 @@ export function ShareFile({
         <span title={filename}>{filename}</span>
         <small>{exportSummaryLabel(source, scope, format)}</small>
       </div>
-      {opensAgain ? comments : null}
-      <ExportNotes error={runner.error} result={runner.result} warning={runner.warning} />
-      <ExportAction
-        done={runner.done}
-        result={runner.result}
-        busy={runner.busy}
+      {opensAgain ? goesAlong : null}
+      {note}
+      <ExportEnd
+        runner={runner}
         format={format}
-        onReset={runner.reset}
-        onRun={() => void runner.run()}
+        waits={opensAgain !== undefined && waits}
+        ask={opensAgain ? ask : null}
       />
     </>
   )

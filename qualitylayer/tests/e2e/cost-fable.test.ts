@@ -9,6 +9,7 @@ import type { TaskCost } from "../../src/core/cost/labels.ts"
 import { findChrome, launchChrome } from "../helpers/chrome.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
 import { leaveAtPlan, runAgent } from "../helpers/scriptedAgent.ts"
+import { pickMore } from "../helpers/task-menu.ts"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
 
 const FIXTURE = join(import.meta.dir, "../fixtures/transcripts/fable/fable-5-1.jsonl")
@@ -66,7 +67,7 @@ test("What it cost prices a Fable 5.1 session in dollars, with no unpriced token
         `${server.base}/?token=${server.token}#/task/${encodeURIComponent(id)}`,
       )
       await page.waitFor("document.querySelector('[data-testid=\"task-view\"]')")
-      await page.click('button[aria-label="Cost"]')
+      await pickMore(page, "What it cost")
       await page.waitFor("document.querySelector('[data-testid=\"cost-total\"]')")
       await page.evaluate(
         "document.querySelectorAll('[data-testid=cost-steps] button[aria-expanded=false]').forEach(button=>button.click())",

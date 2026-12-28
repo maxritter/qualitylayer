@@ -103,13 +103,19 @@ export function readCanvas(file: SharedFile): Result<OpenedCanvas> {
   }
 }
 
+const noteOf = (comment: SharedComment): string =>
+  oneLine([placeWords(comment), comment.remark].filter(Boolean).join(": "), NOTE_MAX)
+
 /** Notes stand in a column left of everything else. */
 function commentNotes(
   comments: readonly SharedComment[],
   frames: readonly Placement[],
 ): Placement[] {
   const left = Math.min(0, ...frames.map((frame) => frame.x)) - 436
-  return comments.map((comment, index) => ({
+  // A comment that is still open comes with every version: its note is there already.
+  const here = new Set(frames.map((frame) => frame.note))
+  const notes = comments.map(noteOf).filter((note) => !here.has(note))
+  return notes.map((note, index) => ({
     id: randomUUID(),
     name: "Comment that came along",
     page: "Explore",
@@ -119,7 +125,7 @@ function commentNotes(
     y: index * 300,
     width: 380,
     height: 260,
-    note: oneLine([placeWords(comment), comment.remark].filter(Boolean).join(": "), NOTE_MAX),
+    note,
   }))
 }
 

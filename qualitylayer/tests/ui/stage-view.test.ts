@@ -7,6 +7,7 @@ import type { ResolvedFactoryRun, StageAttemptRecord } from "../../src/factory-c
 import type { TaskDetail } from "../../src/ui/api.ts"
 import catalog from "../../src/ui/demo/factory-builtins.json" with { type: "json" }
 import { stageView } from "../../src/ui/steps/stage-view.ts"
+import { standsWords } from "../../src/ui/steps/stop/stop-meta.ts"
 import { detail, pendingGate } from "../helpers/uiFixtures.ts"
 
 type Spec = ResolvedFactoryRun["pinnedSpec"]
@@ -115,6 +116,23 @@ describe("a task without a factory run", () => {
     const stops = { verify: stopOf("working") }
     expect(at({ stage: "verify", verifyMode: "checking", stops }, "verify")?.body).toBe("list")
     expect(at({ stage: "verify", verifyMode: "yours", stops }, "verify")?.body).toBe("page")
+  })
+
+  test("where Approve stands in the row, the row does not say as well that it waits for the person", () => {
+    const says = (patch: Partial<TaskDetail>, view: string) => {
+      const task = detail({ action: null, gate: null, ...patch } as Partial<TaskDetail>)
+      const stage = stageView(task, view)
+      if (stage === null) throw new Error("no stage")
+      return standsWords(task, stage, { callsLeft: 0, idle: true })
+    }
+    const yours = { stage: "verify", verifyMode: "yours" } as const
+    // Plain text and a drawn page alike.
+    expect(says({ ...yours, gate: pendingGate("final") }, "verify")).toBeUndefined()
+    expect(says({ ...yours, stops: { verify: stopOf("open") } }, "verify")).toBeUndefined()
+    expect(says({ ...yours, gate: pendingGate("final"), archived: true }, "verify")).toBe(
+      "ready for your review",
+    )
+    expect(says({ stage: "plan", gate: pendingGate("01-plan.md") }, "01-plan.md")).toBeUndefined()
   })
 
   test("a review has one stage of its own", () => {

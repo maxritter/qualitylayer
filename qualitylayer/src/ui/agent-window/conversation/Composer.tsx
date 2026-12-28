@@ -25,6 +25,8 @@ export type ComposerProps = ConversationProps & {
   fileStatus?: React.ReactNode
   working: boolean
   recordLoaded: boolean
+  /** The conversation's last finished compaction. */
+  compacted?: string | undefined
   activity?: ComposerActivity | undefined
   pending: readonly Pending[]
   onSent(text: string, transmitted: string): void
@@ -260,6 +262,7 @@ export function Composer(props: ComposerProps) {
     hasNativeQuestion: Boolean(nativeQuestion),
     viewer,
     draft,
+    compacted: props.compacted,
     loadCommands: props.loadCommands,
     command: props.command,
     supportsCommands: props.supportsCommands,

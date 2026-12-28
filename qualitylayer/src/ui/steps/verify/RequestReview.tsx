@@ -1,15 +1,19 @@
+// Request a review where the code lives, from the ⋯ menu once there is a result: another path than the
+// person's own approval, so it is no third button beside it. A request that is open stands among the
+// facts, and says when the change moved on since.
+
+import { ExternalLinkIcon, GitPullRequestIcon, UploadIcon } from "lucide-react"
 import { useCallback, useEffect, useState } from "react"
-import { Button } from "@/components/ui/button"
 import type { OutsideState } from "../../../core/integrations/approval-app.ts"
 import type { TaskDetail } from "../../api.ts"
-import {
-  GitHubPullRequestMenu,
-  outsideApi,
-  PortableDraftControl,
-  pushOutsideApproval,
-} from "../../turn/RequestReviewParts.tsx"
+import { MenuEntry } from "../../shell/bar-menu.tsx"
+import { BarFact, BarMenu } from "../../shell/bar-slots.tsx"
+import { PortableReviewDraft } from "../../turn/PortableReviewDraft.tsx"
+import { outsideApi, pushOutsideApproval } from "../../turn/RequestReviewParts.tsx"
+import { ReviewProviderIcon } from "../../turn/ReviewProviderIcon.tsx"
 import { defaultTargetBranch, publicDescription } from "./CreatePrSheet.tsx"
 import { PushBranchDialog } from "./PushBranchDialog.tsx"
+import "../../turn/request-review.css"
 
 /** What GitHub and the checkout say now, read again every half minute. */
 function useOutsideState(taskId: string, reload: () => void) {
@@ -49,6 +53,95 @@ function blockedWhy(task: TaskDetail, state: OutsideState): string | null {
   )
 }
 
+/** A request that is open on GitHub: the way there, and what the change got since. */
+function OpenRequest({
+  number,
+  url,
+  stale,
+  disabled,
+  onUpdate,
+}: {
+  number: number
+  url: string | undefined
+  stale: boolean
+  disabled: boolean
+  onUpdate: () => void
+}) {
+  const open = () => window.open(url, "_blank", "noopener")
+  return (
+    <>
+      <BarFact
+        id="review-request"
+        rank={45}
+        icon={GitPullRequestIcon}
+        strong={`#${number}`}
+        words={stale ? "needs the update" : "asked for review"}
+        tone={stale ? "warn" : undefined}
+        title={stale ? "The change moved on since it was pushed" : url}
+        onOpen={stale && !disabled ? onUpdate : open}
+      />
+      <BarMenu id="request-review" part="moment">
+        <MenuEntry
+          icon={<ExternalLinkIcon aria-hidden="true" />}
+          data-testid="request-review-open"
+          onClick={open}
+        >
+          {`#${number} on GitHub`}
+        </MenuEntry>
+        {stale ? (
+          <MenuEntry
+            icon={<UploadIcon aria-hidden="true" />}
+            disabled={disabled}
+            data-testid="pull-request-update"
+            onClick={onUpdate}
+          >
+            Push the update
+          </MenuEntry>
+        ) : null}
+      </BarMenu>
+    </>
+  )
+}
+
+/** A repository somewhere else, or without a way to push: the words to paste there. */
+function Portable({
+  task,
+  destination,
+  disabled,
+  asked,
+  setAsked,
+}: {
+  task: TaskDetail
+  destination: NonNullable<OutsideState["destination"]>
+  disabled: boolean
+  asked: boolean
+  setAsked: (asked: boolean) => void
+}) {
+  return (
+    <>
+      <BarMenu id="request-review" part="moment">
+        <MenuEntry
+          icon={<ReviewProviderIcon provider={destination.provider} />}
+          disabled={disabled}
+          data-testid="pull-request"
+          onClick={() => setAsked(true)}
+        >
+          Request review…
+        </MenuEntry>
+      </BarMenu>
+      {asked ? (
+        <PortableReviewDraft
+          key={task.id}
+          destination={destination}
+          initialTitle={task.title}
+          initialBody={publicDescription(task.prDescription ?? task.title)}
+          onClose={() => setAsked(false)}
+        />
+      ) : null}
+    </>
+  )
+}
+
 export function RequestReview({
   task,
   disabled,
@@ -64,26 +157,17 @@ export function RequestReview({
   const [portable, setPortable] = useState(false)
 
   if (!state || state.state === "approved" || task.pullRequest?.state === "merged") return null
-  if (state.destination && (portable || state.destination.host !== "github.com")) {
+  const { destination } = state
+  if (destination && (portable || destination.host !== "github.com"))
     return (
-      <PortableDraftControl
-        task={task.id}
-        destination={state.destination}
-        disabled={disabled}
-        sending={sending}
-        draft={
-          portable
-            ? { title: task.title, body: publicDescription(task.prDescription ?? task.title) }
-            : null
-        }
-        onPrepare={() => setPortable(true)}
-        onCloseDraft={() => {
-          setOpen(false)
-          setPortable(false)
-        }}
+      <Portable
+        task={task}
+        destination={destination}
+        disabled={disabled || sending}
+        asked={portable}
+        setAsked={setPortable}
       />
     )
-  }
   const number = state.sent?.number
   const confirm = async () => {
     if (sending || disabled) return
@@ -97,7 +181,10 @@ export function RequestReview({
           setState(next)
           setOpen(false)
         },
-        onPrepareDraft: () => setPortable(true),
+        onPrepareDraft: () => {
+          setOpen(false)
+          setPortable(true)
+        },
       })
       // A push that was refused may have been for another commit or place than there is now.
       await look()
@@ -112,23 +199,24 @@ export function RequestReview({
   return (
     <>
       {number !== undefined ? (
-        <GitHubPullRequestMenu
-          state={state}
+        <OpenRequest
           number={number}
           url={state.sent?.url}
-          disabled={disabled}
-          sending={sending}
+          stale={state.state === "stale"}
+          disabled={disabled || sending}
           onUpdate={show}
         />
       ) : (
-        <Button
-          variant="outline"
-          disabled={disabled || sending}
-          data-testid="pull-request"
-          onClick={show}
-        >
-          Request review on GitHub…
-        </Button>
+        <BarMenu id="request-review" part="moment">
+          <MenuEntry
+            icon={<ReviewProviderIcon provider="github" size={14} />}
+            disabled={disabled || sending}
+            data-testid="pull-request"
+            onClick={show}
+          >
+            Request review on GitHub…
+          </MenuEntry>
+        </BarMenu>
       )}
       <PushBranchDialog
         task={task}

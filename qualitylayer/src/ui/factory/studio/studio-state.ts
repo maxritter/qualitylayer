@@ -3,14 +3,18 @@ import type { FactorySpec, FactoryTeammateReadiness } from "../../../factory-con
 import type { Studio } from "./use-studio.ts"
 
 export type LoadedFactory = {
-  /** As it is in the repository. */
+  /** As it is in the repository, with its mistakes. */
   spec: FactorySpec
-  /** As the page draws it: the agent's draft while there is one. */
+  /** As the repository has it, or had it before a mistake kept it from being read. */
+  savedSpec: FactorySpec
+  /** As the page draws it: the agent's draft, or the person's unsaved edits. */
   shownSpec: FactorySpec
   readiness: FactoryTeammateReadiness
 }
 
-export function loadedFactory({ detail, shownSpec }: Studio): LoadedFactory | null {
+export function loadedFactory({ detail, savedSpec, shownSpec }: Studio): LoadedFactory | null {
   const { spec, readiness } = detail
-  return spec && shownSpec && readiness ? { spec, shownSpec, readiness } : null
+  return spec && savedSpec && shownSpec && readiness
+    ? { spec, savedSpec, shownSpec, readiness }
+    : null
 }

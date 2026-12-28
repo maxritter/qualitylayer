@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="ql:group" content="Home and shell">
   <title>Task header actions</title>
-  <meta name="description" content="The App's own task header: title, factory, stages, Board, what needs you, the agent, Cost and More. Below 1200 px the rare actions fold into More.">
+  <meta name="description" content="What a task asks beside its name, here a build that stopped, and everything rarer in one menu: first this page, then this task. ?state=menu opens it.">
   <meta name="ql:contract" content="task-header-contract.md">
   <link rel="stylesheet" href="current-demo.css">
   <style>
@@ -14,7 +14,7 @@
   </style>
 </head>
 <body class="source-preview">
-  <div id="current-task" data-screen-label="Task header actions" data-moment="impl-stopped">
+  <div id="current-task" data-screen-label="Task header actions" data-moment="impl-stopped" data-open-menu="task-more">
     <div id="current-demo-root"></div>
   </div>
   <script>window.fetch = async () => new Response(null, {status: 503})</script>

@@ -5,7 +5,7 @@ import type { ArtifactHome } from "../core/artifact/store.ts"
 import type { Answers } from "../core/config-values.ts"
 import type { RepoRef } from "../core/paths.ts"
 import type { Bundle } from "../core/share/bundle.ts"
-import { readBundle } from "../core/share/bundle-read.ts"
+import { readForeign } from "../core/share/foreign.ts"
 import { contentsOf } from "../core/share/gather.ts"
 import { SHARE_TITLE_MAX } from "../core/share/limits.ts"
 import { type OpenedPage, openedPage, plainPage } from "../core/share/open-artifact.ts"
@@ -24,12 +24,20 @@ import { knownCopies, taskIdOf } from "./shared-copies.ts"
 export type ReadShare = { page: string; bundle: Bundle | null; bytes: number }
 
 export async function readShared(html: string): Promise<Result<ReadShare>> {
-  const read = await readBundle(html)
+  const read = await readForeign(html)
   return read.ok ? ok({ ...read.data, bytes: Buffer.byteLength(html) }) : read
 }
 
-const titleOf = ({ page, bundle }: ReadShare): string =>
+export const titleOf = ({ page, bundle }: ReadShare): string =>
   bundle?.title ?? (oneLine(artifactMeta(page, "").title, SHARE_TITLE_MAX) || "Shared page")
+
+/** A design to build: made as one with screens, or a page with variations beside it. */
+export const isSharedDesign = (bundle: Bundle): boolean =>
+  bundle.kind === "artifact" && (bundle.shape === "design" || contentsOf(bundle, []).variations > 0)
+
+/** What of a page that was read becomes an artifact. */
+export const pageOfShare = (read: ReadShare): Result<OpenedPage> =>
+  read.bundle ? openedPage(read.bundle, read.page) : plainPage(read.page, titleOf(read))
 
 /** The pages a reader of the bundle finds, by title; a folder's other pages by file name. */
 const pageNames = (bundle: Bundle): string[] =>
@@ -55,6 +63,7 @@ export async function previewShared(
     contents: contentsOf(bundle ?? empty, bundle ? pageNames(bundle) : [title]),
     omitted: bundle?.omitted ?? [],
     comments: bundle?.comments ?? [],
+    ...(bundle && isSharedDesign(bundle) ? { design: true } : {}),
     ways: bundle?.kind === "plan" ? ["plan", "page"] : ["page"],
     known: await knownCopies(ctx, bundle),
   }
@@ -111,14 +120,14 @@ export async function openShared(
   read: ReadShare,
   asked: { as: "plan" | "page"; over?: ShareOver; answers?: Answers },
 ): Promise<Result<OpenedShare>> {
-  const { bundle, page: html } = read
+  const { bundle } = read
   if (bundle && asked.over && "page" in asked.over)
     return openReturned(ctx, place.repo, bundle, asked.over)
   if (asked.as === "plan")
     return bundle?.kind === "plan"
       ? openPlan(ctx, place, bundle, asked)
       : Promise.resolve(onlyPlans())
-  const page = bundle ? openedPage(bundle, html) : plainPage(html, titleOf(read))
+  const page = pageOfShare(read)
   return page.ok ? openAsPage(ctx, place, { page: page.data, bundle }, asked.over) : page
 }
 

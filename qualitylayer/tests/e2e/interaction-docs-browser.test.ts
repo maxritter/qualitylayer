@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test"
 import { join } from "node:path"
 import { flattenItems, type Item } from "../../src/core/items.ts"
+import { openReader, waitForQuestion } from "../helpers/app-by-selector.ts"
 import { artifactMenu } from "../helpers/artifactMenu.ts"
 import { findChrome, launchChrome, type Page } from "../helpers/chrome.ts"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
@@ -10,9 +11,8 @@ import {
   planControlsScript,
 } from "../helpers/launch-options.ts"
 import { leaveAtPlan, runAgent, taskFolder } from "../helpers/scriptedAgent.ts"
-import { layoutSettled } from "../helpers/settled.ts"
+import { pickMore } from "../helpers/task-menu.ts"
 import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
-import { answerHereInstead, openReader } from "../release/person-actions.ts"
 
 type Case = { repo: TmpRepo; server: Cockpit; id: string; slug: string }
 const chrome = findChrome()
@@ -24,24 +24,14 @@ const click = (page: Page, selector: string) =>
   page.evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`)
 
 async function inspectCost(page: Page) {
-  const direct = '[data-testid=task-header-actions] button[aria-label="Cost"]'
-  const more = "[data-testid=task-more]"
-  await page.waitFor(
-    `document.querySelector(${JSON.stringify(direct)}) || document.querySelector(${JSON.stringify(more)})`,
-  )
-  const shown = await page.evaluate<boolean>(
-    `Boolean(document.querySelector(${JSON.stringify(direct)})?.getClientRects().length)`,
-  )
-  expect(
-    await page.evaluate<number>(`document.querySelectorAll(${JSON.stringify(direct)}).length`),
-  ).toBe(shown ? 1 : 0)
-  const opener = shown ? direct : more
+  const opener = "[data-testid=task-more]"
+  await page.waitFor(`document.querySelector(${JSON.stringify(opener)})`)
   expect(
     await page.evaluate<boolean>(`(() => {
       const button = document.querySelector(${JSON.stringify(opener)});
       if (!button || button.disabled) return false;
       const box = button.getBoundingClientRect();
-      return button.getAttribute('aria-label') === ${JSON.stringify(shown ? "Cost" : "More")}
+      return button.getAttribute('aria-label') === 'More'
         && Boolean(button.querySelector('svg')) && box.width >= 28 && box.height >= 28
         && box.left >= 0 && box.right <= innerWidth && button.scrollWidth <= button.clientWidth;
     })()`),
@@ -49,20 +39,7 @@ async function inspectCost(page: Page) {
   expect(await page.evaluate<boolean>("document.querySelector('.ir-cost-dialog') === null")).toBe(
     true,
   )
-  await page.click(opener)
-  if (!shown) {
-    await page.waitFor(
-      "[...document.querySelectorAll('[role=menu] [role=menuitem]')].some(item=>item.textContent.trim()==='What it cost')",
-    )
-    expect(
-      await page.evaluate<number>(
-        "[...document.querySelectorAll('[role=menu] [role=menuitem]')].filter(item=>item.textContent.trim()==='What it cost').length",
-      ),
-    ).toBe(1)
-    await page.evaluate(
-      "[...document.querySelectorAll('[role=menu] [role=menuitem]')].find(item=>item.textContent.trim()==='What it cost').click()",
-    )
-  }
+  await pickMore(page, "What it cost")
   await page.waitFor("document.querySelector('.ir-cost-dialog [data-testid=cost-panel]')")
   expect(
     await page.evaluate<boolean>(`(() => {
@@ -266,13 +243,13 @@ for (const width of [1280, 1024])
             })()`,
             ),
           ).toBe(true)
-          // The bar measures its room after the page frame draws and again after a view change: a
-          // view control is either in the bar or folded into "More view options", and the helper
-          // picks by what is there, so it is asked once the bar has stopped moving.
-          await layoutSettled(page)
-          await artifactMenu(page, "View", "Phone")
-          await layoutSettled(page)
-          await artifactMenu(page, "View", "Dark")
+          await artifactMenu(page, "Show it at phone width")
+          if (
+            !(await page.evaluate<boolean>(
+              `!!document.querySelector('[data-testid=artifact-theme][aria-label^="Dark"]')`,
+            ))
+          )
+            await page.click("[data-testid=artifact-theme]")
           expect(
             await page.evaluate<string>(
               "document.querySelector('[data-testid=\"artifact-page-frame\"]').style.width",
@@ -311,7 +288,7 @@ test.concurrent(
       const page = await browser.open(
         `${server.base}/?token=${server.token}#/task/${encodeURIComponent(id)}/01-plan.md`,
       )
-      await answerHereInstead(page)
+      await waitForQuestion(page)
       await page.waitFor(
         "document.querySelector('[data-testid=batch-question]')?.dataset.questionId==='keyboard-plan-q1'",
       )
@@ -387,12 +364,14 @@ test(
       const page = await browser.open(
         `${server.base}/?token=${server.token}#/task/${encodeURIComponent(id)}/01-plan.md`,
       )
-      await answerHereInstead(page)
+      await waitForQuestion(page)
       await page.waitFor(
         "document.querySelector('[data-testid=batch-question]')?.dataset.questionId==='optimistic-plan-q1'",
       )
-      // The pill counts the open questions once the turn has rendered; wait for it, don't race it.
-      await page.waitFor("document.querySelector('.ir-turn-pill')?.textContent==='Your turn · 2'")
+      // The row counts the open questions once the turn has rendered; wait for it, don't race it.
+      await page.waitFor(
+        "document.querySelector('.tb-ask-words')?.textContent==='2 questions for you'",
+      )
       await page.evaluate(`(() => {
         const original = window.fetch
         window.fetch = (input, init) => {
@@ -421,7 +400,7 @@ test(
       })()`)
       await page.click('[data-testid="batch-choice"]')
       await page.waitFor(
-        "window.__qlDocsSave && document.querySelector('.ir-turn-pill')?.textContent==='Your turn · 1'",
+        "window.__qlDocsSave && document.querySelector('.tb-ask-words')?.textContent==='A question for you'",
       )
       // The toast stays until the click, however slow the machine: only its own 5 s timer is held.
       await page.evaluate(`(() => {
@@ -469,8 +448,10 @@ test(
       await page.waitFor(
         `fetch('/api/tasks/${encodeURIComponent(id)}/interaction').then(r=>r.json()).then(r=>r.interaction.turn.questions.some(q=>q.id==='optimistic-plan-q1'))`,
       )
-      await page.waitFor("document.querySelector('.ir-turn-pill')?.textContent==='Your turn · 2'")
-      await answerHereInstead(page)
+      await page.waitFor(
+        "document.querySelector('.tb-ask-words')?.textContent==='2 questions for you'",
+      )
+      await waitForQuestion(page)
       await page.waitFor(
         "document.querySelector('[data-testid=batch-question]')?.dataset.questionId==='optimistic-plan-q1'",
       )
@@ -482,8 +463,8 @@ test(
         "document.querySelector('[data-testid=question-batch] [role=alert]')?.textContent.includes('Test rejection')",
       )
       expect(
-        await page.evaluate<string>("document.querySelector('.ir-turn-pill').textContent"),
-      ).toBe("Your turn · 2")
+        await page.evaluate<string>("document.querySelector('.tb-ask-words').textContent"),
+      ).toBe("2 questions for you")
       await page.click('[data-testid="batch-choice"]')
       await page.waitFor(
         `fetch('/api/tasks/${encodeURIComponent(id)}/interaction').then(r=>r.json()).then(r=>!r.interaction.turn.questions.some(q=>q.id==='optimistic-plan-q1'))`,

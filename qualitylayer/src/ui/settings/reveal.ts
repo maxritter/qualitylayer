@@ -69,7 +69,8 @@ export function showRow(root: ParentNode, row: string): () => void {
     found = findNamed(root, row)
     if (found === null) return
     observer.disconnect()
-    found.scrollIntoView?.({ block: "center" })
+    // A group can be taller than the window: it starts at its title, not in its middle.
+    found.scrollIntoView?.({ block: found.matches(".q-sg") ? "start" : "center" })
     found.setAttribute("data-found", "")
   }
   const end = () => {

@@ -42,9 +42,8 @@ function unwrittenPlanAttention(task: AttentionTaskInput, now: number): TaskAtte
 function workflowAttention(task: AttentionTaskInput, now: number): TaskAttention | null {
   const step = flowStepOf(task.stage) ?? "plan"
   const question = waitingQuestion(task)
-  const openBatch = openBatchCount(task)
-  if (question !== null || openBatch > 0) {
-    const count = Math.max(openBatch, question !== null ? 1 : 0)
+  const count = task.questionsOpen ?? openBatchCount(task)
+  if (question !== null || count > 0) {
     return {
       kind: "questions",
       summary: count > 1 ? `${count} questions waiting` : "Question waiting",
@@ -111,7 +110,7 @@ function verifyOrRecoveryAttention(task: AttentionTaskInput, now: number): TaskA
       kind: "session-stalled",
       summary: task.stopped ?? (status.doing || "Session stopped early"),
       // Its session still runs, so a message is all it takes.
-      actionLabel: task.stopped === undefined ? "Resume" : "Send a message",
+      actionLabel: task.stopped === undefined ? "Continue" : "Send a message",
       target,
       urgent: stoppedByPerson(task.stopped) ? "neutral" : "danger",
       since: sinceOf(task, now),

@@ -61,7 +61,7 @@ export const defaultsVersionOf = (value: unknown, fallback: number): number =>
   typeof value === "number" && Number.isFinite(value) ? value : fallback
 
 /** Wireframes and tiny drafts, which Design review skips in `auto` mode. */
-export function isLowFidelityDesign(html: string): boolean {
+export function isSketch(html: string): boolean {
   return html.includes("A QualityLayer wireframe:") || html.trim().length < 1200
 }
 

@@ -125,14 +125,6 @@
   background: var(--ql-surface-2);
 }
 @media (max-width: 600px) {
-  .ir-record-reader .rs-crumb {
-    flex-wrap: wrap;
-    padding: 12px;
-    gap: 8px;
-  }
-  .ir-record-reader .rs-crumb .fname {
-    flex-basis: 100%;
-  }
   .ir-document[data-full-size="true"] .ir-now {
     min-width: 0;
     max-width: none;

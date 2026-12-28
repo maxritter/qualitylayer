@@ -1,4 +1,4 @@
-// Copy and Sections beside a stage's title where it shows the step's document, and what stays true of
+// Copy and Sections in the task's two rows where a stage shows the step's document, and what stays true of
 // the page around them.
 
 import { afterAll, afterEach, beforeEach, describe, expect, mock, test } from "bun:test"
@@ -12,6 +12,8 @@ import { SLUG, stepTask } from "../helpers/stepPageFixture.ts"
 const rtl: Rtl = await mountDom()
 const { App } = await import("../../src/ui/App.tsx")
 const { StepTools } = await import("../../src/ui/step-page/StepTools.tsx")
+const { copyRows, loadTaskBars } = await import("../helpers/task-bars.tsx")
+const TaskBars = await loadTaskBars()
 const { setDocumentRecord } = await import("../../src/ui/docs/mode.ts")
 const { stepDocumentOf } = await import("../../src/ui/step-page/document.ts")
 const { STEP_TITLES } = await import("../../src/ui/step-page/titles.ts")
@@ -54,7 +56,7 @@ function open(step: keyof typeof VIEW, patch?: Parameters<typeof stepPageApi>[1]
 
 const page = (view: ReturnType<typeof rtl.render>) => view.findByTestId("step-page")
 
-// ── Copy and Sections stand beside every step's title ──
+// ── Every step has Copy as and Sections ──
 
 describe("the step title's Copy menu and Sections", () => {
   test("Sections uses the current document's exact anchor, real heading or title", async () => {
@@ -128,47 +130,43 @@ describe("the step title's Copy menu and Sections", () => {
     const written = stepDocumentOf(task, step)
     if (!written) throw new Error("The fixture needs its document")
     return rtl.render(
-      <div className="sp-page">
-        <h1>{STEP_TITLES[step]}</h1>
-        <StepTools
-          doc={written}
-          cut={{ name: written.file, role: step, ...splitSections(written.markdown, []) }}
-          live={stepLive}
-          outline={written.markdown}
-        />
-      </div>,
+      <TaskBars>
+        <div className="sp-page">
+          <h1>{STEP_TITLES[step]}</h1>
+          <StepTools
+            doc={written}
+            cut={{ name: written.file, role: step, ...splitSections(written.markdown, []) }}
+            live={stepLive}
+            outline={written.markdown}
+          />
+        </div>
+      </TaskBars>,
     )
   }
 
-  const items = () => rtl.screen.getAllByRole("menuitem")
-  const names = () => items().map((item) => item.querySelector("b")?.textContent)
+  const names = (rows: HTMLElement[]) => rows.map((row) => row.querySelector("b")?.textContent)
+  const pathRow = (rows: HTMLElement[]) => {
+    const row = rows.find((each) => each.textContent?.includes("Copy path"))
+    if (row === undefined) throw new Error("The menu copies no path")
+    return row
+  }
 
-  test("the Plan's Copy menu holds five items, and Copy branch name copies the branch", async () => {
-    const stepLive = live({ branch: "dev", forAgent: "Continue the task", planExport: true })
-    const view = pageOfStep("plan", stepLive)
-    const copy = view.getByRole("button", { name: "Copy document" })
-    expect(copy.textContent).toContain("Copy")
-    rtl.fireEvent.click(copy)
-    await rtl.waitFor(() => expect(items()).toHaveLength(5))
-    expect(names()).toEqual([
+  test("Copy as holds the Plan's four ways to copy it, each with its icon", async () => {
+    pageOfStep("plan", live({ forAgent: "Continue the task", planExport: true }))
+    const rows = await copyRows(rtl)
+    expect(names(rows)).toEqual([
       "Copy as Markdown",
       "Copy formatted",
       "For another agent",
       "Copy path",
-      "Copy branch name",
     ])
-    // Each item leads with its icon.
-    for (const item of items()) expect(item.querySelector("svg")).not.toBeNull()
-    rtl.fireEvent.click(items()[4] as HTMLElement)
-    expect(stepLive.copy).toHaveBeenCalledWith("dev", "Copied the branch name")
+    for (const row of rows) expect(row.querySelector("svg")).not.toBeNull()
   })
 
   test("Copy path copies the file in the task folder", async () => {
-    const stepLive = live({ branch: "dev", planExport: true })
-    const view = pageOfStep("plan", stepLive)
-    rtl.fireEvent.click(view.getByRole("button", { name: "Copy document" }))
-    await rtl.waitFor(() => expect(items().length).toBeGreaterThan(0))
-    rtl.fireEvent.click(items().find((i) => i.textContent?.includes("Copy path")) as HTMLElement)
+    const stepLive = live({ planExport: true })
+    pageOfStep("plan", stepLive)
+    rtl.fireEvent.click(pathRow(await copyRows(rtl)))
     expect(stepLive.copy).toHaveBeenCalledWith(
       "/repo/docs/plans/2026-10-04-builder-converge/01-plan.md",
       "Copied the path",
@@ -178,37 +176,26 @@ describe("the step title's Copy menu and Sections", () => {
   test("Copy path removes a long mixed run of trailing separators without changing the folder", async () => {
     const stepLive = live({})
     stepLive.dir = `/repo/docs/plans/task${"/\\".repeat(15000)}`
-    const view = pageOfStep("plan", stepLive)
-    rtl.fireEvent.click(view.getByRole("button", { name: "Copy document" }))
-    await rtl.waitFor(() => expect(items().length).toBeGreaterThan(0))
-    rtl.fireEvent.click(
-      items().find((item) => item.textContent?.includes("Copy path")) as HTMLElement,
-    )
+    pageOfStep("plan", stepLive)
+    rtl.fireEvent.click(pathRow(await copyRows(rtl)))
     expect(stepLive.copy).toHaveBeenCalledWith(
       "/repo/docs/plans/task/01-plan.md",
       "Copied the path",
     )
   })
 
-  test("another step has the same menu without the Plan's build prompt", async () => {
-    const view = pageOfStep(
-      "implement",
-      live({ branch: "dev", forAgent: "ignored", planExport: false }),
-    )
-    rtl.fireEvent.click(view.getByRole("button", { name: "Copy document" }))
-    await rtl.waitFor(() => expect(items().length).toBeGreaterThan(0))
-    expect(names()).toEqual(["Copy as Markdown", "Copy formatted", "Copy path", "Copy branch name"])
+  test("another step has the same rows without the Plan's build prompt", async () => {
+    pageOfStep("implement", live({ forAgent: "ignored", planExport: false }))
+    expect(names(await copyRows(rtl))).toEqual(["Copy as Markdown", "Copy formatted", "Copy path"])
   })
 
   test("a read-only page with no live task still copies the document", async () => {
-    const view = pageOfStep("verify", undefined)
-    rtl.fireEvent.click(view.getByRole("button", { name: "Copy document" }))
-    await rtl.waitFor(() => expect(items().length).toBeGreaterThan(0))
-    expect(names()).toEqual(["Copy as Markdown", "Copy formatted"])
+    pageOfStep("verify", undefined)
+    expect(names(await copyRows(rtl))).toEqual(["Copy as Markdown", "Copy formatted"])
   })
 
-  test("Sections lists the page's sections beside the title and jumps to one", async () => {
-    const view = pageOfStep("plan", live({ branch: "dev", planExport: true }))
+  test("Sections lists the page's sections and jumps to one", async () => {
+    const view = pageOfStep("plan", live({ planExport: true }))
     const sections = view.getByRole("button", { name: "On this page" })
     rtl.fireEvent.click(sections)
     const list = await rtl.screen.findByTestId("outline-scroll")
@@ -218,11 +205,12 @@ describe("the step title's Copy menu and Sections", () => {
     expect(entries).toContain("Engineering decisions")
   })
 
-  test("the task header has no lone copy icon on a step page", async () => {
+  test("the task's rows have no lone copy icon on a step page", async () => {
     const { view } = open("plan")
-    const root = await page(view)
-    expect(rtl.within(root).getByRole("button", { name: "Copy document" })).toBeTruthy()
-    expect(view.queryByRole("button", { name: "Copy branch name" })).toBeNull()
+    await page(view)
+    expect(await copyRows(rtl)).not.toHaveLength(0)
+    const row = rtl.within(view.getByTestId("task-head"))
+    expect(row.queryByRole("button", { name: /^Copy/ })).toBeNull()
   })
 })
 

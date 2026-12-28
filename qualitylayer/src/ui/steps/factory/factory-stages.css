@@ -162,27 +162,6 @@
   line-height: 1.6;
 }
 
-.fs-mem-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 28px;
-  padding: 0 9px;
-  border: 1px solid var(--ql-border);
-  border-radius: 8px;
-  background: var(--ql-surface);
-  color: var(--ql-text-muted);
-  font-size: 12.5px;
-  font-weight: 500;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.fs-mem-pill:hover {
-  border-color: var(--ql-border-strong);
-  color: var(--ql-text);
-}
-
 .fs-chip {
   display: inline-flex;
   align-items: center;

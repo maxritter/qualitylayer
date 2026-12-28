@@ -4,14 +4,13 @@ import { type MutableRefObject, useCallback, useEffect, useRef, useState } from 
 import { HEADER_PX } from "./FileHeader.tsx"
 import { type DiffsModule, diffsViewer } from "./load.ts"
 import type { FilePart } from "./parts.ts"
-import type { ReadingMode } from "./ReadingControls.tsx"
 import type { CodeMark } from "./ReviewWorkspace.tsx"
+import type { ReadingMode } from "./reading.ts"
 import {
   darkNow,
   type SelectedRange,
   type Side,
   type Slot,
-  SPLIT_KEY,
   slotKey,
   type Viewer,
 } from "./workspace-model.ts"
@@ -81,10 +80,11 @@ function mountViewer(params: {
   const { host, viewer, parseRef, first, setState } = params
   let live = true
   let created: Viewer | null = null
-  const at = first.current
   diffsViewer()
     .then(({ lib, pool }) => {
       if (!live || host.current === null) return
+      // As it is now: the width may have been measured while the viewer loaded.
+      const at = first.current
       created = new lib.CodeView(at.options(at.split) as never, pool)
       created.setup(host.current)
       viewer.current = created
@@ -145,11 +145,6 @@ export function useViewerInstance(params: {
 
   useEffect(() => {
     viewer.current?.setOptions(options(split) as never)
-    try {
-      localStorage.setItem(SPLIT_KEY, split ? "split" : "unified")
-    } catch {
-      // Without storage the layout is this session's.
-    }
   }, [split, options])
 
   return { state, slots, host, viewer, parseRef }

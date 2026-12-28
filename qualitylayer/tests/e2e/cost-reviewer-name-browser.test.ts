@@ -4,6 +4,7 @@ import { reviewCalls } from "../../src/core/cost/reviews.ts"
 import { findChrome, launchChrome } from "../helpers/chrome.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
 import { leaveAtPlan, runAgent } from "../helpers/scriptedAgent.ts"
+import { pickMore } from "../helpers/task-menu.ts"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
 
 const stream = JSON.stringify({
@@ -52,18 +53,7 @@ test("the Cost panel names the agent that reviewed the Plan", async () => {
       `${server.base}/?token=${server.token}#/task/${encodeURIComponent(id)}/01-plan.md`,
     )
     await page.waitFor("document.querySelector('[data-testid=\"task-view\"]')")
-    const costButton = 'button[aria-label="Cost"]'
-    const more = "[data-testid=task-more]"
-    await page.waitFor(`document.querySelector('${costButton}, ${more}')`)
-    if (await page.evaluate<boolean>(`!!document.querySelector('${costButton}')`)) {
-      await page.click(costButton)
-    } else {
-      await page.click(more)
-      const item =
-        "[...document.querySelectorAll('[role=menu] [role=menuitem]')].find(item => item.textContent.trim() === 'What it cost')"
-      await page.waitFor(item)
-      await page.evaluate(`${item}.click()`)
-    }
+    await pickMore(page, "What it cost")
     await page.waitFor("document.querySelector('[data-testid=\"cost-steps\"]')")
     const collapsed = await page.evaluate<boolean>(
       "(() => {const button=[...document.querySelectorAll('[data-testid=\"cost-steps\"] button')].find(button=>button.textContent.trim().startsWith('Plan'));button.setAttribute('data-cost-plan','true');return button.getAttribute('aria-expanded')==='false'})()",

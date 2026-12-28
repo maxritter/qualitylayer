@@ -1,4 +1,6 @@
 import { FLOW_STEPS, type FlowStepId, flowStepOf } from "../core/flow.ts"
+import { shellStatus } from "../core/interaction-shell/status.ts"
+import { stoppedByPerson } from "../core/run/contracts.ts"
 import { agentsHold, drawsPage } from "../core/stop/drawing.ts"
 import type { TurnSnapshot } from "../interaction/contracts.ts"
 import type { TaskDetail } from "./api.ts"
@@ -117,12 +119,32 @@ export function verifyNote(
   return { note: "pull request open", title: `Approved · pull request${number} open` }
 }
 
-/** The tabs with what the agent changes about them: the open stop is still its work, or its plan limit holds it. */
+/** The agent stopped before its stage was finished, and not because the person asked it to. */
+function stoppedEarly(task: TaskDetail, now: number): boolean {
+  if (task.archived || task.stage === "shipped" || task.stage === "abandoned") return false
+  return shellStatus(task, now).state === "stopped" && !stoppedByPerson(task.stopped)
+}
+
+/** The stage the task is in now. */
+const isNow = (task: TaskDetail, { step, stageId, executing }: StageTab) =>
+  stageId === undefined ? step === flowStepOf(task.stage) : executing === true
+
+/** The tabs with what the agent changes about them: the open stop is still its work, its plan limit holds
+ *  it, or it stopped. */
 export function tabsOfAgent(task: TaskDetail, tabs: StageTab[], now: number): StageTab[] {
+  if (stoppedEarly(task, now))
+    return tabs.map((t) =>
+      isNow(task, t) && t.tone !== "you" ? { ...t, tone: "bad", state: "stopped" } : t,
+    )
   if (agentsHold(task, now)) {
     const state = drawsPage(task, now) ? "drawing" : "rechecking"
     return tabs.map((t) => (t.tone === "you" ? { ...t, tone: "live", state } : t))
   }
   if (task.live?.signals?.limit == null) return tabs
-  return tabs.map((t) => (t.tone === "live" ? { ...t, tone: "you", state: "usage limit" } : t))
+  // It has begun and goes on by itself: half filled and calm, never the ring of a stage still ahead.
+  return tabs.map((t) =>
+    t.tone === "live" || (t.tone === "todo" && isNow(task, t))
+      ? { ...t, tone: "you", state: "usage limit" }
+      : t,
+  )
 }

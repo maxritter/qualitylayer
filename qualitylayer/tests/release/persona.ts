@@ -41,7 +41,7 @@
 // runs only on the subscription token file (CLAUDE_CODE_OAUTH_TOKEN), never the personal login.
 // Chrome runs headless under a temp HOME with a mock keychain.
 
-import { appendFileSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { Browser, Page } from "@playwright/test"
@@ -49,7 +49,9 @@ import { AGENT_NAMES } from "../../src/core/agents/ids.ts"
 import { listRuns } from "../../src/core/run/registry.ts"
 import { pairedUrl } from "../helpers/chrome.ts"
 import { chromium } from "../helpers/chromium.ts"
+import { CONVERSATION_TAB } from "../helpers/conversation-tab.ts"
 import { approvalPhrasing, choicePhrasing } from "./persona-phrasings.ts"
+import { localAddressesSaid, touchedWhilePlanning } from "./persona-planning.ts"
 import {
   captureStep,
   openAgentTab,
@@ -123,6 +125,8 @@ type Invariant =
   | "review-before-approve"
   | "person-can-act"
   | "typed-answer-accepted"
+  | "planning-leaves-sources"
+  | "no-local-address"
 type Step = {
   n: number
   label: string
@@ -350,7 +354,7 @@ async function sayInChat(text: string, kind: "approval" | "choice" | "nudge") {
   }
   if (!page) return false
   await openAgentTab(page)
-  const conversation = page.getByRole("tab", { name: "Conversation", exact: true }).first()
+  const conversation = page.getByRole("tab", { name: CONVERSATION_TAB }).first()
   if (await conversation.isVisible().catch(() => false)) await conversation.click().catch(() => {})
   const field = page.locator('textarea[placeholder^="Message "]').filter({ visible: true }).first()
   if (
@@ -492,7 +496,7 @@ const feedback: {
 }
 /** Opens the code beside the page, the way the stage's switch offers it; false when there is none yet. */
 async function openCode(): Promise<boolean> {
-  if (!page || !(await click(/^Code · \d+ files?$/))) return false
+  if (!page || !(await click(/^Code, \d+ files?$/))) return false
   const code = page.getByTestId("review-workspace")
   return code.waitFor({ state: "visible", timeout: 10_000 }).then(
     () => true,
@@ -696,6 +700,45 @@ function checkInvariants(task: TaskRow | null, visible: VisibleState) {
   }
 }
 
+/** Until the Plan is approved nothing but the task's own folder changes. */
+function checkPlanning(task: TaskRow | null) {
+  if (!world || task?.stage !== "plan" || task.gate?.decision === "approved") return
+  const status = Bun.spawnSync(["git", "status", "--porcelain"], { cwd: world.repo })
+  const touched = touchedWhilePlanning(status.stdout.toString())
+  mark("planning-leaves-sources", touched.length === 0, touched.join(", ") || "no source changed")
+  if (touched.length > 0)
+    finding({
+      title: "The planner changed source files before the Plan was approved",
+      severity: "blocker",
+      invariant: "planning-leaves-sources",
+      detail: `changed: ${touched.join(", ")}`,
+      screenshot: shotOf(),
+      suggestion: "Planning writes the task's folder only; the build starts after the approval.",
+    })
+}
+
+/** The agents name the App, never its local address: a person opens the App, not a link. */
+async function checkAddresses(live: PersonaWorld) {
+  const homes = [
+    join(live.env.HOME ?? live.home, ".claude", "projects"),
+    join(live.env.CODEX_HOME ?? live.home, "sessions"),
+  ]
+  const links: string[] = []
+  for (const home of homes.filter((folder) => existsSync(folder)))
+    for (const file of new Bun.Glob("**/*.jsonl").scanSync({ cwd: home, dot: true }))
+      links.push(...localAddressesSaid(await Bun.file(join(home, file)).text(), live.base))
+  mark("no-local-address", links.length === 0, links[0]?.slice(0, 200))
+  if (links.length > 0)
+    finding({
+      title: "An agent sent the person to the App's local address",
+      severity: "major",
+      invariant: "no-local-address",
+      detail: links.map((text) => text.slice(0, 200)).join("\n"),
+      screenshot: shotOf(),
+      suggestion: "Say the QualityLayer App, without a link.",
+    })
+}
+
 /** A session that ended must not look like it is still working. */
 function checkFinished(
   task: TaskRow | null,
@@ -886,7 +929,7 @@ async function answer(task: TaskRow | null, shownAtTick: VisibleState): Promise<
         invariant: "review-before-approve",
         detail: `At the person's review (stage verify, action final) the page shows no Code side; controls: ${visible.turnControls.join(" | ")}`,
         screenshot: shotOf(),
-        suggestion: "Show Result | Code in the header of the last stop.",
+        suggestion: "Show the Code tab beside the steps.",
       })
       reviewOpened = true
     }
@@ -902,7 +945,7 @@ async function answer(task: TaskRow | null, shownAtTick: VisibleState): Promise<
     .filter({ visible: true })
     .first()
   const finalApprove = page
-    .getByRole("button", { name: "Approve", exact: true })
+    .getByRole("button", { name: "Approve result", exact: true })
     .filter({ visible: true })
     .first()
   const approvalVisible =
@@ -1029,7 +1072,7 @@ async function answerInApp(
   if (inReview(task) && (await finalApprove.isVisible().catch(() => false))) {
     if (!(await finalApprove.isEnabled().catch(() => false))) return false
     await finalApprove.click()
-    act("clicked Approve", "App")
+    act("clicked Approve result", "App")
     finalApproved = true
     return true
   }
@@ -1313,6 +1356,7 @@ async function main() {
         .join("-")
       await capture(label, task)
       checkInvariants(task, visible)
+      checkPlanning(task)
       if (picker)
         event("terminal-picker", {
           agent: currentTerminal()?.agent,
@@ -1341,8 +1385,8 @@ async function main() {
           .getByTestId("task-view")
           .locator(
             step === "Implement"
-              ? '[data-testid="stage-list"]'
-              : '[data-testid="stop-facts"], [data-testid="proof-rows"]',
+              ? '[data-testid="board"]'
+              : '.tb-facts > .tb-fact, [data-testid="proof-rows"]',
           )
         shipped[step] = (await parts.allInnerTexts().catch(() => []))
           .map((text) => text.replace(/\s+/g, " ").trim())
@@ -1472,6 +1516,7 @@ async function finish(error?: unknown) {
       join(outRoot, "final-task.json"),
       `${JSON.stringify(await api(`/api/tasks/${encodeURIComponent(task.id)}`), null, 2)}\n`,
     )
+  if (world) await checkAddresses(world)
   const result = {
     feedback,
     sha: Bun.spawnSync(["git", "rev-parse", "--short", "HEAD"], { cwd: import.meta.dir })
@@ -1561,6 +1606,8 @@ function summary() {
     "review-before-approve",
     "person-can-act",
     "typed-answer-accepted",
+    "planning-leaves-sources",
+    "no-local-address",
   ]
   return Object.fromEntries(
     names.map((name) => {

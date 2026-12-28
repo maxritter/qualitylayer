@@ -83,7 +83,7 @@ function fake(seen: string[] = []): JsonlMapper {
       const events: ConversationEvent[] = []
       for (const text of lines.split("\n")) {
         if (text === "") continue
-        let row: { id: string; text: string; kind?: "turn-end" }
+        let row: { id: string; text: string; kind?: "turn-end" | "compaction" | "local" }
         try {
           row = JSON.parse(text)
         } catch {
@@ -91,9 +91,11 @@ function fake(seen: string[] = []): JsonlMapper {
         }
         s.lines++
         events.push(
-          row.kind === "turn-end"
-            ? { id: row.id, kind: "turn-end" }
-            : { id: row.id, kind: "assistant", text: row.text },
+          row.kind === "local"
+            ? { id: row.id, kind: "user", text: "/compact", local: true }
+            : row.kind !== undefined
+              ? { id: row.id, kind: row.kind }
+              : { id: row.id, kind: "assistant", text: row.text },
         )
       }
       return {
@@ -708,7 +710,13 @@ test("the state follows the turn's end when the agent has no state of its own", 
   )
   const deps = depsOf(fake())
   expect(readConversation(ctx, run(cwd), undefined, deps).state).toBe("working")
+  // Compacting is no turn: it leaves the agent as it was.
+  appendFileSync(path, `${JSON.stringify({ id: "mid", kind: "compaction" })}\n`)
+  expect(readConversation(ctx, run(cwd), undefined, deps).state).toBe("working")
   appendFileSync(path, `${JSON.stringify({ id: "end", kind: "turn-end" })}\n`)
+  expect(readConversation(ctx, run(cwd), undefined, deps).state).toBe("idle")
+  appendFileSync(path, `${JSON.stringify({ id: "idle", kind: "compaction" })}\n`)
+  appendFileSync(path, `${JSON.stringify({ id: "typed", kind: "local" })}\n`)
   expect(readConversation(ctx, run(cwd), undefined, deps).state).toBe("idle")
 })
 

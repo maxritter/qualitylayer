@@ -94,8 +94,8 @@ test("long and wide artifacts scroll from inside the sandbox, keep nested contro
   page.on("pageerror", (error) => errors.push(error.message))
   await page.goto(await app.pair())
   await page.goto(`${app.base}/?in=app#/task/${encodeURIComponent(app.id)}/01-plan.md`)
-  await expect(page.getByRole("button", { name: /^(Show|Hide) the sidebar$/ })).toBeVisible()
-  const show = page.getByRole("button", { name: "Show the sidebar", exact: true })
+  await expect(page.getByRole("button", { name: /(Show|Hide) the agent and files$/ })).toBeVisible()
+  const show = page.getByRole("button", { name: /Show the agent and files$/ })
   if (await show.count()) await show.click()
   await page.getByRole("tab", { name: /^Files/ }).click()
   await expect(page.getByRole("tab", { name: /^Files/ })).toHaveAttribute("aria-selected", "true")
@@ -202,10 +202,12 @@ test("long and wide artifacts scroll from inside the sandbox, keep nested contro
     "sandbox",
     "allow-scripts",
   )
-  const bar = page.getByRole("toolbar", { name: "Artifact", exact: true })
+  const bar = page.getByTestId("interaction-topbar")
   const geometry = await bar.evaluate((node) => {
     const r = node.getBoundingClientRect()
     return [...node.querySelectorAll("button")].every((button) => {
+      // The ruler that measures the steps is never on the screen.
+      if (button.closest("[inert]")) return true
       const b = button.getBoundingClientRect()
       return (
         b.width === 0 ||

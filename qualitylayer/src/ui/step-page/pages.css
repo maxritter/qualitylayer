@@ -4,6 +4,7 @@
 @import "./kit/parts.css";
 @import "../steps/plan/plan.css";
 @import "../steps/progress/progress.css";
+@import "../steps/implement/implement.css";
 @import "../steps/stop/stop.css";
 @import "../steps/small-change.css";
 @import "../steps/verify/walkthrough.css";

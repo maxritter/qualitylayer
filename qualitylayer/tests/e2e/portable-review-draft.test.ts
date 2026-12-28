@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test"
+import type { Page } from "@playwright/test"
 import { findChrome } from "../helpers/chrome.ts"
 import { chromium } from "../helpers/chromium.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
@@ -7,6 +8,15 @@ import { runAgent } from "../helpers/scriptedAgent.ts"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
 
 const chrome = findChrome()
+
+/** Opens the task's ⋯ menu and gives its row that asks for a review where the code lives. */
+async function reviewRow(page: Page) {
+  await page.getByTestId("task-more").click()
+  const row = page.getByTestId("pull-request")
+  await row.waitFor()
+  return row
+}
+
 test.skipIf(!chrome)(
   "a company-hosted Verify opens a draft without pushing or approving",
   async () => {
@@ -50,13 +60,13 @@ test.skipIf(!chrome)(
           })
           const page = await context.newPage()
           await page.goto(`${server.base}/pair/${code}?in=browser#/task/${task.id}/03-verify.md`)
-          const button = page.getByTestId("pull-request")
           const dialog = page.getByRole("dialog", { name: "Request review", exact: true })
           for (const width of [390, 1280]) {
             await page.setViewportSize({ width, height: 900 })
-            await button.click()
+            const row = await reviewRow(page)
+            expect(await row.locator('[data-provider="bitbucket"]').count()).toBe(1)
+            await row.click()
             await dialog.waitFor()
-            expect(await button.locator('[data-provider="bitbucket"]').count()).toBe(1)
             expect(await dialog.locator('[data-provider="bitbucket"]').count()).toBe(1)
             const box = await dialog.boundingBox()
             expect(box?.width).toBeGreaterThan(width === 390 ? 335 : 700)
@@ -144,12 +154,11 @@ test.skipIf(!chrome)(
           await context.route("https://**/*", (request) => request.abort())
           const page = await context.newPage()
           await page.goto(`${server.base}/pair/${code}?in=browser#/task/${task.id}/03-verify.md`)
-          const button = page.getByTestId("pull-request")
           const verifyRefs = await repo.git(["show-ref"])
           expect(await gate()).toBe("pending")
-          await button.waitFor()
-          expect(await button.textContent()).toContain("Request review…")
-          await button.click()
+          const row = await reviewRow(page)
+          expect(await row.textContent()).toContain("Request review…")
+          await row.click()
           const merge = page.getByRole("dialog", { name: "Request review", exact: true })
           await merge.waitFor()
           expect(await merge.locator('[data-provider="gitlab"]').count()).toBe(1)
@@ -197,7 +206,6 @@ test.skipIf(!chrome)(
           })
           await context.route("https://**/*", (request) => request.abort())
           const page = await context.newPage()
-          const button = page.getByTestId("pull-request")
           await page.goto(
             localServer.base +
               "/pair/" +
@@ -206,9 +214,9 @@ test.skipIf(!chrome)(
               localTask.id +
               "/03-verify.md",
           )
-          await button.waitFor()
+          const row = await reviewRow(page)
           expect(await localGate()).toBe("pending")
-          await button.click()
+          await row.click()
           const draft = page.getByRole("dialog", { name: "Request review", exact: true })
           await draft.waitFor()
           expect(await draft.getByText("Local repository", { exact: true }).count()).toBe(1)

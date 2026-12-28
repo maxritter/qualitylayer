@@ -7,13 +7,11 @@ mdx:
 
 import { Card, CardGroup, Steps, Step, Warning, Tip, NextSteps } from "@site/src/components/kit";
 
-An **automation factory** (`kind: automation`) wakes on a schedule or when a pull request changes. It runs on your computer, with your own CLI logins, while QualityLayer runs.
-
-Triggers are opt-in per machine (`localActivation: required`). Pulling a factory from Git never starts background work.
+An **automation factory** (`kind: automation`) wakes on a schedule or when a pull request changes, on your computer and with your own CLI logins, while QualityLayer runs. Triggers are opt-in per machine (`localActivation: required`): pulling a factory from Git never starts background work.
 
 ## Continuous automation without Tasks {#continuous}
 
-With `dispatchMode: run-log`, each check that finds a change adds one run in the factory's **Runs** tab and opens no Task. An agent (Codex or Claude Code) reads the changes and writes down what needs you. When the stage's own words ask for a page, the agent draws the report as one; **Open report** shows it and **Share** saves it as a file. It pushes, posts and merges nothing. With `dispatchMode: task`, each change opens a Task instead.
+With `dispatchMode: run-log`, each check that finds a change adds one run in the factory's **Runs** tab; with `dispatchMode: task`, it opens a Task instead. An agent (Codex or Claude Code) writes down what needs you, and pushes, posts and merges nothing.
 
 ```yaml
 x-qualitylayer:
@@ -33,6 +31,8 @@ x-qualitylayer:
 | `delta` | The CLI compares heads, comments, builds and approvals with the last cursor. A tick with no delta ends without a model call. |
 | `prPolicy.ownPrs` | The next moves a run may suggest on your own pull requests; `merge: never` leaves merging out. You make every move yourself. On other people's pull requests, a run suggests none. |
 
+When the stage's own words ask for a page, the agent draws the report as one: **Open report** shows it, and **Share** saves it as a file.
+
 The schedule itself lives in the automation file, in UTC:
 
 ```yaml
@@ -50,7 +50,7 @@ x-qualitylayer:
 
 | Blueprint | Reports on | When | You get |
 | --- | --- | --- | --- |
-| `continuous-pr-maintainer` | All open pull requests, in the repositories you list | Every hour, at minute 13 UTC | A page |
+| `continuous-pr-maintainer` | Open pull requests that changed, in this repository or the ones you list | Every hour, at minute 13 UTC | A page |
 | `watcher` | Your own open pull requests | Every five minutes | A few short lines, so it stays fast and cheap |
 
 Both have one stage, `triage`, and no gate. Neither acts on a pull request; you do.

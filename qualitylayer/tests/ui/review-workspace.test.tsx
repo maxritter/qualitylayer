@@ -13,6 +13,8 @@ const rtl: Rtl = await mountDom()
 const { ReviewWorkspace, viewedCount } = await import(
   "../../src/ui/review-workspace/ReviewWorkspace.tsx"
 )
+const { loadTaskBars } = await import("../helpers/task-bars.tsx")
+const TaskBars = await loadTaskBars()
 const { loadDiffsFrom } = await import("../../src/ui/review-workspace/load.ts")
 const { findingNotes } = await import("../../src/ui/review-workspace/line-notes.ts")
 afterEach(() => {
@@ -32,17 +34,18 @@ async function open(props: Partial<Parameters<typeof ReviewWorkspace>[0]> = {}) 
   const onClose = mock(() => {})
   const view = walkthroughView()
   rtl.render(
-    <ReviewWorkspace
-      taskId="t-1"
-      title="Agents never lost"
-      view={view}
-      comments={[]}
-      deciding
-      loadDiff={async (path) => patchOf(path)}
-      file={null}
-      onClose={onClose}
-      {...props}
-    />,
+    <TaskBars>
+      <ReviewWorkspace
+        taskId="t-1"
+        view={view}
+        comments={[]}
+        deciding
+        loadDiff={async (path) => patchOf(path)}
+        file={null}
+        onClose={onClose}
+        {...props}
+      />
+    </TaskBars>,
   )
   const files = view.slices.flatMap((s) => s.files)
   await rtl.waitFor(() => expect(FakeCodeView.last?.items.length).toBe(files.length))
@@ -54,7 +57,7 @@ const rows = () => [...document.querySelectorAll<HTMLButtonElement>(".rw-row")]
 describe("the tree and the progress", () => {
   test("the files stand step by step, each with its +/−, and nothing is viewed yet", async () => {
     const { files } = await open()
-    expect(rtl.screen.getByRole("dialog", { name: "Review the code" })).toBeTruthy()
+    expect(rtl.screen.getByRole("region", { name: "Review the code" })).toBeTruthy()
     expect(rows().map((r) => r.querySelector<HTMLButtonElement>(".rw-file-go")?.title)).toEqual(
       files.map((f) => f.path),
     )
@@ -166,52 +169,6 @@ describe("marking a line", () => {
   })
 })
 
-describe("finishing the code review", () => {
-  const drafts = (path: string) =>
-    [
-      {
-        id: "c",
-        doc: "final",
-        quote: "",
-        created: 1,
-        remark: "Use the constant.",
-        anchor: { file: path, side: "new", line: 2 },
-        ask: "change",
-      },
-      {
-        id: "q",
-        doc: "final",
-        quote: "",
-        created: 1,
-        remark: "Why?",
-        anchor: { file: path, side: "new", line: 3 },
-        ask: "question",
-        delivered: true,
-        answer: "Because.",
-      },
-    ] as never
-
-  test("Finish returns directly without sending drafts or marking unread files viewed", async () => {
-    const view = walkthroughView()
-    const path = view.slices[0]?.files[0]?.path as string
-    const { onClose } = await open({ view, comments: drafts(path) })
-    const read = viewedCount("t-1", view)
-    rtl.fireEvent.click(rtl.screen.getByRole("button", { name: "Finish code review · 1 request" }))
-    expect(onClose).toHaveBeenCalledTimes(1)
-    expect(viewedCount("t-1", view)).toBe(read)
-    expect(rtl.screen.queryByRole("dialog", { name: "Finish code review" })).toBeNull()
-  })
-
-  test("Escape returns directly without opening a finish menu", async () => {
-    const view = walkthroughView()
-    const path = view.slices[0]?.files[0]?.path as string
-    const { onClose } = await open({ view, comments: drafts(path) })
-    rtl.fireEvent.keyDown(window, { key: "Escape" })
-    expect(rtl.screen.queryByRole("dialog", { name: "Finish code review" })).toBeNull()
-    expect(onClose).toHaveBeenCalledTimes(1)
-  })
-})
-
 describe("what the agents found, on the lines", () => {
   const findingsOn = (path: string) => [
     {
@@ -311,8 +268,8 @@ describe("what the agents found, on the lines", () => {
     const path = view.slices[0]?.files[0]?.path as string
     const show = mock((_path: string) => undefined)
     const onClose = mock(() => undefined)
-    await open({ view, word: "Result", shown: { files: [path], show }, onClose })
-    const back = await rtl.screen.findAllByRole("button", { name: "Shown in the result" })
+    await open({ view, shown: { files: [path], show }, onClose })
+    const back = await rtl.screen.findAllByRole("button", { name: "Shown on the page" })
     expect(back).toHaveLength(1)
     rtl.fireEvent.click(back[0] as HTMLElement)
     expect(onClose).toHaveBeenCalledTimes(1)
@@ -337,7 +294,6 @@ describe("what the agents found, on the lines", () => {
     rtl.render(
       <ReviewWorkspace
         taskId="t-1"
-        title="x"
         view={view}
         comments={[]}
         notes={findingNotes([findingsOn(file.path)[2] as never])}
@@ -363,9 +319,9 @@ describe("moving through the change", () => {
     const [a, b] = files.map((f) => f.path)
     rtl.fireEvent.click(rows()[1]?.querySelector(".rw-file-go") as HTMLElement)
     expect(FakeCodeView.last?.scrolled.at(-1)).toBe(b)
-    rtl.fireEvent.click(rtl.screen.getByRole("button", { name: "Previous" }))
+    rtl.fireEvent.click(rtl.screen.getByRole("button", { name: "Previous file" }))
     expect(FakeCodeView.last?.scrolled.at(-1)).toBe(a)
-    rtl.fireEvent.click(rtl.screen.getByRole("button", { name: "Next" }))
+    rtl.fireEvent.click(rtl.screen.getByRole("button", { name: "Next file" }))
     expect(FakeCodeView.last?.scrolled.at(-1)).toBe(b)
     rtl.fireEvent.keyDown(window, { key: "v" })
     expect(rows()[1]?.className).not.toContain("viewed")
@@ -391,53 +347,13 @@ describe("moving through the change", () => {
     await rtl.waitFor(() => expect(FakeCodeView.last?.scrolled).toContain("src/ui/Stopped.tsx"))
   })
 
-  test("Esc closes it", async () => {
+  test("Esc goes back to the page; from a panel beside the code it is not the code's", async () => {
     const { onClose } = await open()
-    rtl.fireEvent.keyDown(window, { key: "Escape" })
-    expect(onClose).toHaveBeenCalledTimes(1)
-  })
-})
-
-describe("the header's way out", () => {
-  // DOCUMENT_POSITION_FOLLOWING: the other node comes later in the document.
-  const after = (first: Element, second: Element) =>
-    (first.compareDocumentPosition(second) & 4) !== 0
-
-  test("no back link; Exit is the filled button after the viewed count and closes like Esc", async () => {
-    const { onClose } = await open({ deciding: false })
-    expect(rtl.screen.queryByRole("button", { name: "The change" })).toBeNull()
-    const exit = rtl.screen.getByRole("button", { name: "Exit" })
-    expect(exit.className).toContain("primary")
-    expect(exit.querySelector("svg")).not.toBeNull()
-    expect(after(rtl.screen.getByTestId("review-progress"), exit)).toBe(true)
-    expect(exit.parentElement?.lastElementChild).toBe(exit)
-    rtl.fireEvent.click(exit)
-    expect(onClose).toHaveBeenCalledTimes(1)
-    rtl.fireEvent.keyDown(window, { key: "Escape" })
-    expect(onClose).toHaveBeenCalledTimes(2)
-  })
-
-  test("the switch names the stage's other side and leads back to it", async () => {
-    const { onClose, files } = await open({ word: "Result" })
-    const code = rtl.screen.getByRole("button", { name: `Code · ${files.length} files` })
-    expect(code.getAttribute("aria-pressed")).toBe("true")
-    rtl.fireEvent.click(rtl.screen.getByRole("button", { name: "Result" }))
-    expect(onClose).toHaveBeenCalledTimes(1)
-  })
-
-  test("while a decision waits Finish code review is the exit: the one filled button, no second Exit", async () => {
-    const { onClose } = await open({ deciding: true })
-    expect(rtl.screen.queryByRole("button", { name: "The change" })).toBeNull()
-    expect(rtl.screen.queryByRole("button", { name: "Exit" })).toBeNull()
-    expect(rtl.screen.getByRole("button", { name: "Finish code review" }).className).toContain(
-      "primary",
-    )
-    expect(
-      rtl.screen
-        .getByRole("dialog", { name: "Review the code" })
-        .querySelectorAll(".rw-top .primary"),
-    ).toHaveLength(1)
-    rtl.fireEvent.click(rtl.screen.getByRole("button", { name: "Finish code review" }))
+    const beside = document.createElement("button")
+    document.body.append(beside)
+    rtl.fireEvent.keyDown(beside, { key: "Escape" })
+    expect(onClose).not.toHaveBeenCalled()
+    rtl.fireEvent.keyDown(rtl.screen.getByTestId("review-workspace"), { key: "Escape" })
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 })
@@ -450,7 +366,6 @@ describe("when a diff or the viewer is missing", () => {
     rtl.render(
       <ReviewWorkspace
         taskId="t-1"
-        title="x"
         view={view}
         comments={[]}
         deciding
@@ -473,7 +388,6 @@ describe("when a diff or the viewer is missing", () => {
     rtl.render(
       <ReviewWorkspace
         taskId="t-1"
-        title="x"
         view={walkthroughView()}
         comments={[]}
         deciding

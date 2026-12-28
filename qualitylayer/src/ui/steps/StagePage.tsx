@@ -2,17 +2,17 @@
 // agents do (StageProgress) or what the person reads at a stop (StopPage). `stage-view.ts` says which;
 // this file only gathers what each of them needs.
 
-import { type ReactElement, useRef, useState } from "react"
+import { type ReactElement, useRef } from "react"
 import type { ItemAnswer } from "../../core/items.ts"
 import type { Api, DocSections, TaskDetail } from "../api.ts"
 import type { ArtifactHostValue } from "../artifact/ArtifactPreview.tsx"
-import { iconByName, surfaceIcon } from "../factory/factory-icons.ts"
+import { useNow } from "../hooks.ts"
 import { agentInfo } from "../model-core.ts"
+import { SharedOrigin } from "../open-shared/SharedOrigin.tsx"
 import { approvesOutside } from "../outside.ts"
-import { CodeSwitch, type SwitchWord } from "../review-workspace/CodeSwitch.tsx"
 import { useOptionalRuns } from "../run-context.tsx"
-import { nobodyWorks } from "../shell/nobody.ts"
-import { STEP_ICON } from "../shell/StepTrack.tsx"
+import type { Fact } from "../shell/bar-facts.ts"
+import { nobodyWorks, startingRun } from "../shell/nobody.ts"
 import type { StepDocument } from "../step-page/document.ts"
 import type { StepLive } from "../step-page/live.ts"
 import { OriginalRequest } from "../step-page/OriginalRequest.tsx"
@@ -21,21 +21,22 @@ import { useSelectionMark } from "../step-page/step-page-hooks.ts"
 import { STEP_TITLES } from "../step-page/titles.ts"
 import { ReviewDrafts } from "./factory/ReviewDrafts.tsx"
 import { parseDrafts } from "./factory/review-drafts.ts"
-import { StageMemoryPill } from "./factory/StageMemoryPill.tsx"
+import { StageMemory } from "./factory/StageMemory.tsx"
 import { StageProgress } from "./progress/StageProgress.tsx"
+import { workFacts } from "./progress/work-facts.ts"
 import type { StageFrameProps } from "./StageFrame.tsx"
 import { StageRounds } from "./StageRounds.tsx"
 import type { StageView } from "./stage-view.ts"
 import { DocumentRevisions } from "./stop/DocumentRevisions.tsx"
-import { type DecidedRow, decidedRows } from "./stop/decided-rows.ts"
+import { decidedRows } from "./stop/decided-rows.ts"
 import { callsLeftOf } from "./stop/plan-approval.ts"
 import { ReviewActions } from "./stop/ReviewActions.tsx"
 import { StopAbove } from "./stop/StopAbove.tsx"
 import { StopComponents } from "./stop/StopDocument.tsx"
-import { DecidedLine, StopLines } from "./stop/StopLines.tsx"
+import { DecidedLine } from "./stop/StopLines.tsx"
 import { StopPage } from "./stop/StopPage.tsx"
 import { type DrawTools, type ShownPage, StopTools } from "./stop/StopTools.tsx"
-import { lineUnderTitle } from "./stop/stop-meta.ts"
+import { standsWords } from "./stop/stop-meta.ts"
 import { useStageText } from "./stop/use-stage-text.ts"
 
 export type StagePageProps = {
@@ -54,22 +55,9 @@ export type StagePageProps = {
   onSelectAttempt?: ((attemptId: string) => void) | undefined
 }
 
-function iconOf({ stage, step, surface }: StageView) {
-  if (surface === "review") return surfaceIcon("reviews")
-  const usual = surface === "plan" || surface === "build" || surface === "verify"
-  const fallback = usual ? STEP_ICON[step] : surfaceIcon(surface)
-  return stage === null ? fallback : iconByName(stage.icon, fallback)
-}
-
 function titleOf({ stage, step, surface }: StageView): string {
   if (surface === "review") return "Review"
   return stage?.displayName ?? STEP_TITLES[step]
-}
-
-/** What the switch calls this side: the agents' progress, a page before the build, or its result. */
-function sideOf({ body, surface }: StageView): SwitchWord {
-  if (body === "list") return "Progress"
-  return surface === "verify" || surface === "review" ? "Result" : "Page"
 }
 
 /** The panels this stage's component draws from data the agent wrote; the plain document shows them. */
@@ -110,65 +98,50 @@ function markdownOf(
   return preparing ? "" : (document?.markdown ?? "")
 }
 
-function RoundsAndReview({
-  props: { task, view, api, reload, onSelectAttempt },
+function Rounds({
+  props: { view, onSelectAttempt },
   idle,
 }: {
   props: StagePageProps
   idle: boolean
 }) {
-  const record = task.reviewOnly?.record ?? null
   return (
-    <>
-      <StageRounds
-        attempts={view.attempts}
-        shown={view.attempt?.attemptId}
-        idle={idle}
-        onSelect={(id) => onSelectAttempt?.(id)}
-      />
-      {view.surface === "review" && record !== null ? (
-        <ReviewActions
-          key={`${record.head}:${record.took}`}
-          record={record}
-          task={task}
-          api={api}
-          reload={reload}
-        />
-      ) : null}
-    </>
+    <StageRounds
+      attempts={view.attempts}
+      shown={view.attempt?.attemptId}
+      idle={idle}
+      onSelect={(id) => onSelectAttempt?.(id)}
+    />
   )
 }
 
-/** What the person answered so far stays readable, and theirs to change, before a page is drawn. */
-function DecidedSoFar({
-  task,
-  live,
-  rows,
-  opened,
-  show,
-}: Pick<StagePageProps, "task" | "live"> & {
-  rows: DecidedRow[]
-  opened: string | null
-  show: (line: string | null) => void
-}) {
+/** A finished review is not approved: what the person starts from it stands where Approve would. */
+function reviewMoves({ task, view, api, reload }: StagePageProps) {
+  const record = view.surface === "review" ? task.reviewOnly?.record : null
+  if (!record) return null
   return (
-    <StopLines open={opened} show={show}>
-      <DecidedLine
-        rows={rows}
-        taskId={task.id}
-        who={agentInfo(task.session?.agent).name}
-        live={live}
-      />
-    </StopLines>
+    <ReviewActions
+      key={`${record.head}:${record.took}`}
+      record={record}
+      task={task}
+      api={api}
+      reload={reload}
+    />
   )
+}
+
+/** What a stop says of itself that neither its tab nor its decision does. */
+function standing(line: string | undefined): Fact[] {
+  if (line === undefined || line === "") return []
+  return [{ key: "stands", words: line.charAt(0).toUpperCase() + line.slice(1) }]
 }
 
 export function StagePage(props: StagePageProps): ReactElement {
   const { task, view, document, sections, answers, host, live, api, reload } = props
   const root = useRef<HTMLDivElement | null>(null)
-  // Here, so the line that was opened still is when the page was away for a while.
-  const [opened, setOpened] = useState<string | null>(null)
-  const idle = nobodyWorks(task, useOptionalRuns()?.runs ?? [])
+  const runs = useOptionalRuns()?.runs ?? []
+  const now = useNow(view.body === "list", 30_000)
+  const idle = nobodyWorks(task, runs)
   const text = useStageText(task, view, api)
   const closed = task.archived || task.stage === "shipped" || task.stage === "abandoned"
   const decided = decidedRows(
@@ -184,7 +157,7 @@ export function StagePage(props: StagePageProps): ReactElement {
       shown={shown}
       task={task}
       view={view}
-      title={titleOf(view)}
+      title={name}
       markdown={markdown}
       document={readsFile(view) ? document : null}
       sections={sections}
@@ -194,16 +167,20 @@ export function StagePage(props: StagePageProps): ReactElement {
       draw={draw}
     />
   )
-  const memory = <StageMemoryPill task={task} stageId={view.key} api={api} />
   const name = titleOf(view)
-  const frame: Omit<StageFrameProps, "children" | "title"> & { title: string } = {
-    icon: iconOf(view),
-    title: name,
+  const memory = (
+    <>
+      <SharedOrigin task={task} surface={view.surface} api={api} />
+      <StageMemory task={task} stageId={view.key} api={api} />
+    </>
+  )
+  const frame: Omit<StageFrameProps, "children" | "name"> & { name: string } = {
+    name,
     stage: view.key,
     step: view.step,
     rootRef: root,
-    switcher: <CodeSwitch taskId={task.id} word={sideOf(view)} />,
-    actions: <RoundsAndReview props={props} idle={idle} />,
+    tools: <Rounds props={props} idle={idle} />,
+    decision: reviewMoves(props),
   }
 
   if (view.body === "list")
@@ -211,15 +188,17 @@ export function StagePage(props: StagePageProps): ReactElement {
       <StageProgress
         task={task}
         view={view}
+        document={document}
+        sections={sections}
         api={api}
         reload={reload}
         live={live}
         frame={{
           ...frame,
-          actions: (
+          facts: workFacts(task, view, now, startingRun(task, runs) !== undefined),
+          tools: (
             <>
-              {frame.actions}
-              {memory}
+              {frame.tools}
               {tools(null, ({ copy, share }) => (
                 <>
                   {copy}
@@ -228,10 +207,19 @@ export function StagePage(props: StagePageProps): ReactElement {
               ))}
             </>
           ),
-          lines:
-            view.surface === "plan" ? (
-              <DecidedSoFar {...{ task, live, opened }} rows={decided} show={setOpened} />
-            ) : null,
+          lines: (
+            <>
+              {memory}
+              {view.surface === "plan" ? (
+                <DecidedLine
+                  rows={decided}
+                  taskId={task.id}
+                  who={agentInfo(task.session?.agent).name}
+                  live={live}
+                />
+              ) : null}
+            </>
+          ),
           banner: preparing?.request ? (
             <OriginalRequest key={task.id} request={preparing.request} />
           ) : null,
@@ -246,7 +234,7 @@ export function StagePage(props: StagePageProps): ReactElement {
       view={view}
       frame={{
         ...frame,
-        meta: lineUnderTitle(task, view, { callsLeft: callsLeftOf(task, answers), idle }),
+        facts: standing(standsWords(task, view, { callsLeft: callsLeftOf(task, answers), idle })),
       }}
       host={host}
       markdown={drafts === null ? markdown : ""}
@@ -257,9 +245,13 @@ export function StagePage(props: StagePageProps): ReactElement {
       live={live}
       api={api}
       reload={reload}
-      memory={memory}
       tools={tools}
-      above={<StopAbove task={task} view={view} api={api} reload={reload} />}
+      above={
+        <>
+          {memory}
+          <StopAbove task={task} view={view} api={api} reload={reload} />
+        </>
+      }
       revisions={
         view.surface === "plan" && document !== null ? (
           <DocumentRevisions task={task} markdown={document.markdown} api={api} />

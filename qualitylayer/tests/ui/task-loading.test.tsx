@@ -32,10 +32,9 @@ test("a task that is opening keeps its name and steps, says which step it opens,
   expect(
     strip.getByRole("button", { hidden: true, name: /^Plan/ }).getAttribute("aria-current"),
   ).toBe("step")
-  // They stand after the title in the one header row, where the loaded task has them.
+  // They stand in the second row, where the loaded task has them, and take no click yet.
   const head = view.getByTestId("task-loading-header")
-  expect(head.querySelector("[data-steps-host]")?.hasAttribute("inert")).toBe(true)
-  expect(head.querySelector(".q-title + [data-steps-host] [data-look='header']")).toBeTruthy()
+  expect(head.querySelector(".tb-head + [inert] [data-testid='task-steps']")).toBeTruthy()
   for (const name of ["Conversation", "Terminal", "Files", "Feedback"])
     expect(view.queryByText(name)).toBeNull()
   expect(view.getByRole("status").textContent).toBe("Opening the Plan")
@@ -63,7 +62,7 @@ test("the header carries the project and name where the loaded header does, and 
     />,
   )
   const head = rtl.within(view.getByTestId("task-loading-header"))
-  expect(head.getByText("acme/platform")).toBeTruthy()
+  expect(head.getByText("acme/platform /")).toBeTruthy()
   rtl.fireEvent.click(head.getByRole("button", { name: "Show the task list" }))
   expect(onOpen).toHaveBeenCalledTimes(1)
   for (const name of ["Conversation", "Terminal", "Files"])

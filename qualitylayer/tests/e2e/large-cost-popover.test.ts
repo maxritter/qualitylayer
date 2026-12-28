@@ -3,6 +3,7 @@ import { join } from "node:path"
 import { findChrome, launchChrome } from "../helpers/chrome.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
 import { leaveAtPlan, runAgent } from "../helpers/scriptedAgent.ts"
+import { pickMore } from "../helpers/task-menu.ts"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
 
 test("expanded real usage stays scrollable in the Cost dialog at desktop and phone widths", async () => {
@@ -67,14 +68,7 @@ test("expanded real usage stays scrollable in the Cost dialog at desktop and pho
         await page.evaluate(
           `document.documentElement.dataset.theme='${theme}';document.documentElement.classList.toggle('dark',${theme === "dark"})`,
         )
-        if (width === 390) {
-          await page.click('[aria-label="More"]')
-          await page.waitFor("document.querySelector('[role=menuitem]')")
-          await page.evaluate(
-            "[...document.querySelectorAll('[role=menuitem]')].find(item=>item.textContent==='What it cost').setAttribute('data-cost-menu','true')",
-          )
-          await page.click('[data-cost-menu="true"]')
-        } else await page.click('button[aria-label="Cost"]')
+        await pickMore(page, "What it cost")
         await page.waitFor("document.querySelector('[data-testid=\"cost-steps\"]')")
         const collapsed = await page.evaluate<boolean>(
           "(() => {const button=[...document.querySelectorAll('[data-testid=\"cost-steps\"] button')].find(button=>button.textContent.trim().startsWith('Plan'));button.setAttribute('data-cost-plan','true');return button.getAttribute('aria-expanded')==='false'})()",
@@ -130,13 +124,10 @@ test("expanded real usage stays scrollable in the Cost dialog at desktop and pho
         await page.waitFor(
           "document.querySelector('.ir-cost-dialog')===null && getComputedStyle(document.body).pointerEvents!=='none'",
         )
-        await page.waitFor(
-          `document.activeElement?.getAttribute('aria-label')===${JSON.stringify(width === 390 ? "More" : "Cost")}`,
-          5000,
-        )
+        await page.waitFor("document.activeElement?.getAttribute('aria-label')==='More'", 5000)
         expect(
           await page.evaluate<string | null>("document.activeElement?.getAttribute('aria-label')"),
-        ).toBe(width === 390 ? "More" : "Cost")
+        ).toBe("More")
       }
     await page.evaluate("location.hash='#/settings/usage';true")
     await page.waitFor("document.querySelector('[data-testid=\"usage-history\"]')")

@@ -4,7 +4,12 @@
 
 import { type RefObject, useCallback, useRef, useState } from "react"
 import type { ArtifactManager } from "../ArtifactManage.tsx"
-import { type PageEditor, usePageEditor } from "./use-page-editor.ts"
+import type { PageMade } from "./page-edit-queue.ts"
+import {
+  type PageEditorOptions as Options,
+  type PageEditor,
+  usePageEditor,
+} from "./use-page-editor.ts"
 
 /** Enough of the person's own versions for a read that was on its way while they went on typing. */
 const OWN_KEPT = 20
@@ -64,7 +69,8 @@ export function useArtifactEditor({
   failed = false,
   can,
   tellRef,
-}: {
+  ...told
+}: Pick<Options, "commentsOnly" | "comments" | "deliver"> & {
   manager: ArtifactManager | undefined
   /** The page as it was read; null while it is read, and where it cannot be. */
   html: string | null
@@ -84,7 +90,7 @@ export function useArtifactEditor({
   latest.current = manager
   const { adopt } = page
   const onPage = useCallback(
-    (next: string, redraw: boolean) => {
+    (next: string, { redraw }: PageMade) => {
       adopt(next, redraw)
       const at = latest.current
       at?.onChanged(at.file)
@@ -98,6 +104,7 @@ export function useArtifactEditor({
     can: can && (page.html !== null || coming),
     tell,
     onPage,
+    ...told,
   })
   const start = () => {
     chosenFor.current = of

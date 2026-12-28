@@ -3,8 +3,7 @@
 import type { BuildLog } from "../docs/build-log.ts"
 import type { readEvents, Task } from "../task/store.ts"
 import { type LaneRow, type LaneState, laneNameOf, summaryText } from "./lanes.ts"
-import { joined, plural, spent } from "./records-format.ts"
-import { pointsWord } from "./records-lanes.ts"
+import { joined, plural, pointsWord, provenFacts, spent } from "./records-format.ts"
 import type { ProofRow, SliceRow } from "./render.ts"
 
 type TaskEvent = Awaited<ReturnType<typeof readEvents>>[number]
@@ -158,7 +157,7 @@ export function recheckStage(input: {
   let result = ""
   if (state === "skipped") result = "not needed"
   else if (state === "waiting") result = "after a fix round"
-  else if (input.proofCount > 0)
-    result = `${input.proofPassed} of ${pointsWord(input.proofJudged)} proven`
+  else if (input.effective !== null && input.proofCount > 0)
+    result = provenFacts(input.effective, input).join(" · ")
   return { state, result }
 }

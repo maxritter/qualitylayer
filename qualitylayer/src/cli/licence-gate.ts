@@ -72,6 +72,8 @@ export const DECISIONS: Record<string, Decision> = {
   review: workUnless("threads", "candidates", "findings"),
   artifact: artifactWorks,
   "open-shared": "work",
+  // The key, the list and the deletion of links: people can always take back what they shared.
+  share: "open",
   // Ideas, product pages and designs are read and collected freely; starting agents on them is work.
   inbox: openUnless("comment", "resolve", "approve", "changes"),
   board: openUnless("ask", "start", "resume", "retry"),

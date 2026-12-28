@@ -5,6 +5,7 @@ import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { pinnedRunOf } from "../factory-runtime/stage-text.ts"
 import { quotedBlock } from "../quoted.ts"
+import { isNamedAfterDesign, readTaskDesign } from "../share/task-design.ts"
 import { type AdoptionRecord, isForeign, originalPath, readAdoption } from "./adoption.ts"
 import { HTML_ORIGINAL, KEPT_HTML_LIMIT } from "./adoption-page.ts"
 import { ORIGINAL_MAX_BYTES, readOriginalBytes } from "./adoption-source.ts"
@@ -25,10 +26,11 @@ async function pageText(html: string): Promise<{ text: string; sections: string[
   return { text: pageMarkdown(html), sections }
 }
 
-/** The task's title, quoted when it is another's words: a shared plan's, or a pull request's an automation took up. */
+/** The task's title, quoted when it is another's words: a shared plan's or page's, or a pull request's an automation took up. */
 export async function titleForAgent(ctx: Ctx, task: Task): Promise<string> {
   const foreign =
     isForeign(await readAdoption(ctx, task)) ||
+    isNamedAfterDesign(task, await readTaskDesign(ctx, task)) ||
     (await pinnedRunOf(ctx, task))?.trigger.kind === "automation"
   return foreign ? quotedBlock(task.title) : task.title
 }

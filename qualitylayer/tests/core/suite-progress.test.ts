@@ -20,10 +20,18 @@ test("each check is there from its start and gets its outcome, in order, side by
   const read = () => readSuiteProgress(ctx, task, "a1")
   expect((await read())?.steps).toEqual({ types: { started: began }, tests: { started: began } })
   clock.set(began + 5_000)
-  await watch("types", "passed")
+  await watch("types", { outcome: "passed", summary: "2 commands passed" })
+  await watch("sonar", { outcome: "not-needed", summary: "Not run" })
   expect((await read())?.steps).toEqual({
     types: { started: began, ended: began + 5_000, outcome: "passed" },
     tests: { started: began },
+    // Switched off: the App's row says it was not run.
+    sonar: {
+      started: began + 5_000,
+      ended: began + 5_000,
+      outcome: "not-needed",
+      off: true,
+    },
   })
   await clearSuiteProgress(ctx, task)
   expect(await read()).toBeNull()

@@ -18,6 +18,7 @@ import { chromium } from "../helpers/chromium.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
 import { fakeExecutable } from "../helpers/fakeExecutable.ts"
 import { leaveAtPlan, runAgent } from "../helpers/scriptedAgent.ts"
+import { openFact } from "../helpers/task-facts.ts"
 import { ensureBuilt, tmpRepo } from "../helpers/tmpRepo.ts"
 import { stopWakeSession } from "../helpers/wakeSession.ts"
 import { webExpect } from "../helpers/webExpect.ts"
@@ -173,14 +174,13 @@ inApp(
 inApp("a comment on the drawn Plan reads back in the person's words, at its own place", () =>
   atPlan(async (page, at) => {
     const { frame } = await drawn(page, at.task.dir)
-    await page.getByRole("button", { name: "Annotate" }).click()
-    await frame.locator("#p1").click()
+    await frame.locator("#p1").click({ clickCount: 3 })
+    await page.getByTestId("artifact-feedback-chip").click()
     const field = page.getByTestId("quick-ask").getByRole("textbox")
     await field.fill("Name the npm build here too")
     await field.press("Enter")
     await webExpect.poll(at.said, { timeout: 20_000 }).toEqual(["Name the npm build here too"])
-    const lines = page.getByTestId("stop-comments")
-    await lines.locator("summary").click()
+    const lines = await openFact(page, "stop-comments")
     await webExpect(lines.locator("li")).toContainText("Paragraph 1, plain words.")
     await webExpect(lines.locator("li")).not.toContainText("How we prove it")
     await shot(page, "outside-drawn-comment")
@@ -198,6 +198,12 @@ inApp("words typed on the Plan's page are there for a person who left at once an
       await low.click()
       await webExpect(frame.locator("#p6[data-ql-chosen]")).toHaveCount(1, { timeout: 500 })
     }).toPass()
+    // The save is answered after they are back: a busy machine takes its time.
+    await page.route("**/*page-plan.html/edit", async (route) => {
+      const answer = await route.fetch()
+      await Bun.sleep(3_000)
+      await route.fulfill({ response: answer }).catch(() => undefined)
+    })
     await page.keyboard.type("NAV2 ")
     await page.getByRole("button", { name: /^Home/ }).first().click({ delay: 60 })
     await webExpect.poll(() => Bun.file(file).text()).toContain("NAV2")

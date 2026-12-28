@@ -3,6 +3,7 @@
 // route navigation to #/factories, and zero regressions on Home / Day-1 ql/standard tasks.
 
 import { expect, test } from "./fixtures.ts"
+import { TASK_STEP_NAMES, trackNames } from "./task-helpers.ts"
 
 test.describe("v16 task shell & factory navigation", () => {
   test("Sidebar places Factories after Artifacts in exact nav order and opens #/factories", async ({
@@ -40,12 +41,12 @@ test.describe("v16 task shell & factory navigation", () => {
     // Default ql/standard tasks stay unmarked (no factory chip noise on Day-1 repos).
     await expect(page.getByTestId("home-row-factory")).toHaveCount(0)
 
-    // Opening a standard task keeps the native inline 3-step track without forcing the 4+-stage strip.
+    // Opening a standard task shows its own three steps and no other stage.
     await page
       .getByRole("button", { name: /Usage-based billing/i })
       .first()
       .click()
     await expect(page.getByTestId("task-head")).toBeVisible()
-    await expect(page.locator('[data-factory-strip="true"]')).toHaveCount(0)
+    await expect.poll(() => trackNames(page)).toEqual(TASK_STEP_NAMES)
   })
 })

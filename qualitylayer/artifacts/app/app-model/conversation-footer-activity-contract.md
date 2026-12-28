@@ -9,7 +9,13 @@ when the current turn is over, that Conversation can send it once. Terminal does
 Conversation renderer or a new background poll merely to retain the queue.
 
 A restarted generation or a different native conversation must not receive an old queue automatically.
-Its messages remain available as kept drafts. A refused cache update leaves the original draft or
+Its messages remain available as kept drafts. A message sent to a stopped session is the exception: the
+session continues for it, and it waits in the same stored queue and goes along into the session that
+comes; when that does not continue, it goes back. After the App was loaded again, queued words come back
+into the message box, in front of what was typed there. Where one draft cannot hold all of their files,
+they come back as separate drafts under **Switch drafts**. Comments made on a page or on a line of code
+never become drafts: they go back to where they were written. The queue row's × says so: **Remove from
+queue · keeps the words where you wrote them**, or **in the composer** for words typed there. A refused cache update leaves the original draft or
 queue intact. An attachment upload interrupted by leaving the view keeps the queued item unsent;
 returning can finish delivery without an old, unmounted composer also sending it. Only the explicit
 **Interrupt and send** action interrupts an agent. A newly mounted view waits for its first native
@@ -55,7 +61,7 @@ Source is the authority; this records what the three 12.9 fixes promise. No new 
   was observed, the popover's **Model** section says "Selected: X · Last call ran on Y" (and, for Auto/Fusion,
   "routed by Copilot"). Nothing is said about plans or entitlements, and no model is hidden.
 - Copilot `auto`, `copilot-fusion` and `fusion` are named **Copilot Fusion** (a name only; the id is unchanged and the picker catalog is untouched).
-- With no selection in the native record, the footer uses the model saved for that run unless a possible native change still needs confirmation. A plain Resume carries that same saved model into the native launch. The model that served a call remains call metadata.
+- With no selection in the native record, the footer uses the model saved for that run unless a possible native change still needs confirmation. Continue previous session carries that same saved model into the native launch. The model that served a call remains call metadata.
 
 ## 3. Composer activity (between Attach and Interrupt/Send)
 

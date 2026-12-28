@@ -6,12 +6,12 @@
 // QUALITYLAYER_SHOT=<prefix> saves a screenshot of every state.
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
+import { openReader } from "../helpers/app-by-selector.ts"
 import { findChrome, launchChrome, type Page, pairedUrl } from "../helpers/chrome.ts"
 import { chromium } from "../helpers/chromium.ts"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
 import { leaveAtPlan, runAgent } from "../helpers/scriptedAgent.ts"
 import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
-import { openReader } from "../release/person-actions.ts"
 
 const executable = findChrome({ full: true })
 const skip = executable === null && process.env.QUALITYLAYER_REQUIRE_RENDER !== "1"
@@ -72,9 +72,9 @@ const measure = (page: Page) =>
       if (box.width > 0 && box.right > window.innerWidth + 1 && !clipped(el))
         outside.push(el.tagName + '.' + String(el.className).slice(0, 50) + ' ' + Math.round(box.right))
     }
-    const head = document.querySelector('.q-head')
-    const left = head?.firstElementChild?.getBoundingClientRect()
-    const tools = head?.querySelector('.q-tools')?.getBoundingClientRect()
+    const head = document.querySelector('[data-testid=task-head]')
+    const left = head?.querySelector('h1')?.getBoundingClientRect()
+    const tools = head?.querySelector('[data-testid=task-more]')?.getBoundingClientRect()
     const overlap = left && tools
       ? left.left < tools.right - 0.5 && tools.left < left.right - 0.5 && left.top < tools.bottom - 0.5 && tools.top < left.bottom - 0.5
       : true

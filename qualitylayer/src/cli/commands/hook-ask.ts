@@ -3,7 +3,9 @@
 import { realpathSync } from "node:fs"
 import { isNativeAgent, type NativeAgent } from "../../core/agents/ids.ts"
 import { readConfig } from "../../core/config.ts"
-import { approvalRequest, awaitApproval, hookOutput } from "../../core/conversation/approvals.ts"
+import { approvalRequest, hookOutput } from "../../core/conversation/approvals.ts"
+import { unansweredOf } from "../../core/conversation/approvals-reviewer.ts"
+import { awaitApproval } from "../../core/conversation/approvals-wait.ts"
 import { awaitPicker } from "../../core/conversation/pickers.ts"
 import { readGate } from "../../core/gate/gate-types.ts"
 import { agentEntry } from "../../core/install/where.ts"
@@ -75,6 +77,7 @@ async function runApproveHook(ctx: Ctx, args: string[]): Promise<void> {
     const agent = isNativeAgent(named) ? named : promptAgent(ctx, payload, "/ql")
     const request = approvalRequest(agent, payload)
     if (request === null) return
+    request.approval.unanswered = await unansweredOf(ctx, agent, payload)
     for (const signal of SIGNALS) process.once(signal, leave)
     const decision = await awaitApproval(ctx, request, {
       onPending: (drop) => {

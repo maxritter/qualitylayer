@@ -104,11 +104,16 @@ test("triggers: their state here, off, and a dry run; switching on stays the per
 })
 
 test("copy writes a runnable copy and never over another", async () => {
-  const { ctx } = await setup()
+  const { ctx, root } = await setup()
   expect(await factoryCmd(ctx, ["copy", "ql/hotfix"])).toMatchObject({
     data: { factoryId: "hotfix-copy" },
   })
+  const yamlOf = (name: string) => join(root, ".qualitylayer/factories", name, "factory.yaml")
+  const own = `# Ours since May.\n${await readFile(yamlOf("hotfix-copy"), "utf8")}`
+  expect(own).toContain("# A full copy of ql/blueprint/hotfix, yours to change.")
+  await writeFile(yamlOf("hotfix-copy"), own)
   expect(await factoryCmd(ctx, ["copy", "hotfix-copy", "--as", "mine"])).toMatchObject({ ok: true })
+  expect(await readFile(yamlOf("mine"), "utf8")).toStartWith("# Ours since May.\n# A full copy of")
   expect(refusal(await factoryCmd(ctx, ["copy", "ql/hotfix"]))).toContain("already exists")
   expect((await factoryCmd(ctx, ["copy", "ql/hotfix", "--force"])).ok).toBe(false)
 })

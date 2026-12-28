@@ -26,6 +26,8 @@ let page: Page
 let home = ""
 
 const PAGE = "[data-testid=pull-request-page]"
+/** Its number and where it stands, among the facts of the task's first row. */
+const STANDS = ".tb-facts > [data-fact=stands]"
 const words = (selector: string) =>
   page.evaluate<string>(`document.querySelector(${JSON.stringify(selector)})?.innerText ?? ""`)
 const says = (selector: string, text: string) =>
@@ -81,7 +83,7 @@ test("the page shows what will be sent, then what GitHub holds, then the merge",
       )
       home = `#/task/${encodeURIComponent(id)}`
       await openPage()
-      await says(PAGE, "Not sent yet")
+      await says(STANDS, "Not sent yet")
       const detail = (await server.json(`/api/tasks/${encodeURIComponent(id)}`)).task as {
         prDescription: string
         slug: string
@@ -98,8 +100,8 @@ test("the page shows what will be sent, then what GitHub holds, then the merge",
   expect(trace.final.json.done).toBe(true)
 
   // Open: the page holds the text GitHub was given, then the one edited there.
-  await says(PAGE, "#412")
-  expect(await words("[data-testid=pull-request-stand]")).toBe("Open")
+  await says(STANDS, "#412")
+  expect((await words(STANDS)).replace(/\s+/g, " ")).toBe("#412 Open")
   gh.pull({
     body: `${draft}\n## Rollout\n\nBehind a flag until Monday.\n\n![Plan](https://github.com/user-attachments/assets/1)\n`,
     checks: [{ name: "CI · Linux", conclusion: "SUCCESS" }],
@@ -134,7 +136,7 @@ test("the page shows what will be sent, then what GitHub holds, then the merge",
   await page.waitFor(`!${held}?.innerText.includes("held for you")`)
 
   gh.pull({ state: "MERGED", body: draft, checks: [{ name: "CI · Linux", conclusion: "SUCCESS" }] })
-  await says("[data-testid=pull-request-stand]", "Merged")
+  await says(STANDS, "Merged")
 
   // What the task drew and captured, as an agent leaves it.
   const ctx = realCtx({ cwd: repo.repo, env: repo.env as Record<string, string> })
@@ -166,5 +168,5 @@ test("the page shows what will be sent, then what GitHub holds, then the merge",
   await page.waitFor(drawn("artifacts-tab"), 60_000)
   await page.waitFor(drawn("files-screenshots"))
   await page.click("[data-testid=card-pull-request-page]")
-  await says("[data-testid=pull-request-stand]", "Merged")
+  await says(STANDS, "Merged")
 })

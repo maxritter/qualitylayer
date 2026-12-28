@@ -178,7 +178,7 @@ test("Plan and Reader sections, artifact navigation and Home publish only their 
     }
   }
   await page.goto(`${task}/${encodeURIComponent("artifacts/incident-alerts.html")}`)
-  await expect(page.getByTestId("artifact-name")).toContainText("Incident alerts")
+  await expect(page.getByTestId("task-head").getByRole("heading")).toContainText("Incident alerts")
   await expect
     .poll(
       () =>

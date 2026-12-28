@@ -171,7 +171,7 @@ describe("the sections QualityLayer writes in 03-verify.md", () => {
     )
   })
 
-  test("pending scoped attribution cannot claim As planned but retains known risk facts", async () => {
+  test("pending scoped attribution claims nothing but retains known risk facts", async () => {
     const w = await walkWorld()
     const state = await pageState(w.ctx, w.task)
     const projection: WorkflowProjection = {
@@ -216,7 +216,7 @@ describe("the sections QualityLayer writes in 03-verify.md", () => {
         },
         { name: "risk", args: [] },
       ),
-    ).toBe("As planned.")
+    ).toBe("No file outside the task cards, no amendment to the approved Plan.")
   })
 
   test("planned manifests remain dependency facts without becoming Plan deviations", async () => {
@@ -241,7 +241,9 @@ describe("the sections QualityLayer writes in 03-verify.md", () => {
     expect(view.risk?.outside).toEqual([])
     expect([...(view.risk?.dependencies ?? [])].sort()).toEqual([...paths].sort())
     expect(view.risk && riskMarkdown(view.risk)).not.toContain("dependency file")
-    expect(riskMarkdown({ outside: [], dependencies: paths, amendments: 0 })).toBe("As planned.")
+    expect(riskMarkdown({ outside: [], dependencies: paths, amendments: 0 })).toBe(
+      "No file outside the task cards, no amendment to the approved Plan.",
+    )
     expect(riskMarkdown({ outside: [], dependencies: paths, amendments: 0 }, true)).toBe("")
   })
 

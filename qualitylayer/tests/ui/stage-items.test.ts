@@ -3,7 +3,6 @@
 
 import { describe, expect, test } from "bun:test"
 import type { CheckProgress } from "../../src/core/check-progress.ts"
-import { resolveTaskAttention } from "../../src/core/interaction-shell/attention.ts"
 import type { LaneRow } from "../../src/core/pages/lanes.ts"
 import type { PullRequestLife } from "../../src/core/ship/pr-words.ts"
 import { RED_ON_BASE } from "../../src/core/stop/facts-words.ts"
@@ -15,11 +14,11 @@ import type {
 } from "../../src/factory-contracts.ts"
 import type { TaskDetail } from "../../src/ui/api.ts"
 import { demoTask } from "../../src/ui/demo/task/index.ts"
-import { doneWords, endWords, type StageItem } from "../../src/ui/steps/progress/items.ts"
+import { endWords, type StageItem } from "../../src/ui/steps/progress/items.ts"
 import type { StagePlace } from "../../src/ui/steps/progress/place.ts"
-import { progressMeta } from "../../src/ui/steps/progress/progress-meta.ts"
 import { pullRequestItems } from "../../src/ui/steps/progress/pull-request-items.ts"
 import { stageItemsOf } from "../../src/ui/steps/progress/stage-items.ts"
+import { verifyRun } from "../../src/ui/steps/progress/verify-items.ts"
 
 const NOW = Date.now()
 const MIN = 60_000
@@ -69,120 +68,16 @@ const states = (items: readonly StageItem[]) =>
 const row = (items: readonly StageItem[], title: string) =>
   items.find((item) => item.title === title) as StageItem
 
-// ---------------------------------------------------------------- the build
+describe("a build that keeps no steps", () => {
+  const bare = (patch: object = {}) => working("now", { timeline: null, ...patch })
+  const todo = { at: NOW, items: [{ text: "Write the migration", state: "now" }] }
 
-const card = (id: string, patch: object = {}) => ({
-  id,
-  title: `Task ${id} headline`,
-  checked: false,
-  state: "open",
-  objective: "",
-  files: [{ path: `src/${id}.ts`, mark: "", note: "" }],
-  testFirst: null,
-  dod: [],
-  proof: null,
-  design: [],
-  owner: null,
-  userAction: null,
-  ...patch,
-})
-
-const slice = (n: number, tasks: object[], patch: object = {}) => ({
-  n,
-  title: `Step ${n} takeaway`,
-  summary: `What step ${n} does.`,
-  validation: "",
-  commit: null,
-  tasks,
-  ...patch,
-})
-
-const building = (slices: object[], patch: Record<string, unknown> = {}) => {
-  const base = working("now")
-  const { builder = null, activeSlices, ...rest } = patch
-  return {
-    ...base,
-    timeline: { ...base.timeline, slices, builder },
-    live: { ...base.live, progress: { activeSlices } },
-    ...rest,
-  } as unknown as TaskDetail
-}
-
-describe("the build", () => {
-  const done = { checked: true, state: "done" }
-  const slices = [
-    slice(1, [card("T1", done), card("T2", done)]),
-    slice(2, [
-      card("T3", { state: "building", started: NOW - 18 * MIN }),
-      card("T4", { state: "building", started: NOW - 30 * MIN }),
-    ]),
-    slice(3, [card("T5", { state: "building", started: NOW - 5 * MIN })]),
-    slice(4, [card("T6")]),
-  ]
-
-  test("two steps work at once, each since its first open card", () => {
-    const { title, items } = stageItemsOf(
-      building(slices, {
-        activeSlices: [2, 3],
-        builder: { task: "T3", line: "the test first", at: NOW },
-      }),
-      BUILD,
-      NOW,
-    )
-    expect(title).toBe("Steps")
-    expect(items.map((item) => item.state)).toEqual(["done", "working", "working", "waiting"])
-    expect(items.map((item) => endWords(item, NOW))).toEqual([
-      "",
-      "working · 30 min",
-      "working · 5 min",
-      "",
-    ])
-    expect(doneWords(items)).toBe("1 of 4")
-    // The builder's own line stands with the card it named.
-    expect(items[1]?.detail?.parts?.map(({ line }) => line)).toEqual(["the test first", undefined])
-  })
-
-  test("without fresh reports the step the builder last named is the one in work", () => {
-    const task = building(slices, { builder: { task: "T5", line: "", at: NOW } })
-    expect(stageItemsOf(task, BUILD, NOW).items.map((item) => item.state)).toEqual([
-      "done",
-      "waiting",
-      "working",
-      "waiting",
-    ])
-  })
-
-  test("a finished step counts the changed files its cards name, before any commit", () => {
-    const task = building(slices, { changedFiles: ["src/T1.ts", "src/T2.ts", "src/T5.ts"] })
-    const [first, second] = stageItemsOf(task, BUILD, NOW).items
-    expect(first?.code).toEqual({ slice: 1, files: 2 })
-    expect(second?.code).toBeUndefined()
-    const committed = building([slice(1, [card("T1", done)], { filesChanged: 18 })])
-    expect(stageItemsOf(committed, BUILD, NOW).items[0]?.code?.files).toBe(18)
-  })
-
-  test("a stopped session works on nothing", () => {
-    const stopped = signals({ process: "gone", end: { kind: "crash", at: NOW - 60 * MIN } })
-    const base = building(slices, { activeSlices: [2, 3] })
-    const task = { ...base, live: { ...base.live, signals: stopped } } as unknown as TaskDetail
-    const { items } = stageItemsOf(task, BUILD, NOW)
-    expect(items.some((item) => item.state === "working")).toBe(false)
-    expect(items.flatMap((i) => i.detail?.parts ?? []).some((p) => p.state === "working")).toBe(
-      false,
-    )
-  })
-
-  test("a step without its name yet is not a row, nor is a card", () => {
-    const { items } = stageItemsOf(
-      building([
-        slice(1, [card("T1"), card("T2", { title: "`T2`" })]),
-        slice(2, [card("T3")], { title: "Slice 2" }),
-      ]),
-      BUILD,
-      NOW,
-    )
-    expect(items).toHaveLength(1)
-    expect(items[0]?.detail?.parts).toHaveLength(1)
+  test("shows the agent's own list while it works, and nothing once nobody does", () => {
+    const task = bare({ live: { signals: signals({ todo }) } })
+    expect(states(stageItemsOf(task, BUILD, NOW).items)).toEqual(["Write the migration: working"])
+    const gone = { process: "gone", end: { kind: "crash", at: NOW - 60 * MIN } }
+    const stopped = bare({ live: { signals: signals({ todo, ...gone }) } })
+    expect(stageItemsOf(stopped, BUILD, NOW)).toEqual({ title: "Steps", items: [] })
   })
 })
 
@@ -297,6 +192,32 @@ describe("a stage of checks", () => {
     expect(title).toBe("Checks")
     expect(states(items)).toEqual(["Types: done", "Tests: working", "Load test: waiting"])
     expect(endWords(row(items, "Tests"), NOW)).toBe("running · 2 min · 12 of 40 test files")
+  })
+
+  test("a check that is switched off says it was not run, while the suite runs and after", () => {
+    const { place: here, run } = at()
+    const live = working("verify-checking", {
+      factoryRun: run,
+      suiteProgress: {
+        attemptId: "a1",
+        pid: 1,
+        steps: { load: { started: NOW, ended: NOW, outcome: "not-needed", off: true } },
+      },
+    })
+    expect(endWords(row(stageItemsOf(live, here, NOW).items, "Load test"), NOW)).toBe("Not run")
+    const over = at({
+      checkRecords: [
+        record("load", {
+          outcome: "not-needed",
+          summary: "Not run",
+          reason: "off in the factory's own file",
+        }),
+      ],
+    })
+    const after = working("verify-checking", { factoryRun: over.run })
+    expect(endWords(row(stageItemsOf(after, over.place, NOW).items, "Load test"), NOW)).toBe(
+      "Not run · off in the factory's own file",
+    )
   })
 
   test("the live file of another round says nothing, and before a suite runs nothing is in work", () => {
@@ -473,13 +394,23 @@ describe("Verify", () => {
       failedAt(entered + 2),
       { event: "verify_exit", ts: entered + 3 },
     ]
-    expect(progressMeta(checking({ events, verifyMode: "asked" }), VERIFY, NOW)).toContain(
-      "round 2",
-    )
+    expect(verifyRun(checking({ events, verifyMode: "asked" })).round).toBe(2)
     const more = [...events, { event: "fix_round_asked", ts: entered + 4 }]
-    expect(progressMeta(checking({ events: more, verifyMode: "fixing" }), VERIFY, NOW)).toContain(
-      "round 3",
-    )
+    expect(verifyRun(checking({ events: more, verifyMode: "fixing" })).round).toBe(3)
+  })
+
+  test("a fix round nobody needed says so once the review passed, and is no row before", () => {
+    const fix = (state: LaneRow["state"]) =>
+      items(
+        checking({
+          verifyLanes: [
+            ...LANES.filter((lane) => lane.id !== "fix"),
+            { id: "fix", who: "the build session", state, result: "" },
+          ],
+        }),
+      ).find((item) => item.title === "Fix round")
+    expect(fix("waiting")).toBeUndefined()
+    expect(endWords(fix("skipped") as StageItem, NOW)).toBe("Not needed")
   })
 
   test("while a fix round runs a failed check is being fixed; the recheck is not a row of its own", () => {
@@ -496,9 +427,7 @@ describe("Verify", () => {
     const rows = items(task)
     expect(endWords(row(rows, "Project checks"), NOW)).toBe("being fixed · 3 failed · 369 passed")
     expect(row(rows, "Fix round").state).toBe("working")
-    expect(progressMeta(task, VERIFY, NOW)).toMatch(
-      /^Checking since (\d+ \w+, )?\d\d:\d\d · round 2 · you are not needed$/,
-    )
+    expect(verifyRun(task).round).toBe(2)
     // The reviewer at work again ends the fix round, whatever the mode still says.
     const judging = checking({
       ...task,
@@ -748,47 +677,5 @@ describe("the open pull request", () => {
 
   test("a merged pull request has no list", () => {
     expect(pullRequestItems(life({ state: "merged" }))).toEqual([])
-  })
-})
-
-describe("the line under the title", () => {
-  test("since when, and that nobody is needed", () => {
-    const events = [{ ts: NOW - 40 * MIN, from: "plan", to: "implement" }]
-    expect(progressMeta(working("now", { events }), BUILD, NOW)).toMatch(
-      /^Building since (\d+ \w+, )?\d\d:\d\d · you are not needed$/,
-    )
-  })
-
-  test("an App session on its way is an agent that starts, not nobody", () => {
-    const events = [{ ts: NOW - MIN, from: "plan", to: "implement" }]
-    const task = working("now", { events, session: null, live: undefined, helpers: [] })
-    expect(progressMeta(task, BUILD, NOW)).toStartWith("Nobody works on it now")
-    expect(progressMeta(task, BUILD, NOW, true)).toBe("The agent is starting")
-  })
-
-  test("a question that waits is never beside the words that nobody is needed", () => {
-    const events = [{ ts: NOW - 40 * MIN, from: "plan", to: "implement" }]
-    const asks = working("now", { events, question: { id: "q" } as TaskDetail["question"] })
-    expect(progressMeta(asks, BUILD, NOW)).not.toContain("you are not needed")
-  })
-
-  test("an open prerequisite is never beside the words that nobody is needed", () => {
-    const events = [{ ts: NOW - 40 * MIN, from: "plan", to: "implement" }]
-    const { live } = demoTask("impl-need", NOW)
-    const task = working("impl-need", { events, live: { ...live, signals: signals() } })
-    expect(resolveTaskAttention(task, NOW)?.kind).toBe("verify-need")
-    expect(progressMeta(task, BUILD, NOW)).toMatch(/^Building since (\d+ \w+, )?\d\d:\d\d$/)
-  })
-
-  test("a stage that is over says how long it took, and one ahead that it has not started", () => {
-    const events = [
-      { ts: NOW - 100 * MIN, from: "plan", to: "implement" },
-      { ts: NOW - 10 * MIN, from: "implement", to: "verify" },
-    ]
-    const task = working("verify-checking", { events })
-    expect(progressMeta(task, BUILD, NOW)).toBe("Built in 1 h 30 min")
-    expect(progressMeta(working("now", { events: events.slice(0, 1) }), VERIFY, NOW)).toBe(
-      "Not started yet",
-    )
   })
 })

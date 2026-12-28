@@ -4,17 +4,15 @@ import type { ArtifactSection } from "./format-html.ts"
 // and last change are read from the file itself (<title>, the description, `ql:changed`), and the
 // parts the App can jump to are its elements with `data-screen-label` and an id. Free of imports, so
 // the App's browser bundle reads it as it is.
+export { fillArtifact, withMeta, withTitle } from "./format-head.ts"
 export {
   type ArtifactMeta,
   type ArtifactSection,
   artifactMeta,
-  fillArtifact,
   labelParts,
   metaContent,
   titleOfName,
   wireframePage,
-  withMeta,
-  withTitle,
 } from "./format-html.ts"
 
 /** An artifact's name: lower-case letters, digits and dashes. */

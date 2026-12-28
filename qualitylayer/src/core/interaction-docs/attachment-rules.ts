@@ -12,9 +12,21 @@ export const PLAN_ATTACHMENT = /\.(?:html|markdown)$/i
 export const SHARED_PLAN_FILE = "shared-plan.html"
 /** How a start from it is asked for; what the person adds follows. */
 export const SHARED_PLAN_ASK = "from the plan someone shared with me."
+/** The name any other page someone shared travels under, for a task that is to build from it. */
+export const SHARED_DESIGN_FILE = "shared-design.html"
+/** How a start from it is asked for; what the person adds follows. */
+export const SHARED_DESIGN_ASK = "from the page someone shared with me."
+/** What these files start: a task from the person's plan or a shared one, or from another shared page. */
+export type LaunchSource = { plan?: boolean; design?: boolean }
+/** The one file that is a whole page somebody shared, and not something attached beside it. */
+const isSharedPage = (name: string, { plan, design }: LaunchSource): boolean =>
+  (plan === true && name === SHARED_PLAN_FILE) || (design === true && name === SHARED_DESIGN_FILE)
 /** What one file may weigh on its way to the server. */
-export const uploadLimit = (name: string, plan = false): number =>
-  plan && name === SHARED_PLAN_FILE ? SHARE_PAGE_MAX_BYTES : MAX_ATTACHMENT_BYTES
+export const uploadLimit = (name: string, source: LaunchSource = {}): number =>
+  isSharedPage(name, source) ? SHARE_PAGE_MAX_BYTES : MAX_ATTACHMENT_BYTES
+/** A web page starts a task or stands beside one that does; a comment or another request takes none. */
+export const takesPage = (name: string, { plan, design }: LaunchSource): boolean =>
+  (plan === true || design === true) && PLAN_ATTACHMENT.test(name)
 export const IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"] as const
 /** What the file picker offers; the server still checks every file's bytes. */
 export const ATTACHMENT_ACCEPT = `${IMAGE_TYPES.join(",")},.pdf,${TEXT_EXTENSIONS.join(",")}`
@@ -35,19 +47,19 @@ function knownAttachment(file: { name: string; type: string }) {
 }
 
 type PickedFile = { name: string; size: number; type: string }
-type PickOptions = { allowAnyType?: boolean; plan?: boolean }
+type PickOptions = LaunchSource & { allowAnyType?: boolean }
 
 function sizeProblem(file: PickedFile, options: PickOptions): string | null {
-  const page = options.plan && file.name !== SHARED_PLAN_FILE && /\.html$/i.test(file.name)
+  const page = options.plan && !isSharedPage(file.name, options) && /\.html$/i.test(file.name)
   if (page && file.size > HTML_PLAN_BYTES)
     return "Choose an HTML plan of 4 MB or less, including fonts and pictures."
-  if (!page && file.size > uploadLimit(file.name, options.plan))
+  if (!page && file.size > uploadLimit(file.name, options))
     return `${file.name} is larger than 10 MB.`
   return file.size === 0 ? `${file.name} is empty.` : null
 }
 
 function typeProblem(file: PickedFile, options: PickOptions): string | null {
-  if (options.allowAnyType || (options.plan && PLAN_ATTACHMENT.test(file.name))) return null
+  if (options.allowAnyType || takesPage(file.name, options)) return null
   return knownAttachment(file)
     ? null
     : `${file.name} is not an image, a PDF or a text file (${TEXT_EXTENSIONS.join(" ")}).`

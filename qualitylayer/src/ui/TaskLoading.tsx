@@ -1,13 +1,14 @@
 // A task while it opens (App Model: task-loading): the App's frame stays. The header is the loaded
-// task's own (the band with the project and name, the three steps after it) and the sidebar's three
+// task's own (the project and name, the three steps under them) and the sidebar's three
 // tabs are fixed, so they show at once and nothing moves when the task arrives; only the page waits, as
 // an outline under one status line, and a failed open gets one card.
 import { FLOW_STEPS, type FlowStepId } from "../core/flow.ts"
 import { LoadingRail, LoadingState } from "./kit/LoadingState.tsx"
 import { type StageTab, viewedStep } from "./model.ts"
+import { BarTitle } from "./shell/BarTitle.tsx"
 import { StepTrack } from "./shell/StepTrack.tsx"
 import { TaskListToggle } from "./shell/TaskListToggle.tsx"
-import { ProjectOrigin } from "./sidebar/look-context.tsx"
+import { ProjectTile } from "./sidebar/ProjectTile.tsx"
 import type { ProjectFacts } from "./sidebar/project-model.ts"
 import "./task-loading.css"
 
@@ -64,30 +65,19 @@ export function TaskLoading({
           : undefined
       }
     >
-      <div
-        className="ir-topbar q-tl-bar"
-        data-unified="true"
-        data-gate-row="false"
-        data-testid="task-loading-header"
-      >
-        <div className="q-head">
-          <div className="flex min-w-0 flex-1 items-center gap-2" data-origin="true">
-            {menu ? (
-              <TaskListToggle look="ghost" className="order-first shrink-0" onOpen={menu.onOpen} />
-            ) : null}
-            {project !== undefined ? (
-              <span data-origin-host="true">
-                <ProjectOrigin project={project} />
-              </span>
-            ) : null}
-            <h1 className="q-title" title={title}>
-              <span className="truncate">{title || "Your task"}</span>
-            </h1>
-            <div data-steps-host="true" aria-hidden="true" inert>
-              <StepTrack tabs={TABS} step={step} onOpen={() => {}} approves look="header" />
-            </div>
-          </div>
-          <div className="q-tools" />
+      <div className="tb-bars" data-testid="task-loading-header">
+        <header className="tb-head">
+          {menu ? <TaskListToggle look="bar" onOpen={menu.onOpen} /> : null}
+          {project !== undefined ? (
+            <>
+              <ProjectTile letters={project.letters} color={project.color} label={project.label} />
+              <span className="tb-project">{project.label} /</span>
+            </>
+          ) : null}
+          <BarTitle>{title || "Your task"}</BarTitle>
+        </header>
+        <div aria-hidden="true" inert>
+          <StepTrack tabs={TABS} step={step} onOpen={() => {}} />
         </div>
       </div>
       <div className="q-tl-page">

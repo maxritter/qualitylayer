@@ -14,6 +14,21 @@ const room = { width: 1000, height: 600 }
 const content = { width: 1200, height: 300 }
 
 describe("the view arithmetic", () => {
+  test("a drawing too wide to read when fitted keeps its size and shows its beginning", () => {
+    const room = { width: 600, height: 300 }
+    const wide = { width: 2400, height: 200 }
+    expect(math.fitView(room, wide, 1).scale).toBeLessThan(0.25)
+    expect(math.fitView(room, wide, 1, 0.85)).toEqual({ scale: 0.85, x: math.FIT_PADDING, y: 65 })
+    // The part in focus stands in the middle, and the end of the drawing leaves no empty edge.
+    const at = (focusX: number) => math.fitView(room, { ...wide, focusX }, 1, 0.85).x
+    expect(at(1200)).toBe(300 - 1200 * 0.85)
+    expect(at(2400)).toBe(600 - 2400 * 0.85 - math.FIT_PADDING)
+    expect(at(10)).toBe(math.FIT_PADDING)
+    // One that fits is centred as before.
+    const small = { width: 300, height: 200 }
+    expect(math.fitView(room, small, 1, 0.85)).toEqual(math.fitView(room, small, 1))
+  })
+
   test("fits the whole drawing with its padding and centres it", () => {
     const view = math.fitView(room, content)
     // 952 px of room across 1200 is the smaller scale (the height has 552 for 300).

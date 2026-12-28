@@ -1,4 +1,5 @@
-// Share › Link once there is one: to copy, to open and to keep, and whether the page moved on since.
+// Share › Link once there is one: to copy, to open, to delete or keep, and whether the page moved on
+// since.
 
 import {
   CheckIcon,
@@ -9,58 +10,21 @@ import {
   HistoryIcon,
   ImportIcon,
   LinkIcon,
+  type LucideIcon,
+  RefreshCwIcon,
   TriangleAlertIcon,
 } from "lucide-react"
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { type ReactNode, useLayoutEffect, useRef } from "react"
 import { Button, ButtonLink } from "@/components/ui/button"
 import { linkText } from "../../core/share/link.ts"
 import type { ShareLink, ShareState } from "../../core/share/types.ts"
-import { writeClipboardText } from "../clipboard.ts"
-import { dayWords } from "../share-words.ts"
+import { openSharing } from "../settings/sharing/open.ts"
+import { plainAddress } from "../share-words.ts"
 import { Hint } from "../sidebar/Hint.tsx"
-
-const COPIED_MS = 1800
-
-/** Copies, and says for a moment which of the texts it was. */
-function useCopied() {
-  const [copied, setCopied] = useState<string | null>(null)
-  const [failed, setFailed] = useState(false)
-  useEffect(() => {
-    if (copied === null) return
-    const timer = setTimeout(() => setCopied(null), COPIED_MS)
-    return () => clearTimeout(timer)
-  }, [copied])
-  const copy = async (what: string, text: string) => {
-    const done = await writeClipboardText(text)
-    setFailed(!done)
-    setCopied(done ? what : null)
-  }
-  return { copied, failed, copy }
-}
-
-type Copied = ReturnType<typeof useCopied>
-
-function CopyIconButton({ what, text, clip }: { what: string; text: string; clip: Copied }) {
-  const done = clip.copied === what
-  return (
-    <Hint label={done ? "Copied" : `Copy ${what}`}>
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label={`Copy ${what}`}
-        onClick={() => void clip.copy(what, text)}
-      >
-        {done ? (
-          <CheckIcon className="q-share-ok" aria-hidden="true" />
-        ) : (
-          <CopyIcon aria-hidden="true" />
-        )}
-      </Button>
-    </Hint>
-  )
-}
-
-const plainAddress = (url: string) => url.replace(/^https:\/\//, "").replace(/\/$/, "")
+import { type Copied, CopyIconButton, useCopied } from "./copy-button.tsx"
+import { LinkEnds } from "./ShareLinkEnds.tsx"
+import { Going } from "./ShareLinkForm.tsx"
+import type { CardLink } from "./use-share-link.ts"
 
 function Addresses({ link, clip }: { link: ShareLink; clip: Copied }) {
   return (
@@ -69,7 +33,7 @@ function Addresses({ link, clip }: { link: ShareLink; clip: Copied }) {
         <span className="q-share-mono" title={link.url} data-testid="share-address">
           {plainAddress(link.url)}
         </span>
-        <CopyIconButton what="address" text={link.url} clip={clip} />
+        <CopyIconButton what="address" text={() => link.url} clip={clip} />
         <Hint label="Open the page">
           <ButtonLink
             variant="ghost"
@@ -88,39 +52,82 @@ function Addresses({ link, clip }: { link: ShareLink; clip: Copied }) {
           <span className="q-share-mono" title={link.password} data-testid="share-password">
             {link.password}
           </span>
-          <CopyIconButton what="password" text={link.password} clip={clip} />
+          <CopyIconButton what="password" text={() => link.password ?? ""} clip={clip} />
         </div>
       )}
     </>
   )
 }
 
+type Verdict = "ready" | "changed" | "checking" | "unchecked"
+
+/** What the last look at the page says of its link; an earlier look says nothing of now. */
+function verdictOf({ seen, unread }: CardLink, changed: boolean): Verdict {
+  if (unread !== null) return "unchecked"
+  if (!seen) return "checking"
+  return changed ? "changed" : "ready"
+}
+
+const VERDICTS: Record<Verdict, { Icon: LucideIcon; words: string }> = {
+  ready: { Icon: CircleCheckIcon, words: "Link ready" },
+  changed: { Icon: HistoryIcon, words: "This link shows an older version" },
+  checking: { Icon: ClockIcon, words: "Checking whether the page changed…" },
+  unchecked: { Icon: TriangleAlertIcon, words: "Could not check whether the page changed" },
+}
+
 function LinkStatus({
-  link,
-  changed,
+  verdict,
+  locked,
+  busy,
   onRenew,
+  onAgain,
 }: {
-  link: ShareLink
-  changed: boolean
+  verdict: Verdict
+  locked: boolean
+  busy: boolean
   onRenew: () => void
+  onAgain: () => void
 }) {
-  const ready = link.password === undefined ? "Link ready" : "Link ready, with password"
+  const { Icon, words } = VERDICTS[verdict]
+  const ready = verdict === "ready"
+  const warns = verdict === "changed" || verdict === "unchecked"
   return (
     <div className="q-share-status">
-      <p className="q-share-row" role="status" data-changed={changed || undefined}>
-        {changed ? (
-          <HistoryIcon aria-hidden="true" />
-        ) : (
-          <CircleCheckIcon className="q-share-ok" aria-hidden="true" />
-        )}
-        <span>{changed ? "This link shows an older version" : ready}</span>
+      <p className="q-share-row" role="status" data-changed={warns || undefined}>
+        <Icon className={ready ? "q-share-ok" : undefined} aria-hidden="true" />
+        <span>{ready && locked ? `${words}, with password` : words}</span>
       </p>
-      {changed ? null : (
-        <Button variant="ghost" size="sm" onClick={onRenew}>
+      {verdict === "unchecked" ? (
+        <Button variant="ghost" size="sm" onClick={onAgain}>
+          <RefreshCwIcon aria-hidden="true" />
+          Try again
+        </Button>
+      ) : null}
+      {ready ? (
+        <Button variant="ghost" size="sm" disabled={busy} onClick={onRenew}>
           <LinkIcon aria-hidden="true" />
           New link
         </Button>
-      )}
+      ) : null}
+    </div>
+  )
+}
+
+/** How it opens, or that an earlier one still does, and the way to every link. */
+function Others({ earlier }: { earlier: number }) {
+  return (
+    <div className="q-share-status">
+      <p className="q-share-row">
+        {earlier > 0 ? <HistoryIcon aria-hidden="true" /> : <ImportIcon aria-hidden="true" />}
+        <span>
+          {earlier > 0
+            ? `${earlier} earlier ${earlier === 1 ? "link still works" : "links still work"}`
+            : "Opens in a browser or QualityLayer"}
+        </span>
+      </p>
+      <Button variant="ghost" size="sm" onClick={() => openSharing()}>
+        All links
+      </Button>
     </div>
   )
 }
@@ -128,16 +135,19 @@ function LinkStatus({
 export function ShareLinkMade({
   link,
   state,
-  onRenew,
+  shared,
   children,
 }: {
   link: ShareLink
   state: ShareState
-  onRenew: () => void
+  shared: CardLink
   /** What else there is to know before the link goes out. */
   children?: ReactNode
 }) {
-  const { changed } = state
+  const verdict = verdictOf(shared, state.changed)
+  const changed = verdict === "changed"
+  const { renew } = shared
+  const busy = shared.doing === "deleting"
   const clip = useCopied()
   const main = useRef<HTMLButtonElement | null>(null)
   // Before the card notices that Create link, which had the focus, is gone.
@@ -146,11 +156,21 @@ export function ShareLinkMade({
   const done = clip.copied === "all"
   return (
     <>
-      <LinkStatus link={link} changed={changed} onRenew={onRenew} />
+      <LinkStatus
+        verdict={verdict}
+        locked={link.password !== undefined}
+        busy={busy}
+        onRenew={renew}
+        onAgain={() => {
+          // The button goes while the page is read; the focus stays in the card.
+          main.current?.focus()
+          shared.readAgain()
+        }}
+      />
       <Addresses link={link} clip={clip} />
       {children}
       {changed ? (
-        <Button ref={main} className="q-export-go" onClick={onRenew}>
+        <Button ref={main} className="q-export-go" disabled={busy} onClick={renew}>
           <LinkIcon aria-hidden="true" />
           New link
         </Button>
@@ -178,30 +198,9 @@ export function ShareLinkMade({
           <span>{state.note}</span>
         </p>
       ) : null}
-      <div className="q-share-status">
-        <p className="q-share-row">
-          <ClockIcon aria-hidden="true" />
-          <span>Ends {dayWords(link.ends)}</span>
-        </p>
-        {link.claim === undefined ? null : (
-          <Hint label="Opens ShipStatic, where a free account keeps the page for good">
-            <ButtonLink
-              variant="outline"
-              size="sm"
-              href={link.claim}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Keep on ShipStatic
-              <ExternalLinkIcon aria-hidden="true" />
-            </ButtonLink>
-          </Hint>
-        )}
-      </div>
-      <p className="q-share-row">
-        <ImportIcon aria-hidden="true" />
-        <span>Opens in any browser or in QualityLayer</span>
-      </p>
+      <Going ids={shared.going} />
+      <LinkEnds link={link} state={state} shared={shared} />
+      <Others earlier={state.earlier} />
     </>
   )
 }

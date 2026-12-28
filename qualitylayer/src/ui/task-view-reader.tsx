@@ -5,11 +5,11 @@ import type { Api, Evidence, TaskDetail } from "./api.ts"
 import { ArtifactHostProvider } from "./artifact/ArtifactPreview.tsx"
 import type { useTaskArtifacts } from "./artifact/TaskArtifact.tsx"
 import type { ClipboardCopy } from "./clipboard.ts"
+import { FileInBar } from "./docs/FileInBar.tsx"
 import { defaultDoc, fileOf } from "./model.ts"
 import { checksForAgent } from "./reader/check-record.ts"
 import { OutlineButton, OutlineColumn, type OutlineEntry } from "./reader/DocOutline.tsx"
 import { DocReader, type ReaderMark } from "./reader/DocReader.tsx"
-import { ReaderBar } from "./sidebar/ReaderBar.tsx"
 import type { DerivedTaskViewState } from "./task-view-derived.ts"
 
 type TaskFile = TaskDetail["files"][number]
@@ -49,32 +49,6 @@ type BuildDocReadersOpts = {
   back: { quote: string; key: number } | null
   open: (next: string) => void
   onCopy: ClipboardCopy
-}
-
-function buildSectionTools(opts: {
-  isDoc: boolean
-  hasContent: boolean
-  outline: OutlineEntry[]
-  activeSection: string | null
-  jumpTo: (slug: string) => void
-  docPath: string
-  planPage: boolean
-  readsFile: boolean
-}): ReactNode {
-  const { isDoc, hasContent, outline, activeSection, jumpTo, docPath, planPage, readsFile } = opts
-  if (!isDoc || !hasContent) return null
-  if (outline.length > 0) {
-    return <OutlineButton entries={outline} active={activeSection} onJump={jumpTo} path={docPath} />
-  }
-  if (planPage || readsFile) return null
-  return (
-    <span
-      className="min-w-0 flex-1 truncate text-right font-mono text-[11.5px] text-muted-foreground"
-      data-testid="doc-path"
-    >
-      {docPath}
-    </span>
-  )
 }
 
 function buildDocReaderNode(opts: BuildDocReadersOpts, sectionTools: ReactNode): ReactNode {
@@ -118,6 +92,7 @@ function buildDocReaderNode(opts: BuildDocReadersOpts, sectionTools: ReactNode):
         loadEvidence={loadEvidence}
         planExport={(task.type === "feature" || task.type === "bugfix") && isPlanFile}
         unfolded
+        inBar
         {...(docState.dimmed !== undefined ? { dimmed: docState.dimmed } : {})}
         {...(forAgent !== undefined && isPlanFile ? { forAgent } : {})}
         {...(stepFile !== undefined ? { stepFile } : {})}
@@ -135,15 +110,16 @@ function buildDocReaderNode(opts: BuildDocReadersOpts, sectionTools: ReactNode):
   )
 }
 
-function buildReaderBarNode(opts: BuildDocReadersOpts): ReactNode {
+/** What the task's first row says of the file that is read; the steps' own pages say nothing here. */
+function buildFileInBar(opts: BuildDocReadersOpts): ReactNode {
   const { task, view, readsFile, readsPlanReview, fileInView, derived, api, open, onCopy } = opts
   if (derived.unopened !== undefined || !readsFile || (readsPlanReview && derived.showStepActions))
     return null
   return (
-    <ReaderBar
+    <FileInBar
       detail={task}
       name={view}
-      {...(fileInView !== undefined ? { file: fileInView } : {})}
+      file={fileInView}
       back={{
         label: readsPlanReview ? "Plan" : (derived.backTab?.label ?? "the task"),
         onClick: () =>
@@ -156,18 +132,16 @@ function buildReaderBarNode(opts: BuildDocReadersOpts): ReactNode {
 }
 
 export function buildTaskDocReaders(opts: BuildDocReadersOpts) {
-  const { task, view, isDoc, readsFile, contentData, derived, docState } = opts
-  const docPath = `docs/plans/${task.slug}/${view}`
-  const sectionTools = buildSectionTools({
-    isDoc,
-    hasContent: contentData !== null,
-    outline: docState.outline,
-    activeSection: docState.activeSection,
-    jumpTo: docState.jumpTo,
-    docPath,
-    planPage: derived.planPage,
-    readsFile,
-  })
+  const { task, view, isDoc, contentData, docState } = opts
+  const sectionTools =
+    isDoc && contentData !== null && docState.outline.length > 0 ? (
+      <OutlineButton
+        entries={docState.outline}
+        active={docState.activeSection}
+        onJump={docState.jumpTo}
+        path={`docs/plans/${task.slug}/${view}`}
+      />
+    ) : null
   const reader = buildDocReaderNode(opts, sectionTools)
   const outlinedReader =
     reader !== null && docState.outline.length > 0 ? (
@@ -182,6 +156,6 @@ export function buildTaskDocReaders(opts: BuildDocReadersOpts) {
     ) : (
       reader
     )
-  const readerBar = buildReaderBarNode(opts)
-  return { reader, outlinedReader, readerBar }
+  const fileInBar = buildFileInBar(opts)
+  return { reader, outlinedReader, fileInBar }
 }

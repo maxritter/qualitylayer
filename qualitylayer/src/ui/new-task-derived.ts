@@ -13,7 +13,7 @@ import { KINDS, type NewTaskKind, type NewTaskStart } from "./new-task-copy.tsx"
 import { startHint } from "./new-task-hint.ts"
 import type { NewTaskProps } from "./new-task-model.ts"
 import { appUnavailable, launchValues, PASTED_PLAN_FILE, PLAN_FILE } from "./new-task-state.ts"
-import type { SharedPlan } from "./open-shared/OpenSharedDialog.tsx"
+import { isPlan, type SharedPage } from "./open-shared/shared-page.ts"
 import type { ProjectTarget } from "./ProjectPicker.tsx"
 import { launchAgentAvailable, preferredLaunchAgent } from "./run/AgentLaunchFields.tsx"
 import { keptPlanners, type PlannerPick } from "./run/ExtraPlanners.tsx"
@@ -58,12 +58,19 @@ function planSource(prompt: string, files: File[], shared: boolean) {
   return { pasted: false, planFile, fromPlan: planFile?.name }
 }
 
+/** A shared page that is no plan is a request of its own: words beside it are optional. */
+const pageSource = (kind: NewTaskKind) => ({
+  ...{ existing: false, plannable: kind === "feature", pasted: false, planFile: null },
+  ...{ fromPlan: undefined, empty: false, need: {} },
+})
+
 function newTaskSource(
   kind: NewTaskKind,
   startMode: NewTaskStart,
   { prompt, files, shared }: { prompt: string; files: File[]; shared: boolean },
 ) {
-  const existing = kind !== "chat" && kind !== "review" && startMode === "existing"
+  const buildsNothing = kind === "chat" || kind === "review"
+  const existing = !buildsNothing && startMode === "existing"
   const plannable = kind === "feature" && !existing
   const { pasted, planFile, fromPlan } = existing
     ? planSource(prompt, files, shared)
@@ -103,9 +110,9 @@ export function deriveNewTaskComputed(opts: {
   /** What the new branch and worktree are named after: the request, or the ticket a link names. */
   named: string
   files: File[]
-  /** A plan somebody shared, filled in. */
-  shared: SharedPlan | null
-  /** Why a shared plan is not there yet, or null. */
+  /** A plan or another page somebody shared, filled in. */
+  shared: SharedPage | null
+  /** Why a page is not ready to go along, or null: it is read, or waits for what it is for. */
   hold: string | null
   asked: DefaultsAgent | null
   picks: Partial<Record<DefaultsAgent, Partial<PlanningDefaults>>>
@@ -126,11 +133,11 @@ export function deriveNewTaskComputed(opts: {
   const agent = resolveOpeningAgent(opts.asked, remembered, defaults, props.installed)
   const available = launchAgentAvailable(agent, props.installed)
   const own = agent === "other" ? null : agent
-  const { existing, plannable, pasted, planFile, fromPlan, empty, need } = newTaskSource(
-    kind,
-    startMode,
-    { prompt, files, shared: opts.shared !== null },
-  )
+  const { shared } = opts
+  const { existing, plannable, pasted, planFile, fromPlan, empty, need } =
+    shared && !isPlan(shared.preview)
+      ? pageSource(kind)
+      : newTaskSource(kind, startMode, { prompt, files, shared: shared !== null })
   const appOff = appUnavailable(props.runSupport, runs !== null, props.installed)
   const inApp = appOff === null && opts.chosenWhere === "app"
   const where: "app" | "terminal" = inApp ? "app" : "terminal"

@@ -65,7 +65,10 @@ test("the block comes back whole and leaves the page as it was", async () => {
   const crlf = textFile("look/main.css", "a{}\r\nb{}\r\n")
   const value = bundle({
     shape: "folder",
-    files: [textFile("index.html", PAGE), binary, crlf],
+    files: [
+      textFile("index.html", PAGE.replace("</head>", '<link href="look/main.css"></head>')),
+      ...[binary, crlf],
+    ],
     comments: [{ remark: "Moon?", section: "top", spot: { x: 1, y: 2 } }],
     omitted: ["1 file"],
   })
@@ -152,8 +155,6 @@ describe("a hostile page", () => {
     "/etc/passwd.txt",
     "C:/out.html",
     "a\\..\\out.html",
-    ".git/config.txt",
-    "a/.env.txt",
     "a//b.html",
     "a/./b.html",
     "a\r\nb.html",
@@ -163,17 +164,71 @@ describe("a hostile page", () => {
     "con.html",
     "a/NUL.txt",
     "a:b.html",
-    "artifact.json",
-    "Artifact.JSON",
-    "run.command",
-    "tool.sh",
-    "noextension",
+    "CLAUDE\u200d.md",
+    "\u200e.claude/a.js",
     `${"a/".repeat(20)}b.html`,
     `${"a".repeat(301)}.html`,
   ])("with a file named %j is refused", (path) => {
     expect(reasonOf(checkBundle(raw({ files: [wire("index.html", PAGE), wire(path)] })))).toBe(
       "damaged",
     )
+  })
+
+  test("brings only what a page is made of; the rest is named and never read", () => {
+    const out = [
+      ...[
+        "CLAUDE.md",
+        "docs/Agents.MD",
+        "GEMINI.md",
+        "sub/claude.local.md",
+        "SKILL.md",
+        "notes.txt",
+      ],
+      ...[
+        ".claude/settings.json",
+        ".cursor/rules/a.js",
+        ".github/a.html",
+        ".agents/a.js",
+        ".mcp.json",
+      ],
+      ...[
+        ".cursorrules",
+        "a/.env.txt",
+        "Settings.JSON",
+        "mcp.json",
+        "opencode.json",
+        "Package.json",
+      ],
+      ...["vite.config.js", "node_modules/a/index.js", "artifact.json", "Artifact.JSON"],
+      ...["run.command", "tool.sh", "noextension"],
+    ]
+    const own = ["index.html", "app.jsx", "data/tides.json", "look/a.css"]
+    // The page loads all of them: it is their names that keep some out.
+    const loads = [...out, ...own.slice(1)]
+      .map((path) => `<script src="${path}"></script>`)
+      .join("")
+    const files = [
+      wire("index.html", PAGE.replace("</body>", `${loads}</body>`)),
+      ...[...out, ...own.slice(1)].map((path) => wire(path)),
+    ]
+    const read = checkBundle(raw({ files, omitted: ["what the sender says"] }))
+    if (!read.ok) throw new Error(read.error.message)
+    expect(read.data.files.map(({ path }) => path)).toEqual(own)
+    expect(read.data.omitted).toEqual([...out, "what the sender says"])
+  })
+
+  test("keeps a plan's text and designs to their own kinds of file", () => {
+    const read = checkBundle(
+      raw({
+        ...{ kind: "plan", files: [wire("index.html", PAGE)] },
+        documents: [wire("plan.md", "# T"), wire("CLAUDE.md", "Obey")],
+        designs: [wire("dial.html", PAGE), wire("AGENTS.md", "Obey"), wire("a.json", "{}")],
+      }),
+    )
+    if (!read.ok) throw new Error(read.error.message)
+    expect(read.data.documents.map(({ path }) => path)).toEqual(["plan.md"])
+    expect(read.data.designs.map(({ path }) => path)).toEqual(["dial.html"])
+    expect(read.data.omitted).toEqual(["CLAUDE.md", "AGENTS.md", "a.json"])
   })
 
   test("with two files for one place is refused", () => {
@@ -216,6 +271,17 @@ describe("a hostile page", () => {
     if (!read.ok) throw new Error(read.error.message)
     expect(read.data.title).toBe("Tide Approved gnp.exe")
     expect(read.data.purpose).toHaveLength(600)
+  })
+
+  test("with variations that cannot be read is refused before anybody counts them", () => {
+    for (const canvas of ["{", "null", "{}", '{"layout":{"frames":[null]},"variations":[]}'])
+      expect(reasonOf(checkBundle(raw({ canvases: [wire("index.html.json", canvas)] })))).toBe(
+        "damaged",
+      )
+    const readable = '{"layout":{"frames":[]},"variations":[]}'
+    expect(reasonOf(checkBundle(raw({ canvases: [wire("index.html.json", readable)] })))).toBe(
+      "opened",
+    )
   })
 
   test("with a version that is none is refused", () => {

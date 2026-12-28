@@ -17,13 +17,20 @@ for (const moment of ["plan-approve", "now", "verify-checking"]) {
   }, info) => {
     await openMoment(page, moment)
     await expect(page.getByTestId("right-sidebar").getByRole("tab")).toHaveText([
-      /^Conversation$/,
+      /^Claude Code/,
       /^Terminal$/,
       /^Files/,
     ])
     await page.getByRole("tab", { name: "Terminal", exact: true }).click()
     const launch = page.getByTestId("task-agent-launch")
+    // Beside an agent at work or a decision the start is never the filled button; while an agent is on
+    // the task it waits behind a fold.
+    const works = moment !== "plan-approve"
+    const another = launch.getByText("Start another agent here", { exact: true })
+    await expect(another).toHaveCount(works ? 1 : 0)
+    if (works) await another.click()
     await expect(launch.getByRole("button", { name: "Start here", exact: true })).toBeVisible()
+    await expect(launch.locator(".q-btn.primary")).toHaveCount(0)
     await noModeSwitch(page)
     const links = launch.getByRole("group", { name: "Other ways to work" })
     await expect(links.getByRole("button")).toHaveText([
@@ -84,7 +91,7 @@ for (const moment of ["plan-approve", "now", "verify-checking"]) {
     // Back to the agent keeps the shell running; returning is one click on the card.
     await bar.getByRole("button", { name: "Back to the agent" }).click()
     await expect(shell).toBeHidden()
-    await expect(launch.getByRole("button", { name: "Start here", exact: true })).toBeVisible()
+    await expect(launch).toBeVisible()
     await launch.getByRole("button", { name: "Return to the plain terminal" }).click()
     const surface = page.locator('[data-run-active="true"] [data-terminal-surface]')
     await expect(surface).toBeVisible()
@@ -135,7 +142,7 @@ test("an artifact's Agent tab leads with the agent; its plain terminal leads bac
 }, info) => {
   await page.goto("/app-demo/#/artifact/web/.qualitylayer%2Fartifacts%2Fapp-model%2Findex.html")
   const tab = page.getByRole("tab", { name: "Terminal", exact: true })
-  const show = page.getByRole("button", { name: /^Show (Agent|Activity|Details|artifact)/ })
+  const show = page.getByRole("button", { name: /Show the agent and files$/ })
   await expect(show.or(tab).filter({ visible: true }).first()).toBeVisible()
   if (await show.isVisible()) await show.click()
   await tab.click()

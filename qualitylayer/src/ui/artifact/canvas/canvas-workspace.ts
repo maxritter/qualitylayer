@@ -43,8 +43,7 @@ export type Workspace = {
 export type WorkspaceState = ReturnType<typeof useWorkspaceState>
 
 /** A click landed on a part the page draws itself: a way on, not a failure to reload from. */
-export const PICK_ELEMENT =
-  "Choose the exact element in the inspector or use Annotate to ask for a change."
+export const PICK_ELEMENT = "Choose the exact element in the inspector, or use Ask for a change."
 
 /** What the person has open, typed or attached; it stays while they switch between the canvas' views. */
 export function useWorkspaceState() {

@@ -98,7 +98,7 @@ test("a restart into Bypass waits for the person's word in the session sheet, an
 })
 test("recovery resumes the saved conversation with its existing permissions and generation", async () => {
   const h = show("stopped")
-  rtl.fireEvent.click(await h.view.findByRole("button", { name: "Resume previous session" }))
+  rtl.fireEvent.click(await h.view.findByRole("button", { name: "Continue previous session" }))
   await rtl.waitFor(() => expect(h.control).toHaveBeenCalledTimes(1))
   expect(h.control.mock.calls[0]?.[1]).toEqual({
     action: "resume",
@@ -109,15 +109,15 @@ test("recovery resumes the saved conversation with its existing permissions and 
 
 test("a native session removed after the summary yields fresh-start state after refused Resume", async () => {
   const h = show("stopped")
-  await h.view.findByRole("button", { name: "Resume previous session" })
+  await h.view.findByRole("button", { name: "Continue previous session" })
   h.replace({ canResume: false })
   h.control.mockImplementation(async () => {
     throw new Error("The native session is gone. Start a fresh run instead.")
   })
-  rtl.fireEvent.click(h.view.getByRole("button", { name: "Resume previous session" }))
+  rtl.fireEvent.click(h.view.getByRole("button", { name: "Continue previous session" }))
   await h.view.findByText("The native session is gone. Start a fresh run instead.")
   await rtl.waitFor(() =>
-    expect(h.view.queryByRole("button", { name: "Resume previous session" }) === null).toBe(true),
+    expect(h.view.queryByRole("button", { name: "Continue previous session" }) === null).toBe(true),
   )
   expect(h.view.queryByRole("button", { name: "Reconnect" })).toBeNull()
   expect(h.view.getByRole("heading", { name: "No App session connected" })).toBeDefined()

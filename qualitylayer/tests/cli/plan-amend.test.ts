@@ -9,6 +9,7 @@ import { planCmd } from "../../src/cli/commands/plan.ts"
 import { requireTask } from "../../src/cli/commands/shared.ts"
 import { changesMessage } from "../../src/core/artifact/page-changes.ts"
 import { agentFileOf, folderDoc } from "../../src/core/docs/names.ts"
+import { recordRequestComment } from "../../src/core/gate/comment-round.ts"
 import { addComment, resolveComments } from "../../src/core/gate/comments.ts"
 import { answerQuestion, askQuestion } from "../../src/core/task/question.ts"
 import { agentChat } from "../helpers/agentChat.ts"
@@ -353,8 +354,8 @@ describe("plan amend --by user", () => {
     expect(await amend(ctx, "Send it to nobody")).toStartWith("not_owner: ")
     await addComment(early, task, { doc, remark: SAID })
     const edit = { under: "Scope", before: "Print it. Say hello.", after: "Print it and send it." }
-    const remark = changesMessage([edit], { file: "plan.html", document: doc })
-    await addComment(early, task, { doc: "plan.html", remark })
+    const remark = changesMessage([edit], { file: "page-plan.html", document: doc })
+    await addComment(early, task, { doc: "page-plan.html", remark })
     for (const [words, reply] of [
       ["Say hello.", "not_owner: "],
       [`Bring ${doc} in line where it says the same or decides it.`, "not_owner: "],
@@ -363,6 +364,18 @@ describe("plan amend --by user", () => {
       expect(await amend(ctx, words)).toStartWith(reply)
     await widenScope()
     expect(await amend(ctx, edit.after)).toBe("amended")
+  })
+
+  test("before the approval, only an open note on the Plan went along with it", async () => {
+    await widenScope()
+    const ctx = await agent()
+    const task = await taskOf(ctx)
+    const early = { ...ctx, clock: { ...ctx.clock, now: () => 1000 } }
+    await addComment(early, task, { doc: "page-reproduce.html", remark: "Send it to the vendor" })
+    expect(await amend(ctx, "Send it to the vendor")).toStartWith("not_owner: ")
+    // What went back with Request changes was asked of the Plan they approved afterwards.
+    await recordRequestComment(early, task, "round-1", folderDoc("plan"), "Send it to the team")
+    expect(await amend(ctx, "Send it to the team")).toStartWith("not_owner: ")
   })
 
   test("the person at a terminal of their own needs no words", async () => {

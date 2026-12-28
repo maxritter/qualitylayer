@@ -68,6 +68,9 @@ export function questionPreview<
       items !== undefined
         ? openCount(items)
         : Math.max(0, (task.openItems ?? 0) - (wasOpen ? 1 : 0)),
+    ...(task.questionsOpen !== undefined
+      ? { questionsOpen: Math.max(0, task.questionsOpen - (wasOpen ? 1 : 0)) }
+      : {}),
     ...(task.live != null ? { live: { ...task.live, question: null } } : {}),
   }
 }

@@ -8,11 +8,8 @@ const RISKY = "services/gateway/src/meter.ts"
 
 async function openWorkspace(page: import("@playwright/test").Page) {
   await openMoment(page, "verify")
-  await page
-    .getByRole("button", { name: /^Code · / })
-    .first()
-    .click()
-  const workspace = page.getByRole("dialog", { name: "Review the code" })
+  await page.getByTestId("code-tab").click()
+  const workspace = page.getByRole("region", { name: "Review the code" })
   await expect(workspace).toBeVisible()
   return workspace
 }
@@ -95,16 +92,17 @@ test("review workspace: the last file of a step can be reached in the change flo
   page,
 }) => {
   const workspace = await openWorkspace(page)
-  await workspace.getByRole("button", { name: "Change flow" }).click()
+  await page.getByTestId("code-view").click()
+  await page.getByRole("menuitemcheckbox", { name: "Change flow" }).click()
   const pane = workspace.getByTestId("review-diagrams-pane")
   await expect(pane.getByTestId("slice-flow-detail")).toBeVisible()
   await pane.hover()
   await page.mouse.wheel(0, 4000)
   const left = () =>
     pane.evaluate((el) => {
-      const foot = document.querySelector(".rw-foot")?.getBoundingClientRect().top ?? 0
+      const end = document.querySelector(".rw")?.getBoundingClientRect().bottom ?? 0
       const detail = el.querySelector('[data-testid="slice-flow-detail"]')
-      return Math.round((detail?.getBoundingClientRect().bottom ?? 9999) - foot)
+      return Math.round((detail?.getBoundingClientRect().bottom ?? 9999) - end)
     })
   await expect.poll(left).toBeLessThanOrEqual(0)
 })

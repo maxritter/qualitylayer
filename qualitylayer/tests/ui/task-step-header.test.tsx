@@ -36,19 +36,16 @@ async function openFiles(view: ReturnType<typeof open>) {
 test("all three viewed steps retain Changes through Files without duplicating it in the header", async () => {
   const view = open("main")
   await openFiles(view)
-  const nav = view.container.querySelector("nav.ir-inline-steps")
-  expect(nav).not.toBeNull()
+  const nav = view.getByRole("navigation", { name: "The task’s steps" })
   for (const step of ["Plan", "Implement", "Verify"]) {
-    rtl.fireEvent.click(
-      rtl.within(nav as HTMLElement).getByRole("button", { name: new RegExp(`^${step}`) }),
-    )
+    rtl.fireEvent.click(rtl.within(nav).getByRole("button", { name: new RegExp(`^${step}`) }))
     await rtl.waitFor(() => {
-      expect(nav?.querySelector('[aria-current="step"]')?.textContent).toContain(step)
+      expect(nav.querySelector('[aria-current="step"]')?.textContent).toContain(step)
       expect(view.queryByTestId("task-branch")).toBeNull()
       expect(view.getByTestId("card-branch").textContent).toBe("main")
       expect(view.getByTestId("changes-line").tagName).toBe("BUTTON")
       expect(view.queryByRole("combobox", { name: "Level" })).toBeNull()
-      expect(view.getByTestId("status-pill")).not.toBeNull()
+      expect(view.getByTestId("interaction-agent-chip")).not.toBeNull()
       expect(view.queryByTestId("step-page")).not.toBeNull()
     })
   }
@@ -62,31 +59,20 @@ test("an unknown branch is not replaced with a guessed default", async () => {
   expect(view.getByText("No branch yet")).not.toBeNull()
 })
 
-test("a phone keeps the folded tools accessible in More without duplicate direct lifecycle actions", async () => {
-  const previous = window.innerWidth
-  Object.defineProperty(window, "innerWidth", { configurable: true, value: 390 })
-  try {
-    const view = open("main")
-    const actions = await view.findByTestId("task-header-actions")
-    const more = await rtl.within(actions).findByRole("button", { name: "More" })
-    for (const name of ["Copy branch name", "Show task folder", "Archive", "Delete…"])
-      expect(rtl.within(actions).queryByRole("button", { name })).toBeNull()
-    rtl.fireEvent.click(more)
-    const items = await view.findAllByRole("menuitem")
-    expect(items.map((item) => item.textContent)).toEqual(
-      expect.arrayContaining([
-        "Copy branch name",
-        "Show task folder",
-        "What it cost",
-        "Archive",
-        "Delete…",
-      ]),
-    )
-    expect(items.filter((item) => /^View changes/.test(item.textContent ?? ""))).toHaveLength(1)
-    expect(items.filter((item) => item.textContent === "Archive")).toHaveLength(1)
-    expect(items.filter((item) => item.textContent === "Delete…")).toHaveLength(1)
-    expect(view.queryByRole("menuitem", { name: "Change task role" })).toBeNull()
-  } finally {
-    Object.defineProperty(window, "innerWidth", { configurable: true, value: previous })
-  }
+test("the task's rare actions stand in More, each once, and none of them in the row", async () => {
+  const view = open("main")
+  const head = rtl.within(await view.findByTestId("task-head"))
+  for (const name of [/^Copy branch name/, "Show task folder", "Archive", "Delete…"])
+    expect(head.queryByRole("button", { name })).toBeNull()
+  rtl.fireEvent.click(head.getByRole("button", { name: "More" }))
+  const menu = rtl.within(await rtl.screen.findByRole("menu"))
+  for (const name of [
+    /^Copy branch name/,
+    "Show task folder",
+    /^What it cost/,
+    "Archive",
+    "Delete…",
+  ])
+    expect(menu.getAllByRole("menuitem", { name })).toHaveLength(1)
+  expect(menu.queryByRole("menuitem", { name: "Change task role" })).toBeNull()
 })

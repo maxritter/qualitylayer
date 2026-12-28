@@ -22,7 +22,7 @@ const LIST = "[data-testid=pull-request-top] [data-testid=stage-list]"
 const TURN = "[data-testid=pull-request-turn]"
 
 async function showCost(page: Page) {
-  const opener = await openTaskAction(page, "Cost", "What it cost")
+  const opener = await openTaskAction(page, /^What it cost/)
   await expect(page.getByTestId("cost-headline")).toContainText("$98.30")
   await page.keyboard.press("Escape")
   await expect(page.getByRole("dialog")).toHaveCount(0)
@@ -76,8 +76,8 @@ test.describe("pr-open: approved, checks running", () => {
     const tab = page
       .getByRole("navigation", { name: /task.s steps/i })
       .getByRole("button", { name: /^Verify/ })
-    await expect(tab).toContainText("pull request open")
-    await expect(tab).toHaveAttribute("title", "Approved · pull request #412 open")
+    await expect(tab).toHaveAccessibleName(/pull request open/)
+    await expect(tab).toHaveAttribute("title", /Approved · pull request #412 open/)
     await expect(tab.locator("[data-who]")).toHaveAttribute("data-who", "done")
     await geometry(page)
   })
@@ -222,7 +222,7 @@ test.describe("pr-threads: a failing check waits on you, a thread is held", () =
     const tab = page
       .getByRole("navigation", { name: /task.s steps/i })
       .getByRole("button", { name: /^Verify/ })
-    await expect(tab).toContainText("pull request open")
+    await expect(tab).toHaveAccessibleName(/pull request open/)
     await expect(tab.locator("[data-who]")).toHaveAttribute("data-who", "you")
   })
 
@@ -249,9 +249,9 @@ test.describe("pr-merged: the task is closed", () => {
     const files = await openFiles(page)
     await expect(files.getByTestId("card-branch")).toHaveText("feat/usage-billing")
     await files.getByTestId("changes-line").click()
-    const code = page.getByRole("dialog", { name: "Review the code", exact: true })
+    const code = page.getByTestId("review-workspace")
     await expect(code).toBeVisible()
-    await page.keyboard.press("Escape")
+    await goToStep(page, /^Verify/)
     await expect(code).toBeHidden()
     await geometry(page)
     await showCost(page)
@@ -264,7 +264,7 @@ test.describe("pr-merged: the task is closed", () => {
     const tab = page
       .getByRole("navigation", { name: /task.s steps/i })
       .getByRole("button", { name: /^Verify/ })
-    await expect(tab).toContainText("merged")
+    await expect(tab).toHaveAccessibleName(/merged/)
     await openNavigation(page)
     // The open task stays listed under its project, filed as shipped, while the project's fold is closed.
     const row = page

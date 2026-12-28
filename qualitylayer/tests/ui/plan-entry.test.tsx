@@ -110,7 +110,7 @@ test("the header call link reveals its actual choice inside a closed reference",
   expect(document.activeElement?.id).toBe("sp-plan-decision-open-call")
 })
 
-test("one amber chip names the calls left and a locked Approve follows it", () => {
+test("one amber chip names the calls left before Request changes and a locked Approve", () => {
   const item = {
     id: "plan:decision:open-call",
     step: "plan",
@@ -134,7 +134,7 @@ test("one amber chip names the calls left and a locked Approve follows it", () =
   const view = rtl.render(<ApproveCard items={[item]} busy={false} surface={surface} />)
   const actions = view.getByTestId("plan-review-actions")
   const order = [...actions.querySelectorAll("button")].map((b) => b.textContent?.trim())
-  expect(order).toEqual(["1 call left", "Approve Plan"])
+  expect(order).toEqual(["1 call left", "Request changes", "Approve Plan"])
   expect(view.queryByRole("button", { name: "Give feedback" })).toBeNull()
   // No blue link repeats the chip; the chip is the one amber ring mark.
   expect(view.queryByText("1 call left in the Plan")).toBeNull()

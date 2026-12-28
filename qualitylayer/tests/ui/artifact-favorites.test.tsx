@@ -53,6 +53,7 @@ test("a favorite row is found by its project and name", () => {
   const group: LibraryGroup = {
     facts: { id: "web", label: "web", letters: "WE", color: "gray", folder: "" },
     rows: [row],
+    hidden: false,
     kept: [],
     total: 1,
     busy: 0,

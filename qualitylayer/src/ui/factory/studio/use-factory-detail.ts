@@ -12,7 +12,6 @@ import type {
   LocalAutomationRuntimeState,
 } from "../../../factory-contracts.ts"
 import { errorWords } from "../factory-format.ts"
-import { paramValues as defaultsOf, type ParamValue } from "../standard-config.ts"
 import { latestRead } from "./latest-read.ts"
 import { settle } from "./settle.ts"
 import { useFactoryReset } from "./use-factory-reset.ts"
@@ -52,7 +51,6 @@ export function useFactoryDetail(
   const [components, setComponents] = useState<readonly ComponentDescriptor[]>([])
   const [grants, setGrants] = useState<readonly ComponentGrant[]>([])
   const [grantsEpoch, setGrantsEpoch] = useState(0)
-  const [paramValues, setParamValues] = useState<Record<string, ParamValue>>({})
   const reqRef = useRef(0)
 
   const refresh = useCallback(
@@ -68,7 +66,6 @@ export function useFactoryDetail(
           setComponents(read.components.components)
           setGrants(read.grants.grants)
           setGrantsEpoch(read.grants.epoch)
-          setParamValues(defaultsOf(read.detail.spec))
         },
         failed: (err) => setError(errorWords(err, "Could not load factory.")),
         setLoading,
@@ -79,9 +76,11 @@ export function useFactoryDetail(
 
   useFactoryReset(activeRef, () => {
     reqRef.current += 1
+    setError(null)
+    // A built-in factory is the same one for another repository: it stays on the page while that is read.
+    if (spec?.builtIn && spec.id === activeRef.factoryId) return
     setSpec(null)
     setReadiness(null)
-    setError(null)
   })
 
   useEffect(() => {
@@ -103,8 +102,6 @@ export function useFactoryDetail(
     setGrants,
     grantsEpoch,
     setGrantsEpoch,
-    paramValues,
-    setParamValues,
     refresh,
   }
 }

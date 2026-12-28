@@ -12,8 +12,8 @@ test("plan-quiet: before anything is written the Plan says who works and what co
   await page.emulateMedia({ reducedMotion: "no-preference" })
   await openMoment(page, "plan-quiet", PLAN)
   const step = page.getByTestId("step-page")
-  await expect(step.getByRole("heading", { name: "Plan", level: 1, exact: true })).toBeVisible()
-  await expect(step.getByTestId("step-meta")).toContainText("you are not needed")
+  await expect(page.getByTestId("task-head").getByRole("heading", { level: 1 })).toBeVisible()
+  await expect(page.getByTestId("task-ask")).toHaveCount(0)
   await expect(step.getByTestId("stage-list-empty")).toHaveText(
     "The Plan opens here when it is ready.",
   )

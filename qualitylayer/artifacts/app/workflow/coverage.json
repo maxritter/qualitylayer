@@ -25,6 +25,7 @@
         "qualitylayer/src/ui/steps/stop/StopTools.tsx",
         "qualitylayer/src/ui/steps/stop/DocumentRevisions.tsx",
         "qualitylayer/src/ui/steps/stop/ProofRows.tsx",
+        "qualitylayer/src/ui/steps/stop/page-versions.ts",
         "qualitylayer/src/ui/steps/stop/use-drawn-page.ts",
         "qualitylayer/src/ui/steps/stop/use-page-ask.ts",
         "qualitylayer/src/ui/steps/stop/use-stop-comments.ts",
@@ -58,7 +59,6 @@
         "qualitylayer/src/server/interaction-turn.ts",
         "qualitylayer/src/cli/commands/gate.ts",
         "qualitylayer/src/core/run/presentation.ts",
-        "qualitylayer/src/ui/steps/StageTools.tsx",
         "qualitylayer/src/ui/steps/stop/PageActions.tsx",
         "qualitylayer/src/ui/steps/stop/EditViews.tsx",
         "qualitylayer/src/ui/steps/stop/StopSource.tsx",
@@ -69,18 +69,21 @@
         "qualitylayer/src/ui/steps/stop/ask-version.ts",
         "qualitylayer/src/ui/steps/stop/use-stop-page.ts",
         "qualitylayer/src/ui/steps/stop/use-page-seen.ts",
-        "qualitylayer/src/ui/artifact/edit/EditTools.tsx",
-        "qualitylayer/src/ui/artifact/edit/edit-tools.css",
+        "qualitylayer/src/ui/artifact/edit/EditActions.tsx",
+        "qualitylayer/src/ui/artifact/edit/edit-actions.css",
         "qualitylayer/src/ui/artifact/edit/frame-edit.ts",
         "qualitylayer/src/server/artifact-bridge-edit.ts",
-        "qualitylayer/src/core/artifact/page-lock.ts"
+        "qualitylayer/src/core/artifact/page-lock.ts",
+        "qualitylayer/src/ui/artifact/edit/SpotTools.tsx",
+        "qualitylayer/src/ui/shell/bar-slots.tsx"
       ],
       "demo": "/app-demo/?moment=plan-approve#/task/platform~demo",
-      "note": "26 December 2026 (Max approved docs/artifacts/share-and-open): one title row whose tools fold to icons, less air above the page, and Edit in the place of the page's tools. Approved by Max 23 Dec 2026 (docs/artifacts/plan-as-a-page). The stop of any stage before a build: the drawn page at full length, the quiet lines above it, the proof rows the App draws under it, the plain document without a page. The whole-page picture is the approved design; the others are the App's demo (sources/pictures.mjs)."
+      "note": "27 December 2026: Done waits for a comment that is on its way to the stop, a retry too, and each stays on the page until the stop has it (use-stop-notes.ts). 27 December 2026: The Plan's row says 1 comment not sent while the planner has not received it, and a click opens Edit (StopLines.tsx, StopPageLines.tsx, DrawnPage.tsx, edit-told.ts). 27 December 2026: Cancel says when the earlier page cannot be brought back, and which edits from before Edit was opened stay; the bar counts only this round's. 27 December 2026: Cancel brings back the page as it was when Edit was opened and overwrites nothing somebody else changed; where nobody works on the task the button is Done; while Code covers the page the facts stand again. 27 December 2026, approved by Max (docs/artifacts/top-bars): the page has no title row; facts and decision stand in the task's first row, its tools in the second. 26 December 2026 (Max approved docs/artifacts/share-and-open): one title row whose tools fold to icons, less air above the page, and Edit in the place of the page's tools. Approved by Max 23 Dec 2026 (docs/artifacts/plan-as-a-page). The stop of any stage before a build: the drawn page at full length, the quiet lines above it, the proof rows the App draws under it, the plain document without a page. The whole-page picture is the approved design; the others are the App's demo (sources/pictures.mjs)."
     },
     "implement.html": {
       "status": "built",
       "files": [
+        "qualitylayer/src/core/live/progress.ts",
         "qualitylayer/src/ui/steps/progress/StageProgress.tsx",
         "qualitylayer/src/ui/steps/progress/StageList.tsx",
         "qualitylayer/src/ui/steps/progress/ItemDetail.tsx",
@@ -88,7 +91,6 @@
         "qualitylayer/src/ui/steps/progress/items.ts",
         "qualitylayer/src/ui/steps/progress/stage-items.ts",
         "qualitylayer/src/ui/steps/progress/agent-items.ts",
-        "qualitylayer/src/ui/steps/progress/build-items.ts",
         "qualitylayer/src/ui/steps/progress/record-items.ts",
         "qualitylayer/src/ui/steps/progress/suite-items.ts",
         "qualitylayer/src/ui/steps/progress/verify-items.ts",
@@ -97,7 +99,6 @@
         "qualitylayer/src/ui/steps/progress/review-only-items.ts",
         "qualitylayer/src/ui/steps/progress/pull-request-items.ts",
         "qualitylayer/src/ui/steps/progress/place.ts",
-        "qualitylayer/src/ui/steps/progress/progress-meta.ts",
         "qualitylayer/src/ui/steps/progress/progress.css",
         "qualitylayer/src/ui/steps/readiness.ts",
         "qualitylayer/src/ui/steps/StepQuiet.tsx",
@@ -115,10 +116,29 @@
         "qualitylayer/src/core/task/owner-request.ts",
         "qualitylayer/src/core/factory-runtime/suite-progress.ts",
         "qualitylayer/src/core/task-flow.ts",
-        "qualitylayer/src/core/docs/outline-files.ts"
+        "qualitylayer/src/core/docs/outline-files.ts",
+        "qualitylayer/src/ui/steps/implement/BuildStage.tsx",
+        "qualitylayer/src/ui/steps/implement/BuildBody.tsx",
+        "qualitylayer/src/ui/steps/implement/BuildSteps.tsx",
+        "qualitylayer/src/ui/steps/implement/BuildPills.tsx",
+        "qualitylayer/src/ui/steps/implement/Board.tsx",
+        "qualitylayer/src/ui/steps/implement/StepRow.tsx",
+        "qualitylayer/src/ui/steps/implement/StepDetail.tsx",
+        "qualitylayer/src/ui/steps/implement/StackGraph.tsx",
+        "qualitylayer/src/ui/steps/implement/TaskCards.tsx",
+        "qualitylayer/src/ui/steps/implement/TaskDetails.tsx",
+        "qualitylayer/src/ui/steps/implement/Decided.tsx",
+        "qualitylayer/src/ui/steps/implement/ProgramDesign.tsx",
+        "qualitylayer/src/ui/steps/implement/BuildRecord.tsx",
+        "qualitylayer/src/ui/steps/implement/heads.tsx",
+        "qualitylayer/src/ui/steps/implement/decisions.ts",
+        "qualitylayer/src/ui/steps/implement/view.ts",
+        "qualitylayer/src/ui/steps/implement/stop-line.ts",
+        "qualitylayer/src/ui/steps/implement/meta.ts",
+        "qualitylayer/src/ui/steps/implement/implement.css"
       ],
       "demo": "/app-demo/?moment=now#/task/platform~demo",
-      "note": "Approved by Max 23 Dec 2026 (docs/artifacts/plan-as-a-page). One closed list for every working stage: build, checks, reviews, Verify, a Plan being written, a review and an open pull request."
+      "note": "27 December 2026: Every task an agent reported on is marked as running, also several of one step; the heading says 2 of 4 done, and a step in the graph shows its whole name on hover. 27 December 2026, approved by Max (docs/artifacts/top-bars, page Implement): a build has its own page again, with its steps as a list or a graph, their tasks, what was decided and where it stopped; the demo moment impl-limit shows a usage limit. Approved by Max 23 Dec 2026 (docs/artifacts/plan-as-a-page). One closed list for every other working stage: checks, reviews, Verify, a Plan being written, a review and an open pull request."
     },
     "verify.html": {
       "status": "built",
@@ -135,7 +155,6 @@
         "qualitylayer/src/ui/steps/verify/JiraSyncCard.tsx",
         "qualitylayer/src/ui/steps/verify/FeedbackGuard.tsx",
         "qualitylayer/src/ui/steps/verify/FeedbackDialog.tsx",
-        "qualitylayer/src/ui/steps/factory/StageMemoryPill.tsx",
         "qualitylayer/src/ui/steps/evidence-pictures.ts",
         "qualitylayer/src/core/stop/facts.ts",
         "qualitylayer/src/core/stop/facts-checks.ts",
@@ -144,16 +163,15 @@
         "qualitylayer/src/core/proof-kinds.ts",
         "qualitylayer/src/core/stop/evidence-pictures.ts",
         "qualitylayer/src/ui/steps/stop/use-page-ask.ts",
-        "qualitylayer/src/ui/review-workspace/CodeSwitch.tsx"
+        "qualitylayer/src/ui/steps/factory/StageMemory.tsx",
+        "qualitylayer/src/ui/shell/BarFacts.tsx"
       ],
       "demo": "/app-demo/?moment=verify#/task/platform~demo",
-      "note": "26 December 2026 (Max approved docs/artifacts/share-and-open): the facts stand in one row at 1440 px beside the side panel, the branch is a chip, Annotate offers Ask now, and Edit keeps what changed for the decision. Approved by Max 23 Dec 2026 (docs/artifacts/plan-as-a-page). The stop after a build: the line of facts, the result page, how it was proven, the decision in the header. The frame, the lines and the rows are those of plan.html."
+      "note": "27 December 2026, approved by Max (docs/artifacts/top-bars): the facts stand beside the task's name, Memory in the menu, Code after the steps. 26 December 2026 (Max approved docs/artifacts/share-and-open): the facts stand in one row at 1440 px beside the side panel, the branch is a chip, Annotate offers Ask now, and Edit keeps what changed for the decision. Approved by Max 23 Dec 2026 (docs/artifacts/plan-as-a-page). The stop after a build: the line of facts, the result page, how it was proven, the decision in the header. The frame, the lines and the rows are those of plan.html."
     },
     "code.html": {
       "status": "built",
       "files": [
-        "qualitylayer/src/ui/review-workspace/CodeSwitch.tsx",
-        "qualitylayer/src/ui/review-workspace/code-switch.css",
         "qualitylayer/src/ui/review-workspace/CommentThread.tsx",
         "qualitylayer/src/ui/review-workspace/line-route.ts",
         "qualitylayer/src/ui/review-workspace/shown-code.ts",
@@ -170,10 +188,12 @@
         "qualitylayer/src/ui/review-workspace/FindingThread.tsx",
         "qualitylayer/src/ui/review-workspace/useDiffFiles.ts",
         "qualitylayer/src/ui/review-workspace/workspace-model.ts",
-        "qualitylayer/src/ui/review-workspace/workspace.css"
+        "qualitylayer/src/ui/review-workspace/workspace.css",
+        "qualitylayer/src/ui/review-workspace/CodeTools.tsx",
+        "qualitylayer/src/ui/shell/StepTrack.tsx"
       ],
       "demo": null,
-      "note": "Approved by Max 23 Dec 2026 (docs/artifacts/plan-as-a-page). The full window viewer with the switch in its header, where on a stage's page it stands beside the title and is a little narrower in a row short of room (26 December 2026); the App Model keeps the viewer itself (review-files.html)."
+      "note": "28 December 2026: a file named on a page or a diagram may leave out the folders before it, as long as one changed file fits; Code looks as before. 27 December 2026: a line comment is stored before its agent hears of it, so its message is marked as recorded; the page looks the same. 27 December 2026: Code opened over an artifact or a file reads its name with an arrow back, then Code; a Chat has Code's tools in its second row too. 27 December 2026, approved by Max (docs/artifacts/top-bars): Code is a tab after the steps; its tools stand in the second row. Approved by Max 23 Dec 2026 (docs/artifacts/plan-as-a-page). The full window viewer with the switch in its header, where on a stage's page it stands beside the title and is a little narrower in a row short of room (26 December 2026); the App Model keeps the viewer itself (review-files.html)."
     },
     "after-approval.html": {
       "status": "built",
@@ -246,7 +266,6 @@
       "files": [
         "qualitylayer/src/ui/reader/DocReader.tsx",
         "qualitylayer/src/ui/reader/DocReaderTools.tsx",
-        "qualitylayer/src/ui/reader/use-reader-bar-host.ts",
         "qualitylayer/src/ui/reader/use-reader-document.ts",
         "qualitylayer/src/ui/reader/DocOutline.tsx",
         "qualitylayer/src/ui/reader/CopyMenu.tsx",
@@ -260,10 +279,11 @@
         "qualitylayer/src/core/stop/markdown-headings.ts",
         "qualitylayer/src/core/stop/markdown-lead.ts",
         "qualitylayer/src/core/stop/markdown-drawings.ts",
-        "qualitylayer/src/core/stop/record.ts"
+        "qualitylayer/src/core/stop/record.ts",
+        "qualitylayer/src/ui/docs/FileInBar.tsx"
       ],
       "demo": null,
-      "note": "Which file holds what, who reads it and how it is copied or exported. The Files tab itself is the App Model's files-tab.html."
+      "note": "27 December 2026, approved by Max (docs/artifacts/top-bars): an opened file is named in the task's first row. Which file holds what, who reads it and how it is copied or exported. The Files tab itself is the App Model's files-tab.html."
     },
     "local-assets.html": {
       "status": "planned",

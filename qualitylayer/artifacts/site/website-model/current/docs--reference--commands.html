@@ -28,8 +28,32 @@
 <td>Opens that artifact page and section</td>
 </tr>
 </tbody></table>
-<h2 id="existing-plans">Existing plans</h2><p>Run <code>qualitylayer task start --from-plan ./plan.md</code> with a Markdown, plain-text or HTML plan, or name an artifact of the project: <code>--from-plan billing-screens</code>. Use <code>-</code> for standard input. To name the task, add <code>--title &quot;Retry failed webhooks&quot;</code>. Your file stays unchanged (<a href="docs--steps--plan.html#a-bug">Plan</a>).</p>
-<h2 id="from-a-ticket">From a ticket</h2><p><code>qualitylayer task start --from &lt;link&gt;</code> starts at Plan from a GitHub or GitLab issue or pull request, a Jira issue or a Confluence page; the task keeps the link. GitHub and GitLab are read with your own <code>gh</code> or <code>glab</code>: the title and text become the request, images and attachments stay links. QualityLayer signs in to nothing, so your agent reads a Jira or Confluence link with its own tools. In the App, paste the link into <strong>New task</strong>.</p>
+<h2 id="existing-plans">Existing plans</h2><table>
+<thead>
+<tr>
+<th>Start from</th>
+<th>Command</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>A Markdown, plain-text or HTML plan</td>
+<td><code>task start --from-plan ./plan.md</code>, or <code>-</code> for standard input</td>
+</tr>
+<tr>
+<td>An artifact of the project</td>
+<td><code>task start --from-plan billing-screens</code></td>
+</tr>
+<tr>
+<td>A design or page someone <a href="docs--artifacts.html#share">shared</a></td>
+<td><code>task start [&quot;&lt;request&gt;&quot;] --design &lt;link|file.html&gt;</code>; <code>--password-stdin</code> takes the link&#39;s password</td>
+</tr>
+</tbody></table>
+<p>Your file stays unchanged (<a href="docs--steps--plan.html#a-bug">Plan</a>). To name the task, add <code>--title &quot;Retry failed webhooks&quot;</code>.</p>
+<h2 id="from-a-ticket">From a ticket</h2><p><code>qualitylayer task start --from &lt;link&gt;</code> starts at Plan and keeps the link. In the App, paste it into <strong>New task</strong>.</p>
+<ul>
+<li><strong>GitHub or GitLab issue or pull request:</strong> read with your own <code>gh</code> or <code>glab</code>. The title and text become the request; images and attachments stay links.</li>
+<li><strong>Jira issue or Confluence page:</strong> your agent reads it with its own tools, because QualityLayer signs in to nothing.</li>
+</ul>
 <h2 id="approve-on-github">Approve on GitHub</h2><p>On a GitHub.com repository, <code>qualitylayer gate open final --via github</code> (or <strong>Request review on GitHub…</strong> on Verify) pushes the task&#39;s branch and opens GitHub&#39;s compare page with the pull request description; you create the pull request there. It refuses while files of the change are not committed.</p>
 <p>An approving review there, by someone else with write access, approves the change, unless another such reviewer still asks for changes. Then it waits until they approve or their request is dismissed on GitHub; you can still approve in the App. Comments stay on the pull request.</p>
 <h2 id="chat">Chat</h2><p>&quot;Using QualityLayer, chat about retrying failed webhooks&quot; starts a <a href="docs--chat.html">Chat</a>.</p>
@@ -115,8 +139,8 @@
 <td>Read a document, or a page such as <code>page-plan</code>, as text</td>
 </tr>
 <tr>
-<td><code>plan share [--password | --password-stdin]</code> · <code>verify share [--password | --password-stdin]</code></td>
-<td>Make a link to the page of the Plan or the result. Only when you asked for it. <code>--password</code> makes a password up and prints it</td>
+<td><code>plan share</code> · <code>verify share</code></td>
+<td>Make a link to the page of the Plan or the result, with the options of <a href="#artifacts"><code>artifact share</code></a>. Only when you asked for it</td>
 </tr>
 <tr>
 <td><code>plan export --out &lt;folder&gt;</code></td>
@@ -124,10 +148,11 @@
 </tr>
 <tr>
 <td><code>plan export --format html|pdf|markdown [--out &lt;file&gt;]</code> · <code>verify export --format html|pdf|markdown [--out &lt;file&gt;]</code></td>
-<td>Export the Plan or the Review as the App does. <code>--comments</code> adds the open comments to the HTML file. Markdown comes as a ZIP with its pictures. Needs Chrome</td>
+<td>Export the Plan or the result as the App does. <code>--comments</code> adds the open comments to the HTML file. Markdown comes as a ZIP with its pictures. Needs Chrome</td>
 </tr>
 </tbody></table>
-<h2 id="commands-by-group">Commands by group</h2><p>Prefix each with <code>qualitylayer</code>, for example <code>qualitylayer board list</code>.</p>
+<h2 id="commands-by-group">Commands by group</h2><p>Prefix each with <code>qualitylayer</code>, for example <code>qualitylayer board list</code>. When an agent runs a command marked <strong>*</strong>, it has to pass on your words with <code>--asked &quot;&lt;your exact words&gt;&quot;</code>.</p>
+<p><strong><a href="docs--app.html#board">Board</a></strong></p>
 <table>
 <thead>
 <tr>
@@ -136,30 +161,80 @@
 </tr>
 </thead>
 <tbody><tr>
-<td><a href="docs--app.html#board">Board</a></td>
-<td><code>board list [--all]</code> · <code>board capture --text &quot;Feedback&quot;</code> · <code>board dismiss R-1</code> · <code>board group --reports R-1,R-2 --title &quot;Export invoices&quot;</code> · <code>board assign B-1 --agent codex [--machine &lt;id|this&gt;] [--branch &lt;name&gt;] [--folder &lt;path&gt;] [--factory &lt;ref|default&gt;] [--param &lt;key&gt;=&lt;value&gt;]</code> · <code>board targets</code> lists machines, branches and folders · <code>board start B-1</code> · <code>board help</code></td>
+<td>Look</td>
+<td><code>board list [--all]</code> · <code>board history</code> · <code>board targets</code> lists machines, branches and folders · <code>board help</code></td>
 </tr>
 <tr>
-<td><a href="docs--app.html#board">Board history</a></td>
-<td><code>board archive-task B-1</code> · <code>board restore-task B-1</code> · <code>board recover B-1</code> for a missing workflow · <code>board history</code>. Deleting a task or an archived idea asks for its own confirmation. From an agent, archiving or deleting needs <code>--asked &quot;&lt;your exact words&gt;&quot;</code>; a task on another machine needs that machine connected</td>
+<td>Collect</td>
+<td><code>board capture --text &quot;Feedback&quot;</code> · <code>board dismiss R-1</code> · <code>board group --reports R-1,R-2 --title &quot;Export invoices&quot;</code></td>
+</tr>
+<tr>
+<td>Hand over</td>
+<td><code>board assign B-1 --agent codex [--machine &lt;id|this&gt;] [--branch &lt;name&gt;] [--folder &lt;path&gt;] [--factory &lt;ref|default&gt;] [--param &lt;key&gt;=&lt;value&gt;]</code> · <code>board start B-1</code></td>
+</tr>
+<tr>
+<td>Put away</td>
+<td><code>board archive-task B-1</code> <strong>*</strong> · <code>board restore-task B-1</code> · <code>board recover B-1</code> for a missing workflow. Deleting a task or an archived idea <strong>*</strong> asks for its own confirmation. A task on another machine needs that machine connected</td>
+</tr>
+</tbody></table>
+<p><strong>Tasks, builds and sessions</strong></p>
+<table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Commands</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Find</td>
+<td><code>find</code> · <code>tasks</code>, both with archived tasks only on <code>--all</code> · <code>status</code></td>
 </tr>
 <tr>
 <td>Tasks</td>
-<td><code>find</code> · <code>tasks</code>, both with archived tasks only on <code>--all</code> · <code>status</code> · <code>task start</code> · <code>task set</code> · <code>task override</code> · <code>task archive|restore|takeover|wake</code> · <code>task rename &lt;task&gt; &quot;&lt;title&gt;&quot;</code> · <code>task delete &lt;task&gt; --confirm &lt;task&gt;</code> removes an archived task for good; from an agent, archiving and deleting need <code>--asked &quot;&lt;your exact words&gt;&quot;</code> · <code>task jira-sync</code> · <code>branch new</code></td>
+<td><code>task start</code> · <code>task set</code> · <code>task override</code> · <code>task rename &lt;task&gt; &quot;&lt;title&gt;&quot;</code> · <code>task restore|takeover|wake</code> · <code>task jira-sync</code> · <code>branch new</code></td>
 </tr>
 <tr>
-<td>Starting work</td>
-<td><code>task start &quot;&lt;request&gt;&quot; --plan</code> starts the planning agent, <code>build start --agent &lt;id&gt;</code> an approved Plan&#39;s build in its own session, or <code>--fresh</code> for the task&#39;s Builder. Both take <code>--model</code>, <code>--effort</code>, <code>--branch &lt;name&gt;</code> or <code>--worktree[=&lt;name&gt;]</code> and <code>--attach &lt;file&gt;</code>; a build also takes <code>--workers &lt;model&gt;</code></td>
+<td>Put away</td>
+<td><code>task archive</code> <strong>*</strong> · <code>task delete &lt;task&gt; --confirm &lt;task&gt;</code> <strong>*</strong> removes an archived task for good</td>
 </tr>
 <tr>
-<td>Scheduled builds</td>
-<td><code>build schedule &lt;task&gt; --at &lt;ISO time&gt;</code> with the same choices · <code>build schedules</code> · <code>build reschedule &lt;task&gt; --at &lt;ISO time&gt;</code> · <code>build start-now|unschedule &lt;task&gt;</code>. A build starts while QualityLayer runs on this computer. From an agent, changing or replacing a saved schedule needs <code>--asked &quot;&lt;your exact words&gt;&quot;</code></td>
+<td>Start planning</td>
+<td><code>task start &quot;&lt;request&gt;&quot; --plan</code></td>
+</tr>
+<tr>
+<td>Start the build</td>
+<td><code>build start --agent &lt;id&gt;</code> in its own session, or <code>--fresh</code> for the task&#39;s Builder</td>
+</tr>
+<tr>
+<td>Options for both</td>
+<td><code>--model</code> · <code>--effort</code> · <code>--branch &lt;name&gt;</code> or <code>--worktree[=&lt;name&gt;]</code> · <code>--attach &lt;file&gt;</code>; a build also takes <code>--workers &lt;model&gt;</code></td>
+</tr>
+<tr>
+<td>Schedule a build</td>
+<td><code>build schedule &lt;task&gt; --at &lt;ISO time&gt;</code> with the same options. Replacing a saved schedule needs your words too. It starts while QualityLayer runs on this computer</td>
+</tr>
+<tr>
+<td>Saved schedules</td>
+<td><code>build schedules</code> · <code>build reschedule &lt;task&gt; --at &lt;ISO time&gt;</code> <strong>*</strong> · <code>build start-now|unschedule &lt;task&gt;</code> <strong>*</strong></td>
 </tr>
 <tr>
 <td>Agent sessions</td>
-<td><code>sessions list [--all]</code> · <code>sessions stop &lt;id&gt;</code> · <code>sessions stop --idle</code> · <code>sessions resume &lt;id&gt;</code> · <code>sessions set &lt;id&gt; --model &lt;id&gt; --effort &lt;level&gt;</code> · <code>sessions send &lt;id&gt;</code>. From an agent, all but <code>list</code> need <code>--asked &quot;&lt;your exact words&gt;&quot;</code> from that chat. <code>send</code> passes on whole sentences of yours, unchanged, but never an approval; a busy session gets them when its turn ends</td>
+<td><code>sessions list [--all]</code> · <code>sessions stop &lt;id&gt;</code> <strong>*</strong> · <code>sessions stop --idle</code> <strong>*</strong> · <code>sessions resume &lt;id&gt;</code> <strong>*</strong> · <code>sessions set &lt;id&gt; --model &lt;id&gt; --effort &lt;level&gt;</code> <strong>*</strong></td>
 </tr>
 <tr>
+<td>Message a session</td>
+<td><code>sessions send &lt;id&gt;</code> <strong>*</strong> passes on whole sentences of yours, unchanged, but never an approval. A busy session gets them when its turn ends</td>
+</tr>
+</tbody></table>
+<p><strong>App and setup</strong></p>
+<table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Commands</th>
+</tr>
+</thead>
+<tbody><tr>
 <td>Projects</td>
 <td><code>projects list</code> shows the repositories in the App with their ids · <code>projects add &lt;folder&gt; [--init]</code> · <code>projects rename &lt;project&gt; &quot;&lt;name&gt;&quot;</code> · <code>projects hide|show &lt;project&gt;</code></td>
 </tr>
@@ -181,13 +256,23 @@
 </tr>
 <tr>
 <td>Settings</td>
-<td><code>settings get|set &lt;key&gt; &lt;value&gt;</code> changes any setting except a looser permission mode, who may type in a session, the programs QualityLayer starts (an agent&#39;s command and arguments, Another agent, a custom editor, the terminal shell), and the colour theme, task rows and agent terminal&#39;s look, which each window keeps for itself. Those stay in the App</td>
+<td><code>settings get|set &lt;key&gt; &lt;value&gt;</code> reads or changes a setting</td>
 </tr>
 <tr>
 <td>Usage</td>
-<td><code>usage [--period 7d|30d|month]</code> · <code>usage limits [--refresh]</code> shows how much of each plan is used and when it resets · <code>usage resume cancel &lt;task&gt;</code> stops a build from going on after the reset · <code>usage import cursor &lt;file.csv&gt; --from &lt;ISO time&gt; --to &lt;ISO time&gt; [--account &lt;label&gt;]</code> imports Cursor usage from a local CSV; import again to add later usage</td>
+<td><code>usage [--period 7d|30d|month]</code> · <code>usage limits [--refresh]</code> shows how much of each plan is used and when it resets · <code>usage resume cancel &lt;task&gt;</code> stops a build from going on after the reset</td>
+</tr>
+<tr>
+<td>Cursor usage</td>
+<td><code>usage import cursor &lt;file.csv&gt; --from &lt;ISO time&gt; --to &lt;ISO time&gt; [--account &lt;label&gt;]</code>; import again to add later usage</td>
 </tr>
 </tbody></table>
+<p>Some settings change only in the App:</p>
+<ul>
+<li>a looser permission mode, and who may type in a session</li>
+<li>the programs QualityLayer starts: an agent&#39;s command and arguments, Another agent, a custom editor and the terminal shell</li>
+<li>the colour theme, task rows and the agent terminal&#39;s look, which each window keeps for itself</li>
+</ul>
 <details>
 <summary>Workflow commands your agent runs</summary><table>
 <thead>
@@ -214,11 +299,20 @@
 </tr>
 <tr>
 <td>Shipping</td>
-<td><code>ship [--task &lt;name&gt;]</code> after your approval; it lists files not committed yet and never commits them · <code>ship status</code> · <code>ship create [--draft | --ready] [--base &lt;branch&gt;] [--title &quot;&lt;title&gt;&quot;] [--body-file &lt;file&gt;] [--reviewers &lt;a,b&gt;] --asked &quot;&lt;your words&gt;&quot;</code> commits the approved files, pushes and opens the pull request · <code>ship skip --asked &quot;&lt;your words&gt;&quot;</code> goes on without a pull request at a factory&#39;s publish step · <code>pr watch</code> · <code>pr read</code> · <code>pr hand &lt;id&gt;</code> · <code>pr leave</code> · <code>pr merged</code>, each with <code>--asked</code> from an agent</td>
+<td><code>ship [--task &lt;name&gt;]</code> after your approval; it lists files not committed yet and never commits them · <code>ship status</code> · <code>ship skip --asked &quot;&lt;your words&gt;&quot;</code> goes on without a pull request at a factory&#39;s publish step</td>
+</tr>
+<tr>
+<td>Open the pull request</td>
+<td><code>ship create [--draft | --ready] [--base &lt;branch&gt;] [--title &quot;&lt;title&gt;&quot;] [--body-file &lt;file&gt;] [--reviewers &lt;a,b&gt;] --asked &quot;&lt;your words&gt;&quot;</code> commits the approved files, pushes and opens it</td>
+</tr>
+<tr>
+<td>Follow the pull request</td>
+<td><code>pr watch</code> · <code>pr read</code> · <code>pr hand &lt;id&gt;</code> <strong>*</strong> · <code>pr leave</code> <strong>*</strong> · <code>pr merged</code> <strong>*</strong></td>
 </tr>
 </tbody></table>
-<p>Outside the App, <code>gate wait</code> holds your agent at the Plan approval, a running review or the final review until you approve, ask for changes or comment, and <code>question poll --wait</code> waits for your answers. Take as long as you like: your agent goes on when you act. Codex, Cursor, Pi and Oh My Pi wait within their turn; if one has stopped, send it any message.</p>
-</details><h2 id="artifacts">Artifacts</h2><table>
+<p>Outside the App, <code>gate wait</code> holds your agent until you approve, ask for changes or comment, and <code>question poll --wait</code> waits for your answers. Take as long as you like. Codex, Cursor, Pi and Oh My Pi wait within their turn; if one has stopped, send it any message.</p>
+</details><h2 id="artifacts">Artifacts</h2><p><strong>Make, look at and export</strong></p>
+<table>
 <thead>
 <tr>
 <th>Command</th>
@@ -250,8 +344,16 @@
 <td>Look at an earlier version from <code>artifact history &lt;name&gt;</code> without restoring it</td>
 </tr>
 <tr>
-<td><code>artifact check|shot &lt;name&gt; [--page &lt;page&gt;]</code> · <code>artifact shot &lt;name&gt; --matrix</code> · <code>artifact review &lt;name&gt;</code></td>
-<td>Check the HTML or a structured design, take pictures (<code>--matrix</code>: its width and 390 px, light and dark; <code>--clean</code>: without <code>data-ql-controls</code> prototype controls; <code>--frame</code>: a variation on its canvas), or brief a design review. <code>artifact check &lt;name&gt; --render</code> also finds a page that shows nothing</td>
+<td><code>artifact check &lt;name&gt; [--page &lt;page&gt;] [--render]</code></td>
+<td>Check the HTML or a structured design; <code>--render</code> also finds a page that shows nothing</td>
+</tr>
+<tr>
+<td><code>artifact shot &lt;name&gt; [--page &lt;page&gt;] [--matrix]</code></td>
+<td>Take a picture. <code>--matrix</code>: its width and 390 px, light and dark; <code>--clean</code>: without <code>data-ql-controls</code> prototype controls; <code>--frame</code>: a variation on its canvas</td>
+</tr>
+<tr>
+<td><code>artifact review &lt;name&gt;</code></td>
+<td>Brief a design review</td>
 </tr>
 <tr>
 <td><code>artifact tokens &lt;name&gt; [--refresh]</code></td>
@@ -261,29 +363,64 @@
 <td><code>artifact library inspect|rename|copy|archive|restore|delete &lt;name&gt;</code></td>
 <td>Manage lasting artifacts</td>
 </tr>
+</tbody></table>
+<p><strong>Delete and restore</strong></p>
+<table>
+<thead>
 <tr>
-<td><code>artifact delete &lt;name&gt;</code> · <code>artifact restore &lt;name&gt;</code></td>
-<td>Move a whole draft to <strong>Recently deleted</strong> or restore it without overwriting a new file or folder. Choose <code>--project</code> or <code>--task &lt;slug&gt;</code> to specify which draft. <code>retire</code> works like <code>delete</code></td>
+<th>Command</th>
+<th>What it does</th>
 </tr>
-<tr>
-<td><code>artifact inspect &lt;name&gt;</code></td>
-<td>To delete only the version you inspected, pass <code>--if-match</code> with <code>folderRevision</code> for a whole folder or <code>revision</code> for a single page</td>
+</thead>
+<tbody><tr>
+<td><code>artifact delete &lt;name&gt;</code> · <code>artifact restore &lt;name&gt;</code></td>
+<td>Move a whole draft to <strong>Recently deleted</strong>, or restore it without overwriting a new file or folder. <code>--project</code> or <code>--task &lt;slug&gt;</code> says which draft. <code>retire</code> works like <code>delete</code></td>
 </tr>
 <tr>
 <td><code>artifact delete &lt;name&gt; --page &lt;file.html&gt;</code></td>
-<td>Delete just one page. Use the same <code>--page</code> with <code>artifact history &lt;name&gt;</code> and <code>artifact restore &lt;name&gt; --revision &lt;id&gt; --if-match 0</code> to recover a missing page</td>
+<td>Delete just one page. To recover it, use the same <code>--page</code> with <code>artifact history &lt;name&gt;</code> and <code>artifact restore &lt;name&gt; --revision &lt;id&gt; --if-match 0</code></td>
 </tr>
 <tr>
-<td><code>artifact share &lt;name&gt; [--project] [--password | --password-stdin] [--anyway]</code></td>
-<td>Make a link to an artifact, stored by ShipStatic for a few days. A link cannot be taken back. What looks like a key stops the command until you add <code>--anyway</code></td>
+<td><code>artifact inspect &lt;name&gt;</code></td>
+<td>To delete only the version you inspected, pass its <code>folderRevision</code> (a whole folder) or <code>revision</code> (one page) as <code>--if-match</code></td>
+</tr>
+</tbody></table>
+<p><strong>Share and open</strong></p>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>artifact share &lt;name&gt; [--project] [--password | --password-stdin] [--days &lt;1-365&gt; | --no-end] [--anyway]</code></td>
+<td>Make a link, stored by ShipStatic for about three days; with your key for 7 days, <code>--days</code> or <code>--no-end</code>. <code>--password</code> makes a password up and prints it. A possible key in the page stops the command until you add <code>--anyway</code></td>
+</tr>
+<tr>
+<td><code>share key [--stdin | test | remove]</code></td>
+<td>Enter your own ShipStatic key, without showing it. Optional: with it you can delete new links and choose how long they work</td>
+</tr>
+<tr>
+<td><code>share links [&lt;words&gt;] [--show all|tidy|open|locked|none|week] [--page &lt;n&gt;]</code> · <code>share delete &lt;address&gt;...</code></td>
+<td>List the links this computer made that still work, or delete those made with your key. <code>tidy</code> shows links open to anyone without an end</td>
 </tr>
 <tr>
 <td><code>open-shared &lt;link | file.html&gt; [--project &lt;project or folder&gt;] [--as plan|page] [--new-version | --copy] [--password-stdin]</code></td>
-<td>Open what someone shared. A Plan starts a new task at Plan, not approved. Anything else becomes an artifact that Git does not see. Where you have a choice, it asks and writes nothing</td>
+<td>Open what someone shared. A Plan starts a new task, not approved; anything else becomes an artifact outside Git, and <a href="#existing-plans"><code>task start --design</code></a> builds from it. Where you have a choice, it asks and writes nothing</td>
 </tr>
+</tbody></table>
+<p><strong>Comments and variations</strong></p>
+<table>
+<thead>
 <tr>
+<th>Command</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody><tr>
 <td><code>artifact comments &lt;name&gt; [--page &lt;page&gt;] resolve all</code></td>
-<td>Resolve only the task comments the agent has read on that page that still need an answer. Existing answers stay visible</td>
+<td>Resolve the task comments on that page that the agent has read and that still need an answer. Existing answers stay visible</td>
 </tr>
 <tr>
 <td><code>artifact comments &lt;name&gt; --resolved</code> · <code>artifact comments &lt;name&gt; reopen|reply &lt;id&gt; --asked &quot;&lt;your words&gt;&quot;</code></td>
@@ -297,7 +434,16 @@
 <td><code>artifact canvas &lt;name&gt; --use-in-plan --frame &lt;view&gt;</code></td>
 <td>Save a view as a fixed selection and get the reference for a Plan</td>
 </tr>
+</tbody></table>
+<p><strong>Product, with MakeKit</strong></p>
+<table>
+<thead>
 <tr>
+<th>Command</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody><tr>
 <td><code>product context [query]</code> · <code>product search [query] [--kind &lt;kind&gt;] [--related &lt;ref&gt;] [--cursor &lt;cursor&gt;]</code> · <code>product read &lt;ref&gt; [--cursor &lt;cursor&gt;]</code></td>
 <td>Read the active Product&#39;s guidance, related records and exact references. Supported component reads can include a <code>designOps</code> array for <code>design apply</code>. Use <code>--json</code> for scripts</td>
 </tr>
@@ -311,7 +457,7 @@
 </tr>
 </tbody></table>
 <p>Edits take <code>--if-match &lt;revision&gt;</code> from <code>artifact inspect</code> or <code>artifact library inspect</code>. For structured designs, get the revision from <code>design inspect &lt;name&gt;</code> before using <code>design apply</code>. Only use <code>design init &lt;name&gt;</code> for a new name. <code>artifact shot</code> and <code>artifact check --render</code> need Chrome.</p>
-<h2 id="factories">Factories and components</h2><p>Manage <a href="docs--factories--index.html">custom factories</a> and <a href="docs--factories--components.html">building blocks</a>.</p>
+<h2 id="factories">Factories and components</h2><p><strong><a href="docs--factories--index.html">Factories</a></strong></p>
 <table>
 <thead>
 <tr>
@@ -336,14 +482,6 @@
 <td>Choose the factory <strong>New task</strong> starts with; <code>default</code> takes the choice back</td>
 </tr>
 <tr>
-<td><code>gate decide approve --asked &quot;&lt;your words&gt;&quot;</code> · <code>gate decide changes &quot;&lt;remark&gt;&quot; --asked &quot;&lt;your words&gt;&quot;</code></td>
-<td>For the agent: record what you decided in its chat, on the Plan or on a factory&#39;s own stage</td>
-</tr>
-<tr>
-<td><code>factory retry [&lt;task&gt;] [--back] --asked &quot;&lt;your words&gt;&quot;</code></td>
-<td>Run a stage again that used up its fix rounds, or with <code>--back</code> fix once more</td>
-</tr>
-<tr>
 <td><code>factory triggers [&lt;ref&gt;]</code> · <code>factory triggers off &lt;ref&gt; &lt;id&gt;</code> · <code>factory triggers try &lt;ref&gt; &lt;id&gt; [--event &lt;file&gt;]</code></td>
 <td>Show a factory&#39;s <a href="docs--factories--triggers.html">triggers</a> on this computer and their last run, switch one off, or try it without changes. Only you switch one on, in the App</td>
 </tr>
@@ -358,10 +496,6 @@
 <tr>
 <td><code>factory runs [ref] [--all-repos]</code></td>
 <td>List factory runs here or in every repository</td>
-</tr>
-<tr>
-<td><code>factory complete --attempt &lt;id&gt; [--output &lt;file&gt;] [--not-run &quot;&lt;why&gt;&quot;]</code></td>
-<td>For the agent: end a factory&#39;s own stage. QualityLayer runs its checks and reads its reviewers&#39; verdicts; <code>--not-run</code> goes on without a required check that cannot run, recorded as not run</td>
 </tr>
 <tr>
 <td><code>factory validate [id|path] [--json]</code></td>
@@ -387,7 +521,37 @@
 <td><code>factory migrate [--status | --rollback | --dry-run]</code></td>
 <td>Inspect or run lossless <code>config.json</code> migration</td>
 </tr>
+</tbody></table>
+<p><strong>While a task runs, for the agent</strong></p>
+<table>
+<thead>
 <tr>
+<th>Command</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>gate decide approve --asked &quot;&lt;your words&gt;&quot;</code> · <code>gate decide changes &quot;&lt;remark&gt;&quot; --asked &quot;&lt;your words&gt;&quot;</code></td>
+<td>Record what you decided in the chat, on the Plan or on a factory&#39;s own stage</td>
+</tr>
+<tr>
+<td><code>factory retry [&lt;task&gt;] [--back] --asked &quot;&lt;your words&gt;&quot;</code></td>
+<td>Run a stage again after its last fix round, or with <code>--back</code> fix once more</td>
+</tr>
+<tr>
+<td><code>factory complete --attempt &lt;id&gt; [--output &lt;file&gt;] [--not-run &quot;&lt;why&gt;&quot;]</code></td>
+<td>End a factory&#39;s own stage. QualityLayer runs its checks and reads its reviewers&#39; verdicts; <code>--not-run</code> goes on without a required check that cannot run, recorded as not run</td>
+</tr>
+</tbody></table>
+<p><strong><a href="docs--factories--components.html">Building blocks</a></strong></p>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody><tr>
 <td><code>component list</code> · <code>component schema [name]</code></td>
 <td>Browse built-in and local components and their schemas</td>
 </tr>

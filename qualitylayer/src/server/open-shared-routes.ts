@@ -1,12 +1,12 @@
 // The routes of Open shared: a link or a file is read and shown first, then opened as the person
 // chose. Reading and opening are two calls, and only the second one writes.
 
+import { onForeignPage } from "../core/share/foreign.ts"
 import { SHARE_PAGE_MAX_BYTES } from "../core/share/limits.ts"
 import { readLink } from "../core/share/read-link.ts"
 import { shareRefused } from "../core/share/refusal.ts"
 import type { OpenedShare, ShareOver } from "../core/share/types.ts"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
-import { withBridge } from "./artifact-bridge.ts"
 import { body, json } from "./http-result.ts"
 import { openShared, placeIn, previewShared, readShared } from "./open-shared.ts"
 import { readArtifactBody } from "./request-body.ts"
@@ -72,8 +72,8 @@ async function open({ ctx, request, onOpened }: ShareCall): Promise<Result<Opene
 async function shownPage(ctx: Ctx, url: URL): Promise<Result<{ html: string }>> {
   const html = readingOf(ctx, url.searchParams.get("ticket") ?? "")
   if (html === null) return gone()
-  const read = await readShared(html)
-  return read.ok ? ok({ html: withBridge(read.data.page) }) : read
+  const read = await onForeignPage("shown", html)
+  return read.ok ? read.data : read
 }
 
 /** The page as it came, with its data: New task takes a shared plan along as a file. */

@@ -1,6 +1,7 @@
 import { expect, spyOn, test } from "bun:test"
 import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
+import { compactionStarts } from "../../src/cli/commands/hook-session.ts"
 import { nextCmd } from "../../src/cli/commands/next.ts"
 import { taskCmd } from "../../src/cli/commands/task.ts"
 import { open, readGate, record, settle } from "../../src/core/gate/gate.ts"
@@ -82,7 +83,7 @@ async function startTask(ctx: ReturnType<typeof realCtx>, words: string[]) {
   return started.ok ? { ok: true as const, data: started.data as Record<string, unknown> } : started
 }
 
-async function fixture() {
+async function fixture(agent: "claude-code" | "codex" = "codex") {
   const repo = await tmpRepo()
   // The person already chose where they answer, so a task starts without the place question.
   await Bun.write(
@@ -90,7 +91,7 @@ async function fixture() {
     JSON.stringify({ answers: "app", answerPlaceChosen: true }),
   )
   const run = createRun(repo.env.QUALITYLAYER_HOME as string, {
-    agent: "codex",
+    agent,
     cwd: repo.repo,
     idempotencyKey: "new-task",
     purpose: { kind: "new-task", request: "start feature" },
@@ -402,6 +403,7 @@ test("known lifecycle notices retain the actual Stop sequence, time and restart 
       { session_id: "lead-session", notification_type: "idle_prompt" },
       "Notification",
     )
+    await recordRunHook(ctx, { session_id: "lead-session", source: "compact" }, "SessionStart")
     expect(acceptedStopEvent(requiredRun(ctx.home, run.id))).toMatchObject({
       sequence: stop.sequence,
       at: stop.at,
@@ -409,10 +411,78 @@ test("known lifecycle notices retain the actual Stop sequence, time and restart 
     expect(acceptedStopSequence(requiredRun(ctx.home, run.id))).toBe(stop.sequence)
     reserveRunRestart(ctx, run.id, run.generation, stop.sequence)
     await recordRunHook(ctx, { session_id: "helper-session" }, "SubagentStop")
+    await recordRunHook(ctx, { session_id: "lead-session", source: "compact" }, "SessionStart")
     expect(requiredRun(ctx.home, run.id).guardedRestart).toEqual({
       sequence: stop.sequence,
       valid: true,
     })
+  } finally {
+    repo.cleanup()
+  }
+})
+
+test("compacting by hand gives the finished turn back; a draft and later typing do not", async () => {
+  const { repo, run, ctx } = await fixture("claude-code")
+  const session = { session_id: "lead-session" }
+  const now = () => acceptedStopSequence(requiredRun(ctx.home, run.id))
+  const type = () => invalidateRunBoundary(ctx, run.id, run.generation)
+  const compact = (trigger: "manual" | "auto") =>
+    compactionStarts(ctx, { ...session, hook_event_name: "PreCompact", trigger })
+  const compacted = async () => {
+    await recordRunHook(ctx, session, "SubagentStop")
+    await recordRunHook(ctx, { ...session, source: "compact" }, "SessionStart")
+  }
+  const finishTurn = async () => {
+    await recordRunHook(ctx, session, "UserPromptSubmit")
+    const stop = await recordRunHook(ctx, session, "Stop")
+    await settleRunStop(ctx, stop, false)
+    return stop?.sequence
+  }
+  try {
+    const first = await finishTurn()
+    type()
+    await compact("manual")
+    expect(now()).toBeUndefined()
+    await compacted()
+    expect(now()).toBe(first)
+    // A second compaction asked for by hand, with words typed while it runs.
+    type()
+    await compact("manual")
+    type()
+    await compacted()
+    expect(now()).toBeUndefined()
+    // Claude Code compacts by itself behind a draft: the draft still stands.
+    await finishTurn()
+    type()
+    await compact("auto")
+    await compacted()
+    expect(now()).toBeUndefined()
+    // Compacting in the middle of a turn ends nothing.
+    await recordRunHook(ctx, session, "UserPromptSubmit")
+    await recordRunHook(ctx, { ...session, tool_name: "Bash" }, "PostToolUse")
+    type()
+    await compact("manual")
+    await compacted()
+    expect(now()).toBeUndefined()
+  } finally {
+    repo.cleanup()
+  }
+})
+
+test("Codex takes messages while it compacts by hand, so the finished turn counts at once", async () => {
+  const { repo, run, ctx } = await fixture("codex")
+  const session = { session_id: "lead-session" }
+  const now = () => acceptedStopSequence(requiredRun(ctx.home, run.id))
+  try {
+    await recordRunHook(ctx, session, "UserPromptSubmit")
+    const stop = await recordRunHook(ctx, session, "Stop")
+    await settleRunStop(ctx, stop, false)
+    invalidateRunBoundary(ctx, run.id, run.generation)
+    expect(now()).toBeUndefined()
+    await compactionStarts(ctx, { ...session, hook_event_name: "PreCompact", trigger: "manual" })
+    expect(now()).toBe(stop?.sequence)
+    invalidateRunBoundary(ctx, run.id, run.generation)
+    expect(now()).toBeUndefined()
   } finally {
     repo.cleanup()
   }

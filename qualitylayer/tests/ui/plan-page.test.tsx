@@ -7,19 +7,28 @@ import { mountDom, type Rtl, unmountDom } from "../helpers/dom.ts"
 
 const rtl: Rtl = await mountDom()
 const { SecondOpinionLine } = await import("../../src/ui/steps/stop/StopLines.tsx")
+const { factButton, loadTaskBars } = await import("../helpers/task-bars.tsx")
+const TaskBars = await loadTaskBars()
 
 afterEach(() => rtl.cleanup())
 afterAll(() => unmountDom(rtl))
 
-const draw = (written: string) =>
-  rtl.render(
-    <SecondOpinionLine
-      review={reviewOf(written)}
-      before={false}
-      working={false}
-      running={undefined}
-    />,
+/** The fact in the task's first row, opened where a review stands. */
+const draw = (written: string) => {
+  const view = rtl.render(
+    <TaskBars>
+      <SecondOpinionLine
+        review={reviewOf(written)}
+        before={false}
+        working={false}
+        running={undefined}
+      />
+    </TaskBars>,
   )
+  const fact = factButton("second-opinion")
+  if (fact !== null) rtl.fireEvent.click(fact)
+  return view
+}
 
 describe("the review line", () => {
   const TEXT = `**Second opinion · Codex, GPT-6.1 Sol** · REVISE: 2 items · 1 taken, 1 kept.

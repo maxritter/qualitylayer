@@ -188,7 +188,7 @@ test("an agent that ended with work left is still Stopped early", () => {
 
 test("a Chat that ended on its own is Stopped, and Resume continues it", () => {
   const ended = signals({ process: "gone", end: { at: now - 60_000, kind: "session-end" } })
-  expect(liveRow(chat(ended), now)).toMatchObject({ state: "stopped", line: "Stopped · Resume" })
+  expect(liveRow(chat(ended), now)).toMatchObject({ state: "stopped", line: "Stopped · Continue" })
   expect(liveRow(work(ended), now)).toMatchObject({ state: "stopped", line: "Stopped · Continue" })
   const idle = signals({
     process: "gone",
@@ -196,7 +196,7 @@ test("a Chat that ended on its own is Stopped, and Resume continues it", () => {
     hook: { at: now - 61_000, event: "Stop", words: "" },
     transcript: now - 60_000,
   })
-  expect(liveRow(chat(idle), now)).toMatchObject({ state: "stopped", line: "Stopped · Resume" })
+  expect(liveRow(chat(idle), now)).toMatchObject({ state: "stopped", line: "Stopped · Continue" })
 })
 
 test("Copilot's error hook, once per retry, changes neither the state nor the line", () => {
@@ -277,7 +277,7 @@ test("Esc is the person's stop: Stopped, not Stopped early", () => {
     hook: null,
     transcript: now - 30_000,
   })
-  expect(liveRow(chat(esc), now)).toMatchObject({ state: "stopped", line: "Stopped · Resume" })
+  expect(liveRow(chat(esc), now)).toMatchObject({ state: "stopped", line: "Stopped · Continue" })
   expect(liveRow(work(esc), now)).toMatchObject({ state: "stopped", line: "Stopped · Continue" })
   const alive = signals({
     end: { at: now - 30_000, kind: "interrupted" },

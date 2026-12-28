@@ -154,52 +154,25 @@ const planTask = () => {
   } as unknown as TaskSurfaceProps
 }
 
-test("the task header puts the project's tile and name before the title, and leaves the title as it was", () => {
-  const view = rtl.render(
-    withLooks(
-      <TaskTopBar {...planTask()} actions={false}>
-        <div className="q-head" data-testid="task-head">
-          <div className="min-w-0 flex-1">
-            <h1 className="q-title" title="Plan ready">
-              <span className="truncate">Plan ready</span>
-            </h1>
-          </div>
-          <div className="q-tools" />
-        </div>
-      </TaskTopBar>,
-    ),
-  )
-  const origin = view.getByTestId("project-origin")
-  expect(originName(origin)).toBe("Alpha team")
-  const title = view.container.querySelector("h1.q-title") as HTMLElement
-  // The origin stands before the heading, in the heading's own column; the heading's words are the task's alone.
-  expect(origin.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-  expect(origin.closest("h1")).toBeNull()
-  expect(origin.parentElement?.parentElement).toBe(title.parentElement)
+test("the task's first row puts the project's tile and name before the title, and leaves the title as it was", () => {
+  const view = rtl.render(withLooks(<TaskTopBar {...planTask()} />))
+  const head = view.getByTestId("task-head")
+  const title = rtl.within(head).getByRole("heading", { level: 1 })
+  const project = rtl.within(head).getByText("Alpha team /")
+  expect(project.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(project.closest("h1")).toBeNull()
   expect(title.textContent).toBe("Plan ready")
-  expect(view.getAllByTestId("project-origin")).toHaveLength(1)
 })
 
-test("the header's origin follows the task and the look when they change", () => {
+test("the row's project follows the look when it changes", () => {
   const props = planTask()
-  const header = (value: ProjectLooks) =>
-    withLooks(
-      <TaskTopBar {...props} actions={false}>
-        <div className="q-head" data-testid="task-head">
-          <div className="min-w-0 flex-1">
-            <h1 className="q-title">
-              <span className="truncate">Plan ready</span>
-            </h1>
-          </div>
-        </div>
-      </TaskTopBar>,
-      value,
-    )
-  const view = rtl.render(header(looks))
-  expect(originName(view.getByTestId("project-origin"))).toBe("Alpha team")
-  view.rerender(header({ order: [], projects: { alpha: { label: "Renamed" } } }))
-  expect(view.getAllByTestId("project-origin")).toHaveLength(1)
-  expect(originName(view.getByTestId("project-origin"))).toBe("Renamed")
+  const view = rtl.render(withLooks(<TaskTopBar {...props} />, looks))
+  expect(view.getByText("Alpha team /")).toBeTruthy()
+  view.rerender(
+    withLooks(<TaskTopBar {...props} />, { order: [], projects: { alpha: { label: "Renamed" } } }),
+  )
+  expect(view.getByText("Renamed /")).toBeTruthy()
+  expect(view.queryByText("Alpha team /")).toBeNull()
 })
 
 function renderBox(tasks: ReturnType<typeof summary>[], value?: ProjectLooks) {

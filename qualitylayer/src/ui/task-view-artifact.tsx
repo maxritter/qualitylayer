@@ -1,18 +1,17 @@
 import { cn } from "cn"
-import type { ReactNode } from "react"
+import { type ReactNode, useEffect } from "react"
 import type { ContextDraftTarget } from "./agent-window/conversation/context-draft.ts"
 import type { Api, TaskCost, TaskDetail } from "./api.ts"
 import type { ArtifactPageMark } from "./artifact/ArtifactPage.tsx"
 import type { ArtifactFeedbackAddress } from "./artifact/feedback-api.ts"
 import { backWords, TaskArtifactView, type useTaskArtifacts } from "./artifact/TaskArtifact.tsx"
-import type { ClipboardCopy } from "./clipboard.ts"
 import { setDocumentFullSize, setDocumentReturn } from "./docs/mode.ts"
 import type { Route } from "./hooks.ts"
 import type { TaskSurfaceProps } from "./interaction/props.ts"
 import { defaultDoc, type StageTab, viewedStep } from "./model.ts"
-import { openQuickAsk } from "./quick-ask/store.ts"
 import { artifactMark } from "./quick-ask/task-marks.ts"
-import { StatusPill } from "./status/StatusPill.tsx"
+import { useCodeOpen } from "./review-workspace/open.ts"
+import { TaskBarProvider } from "./shell/bar-slots.tsx"
 
 export function TaskArtifactFrame(opts: {
   reviewWorkspace: ReactNode
@@ -22,10 +21,8 @@ export function TaskArtifactFrame(opts: {
   effectiveRailWidth: number
   surfaceProps: TaskSurfaceProps
   costData: TaskCost | null
-  topBar: HTMLElement | null
   api: Api
   task: TaskDetail
-  visibleTask: TaskDetail
   artifacts: ReturnType<typeof useTaskArtifacts>
   artifactFile: string
   artifactFrom: string | null
@@ -35,9 +32,6 @@ export function TaskArtifactFrame(opts: {
   bindArtifactContext: (address: ArtifactFeedbackAddress, title: string) => void
   version: number
   go: (route: Route) => void
-  goToStatus: () => void
-  onCopy: ClipboardCopy
-  open: (next: string) => void
   railOpen: boolean
   closeSidebar: () => void
   reopenSidebar: () => void
@@ -60,10 +54,8 @@ export function TaskArtifactFrame(opts: {
     effectiveRailWidth,
     surfaceProps,
     costData,
-    topBar,
     api,
     task,
-    visibleTask,
     artifacts,
     artifactFile,
     artifactFrom,
@@ -73,9 +65,6 @@ export function TaskArtifactFrame(opts: {
     bindArtifactContext,
     version,
     go,
-    goToStatus,
-    onCopy,
-    open,
     railOpen,
     closeSidebar,
     reopenSidebar,
@@ -93,12 +82,16 @@ export function TaskArtifactFrame(opts: {
   const fromTab =
     tabs.find((t) => t.step === viewedStep(artifactFrom ?? "")) ??
     tabs.find((t) => t.key === defaultDoc(task))
+  // Code opens under the task's two rows; full screen has none.
+  const codeOpen = useCodeOpen(task.id)
+  useEffect(() => {
+    if (codeOpen && fullScreen) onFullScreen(false)
+  }, [codeOpen, fullScreen, onFullScreen])
   return (
-    <>
-      {reviewWorkspace}
+    <TaskBarProvider>
       <div
         className={cn(
-          "ir-task-frame grid min-h-0 flex-1 grid-rows-[auto_auto_minmax(0,1fr)]",
+          "ir-task-frame grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)]",
           !resizing && "transition-[grid-template-columns] duration-200 ease-ql",
         )}
         style={{
@@ -111,7 +104,6 @@ export function TaskArtifactFrame(opts: {
         <TaskArtifactView
           surface={surfaceProps}
           cost={costData}
-          topBar={topBar}
           api={api}
           task={task}
           state={artifacts}
@@ -134,15 +126,6 @@ export function TaskArtifactFrame(opts: {
               })
             },
           }}
-          status={
-            <StatusPill
-              task={visibleTask}
-              compact
-              onGo={goToStatus}
-              onCopy={onCopy}
-              onOpen={open}
-            />
-          }
           rail={{
             open: railOpen,
             what: "Conversation and Files",
@@ -152,19 +135,19 @@ export function TaskArtifactFrame(opts: {
           section={at}
           onFullScreen={onFullScreen}
           menu={menu}
-          compact={compact}
           {...(markTarget !== null && !closed
             ? {
-                onMark: (mark: ArtifactPageMark, title: string) =>
-                  openQuickAsk(artifactMark(task, markTarget, title, artifactFile, mark)),
+                request: (mark: ArtifactPageMark, title: string) =>
+                  artifactMark(task, markTarget, title, artifactFile, mark),
               }
             : {})}
           reload={reload}
         />
+        {reviewWorkspace}
         {quickAsk}
         {fullScreen ? <div /> : sidebarColumn}
       </div>
       {taskDialogs}
-    </>
+    </TaskBarProvider>
   )
 }

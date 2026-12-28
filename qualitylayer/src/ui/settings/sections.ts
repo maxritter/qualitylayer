@@ -17,6 +17,7 @@ import {
   type LucideIcon,
   PaletteIcon,
   ServerIcon,
+  ShareIcon,
   ShieldCheckIcon,
   SlidersHorizontalIcon,
   WebhookIcon,
@@ -131,6 +132,16 @@ const ENTRIES: readonly SettingsSection[] = [
     unlisted: true,
   },
   {
+    id: "sharing",
+    label: "Sharing",
+    icon: ShareIcon,
+    lead: "The links you made, and your ShipStatic key.",
+    words:
+      "share shared sharing link links url address password delete remove end expire expiry shipstatic api key online public page",
+    rows: ["ShipStatic key"],
+    groups: ["Your links"],
+  },
+  {
     id: "webhooks",
     label: "Webhooks",
     icon: WebhookIcon,
@@ -228,6 +239,7 @@ const ORDER = [
   "memory",
   "source",
   "permissions",
+  "sharing",
   "webhooks",
   "notifications",
   "appearance",
@@ -242,6 +254,9 @@ export const SECTIONS: readonly SettingsSection[] = ORDER.map(
 )
 
 const DEFAULT_SECTION = "general"
+
+/** The group of Settings › About that What's new opens. */
+export const WHATS_NEW = "What's new"
 
 /** Legacy route aliases kept so bookmarks and older links land cleanly on their v16 destination. */
 export const SECTION_ALIASES: Readonly<Record<string, string>> = Object.freeze({
@@ -280,6 +295,8 @@ const offered = (): readonly SettingsSection[] =>
 
 /** What a row is also called: legacy names, browser notifications, updates. */
 export const ROW_ALIASES: Record<string, readonly string[]> = {
+  // The group's title until the notes are read.
+  [WHATS_NEW]: ["Release notes"],
   "Default for new tasks": [
     "Default factory",
     "Default on this computer",

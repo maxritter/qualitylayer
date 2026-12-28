@@ -7,9 +7,9 @@ mdx:
 
 import { Card, CardGroup, Steps, Step, Tabs, Tab, Tip, Note, Screenshot, Flow, NextSteps } from "@site/src/components/kit";
 
-Your agent builds the approved Plan step by step, test first. You see one short list and can look into the code at any time. You choose when to commit.
+Your agent builds the approved Plan step by step, test first. You can look into the code at any time, and you choose when to commit.
 
-<Screenshot name="implement" alt="Implement in the App: the steps of the build as one short list, with Progress and Code in the header and the agent's conversation beside it" caption="An example task in a fictional project." />
+<Screenshot name="implement" alt="Implement in the App: finished steps with their files, and every step open down to its tasks, beside the agent's conversation" caption="An example task in a fictional project." />
 
 ## Start the build {#start-implement}
 
@@ -26,9 +26,12 @@ Your agent builds the approved Plan step by step, test first. You see one short 
   <Card title="When" icon="clock">**Now**, or **Later**: a time you pick, **+1 hour**, **Tonight**, **Tomorrow** or the next quota reset.</Card>
 </CardGroup>
 
-Press **Approve & start**. Closing the sidebar keeps the run going ([agent runs](../app.mdx#agent-runs)). A scheduled build shows a card on Implement with **Start now**, **Change time** and **Cancel schedule**. It starts only while QualityLayer runs; if the computer slept more than 15 minutes past the time, it waits for you as **Missed scheduled build** with **Reschedule**. If the build already started elsewhere, the schedule stands down.
+Press **Approve & start**; closing the sidebar keeps the run going ([agent runs](../app.mdx#agent-runs)). A scheduled build shows a card on Implement with **Start now**, **Change time** and **Cancel schedule**.
 
-  </Tab>
+- It starts only while QualityLayer runs. If the computer slept more than 15 minutes past the time, it waits for you as **Missed scheduled build** with **Reschedule**.
+- If the build already started elsewhere, the schedule stands down.
+
+</Tab>
   <Tab value="agent" label="In my own agent">
 
 After approval, your agent builds in the same session. If you chose **Start a fresh build session**, it gives you the prompt to use there.
@@ -38,13 +41,13 @@ To build in another agent, the Implement page shows one request with **Copy**. F
   </Tab>
 </Tabs>
 
-In [Settings › Models](../reference/settings.mdx#models), **Planner**, **Builder**, **Reviewer** and **Fast** each have their own agent and model. Set the defaults for helpers, build subagents, design reviews and second opinions by command. For example, `qualitylayer settings set implement.defaults.codex.subagents gpt-6.2-sol` sets the model for Codex build subagents.
+The defaults for each role are in [Settings › Models](../reference/settings.mdx#models), with the commands for helpers, build subagents, design reviews and second opinions.
 
 <Tip>Runs start in the [permission mode](../agents/native.mdx#permission-modes) you chose. Sign-ins and any permission prompts you kept still need you, and a stop or pause stays in force.</Tip>
 
 ### Where the build lands {#where-it-lands}
 
-A new branch or worktree starts at this checkout's HEAD. A worktree's name sets its branch and its folder beside the project; by command, `qualitylayer branch new [name]`. A pull request needs a branch other than its target. Pushes and deployments need your say-so in the Plan; you merge.
+A new branch or worktree starts at this checkout's HEAD; a worktree's name sets its branch and its folder beside the project (`qualitylayer branch new [name]`). A pull request needs a branch other than its target.
 
 ## While the agent builds {#while-the-agent-builds}
 
@@ -59,23 +62,25 @@ A new branch or worktree starts at this checkout's HEAD. A worktree's name sets 
   ]}
 />
 
-Your agent splits the Plan into steps. For each one it writes a failing test, builds the change and fixes what fails; for a bug, the reproduction comes before the repair. It may hand independent work to subagents. Before Verify starts, it tries every result from **How we prove it** on the built code.
+For a bug, the reproduction comes before the repair. Your agent may hand independent work to subagents.
 
 <CardGroup cols={3}>
-  <Card title="Progress" icon="list-todo">One row for each step, closed until you open it. Steps that are built at the same time all show it. A finished step links to its files.</Card>
-  <Card title="Code" icon="code-xml">Switch from **Progress** to **Code** as soon as the first file changed. Comment on a line, and your agent takes it in at its next step. You don't have to; the build goes on without it.</Card>
+  <Card title="Steps" icon="list-todo">Every step shows its tasks, until you close it. Open a task for its files, its first test and when it is done. **Graph** shows which steps wait for others.</Card>
+  <Card title="Code" icon="code-xml">Switch to **Code** as soon as the first file changed. Comment on a line if you like, and your agent takes it in at its next step.</Card>
   <Card title="Your part" icon="message-square">A matter only you can settle comes as one question; the build goes on while you answer.</Card>
 </CardGroup>
 
-While you read a file, it stays as you opened it. When your agent changed it since, Code offers the newer version.
+- **While you read a file,** it stays as you opened it. When your agent changed it since, Code offers the newer version.
+- **Below the steps** stand **Decided while building**, **Known limits** and **Technical**. What changes your approval or limits the result also stands first on the page you read at the end.
+- **If the agent stops,** the page names the step and says that the work is kept. After a usage limit it also says when the build goes on or when the limit resets.
 
-What the agent decided on its own stays in the agents' file. What changes your approval or limits the result stands first on the page you read at the end.
+<Note>A login, secret or other prerequisite only you can provide never counts as passed: if it is still missing at the end of [Verify's checks](verify.mdx#when-it-stops), it reaches you as one question, and the App never takes the secret.</Note>
 
-<Note>A factory of your own can add stages, such as a clean-up, checks or reviews, and limit fix rounds with `loop.maxRounds` ([schema](../reference/factory-schema.mdx)). Every stage shows the same kind of list. Your agent fixes failing checks itself; the final approval still refuses a red check. A login, secret or other prerequisite only you can provide never counts as passed. If it is still missing at the end of [Verify's checks](verify.mdx#when-it-stops), it reaches you as one question; the App never takes the secret.</Note>
+A factory of your own can add stages, such as a clean-up, checks or reviews, and limit fix rounds with `loop.maxRounds` ([schema](../reference/factory-schema.mdx)). The final approval still refuses a red check.
 
 ## When the build is done {#when-done}
 
-The session decides when the build is ready for Verify. QualityLayer never commits on its own: Verify reads your commits and the task's uncommitted and untracked files together. A push needs your approval. Unfinished steps and anything still missing stay open in Verify.
+The session decides when the build is ready for Verify, which reads your commits and the task's uncommitted and untracked files together and keeps unfinished steps open. QualityLayer never commits on its own, and a push needs your approval.
 
 <NextSteps items={[
   { title: "Verify", href: "/docs/steps/verify", text: "Checks and a review by another agent, then yours." },

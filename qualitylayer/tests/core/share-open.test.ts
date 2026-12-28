@@ -67,7 +67,7 @@ test("a new version is not written through a link that took a file's place", asy
   const { file } = await opened(w, folder)
   const secret = join(w.root, "secret.css")
   await writeFile(secret, "mine")
-  const css = join(w.cwd, "docs/artifacts/tide/a.css")
+  const css = join(w.cwd, "docs/artifacts/shared-tide/a.css")
   await Bun.file(css).delete()
   await symlink(secret, css)
   const next = { ...folder, files: [...made().files, textFile("a.css", "theirs")] }
@@ -177,7 +177,7 @@ test("a structured design is looked at here and is a design again in the Library
   if (!bundle) throw new Error("No data")
   expect(bundle.shape).toBe("design")
   const { file, name } = await opened(ben, bundle)
-  expect(file).toBe("docs/artifacts/stays/index.html")
+  expect(file).toBe("docs/artifacts/shared-stays/index.html")
   expect(await readFile(join(ben.cwd, file), "utf8")).toContain("Stays")
   unwrap(
     await keepArtifact(ben.ctx, ben.cwd, join(ben.cwd, "docs/artifacts", name), {

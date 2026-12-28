@@ -194,7 +194,7 @@ describe("DesignArtifactView", () => {
     await rtl.waitFor(() => expect(toasts).toEqual(["Ready in the agent panel"]))
   })
 
-  test("opens at High, switches fidelity & tabs, plays hotspots, inspects components, and dispatches rule fixes", () => {
+  test("offers no detail level, switches tabs, plays hotspots, inspects components, and dispatches rule fixes", () => {
     const onAskAgent = mock((_prompt: string) => undefined)
     const view = rtl.render(
       <DesignArtifactView
@@ -206,17 +206,8 @@ describe("DesignArtifactView", () => {
       />,
     )
 
-    const shown = () => view.getByTestId("design-screen-canvas").getAttribute("data-fidelity")
-    const detail = (name: string) =>
-      rtl.fireEvent.click(
-        rtl.within(view.getByTestId("design-fidelity-tabs")).getByRole("button", { name }),
-      )
-    expect(shown()).toBe("high")
     expect(view.getByText("May 2026")).toBeTruthy()
-    detail("Low")
-    expect(shown()).toBe("low")
-    detail("High")
-    expect(shown()).toBe("high")
+    expect(view.queryByRole("group", { name: "Detail" })).toBeNull()
 
     // Clicking a node with goesTo while Play hotspots is OFF annotates instead of navigating
     rtl.fireEvent.click(view.getByText("Lisbon · Alfama loft"))
@@ -417,7 +408,7 @@ describe("DesignArtifactView", () => {
     view.unmount()
   })
 
-  test("the header is the artifact viewer's: back, Annotate, Export and the sidebar, each named", () => {
+  test("its bar is every artifact's: back, zoom, Comment, Share and the panel, each named", () => {
     const onBack = mock(() => {})
     const view = rtl.render(
       <DesignArtifactView
@@ -428,22 +419,27 @@ describe("DesignArtifactView", () => {
         back={{ label: "Product", onClick: onBack }}
         onPlaces={() => {}}
         exportFile={async () => ({ name: "stays.html", type: "text/html", base64: "" })}
-        rail={{ open: true, onToggle: () => {} }}
+        panel={{ open: true, onToggle: () => {}, agent: null, name: "", state: "nobody" }}
       />,
     )
     const bar = rtl.within(view.getByRole("toolbar", { name: "Artifact" }))
     rtl.fireEvent.click(bar.getByRole("button", { name: "Back to Product" }))
     expect(onBack).toHaveBeenCalledTimes(1)
     expect(bar.getByRole("button", { name: "Share" })).toBeTruthy()
-    expect(bar.getByRole("button", { name: "Hide artifact sidebar" })).toBeTruthy()
+    expect(bar.getByRole("button", { name: "Hide the agent and files" })).toBeTruthy()
     expect(bar.getByRole("heading", { level: 1 }).textContent).toBe("Stays")
+    // Fitted, a screen fills the room at its own size; one click shows another step, one leads back.
+    const zoom = bar.getByTestId("artifact-zoom")
+    rtl.fireEvent.click(bar.getByRole("button", { name: "Zoom in" }))
+    expect(zoom.textContent).toBe("125%")
+    rtl.fireEvent.click(zoom)
+    expect(zoom.textContent).toBe("Fit")
     // Pointing and Play are one choice: the screen's clicks go to one of them.
-    const feedback = () =>
-      bar.getByRole("button", { name: "Annotate" }).getAttribute("aria-pressed")
+    const feedback = () => bar.getByRole("button", { name: "Comment" }).getAttribute("aria-pressed")
     expect(feedback()).toBe("true")
     rtl.fireEvent.click(view.getByRole("button", { name: "Play hotspots" }))
     expect(feedback()).toBe("false")
-    rtl.fireEvent.click(bar.getByRole("button", { name: "Annotate" }))
+    rtl.fireEvent.click(bar.getByRole("button", { name: "Comment" }))
     expect(feedback()).toBe("true")
     expect(view.getByTestId("design-play-toggle").getAttribute("aria-pressed")).toBe("false")
     view.unmount()

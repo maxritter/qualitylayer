@@ -117,11 +117,10 @@ test.skipIf(chrome === null && process.env.QUALITYLAYER_REQUIRE_RENDER !== "1")(
               await page.getByTestId("sidebar-button").click()
               await webExpect(page.getByTestId("right-sidebar")).toBeVisible()
             }
-            const agentTab = page
+            await page
               .getByTestId("right-sidebar")
-              .getByRole("tab", { name: /^(Agent|Conversation)$/ })
-              .first()
-            if ((await agentTab.count()) > 0) await agentTab.click()
+              .getByRole("tab", { name: "Claude Code conversation" })
+              .click()
             const outside = page.getByTestId("outside-lead")
             await webExpect(outside).toContainText("Verifying in Claude Code outside the App")
             await webExpect(

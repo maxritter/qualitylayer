@@ -2,61 +2,29 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Artifacts gallery</title>
-  <meta name="ql:group" content="Artifacts and library">
-  <meta name="ql:changed" content="21 December 2026: the shared page header; the project picker sits beside the title and the sort beside the views, so the Filters popover is gone; a Library without artifacts has one empty page; more than three projects without artifacts fold. 11 November 2026, local-first: the views are Active and Archived; the All, Yours and Shared with you filter and teammates' artifacts are gone. UI review, 31 October 2026: the views lead with marks, group counts are a mark and a number, Favorites appears with the first star, the opened row keeps pages and folder, empty states are one line, Filters is a button with an active dot over kit pickers">
-  <meta name="description" content="A failed Rename keeps edits until Discard edits and reload. Draft menus offer Rename, Duplicate and Delete. Restore the whole draft under Archived › Recently deleted. The Artifacts page as it opens: a list grouped by project, with the List / Gallery switch and the Active and Archived views, each led by a mark. Counts are a mark and a number, their sentence a tooltip. Add ?favorites=none for the Library before anything is starred, ?view=archived or ?search=zzzz for the one-line empty states, ?library=none for the first visit. Artifacts and times are illustrative.">
-  <meta name="ql:ready-selector" content=".lb-rows">
-  <link rel="icon" href="data:,">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <link rel="stylesheet" href="model.css">
-  <link rel="stylesheet" href="onboarding.css">
-  <link rel="stylesheet" href="attention.css">
-  <link rel="stylesheet" href="agent.css">
-  <link rel="stylesheet" href="agent-conversation.css">
-  <link rel="stylesheet" href="artifact-agent.css">
-  <link rel="stylesheet" href="page-frame.css">
-  <link rel="stylesheet" href="question-choices.css">
-  <link rel="stylesheet" href="handoff-request.css">
-  <link rel="stylesheet" href="marks.css">
-  <link rel="stylesheet" href="usage.css">
+  <meta name="ql:group" content="Artifacts and library">
+  <meta name="ql:changed" content="27 December 2026, approved by Max (docs/artifacts/top-bars): the header is one row with one View menu for the sort, List or Gallery, the archive and Recently deleted; projects drag, move and hide here as in the task list. The page mounts the App.">
+  <title>Artifacts list</title>
+  <meta name="description" content="The Artifacts page: every artifact by project, with the project picker, the search, View, Open shared and New artifact in one row. The page mounts the App. ?state= view (the View menu), gallery (cards), archived, project (a project's menu) or none (a search that finds nothing).">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="current-demo.css">
+  <style>
+    body { margin: 0; overflow: hidden }
+    #current-task, #current-demo-root { height: 100dvh }
+  </style>
 </head>
-<body style="margin:0">
-  <div id="root"></div>
-  <script>window.module={exports:{}};window.QL_RUNTIME_EXAMPLE=true;window.QL_LIB_PRESET={libLayout:'list'};</script>
-  <script type="text/babel" src="icons.jsx"></script>
-  <script type="text/babel" src="data.jsx"></script>
-  <script type="text/babel" src="artifact-documents.jsx"></script>
-  <script type="text/babel" src="task-details.jsx"></script>
-  <script type="text/babel" src="parts.jsx"></script>
-  <script type="text/babel" src="marks.jsx"></script>
-  <script type="text/babel" src="usage.jsx"></script>
-  <script type="text/babel" src="settings.jsx"></script>
-  <script type="text/babel" src="shell.jsx"></script>
-  <script type="text/babel" src="task.jsx"></script>
-  <script type="text/babel" src="page-frame.jsx"></script>
-  <script type="text/babel" src="pages.jsx"></script>
-  <script type="text/babel" src="onboarding.jsx"></script>
-  <script type="text/babel" src="attention.jsx"></script>
-  <script type="text/babel" src="agent.jsx"></script>
-  <script src="current-agent.js"></script>
-  <script type="text/babel" src="agent-conversation.jsx"></script>
-  <script type="text/babel" src="App.jsx"></script>
-  <script type="text/babel">
-    // Opens the Library with this page's preset (window.QL_LIB_PRESET), as the person would reach it.
-    function LibraryPreview() {
-      React.useEffect(() => {
-        // ?favorites=none draws the Library before anything is starred (no Favorites block); ?view=archived and
-        // ?search=<text> draw the one-line empty states.
-        const query = new URLSearchParams(window.QL_PREVIEW_QUERY ?? location.search);
-        const states = Object.assign({}, query.get("favorites") === "none" ? { libFavorites: [] } : null,
-          query.get("view") === "archived" ? { libView: "archived" } : null, query.get("search") ? { libQuery: query.get("search") } : null,
-          query.get("library") === "none" ? { lib: [] } : null);
-        window.__qlApp.set(s => Object.assign({ route: Object.assign({}, s.route, { view: "artifacts" }) }, window.QL_LIB_PRESET, states));
-      }, []);
-      return React.createElement(module.exports.QLApp);
-    }
-    ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(LibraryPreview));
-  </script>
+<body class="source-preview">
+  <div id="current-task" data-screen-label="Artifacts list"
+    data-moment="plan-approve" data-route="#/artifacts"
+    data-open-view="text:View"
+    data-open-gallery="text:View,text:Gallery"
+    data-open-archived="text:View,text*:Show archived"
+    data-open-project="text:website options"
+    data-open-none="fill:Find an artifact=zzzz">
+    <div id="current-demo-root"></div>
+  </div>
+  <script>window.fetch = async () => new Response(null, {status: 503})</script>
+  <script src="current-demo.bundle.js"></script>
 </body>
 </html>

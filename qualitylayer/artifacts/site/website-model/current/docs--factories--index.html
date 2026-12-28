@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Custom factories · Documentation model</title><meta name="description" content="Documentation review using QualityLayer’s existing Docusaurus palette and type, with selected current App illustrations."><link rel="stylesheet" href="documentation/docs.css"><script src="documentation/docs.js" defer></script></head><body><nav aria-label="Website model" style="font:inherit;padding:10px 16px;border-bottom:1px solid var(--ql-border,#e6e6e6)">Model pages: <a href="index.html">Website</a> · <a href="docs--intro.html">Documentation guides</a></nav><a class="skip" href="#main">Skip to main content</a><aside class="prototype-note">Local Docs model · Guide copy with selected current App illustrations. Example projects and people are fictional.</aside><header class="navbar"><a class="brand" href="docs--intro.html">QualityLayer</a><a href="docs--intro.html">Docs</a><button class="nav-toggle" type="button" aria-expanded="false" aria-controls="docs-nav">Browse docs</button><button type="button" class="theme-toggle" aria-label="Switch to dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.2A8.3 8.3 0 0 1 9.8 4a8.3 8.3 0 1 0 10.2 10.2Z"/></svg></button></header><div class="docs-layout"><nav id="docs-nav" class="docs-nav" aria-label="Docs sidebar"><section><h2>Get started</h2><a href="docs--intro.html">Overview</a><a href="docs--install.html">Install</a><a href="docs--machines.html">Machines</a><a href="docs--first-task.html">First task</a><a href="docs--work-in-your-agent.html">In your agent</a><a href="docs--agents--native.html">Supported agents</a><a href="docs--agents--other.html">Other agents</a></section><section><h2>Workflow</h2><a href="docs--steps--plan.html">Plan</a><a href="docs--steps--implement.html">Implement</a><a href="docs--steps--verify.html">Verify</a><a href="docs--steps--pull-request.html">Pull request</a></section><section><h2>App and projects</h2><a href="docs--app.html">The App</a><a href="docs--chat.html">Chat</a><a href="docs--artifacts.html">Artifacts</a><a href="docs--reference--code-health.html">Code health</a><a href="docs--index.html">Project memory</a><a href="docs--automations.html">Automations</a></section><section><h2>Reference</h2><a href="docs--reference--commands.html">Commands</a><a href="docs--reference--settings.html">Settings</a><a href="docs--reference--files.html">Files and privacy</a><a href="docs--reference--antivirus.html">Setup under antivirus</a><a href="docs--changelog.html">Changelog</a></section></nav><main id="main" tabindex="-1"><div class="breadcrumbs">Documentation</div><article id="docs-page" class="markdown" data-screen-label="Custom factories"><h1 id="custom-factories">Custom factories</h1><p>A factory is a folder of YAML: stages, the agents that run them, the checks and reviews between them, and the gates where you approve. QualityLayer ships the <strong>Standard factory</strong> (<code>Plan → Implement → Verify</code>), which needs no setup file. For more stages, stricter checks or parallel reviews, start from a blueprint and commit it to Git.</p>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Custom factories · Documentation model</title><meta name="description" content="Documentation review using QualityLayer’s existing Docusaurus palette and type, with selected current App illustrations."><link rel="stylesheet" href="documentation/docs.css"><script src="documentation/docs.js" defer></script></head><body><nav aria-label="Website model" style="font:inherit;padding:10px 16px;border-bottom:1px solid var(--ql-border,#e6e6e6)">Model pages: <a href="index.html">Website</a> · <a href="docs--intro.html">Documentation guides</a></nav><a class="skip" href="#main">Skip to main content</a><aside class="prototype-note">Local Docs model · Guide copy with selected current App illustrations. Example projects and people are fictional.</aside><header class="navbar"><a class="brand" href="docs--intro.html">QualityLayer</a><a href="docs--intro.html">Docs</a><button class="nav-toggle" type="button" aria-expanded="false" aria-controls="docs-nav">Browse docs</button><button type="button" class="theme-toggle" aria-label="Switch to dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.2A8.3 8.3 0 0 1 9.8 4a8.3 8.3 0 1 0 10.2 10.2Z"/></svg></button></header><div class="docs-layout"><nav id="docs-nav" class="docs-nav" aria-label="Docs sidebar"><section><h2>Get started</h2><a href="docs--intro.html">Overview</a><a href="docs--install.html">Install</a><a href="docs--machines.html">Machines</a><a href="docs--first-task.html">First task</a><a href="docs--work-in-your-agent.html">In your agent</a><a href="docs--agents--native.html">Supported agents</a><a href="docs--agents--other.html">Other agents</a></section><section><h2>Workflow</h2><a href="docs--steps--plan.html">Plan</a><a href="docs--steps--implement.html">Implement</a><a href="docs--steps--verify.html">Verify</a><a href="docs--steps--pull-request.html">Pull request</a></section><section><h2>App and projects</h2><a href="docs--app.html">The App</a><a href="docs--chat.html">Chat</a><a href="docs--artifacts.html">Artifacts</a><a href="docs--reference--code-health.html">Code health</a><a href="docs--index.html">Project memory</a><a href="docs--automations.html">Automations</a></section><section><h2>Reference</h2><a href="docs--reference--commands.html">Commands</a><a href="docs--reference--settings.html">Settings</a><a href="docs--reference--files.html">Files and privacy</a><a href="docs--reference--antivirus.html">Setup under antivirus</a><a href="docs--changelog.html">Changelog</a></section></nav><main id="main" tabindex="-1"><div class="breadcrumbs">Documentation</div><article id="docs-page" class="markdown" data-screen-label="Custom factories"><h1 id="custom-factories">Custom factories</h1><p>A factory is a YAML file in your repository. It names the stages a change goes through, the checks and reviews between them, and where you approve. The <strong>Standard factory</strong> (<code>Plan → Implement → Verify</code>) needs no file; for anything else, start from a blueprint.</p>
 <h2 id="standard-vs-custom">Standard vs custom factories</h2><table>
 <thead>
 <tr>
@@ -34,10 +34,10 @@
 </tr>
 </tbody></table>
 <p>Coming from version 15? Nothing changes: every project runs on Standard with the workflow settings you had, until you choose another factory.</p>
-<h2 id="blueprint">Blueprint flow</h2><p>Every factory has a Blueprint: your agent does each stage, and the amber points wait for you. At each of them you read one page, drawn for that stop; between them you see a short list. It works the same for three stages and for ten. QualityLayer runs a stage&#39;s checks itself: a red required check sends the change back, and one that cannot run reads <strong>Not run</strong>, never passed. Each review goes to a fresh agent; after a fix, only the reviews that failed run again.</p>
+<h2 id="blueprint">Blueprint flow</h2><p>Your agent does each stage, and at each amber point you read one page and decide. A red required check sends the change back; one that cannot run reads <strong>Not run</strong>, never passed.</p>
 <p><a class="ql-diagram" data-illustration-theme="light" href="documentation/assets/factory-blueprint-light.svg" target="_blank" rel="noopener noreferrer" aria-label="Open illustration full size: A Blueprint: Start, Plan with your approval, Implement, Checks and reviews with a way back for fixes, Verify with your approval, then the pull request"><img src="documentation/assets/factory-blueprint-light.svg" alt="A Blueprint: Start, Plan with your approval, Implement, Checks and reviews with a way back for fixes, Verify with your approval, then the pull request"><span>Open full size</span></a>
 <a class="ql-diagram" data-illustration-theme="dark" href="documentation/assets/factory-blueprint-dark.svg" target="_blank" rel="noopener noreferrer" aria-label="Open illustration full size: A Blueprint: Start, Plan with your approval, Implement, Checks and reviews with a way back for fixes, Verify with your approval, then the pull request"><img src="documentation/assets/factory-blueprint-dark.svg" alt="A Blueprint: Start, Plan with your approval, Implement, Checks and reviews with a way back for fixes, Verify with your approval, then the pull request"><span>Open full size</span></a></p>
-<h2 id="blueprints">14 blueprints</h2><p>Start from one, then extend it. In a command its name starts with <code>ql/</code>, as in <code>ql/bugfix</code>; only <code>factory init --template</code> takes the bare name. <strong>Preview</strong> in Factories marks a blueprint still being tested, and says what is missing. All are open source (Apache-2.0) in <a href="https://github.com/maxritter/qualitylayer/tree/main/factory/blueprints"><code>factory/blueprints/</code></a>. Writing, checking and previewing a factory needs no licence; running one needs a trial or a <a href="docs--reference--settings.html#licence">licence</a>.</p>
+<h2 id="blueprints">14 blueprints</h2><p>Start from one, then extend it; all are open source (Apache-2.0) in <a href="https://github.com/maxritter/qualitylayer/tree/main/factory/blueprints"><code>factory/blueprints/</code></a>. Writing, checking and previewing a factory needs no licence; running one needs a trial or a <a href="docs--reference--settings.html#licence">licence</a>.</p>
 <table>
 <thead>
 <tr>
@@ -48,79 +48,86 @@
 </thead>
 <tbody><tr>
 <td><code>standard</code></td>
-<td>For everyday features and bug fixes. You approve the Plan before any code, and the checked change before it ships.</td>
+<td>Everyday features and bug fixes</td>
 <td>task</td>
 </tr>
 <tr>
 <td><code>delivery</code></td>
-<td>For a feature that also gets a clean-up, checks and reviews before Verify. You approve the Plan and the finished change.</td>
+<td>A feature with a clean-up, checks and reviews before Verify</td>
 <td>task</td>
 </tr>
 <tr>
 <td><code>bugfix</code></td>
-<td>For a bug you want to see proven first. No code changes until you confirm the reproduction; the fix comes with a test that failed before it.</td>
+<td>A bug you confirm before any code changes</td>
 <td>task</td>
 </tr>
 <tr>
 <td><code>hotfix</code></td>
-<td>For an urgent fix in few steps. The problem is reproduced, fixed, checked and reviewed before you approve it.</td>
+<td>An urgent fix in few steps</td>
 <td>task</td>
 </tr>
 <tr>
 <td><code>security-hardening</code></td>
-<td>For a change that touches access, secrets or untrusted input. You get a threat Plan, security scans and a separate audit before you sign off.</td>
+<td>A change to access, secrets or untrusted input, with a threat Plan and a separate audit</td>
 <td>task</td>
 </tr>
 <tr>
 <td><code>migration-zero-downtime</code></td>
-<td>For a database change without downtime. You sign off the schema and rollback Plan, and the migration runs on a scratch database first.</td>
+<td>A database change, tried on a scratch database first</td>
 <td>task</td>
 </tr>
 <tr>
 <td><code>data-logic-change</code></td>
-<td>For a change to how numbers are calculated. You agree on worked examples first, then see old and new results side by side, with a reason for every difference.</td>
+<td>A change to how numbers are calculated, with old and new results side by side</td>
 <td>task</td>
 </tr>
 <tr>
 <td><code>ci-flake-healer</code></td>
-<td>For a test that fails now and then. Your agent finds the cause, fixes it and proves it with five green runs in a row.</td>
+<td>A test that fails now and then, fixed and proven with five green runs in a row</td>
 <td>task</td>
 </tr>
 <tr>
 <td><code>version-upgrade</code></td>
-<td>For moving a library, framework or runtime to a new major version. Your agent tries it first and shows you what really breaks.</td>
+<td>A new major version of a library, framework or runtime: you see what really breaks</td>
 <td>task</td>
 </tr>
 <tr>
 <td><code>performance-fix</code></td>
-<td>For an endpoint, query or job that is too slow. Your agent tries up to three fixes and shows what each one gains; you pick one.</td>
+<td>Slow code: your agent tries up to three fixes, you pick one</td>
 <td>task</td>
 </tr>
 <tr>
 <td><code>docs-and-release</code></td>
-<td>For docs and a changelog that match a change. Copy, links and pictures are checked before you sign off.</td>
+<td>Docs and a changelog that match a change</td>
 <td>task</td>
 </tr>
 <tr>
 <td><code>pr-review-triage</code></td>
-<td>For a pull request someone else wrote. You get draft comments on its lines, ready to copy. None of its code runs, and nothing is posted.</td>
+<td>Someone else&#39;s pull request: you get draft comments, and none of its code runs</td>
 <td>review</td>
 </tr>
 <tr>
 <td><code>continuous-pr-maintainer</code></td>
-<td>Every hour, a report on all open pull requests in this repository or the ones you list: what changed and what needs you. It only reads.</td>
+<td>An hourly report on open pull requests that changed, in this repository or the ones you list</td>
 <td>automation</td>
 </tr>
 <tr>
 <td><code>watcher</code></td>
-<td>Every five minutes, a report when one of your own open pull requests changed: what is new and what needs you. It only reads.</td>
+<td>A report every five minutes when one of your own open pull requests changed</td>
 <td>automation</td>
 </tr>
 </tbody></table>
-<p><strong>Version upgrade</strong> compares with <code>compare.json</code>: a setup command and the inputs from the trial. Old and new code each get a fresh checkout with their own lockfile, and a result that differs without your agreement sends the change back. If the old version no longer installs, the comparison reads <strong>Not run</strong>, never passed. The dependency and API scans only report. For patch versions, Standard is enough.</p>
-<p><strong>Performance fix</strong> measures on your computer, not in production: the old and the new code run in turn on the same workload, and a gain inside the noise or a changed result goes back to Build.</p>
-<p>To review someone&#39;s pull request, choose <strong>+ New › Review</strong>, name the pull request and pick <strong>Pull request review</strong> under <strong>Factory</strong>. By command: <code>qualitylayer task start &quot;&lt;pull request link&gt;&quot; --factory ql/pr-review-triage</code>. Approve the drafts together or ask for changes. Nothing is posted. Copy the comments you want to use.</p>
-<h2 id="one-factory">One factory for features and bug fixes</h2><p>Most repositories need one factory. <code>when:</code> rules on stages, check steps and reviews decide per change what runs, so the same file handles a feature and a bug fix. A rule that does not hold records the step as <strong>not needed</strong>, never as passed. In a copy of <strong>Feature delivery</strong> (<code>delivery</code>), these lists replace the existing checks and parallel reviews. Keep the entries you still need.</p>
+<p>In a command, a blueprint&#39;s name starts with <code>ql/</code>, as in <code>ql/bugfix</code>; only <code>factory init --template</code> takes the bare name. <strong>Preview</strong> in Factories marks one still being tested, and says what is missing.</p>
+<p>To review someone&#39;s pull request, choose <strong>+ New › Review</strong>, name it and pick <strong>Pull request review</strong> under <strong>Factory</strong> (<a href="docs--steps--verify.html#review-only">guide</a>). By command: <code>qualitylayer task start &quot;&lt;pull request link&gt;&quot; --factory ql/pr-review-triage</code>.</p>
+<details>
+<summary>How Version upgrade and Performance fix compare old and new</summary><p><strong>Version upgrade</strong> runs the setup command and inputs in <code>compare.json</code> on the old and the new code, each in a fresh checkout with its own lockfile.</p>
+<ul>
+<li>A result that differs without your agreement sends the change back.</li>
+<li>If the old version no longer installs, the comparison reads <strong>Not run</strong>.</li>
+<li>The dependency and API scans only report. For patch versions, Standard is enough.</li>
+</ul>
+<p><strong>Performance fix</strong> measures on your computer, not in production. The old and the new code run in turn on the same workload; a gain inside the noise or a changed result goes back to Build.</p>
+</details><h2 id="one-factory">One factory for features and bug fixes</h2><p><code>when:</code> rules decide per change which stages, check steps and reviews run, so one file handles a feature and a bug fix. In a copy of <strong>Feature delivery</strong> (<code>delivery</code>), these lists replace the existing checks and parallel reviews; keep the entries you still need.</p>
 <pre><code class="language-yaml">x-qualitylayer:
   parameters:
     changeKind:            # picked in New task, or --param changeKind=bugfix
@@ -161,12 +168,12 @@ blueprint:
 <tbody><tr>
 <td><code>when</code></td>
 <td>stage, check step, review</td>
-<td><code>changed</code>, <code>notChanged</code>, <code>{ param, is }</code>, nested <code>all</code> / <code>any</code>; checked by the CLI, no model call</td>
+<td><code>changed</code>, <code>notChanged</code>, <code>{ param, is }</code>, nested <code>all</code> / <code>any</code>; no model call. A step whose rule does not hold is <strong>not needed</strong>, never passed</td>
 </tr>
 <tr>
 <td><code>guardrails</code></td>
 <td>stage</td>
-<td><code>maxAttempts</code>, <code>maxMinutes</code>, <code>onExceed: pause-human | fail | skip</code>, so a stage cannot circle. <code>pause-human</code> applies to stages without a gate of their own; Plan, build and Verify stages already wait for you</td>
+<td><code>maxAttempts</code>, <code>maxMinutes</code>, <code>onExceed: pause-human | fail | skip</code>, so a stage cannot circle. <code>pause-human</code> is for stages without a gate of their own</td>
 </tr>
 <tr>
 <td><code>parallel</code>, <code>concurrency</code></td>
@@ -174,7 +181,7 @@ blueprint:
 <td>Run independent checks at once, up to <code>concurrency.max</code></td>
 </tr>
 </tbody></table>
-<p>Use a specialised blueprint when the work has a different shape: <code>bugfix</code> when a confirmed reproduction must come before any code, <code>hotfix</code> for an urgent production fix, <code>migration-zero-downtime</code> for schema changes, <code>data-logic-change</code> when the numbers themselves change and someone has to explain why, <code>version-upgrade</code> for a new major version, <code>performance-fix</code> for code that is too slow, and <code>continuous-pr-maintainer</code> for a report on a schedule.</p>
+<p>When the work needs other stages, start from another <a href="#blueprints">blueprint</a>.</p>
 <h2 id="building-blocks">Building blocks</h2><p>Add blocks to any stage without rewriting prompts.</p>
 <table>
 <thead>
@@ -201,7 +208,7 @@ blueprint:
 </tr>
 </tbody></table>
 <p><a href="https://github.com/maxritter/qualitylayer/tree/main/factory/stages">Stages</a> and skills are reusable too. To write your own block, see <a href="docs--factories--components.html">Building blocks</a>.</p>
-<h2 id="quick-start">Quick start in 3 steps</h2><ol class="kit-steps"><li class="kit-step"><p class="kit-step-title">Ask your agent to scaffold one</p><div class="kit-step-body">Run <code>qualitylayer factory init delivery --mode overlay --template delivery</code>, or ask your agent to write a factory for your repository. In the App, <strong>Adapt with agent</strong> copies a built-in one and changes it as you ask.</div></li><li class="kit-step"><p class="kit-step-title">Validate and inspect visually</p><div class="kit-step-body">Run <code>qualitylayer factory validate delivery</code>, then open your repository’s <strong>Delivery</strong> in <strong>Factories</strong>. Choose <strong>Split</strong> to see its Blueprint beside the YAML, or <strong>Refine with agent</strong> to change it by asking. Choose <strong>New task</strong> to try it.</div></li><li class="kit-step"><p class="kit-step-title">Commit and share</p><div class="kit-step-body">Commit <code>.qualitylayer/factories/delivery/</code> to Git. Run <code>qualitylayer factory check-ignore</code> if <code>.gitignore</code> hides it.</div></li></ol><h2 id="how-it-runs">How factories run locally</h2><p>QualityLayer moves the work from stage to stage without model tokens; your own agents do each stage. Nothing runs on a hosted service.</p>
+<h2 id="quick-start">Quick start in 3 steps</h2><ol class="kit-steps"><li class="kit-step"><p class="kit-step-title">Ask your agent to scaffold one</p><div class="kit-step-body">Run <code>qualitylayer factory init delivery --mode overlay --template delivery</code>, or ask your agent to write a factory for your repository. In the App, <strong>Adapt with agent</strong> copies a built-in one and changes it as you ask.</div></li><li class="kit-step"><p class="kit-step-title">Validate and inspect visually</p><div class="kit-step-body">Run <code>qualitylayer factory validate delivery</code>, then open your repository’s <strong>Delivery</strong> in <strong>Factories</strong>. Choose <strong>Split</strong> to see its Blueprint beside the YAML, or change it in the panel, by hand or by asking an agent. Choose <strong>New task</strong> to try it.</div></li><li class="kit-step"><p class="kit-step-title">Commit and share</p><div class="kit-step-body">Commit <code>.qualitylayer/factories/delivery/</code> to Git. Run <code>qualitylayer factory check-ignore</code> if <code>.gitignore</code> hides it.</div></li></ol><h2 id="how-it-runs">How factories run locally</h2><p>QualityLayer moves the work from stage to stage without model tokens; your own agents do each stage. Nothing runs on a hosted service.</p>
 <p><a class="ql-diagram" data-illustration-theme="light" href="documentation/assets/factory-system-light.svg" target="_blank" rel="noopener noreferrer" aria-label="Open illustration full size: Work sources feed Plan, Implement, Checks and reviews, and Verify; a failed check goes back for a fix. You approve, create the pull request and merge"><img src="documentation/assets/factory-system-light.svg" alt="Work sources feed Plan, Implement, Checks and reviews, and Verify; a failed check goes back for a fix. You approve, create the pull request and merge"><span>Open full size</span></a>
 <a class="ql-diagram" data-illustration-theme="dark" href="documentation/assets/factory-system-dark.svg" target="_blank" rel="noopener noreferrer" aria-label="Open illustration full size: Work sources feed Plan, Implement, Checks and reviews, and Verify; a failed check goes back for a fix. You approve, create the pull request and merge"><img src="documentation/assets/factory-system-dark.svg" alt="Work sources feed Plan, Implement, Checks and reviews, and Verify; a failed check goes back for a fix. You approve, create the pull request and merge"><span>Open full size</span></a></p>
 <nav class="kit-next" aria-label="Next steps"><p class="kit-next-label">Next</p><div class="kit-cards kit-cols-3"><a class="kit-card kit-card-link" href="docs--factories--components.html"><span class="kit-card-head"><span class="kit-card-title">Building blocks</span><span class="kit-card-arrow"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></span></span><span class="kit-card-body">Create and share Plan blocks, checks and reviews.</span></a><a class="kit-card kit-card-link" href="docs--factories--authoring.html"><span class="kit-card-head"><span class="kit-card-title">Authoring and Git sharing</span><span class="kit-card-arrow"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></span></span><span class="kit-card-body">Validate, share in Git, and bind agent roles.</span></a><a class="kit-card kit-card-link" href="docs--factories--triggers.html"><span class="kit-card-head"><span class="kit-card-title">Scheduled and event triggers</span><span class="kit-card-arrow"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></span></span><span class="kit-card-body">Reports on your open pull requests, on a schedule.</span></a><a class="kit-card kit-card-link" href="docs--reference--factory-schema.html"><span class="kit-card-head"><span class="kit-card-title">Factory schema reference</span><span class="kit-card-arrow"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></span></span><span class="kit-card-body">OFS v0.2.0 and QualityLayer Profile v1 keys.</span></a></div></nav></article><footer><a href="docs--intro.html">Overview</a> · <a href="docs--reference--commands.html">Command reference</a><p id="retained-history">Historical changelog entries stay unchanged at their existing production URLs.</p></footer></main><nav class="toc" aria-label="On this page"><a href="#standard-vs-custom">Standard vs custom factories</a><a href="#blueprint">Blueprint flow</a><a href="#blueprints">14 blueprints</a><a href="#one-factory">One factory for features and bug fixes</a><a href="#building-blocks">Building blocks</a><a href="#quick-start">Quick start in 3 steps</a><a href="#how-it-runs">How factories run locally</a></nav></div></body></html>

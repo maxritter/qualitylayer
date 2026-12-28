@@ -1,4 +1,5 @@
 import { join } from "node:path"
+import { squeezedFrames } from "../frame-width.mjs"
 import { CHAPTERS } from "./story.mjs"
 
 export const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
@@ -77,6 +78,7 @@ export async function pageProblems(page, chapter, refused) {
   if (internal) {
     problems.push(`${chapter.id}: internal text "${words.slice(Math.max(0, internal.index - 40), internal.index + 60)}"`)
   }
+  for (const wrong of await squeezedFrames(page)) problems.push(`${chapter.id}: ${wrong}`)
   if (refused.length) problems.push(`${chapter.id}: requests outside the demo ${[...new Set(refused)].join(", ")}`)
   return problems
 }

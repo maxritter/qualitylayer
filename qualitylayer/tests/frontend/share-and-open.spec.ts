@@ -15,7 +15,10 @@ const LONG =
   "Usage-based billing for every customer, their invoices, reminders and credit notes".repeat(2)
 
 const STATE: ShareState = {
-  ...{ kind: "plan", link: null, changed: false, round: 1 },
+  ...{ kind: "plan", link: null, changed: false, round: 1, key: false, earlier: 0 },
+  comments: Array.from({ length: 12 }, (_, at) => ({ remark: `Remark ${at + 1}: ${LONG}` })),
+  commentsMark: "twelve",
+  staleComments: 2,
   contents: {
     ...{ pages: ["Plan"], files: 1, designs: ["a.html", "b.html"] },
     ...{ variations: 0, notes: 0, comments: 12 },
@@ -104,7 +107,7 @@ for (const [what, address] of [
     await expect(copy).toBeVisible()
   })
 
-test("the card keeps its place from 1024 to 1920, with a long title, address and warning", async ({
+test("the card keeps its place from 1024 to 1920, with a long title, address and a key found", async ({
   page,
 }) => {
   for (const [width, height] of [
@@ -116,22 +119,35 @@ test("the card keeps its place from 1024 to 1920, with a long title, address and
     await page.goto(PLAN.replace("?", `?width=${width}&`))
     await expect(page.getByTestId("share-trigger")).toBeVisible()
     const url = `https://${"quiet-harbour-".repeat(5)}1a2b3c4.shipstatic.com/`
-    const warning = "“usage.html” line 1204 looks like a key (sk-live). Check it before you share."
+    const where = `in a comment on “${"invoice-".repeat(9)}total”`
+    const found = [{ what: "a key", where }]
+    const error = {
+      code: "share_refused",
+      reason: "secret",
+      message: "A key.",
+      found,
+      confirm: "a",
+    }
     const link = { url, at: 1, ends: Date.parse("2026-10-11"), password: "x".repeat(128) }
     await answers(
       page,
       "/share/plan",
-      { body: { ok: true, ...STATE, warning } },
+      { body: { ok: true, ...STATE, omitted: [`docs/${"x".repeat(80)}/AGENTS.md`] } },
+      { status: 422, body: { ok: false, error } },
       { body: { ok: true, ...STATE, link: { ...link, claim: "https://my.shipstatic.com/c" } } },
     )
     await page.getByTestId("share-trigger").click()
     const card = page.getByTestId("share-card")
-    await expect(card.getByTestId("share-warning")).toBeVisible()
+    await expect(card.getByTestId("share-omitted")).toBeVisible()
     await card.locator(".q-export-head span").evaluate((el, title) => {
       el.textContent = title
     }, LONG)
     await fits(page, card)
     await card.getByRole("button", { name: "Create link" }).click()
+    await expect(card.getByRole("button", { name: "Go back" })).toBeFocused()
+    await fits(page, card)
+    await accessible(page)
+    await card.getByRole("button", { name: "Share anyway" }).click()
     await expect(card.getByTestId("share-address")).toBeVisible()
     await fits(page, card)
   }
@@ -201,11 +217,11 @@ test("Open shared says what a link is, asks for its password and starts a task f
   await expect(page.locator("iframe").last()).toBeVisible()
   await page.keyboard.press("Escape")
   await expect(dialog.getByRole("button", { name: "See the page" })).toBeFocused()
-  await dialog.getByRole("combobox", { name: "Project" }).click()
-  await page.getByRole("option", { name: /payments/ }).click()
-  await expect(page.getByRole("option")).toHaveCount(0)
+  await expect(dialog.getByRole("radio", { name: /Start from this plan/ })).toBeChecked()
+  // A task's project is chosen in New task; only what is kept asks for one here.
+  await expect(dialog.getByRole("combobox", { name: "Project" })).toHaveCount(0)
   await accessible(page)
-  await dialog.getByRole("button", { name: "Start from this plan" }).click()
+  await dialog.getByRole("button", { name: "Continue in New task" }).click()
   const card = page.getByTestId("new-task")
   await expect(card.getByTestId("shared-facts")).toContainText("Delivery notes on the invoice")
   await expect(card.getByTestId("new-task-field")).toBeFocused()
@@ -309,7 +325,7 @@ test("a file dropped anywhere on Artifacts opens in Open shared", async ({ page 
   await expect(library).toHaveAttribute("data-drop", "true")
   await library.dispatchEvent("drop", { dataTransfer })
   const dialog = page.getByTestId("open-shared")
-  await expect(dialog.getByTestId("shared-facts")).toContainText("Artifact, version 1")
+  await expect(dialog.getByTestId("shared-facts")).toContainText("Design, version 1")
   await expect(dialog.getByRole("textbox", { name: "Link" })).toHaveAttribute(
     "placeholder",
     "checkout.html",
@@ -356,6 +372,74 @@ test("Start waits while a shared link in the request is locked or was not read",
   await card.getByRole("button", { name: "Unlock" }).click()
   await expect(card.getByTestId("shared-facts")).toBeVisible()
   await expect(card.getByRole("button", { name: "Start from this plan" })).toBeEnabled()
+})
+
+test("a design that comes back never replaces a changed, newer or identical one by itself", async ({
+  page,
+}) => {
+  const dialog = await openDialog(page)
+  const link = dialog.getByRole("textbox", { name: "Link" })
+  for (const [word, stands, chosen] of [
+    ["design-back", null, "Update its task"],
+    ["design-changed", "You changed it in “Usage billing”", "Start another task"],
+    ["design-older", "newer than this one", "Start another task"],
+    ["design-closed", "That task is closed.", "Start a task"],
+  ] as const) {
+    await link.fill(`https://${word}-1a2b3c4.shipstatic.com`)
+    await expect(dialog.getByRole("radio", { name: chosen })).toBeChecked()
+    const said = dialog.getByTestId("shared-stands")
+    if (stands === null) await expect(said).toHaveCount(0)
+    else await expect(said).toContainText(stands)
+    await fits(page, dialog)
+    await accessible(page)
+  }
+})
+
+test("New task keeps the words and files on the way back, and asks what a second page is", async ({
+  page,
+}) => {
+  const dialog = await openDialog(page)
+  await dialog.getByRole("textbox", { name: "Link" }).fill("https://design-1a2b3c4.shipstatic.com")
+  await dialog.getByRole("button", { name: "Continue in New task" }).click()
+  const card = page.getByTestId("new-task")
+  const field = card.getByTestId("new-task-field")
+  await field.fill("On the checkout page.")
+  await card.locator('input[type="file"]').setInputFiles({
+    ...{ name: "notes.html", mimeType: "text/html", buffer: Buffer.from("<p>notes</p>") },
+  })
+  await expect(card.getByTestId("second-page")).toContainText("What is notes.html for?")
+  await fits(page, card)
+  await accessible(page)
+  await card.getByRole("button", { name: "Attach as a reference" }).click()
+  await expect(field).toBeFocused()
+  await card.getByRole("button", { name: "Open shared" }).click()
+  await expect(dialog.getByTestId("shared-facts")).toContainText("Checkout with saved cards")
+  await dialog.getByRole("button", { name: "Continue in New task" }).click()
+  await expect(field).toHaveValue("On the checkout page.")
+  await expect(card.getByText("notes.html", { exact: true })).toBeVisible()
+})
+
+test("a returning link in New task names its task, and the Plan names the design it builds from", async ({
+  page,
+}) => {
+  await page.goto("/app-demo/#/artifacts")
+  await page.getByTestId("new-task-button").first().click()
+  await page.getByRole("menuitem", { name: /Task/ }).click()
+  const card = page.getByTestId("new-task")
+  await card.getByTestId("new-task-field").fill("https://design-back-1a2b3c4.shipstatic.com")
+  await expect(card.getByTestId("shared-belongs")).toContainText("It belongs to “Usage billing”")
+  await card.getByRole("button", { name: "Update that task" }).click()
+  await expect(
+    page.getByTestId("open-shared").getByRole("radio", { name: "Update its task" }),
+  ).toBeChecked()
+  await page.setViewportSize({ width: 1728, height: 1000 })
+  await page.goto(PLAN.replace("?", "?width=1728&builds-from&"))
+  await page.getByRole("button", { name: /^Design Usage on the invoice/ }).click()
+  const panel = page.getByTestId("fact-panel")
+  await expect(panel).toContainText("Design, version 1")
+  await accessible(page)
+  await panel.getByRole("link", { name: "See the page" }).click()
+  await expect(page).toHaveURL(/usage-invoice\.html/)
 })
 
 test("the + menu opens Open shared, and Escape gives the focus back", async ({ page }) => {

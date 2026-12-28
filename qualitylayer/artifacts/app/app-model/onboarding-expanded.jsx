@@ -25,7 +25,7 @@
     // Hold the Agent panel open; the person may freely switch between Conversation and Terminal.
     enter(app) {
       app.setMoment("now", true); app.go({ view: "task", step: "implement" });
-      app.startRun({ id: "onboarding-example", agent: "claude", title: QL.data.task.title, state: "running", folded: false });
+      app.startRun({ id: "onboarding-example", agent: "claude", title: QL.data.task.title, state: "running", perm: "own", folded: false });
       app.set({ navOpen: false, railOpen: true, railTab: "agent", agentView: "conversation" });
     },
   };

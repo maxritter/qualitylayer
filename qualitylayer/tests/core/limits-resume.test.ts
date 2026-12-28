@@ -395,11 +395,12 @@ describe("cancelling and starting again", () => {
 })
 
 describe("settledSequence", () => {
-  test("ignores the idle notification and a subagent's end behind the last real event", () => {
+  test("ignores the idle notification, a subagent's end and compacting behind the last real event", () => {
     const events = [
       event(3, "Stop"),
       event(4, "Notification", { notificationType: "idle_prompt" }),
       event(5, "SubagentStop"),
+      event(6, "SessionStart"),
     ]
     expect(settledSequence(run({ runEvents: events }))).toBe(3)
     expect(settledSequence(run({ runEvents: [] }))).toBe(0)

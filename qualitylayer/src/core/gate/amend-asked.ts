@@ -3,13 +3,15 @@
 
 import { pickOf } from "#engine"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
-import { ownTexts } from "../artifact/page-changes.ts"
+import { wroteOnPage } from "../artifact/page-changes.ts"
 import { readVerifyExit } from "../next/verify-exit-file.ts"
 import { aboutTask, askedInChat, whoDecides } from "../run/person-asked.ts"
 import { asksBack, saidInFull } from "../task/prompt-words.ts"
 import { answeredQuestions } from "../task/question.ts"
 import { readEvents, type Task } from "../task/store.ts"
-import { readComments } from "./comments.ts"
+import { gateStop, onStop } from "./comment-round.ts"
+import { type Comment, readComments } from "./comments.ts"
+import { PLAN_TARGET } from "./gate-types.ts"
 
 const WHAT = "changes what they approved"
 
@@ -40,12 +42,18 @@ async function saidOnTask(ctx: Ctx, task: Task, quote: string, since = 0): Promi
       answered.findLast(({ id }) => id === exit.id),
     )
   if (picked?.words) answers.push(picked.words)
-  // A note they wrote before they approved and nobody had answered by then went along as work to do.
+  const plan = await gateStop(ctx, task, PLAN_TARGET)
+  // A note on the Plan that nobody had answered when they approved it went along as work to do.
+  const wentAlong = (c: Comment) =>
+    onStop(c, plan) &&
+    (c.answered ?? c.resolved ?? Infinity) > since &&
+    c.round?.decision !== "changes"
   const comments = (await readComments(ctx, task))
     .filter(({ source, via }) => !source && !via)
-    .filter(({ answered, resolved }) => (answered ?? resolved ?? Infinity) > since)
-    .map(({ remark }) => ownTexts(remark))
-  return [...answers, ...comments].some((said) => saidInFull(said, quote, { pasted: true }))
+    .filter((c) => c.created > since || wentAlong(c))
+    .map(({ remark }) => remark)
+  const said = (words: string) => saidInFull(words, quote, { pasted: true })
+  return answers.some(said) || comments.some((words) => wroteOnPage(words, quote) ?? said(words))
 }
 
 /** Whether the person asked for this change of their approved Plan, or how they can. */

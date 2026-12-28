@@ -9,7 +9,7 @@ import { effectiveNativeSettings } from "../core/run/effective-native-settings.t
 import { type FreshPreparation, freshPermission } from "../core/run/fresh.ts"
 import type { Ctx } from "../ctx.ts"
 import { resolveFreshPurpose } from "./conversation-fresh-purpose.ts"
-import { readLaunchFiles } from "./run-launch-files.ts"
+import { isStartFile, readLaunchFiles } from "./run-launch-files.ts"
 import { shippedRun } from "./shipped-run.ts"
 
 async function verifyCheckout(ctx: Ctx, source: RunRecord) {
@@ -57,7 +57,7 @@ export async function prepareFreshConversation(
   hash.update(JSON.stringify({ settings, otherAgent: config.otherAgent }))
   return {
     context: hash.digest("hex"),
-    files: launch.files,
+    files: launch.files.filter(({ name }) => !isStartFile(source, name)),
     ...(artifactBinding ? { artifactBinding } : {}),
     request: {
       agent,

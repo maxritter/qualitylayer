@@ -124,12 +124,6 @@ export async function replaceAsync(
   return out + text.slice(last)
 }
 
-const ATTR_TEXT = `((?:"[^"]*"|'[^']*'|[^>"'])*)`
-export const TAGS = new RegExp(
-  `<!--[\\s\\S]*?-->|<script\\b${ATTR_TEXT}>([\\s\\S]*?)<\\/script\\s*>|<style\\b${ATTR_TEXT}>([\\s\\S]*?)<\\/style\\s*>|<(link|img|source|video|audio|track|input)\\b${ATTR_TEXT}>`,
-  "gi",
-)
-
 const REACT_EXPORTS = [
   "Children",
   "Component",

@@ -23,8 +23,8 @@ test("it says first that nothing changes, then what the other factories are for"
     expect(words).toContain(name)
 })
 
-test("it links to the announcement of version 16", () => {
-  const link = mount().view.getByRole("link", { name: "The story of version 16" })
+test("it links to the announcement", () => {
+  const link = mount().view.getByRole("link", { name: "Read the story" })
   expect(link.getAttribute("href")).toBe("https://qualitylayer.dev/blog/software-factories-as-code")
 })
 

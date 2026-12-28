@@ -9,7 +9,7 @@ import type { Admission, LicenceReason } from "./core/licensing-client/contract.
 import type { Env } from "./core/platform/environment.ts"
 import { homeVariable } from "./core/platform.ts"
 import type { RecordOwner } from "./core/records/contract.ts"
-import type { ShareReason } from "./core/share/types.ts"
+import type { FoundKey, ShareReason } from "./core/share/types.ts"
 import { createRealFs } from "./ctx-real-fs.ts"
 import { createRealGit, createRealRuntime } from "./ctx-real-git.ts"
 import { createMakekitFinder } from "./ctx-real-makekit.ts"
@@ -208,7 +208,14 @@ export type HarnessError =
   | { code: "review_pending"; message: string }
   | { code: "bad_args"; message: string }
   /** A shared page could not be made, read or opened; `reason` is for the form that asked. */
-  | { code: "share_refused"; reason: ShareReason; message: string }
+  | {
+      code: "share_refused"
+      reason: ShareReason
+      message: string
+      retryAfter?: number
+      found?: FoundKey[]
+      confirm?: string
+    }
   | { code: "commit_rejected"; message: string }
   | { code: "batch_step_closed" | "batch_too_large" | "batch_count"; message: string }
   | { code: "open_failed"; message: string }

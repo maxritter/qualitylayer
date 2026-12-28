@@ -1,7 +1,7 @@
-/* Open shared, and the parts of it New task shows for a plan somebody shared. */
+/* Open shared, and the parts of it New task and a task's first row show. */
 .os-dialog.os-dialog {
-  width: min(600px, calc(100vw - 32px));
-  max-width: 600px;
+  width: min(640px, calc(100vw - 32px));
+  max-width: 640px;
   max-height: calc(100dvh - 40px);
   gap: 14px;
   overflow-y: auto;
@@ -96,18 +96,59 @@
   overflow-wrap: anywhere;
 }
 .os-facts {
-  display: grid;
-  gap: 6px;
+  display: flex;
+  gap: 14px;
   min-width: 0;
   padding: 12px 14px;
   border-radius: 8px;
   background: var(--ql-surface-2);
 }
+.os-facts:has(> .os-picture) {
+  padding: 10px 14px 10px 10px;
+}
+.os-said {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+}
+/* The page, small: enough to recognise it by its look. */
+.os-picture {
+  position: relative;
+  flex: none;
+  align-self: flex-start;
+  width: 224px;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border: 1px solid var(--ql-border);
+  border-radius: 6px;
+  background: var(--ql-bg);
+  cursor: pointer;
+}
+.os-picture:hover {
+  border-color: var(--ql-border-strong);
+}
+.os-picture:focus-visible {
+  outline: 2px solid var(--ql-accent);
+  outline-offset: 1px;
+}
+.os-picture-page {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  aspect-ratio: 16 / 10;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
 /* In a low window New task needs the room for its launch settings. */
 @media (max-height: 760px) {
   .q-nt-body .os-facts {
-    gap: 2px;
     padding-block: 8px;
+  }
+  .q-nt-body .os-said {
+    gap: 2px;
   }
 }
 .os-title {
@@ -139,6 +180,7 @@
   color: var(--ql-text-muted);
   font-size: 12.5px;
   line-height: 19px;
+  overflow-wrap: anywhere;
 }
 .os-more {
   display: flex;
@@ -195,6 +237,96 @@
   margin-right: 6px;
   vertical-align: -2px;
 }
+/* What it is for: each choice with its icon and what comes of it. */
+.os-purpose {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.os-purpose[data-count="3"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.os-purpose legend {
+  margin-bottom: 6px;
+  color: var(--ql-text-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.os-choice {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--ql-border);
+  border-radius: 10px;
+  background: var(--ql-bg);
+  cursor: pointer;
+}
+.os-choice:hover {
+  border-color: var(--ql-border-strong);
+}
+.os-choice[data-on] {
+  border-color: var(--ql-accent);
+  box-shadow: 0 0 0 3px var(--ql-accent-soft);
+}
+.os-choice:has(:focus-visible) {
+  outline: 2px solid var(--ql-accent);
+  outline-offset: 1px;
+}
+.os-choice-radio {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.os-choice-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.os-choice-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--ql-text-dim);
+}
+.os-choice[data-on] .os-choice-icon {
+  color: var(--ql-accent);
+}
+.os-choice-text {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--ql-text-muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.os-task {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.os-task > span {
+  color: var(--ql-text-muted);
+  font-size: 12.5px;
+}
+.os-designs {
+  padding-left: 25px;
+}
+.os-designs ul {
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 16px;
+  padding-left: 22px;
+}
 .os-foot {
   display: flex;
   align-items: center;
@@ -202,13 +334,33 @@
   gap: 12px;
   margin-top: 2px;
 }
-.os-actions {
-  display: flex;
+.os-foot > .q-btn {
   flex: none;
-  gap: 8px;
   margin-left: auto;
 }
-.os-actions .q-btn[aria-disabled="true"] {
+.os-foot > .q-btn[aria-disabled="true"] {
   opacity: 0.6;
   cursor: default;
+}
+/* Another page beside the one a task has: the person says which of the two it is. */
+.os-second {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+}
+.os-second-words {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* Under the task's first row the panel is the card already. */
+.os-origin {
+  padding: 0;
+  background: none;
+}
+.os-origin.os-origin:has(> .os-picture) {
+  padding: 0;
 }

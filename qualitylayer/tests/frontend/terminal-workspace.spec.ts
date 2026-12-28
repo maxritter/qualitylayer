@@ -1,3 +1,4 @@
+import { CONVERSATION_TAB } from "../helpers/conversation-tab.ts"
 import { accessible, expect, geometry, test } from "./fixtures.ts"
 
 test("Agent tab navigation keeps one lead view mounted and the shared splitter keyboard accessible", async ({
@@ -9,7 +10,13 @@ test("Agent tab navigation keeps one lead view mounted and the shared splitter k
     name: "Conversation, Terminal and Files",
     exact: true,
   })
-  await expect(tabs.getByRole("tab")).toHaveText([/^Conversation$/, /^Terminal$/, /^Files/])
+  // The first tab is the conversation; it shows the agent it talks to and that this one works.
+  await expect(tabs.getByRole("tab")).toHaveText([
+    /^Claude Code\s*working$/,
+    /^Terminal$/,
+    /^Files/,
+  ])
+  await expect(tabs.getByRole("tab").first()).toHaveAccessibleName(CONVERSATION_TAB)
   const agent = tabs.getByRole("tab", { name: "Terminal", exact: true })
   const surface = dock.locator("[data-terminal-surface]")
   const viewSwitch = page
@@ -17,7 +24,7 @@ test("Agent tab navigation keeps one lead view mounted and the shared splitter k
     .getByRole("tablist", { name: "Conversation, Terminal and Files", exact: true })
     .filter({ visible: true })
   await expect(viewSwitch).toHaveCount(1)
-  await expect(viewSwitch.getByRole("tab", { name: "Conversation", exact: true })).toHaveAttribute(
+  await expect(viewSwitch.getByRole("tab", { name: CONVERSATION_TAB })).toHaveAttribute(
     "aria-selected",
     "true",
   )
@@ -32,7 +39,7 @@ test("Agent tab navigation keeps one lead view mounted and the shared splitter k
   await expect(tabs.getByRole("tab", { name: /^Files/ })).toBeFocused()
   await expect(dock).toBeHidden()
   await page.keyboard.press("Home")
-  await expect(tabs.getByRole("tab", { name: "Conversation", exact: true })).toBeFocused()
+  await expect(tabs.getByRole("tab", { name: CONVERSATION_TAB })).toBeFocused()
   await page.keyboard.press("End")
   await expect(tabs.getByRole("tab", { name: /^Files/ })).toBeFocused()
   await page.keyboard.press("ArrowLeft")
@@ -74,9 +81,9 @@ test("sidebar close and Agent reopen retain the lead through responsive sizing a
     Reflect.set(window, "retainedTerminal", node)
     node.scrollTop = 64
   })
-  await page.getByRole("button", { name: "Hide the sidebar", exact: true }).click()
+  await page.getByRole("button", { name: "Hide the agent and files", exact: true }).click()
   await expect(page.getByTestId("agent-window")).toBeHidden()
-  const reopen = page.getByRole("button", { name: "Show the sidebar", exact: true })
+  const reopen = page.getByRole("button", { name: /Show the agent and files$/ })
   await expect(reopen).toBeFocused()
   await reopen.click()
   await page.getByRole("tab", { name: "Terminal", exact: true }).click()
@@ -114,25 +121,31 @@ test("the single sidebar row keeps both mode targets visible at narrow and wide 
     name: "Conversation, Terminal and Files",
     exact: true,
   })
-  const conversation = tabs.getByRole("tab", { name: "Conversation", exact: true })
+  const conversation = tabs.getByRole("tab", { name: CONVERSATION_TAB })
   const terminal = tabs.getByRole("tab", { name: "Terminal", exact: true })
+  const row = tabs.locator("..")
   const splitter = page.getByRole("separator", { name: "Resize sidebar width", exact: true })
   await splitter.focus()
   await page.keyboard.press("Home")
   await expect(splitter).toHaveAttribute("aria-valuenow", "320")
   await expect(conversation).toBeVisible()
   await expect(terminal).toBeVisible()
-  await expect(conversation.getByText("Conversation", { exact: true })).toBeVisible()
+  await expect(conversation.getByText("Claude Code")).toBeVisible()
   await expect(terminal.getByText("Terminal", { exact: true })).not.toBeVisible()
-  const row = tabs.locator("..")
+  // The tab list itself takes no box, so the row around it says whether everything fits.
+  const spills = () => row.evaluate((head) => head.scrollWidth > head.clientWidth + 1)
+  expect(await spills()).toBe(false)
   expect((await row.boundingBox())?.height).toBeLessThanOrEqual(40)
   await terminal.click()
   await expect(terminal).toHaveAttribute("aria-selected", "true")
   await expect(terminal.getByText("Terminal", { exact: true })).toBeVisible()
   await splitter.focus()
   await page.keyboard.press("End")
-  await expect(conversation.getByText("Conversation", { exact: true })).toBeVisible()
+  // With room the agent's name and state are whole.
+  const face = conversation.getByText("Claude Code")
+  await expect(face).toHaveText(/^Claude Code\s*working$/)
+  expect(await face.evaluate((words) => words.scrollWidth > words.clientWidth + 1)).toBe(false)
   await expect(terminal.getByText("Terminal", { exact: true })).toBeVisible()
-  expect(await tabs.evaluate((list) => list.scrollWidth > list.clientWidth + 1)).toBe(false)
+  expect(await spills()).toBe(false)
   await accessible(page)
 })

@@ -55,7 +55,7 @@ ${checks}
 ## Changed from the Plan
 
 <!-- ql:risk -->
-As planned.
+No file outside the task cards, no amendment to the approved Plan.
 <!-- /ql:risk -->
 
 ## Ship

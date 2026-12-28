@@ -103,10 +103,10 @@ const VISIBLE_STATE = `(() => {
   const label = el => (el.getAttribute('aria-label') || el.innerText || el.value || '').trim().replace(/\\s+/g, ' ').slice(0, 80)
   const enabled = el => !el.disabled && el.getAttribute('aria-disabled') !== 'true'
   const view = document.querySelector('[data-testid="task-view"]') || document.body
-  const ACTION = /^(Approve|Approve Plan|Approve & start|Approve and start|Choose where to build|Start the build|Start the build on the Plan|Start planning|Code · \\d+|Agree|Looks right|Yes|Send|Send changes|Continue|Answer|Answer in the terminal|Start|Copy prompt|Copy|Open the window|Restore|Resume|Try again|Retry|Ship|Merge|Open pull request|Create pull request|Done)\\b/i
+  const ACTION = /^(Approve|Approve Plan|Approve & start|Approve and start|Choose where to build|Start the build|Start the build on the Plan|Start planning|Code, \\d+|Agree|Looks right|Yes|Send|Send changes|Continue|Answer|Answer in the terminal|Start|Copy prompt|Copy|Open the window|Restore|Try again|Retry|Ship|Merge|Open pull request|Create pull request|Done)\\b/i
   const controls = [...view.querySelectorAll('button, [role="radio"], [role="option"], textarea, input[type="text"]')].filter(el => vis(el) && enabled(el))
-  const turnControls = controls.filter(el => ACTION.test(label(el)) || el.closest('[data-testid="focus-card"], [data-testid="question-batch"], [data-testid=batch-question], [data-testid="interaction-now"], [data-testid="plan-turn"]') || /focus-choice|batch-choice/.test(el.getAttribute('data-testid') || '')).map(label)
-  const cardSel = '[data-testid="focus-card"], [data-testid="question-batch"], [data-testid=batch-question], .cv-ask, [data-testid="asked-outside"], section[aria-label*="waiting for your answer"], [data-testid="need-card"]'
+  const turnControls = controls.filter(el => ACTION.test(label(el)) || el.closest('[data-testid="focus-card"], [data-testid="question-batch"], [data-testid=batch-question], [data-testid="interaction-now"]') || /focus-choice|batch-choice/.test(el.getAttribute('data-testid') || '')).map(label)
+  const cardSel = '[data-testid="focus-card"], [data-testid="question-batch"], [data-testid=batch-question], .cv-ask, section[aria-label*="waiting for your answer"], [data-testid="need-card"]'
   const questionCards = [...document.querySelectorAll(cardSel)].filter(vis).map(card => ({
     kind: card.getAttribute('data-testid') || card.className.split(' ')[0] || card.tagName,
     title: (card.querySelector('h2, h3, header, .cv-ask-tag')?.innerText || card.getAttribute('aria-label') || '').trim().slice(0, 140),
@@ -117,7 +117,7 @@ const VISIBLE_STATE = `(() => {
     name: (d.getAttribute('aria-label') || d.querySelector('h2, [id$="title"]')?.innerText || '').trim().slice(0, 80),
     controls: [...d.querySelectorAll('button, [role="radio"], [role="combobox"], textarea')].filter(el => vis(el) && enabled(el)).map(label),
   }))
-  const pill = document.querySelector('[data-testid="status-pill"]')
+  const pill = document.querySelector('[data-testid=interaction-agent-chip]')
   const chip = [...document.querySelectorAll('button[aria-label^="Agent status ·"]')].find(vis)
   const composer = [...document.querySelectorAll('textarea[placeholder^="Message "]')].find(vis)
   const footer = [...document.querySelectorAll('.cv-session-meta')].find(vis)
@@ -135,7 +135,7 @@ const VISIBLE_STATE = `(() => {
     turnControls,
     questionCards,
     dialogs,
-    codeSide: [...document.querySelectorAll('button, a')].some(el => vis(el) && /^Code · \\d+ files?$/.test(label(el))),
+    codeSide: [...document.querySelectorAll('button, a')].some(el => vis(el) && /^Code, \\d+ files?$/.test(label(el))),
     agentTabSelected: Boolean(agentTab),
     agentTerminalText: tree ? [...tree.children].map(r => r.textContent ?? '').join('\\n').slice(-4000) : '',
   }

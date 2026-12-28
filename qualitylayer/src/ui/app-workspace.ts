@@ -6,12 +6,13 @@ import type { ArtifactFeedbackAddress } from "./artifact/feedback-api.ts"
 import { useFollowUp } from "./follow-up.ts"
 import type { Route } from "./hooks.ts"
 import type { NewTaskDraft } from "./new-task-state.ts"
-import type { SharedPlan } from "./open-shared/OpenSharedDialog.tsx"
+import type { OpenSharedStart } from "./open-shared/OpenSharedDialog.tsx"
+import { isPlan, type SharedPage } from "./open-shared/shared-page.ts"
 import type { ProjectTarget } from "./ProjectPicker.tsx"
 import type { NewKind, NewPick } from "./sidebar/NewMenu.tsx"
 
-/** What Open shared starts with: the project it was opened in, a file dropped there or a pasted link. */
-export type OpenSharedAsk = { project?: string; start?: { file: File } | { text: string } }
+/** What Open shared starts with: the project it was opened in, and what it reads or was read before. */
+export type OpenSharedAsk = { project?: string; start?: OpenSharedStart }
 
 /** The project of the page the person is on: New task opened from it starts there. */
 export function pageProject(
@@ -36,6 +37,19 @@ export type FactoryStart = {
   projectId?: string
 }
 
+/** An unfinished request with `page` as what it starts from. */
+const startsFrom = (draft: NewTaskDraft, page: SharedPage): NewTaskDraft => ({
+  ...draft,
+  shared: page,
+  start: isPlan(page.preview) ? "existing" : "plan",
+  ...(page.preview.type ? { kind: page.preview.type } : {}),
+})
+
+const backAsk = (page: SharedPage, target: ProjectTarget | null): OpenSharedAsk => ({
+  start: { page, purpose: "start" },
+  ...(target ? { project: target.project.id } : {}),
+})
+
 export function useNewTaskControls(opts: {
   compact: boolean
   nav: "auto" | "open" | "closed"
@@ -53,7 +67,7 @@ export function useNewTaskControls(opts: {
   const newTaskAnchor = useRef<HTMLElement | null>(null)
   const [newTaskProject, setNewTaskProject] = useState("")
   const [adding, setAdding] = useState<HTMLElement | null>(null)
-  const [newTaskShared, setNewTaskShared] = useState<SharedPlan | null>(null)
+  const [newTaskShared, setNewTaskShared] = useState<SharedPage | null>(null)
   const [sharedAsk, setSharedAsk] = useState<OpenSharedAsk | null>(null)
   const closeNewTask = useCallback(() => {
     setNewTask(false)
@@ -61,6 +75,11 @@ export function useNewTaskControls(opts: {
     setNewTaskProject("")
     newTaskAnchor.current?.focus()
   }, [])
+  const pickNothing = () => {
+    setNewTaskFactory(null)
+    setNewTaskKind(undefined)
+    setNewTaskAgent(null)
+  }
   const closeNavForNewTask = () => {
     if (!compact || nav !== "open") return
     setNewTaskAfterNav(true)
@@ -73,19 +92,21 @@ export function useNewTaskControls(opts: {
     setNewTaskShared(null)
     setSharedAsk(ask)
   }
-  /** A plan somebody shared, chosen in Open shared: New task has it filled in, beside an unfinished request. */
-  const openNewTaskFromShared = (plan: SharedPlan, target: ProjectTarget | null) => {
+  /** What somebody shared, chosen in Open shared: New task has it filled in, beside an unfinished request. */
+  const openNewTaskFromShared = (page: SharedPage, target: ProjectTarget | null) => {
     // Open shared goes first: its project list gives the focus back as it leaves, and New task takes it after.
     flushSync(() => setSharedAsk(null))
-    setNewTaskFactory(null)
-    setNewTaskKind(undefined)
-    setNewTaskAgent(null)
-    setNewTaskLaunchDraft(null)
-    setNewTaskShared(plan)
+    pickNothing()
+    // Its words, files and picks stay; only what it starts from is the page chosen now.
+    setNewTaskLaunchDraft((draft) => draft && startsFrom(draft, page))
+    setNewTaskShared(page)
     if (target) setNewTaskTarget(target)
     setNewTaskProject(target?.project.id ?? "")
     setNewTask(true)
   }
+  /** Back from New task: the page is still read, and it goes to the project chosen there. */
+  const backToShared = (page: SharedPage, target: ProjectTarget | null) =>
+    openShared(newTaskAnchor.current, backAsk(page, target))
   const openNewTask = (button: HTMLElement, pick: NewPick = "task") => {
     if (pick === "shared") return openShared(button)
     setNewTaskFactory(null)
@@ -103,9 +124,7 @@ export function useNewTaskControls(opts: {
     setNewTaskProject(factory.projectId ?? "")
   }
   const openNewTaskIn = (projectId: string, header: HTMLElement | null) => {
-    setNewTaskFactory(null)
-    setNewTaskKind(undefined)
-    setNewTaskAgent(null)
+    pickNothing()
     newTaskAnchor.current = header
     closeNavForNewTask()
     setAdding(null)
@@ -113,9 +132,7 @@ export function useNewTaskControls(opts: {
     setNewTask(true)
   }
   const openNewTaskOn = (projectId: string, request: string, button: HTMLElement) => {
-    setNewTaskFactory(null)
-    setNewTaskKind(undefined)
-    setNewTaskAgent(null)
+    pickNothing()
     newTaskAnchor.current = button
     closeNavForNewTask()
     setAdding(null)
@@ -149,6 +166,7 @@ export function useNewTaskControls(opts: {
     closeShared: () => setSharedAsk(null),
     openShared,
     openNewTaskFromShared,
+    backToShared,
     newTaskAnchor,
     adding,
     setAdding,

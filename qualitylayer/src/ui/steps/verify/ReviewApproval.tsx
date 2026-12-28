@@ -14,7 +14,7 @@ function approvalLabel(saving: boolean, saved: boolean, error: string | null) {
   if (saving) return "Saving…"
   if (saved) return "Approved"
   if (error) return "Try again"
-  return "Approve"
+  return "Approve result"
 }
 
 function approvalStatus(saving: boolean, saved: boolean, error: string | null) {
@@ -93,7 +93,7 @@ export function ReviewApproval({ surface }: { surface: TaskSurfaceProps }) {
     setSaving(false)
   }
   useMainShortcut({
-    label: "Approve",
+    label: "Approve result",
     disabled: disabled || feedback.open,
     onClick: () => void approve(),
   })
@@ -103,14 +103,12 @@ export function ReviewApproval({ surface }: { surface: TaskSurfaceProps }) {
       aria-label="Review actions"
       data-testid="review-approval-actions"
     >
-      <WatchOnlyHint on={watchOnly}>
-        <RequestReview
-          key={surface.task.id}
-          task={surface.task}
-          disabled={disabled}
-          reload={surface.reload}
-        />
-      </WatchOnlyHint>
+      <RequestReview
+        key={surface.task.id}
+        task={surface.task}
+        disabled={disabled}
+        reload={surface.reload}
+      />
       {feedback.dialog(() => approve(true))}
       <ApprovalStatus saving={saving} saved={saved} error={error} />
       <WatchOnlyHint on={watchOnly}>

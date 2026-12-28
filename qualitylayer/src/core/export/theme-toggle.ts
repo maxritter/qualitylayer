@@ -1,4 +1,5 @@
 import { SET_PAGE_THEME } from "../artifact/page-theme.ts"
+import { spansOf, withoutSpans } from "../spans.ts"
 
 const DARK_ICON =
   '<svg class="ql-theme-ic ql-theme-moon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>'
@@ -124,7 +125,8 @@ export const withInteractiveThemeToggle = (html: string): string =>
 export function beforeBodyEnd(html: string, added: string): string {
   const last = [...html.matchAll(/<\/body\s*>/gi)].at(-1)
   if (!last) return `${html}${added}`
-  const behind = html.slice(last.index + last[0].length).replace(/<!--[\s\S]*?-->/g, "")
+  const rest = html.slice(last.index + last[0].length)
+  const behind = withoutSpans(rest, spansOf(rest, /<!--/, "-->"))
   return behind.trim().replace(/^<\/html\s*>$/i, "") === ""
     ? `${html.slice(0, last.index)}${added}${html.slice(last.index)}`
     : `${html}${added}`

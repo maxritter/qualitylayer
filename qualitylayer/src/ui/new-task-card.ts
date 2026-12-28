@@ -11,7 +11,13 @@ import type { RunSupport } from "./runs-api.ts"
 
 export type NewTaskCard = Omit<
   NewTaskProps,
-  "project" | "initialAgent" | "initialKind" | "initialFactory" | "initialShared" | "inApp"
+  | "project"
+  | "initialAgent"
+  | "initialKind"
+  | "initialFactory"
+  | "initialShared"
+  | "onBackToShared"
+  | "inApp"
 > & {
   /** The agents or the projects are still being read; one that failed is not. */
   reading?: boolean
@@ -75,7 +81,7 @@ export function newTaskCard({
     projects,
     prompt: nt.newTaskDraft,
     onPrompt: nt.setNewTaskDraft,
-    onOpenShared: (text) => nt.openShared(nt.newTaskAnchor.current, { start: { text } }),
+    onOpenShared: (start) => nt.openShared(nt.newTaskAnchor.current, { start }),
     onCopy,
     onRememberPlanning: async (choice) => {
       await api.putConfig({ planning: { lastStart: choice } })

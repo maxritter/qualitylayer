@@ -8,6 +8,7 @@ import type { FactoryPurpose } from "../../core/run/contracts.ts"
 import type { MessageDraft } from "../agent-window/conversation/context-draft.ts"
 import type { RunWindow } from "../run-context.tsx"
 import { runTaskId } from "../runs-api.ts"
+import { whenReceived } from "./received.ts"
 
 /** Where quick messages to an artifact's own agent go: its scope, owner and file. */
 export const artifactAskKey = (artifact: { scope: string; id: string; file: string }): string =>
@@ -28,12 +29,20 @@ export function runAskKey(run: RunWindow): string | undefined {
 
 export type QuickAskResult =
   | { status: "delivered"; where: "conversation" | "terminal" }
-  | { status: "queued"; where: "conversation" | "terminal" }
+  /** `received`: whether the agent got it in the end, for words that stay recorded until then. */
+  | { status: "queued"; where: "conversation" | "terminal"; received?: Promise<boolean> }
   /** No agent runs yet: the words wait in its panel, where starting it sends them. */
   | { status: "staged"; where: "panel" }
   /** Kept as a comment at a stop: it goes back with the person's decision, not now. */
   | { status: "kept"; where: "page" }
   | { status: "failed"; reason: string }
+
+/** It waits in the App; words that stay recorded where they were written hear what became of them. */
+export const queuedInApp = ({ id, recorded }: MessageDraft): QuickAskResult => ({
+  status: "queued",
+  where: "conversation",
+  ...(recorded ? { received: whenReceived(id) } : {}),
+})
 
 type Receive = (draft: MessageDraft) => Promise<QuickAskResult>
 /** `shown`: the task's native window is on screen now; a hidden receiver remains a fallback
@@ -171,17 +180,4 @@ export function useQuickAskReceiver(
     if (task === undefined || !enabled) return
     return register(task, { receive: (draft) => latest.current(draft), where, shown })
   }, [task, enabled, where, shown])
-}
-
-// A message for a stopped session waits here while the session resumes; the resumed window takes it.
-const waiting = new Map<string, MessageDraft[]>()
-
-export function holdForResume(task: string, draft: MessageDraft): void {
-  waiting.set(task, [...(waiting.get(task) ?? []), draft])
-}
-
-export function takeHeldForResume(task: string): MessageDraft[] {
-  const list = waiting.get(task) ?? []
-  waiting.delete(task)
-  return list
 }

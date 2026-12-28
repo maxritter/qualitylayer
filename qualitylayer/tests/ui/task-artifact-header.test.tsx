@@ -13,7 +13,6 @@ const { setDocumentFullSize, setDocumentRecord, setDocumentReturn } = await impo
   "../../src/ui/docs/mode.ts"
 )
 const originalWidth = window.innerWidth
-let tools: HTMLElement | null = null
 
 afterEach(() => {
   rtl.cleanup()
@@ -21,8 +20,6 @@ afterEach(() => {
   setDocumentFullSize(false)
   setDocumentRecord(null)
   setDocumentReturn(null)
-  tools?.remove()
-  tools = null
   Object.defineProperty(window, "innerWidth", { configurable: true, value: originalWidth })
   localStorage.clear()
   window.history.replaceState(null, "", "/")
@@ -34,11 +31,6 @@ for (const activation of ["turn-keyboard", "turn-pointer"] as const)
     const step = "plan"
     test(`${activation} opens the pending ${step} question from an artifact at ${width}px`, async () => {
       Object.defineProperty(window, "innerWidth", { configurable: true, value: width })
-      if (width <= 820) {
-        tools = document.createElement("div")
-        tools.id = "top-bar-tools"
-        document.body.append(tools)
-      }
       const question = {
         id: "q-artifact",
         number: 1,
@@ -104,12 +96,11 @@ for (const activation of ["turn-keyboard", "turn-pointer"] as const)
         </>,
       )
       await view.findByTestId("artifact-page-frame")
-      const button = await rtl.screen.findByRole("button", { name: "Your turn · 1" })
+      const button = await rtl.screen.findByRole("button", { name: "Answer" })
       if (!button) throw new Error("Actual pending-question navigation control was not rendered")
-      if (width <= 820) {
-        expect(tools?.contains(button)).toBe(true)
-        expect(button.closest('[data-testid="task-view"]')).toBeNull()
-      }
+      expect(
+        rtl.within(rtl.screen.getByTestId("task-head")).getByRole("status").textContent,
+      ).toContain("A question for you")
       const priorFocus = activation === "turn-pointer" ? view.getByRole("textbox") : button
       priorFocus.focus()
       rtl.fireEvent.click(button)
@@ -282,15 +273,11 @@ for (const step of ["implement", "verify"] as const)
     expect(route.doc).toBe(stepView(world.task(), step))
     view.rerender(<TaskView {...props} doc={route.doc} />)
     await rtl.waitFor(() => expect(view.queryByTestId("artifact-page-frame")).toBeNull())
-    expect(view.container.querySelectorAll(".ir-inline-steps button")).toHaveLength(3)
+    expect(view.container.querySelectorAll(".tb-steps nav button")).toHaveLength(3)
   })
 
-test("a compact task artifact uses the shared header host and keeps its iframe through sidebar changes", async () => {
-  Object.defineProperty(window, "innerWidth", { configurable: true, value: 390 })
-  tools = document.createElement("div")
-  tools.id = "top-bar-tools"
-  document.body.append(tools)
-  const world = stepPageApi("plan", (task) => ({ ...task, id: `${task.id}-compact` }))
+test("the task's rows open its panel and keep the artifact's page through it", async () => {
+  const world = stepPageApi("plan", (task) => ({ ...task, id: `${task.id}-panel` }))
   const cost = mock((id: string) => world.api.cost(id))
   const onRail = mock(() => {})
   const props = {
@@ -307,18 +294,12 @@ test("a compact task artifact uses the shared header host and keeps its iframe t
   }
   const view = rtl.render(<TaskView {...props} />)
   const frame = await view.findByTestId("artifact-page-frame")
-  expect(view.getByTestId("task-view").classList.contains("ir-task-frame")).toBe(true)
-  expect(view.getByTestId("task-head").hidden).toBe(true)
-  const sidebar = await rtl.within(tools).findByTestId("sidebar-button")
-  expect(sidebar.closest(".ir-pinned-status")).not.toBeNull()
   expect(document.querySelectorAll('[data-testid="sidebar-button"]')).toHaveLength(1)
-  // The artifact's own bar is the only bar: no seven-step track while a task's artifact is open.
-  expect(view.container.querySelector(".ir-inline-steps")).toBeNull()
-  expect(view.container.querySelector(".ir-workflow-row:not(:empty)")).toBeNull()
+  // The steps stay in reach, none of them is the page that is open.
+  expect(view.container.querySelectorAll(".tb-steps nav button")).toHaveLength(3)
+  expect(view.container.querySelector(".tb-steps [aria-current]")).toBeNull()
   expect(view.getByRole("button", { name: "Back to the Plan" })).toBeTruthy()
-  expect(view.container.querySelectorAll(".q-head:not([hidden])")).toHaveLength(0)
-  await rtl.waitFor(() => expect(cost).toHaveBeenCalledTimes(1))
-  rtl.fireEvent.click(sidebar)
+  rtl.fireEvent.click(view.getByTestId("sidebar-button"))
   expect(onRail).toHaveBeenCalled()
   view.rerender(<TaskView {...props} railOpen />)
   expect(view.getByTestId("artifact-page-frame")).toBe(frame)
@@ -361,10 +342,7 @@ function draftWorld() {
   return { task, api }
 }
 
-test("the bar says the draft and what it builds on once, and Back restores the step track", async () => {
-  tools = document.createElement("div")
-  tools.id = "top-bar-tools"
-  document.body.append(tools)
+test("the bar says the draft and what it builds on once, and Back leads to the step", async () => {
   const { task, api } = draftWorld()
   const go = mock((_route: unknown) => {})
   const props = {
@@ -381,19 +359,17 @@ test("the bar says the draft and what it builds on once, and Back restores the s
   }
   const view = rtl.render(<TaskView {...props} />)
   await view.findByTestId("artifact-page-frame")
-  await rtl.waitFor(() => expect(view.getByTestId("draft-base")).toBeTruthy())
-  expect(view.container.querySelector(".ir-inline-steps")).toBeNull()
+  const facts = () => view.getByTestId("task-facts")
+  const draft = () => facts().querySelector(':scope > [data-fact="draft"]')
+  await rtl.waitFor(() => expect(draft()).not.toBeNull())
   // "App Model" is the draft's own name and the thing it builds on: said once, with its page.
-  expect(
-    view.getByRole("toolbar", { name: "Artifact" }).textContent?.match(/App Model/g),
-  ).toHaveLength(1)
-  expect(view.getByTestId("draft-base").textContent).toContain("Plan and limits")
+  expect(draft()?.textContent).toBe("Draft on Plan and limits")
   const back = view.getByRole("button", { name: "Back to the Plan" })
   rtl.fireEvent.click(back)
   expect(go).toHaveBeenCalledTimes(1)
   const route = go.mock.calls[0]?.[0] as { doc: string }
   expect(route.doc).not.toContain("artifacts/")
   view.rerender(<TaskView {...props} doc={route.doc} />)
-  const phases = view.container.querySelector(".ir-inline-steps")
+  const phases = view.container.querySelector(".tb-steps nav")
   expect(phases?.querySelectorAll("button")).toHaveLength(3)
 })

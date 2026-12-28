@@ -73,7 +73,7 @@ export type DockConversationBridgeProps = {
   onApplySettings(settings: Partial<RunSettings>, confirmBypass?: boolean): Promise<boolean>
   onInterrupt(): Promise<boolean>
   onTakeControl(): void
-  onResume(): void
+  onResume(): Promise<boolean | undefined>
   onShowTerminal(): void
   onOpenTaskFile?(task: string, name: string): void
 }

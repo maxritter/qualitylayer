@@ -41,11 +41,16 @@ const look = (api: OpenSharedApi, source: SharedSource, signal: AbortSignal) =>
     ? api.lookAtFile(source.file, signal)
     : api.lookAtLink(source.link, source.password, signal)
 
-export function useReading(api: OpenSharedApi = openSharedApi) {
-  const [reading, setReading] = useState<Reading>(NONE)
-  const [source, setSource] = useState<SharedSource | null>(null)
+/** A page that was read before, and where it came from. */
+export type ReadBefore = { source: SharedSource; preview: SharePreview }
+
+export function useReading(api: OpenSharedApi = openSharedApi, before?: ReadBefore) {
+  const [reading, setReading] = useState<Reading>(
+    before ? { at: "read", preview: before.preview } : NONE,
+  )
+  const [source, setSource] = useState<SharedSource | null>(before?.source ?? null)
   const current = useRef<AbortController | null>(null)
-  const fromFile = useRef(false)
+  const fromFile = useRef(before !== undefined && "file" in before.source)
   useEffect(() => () => current.current?.abort(), [])
 
   const clear = useCallback(() => {
@@ -90,18 +95,25 @@ export type SharedReading = ReturnType<typeof useReading>
 
 /**
  * Reads the link in a field once the typing pauses. `strict` says so when a text holds none; New
- * task's request may hold any words.
+ * task's request may hold any words. `known`: the link that stands there first was read already.
  */
 export function useLinkField(
   text: string,
   { read, leaveLink, refuse }: Pick<SharedReading, "read" | "leaveLink" | "refuse">,
-  { strict, enabled = true }: { strict: boolean; enabled?: boolean },
+  {
+    strict,
+    enabled = true,
+    known = false,
+  }: { strict: boolean; enabled?: boolean; known?: boolean },
 ) {
   const found = enabled ? sharedIn(text) : null
   const key = found === null ? null : JSON.stringify([found.link, found.password ?? ""])
   const other = strict && key === null && text.trim() !== ""
+  const knownKey = useRef(known ? key : null)
   useEffect(() => {
     if (key === null && !other) return
+    if (key !== null && key === knownKey.current) return leaveLink
+    knownKey.current = null
     const timer = setTimeout(
       () => {
         if (key === null) return refuse(NOT_A_LINK)

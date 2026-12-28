@@ -23,6 +23,7 @@ import { profileOf } from "../core/profile/name.ts"
 import { requiredViewIfTaken } from "../core/required-lines.ts"
 import { changesRequested } from "../core/review/notes.ts"
 import { readPlanningStart } from "../core/run/planning-start.ts"
+import { taskDesignView } from "../core/share/task-design.ts"
 import { stopViews } from "../core/stop/views.ts"
 import { isArchived } from "../core/task/archive.ts"
 import { claimedByOthers } from "../core/task/binding.ts"
@@ -67,6 +68,12 @@ import { cachedBuildLog } from "./doc-cache.ts"
 import { cachedPullRequest } from "./pull-request-poll.ts"
 import { stepPages } from "./step-pages.ts"
 import { wakeTaskSession } from "./task-wake.ts"
+
+/** The page somebody shared that the task builds from, for a task that has one. */
+async function sharedDesignOf(ctx: Ctx, task: Task): Promise<Pick<TaskDetail, "sharedDesign">> {
+  const sharedDesign = await taskDesignView(ctx, task)
+  return sharedDesign ? { sharedDesign } : {}
+}
 
 async function readVerifyFields(input: {
   ctx: Ctx
@@ -224,13 +231,15 @@ async function readTaskDetail(
   ])
   const showFlow =
     outline !== null || task.stage === "implement" || col.summary.gate?.target === folderDoc("plan")
-  const [factoryFields, stops] = await Promise.all([
+  const [factoryFields, stops, sharedDesign] = await Promise.all([
     readFactoryFields(ctx, task),
     stopViews(ctx, task),
+    sharedDesignOf(ctx, task),
   ])
   return ok({
     ...col.summary,
     ...placeFields,
+    ...sharedDesign,
     ...(col.summary.gate !== null ? { gate: col.summary.gate } : {}),
     items: col.items,
     parts: col.parts,

@@ -100,6 +100,11 @@ const SECTION_CONTENT: Record<string, (view: Awaited<ReturnType<typeof open>>) =
     await view.findByText("GitHub CLI")
     await view.findByText("Watch pull requests")
   },
+  sharing: async (view) => {
+    // Its links and key are answered by the demo's own fetch, which this App does not use.
+    await view.findByText("Your links")
+    await view.findByText("ShipStatic")
+  },
   webhooks: async (view) => {
     // The draft's three outbound webhooks, one failing, and the five deliveries; nothing is sent.
     await view.findByText("https://hooks.acme.test/qualitylayer")

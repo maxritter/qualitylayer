@@ -5,13 +5,13 @@
 // unless QUALITYLAYER_REQUIRE_RENDER=1 (as CI sets it).
 
 import { afterEach, beforeAll, describe, expect, test } from "bun:test"
+import { openReader } from "../helpers/app-by-selector.ts"
 import { findChrome, launchChrome, type Page } from "../helpers/chrome.ts"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
 import { present } from "../helpers/present"
 import { leaveAtPlan } from "../helpers/scriptedAgent.ts"
 import { ensureBuilt, type TmpRepo } from "../helpers/tmpRepo.ts"
 import { ladder } from "../helpers/walkedRepo.ts"
-import { openReader } from "../release/person-actions.ts"
 
 let repo: TmpRepo
 let cockpit: Cockpit | null = null
@@ -110,14 +110,14 @@ describe("the Plan page's header row", () => {
             reading: string | null
           }>(`(() => {
           const visible = (el) => { const r = el?.getBoundingClientRect(); return !!r && r.width > 0 && r.height > 0 && getComputedStyle(el).opacity !== '0' }
-          const actions = [...document.querySelectorAll('[data-testid="task-header-actions"] button')].filter(visible).map(el => el.getAttribute('aria-label') || el.textContent.trim())
+          const actions = [...document.querySelectorAll('[data-testid="task-head"] button')].filter(visible).map(el => el.getAttribute('aria-label') || el.textContent.trim())
           const left = document.querySelector('[aria-label^="Show the task list"], [aria-label="Expand the task list"], [aria-label="Hide the task list"], [aria-label^="Menu"]')
-          return { actions, menu: visible(document.querySelector('[data-testid="task-header-actions"] [aria-label="More"]')), left: visible(left), right: visible(document.querySelector('[data-testid="sidebar-button"]')), overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth, reading: visible(document.querySelector('.q-pick-pill')) ? document.querySelector('.q-pick-pill').getAttribute('aria-label') : null }
+          return { actions, menu: visible(document.querySelector('[data-testid="task-more"]')), left: visible(left), right: visible(document.querySelector('[data-testid="sidebar-button"]')), overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth, reading: visible(document.querySelector('.q-pick-pill')) ? document.querySelector('.q-pick-pill').getAttribute('aria-label') : null }
         })()`)
-          // Actions fold according to their measured space, including the actual title width.
+          // The row keeps the decision and the menu; everything else waits in the menu.
           const reachable = [...result.actions]
           if (result.menu) {
-            await page.click('[data-testid="task-header-actions"] [aria-label="More"]')
+            await page.click('[data-testid="task-more"]')
             await page.waitFor("document.querySelector('[role=menu] [role=menuitem]')")
             const entries = await page.evaluate<string[]>(
               "[...document.querySelectorAll('[role=menu] [role=menuitem]')].map(el=>el.textContent.trim())",
@@ -128,13 +128,13 @@ describe("the Plan page's header row", () => {
             await page.press("Escape")
           }
           expect(reachable).toEqual(
-            expect.arrayContaining(["Cost", "Show task folder", "Archive", "Delete…"]),
+            expect.arrayContaining(["Approve Plan", "Show task folder", "Archive", "Delete…"]),
           )
-          expect(reachable.some((name) => name === "Cost" || name === "What it cost")).toBe(true)
+          expect(reachable.some((name) => name.startsWith("What it cost"))).toBe(true)
           expect(
             await page.evaluate<boolean>(`(() => {
-              const host=document.querySelector('[data-testid="task-header-actions"]').getBoundingClientRect();
-              return [...document.querySelectorAll('[data-testid="task-header-actions"] button')].every(el=>{
+              const host=document.querySelector('[data-testid="task-head"]').getBoundingClientRect();
+              return [...document.querySelectorAll('[data-testid="task-head"] button')].every(el=>{
                 const box=el.getBoundingClientRect();return !box.width || (box.left>=host.left-1 && box.right<=innerWidth+1 && box.top>=host.top-1 && box.bottom<=host.bottom+1);
               });
             })()`),
@@ -158,12 +158,12 @@ describe("the Plan page's header row", () => {
 
   for (const stopAt of ["gate", "implement"] as const) {
     test.skipIf(skip)(
-      `at 1280 px, ${stopAt === "gate" ? "with the gate open" : "after approval"}: Sections and Copy are there and Copy clears the document's title`,
+      `at 1280 px, ${stopAt === "gate" ? "with the gate open" : "after approval"}: the sections and the menu with Copy stand above the document's title`,
       async () => {
         const seen = await planPage(executable as string, 1280, stopAt, async (page) => {
           await page.waitFor("document.querySelector('[data-testid=\"doc-reader\"] h1')")
           await page.waitFor(
-            "['button[aria-label=\"Copy document\"]','[data-testid=outline-button]'].every(selector=>{const box=document.querySelector(selector)?.getBoundingClientRect();return box && box.width>0 && box.height>0})",
+            "['[data-testid=task-more]','[data-testid=outline-button]'].every(selector=>{const box=document.querySelector(selector)?.getBoundingClientRect();return box && box.width>0 && box.height>0})",
           )
           return page.evaluate<{
             sections: boolean
@@ -179,7 +179,7 @@ describe("the Plan page's header row", () => {
             return {
               sections: document.querySelector('[data-testid="outline-button"]') !== null,
               column: getComputedStyle(document.querySelector('.doc-outline') ?? document.body).display,
-              copy: box(document.querySelector('button[aria-label="Copy document"]')),
+              copy: box(document.querySelector('[data-testid="task-more"]')),
               title: box(document.querySelector('[data-testid="doc-reader"] h1')),
             }
           })()`)

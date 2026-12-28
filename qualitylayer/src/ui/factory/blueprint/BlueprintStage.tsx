@@ -16,12 +16,12 @@ import { runsWithoutAgent, stageLine, stageRunner } from "../factory-words.ts"
 import { countWaiting, type ShownRun, shownTone, shownWord } from "../run-status.ts"
 
 /** Who runs a stage: an agent in a role, or QualityLayer's own commands. */
-function StageRunner({ stage }: { stage: FactoryStageDef }) {
+function StageRunner({ stage, spec }: { stage: FactoryStageDef; spec: FactorySpec }) {
   const Icon = runsWithoutAgent(stage) ? SquareTerminalIcon : BotIcon
   return (
     <span className="fac-bp-who">
       <Icon size={13} aria-hidden="true" />
-      {stageRunner(stage)}
+      {stageRunner(stage, spec.workers)}
     </span>
   )
 }
@@ -153,7 +153,7 @@ function StageCard({ spec, drawn, runs, selectedStageId, highlighted, onSelectSt
       <StageLine stage={stage} />
       <GatePills labels={gateSummariesFor(spec, stage)} />
       <div className="fac-bp-sub">
-        <StageRunner stage={stage} />
+        <StageRunner stage={stage} spec={spec} />
         {blockText ? (
           <>
             <span>·</span>
@@ -168,10 +168,12 @@ function StageCard({ spec, drawn, runs, selectedStageId, highlighted, onSelectSt
 /** A stage inside another one: a click selects the stage that holds it. */
 function InnerStage({
   stage,
+  spec,
   selected,
   onSelect,
 }: {
   stage: FactoryStageDef
+  spec: FactorySpec
   selected: boolean
   onSelect: () => void
 }) {
@@ -187,7 +189,7 @@ function InnerStage({
         </div>
         <StageLine stage={stage} />
         <div className="fac-bp-sub">
-          <StageRunner stage={stage} />
+          <StageRunner stage={stage} spec={spec} />
         </div>
       </button>
     </li>
@@ -219,6 +221,7 @@ export function BlueprintStage(props: StageProps) {
             <InnerStage
               key={childId}
               stage={child}
+              spec={props.spec}
               selected={selectedStageId === childId}
               onSelect={() => onSelectStage(id)}
             />

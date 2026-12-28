@@ -6,6 +6,7 @@ import type { ComponentCheckRecord, FactoryBuiltinCheckUse } from "../../factory
 import type { ScanKind, ScanResult } from "../code-quality/scanners/scan.ts"
 import { SCANNER_OF } from "../code-quality/scanners/scan.ts"
 import type { DeterministicVerifyReport } from "../verify-deterministic.ts"
+import { switchedOff } from "./switched-off.ts"
 
 export type CheckResult = Pick<ComponentCheckRecord, "outcome" | "summary"> &
   Partial<Pick<ComponentCheckRecord, "reason" | "findings" | "durationMs" | "exitCode">>
@@ -71,10 +72,9 @@ function scan(result: ScanResult | undefined): CheckResult {
   if (result.state === "clean") return { outcome: "passed", summary: "Nothing found", durationMs }
   if (result.state === "not_checked")
     return { outcome: "unavailable", summary: "Not run", reason: missed ?? "The scan did not run." }
-  return {
-    outcome: "not-needed",
-    summary: result.state === "off" ? "Turned off" : "No changed file it reads",
-  }
+  return result.state === "off"
+    ? switchedOff("off in Settings")
+    : { outcome: "not-needed", summary: "No changed file it reads" }
 }
 
 function codeHealth({ qlty }: DeterministicVerifyReport): CheckResult {
@@ -95,7 +95,7 @@ function codeHealth({ qlty }: DeterministicVerifyReport): CheckResult {
     }
   if (qlty.state === "not_needed")
     return { outcome: "not-needed", summary: "No changed file it reads" }
-  if (qlty.state === "off") return { outcome: "not-needed", summary: "Turned off" }
+  if (qlty.state === "off") return switchedOff("off for this run")
   if (qlty.state === "not_checked")
     return {
       outcome: "unavailable",

@@ -4,8 +4,10 @@ import { defaultPermissionChoice, taskLaunchPrompt } from "../../core/run/launch
 import { ContextDraftHandoff } from "../agent-window/conversation/ContextDraftAttachment.tsx"
 import type { ContextDraftTarget } from "../agent-window/conversation/context-draft.ts"
 import type { SubagentModels, TaskDetail } from "../api.ts"
+import { Disclosure } from "../kit/Fold.tsx"
 import { approvesOutside } from "../outside.ts"
 import { useOptionalRuns } from "../run-context.tsx"
+import { taskAgentRuns } from "../runs-api.ts"
 import { useBuildSchedules } from "../schedules-api.ts"
 import {
   AgentLaunchFields,
@@ -15,6 +17,7 @@ import {
 } from "./AgentLaunchFields.tsx"
 import { AgentTabLinks, type AgentTabTerminal, OutsideDialog } from "./AgentTab.tsx"
 import { taskApprovalReady } from "./approval-ready.ts"
+import { attachedAgent, startWay } from "./attached-agent.ts"
 import { ExistingPlanContext } from "./ExistingPlanContext.tsx"
 import { PermissionsOff } from "./PermissionsOff.tsx"
 import {
@@ -111,7 +114,7 @@ function TaskLaunchControls({
   reason,
   inApp,
   ready,
-  headerPrimary,
+  way,
   outside,
   command,
   terminal,
@@ -132,7 +135,7 @@ function TaskLaunchControls({
   reason: string | undefined
   inApp: boolean
   ready: boolean
-  headerPrimary: boolean
+  way: ReturnType<typeof startWay>
   outside: boolean
   command: string
   terminal?: AgentTabTerminal
@@ -151,7 +154,7 @@ function TaskLaunchControls({
           (await onCopy(path, "Copied the project folder")) !== false,
       }
     : {}
-  return (
+  const start = (
     <>
       <AgentLaunchFields
         scope="Task agent"
@@ -176,11 +179,11 @@ function TaskLaunchControls({
       <TaskCheckoutFolder checkout={task.checkout} />
       <button
         type="button"
-        className={headerPrimary ? "q-btn" : "q-btn primary"}
+        className={way.quiet ? "q-btn" : "q-btn primary"}
         disabled={!ready || actions.busy || !inApp || !canStart}
         onClick={() => void actions.start()}
       >
-        {actions.busy && !outside ? "Starting…" : "Start here"}
+        {actions.busy && !outside ? "Starting…" : way.label}
       </button>
       <LaunchStatusHints
         inApp={inApp}
@@ -189,6 +192,17 @@ function TaskLaunchControls({
         reason={reason}
         error={actions.error}
       />
+    </>
+  )
+  return (
+    <>
+      {way.folded ? (
+        <Disclosure className="q-task-launch-fold" head="Start another agent here">
+          {start}
+        </Disclosure>
+      ) : (
+        start
+      )}
       <AgentTabLinks terminal={terminal} onOutside={() => onOutside?.(true)} />
       <OutsideDialog
         open={outside}
@@ -202,6 +216,22 @@ function TaskLaunchControls({
         onCopy={() => void actions.copy()}
         {...outsideContext}
       />
+    </>
+  )
+}
+
+function LaunchHeading({
+  attached,
+  otherwise,
+}: {
+  attached: ReturnType<typeof attachedAgent>
+  otherwise: string
+}) {
+  if (attached === null) return <h2>{otherwise}</h2>
+  return (
+    <>
+      <h2>{attached.title}</h2>
+      <p role="status">{attached.line}</p>
     </>
   )
 }
@@ -300,11 +330,20 @@ export function TaskAgentLaunch({
       />
     )
   }
+  const attached = attachedAgent(task, Date.now())
+  const way = startWay(attached, {
+    chosen: agent,
+    resumable: taskAgentRuns(runs?.runs ?? [], task.id)[0]?.canResume === true,
+    decides: headerDecides(task),
+  })
   const awaitsPullRequest = task.stage === "shipped" && task.pullRequest?.state === "open"
   return (
     <div className="q-agent-empty-message" data-testid="task-agent-launch">
       {contextRequest}
-      <h2>{launchHeadingText(task, earlier, planning, awaitsPullRequest)}</h2>
+      <LaunchHeading
+        attached={attached}
+        otherwise={launchHeadingText(task, earlier, planning, awaitsPullRequest)}
+      />
       <TaskEndedNotice earlier={earlier} ended={ended} />
       <ExistingPlanContext task={task} />
       {!ended ? (
@@ -320,7 +359,7 @@ export function TaskAgentLaunch({
           reason={runs?.support?.reason}
           inApp={supported && own !== null}
           ready={ready}
-          headerPrimary={headerDecides(task)}
+          way={way}
           outside={outside}
           command={command}
           terminal={terminal}

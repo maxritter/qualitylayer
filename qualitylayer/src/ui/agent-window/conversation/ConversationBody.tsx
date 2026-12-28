@@ -1,7 +1,11 @@
 import { SquareTerminalIcon, XIcon } from "lucide-react"
 import type { RefObject } from "react"
 import { toast } from "sonner"
-import type { ApprovalDecision, PendingApproval } from "../../../core/conversation/types.ts"
+import type {
+  ApprovalAnswer,
+  ApprovalDecision,
+  PendingApproval,
+} from "../../../core/conversation/types.ts"
 import { writeClipboardText } from "../../clipboard.ts"
 import { WhoMark } from "../../kit/WhoMark.tsx"
 import type { RunWindow } from "../../run-context.tsx"
@@ -108,7 +112,7 @@ function LogFoot({
   onShowTerminal,
 }: {
   active: boolean
-  answer?: (approval: PendingApproval, decision: ApprovalDecision) => Promise<void>
+  answer?: (approval: PendingApproval, decision: ApprovalAnswer) => Promise<void>
   asking: readonly PendingApproval[]
   answers: readonly { id: string; text: string; at: number }[]
   showTerminalAsk: boolean
@@ -126,6 +130,7 @@ function LogFoot({
               agentName={agentName}
               answer={answer}
               onAnswered={onAnswered}
+              onShowTerminal={onShowTerminal}
             />
           ))
         : null}
@@ -173,7 +178,7 @@ export function ConversationLogBody(props: {
   failing: boolean
   earlier: { count: number; failed: boolean; show(): void }
   active: boolean
-  answer?: (approval: PendingApproval, decision: ApprovalDecision) => Promise<void>
+  answer?: (approval: PendingApproval, decision: ApprovalAnswer) => Promise<void>
   showTerminalAsk: boolean
   refresh(): void
   onAnswered(approval: PendingApproval, decision: ApprovalDecision): void

@@ -53,6 +53,7 @@ export function selectionFields(mark: ArtifactPageMark): Partial<QuickAskMark> {
       onRemove: () => controls.remove(index),
     })),
     onAddPlace: controls.add,
+    ...(controls.note ? { note: controls.note } : {}),
     ...(controls.adding ? { adding: true } : {}),
     ...(controls.prefill ? { prefill: controls.prefill } : {}),
     ...(controls.showVariations && !controls.prefill && !mark.canvas

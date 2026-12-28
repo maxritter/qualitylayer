@@ -5,10 +5,10 @@
 // Earlier wording. A multi-select question sends its picks as one answer.
 
 import { afterEach, beforeAll, expect, test } from "bun:test"
+import { waitForQuestion } from "../helpers/app-by-selector.ts"
 import { findChrome, launchChrome } from "../helpers/chrome.ts"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
 import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
-import { answerHereInstead } from "../release/person-actions.ts"
 
 beforeAll(ensureBuilt)
 let repo: TmpRepo | undefined
@@ -51,7 +51,7 @@ test("Tell me more: panel at once, the agent picks it up and republishes, the ca
   const page = await browser.open(
     `${app.base}/?token=${app.token}#/task/${encodeURIComponent(row.id)}/01-plan.md`,
   )
-  await answerHereInstead(page)
+  await waitForQuestion(page)
   await page.waitFor("document.querySelector('[data-testid=question-batch]')")
   await page.press("M")
   await page.waitFor(
@@ -138,7 +138,7 @@ test("Cancel on a member's Tell me more: the panel goes, the card is plain waiti
   const page = await browser.open(
     `${app.base}/?token=${app.token}#/task/${encodeURIComponent(row.id)}/01-plan.md`,
   )
-  await answerHereInstead(page)
+  await waitForQuestion(page)
   await page.waitFor("document.querySelector('[data-testid=question-batch]')")
   // q1 has a request; the card shows its panel.
   await page.press("M")

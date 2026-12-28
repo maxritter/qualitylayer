@@ -1,6 +1,7 @@
 import { type Ctx, err, ok } from "../../ctx.ts"
+import { readStart, startFromDesign } from "../../server/task-design.ts"
 import { keepLink, linkedRequest, taskFromLink } from "../integrations/start.ts"
-import { SHARED_PLAN_ASK } from "../interaction-docs/attachment-rules.ts"
+import { SHARED_DESIGN_ASK, SHARED_PLAN_ASK } from "../interaction-docs/attachment-rules.ts"
 import { type RepoRef, resolveRepo } from "../paths.ts"
 import { startReviewTask } from "../review/review-only-start.ts"
 import { adoptPlan } from "../share/open-plan.ts"
@@ -66,7 +67,7 @@ async function createPlanningTask(
           title: run.purpose.title,
           type: run.purpose.type === "bugfix" ? "bugfix" : "feature",
           answers: run.settings?.answers,
-          words: wordsBeside(run.purpose.request),
+          words: wordsBeside(run.purpose.request, SHARED_PLAN_ASK),
         })
       : await startNewTask(startup, repo, run)
   if (!created.ok) throw new Error(created.error.message)
@@ -75,9 +76,33 @@ async function createPlanningTask(
 
 type NewTaskRun = RunRecord & { purpose: Extract<RunRecord["purpose"], { kind: "new-task" }> }
 
-/** What the person wrote beside a plan somebody shared. */
-const wordsBeside = (request: string): string =>
-  request.startsWith(SHARED_PLAN_ASK) ? request.slice(SHARED_PLAN_ASK.length).trim() : ""
+/** What the person wrote beside a plan or a page somebody shared. */
+const wordsBeside = (request: string, ask: string): string =>
+  request.startsWith(ask) ? request.slice(ask.length).trim() : ""
+
+/** A task that builds from the shared page among the launch's files. */
+async function startDesignTask(
+  startup: Ctx,
+  repo: RepoRef,
+  { purpose, settings, launchFiles }: NewTaskRun,
+): ReturnType<typeof startTask> {
+  const file = launchFiles?.find(({ name }) => name === purpose.design)
+  if (file === undefined)
+    throw new Error("The page this task builds from is not among the launch's files")
+  const start = await readStart(await startup.fs.readFile(file.path))
+  if (!start.ok) return start
+  const words = wordsBeside(purpose.request, SHARED_DESIGN_ASK)
+  return startFromDesign(
+    startup,
+    repo,
+    { words, start: start.data },
+    {
+      ...(purpose.title !== undefined ? { title: purpose.title } : {}),
+      type: purpose.type === "bugfix" ? "bugfix" : "feature",
+      answers: settings?.answers,
+    },
+  )
+}
 
 /** The person's own plan as the launch carries it: pasted bytes or a file. */
 async function planSource(startup: Ctx, original: { name: string; path: string }) {
@@ -97,6 +122,7 @@ async function startNewTask(startup: Ctx, repo: RepoRef, run: NewTaskRun) {
       ...(purpose.title !== undefined ? { title: purpose.title } : {}),
       ...(settings?.answers !== undefined ? { answers: settings.answers } : {}),
     })
+  if (purpose.design !== undefined) return startDesignTask(startup, repo, run)
   if (purpose.from !== undefined) return startLinkedTask(startup, repo, run, purpose.from)
   return startTask(startup, repo, purpose.request, {
     title: purpose.title,

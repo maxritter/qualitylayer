@@ -10,6 +10,8 @@ const rtl = await mountDom()
 const { ReviewWorkspace, viewedCount } = await import(
   "../../src/ui/review-workspace/ReviewWorkspace.tsx"
 )
+const { loadTaskBars, pickCodeView } = await import("../helpers/task-bars.tsx")
+const TaskBars = await loadTaskBars()
 const { loadDiffsFrom } = await import("../../src/ui/review-workspace/load.ts")
 const { sourceMarkdownHtml } = await import("../../src/ui/review-workspace/source.tsx")
 afterEach(() => rtl.cleanup())
@@ -28,7 +30,6 @@ function render(overrides: Partial<Props> = {}) {
     file.stamp ??= `stamp-${file.path}`
   const props: Props = {
     taskId: "updates",
-    title: "Review update",
     view,
     comments: [],
     deciding: true,
@@ -37,12 +38,12 @@ function render(overrides: Partial<Props> = {}) {
     onClose: mock(),
     ...overrides,
   }
-  const rendered = rtl.render(<ReviewWorkspace {...props} />)
+  const rendered = rtl.render(<ReviewWorkspace {...props} />, { wrapper: TaskBars })
   return { ...rendered, props, files: view.slices.flatMap((slice) => slice.files) }
 }
 const click = (name: string) => rtl.fireEvent.click(rtl.screen.getByRole("button", { name }))
 
-test("the bulk pair reads Mark all viewed and Reset viewed, and the reading groups carry no label words (LATE-16)", async () => {
+test("the bulk pair reads Mark all viewed and Reset viewed, and the View menu leads each choice with its icon", async () => {
   const { files } = render()
   await rtl.waitFor(() => expect(FakeCodeView.last?.items).toHaveLength(files.length))
   const all = rtl.screen.getByRole("button", { name: "Mark all viewed" })
@@ -51,13 +52,21 @@ test("the bulk pair reads Mark all viewed and Reset viewed, and the reading grou
   expect(clear.textContent).toBe("Reset viewed")
   expect(all.querySelector("svg")).not.toBeNull()
   expect(clear.querySelector("svg")).not.toBeNull()
-  const controls = document.querySelector(".rw-reading-controls") as HTMLElement
-  expect(controls.querySelector(".rw-mode > span")).toBeNull()
-  expect(controls.querySelector('fieldset[title^="Files shown"]')).not.toBeNull()
-  expect(controls.querySelector('fieldset[title^="View"]')).not.toBeNull()
+  click("View")
+  const menu = await rtl.screen.findByRole("menu")
+  const choices = [...menu.querySelectorAll("[role^=menuitem]")]
+  expect(choices.map((each) => each.textContent)).toEqual(
+    expect.arrayContaining(["All files", "One file", "Diff", "Full file", "File tree"]),
+  )
+  for (const each of choices) expect(each.querySelector("svg")).not.toBeNull()
+  expect(
+    choices
+      .filter((each) => each.getAttribute("aria-checked") === "true")
+      .map((each) => each.textContent),
+  ).toEqual(expect.arrayContaining(["All files", "Diff"]))
 })
 
-test("all and filtered marks reverse without changing excluded revisions, and Finish does not approve", async () => {
+test("all and filtered marks reverse without changing excluded revisions", async () => {
   const { props, files } = render()
   await rtl.waitFor(() => expect(FakeCodeView.last?.items).toHaveLength(files.length))
   click("Mark all viewed")
@@ -88,9 +97,7 @@ test("all and filtered marks reverse without changing excluded revisions, and Fi
   rtl.fireEvent.click(slice)
   expect(slice.checked).toBe(false)
   click("Mark all viewed")
-  click("Finish code review")
   expect(viewedCount(props.taskId, props.view)).toBe(files.length)
-  expect(props.onClose).toHaveBeenCalledTimes(1)
   const changed = {
     ...props.view,
     slices: props.view.slices.map((group) => ({
@@ -402,7 +409,7 @@ test("full-source checks echoed revision and deleted-side marks retain exact tex
   await rtl.waitFor(() =>
     expect(FakeCodeView.last?.items.some((item) => item.id === file.path)).toBe(true),
   )
-  click("Full file")
+  await pickCodeView(rtl, "Full file")
   await rtl.waitFor(() => expect(loadSource).toHaveBeenCalledTimes(1))
   expect(loadSource.mock.calls[0]?.[0]).toEqual({
     path: file.path,
@@ -446,7 +453,7 @@ test("a mismatched exact-source response is unavailable and never falls back to 
     }),
   })
   await rtl.waitFor(() => expect(FakeCodeView.last?.items.length).toBeGreaterThan(0))
-  click("Full file")
+  await pickCodeView(rtl, "Full file")
   expect((await rtl.screen.findByRole("alert")).textContent).toContain("file revision changed")
   expect(FakeCodeView.last?.items).toHaveLength(0)
   expect(document.body.textContent).not.toContain("do not display this")
@@ -485,7 +492,7 @@ test("literal pipe paths retain exact new/old marks in diff and full-file modes"
         })
         await rtl.waitFor(() => expect(FakeCodeView.last?.items).toHaveLength(1))
         if (mode === "file") {
-          click("Full file")
+          await pickCodeView(rtl, "Full file")
           await rtl.waitFor(() =>
             expect((FakeCodeView.last?.items[0] as { type?: string })?.type).toBe("file"),
           )

@@ -7,7 +7,9 @@ import { mountDom, type Rtl, unmountDom } from "../helpers/dom.ts"
 const rtl: Rtl = await mountDom()
 const { factKind } = await import("../../src/ui/turn/fact-kind.ts")
 const { BatchStrip } = await import("../../src/ui/turn/BatchStrip.tsx")
-const { ReaderBar } = await import("../../src/ui/sidebar/ReaderBar.tsx")
+const { FileInBar } = await import("../../src/ui/docs/FileInBar.tsx")
+const { loadTaskBars } = await import("../helpers/task-bars.tsx")
+const TaskBars = await loadTaskBars()
 const { DocReader } = await import("../../src/ui/reader/DocReader.tsx")
 const { PreviewHeader, UpdatedAgo } = await import("../../src/ui/artifact/PreviewControls.tsx")
 const { DecisionCard } = await import("../../src/ui/turn/DecisionCard.tsx")
@@ -48,16 +50,17 @@ describe("the batch strip", () => {
   })
 })
 
-describe("the Reader's one bar", () => {
-  test("the document's tools sit in the bar under the file's name, with Copy path in the Copy menu", async () => {
+describe("a file read in the page's place", () => {
+  test("the task's rows name it, lead back, and hold its tools; the document draws no row of its own", async () => {
     const copied = mock()
+    const back = mock()
     const view = rtl.render(
-      <div>
-        <ReaderBar
+      <TaskBars>
+        <FileInBar
           detail={{ id: "t", dir: "/work/t" } as never}
           name="01-plan.md"
           file={{ name: "01-plan.md", exists: true } as never}
-          back={{ label: "Plan", onClick: () => {} }}
+          back={{ label: "Plan", onClick: back }}
           api={{ openFile: async () => ({}) } as never}
           onCopy={copied}
         />
@@ -65,20 +68,22 @@ describe("the Reader's one bar", () => {
           markdown={"## One\n\ntext\n\n## Two\n\ntext\n\n## Three\n\ntext"}
           theme="light"
           loadArtifact={async () => ""}
+          inBar
           tools={<button type="button">On this page</button>}
         />
-      </div>,
+      </TaskBars>,
     )
-    const bar = view.getByTestId("reader-bar")
-    await rtl.waitFor(() =>
-      expect(bar.querySelector('[data-testid="reader-tools"] button')).not.toBeNull(),
-    )
-    // The reader draws no second row of its own, and the bar's icon row leaves out Copy path.
     expect(view.queryByTestId("doc-tools")).toBeNull()
-    expect(rtl.within(bar).getByRole("button", { name: "On this page" })).toBeTruthy()
-    expect(rtl.within(bar).getByRole("button", { name: "Copy document" })).toBeTruthy()
-    expect(rtl.within(bar).queryByRole("button", { name: "Copy path" })).toBeNull()
-    expect(rtl.within(bar).getByRole("button", { name: "Open file" })).toBeTruthy()
+    const tools = rtl.within(view.getByTestId("page-tools"))
+    expect(tools.getByRole("button", { name: "On this page" })).toBeTruthy()
+    rtl.fireEvent.click(view.getByRole("button", { name: "Back to Plan" }))
+    expect(back).toHaveBeenCalledTimes(1)
+    rtl.fireEvent.click(view.getByRole("button", { name: "More" }))
+    const menu = rtl.within(await rtl.screen.findByRole("menu"))
+    expect(menu.getByRole("menuitem", { name: "Copy as" })).toBeTruthy()
+    expect(menu.getByRole("menuitem", { name: "Open file" })).toBeTruthy()
+    rtl.fireEvent.click(menu.getByRole("menuitem", { name: "Copy path" }))
+    expect(copied).toHaveBeenCalledWith("/work/t/01-plan.md", "Copied the path")
   })
   test("a document with no bar keeps its tools in one row at the top of its page", () => {
     const view = rtl.render(

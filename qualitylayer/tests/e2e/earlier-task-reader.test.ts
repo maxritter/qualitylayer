@@ -216,7 +216,7 @@ test.skipIf(skip)(
         await webExpect(page.getByRole("navigation", { name: "The task’s steps" })).toHaveCount(0)
         const files = page.getByRole("tab", { name: "Files", exact: true })
         if (!(await files.isVisible()))
-          await page.getByRole("button", { name: "Show the sidebar", exact: true }).click()
+          await page.getByRole("button", { name: /Show the agent and files$/ }).click()
         await files.click()
         const pane = page.getByTestId("files-tab")
         await webExpect(pane.getByTestId("document-row")).toHaveCount(

@@ -1,6 +1,8 @@
 // What one page of a draft brings to its lasting artifact: the page, the files it uses, the conflicts.
+
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
+import { packPage } from "../../server/artifact-pack.ts"
 import {
   DESIGN_ENTRY,
   type DraftOn,
@@ -11,7 +13,6 @@ import {
 } from "./format.ts"
 import type { Inspector, OtherDrafts } from "./lasting-fold-plan.ts"
 import { type Draft, safeRel } from "./lasting-write.ts"
-import { packArtifactPage } from "./pack.ts"
 
 function classifyBaseConflict(
   began: string | undefined,
@@ -55,7 +56,7 @@ async function listDesignTreeFiles(dir: string): Promise<string[]> {
 async function dependencyFiles({ draft }: PagePlanContext, file: string): Promise<string[]> {
   if (draft.config === null) return []
   if (file === DESIGN_ENTRY) return listDesignTreeFiles(draft.dir)
-  const used = await packArtifactPage(draft.dir, file, async () => "")
+  const used = await packPage(draft.dir, file)
   return used.ok ? used.data.files.filter(safeRel) : []
 }
 

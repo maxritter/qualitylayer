@@ -1,10 +1,11 @@
-// What stands in the quiet line under a stop's title: small buttons, each a few words, each opening its
-// panel under the line, one at a time. A button with nothing behind it is not there.
+// What a stop has to say beside its facts: a few words each in the task's first row, each opening its
+// panel under them, one at a time. One with nothing behind it is not there.
 
 import type { LucideIcon } from "lucide-react"
 import {
   FileTextIcon,
   HistoryIcon,
+  MessageSquareIcon,
   MessageSquareReplyIcon,
   PenIcon,
   PenLineIcon,
@@ -12,16 +13,17 @@ import {
   Trash2Icon,
   UserCheckIcon,
 } from "lucide-react"
-import { createContext, type ReactNode, useContext, useState } from "react"
+import { type ReactNode, useState } from "react"
 import { textsChanged } from "../../../core/artifact/page-changes.ts"
 import type { Comment } from "../../../core/gate/comments.ts"
 import type { StopPage } from "../../../core/stop/types.ts"
 import { OriginalPlan } from "../../adoption/AdoptedPages.tsx"
 import type { Api, TaskDetail } from "../../api.ts"
+import { editCount } from "../../artifact/edit/edit-notes.ts"
 import { ChangeCard } from "../../FocusQuestion.tsx"
 import { hhmm } from "../../focus-question-model.ts"
-import { Disclosure } from "../../kit/Fold.tsx"
 import { InlineMarkdown } from "../../reader/DocReader.tsx"
+import { BarFact } from "../../shell/bar-slots.tsx"
 import { MarkdownPreview } from "../../shell/MarkdownPreview.tsx"
 import type { StepLive } from "../../step-page/live.ts"
 import { type ReviewView, reviewMeta } from "../plan/plan-reviews.ts"
@@ -30,59 +32,51 @@ import type { DecidedRow } from "./decided-rows.ts"
 import type { CommentPlace } from "./page-comments.ts"
 import type { PlanAmend } from "./plan-amends.ts"
 
-type OpenLine = { open: string | null; show: (id: string | null) => void }
-
-const OpenLineContext = createContext<OpenLine>({ open: null, show: () => undefined })
-
-/** The buttons of one line. Whoever draws it holds which panel is open, so opening one closes another. */
-export function StopLines({ open, show, children }: OpenLine & { children: ReactNode }) {
-  return <OpenLineContext value={{ open, show }}>{children}</OpenLineContext>
+/** Their order in the row, after what the records say of the result (StopFactsLine). */
+const RANK = {
+  "second-opinion": 30,
+  "changed-after-approval": 32,
+  "document-revisions": 34,
+  "decided-with-you": 40,
+  "stop-screens": 50,
+  "stop-comments": 60,
+  "original-line": 70,
 }
 
 export function StopLine({
-  icon: Icon,
+  icon,
   words,
   count,
   title,
   testId,
-  whenOpen = false,
+  wide = false,
   children,
 }: {
   icon: LucideIcon
   words: string
+  /** Said first, in full ink. */
   count?: number
-  /** The rest of the sentence, as the button's tooltip. */
+  /** The rest of the sentence, as its tooltip. */
   title?: string | undefined
-  /** Its test id, and its name among the line's panels. */
-  testId: string
-  /** What it holds has to be read first, so it is there from the first time it is opened. */
-  whenOpen?: boolean
+  /** Its name in the row, and its test id. */
+  testId: keyof typeof RANK
+  /** What it holds stands side by side and wants the room there is. */
+  wide?: boolean
   children: ReactNode
 }) {
-  const { open, show } = useContext(OpenLineContext)
-  const [opened, setOpened] = useState(false)
   return (
-    <Disclosure
-      className="stop-line"
-      data-testid={testId}
-      open={open === testId}
-      onToggle={(event) => {
-        if (event.currentTarget.open) {
-          setOpened(true)
-          show(testId)
-        } else if (open === testId) show(null)
-      }}
-      summaryProps={{ title }}
-      head={
-        <>
-          <Icon className="size-3.5 stop-line-icon" aria-hidden="true" />
-          <span className="stop-line-word">{words}</span>
-          {count !== undefined ? <span className="stop-line-n">{count}</span> : null}
-        </>
-      }
+    <BarFact
+      id={testId}
+      rank={RANK[testId]}
+      icon={icon}
+      strong={count === undefined ? undefined : String(count)}
+      words={words}
+      title={title}
     >
-      <div className="stop-panel">{whenOpen && !opened ? null : children}</div>
-    </Disclosure>
+      <div className="stop-panel" data-testid={testId} data-wide={wide || undefined}>
+        {children}
+      </div>
+    </BarFact>
   )
 }
 
@@ -107,7 +101,7 @@ export function DecidedLine({
   return (
     <StopLine
       icon={UserCheckIcon}
-      words="Decided with you"
+      words="decided with you"
       count={rows.length}
       testId="decided-with-you"
     >
@@ -183,7 +177,7 @@ export function AmendsLine({ amends }: { amends: readonly PlanAmend[] }) {
   return (
     <StopLine
       icon={PenLineIcon}
-      words="Changed after your approval"
+      words="changed after your approval"
       count={amends.length}
       title={amends.at(-1)?.note}
       testId="changed-after-approval"
@@ -258,7 +252,7 @@ export function CommentsLine({
   return (
     <StopLine
       icon={MessageSquareReplyIcon}
-      words={comments.length === 1 ? "Your comment" : "Your comments"}
+      words={comments.length === 1 ? "comment of yours" : "comments of yours"}
       count={comments.length}
       title={held ? "Sent with your decision" : "Sent to the agent"}
       testId="stop-comments"
@@ -298,6 +292,23 @@ export function CommentsLine({
         })}
       </ol>
     </StopLine>
+  )
+}
+
+/** Comments of the Plan's page that its agent has not got: Edit has them. */
+export function UnsentLine({ count, onOpen }: { count: number; onOpen: () => void }) {
+  if (count === 0) return null
+  return (
+    <BarFact
+      id="unsent-comments"
+      rank={1}
+      icon={MessageSquareIcon}
+      strong={editCount(0, count)}
+      words="not sent"
+      tone="warn"
+      title="Open Edit to send or remove them"
+      onOpen={onOpen}
+    />
   )
 }
 

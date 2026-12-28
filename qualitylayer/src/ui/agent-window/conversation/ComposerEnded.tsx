@@ -102,7 +102,7 @@ export function ComposerEnded({
             disabled={busy || commandBusy || !canResume}
             onClick={onResume}
           >
-            Resume previous
+            Continue previous
           </button>{" "}
           <FreshRecoveryActions
             viewer={viewer}

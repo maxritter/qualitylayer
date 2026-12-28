@@ -34,6 +34,7 @@ import { NotificationsTab } from "./settings/Notifications.tsx"
 import { onReveal, settleReveal, showRow, takeReveal } from "./settings/reveal.ts"
 import { SessionsTab } from "./settings/Sessions.tsx"
 import { sectionOf } from "./settings/sections.ts"
+import { SharingTab } from "./settings/sharing/Sharing.tsx"
 import { UsageTab } from "./settings/Usage.tsx"
 import { WebhooksTab } from "./settings/Webhooks.tsx"
 import type { Updates } from "./Updates.tsx"
@@ -158,6 +159,7 @@ const BODIES: Record<string, (body: Body) => ReactNode> = {
     <NotificationsTab config={body.config} inApp={body.inApp} onChange={body.onChange} />
   ),
   source: (body) => <GitTab config={body.config} api={body.api} onChange={body.onChange} />,
+  sharing: () => <SharingTab />,
   permissions: (body) => (
     <ComponentTrustTab
       componentApi={body.componentApi ?? body.factoryApi?.components}

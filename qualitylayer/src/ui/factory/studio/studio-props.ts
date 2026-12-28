@@ -4,8 +4,9 @@ import type { StandardDefaultsApi } from "../../api-factories.ts"
 import type { CopyRequest } from "../FactoryCopyDialog.tsx"
 import type { FactoryNav, FactoryPageProps, FactoryProject } from "../FactoryPage.tsx"
 
-/** The side panel of one factory: its Config, or the agent. */
-export type SidePanel = { factory: string; tab: "config" | "agent" }
+/** What the panel beside the drawing shows: the settings, with the field to ask open, or the agent. */
+export type PanelSide = "settings" | "ask" | "agent"
+export type SidePanel = { factory: string; side: PanelSide }
 
 export const panelKey = (projectId: string, factoryId: string): string =>
   `${projectId} ${factoryId}`

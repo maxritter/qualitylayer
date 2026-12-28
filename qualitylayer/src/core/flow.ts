@@ -24,7 +24,7 @@ export const FLOW_STEPS: readonly FlowStep[] = [
   {
     id: "implement",
     label: "Implement",
-    caption: "Agents cut it into slices and build it test first.",
+    caption: "Agents split it into steps and build it test first.",
     you: null,
   },
   {

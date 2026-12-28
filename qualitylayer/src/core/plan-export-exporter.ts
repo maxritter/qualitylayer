@@ -5,6 +5,12 @@ import type { Ctx } from "../ctx.ts"
 import { artifactMeta } from "./artifact/format.ts"
 import { parseArtifactReference } from "./artifact/reference.ts"
 import { artifactReferenceRevision, artifactReferenceSource } from "./artifact/reference-source.ts"
+import {
+  classicMermaid,
+  DIAGRAM_SECTION,
+  DIAGRAM_WIDTH,
+  diagramPage,
+} from "./diagram-drawing-page.ts"
 import { currentPlanAsset } from "./plan-assets.ts"
 import type {
   Approval,
@@ -14,13 +20,7 @@ import type {
   RenderJob,
 } from "./plan-export.ts"
 import { validateImageTarget } from "./plan-export-inline.ts"
-import {
-  classicMermaid,
-  DIAGRAM_SECTION,
-  DIAGRAM_WIDTH,
-  diagramPage,
-  pictureProblem,
-} from "./plan-export-picture.ts"
+import { pictureProblem } from "./plan-export-picture.ts"
 import type { Task } from "./task/store.ts"
 
 const IMAGE_MAX_BYTES = 25 * 1024 * 1024

@@ -89,7 +89,24 @@ describe("the grammar helpers", () => {
       { state: "skipped", result: "not needed" },
     )
     expect(skipped[1]?.state).toBe("skipped")
-    expect(stagesText(skipped)).toContain("4. Recheck · skipped · not needed")
+    expect(stagesText(skipped)).toContain("2. Independent review · Not needed\n")
+    expect(stagesText(skipped)).toContain("4. Recheck · Not needed")
+    // The reason stands with it, and a check that is switched off is never called not needed.
+    const because = (result: string) =>
+      stagesText(
+        stageRows(
+          lanes.map((lane) =>
+            lane.id === "judge" ? { ...lane, state: "skipped" as const, result } : lane,
+          ),
+          { state: "skipped", result: "not needed" },
+        ),
+      )
+    expect(because("not run · the change is small")).toContain(
+      "2. Independent review · Not needed · the change is small\n",
+    )
+    expect(because("not run · off in Settings")).toContain(
+      "2. Independent review · Not run · off in Settings\n",
+    )
   })
 })
 

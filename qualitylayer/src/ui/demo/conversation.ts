@@ -5,11 +5,11 @@ import type {
   ConversationPage,
   ConversationSnapshot,
   ConversationUsage,
-  PendingApproval,
 } from "../../core/conversation/types.ts"
 import type { TurnChanges } from "../../core/run/turn-snapshots.ts"
 import type { RunWindow } from "../run-context.tsx"
 import { runTaskId } from "../runs-api.ts"
+import { demoApproval } from "./approval.ts"
 import { asksForCap, CAP_ANSWER } from "./cap-request.ts"
 import type { DemoScene } from "./conversation-scene.ts"
 import { galleryConversation, galleryTurnChanges } from "./gallery-conversation.ts"
@@ -393,19 +393,6 @@ export function demoAnswered(run: string) {
 /** Back to the start: the request waits again. */
 export function demoForgetAnswers() {
   answered.clear()
-}
-
-/** The one request the "waiting" moment shows: a command the agent asks to run. */
-function demoApproval(agent: PendingApproval["agent"]): PendingApproval {
-  return {
-    id: "a1b2c3d4e5f60718293a4b5c6d7e8f90",
-    agent,
-    name: "Bash",
-    tool: "shell",
-    target: "bun test services/ledger --coverage",
-    canAllowSession: true,
-    createdAt: new Date().toISOString(),
-  }
 }
 
 /** Events one read of a long session carries; the rest waits behind "Show earlier". */

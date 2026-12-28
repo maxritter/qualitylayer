@@ -1,16 +1,11 @@
-// The Blueprint tab: the drawing or the draft's text, with Config or the agent beside it.
+// The Blueprint tab: the drawing or the draft's text, with the settings or the agent beside it.
 import { FactoryBlueprint } from "../FactoryBlueprint.tsx"
 import { FactoryDiff } from "../FactoryDiff.tsx"
+import { mistake } from "./last-valid.ts"
 import { StudioSidePanel } from "./StudioSidePanel.tsx"
-import { panelKey, type SidePanel, type StudioProps } from "./studio-props.ts"
+import type { StudioProps } from "./studio-props.ts"
 import type { LoadedFactory } from "./studio-state.ts"
 import type { Studio } from "./use-studio.ts"
-
-/** The side the person chose; until then the agent's while it has a session or a draft here. */
-function sideOf(panel: SidePanel | null, { projectId, activeFactoryId, session }: Studio) {
-  if (panel?.factory === panelKey(projectId, activeFactoryId)) return panel.tab
-  return session.run || session.draft ? "agent" : "config"
-}
 
 function Drawing({
   studio,
@@ -20,6 +15,7 @@ function Drawing({
   loaded: LoadedFactory
 }) {
   const { api, activeRef, changes, stages, draftYaml, detail, runs, view, yaml, edits } = studio
+  const line = spec.builtIn ? undefined : mistake(spec)?.line
   const readingYaml = yaml.loading || (yaml.content === "" && !edits.dirty)
   return (
     <FactoryBlueprint
@@ -34,7 +30,8 @@ function Drawing({
       yamlContent={draftYaml ?? yaml.content}
       yamlDigest={yaml.digest}
       yamlLoading={!draftYaml && readingYaml}
-      yamlReadOnly={spec.builtIn || changes !== null}
+      yamlReadOnly={spec.builtIn || changes !== null || studio.agentStarts}
+      {...(line ? { yamlMistake: line } : {})}
       yamlDirty={edits.dirty && !spec.builtIn}
       onYamlDiscard={edits.discard}
       onYamlChange={edits.type}
@@ -65,12 +62,11 @@ export function StudioWorkspace({
   loaded: LoadedFactory
 }) {
   const { changes, settling, view } = studio
-  const side = sideOf(props.panel, studio)
   const split = view.mode === "split"
   return (
     <div
       className="fac-workspace"
-      data-side={side}
+      data-side={studio.side}
       data-no-inspector={split ? "true" : undefined}
       style={{ ["--fac-panel-w" as string]: `${view.panelWidth.width}px` }}
     >
@@ -79,7 +75,7 @@ export function StudioWorkspace({
       ) : (
         <Drawing studio={studio} loaded={loaded} />
       )}
-      {split ? null : <StudioSidePanel props={props} studio={studio} loaded={loaded} tab={side} />}
+      {split ? null : <StudioSidePanel props={props} studio={studio} loaded={loaded} />}
     </div>
   )
 }

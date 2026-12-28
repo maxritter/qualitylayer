@@ -2,7 +2,12 @@
 // never markup.
 
 import { describe, expect, test } from "bun:test"
-import { changesMessage, pageChanges, textsChanged } from "../../src/core/artifact/page-changes.ts"
+import {
+  changesMessage,
+  pageChanges,
+  textsChanged,
+  wroteOnPage,
+} from "../../src/core/artifact/page-changes.ts"
 import { changePageStyle, changePageText, inlineRuns } from "../../src/core/artifact/page-text.ts"
 import { pageUnits } from "../../src/core/artifact/page-units.ts"
 
@@ -195,6 +200,35 @@ describe("what the agent is told", () => {
     expect(textsChanged(words)).toBe(2)
     expect(textsChanged(changesMessage(changes.slice(0, 1), { file: "a.html" }))).toBe(1)
     expect(textsChanged("I changed my mind on the invoice")).toBeNull()
+  })
+
+  test("a text the person changed is theirs as a whole, and nothing else on the page is", () => {
+    const long = `${"Long text. ".repeat(90)}Use the new template.`
+    const words = changesMessage(
+      [
+        {
+          under: "Bill",
+          before: "Drop XML support; use red.",
+          after: "Drop XML support; use blue.",
+        },
+        {
+          under: "Bill",
+          before: "After: Drop PDF",
+          after: "After: Drop PDF",
+          look: "aligned right",
+        },
+        { under: "Bill", before: "Old", after: "One\n   After: Drop CSV" },
+        { under: "Bill", before: "Gone", after: "" },
+        { under: "Bill", before: "Short", after: long },
+      ],
+      { file: "a.html" },
+    )
+    const shown = words.split("   After: ").at(-1) ?? ""
+    for (const whole of ["Drop XML support; use blue.", "One After: Drop CSV", shown])
+      expect(wroteOnPage(words, whole)).toBe(true)
+    for (const other of ["Drop XML support", "Drop PDF", "Drop CSV", "Gone", "aligned right"])
+      expect(wroteOnPage(words, other)).toBe(false)
+    expect(wroteOnPage("Ship it all.", "Ship it all.")).toBeNull()
   })
 
   test("a page whose elements moved is told by the words that went and came", () => {

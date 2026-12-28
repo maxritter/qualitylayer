@@ -14,7 +14,7 @@ import {
   test,
 } from "bun:test"
 import type {
-  ApprovalDecision,
+  ApprovalAnswer,
   ConversationEvent,
   ConversationPage,
   ConversationSnapshot,
@@ -25,6 +25,7 @@ import type { AttachmentType } from "../../src/core/interaction-docs/attachments
 import type { HostFrame } from "../../src/core/run/protocol.ts"
 import type { TerminalOptions } from "../../src/ui/agent-window/view.ts"
 import type { RunAdapter, RunWindow } from "../../src/ui/run-context.tsx"
+import { CONVERSATION_TAB } from "../helpers/conversation-tab.ts"
 import { mountDom, type Rtl, unmountDom } from "../helpers/dom.ts"
 import { layOutScroll } from "../helpers/scroll-layout.ts"
 
@@ -186,7 +187,7 @@ type Options = {
   onOpenTaskFile?: (task: string, name: string) => void
   accepts?: boolean
   /** What sending the person's answer to a permission does; it goes through by default. */
-  answers?: (approval: string, decision: ApprovalDecision) => Promise<void>
+  answers?: (approval: string, decision: ApprovalAnswer) => Promise<void>
   files?: RunAdapter["attachFiles"]
   /** The turns before an event, and one event whole; the server has neither when absent. */
   earlier?: (before: string) => Promise<ConversationPage | undefined>
@@ -243,9 +244,8 @@ function show(value: RunWindow = run(), options: Options = {}) {
     }
   })
   const conversationClosed = mock(async (_run: RunWindow) => {})
-  const answerApproval = mock(
-    async (_run: RunWindow, approval: string, decision: ApprovalDecision) =>
-      options.answers?.(approval, decision),
+  const answerApproval = mock(async (_run: RunWindow, approval: string, decision: ApprovalAnswer) =>
+    options.answers?.(approval, decision),
   )
   const adapter: RunAdapter = {
     list: async () => [value],
@@ -309,7 +309,7 @@ function show(value: RunWindow = run(), options: Options = {}) {
     get options() {
       return attached
     },
-    viewTab: (name: string) => view.getByRole("tab", { name }),
+    viewTab: (name: string | RegExp) => view.getByRole("tab", { name }),
     log: () =>
       view.queryByRole("log", {
         name: `${value.agent === "codex" ? "Codex" : "Claude Code"} conversation`,
@@ -374,11 +374,11 @@ test("the switch sits right before Agent controls and Terminal is chosen for an 
   expect(group.closest(".rs-top")).toBe(controls.closest(".rs-top"))
   expect(group.querySelectorAll('[role="tab"]')).toHaveLength(3)
   expect(h.viewTab("Terminal").getAttribute("aria-selected")).toBe("true")
-  expect(h.viewTab("Conversation").getAttribute("aria-selected")).toBe("false")
-  expect(h.viewTab("Conversation").textContent).toBe("Conversation")
+  expect(h.viewTab(CONVERSATION_TAB).getAttribute("aria-selected")).toBe("false")
+  expect(h.viewTab(CONVERSATION_TAB).textContent).toBe("Conversation")
   // Only the checked radio is a tab stop.
   expect(h.viewTab("Terminal").tabIndex).toBe(0)
-  expect(h.viewTab("Conversation").tabIndex).toBe(-1)
+  expect(h.viewTab(CONVERSATION_TAB).tabIndex).toBe(-1)
 })
 
 test("a persisted launch view wins over global defaults in a fresh window, while old runs retain fallback", async () => {
@@ -387,25 +387,25 @@ test("a persisted launch view wins over global defaults in a fresh window, while
   launched.settings = { ...launched.settings, agentView: "conversation" }
   const first = show(launched, { agentView: "terminal" })
   await first.ready()
-  expect(first.viewTab("Conversation").getAttribute("aria-selected")).toBe("true")
+  expect(first.viewTab(CONVERSATION_TAB).getAttribute("aria-selected")).toBe("true")
   rtl.fireEvent.click(first.viewTab("Terminal"))
   expect(first.viewTab("Terminal").getAttribute("aria-selected")).toBe("true")
   first.view.unmount()
   sessionStorage.clear()
   const fresh = show(launched, { agentView: "terminal" })
   await fresh.ready()
-  expect(fresh.viewTab("Conversation").getAttribute("aria-selected")).toBe("true")
+  expect(fresh.viewTab(CONVERSATION_TAB).getAttribute("aria-selected")).toBe("true")
   fresh.view.unmount()
   const old = show(run(), { agentView: "conversation" })
   await old.ready()
-  expect(old.viewTab("Conversation").getAttribute("aria-selected")).toBe("true")
+  expect(old.viewTab(CONVERSATION_TAB).getAttribute("aria-selected")).toBe("true")
 })
 
 test("switching draws the conversation instead of the terminal, which stays attached underneath", async () => {
   const h = show(run(), { reads: [snapshot([user("u1", "Plan the change"), say("a1", "On it.")])] })
   await h.ready()
   expect(h.frame()?.hidden).toBe(false)
-  rtl.act(() => rtl.fireEvent.click(h.viewTab("Conversation")))
+  rtl.act(() => rtl.fireEvent.click(h.viewTab(CONVERSATION_TAB)))
   const log = await h.view.findByRole("log", { name: "Codex conversation" })
   expect(log.textContent).toContain("Plan the change")
   expect(h.frame()?.hidden).toBe(true)
@@ -426,7 +426,7 @@ test("switching draws the conversation instead of the terminal, which stays atta
 test("a window follows the default from Settings until the person switches it", async () => {
   const h = show(run(), { agentView: "conversation", reads: [snapshot([user("u1", "Hi")])] })
   await h.ready()
-  expect(h.viewTab("Conversation").getAttribute("aria-selected")).toBe("true")
+  expect(h.viewTab(CONVERSATION_TAB).getAttribute("aria-selected")).toBe("true")
   await h.view.findByRole("log", { name: "Codex conversation" })
   expect(h.frame()?.hidden).toBe(true)
 })
@@ -435,9 +435,9 @@ test("arrow keys move between the two options", async () => {
   const h = show(run(), { reads: [snapshot([user("u1", "Hi")])] })
   await h.ready()
   rtl.act(() => rtl.fireEvent.keyDown(h.viewTab("Terminal"), { key: "ArrowLeft" }))
-  expect(h.viewTab("Conversation").getAttribute("aria-selected")).toBe("true")
-  expect(document.activeElement).toBe(h.viewTab("Conversation"))
-  rtl.act(() => rtl.fireEvent.keyDown(h.viewTab("Conversation"), { key: "ArrowRight" }))
+  expect(h.viewTab(CONVERSATION_TAB).getAttribute("aria-selected")).toBe("true")
+  expect(document.activeElement).toBe(h.viewTab(CONVERSATION_TAB))
+  rtl.act(() => rtl.fireEvent.keyDown(h.viewTab(CONVERSATION_TAB), { key: "ArrowRight" }))
   expect(h.viewTab("Terminal").getAttribute("aria-selected")).toBe("true")
   expect(document.activeElement).toBe(h.viewTab("Terminal"))
 })
@@ -447,7 +447,7 @@ test("arrow keys move between the two options", async () => {
 test("the switch names Conversation and Terminal until the tab row is measured short of room", async () => {
   const h = show(run(), { phone: true })
   await h.ready()
-  const conversation = h.viewTab("Conversation")
+  const conversation = h.viewTab(CONVERSATION_TAB)
   expect(conversation.textContent).toBe("Conversation")
   expect(conversation.getAttribute("aria-label")).toBe("Conversation")
   expect(h.viewTab("Terminal").textContent).toBe("Terminal")
@@ -456,7 +456,7 @@ test("the switch names Conversation and Terminal until the tab row is measured s
 test("another agent has the terminal only, and a plain shell has no switch", async () => {
   const other = show(run({ agent: "other", resumeLine: "agent" }))
   await other.ready()
-  const off = other.viewTab("Conversation")
+  const off = other.viewTab(CONVERSATION_TAB)
   expect(off.getAttribute("aria-disabled")).toBe("true")
   expect(off.getAttribute("title")).toBe("Not shown for another agent")
   rtl.act(() => rtl.fireEvent.click(off))
@@ -1117,7 +1117,7 @@ test("Terminal switches keep ordered messages queued beside the newer draft, the
   rtl.act(() => rtl.fireEvent.keyDown(textbox(h), { key: "Enter" }))
   type(h, "Still drafting")
   rtl.act(() => rtl.fireEvent.click(h.viewTab("Terminal")))
-  rtl.act(() => rtl.fireEvent.click(h.viewTab("Conversation")))
+  rtl.act(() => rtl.fireEvent.click(h.viewTab(CONVERSATION_TAB)))
   await h.view.findByRole("log", { name: "Codex conversation" })
   expect(textbox(h).value).toBe("Still drafting")
   expect(h.view.getAllByRole("button", { name: "Remove from queue" })).toHaveLength(2)
@@ -1156,7 +1156,7 @@ test("a message the agent has not taken in yet is listed again after Terminal an
 
   rtl.act(() => rtl.fireEvent.click(h.viewTab("Terminal")))
   expect(h.log()).toBeNull()
-  rtl.act(() => rtl.fireEvent.click(h.viewTab("Conversation")))
+  rtl.act(() => rtl.fireEvent.click(h.viewTab(CONVERSATION_TAB)))
   await h.view.findByRole("log", { name: "Claude Code conversation" })
   // The agent still has it queued: coming back shows it again, sent once and not typed again.
   expect(waiting()?.textContent).toContain("Awaiting agent")
@@ -1193,7 +1193,7 @@ test("an unconfirmed send keeps the text across views and accepts a late acknowl
   rtl.act(() =>
     rtl.fireEvent.click(rtl.within(notice).getByRole("button", { name: "Open Terminal" })),
   )
-  rtl.act(() => rtl.fireEvent.click(h.viewTab("Conversation")))
+  rtl.act(() => rtl.fireEvent.click(h.viewTab(CONVERSATION_TAB)))
   await h.view.findByRole("region", { name: "Message delivery" })
   record = snapshot([user("u1", "Go"), user("u2", transmitted)], {
     agent: "antigravity",
@@ -1245,7 +1245,7 @@ test("a message the record showed while the Terminal was open is not listed as w
     agent: "claude-code",
     state: "working",
   })
-  rtl.act(() => rtl.fireEvent.click(h.viewTab("Conversation")))
+  rtl.act(() => rtl.fireEvent.click(h.viewTab(CONVERSATION_TAB)))
   await h.view.findByRole("log", { name: "Claude Code conversation" })
   await rtl.waitFor(() => expect(h.view.getByText("Also the refund")).toBeTruthy())
   expect(h.view.queryByRole("list", { name: "Messages waiting to appear" })).toBeNull()
@@ -1309,7 +1309,7 @@ test("switching views during a queued upload leaves one delivery for the remount
   await rtl.act(async () => uploads[0]?.(attached))
   expect(h.sendInput).not.toHaveBeenCalled()
   expect(retainedDrafts("demo-run")?.queue?.items[0]?.files[0]).toBe(file)
-  rtl.fireEvent.click(h.viewTab("Conversation"))
+  rtl.fireEvent.click(h.viewTab(CONVERSATION_TAB))
   await rtl.waitFor(() => expect(upload).toHaveBeenCalledTimes(2))
   expect(upload.mock.calls[0]?.[1]).toBe(upload.mock.calls[1]?.[1])
   await rtl.act(async () => uploads[1]?.(attached))
@@ -1433,7 +1433,7 @@ for (const agent of [
         })
       expect(h.view.getByRole("button", { name: "Preview screenshot.png" })).toBeTruthy()
       rtl.fireEvent.click(h.viewTab("Terminal"))
-      rtl.fireEvent.click(h.viewTab("Conversation"))
+      rtl.fireEvent.click(h.viewTab(CONVERSATION_TAB))
       expect(h.view.getByRole("button", { name: "Remove screenshot.png" })).toBeTruthy()
       rtl.fireEvent.click(h.view.getByRole("button", { name: /^Send$/ }))
       await h.view.findByText("Synthetic image upload unavailable")
@@ -1591,7 +1591,7 @@ test("a Conversation draft and files survive view switches and an upload failure
     target: { files: [file] },
   })
   rtl.fireEvent.click(h.viewTab("Terminal"))
-  rtl.fireEvent.click(h.viewTab("Conversation"))
+  rtl.fireEvent.click(h.viewTab(CONVERSATION_TAB))
   expect(textbox(h).value).toBe("Please read the log")
   expect(h.view.getByRole("button", { name: "Remove build.log" })).toBeTruthy()
   rtl.fireEvent.click(h.view.getByRole("button", { name: /^Send$/ }))
@@ -2116,7 +2116,7 @@ test("a long active continuation stays live across Terminal/Conversation switche
   TestStream.send("live-changed")
   await settle()
   expect(h.conversation).toHaveBeenCalledTimes(reads)
-  rtl.fireEvent.click(h.viewTab("Conversation"))
+  rtl.fireEvent.click(h.viewTab(CONVERSATION_TAB))
   await h.view.findByText("current-active.ts")
   expect(textbox(h).value).toBe("Keep this unsent draft")
   expect(h.view.getByRole("button", { name: "Remove continuation.log" })).toBeTruthy()
@@ -2144,6 +2144,8 @@ const approval = (extra: Partial<PendingApproval> = {}): PendingApproval => ({
   tool: "shell",
   target: "bun test services/ledger --coverage",
   canAllowSession: true,
+  unanswered: "asks",
+  remembers: ["bun test:*"],
   createdAt: "2026-10-19T12:00:00.000Z",
   ...extra,
 })
@@ -2185,7 +2187,7 @@ test("a callback approval outranks a working tool without any terminal permissio
   await rtl.waitFor(() =>
     expect(h.view.getByTestId("composer-activity").textContent).toContain("Working"),
   )
-  expect(h.viewTab("Conversation").getAttribute("aria-selected")).toBe("true")
+  expect(h.viewTab(CONVERSATION_TAB).getAttribute("aria-selected")).toBe("true")
   expect(h.sendInput).not.toHaveBeenCalled()
 })
 
@@ -2213,14 +2215,14 @@ test("Claude callback approvals stay in Conversation across an allow, record gap
   )
   const firstCard = await h.view.findByRole("region", { name: "Claude Code needs approval" })
   expect(firstCard.textContent).toContain("touch ql-native-allow.txt")
-  expect(h.viewTab("Conversation").getAttribute("aria-selected")).toBe("true")
+  expect(h.viewTab(CONVERSATION_TAB).getAttribute("aria-selected")).toBe("true")
   expect(h.view.queryByRole("button", { name: "Answer in the terminal" })).toBeNull()
   // Allowed: the record has no pending request for a moment, the screen still reads permission.
   reads[0] = asking([], { agent: "claude-code", cursor: "after-allow", state: "working" })
   press("Allow", firstCard)
   await h.view.findByText("Allowed by you · once")
   await rtl.waitFor(() => expect(h.conversation.mock.calls.length).toBeGreaterThanOrEqual(2))
-  expect(h.viewTab("Conversation").getAttribute("aria-selected")).toBe("true")
+  expect(h.viewTab(CONVERSATION_TAB).getAttribute("aria-selected")).toBe("true")
   expect(h.conversationClosed).not.toHaveBeenCalled()
   // The next request arrives in the same run, generation and session, and is denied here.
   reads[0] = asking([second], { agent: "claude-code", cursor: "next-deny" })
@@ -2234,7 +2236,7 @@ test("Claude callback approvals stay in Conversation across an allow, record gap
     [first.id, { behavior: "allow", scope: "once" }],
     [second.id, { behavior: "deny" }],
   ])
-  expect(h.viewTab("Conversation").getAttribute("aria-selected")).toBe("true")
+  expect(h.viewTab(CONVERSATION_TAB).getAttribute("aria-selected")).toBe("true")
   expect(h.frame()?.hidden).toBe(true)
   // Answers go through the approval callback only, never as keystrokes into the native prompt.
   expect(h.sendInput).not.toHaveBeenCalled()
@@ -2247,7 +2249,7 @@ test("a native permission with no callback stays actionable through the explicit
     reads: [asking([])],
   })
   const fallback = await h.view.findByRole("button", { name: "Answer in the terminal" })
-  expect(h.viewTab("Conversation").getAttribute("aria-selected")).toBe("true")
+  expect(h.viewTab(CONVERSATION_TAB).getAttribute("aria-selected")).toBe("true")
   expect(textbox(h).disabled).toBe(true)
   rtl.fireEvent.click(fallback)
   expect(h.viewTab("Terminal").getAttribute("aria-selected")).toBe("true")
@@ -2287,7 +2289,9 @@ test("a permission shows what the agent wants to do and the one thing to decide 
   expect(target?.tabIndex).toBe(0)
   expect(target).toBe(rtl.within(ask).getByRole("group", { name: "What it asks for" }))
   expect(rtl.within(ask).getByRole("button", { name: "Allow" })).toBeTruthy()
-  expect(rtl.within(ask).getByRole("button", { name: "Allow for this session" })).toBeTruthy()
+  expect(
+    rtl.within(ask).getByRole("button", { name: "Allow bun test:* for this session" }),
+  ).toBeTruthy()
   expect(rtl.within(ask).getByRole("button", { name: "Deny…" })).toBeTruthy()
   // The same prompt is not also offered as a wait to answer in the terminal; the composer waits.
   expect(h.view.queryByRole("region", { name: "Codex is waiting for your answer" })).toBeNull()
@@ -2359,10 +2363,78 @@ test("Allow answers once; the card becomes a quiet line and the record is read a
   expect(h.view.queryByRole("region", { name: "Codex is waiting for your answer" })).toBeNull()
 })
 
+test("a command that was cut is not shown and not allowed: the card leads to the terminal, or denies", async () => {
+  const cut = approval({ target: `rm ${"x".repeat(1_997)}` })
+  const h = show(run({ attention: "waiting" }), {
+    agentView: "conversation",
+    reads: [asking([cut])],
+  })
+  await h.view.findByRole("log", { name: "Codex conversation" })
+  expect(card(h).textContent).toContain(
+    "This command is too long to show here. Read it in the terminal.",
+  )
+  expect(card(h).textContent).not.toContain("rm x")
+  expect(rtl.within(card(h)).queryByRole("button", { name: /^Allow/ })).toBeNull()
+  expect(rtl.within(card(h)).getByRole("button", { name: "Deny…" })).toBeTruthy()
+  press("Open terminal", card(h))
+  await rtl.waitFor(() => expect(h.viewTab("Terminal").getAttribute("aria-selected")).toBe("true"))
+  expect(h.answerApproval.mock.calls.map((call) => call[2])).toEqual([{ behavior: "terminal" }])
+})
+
+test("the conversation offers no terminal where the agent would not ask there", async () => {
+  const h = show(run({ attention: "waiting" }), {
+    agentView: "conversation",
+    reads: [asking([approval({ cut: true, unanswered: "denied" })])],
+  })
+  await h.view.findByRole("log", { name: "Codex conversation" })
+  expect(card(h).textContent).toContain("you can only deny it")
+  expect(
+    rtl
+      .within(card(h))
+      .getAllByRole("button")
+      .map((button) => button.textContent),
+  ).toEqual(["Deny…"])
+})
+
+test("an edit in the conversation says that its change is not shown and can be read in the terminal", async () => {
+  const h = show(run({ attention: "waiting" }), {
+    agentView: "conversation",
+    reads: [asking([approval({ tool: "edit", name: "apply_patch", target: "src/a.ts" })])],
+  })
+  await h.view.findByRole("log", { name: "Codex conversation" })
+  expect(card(h).textContent).toContain(
+    "The change itself is not shown here. Read it in the terminal.",
+  )
+  expect(rtl.within(card(h)).getByRole("button", { name: "Allow" })).toBeTruthy()
+  press("Open terminal", card(h))
+  await rtl.waitFor(() => expect(h.viewTab("Terminal").getAttribute("aria-selected")).toBe("true"))
+  expect(h.answerApproval.mock.calls.map((call) => call[2])).toEqual([{ behavior: "terminal" }])
+})
+
+test("a request the terminal did not get stays in the conversation, says so and goes again", async () => {
+  const h = show(run({ attention: "waiting" }), {
+    agentView: "conversation",
+    reads: [asking([approval({ cut: true, cwd: "/repo/web" })])],
+  })
+  h.answerApproval.mockImplementationOnce(async () => {
+    throw new Error("The App did not answer")
+  })
+  await h.view.findByRole("log", { name: "Codex conversation" })
+  expect(card(h).textContent).toContain("In /repo/web")
+  press("Open terminal", card(h))
+  expect((await rtl.within(card(h)).findByRole("alert")).textContent).toBe(
+    "The terminal did not get this request. The App did not answer",
+  )
+  expect(h.viewTab(CONVERSATION_TAB).getAttribute("aria-selected")).toBe("true")
+  press("Try again", card(h))
+  await rtl.waitFor(() => expect(h.viewTab("Terminal").getAttribute("aria-selected")).toBe("true"))
+  expect(h.answerApproval).toHaveBeenCalledTimes(2)
+})
+
 test("Allow for this session says so", async () => {
   const h = show(run(), { agentView: "conversation", reads: [asking([approval()])] })
   await h.view.findByRole("log", { name: "Codex conversation" })
-  press("Allow for this session", card(h))
+  press("Allow bun test:* for this session", card(h))
   await h.view.findByText("Allowed by you · for this session")
   expect(h.answerApproval.mock.calls[0]?.[2]).toEqual({ behavior: "allow", scope: "session" })
 })
@@ -2373,7 +2445,7 @@ test("a request the agent cannot remember offers no session allow", async () => 
     reads: [asking([approval({ canAllowSession: false })])],
   })
   await h.view.findByRole("log", { name: "Codex conversation" })
-  expect(rtl.within(card(h)).queryByRole("button", { name: "Allow for this session" })).toBeNull()
+  expect(rtl.within(card(h)).queryByRole("button", { name: /session/ })).toBeNull()
   expect(rtl.within(card(h)).getByRole("button", { name: "Allow" })).toBeTruthy()
 })
 
@@ -2422,7 +2494,7 @@ test("the buttons wait while the answer is on its way", async () => {
   await h.view.findByRole("log", { name: "Codex conversation" })
   press("Allow", card(h))
   await rtl.waitFor(() => expect(h.answerApproval).toHaveBeenCalledTimes(1))
-  for (const name of ["Allow", "Allow for this session", "Deny…"])
+  for (const name of ["Allow", "Allow bun test:* for this session", "Deny…"])
     expect((rtl.within(card(h)).getByRole("button", { name }) as HTMLButtonElement).disabled).toBe(
       true,
     )
@@ -2442,7 +2514,7 @@ test("a failed answer keeps the card, says why beside the buttons and tries agai
     },
   })
   await h.view.findByRole("log", { name: "Codex conversation" })
-  press("Allow for this session", card(h))
+  press("Allow bun test:* for this session", card(h))
   const alert = await rtl.within(card(h)).findByRole("alert")
   expect(alert.textContent).toBe("This request was already answered or is no longer waiting")
   // The buttons are back, and so is the way to send the same answer again.

@@ -7,6 +7,7 @@ import { quotedBlock } from "../../core/quoted.ts"
 import { type ExtraPlanner, plannerSpec, writePlanners } from "../../core/review/planners.ts"
 import { withManagedRunNext } from "../../core/run/bind.ts"
 import { withPlanPresentation } from "../../core/run/presentation.ts"
+import { designRequest } from "../../core/share/task-design.ts"
 import { readmePath, type Task } from "../../core/task/store.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { textWithLine } from "../output.ts"
@@ -38,6 +39,10 @@ type StartLaunch = {
   replyExtras: Record<string, unknown>
 }
 
+/** The words the task starts with; from a shared page alone, what that page is for. */
+const requestOf = ({ said, shared }: ParsedTaskStart, linked: LinkedRequest | undefined): string =>
+  linked?.request ?? (shared ? designRequest(said, shared.start.about) : said)
+
 export function buildLaunch(
   input: ParsedTaskStart,
   linked: LinkedRequest | undefined,
@@ -61,12 +66,13 @@ export function buildLaunch(
     files,
     input,
     linked,
-    request: linked?.request ?? input.said,
+    request: requestOf(input, linked),
     options: {
       type: linked?.type ?? input.chosenType,
       ...(title !== undefined ? { title } : {}),
       ...(input.answers !== undefined ? { answers: input.answers } : {}),
       ...(input.source !== undefined ? { fromPlan: input.source } : {}),
+      ...(input.shared ? { design: { words: input.said, start: input.shared.start } } : {}),
       script,
     },
     replyExtras: { ...linkReply, ...plannersReply },

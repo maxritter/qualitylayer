@@ -20,7 +20,7 @@ The binary: `{{QUALITYLAYER_BIN}}`. Run these commands inside the repository.
    compares the files it edited with the code before the turn and continues the
    turn once when it added or worsened a finding. Older findings say nothing.
 3. Fix what the change added or worsened, then run the affected tests. Verify
-   fails while any is left; where Qlty cannot run, it says so and goes on. Do not
+   fails while any is left; where Qlty cannot run, it says so and goes on. Check each one against the source and what follows from it. Do not
    defer a finding or call it debt: only the person can keep new debt, in their
    own terminal. When Qlty misreads the code, use
    `{{QUALITYLAYER_BIN}} quality acknowledge <id> --false-positive --reason "<how it misreads this code>"`;

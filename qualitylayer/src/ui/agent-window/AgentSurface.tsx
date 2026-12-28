@@ -76,11 +76,11 @@ function EmptyRecoveryBanner({ recovering }: { recovering: RunWindow }) {
       {recovering.nativeSession && recovering.canResume ? (
         <button
           type="button"
-          className="q-btn sm"
+          className="q-btn sm primary"
           disabled={busy}
           onClick={() => void handleResume()}
         >
-          Resume previous session
+          Continue previous session
         </button>
       ) : null}
       {problem ? <p role="alert">{problem}</p> : null}

@@ -5,6 +5,7 @@ import type { Ctx } from "../../ctx.ts"
 import { readConfig } from "../config.ts"
 import type { GateMode } from "../flow.ts"
 import { sharedPage, taskPage } from "../share/records.ts"
+import { readTaskDesign } from "../share/task-design.ts"
 import { stopPageName } from "../stop/names.ts"
 import { planStop } from "../stop/stops.ts"
 import { type AdoptionRecord, isForeign, readAdoption } from "../task/adoption.ts"
@@ -22,8 +23,9 @@ async function cameBack(ctx: Ctx, task: Task): Promise<boolean> {
 const isOfUnknownOrigin = (record: AdoptionRecord | null): boolean =>
   record !== null && typeof record.source?.kind !== "string"
 
-/** Someone else wrote this task's plan or changed it, or may have: no setting skips the person's approval. */
+/** Someone else wrote this task's plan, changed it or gave the page it builds from, or may have: no setting skips the person's approval. */
 export async function isTheirPlan(ctx: Ctx, task: Task): Promise<boolean> {
+  if ((await readTaskDesign(ctx, task)) !== null) return true
   const record = await readAdoption(ctx, task)
   return isForeign(record) || isOfUnknownOrigin(record) || (await cameBack(ctx, task))
 }

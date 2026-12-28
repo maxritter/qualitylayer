@@ -13,18 +13,15 @@ test("artifact theme and viewport controls reach its sandbox", async () => {
       html="<p>Settings</p>"
       back={{ label: "the Plan", onClick: () => {} }}
       onOpenBrowser={() => {}}
-      rail={{ open: true, onToggle: () => {} }}
       fullScreen={false}
       onFullScreen={() => {}}
     />,
   )
-  // Theme and viewport are two pressed-button groups in the bar.
-  const choose = async (name: string) => {
-    rtl.fireEvent.click(rtl.screen.getByRole("button", { name }))
-  }
-  await choose("Phone")
+  // The phone's width is in the bar's menu, the theme is one button of the bar.
+  rtl.fireEvent.click(rtl.screen.getByRole("button", { name: "More: this artifact" }))
+  rtl.fireEvent.click(await rtl.screen.findByRole("menuitem", { name: "Show it at phone width" }))
   expect(rtl.screen.getByTestId("artifact-page-frame").style.width).toBe("390px")
-  await choose("Dark")
+  rtl.fireEvent.click(rtl.screen.getByRole("button", { name: "Light page. Switch to dark" }))
   expect(rtl.screen.getByTestId("artifact-page-frame").dataset.theme).toBe("dark")
   expect(rtl.screen.getByTestId("artifact-page-frame").getAttribute("sandbox")).toBe(
     "allow-scripts",

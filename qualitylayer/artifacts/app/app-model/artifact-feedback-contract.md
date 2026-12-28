@@ -1,5 +1,22 @@
 # Approved deliberate feedback on artifacts
 
+## One Edit (27 December 2026)
+
+Max approved the bars in `docs/artifacts/top-bars`. One **Edit** takes the place of Annotate and Edit, on an artifact and on a stop's page, by the same code. The Plan's screen preview and Verify's screens have their own button, **Comment**. The dated sections below still say Annotate or Feedback: the button is Edit on a page and Comment on those screens.
+
+- **Door:** Edit, with a pencil. Where nobody can type (read-only, archived, the project's own source, a structured design) it is **Comment**, with a message icon.
+- **While it is on** the bar says "Click a text to rewrite it, or anything to say what should change" and holds the number of edits and comments, Undo, Redo, Cancel and Done. Zoom, theme and the page picker stay.
+- **At a text:** alignment, Space above and **Tell the agent…** stand beside the text; they are not in the bar.
+- **Anywhere else** the field opens at the place, with its path, + for another place, files, Change this page or Try as a variation, and **Comment**. The comment waits there as a pin and can be opened again, saved or removed.
+- **Done and send** saves the edits and takes all comments to the page's agent in one message. Edits alone are sent only to an agent that is at work; else, and always where nobody works on the task, the button is **Done**: edits alone start no agent, and a comment waits for the next one. With no agent on a Library artifact it starts the one chosen in the agent panel; the field says when that agent asks for no permission.
+- **At a stop that takes a decision** the bar says "Comments go with your decision" and the button is Done. On the Plan it is Done and send.
+- **Cancel** and Done wait until the page's changes are read. Cancel asks once when something would be lost, and brings back the page as it was when Edit was opened, its Undo included. If someone else changed the page meanwhile, it overwrites nothing and says “The page changed meanwhile. Your latest edits stay on it.” When the earlier page is not kept any more: “The page from before could not be brought back. Your latest edits stay on it.” Edits made before Edit was opened are not counted in the bar and stay: “1 edit from before stays on the page.” Each window takes back only its own changes, also after it was loaded again; what another window or an earlier start of the App left unfinished stays on the page.
+- **A comment is the page's own until the agent has received it.** Sent while the agent works, it waits in the App: the bar says "Claude Code reads it next", and pressing Edit takes it back onto the page. It leaves the page when the agent has it. After the App was loaded again, or when the agent ended first, it stands on the page and the bar says "1 comment not sent", also in the Plan's first row, where a click opens Edit. Words with their files are kept in this window only. The agent counts as told of the edits by the same rule. At a stop that takes a decision each comment stays on the page until the stop has it, and Done waits for one that is on its way, a retry too.
+- **A menu open in the agent's terminal** takes no comment: "A menu is open in the terminal. Close it, then send again." Edit stays open with everything in it.
+- **Outside Edit** clicks, drags and copying use the page. Selected words offer a **Comment** chip; its field sends at once, or asks "With your decision" or "Ask now" at a stop that takes a decision.
+
+## Marking a spot (16 November 2026)
+
 Max approved the Opus 5.5 high-effort design on 16 November 2026: “Alright, looks good. Please implement it like that”. Approved source: `artifact-feedback.html` (copied unchanged from `docs/artifacts/artifact-interaction-feedback/artifact-canvas.html` in the primary checkout).
 
 Clicking, dragging and selecting text on an artifact always use the artifact. Nothing the page shows decides whether a plain click is feedback.
@@ -45,7 +62,7 @@ Max chose option B on each row of `docs/artifacts/decisions-15-5-2/index.html`. 
 
 Max approved Edit with the share design (`docs/artifacts/share-and-open`): the same tools on a stop's page and on an artifact, by the same code. It replaces "the agent makes every edit" above for words, alignment and the space above a text; anything else stays a request to the agent.
 
-- **Edit** stands after Annotate with a pencil and turns the bar's right side into its own tools in place: Undo, Redo, align left, center, right, Space above, Variations, Source and history, the number of texts changed, Done. The artifact's name and page picker stay; the canvas does not move. The tools fold by the room there is: words first, then alignment and space in one menu; the number of changes always stands. With Variations open only Variations, Source and history, the number and Done stay, because each variation brings its own tools.
+- **Edit** puts its tools in the bar in place, as the first section says. The artifact's name and page picker stay; the canvas does not move.
 - **Typing** happens in the page. Enter or a click elsewhere keeps the text, Escape puts it back. The page's own buttons and links rest meanwhile. Pasted text arrives as plain words.
 - **Untrusted page:** the frame can only name a text of the source by its number and give new words and the numbers of that text's own inner elements. Shape, length and order are checked in the App and again on the server, which escapes every word and never takes markup.
 - **Not offered** on an archived artifact, one whose pages are the project's own source, a read-only view, or a page the guard locks (`workflow/stop-page-contract.md`). Texts drawn by a page's script, preformatted text and labels inside SVG are not changed by hand.

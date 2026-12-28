@@ -328,6 +328,14 @@ describe("New factory starters (Astra P0 #09)", () => {
     ).toThrow(/Unknown blueprint template/)
   })
 
+  test.each([...BUILTIN_BLUEPRINT_NAMES])("a full copy of %s says it is a copy", (template) => {
+    const files = buildFactoryStarterFiles({ name: "team-flow", mode: "custom", template })
+    const yaml = files.find((file) => file.relPath === "factory.yaml")?.content ?? ""
+    const id = template === "standard" ? "ql/standard" : `ql/blueprint/${template}`
+    expect(yaml).toStartWith(`# A full copy of ${id}, yours to change.`)
+    expect(yaml.slice(0, yaml.indexOf("schemaVersion:"))).not.toMatch(/built into|read-only/)
+  })
+
   test("factory names are bare folder names: local/<name> is accepted and stripped", async () => {
     expect(normalizeFactoryName("local/team-delivery")).toBe("team-delivery")
     expect(() => normalizeFactoryName("Team Delivery")).toThrow(/kebab-case/)

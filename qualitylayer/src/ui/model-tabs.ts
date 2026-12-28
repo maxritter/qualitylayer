@@ -41,8 +41,6 @@ export type StageTab = {
   added: number
   sentence?: string
   note?: string
-  /** False on a step the person does not approve, where the track would otherwise mark one. */
-  approves?: false
   /** A review task's one tab wears the review's icon instead of a step's ring. */
   review?: true
   /** v16 factory stage identity and runtime markers (absent on v15 tasks). */
@@ -51,6 +49,7 @@ export type StageTab = {
   attemptId?: string
   round?: number
   executing?: boolean
+  /** The person approves on this step. */
   hasHumanGate?: boolean
   skipped?: boolean
 }
@@ -175,7 +174,6 @@ function reviewOnlyTab(task: TaskDetail): StageTab {
       enabled: true,
       title: "The checks, the points and what the review found",
     }),
-    approves: false,
     review: true,
   }
 }
@@ -185,7 +183,8 @@ function buildImplementTab(task: TaskDetail, at: number, now: number): StageTab 
   const starting = task.action === "implement"
   const session = shellStatus(task, now).state
   const running = building && !["stopped", "waits-for-you", "step-done"].includes(session)
-  const reached = at > stepIndex("implement") ? "done" : "todo"
+  const waits = building && session === "waits-for-you"
+  const reached = at > stepIndex("implement") ? "done" : waits ? "you" : "todo"
   const progress =
     building && task.progress !== null ? `${task.progress.checked}/${task.progress.total}` : ""
   return makeStageTab({
@@ -213,9 +212,9 @@ function standardTabs(task: TaskDetail, now: number, turn?: TurnSnapshot | null)
   const at = positionOf(task)
   const pending = pendingGate(task)
   return [
-    buildPlanTab(task, at, pending, decidedGate(task), turn),
+    { ...buildPlanTab(task, at, pending, decidedGate(task), turn), hasHumanGate: true },
     buildImplementTab(task, at, now),
-    buildVerifyTab(task, at, pending),
+    { ...buildVerifyTab(task, at, pending), hasHumanGate: true },
   ]
 }
 

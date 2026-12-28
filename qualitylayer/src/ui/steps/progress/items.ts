@@ -1,5 +1,5 @@
-// One row of the list a stage shows while agents work, whatever the stage is: a step of the build, a
-// check, a review, a point of the agent's own list. The adapters beside this file make rows from
+// One row of the list a stage shows while agents work, whatever the stage is: a check, a review, a point
+// of the agent's own list. The adapters beside this file make rows from
 // QualityLayer's records; the list (StageList.tsx) only draws them. Plain data, so every rule is
 // tested without a page.
 
@@ -17,13 +17,11 @@ export type StageItemState =
   | "not-needed"
   | "not-run"
 
-/** A smaller part named inside an opened row: a task of a step, a point a reviewer rules on. */
+/** A smaller part named inside an opened row: a point a reviewer rules on. */
 export type StageItemPart = {
   key: string
   title: string
   state: StageItemState
-  /** What its agent says it is doing. */
-  line?: string
 }
 
 /** What a row opens to. */
@@ -53,8 +51,6 @@ export type StageItem = {
   gist?: string
   /** The agent that reviews: its mark stands before the title. */
   agent?: string
-  /** Opens the Code side at this step of the build. */
-  code?: { slice: number; files: number }
   detail?: StageItemDetail
 }
 

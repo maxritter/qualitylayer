@@ -53,7 +53,13 @@ export type ConversationAttachment = {
 }
 
 export type ConversationEvent =
-  | (Base & { kind: "user"; text: string; attachments?: ConversationAttachment[] })
+  | (Base & {
+      kind: "user"
+      text: string
+      attachments?: ConversationAttachment[]
+      /** A command the agent ran by itself (`/compact`, `/model`, `! git status`): no turn follows it. */
+      local?: true
+    })
   | (Base & { kind: "assistant"; text: string })
   | (Base & { kind: "thinking"; text: string; seconds?: number })
   | (Base & {
@@ -190,10 +196,23 @@ export type PendingApproval = {
   tool: ToolKind
   /** The command, path or URL the person decides on. */
   target?: string
+  /** The folder the call runs in, as the agent says it. */
+  cwd?: string
+  /** Whether a part of the request is not shown here, as where `target` is only its beginning; absent in a request an older version left. */
+  cut?: boolean
+  /** A file change whose words stand in `target`; without it only the files are named there. */
+  changeShown?: true
   /** Bounded JSON of the tool input. */
   input?: string
-  /** The agent can remember an allow for the rest of the session. */
+  /** The agent can remember an allow; what it then allows is in `remembers`. */
   canAllowSession: boolean
+  /**
+   * What happens when nobody answers here: the agent's own dialog `asks` the person, the call is `denied`,
+   * or the automatic `reviewer` decides that the person chose for the session (approvals-reviewer.ts).
+   */
+  unanswered?: "asks" | "denied" | "reviewer"
+  /** The rules it would remember, each whole: `bun test:*`, `Edit(*)`. Absent, nobody knows them. */
+  remembers?: string[]
   createdAt: string
 }
 
@@ -204,6 +223,67 @@ export type ApprovalDecision = {
   /** For a deny: the reason the agent reads. */
   message?: string
 }
+
+/** What the App sends: a decision, or `terminal`, which hands the request back to the agent's own window. */
+export type ApprovalAnswer = ApprovalDecision | { behavior: "terminal" }
+
+/**
+ * Whether the person cannot read all of what they would allow, so that it can only be denied here. A request
+ * without the mark counts as cut at the length older versions cut at (a subagent's words at 200).
+ */
+export const approvalCut = ({
+  cut,
+  target,
+  tool,
+}: Pick<PendingApproval, "cut" | "target" | "tool">): boolean =>
+  cut ?? target?.length === (tool === "subagent" ? 200 : 2_000)
+
+/** Whether the request can be handed to the terminal: only where the agent is sure to ask the person there. */
+export const asksInTerminal = ({ unanswered }: Pick<PendingApproval, "unanswered">): boolean =>
+  unanswered === "asks"
+
+/** What an allow that is remembered would cover; null where the App cannot say it, so it is not offered. */
+export const rememberedRules = (approval: PendingApproval): readonly string[] | null =>
+  approval.canAllowSession && approval.remembers?.length && !approvalCut(approval)
+    ? approval.remembers
+    : null
+
+/** How long an agent remembers it: OpenCode saves the rule for the project, the others for the session. */
+export const rememberedFor = ({ agent }: Pick<PendingApproval, "agent">): string =>
+  agent === "opencode" ? "always in this project" : "for this session"
+
+/** Whether an allow would cover a change to files that is not on the card. */
+export const changeHidden = (approval: PendingApproval): boolean =>
+  (approval.tool === "edit" || approval.tool === "write") &&
+  approval.changeShown !== true &&
+  !approvalCut(approval)
+
+/** Why an answer was not taken; a request that did not reach the terminal says that first. */
+export const refusedWords = ({ behavior }: ApprovalAnswer, cause: unknown): string => {
+  const why = cause instanceof Error && cause.message ? cause.message : "It didn’t go through."
+  return behavior === "terminal" ? `The terminal did not get this request. ${why}` : why
+}
+
+const WITHOUT_ANSWER = {
+  asks: "Read it in the terminal.",
+  denied: "This session would not ask you in the terminal, so you can only deny it.",
+  reviewer: "Deny it, or this session’s automatic reviewer decides.",
+}
+
+/** Said in the place of what was cut. */
+export const tooLongWords = ({
+  tool,
+  unanswered = "denied",
+}: Pick<PendingApproval, "tool" | "unanswered">): string =>
+  `This ${tool === "shell" ? "command" : "request"} is too long to show here. ${WITHOUT_ANSWER[unanswered]}`
+
+/** What the agent reads when a call did not run because nobody allowed it. */
+export const nobodyAllowed = (
+  approval: Pick<PendingApproval, "cut" | "target" | "tool">,
+): string =>
+  approvalCut(approval)
+    ? "This did not run: it is too long for the person to read in QualityLayer. Do it in smaller steps."
+    : "This did not run: nobody allowed it in QualityLayer. Ask again if it is still needed."
 
 /** A reader keeps its own parse state between incremental reads of the same record. */
 export type MapResult<S> = {

@@ -79,20 +79,18 @@ export function useLibraryState(): [LibraryState, (patch: Partial<LibraryState>)
   return [state, set]
 }
 
-export function restoreLibraryFocus(body: HTMLDivElement | null): void {
-  if (kept.focus === null) return
+/** Focuses the row that was opened, or View when it is gone; the element that has the focus now. */
+export function restoreLibraryFocus(body: HTMLDivElement | null): HTMLElement | null {
+  if (kept.focus === null) return null
   const escapedFocus = CSS.escape(kept.focus)
   const escapedArea = CSS.escape(kept.focusArea ?? "")
   const el =
     document.querySelector<HTMLElement>(
       `[data-library-location="${escapedArea}"] .lib-title[data-lib="${escapedFocus}"]`,
-    ) ?? document.querySelector<HTMLElement>(`.lib-title[data-lib="${escapedFocus}"]`)
-  if (el) {
-    el.focus({ preventScroll: true })
-    return
-  }
-  body
-    ?.closest('[data-testid="artifacts-page"]')
-    ?.querySelector<HTMLElement>('.lib-views button[aria-pressed="true"]')
-    ?.focus({ preventScroll: true })
+    ) ??
+    document.querySelector<HTMLElement>(`.lib-title[data-lib="${escapedFocus}"]`) ??
+    body?.closest('[data-testid="artifacts-page"]')?.querySelector<HTMLElement>(".lib-view") ??
+    null
+  el?.focus({ preventScroll: true })
+  return el
 }

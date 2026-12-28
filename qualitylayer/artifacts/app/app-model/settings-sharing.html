@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="ql:group" content="Settings">
+  <title>Settings: Sharing</title>
+  <meta name="description" content="Settings, Sharing: every link that still works, by the page it shows, and the optional ShipStatic key that can delete links and set how long they work. The page mounts the App. ?state= key (a saved key), many (300 links: search, filter, Select and pages), select (links being selected), typing (a key being entered) or offline (links from other computers could not be read).">
+  <meta name="ql:contract" content="share-and-open-contract.md">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="current-demo.css">
+  <style>
+    body { margin: 0; overflow: hidden }
+    #current-task, #current-demo-root { height: 100dvh }
+  </style>
+</head>
+<body class="source-preview">
+  <div id="current-task" data-screen-label="Settings: Sharing"
+    data-moment="plan-approve" data-route="#/settings/sharing"
+    data-answers-key="?sharing=key-3"
+    data-answers-many="?sharing=key-300"
+    data-answers-select="?sharing=key-300"
+    data-open-select="text:Select"
+    data-open-typing="text:Enter key…"
+    data-answers-offline="?sharing=key-300&amp;sharing-says=offline">
+    <div id="current-demo-root"></div>
+  </div>
+  <script>window.fetch = async () => new Response(null, {status: 503})</script>
+  <script src="current-demo.bundle.js"></script>
+</body>
+</html>

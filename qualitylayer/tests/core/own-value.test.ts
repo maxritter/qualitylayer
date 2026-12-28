@@ -27,7 +27,8 @@ import { runTitleOf } from "../../src/server/runs-intent.ts"
 import { postUpdate } from "../../src/server/update.ts"
 import { blueprintIcon } from "../../src/ui/factory/FactoryCards.tsx"
 import { blockIcon } from "../../src/ui/factory/factory-icons.ts"
-import { orderedChoices, paramHint, paramLabel } from "../../src/ui/factory/standard-config.ts"
+import { choiceSays, rowHint, rowName } from "../../src/ui/factory/panel/panel-words.ts"
+import { orderedChoices, paramLabel } from "../../src/ui/factory/standard-config.ts"
 import { memCtx } from "../helpers/memCtx.ts"
 
 const roots: string[] = []
@@ -130,7 +131,11 @@ x-qualitylayer:
       advanced: false,
     }
     expect(paramLabel(def)).toBe("Constructor")
-    expect(paramHint(def, "skip")).toBeUndefined()
+    expect([rowName(def), rowHint(def), choiceSays(def, "a")]).toEqual([
+      "Constructor",
+      undefined,
+      undefined,
+    ])
     expect(orderedChoices(def).map(({ value }) => value)).toEqual(["b", "a"])
   })
 })

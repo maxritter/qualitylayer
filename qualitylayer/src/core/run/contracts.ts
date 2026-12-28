@@ -55,6 +55,11 @@ export type RunPurpose =
        * allocates the task (task/adoption.ts); the other launch files stay context.
        */
       fromPlan?: string
+      /**
+       * The task builds from another page someone shared: the name of the launch file that holds it. The
+       * task keeps it as an artifact of its own (server/task-design.ts).
+       */
+      design?: string
     }
   | {
       kind: "artifact"
@@ -256,6 +261,8 @@ export type RunRecord = {
   launchFiles?: Attachment[]
   /** The launch file named `SHARED_PLAN_FILE` is the plan someone shared, which this run starts from. */
   sharedPlan?: true
+  /** What the agent is told of the shared page this run's task builds from (core/share/task-design.ts). */
+  sharedDesign?: string
   /** Durable starter identity and mutation boundary; ambiguous boundaries are never retired. */
   launchOwner?: {
     generation: number

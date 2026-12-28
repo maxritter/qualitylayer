@@ -20,7 +20,7 @@
   const settingsScene = (tab) => (app) => { app.set({ navOpen: true, railOpen: false, run: null }); app.go({ view: "settings", tab }); };
   const settings = {
     id: "settings", label: "Settings", icon: "settings", place: "settings-page", sel: ".ag-group", card: "right",
-    text: "Turn agents on, check their sign-in and pick models; Machines and Memory live here too.",
+    text: "Turn agents on, check their sign-in and pick models; Machines and Memory live here too. Workflow settings are under Factories.",
     enter: settingsScene("agents"),
   };
   const usage = {
@@ -34,24 +34,37 @@
     : <Home app={app} />;
   // The App's tour has no Ask agent stop (marks reach the agent from every page) and ends at Usage.
   const workflow = current.filter(stop => !["status", "settings", "feedback"].includes(stop.id)).map(stop => stop.id === "review" ? {
-    ...stop, sel: "[data-testid=step-gist]", card: "right",
-    text: "See the result and how each point was proven, switch to Code for the change, then approve or open a pull request.",
+    // The task's two rows; the card sits under Approve result, clear of the page's heading.
+    ...stop, sel: ".tb", also: ".workspace-track", card: "end",
+    text: "See what was built, what differs from the Plan and what was tested. Open Code for the change, then approve. A pull request comes after.",
   } : stop.id === "verify" ? {
-    ...stop, sel: "[data-testid=stage-list]",
+    // The App rings the list of checks; its page is the Workflow model's, and one line stands in for it here.
+    ...stop, sel: ".sp-page",
     text: "Checks, security scans and independent reviewers go through the change. Open a row to see what it found.",
   } : stop.id === "plan" ? {
-    // The page's head; the card sits under Approve Plan, clear of the title.
-    ...stop, card: "end", text: "Read the Plan as one page your agent drew. Click a spot to comment on it, then approve.",
+    // The task's two rows, from its name to Approve Plan, with Edit under it.
+    ...stop, sel: ".tb", also: ".workspace-track", card: "end", text: "Read one page your agent drew and click into any diagram. Choose Edit to rewrite it or tell the agent what to change, then approve.",
   } : stop.id === "build" ? {
     ...stop, text: "Choose the lead, its helpers and workspace, then start the build.",
   } : stop.id === "questions" ? {
     // No agent runs in the example yet: the sidebar stays closed beside the questions.
-    ...stop, enter(app) { app.setMoment("discuss-q", true); app.go({ view: "task", step: "discuss" }); app.set({ navOpen: false, railOpen: false }); },
+    ...stop, card: "inside", enter(app) { app.setMoment("discuss-q", true); app.go({ view: "task", step: "discuss" }); app.set({ navOpen: false, railOpen: false }); },
+  } : stop.id === "new" ? {
+    ...stop, text: "The + starts a Task to plan a feature or fix, run by Standard or a factory you pick, or a free-form Chat.",
+  } : stop.id === "session" ? {
+    // The App rings the steps and their List or Graph switch; one line stands in for that page here too.
+    ...stop, sel: ".sp-page", label: "Follow the build", icon: "list-tree", card: "right",
+    text: "Follow every step down to its tasks, as a List or a Graph, with your agent's conversation and Terminal beside it.",
+  } : stop.id === "files" ? {
+    ...stop, label: "Agent and files",
+    text: "Talk to your agent, switch to Terminal, or open the Plan, artifacts, reviews and changed files of this task.",
+  } : stop.id === "artifacts" ? {
+    ...stop, card: "inside", text: "Designs and documents by project, sorted with View. Open shared keeps what somebody sent you or starts a task from it.",
   } : stop.id === "report" ? {
     // The whole sheet, with the card beside it rather than over its fields.
     ...stop, sel: "#reporting-flow", card: "right",
   } : stop.id === "artifact-viewer" ? {
-    ...stop, card: "end", text: "Open an artifact at full size, change its page, and click a spot to ask your agent about it.",
+    ...stop, card: "end", text: "Choose Edit to rewrite an artifact or tell the agent what to change, and Share to send it as a link or a file.",
   } : stop);
   const [newTask, ...rest] = workflow;
   const full = [home, newTask, board, ...rest, settings, usage].filter(Boolean);

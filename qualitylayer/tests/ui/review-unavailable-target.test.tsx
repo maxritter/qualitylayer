@@ -32,7 +32,6 @@ function owned(files = paths) {
 function props(extra: Partial<ReviewWorkspaceProps> = {}): ReviewWorkspaceProps {
   return {
     taskId: "target-fixture",
-    title: "Missing-file ownership",
     view: owned(),
     comments: [],
     deciding: false,
@@ -182,14 +181,14 @@ test("keyboard navigation is an explicit owned-file choice; marking viewed befor
   rtl.fireEvent.keyDown(treeFile(paths[0] as string), { key: "Home" })
   await rtl.waitFor(() => expect(shown()).toEqual([paths[0] as string]))
   expect(current()).toBe(paths[0] as string)
-  rtl.fireEvent.keyDown(window, { key: "Escape" })
+  rtl.fireEvent.keyDown(document.body, { key: "Escape" })
   expect(onClose).toHaveBeenCalledTimes(1)
 })
 
 test("file-choice layout lasts through explicit selection and clears for a healthy request", async () => {
   const view = rtl.render(<ReviewWorkspace {...props({ file: null })} />)
   await rtl.waitFor(() => expect(shown()).toEqual(paths))
-  const workspace = view.getByTestId("review-workspace")
+  const workspace = view.getByTestId("review-workspace").querySelector(".rw") as HTMLElement
   expect(workspace.classList.contains("rw-file-choice")).toBe(false)
   view.rerender(<ReviewWorkspace {...props()} />)
   expect(workspace.classList.contains("rw-file-choice")).toBe(true)

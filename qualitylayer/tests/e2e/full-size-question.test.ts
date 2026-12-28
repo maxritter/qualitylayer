@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test"
+import { openReader } from "../helpers/app-by-selector.ts"
 import { findChrome, launchChrome } from "../helpers/chrome.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
 import { writePlanBody } from "../helpers/scriptedAgent.ts"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
-import { openReader } from "../release/person-actions.ts"
 
 test("a pending question keeps its choice label, badge and own-answer field usable in full-size reading", async () => {
   const repo = await tmpRepo()
@@ -35,7 +35,7 @@ test("a pending question keeps its choice label, badge and own-answer field usab
     await page.waitFor("document.querySelector('[data-testid=focus-card]')")
     await openReader(page, "01-plan.md")
     await page.evaluate(
-      "(() => {const button=[...document.querySelectorAll('.ir-inline-steps .q-tab')].find(button=>button.textContent.trim()==='Plan');button.setAttribute('data-return-question','true');button.scrollIntoView({block:'nearest',behavior:'instant'})})()",
+      "(() => {const button=[...document.querySelectorAll('[data-testid=task-steps] nav .tb-step')].find(button=>button.textContent.trim()==='Plan');button.setAttribute('data-return-question','true');button.scrollIntoView({block:'nearest',behavior:'instant'})})()",
     )
     await page.click("[data-return-question]")
     await page.waitFor(

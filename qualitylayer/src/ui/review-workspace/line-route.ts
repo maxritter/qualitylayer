@@ -86,6 +86,7 @@ async function sendNow(
     task.id,
     {
       ...draft,
+      recorded: true,
       text: `${draft.text}\n\nAnswer it on its line: qualitylayer comments resolve ${comment.id} --answer "<what changed>"`,
     },
     { wait: LIVE_WAIT_MS },

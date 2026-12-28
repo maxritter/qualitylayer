@@ -14,6 +14,7 @@ import { writeCardsFile } from "../helpers/cardFiles.ts"
 import { findChrome, pairedUrl } from "../helpers/chrome.ts"
 import { chromium } from "../helpers/chromium.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
+import { CONVERSATION_TAB } from "../helpers/conversation-tab.ts"
 import { leaveAtPlan, runAgent } from "../helpers/scriptedAgent.ts"
 import { TASK_CARDS } from "../helpers/taskDocs.ts"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
@@ -120,7 +121,7 @@ for (const compact of [false, true])
               dom: await page.evaluate(() => ({
                 routeHash: location.hash,
                 selectedStep: document
-                  .querySelector('.ir-inline-steps [aria-current="step"]')
+                  .querySelector('[data-testid=task-steps] nav [aria-current="step"]')
                   ?.getAttribute("data-step"),
                 documentFullSize: document
                   .querySelector('[data-testid="document-workspace"]')
@@ -189,7 +190,7 @@ for (const compact of [false, true])
           expect(existsSync(join(runtime, "build-lead.json"))).toBe(false)
           evidence.uiApproval = { status: approved.status(), gate: gateBefore.id, posted, start }
 
-          const conversation = page.getByRole("tab", { name: "Conversation", exact: true })
+          const conversation = page.getByRole("tab", { name: CONVERSATION_TAB })
           if (!(await page.getByTestId("right-sidebar").isVisible()))
             await page.getByTestId("sidebar-button").click()
           if (await conversation.isVisible()) await conversation.click()
@@ -246,7 +247,7 @@ for (const compact of [false, true])
           if (proof) await page.screenshot({ path: join(proof, "implement-alternates.png") })
           if (
             await page
-              .locator('[data-testid="sidebar-button"][aria-label="Hide the sidebar"]')
+              .locator('[data-testid="sidebar-button"][aria-label="Hide the agent and files"]')
               .isVisible()
           )
             await page.getByTestId("sidebar-button").click()
@@ -396,7 +397,7 @@ for (const compact of [false, true])
           await webExpect(
             page.locator('[data-testid="step-page"][data-step="implement"]'),
           ).toBeVisible()
-          const seededTitle = page.getByText("The binary prints its version", { exact: true })
+          const seededTitle = record.getByText("The binary prints its version", { exact: true })
           await webExpect(seededTitle).toBeVisible()
           evidence.seededRecordObservedTitle = await seededTitle.innerText()
           await webExpect(page.getByTestId("implement-builds-next")).toHaveCount(0)

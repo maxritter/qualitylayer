@@ -42,6 +42,7 @@ export function usePreviewAsk({
   file,
   title,
   html,
+  drawn = html,
   initialAnnotate,
   close,
 }: {
@@ -50,6 +51,8 @@ export function usePreviewAsk({
   file: string | undefined
   title: string
   html: string
+  /** What the frame drew, where the person's own typing changed the page since: its places still stand. */
+  drawn?: string
   initialAnnotate: boolean
   close: () => void
 }) {
@@ -60,7 +63,7 @@ export function usePreviewAsk({
   }, [open, initialAnnotate, canAsk])
   const tellRef = useRef<((data: Record<string, unknown>) => void) | null>(null)
   const tell = useCallback((data: Record<string, unknown>) => tellRef.current?.(data), [])
-  const selection = useArtifactSelection({ tell, revision: html, page: file, onArmed: setArmed })
+  const selection = useArtifactSelection({ tell, revision: drawn, page: file, onArmed: setArmed })
   const shown = useRef(html)
   shown.current = html
   const latest = useRef({ ask, file, title })
@@ -77,7 +80,7 @@ export function usePreviewAsk({
   }, [armed, open, drop])
   // Another screen (or a revision of this one) draws other parts.
   // biome-ignore lint/correctness/useExhaustiveDependencies: another page is what drops the places
-  useEffect(() => drop(), [file, html])
+  useEffect(() => drop(), [file, drawn])
   useEffect(() => () => closeQuickAsk(), [])
 
   const onMark = usePreviewMarks(selection, latest, shown)

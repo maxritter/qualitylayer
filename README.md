@@ -39,14 +39,14 @@ You read pages. Agents do the work between.
   </picture>
 </p>
 
-<a href="https://qualitylayer-media.max-ritter.workers.dev/overview.mp4"><img src="docs/img/watch-the-film.svg" alt="Watch the film, 5:29" width="208" height="44"></a>&nbsp;<a href="https://qualitylayer.dev/inside"><img src="docs/img/inside-qualitylayer-deep-dive.svg" alt="Inside QualityLayer, a 28-minute deep dive" width="258" height="44"></a>
+<a href="https://qualitylayer-media.max-ritter.workers.dev/overview-v2026122701.mp4"><img src="docs/img/watch-the-film.svg" alt="Watch the film, 5:29" width="208" height="44"></a>&nbsp;<a href="https://qualitylayer.dev/inside"><img src="docs/img/inside-qualitylayer-deep-dive.svg" alt="Inside QualityLayer, a 28-minute deep dive" width="258" height="44"></a>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://qualitylayer-media.max-ritter.workers.dev/readme-walkthrough-dark-v2026122601.webp">
-  <img src="https://qualitylayer-media.max-ritter.workers.dev/readme-walkthrough-light-v2026122601.webp" alt="A billing idea moves from Board to an agent, through Plan, Implement and Verify, and into a pull request." width="804">
+  <source media="(prefers-color-scheme: dark)" srcset="https://qualitylayer-media.max-ritter.workers.dev/readme-walkthrough-dark-v2026122701.webp">
+  <img src="https://qualitylayer-media.max-ritter.workers.dev/readme-walkthrough-light-v2026122701.webp" alt="A billing idea moves from Board to an agent, through Plan, Implement and Verify, and into a pull request." width="804">
 </picture>
 
-<sub>Watch the [full-resolution video](https://qualitylayer-media.max-ritter.workers.dev/hero-walkthrough-v2026122601.mp4) or [try the demo](https://qualitylayer.dev/app-demo/?story&guide) in your browser. Fictional project.</sub>
+<sub>Watch the [full-resolution video](https://qualitylayer-media.max-ritter.workers.dev/hero-walkthrough-v2026122701.mp4) or [try the demo](https://qualitylayer.dev/app-demo/?story&guide) in your browser. Fictional project.</sub>
 
 </div>
 
@@ -58,16 +58,16 @@ You read pages. Agents do the work between.
 
 | | |
 | --- | --- |
-| **You decide** | Read one page before any code and one with the result, with the code beside it. Approve each. You merge. |
-| **Your agents** | Claude Code, Antigravity, Codex, Cursor, Grok, Pi, Oh My Pi, OpenCode or Copilot, with your own login. Ask yours to set up factories, the Board or artifacts: it can do almost everything the App does. |
+| **You decide** | Read and approve one page before any code and one with the result. You merge. |
+| **Your agents** | Claude Code, Antigravity, Codex, Cursor, Grok, Pi, Oh My Pi, OpenCode or Copilot, with your own login. They can do almost everything the App does. |
 | **Your computer** | QualityLayer saves pages, plans and evidence in your repository. |
-| **Your factory** | The Standard factory (`Plan → Implement → Verify`) needs no YAML. Define your own stages and checks when you need them. |
+| **Your factory** | The Standard factory (`Plan → Implement → Verify`) needs no YAML. Define your own stages and checks, and what each page shows, when you need them. |
 
 ---
 
 <h2 id="factories">Software factories as code</h2>
 
-A factory is a folder of YAML: the stages, the checks and reviews between them, and the points where you approve. Start from a blueprint, change it by asking your agent beside its drawing, and commit it next to your code. Wherever it stops for you, your agent draws one page for that decision. A Markdown file can name the sections your Plan and Verify pages always have. It runs on your computer, and moving between stages uses no model tokens. [Factories guide](https://qualitylayer.dev/docs/factories)
+A factory is a YAML file in your repository. It names the stages a change goes through, the checks between them and where you approve. [Factories guide](https://qualitylayer.dev/docs/factories)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/site/public/product/factories-dark.webp">
@@ -78,7 +78,7 @@ The building blocks are open source under Apache-2.0, in [`factory/`](https://gi
 
 | | |
 | --- | --- |
-| [**Blueprints**](https://github.com/maxritter/qualitylayer/tree/main/factory/blueprints/) | 14 factories: Standard, Feature delivery, Bugfix, Hotfix, Security hardening, Zero-downtime migration, Data logic change, Flaky test fix, Version upgrade, Performance fix, Docs and release, Pull request review, and two that report on open pull requests |
+| [**Blueprints**](https://github.com/maxritter/qualitylayer/tree/main/factory/blueprints/) | 14 factories, such as Standard, Bugfix, Hotfix, Zero-downtime migration and Pull request review |
 | [**Checks**](https://github.com/maxritter/qualitylayer/tree/main/factory/checks/) | Commands that cost no model tokens: `qlty`, `betterleaks`, `osv-scanner`, `zizmor`, `opengrep` and more |
 | [**Reviews**](https://github.com/maxritter/qualitylayer/tree/main/factory/reviews/) | Reviews by agents: plan, security, independent, design and more |
 | [**Blocks**](https://github.com/maxritter/qualitylayer/tree/main/factory/blocks/) and [**stages**](https://github.com/maxritter/qualitylayer/tree/main/factory/stages/) | Plan sections and whole stages. The [protocol](https://github.com/maxritter/qualitylayer/blob/main/factory/protocol/PROTOCOL.md) says how a block plugs in |
@@ -122,7 +122,7 @@ In the App, choose **+ New → Task**, pick your repository and agent, and try:
 Retry failed webhooks up to three times.
 ```
 
-Answer its questions, read the Plan page and approve it. When the change is built, read the result page, look into the code beside it and approve. In a terminal or IDE, ask your agent *“Using QualityLayer, retry failed webhooks up to three times.”* QualityLayer runs only when you ask for it.
+Answer its questions, approve the Plan, then approve the result. In a terminal or IDE, ask your agent *“Using QualityLayer, retry failed webhooks up to three times.”* QualityLayer runs only when you ask for it.
 
 [First task](https://qualitylayer.dev/docs/first-task) · [Custom factories](https://qualitylayer.dev/docs/factories) · [Chat](https://qualitylayer.dev/docs/chat)
 
@@ -154,7 +154,7 @@ Start with an issue, a request or an artifact you already have. The amber steps 
 
 ### 1 · Plan
 
-Your agent reads the code and asks what only you can decide. Then it draws one page: what changes, the screens before and after, how it works and how we prove it. Comment on any part or change the words yourself, then approve. [Plan guide](https://qualitylayer.dev/docs/steps/plan)
+Your agent asks what only you can decide, then draws one page: everything that will change and how it will be proven. Try the screens, open a diagram where there is one, and approve. [Plan guide](https://qualitylayer.dev/docs/steps/plan)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/site/public/product/plan-dark.webp">
@@ -163,23 +163,23 @@ Your agent reads the code and asks what only you can decide. Then it draws one p
 
 ### 2 · Implement
 
-Your agent builds step by step, a failing test before each change. You see one short list, with the code beside it from the first step. Nothing is committed unless you ask. [Implement guide](https://qualitylayer.dev/docs/steps/implement)
+Your agent builds step by step, a failing test before each change. Every step shows its tasks, and you can look into the code at any time. [Implement guide](https://qualitylayer.dev/docs/steps/implement)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/site/public/product/implement-dark.webp">
-  <img src="docs/site/public/product/implement-light.webp" alt="Implement shows the build as one short list of steps, with the switch to Code above it and the agent at work beside it." width="1000">
+  <img src="docs/site/public/product/implement-light.webp" alt="Implement shows the steps of the build: finished ones with their files, every step open down to its tasks, and the agent beside them." width="1000">
 </picture>
 
 ### 3 · Verify
 
-Your tests, [code health](https://qualitylayer.dev/docs/reference/code-health) checks and security scans run locally. On larger or security-sensitive changes, a separate agent reviews the result. Then you read one page: what was built, what differs from the Plan and how it was proven. The code stands beside it, and one approval covers both. [Verify guide](https://qualitylayer.dev/docs/steps/verify)
+Your tests, [code health](https://qualitylayer.dev/docs/reference/code-health) checks and security scans run locally, and a separate agent reviews larger changes. You approve one page: what was built, what is different from the Plan and what was tested. [Verify guide](https://qualitylayer.dev/docs/steps/verify)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/site/public/product/verify-dark.webp">
-  <img src="docs/site/public/product/verify-light.webp" alt="The result page shows what is different from the Plan and the screens as built, with the switch to Code and Approve at the top." width="1000">
+  <img src="docs/site/public/product/verify-light.webp" alt="The result page shows what is different from the Plan and the screens as built, with Code after the steps and Approve result at the top." width="1000">
 </picture>
 
-**Then the pull request, if you want one.** After you approve, one button is left: **Create pull request**. Its text comes from the result page. Check the files and branch, then confirm what to commit and push. Your agent fixes failing checks and drafts replies to reviewers. You merge. [Pull request guide](https://qualitylayer.dev/docs/steps/pull-request)
+**Then the pull request, if you want one.** Your agent fixes failing checks and drafts replies to reviewers. You merge. [Pull request guide](https://qualitylayer.dev/docs/steps/pull-request)
 
 ---
 
@@ -194,7 +194,7 @@ Your tests, [code health](https://qualitylayer.dev/docs/reference/code-health) c
 | --- | --- |
 | [**Board**](https://qualitylayer.dev/docs/app#board) | Rank ideas and drag a card to **With agents** to start planning. |
 | [**Home**](https://qualitylayer.dev/docs/app#home) | See the questions and pages waiting for you, with desktop notifications. |
-| [**Artifacts**](https://qualitylayer.dev/docs/artifacts) | Click through mockups, point at a spot to ask for a change, or edit the words yourself. Try a variation beside it, start a task from it, or share it as a link or a file. |
+| [**Artifacts**](https://qualitylayer.dev/docs/artifacts) | Click through a mockup, change it, share it or start a task from it. |
 | [**Usage**](https://qualitylayer.dev/docs/reference/settings#usage) | Follow daily costs and your agents' plan limits. |
 | [**Memory**](https://qualitylayer.dev/docs/memory) | Agents reuse what they learned about your project. |
 | [**Automations**](https://qualitylayer.dev/docs/automations) | Send task events to your own tools. |

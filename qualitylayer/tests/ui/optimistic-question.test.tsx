@@ -89,7 +89,7 @@ test("on click the question and needs counts fold to a receipt and rejection res
   )
 })
 
-test("the Plan tab counts visible questions, not a documentary Done means group", async () => {
+test("a documentary Done means group is never counted as something for the person", async () => {
   const world = stepPageApi("plan", () => ({
     ...stepTask("asking"),
     openItems: 0,
@@ -113,7 +113,10 @@ test("the Plan tab counts visible questions, not a documentary Done means group"
   window.history.replaceState(null, "", `/#/task/${encodeURIComponent(world.task().id)}/01-plan.md`)
   const view = rtl.render(<App api={world.api} events={false} />)
   await view.findByTestId("step-page")
-  expect(rtl.within(view.getByRole("tab", { name: /Plan/ })).queryByTestId("step-count")).toBeNull()
+  // The step is its name alone, and nothing beside the task's name counts them either.
+  const steps = rtl.within(view.getByRole("navigation", { name: "The task’s steps" }))
+  expect(steps.getByRole("button", { name: /^Plan/ }).textContent).toBe("Plan")
+  expect(view.queryByText(/things? for you/)).toBeNull()
 })
 
 test("a stored draft cannot silently confirm an updated promise", () => {

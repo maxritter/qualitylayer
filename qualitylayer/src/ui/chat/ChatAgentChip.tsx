@@ -76,7 +76,7 @@ function SessionActionsGroup({
       {resume ? (
         <DropdownMenuItem onClick={resume}>
           <RotateCcwIcon size={14} aria-hidden="true" />
-          Resume session
+          Continue session
         </DropdownMenuItem>
       ) : null}
     </>

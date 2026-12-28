@@ -1,18 +1,22 @@
 import { InfoIcon } from "lucide-react"
 import { type ReactNode, useCallback, useState } from "react"
 import { toast } from "sonner"
-import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import {
+  type Artifact,
   LASTING_ARTIFACTS,
   type LastingArtifact,
   lastingDoc,
   lastingDocOf,
 } from "../../core/artifact/format.ts"
 import { useTerminalLayout } from "../agent-window/layout.tsx"
-import { ArtifactAgentChip, useArtifactRecipient } from "../artifact/ArtifactAgentChip.tsx"
+import type { Back } from "../artifact/ArtifactBar.tsx"
 import type { ArtifactManager } from "../artifact/ArtifactManage.tsx"
 import { ArtifactPage } from "../artifact/ArtifactPage.tsx"
-import { BoardLinks } from "../board/BoardLinks.tsx"
+import { openPageOf } from "../artifact/artifact-folder-page.ts"
+import { useReceived } from "../artifact/ReceivedPins.tsx"
+import { versionOf } from "../artifact/received-places.ts"
+import { useArtifactRecipient } from "../artifact/use-artifact-recipient.ts"
 import { useMissingRestoredFallback } from "../hooks.ts"
 import { readInstalledAgentsWith } from "../quick-ask/agent-start.ts"
 import { QuickAskHost } from "../quick-ask/QuickAsk.tsx"
@@ -21,23 +25,19 @@ import type { ProjectFacts } from "../sidebar/project-model.ts"
 import { ArtifactFiles } from "./ArtifactFiles.tsx"
 import {
   ArchivedArtifactNotice,
-  ArtifactLibraryIdentity,
   ArtifactLibraryStatus,
   useLibraryRestore,
 } from "./ArtifactLibraryStatus.tsx"
 import { ArtifactViewerShell, useArtifactSide } from "./ArtifactViewerShell.tsx"
-import {
-  artifactContextTarget,
-  libraryArtifactDelivery,
-  libraryArtifactMark,
-  libraryAskKey,
-} from "./artifact-context.ts"
+import { artifactContextTarget } from "./artifact-context.ts"
 import { FavoriteFeedback, FavoriteMenuItem } from "./FavoriteButton.tsx"
 import { favoriteKey } from "./favorites.ts"
 import { LastingDesign } from "./LastingDesign.tsx"
-import { LibraryActions } from "./LibraryActions.tsx"
+import { useLibraryMenu } from "./LibraryActions.tsx"
 import { originOf } from "./origin.ts"
 import { StandaloneArtifactSidebar } from "./StandaloneArtifactSidebar.tsx"
+import { useBoardMenu } from "./use-board-menu.tsx"
+import { useLibraryTell } from "./use-library-tell.ts"
 import { type LastingViewerProps, useLastingArtifact } from "./useLastingArtifact.tsx"
 
 type LibraryData = ReturnType<typeof useLastingArtifact>
@@ -114,17 +114,181 @@ function LastingSidebar({
   )
 }
 
-export function LastingArtifactView(props: LastingViewerProps) {
+/** The artifact itself, once it is known: its page or its design, its menu and its agent. */
+function LastingViewer({
+  props,
+  data,
+  entry,
+  artifact,
+  side,
+  toolbar,
+  back,
+  notice,
+}: {
+  props: LastingViewerProps
+  data: LibraryData
+  entry: LastingArtifact
+  artifact: Artifact
+  side: ReturnType<typeof useArtifactSide>
+  toolbar: { host: HTMLElement | null; set: (host: HTMLDivElement | null) => void }
+  back: Back
+  notice: ReactNode
+}) {
   const { api, route, name, overview, go } = props
+  const { where, facts, page, history } = data
+  const layout = useTerminalLayout()
+  const [selectedPage, setSelectedPage] = useState<string | null>(null)
+  const shownFile = entry.pages.some((value) => value.file === selectedPage)
+    ? (selectedPage as string)
+    : lastingDoc(name, props.page)
+  const recipient = useArtifactRecipient({ ...where, file: shownFile }, props.artifactAgentId)
+  const openAgent = () => {
+    if (recipient.sibling?.purpose.kind === "artifact") {
+      go({ view: "artifact", project: route.project, file: recipient.sibling.purpose.file })
+      return
+    }
+    layout?.setPanel("terminal")
+    side.show(true)
+  }
+  const askTarget = artifactContextTarget(window.location.href, route.project, shownFile)
+  const { tell, request, ask } = useLibraryTell({
+    ...{ api, target: askTarget, title: entry.title, file: shownFile, recipient, open: openAgent },
+  })
+  const received = useReceived(
+    { where, file: artifact.file },
+    { page: openPageOf(entry.pages, shownFile), version: versionOf(artifact) },
+  )
+  const manage = useLibraryMenu({
+    ...{ api, artifact: entry, owner: route.project, projects: data.choices, go },
+    reload: overview.reload,
+  })
+  const [place, setPlace] = useState(route.at)
+  const board = useBoardMenu({
+    ...{ project: route.project, title: entry.title, go },
+    target: { file: shownFile, section: entry.kind === "design" ? place : route.at },
+  })
+  const manager: ArtifactManager = {
+    api,
+    where,
+    file: shownFile,
+    readOnly: false,
+    fixed: entry.archivedAt !== undefined || entry.folder !== `${LASTING_ARTIFACTS}/${entry.name}`,
+    onOpenTask: (id) => go({ view: "task", id, doc: null }),
+    onChanged: () => {
+      overview.reload()
+      page.reload()
+      history.reload()
+    },
+  }
+  const openFiles = () => {
+    layout?.setPanel("files")
+    side.show(true)
+  }
+  const moreItems = (
+    <DropdownMenuItem onClick={openFiles}>
+      <InfoIcon aria-hidden="true" />
+      Artifact information and history
+    </DropdownMenuItem>
+  )
+  const ownItems = (
+    <>
+      {board.item}
+      <FavoriteMenuItem id={favoriteKey(route.project, entry.name)} title={entry.title} />
+      {manage.items}
+    </>
+  )
+  const panel = props.artifactAgent
+    ? {
+        open: side.open,
+        onToggle: () => side.show(!side.open),
+        agent: recipient.agent,
+        name: recipient.name,
+        state: recipient.state,
+      }
+    : undefined
+  const shared = {
+    title: entry.title,
+    project: facts,
+    back,
+    menu: props.menu,
+    toolbarHost: toolbar.host,
+    menuButton: board.button,
+    moreItems,
+    ownItems,
+    panel,
+    notice,
+  }
+  return (
+    <ArtifactViewerShell
+      props={props}
+      open={side.open}
+      show={side.show}
+      toolbar={toolbar.set}
+      sidebar={
+        <LastingSidebar
+          props={props}
+          data={data}
+          entry={entry}
+          file={shownFile}
+          side={side}
+          manager={manager}
+        />
+      }
+    >
+      {entry.kind === "design" ? (
+        <LastingDesign
+          {...shared}
+          props={props}
+          entry={entry}
+          file={shownFile}
+          openAgent={openAgent}
+          onSection={setPlace}
+        />
+      ) : (
+        <ArtifactPage
+          {...shared}
+          artifact={artifact}
+          html={page.data}
+          error={page.data === null ? (page.error?.message ?? null) : null}
+          tell={tell}
+          {...(received ? { received } : {})}
+          onMark={(mark) => openQuickAsk(request(mark))}
+          onUnmark={() => closeQuickAsk()}
+          loadPage={data.loadPage}
+          onRetry={page.reload}
+          onPageChange={setSelectedPage}
+          initialPage={lastingDocOf(route.file)?.page !== entry.entry ? route.file : undefined}
+          section={route.at}
+          pageMarks={data.marks}
+          manager={manager}
+          onOpenBrowser={(location) =>
+            void api
+              .artifactOpen(where, location.file ?? shownFile, "browser", {
+                viewer: true,
+                section: location.section,
+              })
+              .catch((cause: Error) => toast.error(cause.message))
+          }
+          fullScreen={props.fullScreen}
+          onFullScreen={props.onFullScreen}
+        />
+      )}
+      {manage.dialog}
+      {board.links}
+      <QuickAskHost {...ask} />
+    </ArtifactViewerShell>
+  )
+}
+
+export function LastingArtifactView(props: LastingViewerProps) {
+  const { api, route, name, go } = props
   // The quick field's agent picker reads the installed agents through this page's API (App or demo).
   readInstalledAgentsWith(api.subagents)
-  const layout = useTerminalLayout()
   const data = useLastingArtifact(props)
-  const { entry, artifact, where, facts, page, history } = data
+  const { entry, artifact, facts, page } = data
   const goHome = useCallback(() => go({ view: "home" }), [go])
   useMissingRestoredFallback(page.data === null ? page.error : null, goHome)
   const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null)
-  const [selectedPage, setSelectedPage] = useState<string | null>(null)
   const side = useArtifactSide(`${route.project}:${name}`, props.fullScreen)
   const restore = useLibraryRestore(props, entry, facts)
   const from = originOf(route.project, route.file)
@@ -137,22 +301,6 @@ export function LastingArtifactView(props: LastingViewerProps) {
       props.onFullScreen(false)
       window.location.hash = from.hash
     }
-  }
-  const openFiles = () => {
-    layout?.setPanel("files")
-    side.show(true)
-  }
-  const shownFile = entry?.pages.some((value) => value.file === selectedPage)
-    ? (selectedPage as string)
-    : lastingDoc(name, props.page)
-  const recipient = useArtifactRecipient({ ...where, file: shownFile }, props.artifactAgentId)
-  const openAgent = () => {
-    if (recipient.sibling?.purpose.kind === "artifact") {
-      go({ view: "artifact", project: route.project, file: recipient.sibling.purpose.file })
-      return
-    }
-    layout?.setPanel("terminal")
-    side.show(true)
   }
   if (data.unavailable || !entry || !artifact)
     return (
@@ -174,149 +322,21 @@ export function LastingArtifactView(props: LastingViewerProps) {
         />
       </ArtifactViewerShell>
     )
-  const manager: ArtifactManager = {
-    api,
-    where,
-    file: shownFile,
-    readOnly: false,
-    fixed: entry.archivedAt !== undefined || entry.folder !== `${LASTING_ARTIFACTS}/${entry.name}`,
-    onOpenTask: (id) => go({ view: "task", id, doc: null }),
-    onChanged: () => {
-      overview.reload()
-      page.reload()
-      history.reload()
-    },
-  }
-  const agent = props.artifactAgent ? (
-    <ArtifactAgentChip recipient={recipient} title={entry.title} onOpen={openAgent} />
-  ) : undefined
-  const notice = (
-    <>
-      <FavoriteFeedback />
-      <ArchivedArtifactNotice entry={entry} state={restore} />
-    </>
-  )
-  const header = <ArtifactLibraryIdentity title={entry.title} facts={facts} back={back} />
-  const moreItems = (
-    <>
-      <FavoriteMenuItem id={favoriteKey(route.project, entry.name)} title={entry.title} />
-      <DropdownMenuItem onClick={openFiles}>
-        <InfoIcon aria-hidden="true" />
-        Artifact information and history
-      </DropdownMenuItem>
-      <DropdownMenuSeparator />
-    </>
-  )
-  const actions = (tools: ReactNode) => (
-    <LibraryActions
-      api={api}
-      artifact={entry}
-      owner={route.project}
-      projects={data.choices}
-      reload={overview.reload}
-      go={go}
-      inViewer
-    >
-      {tools}
-    </LibraryActions>
-  )
-  const viewerBack = { label: from?.title ?? "Artifacts", onClick: from ? backToTask : back }
-  const askTarget = artifactContextTarget(window.location.href, route.project, shownFile)
-  const sidebar = (
-    <LastingSidebar
+  return (
+    <LastingViewer
       props={props}
       data={data}
       entry={entry}
-      file={shownFile}
+      artifact={artifact}
       side={side}
-      manager={manager}
+      toolbar={{ host: toolbar, set: setToolbar }}
+      back={{ label: from?.title ?? "Artifacts", onClick: from ? backToTask : back }}
+      notice={
+        <>
+          <FavoriteFeedback />
+          <ArchivedArtifactNotice entry={entry} state={restore} />
+        </>
+      }
     />
-  )
-  return (
-    <ArtifactViewerShell
-      props={props}
-      open={side.open}
-      show={side.show}
-      toolbar={setToolbar}
-      sidebar={sidebar}
-    >
-      {entry.kind === "design" ? (
-        <LastingDesign
-          props={props}
-          entry={entry}
-          file={shownFile}
-          back={viewerBack}
-          side={side}
-          openAgent={openAgent}
-          agent={agent}
-          toolbarHost={toolbar}
-          header={header}
-          actions={actions(moreItems)}
-          notice={notice}
-        />
-      ) : (
-        <ArtifactPage
-          title={entry.title}
-          artifact={artifact}
-          relation={
-            <BoardLinks
-              project={route.project}
-              title={entry.title}
-              go={go}
-              target={{ file: shownFile, section: route.at }}
-            />
-          }
-          toolbarHost={toolbar}
-          html={page.data}
-          error={page.data === null ? (page.error?.message ?? null) : null}
-          onMark={(mark) =>
-            openQuickAsk(libraryArtifactMark({ api, target: askTarget, title: entry.title, mark }))
-          }
-          onUnmark={() => closeQuickAsk()}
-          agent={agent}
-          notice={notice}
-          back={viewerBack}
-          loadPage={data.loadPage}
-          onRetry={page.reload}
-          onPageChange={setSelectedPage}
-          initialPage={lastingDocOf(route.file)?.page !== entry.entry ? route.file : undefined}
-          section={route.at}
-          pageMarks={data.marks}
-          manager={manager}
-          onOpenBrowser={(location) =>
-            void api
-              .artifactOpen(where, location.file ?? shownFile, "browser", {
-                viewer: true,
-                section: location.section,
-              })
-              .catch((cause: Error) => toast.error(cause.message))
-          }
-          rail={{
-            open: side.open,
-            onToggle: () => side.show(!side.open),
-            what: "artifact sidebar",
-          }}
-          fullScreen={props.fullScreen}
-          onFullScreen={props.onFullScreen}
-          menu={props.menu}
-          compact={props.compact}
-          moreItems={moreItems}
-          actions={actions}
-          header={header}
-        />
-      )}
-      <QuickAskHost
-        task={libraryAskKey(askTarget, shownFile)}
-        agentName={recipient.name}
-        show={openAgent}
-        deliver={libraryArtifactDelivery({
-          target: askTarget,
-          running: recipient.running,
-          validate: recipient.confirmedOwner,
-          blocked: Boolean(recipient.sibling),
-          open: openAgent,
-        })}
-      />
-    </ArtifactViewerShell>
   )
 }

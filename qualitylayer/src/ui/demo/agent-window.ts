@@ -105,7 +105,7 @@ export function createDemoRunAdapter(
     answerApproval: async (run) => {
       const found = runs.find((item) => item.id === run.id)
       demoAnswered(run.id)
-      if (found) update({ ...found, attention: "clear" })
+      if (found) update({ ...found, attention: "clear", pendingApproval: undefined })
     },
     subscribe(listener) {
       listeners.add(listener)

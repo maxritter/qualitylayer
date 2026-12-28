@@ -8,20 +8,14 @@ import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { DESIGN_ENTRY, LASTING_CONFIG } from "../artifact/format.ts"
 import { appearing, taken } from "../artifact/lasting-files.ts"
 import { pageLock } from "../artifact/page-lock.ts"
+import { mutateArtifact, safeArtifactPath, sourceRevision } from "../artifact/workspace.ts"
 import {
-  artifactAnchor,
-  mutateArtifact,
-  safeArtifactPath,
-  sourceRevision,
-} from "../artifact/workspace.ts"
-import { workspaceFolder } from "../artifact/workspace-adopt.ts"
-import {
+  configOf,
   type Earlier,
   type FolderArtifact,
-  historyHolds,
+  type Keeping,
   keepBeside,
   keepOwnFiles,
-  rememberPages,
 } from "./earlier.ts"
 import type { SharedArtifact } from "./gather.ts"
 import {
@@ -30,25 +24,22 @@ import {
   entryOf,
   type OpenedPage,
   openFailed,
-  withBeside,
   writeFiles,
 } from "./open-artifact.ts"
+import { withBeside, withWorkspace } from "./open-beside.ts"
+import { neutralName } from "./paths.ts"
 import { shareRefused } from "./refusal.ts"
 
-/** `earlier`: where the version before is, when History cannot hold it. */
+/** `earlier`: where the folder before is; one page went into its History. */
 export type Replaced = { name: string; file: string; earlier?: Earlier }
 
 const asCopy = (why: string) =>
   shareRefused("refused", `${why} Open it as a separate copy instead.`)
 
-/** What `artifact.json` says here; one that does not read says nothing. */
-async function configOf(dir: string): Promise<object> {
-  try {
-    const config = JSON.parse(await readFile(join(dir, LASTING_CONFIG), "utf8")) as unknown
-    return typeof config === "object" && config !== null && !Array.isArray(config) ? config : {}
-  } catch {
-    return {}
-  }
+/** What the folder's own file said goes on, but not that it was kept as an earlier version. */
+async function configHere(dir: string): Promise<object> {
+  const { kept: _, ...config } = ((await configOf(dir)) ?? {}) as { kept?: unknown }
+  return config
 }
 
 /** The new folder takes the old one's name; when it cannot, the old one has it again. */
@@ -70,42 +61,42 @@ async function replaceReady(
   ctx: Ctx,
   artifact: FolderArtifact,
   page: OpenedPage,
-): Promise<Earlier | undefined> {
+  { was, keeping }: Keeping,
+): Promise<Earlier> {
   const { dir } = artifact.entry.folder
   const staged = join(dirname(dir), `.ql-${randomBytes(6).toString("hex")}`)
   let kept: Awaited<ReturnType<typeof keepBeside>> | undefined
   try {
     await appearing(staged, async (staging) => {
       await writeFiles(staging, page)
-      await writeFile(join(staging, LASTING_CONFIG), configText(page, await configOf(dir)))
-      await keepOwnFiles(dir, staging)
+      await writeFile(join(staging, LASTING_CONFIG), configText(page, await configHere(dir)))
+      const came = page.files.map(({ path }) => path)
+      await keepOwnFiles(dir, staging, came)
     })
-    if (await historyHolds(artifact, page.files)) await rememberPages(ctx, artifact)
-    else kept = await keepBeside(ctx, artifact)
+    kept = await keepBeside(ctx, artifact, { was, keeping })
     await swap(staged, dir)
+    return { name: kept.name, file: kept.file, title: kept.title }
   } catch (cause) {
     for (const path of [staged, ...(kept ? [kept.path, ...kept.canvases] : [])])
       await rm(path, { recursive: true, force: true })
     throw cause
   }
-  return kept && { name: kept.name, file: kept.file, title: kept.title }
 }
 
 async function replaceFolder(
   ctx: Ctx,
   artifact: FolderArtifact,
   page: OpenedPage,
+  keep: Keeping,
 ): Promise<Result<Replaced>> {
   const { home, entry } = artifact
   const { dir } = entry.folder
-  const lock = join(await workspaceFolder(ctx, home), ".workspace-lock")
-  await safeArtifactPath(ctx, artifactAnchor(home), lock)
-  return ctx.fs.withLock(lock, async () => {
+  return withWorkspace(ctx, home, async () => {
     for (const path of ["", ...page.files.map((file) => file.path)])
       await safeArtifactPath(ctx, dirname(dir), join(dir, path))
-    const earlier = await replaceReady(ctx, artifact, page)
+    const earlier = await replaceReady(ctx, artifact, page, keep)
     const file = `${dirname(entry.file)}/${entryOf(page)}`
-    return ok({ name: entry.name, file, ...(earlier ? { earlier } : {}) })
+    return ok({ name: entry.name, file, earlier })
   })
 }
 
@@ -125,15 +116,22 @@ async function replacePage(
 const isFolder = (artifact: SharedArtifact): artifact is FolderArtifact =>
   artifact.entry.folder !== undefined
 
+/** A folder a test runner looks into for its name takes no page of someone else's, whoever named it. */
+export const isTestFolder = ({ entry }: SharedArtifact): boolean =>
+  entry.folder !== undefined && neutralName(entry.name) !== entry.name
+
 /** Whether the files that came can stand where the ones here do. */
-async function sameLayout({ entry: { folder } }: SharedArtifact, { shape }: OpenedPage) {
+export async function sameLayout(
+  { entry: { folder } }: SharedArtifact,
+  { shape }: Pick<OpenedPage, "shape">,
+): Promise<boolean> {
   if (folder === undefined) return shape === "page"
   if (shape === "page") return false
   return (await taken(join(folder.dir, DESIGN_ENTRY))) === (shape === "design")
 }
 
 /** Why one of its pages is not written any more: an approved Plan shows it, or its task is closed. */
-async function lockOf(ctx: Ctx, { home, entry }: SharedArtifact): Promise<string | null> {
+export async function lockOf(ctx: Ctx, { home, entry }: SharedArtifact): Promise<string | null> {
   const files = entry.folder?.pages.map((page) => `${dirname(entry.file)}/${page}`) ?? [entry.file]
   for (const file of files) {
     const why = await pageLock(ctx, home, file)
@@ -147,6 +145,7 @@ export async function openOver(
   ctx: Ctx,
   artifact: SharedArtifact,
   page: OpenedPage,
+  keeping: Keeping["keeping"] = async () => {},
 ): Promise<Result<Replaced>> {
   const { home, entry } = artifact
   const locked = await lockOf(ctx, artifact)
@@ -154,8 +153,10 @@ export async function openOver(
   if (!(await sameLayout(artifact, page))) return asCopy("This version is laid out differently.")
   const file = entry.folder ? `${dirname(entry.file)}/${entryOf(page)}` : entry.file
   try {
-    return await withBeside(ctx, home, { file, page }, () =>
-      isFolder(artifact) ? replaceFolder(ctx, artifact, page) : replacePage(ctx, artifact, page),
+    return await withBeside(ctx, home, { file, page }, (was) =>
+      isFolder(artifact)
+        ? replaceFolder(ctx, artifact, page, { was, keeping })
+        : replacePage(ctx, artifact, page),
     )
   } catch (cause) {
     return openFailed(cause)

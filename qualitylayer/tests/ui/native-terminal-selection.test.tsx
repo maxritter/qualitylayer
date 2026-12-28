@@ -2,6 +2,7 @@ import { afterAll, afterEach, expect, test } from "bun:test"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { runInNewContext } from "node:vm"
+import { CONVERSATION_TAB } from "../helpers/conversation-tab.ts"
 import { mountDom, unmountDom } from "../helpers/dom.ts"
 
 const rtl = await mountDom()
@@ -75,7 +76,7 @@ test("Windows native splitter navigation starts from the unique Terminal tab", (
   expect(controls.length).toBe(1)
   const terminal = view.getByRole("tab", { name: "Terminal" })
   expect(controls[0] === terminal).toBe(true)
-  view.getByRole("tab", { name: "Conversation" }).focus()
+  view.getByRole("tab", { name: CONVERSATION_TAB }).focus()
   expect(runInNewContext(focus?.[2] ?? "false", { document })).toBe(false)
   terminal.focus()
   expect(runInNewContext(focus?.[2] ?? "false", { document })).toBe(true)

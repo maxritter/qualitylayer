@@ -5,7 +5,7 @@ import { mountDom, type Rtl, unmountDom } from "../helpers/dom.ts"
 
 const rtl: Rtl = await mountDom()
 const { ArtifactPreviewDialog } = await import("../../src/ui/artifact/ArtifactPreviewDialog.tsx")
-const { AttentionBanner } = await import("../../src/ui/shell/AttentionBanner.tsx")
+const { TaskAsk } = await import("../../src/ui/shell/TaskAsk.tsx")
 const { JiraSyncCard } = await import("../../src/ui/steps/verify/JiraSyncCard.tsx")
 const { BuiltScreenAnnotator, roundPairOf, SideBySideCompare } = await import(
   "../../src/ui/steps/verify/ScreenAnnotator.tsx"
@@ -14,27 +14,41 @@ const { BuiltScreenAnnotator, roundPairOf, SideBySideCompare } = await import(
 afterEach(() => rtl.cleanup())
 afterAll(() => unmountDom(rtl))
 
-test("AttentionBanner renders icon-led unblock action for permission/stalled and omits plan-approval", () => {
+const Ask = ({
+  attention,
+  onAction,
+  viewed = null,
+}: {
+  attention: TaskAttention | null
+  onAction: (item: TaskAttention) => void
+  viewed?: string | null
+}) => (
+  <TaskAsk
+    asks={{ attention, onAction, waking: false, pendingApproval: null }}
+    reads={{ viewed, stage: null, approving: false }}
+    tabs={[]}
+  />
+)
+
+test("The task asks for a permission beside its name, and says nothing of an approval its own page has", () => {
   const onAction = mock()
   const perm: TaskAttention = {
     kind: "permission",
     summary: "Permission · Running bun test",
-    actionLabel: "Focus Terminal",
+    actionLabel: "Open terminal",
     target: { surface: "terminal" },
     urgent: "amber",
     since: 1000,
   }
-  const view = rtl.render(<AttentionBanner attention={perm} onAction={onAction} />)
-  expect(view.getByTestId("attention-banner").textContent).toContain(
-    "Permission · Running bun test",
-  )
-  rtl.fireEvent.click(view.getByRole("button", { name: "Focus Terminal" }))
+  const view = rtl.render(<Ask attention={perm} onAction={onAction} />)
+  expect(view.getByTestId("task-ask").textContent).toContain("Asks to run bun test")
+  rtl.fireEvent.click(view.getByRole("button", { name: "Open terminal" }))
   expect(onAction).toHaveBeenCalledWith(perm)
   rtl.cleanup()
 
-  // Plan and Verify approvals live in the sticky header; banner must not duplicate them.
+  // The Plan has its own Approve in the same row; it is not said twice.
   const planView = rtl.render(
-    <AttentionBanner
+    <Ask
       attention={{
         kind: "plan-approval",
         summary: "Plan ready to approve",
@@ -46,7 +60,7 @@ test("AttentionBanner renders icon-led unblock action for permission/stalled and
       viewed="plan"
     />,
   )
-  expect(planView.queryByTestId("attention-banner")).toBeNull()
+  expect(planView.queryByTestId("task-ask")).toBeNull()
 })
 
 test("roundPairOf prefers Round N-1 vs Round N and falls back to Designed vs Built", () => {
@@ -103,7 +117,7 @@ test("BuiltScreenAnnotator stages visual pins and posts a single batch", async (
       toJSON: () => {},
     })
     rtl.fireEvent.click(stage, { clientX: 100, clientY: 50 })
-    const input = view.getByLabelText("Annotation note") as HTMLInputElement
+    const input = view.getByLabelText("Your comment") as HTMLInputElement
     rtl.fireEvent.change(input, { target: { value: "Tighten header padding" } })
     rtl.fireEvent.click(view.getByRole("button", { name: "Add pin" }))
     expect(view.getByTestId("verify-annotation-tray").textContent).toContain(

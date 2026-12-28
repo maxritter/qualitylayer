@@ -1,5 +1,5 @@
-// The Code side of a stage: the change read like a pull request's Files changed, in the whole window,
-// with the stage's own switch in its header; Esc or the other side goes back. The tree groups the files
+// The task's code: the change read like a pull request's Files changed, in the page's place under the
+// task's two rows; a step's tab or Esc goes back. The tree groups the files
 // by the steps that built them. The diff viewer comes from /diffs.js (load.ts) and draws split or
 // unified, coloured, with findings and comments on their lines. A click on a line number, or a drag or
 // Shift-click over several, marks those lines: the quick field opens there (`onMark`).
@@ -17,7 +17,6 @@ import {
   useRef,
   useState,
 } from "react"
-import { createPortal } from "react-dom"
 import type { Editor } from "../../core/config-values.ts"
 import type { LineFinding } from "../../core/review/findings.ts"
 import type { WalkFile, Walkthrough } from "../../core/review/walkthrough.ts"
@@ -25,12 +24,18 @@ import type { Comment } from "../api.ts"
 import type { Anchor } from "../timeline/FilesChanged.tsx"
 import type { ReviewFileGroups } from "../timeline/Walkthrough.tsx"
 import { ChangeDetails } from "./ChangeDetails.tsx"
-import type { SwitchWord } from "./CodeSwitch.tsx"
+import { CodeTools } from "./CodeTools.tsx"
+import {
+  type DiffLayout,
+  useDiffLayout,
+  useEscapeClose,
+  usePointerPosition,
+} from "./code-window.ts"
 import { useFocusLayer } from "./focus.ts"
-import { type Newer, NOTHING_NEWER } from "./freshness.ts"
+import { type Newer, NOTHING_NEWER, newerCount } from "./freshness.ts"
 import type { LineNote } from "./line-notes.ts"
 import type { FilePart } from "./parts.ts"
-import { type MarkdownMode, ReadingControls, type ReadingMode } from "./ReadingControls.tsx"
+import type { MarkdownMode, ReadingMode } from "./reading.ts"
 import { NOT_SHOWN, type ShownCode, wayBack } from "./shown-code.ts"
 import { type SourceLoader, useReviewSource } from "./source.tsx"
 import { Tree, treeWidth } from "./Tree.tsx"
@@ -38,7 +43,7 @@ import { useDiffFiles } from "./useDiffFiles.ts"
 import { useViewerSync } from "./useViewerSync.ts"
 import { useWorkspaceFiles } from "./useWorkspaceFiles.ts"
 import { type ChoiceState, useViewerInstance } from "./useWorkspaceViewer.ts"
-import { WorkspaceFooter, WorkspaceHeader, WorkspaceMainBody } from "./WorkspaceChrome.tsx"
+import { WorkspaceMainBody } from "./WorkspaceChrome.tsx"
 import { WorkspaceSlots } from "./WorkspaceSlots.tsx"
 import {
   contentMark,
@@ -48,13 +53,10 @@ import {
   readViewed,
   type SelectedRange,
   type Side,
-  SPLIT_KEY,
-  typingOrChord,
   writeViewed,
 } from "./workspace-model.ts"
 import "./workspace.css"
 
-export { ExitButton } from "./WorkspaceChrome.tsx"
 export { viewedCount } from "./workspace-model.ts"
 
 /** What is newer than the opened change, and the ways to take it over. */
@@ -74,9 +76,6 @@ const STILL: Fresh = {
 
 export type ReviewWorkspaceProps = {
   taskId: string
-  title: string
-  /** What the stage calls its other side; the Code side's switch leads back to it. */
-  word?: SwitchWord
   fresh?: Fresh
   view: ReviewFileGroups & Pick<Partial<Walkthrough>, "columns" | "rounds">
   comments: readonly Comment[]
@@ -120,31 +119,6 @@ export type CodeMark = {
   clear: () => void
 }
 
-function useEscapeClose(onClose: () => void) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (typingOrChord(e) || e.key !== "Escape") return
-      onClose()
-      e.preventDefault()
-      e.stopPropagation()
-    }
-    window.addEventListener("keydown", onKey, true)
-    return () => window.removeEventListener("keydown", onKey, true)
-  })
-}
-
-function usePointerPosition() {
-  const pointer = useRef({ x: 0, y: 0 })
-  useEffect(() => {
-    const up = (event: PointerEvent) => {
-      pointer.current = { x: event.clientX, y: event.clientY }
-    }
-    window.addEventListener("pointerup", up, true)
-    return () => window.removeEventListener("pointerup", up, true)
-  }, [])
-  return pointer
-}
-
 function useViewedMarks(taskId: string) {
   const [viewed, setViewed] = useState(() => readViewed(taskId))
   const isViewed = useCallback(
@@ -171,7 +145,6 @@ function useWorkspaceState(props: ReviewWorkspaceProps) {
   const [activeSlice, setActiveSlice] = useState<number | null>(() => props.initialSlice ?? null)
   const [sinceRound, setSinceRound] = useState<string | null>(null)
   const [folds, setFolds] = useState<Folds>(FOLDED)
-  const [split, setSplit] = useState(() => localStorage.getItem(SPLIT_KEY) !== "unified")
   const [mode, setMode] = useState<ReadingMode>("diff")
   const [format, setFormat] = useState<MarkdownMode>("source")
   const [versionChoice, setVersionChoice] = useState<{ path: string; stamp: string } | null>(null)
@@ -194,8 +167,6 @@ function useWorkspaceState(props: ReviewWorkspaceProps) {
     setSinceRound,
     folds,
     setFolds,
-    split,
-    setSplit,
     mode,
     setMode,
     format,
@@ -235,111 +206,126 @@ function useNewerFiles(
   )
 }
 
-function WorkspaceControls({
+type Place = {
+  props: ReviewWorkspaceProps
+  ui: ReturnType<typeof useWorkspaceState>
+  derived: ReturnType<typeof useWorkspaceFiles>
+  go: (path: string) => void
+}
+
+/** The row's tools for the code that is open. */
+function Tools({
   props,
   ui,
   derived,
-  currentIndex,
+  go,
+  viewed,
+  layout,
+}: Place & { viewed: number; layout: DiffLayout }) {
+  const { fresh = STILL, view } = props
+  const { current, order, only } = derived
+  const index = order.findIndex((file) => file.path === current)
+  const choose = (one: boolean) => {
+    if (current) ui.setChoice({ request: ui.request, path: current, only: one })
+  }
+  return (
+    <CodeTools
+      viewed={viewed}
+      total={derived.allReadableOrder.length}
+      newer={newerCount(fresh.newer)}
+      onNewest={fresh.showNewest}
+      reading={{
+        index,
+        count: order.length,
+        onGo: (offset) => {
+          const file = order[index + offset]
+          if (file) go(file.path)
+        },
+        only,
+        onOnly: choose,
+        mode: ui.mode,
+        onMode: (mode) => {
+          ui.setMode(mode)
+          choose(mode === "file" || only)
+        },
+        layout,
+        markdown: current?.endsWith(".md") === true,
+        format: ui.format,
+        onFormat: ui.setFormat,
+        modified: derived.selectedFile?.status === "M",
+        tree: !ui.focus,
+        onTree: () => ui.setFocus((on) => !on),
+        rounds: view.rounds,
+        sinceRound: ui.sinceRound,
+        onSinceRound: (revision) => {
+          ui.setSinceRound(revision)
+          ui.setShowDiagrams(false)
+        },
+        hasDiagrams: view.slices.length >= 2,
+        diagrams: ui.showDiagrams,
+        onDiagrams: () => ui.setShowDiagrams((on) => !on),
+      }}
+    />
+  )
+}
+
+function FileTree({
+  props,
+  ui,
+  derived,
   unreadable,
   counts,
   isViewed,
   setFilesViewed,
   go,
   selectSlice,
-}: {
-  props: ReviewWorkspaceProps
-  ui: ReturnType<typeof useWorkspaceState>
-  derived: ReturnType<typeof useWorkspaceFiles>
-  currentIndex: number
+}: Place & {
   unreadable: readonly string[]
   counts: LineCounts
   isViewed: (file: WalkFile) => boolean
   setFilesViewed: (files: readonly WalkFile[], on: boolean) => void
-  go: (path: string) => void
   selectSlice: (slice: number | null, file?: string | null) => void
 }) {
   return (
-    <>
-      <ReadingControls
-        focus={ui.focus}
-        onFocus={() => ui.setFocus((on) => !on)}
-        rounds={props.view.rounds}
-        sinceRound={ui.sinceRound}
-        onSinceRound={(rev) => {
-          ui.setSinceRound(rev)
-          ui.setShowDiagrams(false)
-        }}
-        hasDiagrams={props.view.slices.length >= 2}
-        showDiagrams={ui.showDiagrams}
-        onToggleDiagrams={() => ui.setShowDiagrams((on) => !on)}
-        index={currentIndex}
-        count={derived.order.length}
-        onGo={(offset) => {
-          const file = derived.order[currentIndex + offset]
-          if (file) go(file.path)
-        }}
-        only={derived.only}
-        onOnly={(value) => {
-          if (derived.current)
-            ui.setChoice({ request: ui.request, path: derived.current, only: value })
-        }}
-        mode={ui.mode}
-        onMode={(value) => {
-          ui.setMode(value)
-          if (derived.current)
-            ui.setChoice({
-              request: ui.request,
-              path: derived.current,
-              only: value === "file" || derived.only,
-            })
-        }}
-        split={ui.split}
-        onSplit={ui.setSplit}
-        markdown={derived.current?.endsWith(".md") === true}
-        format={ui.format}
-        onFormat={ui.setFormat}
-        modified={derived.selectedFile?.status === "M"}
-      />
-      <Tree
-        groups={derived.groups}
-        lookFirst={derived.lookFirst}
-        files={derived.filesByPath}
-        comments={derived.commentCounts}
-        unreadable={unreadable}
-        counts={counts}
-        newer={props.fresh?.newer.changed ?? []}
-        activeSlice={ui.activeSlice}
-        onSelectSlice={(slice) => selectSlice(slice)}
-        details={
-          <ChangeDetails
-            scope={props.view.changeScope}
-            comments={derived.unassigned}
-            clear={props.onClearChanges}
-          />
-        }
-        current={derived.current}
-        isViewed={isViewed}
-        onGo={(path) => {
-          ui.setShowDiagrams(false)
-          if (ui.activeSlice !== null && derived.facts.get(path)?.slice !== ui.activeSlice)
-            ui.setActiveSlice(null)
-          go(path)
-        }}
-        onViewed={setFilesViewed}
-        folds={{
-          generated: {
-            count: derived.folded.generated,
-            shown: ui.folds.generated,
-            toggle: () => ui.setFolds((f) => ({ ...f, generated: !f.generated })),
-          },
-          documents: {
-            count: derived.folded.documents,
-            shown: ui.folds.documents,
-            toggle: () => ui.setFolds((f) => ({ ...f, documents: !f.documents })),
-          },
-        }}
-      />
-    </>
+    <Tree
+      groups={derived.groups}
+      lookFirst={derived.lookFirst}
+      files={derived.filesByPath}
+      comments={derived.commentCounts}
+      unreadable={unreadable}
+      counts={counts}
+      newer={props.fresh?.newer.changed ?? []}
+      activeSlice={ui.activeSlice}
+      onSelectSlice={(slice) => selectSlice(slice)}
+      details={
+        <ChangeDetails
+          scope={props.view.changeScope}
+          comments={derived.unassigned}
+          clear={props.onClearChanges}
+        />
+      }
+      current={derived.current}
+      isViewed={isViewed}
+      onGo={(path) => {
+        ui.setShowDiagrams(false)
+        if (ui.activeSlice !== null && derived.facts.get(path)?.slice !== ui.activeSlice)
+          ui.setActiveSlice(null)
+        go(path)
+      }}
+      onViewed={setFilesViewed}
+      folds={{
+        generated: {
+          count: derived.folded.generated,
+          shown: ui.folds.generated,
+          toggle: () => ui.setFolds((f) => ({ ...f, generated: !f.generated })),
+        },
+        documents: {
+          count: derived.folded.documents,
+          shown: ui.folds.documents,
+          toggle: () => ui.setFolds((f) => ({ ...f, documents: !f.documents })),
+        },
+      }}
+    />
   )
 }
 
@@ -426,8 +412,11 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
   const opened = useRef<{ request: string; path: string; preceding?: string } | null>(null)
   const userScroll = useRef(false)
 
+  const root = useFocusLayer<HTMLElement>()
+  const column = useRef<HTMLElement | null>(null)
+  const layout = useDiffLayout(column)
   const { state, slots, host, viewer, parseRef } = useViewerInstance({
-    split: ui.split,
+    split: layout.split,
     partsById: derived.partsById,
     reading,
     marks,
@@ -478,11 +467,8 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
     fresh.refresh()
     diffs.retry(paths)
   }
-  const shownOf = wayBack(props.shown ?? NOT_SHOWN, props.word, props.onClose)
-  useEscapeClose(props.onClose)
-  const root = useFocusLayer<HTMLDivElement>()
-  const read = derived.allReadableOrder.filter(isViewed).length
-  const currentIndex = derived.order.findIndex((file) => file.path === derived.current)
+  const shownOf = wayBack(props.shown ?? NOT_SHOWN, props.onClose)
+  useEscapeClose(root, props.onClose)
   const mainLabel = ui.showDiagrams ? "Change flow" : ui.mode === "diff" ? "Diff" : "Full file"
   const workspaceClass = cn(
     "rw",
@@ -490,106 +476,104 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
     (derived.missing !== null || derived.only) && "rw-file-choice",
   )
 
-  return createPortal(
-    <div
+  return (
+    <section
       ref={root}
       tabIndex={-1}
-      className={workspaceClass}
-      style={{ "--rw-tree": `${treeWidth(derived.filesByPath.keys())}px` } as CSSProperties}
-      role="dialog"
-      aria-modal="true"
+      className="rw-place"
       aria-label="Review the code"
       data-testid="review-workspace"
     >
-      <WorkspaceHeader
-        title={props.title}
-        word={props.word ?? "Page"}
-        read={read}
-        total={derived.allReadableOrder.length}
-        deciding={deciding}
-        mine={derived.mine}
-        onClose={props.onClose}
-      />
-      <WorkspaceControls
+      <Tools
         props={props}
         ui={ui}
         derived={derived}
-        currentIndex={currentIndex}
-        unreadable={[...diffs.errors.keys()]}
-        counts={counts}
-        isViewed={isViewed}
-        setFilesViewed={setFilesViewed}
         go={go}
-        selectSlice={selectSlice}
+        viewed={derived.allReadableOrder.filter(isViewed).length}
+        layout={layout}
       />
-      <main className="rw-main" aria-label={mainLabel}>
-        <WorkspaceMainBody
-          showDiagrams={ui.showDiagrams}
-          view={view}
-          fresh={fresh}
-          shownOf={shownOf}
-          activeSliceObj={derived.activeSliceObj}
-          activeSliceFiles={derived.activeSliceFiles}
-          activeSlice={ui.activeSlice}
-          selectedFile={derived.selectedFile}
-          selectedParts={derived.selectedParts}
-          selectedPart={derived.selectedPart}
-          current={derived.current}
-          missing={derived.missing}
-          orderCount={derived.order.length}
-          activeOrderCount={derived.activeOrder.length}
-          state={state}
-          mode={ui.mode}
-          source={source}
-          rendered={rendered}
-          loadedCount={diffs.loaded.size}
-          hasCurrentLoaded={derived.current !== null && diffs.loaded.has(derived.current)}
-          errors={diffs.errors}
-          facts={derived.facts}
-          titles={derived.titles}
+      <div
+        className={workspaceClass}
+        style={{ "--rw-tree": `${treeWidth(derived.filesByPath.keys())}px` } as CSSProperties}
+      >
+        <FileTree
+          props={props}
+          ui={ui}
+          derived={derived}
+          unreadable={[...diffs.errors.keys()]}
+          counts={counts}
           isViewed={isViewed}
           setFilesViewed={setFilesViewed}
-          setFileViewed={setFileViewed}
-          setActiveSlice={ui.setActiveSlice}
+          go={go}
           selectSlice={selectSlice}
+        />
+        <section ref={column} className="rw-main" aria-label={mainLabel}>
+          <WorkspaceMainBody
+            showDiagrams={ui.showDiagrams}
+            view={view}
+            fresh={fresh}
+            shownOf={shownOf}
+            activeSliceObj={derived.activeSliceObj}
+            activeSliceFiles={derived.activeSliceFiles}
+            activeSlice={ui.activeSlice}
+            selectedFile={derived.selectedFile}
+            selectedParts={derived.selectedParts}
+            selectedPart={derived.selectedPart}
+            current={derived.current}
+            missing={derived.missing}
+            orderCount={derived.order.length}
+            activeOrderCount={derived.activeOrder.length}
+            state={state}
+            mode={ui.mode}
+            source={source}
+            rendered={rendered}
+            loadedCount={diffs.loaded.size}
+            hasCurrentLoaded={derived.current !== null && diffs.loaded.has(derived.current)}
+            errors={diffs.errors}
+            facts={derived.facts}
+            titles={derived.titles}
+            isViewed={isViewed}
+            setFilesViewed={setFilesViewed}
+            setFileViewed={setFileViewed}
+            setActiveSlice={ui.setActiveSlice}
+            selectSlice={selectSlice}
+            setVersionChoice={ui.setVersionChoice}
+            retryDiffs={retry}
+            setMode={ui.setMode}
+            setFormat={ui.setFormat}
+          />
+          <div
+            ref={host}
+            className="rw-host"
+            hidden={ui.showDiagrams || derived.missing !== null || rendered}
+          />
+        </section>
+        <WorkspaceSlots
+          slots={slots}
+          partsById={derived.partsById}
+          facts={derived.facts}
+          titles={derived.titles}
+          notes={derived.notes}
+          counts={counts}
+          mode={ui.mode}
+          rendered={rendered}
+          request={ui.request}
+          open={props.open}
+          canMark={props.onMark !== undefined}
+          shownOf={shownOf}
+          fixing={props.fixing === true}
+          onFinding={props.onFinding}
+          onRemoveComment={props.onRemoveComment}
+          isViewed={isViewed}
+          pointer={pointer}
+          viewer={viewer}
+          markLines={markLines}
           setVersionChoice={ui.setVersionChoice}
-          retryDiffs={retry}
+          setChoice={ui.setChoice}
           setMode={ui.setMode}
-          setFormat={ui.setFormat}
+          setFileViewed={setFileViewed}
         />
-        <div
-          ref={host}
-          className="rw-host"
-          hidden={ui.showDiagrams || derived.missing !== null || rendered}
-        />
-      </main>
-      <WorkspaceFooter mine={derived.mine} />
-      <WorkspaceSlots
-        slots={slots}
-        partsById={derived.partsById}
-        facts={derived.facts}
-        titles={derived.titles}
-        notes={derived.notes}
-        counts={counts}
-        mode={ui.mode}
-        rendered={rendered}
-        request={ui.request}
-        open={props.open}
-        canMark={props.onMark !== undefined}
-        shownOf={shownOf}
-        fixing={props.fixing === true}
-        onFinding={props.onFinding}
-        onRemoveComment={props.onRemoveComment}
-        isViewed={isViewed}
-        pointer={pointer}
-        viewer={viewer}
-        markLines={markLines}
-        setVersionChoice={ui.setVersionChoice}
-        setChoice={ui.setChoice}
-        setMode={ui.setMode}
-        setFileViewed={setFileViewed}
-      />
-    </div>,
-    document.body,
+      </div>
+    </section>
   )
 }

@@ -3,11 +3,11 @@
 
 import { expect, test } from "bun:test"
 import { join } from "node:path"
+import { openReader, waitForQuestion } from "../helpers/app-by-selector.ts"
 import { findChrome, launchChrome } from "../helpers/chrome.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
 import { seedPlanWithArtifact } from "../helpers/taskWalk.ts"
 import { ensureBuilt, tmpRepo } from "../helpers/tmpRepo.ts"
-import { answerHereInstead, openReader } from "../release/person-actions.ts"
 
 const chrome = findChrome()
 const skip = chrome === null && process.env.QUALITYLAYER_REQUIRE_RENDER !== "1"
@@ -49,7 +49,7 @@ for (const width of [1280, 390, 320])
         const page = await browser.open(
           `${cockpit.base}/?token=${cockpit.token}&in=app#/task/${encodeURIComponent(id)}/01-plan.md`,
         )
-        await answerHereInstead(page)
+        await waitForQuestion(page)
         await page.waitFor(
           "document.querySelector('[data-testid=batch-question]')?.dataset.questionId==='navigation-1'",
         )
@@ -86,7 +86,7 @@ for (const width of [1280, 390, 320])
           "(() => {const heading=[...document.querySelectorAll('[data-testid=document-workspace] h2')].find(heading=>heading.textContent.trim()==='Done means');const r=heading.getBoundingClientRect();return r.width>0&&r.top>=0&&r.bottom<=innerHeight})()",
         )
         await page.evaluate(
-          "(() => {const button=[...document.querySelectorAll('.ir-inline-steps .q-tab')].find(button=>button.textContent.trim()==='Plan');button.setAttribute('data-return-question','true');button.scrollIntoView({block:'nearest',behavior:'instant'})})()",
+          "(() => {const button=[...document.querySelectorAll('[data-testid=task-steps] nav .tb-step')].find(button=>button.textContent.trim()==='Plan');button.setAttribute('data-return-question','true');button.scrollIntoView({block:'nearest',behavior:'instant'})})()",
         )
         await page.click("[data-return-question]")
         await page.evaluate(

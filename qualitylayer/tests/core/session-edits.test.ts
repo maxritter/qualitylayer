@@ -567,7 +567,7 @@ describe("another build's files on the same branch", () => {
   test("the review diff leaves those files out and keeps the plan folder out as before", () => {
     const diff = codeDiff("base..HEAD", ["src/theirs.ts"])
     expect(diff).toContain("':(exclude)docs/plans/**'")
-    expect(diff).toContain("':(exclude)src/theirs.ts'")
+    expect(diff).toContain("':(exclude,literal)src/theirs.ts'")
     expect(codeDiff("base..HEAD")).toBe("git diff base..HEAD -- . ':(exclude)docs/plans/**'")
   })
 })

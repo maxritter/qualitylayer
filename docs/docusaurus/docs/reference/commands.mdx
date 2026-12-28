@@ -25,11 +25,20 @@ Name **QualityLayer** or **QL** in a request; your agent picks the matching [ski
 
 ## Existing plans {#existing-plans}
 
-Run `qualitylayer task start --from-plan ./plan.md` with a Markdown, plain-text or HTML plan, or name an artifact of the project: `--from-plan billing-screens`. Use `-` for standard input. To name the task, add `--title "Retry failed webhooks"`. Your file stays unchanged ([Plan](../steps/plan.mdx#a-bug)).
+| Start from | Command |
+| --- | --- |
+| A Markdown, plain-text or HTML plan | `task start --from-plan ./plan.md`, or `-` for standard input |
+| An artifact of the project | `task start --from-plan billing-screens` |
+| A design or page someone [shared](../artifacts.mdx#share) | `task start ["<request>"] --design <link\|file.html>`; `--password-stdin` takes the link's password |
+
+Your file stays unchanged ([Plan](../steps/plan.mdx#a-bug)). To name the task, add `--title "Retry failed webhooks"`.
 
 ## From a ticket {#from-a-ticket}
 
-`qualitylayer task start --from <link>` starts at Plan from a GitHub or GitLab issue or pull request, a Jira issue or a Confluence page; the task keeps the link. GitHub and GitLab are read with your own `gh` or `glab`: the title and text become the request, images and attachments stay links. QualityLayer signs in to nothing, so your agent reads a Jira or Confluence link with its own tools. In the App, paste the link into **New task**.
+`qualitylayer task start --from <link>` starts at Plan and keeps the link. In the App, paste it into **New task**.
+
+- **GitHub or GitLab issue or pull request:** read with your own `gh` or `glab`. The title and text become the request; images and attachments stay links.
+- **Jira issue or Confluence page:** your agent reads it with its own tools, because QualityLayer signs in to nothing.
 
 ## Approve on GitHub {#approve-on-github}
 
@@ -71,29 +80,56 @@ Keep a task's questions and approvals in your agent's chat ([In your agent](../w
 | `settings set offerWorkflow false` | Your agent stops offering QualityLayer when you ask it to plan |
 | `settings set herdr off` | Removes the [panel in Herdr Desktop](../work-in-your-agent.mdx#herdr); `on` places it again |
 | `read 01-plan.md [--lead]` · `read artifact <name>` | Read a document, or a page such as `page-plan`, as text |
-| `plan share [--password \| --password-stdin]` · `verify share [--password \| --password-stdin]` | Make a link to the page of the Plan or the result. Only when you asked for it. `--password` makes a password up and prints it |
+| `plan share` · `verify share` | Make a link to the page of the Plan or the result, with the options of [`artifact share`](#artifacts). Only when you asked for it |
 | `plan export --out <folder>` | Export the Plan with its agents' file and pictures, and list any picture it could not make |
-| `plan export --format html\|pdf\|markdown [--out <file>]` · `verify export --format html\|pdf\|markdown [--out <file>]` | Export the Plan or the Review as the App does. `--comments` adds the open comments to the HTML file. Markdown comes as a ZIP with its pictures. Needs Chrome |
+| `plan export --format html\|pdf\|markdown [--out <file>]` · `verify export --format html\|pdf\|markdown [--out <file>]` | Export the Plan or the result as the App does. `--comments` adds the open comments to the HTML file. Markdown comes as a ZIP with its pictures. Needs Chrome |
 
 ## Commands by group {#commands-by-group}
 
-Prefix each with `qualitylayer`, for example `qualitylayer board list`.
+Prefix each with `qualitylayer`, for example `qualitylayer board list`. When an agent runs a command marked **\***, it has to pass on your words with `--asked "<your exact words>"`.
+
+**[Board](../app.mdx#board)**
 
 | Group | Commands |
 | --- | --- |
-| [Board](../app.mdx#board) | `board list [--all]` · `board capture --text "Feedback"` · `board dismiss R-1` · `board group --reports R-1,R-2 --title "Export invoices"` · `board assign B-1 --agent codex [--machine <id\|this>] [--branch <name>] [--folder <path>] [--factory <ref\|default>] [--param <key>=<value>]` · `board targets` lists machines, branches and folders · `board start B-1` · `board help` |
-| [Board history](../app.mdx#board) | `board archive-task B-1` · `board restore-task B-1` · `board recover B-1` for a missing workflow · `board history`. Deleting a task or an archived idea asks for its own confirmation. From an agent, archiving or deleting needs `--asked "<your exact words>"`; a task on another machine needs that machine connected |
-| Tasks | `find` · `tasks`, both with archived tasks only on `--all` · `status` · `task start` · `task set` · `task override` · `task archive\|restore\|takeover\|wake` · `task rename <task> "<title>"` · `task delete <task> --confirm <task>` removes an archived task for good; from an agent, archiving and deleting need `--asked "<your exact words>"` · `task jira-sync` · `branch new` |
-| Starting work | `task start "<request>" --plan` starts the planning agent, `build start --agent <id>` an approved Plan's build in its own session, or `--fresh` for the task's Builder. Both take `--model`, `--effort`, `--branch <name>` or `--worktree[=<name>]` and `--attach <file>`; a build also takes `--workers <model>` |
-| Scheduled builds | `build schedule <task> --at <ISO time>` with the same choices · `build schedules` · `build reschedule <task> --at <ISO time>` · `build start-now\|unschedule <task>`. A build starts while QualityLayer runs on this computer. From an agent, changing or replacing a saved schedule needs `--asked "<your exact words>"` |
-| Agent sessions | `sessions list [--all]` · `sessions stop <id>` · `sessions stop --idle` · `sessions resume <id>` · `sessions set <id> --model <id> --effort <level>` · `sessions send <id>`. From an agent, all but `list` need `--asked "<your exact words>"` from that chat. `send` passes on whole sentences of yours, unchanged, but never an approval; a busy session gets them when its turn ends |
+| Look | `board list [--all]` · `board history` · `board targets` lists machines, branches and folders · `board help` |
+| Collect | `board capture --text "Feedback"` · `board dismiss R-1` · `board group --reports R-1,R-2 --title "Export invoices"` |
+| Hand over | `board assign B-1 --agent codex [--machine <id\|this>] [--branch <name>] [--folder <path>] [--factory <ref\|default>] [--param <key>=<value>]` · `board start B-1` |
+| Put away | `board archive-task B-1` **\*** · `board restore-task B-1` · `board recover B-1` for a missing workflow. Deleting a task or an archived idea **\*** asks for its own confirmation. A task on another machine needs that machine connected |
+
+**Tasks, builds and sessions**
+
+| Group | Commands |
+| --- | --- |
+| Find | `find` · `tasks`, both with archived tasks only on `--all` · `status` |
+| Tasks | `task start` · `task set` · `task override` · `task rename <task> "<title>"` · `task restore\|takeover\|wake` · `task jira-sync` · `branch new` |
+| Put away | `task archive` **\*** · `task delete <task> --confirm <task>` **\*** removes an archived task for good |
+| Start planning | `task start "<request>" --plan` |
+| Start the build | `build start --agent <id>` in its own session, or `--fresh` for the task's Builder |
+| Options for both | `--model` · `--effort` · `--branch <name>` or `--worktree[=<name>]` · `--attach <file>`; a build also takes `--workers <model>` |
+| Schedule a build | `build schedule <task> --at <ISO time>` with the same options. Replacing a saved schedule needs your words too. It starts while QualityLayer runs on this computer |
+| Saved schedules | `build schedules` · `build reschedule <task> --at <ISO time>` **\*** · `build start-now\|unschedule <task>` **\*** |
+| Agent sessions | `sessions list [--all]` · `sessions stop <id>` **\*** · `sessions stop --idle` **\*** · `sessions resume <id>` **\*** · `sessions set <id> --model <id> --effort <level>` **\*** |
+| Message a session | `sessions send <id>` **\*** passes on whole sentences of yours, unchanged, but never an approval. A busy session gets them when its turn ends |
+
+**App and setup**
+
+| Group | Commands |
+| --- | --- |
 | Projects | `projects list` shows the repositories in the App with their ids · `projects add <folder> [--init]` · `projects rename <project> "<name>"` · `projects hide\|show <project>` |
 | [Step checks](settings.mdx#step-checks) | `instructions` · `instructions add <step> "<line>"` · `instructions done\|skip <step> <n>` |
 | [Automations](../automations.mdx) | `automations list` · `automations add --url <url> \| --command "<command>"` · `automations set\|remove\|test\|log\|secret <id>` · `automations events` |
 | App | `app` opens it · `app pair [--no-open]` opens it in a browser · `app status` · `app restart` · `agents list\|check\|repair` · `notifications list\|clear` |
 | Setup | `doctor [--repair]` · `update` · `update --check` · `retention status` shows the disk use · `uninstall [--purge \| --keep-data]` · `reset --first-start` · `licence status\|refresh\|activate\|deactivate\|portal` · `feedback` |
-| Settings | `settings get\|set <key> <value>` changes any setting except a looser permission mode, who may type in a session, the programs QualityLayer starts (an agent's command and arguments, Another agent, a custom editor, the terminal shell), and the colour theme, task rows and agent terminal's look, which each window keeps for itself. Those stay in the App |
-| Usage | `usage [--period 7d\|30d\|month]` · `usage limits [--refresh]` shows how much of each plan is used and when it resets · `usage resume cancel <task>` stops a build from going on after the reset · `usage import cursor <file.csv> --from <ISO time> --to <ISO time> [--account <label>]` imports Cursor usage from a local CSV; import again to add later usage |
+| Settings | `settings get\|set <key> <value>` reads or changes a setting |
+| Usage | `usage [--period 7d\|30d\|month]` · `usage limits [--refresh]` shows how much of each plan is used and when it resets · `usage resume cancel <task>` stops a build from going on after the reset |
+| Cursor usage | `usage import cursor <file.csv> --from <ISO time> --to <ISO time> [--account <label>]`; import again to add later usage |
+
+Some settings change only in the App:
+
+- a looser permission mode, and who may type in a session
+- the programs QualityLayer starts: an agent's command and arguments, Another agent, a custom editor and the terminal shell
+- the colour theme, task rows and the agent terminal's look, which each window keeps for itself
 
 <details>
 <summary>Workflow commands your agent runs</summary>
@@ -104,13 +140,17 @@ Prefix each with `qualitylayer`, for example `qualitylayer board list`.
 | Questions | `question ask` · `question poll` · `question show` · `question answered` · `inbox` |
 | Building | `build start` · `progress` · `check slice\|task\|step\|all` · `build done` |
 | Checking | `verify` (project checks, security scans, Qlty, optional Sonar or `tla-ts`) · `review` · `review candidates` · `review choose <head>` · `review ask [--file <path>]` · `review findings` · `review finding <id> --adopt \| --dismiss "<reason>"` · `evidence shot` |
-| Shipping | `ship [--task <name>]` after your approval; it lists files not committed yet and never commits them · `ship status` · `ship create [--draft \| --ready] [--base <branch>] [--title "<title>"] [--body-file <file>] [--reviewers <a,b>] --asked "<your words>"` commits the approved files, pushes and opens the pull request · `ship skip --asked "<your words>"` goes on without a pull request at a factory's publish step · `pr watch` · `pr read` · `pr hand <id>` · `pr leave` · `pr merged`, each with `--asked` from an agent |
+| Shipping | `ship [--task <name>]` after your approval; it lists files not committed yet and never commits them · `ship status` · `ship skip --asked "<your words>"` goes on without a pull request at a factory's publish step |
+| Open the pull request | `ship create [--draft \| --ready] [--base <branch>] [--title "<title>"] [--body-file <file>] [--reviewers <a,b>] --asked "<your words>"` commits the approved files, pushes and opens it |
+| Follow the pull request | `pr watch` · `pr read` · `pr hand <id>` **\*** · `pr leave` **\*** · `pr merged` **\*** |
 
-Outside the App, `gate wait` holds your agent at the Plan approval, a running review or the final review until you approve, ask for changes or comment, and `question poll --wait` waits for your answers. Take as long as you like: your agent goes on when you act. Codex, Cursor, Pi and Oh My Pi wait within their turn; if one has stopped, send it any message.
+Outside the App, `gate wait` holds your agent until you approve, ask for changes or comment, and `question poll --wait` waits for your answers. Take as long as you like. Codex, Cursor, Pi and Oh My Pi wait within their turn; if one has stopped, send it any message.
 
 </details>
 
 ## Artifacts {#artifacts}
+
+**Make, look at and export**
 
 | Command | What it does |
 | --- | --- |
@@ -120,18 +160,42 @@ Outside the App, `gate wait` holds your agent at the Plan approval, a running re
 | `artifact list` · `artifact list --all` · `artifact list --deleted` | List this project's artifacts, every project's, or **Recently deleted** with the command that restores each |
 | `artifact export <name> --format html\|pdf\|png\|markdown [--page <page> \| --all-pages] [--section <id>] [--state <name>] [--out <file>]` | Export pages as the App does. Several PNG pages become one ZIP. `--comments` adds the open comments to the HTML file of a whole artifact. The page of a stop is an artifact too, for example `page-plan` |
 | `artifact inspect\|shot <name> --revision <id>` · `artifact pull <name> --revision <id> --out <file>` | Look at an earlier version from `artifact history <name>` without restoring it |
-| `artifact check\|shot <name> [--page <page>]` · `artifact shot <name> --matrix` · `artifact review <name>` | Check the HTML or a structured design, take pictures (`--matrix`: its width and 390 px, light and dark; `--clean`: without `data-ql-controls` prototype controls; `--frame`: a variation on its canvas), or brief a design review. `artifact check <name> --render` also finds a page that shows nothing |
+| `artifact check <name> [--page <page>] [--render]` | Check the HTML or a structured design; `--render` also finds a page that shows nothing |
+| `artifact shot <name> [--page <page>] [--matrix]` | Take a picture. `--matrix`: its width and 390 px, light and dark; `--clean`: without `data-ql-controls` prototype controls; `--frame`: a variation on its canvas |
+| `artifact review <name>` | Brief a design review |
 | `artifact tokens <name> [--refresh]` | Fix values that differ from the project's design file |
 | `artifact library inspect\|rename\|copy\|archive\|restore\|delete <name>` | Manage lasting artifacts |
-| `artifact delete <name>` · `artifact restore <name>` | Move a whole draft to **Recently deleted** or restore it without overwriting a new file or folder. Choose `--project` or `--task <slug>` to specify which draft. `retire` works like `delete` |
-| `artifact inspect <name>` | To delete only the version you inspected, pass `--if-match` with `folderRevision` for a whole folder or `revision` for a single page |
-| `artifact delete <name> --page <file.html>` | Delete just one page. Use the same `--page` with `artifact history <name>` and `artifact restore <name> --revision <id> --if-match 0` to recover a missing page |
-| `artifact share <name> [--project] [--password \| --password-stdin] [--anyway]` | Make a link to an artifact, stored by ShipStatic for a few days. A link cannot be taken back. What looks like a key stops the command until you add `--anyway` |
-| `open-shared <link \| file.html> [--project <project or folder>] [--as plan\|page] [--new-version \| --copy] [--password-stdin]` | Open what someone shared. A Plan starts a new task at Plan, not approved. Anything else becomes an artifact that Git does not see. Where you have a choice, it asks and writes nothing |
-| `artifact comments <name> [--page <page>] resolve all` | Resolve only the task comments the agent has read on that page that still need an answer. Existing answers stay visible |
+
+**Delete and restore**
+
+| Command | What it does |
+| --- | --- |
+| `artifact delete <name>` · `artifact restore <name>` | Move a whole draft to **Recently deleted**, or restore it without overwriting a new file or folder. `--project` or `--task <slug>` says which draft. `retire` works like `delete` |
+| `artifact delete <name> --page <file.html>` | Delete just one page. To recover it, use the same `--page` with `artifact history <name>` and `artifact restore <name> --revision <id> --if-match 0` |
+| `artifact inspect <name>` | To delete only the version you inspected, pass its `folderRevision` (a whole folder) or `revision` (one page) as `--if-match` |
+
+**Share and open**
+
+| Command | What it does |
+| --- | --- |
+| `artifact share <name> [--project] [--password \| --password-stdin] [--days <1-365> \| --no-end] [--anyway]` | Make a link, stored by ShipStatic for about three days; with your key for 7 days, `--days` or `--no-end`. `--password` makes a password up and prints it. A possible key in the page stops the command until you add `--anyway` |
+| `share key [--stdin \| test \| remove]` | Enter your own ShipStatic key, without showing it. Optional: with it you can delete new links and choose how long they work |
+| `share links [<words>] [--show all\|tidy\|open\|locked\|none\|week] [--page <n>]` · `share delete <address>...` | List the links this computer made that still work, or delete those made with your key. `tidy` shows links open to anyone without an end |
+| `open-shared <link \| file.html> [--project <project or folder>] [--as plan\|page] [--new-version \| --copy] [--password-stdin]` | Open what someone shared. A Plan starts a new task, not approved; anything else becomes an artifact outside Git, and [`task start --design`](#existing-plans) builds from it. Where you have a choice, it asks and writes nothing |
+
+**Comments and variations**
+
+| Command | What it does |
+| --- | --- |
+| `artifact comments <name> [--page <page>] resolve all` | Resolve the task comments on that page that the agent has read and that still need an answer. Existing answers stay visible |
 | `artifact comments <name> --resolved` · `artifact comments <name> reopen\|reply <id> --asked "<your words>"` | List resolved comments. Reopen one, or reply with what you said in the chat |
 | `artifact canvas <name> [--page <page>] [--project] [--operation <json>]` | Read a page's variations, make one, edit it, or make it the page (`--help` lists each operation) |
 | `artifact canvas <name> --use-in-plan --frame <view>` | Save a view as a fixed selection and get the reference for a Plan |
+
+**Product, with MakeKit**
+
+| Command | What it does |
+| --- | --- |
 | `product context [query]` · `product search [query] [--kind <kind>] [--related <ref>] [--cursor <cursor>]` · `product read <ref> [--cursor <cursor>]` | Read the active Product's guidance, related records and exact references. Supported component reads can include a `designOps` array for `design apply`. Use `--json` for scripts |
 | `product library preview <folder>` · `product library link <folder> --source-revision <rev> --if-match <rev>` | Preview a MakeKit folder, then link it read-only. Get the project revision from `product library status` |
 | `product story design <ID> [--artifact <name> --screen <id> \| --remove]` · `product doc set goals '[{"goal":"…","measure":"…"}]'` · `product doc set design <value>` | Show, set or remove a story's design screen; set the Product's goals or its own design. Needs MakeKit installed |
@@ -140,7 +204,7 @@ Edits take `--if-match <revision>` from `artifact inspect` or `artifact library 
 
 ## Factories and components {#factories}
 
-Manage [custom factories](../factories/index.mdx) and [building blocks](../factories/components.mdx).
+**[Factories](../factories/index.mdx)**
 
 | Command | What it does |
 | --- | --- |
@@ -148,19 +212,29 @@ Manage [custom factories](../factories/index.mdx) and [building blocks](../facto
 | `factory show [ref]` | Show a factory's stages and its settings by stage, with your overrides |
 | `factory defaults get\|set <key>=<value>…\|reset [--project <path>]` | Read or change Standard's defaults for you or one project |
 | `factory default-for <global\|project> <ref\|default>` | Choose the factory **New task** starts with; `default` takes the choice back |
-| `gate decide approve --asked "<your words>"` · `gate decide changes "<remark>" --asked "<your words>"` | For the agent: record what you decided in its chat, on the Plan or on a factory's own stage |
-| `factory retry [<task>] [--back] --asked "<your words>"` | Run a stage again that used up its fix rounds, or with `--back` fix once more |
 | `factory triggers [<ref>]` · `factory triggers off <ref> <id>` · `factory triggers try <ref> <id> [--event <file>]` | Show a factory's [triggers](../factories/triggers.mdx) on this computer and their last run, switch one off, or try it without changes. Only you switch one on, in the App |
 | `factory draft show\|save\|discard <ref>` | Read, save or discard the draft an agent made in the App. When the repository changed meanwhile, save with `--merged` or, on your words, `--over` |
 | `task start "<request>" --param <key>=<value>` | Set one of the factory's settings for this task only, such as `--param scanSecrets=false` |
 | `factory runs [ref] [--all-repos]` | List factory runs here or in every repository |
-| `factory complete --attempt <id> [--output <file>] [--not-run "<why>"]` | For the agent: end a factory's own stage. QualityLayer runs its checks and reads its reviewers' verdicts; `--not-run` goes on without a required check that cannot run, recorded as not run |
 | `factory validate [id\|path] [--json]` | Validate OFS v0.2.0 and Profile v1 rules with line-level hints |
 | `factory schema [name \| --list]` | Print a pinned JSON Schema bundled with the binary |
 | `factory init <name> [--template <blueprint>] [--extends \| --mode overlay\|custom\|eject] [--force]` | Start from a built-in blueprint. Without a template you get Standard |
 | `factory inspect <id>` · `factory copy\|eject <id> [--as <name>]` | Inspect a factory or copy it into `.qualitylayer/factories/` |
 | `factory check-ignore [id] [--apply]` | Verify `.gitignore` allows committing factories and components |
 | `factory migrate [--status \| --rollback \| --dry-run]` | Inspect or run lossless `config.json` migration |
+
+**While a task runs, for the agent**
+
+| Command | What it does |
+| --- | --- |
+| `gate decide approve --asked "<your words>"` · `gate decide changes "<remark>" --asked "<your words>"` | Record what you decided in the chat, on the Plan or on a factory's own stage |
+| `factory retry [<task>] [--back] --asked "<your words>"` | Run a stage again after its last fix round, or with `--back` fix once more |
+| `factory complete --attempt <id> [--output <file>] [--not-run "<why>"]` | End a factory's own stage. QualityLayer runs its checks and reads its reviewers' verdicts; `--not-run` goes on without a required check that cannot run, recorded as not run |
+
+**[Building blocks](../factories/components.mdx)**
+
+| Command | What it does |
+| --- | --- |
 | `component list` · `component schema [name]` | Browse built-in and local components and their schemas |
 | `component init <name> --kind <kind> [--tier 1\|2]` | Scaffold a `plan-block`, `check`, `review`, or `stage` |
 | `component validate\|preview <ref>` | Validate a component or render `example.json` locally |

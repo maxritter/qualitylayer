@@ -1,10 +1,10 @@
 // What Factories calls things: a role, a building block, who runs a stage and why an agent cannot.
 // The refs (`ql/check/betterleaks`), worker ids and binding states stay in the YAML and in tooltips.
 
-import { modelName } from "../../core/agents/model-values.ts"
 import { BLOCK_NAMES, blockId } from "../../core/factory/block-names.ts"
 import { agentName } from "../../core/live/liveness.ts"
-import type { FactoryStageDef, LocalRoleBinding } from "../../factory-contracts.ts"
+import { ownValue } from "../../core/own-value.ts"
+import type { FactorySpec, FactoryStageDef, LocalRoleBinding } from "../../factory-contracts.ts"
 import { humanizeKey } from "./standard-config.ts"
 
 /** `ql/check/betterleaks` is Secrets, `local/seat-audit` is Seat audit. */
@@ -18,19 +18,19 @@ export const roleName = (id: string): string => humanizeKey(blockId(id))
 export const runsWithoutAgent = (stage: Pick<FactoryStageDef, "runner" | "usesOverride">) =>
   stage.runner === "ql/local-shell" && !stage.usesOverride
 
+/** Who runs a stage, by the role Settings › Models names: a worker of the factory's own has one too. */
 export const stageRunner = (
   stage: Pick<FactoryStageDef, "runner" | "usesOverride" | "worker">,
+  workers: FactorySpec["workers"],
 ): string =>
-  runsWithoutAgent(stage) ? "QualityLayer, no agent" : roleName(stage.usesOverride ?? stage.worker)
+  runsWithoutAgent(stage)
+    ? "QualityLayer, no agent"
+    : roleName(stage.usesOverride ?? ownValue(workers, stage.worker)?.uses ?? stage.worker)
 
 /** What a stage does or hands over, in the factory's own sentence. */
 export const stageLine = (
   stage: Pick<FactoryStageDef, "description" | "outputs">,
 ): string | undefined => stage.description ?? stage.outputs
-
-/** A bound agent's model by its name, or that the agent picks one itself. */
-export const modelWords = (agent: Parameters<typeof modelName>[0], model: string): string =>
-  model ? modelName(agent, model) : "default model"
 
 const BINDING_WORDS: Partial<Record<LocalRoleBinding["status"], string>> = {
   "missing-cli": "not installed or turned off",

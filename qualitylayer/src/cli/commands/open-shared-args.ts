@@ -63,7 +63,7 @@ async function readFileSource(ctx: Ctx, source: string): Promise<Result<string>>
 
 export async function readSource(
   ctx: Ctx,
-  { source, password }: Asked,
+  { source, password }: Pick<Asked, "source" | "password">,
   readStdin: () => Promise<Uint8Array>,
 ): Promise<Result<string>> {
   if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(source)) return readFileSource(ctx, source)

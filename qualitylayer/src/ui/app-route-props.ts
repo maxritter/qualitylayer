@@ -1,7 +1,7 @@
 // What the shell hands to the pages it routes to.
 
 import type { DefaultsAgent } from "../core/config-values.ts"
-import type { ProjectLooks } from "../core/project-look.ts"
+import type { LookPatch, ProjectLooks } from "../core/project-look.ts"
 import type { AnsweredQuestion } from "../core/task/question.ts"
 import type { ContextDraftTarget } from "./agent-window/conversation/context-draft.ts"
 import type { useTerminalLayout } from "./agent-window/layout.tsx"
@@ -51,6 +51,9 @@ export type AppRoutesProps = {
   allProjects: Project[]
   allTasks: TaskSummary[]
   looks: ProjectLooks
+  /** The one order and hidden flags of the projects, saved for every list that shows them. */
+  changeLook: (projectId: string, patch: LookPatch) => void
+  changeOrder: (ids: string[]) => void
   homeQuestions: HomeQuestion[]
   reloadHomeQuestions: () => void
   reloadTasks: () => void

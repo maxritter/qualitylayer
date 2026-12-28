@@ -20,6 +20,7 @@ import { PLAN_TEXT, RESULT_TEXT, type SharedFile, textFile } from "./bundle.ts"
 import { type Cleaner, cleanerFor } from "./clean.ts"
 import { openComments } from "./comments.ts"
 import type { Gathered } from "./gather.ts"
+import { pathKey } from "./paths.ts"
 import { sharedDocument } from "./plan-text.ts"
 import { shareRefused } from "./refusal.ts"
 import type { ShareKind } from "./types.ts"
@@ -52,6 +53,14 @@ function designFile(file: string): string {
   return page === "index.html" ? `${folder}.html` : `${folder}-${page}`
 }
 
+/** Two designs may come to the same name: `login-settings.html` and another page of `login/`. */
+function freeDesign(path: string, used: ReadonlySet<string>): string {
+  let free = path
+  for (let count = 2; used.has(pathKey(free)); count++)
+    free = path.replace(/(\.[^.]*)?$/, `-${count}$1`)
+  return free
+}
+
 type Designs = { files: SharedFile[]; names: Map<string, string>; omitted: string[] }
 
 /** Each design as one page that needs nothing else, as the plan shows it. */
@@ -62,6 +71,7 @@ async function planDesigns(
   clean: Cleaner,
 ): Promise<Designs> {
   const found: Designs = { files: [], names: new Map(), omitted: [] }
+  const paths = new Map<string, string>()
   for (const name of designNames(markdown)) {
     const reference = parseArtifactReference(name)
     const home = { taskDir: task.dir, repoRoot: task.repoRoot }
@@ -71,10 +81,12 @@ async function planDesigns(
       found.omitted.push("a design that could not be read")
       continue
     }
-    const path = designFile(reference.file)
+    const known = paths.get(reference.file)
+    const path =
+      known ?? freeDesign(designFile(reference.file), new Set([...paths.values()].map(pathKey)))
+    paths.set(reference.file, path)
     found.names.set(name, `designs/${path}`)
-    if (!found.files.some((file) => file.path === path))
-      found.files.push(textFile(path, clean(source.html)))
+    if (known === undefined) found.files.push(textFile(path, clean(source.html)))
   }
   return found
 }

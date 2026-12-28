@@ -2,12 +2,11 @@ import type { Page } from "./chrome.ts"
 
 /**
  * Waits until the task page's layout has stopped moving. The sidebar columns open and close with a
- * 200 ms grid-column transition, and the artifact bar re-measures its room while that runs, so a
- * slow runner that reads right after a click sees a half-open sidebar (25 to 180 px) or a bar that
- * has folded into its "More" menu for a moment. Settled means the element kept its box for
+ * 200 ms grid-column transition, so a
+ * slow runner that reads right after a click sees a half-open sidebar (25 to 180 px). Settled means the element kept its box for
  * `frames` animation frames in a row.
  */
-export async function layoutSettled(page: Page, selector = ".dg-bar", frames = 12) {
+export async function layoutSettled(page: Page, selector = ".tb-bars", frames = 12) {
   // A page that is still `hidden` runs no animation frames and its transitions do not advance.
   await page.waitFor("document.visibilityState === 'visible'")
   await page.waitFor(`new Promise(resolve => {

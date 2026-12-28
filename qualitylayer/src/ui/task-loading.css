@@ -10,15 +10,6 @@
   min-height: 300px;
   color: var(--ql-text);
 }
-.q-tl-bar {
-  grid-column: 1 / -1;
-  grid-row: 1;
-}
-.ir-topbar.q-tl-bar[data-unified="true"] {
-  height: 48px;
-  grid-template-rows: 47px;
-  border-bottom: 1px solid var(--ql-line);
-}
 .q-tl-page {
   grid-column: 1;
   grid-row: 2;

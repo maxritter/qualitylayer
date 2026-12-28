@@ -1,10 +1,11 @@
 import { afterAll, expect, test } from "bun:test"
 import { join } from "node:path"
+import { selectBatchQuestion, waitForQuestion } from "../helpers/app-by-selector.ts"
 import { findChrome, launchChrome } from "../helpers/chrome.ts"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
 import { planWithDoneMeans, writePlanBody } from "../helpers/scriptedAgent.ts"
+import { showFact } from "../helpers/task-menu.ts"
 import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
-import { answerHereInstead, selectBatchQuestion } from "../release/person-actions.ts"
 
 // Every test prepares a repository and server of its own, so the three run side by side; the
 // file's end stops them all.
@@ -70,7 +71,7 @@ test.concurrent("open batch questions fit both widths and themes", async () => {
         const page = await browser.open(
           `${cockpit.base}/?token=${cockpit.token}#/task/${encodeURIComponent(id)}/01-plan.md`,
         )
-        await answerHereInstead(page)
+        await waitForQuestion(page)
         await page.waitFor("document.querySelector('[data-testid=question-batch]')")
         await page.waitFor(`document.documentElement.dataset.theme === ${JSON.stringify(theme)}`)
         const measurement = await page.evaluate<{
@@ -127,7 +128,7 @@ test.concurrent("browser batch answers reach the CLI, historical Change corrects
     const page = await browser.open(
       `${cockpit.base}/?token=${cockpit.token}#/task/${encodeURIComponent(id)}/01-plan.md`,
     )
-    await answerHereInstead(page)
+    await waitForQuestion(page)
     await page.waitFor("document.querySelector('[data-testid=question-batch]')")
     await page.click(".question-composer textarea")
     await page.evaluate(
@@ -149,7 +150,7 @@ test.concurrent("browser batch answers reach the CLI, historical Change corrects
     await page.waitFor(
       "document.querySelector('[data-full-size=true] [data-testid=doc-reader]')?.textContent.includes('The version has no v prefix')",
     )
-    await page.click('[data-testid=reader-bar] button[aria-label="Back to Plan"]')
+    await page.click('[data-testid=task-head] button[aria-label="Back to Plan"]')
     await page.waitFor(
       "document.querySelector('[data-testid=question-batch]')?.getBoundingClientRect().height>0",
     )
@@ -248,7 +249,7 @@ test.concurrent("browser batch answers reach the CLI, historical Change corrects
     ).toMatchObject({ turn: { questions: [{ id: "version-q1" }, { id: "version-q2" }] } })
     // Back to the card: the Plan step in the track.
     await page.evaluate(
-      "(() => {const button=[...document.querySelectorAll('.ir-inline-steps .q-tab')].find(b=>b.textContent.trim()==='Plan');button.setAttribute('data-return-card','true');button.scrollIntoView({block:'nearest',behavior:'instant'})})()",
+      "(() => {const button=[...document.querySelectorAll('[data-testid=task-steps] nav .tb-step')].find(b=>b.textContent.trim()==='Plan');button.setAttribute('data-return-card','true');button.scrollIntoView({block:'nearest',behavior:'instant'})})()",
     )
     await page.click("[data-return-card]")
     for (let i = 0; i < 2; i++) {
@@ -282,21 +283,18 @@ test.concurrent("browser batch answers reach the CLI, historical Change corrects
     expect(decidedRows).toHaveLength(1)
     expect(decidedRows[0]).toContain(corrected)
     // The Plan's page holds those decisions in its Decided with you line, also while the agent writes on.
-    const decided = "[data-testid=document-workspace] [data-testid=decided-with-you]"
-    await page.waitFor(`document.querySelector('${decided}')`)
-    if (!(await page.evaluate<boolean>(`document.querySelector('${decided}').open`)))
-      await page.click(`${decided} > summary`)
+    await showFact(page, "decided-with-you")
     await page.waitFor(
-      `[...document.querySelectorAll('[data-testid=document-workspace] [data-testid=decided-with-you] .stop-decided-row')].some(row=>row.getBoundingClientRect().height>0 && row.textContent.includes('Where should the version be read?') && row.textContent.includes(${JSON.stringify(corrected)}))`,
+      `[...document.querySelectorAll('[data-testid=fact-panel] [data-testid=decided-with-you] .stop-decided-row')].some(row=>row.getBoundingClientRect().height>0 && row.textContent.includes('Where should the version be read?') && row.textContent.includes(${JSON.stringify(corrected)}))`,
     )
     expect(
       await page.evaluate<number>(
-        "[...document.querySelectorAll('[data-testid=document-workspace] [data-testid=decided-with-you] .stop-decided-row')].filter(row=>row.textContent.includes('Where should the version be read?')).length",
+        "[...document.querySelectorAll('[data-testid=fact-panel] [data-testid=decided-with-you] .stop-decided-row')].filter(row=>row.textContent.includes('Where should the version be read?')).length",
       ),
     ).toBe(1)
     expect(
       await page.evaluate<string>(
-        "[...document.querySelectorAll('[data-testid=document-workspace] [data-testid=decided-with-you] .stop-decided-row')].find(row=>row.textContent.includes('Where should the version be read?')).textContent",
+        "[...document.querySelectorAll('[data-testid=fact-panel] [data-testid=decided-with-you] .stop-decided-row')].find(row=>row.textContent.includes('Where should the version be read?')).textContent",
       ),
     ).toContain(corrected)
     if (process.env.QUALITYLAYER_TURN_SHOTS)
@@ -309,7 +307,7 @@ test.concurrent("browser batch answers reach the CLI, historical Change corrects
         ),
       )
     await page.waitFor(
-      "!document.querySelector('.ir-turn-pill') && !document.querySelector('[data-testid=question-batch]') && document.querySelector('[data-testid=step-page][data-step=plan]')?.textContent.includes('The Plan opens here when it is ready.')",
+      "!document.querySelector('[data-testid=task-ask]') && !document.querySelector('[data-testid=question-batch]') && document.querySelector('[data-testid=step-page][data-step=plan]')?.textContent.includes('The Plan opens here when it is ready.')",
     )
     if (process.env.QUALITYLAYER_TURN_SHOTS)
       await Bun.write(
@@ -435,7 +433,7 @@ test.concurrent("the answered document fits both widths and themes without quest
       `${cockpit.base}/?token=${cockpit.token}#/task/${encodeURIComponent(id)}/01-plan.md`,
     )
     // A terminal-owned batch is a preview until the person answers here, as in the cases above.
-    await answerHereInstead(page)
+    await waitForQuestion(page)
     for (let i = 0; i < 3; i++) {
       await page.waitFor("document.querySelector('[data-testid=batch-choice]')")
       const currentId = await page.evaluate<string>(

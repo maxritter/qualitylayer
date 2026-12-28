@@ -31,17 +31,14 @@ test("the Plan opened from Files offers one Approve Plan and no other approval b
   await accessible(page)
 })
 
-/** The track's tabs by step name, with the tone each carries and whether a person icon sits on it. */
+/** The track's tabs by step name, with the tone each carries and whether its tooltip says the person approves there. */
 async function tabsOf(page: Page) {
   const out: Record<string, { tone: string | null; approves: boolean }> = {}
-  for (const tab of await stepTrack(page)
-    .getByRole("button")
-    .or(stepTrack(page).getByRole("tab"))
-    .all()) {
-    const name = (await tab.innerText()).split("\n")[0]?.trim() ?? ""
+  for (const tab of await stepTrack(page).locator(".tb-step[data-step]").all()) {
+    const name = (await tab.locator(".tb-step-name").innerText()).trim()
     out[name] = {
       tone: await tab.getAttribute("data-tone"),
-      approves: (await tab.getByTestId("approves").count()) > 0,
+      approves: /You approve here/.test((await tab.getAttribute("title")) ?? ""),
     }
   }
   return out
@@ -68,7 +65,7 @@ for (const [moment, tones] of [
     expect(await trackNames(page)).toEqual(TASK_STEP_NAMES)
     const tabs = await tabsOf(page)
     for (const name of TASK_STEP_NAMES)
-      expect(tabs[name]?.approves, `${name} person icon`).toBe(name === "Plan" || name === "Verify")
+      expect(tabs[name]?.approves, `${name} approval`).toBe(name === "Plan" || name === "Verify")
     // Amber only where the person is needed: exactly the steps the moment names.
     for (const [name, tone] of Object.entries(tones)) expect(tabs[name]?.tone, name).toBe(tone)
     expect(

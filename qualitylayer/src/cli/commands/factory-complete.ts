@@ -10,7 +10,7 @@ import { pinnedRunOf } from "../../core/factory-runtime/stage-text.ts"
 import { compass } from "../../core/next/compass.ts"
 import type { Task } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
-import type { ComponentCheckRecord } from "../../factory-contracts.ts"
+import { type ComponentCheckRecord, isSwitchedOff } from "../../factory-contracts.ts"
 import { requireTask } from "./shared.ts"
 import { showStop } from "./stop-shown.ts"
 
@@ -30,7 +30,10 @@ function resultLine({ stage, records, page = "" }: CompletedStage): string {
   if (records.length === 0)
     return [`${stage.displayName} is complete.`, page].filter(Boolean).join(" ")
   const counts = new Map<string, number>()
-  for (const { outcome } of records) counts.set(WORD[outcome], (counts.get(WORD[outcome]) ?? 0) + 1)
+  for (const record of records) {
+    const word = isSwitchedOff(record) ? "not run" : WORD[record.outcome]
+    counts.set(word, (counts.get(word) ?? 0) + 1)
+  }
   const open = records.filter((r) => r.outcome === "unavailable" || r.outcome === "unverified")
   return [
     `${stage.displayName}: ${[...counts].map(([word, n]) => `${n} ${word}`).join(", ")}.`,

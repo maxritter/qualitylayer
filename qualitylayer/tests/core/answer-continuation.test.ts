@@ -151,11 +151,12 @@ test("the last App answer uses the original accepted Stop through informational 
   const stop = run.runEvents?.at(-1)
   if (!stop) throw new Error("missing Stop")
   w.change({
-    eventSequence: 4,
+    eventSequence: 5,
     runEvents: [
       stop,
       { ...stop, sequence: 3, event: "SubagentStop" },
       { ...stop, sequence: 4, event: "Notification", notificationType: "idle_prompt" },
+      { ...stop, sequence: 5, event: "SessionStart", accepted: undefined },
     ],
   })
   await w.answer("scope", "q1")

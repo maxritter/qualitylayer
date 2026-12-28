@@ -251,7 +251,7 @@ export async function observeAppEntryApprovals(
                 button?.closest('[role="dialog"]')?.getAttribute("aria-label") ===
                   "Start the build")
                 ? "plan"
-                : text === "Approve" || text === "Approve and create PR"
+                : text === "Approve result"
                   ? "final"
                   : null
             if (target)
@@ -731,9 +731,13 @@ export async function appEntryFailureContext(
         '[data-run-active="true"] [data-terminal-surface] textarea.xterm-helper-textarea',
       )
       const approvals = Array.from(document.querySelectorAll("button")).filter((button) =>
-        ["Approve Plan", "Approve and build here", "Approve & start", "Approve"].includes(
-          button.textContent?.trim() ?? "",
-        ),
+        [
+          "Approve Plan",
+          "Approve and build here",
+          "Approve & start",
+          "Approve",
+          "Approve result",
+        ].includes(button.textContent?.trim() ?? ""),
       )
       const visible = (button: HTMLButtonElement) =>
         button.getClientRects().length > 0 && getComputedStyle(button).visibility !== "hidden"
@@ -755,10 +759,9 @@ export async function appEntryFailureContext(
           visible: approval !== undefined && visible(approval),
           enabled: approval !== undefined && !approval.matches(":disabled"),
           target: approval
-            ? approval.textContent?.trim() !== "Approve" ||
-              approval.closest('[role="dialog"]')?.getAttribute("aria-label") === "Start the build"
-              ? ("plan" as const)
-              : ("final" as const)
+            ? approval.textContent?.trim() === "Approve result"
+              ? ("final" as const)
+              : ("plan" as const)
             : null,
           ...(rect
             ? {
@@ -1867,7 +1870,7 @@ export async function appEntryJourney(
     }
     approvalTarget = target
     const button = page.getByRole("button", {
-      name: "Approve",
+      name: "Approve result",
       exact: true,
     })
     if (!(await button.isVisible()) || !(await button.isEnabled())) {
@@ -2160,11 +2163,11 @@ export async function appEntryJourney(
               .click()
           const switcher = page
             .getByRole("complementary", {
-              name: "Conversation, Terminal, Files and Feedback",
+              name: "Conversation, Terminal and Files",
               exact: true,
             })
             .getByRole("tablist", {
-              name: "Conversation, Terminal, Files and Feedback",
+              name: "Conversation, Terminal and Files",
               exact: true,
             })
             .filter({ visible: true })

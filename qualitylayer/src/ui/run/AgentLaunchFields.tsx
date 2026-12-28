@@ -1,10 +1,5 @@
 import type { ReactNode } from "react"
-import {
-  AGENT_DISPLAY_ORDER,
-  AGENT_NAMES,
-  NATIVE_AGENTS,
-  type NativeAgent,
-} from "../../core/agents/ids.ts"
+import { AGENT_DISPLAY_ORDER, AGENT_NAMES, type NativeAgent } from "../../core/agents/ids.ts"
 import {
   offeredModels,
   planModels,
@@ -13,7 +8,6 @@ import {
 } from "../../core/agents/model-values.ts"
 import type { DefaultsAgent, EffortChoice } from "../../core/config-values.ts"
 import { AGENT_CAPABILITIES } from "../../core/run/launch-spec.ts"
-import type { SubagentModels } from "../api.ts"
 import { AgentMark } from "../kit/marks/index.ts"
 import { customModelAgent, useKnownModels } from "../known-models.ts"
 import { ModelPick, type PickOption } from "../ModelPick.tsx"
@@ -34,12 +28,15 @@ import {
   launchWorkspaceProblem,
 } from "./AgentLaunchWorkspace.tsx"
 import { LaunchChoice } from "./LaunchChoice.tsx"
+import { availableLaunchAgents, type LaunchAgentDiscovery } from "./launch-agents.ts"
 import { groupedByFamily } from "./model-family.ts"
 import "./agent-launch-fields.css"
 
 export {
   AgentLaunchWorkspace,
+  availableLaunchAgents,
   invalidBranchName,
+  type LaunchAgentDiscovery,
   type LaunchContested,
   type LaunchWorkspaceValue,
   launchContestedLine,
@@ -52,14 +49,6 @@ export type AgentLaunchValue = {
   effort: EffortChoice
   runWhere: "app" | "terminal"
 }
-
-export type LaunchAgentDiscovery = readonly (NativeAgent | SubagentModels)[]
-export const availableLaunchAgents = (installed: LaunchAgentDiscovery | null | undefined) =>
-  NATIVE_AGENTS.filter((agent) =>
-    installed?.some((entry) =>
-      typeof entry === "string" ? entry === agent : entry.agent === agent && entry.runnable,
-    ),
-  )
 
 /** Discovery order is stable; saved agent profiles never select an unavailable client. */
 export const preferredLaunchAgent = (

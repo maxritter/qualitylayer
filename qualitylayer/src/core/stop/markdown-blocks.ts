@@ -1,9 +1,11 @@
 // The blocks of a drawn page as Markdown: headings, paragraphs, lists, tables, quotes and code.
 
+import { DIAGRAM_SOURCE, diagramText, isDiagram } from "../artifact/diagrams.ts"
 import { type PageSection, sectionOf } from "./markdown-drawings.ts"
 import { lineOf, rawText } from "./markdown-inline.ts"
 import { cellText, definitions, list } from "./markdown-lists.ts"
 import {
+  attrOf,
   type Element,
   isBlock,
   isElement,
@@ -30,11 +32,15 @@ const paragraph = (nodes: readonly Node[]): string =>
   )
 
 function code(element: Element): string {
-  const text = rawText(element).replace(/^\n/, "").trimEnd()
+  return isDiagram(element) ? fenced(diagramText(element), "mermaid") : fenced(rawText(element), "")
+}
+
+function fenced(raw: string, language: string): string {
+  const text = raw.replace(/^\n/, "").trimEnd()
   if (text.trim() === "") return ""
   const longest = Math.max(2, ...(text.match(/`+/g) ?? []).map((run) => run.length))
   const fence = "`".repeat(longest + 1)
-  return `${fence}\n${text}\n${fence}`
+  return `${fence}${language}\n${text}\n${fence}`
 }
 
 function pictureOf(element: Element, options: BlockOptions): string[] {
@@ -83,6 +89,12 @@ const FORMS: ReadonlyMap<string, (element: Element, options: BlockOptions) => st
 
 function own(element: Element, options: BlockOptions): string[] {
   if (isHeading(element)) return heading(element, options)
+  // A drawn diagram is its picture where pictures go along, else the text it was made from.
+  const diagram = attrOf(element, DIAGRAM_SOURCE)
+  if (diagram !== undefined)
+    return options.picture === undefined
+      ? [fenced(diagram, "mermaid")]
+      : pictureOf(element, options)
   const form = FORMS.get(element.tagName)
   if (form !== undefined) return form(element, options)
   return [...blocks(element.childNodes, options), ...pictureOf(element, options)]

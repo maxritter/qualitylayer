@@ -31,7 +31,10 @@ export async function stageReviewsReply(ctx: Ctx, task: Task): Promise<Result<Ne
   const { helpers, standing } = await handOutReviews(ctx, task, { run, ...own })
   const idle = standing
     .filter(({ record }) => record?.outcome === "not-needed")
-    .map(({ review, record }) => `${reviewLabel(review)}: ${record?.reason}`)
+    .map(
+      ({ review, record }) =>
+        `${reviewLabel(review)}: ${record?.summary} · ${record?.reason?.replace(/\.$/, "")}.`,
+    )
   if (helpers.length === 0)
     return ok(
       base(task, {
@@ -50,7 +53,7 @@ export async function stageReviewsReply(ctx: Ctx, task: Task): Promise<Result<Ne
   return ok(
     base(task, {
       phase: "reviews",
-      message: `${stage.displayName}: ${names}.${idle.length > 0 ? ` Not needed: ${idle.join(" ")}` : ""}`,
+      message: `${stage.displayName}: ${names}.${idle.map((words) => ` ${words}`).join("")}`,
       instructions: [
         staffed.off,
         `Each reviewer records its own verdict; never record one for it. When they have all reported, run \`${complete}\`: it reads the verdicts, and a finding that has to be fixed takes the task back to the build.`,

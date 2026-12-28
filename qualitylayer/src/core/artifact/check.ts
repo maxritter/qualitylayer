@@ -1,5 +1,6 @@
 import { parse } from "parse5"
 import { networkUses } from "../docs/visuals.ts"
+import { tagsOf } from "../spans.ts"
 import { artifactMeta, metaContent } from "./format.ts"
 
 type SourceNode = {
@@ -93,7 +94,7 @@ function checkDocumentStructure(
       rule: "complete-page",
       message: "Use a complete HTML document with a doctype, html and body",
     })
-  if (!/<html\b[^>]*\blang\s*=/i.test(html))
+  if (!tagsOf(html, /<html\b/i).some((tag) => /\blang\s*=/i.test(tag)))
     findings.push({ rule: "language", message: "Set the document's language on html" })
   const hasTitleText = title?.childNodes?.some(
     (node) => typeof node.value === "string" && node.value.trim() !== "",

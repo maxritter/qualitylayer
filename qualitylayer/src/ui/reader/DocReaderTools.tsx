@@ -20,7 +20,7 @@ export function DocReaderTools({
   stepFile,
   forAgent,
   planExport,
-  copyPath,
+  inBar,
 }: {
   tools?: React.ReactNode
   copied: { body: string; blocks: PlainBlock[] }
@@ -33,7 +33,8 @@ export function DocReaderTools({
   stepFile?: StepFile
   forAgent?: string
   planExport?: boolean
-  copyPath?: () => void
+  /** The ways to copy it stand in the task's ⋯ menu. */
+  inBar: boolean
 }) {
   const stepId = stepFile?.step
   const loadAgents = stepFile?.load
@@ -51,6 +52,7 @@ export function DocReaderTools({
     <>
       {tools}
       <CopyMenu
+        inBar={inBar}
         body={copied.body}
         blocks={copied.blocks}
         theme={theme}
@@ -75,7 +77,6 @@ export function DocReaderTools({
         {...agentsProp}
         {...(forAgent !== undefined ? { forAgent } : {})}
         {...(planExport === true ? { planExport: true } : {})}
-        {...(copyPath !== undefined ? { copyPath } : {})}
       />
     </>
   )

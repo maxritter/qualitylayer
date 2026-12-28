@@ -20,7 +20,7 @@ export async function pageEditRoute(rc: ArtifactRouteContext, file: string) {
   return json(
     rc.method === "POST"
       ? await editPage(rc.ctx, where, await body(rc.request))
-      : await pageEditState(rc.ctx, where),
+      : await pageEditState(rc.ctx, where, rc.url.searchParams.get("session")),
   )
 }
 

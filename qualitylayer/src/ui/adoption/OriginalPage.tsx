@@ -49,7 +49,7 @@ export function OriginalFrame({ html, inline = false }: { html: string; inline?:
   const [theme, setTheme] = useArtifactTheme()
   const frame = useRef<HTMLIFrameElement | null>(null)
   const source = useMemo(() => buildFrameSource(html, undefined, false, theme), [html, theme])
-  const { attempt, trouble, retry } = usePagePaint({ frame, source })
+  const { attempt, trouble, retry } = usePagePaint({ frame, source, tries: useState(0) })
   return (
     <div className="relative h-full w-full" style={inline ? { height: "80vh" } : undefined}>
       <iframe

@@ -4,18 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>A stop, after the build</title>
-<meta name="description" content="The result page of a finished change: the line of facts, what is different from the Plan, how it was proven, and the decision in the header.">
+<meta name="description" content="The result page of a finished change: the facts, what is different from the Plan, how it was proven, and the decision at the top.">
 <link rel="stylesheet" href="workflow.css">
 </head>
 <body>
 <main>
 <a class="back" href="index.html">← Workflow</a>
 <header><h1>A stop, after the build</h1>
-<p class="lead">The last stage turns to you once everything is checked. The page starts with what is different from what you approved, then shows what was built.</p></header>
+<p class="lead">The last stage turns to you once everything is checked. The page says what came of the Plan and does not tell the Plan again: what was built, what is different from what you approved, and what was tested. It is short, and its words open the pull request.</p></header>
 
-<section><figure class="pic"><img class="lt" src="pictures/stop-result-light.webp" alt="Verify: the facts line above the result page, with Result and Code beside each other."><img class="dk" src="pictures/stop-result-dark.webp" alt="Verify: the facts line above the result page, with Result and Code beside each other."><figcaption>The agent draws <code>artifacts/page-verify.html</code> after the checks and before the reviewer reads the change. After a fix round it redraws only what moved.</figcaption></figure></section>
+<section><figure class="pic"><img class="lt" src="pictures/stop-result-light.webp" alt="Verify: the facts above the result page."><img class="dk" src="pictures/stop-result-dark.webp" alt="Verify: the facts above the result page."><figcaption>The agent draws <code>artifacts/page-verify.html</code> after the checks and before the reviewer reads the change. After a fix round it redraws only what moved.</figcaption></figure></section>
 
-<section><h2>The line of facts</h2><p class="sub">QualityLayer writes it from its own records, once, for the App, the agent's reply, exports and the pull request. It stands outside the page, so no page can change it. An export and the pull request carry it as text over the rows, under How it was proven.</p>
+<section><h2>The facts</h2><p class="sub">They stand in the task's first row, beside its name. QualityLayer writes them from its own records, once, for the App, the agent's reply, exports and the pull request. They stand outside the page, so no page can change them. What failed or changed stands first and never folds; the rest folds into +1. An export and the pull request carry them as text over the rows, under How it was proven.</p>
 <table><tbody>
 <tr><td>Everything proven</td><td><div class="chips"><span><b>6 of 6</b> proven</span><span><b>All checks</b> passed</span></div></td></tr>
 <tr><td>One check did not run</td><td><div class="chips"><span><b>5 of 6</b> proven</span><span><b>9 checks</b> passed</span><span class="warn"><b>1 check</b> not run</span></div></td></tr>
@@ -31,14 +31,14 @@
 <tr><td>Yours to confirm</td><td>Only you can judge it. You confirm it here and it reads Confirmed by you</td></tr></tbody></table></section>
 
 <section><h2>Mark it or change it</h2><p class="sub">Both work as before the build. What differs is when the agent hears of it.</p>
-<figure class="pic"><img class="lt" src="pictures/ask-result-light.webp" alt="Annotate at Verify: the quick field at the chosen text, with With your decision and Ask now."><img class="dk" src="pictures/ask-result-dark.webp" alt="Annotate at Verify: the quick field at the chosen text, with With your decision and Ask now."><figcaption>With your decision keeps the words as a comment with its place. Ask now sends them into the open session.</figcaption></figure>
-<table style="margin-top:22px"><tbody><tr><td>Annotate</td><td>Several places and the words you selected stay with a comment, each with its pin. Ask now takes files too; a comment holds words only.</td></tr>
-<tr><td>Edit</td><td>The words of the page, as in <a href="plan.html">A stop, before the build</a>. Facts, rows and recorded pictures stay locked. Done keeps what you changed as a comment that goes back with your decision.</td></tr>
-<tr><td>After your final approval</td><td>Edit is gone. Annotate still asks the agent.</td></tr></tbody></table></section>
+<figure class="pic"><img class="lt" src="pictures/ask-result-light.webp" alt="Comment at Verify: the field at the chosen text, with With your decision and Ask now."><img class="dk" src="pictures/ask-result-dark.webp" alt="Comment at Verify: the field at the chosen text, with With your decision and Ask now."><figcaption>With your decision keeps the words as a comment with its place. Ask now sends them into the open session.</figcaption></figure>
+<table style="margin-top:22px"><tbody><tr><td>Comment</td><td>While Edit is on, a click on anything but a text opens the comment field; at a text it is Tell the agent…. Selected words offer Comment at any time, with With your decision or Ask now. Several places stay with one comment, each with its pin. Ask now takes files too; a comment holds words only.</td></tr>
+<tr><td>Edit</td><td>The words of the page, as in <a href="plan.html">A stop, before the build</a>. Facts, rows and recorded pictures stay locked. The bar says “Comments go with your decision”, and Done keeps what you changed as one of them.</td></tr>
+<tr><td>After your final approval</td><td>Edit is gone. Selected words still offer Comment, which asks the agent at once.</td></tr></tbody></table></section>
 
 <section><h2>Built screens are recorded, never drawn</h2>
 <p class="sub">The page names a recorded screenshot with <code>data-ql-evidence</code>. QualityLayer looks it up in the evidence record and checks that the file is the one it recorded.</p>
-<ul class="l"><li>An unknown or altered file is not shown, and <code>artifact check</code> names it.</li><li>A screen has a switch: Before, Planned, Built. Large, two of them compare side by side.</li><li>Annotate works on the page, on a screen and on a line of code.</li><li>A part of the page can lead to its code: with <code>data-ql-code</code> and a changed file on it, a click opens that file in Code. <code>artifact check</code> names a file this task did not change.</li><li>Pictures stay on your computer. In the pull request the page is text, unless you share them.</li></ul></section>
+<ul class="l"><li>An unknown or altered file is not shown, and <code>artifact check</code> names it.</li><li>A screen has a switch: Before, Planned, Built. Large, two of them compare side by side.</li><li>You can comment on the page, on a screen and on a line of code.</li><li>A part of the page can lead to its code: with <code>data-ql-code</code> and a changed file on it, a click opens that file in Code. <code>artifact check</code> names a file this task did not change.</li><li>Pictures stay on your computer. In the pull request the page is text, unless you share them.</li></ul></section>
 
 <section><h2>Deciding</h2><p class="sub">Approve and Request changes stand in the header. One approval covers the page and the code.</p>
 <table><tbody><tr><td>Request changes</td><td>Your comments on the page and on lines of code go back together, as one round, to the stage the factory names. You come back to the updated page and Compare.</td></tr>

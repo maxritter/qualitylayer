@@ -6,12 +6,13 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { checkAgentHealth, settledSignIns } from "../../src/core/agents/health.ts"
 import { NATIVE_AGENTS, type NativeAgent } from "../../src/core/agents/ids.ts"
-import { readConfig, writeConfig } from "../../src/core/config.ts"
+import { readConfig, refuseSettingsPatch, writeConfig } from "../../src/core/config.ts"
 import { DEFAULT_CONFIG } from "../../src/core/config-values.ts"
 import { loadFactoryForCheckout, resolveTeammateReadiness } from "../../src/core/factory/index.ts"
 import { roleAgent, roleModel } from "../../src/core/factory/role-agent.ts"
 import { startDefaults } from "../../src/core/handoff/start-values.ts"
 import { realCtx } from "../../src/ctx.ts"
+import { agentForRolePatch, machineRolePatch } from "../../src/ui/settings/model-roles.ts"
 
 const dirs: string[] = []
 afterEach(async () => {
@@ -192,6 +193,47 @@ describe("one source for a role's model and effort", () => {
     await writeConfig(f.ctx, { implement: { defaults: { codex: { builder: "gpt-6.2-sol" } } } })
     expect(roleModel(await readConfig(f.ctx), "codex", "ql/fast").model).toBe("gpt-6.2-sol")
     expect(roleModel(await readConfig(f.ctx), "codex", "ql/reviewer").effort).toBe("max")
+  })
+
+  test("Reviewer keeps its effort when its model or its agent changes", async () => {
+    const f = await computerWith("codex", "claude-code", "grok")
+    const save = (patch: unknown) => writeConfig(f.ctx, patch)
+    const reviewer = async (agent: NativeAgent) =>
+      roleModel(await readConfig(f.ctx), agent, "ql/reviewer")
+    await save(agentForRolePatch("claude-code", "ql/reviewer"))
+    await save(machineRolePatch("claude-code", "ql/reviewer", { effort: "medium" }))
+    expect((await reviewer("claude-code")).effort).toBe("medium")
+
+    await save(machineRolePatch("claude-code", "ql/reviewer", { model: "sonnet" }))
+    expect(await reviewer("claude-code")).toEqual({ model: "sonnet", effort: "medium" })
+
+    await save(agentForRolePatch("codex", "ql/reviewer"))
+    expect((await reviewer("codex")).effort).toBe("medium")
+    expect((await readConfig(f.ctx)).factoryRoles?.["ql/reviewer"]).toEqual({
+      agent: "codex",
+      effort: "medium",
+    })
+  })
+
+  test("an effort the new agent does not have falls back to the role's usual one", async () => {
+    const f = await computerWith("codex", "claude-code")
+    await writeConfig(f.ctx, {
+      factoryRoles: { "ql/reviewer": { agent: "claude-code", effort: "max" } },
+    })
+    await writeConfig(f.ctx, agentForRolePatch("codex", "ql/reviewer"))
+    const config = await readConfig(f.ctx)
+    expect(config.factoryRoles?.["ql/reviewer"]).toEqual({ agent: "codex" })
+    expect(roleModel(config, "codex", "ql/reviewer").effort).toBe("high")
+    const second = (await f.bindings("standard")).bindings.find((b) => b.role === "ql/reviewer")
+    expect(second?.resolvedEffort).toBe("high")
+  })
+
+  test("Reviewer can leave the effort to the agent's own settings", async () => {
+    const f = await computerWith("codex")
+    const patch = machineRolePatch("codex", "ql/reviewer", { effort: "" })
+    expect(refuseSettingsPatch(patch)).toBeNull()
+    await writeConfig(f.ctx, patch)
+    expect(roleModel(await readConfig(f.ctx), "codex", "ql/reviewer").effort).toBe("")
   })
 
   test("a settings file whose role still carries an older model follows the agent's own field", async () => {

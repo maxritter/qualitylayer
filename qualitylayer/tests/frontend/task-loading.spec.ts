@@ -40,7 +40,7 @@ for (const width of WIDTHS) {
       await expect(loading.getByRole("status")).toHaveText("Opening the Plan")
       await expect(loading.getByRole("heading", { level: 1 })).not.toHaveText("")
       // The loaded header's own step row: three steps, the opened one marked.
-      const steps = loading.getByTestId("task-loading-header").locator("nav.ir-inline-steps button")
+      const steps = loading.getByTestId("task-loading-header").locator("nav button")
       await expect(steps).toHaveCount(3)
       await expect(steps.nth(0)).toHaveAttribute("aria-current", "step")
       await expect(steps.nth(0)).toContainText("Plan")

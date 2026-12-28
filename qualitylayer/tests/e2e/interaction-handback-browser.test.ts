@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test"
 import { join } from "node:path"
+import { openReader } from "../helpers/app-by-selector.ts"
 import { findChrome, launchChrome } from "../helpers/chrome.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
 import { present } from "../helpers/present"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
-import { openReader } from "../release/person-actions.ts"
 
 // Headless Chrome on CI's Linux runners mistimes this browser case (it passes on macOS); it stays on
 // for local runs and is tracked as a known CI issue.
@@ -208,7 +208,7 @@ test.skipIf(linuxCi)(
         ),
       ).toBe(0)
       await page.evaluate(
-        "[...document.querySelectorAll('.ir-inline-steps button')].find(el=>el.getBoundingClientRect().width>0&&el.textContent.trim()==='Plan').setAttribute('data-handback-return','true')",
+        "[...document.querySelectorAll('[data-testid=task-steps] nav button')].find(el=>el.getBoundingClientRect().width>0&&el.textContent.trim()==='Plan').setAttribute('data-handback-return','true')",
       )
       await page.click('[data-handback-return="true"]')
       await page.waitFor(
@@ -222,7 +222,7 @@ test.skipIf(linuxCi)(
       )
       if (
         await page.evaluate<boolean>(
-          "Boolean(document.querySelector('[data-testid=sidebar-button][aria-label=\"Hide the sidebar\"]'))",
+          "Boolean(document.querySelector('[data-testid=sidebar-button][aria-label=\"Hide the agent and files\"]'))",
         )
       )
         await page.click('[data-testid="sidebar-button"]')

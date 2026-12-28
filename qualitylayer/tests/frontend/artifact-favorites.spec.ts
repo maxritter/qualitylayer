@@ -1,4 +1,4 @@
-import { accessible, expect, test } from "./fixtures.ts"
+import { accessible, expect, leaveArchive, pickLibraryView, test } from "./fixtures.ts"
 
 const modelRow = (page: import("@playwright/test").Page) =>
   page
@@ -14,7 +14,7 @@ test("one artifact header spans both panes and keeps a long title inside the bar
   await expect(page.getByRole("toolbar", { name: "Artifact", exact: true })).toHaveCount(1)
   await expect(page.getByTestId("new-task-on-artifact")).toHaveCount(0)
   await expect(page.getByTestId("sidebar-close")).toHaveCount(0)
-  await header.getByRole("button", { name: "Artifact actions", exact: true }).click()
+  await header.getByRole("button", { name: "More: this artifact", exact: true }).click()
   await page.getByRole("menuitem", { name: "Rename…", exact: true }).click()
   const rename = page.getByTestId("library-rename")
   const title = "App Model for a project with a long descriptive name and several working artifacts"
@@ -73,8 +73,8 @@ test("fullscreen preserves the viewer favorite and blocked-save Retry", async ({
   }
   await toggle()
   await expect(page.getByTestId("artifact-header")).toHaveCount(0)
-  // The star is in the tools menu: "More artifact tools" in full screen, Actions in the header.
-  const tools = () => page.getByRole("button", { name: /^(Artifact actions|More artifact tools)$/ })
+  // The star is in the ⋯ menu, in full screen too.
+  const tools = () => page.getByRole("button", { name: "More: this artifact", exact: true })
   const star = (name: "Add to favorites" | "Remove from favorites") =>
     page.getByRole("menuitem", { name, exact: true })
   await tools().click()
@@ -116,7 +116,7 @@ test("fullscreen preserves the viewer favorite and blocked-save Retry", async ({
   await toggle()
   await page
     .getByTestId("artifact-header")
-    .getByRole("button", { name: "Artifact actions" })
+    .getByRole("button", { name: "More: this artifact" })
     .click()
   await expect(star("Remove from favorites")).toBeVisible()
 })
@@ -146,7 +146,7 @@ test("personal favorites survive reload and agree between the Library, viewer an
   await page.getByLabel("Find an artifact").fill("")
   await favorites.getByRole("button", { name: "App Model", exact: true }).click()
   const header = page.getByTestId("artifact-header")
-  await header.getByRole("button", { name: "Artifact actions" }).click()
+  await header.getByRole("button", { name: "More: this artifact" }).click()
   await expect(
     page.getByRole("menuitem", { name: "Remove from favorites", exact: true }),
   ).toBeVisible()
@@ -162,9 +162,9 @@ test("personal favorites survive reload and agree between the Library, viewer an
   })
   await star.focus()
   await page.keyboard.press("Enter")
-  // The last star takes Favorites with it: focus goes to the current view's switch.
+  // The last star takes Favorites with it: focus goes to the View menu.
   await expect(favorites).toHaveCount(0)
-  await expect(page.locator('.lib-views [aria-pressed="true"]')).toBeFocused()
+  await expect(page.locator(".lib-view")).toBeFocused()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   await accessible(page)
 })
@@ -248,13 +248,10 @@ test("rename, archive and recoverable deletion preserve the original favorite wi
     .click()
   await page.getByRole("menuitem", { name: "Archive", exact: true }).click()
   await expect(favorites.locator(".lib-title")).toHaveCount(0)
-  await page
-    .locator(".lib-views")
-    .getByRole("button", { name: /^Archived/ })
-    .click()
+  await pickLibraryView(page, "Show archived")
   await page.getByRole("button", { name: "Actions for Favorite app model", exact: true }).click()
   await page.getByRole("menuitem", { name: "Restore to the Library", exact: true }).click()
-  await page.locator(".lib-views").getByRole("button", { name: "Active", exact: true }).click()
+  await leaveArchive(page)
   await expect(favorites.locator(".lib-title")).toHaveText(["Favorite app model"])
   await favorites
     .getByRole("button", { name: "Actions for Favorite app model", exact: true })
@@ -264,16 +261,13 @@ test("rename, archive and recoverable deletion preserve the original favorite wi
   if (await confirmation.count()) await confirmation.check()
   await dialog.getByRole("button", { name: "Delete", exact: true }).click()
   await expect(favorites.locator(".lib-title")).toHaveCount(0)
-  await page
-    .locator(".lib-views")
-    .getByRole("button", { name: /^Archived/ })
-    .click()
+  await pickLibraryView(page, "Show archived")
   const deleted = page.getByTestId("recently-deleted")
   await deleted.getByRole("button", { name: /^Recently deleted/ }).click()
   const row = deleted
     .getByTestId("deleted-row")
     .filter({ has: page.getByRole("button", { name: "Favorite app model", exact: true }) })
   await row.getByRole("button", { name: "Restore", exact: true }).click()
-  await page.locator(".lib-views").getByRole("button", { name: "Active", exact: true }).click()
+  await leaveArchive(page)
   await expect(favorites.locator(".lib-title")).toHaveText(["Favorite app model"])
 })

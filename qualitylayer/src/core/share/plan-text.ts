@@ -5,6 +5,7 @@ import { extractFences } from "../docs/fence-scanner.ts"
 import { parseDoc } from "../docs/frontmatter.ts"
 import { parseMarkers } from "../docs/markers.ts"
 import { sectionRanges } from "../docs/rules/types.ts"
+import { withoutNotes, withTags } from "../spans.ts"
 import type { Cleaner } from "./clean.ts"
 
 /** Sections that are the sender's own records or words, not what is proposed. */
@@ -51,35 +52,34 @@ function withoutMarkers(body: string, designs: ReadonlyMap<string, string>): str
 }
 
 function withoutPrivateSections(body: string): string {
-  const dropped = sectionRanges(body).filter(({ heading }) =>
-    PRIVATE_SECTIONS.has(heading.toLowerCase()),
-  )
-  return body
-    .split(/\r?\n/)
-    .filter((_, at) => !dropped.some(({ start, end }) => at + 1 >= start && at + 1 < end))
-    .join("\n")
+  const lines: (string | null)[] = body.split(/\r?\n/)
+  for (const { heading, start, end } of sectionRanges(body))
+    if (PRIVATE_SECTIONS.has(heading.toLowerCase())) lines.fill(null, start - 1, end - 1)
+  return lines.filter((line) => line !== null).join("\n")
 }
 
 /** `[dial]: evidence/dial.png`, the place a picture or a link names further up. */
 const LOCAL_PLACE = /^ {0,3}\[([^\]\n]+)\]:[ \t]*(?:\n[ \t]*)?<?(?!https?:|data:|mailto:|#)\S.*$/gim
-const PICTURE = /!\[((?:[^[\]]|\[[^\]]*\])*)\](?:\((?:[^()]|\([^()]*\))*\)|\[([^\]]*)\])?/g
+/** A bracket in the words of a picture closes soon, or is none: looking to the end each time takes forever. */
+const PICTURE = /!\[((?:[^[\]]|\[[^\]]{0,500}\])*)\](?:\((?:[^()]|\([^()]*\))*\)|\[([^\]]*)\])?/g
 const ONLINE = /^!\[[\s\S]*\]\(\s*<?(?:https?|data):/i
 const labelOf = (text: string): string => text.trim().replace(/\s+/g, " ").toLowerCase()
 
 /** Pictures stand in files here, and comments are notes to an agent. */
 function withoutLocalMarks(body: string): string {
   const gone = new Set<string>()
-  const text = body.replace(/<!--[\s\S]*?-->/g, "").replace(LOCAL_PLACE, (_, label: string) => {
+  const text = withoutNotes(body).replace(LOCAL_PLACE, (_, label: string) => {
     gone.add(labelOf(label))
     return ""
   })
-  return text
-    .replace(PICTURE, (picture, words: string, label?: string) => {
-      const inline = /\]\((?:[^()]|\([^()]*\))*\)$/.test(picture)
-      if (inline) return ONLINE.test(picture) ? picture : words
-      return gone.has(labelOf(label || words)) ? words : picture
-    })
-    .replace(/<img\b[^>]*>/gi, (tag) => (/\bsrc\s*=\s*["']?(?:https?|data):/i.test(tag) ? tag : ""))
+  const pictured = text.replace(PICTURE, (picture, words: string, label?: string) => {
+    const inline = /\]\((?:[^()]|\([^()]*\))*\)$/.test(picture)
+    if (inline) return ONLINE.test(picture) ? picture : words
+    return gone.has(labelOf(label || words)) ? words : picture
+  })
+  return withTags(pictured, /<img\b/i, (tag) =>
+    /\bsrc\s*=\s*["']?(?:https?|data):/i.test(tag) ? tag : "",
+  )
 }
 
 export function sharedDocument(

@@ -2,7 +2,7 @@
 // opens Settings › Permissions on this checkout: its grants cover every factory there, so the page
 // lists them all. Its Back returns to this factory.
 
-import { EllipsisIcon, PlusIcon, ShieldCheckIcon } from "lucide-react"
+import { EllipsisIcon, LayersIcon, PlusIcon, ShieldCheckIcon } from "lucide-react"
 import type { ReactElement } from "react"
 import {
   DropdownMenu,
@@ -32,12 +32,15 @@ export function FactoryActionsMenu({
   checkoutId,
   factoryName,
   onNewFactory,
+  onEject,
 }: {
   projectId: string
   /** The checkout's path as the App registered it; the repository's first checkout when absent. */
   checkoutId?: string
   factoryName: string
   onNewFactory?: () => void
+  /** Makes a factory that builds on another one a full copy of its own. */
+  onEject?: () => void
 }): ReactElement | null {
   if (projectId === "" && !onNewFactory) return null
   return (
@@ -55,6 +58,12 @@ export function FactoryActionsMenu({
           <DropdownMenuItem onClick={onNewFactory}>
             <PlusIcon size={14} aria-hidden="true" />
             New factory…
+          </DropdownMenuItem>
+        ) : null}
+        {onEject ? (
+          <DropdownMenuItem onClick={onEject}>
+            <LayersIcon size={14} aria-hidden="true" />
+            Eject to full copy…
           </DropdownMenuItem>
         ) : null}
         {projectId === "" ? null : (

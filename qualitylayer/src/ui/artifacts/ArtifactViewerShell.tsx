@@ -1,13 +1,12 @@
-import { ArrowLeftIcon } from "lucide-react"
 import { type ReactNode, useEffect, useState } from "react"
-import { createPortal } from "react-dom"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { useTerminalLayout } from "../agent-window/layout.tsx"
+import { ArtifactBar } from "../artifact/ArtifactBar.tsx"
 import { Resizer } from "../Resizer.tsx"
-import { ProjectTile } from "../sidebar/ProjectTile.tsx"
 import type { ProjectFacts } from "../sidebar/project-model.ts"
 import type { ArtifactRouteProps } from "./ArtifactRoute.tsx"
 
+/** The bar while the artifact is on its way, or was not found: its project, its name and the way back. */
 export function ArtifactOpeningBar({
   host,
   name,
@@ -20,40 +19,8 @@ export function ArtifactOpeningBar({
   onBack(): void
 }) {
   if (!host) return null
-  return createPortal(
-    <div className="dg-bar tools unified" role="toolbar" aria-label="Artifact">
-      <button
-        type="button"
-        className="back"
-        onClick={onBack}
-        aria-label="Back to Artifacts"
-        title="Back to Artifacts"
-      >
-        <ArrowLeftIcon aria-hidden="true" />
-      </button>
-      <div className="dg-heading">
-        <nav className="ds-crumbs" aria-label="Where this artifact is">
-          <button type="button" className="ds-crumb-link" onClick={onBack}>
-            Artifacts
-          </button>
-          <span className="ds-sl" aria-hidden="true">
-            /
-          </span>
-          <ProjectTile letters={facts.letters} color={facts.color} size="row" />
-          <span className="ds-pn" title={facts.label}>
-            {facts.label}
-          </span>
-          <span className="ds-sl" aria-hidden="true">
-            /
-          </span>
-          <h1 className="ds-name" title={name}>
-            {name}
-          </h1>
-        </nav>
-      </div>
-    </div>,
-    host,
-  )
+  const back = { label: "Artifacts", onClick: onBack }
+  return <ArtifactBar title={name} project={facts} back={back} tools={null} host={host} />
 }
 
 export function useArtifactSide(identity: string, fullScreen: boolean) {

@@ -45,6 +45,8 @@ export const MOMENT_IDS = [
   /** The build of a small change, on its one step. */
   "impl-light",
   "impl-stopped",
+  /** Its agent reached the usage limit; it goes on by itself once that resets. */
+  "impl-limit",
   "impl-need",
   "impl-quiet",
   /** Planned in the App, built outside it: the Agent tab follows Codex in a terminal (`outside.ts`). */
@@ -207,6 +209,11 @@ export const MOMENTS: Record<Moment, Where> = {
     stage: "implement",
     session: "stopped",
     words: "stopped in step 3",
+  },
+  "impl-limit": {
+    stage: "implement",
+    session: "quiet",
+    words: "waits for its usage limit to reset",
   },
   "impl-need": {
     stage: "implement",

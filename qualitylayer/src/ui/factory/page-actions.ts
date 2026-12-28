@@ -1,7 +1,7 @@
 // What the Studio does to a stage's page: open it, keep the person's words, save it in its place and
 // take it away. A save that finds another text on disk writes nothing and asks which one stays.
-import type { FactoryBrowserApi, SharedPlace } from "../../factory-contracts.ts"
-import { clearDraft, getDraft, setDraft } from "./factory-drafts.ts"
+import type { FactoryBrowserApi, SharedPageView, SharedPlace } from "../../factory-contracts.ts"
+import { clearDraft, getDraft, setDraft, settleDraft } from "./factory-drafts.ts"
 import { errorWords } from "./factory-format.ts"
 import type { PageNotice, PagePlace } from "./factory-pages.ts"
 import {
@@ -20,7 +20,7 @@ export type PageEditing = {
   api: FactoryBrowserApi
   sources: PageSources
   treeDigest: string
-  readShared: () => Promise<void>
+  readShared: () => Promise<readonly SharedPageView[]>
   setOwn: (own: OnDisk) => void
   setEditing: (editing: PageSources["editing"]) => void
   setNotice: (notice: PageNotice | null) => void
@@ -50,15 +50,19 @@ export async function openPage(editor: PageEditing, id: string, place: PagePlace
   editor.setEditing({ stage: id, place })
 }
 
+/** The pages on their way to the disk, by draft: until they land, the words there are not the ones to stand by. */
+const sending = new Map<string, number>()
+const count = (key: string, by: number) => sending.set(key, (sending.get(key) ?? 0) + by)
+
 /** Keeps the words as a draft until they are saved, or are the saved ones again. */
 export function changePage({ sources }: PageEditing, id: string, text: string): void {
   const page = pageAt(sources, id)
   if (page === null) return
-  if (text === page.disk.text) {
-    clearDraft(page.key)
+  const draft = getDraft(page.key)
+  if (text === page.disk.text && !sending.get(page.key)) {
+    if (draft) clearDraft(page.key, draft.content)
     return
   }
-  const draft = getDraft(page.key)
   setDraft(page.key, {
     content: text,
     baseDigest: draft ? draft.baseDigest : page.disk.digest,
@@ -115,6 +119,14 @@ async function writeOwnPage(
   return null
 }
 
+/** The digest of the page as it was just written; the shared ones are read again with it. */
+async function savedDigest(editor: PageEditing, { place, surface, disk }: StagePageAt) {
+  const shared = await editor.readShared()
+  if (place !== "factory")
+    return shared.find((each) => each.surface === surface && each.place === place)?.digest ?? null
+  return (await editor.api.readFile(editor.sources.activeRef, disk.file)).digest
+}
+
 /** `over` is the digest the person chose to write over; without it the edit's own start counts. */
 export async function savePage(
   editor: PageEditing,
@@ -125,6 +137,7 @@ export async function savePage(
   const draft = page === null ? undefined : getDraft(page.key)
   if (page === null || draft === undefined) return
   editor.setNotice(null)
+  count(page.key, 1)
   try {
     const expectedDigest = over === undefined ? draft.baseDigest : over
     const other = await writePage(editor, page, { text: draft.content, expectedDigest })
@@ -135,18 +148,22 @@ export async function savePage(
       })
       return
     }
-    clearDraft(page.key)
-    await editor.readShared()
+    settleDraft(page.key, draft.content, await savedDigest(editor, page))
     editor.onSaved()
   } catch (cause) {
+    // Nothing was written: words that are the ones on disk again are no draft.
+    if (page.disk.text !== null) clearDraft(page.key, page.disk.text)
     editor.setNotice({ text: pageFailure(cause) })
+  } finally {
+    count(page.key, -1)
   }
 }
 
 /** The two answers to a text that changed on disk: take it, or write over it. */
 const changedAnswers = (editor: PageEditing, page: StagePageAt, other: OnDisk, id: string) => ({
   reload: () => {
-    clearDraft(page.key)
+    const draft = getDraft(page.key)
+    if (draft) clearDraft(page.key, draft.content)
     editor.setNotice(null)
     if (page.place === "factory") editor.setOwn(other)
     else void editor.readShared()

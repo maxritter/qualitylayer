@@ -49,7 +49,12 @@ type PreparedWrite = {
 
 async function writeFile(prepared: PreparedWrite, destination: string) {
   const { ctx, home, file, nextFile, path, old, current, html, action } = prepared
-  const write = () => ctx.fs.atomicWrite(destination, html)
+  const write = async () => {
+    // Its agent may write the file itself, without the lock: what it wrote since the check is not replaced.
+    if (old !== null && destination === path && (await boundedRead(ctx, path)) !== old)
+      throw Error("The page changed meanwhile. Look at the latest version, then try again.")
+    await ctx.fs.atomicWrite(destination, html)
+  }
   if (home.scope === "project") {
     const owner = () => workspaceRecordOwner(ctx, home, file)
     if (action === "rename") return moveArtifactWithRecords(ctx, await owner(), nextFile, current)

@@ -258,3 +258,20 @@ export const FIXTURE_LIFETIME = `
   setInterval(() => { if (process.ppid !== __parent) process.kill(process.pid, "SIGTERM") }, 1000).unref();
   process.on("SIGTERM", () => setTimeout(() => process.exit(1), 10000).unref());
 `
+
+/** Picks one choice of the Artifacts list's View menu: a sorting, a layout or a place. */
+export async function pickLibraryView(page: Page, name: string | RegExp) {
+  await page.locator(".lib-view").click()
+  const menu = page.getByTestId("library-view-menu")
+  const choice = typeof name === "string" ? new RegExp(`^${name}\\s*\\d*$`) : name
+  await menu
+    .locator('[role="menuitemradio"], [role="menuitem"]')
+    .filter({ hasText: choice })
+    .click()
+  await expect(menu).toHaveCount(0)
+}
+
+/** Leaves the archive by its mark in the header. */
+export async function leaveArchive(page: Page) {
+  await page.getByRole("button", { name: "Archived, back to the active ones" }).click()
+}

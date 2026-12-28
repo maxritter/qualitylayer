@@ -1,4 +1,31 @@
-# Shared headers · approved 1 November 2026
+# The rows above a task
+
+## Two rows · approved 27 December 2026
+
+Max approved the bars in `docs/artifacts/top-bars`. Where a dated section below describes a header, a step strip, an agent chip, a banner or a fold level, this section holds. Code: `TaskTopBar.tsx`, `StepTrack.tsx`, `StageTab.tsx`, `BarFacts.tsx`, `TaskAsk.tsx`, `TaskMoreMenu.tsx`, `PanelToggle.tsx`, `task-bar.css`; a page fills them through `bar-slots.tsx`. `steps-in-header.html` and `task-header-actions.html` show them.
+
+**First row, the task:**
+
+- Project, name and the Board card. In an artifact or a file of the task, the task's name leads back and the name of what is open follows. Code opened over an artifact or a file reads *← its name / Code*: the arrow leads back to it. Over a step, the step's tab does.
+- **What it asks**, one request with one button: *A question for you* with Answer, *Ready to build* with Start build, *Plan waits for you* with Open Plan. On the page that holds the decision nothing is said twice. A permission reads *Asks to run* and the command; **Answer…** shows everything the call will do, with Allow, a button that names the rule the agent would remember (“Allow `bun test:*` for this session”) where it is known, and Deny…. One that is too long to show has Deny… only, and Open terminal where the agent asks there (`conversation-permission-contract.md`). It stands beside the name, away from Approve.
+- **The facts:** *6 of 6 proven*, *8 decided with you*, or *Step 3 of 4* while agents build. A click opens what is behind one. A failed check or changed code stands first and never folds. The others fold into *+1*, or *Details* when none fits.
+- **The decision:** Request changes and Approve Plan or Approve result; after the approval one line and one button. At a factory's own stage it is that stage's.
+- **⋯:** *This page* (Copy as, Compare with what I last saw, Try a variation, Source and history, Memory), then *This task* (Mark as merged, Request review on GitHub…, Board, branch, Factory, What it cost, Show task folder, Archive, Delete…). Values stand quietly on the right.
+- **The agent button** while the panel is closed: the agent's mark with its state and *Agent*, or *No agent*. The arrow beside it says what the agent does now. Open, the panel's first tab carries the agent's name, and the arrow stands beside it.
+
+**Second row, its pages:**
+
+- Every step by its name with its ring, three of them or ten, then **Code** with the number of files. Nothing scrolls before it folds: the page's tools lose their words, then finished steps become *3 done* and later ones *2 more*. The step in view and every one that runs, waits or failed keeps its name.
+- On the right what can be done with the open page: Edit, Share and On this page. With Code open: *0 of 61 viewed*, the previous and next file, and **View**; a page that is being edited under it keeps its tools beside them.
+- **Live · Verify** leads back to what runs now, from another step or an earlier round.
+
+**While a page is edited** its hint stands where the facts were, Undo, Redo, Cancel and Done take the tools' place, and the decision cannot be pressed. The open code covers the page, so the facts stand there again while it is open. A permission request stays visible.
+
+**A Chat** has the same two rows: Convert to task, ⋯ and its agent's menu in the first, Chat, Code, Conversation and Terminal in the second. With Code open its tools stand there too, and the conversation keeps its place under the code.
+
+# Earlier decisions
+
+## Shared headers · approved 1 November 2026
 
 Delete confirmations use **Delete** on a filled red button, as Max requested on13November2026. This applies to task headers, task context menus and artifacts. Cancel and the existing archive alternative remain separate; confirmation and deletion behavior are unchanged.
 
@@ -52,8 +79,8 @@ Max chose D · Progress ring on 11 November 2026 (the `step-marks-draft` study, 
 
 Max approved the 5-pillar Before/After design (`docs/artifacts/interaction-overhaul-before-after/`) on 7 December 2026:
 
-1. **Dual-surface live controls (no `OutsideBar` read-only locks):** Approve, Request changes, Answer, and Annotate stay live in the task header even for tasks started in an external IDE/terminal. External sessions show a compact icon-led hybrid chip with 1-click **Continue in App** takeover instead of hiding approval buttons.
-2. **Canonical `TaskAttention` action banner:** Home, Sidebar, notifications, and `TaskView` share one server-computed `task.attention` object (`permission`, `startup-prompt`, `questions`, `plan-approval`, `plan-unwritten`, `plan-calls`, `build-start`, `verify-approval`, `verify-need`, `session-stalled`, `pr-attention`). Clicking a *Needs you* row teleports straight to `attention.target` (auto-opening Terminal for permissions/startup prompts), and a compact icon-led `AttentionBanner` (neutral hairline border, amber only on small marks/words) keeps the exact unblock button visible.
+1. **Dual-surface live controls (no `OutsideBar` read-only locks):** Approve, Request changes, Answer and Edit stay live in the task header even for tasks started in an external IDE/terminal. External sessions show a compact icon-led hybrid chip with 1-click **Continue in App** takeover instead of hiding approval buttons.
+2. **Canonical `TaskAttention` action banner:** Home, Sidebar, notifications, and `TaskView` share one server-computed `task.attention` object (`permission`, `startup-prompt`, `questions`, `plan-approval`, `plan-unwritten`, `plan-calls`, `build-start`, `verify-approval`, `verify-need`, `session-stalled`, `pr-attention`). Clicking a *Needs you* row teleports straight to `attention.target` (auto-opening Terminal for permissions/startup prompts), and a compact icon-led `AttentionBanner` (neutral hairline border, amber only on small marks/words) keeps the exact unblock button visible. Since 27 December 2026 this request stands beside the task's name in the first row; there is no banner over the page.
 3. **Verify visual annotation & side-by-side round compare:** Verify's Interface adds **Built + Pins** click-to-pin annotations, **Side-by-side (Round N-1 vs. Round N)** iteration comparison alongside Designed/Swipe, and a compact feedback tray that batches all staged pins/notes into one task-bound build session on the task branch (blocking multi-session fan-out on `main`).
 4. **3 Gate Modes & Hybrid Jira Sync:** New Task and Settings › General expose compact icon-led **Plan + Verify**, **Verify only**, and **Autonomous** gate modes. Linked Jira tasks show a compact key chip and a **Sync to Jira** card on Verify/Landing that hands the summary to the agent, or posts it through the person's own Jira CLI where one is configured. QualityLayer holds no Jira credentials.
 
@@ -71,7 +98,7 @@ The dot and the words say the same thing everywhere. An agent's window that is o
 | Open question | amber dot, *1 question* | Answer 1 question | Answer a question |
 | Final review | amber dot, *waits for you* | Review the change | Review the change |
 | A factory's own stage | amber dot, *Reproduce · your decision* | Review Reproduce | Review the stage |
-| An agent that ended | stop square, *Stopped · Continue* in red | Resume (agent) | Stopped |
+| An agent that ended | stop square, *Stopped · Continue* in red | Continue (agent) | Stopped |
 | A build that stopped early, by an error or unfinished | stop square, *Stopped* in red, no spinner | Stopped, *Open the agent* in red | Stopped |
 | A build that stopped on the person's own message | empty ring, *Stopped* in the neutral tone | Stopped, *Open the agent* in the neutral tone | Stopped |
 

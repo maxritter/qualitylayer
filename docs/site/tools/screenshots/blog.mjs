@@ -13,6 +13,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import sharp from "sharp";
+import { assertFrameWidths } from "../frame-width.mjs";
 import { setupPageRoutes } from "./capture.mjs";
 import { drawnPage } from "./config.mjs";
 import { pageDrawn, scrollPageTo } from "./scenes-post.mjs";
@@ -37,7 +38,18 @@ async function builtInFactories(page) {
   return { x: top.x, y: top.y, width: SIZE.width, height: Math.ceil(end.y + end.height - top.y + 14) };
 }
 
+/** The Bugfix factory without the App's rail, its drawing beside its YAML. */
+async function bugfixSplit(page) {
+  const studio = page.getByTestId("factory-studio-page");
+  await page.setViewportSize({ width: Math.round(SIZE.width + SIZE.width - (await studio.boundingBox()).width), height: SIZE.height });
+  await studio.getByRole("button", { name: "Split", exact: true }).click();
+  await studio.getByText("ql/bugfix/factory.yaml", { exact: true }).waitFor();
+  const { x, y } = await studio.boundingBox();
+  return { x, y, ...SIZE };
+}
+
 const PICTURES = {
+  studio: { moment: "plan-approve", show: bugfixSplit, address: "#/factories/ql/bugfix", ready: (page) => page.getByTestId("factory-studio-page").waitFor() },
   "plan-page": { moment: "plan-approve", show: (page) => scrollPageTo(page, drawnPage(page).locator("#screen-account h2"), 24) },
   "result-page": { moment: "verify", show: async () => {} },
   factories: { moment: "plan-approve", show: builtInFactories, address: "#/factories", ready: (page) => page.getByTestId("factory-directory").waitFor() },
@@ -68,7 +80,7 @@ try {
     }, theme);
     await page.goto(`${base}/app-demo/?moment=${moment}&story&nav=closed${address}`, { waitUntil: "networkidle" });
     await ready(page);
-    const hide = page.getByRole("button", { name: "Hide the sidebar", exact: true });
+    const hide = page.getByRole("button", { name: "Hide the agent and files", exact: true });
     if (await hide.isVisible()) await hide.click();
     await ready(page);
     const clip = await show(page);
@@ -76,6 +88,7 @@ try {
     await page.evaluate(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); });
     await page.waitForTimeout(400);
     if (blocked.length) throw new Error(`${name}: attempted a non-fixture request: ${blocked.join(", ")}`);
+    await assertFrameWidths(page, `${name}-${theme}`);
     await writeFile(resolve(output, `${name}-${theme}.webp`), await card(await page.screenshot({ animations: "disabled", ...(clip ? { clip } : {}) }), theme));
     console.log(`${name}-${theme}.webp`);
     await context.close();

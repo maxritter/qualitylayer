@@ -14,6 +14,7 @@ import type {
 import { NO_LOOKS } from "../../src/core/project-look.ts"
 import type { Api, KeepResult, Project } from "../../src/ui/api.ts"
 import { mountDom, unmountDom } from "../helpers/dom.ts"
+import { openLibraryView } from "../helpers/library-view.ts"
 import { chooseOption } from "../helpers/select.ts"
 
 const rtl = await mountDom()
@@ -151,12 +152,7 @@ test("the Library distinguishes unique artifacts from listings in several projec
       go={() => {}}
     />,
   )
-  expect(
-    rtl
-      .within(view.getByRole("navigation", { name: "Show" }))
-      .getByRole("button", { name: "Active" })
-      .getAttribute("aria-pressed"),
-  ).toBe("true")
+  expect(view.queryByRole("button", { name: /^Archived/ })).toBeNull()
   // The count names artifacts, each once: a project that only lists one adds none.
   const count = view.getByRole("status", { name: "3 artifacts" })
   expect(count.textContent).toBe("3")
@@ -715,8 +711,11 @@ test("a deleted artifact is found again under Archived › Recently deleted, and
   // The Library has no deleted artifact, and Archived starts with Recently deleted folded.
   await rtl.waitFor(() => expect(title("web:website")).toBeNull())
   expect(document.querySelector('[data-testid="recently-deleted"]')).toBeNull()
-  const views = rtl.within(document.querySelector(".lib-views") as HTMLElement)
-  rtl.fireEvent.click(views.getByRole("button", { name: /^Archived/ }))
+  // The View menu counts it apart from the archived ones.
+  const places = (await openLibraryView(rtl)).textContent
+  expect(places).toContain("Show archived0")
+  expect(places).toContain("Recently deleted1")
+  rtl.fireEvent.click(rtl.screen.getByRole("menuitem", { name: /^Show archived/ }))
   const section = await view.findByTestId("recently-deleted")
   const fold = section.querySelector("button[aria-expanded]") as HTMLElement
   expect(fold.getAttribute("aria-expanded")).toBe("false")
@@ -750,7 +749,7 @@ test("a deleted artifact is found again under Archived › Recently deleted, and
   await new Promise((done) => setTimeout(done, 150))
   await rtl.waitFor(() => expect(view.queryByTestId("recently-deleted") === null).toBe(true))
   rtl.fireEvent.change(find, { target: { value: "" } })
-  rtl.fireEvent.click(views.getByRole("button", { name: "Active" }))
+  rtl.fireEvent.click(view.getByRole("button", { name: /^Archived/ }))
   await rtl.waitFor(() => expect(title("web:website")).not.toBeNull())
 })
 
@@ -777,11 +776,8 @@ test("Recently deleted stays bounded and its search resets previously expanded r
   })
   const view = rtl.render(<App api={world.api} look={world.look} events={false} />)
   await view.findByTestId("artifacts-page")
-  rtl.fireEvent.click(
-    rtl
-      .within(view.getByRole("navigation", { name: "Show" }))
-      .getByRole("button", { name: /^Archived/ }),
-  )
+  await openLibraryView(rtl)
+  rtl.fireEvent.click(rtl.screen.getByRole("menuitem", { name: /^Show archived/ }))
   const section = await view.findByTestId("recently-deleted")
   expect(view.getByRole("status", { name: "50 artifacts" }).textContent).toBe("50")
   rtl.fireEvent.click(rtl.within(section).getByRole("button", { name: /^Recently deleted/ }))
@@ -874,25 +870,32 @@ test("Recently deleted includes searchable project and task drafts and restores 
   })
 })
 
-test("a wide viewer keeps Archive and Delete in its menu alongside the toolbar shortcuts", async () => {
-  const view = rtl.render(
-    <LibraryActions
-      inViewer
-      api={{} as Api}
-      artifact={lasting("cart")}
-      owner="web"
-      projects={[]}
-      reload={() => {}}
-      go={() => {}}
-    />,
-  )
-  expect(view.getByRole("button", { name: "Archive" })).toBeTruthy()
-  rtl.fireEvent.click(view.getByRole("button", { name: "Artifact actions" }))
+test("the viewer's menu holds what its row has: rename, copies, Archive and Delete", async () => {
+  const { useLibraryMenu } = await import("../../src/ui/artifacts/LibraryActions.tsx")
+  const { ArtifactMenu } = await import("../../src/ui/artifact/ArtifactMenu.tsx")
+  function Menu() {
+    const nothing = () => {}
+    const { items, dialog } = useLibraryMenu({
+      ...{ api: {} as Api, artifact: lasting("cart"), owner: "web", projects: [] },
+      ...{ reload: nothing, go: nothing },
+    })
+    return (
+      <>
+        <ArtifactMenu own={items}>{null}</ArtifactMenu>
+        {dialog}
+      </>
+    )
+  }
+  const view = rtl.render(<Menu />)
+  expect(view.queryByRole("button", { name: "Archive" })).toBeNull()
+  rtl.fireEvent.click(view.getByRole("button", { name: "More: this artifact" }))
   const menu = await view.findByRole("menu")
-  expect(
-    rtl
-      .within(menu)
-      .getAllByRole("menuitem")
-      .map((i) => i.textContent),
-  ).toEqual(["Rename…", "Duplicate…", "Copy or show in another project…", "Archive", "Delete…"])
+  const words = rtl.within(menu).getAllByRole("menuitem")
+  expect(words.map((item) => item.textContent)).toEqual([
+    "Rename…",
+    "Duplicate…",
+    "Copy or show in another project…",
+    "Archive",
+    "Delete…",
+  ])
 })

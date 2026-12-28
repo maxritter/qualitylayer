@@ -51,6 +51,68 @@ export function inlineKey(line: string, key: string, value: string): string {
   return `${line.slice(0, standing.index)}${before}${value}${line.slice(standing.index + whole.length)}`
 }
 
+/** The value of a key in a one-line `{ … }`, without its quotes and any comment. */
+export function inlineValue(line: string, key: string): string | undefined {
+  const named = new RegExp(
+    `[{,]\\s*["']?${escapeRegExp(key)}["']?:\\s*(${QUOTED}|[^,{}#]*)|[{,:[]\\s*(?:${QUOTED})`,
+    "g",
+  )
+  const text = [...line.matchAll(named)].find(([, value]) => value !== undefined)?.[1]?.trim()
+  if (text === undefined) return undefined
+  if (text.startsWith('"')) return JSON.parse(text) as string
+  return text.startsWith("'") ? text.slice(1, -1).replaceAll("''", "'") : text
+}
+
+/** Where a stage's `x-qualitylayer` stands; -1 without it. */
+function stageOwnLine(lines: readonly string[], stageId: string): { stage: number; own: number } {
+  const blueprint = lines.findIndex((line) => /^blueprint:\s*(?:#.*)?$/.test(line))
+  const stages = blueprint === -1 ? -1 : childLine(lines, blueprint, "stages")
+  const stage = stages === -1 ? -1 : childLine(lines, stages, stageId)
+  return { stage, own: stage === -1 ? -1 : childLine(lines, stage, "x-qualitylayer") }
+}
+
+/** The line that holds a stage's key: its own one, or the `{ … }` it stands in; -1 without it. */
+function stageKeyLine(lines: readonly string[], stageId: string, key: string): number {
+  const { stage, own } = stageOwnLine(lines, stageId)
+  const beside = stage === -1 ? -1 : childLine(lines, stage, key)
+  if (beside !== -1 || own === -1) return beside
+  return (lines[own] ?? "").includes("{") ? own : childLine(lines, own, key)
+}
+
+/** The value of a stage's own key, wherever its author put it. */
+export function stageKeyInYaml(yaml: string, stageId: string, key: string): string | undefined {
+  const lines = yaml.split("\n")
+  const line = lines[stageKeyLine(lines, stageId, key)]?.trim()
+  if (line === undefined) return undefined
+  return inlineValue(line.startsWith(`${key}:`) ? `{ ${line} }` : line, key)
+}
+
+/** Takes a key out of a stage; the file it named stays where it is. */
+export function dropStageKeyInYaml(yaml: string, stageId: string, key: string): string {
+  const lines = yaml.split("\n")
+  const at = stageKeyLine(lines, stageId, key)
+  const line = lines[at]
+  if (line === undefined) return yaml
+  if (line.trim().startsWith(`${key}:`)) lines.splice(at, 1)
+  else {
+    const entry = `["']?${escapeRegExp(key)}["']?:\\s*(?:${QUOTED}|[^,{}]*)`
+    lines[at] = line.replace(new RegExp(`${entry},\\s*|,\\s*${entry}(?=\\s*\\})|${entry}`), "")
+  }
+  return lines.join("\n")
+}
+
+/** Names a parameter of the extended factory with a default of its own. */
+export function addParameterInYaml(yaml: string, id: string, value: string): string {
+  const lines = yaml.split("\n")
+  const own = lines.findIndex((line) => /^x-qualitylayer:\s*(?:#.*)?$/.test(line))
+  const section = own === -1 ? -1 : findOrOpen(lines, own, "parameters")
+  if (section === -1 || /:\s*[^\s#]/.test(lines[section] ?? ""))
+    throw new Error(`Name ${id} under x-qualitylayer › parameters in factory.yaml first.`)
+  const entry = openChild(lines, section, id)
+  lines.splice(entry + 1, 0, `${" ".repeat(indentOf(lines[entry] ?? "") + 2)}default: ${value}`)
+  return lines.join("\n")
+}
+
 /** The line of `key` directly under line `parent`; -1 when it is not there. */
 function childLine(lines: readonly string[], parent: number, key: string): number {
   const named = new RegExp(`^${escapeRegExp(key)}:(?:\\s|$)`)

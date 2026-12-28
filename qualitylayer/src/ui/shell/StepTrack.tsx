@@ -1,21 +1,30 @@
-// The task's step track: inline 3-step rings in the header for ql/standard (App Model:
-// steps-in-header.html), and a full-width second-row strip for 4+ custom factory stages so
-// the header's primary decision button is never crowded or collapsed into anonymous dots.
+// The second row of a task: every step by its name, for three of them or for ten, then the code, and on
+// the right what can be done with the page that is open (bar-slots.tsx). What does not fit folds into a
+// counted menu (bar-fold.ts); only below that does the row scroll.
 
 import {
   ChevronDownIcon,
   CodeXmlIcon,
-  FactoryIcon,
+  FileDiffIcon,
   NetworkIcon,
   RadioIcon,
   ShieldCheckIcon,
 } from "lucide-react"
-import { type KeyboardEvent, useLayoutEffect, useRef, useState } from "react"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { useEffect, useRef, useState } from "react"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import type { FlowStepId } from "../../core/flow.ts"
-import type { StageTab } from "../model.ts"
-import { StageMark, StepTabButton } from "./StepTabButton.tsx"
-import "./step-track.css"
+import type { StageTab as Step } from "../model.ts"
+import { fitsWhole, foldSteps, type Piece, wholeRow } from "./bar-fold.ts"
+import { useTaskBar } from "./bar-slots.tsx"
+import { StageMark, StageTab, standsAt } from "./StageTab.tsx"
+import { moveAlongSteps, showCurrentStep } from "./step-keys.ts"
+import { useMeasured, widthsIn } from "./use-measured.ts"
+import "./task-bar.css"
 
 export const STEP_ICON = {
   plan: NetworkIcon,
@@ -23,111 +32,142 @@ export const STEP_ICON = {
   verify: ShieldCheckIcon,
 } satisfies Record<FlowStepId, typeof NetworkIcon>
 
-/** The step's icon, for a step page's title and its read-only shared host (the track draws rings). */
+/** The step's icon, for its read-only shared page and a factory's drawing (the row draws rings). */
 export function StepGlyph({ step, className }: { step: FlowStepId; className?: string }) {
   const Icon = STEP_ICON[step]
   return <Icon className={className} aria-hidden="true" />
 }
 
-export type LiveStageJump = {
-  stageLabel: string
-  round?: number
-  onJump: () => void
-}
+/** The way back to the step that runs, from another one or from an earlier round of it. */
+export type LiveStageJump = { stageLabel: string; round?: number; onJump: () => void }
 
-export type FactoryChipLink = {
-  id: string
-  name: string
-  onOpen: () => void
-}
+/** The task's changed files, and whether they are open. */
+export type CodeTab = { files: number; open: boolean; onOpen: () => void }
 
-function nextFocusIndex(key: string, current: number, total: number) {
-  if (key === "Home") return 0
-  if (key === "End") return total - 1
-  const delta = key === "ArrowRight" ? 1 : -1
-  return (current + delta + total) % total
-}
-
-function handleStepTrackKeyDown(event: KeyboardEvent<HTMLElement>, nav: HTMLElement | null) {
-  if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return
-  const buttons = [...(nav?.querySelectorAll<HTMLButtonElement>("button.q-tab") ?? [])]
-  const current = buttons.indexOf(document.activeElement as HTMLButtonElement)
-  if (current < 0 || buttons.length === 0) return
-  const next = nextFocusIndex(event.key, current, buttons.length)
-  event.preventDefault()
-  buttons[next]?.focus()
-  buttons[next]?.scrollIntoView?.({ block: "nearest", inline: "nearest" })
-}
-
-function scrollCurrentStepIntoView(nav: HTMLElement | null) {
-  const current = nav?.querySelector<HTMLElement>('[aria-current="step"]')
-  if (!nav || !current || nav.scrollWidth <= nav.clientWidth) return
-  const box = nav.getBoundingClientRect()
-  const at = current.getBoundingClientRect()
-  if (at.left >= box.left && at.right <= box.right) return
-  nav.scrollLeft += at.left - box.left - (box.width - at.width) / 2
-}
-
-function isTabCurrent(tab: StageTab, step: FlowStepId | null, activeKey?: string): boolean {
-  if (activeKey !== undefined && activeKey !== "") {
-    if (tab.stageId && activeKey === `stage:${tab.stageId}`) return true
-    if (tab.key === activeKey) return true
-    if (tab.stageId && activeKey === tab.stageId) return true
-  }
-  return tab.stageId === undefined && tab.step === step
-}
-
-function AllStagesPopover({
+function FoldedSteps({
   tabs,
-  step,
-  activeKey,
+  words,
   onOpen,
 }: {
-  tabs: readonly StageTab[]
-  step: FlowStepId | null
-  activeKey?: string
+  tabs: readonly Step[]
+  words: string
   onOpen: (key: string) => void
 }) {
-  const [open, setOpen] = useState(false)
+  const [first] = tabs
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger
-        className="ir-all-stages-btn"
-        aria-label="All stages"
-        data-testid="all-stages-trigger"
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <button
+            type="button"
+            className="tb-step tb-folded"
+            aria-label={`${words}: show them`}
+            data-testid="folded-steps"
+          />
+        }
       >
-        <span>All stages</span>
+        {first ? <StageMark tab={first} size={14} /> : null}
+        <span>{words}</span>
         <ChevronDownIcon size={12} aria-hidden="true" />
-      </PopoverTrigger>
-      <PopoverContent align="end" sideOffset={6} className="ir-all-stages-pop w-60 p-1.5">
-        <ul className="ir-all-stages-list" aria-label="All stages">
-          {tabs.map((tab) => {
-            const current = isTabCurrent(tab, step, activeKey)
-            return (
-              <li key={tab.key}>
-                <button
-                  type="button"
-                  className="ir-all-stages-row"
-                  aria-current={current ? "step" : undefined}
-                  onClick={() => {
-                    onOpen(tab.key)
-                    setOpen(false)
-                  }}
-                >
-                  <StageMark tab={tab} size={13} />
-                  <span className="ir-all-stages-name">{tab.label}</span>
-                  {tab.round && tab.round > 1 ? (
-                    <span className="ir-stage-round">R{tab.round}</span>
-                  ) : null}
-                  {tab.state ? <span className="ir-all-stages-state">{tab.state}</span> : null}
-                </button>
-              </li>
-            )
-          })}
-        </ul>
-      </PopoverContent>
-    </Popover>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="tb-menu">
+        {tabs.map((tab) => (
+          <DropdownMenuItem key={tab.key} onClick={() => onOpen(tab.key)}>
+            <StageMark tab={tab} size={14} />
+            {tab.label}
+            <span className="tb-menu-note">{standsAt(tab)}</span>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
+}
+
+/** The task's changed files, the same from every step. */
+export function CodeTabButton({
+  files,
+  open,
+  onOpen,
+}: Omit<CodeTab, "onOpen"> & { onOpen?: () => void }) {
+  const count = files === 1 ? "1 file" : `${files} files`
+  return (
+    <button
+      type="button"
+      className="tb-step tb-code"
+      data-testid={onOpen ? "code-tab" : undefined}
+      aria-current={open ? "page" : undefined}
+      aria-label={`Code, ${count}`}
+      title={`The change: ${count}. The same from every step.`}
+      onClick={onOpen}
+    >
+      <FileDiffIcon size={14} aria-hidden="true" />
+      <span>Code</span>
+      <small>{files}</small>
+    </button>
+  )
+}
+
+function LiveLink({ live }: { live: LiveStageJump }) {
+  const { stageLabel, round = 1, onJump } = live
+  return (
+    <button
+      type="button"
+      className="tb-live"
+      data-testid="live-stage-pill"
+      title={`Back to what runs now: ${stageLabel}`}
+      onClick={onJump}
+    >
+      <RadioIcon size={13} aria-hidden="true" />
+      Live · {stageLabel}
+      {round > 1 ? ` R${round}` : ""}
+    </button>
+  )
+}
+
+/** What stands beside the steps takes this much, with its words or without them. */
+function takenBeside(row: HTMLElement, nav: HTMLElement | null, compact: boolean): number {
+  row.toggleAttribute("data-compact", compact)
+  const { paddingLeft, paddingRight } = getComputedStyle(row)
+  const beside = [...row.children].filter((child) => child !== nav && !child.matches(".tb-ruler"))
+  return (
+    beside.reduce((sum, child) => sum + (child as HTMLElement).offsetWidth, 0) +
+    (Number.parseFloat(paddingLeft) || 0) +
+    (Number.parseFloat(paddingRight) || 0)
+  )
+}
+
+/** The row's pieces at its width; the page's tools give up their words before a step gives up its name. */
+function usePieces(tabs: readonly Step[], current: number, files: number) {
+  const row = useRef<HTMLDivElement | null>(null)
+  const nav = useRef<HTMLElement | null>(null)
+  const ruler = useRef<HTMLDivElement | null>(null)
+  const tools = useRef<HTMLSpanElement | null>(null)
+  const [state, setState] = useState<{ pieces: Piece[]; key: string }>({ pieces: [], key: "" })
+  useMeasured(row, tools, () => {
+    const el = row.current
+    if (el === null || el.clientWidth === 0) return
+    const all = widthsIn(ruler.current)
+    const widths = all.slice(0, tabs.length)
+    // The code's tab and the line before it.
+    const code = files > 0 ? (all[tabs.length] ?? 0) + 30 : 0
+    const room = (compact: boolean) => el.clientWidth - code - takenBeside(el, nav.current, compact)
+    const whole = fitsWhole(widths, room(false))
+    const pieces = whole ? wholeRow(tabs) : foldSteps(tabs, widths, current, room(true))
+    const key = JSON.stringify(pieces)
+    setState((was) => (was.key === key ? was : { pieces, key }))
+  })
+  const fresh = state.pieces.at(-1)?.to === tabs.length - 1
+  return { row, nav, ruler, tools, pieces: fresh ? state.pieces : wholeRow(tabs) }
+}
+
+function placeOf(tabs: readonly Step[], step: FlowStepId | null, activeKey: string | undefined) {
+  const named = tabs.findIndex(
+    ({ key, stageId }) =>
+      key === activeKey || (stageId !== undefined && activeKey === `stage:${stageId}`),
+  )
+  return named >= 0
+    ? named
+    : tabs.findIndex((tab) => tab.stageId === undefined && tab.step === step)
 }
 
 export function StepTrack({
@@ -135,111 +175,60 @@ export function StepTrack({
   step,
   activeKey,
   onOpen,
-  approves = false,
-  starting = false,
-  look = "strip",
-  livePill,
-  factoryChip,
+  live = null,
+  code,
 }: {
-  tabs: StageTab[]
-  /** The step in view. */
+  tabs: readonly Step[]
+  /** The step in view; null where none of them is (an artifact, a file). */
   step: FlowStepId | null
-  /** Exact viewed tab key or `stage:<id>` for multi-stage factory runs. */
+  /** The tab in view, or `stage:<id>` for one of a factory's own. */
   activeKey?: string
   onOpen: (key: string) => void
-  /** Mark the approval steps with a person; only a task does. */
-  approves?: boolean
-  /** The Plan is approved and the build waits to be started: the handoff after Plan turns amber. */
-  starting?: boolean
-  /** In the task header after the title, or the strip under the shell's one-row bar. */
-  look?: "header" | "strip"
-  /** Quiet jump pill shown when viewing a stage/attempt other than the executing one. */
-  livePill?: LiveStageJump | null
-  /** Quiet custom factory link shown only for non-default factories. */
-  factoryChip?: FactoryChipLink | null
+  live?: LiveStageJump | null
+  code?: CodeTab | undefined
 }) {
-  // A row narrower than its steps scrolls sideways: the step in view is brought into it, so the
-  // person sees where they are (Verify on a phone sits past the right edge otherwise).
-  const row = useRef<HTMLElement>(null)
-  const isFactoryStrip = look === "strip" && tabs.length >= 4
-  // A sidebar that opens narrows the row, so it is brought back into view then too.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new step or a new set of steps moves the current one
-  useLayoutEffect(() => {
-    const nav = row.current
-    scrollCurrentStepIntoView(nav)
-    if (nav === null || typeof ResizeObserver === "undefined") return
-    const watch = new ResizeObserver(() => scrollCurrentStepIntoView(nav))
-    watch.observe(nav)
-    return () => watch.disconnect()
-  }, [step, activeKey, tabs.length])
-  // An earlier task has no steps to draw.
-  if (tabs.length === 0) return null
-
-  const nav = (
-    <nav
-      ref={row}
-      className="ir-inline-steps"
-      aria-label="The task’s steps"
-      data-look={look}
-      data-steps={tabs.length}
-      data-factory-strip={isFactoryStrip ? "true" : undefined}
-      data-waiting={starting}
-      onKeyDown={(event) => handleStepTrackKeyDown(event, row.current)}
-    >
-      {tabs.map((tab) => (
-        <StepTabButton
-          key={tab.key}
-          tab={tab}
-          current={isTabCurrent(tab, step, activeKey)}
-          approves={approves}
-          look={look}
-          onOpen={onOpen}
-        />
-      ))}
-    </nav>
-  )
-
-  if (!isFactoryStrip && !livePill && !factoryChip) return nav
-
+  const at = placeOf(tabs, step, activeKey)
+  const files = code?.files ?? 0
+  const { row, nav, ruler, tools, pieces } = usePieces(tabs, at, files)
+  const { tools: host } = useTaskBar()
+  useEffect(() => {
+    host.set(tools.current)
+    return () => host.set(null)
+  }, [host, tools])
+  useEffect(() => showCurrentStep(nav.current))
+  const reads = code?.open !== true
+  const draw = ({ from, to, words }: Piece) => {
+    const tab = tabs[from]
+    if (tab === undefined) return null
+    if (words !== null)
+      return (
+        <FoldedSteps key={tab.key} tabs={tabs.slice(from, to + 1)} words={words} onOpen={onOpen} />
+      )
+    return (
+      <StageTab
+        key={tab.key}
+        tab={tab}
+        current={reads && from === at}
+        onOpen={() => onOpen(tab.key)}
+      />
+    )
+  }
   return (
-    <div
-      className="ir-factory-strip-bar"
-      data-testid={isFactoryStrip ? "factory-step-strip" : "step-track-bar"}
-      data-factory-strip={isFactoryStrip ? "true" : undefined}
-    >
-      {nav}
-      <div className="ir-factory-strip-meta">
-        {livePill ? (
-          <button
-            type="button"
-            className="ir-live-pill"
-            data-testid="live-stage-pill"
-            onClick={livePill.onJump}
-            title={`Jump to executing stage: ${livePill.stageLabel}`}
-          >
-            <RadioIcon size={12} aria-hidden="true" />
-            <span>
-              Live · {livePill.stageLabel}
-              {livePill.round && livePill.round > 1 ? ` R${livePill.round}` : ""}
-            </span>
-          </button>
-        ) : null}
-        {factoryChip ? (
-          <button
-            type="button"
-            className="ir-factory-chip"
-            data-testid="task-factory-chip"
-            onClick={factoryChip.onOpen}
-            title={`Open factory ${factoryChip.name}`}
-          >
-            <FactoryIcon size={12} aria-hidden="true" />
-            <span>{factoryChip.name}</span>
-          </button>
-        ) : null}
-        {isFactoryStrip ? (
-          <AllStagesPopover tabs={tabs} step={step} activeKey={activeKey} onOpen={onOpen} />
-        ) : null}
+    <div className="tb-steps" ref={row} data-testid="task-steps">
+      <div className="tb-ruler" ref={ruler} aria-hidden="true" inert>
+        {tabs.map((tab) => (
+          <StageTab key={tab.key} tab={tab} />
+        ))}
+        {files > 0 ? <CodeTabButton files={files} open={false} /> : null}
       </div>
+      {tabs.length > 0 || files > 0 ? (
+        <nav ref={nav} aria-label="The task’s steps" onKeyDown={moveAlongSteps}>
+          {pieces.map(draw)}
+          {code !== undefined && files > 0 ? <CodeTabButton {...code} /> : null}
+        </nav>
+      ) : null}
+      {live ? <LiveLink live={live} /> : null}
+      <span className="tb-tools" ref={tools} data-testid="page-tools" />
     </div>
   )
 }

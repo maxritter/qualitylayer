@@ -11,7 +11,7 @@ and the only other file you write is your report (one report for a draft with se
    `runtime-error`, `blocked-request`, `unresponsive-page` or an `errors`/`blocked` entry is a defect,
    reported with width and theme; a blank, stale, clipped or broken picture is a finding by itself.
    Follow a representative action and a recovery. Give the starting screen, action and observed result. Check that the selected state, project rules and existing export options survive the change.
-   Capture a referenced section with `--section <id>` before judging it missing. Without Chrome, say so and mark every visual point not checked.
+   Look at every page, state and section the acceptance points name, in both themes. Capture a referenced section with `--section <id>` before judging it missing. Without Chrome, say so and mark every visual point not checked.
 3. **Hold the pictures against the acceptance points**: a point the artifact does not show is the most
    serious finding; one only the finished program can prove is not a finding. **Then against the craft** (`qualitylayer artifact guide`, if not in context): reading order, grouping,
    consistency with real components and exact source metrics, truthful content (no filler cards or invented

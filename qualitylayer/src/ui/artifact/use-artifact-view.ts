@@ -90,7 +90,7 @@ export function useArtifactView({
   setLayout: (next: ArtifactLayout | null) => void
 }) {
   const [zoom, setZoom] = useState<Zoom>("fit")
-  const [theme, setTheme] = useArtifactTheme()
+  const [theme, setTheme, themeDiffers] = useArtifactTheme()
   const [viewport, setViewport] = useState<Viewport>("desktop")
   const [shownState, setShownState] = useShownState(folder.shownFile)
   const fragment = useRef<{ x: number; y: number } | null>(null)
@@ -139,6 +139,7 @@ export function useArtifactView({
     zoom,
     theme,
     setTheme,
+    themeDiffers,
     viewport,
     onViewport: (value: Viewport) => {
       setLayout(null)
@@ -153,6 +154,7 @@ export function useArtifactView({
     sectionProblem,
     fit: useCallback(() => setZoom("fit"), []),
     step: (by: 1 | -1) => showZoom(nextZoomStep(scale, by)),
+    showZoom,
     resetZoom: () => showZoom("fit"),
     /** The part an export takes: the one asked for, while its state is the one shown. */
     exportSection:

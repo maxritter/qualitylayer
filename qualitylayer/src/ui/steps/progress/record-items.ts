@@ -2,10 +2,11 @@
 // for from the start, filled in as its record arrives; the checks of its suite are in suite-items.ts.
 // A tool that is not here and a result nobody can trust both read "Not run".
 
-import type {
-  CheckOutcome,
-  ComponentCheckRecord,
-  StageAttemptRecord,
+import {
+  type CheckOutcome,
+  type ComponentCheckRecord,
+  isSwitchedOff,
+  type StageAttemptRecord,
 } from "../../../factory-contracts.ts"
 import { checkName, detailOf, gistOf } from "../factory/stage-words.ts"
 import { filledDetail, type StageItem, type StageItemState } from "./items.ts"
@@ -54,6 +55,8 @@ export function recordItem(spec: Spec, record: ComponentCheckRecord, key: string
     key,
     title: checkName(spec, record),
     state: OUTCOME_STATE[record.outcome],
+    // Switched off, it holds nothing up and counts for nothing, but it was not run.
+    ...(isSwitchedOff(record) ? { word: "Not run" } : {}),
     gist: gistOf(spec, record),
     detail: filledDetail({
       findings: record.findings,

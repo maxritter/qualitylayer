@@ -12,6 +12,7 @@ import { type RunSummary, runPermissionWaiting } from "../core/run/contracts.ts"
 import { askedInAgent } from "../core/task/sides.ts"
 import type { Notification } from "../interaction/contracts.ts"
 import type { TaskSummary } from "./api.ts"
+import { routeHash } from "./hooks-route-hash.ts"
 import { NOTICE_HOLD_MS } from "./live-notify-app.ts"
 import { liveNoticeOf, noticeWakeAt } from "./live-notify-moments.ts"
 import {
@@ -81,6 +82,14 @@ function isRunNoticeEligible(run: RunNoticeInput, now: number): boolean {
   return heldLongEnough && (run.status === "running" || run.status === "starting")
 }
 
+/** Where the run is at home: its task, or the factory it works on. */
+function runRoute({ task, purpose }: RunNoticeInput, focus: "terminal" | "conversation"): string {
+  if (task) return routeHash({ view: "task", id: task, doc: null, focus })
+  return purpose.kind === "factory"
+    ? routeHash({ view: "factories", project: purpose.project, factoryId: purpose.factory })
+    : "#/"
+}
+
 /** A managed permission wait uses the same native notification channel as task activity. */
 export function runLiveNoticeOf(run: RunNoticeInput, now: number): LiveNotice | null {
   if (!isRunNoticeEligible(run, now)) return null
@@ -90,7 +99,7 @@ export function runLiveNoticeOf(run: RunNoticeInput, now: number): LiveNotice | 
     key: `run|${run.id}|${run.generation}|permission|${run.waitSince}`,
     title: `${name} asks for permission`,
     body: `Allow it in its agent window to go on.\n${run.title}`,
-    route: run.task ? `#/task/${encodeURIComponent(run.task)}?focus=${surface}` : "#/",
+    route: runRoute(run, surface),
   }
 }
 

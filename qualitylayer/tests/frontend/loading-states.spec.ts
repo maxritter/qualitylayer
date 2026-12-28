@@ -81,11 +81,7 @@ for (const width of WIDTHS) {
       )
       const state = page.getByTestId("loading-state")
       await expect(state.getByRole("status")).toHaveText("Opening the artifact")
-      await expect(
-        page
-          .getByRole("navigation", { name: "Where this artifact is", exact: true })
-          .getByRole("button", { name: "Artifacts", exact: true }),
-      ).toBeVisible()
+      await expect(page.getByRole("button", { name: "Back to Artifacts" })).toBeVisible()
       await shot(page, "artifact-opening", width, scheme)
       await expect(state.getByRole("status")).toContainText("Drawing", { timeout: 4000 })
       await expect(page.getByTestId("artifact-name")).toBeVisible()

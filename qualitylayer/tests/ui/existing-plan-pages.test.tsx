@@ -7,6 +7,8 @@ import { mountDom, type Rtl, unmountDom } from "../helpers/dom.ts"
 const rtl: Rtl = await mountDom()
 const { OriginalLine } = await import("../../src/ui/steps/stop/StopLines.tsx")
 const { demoTask } = await import("../../src/ui/demo/task/index.ts")
+const { loadTaskBars } = await import("../helpers/task-bars.tsx")
+const TaskBars = await loadTaskBars()
 
 afterEach(() => {
   rtl.cleanup()
@@ -26,8 +28,10 @@ test("the Plan page shows the original read-only", async () => {
     markdown: "# Plan\r\n- keep me\r\n",
     validation: { valid: true, doc: "original-plan.md", errors: [] },
   }))
-  rtl.render(<OriginalLine task={task} agreement="" api={{ doc } as never} />)
-  rtl.fireEvent.click(rtl.screen.getByText("Your original plan"))
+  rtl.render(<OriginalLine task={task} agreement="" api={{ doc } as never} />, {
+    wrapper: TaskBars,
+  })
+  rtl.fireEvent.click(rtl.screen.getByRole("button", { name: "Your original plan" }))
   const original = await rtl.screen.findByTestId("original-plan")
   expect(original.textContent).toContain("original-plan.md")
   await rtl.waitFor(() =>

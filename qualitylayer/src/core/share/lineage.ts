@@ -13,14 +13,18 @@ const revisionAfter = (id: string, parent: string, content: string): string =>
   sha256(JSON.stringify([id, parent, content]))
 
 /** The first version of a page that stands for itself. */
-export function firstVersion(content: string): Lineage {
-  const id = randomUUID()
+export function firstVersion(content: string, id: string = randomUUID()): Lineage {
   return { id, revision: revisionAfter(id, "", content), ancestors: [], round: 1 }
 }
 
 /** The version `content` is: the last one again when nothing changed, else the one after it. */
-export function nextVersion(last: LastVersion | undefined, content: string): Lineage {
-  if (last === undefined) return firstVersion(content)
+export function nextVersion(
+  last: LastVersion | undefined,
+  content: string,
+  /** The identity a page without a history was given when it was built before. */
+  known?: string,
+): Lineage {
+  if (last === undefined) return firstVersion(content, known)
   if (last.content === content) return last.lineage
   const { id, revision, ancestors, round } = last.lineage
   return {

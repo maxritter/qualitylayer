@@ -180,7 +180,7 @@ describe("the live checklist", () => {
     const folder = taskFolder(repo.repo, trace.taskSlug)
     // The Verify page says on the Independent review line that no judge ran.
     expect(await Bun.file(join(folder, "03-verify.md")).text()).toContain(
-      "Independent review · skipped",
+      "Independent review · Not run · off in Settings",
     )
     // The final gate is open: outside the App the agent waits for the person with `gate wait`.
     expect(trace.final.json.then_do).toBe("qualitylayer gate wait")

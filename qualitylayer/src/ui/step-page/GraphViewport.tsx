@@ -4,16 +4,45 @@
 // drag-to-pan, zoom in/out/fit, and Open full size.
 
 import { Maximize2Icon, ScanIcon, WorkflowIcon, ZoomInIcon, ZoomOutIcon } from "lucide-react"
-import { type ReactNode, useCallback, useRef, useState } from "react"
+import { type ReactNode, type RefObject, useCallback, useEffect, useRef, useState } from "react"
 import { PanZoomViewport, usePanZoom } from "../reader/PanZoomViewport.tsx"
-import type { Size } from "../reader/pan-zoom.ts"
+import type { Content } from "../reader/pan-zoom.ts"
 import { FullscreenDialog, VisualAction } from "../reader/VisualParts.tsx"
 
-function measureGraph(layer: HTMLElement): Size | null {
+/** Where the step to show first stands: the canvas marks it with `data-graph-focus`. */
+function focusOf(graph: HTMLElement): number | undefined {
+  const node = graph.querySelector<HTMLElement>("[data-graph-focus]")
+  if (node === null) return undefined
+  let x = node.offsetWidth / 2
+  for (
+    let at: Element | null = node;
+    at instanceof HTMLElement && at !== graph;
+    at = at.offsetParent
+  )
+    x += at.offsetLeft
+  return x
+}
+
+function measureGraph(layer: HTMLElement): Content | null {
   const child = layer.firstElementChild as HTMLElement | null
   const width = child?.offsetWidth || child?.scrollWidth || 0
   const height = child?.offsetHeight || child?.scrollHeight || 0
-  return width > 0 && height > 0 ? { width, height } : null
+  if (child === null || width === 0 || height === 0) return null
+  const focusX = focusOf(child)
+  return { width, height, ...(focusX === undefined ? {} : { focusX }) }
+}
+
+/** The graph takes the room it has: once it changed its size, it is measured again. */
+function useGraphSize(stage: RefObject<HTMLElement | null>): string {
+  const [size, setSize] = useState("")
+  useEffect(() => {
+    const graph = stage.current?.querySelector(".q-panzoom-layer")?.firstElementChild
+    if (!(graph instanceof HTMLElement) || typeof ResizeObserver === "undefined") return
+    const watch = new ResizeObserver(() => setSize(`${graph.offsetWidth}x${graph.offsetHeight}`))
+    watch.observe(graph)
+    return () => watch.disconnect()
+  }, [stage])
+  return size
 }
 
 function ZoomControls({
@@ -23,7 +52,7 @@ function ZoomControls({
 }: {
   pan: ReturnType<typeof usePanZoom>
   onExpand?: () => void
-  expandRef?: React.RefObject<HTMLSpanElement | null>
+  expandRef?: RefObject<HTMLSpanElement | null>
 }) {
   return (
     <div className="ql-graph-actions">
@@ -52,6 +81,7 @@ function GraphFullscreen({
   onClose,
   title,
   contentKey,
+  minFitScale,
   filters,
   detail,
   returnFocus,
@@ -61,12 +91,13 @@ function GraphFullscreen({
   onClose: () => void
   title: string
   contentKey: string
+  minFitScale: number
   filters?: ReactNode
   detail?: ReactNode
-  returnFocus: React.RefObject<HTMLElement | null>
+  returnFocus: RefObject<HTMLElement | null>
   renderCanvas: (expanded: boolean) => ReactNode
 }) {
-  const pan = usePanZoom({ maxFitScale: 1.15 })
+  const pan = usePanZoom({ maxFitScale: 1.15, minFitScale })
   const measure = useCallback((layer: HTMLElement) => measureGraph(layer), [])
   return (
     <FullscreenDialog
@@ -113,6 +144,7 @@ export function GraphViewport({
   title,
   contentKey,
   barTestId,
+  minFitScale = 0,
   filters,
   detail,
   renderCanvas,
@@ -120,14 +152,19 @@ export function GraphViewport({
   title: string
   contentKey: string
   barTestId?: string
+  /** A wide graph keeps this size at least and shows the step in focus. */
+  minFitScale?: number
   filters?: ReactNode
   detail?: ReactNode
   renderCanvas: (expanded: boolean) => ReactNode
 }) {
-  const pan = usePanZoom({ maxFitScale: 1 })
+  const pan = usePanZoom({ maxFitScale: 1, minFitScale })
   const [expanded, setExpanded] = useState(false)
   const expandAnchor = useRef<HTMLSpanElement | null>(null)
   const measure = useCallback((layer: HTMLElement) => measureGraph(layer), [])
+
+  const stage = useRef<HTMLDivElement | null>(null)
+  const size = useGraphSize(stage)
 
   return (
     <>
@@ -141,11 +178,11 @@ export function GraphViewport({
         </div>
         {filters}
       </div>
-      <div className="ql-graph-stage" data-testid="graph-inline-viewport">
+      <div className="ql-graph-stage" ref={stage} data-testid="graph-inline-viewport">
         <PanZoomViewport
           pan={pan}
           measure={measure}
-          contentKey={contentKey}
+          contentKey={`${contentKey}:${size}`}
           label={title}
           wheel="pinch"
         >
@@ -157,6 +194,7 @@ export function GraphViewport({
         onClose={() => setExpanded(false)}
         title={title}
         contentKey={contentKey}
+        minFitScale={minFitScale}
         filters={filters}
         detail={detail}
         returnFocus={expandAnchor}

@@ -46,12 +46,12 @@ test("a long natural-language build request remains readable in Start the build 
     )
     if (
       await page.evaluate<boolean>(
-        "Boolean(document.querySelector('[data-testid=sidebar-button][aria-label=\"Show the sidebar\"]'))",
+        "Boolean(document.querySelector('[data-testid=sidebar-button][aria-label$=\"Show the agent and files\"]'))",
       )
     )
       await page.click('[data-testid="sidebar-button"]')
     await page.waitFor(
-      "Boolean(document.querySelector('[data-testid=sidebar-button][aria-label=\"Hide the sidebar\"]'))",
+      "Boolean(document.querySelector('[data-testid=sidebar-button][aria-label=\"Hide the agent and files\"]'))",
     )
     if (
       await page.evaluate<boolean>(

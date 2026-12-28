@@ -13,11 +13,13 @@ const WIDTH = Number(process.env.QUALITYLAYER_SHOT_WIDTH) || 0
 if (WIDTH > 0) test.use({ viewport: { width: WIDTH, height: 900 } })
 
 async function approve(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Approve", exact: true }).click()
+  await page.getByRole("button", { name: "Approve result", exact: true }).click()
 }
 
 const mark = async (page: Page) => {
   await page.getByTestId("task-more").click()
+  // What the menu lacks is only known once it is open, and only then does Escape close it.
+  await expect(page.getByRole("menu")).toBeVisible()
   return page.getByRole("menuitem", { name: "Mark as merged" })
 }
 
@@ -30,7 +32,7 @@ test("approve leaves the task landing; Mark as merged lands it and offers a foll
   // Agents never commit: the approved files wait for the pull request's commit.
   await expect(line).toHaveText("Approved. Ready for a pull request.")
   await expect(line).toHaveAttribute("title", /commit of your own counts too/)
-  await expect(page.getByTestId("status-pill")).toContainText("Claude Code")
+  await expect(page.getByTestId("right-sidebar")).toContainText("Claude Code")
   await expect(page.getByRole("button", { name: "Create pull request" })).toBeVisible()
   // The conversation is not closed by the approval.
   await expect(page.getByText("This task is closed")).toHaveCount(0)

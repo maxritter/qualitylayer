@@ -274,7 +274,7 @@ blueprint:
       worker: lead
       prompt: { file: stages/implement.md }
       inputs: The approved Plan and its agents' file.
-      outputs: The built change in the working tree, with its slices and what was decided while building.
+      outputs: The built change in the working tree, with its steps and what was decided while building.
       to: verify
       x-qualitylayer:
         surface: build

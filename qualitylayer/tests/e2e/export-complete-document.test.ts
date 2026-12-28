@@ -265,7 +265,8 @@ test.skipIf(!chrome)(
           await sameByCommand(repo, task.slug, target)
           await page.getByRole("button", { name: "Close share" }).click()
         }
-        await page.getByRole("button", { name: "Copy document" }).click()
+        await page.getByTestId("task-more").click()
+        await page.getByTestId("copy-menu").click()
         await page.getByText("Copy formatted", { exact: true }).click()
         await page.getByText(/Copied with 3 diagrams and 2 mockups/).waitFor()
         await page.close()

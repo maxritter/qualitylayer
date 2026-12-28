@@ -32,7 +32,7 @@ export const STORY = {
   "code-health": ["verify", task],
   question: ["plan-decide", task],
   "verify-review": ["verify", task],
-  // Standard's Factory Studio: its blueprint beside the Config, every stage's controls.
+  // Standard's Factory Studio: its blueprint beside the panel, every stage's controls.
   factories: ["plan-approve", "#/factories/ql/standard"],
 };
 
@@ -87,17 +87,17 @@ export const desktopHeights = {
 
 /** The page the agent drew, inside its frame. */
 export const drawnPage = (page) => page.getByTestId("stop-page").frameLocator("iframe").first();
-export const codeButton = (page) => page.getByTestId("code-switch").first().getByRole("button", { name: /^Code/ });
+export const codeButton = (page) => page.getByTestId("code-tab").first();
 const approvePlan = (page) => page.getByRole("button", { name: "Approve Plan", exact: true }).first();
-const approve = (page) => page.getByRole("button", { name: "Approve", exact: true }).first();
+const approve = (page) => page.getByRole("button", { name: "Approve result", exact: true }).first();
 
 /** What the walkthrough points at on each picture (src/lib/showcase.ts). */
 export const TOUR_TARGETS = {
   plan: { title: (page) => drawnPage(page).locator("#top h1"), lead: (page) => drawnPage(page).locator("#top p").first() },
   "plan-screen": { views: (page) => drawnPage(page).locator("#screen-account .head").getByRole("button", { name: "After", exact: true }).locator("xpath=.."), approve: approvePlan },
-  implement: { item: (page) => page.locator('[data-testid="stage-item"][data-state="working"]').first(), code: codeButton },
-  "implement-code": { diff: (page) => page.getByRole("main", { name: "Diff", exact: true }) },
-  verify: { facts: (page) => page.getByTestId("stop-facts").getByRole("button").first() },
+  implement: { item: (page) => page.locator("[data-task-id]").filter({ has: page.getByTestId("task-detail") }).first(), code: codeButton },
+  "implement-code": { diff: (page) => page.getByRole("region", { name: "Diff", exact: true }) },
+  verify: { facts: (page) => page.getByTestId("task-facts").locator("button[data-fact]:visible").first() },
   "verify-proof": { proof: (page) => page.getByTestId("proof-rows").first(), approve },
   approved: { create: (page) => page.getByTestId("open-create-pr-sheet").first() },
   "pull-request": { list: (page) => page.getByTestId("pull-request-top").getByTestId("stage-list").first() },

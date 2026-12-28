@@ -1,7 +1,7 @@
 import { conversationText, drawnPage } from "./config.mjs";
 
 async function openConversationSidebar(page, scene) {
-  const agent = page.getByRole("tab", { name: "Conversation", exact: true });
+  const agent = page.getByRole("tab", { name: /conversation$/i });
   if (!(await agent.isVisible())) await page.getByTestId("sidebar-button").click();
   await agent.click();
   const agentWindow = page.getByTestId("agent-window");
@@ -55,7 +55,7 @@ const POST_HANDLERS = {
   },
   approved: async (page) => {
     await pageDrawn(page);
-    await page.getByRole("button", { name: "Approve", exact: true }).click();
+    await page.getByRole("button", { name: "Approve result", exact: true }).click();
     // The example holds one unsent comment on a line of code, and Approve asks about it first.
     const discard = page.getByRole("button", { name: "Discard notes and approve", exact: true });
     const create = page.getByTestId("open-create-pr-sheet");

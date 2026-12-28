@@ -147,7 +147,7 @@ export const ASK_REFUSAL =
 
 /** What the CLI says when a decision's words are no whole sentence of the person's, or an old one. */
 export const NOT_THEIRS =
-  "These are not whole sentences the person typed in this chat about this, or they said them too long ago. Quote a full sentence of theirs exactly, or ask them to say it here or do it in the QualityLayer App."
+  "These are not whole sentences the person typed in this chat about this, or they said them too long ago. Quote a full sentence of theirs exactly (of a text they changed on a page, all of it), or ask them to say it here or do it in the QualityLayer App."
 
 /**
  * What the CLI says when the quoted words are no approval ("go with your recommendation"): the

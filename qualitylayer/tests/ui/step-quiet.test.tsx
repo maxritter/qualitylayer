@@ -49,7 +49,6 @@ describe("a step being written", () => {
       />,
     )
     const quiet = await view.findByTestId("step-page")
-    expect(quiet.querySelector("h1")?.textContent).toBe("Plan")
     expect(rtl.within(quiet).getAllByTestId("stage-item").length).toBeGreaterThan(0)
     expect(rtl.within(quiet).queryByRole("button", { name: /Back to/ })).toBeNull()
     expect(go).not.toHaveBeenCalled()

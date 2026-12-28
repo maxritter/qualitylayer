@@ -2,16 +2,11 @@
 // failed one too), an opened row that stays open while its result changes, and the header line.
 
 import { afterAll, afterEach, expect, test } from "bun:test"
-import type { TaskDetail } from "../../src/ui/api.ts"
 import type { StageItem } from "../../src/ui/steps/progress/items.ts"
 import { mountDom, type Rtl, unmountDom } from "../helpers/dom.ts"
 
 const rtl: Rtl = await mountDom()
-const { ListTreeIcon } = await import("lucide-react")
 const { StageList } = await import("../../src/ui/steps/progress/StageList.tsx")
-const { StageProgress } = await import("../../src/ui/steps/progress/StageProgress.tsx")
-const { stageView } = await import("../../src/ui/steps/stage-view.ts")
-const { demoTask } = await import("../../src/ui/demo/task/index.ts")
 
 afterEach(() => {
   rtl.cleanup()
@@ -82,44 +77,4 @@ test("the one thing a row offers runs once and says when it did not go through",
   rtl.act(() => view.getByRole("button", { name: /Ben commented/ }).click())
   await rtl.act(async () => view.getByRole("button", { name: "Hand to agent" }).click())
   expect(text(view.getByRole("alert"))).toBe("GitHub did not answer.")
-})
-
-const progress = (task: TaskDetail) => {
-  const view = stageView(task, "checkpoint")
-  if (view === null) throw new Error("no build stage")
-  return (
-    <StageProgress task={task} view={view} frame={{ icon: ListTreeIcon, title: "Implement" }} />
-  )
-}
-
-test("the build: steps with their code, all closed, no graph and no counts of tasks", () => {
-  const task = demoTask("now")
-  const view = rtl.render(progress(task))
-  const rows = view.getAllByTestId("stage-item")
-  expect(rows).toHaveLength(task.timeline?.slices.length ?? 0)
-  expect(rows.every((row) => row.getAttribute("data-open") === "false")).toBe(true)
-  expect(view.getByRole("heading", { name: /Steps/ })).toBeTruthy()
-  expect(view.queryByRole("radio")).toBeNull()
-  expect(text(view.container)).not.toMatch(/\d+ of \d+ tasks/)
-  expect(view.getAllByTestId(/^step-code-/).length).toBeGreaterThan(0)
-})
-
-test("half-written steps never replace the whole list, and nobody is said to work on the held one", () => {
-  const task = demoTask("now")
-  const view = rtl.render(progress(task))
-  const before = view.getAllByTestId("stage-item").length
-  const timeline = task.timeline as NonNullable<TaskDetail["timeline"]>
-  view.rerender(progress({ ...task, timeline: { ...timeline, slices: [] } }))
-  expect(view.getAllByTestId("stage-item")).toHaveLength(before)
-  expect(view.container.querySelector('[data-state="working"]')).toBeNull()
-})
-
-test("before the first step the page says what will stand there", () => {
-  const { live: _live, ...task } = demoTask("now")
-  const timeline = task.timeline as NonNullable<TaskDetail["timeline"]>
-  const quiet = { ...task, session: null, helpers: [], timeline: { ...timeline, slices: [] } }
-  const view = rtl.render(progress(quiet))
-  expect(text(view.getByTestId("stage-list-empty"))).toBe(
-    "The steps appear here as soon as the agent lists them.",
-  )
 })

@@ -3,12 +3,12 @@ import { mkdirSync } from "node:fs"
 import { join } from "node:path"
 import { recordCall } from "../../src/core/live/record.ts"
 import { ok, realCtx } from "../../src/ctx.ts"
+import { waitForQuestion } from "../helpers/app-by-selector.ts"
 import { findChrome, launchChrome, type Page } from "../helpers/chrome.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
 import { openTerminalPlanAlternate, terminalPlanControlsScript } from "../helpers/launch-options.ts"
 import { leaveAtPlan, runAgent, taskFolder } from "../helpers/scriptedAgent.ts"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
-import { answerHereInstead } from "../release/person-actions.ts"
 
 /** An option of a menu that is open: a closed menu stays in the page, hidden, with its options. */
 const LIVE_OPTION = '[role="option"]:not([data-closed] [role="option"])'
@@ -124,7 +124,7 @@ for (const width of [1280, 1024])
           const page = await browser.open(
             `${server.base}/?token=${server.token}#/task/${encodeURIComponent(task.id)}/01-plan.md`,
           )
-          await answerHereInstead(page)
+          await waitForQuestion(page)
           await page.waitFor("document.querySelector('[data-testid=question-batch]')")
           await page.evaluate(`(() => {
           window.__shellHttpFailures=[]
@@ -234,7 +234,7 @@ for (const width of [1280, 1024])
           ).toBe(1)
           expect(
             await page.evaluate<boolean>(
-              "document.querySelector('[data-testid=plan-review-actions]').closest('[data-testid=task-gate-row]')!==null",
+              "document.querySelector('[data-testid=plan-review-actions]').closest('[data-testid=task-head]')!==null",
             ),
           ).toBe(true)
           // The Plan header's Give feedback is gone: marking words tells the agent through QuickAsk.
@@ -247,7 +247,7 @@ for (const width of [1280, 1024])
           await page.waitFor("document.querySelector('[data-testid=status-panel-body]')")
           await page.press("Escape")
           await page.waitFor(
-            "!document.querySelector('[data-testid=interaction-status-panel]')&&document.activeElement.matches('.ir-agent-chip')",
+            "!document.querySelector('[data-testid=interaction-status-panel]')&&document.activeElement.matches('[data-testid=interaction-agent-chip]')",
           )
           expect(
             await page.evaluate<number>(

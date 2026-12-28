@@ -1,6 +1,6 @@
 // Structured `kind: "design"` Artifact viewer: the artifact viewer's header, one bar with the views
 // (Screen, Flow, Components, Checks), the screens and Play, and the view itself on the rest of the
-// page. It opens at High detail. A click on the screen chooses a part and the quick field opens under
+// page. A click on the screen chooses a part and the quick field opens under
 // it; Play makes the screen's links work instead.
 
 import {
@@ -13,10 +13,10 @@ import {
   TriangleAlertIcon,
   WorkflowIcon,
 } from "lucide-react"
-import { type ReactNode, useMemo, useState } from "react"
+import { type ReactNode, useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 import { checkDesignModel, type DesignFinding } from "../../core/design/checks.ts"
-import type { ArtifactFidelity, DesignModel } from "../../core/design/schema.ts"
+import type { DesignModel } from "../../core/design/schema.ts"
 import { defaultProductDesignClient, type ProductDesignClient } from "../api-product.ts"
 import { ViewModes } from "../artifact/canvas/BarTools.tsx"
 import { LoadingState } from "../kit/LoadingState.tsx"
@@ -29,6 +29,7 @@ import { useDesignScreens } from "./design-states.ts"
 import { type DesignViewTab, flowsFrom, useDesignModel, useDesignPlace } from "./design-view.ts"
 import { FlowGraph } from "./FlowGraph.tsx"
 import type { DesignPlaces } from "./use-design-selection.ts"
+import { useDesignZoom } from "./use-design-zoom.ts"
 import "../artifact/canvas/bar.css"
 import "./design.css"
 import "./design-view.css"
@@ -44,8 +45,8 @@ export type DesignArtifactViewProps = DesignFrame & {
   /** Changes when the design's files do: the model is read again, on the same screen and state. */
   revision?: string | number
   section?: string
-  /** After the title: what links to the place in view. */
-  relation?: (section?: string) => ReactNode
+  /** Told which place is in view, for the links that name it. */
+  onSection?: ((section?: string) => void) | undefined
   client?: ProductDesignClient
   /** Puts the words in the agent panel; resolves true once they wait there. */
   onAskAgent?: (prompt: string) => Promise<boolean> | undefined
@@ -134,12 +135,11 @@ function DesignWorkspace({
   title,
   model,
   section,
-  relation,
+  onSection,
   onAskAgent,
   onPlaces,
   ...frame
 }: DesignArtifactViewProps & { model: DesignModel }) {
-  const [fidelity, setFidelity] = useState<ArtifactFidelity>("high")
   const { place, openTab, openScreen } = useDesignPlace(model, section)
   const { tab, variantId, missing } = place
   const { screens, active, base, states, state } = useDesignScreens(
@@ -156,6 +156,9 @@ function DesignWorkspace({
     () => openTab("screen"),
   )
   const pickable = onScreen ? base : null
+  const { scale, zoom } = useDesignZoom()
+  const shownAt = shownSection({ ...place, section }, active, variantId)
+  useEffect(() => onSection?.(shownAt), [onSection, shownAt])
 
   const views: Record<DesignViewTab, () => ReactNode> = {
     screen: () =>
@@ -169,10 +172,9 @@ function DesignWorkspace({
           instancePath={place.instancePath}
           states={states}
           state={state}
-          fidelity={fidelity}
           playHotspots={playHotspots}
+          scale={scale}
           selecting={selecting}
-          onFidelity={setFidelity}
           onState={(entry) => openScreen(entry.screenId, entry.variantId)}
           onNavigate={(link) => openScreen(link.screenId, link.variantId ?? null)}
           onPlaces={onPlaces}
@@ -211,8 +213,8 @@ function DesignWorkspace({
         title={title}
         model={model}
         screens={screens}
-        shown={active ? { screen: active, variantId, fidelity, playHotspots } : undefined}
-        relation={relation?.(shownSection({ ...place, section }, active, variantId))}
+        shown={active ? { screen: active, variantId, playHotspots } : undefined}
+        zoom={onScreen && active ? zoom : undefined}
         feedback={onPlaces ? { on: selecting, onToggle: toggleFeedback } : undefined}
         frame={frame}
       />

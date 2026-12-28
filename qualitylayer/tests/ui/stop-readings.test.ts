@@ -15,12 +15,12 @@ import {
   placeOfComment,
   placesOf,
 } from "../../src/ui/steps/stop/page-comments.ts"
+import { arrive } from "../../src/ui/steps/stop/page-versions.ts"
 import { plainDocument } from "../../src/ui/steps/stop/plain-document.ts"
 import { planAmends } from "../../src/ui/steps/stop/plan-amends.ts"
 import { placeAt, placeOn } from "../../src/ui/steps/stop/reading-place.ts"
 import { factChips } from "../../src/ui/steps/stop/StopFactsLine.tsx"
 import { ageWords } from "../../src/ui/steps/stop/StopLines.tsx"
-import { arrive } from "../../src/ui/steps/stop/use-drawn-page.ts"
 
 const facts = (patch: Partial<StopFacts> = {}): StopFacts => ({
   points: { proven: 6, total: 6, failed: 0, yours: 0 },
@@ -170,7 +170,7 @@ describe("where the person is reading", () => {
 
 describe("a new version of the page", () => {
   const version = (n: number, html: string) => ({ n, file: "p.html", html })
-  const held = { owner: "o", shown: version(1, "a"), next: null, newer: null }
+  const held = { owner: "o", shown: version(1, "a"), next: null, asked: false, newer: null }
 
   test("takes over by itself while nobody reads, and waits while somebody does", () => {
     expect(arrive(held, version(2, "b"), false)).toMatchObject({

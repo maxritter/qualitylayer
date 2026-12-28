@@ -25,6 +25,8 @@ function usable(element: Element): boolean {
   if (!(element instanceof HTMLElement)) return true
   if (element.hasAttribute("disabled") || element.getAttribute("aria-disabled") === "true")
     return false
+  // A row drawn only to be measured holds the same words.
+  if (element.closest("[inert]") !== null) return false
   return element.getClientRects().length > 0
 }
 

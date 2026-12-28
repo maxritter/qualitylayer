@@ -1,5 +1,7 @@
 // Settings, agent health, tools, usage, sessions, and updates routes for the demo API (api.ts).
 
+import { isRecord } from "../../core/config-rules.ts"
+import { settleFactoryRoles } from "../../core/config-settle-factory.ts"
 import type { Config, InstructionsText } from "../api.ts"
 import { createDemoIntegration, demoAgentSetup } from "./agent-setup.ts"
 import type { DemoRunAdapter } from "./agent-window.ts"
@@ -11,6 +13,7 @@ import {
   keepSettings,
   mergeConfig,
 } from "./api-config.ts"
+import { tellDemoFactories } from "./factory-bindings.ts"
 import { demoLicence } from "./licence.ts"
 import { ME } from "./person.ts"
 import { createDemoServerPort } from "./server-port.ts"
@@ -50,7 +53,9 @@ function applyDefaultFactory(current: Config, patch: unknown): Config["defaultFa
 
 function applyConfigPatch(current: Config, patch: unknown): Config {
   const defaultFactory = applyDefaultFactory(current, patch)
+  const factoryRoles = settleFactoryRoles(current.factoryRoles, isRecord(patch) ? patch : null)
   let next = mergeConfig(current, patch)
+  if (factoryRoles !== undefined) next = { ...next, factoryRoles }
   if (defaultFactory !== undefined) next = { ...next, defaultFactory }
   if (typeof patch === "object" && patch !== null && ("answers" in patch || "approvals" in patch)) {
     const approvals = (patch as { approvals?: unknown }).approvals
@@ -71,6 +76,7 @@ export function buildSettingsRoutes(deps: DemoSettingsDeps) {
   const demoTools = createDemoTools()
   const subagents = demoSubagents()
   let config = initDemoConfig(storyDemo)
+  tellDemoFactories(config)
   let instructions: InstructionsText = { text: "", updated: 0 }
 
   return {
@@ -78,6 +84,7 @@ export function buildSettingsRoutes(deps: DemoSettingsDeps) {
     putConfig: async (patch: unknown) => {
       config = applyConfigPatch(config, patch)
       keepSettings(config)
+      tellDemoFactories(config)
       onChange()
       return clone(config)
     },

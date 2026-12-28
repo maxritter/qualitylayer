@@ -111,7 +111,7 @@ test("Hide takes a project off the list; Show again brings it back, both written
     rtl.within(head(view, "website")).getByRole("button", { name: "website options" }),
   )
   const menu = rtl.within(await view.findByTestId("project-menu"))
-  rtl.fireEvent.click(menu.getByRole("menuitem", { name: "Hide from the list" }))
+  rtl.fireEvent.click(menu.getByRole("menuitem", { name: "Hide project" }))
   await rtl.waitFor(() => expect(heads(view)).toEqual(["acme/payments", "acme/platform"]))
   expect((await look.looks()).projects.web?.hidden).toBe(true)
   rtl.fireEvent.click(view.getByRole("button", { name: /Hidden projects · 2/ }))

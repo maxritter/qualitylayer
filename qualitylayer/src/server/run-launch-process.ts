@@ -20,6 +20,7 @@ import {
   permissionChoice,
 } from "../core/run/launch-spec.ts"
 import { updateRun } from "../core/run/registry.ts"
+import { designPrompt } from "../core/share/task-design.ts"
 import type { Ctx } from "../ctx.ts"
 import { agentSetupProgram } from "./agent-setup-command.ts"
 import { refreshArtifactAgentContext } from "./artifact-agent.ts"
@@ -138,6 +139,12 @@ async function ensureNativeSession(
   return updateRun(ctx.home, run.id, run.generation, { nativeSession })
 }
 
+/** A task that waited before its planning started builds from a shared page all the same. */
+async function planningDesign(ctx: Ctx, task: LaunchContext["task"]): Promise<string | undefined> {
+  if (task?.stage !== "plan") return undefined
+  return (await designPrompt(ctx, task)) || undefined
+}
+
 /** Prepare a validated start's executable, native session and arguments before the host is started. */
 export async function prepareStartProcess(
   ctx: Ctx,
@@ -174,6 +181,7 @@ export async function prepareStartProcess(
     agent: current.agent,
     launchFiles: current.launchFiles,
     sharedPlan: current.sharedPlan,
+    sharedDesign: current.sharedDesign ?? (await planningDesign(ctx, context.task)),
     toolsFolder: dirname(agentEntry(ctx)),
     answers: context.task?.answers ?? current.settings?.answers,
     artifactPrompt: await resolveArtifactPrompt(ctx, current, context),

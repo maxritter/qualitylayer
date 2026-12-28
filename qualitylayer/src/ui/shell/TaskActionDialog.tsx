@@ -7,40 +7,6 @@ import { CostTable } from "../CostPanel.tsx"
 import type { TaskSurfaceProps } from "../interaction/props.ts"
 import type { MenuPanel } from "./TaskMoreMenu.tsx"
 
-function resolveFinalFocus({
-  returnToMenu,
-  menuTrigger,
-  focusTrigger,
-  focusLabel,
-  actionButtons,
-}: {
-  returnToMenu: RefObject<boolean>
-  menuTrigger: RefObject<HTMLButtonElement | null>
-  focusTrigger: RefObject<HTMLElement | null>
-  focusLabel: RefObject<string | null>
-  actionButtons: RefObject<HTMLDivElement | null>
-}): HTMLElement | boolean {
-  let target: HTMLElement | null | undefined
-  if (returnToMenu.current) {
-    returnToMenu.current = false
-    target = menuTrigger.current
-  } else if (focusTrigger.current?.isConnected) {
-    target = focusTrigger.current
-  } else if (focusLabel.current !== null) {
-    target = Array.from(
-      actionButtons.current?.querySelectorAll<HTMLButtonElement>("button") ?? [],
-    ).find(
-      (button) =>
-        button.dataset.testid === focusLabel.current ||
-        button.getAttribute("aria-label") === focusLabel.current,
-    )
-  }
-  focusTrigger.current = null
-  focusLabel.current = null
-  // The opener folded into More while the dialog was open: More is where it went.
-  return target ?? menuTrigger.current ?? true
-}
-
 function CostDialogBody({
   task,
   cost,
@@ -106,11 +72,7 @@ export function TaskActionDialog({
   task,
   cost,
   busy,
-  returnToMenu,
-  menuTrigger,
-  focusTrigger,
-  focusLabel,
-  actionButtons,
+  opener,
   onClose,
   onConfirmDelete,
 }: {
@@ -118,11 +80,8 @@ export function TaskActionDialog({
   task: TaskSurfaceProps["task"]
   cost: { data: TaskCost | null | undefined; error: unknown; reload: () => void }
   busy: boolean
-  returnToMenu: RefObject<boolean>
-  menuTrigger: RefObject<HTMLButtonElement | null>
-  focusTrigger: RefObject<HTMLElement | null>
-  focusLabel: RefObject<string | null>
-  actionButtons: RefObject<HTMLDivElement | null>
+  /** The menu it was opened from takes the focus back. */
+  opener: RefObject<HTMLButtonElement | null>
   onClose: () => void
   onConfirmDelete: () => void
 }) {
@@ -136,15 +95,7 @@ export function TaskActionDialog({
     >
       <DialogContent
         initialFocus={panel === "delete" ? cancel : undefined}
-        finalFocus={() =>
-          resolveFinalFocus({
-            returnToMenu,
-            menuTrigger,
-            focusTrigger,
-            focusLabel,
-            actionButtons,
-          })
-        }
+        finalFocus={() => opener.current ?? true}
         className={
           panel === "cost" ? "ir-cost-dialog max-h-[calc(100dvh-2rem)] overflow-y-auto" : undefined
         }

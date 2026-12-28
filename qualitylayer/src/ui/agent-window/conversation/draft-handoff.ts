@@ -1,61 +1,27 @@
+import { letGo } from "../../quick-ask/received.ts"
+import { store } from "../../stored-files.ts"
 import { pruneAwaiting } from "./awaiting.ts"
 import { type MessageDraft, sameDraftContent } from "./context-draft.ts"
-import type { Held } from "./queue.ts"
-export type RetainedQueue = {
-  generation: number
-  nativeSession?: string
-  items: readonly Held[]
-}
-export type RetainedDrafts = {
-  current: MessageDraft
-  previous: readonly MessageDraft[]
-  queue?: RetainedQueue
-}
-export const DRAFT_BUDGET = {
-  sessions: 16,
-  drafts: 32,
-  textBytes: 1024 * 1024,
-  fileBytes: 128 * 1024 * 1024,
-} as const
+import { all, DRAFT_BUDGET, fits, type RetainedDrafts, usage } from "./draft-budget.ts"
+
+export { DRAFT_BUDGET, type RetainedDrafts, type RetainedQueue } from "./draft-budget.ts"
+
 const drafts = new Map<string, RetainedDrafts>()
 const reservations = new Set<string>()
+export const STORED = "qualitylayer-drafts:"
+const RESERVED = "handoff:"
 const receivers = new Map<string, Set<(entry: RetainedDrafts) => void>>()
 const budgetListeners = new Set<() => void>()
-const nonempty = (draft: MessageDraft) =>
-  Boolean(draft.context) ||
-  Object.keys(draft.nativeChoices ?? {}).length > 0 ||
-  draft.text.length > 0 ||
-  draft.files.length > 0
-const contextText = (draft: MessageDraft) => (draft.context ? JSON.stringify(draft.context) : "")
-const all = (entry: RetainedDrafts): MessageDraft[] =>
-  [entry.current, ...entry.previous, ...(entry.queue?.items ?? [])].filter(nonempty)
 function merged(before: RetainedDrafts | undefined, incoming: RetainedDrafts): RetainedDrafts {
   const values: MessageDraft[] = []
   for (const draft of [...(before ? all(before) : []), ...all(incoming)])
     if (!values.some((value) => sameDraftContent(value, draft))) values.push(draft)
   return { current: values[0] ?? incoming.current, previous: values.slice(1) }
 }
-function usage(values: Map<string, RetainedDrafts>) {
-  const unique: MessageDraft[] = [],
-    files = new Set<File>(),
-    texts = new Set<string>()
-  for (const entry of values.values())
-    for (const draft of all(entry)) {
-      if (!unique.some((value) => sameDraftContent(value, draft))) unique.push(draft)
-      texts.add(draft.text)
-      if (draft.context) texts.add(contextText(draft))
-      if (draft.nativeChoices) texts.add(JSON.stringify(draft.nativeChoices))
-      for (const file of draft.files) files.add(file)
-    }
-  return {
-    sessions: values.size,
-    drafts: unique.length,
-    textBytes: [...texts].reduce((sum, text) => sum + new TextEncoder().encode(text).byteLength, 0),
-    fileBytes: [...files].reduce((sum, file) => sum + file.size, 0),
-  }
+/** What was typed for a run outlives loading the App again. */
+function keep(run: string) {
+  if (!run.startsWith(RESERVED)) store(`${STORED}${run}`, drafts.get(run))
 }
-const fits = (value: ReturnType<typeof usage>) =>
-  Object.entries(DRAFT_BUDGET).every(([key, max]) => value[key as keyof typeof value] <= max)
 let notifying = false
 function changed() {
   if (notifying) return
@@ -79,6 +45,7 @@ export function retainDrafts(run: string, entry: RetainedDrafts): boolean {
     after = usage(next)
   drafts.clear()
   for (const [key, value] of next) drafts.set(key, value)
+  keep(run)
   if (
     after.sessions < before.sessions ||
     after.drafts < before.drafts ||
@@ -88,6 +55,13 @@ export function retainDrafts(run: string, entry: RetainedDrafts): boolean {
     changed()
   return true
 }
+/** Changes them under whoever shows them. */
+export function changeDrafts(run: string, entry: RetainedDrafts): boolean {
+  if (!retainDrafts(run, entry)) return false
+  for (const receive of receivers.get(run) ?? []) receive(entry)
+  return true
+}
+export const allDrafts = (): [string, RetainedDrafts][] => [...drafts]
 export const retainedDrafts = (run: string) => drafts.get(run)
 export function pruneDrafts(inventory: ReadonlySet<string>): void {
   // The messages typed into an agent's window that its record does not show yet go with the run too.
@@ -95,7 +69,9 @@ export function pruneDrafts(inventory: ReadonlySet<string>): void {
   let removed = false
   for (const key of drafts.keys())
     if (!reservations.has(key) && !inventory.has(key)) {
+      letGo(drafts.get(key)?.queue?.items)
       drafts.delete(key)
+      keep(key)
       removed = true
     }
   if (removed) changed()
@@ -108,7 +84,7 @@ export function onDraftBudget(listener: () => void): () => void {
 }
 /** Reserve the future destination before any native Stop; no bytes are uploaded or serialized. */
 export function reserveDraftHandoff(entry: RetainedDrafts): string | undefined {
-  const token = `handoff:${crypto.randomUUID()}`
+  const token = `${RESERVED}${crypto.randomUUID()}`
   const next = new Map(drafts)
   next.set(token, entry)
   if (!fits(usage(next))) return undefined
@@ -140,6 +116,7 @@ export function completeDraftHandoff(
   reservations.delete(token)
   drafts.clear()
   for (const [key, value] of next) drafts.set(key, value)
+  keep(run)
   for (const receive of receivers.get(run) ?? []) receive(combined)
   changed()
 }

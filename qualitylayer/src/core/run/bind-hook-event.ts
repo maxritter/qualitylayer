@@ -1,5 +1,5 @@
 import type { Ctx } from "../../ctx.ts"
-import { acceptedStopEvent, informationalRunEvent, retainEvents } from "./bind-boundary.ts"
+import { acceptedStopEvent, retainEvents } from "./bind-boundary.ts"
 import type { HookPayload } from "./bind-hook.ts"
 import { discoversLeadSession, isLeadCheckoutEvent } from "./bind-workspace.ts"
 import {
@@ -10,6 +10,7 @@ import {
   stoppedReason,
 } from "./contracts.ts"
 import { INTENT_HELPER_WAIT } from "./intent.ts"
+import { afterCompaction, informationalRunEvent } from "./quiet-events.ts"
 
 const text = (value: unknown) => (typeof value === "string" ? value.slice(0, 256) : "")
 const WAIT_CLEAR_EVENTS = new Set([
@@ -152,7 +153,7 @@ export function buildHookPatch(input: {
     : current.intent
   const keepRestart =
     shutdown ||
-    (informationalRunEvent(row) &&
+    (informationalRunEvent(row, before) &&
       acceptedStopEvent(current)?.sequence === current.guardedRestart?.sequence)
   const isPrompt = lead && event === "UserPromptSubmit"
   const waitPatch = waiting
@@ -161,7 +162,7 @@ export function buildHookPatch(input: {
       ? { waitSince: undefined }
       : {}
   const patch: Partial<RunRecord> = {
-    runEvents: retainEvents([...before, row]),
+    runEvents: retainEvents(afterCompaction(current.agent, row, before)),
     eventSequence: row.sequence,
     ...(current.guardedRestart && !keepRestart
       ? { guardedRestart: { ...current.guardedRestart, valid: false } }

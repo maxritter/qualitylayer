@@ -3,14 +3,8 @@
 // next door (task-artifacts.ts, TaskArtifactsTab.tsx, DraftChoice.tsx). Kept apart from TaskView, which
 // only places them.
 
-import {
-  type ComponentProps,
-  type ReactNode,
-  useCallback,
-  useEffectEvent,
-  useLayoutEffect,
-  useState,
-} from "react"
+import { type ComponentProps, useCallback, useEffectEvent, useLayoutEffect, useState } from "react"
+import { createPortal } from "react-dom"
 import { toast } from "sonner"
 import { isArtifactDoc } from "../../core/artifact/format.ts"
 import type { TaskCost } from "../../core/cost/labels.ts"
@@ -18,15 +12,21 @@ import { flowStepOf } from "../../core/flow.ts"
 import type { Api, TaskDetail } from "../api.ts"
 import { PLAN_TURN_READY } from "../docs/PlanTurn.tsx"
 import type { TaskSurfaceProps } from "../interaction/props.ts"
-import { closeQuickAsk } from "../quick-ask/store.ts"
-import { AgentChip } from "../shell/AgentChip.tsx"
+import { sendQuickAsk, sentOrLeft } from "../quick-ask/deliver.ts"
+import { closeQuickAsk, openQuickAsk, type QuickAskMark } from "../quick-ask/store.ts"
+import { useAgentStatus } from "../shell/use-agent-status.ts"
 import { useTurnData } from "../turn/actions.ts"
 import { useArtifactMenus } from "./ArtifactMenus.tsx"
 import { ArtifactPage, type ArtifactPageMark } from "./ArtifactPage.tsx"
+import type { ArtifactBarParts } from "./ArtifactPageBar.tsx"
+import { openPageOf } from "./artifact-folder-page.ts"
+import type { ArtifactTell } from "./artifact-page-props.ts"
 import { DraftChoice, useDraftChoice } from "./DraftChoice.tsx"
 import type { ArtifactFeedbackAddress } from "./feedback-api.ts"
+import { useReceived } from "./ReceivedPins.tsx"
+import { versionOf } from "./received-places.ts"
 import {
-  DraftRelationBadge,
+  draftFact,
   openArtifactInBrowser,
   resolveDraftBase,
   TaskArtifactMoreItems,
@@ -64,41 +64,53 @@ type TaskArtifactViewProps = {
   chooseDraft?: (task: string, file: string) => void
   surface?: TaskSurfaceProps
   cost?: TaskCost | null
-  topBar?: HTMLElement | null
   file: string
   section?: string
   version: number
   back: { label: string; onClick: () => void }
-  status: ReactNode
   rail: { open: boolean; onToggle: () => void; what?: string }
   fullScreen: boolean
   onFullScreen: (on: boolean) => void
   menu: { compact: boolean; onOpen: () => void } | null
-  compact: boolean
-  onMark?: (mark: ArtifactPageMark, title: string) => void
+  /** What the task's agent is told about a place on the page; absent where it takes no comments. */
+  request?: (mark: ArtifactPageMark, title: string) => QuickAskMark
   reload: () => void
   onArtifactContext?: (address: ArtifactFeedbackAddress, title: string) => void
 }
 
 type PageProps = ComponentProps<typeof ArtifactPage>
 
-/** What the viewer's own bar carries: next to a task's header most of it stands in that header. */
-function pageChrome(
-  { surface, back, status, rail, menu, compact }: TaskArtifactViewProps,
-  bar: HTMLElement | null,
-): Pick<PageProps, "back" | "status" | "rail" | "menu" | "toolbarHost" | "inHeader"> {
-  if (!surface) return { back, status, rail, menu }
-  const place = compact ? {} : { toolbarHost: bar, inHeader: true }
-  return { back: { ...back, labelled: true }, menu: null, ...place }
-}
-
-/** Annotate on the page; a closed task takes no marks. */
-function markProps(
-  { onMark, state }: TaskArtifactViewProps,
-  title: string,
-): Pick<PageProps, "onMark" | "onUnmark"> {
-  if (!onMark || state.readOnly) return {}
-  return { onMark: (mark) => onMark(mark, title), onUnmark: () => closeQuickAsk() }
+/** Where Done sends the edits and comments: into the task's session, else to the agent's next read. */
+function useTaskTell(
+  { api, task, request, state, rail, reload }: TaskArtifactViewProps,
+  { file, title }: { file: string; title: string },
+): Pick<PageProps, "onMark" | "onUnmark" | "tell"> {
+  const { name, state: now } = useAgentStatus(task, { api })
+  const works = now !== "nobody"
+  if (request === undefined || state.readOnly) return {}
+  const show = () => {
+    if (!rail.open) rail.onToggle()
+  }
+  const { artifactComment } = api
+  const tell: ArtifactTell = {
+    // Where nobody works yet, a comment waits for whoever does; edits alone start nobody.
+    agentName: works ? name : "The agent",
+    listening: works,
+    request: (mark) => request(mark, title),
+    send: async (draft) => {
+      const sent = await sendQuickAsk(task.id, draft, { show, wait: 1500 })
+      if (artifactComment === undefined || draft.files.length > 0) return sent
+      return sentOrLeft(sent, async () => {
+        await artifactComment({ scope: "task", id: task.id }, file, draft.text)
+        reload()
+      })
+    },
+  }
+  return {
+    tell,
+    onMark: (mark) => openQuickAsk(request(mark, title)),
+    onUnmark: () => closeQuickAsk(),
+  }
 }
 
 /** The viewer's rename, copy and delete on this task's artifact, and what follows each change. */
@@ -118,10 +130,26 @@ function pageManager(props: TaskArtifactViewProps): PageProps["manager"] {
   }
 }
 
+/** Before the draft shows: it is still looked for, or the person says which one they mean. */
+function DraftWait({
+  choice,
+  onOpenBase,
+}: {
+  choice: ReturnType<typeof useDraftChoice>["choice"]
+  onOpenBase: () => void
+}) {
+  if (choice) return <DraftChoice {...choice} onOpenBase={onOpenBase} />
+  return (
+    <p role="status" className="p-5 text-muted-foreground">
+      Loading draft…
+    </p>
+  )
+}
+
 export function TaskArtifactView(props: TaskArtifactViewProps) {
-  const { api, task, state, file, version, back, surface, compact } = props
+  const { api, task, state, file, version, back, surface } = props
   useTurnData(task, api, version)
-  const [bar, setBar] = useState<HTMLElement | null>(null)
+  const [host, setHost] = useState<HTMLElement | null>(null)
   const { artifact, html, title, selectedFile, setSelectedPage, removed } = useTaskArtifactPageData(
     { api, task, state, file, version, onArtifactContext: props.onArtifactContext },
   )
@@ -160,6 +188,41 @@ export function TaskArtifactView(props: TaskArtifactViewProps) {
   const openBase = () => {
     if (base !== null) menus.openInLibrary(base.owner, base.artifact, artifact?.draftOn?.page)
   }
+  const ownItems = (
+    <>
+      {TaskArtifactMoreItems({
+        artifact,
+        base,
+        deletedBase: line?.state === "deleted",
+        readOnly: state.readOnly,
+        onOpenBase: openBase,
+        onKeep: menus.keep,
+      })}
+      {menus.viewerItems}
+    </>
+  )
+  const received = useReceived(
+    { where: state.where, file },
+    { page: openPageOf(artifact?.pages, selectedFile), version: versionOf(artifact) },
+  )
+  const told = useTaskTell(props, { file: selectedFile, title })
+  /** The task's rows stand above the page and its sidebar; the page fills them from where its state is. */
+  const rows = (parts: ArtifactBarParts | null) =>
+    surface && host ? createPortal(bar(parts, surface), host) : null
+  const bar = (parts: ArtifactBarParts | null, shown: TaskSurfaceProps) => (
+    <TaskArtifactTopBar
+      surface={shown}
+      task={task}
+      planWorkspace={PLAN_TURN_READY && task.stage === "plan"}
+      cost={props.cost}
+      menu={props.menu}
+      panel={props.rail}
+      back={back}
+      title={title}
+      parts={parts}
+      ownItems={ownItems}
+    />
+  )
   const page = () => (
     <ArtifactPage
       section={props.section}
@@ -176,61 +239,37 @@ export function TaskArtifactView(props: TaskArtifactViewProps) {
       artifact={artifact}
       html={html.data}
       error={html.data === null ? (html.error?.message ?? null) : null}
-      {...pageChrome(props, bar)}
-      relation={<DraftRelationBadge line={line} title={title} base={base} onOpenBase={openBase} />}
-      {...markProps(props, title)}
+      back={back}
+      menu={props.menu}
+      {...(surface ? { bar: (parts) => rows(parts) } : {})}
+      facts={draftFact(line, title, base, openBase)}
+      {...told}
+      {...(received ? { received } : {})}
       onOpenBrowser={(location) =>
         openArtifactInBrowser(api, state.where, selectedFile, location, (msg) => toast.error(msg))
       }
       fullScreen={props.fullScreen}
       onFullScreen={props.onFullScreen}
-      compact={compact}
-      moreItems={
-        <>
-          {menus.viewerItems}
-          {TaskArtifactMoreItems({
-            artifact,
-            base,
-            deletedBase: line?.state === "deleted",
-            readOnly: state.readOnly,
-            onOpenBase: openBase,
-            onKeep: menus.keep,
-          })}
-        </>
-      }
+      ownItems={ownItems}
     />
   )
-  const body = () => {
-    if (resolving)
-      return (
-        <p role="status" className="p-5 text-muted-foreground">
-          Loading draft…
-        </p>
-      )
-    return choice ? <DraftChoice {...choice} onOpenBase={openBase} /> : page()
-  }
   const main = (
     <main className="@container ir-artifact-workspace flex min-h-0 min-w-0 flex-col">
-      {body()}
+      {!resolving && !choice ? (
+        page()
+      ) : (
+        <>
+          {rows(null)}
+          <DraftWait choice={resolving ? null : choice} onOpenBase={openBase} />
+        </>
+      )}
       {menus.node}
     </main>
   )
   if (!surface) return main
   return (
     <>
-      <TaskArtifactTopBar
-        surface={surface}
-        task={task}
-        planWorkspace={PLAN_TURN_READY && task.stage === "plan"}
-        cost={props.cost}
-        compact={compact}
-        menu={props.menu}
-        agentStatus={<AgentChip task={task} api={api} onCopy={surface.onCopy} />}
-        rail={props.rail}
-        topBar={props.topBar}
-        back={back}
-        setBar={setBar}
-      />
+      <div ref={setHost} className="tb-bars-place contents" />
       {main}
     </>
   )

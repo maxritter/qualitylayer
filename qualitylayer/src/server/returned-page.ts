@@ -6,17 +6,14 @@ import { pageLock } from "../core/artifact/page-lock.ts"
 import { mutateArtifact, readArtifactSource } from "../core/artifact/workspace.ts"
 import { folderDoc } from "../core/docs/names.ts"
 import type { RepoRef } from "../core/paths.ts"
+import { arriving } from "../core/share/arrival.ts"
 import { type Bundle, textOf } from "../core/share/bundle.ts"
+import { onForeignPage } from "../core/share/foreign.ts"
 import { relationOf } from "../core/share/lineage.ts"
 import { putDesigns } from "../core/share/plan-designs.ts"
 import { type SharedPage, saveSharedPage, sharedPage } from "../core/share/records.ts"
 import { shareRefused } from "../core/share/refusal.ts"
-import {
-  changedDesigns,
-  pageSource,
-  returnedRemark,
-  returnedWords,
-} from "../core/share/returned.ts"
+import { changedDesigns, NOT_LISTED, returnedRemark } from "../core/share/returned.ts"
 import type { OpenedShare } from "../core/share/types.ts"
 import { byHand } from "../core/stop/hand-edit.ts"
 import { readStopPage, type StopPageFile } from "../core/stop/page.ts"
@@ -137,15 +134,30 @@ async function putInPlace(
   })
   if (!designs.ok) return designs
   const [came] = bundle.files
-  const html = came === undefined ? "" : pageSource(textOf(came))
-  const before = await replacePage(ctx, target, page, html)
+  const html = await onForeignPage("source", came === undefined ? "" : textOf(came))
+  const before = html.ok
+    ? await arriving(
+        ctx,
+        { repoId: target.repoId, page: target.page },
+        { title: bundle.title, comments: bundle.comments },
+        () => replacePage(ctx, target, page, html.data),
+      )
+    : html
   if (!before.ok) {
     await designs.data.undo()
     return before
   }
   if (stop.surface === "plan") await approvedByPerson(ctx, task)
-  await rememberReturned(ctx, target, record, bundle)
-  const words = returnedWords({ mine: gathered, page: before.data }, bundle, designs.data.files)
+  await rememberReturned(ctx, target, bundle)
+  const { designs: here, documents } = gathered
+  const said = await onForeignPage(
+    "returned",
+    { mine: { designs: here, documents }, page: before.data },
+    bundle,
+    designs.data.files,
+  )
+  // The page is in place: where its changes cannot be listed, its agent hears that much.
+  const words = said.ok ? said.data : NOT_LISTED
   if (words !== "")
     await savePageReturned(
       ctx,
@@ -169,7 +181,6 @@ async function putInPlace(
 async function rememberReturned(
   ctx: Ctx,
   target: StopTarget,
-  { link, linked }: SharedPage,
   { title, lineage, comments }: Bundle,
 ): Promise<void> {
   const now = await currentVersion(ctx, target)
@@ -177,8 +188,6 @@ async function rememberReturned(
   await saveSharedPage(ctx, target.repoId, {
     ...{ page: target.page, title, at, lineage, content: "" },
     ...(now.ok ? { opened: now.data.content } : {}),
-    ...(link ? { link } : {}),
-    ...(linked ? { linked } : {}),
     received: { at, comments },
   })
 }

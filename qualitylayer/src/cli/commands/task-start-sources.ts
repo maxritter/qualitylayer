@@ -3,19 +3,54 @@
 import { ARTIFACT_NAME } from "../../core/artifact/format.ts"
 import type { OriginalSource } from "../../core/task/adoption.ts"
 import type { TaskType } from "../../core/task/store.ts"
-import { ok, type Result } from "../../ctx.ts"
+import { type Ctx, ok, type Result } from "../../ctx.ts"
+import { readStart, type SharedStart } from "../../server/task-design.ts"
+import { readSource } from "./open-shared-args.ts"
 import { bad, START_USAGE } from "./task-start-usage.ts"
+
+/** `--design`: the page someone shared that the task builds from, by its link or its file. */
+export type DesignFlag = { source: string; password: boolean }
+/** The page as it was read, and whole: a start on the server takes the file along. */
+export type StartDesign = { start: SharedStart; html: string }
+
+export function designFlag(flags: Record<string, string | true>): Result<DesignFlag | undefined> {
+  const { design } = flags
+  const password = flags["password-stdin"] === true
+  if (design === undefined)
+    return password
+      ? bad(`--password-stdin goes with --design <link>. ${START_USAGE}`)
+      : ok(undefined)
+  if (design === true) return bad(`--design takes the link or the .html file. ${START_USAGE}`)
+  const other = ["from", "from-plan"].find((name) => flags[name] !== undefined)
+  const buildsNothing = flags.type === "chat" || flags.type === "review"
+  if (other !== undefined || buildsNothing)
+    return bad(
+      `A feature or a bug fix builds from one shared page: drop ${other ? `--${other}` : "--type"} or --design. ${START_USAGE}`,
+    )
+  return ok({ source: design, password })
+}
+
+export async function readDesign(
+  ctx: Ctx,
+  design: DesignFlag | undefined,
+  readStdin: () => Promise<Uint8Array>,
+): Promise<Result<StartDesign | undefined>> {
+  if (design === undefined) return ok(undefined)
+  const html = await readSource(ctx, design, readStdin)
+  if (!html.ok) return html
+  const start = await readStart(html.data)
+  return start.ok ? ok({ start: start.data, html: html.data }) : start
+}
 
 function validateSources(
   said: string,
-  from: string | true | undefined,
-  fromPlan: string | true | undefined,
+  { from, "from-plan": fromPlan, design }: Record<string, string | true>,
 ): Result<null> {
   if (from === true || (from !== undefined && fromPlan !== undefined))
     return bad(
       `--from takes one ticket link, and a task starts from a link or from a plan, not both. ${START_USAGE}`,
     )
-  const missingAll = fromPlan === undefined && said === "" && from === undefined
+  const missingAll = said === "" && [from, fromPlan, design].every((source) => source === undefined)
   const planWithWords = fromPlan !== undefined && said !== ""
   if (fromPlan === true || missingAll || planWithWords) {
     return bad(
@@ -53,7 +88,7 @@ export function validateTypeSources(
   flags: Record<string, string | true>,
   chosenType: TaskType,
 ): Result<null> {
-  if (chosenType !== "review") return validateSources(said, flags.from, flags["from-plan"])
+  if (chosenType !== "review") return validateSources(said, flags)
   const extra = ["from", "from-plan", "planners", "plan", "agent"].find(
     (name) => flags[name] !== undefined,
   )

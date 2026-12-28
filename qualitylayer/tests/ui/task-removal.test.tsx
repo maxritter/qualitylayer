@@ -8,7 +8,7 @@ import { detail, summary } from "../helpers/uiFixtures.ts"
 
 const rtl = await mountDom()
 const { RunProvider } = await import("../../src/ui/run-context.tsx")
-const { TaskActions } = await import("../../src/ui/shell/TaskTopBar.tsx")
+const { TaskActions } = await import("../../src/ui/shell/TaskActions.tsx")
 const { useTaskPointMenu } = await import("../../src/ui/TaskPointMenu.tsx")
 afterEach(() => rtl.cleanup())
 afterAll(() => unmountDom(rtl))

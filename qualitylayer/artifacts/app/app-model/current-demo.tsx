@@ -73,7 +73,8 @@ function singleView(view: "appearance" | "board" | "product" | "canvas" | "facto
  * another place than the demo's task, `data-open` what is clicked open first (the demo's `?open=` steps).
  * `?state=<name>` shows another state of the page: its moment from `data-states` (`name=moment` pairs), its
  * place from `data-route-<name>`, its steps from `data-open-<name>`, a state of the demo's bug from
- * `data-bug-<name>`, and what no moment shows from `data-with-<name>` (stop-states.ts).
+ * `data-bug-<name>`, what no moment shows from `data-with-<name>` (stop-states.ts), and what the server
+ * would answer from `data-answers-<name>` (the demo's own query, such as `?sharing=key-3`).
  */
 function taskView(page: HTMLElement) {
   const shell = document.getElementById("current-demo-root")
@@ -95,7 +96,7 @@ function taskView(page: HTMLElement) {
     moment,
     "plan-ready",
   )
-  answer = demoAnswers("", demo.board, { base: fixtureBase, pages: demo.api })
+  answer = demoAnswers(own("answers") ?? "", demo.board, { base: fixtureBase, pages: demo.api })
   const theme = document.documentElement.dataset.theme
   const answers = withStopState(demo.api, own("with")) as typeof demo.api
   const api = asNativeShell(withDemoConfig(tourExampleApi(answers), `?theme=${theme ?? ""}`))

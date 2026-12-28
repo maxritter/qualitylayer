@@ -89,8 +89,9 @@
       <h2><QL.AgentMark agent={app.s.run.agent} size={18}/>{nameOf(app.s.run.agent)} stopped</h2>
       <p>Your task, draft and current work are kept.</p>
       <Folder app={app}/>
-      <Btn pri onClick={() => openSwitch(app)}>Continue in another agent…</Btn>
-      <div className="switch-ended-links"><button type="button" className="lnk" onClick={() => app.set({ run: { ...app.s.run, state: "running" }, cvState: "ready" })}>Resume previous session</button><button type="button" className="lnk" onClick={() => showHistory(app, app.s.run)}>Read previous conversation</button></div>
+      {/* The session that knows the work goes on; another agent leads only when it cannot. */}
+      <Btn pri onClick={() => app.set({ run: { ...app.s.run, state: "running" }, cvState: "ready" })}>Continue previous session</Btn>
+      <div className="switch-ended-links"><button type="button" className="lnk" onClick={() => openSwitch(app)}>Continue in another agent…</button><button type="button" className="lnk" onClick={() => showHistory(app, app.s.run)}>Read previous conversation</button></div>
     </section>;
   };
 

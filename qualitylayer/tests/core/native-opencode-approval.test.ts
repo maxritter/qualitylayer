@@ -32,6 +32,7 @@ type Asked = {
   sessionID: string
   action: string
   resources: string[]
+  save?: string[]
   metadata?: Record<string, unknown>
   source?: { type: string; id: string }
 }
@@ -177,6 +178,7 @@ process.exit(0)
       sessionID: "ses_lead",
       action: "bash",
       resources: ["git push *"],
+      save: ["git push *"],
       metadata: { description: "Push" },
       source: { type: "tool", id: "call_1" },
     })
@@ -191,6 +193,7 @@ process.exit(0)
         tool_name: "bash",
         tool_use_id: "call_1",
         tool_input: { resources: ["git push *"], description: "Push" },
+        save: ["git push *"],
       },
     })
 

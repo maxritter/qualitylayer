@@ -1,12 +1,14 @@
-// Annotate on an artifact's page (App Model artifact-feedback): the button arms it, each click chooses a
-// place, selected words offer the same field. Leaving the page, its state or its size drops the places,
-// because they were about parts that are no longer drawn.
+// Comments on an artifact's page. While the page is edited a click chooses a place and the words wait
+// there until Done; outside Edit selected words offer the same field, and it sends at once. Leaving the
+// page, its state or its size drops the places, because they were about parts that are no longer drawn;
+// words in an open comment are kept as one first.
 
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react"
 import { dropDraft } from "../quick-ask/store.ts"
 import type { ArtifactMark } from "./ArtifactPageFrame.tsx"
 import type { FolderPageState } from "./artifact-folder-page.ts"
 import type { ArtifactPageMark } from "./artifact-page-props.ts"
+import { useEditComments } from "./edit/use-edit-comments.ts"
 import { type ArtifactMarkControls, useArtifactSelection } from "./use-artifact-selection.ts"
 import { useShowAdding } from "./use-show-adding.ts"
 
@@ -19,6 +21,10 @@ type Options = {
   tellRef: RefObject<((data: Record<string, unknown>) => void) | null>
   onMark: ((mark: ArtifactPageMark) => void) | undefined
   onUnmark: (() => void) | undefined
+  /** The page is being edited: its comments wait for Done. */
+  editing: boolean
+  /** Names the page for the comments that wait on it. */
+  page: string
   /** Changes with the parts that are drawn: another page, state or device size. */
   drawn: string
   /** Changes when the page is loaded anew. */
@@ -49,14 +55,17 @@ function useMark({ folder, html, onMark }: Pick<Options, "folder" | "html" | "on
 }
 
 type Selection = ReturnType<typeof useArtifactSelection>
+type Unmark = RefObject<(() => void) | undefined>
 
 /** Leaving the page closes its field and drops the words kept for it: they were about its places. */
-function useDropOnLeave(selection: Selection, unmark: RefObject<(() => void) | undefined>) {
-  const chosen = useRef(0)
-  chosen.current = selection.places.length
+function useDropOnLeave(selection: Selection, unmark: Unmark, settle: () => void) {
+  const latest = useRef({ chosen: 0, settle })
+  latest.current = { chosen: selection.places.length, settle }
   useEffect(
     () => () => {
-      if (chosen.current === 0) return
+      const { chosen, settle: keepWords } = latest.current
+      if (chosen === 0) return
+      keepWords()
       unmark.current?.()
       dropDraft()
     },
@@ -68,7 +77,7 @@ function useDropOnLeave(selection: Selection, unmark: RefObject<(() => void) | u
 function controlsOf(
   selection: Selection,
   mark: Mark | undefined,
-  unmark: RefObject<(() => void) | undefined>,
+  unmark: Unmark,
   showVariations: (() => void) | undefined,
 ) {
   const withControls = (
@@ -96,14 +105,16 @@ function controlsOf(
   return withControls
 }
 
-/** Turning Annotate off, or another drawing of the page, leaves no place behind. */
+/** Edit ends, or another drawing of the page: no place is left behind, and no words are lost. */
 function useCleared(
-  { armed, drawn }: { armed: boolean; drawn: string },
+  { editing, drawn }: Pick<Options, "editing" | "drawn">,
   selection: Selection,
-  unmark: RefObject<(() => void) | undefined>,
+  unmark: Unmark,
+  settle: () => void,
 ) {
   const drop = useRef(() => undefined as undefined)
   drop.current = () => {
+    settle()
     selection.clear()
     unmark.current?.()
     return undefined
@@ -111,8 +122,8 @@ function useCleared(
   const places = useRef(0)
   places.current = selection.places.length
   useEffect(() => {
-    if (!armed && places.current > 0) drop.current()
-  }, [armed])
+    if (!editing && places.current > 0) drop.current()
+  }, [editing])
   const lastDrawn = useRef(drawn)
   useEffect(() => {
     if (lastDrawn.current === drawn) return
@@ -121,11 +132,11 @@ function useCleared(
   }, [drawn])
 }
 
+const stays = () => undefined
+
 export function useArtifactFeedback(options: Options) {
-  const { folder, html, tellRef, onUnmark, drawn, reload, showVariations, onChoose } = options
-  const [armed, setArmed] = useState(false)
+  const { folder, html, tellRef, onUnmark, editing, drawn, reload, showVariations } = options
   const [words, setWords] = useState<ArtifactMark | null>(null)
-  const button = useRef<HTMLButtonElement | null>(null)
   const unmark = useRef(onUnmark)
   unmark.current = onUnmark
   const tell = useCallback((data: Record<string, unknown>) => tellRef.current?.(data), [tellRef])
@@ -133,41 +144,34 @@ export function useArtifactFeedback(options: Options) {
     tell,
     revision: html,
     page: folder.shownFile,
-    onArmed: setArmed,
+    onArmed: stays,
   })
-  useDropOnLeave(selection, unmark)
-  useCleared({ armed, drawn }, selection, unmark)
   const mark = useMark(options)
   const marks = mark !== undefined
-  // biome-ignore lint/correctness/useExhaustiveDependencies: these changes are what reset it
-  useEffect(() => {
-    setArmed(false)
-    setWords(null)
-  }, [folder.shownFile, reload, marks])
-
-  /** Escape: the first clears the places, the second leaves Annotate. */
-  const disarm = useCallback(
-    (returnFocus: boolean) => {
-      if (selection.places.length > 0) {
-        selection.clear()
-        unmark.current?.()
-        return
-      }
-      setArmed(false)
-      if (returnFocus) button.current?.focus({ preventScroll: true })
-    },
-    [selection],
-  )
   const withControls = controlsOf(selection, mark, unmark, showVariations)
-  useShowAdding(selection, mark, withControls)
+  const comments = useEditComments({
+    page: options.page,
+    selection,
+    show: (last, places, id) => mark?.(last, controlsFor(places, id)),
+    close: () => unmark.current?.(),
+  })
+  const controlsFor = (places: ArtifactMark[], id: string): ArtifactMarkControls => {
+    const base = withControls(places, id)
+    return editing ? comments.controls(places, base) : base
+  }
+  useDropOnLeave(selection, unmark, comments.settle)
+  useCleared({ editing, drawn }, selection, unmark, comments.settle)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: these changes are what reset it
+  useEffect(() => setWords(null), [folder.shownFile, reload, marks])
+  useShowAdding(selection, mark, controlsFor)
+
   const choose = (said: ArtifactMark) => {
-    onChoose()
-    const { places, id } = selection.receive(said)
-    const last = places.at(-1)
-    if (last) mark?.(last, withControls(places, id))
+    options.onChoose()
+    comments.choose(said)
   }
   /** The field about the page as a whole: no part to widen to and no place to add. */
   const askAbout = (said: ArtifactMark, prefill?: string) => {
+    comments.settle()
     selection.clear()
     const {
       widen: _widen,
@@ -177,16 +181,23 @@ export function useArtifactFeedback(options: Options) {
     mark?.(said, controls)
   }
   /** The field about a view of the canvas: the places on the page have no part in it. */
-  const askFromCanvas = (said: ArtifactMark) =>
+  const askFromCanvas = (said: ArtifactMark) => {
+    comments.settle()
     mark?.(said, withControls([said], `canvas-${Date.now()}`, ""))
+  }
+  /** Escape on the page: the chosen places go, and the field that asks about them. */
+  const letGo = () => {
+    if (selection.places.length === 0) return false
+    selection.clear()
+    unmark.current?.()
+    return true
+  }
   return {
-    armed,
-    setArmed,
-    disarm,
+    letGo,
     words,
     setWords,
-    button,
     selection,
+    comments,
     marks,
     choose: marks ? choose : undefined,
     askAbout: marks ? askAbout : undefined,

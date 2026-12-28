@@ -1,7 +1,7 @@
 // The canvas owns pages and zoom. Plain clicks, drags and selections use the artifact; what the person does
-// to it is deliberate: Annotate arms marks (`onMark`), selected words offer the same field, and Edit turns
-// the bar into its own tools and puts the cursor into the page. A standalone viewer portals only its
-// toolbar and navigation above the canvas/sidebar grid, so changing the chrome never replaces the iframe.
+// to it is deliberate: Edit puts the cursor into the page and takes comments beside it, and selected words
+// offer the same field. The bar is drawn above the canvas and its sidebar, or in a task's own rows, so
+// changing it never replaces the iframe.
 
 import { type RefObject, useLayoutEffect, useRef, useState } from "react"
 import { useCommandKeys } from "../kit/command-keys.ts"
@@ -21,7 +21,7 @@ export { artifactSectionTargets }
 
 function useFullScreenSync(
   fullScreen: boolean,
-  toolbar: RefObject<HTMLDivElement | null>,
+  menuButton: RefObject<HTMLButtonElement | null>,
   onFullScreen: (on: boolean) => void,
   onFitZoom: () => void,
 ) {
@@ -31,16 +31,13 @@ function useFullScreenSync(
   useLayoutEffect(() => {
     if (focusFullScreen.current) {
       focusFullScreen.current = false
-      const action = toolbar.current?.querySelector<HTMLElement>(
-        '[aria-label="More artifact tools"], [aria-label="Artifact actions"]',
-      )
-      action?.focus({ preventScroll: true })
+      menuButton.current?.focus({ preventScroll: true })
     }
     if (expanded.current !== fullScreen) {
       expanded.current = fullScreen
       onFitZoom()
     }
-  }, [fullScreen, toolbar])
+  }, [fullScreen, menuButton])
   return (on: boolean) => {
     focusFullScreen.current = true
     onFullScreen(on)
@@ -62,10 +59,10 @@ function PageVariations({
   manager: ArtifactManager
   html: string
 }) {
-  const { folder, view, layout, feedback, canvasMode, setCanvasMode, editor } = viewer
+  const { folder, view, layout, feedback, canvasMode, setCanvasMode, editor, showView } = viewer
   const [own, setOwn] = useState<CanvasMode>("design")
   const editing = editor?.on === true
-  const close = () => (editing ? editor.setView("page") : setCanvasMode(null))
+  const close = () => showView("page")
   const show = editing ? setOwn : setCanvasMode
   const { askFromCanvas } = feedback
   return (
@@ -131,22 +128,36 @@ function PageOnCanvas({
   onKey: (pressed: string) => void
 }) {
   const { folder, view, feedback, changes, editor, page, runtime, layout } = viewer
-  const { selection } = feedback
+  const { selection, comments } = feedback
+  const chosen = editor?.chosen?.box
   return (
     <ArtifactPageCanvas
       canvas={viewer.canvas}
       fragment={view.fragment}
-      armed={feedback.armed}
+      editor={editor}
+      onAskChosen={
+        feedback.marks ? () => viewer.tellRef.current?.({ kind: "edit-ask" }) : undefined
+      }
+      told={chosen !== undefined && comments.at(chosen) !== undefined}
       mark={feedback.choose}
       selection={feedback.words}
       onSelection={feedback.setWords}
-      disarm={feedback.disarm}
-      places={selection.places.length}
+      chosenPlaces={selection.places.length}
       adding={selection.adding}
+      places={viewer.places}
+      onLocated={viewer.onLocated}
+      over={props.received?.draw({
+        located: viewer.located,
+        scale: view.scale,
+        file: folder.shownFile,
+      })}
       pins={viewer.pins}
       tellRef={viewer.tellRef}
-      edit={editor?.frame}
-      onEdit={editor?.onSaid}
+      onEdit={(said) => {
+        // A text is typed in now: what was being said about another place is kept there.
+        if (said.kind === "edit-chosen" && said.chosen !== null) comments.settle()
+        editor?.onSaid(said)
+      }}
       onSnapshot={changes.onSnapshot}
       changes={changes}
       states={layout?.states}
@@ -162,6 +173,7 @@ function PageOnCanvas({
       viewQuery={viewer.viewQuery}
       reload={`${runtime.reload}:${page.n}`}
       pageHtml={page.drawn}
+      pageNow={page.html}
       pageError={folder.pageError}
       runtimeError={runtime.error}
       retryPage={folder.retryPage}
@@ -197,10 +209,10 @@ function PageBody(props: {
 }
 
 export function ArtifactPage(props: ArtifactPageProps) {
-  const { artifact, collection, fullScreen, onFullScreen, rail } = props
+  const { artifact, collection, fullScreen, onFullScreen, panel } = props
   const viewer = useArtifactViewer(props)
-  const { view, feedback, overview, setOverview } = viewer
-  const requestFullScreen = useFullScreenSync(fullScreen, viewer.toolbar, onFullScreen, view.fit)
+  const { view, overview, setOverview } = viewer
+  const requestFullScreen = useFullScreenSync(fullScreen, viewer.menuButton, onFullScreen, view.fit)
   const onKey = useArtifactPageKeys({
     canvas: viewer.canvas,
     fragment: view.fragment,
@@ -208,10 +220,9 @@ export function ArtifactPage(props: ArtifactPageProps) {
     onFullScreen,
     step: view.step,
     onResetZoom: view.resetZoom,
-    armed: feedback.armed,
-    disarm: feedback.disarm,
+    letGo: viewer.feedback.letGo,
   })
-  useCommandKeys({ sidebar: fullScreen ? undefined : rail?.onToggle })
+  useCommandKeys({ sidebar: fullScreen ? undefined : panel?.onToggle })
 
   if (collection && overview)
     return (

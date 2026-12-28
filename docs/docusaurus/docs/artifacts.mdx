@@ -7,34 +7,47 @@ mdx:
 
 import { Card, CardGroup, Steps, Step, Tip, Note, Screenshot, Flow, NextSteps } from "@site/src/components/kit";
 
-An artifact is a mockup, a diagram or a clickable set of pages you work on with your agent. A **draft** belongs to a task or lives in your project. A **lasting artifact** stays in the Library for future tasks.
+An artifact is a mockup, a diagram or a clickable set of pages you work on with your agent. A **draft** belongs to a task or your project; a **lasting artifact** stays in the Library for future tasks.
 
 <Screenshot name="artifacts-open" alt="An open artifact: a clickable page of the example project, with its pages and view controls" />
 
 ## Create and review {#create-and-review}
 
-Ask "Using QL, show two layouts for the settings page." No workflow starts. A task's draft appears as a compact entry in **Files**; a draft without a task goes to `docs/artifacts/`.
+Ask "Using QL, show two layouts for the settings page." No workflow starts; a task's draft appears in **Files**, and one without a task goes to `docs/artifacts/`.
 
 <Tip>With **In my own agent**, **Create and copy** creates the artifact and copies its request, and the folder chip copies its path. Paste it into any supported agent, or ask in your own words.</Tip>
 
-### Annotate and edit {#full-size}
+### Edit {#full-size}
 
-In the full-size viewer, **Annotate** selects the element you click and shows its path. Click a part of the path to widen the selection, or Shift-click (or **+**) to add another place. Type the change in the field beside it and send it to the artifact's agent. With no agent on the artifact yet, pick one in the field (agent, model, effort); Send starts it with your words. On the page of a Plan or a result it sends your words to the task's agent.
+Press **Edit** and click what you want to change.
 
-**Edit** is for words you would rather change yourself: click a text and type. You can also align it and give it space above. **Undo** and **Redo** go through your changes, and each one is saved in the page's file. Texts a script draws stay with your agent.
+- **A text:** type the new words. You can also align it, give it space above, or choose **Tell the agent…** to say what should change instead.
+- **Anything else:** a field opens with its path. Say what should change and press **Comment**. Click a part of the path to select more, or Shift-click (or **+**) to add another place.
+
+When you are finished:
+
+- **Done and send** saves your changes in the page's file and sends your comments to the artifact's agent. Without comments and with no agent at work, it says **Done**. A **Library** artifact without an agent gets one; the agent button at the right end of the bar shows which, and lets you choose another.
+- **Cancel** asks first, then drops your comments and brings the page back as it was when you pressed **Edit**. If someone else changed it meanwhile, it stays as it is and the App says so.
+- **1 comment not sent** in the bar means that a comment did not reach the agent. It stays on the page.
 
 When the agent's edit lands, the changed parts glow and a chip names the change, with **Show** and **Undo**. A page with several states (`data-ql-state`) shows them in one strip above it; **+** asks the agent for another.
 
+Where you can't change the words by hand, as in an archived artifact or a design made of screens, the button is **Comment**. Texts a script draws stay with your agent.
+
 ### Preview it {#preview}
 
-Switch between **Light** and **Dark**, **Desktop** and **Phone**; **F** goes full screen. Buttons, links and page scripts work; nothing loads from the network. Your agent checks each page in both themes and widths before you see it. If a page shows nothing, the App says why, and **Ask the agent to fix it** writes the request for you.
+Buttons, links and page scripts work; nothing loads from the network. Your agent checks each page in both themes and widths before you see it.
+
+- **−**, **+** and **Fit** zoom. The button beside them switches between light and dark.
+- **⋯** shows the page at phone width, in full screen or in your browser.
+- If a page shows nothing, the App says why, and **Ask the agent to fix it** writes the request for you.
 
 ### Try a variation {#variations}
 
-**Annotate** and **Edit** change the page. **Variations**, the switch at the top, tries another version beside it.
+**Edit** changes the page. A variation tries another version beside it.
 
-1. Open **Variations** and choose **Ask for a variation**, or **Copy and edit it myself**. In the field **Annotate** opens, **Try as a variation** sends the same words there.
-2. Compare the versions side by side. Select a view, heading or text to ask for a change or edit it. The page stays as it is.
+1. Choose **⋯ › Try a variation**, then **Ask for a variation** or **Copy and edit it myself**. In a comment, **Try as a variation** does the same.
+2. Compare the versions side by side, and ask for changes or edit them. The page stays as it is; **Page | Variations** in the bar switches between them. On a Plan or a result, **Back to the page** leaves them.
 3. Choose **Use this version** to make a variation the page. **Undo** brings the old page back, and **Source and history** keeps it.
 
 **Preview** lets you click through one version, and **Screen map** shows the page beside its sections and states. **Links** connects the views into a click-through.
@@ -43,30 +56,55 @@ A design made of screens opens with a list of them. **Flow** shows the screens a
 
 ## Start a task from an artifact {#start-a-task}
 
-A page you worked out can be the plan. In **New task**, choose **Existing plan** and press **Choose artifact**, or attach an HTML file. By command: `qualitylayer task start --from-plan <artifact or page.html>`. The page is kept exactly as it is, up to 4 MB with its fonts and pictures, and your agent draws the [Plan](steps/plan.mdx#a-bug) from it.
+In **New task**, choose **Existing plan** and press **Choose artifact**, or attach an HTML file of up to 4 MB with its fonts and pictures. The page is kept exactly as it is, and your agent draws the [Plan](steps/plan.mdx#a-bug) from it. By command:
+
+```bash
+qualitylayer task start --from-plan <artifact or page.html>
+```
 
 ## Share and open {#share}
 
-Share makes a link or a file from an artifact, a Plan or a result. A link opens in any browser, with a password if you set one, and works for about three days. In QualityLayer, **Open shared** turns the link or the HTML file back into something you can change and share again.
+Share makes a link or a file from an artifact, a Plan or a result. A link opens in any browser, with a password if you set one.
 
 <CardGroup cols={2}>
-  <Card title="Link" icon="arrow-up-right">The page and its source go to [ShipStatic](https://www.shipstatic.com), with its open comments unless you untick them. Approvals, chats, code and paths on your computer stay with you.</Card>
-  <Card title="File" icon="download">HTML, PDF, PNG images or Markdown. The HTML file works like the page in the App, buttons included.</Card>
-  <Card title="When it ends" icon="clock">A link can't be taken back; it ends on the day shown under it. **Keep on ShipStatic** keeps it longer and needs a free account there.</Card>
-  <Card title="Open shared" icon="app-window">In **Artifacts** and under **+ New**. A Plan starts a new task that waits for your own approval, or goes back into the task it came from. Anything else becomes an artifact in your project.</Card>
+  <Card title="Link" icon="arrow-up-right">The page and its source go to [ShipStatic](https://www.shipstatic.com), with your open comments unless you untick them. Approvals, chats, your repository's code and paths on your computer never go along.</Card>
+  <Card title="File" icon="download">HTML, PDF, PNG images or Markdown. The HTML file works like the page in the App, buttons included, and can take your open comments along.</Card>
+  <Card title="When a link ends" icon="clock">After about three days, and you can't delete it sooner. With your own free ShipStatic key in **Settings › Sharing**, it works for 1, 7 or 30 days or has no end, and **Delete link** makes it stop working.</Card>
+  <Card title="Open shared" icon="app-window">In **Artifacts** and under **+ New**. Start a task from the page, **Update its task** with a newer version, or **Keep as an artifact**. A new Plan waits for your own approval.</Card>
 </CardGroup>
 
-By command: `artifact share`, `plan share` and `verify share` make a link, `artifact export`, `plan export` and `verify export` a file, and `open-shared` opens either ([Commands](reference/commands.mdx#artifacts)). Your agent shares only when you ask for it.
+If the page or its comments seem to contain a key, nothing is shared or saved until you choose: **Go back**, or **Share anyway** (**Save anyway** for a file). Your agent shares only when you ask for it ([commands](reference/commands.mdx#artifacts)).
+
+<details>
+<summary>Comments, folders and links in detail</summary>
+
+- **Comments** show as numbers at their spots, or as a list beside a page that has scripts of its own.
+- **A folder you share** goes along as its pages and what they load, plus pictures, fonts, sound and film. Everything else is listed as **Not included**.
+- **A folder you open** arrives as `shared-<name>`, by the same rule. "test" in a file name becomes "part", and the links follow.
+- **Without a key**, **Keep on ShipStatic** keeps a link longer with a free account there. **Settings › Sharing** lists all your links.
+
+</details>
 
 ## The Library {#artifacts-place}
 
 <Screenshot name="artifacts" alt="The Artifacts Library: artifacts by project, with search, a project picker and favorites" />
 
-**Artifacts** in the sidebar opens the **Library**. Search by name, page or project, pick a project beside the title, sort the list, and switch between **List** and **Gallery**. Starred **Favorites** sit on top. Open **…** on a row, a card or in the viewer to **Rename**, **Duplicate** or **Delete** the artifact. For a folder draft, Delete moves every page and asset together. To delete just one page, open it and choose **Source and history**.
+**Artifacts** in the sidebar opens the **Library**. Search by name, page or project, or pick a project beside the title.
 
-Choose **Archived › Recently deleted › Restore** to bring an artifact back. If a new file or folder has taken the draft's name, move it first. To hide a lasting artifact and keep it available to existing tasks, choose **Archive**. You can restore it from **Archived**.
+- **View** sorts the list and switches between **List** and **Gallery**. Starred **Favorites** sit on top.
+- Drag a project to reorder it, or hide it in its **⋯** menu; the sidebar follows.
+- **⋯** on a row, a card or in the viewer has **Rename**, **Duplicate**, **Archive** and **Delete**. For a folder draft, Delete moves every page and asset together; to delete one page, open it and choose **Source and history**.
+- **Bring one back:** choose **View › Recently deleted**, then **Restore**. If a new file or folder has taken the draft's name, move it first.
+- **Hide a lasting artifact:** choose **Archive**. Existing tasks can still use it. To bring it back, choose **View › Show archived**, open it and press **Restore**.
 
-With MakeKit installed, choose a copy in the **Product** library and select **Link to project**. Its stories, research and designs stay read-only and refresh from that copy; for an editable import, compare and apply the changes you want. Your agent looks up the active Product's rules, stories and components with the [Product commands](reference/commands.mdx#artifacts). A prototype can reuse a project component and change its instance without changing the original.
+<details>
+<summary>Products from MakeKit</summary>
+
+With MakeKit installed, choose a copy in the **Product** library and select **Link to project**. Its stories, research and designs stay read-only and refresh from that copy; for an editable import, compare and apply the changes you want.
+
+Your agent looks up the active Product's rules, stories and components with the [Product commands](reference/commands.mdx#artifacts). A prototype can reuse a project component and change its instance without changing the original.
+
+</details>
 
 <Note>Artifacts and their source stay on machines you control until you share them. A copy is independent, and showing an artifact in another local project uploads nothing.</Note>
 
@@ -84,11 +122,16 @@ With MakeKit installed, choose a copy in the **Product** library and select **Li
 
 ### Keep a draft {#keep}
 
-**Save to library…** in a draft's menu stores it **In the repository**, in `.qualitylayer/artifacts/<name>/`, where it travels with your commits, or **Only on this computer**, outside Git. **Source and history** keeps each change you or your agent make: open an earlier version beside the page, or restore it. For an archived artifact, and for one whose pages are your application's own source, it is read-only. Deleting its Library entry leaves its files and any linked application source in place.
+**Save to library…** in a draft's menu stores it for the project:
+
+- **In the repository**, in `.qualitylayer/artifacts/<name>/`, where it travels with your commits.
+- **Only on this computer**, outside Git.
+
+**Source and history** keeps each change, to open beside the page or restore; it is read-only for an archived artifact and one whose pages are your application's own source. Deleting a Library entry leaves its files and any linked application source in place.
 
 ### Change it in a task {#fold-in}
 
-Ask your agent to draft on the lasting artifact. **Compare with …** in the draft's menu shows the two versions side by side. In Verify, your agent folds the draft back into the lasting artifact and keeps any newer work. The change joins a pull request only through a Git action you authorize.
+Ask your agent to draft on the lasting artifact; **Compare with …** in the draft's menu shows both versions side by side. In Verify, your agent folds the draft back in and keeps any newer work.
 
 ## Existing artifacts {#existing-artifacts}
 

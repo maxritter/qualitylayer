@@ -50,7 +50,7 @@ function keepsWords({ mode, factoryId, extendsRef }: CopyRequest): string {
   if (mode === "eject")
     return `A full copy: it stops following ${extendsRef ?? "its base"} and keeps today's values.`
   if (factoryId === STANDARD_FACTORY_ID)
-    return "Extends Standard with your current defaults, so it keeps getting Standard's updates."
+    return "A full copy with your current defaults, for you to change. Later updates to Standard do not reach it."
   return "A full copy of every stage, prompt and check, for you to change."
 }
 

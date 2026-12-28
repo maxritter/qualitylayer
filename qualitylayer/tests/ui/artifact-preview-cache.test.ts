@@ -110,3 +110,18 @@ test("the page budget is untouched by geometry: eight pages, 8 MiB", async () =>
   expect(cache.read("p0")).toBeUndefined()
   expect(cache.read("p8")?.text).toBe("source")
 })
+
+test("a page read before the person changed it neither takes its place nor answers a later read", async () => {
+  const cache = previewCache({}, "me")
+  const reads: ((text: string) => void)[] = []
+  const read = () => new Promise<string>((resolve) => reads.push(resolve))
+  const early = cache.load("a.html", read)
+  cache.write("a.html", "mine")
+  const later = cache.load("a.html", read)
+  reads[0]?.("before")
+  expect(await early).toBe("before")
+  expect(cache.read("a.html")?.text).toBe("mine")
+  reads[1]?.("mine and more")
+  expect(await later).toBe("mine and more")
+  expect(cache.read("a.html")?.text).toBe("mine and more")
+})

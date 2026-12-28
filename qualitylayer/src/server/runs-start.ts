@@ -12,6 +12,7 @@ import { acquireRunLeases, runTaskLeaseKey } from "../core/run/lease.ts"
 import { identityState, readRun, runDir, setLaunchPhase, updateRun } from "../core/run/registry.ts"
 import { allocatePlanningTask } from "../core/run/start-task.ts"
 import { nativeWorktree } from "../core/run/worktree.ts"
+import { designPrompt } from "../core/share/task-design.ts"
 import { VERSION } from "../core/version.ts"
 import type { Ctx } from "../ctx.ts"
 import type { GuardConfig } from "./guard.ts"
@@ -120,6 +121,9 @@ async function prepareWorkspacesAndTask(ctx: Ctx, prep: WorkspacePrep): Promise<
       status: "starting",
       startPhase: "task-created",
       allocatedTask: true,
+      ...(active.purpose.design !== undefined
+        ? { sharedDesign: await designPrompt(ctx, context.task) }
+        : {}),
       ...(pinned
         ? { factoryRunId: pinned.runId, factoryStageId: pinned.executingStageId ?? undefined }
         : {}),

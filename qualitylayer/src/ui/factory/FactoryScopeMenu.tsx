@@ -37,6 +37,36 @@ function ScopeMark({ item }: { item: ScopeItem | undefined }) {
   return item?.icon ? <item.icon size={14} aria-hidden="true" /> : null
 }
 
+/** What is chosen now, or only the arrows. */
+function ScopeButton({
+  label,
+  current,
+  compact,
+  testId,
+}: {
+  label: string
+  current: ScopeItem | undefined
+  compact: boolean
+  testId: string | undefined
+}) {
+  return (
+    <DropdownMenuTrigger
+      className={compact ? "q-btn sm quiet icon fac-switch" : "fac-scope-btn"}
+      title={compact ? label : undefined}
+      aria-label={current ? `${label}: ${current.label}` : label}
+      data-testid={testId}
+    >
+      {compact ? null : (
+        <>
+          <ScopeMark item={current} />
+          <span className="fac-scope-v">{current?.label ?? label}</span>
+        </>
+      )}
+      <ChevronsUpDownIcon size={13} aria-hidden="true" />
+    </DropdownMenuTrigger>
+  )
+}
+
 export function FactoryScopeMenu({
   label,
   value,
@@ -54,23 +84,10 @@ export function FactoryScopeMenu({
   compact?: boolean
 }): ReactElement {
   const all = sections.flatMap((s) => s.items)
-  const current = all.find((item) => item.value === value) ?? all[0]
+  const current = all.find((item) => item.value === value) ?? (compact ? undefined : all[0])
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger
-        className={compact ? "q-btn sm quiet icon fac-switch" : "fac-scope-btn"}
-        title={compact ? label : undefined}
-        aria-label={`${label}: ${current?.label ?? ""}`}
-        data-testid={testId}
-      >
-        {compact ? null : (
-          <>
-            <ScopeMark item={current} />
-            <span className="fac-scope-v">{current?.label ?? label}</span>
-          </>
-        )}
-        <ChevronsUpDownIcon size={13} aria-hidden="true" />
-      </DropdownMenuTrigger>
+      <ScopeButton label={label} current={current} compact={compact} testId={testId} />
       <DropdownMenuContent className="fac-scope-menu" aria-label={label}>
         {sections.map((section, index) => (
           <DropdownMenuGroup key={section.head ?? `s${index}`}>

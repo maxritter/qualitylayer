@@ -1,3 +1,4 @@
+import { firstTag, tagsOf } from "../spans.ts"
 import { isLineText, skipWhitespace } from "../text-boundaries.ts"
 
 export type ArtifactSection = { label: string; id: string }
@@ -48,18 +49,18 @@ export function decodeHtmlEntities(text: string): string {
 
 const decode = decodeHtmlEntities
 
-const escapeAttr = (text: string): string =>
+export const escapeAttr = (text: string): string =>
   text
     .replaceAll("&", "&amp;")
     .replaceAll('"', "&quot;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
 
-const escapeText = (text: string): string =>
+export const escapeText = (text: string): string =>
   text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
 
 /** The value of one attribute in a tag's text, or null. */
-function attr(tag: string, name: string): string | null {
+export function attr(tag: string, name: string): string | null {
   const match = tag.match(
     new RegExp(
       `\\s${name.replace(/[.:]/g, "\\$&")}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`,
@@ -71,14 +72,14 @@ function attr(tag: string, name: string): string | null {
 }
 
 /** The head of the page, where the metadata is; the whole text when it has no head. */
-const headOf = (html: string): string => {
+export const headOf = (html: string): string => {
   const end = html.search(/<\/head\s*>|<body[\s>]/i)
   return end === -1 ? html : html.slice(0, end)
 }
 
 /** The content of `<meta name="<name>">`, or null. */
 export function metaContent(html: string, name: string): string | null {
-  for (const tag of headOf(html).match(/<meta\b[^>]*>/gi) ?? []) {
+  for (const tag of tagsOf(headOf(html), /<meta\b/i)) {
     if ((attr(tag, "name") ?? "").toLowerCase() === name.toLowerCase()) return attr(tag, "content")
   }
   return null
@@ -88,7 +89,8 @@ export function metaContent(html: string, name: string): string | null {
 export function artifactSections(html: string): ArtifactSection[] {
   const sections: ArtifactSection[] = []
   const seen = new Set<string>()
-  for (const tag of html.match(/<[a-zA-Z][\w-]*\b[^>]*\bdata-screen-label\s*=[^>]*>/g) ?? []) {
+  for (const tag of tagsOf(html, /<[a-zA-Z]/)) {
+    if (!tag.includes("data-screen-label")) continue
     const label = (attr(tag, "data-screen-label") ?? "").trim()
     const id = (attr(tag, "id") ?? "").trim()
     if (label === "" || id === "" || seen.has(id)) continue
@@ -112,9 +114,16 @@ export function titleOfName(name: string): string {
   )
 }
 
+/** The words between the first `<title>` and its end. */
+function titleText(head: string): string {
+  const tag = firstTag(head, /<title/i)
+  const text = tag === null ? "" : head.slice(tag.to)
+  const end = text.search(/<\/title>/i)
+  return end === -1 ? "" : text.slice(0, end)
+}
+
 export function artifactMeta(html: string, fallbackName = ""): ArtifactMeta {
-  const titled = headOf(html).match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]
-  const title = decode((titled ?? "").replace(/\s+/g, " ").trim())
+  const title = decode(titleText(headOf(html)).replace(/\s+/g, " ").trim())
   const changed = (metaContent(html, "ql:changed") ?? "").trim()
   const viewport = metaContent(html, "viewport") ?? ""
   const group = decode((metaContent(html, "ql:group") ?? "").replace(/\s+/g, " ").trim())
@@ -128,60 +137,6 @@ export function artifactMeta(html: string, fallbackName = ""): ArtifactMeta {
     group: group !== "" ? group : null,
     groupFolded: group !== "" && (metaContent(html, "ql:group-folded") ?? "").trim() === "true",
   }
-}
-
-/** Put `tag` into the head: after `<title>…</title>`, else after `<head>`, else at the top. */
-function intoHead(html: string, tag: string): string {
-  const title = html.match(/<\/title\s*>/i)
-  if (title?.index !== undefined) {
-    const at = title.index + title[0].length
-    return `${html.slice(0, at)}\n${tag}${html.slice(at)}`
-  }
-  const head = html.match(/<head\b[^>]*>/i)
-  if (head?.index !== undefined) {
-    const at = head.index + head[0].length
-    return `${html.slice(0, at)}\n${tag}${html.slice(at)}`
-  }
-  return `${tag}\n${html}`
-}
-
-/** The page with `<meta name="<name>" content="<value>">`, replaced or added. */
-export function withMeta(html: string, name: string, value: string): string {
-  const tag = `<meta name="${name}" content="${escapeAttr(value)}">`
-  const head = headOf(html)
-  for (const found of head.match(/<meta\b[^>]*>/gi) ?? []) {
-    if ((attr(found, "name") ?? "").toLowerCase() !== name.toLowerCase()) continue
-    const at = html.indexOf(found)
-    return `${html.slice(0, at)}${tag}${html.slice(at + found.length)}`
-  }
-  return intoHead(html, tag)
-}
-
-/** The page with this `<title>`, replaced or added. */
-export function withTitle(html: string, title: string): string {
-  const found = headOf(html).match(/<title[^>]*>[\s\S]*?<\/title>/i)
-  const tag = `<title>${escapeText(title)}</title>`
-  if (found?.index !== undefined)
-    return `${html.slice(0, found.index)}${tag}${html.slice(found.index + found[0].length)}`
-  const head = html.match(/<head\b[^>]*>/i)
-  if (head?.index !== undefined) {
-    const at = head.index + head[0].length
-    return `${html.slice(0, at)}\n${tag}${html.slice(at)}`
-  }
-  return `${tag}\n${html}`
-}
-
-/** A template filled for a new artifact: its name as the title and its purpose as the description. */
-export function fillArtifact(template: string, title: string, purpose: string): string {
-  const filled = template
-    .replaceAll("{{TITLE}}", escapeText(title))
-    .replaceAll("{{PURPOSE}}", escapeAttr(purpose))
-  const titled = /<title[^>]*>[\s\S]*?<\/title>/i.test(headOf(filled))
-    ? filled
-    : withTitle(filled, title)
-  return metaContent(titled, "description") === null
-    ? withMeta(titled, "description", purpose)
-    : titled
 }
 
 /**

@@ -150,7 +150,7 @@ test.skipIf(chrome === null && process.env.QUALITYLAYER_REQUIRE_RENDER !== "1")(
       }
       await page.setViewportSize({ width: 1280, height: 900 })
       await page.goto(`${app.base}/?in=app#/task/${encodeURIComponent(id)}/verify`)
-      const changes = page.getByRole("button", { name: /^Code · / }).first()
+      const changes = page.getByRole("button", { name: /^Code, \d+ files?/ })
       await changes.click()
       const viewer = page.getByTestId("review-workspace")
       const firstOpen = viewer.getByRole("button", { name: /^Open .+ in Custom editor$/ }).first()

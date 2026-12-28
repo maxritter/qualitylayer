@@ -524,7 +524,7 @@ test("review keeps an unsent pin and unfinished note across every mode and guard
     const overlay = view.getByTestId("verify-screen-annotator-overlay")
     overlay.getBoundingClientRect = () => new DOMRect(0, 0, 500, 500)
     rtl.fireEvent.click(overlay, { clientX: 50, clientY: 100 })
-    rtl.fireEvent.change(view.getByLabelText("Annotation note"), { target: { value: note } })
+    rtl.fireEvent.change(view.getByLabelText("Your comment"), { target: { value: note } })
   }
   add("Keep the title")
   rtl.fireEvent.click(view.getByText("Add pin"))
@@ -533,9 +533,9 @@ test("review keeps an unsent pin and unfinished note across every mode and guard
     rtl.fireEvent.click(radio)
     expect(view.getByText("2 unsent pins")).toBeTruthy()
   }
-  expect((view.getByLabelText("Annotation note") as HTMLInputElement).value).toBe("Still typing")
+  expect((view.getByLabelText("Your comment") as HTMLInputElement).value).toBe("Still typing")
   expect(view.getByText("Keep the title")).toBeTruthy()
-  rtl.fireEvent.click(view.getByRole("button", { name: "Approve" }))
+  rtl.fireEvent.click(view.getByRole("button", { name: "Approve result" }))
   expect(approve).not.toHaveBeenCalled()
   expect(view.getByText("Send feedback instead")).toBeTruthy()
   rtl.fireEvent.click(view.getByText("Discard notes and approve"))

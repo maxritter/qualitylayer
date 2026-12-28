@@ -37,6 +37,8 @@ export const PREF = {
   font: "qualitylayer-font",
   /** When the viewer last looked at each task, as a JSON object of task id to time: the unread dot of a detailed row. */
   seen: "qualitylayer-tasks-seen",
+  /** The notes about files that came with a shared page the viewer closed, as a JSON array. */
+  fileNotesRead: "qualitylayer-file-notes-read",
   /** A closed row of Implement or Verify the viewer opened: `qualitylayer-row-<row>`. */
   row: "qualitylayer-row",
 } as const

@@ -66,7 +66,7 @@ test.each([
     const openFile = mock(async () => undefined)
     const copy = mock()
     const view = rtl.render(
-      <FileActions detail={task} file={file} api={{ openFile }} onCopy={copy} icons />,
+      <FileActions detail={task} file={file} api={{ openFile }} onCopy={copy} />,
     )
     expect((view.getByRole("button", { name: label }) as HTMLButtonElement).disabled).toBe(true)
     expect((view.getByRole("button", { name: "Open file" }) as HTMLButtonElement).disabled).toBe(

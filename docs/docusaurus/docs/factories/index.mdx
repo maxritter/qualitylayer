@@ -7,7 +7,7 @@ mdx:
 
 import { Card, CardGroup, Steps, Step, NextSteps } from "@site/src/components/kit";
 
-A factory is a folder of YAML: stages, the agents that run them, the checks and reviews between them, and the gates where you approve. QualityLayer ships the **Standard factory** (`Plan → Implement → Verify`), which needs no setup file. For more stages, stricter checks or parallel reviews, start from a blueprint and commit it to Git.
+A factory is a YAML file in your repository. It names the stages a change goes through, the checks and reviews between them, and where you approve. The **Standard factory** (`Plan → Implement → Verify`) needs no file; for anything else, start from a blueprint.
 
 ## Standard vs custom factories {#standard-vs-custom}
 
@@ -23,41 +23,52 @@ Coming from version 15? Nothing changes: every project runs on Standard with the
 
 ## Blueprint flow {#blueprint}
 
-Every factory has a Blueprint: your agent does each stage, and the amber points wait for you. At each of them you read one page, drawn for that stop; between them you see a short list. It works the same for three stages and for ten. QualityLayer runs a stage's checks itself: a red required check sends the change back, and one that cannot run reads **Not run**, never passed. Each review goes to a fresh agent; after a fix, only the reviews that failed run again.
+Your agent does each stage, and at each amber point you read one page and decide. A red required check sends the change back; one that cannot run reads **Not run**, never passed.
 
 ![A Blueprint: Start, Plan with your approval, Implement, Checks and reviews with a way back for fixes, Verify with your approval, then the pull request](pathname:///img/diagrams/factory-blueprint-light.svg)
 ![A Blueprint: Start, Plan with your approval, Implement, Checks and reviews with a way back for fixes, Verify with your approval, then the pull request](pathname:///img/diagrams/factory-blueprint-dark.svg)
 
 ## 14 blueprints {#blueprints}
 
-Start from one, then extend it. In a command its name starts with `ql/`, as in `ql/bugfix`; only `factory init --template` takes the bare name. **Preview** in Factories marks a blueprint still being tested, and says what is missing. All are open source (Apache-2.0) in [`factory/blueprints/`](https://github.com/maxritter/qualitylayer/tree/main/factory/blueprints). Writing, checking and previewing a factory needs no licence; running one needs a trial or a [licence](../reference/settings.mdx#licence).
+Start from one, then extend it; all are open source (Apache-2.0) in [`factory/blueprints/`](https://github.com/maxritter/qualitylayer/tree/main/factory/blueprints). Writing, checking and previewing a factory needs no licence; running one needs a trial or a [licence](../reference/settings.mdx#licence).
 
 | Blueprint | What it is for | Kind |
 | --- | --- | --- |
-| `standard` | For everyday features and bug fixes. You approve the Plan before any code, and the checked change before it ships. | task |
-| `delivery` | For a feature that also gets a clean-up, checks and reviews before Verify. You approve the Plan and the finished change. | task |
-| `bugfix` | For a bug you want to see proven first. No code changes until you confirm the reproduction; the fix comes with a test that failed before it. | task |
-| `hotfix` | For an urgent fix in few steps. The problem is reproduced, fixed, checked and reviewed before you approve it. | task |
-| `security-hardening` | For a change that touches access, secrets or untrusted input. You get a threat Plan, security scans and a separate audit before you sign off. | task |
-| `migration-zero-downtime` | For a database change without downtime. You sign off the schema and rollback Plan, and the migration runs on a scratch database first. | task |
-| `data-logic-change` | For a change to how numbers are calculated. You agree on worked examples first, then see old and new results side by side, with a reason for every difference. | task |
-| `ci-flake-healer` | For a test that fails now and then. Your agent finds the cause, fixes it and proves it with five green runs in a row. | task |
-| `version-upgrade` | For moving a library, framework or runtime to a new major version. Your agent tries it first and shows you what really breaks. | task |
-| `performance-fix` | For an endpoint, query or job that is too slow. Your agent tries up to three fixes and shows what each one gains; you pick one. | task |
-| `docs-and-release` | For docs and a changelog that match a change. Copy, links and pictures are checked before you sign off. | task |
-| `pr-review-triage` | For a pull request someone else wrote. You get draft comments on its lines, ready to copy. None of its code runs, and nothing is posted. | review |
-| `continuous-pr-maintainer` | Every hour, a report on all open pull requests in this repository or the ones you list: what changed and what needs you. It only reads. | automation |
-| `watcher` | Every five minutes, a report when one of your own open pull requests changed: what is new and what needs you. It only reads. | automation |
+| `standard` | Everyday features and bug fixes | task |
+| `delivery` | A feature with a clean-up, checks and reviews before Verify | task |
+| `bugfix` | A bug you confirm before any code changes | task |
+| `hotfix` | An urgent fix in few steps | task |
+| `security-hardening` | A change to access, secrets or untrusted input, with a threat Plan and a separate audit | task |
+| `migration-zero-downtime` | A database change, tried on a scratch database first | task |
+| `data-logic-change` | A change to how numbers are calculated, with old and new results side by side | task |
+| `ci-flake-healer` | A test that fails now and then, fixed and proven with five green runs in a row | task |
+| `version-upgrade` | A new major version of a library, framework or runtime: you see what really breaks | task |
+| `performance-fix` | Slow code: your agent tries up to three fixes, you pick one | task |
+| `docs-and-release` | Docs and a changelog that match a change | task |
+| `pr-review-triage` | Someone else's pull request: you get draft comments, and none of its code runs | review |
+| `continuous-pr-maintainer` | An hourly report on open pull requests that changed, in this repository or the ones you list | automation |
+| `watcher` | A report every five minutes when one of your own open pull requests changed | automation |
 
-**Version upgrade** compares with `compare.json`: a setup command and the inputs from the trial. Old and new code each get a fresh checkout with their own lockfile, and a result that differs without your agreement sends the change back. If the old version no longer installs, the comparison reads **Not run**, never passed. The dependency and API scans only report. For patch versions, Standard is enough.
+In a command, a blueprint's name starts with `ql/`, as in `ql/bugfix`; only `factory init --template` takes the bare name. **Preview** in Factories marks one still being tested, and says what is missing.
 
-**Performance fix** measures on your computer, not in production: the old and the new code run in turn on the same workload, and a gain inside the noise or a changed result goes back to Build.
+To review someone's pull request, choose **+ New › Review**, name it and pick **Pull request review** under **Factory** ([guide](../steps/verify.mdx#review-only)). By command: `qualitylayer task start "<pull request link>" --factory ql/pr-review-triage`.
 
-To review someone's pull request, choose **+ New › Review**, name the pull request and pick **Pull request review** under **Factory**. By command: `qualitylayer task start "<pull request link>" --factory ql/pr-review-triage`. Approve the drafts together or ask for changes. Nothing is posted. Copy the comments you want to use.
+<details>
+<summary>How Version upgrade and Performance fix compare old and new</summary>
+
+**Version upgrade** runs the setup command and inputs in `compare.json` on the old and the new code, each in a fresh checkout with its own lockfile.
+
+- A result that differs without your agreement sends the change back.
+- If the old version no longer installs, the comparison reads **Not run**.
+- The dependency and API scans only report. For patch versions, Standard is enough.
+
+**Performance fix** measures on your computer, not in production. The old and the new code run in turn on the same workload; a gain inside the noise or a changed result goes back to Build.
+
+</details>
 
 ## One factory for features and bug fixes {#one-factory}
 
-Most repositories need one factory. `when:` rules on stages, check steps and reviews decide per change what runs, so the same file handles a feature and a bug fix. A rule that does not hold records the step as **not needed**, never as passed. In a copy of **Feature delivery** (`delivery`), these lists replace the existing checks and parallel reviews. Keep the entries you still need.
+`when:` rules decide per change which stages, check steps and reviews run, so one file handles a feature and a bug fix. In a copy of **Feature delivery** (`delivery`), these lists replace the existing checks and parallel reviews; keep the entries you still need.
 
 ```yaml
 x-qualitylayer:
@@ -92,11 +103,11 @@ blueprint:
 
 | Key | Where | What it does |
 | --- | --- | --- |
-| `when` | stage, check step, review | `changed`, `notChanged`, `{ param, is }`, nested `all` / `any`; checked by the CLI, no model call |
-| `guardrails` | stage | `maxAttempts`, `maxMinutes`, `onExceed: pause-human \| fail \| skip`, so a stage cannot circle. `pause-human` applies to stages without a gate of their own; Plan, build and Verify stages already wait for you |
+| `when` | stage, check step, review | `changed`, `notChanged`, `{ param, is }`, nested `all` / `any`; no model call. A step whose rule does not hold is **not needed**, never passed |
+| `guardrails` | stage | `maxAttempts`, `maxMinutes`, `onExceed: pause-human \| fail \| skip`, so a stage cannot circle. `pause-human` is for stages without a gate of their own |
 | `parallel`, `concurrency` | check suite | Run independent checks at once, up to `concurrency.max` |
 
-Use a specialised blueprint when the work has a different shape: `bugfix` when a confirmed reproduction must come before any code, `hotfix` for an urgent production fix, `migration-zero-downtime` for schema changes, `data-logic-change` when the numbers themselves change and someone has to explain why, `version-upgrade` for a new major version, `performance-fix` for code that is too slow, and `continuous-pr-maintainer` for a report on a schedule.
+When the work needs other stages, start from another [blueprint](#blueprints).
 
 ## Building blocks {#building-blocks}
 
@@ -114,7 +125,7 @@ Add blocks to any stage without rewriting prompts.
 
 <Steps>
   <Step title="Ask your agent to scaffold one">Run `qualitylayer factory init delivery --mode overlay --template delivery`, or ask your agent to write a factory for your repository. In the App, **Adapt with agent** copies a built-in one and changes it as you ask.</Step>
-  <Step title="Validate and inspect visually">Run `qualitylayer factory validate delivery`, then open your repository’s **Delivery** in **Factories**. Choose **Split** to see its Blueprint beside the YAML, or **Refine with agent** to change it by asking. Choose **New task** to try it.</Step>
+  <Step title="Validate and inspect visually">Run `qualitylayer factory validate delivery`, then open your repository’s **Delivery** in **Factories**. Choose **Split** to see its Blueprint beside the YAML, or change it in the panel, by hand or by asking an agent. Choose **New task** to try it.</Step>
   <Step title="Commit and share">Commit `.qualitylayer/factories/delivery/` to Git. Run `qualitylayer factory check-ignore` if `.gitignore` hides it.</Step>
 </Steps>
 

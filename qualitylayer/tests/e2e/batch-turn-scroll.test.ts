@@ -6,11 +6,11 @@
 // and whether that ancestor is one a person can scroll (`overflow: auto`), then clicks with real input.
 
 import { expect, test } from "bun:test"
+import { waitForQuestion } from "../helpers/app-by-selector.ts"
 import { findChrome, launchChrome } from "../helpers/chrome.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
 import { writePlanBody } from "../helpers/scriptedAgent.ts"
 import { ensureBuilt, tmpRepo } from "../helpers/tmpRepo.ts"
-import { answerHereInstead } from "../release/person-actions.ts"
 
 const TALL =
   "flowchart TB\n  A[Agent asks] --> B[Wait command]\n  B --> C[Stop hook]\n  C --> D[Answer lands]\n  D --> E[Agent reads it]\n  E --> F[Plan is written]\n  F --> G[You review]\n  G --> H[Build starts]"
@@ -98,7 +98,7 @@ test("a long batch turn scrolls to its last control with one current question ow
     )
     // The batch was asked by an agent in a terminal (CODEX_THREAD_ID): the App previews it until
     // the person chooses Answer here instead, which turns it into the App's own question batch.
-    await answerHereInstead(page)
+    await waitForQuestion(page)
     await page.waitFor("document.querySelector('[data-testid=question-batch]')")
     for (const [width, height] of [
       [1440, 900],
@@ -106,7 +106,7 @@ test("a long batch turn scrolls to its last control with one current question ow
     ] as const) {
       await page.viewport(width, height)
       // A new window size may show the terminal preview again; the choice is made once more then.
-      await answerHereInstead(page)
+      await waitForQuestion(page)
       for (const theme of ["light", "dark"]) {
         await page.evaluate(`document.documentElement.dataset.theme=${JSON.stringify(theme)};true`)
         await page.evaluate(
@@ -193,7 +193,7 @@ test("a long batch turn scrolls to its last control with one current question ow
     // The strip reaches another question, and the document is one row away: while the batch waits the
     // step's page is that row, and Read opens the Reader.
     await page.viewport(390, 844)
-    await answerHereInstead(page)
+    await waitForQuestion(page)
     await page.evaluate(
       "document.querySelectorAll('[data-testid=batch-strip-item]')[1].scrollIntoView({block:'center',behavior:'instant'})",
     )
@@ -251,14 +251,14 @@ test("a single tall question above the document scrolls to its last control", as
       `${server.base}/?token=${server.token}#/task/${encodeURIComponent(row.id)}/01-plan.md`,
     )
     // Asked from a terminal session (CODEX_THREAD_ID): previewed until Answer here instead.
-    await answerHereInstead(page)
+    await waitForQuestion(page)
     await page.waitFor("document.querySelector('[data-testid=focus-card]')")
     for (const [width, height] of [
       [1440, 900],
       [390, 844],
     ] as const) {
       await page.viewport(width, height)
-      await answerHereInstead(page)
+      await waitForQuestion(page)
       await page.waitFor(
         "document.querySelectorAll('[data-testid=focus-card] svg').length >= 2",
         15000,

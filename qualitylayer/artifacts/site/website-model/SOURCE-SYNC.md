@@ -17,7 +17,8 @@ guide section **Share and open** in Artifacts, and "until you share them" where 
 your computer. The guide section is the one place that explains links; other pages name Share in a sentence and
 link to it. ShipStatic serves the links, so the website has no page for them. The privacy page and the terms
 each show their own date (`docs/site/src/lib/legal.ts`). Links of older versions stay under **Services for older
-versions** as **Old share links**.
+versions** as **Old share links**. On 27 December 2026 Max approved two more sentences there, about the person's
+own ShipStatic key. The guide says what the key changes: how long a link works, and that it can be deleted.
 
 ## Project Board
 

@@ -10,6 +10,7 @@ import { useMainShortcut } from "../kit/StepLine.tsx"
 import { useWatchOnly } from "../kit/WatchOnly.tsx"
 import { WhoMark } from "../kit/WhoMark.tsx"
 import { jumpId } from "../step-page/jump.ts"
+import { RequestChanges } from "../steps/stop/RequestChanges.tsx"
 import { ApproveAnywayDialog } from "./ApproveAnywayDialog.tsx"
 import { ApprovePrimaryControl, ApproveStatusNotice } from "./ApproveCardMenus.tsx"
 import {
@@ -186,6 +187,15 @@ export function ApproveCard({
         {state.unwritten ? (
           <AskForPlan disabled={busy || saving || watchOnly} onAsk={askForPlan} />
         ) : null}
+        {state.unwritten || state.changes > 0 ? null : (
+          <RequestChanges
+            stage="the Plan"
+            comments={0}
+            busy={saving}
+            disabled={busy || saving || watchOnly}
+            onSend={(note) => decide("changes", note)}
+          />
+        )}
         <span className="ir-plan-approve-group">
           <ApproveStatusNotice
             taskId={surface.task.id}

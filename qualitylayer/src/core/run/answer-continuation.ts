@@ -59,7 +59,9 @@ async function resolveReadyBoundary(
     task: owner.task,
   }
   const inputAt = readHost(ctx.home, run.id)?.lastInputAt ?? 0
-  if (!inputBoundaryMatches(run, boundary) || inputAt > Date.parse(stop.at)) return null
+  // A session that compacted since ends later than its turn: typing before that is used up.
+  const quietSince = Date.parse(run.runEvents?.at(-1)?.at ?? stop.at)
+  if (!inputBoundaryMatches(run, boundary) || inputAt > quietSince) return null
   if ((await readGate(ctx, task))?.decision === "approved") return null
   return isConversationIdleForContinuation(ctx, run) ? boundary : null
 }

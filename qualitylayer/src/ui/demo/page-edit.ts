@@ -12,7 +12,8 @@ import type { DemoPages } from "./fetch-artifacts.ts"
 import { DemoRefusal } from "./refusal.ts"
 
 type Where = { scope: "task" | "project"; id: string }
-type Edited = { html: string; past: string[]; future: string[]; told: string }
+type Kept = { html: string; past: string[]; future: string[]; told: string }
+type Edited = Kept & { opened?: Kept & { session: unknown } }
 
 const edits = new Map<string, Edited>()
 const keyOf = ({ scope, id }: Where, file: string) => `${scope}/${id}/${file}`
@@ -30,6 +31,8 @@ const stateOf = ({ html, past, future, told }: Edited): PageEditState => ({
   canUndo: past.length > 0,
   canRedo: future.length > 0,
   changes: pageChanges(told, html),
+  // The demo forgets everything with its tab: nothing is ever left from before.
+  before: 0,
 })
 
 function step(page: Edited, undo: boolean) {
@@ -40,7 +43,22 @@ function step(page: Edited, undo: boolean) {
   page.html = before
 }
 
+/** Cancel brings back what stood there before the first change of this time of editing. */
+function noteOpened(page: Edited, session: unknown) {
+  if (page.opened?.session === session) return
+  const { html, past, future, told } = page
+  page.opened = { session, html, past: [...past], future: [...future], told }
+}
+
 function change(page: Edited, op: Record<string, unknown>) {
+  if (op.kind === "back") {
+    const { opened } = page
+    // Loaded again, the demo has forgotten the edits themselves.
+    if (opened?.session !== op.session || opened === undefined) return
+    const { html, past, future, told } = opened
+    return Object.assign(page, { html, past, future, told, opened: undefined })
+  }
+  if (op.kind !== "told") noteOpened(page, op.session)
   if (op.kind === "undo" || op.kind === "redo") return step(page, op.kind === "undo")
   if (op.kind === "told") {
     page.told = page.html
@@ -55,6 +73,8 @@ function change(page: Edited, op: Record<string, unknown>) {
           value: String(op.value),
         })
       : changePageText(page.html, { ...at, runs: inlineRuns(op.runs) })
+  // As the server does it: what stands there already is no change.
+  if (html === page.html) return
   page.past.push(page.html)
   page.future.length = 0
   page.html = html
@@ -94,7 +114,10 @@ export async function demoPageEdit(
   const asked = await op()
   if (asked.kind === undefined) return stateOf(page)
   edits.set(key, page)
+  const { html: was } = page
   change(page, asked)
   if (asked.kind === "told" && stopPageOfFile(file) === stopPageName("plan")) planEdited?.(where.id)
-  return asked.kind === "told" ? stateOf(page) : { ...stateOf(page), html: page.html }
+  return asked.kind === "told"
+    ? stateOf(page)
+    : { ...stateOf(page), wrote: page.html !== was, html: page.html }
 }

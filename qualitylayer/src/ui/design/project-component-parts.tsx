@@ -63,7 +63,6 @@ import {
 } from "lucide-react"
 import type { ReactNode } from "react"
 import type { ResolvedProjectNode } from "../../core/design/project-components.ts"
-import type { ArtifactFidelity } from "../../core/design/schema.ts"
 import { Button } from "../components/ui/button.tsx"
 
 const icons = {
@@ -175,7 +174,6 @@ export function DesignIcon({
 
 export type ComponentPartProps = {
   part: ResolvedProjectNode
-  fidelity: ArtifactFidelity
   play: boolean
   exporting?: boolean
   children: ReactNode

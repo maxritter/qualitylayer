@@ -58,17 +58,25 @@ function framed(page: ExportPage): string {
 // `#part` against the file around it), and hand links to a sister page, with their section, to the tabs. A web address opens beside the file.
 const FRAME = `(()=>{const go=id=>{if(!id){scrollTo(0,0);return}const el=document.getElementById(id);if(!el)return;el.scrollIntoView();if(el.focus)el.focus({preventScroll:true})};addEventListener("message",e=>{if(e.source!==parent||!e.data)return;if(typeof e.data.qlSection==="string")go(e.data.qlSection);const t=e.data.qlTheme;if(t!=="light"&&t!=="dark")return;${SET_PAGE_THEME}(t);dispatchEvent(new CustomEvent("ql:artifact-mode",{detail:{theme:t}}))});addEventListener("click",e=>{if(e.defaultPrevented||e.button>0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;const a=e.target instanceof Element&&e.target.closest("a[href]");if(!a)return;const href=a.getAttribute("href");let id;try{id=decodeURIComponent(href.split("#")[1]||"")}catch{return}if(href.startsWith("#")){e.preventDefault();go(id);return}if(/^https?:/i.test(href)){a.target="_blank";a.rel="noopener";return}const m=/^(?:\\.\\/)?([\\w.-]+\\.html?)(?:#.*)?$/i.exec(href);if(!m)return;e.preventDefault();parent.postMessage({qlPage:m[1],qlSection:id},"*")})})()`
 
-const TABS = `(()=>{const tabs=[...document.querySelectorAll("[role=tab]")],frames=[...document.querySelectorAll("iframe")];const show=(i,focus)=>{tabs.forEach((t,n)=>{t.setAttribute("aria-selected",String(n===i));t.tabIndex=n===i?0:-1;frames[n].hidden=n!==i});if(focus)tabs[i].focus()};const theme=t=>frames.forEach(f=>{if(t&&f.hasAttribute("data-switched"))f.contentWindow?.postMessage({qlTheme:t},"*")});const now=()=>document.documentElement.dataset.theme;tabs.forEach((t,i)=>{t.addEventListener("click",()=>show(i));t.addEventListener("keydown",e=>{const to=e.key==="ArrowRight"?i+1:e.key==="ArrowLeft"?i-1:null;if(to===null)return;e.preventDefault();show((to+tabs.length)%tabs.length,true)})});frames.forEach(f=>f.addEventListener("load",()=>theme(now())));addEventListener("ql:artifact-mode",e=>theme(e.detail.theme));addEventListener("message",e=>{const file=e.data&&e.data.qlPage;if(typeof file!=="string"||!frames.some(f=>f.contentWindow===e.source))return;const i=frames.findIndex(f=>f.dataset.file===file);if(i<0)return;show(i,true);if(e.data.qlSection)frames[i].contentWindow.postMessage({qlSection:String(e.data.qlSection)},"*")})})()`
+const TABS = `(()=>{const tabs=[...document.querySelectorAll("[role=tab]")],frames=[...document.querySelectorAll("iframe")];const show=(i,focus)=>{tabs.forEach((t,n)=>{t.setAttribute("aria-selected",String(n===i));t.tabIndex=n===i?0:-1;frames[n].hidden=n!==i});if(focus)tabs[i]?.focus()};const theme=t=>frames.forEach(f=>{if(t&&f.hasAttribute("data-switched"))f.contentWindow?.postMessage({qlTheme:t},"*")});const now=()=>document.documentElement.dataset.theme;tabs.forEach((t,i)=>{t.addEventListener("click",()=>show(i));t.addEventListener("keydown",e=>{const to=e.key==="ArrowRight"?i+1:e.key==="ArrowLeft"?i-1:null;if(to===null)return;e.preventDefault();show((to+tabs.length)%tabs.length,true)})});frames.forEach(f=>f.addEventListener("load",()=>theme(now())));addEventListener("ql:artifact-mode",e=>theme(e.detail.theme));addEventListener("message",e=>{const file=e.data&&e.data.qlPage;if(typeof file!=="string"||!frames.some(f=>f.contentWindow===e.source))return;const i=frames.findIndex(f=>f.dataset.file===file);if(i<0)return;show(i,true);if(e.data.qlSection)frames[i].contentWindow.postMessage({qlSection:String(e.data.qlSection)},"*")})})()`
 
 // A page behind another tab keeps its size, so what it measures when it loads is right.
 const TABS_CSS = `*{box-sizing:border-box}html,body{height:100%;margin:0}body{display:flex;flex-direction:column;font:14px/1.4 system-ui,sans-serif;background:#fff;color:#171717}.pages{display:flex;flex:none;gap:2px;overflow-x:auto;padding:6px 10px;border-bottom:1px solid #e0e0e0}.pages button{flex:none;padding:7px 12px;border:0;border-radius:7px;background:none;color:#555;font:inherit;cursor:pointer}.pages button:hover{background:#f2f2f2}.pages button[aria-selected=true]{background:#ebebeb;color:#171717;font-weight:600}.pages button:focus-visible{outline:2px solid #2076c5;outline-offset:-2px}.frames{position:relative;flex:1}iframe{position:absolute;inset:0;width:100%;height:100%;border:0}iframe[hidden]{display:block;visibility:hidden}[data-theme=dark] body{background:#0a0a0a;color:#ededed}[data-theme=dark] .pages{border-color:#2e2e2e}[data-theme=dark] .pages button{color:#a1a1a1}[data-theme=dark] .pages button:hover{background:#1a1a1a}[data-theme=dark] .pages button[aria-selected=true]{background:#262626;color:#ededed}`
 
+/** The list of comments and the file's light and dark switch share a corner. */
+const ABOVE_SWITCH = "<style>ql-comments{--up:66px}</style>"
+
 const srcdoc = (html: string) => html.replaceAll("&", "&amp;").replaceAll('"', "&quot;")
 
-/** The exported file for pages that run scripts, alone or among others. */
-export function liveDocument(title: string, pages: readonly ExportPage[]): string {
+/**
+ * The exported file for pages that run scripts, alone or among others. `apart` is what their scripts
+ * may not read: with it a single page gets a frame too, as the App shows it, and it stands outside.
+ */
+export function liveDocument(title: string, pages: readonly ExportPage[], apart?: string): string {
   const [only] = pages
-  if (only && pages.length === 1) return withPolicy(injectInteractiveThemeToggle(standalone(only)))
+  if (only && pages.length === 1 && apart === undefined)
+    return withPolicy(injectInteractiveThemeToggle(standalone(only)))
+  const several = pages.length > 1
   const tabs = pages
     .map(
       (page, i) =>
@@ -78,11 +86,10 @@ export function liveDocument(title: string, pages: readonly ExportPage[]): strin
   const frames = pages
     .map(
       (page, i) =>
-        `<iframe id="page-${i}" role="tabpanel" aria-labelledby="tab-${i}" title="${escapeHtml(page.title)}" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"${takesThemeSwitch(ownHtml(page)) ? " data-switched" : ""}${page.file ? ` data-file="${escapeHtml(page.file)}"` : ""}${i === 0 ? "" : " hidden"} srcdoc="${srcdoc(framed(page))}"></iframe>`,
+        `<iframe id="page-${i}"${several ? ` role="tabpanel" aria-labelledby="tab-${i}"` : ""} title="${escapeHtml(page.title)}" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"${takesThemeSwitch(ownHtml(page)) ? " data-switched" : ""}${page.file ? ` data-file="${escapeHtml(page.file)}"` : ""}${i === 0 ? "" : " hidden"} srcdoc="${srcdoc(framed(page))}"></iframe>`,
     )
     .join("")
-  const shell = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="Content-Security-Policy" content="${ARTIFACT_PAGE_CSP}"><title>${escapeHtml(title)}</title><style>${TABS_CSS}</style></head><body><div class="pages" role="tablist" aria-label="Pages">${tabs}</div><div class="frames">${frames}</div>${asScript(TABS)}</body></html>`
-  return pages.some((page) => takesThemeSwitch(ownHtml(page)))
-    ? withInteractiveThemeToggle(shell)
-    : shell
+  const switched = pages.some((page) => takesThemeSwitch(ownHtml(page)))
+  const shell = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="Content-Security-Policy" content="${ARTIFACT_PAGE_CSP}"><title>${escapeHtml(title)}</title><style>${TABS_CSS}</style></head><body>${several ? `<div class="pages" role="tablist" aria-label="Pages">${tabs}</div>` : ""}<div class="frames">${frames}</div>${switched ? ABOVE_SWITCH : ""}${apart ?? ""}${asScript(TABS)}</body></html>`
+  return switched ? withInteractiveThemeToggle(shell) : shell
 }

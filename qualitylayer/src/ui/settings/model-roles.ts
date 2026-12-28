@@ -154,10 +154,15 @@ export function machineRolePatch(
       },
     }
   }
-  if (roleId === "ql/reviewer") {
-    return { models: { [agent]: { judge: patch.model } } }
-  }
-  return { implement: { defaults: { [agent]: { builder: patch.model } } } }
+  // Reviewer and Fast have no effort field of their own: theirs is kept with the role's agent.
+  const effort =
+    patch.effort === undefined
+      ? {}
+      : { factoryRoles: { [roleId]: { agent, effort: patch.effort } } }
+  if (patch.model === undefined) return effort
+  return roleId === "ql/reviewer"
+    ? { models: { [agent]: { judge: patch.model } }, ...effort }
+    : { implement: { defaults: { [agent]: { builder: patch.model } } }, ...effort }
 }
 
 /** Gives a role to this agent; it runs on the model and effort the page shows for it. */

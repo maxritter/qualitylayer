@@ -8,7 +8,13 @@ import type { TaskType } from "../../core/task/store.ts"
 import { ok, type Result } from "../../ctx.ts"
 import type { LaunchOptions } from "./launch-options.ts"
 import { parseArgs } from "./shared.ts"
-import { readOriginalSource, validateTypeSources } from "./task-start-sources.ts"
+import {
+  type DesignFlag,
+  designFlag,
+  readOriginalSource,
+  type StartDesign,
+  validateTypeSources,
+} from "./task-start-sources.ts"
 import { bad, START_USAGE } from "./task-start-usage.ts"
 import { splitWords } from "./task-start-words.ts"
 
@@ -31,6 +37,9 @@ export type ParsedTaskStart = {
   /** How `--plan` starts the agent: model, effort, a new branch or worktree, and files. */
   launch: LaunchOptions
   source: OriginalSource | undefined
+  /** `--design`, and the page it names once it is read. */
+  design: DesignFlag | undefined
+  shared?: StartDesign
 }
 
 const TASK_TYPES = new Map<string, TaskType>([
@@ -93,6 +102,18 @@ function validateBasicFlags(
   return ok({ answers, agent })
 }
 
+/** What the Plan gets besides its words: who else plans, and the page somebody shared. */
+function parsePlanInput(
+  flags: Record<string, string | true>,
+  chosenType: TaskType,
+): Result<Pick<ParsedTaskStart, "planners" | "design">> {
+  // Up to two extra planners for a feature task, each an agent on a chosen model and effort (Max, 11 November 2026).
+  const planners = parseExtraPlanners(flags.planners, chosenType)
+  if (!planners.ok) return planners
+  const design = designFlag(flags)
+  return design.ok ? ok({ planners: planners.data, design: design.data }) : design
+}
+
 function validateTaskStartFlags(
   said: string,
   flags: Record<string, string | true>,
@@ -101,6 +122,7 @@ function validateTaskStartFlags(
   answers: "terminal" | "app" | undefined
   agent: string | undefined
   planners: ExtraPlanner[]
+  design: ParsedTaskStart["design"]
 }> {
   const chosenType = parseTaskType(flags.type)
   if (chosenType === null) return bad(`--type is feature, bug, chat or review. ${START_USAGE}`)
@@ -108,10 +130,8 @@ function validateTaskStartFlags(
   if (!checkedSources.ok) return checkedSources
   const basic = validateBasicFlags(flags, chosenType)
   if (!basic.ok) return basic
-  // Up to two extra planners for a feature task, each an agent on a chosen model and effort (Max, 11 November 2026).
-  const planners = parseExtraPlanners(flags.planners, chosenType)
-  if (!planners.ok) return planners
-  return ok({ chosenType, ...basic.data, planners: planners.data })
+  const planned = parsePlanInput(flags, chosenType)
+  return planned.ok ? ok({ chosenType, ...basic.data, ...planned.data }) : planned
 }
 
 const isFactoryTaskType = (type: string | true | undefined) => type !== "chat" && type !== "review"
@@ -152,6 +172,7 @@ export async function parseTaskStartArgs(
     "agent",
     "from-plan",
     "from",
+    "design",
     "planners",
     "gates",
     "factory",
@@ -179,5 +200,6 @@ export async function parseTaskStartArgs(
     agent: checked.data.agent,
     launch,
     source: source.data,
+    design: checked.data.design,
   })
 }

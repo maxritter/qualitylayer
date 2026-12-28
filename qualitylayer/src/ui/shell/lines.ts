@@ -62,7 +62,8 @@ export function questionWords(task: TaskSummary, status: AgentStatus): string | 
   }
   if (task.stage !== "plan") return null
   // A stopped agent's count also holds the move it left behind, which is not a question.
-  const open = status.state === "stopped" ? (task.openItems ?? 0) : status.openItems
+  const listed = status.state === "stopped" ? (task.openItems ?? 0) : status.openItems
+  const open = task.questionsOpen || listed
   return open > 0 ? plural(open, "question", "questions") : null
 }
 

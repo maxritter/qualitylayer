@@ -14,6 +14,7 @@ import { FoldRow } from "./FoldRow.tsx"
 import { ProjectTile } from "./ProjectTile.tsx"
 import type { ProjectFacts, ProjectGroup, ProjectRow, RowGroup } from "./project-model.ts"
 import { TaskRow } from "./TaskRow.tsx"
+import type { DragHandle } from "./use-project-order.ts"
 
 /** A project lists this many open tasks at first, and this many more each time the person asks. */
 const ROWS_PAGE = 8
@@ -58,27 +59,22 @@ export function ProjectHeader({
   onToggle,
   onNewTaskIn,
   onProjectMenu,
-  draggable,
-  onDragStart,
-  onDragEnd,
+  drag,
 }: {
   group: ProjectGroup
   onToggle: () => void
   onNewTaskIn?: (projectId: string, anchor: HTMLElement) => void
   onProjectMenu?: (projectId: string, event: React.MouseEvent) => void
-  draggable: boolean
-  onDragStart: (event: React.DragEvent) => void
-  onDragEnd: () => void
+  /** The header's drag, where the list can be reordered. */
+  drag: DragHandle
 }) {
   const hasActions = onNewTaskIn !== undefined || onProjectMenu !== undefined
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: right-click is the header's second way to the menu its ⋯ button opens; dragging is its pointer way to reorder, ⌥↑/⌥↓ its keys
     <div
-      className={cn("pj-head", hasActions && "has-actions", draggable && "can-drag")}
+      className={cn("pj-head", hasActions && "has-actions", drag.draggable && "can-drag")}
       onContextMenu={onProjectMenu ? (event) => onProjectMenu(group.id, event) : undefined}
-      draggable={draggable}
-      onDragStart={draggable ? onDragStart : undefined}
-      onDragEnd={draggable ? onDragEnd : undefined}
+      {...drag}
       data-testid="project-head"
     >
       <button
@@ -95,7 +91,7 @@ export function ProjectHeader({
         <ChevronRightIcon className="pj-chev size-3.5" aria-hidden="true" />
         <span className="pj-tilebox">
           <ProjectTile letters={group.letters} color={group.color} />
-          {draggable ? <GripVerticalIcon className="pj-grip" aria-hidden="true" /> : null}
+          {drag.draggable ? <GripVerticalIcon className="pj-grip" aria-hidden="true" /> : null}
         </span>
         <span className="pj-name">{group.label}</span>
         <span className="pj-count">

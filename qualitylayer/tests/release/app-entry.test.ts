@@ -322,7 +322,7 @@ test("approval traces distinguish the direct Plan action, alternate Plan card an
     await page.route("http://127.0.0.1:49999/", (route) =>
       route.fulfill({
         contentType: "text/html",
-        body: '<button id="direct">Approve and build here</button><button id="choose">Choose where to build</button><div role="dialog" aria-label="Start the build"><button id="fresh">Approve &amp; start</button><button id="outside">Approve</button></div><button id="final">Approve</button>',
+        body: '<button id="direct">Approve and build here</button><button id="choose">Choose where to build</button><div role="dialog" aria-label="Start the build"><button id="fresh">Approve &amp; start</button><button id="outside">Approve</button></div><button id="final">Approve result</button>',
       }),
     )
     await page.goto("http://127.0.0.1:49999/")
@@ -368,11 +368,11 @@ test("the simulated reviewer leaves a Verify template alone and approves its wri
   const observed: string[] = []
   try {
     await page.setContent(
-      "<button onclick=\"document.querySelector('output').textContent=String(Number(document.querySelector('output').textContent)+1)\">Approve</button><output>0</output>",
+      "<button onclick=\"document.querySelector('output').textContent=String(Number(document.querySelector('output').textContent)+1)\">Approve result</button><output>0</output>",
     )
     const approve = async (sha256: string) => {
       observed.push(sha256)
-      await page.getByRole("button", { name: "Approve", exact: true }).click()
+      await page.getByRole("button", { name: "Approve result", exact: true }).click()
       return true
     }
     let handoffAt = 0
@@ -941,7 +941,7 @@ test("final approval diagnostics report the real final control and its hit targe
   const page = await browser.newPage()
   try {
     await page.setContent(
-      `<button hidden>Approve Plan</button><button onclick="document.querySelector('output').textContent='approved'">Approve</button><output>pending</output>`,
+      `<button hidden>Approve Plan</button><button onclick="document.querySelector('output').textContent='approved'">Approve result</button><output>pending</output>`,
     )
     const before = await appEntryFailureContext(page)
     expect(before.approval).toMatchObject({
@@ -962,9 +962,9 @@ test("final approval diagnostics report the real final control and its hit targe
     })
     expect(await page.locator("output").textContent()).toBe("pending")
     await page.locator("#cover").evaluate((element) => element.remove())
-    await page.getByRole("button", { name: "Approve", exact: true }).click()
+    await page.getByRole("button", { name: "Approve result", exact: true }).click()
     expect(await page.locator("output").textContent()).toBe("approved")
-    await page.getByRole("button", { name: "Approve", exact: true }).evaluate((element) => {
+    await page.getByRole("button", { name: "Approve result", exact: true }).evaluate((element) => {
       ;(element as HTMLButtonElement).disabled = true
     })
     expect((await appEntryFailureContext(page)).approval).toMatchObject({
@@ -988,14 +988,14 @@ test("approval diagnostics capture bounded pointer and same-origin gate timing w
         contentType: route.request().url().includes("/gate") ? "application/json" : "text/html",
         body: route.request().url().includes("/gate")
           ? "{}"
-          : `<button onclick="fetch('/api/tasks/project~task/gate?token=PRIVATE_QUERY',{method:'POST',headers:{Authorization:'Bearer PRIVATE_HEADER'},body:'PRIVATE_BODY'}).then(()=>document.querySelector('output').textContent=String(Number(document.querySelector('output').textContent)+1))">Approve</button><output>0</output>`,
+          : `<button onclick="fetch('/api/tasks/project~task/gate?token=PRIVATE_QUERY',{method:'POST',headers:{Authorization:'Bearer PRIVATE_HEADER'},body:'PRIVATE_BODY'}).then(()=>document.querySelector('output').textContent=String(Number(document.querySelector('output').textContent)+1))">Approve result</button><output>0</output>`,
       }),
     )
     await page.route("http://127.0.0.1:49998/**", (route) =>
       route.fulfill({ contentType: "text/plain", body: "ignored" }),
     )
     await page.goto("http://127.0.0.1:49999/")
-    await page.getByRole("button", { name: "Approve", exact: true }).click()
+    await page.getByRole("button", { name: "Approve result", exact: true }).click()
     await browserExpect(page.locator("output")).toHaveText("1")
     await browserExpect
       .poll(() => proof.approvalTrace?.filter((entry) => !entry.path).map((entry) => entry.event))
@@ -1019,7 +1019,7 @@ test("approval diagnostics capture bounded pointer and same-origin gate timing w
     })
     expect(proof.approvalTrace?.length).toBe(beforeOtherOrigin)
     for (let index = 0; index < 8; index++)
-      await page.getByRole("button", { name: "Approve", exact: true }).click()
+      await page.getByRole("button", { name: "Approve result", exact: true }).click()
     await browserExpect(page.locator("output")).toHaveText("9")
     expect(proof.approvalTrace).toHaveLength(24)
     expect(JSON.stringify(proof)).not.toMatch(/PRIVATE_|headers|Authorization|body|token=/)
@@ -1080,7 +1080,7 @@ for (const trusted of [true, false])
           }
           return route.fulfill({
             contentType: "text/html",
-            body: `<button onclick='window.approval=fetch("/api/tasks/owned~task/gate",{method:"POST",body:JSON.stringify({decision:"approved",gateId:"final-round",revision:"verified-revision",ship:"only"})}).then(reply=>reply.json())'>Approve</button>`,
+            body: `<button onclick='window.approval=fetch("/api/tasks/owned~task/gate",{method:"POST",body:JSON.stringify({decision:"approved",gateId:"final-round",revision:"verified-revision",ship:"only"})}).then(reply=>reply.json())'>Approve result</button>`,
           })
         })
         await page.goto("http://127.0.0.1:49999/")
@@ -1093,7 +1093,7 @@ for (const trusted of [true, false])
           trace: () => proof.approvalTrace ?? [],
           click: async () => {
             clicks++
-            const button = page.getByRole("button", { name: "Approve", exact: true })
+            const button = page.getByRole("button", { name: "Approve result", exact: true })
             if (trusted) await button.click()
             else
               await button.evaluate(async (node) => {
@@ -2308,7 +2308,7 @@ setInterval(()=>{},1000);
           .find((page) => page.url().startsWith(server.base))
         if (!page) throw new Error("Controlled final approval needs the owned App page")
         await page.goto(`${server.base}/?in=app#/task/${encodeURIComponent(final.id)}/verify`)
-        const control = page.getByRole("button", { name: "Approve", exact: true })
+        const control = page.getByRole("button", { name: "Approve result", exact: true })
         await control.waitFor({ state: "visible", timeout: Math.max(1, deadline - Date.now()) })
         const gateFiles = [
           ...new Bun.Glob("projects/*/tasks/*/gate.json").scanSync({

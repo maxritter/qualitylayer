@@ -93,9 +93,6 @@ test("an unreadable walkthrough stays an explicit retryable error and never beco
   expect(alert.textContent).toContain("Couldn't load changes")
   expect(rtl.screen.queryByText("No changes against the base yet.")).toBeNull()
   expect(rtl.screen.queryByText("0 of 0 viewed")).toBeNull()
-  expect((rtl.screen.getByRole("button", { name: "Exit" }) as HTMLButtonElement).disabled).toBe(
-    false,
-  )
   expect(rtl.screen.queryByRole("button", { name: "The change" })).toBeNull()
   failed = false
   rtl.fireEvent.click(rtl.screen.getByRole("button", { name: "Try again" }))
@@ -218,7 +215,7 @@ describe("the workspace on the task page", () => {
     await host()
     await rtl.act(async () => openReviewWorkspace(DEMO_TASK_ID, OTHER))
     await workspace()
-    rtl.fireEvent.keyDown(window, { key: "Escape" })
+    rtl.fireEvent.keyDown(document.body, { key: "Escape" })
     await rtl.waitFor(() =>
       expect(document.querySelector('[data-testid="review-workspace"]')).toBeNull(),
     )
@@ -289,22 +286,5 @@ describe("the tree's filter", () => {
     expect(document.querySelector(".rw-none")?.textContent).toContain("No changed file matches")
     rtl.fireEvent.change(filter, { target: { value: "" } })
     expect(document.querySelectorAll(".rw-row")).toHaveLength(all)
-  })
-})
-
-describe("Finish code review", () => {
-  test("closes directly without opening a second dialog", async () => {
-    await host()
-    await rtl.act(async () => openReviewWorkspace(DEMO_TASK_ID))
-    const dialog = await workspace()
-    const button = rtl.within(dialog).getByRole("button", { name: /^Finish code review/ })
-    button.focus()
-    rtl.fireEvent.click(button)
-    await rtl.waitFor(() =>
-      expect(document.querySelector('[aria-label="Finish code review"][role="dialog"]')).toBeNull(),
-    )
-    await rtl.waitFor(() =>
-      expect(document.querySelector('[data-testid="review-workspace"]')).toBeNull(),
-    )
   })
 })

@@ -179,6 +179,7 @@ function artifactArgs(args: string[]) {
     "evidence",
     "pages",
     "link",
+    "days",
     // `artifact new --on` names an artifact.
     ...(args[0] === "new" ? ["on"] : []),
   ])

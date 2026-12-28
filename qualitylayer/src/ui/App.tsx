@@ -43,6 +43,8 @@ import { type RunAdapter, RunProvider } from "./run-context.tsx"
 import { runsApi } from "./runs-api.ts"
 import { defaultSetupPageApi, type SetupPageApi } from "./Setup.tsx"
 import { Sidebar } from "./Sidebar.tsx"
+import { askReveal } from "./settings/reveal.ts"
+import { WHATS_NEW } from "./settings/sections.ts"
 import { useSettingsNav } from "./settings/useSettingsNav.tsx"
 import { NeedsYouCountProvider } from "./shell/needs-you-count.tsx"
 import type { LookApi } from "./sidebar/look-api.ts"
@@ -263,7 +265,10 @@ function AppPage({
   const updates = useUpdates({
     api,
     version: streamed.update,
-    openAbout: () => go({ view: "settings", tab: "about" }),
+    openAbout: () => {
+      askReveal("about", WHATS_NEW)
+      go({ view: "settings", tab: "about" })
+    },
   })
   const settingsNav = useSettingsNav({
     route,
@@ -380,7 +385,6 @@ function AppPage({
                 showTopBar={shouldShowAppTopBar({ layout, route, openTask: q.open.data, opening })}
                 productionApi={q.productionApi}
                 route={route}
-                openTask={q.open.data}
                 compact={layout.compact}
                 navToggle={layout.navToggle}
                 onOpenNav={() => layout.setNav("open")}
@@ -406,6 +410,8 @@ function AppPage({
                   allProjects,
                   allTasks: q.allTasks,
                   looks: q.looks,
+                  changeLook: q.changeLook,
+                  changeOrder: q.changeOrder,
                   homeQuestions: q.homeQuestions.data ?? [],
                   reloadHomeQuestions: q.homeQuestions.reload,
                   reloadTasks: q.tasks.reload,

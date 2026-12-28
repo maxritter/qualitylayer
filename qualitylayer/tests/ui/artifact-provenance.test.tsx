@@ -1,5 +1,6 @@
 import { afterAll, afterEach, expect, mock, test } from "bun:test"
 import type { ArtifactHistory } from "../../src/core/artifact/workspace.ts"
+import { CONVERSATION_TAB } from "../helpers/conversation-tab.ts"
 import { mountDom, unmountDom } from "../helpers/dom.ts"
 import { openLine } from "../helpers/sandboxPage.ts"
 
@@ -230,13 +231,13 @@ test("Files retains project source history after leaving a lasting artifact", as
   )
   const view = rtl.render(renderRoute(lasting.pages[0].file))
   const openSidebar = () => {
-    const button = view.queryByRole("button", { name: /^Show (Agent|Activity|Details|artifact)/ })
+    const button = view.queryByRole("button", { name: /Show the agent and files/ })
     if (button) rtl.fireEvent.click(button)
   }
   await view.findByTestId("artifact-header")
   openSidebar()
-  await view.findByRole("tab", { name: "Conversation" })
-  expect(view.getByRole("tab", { name: "Conversation" }).id).toBe("artifact-tab-conversation")
+  await view.findByRole("tab", { name: CONVERSATION_TAB })
+  expect(view.getByRole("tab", { name: CONVERSATION_TAB }).id).toBe("artifact-tab-conversation")
   expect(view.getByRole("tab", { name: "Terminal" }).id).toBe("artifact-tab-terminal")
   rtl.fireEvent.click(view.getByRole("tab", { name: "Files" }))
   expect(view.getByRole("tab", { name: "Files" }).getAttribute("aria-selected")).toBe("true")
@@ -268,11 +269,13 @@ test("Files retains project source history after leaving a lasting artifact", as
       true,
     ),
   )
-  rtl.fireEvent.click(view.getByRole("tab", { name: "Conversation" }))
+  rtl.fireEvent.click(view.getByRole("tab", { name: CONVERSATION_TAB }))
   view.rerender(renderRoute("artifacts/terminal-draft.html"))
   openSidebar()
   await rtl.act(async () => {})
-  expect(view.getByRole("tab", { name: "Conversation" }).getAttribute("aria-selected")).toBe("true")
+  expect(view.getByRole("tab", { name: CONVERSATION_TAB }).getAttribute("aria-selected")).toBe(
+    "true",
+  )
   expect(view.getByText("Artifact agent: artifacts/terminal-draft.html")).toBeTruthy()
   await rtl.waitFor(() =>
     expect(readHistory.mock.calls.some((call) => call[1] === "artifacts/terminal-draft.html")).toBe(

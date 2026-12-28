@@ -1,7 +1,7 @@
 import type { PickerResult } from "../../../core/conversation/codex-picker.ts"
 import type { CommandCatalog } from "../../../core/conversation/commands/types.ts"
 import type {
-  ApprovalDecision,
+  ApprovalAnswer,
   ConversationSnapshot,
   PendingApproval,
 } from "../../../core/conversation/types.ts"
@@ -42,7 +42,7 @@ export type ConversationProps = {
   /** The view is no longer open on the session (closed, switched to the terminal, off screen). */
   onClosed?(): void
   /** Sends the person's answer to a permission; rejects with a plain message when it did not go. */
-  answer?(approval: PendingApproval, decision: ApprovalDecision): Promise<void>
+  answer?(approval: PendingApproval, decision: ApprovalAnswer): Promise<void>
   /** The view is on screen: only then is the record read. */
   on: boolean
   /** The session is running (not stopped or failed). */
@@ -83,7 +83,8 @@ export type ConversationProps = {
   /** Interrupts the agent; false when it did not go through (nothing is sent after it). */
   onInterrupt(): Promise<boolean | undefined> | boolean | undefined
   onTakeControl(): void
-  onResume(): void
+  /** False when the session did not continue. */
+  onResume(): Promise<boolean | undefined> | undefined
   onShowTerminal(): void
   onOpenTaskFile?(task: string, name: string): void
   task?: string

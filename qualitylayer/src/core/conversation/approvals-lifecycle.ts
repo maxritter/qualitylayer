@@ -4,6 +4,7 @@ import type { RunRecord } from "../run/contracts.ts"
 import { readRun } from "../run/registry.ts"
 import {
   type AddOptions,
+  APPROVAL_MAX_NAME,
   APPROVAL_MAX_PENDING,
   APPROVAL_MAX_TARGET,
   callHash,
@@ -24,6 +25,10 @@ import {
 } from "./approvals-viewing.ts"
 import { bounded, CONVERSATION_LIMITS, type PendingApproval } from "./types.ts"
 
+/** Whether the store keeps only a part of this request. */
+export const tooLong = ({ cut, target = "" }: PendingApproval): boolean =>
+  cut === true || target.length > APPROVAL_MAX_TARGET
+
 /** Leave a request for the person. False when it could not be left (too many waiting, a bad id). */
 export async function addPending(
   ctx: Ctx,
@@ -42,7 +47,8 @@ export async function addPending(
     const stored: StoredApproval = {
       approval: {
         ...approval,
-        name: approval.name.slice(0, 200),
+        name: approval.name.slice(0, APPROVAL_MAX_NAME),
+        cut: tooLong(approval),
         ...(approval.target !== undefined
           ? { target: approval.target.slice(0, APPROVAL_MAX_TARGET) }
           : {}),

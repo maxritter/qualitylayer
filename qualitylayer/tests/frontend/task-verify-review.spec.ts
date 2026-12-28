@@ -1,6 +1,7 @@
 // The result at Verify's stop, in the browser on the demo adapter: the line of facts, the page the agent
 // drew with the rows under it, the recorded screens beside their designs, and the state after the merge.
 
+import { openFact } from "../helpers/task-facts.ts"
 import { expect, geometry, test } from "./fixtures.ts"
 import { accessibleWithin, goToStep, openMoment } from "./task-helpers.ts"
 
@@ -15,7 +16,7 @@ async function openReview(page: Parameters<typeof openMoment>[0], moment = "veri
 test("verify: the facts, the drawn result and how each point was proven", async ({ page }) => {
   await openReview(page)
   const review = page.locator(REVIEW)
-  const facts = review.getByTestId("stop-facts")
+  const facts = page.getByTestId("task-facts")
   await expect(facts).toContainText("6 of 6")
   await expect(facts).toContainText("proven")
   await expect(facts).toContainText("All checks")
@@ -33,11 +34,12 @@ test("verify: the facts, the drawn result and how each point was proven", async 
 test("verify: the facts open the checks behind them and lead to the rows", async ({ page }) => {
   await openReview(page)
   const review = page.locator(REVIEW)
-  const facts = review.getByTestId("stop-facts")
+  const facts = page.getByTestId("task-facts")
   await facts.getByRole("button", { name: /All checks/ }).click()
-  await expect(review.getByTestId("stop-checks").getByTestId("stage-list")).toBeVisible()
+  const panel = page.getByTestId("fact-panel")
+  await expect(panel.getByTestId("stage-list")).toBeVisible()
   await facts.getByRole("button", { name: /All checks/ }).click()
-  await expect(review.getByTestId("stop-checks")).toHaveCount(0)
+  await expect(panel).toHaveCount(0)
   await facts.getByRole("button", { name: /6 of 6/ }).click()
   await expect(
     review.getByRole("heading", { name: "How it was proven", exact: true }),
@@ -58,8 +60,7 @@ test("verify: a row opens what was recorded for it", async ({ page }) => {
 
 test("verify: a screen shows what was built with the design a switch away", async ({ page }) => {
   await openReview(page)
-  const screens = page.getByTestId("stop-screens")
-  await screens.locator(":scope > summary").click()
+  const screens = await openFact(page, "stop-screens")
   const panel = screens.getByTestId("screen-compare")
   await expect(screens.getByRole("radio")).toHaveText(["Before", "Split", "Side-by-Side", "After"])
   await expect(screens.getByRole("radio", { name: "After" })).toBeChecked()

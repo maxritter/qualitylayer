@@ -40,11 +40,15 @@ function drawnWords(name: string, drawn: readonly (Pick<View, "theme"> & ShotDia
 export async function blankNotice(
   ctx: Ctx,
   at: Where,
-  home: ArtifactHome,
-  entry: ArtifactFile,
+  { home, entry }: { home: ArtifactHome; entry: ArtifactFile },
+  /** One command waits once, however often it draws. */
+  until = Date.now() + LOOKS_WITHIN_S * 1000,
 ): Promise<string> {
   const chrome = findChrome((name) => ctx.env.get(name))
   if (chrome === null || isDesign(entry)) return ""
+  const late = `Chrome did not draw the page within ${LOOKS_WITHIN_S} s`
+  const timeoutMs = until - Date.now()
+  if (timeoutMs <= 0) return unknown(entry.name, late)
   try {
     const page = await loadShotHtml(ctx, entry, undefined, taskOfHome(at, home))
     if (!page.ok) return ""
@@ -52,12 +56,10 @@ export async function blankNotice(
     const views: View[] = THEMES.map((theme) => ({ width, theme }))
     const drawn = await drawViews(chrome, page.data.html, views, {
       ...{ height: 900, probeBlank: true },
-      budget: { timeoutMs: LOOKS_WITHIN_S * 1000 },
+      budget: { timeoutMs },
     })
     return drawnWords(entry.name, drawn)
   } catch (cause) {
-    return cause instanceof RenderTimeout
-      ? unknown(entry.name, `Chrome did not draw the page within ${LOOKS_WITHIN_S} s`)
-      : ""
+    return cause instanceof RenderTimeout ? unknown(entry.name, late) : ""
   }
 }

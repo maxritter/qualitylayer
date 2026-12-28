@@ -218,7 +218,7 @@ test("all three actual App steps keep common headings before person-only attenti
                 })
                 await during("quiet-implement-ready", () => heading.waitFor({ timeout: 45_000 }))
                 const headingText = await heading.textContent()
-                expect(await page.getByTestId("step-gist").count()).toBe(0)
+                expect(await page.getByTestId("task-head").getByRole("heading").count()).toBe(1)
                 const startBuild = quiet.getByRole("button", {
                   name: "Start the build",
                   exact: true,
@@ -257,28 +257,28 @@ test("all three actual App steps keep common headings before person-only attenti
                 })
                 continue
               }
-              const gist = page.getByTestId("step-gist")
+              const head = page.getByTestId("task-head")
               try {
-                await during("heading-ready", () => gist.locator("h1").waitFor({ timeout: 45_000 }))
+                await during("heading-ready", () => head.locator("h1").waitFor({ timeout: 45_000 }))
               } catch {
                 throw new Error(
                   `${step}/${moment}/${theme}/${width} heading missing: ${JSON.stringify({ faults, body: (await page.locator("body").innerText()).slice(0, 1600) })}`,
                 )
               }
               const state = await during("inspect-frame", () =>
-                page.getByTestId("step-page").evaluate((frame) => ({
-                  contentWidth: frame.getBoundingClientRect().width,
-                  heading: frame.querySelector("h1")?.textContent,
-                  font: Number.parseFloat(
-                    getComputedStyle(frame.querySelector("h1") as Element).fontSize,
-                  ),
-                })),
+                page.getByTestId("step-page").evaluate((frame) => {
+                  const heading = document.querySelector("[data-testid=task-head] h1") as Element
+                  return {
+                    contentWidth: frame.getBoundingClientRect().width,
+                    heading: heading.textContent,
+                    font: Number.parseFloat(getComputedStyle(heading).fontSize),
+                  }
+                }),
               )
               expect(state.heading?.trim()).toBeTruthy()
               expect(state.contentWidth).toBeLessThan(width)
               expect(await page.getByTestId("look-here").count()).toBe(0)
               sizes.push(state.font)
-              await during("scroll-gist", () => gist.scrollIntoViewIfNeeded())
               expect(
                 await during("overflow", () =>
                   page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
@@ -314,12 +314,9 @@ test("all three actual App steps keep common headings before person-only attenti
                   waitUntil: "domcontentloaded",
                 }),
               )
-              await during("need-ready", () => page.getByTestId("stage-list").waitFor())
+              await during("need-ready", () => page.getByTestId("board").waitFor())
               expect(await page.getByTestId("look-line").count()).toBe(0)
               expect(await page.getByTestId("look-here").count()).toBe(0)
-              await during("scroll-gist", () =>
-                page.getByTestId("step-gist").scrollIntoViewIfNeeded(),
-              )
               if (evidence)
                 await page.screenshot({
                   path: join(evidence, "implement-manual-need-dark-1024.png"),
@@ -349,7 +346,9 @@ test("all three actual App steps keep common headings before person-only attenti
                 await during("page-ready", () =>
                   page.getByTestId(shows).waitFor({ timeout: 45_000 }),
                 )
-                expect((await page.locator("main h1").first().innerText()).trim()).toBeTruthy()
+                expect(
+                  (await page.getByTestId("task-head").locator("h1").innerText()).trim(),
+                ).toBeTruthy()
                 await timing({
                   event: "case-complete",
                   step: asking,

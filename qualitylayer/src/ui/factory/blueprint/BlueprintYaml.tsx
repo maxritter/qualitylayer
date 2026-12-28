@@ -20,6 +20,8 @@ export type BlueprintYamlProps = {
   digest: string | null
   loading: boolean
   readOnly: boolean
+  /** The line that keeps the definition from being read; it is in sight and marked. */
+  mistakeLine: number | undefined
   /** The editor holds an unsaved draft of this factory. */
   dirty: boolean
   onChange: (next: string) => void
@@ -90,13 +92,13 @@ function YamlBar(props: BlueprintYamlProps) {
 const inRange = (range: LineRange, line: number): boolean =>
   range !== null && line >= range.startLine && line <= range.endLine
 
-/** Selecting a stage scrolls the editor viewport (gutter and text together) to its YAML (P1-20); so does opening the editor. */
-function useScrollToStage(selectedStageId: string | null, rangeStart: number | null) {
+/** Selecting a stage scrolls the editor (gutter and text together) to its YAML; so does opening the editor, or a mistake. */
+function useScrollTo(rangeStart: number | null) {
   const editorRef = useRef<HTMLDivElement | null>(null)
   const gutterRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
-    if (!selectedStageId || rangeStart === null) return
+    if (rangeStart === null) return
     const editor = editorRef.current
     const gutter = gutterRef.current
     if (!editor || !gutter) return
@@ -104,7 +106,7 @@ function useScrollToStage(selectedStageId: string | null, rangeStart: number | n
     const top = target ? target.offsetTop - gutter.offsetTop : 0
     if (typeof editor.scrollTo === "function") editor.scrollTo({ top, behavior: "auto" })
     else editor.scrollTop = top
-  }, [rangeStart, selectedStageId])
+  }, [rangeStart])
 
   return { editorRef, gutterRef }
 }
@@ -112,15 +114,14 @@ function useScrollToStage(selectedStageId: string | null, rangeStart: number | n
 function YamlEditor({
   content,
   readOnly,
-  selectedStageId,
   range,
   onChange,
   onCursor,
-}: Pick<BlueprintYamlProps, "content" | "readOnly" | "selectedStageId" | "onChange"> & {
+}: Pick<BlueprintYamlProps, "content" | "readOnly" | "onChange"> & {
   range: LineRange
   onCursor: (textarea: HTMLTextAreaElement) => void
 }) {
-  const { editorRef, gutterRef } = useScrollToStage(selectedStageId, range?.startLine ?? null)
+  const { editorRef, gutterRef } = useScrollTo(range?.startLine ?? null)
   return (
     <div className="fac-yaml-editor" ref={editorRef}>
       <div className="fac-yaml-gutter" aria-hidden="true" ref={gutterRef}>
@@ -222,7 +223,9 @@ function Conflicts({ check, content }: Pick<BlueprintYamlProps, "check" | "conte
 
 export function BlueprintYaml(props: BlueprintYamlProps) {
   const { spec, selectedStageId, content, loading, check } = props
-  const range = selectedStageId ? findStageLineRange(content, selectedStageId, spec) : null
+  const { mistakeLine } = props
+  const stageRange = selectedStageId ? findStageLineRange(content, selectedStageId, spec) : null
+  const range = mistakeLine ? { startLine: mistakeLine, endLine: mistakeLine } : stageRange
 
   function selectStageAtCursor({ value, selectionStart }: HTMLTextAreaElement) {
     if (!props.followsCursor) return
@@ -240,7 +243,6 @@ export function BlueprintYaml(props: BlueprintYamlProps) {
         <YamlEditor
           content={content}
           readOnly={props.readOnly}
-          selectedStageId={selectedStageId}
           range={range}
           onChange={props.onChange}
           onCursor={selectStageAtCursor}

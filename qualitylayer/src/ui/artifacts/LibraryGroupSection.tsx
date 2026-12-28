@@ -1,51 +1,17 @@
-// Project group sections, empty states, and favorites section for ArtifactsPage.
+// One project of the Artifacts list with its artifacts, the empty states, and Favorites.
 
-import {
-  ArchiveIcon,
-  ChevronRightIcon,
-  GitBranchIcon,
-  LayersIcon,
-  PlusIcon,
-  ShapesIcon,
-  XIcon,
-} from "lucide-react"
+import { cn } from "cn"
+import { ArchiveIcon, PlusIcon, ShapesIcon, XIcon } from "lucide-react"
 import type { Api } from "../api.ts"
-import { agoPhrase, type Route } from "../hooks.ts"
+import type { Route } from "../hooks.ts"
 import { PageEmpty, PageNoMatch } from "../kit/PageHead.tsx"
-import { ProjectTile } from "../sidebar/ProjectTile.tsx"
+import type { ProjectOrder } from "../sidebar/use-project-order.ts"
 import type { LibraryProject } from "./LibraryActions.tsx"
+import { LibraryGroupHead, type ProjectMenuOpener } from "./LibraryGroupHead.tsx"
 import { OpenSharedButton } from "./LibraryHeader.tsx"
 import { LibraryList } from "./LibraryRow.tsx"
 import type { LibraryState } from "./library-state.ts"
 import { LIBRARY_MORE, type LibraryGroup, type LibraryRow, type LibraryView } from "./model.ts"
-
-const words = (n: number) => `${n} ${n === 1 ? "artifact" : "artifacts"}`
-
-/** A group's count as a mark and a number; its sentence is the tooltip and the accessible name. */
-function Count({
-  n,
-  tip,
-  icon: Icon = ShapesIcon,
-  tone,
-}: {
-  n: number | string
-  tip: string
-  icon?: typeof ShapesIcon
-  tone?: "quiet" | "you"
-}) {
-  return (
-    <span
-      className={tone === "you" ? "lib-pc lib-pb you" : "lib-pc"}
-      data-tone={tone}
-      role="img"
-      aria-label={tip}
-      title={tip}
-    >
-      <Icon aria-hidden="true" className="size-3" />
-      {n}
-    </span>
-  )
-}
 
 export function LibraryEmptyState({
   query,
@@ -94,38 +60,6 @@ export function LibraryBlank({
   )
 }
 
-function GroupCounts({ group, query }: { group: LibraryGroup; query: string }) {
-  if (query !== "")
-    return (
-      <Count
-        n={`${group.rows.length} of ${group.total}`}
-        tip={`${group.rows.length} of ${words(group.total)} match`}
-      />
-    )
-  const conflictWord = group.conflicts === 1 ? "conflict" : "conflicts"
-  return (
-    <>
-      <Count n={group.total} tip={words(group.total)} />
-      {group.busy > 0 ? (
-        <Count
-          n={group.busy}
-          tip={`${group.busy} being changed`}
-          icon={GitBranchIcon}
-          tone="quiet"
-        />
-      ) : null}
-      {group.conflicts > 0 ? (
-        <Count
-          n={`${group.conflicts} ${conflictWord}`}
-          tip={`${group.conflicts} page ${conflictWord}`}
-          icon={GitBranchIcon}
-          tone="you"
-        />
-      ) : null}
-    </>
-  )
-}
-
 export function LibraryGroupSection({
   group,
   folded,
@@ -142,6 +76,8 @@ export function LibraryGroupSection({
   onToggle,
   onShowMore,
   onNew,
+  order,
+  onMenu,
 }: {
   group: LibraryGroup
   folded: boolean
@@ -158,45 +94,30 @@ export function LibraryGroupSection({
   onToggle: () => void
   onShowMore: () => void
   onNew: () => void
+  /** How the project is dragged and where another one lands on it. */
+  order: Pick<ProjectOrder, "marks" | "target" | "handle">
+  /** Absent where the page stands without the App's saved looks. */
+  onMenu: ProjectMenuOpener | undefined
 }) {
   return (
     <section
-      className="lib-prj"
+      className={cn("lib-prj", order.marks(group.facts.id))}
       data-project={group.facts.id}
       data-testid="artifacts-group"
       aria-label={group.facts.label}
+      {...order.target(group.facts.id)}
     >
-      <h2 className="lib-ph">
-        {group.total > 0 ? (
-          <button type="button" className="lib-pt" aria-expanded={!folded} onClick={onToggle}>
-            <ChevronRightIcon aria-hidden="true" className="lib-chev size-[14px]" />
-            <ProjectTile letters={group.facts.letters} color={group.facts.color} />
-            <span className="lib-pn">{group.facts.label}</span>
-            <GroupCounts group={group} query={query} />
-          </button>
-        ) : (
-          <span className="lib-pt off">
-            <LayersIcon aria-hidden="true" className="lib-chev size-[14px]" />
-            <ProjectTile letters={group.facts.letters} color={group.facts.color} />
-            <span className="lib-pn">{group.facts.label}</span>
-            <span className="lib-pc">no artifacts yet</span>
-          </span>
-        )}
-        {group.updated > 0 && state.view === "library" ? (
-          <span className="lib-plast">changed {agoPhrase(group.updated, now)}</span>
-        ) : null}
-        {state.view === "library" ? (
-          <button
-            type="button"
-            className="lib-plus"
-            aria-label={`New artifact in ${group.facts.label}`}
-            title={`New artifact in ${group.facts.label}`}
-            onClick={onNew}
-          >
-            <PlusIcon aria-hidden="true" className="size-[14px]" />
-          </button>
-        ) : null}
-      </h2>
+      <LibraryGroupHead
+        group={group}
+        folded={folded}
+        query={query}
+        view={state.view}
+        now={now}
+        drag={order.handle(group.facts.id)}
+        onToggle={onToggle}
+        onNew={onNew}
+        onMenu={onMenu}
+      />
       {!folded && group.rows.length > 0 ? (
         <>
           <LibraryList

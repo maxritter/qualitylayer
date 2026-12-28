@@ -161,6 +161,39 @@ test("the reviewers' command leaves out any number of other files", async () => 
   }
 })
 
+test("a name with brackets leaves out that file alone, and is shown when it is the task's", async () => {
+  const w = await world()
+  try {
+    const repo = await w.repo("brackets")
+    await repo.write({ "src/[id].ts": "a\n", "src/i.ts": "a\n" })
+    const base = await repo.commit("base")
+    const task = await repo.task("change the route")
+    await repo.write({ "src/[id].ts": "route\n", "src/i.ts": "letter\n" })
+    const letter = await seen(repo, await taskDiffCommand(repo.ctx, task, base, ["src/[id].ts"]))
+    expect(letter).toContain("+letter")
+    expect(letter).not.toContain("+route")
+    const many = ["src/i.ts", ...Array.from({ length: 60 }, (_, n) => `notes/${n}.md`)]
+    const route = await seen(repo, await taskDiffCommand(repo.ctx, task, base, many))
+    expect(route).toContain("+route")
+    expect(route).not.toContain("+letter")
+    // Another command for the same task does not change what the first one shows.
+    const first = await taskDiffCommand(repo.ctx, task, base, many)
+    await taskDiffCommand(repo.ctx, task, "HEAD..HEAD", many)
+    expect(await seen(repo, first)).toContain("+route")
+    await repo.write({ "src/new.ts": "new\n" })
+    const command = await taskDiffCommand(repo.ctx, task, base, many)
+    const list = await readFile(command.split("< '")[1]?.slice(0, -1) ?? "", "utf8")
+    expect(list.split("\0").filter(Boolean)).toEqual([
+      ":(literal)src/[id].ts",
+      ":(literal)src/new.ts",
+    ])
+    const none = ["src/[id].ts", ...many]
+    expect(await seen(repo, await taskDiffCommand(repo.ctx, task, base, none))).toBe("")
+  } finally {
+    await w.cleanup()
+  }
+})
+
 test("a file the cards name, and every file without a recorded start, counts", async () => {
   const { w, repo, task, base } = await started("named")
   try {

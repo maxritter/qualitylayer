@@ -1,14 +1,6 @@
-// What `plan export` needs to know about a picture, and the page that draws a Mermaid diagram.
+// What `plan export` needs to know about a picture before it takes one along.
 
 import { inflateSync } from "node:zlib"
-import {
-  DIAGRAM_FONT,
-  DIAGRAM_PALETTES,
-  endLifelines,
-  mermaidConfig,
-  normalizeMermaidSyntax,
-  titleGroupsLeft,
-} from "./docs/mermaid-style.ts"
 
 const PNG_SIGNATURE = Buffer.from("89504e470d0a1a0a", "hex")
 const DAMAGED = "the picture is a damaged PNG"
@@ -175,42 +167,3 @@ function predicted(filter: number | undefined, left: number, up: number, upLeft:
   const fn = PREDICTORS[filter ?? 0]
   return fn ? fn(left, up, upLeft) : 0
 }
-
-/**
- * The Mermaid bundle as a classic script: a page loaded with no network cannot import it, so its
- * `export default` becomes a global. It keeps a scope of its own: the bundler's short names would
- * otherwise replace the page's own functions. Null when the bundle ends another way than the App's.
- */
-export function classicMermaid(script: string): string | null {
-  const tail = script.slice(-400)
-  const exported = /export\s*\{\s*([\w$]+)\s+as\s+default\s*\}\s*(?:;\s*)?$/.exec(tail)
-  if (exported === null) return null
-  const body = script.slice(0, script.length - tail.length + exported.index)
-  return `(()=>{"use strict";${body}\nglobalThis.__qlMermaid=${exported[1]};})();`.replaceAll(
-    "</script",
-    "<\\/script",
-  )
-}
-
-export const DIAGRAM_WIDTH = 1000
-
-/**
- * A page that draws one diagram with the inlined bundle in QualityLayer's style, light, as the App
- * draws it (core/docs/mermaid-style.ts): Geist loaded before Mermaid measures, the lifelines ended,
- * the group titles in their corner, on the light page colour. Its ready selector matches once the
- * SVG exists. Without the App's Geist (`font`, base64 woff2) the system face stands in.
- */
-export function diagramPage(source: string, script: string, font: string | null = null): string {
-  const json = (value: unknown) => JSON.stringify(value).replaceAll("<", "\\u003c")
-  const normalized = normalizeMermaidSyntax(source)
-  const finish = `(svg)=>(${titleGroupsLeft.toString()})((${endLifelines.toString()})(svg))`
-  const draw = `(async()=>{await document.fonts.ready;const m=globalThis.__qlMermaid;m.initialize(${json(mermaidConfig("light"))});const r=await m.render("ql-diagram",${json(normalized)});document.getElementById("diagram").innerHTML=(${finish})(r.svg)})().catch(e=>console.error("Mermaid failed: "+(e&&e.message||e)))`
-  const face =
-    font === null
-      ? ""
-      : `@font-face{font-family:Geist;font-weight:100 900;src:url(data:font/woff2;base64,${font}) format("woff2")}`
-  return `<!doctype html><html><head><meta charset="utf-8"><title>Diagram</title><meta name="viewport" content="width=${DIAGRAM_WIDTH}"><meta name="ql:ready-selector" content="#diagram svg"><style>${face}body{margin:0;background:${DIAGRAM_PALETTES.light.paper};font-family:${DIAGRAM_FONT}}#${DIAGRAM_SECTION}{display:inline-block;padding:24px;background:${DIAGRAM_PALETTES.light.paper}}#diagram svg{display:block}</style></head><body><span style="position:absolute;opacity:0;font-weight:600">Geist</span><div id="${DIAGRAM_SECTION}"><div id="diagram"></div></div><script>${script}</script><script>${draw}</script></body></html>`
-}
-
-/** The part of the diagram page the picture is taken of: the drawing and its margin, no more. */
-export const DIAGRAM_SECTION = "picture"

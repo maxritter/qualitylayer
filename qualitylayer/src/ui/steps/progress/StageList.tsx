@@ -8,7 +8,6 @@ import {
   ChevronsUpDownIcon,
   CircleDashedIcon,
   ClipboardCheckIcon,
-  FileDiffIcon,
   ListTreeIcon,
   type LucideIcon,
   MinusIcon,
@@ -18,8 +17,6 @@ import {
 import { useId, useState } from "react"
 import { AgentMark } from "../../kit/marks/AgentMark.tsx"
 import { InlineMarkdown } from "../../reader/DocReader.tsx"
-import { openReviewWorkspace } from "../../review-workspace/open.ts"
-import { useTaskCode } from "../../review-workspace/useTaskCode.ts"
 import { sectionId } from "../../step-page/sections.ts"
 import { ItemDetail } from "./ItemDetail.tsx"
 import {
@@ -60,39 +57,10 @@ function Badge({ state, n }: { state: StageItemState; n: number }) {
   )
 }
 
-/** The way into the Code side at this step of the build. */
-function CodeButton({ taskId, code }: { taskId: string; code: NonNullable<StageItem["code"]> }) {
-  // The change itself knows a step's files before anything of it is committed.
-  const step = useTaskCode(taskId)?.change?.slices.find((each) => each.n === code.slice)
-  const { slice } = code
-  const files = step?.files.length ?? code.files
-  return (
-    <button
-      type="button"
-      className="sl-code"
-      data-testid={`step-code-${slice}`}
-      onClick={() => openReviewWorkspace(taskId, { slice })}
-    >
-      <FileDiffIcon className="size-3.5" aria-hidden="true" />
-      {files === 0 ? "View changes" : files === 1 ? "1 file" : `${files} files`}
-    </button>
-  )
-}
-
-function ItemRow({
-  item,
-  n,
-  now,
-  taskId,
-}: {
-  item: StageItem
-  n: number
-  now: number
-  taskId: string | undefined
-}) {
+function ItemRow({ item, n, now }: { item: StageItem; n: number; now: number }) {
   const [open, setOpen] = useState(false)
   const body = useId()
-  const { detail, state, agent, code } = item
+  const { detail, state, agent } = item
   const shown = open && detail !== undefined
   const words = endWords(item, now)
   const head = (
@@ -103,7 +71,7 @@ function ItemRow({
         <span>
           <InlineMarkdown text={item.title} />
         </span>
-        <span className="sr-only">, {SPOKEN[state]}</span>
+        <span className="sr-only">, {item.word?.toLowerCase() ?? SPOKEN[state]}</span>
       </span>
       {words !== "" ? <span className="sl-end">{words}</span> : null}
     </>
@@ -124,7 +92,6 @@ function ItemRow({
             {head}
           </button>
         )}
-        {code && taskId !== undefined ? <CodeButton taskId={taskId} code={code} /> : null}
         <span className="sl-chev" aria-hidden="true">
           {detail === undefined ? null : <ChevronRightIcon className="size-4" />}
         </span>
@@ -138,16 +105,7 @@ function ItemRow({
   )
 }
 
-export function StageList({
-  title,
-  items,
-  now,
-  taskId,
-}: StageItems & {
-  now: number
-  /** With the task, a finished step of the build opens its code. */
-  taskId?: string | undefined
-}) {
+export function StageList({ title, items, now }: StageItems & { now: number }) {
   const [all, setAll] = useState(false)
   if (items.length === 0) return null
   // One hidden row would cost more than it saves: the list shows it.
@@ -162,7 +120,7 @@ export function StageList({
       </h2>
       <ol className="sl" data-testid="stage-list">
         {(folded ? items.slice(0, ROWS_SHOWN) : items).map((item, index) => (
-          <ItemRow key={item.key} item={item} n={index + 1} now={now} taskId={taskId} />
+          <ItemRow key={item.key} item={item} n={index + 1} now={now} />
         ))}
       </ol>
       {folded ? (

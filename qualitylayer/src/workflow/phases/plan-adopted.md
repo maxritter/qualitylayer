@@ -8,6 +8,6 @@ Write `{plan_doc}` as a concise execution agreement keeping the original's decis
 - **Scope**: `### In scope` and `### Out of scope` (with source refs). **Prerequisites**: `P1` plus build blockers. **Left to you**: person-owned rollout/deploy steps.
 - `agents/{plan_doc}`: the contracts the original names, code to imitate and start/test commands.
 
-Draw the page from the original as *Draw the page* below says: its decisions stay as they are, and what you added is marked. When a visible screen changes, run `qualitylayer task set ui=true` too.
+Draw the page from the original as *Draw the page* below says: its screens, designs and decisions stay as they are, each with its place in the original, and what you added is marked. When a visible screen changes, run `qualitylayer task set ui=true` too.
 
 Ask missing or contradictory business choices with `qualitylayer question ask`. Run `qualitylayer plan draft` once ready, then `qualitylayer gate open plan`. After approval, changes go through `qualitylayer plan amend --by agent --note "<what changed, and why>"`; one the person agreed to, in the chat or the App, takes `--by user` and `--asked "<their exact words>"`.

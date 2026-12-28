@@ -106,7 +106,7 @@ const PURPOSE_FIELDS: Record<RunPurpose["kind"], readonly string[]> = {
   terminal: ["kind", "shell", "context"],
   artifact: ["kind", "scope", "id", "file", "revision", "request", "canvas"],
   factory: ["kind", "project", "checkout", "factory", "stage", "request"],
-  "new-task": ["kind", "request", "title", "type", "from", "fromPlan"],
+  "new-task": ["kind", "request", "title", "type", "from", "fromPlan", "design"],
 }
 
 function newTaskPurpose(purpose: Extract<RunPurpose, { kind: "new-task" }>): RunPurpose {
@@ -117,6 +117,7 @@ function newTaskPurpose(purpose: Extract<RunPurpose, { kind: "new-task" }>): Run
     ...(purpose.type !== undefined ? { type: purpose.type } : {}),
     ...(purpose.from !== undefined ? { from: purpose.from } : {}),
     ...(purpose.fromPlan !== undefined ? { fromPlan: purpose.fromPlan } : {}),
+    ...(purpose.design !== undefined ? { design: purpose.design } : {}),
   }
 }
 

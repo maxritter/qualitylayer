@@ -5,6 +5,7 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { chromium, type Page } from "@playwright/test"
+import { macHeadlessShell } from "../../../../../scripts/chrome.ts"
 import { OCTOBER_REQUESTS } from "../../flagship-mockups.ts"
 import { capped } from "../cap.ts"
 import { SHOTS, type Shot } from "./shots.ts"
@@ -194,7 +195,8 @@ async function build(page: Page, task: string, file: string): Promise<void> {
   console.log(`${task}/${file}  ${Math.round(html.length / 1024)} KB`)
 }
 
-const browser = await chromium.launch()
+const shell = macHeadlessShell()
+const browser = await chromium.launch(shell ? { executablePath: shell } : {})
 try {
   const page = await browser.newPage({ deviceScaleFactor: 1.5, reducedMotion: "reduce" })
   page.on("pageerror", (error) => {

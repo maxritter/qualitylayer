@@ -14,7 +14,10 @@ import {
 import { CONVERSATION_LIMITS, type PendingApproval, type ToolKind } from "./types.ts"
 
 const MAX_PENDING = 8
-export const APPROVAL_MAX_TARGET = 2_000
+/** Longer than any command a person reads through; past it a request is marked `cut`. */
+export const APPROVAL_MAX_TARGET = 20_000
+export const APPROVAL_MAX_NAME = 200
+export const APPROVAL_MAX_CWD = 4_000
 
 const TOOL_KINDS: ReadonlySet<string> = new Set<ToolKind>([
   "read",
@@ -71,19 +74,40 @@ function isValidApprovalPayload(a: Record<string, unknown>): boolean {
     validApprovalId(a.id) &&
     isNativeAgent(a.agent) &&
     typeof a.name === "string" &&
-    a.name.length <= 200
+    a.name.length <= APPROVAL_MAX_NAME
   if (!hasIdentity) return false
   const hasTool = typeof a.tool === "string" && TOOL_KINDS.has(a.tool)
   const hasTime =
     typeof a.canAllowSession === "boolean" &&
     typeof a.createdAt === "string" &&
     !Number.isNaN(Date.parse(a.createdAt))
-  return (
-    hasTool &&
-    hasTime &&
+  const fits =
     validOptionalField(a.target, APPROVAL_MAX_TARGET + 100) &&
+    validOptionalField(a.cwd, APPROVAL_MAX_CWD) &&
     validOptionalField(a.input, CONVERSATION_LIMITS.inputChars + 100)
-  )
+  return hasTool && hasTime && fits
+}
+
+type Unanswered = NonNullable<PendingApproval["unanswered"]>
+const UNANSWERED: ReadonlySet<unknown> = new Set<Unanswered>(["asks", "denied", "reviewer"])
+
+/** The request of a record that was found valid. */
+function requestOf(a: Record<string, unknown>): PendingApproval {
+  return {
+    id: a.id as string,
+    agent: a.agent as NativeAgent,
+    name: a.name as string,
+    tool: a.tool as ToolKind,
+    ...(typeof a.target === "string" ? { target: a.target } : {}),
+    ...(typeof a.cwd === "string" ? { cwd: a.cwd } : {}),
+    ...(typeof a.cut === "boolean" ? { cut: a.cut } : {}),
+    ...(typeof a.input === "string" ? { input: a.input } : {}),
+    ...(a.changeShown === true ? { changeShown: true as const } : {}),
+    canAllowSession: a.canAllowSession as boolean,
+    ...(UNANSWERED.has(a.unanswered) ? { unanswered: a.unanswered as Unanswered } : {}),
+    ...(Array.isArray(a.remembers) ? { remembers: a.remembers.map(String) } : {}),
+    createdAt: a.createdAt as string,
+  }
 }
 
 export function readStoredApproval(value: unknown): StoredApproval | null {
@@ -96,16 +120,7 @@ export function readStoredApproval(value: unknown): StoredApproval | null {
   const call =
     isApprovalObject(value.call) && typeof value.call.hash === "string" ? value.call : undefined
   return {
-    approval: {
-      id: a.id as string,
-      agent: a.agent as NativeAgent,
-      name: a.name as string,
-      tool: a.tool as ToolKind,
-      ...(typeof a.target === "string" ? { target: a.target } : {}),
-      ...(typeof a.input === "string" ? { input: a.input } : {}),
-      canAllowSession: a.canAllowSession as boolean,
-      createdAt: a.createdAt as string,
-    },
+    approval: requestOf(a),
     at: value.at,
     ...(typeof pid === "number" && Number.isInteger(pid) && pid > 0 ? { pid } : {}),
     ...(start !== undefined && start.length <= 100 ? { start } : {}),

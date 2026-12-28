@@ -173,12 +173,26 @@ const SCRIPT = `(first) => {
     if (sizes) { sizes.disconnect(); sizes.observe(inner); }
     answer();
   };
+  // A frame of its own process runs this before its page has any layout: nothing has a height yet, so
+  // nothing can be judged. The page is fitted again the moment it is laid out, not only once it loaded.
+  let early = null;
+  const fitOnceLaidOut = () => {
+    if (early || typeof ResizeObserver !== "function") return;
+    early = new ResizeObserver(() => {
+      if (!shown(document.body).length) return;
+      early.disconnect();
+      early = null;
+      fit();
+    });
+    for (const el of [document.body, ...document.body.children]) early.observe(el);
+  };
   const dress = (look) => {
     ground = rgba(look["--page-ground"]);
     root.style.setProperty("--ql-fit-ground", look["--page-ground"]);
     root.style.setProperty("--ql-fit-line", look["--page-line"]);
     for (const [name, value] of Object.entries(look)) if (/^--page-[a-z-]+$/.test(name) && value) root.style.setProperty(name, value);
     fit();
+    if (document.body && !shown(document.body).length) fitOnceLaidOut();
   };
   sheet.textContent += "body[" + FIT + "~=own]{background-color:var(--ql-fit-paper)!important}";
   let worn = first;

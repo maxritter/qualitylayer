@@ -6,7 +6,6 @@ import { agentName } from "../core/live/liveness.ts"
 import type { ContextDraftTarget } from "./agent-window/conversation/context-draft.ts"
 import type { Api, Evidence, TaskDetail } from "./api.ts"
 import type { useTaskArtifacts } from "./artifact/TaskArtifact.tsx"
-import { BoardLinks } from "./board/BoardLinks.tsx"
 import type { ClipboardCopy } from "./clipboard.ts"
 import type { Route } from "./hooks.ts"
 import type { TaskSurfaceProps, TurnFocusRequest } from "./interaction/props.ts"
@@ -114,7 +113,6 @@ export function buildStepLive(opts: {
     copy: onCopy,
     dir: task.dir,
     copyDoc: {
-      branch: task.branch ?? null,
       ...(forAgent !== undefined ? { forAgent } : {}),
       planExport: task.type === "feature" || task.type === "bugfix",
     },
@@ -239,9 +237,7 @@ export function buildSurfaceProps(opts: {
   const openAgent = showConversation ?? reopenSidebar
   return {
     task: visibleTask,
-    boardLinks: (
-      <BoardLinks project={task.project} title={task.title} target={{ task: task.id }} go={go} />
-    ),
+    onBoard: (card) => go({ view: "board", project: task.project, ...(card ? { card } : {}) }),
     api,
     view,
     version,

@@ -8,8 +8,8 @@ function partMessage(section: OutlineSection, always: boolean): string | null {
   if (section.part === null) return null
   if (section.block !== null)
     return `"${section.title}" is a built-in section. Give the block its own title.`
-  if (section.onlyIf !== null && always)
-    return `"${section.title}" is always there. Take "only if" away.`
+  if (always && (section.onlyIf !== null || section.leaveOut))
+    return `"${section.title}" is always there. Take "${section.leaveOut ? "leave out" : "only if"}" away.`
   return null
 }
 

@@ -54,7 +54,7 @@ function QueuedMessagesList({
             type="button"
             className="cv-queue-x"
             aria-label="Remove from queue"
-            title="Remove from queue · keeps the words in the composer"
+            title={`Remove from queue · keeps the words ${item.recorded ? "where you wrote them" : "in the composer"}`}
             disabled={locked}
             onClick={() => onRemoveHeld(item)}
           >

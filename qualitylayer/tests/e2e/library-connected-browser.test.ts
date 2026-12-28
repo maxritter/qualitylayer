@@ -57,31 +57,14 @@ async function artifactAction(
   trigger: string,
   text: "Rename…" | "Archive" | "Restore to the Library" | "Delete…",
 ) {
-  const directLabel = {
-    "Rename…": "Rename",
-    Archive: "Archive",
-    "Restore to the Library": "Restore",
-    "Delete…": "Delete",
-  }[text]
-  const direct = `[data-testid=artifact-header] .lib-toolbar-actions button[aria-label=${JSON.stringify(directLabel)}]`
+  const item = `[...document.querySelectorAll('[role=menuitem]')].find(n=>n.textContent.trim()===${JSON.stringify(text)})`
   await page.click(trigger)
-  await page.waitFor("document.querySelector('[role=menu]')")
-  await page.waitFor(`(() => {
-    const item=[...document.querySelectorAll('[role=menuitem]')].find(n=>n.textContent.trim()===${JSON.stringify(text)});
-    const button=document.querySelector(${JSON.stringify(direct)});
-    return Boolean(item || (button && !button.disabled && button.getBoundingClientRect().width>0));
+  await page.waitFor(`Boolean(${item})`)
+  const at = await page.evaluate<number>(`(() => {
+    const node=${item};
+    return [...node.parentElement.children].indexOf(node)+1;
   })()`)
-  const selector = await page.evaluate<string | null>(`(() => {
-    const node=[...document.querySelectorAll('[role=menuitem]')].find(n=>n.textContent.trim()===${JSON.stringify(text)});
-    if(!node) return null;
-    return '[role=menu] > :nth-child('+([...node.parentElement.children].indexOf(node)+1)+')';
-  })()`)
-  if (selector) await page.click(selector)
-  else {
-    await page.press("Escape")
-    await page.waitFor("document.querySelector('[role=menu]')===null")
-    await page.click(direct)
-  }
+  await page.click(`[role=menu] > :nth-child(${at})`)
 }
 
 for (const width of [1440, 1024])
@@ -158,7 +141,10 @@ for (const width of [1440, 1024])
         expect(await Bun.file(join(repo.repo, "app/index.html")).text()).toContain("Navigation")
         await page.click("[data-testid=artifact-deleted] .lib-acts button:last-child")
         await page.waitFor("document.querySelector('[data-testid=artifacts-page]')")
-        await page.click('[aria-label="Show"] button:last-child')
+        await page.click(".lib-view")
+        await page.waitFor("document.querySelector('[data-testid=library-view-menu]')")
+        // The first place under the choices is Show archived.
+        await page.click('[data-testid="library-view-menu"] [role="menuitem"]')
         await page.waitFor("document.querySelector('[data-testid=recently-deleted]')")
         if (
           await page.evaluate<boolean>(
@@ -191,20 +177,14 @@ for (const width of [1440, 1024])
             ).json()
           ).deletedAt,
         ).toBeUndefined()
-        // In a small window the back arrow stands for the Artifacts link.
-        const back = `[data-testid=artifact-header] button.${width === 1024 ? "back" : "ds-crumb-link"}`
+        const back = '[data-testid=artifact-header] [aria-label="Back to Artifacts"]'
         await page.waitFor(`document.querySelector(${JSON.stringify(back)})?.offsetWidth>0`)
         await page.click(back)
         await page.waitFor("document.querySelector('[data-testid=artifacts-page]')")
+        await page.waitFor("document.activeElement === document.querySelector('.lib-view')")
+        await page.click(".lib-archive-mark")
         await page.waitFor(
-          "document.activeElement === document.querySelector('.lib-views button[aria-pressed=\"true\"]')",
-        )
-        expect(await page.evaluate<string>("document.activeElement?.textContent.trim()")).toMatch(
-          /^Archived/,
-        )
-        await page.click(".lib-views button:first-child")
-        await page.waitFor(
-          "document.activeElement === document.querySelector('.lib-views button:first-child[aria-pressed=\"true\"]')",
+          "document.querySelector('.lib-archive-mark') === null && document.activeElement === document.querySelector('.lib-view')",
         )
         expect(
           await page.evaluate<string>(
@@ -212,7 +192,7 @@ for (const width of [1440, 1024])
           ),
         ).toBe("Navigation")
         expect(await page.evaluate<string>("document.activeElement?.textContent.trim()")).toBe(
-          "Active",
+          "View",
         )
         expect(
           await page.evaluate<boolean>(

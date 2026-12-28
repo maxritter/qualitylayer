@@ -21,7 +21,7 @@ import {
   type Where,
 } from "./artifact-shared.ts"
 import { drawViews, matrixViews } from "./artifact-shot.ts"
-import { codeFindings, pictureFindings, shownPage, taskOfHome } from "./artifact-stop-page.ts"
+import { codeFindings, drawnPage, pictureFindings, taskOfHome } from "./artifact-stop-page.ts"
 
 const NOT_SEEN =
   "Nothing can draw it here, so no picture is due. Read its source once against what it has to show, and go on; where you report on it, say that nobody saw it drawn."
@@ -192,16 +192,13 @@ export async function checkArtifactCmd(
       page: basename(entry.path),
     }
     const stopPage = task !== null && (await stopOfFile(ctx, task, entry.file)) !== null
-    results.push(
-      flags.render === true
-        ? await renderCheck(
-            ctx,
-            await shownPage(ctx, task, entry, checked.data.html),
-            source,
-            stopPage ? name : null,
-          )
-        : sourceCheck(ctx, source),
-    )
+    if (flags.render !== true) {
+      results.push(sourceCheck(ctx, source))
+      continue
+    }
+    const drawn = await drawnPage(ctx, task, entry, checked.data.html)
+    const asked = { ...source, findings: [...findings, ...drawn.findings] }
+    results.push(await renderCheck(ctx, drawn.html, asked, stopPage ? name : null))
   }
   const told = (await isReceivedAt(ctx, found.data.entry.path))
     ? results.map(withTheirSections)

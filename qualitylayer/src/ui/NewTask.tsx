@@ -4,6 +4,8 @@
 // In the person's terminal they copy one prompt into any coding agent. An open terminal
 // session keeps its own settings and conversation; neither way clears it or changes its model.
 
+import { ArrowLeftIcon } from "lucide-react"
+import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription } from "@/components/ui/dialog"
 import { Disclosure } from "./kit/Fold.tsx"
 import { InfoHint } from "./kit/InfoHint.tsx"
@@ -14,7 +16,8 @@ import { ReviewSource } from "./NewTaskReview.tsx"
 import { EXISTING, KIND_ICONS, KINDS, REVIEW, SHARED, STARTS } from "./new-task-copy.tsx"
 import { TicketCard } from "./new-task-link.tsx"
 import { type NewTaskProps, useNewTaskModel } from "./new-task-model.ts"
-import { FilledPlan, PastedShared } from "./new-task-shared.tsx"
+import { pageWords } from "./new-task-page-words.ts"
+import { FilledPage, SharedNotes } from "./new-task-shared.tsx"
 import { LaunchAttachments } from "./run/LaunchAttachments.tsx"
 import { Segmented } from "./Segmented.tsx"
 import { MarkdownPreview } from "./shell/MarkdownPreview.tsx"
@@ -39,13 +42,15 @@ function NewTaskKindControls({ m }: { m: NewTaskModel }) {
         }))}
         onChange={m.setKind}
       />
-      <Segmented
-        size="md"
-        label="New task: how it starts"
-        value={m.startMode}
-        options={STARTS.map((option) => ({ ...option, disabled: busy }))}
-        onChange={m.setStartMode}
-      />
+      {m.shared ? null : (
+        <Segmented
+          size="md"
+          label="New task: how it starts"
+          value={m.startMode}
+          options={STARTS.map((option) => ({ ...option, disabled: busy }))}
+          onChange={m.setStartMode}
+        />
+      )}
       {m.existing && !m.pasted && !m.planFile && !m.shared ? (
         <NewTaskArtifact
           key={m.target?.path}
@@ -88,8 +93,14 @@ function dialogWords(m: NewTaskModel) {
 /** The words around an existing plan: the person's own, or one somebody shared. */
 const planWords = (m: NewTaskModel) => (m.shared ? SHARED : EXISTING)
 
+function askOf(m: NewTaskModel): string {
+  if (m.shared) return pageWords(m.shared.preview).ask
+  return m.existing ? EXISTING.ask : KINDS[m.kind].ask
+}
+
 function placeholderOf(m: NewTaskModel): string {
-  if (m.existing) return planWords(m).placeholder
+  if (m.shared) return pageWords(m.shared.preview).placeholder
+  if (m.existing) return EXISTING.placeholder
   return m.reviewFactory && m.inApp ? REVIEW.factoryPlaceholder : KINDS[m.kind].placeholder
 }
 
@@ -107,7 +118,7 @@ function RequestSource({ m }: { m: NewTaskModel }) {
     )
   }
   if (m.kind === "chat") return null
-  if (!m.existing) return <TicketCard ticket={m.ticket} />
+  if (!m.existing) return m.shared ? null : <TicketCard ticket={m.ticket} />
   return (
     <>
       <p className="q-nt-hint">
@@ -123,9 +134,34 @@ function RequestSource({ m }: { m: NewTaskModel }) {
   )
 }
 
+/** The way back to Open shared: the page stays read, and the words and files stay on this card. */
+function BackToShared({ props, m }: { props: NewTaskProps; m: NewTaskModel }) {
+  const page = m.shared ?? props.initialShared
+  const { onBackToShared } = props
+  if (!page || !onBackToShared) return null
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      className="q-nt-back"
+      title="Back to Open shared. Your words and files stay."
+      disabled={m.starting}
+      onClick={() => onBackToShared(page, m.target)}
+    >
+      <ArrowLeftIcon aria-hidden="true" />
+      Open shared
+    </Button>
+  )
+}
+
+/** The lines a card gives an empty field: a page that is filled in is most of the request. */
+function rowsOf(m: NewTaskModel): number {
+  if (m.shared === null) return 3
+  return m.existing ? 1 : 2
+}
+
 export function NewTask(props: NewTaskProps) {
   const m = useNewTaskModel(props)
-  const words = KINDS[m.kind]
   const dialog = dialogWords(m)
   return (
     // Esc, a press on the dimmed page and the close button all close it; a menu open inside closes first.
@@ -141,16 +177,17 @@ export function NewTask(props: NewTaskProps) {
         <NewTaskHeader
           kind={m.kind === "review" ? "review" : m.chatCard ? "chat" : "task"}
           title={dialog.title}
+          back={<BackToShared props={props} m={m} />}
         />
         <DialogDescription className="sr-only">{dialog.description}</DialogDescription>
         <div className="q-nt-body" data-existing={(m.existing && !m.shared) || undefined}>
-          <FilledPlan m={m} />
+          <FilledPage m={m} />
           <RequestField
             id={m.fieldId}
-            label={m.existing ? planWords(m).ask : words.ask}
+            label={askOf(m)}
             value={m.prompt}
             placeholder={placeholderOf(m)}
-            rows={m.shared ? 1 : 3}
+            rows={rowsOf(m)}
             disabled={m.starting}
             onChange={m.onPrompt}
             onFiles={m.addFiles}
@@ -160,7 +197,7 @@ export function NewTask(props: NewTaskProps) {
           >
             <LaunchAttachments
               scope="New task"
-              plan={m.existing}
+              {...(m.chatCard ? {} : { onPick: m.addFiles })}
               files={m.files}
               disabled={m.starting || m.copying || (m.inApp && !m.canStart)}
               onChange={(next) => {
@@ -170,7 +207,7 @@ export function NewTask(props: NewTaskProps) {
               lead={m.chatCard ? null : <NewTaskKindControls m={m} />}
             />
           </RequestField>
-          <PastedShared shared={m.pastedShared} onOpen={m.onOpenShared} />
+          <SharedNotes m={m} onOpen={props.onBackToShared ? undefined : props.onOpenShared} />
           <RequestSource m={m} />
           <NewTaskLaunchSection props={props} m={m} />
           {m.problem ? (

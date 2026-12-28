@@ -1,6 +1,7 @@
 import { afterAll, afterEach, expect, mock, test } from "bun:test"
 import type { TaskSurfaceProps } from "../../src/ui/interaction/props.ts"
 import { mountDom, unmountDom } from "../helpers/dom.ts"
+import { chooseFromMore } from "../helpers/taskMore.ts"
 import { detail, pendingGate, summary } from "../helpers/uiFixtures.ts"
 
 const rtl = await mountDom()
@@ -207,15 +208,13 @@ test("the local header retains cost, Archive and Delete without Share", async ()
         onCopy: mock(() => {}),
         onSidebar: mock(() => {}),
       } as unknown as TaskSurfaceProps)}
-    >
-      <div data-testid="task-head" />
-    </TaskTopBar>,
+    />,
   )
   expect(view.queryByRole("button", { name: "Share" })).toBeNull()
-  expect(view.getByRole("button", { name: "Cost" })).toBeTruthy()
-  expect(view.getByTestId("task-header-actions").textContent).not.toContain("$")
+  expect(view.getByTestId("task-head").textContent).not.toContain("$")
   rtl.fireEvent.click(view.getByRole("button", { name: "More" }))
   await view.findByRole("menu")
+  expect(view.getByRole("menuitem", { name: /^What it cost/ })).toBeTruthy()
   expect(view.getByRole("menuitem", { name: "Archive" })).toBeTruthy()
   expect(view.getByRole("menuitem", { name: "Delete…" })).toBeTruthy()
   expect(view.queryByRole("navigation", { name: "Task panels" })).toBeNull()
@@ -239,8 +238,7 @@ test("the header reuses the task page's cost instead of reading it again", async
       })}
     />,
   )
-  expect(view.getByRole("button", { name: "Cost" })).toBeTruthy()
-  rtl.fireEvent.click(view.getByRole("button", { name: "Cost" }))
+  await chooseFromMore(rtl, view, /^What it cost/)
   expect((await view.findByTestId("cost-headline")).textContent).toContain("$4.20")
   expect(read).not.toHaveBeenCalled()
 })
@@ -259,7 +257,7 @@ test("requested cost retains its amount while refreshing and a new task never in
   const view = rtl.render(<TaskTopBar {...props} cost={amount as never} />)
   expect(view.queryByTestId("cost-headline")).toBeNull()
   expect(read).not.toHaveBeenCalled()
-  rtl.fireEvent.click(view.getByRole("button", { name: "Cost" }))
+  await chooseFromMore(rtl, view, /^What it cost/)
   expect((await view.findByTestId("cost-headline")).textContent).toContain("$4.20")
   view.rerender(
     <TaskTopBar
@@ -271,8 +269,7 @@ test("requested cost retains its amount while refreshing and a new task never in
   expect(view.getByTestId("cost-headline").textContent).toContain("$4.20")
   view.rerender(<TaskTopBar {...props} task={detail({ id: "other~task" })} />)
   await rtl.waitFor(() => expect(view.queryByTestId("cost-headline") === null).toBe(true))
-  expect(view.getByTestId("task-header-actions").textContent).not.toContain("$")
-  expect(view.getByRole("button", { name: "Cost" })).toBeTruthy()
+  expect(view.getByTestId("task-head").textContent).not.toContain("$")
   expect(read).not.toHaveBeenCalled()
 })
 test("ordinary Plan, Implement and Verify preserve explicit reading preferences and inline content", () => {
@@ -325,7 +322,7 @@ test("ordinary Plan, Implement and Verify preserve explicit reading preferences 
   expect(view.getByText("full")).toBeTruthy()
   rtl.act(() => setDocumentFullSize(false))
 })
-test("approved Plan history has no obsolete approval track or second header row", () => {
+test("approved Plan history has no approval track and nothing to decide", () => {
   const props = {
     task: detail({ stage: "implement", action: "implement" }),
     view: "01-plan.md",
@@ -336,14 +333,14 @@ test("approved Plan history has no obsolete approval track or second header row"
   } as unknown as TaskSurfaceProps
   const view = rtl.render(
     <>
-      <TaskTopBar {...props} actions={false} />
+      <TaskTopBar {...props} />
       <GateTrack {...props} />
     </>,
   )
   expect(view.queryByRole("navigation", { name: "Plan approval track" })).toBeNull()
-  expect(view.queryByTestId("task-gate-row")).toBeNull()
+  expect(view.queryByRole("group", { name: "Plan review actions" })).toBeNull()
 })
-test("the active Plan track moves into a gate row that opens on the same task", () => {
+test("the active Plan's decision stands in the task's first row once its gate opens", () => {
   const props = {
     task: detail({ stage: "plan" }),
     view: "01-plan.md",
@@ -355,17 +352,16 @@ test("the active Plan track moves into a gate row that opens on the same task", 
   } as unknown as TaskSurfaceProps
   const view = rtl.render(
     <>
-      <TaskTopBar {...props} actions={false} />
+      <TaskTopBar {...props} />
       <GateTrack {...props} />
     </>,
   )
-  expect(view.queryByTestId("task-gate-row")).toBeNull()
+  expect(view.queryByRole("group", { name: "Plan review actions" })).toBeNull()
   view.rerender(
     <>
       <TaskTopBar
         {...props}
         task={detail({ stage: "plan", gate: pendingGate("01-plan.md") as never })}
-        actions={false}
       />
       <GateTrack
         {...props}
@@ -373,7 +369,7 @@ test("the active Plan track moves into a gate row that opens on the same task", 
       />
     </>,
   )
-  const row = view.getByTestId("task-gate-row")
+  const row = view.getByTestId("task-head")
   expect(rtl.within(row).getByRole("group", { name: "Plan review actions" })).toBeTruthy()
   expect(view.queryByRole("button", { name: "Approve" })).toBeNull()
   expect(view.getByRole("button", { name: "Approve Plan" }).hasAttribute("disabled")).toBe(false)

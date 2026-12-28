@@ -1,4 +1,5 @@
 import { PLAN_LONG_ANSWER } from "../../src/ui/demo/task/plan-entry.ts"
+import { openFact } from "../helpers/task-facts.ts"
 import { expect, geometry, test } from "./fixtures.ts"
 import { accessibleWithin, openFiles, openMoment, tooltipsSettled } from "./task-helpers.ts"
 
@@ -39,7 +40,7 @@ test("Plan review locks show the review badge on Approve and open confirmation i
     const approve = actions.getByRole("button", { name: /Approve Plan/ })
     await expect(approve).toBeVisible()
     await expect(actions.getByTestId("approve-review-badge")).toContainText(badge ?? "")
-    await expect(page.getByTestId("second-opinion")).toBeVisible()
+    await expect(page.locator('.tb-ruler [data-fact="second-opinion"]')).toHaveCount(1)
     await page.keyboard.press("Control+Enter")
     await expect(page.getByTestId("approve-anyway-dialog")).toBeVisible()
     await page.keyboard.press("Escape")
@@ -58,10 +59,9 @@ test("a review panel shows its round, its reviewers as marks and who backs each 
   // Round two: the header says the round; the review block names the panel as marks and its status
   // pill says it is reviewing (ReviewBlock, v15.4.0); Approve shows the Reviewing badge.
   await page.goto("/app-demo/?moment=plan-approve&plan-entry=panel-round#/task/demo/01-plan.md")
-  const step = page.getByTestId("step-page")
-  await expect(step).toContainText("reviewing Plan · round 2 of 2")
+  await expect(page.locator(".tb-facts .tb-ruler")).toContainText("round 2 of 2")
   const reviewed = page.getByTestId("reviewed-by")
-  await page.getByTestId("second-opinion").locator(":scope > summary").click()
+  await openFact(page, "second-opinion")
   await expect(reviewed.getByTestId("review-status-pill")).toContainText("Reviewing")
   await expect(reviewed.getByTestId("review-panel").locator("[data-agent-mark]")).toHaveCount(3)
   await expect(
@@ -72,10 +72,10 @@ test("a review panel shows its round, its reviewers as marks and who backs each 
   // Folded in: the tally, and under each finding who backs it before the planner's answer.
   await page.goto("/app-demo/?moment=plan-approve&plan-entry=panel-findings#/task/demo/01-plan.md")
   const done = page.getByTestId("reviewed-by")
-  await expect(page.getByTestId("second-opinion")).toContainText(
+  await openFact(page, "second-opinion")
+  await expect(page.locator('.tb-ruler [data-fact="second-opinion"]')).toContainText(
     "3 reviewers read it, 2 changes taken",
   )
-  await page.getByTestId("second-opinion").locator(":scope > summary").click()
   await expect(done.getByTestId("review-status-pill")).toHaveText(
     "4 resolved (2 taken, 1 kept, 1 asked)",
   )
@@ -103,8 +103,7 @@ test("an authored long answer remains complete and stays within a narrow Plan", 
   page,
 }) => {
   await page.goto("/app-demo/?moment=plan-approve&plan-entry=long-answer#/task/demo/01-plan.md")
-  const record = page.getByTestId("decided-with-you")
-  await record.locator(":scope > summary").click()
+  const record = await openFact(page, "decided-with-you")
   const full = record.locator(".stop-decided")
   await expect(full).toContainText("Original ending retained exactly.")
   expect((await full.textContent())?.trim().split(/\s+/).length).toBeGreaterThan(800)
@@ -129,8 +128,8 @@ test("the Plan review reader returns to the Plan without submitting a decision",
 }) => {
   await openMoment(page, "plan-approve", "01-plan.md")
   const step = page.getByTestId("step-page")
-  await step.getByTestId("second-opinion").locator(":scope > summary").click()
-  await step.getByRole("button", { name: "Full review" }).click()
+  const review = await openFact(page, "second-opinion")
+  await review.getByRole("button", { name: "Full review" }).click()
   await expect(page.getByRole("button", { name: "Back to Plan", exact: true })).toBeVisible()
   await page.getByRole("button", { name: "Back to Plan", exact: true }).focus()
   await page.keyboard.press("Enter")

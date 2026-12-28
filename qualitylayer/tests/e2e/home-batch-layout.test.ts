@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test"
 import { join } from "node:path"
+import { waitForQuestion } from "../helpers/app-by-selector.ts"
 import { findChrome, launchChrome, skipAppTour } from "../helpers/chrome.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
 import { seedLegacyHomeBatch } from "../helpers/legacyHomeBatch.ts"
 import { ensureBuilt, tmpRepo } from "../helpers/tmpRepo.ts"
-import { answerHereInstead } from "../release/person-actions.ts"
 
 test("a fresh QL task has its named sidebar entry and its Plan step page before its first question", async () => {
   await ensureBuilt()
@@ -40,7 +40,7 @@ test("a fresh QL task has its named sidebar entry and its Plan step page before 
       `${server.base}/?token=${server.token}#/task/${encodeURIComponent(tasks[0]?.id ?? "")}/01-plan.md`,
     )
     await page.waitFor(
-      "document.querySelector('[data-testid=sidebar]')?.textContent.includes('Activity report export') && document.querySelector('[data-testid=step-page][data-step=plan]')?.textContent.includes('The Plan opens here when it is ready.') && document.querySelector('[data-testid=task-view]')?.textContent.includes('CSV export') && document.querySelector('.ir-inline-steps .q-tab[aria-current=step]')?.textContent.trim()==='Plan'",
+      "document.querySelector('[data-testid=sidebar]')?.textContent.includes('Activity report export') && document.querySelector('[data-testid=step-page][data-step=plan]')?.textContent.includes('The Plan opens here when it is ready.') && document.querySelector('[data-testid=task-view]')?.textContent.includes('CSV export') && document.querySelector('[data-testid=task-steps] nav .tb-step[aria-current=step]')?.textContent.trim()==='Plan'",
     )
     expect(
       await page.evaluate<number>(
@@ -73,7 +73,7 @@ test("a fresh QL task has its named sidebar entry and its Plan step page before 
         ])
       ).json.ok,
     ).toBe(true)
-    await answerHereInstead(page)
+    await waitForQuestion(page)
     await page.waitFor(
       "document.querySelector('[data-testid=question-batch]')?.textContent.includes('Which export format?')",
     )
@@ -94,7 +94,7 @@ test("a fresh QL task has its named sidebar entry and its Plan step page before 
       ),
     ).toBe(0)
     await page.click(homeRow)
-    await answerHereInstead(page)
+    await waitForQuestion(page)
     await page.waitFor(
       "document.querySelector('[data-testid=question-batch]')?.textContent.includes('Which export format?')",
     )

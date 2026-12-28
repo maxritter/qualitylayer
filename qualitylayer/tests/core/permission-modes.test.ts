@@ -47,8 +47,15 @@ const MODES = {
     ["bypass", ["--permission-mode", "bypassPermissions"], "bypass"],
   ],
   codex: [
-    ["on-request", ["--sandbox", "workspace-write", "--ask-for-approval", "on-request"], "own"],
-    ["ask", ["-s", "read-only", "-a", "on-request"], "own"],
+    [
+      "on-request",
+      [
+        ...["-c", 'approvals_reviewer="user"'],
+        ...["--sandbox", "workspace-write", "--ask-for-approval", "on-request"],
+      ],
+      "own",
+    ],
+    ["ask", ["-c", 'approvals_reviewer="user"', "-s", "read-only", "-a", "on-request"], "own"],
     ["auto-review", ["--approve-for-me"], "fewer"],
     ["full-access", ["--dangerously-bypass-approvals-and-sandbox"], "bypass"],
   ],

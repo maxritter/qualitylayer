@@ -12,7 +12,7 @@ export function FactoryCycle() {
     <section id="factory-cycle" className="ed-section mx-wrap" aria-labelledby="fc-h">
       <div className="ed-head">
         <h2 id="fc-h">Your local software factory</h2>
-        <p>A factory defines the steps, the checks and where it stops for you. Every stop is one page to read. Standard needs no YAML.</p>
+        <p>A factory defines the steps, the checks and where it stops for you. Standard needs no YAML.</p>
       </div>
       <figure className="fd-frame" aria-label="Your local software factory cycle">
         <img

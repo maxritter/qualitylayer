@@ -10,10 +10,6 @@ import { Card, CardGroup, Note, Tip, Screenshot, NextSteps } from "@site/src/com
 
 QualityLayer takes a change through three steps with your own coding agent: **Plan**, **Implement** and **Verify**. You approve the Plan before any code, and the finished change at the end.
 
-You read pages. Agents do the work between. Wherever a factory needs you, your agent draws one page you understand in one read. Wherever agents work, you see a short list.
-
-This is the **Standard factory**, and it needs no setup. To change the stages, checks or approvals, commit a [custom factory](factories/index.mdx) to Git. [The story of version 16](/blog/software-factories-as-code)
-
 <Screenshot name="home" alt="Home in the QualityLayer App: two tasks wait for you, one is building" />
 
 ## Start here
@@ -32,8 +28,10 @@ This is the **Standard factory**, and it needs no setup. To change the stages, c
 <CardGroup cols={3}>
   <Card title="Plan" icon="network" tone="plan" href="/docs/steps/plan">Your agent reads the code, asks what only you can answer and draws the Plan as one page. **You approve it.**</Card>
   <Card title="Implement" icon="code-xml" tone="implement" href="/docs/steps/implement">Your agent builds the approved Plan, tests first. Nothing is committed unless you ask.</Card>
-  <Card title="Verify" icon="shield-check" tone="verify" href="/docs/steps/verify">Your checks run locally. On larger or security-sensitive changes, a separate agent reviews the result. A second page shows what was built and how it was proven. **You approve it.**</Card>
+  <Card title="Verify" icon="shield-check" tone="verify" href="/docs/steps/verify">Your checks run, and a separate agent reviews larger changes. A second page shows what was built, what is different from the Plan and what was tested. **You approve it.**</Card>
 </CardGroup>
+
+This is the **Standard factory**, and it needs no setup. To change the stages, checks or approvals, commit a [custom factory](factories/index.mdx) to Git. [The story of version 16](/blog/software-factories-as-code)
 
 <Tip>A [pull request](steps/pull-request.mdx) is optional. After approval, press **Create pull request** to review the files and confirm what to publish. You merge it on your host.</Tip>
 
@@ -41,14 +39,14 @@ This is the **Standard factory**, and it needs no setup. To change the stages, c
   <a href="/app-demo/?story&guide">
     <picture>
       <source media="(prefers-reduced-motion: reduce)" srcSet="/img/app/board-light.webp" />
-      <img src="https://qualitylayer-media.max-ritter.workers.dev/readme-walkthrough-light-v2026122601.webp" alt="A billing idea moves from Board to an agent, through Plan, Implement and Verify, and into a pull request." loading="lazy" width="1206" height="750" />
+      <img src="https://qualitylayer-media.max-ritter.workers.dev/readme-walkthrough-light-v2026122701.webp" alt="A billing idea moves from Board to an agent, through Plan, Implement and Verify, and into a pull request." loading="lazy" width="1206" height="750" />
     </picture>
     <picture>
       <source media="(prefers-reduced-motion: reduce)" srcSet="/img/app/board-dark.webp" />
-      <img src="https://qualitylayer-media.max-ritter.workers.dev/readme-walkthrough-dark-v2026122601.webp" alt="A billing idea moves from Board to an agent, through Plan, Implement and Verify, and into a pull request." loading="lazy" width="1206" height="750" />
+      <img src="https://qualitylayer-media.max-ritter.workers.dev/readme-walkthrough-dark-v2026122701.webp" alt="A billing idea moves from Board to an agent, through Plan, Implement and Verify, and into a pull request." loading="lazy" width="1206" height="750" />
     </picture>
   </a>
-  <figcaption>From a Board idea to a pull request. <a href="/app-demo/?story&guide">Try the demo</a> · <a href="https://qualitylayer-media.max-ritter.workers.dev/overview.mp4" target="_blank" rel="noopener noreferrer">Watch the 5:29 film</a></figcaption>
+  <figcaption>From a Board idea to a pull request. <a href="/app-demo/?story&guide">Try the demo</a> · <a href="https://qualitylayer-media.max-ritter.workers.dev/overview-v2026122701.mp4" target="_blank" rel="noopener noreferrer">Watch the 5:29 film</a></figcaption>
 </figure>
 
 ## Kinds of task {#choose-how-to-work}
@@ -62,7 +60,7 @@ This is the **Standard factory**, and it needs no setup. To change the stages, c
 
 ## Your agents {#who-it-is-for}
 
-Claude Code, Codex, Cursor, Grok, Antigravity, Pi, Oh My Pi, OpenCode and GitHub Copilot [run natively](agents/native.mdx). Any other agent [uses the CLI](agents/other.mdx). Each keeps its own login and provider.
+Claude Code, Codex, Cursor, Grok, Antigravity, Pi, Oh My Pi, OpenCode and GitHub Copilot [run natively](agents/native.mdx); any other agent [uses the CLI](agents/other.mdx). Each keeps its own login and provider.
 
 <Note><span id="how-it-fits-together"></span>Each task lives in a folder under `docs/plans/`: the pages you read, and the exact agreement and records in Markdown. Files stay on disk when you uninstall ([files and privacy](reference/files.mdx#documents)).</Note>
 

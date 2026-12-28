@@ -1,0 +1,235 @@
+/* Settings › Sharing: rows of links with their buttons, and the one row of tools above a long list. */
+.sh-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.sh-icons {
+  display: inline-flex;
+}
+.sh-gap {
+  width: 28px;
+}
+.sh-icons .q-btn {
+  color: var(--ql-text-muted);
+}
+.sh-icons .q-btn:hover {
+  color: var(--ql-text);
+}
+.sh-icons [aria-disabled="true"],
+.sh-icons [aria-disabled="true"]:hover {
+  color: var(--ql-text-muted);
+  opacity: 0.4;
+  cursor: default;
+}
+.sh-row {
+  border-top: 1px solid var(--ql-line);
+}
+.q-sg-h + .sh-row,
+.sh-tools + .sh-row,
+.sh-tools + .q-sr {
+  border-top: 0;
+}
+.sh-row .q-sr {
+  min-height: 62px;
+  border-top: 0;
+}
+/* A title takes the room its buttons leave; a long one ends in an ellipsis. */
+.sh-row .q-sr:has(> .q-sr-c) > .q-sr-l {
+  max-width: none;
+}
+.sh-row .q-sr-n {
+  display: flex;
+  min-width: 0;
+}
+.sh-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sh-row[data-state="deleted"] .sh-title {
+  color: var(--ql-text-dim);
+}
+.sh-row[data-under] {
+  background: var(--ql-bg-sunken);
+}
+.sh-row[data-under] .q-sr {
+  min-height: 50px;
+  padding-block: 8px;
+  padding-left: 39px;
+}
+.sh-row[data-picking] {
+  display: flex;
+}
+.sh-row[data-picking] .q-sr {
+  flex: 1;
+  min-width: 0;
+  padding-left: 0;
+}
+.sh-row[data-picking][data-under] .q-sr {
+  padding-left: 23px;
+}
+.sh-tick {
+  display: grid;
+  flex: none;
+  width: 41px;
+  place-items: center;
+  padding-left: 4px;
+}
+:is(.sh-tick, .sh-all) input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--ql-accent);
+}
+.sh-ends {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ql-text-muted);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.sh-lock {
+  display: inline-flex;
+  color: var(--ql-text-dim);
+}
+.sh-changed {
+  color: var(--ql-text);
+}
+.sh-gone svg {
+  display: inline;
+  margin-right: 6px;
+  vertical-align: -2px;
+}
+.sh-tools > svg {
+  flex: none;
+}
+.sh-says svg {
+  display: inline;
+  margin-right: 6px;
+  vertical-align: -2px;
+}
+.sh-more {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ql-text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+.sh-more:hover {
+  color: var(--ql-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.sh-more svg {
+  display: inline;
+  margin-right: 2px;
+  vertical-align: -2px;
+  transition: transform 0.15s var(--ql-ease);
+}
+.sh-more[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+.sh-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 54px;
+  margin: 0;
+  padding: 9px 16px;
+  border: 0;
+  border-bottom: 1px solid var(--ql-line);
+  font-size: 13px;
+}
+.sh-tools .q-md-find {
+  border-color: var(--ql-border);
+}
+.sh-tools .q-md-find input {
+  flex: 1;
+}
+.sh-show {
+  flex: none;
+  width: 216px;
+}
+.sh-clear {
+  display: grid;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.sh-clear:hover {
+  background: var(--ql-surface-2);
+  color: var(--ql-text);
+}
+.sh-says {
+  flex: 1;
+  min-width: 0;
+  color: var(--ql-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.sh-says b {
+  color: var(--ql-text);
+  font-weight: 550;
+}
+.sh-bad {
+  color: var(--ql-danger);
+}
+.sh-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-right: 8px;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+.sh-progress {
+  width: 200px;
+  height: 6px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 99px;
+  appearance: none;
+  background: var(--ql-surface-3);
+}
+.sh-progress::-webkit-progress-bar {
+  background: var(--ql-surface-3);
+}
+.sh-progress::-webkit-progress-value {
+  background: var(--ql-accent);
+}
+.sh-progress::-moz-progress-bar {
+  background: var(--ql-accent);
+}
+.sh-far {
+  padding-top: 10px;
+  border-top: 1px solid var(--ql-line);
+}
+.sh-commands {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 2px 16px 14px;
+  font-size: 12.5px;
+}
+.sh-commands > div {
+  display: grid;
+  grid-template-columns: 270px 1fr;
+}
+.sh-commands dt {
+  font-family: var(--font-mono);
+}
+.sh-commands dd {
+  margin: 0;
+  color: var(--ql-text-muted);
+}

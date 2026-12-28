@@ -4,33 +4,9 @@
    the --ql-* tokens, so both themes follow. Blue = action or an agent, amber = your turn,
    violet = what the agents checked, red = a failure only. */
 
-/* A phone's shell bar names the task beside its tools. The agent chip keeps its status dot there,
-   without its pill and chevron (its name and state stay in its label and its panel), so the title
-   keeps its first words: on a 390 px bar the task's name wins over the agent's. */
-@media (max-width: 480px) {
-  [data-testid="top-bar"] .ir-agent-chip {
-    flex: none;
-    gap: 0;
-    padding: 0 2px;
-    border-color: transparent;
-    background: transparent;
-  }
-  [data-testid="top-bar"] .ir-agent-chip > b,
-  [data-testid="top-bar"] .ir-agent-chip > .ir-agent-chevron {
-    display: none;
-  }
-  /* The room left goes to the title, not to the spacer after it. */
-  [data-testid="top-bar"]:has([data-testid="task-header-actions"]) > b + span {
-    flex: none;
-  }
-}
 /* Outside the layer, so the page background wins over every sidebar rule inside it. */
 .q-side {
   background: var(--ql-bg);
-}
-/* A step the task did not run (an adopted plan): its tab reads dimmer than a step still to come. */
-.q-tab[data-tone="skip"] {
-  color: var(--ql-text-dim, var(--ql-text-muted));
 }
 
 @layer components {
@@ -924,25 +900,6 @@
     gap: 10px;
     margin-left: auto;
   }
-
-  /* ── The task header ──────────────────────────────────── */
-  .q-head {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 16px 32px 0;
-  }
-  .q-title {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-width: 0;
-    margin: 0;
-    font-size: 20px;
-    font-weight: 600;
-    letter-spacing: -0.02em;
-  }
   .q-sub {
     display: flex;
     flex-wrap: wrap;
@@ -966,93 +923,6 @@
   }
   .q-chip.mono {
     font-family: var(--font-mono);
-  }
-  .q-tools {
-    display: flex;
-    flex: 0 1 auto;
-    min-width: 0;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 8px;
-  }
-
-  /* A long status gives way to the task's name when the sidebar takes some of the room. */
-  @container (max-width: 680px) {
-    .q-head:not(.pinned) {
-      flex-wrap: wrap;
-    }
-    .q-head:not(.pinned) > div:first-child {
-      flex-basis: 100%;
-    }
-    .q-head .q-tools .q-st .mt {
-      display: none;
-    }
-  }
-
-  /* ── Step tabs ────────────────────────────────────────── */
-  .q-tabs {
-    display: flex;
-    align-items: flex-end;
-    gap: 4px;
-    padding: 14px 32px 0;
-    border-bottom: 1px solid var(--ql-line);
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .q-tab {
-    position: relative;
-    display: flex;
-    flex: none;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: -1px;
-    padding: 8px 12px 10px;
-    border: 0;
-    border-bottom: 2px solid transparent;
-    background: none;
-    color: var(--ql-text-muted);
-    font: inherit;
-    font-size: 13.5px;
-    cursor: pointer;
-    white-space: nowrap;
-  }
-  .q-tab:hover {
-    color: var(--ql-text);
-  }
-  .q-tab[aria-selected="true"] {
-    border-bottom-color: var(--ql-text);
-    color: var(--ql-text);
-  }
-  .q-tab[aria-disabled="true"]:not([aria-selected="true"]) {
-    color: var(--ql-text-dim);
-  }
-  .q-tab:focus-visible {
-    outline: 2px solid var(--ql-accent);
-    outline-offset: -2px;
-    border-radius: 4px;
-  }
-  .q-tab .n {
-    padding: 0 6px;
-    border: 1px solid var(--ql-amber-line);
-    border-radius: 999px;
-    color: var(--ql-amber-ink);
-    font-family: var(--font-mono);
-    font-size: 12px;
-    line-height: 16px;
-  }
-  .q-tab .t {
-    color: var(--ql-text-dim);
-    font-family: var(--font-mono);
-    font-size: 12px;
-  }
-  .q-gap {
-    flex: none;
-    width: 18px;
-    margin: 0 2px 19px;
-    border-top: 1px dashed var(--ql-border-strong);
-  }
-  .q-gap.waiting {
-    border-top-color: var(--ql-amber);
   }
 
   /* ── The command box ──────────────────────────────────── */
@@ -1271,44 +1141,15 @@
   /* ── Narrow windows: below 900 px ─────────────────────── */
   @media (max-width: 899.98px) {
     .q-step,
-    .q-head,
-    .q-tabs,
     .q-body,
     .q-trouble {
       padding-left: 20px;
       padding-right: 20px;
     }
-    /* The switch wraps below the steps instead of hiding past the edge; the steps scroll themselves. */
-    .q-tabs {
-      flex-wrap: wrap;
-      overflow-x: visible;
-    }
-    .q-tabs > [role="tablist"] {
-      min-width: 0;
-      max-width: 100%;
-      overflow-x: auto;
-      scrollbar-width: none;
-    }
-    .q-head {
-      flex-wrap: wrap;
-    }
-    .q-head .q-tools {
-      flex: 0 1 auto;
-      min-width: 0;
-    }
     .q-step .act {
       margin-left: 0;
       flex-basis: 100%;
       flex-wrap: wrap;
-    }
-    /* The top bar already names the task; the header keeps its title for screen readers only. */
-    .q-head .q-title {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
     }
     .q-step .say {
       white-space: normal;
@@ -1331,7 +1172,6 @@
   }
   @media (max-width: 680px) {
     .q-btn,
-    .q-tab,
     .q-sitem {
       min-height: 44px;
     }

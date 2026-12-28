@@ -9,23 +9,31 @@ import {
   LASTING_CONFIG,
   LASTING_NAME_MAX,
   PROJECT_ARTIFACTS,
+  TASK_ARTIFACTS,
   withMeta,
   withTitle,
 } from "../artifact/format.ts"
 import { readLasting } from "../artifact/lasting.ts"
 import { appearing, ensureFolders, taken } from "../artifact/lasting-files.ts"
-import { type ArtifactHome, excludeArtifacts, findArtifact } from "../artifact/store.ts"
+import {
+  type ArtifactHome,
+  artifactFolder,
+  excludeArtifacts,
+  findArtifact,
+} from "../artifact/store.ts"
 import { mutateArtifact } from "../artifact/workspace.ts"
-import { ensureProjectRegistered, workspaceFolder } from "../artifact/workspace-adopt.ts"
+import { ensureProjectRegistered } from "../artifact/workspace-adopt.ts"
 import { exportName } from "../export/prepare.ts"
 import { ARTIFACT_SOURCE_MAX_BYTES } from "../home-caps.ts"
 import { trimEndCharacters } from "../text-boundaries.ts"
+import { arriving, clearBroken } from "./arrival.ts"
 import { type Bundle, type SharedFile, textOf } from "./bundle.ts"
-import { type NextCanvas, nextCanvas, type OpenedCanvas, readCanvas } from "./open-canvas.ts"
+import { withBeside } from "./open-beside.ts"
+import { type OpenedCanvas, readCanvas } from "./open-canvas.ts"
+import { neutralName } from "./paths.ts"
+import { placeOfAddress } from "./records.ts"
 import { shareRefused } from "./refusal.ts"
-import type { SharedComment } from "./types.ts"
-
-export type ProjectHome = Extract<ArtifactHome, { scope: "project" }>
+import type { Lineage, SharedComment } from "./types.ts"
 
 /** What of a shared page becomes an artifact. */
 export type OpenedPage = Pick<Bundle, "shape" | "title" | "purpose" | "entry" | "files"> & {
@@ -64,16 +72,25 @@ export function plainPage(html: string, title: string): Result<OpenedPage> {
 /** Names with a meaning of their own: a task's pages, a design fixed in a plan, a picture in the chat. */
 export const RESERVED = /^(?:page|selection|show-me)-/
 
+/** What a page is called here. A folder says in its name that it was shared, whatever its title is. */
+export function nameFor({ title, shape }: Pick<OpenedPage, "title" | "shape">): string {
+  const named = neutralName(exportName(title)).slice(0, LASTING_NAME_MAX - 15)
+  const plain = trimEndCharacters(named, "-") || "page"
+  const marked = plain === "page" || shape !== "page" || RESERVED.test(plain)
+  return marked && !plain.startsWith("shared-") ? `shared-${plain}` : plain
+}
+
 /** A free name for the page. The Library's names count too: one name finds one artifact. */
-async function freeName(ctx: Ctx, home: ProjectHome, title: string): Promise<string> {
-  const plain = trimEndCharacters(exportName(title).slice(0, LASTING_NAME_MAX - 8), "-")
-  const base = RESERVED.test(plain) ? `shared-${plain}` : plain || "shared-page"
-  const folder = join(home.root, PROJECT_ARTIFACTS)
+async function freeName(ctx: Ctx, home: ArtifactHome, page: OpenedPage): Promise<string> {
+  const base = nameFor(page)
+  const folder = artifactFolder(home)
+  const inLibrary = async (name: string) =>
+    home.scope === "project" && (await readLasting(home.root, name, { includeDeleted: true })).ok
   for (let count = 1; ; count++) {
     const name = count === 1 ? base : `${base}-${count}`
     const free =
       (await findArtifact(ctx, home, name)) === null &&
-      !(await readLasting(home.root, name, { includeDeleted: true })).ok &&
+      !(await inLibrary(name)) &&
       !(await taken(join(folder, name))) &&
       !(await taken(join(folder, `${name}.html`)))
     if (free) return name
@@ -93,6 +110,8 @@ export const configText = (page: OpenedPage, before: object = {}): string => {
     title,
     purpose,
     entry: entryOf(page),
+    // Whoever packs it takes no longer over it than over any page of someone else's.
+    received: true,
   }
   return `${JSON.stringify(config, null, 2)}\n`
 }
@@ -127,61 +146,10 @@ export const describedPage = ({ title, purpose, files }: OpenedPage): string => 
     : withMeta(withTitle(html, title), "description", purpose)
 }
 
-async function canvasesFor(
-  ctx: Ctx,
-  home: ArtifactHome,
-  file: string,
-  { shape, entry, files, canvases, comments }: OpenedPage,
-): Promise<NextCanvas[]> {
-  const folder = shape === "folder"
-  const main = folder ? entry : "index.html"
-  const own = new Set(folder ? files.map(({ path }) => path) : [main])
-  const pageOf = ({ page }: SharedComment) => (page !== undefined && own.has(page) ? page : main)
-  const pages = new Set([
-    ...canvases.keys().filter((page) => own.has(page)),
-    ...comments.map(pageOf),
-  ])
-  return Promise.all(
-    [...pages].map((page) =>
-      nextCanvas(ctx, home, folder ? `${dirname(file)}/${page}` : file, {
-        canvas: canvases.get(page) ?? null,
-        comments: comments.filter((comment) => pageOf(comment) === page),
-      }),
-    ),
-  )
-}
-
-/**
- * Puts everything that stands beside the pages in place (each canvas with its page, a comment with the
- * page it names), then the pages with `put`. When either fails, what stood beside them is as it was.
- */
-export async function withBeside<T>(
-  ctx: Ctx,
-  home: ArtifactHome,
-  { file, page }: { file: string; page: OpenedPage },
-  put: () => Promise<Result<T>>,
-): Promise<Result<T>> {
-  await workspaceFolder(ctx, home)
-  const canvases = await canvasesFor(ctx, home, file, page)
-  const undo = async () => {
-    for (const { path, before } of canvases)
-      await (before === null ? ctx.fs.remove(path) : ctx.fs.atomicWrite(path, before))
-  }
-  try {
-    for (const { path, text } of canvases) await ctx.fs.atomicWrite(path, text)
-    const done = await put()
-    if (!done.ok) await undo()
-    return done
-  } catch (cause) {
-    await undo()
-    throw cause
-  }
-}
-
 /** Writes the pages of a new artifact, whole or not at all. */
 async function putNew(
   ctx: Ctx,
-  home: ProjectHome,
+  home: ArtifactHome,
   { name, file }: { name: string; file: string },
   page: OpenedPage,
 ): Promise<Result<{ name: string; file: string }>> {
@@ -193,30 +161,44 @@ async function putNew(
     })
     return written.ok ? ok({ name, file }) : written
   }
-  await appearing(join(home.root, PROJECT_ARTIFACTS, name), async (staging) => {
+  await appearing(join(artifactFolder(home), name), async (staging) => {
     await writeFiles(staging, page)
     await writeFile(join(staging, LASTING_CONFIG), configText(page))
   })
   return ok({ name, file })
 }
 
-/** A new artifact of the project, only on this computer. */
+/** Where the artifacts of a project or of a task stand, ready for a new one. */
+async function readyFolder(ctx: Ctx, home: ArtifactHome): Promise<string> {
+  const task = home.scope === "task"
+  if (!task) await ensureProjectRegistered(ctx, home)
+  const [root, folder] = task ? [home.dir, TASK_ARTIFACTS] : [home.root, PROJECT_ARTIFACTS]
+  const problem = await ensureFolders(root, folder.split("/"))
+  if (problem !== null) throw new Error(problem)
+  const common = await ctx.git.commonDir(home.root ?? root)
+  if (common !== null) await excludeArtifacts(ctx, common, home.scope)
+  return folder
+}
+
+/** A new artifact of the project or the task, only on this computer. `id`: how the App knows either. */
 export async function openAsNew(
   ctx: Ctx,
-  home: ProjectHome,
-  page: OpenedPage,
+  { home, repoId, id }: { home: ArtifactHome; repoId: string; id: string },
+  { page, lineage }: { page: OpenedPage; lineage?: Lineage | undefined },
 ): Promise<Result<{ name: string; file: string }>> {
   try {
-    await ensureProjectRegistered(ctx, home)
-    const problem = await ensureFolders(home.root, PROJECT_ARTIFACTS.split("/"))
-    if (problem !== null) throw new Error(problem)
-    const name = await freeName(ctx, home, page.title)
+    const folder = await readyFolder(ctx, home)
+    await clearBroken(ctx, repoId, artifactFolder(home))
+    const name = await freeName(ctx, home, page)
     const at = page.shape === "page" ? `${name}.html` : `${name}/${entryOf(page)}`
-    const file = `${PROJECT_ARTIFACTS}/${at}`
-    const common = await ctx.git.commonDir(home.root)
-    if (common !== null) await excludeArtifacts(ctx, common, "project")
-    return await withBeside(ctx, home, { file, page }, () =>
-      putNew(ctx, home, { name, file }, page),
+    const file = `${folder}/${at}`
+    const { scope } = home
+    const { title, comments } = page
+    return await arriving(
+      ctx,
+      placeOfAddress({ scope, id, file }),
+      { title, comments, lineage },
+      () => withBeside(ctx, home, { file, page }, () => putNew(ctx, home, { name, file }, page)),
     )
   } catch (cause) {
     return openFailed(cause)

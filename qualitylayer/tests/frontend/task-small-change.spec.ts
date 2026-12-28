@@ -20,7 +20,7 @@ test("verify-checking: the first round is not named, and the header has no count
 }) => {
   await openMoment(page, "verify-checking")
   await expect(page.getByTestId("stage-list")).toBeVisible()
-  await expect(page.getByTestId("step-meta")).not.toContainText("round")
+  await expect(page.getByTestId("task-facts")).not.toContainText("round")
   await expect(page.getByTestId("fact-row")).toHaveCount(0)
   await geometry(page)
   await accessibleWithin(page, STEP)
@@ -30,8 +30,8 @@ test("verify-rechecking: the review opens with the page of the model and no roun
   page,
 }) => {
   await openMoment(page, "verify-rechecking")
-  const gist = page.getByTestId("step-gist")
-  await expect(gist).toContainText("rechecking")
+  const gist = page.getByTestId("task-head")
+  await expect(gist).toContainText(/Code changed\s*since this was checked/)
   await expect(page.getByTestId("review-unverified")).toHaveCount(0)
   await expect(page.getByTestId("rounds-meter")).toHaveCount(0)
   await geometry(page)

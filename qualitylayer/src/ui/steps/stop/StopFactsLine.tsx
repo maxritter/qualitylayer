@@ -1,5 +1,5 @@
-// QualityLayer's line of facts above a stop's page. It comes from the records only, and stands outside
-// the page's own frame, so it is what an approval rests on. A click shows the rows behind it.
+// QualityLayer's own facts of a stop, in the task's first row. They come from the records only, and
+// stand outside the page's own frame, so they are what an approval rests on. A click shows what is behind.
 
 import {
   CircleSlashIcon,
@@ -10,13 +10,11 @@ import {
 } from "lucide-react"
 import type { ReactNode } from "react"
 import { KEPT_RED } from "../../../core/stop/facts-words.ts"
-import type { ProofRow, StopFacts } from "../../../core/stop/types.ts"
+import type { StopFacts } from "../../../core/stop/types.ts"
+import { BarFact } from "../../shell/bar-slots.tsx"
 
-/** What stands behind a count: how to get there, and whether a list under the header shows it now. */
-export type Behind = { open: () => void; expanded?: boolean }
-
-/** More points than this are a bar nobody can count; the number says it alone. */
-const TICKS_UP_TO = 24
+/** What stands behind a count: a place further down the page, or a list under the row. */
+export type Behind = { open: () => void } | { panel: ReactNode }
 
 type FactKey = "points" | "checks" | "failed" | "not-run" | "red" | "kept" | "moved"
 
@@ -37,6 +35,8 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 export function factChips(facts: StopFacts): FactChip[] {
   const { points, checks, notRun, red, moved } = facts
   const chips: FactChip[] = []
+  // Only a result without a stain has passed "all" of them.
+  const clean = notRun.length + red.length === 0 && !moved && (points?.failed ?? 0) === 0
   if (points !== null && points.total > 0)
     chips.push({
       key: "points",
@@ -57,7 +57,7 @@ export function factChips(facts: StopFacts): FactChip[] {
   else if (checks !== null && checks.passed > 0)
     chips.push({
       key: "checks",
-      strong: notRun.length + red.length > 0 ? plural(checks.passed, "check") : "All checks",
+      strong: clean ? "All checks" : plural(checks.passed, "check"),
       words: "passed",
       opens: "checks",
     })
@@ -105,61 +105,32 @@ const ICONS: Record<FactKey, LucideIcon> = {
   moved: HistoryIcon,
 }
 
-const PROVEN = new Set<ProofRow["state"]>(["proven", "confirmed"])
-
-function Ticks({ rows }: { rows: readonly ProofRow[] }) {
-  if (rows.length < 2 || rows.length > TICKS_UP_TO) return null
-  return (
-    <i className="bd-ticks" aria-hidden="true">
-      {rows.map(({ point, state }) => (
-        <i key={point} className={PROVEN.has(state) ? undefined : "todo"} />
-      ))}
-    </i>
-  )
-}
+const TONE = { danger: "bad", warn: "warn" } as const
 
 export function StopFactsLine({
   facts,
-  proof,
   behind,
 }: {
   facts: StopFacts
-  proof: readonly ProofRow[]
   /** A count with nothing behind it is plain text. */
   behind: { proof?: Behind | undefined; checks?: Behind | undefined }
 }): ReactNode {
-  const chips = factChips(facts)
-  if (chips.length === 0) return null
-  return (
-    <ul className="bd-facts stop-facts" aria-label={facts.words} data-testid="stop-facts">
-      {chips.map(({ key, strong, words, tone, opens, title }) => {
-        const Icon = ICONS[key]
-        const to = opens === undefined ? undefined : behind[opens]
-        const body = (
-          <>
-            <Icon aria-hidden="true" />
-            <b>{strong}</b>
-            <span>{words}</span>
-            {key === "points" ? <Ticks rows={proof} /> : null}
-          </>
-        )
-        return (
-          <li key={key} data-tone={tone} title={title}>
-            {to === undefined ? (
-              body
-            ) : (
-              <button
-                type="button"
-                className="bd-fjump"
-                onClick={to.open}
-                aria-expanded={to.expanded}
-              >
-                {body}
-              </button>
-            )}
-          </li>
-        )
-      })}
-    </ul>
-  )
+  return factChips(facts).map(({ key, strong, words, tone, opens, title }, at) => {
+    const to = opens === undefined ? undefined : behind[opens]
+    return (
+      <BarFact
+        key={key}
+        id={`stop-${key}`}
+        rank={at}
+        icon={ICONS[key]}
+        strong={strong}
+        words={words}
+        tone={tone && TONE[tone]}
+        title={title}
+        onOpen={to && "open" in to ? to.open : undefined}
+      >
+        {to && "panel" in to ? to.panel : undefined}
+      </BarFact>
+    )
+  })
 }

@@ -26,13 +26,7 @@ export async function designHtml(entry: ArtifactFile, section?: string): Promise
   // It brings the App's components along, so only a command that draws a design loads it.
   const { exportDesignInertHtml } = await import("../../core/design/export-html.ts")
   try {
-    return ok(
-      exportDesignInertHtml(
-        entry.name,
-        loaded.data.model,
-        address ? { ...address, fidelity: "high" } : undefined,
-      ),
-    )
+    return ok(exportDesignInertHtml(entry.name, loaded.data.model, address ?? undefined))
   } catch (cause) {
     return badArgs(cause instanceof Error ? cause.message : String(cause))
   }
@@ -55,7 +49,6 @@ export async function designPages(
   try {
     const states = chosen.map((screen) => ({
       ...screen,
-      fidelity: "high" as const,
       playHotspots: false,
     }))
     return ok(designExportPages(title, model, states))

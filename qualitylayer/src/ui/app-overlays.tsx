@@ -55,13 +55,14 @@ export type AppOverlaysProps = {
   newTaskAgent: DefaultsAgent | null
   newTaskKind: NewKind | undefined
   newTaskFactory: FactoryStart | null
-  /** Open shared, and the plan it handed to New task. */
+  /** Open shared, and the page it handed to New task. */
   shared: Pick<
     ReturnType<typeof useNewTaskControls>,
     | "sharedAsk"
     | "closeShared"
     | "openShared"
     | "openNewTaskFromShared"
+    | "backToShared"
     | "newTaskShared"
     | "newTaskAnchor"
   >
@@ -108,6 +109,7 @@ function AppNewTaskAndProjectOverlays({
           initialKind={p.newTaskKind}
           initialFactory={p.newTaskFactory}
           initialShared={p.shared.newTaskShared}
+          {...(p.shared.newTaskShared ? { onBackToShared: p.shared.backToShared } : {})}
         />
       ) : null}
       {p.shared.sharedAsk !== null && !p.newTaskAfterNav ? (
@@ -118,7 +120,7 @@ function AppNewTaskAndProjectOverlays({
           folderApi={folderApi}
           canChoose={p.runs?.support?.canConfigure === true}
           anchor={p.shared.newTaskAnchor}
-          onPlan={p.shared.openNewTaskFromShared}
+          onStart={p.shared.openNewTaskFromShared}
           onOpened={(opened) => {
             p.shared.closeShared()
             p.go(openedRoute(opened))

@@ -172,7 +172,7 @@ export async function codeDiffCode(
  */
 export function codeDiff(range: string, leaveOut: readonly string[] = []): string {
   // Another build's files on the same branch (`otherTasksOnly`) are not this change.
-  const others = leaveOut.map((path) => ` ${shellQuote(`:(exclude)${path}`)}`).join("")
+  const others = leaveOut.map((path) => ` ${shellQuote(`:(exclude,literal)${path}`)}`).join("")
   return `git diff ${range} -- . ':(exclude)docs/plans/**'${others}`
 }
 

@@ -3,6 +3,7 @@
 
 import type { Item } from "../core/items.ts"
 import { ItemMedia } from "./ItemMedia.tsx"
+import type { TaskSurfaceProps } from "./interaction/props.ts"
 import { forAgentOf } from "./step-page/StepTools.tsx"
 import { useRecommendationReview } from "./steps/plan/RecommendationReview.tsx"
 import { useFeedbackGuard } from "./steps/verify/FeedbackGuard.tsx"
@@ -102,41 +103,46 @@ export function useTaskViewParts(given: TaskViewProps) {
   })
   const renderMedia = (item: Item) =>
     renderTaskItemMedia(item, c.artifacts.host, theme, c.loadArtifact, c.loadEvidence)
-  const surfaceProps = buildSurfaceProps({
-    task: c.task,
-    visibleTask: c.visibleTask,
-    api,
-    view: c.view,
-    version,
-    slow: c.slow,
-    theme,
-    stepLive,
-    step: c.derived.step,
-    tabs: c.derived.tabs,
-    open: c.open,
-    revealQuestion: c.turnFocusState.revealQuestion,
-    goToStatus: c.goToStatus,
-    activeTurnFocus: c.activeTurnFocus,
-    onTurnFocusHandled: (sequence) =>
-      c.turnFocusState.setTurnFocus((current) => (current?.sequence === sequence ? null : current)),
-    openDoc: c.openDoc,
-    onCopy,
-    reload,
-    windows: c.windows,
-    go,
-    onPlanDiff: () => c.setDiffOpen(true),
-    onStartBuild: startBuild,
-    decide: c.approval.decide,
-    takeDecisionFailure: c.approval.takeDecisionFailure,
-    handoff: c.handoff,
-    showSidebar: c.sidebarState.showSidebar,
-    railOpen,
-    agentTabVisible,
-    reopenSidebar: c.sidebarState.reopenSidebar,
-    showConversation: c.sidebarState.showConversation,
-    onFullScreen,
-    renderMedia,
-  })
+  const surfaceProps: TaskSurfaceProps = {
+    asks: attention,
+    ...buildSurfaceProps({
+      task: c.task,
+      visibleTask: c.visibleTask,
+      api,
+      view: c.view,
+      version,
+      slow: c.slow,
+      theme,
+      stepLive,
+      step: c.derived.step,
+      tabs: c.derived.tabs,
+      open: c.open,
+      revealQuestion: c.turnFocusState.revealQuestion,
+      goToStatus: c.goToStatus,
+      activeTurnFocus: c.activeTurnFocus,
+      onTurnFocusHandled: (sequence) =>
+        c.turnFocusState.setTurnFocus((current) =>
+          current?.sequence === sequence ? null : current,
+        ),
+      openDoc: c.openDoc,
+      onCopy,
+      reload,
+      windows: c.windows,
+      go,
+      onPlanDiff: () => c.setDiffOpen(true),
+      onStartBuild: startBuild,
+      decide: c.approval.decide,
+      takeDecisionFailure: c.approval.takeDecisionFailure,
+      handoff: c.handoff,
+      showSidebar: c.sidebarState.showSidebar,
+      railOpen,
+      agentTabVisible,
+      reopenSidebar: c.sidebarState.reopenSidebar,
+      showConversation: c.sidebarState.showConversation,
+      onFullScreen,
+      renderMedia,
+    }),
+  }
   return {
     props,
     c,

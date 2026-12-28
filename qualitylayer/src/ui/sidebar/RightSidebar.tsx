@@ -9,6 +9,7 @@ import { useTerminalLayout } from "../agent-window/layout.tsx"
 import { TerminalResizer } from "../agent-window/TerminalResizer.tsx"
 import { type FilesArtifactContent, FilesTab } from "../docs/FilesTab.tsx"
 import type { TaskSurfaceProps } from "../interaction/props.ts"
+import { AgentChip } from "../shell/AgentChip.tsx"
 import { RightSidebarHeader } from "./RightSidebarHeader.tsx"
 
 export type SidebarTab = "files" | "artifacts"
@@ -69,6 +70,18 @@ function RightSidebarFiles({
   return <>{typeof artifacts === "function" ? artifacts(null) : artifacts}</>
 }
 
+function panelLabel(taskAgent: boolean, shared: boolean): string {
+  if (taskAgent) return "Conversation, Terminal and Files"
+  return shared ? "Files and Terminal" : "Files"
+}
+
+/** What the task's agent does now; the panel of a page without a task has none. */
+function AgentNow({ surface }: { surface: TaskSurfaceProps | undefined }) {
+  if (surface === undefined) return null
+  const { task, api, onCopy } = surface
+  return <AgentChip key={task.id} task={task} api={api} onCopy={onCopy} />
+}
+
 export function RightSidebar({
   open,
   tab,
@@ -122,11 +135,7 @@ export function RightSidebar({
     if (shared) terminalLayout.setPanel("files")
     onTab("files")
   }
-  const label = taskAgent
-    ? "Conversation, Terminal and Files"
-    : shared
-      ? "Files and Terminal"
-      : "Files"
+  const label = panelLabel(taskAgent, shared)
   const showResizer = shared && (!taskAgent || open) && Boolean(terminalLayout.sidebarTabId)
   return (
     <>
@@ -155,6 +164,7 @@ export function RightSidebar({
           headerToggle={headerToggle}
           onChooseFiles={chooseFiles}
           onClose={onClose}
+          status={open ? <AgentNow surface={surface} /> : null}
         />
         <RightSidebarNotice notice={notice} onClose={onClose} />
         <div

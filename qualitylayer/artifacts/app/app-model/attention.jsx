@@ -186,7 +186,7 @@
     let tone, label, sub;
     if (y) {
       tone = y.mark === "stop" ? "stop" : "you";
-      label = { "discuss-q": "Answer " + fmt.plural(v.openQ, "question"), "research-q": "Answer " + fmt.plural(v.openR, "choice"), "outline-work": "Start the build", "impl-start": "Start the build", "impl-stopped": "Resume Codex", "impl-need": "Add the Stripe key", "pr-threads": "Answer 2 threads", review: "Review the change", "review-open": "Settle the open point" }[mm] || (v.gateStep === "decisions" ? "Make the last call" : "Review the Plan");
+      label = { "discuss-q": "Answer " + fmt.plural(v.openQ, "question"), "research-q": "Answer " + fmt.plural(v.openR, "choice"), "outline-work": "Start the build", "impl-start": "Start the build", "impl-stopped": "Continue", "impl-need": "Add the Stripe key", "pr-threads": "Answer 2 threads", review: "Review the change", "review-open": "Settle the open point" }[mm] || (v.gateStep === "decisions" ? "Make the last call" : "Review the Plan");
       // A task whose agent runs outside the App: the move is the same, made where that agent runs.
       if (s.taskWhere === "terminal") { label = label + " in your own agent"; sub = a.name + " asks there · the App follows along"; }
       else sub = mm === "impl-need" ? "The other slices keep building" : mm === "discuss-q" || mm === "research-q" ? "The agent works alongside" :mm === "impl-stopped" ? "Stopped " + fmt.ago(now - (D.T0 - 7 * MIN)) + " ago · work kept" : "Waiting " + (y.since || fmt.ago(now - (D.T0 - 3 * MIN))) + " · " + inStep;
@@ -952,7 +952,7 @@
     const listedHere = here && here !== rec.project;
     return (
       <span className="lb-mw">
-        <button ref={btn} type="button" className={inViewer ? "btn sm lb-vmore" : "lb-more"} aria-haspopup="menu" aria-expanded={open} aria-label={(inViewer ? "Artifact actions" : "Actions for " + rec.title)} onClick={() => setOpen(!open)}>
+        <button ref={btn} type="button" className={inViewer ? "btn sm lb-vmore" : "lb-more"} aria-haspopup="menu" aria-expanded={open} aria-label={(inViewer ? "More: this artifact" : "Actions for " + rec.title)} onClick={() => setOpen(!open)}>
           <Icon name="ellipsis" size={14} />
         </button>
         {open ? (
@@ -1058,6 +1058,28 @@
     return <span className={"lb-pc" + (tone === "you" ? " lb-pb you" : "")} role="img" aria-label={tip} title={tip}><Icon name={icon} size={12} />{n}</span>;
   }
 
+  /** The list's one View menu, as LibraryViewMenu.tsx: sort, rows or cards, and the way into the archive. */
+  function LibraryViewMenu({ app, view, sort, gallery }) {
+    const open = app.s.pop === "lib-view";
+    const pick = (patch) => app.set(Object.assign({ pop: null }, patch));
+    const item = (icon, label, patch, on) => <button type="button" role={on === undefined ? "menuitem" : "menuitemradio"} aria-checked={on} className="mi" key={label} onClick={() => pick(patch)}>{icon ? <Icon name={icon} size={14} /> : null}<span>{label}</span>{on ? <Icon name="check" size={14} /> : null}</button>;
+    return (
+      <span style={{ position: "relative" }}>
+        <Btn icon="sliders-horizontal" aria-haspopup="menu" aria-expanded={open} data-pop-anchor onClick={() => app.set({ pop: open ? null : "lib-view" })}>View<Icon name="chevron-down" size={14} /></Btn>
+        {open ? <div className="pop menu" role="menu" aria-label="View" style={{ position: "absolute", right: 0, top: "calc(100% + 4px)", width: 270 }}>
+          <p className="pj-menu-sh">Sort artifacts by</p>
+          {SORTS.map(([key, label]) => item(null, label, { libSort: key }, sort === key))}
+          <div className="menu-sep" />
+          <p className="pj-menu-sh">Show as</p>
+          {item("list", "List", { libLayout: "list" }, !gallery)}
+          {item("layout-grid", "Gallery", { libLayout: "gallery" }, gallery)}
+          <div className="menu-sep" />
+          {view === "archived" ? item("shapes", "Show the active ones", { libView: "active" }) : item("archive", "Show archived", { libView: "archived" })}
+        </div> : null}
+      </span>
+    );
+  }
+
   function Artifacts({ app }) {
     const { s, v } = app;
     const narrow = app.width <= 640;
@@ -1107,29 +1129,19 @@
     const bare = q || blank || view === "archived" ? [] : showGroups.filter((g) => !g.all.length);
     return (
       <main className="ds-page lb" id="artifacts-page" data-screen-label={gallery ? "Artifacts gallery" : "Artifacts"} data-testid="artifacts-page" aria-label="Artifacts">
-        {/* The shared page header (kit/PageHead.tsx): title, scope, search and the main action on one row; views, sort and layout on the second. */}
+        {/* The shared page header (kit/PageHead.tsx) in one row: title, scope, the open archive, search, the View menu (LibraryViewMenu.tsx) and the two ways to add. */}
         <header className="pg-head">
           <div className="pg-row">
             {!s.navOpen || narrow ? <IconBtn icon="panel-left" label={narrow ? "Menu" : "Show the task list"} side="right" onClick={() => (narrow ? app.set({ sheet: true }) : app.set({ navOpen: true }))} /> : null}
             <h1 className="pg-title">Artifacts</h1>
             {s.loading || blank ? null : <span className="pg-count" role="status" aria-label={fmt.plural(resultIds.size, "artifact") + (q ? " matching your search" : "")}>{resultIds.size}</span>}
             {blank ? null : <span className="pg-scope"><QL.Select label="Project" value={proj} options={QL.projectChoices(app).map((o) => ({ ...o, icon: o.value ? "folder" : "layout-grid" }))} onChange={(v2) => app.set({ libProject: v2 })} /></span>}
+            {view === "archived" ? <Btn sm icon="archive" aria-label="Archived, back to the active ones" onClick={() => app.set({ libView: "active" })}>Archived<Icon name="x" size={13} /></Btn> : null}
             {blank ? null : <div className="pg-end">
               <label className="qte-find pg-find"><Icon name="search" size={14} /><input type="search" aria-label="Find an artifact" placeholder="Names, pages, projects…" value={s.libQuery || ""} autoComplete="off" spellCheck={false} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape" && s.libQuery) { e.preventDefault(); e.stopPropagation(); setQuery(""); } }} /></label>
+              <LibraryViewMenu app={app} view={view} sort={sort} gallery={gallery} />
               <Btn icon={QL.ICON["shared.open"]} onClick={() => app.toast("Open shared: open-shared.html")}>Open shared</Btn>
               <Btn icon="plus" pri onClick={() => lib.ask(app, "new", { project: proj })}>New artifact</Btn>
-            </div>}
-          </div>
-          <div className="pg-row pg-views">
-            <nav className="pg-tabs" aria-label="Show">
-              {[["active","Active","shapes"],["archived","Archived","archive"]].map(([key,name,mark]) => <button type="button" className="pg-tab" key={key} aria-pressed={view === key} onClick={() => app.set({ libView: key })}><Icon name={mark} size={14} /><span>{name}</span></button>)}
-            </nav>
-            {blank ? null : <div className="pg-end">
-              <span className="pg-scope"><QL.Select label="Sort" value={sort} options={SORTS.map(([k, l]) => ({ value: k, label: l, icon: "arrow-up-down" }))} onChange={(v2) => app.set({ libSort: v2 })} /></span>
-              <div className="ds-seg lb-layout" role="group" aria-label="Layout">
-                <button type="button" aria-label="List" title="List" aria-pressed={!gallery} onClick={() => app.set({ libLayout: "list" })}><Icon name="list" size={14} /></button>
-                <button type="button" aria-label="Gallery" title="Gallery" aria-pressed={gallery} onClick={() => app.set({ libLayout: "gallery" })}><Icon name="layout-grid" size={14} /></button>
-              </div>
             </div>}
           </div>
         </header>

@@ -7,6 +7,7 @@ import { TOUR_STOPS, type TourStop, tourStops } from "../../src/ui/tour/stops.ts
 import { builtUiAssetPath } from "../helpers/built-assets.ts"
 import { findChrome } from "../helpers/chrome.ts"
 import { chromium } from "../helpers/chromium.ts"
+import { CONVERSATION_TAB } from "../helpers/conversation-tab.ts"
 import { webExpect as playwrightExpect } from "../helpers/webExpect.ts"
 
 // Starting, pausing and ending the tour are page loads (`window.location.assign` and `replace` in
@@ -445,13 +446,13 @@ async function runTourMatrixIn(
       await assertPaintedReport()
       if (example.tier === "trial") {
         await length.getByRole("radio", { name: "Short", exact: true }).click()
-        await browserExpect(page.locator(".q-tour-tip h2")).toHaveText("Conversation and Terminal")
+        await browserExpect(page.locator(".q-tour-tip h2")).toHaveText("Follow the build")
         await browserExpect(page.locator(".q-tour-count")).toHaveText(
           `${short.findIndex((stop) => stop.id === "session") + 1} of ${short.length}`,
         )
         await browserExpect(page.getByTestId("tour")).toHaveAttribute("aria-busy", "false")
         await length.getByRole("radio", { name: "Full", exact: true }).click()
-        await browserExpect(page.locator(".q-tour-tip h2")).toHaveText("Conversation and Terminal")
+        await browserExpect(page.locator(".q-tour-tip h2")).toHaveText("Follow the build")
         await goToStop(page, stops, "report", record)
         await assertPaintedReport()
       }
@@ -643,10 +644,11 @@ async function runTourMatrixIn(
         await browserExpect(
           page.getByRole("tab", { name: "Terminal", exact: true }),
         ).toHaveAttribute("aria-selected", "true")
-        await page.getByRole("tab", { name: "Conversation", exact: true }).click()
-        await browserExpect(
-          page.getByRole("tab", { name: "Conversation", exact: true }),
-        ).toHaveAttribute("aria-selected", "true")
+        await page.getByRole("tab", { name: CONVERSATION_TAB }).click()
+        await browserExpect(page.getByRole("tab", { name: CONVERSATION_TAB })).toHaveAttribute(
+          "aria-selected",
+          "true",
+        )
       }
       if (stop.place === "chat") {
         await browserExpect(page.getByTestId("chat-page")).toBeVisible()

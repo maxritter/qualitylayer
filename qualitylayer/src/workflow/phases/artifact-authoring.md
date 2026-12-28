@@ -3,7 +3,7 @@ Principles only: no copied prompt, example or runtime contract from any other to
 Revisit deliberately when authoring behaviour changes, with public CLI tests and rendered
 evidence; never fetch outside guidance at runtime. -->
 
-# Draw and check a high-fidelity artifact
+# Draw and check an artifact
 
 Read this once per artifact assignment; it applies to project artifacts and task drafts alike. Artifact
 commands start no workflow. Accessibility and safe interaction come first, then the approved behaviour and
@@ -25,7 +25,7 @@ screenshots, and draw a labelled placeholder for what is missing. Keep targeted 
 for one control, label or colour change on an existing artifact, leave surrounding layout, spacing and
 typography untouched and suggest wider improvements in your reply. Solve empty space with layout, never
 filler sections, invented numbers or generic clichés (decorative gradient washes, left-border accent cards,
-emoji as UI icons). A product interface, including one control, is a **product-fidelity artifact** (real
+emoji as UI icons). A product interface, including one control, is always drawn finished (real
 components, colours, type, labels and changed states). A **wireframe** (`artifact new <name> --wire`) is
 only for an unresolved spatial arrangement, settled into the product artifact. Record purpose, source components and assumptions under *What this shows*.
 

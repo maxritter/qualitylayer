@@ -12,6 +12,7 @@ const SECTIONS = [
   ["machines", "Machines"],
   ["memory", "Memory"],
   ["source", "Git and editor"],
+  ["sharing", "Sharing"],
   ["webhooks", "Webhooks"],
   ["notifications", "Notifications"],
   ["appearance", "Appearance"],

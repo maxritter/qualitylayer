@@ -14,6 +14,7 @@ import { type Result, realCtx } from "../../src/ctx.ts"
 import { routeHash } from "../../src/ui/hooks-route-hash.ts"
 import { findChrome, launchChrome, type Page } from "../helpers/chrome.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
+import { openCopyAs } from "../helpers/task-menu.ts"
 import { replaceBody, TASK_PLAN, TASK_PLAN_AGENTS } from "../helpers/taskDocs.ts"
 import { ensureBuilt, tmpRepo } from "../helpers/tmpRepo.ts"
 
@@ -101,7 +102,7 @@ async function copied(page: Page): Promise<string> {
   await page.evaluate(
     "window.copiedText = null; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text) => { window.copiedText = text } } })",
   )
-  await page.click("[data-testid=copy-menu]")
+  await openCopyAs(page)
   await page.click("[data-testid=copy-markdown]")
   await page.waitFor("window.copiedText !== null")
   return page.evaluate<string>("window.copiedText")

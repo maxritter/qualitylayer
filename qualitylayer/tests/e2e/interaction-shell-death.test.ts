@@ -60,7 +60,7 @@ test("an open App detects a dead fixture process without a new hook or manual re
       `${server.base}/?token=${server.token}#/task/${encodeURIComponent(id)}`,
     )
     await page.waitFor(
-      "[...document.querySelectorAll('[data-testid=status-pill], [data-testid=interaction-agent-chip]')].some(el=>el.dataset.state==='working')",
+      "[...document.querySelectorAll('[data-testid=interaction-agent-chip]')].some(el=>el.dataset.state==='working')",
     )
     // Let the initial file events settle; the death itself writes no hook or task file.
     await Bun.sleep(4000)
@@ -70,7 +70,7 @@ test("an open App detects a dead fixture process without a new hook or manual re
     agent = null
     // The selected task refreshes every30s without an SSE write; the approved detection bound is one minute.
     await page.waitFor(
-      "[...document.querySelectorAll('[data-testid=status-pill], [data-testid=interaction-agent-chip]')].some(el=>el.dataset.state==='stopped')",
+      "[...document.querySelectorAll('[data-testid=interaction-agent-chip]')].some(el=>el.dataset.state==='stopped')",
       60000,
     )
     expect(Date.now() - killedAt).toBeLessThanOrEqual(60000)

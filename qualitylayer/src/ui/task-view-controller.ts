@@ -19,8 +19,7 @@ import { useTaskDocReaderState, useTaskViewModeAndData } from "./task-view-data.
 import { deriveTaskViewState } from "./task-view-derived.ts"
 import { goToTaskStatus, isTurnFocusActive, useTaskTurnFocus } from "./task-view-hooks.ts"
 import { useTaskDocMenu, useTaskJumpMarks, useTaskRecordActions } from "./task-view-marks.tsx"
-import { usePinnedHeader } from "./task-view-pinned-header.ts"
-import { type TaskViewProps, TOP_BAR_TOOLS } from "./task-view-types.ts"
+import type { TaskViewProps } from "./task-view-types.ts"
 import { useTurnSnapshot } from "./turn/projection.ts"
 
 /** Replaces the history entry only when asked, so ordinary navigation keeps `go(route)`. */
@@ -236,11 +235,6 @@ export function useTaskViewController(props: TaskViewProps) {
   })
   const focus = useFocus(m.task, m.view)
   const card = useQuestionCard()
-  const pinned = usePinnedHeader(docState.scroller)
-  const [topBar, setTopBar] = useState<HTMLElement | null>(null)
-  useEffect(() => {
-    setTopBar(m.compact ? document.getElementById(TOP_BAR_TOOLS) : null)
-  }, [m.compact])
   const goToStatus = () =>
     goToTaskStatus({
       task: m.task,
@@ -280,8 +274,6 @@ export function useTaskViewController(props: TaskViewProps) {
     ...actions,
     focus,
     card,
-    pinned,
-    topBar,
     goToStatus,
     activeTurnFocus,
   }

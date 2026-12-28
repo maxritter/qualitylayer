@@ -15,7 +15,7 @@ function TaskArtifactPage({
   file: string
 }) {
   const { c, props, surfaceProps } = parts
-  const { api, go, reload, onCopy, railOpen, resizing, fullScreen, onFullScreen, menu } = props
+  const { api, go, reload, railOpen, resizing, fullScreen, onFullScreen, menu } = props
   return (
     <TaskArtifactFrame
       {...asides}
@@ -25,10 +25,8 @@ function TaskArtifactPage({
       effectiveRailWidth={c.effectiveRailWidth}
       surfaceProps={surfaceProps}
       costData={c.cost.data}
-      topBar={c.topBar}
       api={api}
       task={c.task}
-      visibleTask={c.visibleTask}
       artifacts={c.artifacts}
       artifactFile={file}
       artifactFrom={c.artifactFrom.current}
@@ -38,9 +36,6 @@ function TaskArtifactPage({
       bindArtifactContext={c.bindArtifactContext}
       version={props.version + c.slow + props.artifacts}
       go={go}
-      goToStatus={c.goToStatus}
-      onCopy={onCopy}
-      open={c.open}
       railOpen={railOpen}
       closeSidebar={c.sidebarState.closeSidebar}
       reopenSidebar={c.sidebarState.reopenSidebar}

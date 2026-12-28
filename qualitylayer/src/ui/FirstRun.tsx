@@ -83,7 +83,7 @@ function FlowRow() {
 
 /**
  * The quiet hint under the flow that the App is optional: the phrase to say in an agent, where the
- * questions and approvals go (Settings › Workflow), and the guide.
+ * questions and approvals go (Settings › General), and the guide.
  */
 function StayInAgent() {
   return (

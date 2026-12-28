@@ -240,17 +240,17 @@ test("phone keeps the selected phase while reading and Files exposes all three s
       `location.hash=${JSON.stringify(`#/task/${encodeURIComponent(task.id)}/${view}`)};true`,
     )
     await page.waitFor(
-      `[...document.querySelectorAll('.ir-inline-steps .q-tab')].some(button=>button.getAttribute('aria-current')==='step'&&button.textContent.trim()==='${label}'&&button.getBoundingClientRect().width>0)`,
+      `[...document.querySelectorAll('[data-testid=task-steps] nav .tb-step')].some(button=>button.getAttribute('aria-current')==='step'&&button.textContent.trim()==='${label}'&&button.getBoundingClientRect().width>0)`,
     )
     expect(
       await page.evaluate<string>(
-        "document.querySelector('.ir-inline-steps .q-tab[aria-current=step]').textContent.trim()",
+        "document.querySelector('[data-testid=task-steps] nav .tb-step[aria-current=step]').textContent.trim()",
       ),
     ).toBe(label)
-    await page.click(".ir-inline-steps .q-tab[aria-current=step]")
+    await page.click("[data-testid=task-steps] nav .tb-step[aria-current=step]")
     expect(
       await page.evaluate<string>(
-        "document.querySelector('.ir-inline-steps .q-tab[aria-current=step]').textContent.trim()",
+        "document.querySelector('[data-testid=task-steps] nav .tb-step[aria-current=step]').textContent.trim()",
       ),
     ).toBe(label)
     if (
@@ -298,9 +298,13 @@ test("phone keeps the selected phase while reading and Files exposes all three s
       )
   }
   await page.viewport(1280, 900)
-  await page.waitFor("document.querySelector('.ir-inline-steps')?.getBoundingClientRect().height>0")
+  await page.waitFor(
+    "document.querySelector('[data-testid=task-steps] nav')?.getBoundingClientRect().height>0",
+  )
   expect(
-    await page.evaluate<number>("document.querySelectorAll('.ir-inline-steps button').length"),
+    await page.evaluate<number>(
+      "document.querySelectorAll('[data-testid=task-steps] nav .tb-step[data-step]').length",
+    ),
   ).toBe(3)
   expect(page.errors).toEqual([])
 })

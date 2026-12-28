@@ -21,17 +21,21 @@ import { type ReactNode, useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import type { SharedComment, SharePreview } from "../../core/share/types.ts"
 import { openSharedApi } from "../api-share.ts"
-import { useArtifactTheme } from "../artifact/artifact-page-hooks.ts"
 import { Disclosure } from "../kit/Fold.tsx"
-import { Frame } from "../reader/ArtifactFrame.tsx"
-import { FullscreenDialog } from "../reader/VisualParts.tsx"
-import { commentPlace, commentsWords, dayWords, holdsWords, kindWords } from "../share-words.ts"
+import {
+  commentPlace,
+  commentsWords,
+  dayWords,
+  holdsWords,
+  kindWords,
+  omittedWords,
+} from "../share-words.ts"
 import { Hint } from "../sidebar/Hint.tsx"
-import { inAppTheme } from "./shared-look.ts"
+import { SharedPicture, usePageLook, WholePage } from "./SharedPicture.tsx"
 import type { SharedReading } from "./use-reading.ts"
 import "./open-shared.css"
 
-const ICONS: Record<SharePreview["kind"], LucideIcon> = {
+export const KIND_ICONS: Record<SharePreview["kind"], LucideIcon> = {
   plan: NetworkIcon,
   verify: ShieldCheckIcon,
   review: ScanEyeIcon,
@@ -102,7 +106,7 @@ function PasswordAsked({
   )
 }
 
-function CommentList({ comments }: { comments: readonly SharedComment[] }) {
+export function CommentList({ comments }: { comments: readonly SharedComment[] }) {
   if (comments.length === 0) return null
   return (
     <Disclosure
@@ -127,60 +131,108 @@ function CommentList({ comments }: { comments: readonly SharedComment[] }) {
   )
 }
 
-/** The page itself, in the closed frame every artifact runs in. */
-function PageLook({ preview }: { preview: SharePreview }) {
-  const opener = useRef<HTMLButtonElement | null>(null)
-  const [html, setHtml] = useState<string | null>(null)
-  const [problem, setProblem] = useState(false)
-  const [theme] = useArtifactTheme()
-  const show = () => {
-    setProblem(false)
-    openSharedApi.page(preview.ticket).then(setHtml, () => setProblem(true))
-  }
-  const close = () => setHtml(null)
+const designName = (file: string) => file.replace(/\.html$/, "")
+
+/** Which designs come along with a plan that has several. */
+function DesignList({ designs }: { designs: readonly string[] }) {
+  if (designs.length < 2) return null
   return (
-    <>
-      <Button ref={opener} variant="ghost" size="sm" onClick={show}>
-        <EyeIcon aria-hidden="true" />
-        {problem ? "Try the page again" : "See the page"}
-      </Button>
-      <FullscreenDialog
-        open={html !== null}
-        title={preview.title}
-        bar={<strong>{preview.title}</strong>}
-        returnFocus={opener}
-        onClose={close}
-      >
-        {html === null ? null : (
-          <Frame html={inAppTheme(html, theme)} title={preview.title} fill onEscape={close} />
-        )}
-      </FullscreenDialog>
-    </>
+    <Disclosure
+      className="os-comments os-designs"
+      head={
+        <>
+          <ShapesIcon className="size-3.5" aria-hidden="true" />
+          All {designs.length} designs come along
+        </>
+      }
+    >
+      <ul>
+        {designs.map((file) => (
+          <li key={file}>{designName(file)}</li>
+        ))}
+      </ul>
+    </Disclosure>
   )
 }
 
-/** What it is, before anything is written. */
-export function SharedFacts({ preview, end }: { preview: SharePreview; end?: ReactNode }) {
-  const { kind, title, round, sharedAt, contents, comments, omitted } = preview
-  const Icon = ICONS[kind]
-  const said = [
-    kindWords(kind, round),
-    holdsWords({ kind, contents }),
-    ...(sharedAt === null ? [] : [`Shared ${dayWords(sharedAt)}`]),
-  ]
+function saidOf({ kind, design, round, sharedAt, contents, omitted }: SharePreview) {
+  return {
+    said: [
+      kindWords(kind, round, design),
+      holdsWords({ kind, contents }),
+      ...(sharedAt === null ? [] : [`Shared ${dayWords(sharedAt)}`]),
+    ],
+    left: omittedWords(omitted),
+  }
+}
+
+/**
+ * What it is, before anything is written. `picture`: where the person decides about it; once they have,
+ * its name is enough. `file`: the page a task takes along.
+ */
+export function SharedFacts({
+  preview,
+  end,
+  picture = false,
+  file,
+}: {
+  preview: SharePreview
+  end?: ReactNode
+  picture?: boolean
+  file?: File
+}) {
+  const { kind, title, contents, comments } = preview
+  // The App keeps what it read for a quarter of an hour; after that the page a task takes along shows it.
+  const look = usePageLook(
+    () =>
+      openSharedApi
+        .page(preview.ticket)
+        .catch((cause: unknown) => (file ? file.text() : Promise.reject(cause))),
+    picture,
+  )
+  const [open, setOpen] = useState(false)
+  const opener = useRef<HTMLButtonElement | null>(null)
+  const Icon = KIND_ICONS[kind]
+  const { said, left } = saidOf(preview)
+  const show = () => {
+    setOpen(true)
+    if (look.html === null) look.read()
+  }
   return (
     <section className="os-facts" aria-label="What was shared" data-testid="shared-facts">
-      <div className="os-title">
-        <Icon aria-hidden="true" />
-        <b title={title}>{title}</b>
-        {end}
+      {picture ? <SharedPicture html={look.html} title={title} onOpen={show} /> : null}
+      <div className="os-said">
+        <div className="os-title">
+          <Icon aria-hidden="true" />
+          <b title={title}>{title}</b>
+          {end}
+        </div>
+        {(picture ? said : [said.join(" · ")]).map((line) => (
+          <p key={line} className="os-line">
+            {line}
+          </p>
+        ))}
+        {left === null ? null : (
+          <p className="os-line" title={preview.omitted.join("\n")}>
+            {left}
+          </p>
+        )}
+        <div className="os-more">
+          <CommentList comments={comments} />
+          <Button ref={opener} variant="ghost" size="sm" onClick={show}>
+            <EyeIcon aria-hidden="true" />
+            {look.failed ? "Try the page again" : "See the page"}
+          </Button>
+        </div>
+        <DesignList designs={contents.designs} />
       </div>
-      <p className="os-line">{said.join(" · ")}</p>
-      {omitted.length > 0 ? <p className="os-line">Left out: {omitted.join(", ")}</p> : null}
-      <div className="os-more">
-        <CommentList comments={comments} />
-        <PageLook preview={preview} />
-      </div>
+      <WholePage
+        html={look.html}
+        title={title}
+        open={open}
+        opener={opener}
+        onClose={() => setOpen(false)}
+      />
     </section>
   )
 }

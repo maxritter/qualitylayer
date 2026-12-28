@@ -36,6 +36,7 @@ export function FactoriesRoute({ p, route }: { p: AppRoutesProps; route: Factori
     runsRevision: runsRevision(p.allTasks, route.factoryId),
     standings: runStandings(p.allTasks, p.runs?.runs ?? []),
     projectId: factoryProject(p, route),
+    projectGuessed: route.project === undefined,
     ...(route.factoryId !== undefined ? { initialFactoryId: route.factoryId } : {}),
     ...(route.tab ? { tab: route.tab } : {}),
     ...(route.scope ? { scope: route.scope } : {}),
@@ -52,6 +53,7 @@ export function FactoriesRoute({ p, route }: { p: AppRoutesProps; route: Factori
     onOpenTask: (id) => p.go({ view: "task", id, doc: null }),
     onNewTask: p.openNewTaskWith,
     agents: { config: p.config ?? null, installed: p.subagents ?? null },
+    onConfig: p.changeConfig,
   }
   return (
     <Suspense fallback={<p role="status">Loading factories…</p>}>

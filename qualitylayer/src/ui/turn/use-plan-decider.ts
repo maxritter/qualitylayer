@@ -24,12 +24,13 @@ export function usePlanDecider(surface: TaskSurfaceProps, here: boolean, _termin
     remark?: string,
     route: DecisionRoute = defaultRoute,
     force = false,
-  ) => {
+  ): Promise<boolean> => {
     setSaving(true)
     setError(null)
     const err = await submitPlanDecision(surface, { decision, remark, route, here, force })
     if (err !== null) setError(err)
     setSaving(false)
+    return err === null
   }
   return { saving, error, setError, decide, defaultRoute }
 }
@@ -42,7 +43,7 @@ export function useReviewConfirm(
     remark?: string,
     route?: DecisionRoute,
     force?: boolean,
-  ) => Promise<void>,
+  ) => Promise<unknown>,
 ) {
   const [confirmRoute, setConfirmRoute] = useState<DecisionRoute | null>(null)
 

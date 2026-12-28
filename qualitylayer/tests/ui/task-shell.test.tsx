@@ -1,5 +1,4 @@
-// The shell of a three-step task: the step track (three steps, a person icon on the two approval
-// steps), the Files tab's Documents list with each file's state, the Reader's outline with its
+// The shell of a three-step task: the row of its three steps, the Files tab's Documents list with each file's state, the Reader's outline with its
 // detail sections dimmed, and the cost tints.
 
 import { afterAll, afterEach, describe, expect, mock, test } from "bun:test"
@@ -8,7 +7,6 @@ import { mountDom, type Rtl, unmountDom } from "../helpers/dom.ts"
 
 const rtl: Rtl = await mountDom()
 const { stageTabs } = await import("../../src/ui/model.ts")
-const { StepTabs } = await import("../../src/ui/StepTabs.tsx")
 const { StepTrack } = await import("../../src/ui/shell/StepTrack.tsx")
 const { FilesTab } = await import("../../src/ui/docs/FilesTab.tsx")
 const { documentStates } = await import("../../src/ui/docs/document-states.ts")
@@ -52,53 +50,24 @@ describe("the step tabs", () => {
   })
 })
 
-describe("StepTabs", () => {
-  const noItems = undefined
-
-  test("a task's row marks Plan and Verify with a person, the others with none", () => {
-    const task = demoTask("plan-approve")
-    const view = rtl.render(
-      <StepTabs
-        tabs={stageTabs(task)}
-        items={noItems}
-        view="01-plan.md"
-        starting={false}
-        onOpen={() => {}}
-        approves
-      />,
-    )
-    const tabs = view.getAllByRole("tab")
-    expect(tabs.map((tab) => tab.textContent?.replace(/\s+/g, ""))).toEqual(THREE)
-    const marked = tabs.filter((tab) => tab.querySelector('[data-testid="approves"]') !== null)
-    expect(marked.map((tab) => tab.textContent)).toEqual(["Plan", "Verify"])
-    expect(view.getAllByTestId("approves")[0]?.getAttribute("title")).toContain("approve the Plan")
-  })
-})
-
 describe("StepTrack", () => {
-  test("three steps, the viewed one current, a person icon on the two approvals", () => {
+  test("three steps, the viewed one current, with its stage and round for a screen reader", () => {
     const task = demoTask("plan-approve")
     const open = mock()
-    const view = rtl.render(<StepTrack tabs={stageTabs(task)} step="plan" onOpen={open} approves />)
+    const view = rtl.render(<StepTrack tabs={stageTabs(task)} step="plan" onOpen={open} />)
     const nav = view.getByRole("navigation", { name: /steps/ })
     const buttons = rtl.within(nav).getAllByRole("button")
     expect(buttons.map((b) => b.textContent)).toEqual(THREE)
     expect(buttons.find((b) => b.getAttribute("aria-current") === "step")?.textContent).toBe("Plan")
-    expect(view.getAllByTestId("approves")).toHaveLength(2)
     rtl.fireEvent.click(view.getByRole("button", { name: /Implement/ }))
     expect(open).toHaveBeenCalledWith("checkpoint")
   })
 
   test("the step the person is needed in is marked as theirs, the others are not", () => {
     const view = rtl.render(
-      <StepTrack
-        tabs={stageTabs(demoTask("plan-approve"))}
-        step="plan"
-        onOpen={() => {}}
-        approves
-      />,
+      <StepTrack tabs={stageTabs(demoTask("plan-approve"))} step="plan" onOpen={() => {}} />,
     )
-    const mine = [...view.container.querySelectorAll("[data-who='you']")]
+    const mine = [...view.getByRole("navigation").querySelectorAll("[data-who='you']")]
     expect(mine).toHaveLength(1)
     expect(mine[0]?.closest("button")?.textContent).toBe("Plan")
   })

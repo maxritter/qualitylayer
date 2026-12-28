@@ -20,17 +20,6 @@
     margin-inline: 0;
   }
 
-  /* The tools at the end of a stage's title row (stage-frame.css sets the row). */
-  .bd-gist-actions {
-    display: inline-flex;
-    flex: 0 1 auto;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-    max-width: 100%;
-  }
-
   /* ── The document's own Markdown ─────────────────────────── */
   .sp-doc h1 {
     margin: 4px 0 0;

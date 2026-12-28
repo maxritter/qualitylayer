@@ -80,7 +80,7 @@ function stoppedRow(
     lv.why === "ended" ||
     lv.why === "interrupted" ||
     (end?.kind === "turn-end" && (lv.last === null || lv.last.at <= end.at + 5000))
-  if (ended) return row("stopped", `Stopped · ${chat ? "Resume" : "Continue"}`)
+  if (ended) return row("stopped", "Stopped · Continue")
   // Nothing is live under a process that ended mid-turn: no list, no helpers.
   return { ...row("stopped-early", "Stopped early · Continue"), todo: null, helpers: [] }
 }
@@ -102,7 +102,7 @@ function urgentRow(
     return row("needs", `Needs you · ${what}`)
   }
   if (signals.ask?.alive === true && signals.ask.waiting) {
-    const n = task.openItems ?? 0
+    const n = task.questionsOpen || (task.openItems ?? 0)
     return row("needs", `Needs you · ${n > 1 ? `${n} questions` : "a question"}`)
   }
   return null

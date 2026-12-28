@@ -170,6 +170,8 @@ describe("the build timeline", () => {
         paths: ["src/main.ts", "src/version.ts"],
       },
     ])
+    // Every slice stands in one of the columns it can be built in.
+    expect(view.columns?.flat().map(({ n }) => n)).toEqual(outline.slices.map(({ n }) => n))
     expect(view.plan.commit).toBe("aaa111")
     expect(view.plan.diff).toContain("01-plan.md")
   })

@@ -50,7 +50,9 @@ test("Approve is not available and says why", async () => {
     </RunProvider>,
   )
   await rtl.waitFor(() =>
-    expect(view.getByRole("button", { name: "Approve" }).hasAttribute("disabled")).toBe(true),
+    expect(view.getByRole("button", { name: "Approve result" }).hasAttribute("disabled")).toBe(
+      true,
+    ),
   )
   expect(view.getAllByLabelText(WATCH_ONLY).length).toBeGreaterThan(0)
 })

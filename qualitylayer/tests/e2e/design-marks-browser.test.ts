@@ -56,7 +56,7 @@ const shot = async (page: Page, name: string) => {
   if (evidence) await writeFile(join(evidence, `design-marks-${name}.png`), await page.screenshot())
 }
 
-/** Every part of the header, and of the bar under it, shares its first row and stays inside it. */
+/** Every part of the bar shares its one row and stays inside it. */
 const headRows = `(() => {
   const loose = (bar) => {
     const box = bar.getBoundingClientRect();
@@ -64,7 +64,7 @@ const headRows = `(() => {
     const middle = box.top + box.height / 2;
     return shown.filter((r) => Math.abs(r.top + r.height / 2 - middle) > 4 || r.right > box.right + 1).length;
   };
-  return [".dg-bar", ".av-chrome.av-tools, .av-chrome .av-tools"].map((bar) => loose(document.querySelector(bar)));
+  return loose(document.querySelector(".tb-head"));
 })()`
 
 test("marks and a one-row header at 1024 and 1440 wide, light and dark", async () => {
@@ -81,7 +81,7 @@ test("marks and a one-row header at 1024 and 1440 wide, light and dark", async (
         await page.evaluate(`document.documentElement.dataset.theme = ${JSON.stringify(theme)}`)
 
         // Beside the open sidebar the header keeps one row; its words fold to icons when tight.
-        expect(await page.evaluate<number[]>(headRows)).toEqual([0, 0])
+        expect(await page.evaluate<number>(headRows)).toBe(0)
 
         // The part under the pointer: a dashed outline and a tag with its name and size.
         await page.hover('[data-node-id="r_card_2"]')
@@ -131,8 +131,8 @@ test("marks and a one-row header at 1024 and 1440 wide, light and dark", async (
         )
 
         // The sidebar closed: the words come back beside the icons, still one row.
-        await page.click('[data-testid="artifact-rail-close"]')
-        expect(await page.evaluate<number[]>(headRows)).toEqual([0, 0])
+        await page.click('[data-testid="sidebar-button"]')
+        expect(await page.evaluate<number>(headRows)).toBe(0)
         await shot(page, `${width}-${theme}-closed`)
       }
   } finally {

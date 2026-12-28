@@ -56,13 +56,46 @@ export function formatCheckLines(checkRows: readonly CheckRecord[]): string[] {
   })
 }
 
+/** The kinds of verdict that prove a Done means point; any other failing one is a finding. */
+const POINT_KINDS = new Set(["done", "acceptance"])
+
+type Round = Pick<BuildLog["verification"][number], "verdicts">
+
+/** What a round left failing: verdicts on the points, and findings on the change itself. */
+function openVerdicts(run: Round): { points: number; findings: number } {
+  const open = run.verdicts.filter((v) => v.verdict === "FAIL" || v.verdict === "MISSING")
+  const points = open.filter((v) => POINT_KINDS.has(v.kind)).length
+  return { points, findings: open.length - points }
+}
+
+// The Plan's points are counted as "Done means", the same words as the Plan's heading.
+export const pointsWord = (n: number): string => `${n} Done means`
+
+/** The points a round proved, and the findings it failed on beside them. */
+export function provenFacts(
+  run: Round,
+  proof: { proofPassed: number; proofJudged: number },
+): string[] {
+  const { findings } = openVerdicts(run)
+  return [
+    `${proof.proofPassed} of ${pointsWord(proof.proofJudged)} proven`,
+    ...(findings > 0 ? [plural(findings, "finding")] : []),
+  ]
+}
+
 /** Each judge run in the record as one fix-round summary line. */
 export function formatFixRounds(runs: BuildLog["verification"]): string[] {
   return runs.map((run) => {
-    const open = run.verdicts.filter((v) => v.verdict === "FAIL" || v.verdict === "MISSING").length
+    const { points, findings } = openVerdicts(run)
     let status = "being checked"
     if (run.result === "pass") status = "everything checked passed"
-    else if (run.result === "fail") status = `${plural(open, "point")} still open`
+    else if (run.result === "fail") {
+      const open = [
+        ...(points > 0 || findings === 0 ? [plural(points, "point")] : []),
+        ...(findings > 0 ? [plural(findings, "finding")] : []),
+      ]
+      status = `${joined(open)} still open`
+    }
     return `- Round ${run.n} · ${status}`
   })
 }

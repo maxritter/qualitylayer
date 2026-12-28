@@ -14,6 +14,11 @@ import {
   normalizeMermaidSyntax,
   titleGroupsLeft,
 } from "../../core/docs/mermaid-style.ts"
+import {
+  asPartOfPage,
+  pageDiagramConfig,
+  pageDiagramSource,
+} from "../../core/docs/page-diagram-style.ts"
 import { ZOOM_MAX, ZOOM_MIN, ZOOM_STEP } from "./pan-zoom.ts"
 import { RISK_TIP } from "./VisualLegend.tsx"
 
@@ -104,17 +109,39 @@ function riskTips(svg: string): string {
   )
 }
 
-export const renderWithMermaid: Renderer = async (id, source, theme) => {
+/** Mermaid holds one configuration: a drawing ends before the next one sets its own. */
+let drawing: Promise<unknown> = Promise.resolve()
+
+function inTurn(draw: () => Promise<string>): Promise<string> {
+  const next = drawing.then(draw)
+  drawing = next.catch(() => undefined)
+  return next
+}
+
+type Config = ReturnType<typeof mermaidConfig>
+
+async function drawOne(id: string, source: string, config: Config): Promise<string> {
   const mermaid = (await loadMermaid()).default
-  mermaid.initialize(mermaidConfig(diagramTheme(theme)))
+  mermaid.initialize(config)
   try {
-    const { svg } = await mermaid.render(id, normalizeMermaidSyntax(source), drawingRoom())
-    return riskTips(titleGroupsLeft(endLifelines(svg)))
+    const { svg } = await mermaid.render(id, source, drawingRoom())
+    return titleGroupsLeft(endLifelines(svg))
   } finally {
     document.getElementById(`d${id}`)?.remove()
     document.getElementById(id)?.remove()
   }
 }
+
+export const renderWithMermaid: Renderer = (id, source, theme) =>
+  inTurn(async () =>
+    riskTips(await drawOne(id, normalizeMermaidSyntax(source), mermaidConfig(diagramTheme(theme)))),
+  )
+
+/** A diagram of a drawn page, in the page's own colours for both themes. */
+export const renderPageDiagram = (id: string, source: string): Promise<string> =>
+  inTurn(async () =>
+    asPartOfPage(await drawOne(id, pageDiagramSource(source), pageDiagramConfig()), source),
+  )
 
 export type KindCaption = { word: string; icon: typeof SplineIcon; tip: string }
 

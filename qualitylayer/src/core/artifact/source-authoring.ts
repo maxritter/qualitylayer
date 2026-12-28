@@ -1,6 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { ARTIFACT_FOLDER_MAX_FILES } from "./format.ts"
+import { isGenerated } from "./page-units.ts"
 
 export const DRAFT_SCRIPT = "ql-draft.js"
 export const DRAFT_STYLE = "ql-draft.css"
@@ -103,7 +104,7 @@ export async function addSourceAuthoring(dir: string, files: readonly string[]):
   const pages: { file: string; html: string }[] = []
   for (const file of files.filter((file) => !file.includes("/") && file.endsWith(".html"))) {
     const html = await readFile(join(dir, file), "utf8")
-    if (/<meta\b[^>]*name=["']ql:source-digest["']/i.test(html)) pages.push({ file, html })
+    if (isGenerated(html)) pages.push({ file, html })
   }
   if (pages.length === 0) return false
   if (

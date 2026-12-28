@@ -2,13 +2,13 @@ import { afterEach, expect, test } from "bun:test"
 import { join } from "node:path"
 import { folderDoc } from "../../src/core/docs/names.ts"
 import type { TaskDetail } from "../../src/server/api.ts"
+import { openReader } from "../helpers/app-by-selector.ts"
 import { findChrome, launchChrome, type Page } from "../helpers/chrome.ts"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
 import { fillVerify, taskFolder } from "../helpers/scriptedAgent.ts"
 import { ensureBuilt, type TmpRepo } from "../helpers/tmpRepo.ts"
 import { ladder } from "../helpers/walkedRepo.ts"
 import { webExpect as browserExpect } from "../helpers/webExpect.ts"
-import { openReader } from "../release/person-actions.ts"
 
 const chrome = findChrome()
 // The scripted walk to Verify's stop is shared: the final-approval fixture carries it on from there.
@@ -29,7 +29,7 @@ const shot = async (page: Page, name: string) => {
   if (shots) await Bun.write(join(shots, `${name}.png`), await page.screenshot())
 }
 async function currentStep(page: Page, label: string) {
-  const selector = `.ir-inline-steps button[data-step=${JSON.stringify(label.toLowerCase())}]`
+  const selector = `[data-testid=task-steps] nav button[data-step=${JSON.stringify(label.toLowerCase())}]`
   const target = `[...document.querySelectorAll(${JSON.stringify(selector)})].find(el=>el.getBoundingClientRect().width>0 && !el.closest('[hidden],[inert]'))`
   await page.waitFor(`Boolean(${target})`)
   await page.evaluate(`${target}.setAttribute('data-reading-step','true')`)
@@ -165,7 +165,7 @@ test("Verify normal and full reading keep the composed header clear and its stop
         for (const full of [false, true]) {
           if (full) await openReader(page, "03-verify.md")
           else await currentStep(page, "Verify")
-          await page.waitFor("document.querySelector('.ir-agent-chip')")
+          await page.waitFor("document.querySelector('[data-testid=interaction-agent-chip]')")
           expect(await page.evaluate<number>("innerWidth")).toBe(width)
           await shot(page, `verify-${width}-${theme}-${full ? "full" : "normal"}`)
           const fit = await page.evaluate<{
@@ -174,10 +174,10 @@ test("Verify normal and full reading keep the composed header clear and its stop
             overflow: number
             chip: boolean
           }>(`(() => {
-          const chip = [...document.querySelectorAll('.ir-agent-chip')].find(el=>el.getClientRects().length)
+          const chip = [...document.querySelectorAll('[data-testid=interaction-agent-chip]')].find(el=>el.getClientRects().length)
           if (!chip) return {chip:false,overlap:[],clipped:false,overflow:document.documentElement.scrollWidth-innerWidth}
           const r=chip.getBoundingClientRect(); const hit=(a,b)=>a.left<b.right-.5&&b.left<a.right-.5&&a.top<b.bottom-.5&&b.top<a.bottom-.5
-          const peers=[...document.querySelectorAll('[data-testid=task-header-actions] button,.ir-inline-steps button')].filter(el=>el.getClientRects().length)
+          const peers=[...document.querySelectorAll('[data-testid=task-head] button:not([data-testid=interaction-agent-chip]),[data-testid=task-steps] nav button')].filter(el=>el.getClientRects().length)
           const overlap=peers.filter(el=>hit(r,el.getBoundingClientRect())).map(el=>el.getAttribute('aria-label')||el.textContent)
           // Only a drawn name can be clipped; hidden names remain in the chip's label.
           const b=chip.querySelector('b'); const name=b&&b.getClientRects().length?b.getBoundingClientRect():null
@@ -247,11 +247,11 @@ test("the pending review of Verify reads its summary and historical records with
     await shot(page, "review-pending-before-reading")
     await openVerifyFile(page)
     await page.waitFor(
-      `decodeURIComponent(location.hash).endsWith('/${reviewFile}') && document.querySelector('[data-testid=reader-bar] .fname')?.textContent === '${reviewFile}' && document.querySelector('[data-testid=doc-reader]')?.getClientRects().length`,
+      `decodeURIComponent(location.hash).endsWith('/${reviewFile}') && document.querySelector('[data-testid=task-head] h1')?.textContent === '${reviewFile}' && document.querySelector('[data-testid=doc-reader]')?.getClientRects().length`,
     )
     expect(
       await page.evaluate<string>(
-        "document.querySelector('[data-testid=reader-bar] .fname').textContent",
+        "document.querySelector('[data-testid=task-head] h1').textContent",
       ),
     ).toBe(reviewFile)
     expect(
@@ -262,13 +262,13 @@ test("the pending review of Verify reads its summary and historical records with
     )
     await shot(page, "review-document-before-confirmation")
     await locked()
-    await page.click('[data-testid=reader-bar] button[aria-label="Back to Verify"]')
+    await page.click('[data-testid=task-head] button[aria-label="Back to Verify"]')
     await page.waitFor(
       "document.querySelector('[data-testid=step-page][data-step=verify] [data-testid=stop-document]')?.getClientRects().length",
     )
     expect(
       await page.evaluate<number>(
-        "[...document.querySelectorAll('[data-testid=review-approval-actions] button')].filter(el=>el.textContent.trim()==='Approve').length",
+        "[...document.querySelectorAll('[data-testid=review-approval-actions] button')].filter(el=>el.textContent.trim()==='Approve result').length",
       ),
     ).toBe(1)
     await locked()

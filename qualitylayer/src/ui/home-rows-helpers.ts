@@ -90,7 +90,7 @@ function ownFallbackWords(
     return { move: "Continue", work: doingWords(task, now), note: "Stopped early · work kept" }
   if (currentStatus.state === "stopped") {
     return {
-      move: `Resume ${agentInfo(agentIdOf(task) ?? undefined).name}`,
+      move: `Continue ${agentInfo(agentIdOf(task) ?? undefined).name}`,
       work: leadWords(task, currentStatus, now),
       note: waits,
     }

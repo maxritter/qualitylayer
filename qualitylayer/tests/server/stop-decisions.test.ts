@@ -7,6 +7,7 @@ import { join } from "node:path"
 import { readerPackage } from "../../src/core/build-package.ts"
 import { parseDoc } from "../../src/core/docs/frontmatter.ts"
 import { stageGateHold } from "../../src/core/factory-runtime/stage-hold.ts"
+import { decidedPage } from "../../src/core/gate/decided-page.ts"
 import { ensureFinalReview, open, readGate, record } from "../../src/core/gate/gate.ts"
 import { stampApprovedDocuments } from "../../src/core/gate/gate-settle-stamp.ts"
 import { writeGate } from "../../src/core/gate/gate-types.ts"
@@ -14,7 +15,7 @@ import { approvalCurrent } from "../../src/core/gate/revision.ts"
 import { pageInApproval } from "../../src/core/stop/approved-digest.ts"
 import { showStopPage } from "../../src/core/stop/decision.ts"
 import { readStopPage } from "../../src/core/stop/page.ts"
-import { shownVersion, unopenedVersion } from "../../src/core/stop/page-stamp.ts"
+import { mixedVersion, shownVersion, unopenedVersion } from "../../src/core/stop/page-stamp.ts"
 import { keepPageCopy, readPageCopy, stampStopPage } from "../../src/core/stop/record.ts"
 import { keepShown, lastShown, readShown, wasShown } from "../../src/core/stop/shown.ts"
 import { finalStop, planStop, taskStops } from "../../src/core/stop/stops.ts"
@@ -124,6 +125,18 @@ describe("the Plan's approval", () => {
     unwrap(await send(unopenedVersion(await onScreen(w, id, "plan"))))
     expect(await stampOf(w, plan)).toBeUndefined()
     expect((await viewOf(w.ctx, await w.load(task.slug), "plan")).page?.compare).toBe(false)
+  })
+
+  test("on a screen with other words in it is refused, and any other decision names the real version", async () => {
+    const w = await world()
+    const { task, id, send } = await opened(w, "One flag")
+    const read = await onScreen(w, id, "plan")
+    const refused = await send(mixedVersion(read))
+    expect(refused).toMatchObject({ ok: false, error: { code: "review_pending" } })
+    const page = { page: mixedVersion(read) }
+    const changes = await decidedPage(w.ctx, task, { target: "01-plan.md" }, "changes", page)
+    expect(unwrap(changes)?.digest).toBe(read)
+    expect(await readPageCopy(w.ctx, task, "plan", "seen")).toContain("One flag")
   })
 
   test("never leaves an earlier copy to be read as the approved one", async () => {

@@ -27,16 +27,11 @@ const WORD: Partial<Record<StageItemState, string>> = {
 function Parts({ parts }: { parts: readonly StageItemPart[] }) {
   return (
     <ul className="sl-parts">
-      {parts.map(({ key, title, state, line }) => (
+      {parts.map(({ key, title, state }) => (
         <li key={key} data-state={state} data-testid="stage-item-part">
           <WhoMark who={MARK[state]} running={state === "working"} label={state} />
           <span>
             <InlineMarkdown text={title} />
-            {line ? (
-              <span className="sl-line" role="status">
-                {line}
-              </span>
-            ) : null}
           </span>
           {WORD[state] ? <small>{WORD[state]}</small> : null}
         </li>

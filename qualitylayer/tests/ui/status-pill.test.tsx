@@ -1,5 +1,4 @@
-// The live status in the DOM: the pill before Cost in the header, its panel with the last sign of
-// life and the three signals, the header pinned to one line on scroll, the sidebar rows, and the
+// The live status in the DOM: what the agent does now in the task's row, the sidebar rows, and the
 // build's need card that never takes a key.
 
 import { afterAll, afterEach, describe, expect, mock, test } from "bun:test"
@@ -96,38 +95,11 @@ const render = (task: TaskDetail, doc = "checkpoint") =>
     />,
   )
 
-describe("the pill", () => {
+describe("the agent's status", () => {
   test("never shows the same status twice: no step line under the tabs", () => {
     const view = render(building())
     expect(view.queryByTestId("step-line")).toBeNull()
-    expect(view.getAllByTestId("status-pill")).toHaveLength(1)
-  })
-})
-
-describe("the header pinned on scroll", () => {
-  test("shrinks to one line on the way down and opens again on the way up", async () => {
-    const view = render(building())
-    const scroller = view.getByTestId("task-scroll")
-    Object.defineProperty(scroller, "scrollHeight", { value: 4000, configurable: true })
-    Object.defineProperty(scroller, "clientHeight", { value: 600, configurable: true })
-    const head = view.getByTestId("task-head")
-    expect(head.dataset.pinned).toBe("false")
-    const scrollTo = async (top: number) => {
-      scroller.scrollTop = top
-      await rtl.act(async () => {
-        scroller.dispatchEvent(new Event("scroll"))
-        await new Promise((done) => setTimeout(done, 300))
-      })
-    }
-    await scrollTo(400)
-    expect(head.dataset.pinned).toBe("true")
-    expect(head.className).toContain("pinned")
-    expect(view.getByTestId("step-tabs-row").hidden).toBe(true)
-    // The pill stays in the pinned line.
-    expect(rtl.within(head).getByTestId("status-pill")).toBeTruthy()
-    await scrollTo(300)
-    expect(head.dataset.pinned).toBe("false")
-    expect(view.getByTestId("step-tabs-row").hidden).toBe(false)
+    expect(view.getAllByRole("button", { name: /^Agent status/ })).toHaveLength(1)
   })
 })
 

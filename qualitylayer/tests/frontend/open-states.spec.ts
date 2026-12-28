@@ -16,7 +16,9 @@ async function settle(page: Page, width: number, scheme: (typeof SCHEMES)[number
   await page.setViewportSize({ width, height: width === 1440 ? 900 : 720 })
   await page.emulateMedia({ colorScheme: scheme })
   await page.goto(`/app-demo/${route}`)
-  await page.waitForSelector('[data-testid="sidebar"]:visible, .ir-topbar:visible')
+  await page.waitForSelector(
+    '[data-testid="sidebar"]:visible, [data-testid="interaction-topbar"]:visible',
+  )
   await tooltipsSettled(page)
   await expect
     .poll(() => page.evaluate(() => getComputedStyle(document.documentElement).colorScheme))
@@ -62,7 +64,7 @@ for (const width of WIDTHS) {
       page,
     }) => {
       await settle(page, width, scheme, "#/task/invoice")
-      await expect(page.locator(".ir-topbar")).toBeVisible()
+      await expect(page.getByTestId("interaction-topbar")).toBeVisible()
       await expect(page.getByRole("combobox", { name: "Level" })).toHaveCount(0)
     })
 
@@ -72,10 +74,9 @@ for (const width of WIDTHS) {
         await expect(page.getByTestId("task-view")).toHaveClass(/ir-task-frame/)
         const header = '.ir-task-frame [data-testid="task-head"]'
         const bar = [
-          ...(await heights(page, `${header} .ir-agent-chip`)),
-          ...(await heights(page, `${header} [data-testid="task-header-actions"] button`)),
-          ...(await heights(page, `${header} .rs-hb`)),
-          ...(await heights(page, `${header} [data-testid="task-gate-row"] button`)),
+          ...(await heights(page, `${header} .tb-decide button`)),
+          ...(await heights(page, `${header} > .tb-ic`)),
+          ...(await heights(page, '.ir-task-frame [data-testid="page-tools"] button')),
         ]
         expect(bar.length, route).toBeGreaterThanOrEqual(4)
         expect(only(bar, 28), route).toEqual([])
@@ -114,17 +115,23 @@ for (const width of WIDTHS) {
         })
       })
       await settle(page, width, scheme, "?moment=plan-approve#/task/demo")
-      const trigger = page.getByRole("button", { name: "Copy document" })
+      const trigger = taskMore(page)
       await trigger.click()
-      const copy = page.getByRole("menu")
+      await page.getByTestId("copy-menu").click()
+      const copy = page
+        .getByRole("menu")
+        .filter({ has: page.getByTestId("copy-markdown") })
+        .last()
       await expect(copy).toBeInViewport({ ratio: 1 })
       expect(await oneLine(page, '[role="menu"]')).toEqual([])
       await animationsSettled(page)
       await accessibleWithin(page, '[role="menu"]')
       await page.keyboard.press("Escape")
-      await expect(copy).toBeHidden()
+      await page.keyboard.press("Escape")
+      await expect(page.getByRole("menu")).toHaveCount(0)
       await expect(trigger).toBeFocused()
       await trigger.press("Enter")
+      await page.getByTestId("copy-menu").press("Enter")
       await copy.getByRole("menuitem", { name: /^Copy as Markdown/ }).click()
       // The words of the drawn page, with the results under it: nothing of its HTML.
       await expect.poll(() => copied.length).toBe(1)
@@ -195,23 +202,13 @@ for (const width of WIDTHS) {
       await accessibleWithin(page, ".q-start-menu")
     })
 
-    test(`Escape in the cost details returns the focus to Cost though the click focused nothing, ${where}`, async ({
+    test(`Escape in the cost details returns the focus to More though the click focused nothing, ${where}`, async ({
       page,
     }) => {
       await settle(page, width, scheme, "#/task/invoice")
-      // The header folds by its measured room (the task rail leaves 1024 px room for every tool): read
-      // where Cost stands once the header is drawn, not while the task opens.
-      await expect(page.getByTestId("task-header-actions")).toBeVisible()
-      await animationsSettled(page)
-      const cost = page
-        .getByTestId("task-header-actions")
-        .getByRole("button", { name: "Cost", exact: true })
-      const direct = await cost.isVisible()
-      const opener = direct ? cost : taskMore(page)
-      if (!direct) await opener.click()
-      const control = direct
-        ? cost
-        : page.getByRole("menu").getByRole("menuitem", { name: "What it cost", exact: true })
+      const opener = taskMore(page)
+      await opener.click()
+      const control = page.getByRole("menu").getByRole("menuitem", { name: /^What it cost/ })
       // A programmatic click focuses nothing, as a click in the App's own browser engine can.
       await control.evaluate((el: HTMLElement) => el.click())
       const dialog = page.getByRole("dialog")
@@ -323,14 +320,14 @@ for (const width of WIDTHS) {
       page,
     }) => {
       await settle(page, width, scheme, "?moment=plan-approve#/task/demo")
-      const steps = page.locator("nav.ir-inline-steps")
+      const steps = page.getByTestId("task-steps").getByRole("navigation")
       await expect(steps).toBeVisible()
       await animationsSettled(page)
       await page.evaluate(() => document.fonts.ready)
       const current = steps.locator('[aria-current="step"]')
       await expect(current).toHaveCount(1)
       await expect(current).toBeInViewport({ ratio: 1 })
-      const buttons = steps.getByRole("button")
+      const buttons = steps.locator(".tb-step[data-step]")
       await expect(buttons).toHaveCount(3)
       for (const name of ["Plan", "Implement", "Verify"])
         await expect(steps.getByRole("button", { name: new RegExp(`^${name}`) })).toBeVisible()

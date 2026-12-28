@@ -1,103 +1,30 @@
-// Native actions share their labels between the compact Files row and the reader bar.
+// A file's actions as buttons, in the Files tab.
 
-import { CopyIcon, ExternalLinkIcon, FolderOpenIcon } from "lucide-react"
-import { toast } from "sonner"
-import type { TaskFile } from "../../core/docs/names.ts"
-import type { Api, TaskDetail } from "../api.ts"
 import { fullPathOf } from "../DocPathChip.tsx"
-import { showFileInFolderLabel } from "../file-action-labels.ts"
-import { offersHostActions } from "../machines/framed.ts"
+import { type FileActionsOf, fileActions } from "./file-actions.tsx"
 import { Hint } from "./Hint.tsx"
 
 export function FileActions({
-  detail,
-  file,
-  api,
-  onCopy,
-  icons = false,
   compact = false,
-  openable = true,
-  withoutCopyPath = false,
-}: {
-  detail: Pick<TaskDetail, "id" | "dir">
-  file: Pick<TaskFile, "name" | "exists">
-  api: Pick<Api, "openFile">
-  onCopy: (text: string, note: string) => void
-  /** Icon buttons with tooltips, for the reader's slim bar. */
-  icons?: boolean
+  ...of
+}: FileActionsOf & {
   /** One-row Files actions; labels appear when the pane has room. */
   compact?: boolean
-  openable?: boolean
-  /** The reader's bar offers Copy path in its Copy menu, so its icon row leaves it out. */
-  withoutCopyPath?: boolean
 }) {
-  const full = fullPathOf(detail, file.name)
-  const start = async (how: "open" | "reveal") => {
-    try {
-      await api.openFile(detail.id, file.name, how)
-      toast.success(how === "open" ? `Opened ${file.name}` : `Showed ${file.name} in its folder`)
-    } catch (cause) {
-      toast.error(cause instanceof Error ? cause.message : String(cause))
-    }
-  }
-  const copy = {
-    label: "Copy path",
-    hint: "Copy the full path",
-    icon: <CopyIcon aria-hidden="true" />,
-    run: () => onCopy(full, "Copied the path"),
-    disabled: false,
-  }
-  const host = [
-    {
-      label: "Open file",
-      hint: "Open the file on this computer",
-      icon: <ExternalLinkIcon aria-hidden="true" />,
-      run: () => void start("open"),
-      disabled: !file.exists || !openable,
-    },
-    {
-      label: showFileInFolderLabel(),
-      hint: showFileInFolderLabel(),
-      icon: <FolderOpenIcon aria-hidden="true" />,
-      run: () => void start("reveal"),
-      disabled: !file.exists,
-    },
-  ]
-  // A machine's page offers nothing that acts on the machine's own screen.
-  const actions = offersHostActions() ? [copy, ...host] : [copy]
-  if (icons)
-    return (
-      <>
-        {actions
-          .filter((a) => !(withoutCopyPath && a.label === "Copy path"))
-          .map((a) => (
-            <Hint key={a.label} label={a.hint}>
-              <button
-                type="button"
-                className="rs-ib sm"
-                aria-label={a.label}
-                disabled={a.disabled}
-                onClick={a.run}
-              >
-                {a.icon}
-              </button>
-            </Hint>
-          ))}
-      </>
-    )
+  const full = fullPathOf(of.detail, of.file.name)
   return (
     <div className={compact ? "rs-acts ir-doc-actions" : "rs-acts"}>
-      {actions.map((a, i) => (
-        <Hint key={a.label} label={a.label === "Copy path" ? full : a.label}>
+      {fileActions(of).map(({ label, icon, run, disabled }, i) => (
+        <Hint key={label} label={label === "Copy path" ? full : label}>
           <button
             type="button"
             className={i === 0 ? "rs-act p1" : "rs-act"}
-            aria-label={a.label}
-            disabled={a.disabled}
-            onClick={a.run}
+            aria-label={label}
+            disabled={disabled}
+            onClick={run}
           >
-            {a.icon}
-            <span>{a.label}</span>
+            {icon}
+            <span>{label}</span>
           </button>
         </Hint>
       ))}

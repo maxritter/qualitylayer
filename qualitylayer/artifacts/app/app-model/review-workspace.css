@@ -1,6 +1,6 @@
 /* The Review workspace: the whole window, the model's tokens (model.css). Diff colours follow the App's
    review-page.css: additions rgb(64 160 110 / 12%), deletions --danger-soft. */
-.ql .rw{position:fixed;inset:0;z-index:60;display:grid;grid-template-columns:var(--rw-tree,288px) minmax(0,1fr);grid-template-rows:48px minmax(0,1fr) 40px;background:var(--bg);color:var(--text);font-size:13px}
+.ql .rw{position:fixed;inset:0;z-index:60;display:grid;grid-template-columns:var(--rw-tree,288px) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) 40px;background:var(--bg);color:var(--text);font-size:13px}
 .ql .rw .sp{flex:1}
 .ql .rw .plus{color:var(--check-ink,#1e7a4c)}
 .ql[data-theme="dark"] .rw .plus{color:#6fd39f}

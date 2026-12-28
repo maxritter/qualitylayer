@@ -209,11 +209,11 @@ const SELF_TEST_SCRIPT: &str = r#"
 })();
 "#;
 
-/// Run in the page once it is back on a restarted server (`--click-step`): click an enabled step tab
-/// other than the one that is open, wait until that tab is the selected one, the page's place has
+/// Run in the page once it is back on a restarted server (`--click-step`): click a step of the task
+/// other than the one that is open, wait until that step is the current one, the page's place has
 /// moved and its content has stopped changing, and say through the title which step it was, the
 /// place it moved from and to, and what the content says. The tabs may draw after the report of the
-/// return, so they are looked for until the deadline. A page with no other enabled step by then says
+/// return, so they are looked for until the deadline. A page with no other step by then says
 /// `clicked: false`: a click on the tab already open would pass whether or not a click works.
 const CLICK_STEP_SCRIPT: &str = r#"
 (() => {
@@ -226,8 +226,9 @@ const CLICK_STEP_SCRIPT: &str = r#"
     });
   };
   const tabs = () =>
-    [...document.querySelectorAll('[data-testid="step-tabs-row"] [role="tab"]')].filter(
-      (tab) => tab.getAttribute("aria-disabled") !== "true" && tab.getAttribute("aria-selected") !== "true",
+    [...document.querySelectorAll('[data-testid="task-steps"] nav [data-step]')].filter(
+      // The tabs of a page that still loads are inert: a person cannot click them either.
+      (tab) => tab.getAttribute("aria-current") !== "step" && tab.closest("[inert]") === null,
     );
   let target = null;
   let last = null;
@@ -236,7 +237,7 @@ const CLICK_STEP_SCRIPT: &str = r#"
     if (target === null) {
       target = tabs()[0] ?? null;
       target?.click();
-    } else if (target.getAttribute("aria-selected") === "true" && location.hash !== start && content() !== "") {
+    } else if (target.getAttribute("aria-current") === "step" && location.hash !== start && content() !== "") {
       // The content has to stay the same for three looks: a page still loading is not the step shown.
       steady = content() === last ? steady + 1 : 0;
       last = content();

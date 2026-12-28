@@ -3,6 +3,7 @@
 // time, after a reload), the questions behind it stay open until each is answered, and a task whose
 // place question was answered by an earlier version finds them again.
 import { describe, expect, test } from "bun:test"
+import { join } from "node:path"
 import { questionCmd } from "../../src/cli/commands/question.ts"
 import { readGate } from "../../src/core/gate/gate.ts"
 import {
@@ -25,6 +26,7 @@ import {
 import { openPath } from "../../src/core/task/question-store.ts"
 import { questionsHoldNote } from "../../src/core/task/question-waiting.ts"
 import { createTask, loadTask } from "../../src/core/task/store.ts"
+import { taskSummary } from "../../src/server/api-summary.ts"
 import { memCtx } from "../helpers/memCtx.ts"
 
 const member = (id: string) => ({
@@ -116,6 +118,14 @@ describe("the first-run question in front of a batch", () => {
       if (gate === null) throw new Error("no gate")
       return validateApprovalGuards(f.ctx, f.task, gate, {})
     }
+    // The list gets the same number the gate holds the approval for.
+    const { repoId, repoRoot, slug } = f.task
+    await f.fs.writeFile(
+      join(f.ctx.home, "projects", repoId, "project.json"),
+      JSON.stringify({ id: repoId, paths: [repoRoot], name: "fixture" }),
+    )
+    const listed = await taskSummary(f.ctx, `${repoId}~${slug}`)
+    expect(listed.ok && listed.data.questionsOpen).toBe(2)
     expect(await questionsHoldNote(f.ctx, f.task)).toBe(
       "2 questions wait for the person's answer; Approve stays locked until then.",
     )

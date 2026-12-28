@@ -50,6 +50,31 @@ const share = async (ctx: Ctx, args: string[]) =>
 const openAs = async (ctx: Ctx, args: string[], input?: string) =>
   unwrap(await openSharedCmd(ctx, args, stdin(input ?? ""))) as Record<string, unknown>
 
+test("a version that comes back to a folder a test runner looks into gets its own, and that is what is said", async () => {
+  const [anna, ben] = [await person(ship), await person(ship)]
+  await drawArtifact(anna, {
+    "tests/index.html": page("One", '<a href="spec.html">More</a>'),
+    "tests/spec.html": page("More"),
+  })
+  const mine = join(anna.cwd, "docs/artifacts/tests/index.html")
+  const { file } = await openAs(ben.ctx, [(await share(anna.ctx, ["tests"])).url])
+  expect(file).toMatch(/^docs\/artifacts\/shared-[a-z-]+\/index\.html$/)
+  const his = join(ben.cwd, String(file))
+  await writeFile(his, (await readFile(his, "utf8")).replace("One", "Two"))
+  const { url } = await share(ben.ctx, [basename(join(his, ".."))])
+
+  const asks = await openAs(anna.ctx, [url])
+  expect(asks.message).toContain("puts this one into a folder of its own and leaves the old one")
+  const said = await openAs(anna.ctx, [url, "--new-version"])
+  expect(said).toMatchObject({ opened: true, stayed: "docs/artifacts/tests/index.html" })
+  expect(said.message).toContain("a folder called tests, which stays as it was")
+  expect(said.message).not.toContain("in place")
+  expect(await readFile(join(anna.cwd, String(said.file)), "utf8")).toContain("Two")
+  expect(await readFile(mine, "utf8")).toContain("One")
+  // From now on the folder of its own is the copy; the old one is no choice any more.
+  expect((await openAs(anna.ctx, [url])).message).toContain("This version is here already")
+}, 60_000)
+
 test("an artifact goes to another person, comes back changed and becomes the next version", async () => {
   const [anna, ben] = [await person(ship), await person(ship)]
   await drawArtifact(anna, { "tide.html": page("High water at six") })
@@ -128,7 +153,7 @@ test("a folder travels with its files and is one page for a browser", async () =
   ])
   expect(await readFile(join(dir, "look/main.css"), "utf8")).toBe("h1{color:teal}\r\n")
   expect((await readFile(join(dir, "look/a.png"))).equals(picture)).toBe(true)
-  expect(opened.left_out).toContain("1 file no page is made of")
+  expect(opened.left_out).toContain("1 file the page does not load")
 
   await writeFile(join(dir, "times.html"), page("New times"))
   await writeFile(join(dir, "extra.html"), page("Extra"))
@@ -181,6 +206,26 @@ test("a plan becomes a task at Plan, quoted and unapproved", async () => {
 
   await writeFile(join(mine.dir, "original/plan.md"), "changed")
   expect(await originalIntact(ben.ctx, mine)).toBe(false)
+}, 60_000)
+
+test("a comment brings nothing along that its page no longer shows", async () => {
+  const anna = await person(ship)
+  const { task, plan } = await sharedPlan(anna)
+  const gone = `Offer for ACME ghp_${"a1B2".repeat(8)}`
+  const target = { tag: "p", id: "acme", selector: "#acme", text: gone }
+  for (const [remark, spot] of [
+    ["Still here", { kind: "text", quote: "A dial with the tide", section: "ACME", target }],
+    ["Never sent", { target }],
+  ] as const)
+    await addArtifactComment(anna.ctx, task, "artifacts/page-plan.html", remark, {
+      ...{ x: 1, y: 1 },
+      ...spot,
+    })
+  const shared = unwrap(await planCmd(plan, ["share"])) as Shared & { message: string }
+  expect(shared.message).toContain("1 comment is about removed text")
+  const online = await everything(ship.pageOf(shared.url))
+  expect(online).toContain("Still here")
+  expect(online).not.toMatch(/acme|ghp_|Never sent/i)
 }, 60_000)
 
 test("a later version of a plan takes the original's place while it is planned", async () => {

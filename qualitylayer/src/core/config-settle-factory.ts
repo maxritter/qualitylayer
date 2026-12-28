@@ -2,8 +2,9 @@
 
 import { FACTORY_ROLES, type FactoryRoleId, type WorkerBindingSpec } from "../factory-contracts.ts"
 import { isNativeAgent } from "./agents/ids.ts"
+import { keptEffort } from "./config-role-effort.ts"
 import { isRecord } from "./config-rules.ts"
-import { type Config, DEFAULTS_EFFORTS, type DefaultsEffort } from "./config-values.ts"
+import type { Config } from "./config-values.ts"
 
 const MODEL_FIELD: Record<FactoryRoleId, (agent: string) => string[]> = {
   "ql/planner": (agent) => ["planning", "defaults", agent, "model"],
@@ -60,15 +61,12 @@ export function settleFactoryRoles(
   for (const role of FACTORY_ROLES) {
     const entry = merged[role]
     if (!isRecord(entry) || !isNativeAgent(entry.agent)) continue
-    const binding: WorkerBindingSpec = { agent: entry.agent }
-    if (
-      !(role in EFFORT_FIELD) &&
-      typeof entry.effort === "string" &&
-      DEFAULTS_EFFORTS.includes(entry.effort as DefaultsEffort)
-    ) {
-      binding.effort = entry.effort as DefaultsEffort
-    }
-    out[role] = binding
+    const { agent } = entry
+    const effort =
+      role in EFFORT_FIELD
+        ? undefined
+        : keptEffort({ agent, effort: entry.effort }, base?.[role]?.effort)
+    out[role] = effort === undefined ? { agent } : { agent, effort }
   }
   return Object.keys(out).length > 0 ? out : undefined
 }

@@ -14,6 +14,8 @@ export const VIEW_MAX_MS = 12 * 60 * 60_000
 export const PENDING_MAX_MS = 10 * 60_000
 /** How long the hook waits for an answer before the agent's dialog takes over. */
 export const WAIT_MAX_MS = 9 * 60_000
+/** The same for a request the App cannot show whole: it can only be denied there, so its agent soon asks. */
+export const CUT_WAIT_MS = 60_000
 
 const MAX_FOLDERS = 200
 

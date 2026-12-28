@@ -9,6 +9,7 @@ import { join } from "node:path"
 import { findChrome, launchChrome } from "../helpers/chrome.ts"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
 import { runAgent, taskFolder } from "../helpers/scriptedAgent.ts"
+import { openCopyAs } from "../helpers/task-menu.ts"
 import { ensureBuilt, type TmpRepo } from "../helpers/tmpRepo.ts"
 import { ladder, type Rung } from "../helpers/walkedRepo.ts"
 
@@ -109,21 +110,21 @@ test.skipIf(chrome === null && process.env.QUALITYLAYER_REQUIRE_RENDER !== "1")(
           await Bun.write(join(evidence, `checks-reader-${theme}.png`), await page.screenshot())
         }
       }
-      await page.click('[data-testid="record-reader"] .back')
+      await page.click('[data-testid=task-head] [aria-label="Back to the step"]')
       await page.waitFor("document.activeElement?.dataset.recordPath === 'records/checks.md'")
       await page.press("Enter")
       await page.waitFor(
         "document.querySelector('[data-testid=record-reader]')?.textContent.includes('Earlier checks')",
       )
-      await page.click('[data-testid="record-reader"] .back')
+      await page.click('[data-testid=task-head] [aria-label="Back to the step"]')
       await page.click('[data-testid="document-row"][data-step="implement"]')
       await page.waitFor(
-        "document.querySelector('[data-testid=doc-reader]') && document.querySelector('[data-testid=copy-menu]')",
+        "document.querySelector('[data-testid=doc-reader]') && document.querySelector('[data-testid=task-more]')",
       )
       await page.evaluate(
         "Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined })",
       )
-      await page.click('[data-testid="copy-menu"]')
+      await openCopyAs(page)
       await page.waitFor("document.querySelector('[data-testid=copy-for-agent]')")
       await page.click('[data-testid="copy-for-agent"]')
       await page.waitFor("document.querySelector('[aria-label=\"Text to copy\"]')")

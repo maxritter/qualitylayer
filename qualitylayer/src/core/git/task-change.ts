@@ -14,6 +14,7 @@ import { readBuildStart, untouchedSinceBuildStart } from "./build-start.ts"
 import { revisionPaths } from "./revision-paths.ts"
 import { exactForeignEdits, otherTasksOnly, ownEdits } from "./session-edits.ts"
 import { taskCommitDiff } from "./task-diff.ts"
+import { verifyPaths } from "./verify-paths.ts"
 import { type WorkingTreeDiffSummary, workingTreeDiffSummary } from "./verify-range.ts"
 
 /** The files the task's cards name in this checkout, and the ones its sessions edited. */
@@ -104,10 +105,10 @@ export async function otherWork(ctx: Ctx, task: Task): Promise<string[]> {
   return [...new Set([...theirs, ...others])]
 }
 
-/** More left-out files than this would bury the diff command: it reads them from a file then. */
+/** More left-out files than this would bury the diff command: it reads the task's own from a file then. */
 const NAMED_OTHERS_MAX = 40
 
-/** The command that shows a reviewer the change over `range` (quoted), without `leaveOut`. */
+/** The command that shows a reviewer the change over `range`, without `leaveOut`. */
 export async function taskDiffCommand(
   ctx: Ctx,
   task: Task,
@@ -115,11 +116,25 @@ export async function taskDiffCommand(
   leaveOut?: readonly string[],
 ): Promise<string> {
   const others = leaveOut ?? (await otherWork(ctx, task))
-  if (others.length <= NAMED_OTHERS_MAX) return codeDiff(range, others)
-  const list = join(task.runtimeDir, "other-files")
+  const quoted = shellQuote(range)
+  if (others.length <= NAMED_OTHERS_MAX) return codeDiff(quoted, others)
+  const names = async (args: string[]) => {
+    const all = [...args, "-z", "--", ...verifyPaths]
+    const { code, stdout, stderr } = await ctx.git.run(task.repoRoot, all, { fresh: true })
+    if (code !== 0) throw new Error(`Git could not list the change: ${stderr.trim()}`)
+    return stdout.split("\0").filter(Boolean)
+  }
+  // An untracked file has no diff; the list still names it for the reviewer.
+  const changed = await names(["diff", "--name-only", "--no-renames", range])
+  const loose = await names(["ls-files", "--others", "--exclude-standard"])
+  const out = new Set(others)
+  const own = [...new Set([...changed, ...loose])].filter((path) => !out.has(path))
+  const text = own.map((path) => `:(literal)${path}\0`).join("")
+  // One list per content: a command handed out earlier keeps showing what it showed.
+  const list = join(task.runtimeDir, `own-files-${Bun.hash(text).toString(36)}`)
   await ctx.fs.mkdir(task.runtimeDir)
-  await ctx.fs.atomicWrite(list, others.map((path) => `:(exclude)${path}\0`).join(""))
-  return `xargs -0 ${codeDiff(range)} < ${shellQuote(list)}`
+  await ctx.fs.atomicWrite(list, text)
+  return `xargs -0 -r git diff ${quoted} -- < ${shellQuote(list)}`
 }
 
 /** What Verify's reply says about the uncommitted files it left out or could not place. */

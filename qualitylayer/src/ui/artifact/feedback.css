@@ -1,18 +1,6 @@
 @layer components {
-  /* Annotate, Edit and Export sit together before More; in a narrow header they keep their own row. */
-  .dg-mark-tools {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    gap: 6px;
-  }
   .dg-workspace-armed {
     position: relative;
-  }
-  .dg-cvs.armed .dg-stage {
-    box-shadow:
-      0 0 0 2px var(--ql-accent),
-      var(--ql-shadow-window);
   }
   .dg-mark-hint {
     position: absolute;
@@ -105,25 +93,6 @@
   @media (max-width: 480px) {
     .dg-mark-hint > span {
       display: none;
-    }
-    /* The picker yields columns 4 and 5 of the second row to Annotate, Edit and Export; view options keep 6. */
-    .dg-bar.dg-bar.tools.compact[data-testid="artifact-header"]:has(> .dg-mark-tools) .dg-pp {
-      grid-area: 2 / 1 / 3 / 4;
-      min-width: 0;
-      max-width: calc(100vw - 248px);
-    }
-    .dg-bar.dg-bar.tools.compact[data-testid="artifact-header"] > .dg-mark-tools {
-      grid-area: 2 / 4 / 3 / 6;
-      justify-self: end;
-      min-height: 44px;
-    }
-    .dg-bar.dg-bar.tools.compact[data-testid="artifact-header"]:has(> .dg-mark-tools)
-      [data-testid="artifact-view-options"] {
-      grid-area: 2 / 6;
-    }
-    .dg-bar.dg-bar.tools.compact[data-testid="artifact-header"] .dg-mark-tools .dg-fb {
-      min-width: 44px;
-      min-height: 44px;
     }
   }
 }

@@ -101,6 +101,8 @@ const ArtifactsRoute: RoutePage<"artifacts"> = ({ p }) => {
       projects={p.allProjects}
       tasks={p.allTasks}
       looks={p.looks}
+      onLook={p.changeLook}
+      onOrder={p.changeOrder}
       go={p.go}
       onOpenShared={p.openShared}
     />

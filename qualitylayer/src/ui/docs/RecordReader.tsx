@@ -2,6 +2,7 @@ import { routeHash, useQuery } from "../hooks.ts"
 import type { TaskSurfaceProps } from "../interaction/props.ts"
 import { DocReader } from "../reader/DocReader.tsx"
 import { terminalText } from "../reader/terminal-text.ts"
+import { BarFact, useBarReading } from "../shell/bar-slots.tsx"
 import { MemoryRecord } from "./MemoryRecord.tsx"
 import { setDocumentRecord, setRecordFocus } from "./mode.ts"
 import { generatedSections, RecordDocument } from "./RecordDocument.tsx"
@@ -40,6 +41,7 @@ function TextRecord({ surface, path }: { surface: TaskSurfaceProps; path: string
             markdown={record.data}
             theme={surface.theme}
             unfolded
+            inBar
             loadArtifact={(name) => surface.api.artifact(surface.task.id, name)}
           />
         )
@@ -55,28 +57,26 @@ function TextRecord({ surface, path }: { surface: TaskSurfaceProps; path: string
   )
 }
 
+/** A record of the agents' work in the page's place: the task's first row names it and leads back. */
 export function RecordReader({ surface, path }: { surface: TaskSurfaceProps; path: string }) {
+  useBarReading({
+    name: path,
+    back: {
+      label: "the step",
+      onClick: () => {
+        setDocumentRecord(null)
+        setRecordFocus({ taskId: surface.task.id, path })
+        surface.onSidebar("files")
+      },
+    },
+  })
   return (
     <section
       className="ir-record-reader"
       aria-label="Read-only agent record"
       data-testid="record-reader"
     >
-      <div className="rs-crumb">
-        <button
-          type="button"
-          className="back"
-          onClick={() => {
-            setDocumentRecord(null)
-            setRecordFocus({ taskId: surface.task.id, path })
-            surface.onSidebar("files")
-          }}
-        >
-          Back to the step
-        </button>
-        <span className="fname">{path}</span>
-        <span>Read only</span>
-      </div>
+      <BarFact id="read-only" rank={0} words="Read only" />
       {path === MEMORY_RECORD ? (
         // The Markdown reader strips internal links, so this record draws its own lessons by name.
         <MemoryRecord

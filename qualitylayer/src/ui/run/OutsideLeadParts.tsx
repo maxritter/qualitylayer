@@ -162,7 +162,7 @@ export function ContinueButton({
       onClick={onContinue}
     >
       <AppWindowIcon size={14} aria-hidden="true" />
-      {busy ? `Resuming ${name} here…` : asked ? "Answer here instead" : "Continue it here"}
+      {busy ? `Continuing ${name} here…` : asked ? "Answer here instead" : "Continue it here"}
     </button>
   )
 }

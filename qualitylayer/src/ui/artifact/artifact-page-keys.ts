@@ -67,8 +67,8 @@ type KeyState = {
   onFullScreen: (on: boolean) => void
   step: (by: 1 | -1) => void
   onResetZoom: () => void
-  armed: boolean
-  disarm: (returnFocus: boolean) => void
+  /** Escape first lets go of the places chosen on the page; true when there were some. */
+  letGo: () => boolean
 }
 
 function dispatchArtifactKey(
@@ -83,8 +83,7 @@ function dispatchArtifactKey(
     return
   }
   if (pressed === "Escape") {
-    if (at.armed) at.disarm(true)
-    else if (at.fullScreen) at.onFullScreen(false)
+    if (!at.letGo() && at.fullScreen) at.onFullScreen(false)
     return
   }
   if (pressed === "f" || pressed === "F") at.onFullScreen(!at.fullScreen)
@@ -110,9 +109,9 @@ export function useArtifactPageKeys(
     fragment: RefObject<{ x: number; y: number } | null>
   },
 ) {
-  const { canvas, fragment, fullScreen, onFullScreen, step, onResetZoom, armed, disarm } = args
-  const now = useRef<KeyState>({ fullScreen, onFullScreen, step, onResetZoom, armed, disarm })
-  now.current = { fullScreen, onFullScreen, step, onResetZoom, armed, disarm }
+  const { canvas, fragment, fullScreen, onFullScreen, step, onResetZoom, letGo } = args
+  const now = useRef<KeyState>({ fullScreen, onFullScreen, step, onResetZoom, letGo })
+  now.current = { fullScreen, onFullScreen, step, onResetZoom, letGo }
 
   const onKeyName = useCallback(
     (pressed: string) => dispatchArtifactKey(pressed, now.current, canvas.current, fragment),

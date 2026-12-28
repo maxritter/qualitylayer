@@ -1,11 +1,9 @@
 // The page a variation holds: its own earlier and later texts, and the files a folder's page needs with it.
 
 import { dirname } from "node:path"
-import { reactRuntime } from "../../server/react-runtime.ts"
-import { withoutNotice } from "../../workflow/notice.ts"
+import { packPage } from "../../server/artifact-pack.ts"
 import type { SavedVariation } from "./canvas-steps.ts"
 import type { OpenCanvas } from "./canvas-store.ts"
-import { packArtifactPage } from "./pack.ts"
 import { checkedPath, readArtifactSource, sourceRevision } from "./workspace.ts"
 
 const sizeOf = (texts: readonly string[]) => texts.reduce((n, h) => n + Buffer.byteLength(h), 0)
@@ -24,7 +22,7 @@ export function revise(v: SavedVariation, kind: unknown, html?: string) {
 }
 
 async function packVariation(dir: string, page: string, html: string) {
-  const packed = await packArtifactPage(dir, page, reactRuntime, () => withoutNotice(html))
+  const packed = await packPage(dir, page, html)
   if (!packed.ok) throw Error(packed.error.message)
   if (packed.data.omissions.length)
     throw Error("Resolve missing page assets before creating this variation.")

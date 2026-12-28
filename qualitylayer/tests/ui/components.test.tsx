@@ -12,7 +12,6 @@ const { DocReader, rangeOfQuote, toBlocks } = await import("../../src/ui/reader/
 const { MermaidBlock } = await import("../../src/ui/reader/MermaidBlock.tsx")
 const { ArtifactFrame } = await import("../../src/ui/reader/ArtifactFrame.tsx")
 const { StepActions } = await import("../../src/ui/StepActions.tsx")
-const { StatusPill } = await import("../../src/ui/status/StatusPill.tsx")
 const { stepLineFor } = await import("../../src/ui/model.ts")
 const { Resizer, useStoredWidth } = await import("../../src/ui/Resizer.tsx")
 
@@ -612,9 +611,6 @@ describe("the step's actions and the live status", () => {
         {...handlers}
       />,
     )
-  const pill = (task: TaskDetail) =>
-    rtl.render(<StatusPill task={task} onGo={() => {}} onCopy={() => {}} onOpen={() => {}} />)
-
   test("without an open gate the Plan has no Approve and no Request changes, and neither has a document of another stage", () => {
     const writing = detail({ stage: "plan", session: { ...session, state: "busy" } })
     const view = bar(writing, "01-plan.md", 0)
@@ -625,41 +621,6 @@ describe("the step's actions and the live status", () => {
     rtl.cleanup()
     const other = bar(writing, "02-implement.md", 0)
     expect(other.queryByText("Approve")).toBeNull()
-  })
-
-  test("a working agent is a turning blue ring in the pill; never initials or a pinging dot", () => {
-    const view = pill(detail({ session: { ...session, state: "busy" } }))
-    const status = view.getByTestId("status-pill")
-    expect(status.dataset.state).toBe("working")
-    expect(status.querySelector(".q-st-spin")).not.toBeNull()
-    expect(view.container.querySelector(".live-dot")).toBeNull()
-    expect(view.container.textContent).not.toContain("CC")
-  })
-
-  test("a stale waiting flag without an open question does not claim a user answer is needed", () => {
-    const view = pill(detail({ session: { ...session, state: "waiting" }, question: null }))
-    const status = view.getByTestId("status-pill")
-    expect(status.dataset.state).toBe("working")
-    expect(status.textContent).not.toContain("waits for your answer")
-  })
-
-  test("research helpers at work are counted on the pill and listed in its panel", async () => {
-    const view = pill(
-      detail({
-        session: { ...session, state: "busy" },
-        helpers: [
-          { id: "r1-a", line: "Tracing v11 sharing", at: NOW, started: NOW - 60_000 },
-          { id: "r2-a", line: null, at: null },
-        ],
-      }),
-    )
-    const status = view.getByTestId("status-pill")
-    expect(status.textContent).toContain("Claude Code · reading the code")
-    expect(status.textContent).toContain("1 agent")
-    rtl.fireEvent.click(status)
-    const panel = await view.findByTestId("status-panel")
-    expect(panel.textContent).toContain("Agents it started · 2 running")
-    expect(panel.textContent).toContain("Tracing v11 sharing")
   })
 
   /** The Plan's gate while the other agent's review is still out: Approve waits for it. */

@@ -1,16 +1,16 @@
-import { ArrowLeftIcon, LayersIcon, PinIcon, ShapesIcon } from "lucide-react"
+import { LayersIcon, PinIcon, ShapesIcon } from "lucide-react"
 import type { ReactNode } from "react"
-import { createPortal } from "react-dom"
-import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import type { Artifact } from "../../core/artifact/format.ts"
 import type { TaskCost } from "../../core/cost/labels.ts"
 import type { Api, ArtifactWhere, LastingArtifact, TaskDetail } from "../api.ts"
 import { thumbSrc } from "../artifacts/thumb-src.ts"
 import type { TaskSurfaceProps } from "../interaction/props.ts"
 import { fileOf } from "../model.ts"
-import { TaskListToggle } from "../shell/TaskListToggle.tsx"
+import type { Fact } from "../shell/bar-facts.ts"
+import { useBarEditing } from "../shell/bar-slots.tsx"
 import { TaskTopBar } from "../shell/TaskTopBar.tsx"
-import { SidebarButton } from "../sidebar/HeaderButtons.tsx"
+import type { ArtifactBarParts } from "./ArtifactPageBar.tsx"
 import { type DraftLine, draftLine, type TaskLasting } from "./task-lasting.ts"
 
 export function galleryThumbnails(artifacts: readonly Artifact[], where: ArtifactWhere) {
@@ -71,6 +71,9 @@ export function openArtifactInBrowser(
     .catch((cause: Error) => onError(cause.message))
 }
 
+const DRAFT_TITLE =
+  "A working artifact of this task. It stays in this task's Files until you save it to the Library or Review folds it in."
+
 function draftBaseText(line: DraftLine, sameName: boolean, deletedBase: boolean): string {
   const pagesOfBase = line.pages.join(", ")
   if (deletedBase) return sameName ? "the Library copy was deleted" : `${line.title} was deleted`
@@ -80,44 +83,34 @@ function draftBaseText(line: DraftLine, sameName: boolean, deletedBase: boolean)
   return `${target}${line.state === "archived" ? " (archived)" : ""}`
 }
 
-export function DraftRelationBadge({
-  line,
-  title,
-  base,
-  onOpenBase,
-}: {
-  line: DraftLine | null
-  title: string
-  base: { artifact: LastingArtifact; owner: string } | null
-  onOpenBase: () => void
-}) {
-  if (line === null) return null
-  const deletedBase = line.state === "deleted"
-  const pagesOfBase = line.pages.join(", ")
+/** "Draft on Checkout": what the draft builds on, and the way there. */
+export function draftFact(
+  line: DraftLine | null,
+  title: string,
+  base: { artifact: LastingArtifact; owner: string } | null,
+  onOpenBase: () => void,
+): Fact[] {
+  if (line === null) return []
   const sameName = line.title.trim().toLowerCase() === title.trim().toLowerCase()
-  const buttonTitle = deletedBase
-    ? `${line.title} was deleted from the Library. Open it to restore it`
-    : `Draft on ${line.title}${pagesOfBase !== "" ? ` › ${pagesOfBase}` : ""}. Open it in the Library`
-  return (
-    <span className="dg-rel" data-testid="draft-base">
-      <span
-        className="dg-kind"
-        title="A working artifact of this task. It stays in this task's Files until you save it to the Library or Review folds it in."
-      >
-        Draft
-      </span>
-      {base !== null ? (
-        <button type="button" className="dg-on" title={buttonTitle} onClick={onOpenBase}>
-          <LayersIcon size={13} aria-hidden="true" />
-          <span className="truncate">{draftBaseText(line, sameName, deletedBase)}</span>
-        </button>
-      ) : (
-        <span className="dg-on off">
-          {sameName ? "not in the Library" : `${line.title} is not in the Library`}
-        </span>
-      )}
-    </span>
-  )
+  if (base === null) {
+    const words = sameName
+      ? "Draft, not in the Library"
+      : `Draft, ${line.title} is not in the Library`
+    return [{ key: "draft", words, title: DRAFT_TITLE }]
+  }
+  const deleted = line.state === "deleted"
+  const pages = line.pages.join(", ")
+  return [
+    {
+      key: "draft",
+      icon: LayersIcon,
+      words: `Draft ${draftBaseText(line, sameName, deleted)}`,
+      title: deleted
+        ? `${line.title} was deleted from the Library. Open it to restore it`
+        : `Draft on ${line.title}${pages === "" ? "" : ` › ${pages}`}. Open it in the Library`,
+      open: onOpenBase,
+    },
+  ]
 }
 
 export function TaskArtifactMoreItems({
@@ -149,87 +142,69 @@ export function TaskArtifactMoreItems({
       {!readOnly ? (
         <DropdownMenuItem onClick={() => onKeep(artifact)}>
           <PinIcon aria-hidden="true" />
-          Save to library…
+          Save to the Library…
         </DropdownMenuItem>
       ) : null}
-      <DropdownMenuSeparator />
     </>
   )
 }
 
+type TaskArtifactTopBarProps = {
+  /** Leaves the artifact for the step it was opened from. */
+  back: { label: string; onClick: () => void }
+  title: string
+  parts: ArtifactBarParts | null
+  /** The artifact's own rows of the ⋯ menu: its place in the Library, its name, Delete. */
+  ownItems: ReactNode
+  surface: TaskSurfaceProps
+  task: TaskDetail
+  planWorkspace: boolean
+  cost?: TaskCost | null
+  menu: { compact: boolean; onOpen: () => void } | null
+  panel: { open: boolean; onToggle: () => void }
+}
+
+/** The task's own two rows, with the artifact's parts in them; without a page they only lead back. */
 export function TaskArtifactTopBar({
   surface,
   task,
   planWorkspace,
   cost,
-  compact,
   menu,
-  agentStatus,
-  rail,
-  topBar,
+  panel,
   back,
-  setBar,
-}: {
-  /** Leaves the artifact for the step it was opened from. */
-  back: { label: string; onClick: () => void }
-  /** The place in this header where the artifact's own tools stand, so one row holds both. */
-  setBar: (node: HTMLElement | null) => void
-  surface: TaskSurfaceProps
-  task: TaskDetail
-  planWorkspace: boolean
-  cost?: TaskCost | null
-  compact: boolean
-  menu: { compact: boolean; onOpen: () => void } | null
-  agentStatus: ReactNode
-  rail: { open: boolean; onToggle: () => void; what?: string }
-  topBar?: HTMLElement | null
-}) {
+  title,
+  parts,
+  ownItems,
+}: TaskArtifactTopBarProps) {
+  useBarEditing(parts?.hint ?? null)
   const shell = planWorkspace ? { ...surface, view: fileOf(task, "plan") } : surface
   return (
-    <TaskTopBar {...shell} cost={cost} actions={compact} factory={false} track={false}>
-      <div className="q-head" data-testid="task-head" hidden={compact}>
-        <div className="flex min-w-0 flex-1 items-center gap-2">
-          {menu ? (
-            <TaskListToggle
-              look="plain"
-              className="q-btn sm quiet order-first shrink-0"
-              iconSize={16}
-              onOpen={menu.onOpen}
-            />
-          ) : null}
-          <button
-            type="button"
-            className="q-btn sm quiet icon order-first shrink-0"
-            aria-label={`Back to ${back.label}`}
-            title={`Back to ${back.label}`}
-            onClick={back.onClick}
-          >
-            <ArrowLeftIcon size={16} aria-hidden="true" />
-          </button>
-          <h1 className="q-title" title={task.title}>
-            <span className="truncate">{task.title}</span>
-          </h1>
-        </div>
-        {compact ? null : <div ref={setBar} className="ir-artifact-bar" />}
-        <div className="q-tools">
-          {compact ? null : (
-            <>
-              {agentStatus}
-              <SidebarButton shown={rail.open} onOpen={rail.onToggle} />
-            </>
-          )}
-        </div>
-      </div>
-      {compact && topBar
-        ? createPortal(
-            <span className="ir-pinned-status flex flex-none items-center gap-2">
-              {surface.boardLinks}
-              {agentStatus}
-              <SidebarButton shown={rail.open} onOpen={rail.onToggle} />
-            </span>,
-            topBar,
-          )
-        : null}
-    </TaskTopBar>
+    <TaskTopBar
+      {...shell}
+      cost={cost}
+      onTaskList={menu?.onOpen}
+      panel={panel}
+      within={{
+        name: title,
+        back,
+        picker: (
+          <>
+            {parts?.picker}
+            {parts?.views}
+          </>
+        ),
+      }}
+      facts={parts?.facts}
+      tools={parts?.tools}
+      pageMenu={
+        parts ? (
+          <>
+            {parts.menu}
+            {ownItems}
+          </>
+        ) : null
+      }
+    />
   )
 }

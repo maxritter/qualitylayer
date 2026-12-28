@@ -1,15 +1,18 @@
-// More holds the task actions that do not fit the header. Delete keeps its existing confirmation.
+// Everything about a task that is looked up or done now and then, in one menu at the right end of its
+// first row: the open page's own part first, then the task's.
 
 import {
   ArchiveIcon,
   ArchiveRestoreIcon,
   CoinsIcon,
-  CopyIcon,
-  FileDiffIcon,
+  Columns3Icon,
+  EllipsisIcon,
+  ExternalLinkIcon,
+  FactoryIcon,
   FlagIcon,
   FolderOpenIcon,
-  MessageSquareIcon,
-  MoreHorizontalIcon,
+  GitBranchIcon,
+  PlusIcon,
   Trash2Icon,
 } from "lucide-react"
 import type { ReactNode, RefObject } from "react"
@@ -17,122 +20,222 @@ import { toast } from "sonner"
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import type { Api, TaskDetail } from "../api.ts"
+import type { TaskCards } from "../board/use-task-card.ts"
+import { routeHash } from "../hooks-route-hash.ts"
 import { offersHostActions } from "../machines/framed.ts"
-import { openReviewWorkspace } from "../review-workspace/open.ts"
-import { useTaskCode } from "../review-workspace/useTaskCode.ts"
+import { MenuEntry, MenuHead } from "./bar-menu.tsx"
+import { useMenuRows } from "./bar-slots.tsx"
+import { factoryFacts, ownValues, pinnedDigest } from "./factory-facts.ts"
 
-/** The panels the header opens over the page; the menu names the ones it can start. */
+/** The panels the menu opens over the page. */
 export type MenuPanel = "cost" | "delete"
 
-export const showTaskFolder = (api: Pick<Api, "openFile">, task: string) =>
+const failed = (cause: unknown) =>
+  toast.error(cause instanceof Error ? cause.message : String(cause))
+
+const showTaskFolder = (api: Pick<Api, "openFile">, task: string) =>
   api
     .openFile(task, ".", "folder")
     .then(() => toast.success("Showed the task folder"))
-    .catch((cause: unknown) => toast.error(cause instanceof Error ? cause.message : String(cause)))
+    .catch(failed)
 
-function MenuAction({
-  icon,
-  disabled,
-  destructive,
-  onPick,
-  children,
+/** The card that stands for the task, or the way to give it one. */
+function BoardEntries({
+  board: { cards, add },
+  onBoard,
 }: {
-  icon: ReactNode
-  disabled?: boolean
-  destructive?: boolean
-  onPick: () => void
-  children: ReactNode
+  board: TaskCards
+  onBoard: (card?: string) => void
 }) {
-  return (
-    <DropdownMenuItem
-      disabled={disabled}
-      variant={destructive === true ? "destructive" : "default"}
-      onClick={onPick}
+  if (cards.length === 0)
+    return add === undefined ? null : (
+      <MenuEntry
+        icon={<PlusIcon aria-hidden="true" />}
+        onClick={() => void add().then(onBoard, failed)}
+      >
+        Add to the Board
+      </MenuEntry>
+    )
+  return cards.map(({ id, title }) => (
+    <MenuEntry
+      key={id}
+      icon={<Columns3Icon aria-hidden="true" />}
+      note={id}
+      title={title}
+      onClick={() => onBoard(id)}
     >
-      {icon}
-      {children}
-    </DropdownMenuItem>
+      Open on the Board
+    </MenuEntry>
+  ))
+}
+
+/** The factory the task runs on, with the values and the version its run is pinned to. */
+function FactoryEntry({ task }: { task: TaskDetail }) {
+  // A review on its own never had a factory: there is nothing to name.
+  if (task.type === "review") return null
+  const { id, name, note, about, classic } = factoryFacts(task)
+  const digest = pinnedDigest(task)
+  const address = routeHash({
+    view: "factories",
+    project: task.project,
+    ...(id ? { factoryId: id } : {}),
+  })
+  return (
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger data-testid="task-factory">
+        <FactoryIcon aria-hidden="true" />
+        Factory
+        <span className="tb-menu-note">{note}</span>
+      </DropdownMenuSubTrigger>
+      <DropdownMenuSubContent className="tb-menu tb-factory">
+        <div className="tb-factory-facts">
+          <b>{name}</b>
+          <span>{about}</span>
+          <dl>
+            {ownValues(task).map(({ key, label, value }) => (
+              <div key={key}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+          {digest ? (
+            <span className="tb-digest">
+              Pinned · <code>{digest}</code>
+            </span>
+          ) : null}
+        </div>
+        <DropdownMenuSeparator />
+        <MenuEntry
+          icon={<ExternalLinkIcon aria-hidden="true" />}
+          onClick={() => {
+            window.location.hash = address
+          }}
+        >
+          {classic ? "Browse factories" : "Open factory"}
+        </MenuEntry>
+      </DropdownMenuSubContent>
+    </DropdownMenuSub>
   )
 }
 
-function LifecycleMenuSection({
+function Lifecycle({
   archived,
   busy,
-  phone,
   onArchive,
   onDelete,
 }: {
   archived: boolean
   busy: boolean
-  phone: boolean
   onArchive: () => void
   onDelete: () => void
 }) {
+  const Icon = archived ? ArchiveRestoreIcon : ArchiveIcon
   return (
     <>
-      {phone ? <DropdownMenuSeparator /> : null}
-      <MenuAction
-        icon={
-          archived ? <ArchiveRestoreIcon aria-hidden="true" /> : <ArchiveIcon aria-hidden="true" />
-        }
-        disabled={busy}
-        onPick={onArchive}
-      >
-        {archived ? "Restore" : "Archive"}
-      </MenuAction>
       <DropdownMenuSeparator />
-      <MenuAction icon={<Trash2Icon aria-hidden="true" />} destructive onPick={onDelete}>
+      <MenuEntry icon={<Icon aria-hidden="true" />} disabled={busy} onClick={onArchive}>
+        {archived ? "Restore" : "Archive"}
+      </MenuEntry>
+      <MenuEntry
+        icon={<Trash2Icon aria-hidden="true" />}
+        variant="destructive"
+        disabled={busy}
+        onClick={onDelete}
+      >
         Delete…
-      </MenuAction>
+      </MenuEntry>
     </>
   )
 }
 
-export function TaskMoreMenu({
-  task,
-  api,
-  busy,
-  phone,
-  changesOverflow = false,
-  fold = false,
-  lifecycleFolded = fold,
-  contextFolded = phone,
-  triggerRef,
-  onCopy,
-  onPanel,
-  onArchive,
-  onMarkMerged,
-  onAgent,
-}: {
-  task: Pick<TaskDetail, "id" | "branch" | "stage" | "archived">
+export type TaskMoreMenuProps = {
+  task: TaskDetail
   api: Pick<Api, "openFile">
   busy: boolean
-  /** A narrow bar keeps Cost in the menu. */
-  phone: boolean
-  changesOverflow?: boolean
-  /** A compact desktop bar: Copy branch name, Show task folder, Archive and Delete wait here. */
-  fold?: boolean
-  /** Archive and Delete stay direct after secondary tools fold, until their own space runs out. */
-  lifecycleFolded?: boolean
-  contextFolded?: boolean
   triggerRef: RefObject<HTMLButtonElement | null>
+  board?: TaskCards | undefined
+  onBoard?: ((card?: string) => void) | undefined
+  /** What it cost so far, in words; absent until that is known. */
+  cost?: string | undefined
+  /** The open page's own part, and what that page is called there. */
+  page?: ReactNode
+  pageName?: string
   onCopy: (text: string, note: string) => void
   onPanel: (panel: MenuPanel) => void
   onArchive: () => void
   /** Offered while an approved change waits for its merge: Git cannot see a squash merge. */
   onMarkMerged?: (() => void) | undefined
-  onAgent?: (() => void) | undefined
-}) {
+}
+
+function TaskPart({
+  task,
+  api,
+  busy,
+  board,
+  onBoard,
+  cost,
+  onCopy,
+  onPanel,
+  onMarkMerged,
+}: Omit<TaskMoreMenuProps, "triggerRef" | "page" | "pageName" | "onArchive">) {
   const { branch } = task
-  const known = useTaskCode(task.id)
-  if (!phone && !changesOverflow && !fold) return null
-  const full = phone || fold
-  const filesSuffix = known && known.files > 0 ? ` · ${known.files} files` : ""
+  const moment = useMenuRows("moment")
+  return (
+    <>
+      <MenuHead>This task</MenuHead>
+      {moment}
+      {onMarkMerged ? (
+        <MenuEntry icon={<FlagIcon aria-hidden="true" />} disabled={busy} onClick={onMarkMerged}>
+          Mark as merged
+        </MenuEntry>
+      ) : null}
+      {board && onBoard ? <BoardEntries board={board} onBoard={onBoard} /> : null}
+      {branch ? (
+        <MenuEntry
+          icon={<GitBranchIcon aria-hidden="true" />}
+          note={branch}
+          onClick={() => onCopy(branch, "Copied the branch name")}
+        >
+          Copy branch name
+        </MenuEntry>
+      ) : null}
+      <FactoryEntry task={task} />
+      <MenuEntry
+        icon={<CoinsIcon aria-hidden="true" />}
+        note={cost}
+        onClick={() => onPanel("cost")}
+      >
+        What it cost
+      </MenuEntry>
+      {offersHostActions() ? (
+        <MenuEntry
+          icon={<FolderOpenIcon aria-hidden="true" />}
+          onClick={() => void showTaskFolder(api, task.id)}
+        >
+          Show task folder
+        </MenuEntry>
+      ) : null}
+    </>
+  )
+}
+
+export function TaskMoreMenu({
+  triggerRef,
+  page,
+  pageName = "This page",
+  onArchive,
+  ...part
+}: TaskMoreMenuProps) {
+  // Read here and not above: what the page puts in draws this menu again, and nothing else.
+  const own = useMenuRows("menu")
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -140,65 +243,31 @@ export function TaskMoreMenu({
           <button
             type="button"
             ref={triggerRef}
-            className="q-btn quiet sm"
+            className="tb-ic"
             data-testid="task-more"
             aria-label="More"
-            title="More"
+            title="More: this page and this task"
           />
         }
       >
-        <MoreHorizontalIcon size={16} aria-hidden="true" />
+        <EllipsisIcon size={16} aria-hidden="true" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-auto min-w-48 whitespace-nowrap">
-        {phone && onAgent ? (
-          <MenuAction icon={<MessageSquareIcon aria-hidden="true" />} onPick={onAgent}>
-            Agent
-          </MenuAction>
+      <DropdownMenuContent align="end" className="tb-menu">
+        {page || own ? (
+          <>
+            <MenuHead>{pageName}</MenuHead>
+            {page}
+            {own}
+            <DropdownMenuSeparator />
+          </>
         ) : null}
-        {phone || changesOverflow ? (
-          <MenuAction
-            icon={<FileDiffIcon aria-hidden="true" />}
-            onPick={() => openReviewWorkspace(task.id, null)}
-          >
-            View changes{filesSuffix}
-          </MenuAction>
-        ) : null}
-        {full && branch ? (
-          <MenuAction
-            icon={<CopyIcon aria-hidden="true" />}
-            onPick={() => onCopy(branch, "Copied the branch name")}
-          >
-            Copy branch name
-          </MenuAction>
-        ) : null}
-        {full && offersHostActions() ? (
-          <MenuAction
-            icon={<FolderOpenIcon aria-hidden="true" />}
-            onPick={() => void showTaskFolder(api, task.id)}
-          >
-            Show task folder
-          </MenuAction>
-        ) : null}
-        {onMarkMerged ? (
-          <MenuAction icon={<FlagIcon aria-hidden="true" />} disabled={busy} onPick={onMarkMerged}>
-            Mark as merged
-          </MenuAction>
-        ) : null}
-        {phone ? <DropdownMenuSeparator /> : null}
-        {contextFolded ? (
-          <MenuAction icon={<CoinsIcon aria-hidden="true" />} onPick={() => onPanel("cost")}>
-            What it cost
-          </MenuAction>
-        ) : null}
-        {phone || lifecycleFolded ? (
-          <LifecycleMenuSection
-            archived={Boolean(task.archived)}
-            busy={busy}
-            phone={phone}
-            onArchive={onArchive}
-            onDelete={() => onPanel("delete")}
-          />
-        ) : null}
+        <TaskPart {...part} />
+        <Lifecycle
+          archived={part.task.archived === true}
+          busy={part.busy}
+          onArchive={onArchive}
+          onDelete={() => part.onPanel("delete")}
+        />
       </DropdownMenuContent>
     </DropdownMenu>
   )

@@ -12,6 +12,8 @@ Opening a step reads the latest check results. Only failing checks need a revisi
 
 ## Opening from a stage
 
+Since 27 December 2026 Code is one tab after the steps, the same from every stage; it takes the place of the switch described below. Until the person chooses, a diff column under 860 px is unified and a wider one split.
+
 Approved by Max on 23 December 2026; the Workflow model's `code.html` shows it. As soon as a file has changed, every stage carries a switch: Progress and Code while agents work, Result and Code at a stop. The same switch stands in this viewer's header, and its left side returns to the stage. One read of the change serves the switch, the list and the viewer. The file the person opened stays as it was; a line names how many files have a newer version, with Show newest. A read that finds a changed revision takes the newest one instead of failing again. A file shows one difference from the start of the task to now; another person's or session's edit in between stays its own part. A commit of the same text keeps the Viewed mark.
 
 A comment on a line goes to the builder at once while agents work and is kept for its next step. At a stop it waits and goes back with the decision. For a reviewed pull request the viewer reads the exact reviewed range, with each drafted comment on its line.

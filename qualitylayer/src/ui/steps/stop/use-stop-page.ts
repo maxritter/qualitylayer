@@ -11,7 +11,7 @@ import { jumpTo } from "../../step-page/jump.ts"
 import { stepIsWorking } from "../readiness.ts"
 import type { StageView } from "../stage-view.ts"
 import type { DrawnPageHandle } from "./DrawnPage.tsx"
-import { usePageManager } from "./EditViews.tsx"
+import { type Beside, usePageManager } from "./EditViews.tsx"
 import { type EditTold, editTold } from "./edit-told.ts"
 import type { OutlineEntry } from "./PageActions.tsx"
 import { PROOF_ID, proofHeading } from "./ProofRows.tsx"
@@ -78,17 +78,14 @@ function toldOf(
   })
 }
 
-/** The variations of the page while it is edited, and whether they stand in its place. */
+/** Whether the page is edited, and its variations, which stand in its place while they are open. */
 function useEditing(
   drawn: DrawnPageHandle | null,
   manager: ReturnType<typeof usePageManager>,
+  beside: Beside | null,
 ): { on: boolean; aside: boolean; variations: ReturnType<typeof useVariationCount> } {
-  const on = drawn?.editor?.on === true
-  const variations = useVariationCount(
-    on && manager !== null ? manager : undefined,
-    on ? (drawn?.html ?? null) : null,
-  )
-  return { on, aside: on && drawn?.editor?.view === "variations", variations }
+  const variations = useVariationCount(manager ?? undefined, drawn?.html ?? null)
+  return { on: drawn?.editor?.on === true, aside: beside === "variations", variations }
 }
 
 export function useStopPage(props: StopPageProps) {
@@ -97,9 +94,8 @@ export function useStopPage(props: StopPageProps) {
   const state = stateOf(task, view)
   const { page } = state
   const now = useNow(state.open, 30_000)
-  const [panel, setPanel] = useState<string | null>(null)
   const [point, setPoint] = useState<number | null>(null)
-  const [beside, setBeside] = useState<"compare" | "source" | null>(null)
+  const [beside, setBeside] = useState<Beside | null>(null)
   const { handle, onHandle, drawn } = useHandle(page !== null)
   const written = markdown.trim() !== "" || instead !== undefined
   /** The page could not be read and the document stands in its place: reads the page again. */
@@ -112,19 +108,25 @@ export function useStopPage(props: StopPageProps) {
   const file = page?.file ?? null
   const comments = useStopComments({ task, file, waits: state.waits, api, reload })
   const manager = usePageManager({ task, api, reload }, file, handle)
-  const editing = useEditing(drawn, manager)
+  const editing = useEditing(drawn, manager, beside)
   /** The page on the screen; null where the document stands there, also in place of one that did not open. */
   const shown: ShownPage | null =
     page === null || retry !== null
       ? null
       : { file: page.file, html: drawn?.html, held: (drawn?.newer ?? null) !== null }
+  const kept = state.waits ? comments.comments.length : 0
   return {
     ...state,
-    ...{ now, working: stepIsWorking(task, now), panel, setPanel, point, setPoint },
+    ...{ now, working: stepIsWorking(task, now), point, setPoint },
     ...{ beside, setBeside, handle, onHandle, drawn, written, retry, onSeen, code, comments },
     ...{ manager, editing, shown, outline: outlineOf(drawn, state.proof) },
     told: toldOf(props, state),
-    title: `${task.title}, ${props.frame.title}`,
+    title: `${task.title}, ${props.frame.name}`,
+    edits: {
+      comments: kept + (drawn?.notes ?? 0),
+      kept,
+      sends: state.waits ? ("decision" as const) : ("now" as const),
+    },
   }
 }
 

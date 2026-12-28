@@ -456,6 +456,11 @@
 .ql .launch-build-rec{display:flex;align-items:flex-start;gap:4px;font-size:12px;line-height:1.35;color:var(--muted)}
 .ql .launch-build-rec svg{flex:none;margin-top:2px}
 .ql .launch-build-role-line{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;font-size:12px}
+.ql .agent-start-fold{width:100%;min-width:0}
+.ql .agent-start-fold>summary{display:inline-flex;align-items:center;gap:6px;list-style:none;cursor:pointer;font-size:13px;color:var(--muted);border-radius:6px}
+.ql .agent-start-fold>summary::-webkit-details-marker{display:none}
+.ql .agent-start-fold[open]>summary{margin-bottom:10px}
+.ql .agent-start-fold[open]>summary svg{transform:rotate(90deg)}
 .ql .launch-build-subagents{margin-right:auto;min-width:0}
 .ql .launch-build-subagents>summary{display:inline-flex;align-items:center;gap:6px;list-style:none;cursor:pointer;font-size:12.5px;color:var(--muted);border-radius:6px;padding:2px 4px 2px 0}
 .ql .launch-build-subagents>summary::-webkit-details-marker{display:none}

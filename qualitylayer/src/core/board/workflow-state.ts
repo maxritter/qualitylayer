@@ -46,7 +46,7 @@ function waitingStatus(
   if (waits.question) return "Answer a question"
   if (waits.gate) return stage === "plan" ? "Review the Plan" : "Review the change"
   if (waits.session?.state === "waiting")
-    return stage === "implement" ? "Start the build" : "Resume task"
+    return stage === "implement" ? "Start the build" : "Continue task"
   return undefined
 }
 

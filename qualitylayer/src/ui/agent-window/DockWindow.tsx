@@ -217,7 +217,7 @@ export function DockWindow({
               }
               onInterrupt={async () => (await w.act("interrupt")) === true}
               onTakeControl={() => void w.act("take-control")}
-              onResume={() => void w.act("resume", { mode: "continue" })}
+              onResume={() => w.act("resume", { mode: "continue" })}
               onShowTerminal={w.showTerminal}
               onOpenTaskFile={onOpenTaskFile}
             />

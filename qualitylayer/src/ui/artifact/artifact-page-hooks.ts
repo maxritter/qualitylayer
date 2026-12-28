@@ -26,40 +26,36 @@ const readAppTheme = () =>
 export function useArtifactTheme() {
   const app = useSyncExternalStore(watchAppTheme, readAppTheme, () => "light" as const)
   const [picked, pick] = useState<"light" | "dark" | null>(null)
-  return [picked ?? app, pick] as const
+  const theme = picked ?? app
+  return [theme, pick, theme !== app] as const
 }
 
-export function useCanvasMeasurements(args: {
+/** How wide the canvas is that the page may fill. */
+export function useCanvasRoom({
+  canvas,
+  overview,
+  inCanvas,
+  fullScreen,
+}: {
   canvas: RefObject<HTMLElement | null>
-  toolbar: RefObject<HTMLDivElement | null>
   overview: boolean
   /** The design canvas took the page's place: its element is gone until Focus draws a new one. */
   inCanvas: boolean
-  toolbarHost: HTMLElement | null | undefined
   fullScreen: boolean
-}) {
-  const { canvas, toolbar, overview, inCanvas, toolbarHost, fullScreen } = args
+}): number {
   const [room, setRoom] = useState(0)
-  const [toolbarRoom, setToolbarRoom] = useState(0)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: full screen moves the canvas
   useLayoutEffect(() => {
-    const el = inCanvas ? null : canvas.current
-    if (overview || (el === null && !inCanvas)) return
-    const bar =
-      toolbarHost && !fullScreen
-        ? toolbarHost.querySelector<HTMLElement>('[role="toolbar"]')
-        : toolbar.current
-    const measure = () => {
-      if (el) setRoom(el.clientWidth)
-      setToolbarRoom(bar?.clientWidth ?? 0)
-    }
+    const el = inCanvas || overview ? null : canvas.current
+    if (el === null) return
+    const measure = () => setRoom(el.clientWidth)
     measure()
     if (typeof ResizeObserver === "undefined") return
     const watcher = new ResizeObserver(measure)
-    if (el) watcher.observe(el)
-    if (bar) watcher.observe(bar)
+    watcher.observe(el)
     return () => watcher.disconnect()
-  }, [canvas, toolbar, overview, inCanvas, toolbarHost, fullScreen])
-  return { room, toolbarRoom }
+  }, [canvas, overview, inCanvas, fullScreen])
+  return room
 }
 
 export function useScaleScrollSync(

@@ -1,4 +1,5 @@
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react"
+import { letGo } from "../quick-ask/received.ts"
 import type { RunWindow } from "../run-context.tsx"
 import { runTaskId } from "../runs-api.ts"
 import { withExternalMessage, withQuestionDraft } from "./conversation/composer-draft.ts"
@@ -10,7 +11,6 @@ import {
 import { useContextDraftHandoff } from "./conversation/context-draft-store.ts"
 import {
   completeDraftHandoff,
-  mergeDrafts,
   onDraftBudget,
   onDraftHandoff,
   type RetainedDrafts,
@@ -20,7 +20,8 @@ import {
   retainDrafts,
   retainedDrafts,
 } from "./conversation/draft-handoff.ts"
-import { type Held, sameQueue } from "./conversation/queue.ts"
+import { followSession } from "./conversation/draft-queue.ts"
+import type { Held } from "./conversation/queue.ts"
 import { useConversationSay } from "./conversation-say.ts"
 import type { TerminalView } from "./view.ts"
 
@@ -59,7 +60,7 @@ export async function runFreshHandoff(options: {
         text: /^\/[^\s]*$/.test(entry.current.text.trim()) ? "" : entry.current.text,
         files: [...entry.current.files],
       },
-      previous: [...entry.previous, ...(entry.queue?.items ?? [])],
+      previous: [...entry.previous, ...letGo(entry.queue?.items)],
     })
     const empty = { current: emptyMessageDraft(), previous: [] }
     options.resetDrafts(empty)
@@ -111,14 +112,11 @@ function useDraftLifecycleSync(options: {
   run: RunWindow
   readOnly: boolean
   messageQueue: RetainedQueue | undefined
-  entryRef: RefObject<RetainedDrafts>
-  commitEntry(entry: RetainedDrafts, includeQueue?: boolean): boolean
   applyIncoming(incoming: RetainedDrafts): void
   clearBudgetLimit(): void
   changeMessageDraft(next: MessageDraft | ((before: MessageDraft) => MessageDraft)): void
 }) {
-  const { run, readOnly, messageQueue, entryRef, commitEntry, applyIncoming, clearBudgetLimit } =
-    options
+  const { run, readOnly, messageQueue, applyIncoming, clearBudgetLimit } = options
   const { changeMessageDraft } = options
 
   useEffect(() => {
@@ -131,18 +129,11 @@ function useDraftLifecycleSync(options: {
     }
   }, [run.id, readOnly, applyIncoming, clearBudgetLimit])
 
+  const { id, generation, nativeSession, status } = run
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another queue is looked at again
   useEffect(() => {
-    if (
-      !messageQueue ||
-      sameQueue(messageQueue, { generation: run.generation, nativeSession: run.nativeSession })
-    )
-      return
-    const combined = mergeDrafts(
-      { ...entryRef.current, queue: undefined },
-      { current: emptyMessageDraft(), previous: messageQueue.items },
-    )
-    commitEntry(combined, true)
-  }, [messageQueue, run.generation, run.nativeSession, entryRef, commitEntry])
+    if (!readOnly) followSession({ id, generation, nativeSession, status })
+  }, [messageQueue, readOnly, id, generation, nativeSession, status])
 
   const draftGeneration = useRef(run.generation)
   useEffect(() => {
@@ -258,8 +249,6 @@ export function useDockDrafts(options: {
     run,
     readOnly,
     messageQueue: store.messageQueue,
-    entryRef: store.entryRef,
-    commitEntry,
     applyIncoming: store.applyIncoming,
     clearBudgetLimit,
     changeMessageDraft: store.changeMessageDraft,

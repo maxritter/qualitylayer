@@ -8,23 +8,18 @@ import {
   Trash2Icon,
 } from "lucide-react"
 import type { ReactNode } from "react"
-import { createPortal } from "react-dom"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import type { Api, TaskCost, TaskDetail } from "./api.ts"
 import type { TaskSurfaceProps } from "./interaction/props.ts"
 import { ReportThis } from "./ReportThis.tsx"
 import { Resizer, type StoredWidth } from "./Resizer.tsx"
-import { StepTabs } from "./StepTabs.tsx"
-import { NeedsYouBeacon } from "./shell/NeedsYouBeacon.tsx"
-import { TaskListToggle } from "./shell/TaskListToggle.tsx"
+import type { Fact } from "./shell/bar-facts.ts"
 import { TaskTopBar } from "./shell/TaskTopBar.tsx"
 import type { DerivedTaskViewState } from "./task-view-derived.ts"
 
 type ValidationError = NonNullable<Awaited<ReturnType<Api["doc"]>>["validation"]>["errors"][number]
 
-function checksPopoverCopy(
+function checksCopy(
   errorCount: number,
   writing: boolean,
   historicalFormat: boolean,
@@ -34,224 +29,109 @@ function checksPopoverCopy(
   if (historicalFormat) {
     return {
       chip: `Older document format · ${errorCount} finding${plural}`,
-      title: "Document format findings",
       body: "These findings compare this saved document with the current format. Code check results are shown in Verify.",
-      icon: <FileTextIcon className="size-3" />,
+      Icon: FileTextIcon,
     }
   }
   if (writing) {
     return {
       chip: `being written · ${errorCount} format finding${plural}`,
-      title: "Still being written",
       body: `${agentName} fills these parts before it asks for your approval; nothing here needs you.`,
-      icon: <PencilLineIcon className="size-3" />,
+      Icon: PencilLineIcon,
     }
   }
   return {
     chip: `Document format · ${errorCount} finding${plural}`,
     title: "Document format findings",
     body: "These findings concern the document format. Code check results are shown in Verify.",
-    icon: <CircleXIcon className="size-3" />,
+    Icon: CircleXIcon,
   }
 }
 
-function TaskChecksPopover({
-  errors,
-  warnings,
-  writing,
-  historicalFormat,
-  agentName,
+function Checks({
+  body,
+  findings,
+  muted,
 }: {
-  errors: ValidationError[]
-  warnings: ValidationError[]
-  writing: boolean
-  historicalFormat: boolean
-  agentName: string
+  body: string
+  findings: readonly ValidationError[]
+  muted: boolean
 }) {
-  const copy = checksPopoverCopy(errors.length, writing, historicalFormat, agentName)
-  const muted = writing || historicalFormat
   return (
-    <Popover>
-      <PopoverTrigger
-        render={
-          <Badge
-            variant="outline"
+    <div className="grid gap-2 text-[13px]" data-testid="checks-chip">
+      <p className="m-0 text-muted-foreground">{body}</p>
+      {findings.map((c) => (
+        <div key={`${c.rule}-${c.line}-${c.message}`}>
+          <span
             className={cn(
-              "h-[22px] cursor-pointer gap-1.5 px-2 text-xs",
-              muted ? "border-strong text-muted-foreground" : "border-danger text-danger",
+              "font-mono text-xs",
+              c.severity === "error" && !muted ? "text-danger" : "text-muted-foreground",
             )}
-            render={
-              <button
-                type="button"
-                data-testid="checks-chip"
-                title="How this document compares with the current document format"
-              />
-            }
-          />
-        }
-      >
-        {copy.icon}
-        {copy.chip}
-      </PopoverTrigger>
-      <PopoverContent
-        align="start"
-        className="w-[380px] max-w-[calc(100vw-24px)] max-h-[70vh] overflow-y-auto"
-      >
-        <p className="m-0 mb-2 text-[13px] font-semibold">{copy.title}</p>
-        <p className="m-0 mb-2 text-[13px] text-muted-foreground">{copy.body}</p>
-        <div className="grid gap-2">
-          {[...errors, ...warnings].map((c) => (
-            <div key={`${c.rule}-${c.line}-${c.message}`} className="text-[13px]">
-              <span
-                className={cn(
-                  "font-mono text-xs",
-                  c.severity === "error" && !muted ? "text-danger" : "text-muted-foreground",
-                )}
-              >
-                {c.rule} · line {c.line}
-              </span>
-              <p className="m-0">{c.message}</p>
-              {c.fix_hint !== "" ? (
-                <p className="m-0 text-xs text-muted-foreground">{c.fix_hint}</p>
-              ) : null}
-            </div>
-          ))}
+          >
+            {c.rule} · line {c.line}
+          </span>
+          <p className="m-0">{c.message}</p>
+          {c.fix_hint !== "" ? (
+            <p className="m-0 text-xs text-muted-foreground">{c.fix_hint}</p>
+          ) : null}
         </div>
-      </PopoverContent>
-    </Popover>
+      ))}
+    </div>
   )
 }
 
-function TaskHeaderSub({
-  turnLayoutReady,
-  showChecks,
-  derived,
-}: {
-  turnLayoutReady: boolean
-  showChecks: boolean
+/** What a document on the page says of its own format, among the row's facts. */
+function documentFacts(opts: {
+  isDoc: boolean
+  hasValidation: boolean
   derived: DerivedTaskViewState
-}) {
-  if (turnLayoutReady && !showChecks) return null
-  return (
-    <div className="q-sub">
-      {derived.tag !== null && !turnLayoutReady ? (
-        <span className="q-chip mono">{derived.tag}</span>
-      ) : null}
-      {showChecks ? (
-        <TaskChecksPopover
-          errors={derived.errors}
-          warnings={derived.warnings}
-          writing={derived.writing}
-          historicalFormat={derived.historicalFormat}
-          agentName={derived.agent.name}
-        />
-      ) : null}
-    </div>
-  )
+}): Fact[] {
+  const { isDoc, hasValidation, derived } = opts
+  const { errors, warnings, writing, historicalFormat, agent } = derived
+  if (!isDoc || !hasValidation || errors.length === 0) return []
+  const muted = writing || historicalFormat
+  const { chip, body, Icon } = checksCopy(errors.length, writing, historicalFormat, agent.name)
+  return [
+    {
+      key: "document-format",
+      icon: Icon,
+      words: chip,
+      ...(muted ? {} : { tone: "warn" as const }),
+      panel: <Checks body={body} findings={[...errors, ...warnings]} muted={muted} />,
+    },
+  ]
 }
 
 export function TaskHeaderSection({
   surfaceProps,
   costData,
-  task,
-  visibleTask,
-  view,
-  pinned,
-  compact,
-  topBar,
   menu,
-  turnLayoutReady,
   isDoc,
   hasValidation,
   derived,
-  pill,
-  sidebarToggle,
-  onOpen,
+  panel,
   viewedStageId,
 }: {
   surfaceProps: TaskSurfaceProps
   /** The factory stage the page shows, also when the address names none. */
-  viewedStageId?: string
+  viewedStageId?: string | undefined
   costData: TaskCost | null
-  task: TaskDetail
-  visibleTask: TaskDetail
-  view: string
-  pinned: boolean
-  compact: boolean
-  topBar: HTMLElement | null
   menu: { compact: boolean; onOpen: () => void } | null
-  turnLayoutReady: boolean
   isDoc: boolean
   hasValidation: boolean
   derived: DerivedTaskViewState
-  pill: ReactNode
-  sidebarToggle: ReactNode
-  onOpen: (next: string) => void
+  panel: { open: boolean; onToggle: () => void }
 }) {
-  const links = surfaceProps.boardLinks
-  const showChecks = isDoc && hasValidation && derived.errors.length > 0
-  const tabItems =
-    derived.closed || task.archived || task.handedBack !== undefined ? undefined : visibleTask.items
   return (
-    <TaskTopBar {...surfaceProps} viewedStageId={viewedStageId} cost={costData} actions>
-      <div
-        className={cn("q-head", pinned && "pinned")}
-        data-testid="task-head"
-        data-pinned={pinned ? "true" : "false"}
-        hidden={compact}
-      >
-        <div
-          className={cn(
-            "flex flex-1 items-center gap-2",
-            compact ? "min-w-13" : "min-w-0 min-[900px]:min-w-40",
-          )}
-        >
-          {menu ? (
-            <TaskListToggle look="ghost" className="order-first shrink-0" onOpen={menu.onOpen} />
-          ) : null}
-          <h1 className="q-title" title={task.title}>
-            <span className="truncate">{task.title}</span>
-          </h1>
-          <TaskHeaderSub
-            turnLayoutReady={turnLayoutReady}
-            showChecks={showChecks}
-            derived={derived}
-          />
-        </div>
-        <div className="q-tools">
-          {compact ? null : links}
-          {compact ? null : <NeedsYouBeacon currentTaskId={task.id} />}
-          {compact ? null : pill}
-          {compact && topBar !== null ? null : sidebarToggle}
-        </div>
-      </div>
-      {compact && topBar !== null
-        ? createPortal(
-            <span
-              className="ir-pinned-status flex flex-none items-center gap-2"
-              data-testid={turnLayoutReady ? "top-bar-live-status" : "top-bar-task-tools"}
-            >
-              {links}
-              {pill}
-              {sidebarToggle}
-            </span>,
-            topBar,
-          )
-        : null}
-      {pinned ? <div className="ir-step-tabs-cell" aria-hidden="true" /> : null}
-      <div hidden={pinned} data-testid="step-tabs-row">
-        <StepTabs
-          tabs={derived.tabs}
-          badges={!turnLayoutReady}
-          items={tabItems}
-          needs={derived.needTab}
-          view={view}
-          starting={task.action === "implement"}
-          onOpen={onOpen}
-          approves
-        />
-      </div>
-    </TaskTopBar>
+    <TaskTopBar
+      {...surfaceProps}
+      viewedStageId={viewedStageId}
+      cost={costData}
+      // A narrow window has the button in the App's own bar above.
+      onTaskList={menu?.compact ? undefined : menu?.onOpen}
+      panel={panel}
+      facts={documentFacts({ isDoc, hasValidation, derived })}
+    />
   )
 }
 

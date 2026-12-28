@@ -3,6 +3,7 @@ import type { Dirent } from "node:fs"
 import { lstat, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
 import { err, ok, type Result } from "../../ctx.ts"
+import { packPage } from "../../server/artifact-pack.ts"
 import {
   ARTIFACT_FILE_MAX_BYTES,
   ARTIFACT_FOLDER_MAX_FILES,
@@ -10,7 +11,6 @@ import {
   LASTING_ARTIFACTS,
   plainRel,
 } from "./format.ts"
-import { packArtifactPage } from "./pack.ts"
 
 export const bad = (message: string): Result<never> => err({ code: "bad_args", message })
 
@@ -111,7 +111,7 @@ export async function topPages(dir: string): Promise<string[]> {
 
 /** The files a page of an artifact folder uses (read by the packer), with the page itself. */
 export async function pageWithFiles(dir: string, page: string): Promise<Result<string[]>> {
-  const packed = await packArtifactPage(dir, page, async () => "")
+  const packed = await packPage(dir, page)
   if (!packed.ok) return packed
   const rels = [page, ...packed.data.files].filter(safeRel)
   return ok([...new Set(rels)].sort((a, b) => a.localeCompare(b)))

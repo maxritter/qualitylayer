@@ -5,7 +5,7 @@
 
 import { HELPER_FRESH_MS } from "../core/estimate.ts"
 import { agentLiveness, stoppedResume } from "../core/interaction-shell/status-helpers.ts"
-import { agentName, agoShort, type Liveness, QUIET_TOOL_MS } from "../core/live/liveness.ts"
+import { agentName, type Liveness } from "../core/live/liveness.ts"
 import { beforeCall } from "../core/stop/drawing.ts"
 import { askedInAgent } from "../core/task/sides.ts"
 import type { LiveReport } from "../server/api.ts"
@@ -79,12 +79,8 @@ type Defaults = Pick<
 >
 export type StatusMaker = (s: Omit<Status, keyof Defaults> & Partial<Defaults>) => Status
 
-const MIN = 60_000
 const SHORT_NEED = 48
 const NO_SIGNALS: Liveness = { state: "none" }
-
-const clock = (at: number) =>
-  new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false })
 
 /** The slice or task is already identified beside the need. */
 export function withoutNeedScope(what: string, includeIn = false): string {
@@ -229,13 +225,3 @@ export function groupByStatus(
     progress: groups.progress.filter((t) => !moved.includes(t)),
   }
 }
-
-/** How long a signal was ago, for the panel's rows: "40 s", "6 min", or the clock when long ago. */
-export function signalAge(at: number | null, now: number): string {
-  if (at === null) return "none"
-  const ago = now - at
-  return ago > 60 * MIN ? clock(at) : agoShort(ago)
-}
-
-/** Why the quiet waits longer: a command started by a hook is running. */
-export const TOOL_QUIET_WORDS = `a command is running, so no “quiet” before ${Math.round(QUIET_TOOL_MS / MIN)} min`

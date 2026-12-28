@@ -71,6 +71,7 @@ export function RecordDocument({
         <DocReader
           markdown={markdown}
           unfolded
+          inBar
           theme={theme}
           loadArtifact={loadArtifact}
           {...(outline.length > 0

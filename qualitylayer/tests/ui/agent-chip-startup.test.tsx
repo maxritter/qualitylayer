@@ -1,4 +1,4 @@
-// The top bar's agent chip is amber while an App agent waits on its own start-up question (trust this
+// The agent's status says it waits while an App agent waits on its own start-up question (trust this
 // folder, …), the same signal as the cards on the task page and in the Agent tab; it is not the blue of
 // an agent at work.
 
@@ -76,7 +76,6 @@ test("the chip says waiting for you, in amber, while the agent asks to trust the
   const view = chip([run({ startupPrompt: "trust" })])
   const button = await view.findByTestId("interaction-agent-chip")
   await rtl.waitFor(() => expect(button.getAttribute("data-state")).toBe("waits-for-you"))
-  expect(button.className).toContain("waits-for-you")
   expect(button.getAttribute("aria-label")).toBe(
     "Agent status · Claude Code · asks you to trust this folder",
   )
@@ -154,7 +153,6 @@ test("a task no agent works on says so with no spinner; an App session starting 
   const view = chip([], alone)
   const button = view.getByTestId("interaction-agent-chip")
   expect(button.getAttribute("data-state")).toBe("nobody")
-  expect(button.textContent).toBe("No agent")
   expect(button.getAttribute("aria-label")).toBe("Agent status · No agent is attached")
   rtl.fireEvent.click(button)
   expect((await view.findByTestId("agent-now")).textContent).toContain("No agent is attached")

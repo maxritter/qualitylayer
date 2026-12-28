@@ -1,232 +1,115 @@
-// Open shared: a link or an HTML file from somebody else. First what it is, then where it goes: a Plan
-// starts a task through New task, anything can be kept as an artifact of a project.
+// Open shared: a link or an HTML file from somebody else. First what it is, then what it is for: a task
+// that builds from it goes on in New task, a version of something here takes its place there, and
+// anything can be kept as an artifact of a project.
 
-import { CopyIcon, HistoryIcon, ListChecksIcon, ShapesIcon } from "lucide-react"
+import { HistoryIcon } from "lucide-react"
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react"
-import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
-import type { KnownShare, OpenedShare, SharePreview } from "../../core/share/types.ts"
+import type { OpenedShare, SharePreview } from "../../core/share/types.ts"
 import type { Project } from "../api.ts"
 import { openSharedApi } from "../api-share.ts"
 import { firstTarget } from "../new-task-state.ts"
-import { type ProjectFolderApi, ProjectPicker, type ProjectTarget } from "../ProjectPicker.tsx"
-import { Segmented } from "../Segmented.tsx"
-import { shareProblem } from "../share-words.ts"
+import type { ProjectFolderApi, ProjectTarget } from "../ProjectPicker.tsx"
+import { Placement } from "./Placement.tsx"
+import { PurposeChoice } from "./PurposeChoice.tsx"
 import {
-  besideWords,
-  copyHere,
   copyProject,
-  copyWords,
-  firstVersion,
-  isReturned,
-  overCopy,
-  taskBeside,
-  type Version,
-  type Way,
-} from "./copies.ts"
+  firstPurpose,
+  type Purpose,
+  purposeOptions,
+  standsWords,
+  takers,
+} from "./purpose.ts"
 import { ReadingState, SharedFacts } from "./SharedParts.tsx"
 import { SourceField } from "./SourceField.tsx"
+import { isPlan, type SharedPage, sharedPage, sourceText } from "./shared-page.ts"
 import { useFileDrop } from "./use-file-drop.ts"
-import { type OpenSharedApi, type SharedReading, useLinkField, useReading } from "./use-reading.ts"
+import { useOpening } from "./use-opening.ts"
+import {
+  type OpenSharedApi,
+  type SharedReading,
+  type SharedSource,
+  useLinkField,
+  useReading,
+} from "./use-reading.ts"
 import "../project-picker.css"
 
-/** A shared plan with what New task shows of it. */
-export type SharedPlan = { file: File; preview: SharePreview }
+/**
+ * A dropped file, a pasted link, or a page New task had: `purpose` is what it is wanted for there, and
+ * `task` the copy it is to go into (`TaskCopy.id`).
+ */
+export type OpenSharedStart =
+  | { file: File }
+  | { text: string }
+  | { page: SharedPage; purpose?: Purpose; task?: string }
 
 export type OpenSharedProps = {
   projects: Project[]
   /** Where it goes unless the person picks another; the one a copy is in already comes first. */
   project: string | undefined
-  /** A file that was dropped on the page behind, or a link New task found to be no plan. */
-  start?: { file: File } | { text: string }
+  start?: OpenSharedStart
   folderApi?: ProjectFolderApi | undefined
   canChoose: boolean
   api?: OpenSharedApi
   anchor: RefObject<HTMLElement | null>
-  onPlan: (plan: SharedPlan, target: ProjectTarget | null) => void
+  /** A task starts from it: New task goes on. */
+  onStart: (page: SharedPage, target: ProjectTarget | null) => void
   onOpened: (opened: OpenedShare) => void
   onClose: () => void
 }
 
-function VersionChoice({
-  copy,
-  round,
-  version,
-  disabled,
-  onChange,
-}: {
-  copy: KnownShare
-  /** The number of the version that was shared. */
-  round: number | null
-  version: Version
-  disabled: boolean
-  onChange: (version: Version) => void
-}) {
-  return (
-    <div className="os-version" data-testid="shared-version">
-      <Segmented
-        size="md"
-        label="New version or separate copy"
-        value={version}
-        options={[
-          {
-            id: "new",
-            label: `New version of ${copy.title}`,
-            icon: <HistoryIcon aria-hidden="true" />,
-            hint: `New version of ${copy.title}`,
-            disabled,
-          },
-          { id: "copy", label: "Separate copy", icon: <CopyIcon aria-hidden="true" />, disabled },
-        ]}
-        onChange={onChange}
-      />
-      <p className="os-hint">{copyWords(copy, version, round)}</p>
-    </div>
+type OpeningProps = {
+  preview: SharePreview
+  source: SharedSource
+  props: OpenSharedProps
+  api: OpenSharedApi
+}
+
+function useTarget(preview: SharePreview, { projects, project }: OpenSharedProps) {
+  return useState<ProjectTarget | null>(() =>
+    firstTarget(projects, copyProject(preview, project) ?? project, null),
   )
 }
 
-/** Where it goes, and over which copy there. */
-function usePlacing(preview: SharePreview, props: OpenSharedProps) {
-  const { projects, project } = props
-  const isPlan = preview.ways.includes("plan")
-  const [target, setTarget] = useState<ProjectTarget | null>(() => {
-    return firstTarget(projects, copyProject(preview, project) ?? project, null)
-  })
-  const [chosen, setChosen] = useState<Version | null>(null)
-  const id = target?.project.id
-  const planCopy = isPlan ? copyHere(preview, id, "plan") : undefined
-  const pageCopy = copyHere(preview, id, "page")
-  const copy = planCopy ?? pageCopy
-  const version = chosen ?? firstVersion(copy)
-  const overOf = (way: Way) => {
-    const over = way === "plan" ? planCopy : pageCopy
-    return over && version === "new" ? { over: overCopy(over) } : {}
-  }
-  const beside = copy?.kind === "task" ? undefined : taskBeside(preview, id)
-  return { isPlan, target, setTarget, copy, planCopy, beside, version, setChosen, overOf }
-}
+/** What New task wanted with this page; another page read here since is a question of its own. */
+const wantedFor = ({ ticket }: SharePreview, start: OpenSharedStart | undefined) =>
+  start && "page" in start && start.page.preview.ticket === ticket ? start : undefined
 
-type Placing = ReturnType<typeof usePlacing>
-
-function footLine({ isPlan, target, copy, planCopy, version }: Placing): string | null {
-  if (target === null) return "Choose the project it goes to."
-  if (isReturned(copy) && version === "new")
-    return isPlan
-      ? "Its agent updates the Plan. You approve it."
-      : "The page goes into the task. Nothing is approved."
-  if (!isPlan) return null
-  return planCopy && version === "new"
-    ? "You approve the updated Plan."
-    : "New task. You approve the Plan."
-}
-
-function Actions({
-  placing,
-  blocked,
-  busy,
-  onOpen,
-}: {
-  placing: Placing
-  blocked: boolean
-  busy: Way | null
-  onOpen: (way: Way) => void
-}) {
-  const { isPlan, planCopy, copy, version } = placing
-  const updates = planCopy !== undefined && version === "new"
-  const keeps = !isPlan && copy !== undefined && version === "new"
-  const go = (way: Way) => () => {
-    if (!blocked && busy === null) onOpen(way)
-  }
-  return (
-    <div className="os-actions">
-      <Button
-        variant={isPlan ? "outline" : "default"}
-        aria-disabled={blocked || busy !== null}
-        aria-busy={busy === "page"}
-        onClick={go("page")}
-      >
-        <ShapesIcon aria-hidden="true" />
-        {keeps ? "Save as new version" : "Save as artifact"}
-      </Button>
-      {isPlan ? (
-        <Button
-          aria-disabled={blocked || busy !== null}
-          aria-busy={busy === "plan"}
-          onClick={go("plan")}
-        >
-          <ListChecksIcon aria-hidden="true" />
-          {updates ? "Update the task" : "Start from this plan"}
-        </Button>
-      ) : null}
-    </div>
-  )
-}
-
-function Opening({ preview, props }: { preview: SharePreview; props: OpenSharedProps }) {
-  const { projects, folderApi, canChoose, onPlan, onOpened, api = openSharedApi } = props
-  const placing = usePlacing(preview, props)
-  const [choosing, setChoosing] = useState(false)
-  const [busy, setBusy] = useState<Way | null>(null)
-  const [problem, setProblem] = useState<string | null>(null)
-  const { target } = placing
-  const open = async (as: Way) => {
-    const { ticket } = preview
-    const over = placing.overOf(as)
-    setBusy(as)
-    setProblem(null)
-    try {
-      // A new task needs its agent and factory, so New task takes the plan on.
-      if (as === "plan" && !over.over) {
-        onPlan({ file: await api.planFile(ticket), preview }, target)
-        return
-      }
-      if (target) onOpened(await api.open({ ticket, project: target.project.id, as, ...over }))
-    } catch (cause) {
-      setProblem(shareProblem(cause, "Opening it took too long. Try again."))
-      setBusy(null)
-    }
-  }
+function Opening({ preview, source, props, api }: OpeningProps) {
+  const { projects, project, start, folderApi, canChoose, onStart, onOpened } = props
+  const wanted = wantedFor(preview, start)
+  const [purpose, setPurpose] = useState<Purpose>(wanted?.purpose ?? firstPurpose(preview, project))
+  const [target, setTarget] = useTarget(preview, props)
+  const [chosen, setChosen] = useState(wanted?.task)
+  const tasks = takers(preview, project)
+  const task = tasks.find(({ id }) => id === chosen) ?? tasks[0]
+  const opening = useOpening(api, preview.ticket, onOpened)
+  const stands = standsWords(preview, project, task)
   return (
     <>
-      <ProjectPicker
-        label="Project"
-        projects={projects}
-        value={target}
-        onChange={placing.setTarget}
-        {...(folderApi ? { api: folderApi } : {})}
-        canChoose={canChoose}
-        disabled={busy !== null}
-        onBusy={setChoosing}
-      />
-      {placing.beside ? (
-        <p className="os-hint" data-testid="shared-beside">
+      <SharedFacts preview={preview} picture />
+      {stands ? (
+        <p className="os-hint" data-testid="shared-stands">
           <HistoryIcon aria-hidden="true" />
-          {besideWords(placing.beside, placing.isPlan)}
+          {stands}
         </p>
       ) : null}
-      {placing.copy ? (
-        <VersionChoice
-          copy={placing.copy}
-          round={preview.round}
-          version={placing.version}
-          disabled={busy !== null}
-          onChange={placing.setChosen}
-        />
-      ) : null}
-      {problem ? (
-        <p className="os-problem" role="alert">
-          {problem}
-        </p>
-      ) : null}
-      <div className="os-foot">
-        <p className="os-hint">{footLine(placing)}</p>
-        <Actions
-          placing={placing}
-          blocked={choosing || target === null || target.available === false}
-          busy={busy}
-          onOpen={(way) => void open(way)}
-        />
-      </div>
+      <PurposeChoice
+        options={purposeOptions(preview, task)}
+        plan={isPlan(preview)}
+        value={purpose}
+        disabled={opening.busy}
+        onChange={setPurpose}
+      />
+      <Placement
+        {...{ preview, purpose, projects, folderApi, canChoose, target, tasks, task, opening }}
+        onTarget={setTarget}
+        onTask={setChosen}
+        onStart={() =>
+          void opening.run(async () => onStart(await sharedPage(api, preview, source), target))
+        }
+        onOpened={onOpened}
+      />
     </>
   )
 }
@@ -234,12 +117,18 @@ function Opening({ preview, props }: { preview: SharePreview; props: OpenSharedP
 const nameOf = ({ source }: SharedReading): string | null =>
   source !== null && "file" in source ? source.file.name : null
 
-export function OpenSharedDialog(props: OpenSharedProps) {
-  const { start, api = openSharedApi, anchor, onClose } = props
-  const shared = useReading(api)
-  const { reading, read } = shared
-  const [text, setText] = useState(start && "text" in start ? start.text : "")
-  useLinkField(text, shared, { strict: true })
+function firstText(start: OpenSharedStart | undefined): string {
+  if (start === undefined || "file" in start) return ""
+  return "page" in start ? sourceText(start.page.source) : start.text
+}
+
+/** The link or the file, and how reading it goes. */
+function useSource(api: OpenSharedApi, start: OpenSharedStart | undefined) {
+  const [before] = useState(() => (start && "page" in start ? start.page : undefined))
+  const shared = useReading(api, before)
+  const { read } = shared
+  const [text, setText] = useState(() => firstText(start))
+  useLinkField(text, shared, { strict: true, known: before !== undefined })
   const readFile = useCallback(
     (file: File) => {
       setText("")
@@ -251,13 +140,20 @@ export function OpenSharedDialog(props: OpenSharedProps) {
   useEffect(() => {
     if (first.current && "file" in first.current) readFile(first.current.file)
   }, [readFile])
+  return { shared, text, setText, readFile }
+}
+
+export function OpenSharedDialog(props: OpenSharedProps) {
+  const { start, api = openSharedApi, anchor, onClose } = props
+  const { shared, text, setText, readFile } = useSource(api, start)
+  const { reading, source } = shared
   const { over, drop } = useFileDrop(readFile)
   const went = useRef(false)
   const onward: OpenSharedProps = {
     ...props,
-    onPlan: (plan, target) => {
+    onStart: (page, target) => {
       went.current = true
-      props.onPlan(plan, target)
+      props.onStart(page, target)
     },
     onOpened: (opened) => {
       went.current = true
@@ -280,16 +176,15 @@ export function OpenSharedDialog(props: OpenSharedProps) {
         </DialogDescription>
         <SourceField text={text} fileName={nameOf(shared)} onText={setText} onFile={readFile} />
         <ReadingState shared={shared} />
-        {reading.at === "read" ? (
-          <>
-            <SharedFacts preview={reading.preview} />
-            <Opening key={reading.preview.ticket} preview={reading.preview} props={onward} />
-          </>
+        {reading.at === "read" && source !== null ? (
+          <Opening
+            key={reading.preview.ticket}
+            {...{ preview: reading.preview, source, props: onward, api }}
+          />
         ) : null}
         {reading.at === "none" ? (
           <p className="os-hint">
-            A Plan, a result or an artifact somebody shared from QualityLayer. You can also drop the
-            file here.
+            A design, a plan, a result or any HTML page. You can also drop the file here.
           </p>
         ) : null}
       </DialogContent>

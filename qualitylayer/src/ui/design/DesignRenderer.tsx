@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from "react"
 import { resolveProjectScreen } from "../../core/design/project-components.ts"
-import type { ArtifactFidelity, DesignModel, DesignScreen } from "../../core/design/schema.ts"
+import type { DesignModel, DesignScreen } from "../../core/design/schema.ts"
 import { tokenStyle } from "./design-styles.ts"
 import { ProjectNode, type RenderOptions } from "./ProjectNode.tsx"
 
@@ -26,7 +26,6 @@ export function DesignRenderer({ model, screen, activeVariantId, ...options }: R
       ref={root}
       className="ql-des-canvas ql-project-components"
       data-testid="design-screen-canvas"
-      data-fidelity={options.fidelity}
       data-screen-id={screen.id}
       style={tokenStyle(model)}
     >
@@ -63,7 +62,6 @@ export function ProjectComponentPreview({
   variant,
   state,
   props,
-  fidelity = "high",
   playHotspots = true,
 }: {
   model: DesignModel
@@ -71,7 +69,6 @@ export function ProjectComponentPreview({
   variant?: string
   state?: string
   props?: Record<string, unknown>
-  fidelity?: ArtifactFidelity
   playHotspots?: boolean
 }) {
   const screen = useMemo<DesignScreen>(
@@ -87,7 +84,6 @@ export function ProjectComponentPreview({
       key={`${componentId}:${variant ?? ""}:${state ?? ""}`}
       model={model}
       screen={screen}
-      fidelity={fidelity}
       playHotspots={playHotspots}
     />
   )

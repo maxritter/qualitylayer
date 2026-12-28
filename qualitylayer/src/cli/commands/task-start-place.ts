@@ -6,6 +6,10 @@ import { isNativeAgent, type NativeAgent } from "../../core/agents/ids.ts"
 import { readConfig } from "../../core/config.ts"
 import type { Config } from "../../core/config-values.ts"
 import type { LinkedRequest } from "../../core/integrations/start.ts"
+import {
+  SHARED_DESIGN_ASK,
+  SHARED_DESIGN_FILE,
+} from "../../core/interaction-docs/attachment-rules.ts"
 import type { Incoming } from "../../core/interaction-docs/attachments.ts"
 import { type RepoRef, resolveBoundRepo } from "../../core/paths.ts"
 import { parseProductStoryLink } from "../../core/product/story-link.ts"
@@ -49,16 +53,27 @@ async function chosenFactory(ctx: Ctx, repo: RepoRef, input: ParsedTaskStart) {
   return { factory: (await resolveTaskLaunch(ctx, repo, {})).factory }
 }
 
+/** What the server is asked: the words, or whose plan or page it starts from with the words beside it. */
+function requestOf({ said, shared }: ParsedTaskStart, plan: string | undefined): string {
+  if (plan !== undefined) return EXISTING_PLAN
+  return shared ? `${SHARED_DESIGN_ASK} ${said}`.trim() : said
+}
+
+/** The page someone shared, whole, as the launch file the server keeps in the task. */
+const designFile = ({ shared }: ParsedTaskStart): Incoming[] =>
+  shared ? [{ name: SHARED_DESIGN_FILE, bytes: new TextEncoder().encode(shared.html) }] : []
+
 function purposeOf(input: ParsedTaskStart, linked: LinkedRequest | undefined, plan?: string) {
   const title = input.title ?? linked?.title
   const type = linked?.type ?? input.chosenType
   return {
     kind: "new-task",
-    request: plan === undefined ? input.said : EXISTING_PLAN,
+    request: requestOf(input, plan),
     ...(title !== undefined ? { title } : {}),
     type,
     ...(linked !== undefined ? { from: linked.from } : {}),
     ...(plan !== undefined ? { fromPlan: plan } : {}),
+    ...(input.shared ? { design: SHARED_DESIGN_FILE } : {}),
   } satisfies NewTask
 }
 
@@ -104,7 +119,7 @@ async function newPlaceRequest(ctx: Ctx, input: ParsedTaskStart, chosen: Chosen)
   const purpose = purposeOf(input, linked, plan.data[0] && basename(plan.data[0].name))
   const place = launchPlace(input.launch, {
     checkout: repo.data.root,
-    name: worktreeName(purpose.title ?? purpose.request),
+    name: worktreeName(purpose.title ?? (input.said || input.shared?.start.about.title) ?? ""),
     prefix: branchPrefix(purpose.type),
   })
   if (!place.ok) return place
@@ -120,7 +135,7 @@ async function newPlaceRequest(ctx: Ctx, input: ParsedTaskStart, chosen: Chosen)
     ...(await chosenFactory(ctx, repo.data, input)),
     idempotencyKey: crypto.randomUUID(),
   }
-  return ok(startBody(request, [...plan.data, ...chosen.files]))
+  return ok(startBody(request, [...plan.data, ...designFile(input), ...chosen.files]))
 }
 
 export async function startInNewPlace(

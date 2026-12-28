@@ -1,6 +1,6 @@
 # Your review: ready to approve and ship
 
-Every check passed, so Verify turns to the person to review and ship. The final gate is open: do not re-open it.
+The agents are done, so Verify turns to the person to review and ship. The final gate is open: do not re-open it. What passed is what the records say, no more.
 
 **Done when** the result page tells what the current diff does (`git diff <base>...HEAD` + working tree), every second-opinion finding is answered, and open gaps are closed.
 
@@ -17,4 +17,4 @@ Announce what is ready; for approvals in the agent, present the `chat_review` pi
 
 ## While they review
 
-A factory can name an earlier stage for the person's changes; the reply's `message` then says so and gives the command that sends them there. Follow it, and change nothing here. Otherwise apply every pinned comment or requested change in the working tree, redraw what moved on the page, verify with `qualitylayer verify` / `qualitylayer verify recheck` (or `qualitylayer check all` for test/doc-only edits), and resolve each comment with `qualitylayer comments resolve <id> --answer "<one line>"`. Record person-confirmed points with `qualitylayer attest <point> "<their words>"`.
+A factory can name an earlier stage for the person's changes; the reply's `message` then says so and gives the command that sends them there. Follow it, and change nothing here. Otherwise apply every pinned comment or requested change in the working tree, redraw what moved on the page (or correct the plain text the person reads), verify with `qualitylayer verify` / `qualitylayer verify recheck` (or `qualitylayer check all` for test/doc-only edits), and resolve each comment with `qualitylayer comments resolve <id> --answer "<one line>"`. Record person-confirmed points with `qualitylayer attest <point> "<their words>"`.

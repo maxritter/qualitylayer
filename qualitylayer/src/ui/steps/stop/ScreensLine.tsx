@@ -65,7 +65,7 @@ export function ScreensLine({
       words="Screens"
       title="Screens side by side: each as designed and as built"
       testId="stop-screens"
-      whenOpen
+      wide
     >
       <Screens {...props} />
     </StopLine>

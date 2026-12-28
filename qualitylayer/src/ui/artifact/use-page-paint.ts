@@ -1,4 +1,13 @@
-import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
+import {
+  type Dispatch,
+  type RefObject,
+  type SetStateAction,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react"
 import { hearFrame } from "../sandbox-line.ts"
 import { type PageTheme, type PageTrouble, readPaint } from "./page-watch.ts"
 
@@ -21,12 +30,14 @@ export function usePagePaint({
   frame,
   source,
   onTrouble,
+  tries: [attempt, setAttempt],
 }: {
   frame: RefObject<HTMLIFrameElement | null>
   source: string
   onTrouble?: ((trouble: PageTrouble | null) => void) | undefined
+  /** Another try loads the frame anew. */
+  tries: readonly [number, Dispatch<SetStateAction<number>>]
 }) {
-  const [attempt, setAttempt] = useState(0)
   const [trouble, setTrouble] = useState<PageTrouble | null>(null)
   const told = useRef(onTrouble)
   told.current = onTrouble
@@ -40,7 +51,8 @@ export function usePagePaint({
         const said = readPaint(data)
         if (said === undefined) return
         clearTimeout(silent)
-        setTrouble(said)
+        // Out of sight a page has no width, so what it says of itself then is about nothing.
+        setTrouble(frame.current?.closest("[hidden]") ? null : said)
       },
     )
     return () => {
@@ -49,5 +61,5 @@ export function usePagePaint({
     }
   }, [frame, source, attempt])
   useEffect(() => told.current?.(trouble), [trouble])
-  return { attempt, trouble, retry: useCallback(() => setAttempt((n) => n + 1), []) }
+  return { attempt, trouble, retry: useCallback(() => setAttempt((n) => n + 1), [setAttempt]) }
 }

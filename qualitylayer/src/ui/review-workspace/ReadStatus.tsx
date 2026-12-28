@@ -1,4 +1,4 @@
-import type { ReadingMode } from "./ReadingControls.tsx"
+import type { ReadingMode } from "./reading.ts"
 
 function Unavailable({
   title = "This file version could not be read",

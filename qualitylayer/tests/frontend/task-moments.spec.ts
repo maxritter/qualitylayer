@@ -22,19 +22,9 @@ import {
   tooltipsSettled,
 } from "./task-helpers.ts"
 
-/**
- * The status panel: the agent's chip opens it beside the page; where the header folds the chip away
- * (a phone) the task menu's "Agent status" opens the same panel in a dialog.
- */
+/** The status panel: the button beside the agent's name opens it. */
 async function openStatus(page: Page) {
-  const chip = page.getByTestId("status-pill")
-  if (await chip.isVisible()) await chip.click()
-  else {
-    await page.getByRole("button", { name: "More", exact: true }).click()
-    await page.getByRole("menuitem", { name: "Agent status" }).click()
-    // The menu that was clicked fades out for a moment; axe reads its colours mid-fade.
-    await page.waitForFunction(() => document.querySelector('[role="menu"]') === null)
-  }
+  await page.getByTestId("interaction-agent-chip").click()
   const panel = page.getByTestId("status-panel-body")
   await expect(panel).toBeVisible()
   // The panel's own opening fade ends before the page is judged.
@@ -50,21 +40,17 @@ async function openStatusDetails(panel: Locator) {
   return details
 }
 
-/** The chip's state where the header shows it. */
+/** The state the agent's button carries. */
 async function chipState(page: Page, state: string) {
-  const chip = page.getByTestId("status-pill")
-  if (await chip.isVisible()) await expect(chip).toHaveAttribute("data-state", state)
+  await expect(page.getByTestId("interaction-agent-chip")).toHaveAttribute("data-state", state)
 }
 
 test.describe("Implement", () => {
   test("now: the build as it runs, with the agent's chip within reach", async ({ page }) => {
     await openMoment(page, "now")
     const doc = page.getByTestId("step-page")
-    // The title names the step; the agent's own state stays in the header chip.
-    await expect(
-      doc.getByRole("heading", { name: "Implement", level: 1, exact: true }),
-    ).toBeVisible()
-    await expect(doc.getByTestId("stage-list")).toBeVisible()
+    await expect(page.getByTestId("task-head").getByRole("heading", { level: 1 })).toBeVisible()
+    await expect(doc.getByTestId("board")).toBeVisible()
     await chipState(page, "working")
     const panel = await openStatus(page)
     await expect(panel.locator(".sc-role")).toHaveText("Lead · Implement")
@@ -82,10 +68,10 @@ test.describe("Implement", () => {
   }) => {
     await openMoment(page, "impl-stopped")
     await chipState(page, "stopped")
-    // The banner says it once and continues it; the page under it does not repeat it.
-    const banner = page.getByTestId("attention-banner")
+    // The row says it once and continues it; the page under it does not repeat it.
+    const banner = page.getByTestId("task-ask")
     await expect(banner).toContainText("Claude Code stopped")
-    await expect(banner.getByRole("button", { name: "Resume" })).toBeVisible()
+    await expect(banner.getByRole("button", { name: "Continue" })).toBeVisible()
     await expect(page.getByTestId("interaction-agent-turn")).toHaveCount(0)
     const panel = await openStatus(page)
     const details = await openStatusDetails(panel)
@@ -103,13 +89,13 @@ test.describe("Implement", () => {
     await openMoment(page, "impl-need")
     // The external need stands on the slice that owns it; the page has no Look here band.
     await expect(page.getByTestId("look-here")).toHaveCount(0)
-    await expect(page.getByTestId("stage-list")).toBeVisible()
+    await expect(page.getByTestId("board")).toBeVisible()
     await expect(page.getByTestId("need-note")).toHaveCount(0)
     await expect(page.getByRole("button", { name: /^It's set/ })).toHaveCount(0)
     await expect(page.getByRole("button", { name: "Later", exact: true })).toHaveCount(0)
     await geometry(page)
     await page.reload()
-    await expect(page.getByTestId("stage-list")).toBeVisible()
+    await expect(page.getByTestId("board")).toBeVisible()
     await expect(page.getByTestId("need-note")).toHaveCount(0)
     await tooltipsSettled(page)
     await accessible(page)
@@ -246,7 +232,7 @@ test.describe("Home", () => {
     await expect(row).not.toContainText("only you can set")
     await expect(row).not.toContainText("Your turn")
     await row.click()
-    await expect(page.getByTestId("stage-list")).toBeVisible()
+    await expect(page.getByTestId("board")).toBeVisible()
     await geometry(page)
     // The board's content fades in; axe reads its colours mid-fade.
     await animationsSettled(page)

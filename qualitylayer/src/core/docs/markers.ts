@@ -4,7 +4,7 @@
 
 import { ARTIFACT_REFERENCE } from "../artifact/reference.ts"
 import { ownValue } from "../own-value.ts"
-import { extractFences } from "./fence-scanner.ts"
+import { fencedLines } from "./fence-scanner.ts"
 
 /** One marked section as written. */
 export type Marker = {
@@ -71,10 +71,9 @@ function openingMarker(raw: string): string[] | null {
 const CLOSE = /^[ \t]*<!--[ \t]*\/ql:([a-z][a-z-]*)[ \t]*-->[ \t]*$/
 /** Visit prose lines only; a shorter or different fence inside an example stays literal. */
 function outsideFences(lines: string[], visit: (raw: string, index: number) => void): void {
-  const fences = extractFences(lines.join("\n"))
+  const fenced = fencedLines(lines.join("\n"))
   lines.forEach((raw, index) => {
-    if (fences.some((f) => index + 1 >= f.line && index + 1 <= f.endLine)) return
-    visit(raw, index)
+    if (!fenced.has(index + 1)) visit(raw, index)
   })
 }
 

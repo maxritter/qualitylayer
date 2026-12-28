@@ -15,12 +15,12 @@
 <section><div class="head"><div><h2>One task from start to end</h2><p class="sub">The billing example of the App's own demo, in the Standard factory.</p></div></div>
 <div class="seg" role="group" aria-label="Show"><button type="button" data-show="task:plan" aria-pressed="true">Plan</button><button type="button" data-show="task:implement" aria-pressed="false">Implement</button><button type="button" data-show="task:verify" aria-pressed="false">Verify</button><button type="button" data-show="task:code" aria-pressed="false">Verify: code</button></div>
 <figure class="pic" data-view="task:plan"><img class="lt" src="pictures/stop-plan-light.webp" alt="The Plan: one drawn page with Approve in the header."><img class="dk" src="pictures/stop-plan-dark.webp" alt="The Plan: one drawn page with Approve in the header."></figure>
-<figure class="pic" data-view="task:implement" hidden><img class="lt" src="pictures/list-build-light.webp" alt="Implement: four closed steps, one of them in work."><img class="dk" src="pictures/list-build-dark.webp" alt="Implement: four closed steps, one of them in work."></figure>
+<figure class="pic" data-view="task:implement" hidden><img class="lt" src="pictures/list-build-light.webp" alt="Implement: four steps, the one in work open with its tasks."><img class="dk" src="pictures/list-build-dark.webp" alt="Implement: four steps, the one in work open with its tasks."></figure>
 <figure class="pic" data-view="task:verify" hidden><img class="lt" src="pictures/stop-result-light.webp" alt="Verify: the result page under the line of facts."><img class="dk" src="pictures/stop-result-dark.webp" alt="Verify: the result page under the line of facts."></figure>
 <figure class="pic" data-view="task:code" hidden><img class="lt" src="pictures/code-light.webp" alt="The Code side of the same stop, grouped by the steps of the Plan."><img class="dk" src="pictures/code-dark.webp" alt="The Code side of the same stop, grouped by the steps of the Plan."></figure></section>
 
 <section><h2>Five rules, for every factory</h2><p class="sub">Nothing in the App depends on a stage being called Plan or Verify.</p>
-<ol class="s"><li><h3>Every stage shows its progress</h3><p>While agents work, you see one short list. It looks the same for building, checking, reviewing or a stage of your own.</p></li>
+<ol class="s"><li><h3>Every stage shows its progress</h3><p>While agents build, you see their steps and tasks. Checking, reviewing or a stage of your own shows one short list.</p></li>
 <li><h3>A stage that needs you ends in a page</h3><p>The factory already says where it stops for you, and what you review there. That sentence is what the agent draws.</p></li>
 <li><h3>Once code has changed, every stage has a Code side</h3><p>Look into it from the first build step on, live. At a stop it stands beside the page, and one approval covers both.</p></li>
 <li><h3>What one page promises, later stages prove</h3><p>“How we prove it” is written before the build. Checks, reviews and the last stage fill in the results.</p></li>
@@ -28,8 +28,8 @@
 
 <section><h2>The pages of this model</h2><p class="sub">Each shows what the App draws, then the rules behind it.</p>
 <div class="go"><a href="plan.html"><b>A stop, before the build</b><span>The drawn page, the lines above it, the plain document, what the agent is told</span></a>
-<a href="implement.html"><b>While agents work</b><span>The closed list for every kind of stage, and what may ask for you</span></a>
-<a href="verify.html"><b>A stop, after the build</b><span>The result, the line of facts and how it was proven</span></a>
+<a href="implement.html"><b>While agents work</b><span>The steps of a build, the list of every other stage, and what may ask for you</span></a>
+<a href="verify.html"><b>A stop, after the build</b><span>The result, its facts and how it was proven</span></a>
 <a href="code.html"><b>The Code side</b><span>Live from the first step on, still while you read</span></a>
 <a href="after-approval.html"><b>After you approve</b><span>One line and one button in the header, the pull request sheet</span></a>
 <a href="factories.html"><b>Every factory</b><span>Click through 14 factories; Bugfix, own stages and reports</span></a>
@@ -48,7 +48,7 @@
 <tr><td>The code changes after the page was drawn</td><td>A line says the page is older than the code, and the agent redraws what moved. You can still approve.</td></tr>
 <tr><td>The page says something the code doesn't do</td><td>The reviewer reads the page and the change side by side, and the author corrects the page. Built screens come only from recorded screenshots.</td></tr>
 <tr><td>The page and the agreement disagree</td><td>The page counts, because that is what you approved. One approval covers both, and a later edit to either shows as changed since your approval.</td></tr>
-<tr><td>Something is not proven, or a check did not run</td><td>The line of facts says so before you approve, for example “5 of 6 proven, 1 check not run”. A click shows which one.</td></tr>
+<tr><td>Something is not proven, or a check did not run</td><td>The facts say so before you approve, for example “5 of 6 proven, 1 check not run”. A click shows which one.</td></tr>
 <tr><td>An agent can't draw a good page</td><td>You get the same content as a plain document. The stop, the code and the approval stay the same.</td></tr>
 <tr><td>You work in your own agent, not in the App</td><td>The App opens in your browser once the page stands or the agent hands over, and you approve in the chat. Over SSH and in CI the reply carries the link instead.</td></tr>
 <tr><td>You skip approvals, or it runs at night</td><td>Stops set to Skip don't hold anything up. Their pages are drawn anyway, so you can read them in the morning. The finished change still waits for you, and so do stops that can't be skipped: Reproduce in Bugfix, the Threat plan and the Schema plan.</td></tr>

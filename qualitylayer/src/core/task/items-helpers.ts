@@ -2,6 +2,7 @@ import { createHash } from "node:crypto"
 import type { Ctx } from "../../ctx.ts"
 import { recordLineTail } from "../docs/record-lines.ts"
 import { defaultAnswers, FAMILY_OF, type Item, KIND_LABEL } from "../items.ts"
+import { withoutNotes } from "../spans.ts"
 
 export const FINAL = "final"
 export const IMAGE = /\.(png|jpe?g|webp|gif)$/i
@@ -11,7 +12,7 @@ export const itemHash = (value: unknown, length = 12) =>
   createHash("sha256").update(JSON.stringify(value)).digest("hex").slice(0, length)
 
 /** A template's guidance comments are notes to the agent, not content: a section holding only one is empty. */
-export const withoutComments = (text: string) => text.replace(/<!--[\s\S]*?-->/g, "")
+export const withoutComments = withoutNotes
 
 export const plainText = (text: string) =>
   text

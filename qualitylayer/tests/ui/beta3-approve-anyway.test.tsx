@@ -129,6 +129,24 @@ describe("Plan approval with pending second opinion and autonomous cadence", () 
     return { ...made, decide }
   }
 
+  test("a turn that ended before the planner heard of the edit does not open Approve", () => {
+    const ended = { end: { kind: "turn-end", at: Date.now() } }
+    const { surface } = edited({}, ended)
+    surface.task.pendingWake = { count: 1, since: editedAt, trigger: "comments" }
+    const view = rtl.render(<ApproveCard items={[]} busy={false} surface={surface} />)
+    expect(view.queryByTestId("approve-review-badge")).not.toBeNull()
+    view.unmount()
+    // Neither does another change of the Plan's text.
+    const other = edited({ written: true }, ended)
+    other.surface.task.pendingWake = { count: 1, since: editedAt, trigger: "comments" }
+    const still = rtl.render(<ApproveCard items={[]} busy={false} surface={other.surface} />)
+    expect(still.queryByTestId("approve-review-badge")).not.toBeNull()
+    still.unmount()
+    const heard = edited({}, ended)
+    const open = rtl.render(<ApproveCard items={[]} busy={false} surface={heard.surface} />)
+    expect(open.queryByTestId("approve-review-badge")).toBeNull()
+  })
+
   test("after an edit on the page Approve waits for the planner, with a way out", async () => {
     const { surface, decide } = edited({})
     const view = rtl.render(<ApproveCard items={[]} busy={false} surface={surface} />)

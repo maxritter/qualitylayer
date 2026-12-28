@@ -655,7 +655,7 @@ describe("the Verify files", () => {
     const people = await f.ctx.fs.readFile(verify)
     const agents = await f.ctx.fs.readFile(join(f.task.dir, "agents/03-verify.md"))
     expect(agents).toContain("## Fix rounds")
-    expect(agents).toContain("- Round 1 · 1 point still open")
+    expect(agents).toContain("- Round 1 · 1 finding still open")
     expect(people).not.toContain("## Fix rounds")
     expect(people).not.toContain("ql:fix-rounds")
     expect(people).not.toContain("## Open items")

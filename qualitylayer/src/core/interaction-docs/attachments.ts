@@ -8,9 +8,10 @@ import { sniffImage } from "../image-sniff.ts"
 import type { Task } from "../task/store.ts"
 
 import {
+  type LaunchSource,
   MAX_ATTACHMENTS,
-  PLAN_ATTACHMENT,
   TEXT_EXTENSIONS,
+  takesPage,
   uploadLimit,
 } from "./attachment-rules.ts"
 
@@ -63,12 +64,12 @@ function sniffBinaryAttachment(bytes: Uint8Array): AttachmentType | null {
 export function attachmentType(
   name: string,
   bytes: Uint8Array,
-  plan = false,
+  source: LaunchSource = {},
 ): AttachmentType | null {
   const binary = sniffBinaryAttachment(bytes)
   if (binary !== null) return binary
   const hasTextExt =
-    (plan && PLAN_ATTACHMENT.test(name)) ||
+    takesPage(name, source) ||
     (TEXT_EXTENSIONS as readonly string[]).includes(extname(name).toLowerCase())
   return hasTextExt && isUtf8Text(bytes) ? "text/plain" : null
 }
@@ -94,14 +95,14 @@ export function safeName(name: string): string {
 /** Why these files cannot be attached, in a sentence for the person, or null. */
 export function attachmentProblem(
   files: Incoming[],
-  options: { allowAnyType?: boolean; plan?: boolean } = {},
+  options: LaunchSource & { allowAnyType?: boolean } = {},
 ): string | null {
   if (files.length > MAX_ATTACHMENTS) return `Attach at most ${MAX_ATTACHMENTS} files to a comment.`
   for (const file of files) {
-    if (file.bytes.length > uploadLimit(file.name, options.plan))
+    if (file.bytes.length > uploadLimit(file.name, options))
       return `${safeName(file.name)} is larger than 10 MB.`
     if (file.bytes.length === 0) return `${safeName(file.name)} is empty.`
-    if (!options.allowAnyType && attachmentType(file.name, file.bytes, options.plan) === null)
+    if (!options.allowAnyType && attachmentType(file.name, file.bytes, options) === null)
       return `${safeName(file.name)} is not an image, a PDF or a text file (${TEXT_EXTENSIONS.join(" ")}).`
   }
   return null
@@ -116,7 +117,7 @@ export async function saveAttachments(
   task: Pick<Task, "runtimeDir">,
   comment: string,
   files: Incoming[],
-  options: { plan?: boolean } = {},
+  options: LaunchSource = {},
 ): Promise<Attachment[]> {
   const problem = attachmentProblem(files, options)
   if (problem !== null) throw new Error(problem)
@@ -135,7 +136,7 @@ export async function saveAttachments(
     await writeFile(path, file.bytes, { flag: "wx" })
     saved.push({
       name,
-      type: attachmentType(file.name, file.bytes, options.plan) as AttachmentType,
+      type: attachmentType(file.name, file.bytes, options) as AttachmentType,
       size: file.bytes.length,
       path,
     })

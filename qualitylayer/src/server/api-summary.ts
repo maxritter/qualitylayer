@@ -14,6 +14,7 @@ import { isArchived, readArchivedAt } from "../core/task/archive.ts"
 import { readHandback } from "../core/task/handback.ts"
 import { taskItems } from "../core/task/items.ts"
 import { batchStrip, readBatch } from "../core/task/question-batch.ts"
+import { questionsBeforeApproval } from "../core/task/question-waiting.ts"
 import { approvalsOf } from "../core/task/sides.ts"
 import {
   isCurrentLayout,
@@ -58,6 +59,7 @@ async function buildSummaryExtras(
       : {}),
     ...(action === "implement" ? startChoice(await readStart(ctx, task)) : {}),
     openItems: batch?.questions.length ?? openCount(waiting),
+    ...(isTerminal(task.stage) ? {} : { questionsOpen: await questionsBeforeApproval(ctx, task) }),
     needs: batch ? [] : needsOf(waiting),
     ...(batch ? { batch: await batchStrip(ctx, task) } : {}),
     ...(isTerminal(task.stage) ? {} : { live: await liveReport(ctx, task) }),

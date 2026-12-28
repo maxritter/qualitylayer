@@ -6,15 +6,18 @@ import {
   CopyIcon,
   ExternalLinkIcon,
   FileTextIcon,
+  GitBranchIcon,
   GitMergeIcon,
   GitPullRequestClosedIcon,
   GitPullRequestDraftIcon,
   GitPullRequestIcon,
 } from "lucide-react"
 import { useLayoutEffect, useMemo, useRef } from "react"
+import { Button } from "@/components/ui/button"
 import { type PullRequestLife, statsWords } from "../../../core/ship/pr-words.ts"
 import type { Api, TaskDetail } from "../../api.ts"
 import { DocReader } from "../../reader/DocReader.tsx"
+import type { Fact } from "../../shell/bar-facts.ts"
 import type { StepLive } from "../../step-page/live.ts"
 import { useSelectionMark } from "../../step-page/step-page-hooks.ts"
 import { NoStepNote } from "../NoStepNote.tsx"
@@ -44,7 +47,17 @@ function routeLine(task: TaskDetail, life: PullRequestLife | undefined): string 
   return [route, statsWords(life?.stats)].filter(Boolean).join(" · ")
 }
 
-function PageActions({
+function facts(task: TaskDetail, life: PullRequestLife | undefined): Fact[] {
+  const { icon, words } = STANDS[standOf(life)]
+  const number = life?.number == null ? undefined : `#${life.number}`
+  const route = routeLine(task, life)
+  return [
+    { key: "stands", icon, strong: number, words },
+    ...(route === "" ? [] : [{ key: "route", icon: GitBranchIcon, words: route }]),
+  ]
+}
+
+function PageTools({
   life,
   body,
   live,
@@ -53,32 +66,29 @@ function PageActions({
   body: string
   live: StepLive
 }) {
-  const stand = STANDS[standOf(life)]
   return (
     <>
-      <span
-        className="bd-read prp-stand"
-        data-state={standOf(life)}
-        data-testid="pull-request-stand"
-      >
-        <stand.icon aria-hidden="true" />
-        {stand.words}
-      </span>
       {body !== "" ? (
-        <button
-          type="button"
-          className="q-btn sm"
+        <Button
+          size="sm"
+          variant="ghost"
+          title="Copy the description"
           onClick={() => live.copy(body, "Copied the description")}
         >
-          <CopyIcon className="size-3.5" aria-hidden="true" />
-          Copy text
-        </button>
+          <CopyIcon size={14} aria-hidden="true" />
+          <span className="tb-w1">Copy text</span>
+        </Button>
       ) : null}
       {life !== undefined && life.url !== "" ? (
-        <a className="q-btn sm" href={life.url} target="_blank" rel="noreferrer">
-          <ExternalLinkIcon className="size-3.5" aria-hidden="true" />
+        <Button
+          size="sm"
+          variant="ghost"
+          nativeButton={false}
+          render={<a href={life.url} target="_blank" rel="noreferrer" />}
+        >
+          <ExternalLinkIcon size={14} aria-hidden="true" />
           Open on {forgeNameOf(life.url)}
-        </a>
+        </Button>
       ) : null}
     </>
   )
@@ -108,18 +118,11 @@ export function PullRequestPage({
     <StageFrame
       testId="pull-request-page"
       rootRef={root}
-      icon={GitPullRequestIcon}
-      title={
-        <>
-          {title}
-          {life !== undefined && life.number !== null ? (
-            <span className="prp-number"> #{life.number}</span>
-          ) : null}
-        </>
-      }
-      meta={routeLine(task, life)}
-      actions={<PageActions life={life} body={body} live={live} />}
+      name="Pull request"
+      facts={facts(task, life)}
+      tools={<PageTools life={life} body={body} live={live} />}
     >
+      <h1 className="prp-title">{title}</h1>
       {sections.length === 0 ? (
         <NoStepNote>This pull request has no description.</NoStepNote>
       ) : null}

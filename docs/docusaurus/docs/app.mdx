@@ -7,7 +7,7 @@ mdx:
 
 import { Card, CardGroup, Steps, Step, Tabs, Tab, Tip, Note, Screenshot, Flow, NextSteps } from "@site/src/components/kit";
 
-Read the task on the left and work with your agent on the right. The App runs on macOS, Windows and Linux. `qualitylayer app` opens it from your terminal, and `qualitylayer app pair` opens the same workspace in a browser. On your first Home, **Show me around** gives you a short tour.
+Read the task on the left and work with your agent on the right. From a terminal, `qualitylayer app` opens the App, and `qualitylayer app pair` opens the same workspace in a browser.
 
 <Screenshot name="home" alt="Home: the sidebar with projects, tasks and plan limits, beside a Needs you section for your questions and approvals and a separate Running section for your agents' work" caption="Example projects and people are fictional." />
 
@@ -18,16 +18,21 @@ Read the task on the left and work with your agent on the right. The App runs on
   <Card title="Task page" icon="network" href="/docs/steps/plan">Answer questions, read the page your agent drew and look into the code.</Card>
 </CardGroup>
 
-The **Right dock** keeps **Conversation**, **Terminal** and **Files** beside the page. With four or more stages, the step strip moves to its own row below the title.
+Two rows stand above every page of a task:
 
-On a task, the header's **Agent status** chip says what its agent is doing, and the amber **Needs you** beacon lists what else waits for you. Click an entry to jump to it.
+- **First row:** its name, what it asks of you or what is known so far, such as **6 of 6 proven**, and your decision. **⋯** holds everything rarer.
+- **Second row:** every step, then **Code**, and on the right what you can do with the open page. Steps that don't fit fold into a menu such as **3 done**.
+
+The panel on the right has three tabs: the **Conversation** under your agent's name, **Terminal** and **Files**. The arrow beside the agent says what it is doing. Closed, the panel is the **Agent** button at the end of the first row.
 
 ## The sidebar {#sidebar}
 
 <span id="project-tasks"></span>
 
-**+ New** starts a **Task**, a [Chat](chat.mdx) or a [Review](steps/verify.mdx#review-only). **Open shared** opens a [link or file](artifacts.mdx#share) someone sent you. Tasks are grouped by project, with the ones that need you first. Each row shows its step strip and live agent activity; amber means it needs you. A row's toggle opens the helpers at work and the task list, which Claude Code, Codex, OpenCode and Antigravity report.
+**+ New** starts a **Task**, a [Chat](chat.mdx) or a [Review](steps/verify.mdx#review-only). **Open shared** opens a [link or file](artifacts.mdx#share) someone sent you.
 
+- Tasks are grouped by project, with the ones that need you first; amber means it needs you. Each row shows its step strip and live agent activity.
+- A row's toggle opens the helpers at work and the task list, which Claude Code, Codex, OpenCode and Antigravity report.
 - Right-click a project to rename, recolor or hide it. Right-click a task to rename, archive or delete it.
 - The foot shows your [plan limits](agents/native.mdx#plan-limits) or today's cost. With [machines](machines.mdx), the head switches computers.
 - **View options** filters, groups and sizes the rows. **Last activity** keeps tasks changed in the last 24 h, 3 d or 7 d, plus those an agent is working on now.
@@ -51,7 +56,7 @@ A focused Terminal passes keys to the agent, including **Ctrl+Enter** for Claude
 
 ## Board {#board}
 
-Decide what to build next and hand it to an agent. Ideas and feedback stay on this computer, outside Git. [Try the invoice example in the demo](https://qualitylayer.dev/app-demo/#/board/pay).
+Decide what to build next and hand it to an agent ([try the invoice example](https://qualitylayer.dev/app-demo/#/board/pay)). Ideas and feedback stay on this computer, outside Git.
 
 <Flow
   label="A Board card moves from Inbox to Shipped"
@@ -67,29 +72,38 @@ Decide what to build next and hand it to an agent. Ideas and feedback stay on th
 <Screenshot name="board" alt="Board for a sample payments project: Ideas by priority, work with agents and Up next, cards that need you, and shipped tasks" />
 
 <Steps>
-  <Step title="Collect">In **Inbox**, dismiss noise or group related reports into one idea. Add a note, a saved Chat plan or an artifact. Sort **Ideas** into **High**, **Normal** and **Low**, and drag cards to reorder them. Saving a card never starts an agent.</Step>
-  <Step title="Hand over">Open a card, choose an agent (and a [machine](machines.mdx), if you have one), then **Start planning**, or drag the card to **With agents**. One idea plans at a time on each computer; **Up next** shows what starts next. Reorder it, send cards back to Ideas, or **Pause new starts**. The agent receives the card's context and may send it to its provider. Another machine starts from `origin/<branch>`: with unpushed commits here, push first or choose **Start from origin/&lt;branch&gt; anyway** (`--allow-origin-behind`). A start that fails shows **Could not start** with **Retry start**.</Step>
-  <Step title="Decide">When the agent asks, needs approval or stops, the card moves to **Needs you**. Click it to open the task, or answer on [Home](#home). Board tasks always wait for your Plan approval and again in Verify. **Shipped** shows the latest five; **History** keeps the rest.</Step>
+  <Step title="Collect">In **Inbox**, dismiss noise or group related reports into one idea. Add a note, a saved Chat plan or an artifact, and drag ideas into order. Saving a card never starts an agent.</Step>
+  <Step title="Hand over">Open a card, choose an agent and press **Start planning**, or drag the card to **With agents**. The agent receives the card's context and may send it to its provider.</Step>
+  <Step title="Decide">When the agent asks, needs approval or stops, the card moves to **Needs you**. Click it to open the task, or answer on [Home](#home). Board tasks always wait for your approval of the Plan and in Verify.</Step>
 </Steps>
 
-Choose a project beside the Board title, or stay on **All projects** to see every project's cards. There, **New idea**, **Ask agent** and **Add feedback** ask which project first. **Ask agent** opens a Chat, for example "Group the invoice reports into one idea and assign it to Codex." **Activity** shows what changed.
+- **Up next** shows what starts next: one idea plans at a time on each computer. Reorder it, send cards back to Ideas, or **Pause new starts**.
+- **Another [machine](machines.mdx)** starts from `origin/<branch>`. With unpushed commits here, push first or choose **Start from origin/&lt;branch&gt; anyway** (`--allow-origin-behind`).
+- **Ask agent** opens a Chat, for example "Group the invoice reports into one idea and assign it to Codex."
+- **Could not start** offers **Retry start**.
 
-A card that needs you or runs with agents opens its task; archive or delete it there. Other cards open a dialog. For a shipped card, or one whose workflow is missing:
+Choose a project beside the Board title, or stay on **All projects**. **Activity** shows what changed.
 
-| In an open card | What happens |
-| --- | --- |
-| **Archive task** | After you confirm, stops its agent and moves the card to **History**. **Restore task** brings it back. |
-| **Delete task** | After you confirm, removes the task documents and local records. The code and branch stay. |
-| **Return to Ideas** / **Archive idea** | When its workflow is missing: keep the card without a task, or put it in History. |
+<details>
+<summary>Archive, restore and delete cards</summary>
 
-In **History**, restore an idea with its feedback, or confirm **Delete idea**.
+A card that needs you or runs with agents opens its task; [archive or delete it there](#stop-archive-or-delete-a-task). A shipped card opens a dialog with the same two choices. A card whose workflow is missing offers **Return to Ideas**, without a task, or **Archive idea**.
+
+**History** keeps everything beyond the latest five shipped cards. Bring a task back with **Restore task**, restore an idea with its feedback, or confirm **Delete idea**.
+
+</details>
 
 <details>
 <summary>Products from MakeKit</summary>
 
-On a Mac with MakeKit installed, **Product** appears on its own; Board works without it. **New product** opens a local brief. On the **Design** tab, **Use this design** turns flows into stories. **Sync from flows** refreshes generated screen text and keeps your edits. Removed stories keep their IDs and Board links. **Check design** runs the built-in checks. Review your written principles and rules separately. **For agents** on the brief and personas shows the short version your agents read. MakeKit is a separate Mac app for planning products: open a recent folder to preview it. **Add to Board** copies one story to Ideas. **Use in project** gives a repository the full product.
+MakeKit is a separate Mac app for planning products. With it installed, **Product** appears on its own; Board works without it.
 
-Each checkout has one active product. **Manage product…** in its menu reviews updates, switches products or removes a mistaken import. Before changing the product and its linked design, QualityLayer saves a private copy on this Mac; **Saved copies** restores it. Changes to tracked files show in Git. Your MakeKit folder, Board cards and tasks stay as they are.
+- **New product** opens a local brief, or open a recent folder to preview it. **For agents** on the brief and personas shows the short version your agents read.
+- On the **Design** tab, **Use this design** turns flows into stories. **Sync from flows** refreshes generated screen text and keeps your edits; removed stories keep their IDs and Board links.
+- **Check design** runs the built-in checks. Review your written principles and rules separately.
+- **Add to Board** copies one story to Ideas. **Use in project** gives a repository the full product.
+
+Each checkout has one active product. **Manage product…** in its menu reviews updates, switches products or removes a mistaken import; before a change, QualityLayer saves a private copy on this Mac, and **Saved copies** restores it. Changes to tracked files show in Git; your MakeKit folder, Board cards and tasks stay as they are.
 
 </details>
 
@@ -103,13 +117,15 @@ Answer questions, review plans and see what's running, including tasks from [Boa
   <Card title="Recently finished" icon="git-pull-request" tone="verify">Your newest shipped tasks and finished reviews. **All finished** lists every one.</Card>
 </CardGroup>
 
-When nothing waits for you, describe the next change right here and press **Start planning**, or start a **Bugfix** or a **Pull request review**. **Pick up** lists pull requests that are ready to merge and ideas from your Board. While something needs you, **New task** sits in the header and a request you began waits with **Continue**. Open tasks nobody works on stand in a quiet **No agent** group. A desktop notification tells you when something needs you; click it to open that task.
+- **Nothing waits for you:** describe the next change right here and press **Start planning**, or start a **Bugfix** or a **Pull request review**. **Pick up** lists pull requests that are ready to merge and ideas from your Board.
+- **Something needs you:** a desktop notification tells you; click it to open that task. **New task** sits in the header, and a request you began waits with **Continue**.
+- **No agent** lists open tasks nobody works on.
 
 ## Answering questions {#questions}
 
 <Screenshot name="question" alt="A Plan question in Your turn: the recommended choice open with its diagram, the other folded to one line, and your own answer below" />
 
-**Your turn** shows one question at a time; its numbered strip lets you answer in any order. The recommended choice is open; the others fold to one line. A question about a screen shows that screen. Answers save at once and never approve the Plan or the change. If you pause or stop the agent, it resumes only when you say so.
+**Your turn** shows one question at a time; its numbered strip lets you answer in any order. Answers save at once and never approve the Plan or the change. If you pause or stop the agent, it resumes only when you say so.
 
 <details>
 <summary>Answer with the keyboard</summary>
@@ -129,32 +145,42 @@ When nothing waits for you, describe the next change right here and press **Star
 Every stage of every factory looks the same, whatever it is called.
 
 <CardGroup cols={2}>
-  <Card title="While agents work" icon="list-todo">One short list: the steps of the build, or the checks and reviews. Every row is closed until you open it.</Card>
-  <Card title="When you are needed" icon="file-text">One page, drawn by your agent for this stop. Above it stands a line of facts from QualityLayer's own records.</Card>
+  <Card title="While agents work" icon="list-todo">The [steps of the build](steps/implement.mdx#while-the-agent-builds), each open down to its tasks, or a short list of the checks and reviews, each closed until you open it.</Card>
+  <Card title="When you are needed" icon="file-text">One page, drawn by your agent for this stop. The facts beside the task's name come from QualityLayer's own records.</Card>
 </CardGroup>
 
-Once code has changed, a switch in the header leads to **Code**: from **Progress** while agents work, from **Result** when the page is there. Your decision is always in the header.
+Once code has changed, **Code** stands after the steps with the number of files, the same from every step. Your decision is always at the right end of the first row.
 
 ## Pages, files and your agent {#comments-and-artifacts}
 
 <CardGroup cols={2}>
   <Card title="Files" icon="file-text">Everything the task made: documents, designs, screenshots, the changed files and the [pull request](steps/pull-request.mdx). **Records** opens `records/` and `evidence/`. The agents' files, with the build steps and every decision, are here too.</Card>
-  <Card title="Reader" icon="app-window">A whole document, with **On this page** and **Copy document**.</Card>
+  <Card title="Reader" icon="app-window">A whole document, with **On this page**. The arrow beside the task's name leads back.</Card>
 </CardGroup>
 
-**Copy as Markdown** and **Copy formatted** take a page or document with you, the second with its pictures. **Share** makes a [link or a file](artifacts.mdx#share) from it. Working artifacts are compact entries in **Files**; **Open full size** shows the whole page.
+**⋯ › Copy as** takes a page or document with you: **Copy as Markdown**, or **Copy formatted** with its pictures. **Share** makes a [link or a file](artifacts.mdx#share) from it. In **Files**, **Open full size** shows a whole working artifact.
 
-Press **Annotate** and click a spot on a page, select a passage, or mark code lines. Write what should change and send it. On the Plan your agent hears it at once, with any files or images you add. On a finished change your comments hold words only and go back with your decision; **Ask now** on the page sends one at once, files included. **Edit** beside it lets you change the words on the page yourself. **Compare** puts the page you last saw beside the new one. A comment never approves anything or changes the approved scope.
+Press **Edit** on a page: click a text to change it yourself, or anything else to say what should change. You can also select a passage or mark code lines and comment on them.
+
+- **On the Plan:** **Done and send** gives everything to your agent at once, with any files or images you add.
+- **On a finished change:** your comments hold words only and go back with your decision. For a selected passage, **Ask now** sends one at once, files included.
+- **⋯ › Compare with what I last saw** puts the earlier page beside the new one.
+
+A comment never approves anything or changes the approved scope.
 
 ## Code review {#code-review}
 
 <Screenshot name="verify-review" alt="Code in the App: the changed files grouped by the steps of the Plan, beside the diff" />
 
-Switch to **Code** in the header, or open the changed files under **Files**. Read one file or all, as **Unified** or **Split** diffs, or pick **Full file › Version** for an exact revision. **Mark all viewed** and **Reset viewed** track your progress; filter the list first to apply them to matching files only. **Exit**, or **Finish code review** while your approval waits, returns you where you were.
+Open **Code** in the second row, or the changed files under **Files**. A click on any step brings you back to its page.
+
+- **View** shows one file or all, as a **Unified** or **Split** diff or the **Full file**, and hides or shows the **File tree**. Until you choose, a diff narrower than 860 px is **Unified** and a wider one **Split**.
+- In a full file, the list of versions picks an exact revision.
+- The row says how many files you have viewed and steps from file to file. **Mark all viewed** and **Reset viewed** act on the filtered files while a filter is on.
 
 ## What it costs {#cost}
 
-**Cost** in the task header estimates each step from local logs at verified API prices. For Copilot it shows the recorded AI-credit value, which is not billed on top. A dash means unknown. Amounts stay hidden until you open it. **Usage history** opens **Settings › Usage**.
+**⋯ › What it cost** estimates each step from local logs at verified API prices; a dash means unknown. For Copilot it shows the recorded AI-credit value, which is not billed on top.
 
 ## Agent runs {#agent-runs}
 
@@ -162,28 +188,44 @@ When you start a task or the build, choose where the agent runs:
 
 <Tabs groupId="where">
   <Tab value="app" label="In the App">Recommended. Pick the agent, model, effort and branch. You answer in **Conversation**.</Tab>
-  <Tab value="agent" label="In my own agent">Your terminal, IDE or agent app. Ask in your own words, or copy the prepared prompt. The agent asks in its own chat; you can still approve a ready Plan and the finished change in the App.</Tab>
+  <Tab value="agent" label="In my own agent">Your terminal, IDE or agent app. The agent asks in its own chat; you can still approve in the App ([guide](work-in-your-agent.mdx)).</Tab>
 </Tabs>
 
-The agent's menu has **Interrupt** (**Esc**), **Stop session** and **Move to my own agent…**; **Resume** brings it back. **Continue in another agent…** switches agent, model or effort for this task and keeps the earlier conversation in history. Closing the dock keeps the run going.
+Closing the panel keeps the run going.
 
-**Conversation** folds finished turns to one line. When a conversation grows too long for the model, the failed turn offers **Compact** and **Start fresh**, and the agent's task list stays above any question it asks. **Terminal** shows the agent's own program; **Expand / Restore** gives it the whole window. In either view you can allow or deny a permission prompt from the task banner, and **Wake agent** retries a wake-up that didn't arrive. Below the message box sit activity, model, effort, [permissions](agents/native.mdx#permission-modes), pacing and context; each opens its details. Paste or drop files in either view.
+| In the panel, mostly under **⋯** | What happens |
+| --- | --- |
+| **Interrupt** (**Esc**) | Ends the current turn |
+| **Stop session** | Ends the session; the panel then offers **Continue previous session** |
+| **Continue in another agent…** | Switches agent, model or effort for this task and keeps the earlier conversation in history |
+| **Move to my own agent…** | The task goes on in your terminal, IDE or agent app |
 
-<Tip>**Messages while working** steers your agent at its next step where it supports that, and otherwise queues without interrupting. Choose **Queue until the turn ends** to wait instead. While a menu such as `/model` or `/login` is open in **Terminal**, messages wait until it closes. Show, fold or hide thinking under **Agent controls › Appearance…**.</Tip>
+- **Conversation** folds finished turns to one line; **Agent controls › Appearance…** shows, folds or hides thinking. When the conversation grows too long for the model, the failed turn offers **Compact** and **Start fresh**.
+- **Terminal** shows the agent's own program; **Expand / Restore** gives it the whole window.
+- **Below the message box** sit activity, model, effort, [permissions](agents/native.mdx#permission-modes), pacing and context; each opens its details. Paste or drop files in either view.
+
+**When your agent asks for a permission**, it stands beside the task's name. **Answer…** shows the command, or the files your agent wants to change, before you **Allow** or **Deny** it. A second button names the rule your agent would remember, such as **Allow `bun test:*` for this session**.
+
+- For a file change you see the paths, not the new content. A request over 20,000 characters can only be denied here.
+- If the agent would ask in its own window, **Open terminal** shows the whole request there.
+
+**Wake agent**, in the same place, retries a wake-up that didn't arrive.
+
+<Tip>A message you send while your agent works reaches it at its next step where it supports that, and otherwise queues. Choose **Queue until the turn ends** under **Messages while working** to wait instead. A menu such as `/model` or `/login` open in **Terminal** holds messages until it closes.</Tip>
 
 ## Stop, archive or delete a task {#stop-archive-or-delete-a-task}
 
 | | How | What stays |
 | --- | --- | --- |
 | **Stop** | Tell your agent | The documents |
-| **Archive** | **More** in the task header; **Restore** there undoes it | Everything; it stands under **Archived** below its project |
-| **Delete** | **More › Delete…**: check the title and project, then confirm **Delete task** | The code and branch; task documents and local records are removed |
+| **Archive** | **⋯ › Archive**; **Restore** there undoes it | Everything; it stands under **Archived** below its project |
+| **Delete** | **⋯ › Delete…**: check the title and project, then confirm **Delete task** | The code and branch; task documents and local records are removed |
 
 A task from the earlier seven-step workflow is marked **earlier workflow**. It can't be continued or approved; **Files** still opens its documents.
 
 ## In Claude Code {#in-claude-code}
 
-The band above your prompt shows only the task attached to that Claude Code session; an ordinary session stays quiet. In a wide enough terminal it ends with the model and how full the context window is, such as `Opus 5.6 · 42 % context`, unless you have a status line of your own. `/task-pane` adds the steps, build progress and every task that needs you, is running or has an open pull request.
+The band above your prompt shows the task attached to that session and, where there is room, the model and how full the context window is. With a status line of your own, it leaves out the last two. `/task-pane` adds the steps, build progress and every task that needs you, is running or has an open pull request.
 
 <NextSteps items={[
   { title: "Your first task", href: "/docs/first-task", text: "Plan, build and review one small change." },

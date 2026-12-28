@@ -11,8 +11,8 @@ import {
   DIAGRAM_SECTION,
   DIAGRAM_WIDTH,
   diagramPage,
-  pictureProblem,
-} from "../../src/core/plan-export-picture.ts"
+} from "../../src/core/diagram-drawing-page.ts"
+import { pictureProblem } from "../../src/core/plan-export-picture.ts"
 import { realCtx } from "../../src/ctx.ts"
 import { findChrome } from "../helpers/chrome.ts"
 

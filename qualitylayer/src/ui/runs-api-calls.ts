@@ -1,5 +1,5 @@
 import type { PickerRequest, PickerResult } from "../core/conversation/codex-picker.ts"
-import type { ApprovalDecision } from "../core/conversation/types.ts"
+import type { ApprovalAnswer } from "../core/conversation/types.ts"
 import type { Attachment } from "../core/interaction-docs/attachments.ts"
 import type { NativeAnswerUpload } from "./agent-window/conversation/Question.tsx"
 import { licenceRefusal } from "./http.ts"
@@ -134,7 +134,7 @@ export async function answerRunApproval(
   fetcher: FetchRun,
   run: RunWindow,
   approval: string,
-  answer: ApprovalDecision,
+  answer: ApprovalAnswer,
 ): Promise<void> {
   const response = await fetcher(
     `/api/agent-runs/${encodeURIComponent(run.id)}/approvals/${encodeURIComponent(approval)}`,

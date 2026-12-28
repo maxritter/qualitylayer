@@ -2,7 +2,7 @@
 // version they made, and what is decided, closed or from the records stays as it is.
 
 import { afterEach, describe, expect, test } from "bun:test"
-import { writeFile } from "node:fs/promises"
+import { mkdir, rename, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { runCanvas } from "../../src/core/artifact/canvas.ts"
 import { changesMessage } from "../../src/core/artifact/page-changes.ts"
@@ -77,6 +77,45 @@ describe("a text changed on the Plan's page", () => {
       runs: ["x"],
     })
     expect(stale.ok).toBe(false)
+  })
+
+  test("says which version it was made on, of a folder all of its files", async () => {
+    const { text, w, id } = await plan()
+    const first = await text("Bill what they use", ["Bill use"])
+    const again = await text("Bill use", ["Bill"])
+    expect(again.from).toBe(shownVersion(String(first.html)))
+
+    const task = await w.load(id.split("~")[1] ?? "")
+    const dir = join(task.dir, "artifacts/page-plan")
+    await mkdir(dir)
+    await rename(`${dir}.html`, join(dir, "index.html"))
+    await writeFile(join(dir, "main.css"), "h1{color:teal}")
+    const where = { scope: "task" as const, id, file: "artifacts/page-plan/index.html" }
+    const change = async (was: string, runs: InlineRun[]) => {
+      const unit = unitOf(unwrap(await pageEditState(w.ctx, where)), was)
+      return unwrap(await editPage(w.ctx, where, { kind: "text", unit, was, runs }))
+    }
+    const one = await change("Bill", ["Bill it"])
+    const two = await change("Bill it", ["Bill them"])
+    expect(shownVersion(String(one.html))).toBeDefined()
+    expect(two.from).toBe(shownVersion(String(one.html)))
+
+    // Its agent writes as soon as the folder is free again: the page that comes back holds more.
+    const { fs } = w.ctx
+    const withLock: typeof fs.withLock = async (path, action, options) => {
+      const done = await fs.withLock(path, action, options)
+      const file = join(dir, "index.html")
+      await writeFile(file, (await Bun.file(file).text()).replace("Every", "Each"))
+      return done
+    }
+    const unit = unitOf(unwrap(await pageEditState(w.ctx, where)), "Bill them")
+    const three = unwrap(
+      await editPage({ ...w.ctx, fs: { ...fs, withLock } }, where, {
+        ...{ kind: "text", unit, was: "Bill them", runs: ["Bill all"] },
+      }),
+    )
+    expect(three.html).toContain("Each")
+    expect(three.from).toBeNull()
   })
 
   test("each text kept is one version in the page's history", async () => {

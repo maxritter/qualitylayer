@@ -1,39 +1,8 @@
 import { PAGE_WAIT_FACTOR, type Page } from "./chrome.ts"
 
-/**
- * "View" is the bar's view controls: zoom, theme and device sit in the bar while the names fit and fold into
- * "More view options" when they do not, so the item is clicked where it is.
- */
-async function artifactView(page: Page, item: string) {
-  const direct = `button[aria-label=${JSON.stringify(item)}]`
-  const more = 'button[aria-label="More view options"]'
-  const visible = (selector: string) => `(() => {
-    const node = document.querySelector(${JSON.stringify(selector)});
-    if (!node) return false;
-    const box = node.getBoundingClientRect();
-    return box.width > 0 && box.height > 0 && getComputedStyle(node).visibility === 'visible';
-  })()`
-  // The bar folds once its names are measured, a moment after it shows: the place that holds is used.
-  await page.waitFor(`(async () => {
-    const place = () => (${visible(direct)}) ? 'bar' : (${visible(more)}) ? 'menu' : '';
-    const first = place();
-    await new Promise((done) => setTimeout(done, 250));
-    return first !== '' && place() === first;
-  })()`)
-  if (await page.evaluate<boolean>(visible(direct))) {
-    await page.click(direct)
-    return
-  }
-  await artifactMenu(page, "More view options", item)
-}
-
-export async function artifactMenu(
-  page: Page,
-  menu: "View" | "More view options" | "More artifact tools",
-  item: string,
-) {
-  if (menu === "View") return artifactView(page, item)
-  const trigger = `[aria-label=${JSON.stringify(menu)}]`
+/** Picks an item of the artifact's ⋯ menu; inside a task the menu holds the task's items too. */
+export async function artifactMenu(page: Page, item: string) {
+  const trigger = '[data-testid="artifact-actions"], [data-testid="task-more"]'
   if (
     await page.evaluate<boolean>(
       `document.querySelector(${JSON.stringify(trigger)})?.getAttribute('aria-expanded') !== 'true'`,

@@ -73,32 +73,42 @@ export async function goToStep(page: Page, name: RegExp): Promise<void> {
 
 /** The steps' names in order, without the marks and counts that sit in their buttons. */
 export async function trackNames(page: Page): Promise<string[]> {
-  return stepTrack(page).locator(".ir-track-name").allInnerTexts()
+  return stepTrack(page).locator(".tb-step-name").allInnerTexts()
 }
 
-/** Open the task's cost: its own button, or the task menu where the header folds it in. */
-export async function openCost(page: Page): Promise<void> {
-  await openTaskAction(page, "Cost", "What it cost")
-}
+/** The task's first row: its name, what it asks, what is known, the decision and the More menu. */
+export const taskRow = (page: Page): Locator => page.getByTestId("task-head")
+
+/** What the task asks of the person, beside its name. */
+export const taskAsk = (page: Page): Locator => page.getByTestId("task-ask")
 
 /** Task overflow is distinct from the active agent's More menu. */
 export const taskMore = (page: Page): Locator => page.getByTestId("task-more")
 
-/** Follow a tool into overflow when space requires it; return its dialog's focus target. */
-export async function openTaskAction(page: Page, name: string, menuName = name): Promise<Locator> {
-  const actions = page.getByTestId("task-header-actions")
-  // Wait for the header's own fold: it measures its room once it is on screen.
-  await expect(actions).toBeVisible()
-  await animationsSettled(page)
-  const direct = actions.getByRole("button", { name, exact: true })
-  if (await direct.isVisible()) {
-    await direct.click()
-    return direct
-  }
-  const overflow = taskMore(page)
-  await overflow.click()
-  await page.getByRole("menu").getByRole("menuitem", { name: menuName, exact: true }).click()
-  return overflow
+/** Pick a row of the task's More menu; return the button that takes the focus back. */
+export async function openTaskAction(page: Page, name: string | RegExp): Promise<Locator> {
+  const more = taskMore(page)
+  await more.click()
+  await page.getByRole("menu").getByRole("menuitem", { name }).click()
+  return more
+}
+
+/** Open what the task cost. */
+export async function openCost(page: Page): Promise<void> {
+  await openTaskAction(page, /^What it cost/)
+}
+
+/** One way to copy the page that is open, from Copy as in the More menu. */
+export async function copyAs(page: Page, name: string | RegExp): Promise<void> {
+  await taskMore(page).click()
+  await page.getByTestId("copy-menu").click()
+  await page.getByRole("menuitem", { name }).click()
+}
+
+/** One choice of the open code's View menu. */
+export async function pickCodeView(page: Page, name: string | RegExp): Promise<void> {
+  await page.getByTestId("code-view").click()
+  await page.locator(".rw-view-menu [role^=menuitem]").filter({ hasText: name }).click()
 }
 
 /** Open the right sidebar on its Files tab, in the phone sheet or beside the page. */

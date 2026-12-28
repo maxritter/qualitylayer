@@ -489,9 +489,8 @@ describe("the task header and the step tabs", () => {
       detail({ id: "p~abc", dir: "/repo/docs/plans/abc", session: waiting }),
       "01-plan.md",
     )
-    // With room, the folder is a direct icon (a narrow header folds it into More, task-more-menu.test.tsx);
-    // the branch is copied from the step page's Copy menu, so the header has no copy icon.
-    const actions = view.getByTestId("task-header-actions")
+    // Both are rows of the More menu; the row itself has a button for neither.
+    const actions = view.getByTestId("task-head")
     expect(rtl.within(actions).queryByRole("button", { name: "Copy branch name" })).toBeNull()
     expect(rtl.within(actions).queryByRole("button", { name: "Show task folder" })).toBeNull()
     rtl.fireEvent.click(rtl.within(actions).getByRole("button", { name: "More" }))
@@ -562,34 +561,27 @@ describe("the task header and the step tabs", () => {
     traceMemory("archived:after-dialog-unmount")
   })
 
-  test("an agent at work on a step is the blue ring, turning; the dashed link before the build waits in amber for the start", () => {
-    const building = render(
-      detail({
-        stage: "implement",
-        session: session("claude-code"),
-        docs: detail().docs.map((d) => ({ ...d, exists: true })),
-      }),
-      "checkpoint",
-    ).view
-    expect(
-      building
-        .getByRole("tab", { name: /Implement/ })
-        .querySelector(".q-m")
-        ?.getAttribute("data-running"),
-    ).toBe("true")
-    expect(building.getByTestId("build-gap").dataset.waiting).toBe("false")
+  /** A step in the task's second row, by the start of its spoken name. */
+  const stepIn = (view: ReturnType<typeof render>["view"], name: string) =>
+    rtl
+      .within(view.getByRole("navigation", { name: "The task’s steps" }))
+      .getByRole("button", { name: new RegExp(`^${name}`) })
+
+  test("an agent at work on a step is its blue ring; a build that waits for its start is the person's", () => {
+    const stage = (patch: Parameters<typeof detail>[0], doc: string) =>
+      render(
+        detail({
+          stage: "implement",
+          docs: detail().docs.map((d) => ({ ...d, exists: true })),
+          ...patch,
+        }),
+        doc,
+      ).view
+    const who = (view: ReturnType<typeof stage>) =>
+      stepIn(view, "Implement").querySelector(".ir-step-symbol")?.getAttribute("data-who")
+    expect(who(stage({ session: session("claude-code") }, "checkpoint"))).toBe("agent")
     rtl.cleanup()
-    const starting = render(
-      detail({
-        stage: "implement",
-        action: "implement",
-        session: waiting,
-        docs: detail().docs.map((d) => ({ ...d, exists: true })),
-      }),
-      "implement",
-    ).view
-    expect(starting.getByTestId("build-gap").dataset.waiting).toBe("true")
-    expect(starting.getByTestId("build-gap").className).toContain("waiting")
+    expect(who(stage({ action: "implement", session: waiting }, "implement"))).toBe("you")
   })
 
   test("a click on a step tab opens that step, also in a browser tab with ?in=app (beta.13 bug 3)", () => {
@@ -609,11 +601,12 @@ describe("the task header and the step tabs", () => {
         ["Implement", "checkpoint"],
         ["Verify", "verify"],
       ] as const) {
-        rtl.fireEvent.click(view.getByRole("tab", { name: new RegExp(name) }))
+        rtl.fireEvent.click(stepIn(view, name))
         expect(go).toHaveBeenLastCalledWith({ view: "task", id: task.id, doc })
       }
-      // The tab of the step in view is selected, and the other tabs are not.
-      expect(view.getByRole("tab", { name: /Verify/ }).getAttribute("aria-selected")).toBe("true")
+      // The step in view is the current one, and the others are not.
+      expect(stepIn(view, "Verify").getAttribute("aria-current")).toBe("step")
+      expect(stepIn(view, "Plan").hasAttribute("aria-current")).toBe(false)
     } finally {
       window.history.replaceState(null, "", "/")
     }

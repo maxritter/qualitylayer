@@ -316,7 +316,9 @@ test("explicit native modes remain separate from inherited permission settings",
     purpose: { kind: "new-task", request: "Plan" },
     permMode: "on-request",
   })
-  expect(codex.args.slice(0, 4)).toEqual([
+  expect(codex.args.slice(0, 6)).toEqual([
+    "-c",
+    'approvals_reviewer="user"',
     "--sandbox",
     "workspace-write",
     "--ask-for-approval",

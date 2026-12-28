@@ -7,6 +7,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { startTaskCmd } from "../../src/cli/commands/task-start.ts"
 import { runTaskScans } from "../../src/core/code-quality/scanners/task-scans.ts"
+import { writeConfig } from "../../src/core/config.ts"
 import { DEFAULT_CONFIG } from "../../src/core/config-values.ts"
 import { harmonize } from "../../src/core/factory/overlay-defaults.ts"
 import { readBuiltinBlueprintFiles } from "../../src/core/factory/standard.ts"
@@ -176,7 +177,7 @@ describe("pinned parameters map onto the readers", () => {
 })
 
 describe("the factory suite runner honors enabled and mode", () => {
-  test("a step turned off records not-needed without running", async () => {
+  test("a step switched off never runs, says where it is off and holds nothing up", async () => {
     const { ctx, cwd } = await fixture()
     const suite: FactorySuiteDef = {
       id: "verify",
@@ -227,6 +228,23 @@ describe("the factory suite runner honors enabled and mode", () => {
     })
     expect(result.records.map((r) => r.outcome)).toEqual(["not-needed", "not-needed", "not-needed"])
     expect(result.fact).toBe("suite.passed")
+    const words = (records: typeof result.records) =>
+      records.map(({ summary, reason }) => `${summary} · ${reason}`)
+    const inFile = "Not run · off in the factory's own file"
+    expect(words(result.records)).toEqual([inFile, inFile, inFile])
+    const chosen = await runFactorySuite(ctx, {
+      ...input,
+      params: { scanSecrets: false, securityScans: "off" },
+      origins: {
+        scanSecrets: { value: false, origin: "launch" },
+        securityScans: { value: "off", origin: "overlay" },
+      },
+    })
+    expect(words(chosen.records)).toEqual([
+      "Not run · off for this task",
+      "Not run · off in Settings",
+      inFile,
+    ])
     // Turned on, the scanners this computer does not have are not run: the suite never reads passed.
     await ctx.fs.writeFile(join(cwd, "package-lock.json"), "{}\n")
     const on = await runFactorySuite(ctx, {
@@ -236,6 +254,55 @@ describe("the factory suite runner honors enabled and mode", () => {
     expect(on.records.map((r) => r.outcome)).toEqual(["unavailable", "unavailable", "not-needed"])
     expect(on.records[0]?.reason).toContain("not installed")
     expect(on.fact).toBe("suite.incomplete")
+  })
+
+  test("with scans off in Settings, a scan the factory's own file has on still runs; one Settings decides does not", async () => {
+    const { ctx, cwd } = await fixture()
+    await writeConfig(ctx, { securityScans: { enabled: false } })
+    await writeFile(join(cwd, "widget.ts"), "export const widget = 1\n")
+    // Verify made its report under Settings, so it holds no scan.
+    const report = await runDeterministicVerify(ctx, { includeQlty: false, includeFormal: false })
+    expect(report.security).toEqual([])
+    const scan = async (mode: "always" | { param: string } | undefined) => {
+      const { records, held } = await runFactorySuite(ctx, {
+        scope: { projectId: "p", checkoutId: "c" },
+        repoRoot: cwd,
+        suite: {
+          id: "verify",
+          steps: [
+            {
+              id: "betterleaks",
+              kind: "builtin",
+              use: "betterleaks",
+              ...(mode ? { mode } : {}),
+              required: true,
+              timeoutSeconds: 10,
+              onUnavailable: "recover",
+              onFail: "evidence-only",
+            },
+          ],
+        },
+        base: "HEAD",
+        changedFiles: ["widget.ts"],
+        owner: { builtIn: true, id: "acme/own" },
+        params: { securityScans: "off" },
+        origins: { securityScans: { value: "off", origin: "overlay" } },
+        report,
+      })
+      return { outcome: records[0]?.outcome, reason: records[0]?.reason, held: held.length }
+    }
+    // The scan itself answers: this computer has no scanner.
+    for (const mode of ["always", undefined] as const)
+      expect(await scan(mode)).toEqual({
+        outcome: "unavailable",
+        reason: expect.stringContaining("not installed"),
+        held: 1,
+      })
+    expect(await scan({ param: "securityScans" })).toEqual({
+      outcome: "not-needed",
+      reason: "off in Settings",
+      held: 0,
+    })
   })
 })
 

@@ -90,6 +90,7 @@ test("the text scrolls to the selected stage once it is loaded", () => {
       digest={null}
       loading={loading}
       readOnly={false}
+      mistakeLine={undefined}
       dirty={false}
       onChange={() => {}}
       onDiscard={undefined}

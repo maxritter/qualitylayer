@@ -206,3 +206,10 @@ export function useFolderPageState(args: {
     pageManager,
   }
 }
+
+/** The name of the page that is open, for what tells the pages of a folder apart; none for a single page. */
+export const openPageOf = (
+  pages: readonly ArtifactPageInfo[] | undefined,
+  file: string,
+): string | undefined =>
+  pages && pages.length > 1 ? pages.find((page) => page.file === file)?.page : undefined

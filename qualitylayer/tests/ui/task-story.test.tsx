@@ -54,13 +54,19 @@ describe("decided while building", () => {
   const timeline = demoTask("verify").timeline
   const notes = timeline?.notes.filter((note) => note.kind !== "baseline") ?? []
 
-  test("the build's lines are the story's, each under the step it was settled in", () => {
+  test("the build's lines are the story's, each under its step unless it changed the Plan", () => {
     expect(notes.map((note) => note.text)).toEqual(BUILD_DECISIONS.map((decision) => decision.what))
     const steps = notes.map(
       (note) =>
         timeline?.slices.find((step) => step.tasks.some((task) => task.id === note.task))?.n,
     )
-    expect(steps).toEqual(BUILD_DECISIONS.map((decision) => decision.step))
+    // A change to the Plan belongs to no task: that is how the page tells it from the build's own order.
+    expect(steps).toEqual(
+      BUILD_DECISIONS.map(({ step, plan }) => (plan === undefined ? step : undefined)),
+    )
+    expect(notes.filter((note) => note.task === null).map((note) => note.kind)).toEqual(
+      BUILD_DECISIONS.flatMap(({ plan }) => plan ?? []),
+    )
   })
 
   test("the build runs the story's steps", () => {

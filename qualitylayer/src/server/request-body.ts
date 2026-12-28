@@ -57,6 +57,7 @@ const TEXT_BYTES = 8 * 1024 * 1024
 /** The routes whose one body is a page or its pictures. */
 const LARGE_BODIES = new Map([
   ["/api/export", EXPORT_BYTES],
+  ["/api/export/check", EXPORT_BYTES],
   ["/api/shared/preview", SHARE_PAGE_MAX_BYTES],
 ])
 

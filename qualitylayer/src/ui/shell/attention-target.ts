@@ -1,4 +1,4 @@
-// Where a waiting task's banner leads: the panel, page or stage in which the person answers.
+// Where a waiting task's request leads: the panel, page or stage in which the person answers.
 
 import type { TaskAttention } from "../../interaction/contracts.ts"
 import type { TaskDetail } from "../api.ts"
@@ -20,7 +20,8 @@ export type AttentionActions = {
   onReviewChange?: () => void
   onOpenFactoryStage?: (stageId: string, attemptId?: string) => void
   onOpenFactoryReadiness?: (projectId: string, factoryId: string) => void
-  onRevealTurn?: () => void
+  /** Opens the page that holds the open question and brings it into view; false where none is open. */
+  onRevealTurn?: () => boolean
   onStartBuild?: () => void
   onWake?: () => Promise<void>
   /** Continues the task's stopped session; absent while there is none to continue. */
@@ -44,8 +45,8 @@ export function openTarget(target: TaskAttention["target"], opts: AttentionActio
       opts.onReviewChange?.()
       break
     case "step":
-      opts.openStep(target.step === "plan" ? stepView(opts.visibleTask, "plan") : target.step)
-      opts.onRevealTurn?.()
+      if (!opts.onRevealTurn?.())
+        opts.openStep(target.step === "plan" ? stepView(opts.visibleTask, "plan") : target.step)
       break
     case "need":
       revealNeed(opts.taskId)

@@ -27,13 +27,23 @@ export {
   hasUnsupportedContextOwner,
 } from "./context-launch.ts"
 
+import { store, stored } from "../../stored-files.ts"
 import { chooseWindowView } from "./view-choice.ts"
 
 // Slots retain identities only; text and File references remain in the existing draft budget.
 const slots = new Map<string, ContextDraftSlot>()
 const listeners = new Map<string, Set<() => void>>()
+const STORED = "qualitylayer-staged:"
 const notify = (key: string) => {
+  const token = slots.get(key)?.token
+  store(`${STORED}${key}`, token && retainedDrafts(token))
   for (const listen of listeners.get(key) ?? []) listen()
+}
+
+// Words that wait for an agent to start outlive loading the App again.
+for (const [key, entry] of stored<RetainedDrafts>(STORED)) {
+  const token = reserveDraftHandoff(entry)
+  if (token) slots.set(key, new ContextDraftSlot(token))
 }
 
 export function pendingContextDraft(target: ContextDraftTarget) {

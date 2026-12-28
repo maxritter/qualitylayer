@@ -1,7 +1,7 @@
 // Focused tests for v15 App UX fixes:
 // - Uncapped terminal dock + Expand/Restore toggle (layout.tsx)
 // - Top-bar amber "Needs you" beacon + click-to-jump popover (NeedsYouBeacon.tsx)
-// - Inline amber-rail Action Banner (AttentionBanner.tsx)
+// - The one request beside the task's name (TaskAsk.tsx)
 // - Confirmed-only OS notifications (2s debounce hold, dedup, click-focus routes, #277 archived)
 
 import { afterAll, afterEach, describe, expect, test } from "bun:test"
@@ -20,7 +20,7 @@ const { liveNoticesFor, liveNoticeOf, runLiveNoticeOf, windowTitle } = await imp
 const { NOTICE_HOLD_MS, waitConfirmed, waitHoldWakeAt } = await import(
   "../../src/ui/live-notify-app.ts"
 )
-const { AttentionBanner } = await import("../../src/ui/shell/AttentionBanner.tsx")
+const { TaskAsk } = await import("../../src/ui/shell/TaskAsk.tsx")
 const { NeedsYouBeacon } = await import("../../src/ui/shell/NeedsYouBeacon.tsx")
 const { NeedsYouCountProvider } = await import("../../src/ui/shell/needs-you-count.tsx")
 
@@ -29,6 +29,22 @@ afterEach(() => {
   window.localStorage.clear()
 })
 afterAll(() => unmountDom(rtl))
+
+const Ask = ({
+  attention,
+  onAction,
+  viewed = null,
+}: {
+  attention: TaskAttention | null
+  onAction: (item: TaskAttention) => void
+  viewed?: string | null
+}) => (
+  <TaskAsk
+    asks={{ attention, onAction, waking: false, pendingApproval: null }}
+    reads={{ viewed, stage: null, approving: false }}
+    tabs={[]}
+  />
+)
 
 describe("uncapped terminal dock and Expand/Restore toggle", () => {
   test("terminalLayoutPreference preserves widths beyond legacy 760px cap and enforces 320px floor", () => {
@@ -115,7 +131,7 @@ describe("top-bar amber Needs you beacon and inline Action Banner", () => {
     expect(jumped).toEqual(["repo~plan-ready:gate"])
   })
 
-  test("AttentionBanner omits redundant plan/verify approval strip and renders danger stopped tone", () => {
+  test("an approval on its own page is not asked for twice, and a stopped agent asks in red", () => {
     const clicked: string[] = []
     const planApproval: TaskAttention = {
       kind: "plan-approval",
@@ -125,28 +141,24 @@ describe("top-bar amber Needs you beacon and inline Action Banner", () => {
       target: { surface: "step", step: "plan" },
     }
     const view = rtl.render(
-      <AttentionBanner
-        attention={planApproval}
-        onAction={(a) => clicked.push(a.kind)}
-        viewed="plan"
-      />,
+      <Ask attention={planApproval} onAction={(a) => clicked.push(a.kind)} viewed="plan" />,
     )
-    // Plan and Verify approval buttons already live in the sticky header, so the redundant strip is omitted.
-    expect(view.queryByTestId("attention-banner")).toBeNull()
+    // Its Approve stands in the same row.
+    expect(view.queryByTestId("task-ask")).toBeNull()
     rtl.cleanup()
 
     const stalled: TaskAttention = {
       kind: "session-stalled",
       summary: "Agent stopped before finishing",
-      actionLabel: "Resume",
+      actionLabel: "Continue",
       since: 2_000,
       target: { surface: "terminal" },
     }
     const stalledView = rtl.render(
-      <AttentionBanner attention={stalled} onAction={(a) => clicked.push(a.kind)} />,
+      <Ask attention={stalled} onAction={(a) => clicked.push(a.kind)} />,
     )
-    expect(stalledView.getByTestId("attention-banner").getAttribute("data-tone")).toBe("danger")
-    rtl.fireEvent.click(stalledView.getByRole("button", { name: "Resume" }))
+    expect(stalledView.getByTestId("task-ask").getAttribute("data-tone")).toBe("danger")
+    rtl.fireEvent.click(stalledView.getByRole("button", { name: "Continue" }))
     expect(clicked).toEqual(["session-stalled"])
   })
 })

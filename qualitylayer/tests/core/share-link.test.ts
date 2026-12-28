@@ -38,7 +38,7 @@ afterAll(() => ship.stop())
 const reasonOf = (result: Result<unknown>) =>
   !result.ok && result.error.code === "share_refused" ? result.error.reason : "done"
 const made = async (password?: string) => {
-  const link = await publishPage(ctx, PAGE, password)
+  const link = await publishPage(ctx, PAGE, password === undefined ? {} : { password })
   if (!link.ok) throw new Error(link.error.message)
   return link.data
 }
@@ -196,7 +196,7 @@ describe("making a link", () => {
     ]) {
       ship.requests.length = 0
       ship.next.api = answer
-      const answered = await publishPage(ctx, PAGE, undefined)
+      const answered = await publishPage(ctx, PAGE, {})
       expect(reasonOf(answered)).toBe("uncertain")
       if (!answered.ok) expect(answered.error.message).toContain("a second link")
       expect(ship.requests.filter(({ method }) => method === "POST")).toHaveLength(1)
@@ -206,9 +206,9 @@ describe("making a link", () => {
         { error: "rate_limit_exceeded", message: "Too many", status: 429 },
         { status: 429, headers: { "retry-after": "3600" } },
       )
-    expect(reasonOf(await publishPage(ctx, PAGE, undefined))).toBe("busy")
+    expect(reasonOf(await publishPage(ctx, PAGE, {}))).toBe("busy")
     const cut: Ctx = { ...ctx, http: { fetch: () => Promise.reject(new TypeError("offline")) } }
-    expect(reasonOf(await publishPage(cut, PAGE, undefined))).toBe("offline")
+    expect(reasonOf(await publishPage(cut, PAGE, {}))).toBe("offline")
   })
 
   test("that may exist already is told apart from one that was never sent", async () => {
@@ -227,13 +227,13 @@ describe("making a link", () => {
       },
     })
     const before = ship.sites.size
-    expect(reasonOf(await publishPage(lost("POST"), PAGE, undefined))).toBe("uncertain")
+    expect(reasonOf(await publishPage(lost("POST"), PAGE, {}))).toBe("uncertain")
     expect(ship.sites.size).toBe(before + 1)
-    expect(reasonOf(await publishPage(lost("GET"), PAGE, undefined))).toBe("offline")
+    expect(reasonOf(await publishPage(lost("GET"), PAGE, {}))).toBe("offline")
     expect(ship.sites.size).toBe(before + 1)
     ship.next.api = () =>
       Response.json({ error: "validation_failed", message: "No", status: 400 }, { status: 400 })
-    expect(reasonOf(await publishPage(ctx, PAGE, undefined))).toBe("refused")
+    expect(reasonOf(await publishPage(ctx, PAGE, {}))).toBe("refused")
   })
 
   test("keeps the link and the address that claims it when only the lock could not be seen", async () => {
@@ -242,7 +242,7 @@ describe("making a link", () => {
       () => new Response("", { status: 404 }),
     ]) {
       ship.next.page = page
-      const link = await publishPage(ctx, PAGE, "slack-water")
+      const link = await publishPage(ctx, PAGE, { password: "slack-water" })
       if (!link.ok) throw new Error(link.error.message)
       expect(link.data).toMatchObject({ password: "slack-water", unchecked: true })
       expect(link.data.claim).toContain("https://my.shipstatic.com/claim/")
@@ -259,18 +259,18 @@ describe("making a link", () => {
   test("fails when the answer names another place or no end", async () => {
     for (const over of [{ url: "https://evil.test/" }, { url: 7 }, { expires: "soon" }]) {
       ship.next.api = answered(over)
-      expect(reasonOf(await publishPage(ctx, PAGE, undefined))).toBe("uncertain")
+      expect(reasonOf(await publishPage(ctx, PAGE, {}))).toBe("uncertain")
     }
     ship.next.api = answered({ claim: "https://evil.test/claim/0123456789abcdef" })
-    const link = await publishPage(ctx, PAGE, undefined)
+    const link = await publishPage(ctx, PAGE, {})
     expect(link.ok && link.data.claim).toBeUndefined()
   })
 
   test("with a password counts only once the page is locked", async () => {
     ship.next.api = answered({ password: false })
-    expect(reasonOf(await publishPage(ctx, PAGE, "slack-water"))).toBe("refused")
+    expect(reasonOf(await publishPage(ctx, PAGE, { password: "slack-water" }))).toBe("refused")
     ship.next.page = () => new Response(PAGE)
-    expect(reasonOf(await publishPage(ctx, PAGE, "slack-water"))).toBe("refused")
+    expect(reasonOf(await publishPage(ctx, PAGE, { password: "slack-water" }))).toBe("refused")
     expect((await made("slack-water")).password).toBe("slack-water")
   })
 })

@@ -49,6 +49,19 @@
 [data-testid="task-agent-launch"] > .q-btn {
   margin-top: 14px;
 }
+[data-testid="task-agent-launch"] > p[role="status"] {
+  margin-bottom: 12px;
+}
+.q-task-launch-fold {
+  margin-top: 0;
+  font-size: 13px;
+}
+.q-task-launch-fold > summary {
+  color: var(--ql-text-muted);
+}
+.q-task-launch-fold[open] > summary {
+  margin-bottom: 10px;
+}
 .q-task-launch-folder + .q-btn {
   margin-top: 0;
 }

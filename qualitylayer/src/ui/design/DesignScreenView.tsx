@@ -1,13 +1,8 @@
-// One screen of a design on the viewer's canvas: its States strip and Detail on the artboard's top
-// edge, the screen drawn to fill the room, and the marks of the parts chosen on it.
+// One screen of a design on the viewer's canvas: its States strip on the artboard's top edge,
+// the screen drawn to fill the room, and the marks of the parts chosen on it.
 
 import { useRef } from "react"
-import type {
-  ArtifactFidelity,
-  DesignModel,
-  DesignScreen,
-  ScreenPartLink,
-} from "../../core/design/schema.ts"
+import type { DesignModel, DesignScreen, ScreenPartLink } from "../../core/design/schema.ts"
 import { ArtifactStates } from "../artifact/ArtifactStates.tsx"
 import { DesignMarks } from "./DesignMarks.tsx"
 import { DesignRenderer } from "./DesignRenderer.tsx"
@@ -23,10 +18,9 @@ export function DesignScreenView({
   instancePath,
   states,
   state,
-  fidelity,
   playHotspots,
+  scale,
   selecting,
-  onFidelity,
   onState,
   onNavigate,
   onPlaces,
@@ -41,11 +35,11 @@ export function DesignScreenView({
   instancePath?: string
   states: readonly StateEntry[]
   state: string
-  fidelity: ArtifactFidelity
   playHotspots: boolean
+  /** 1 at its own size. */
+  scale: number
   /** A click chooses the part it lands on. */
   selecting: boolean
-  onFidelity: (next: ArtifactFidelity) => void
   onState: (entry: StateEntry) => void
   onNavigate: (link: ScreenPartLink) => void
   onPlaces?: (places: DesignPlaces | null) => void
@@ -63,7 +57,7 @@ export function DesignScreenView({
     screenLabel: label,
     masterLabel: screen.masterId ? model.screens[screen.masterId]?.name : undefined,
     section,
-    resetKey: `${section}|${fidelity}|${playHotspots}|${selecting}`,
+    resetKey: `${section}|${playHotspots}|${selecting}|${scale}`,
     enabled: selecting,
     onChange: (places) => onPlaces?.(places),
   })
@@ -105,15 +99,17 @@ export function DesignScreenView({
             if (entry) onState(entry)
           }}
           onAdd={onPlaces || onAskAgent ? askForState : undefined}
-          detail={{ value: fidelity, onChange: onFidelity }}
         />
       </div>
       <div className="ql-des-screen">
-        <div ref={canvas} className={selecting ? "ql-des-pick" : undefined}>
+        <div
+          ref={canvas}
+          className={selecting ? "ql-des-pick" : undefined}
+          style={scale === 1 ? undefined : { zoom: scale }}
+        >
           <DesignRenderer
             model={model}
             screen={screen}
-            fidelity={fidelity}
             playHotspots={playHotspots}
             activeVariantId={variantId}
             instancePath={instancePath}

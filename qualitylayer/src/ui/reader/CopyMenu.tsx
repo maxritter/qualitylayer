@@ -1,6 +1,6 @@
-// The Copy menu in a document's header: formatted for Confluence, Google Docs, Notion or Word
-// (diagrams and mockups as images), or as Markdown for Jira, GitHub or Linear. The menu asks the
-// browser what it can copy, never a list of browsers.
+// The Copy menu in a document's header, and the same rows in a task's ⋯ menu: formatted for Confluence,
+// Google Docs, Notion or Word (diagrams and mockups as images), or as Markdown for Jira, GitHub or
+// Linear. The menu asks the browser what it can copy, never a list of browsers.
 
 import { cn } from "cn"
 import {
@@ -9,7 +9,6 @@ import {
   CopyIcon,
   FileTextIcon,
   FolderIcon,
-  GitBranchIcon,
   HashIcon,
   SquareTerminalIcon,
 } from "lucide-react"
@@ -29,10 +28,14 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import type { FlowStepId } from "../../core/flow.ts"
 import { writeClipboardText } from "../clipboard.ts"
+import { BarMenu } from "../shell/bar-slots.tsx"
 import {
   type Formatted,
   forAgentMarkdown,
@@ -56,7 +59,7 @@ type Props = {
    * through the CLI); offered once the Plan is approved.
    */
   forAgent?: string
-  /** Under the slim bar the file's full path is copied from here, not from a second copy icon. */
+  /** Copies the file's full path. */
   copyPath?: () => void
   /**
    * A Plan: the Markdown copy says its images stay links and that `plan export` writes the files,
@@ -65,10 +68,10 @@ type Props = {
   planExport?: boolean
   /** Shown beside the path in Copy path: the file's name. */
   pathHint?: string
-  /** A task's branch name, copied from here rather than from a second icon in the header. */
-  branch?: { name: string; copy: () => void }
-  /** The trigger says "Copy" in words (a step page's title row); the Reader's bar keeps the icon alone. */
+  /** The trigger says "Copy" in words (a report's title row); the Reader's bar keeps the icon alone. */
   labelled?: boolean
+  /** On a page of a task its rows stand in that task's ⋯ menu; elsewhere it has a button of its own. */
+  inBar?: boolean
   /**
    * A step file with an agents' file: Copy for an agent gives `body` (the step file as Markdown),
    * then that file, read when the item is chosen. `body` is already the document that reads on its own.
@@ -235,17 +238,88 @@ function CopyFallbackDialog({ text, onClose }: { text: string | null; onClose: (
   )
 }
 
+type Write = (text: string, said: string) => Promise<void>
+
+/** What can be copied, one row each. */
+function CopyRows({ props, write: writeText }: { props: Props; write: Write }) {
+  const { body, forAgent, copyPath, planExport = false, pathHint, agents } = props
+  const canFormat =
+    typeof ClipboardItem !== "undefined" && ClipboardItem.supports?.("text/html") === true
+  return (
+    <>
+      <Item
+        testId="copy-markdown"
+        icon={<HashIcon aria-hidden="true" />}
+        title="Copy as Markdown"
+        hint={
+          planExport
+            ? "Jira, GitHub, Linear · names only; plan export writes picture files"
+            : "Jira, GitHub, Linear"
+        }
+        onClick={() =>
+          void writeText(toMarkdown(body, true), "Copied as Markdown. Paste it into your page.")
+        }
+      />
+      {canFormat ? (
+        <Item
+          icon={<FileTextIcon aria-hidden="true" />}
+          title="Copy formatted"
+          hint="Confluence, Docs, Notion, Word · pictures included"
+          onClick={() => copyFormattedDocument(props, writeText)}
+        />
+      ) : null}
+      {agents !== undefined ? (
+        <Item
+          testId="copy-for-agent"
+          icon={<BotIcon aria-hidden="true" />}
+          title="Copy for an agent"
+          hint={
+            agents.loadChecks
+              ? "The step, agent notes and checks"
+              : "The step file, then its agents' file"
+          }
+          onClick={() => void copyForAgentDocument(body, agents, writeText)}
+        />
+      ) : null}
+      {forAgent !== undefined ? (
+        <Item
+          icon={<SquareTerminalIcon aria-hidden="true" />}
+          title="For another agent"
+          hint="A prompt that starts the build in any agent"
+          onClick={() => void writeText(forAgent, "Copied. Give it to your agent.")}
+        />
+      ) : null}
+      {copyPath !== undefined ? <DropdownMenuSeparator /> : null}
+      {copyPath !== undefined ? (
+        <Item
+          icon={<FolderIcon aria-hidden="true" />}
+          title="Copy path"
+          hint={pathHint ?? "The file's full path on this computer"}
+          mono={pathHint !== undefined}
+          onClick={copyPath}
+        />
+      ) : null}
+    </>
+  )
+}
+
+function CopyAs({ props, write }: { props: Props; write: Write }) {
+  return (
+    <BarMenu id="copy">
+      <DropdownMenuSub>
+        <DropdownMenuSubTrigger data-testid="copy-menu">
+          <CopyIcon aria-hidden="true" />
+          Copy as
+        </DropdownMenuSubTrigger>
+        <DropdownMenuSubContent className="w-80">
+          <CopyRows props={props} write={write} />
+        </DropdownMenuSubContent>
+      </DropdownMenuSub>
+    </BarMenu>
+  )
+}
+
 export function CopyMenu(props: Props) {
-  const {
-    body,
-    forAgent,
-    copyPath,
-    planExport = false,
-    pathHint,
-    branch,
-    labelled = false,
-    agents,
-  } = props
   const [fallback, setFallback] = useState<string | null>(null)
   const writeText = async (text: string, said: string) => {
     if (await writeClipboardText(text).catch(() => false)) toast.success(said)
@@ -254,8 +328,13 @@ export function CopyMenu(props: Props) {
       toast.error("Copy failed: select the text instead")
     }
   }
-  const canFormat =
-    typeof ClipboardItem !== "undefined" && ClipboardItem.supports?.("text/html") === true
+  if (props.inBar)
+    return (
+      <>
+        <CopyAs props={props} write={writeText} />
+        <CopyFallbackDialog text={fallback} onClose={() => setFallback(null)} />
+      </>
+    )
   return (
     <>
       <DropdownMenu>
@@ -272,71 +351,11 @@ export function CopyMenu(props: Props) {
           }
         >
           <CopyIcon aria-hidden="true" />
-          {labelled ? "Copy" : null}
+          {props.labelled ? "Copy" : null}
           <ChevronDownIcon aria-hidden="true" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-80">
-          <Item
-            testId="copy-markdown"
-            icon={<HashIcon aria-hidden="true" />}
-            title="Copy as Markdown"
-            hint={
-              planExport
-                ? "Jira, GitHub, Linear · names only; plan export writes picture files"
-                : "Jira, GitHub, Linear"
-            }
-            onClick={() =>
-              void writeText(toMarkdown(body, true), "Copied as Markdown. Paste it into your page.")
-            }
-          />
-          {canFormat ? (
-            <Item
-              icon={<FileTextIcon aria-hidden="true" />}
-              title="Copy formatted"
-              hint="Confluence, Docs, Notion, Word · pictures included"
-              onClick={() => copyFormattedDocument(props, writeText)}
-            />
-          ) : null}
-          {agents !== undefined ? (
-            <Item
-              testId="copy-for-agent"
-              icon={<BotIcon aria-hidden="true" />}
-              title="Copy for an agent"
-              hint={
-                agents.loadChecks
-                  ? "The step, agent notes and checks"
-                  : "The step file, then its agents' file"
-              }
-              onClick={() => void copyForAgentDocument(body, agents, writeText)}
-            />
-          ) : null}
-          {forAgent !== undefined ? (
-            <Item
-              icon={<SquareTerminalIcon aria-hidden="true" />}
-              title="For another agent"
-              hint="A prompt that starts the build in any agent"
-              onClick={() => void writeText(forAgent, "Copied. Give it to your agent.")}
-            />
-          ) : null}
-          {copyPath !== undefined || branch !== undefined ? <DropdownMenuSeparator /> : null}
-          {copyPath !== undefined ? (
-            <Item
-              icon={<FolderIcon aria-hidden="true" />}
-              title="Copy path"
-              hint={pathHint ?? "The file's full path on this computer"}
-              mono={pathHint !== undefined}
-              onClick={copyPath}
-            />
-          ) : null}
-          {branch !== undefined ? (
-            <Item
-              icon={<GitBranchIcon aria-hidden="true" />}
-              title="Copy branch name"
-              hint={branch.name}
-              mono
-              onClick={branch.copy}
-            />
-          ) : null}
+          <CopyRows props={props} write={writeText} />
         </DropdownMenuContent>
       </DropdownMenu>
       <CopyFallbackDialog text={fallback} onClose={() => setFallback(null)} />

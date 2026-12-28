@@ -4,6 +4,7 @@ import type { FlowStepId } from "../../core/flow.ts"
 import type { Item } from "../../core/items.ts"
 import type { Api, TaskDetail } from "../api.ts"
 import type { NextStep, StageTab } from "../model.ts"
+import type { TaskAsks } from "../shell/TaskAsk.tsx"
 import type { StepLive } from "../step-page/live.ts"
 export type TurnFocusRequest = {
   task: string
@@ -17,7 +18,6 @@ export type TurnFocusRequest = {
   focusAtRequest: Element | null
 }
 export type TaskSurfaceProps = {
-  boardLinks?: ReactNode
   task: TaskDetail
   api: Api
   view: string
@@ -29,6 +29,10 @@ export type TaskSurfaceProps = {
   step: NextStep
   tabs: StageTab[]
   onOpen: (view: string) => void
+  /** What the task asks of the person, and what its one button does. */
+  asks?: TaskAsks | undefined
+  /** Opens the project's Board, at one card. */
+  onBoard?: (card?: string) => void
   onRevealTurn?: (origin: HTMLElement) => void
   turnFocus?: TurnFocusRequest
   onTurnFocusHandled?: (sequence: number) => void

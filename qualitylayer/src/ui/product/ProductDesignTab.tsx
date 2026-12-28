@@ -343,7 +343,6 @@ function ScreenDetail({
       <DesignRenderer
         model={model}
         screen={active}
-        fidelity="high"
         activeVariantId={variant}
         playHotspots={play}
         onNavigate={(target) => show(target.screenId, target.variantId)}

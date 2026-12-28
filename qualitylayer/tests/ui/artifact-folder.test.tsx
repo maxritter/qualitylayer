@@ -115,7 +115,7 @@ test("Open in browser carries the selected page and visible section", async () =
     sections: [{ id: "billing", label: "Billing", top: 600, left: 0, width: 1280, height: 300 }],
   })
   rtl.screen.getByTestId("artifact-canvas").scrollTop = 650
-  rtl.fireEvent.click(rtl.screen.getByRole("button", { name: "More artifact tools" }))
+  rtl.fireEvent.click(rtl.screen.getByRole("button", { name: "More: this artifact" }))
   rtl.fireEvent.click(await rtl.screen.findByRole("menuitem", { name: "Open in browser" }))
   expect(onOpenBrowser).toHaveBeenCalledWith({
     file: "artifacts/app/settings.html",
@@ -209,7 +209,7 @@ test("expanding and restoring refit the width while keeping the frame and page",
   document.body.append(toolbarHost)
   const chosen = {
     toolbarHost,
-    header: <nav aria-label="Where this artifact is">Library / App</nav>,
+    project: { label: "App", letters: "AP", color: "blue" } as never,
   }
   const view = rtl.render(<ArtifactPage {...props(chosen)} />)
   try {
@@ -219,7 +219,7 @@ test("expanding and restoring refit the width while keeping the frame and page",
     const frame = rtl.screen.getByTestId("artifact-page-frame")
     rtl.fireEvent.click(rtl.screen.getByRole("button", { name: "Zoom in" }))
     expect(rtl.screen.getByTestId("artifact-zoom").textContent).not.toBe("Fit")
-    // F is the way in: the bar has no full-screen button, only the one that leaves.
+    // F and the menu are the ways in: the bar has only the button that leaves.
     expect(rtl.screen.queryByRole("button", { name: "Full screen" })).toBeNull()
     rtl.fireEvent.keyDown(document.body, { key: "f" })
     view.rerender(<ArtifactPage {...props({ ...chosen, fullScreen: true })} />)
@@ -232,7 +232,7 @@ test("expanding and restoring refit the width while keeping the frame and page",
     expect(toolbarHost.querySelector('[role="toolbar"]')).not.toBeNull()
     expect(rtl.screen.getByTestId("artifact-page-frame")).toBe(frame)
     expect(document.activeElement).toBe(
-      rtl.screen.getByRole("button", { name: "More artifact tools" }),
+      rtl.screen.getByRole("button", { name: "More: this artifact" }),
     )
     expect(selected()).toEqual(["Settings"])
     expect(rtl.screen.getByTestId("artifact-zoom").textContent).toBe("Fit")
@@ -355,7 +355,7 @@ test("Source and history work on the page being shown, a revision per file path"
   rtl.render(<ArtifactPage {...props({ manager })} />)
   await pick(1)
   await rtl.waitFor(() => expect(srcdoc()).toContain("settings.html"))
-  rtl.fireEvent.click(rtl.screen.getByRole("button", { name: "More artifact tools" }))
+  rtl.fireEvent.click(rtl.screen.getByRole("button", { name: "More: this artifact" }))
   rtl.fireEvent.click(await rtl.screen.findByRole("menuitem", { name: "Source and history" }))
   await rtl.waitFor(() => expect(artifactSource).toHaveBeenCalled())
   expect(artifactSource.mock.calls.at(-1)?.[1]).toBe("artifacts/app/settings.html")
@@ -377,7 +377,7 @@ test("deleting the folder entry names the page and leaves its route", async () =
   }
   const manager = { api, where: { scope: "task", id: "t" }, file, readOnly: false, onChanged }
   const view = rtl.render(<ArtifactPage {...props({ manager })} />)
-  rtl.fireEvent.click(view.getByRole("button", { name: "More artifact tools" }))
+  rtl.fireEvent.click(view.getByRole("button", { name: "More: this artifact" }))
   rtl.fireEvent.click(await view.findByRole("menuitem", { name: "Source and history" }))
   rtl.fireEvent.click(await view.findByText("Delete…"))
   expect(view.getByRole("group", { name: "Delete this page" }).textContent).toContain("index.html")

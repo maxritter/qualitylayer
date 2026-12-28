@@ -6,12 +6,12 @@ import { join } from "node:path"
 const linuxCi = process.env.CI === "true" && process.platform === "linux"
 
 import { processesInAsync } from "../../scripts/test-reaper.ts"
+import { openReader } from "../helpers/app-by-selector.ts"
 import { type Browser, findChrome, launchChrome, type Page } from "../helpers/chrome.ts"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
 import { cachedRepo } from "../helpers/fixtureCache.ts"
 import { type AgentTrace, fillVerify, runAgent } from "../helpers/scriptedAgent.ts"
 import type { TmpRepo } from "../helpers/tmpRepo.ts"
-import { openReader } from "../release/person-actions.ts"
 
 const chrome = findChrome({ full: true })
 const artifacts = process.env.QUALITYLAYER_STEPS_SHOTS
@@ -154,12 +154,12 @@ async function openStart(page: Page) {
   )
   if (
     await page.evaluate<boolean>(
-      "Boolean(document.querySelector('[data-testid=sidebar-button][aria-label=\"Show the sidebar\"]'))",
+      "Boolean(document.querySelector('[data-testid=sidebar-button][aria-label$=\"Show the agent and files\"]'))",
     )
   )
     await page.click('[data-testid="sidebar-button"]')
   await page.waitFor(
-    "Boolean(document.querySelector('[data-testid=sidebar-button][aria-label=\"Hide the sidebar\"]'))",
+    "Boolean(document.querySelector('[data-testid=sidebar-button][aria-label=\"Hide the agent and files\"]'))",
   )
   if (
     await page.evaluate<boolean>(
@@ -279,10 +279,8 @@ for (const width of WINDOWS)
           state: "open",
           deferred_until: "verify",
         })
-        // Implement shows the build (the list of its steps) and asks nothing: the need is queued for the review.
-        await page.waitFor(
-          "document.querySelector('[data-step=implement] [data-testid=stage-list]')",
-        )
+        // Implement shows the build (its steps) and asks nothing: the need is queued for the review.
+        await page.waitFor("document.querySelector('[data-step=implement] [data-testid=board]')")
         expect(
           await page.evaluate<boolean>("!document.querySelector('[data-testid=need-card]')"),
         ).toBe(true)
@@ -398,7 +396,7 @@ for (const width of WINDOWS)
         await shot(page, `6a-now-${width}-${theme}`)
         expect(
           await page.evaluate<boolean>(
-            "[...document.querySelectorAll('[data-testid=review-approval-actions] button')].some(button=>button.textContent.trim()==='Approve'&&!button.disabled)",
+            "[...document.querySelectorAll('[data-testid=review-approval-actions] button')].some(button=>button.textContent.trim()==='Approve result'&&!button.disabled)",
           ),
         ).toBe(true)
         expect(await page.evaluate<boolean>("!document.querySelector('.review-queue')")).toBe(true)
@@ -415,7 +413,7 @@ for (const width of WINDOWS)
           gate: { id: string }
         }
         await page.evaluate(
-          "(() => {const button=[...document.querySelectorAll('.ir-inline-steps .q-tab')].find(button=>button.textContent.trim()==='Verify');button.setAttribute('data-current-review','true');button.scrollIntoView({block:'nearest',behavior:'instant'})})()",
+          "(() => {const button=[...document.querySelectorAll('[data-testid=task-steps] nav .tb-step')].find(button=>button.textContent.trim()==='Verify');button.setAttribute('data-current-review','true');button.scrollIntoView({block:'nearest',behavior:'instant'})})()",
         )
         await page.click("[data-current-review]")
         if (
@@ -510,7 +508,7 @@ for (const width of WINDOWS)
           `location.href=${JSON.stringify(`${server.base}/?token=${server.token}#/task/${encodeURIComponent(id)}`)}`,
         )
         await page.waitFor(
-          `location.hash===${JSON.stringify(`#/task/${encodeURIComponent(id)}`)} && document.readyState==='complete' && document.documentElement?.dataset.theme===${JSON.stringify(theme)} && document.querySelector('[data-testid=interaction-workspace]') && document.querySelector('.ir-agent-chip')`,
+          `location.hash===${JSON.stringify(`#/task/${encodeURIComponent(id)}`)} && document.readyState==='complete' && document.documentElement?.dataset.theme===${JSON.stringify(theme)} && document.querySelector('[data-testid=interaction-workspace]') && document.querySelector('[data-testid=interaction-agent-chip]')`,
         )
         await shot(page, `6b-${width}-${theme}`)
         await Bun.write(

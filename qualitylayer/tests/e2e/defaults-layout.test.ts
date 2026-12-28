@@ -330,10 +330,10 @@ describe("the defaults and New task in a real browser", () => {
         await routeIs(taskA)
         const sidebarButton = page.getByTestId("sidebar-button")
         await sidebarButton.waitFor({ state: "visible" })
-        if ((await sidebarButton.getAttribute("aria-label")) === "Show the sidebar")
+        if ((await sidebarButton.getAttribute("aria-label"))?.endsWith("Show the agent and files"))
           await sidebarButton.click()
-        await page.getByRole("button", { name: "Hide the sidebar", exact: true }).click()
-        await page.getByRole("button", { name: "Show the sidebar", exact: true }).click()
+        await page.getByRole("button", { name: "Hide the agent and files", exact: true }).click()
+        await page.getByRole("button", { name: /Show the agent and files$/ }).click()
         const start = page
           .getByTestId("task-agent-build-ready")
           .getByRole("button", { name: "Start the build", exact: true })
@@ -477,7 +477,9 @@ describe("the defaults and New task in a real browser", () => {
                     .waitFor({ state: "visible" })
                 const sidebar = page.getByTestId("sidebar-button")
                 await sidebar.waitFor({ state: "visible" })
-                if ((await sidebar.getAttribute("aria-label")) === "Show the sidebar")
+                if (
+                  (await sidebar.getAttribute("aria-label"))?.endsWith("Show the agent and files")
+                )
                   await sidebar.click()
                 const start = page
                   .getByTestId("task-agent-build-ready")
@@ -683,15 +685,9 @@ describe("the defaults and New task in a real browser", () => {
             expect(await reachable("security-data-group")).toBe(true)
             // Approve in is a two-way In the App | In my own agent control, saved at once.
             const approveIn = `[...document.querySelectorAll('[role="radiogroup"][aria-label="Approve in"] [role="radio"]')].find((b) => b.textContent?.trim() === "In my own agent")`
-            await page.evaluate(`${approveIn}?.click()`)
-            await page
-              .waitFor(`${approveIn}?.getAttribute('aria-checked') === 'true'`, 5000)
-              .catch(() => {})
-            expect(
-              await page.evaluate<string | null>(
-                `${approveIn}?.getAttribute('aria-checked') ?? null`,
-              ),
-            ).toBe("true")
+            await page.waitFor(approveIn)
+            await page.evaluate(`${approveIn}.click()`)
+            await page.waitFor(`${approveIn}?.getAttribute('aria-checked') === 'true'`)
             expect(((await cockpit.json("/api/config")).config as Config).approvals).toBe(
               "terminal",
             )
@@ -961,9 +957,9 @@ describe("the defaults and New task in a real browser", () => {
           // A task opens on its approved Plan; the build handoff lives on Implement.
           const page = await browser.open(url(`/task/${encodeURIComponent(caseId())}`))
           await page.waitFor(
-            "[...document.querySelectorAll('.q-tab')].some(button=>button.textContent.trim()==='Implement')",
+            "document.querySelector('[data-testid=task-steps] nav .tb-step[data-step=implement]')",
           )
-          await clickText(page, ".q-tab", "Implement")
+          await page.click("[data-testid=task-steps] nav .tb-step[data-step=implement]")
           await page.waitFor(`(() => {
             const visible = element => {
               const box = element.getBoundingClientRect();
@@ -972,7 +968,7 @@ describe("the defaults and New task in a real browser", () => {
             const view = [...document.querySelectorAll('[data-testid=task-view]')].find(visible);
             if (!view) return false;
             if (view.dataset.rail === 'open') return true;
-            const button = [...document.querySelectorAll('[data-testid=sidebar-button][aria-label="Show the sidebar"]')].find(visible);
+            const button = [...document.querySelectorAll('[data-testid=sidebar-button][aria-label$="Show the agent and files"]')].find(visible);
             if (button && !button.disabled) button.click();
             return false;
           })()`)

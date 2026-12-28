@@ -6,7 +6,7 @@ import { mountDom, type Rtl, unmountDom } from "../helpers/dom.ts"
 import { detail } from "../helpers/uiFixtures.ts"
 
 const rtl: Rtl = await mountDom()
-const { TaskActions } = await import("../../src/ui/shell/TaskTopBar.tsx")
+const { TaskActions } = await import("../../src/ui/shell/TaskActions.tsx")
 const { Settings } = await import("../../src/ui/Settings.tsx")
 afterEach(() => rtl.cleanup())
 afterAll(() => unmountDom(rtl))
@@ -53,7 +53,8 @@ test("task dollars are disclosed on request and remain absent after the panel cl
   await rtl.act(async () => {})
   expect(read).toHaveBeenCalledTimes(0)
   expect(view.container.textContent).not.toContain("$")
-  rtl.fireEvent.click(view.getByRole("button", { name: /^Cost$/ }))
+  rtl.fireEvent.click(view.getByRole("button", { name: "More" }))
+  rtl.fireEvent.click(await rtl.screen.findByRole("menuitem", { name: /^What it cost/ }))
   const headline = await rtl.screen.findByTestId("cost-headline")
   expect(read).toHaveBeenCalledTimes(1)
   expect(headline.textContent).toContain("$4.32")
@@ -66,7 +67,8 @@ test("task dollars are disclosed on request and remain absent after the panel cl
   rtl.fireEvent.keyDown(dialog, { key: "Escape" })
   await rtl.waitFor(() => expect(rtl.screen.queryByRole("dialog") === null).toBe(true))
   expect(view.container.textContent).not.toContain("$")
-  rtl.fireEvent.click(view.getByRole("button", { name: /^Cost$/ }))
+  rtl.fireEvent.click(view.getByRole("button", { name: "More" }))
+  rtl.fireEvent.click(await rtl.screen.findByRole("menuitem", { name: /^What it cost/ }))
   await rtl.screen.findByTestId("cost-headline")
   expect(rtl.screen.getByRole("button", { name: /^Plan/ }).getAttribute("aria-expanded")).toBe(
     "false",

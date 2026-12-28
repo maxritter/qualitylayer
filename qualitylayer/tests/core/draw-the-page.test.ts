@@ -68,7 +68,7 @@ describe("every built-in factory", () => {
   })
 
   test("wants nothing on a page that the instruction leaves to the agents' file", async () => {
-    expect(phaseText("page")).toMatch(/Leave out what only agents need:\*\* commands and steps/)
+    expect(phaseText("page")).toContain("**Leave out what only agents need:** commands that build")
     for (const { spec, texts } of await builtins())
       for (const [id, stage] of Object.entries(spec.blueprint.stages)) {
         const [, wanted = ""] = stageText(runOf(spec, id, texts), id).split("**This factory wants")
@@ -119,9 +119,31 @@ describe("the instruction", () => {
     expect(plain).toContain("**Review what $& will be built.**")
     expect(plain).toContain("`qualitylayer artifact new page-plan`")
     expect(plain).not.toContain("This factory wants")
-    const own = drawPage("plan", "Review it.", "- **Risks** (only if needed)")
+    const own = drawPage("plan", "Review it.", { always: "- **Risks** (only if needed)" })
     expect(own).toContain("**This factory wants these parts on the page,**")
     expect(own).toEndWith("- **Risks** (only if needed)")
+  })
+
+  test("says what a Plan makes clear, what a result does, and leaves the form to the agent", () => {
+    const [plan = "", result = "", stage = ""] = (["plan", "verify", "stage"] as const).map(
+      (surface) => drawPage("x", "Review it.", { surface }),
+    )
+    for (const text of [plan, result, stage]) {
+      expect(text).toContain(`<pre class="mermaid">`)
+      for (const kind of ["flowchart", "sequenceDiagram", "stateDiagram-v2", "erDiagram"])
+        expect(text).toContain(`\`${kind}\``)
+      expect(text).toContain("Headings, order and look are yours")
+      // Every form is on offer, and none is asked for (Max, 28 December 2026).
+      expect(text).toContain("none of them is a must")
+      expect(text).toContain("Many pages need none, and three are the most")
+      expect(text).not.toContain("{shape}")
+    }
+    // What version 15's Plan had a section for has to be clear on the page.
+    for (const word of ["problem", "stored data", "interfaces", "assumed", "keep working", "back"])
+      expect(plan).toContain(word)
+    expect(result).toContain("does not tell the Plan again")
+    expect(result).toContain("**What was tested:**")
+    expect(stage).toContain("on one real case")
   })
 
   test("leaves the proof to QualityLayer and lets no stop wait for the page", () => {

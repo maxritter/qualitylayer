@@ -40,7 +40,7 @@ export function RequestField({
   disabled: boolean
   onChange: (text: string) => void
   /** Files pasted or dropped on the field. */
-  onFiles: (files: FileList) => void
+  onFiles: (files: File[]) => void
   /** ⌘ or Ctrl + Enter. */
   onSubmit: () => void
   /** Takes the focus as it opens; on a page it waits for a press. */
@@ -78,7 +78,7 @@ export function RequestField({
         onPaste={(event) => {
           if (event.clipboardData.files.length) {
             event.preventDefault()
-            onFiles(event.clipboardData.files)
+            onFiles([...event.clipboardData.files])
           }
         }}
         onDragOver={(event) => {
@@ -87,7 +87,7 @@ export function RequestField({
         onDrop={(event) => {
           if (event.dataTransfer.files.length) {
             event.preventDefault()
-            onFiles(event.dataTransfer.files)
+            onFiles([...event.dataTransfer.files])
           }
         }}
         onKeyDown={(event) => {
@@ -130,13 +130,17 @@ export function LaunchRow({
 export function NewTaskHeader({
   title,
   kind,
+  back,
 }: {
   title: string
   kind: "review" | "chat" | "task"
+  /** Where the card came from, before its title. */
+  back?: ReactNode
 }) {
   const Icon = { task: ListChecksIcon, chat: MessageSquareIcon, review: ScanEyeIcon }[kind]
   return (
     <div className="q-nt-h">
+      {back}
       <DialogTitle className="m-0 flex items-center gap-2 text-[18px] leading-tight font-semibold">
         <Icon size={16} aria-hidden="true" />
         {title}

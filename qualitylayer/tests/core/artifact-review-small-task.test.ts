@@ -20,7 +20,7 @@ const cases: { name: string; profile?: "small"; overrides?: string[]; skipped: b
   },
 ]
 for (const c of cases) {
-  test(`Auto ${c.skipped ? "skips" : "reviews"} a product-fidelity draft of ${c.name}`, async () => {
+  test(`Auto ${c.skipped ? "skips" : "reviews"} a finished draft of ${c.name}`, async () => {
     const w = await world({ offline: true })
     try {
       const repo = await w.repo(`artifact-review-${c.name.replaceAll(" ", "-")}`)

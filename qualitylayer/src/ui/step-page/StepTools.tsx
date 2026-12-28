@@ -1,9 +1,8 @@
-// The step page's document tools, at the end of its title row on every step: the Copy menu (the
-// document formatted or as Markdown, a prompt for another agent on the Plan, the file's path, the task's
-// branch name) and the Sections outline. The step pages draw their sections themselves, so the Reader's
-// header row, where these used to stand, is not on them. Both are the Reader's own components.
+// A step's document tools in the task's bars: Share and the Sections outline in the second row, and in the
+// ⋯ menu the ways to copy it (formatted or as Markdown, a prompt for another agent on the Plan, the
+// file's path). All of them are the Reader's own components.
 
-import { useMemo, useRef } from "react"
+import { useMemo } from "react"
 import { documentTitle } from "../../core/export/prepare.ts"
 import type { DocSections, TaskDetail } from "../api.ts"
 import type { SharePlace } from "../api-share.ts"
@@ -50,13 +49,10 @@ function trimTrailingSlashes(folder: string | undefined): string | undefined {
   return folder.slice(0, end)
 }
 
-function jumpToOutlineEntry(
-  container: HTMLElement | null,
-  entries: readonly OutlineEntry[],
-  slug: string,
-) {
+/** The tools stand in the task's second row, away from the page they jump in; one page is open at a time. */
+function jumpToOutlineEntry(entries: readonly OutlineEntry[], slug: string) {
   const entry = entries.find((each) => each.slug === slug)
-  const page = container?.closest<HTMLElement>(".sp-page")
+  const page = document.querySelector<HTMLElement>(".sp-page")
   if (entry === undefined || !page) return
   const target =
     page.querySelector<HTMLElement>(`[data-passage-section="${entry.slug}"]`) ??
@@ -70,7 +66,6 @@ function jumpToOutlineEntry(
 function copyMenuOptions(doc: StepDocument, dir: string | undefined, live: StepLive | undefined) {
   const loadDoc = (live as Partial<StepLive> | undefined)?.loadDoc
   const copyDoc = live?.copyDoc
-  const branchName = copyDoc?.branch
   return {
     ...(loadDoc !== undefined
       ? { agents: { step: doc.step, load: () => loadDoc(agentsPathOf(doc.step)) } }
@@ -81,14 +76,6 @@ function copyMenuOptions(doc: StepDocument, dir: string | undefined, live: StepL
       : {}),
     ...(live !== undefined && dir !== undefined
       ? { copyPath: () => void live.copy(`${dir}/${doc.file}`, "Copied the path") }
-      : {}),
-    ...(live !== undefined && branchName
-      ? {
-          branch: {
-            name: branchName,
-            copy: () => void live.copy(branchName, "Copied the branch name"),
-          },
-        }
       : {}),
   }
 }
@@ -151,7 +138,6 @@ export function StepTools({
   outline?: string | undefined
 }) {
   const file = doc.file
-  const tools = useRef<HTMLSpanElement | null>(null)
   // Without the task folder there is no path to copy; the document still copies.
   const dir = trimTrailingSlashes((live as Partial<StepLive> | undefined)?.dir)
   const task = dir?.split(/[\\/]/).pop()
@@ -182,9 +168,9 @@ export function StepTools({
     : undefined
   const canExport = (doc.step === "plan" || doc.step === "verify") && live !== undefined
   return (
-    <span className="contents" ref={tools}>
+    <>
       <CopyMenu
-        labelled
+        inBar
         body={plain}
         blocks={blocks}
         theme={live?.theme ?? "light"}
@@ -204,13 +190,12 @@ export function StepTools({
       ) : null}
       {entries.length > 0 ? (
         <OutlineButton
-          always
           path={file}
           entries={entries}
           active={null}
-          onJump={(slug) => jumpToOutlineEntry(tools.current, entries, slug)}
+          onJump={(slug) => jumpToOutlineEntry(entries, slug)}
         />
       ) : null}
-    </span>
+    </>
   )
 }

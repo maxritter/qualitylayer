@@ -32,13 +32,13 @@
       if (state === "permission" || state === "approval") return { state: "needs", mark: "you", line: "Needs you · run bun test?", todo, helpers: [] };
       if (state === "question") return { state: "needs", mark: "you", line: "Needs you · 2 questions", todo, helpers: [] };
       if (state === "ready") return { state: "ready", mark: "done", line: "Your turn · 2 min", todo, helpers: [] };
-      if (state === "stopped") return { state: "stopped", mark: "open", line: "Stopped · Resume", todo, helpers: [] };
+      if (state === "stopped") return { state: "stopped", mark: "open", line: "Stopped · Continue", todo, helpers: [] };
       return { state: "work", mark: "work", line: "Editing usage-export.ts", todo, helpers: [{ n: 1, kind: "Explore", model: "Sonnet 5.6" }] };
   }
   // A Chat opened from New chat: nothing reported yet but its state; a resumed one starts at your turn.
   function freshLive(state) {
     if (state === "ready") return { state: "ready", mark: "done", line: "Your turn · now", todo: [], helpers: [] };
-    if (state === "stopped") return { state: "stopped", mark: "open", line: "Stopped · Resume", todo: [], helpers: [] };
+    if (state === "stopped") return { state: "stopped", mark: "open", line: "Stopped · Continue", todo: [], helpers: [] };
     return { state: "work", mark: "work", line: "Thinking", todo: [], helpers: [] };
   }
   // A build whose agent stopped while its session still runs (terminal-attention.html?stopped=…). Lists say only
@@ -152,7 +152,7 @@
 
   // The Chat's terminal at the window's full size, in today's terminal look (xterm.js, the App's colours).
   function SessionTerminal() {
-    // The Chat's own state: Stop, Interrupt and Resume from the agent's menu change what the terminal shows.
+    // The Chat's own state: Stop, Interrupt and Continue from the agent's menu change what the terminal shows.
     const state = window.__qlApp?.s?.cvState || presetState();
     const needs = state === "permission" || state === "approval";
     const stopped = state === "stopped", idle = state === "ready";
@@ -178,7 +178,7 @@
             <p>Do you want to proceed?</p>
             <p><span className="cc-blue">❯ 1. Yes</span><br/>  2. Yes, and don’t ask again for bun test commands in ~/code/platform<br/>  3. No, and tell Claude what to do differently <span className="cc-muted">(esc)</span></p>
           </div> : <p><b>● Update</b>(services/reports/usage-export.ts)<br/><span className="cc-muted">  ⎿ {stopped || idle ? "Interrupted · What should Claude do instead?" : "Writing…"}</span></p>}
-          {stopped ? <p className="cc-muted">Claude Code ended. The Chat stays; Resume session in the agent’s menu continues it.</p> : null}
+          {stopped ? <p className="cc-muted">Claude Code ended. The Chat stays; Continue session in the agent’s menu continues it.</p> : null}
         </div>
         <div className="cc-ql"><b>QL ○ Chat</b><span>{needs ? "Waits for your answer" : stopped ? "Session ended" : "No steps · ask for a plan, slices or checks"}</span><small>d: Details</small></div>
         <div className="cc-input">❯ <span>Message Claude Code</span></div>
@@ -276,7 +276,7 @@
     const name = QL.agentNameOf(chat.agent), claude = chat.agent === "claude";
     const r = chat.resumed;
     const state = window.__qlApp?.s?.cvState || chat.cvState;
-    const after = state === "stopped" ? <p className="cc-muted">  ⎿ {name} ended. The Chat stays; Resume session in the agent’s menu continues it.</p>
+    const after = state === "stopped" ? <p className="cc-muted">  ⎿ {name} ended. The Chat stays; Continue session in the agent’s menu continues it.</p>
       : state === "ready" && !r ? <p className="cc-muted">  ⎿ Interrupted · What should {name} do instead?</p>
       : r ? <p><b>●</b> {r.reply}</p> : <p><span className="cc-yellow">✻</span> Thinking… <span className="cc-muted">(esc to interrupt)</span></p>;
     return (
@@ -430,7 +430,7 @@
           <div className="ses-session-facts"><QL.AgentMark agent={agent} size={16} /><span><b>{name} · {word}</b><small>{(QL.sesFresh?.()?.model || "Opus 5.6") + " · " + (QL.sesFresh?.()?.effort || "High") + " effort · " + QL.sessionPermissionOf(app,agent).label}</small></span></div>
           {/* The agent stops its turn and waits for you: illustrative, it answers after a moment. */}
           {busy && !app.s.chatInterruptRequested ? item("pause", "Interrupt", () => { app.set({ chatInterruptRequested: true }); setTimeout(() => app.set({ cvState: "ready", chatInterruptRequested: false }), 700); }, <kbd className="n">Esc</kbd>) : null}
-          {live ? item("circle-stop", "Stop session", () => app.set({ cvState: "stopped",run:{...app.s.run,state:"stopped"}, chatInterruptRequested: false }), <span className="n">Ends {name}; the Chat stays</span>) : item("rotate-ccw", "Resume session", () => app.set({ cvState: "working",run:{...app.s.run,state:"running"} }))}
+          {live ? item("circle-stop", "Stop session", () => app.set({ cvState: "stopped",run:{...app.s.run,state:"stopped"}, chatInterruptRequested: false }), <span className="n">Ends {name}; the Chat stays</span>) : item("rotate-ccw", "Continue session", () => app.set({ cvState: "working",run:{...app.s.run,state:"running"} }))}
           <div className="menu-sep" />
           {item("sliders-horizontal", "Model & effort…", () => app.toast("Model & effort · simulated"))}
           {item(QL.ICON.appearance, "Terminal appearance…", () => app.toast("Appearance · simulated"))}

@@ -1,8 +1,10 @@
-// A local server that answers the way ShipStatic does for a page without an account: the 201 with
-// every field it sends, the password page on every path, 303 with the cookie, 404 once a link ended
-// and 429 with Retry-After. What it was sent is kept, so a test can say what did not leave.
+// A local server that answers the way ShipStatic does, without an account and with the one key it
+// knows: the 201 with every field it sends, the password page on every path, 303 with the cookie, 404
+// once a link ended or was deleted and 429 with Retry-After. What it was sent is kept, so a test can
+// say what did not leave. Its shapes are those of @shipstatic/ship 3.15.1.
 
 import { createHash, randomBytes } from "node:crypto"
+import { accountOf, refused } from "./shipstatic-account.ts"
 
 type Site = { files: Map<string, Uint8Array>; password?: string }
 export type SentRequest = { method: string; path: string; headers: Headers; fields: string[] }
@@ -14,8 +16,6 @@ const html = (body: string, status: number, headers: Record<string, string> = {}
     status,
     headers: { "content-type": "text/html; charset=utf-8", "x-robots-tag": "noindex", ...headers },
   })
-const refused = (status: number, error: string, message: string, headers = {}) =>
-  Response.json({ error, message, status }, { status, headers })
 
 /** ShipStatic's own rule: the end of the UTC day three days on, and twelve hours more. */
 export const publicExpiry = (now: number): number => {
@@ -24,8 +24,13 @@ export const publicExpiry = (now: number): number => {
   return at - (at % day) + day + 12 * 3600
 }
 
+const DAY = 86_400
+
 export function shipstatic() {
   const sites = new Map<string, Site>()
+  const key = `ship-${randomBytes(16).toString("hex")}`
+  const account = accountOf(key)
+  account.whenGone((deployment) => void sites.delete(deployment.split(".")[0] ?? ""))
   const requests: SentRequest[] = []
   /** What the next request to the API or to a page gets instead. */
   const next: { api?: () => Response | Promise<Response>; page?: () => Response } = {}
@@ -33,7 +38,12 @@ export function shipstatic() {
   async function deploy(request: Request, seen: SentRequest): Promise<Response> {
     const form = await request.formData()
     seen.fields.push(...form.keys())
-    const password = form.get("password")
+    const [password, ttl] = [form.get("password"), form.get("ttl")]
+    const own = request.headers.has("authorization")
+    if (own && !account.signedIn(request)) return account.noToken()
+    if (!own && ttl !== null) return refused(401, "authentication_failed", "A ttl needs an account")
+    if (ttl !== null && !(Number(ttl) >= 1 && Number(ttl) <= 365 * DAY))
+      return refused(400, "validation_failed", "TTL must be between 1 and 31536000 seconds")
     if (typeof password === "string" && (password.length < 6 || password.length > 128))
       return refused(400, "validation_failed", "Password must be between 6 and 128 characters")
     const files = new Map<string, Uint8Array>()
@@ -42,24 +52,25 @@ export function shipstatic() {
     const name = `quiet-page-${randomBytes(4).toString("hex")}`
     sites.set(name, { files, ...(typeof password === "string" ? { password } : {}) })
     const now = Date.now()
-    return Response.json(
-      {
-        deployment: `${name}.shipstatic.com`,
-        url: `https://${name}.shipstatic.com`,
-        files: files.size + 2,
-        size: [...files.values()].reduce((sum, bytes) => sum + bytes.length, 0),
-        status: "success",
-        config: false,
-        password: typeof password === "string",
-        labels: [],
-        via: "sdk",
-        created: Math.floor(now / 1000),
-        expires: publicExpiry(now),
-        screenshot: `https://screenshots.shipstatic.com/${name}/${randomBytes(8).toString("hex")}`,
-        claim: `https://my.shipstatic.com/claim/${randomBytes(16).toString("hex")}`,
-      },
-      { status: 201 },
-    )
+    const created = Math.floor(now / 1000)
+    const labels = form.get("labels")
+    const made = {
+      deployment: `${name}.shipstatic.com`,
+      url: `https://${name}.shipstatic.com`,
+      files: files.size + 2,
+      size: [...files.values()].reduce((sum, bytes) => sum + bytes.length, 0),
+      status: "success" as const,
+      config: false,
+      password: typeof password === "string",
+      labels: typeof labels === "string" ? (JSON.parse(labels) as string[]) : [],
+      via: "sdk",
+      created,
+      expires: own ? (ttl === null ? null : created + Number(ttl)) : publicExpiry(now),
+      screenshot: `https://screenshots.shipstatic.com/${name}/${randomBytes(8).toString("hex")}`,
+    }
+    if (own) account.held.push(made)
+    const claim = `https://my.shipstatic.com/claim/${randomBytes(16).toString("hex")}`
+    return Response.json(own ? made : { ...made, claim }, { status: 201 })
   }
 
   const cookieOf = (password: string) =>
@@ -91,7 +102,8 @@ export function shipstatic() {
     hostname: "127.0.0.1",
     maxRequestBodySize: 64 * 1024 * 1024,
     async fetch(request) {
-      const { pathname } = new URL(request.url)
+      const url = new URL(request.url)
+      const { pathname } = url
       const [, name = "", ...rest] = pathname.split("/")
       const seen = { method: request.method, path: pathname, headers: request.headers, fields: [] }
       requests.push(seen)
@@ -109,7 +121,8 @@ export function shipstatic() {
         })
       const instead = next.api
       delete next.api
-      return instead ? instead() : deploy(request, seen)
+      if (instead) return instead()
+      return account.answer(request, url, rest) ?? deploy(request, seen)
     },
   })
   const url = `http://127.0.0.1:${server.port}`
@@ -117,6 +130,9 @@ export function shipstatic() {
     url,
     /** For a command's or a context's environment. */
     env: { QUALITYLAYER_SHIPSTATIC_URL: url },
+    /** The one key it accepts, and what that account holds. */
+    key,
+    account,
     sites,
     requests,
     next,

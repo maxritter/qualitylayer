@@ -31,6 +31,7 @@ import type { ApproveChoices, ReviewDetail } from "../core/review/summary.ts"
 import type { WalkFile } from "../core/review/walkthrough.ts"
 import type { CheckoutBusy } from "../core/run/checkout-busy.ts"
 import type { Flow } from "../core/scaling.ts"
+import type { TaskDesignView } from "../core/share/task-design.ts"
 import type { ClosedPass } from "../core/ship/closing-record.ts"
 import type { LandingState } from "../core/ship/landing.ts"
 import type { PullRequestLife } from "../core/ship/pr-life.ts"
@@ -161,6 +162,8 @@ export type TaskSummary = TaskFactoryIdentity & {
   pullRequest?: PullRequestLife
   landing?: LandingState | null
   openItems?: number
+  /** The questions the person owes now (core/task/questions-owed.ts). */
+  questionsOpen?: number
   /** A review task whose review is saved: it waits for the person while its agent does not work. */
   reviewReady?: true
   batch?: BatchStrip | null
@@ -244,6 +247,8 @@ export type TaskDetail = TaskSummary & {
     record: ReviewOnlyRecord | null
     progress?: ReviewProgress
   }
+  /** The page somebody shared that this task builds from. */
+  sharedDesign?: TaskDesignView
   planningStart?: PlanningLaunch | null
   outside?: OutsideLead
   planned?: StepPlace

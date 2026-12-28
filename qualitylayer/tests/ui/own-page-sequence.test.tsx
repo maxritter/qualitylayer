@@ -100,7 +100,12 @@ test("a stop's page follows every version in turn", async () => {
   const host = { load: async () => disk }
   const hook = rtl.renderHook(
     ({ signal }: { signal: string }) =>
-      useDrawnPage({ host, file: "page-plan.html", signal, isReading: () => false }),
+      useDrawnPage({
+        host,
+        file: "page-plan.html",
+        signal,
+        isReading: () => false,
+      }),
     { initialProps: { signal: "0" } },
   )
   const page = () => hook.result.current
@@ -112,12 +117,12 @@ test("a stop's page follows every version in turn", async () => {
     rtl.act(() => page().promote(page().next?.n ?? -1))
   }
   await rtl.act(async () => {})
-  rtl.act(() => page().adopt(MINE, false))
+  rtl.act(() => page().adopt(MINE, { redraw: false }))
   for (const html of [MINE, AGENT, MINE, AGENT, FIRST]) {
     await lands(html)
     expect(page()).toMatchObject({ shown: { html }, newer: null })
   }
-  rtl.act(() => page().adopt(MINE, false))
+  rtl.act(() => page().adopt(MINE, { redraw: false }))
   await lands(MINE)
   const typed = page().shown?.n
   await lands(FIRST)

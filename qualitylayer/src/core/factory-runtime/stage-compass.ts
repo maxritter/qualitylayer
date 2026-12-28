@@ -7,6 +7,7 @@ import type { ResolvedFactoryRun } from "../../factory-contracts.ts"
 import { flowStepOf } from "../flow.ts"
 import { roundFeedback } from "../gate/comment-listing.ts"
 import type { Move } from "../next/moves.ts"
+import { designField } from "../share/task-design.ts"
 import { stopOf, stopPageName } from "../stop/names.ts"
 import { titleForAgent } from "../task/adoption-context.ts"
 import type { Task } from "../task/store.ts"
@@ -132,7 +133,7 @@ export async function ownStagePayload(
     factory_stage: { id: stageId, label },
     message,
     ...(text ? { instructions: text } : {}),
-    ...(own.waiting_for ? { waiting_for: own.waiting_for } : {}),
+    ...(own.waiting_for ? { waiting_for: own.waiting_for } : await designField(ctx, task)),
     moves: own.moves,
   }
 }

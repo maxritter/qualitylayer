@@ -1,5 +1,5 @@
-// What Edit on a stop's page opens beside it: its source and history, and its variations, with the page as
-// the parts of the artifact viewer take it.
+// What stands beside a stop's page: its source and history, and its variations, with the page as the
+// parts of the artifact viewer take it.
 
 import { type RefObject, useMemo } from "react"
 import type { ArtifactManager } from "../../artifact/ArtifactManage.tsx"
@@ -34,37 +34,38 @@ export function usePageManager(
   )
 }
 
-/** Source and history, and the variations, of a page that is being edited. */
+/** What is open beside the page. */
+export type Beside = "compare" | "source" | "variations"
+
 export function EditViews({
-  drawn,
+  html,
   manager,
   host,
   title,
-  sourcing,
-  onSourced,
+  beside,
+  onClose,
   onCount,
 }: {
-  drawn: DrawnPageHandle | null
+  html: string | undefined
   manager: ArtifactManager | null
   host: ArtifactHostValue
   title: string
-  sourcing: boolean
-  onSourced: () => void
+  beside: Beside | null
+  onClose: () => void
   onCount: (count: number) => void
 }) {
-  const editor = drawn?.editor
-  if (manager === null || !editor?.on) return null
+  if (manager === null) return null
   return (
     <>
-      <StopSource open={sourcing} manager={manager} title={title} onClose={onSourced} />
-      {editor.view === "variations" && drawn?.html !== undefined ? (
+      <StopSource open={beside === "source"} manager={manager} title={title} onClose={onClose} />
+      {beside === "variations" && html !== undefined ? (
         <StopVariations
           manager={manager}
-          html={drawn.html}
+          html={html}
           theme={host.theme ?? "light"}
-          ask={askForVersion(host.ask, manager.file, title, drawn.html)}
+          ask={askForVersion(host.ask, manager.file, title, html)}
           onCount={onCount}
-          onClose={() => editor.setView("page")}
+          onClose={onClose}
         />
       ) : null}
     </>

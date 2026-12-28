@@ -67,18 +67,35 @@ export async function readArtifact(
   return { meta, updated: stat?.mtimeMs ?? 0, size: stat?.size ?? html.length, draftMeta }
 }
 
-/** What a folder draft's `artifact.json` says it was copied from; null for a folder that says nothing. */
-export async function folderDraftOn(ctx: Ctx, dir: string): Promise<DraftOn | null> {
+/** A folder kept beside its next version is told from it by when that was. */
+export const keptTitle = (title: string, kept: string): string => `${title}, ${kept}`
+
+/** The title of such a folder; a page without one is titled by its name, which holds the date too. */
+export const keptAs = ({ name }: ArtifactFile, { title }: ArtifactMeta, kept: string): string =>
+  keptTitle(
+    title === titleOfName(name)
+      ? titleOfName(name.replace(/-before-\d{4}-\d\d-\d\d(?:-\d+)?$/, ""))
+      : title,
+    kept,
+  )
+
+export type FolderSays = { draftOn: DraftOn | null; kept: string | null }
+
+/** What a folder draft's `artifact.json` says: what it was copied from, and whether it is an earlier version. */
+export async function folderSays(ctx: Ctx, dir: string): Promise<FolderSays> {
+  const nothing = { draftOn: null, kept: null }
   const path = join(
     dir,
     (await ctx.fs.exists(join(dir, LASTING_CONFIG))) ? LASTING_CONFIG : STORED_LASTING_CONFIG,
   )
   try {
     const seen = await ctx.fs.stat?.(path)
-    if (seen === null || (seen !== undefined && seen.size > LASTING_CONFIG_MAX_BYTES)) return null
-    const raw = JSON.parse(await ctx.fs.readFile(path)) as { draftOn?: unknown }
-    return draftOnFrom(raw.draftOn)
+    if (seen === null || (seen !== undefined && seen.size > LASTING_CONFIG_MAX_BYTES))
+      return nothing
+    const raw = JSON.parse(await ctx.fs.readFile(path)) as { draftOn?: unknown; kept?: unknown }
+    const kept = typeof raw.kept === "string" ? raw.kept.slice(0, 60) : null
+    return { draftOn: draftOnFrom(raw.draftOn), kept }
   } catch {
-    return null
+    return nothing
   }
 }

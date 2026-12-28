@@ -103,7 +103,8 @@ function ProofAndReview() {
       <h2 id="proof">How QualityLayer carries proof into review</h2>
       <ul>
         <li><b>Before code</b><span>You read one page and approve it: what changes, what stays, and how it will be proven. You can <a href="/docs/artifacts#share">share it as a link</a> first.</span></li>
-        <li><b>After the build</b><span><a href="/docs/steps/verify">Verify</a> records output, screenshots or files for each outcome. You then read <a href="/docs/steps/verify#items">one page with the result</a>, with the code beside it. It names every check that failed or did not run. An agent that did not write the code checks the change, unless it is small and routine or you turn that review off.</span></li>
+        <li><b>After the build</b><span><a href="/docs/steps/verify">Verify</a> records evidence for each outcome. You read <a href="/docs/steps/verify#items">one page with the result</a> and every check that failed or did not run, with the code beside it.</span></li>
+        <li><b>A second look</b><span>An agent that did not write the code checks the change, unless it is small and routine or you turn that review off.</span></li>
         <li><b>Until it merges</b><span>With GitHub's <code>gh</code> CLI, QualityLayer <a href="/docs/steps/pull-request">follows PR checks and reviews</a>. You control the merge.</span></li>
       </ul>
     </section>
@@ -243,32 +244,33 @@ function Roundup() {
     <Frame title="Best spec-driven development tools for your workflow" lead={`Find the structure you need for specs, agent coordination or review. Compare QualityLayer with ${SPEC_TOOLS.length} alternatives through their public documentation.`} sources={sources} {...span(SPEC_TOOLS)} faq>
       <section aria-labelledby="criteria">
         <h2 id="criteria">How to choose</h2>
-        <p>Try each tool on the same change. Compare where it keeps the spec, which agent builds it, who checks the result and how it records blocked checks.</p>
-        <p>This guide uses the public docs linked below, without scores or a performance ranking.</p>
+        <p>Try each tool on the same change. Compare where it keeps the spec, which agent builds it, who checks the result and how it records blocked checks. This guide uses the public docs linked below, without scores or a ranking.</p>
       </section>
       <section aria-labelledby="tools">
         <h2 id="tools">Tools by use case</h2>
         <section className="cp-table-scroll" ref={scrollStop} aria-label="Spec-driven development tools by use case">
-          <table>
-            <caption>A starting point for evaluating your own workflow</caption>
-            <thead><tr><th scope="col">Tool</th><th scope="col">Consider it for</th><th scope="col">What the docs describe</th><th scope="col">Price and licence</th></tr></thead>
+          <table className="cp-roundup">
+            <thead><tr><th scope="col">Tool</th><th scope="col">Consider it for</th><th scope="col">Plans with</th><th scope="col">Price and licence</th></tr></thead>
             <tbody>
-              {SPEC_TOOLS.map(({ slug, name, bestFor, plansWith, sources, rows, runsIn }) => <tr key={slug}><th scope="row"><Link to={`/compare/${slug}`}>{name}</Link></th><td>{bestFor}</td><td>Plans with: {plansWith}. <a href={sources[0].url}>Docs</a></td><td>{priceCell(rows, sources, runsIn)}</td></tr>)}
-              <tr><th scope="row"><Link to="/">QualityLayer</Link></th><td>One page to read before the build, and one with the proof after it</td><td>Approve the Plan page, let agents build and check it, then approve the result page with the code beside it. <a href="/docs/steps/verify">Docs</a></td><td>{PRICE_SUMMARY} <Link to="/pricing">Pricing</Link></td></tr>
+              {SPEC_TOOLS.map(({ slug, name, bestFor, plansWith, sources, rows, runsIn }) => <tr key={slug}><th scope="row"><Link to={`/compare/${slug}`}>{name}</Link></th><td>{bestFor}</td><td>{plansWith}. <a href={sources[0].url}>Docs</a></td><td>{priceCell(rows, sources, runsIn)}</td></tr>)}
+              <tr className="cp-ours"><th scope="row"><Link to="/">QualityLayer</Link></th><td>{QUALITYLAYER_ROW.bestFor}</td><td>{QUALITYLAYER_ROW.plansWith}. <a href="/docs/steps/plan">Docs</a></td><td>{PRICE_SUMMARY} <Link to="/pricing">Pricing</Link></td></tr>
             </tbody>
           </table>
         </section>
       </section>
       <section aria-labelledby="agent-fit">
         <h2 id="agent-fit">Keeping Claude Code or Codex</h2>
-        <p>QualityLayer, <a href="https://github.com/humanlayer/skills#rpi">HumanLayer's RPI skills</a>, <a href="https://github.github.io/spec-kit/integrations/index.html">Spec Kit</a> and <a href="https://openspec.dev/docs/supported-tools">OpenSpec</a> all support Claude Code and Codex.</p>
-        <p><a href="https://kiro.dev/docs/specs/">Kiro's docs</a> describe specs across its own IDE, CLI and web surfaces. Consider Kiro if you want that integrated environment; compare the other options if you want a process in your existing agent session.</p>
+        <p>Most tools above run in Claude Code and Codex, among them QualityLayer, <a href="https://github.com/humanlayer/skills#rpi">HumanLayer's RPI skills</a>, <a href="https://github.github.io/spec-kit/integrations/index.html">Spec Kit</a> and <a href="https://openspec.dev/docs/supported-tools">OpenSpec</a>. <a href="https://kiro.dev/docs/specs/">Kiro</a> has its own IDE, CLI and web surfaces.</p>
       </section>
       <section aria-labelledby="verify-code">
         <h2 id="verify-code">How to verify AI generated code</h2>
-        <p>Turn acceptance criteria into observable behavior. Run the relevant tests, types, lint and build, then exercise those behaviors in the program.</p>
-        <p>Save the evidence, including failed and blocked checks. Consider whether the reviewer wrote the code and whether the risk needs a second reviewer.</p>
-        <p>The tools overlap here too. <a href="https://github.github.io/spec-kit/reference/agentic-sdd.html">Spec Kit has convergence checks</a>; <a href="https://openspec.dev/docs/skills#openspec-verify-change">OpenSpec has optional verification</a>; <a href="https://kiro.dev/docs/specs/correctness/">Kiro documents property-based testing in its IDE</a>. Compare the evidence and approval process around those checks.</p>
+        <ul className="cp-list">
+          <li>Turn acceptance criteria into behavior you can observe.</li>
+          <li>Run the tests, types, lint and build, then try that behavior in the program.</li>
+          <li>Save the evidence, including failed and blocked checks.</li>
+          <li>Ask who reviewed it: the agent that wrote the code, or another one?</li>
+        </ul>
+        <p>The tools overlap here too. <a href="https://github.github.io/spec-kit/reference/agentic-sdd.html">Spec Kit has convergence checks</a>, <a href="https://openspec.dev/docs/skills#openspec-verify-change">OpenSpec has optional verification</a> and <a href="https://kiro.dev/docs/specs/correctness/">Kiro documents property-based testing in its IDE</a>.</p>
       </section>
       <ProofAndReview />
       <section aria-labelledby="questions">
@@ -277,8 +279,8 @@ function Roundup() {
       </section>
       <section aria-labelledby="next">
         <h2 id="next">Evaluate it on a real change</h2>
-        <p>Use a task with a testable outcome and an edge case. Compare how much you understand before implementation and what you can verify afterward.</p>
-        <p><Link to="/compare">Read the detailed comparisons</Link>, including coding agents such as Cline, Aider and Devin, explore <a href="/docs/steps/plan">Plan</a> and <a href="/docs/steps/verify">Verify</a>, or <Link to="/download">try QualityLayer for {TRIAL_DAYS} days</Link>. <Link to="/pricing">See pricing</Link>.</p>
+        <p>Use a task with a testable outcome and an edge case. Compare how much you understand before the build and what you can verify after it.</p>
+        <p className="cp-more"><Link to="/compare">All comparisons, with Cline, Aider and Devin</Link><Link to="/download">Try QualityLayer for {TRIAL_DAYS} days</Link><Link to="/pricing">See pricing</Link></p>
       </section>
     </Frame>
   );

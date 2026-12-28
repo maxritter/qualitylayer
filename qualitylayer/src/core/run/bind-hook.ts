@@ -30,6 +30,7 @@ export type HookPayload = {
   message?: unknown
   reason?: unknown
   source?: unknown
+  trigger?: unknown
   agent_pid?: unknown
   tool_name?: unknown
   tool_use_id?: unknown

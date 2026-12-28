@@ -78,11 +78,16 @@ function updateLiveProgress(
   if (live?.progress == null || typeof live.progress.total !== "number") return
   const place = here === undefined ? slices.length : here.n
   const index = Math.max(0, here?.tasks.findIndex((t) => !t.checked) ?? 0)
+  const card = here?.tasks[index]
+  const [activity] = live.progress.activity ?? []
   live.progress = {
     ...live.progress,
+    ...(card && activity
+      ? { activity: [{ ...activity, slice: place, task: card.id }], activeSlices: [place] }
+      : {}),
     slices: SLICES,
     slice: { n: place, at: place },
-    task: { id: here?.tasks[index]?.id ?? "T1", at: index + 1, of: PER_SLICE },
+    task: { id: card?.id ?? "T1", at: index + 1, of: PER_SLICE },
     done: checked,
     total,
     words: { place: `slice ${place} of ${SLICES} · task ${index + 1} of ${PER_SLICE}` },
@@ -101,6 +106,7 @@ export function growSlices(task: TaskDetail): void {
   task.timeline = {
     ...tl,
     slices,
+    columns: slices.map(({ n }) => [{ n, after: null }]),
     commits,
   } satisfies Timeline
   task.slices = slices.map((s) => ({

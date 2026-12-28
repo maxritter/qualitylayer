@@ -1,9 +1,17 @@
 // factory.yaml of the open factory: the text on disk, or the person's unsaved one from the draft store
 // of this browser, and its save.
-import { useCallback, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import type { FactoryBrowserApi, FactoryRef } from "../../../factory-contracts.ts"
 import type { YamlSaveResult } from "../blueprint/use-yaml-check.ts"
-import { clearDraft, draftKey, type FactoryDraft, getDraft, setDraft } from "../factory-drafts.ts"
+import {
+  clearDraft,
+  draftKey,
+  type FactoryDraft,
+  getDraft,
+  isOvertaken,
+  setDraft,
+  settleDraft,
+} from "../factory-drafts.ts"
 import { errorWords } from "../factory-format.ts"
 import { latestRead } from "./latest-read.ts"
 import type { DefinitionFile } from "./use-definition-file.ts"
@@ -16,6 +24,10 @@ const draftText = ({ content, baseDigest }: FactoryDraft): YamlText => ({
   content,
   digest: baseDigest,
 })
+
+/** The shown text, replaced only where the draft says something else. */
+const withDraft = (shown: YamlText, { content, baseDigest }: FactoryDraft): YamlText =>
+  shown.content === content ? shown : { content, digest: baseDigest ?? shown.digest }
 
 export const yamlDraftKey = (ref: FactoryRef): string =>
   draftKey(ref.projectId, ref.checkoutId, ref.factoryId)
@@ -32,6 +44,13 @@ async function readYaml(
     ? { content: draft.content, digest: draft.baseDigest ?? digest }
     : { content, digest }
   return { text, files, edited: draft !== undefined }
+}
+
+/** The file as read, without the words it replaces; any that came meanwhile, e.g. from another window, stay. */
+function textAfter(key: string, read: YamlText, dropped: FactoryDraft | undefined): YamlText {
+  if (dropped) clearDraft(key, dropped.content)
+  const left = getDraft(key)
+  return left ? withDraft(read, left) : read
 }
 
 export function useFactoryYaml(
@@ -58,13 +77,13 @@ export function useFactoryYaml(
         setText(draftText(cached))
         return
       }
+      const dropped = forceDisk ? getDraft(key) : undefined
       await latestRead(reqRef, {
         read: () => readYaml(api, activeRef, draftNow),
         done: ({ files, text: read, edited }) => {
           setFiles(files)
-          setText(read)
           if (!edited && selected === "factory.yaml") setFileContent(read.content)
-          if (forceDisk) clearDraft(key)
+          setText(textAfter(key, read, dropped))
         },
         failed: (err) => setError(errorWords(err, "Could not read factory.yaml.")),
         setLoading,
@@ -84,74 +103,88 @@ export function useFactoryYaml(
 
 export type FactoryYaml = ReturnType<typeof useFactoryYaml>
 
-/** The text an edit starts from: the unsaved one, the shown one, or the file when none was read yet. */
-async function loadedYaml(
-  { api, activeRef }: FactorySource,
-  yaml: FactoryYaml,
-  definition: DefinitionFile,
-): Promise<YamlText> {
-  const cached = getDraft(yamlDraftKey(activeRef))
-  if (cached) return draftText(cached)
-  if (yaml.content) return { content: yaml.content, digest: yaml.digest }
-  const { content, digest, files } = await api.readFile(activeRef, "factory.yaml")
-  yaml.setText({ content, digest })
-  definition.setFiles(files)
-  return { content, digest }
-}
+/** Writing the unsaved text, beside another window that may write it too. */
+function useWords(key: string, draft: FactoryDraft | undefined, yaml: FactoryYaml) {
+  // Words another window wrote show here too.
+  const { setText } = yaml
+  const words = draft?.content
+  useEffect(() => {
+    const now = getDraft(key)
+    if (now && now.content === words) setText((shown) => withDraft(shown, now))
+  }, [key, words, setText])
 
-/** The edits of factory.yaml: typed in the editor, or one value changed from the Config panel. */
-export function useYamlEdits(
-  source: FactorySource,
-  yaml: FactoryYaml,
-  definition: DefinitionFile,
-  detail: FactoryDetail,
-) {
-  const { api, activeRef, setError } = source
-  const key = yamlDraftKey(activeRef)
-  const draft = getDraft(key)
+  /** Another window's words that this one does not show yet come first and are never written over. */
+  function overtaken(): boolean {
+    const now = isOvertaken(key, words) ? getDraft(key) : undefined
+    if (now) yaml.setText((shown) => withDraft(shown, now))
+    return now !== undefined
+  }
 
   function type(next: string) {
+    if (overtaken()) return
     yaml.stopReading()
     yaml.setText((shown) => ({ ...shown, content: next }))
-    setDraft(key, { content: next, baseDigest: draft?.baseDigest ?? yaml.digest })
+    setDraft(key, { content: next, baseDigest: getDraft(key)?.baseDigest ?? yaml.digest })
   }
 
-  /** Puts a change of one value into the unsaved text. */
-  async function stage(change: (content: string) => string, failed: string) {
-    try {
-      const loaded = await loadedYaml(source, yaml, definition)
-      const content = change(loaded.content)
-      yaml.setText({ content, digest: loaded.digest })
-      setDraft(key, { content, baseDigest: loaded.digest })
-    } catch (err) {
-      setError(errorWords(err, failed))
-    }
+  /** Takes over a text the panel wrote; `digest` is the file it was written from. */
+  function put(content: string, digest: string | null) {
+    if (overtaken()) return
+    yaml.stopReading()
+    yaml.setText({ content, digest })
+    setDraft(key, { content, baseDigest: digest })
   }
+  return { type, put }
+}
+
+/** The edits of factory.yaml: typed in the editor, or values chosen in the panel. */
+export function useYamlEdits(source: FactorySource, yaml: FactoryYaml, detail: FactoryDetail) {
+  const { api, activeRef } = source
+  const key = yamlDraftKey(activeRef)
+  const draft = getDraft(key)
+  const open = useRef(key)
+  open.current = key
+  /** Saves on their way: until they are answered, the file on disk is not the one to go back to. */
+  const sending = useRef(0)
+
+  const { type, put } = useWords(key, draft, yaml)
 
   async function commit(): Promise<YamlSaveResult> {
     const { content, baseDigest } = getDraft(key) ?? { content: yaml.content, baseDigest: null }
-    const saved = await api.commitDraft({
-      ref: activeRef,
-      baseTreeDigest: detail.treeDigest,
-      files: [{ relPath: "factory.yaml", expectedDigest: baseDigest ?? yaml.digest, content }],
-    })
-    if ("conflict" in saved) return saved
-    clearDraft(key)
-    detail.setTreeDigest(saved.treeDigest)
-    detail.setSpec(saved.spec)
-    detail.setReadiness((prev) => (prev ? { ...prev, gitVisibility: saved.gitVisibility } : prev))
-    // Refresh the digest so a second save never fails on a stale expected digest.
-    const latest = await api.readFile(activeRef, "factory.yaml").catch(() => null)
-    if (latest) yaml.setText({ content: latest.content, digest: latest.digest })
-    return { saved: true }
+    sending.current += 1
+    try {
+      const saved = await api.commitDraft({
+        ref: activeRef,
+        baseTreeDigest: detail.treeDigest,
+        files: [{ relPath: "factory.yaml", expectedDigest: baseDigest ?? yaml.digest, content }],
+      })
+      if ("conflict" in saved) return saved
+      // The new digest, so a second save never fails on the one before.
+      const latest = await api.readFile(activeRef, "factory.yaml").catch(() => null)
+      // Another text on disk is somebody else's: the next save has to meet it as a conflict.
+      const digest = latest?.content === content ? latest.digest : baseDigest
+      settleDraft(key, content, digest)
+      if (open.current !== key) return { saved: true }
+      yaml.stopReading()
+      const unsaved = getDraft(key)
+      if (unsaved) yaml.setText(draftText(unsaved))
+      else if (latest) yaml.setText({ content: latest.content, digest: latest.digest })
+      detail.setTreeDigest(saved.treeDigest)
+      detail.setSpec(saved.spec)
+      detail.setReadiness((prev) => (prev ? { ...prev, gitVisibility: saved.gitVisibility } : prev))
+      return { saved: true }
+    } finally {
+      sending.current -= 1
+    }
   }
 
   function discard() {
-    clearDraft(key)
+    if (draft) clearDraft(key, draft.content)
     void yaml.load(true)
   }
 
-  return { dirty: draft !== undefined, type, stage, commit, discard }
+  const isSending = () => sending.current > 0
+  return { draft, dirty: draft !== undefined, type, put, commit, discard, isSending }
 }
 
 export type YamlEdits = ReturnType<typeof useYamlEdits>

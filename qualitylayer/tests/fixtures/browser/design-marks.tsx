@@ -152,12 +152,13 @@ function Fixture() {
           title="Stays"
           initialModel={revision}
           back={{ label: "Product", onClick: () => {} }}
-          relation={() => (
-            <button type="button" className="q-btn sm quiet" aria-label="Linked ideas">
-              <span>Board</span>
-            </button>
-          )}
-          rail={{ open: rail, onToggle: () => setRail((open) => !open) }}
+          panel={{
+            open: rail,
+            onToggle: () => setRail((open) => !open),
+            agent: null,
+            name: "",
+            state: "nobody",
+          }}
           onPlaces={(selection) => {
             latest = selection
             const mark = selection

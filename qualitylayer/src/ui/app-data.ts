@@ -106,7 +106,12 @@ function usePreviewedTasks(opts: {
     return knownTasks.map((t) => {
       const currentTask = questionPreview(t, questionAnswers[t.id])
       return visibleTask?.id === t.id && openId === t.id
-        ? { ...currentTask, openItems: visibleTask.openItems, needs: visibleTask.needs }
+        ? {
+            ...currentTask,
+            openItems: visibleTask.openItems,
+            questionsOpen: visibleTask.questionsOpen,
+            needs: visibleTask.needs,
+          }
         : currentTask
     })
   }, [tasksData, questionAnswers, visibleTask, openId, shown])
@@ -198,6 +203,7 @@ export function useAppQueries(opts: {
     setVisibleTask((previous) =>
       previous?.id === next.id &&
       previous.openItems === next.openItems &&
+      previous.questionsOpen === next.questionsOpen &&
       JSON.stringify(previous.needs) === JSON.stringify(next.needs)
         ? previous
         : next,

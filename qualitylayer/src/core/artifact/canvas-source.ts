@@ -1,4 +1,5 @@
 import { type DefaultTreeAdapterTypes as Html, parse } from "parse5"
+import { isGenerated } from "./page-units.ts"
 import { isPageStyle, type PageStyle, type StyledTag, withStyle } from "./source-style.ts"
 import { stateName } from "./states.ts"
 
@@ -60,7 +61,7 @@ class SourceIndex {
   private count = 0
 
   constructor(html: string) {
-    this.generated = /<meta\b[^>]*name=["']ql:source-digest["']/i.test(html)
+    this.generated = isGenerated(html)
     const tree = parse(html, { sourceCodeLocationInfo: true })
     this.visit(tree, { screen: this.page, state: undefined, proof: false })
     if (this.page.elements.length || !this.screens.length) this.screens.unshift(this.page)

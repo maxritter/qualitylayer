@@ -7,6 +7,7 @@ import { mkdir, readdir, readFile, rm, symlink, writeFile } from "node:fs/promis
 import { join } from "node:path"
 import { crc32, deflateSync, inflateSync } from "node:zlib"
 import { planCmd } from "../../src/cli/commands/plan.ts"
+import { classicMermaid } from "../../src/core/diagram-drawing-page.ts"
 import { approvalFields } from "../../src/core/gate/revision.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import {
@@ -16,7 +17,7 @@ import {
   type Renderer,
   type RenderJob,
 } from "../../src/core/plan-export.ts"
-import { classicMermaid, pictureProblem } from "../../src/core/plan-export-picture.ts"
+import { pictureProblem } from "../../src/core/plan-export-picture.ts"
 import { ORIGINAL_FILE } from "../../src/core/task/adoption.ts"
 import { createTask, type Task } from "../../src/core/task/store.ts"
 import { realCtx } from "../../src/ctx.ts"

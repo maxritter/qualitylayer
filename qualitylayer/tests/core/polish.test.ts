@@ -268,7 +268,7 @@ describe("Verify through its verbs", () => {
     const helper = reply.data.helper as { role: string }
     expect(helper.role).toBe("security")
     const brief = await helperBrief(helper, f.ctx)
-    expect(brief).toContain("git diff 'base'..HEAD -- .")
+    expect(brief).toContain("git diff 'base..HEAD' -- .")
     expect(brief).not.toContain("git diff 'base' --")
     expect(brief).toContain("`qualitylayer/src/ui` (2 files)")
     expect(brief).toContain("`docs/site/api` (1 file)")

@@ -4,6 +4,7 @@ import { runPermissionWaiting } from "../core/run/contracts.ts"
 import { chooseWindowView } from "./agent-window/conversation/view-choice.ts"
 import { type LiveNotice, runLiveNoticeOf, tellShell } from "./live-notify.ts"
 import { NOTICE_HOLD_MS } from "./live-notify-app.ts"
+import { answersInTerminal, permissionToastId, waitsNow } from "./permission-toasts.ts"
 import type { RunWindow } from "./run-context.tsx"
 import { permissionAttention } from "./run-context-helpers.ts"
 
@@ -15,7 +16,7 @@ function showPermissionToast(
 ): void {
   const terminalOnly = run.terminalPrompt === "permission"
   toast(title, {
-    id: `permission:${run.id}:${run.generation}`,
+    id: permissionToastId(run),
     description: terminalOnly
       ? "The agent is waiting. Open Terminal to allow or refuse the request."
       : "The agent is waiting. Allow or deny the request in Conversation.",
@@ -44,10 +45,10 @@ function nextAttentionDeadline(runs: readonly RunWindow[], now: number): number 
 function dismissResolvedPermissionToasts(
   runs: readonly RunWindow[],
   permissionToasts: Set<string>,
+  now: number,
 ): void {
-  const active = new Set(
-    runs.filter(runPermissionWaiting).map((run) => `permission:${run.id}:${run.generation}`),
-  )
+  const active = new Set(runs.filter(runPermissionWaiting).map(permissionToastId))
+  waitsNow(active, now)
   for (const id of permissionToasts) {
     if (!active.has(id)) {
       toast.dismiss(id)
@@ -67,10 +68,10 @@ function collectRunNotices(opts: {
   const out: LiveNotice[] = []
   for (const run of opts.runs) {
     const notice = runLiveNoticeOf(run, opts.now)
-    if (!notice || opts.noticesSeen.has(notice.key)) continue
+    if (!notice || opts.noticesSeen.has(notice.key) || answersInTerminal(run)) continue
     opts.noticesSeen.add(notice.key)
     if (runPermissionWaiting(run)) {
-      opts.permissionToasts.add(`permission:${run.id}:${run.generation}`)
+      opts.permissionToasts.add(permissionToastId(run))
       showPermissionToast(run, notice.title, notice.route, opts.select)
     }
     if (!opts.closed.has(`${run.id}:${run.generation}`)) opts.select(run.id)
@@ -102,7 +103,7 @@ export function useRunNotifications(
       select,
     })
     tellShell(notices)
-    dismissResolvedPermissionToasts(runs, permissionToasts.current)
+    dismissResolvedPermissionToasts(runs, permissionToasts.current, now)
     const delay = nextAttentionDeadline(runs, now)
     if (delay === null) return
     const timer = setTimeout(

@@ -720,17 +720,24 @@ button.cv-tool:focus-visible,
   color: var(--ql-text-muted);
   font-size: 12px;
 }
+/* All of it is read before it is allowed: long lines wrap, and from the eleventh on it scrolls. */
 .cv-ask-cmd {
+  flex: none;
   margin: 0;
-  max-height: 220px;
+  max-height: 204px;
   overflow: auto;
   padding: 8px 10px;
   background: var(--ql-bg);
   border: 1px solid var(--ql-line);
   border-radius: 6px;
   font: 12px / 1.55 var(--font-mono);
-  white-space: pre;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
   color: var(--ql-text);
+}
+.cv-ask-cut {
+  margin: 0;
+  font-size: 13px;
 }
 .cv-ask-cmd:focus-visible {
   outline: 2px solid var(--ql-accent);

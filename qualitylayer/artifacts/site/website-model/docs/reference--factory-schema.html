@@ -106,19 +106,19 @@
 </tr>
 <tr>
 <td><code>page</code></td>
-<td>On a <code>plan</code>, <code>build</code> or <code>verify</code> stage: a Markdown file with the sections its page always has, for example <code>pages/plan.md</code>. It takes the place of <code>sections</code> and the Plan&#39;s <code>blocks</code>. Those of a <code>build</code> stage stand on the page of the next stop. Words for a format or layout in the headings of older files are ignored (<a href="factories--authoring.html#page-sections">sections</a>)</td>
+<td>On a <code>plan</code>, <code>build</code> or <code>verify</code> stage: a Markdown file with <a href="factories--authoring.html#page-sections">what its page always shows or leaves out</a>, such as <code>pages/plan.md</code>. It takes the place of <code>sections</code> and the Plan&#39;s <code>blocks</code></td>
 </tr>
 <tr>
 <td><code>suite</code></td>
-<td>Check suite QualityLayer runs itself when the agent completes this stage. A red required check sends the change back; a required check that cannot run is recorded as not run</td>
+<td>Check suite QualityLayer runs itself when the agent completes this stage. A red required check sends the change back; one that cannot run is recorded as not run</td>
 </tr>
 <tr>
 <td><code>sections</code></td>
-<td>Under <code>blueprint.stages.plan.x-qualitylayer.sections</code>, add a block with <code>- { component: ql/plan/blast-radius-map, after: approach }</code>. For a section of your own use <code>- { add: risks, title: Risks, as: text, after: approach }</code>. The schema needs <code>as</code>; it no longer changes how the page looks</td>
+<td>On the <code>plan</code> stage: the building blocks and your own sections the Plan shows, as in the example below</td>
 </tr>
 <tr>
 <td><code>parallel</code></td>
-<td>Reviews handed to fresh reviewers in this stage; the verdict each one records is its result. A review whose <code>mode</code> or <code>when</code> does not hold is not needed</td>
+<td>Reviews handed to fresh reviewers in this stage. One whose <code>when</code> does not hold is not needed; one whose <code>mode</code> is <code>off</code> is not run</td>
 </tr>
 <tr>
 <td><code>loop</code></td>
@@ -126,17 +126,37 @@
 </tr>
 <tr>
 <td><code>memory</code></td>
-<td><code>&quot;off&quot;</code> | <code>&quot;read-only&quot;</code> | <code>&quot;auto&quot;</code> | <code>{ read, capture, maintain }</code>: what the agent may do with lessons while this stage is at work. <code>&quot;auto&quot;</code> leaves it to Settings; no value allows more than Settings do</td>
+<td><code>&quot;off&quot;</code> | <code>&quot;read-only&quot;</code> | <code>&quot;auto&quot;</code> | <code>{ read, capture, maintain }</code>: what the agent may do with lessons in this stage. <code>&quot;auto&quot;</code> leaves it to Settings; no value allows more than Settings do</td>
 </tr>
 <tr>
 <td><code>blocks</code></td>
 <td><a href="factories--components.html">Building blocks</a> whose words your agent gets in this stage. A <code>build-block</code> or <code>verify-block</code> is always your own: a <code>component.yaml</code>, and a <code>prompt.md</code> when its <code>description</code> is not enough</td>
 </tr>
 </tbody></table>
-<p>Some keys only describe the factory; QualityLayer does not act on them: <code>workspace</code>, <code>permissions.unattendedMax</code>, a stage&#39;s <code>concurrency</code>, <code>questions</code>, <code>session</code>, <code>uses</code> and <code>artifacts</code>, a review&#39;s <code>isolation</code>, and <code>whileBuilding</code>, which older files may still hold. It checks <code>benchmarks/</code> and <code>scorers/</code> folders against their schema and does not run them.</p>
-<p><code>taskTypes</code> with one entry decides the kind of task. A stage&#39;s and a worker&#39;s text, and the Plan sections and blocks, reach the agent in the brief of the stage they belong to, read from the version pinned to the task.</p>
-<p>A gate stands under <code>blueprint.stages.&lt;id&gt;.gates.&lt;gate&gt;</code>. Its <code>prompt</code> says what the person reviews there, and the agent draws the page of that stop for it (<a href="factories--authoring.html#pages">the page at each stop</a>).</p>
-<h2 id="blocks-catalog">Built-in building blocks</h2><table>
+<pre><code class="language-yaml">blueprint:
+  stages:
+    plan:
+      x-qualitylayer:
+        sections:
+          # a building block, then a section of your own
+          - { component: ql/plan/blast-radius-map, after: approach }
+          - { add: risks, title: Risks, as: text, after: approach }
+</code></pre>
+<p>The schema needs <code>as</code>; it no longer changes how the page looks. Words for a format or layout in the headings of older <code>page</code> files are ignored too.</p>
+<ul>
+<li><strong>Gates</strong> stand under <code>blueprint.stages.&lt;id&gt;.gates.&lt;gate&gt;</code>. The <code>prompt</code> says what the person reviews there, and the agent draws <a href="factories--authoring.html#pages">the page of that stop</a> for it.</li>
+<li><strong><code>taskTypes</code></strong> with one entry decides the kind of task.</li>
+<li><strong>What the agent reads</strong> in a stage is the text of that stage and its worker, with the Plan sections and blocks, from the version pinned to the task.</li>
+</ul>
+<details>
+<summary>Keys QualityLayer reads but does not act on</summary><ul>
+<li><code>workspace</code> and <code>permissions.unattendedMax</code></li>
+<li>a stage&#39;s <code>concurrency</code>, <code>questions</code>, <code>session</code>, <code>uses</code> and <code>artifacts</code></li>
+<li>a review&#39;s <code>isolation</code></li>
+<li><code>whileBuilding</code>, which older files may still hold</li>
+</ul>
+<p>It checks <code>benchmarks/</code> and <code>scorers/</code> folders against their schema and does not run them.</p>
+</details><h2 id="blocks-catalog">Built-in building blocks</h2><table>
 <thead>
 <tr>
 <th>Family</th>

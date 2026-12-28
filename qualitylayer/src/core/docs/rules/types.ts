@@ -1,5 +1,5 @@
 import type { ValidationError } from "../../../ctx.ts"
-import { extractFences } from "../fence-scanner.ts"
+import { fencedLines } from "../fence-scanner.ts"
 
 export const verr = (
   line: number,
@@ -12,10 +12,9 @@ export const verr = (
 /** Lines of the document with their 1-based numbers, skipping fenced blocks. */
 export function proseLines(markdown: string): { text: string; line: number }[] {
   const out: { text: string; line: number }[] = []
-  const fences = extractFences(markdown)
+  const fenced = fencedLines(markdown)
   markdown.split(/\r?\n/).forEach((text, index) => {
-    if (!fences.some((f) => index + 1 >= f.line && index + 1 <= f.endLine))
-      out.push({ text, line: index + 1 })
+    if (!fenced.has(index + 1)) out.push({ text, line: index + 1 })
   })
   return out
 }

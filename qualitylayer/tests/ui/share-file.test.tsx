@@ -6,6 +6,7 @@ import { PNG } from "../helpers/images.ts"
 
 const rtl: Rtl = await mountDom()
 const { ShareCard, downloadExport } = await import("../../src/ui/export/ShareCard.tsx")
+const { shareApi } = await import("../../src/ui/api-share.ts")
 const { workflowExport } = await import("../../src/ui/export/workflow-export.ts")
 const file: ExportFile = {
   name: "checkout.pdf",
@@ -20,6 +21,7 @@ const prepare = mock(
     pages: [{ title: "Checkout", html: "<h1>Checkout</h1>", width: 800 }],
   }),
 )
+const check = spyOn(shareApi, "check").mockResolvedValue({})
 const url = spyOn(URL, "createObjectURL").mockReturnValue("blob:test-export")
 const revoke = spyOn(URL, "revokeObjectURL").mockImplementation(() => {})
 const click = spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {})
@@ -32,6 +34,7 @@ afterEach(() => {
   url.mockClear()
 })
 afterAll(() => {
+  check.mockRestore()
   url.mockRestore()
   revoke.mockRestore()
   click.mockRestore()

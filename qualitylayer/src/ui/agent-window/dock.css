@@ -23,9 +23,9 @@
   min-width: 0;
 }
 .rs-side[data-task-agent="true"] .rs-top {
-  height: 36px;
-  min-height: 36px;
-  padding: 3px 6px;
+  height: 40px;
+  min-height: 40px;
+  padding: 4px 8px 4px 6px;
   border-bottom: 1px solid var(--ql-line);
 }
 .rs-side[data-task-agent="true"] .rs-seg {

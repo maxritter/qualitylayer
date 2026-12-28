@@ -16,9 +16,9 @@ Say what changes and what stays as it is.
 
 ## Screens (only if the UI changes)
 
-## Risks (only if needed)
+## What follows from it (only if it changes your decision)
 
-Only risks that change the design.
+Limits and costs somebody would otherwise find out later.
 
 ## Threats (block: ql/plan/threat-matrix, only if access changes)
 

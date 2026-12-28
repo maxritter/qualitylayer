@@ -4,8 +4,17 @@
 // the page; once the words leave they turn into numbered pins that stay until the agent's revision
 // lands, then show a check and fade. What a place should become is the agent's to do; Edit changes words by hand.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import type { SendOutcome } from "../quick-ask/store.ts"
+import {
+  type Dispatch,
+  type RefObject,
+  type SetStateAction,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react"
+import type { NoteField, SendOutcome } from "../quick-ask/store.ts"
 import type { ArtifactMark, ArtifactPinOverlay } from "./ArtifactPageFrame.tsx"
 
 /** At most this many places at once, as the frame keeps. */
@@ -22,15 +31,17 @@ export type ArtifactMarkControls = {
   /** Every place chosen, in order; the mark itself is the last one. */
   places: readonly ArtifactMark[]
   /** Absent where there is no part around the place (+ on the States strip). */
-  widen?(depth: number): void
+  widen?: ((depth: number) => void) | undefined
   remove(index: number): void
-  add?(): void
+  add?: (() => void) | undefined
   /** + was pressed and no new place came yet: the next click adds one. */
   adding?: boolean
   sending(): void
   settled(outcome: SendOutcome): void
   closed(): void
   prefill?: string
+  /** On a page being edited: the words stay there as a comment until Done. */
+  note?: NoteField
   /** Opens the variations: where a change sent as a variation lands. */
   showVariations?(): void
 }
@@ -77,9 +88,11 @@ function afterMark(before: readonly ArtifactMark[], said: ArtifactMark, adding: 
   return { next, moved, fresh: before.length === 0 || !(adds || moved) }
 }
 
+type Pending = { marks: ArtifactMark[]; done: boolean } | null
+
 /** Sent places as pins until the agent's revision lands, another page shows, or they time out. */
 function usePendingPins(revision: string | null, page: string | null | undefined) {
-  const [pending, setPending] = useState<{ marks: ArtifactMark[]; done: boolean } | null>(null)
+  const [pending, setPending] = useState<Pending>(null)
   // A revision landing resolves the pins: a check, then they fade with the change marks.
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new source is what resolves them
   useEffect(() => {
@@ -107,6 +120,30 @@ function useAddingFlag() {
   }, [])
   const isAdding = useCallback(() => adding.current, [])
   return { isAdding, shown, setAddingTo }
+}
+
+// Sending keeps the places (and the pointing) until the words arrive; then pointing leaves and the
+// field's closing clears them. Words only staged in the agent's panel leave no pins: nothing works
+// on them yet. A failed send keeps every place for Try again.
+function useSending(
+  now: RefObject<ArtifactMark[]>,
+  setPending: Dispatch<SetStateAction<Pending>>,
+  onArmed: (armed: boolean) => void,
+) {
+  /** Places whose words left: they wait for the agent's revision. */
+  const sent = useCallback(
+    (marks: ArtifactMark[]) => setPending(marks.length ? { marks, done: false } : null),
+    [setPending],
+  )
+  const sending = useCallback(() => sent(now.current), [sent, now])
+  const settled = useCallback(
+    (outcome: SendOutcome) => {
+      if (outcome !== "sent") setPending(null)
+      if (outcome !== "failed") onArmed(false)
+    },
+    [onArmed, setPending],
+  )
+  return { sending, settled, sent }
 }
 
 export function useArtifactSelection({
@@ -177,20 +214,7 @@ export function useArtifactSelection({
     [tell],
   )
 
-  // Sending keeps the places (and Annotate) until the words arrive; then Annotate leaves and the
-  // field's closing clears them. Words only staged in the agent's panel leave no pins: nothing works
-  // on them yet. A failed send keeps every place for Try again.
-  const sending = useCallback(() => {
-    setPending(now.current.length ? { marks: now.current, done: false } : null)
-  }, [setPending])
-
-  const settled = useCallback(
-    (outcome: SendOutcome) => {
-      if (outcome !== "sent") setPending(null)
-      if (outcome !== "failed") onArmed(false)
-    },
-    [onArmed, setPending],
-  )
+  const { sending, settled, sent } = useSending(now, setPending, onArmed)
 
   const pins = useMemo<ArtifactPinOverlay[]>(
     () => [
@@ -218,5 +242,6 @@ export function useArtifactSelection({
     },
     sending,
     settled,
+    sent,
   }
 }

@@ -15,14 +15,16 @@ import { walkthroughView } from "../helpers/walkthroughView.ts"
 
 const rtl = await mountDom()
 const { ReviewWorkspaceHost } = await import("../../src/ui/review-workspace/Host.tsx")
-const { CodeSwitch } = await import("../../src/ui/review-workspace/CodeSwitch.tsx")
-const { openReviewWorkspace } = await import("../../src/ui/review-workspace/open.ts")
+const { loadTaskBars } = await import("../helpers/task-bars.tsx")
+const TaskBars = await loadTaskBars()
+const { closeCode, openReviewWorkspace } = await import("../../src/ui/review-workspace/open.ts")
 const { loadDiffsFrom } = await import("../../src/ui/review-workspace/load.ts")
 const { newerThan, takeFiles, findingsFor } = await import(
   "../../src/ui/review-workspace/freshness.ts"
 )
 
 afterEach(() => {
+  rtl.act(closeCode)
   rtl.cleanup()
   document.body.innerHTML = ""
 })
@@ -61,7 +63,7 @@ function change(files: WalkFile[], over: Partial<Walkthrough> = {}): Walkthrough
 const patchOf = (path: string, revision = "") =>
   `diff --git a/${path} b/${path}\n--- a/${path}\n+++ b/${path}\n+3 read ${revision}`
 
-/** A task page: its switch, its code holder, and a server whose change the test moves. */
+/** A task page: its rows, its code holder, and a server whose change the test moves. */
 function page(first: Walkthrough, over: Partial<TaskDetail> = {}) {
   let now = first
   const task = detail({ id: "code-task", stage: "implement", ...over })
@@ -84,8 +86,7 @@ function page(first: Walkthrough, over: Partial<TaskDetail> = {}) {
   const onMark = mock((_mark: CodeMark, _route: MarkRoute) => {})
   const reload = mock(() => {})
   const draw = (activity: number) => (
-    <>
-      <CodeSwitch taskId={task.id} word="Progress" />
+    <TaskBars taskId={task.id}>
       <ReviewWorkspaceHost
         task={task}
         api={api}
@@ -93,7 +94,7 @@ function page(first: Walkthrough, over: Partial<TaskDetail> = {}) {
         reload={reload}
         onMark={onMark}
       />
-    </>
+    </TaskBars>
   )
   const view = rtl.render(draw(0))
   let activity = 0
@@ -124,33 +125,34 @@ const shownPatches = () => JSON.stringify(FakeCodeView.last?.items ?? [])
 const row = (path: string) =>
   document.querySelector<HTMLButtonElement>(`.rw-file-go[title="${path}"]`) as HTMLButtonElement
 
-describe("the switch on a stage", () => {
-  test("it appears with the first changed file, counts them, and opens the code", async () => {
+describe("the Code tab", () => {
+  test("it appears with the first changed file, counts them, and opens the code in the page's place", async () => {
     const at = page(change([]))
     await rtl.waitFor(() => expect(at.walkthrough).toHaveBeenCalled())
-    expect(at.view.queryByTestId("code-switch")).toBeNull()
+    expect(at.view.queryByTestId("code-tab")).toBeNull()
     await at.wrote(change([file("src/a.ts", "1")]))
-    const code = await at.view.findByRole("button", { name: "Code · 1 file" })
-    expect(code.getAttribute("aria-pressed")).toBe("false")
+    const code = await at.view.findByRole("button", { name: "Code, 1 file" })
+    expect(code.hasAttribute("aria-current")).toBe(false)
     rtl.fireEvent.click(code)
-    const workspace = await rtl.screen.findByTestId("review-workspace")
-    // The same switch stands in the code's header and leads back.
-    rtl.fireEvent.click(rtl.within(workspace).getByRole("button", { name: "Progress" }))
+    await rtl.screen.findByTestId("review-workspace")
+    expect(at.view.getByTestId("code-tab").getAttribute("aria-current")).toBe("page")
+    rtl.act(closeCode)
     expect(rtl.screen.queryByTestId("review-workspace")).toBeNull()
+    expect(at.view.getByTestId("code-tab").hasAttribute("aria-current")).toBe(false)
   })
 
-  test("a file no record names counts too: an agent without edit hooks still has a Code side", async () => {
+  test("a file no record names counts too: an agent without edit hooks still has a Code tab", async () => {
     const at = page(
       change([], { slices: [], untraced: [file("src/x.ts", "1", { untraced: true })] }),
     )
-    await at.view.findByRole("button", { name: "Code · 1 file" })
+    await at.view.findByRole("button", { name: "Code, 1 file" })
   })
 })
 
 describe("while agents write", () => {
   test("the open file stays, a line says what is newer, and Show newest takes it", async () => {
     const at = page(change([file("src/a.ts", "1"), file("src/b.ts", "1")]))
-    await at.view.findByTestId("code-switch")
+    await at.view.findByTestId("code-tab")
     await rtl.act(async () => openReviewWorkspace(at.task.id))
     // One file at a time during the build: only what is read is loaded.
     await rtl.waitFor(() => expect(drawn()).toEqual(["src/a.ts"]))
@@ -162,7 +164,7 @@ describe("while agents write", () => {
     expect(shownPatches()).toContain("read stamp-1")
     expect(row("src/a.ts").querySelector(".rw-new")).not.toBeNull()
     expect(row("src/c.ts")).toBeNull()
-    rtl.fireEvent.click(rtl.within(note).getByRole("button", { name: "Show newest" }))
+    rtl.fireEvent.click(note)
     await rtl.waitFor(() => expect(shownPatches()).toContain("read stamp-2"))
     expect(drawn()).toEqual(["src/a.ts"])
     expect(row("src/c.ts")).not.toBeNull()
@@ -171,7 +173,7 @@ describe("while agents write", () => {
 
   test("a commit of the same text is nothing new", async () => {
     const at = page(change([file("src/a.ts", "1")]))
-    await at.view.findByTestId("code-switch")
+    await at.view.findByTestId("code-tab")
     await rtl.act(async () => openReviewWorkspace(at.task.id))
     await rtl.waitFor(() => expect(drawn()).toEqual(["src/a.ts"]))
     await at.wrote(change([file("src/a.ts", "1", { stamp: "stamp-committed" })]))
@@ -180,7 +182,7 @@ describe("while agents write", () => {
 
   test("another file opens as it is now, while the rest stays as it was opened", async () => {
     const at = page(change([file("src/a.ts", "1"), file("src/b.ts", "1")]))
-    await at.view.findByTestId("code-switch")
+    await at.view.findByTestId("code-tab")
     await rtl.act(async () => openReviewWorkspace(at.task.id))
     await rtl.waitFor(() => expect(drawn()).toEqual(["src/a.ts"]))
     await at.wrote(change([file("src/a.ts", "2"), file("src/b.ts", "2")]))
@@ -197,7 +199,7 @@ describe("while agents write", () => {
       if (options.revision === "stamp-1") throw new Error("The file revision changed.")
       return patchOf(path, options.revision)
     })
-    await at.view.findByTestId("code-switch")
+    await at.view.findByTestId("code-tab")
     await rtl.act(async () => openReviewWorkspace(at.task.id))
     const again = await rtl.screen.findByRole("button", { name: "Try again" })
     // The page has not heard of the edit yet: Try again asks for the change, not for the lost version.
@@ -230,7 +232,7 @@ describe("a comment on a line", () => {
       ]),
       over,
     )
-    await at.view.findByTestId("code-switch")
+    await at.view.findByTestId("code-tab")
     await rtl.act(async () => openReviewWorkspace(at.task.id))
     await rtl.waitFor(() => expect(drawn()).toEqual(["src/a.ts"]))
     FakeCodeView.last?.press("src/a.ts", 3)
@@ -320,7 +322,7 @@ test("a pull request review shows each drafted comment on its line, and reads th
       ],
     } as unknown as TaskDetail["factoryRun"],
   })
-  await at.view.findByRole("button", { name: "Code · 1 file" })
+  await at.view.findByRole("button", { name: "Code, 1 file" })
   await rtl.act(async () => openReviewWorkspace(at.task.id))
   const thread = await rtl.screen.findByTestId("draft-thread")
   expect(thread.textContent).toContain("The limit is wrong.")

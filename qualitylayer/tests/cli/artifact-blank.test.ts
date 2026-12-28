@@ -5,6 +5,8 @@ import { afterAll, expect, test } from "bun:test"
 import { chmod, mkdir, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { artifactCmd } from "../../src/cli/commands/artifact.ts"
+import { blankNotice } from "../../src/cli/commands/artifact-blank.ts"
+import { locateArtifact } from "../../src/cli/commands/artifact-shared.ts"
 import { findChrome } from "../../src/server/render.ts"
 import { withEnv } from "../helpers/shareWorld.ts"
 import { cleanWorlds, unwrap, world } from "../helpers/stopWorld.ts"
@@ -46,3 +48,15 @@ test.skipIf(findChrome((name) => process.env[name]) === null)(
   },
   30_000,
 )
+
+test("a command that has waited its time does not wait again for the second look", async () => {
+  const w = await world()
+  const html = "<html><body><h1>High water</h1></body></html>"
+  await mkdir(join(w.cwd, "docs/artifacts"), { recursive: true })
+  await writeFile(join(w.cwd, "docs/artifacts/tide.html"), html)
+  const ctx = withEnv(w.ctx, { QUALITYLAYER_CHROME: process.execPath })
+  const at = { task: null, repo: w.repo }
+  const found = unwrap(await locateArtifact(ctx, at, "tide", true))
+  const words = await blankNotice(ctx, at, found, Date.now() - 1)
+  expect(words).toContain("Chrome did not draw the page within")
+})

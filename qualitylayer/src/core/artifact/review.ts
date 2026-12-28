@@ -11,7 +11,7 @@ import { type ArtifactReview, artifactReviewBriefFor } from "../briefs.ts"
 import { designReviewOf, readConfig, SESSION_MODEL } from "../config.ts"
 import { subagentModel } from "../helper-staff.ts"
 import { resolveRepo } from "../paths.ts"
-import { isLowFidelityDesign } from "../review-modes.ts"
+import { isSketch } from "../review-modes.ts"
 import { smallRequested } from "../scaling.ts"
 import { reviewFindings } from "../task/items.ts"
 import { loadTask } from "../task/store.ts"
@@ -136,11 +136,11 @@ function skippedReviewReply(
       ...shown(target),
       message: `${target.artifact} is a wireframe: wireframes are not reviewed. Draw the finished design, then review that.`,
     }
-  if (mode === "auto" && (small || isLowFidelityDesign(target.html)))
+  if (mode === "auto" && (small || isSketch(target.html)))
     return {
       status: "off",
       ...shown(target),
-      message: `Design review is in Auto mode and skipped ${target.artifact} because ${small ? "its task is a small change" : "it is low-fidelity or minimal"}. Confirm with your own screenshots, or switch Design review to Always.`,
+      message: `Design review is in Auto mode and skipped ${target.artifact} because ${small ? "its task is a small change" : "it is a wireframe or very small"}. Confirm with your own screenshots, or switch Design review to Always.`,
     }
   return null
 }

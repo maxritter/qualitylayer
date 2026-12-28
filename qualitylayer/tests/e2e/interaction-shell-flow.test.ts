@@ -103,11 +103,13 @@ test("real CLI hooks retain alive ownership across server restart and expose con
     const page = await browser.open(
       `${server.base}/?token=${server.token}#/task/${encodeURIComponent(id)}`,
     )
-    await page.waitFor("document.querySelector('.ir-agent-chip')")
+    await page.waitFor("document.querySelector('[data-testid=interaction-agent-chip]')")
     expect(
-      await page.evaluate<string>("document.querySelector('.ir-agent-chip').dataset.state"),
+      await page.evaluate<string>(
+        "document.querySelector('[data-testid=interaction-agent-chip]').dataset.state",
+      ),
     ).toBe("working")
-    await page.evaluate("document.querySelector('.ir-agent-chip').click()")
+    await page.evaluate("document.querySelector('[data-testid=interaction-agent-chip]').click()")
     await page.waitFor("document.querySelector('[data-testid=interaction-status-panel]')")
     expect(
       await page.evaluate<number>(
@@ -246,7 +248,7 @@ test("Home opens Review with no list of unfinished work and one explicit human a
         return response
       }
     })()`)
-    await reviewAction(page, "Approve")
+    await reviewAction(page, "Approve result")
     await page
       .waitFor(
         `fetch(${JSON.stringify(route)}).then(response=>response.json()).then(data=>data.task.stage==='shipped')`,

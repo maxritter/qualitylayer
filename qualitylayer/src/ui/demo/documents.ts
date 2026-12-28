@@ -8,6 +8,7 @@ import { agentFileOf, NAMES, STEPS, type Step } from "../../core/docs/names.ts"
 import { limitsText } from "../../core/limits-text.ts"
 import {
   type LaneRow,
+  type LaneState,
   laneResult,
   stageRows,
   stagesText,
@@ -158,7 +159,8 @@ export const DONE_LANES: LaneRow[] = [
 ]
 
 /** Verify's people file, written as the pull request description: Why, Code, Done means as it ran, the Checks and Ship. */
-function verify(story: DemoStory, openItem: string | null, ship: string): string {
+function verify(story: DemoStory, checked: Checked, ship: string): string {
+  const { openItem } = checked
   const last = story.done.length - 1
   return `# ${story.title}
 
@@ -181,7 +183,7 @@ ${story.done.map(([head], i) => `${i + 1}. **${head}.** ${openItem !== null && i
 ## Checks
 
 <!-- ql:stages -->
-${stagesText(stageRows(DONE_LANES, openItem === null ? { state: "done", result: "everything checked passed" } : { state: "fail", result: "one point still open" }))}
+${stagesText(checkStages(checked))}
 <!-- /ql:stages -->
 
 ## Ship
@@ -192,8 +194,42 @@ ${ship}
 `
 }
 
+/** How a task's checks went: the point still open, and whether a fix round ran, as its record says. */
+type Checked = { openItem: string | null; fixed: boolean }
+
+/** The four stages of the checks: a task that passed at once had nothing to fix or to check again. */
+function checkStages({ openItem, fixed }: Checked) {
+  const fix: LaneRow = {
+    id: "fix",
+    who: "the build session",
+    state: fixed ? "done" : "skipped",
+    result: fixed ? laneResult("done", ["1 round"]) : laneResult("skipped", ["not needed"]),
+  }
+  const passed: { state: LaneState; result: string } = fixed
+    ? { state: "done", result: "everything checked passed" }
+    : { state: "skipped", result: "not needed" }
+  return stageRows(
+    [...DONE_LANES, fix],
+    openItem === null ? passed : { state: "fail", result: "one point still open" },
+  )
+}
+
+/** The rounds and the reviews of the agents' file, in the order they ran. */
+function checkRounds({ openItem, fixed }: Checked): { rounds: string; reviews: string } {
+  const review = (n: number, result: string) => `### Iteration ${n}\n\n**Result:** ${result}\n`
+  if (!fixed) return { rounds: "None: the first review found nothing.", reviews: review(1, "pass") }
+  const recheck = openItem === null ? "everything checked passed" : "one point still open"
+  const last = openItem === null ? "pass" : "fail · one point still open"
+  return {
+    rounds: `- Round 1 · one point still open\n- Recheck · ${recheck}`,
+    reviews: `${review(1, "fail · one point open")}\n${review(2, last)}`,
+  }
+}
+
 /** Verify's agents' file: the proof, the recorded checks, the security result, the rounds, the judge's iterations and the ship steps. */
-function verifyAgents(story: DemoStory, openItem: string | null, ship: string): string {
+function verifyAgents(story: DemoStory, checked: Checked, ship: string): string {
+  const { openItem } = checked
+  const { rounds, reviews } = checkRounds(checked)
   return `# For agents: what was checked and what ships
 
 ## For the fix round
@@ -236,19 +272,12 @@ Not run: the change crosses no trust boundary.
 ## Fix rounds
 
 <!-- ql:fix-rounds -->
-${openItem !== null ? "- Round 1 · one point still open\n- Recheck · one point still open" : "- Round 1 · one point still open\n- Recheck · everything checked passed"}
+${rounds}
 <!-- /ql:fix-rounds -->
 
 ## Verification
 
-### Iteration 1
-
-**Result:** fail · one point open
-
-### Iteration 2
-
-**Result:** ${openItem !== null ? "fail · one point still open" : "pass"}
-${openItem !== null ? "\n### Iteration 3\n\n**Result:** fail · one point still open\n" : ""}
+${reviews}
 ## Ship steps
 
 ${ship} The push, the merge and the deploy stay with the release session.
@@ -897,6 +926,8 @@ type Reached = {
   draft?: boolean
   /** Verify ended on a point that stayed open. */
   openItem?: string
+  /** The first review found something: one fix round and a recheck ran. */
+  fixed?: boolean
   /** The Implement documents are not written: the build waits to be started. */
   starts?: boolean
   ship?: string
@@ -907,9 +938,10 @@ const REACHED: Record<string, Reached> = {
   queue: { through: "plan" },
   webhook: { through: "implement" },
   invoice: { through: "implement", starts: true, bug: true },
-  export: { through: "verify", ship: "Not shipped yet. Branch `feat/export-limit`." },
+  export: { through: "verify", fixed: true, ship: "Not shipped yet. Branch `feat/export-limit`." },
   sso: {
     through: "verify",
+    fixed: true,
     openItem: "A removed group still grants access after two checking runs.",
     ship: "Not shipped yet. Branch `feat/sso-group-sync`.",
   },
@@ -954,13 +986,10 @@ export function storyDocuments(id: string): Record<string, string> {
   }
   const bug = reached.bug === true
   const ship = reached.ship ?? "Not shipped yet."
+  const checked: Checked = { openItem: reached.openItem ?? null, fixed: reached.fixed === true }
   put("plan", renderPlan(story, bug, reached.draft === true), renderPlanAgents(story, bug))
   put("implement", implement(story), implementAgents(story, bug))
-  put(
-    "verify",
-    verify(story, reached.openItem ?? null, ship),
-    verifyAgents(story, reached.openItem ?? null, ship),
-  )
+  put("verify", verify(story, checked, ship), verifyAgents(story, checked, ship))
   if (id === "importer" && story.stopped !== undefined)
     out[NAMES.plan] = `${out[NAMES.plan] ?? ""}\n## Stopped\n\n${story.stopped}\n`
   return out

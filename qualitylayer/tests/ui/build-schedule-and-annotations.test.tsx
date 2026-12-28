@@ -105,7 +105,7 @@ describe("UI interactions for #267 and #268", () => {
     expect(view.getByText(/Reschedule/)).toBeTruthy()
   })
 
-  test("PreviewHeader exposes the Annotate button that opens the preview pointing", () => {
+  test("PreviewHeader exposes the Comment button that opens the preview pointing", () => {
     let clicked = false
     const view = rtl.render(
       <PreviewHeader
@@ -117,7 +117,7 @@ describe("UI interactions for #267 and #268", () => {
         }}
       />,
     )
-    rtl.fireEvent.click(view.getByTestId("preview-annotate"))
+    rtl.fireEvent.click(view.getByRole("button", { name: "Comment on Billing settings" }))
     expect(clicked).toBe(true)
   })
 

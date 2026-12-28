@@ -159,7 +159,7 @@ export function LiveCard({ row, children }: { row: LiveRow; children: React.Reac
           aria-expanded={open}
           aria-controls={id}
           aria-label={`${open ? "Hide" : "Show"} ${label} · ${summary}`}
-          title={open ? `Hide ${label}` : `Show ${label}`}
+          title={`${open ? "Hide" : "Show"} ${row.todo !== null ? "the agent's own list" : label} · ${summary}`}
           onClick={() => setOpen(!open)}
         >
           {row.todo !== null ? <TodoSummary todo={row.todo} /> : null}

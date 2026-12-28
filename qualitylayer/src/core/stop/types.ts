@@ -26,7 +26,22 @@ export type ProofRow = {
   words: string
   /** Proven another way than planned. */
   otherwise?: string
-  evidence: { file: string; kind: "picture" | "output" }[]
+  evidence: ProofEvidence[]
+  /** What was agreed to be tried for it, each with what came of it; absent for a point without steps. */
+  steps?: ProofRowStep[]
+}
+
+export type ProofEvidence = { file: string; kind: "picture" | "output" }
+
+export type ProofRowStep = {
+  id: string
+  action: string
+  expected: string
+  /** A bug's step: what it shows before the fix. */
+  before?: string
+  /** How it ran, in words; absent until something proved it. */
+  ran?: string
+  evidence: ProofEvidence[]
 }
 
 /** The one line above a page. */

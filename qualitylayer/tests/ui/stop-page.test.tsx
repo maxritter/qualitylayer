@@ -1,7 +1,7 @@
 // The page of a stop as the App draws it: the drawn page at its full length with QualityLayer's own rows
 // under it, or the same as a plain document; and the decision a factory's own stage takes in the header.
 
-import { afterAll, afterEach, beforeAll, describe, expect, mock, test } from "bun:test"
+import { afterAll, afterEach, beforeAll, describe, expect, mock, spyOn, test } from "bun:test"
 import type { ExportInput } from "../../src/core/export/types.ts"
 import type { StageGateHold } from "../../src/core/factory-runtime/stage-hold.ts"
 import { KEPT_RED, RED_ON_BASE } from "../../src/core/stop/facts-words.ts"
@@ -16,6 +16,8 @@ import { mountDom, unmountDom } from "../helpers/dom.ts"
 import { stepTask } from "../helpers/stepPageFixture.ts"
 
 const rtl = await mountDom()
+const { copyRows, factButton, loadTaskBars } = await import("../helpers/task-bars.tsx")
+const TaskBars = await loadTaskBars()
 const { StagePage } = await import("../../src/ui/steps/StagePage.tsx")
 const { followIntent } = await import("../../src/ui/steps/stop/component-intent.ts")
 const { StageDecision } = await import("../../src/ui/steps/stop/StageDecision.tsx")
@@ -25,6 +27,7 @@ const { useQuickAskMark } = await import("../../src/ui/quick-ask/store.ts")
 const { StopFactsLine } = await import("../../src/ui/steps/stop/StopFactsLine.tsx")
 const { stepDocumentOf } = await import("../../src/ui/step-page/document.ts")
 const { useDrawnPage } = await import("../../src/ui/steps/stop/use-drawn-page.ts")
+const { shareApi } = await import("../../src/ui/api-share.ts")
 const { previewCache } = await import("../../src/ui/artifact/preview-cache.ts")
 
 // The test DOM measures nothing: a page is drawn once its column has a width.
@@ -99,6 +102,7 @@ const LANES = [
   { id: "checks", label: "Project checks", state: "done", result: "3 passed" },
 ] as never
 
+const PLAN = "artifacts/page-plan.html"
 const HTML = "<!doctype html><main><h1>Built</h1></main>"
 
 function show(view: StopView, patch: Partial<TaskDetail> = {}, api?: Api) {
@@ -137,17 +141,19 @@ function show(view: StopView, patch: Partial<TaskDetail> = {}, api?: Api) {
       />
     )
   }
-  const shown = rtl.render(draw(view))
+  const shown = rtl.render(draw(view), { wrapper: TaskBars })
   return { shown, live, load, again: (next: StopView) => shown.rerender(draw(next)) }
 }
 
 /** What Copy as Markdown puts on the clipboard. */
-async function copied(shown: ReturnType<typeof rtl.render>): Promise<string> {
+async function copied(): Promise<string> {
   const writeText = mock(async (_text: string) => undefined)
   Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } })
-  rtl.fireEvent.click(await shown.findByTestId("copy-menu"))
-  rtl.fireEvent.click(await rtl.screen.findByTestId("copy-markdown"))
+  const [markdown] = await copyRows(rtl)
+  rtl.fireEvent.click(markdown as HTMLElement)
   await rtl.waitFor(() => expect(writeText).toHaveBeenCalledTimes(1))
+  // The menu is gone before it is asked for again.
+  await rtl.waitFor(() => expect(rtl.screen.queryByRole("menu")).toBeNull())
   return writeText.mock.calls[0]?.[0] ?? ""
 }
 
@@ -162,11 +168,21 @@ describe("a stop with a drawn page", () => {
     expect(shown.queryByTestId("stop-document")).toBeNull()
   })
 
+  /** Output is folded, and read only once somebody opens it. */
+  const unfold = (dialog: Element) => {
+    for (const fold of dialog.querySelectorAll("details")) {
+      fold.open = true
+      rtl.fireEvent(fold, new Event("toggle"))
+    }
+  }
+
   test("a row opens what was recorded for it, and says so when nothing was", async () => {
     const { shown, live } = show(stop({ page: page() }))
     await shown.findByTestId("artifact-page-frame")
     rtl.fireEvent.click(shown.getByRole("button", { name: /No request is lost/ }))
     const dialog = await rtl.screen.findByTestId("proof-dialog")
+    expect(live.loadRecord).not.toHaveBeenCalled()
+    unfold(dialog)
     await rtl.waitFor(() => expect(dialog.textContent).toContain("output of load.txt"))
     expect(live.loadRecord).toHaveBeenCalledTimes(1)
     expect(dialog.textContent).toContain("A load test sends a million requests.")
@@ -176,6 +192,32 @@ describe("a stop with a drawn page", () => {
     expect((await rtl.screen.findByTestId("proof-dialog")).textContent).toContain(
       "No picture or output was recorded",
     )
+  })
+
+  test("a result opens step by step: what was tried, what had to come out, how it ran", async () => {
+    const evidence = [{ file: "records/output-1.txt", kind: "output" as const }]
+    const step = { expected: "It is counted once", evidence, ran: "Run by a script" }
+    const steps = [
+      { ...step, id: "A1", action: "Send a request twice" },
+      { ...step, id: "A2", action: "Send it a third time", ran: "Run by an agent, for real" },
+    ]
+    const [first] = rows
+    if (first === undefined) throw new Error("no rows")
+    const { shown, live } = show(stop({ page: page(), proof: [{ ...first, evidence, steps }] }))
+    await shown.findByTestId("artifact-page-frame")
+    rtl.fireEvent.click(shown.getByRole("button", { name: new RegExp(first.title) }))
+    const dialog = await rtl.screen.findByTestId("proof-dialog")
+    unfold(dialog)
+    const items = rtl.within(dialog).getAllByRole("listitem")
+    expect(items.map((item) => item.querySelector(".stop-step-do")?.textContent)).toEqual([
+      "Send a request twice",
+      "Send it a third time",
+    ])
+    expect(items[0]?.textContent).toContain("Run by a script")
+    expect(items[1]?.textContent).toContain("Run by an agent, for real")
+    // What shows both steps stands once.
+    expect(items.map((item) => item.querySelectorAll("pre").length)).toEqual([1, 0])
+    await rtl.waitFor(() => expect(live.loadRecord).toHaveBeenCalledTimes(1))
   })
 
   test("is read again for a new version of it, never for a new result under it", async () => {
@@ -208,11 +250,12 @@ describe("a stop with a drawn page", () => {
   test("Copy and a file give the version on the screen, not the newest the task knows", async () => {
     const titled = (words: string) => `<!doctype html><main><h1>${words}</h1></main>`
     const exportFile = mock(async (_input: ExportInput) => ({ name: "", type: "", base64: "" }))
+    const check = spyOn(shareApi, "check").mockResolvedValue({})
     const { shown, load, again } = show(stop(), {}, { exportFile } as unknown as Api)
     load.mockImplementation(async () => titled("First version"))
     again(stop({ page: page() }))
     await shown.findByTestId("artifact-page-frame")
-    await rtl.waitFor(async () => expect(await copied(shown)).toContain("# First version"))
+    await rtl.waitFor(async () => expect(await copied()).toContain("# First version"))
     // The newer version is there, laid out behind the one the person reads.
     load.mockImplementation(async () => titled("Second version"))
     const reads = load.mock.calls.length
@@ -220,20 +263,21 @@ describe("a stop with a drawn page", () => {
     await rtl.waitFor(() => expect(shown.getAllByTestId("artifact-page-frame")).toHaveLength(2))
     // Read for the frame, and not once more for the tools.
     expect(load.mock.calls.length).toBe(reads + 1)
-    expect(await copied(shown)).toContain("# First version")
+    expect(await copied()).toContain("# First version")
     rtl.fireEvent.click(shown.getByRole("button", { name: "Share" }))
     rtl.fireEvent.click(await rtl.screen.findByRole("radio", { name: "File" }))
     rtl.fireEvent.click(await rtl.screen.findByRole("radio", { name: /PDF/ }))
     rtl.fireEvent.click(rtl.screen.getByRole("button", { name: "Export PDF" }))
     await rtl.waitFor(() => expect(exportFile).toHaveBeenCalledTimes(1))
     expect(exportFile.mock.calls[0]?.[0].pages[0]?.html).toContain("First version")
+    check.mockRestore()
 
     const behind = shown.getAllByTestId("artifact-page-frame")[1] as HTMLIFrameElement
     const data = { type: "ql:artifact", kind: "layout", size: { width: 900, height: 700 } }
     const said = new MessageEvent("message", { origin: "null", data })
     Object.defineProperty(said, "source", { value: behind.contentWindow })
     rtl.act(() => void window.dispatchEvent(said))
-    await rtl.waitFor(async () => expect(await copied(shown)).toContain("# Second version"))
+    await rtl.waitFor(async () => expect(await copied()).toContain("# Second version"))
   })
 
   test("Compare is there only when an earlier copy was kept, and an old page says it is old", async () => {
@@ -262,7 +306,7 @@ describe("a page that does not open", () => {
       expect(seenAtGate(task)).toEqual({ pageDigest: unopenedVersion(version) }),
     )
     // Copy gives the document the person reads here.
-    expect(await copied(shown)).toContain("## Why")
+    expect(await copied()).toContain("## Why")
     load.mockImplementation(async () => `${HTML}${versionMark(version)}`)
     rtl.fireEvent.click(shown.getByRole("button", { name: "Try again" }))
     await shown.findByTestId("artifact-page-frame")
@@ -384,6 +428,7 @@ describe("a review of somebody's change", () => {
         api={{ artifactComment: mock() } as unknown as Api}
         reload={mock()}
       />,
+      { wrapper: TaskBars },
     )
   }
 
@@ -397,7 +442,7 @@ describe("a review of somebody's change", () => {
     shown.unmount()
     const bare = reviewed({}, { points: [] })
     expect(bare.queryByRole("button", { name: /1 of 2/ })).toBeNull()
-    expect(bare.getByTestId("stop-facts").textContent).toContain("1 of 2")
+    expect(bare.getByTestId("task-facts").textContent).toContain("1 of 2")
   })
 
   test("words on its page go to the agent: no decision would take them along", async () => {
@@ -413,12 +458,13 @@ describe("a review of somebody's change", () => {
     }
     const field = async (shown: ReturnType<typeof rtl.render>) => {
       const frame = (await shown.findByTestId("artifact-page-frame")) as HTMLIFrameElement
-      rtl.fireEvent.click(await shown.findByTestId("stop-annotate"))
-      const mark = { mark: "element", x: 1, y: 1, width: 9, height: 9, quote: "Built", boxes: [] }
-      const data = { type: "ql:artifact", kind: "mark", place: 1, ...mark }
+      const box = { x: 1, y: 1, width: 9, height: 9 }
+      const at = { ...box, quote: "Built", boxes: [box] }
+      const data = { type: "ql:artifact", kind: "selection", ...at }
       const said = new MessageEvent("message", { origin: "null", data })
       Object.defineProperty(said, "source", { value: frame.contentWindow })
       rtl.act(() => void window.dispatchEvent(said))
+      rtl.fireEvent.click(await shown.findByRole("button", { name: /Comment/ }))
       return openMark.result.current
     }
     const openMark = rtl.renderHook(() => useQuickAskMark())
@@ -440,7 +486,7 @@ describe("a stop without a drawn page", () => {
     expect(shown.queryByTestId("artifact-page-frame")).toBeNull()
   })
 
-  test("says once that its page is being drawn, in the line under the title", () => {
+  test("says once that its page is being drawn, in the task's first row", () => {
     const now = Date.now()
     const signals = {
       agent: "claude-code",
@@ -460,8 +506,8 @@ describe("a stop without a drawn page", () => {
       question: null,
       batch: undefined,
     } as Partial<TaskDetail>)
-    expect(shown.getByTestId("step-meta").textContent).toBe("the page is being drawn")
-    expect(shown.getByTestId("step-page").textContent?.match(/being drawn/g)).toHaveLength(1)
+    expect(shown.getByTestId("task-facts").textContent).toContain("page is being drawn")
+    expect(shown.getByTestId("step-page").textContent).not.toContain("being drawn")
     expect(shown.getByTestId("stop-document")).toBeTruthy()
   })
 
@@ -506,19 +552,19 @@ describe("a stop without a drawn page", () => {
   })
 })
 
-describe("the lines above the page", () => {
+describe("the page's own facts", () => {
   test("recorded screens can be compared with their designs, also when no proof names them", () => {
     const api = { walkthrough: mock(async () => ({})) } as unknown as Api
     const none = show(stop(), { evidence: ["notes.png"] }, api)
-    expect(none.shown.queryByTestId("stop-screens")).toBeNull()
+    expect(factButton("stop-screens")).toBeNull()
     none.shown.unmount()
-    const { shown } = show(stop(), { evidence: ["screen-0a1b2c3d.png"] }, api)
-    expect(shown.getByTestId("stop-screens")).toBeTruthy()
+    show(stop(), { evidence: ["screen-0a1b2c3d.png"] }, api)
+    expect(factButton("stop-screens")).not.toBeNull()
   })
 })
 
-describe("the line under the title", () => {
-  test("opens one thing at a time under it, the checks of the facts among them", async () => {
+describe("the facts in the task's first row", () => {
+  test("open one thing at a time under it, the checks among them", async () => {
     const answered = [
       { number: 1, question: "Where is it read?", choice: "In package.json", at: 1 },
     ] as unknown as NonNullable<TaskDetail["answeredQuestions"]>
@@ -533,46 +579,21 @@ describe("the line under the title", () => {
       },
       api,
     )
-    const line = (id: string) => shown.getByTestId(id) as HTMLDetailsElement
-    const press = (id: string) => rtl.fireEvent.click(line(id).querySelector("summary") as Element)
-    expect(shown.getByTestId("step-gist").contains(line("decided-with-you"))).toBe(true)
+    const press = (key: string) => rtl.fireEvent.click(factButton(key) as HTMLElement)
     press("decided-with-you")
-    await rtl.waitFor(() => expect(line("decided-with-you").open).toBe(true))
+    expect((await shown.findByTestId("decided-with-you")).textContent).toContain("In package.json")
     // The screens are read when they are asked for.
     expect(walkthrough).not.toHaveBeenCalled()
     press("stop-screens")
-    await rtl.waitFor(() => expect(line("decided-with-you").open).toBe(false))
-    expect(line("stop-screens").open).toBe(true)
+    expect(await shown.findByTestId("stop-screens")).toBeTruthy()
+    expect(shown.queryByTestId("decided-with-you")).toBeNull()
     await rtl.waitFor(() => expect(walkthrough).toHaveBeenCalledTimes(1))
     rtl.fireEvent.click(shown.getByRole("button", { name: /All checks/ }))
-    await rtl.waitFor(() => expect(line("stop-screens").open).toBe(false))
-    expect(shown.getByTestId("stop-checks")).toBeTruthy()
+    expect(await shown.findByTestId("stop-checks")).toBeTruthy()
+    expect(shown.queryByTestId("stop-screens")).toBeNull()
     press("decided-with-you")
-    await rtl.waitFor(() => expect(shown.queryByTestId("stop-checks")).toBeNull())
-  })
-})
-
-describe("the tools beside the title", () => {
-  test("give up their words before the row wraps, and take them back with the room", () => {
-    const { shown } = show(stop({ page: page() }))
-    const row = shown.getByTestId("step-gist").querySelector(".stage-head") as HTMLElement
-    expect(row.dataset.fold).toBe("")
-    // What the row needs at each fold; the DOM here measures nothing.
-    let room = 450
-    Object.defineProperty(row, "clientWidth", { configurable: true, get: () => room })
-    Object.defineProperty(row, "scrollWidth", {
-      configurable: true,
-      get: () => 700 - 100 * (row.dataset.fold?.split(" ").filter(Boolean).length ?? 0),
-    })
-    const word = row.querySelector("h1") as HTMLElement
-    word.append("!")
-    return rtl
-      .waitFor(() => expect(row.dataset.fold).toBe("1 2 3"))
-      .then(() => {
-        room = 800
-        word.append("!")
-        return rtl.waitFor(() => expect(row.dataset.fold).toBe(""))
-      })
+    expect(await shown.findByTestId("decided-with-you")).toBeTruthy()
+    expect(shown.queryByTestId("stop-checks")).toBeNull()
   })
 })
 
@@ -605,7 +626,9 @@ describe("while the Plan is written", () => {
         api={undefined}
         reload={mock()}
       />,
+      { wrapper: TaskBars },
     )
+    rtl.fireEvent.click(factButton("decided-with-you") as HTMLElement)
     const decided = shown.getByTestId("decided-with-you")
     expect(decided.textContent).toContain("Where is it read?")
     expect(decided.textContent).toContain("In package.json")
@@ -624,10 +647,9 @@ describe("while the Plan is written", () => {
         reload={mock()}
       />
     )
-    rtl.fireEvent.click(decided.querySelector("summary") as Element)
     shown.rerender(drawn("page"))
     shown.rerender(drawn("list"))
-    expect((shown.getByTestId("decided-with-you") as HTMLDetailsElement).open).toBe(true)
+    expect(shown.getByTestId("decided-with-you").textContent).toContain("In package.json")
   })
 })
 
@@ -644,8 +666,10 @@ describe("the line of facts", () => {
       moved: true,
       words: "",
     }
-    const line = rtl.render(<StopFactsLine facts={facts} proof={rows} behind={{}} />)
-    const said = [...line.getByTestId("stop-facts").children].map((each) => each.textContent)
+    const line = rtl.render(<StopFactsLine facts={facts} behind={{}} />, { wrapper: TaskBars })
+    const said = [...line.getByTestId("task-facts").querySelectorAll(":scope > [data-fact]")].map(
+      (each) => each.textContent,
+    )
     expect(said).toEqual([
       "4 of 6proven",
       "1 checkfailed",
@@ -656,7 +680,7 @@ describe("the line of facts", () => {
     ])
   })
 
-  test("its checks open under the header and close again", () => {
+  test("its checks open under the row and close again", () => {
     const { shown } = show(stop(), { verifyLanes: LANES })
     const checks = shown.getByRole("button", { name: /All checks/ })
     expect(shown.queryByTestId("stop-checks")).toBeNull()
@@ -743,7 +767,7 @@ describe("an own stage's decision", () => {
     const made = { id: "c1", doc: "artifacts/r.html", quote: "", remark: "Not this", created: 1 }
     const withComment = decide("approve", { factoryGate }, { ...drawn, comments: [made] })
     const button = withComment.view.getByTestId("stage-gate-changes")
-    expect(button.textContent).toBe("Request changes · 1")
+    expect(button.textContent).toBe("Request changes1")
     rtl.fireEvent.click(button)
     expect(((await rtl.screen.findByTestId("stage-gate-send")) as HTMLButtonElement).disabled).toBe(
       false,
@@ -787,7 +811,39 @@ test("a stop's page opened again starts from the person's version", async () => 
     )
   const first = open()
   await rtl.waitFor(() => expect(first.result.current.shown?.html).toBe("first"))
-  rtl.act(() => first.result.current.adopt("mine", false))
+  rtl.act(() => first.result.current.adopt("mine", { redraw: false }))
   first.unmount()
   expect(open().result.current.shown?.html).toBe("mine")
+})
+
+test("a comment on the Plan's page that nobody got is said in its row, and Edit has it", async () => {
+  const { useEditNotes, pageKey } = await import("../../src/ui/artifact/edit/note-store.ts")
+  const task: TaskDetail = {
+    ...stepTask("plan"),
+    stops: {
+      plan: stop({ stop: "plan", gate: "plan", page: page({ name: "page-plan", file: PLAN }) }),
+    },
+  }
+  const view = stageView(task, "01-plan.md")
+  if (view === null) throw new Error("Plan has a stage")
+  const notes = rtl.renderHook(() =>
+    useEditNotes(pageKey({ scope: "task", id: task.id }, PLAN)),
+  ).result
+  const host = {
+    ...{ artifacts: [], load: async () => HTML, open: mock(), theme: "light" },
+    ask: { task: task.id, mark: mock() },
+  } as unknown as ArtifactHostValue
+  const props = {
+    ...{ task, view, document: stepDocumentOf(task, "plan"), sections: null, answers: {} },
+    ...{ host, live: undefined, api: {} as Api, reload: mock() },
+  }
+  const shown = rtl.render(<StagePage {...props} />, { wrapper: TaskBars })
+  await shown.findByTestId("stop-edit")
+  expect(factButton("unsent-comments")).toBeNull()
+  const note = { id: "n1", text: "Shorter", files: [], variation: false, places: [] }
+  rtl.act(() => notes.current.save(note))
+  await rtl.waitFor(() => expect(factButton("unsent-comments")?.textContent).toContain("1 comment"))
+  expect(factButton("unsent-comments")?.textContent).toContain("not sent")
+  rtl.act(() => notes.current.clear())
+  await rtl.waitFor(() => expect(factButton("unsent-comments")).toBeNull())
 })

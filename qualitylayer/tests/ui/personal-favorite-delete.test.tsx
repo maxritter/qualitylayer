@@ -94,7 +94,7 @@ test("the Personal viewer prevents deletion on a failed favorite save, then perm
       />
     </TerminalLayoutProvider>,
   )
-  rtl.fireEvent.click(await view.findByRole("button", { name: "More artifact tools" }))
+  rtl.fireEvent.click(await view.findByRole("button", { name: "More: this artifact" }))
   // The star lives in the tools menu now, and says it is a favorite.
   await rtl.screen.findByRole("menuitem", { name: "Remove from favorites" })
   for (const name of ["Rename…", "Duplicate…", "Delete…"])

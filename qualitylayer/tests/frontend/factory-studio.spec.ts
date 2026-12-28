@@ -471,27 +471,29 @@ test.describe("Factory Studio", () => {
       createRoot(host).render(React.createElement(FactoryPage, { projectId: "proj-1", api }))
     }, mods)
 
-    // Readiness bar shows only when attention is needed (ignored by .gitignore), then hides once fixed.
-    const bar = page.getByTestId("factory-readiness-bar")
-    await expect(bar).toContainText("Git ignores this factory")
-    await expect(bar).toContainText(".gitignore")
-    await bar.getByRole("button", { name: "Let Git see it" }).click()
-    await expect(bar).toHaveCount(0)
+    // What Git ignores is said once, at the panel's end, until the line is taken out.
+    const panel = page.getByTestId("factory-panel")
+    await expect(panel).toContainText("Git ignores this factory. Only you have it.")
+    await expect(page.getByTestId("factory-readiness-bar")).toHaveCount(0)
+    await panel.getByRole("button", { name: "Stop ignoring it" }).click()
+    await expect(panel).not.toContainText("Git ignores this factory")
 
-    // Blueprint Visual shows stage cards with human gate labels and clicking selects in Inspector.
+    // Blueprint Visual shows stage cards with human gate labels, and a click opens the stage's settings.
     await expect(page.getByTestId("factory-blueprint-graph")).toBeVisible()
     await expect(page.getByTestId("factory-blueprint-graph")).toContainText("Final approval")
-    await expect(page.getByTestId("factory-inspector")).toBeVisible()
-    await page.getByRole("button", { name: /Implement/ }).click()
-    await expect(page.getByTestId("factory-inspector")).toContainText("Code health")
+    await expect(panel).toBeVisible()
+    await page.locator('[data-bp-node="build"]').click()
+    await expect(panel.getByRole("heading", { name: "Implement" })).toBeVisible()
+    await expect(panel).toContainText("Code health")
 
-    // Changing Memory policy stages a persistent YAML draft and surfaces the Save bar.
-    await page.getByRole("button", { name: "Read-only", exact: true }).click()
-    await expect(page.getByTestId("factory-inspector")).toContainText("Unsaved changes")
+    // Another memory rule is an unsaved edit of factory.yaml, marked and with its Save.
+    await panel.locator(".fac-pan-row", { hasText: "Memory" }).locator(".fac-pan-pick").click()
+    await page.getByRole("menuitem", { name: /^Read-only/ }).click()
+    await expect(panel).toContainText("1 change not saved")
 
-    // Split replaces Inspector, keeps dirty YAML drafts across tab toggles, and shows 409 conflict diff.
+    // Split replaces the panel, keeps dirty YAML drafts across tab toggles, and shows 409 conflict diff.
     await page.getByRole("button", { name: "Split", exact: true }).click()
-    await expect(page.getByTestId("factory-inspector")).toHaveCount(0)
+    await expect(panel).toHaveCount(0)
     await expect(page.getByTestId("factory-yaml-pane")).toBeVisible()
     const yamlEditor = page.getByLabel("factory.yaml editor")
     await yamlEditor.fill(`${await yamlEditor.inputValue()}\n# unsaved draft line`)
@@ -550,19 +552,16 @@ test.describe("Factory Studio", () => {
     await expect(page).toHaveURL(/#\/factories\/acme-delivery\?project=platform/)
   })
 
-  test("a factory changes by asking: a marked draft, its lines, then Discard or Save", async ({
+  test("a factory changes by asking: a marked draft, its lines, then Discard or Use it", async ({
     page,
   }) => {
     await page.goto("/app-demo/#/factories/platform/acme-delivery")
-    await page.getByRole("button", { name: "Refine with agent" }).click()
     const ask = page.getByTestId("factory-ask")
     const draft = page.getByTestId("factory-draft")
     const request = "Run our clients' contract tests before the reviews and drop Simplify."
-    const side = page.getByTestId("factory-side")
-    // Words already typed stay while the person looks at Config.
+    // Words already typed stay while the field is closed.
     await ask.getByRole("textbox").fill(request)
-    await side.getByRole("button", { name: "Config", exact: true }).click()
-    await side.getByRole("button", { name: "Agent", exact: true }).click()
+    await ask.getByRole("button", { name: "Cancel", exact: true }).click()
     await expect(ask.getByRole("textbox")).toHaveValue(request)
     const start = async () => {
       await ask.getByRole("textbox").fill(request)
@@ -602,7 +601,16 @@ test.describe("Factory Studio", () => {
     await expect(page.locator('[data-bp-node="simplify"]')).toBeVisible()
 
     await start()
-    await draft.getByRole("button", { name: "Save", exact: true }).click()
+    // Beside the settings it stands at the panel's end, with every value at rest.
+    await page
+      .getByTestId("factory-side")
+      .getByRole("button", { name: "Settings", exact: true })
+      .click()
+    await expect(page.getByTestId("factory-panel").getByTestId("factory-draft")).toBeVisible()
+    await expect(
+      page.getByTestId("factory-panel").getByRole("button", { name: /^Reset/ }),
+    ).toHaveCount(0)
+    await draft.getByRole("button", { name: "Use it", exact: true }).click()
     await expect(draft).toBeHidden()
     await expect(page.locator('[data-bp-node="contract"]')).toBeVisible()
     await expect(page.locator('[data-bp-node="simplify"]')).toHaveCount(0)
@@ -665,7 +673,8 @@ test.describe("Factory Studio", () => {
   test("a page section can be added, corrected, moved and saved", async ({ page }) => {
     await page.goto("/app-demo/?demo#/factories/acme-delivery?project=platform")
     await page.locator('[data-bp-node="plan"]').click()
-    const list = page.getByTestId("factory-page-sections")
+    const list = page.locator(".fac-pan-fold", { hasText: "Page" })
+    await list.getByRole("button", { name: /^Page/ }).click()
     await expect(list).toContainText("API changes")
     await list.getByRole("button", { name: "Edit page" }).click()
     const editor = page.getByTestId("factory-page-editor")
@@ -692,28 +701,34 @@ test.describe("Factory Studio", () => {
     page,
   }) => {
     await page.goto("/app-demo/?demo#/factories/ql%2Fstandard?project=platform")
-    const row = page.getByTestId("standard-page-row").first()
-    await expect(row).toContainText("The agent chooses the sections.")
-    const choose = async (name: RegExp) => {
-      await row.getByRole("button", { name: "Edit page" }).click()
-      await page.getByRole("menuitem", { name }).click()
-    }
-    for (const [place, file, used] of [
-      [/For me/, "~/.qualitylayer/pages/plan.md", "Your page"],
-      [/For this repository/, ".qualitylayer/pages/plan.md", "This repository's page"],
-    ] as const) {
-      await choose(place)
+    await page.locator('[data-bp-node="plan"]').click()
+    const panel = page.getByTestId("factory-panel")
+    const row = panel.locator(".fac-pan-fold", { hasText: "Page" })
+    const free = panel.getByRole("button", { name: "Page of Plan: the agent chooses" })
+    const write = async (file: string, used: string) => {
       const editor = page.getByTestId("factory-page-editor")
       await expect(editor.locator(".fac-yaml-bar code")).toHaveText(file)
+      await editor
+        .getByRole("radiogroup", { name: "How the parts connect" })
+        .getByRole("radio", { name: "Always" })
+        .click()
       await editor.getByRole("button", { name: "Save" }).click()
       await expect(editor.getByText("Unsaved")).toHaveCount(0)
       await editor.getByRole("button", { name: "Back to Blueprint" }).click()
-      await expect(row).toContainText(`${used}. New tasks use it.`)
+      await expect(row).toContainText(used)
+      await row.getByRole("button", { name: /^Page/ }).click()
     }
+    await accessible(page)
+    await free.click()
+    await page.getByRole("menuitem", { name: /^My page/ }).click()
+    await write("~/.qualitylayer/pages/plan.md", "My page")
+    await row.getByRole("button", { name: "Another page" }).click()
+    await page.getByRole("menuitem", { name: /^A page for/ }).click()
+    await write(".qualitylayer/pages/plan.md", "A page for")
     // The repository's comes first; without it the person's applies again.
-    await choose(/Remove this repository's page/)
-    await expect(row).toContainText("Your page. New tasks use it.")
-    await choose(/Remove my page/)
-    await expect(row).toContainText("The agent chooses the sections.")
+    await row.getByRole("button", { name: "Remove page" }).click()
+    await expect(row).toContainText("My page")
+    await row.getByRole("button", { name: "Remove page" }).click()
+    await expect(free).toBeVisible()
   })
 })

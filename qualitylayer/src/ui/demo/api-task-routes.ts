@@ -2,7 +2,7 @@
 
 import { CHECKS_RECORD } from "../../core/docs/names.ts"
 import { calendarPeriods, homeFacts } from "../../core/interaction-shell/home.ts"
-import { agentIdOf } from "../../core/interaction-shell/status.ts"
+import { agentIdOf, shellStatus } from "../../core/interaction-shell/status.ts"
 import { openCount } from "../../core/items.ts"
 import { needsOf } from "../../core/needs.ts"
 import type { Api, TaskDetail } from "../api.ts"
@@ -23,6 +23,7 @@ import { demoTaskChanges } from "./changes.ts"
 import { chatChanges, chatFileDiff } from "./chat-changes.ts"
 import { demoCost } from "./cost.ts"
 import { EXPORT_TASK, exportItems, extraTask } from "./items.ts"
+import { withOrigin } from "./shared-pages.ts"
 import { changesOf, smallDiff } from "./small-changes.ts"
 import { resultDescription, withDescription } from "./stop-description.ts"
 import { placeOf, storyOfTask, tellsBilling, tellsBug } from "./story-place.ts"
@@ -41,6 +42,15 @@ export type DemoTaskReadDeps = {
   chatRunning: boolean
   params: URLSearchParams
   onChange: () => void
+}
+
+/** Since when a task waits for the person, as the server says it: its open gate's time, else its agent's. */
+function waitsSince(t: TaskDetail): number | null {
+  if (t.waitingSince !== null) return t.waitingSince
+  if (t.gate?.decision === "pending") return t.gate.opened
+  const { state } = shellStatus(t, Date.now())
+  const waits = t.action !== null || state === "waits-for-you" || state === "stopped"
+  return waits ? (t.session?.since ?? null) : null
 }
 
 function summarizeTask(t: TaskDetail, chatRunning: boolean): TaskDetail {
@@ -112,14 +122,14 @@ export function buildTaskReadRoutes(deps: DemoTaskReadDeps) {
   const listTasks = async () =>
     clone(deps.tasks())
       .filter((task) => !params.has("chat-entry") || task.slug.startsWith("demo-"))
-      .map((t) => summarizeTask(t, chatRunning))
+      .map((t) => summarizeTask({ ...t, waitingSince: waitsSince(t) }, chatRunning))
 
   return {
     verificationScreens: async (id: string) => ({ screens: [], runs: runsOf(id, moment) }),
     walkthrough: async (id: string) => walkOf(get(id), chatFixture),
     tasks: listTasks,
     task: async (id: string) => {
-      const task = await withDescription(withTaskAsks(get(id), params))
+      const task = withOrigin(await withDescription(withTaskAsks(get(id), params)), params)
       return tellsBug(id) ? (await import("./bug-run.ts")).withBugRun(task) : task
     },
     chatPromotion: async (id: string) => ({

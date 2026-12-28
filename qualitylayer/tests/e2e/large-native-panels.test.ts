@@ -1,12 +1,13 @@
 import { expect, test } from "bun:test"
 import { join } from "node:path"
+import { declineImplementChoice, openReader } from "../helpers/app-by-selector.ts"
 import { artifactMenu } from "../helpers/artifactMenu.ts"
 import { findChrome, launchChrome, type Page } from "../helpers/chrome.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
 import { present } from "../helpers/present"
 import { leaveAtPlan, runAgent, taskFolder } from "../helpers/scriptedAgent.ts"
+import { pickMore } from "../helpers/task-menu.ts"
 import { ensureBuilt, tmpRepo } from "../helpers/tmpRepo.ts"
-import { declineImplementChoice, openReader } from "../release/person-actions.ts"
 
 const shot = async (page: Page, name: string) => {
   if (process.env.QUALITYLAYER_DOCS_SHOTS)
@@ -90,9 +91,9 @@ test.concurrent("a long task folds helper histories, scrolls their actual rows a
       )
       // Resizing moves the chip to the compact header's portal; wait for that layout to settle.
       await page.waitFor(
-        "[...document.querySelectorAll('.ir-agent-chip')].some(el=>el.getBoundingClientRect().width>0 && el.getBoundingClientRect().height>0)",
+        "[...document.querySelectorAll('[data-testid=interaction-agent-chip]')].some(el=>el.getBoundingClientRect().width>0 && el.getBoundingClientRect().height>0)",
       )
-      await clickVisible(page, ".ir-agent-chip")
+      await clickVisible(page, "[data-testid=interaction-agent-chip]")
       await page.waitFor("document.querySelector('[data-testid=agent-details]')")
       await page.evaluate(
         `document.documentElement.dataset.theme=${JSON.stringify(theme)};document.documentElement.classList.toggle('dark',${theme === "dark"})`,
@@ -133,22 +134,10 @@ test.concurrent("a long task folds helper histories, scrolls their actual rows a
       await shot(page, `large-status-${width}-${theme}`)
       await page.press("Escape")
       await page.waitFor("!document.querySelector('[data-testid=status-panel-body]')")
-      // The measured header may fold Cost at any width when the task title needs the space.
       const costOpen =
         "document.querySelector('[role=dialog]') && !document.querySelector('[data-testid=status-panel-body]')"
-      const directCost = await page.evaluate<boolean>(`(() => {
-        const button=document.querySelector('[aria-label="Cost"]');
-        const box=button?.getBoundingClientRect();return !!box && box.width>0 && box.height>0;
-      })()`)
-      if (!directCost) {
-        await clickVisible(page, '[aria-label="More"]')
-        await page.waitFor("document.querySelector('[role=menu][data-open]')")
-        await page.evaluate(
-          "document.querySelectorAll('[data-large-cost-menu]').forEach(el=>el.removeAttribute('data-large-cost-menu'));[...document.querySelectorAll('[role=menu][data-open] [role=menuitem]')].find(el=>/^(What it cost|Cost)$/.test(el.textContent.trim())).setAttribute('data-large-cost-menu','true')",
-        )
-        await page.click('[data-large-cost-menu="true"]')
-        await page.waitFor(costOpen)
-      } else await clickVisible(page, '[aria-label="Cost"]')
+      await pickMore(page, "What it cost")
+      await page.waitFor(costOpen)
       await page.waitFor(
         "document.querySelector('[role=dialog]') && !document.querySelector('[data-testid=status-panel-body]')",
       )
@@ -166,15 +155,15 @@ test.concurrent("a long task folds helper histories, scrolls their actual rows a
         for (let n = 0; n <= entries; n++) {
           if (
             await page.evaluate<boolean>(
-              "document.activeElement?.textContent.trim()==='What it cost'",
+              "document.activeElement?.textContent.trim().startsWith('What it cost')",
             )
           )
             break
           await page.press("ArrowDown")
         }
-        expect(await page.evaluate<string>("document.activeElement?.textContent.trim()")).toBe(
-          "What it cost",
-        )
+        expect(
+          await page.evaluate<string>("document.activeElement?.textContent.trim()"),
+        ).toStartWith("What it cost")
         await page.press("Enter")
         await page.waitFor(costOpen)
         expect(
@@ -327,42 +316,23 @@ test.concurrent("full-size long Discuss and an Implement artifact in Phone reser
       expect(
         await page.evaluate<boolean>("!!document.querySelector('[aria-label*=\"ull size\"]')"),
       ).toBe(false)
-      await artifactMenu(page, "View", "Phone")
+      await artifactMenu(page, "Show it at phone width")
       await page.waitFor(
         "document.querySelector('[data-testid=artifact-page-frame]').style.width==='390px'",
       )
       expect(
         await page.evaluate<boolean>(`(() => {
-        const selectors=['.dg-bar .nm','.ir-agent-chip','[data-testid=artifact-zoom], [data-testid=artifact-view-options]','[aria-label="More artifact tools"]','[data-testid=artifact-canvas]'];
+        const selectors=['[data-testid=task-head] h1','[data-testid=sidebar-button]','[data-testid=artifact-zoom]','[data-testid=task-more]','[data-testid=artifact-canvas]'];
         return selectors.every(s=>{const el=document.querySelector(s);return !!el && el.getBoundingClientRect().left>=0}) &&
           document.documentElement.scrollWidth<=document.documentElement.clientWidth;
       })()`),
       ).toBe(true)
-      if (await page.evaluate<boolean>("!!document.querySelector('[data-testid=artifact-zoom]')")) {
-        await clickVisible(page, "[data-testid=artifact-zoom]")
-        expect(
-          await page.evaluate<string>(
-            "document.querySelector('[data-testid=artifact-zoom]').textContent.trim()",
-          ),
-        ).toBe("Fit")
-      } else {
-        await clickVisible(page, "[data-testid=artifact-view-options]")
-        await page.waitFor(
-          "[...document.querySelectorAll('[role=menuitemradio]')].some(item=>item.textContent.trim().startsWith('Fit the width'))",
+      const zoomSaid = () =>
+        page.evaluate<string>(
+          "document.querySelector('[data-testid=artifact-zoom]').textContent.trim()",
         )
-        expect(
-          await page.evaluate<boolean>(`(() => {
-            const item=[...document.querySelectorAll('[role=menuitemradio]')].find(item=>item.textContent.trim().startsWith('Fit the width'));
-            item.setAttribute('data-large-fit','true');
-            const menu=item.closest('[role=menu]');
-            return [item,menu].every(el=>{const r=el.getBoundingClientRect();return r.width>0&&r.height>0&&r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight});
-          })()`),
-        ).toBe(true)
-        await page.click('[data-large-fit="true"]')
-        if (await page.evaluate<boolean>("!!document.querySelector('[role=menu]')"))
-          await page.press("Escape")
-        await page.waitFor("!document.querySelector('[role=menu]')")
-      }
+      if ((await zoomSaid()) !== "Fit") await clickVisible(page, "[data-testid=artifact-zoom]")
+      expect(await zoomSaid()).toBe("Fit")
       expect(
         await page.evaluate<boolean>(
           "document.querySelector('[data-testid=artifact-page-frame]').style.width==='390px' && document.documentElement.scrollWidth<=document.documentElement.clientWidth",

@@ -11,7 +11,7 @@ import {
 } from "./format.ts"
 import { type ArtifactFile, type ArtifactHome, artifactsInPlan, shownIn } from "./store.ts"
 import { artifactFiles, folderStats } from "./store-files.ts"
-import { folderDraftOn, type ReadArtifactResult, readArtifact } from "./store-read.ts"
+import { folderSays, keptAs, type ReadArtifactResult, readArtifact } from "./store-read.ts"
 
 export type ListOptions = {
   /** Every comment of the home (the task's store, or the project's artifacts folder). */
@@ -108,12 +108,16 @@ async function buildArtifactItem(
   }
   // What a draft was copied from: its folder's artifact.json, or a single page's meta tag.
   const fromMeta = read.draftMeta === null ? null : parseDraftOn(read.draftMeta)
-  const draftOn = entry.folder !== undefined ? await folderDraftOn(ctx, entry.folder.dir) : fromMeta
+  const { draftOn, kept } =
+    entry.folder === undefined
+      ? { draftOn: fromMeta, kept: null }
+      : await folderSays(ctx, entry.folder.dir)
   return {
     file: entry.file,
     name: entry.name,
     scope: home.scope,
     ...read.meta,
+    ...(kept === null ? {} : { title: keptAs(entry, read.meta, kept) }),
     ...(draftOn !== null ? { draftOn } : {}),
     updated,
     ...(revision === undefined ? {} : { revision }),

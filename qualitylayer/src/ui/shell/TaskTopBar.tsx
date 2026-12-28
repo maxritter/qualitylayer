@@ -1,181 +1,282 @@
-import { type ReactNode, useRef } from "react"
+// The two rows above every page of a task. The first is the task: its name, what it asks or what is
+// known, and the decision. The second is its pages: every step by its name, the code, and what can be
+// done with the one that is open. The page adds its facts and tools itself (bar-slots.tsx).
+
+import { ArrowLeftIcon } from "lucide-react"
+import { type ReactNode, useCallback } from "react"
 import { createPortal } from "react-dom"
-import { flowStepOf } from "../../core/flow.ts"
-import { setDocumentFullSize, setDocumentRecord } from "../docs/mode.ts"
+import { type TaskCards, useTaskCards } from "../board/use-task-card.ts"
 import { parseRoute } from "../hooks-route.ts"
-import type { TaskSurfaceProps } from "../interaction/props.ts"
-import { stepView } from "../model.ts"
-import { ProjectOrigin, useProjectFacts } from "../sidebar/look-context.tsx"
+import { MainShortcutWaits } from "../kit/StepLine.tsx"
+import { closeCode, openReviewWorkspace, useCodeOpen } from "../review-workspace/open.ts"
+import { useTaskCode } from "../review-workspace/useTaskCode.ts"
+import { useProjectFacts } from "../sidebar/look-context.tsx"
+import { ProjectTile } from "../sidebar/ProjectTile.tsx"
 import { StageDecision } from "../steps/stop/StageDecision.tsx"
 import { LandingActions, landingActionsShow } from "../steps/verify/LandingActions.tsx"
 import { ReviewApproval } from "../steps/verify/ReviewApproval.tsx"
 import { ApproveCard } from "../turn/ApproveCard.tsx"
 import { useTurnSnapshot } from "../turn/projection.ts"
-import { ShellApiContext } from "./context.ts"
+import { AgentChip } from "./AgentChip.tsx"
+import { BarFacts } from "./BarFacts.tsx"
+import { BarTitle } from "./BarTitle.tsx"
+import { useTaskBar } from "./bar-slots.tsx"
 import { resolveLiveStageJump } from "./live-stage-jump.ts"
 import type { OwnerBarProps } from "./owner-bar-props.ts"
-import { type LiveStageJump, StepTrack } from "./StepTrack.tsx"
+import { PanelToggle } from "./PanelToggle.tsx"
+import { useTellPanel } from "./panel-agent.ts"
+import { StepTrack } from "./StepTrack.tsx"
 import { TaskActions } from "./TaskActions.tsx"
-import { TaskFactoryBadge } from "./TaskFactoryBadge.tsx"
-import { attentionCount, computeTopBarGateState, useTopBarHosts } from "./top-bar-helpers.ts"
+import { TaskAsk } from "./TaskAsk.tsx"
+import { TaskListToggle } from "./TaskListToggle.tsx"
+import { attentionCount, gateStateOf } from "./top-bar-helpers.ts"
+import { useAgentStatus } from "./use-agent-status.ts"
+import "./task-bar.css"
 
-export { attentionCount, TaskActions, TaskFactoryBadge }
+export { attentionCount }
 
-function TopBarGateRow({
-  props,
-  openCount,
-  planApproval,
-  reviewApproval,
-  stageHold,
-  showTurnPill,
-  turnItems,
+type GateState = ReturnType<typeof gateStateOf>
+
+/** An artifact, a file or its code, opened inside its task: what it was opened from leads back. */
+function Within({
+  from,
+  name,
+  back,
+  picker,
+}: { from: string } & NonNullable<OwnerBarProps["within"]>) {
+  return (
+    <>
+      <button
+        type="button"
+        className="tb-up"
+        aria-label={`Back to ${back.label}`}
+        title={`Back to ${back.label}`}
+        onClick={back.onClick}
+      >
+        <ArrowLeftIcon size={14} aria-hidden="true" />
+        <span>{from}</span>
+      </button>
+      <span className="tb-slash" aria-hidden="true">
+        /
+      </span>
+      <BarTitle>{name}</BarTitle>
+      {picker}
+    </>
+  )
+}
+
+function Named({
+  title,
+  project,
+  card,
+  onBoard,
 }: {
-  props: OwnerBarProps
-  openCount: number
-  planApproval: boolean
-  reviewApproval: boolean
-  stageHold: ReturnType<typeof computeTopBarGateState>["stageHold"]
-  showTurnPill: boolean
-  turnItems: NonNullable<TaskSurfaceProps["task"]["items"]>
+  title: string
+  project: string
+  card: string | undefined
+  onBoard: ((card?: string) => void) | undefined
 }) {
   return (
-    <div
-      className="ir-task-gate-row"
-      id={`task-gate-track-${props.task.id}`}
-      data-testid="task-gate-row"
-    >
-      {showTurnPill ? (
+    <>
+      {project ? <span className="tb-project">{project} /</span> : null}
+      <BarTitle>{title}</BarTitle>
+      {card !== undefined && onBoard ? (
         <button
           type="button"
-          className="ir-turn-pill"
-          disabled={openCount === 0}
-          onClick={(event) => {
-            if (props.onRevealTurn) {
-              props.onRevealTurn(event.currentTarget)
-              return
-            }
-            setDocumentFullSize(false)
-            setDocumentRecord(null)
-            const current = flowStepOf(props.task.stage)
-            if (current !== null) props.onOpen(stepView(props.task, current))
-          }}
+          className="tb-board"
+          title="Open on the Board"
+          onClick={() => onBoard(card)}
         >
-          {openCount ? `Your turn · ${openCount}` : "Nothing needs you"}
+          {card}
         </button>
       ) : null}
+    </>
+  )
+}
+
+/** The person's decision for the step in view, or where the change stands after it. */
+function Decision({ props, gate }: { props: OwnerBarProps; gate: GateState }) {
+  const { task, live, api, reload } = props
+  const turn = useTurnSnapshot(task.id)
+  const { planApproval, reviewApproval, stageHold: hold } = gate
+  return (
+    <>
       {planApproval ? (
-        <ApproveCard items={turnItems} busy={props.live.busy} surface={props} />
+        <ApproveCard items={turn?.items ?? task.items ?? []} busy={live.busy} surface={props} />
       ) : null}
-      {reviewApproval ? <ReviewApproval key={props.task.gate?.id} surface={props} /> : null}
-      {stageHold !== null && props.task.factoryRun ? (
+      {reviewApproval ? <ReviewApproval key={task.gate?.id} surface={props} /> : null}
+      {hold !== null && task.factoryRun ? (
         <StageDecision
-          key={`${stageHold.attempt.attemptId}:${stageHold.gate.gateId}`}
-          task={props.task}
-          run={props.task.factoryRun}
-          hold={stageHold}
-          api={props.api}
-          reload={props.reload}
+          key={`${hold.attempt.attemptId}:${hold.gate.gateId}`}
+          task={task}
+          run={task.factoryRun}
+          hold={hold}
+          api={api}
+          reload={reload}
         />
       ) : null}
-    </div>
+      {landingActionsShow(task) ? <LandingActions surface={props} /> : null}
+    </>
   )
 }
 
-/** The step track: in the title's own row when it has room there, else as a strip of its own. */
-function TopBarTrack({
-  props,
-  step,
-  activeKey,
-  host,
-  livePill,
-}: {
-  props: OwnerBarProps
-  step: ReturnType<typeof computeTopBarGateState>["step"]
-  activeKey: string
-  host: HTMLElement | null
-  livePill: LiveStageJump | null
-}) {
-  const track = {
-    tabs: props.tabs,
-    step,
-    activeKey,
-    onOpen: props.onOpen,
-    approves: true,
-    starting: props.task.action === "implement",
-  }
-  if (host !== null) return createPortal(<StepTrack {...track} look="header" />, host)
-  return <StepTrack {...track} look="strip" livePill={livePill} />
+/** While the page is edited the decision stands still, and what to do on the page is said here. */
+function DecisionPlace({ children }: { children: ReactNode }) {
+  const { decision, editing } = useTaskBar()
+  const waits = editing.use() !== null
+  return (
+    <MainShortcutWaits value={waits}>
+      <fieldset
+        className="tb-decide"
+        disabled={waits}
+        title={waits ? "Finish editing first" : undefined}
+        aria-label="Your decision"
+      >
+        <span className="ir-header-decisions">
+          {children}
+          <span className="tb-decide" ref={decision.set} />
+        </span>
+      </fieldset>
+    </MainShortcutWaits>
+  )
 }
 
-/** The factory stage and attempt the address names. */
-function routedStage(): { stageId?: string; attemptId?: string } {
+function KnownOrHint({ task, facts }: Pick<OwnerBarProps, "task" | "facts">) {
+  const hint = useTaskBar().editing.use()
+  // It speaks of the page, which the open code covers.
+  const covered = useCodeOpen(task.id)
+  if (hint === null || covered) return <BarFacts facts={facts} />
+  return (
+    <p className="tb-hint">
+      <span>{hint}</span>
+    </p>
+  )
+}
+
+/** The factory stage and round the address names. */
+function routedStage(): { stageId?: string | undefined; attemptId?: string | undefined } {
   if (typeof window === "undefined") return {}
   const route = parseRoute(window.location.hash)
-  if (route.view !== "task") return {}
-  return { stageId: route.stageId, attemptId: route.attemptId }
+  return route.view === "task" ? { stageId: route.stageId, attemptId: route.attemptId } : {}
 }
 
-export function TaskTopBar(props: OwnerBarProps) {
-  const root = useRef<HTMLDivElement | null>(null)
-  // 4+ custom factory stages automatically move to the full-width second row so Approve is never crowded.
-  const forceSecondRow = props.tabs.length >= 4
-  const { header, decisionHost, originHost, stepsHost } = useTopBarHosts(
-    root,
-    props.track === false || forceSecondRow ? false : props.track,
-  )
-  const project = useProjectFacts(props.task)
-  const turn = useTurnSnapshot(props.task.id)
-  const route = routedStage()
-  const effectiveStageId = props.viewedStageId ?? route.stageId
-  const { step, openCount, planApproval, reviewApproval, stageHold, showGateRow, showTurnPill } =
-    computeTopBarGateState(props.task, props.view, turn, effectiveStageId)
-  const livePill = resolveLiveStageJump(props, route.stageId, route.attemptId)
-  const activeKey = effectiveStageId ? `stage:${effectiveStageId}` : props.view
-  const placeDecision = (element: ReactNode) =>
-    decisionHost ? createPortal(element, decisionHost) : element
+function FirstRow({
+  props,
+  reads: place,
+  gate,
+  stage,
+  board,
+  under,
+}: {
+  props: OwnerBarProps
+  reads: "page" | "file" | "artifact"
+  gate: GateState
+  stage: string | undefined
+  board: TaskCards
+  /** The artifact or file that the open code lies over. */
+  under: string | undefined
+}) {
+  const { task, api, within, asks, panel, onCopy, onBoard } = props
+  const project = useProjectFacts(task)
+  const now = useAgentStatus(task, { api })
+  useTellPanel(now)
+  // An artifact is only read here; beside a step's own file its decision stays.
+  const decides = place !== "artifact"
+  const reads = {
+    viewed: decides ? gate.step : null,
+    stage: decides ? (stage ?? null) : null,
+    approving: gate.planApproval,
+  }
+  const left =
+    gate.left > 0 && props.onRevealTurn
+      ? { count: gate.left, onShow: props.onRevealTurn }
+      : undefined
   return (
-    <ShellApiContext.Provider value={props.api}>
-      <div
-        ref={root}
-        className="ir-topbar"
-        data-testid="interaction-topbar"
-        data-unified="true"
-        data-gate-row={showGateRow}
-      >
-        {props.children}
-        <div className="ir-workflow-row">
-          {props.track === false ? null : (
-            <TopBarTrack
-              props={props}
-              step={step}
-              activeKey={activeKey}
-              host={forceSecondRow ? null : stepsHost}
-              livePill={livePill}
-            />
-          )}
-          {showGateRow
-            ? placeDecision(
-                <TopBarGateRow
-                  props={props}
-                  openCount={openCount}
-                  planApproval={planApproval}
-                  reviewApproval={reviewApproval}
-                  stageHold={stageHold}
-                  showTurnPill={showTurnPill}
-                  turnItems={turn?.items ?? props.task.items ?? []}
-                />,
-              )
-            : null}
-        </div>
-        {landingActionsShow(props.task) ? placeDecision(<LandingActions surface={props} />) : null}
-        {originHost !== null ? createPortal(<ProjectOrigin project={project} />, originHost) : null}
-        {props.factory === false ? null : originHost?.parentElement ? (
-          createPortal(<TaskFactoryBadge task={props.task} />, originHost.parentElement)
-        ) : (
-          <TaskFactoryBadge task={props.task} />
-        )}
-        {props.actions === false ? null : <TaskActions {...props} host={header} />}
-      </div>
-    </ShellApiContext.Provider>
+    <header className="tb-head" data-testid="task-head">
+      {props.onTaskList ? (
+        <TaskListToggle look="bar" task={task.id} onOpen={props.onTaskList} />
+      ) : null}
+      <ProjectTile letters={project.letters} color={project.color} label={project.label} />
+      {within ? (
+        <Within from={under ?? task.title} {...within} />
+      ) : (
+        <Named
+          title={task.title}
+          project={project.label}
+          card={board.cards[0]?.id}
+          onBoard={onBoard}
+        />
+      )}
+      {asks ? <TaskAsk asks={asks} reads={reads} tabs={props.tabs} left={left} /> : null}
+      <KnownOrHint task={task} facts={props.facts} />
+      {decides ? (
+        <DecisionPlace>
+          <Decision props={props} gate={gate} />
+        </DecisionPlace>
+      ) : null}
+      <TaskActions
+        key={task.id}
+        task={task}
+        api={api}
+        version={props.version}
+        reload={props.reload}
+        onCopy={onCopy}
+        onDeleted={props.onDeleted}
+        cost={props.cost}
+        board={board}
+        onBoard={onBoard}
+        page={props.pageMenu}
+        pageName={`This ${place}`}
+      />
+      {panel ? (
+        <PanelToggle {...panel} agent={now.agent} name={now.name} state={now.state}>
+          <AgentChip key={task.id} task={task} api={api} onCopy={onCopy} />
+        </PanelToggle>
+      ) : null}
+    </header>
+  )
+}
+
+/** Tools a header brings itself stand where the page's do. */
+function GivenTools({ children }: { children: ReactNode }) {
+  const host = useTaskBar().tools.use()
+  return host && children ? createPortal(children, host) : null
+}
+
+export function TaskTopBar(given: OwnerBarProps) {
+  const file = useTaskBar().reading.use()
+  const codeOpen = useCodeOpen(given.task.id)
+  const read = file ?? given.within
+  const under = codeOpen ? read?.name : undefined
+  // Over an artifact or a file the code names it and leads back to it; over a step, the step's tab does.
+  const within =
+    under === undefined ? read : { name: "Code", back: { label: under, onClick: closeCode } }
+  const props = within === undefined ? given : { ...given, within }
+  const reads = given.within ? "artifact" : file === null ? "page" : "file"
+  const { task, tabs, view, onOpen } = props
+  const { id } = task
+  const turn = useTurnSnapshot(id)
+  const route = routedStage()
+  const stage = props.viewedStageId ?? route.stageId
+  const gate = gateStateOf(task, view, turn, stage)
+  const board = useTaskCards(task.project, id)
+  const files = useTaskCode(id)?.files ?? 0
+  const showCode = useCallback(() => openReviewWorkspace(id), [id])
+  return (
+    <div className="tb-bars" data-testid="interaction-topbar">
+      <FirstRow props={props} reads={reads} gate={gate} stage={stage} board={board} under={under} />
+      <StepTrack
+        tabs={tabs}
+        step={within ? null : gate.step}
+        activeKey={within ? "" : stage ? `stage:${stage}` : view}
+        onOpen={(key) => {
+          closeCode()
+          onOpen(key)
+        }}
+        live={within ? null : resolveLiveStageJump(props, route.stageId, route.attemptId)}
+        code={{ files, open: codeOpen, onOpen: showCode }}
+      />
+      <GivenTools>{props.tools}</GivenTools>
+    </div>
   )
 }

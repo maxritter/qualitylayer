@@ -200,7 +200,8 @@ export type PageEntry = {
  */
 export function pageEntries(outline: PageOutline, surface: PageSurface): PageEntry[] {
   const parts = PAGE_PARTS[surface]
-  const written = outline.sections.map((section) => ({
+  const wanted = outline.sections.filter(({ leaveOut }) => !leaveOut)
+  const written = wanted.map((section) => ({
     title: section.title,
     part: parts.find((part) => part.id === section.part) ?? null,
     section,

@@ -3,6 +3,7 @@ import {
   type ReactNode,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -10,7 +11,7 @@ import {
 import type { PickerRequest, PickerResult } from "../core/conversation/codex-picker.ts"
 import type { CommandCatalog } from "../core/conversation/commands/types.ts"
 import type {
-  ApprovalDecision,
+  ApprovalAnswer,
   ConversationEvent,
   ConversationPage,
   ConversationSnapshot,
@@ -22,6 +23,7 @@ import type { AgentLimits } from "../core/limits/index.ts"
 import type { ControlRequest, RunRecord, StartRequest } from "../core/run/contracts.ts"
 import type { ViewerState } from "../core/run/protocol.ts"
 import type { TurnChanges } from "../core/run/turn-snapshots.ts"
+import { followSessions } from "./agent-window/conversation/draft-queue.ts"
 import type { NativeAnswerUpload } from "./agent-window/conversation/Question.tsx"
 import type { TerminalOptions, TerminalView } from "./agent-window/view.ts"
 import {
@@ -114,7 +116,7 @@ export interface RunAdapter {
   /** The Conversation view is no longer open on the session; best effort, never throws. */
   conversationClosed?(run: RunWindow): Promise<void>
   /** The person's answer to a permission the agent asks for; rejects with a plain message on failure. */
-  answerApproval?(run: RunWindow, approval: string, answer: ApprovalDecision): Promise<void>
+  answerApproval?(run: RunWindow, approval: string, answer: ApprovalAnswer): Promise<void>
   answerPicker?(
     run: RunWindow,
     answer: PickerRequest | { callId: string; answers: Record<string, string[]> },
@@ -177,6 +179,9 @@ export function RunProvider({
     setError,
     open,
   })
+  useEffect(() => {
+    if (loaded) followSessions(runs)
+  }, [runs, loaded])
   useRunHandovers(runs, closed, handedOver, setClosed, select)
   useRunNotifications(runs, closed, select, setRuns)
   const close = useCallback(

@@ -58,8 +58,8 @@ test("a scheduled build's header Start build is the schedule's Start now, not a 
   await openMoment(page, "impl-start")
   await goToStep(page, /Implement/)
   await expect(page.getByTestId("scheduled-build-card")).toBeVisible()
-  const banner = page.getByTestId("attention-banner")
-  await expect(banner).toHaveAttribute("data-attention-kind", "build-start")
+  const banner = page.getByTestId("task-ask")
+  await expect(banner).toHaveAttribute("data-kind", "build-start")
   if (shots) await page.screenshot({ path: `${shots}/scheduled-header.png` })
   await banner.getByRole("button", { name: "Start build", exact: true }).click()
   await expect

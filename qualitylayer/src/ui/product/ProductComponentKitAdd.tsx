@@ -215,7 +215,6 @@ function KitDraftPreview({ draft, radius }: { draft: KitDraft; radius: number | 
         },
       }}
       screen={{ ...screen, root: withInstance(screen.root, draft.node) }}
-      fidelity="high"
       playHotspots={false}
     />
   )

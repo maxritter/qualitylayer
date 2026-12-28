@@ -72,14 +72,13 @@ type Inputs = {
 
 /** The points counted as every surface counts them (stop/count.ts); the person's own are said apart. */
 function proofCounts(proof: readonly ProofRow[]) {
-  const { proven, total, failed, yours } = countProven(
+  const { proven, total, yours } = countProven(
     proof.map(({ status }) => ({ state: resultState(status) })),
   )
   return {
     proofYours: yours,
     proofJudged: total - yours,
     proofPassed: proven,
-    proofFailed: failed,
   }
 }
 
@@ -184,7 +183,6 @@ export async function stepRecords(ctx: Ctx, task: Task, input: Inputs): Promise<
       roundCount,
       runningHelperIds,
       verifyMode: input.verifyMode,
-      built,
       reviewing,
       effective,
       judging,

@@ -1,4 +1,4 @@
-// The banner's button takes the person where they act: Answer opens the Plan by its file, the only
+// The request's button takes the person where they act: Answer opens the Plan by its file, the only
 // name its page has, and the other steps by their own.
 import { afterAll, afterEach, expect, mock, test } from "bun:test"
 import type { TaskAttention } from "../../src/interaction/contracts.ts"
@@ -6,13 +6,13 @@ import type { TaskDetail } from "../../src/ui/api.ts"
 import { mountDom, unmountDom } from "../helpers/dom.ts"
 
 const rtl = await mountDom()
-const { useTaskAttentionAction } = await import("../../src/ui/shell/AttentionBanner.tsx")
+const { useTaskAttentionAction } = await import("../../src/ui/shell/use-task-attention.ts")
 const { demoTask } = await import("../../src/ui/demo/task/index.ts")
 afterEach(() => rtl.cleanup())
 afterAll(() => unmountDom(rtl))
 
 const openStep = mock((_view: string) => {})
-const reveal = mock(() => {})
+const reveal = mock(() => false)
 const showConversation = mock(() => {})
 
 function Button({
@@ -62,19 +62,19 @@ test("Answer opens the Plan's own page and shows the question", () => {
   expect(openStep).toHaveBeenLastCalledWith("implement")
 })
 
-test("Resume continues the stopped session; without one it can continue, it shows the conversation", async () => {
+test("Continue goes on with the stopped session; without one it can continue, it shows the conversation", async () => {
   const task = demoTask("impl-quiet")
   const item: TaskAttention = {
     kind: "session-stalled",
     summary: "Codex stopped",
-    actionLabel: "Resume",
+    actionLabel: "Continue",
     target: { surface: "conversation" },
     since: 1,
   }
   const started = Promise.withResolvers<void>()
   const resume = mock(() => started.promise)
   const view = rtl.render(<Button task={task} item={item} onResume={resume} />)
-  const button = () => view.getByRole("button", { name: "Resume" })
+  const button = () => view.getByRole("button", { name: "Continue" })
   rtl.fireEvent.click(button())
   // A second click while it starts is no second session.
   rtl.fireEvent.click(button())

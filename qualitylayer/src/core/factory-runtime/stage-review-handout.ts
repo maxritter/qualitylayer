@@ -22,7 +22,6 @@ import {
 } from "../briefs.ts"
 import { readerPackage } from "../build-package.ts"
 import { taskDiffCommand } from "../git/task-change.ts"
-import { shellQuote } from "../shell.ts"
 import type { Task } from "../task/store.ts"
 import { computeCandidateProofDigest } from "./candidate-digest.ts"
 import { foundBlock } from "./found-block.ts"
@@ -78,7 +77,7 @@ async function reviewerBrief(
   given: { review: FactoryReviewDef; id: string; progress: string; change: StageChange },
 ): Promise<string> {
   const { review, id, progress, change } = given
-  const diff = await taskDiffCommand(ctx, task, shellQuote(change.base))
+  const diff = await taskDiffCommand(ctx, task, change.base)
   const writes =
     review.writes === "tests-and-docs"
       ? "\n\nThis review may also add or correct tests and documentation, and nothing else."
@@ -87,7 +86,7 @@ async function reviewerBrief(
     briefText("stage-review"),
     `## What to look for\n\n${reviewLabel(review)}: ${questionOf(run, review)}${writes}`,
     ...briefDocuments(await readerPackage(ctx, "review", task)),
-    `## Your change\n\nThe repository is \`${task.repoRoot}\`. The change is \`${diff}\`, and any untracked file that command does not leave out. It touches ${change.files.length} ${change.files.length === 1 ? "file" : "files"}.`,
+    `## Your change\n\nThe repository is \`${task.repoRoot}\`. The change is \`${diff}\`, and any untracked file that command does not leave out (a file list it reads names the ones that count). It touches ${change.files.length} ${change.files.length === 1 ? "file" : "files"}.`,
     earlierFindings(run, review.id),
     recordSection(task, id),
     briefProgressSection(progress, "each part of the review", task.slug),

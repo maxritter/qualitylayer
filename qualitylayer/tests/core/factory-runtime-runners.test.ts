@@ -298,8 +298,8 @@ describe("a factory's check suite", () => {
       await runFactorySuite(
         f.ctx,
         suiteInput(f, steps, {
-          watch: async (id, outcome) => {
-            said.push(`${id} ${outcome ?? "started"}`)
+          watch: async (id, result) => {
+            said.push(`${id} ${result?.outcome ?? "started"}`)
           },
         }),
       )

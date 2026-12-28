@@ -18,7 +18,7 @@ test("verify-checking: the checks and reviewers are closed rows and nothing asks
     "working",
   )
   for (const row of await rows.all()) await expect(row).toHaveAttribute("data-open", "false")
-  await expect(page.getByTestId("step-meta")).toContainText("you are not needed")
+  await expect(page.getByTestId("task-ask")).toHaveCount(0)
   await expect(page.locator(STEP)).not.toContainText(/Look here|Open items|yours to confirm/)
   await rows.first().getByRole("button").first().click()
   await expect(rows.first().getByTestId("check-receipt")).toBeVisible()
@@ -76,7 +76,7 @@ test("a check red before this change says so and stays calm; a failure left to t
 
 test("the one decision stands as a question above the page", async ({ page }) => {
   await openMoment(page, "verify-asked")
-  await expect(page.getByTestId("step-meta")).toContainText("Waits for you")
+  await expect(page.getByTestId("task-ask")).toContainText("A question for you")
   await expect(page.getByText("How should Verify go on?")).toBeVisible()
 })
 

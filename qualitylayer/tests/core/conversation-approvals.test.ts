@@ -6,8 +6,8 @@ import {
   addPending,
   allowSuggestions,
   approvalRequest,
-  awaitApproval,
   beatPending,
+  CUT_WAIT_MS,
   callHash,
   clearCall,
   clearPending,
@@ -31,7 +31,8 @@ import {
   VIEW_MAX_MS,
   WAIT_MAX_MS,
 } from "../../src/core/conversation/approvals.ts"
-import type { PendingApproval } from "../../src/core/conversation/types.ts"
+import { awaitApproval } from "../../src/core/conversation/approvals-wait.ts"
+import { approvalCut, type PendingApproval } from "../../src/core/conversation/types.ts"
 import { procStartChecked } from "../../src/core/process-info.ts"
 import { keyOf } from "../../src/core/task/binding.ts"
 import { memCtx } from "../helpers/memCtx.ts"
@@ -48,6 +49,8 @@ const request = (
   target: "bun test",
   input: '{"command":"bun test"}',
   canAllowSession: true,
+  unanswered: "asks",
+  remembers: ["bun test:*"],
   createdAt: new Date(1_758_000_000_000).toISOString(),
   session: SESSION,
   ...over,
@@ -189,16 +192,83 @@ describe("pending requests", () => {
       first.id,
       second.id,
     ])
-    expect((await listPending(ctx, "claude-code", SESSION))[0]).toEqual(expected)
+    expect((await listPending(ctx, "claude-code", SESSION))[0]).toEqual({
+      ...expected,
+      cut: false,
+    })
     expect(await listPending(ctx, "codex", SESSION)).toEqual([])
   })
 
   test("text and input stay bounded", async () => {
     const { ctx } = memCtx()
-    await addPending(ctx, request({ target: "x".repeat(9_000), input: "y".repeat(50_000) }))
+    await addPending(ctx, request({ target: "x".repeat(50_000), input: "y".repeat(50_000) }))
     const [row] = await listPending(ctx, "claude-code", SESSION)
-    expect(row?.target?.length).toBe(2_000)
+    expect(row?.target?.length).toBe(20_000)
+    expect(row?.cut).toBe(true)
     expect((row?.input?.length ?? 0) < 4_200).toBe(true)
+  })
+
+  test("a request says whether it was cut; one from an older version is cut at the length that version cut at", async () => {
+    const { ctx, fs } = memCtx()
+    const listed = async (target: string, over: Partial<PendingApproval> = {}, old = false) => {
+      const one = request({ target, ...over })
+      await addPending(ctx, one)
+      const path = `${ctx.home}/approvals/claude-code-${keyOf(SESSION)}/pending/${one.id}.json`
+      if (old) {
+        const stored = JSON.parse(await fs.readFile(path))
+        delete stored.approval.cut
+        await fs.writeFile(path, JSON.stringify(stored))
+      }
+      const row = (await listPending(ctx, "claude-code", SESSION)).find(({ id }) => id === one.id)
+      await clearPending(ctx, "claude-code", SESSION, one.id)
+      return row === undefined ? null : approvalCut(row)
+    }
+    expect(await listed("x".repeat(20_000))).toBe(false)
+    expect(await listed("x".repeat(20_001))).toBe(true)
+    expect(await listed("x".repeat(2_000))).toBe(false)
+    expect(await listed("x".repeat(2_000), {}, true)).toBe(true)
+    expect(await listed("x".repeat(1_999), {}, true)).toBe(false)
+    expect(await listed("x".repeat(200), { tool: "subagent" }, true)).toBe(true)
+    expect(await listed("x".repeat(200), {}, true)).toBe(false)
+  })
+
+  test("what was cut can be denied or handed to the terminal, for every agent, and never allowed", async () => {
+    for (const [agent, name, input] of [
+      ["claude-code", "Bash", { command: "x".repeat(20_001) }],
+      ["codex", "exec_command", { cmd: ["bash", "-lc", "x".repeat(20_001)] }],
+      ["opencode", "bash", { resources: ["x".repeat(20_001)] }],
+      ["claude-code", "Task", { prompt: "x".repeat(20_001) }],
+      ["claude-code", `mcp__${"x".repeat(20_001)}`, {}],
+    ] as const) {
+      const { ctx } = memCtx()
+      const asked = approvalRequest(agent, {
+        session_id: SESSION,
+        tool_name: name,
+        tool_input: input,
+      })
+      if (asked === null) throw new Error("no request")
+      asked.approval.unanswered = "asks"
+      const { id } = asked.approval
+      const wait = () => addPending(ctx, { ...asked.approval, session: SESSION })
+      const answer = (behavior: "allow" | "deny" | "terminal") =>
+        decide(ctx, agent, SESSION, id, { behavior })
+      expect(await wait()).toBe(true)
+      expect(await answer("allow")).toBe(false)
+      expect(await answer("deny")).toBe(true)
+      expect(await takeDecision(ctx, agent, SESSION, id)).toEqual({ behavior: "deny" })
+      expect(await answer("terminal")).toBe(true)
+      expect(await listPending(ctx, agent, SESSION)).toEqual([])
+      expect(await answer("terminal")).toBe(false)
+    }
+  })
+
+  test("an allow that an older App wrote for a cut request is not handed to the agent", async () => {
+    const { ctx, fs } = memCtx()
+    const one = request({ target: "x".repeat(20_001) })
+    await addPending(ctx, one)
+    const dir = `${ctx.home}/approvals/claude-code-${keyOf(SESSION)}/decisions`
+    await fs.writeFile(`${dir}/${one.id}.json`, JSON.stringify({ behavior: "allow", at: 1 }))
+    expect(await takeDecision(ctx, "claude-code", SESSION, one.id)).toBeNull()
   })
 
   test("no more than eight wait at once", async () => {
@@ -356,6 +426,18 @@ describe("answers", () => {
     })
   })
 
+  test("a session scope whose rule nobody knows becomes a single allow", async () => {
+    const { ctx } = memCtx()
+    const { remembers: _unsaid, ...one } = request()
+    await addPending(ctx, one)
+    const { id } = one
+    await decide(ctx, "claude-code", SESSION, id, { behavior: "allow", scope: "session" })
+    expect(await takeDecision(ctx, "claude-code", SESSION, id)).toEqual({
+      behavior: "allow",
+      scope: "once",
+    })
+  })
+
   test("a deny keeps a trimmed, bounded reason", async () => {
     const { ctx } = memCtx()
     const a = request()
@@ -491,7 +573,7 @@ describe("what the agent asked", () => {
     )
     expect(toolKindAndTarget("exec_command", { cmd: ["bash", "-lc", "git status"] })).toEqual({
       tool: "shell",
-      target: "git status",
+      target: "bash -lc 'git status'",
     })
     expect(toolKindAndTarget("Write", { file_path: "/r/a.ts", content: "x" })).toEqual({
       tool: "write",
@@ -506,10 +588,10 @@ describe("what the agent asked", () => {
         command:
           "*** Begin Patch\n*** Update File: src/a.ts\n+x\n*** Add File: src/b.ts\n+y\n*** End Patch",
       }),
-    ).toEqual({ tool: "edit", target: "src/a.ts, src/b.ts" })
+    ).toEqual({ tool: "edit", target: "src/a.ts\nsrc/b.ts" })
     expect(toolKindAndTarget("WebFetch", { url: "https://example.com", prompt: "p" })).toEqual({
       tool: "web",
-      target: "https://example.com",
+      target: "https://example.com\nprompt: p",
     })
     expect(toolKindAndTarget("Grep", { pattern: "TODO" })).toEqual({
       tool: "search",
@@ -564,7 +646,7 @@ describe("what the agent asked", () => {
     })
     expect(withSuggestion?.approval.canAllowSession).toBe(true)
     expect(withSuggestion?.suggestions).toEqual([{ ...SUGGESTION, destination: "session" }])
-    expect(approvalRequest("opencode", base)?.approval.canAllowSession).toBe(true)
+    expect(approvalRequest("opencode", base)?.approval.canAllowSession).toBe(false)
     // A mode or directory suggestion is no reason to offer "allow for this session".
     for (const agent of ["claude-code", "codex"] as const)
       expect(
@@ -634,6 +716,7 @@ describe("waiting for the person", () => {
       permission_suggestions: [SUGGESTION],
     })
     if (asked === null) throw new Error("fixture request")
+    asked.approval.unanswered = "asks"
     return asked
   }
 
@@ -669,6 +752,47 @@ describe("waiting for the person", () => {
       canAllowSession: true,
     })
     expect(await listPending(ctx, "claude-code", SESSION)).toEqual([])
+  })
+
+  test("a cut request, which the App cannot allow, holds the agent for a minute at most", async () => {
+    const { ctx, clock } = memCtx()
+    const start = clock.now()
+    await markViewing(ctx, "claude-code", SESSION)
+    for (let at = 1_000; at < 300_000; at += 1_000)
+      clock.at(start + at, () => markViewing(ctx, "claude-code", SESSION))
+    const cut = ask()
+    cut.approval.target = "x".repeat(20_001)
+    expect(await awaitApproval(ctx, cut)).toBeNull()
+    expect(clock.now() - start).toBeGreaterThanOrEqual(CUT_WAIT_MS)
+    expect(clock.now() - start).toBeLessThan(CUT_WAIT_MS + 2_000)
+    expect(await listPending(ctx, "claude-code", SESSION)).toEqual([])
+  })
+
+  test("a request that could not be dropped is not said to be handed over", async () => {
+    const { ctx, fs } = memCtx()
+    const one = request({ target: "x".repeat(20_001) })
+    await addPending(ctx, one)
+    const remove = fs.remove
+    fs.remove = async () => {
+      throw new Error("read-only")
+    }
+    const hand = () => decide(ctx, "claude-code", SESSION, one.id, { behavior: "terminal" })
+    expect(await hand()).toBe(false)
+    fs.remove = remove
+    expect(await hand()).toBe(true)
+  })
+
+  test("a request handed to the terminal ends the wait at once, so the agent's own dialog asks", async () => {
+    const { ctx, clock } = memCtx()
+    const start = clock.now()
+    for (let at = 0; at < 60_000; at += 1_000)
+      clock.at(start + at, () => markViewing(ctx, "claude-code", SESSION))
+    clock.at(start + 1_600, async () => {
+      const [row] = await listPending(ctx, "claude-code", SESSION)
+      await decide(ctx, "claude-code", SESSION, row?.id as string, { behavior: "terminal" })
+    })
+    expect(await awaitApproval(ctx, ask())).toBeNull()
+    expect(clock.now() - start).toBeLessThan(4_000)
   })
 
   test("a deny comes back with its reason", async () => {
@@ -900,5 +1024,137 @@ describe("waiting for the person", () => {
     await markViewing(ctx, "claude-code", "other")
     await markViewing(ctx, "codex", SESSION)
     expect(await awaitApproval(ctx, ask())).toBeNull()
+  })
+})
+
+// Codex takes a hook without an answer to its reviewer, which may let the call through by itself.
+describe("a request whose agent would not ask the person itself", () => {
+  const codex = (over: Partial<PendingApproval> = {}) => {
+    const asked = approvalRequest("codex", {
+      session_id: SESSION,
+      tool_name: "Bash",
+      tool_input: { command: "rm x" },
+    })
+    if (asked === null) throw new Error("fixture request")
+    Object.assign(asked.approval, { unanswered: "denied", ...over })
+    return asked
+  }
+  /** The App reads every second from the moment the hook asks, until `until`. */
+  const viewed = async (until: number, act?: (world: ReturnType<typeof memCtx>) => void) => {
+    const world = memCtx()
+    const { ctx, clock } = world
+    const start = clock.now()
+    await markViewing(ctx, "codex", SESSION)
+    for (let at = 1_000; at <= until; at += 1_000)
+      clock.at(start + at, () => markViewing(ctx, "codex", SESSION))
+    act?.(world)
+    return world
+  }
+  const denied = expect.objectContaining({ behavior: "deny" })
+
+  test("is not handed to the terminal: it stays, and can still be answered", async () => {
+    for (const unanswered of ["denied", "reviewer", undefined] as const) {
+      const { ctx } = memCtx()
+      const { approval } = codex({ unanswered })
+      await addPending(ctx, { ...approval, session: SESSION })
+      const answer = (behavior: "terminal" | "allow") =>
+        decide(ctx, "codex", SESSION, approval.id, { behavior })
+      expect(await answer("terminal")).toBe(false)
+      expect(await listPending(ctx, "codex", SESSION)).toHaveLength(1)
+      expect(await answer("allow")).toBe(true)
+    }
+  })
+
+  test("is refused with words the agent reads when the person saw it and did not allow it", async () => {
+    // The view closed for good, the time ran out, the record went, and a failure in between.
+    const ends = [
+      await viewed(5_000, ({ ctx, clock }) => {
+        clock.at(clock.now() + 5_100, () => stopViewing(ctx, "codex", SESSION))
+      }),
+      await viewed(WAIT_MAX_MS + 5_000),
+      await viewed(20_000, ({ ctx, clock }) => {
+        clock.at(clock.now() + 5_100, () => clearSession(ctx, "codex", SESSION))
+      }),
+      await viewed(20_000, ({ ctx, clock }) => {
+        clock.at(clock.now() + 5_100, () => {
+          ctx.fs.exists = async () => {
+            throw new Error("disk")
+          }
+        })
+      }),
+    ]
+    for (const { ctx } of ends) {
+      const answer = await awaitApproval(ctx, codex())
+      expect(answer).toEqual(denied)
+      expect(answer?.message).toContain("nobody allowed it in QualityLayer")
+    }
+  })
+
+  test("is refused after a minute when it is too long to be read here", async () => {
+    const { ctx, clock } = await viewed(300_000)
+    const start = clock.now()
+    const answer = await awaitApproval(ctx, codex({ target: "x".repeat(20_001) }))
+    expect(answer).toEqual(denied)
+    expect(answer?.message).toContain("too long for the person to read")
+    expect(clock.now() - start).toBeLessThan(CUT_WAIT_MS + 2_000)
+  })
+
+  test("a page that closes does not end it while another one still shows it", async () => {
+    const { ctx } = await viewed(20_000, ({ ctx, clock }) => {
+      const start = clock.now()
+      clock.at(start + 3_100, () => stopViewing(ctx, "codex", SESSION))
+      clock.at(start + 9_100, async () => {
+        const [row] = await listPending(ctx, "codex", SESSION)
+        await decide(ctx, "codex", SESSION, row?.id as string, { behavior: "allow" })
+      })
+    })
+    expect(await awaitApproval(ctx, codex())).toEqual({ behavior: "allow", scope: "once" })
+  })
+
+  test("is refused when the page closes before the first look for an answer", async () => {
+    const { ctx, clock } = memCtx()
+    await markViewing(ctx, "codex", SESSION)
+    clock.at(clock.now() + 50, () => markViewing(ctx, "codex", SESSION))
+    clock.at(clock.now() + 100, () => stopViewing(ctx, "codex", SESSION))
+    expect(await awaitApproval(ctx, codex())).toEqual(denied)
+    // Closed means closed: the next call is the agent's own matter again.
+    expect(await awaitApproval(ctx, codex())).toBeNull()
+  })
+
+  test("is refused when only a task's row showed it, which renews no view", async () => {
+    const { ctx, clock } = memCtx()
+    await markViewing(ctx, "codex", SESSION)
+    await clock.sleep(60_000)
+    let shown = 0
+    clock.at(clock.now() + 1_000, async () => {
+      shown = (await listPending(ctx, "codex", SESSION)).length
+    })
+    expect(await awaitApproval(ctx, codex())).toEqual(denied)
+    expect(shown).toBe(1)
+  })
+
+  test("a page that crashed costs one refusal, not every later call", async () => {
+    const { ctx, clock } = memCtx()
+    await markViewing(ctx, "codex", SESSION)
+    await clock.sleep(VIEW_LEASE_MS + 1_000)
+    const start = clock.now()
+    expect(await awaitApproval(ctx, codex())).toEqual(denied)
+    expect(clock.now() - start).toBeLessThanOrEqual(VIEW_CONFIRM_MS + 500)
+    const asked = clock.now()
+    expect(await awaitApproval(ctx, codex())).toBeNull()
+    expect(clock.now()).toBe(asked)
+    // A page that is still there says so with its next read.
+    await markViewing(ctx, "codex", SESSION)
+    expect(await isOpen(ctx, "codex", SESSION)).toBe(true)
+  })
+
+  test("goes on as without QualityLayer where no view was open, or the person chose the reviewer", async () => {
+    const { ctx, fs } = memCtx()
+    expect(await awaitApproval(ctx, codex())).toBeNull()
+    expect(fs.files.size).toBe(0)
+    const chosen = await viewed(5_000, ({ ctx, clock }) => {
+      clock.at(clock.now() + 5_100, () => stopViewing(ctx, "codex", SESSION))
+    })
+    expect(await awaitApproval(chosen.ctx, codex({ unanswered: "reviewer" }))).toBeNull()
   })
 })

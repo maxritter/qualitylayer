@@ -1,4 +1,4 @@
-// Wave C1 Factories: stage-scoped Standard Config with honest rollback, stale validation clearing,
+// Factories: the settings by stage, stale validation clearing,
 // session drafts that survive leaving the page, the 9-blueprint gallery, route-owned factory
 // switching (no revert to Standard), copy collision protection and the factories route.
 
@@ -11,16 +11,13 @@ import type {
   FactoryStageDef,
   FactoryTeammateReadiness,
 } from "../../src/factory-contracts.ts"
-import type { StandardDefaultsApi, StandardDefaultsState } from "../../src/ui/api-factories.ts"
 import builtins from "../../src/ui/demo/factory-builtins.json"
 import { mountDom, type Rtl, unmountDom } from "../helpers/dom.ts"
 
 const rtl: Rtl = await mountDom()
-const { ApiError } = await import("../../src/ui/http.ts")
-const { standardConfigGroups, patchFor, humanizeKey, paramHint } = await import(
+const { standardConfigGroups, humanizeKey } = await import(
   "../../src/ui/factory/standard-config.ts"
 )
-const { FactoryStandardConfig } = await import("../../src/ui/factory/FactoryStandardConfig.tsx")
 const { FactoryBlueprint } = await import("../../src/ui/factory/FactoryBlueprint.tsx")
 const { FactoryDirectory } = await import("../../src/ui/factory/FactoryDirectory.tsx")
 const { FactoryPage } = await import("../../src/ui/factory/FactoryPage.tsx")
@@ -155,21 +152,6 @@ function standardSpec(values: Record<string, string | boolean> = {}): FactorySpe
   } as unknown as FactorySpec
 }
 
-function defaultsState(spec: FactorySpec, revision = "r1"): StandardDefaultsState {
-  return {
-    scope: "personal",
-    parameters: {},
-    personal: {},
-    project: {},
-    builtin: Object.fromEntries(
-      Object.entries(standardSpec().parameters).map(([k, d]) => [k, d.default]),
-    ),
-    spec,
-    revision,
-    overlayRevision: revision,
-  }
-}
-
 /** The Blueprint with nothing chosen, as Standard opens. */
 const drawn = {
   runs: [],
@@ -189,7 +171,7 @@ const drawn = {
   onOpenDefinitionFile: () => {},
 }
 
-describe("Standard Config grouping", () => {
+describe("the settings of Standard", () => {
   test("orders Plan → Implement → Verify, hides superseded keys and nests scanners", () => {
     const groups = standardConfigGroups(standardSpec())
     expect(groups.map((g) => g.label)).toEqual(["Plan", "Implement", "Verify"])
@@ -215,14 +197,6 @@ describe("Standard Config grouping", () => {
     expect(humanizeKey("scanRiskyCode")).toBe("Scan risky code")
   })
 
-  test("an approval on Skip no longer says the person approves", () => {
-    const { planApproval, finalApproval } = standardSpec().parameters
-    if (!planApproval || !finalApproval) throw new Error("Missing approvals")
-    expect(paramHint(planApproval, "ask")).toContain("You approve")
-    expect(paramHint(planApproval, "skip")).toBe("The agent builds the plan without asking you.")
-    expect(paramHint(finalApproval, "skip")).toContain("without your approval")
-  })
-
   test("the drawing leaves out an approval on Skip", () => {
     const labels = (choice: string) => {
       const base = builtins.factories["ql/standard"].spec as unknown as FactorySpec
@@ -239,88 +213,6 @@ describe("Standard Config grouping", () => {
     expect(labels("ask")).toContain("Plan approval")
     expect(labels("skip")).not.toContain("Plan approval")
     expect(labels("skip")).toContain("Final approval")
-  })
-
-  test("Final approval Skip also skips Plan approval", () => {
-    expect(patchFor("finalApproval", "skip", standardSpec())).toEqual({
-      finalApproval: "skip",
-      planApproval: "skip",
-    })
-  })
-})
-
-function ConfigHarness({ api }: { api: StandardDefaultsApi }) {
-  const [filter, setFilter] = useState("")
-  return (
-    <FactoryStandardConfig
-      spec={standardSpec()}
-      project={null}
-      api={api}
-      stageFilter={filter}
-      onStageFilter={setFilter}
-      onRefineWithAgent={() => {}}
-      onCopyToRepository={() => {}}
-    />
-  )
-}
-
-describe("Standard Config saving", () => {
-  test("a refused save rolls back to the saved value and says why beside the row", async () => {
-    const writes: unknown[] = []
-    const api: StandardDefaultsApi = {
-      read: async () => defaultsState(standardSpec()),
-      write: async (_t, patch) => {
-        writes.push(patch)
-        throw new ApiError("Reload Standard defaults before saving.", 409, "conflict")
-      },
-      reset: async () => defaultsState(standardSpec()),
-    }
-    rtl.render(<ConfigHarness api={api} />)
-    const group = await rtl.screen.findByRole("radiogroup", { name: "Design review" })
-    const always = rtl.within(group).getByRole("radio", { name: "Always" })
-    rtl.fireEvent.click(always)
-    await rtl.screen.findByTestId("standard-save-error-designReview")
-    expect(writes).toEqual([{ designReview: "always" }])
-    expect(rtl.within(group).getByRole("radio", { name: "Off" }).getAttribute("aria-checked")).toBe(
-      "true",
-    )
-    expect(always.getAttribute("aria-checked")).toBe("false")
-    expect(rtl.screen.getByTestId("standard-save-banner").textContent).toContain("not saved")
-    expect(rtl.screen.getByRole("button", { name: "Reapply my choice" })).toBeTruthy()
-  })
-
-  test("a successful save shows the server's value and Saved", async () => {
-    const api: StandardDefaultsApi = {
-      read: async () => defaultsState(standardSpec()),
-      write: async () => defaultsState(standardSpec({ designReview: "always" }), "r2"),
-      reset: async () => defaultsState(standardSpec()),
-    }
-    rtl.render(<ConfigHarness api={api} />)
-    const group = await rtl.screen.findByRole("radiogroup", { name: "Design review" })
-    rtl.fireEvent.click(rtl.within(group).getByRole("radio", { name: "Always" }))
-    await rtl.screen.findByText("Saved · new tasks use it")
-    expect(
-      rtl.within(group).getByRole("radio", { name: "Always" }).getAttribute("aria-checked"),
-    ).toBe("true")
-    expect(rtl.screen.queryByText("Approval cadence")).toBeNull()
-  })
-
-  test("the stage filter shows only that stage, and All stages brings every stage back", async () => {
-    const api: StandardDefaultsApi = {
-      read: async () => defaultsState(standardSpec()),
-      write: async () => defaultsState(standardSpec()),
-      reset: async () => defaultsState(standardSpec()),
-    }
-    const { container } = rtl.render(<ConfigHarness api={api} />)
-    const filter = await rtl.screen.findByRole("radiogroup", { name: "Show settings for" })
-    rtl.fireEvent.click(rtl.within(filter).getByRole("radio", { name: "Verify" }))
-    await rtl.waitFor(() =>
-      expect(
-        [...container.querySelectorAll("[data-stage]")].map((n) => n.getAttribute("data-stage")),
-      ).toEqual(["verify"]),
-    )
-    rtl.fireEvent.click(rtl.screen.getByRole("button", { name: "All stages" }))
-    await rtl.waitFor(() => expect(container.querySelectorAll("[data-stage]").length).toBe(3))
   })
 })
 
@@ -725,7 +617,7 @@ function fakeFactoryApi(opts: { delay?: (id: string) => number } = {}) {
 }
 
 describe("Factory Studio", () => {
-  test("Let Git see it uses the displayed digest and refreshes after a conflict", async () => {
+  test("Stop ignoring it uses the displayed digest and refreshes after a conflict", async () => {
     const { api } = fakeFactoryApi()
     const get = api.get
     const sent: (string | null)[] = []
@@ -745,7 +637,7 @@ describe("Factory Studio", () => {
       throw new Error(".gitignore changed on disk.")
     }
     rtl.render(<FactoryPage projectId="p1" initialFactoryId="team" api={api} />)
-    const apply = async () => rtl.fireEvent.click(await rtl.screen.findByText("Let Git see it"))
+    const apply = async () => rtl.fireEvent.click(await rtl.screen.findByText("Stop ignoring it"))
     await apply()
     await rtl.screen.findByText(".gitignore changed on disk.")
     await apply()
@@ -824,6 +716,72 @@ describe("Factory Studio", () => {
       expect((await rtl.screen.findByTestId("factory-not-found")).textContent).toContain("gone")
       view.unmount()
     }
+  })
+
+  describe("an address with a factory's bare name", () => {
+    const opened = async (factoryId: string, over: object = {}) => {
+      const went: unknown[] = []
+      function Host() {
+        const [at, setAt] = useState<{ factoryId?: string; project?: string }>({
+          factoryId,
+          project: "p1",
+        })
+        return (
+          <FactoryPage
+            projectId={at.project ?? ""}
+            {...(at.factoryId ? { initialFactoryId: at.factoryId } : {})}
+            api={fakeFactoryApi().api}
+            onNavigate={(next, replace) => {
+              went.push([next, replace])
+              setAt(next)
+            }}
+            {...over}
+          />
+        )
+      }
+      rtl.render(<Host />)
+      return went
+    }
+
+    test("opens the built-in one of that name, under its real address", async () => {
+      const went = await opened("standard", { projectGuessed: true })
+      await rtl.screen.findByTestId("factory-panel")
+      expect(rtl.screen.getByRole("heading", { level: 1 }).textContent).toBe("Standard")
+      expect(rtl.screen.queryByTestId("factory-not-found")).toBeNull()
+      // The repository was only guessed for the unknown name: Standard is not opened for it.
+      expect(went).toEqual([[{ factoryId: "ql/standard" }, true]])
+    })
+
+    test("keeps a repository the address names, and a repository's own factory comes first", async () => {
+      const named = await opened("standard")
+      await rtl.screen.findByTestId("factory-panel")
+      expect(named).toEqual([[{ project: "p1", factoryId: "ql/standard" }, true]])
+      rtl.cleanup()
+      const { api } = fakeFactoryApi()
+      const list = api.list
+      api.list = async (...asked) => {
+        const listed = await list(...asked)
+        const extra = { ...builtinEntries[1], id: "ql/team" } as FactoryDiscoveryEntry
+        return { ...listed, factories: [...listed.factories, extra] }
+      }
+      const went = await opened("team", { api })
+      await rtl.screen.findByTestId("factory-panel")
+      expect(rtl.screen.getByRole("heading", { level: 1 }).textContent).toBe("Team")
+      expect(went).toEqual([])
+    })
+
+    test("a name nobody has gets no title of its own, and leads back to Factories", async () => {
+      const went = await opened("nope")
+      const page = await rtl.screen.findByTestId("factory-not-found")
+      expect(rtl.screen.getByRole("heading", { level: 1 }).textContent).toBe("Factory not found")
+      expect(page.textContent).toContain("nope")
+      expect(rtl.screen.queryByRole("tab")).toBeNull()
+      expect(rtl.screen.getByTestId("factory-switch").getAttribute("aria-label")).toBe(
+        "Switch factory",
+      )
+      rtl.fireEvent.click(rtl.within(page).getByRole("button", { name: "All factories" }))
+      expect(went).toEqual([[{}, undefined]])
+    })
   })
 
   test("an unsaved YAML draft survives leaving Factories and returns with its Unsaved mark", async () => {

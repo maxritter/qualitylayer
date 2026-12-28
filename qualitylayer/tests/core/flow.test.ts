@@ -31,7 +31,7 @@ describe("the steps", () => {
     expect(FLOW_STEPS.filter((s) => s.you !== null).map((s) => s.id)).toEqual(["plan", "verify"])
     expect(APPROVAL_STEPS).toEqual(["plan", "verify"])
     expect(FLOW_STEPS.find((s) => s.id === "implement")?.caption).toBe(
-      "Agents cut it into slices and build it test first.",
+      "Agents split it into steps and build it test first.",
     )
   })
 

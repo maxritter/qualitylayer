@@ -83,7 +83,7 @@ export async function world(options: { offline?: boolean } = {}): Promise<World>
       await mkdir(hooks)
       await appendFile(
         join(dir, ".git", "config"),
-        `\n[user]\n\temail = test@example.com\n\tname = Test\n[commit]\n\tgpgsign = false\n[core]\n\thooksPath = ${JSON.stringify(hooks)}\n`,
+        `\n[gc]\n\tauto = 0\n[maintenance]\n\tauto = false\n[user]\n\temail = test@example.com\n\tname = Test\n[commit]\n\tgpgsign = false\n[core]\n\thooksPath = ${JSON.stringify(hooks)}\n`,
       )
       const write = async (files: Record<string, string>) => {
         for (const [path, text] of Object.entries(files)) {

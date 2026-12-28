@@ -59,6 +59,8 @@ function work(...rects: Rect[]): Camera {
   return { x: 100, y: bottom <= seen ? seen / 2 : Math.min(100 - seen / 2, bottom - seen / 2), s };
 }
 const TOP = work();
+/** The part of a tall pane that shows from the top, so its highlight closes inside the picture. */
+const shown = (r: Rect): Rect => ({ ...r, h: Math.min(r.h, 100 / TOP.s - 1 - r.y) });
 const idea = windowRect(BOARD.idea);
 const planning = windowRect(BOARD.planning);
 const picked = centre(idea);
@@ -73,14 +75,14 @@ const around = (a: Rect, b: Rect): Rect => {
 
 /**
  * Board positions come from the handoff captured with record-showcase.mjs --board.
- * The walkthrough opens on the whole App and moves into the work area, where it stays, except for Code,
- * which fills the window. The approval in the header leads from step to step. After the pull request it
- * shows the whole App again.
+ * The walkthrough opens on the whole App and moves into the work area, where it stays: Code is a tab
+ * beside the steps, so it opens under the same two rows. The approval in the header leads from step to
+ * step. After the pull request it shows the whole App again.
  */
 function build(): Chapter[] {
   const r = rect;
   const lead = around(r("plan", "title"), r("plan", "lead")), views = r("plan-screen", "views"), approvePlan = r("plan-screen", "approve", 3);
-  const item = r("implement", "item", 1), code = r("implement", "code", 3), diff = r("implement-code", "diff", -4);
+  const item = r("implement", "item", 1), code = r("implement", "code", 3), diff = shown(r("implement-code", "diff", -4));
   const facts = r("verify", "facts"), proof = r("verify-proof", "proof", 8), approve = r("verify-proof", "approve", 3);
   const create = r("approved", "create", 3), list = r("pull-request", "list", 3);
   // The cursor moves to point at what lights up, so it never rests on the button it clicked.
@@ -108,11 +110,11 @@ function build(): Chapter[] {
       ...press(10100, approvePlan, screenCam), [11200, "mark", approvePlan], [12050, "mark", null]] },
     { id: "implement", dur: 8600, beats: [
       [0, "shot", "implement"], [0, "say", "implement"],
-      // One short list, and the code beside it while the agents work.
+      // The task in work, and the code beside it while the agents build.
       ...show(1000, item),
-      ...press(3000, code), [4000, "shot", "implement-code"], [4000, "cam", null, 650],
+      ...press(3000, code), [4000, "shot", "implement-code"],
       ...show(5000, diff),
-      [8000, "mark", null], [8100, "cam", TOP, 480]] },
+      [8000, "mark", null]] },
     { id: "verify", dur: 14600, beats: [
       [0, "shot", "verify"], [0, "say", "verify"],
       ...show(1000, facts),

@@ -23,8 +23,8 @@ test("a step of the build opens to its words and tasks with pointer and keyboard
     const slice = detail.timeline?.slices[0]
     const first = slice?.tasks[0]
     if (!slice || !first) throw new Error("saved slice metadata is missing")
-    const row = '[data-testid="stage-item"]'
-    const head = `${row} button.sl-head`
+    const row = '[data-testid="slice"]'
+    const head = `${row} button.ib-head`
     const expanded = `document.querySelector(${JSON.stringify(head)})?.getAttribute("aria-expanded")`
     for (const width of [1440, 1100])
       for (const theme of ["light", "dark"]) {
@@ -34,17 +34,16 @@ test("a step of the build opens to its words and tasks with pointer and keyboard
         )
         await page.viewport(width, 900)
         await page.waitFor(
-          `document.documentElement.dataset.theme === ${JSON.stringify(theme)} && ${expanded} === "false"`,
+          `document.documentElement.dataset.theme === ${JSON.stringify(theme)} && ${expanded} === "true"`,
         )
-        await page.click(head)
-        await page.waitFor(`${expanded} === "true"`)
+        // The step the build is at stands open.
         const text = await page.evaluate<string>(
           `document.querySelector(${JSON.stringify(row)}).textContent`,
         )
         expect(text).toContain(slice.title)
         expect(text).toContain(first.title)
-        // The trusted click focuses the row; Enter toggles its real disclosure twice.
-        await page.press("Enter")
+        // The trusted click focuses the row; Enter toggles its real disclosure back.
+        await page.click(head)
         await page.waitFor(`${expanded} === "false"`)
         await page.press("Enter")
         await page.waitFor(`${expanded} === "true"`)
@@ -101,19 +100,20 @@ function largerBuildCards() {
   )
 }
 
-test("every step of the build is listed, closed, on Plan → Implement and on return from Verify", async () => {
+test("every step of the build is listed, at most the one in work open, on Plan → Implement and on return from Verify", async () => {
   const chrome = findChrome()
   if (!chrome) throw new Error("Chrome is required for Implement navigation proof")
   const repo = await tmpRepo()
   const server = await startCockpit(repo)
   const browser = await launchChrome(chrome, { window: { width: 1440, height: 900 } })
-  const selector = (step: string) => `button.q-tab[data-step="${step}"]`
+  const selector = (step: string) => `nav button[data-step="${step}"]`
   const selected = (step: string) =>
     `document.querySelector(${JSON.stringify(`${selector(step)}[aria-current="step"]`)})`
-  const steps = '[data-testid="stage-list"] button.sl-head'
-  const allClosed = `(() => {
+  const steps = '[data-testid="board"] button.ib-head'
+  const allListed = `(() => {
     const buttons = [...document.querySelectorAll(${JSON.stringify(steps)})];
-    return buttons.length === 7 && buttons.every(button => button.getAttribute('aria-expanded') === 'false' && button.getBoundingClientRect().height > 0);
+    const open = buttons.filter(button => button.getAttribute('aria-expanded') === 'true');
+    return buttons.length === 7 && open.length <= 1 && buttons.every(button => button.getBoundingClientRect().height > 0);
   })()`
   let page: Page | null = null
   let firstEntry = false
@@ -137,15 +137,16 @@ test("every step of the build is listed, closed, on Plan → Implement and on re
           await page.waitFor(selected("plan"))
           await page.click(selector("implement"))
           await page.waitFor(
-            `${selected("implement")} && document.querySelector('[data-testid="stage-list-empty"]') && !document.querySelector('[data-testid="stage-list"]')`,
+            `${selected("implement")} && document.querySelector('[data-testid="stage-list-empty"]') && !document.querySelector('[data-testid="board"]')`,
           )
         }
         if (label === "implement" && page !== null && !firstEntry) {
           await page.click(selector("implement"))
-          await page.waitFor(`${selected("implement")} && ${allClosed}`)
-          await page.click(steps)
+          await page.waitFor(`${selected("implement")} && ${allListed}`)
+          const last = `[data-slice="7"] button.ib-head`
+          await page.click(last)
           await page.waitFor(
-            `document.querySelector(${JSON.stringify(steps)})?.getAttribute("aria-expanded") === "true"`,
+            `document.querySelector(${JSON.stringify(last)})?.getAttribute("aria-expanded") === "true"`,
           )
           firstEntry = true
         }
@@ -159,7 +160,7 @@ test("every step of the build is listed, closed, on Plan → Implement and on re
             `${selected("verify")} && document.querySelector('[data-testid="step-page"][data-step="verify"]')`,
           )
           await press("implement")
-          await page.waitFor(`${selected("implement")} && ${allClosed}`)
+          await page.waitFor(`${selected("implement")} && ${allListed}`)
           expect(page.errors).toEqual([])
           returned = true
         }

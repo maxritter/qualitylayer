@@ -9,6 +9,8 @@ import { detail } from "../helpers/uiFixtures.ts"
 
 const rtl: Rtl = await mountDom()
 const { RecordReader } = await import("../../src/ui/docs/RecordReader.tsx")
+const { loadTaskBars } = await import("../helpers/task-bars.tsx")
+const TaskBars = await loadTaskBars()
 const { generatedSections } = await import("../../src/ui/docs/RecordDocument.tsx")
 const { api, interactionApi } = await import("../../src/ui/api.ts")
 const { demoDescription } = await import("../../src/ui/demo/task/description.ts")
@@ -65,6 +67,7 @@ describe("the Reader shows the body with its outline", () => {
   test("every section is in the outline, and the three generated ones are tagged", async () => {
     const view = rtl.render(
       <RecordReader surface={surfaceWith({ record: async () => olderBody() })} path={PATH} />,
+      { wrapper: TaskBars },
     )
     const outline = await view.findByTestId("doc-outline")
     const all = [...outline.querySelectorAll<HTMLElement>("li > button")]
@@ -85,8 +88,9 @@ describe("the Reader shows the body with its outline", () => {
     expect(tagged.map((e) => e.getAttribute("title")?.split(" · ")[0])).toEqual(GENERATED)
     for (const entry of tagged) expect(entry.getAttribute("title")).toContain("generated")
     expect(outline.querySelectorAll("[data-testid=generated-tag]")).toHaveLength(3)
-    expect(view.getByTestId("record-reader").textContent).toContain(PATH)
-    expect(view.getByTestId("record-reader").textContent).toContain("Read only")
+    // The task's first row names it, leads back and says that it is only read.
+    expect(view.getByRole("button", { name: "Back to the step" }).textContent).toBe(PATH)
+    expect(view.getByTestId("task-facts").textContent).toContain("Read only")
   })
 
   test("the body itself reads in the Reader, every section in file order", async () => {
@@ -106,7 +110,9 @@ describe("the Reader shows the body with its outline", () => {
     expect(at.every((n) => n >= 0)).toBe(true)
     expect(at).toEqual([...at].sort((a, b) => a - b))
     // What QualityLayer wrote is in the body as the pull request gets it.
-    expect(page.trimEnd().endsWith("As planned.")).toBe(true)
+    expect(
+      page.trimEnd().endsWith("No file outside the task cards, no amendment to the approved Plan."),
+    ).toBe(true)
   })
 
   test("the App reads it through the task's docs route, as every record", async () => {

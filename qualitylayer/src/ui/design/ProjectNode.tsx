@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react"
 import type { ResolvedProjectNode } from "../../core/design/project-components.ts"
-import type { ArtifactFidelity, ScreenPartLink } from "../../core/design/schema.ts"
+import type { ScreenPartLink } from "../../core/design/schema.ts"
 import { validateWireframeSvg } from "../../core/design/svg-sanitize.ts"
 import { layoutStyle } from "./design-styles.ts"
 import { ProjectAccordion, ProjectPages, ProjectTable } from "./project-component-collections.tsx"
@@ -16,7 +16,6 @@ import { ProjectChart } from "./project-component-static.tsx"
 import { ProjectCalendar } from "./project-component-surfaces.tsx"
 
 export type RenderOptions = {
-  fidelity: ArtifactFidelity
   playHotspots: boolean
   instancePath?: string
   exporting?: boolean
@@ -56,13 +55,13 @@ function ComponentView(input: ComponentPartProps): ReactNode {
   return View ? <View {...input} /> : null
 }
 
-function customDrawing(part: ResolvedProjectNode, fidelity: ArtifactFidelity) {
+function customDrawing(part: ResolvedProjectNode) {
   const drawing = part.component?.drawing
   if (!drawing) return null
   const candidate =
     drawing.looks?.[part.variant] ??
     drawing.looks?.[part.state] ??
-    drawing.looks?.[fidelity] ??
+    drawing.looks?.high ??
     drawing.svg
   const checked = validateWireframeSvg(candidate)
   if (!checked.ok) return <ComponentUnavailable part={{ ...part, status: "invalid" }} />
@@ -139,7 +138,7 @@ function componentContent({ part, options, children, slots, press }: ContentProp
   const { props, component, body } = part
   if (component?.shadcn === "Area")
     return children ?? <div className="ql-pc-area">{print(props.name, "Content")}</div>
-  if (component?.shadcn === "custom") return customDrawing(part, options.fidelity)
+  if (component?.shadcn === "custom") return customDrawing(part)
   if (body)
     return (
       <>
@@ -151,7 +150,6 @@ function componentContent({ part, options, children, slots, press }: ContentProp
   return (
     <ComponentView
       part={part}
-      fidelity={options.fidelity}
       play={options.playHotspots}
       exporting={options.exporting}
       slots={slots}
@@ -199,7 +197,7 @@ function SimpleCard({
       onClick={() => press()}
     >
       <strong>{label}</strong>
-      <CardDetail part={part} fidelity={options.fidelity} />
+      <CardDetail part={part} />
     </button>
   )
 }

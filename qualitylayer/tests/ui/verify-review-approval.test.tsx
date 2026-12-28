@@ -50,10 +50,10 @@ test("stopped or absent agent and unconfirmed outcomes do not add consent contro
   const { props, decision } = surface()
   const view = rtl.render(<ReviewApproval surface={props} />)
   expect(view.queryAllByRole("checkbox")).toHaveLength(0)
-  expect(view.getAllByRole("button", { name: /^Approve$/ })).toHaveLength(1)
-  expect(view.getByRole("button", { name: /^Approve$/ }).hasAttribute("disabled")).toBe(false)
+  expect(view.getAllByRole("button", { name: "Approve result" })).toHaveLength(1)
+  expect(view.getByRole("button", { name: "Approve result" }).hasAttribute("disabled")).toBe(false)
   expect(view.queryByRole("button", { name: "Give feedback" })).toBeNull()
-  rtl.fireEvent.click(view.getByRole("button", { name: /^Approve$/ }))
+  rtl.fireEvent.click(view.getByRole("button", { name: "Approve result" }))
   await rtl.waitFor(() => expect(decision).toHaveBeenCalledWith("approved", undefined, "only"))
   expect(view.queryByRole("textbox")).toBeNull()
 })
@@ -77,13 +77,13 @@ test("only a comment that still waits asks before the approval, never an answere
     <ReviewApproval surface={{ ...props, task: { ...props.task, comments: comments as never } }} />
   )
   const view = rtl.render(at([...settled, line("waits", { ask: "change" })]))
-  rtl.fireEvent.click(view.getByRole("button", { name: /^Approve$/ }))
+  rtl.fireEvent.click(view.getByRole("button", { name: "Approve result" }))
   expect(view.getByText("Unsent review feedback")).toBeTruthy()
   rtl.fireEvent.click(view.getByRole("button", { name: "Back" }))
   expect(decision).not.toHaveBeenCalled()
   view.rerender(at(settled))
   await rtl.waitFor(() => expect(view.queryByText("Unsent review feedback")).toBeNull())
-  rtl.fireEvent.click(view.getByRole("button", { name: /^Approve$/ }))
+  rtl.fireEvent.click(view.getByRole("button", { name: "Approve result" }))
   await rtl.waitFor(() => expect(decision).toHaveBeenCalledTimes(1))
 })
 
@@ -112,7 +112,7 @@ test("a waiting comment goes back instead of the approval, or is removed before 
     },
   } as unknown as TaskSurfaceProps
   const view = rtl.render(<ReviewApproval surface={held} />)
-  rtl.fireEvent.click(view.getByRole("button", { name: /^Approve$/ }))
+  rtl.fireEvent.click(view.getByRole("button", { name: "Approve result" }))
   const send = view.getByRole("button", { name: "Send feedback instead" })
   rtl.fireEvent.click(send)
   await view.findByText("Could not send review comments.")
@@ -125,7 +125,7 @@ test("a waiting comment goes back instead of the approval, or is removed before 
     ["changes", undefined],
   ])
   calls.length = 0
-  rtl.fireEvent.click(view.getByRole("button", { name: /^Approve$/ }))
+  rtl.fireEvent.click(view.getByRole("button", { name: "Approve result" }))
   rtl.fireEvent.click(view.getByRole("button", { name: "Discard notes and approve" }))
   await view.findByRole("button", { name: "Approved" })
   expect(calls).toEqual([
@@ -138,7 +138,7 @@ test("failed decision retains an enabled retry and sends approval again", async 
   const { props } = surface()
   const decision = mock(async () => false)
   const view = rtl.render(<ReviewApproval surface={{ ...props, onReviewDecision: decision }} />)
-  rtl.fireEvent.click(view.getByRole("button", { name: /^Approve$/ }))
+  rtl.fireEvent.click(view.getByRole("button", { name: "Approve result" }))
   await view.findByText("Not saved. Your review is kept.")
   const retry = view.getByRole("button", { name: "Try again" })
   expect(retry.hasAttribute("disabled")).toBe(false)
@@ -155,7 +155,7 @@ test("Approve is plain and never pushes, even where the server could open a pull
   // Max, 11 Nov 2026: no options menu and no Approve and create PR; the Pull request button does that.
   expect(view.queryByRole("button", { name: "Approval options" })).toBeNull()
   expect(view.queryByText(/Approve and create PR/)).toBeNull()
-  rtl.fireEvent.click(view.getByRole("button", { name: /^Approve$/ }))
+  rtl.fireEvent.click(view.getByRole("button", { name: "Approve result" }))
   await rtl.waitFor(() => expect(decision).toHaveBeenCalledWith("approved", undefined, "only"))
 })
 
@@ -167,7 +167,7 @@ test("a thrown approval error retains its cause and the kept-review retry", asyn
     return true
   })
   const view = rtl.render(<ReviewApproval surface={{ ...props, onReviewDecision: decision }} />)
-  rtl.fireEvent.click(view.getByRole("button", { name: /^Approve$/ }))
+  rtl.fireEvent.click(view.getByRole("button", { name: "Approve result" }))
   await view.findByText("Not saved. Your review is kept.")
   expect(view.queryByText(/Connection interrupted/)).toBeNull()
   rtl.fireEvent.click(view.getByRole("button", { name: "Approval error details" }))
@@ -179,7 +179,7 @@ test("a thrown approval error retains its cause and the kept-review retry", asyn
 test("direct API approval preserves the displayed revision without a checklist", async () => {
   const { props, gate } = surface()
   const view = rtl.render(<ReviewApproval surface={{ ...props, onReviewDecision: undefined }} />)
-  rtl.fireEvent.click(view.getByRole("button", { name: /^Approve$/ }))
+  rtl.fireEvent.click(view.getByRole("button", { name: "Approve result" }))
   await rtl.waitFor(() =>
     expect(gate).toHaveBeenCalledWith(props.task.id, "approved", undefined, "final-1", "only", {
       revision: "current-revision",

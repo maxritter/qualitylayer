@@ -15,7 +15,7 @@ import { FLOW_STEPS } from "../../core/flow.ts"
 import { StepGlyph } from "../shell/StepTrack.tsx"
 import "./factories-intro.css"
 
-/** The announcement of version 16: what is new, and what stays the same. */
+/** The announcement of factories: what is new, and what stays the same. */
 export const STORY_URL = "https://qualitylayer.dev/blog/software-factories-as-code"
 
 /** A few of the built-in factories, each with the work it is made for. */
@@ -90,13 +90,13 @@ export function FactoriesIntro({
             <li>
               <SlidersHorizontalIcon size={16} aria-hidden="true" />
               <b>Your own</b>
-              <span>Your stages, checks, reviews and approvals</span>
+              <span>Your stages, who works in each, and what waits for you</span>
             </li>
           </ul>
         </section>
         <footer className="fin-foot">
           <a className="q-link" href={STORY_URL} target="_blank" rel="noopener noreferrer">
-            The story of version 16
+            Read the story
             <ExternalLinkIcon size={13} aria-hidden="true" />
           </a>
           <button type="button" className="q-btn quiet" onClick={close}>

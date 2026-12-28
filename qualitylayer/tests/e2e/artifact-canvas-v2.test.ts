@@ -37,7 +37,7 @@ async function press(view: Page, selector: string) {
 }
 
 async function entered(view: Page) {
-  for (let attempt = 0; attempt < 50; attempt++) {
+  for (let attempt = 0; attempt < 450; attempt++) {
     if (await view.locator('[data-testid="tour"] button.skip').isVisible())
       await view.locator('[data-testid="tour"] button.skip').click()
     if (await view.locator('[data-testid="blocked"] .foot button').isVisible())

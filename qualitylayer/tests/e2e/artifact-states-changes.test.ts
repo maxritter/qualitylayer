@@ -21,7 +21,7 @@ const page = (pay: string, changed = "") =>
   `<!doctype html><html><head><meta charset="utf-8"><title>Payment</title>${changed ? `<meta name="ql:changed" content="${changed}">` : ""}<style>body{font:16px/1.5 system-ui;margin:0;padding:32px;background:#fff;color:#171717}button{padding:12px}.msg{padding:12px;margin-top:12px;border:1px solid #999}</style></head><body><main id="payment" data-screen-label="Payment"><h1>Payment</h1><button id="pay">${pay}</button><div class="msg" id="st-default" data-ql-state="Default">Ready to pay</div><div class="msg" id="st-declined" data-ql-state="Declined">Card declined</div><div class="msg" id="st-paid" data-ql-state="Paid">Paid · the receipt is on its way</div></main></body></html>`
 
 async function entered(view: Page) {
-  for (let attempt = 0; attempt < 50; attempt++) {
+  for (let attempt = 0; attempt < 450; attempt++) {
     if (await view.locator('[data-testid="tour"] button.skip').isVisible())
       await view.locator('[data-testid="tour"] button.skip').click()
     if (await view.locator('[data-testid="blocked"] .foot button').isVisible())

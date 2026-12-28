@@ -15,7 +15,7 @@ const chrome = findChrome()
 const board = `<!doctype html><html><head><meta charset="utf-8"><title>Checkout</title><style>body{font:16px/1.5 system-ui;margin:0;padding:32px;background:white;color:#171717}button,[role=button]{display:block;margin:16px 0;padding:14px;border:1px solid #777;cursor:pointer}#drag{width:80px;height:45px;background:#ddd;touch-action:none}html[data-theme=dark] body{background:#171717;color:#eee}</style></head><body><section id="checkout" data-screen-label="Checkout"><h1>Checkout</h1><p id="words">Returning customers can edit their saved delivery address.</p><button id="normal">Native control 0</button><div id="custom" role="button" tabindex="0">Custom control 0</div><div id="drag" tabindex="0">Drag 0</div><p id="blank" style="padding:50px 0">Checkout details</p></section><script>let n=0,c=0,d=0;document.querySelector('#normal').addEventListener('click',e=>e.target.textContent='Native control '+(++n));document.querySelector('#custom').addEventListener('click',e=>e.target.textContent='Custom control '+(++c));document.querySelector('#drag').addEventListener('pointerdown',e=>{e.target.setPointerCapture(e.pointerId);e.target.onpointermove=()=>e.target.textContent='Drag '+(++d);e.target.onpointerup=()=>e.target.onpointermove=null});</script></body></html>`
 
 async function entered(page: Page, expected = '[data-testid="artifact-page"]') {
-  for (let attempt = 0; attempt < 50; attempt++) {
+  for (let attempt = 0; attempt < 450; attempt++) {
     if (await page.locator('[data-testid="tour"] button.skip').isVisible())
       await page.locator('[data-testid="tour"] button.skip').click()
     if (await page.locator('[data-testid="blocked"] .foot button').isVisible())

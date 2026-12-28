@@ -48,27 +48,35 @@ export const PAGE_TOPICS: Record<PageSurface, readonly PageTopic[]> = {
   verify: [
     {
       title: "Screens as built",
-      hint: "Every screen and state the Plan showed, as recorded in the running product.",
+      hint: "Screenshots or output recorded while testing, each with what it shows, before beside after.",
+    },
+    {
+      title: "How it works now",
+      hint: "A simple diagram of the built parts, with what this change touched marked.",
+    },
+    {
+      title: "Checked",
+      hint: "One table: the tests, the run in the real product, code health, security and each review, with results.",
+    },
+    {
+      title: "Agents and models",
+      hint: "Which agents and models built the change and which reviewed it.",
+    },
+    {
+      title: "Where to look",
+      hint: "The size in source and in tests, and the few files worth reading closely.",
+    },
+    {
+      title: "For the reviewer",
+      hint: "Choices somebody may see differently, known limits, and what has to be merged first.",
     },
     {
       title: "Different from the Plan",
       hint: "What the Plan showed, what was built, and why.",
     },
     {
-      title: "How it works now",
-      hint: "A diagram of the built parts, with what this change touched marked.",
-    },
-    {
-      title: "What was tested",
-      hint: "The cases as they really ran, what came out, and what turned up and works now.",
-    },
-    {
       title: "Before and after in numbers",
       hint: "What was measured, against which limit or earlier value.",
-    },
-    {
-      title: "Good to know",
-      hint: "Limits that change how it can be used, and what to do for the release.",
     },
   ],
 }

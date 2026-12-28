@@ -73,7 +73,9 @@ describe("every built-in factory", () => {
     )
     for (const { spec, texts } of await builtins())
       for (const [id, stage] of Object.entries(spec.blueprint.stages)) {
-        const [, wanted = ""] = stageText(runOf(spec, id, texts), id).split("**This factory wants")
+        const [, wanted = ""] = stageText(runOf(spec, id, texts), id).split(
+          "**The people here have their own template",
+        )
         expect(wanted, `${spec.id} ${id}`).not.toMatch(/exact command\b/i)
         // The reviewers of a Verify start after its page is drawn: it cannot show their verdicts.
         const later = !Object.values(spec.blueprint.stages).some((s) => s.surface === "reviews")
@@ -120,9 +122,9 @@ describe("the instruction", () => {
     expect(plain).toContain("`artifacts/page-plan.html`")
     expect(plain).toContain("**Review what $& will be built.**")
     expect(plain).toContain("`qualitylayer artifact new page-plan`")
-    expect(plain).not.toContain("This factory wants")
+    expect(plain).not.toContain("their own template")
     const own = drawPage("plan", "Review it.", { always: "- **Risks** (only if needed)" })
-    expect(own).toContain("**This factory wants these parts on the page,**")
+    expect(own).toContain("Where it says something else than the text above, it counts")
     expect(own).toEndWith("- **Risks** (only if needed)")
   })
 
@@ -135,7 +137,7 @@ describe("the instruction", () => {
       expect(text).toContain("as you would an artifact they had asked you for")
       expect(text).not.toContain("{shape}")
       // Pages drawn freely were better than pages drawn to a list of duties (Max, 28 December 2026).
-      expect(text.split(/\s+/).length).toBeLessThan(420)
+      expect(text.split(/\s+/).length).toBeLessThan(520)
     }
     expect(plan).toContain("present it to their team")
     expect(plan).toContain("the page does not repeat them")

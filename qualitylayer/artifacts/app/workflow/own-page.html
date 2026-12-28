@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>A factory's own sections</title>
+<title>Your own template for a page</title>
 <meta name="description" content="How a factory, a repository or a person names the sections a page always has, and what the agent decides.">
 <link rel="stylesheet" href="workflow.css">
 </head>
 <body>
 <main>
 <a class="back" href="index.html">← Workflow</a>
-<header><h1>A factory's own sections</h1>
-<p class="lead">When a page must never miss something, name it. You write the title and what belongs there. The agent chooses how it looks.</p></header>
+<header><h1>Your own template for a page</h1>
+<p class="lead">QualityLayer's Plan and result page are a standard, not a rule. A team, a factory or one person can add sections, leave parts out or replace the page from top to bottom (Max, 28 December 2026). You write what belongs there, the agent chooses how it looks.</p></header>
 
 <section><h2>One Markdown file for a stage</h2>
 <div class="two"><pre># Plan
@@ -31,10 +31,10 @@ Say what changes and what stays as it is.
 ## Rollback
 
 ## Rollout (only if it needs more than a deploy)</pre>
-<ul class="l"><li><b>A heading</b><small>A section, in your order. A second # heading groups the ones after it. At most 24.</small></li><li><b>The words under it</b><small>What the agent has to answer there.</small></li><li><b>only if …</b><small>The agent may leave the section out.</small></li><li><b>block: …</b><small>A building block says what belongs there. The agent draws it on the page, in the page's own form.</small></li><li><b>A format from an older file</b><small>Read and ignored. The title and the hint still count.</small></li></ul></div></section>
+<ul class="l"><li><b>A heading</b><small>A section, in your order. A second # heading groups the ones after it. At most 24.</small></li><li><b>The words under the first heading</b><small>For the whole page: for whom it is, its tone, or “Only these sections” to replace the standard page.</small></li><li><b>The words under it</b><small>What the agent has to answer there.</small></li><li><b>only if …</b><small>The agent may leave the section out.</small></li><li><b>block: …</b><small>A building block says what belongs there. The agent draws it on the page, in the page's own form.</small></li><li><b>A format from an older file</b><small>Read and ignored. The title and the hint still count.</small></li></ul></div></section>
 
 <section><h2>What the agent gets, what you see</h2>
-<table><tbody><tr><td>The agent</td><td>“This factory wants these parts on the page”, with your titles and hints, right after how to draw it.</td></tr>
+<table><tbody><tr><td>The agent</td><td>“The people here have their own template for this page. Where it says something else than the text above, it counts”, with your titles and hints, right after how to draw it.</td></tr>
 <tr><td>You</td><td>One drawn page with your sections in it, in your order.</td></tr>
 <tr><td>A section is missing</td><td>Nothing waits for it. Ask for it with a comment, or with Request changes.</td></tr>
 <tr><td>Without a page</td><td>The same titles stand in the plain document.</td></tr></tbody></table></section>
@@ -43,7 +43,7 @@ Say what changes and what stays as it is.
 <table><tbody><tr><td>Plan</td><td>On the page before the build</td></tr><tr><td>Implement</td><td>On the page of the next stop. The build itself shows its list</td></tr><tr><td>Verify</td><td>On the result page, and so in the text of the pull request</td></tr></tbody></table></section>
 
 <section><h2>Where the file lives</h2><p class="sub">The first one found counts, for each stage on its own. A task keeps the version it started with.</p>
-<ol class="s"><li><h3>The factory's own file</h3><p>Named by its stage: <code>x-qualitylayer: { surface: plan, page: pages/plan.md }</code></p></li><li><h3>The repository's</h3><p><code>.qualitylayer/pages/plan.md</code>, <code>implement.md</code>, <code>verify.md</code></p></li><li><h3>Yours, on this machine</h3><p><code>~/.qualitylayer/pages/</code></p></li><li><h3>None of these</h3><p>The gate's sentence alone. Most factories need no more.</p></li></ol></section>
+<ol class="s"><li><h3>The factory's own file</h3><p>Named by its stage: <code>x-qualitylayer: { surface: plan, page: pages/plan.md }</code></p></li><li><h3>The repository's</h3><p><code>.qualitylayer/pages/plan.md</code>, <code>implement.md</code>, <code>verify.md</code></p></li><li><h3>Yours, on this machine</h3><p><code>~/.qualitylayer/pages/</code></p></li><li><h3>None of these</h3><p>The standard page. Most teams need no more.</p></li></ol></section>
 
 <section><h2>What no file can change</h2>
 <ul class="l"><li>The facts and, after the build, the results come from QualityLayer.</li><li>The decision, your questions and answers, the second opinion and the Code side stay where they are.</li><li>Approve covers the page as you saw it, with every section on it.</li></ul>

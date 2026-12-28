@@ -19,7 +19,7 @@ qualitylayer factory inspect ql/delivery
           prompt: Review the root cause and the fix.
 </code></pre>
 <p>A stage of your own needs nothing else. Stages without a gate only show their progress.</p>
-<h3 id="page-sections">What a page always shows or leaves out</h3><p>Your agent fits each page to the change. Settle a topic when you want it every time, or never: open a stage in <strong>Factories</strong>, choose <strong>Edit page</strong>, and set it to <strong>Always</strong> or <strong>Leave out</strong>. On <strong>Auto</strong> the agent shows it when the change has it.</p>
+<h3 id="page-sections">What a page always shows or leaves out</h3><p>QualityLayer brings a standard for each page: a Plan shows the whole change in pictures, a result reads like a pull request. Your team may want something else, so every part of it is yours to change. Settle a topic when you want it every time, or never: open a stage in <strong>Factories</strong>, choose <strong>Edit page</strong>, and set it to <strong>Always</strong> or <strong>Leave out</strong>. On <strong>Auto</strong> the agent shows it when the change has it.</p>
 <table>
 <thead>
 <tr>
@@ -33,34 +33,35 @@ qualitylayer factory inspect ql/delivery
 </tr>
 <tr>
 <td>How the parts connect</td>
-<td>Different from the Plan</td>
-</tr>
-<tr>
-<td>One run, step by step</td>
 <td>How it works now</td>
 </tr>
 <tr>
+<td>One run, step by step</td>
+<td>Checked</td>
+</tr>
+<tr>
 <td>Data and interfaces</td>
-<td>What was tested</td>
+<td>Agents and models</td>
 </tr>
 <tr>
 <td>Decisions and alternatives</td>
-<td>Before and after in numbers</td>
+<td>Where to look</td>
 </tr>
 <tr>
 <td>What stays and what is left out</td>
-<td>Good to know</td>
+<td>For the reviewer</td>
 </tr>
 <tr>
 <td>Release and way back</td>
-<td></td>
+<td>Different from the Plan</td>
 </tr>
 <tr>
 <td>How we know it was worth it</td>
-<td></td>
+<td>Before and after in numbers</td>
 </tr>
 </tbody></table>
-<p><strong>Your own sections</strong> come below the topics. The editor writes both into one Markdown file, which you can also edit by hand: each <code>##</code> heading is a topic or a section, at most 24 of them, and the words under it tell your agent what belongs there. The agent chooses how it looks.</p>
+<p><strong>Your own sections</strong> come below the topics. The editor writes both into one Markdown file, which you can also edit by hand: each <code>##</code> heading is a topic or a section, at most 24 of them, and the words under it tell your agent what belongs there. The agent chooses how it looks. Where your file and the standard differ, your file counts.</p>
+<p><strong>A page of your own from top to bottom:</strong> say so in the words under the first heading, for example “Only these sections. Our support team reads this, so name no files and no tools.”</p>
 <pre><code class="language-md"># Plan
 
 Short enough to read in two minutes.

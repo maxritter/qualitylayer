@@ -54,7 +54,7 @@ test("the agent hears what is always there and what is left out, each once", () 
   expect(leftOut({}, stage)).toEqual([parts.title])
   const told = drawPage("plan", "Review it.", { never: leftOut({}, stage) })
   expect(told).toContain(`leaves these off the page:** ${parts.title}.`)
-  expect(told).not.toContain("wants these parts")
+  expect(told).not.toContain("their own template")
 })
 
 test("a part the page always has cannot be left out", () => {

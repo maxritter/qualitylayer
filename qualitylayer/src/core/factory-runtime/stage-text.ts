@@ -28,7 +28,7 @@ function blockLines(run: ResolvedFactoryRun, stage: FactoryStageDef): string[] {
 
 /** What a stop is for where no factory says it: a task without a run, and a gate without a prompt. */
 const ASK: Partial<Record<StageSurface, string>> = {
-  plan: "Review what will be built, what changes and for whom, how it works and how it will be proven.",
+  plan: "Review what will be built, what changes and for whom, and how it works.",
   verify: "Review what was built, what is different from the Plan and how it was proven.",
 }
 
@@ -62,10 +62,10 @@ export function drawPage(
     .replace("{ask}", () => ask)
   const wants =
     always &&
-    `**This factory wants these parts on the page,** in the form that shows them best. One for the proof is the empty section above. Leave out an *only if* that does not apply.\n\n${always}`
+    `**The people here have their own template for this page.** Where it says something else than the text above, it counts: its sections, their order, for whom and in which tone. Choose the form that shows each part best, and leave out an *only if* that does not apply. A part for the proof is the empty section above.\n\n${always}`
   const spares =
     never.length > 0 &&
-    `**This factory leaves these off the page:** ${never.join("; ")}. Should the person need one of them to decide, one sentence says it where it matters.`
+    `**Their template leaves these off the page:** ${never.join("; ")}. Should the person need one of them to decide, one sentence says it where it matters.`
   return [text, wants, spares].filter(Boolean).join("\n\n")
 }
 

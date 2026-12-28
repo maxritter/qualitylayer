@@ -104,7 +104,6 @@
   "tests/private/licence/updates.test.ts": 0.3,
   "tests/private/licence/verify.test.ts": 0.2,
   "tests/private/release/protection.test.ts": 89.9,
-  "tests/scripts/preflight.test.ts": 20.8,
   "tests/scripts/private-paths-guard.test.ts": 16.2,
   "tests/scripts/uninstall-safety.test.ts": 9.1,
   "tests/scripts/uninstall-sh.test.ts": 5.7,

@@ -10,7 +10,6 @@
       "producers": {
         "bun run build": ["dist", "src/server/ui"],
         "bun run test": ["dist", "src/server/ui"],
-        "bun run test --all": ["dist", "src/server/ui"],
         "bun run test:ui": ["dist", "src/server/ui"]
       },
       "tools": ["cargo", "rustc", "cc"]
@@ -45,7 +44,6 @@
     "lint:fix": "biome check --write .",
     "deadcode": "bun scripts/unlocked.ts knip && bun scripts/expired-code.ts",
     "test": "bun run scripts/test.ts",
-    "preflight": "bun run scripts/preflight.ts",
     "release:preflight": "bun scripts/unlocked.ts bun run scripts/build/release-preflight.ts",
     "release:check-local": "bun scripts/unlocked.ts bun run scripts/build/release-check-local.ts",
     "release:sync-media": "bun run scripts/release-sync-media.ts",

@@ -27,6 +27,8 @@ export async function runKeepSubmit(args: {
   pages: string[]
   also: string[]
   others: Project[] | null
+  /** The draft goes on as a draft of what it became; a page the person decides on does not. */
+  linked: boolean
 }): Promise<{ result: KeepResult; notShown: string[] }> {
   const {
     api,
@@ -42,6 +44,7 @@ export async function runKeepSubmit(args: {
     pages,
     also,
     others,
+    linked,
   } = args
   const result = await api.keepArtifact(destination, {
     name: slug,
@@ -55,6 +58,7 @@ export async function runKeepSubmit(args: {
   const notShown: string[] = []
   if (result.where !== "repository") return { result, notShown }
   if (
+    linked &&
     destination === task.project &&
     draft.draftOn === undefined &&
     api.draftOnArtifact !== undefined

@@ -18,7 +18,8 @@ function answerWords(finding: { stance?: "taken" | "kept" | "ask"; answer?: stri
 /** One line per answer of the Plan's questions and its Your calls, with its kind. */
 export function decidedByYouText(state: PageState): string | null {
   if (state.byYou === undefined) return null
-  if (state.byYou.length === 0) return "None: the request and the code settled every choice."
+  if (state.byYou.length === 0)
+    return "No question was asked. What the agent settled itself stands in its file."
   return state.byYou.map((row) => `- ${row.step} · ${row.what} — ${row.answer}`).join("\n")
 }
 

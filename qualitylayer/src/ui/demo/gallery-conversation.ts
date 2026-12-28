@@ -120,7 +120,7 @@ const scenes: Record<string, Scene> = {
     command: "qualitylayer artifact new page-plan",
     result: "The page's file is ready to draw",
     answer:
-      "Your eight answers are in the Plan. I am drawing the page you read before you approve: what changes for customers and Finance, both screens, the invoice and how each result will be proven.\n\nIt follows one real account, Northwind Traders, and its October requests.",
+      "Your eight answers are in the Plan. I am drawing the page you read before you approve: what changes for customers and Finance, both screens and the invoice.\n\nIt follows one real account, Northwind Traders, and its October requests.",
     working: true,
     changed: [["docs/plans/usage-based-billing/01-plan.md", 168, 0]],
   },
@@ -130,7 +130,7 @@ const scenes: Record<string, Scene> = {
     command: "qualitylayer gate open plan",
     result: "The Plan is ready for your approval",
     answer:
-      "The Plan is one page: what changes, both screens you can try, the invoice and the six results that prove it. Codex read it too; seven of its nine points changed the Plan.\n\nAfter your approval I build it in four steps, each of which can go live on its own.",
+      "The Plan is one page: what changes, both screens you can try and the invoice. Codex read it too; seven of its nine points changed the Plan.\n\nAfter your approval I build it in four steps, each of which can go live on its own.",
     changed: [["docs/plans/usage-based-billing/01-plan.md", 168, 0]],
   },
   // The person asked for a cap on the page; the agent drew it again.
@@ -144,7 +144,7 @@ const scenes: Record<string, Scene> = {
     command: "qualitylayer gate open plan",
     result: "The Plan is ready for your approval",
     answer:
-      "The Plan is one page: what changes, both screens you can try, the invoice and the six results that prove it. Codex read it too; seven of its nine points changed the Plan.",
+      "The Plan is one page: what changes, both screens you can try and the invoice. Codex read it too; seven of its nine points changed the Plan.",
     changed: [["docs/plans/usage-based-billing/01-plan.md", 168, 0]],
   },
   "billing-verify-checking": {

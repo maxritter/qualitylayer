@@ -168,7 +168,7 @@ export function TaskFilesArtifacts({
           <p className="ir-doc-note" data-testid="artifacts-empty">
             {planned
               ? "No question or decision in planning needed one."
-              : "drawn while planning, when a question or decision needs one"}
+              : "Drawn while planning, when a question or decision needs one."}
           </p>
         ) : null}
       </section>

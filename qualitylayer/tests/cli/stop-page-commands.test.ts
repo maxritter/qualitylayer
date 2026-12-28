@@ -7,8 +7,9 @@ import { join } from "node:path"
 import { artifactCmd } from "../../src/cli/commands/artifact.ts"
 import { planCmd } from "../../src/cli/commands/plan.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
-import { createTask } from "../../src/core/task/store.ts"
+import { createTask, registerProject } from "../../src/core/task/store.ts"
 import { realCtx } from "../../src/ctx.ts"
+import { keepLasting } from "../../src/server/artifact-library-mutations.ts"
 import { findChrome } from "../../src/server/render.ts"
 import { replaceBody } from "../helpers/taskDocs.ts"
 import { type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
@@ -26,6 +27,7 @@ async function fixture(body = "") {
   const bare = realCtx({ env: { ...repo.env, QUALITYLAYER_NO_BROWSER: "1" }, cwd: repo.repo })
   const ref = await resolveRepo(bare)
   if (!ref.ok) throw new Error(ref.error.message)
+  await registerProject(bare, ref.data)
   const task = await createTask(bare, ref.data, "Say the version", { type: "feature" })
   const plan = join(task.dir, "01-plan.md")
   await writeFile(
@@ -88,7 +90,7 @@ test.skipIf(chrome === null)(
   },
 )
 
-test("artifact export and plan export write the page with its rows; the agent's file stays", async () => {
+test("artifact export and plan export write a Plan's page without rows; the agent's file stays", async () => {
   const f = await fixture()
   const out = (name: string) => join(repo.root, name)
   const html = await artifactCmd(f.ctx, [
@@ -100,7 +102,9 @@ test("artifact export and plan export write the page with its rows; the agent's 
     out("a.html"),
   ])
   if (!html.ok) throw new Error(html.error.message)
-  expect(await readFile(out("a.html"), "utf8")).toContain("The binary prints its version")
+  const exported = await readFile(out("a.html"), "utf8")
+  expect(exported).toContain("The command line will say which build it is.")
+  expect(exported).not.toContain("The binary prints its version")
   expect((html.data as { warning?: string }).warning).toBeUndefined()
 
   for (const [name, run] of [
@@ -116,9 +120,7 @@ test("artifact export and plan export write the page with its rows; the agent's 
     // The words are stored as they are in the archive.
     const zip = (await readFile(out(name))).toString()
     expect(zip).toContain("The command line will say which build it is.")
-    expect(zip).toMatch(
-      /## How we prove it\n\n(?:\*\*1 agreed result\*\*\n\n)?- The binary prints its version/,
-    )
+    expect(zip).not.toContain("How we prove it")
   }
   const folder = await planCmd(f.ctx, ["export", "--out", out("folder")])
   if (!folder.ok) throw new Error(folder.error.message)
@@ -126,6 +128,33 @@ test("artifact export and plan export write the page with its rows; the agent's 
     "01-plan.md",
     "page-plan.html",
   ])
-  expect(await readFile(out("folder/page-plan.html"), "utf8")).toContain("How we prove it")
+  expect(await readFile(out("folder/page-plan.html"), "utf8")).not.toContain("How we prove it")
+  // The agreement stays in its own file.
+  expect(await readFile(out("folder/01-plan.md"), "utf8")).toContain(
+    "The binary prints its version",
+  )
+  expect(await readFile(f.file, "utf8")).toBe(f.body)
+})
+
+test("the page is saved to the Library as it reads by itself, by command and by the App; the task keeps its own", async () => {
+  const f = await fixture()
+  const kept = await artifactCmd(f.ctx, ["keep", "page-plan", "--to", "say-the-version"])
+  if (!kept.ok) throw new Error(kept.error.message)
+  const saved = await keepLasting(f.ctx, f.task.repoId, {
+    name: "from-the-app",
+    title: "Say the version",
+    purpose: "",
+    where: "repository",
+    from: { task: `${f.task.repoId}~${f.task.slug}`, draft: "page-plan" },
+  } as Parameters<typeof keepLasting>[2])
+  if (!saved.ok) throw new Error(saved.error.message)
+  for (const { path } of [kept.data as { path: string }, saved.data]) {
+    const html = await readFile(join(repo.repo, path, "index.html"), "utf8")
+    expect(html).toContain("The command line will say which build it is.")
+    // Nothing is proven before the build, so the copy has no list of what will be.
+    expect(html).not.toContain("How we prove it")
+  }
+  // Only a copy went to the Library: the page is no draft of it, so Verify folds nothing back.
+  expect((kept.data as { message: string }).message).toContain("stays as it is")
   expect(await readFile(f.file, "utf8")).toBe(f.body)
 })

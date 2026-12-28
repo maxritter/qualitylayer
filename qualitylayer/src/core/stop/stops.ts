@@ -15,9 +15,13 @@ export type Stop = {
   ask: string | null
   /** Code exists when the task stops here: its page can grow older than the code. */
   built: boolean
-  /** The Plan exists when the task stops here: its page shows the Done means rows. */
+  /** The Plan exists when the task stops here: once checked, its page shows the Done means rows. */
   planned: boolean
 }
+
+/** Whether the records can say what came of the build at this stop. */
+export const hasResults = (task: Pick<Task, "stage">, stop: Pick<Stop, "built">): boolean =>
+  stop.built && (task.stage === "verify" || task.stage === "shipped")
 
 const step = (id: string, surface: StageSurface, built: boolean): Stop => ({
   id,

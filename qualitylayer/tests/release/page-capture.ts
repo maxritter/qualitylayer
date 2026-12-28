@@ -69,7 +69,7 @@ async function observeFrame(page: Page, view: StopView, theme: string, result: S
   if (states.length !== view.proof.length || view.proof.some((row, i) => row.state !== states[i]))
     result.errors.push("App proof states differ from the API")
   const ends = await page.locator('[data-testid="proof-rows"] .stop-proof-end').allTextContents()
-  const expected = view.proof.map((row) => (row.state === "planned" ? row.label : row.words))
+  const expected = view.proof.map((row) => row.words)
   if (JSON.stringify(ends) !== JSON.stringify(expected))
     result.errors.push("App proof rows differ from the API")
   // Every count stands in the row's hidden measure, also one folded behind "+N".

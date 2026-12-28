@@ -28,27 +28,21 @@ const POINTS: DemoPoint[] = [
     n: 1,
     title: "An export of 120,000 orders downloads completely",
     how: "The test that fails today asks for Harbor Supply's export and counts the lines in the file.",
-    label: "Test",
     evidence: output("export"),
   },
   {
     n: 2,
     title: "A small export is as fast as before",
     how: "50 orders, measured before and after the fix.",
-    label: "Test",
     evidence: output("exportSmall"),
   },
   {
     n: 3,
     title: "The columns of the file and their order stay the same",
     how: "Twenty accounts are exported before and after the fix, and the files are compared.",
-    label: "Test",
     evidence: output("exportFile"),
   },
 ]
-
-const rows = (state: "planned" | "proven"): ProofRow[] =>
-  POINTS.map((point) => proofRow(point, state))
 
 export const FIX_STEPS = [
   {
@@ -97,16 +91,16 @@ const STOPS: Record<"reproduce" | "root-cause" | "verify", StopSpec> = {
   "root-cause": {
     at: "bug-cause",
     gate: "plan",
-    ask: "Review the root cause, the fix and how it will be proven.",
+    ask: "Review the root cause and the fix.",
     page: "export-timeout/root-cause",
-    proof: rows("planned"),
+    proof: [],
   },
   verify: {
     at: "bug-verify",
     gate: "final",
     ask: "Review the fix, the reproduction before and after, and how it was proven.",
     page: "export-timeout/verify",
-    proof: rows("proven"),
+    proof: POINTS.map((point) => proofRow(point, "proven")),
   },
 }
 

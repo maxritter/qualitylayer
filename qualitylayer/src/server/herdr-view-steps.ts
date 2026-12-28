@@ -5,7 +5,7 @@
 import { createHash } from "node:crypto"
 import { NAMES } from "../core/docs/names.ts"
 import { flowStepOf } from "../core/flow.ts"
-import { PROOF_HEADING } from "../core/stop/proof-section.ts"
+import { PROOF_HEADING } from "../core/proof-words.ts"
 import type { ProofRow, StopFacts, StopView } from "../core/stop/types.ts"
 import type { StageSurface } from "../factory-contracts.ts"
 import type { TurnSnapshot } from "../interaction/contracts.ts"
@@ -70,7 +70,6 @@ const ITEM_MARK: Record<StageItemState, HerdrMark> = {
 }
 
 const PROOF_MARK: Record<ProofRow["state"], HerdrMark> = {
-  planned: "next",
   checking: "working",
   proven: "done",
   confirmed: "done",
@@ -93,14 +92,13 @@ function factsOf(facts: StopFacts | null): HerdrStage["facts"] {
 
 function proofRowsOf(proof: readonly ProofRow[]): HerdrRows | null {
   if (proof.length === 0) return null
-  const planned = proof.every((row) => row.state === "planned")
   return {
-    title: PROOF_HEADING[planned ? "planned" : "result"],
+    title: PROOF_HEADING,
     count: "",
     rows: proof.map((row) => ({
       key: `point-${row.point}`,
       title: plain(row.title),
-      words: planned ? row.label : row.words,
+      words: row.words,
       mark: PROOF_MARK[row.state],
       parts: [],
     })),

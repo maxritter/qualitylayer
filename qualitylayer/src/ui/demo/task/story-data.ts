@@ -2,8 +2,6 @@
 // steps and what the build settled on its own. Every page, list, record and conversation of the demo task
 // reads these, so all of them say the same at every moment.
 
-import { promisedLabel, withoutPromise } from "../../../core/docs/proof-kind.ts"
-
 export type StoryPoint = {
   n: number
   /** The result in the person's words: the row under the drawn page. */
@@ -87,12 +85,6 @@ export const donePoints = (capped: boolean): StoryPoint[] => [
 
 /** The results as approved: with the cap. */
 export const DONE_MEANS: StoryPoint[] = donePoints(true)
-
-/** How a result is proven, in a word or two and in a sentence, as the App reads it from the Plan. */
-export const proofWordsOf = ({ how }: StoryPoint) => ({
-  label: promisedLabel(how),
-  how: withoutPromise(how),
-})
 
 export type StoryStep = {
   n: number

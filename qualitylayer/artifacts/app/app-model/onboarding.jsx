@@ -31,7 +31,7 @@
   const STOPS = [
     { id: "new", label: "New task", icon: QL.ICON["task.new"], place: "new-task", sel: "#new-task-dialog", text: "The + starts a Task to plan a feature or bug fix, or a Chat for free-form work with no steps." },
     { id: "questions", label: "Questions", icon: QL.ICON["step.discuss"], place: "discuss", sel: "#your-turn", text: "Answer your agent's first few questions right here." },
-    { id: "plan", label: "Plan", icon: QL.STEP3_ICON.plan, you: true, place: "plan", sel: ".sp-head", also: ".wnn-top-actions", text: "Read one page: what will be built and how it will be proven. Comment on any part, then approve it at the top." },
+    { id: "plan", label: "Plan", icon: QL.STEP3_ICON.plan, you: true, place: "plan", sel: ".sp-head", also: ".wnn-top-actions", text: "Read one page that shows what will be built. Comment on any part, then approve it at the top." },
     { id: "build", label: "Start the build", icon: QL.STEP3_ICON.implement, place: "build", sel: ".agent-dialog.launch-card[aria-label='Start the build']", text: "Choose the agent and where it builds, then start." },
     { id: "conversation", label: "Conversation", icon: QL.ICON["view.conversation"], place: "conversation", sel: ".agent-rail", text: "Follow the agent while it builds, and write to it here." },
     { id: "terminal", label: "Terminal", icon: QL.ICON["view.terminal"], place: "terminal", sel: ".agent-rail", text: "Switch to the terminal to see the same session on the agent's own screen." },

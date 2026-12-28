@@ -2,7 +2,6 @@
 // into it.
 
 import type { StopView } from "../../../core/stop/types.ts"
-import { proofPlanned } from "./ProofRows.tsx"
 
 /** The HTML parser loads with the first page that needs it. */
 export async function pageWithRows(
@@ -10,5 +9,5 @@ export async function pageWithRows(
   { proof, facts }: Pick<StopView, "proof" | "facts">,
 ): Promise<string> {
   const { fillProofSection } = await import("../../../core/stop/proof-section.ts")
-  return fillProofSection(html, proof, proofPlanned(proof) ? "planned" : "result", facts?.words)
+  return fillProofSection(html, proof, facts?.words)
 }

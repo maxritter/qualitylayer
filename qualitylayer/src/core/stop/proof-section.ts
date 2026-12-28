@@ -1,20 +1,23 @@
-// "How we prove it" and "How it was proven" on a drawn page. The agent leaves one empty
-// `<section data-ql-proof>` where the rows belong; QualityLayer writes heading and rows from the
-// Plan's Done means and its own records, on a copy, each time the page is shown or exported. What
-// the agent typed there is never shown. A page's own script could still repaint the rows, so in the App
-// they and the facts line stand outside the page, and an approval rests on those.
+// "How it was proven" on a drawn page. An empty `<section data-ql-proof>` says where the rows belong;
+// QualityLayer writes heading and rows from its own records, on a copy, each time the page is shown or
+// exported. What the agent typed there is never shown, and before the build the section stays empty. A
+// page's own script could still repaint the rows, so in the App they and the facts line stand outside
+// the page, and an approval rests on those.
 
-import { agreedResults } from "./proof-count.ts"
+import { PROOF_HEADING } from "../proof-words.ts"
 import { attrOf, type Element, elementsOf, escapeHtml, splice } from "./splice.ts"
 import type { ProofRow } from "./types.ts"
 
-/** `planned`: what will prove each result. `result`: what came of it. */
-export type ProofMode = "planned" | "result"
+/** An empty section keeps the page's own spacing from showing where no rows stand. */
+const NO_ROWS = "<style>[data-ql-proof]:empty{display:none!important}</style>"
 
-export const PROOF_HEADING: Record<ProofMode, string> = {
-  planned: "How we prove it",
-  result: "How it was proven",
-}
+/** A page whose section stays empty, without the gap it would leave. */
+export const withoutProofGap = (html: string): string =>
+  /\sdata-ql-proof[\s=>]/.test(html) ? `${html}${NO_ROWS}` : html
+
+/** The page as its agent leaves it: no rows, and nothing that was added because there are none. */
+export const withoutProof = (html: string): string =>
+  fillProofSection(html.replaceAll(NO_ROWS, ""), [])
 
 /**
  * The page's own type and table styles win over these (`:where` weighs nothing). Only its
@@ -29,46 +32,36 @@ const MARK: Partial<Record<ProofRow["state"], string>> = {
   failed: "✗ ",
 }
 
-function rowHtml(row: ProofRow, mode: ProofMode): string {
-  const otherwise =
-    mode === "result" && row.otherwise !== undefined
-      ? `<small>${escapeHtml(row.otherwise)}</small>`
-      : ""
-  const result = mode === "planned" ? row.label : `${MARK[row.state] ?? ""}${row.words}`
+function rowHtml(row: ProofRow): string {
+  const otherwise = row.otherwise === undefined ? "" : `<small>${escapeHtml(row.otherwise)}</small>`
+  const result = `${MARK[row.state] ?? ""}${row.words}`
   return `<tr data-ql-proof="${row.point}" data-ql-proof-state="${row.state}"><td>${escapeHtml(row.title)}${otherwise}</td><td>${escapeHtml(result)}</td></tr>`
 }
 
-/** A plan has nothing to qualify yet; over results the facts say what the ticks alone would hide. */
-const factsLine = (mode: ProofMode, facts: string): string =>
-  mode === "planned" || facts === "" ? "" : `<p>${escapeHtml(facts)}</p>`
-
-const body = (rows: readonly ProofRow[], mode: ProofMode, facts: string): string =>
+/** The facts over the rows say what the ticks alone would hide. */
+const body = (rows: readonly ProofRow[], facts: string): string =>
   rows.length === 0
     ? ""
-    : `${STYLE}${headed(
-        `<h2>${PROOF_HEADING[mode]}</h2>`,
-        `${factsLine(mode, facts)}<table class="ql-proof"><tbody>${rows
-          .map((row) => rowHtml(row, mode))
-          .join("")}</tbody></table>`,
-        mode === "planned" ? rows.length : null,
-      )}`
-
-/** Before the build the rows are the agreement's, one click away: the page tells its story without them. */
-const headed = (heading: string, content: string, folded: number | null): string =>
-  folded === null
-    ? `${heading}${content}`
-    : `${heading}<details><summary>${agreedResults(folded)}</summary>${content}</details>`
+    : `${STYLE}<h2>${PROOF_HEADING}</h2>${facts === "" ? "" : `<p>${escapeHtml(facts)}</p>`}<table class="ql-proof"><tbody>${rows
+        .map(rowHtml)
+        .join("")}</tbody></table>`
 
 /** An id and a label let the App jump to the section and keep a comment on it; the agent's own win. */
-function startTag(html: string, section: Element, heading: string): string {
+const namesOf = (section: Element): string =>
+  [
+    attrOf(section, "id") === undefined ? ' id="ql-proof"' : "",
+    attrOf(section, "data-screen-label") === undefined
+      ? ` data-screen-label="${PROOF_HEADING}"`
+      : "",
+  ].join("")
+
+/** A section with `written` in it, named; one that stays empty keeps the agent's own tag. */
+function sectionHtml(html: string, section: Element, written: string): string {
   const at = section.sourceCodeLocation?.startTag
   if (!at) return ""
-  const extra = [
-    attrOf(section, "id") === undefined ? ' id="ql-proof"' : "",
-    attrOf(section, "data-screen-label") === undefined ? ` data-screen-label="${heading}"` : "",
-  ].join("")
   const tag = html.slice(at.startOffset, at.endOffset)
-  return `${tag.slice(0, tag.endsWith("/>") ? -2 : -1).trimEnd()}${extra}>`
+  const open = tag.slice(0, tag.endsWith("/>") ? -2 : -1).trimEnd()
+  return `${open}${written === "" ? "" : namesOf(section)}>${written}</${section.tagName}>`
 }
 
 /** Where a section the agent left out goes: the end of `<main>`, else of `<body>`. */
@@ -82,21 +75,16 @@ function endOfPage(html: string, elements: readonly Element[]): number {
 
 /**
  * The page with its proof section filled: the facts line (`StopFacts.words`), then the rows. Without
- * rows (no Done means) nothing is added to the page.
+ * rows (before the build, or no Done means) nothing is added to the page.
  */
-export function fillProofSection(
-  html: string,
-  rows: readonly ProofRow[],
-  mode: ProofMode,
-  facts = "",
-): string {
+export function fillProofSection(html: string, rows: readonly ProofRow[], facts = ""): string {
   const elements = elementsOf(html)
   // A row carries the attribute too, with its point's number.
   const sections = elements.filter((element) => {
     const value = attrOf(element, "data-ql-proof")
     return value !== undefined && !/^\d+$/.test(value)
   })
-  const written = body(rows, mode, facts)
+  const written = body(rows, facts)
   if (sections.length === 0)
     return written === ""
       ? html
@@ -104,7 +92,7 @@ export function fillProofSection(
           {
             from: endOfPage(html, elements),
             to: endOfPage(html, elements),
-            text: `<section data-ql-proof id="ql-proof" data-screen-label="${PROOF_HEADING[mode]}">${written}</section>`,
+            text: `<section data-ql-proof id="ql-proof" data-screen-label="${PROOF_HEADING}">${written}</section>`,
           },
         ])
   const outer = sections.filter(
@@ -119,7 +107,7 @@ export function fillProofSection(
         {
           from: at.startTag.startOffset,
           to: at.endOffset,
-          text: `${startTag(html, section, PROOF_HEADING[mode])}${index === 0 ? written : ""}</${section.tagName}>`,
+          text: sectionHtml(html, section, index === 0 ? written : ""),
         },
       ]
     }),

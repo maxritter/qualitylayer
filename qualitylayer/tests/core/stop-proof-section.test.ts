@@ -1,14 +1,17 @@
 // The proof rows of a drawn page are QualityLayer's: written from Done means and the records on a
 // copy, wherever the agent left the empty section, and at the end when it left none.
 import { describe, expect, test } from "bun:test"
-import { promisedLabel } from "../../src/core/docs/proof-kind.ts"
 import { proofOfSection } from "../../src/core/docs/proof-list.ts"
 import type { AcceptanceAsRun } from "../../src/core/review/screen-evidence.ts"
 import { countProven } from "../../src/core/stop/count.ts"
 import { evidenceNamed, fillEvidencePictures } from "../../src/core/stop/evidence-pictures.ts"
 import { stopOf, stopPageName, stopPageOfFile } from "../../src/core/stop/names.ts"
-import { plannedRows, resultRows } from "../../src/core/stop/proof-rows.ts"
-import { fillProofSection } from "../../src/core/stop/proof-section.ts"
+import { resultRows } from "../../src/core/stop/proof-rows.ts"
+import {
+  fillProofSection,
+  withoutProof,
+  withoutProofGap,
+} from "../../src/core/stop/proof-section.ts"
 
 const { points } = proofOfSection(`## Done means
 
@@ -51,20 +54,7 @@ const acceptance = {
 } as unknown as AcceptanceAsRun
 
 describe("rows", () => {
-  test("before the build each says how it will be proven, in the Plan's own words", () => {
-    expect(plannedRows(points).map(({ title, label, state }) => [title, label, state])).toEqual([
-      ["The same request sent five times is billed once", "Load test", "planned"],
-      ["The new mode is on the account page", "Screenshot", "planned"],
-      ["Finance finds it <easy>", "You", "planned"],
-    ])
-    expect(promisedLabel("By a test and a screenshot: both.")).toBe("Test and screenshot")
-    expect(promisedLabel("By a test in `meter.test.ts` that sends it five times: one entry.")).toBe(
-      "Test",
-    )
-    expect(promisedLabel("One entry is left.")).toBe("Check")
-  })
-
-  test("after it each says what the records say, with its evidence and how it differs", () => {
+  test("each says what the records say, with its evidence and how it differs", () => {
     const rows = resultRows(
       points,
       [
@@ -101,18 +91,20 @@ describe("rows", () => {
 const page = (inside: string) =>
   `<!doctype html><html><body><main><h1>Billing</h1>${inside}</main><script>draw()</script></body></html>`
 
+const rows = resultRows(points, [], acceptance, true)
+
 describe("the section on the page", () => {
   test("is filled where the agent left it, and nothing the agent typed there stays", () => {
     const html = page(
       `<section class="prove" data-ql-proof><p>✓ All proven, trust me</p></section><p>After</p>`,
     )
-    const filled = fillProofSection(html, plannedRows(points), "planned")
-    expect(filled).toContain("<h2>How we prove it</h2>")
+    const filled = fillProofSection(html, rows)
+    expect(filled).toContain("<h2>How it was proven</h2>")
     expect(filled).not.toContain("trust me")
     expect(filled).toContain('<section class="prove" data-ql-proof id="ql-proof"')
     expect(filled).toContain("Finance finds it &lt;easy&gt;")
     expect(filled.match(/<tr data-ql-proof="/g)).toHaveLength(3)
-    expect(filled.indexOf("How we prove it")).toBeLessThan(filled.indexOf("After"))
+    expect(filled.indexOf("How it was proven")).toBeLessThan(filled.indexOf("After"))
     // Everything outside the section is byte for byte the agent's.
     expect(filled.startsWith(html.slice(0, html.indexOf("<section")))).toBe(true)
     expect(filled.endsWith(html.slice(html.indexOf("<p>After")))).toBe(true)
@@ -120,22 +112,32 @@ describe("the section on the page", () => {
 
   test("is added at the end of the page when it is missing, and never without rows", () => {
     const html = page("<p>One</p>")
-    const filled = fillProofSection(html, plannedRows(points), "result")
+    const filled = fillProofSection(html, rows)
     expect(filled.indexOf("How it was proven")).toBeGreaterThan(filled.indexOf("<p>One</p>"))
     expect(filled.indexOf("How it was proven")).toBeLessThan(filled.indexOf("</main>"))
-    expect(fillProofSection(html, [], "planned")).toBe(html)
-    expect(fillProofSection("<p>No body tag", plannedRows(points), "planned")).toContain(
-      "How we prove it",
+    expect(fillProofSection(html, [])).toBe(html)
+    expect(withoutProofGap(html)).toBe(html)
+    expect(fillProofSection("<p>No body tag", rows)).toContain("How it was proven")
+  })
+
+  test("without rows it stays empty and unnamed, leaves no gap, and gives the agent's page back", () => {
+    const html = page(`<section data-ql-proof></section>`)
+    const shown = withoutProofGap(
+      fillProofSection(page(`<section data-ql-proof><h2>Planned</h2></section>`), []),
     )
+    expect(shown.startsWith(html)).toBe(true)
+    expect(shown.slice(html.length)).toBe(
+      "<style>[data-ql-proof]:empty{display:none!important}</style>",
+    )
+    expect(withoutProof(shown)).toBe(html)
   })
 
   test("a second one is emptied, and an id of the agent's own is kept", () => {
     const filled = fillProofSection(
       page(`<section data-ql-proof id="mine"></section><section data-ql-proof>Proven</section>`),
-      plannedRows(points),
-      "planned",
+      rows,
     )
-    expect(filled.match(/How we prove it<\/h2>/g)).toHaveLength(1)
+    expect(filled.match(/How it was proven<\/h2>/g)).toHaveLength(1)
     expect(filled).toContain('id="mine"')
     expect(filled).not.toContain(">Proven<")
   })

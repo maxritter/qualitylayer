@@ -7,7 +7,9 @@ import {
   TASK_ARTIFACTS,
 } from "../core/artifact/format.ts"
 import { keepArtifact } from "../core/artifact/lasting-write.ts"
+import { keepFromTask } from "../core/stop/keep-page.ts"
 import { isArchived } from "../core/task/archive.ts"
+import type { Task } from "../core/task/store.ts"
 import { type Ctx, ok, type Result } from "../ctx.ts"
 import { locate, type Project } from "./api.ts"
 import { badLibraryArg, rootsOf } from "./artifact-library-tasks.ts"
@@ -63,12 +65,18 @@ function parseKeepInput(body: KeepBody): Result<ParsedKeepInput> {
   })
 }
 
+/** Where the artifact lies; a task's own is named by its file too, because it can be a stop's page. */
+type KeepSource = { root: string; path: string } & (
+  | { task: Task; file: string }
+  | { task?: undefined }
+)
+
 async function resolveKeepTaskSource(
   ctx: Ctx,
   project: Project,
   taskId: string,
   draft: string,
-): Promise<Result<{ root: string; path: string }>> {
+): Promise<Result<KeepSource>> {
   const found = await locate(ctx, taskId)
   if (!found.ok) return found
   if (await isArchived(ctx, found.data.task))
@@ -80,14 +88,14 @@ async function resolveKeepTaskSource(
   const root = project.id === found.data.project.id ? found.data.task.repoRoot : destination
   const folder = join(found.data.task.dir, TASK_ARTIFACTS, draft)
   const path = (await lstat(folder).catch(() => null)) !== null ? folder : `${folder}.html`
-  return ok({ root, path })
+  return ok({ root, path, task: found.data.task, file: `${TASK_ARTIFACTS}/${draft}.html` })
 }
 
 async function resolveKeepSource(
   ctx: Ctx,
   project: Project,
   source: Record<string, unknown>,
-): Promise<Result<{ root: string; path: string }>> {
+): Promise<Result<KeepSource>> {
   if (typeof source.task === "string" && typeof source.draft === "string")
     return resolveKeepTaskSource(ctx, project, source.task, source.draft)
   if (typeof source.personal === "string") {
@@ -115,12 +123,16 @@ export async function keepLasting(
   const resolved = await resolveKeepSource(ctx, project.data, parsed.data.source)
   if (!resolved.ok) return resolved
   const { name, title, purpose, where, pages, claudeDesign } = parsed.data
-  return keepArtifact(ctx, resolved.data.root, resolved.data.path, {
+  const input = {
     name,
     title,
     purpose,
     where,
     ...(pages !== undefined ? { pages } : {}),
     ...(claudeDesign !== undefined ? { claudeDesign } : {}),
-  })
+  }
+  const from = resolved.data
+  return from.task === undefined
+    ? keepArtifact(ctx, from.root, from.path, input)
+    : keepFromTask(ctx, from.task, from.root, { file: from.file, from: from.path }, input)
 }

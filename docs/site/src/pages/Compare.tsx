@@ -52,7 +52,7 @@ function ComparisonCards({ current }: { current?: string }) {
 
 const QUALITYLAYER_ROW = {
   bestFor: "Reading one page before the build and one with the proof after it",
-  plansWith: "One drawn page: what changes, the screens before and after, and how it will be proven",
+  plansWith: "One drawn page: what changes and the screens before and after",
   runsIn: "Claude Code, Codex, Cursor, Grok, Antigravity, Pi, Oh My Pi, OpenCode and GitHub Copilot, with the App",
 };
 
@@ -102,7 +102,7 @@ function ProofAndReview() {
     <section className="cp-proof" aria-labelledby="proof">
       <h2 id="proof">How QualityLayer carries proof into review</h2>
       <ul>
-        <li><b>Before code</b><span>You read one page and approve it: what changes, what stays, and how it will be proven. You can <a href="/docs/artifacts#share">share it as a link</a> first.</span></li>
+        <li><b>Before code</b><span>You read one page and approve it: what changes and what stays. You can <a href="/docs/artifacts#share">share it as a link</a> first.</span></li>
         <li><b>After the build</b><span><a href="/docs/steps/verify">Verify</a> records evidence for each outcome. You read <a href="/docs/steps/verify#items">one page with the result</a> and every check that failed or did not run, with the code beside it.</span></li>
         <li><b>A second look</b><span>An agent that did not write the code checks the change, unless it is small and routine or you turn that review off.</span></li>
         <li><b>Until it merges</b><span>With GitHub's <code>gh</code> CLI, QualityLayer <a href="/docs/steps/pull-request">follows PR checks and reviews</a>. You control the merge.</span></li>

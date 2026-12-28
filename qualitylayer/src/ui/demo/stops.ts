@@ -18,7 +18,7 @@ import type { DemoPageKey } from "./pages/index.ts"
 type Evidence = ProofRow["evidence"]
 
 /** One result of a story: what it says, how it is proven, and what shows it once it is. */
-export type DemoPoint = { n: number; title: string; how: string; label: string; evidence: Evidence }
+export type DemoPoint = { n: number; title: string; how: string; evidence: Evidence }
 
 const SETTLED: readonly ProofRowState[] = ["proven", "confirmed", "failed"]
 
@@ -26,7 +26,6 @@ export const proofRow = (point: DemoPoint, state: ProofRowState): ProofRow => ({
   point: point.n,
   title: point.title,
   how: point.how,
-  label: point.label,
   state,
   words: RESULT_WORDS[state],
   evidence: SETTLED.includes(state) ? point.evidence : [],

@@ -36,12 +36,14 @@ export function KeepDialog({
   draft,
   base = null,
   projects = [],
+  linked = true,
   onClose,
   onKept,
 }: {
   api: KeepApi
   task: Pick<TaskDetail, "id" | "project" | "projectName">
   draft: Artifact | null
+  linked?: boolean
   base?: DraftLine | null
   projects?: ProjectArtifacts[]
   onClose: () => void
@@ -57,6 +59,7 @@ export function KeepDialog({
           draft={draft}
           base={base}
           projects={projects}
+          linked={linked}
           onClose={onClose}
           onKept={onKept}
         />
@@ -249,6 +252,7 @@ function KeepForm({
   draft,
   base,
   projects,
+  linked,
   onClose,
   onKept,
 }: {
@@ -257,6 +261,7 @@ function KeepForm({
   draft: Artifact
   base: DraftLine | null
   projects: ProjectArtifacts[]
+  linked: boolean
   onClose: () => void
   onKept: (result: KeepResult, notShown: string[], projectName: string) => void
 }) {
@@ -319,6 +324,7 @@ function KeepForm({
         pages,
         also,
         others,
+        linked,
       })
       onKept(result, notShown, state.destinationName)
       onClose()

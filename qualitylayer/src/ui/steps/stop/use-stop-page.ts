@@ -2,6 +2,7 @@
 // StopPage.tsx lays it out.
 
 import { useCallback, useRef, useState } from "react"
+import { PROOF_HEADING } from "../../../core/proof-words.ts"
 import type { StopView } from "../../../core/stop/types.ts"
 import type { TaskDetail } from "../../api.ts"
 import { useVariationCount } from "../../artifact/use-variation-count.ts"
@@ -14,7 +15,7 @@ import type { DrawnPageHandle } from "./DrawnPage.tsx"
 import { type Beside, usePageManager } from "./EditViews.tsx"
 import { type EditTold, editTold } from "./edit-told.ts"
 import type { OutlineEntry } from "./PageActions.tsx"
-import { PROOF_ID, proofHeading } from "./ProofRows.tsx"
+import { PROOF_ID } from "./ProofRows.tsx"
 import type { StopPageProps } from "./StopPage.tsx"
 import type { ShownPage } from "./StopTools.tsx"
 import { usePageSeen } from "./use-page-seen.ts"
@@ -48,7 +49,7 @@ function outlineOf(drawn: DrawnPageHandle | null, proof: StopView["proof"]): Out
     jumpTo(PROOF_ID)
     return true
   }
-  return [...headings, { text: proofHeading(proof), run: toProof }]
+  return [...headings, { text: PROOF_HEADING, run: toProof }]
 }
 
 /** The page as it stands in the App now: what it offers changes as it is laid out, read and edited. */

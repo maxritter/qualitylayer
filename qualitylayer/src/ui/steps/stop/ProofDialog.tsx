@@ -128,11 +128,7 @@ function Evidence({ row, live }: { row: ProofRow; live: Read }) {
         <Recorded files={row.evidence} title={row.title} live={live} />
       )}
       {row.evidence.length === 0 ? (
-        <p className="stop-dim">
-          {row.state === "planned"
-            ? "The pictures and output appear here after the build."
-            : "No picture or output was recorded for this one."}
-        </p>
+        <p className="stop-dim">No picture or output was recorded for this one.</p>
       ) : null}
     </>
   )
@@ -157,7 +153,7 @@ export function ProofDialog({
             </DialogTitle>
             <DialogDescription render={<div />}>
               <span className="stop-proof-end" data-state={row.state}>
-                {row.state === "planned" ? row.label : row.words}
+                {row.words}
               </span>
               {row.otherwise ? <span> · {row.otherwise}</span> : null}
             </DialogDescription>

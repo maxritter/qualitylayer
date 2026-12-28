@@ -295,7 +295,7 @@ test("--structure lists the sections of both files of a step, and of one file", 
   expect((await read(ctx, ["plan", "--structure", "--lead"])).ok).toBe(false)
 })
 
-test("the lead of a stop is its drawn page in words, with the rows of proof; without one the document's", async () => {
+test("the lead of a stop is its drawn page in words, without rows before the build; without one the document's", async () => {
   const read = commands.read
   if (!read) return
   const { ctx, fs, task, plan } = await fixture()
@@ -316,10 +316,12 @@ test("the lead of a stop is its drawn page in words, with the rows of proof; wit
   )
   const drawn = await printed(["01-plan.md", "--lead"])
   expect(drawn).toContain("One button downloads the rows you see.")
-  expect(drawn).toContain("How we prove it")
-  expect(drawn).toContain("The export downloads")
+  expect(drawn).not.toContain("How we prove it")
+  expect(drawn).not.toContain("The export downloads")
   expect(drawn).not.toContain("The plain document.")
   expect(drawn).not.toContain("color:red")
-  // The document itself stays one command away.
-  expect(await printed(["01-plan.md"])).toContain("The plain document.")
+  // The document itself, with what will prove each result, stays one command away.
+  const whole = await printed(["01-plan.md"])
+  expect(whole).toContain("The plain document.")
+  expect(whole).toContain("The export downloads")
 })

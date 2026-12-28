@@ -154,7 +154,7 @@ Start with an issue, a request or an artifact you already have. The amber steps 
 
 ### 1 · Plan
 
-Your agent asks what only you can decide, then draws one page: everything that will change and how it will be proven. Try the screens, open a diagram where there is one, and approve. [Plan guide](https://qualitylayer.dev/docs/steps/plan)
+Your agent asks what only you can decide, then draws one page that shows everything that will change. Try the screens, open a diagram where there is one, and approve. [Plan guide](https://qualitylayer.dev/docs/steps/plan)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/site/public/product/plan-dark.webp">

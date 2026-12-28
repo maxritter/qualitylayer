@@ -7,7 +7,7 @@ window.FACTORIES = [
     "name": "Plan",
     "surface": "plan",
     "kind": "stop",
-    "ask": "Review what will be built, what changes and for whom, how it works and how it will be proven.",
+    "ask": "Review what will be built, what changes and for whom, and how it works.",
     "rows": [
      "Design review",
      "Second opinion"
@@ -81,7 +81,7 @@ window.FACTORIES = [
     "name": "Root cause",
     "surface": "plan",
     "kind": "stop",
-    "ask": "Review the root cause, the fix and how it will be proven.",
+    "ask": "Review the root cause and the fix.",
     "rows": [],
     "always": [
      "Reproduction",
@@ -295,7 +295,7 @@ window.FACTORIES = [
     "name": "Plan",
     "surface": "plan",
     "kind": "stop",
-    "ask": "Review what will be built, what changes and for whom, how it works and how it will be proven.",
+    "ask": "Review what will be built, what changes and for whom, and how it works.",
     "rows": [
      "Second opinion"
     ],
@@ -488,7 +488,7 @@ window.FACTORIES = [
     "name": "Triage & Plan",
     "surface": "plan",
     "kind": "stop",
-    "ask": "Review what breaks, the root cause, the fix and how it will be proven.",
+    "ask": "Review what breaks, the root cause and the fix.",
     "rows": [],
     "always": [],
     "back": [
@@ -785,7 +785,7 @@ window.FACTORIES = [
     "name": "Threat & Trust-Boundary Plan",
     "surface": "plan",
     "kind": "stop",
-    "ask": "Review the trust boundaries, each threat, its mitigation and the test that proves it.",
+    "ask": "Review the trust boundaries, each threat and its mitigation.",
     "rows": [],
     "always": [
      "Threat matrix"

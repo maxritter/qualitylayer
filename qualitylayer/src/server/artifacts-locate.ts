@@ -134,7 +134,7 @@ async function stopPage(ctx: Ctx, id: string, file: string): Promise<string | nu
   const stop = await stopOfFile(ctx, task, file)
   const shown = stop === null ? null : await showStopPage(ctx, task, stop)
   if (stop === null || shown?.page.file !== file) return null
-  const html = await pageForFrame(ctx, task, stop, shown.html)
+  const html = await pageForFrame(ctx, task, shown.html)
   return `${withBridge(html)}${versionMark(shown.page.digest)}`
 }
 

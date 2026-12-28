@@ -1,9 +1,11 @@
 // `qualitylayer artifact keep`.
 
-import { artifactMeta } from "../../core/artifact/format.ts"
+import { artifactMeta, type KeepResult } from "../../core/artifact/format.ts"
 import type { KeepInput } from "../../core/artifact/lasting-keep.ts"
 import { keepArtifact } from "../../core/artifact/lasting-write.ts"
 import type { ArtifactFile } from "../../core/artifact/store.ts"
+import { keepFromTask } from "../../core/stop/keep-page.ts"
+import { stopOfFile } from "../../core/stop/stops.ts"
 import { registerProject, type Task } from "../../core/task/store.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import {
@@ -41,6 +43,59 @@ async function linkDraft(ctx: Ctx, task: Task, entry: ArtifactFile, artifact: st
   return linked?.ok === true
 }
 
+/** What is kept, in words: the page's own title and purpose unless the call names others. */
+async function describedAs(ctx: Ctx, entry: ArtifactFile, { title, purpose }: ArtifactFlags) {
+  const read = artifactMeta(await ctx.fs.readFile(entry.path), entry.name)
+  return {
+    title: typeof title === "string" && title.trim() !== "" ? title : read.title,
+    purpose: typeof purpose === "string" ? purpose : read.purpose,
+  }
+}
+
+type Kept = { kept: KeepResult; linked: boolean }
+
+async function keepOfTask(
+  ctx: Ctx,
+  task: Task,
+  entry: ArtifactFile,
+  input: KeepInput,
+): Promise<Result<Kept>> {
+  const from = entry.folder?.dir ?? entry.path
+  const kept = await keepFromTask(ctx, task, task.repoRoot, { file: entry.file, from }, input)
+  if (!kept.ok) return kept
+  // A page the person decides on stays the task's own: only a copy of it goes to the Library.
+  const drafts =
+    kept.data.where === "repository" && (await stopOfFile(ctx, task, entry.file)) === null
+  const linked = drafts && (await linkDraft(ctx, task, entry, input.name))
+  return ok({ kept: kept.data, linked })
+}
+
+async function keepOfProject(
+  ctx: Ctx,
+  at: Where,
+  root: string,
+  entry: ArtifactFile,
+  input: KeepInput,
+): Promise<Result<Kept>> {
+  const kept = await keepArtifact(ctx, root, entry.folder?.dir ?? entry.path, input)
+  if (!kept.ok) return kept
+  await registerProject(ctx, at.repo)
+  return ok({ kept: kept.data, linked: false })
+}
+
+function keptWords({ kept, linked }: Kept, name: string, ofTask: boolean): string {
+  if (kept.where !== "repository")
+    return `Kept only on this computer in ${kept.path}: git does not see it, and it is not a lasting artifact of the project.`
+  // A project draft has no task: its lasting copy reaches Git only when the person commits it.
+  const travels = ofTask
+    ? "it goes into this task's changes and pull request"
+    : "it reaches Git when the person commits it"
+  const draft = linked
+    ? "The task's draft now drafts on it, so its later changes go into it at Verify."
+    : `${ofTask ? "The draft in the task" : "The project draft"} stays as it is.`
+  return `Kept as ${kept.path}: ${travels}, and every task of the project can draft on it (qualitylayer artifact new <name> --on ${name}). ${draft}`
+}
+
 /** `artifact keep <name>`: a draft, or an artifact only on this computer, becomes a lasting artifact of the project. */
 export async function keepCmd(
   ctx: Ctx,
@@ -51,41 +106,20 @@ export async function keepCmd(
   const found = await locateArtifact(ctx, at, name, flags.project === true)
   if (!found.ok) return found
   const { home, entry } = found.data
-  if (home.scope === "task" && at.task !== null && (await closedTask(ctx, at.task)))
+  const ofTask = home.scope === "task"
+  if (ofTask && at.task !== null && (await closedTask(ctx, at.task)))
     return badArgs("This task is closed; its artifacts are read-only")
   const chosen = keepOptions(entry, flags)
   if (!chosen.ok) return chosen
-  const read = artifactMeta(await ctx.fs.readFile(entry.path), entry.name)
-  const title =
-    typeof flags.title === "string" && flags.title.trim() !== "" ? flags.title : read.title
-  const purpose = typeof flags.purpose === "string" ? flags.purpose : read.purpose
-  const where = flags["only-here"] === true ? "mac" : "repository"
-  const root = home.scope === "task" ? (at.task as Task).repoRoot : home.root
-  const kept = await keepArtifact(ctx, root, entry.folder?.dir ?? entry.path, {
+  const input: KeepInput = {
     ...chosen.data,
-    title,
-    purpose,
-    where,
-  })
-  if (!kept.ok) return kept
-  if (home.scope === "project") await registerProject(ctx, at.repo)
-  const linked =
-    home.scope === "task" && kept.data.where === "repository"
-      ? await linkDraft(ctx, at.task as Task, entry, kept.data.name)
-      : false
-  // A project draft has no task: its lasting copy reaches Git only when the person commits it.
-  const travels =
+    ...(await describedAs(ctx, entry, flags)),
+    where: flags["only-here"] === true ? "mac" : "repository",
+  }
+  const done =
     home.scope === "task"
-      ? "it goes into this task's changes and pull request"
-      : "it reaches Git when the person commits it"
-  const draft = linked
-    ? "The task's draft now drafts on it, so its later changes go into it at Verify."
-    : `${home.scope === "task" ? "The draft in the task" : "The project draft"} stays as it is.`
-  return ok({
-    ...kept.data,
-    message:
-      kept.data.where === "repository"
-        ? `Kept as ${kept.data.path}: ${travels}, and every task of the project can draft on it (qualitylayer artifact new <name> --on ${kept.data.name}). ${draft}`
-        : `Kept only on this computer in ${kept.data.path}: git does not see it, and it is not a lasting artifact of the project.`,
-  })
+      ? await keepOfTask(ctx, at.task as Task, entry, input)
+      : await keepOfProject(ctx, at, home.root, entry, input)
+  if (!done.ok) return done
+  return ok({ ...done.data.kept, message: keptWords(done.data, input.name, ofTask) })
 }

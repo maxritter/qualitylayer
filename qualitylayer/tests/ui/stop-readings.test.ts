@@ -8,7 +8,7 @@ import type { ProofRow, StopFacts } from "../../src/core/stop/types.ts"
 import type { TaskDetail } from "../../src/ui/api.ts"
 import type { ArtifactLayout } from "../../src/ui/artifact/ArtifactPageFrame.tsx"
 import { decidedRows, sealedAt } from "../../src/ui/steps/stop/decided-rows.ts"
-import { proofHeading } from "../../src/ui/steps/stop/ProofRows.tsx"
+import { headingOf } from "../../src/ui/steps/stop/ProofRows.tsx"
 import {
   anchorOf,
   pageComments,
@@ -123,19 +123,17 @@ describe("the plain document", () => {
   })
 })
 
-const row = (state: ProofRow["state"]): ProofRow => ({
-  point: 1,
-  title: "t",
-  how: "",
-  label: "Test",
-  state,
-  words: "",
-  evidence: [],
-})
-
-test("the rows are named by whether anything was checked yet", () => {
-  expect(proofHeading([row("planned"), row("planned")])).toBe("How we prove it")
-  expect(proofHeading([row("planned"), row("proven")])).toBe("How it was proven")
+test("a document's points are named by whether there are results of them yet", () => {
+  const row: ProofRow = {
+    point: 1,
+    title: "t",
+    how: "",
+    state: "checking",
+    words: "",
+    evidence: [],
+  }
+  expect(headingOf([])).toBe("How we prove it")
+  expect(headingOf([row])).toBe("How it was proven")
 })
 
 const layout = (patch: Partial<ArtifactLayout> = {}): ArtifactLayout => ({
@@ -339,7 +337,6 @@ describe("the page as it leaves the App's frame", () => {
           state: "proven",
           words: "passed",
           how: "",
-          label: "",
           evidence: [],
         },
       ],
@@ -347,5 +344,7 @@ describe("the page as it leaves the App's frame", () => {
     expect(html).toContain("<p>1 of 1 proven, 1 check not run</p>")
     expect(html).toContain("The list opens")
     expect(html).toContain("passed")
+    const plan = "<h1>Plan</h1><section data-ql-proof></section>"
+    expect(await pageWithRows(plan, { facts: null, proof: [] })).toBe(plan)
   })
 })

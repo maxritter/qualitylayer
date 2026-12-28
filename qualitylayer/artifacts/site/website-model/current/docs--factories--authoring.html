@@ -16,7 +16,7 @@ qualitylayer factory inspect ql/delivery
     plan:
       gates:
         plan:
-          prompt: Review the root cause, the fix and how it will be proven.
+          prompt: Review the root cause and the fix.
 </code></pre>
 <p>A stage of your own needs nothing else. Stages without a gate only show their progress.</p>
 <h3 id="page-sections">What a page always shows or leaves out</h3><p>Your agent fits each page to the change. Settle a topic when you want it every time, or never: open a stage in <strong>Factories</strong>, choose <strong>Edit page</strong>, and set it to <strong>Always</strong> or <strong>Leave out</strong>. On <strong>Auto</strong> the agent shows it when the change has it.</p>
@@ -110,7 +110,7 @@ Short enough to read in two minutes.
 <li>The same names in <code>~/.qualitylayer/pages/</code>: you, in every repository.</li>
 </ol>
 <p>Without a file, every topic is on Auto. A task keeps the file it started with; the next one takes your change.</p>
-<h3 id="page-parts">What QualityLayer adds</h3><p><strong>How we prove it</strong>, its results and the facts above the page come from QualityLayer&#39;s own records on every page:</p>
+<h3 id="page-parts">What QualityLayer adds</h3><p><strong>How it was proven</strong> and the facts above the page come from QualityLayer&#39;s own records. The results stand on every page after the build:</p>
 <ul>
 <li>Rows a page leaves out are added at the end.</li>
 <li>A page that is missing or can&#39;t be drawn never holds up a stop: you read the same content as a plain document.</li>

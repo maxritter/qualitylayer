@@ -328,7 +328,7 @@ describe("artifacts under Files", () => {
     const view = await render(planTask(), "01-plan.md", { open: true })
     const tab = await shelf(view)
     expect((await tab.findByTestId("artifacts-empty")).textContent).toContain(
-      "drawn while planning, when a question or decision needs one",
+      "Drawn while planning, when a question or decision needs one.",
     )
     expect(view.getByTestId("artifacts-tab").textContent).toContain("none yet")
     expect(tab.queryAllByTestId("artifact-row")).toHaveLength(0)

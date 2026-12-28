@@ -133,11 +133,10 @@ for (const width of WIDTHS) {
       await trigger.press("Enter")
       await page.getByTestId("copy-menu").press("Enter")
       await copy.getByRole("menuitem", { name: /^Copy as Markdown/ }).click()
-      // The words of the drawn page, with the results under it: nothing of its HTML.
+      // The words of the drawn page: nothing of its HTML, and no results before the build.
       await expect.poll(() => copied.length).toBe(1)
       expect(copied[0]).toContain("# Bill API customers for what they use")
-      expect(copied[0]).toContain("## How we prove it")
-      expect(copied[0]).toContain("The same request sent five times is billed once")
+      expect(copied[0]).not.toContain("How we prove it")
       expect(copied[0]).not.toMatch(/<\/?(?:div|section|style|script|svg)\b/)
       await expect(copy).toBeHidden()
       await page.goto("/app-demo/#/artifacts")

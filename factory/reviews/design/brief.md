@@ -16,7 +16,8 @@ and the only other file you write is your report (one report for a draft with se
    serious finding; one only the finished program can prove is not a finding.
    **The page a person decides on** (`page-…`) has another measure, because the agreement holds the
    acceptance points: could the person present it to a colleague and make the change understood? Report where
-   that breaks down, material that obscures the change included, and what is shown wrongly. Never ask it to
+   that breaks down: a part of the change that is only told where it could be shown, material that obscures the
+   change, and what is shown wrongly. Never ask it to
    repeat a rule, an edge case or a check of the agreement.
    **Then against the craft** (`qualitylayer artifact guide`, if not in context): reading order, grouping,
    consistency with real components and exact source metrics, truthful content (no filler cards or invented

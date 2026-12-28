@@ -87,7 +87,9 @@ test("an exported page carries the facts line with its rows, and a Plan's page h
   await f.ctx.fs.writeFile(join(task.dir, "artifacts/page-plan.html"), PAGE)
   const plan = await documentExportInput(f.ctx, task, "plan", "html")
   if (!plan.ok) throw new Error(plan.error.message)
-  expect(plan.data.pages[0]?.html).toContain("<table")
+  expect(plan.data.pages[0]?.html).toContain("Say the version")
+  expect(plan.data.pages[0]?.html).not.toContain("<table")
+  expect(plan.data.pages[0]?.html).not.toContain("data-screen-label")
 })
 
 test("03-verify.md says which checks did not run, in the words of the facts line", async () => {

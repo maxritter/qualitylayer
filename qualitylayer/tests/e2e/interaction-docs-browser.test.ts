@@ -533,15 +533,18 @@ test.concurrent(
         `${server.base}/?token=${server.token}#/task/${encodeURIComponent(id)}/01-plan.md`,
       )
       await page.waitFor(
-        "document.querySelector('[data-testid=step-page] [data-testid=stop-proof]')?.textContent.includes('The binary prints its semantic version')",
+        "document.querySelector('[data-testid=step-page] [data-testid=stop-document]')?.textContent.includes('The binary prints its semantic version')",
       )
-      // The Plan's page draws its points as rows: the revised point in place beside the
-      // earlier agreement.
+      // Without a drawn page the Plan's own section stands in the document: the revised point in place
+      // beside the earlier agreement, and no rows before the build.
+      const shown = await page.evaluate<string>(
+        "document.querySelector('[data-testid=step-page] [data-testid=stop-document]').textContent",
+      )
+      expect(shown).toContain("How we prove it")
+      expect(shown).toContain("The help names the flag")
       expect(
-        await page.evaluate<string>(
-          "document.querySelector('[data-testid=step-page] [data-testid=stop-proof]').textContent",
-        ),
-      ).toContain("The help names the flag")
+        await page.evaluate<number>("document.querySelectorAll('[data-testid=stop-proof]').length"),
+      ).toBe(0)
       expect(
         await page.evaluate<number>(
           "document.querySelectorAll('[data-testid=done-means-skim], .ir-was-now').length",

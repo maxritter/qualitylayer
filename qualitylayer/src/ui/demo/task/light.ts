@@ -15,7 +15,7 @@ import { smallTimeline } from "../small-timeline.ts"
 import { type DemoPoint, proofRow } from "../stops.ts"
 import type { Area } from "./area.ts"
 import { sideOf } from "./base.ts"
-import { isLight, MOMENTS, type Moment } from "./moments.ts"
+import { isLight, type Moment } from "./moments.ts"
 import { stepPage } from "./page.ts"
 import { checklistOf } from "./proof.ts"
 
@@ -98,19 +98,20 @@ export const LIGHT_PAGES: Record<"plan" | "verify", DemoPageKey> = {
   verify: "invoice-dates/verify",
 }
 
-const POINTS: DemoPoint[] = [
+/** `by`: the kind of proof the Plan names. */
+const POINTS: (DemoPoint & { by: "test" | "screenshot" })[] = [
   {
     n: 1,
     title: "An invoice shows the date where the customer is",
     how: "An invoice made at 5:00 in Tokyo on 1 November says 1 November.",
-    label: "Test",
+    by: "test",
     evidence: [{ file: `records/${ACCEPTANCE_OUTPUT.dates}`, kind: "output" }],
   },
   {
     n: 2,
     title: "The page, the PDF and the email show the same date",
     how: "One invoice, read in all three places.",
-    label: "Screenshot",
+    by: "screenshot",
     evidence: (["date-page-tokyo", "date-pdf-tokyo", "date-email-tokyo"] as const).map((name) => ({
       file: screenFile(name),
       kind: "picture" as const,
@@ -120,19 +121,16 @@ const POINTS: DemoPoint[] = [
     n: 3,
     title: "Without a time zone the date stays in UTC and says so",
     how: "An account that has no time zone set.",
-    label: "Screenshot",
+    by: "screenshot",
     evidence: [{ file: screenFile("date-page-none"), kind: "picture" }],
   },
 ]
 
 /** The first is proven while the reviewer is on the second. */
-const stateOf = (n: number, at: Moment | "planned"): ProofRowState => {
-  if (at === "planned" || MOMENTS[at].stage !== "verify") return "planned"
-  return at === "verify-light" && n > 1 ? "checking" : "proven"
-}
-
-export const lightRows = (at: Moment | "planned"): ProofRow[] =>
-  POINTS.map((point) => proofRow(point, stateOf(point.n, at)))
+export const lightRows = (at: Moment): ProofRow[] =>
+  POINTS.map((point) =>
+    proofRow(point, at === "verify-light" && point.n > 1 ? "checking" : "proven"),
+  )
 
 const WORD: Partial<Record<ProofRowState, string>> = { proven: "passed", checking: "checking" }
 
@@ -188,8 +186,8 @@ An invoice carries the date of the server's clock. After this change the page, t
 ## Done means
 
 ${POINTS.map(
-  ({ n, title, how, label }) =>
-    `### ${n}. ${title}\n\nBy a ${label.toLowerCase()}: ${how}\n\n| Step | Action | Expected |\n|---|---|---|\n| A${n} | ${how} | ${title} |\n`,
+  ({ n, title, how, by }) =>
+    `### ${n}. ${title}\n\nBy a ${by}:${how}\n\n| Step | Action | Expected |\n|---|---|---|\n| A${n} | ${how} | ${title} |\n`,
 ).join("\n")}
 Runs as: a scripted run on the built App
 

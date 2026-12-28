@@ -64,10 +64,10 @@ blueprint:
   start: { to: plan }
   stages:
     plan:
-      outputs: The Plan, and how we prove it
+      outputs: The Plan as one page
       gates:
         plan:
-          prompt: Review what changes and how it is proven.
+          prompt: Review what changes and how it works.
       x-qualitylayer: { surface: plan, memory: auto }
     implement:
       to: simplify

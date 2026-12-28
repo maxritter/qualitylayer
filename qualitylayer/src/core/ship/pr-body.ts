@@ -27,8 +27,8 @@ async function drawnDescription(
 ): Promise<string> {
   const page = (await toldPage(ctx, task, stop)) ?? ""
   if (pageStory(page) === "") return ""
-  const { rows, mode, facts } = await stopProof(ctx, task, stop, { closing })
-  return pageBody(pageMarkdown(fillProofSection(page, rows, mode, facts?.words), { title: false }))
+  const { rows, facts } = await stopProof(ctx, task, stop, { closing })
+  return pageBody(pageMarkdown(fillProofSection(page, rows, facts?.words), { title: false }))
 }
 
 /**

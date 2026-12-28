@@ -54,7 +54,6 @@ const rows: ProofRow[] = [
     point: 1,
     title: "No request is lost",
     how: "A load test sends a million requests.",
-    label: "Load test",
     state: "proven",
     words: "passed",
     evidence: [{ file: "evidence/load.txt", kind: "output" }],
@@ -63,7 +62,6 @@ const rows: ProofRow[] = [
     point: 2,
     title: "The invoice reads well",
     how: "Send yourself one.",
-    label: "You",
     state: "yours",
     words: "you check it",
     evidence: [],
@@ -543,6 +541,14 @@ describe("a stop without a drawn page", () => {
     expect(document.activeElement?.contains(rowsHeading)).toBe(true)
     followIntent(host, { intent: "open-anchor", anchor: "threats" }, at)
     expect(document.activeElement?.textContent).toBe("Threats")
+  })
+
+  test("before the build a panel's way to Done means leads to the agreement's own section", () => {
+    document.body.innerHTML = `<div class="stop-document"><h2>Scope</h2><h2>How we prove it</h2><section></section></div>`
+    const at = { panel: document.querySelector("section") as Element, title: "Threats" }
+    const host = { taskId: "t", api: undefined, live: undefined }
+    followIntent(host, { intent: "open-anchor", anchor: "done-means" }, at)
+    expect(document.activeElement?.textContent).toBe("How we prove it")
   })
 
   test("an old task without any stop record is readable the same way", () => {

@@ -122,7 +122,7 @@ blueprint:
       outputs: The threat matrix, the mitigations with their tests, and Done means.
       gates:
         plan:
-          prompt: Review the trust boundaries, each threat, its mitigation and the test that proves it.
+          prompt: Review the trust boundaries, each threat and its mitigation.
           outputs: Approve, or request changes.
           x-qualitylayer: { kind: approve }
       to:

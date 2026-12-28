@@ -6,7 +6,7 @@ import { listed, pageChanges } from "../artifact/page-changes.ts"
 import { showDiff } from "../gate/plan-diff.ts"
 import { lineOps } from "../line-diff.ts"
 import { quotedBlock } from "../quoted.ts"
-import { fillProofSection } from "../stop/proof-section.ts"
+import { withoutProof } from "../stop/proof-section.ts"
 import { type Bundle, PLAN_TEXT, type SharedFile, textOf } from "./bundle.ts"
 import { withoutMarks } from "./clean.ts"
 import { commentsText } from "./comments.ts"
@@ -18,7 +18,7 @@ const TEXT_MAX = 16_000
 
 /** The page as its agent writes one: no rows, no type and no picture of ours are taken from it. */
 export const pageSource = (html: string): string =>
-  fillProofSection(withoutMarks(withoutPageFont(html)), [], "planned")
+  withoutProof(withoutMarks(withoutPageFont(html)))
 
 const planOf = ({ documents }: Pick<Bundle, "documents">): string | undefined => {
   const plan = documents.find(({ path }) => path === PLAN_TEXT)

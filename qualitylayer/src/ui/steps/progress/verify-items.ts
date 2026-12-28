@@ -45,7 +45,6 @@ const LANE: Record<LaneState, StageItemState> = {
 }
 
 const POINT: Record<ProofRow["state"], StageItemState> = {
-  planned: "waiting",
   checking: "working",
   proven: "done",
   confirmed: "done",

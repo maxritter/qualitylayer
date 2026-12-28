@@ -86,7 +86,7 @@ blueprint:
       outputs: What breaks, root cause, reproduction, and Done means before and after the fix.
       gates:
         plan:
-          prompt: Review what breaks, the root cause, the fix and how it will be proven.
+          prompt: Review what breaks, the root cause and the fix.
           outputs: Approve, or request changes.
           x-qualitylayer:
             kind: approve

@@ -17,7 +17,7 @@ blueprint:
     plan:
       gates:
         plan:
-          prompt: Review the root cause, the fix and how it will be proven.
+          prompt: Review the root cause and the fix.
 ```
 
 Between the stops you see a short list. This works the same for three stages and for ten. To name sections a page must always have, see [`examples/pages/`](examples/pages/).

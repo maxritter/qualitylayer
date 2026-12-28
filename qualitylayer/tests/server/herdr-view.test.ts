@@ -63,7 +63,6 @@ const row = (point: number, state: ProofRow["state"], words: string): ProofRow =
   point,
   title: `Result **${point}**`,
   how: "",
-  label: "Test",
   state,
   words,
   evidence: [],
@@ -126,15 +125,8 @@ const at = (stages: HerdrStage[], id: string) => {
 }
 
 describe("the stages of a task", () => {
-  test("an open Plan shows what the page says first, how each result is proven, and its page", () => {
-    const task = detail({
-      stops: {
-        plan: stop({
-          page: drawnPage,
-          proof: [row(1, "planned", "Planned"), row(2, "planned", "Planned")],
-        }),
-      },
-    })
+  test("an open Plan shows what the page says first and its page, and no rows before the build", () => {
+    const task = detail({ stops: { plan: stop({ page: drawnPage }) } })
     const plan = at(read(task, true, new Map([["plan", "One button."]])), "plan")
     expect(plan).toMatchObject({
       kind: "stop",
@@ -145,14 +137,7 @@ describe("the stages of a task", () => {
       drawn: true,
       route: "task/p~t",
     })
-    expect(plan.rows).toEqual({
-      title: "How we prove it",
-      count: "",
-      rows: [
-        { key: "point-1", title: "Result 1", words: "Test", mark: "next", parts: [] },
-        { key: "point-2", title: "Result 2", words: "Test", mark: "next", parts: [] },
-      ],
-    })
+    expect(plan.rows).toBeNull()
   })
 
   test("without a page the Plan's own summary leads", () => {

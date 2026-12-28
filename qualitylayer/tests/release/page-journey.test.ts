@@ -426,7 +426,6 @@ test("headless stop capture keeps both themes, packed folder page, and document 
         point: 1,
         state: "proven",
         words: "Proven",
-        label: "Test",
         how: "Test the threshold",
         evidence: [],
       },

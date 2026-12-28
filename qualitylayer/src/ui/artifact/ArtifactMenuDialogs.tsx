@@ -67,7 +67,7 @@ export function compareSidesOf(args: {
   }
 }
 
-function notifyKept(result: KeepResult, notShown: string[], projectName: string) {
+export function notifyKept(result: KeepResult, notShown: string[], projectName: string) {
   toast.success(
     result.where === "repository"
       ? `Saved to the ${projectName} Library as ${result.path}. Every task of ${projectName} can draft on it.`

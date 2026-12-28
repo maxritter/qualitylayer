@@ -60,6 +60,7 @@
         "qualitylayer/src/cli/commands/gate.ts",
         "qualitylayer/src/core/run/presentation.ts",
         "qualitylayer/src/ui/steps/stop/PageActions.tsx",
+        "qualitylayer/src/core/stop/keep-page.ts",
         "qualitylayer/src/ui/steps/stop/EditViews.tsx",
         "qualitylayer/src/ui/steps/stop/StopSource.tsx",
         "qualitylayer/src/ui/steps/stop/StopPageLines.tsx",

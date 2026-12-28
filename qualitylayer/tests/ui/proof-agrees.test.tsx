@@ -94,7 +94,7 @@ async function everywhere(f: Fixture) {
   const reply = await compass(f.ctx, task.slug)
   const walk = await readWalkthrough(f.ctx, task, { sources: await pageState(f.ctx, task) })
   const passing = walk.points.filter(({ status }) => /^(?:passed|confirmed by you)$/.test(status))
-  const rows = await proofRows(f.ctx, task, "result")
+  const rows = await proofRows(f.ctx, task)
   const body = await describeChange(f.ctx, task)
   return {
     next: reply.ok ? reply.data.message : reply.error.message,

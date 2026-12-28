@@ -123,40 +123,6 @@
   .stop-proof-end:is([data-state="failed"], [data-state="not-run"]) {
     color: var(--ql-danger);
   }
-  /* Before the build the agreed results stay closed: the page tells its story without them. */
-  .stop-proof-fold > summary {
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
-    list-style: none;
-    cursor: pointer;
-  }
-  .stop-proof-fold > summary::-webkit-details-marker {
-    display: none;
-  }
-  .stop-proof-chevron {
-    flex: none;
-    align-self: center;
-    color: var(--ql-text-dim);
-    transition: transform 120ms ease;
-  }
-  :where(.stop-proof-fold[open]) .stop-proof-chevron {
-    transform: rotate(90deg);
-  }
-  .stop-proof-count {
-    color: var(--ql-text-muted);
-    font-size: 13px;
-  }
-  .stop-proof-fold > summary:focus-visible {
-    border-radius: 4px;
-    outline: 2px solid var(--ql-accent);
-    outline-offset: 2px;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .stop-proof-chevron {
-      transition: none;
-    }
-  }
   .stop-decided,
   .stop-comments {
     margin: 0;

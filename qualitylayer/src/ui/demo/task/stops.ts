@@ -1,5 +1,5 @@
-// What the person reads at each stop of the usage-billing task: the drawn page, the line of facts and the six
-// rows, at every moment. The last area to patch, so the stop rests on everything the others said.
+// What the person reads at each stop of the usage-billing task: the drawn page, and at the result the line of
+// facts and the six rows. The last area to patch, so the stop rests on everything the others said.
 
 import type { StopPage, StopView } from "../../../core/stop/types.ts"
 import type { TaskDetail } from "../../api.ts"
@@ -10,7 +10,7 @@ import { atReview, isLight, MOMENTS, type Moment } from "./moments.ts"
 import { billingRows } from "./proof.ts"
 import { hasCap, setCap } from "./told.ts"
 
-const PLAN_ASKS = "Review the Plan: what changes, for whom, and how it will be proven."
+const PLAN_ASKS = "Review the Plan: what changes and for whom."
 const RESULT_ASKS = "Review the finished change, its proof and the code."
 
 /** The project's own four checks. */
@@ -41,15 +41,12 @@ function planPage(moment: Moment): StopPage | null {
 }
 
 function planStop(moment: Moment): StopView {
-  const page = planPage(moment)
   const past = MOMENTS[moment].stage !== "plan"
-  const rows = isLight(moment) ? lightRows("planned") : billingRows("planned")
   return stopView("plan", {
     gate: "plan",
     ask: PLAN_ASKS,
     state: past ? "decided" : (PLAN_STATE[moment] ?? "working"),
-    page,
-    proof: page === null ? [] : rows,
+    page: planPage(moment),
   })
 }
 

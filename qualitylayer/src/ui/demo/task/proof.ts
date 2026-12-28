@@ -2,12 +2,13 @@
 // the rows under the page, the facts line, the checks' list, Verify's files, the code viewer and the pull request.
 
 import type { Checklist, CheckRow } from "../../../core/checklist.ts"
+import { withoutPromise } from "../../../core/docs/proof-kind.ts"
 import type { ProofRow, ProofRowState } from "../../../core/stop/types.ts"
 import { ACCEPTANCE_OUTPUT } from "../pictures.ts"
 import { type RecordedScreen, screenFile } from "../recorded-screens.ts"
 import { type DemoPoint, proofRow } from "../stops.ts"
 import type { Moment } from "./moments.ts"
-import { donePoints, proofWordsOf } from "./story-data.ts"
+import { donePoints } from "./story-data.ts"
 import { hasCap } from "./told.ts"
 
 const output = (name: keyof typeof ACCEPTANCE_OUTPUT) => ({
@@ -30,7 +31,7 @@ const pointsOf = (capped: boolean): DemoPoint[] =>
   donePoints(capped).map((point) => ({
     n: point.n,
     title: point.text,
-    ...proofWordsOf(point),
+    how: withoutPromise(point.how),
     evidence: evidenceOf(capped)[point.n] ?? [],
   }))
 
@@ -52,11 +53,9 @@ const STATE: Partial<Record<Moment, (n: number) => ProofRowState>> = {
 export const billingState = (n: number, moment: Moment): ProofRowState =>
   STATE[moment]?.(n) ?? "proven"
 
-/** The rows as promised, or as they stand at a moment of Verify and after it. */
-export const billingRows = (at: Moment | "planned", capped = hasCap()): ProofRow[] =>
-  pointsOf(capped).map((point) =>
-    proofRow(point, at === "planned" ? "planned" : billingState(point.n, at)),
-  )
+/** The rows as they stand at a moment of Verify and after it. */
+export const billingRows = (at: Moment): ProofRow[] =>
+  pointsOf(hasCap()).map((point) => proofRow(point, billingState(point.n, at)))
 
 const CHECK: Partial<Record<ProofRowState, CheckRow["state"]>> = {
   proven: "passed",

@@ -36,6 +36,8 @@ test("a scrolled page keeps its two rows, the document and the sidebar in their 
   const rowsBefore = await rows()
 
   // The page drawn for the Plan is a frame at its full length: the wheel over it scrolls the document.
+  const frame = page.getByTestId("artifact-page-frame")
+  await expect.poll(async () => (await frame.boundingBox())?.height ?? 0).toBeGreaterThan(1500)
   const box = await main.boundingBox()
   if (box === null) throw new Error("no page to scroll")
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)

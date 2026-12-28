@@ -11,7 +11,7 @@ import { readComments } from "../../src/core/gate/comments.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { listRuns } from "../../src/core/run/registry-state.ts"
 import { keyOf } from "../../src/core/task/binding.ts"
-import { loadTask } from "../../src/core/task/store.ts"
+import { loadTask, patchReadme } from "../../src/core/task/store.ts"
 import { realCtx } from "../../src/ctx.ts"
 import { findChrome, pairedUrl } from "../helpers/chrome.ts"
 import { chromium } from "../helpers/chromium.ts"
@@ -64,6 +64,8 @@ async function world() {
   const task = await loadTask(ctx, ref.data, trace.taskSlug)
   if (task === null)
     throw new Error(`The task is missing: ${JSON.stringify(trace.final.json).slice(0, 900)}`)
+  // The agent runs in a terminal; the person decides in the App.
+  await patchReadme(ctx, task, { approvals: "app" })
   // The agent that asks owns the step; a scripted one is no process QualityLayer could find.
   await ctx.fs.atomicWrite(
     join(task.runtimeDir, "live", "owner.json"),

@@ -934,7 +934,7 @@
         "qualitylayer/src/server/herdr-view-steps.ts"
       ],
       "demo": null,
-      "note": "27 December 2026: while an agent builds, the panel lists the steps with their count (\"2 of 4\") and, under each, its tasks, from the same view as the Implement page. 23 December 2026: a stop shows the page's opening words, the facts line, the rows of How we prove it or How it was proven and Open the page; a working stage shows the App's own list; the rail shows the factory's stages. The pictures are drawn headless from the panel's own files with the App's demo task, and every view passed Herdr Desktop 0.1.21's own `herdr-app check`; a run in an open Herdr window is still to do. Drawn inside Herdr Desktop by QualityLayer's Herdr mod, not by the App, so the App demo cannot show it. 2026-12-10: Herdr Desktop 0.1.20 with an isolated QualityLayer home and a private build: question (live refresh, Choose this, own answer, Use all recommended), Plan (gist, diagram, picture, Give feedback, Approve Plan), Verify, Needs you rows, Your move, offline and Start it, light and dark; real mouse clicks recorded answers and decisions through the App's routes. 2026-12-18: generates derived layouts/qualitylayer.json from Herdr's main.json with a native QualityLayer toggle button and 420px docked right panel (restoring main on herdr off / uninstall), focuses the tab bar on Workflow, Board, and Artifacts (Memory removed), and adds focusable:true + overlay:{width:780,height:640} (verified live in Herdr Desktop via herdr-app check & shot)."
+      "note": "28 December 2026: before the build a stop shows no proof rows; how a result will be proven stands in the agreement. 27 December 2026: while an agent builds, the panel lists the steps with their count (\"2 of 4\") and, under each, its tasks, from the same view as the Implement page. 23 December 2026: a stop shows the page's opening words, the facts line, the rows of How we prove it or How it was proven and Open the page; a working stage shows the App's own list; the rail shows the factory's stages. The pictures are drawn headless from the panel's own files with the App's demo task, and every view passed Herdr Desktop 0.1.21's own `herdr-app check`; a run in an open Herdr window is still to do. Drawn inside Herdr Desktop by QualityLayer's Herdr mod, not by the App, so the App demo cannot show it. 2026-12-10: Herdr Desktop 0.1.20 with an isolated QualityLayer home and a private build: question (live refresh, Choose this, own answer, Use all recommended), Plan (gist, diagram, picture, Give feedback, Approve Plan), Verify, Needs you rows, Your move, offline and Start it, light and dark; real mouse clicks recorded answers and decisions through the App's routes. 2026-12-18: generates derived layouts/qualitylayer.json from Herdr's main.json with a native QualityLayer toggle button and 420px docked right panel (restoring main on herdr off / uninstall), focuses the tab bar on Workflow, Board, and Artifacts (Memory removed), and adds focusable:true + overlay:{width:780,height:640} (verified live in Herdr Desktop via herdr-app check & shot)."
     },
     "conversation-commands.html": {
       "status": "planned",
@@ -1040,6 +1040,8 @@
       "files": [
         "qualitylayer/src/ui/docs/FilesTab.tsx",
         "qualitylayer/src/ui/docs/FilesTabSections.tsx",
+        "qualitylayer/src/ui/docs/StepPageRow.tsx",
+        "qualitylayer/src/ui/steps/stop/save-page.tsx",
         "qualitylayer/src/ui/files/ChangesCard.tsx",
         "qualitylayer/src/ui/files/OpenIn.tsx",
         "qualitylayer/src/ui/files/files.css",
@@ -1051,7 +1053,7 @@
         "qualitylayer/src/server/api.ts"
       ],
       "demo": "/app-demo/?moment=now&open=text:Files#/task/demo",
-      "note": "The page mounts the App with the demo task (current-demo.build.ts), so it shows what the App draws. The page of a stop is listed under the task's documents by its stage, never as a draft design. 23 December 2026: ?state=earlier shows a task of the earlier workflow: its files by their full names, no empty step rail."
+      "note": "The page mounts the App with the demo task (current-demo.build.ts), so it shows what the App draws. The page of a stop is listed under the task's documents by its stage, never as a draft design. 28 December 2026: Documents has a row for the page itself (Plan page, page-plan.html) under its step, with copy, open, reveal and Save to library…, which the page's ⋯ menu offers too. 23 December 2026: ?state=earlier shows a task of the earlier workflow: its files by their full names, no empty step rail."
     },
     "factories-intro.html": {
       "status": "planned",

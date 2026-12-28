@@ -20,9 +20,11 @@ const BY_REVIEW = " · passed the independent review"
 const BY_PERSON = " · confirmed by you"
 const BY_CHECK = " · checked with "
 
+/** What stands over the rows of proof, on the drawn page, in the App and in the exports. */
+export const PROOF_HEADING = "How it was proven"
+
 /** One Done means point's result, as the drawn page, the App and the exports say it. */
 export const RESULT_WORDS = {
-  planned: "Planned",
   checking: "Being checked",
   proven: "Proven",
   failed: "Failed",

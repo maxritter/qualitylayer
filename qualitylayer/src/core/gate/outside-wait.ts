@@ -32,12 +32,16 @@ export function waitWords(ctx: Ctx, command: string, until: string): string {
   const agent = detectAgent(ctx.env)
   if (commandEndWakes(agent))
     return `run \`${command}\` in the background, once, and end your turn: it ends when ${until}, however long that takes, and that starts your next turn.`
-  const handedBack =
-    agent === "codex"
-      ? "each time the shell hands back while it still runs, call `write_stdin` on its session with empty `chars` and the longest `yield_time_ms` it takes"
-      : "when your shell hands back while it still runs, keep waiting on that same command"
-  return `run \`${command}\` and stay in this turn until ${until}: ${handedBack}, and run it again each time it says it is still waiting. Your work is not done while it runs, and nothing starts your next turn when it ends. Only if you have to end your turn before that, tell the person once to send you any message afterwards.`
+  // In 9 of 9 real Codex sessions these words held the turn until the approval; naming the `final`
+  // channel is what does it (28 December 2026).
+  if (agent === "codex")
+    return `run \`${command}\` and do not send a message to the \`final\` channel while it runs: a final message ends your turn, and nothing starts the next one when ${until}. An empty output with a \`session_id\` means it still waits: call \`write_stdin\` on that \`session_id\` with empty \`chars\` and \`yield_time_ms: 300000\`, and do that again until the command has exited. Then follow its reply; that is the rest of this task.`
+  return `run \`${command}\` and stay in this turn until ${until}: when your shell hands back while it still runs, keep waiting on that same command, and run it again each time it says it is still waiting. Your work is not done while it runs, and nothing starts your next turn when it ends. Only if you have to end your turn before that, tell the person once to send you any message afterwards.`
 }
+
+/** The words for the wait on the person's decision in the App. */
+export const personWait = (ctx: Ctx): string =>
+  waitWords(ctx, `${GATE_WAIT} --json`, "the person approves, comments or requests changes")
 
 /** Whether this session waits for the person's decision in the App with `gate wait`. */
 export function waitsOutside(

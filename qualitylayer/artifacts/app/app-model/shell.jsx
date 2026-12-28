@@ -1260,7 +1260,10 @@
                       </button>
                       {on ? <><span className="model-file-actions"><IconBtn icon="copy" label="Copy path" sm onClick={()=>app.copy("file-path", f.folder + "/" + name)}/><IconBtn icon={QL.ICON.editor} label="Open file" sm onClick={()=>app.toast("Opens the file in your editor · simulated")}/><IconBtn icon="folder-open" label={/Mac/.test(navigator.platform)?"Show in Finder":/Win/.test(navigator.platform)?"Show in File Explorer":"Show in folder"} sm onClick={()=>app.toast("Shows the file in your system’s file browser · simulated")}/></span><span className={"k" + (x.you?" you":"")} title={word}>{word}</span></> : null}
                     </li>
-                  )].concat(st === "plan" && adopted ? [(() => { const here = s.reading && selected === adopted.file; return <li key="original" className={here ? "model-file-row selected" : undefined}><button type="button" className={"fstep" + (here ? " on" : "")} aria-current={here ? "true" : undefined} aria-label={"Original plan " + adopted.file + ", read-only"} onClick={() => app.openFile(adopted.file)} title={f.folder + "/" + adopted.file + " · kept exactly as given"}><Icon name="lock" size={12} /><span className="fstep-l"><b>Original plan</b><span className="name">{adopted.file}</span></span><span className="k">read-only</span></button></li>; })()] : []);
+                  )].concat(st !== "implement" ? [(
+                    /* The page the person reads at this step; its pin saves a copy to the Library. */
+                    <li key={st + "-page"} className="model-file-row"><button type="button" className="fstep" aria-label={label + " page artifacts/page-" + st + ".html"} title={f.folder + "/artifacts/page-" + st + ".html"} onClick={() => app.openFile(name)}><Icon name="app-window" size={13} style={{ color: "var(--dim)" }} /><span className="fstep-l"><b>{label} page</b><span className="name">{"page-" + st + ".html"}</span></span></button><span className="model-file-actions"><IconBtn icon="copy" label="Copy path" sm onClick={() => app.copy("file-path", f.folder + "/artifacts/page-" + st + ".html")} /><IconBtn icon="pin" label="Save to library…" sm onClick={() => app.toast("Saves a copy of this page to the Library · simulated")} /></span></li>
+                  )] : []).concat(st === "plan" && adopted ? [(() => { const here = s.reading && selected === adopted.file; return <li key="original" className={here ? "model-file-row selected" : undefined}><button type="button" className={"fstep" + (here ? " on" : "")} aria-current={here ? "true" : undefined} aria-label={"Original plan " + adopted.file + ", read-only"} onClick={() => app.openFile(adopted.file)} title={f.folder + "/" + adopted.file + " · kept exactly as given"}><Icon name="lock" size={12} /><span className="fstep-l"><b>Original plan</b><span className="name">{adopted.file}</span></span><span className="k">read-only</span></button></li>; })()] : []);
                 })}
               </ol>}
               {(() => {
@@ -1299,7 +1302,7 @@
                 );
               })}
               {artifactsShown.length < artifacts.length ? <button type="button" className="fr" onClick={() => app.set({ artifactsAll: true })}><Icon name="chevron-down" size={13} /><span className="name plain">{artifacts.length - artifactsShown.length} more</span><span className="k" /></button> : null}
-              {artifacts.length === 0 ? <div className="nav-empty">drawn while planning, when a question or decision needs one</div> : null}
+              {artifacts.length === 0 ? <div className="nav-empty">Drawn while planning, when a question or decision needs one.</div> : null}
             </div>
             {/* What the task drew and captured: each diagram opens the page it stands on, each screenshot opens large. */}
             {!earlierFiles && !unwritten(0) ? (

@@ -2,18 +2,15 @@ import { openFact } from "../helpers/task-facts.ts"
 import { expect, geometry, test } from "./fixtures.ts"
 import { openFiles, openMoment } from "./task-helpers.ts"
 
-test("the published Plan gallery shows its drawn page with the results it promises", async ({
-  page,
-}) => {
+test("the published Plan gallery shows its drawn page alone", async ({ page }) => {
   await page.goto("/app-demo/?gallery=plan#/task/demo")
   const stop = page.getByTestId("step-page")
   await expect(stop.getByTestId("artifact-page-frame")).toBeVisible()
   await expect(
     stop.getByTestId("artifact-page-frame").contentFrame().getByRole("heading").first(),
   ).toBeVisible()
-  const proof = stop.getByRole("region", { name: "How we prove it", exact: true })
-  await proof.scrollIntoViewIfNeeded()
-  await expect(proof.getByRole("button")).toHaveCount(6)
+  await expect(stop.getByTestId("stop-proof")).toHaveCount(0)
+  await expect(stop).not.toContainText("How we prove it")
   await geometry(page)
 })
 

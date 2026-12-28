@@ -5,7 +5,7 @@ type RowTuple = [topic: string, qualitylayer: string, other: string, source: num
 type SourceTuple = [label: string, url: string];
 
 const CHECK_RESULT = "Verify records evidence for each agreed outcome. Then you read one page: what was built and how it was proven, with the code beside it.";
-const VISUAL_PLAN = "One page, drawn once your agent has read the code: what changes, the screens before and after, and how it will be proven. You approve it before code.";
+const VISUAL_PLAN = "One page, drawn once your agent has read the code: what changes and the screens before and after. You approve it before code.";
 
 const ROWS_BY_SLUG: Record<string, RowTuple[]> = {
   superpowers: [
@@ -58,12 +58,12 @@ const ROWS_BY_SLUG: Record<string, RowTuple[]> = {
     ["Price and licence", PRICE_SUMMARY, "Free, open source under the MIT licence.", 4],
   ],
   "claude-code-plan-mode": [
-    ["Plan", "One page, drawn once your agent has read the code: what changes, the screens before and after, and how it will be proven.", "Claude explores without editing source, then presents a text plan you can edit.", 1],
+    ["Plan", "One page, drawn once your agent has read the code: what changes and the screens before and after.", "Claude explores without editing source, then presents a text plan you can edit.", 1],
     ["Approve", "Approve the Plan before code and the result at Verify.", "Approve and start, approve with manual edit approval, or keep planning.", 1],
     ["Check the result", "Verify records evidence for each agreed outcome; then you read a second page with the result and its proof.", "Verification is separate from plan mode: tests, goals, hooks, review subagents and the bundled /verify, which builds and runs your app.", 2],
   ],
   "cursor-plan-mode": [
-    ["Plan", "One page, drawn once your agent has read the code: what changes, the screens before and after, and how it will be proven.", "The agent asks questions, researches the codebase and writes a plan you edit before building.", 1],
+    ["Plan", "One page, drawn once your agent has read the code: what changes and the screens before and after.", "The agent asks questions, researches the codebase and writes a plan you edit before building.", 1],
     ["Larger work", "Implement builds the approved Plan step by step, test first; independent steps can go to subagents.", "Projects (beta): a coordinator plans and directs agents that implement and test parts in parallel.", 2],
     ["Check the result", "Verify records evidence for each agreed outcome; then you read a second page with the result and its proof before you approve.", "Bugbot, billed separately by usage, reviews pull requests for bugs, security issues and code quality.", 3],
     ["Price", PRICE_SUMMARY, "Cursor Free has limited usage; paid plans cost $8 to $200 a month as part of The X Subscription.", 4],

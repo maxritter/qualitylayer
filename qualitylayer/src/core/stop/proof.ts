@@ -9,15 +9,10 @@ import type { ClosingPass } from "../ship/closing-pass.ts"
 import type { Task } from "../task/store.ts"
 import { reviewFacts, stopFacts } from "./facts.ts"
 import { proofRows } from "./proof-rows.ts"
-import type { ProofMode } from "./proof-section.ts"
-import { type Stop, taskStops } from "./stops.ts"
+import { hasResults, type Stop, taskStops } from "./stops.ts"
 import type { ProofRow, StopFacts } from "./types.ts"
 
-export type StopProof = { mode: ProofMode; rows: ProofRow[]; facts: StopFacts | null }
-
-/** Whether a stop's rows say what will prove each result or what came of it. */
-export const proofMode = (task: Pick<Task, "stage">, stop: Stop): ProofMode =>
-  stop.built && (task.stage === "verify" || task.stage === "shipped") ? "result" : "planned"
+export type StopProof = { rows: ProofRow[]; facts: StopFacts | null }
 
 type Known = {
   /** The task's factory run, where the caller read it already. */
@@ -26,19 +21,19 @@ type Known = {
   closing?: ClosingPass | undefined
 }
 
+/** Before the build there are no rows: how each result will be proven stays in the Plan's own file. */
 export async function stopProof(
   ctx: Ctx,
   task: Task,
   stop: Stop,
   known: Known = {},
 ): Promise<StopProof> {
-  const mode = proofMode(task, stop)
   if (task.type === "review") {
     const record = await readReviewRecord(ctx, task)
-    return { mode, rows: [], facts: record === null ? null : reviewFacts(record) }
+    return { rows: [], facts: record === null ? null : reviewFacts(record) }
   }
   const run = known.run === undefined ? (await taskStops(ctx, task)).run : known.run
-  const rows = stop.planned ? await proofRows(ctx, task, mode) : []
+  const rows = stop.planned && hasResults(task, stop) ? await proofRows(ctx, task) : []
   const facts = await stopFacts(ctx, task, { stop, run, proof: rows, closing: known.closing })
-  return { mode, rows, facts }
+  return { rows, facts }
 }

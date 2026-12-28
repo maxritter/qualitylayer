@@ -111,9 +111,7 @@ test("plan-approve: the Plan is ready, the call is answered, and Approve is open
   await accessibleWithin(page, STEP)
 })
 
-test("the Plan is one drawn page, with the results it promises right under it", async ({
-  page,
-}) => {
+test("the Plan is one drawn page, without rows of proof before the build", async ({ page }) => {
   await openMoment(page, "plan-approve", PLAN)
   const stop = page.getByTestId("stop-page")
   const frame = stop.getByTestId("artifact-page-frame")
@@ -121,24 +119,19 @@ test("the Plan is one drawn page, with the results it promises right under it", 
   await expect(frame.contentFrame().getByRole("heading").first()).toBeVisible()
   // The page stands at its full length: the task scrolls, not a box around it.
   await expect.poll(async () => (await frame.boundingBox())?.height ?? 0).toBeGreaterThan(1500)
-  const proof = page.getByRole("region", { name: "How we prove it", exact: true })
-  const rows = proof.getByRole("button")
-  await expect(rows).toHaveCount(6)
-  await expect(rows.first()).toContainText("The same request sent five times is billed once")
-  await expect(rows.first()).toContainText("Test")
-  // A row opens how its result will be proven.
-  await rows.first().click()
-  const dialog = page.getByTestId("proof-dialog")
-  await expect(dialog).toBeVisible()
-  await page.keyboard.press("Escape")
-  await expect(dialog).toHaveCount(0)
-  // The outline names the page's own headings and the rows under it.
+  await expect(page.getByTestId("stop-proof")).toHaveCount(0)
+  // Nothing else there takes the keyboard, so the page does: its keys scroll the task.
+  const scrolled = () => page.getByTestId("task-scroll").evaluate((el) => el.scrollTop)
+  expect(await scrolled()).toBe(0)
+  await frame.focus()
+  await page.keyboard.press("PageDown")
+  await expect.poll(scrolled).toBeGreaterThan(200)
+  // The outline names the page's own headings and nothing that is not there.
   await page.getByRole("button", { name: "On this page", exact: true }).click()
-  await page
-    .getByTestId("outline-scroll")
-    .getByRole("button", { name: "How we prove it", exact: true })
-    .click()
-  await expect(proof.getByRole("heading", { level: 2 })).toBeInViewport()
+  const outline = page.getByTestId("outline-scroll").getByRole("button")
+  await expect(outline.first()).toBeVisible()
+  await expect(outline.filter({ hasText: /^How (?:we prove it|it was proven)$/ })).toHaveCount(0)
+  await page.keyboard.press("Escape")
   await geometry(page)
   await accessibleWithin(page, STEP)
 })

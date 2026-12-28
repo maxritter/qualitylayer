@@ -10,7 +10,7 @@ type Node = { id: NodeId; name: string; who: Who; icon: LucideIcon; about: strin
 /** What each node is in the Standard factory. */
 export const NODES: Record<NodeId, Node> = {
   ask: { id: "ask", name: "You ask", who: "you", icon: MessageSquare, about: "Describe the change in plain words, or start from an issue link." },
-  plan: { id: "plan", name: "Plan", who: "agent", icon: Network, about: "Your agent reads the code, asks what only you can answer and draws one page: what changes, how it works and how we prove it." },
+  plan: { id: "plan", name: "Plan", who: "agent", icon: Network, about: "Your agent reads the code, asks what only you can answer and draws one page that shows what changes and how it works." },
   approve: { id: "approve", name: "You approve", who: "you", icon: Check, about: "Read the page, comment on any part of it, then approve. The one approval before any code." },
   implement: { id: "implement", name: "Implement", who: "agent", icon: CodeXml, about: "Step by step, a failing test before each change. You see the step in work, with Code beside it. Commits stay yours." },
   checks: { id: "checks", name: "Checks", who: "check", icon: FlaskConical, about: "Tests, types, linters, qlty and security scans run without model tokens. Every result is recorded." },

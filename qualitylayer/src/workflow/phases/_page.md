@@ -14,7 +14,7 @@ QualityLayer understands these marks:
 - `<pre class="mermaid">` is drawn in the reader's theme, so set no colours; use a diagram only where it explains more than a screen or a sentence, three at the most. `:::focal`, `:::new`, `:::changed` and `:::removed` mark a node; `<br/>` starts a quieter second line. `%% A: …` is what a click on node A says, `%% 2: …` on the second message of a sequence. `end`, `style`, `class` and `default` cannot be node ids.
 - `<img data-ql-evidence="evidence/<file>">` shows a screenshot `qualitylayer evidence` recorded.
 - `data-ql-code="<changed file>"` on a part opens that file in Code.
-- `<section data-ql-proof></section>` stays empty at the end: QualityLayer fills it from its records.
+- `<section data-ql-proof></section>` stays empty at the end: after the build QualityLayer puts the recorded results there.
 
 Run `qualitylayer artifact check {page} --render` and follow its `next`, all before the command that hands this stop to the person.
 

@@ -10,8 +10,8 @@ import { screenRows } from "../review/screens-store.ts"
 import type { Task } from "../task/store.ts"
 import { evidenceNamed, fillEvidencePictures } from "./evidence-pictures.ts"
 import { readStopPage, type StopPageFile } from "./page.ts"
-import { proofMode, stopProof } from "./proof.ts"
-import { fillProofSection } from "./proof-section.ts"
+import { stopProof } from "./proof.ts"
+import { fillProofSection, withoutProofGap } from "./proof-section.ts"
 import { type Stop, stopOfFile } from "./stops.ts"
 
 /** The recorded pictures a page names, as `data:` URLs; one that is unknown or changed is left out. */
@@ -40,29 +40,19 @@ export async function unrecordedPictures(ctx: Ctx, task: Task, html: string): Pr
 
 /** A packed page with its recorded pictures, its proof rows and the facts over them, as they stand now. */
 export async function filled(ctx: Ctx, task: Task, stop: Stop, html: string): Promise<string> {
+  const { rows, facts } = await stopProof(ctx, task, stop)
+  if (rows.length === 0) return pageForFrame(ctx, task, html)
   const pictures = await recordedPictures(ctx, task, evidenceNamed(html))
-  const { mode, rows, facts } = await stopProof(ctx, task, stop)
-  return withPageFont(
-    fillProofSection(fillEvidencePictures(html, pictures), rows, mode, facts?.words),
-  )
+  return withPageFont(fillProofSection(fillEvidencePictures(html, pictures), rows, facts?.words))
 }
-
-/** An empty section keeps the page's own spacing from showing where no rows stand. */
-const NO_ROWS = "<style>[data-ql-proof]:empty{display:none!important}</style>"
 
 /**
  * A stop's page for the App's frame: recorded pictures filled in, the proof section empty. The App
  * draws the rows itself under the frame, where no script of the page can repaint them.
  */
-export async function pageForFrame(
-  ctx: Ctx,
-  task: Task,
-  stop: Stop,
-  html: string,
-): Promise<string> {
+export async function pageForFrame(ctx: Ctx, task: Task, html: string): Promise<string> {
   const pictures = await recordedPictures(ctx, task, evidenceNamed(html))
-  const shown = fillProofSection(fillEvidencePictures(html, pictures), [], proofMode(task, stop))
-  return withPageFont(/\sdata-ql-proof[\s=>]/.test(shown) ? `${shown}${NO_ROWS}` : shown)
+  return withPageFont(withoutProofGap(fillProofSection(fillEvidencePictures(html, pictures), [])))
 }
 
 /** An artifact's packed page, filled in when it is a stop's page; any other comes back as it is. */

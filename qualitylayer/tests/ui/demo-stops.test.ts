@@ -37,8 +37,9 @@ const RESULT: Moment[] = [
 ]
 
 describe("the billing task's stops", () => {
-  test.each(PLAN_PAGE)("%s shows the drawn Plan", async (moment) => {
+  test.each(PLAN_PAGE)("%s shows the drawn Plan, without rows before the build", async (moment) => {
     const { stops } = await taskAt(moment)
+    expect(stops?.plan?.proof).toEqual([])
     expect(isDemoPage(stops?.plan?.page?.revision ?? "")).toBe(true)
     expect(stops?.verify).toBeUndefined()
   })
@@ -57,11 +58,10 @@ describe("the billing task's stops", () => {
   })
 
   test("the rows are the six results of the Plan, all proven once Verify is the person's", async () => {
-    const planned = (await taskAt("plan-capped")).stops?.plan?.proof ?? []
-    const proven = (await taskAt("verify")).stops?.verify?.proof ?? []
-    expect(planned.map((row) => row.title)).toEqual(DONE_MEANS.map((point) => point.text))
-    expect(proven.map((row) => row.title)).toEqual(planned.map((row) => row.title))
-    expect(planned.every((row) => row.state === "planned" && row.evidence.length === 0)).toBe(true)
+    const { plan, verify } = (await taskAt("verify")).stops ?? {}
+    const proven = verify?.proof ?? []
+    expect(plan?.proof).toEqual([])
+    expect(proven.map((row) => row.title)).toEqual(DONE_MEANS.map((point) => point.text))
     expect(proven.map((row) => row.state)).toEqual(Array(6).fill("proven"))
     expect(proven.every((row) => row.evidence.length > 0)).toBe(true)
   })

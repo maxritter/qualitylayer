@@ -3,7 +3,13 @@
 import { folderDoc } from "../../core/docs/names.ts"
 import { skipsPlanGate } from "../../core/flow.ts"
 import * as gate from "../../core/gate/gate.ts"
-import { GATE_WAIT, outsideApp, waitsOutside, waitWords } from "../../core/gate/outside-wait.ts"
+import {
+  GATE_WAIT,
+  outsideApp,
+  personWait,
+  waitsOutside,
+  waitWords,
+} from "../../core/gate/outside-wait.ts"
 import { linkOf, sendFinal, viaOf } from "../../core/integrations/approval.ts"
 import { recordHandoff } from "../../core/next/implement.ts"
 import { missingOf, refused } from "../../core/next/refusal.ts"
@@ -105,7 +111,7 @@ function outsideWaitNote(
       ? `If the review is still running, ${waitWords(ctx, `${GATE_WAIT} --json`, "the review is in")}`
       : null
   return !autonomousPlan && waitsOutside(ctx, task)
-    ? `Announce the review in the QualityLayer App, then ${waitWords(ctx, `${GATE_WAIT} --json`, "the person approves, comments or requests changes")}`
+    ? `Announce the review in the QualityLayer App, then ${personWait(ctx)}`
     : null
 }
 

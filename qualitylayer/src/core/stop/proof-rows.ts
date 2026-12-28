@@ -1,11 +1,11 @@
-// The rows of "How we prove it": a Done means point each, from the Plan's agreement and, once the
-// change is checked, from the records. The agent never writes one.
+// The rows of "How it was proven": a Done means point each, with what the records say came of it. The
+// agent never writes one.
 
 import type { Ctx } from "../../ctx.ts"
 import { proofOf } from "../acceptance.ts"
 import { readAttestations } from "../attestations.ts"
 import { readableIteration, readBuildRecord } from "../docs/build-log.ts"
-import { promisedLabel, withoutPromise } from "../docs/proof-kind.ts"
+import { withoutPromise } from "../docs/proof-kind.ts"
 import type { ProofPoint, ProofStep } from "../docs/proof-list.ts"
 import type { ProofRow as RecordedRow } from "../pages/render-types.ts"
 import { collectProofRows } from "../pages/state-verify.ts"
@@ -15,16 +15,8 @@ import { acceptanceAsRun } from "../review/screens-acceptance.ts"
 import { proofByChecks } from "../step-proof.ts"
 import type { Task } from "../task/store.ts"
 import { readVerifyMode } from "../task/verify-mode.ts"
-import type { ProofMode } from "./proof-section.ts"
 import { resultState } from "./result-state.ts"
 import type { ProofRow, ProofRowStep } from "./types.ts"
-
-const agreed = (point: ProofPoint) => ({
-  point: point.n,
-  title: point.text,
-  how: withoutPromise(point.how),
-  label: promisedLabel(point.how),
-})
 
 const agreedStep = ({
   id,
@@ -47,15 +39,6 @@ const ranStep = (step: AcceptanceRow): ProofRowStep => {
 
 const withSteps = (steps: ProofRowStep[]) => (steps.length === 0 ? {} : { steps })
 
-export const plannedRows = (points: readonly ProofPoint[]): ProofRow[] =>
-  points.map((point) => ({
-    ...agreed(point),
-    state: "planned",
-    words: RESULT_WORDS.planned,
-    evidence: [],
-    ...withSteps(point.steps.map(agreedStep)),
-  }))
-
 /** Each point with what the records say of it: its state, how it was proven and the files that show it. */
 export function resultRows(
   points: readonly ProofPoint[],
@@ -71,7 +54,9 @@ export function resultRows(
     const otherwise = proven && ran !== undefined ? otherwiseWords(acceptance, ran) : null
     const files = new Map(ran?.steps.flatMap((step) => step.evidence).map((e) => [e.file, e]))
     return {
-      ...agreed(point),
+      point: point.n,
+      title: point.text,
+      how: withoutPromise(point.how),
       state,
       words: RESULT_WORDS[state],
       ...(otherwise === null ? {} : { otherwise }),
@@ -81,11 +66,10 @@ export function resultRows(
   })
 }
 
-/** The rows of a stop's page. A task without Done means points has none. */
-export async function proofRows(ctx: Ctx, task: Task, mode: ProofMode): Promise<ProofRow[]> {
+/** The rows of a checked change. A task without Done means points has none. */
+export async function proofRows(ctx: Ctx, task: Task): Promise<ProofRow[]> {
   const { points } = await proofOf(ctx, task)
   if (points.length === 0) return []
-  if (mode === "planned") return plannedRows(points)
   const [record, attestations, byChecks, acceptance, verifying] = await Promise.all([
     readBuildRecord(ctx, task),
     readAttestations(ctx, task),

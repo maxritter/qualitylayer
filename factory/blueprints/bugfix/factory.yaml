@@ -145,7 +145,7 @@ blueprint:
       outputs: The root cause with file and line, why it produces the symptom, the smallest fix, and Done means.
       gates:
         plan:
-          prompt: Review the root cause, the fix and how it will be proven.
+          prompt: Review the root cause and the fix.
           outputs: Approve, or request changes.
           x-qualitylayer:
             kind: approve

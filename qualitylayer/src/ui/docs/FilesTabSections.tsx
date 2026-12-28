@@ -17,8 +17,10 @@ import { type Who, WhoMark } from "../kit/WhoMark.tsx"
 import { offersHostActions } from "../machines/framed.ts"
 import { agentInfo } from "../model.ts"
 import { FileActions } from "../sidebar/FileActions.tsx"
+import { useSavePage } from "../steps/stop/save-page.tsx"
 import { type DocumentRow, type DocumentState, writtenCount } from "./document-states.ts"
 import { setDocumentFullSize, setDocumentRecord } from "./mode.ts"
+import { StepPageRow } from "./StepPageRow.tsx"
 
 /** The Plan's agents' file, listed in the Files tab beside the Plan. */
 const PLAN_AGENTS = agentFileOf("plan")
@@ -34,7 +36,12 @@ const DOCUMENT_MARK: Record<DocumentState, Who> = {
 }
 
 export type FilesTabApi = Pick<Api, "openFile" | "taskArtifacts" | "taskRecords"> &
-  Partial<Pick<Api, "changes" | "config" | "putConfig" | "openIn" | "evidence">>
+  Partial<
+    Pick<
+      Api,
+      "changes" | "config" | "putConfig" | "openIn" | "evidence" | "keepArtifact" | "projects"
+    >
+  >
 
 function DocumentStepRow({
   task,
@@ -247,8 +254,10 @@ export function FilesDocumentsSection({
   onOpen: (view: string) => void
   onOpenFile: (file: TaskFile) => void
 }) {
+  const saving = useSavePage(task, api)
   return (
     <div className="ir-files-groups" data-testid="documents">
+      {saving.dialog}
       <h3>
         <span>Documents</span>
         <span>
@@ -307,9 +316,22 @@ export function FilesDocumentsSection({
               onOpenFile={onOpenFile}
             />
           )
+          const pageRow = (
+            <StepPageRow
+              key={`${row.step}-page`}
+              task={task}
+              row={row}
+              label={label}
+              api={api}
+              onCopy={onCopy}
+              onSave={saving.save}
+              onOpen={onOpen}
+            />
+          )
           return row.step === "plan" && task.original
             ? [
                 stepRow,
+                pageRow,
                 <OriginalPlanRow
                   key="original"
                   task={task}
@@ -318,7 +340,7 @@ export function FilesDocumentsSection({
                   onOpen={onOpen}
                 />,
               ]
-            : [stepRow]
+            : [stepRow, pageRow]
         })}
       </ol>
       {task.support ? (

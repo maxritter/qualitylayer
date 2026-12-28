@@ -93,8 +93,9 @@ test("long written document labels stay within their identity at constrained sid
       await page.setViewportSize({ width, height: 900 })
       await openMoment(page, "verify", "02-implement.md")
       const files = await openFiles(page)
-      const identities = files.locator(".ir-doc-entry > button")
-      await expect(identities).toHaveCount(3)
+      const identities = files.locator(".ir-doc-entry > .ir-doc-step")
+      // The three step files, and the pages read at Plan and Verify.
+      await expect(identities).toHaveCount(5)
       await expect(
         files.getByRole("button", { name: "Implement 02-implement.md", exact: true }),
       ).toBeVisible()

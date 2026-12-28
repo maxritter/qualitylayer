@@ -81,7 +81,7 @@ const isStopPage = async (ctx: Ctx, home: ArtifactHome, name: string): Promise<b
 
 /** A stop's page has its own instruction in the stage's text, and the App shows it at the stop. */
 const stopPageMessage = (path: string): string =>
-  `Draw it in ${path} as *Draw the page* in your stage's text says: one self-contained page (inline CSS and JS, data: images, no network) on the ground, colours and type it starts with; the project's own look belongs to the screens you draw.`
+  `Draw it in ${path} as *Draw the page* in your stage's text says: one self-contained page (inline CSS and JS, data: images, no network), in the project's own look where it has one.`
 
 async function resolveNewTemplate(
   ctx: Ctx,

@@ -119,8 +119,9 @@ test("where no browser opens, the person gets the page as the App shows it, else
   const given = /`([^`]+)`/.exec(words)?.[1] ?? ""
   expect(given).not.toBe(source)
   const html = await readFile(given, "utf8")
-  expect(html).toContain("How we prove it")
-  expect(html).toContain("The receipt lists the tax")
+  expect(html).toContain("The tax line is missing")
+  expect(html).not.toContain("How we prove it")
+  expect(html).not.toContain("The receipt lists the tax")
   expect(await readFile(source, "utf8")).toBe(PAGE)
 })
 

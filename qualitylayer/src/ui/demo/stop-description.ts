@@ -11,7 +11,7 @@ async function resultPage({ stops }: Pick<TaskDetail, "stops">): Promise<string 
   if (!result || !isDemoPage(drawing)) return null
   const { fillProofSection } = await import("../../core/stop/proof-section.ts")
   const html = await DEMO_PAGES[drawing]()
-  return fillProofSection(html, result.proof, "result", result.facts?.words)
+  return fillProofSection(html, result.proof, result.facts?.words)
 }
 
 /** The description to edit; null for a task whose result has no page. */

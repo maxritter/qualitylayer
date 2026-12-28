@@ -26,6 +26,7 @@ import { StopDocument } from "./StopDocument.tsx"
 import { StopFactsLine } from "./StopFactsLine.tsx"
 import { StopPageLines } from "./StopPageLines.tsx"
 import type { DrawTools, ShownPage } from "./StopTools.tsx"
+import { useSavePage } from "./save-page.tsx"
 import { type StopOnScreen, useStopPage } from "./use-stop-page.ts"
 
 export type StopPageProps = {
@@ -64,15 +65,18 @@ const noTools = (_shown: ShownPage | null, draw: DrawTools) => draw({ copy: null
 function Actions({ props, stop }: Part) {
   const { frame, tools = noTools, api } = props
   const { page, drawn, editing, manager, setBeside } = stop
+  const saving = useSavePage(props.task, api)
   const beside = {
     compare: page?.compare && api !== undefined ? () => setBeside("compare") : undefined,
     variations: manager && stop.theirs ? () => setBeside("variations") : undefined,
     source: manager?.api.artifactMutate ? () => setBeside("source") : undefined,
+    save: page !== null && saving.save !== undefined ? () => saving.save?.(page) : undefined,
     back: editing.aside ? () => setBeside(null) : undefined,
   }
   return (
     <>
       {editing.on ? null : frame.tools}
+      {saving.dialog}
       {tools(stop.shown, (parts) => (
         <PageActions
           file={page?.file ?? null}

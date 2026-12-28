@@ -20,7 +20,7 @@ import { taskFlow } from "../task-flow.ts"
 import { countProven } from "./count.ts"
 import { factoryChecks, nameOf, none, projectChecks } from "./facts-checks.ts"
 import { factsWords } from "./facts-words.ts"
-import type { Stop } from "./stops.ts"
+import { hasResults, type Stop } from "./stops.ts"
 import type { ProofRow, StopFacts } from "./types.ts"
 
 export { factoryChecks } from "./facts-checks.ts"
@@ -91,7 +91,7 @@ export async function stopFacts(
 ): Promise<StopFacts | null> {
   const { stop, run, proof } = at
   // A stop before the build promises; only the factory's own checks can have said anything yet.
-  const verified = stop.built && (task.stage === "verify" || task.stage === "shipped")
+  const verified = hasResults(task, stop)
   const records = verified ? await readCheckRecords(ctx, task) : []
   const project = await projectChecks(ctx, task, records)
   const factory = run === null ? none() : factoryChecks(run, stop, records.length > 0)

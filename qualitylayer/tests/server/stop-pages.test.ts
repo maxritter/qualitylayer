@@ -78,10 +78,7 @@ describe("the Plan's page", () => {
     const view = await viewOf(w.ctx, await w.load(task.slug), "plan")
     expect(view).toMatchObject({ state: "open", gate: "plan", page: null, facts: null })
     expect(view.ask).toStartWith("Review what will be built")
-    expect(view.proof.map((row) => [row.point, row.state, row.label])).toEqual([
-      [1, "planned", "Check"],
-      [2, "planned", "Check"],
-    ])
+    expect(view.proof).toEqual([])
     expect(unwrap(await compass(w.ctx)).page?.file).toBe("artifacts/page-plan.html")
 
     // Drawn after an approval that had none, it changes nothing about what was approved.
@@ -132,7 +129,8 @@ describe("the Plan's page", () => {
       await artifactRevisionPage(w.ctx, "task", id, "artifacts/page-plan.html", "approved"),
     )
     expect(kept.html).toContain("One version")
-    expect(kept.html).toContain("How we prove it")
+    expect(kept.html).not.toContain("How we prove it")
+    expect(kept.html).not.toContain("The binary prints its version")
 
     unwrap(await amendPlan(w.ctx, approved, { by: "user", note: "the new page" }))
     expect(await approvalCurrent(w.ctx, approved, "01-plan.md")).toBe(true)
@@ -192,7 +190,7 @@ describe("the Plan's page", () => {
     await draw(task, "layout", HTML("A design that only looks like one"))
     const served = unwrap(await artifactPage(w.ctx, "task", id, "artifacts/page-plan.html"))
     // The App draws the rows under the frame, out of reach of the page's own scripts.
-    expect(served.html).not.toContain("<h2>How we prove it")
+    expect(served.html).not.toContain("How we prove it")
     expect(served.html).not.toContain("The binary prints its version")
     expect(await w.ctx.fs.readFile(file)).toBe(HTML("Version flag"))
     const listed = unwrap(await taskArtifacts(w.ctx, id)).task.map(({ name }) => name)

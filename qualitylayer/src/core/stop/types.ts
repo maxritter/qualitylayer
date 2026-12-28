@@ -2,17 +2,10 @@
 // know about it. The page is the agent's; every fact here comes from QualityLayer's own records.
 // Types only: the App imports them.
 
-export type ProofRowState =
-  | "planned"
-  | "checking"
-  | "proven"
-  | "failed"
-  | "not-run"
-  | "yours"
-  | "confirmed"
+export type ProofRowState = "checking" | "proven" | "failed" | "not-run" | "yours" | "confirmed"
 
 /**
- * One result the person can check: a Done means point with where it stands. The App draws these rows
+ * One result the person can check: a Done means point with what came of it. The App draws these rows
  * itself, right under the page's frame: a script inside the page could repaint a tick drawn in it.
  */
 export type ProofRow = {
@@ -20,8 +13,6 @@ export type ProofRow = {
   title: string
   /** The sentence under the point, as the agreement writes it. */
   how: string
-  /** How it is proven, in a word or two: `Test`, `Screenshot`, `You`. */
-  label: string
   state: ProofRowState
   words: string
   /** Proven another way than planned. */

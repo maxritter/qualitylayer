@@ -14,7 +14,7 @@ import { isHeading } from "../../src/core/stop/markdown-nodes.ts"
 import { stopPageName } from "../../src/core/stop/names.ts"
 import { readStopPage } from "../../src/core/stop/page.ts"
 import { attrOf, elementsOf } from "../../src/core/stop/splice.ts"
-import type { Stop } from "../../src/core/stop/stops.ts"
+import { hasResults, type Stop } from "../../src/core/stop/stops.ts"
 import type { StopView } from "../../src/core/stop/types.ts"
 import type { Task } from "../../src/core/task/store.ts"
 import type { Ctx } from "../../src/ctx.ts"
@@ -187,8 +187,10 @@ export async function readPage(
     existsSync(join(task.dir, "artifacts", file)),
   )
   const problems = [...shots.errors]
-  if (stop.planned && view.proof.length === 0)
+  if (stop.planned && hasResults(task, stop) && view.proof.length === 0)
     problems.push("No proof rows for the approved points")
+  if (stop.surface === "plan" && view.proof.length > 0)
+    problems.push("Proof rows stand before the build")
   if (stop.surface === "verify" && view.facts?.points?.total !== view.proof.length)
     problems.push("Verify facts do not count the API proof rows")
   if (!view.page && raw) problems.push("A readable artifact was missing from the API")

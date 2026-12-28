@@ -1,7 +1,14 @@
 // What a person can do with a stop's page: Edit, Share and its sections in the task's second row, the rare
 // things in its ⋯ menu. While the page is edited, Edit's own tools stand in the row's place.
 
-import { ArrowLeftIcon, ColumnsIcon, CopyPlusIcon, HistoryIcon, PencilIcon } from "lucide-react"
+import {
+  ArrowLeftIcon,
+  ColumnsIcon,
+  CopyPlusIcon,
+  HistoryIcon,
+  PencilIcon,
+  PinIcon,
+} from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { EditActions } from "../../artifact/edit/EditActions.tsx"
 import type { EditSends } from "../../artifact/edit/edit-notes.ts"
@@ -19,6 +26,8 @@ export type PageBeside = {
   compare?: (() => void) | undefined
   variations?: (() => void) | undefined
   source?: (() => void) | undefined
+  /** Saves a copy of the page to the Library. */
+  save?: (() => void) | undefined
   /** Set while the variations stand in the page's place: back to it. */
   back?: (() => void) | undefined
 }
@@ -44,6 +53,7 @@ function PageRows({
   compare,
   variations,
   source,
+  save,
   count,
   editing,
 }: PageBeside & { count: number; editing: boolean }) {
@@ -80,6 +90,16 @@ function PageRows({
           Source and history
         </MenuEntry>
       ) : null}
+      {save ? (
+        <MenuEntry
+          icon={<PinIcon aria-hidden="true" />}
+          title="A copy of this page as an artifact of the project"
+          data-testid="stop-save-open"
+          onClick={save}
+        >
+          Save to library…
+        </MenuEntry>
+      ) : null}
     </>
   )
 }
@@ -93,6 +113,7 @@ function afterEdit(editor: PageEditor | null, beside: PageBeside): PageBeside {
     compare: ended(beside.compare),
     variations: ended(beside.variations),
     source: ended(beside.source),
+    save: ended(beside.save),
   }
 }
 

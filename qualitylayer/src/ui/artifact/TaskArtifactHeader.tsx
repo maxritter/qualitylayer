@@ -142,7 +142,7 @@ export function TaskArtifactMoreItems({
       {!readOnly ? (
         <DropdownMenuItem onClick={() => onKeep(artifact)}>
           <PinIcon aria-hidden="true" />
-          Save to the Library…
+          Save to library…
         </DropdownMenuItem>
       ) : null}
     </>

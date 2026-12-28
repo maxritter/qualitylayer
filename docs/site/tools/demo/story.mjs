@@ -345,11 +345,6 @@ export const CHAPTERS = [
         },
       },
       {
-        short: true,
-        note: "Its last part says how each result will be proven: a test, a load test or a screenshot. The same six rows come back when it is built.",
-        act: (d) => d.focus(testid(d, "stop-proof"), { taskPane: true }),
-      },
-      {
         note: "A second agent from another vendor read it. Codex found nine points; seven changed the Plan.",
         act: async (d) => d.focus(await openFact(d, "second-opinion")),
       },
@@ -528,7 +523,7 @@ export const CHAPTERS = [
         act: (d) => d.focus(testid(d, "task-facts")),
       },
       {
-        note: "The same six rows I approved in the Plan, now each with its proof.",
+        note: "Each of the six results from the agreement, with its proof.",
         act: (d) => d.focus(testid(d, "stop-proof"), { taskPane: true }),
       },
       {

@@ -25,6 +25,7 @@ afterEach(() => {
 const IDENTITY = {
   "claude-code": { CLAUDECODE: "1", CLAUDE_CODE_SESSION_ID: "s1" },
   codex: { CODEX_THREAD_ID: "s1" },
+  pi: {},
 } as const
 
 async function world(agent: keyof typeof IDENTITY) {
@@ -80,9 +81,11 @@ test("only agents a finished background command wakes wait without a limit", asy
   expect(waitSliceMs(codex.ctx)).toBe(540_000)
   const words = (ctx: typeof claude.ctx) => waitWords(ctx, "the wait", "they answer")
   expect(words(claude.ctx)).toContain("in the background, once, and end your turn")
-  expect(words(codex.ctx)).toContain("run it again each time")
-  expect(words(codex.ctx)).toContain("send you any message")
+  expect(words(codex.ctx)).toContain("do not send a message to the `final` channel")
   expect(words(codex.ctx)).toContain("write_stdin")
+  const pi = await world("pi")
+  expect(words(pi.ctx)).toContain("run it again each time")
+  expect(words(pi.ctx)).toContain("send you any message")
 })
 
 test("a repeated wait answers in one short line, with only what is new", async () => {

@@ -322,6 +322,8 @@ export async function tmpRepo(options: TmpRepoOptions = {}): Promise<TmpRepo> {
     QUALITYLAYER_HOME: join(home, ".qualitylayer"),
     TMPDIR: root,
     ...(process.platform === "win32" ? windowsFixtureEnvironment(home, root) : {}),
+    // A computer with a screen, on Linux too: without one, a new task asks in the terminal only.
+    DISPLAY: ":0",
     GIT_CONFIG_NOSYSTEM: "1",
     GIT_TERMINAL_PROMPT: "0",
     // A gate must never leave a detached Cockpit behind a test; the Cockpit suites start one explicitly.

@@ -57,6 +57,8 @@ export async function world(options: { offline?: boolean } = {}): Promise<World>
     QUALITYLAYER_HOME: home,
     PATH: process.env.PATH ?? "",
     QUALITYLAYER_CHROME: "none",
+    // A computer with a screen, on Linux too: without one, a new task asks in the terminal only.
+    DISPLAY: ":0",
     cwd: dir,
   })
   const ctxAt = (dir: string) => {

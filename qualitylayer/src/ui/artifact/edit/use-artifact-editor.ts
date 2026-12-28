@@ -27,6 +27,8 @@ type Held = {
   n: number
   /** The person's own versions that were not read back yet. */
   due: readonly string[]
+  /** How many of the person's changes are on their way to the source. */
+  sending: number
 }
 const NOTHING = { html: null, drawn: null, due: [] }
 
@@ -39,14 +41,19 @@ function readAgain(held: Held, read: string | null): Held {
   return { ...held, ...NOTHING, read, n: stale ? held.n + 1 : held.n }
 }
 
-/** A page read again is absent until it is back: the one on the screen stays, unless it cannot be read. */
+/**
+ * A page read again is absent until it is back: the one on the screen stays, unless it cannot be read. One
+ * read while a change of the person's is on its way may hold that change already: only the answer tells it
+ * from somebody else's version, and until then nothing takes the words being typed away.
+ */
 function useHeldPage(of: string, given: string | null, failed: boolean) {
   const own = useRef<string[]>([])
   const isOwn = useCallback((html: string) => own.current.includes(html), [])
-  const [held, setHeld] = useState<Held>({ of, read: given, ...NOTHING, n: 0 })
+  const [held, setHeld] = useState<Held>({ of, read: given, ...NOTHING, n: 0, sending: 0 })
   const same = held.of === of
-  const read = given === null && same && !failed ? held.read : given
-  if (!same) setHeld({ ...NOTHING, of, read, n: held.n })
+  const stays = given === null ? !failed : held.sending > 0
+  const read = same && stays ? held.read : given
+  if (!same) setHeld({ ...NOTHING, of, read, n: held.n, sending: 0 })
   else if (held.read !== read) setHeld(readAgain(held, read))
   const adopt = useCallback((html: string, redraw: boolean) => {
     own.current = [...own.current, html].slice(-OWN_KEPT)
@@ -58,7 +65,12 @@ function useHeldPage(of: string, given: string | null, failed: boolean) {
       due: [...was.due, html].slice(-OWN_KEPT),
     }))
   }, [])
-  return { html: held.html ?? read, drawn: held.drawn ?? read, n: held.n, adopt, isOwn }
+  const sent = useCallback(
+    (by: 1 | -1) =>
+      setHeld((was) => (was.of === of ? { ...was, sending: Math.max(0, was.sending + by) } : was)),
+    [of],
+  )
+  return { html: held.html ?? read, drawn: held.drawn ?? read, n: held.n, adopt, isOwn, sent }
 }
 
 const NOWHERE = { scope: "task" as const, id: "" }
@@ -88,7 +100,7 @@ export function useArtifactEditor({
   const tell = useCallback((data: Record<string, unknown>) => tellRef.current?.(data), [tellRef])
   const latest = useRef(manager)
   latest.current = manager
-  const { adopt } = page
+  const { adopt, sent } = page
   const onPage = useCallback(
     (next: string, { redraw }: PageMade) => {
       adopt(next, redraw)
@@ -103,6 +115,8 @@ export function useArtifactEditor({
     html: page.html,
     can: can && (page.html !== null || coming),
     tell,
+    onSend: () => sent(1),
+    onAnswered: () => sent(-1),
     onPage,
     ...told,
   })

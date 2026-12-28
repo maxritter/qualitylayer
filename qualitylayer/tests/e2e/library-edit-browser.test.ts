@@ -130,8 +130,12 @@ browserTest(
     // Back from the variations, the page still says it.
     await artifactTools(page).click()
     await page.getByRole("menuitem", { name: "Try a variation" }).click()
-    await webExpect(frame.locator("h1")).toHaveCount(0)
+    // The variations show the page too, as their first view: what stands beside it tells the two apart.
+    const beside = page.getByRole("heading", { name: "Try another version" })
+    await webExpect(beside).toBeVisible()
+    await webExpect(frame.locator("h1")).toHaveText("Checkout now")
     await page.getByRole("radio", { name: "Page", exact: true }).click()
+    await webExpect(beside).toHaveCount(0)
     await webExpect(frame.locator("h1")).toHaveText("Checkout now")
     await page.getByTestId("edit-done").click()
     await webExpect(page.getByTestId("artifact-edit")).toBeVisible()

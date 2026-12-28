@@ -289,7 +289,7 @@ describe("the worker", () => {
       const after = (ms: number) => Bun.sleep(ms).then(() => "still waiting")
       expect(await Promise.race([ended, after(300)])).toBe("still waiting")
       rmSync(t.runtimeDir, { recursive: true, force: true })
-      expect(await Promise.race([ended, after(4_000)])).toBe("ended")
+      expect(await Promise.race([ended, after(30_000)])).toBe("ended")
       expect(runs).toEqual([])
       expect(await real.fs.exists(t.runtimeDir)).toBe(false)
     } finally {

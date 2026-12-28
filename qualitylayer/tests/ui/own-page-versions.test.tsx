@@ -149,6 +149,33 @@ test("the page as it was before the person typed is loaded anew when it is put b
   expect(page().n).toBe(before + 1)
 })
 
+for (const saved of [true, false])
+  test(`a page read before the change in it is ${saved ? "answered keeps the frame being typed in" : "refused takes its place then"}`, async () => {
+    const { hook, editor, page } = await artifact([])
+    const before = page().n
+    let answer = (_: Response) => {}
+    globalThis.fetch = (() =>
+      new Promise<Response>((resolve) => {
+        answer = resolve
+      })) as unknown as typeof fetch
+    await rtl.act(async () =>
+      editor()?.onSaid({ kind: "edit-text", unit: "text-1", was: "first", runs: ["one"] }),
+    )
+    // The file is written and read again before the App hears that its change is in.
+    hook.rerender({ html: "<p>one</p>" })
+    expect(page()).toMatchObject({ html: "<p>first</p>", drawn: "<p>first</p>", n: before })
+    const state = { locked: null, units: [], canUndo: true, canRedo: false, changes: [] }
+    const said = saved
+      ? { ok: true, revision: "one", html: "<p>one</p>", ...state }
+      : { ok: false, error: { code: "x", message: "No" } }
+    await rtl.act(async () => answer(Response.json(said, { status: saved ? 200 : 500 })))
+    expect(page()).toMatchObject({
+      html: "<p>one</p>",
+      drawn: saved ? "<p>first</p>" : "<p>one</p>",
+    })
+    expect(page().n).toBe(before)
+  })
+
 test("Edit stays open while the page is read again, and ends when it cannot be read", async () => {
   const { hook, editor, page, type } = await artifact(["<p>one</p>", "<p>two</p>"])
   hook.rerender({ html: null })

@@ -26,19 +26,37 @@ runs:
         if command -v sha256sum > /dev/null; then sha256sum -c - <<< "$sums"; else shasum -a 256 -c - <<< "$sums"; fi
 
     # Ubuntu's archive key and Homebrew's bottle checksum verify the download.
+    # Homebrew has no finished OpenSSL for an Intel Mac and compiles it for ten minutes: see below.
     - name: Install git-crypt
-      if: runner.os != 'Windows'
+      if: runner.os != 'Windows' && !(runner.os == 'macOS' && runner.arch == 'X64')
       shell: bash
       working-directory: ${{ github.workspace }}
       run: bash .github/workflows/scripts/install-git-crypt.sh
 
     - name: Unlock
-      if: runner.os != 'Windows'
+      if: runner.os != 'Windows' && !(runner.os == 'macOS' && runner.arch == 'X64')
       shell: bash
       working-directory: ${{ github.workspace }}
       env:
         GIT_CRYPT_KEY: ${{ inputs.key }}
       run: bash .github/workflows/scripts/setup-git-crypt.sh
+
+    # The same script as on Windows, which needs only the job's Bun.
+    - name: Unlock on an Intel Mac
+      if: runner.os == 'macOS' && runner.arch == 'X64'
+      shell: bash
+      working-directory: ${{ github.workspace }}
+      env:
+        GIT_CRYPT_KEY: ${{ inputs.key }}
+      run: |
+        set -euo pipefail
+        # Compiled scripts are cached beside the runner's files, not in the checkout, which must stay clean.
+        export BUN_RUNTIME_TRANSPILER_CACHE_PATH="$RUNNER_TEMP/ql-git-crypt-transpiler-cache"
+        echo "BUN_RUNTIME_TRANSPILER_CACHE_PATH=$BUN_RUNTIME_TRANSPILER_CACHE_PATH" >> "$GITHUB_ENV"
+        key="$(umask 077 && mktemp "$RUNNER_TEMP/git-crypt.key.XXXXXX")"
+        trap 'rm -f "$key"' EXIT
+        printf '%s' "$GIT_CRYPT_KEY" | base64 -d > "$key"
+        bun .github/workflows/scripts/git-crypt-unlock.ts "$key"
 
     # git-crypt starts one process per file, minutes on Windows. This is one process for all of them.
     - name: Unlock on Windows

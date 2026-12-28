@@ -12,6 +12,7 @@ import {
   settle,
   stepsDone,
 } from "./check-overflow-page.ts"
+import { readBaseline } from "./check-overflow-views.ts"
 
 export { buildDemo, launchOverflowChrome, type Served }
 
@@ -91,6 +92,8 @@ export class Cdp {
     this.ws.close()
   }
 }
+
+const KNOWN_TYPE = new Set(readBaseline())
 
 export type OverflowPageOptions = {
   browserCdp: Cdp
@@ -298,12 +301,21 @@ export class OverflowPage {
     return recordFinding(finding, viewName, this.options)
   }
 
-  async check(viewName: string) {
-    let fresh = 0
-    const findings = [
+  private async look(): Promise<Finding[]> {
+    return [
       ...(await this.call<Finding[]>(measure, CONTROLS)),
       ...(await this.call<Finding[]>(scan, this.options.getRamp())),
     ]
+  }
+
+  async check(viewName: string) {
+    let fresh = 0
+    let findings = await this.look()
+    // On a slow machine a page can still be moving into place: a defect is one that stays.
+    if (findings.some((finding) => finding.kind !== "type" || !KNOWN_TYPE.has(finding.key ?? ""))) {
+      await this.wait(1000)
+      findings = await this.look()
+    }
     for (const finding of findings) if (this.record(finding, viewName)) fresh += 1
     if (this.options.shotDir !== null && fresh > 0) {
       await this.evaluate(

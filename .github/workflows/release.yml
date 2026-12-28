@@ -478,7 +478,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     needs: check-trigger
-    if: needs.check-trigger.outputs.should_run == 'true'
+    # Publication waits for it. A private stage overlaps the regression and is worth nothing without it.
+    if: inputs.operation == 'promote' && needs.check-trigger.outputs.should_run == 'true'
       && needs.check-trigger.outputs.reduced != 'true'
     steps:
     - name: Checkout
@@ -551,9 +552,9 @@ jobs:
     permissions:
       contents: write
       id-token: write
-    needs: [check-trigger, prepare-release, regression-shard-gate, backend-compat-preflight]
+    needs: [check-trigger, prepare-release, backend-compat-preflight]
     if: "${{ always() && inputs.operation != 'promote' && needs.prepare-release.outputs.should_release
-      == 'true' && needs.prepare-release.result == 'success' && (needs.backend-compat-preflight.result == 'success' || needs.backend-compat-preflight.result == 'skipped') && (needs.check-trigger.outputs.reduced == 'true' || needs.regression-shard-gate.result == 'success') }}"
+      == 'true' && needs.prepare-release.result == 'success' && (needs.backend-compat-preflight.result == 'success' || needs.backend-compat-preflight.result == 'skipped') }}"
     uses: "./.github/workflows/qualitylayer-candidate.yml"
     with:
       version: "${{ needs.prepare-release.outputs.version }}"

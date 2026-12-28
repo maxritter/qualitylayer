@@ -23,6 +23,8 @@ export type QueueOptions = {
   file: string | null
   /** A change is on its way: the page as it is remembered is no longer the page. */
   onSend?: (() => void) | undefined
+  /** That change was answered, saved or not. */
+  onAnswered?: (() => void) | undefined
   /** The page after a change. */
   onPage: (html: string, made: PageMade) => void
   /** A change was not saved, and the frame it was typed in still shows it. */
@@ -134,6 +136,15 @@ function useBack(
   }, [options, session, settled, latest, take])
 }
 
+/** What the window keeps of an answered change, so a window loaded again still knows its own edits. */
+function keep(op: PageEditOp, next: PageEditReply, session: Session, key: string) {
+  if (op.kind === "told") store((kept) => kept.removeItem(key))
+  else if (next.wrote !== false) {
+    session.wrote = true
+    store((kept) => kept.setItem(key, session.id))
+  }
+}
+
 export function useEditQueue(options: RefObject<QueueOptions>) {
   const [reply, setReply] = useState<PageEditReply | null>(null)
   const latest = useRef<PageEditReply | null>(null)
@@ -151,7 +162,7 @@ export function useEditQueue(options: RefObject<QueueOptions>) {
   )
   const make = useCallback(
     async (op: PageEditOp, redraw: boolean, frame: number | undefined) => {
-      const { where, file, onPage } = options.current
+      const { where, file, onPage, onAnswered } = options.current
       if (file === null) return
       try {
         if (op.kind !== "told") {
@@ -159,15 +170,13 @@ export function useEditQueue(options: RefObject<QueueOptions>) {
           options.current.onSend?.()
         }
         const next = await changePage(where, file, op, session.current.id)
-        if (op.kind === "told") store((kept) => kept.removeItem(keyOf(options.current)))
-        else if (next.wrote !== false) {
-          session.current.wrote = true
-          store((kept) => kept.setItem(keyOf(options.current), session.current.id))
-        }
+        keep(op, next, session.current, keyOf(options.current))
         take(next)
         if (next.html !== undefined) onPage(next.html, { redraw, from: next.from, frame })
       } catch (cause) {
         sayLost(op, cause, () => options.current.onLost?.(frame))
+      } finally {
+        if (op.kind !== "told") onAnswered?.()
       }
     },
     [options, take],

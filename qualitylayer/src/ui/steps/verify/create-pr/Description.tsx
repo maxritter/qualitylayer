@@ -3,10 +3,12 @@
 
 import { Columns2Icon, EyeIcon, PencilIcon } from "lucide-react"
 import { type ReactElement, useId, useState } from "react"
+import { withPictures } from "../../../../core/ship/pr-picture-names.ts"
 import { wordCount } from "../../../../core/ship/publish-choices.ts"
 import type { TaskDetail } from "../../../api.ts"
 import { Segmented } from "../../../Segmented.tsx"
 import { MarkdownPreview } from "../../../shell/MarkdownPreview.tsx"
+import { BLANK } from "../../evidence-pictures.ts"
 
 type View = "preview" | "write" | "split"
 
@@ -19,12 +21,15 @@ const VIEWS = [
 export function Description({
   body,
   clean,
+  sources,
   onBody,
   disabled,
 }: {
   body: string
   /** What of it readers may see: the preview shows this. */
   clean: string
+  /** The recorded screenshots it names, as they are read. */
+  sources: ReadonlyMap<string, string>
   onBody: (text: string) => void
   disabled: boolean
 }): ReactElement {
@@ -52,7 +57,7 @@ export function Description({
           hidden={view === "write"}
           className="min-w-0 flex-1 overflow-auto rounded-lg border border-line p-4"
         >
-          <MarkdownPreview text={clean} />
+          <MarkdownPreview text={withPictures(clean, (file) => sources.get(file) ?? BLANK)} />
         </div>
       </div>
     </div>

@@ -18,7 +18,8 @@ A pull request is optional: once you [approve the change](verify.mdx#approve), p
 | A local repository | Commits the change. **Copy draft** gives you the text |
 
 - **Files:** only the ones you approved, with your own Git hooks, signing and author. The sheet names other changed files; they stay as they are.
-- **Description:** the text of the result page you approved, and you can edit it. Pictures and evidence stay on your computer until you share that page.
+- **Description:** the text of the result page you approved, and you can edit it.
+- **Screenshots:** the ones the result page shows. They go to a branch of their own in your repository, `pr-assets/…`, so they never end up in the change. Everyone who can read the repository can see them; choose **Leave out** to keep them on your computer. You can delete the branch after the merge, but the pull request then no longer shows them.
 - **Branch:** a change built on the base branch gets a new branch first, with a name you can edit.
 - **If a Git hook, the push or GitHub refuses,** you see the error. Try again to continue where it stopped. If an approved file changed, press **Back to review** and approve it again.
 

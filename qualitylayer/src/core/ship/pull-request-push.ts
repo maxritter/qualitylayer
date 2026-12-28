@@ -6,6 +6,7 @@ import { branchState } from "../git/branch.ts"
 import type { Task } from "../task/store.ts"
 import { readRecord } from "./landing-record.ts"
 import { waitsForCommit } from "./landing-uncommitted.ts"
+import { textToSend } from "./pr-pictures.ts"
 import { publicTitle } from "./publish-text.ts"
 import { branchHolds } from "./pull-request-commands.ts"
 import { nothingToPush, openRequest } from "./pull-request-open.ts"
@@ -73,17 +74,21 @@ async function pushApproved(
   task: Task,
   branch: string,
   approved: string,
-  to: string | undefined,
-): Promise<Result<PushTarget>> {
+  { to, body }: { to: string | undefined; body: string },
+): Promise<Result<{ target: PushTarget; body: string }>> {
   const verified = await verifyApprovedCommit(ctx, task, branch, approved)
   if (!verified.ok) return verified
   const target = await pushTarget(ctx, task.repoRoot)
   if (target.id !== to) return bad(notNamed(target))
   const empty = await emptyPush(ctx, task, branch, approved)
   if (empty !== null) return bad(empty)
-  const sent = await pushShown(ctx, task.repoRoot, { commit: approved, branch, to })
+  const change = { commit: approved, branch }
+  const text = await textToSend(ctx, task, body, change, target)
+  const sent = await pushShown(ctx, task.repoRoot, { ...change, to, beside: text.pictures })
   if (sent.moved !== null) return bad(notNamed(sent.moved))
-  return sent.pushed.code === 0 ? ok(target) : bad(`git push failed: ${sent.pushed.said}`)
+  return sent.pushed.code === 0
+    ? ok({ target, body: text.body })
+    : bad(`git push failed: ${sent.pushed.said}`)
 }
 
 /**
@@ -104,9 +109,9 @@ export async function pushAndOpen(
     return bad(
       `The checkout is on ${branch}; your approval named ${named ?? "no branch"}. Nothing was pushed. ${IN_THE_APP}`,
     )
-  const pushed = await pushApproved(ctx, task, branch, approved, to)
+  const pushed = await pushApproved(ctx, task, branch, approved, { to, body })
   if (!pushed.ok) return pushed
-  const target = pushed.data
+  const { target, body: text } = pushed.data
   // A commit is no branch to track: the branch follows its remote as `-u` sets it, so the local
   // commits after the approved one read as ahead of it. Never fails the opening.
   await ctx.git
@@ -115,7 +120,7 @@ export async function pushAndOpen(
   const { host, project } = target.request
   const made = await openRequest(ctx, task, {
     title: await publicTitle(ctx, task),
-    body,
+    body: text,
     branch: target.headOf(branch),
     ...(host === "" ? {} : { repository: `${host}/${project}` }),
   })

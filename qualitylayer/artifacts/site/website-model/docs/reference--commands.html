@@ -303,7 +303,7 @@
 </tr>
 <tr>
 <td>Open the pull request</td>
-<td><code>ship create [--draft | --ready] [--base &lt;branch&gt;] [--title &quot;&lt;title&gt;&quot;] [--body-file &lt;file&gt;] [--reviewers &lt;a,b&gt;] --asked &quot;&lt;your words&gt;&quot;</code> commits the approved files, pushes and opens it</td>
+<td><code>ship create [--draft | --ready] [--base &lt;branch&gt;] [--title &quot;&lt;title&gt;&quot;] [--body-file &lt;file&gt;] [--no-screenshots] [--reviewers &lt;a,b&gt;] --asked &quot;&lt;your words&gt;&quot;</code> commits the approved files, pushes and opens it, with the result page&#39;s screenshots</td>
 </tr>
 <tr>
 <td>Follow the pull request</td>
@@ -345,11 +345,11 @@
 </tr>
 <tr>
 <td><code>artifact check &lt;name&gt; [--page &lt;page&gt;] [--render]</code></td>
-<td>Check the HTML or a structured design; <code>--render</code> also finds a page that shows nothing</td>
+<td>Check the HTML or a structured design; <code>--render</code> also finds a page that shows nothing and cut-off text or diagrams, on every side of a <code>data-ql-view</code> switch</td>
 </tr>
 <tr>
 <td><code>artifact shot &lt;name&gt; [--page &lt;page&gt;] [--matrix]</code></td>
-<td>Take a picture. <code>--matrix</code>: its width and 390 px, light and dark; <code>--clean</code>: without <code>data-ql-controls</code> prototype controls; <code>--frame</code>: a variation on its canvas</td>
+<td>Take a picture. <code>--matrix</code>: its width and 390 px, light and dark; <code>--views</code>: every side of a <code>data-ql-view</code> switch; <code>--clean</code>: without <code>data-ql-controls</code> prototype controls; <code>--frame</code>: a variation on its canvas</td>
 </tr>
 <tr>
 <td><code>artifact review &lt;name&gt;</code></td>

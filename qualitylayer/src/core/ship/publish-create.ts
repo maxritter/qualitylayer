@@ -8,13 +8,40 @@ import type { Task } from "../task/store.ts"
 import { readShipRecord, writeShipRecord } from "./choice.ts"
 import type { Stopped } from "./commit-stopped.ts"
 import { isAncestor } from "./landing-git.ts"
+import { textToSend, WITHOUT } from "./pr-pictures.ts"
 import { readPullRequestRecord } from "./pr-record.ts"
 import { settlePublication } from "./publish-gate.ts"
 import { NOT_YET, type PublishInput, type StepResult } from "./publish-step.ts"
 import { refuse, type Subject, said, uncommitted } from "./publish-subject.ts"
 import { pullRequestOf, remember } from "./pull-request.ts"
 import { openRequest, type RequestInput } from "./pull-request-open.ts"
-import { branchThere, forgetPushed, type PushTarget, shown } from "./push-target.ts"
+import {
+  branchThere,
+  forgetPushed,
+  goesNow,
+  type PushTarget,
+  pushShown,
+  shown,
+} from "./push-target.ts"
+
+/** The text with its pictures, which the push of this click or an earlier one has sent; else they go now. */
+async function withPictures(
+  ctx: Ctx,
+  task: Task,
+  subject: Subject,
+  target: PushTarget,
+  { body, branch }: Asked,
+): Promise<{ body: string } | { failed: string }> {
+  const change = { commit: subject.head, branch }
+  const text = await textToSend(ctx, task, body, change, target)
+  const { pictures } = text
+  if (pictures === null || target.source === undefined) return text
+  const there = await branchThere(ctx, task.repoRoot, target.source, pictures.branch)
+  if ("commit" in there && there.commit === pictures.commit) return text
+  const sent = await pushShown(ctx, task.repoRoot, { ...pictures, to: target.id })
+  if (sent.moved !== null) return { failed: goesNow(sent.moved) }
+  return sent.pushed.code === 0 ? text : { failed: sent.pushed.said }
+}
 
 const notOpened = (subject: Subject, why: string, output?: string): Result<StepResult> =>
   ok({
@@ -194,8 +221,17 @@ export async function createStep(
   if (!asked.ok) return asked
   const moved = await notThere(ctx, task, subject, target, asked.data.branch)
   if (moved !== null) return ok(moved)
+  const text = await withPictures(ctx, task, subject, target, asked.data)
+  if ("failed" in text)
+    return ok({
+      done: false,
+      why: "The screenshots could not be pushed",
+      state: `${subject.branch} is pushed. ${NOT_YET.create} ${WITHOUT}`,
+      output: text.failed,
+    })
+  const request = { ...asked.data, body: text.body }
   const run = await readTaskFactoryRun(ctx, task.runtimeDir).catch(() => null)
   return run?.pinnedSpec.pr?.forge === "bitbucket"
-    ? openOnBitbucket(ctx, task, subject, asked.data)
-    : openOnGitHub(ctx, task, subject, target, asked.data)
+    ? openOnBitbucket(ctx, task, subject, request)
+    : openOnGitHub(ctx, task, subject, target, request)
 }

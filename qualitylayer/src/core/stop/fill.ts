@@ -14,22 +14,34 @@ import { stopProof } from "./proof.ts"
 import { fillProofSection, withoutProofGap } from "./proof-section.ts"
 import { type Stop, stopOfFile } from "./stops.ts"
 
-/** The recorded pictures a page names, as `data:` URLs; one that is unknown or changed is left out. */
-async function recordedPictures(
+/** The recorded pictures of these files; one that is unknown or changed is left out. */
+export async function recordedPictures(
   ctx: Ctx,
   task: Task,
   named: readonly string[],
-): Promise<Map<string, string>> {
-  const pictures = new Map<string, string>()
+): Promise<Map<string, Uint8Array>> {
+  const pictures = new Map<string, Uint8Array>()
   if (named.length === 0 || !ctx.fs.readBytes) return pictures
   for (const row of await screenRows(ctx, task).catch(() => [])) {
     if (row.kind !== "picture" || !row.file || !named.includes(row.file)) continue
     const bytes = await ctx.fs.readBytes(join(task.dir, row.file)).catch(() => null)
-    if (bytes !== null)
-      pictures.set(row.file, `data:image/png;base64,${Buffer.from(bytes).toString("base64")}`)
+    if (bytes !== null) pictures.set(row.file, bytes)
   }
   return pictures
 }
+
+/** The recorded pictures a page names, as `data:` URLs. */
+export async function pictureUrls(
+  ctx: Ctx,
+  task: Task,
+  html: string,
+): Promise<Map<string, string>> {
+  const pictures = await recordedPictures(ctx, task, evidenceNamed(html))
+  return new Map([...pictures].map(([file, bytes]) => [file, dataUrl(bytes)]))
+}
+
+const dataUrl = (bytes: Uint8Array) =>
+  `data:image/png;base64,${Buffer.from(bytes).toString("base64")}`
 
 /** The pictures a page names as recorded that no record holds, or whose file changed since. */
 export async function unrecordedPictures(ctx: Ctx, task: Task, html: string): Promise<string[]> {
@@ -42,7 +54,7 @@ export async function unrecordedPictures(ctx: Ctx, task: Task, html: string): Pr
 export async function filled(ctx: Ctx, task: Task, stop: Stop, html: string): Promise<string> {
   const { rows, facts } = await stopProof(ctx, task, stop)
   if (rows.length === 0) return pageForFrame(ctx, task, html)
-  const pictures = await recordedPictures(ctx, task, evidenceNamed(html))
+  const pictures = await pictureUrls(ctx, task, html)
   return withPageFont(fillProofSection(fillEvidencePictures(html, pictures), rows, facts?.words))
 }
 
@@ -51,7 +63,7 @@ export async function filled(ctx: Ctx, task: Task, stop: Stop, html: string): Pr
  * draws the rows itself under the frame, where no script of the page can repaint them.
  */
 export async function pageForFrame(ctx: Ctx, task: Task, html: string): Promise<string> {
-  const pictures = await recordedPictures(ctx, task, evidenceNamed(html))
+  const pictures = await pictureUrls(ctx, task, html)
   return withPageFont(withoutProofGap(fillProofSection(fillEvidencePictures(html, pictures), [])))
 }
 

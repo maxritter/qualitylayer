@@ -8,6 +8,8 @@ import type { ReviewDestination } from "../integrations/review-destination.ts"
 import type { Task } from "../task/store.ts"
 import { dirtyPaths } from "./change-paths.ts"
 import { askingGit, personGit } from "./person-git.ts"
+import { describePictured, type PicturedText } from "./pr-body.ts"
+import { pictureLink } from "./pr-pictures.ts"
 import {
   type Blocked,
   blockedBy,
@@ -46,6 +48,8 @@ export type PublishFacts = {
   /** Other changed files in the checkout: they stay as they are. */
   others: string[]
   message: string
+  /** The description with the result page's screenshots, where this host can show them. */
+  pictured?: PicturedText
   blocked?: Blocked
 }
 
@@ -161,6 +165,8 @@ export async function publishFacts(served: Ctx, task: Task): Promise<Result<Publ
   const forge = run?.pinnedSpec.pr?.forge ?? "github"
   const why = await copyReason(ctx, task, target, forge)
   const newBranch = needsBranch(subject)
+  const pictured =
+    why === null && pictureLink(target) !== null ? await describePictured(ctx, task) : null
   const blocked = await blockedBy(ctx, task, subject)
   // A commit goes to the branch that is checked out; one that is made already stays on its own.
   const goesTo = uncommitted(subject).length > 0 ? subject.here : subject.branch
@@ -180,6 +186,7 @@ export async function publishFacts(served: Ctx, task: Task): Promise<Result<Publ
     files: await filesOf(ctx, task, subject),
     others: await otherFiles(ctx, task, uncommitted(subject)),
     message: await commitMessage(ctx, task),
+    ...(pictured === null ? {} : { pictured }),
     ...(blocked === null ? {} : { blocked }),
   })
 }

@@ -72,6 +72,9 @@ export async function pushTarget(ctx: Ctx, root: string): Promise<PushTarget> {
   }
 }
 
+/** A branch and the commit it is to be at. */
+export type BranchPush = { commit: string; branch: string }
+
 const REPLACED = new Set(["url", "pushurl", "push", "mirror", "gh-resolved"])
 
 /**
@@ -108,18 +111,21 @@ async function exactly(ctx: Ctx, root: string, addresses: string[]) {
  * Push one commit to its branch at the place the person was shown (`to`), and nothing else: their
  * settings may add tags or submodules that nobody was shown. The place is read once more here, and the
  * push goes to exactly what was read. `moved` is where it would go now, when that is another place.
+ * `beside`: a second branch the same click sends there, as its screenshots (pr-pictures.ts).
  */
 export async function pushShown(
   ctx: Ctx,
   root: string,
-  shown: { commit: string; branch: string; to: unknown },
+  shown: { commit: string; branch: string; to: unknown; beside?: BranchPush | null },
 ): Promise<{ moved: PushTarget } | { moved: null; pushed: PersonGit }> {
   const now = await pushTarget(ctx, root)
   if (now.id !== shown.to) return { moved: now }
   const { remote, env } = await exactly(ctx, root, now.addresses)
   const args = ["push", "--no-follow-tags", "--recurse-submodules=no", remote]
-  const refspec = `${shown.commit}:refs/heads/${shown.branch}`
-  const pushed = await personGit(ctx, root, [...args, refspec], { env })
+  const refspecs = [shown, ...(shown.beside ? [shown.beside] : [])].map(
+    ({ commit, branch }) => `${commit}:refs/heads/${branch}`,
+  )
+  const pushed = await personGit(ctx, root, [...args, ...refspecs], { env })
   return { moved: null, pushed }
 }
 

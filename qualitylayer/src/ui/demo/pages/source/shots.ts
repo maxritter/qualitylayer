@@ -24,6 +24,7 @@ export const SHOTS: Record<string, Shot> = {
       await page.locator("[data-do]").click()
     },
   },
+  "account-before": { part: "account-before", width: 1048 },
   "account-support": { part: "account-after:support", width: 1048, of: ".stack .card:has(.mode)" },
   "limits-built": { part: "limits-after", width: 1048 },
   "limits-serving": { part: "limits-after", width: 1048, serving: true },

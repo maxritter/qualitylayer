@@ -60,6 +60,8 @@ export async function drawViews(
         ...(index === 0 && onRendered ? { onRendered } : {}),
         // One view answers for the page: its scripts behave the same at every width and theme.
         probeResponsive: index === 0 && extra.probeResponsive === true,
+        // Themes differ in colour, not in size: the light one tells for its width.
+        probeCuts: view.theme === "light" && extra.probeCuts === true,
         onDiagnostics: (found: ShotDiagnostics) => {
           reported[index] = found
         },
@@ -118,6 +120,7 @@ export function shotOutputPath(ctx: Ctx, spec: ShotPathSpec): string {
     typeof flags.query === "string"
       ? `-${createHash("sha256").update(flags.query).digest("hex").slice(0, 10)}`
       : ""
+  const viewsPart = flags.views === true ? "-views" : ""
   const framePart =
     typeof flags.frame === "string"
       ? `-${flags.frame.slice(0, 8)}`
@@ -130,7 +133,7 @@ export function shotOutputPath(ctx: Ctx, spec: ShotPathSpec): string {
       : join(projectArtifactsRuntime(ctx, at.repo.id), "shots")
   return join(
     shotsRoot,
-    `${entry.name}${pagePart}${framePart}${slug}${queryPart}-${view.theme}-${view.width}.png`,
+    `${entry.name}${pagePart}${framePart}${viewsPart}${slug}${queryPart}-${view.theme}-${view.width}.png`,
   )
 }
 

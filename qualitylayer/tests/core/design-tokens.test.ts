@@ -173,3 +173,54 @@ describe("the tokens note of a new artifact", () => {
     expect(note).not.toContain("app/DESIGN.md")
   })
 })
+
+describe("a font installed as a Fontsource package", () => {
+  const DESIGN = (family: string) =>
+    `---\ntypography:\n  body:\n    fontFamily: "${family}, sans-serif"\n---\n`
+
+  async function fontsIn(family: string, installed: string[]) {
+    const { ctx, fs } = memCtx()
+    await fs.atomicWrite("/repo/DESIGN.md", DESIGN(family))
+    for (const path of installed) await fs.atomicWrite(`/repo/${path}`, "font")
+    ctx.git.run = async (_root, args) => ({
+      code: 0,
+      stdout: args.some((arg) => arg.includes("package.json"))
+        ? "package.json\0apps/board/package.json\0"
+        : "",
+      stderr: "",
+    })
+    ctx.fs.readBytes = async (path) => new TextEncoder().encode(await fs.readFile(path))
+    return productTokens(ctx, "/repo", { fontMode: "files" })
+  }
+
+  test("is found in an app's own node_modules, by its Latin variable file", async () => {
+    const files = "apps/board/node_modules/@fontsource-variable/figtree/files"
+    const tokens = await fontsIn("Figtree Variable", [
+      `${files}/figtree-latin-ext-wght-normal.woff2`,
+      `${files}/figtree-latin-wght-italic.woff2`,
+      `${files}/figtree-latin-wght-normal.woff2`,
+    ])
+    expect(tokens?.fontFiles?.map(({ name }) => name)).toEqual(["figtree-latin-wght-normal.woff2"])
+    expect(tokens?.faces[0]).toContain('font-family: "Figtree Variable"')
+    expect(tokens?.faces[0]).toContain("font-weight: 100 900")
+    expect(withTokens("{{TOKENS_NOTE}}", tokens)).toContain("1 font file sits beside this page")
+  })
+
+  test("without a variable file, each usual weight has its own rule", async () => {
+    const files = "node_modules/@fontsource/open-sans/files"
+    const tokens = await fontsIn("Open Sans", [
+      `${files}/open-sans-latin-300-normal.woff2`,
+      `${files}/open-sans-latin-400-normal.woff2`,
+      `${files}/open-sans-latin-700-normal.woff2`,
+    ])
+    expect(tokens?.faces.map((face) => /font-weight: ([\d ]+)/.exec(face)?.[1])).toEqual([
+      "400",
+      "700",
+    ])
+  })
+
+  test("that is not installed still says so", async () => {
+    const tokens = await fontsIn("Figtree", [])
+    expect(withTokens("{{TOKENS_NOTE}}", tokens)).toContain("no font file was found")
+  })
+})

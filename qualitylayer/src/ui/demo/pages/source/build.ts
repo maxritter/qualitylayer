@@ -139,7 +139,7 @@ async function capture(page: Page, name: string, shot: Shot, theme: "light" | "d
       canvas.getContext("2d")?.drawImage(picture, 0, 0)
       return canvas.toDataURL("image/webp", quality as number)
     },
-    [dataUrl("image/png", png), 0.78] as const,
+    [dataUrl("image/png", png), 0.6] as const,
   )
   const size = await page.locator(shot.of ?? ".acme").boundingBox()
   if (size === null) throw new Error(`${name} drew nothing`)

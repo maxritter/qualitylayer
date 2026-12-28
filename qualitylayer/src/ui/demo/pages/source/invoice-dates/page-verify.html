@@ -1,12 +1,28 @@
 <!-- title: Result: invoice dates in the customer's time zone -->
 <!-- describe: What the result page of a small example change shows: the same invoice before and after -->
 <header id="top" data-screen-label="What was built"><h1>Invoices now show the customer’s own date</h1>
-<p class="lead">The invoice made at 5:00 in Tokyo on 1 November says 1 November, on the page, in the PDF and in the email. Built as you approved it.</p></header>
+<p class="lead">Sakura Foods in Tokyo got an invoice on 1 November that said 31 October, because we printed the date in UTC. Now the page, the PDF and the email all say 1 November.</p></header>
 
-<section id="places" data-screen-label="One invoice, three places"><div class="head"><div><h2>One invoice, three places</h2><p class="sub">Screenshots of Sakura Foods’ invoice INV-2026-1098.</p></div><div class="seg" role="group" aria-label="Before or built" data-switch="dates"><button type="button" data-to="before" aria-pressed="false">Before</button><button type="button" data-to="built" aria-pressed="true">Built</button></div></div>
+<section id="places" data-screen-label="One invoice, three places" style="margin-top:36px"><div class="head"><div><h2>One invoice, three places</h2><p class="sub">Screenshots of invoice INV-2026-1098, made at 5:00 in the morning in Tokyo.</p></div><div class="seg" role="group" aria-label="Before or now" data-switch="dates"><button type="button" data-to="before" aria-pressed="false">Before</button><button type="button" data-to="built" aria-pressed="true">Now</button></div></div>
 <div class="three cards" data-view="dates:before" data-ql-view="Before" hidden><div><div class="cap"><b>Page</b></div>{{shot:date-page-before|The invoice page before: dated 31 Oct 2026.}}</div><div><div class="cap"><b>PDF</b></div>{{shot:date-pdf-before|The PDF before: dated 31 Oct 2026.}}</div><div><div class="cap"><b>Email</b></div>{{shot:date-email-before|The email before: your invoice of 31 Oct 2026.}}</div></div>
-<div class="three cards" data-view="dates:built" data-ql-view="Built"><div><div class="cap"><b>Page</b></div>{{shot:date-page-tokyo@apps/web/src/invoices/InvoicePage.tsx|The invoice page now: dated 1 Nov 2026.}}</div><div><div class="cap"><b>PDF</b></div>{{shot:date-pdf-tokyo@services/invoicing/src/pdf/header.ts|The PDF now: dated 1 Nov 2026.}}</div><div><div class="cap"><b>Email</b></div>{{shot:date-email-tokyo@services/invoicing/src/dates.ts|The email now: your invoice of 1 Nov 2026.}}</div></div></section>
+<div class="three cards" data-view="dates:built" data-ql-view="Now"><div><div class="cap"><b>Page</b></div>{{shot:date-page-tokyo@apps/web/src/invoices/InvoicePage.tsx|The invoice page now: dated 1 Nov 2026.}}</div><div><div class="cap"><b>PDF</b></div>{{shot:date-pdf-tokyo@services/invoicing/src/pdf/header.ts|The PDF now: dated 1 Nov 2026.}}</div><div><div class="cap"><b>Email</b></div>{{shot:date-email-tokyo@services/invoicing/src/dates.ts|The email now: your invoice of 1 Nov 2026.}}</div></div></section>
 
 <section id="none" data-screen-label="Without a time zone"><h2>Without a time zone</h2><div class="beside">{{shot:date-page-none@services/invoicing/src/dates.ts|Delta Print’s invoice page: dated 31 Oct 2026 (UTC).}}<p>Delta Print has no time zone in its account. The date stays in UTC, and the invoice says so.</p></div></section>
+
+<section id="checked" data-screen-label="Checked"><h2>Checked</h2><p class="sub">Claude Code with Opus 5.6 built it. A fresh Opus 5.6 that never saw the build reviewed it.</p>
+<table class="table"><thead><tr><th style="width:23%">What</th><th style="width:25%">Result</th><th>What it covers or found</th></tr></thead><tbody>
+<tr><td>Run in the real product</td><td>3 of 3 results proven</td><td>One invoice, opened as a page, a PDF and an email, and one without a time zone.</td></tr>
+<tr><td>Project tests</td><td>372 test files pass</td><td>New ones hold the date for Tokyo, for Berlin and without a time zone. Types and lint pass too.</td></tr>
+<tr><td>Security scans</td><td>Nothing found</td><td>Secrets and risky code in the changed files.</td></tr>
+<tr><td>Independent review<br><small>by Opus 5.6</small></td><td>Nothing to fix</td><td>It checked every result on the running product.</td></tr>
+<tr><td>Did not run</td><td>Security review, second opinion</td><td>The change is small: it moves a date, no amount and no access.</td></tr></tbody></table></section>
+
+<section id="look" data-screen-label="Where to look"><h2>Where to look</h2><p class="sub">3 source files with 11 lines added and 2 removed, and 13 lines of tests.</p>
+<table class="table files"><thead><tr><th style="width:44%">File</th><th>Read it for</th></tr></thead><tbody>
+<tr><td><code data-ql-code="services/invoicing/src/dates.ts">services/invoicing/src/dates.ts</code></td><td>The one function that decides the date.</td></tr>
+<tr><td><code data-ql-code="tests/invoicing/dates.test.ts">tests/invoicing/dates.test.ts</code></td><td>The same moment in Tokyo and in Berlin.</td></tr></tbody></table></section>
+
+<section id="reviewer" data-screen-label="For the reviewer"><h2>For the reviewer</h2>
+<ul class="l"><li><b>Invoices we already sent keep their old date.</b><small>Their PDF stays as the customer has it.</small></li><li><b>We do not ask for a missing time zone.</b><small>Those customers see UTC until somebody adds one to their account.</small></li></ul></section>
 
 <section id="prove" data-ql-proof></section>

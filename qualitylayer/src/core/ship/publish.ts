@@ -9,6 +9,7 @@ import { type Committed, commitApproved } from "./commit-approved.ts"
 import type { Stopped } from "./commit-stopped.ts"
 import { updateRecord } from "./landing-record.ts"
 import { askingGit, forgetGit, personGit } from "./person-git.ts"
+import { textToSend, WITHOUT } from "./pr-pictures.ts"
 import { createStep } from "./publish-create.ts"
 import {
   elsewhere,
@@ -115,20 +116,24 @@ async function pushStep(
   ctx: Ctx,
   task: Task,
   subject: Subject,
-  { id }: PushTarget,
+  target: PushTarget,
+  input: PublishInput,
 ): Promise<Result<StepResult>> {
   const problem = await pushProblem(ctx, task, subject)
   const commit = subject.head.slice(0, 7)
   if (problem !== null) return ok({ done: false, why: problem, state: "Nothing was pushed." })
   const branch = subject.branch as string
-  const sent = await pushShown(ctx, task.repoRoot, { commit: subject.head, branch, to: id })
+  const change = { commit: subject.head, branch }
+  const { pictures } = await textToSend(ctx, task, said(input.body), change, target)
+  const { id } = target
+  const sent = await pushShown(ctx, task.repoRoot, { ...change, to: id, beside: pictures })
   if (sent.moved !== null) return ok(elsewhere("push", sent.moved))
   const { pushed } = sent
   if (pushed.code !== 0)
     return ok({
       done: false,
       why: `The push of ${branch} failed`,
-      state: `Commit ${commit} is on ${branch} on this computer. Trying again pushes it; nothing is committed twice.`,
+      state: `Commit ${commit} is on ${branch} on this computer. Trying again pushes it; nothing is committed twice.${pictures === null ? "" : ` ${WITHOUT}`}`,
       output: pushed.said,
     })
   // A commit is no branch to track: follow the remote as `-u` would. Never fails the push.

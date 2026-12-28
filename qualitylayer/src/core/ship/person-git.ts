@@ -59,7 +59,7 @@ export async function personGit(
   ctx: Ctx,
   cwd: string,
   args: string[],
-  options: { env?: Record<string, string>; input?: string } = {},
+  options: { env?: Record<string, string>; input?: string | Uint8Array } = {},
 ): Promise<PersonGit> {
   const proc = Bun.spawn(["git", ...args], {
     cwd,

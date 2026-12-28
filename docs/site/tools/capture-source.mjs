@@ -3,7 +3,9 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
+// The article's pictures stand apart from the captures: a post keeps the ones it was published with.
 const INPUTS = [
+  ":(exclude)docs/site/tools/screenshots/blog.mjs",
   "qualitylayer/src/ui", "qualitylayer/src/workflow", "qualitylayer/src/core/conversation/types.ts",
   "qualitylayer/src/core/stop", "qualitylayer/src/core/proof-words.ts", "qualitylayer/src/core/proof-kinds.ts",
   "qualitylayer/src/core/config.ts", "qualitylayer/src/core/config-migrate.ts", "qualitylayer/src/core/config-values.ts", "qualitylayer/scripts/ui-dev.ts",

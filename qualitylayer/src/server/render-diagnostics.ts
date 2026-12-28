@@ -1,3 +1,5 @@
+import type { PageCut } from "../core/artifact/page-cut.ts"
+
 export type ShotSpec = {
   /** File export prints the ready page instead of taking a screenshot. */
   format?: "pdf"
@@ -28,6 +30,8 @@ export type ShotSpec = {
   probeResponsive?: boolean
   /** After the picture, look whether the page shows anything (needs `onDiagnostics`). */
   probeBlank?: boolean
+  /** After the picture, look for words and diagrams a box cuts off, on every side of a switch (needs `onDiagnostics`). */
+  probeCuts?: boolean
 }
 
 export type UrlShotSpec = ShotSpec & {
@@ -50,6 +54,8 @@ export type ShotDiagnostics = {
   staysLight?: true
   /** The page shows nothing (only with `probeBlank`): why, or "" when it cannot be told. */
   blank?: string
+  /** What the page's boxes cut off (only with `probeCuts`). */
+  cuts?: PageCut[]
   clipped?: { pageHeight: number; capturedHeight: number }
 }
 
@@ -134,9 +140,7 @@ function handleNetworkEvent(method: string, params: Record<string, unknown>, sin
 export function diagnosticsCollector() {
   const errors: string[] = []
   const blocked = new Set<string>()
-  let unresponsive = false
-  let staysLight = false
-  let blank: string | undefined
+  const seen: Omit<ShotDiagnostics, "errors" | "blocked"> = {}
   const clip = (text: string) => text.slice(0, DIAGNOSTIC_CHARS)
   const sink: Sink = {
     requested: new Map<string, string>(),
@@ -155,21 +159,10 @@ export function diagnosticsCollector() {
   }
   return {
     handle,
-    markUnresponsive: () => {
-      unresponsive = true
+    /** What was found on the page after its picture. */
+    mark: (found: typeof seen) => {
+      Object.assign(seen, found)
     },
-    markLight: () => {
-      staysLight = true
-    },
-    markBlank: (cause: string) => {
-      blank = cause
-    },
-    result: (): ShotDiagnostics => ({
-      errors,
-      blocked: [...blocked],
-      ...(unresponsive ? { unresponsive: true as const } : {}),
-      ...(staysLight ? { staysLight: true as const } : {}),
-      ...(blank === undefined ? {} : { blank }),
-    }),
+    result: (): ShotDiagnostics => ({ errors, blocked: [...blocked], ...seen }),
   }
 }

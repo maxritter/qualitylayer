@@ -14,11 +14,15 @@ export const DEMO_SHARED_PAGE = `<!doctype html><html lang="en"><head><meta char
 
 /** What the person wrote on the demo's Plan and is still open. */
 const OPEN: SharedComment[] = [
-  { remark: "Say how much the extra costs.", section: "You decided", quote: "bill the extra" },
   {
-    remark: "Can Finance get this email too?",
-    section: "What changes, and for whom",
-    quote: "get an email at 80 %",
+    remark: "Say how much the extra costs.",
+    section: "A month past the limit",
+    quote: "bill the extra",
+  },
+  {
+    remark: "Can Finance get these emails too?",
+    section: "A month past the limit",
+    quote: "Customers get two emails",
   },
   { remark: "Does this move when the 1st is a Sunday?", section: "How it works" },
 ]
@@ -28,12 +32,15 @@ const RECEIVED: SharedComment[] = [
     remark: "Can this say what it costs?",
     quote: "At the limit we keep serving and bill the extra.",
   },
-  { remark: "Two groups, or three with the partners?", section: "What changes, and for whom" },
+  { remark: "Three groups, or four with the partners?", section: "What changes, and for whom" },
   { remark: "The old date is still in my notes.", quote: "Invoices go out on the 1st" },
 ]
 
 /** Written in another window while the card is open: `?sharing-comment`. */
-const LATE: SharedComment = { remark: "Name the free requests here.", section: "You decided" }
+const LATE: SharedComment = {
+  remark: "Name the free requests here.",
+  section: "A month past the limit",
+}
 
 type Links = ReturnType<typeof createDemoLinks>
 type Shares = {
@@ -127,7 +134,7 @@ const keyIn = (shares: Shares, { confirm }: Record<string, unknown>): Response |
   !shares.secret || confirm === CONFIRM
     ? null
     : refusedShare("secret", "This page seems to contain a key.", {
-        found: [{ what: "a GitHub token", where: "in a comment on “You decided”" }],
+        found: [{ what: "a GitHub token", where: "in a comment on “A month past the limit”" }],
         confirm: CONFIRM,
       })
 

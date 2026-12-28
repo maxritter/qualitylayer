@@ -1,8 +1,10 @@
 // The pull request a demo task proposes, written out from its result page and its records by the exporter itself
 // (`core/ship/pr-body.ts`), so the draft, the page and the proof always say the same.
 
+import type { PublishFacts } from "../../core/ship/publish-facts.ts"
 import type { TaskDetail } from "../api.ts"
 import { DEMO_PAGES, isDemoPage } from "./pages/index.ts"
+import { SCREEN_FILES, withScreenNames } from "./recorded-screens.ts"
 import { atYourReview } from "./verify-mode.ts"
 
 async function resultPage({ stops }: Pick<TaskDetail, "stops">): Promise<string | null> {
@@ -17,12 +19,28 @@ async function resultPage({ stops }: Pick<TaskDetail, "stops">): Promise<string 
 /** The description to edit; null for a task whose result has no page. */
 export async function resultDescription(task: Pick<TaskDetail, "stops">): Promise<string | null> {
   const page = await resultPage(task)
-  if (page === null) return null
+  return page === null ? null : textOf(page)
+}
+
+async function textOf(page: string): Promise<string> {
   const [{ pageMarkdown }, { pageBody }] = await Promise.all([
     import("../../core/stop/markdown.ts"),
     import("../../core/ship/pr-text.ts"),
   ])
   return pageBody(pageMarkdown(page, { title: false }))
+}
+
+/** The description with the page's recorded screens in it; undefined for a page that shows none. */
+export async function picturedDescription(
+  task: Pick<TaskDetail, "stops">,
+): Promise<PublishFacts["pictured"]> {
+  const page = await resultPage(task)
+  if (page === null) return undefined
+  const { placedPictures } = await import("../../core/stop/evidence-pictures.ts")
+  const placed = placedPictures(withScreenNames(page), new Set(SCREEN_FILES))
+  const text = await textOf(placed.html)
+  const pictures = placed.shown(text)
+  return pictures.length === 0 ? undefined : { body: placed.write(text), pictures }
 }
 
 /** The task with its pull request written, once the change is the person's or approved. */

@@ -80,11 +80,17 @@ const createOf = (detail: TaskDetail, facts: PublishFacts) => ({
 function createLines(
   create: PublishFacts & { steps: PublishStep[]; target: string; draft: boolean },
 ): string[] {
-  const { steps, branch, target, pushTo, files, others, draft, why, blocked } = create
+  const { steps, branch, target, pushTo, files, others, draft, why, blocked, pictured } = create
   const to = pushTo.length > 0 ? ` on ${pushTo.join(" and ")}` : ""
   return [
     `ship create would ${steps.join(", ") || "do nothing"}: ${branch} into ${target}${to}${draft ? ", as a draft" : ""}`,
     ...files.map(({ path, status }) => `  ${status}  ${path}`),
+    ...(pictured
+      ? [
+          "Screenshots, on a branch of their own (pr-assets/…), which everyone who reads the repository can see; --no-screenshots leaves them out:",
+          ...pictured.pictures.map(({ file, label }) => `  ${file}  ${label}`),
+        ]
+      : []),
     ...(others.length > 0 ? [`Left alone: ${others.join(", ")}`] : []),
     ...(why ? [why] : []),
     ...(blocked ? [blocked.why] : []),

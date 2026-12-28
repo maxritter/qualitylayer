@@ -1,7 +1,7 @@
 // artifact guide [authoring|review] · artifact new <name> [--purpose "<line>"] [--project] [--wire] [--folder] [--on <artifact>[/<page>[,<page>…]]] ·
 // artifact show <name> [--page <page>] [--changed "<line>"] [--open] [--terminal] · artifact keep <name> [--only-here] [--title "<title>"]
 // [--purpose "<line>"] · artifact list · artifact check <name> [--page <page>] [--render] · artifact shot <name> [--page <page>] [--query <state-parameters>] [--width <px>] [--theme light|dark]
-// [--matrix] [--section <label>] [--clean] [--out <file>] · artifact comments <name> [resolve <id…|all> [--answer "<line>"]] ·
+// [--matrix] [--section <label>] [--views] [--clean] [--out <file>] · artifact comments <name> [resolve <id…|all> [--answer "<line>"]] ·
 // artifact tokens <name> [--project] [--page <page>] [--refresh --if-match <revision>] ·
 // artifact review <name> [--project] [--page <page>] [--request "<words>"] [--done --report <file>]
 
@@ -90,7 +90,7 @@ const SUB_USAGE = {
   list: "qualitylayer artifact list [--project] [--task <slug>] [--lasting] [--name <name or title>] [--compact] · artifact list --all [--lasting] [--name <name or title>] (every project) · artifact list --deleted [--all] (Recently deleted, with the command that restores each)",
   check:
     "qualitylayer artifact check <name> [--project] [--task <slug>] [--page <page>] [--render]",
-  shot: "qualitylayer artifact shot <name> [--page <page>] [--query <state-parameters>] [--width <px>] [--theme light|dark] [--matrix] [--section <label>] [--frame <canvas view> | --revision <history id>] [--clean] [--out <file>] [--task <slug>]",
+  shot: "qualitylayer artifact shot <name> [--page <page>] [--query <state-parameters>] [--width <px>] [--theme light|dark] [--matrix] [--section <label>] [--frame <canvas view> | --revision <history id>] [--views] [--clean] [--out <file>] [--task <slug>] (--views shows every side of a data-ql-view switch in one picture, --clean leaves out data-ql-controls)",
   comments:
     'qualitylayer artifact comments <name> [--task <slug>] [--page <page>] [resolve <id…|all> [--answer "<one line>"]] · artifact comments add <name> [--task <slug>] [--page <page>] [--section <id>] --asked "<the person\'s words>" · artifact comments <name> --resolved · artifact comments <name> reopen|reply <id> --asked "<the person\'s words>" (a task\'s artifacts only)',
   review: `qualitylayer ${REVIEW_USAGE}`,

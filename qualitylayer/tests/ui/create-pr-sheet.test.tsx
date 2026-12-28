@@ -316,3 +316,50 @@ test("a request GitHub made without saying where closes the sheet as created", a
   expect(reload).toHaveBeenCalled()
   expect(view.queryByTestId("cpr-failed")).toBeNull()
 })
+
+const SHOTS = {
+  body: "A list has an average.\n\n![The average](evidence/screen-a.png)\n\nEmpty lists say so.\n\n![Empty](evidence/screen-b.png)",
+  pictures: [
+    { file: "evidence/screen-a.png", label: "The average" },
+    { file: "evidence/screen-b.png", label: "Empty" },
+  ],
+}
+
+test("the page's screenshots stand in the text and are shown with the place they go to", async () => {
+  const { view, steps } = sheet([facts({ pictured: SHOTS })])
+  const block = await view.findByTestId("cpr-screenshots")
+  expect([...block.querySelectorAll("img")].map((img) => img.alt)).toEqual(["The average", "Empty"])
+  expect(block.textContent).toContain("a branch of their own in github.com/acme/calc, pr-assets/…")
+  expect(block.textContent).toContain("Everyone who can read that repository can see them.")
+  // A picture taken out of the text is not sent, so it is not shown either.
+  const text = view.getByLabelText("Description") as HTMLTextAreaElement
+  rtl.fireEvent.change(text, {
+    target: { value: SHOTS.body.replace("![Empty](evidence/screen-b.png)", "") },
+  })
+  expect(block.querySelectorAll("img")).toHaveLength(1)
+  rtl.fireEvent.click(view.getByRole("button", { name: "Commit, push and create draft PR" }))
+  await rtl.waitFor(() => expect(steps).toHaveLength(3))
+  for (const { input } of steps) {
+    expect(input.body).toContain("![The average](evidence/screen-a.png)")
+    expect(input.body).not.toContain("screen-b")
+  }
+})
+
+test("Leave out sends the text without them, and choosing again brings them back", async () => {
+  const { view, steps } = sheet([facts({ pictured: SHOTS })])
+  const block = await view.findByTestId("cpr-screenshots")
+  rtl.fireEvent.click(rtl.within(block).getByRole("radio", { name: "Leave out" }))
+  expect(block.querySelector("img")).toBeNull()
+  rtl.fireEvent.click(rtl.within(block).getByRole("radio", { name: "Include" }))
+  expect(block.querySelectorAll("img")).toHaveLength(2)
+  rtl.fireEvent.click(rtl.within(block).getByRole("radio", { name: "Leave out" }))
+  rtl.fireEvent.click(view.getByRole("button", { name: "Commit, push and create draft PR" }))
+  await rtl.waitFor(() => expect(steps).toHaveLength(3))
+  expect(steps.at(-1)?.input.body).toBe("A list has an average.\n\nEmpty lists say so.")
+})
+
+test("a page without screenshots says nothing about them", async () => {
+  const { view } = sheet([facts()])
+  await view.findByTestId("cpr-commit")
+  expect(view.queryByTestId("cpr-screenshots")).toBeNull()
+})

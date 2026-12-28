@@ -1,7 +1,10 @@
 import type { Ctx } from "../../ctx.ts"
 import { confirmQuestionOf } from "../confirm-ask.ts"
 import { flattenItems, openCount, targetOf } from "../items.ts"
+import { describePictured } from "../ship/pr-body.ts"
+import { pictureLink } from "../ship/pr-pictures.ts"
 import { pullRequestPossible } from "../ship/pull-request.ts"
+import { pushTarget } from "../ship/push-target.ts"
 import {
   type ChatQuestions,
   chatQuestions,
@@ -61,6 +64,14 @@ function choicesForItem(item: {
   return [{ label: AGREE }, { label: CHANGE, words: true as const }]
 }
 
+/** What of the result page's screenshots the pull request sends along, for the choice that opens it. */
+async function screenshotsToo(ctx: Ctx, task: Task): Promise<string> {
+  if (pictureLink(await pushTarget(ctx, task.repoRoot)) === null) return ""
+  const count = (await describePictured(ctx, task))?.pictures.length ?? 0
+  if (count === 0) return ""
+  return ` with its ${count === 1 ? "screenshot" : `${count} screenshots`}, on a branch of their own`
+}
+
 /**
  * One question per engineering decision still open on the gate and per point only the person can
  * confirm, then the approval question.
@@ -112,7 +123,7 @@ export async function chatReview(ctx: Ctx, task: Task, target: string): Promise<
       ? [
           {
             label: APPROVE_PULL_REQUEST,
-            detail: `Pushes ${task.branch ?? "the branch"} to ${places.join(" and ")} and opens the pull request`,
+            detail: `Pushes ${task.branch ?? "the branch"} to ${places.join(" and ")} and opens the pull request${await screenshotsToo(ctx, task)}`,
           },
         ]
       : []

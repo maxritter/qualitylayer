@@ -177,6 +177,40 @@ describe("artifact shot --matrix", () => {
   )
 })
 
+const SWITCH = page(
+  '<h1>Invoice</h1><div data-ql-view="Before">Short</div><div data-ql-view="After" hidden><p style="width:90px;white-space:nowrap;overflow:hidden">Total for the whole of December</p></div>',
+)
+
+describe("a page with a switch", () => {
+  test.skipIf(!hasChrome)("is checked on every side, and --views pictures them all", async () => {
+    repo = await tmpRepo()
+    await artifactWith("switch", SWITCH)
+    const checked = await repo.run(["artifact", "check", "switch", "--render"])
+    expect(checked.json.valid).toBe(false)
+    const findings = checked.json.findings as { rule: string; message: string }[]
+    expect(findings.map(({ rule }) => rule)).toEqual(["cut-text", "cut-text"])
+    expect(findings[0]?.message).toContain(
+      '900px: "Total for the whole of December", on the side "After"',
+    )
+    expect(checked.json.next).toContain("--views")
+    const one = await repo.run(["artifact", "shot", "switch"])
+    const all = await repo.run(["artifact", "shot", "switch", "--views"])
+    expect(String(all.json.picture)).toEndWith("switch-views-light-900.png")
+    const [first, both] = await Promise.all(
+      [one, all].map(({ json }) => Bun.file(String(json.picture)).bytes()),
+    )
+    expect(Buffer.compare(first as Uint8Array, both as Uint8Array)).not.toBe(0)
+  })
+
+  test.skipIf(!hasChrome)("--views says so where a page has none", async () => {
+    repo = await tmpRepo()
+    await artifactWith("plain", page("<h1>Plain</h1>"))
+    const refused = await repo.run(["artifact", "shot", "plain", "--views"])
+    expect(refused.json.ok).toBe(false)
+    expect((refused.json.error as { message: string }).message).toContain("data-ql-view")
+  })
+})
+
 describe("artifact check --render", () => {
   test.skipIf(!hasChrome)(
     "a page that throws on load fails with a runtime-error finding",

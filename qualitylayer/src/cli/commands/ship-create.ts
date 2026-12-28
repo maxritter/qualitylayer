@@ -6,6 +6,7 @@ import { pinnedRunOf } from "../../core/factory-runtime/stage-text.ts"
 import { FINAL, readGate } from "../../core/gate/gate-types.ts"
 import { WorkflowStateBusy } from "../../core/lock-busy.ts"
 import { aboutTask, personAsked } from "../../core/run/person-asked.ts"
+import { withoutPictures } from "../../core/ship/pr-picture-names.ts"
 import { type PublishInput, type PublishStep, publishStep } from "../../core/ship/publish.ts"
 import {
   canCreatePullRequest,
@@ -27,7 +28,7 @@ import { strictArgs } from "./shared.ts"
 import { shownTask } from "./ship-status.ts"
 
 export const SHIP_CREATE_USAGE =
-  'qualitylayer ship create [--draft | --ready] [--base <branch>] [--branch <new branch>] [--title "<title>"] [--body-file <markdown>] [--message-file <commit message>] [--reviewers <a,b>] --asked "<the person\'s words>"'
+  'qualitylayer ship create [--draft | --ready] [--base <branch>] [--branch <new branch>] [--title "<title>"] [--body-file <markdown>] [--no-screenshots] [--message-file <commit message>] [--reviewers <a,b>] --asked "<the person\'s words>"'
 
 const bad = (message: string) => err({ code: "bad_args", message })
 
@@ -37,7 +38,7 @@ type Fields = PublishInput & { title: string; body: string; message: string; dra
 function parseChoices(args: string[]): Result<Choices> {
   const parsed = strictArgs(args, SHIP_CREATE_USAGE, {
     values: ["base", "branch", "title", "body-file", "message-file", "reviewers", "asked"],
-    switches: ["draft", "ready"],
+    switches: ["draft", "ready", "no-screenshots"],
     max: 0,
   })
   if (!parsed.ok) return parsed
@@ -113,8 +114,10 @@ async function fieldsOf(
   const { values, on } = choices
   const files = await filesOf(ctx, choices)
   if (files === null) return bad("The description or commit message file could not be read.")
-  const body = publicDescription(files.body ?? detail.prDescription ?? "")
-  if (files.body !== undefined && body !== files.body)
+  const drafted = on("no-screenshots") ? undefined : facts.pictured?.body
+  const written = files.body ?? drafted ?? detail.prDescription ?? ""
+  const body = publicDescription(on("no-screenshots") ? withoutPictures(written) : written)
+  if (files.body !== undefined && publicDescription(files.body) !== files.body)
     return bad("The description holds QualityLayer's private Ship section. Remove it first.")
   const fields = {
     message: files.message ?? facts.message,

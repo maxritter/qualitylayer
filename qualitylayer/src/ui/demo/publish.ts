@@ -7,7 +7,7 @@ import type { PublishFacts } from "../../core/ship/publish-facts.ts"
 import type { TaskDetail } from "../api.ts"
 import { isSmallChange, readTaskWalkthrough } from "./api-task-docs.ts"
 import { changesOf } from "./small-changes.ts"
-import { resultLead } from "./stop-description.ts"
+import { picturedDescription, resultLead } from "./stop-description.ts"
 import type { StoryPath } from "./story-path.ts"
 import { tellsBilling } from "./story-place.ts"
 
@@ -38,6 +38,7 @@ const branchOf = (task: TaskDetail) => task.landing?.branch ?? task.branch ?? `f
 export async function demoPublishFacts(task: TaskDetail): Promise<PublishFacts> {
   const files = waitingFiles(task)
   const project = projectOf(task)
+  const pictured = await picturedDescription(task)
   return {
     revision: "demo",
     destination: {
@@ -61,6 +62,7 @@ export async function demoPublishFacts(task: TaskDetail): Promise<PublishFacts> 
     files,
     others: ["docs/notes.md"],
     message: `${task.title}\n\n${await resultLead(task)}`.trim(),
+    ...(pictured === undefined ? {} : { pictured }),
   }
 }
 

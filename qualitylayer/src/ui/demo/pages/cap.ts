@@ -5,6 +5,7 @@ const CAP: Record<string, string> = {
   decided:
     " The extra ends at 50 % above the limit. After that the API answers 429, which means too many requests.",
   screen: " At 225,000 requests it answers 429 until the month ends.",
+  mark: '<span class="mark end" data-cap="225000" style="left:90%"><b>429</b>225,000</span>',
 }
 
 /** A part with two versions: `<!--with-cap-->…<!--without:…-->`. */

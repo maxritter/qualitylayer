@@ -6,6 +6,7 @@ import type { ArtifactFile, ArtifactHome } from "../../core/artifact/store.ts"
 import { screenAddress } from "../../core/design/screens.ts"
 import { capFolder, SCREEN_ROWS_KEPT } from "../../core/home-caps.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
+import { declaresViews, withAllViews } from "../../server/export-views.ts"
 import { findChrome, NO_CHROME, type RenderBudget, writePicture } from "../../server/render.ts"
 import { isDesign } from "./artifact-design.ts"
 import { drawViews, matrixViews, shotOutputPath, type View } from "./artifact-render.ts"
@@ -153,7 +154,12 @@ async function renderAndSaveShot(
   const loaded = await loadAskedHtml(ctx, shot, flags, section)
   if (!loaded.ok) return loaded
   const { packing } = loaded.data
-  const html = flags.clean === true ? withoutPrototypeControls(loaded.data.html) : loaded.data.html
+  if (flags.views !== undefined && (flags.views !== true || !declaresViews(loaded.data.html)))
+    return badArgs(
+      `--views takes no value and shows every side of a switch; ${entry.name} marks none with data-ql-view="<caption>"`,
+    )
+  const shown = flags.views === true ? withAllViews(loaded.data.html) : loaded.data.html
+  const html = flags.clean === true ? withoutPrototypeControls(shown) : shown
   const width = Number.isFinite(params.askedWidth)
     ? params.askedWidth
     : (artifactMeta(html).width ?? 1280)

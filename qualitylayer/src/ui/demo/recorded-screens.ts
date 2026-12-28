@@ -25,6 +25,19 @@ const nameOf = (id: string): string => `screen-${id}c0ffee0123456789abcdef.png`
 export const screenFile = (screen: RecordedScreen): string =>
   `evidence/${nameOf(SCREENS[screen].id)}`
 
+export const SCREEN_FILES = Object.values(SCREENS).map(({ id }) => `evidence/${nameOf(id)}`)
+
+/** A page's pictures of these screens under their recorded names, as an agent writes them. */
+export const withScreenNames = (page: string): string =>
+  Object.entries(SCREENS).reduce(
+    (now, [screen, { id }]) =>
+      now.replaceAll(
+        `data-shot="${screen}"`,
+        `data-shot="${screen}" data-ql-evidence="evidence/${nameOf(id)}"`,
+      ),
+    page,
+  )
+
 /** The picture behind a file name; undefined when the demo recorded no such screen. */
 export async function recordedScreen(file: string): Promise<string | undefined> {
   const name = file.split("/").at(-1)

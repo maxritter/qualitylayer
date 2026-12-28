@@ -313,6 +313,19 @@
   font-size: 12px;
 }
 
+.cpr-shots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cpr-shots img {
+  height: 84px;
+  max-width: 180px;
+  border: 1px solid var(--ql-border);
+  border-radius: var(--ql-radius-control);
+  object-fit: cover;
+  object-position: top left;
+}
 .cpr-others {
   color: var(--ql-text-muted);
 }

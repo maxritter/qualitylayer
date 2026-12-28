@@ -1,15 +1,18 @@
 // The Create pull request sheet once its facts are read: the way, the files, the text, and the click.
 
-import { useId } from "react"
+import { useId, useMemo } from "react"
 import { Button } from "@/components/ui/button"
+import { picturesIn, withoutPictures } from "../../../../core/ship/pr-picture-names.ts"
 import { configuredReviewersOf } from "../../../../core/ship/publish-choices.ts"
 import type { PublishFacts } from "../../../../core/ship/publish-facts.ts"
 import type { Api, TaskDetail } from "../../../api.ts"
+import { useEvidenceSources } from "../../evidence-pictures.ts"
 import { announce } from "./announce.ts"
 import { BlockedChange } from "./BlockedChange.tsx"
 import { Description, WritingRules } from "./Description.tsx"
 import { CommitBlock, Progress, SinceApproval } from "./PublishWork.tsx"
 import { Route } from "./Route.tsx"
+import { Screenshots } from "./Screenshots.tsx"
 import { SheetFoot } from "./SheetFoot.tsx"
 import { sheetDraft, targetsOf, useFields } from "./sheet-draft.ts"
 import { clickWords, stepsOf, type usePublish } from "./use-publish.ts"
@@ -34,6 +37,9 @@ export function SheetForm({
   const { route, title, body } = fields
   const draft = sheetDraft(task, facts, fields)
   const { clean } = draft
+  const named = picturesIn(body)
+  const load = useMemo(() => api && ((name: string) => api.evidence(task.id, name)), [api, task.id])
+  const sources = useEvidenceSources(named, load)
   const reviewers = configuredReviewersOf(task)
   const { running } = work
   const busy = running !== null
@@ -108,7 +114,23 @@ export function SheetForm({
             onChange={(event) => fields.setTitle(event.target.value)}
           />
         </div>
-        <Description body={body} clean={clean} onBody={fields.setBody} disabled={busy} />
+        <Description
+          body={body}
+          clean={clean}
+          sources={sources}
+          onBody={fields.setBody}
+          disabled={busy}
+        />
+        {facts.pictured ? (
+          <Screenshots
+            pictures={facts.pictured.pictures.filter(({ file }) => named.includes(file))}
+            sources={sources}
+            place={facts.pushTo.join(" and ")}
+            included={fields.screenshots}
+            onInclude={fields.setScreenshots}
+            disabled={busy}
+          />
+        ) : null}
         {draft.privateText ? (
           <p role="alert" className="cpr-alert">
             The text holds QualityLayer's private Ship section.{" "}
@@ -135,7 +157,7 @@ export function SheetForm({
         again={work.failure !== null}
         handOver={!create || work.failure?.step === "create"}
         words={clickWords(steps, route.draft)}
-        draft={`${draft.title}\n\n${clean}`}
+        draft={`${draft.title}\n\n${withoutPictures(clean)}`}
         close={close}
         go={() => void go()}
       />

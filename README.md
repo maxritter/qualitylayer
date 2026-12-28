@@ -176,7 +176,7 @@ Your tests, [code health](https://qualitylayer.dev/docs/reference/code-health) c
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/site/public/product/verify-dark.webp">
-  <img src="docs/site/public/product/verify-light.webp" alt="The result page shows what is different from the Plan and the screens as built, with Code after the steps and Approve result at the top." width="1000">
+  <img src="docs/site/public/product/verify-light.webp" alt="The result page shows what people can do now with real screenshots, then what was tested, with Approve result at the top." width="1000">
 </picture>
 
 **Then the pull request, if you want one.** Your agent fixes failing checks and drafts replies to reviewers. You merge. [Pull request guide](https://qualitylayer.dev/docs/steps/pull-request)

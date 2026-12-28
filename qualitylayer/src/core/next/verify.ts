@@ -2,6 +2,7 @@ import { fixReply, pendingExit, runVerify } from "#engine"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { lastIteration, readBuildRecord } from "../docs/build-log.ts"
 import { reopenVerify, reviewStanding } from "../gate/gate.ts"
+import { personWait, waitsOutside } from "../gate/outside-wait.ts"
 import { hasReviewCandidate } from "../review-candidate.ts"
 import { openStepsMove, proofByChecks } from "../step-proof.ts"
 import { readEvents, type Task } from "../task/store.ts"
@@ -40,7 +41,12 @@ export async function verifyBrief(ctx: Ctx, task: Task): Promise<Result<NextPayl
 async function standingWords(ctx: Ctx, task: Task): Promise<string> {
   const proof = await proofByChecks(ctx, task)
   if (proof === null) return "The recorded pass stands: the person reviews."
-  return `No fresh reviewer is due. ${openStepsMove(proof.open) ?? "Nothing is left to check: the person reviews."}`
+  const next = openStepsMove(proof.open)
+  if (next !== null) return `No fresh reviewer is due. ${next}`
+  const wait = waitsOutside(ctx, task)
+    ? ` Say in one line that the result is ready in the App, then ${personWait(ctx)}`
+    : ""
+  return `No fresh reviewer is due. Nothing is left to check: the person reviews.${wait}`
 }
 
 async function verifyJudgeVerb(ctx: Ctx, task: Task, mode: string): Promise<Result<NextPayload>> {

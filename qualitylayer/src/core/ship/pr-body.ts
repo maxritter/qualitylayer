@@ -7,6 +7,8 @@ import type { Ctx } from "../../ctx.ts"
 import { RECORDS_DIR } from "../docs/names.ts"
 import { sectionRanges } from "../docs/rules/types.ts"
 import { withDataAsText } from "../factory-runtime/data-text.ts"
+import { evidenceNamed, type PlacedPicture, placedPictures } from "../stop/evidence-pictures.ts"
+import { recordedPictures } from "../stop/fill.ts"
 import { toldPage } from "../stop/lead.ts"
 import { pageMarkdown, pageStory } from "../stop/markdown.ts"
 import { stopProof } from "../stop/proof.ts"
@@ -26,9 +28,35 @@ async function drawnDescription(
   closing: ClosingPass | undefined,
 ): Promise<string> {
   const page = (await toldPage(ctx, task, stop)) ?? ""
-  if (pageStory(page) === "") return ""
+  return pageStory(page) === "" ? "" : pageAsText(ctx, task, stop, page, closing)
+}
+
+async function pageAsText(
+  ctx: Ctx,
+  task: Task,
+  stop: Stop,
+  page: string,
+  closing?: ClosingPass,
+): Promise<string> {
   const { rows, facts } = await stopProof(ctx, task, stop, { closing })
   return pageBody(pageMarkdown(fillProofSection(page, rows, facts?.words), { title: false }))
+}
+
+export type PicturedText = { body: string; pictures: PlacedPicture[] }
+
+/**
+ * The same words with the recorded screenshots where the page shows them, each named by its file in the
+ * task's folder (pr-pictures.ts sends them); null for a page without any.
+ */
+export async function describePictured(ctx: Ctx, task: Task): Promise<PicturedText | null> {
+  const stop = await finalStop(ctx, task)
+  const page = stop === null ? null : await toldPage(ctx, task, stop)
+  if (stop === null || !page || pageStory(page) === "") return null
+  const recorded = await recordedPictures(ctx, task, evidenceNamed(page))
+  const placed = placedPictures(page, new Set(recorded.keys()))
+  const text = await pageAsText(ctx, task, stop, placed.html)
+  const pictures = placed.shown(text)
+  return pictures.length === 0 ? null : { body: placed.write(text), pictures }
 }
 
 /**

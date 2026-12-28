@@ -21,7 +21,8 @@
 </tbody></table>
 <ul>
 <li><strong>Files:</strong> only the ones you approved, with your own Git hooks, signing and author. The sheet names other changed files; they stay as they are.</li>
-<li><strong>Description:</strong> the text of the result page you approved, and you can edit it. Pictures and evidence stay on your computer until you share that page.</li>
+<li><strong>Description:</strong> the text of the result page you approved, and you can edit it.</li>
+<li><strong>Screenshots:</strong> the ones the result page shows. They go to a branch of their own in your repository, <code>pr-assets/…</code>, so they never end up in the change. Everyone who can read the repository can see them; choose <strong>Leave out</strong> to keep them on your computer. You can delete the branch after the merge, but the pull request then no longer shows them.</li>
 <li><strong>Branch:</strong> a change built on the base branch gets a new branch first, with a name you can edit.</li>
 <li><strong>If a Git hook, the push or GitHub refuses,</strong> you see the error. Try again to continue where it stopped. If an approved file changed, press <strong>Back to review</strong> and approve it again.</li>
 </ul>

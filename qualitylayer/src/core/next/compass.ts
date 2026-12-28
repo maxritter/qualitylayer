@@ -171,7 +171,9 @@ async function taskCompass(ctx: Ctx, task: Task, words: string): Promise<Result<
   const line =
     outside?.message ??
     (await freshHandoverMessage(ctx, task, state, chosen)) ??
-    compassMessage(task, state, chosen, findingQuestion?.message, gateMode)
+    [compassMessage(task, state, chosen, findingQuestion?.message, gateMode), outside?.wait]
+      .filter(Boolean)
+      .join(" ")
   const plan = await planNotes(ctx, task, state, findingQuestion !== null)
   return ok({
     task: task.slug,

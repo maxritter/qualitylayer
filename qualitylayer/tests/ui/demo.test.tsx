@@ -110,11 +110,14 @@ describe("the demo's flagship task: usage-based billing, the three-step task", (
     expect(shared.markdown).not.toContain("Kafka")
   })
 
-  test("the Plan opens with its own document", async () => {
+  test("the Plan opens with its own page and document", async () => {
     const world = createDemoApi(undefined, "plan")
     open("#/task/platform~demo/01-plan.md")
     const view = rtl.render(<App api={world.api} events={false} />)
-    expect(await view.findByText(/The same request sent five times is billed once/)).toBeDefined()
+    const files = await view.findByTestId("files-tab")
+    expect(await rtl.within(files).findByText("page-plan.html")).toBeTruthy()
+    // The results stand in the agreement; the Plan's page does not list them.
+    expect(view.queryByText(/The same request sent five times is billed once/)).toBeNull()
     expect(view.queryByText(/Move job producers to the new queue client/)).toBeNull()
   })
 

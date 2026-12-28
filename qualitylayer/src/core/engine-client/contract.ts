@@ -220,7 +220,7 @@ export type EngineAccess = {
     task: Task,
     state: MoveState,
     gateMode: GateMode | undefined,
-  ): { move: Move; message?: string } | null
+  ): { move: Move; message?: string; wait?: string } | null
   freshHandoverMessage(
     ctx: Ctx,
     task: Task,

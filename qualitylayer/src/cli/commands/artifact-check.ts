@@ -9,8 +9,10 @@ import { quotedBlock } from "../../core/quoted.ts"
 import { isReceivedAt } from "../../core/share/received.ts"
 import { stopOfFile } from "../../core/stop/stops.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
+import { declaresViews } from "../../server/export-views.ts"
 import { findChrome, NO_CHROME } from "../../server/render.ts"
 import { blankWords } from "./artifact-blank.ts"
+import { cutFindings } from "./artifact-cuts.ts"
 import { designCheck, isDesign } from "./artifact-design.ts"
 import {
   type ArtifactFlags,
@@ -56,7 +58,7 @@ async function renderCheck<S extends Source>(
       chrome,
       html,
       matrixViews(artifactMeta(html).width ?? 1280, html),
-      { probeResponsive: true, probeBlank: true },
+      { probeResponsive: true, probeBlank: true, probeCuts: true },
       (drawnHtml) => {
         rendered = drawnHtml
       },
@@ -66,13 +68,17 @@ async function renderCheck<S extends Source>(
   }
   const renderIssues = [
     ...collectRenderFindings(drawn),
+    ...cutFindings(drawn),
     ...(stopPage !== null && drawn.some((view) => view.staysLight) ? [STAYS_LIGHT] : []),
     ...(rendered === undefined ? [] : missingTargets(rendered)),
   ]
   const findings = [...source.findings, ...renderIssues]
   const sizes = [...new Set(drawn.map((v) => v.width))].join(" and ")
+  const switched = declaresViews(html)
   const look =
-    stopPage === null ? DESIGN_LOOK : `Look at it once: qualitylayer artifact shot ${stopPage}.`
+    stopPage === null
+      ? `${DESIGN_LOOK}${switched ? " --views shows every side of its switches in one picture." : ""}`
+      : `Look at it once: qualitylayer artifact shot ${stopPage}${switched ? " --views, which shows every side of its switches" : ""}.`
   const next = `The page loaded at ${sizes} px in light and dark, ${renderIssues.length ? "with the issues above" : "with no runtime errors or blocked requests"}. ${look}`
   // The source check's follow-up asks for the render that just happened.
   const { then_do: _render, ...checked } = source as S & { then_do?: string }

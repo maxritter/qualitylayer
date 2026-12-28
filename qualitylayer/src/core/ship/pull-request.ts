@@ -9,7 +9,7 @@ import type { Task } from "../task/store.ts"
 import { ensureDraftDescription } from "./closing-record.ts"
 // pr-notes posts and pr-threads reads through this module's `run`: they only call each other, never at load.
 import { accessFor } from "./pr-access.ts"
-import { describeChange } from "./pr-body.ts"
+import { describeChange, describePictured } from "./pr-body.ts"
 import { recordSeen } from "./pr-life.ts"
 import { postPullRequestNotes } from "./pr-notes.ts"
 import { checkOf, readPullRequestRecord, recordPath, writePullRequestRecord } from "./pr-record.ts"
@@ -185,7 +185,7 @@ export async function createPullRequest(
   if (!where.ok) return where
   if ("existing" in where.data) return ok(where.data.existing)
   await ensureDraftDescription(ctx, task)
-  const body = await describeChange(ctx, task)
+  const body = (await describePictured(ctx, task))?.body ?? (await describeChange(ctx, task))
   const opened = await pushAndOpen(ctx, task, body, where.data.branch, approved)
   if (!opened.ok) return opened
   if (opened.data !== null) await remember(ctx, task, opened.data)

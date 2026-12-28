@@ -31,6 +31,14 @@ describe("public App capture provenance", () => {
     put("docs/plans/notes.md", "Another session updates backend notes");
     expect(captureSource(root)).toEqual(before);
   });
+  it("leaves out the article's picture tool, which stands apart from the captures", () => {
+    const { root, put } = fixture();
+    put("docs/site/tools/screenshots/scenes.mjs", "export const scenes = 1;");
+    const before = captureSource(root, { review: true });
+    expect(Object.keys(before.sourceInputs)).toContain("docs/site/tools/screenshots/scenes.mjs");
+    put("docs/site/tools/screenshots/blog.mjs", "export const pictures = 1;");
+    expect(captureSource(root, { review: true })).toEqual(before);
+  });
   it.each(["edited", "untracked"])("blocks %s UI in published captures but allows labelled review captures", (kind) => {
     const { root, put } = fixture();
     put(kind === "edited" ? "qualitylayer/src/ui/App.tsx" : "qualitylayer/src/ui/NewControl.tsx", "new UI");

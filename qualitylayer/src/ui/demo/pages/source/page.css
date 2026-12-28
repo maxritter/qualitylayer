@@ -25,6 +25,9 @@ section[data-ql-proof]:empty{margin:0}section[data-ql-proof] h2{margin-bottom:10
 .table th:last-child,.table td:last-child{padding-right:0}
 .table td:first-child{font-weight:600}
 .table th[scope=row]{font-size:inherit;font-weight:600;color:inherit}
+.table td small{font-weight:400;font-size:13.5px;color:var(--mute)}
+.num{display:grid;grid-template-columns:106px minmax(0,1fr);gap:12px;align-items:center;font-variant-numeric:tabular-nums}.num .t{height:12px;border-radius:4px;background:var(--soft);overflow:hidden}.num .t i{display:block;height:100%;min-width:3px;border-radius:4px;background:var(--blue)}.num .t i.old{background:var(--mute);opacity:.55}.num .t i.cut{background:var(--bad)}
+.table code{font:500 13px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--blue);overflow-wrap:anywhere}
 .flow{display:grid;grid-template-columns:1fr 20px 1fr 20px 1fr 20px 1fr;gap:8px;align-items:center;list-style:none;margin:0;padding:0}
 .flow li:not(.a){border:1px solid var(--line);border-radius:8px;padding:14px 16px;align-self:stretch;min-width:0}
 .flow p{color:var(--mute);font-size:14px}

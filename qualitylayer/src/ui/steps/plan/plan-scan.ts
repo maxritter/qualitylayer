@@ -1,7 +1,6 @@
 // Linear readers for the Plan page's line shapes. Each one returns exactly what the regular
 // expression it names returned, without that pattern's backtracking: a long run of spaces, `;` or
-// `·` costs one pass, not one pass per character. tests/ui/plan-scan.test.ts runs each against its
-// old pattern.
+// `·` costs one pass, not one pass per character.
 
 import { firstBreak, isBreak, isSpace, lastBreak, restOfLine, skipSpace } from "./plan-scan-core.ts"
 

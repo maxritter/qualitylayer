@@ -20,9 +20,7 @@ import { isUnlocked } from "./unlocked.ts"
 
 const EXCLUSIVE_FILES = new Set([
   "tests/e2e/agent-host.test.ts",
-  "tests/e2e/cross-repo-attribution.test.ts",
   "tests/e2e/resource-budget.test.ts",
-  "tests/e2e/serve-stream-close.test.ts",
 ])
 
 const root = join(import.meta.dir, "..")
@@ -45,18 +43,12 @@ if (open !== null)
   )
 const selected = open?.files ?? matching
 
-const shardFilesSelected =
+const files =
   parsed.shard === null
     ? selected
     : shardFiles(selected, parsed.shard.index, parsed.shard.total, expected)
-const files = parsed.shardPart
-  ? shardFiles(shardFilesSelected, parsed.shardPart.index, parsed.shardPart.total, expected)
-  : shardFilesSelected
 const shardLabel = parsed.shard ? `${parsed.shard.index}/${parsed.shard.total}` : ""
-const partLabel = parsed.shardPart ? `:${parsed.shardPart.index}/${parsed.shardPart.total}` : ""
-console.log(
-  `Selected ${files.length} test files${parsed.shard ? ` (shard ${shardLabel}${partLabel})` : ""}`,
-)
+console.log(`Selected ${files.length} test files${parsed.shard ? ` (shard ${shardLabel})` : ""}`)
 
 const snapshot = process.env.QUALITYLAYER_TEST_BINARY
 if (snapshot && !(await Bun.file(snapshot).exists())) {

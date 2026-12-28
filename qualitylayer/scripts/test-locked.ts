@@ -9,19 +9,9 @@ export const PRIVATE_TESTS = "tests/private/"
 /** The helpers that build or start the complete binary, and the variable that names one. */
 const NEEDS_BINARY =
   /QUALITYLAYER_TEST_BINARY|\b(?:ensureBuilt|cachedRepo)\b|"run",\s*"build"|"--test-build"|scripts\/build\//
-/** The calls that create a task or move it; a test that does so another way is named below. */
+/** The calls that create a task or move it. */
 const NEEDS_ENGINE =
   /"#engine"|\b(?:createTask|startTask(?:Cmd)?|taskStart|advance|advanceFactoryRun|provision)\(/
-const NEEDS_ENGINE_TOO = new Set([
-  "tests/core/factory-task-settings.test.ts",
-  "tests/core/integrations-tickets.test.ts",
-  "tests/product/story-task-bridge.test.ts",
-  "tests/release/page-journey.test.ts",
-  "tests/server/board-multi-machine.test.ts",
-  "tests/server/board-remote.test.ts",
-  "tests/server/factory-pages.test.ts",
-  "tests/server/product-design-api.test.ts",
-])
 const IMPORT =
   /^(?:import|export)\s+(?!type\b)(?:[^"']*?from\s*)?["'](\.[^"']+)["']|\bimport\(\s*["'](\.[^"']+)["']/gm
 
@@ -49,9 +39,7 @@ export function withoutPrivateParts(
   const engine = new Map<string, boolean>()
   const readable = files.filter((file) => !file.startsWith(PRIVATE_TESTS))
   const noBinary = readable.filter((file) => !reaches(root, file, NEEDS_BINARY, binary))
-  const runs = noBinary.filter(
-    (file) => !NEEDS_ENGINE_TOO.has(file) && !reaches(root, file, NEEDS_ENGINE, engine),
-  )
+  const runs = noBinary.filter((file) => !reaches(root, file, NEEDS_ENGINE, engine))
   return {
     files: runs,
     privateTests: files.length - readable.length,

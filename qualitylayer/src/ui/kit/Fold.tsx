@@ -3,8 +3,7 @@
 // fold is plain.
 //
 // `Disclosure` is the App's one native disclosure: a chevron aligned to the label, an optional count,
-// and the browser's own ▶ marker hidden (globals.css). It is the only file that draws a `<summary>`;
-// tests/ui/disclosure.test.ts refuses one anywhere else that is not on its reviewed list.
+// and the browser's own ▶ marker hidden (globals.css). No other file draws a `<summary>` of its own.
 
 import { cn } from "cn"
 import { ChevronRightIcon } from "lucide-react"

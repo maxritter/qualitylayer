@@ -7,14 +7,10 @@ export type ShardRange = { index: number; total: number }
 export type ParsedTestArgs = {
   wanted: string[]
   shard: ShardRange | null
-  shardPart: ShardRange | null
   namePattern: string | null
   writeTimings: boolean
   explicitWorkers: number | undefined
 }
-
-const MOD_SOURCE = "src/workflow/mod/"
-const MOD_TEST = "tests/core/install/mod-plugin.test.ts"
 
 function parseShardRange(value: string | undefined): ShardRange | null {
   const match = /^(\d+)\/(\d+)$/.exec(value ?? "")
@@ -48,15 +44,13 @@ function handleCancelCli(root: string, args: string[]): never {
   }
 }
 
-function parseShardOption(raw: string | undefined, existing: ShardRange | null) {
-  const coordinates = (raw ?? "").split(":")
-  const base = parseShardRange(coordinates[0])
-  const part = parseShardRange(coordinates[1])
-  if (existing || !base || coordinates.length > 2 || (coordinates.length === 2 && !part)) {
-    console.error("invalid --shard: expected i/n or i/n:j/m with positive in-range indexes, once")
+function parseShardOption(raw: string | undefined, existing: ShardRange | null): ShardRange {
+  const shard = parseShardRange(raw)
+  if (existing || !shard) {
+    console.error("invalid --shard: expected i/n with positive in-range indexes, once")
     process.exit(1)
   }
-  return { shard: base, shardPart: part }
+  return shard
 }
 
 export function parseTestCli(root: string, args: string[]): ParsedTestArgs {
@@ -64,7 +58,6 @@ export function parseTestCli(root: string, args: string[]): ParsedTestArgs {
   if (args[0] === "--cancel") handleCancelCli(root, args)
   const wanted: string[] = []
   let shard: ShardRange | null = null
-  let shardPart: ShardRange | null = null
   let namePattern: string | null = null
   let writeTimings = false
   for (let i = 0; i < args.length; i++) {
@@ -72,11 +65,8 @@ export function parseTestCli(root: string, args: string[]): ParsedTestArgs {
     if (arg === "--write-timings") writeTimings = true
     // Every file is the default; CI still says so.
     else if (arg === "--all") continue
-    else if (arg === "--shard") {
-      const parsed = parseShardOption(args[++i], shard)
-      shard = parsed.shard
-      shardPart = parsed.shardPart
-    } else {
+    else if (arg === "--shard") shard = parseShardOption(args[++i], shard)
+    else {
       const named = /^(-t|--test-name-pattern)(?:=(.*))?$/.exec(arg)
       if (named === null) {
         wanted.push(arg)
@@ -90,7 +80,7 @@ export function parseTestCli(root: string, args: string[]): ParsedTestArgs {
       namePattern = value
     }
   }
-  return { wanted, shard, shardPart, namePattern, writeTimings, explicitWorkers }
+  return { wanted, shard, namePattern, writeTimings, explicitWorkers }
 }
 
 /** Seconds each file took in an earlier full run; missing or unreadable means "no history". */
@@ -124,8 +114,7 @@ export async function discoverTestFiles(root: string, wanted: string[]): Promise
     try {
       canonical = realpathSync(path)
     } catch {}
-    const portable = relative(root, canonical).split(sep).join("/")
-    return portable.startsWith(MOD_SOURCE) ? MOD_TEST : portable
+    return relative(root, canonical).split(sep).join("/")
   })
   const matches = (file: string, path: string) =>
     path === "" || file === path || file.startsWith(`${path}/`)

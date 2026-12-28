@@ -1,7 +1,7 @@
 // What a first install downloads and keeps on disk for the code and security checks, in MB (10^6 bytes).
 // Downloads are the pinned release assets' published sizes; disk space is measured after an install and
-// named only where it was. Measured 21 December 2026 for the versions in `MEASURED_VERSIONS`: a new pin
-// needs new numbers (tests/core/setup-size.test.ts).
+// named only where it was. Measured 21 December 2026: a new pinned version
+// needs new numbers.
 
 import { existsSync } from "node:fs"
 import type { Ctx } from "../../ctx.ts"

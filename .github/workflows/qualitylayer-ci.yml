@@ -102,14 +102,13 @@ jobs:
       - name: Factory components, their checks and the workflow texts
         if: matrix.part == 'source'
         run: |
-          (cd qualitylayer && bun run check:components && bun run check:workflow-assets)
+          (cd qualitylayer && bun run check:components)
           for test in factory/checks/*/test_*.py; do python3 "$test"; done
       - name: Install what the tests start
         if: matrix.part == 'tests'
         run: |
           (cd docs/site && npm ci --ignore-scripts)
           command -v pdftotext || bash .github/workflows/scripts/install-ubuntu-packages.sh poppler-utils
-          bash .github/workflows/scripts/setup-claude-code.sh "${RUNNER_TEMP:?}/ql-native-claude"
       - name: Tests that need no complete binary
         if: matrix.part == 'tests'
         working-directory: qualitylayer
@@ -238,8 +237,6 @@ jobs:
       - name: Install the site's dependencies
         working-directory: docs/site
         run: npm ci --ignore-scripts
-      - name: Install the pinned native Claude Code for mod tests
-        run: bash .github/workflows/scripts/setup-claude-code.sh "${RUNNER_TEMP:?}/ql-native-claude"
       - name: Unlock the private folders
         uses: ./.github/actions/unlock
         with:

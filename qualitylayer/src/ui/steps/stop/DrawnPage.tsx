@@ -261,6 +261,7 @@ function VersionFrame({
         full
         multi
         select
+        focusable={front}
         {...(front ? own : {})}
       />
     </div>

@@ -16,7 +16,6 @@ export { noteOwnChange } from "./verification-loose.ts"
 export { prepareJudgeAdmission, prepareVerification } from "./verification-prepare.ts"
 export {
   checkedWithoutIndependentJudge,
-  codeCommittedSinceJudged,
   finishVerification,
   fixCommittedSinceFailedRound,
   readAssignment,
@@ -25,10 +24,9 @@ export {
   verificationContextRevision,
   withoutIndependentJudge,
 } from "./verification-receipt.ts"
-export { assignmentCurrent, passStanding, verificationCurrent } from "./verification-standing.ts"
+export { assignmentCurrent, passStanding } from "./verification-standing.ts"
 export {
   type Assignment,
   codeDiff,
-  codeDiffCode,
   REVIEWER_TEST_SPECS,
 } from "./verification-types.ts"

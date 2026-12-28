@@ -13,7 +13,6 @@
 
 import type { Ctx } from "../../ctx.ts"
 import { folderDoc } from "../docs/names.ts"
-import { doneMeans } from "../done-means.ts"
 import { readComments } from "../gate/comments.ts"
 import { readDecided } from "../gate/decided.ts"
 import type { GateFile } from "../gate/gate.ts"
@@ -27,11 +26,9 @@ import { applyPointAgreements, pointAgreements } from "./point-confirmations.ts"
 import type { Task } from "./store.ts"
 import { readVerifyMode } from "./verify-mode.ts"
 
-export { decideIds, decisionItems, engineeringDecisions } from "./items-decisions.ts"
-export { noteItems, reviewFindings } from "./items-findings.ts"
-export { planLists } from "./items-plan.ts"
+export { reviewFindings } from "./items-findings.ts"
+
 export { openedChecks } from "./items-review.ts"
-export { doneMeans }
 
 export type TaskPage = {
   items: Item[]

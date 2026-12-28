@@ -141,8 +141,3 @@ export async function passAtClosing(
     return { stands: false, commit: null, code: true }
   }
 }
-
-/** The passing review covers the code and scope as they are, and nothing is left open. */
-export async function reviewSettled(ctx: Ctx, task: Task): Promise<boolean> {
-  return (await reviewStanding(ctx, task)).settled
-}

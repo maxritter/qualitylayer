@@ -32,10 +32,6 @@ export function resumeCommand(
   return stagePrompt(launchAgent(task.session?.agent), task.slug, stage, task.answers)
 }
 
-export function agentQuiet(task: TaskSummary, now = Date.now()): boolean {
-  return task.session !== null && !isClosed(task) && now - task.session.heartbeat > QUIET_AFTER_MS
-}
-
 export function agentWaiting(task: TaskSummary, now = Date.now()): boolean {
   const s = task.session
   return s !== null && s.state === "waiting" && now - s.heartbeat < WAIT_FRESH_MS

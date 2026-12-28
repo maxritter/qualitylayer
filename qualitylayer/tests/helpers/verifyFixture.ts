@@ -3,15 +3,13 @@
 // quality pass, the judge and the steps that come before it share it.
 
 import { join } from "node:path"
-import { proofOf } from "../../src/core/acceptance.ts"
-import type { CheckRecord, CommandRunner } from "../../src/core/checks.ts"
+import type { CheckRecord } from "../../src/core/checks.ts"
 import { writeConfig } from "../../src/core/config.ts"
 import type { Answers } from "../../src/core/config-values.ts"
 import { appendToSection } from "../../src/core/docs/build-log.ts"
 import { patchFrontmatter } from "../../src/core/docs/frontmatter.ts"
 import { writeBaseline } from "../../src/core/gate/baseline.ts"
 import { approvalFields, buildRevision, documentRevision } from "../../src/core/gate/revision.ts"
-import { runStep } from "../../src/core/next/steps.ts"
 import { verifyVerbCmd } from "../../src/core/next.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { ensureDraftDescription } from "../../src/core/ship/closing-record.ts"
@@ -25,7 +23,6 @@ import {
   readEvents,
   type Task,
 } from "../../src/core/task/store.ts"
-import type { Ctx } from "../../src/ctx.ts"
 import { writeCardsIn } from "./cardFiles.ts"
 import { checkKey } from "./check-key.ts"
 import { iterationBlock } from "./fixtures.ts"
@@ -73,43 +70,6 @@ export type VerifyFixtureOptions = {
 
 /** The Security review's clean block, as its helper records it. */
 export const SECURITY_BLOCK = "### Security\n\n**Result:** done · nothing severe in the change\n"
-
-/**
- * A judge's round for the Plan's two steps, the new minimum: one line per step, one for the diff. The
- * words match `iterationBlock`'s, so the fixture's evidence path is added the same way.
- */
-export function pointsBlock(n: number, pass = true): string {
-  return [
-    `### Iteration ${n}`,
-    "",
-    "**Judge:** fresh helper",
-    "",
-    "- [PASS] acceptance A1: observed on the built binary",
-    pass
-      ? "- [PASS] acceptance A2: unknown flag exits 1"
-      : "- [FAIL] acceptance A2: the unknown flag exits 0",
-    "- [PASS] review: no swallowed errors; docs: no doc impact",
-    "",
-    "**Pictures:**",
-    "",
-    `- \`evidence/it${n}-runtime.txt\` — the flag on the built binary`,
-    "",
-    "**Try it:**",
-    "",
-    "1. Print the version: `app --version`",
-    "",
-    `**Result:** ${pass ? "pass" : "fail"}`,
-    "",
-  ].join("\n")
-}
-
-/** The build's own green runs of the Done means steps, on the code as it stands. */
-export async function proveSteps(f: { ctx: Ctx; reload: () => Promise<Task> }): Promise<void> {
-  const task = await f.reload()
-  const run: CommandRunner = async () => ({ exit: 0, ms: 1, output: "" })
-  for (const { id } of (await proofOf(f.ctx, task)).steps)
-    await runStep(f.ctx, task, id, "app", run)
-}
 
 export async function verifyFixture(
   cards: string = TASK_CARDS,

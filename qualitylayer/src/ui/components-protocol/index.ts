@@ -4,20 +4,14 @@
 import { createElement, type ReactElement } from "react"
 import type { ComponentIntent, ComponentSectionView } from "../../factory-contracts.ts"
 import { ComponentFrame } from "./ComponentFrame.tsx"
-import { evaluateWhen, resolvePointer } from "./pointer.ts"
-import { formatRenderValue, isSafeGallerySrc } from "./render-value.ts"
 import { Tier1Block } from "./Tier1Block.tsx"
-import { renderTier1ToMarkdown } from "./tier1-markdown.ts"
 import type { ComponentTheme } from "./tokens.ts"
 
-export { ComponentBridgeGuard } from "./bridge.ts"
 export { ComponentFrame } from "./ComponentFrame.tsx"
-export { buildComponentFrameSource, COMPONENT_NO_NETWORK_CSP } from "./frame-source.ts"
-export { validateComponentIntent } from "./intents.ts"
+
 export { LiveComponent } from "./LiveComponent.tsx"
 export { Tier1Block } from "./Tier1Block.tsx"
 export type { ComponentTheme } from "./tokens.ts"
-export { evaluateWhen, formatRenderValue, isSafeGallerySrc, renderTier1ToMarkdown, resolvePointer }
 
 export type RenderComponentOptions = {
   theme?: ComponentTheme
@@ -85,12 +79,4 @@ export function renderPreview(
   options?: RenderComponentOptions,
 ): ReactElement | null {
   return renderComponent(section, options)
-}
-
-/** Static-only Tier 1 renderer for Share, Print, and PDF exports (never mounts Tier 2 frames). */
-export function renderStaticComponentFallback(
-  section: ComponentSectionView,
-  theme: ComponentTheme = "light",
-): ReactElement | null {
-  return renderComponent(section, { theme, staticOnly: true })
 }

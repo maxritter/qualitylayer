@@ -17,8 +17,6 @@ import {
   touchedAnswerDocs,
 } from "./useAnswers-helpers.ts"
 
-export { SAVE_AFTER_MS } from "./useAnswers-helpers.ts"
-
 type Snapshot = {
   task: TaskDetail
   answers: Record<string, ItemAnswer>

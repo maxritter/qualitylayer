@@ -18,7 +18,6 @@ import {
 
 export {
   type BindingTarget,
-  bindingIndexDir,
   bindingIndexPath,
   bindingKey,
   bindingTargetOf,

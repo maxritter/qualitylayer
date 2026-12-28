@@ -25,19 +25,9 @@ import { validateQlDef } from "./schemas.ts"
 import type { StandardOverlayDoc } from "./standard-overlay.ts"
 
 export { verifyMigrationEquivalence } from "./migration-equivalence.ts"
-export {
-  BACKUP_FILE_NAME,
-  MIGRATION_KEY_MAP,
-  OVERLAY_FILE_NAME,
-  RETIRED_CONFIG_KEYS,
-  SETTINGS_VERSION,
-} from "./migration-keys.ts"
-export { dismissMigrationBanner, readMigrationStatus } from "./migration-status.ts"
-export { migrateConfigPure, restoreConfigPure } from "./migration-transform.ts"
 
-export function isCustomOverlay(overlay: StandardOverlayDoc): boolean {
-  return overlay.reviews !== undefined || overlay.bindings !== undefined
-}
+export { readMigrationStatus } from "./migration-status.ts"
+export { migrateConfigPure } from "./migration-transform.ts"
 
 function countCustomOverrides(overlay: StandardOverlayDoc): number {
   const parameters = overlay.parameters ?? {}

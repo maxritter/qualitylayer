@@ -31,9 +31,9 @@ import type { ShotSpec } from "./render-diagnostics.ts"
 import { findChrome } from "./render-locate.ts"
 import { shootOne } from "./render-shoot.ts"
 
-export { openRenders, RenderTimeout, stopRenderBrowsers } from "./render-chrome.ts"
+export { openRenders, RenderTimeout } from "./render-chrome.ts"
 export type { ShotDiagnostics, ShotSpec, UrlShotSpec } from "./render-diagnostics.ts"
-export { captureRequestAllowed, findChrome, loopbackUrl, NO_CHROME } from "./render-locate.ts"
+export { findChrome, loopbackUrl, NO_CHROME } from "./render-locate.ts"
 export { renderUrl } from "./render-url.ts"
 
 /** What a whole batch may cost; `timeoutMs` counts from before its browser starts. */

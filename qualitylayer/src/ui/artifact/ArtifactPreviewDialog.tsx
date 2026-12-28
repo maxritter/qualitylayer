@@ -20,13 +20,9 @@ import {
   usePreviewAsk,
 } from "./use-preview-ask.ts"
 import "./annotate.css"
-import {
-  type PreviewScreenEntry,
-  resolvePagerScreens,
-  usePreviewPager,
-} from "./use-preview-pager.ts"
+import { type PreviewScreenEntry, usePreviewPager } from "./use-preview-pager.ts"
 
-export { type PreviewScreenEntry, resolvePagerScreens }
+export type { PreviewScreenEntry }
 
 const PAD = 16
 const LEAD = 12

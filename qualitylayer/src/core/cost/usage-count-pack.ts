@@ -16,9 +16,6 @@ export type Indexed = {
 
 /** id, time, model, input, output, cache read, cache write 5m, cache write 1h, USD (-1: no price), fast tier (0 or 1). */
 export const STRIDE = 13
-/** What an index made before the fast tier was kept took for each call. */
-export const STRIDE_BEFORE_TIER = 9
-
 /** A 53-bit number for an id, small enough to keep a million of them. */
 const idNumber = (key: string): number => Number(BigInt(Bun.hash(key)) & 0x1fffffffffffffn)
 
@@ -55,24 +52,6 @@ export function pack(source: Source, file: Candidate, calls: Call[]): Indexed {
     )
   }
   return { mtimeMs: file.mtimeMs, size: file.size, models, calls: flat, stride: STRIDE }
-}
-
-/**
- * An index in the current form. One made before the tier was kept holds nine numbers a call: each is
- * given the standard tier (its price already carried the tier; only the speed was not recorded), and
- * the transcript is not read again.
- */
-export function widened(indexed: Indexed): Indexed | null {
-  const stride = indexed.stride ?? STRIDE_BEFORE_TIER
-  if (stride === STRIDE) return indexed
-  if (![STRIDE_BEFORE_TIER, 10].includes(stride) || indexed.calls.length % stride !== 0) return null
-  const calls: number[] = []
-  for (let at = 0; at < indexed.calls.length; at += stride) {
-    for (let n = 0; n < stride; n++) calls.push(indexed.calls[at + n] as number)
-    if (stride === STRIDE_BEFORE_TIER) calls.push(0)
-    calls.push(-1, 0, 0)
-  }
-  return { ...indexed, calls, stride: STRIDE }
 }
 
 /** The session a transcript belongs to: a Claude Code helper's transcript is part of its parent's. */

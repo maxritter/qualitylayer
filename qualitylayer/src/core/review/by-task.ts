@@ -18,8 +18,6 @@ import { buildCommits } from "../timeline.ts"
 import { tagChanges } from "./by-task-tag.ts"
 import type { ChangesByTask } from "./summary.ts"
 
-export { tagChanges } from "./by-task-tag.ts"
-
 /** The files only other tasks' sessions edited in this repository (empty outside one). */
 async function othersOnlyOf(ctx: Ctx, task: Task): Promise<Set<string>> {
   const repo = await resolveRepo(ctx)

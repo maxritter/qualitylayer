@@ -4,7 +4,6 @@
 // On a finished step it says what happened and links to where the task is now.
 
 import { cn } from "cn"
-import { InfoIcon } from "lucide-react"
 import {
   createContext,
   Fragment,
@@ -21,8 +20,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { type Who, WhoMark } from "./WhoMark.tsx"
-
 export type StepAction = {
   label: string
   onClick: () => void
@@ -49,14 +46,6 @@ export type StepMain = StepAction & {
    * effects outside the App (a push, a pull request) is never started by a key pressed anywhere.
    */
   keyOpensMenu?: boolean
-}
-
-/** Says what the mark means to a reader, in the words the glossary uses. */
-const WHO_LABEL: Partial<Record<Who, string>> = {
-  you: "Your turn",
-  agent: "An agent works",
-  done: "Done",
-  stop: "Stopped",
 }
 
 const editable = (target: EventTarget | null): boolean => {
@@ -222,86 +211,5 @@ export function StepButtons({
         <ActionButton action={main} kind="primary" />
       )}
     </>
-  )
-}
-
-export function StepLine({
-  who,
-  running = false,
-  state,
-  say,
-  hint,
-  detail,
-  main,
-  secondary,
-  comments,
-  actions,
-  finished,
-  progress,
-  below,
-  tone,
-  testId = "step-line",
-}: {
-  who: Who | "quiet"
-  /** An agent's ring turns while it runs. */
-  running?: boolean
-  /** The bold state: "Waits for your approval". */
-  state: ReactNode
-  say?: ReactNode
-  /** A detail the line keeps out of its sentence, shown when the pointer rests on it. */
-  hint?: string
-  /** Right after the sentence: what runs, a command to copy. */
-  detail?: ReactNode
-  main?: StepMain
-  secondary?: StepAction | null
-  comments?: { count: number; onClick: () => void; open?: boolean } | null
-  /** Other controls of the step, before its buttons. */
-  actions?: ReactNode
-  /** A finished step: what happened, and the link to where the task is now. */
-  finished?: { text: ReactNode; link: string; onLink: () => void }
-  /** 0..1 while a build runs: a thin line under the row. */
-  progress?: number | null
-  /** Full-width rows under the line: what runs now, what teammates said. */
-  below?: ReactNode
-  /** The band's colour when it is not the mark's own: a stop is red even though the agent ended it. */
-  tone?: "you" | "stop" | "plain"
-  testId?: string
-}) {
-  const mark: Who = who === "quiet" ? "todo" : who
-  const band = tone ?? (who === "you" ? "you" : who === "stop" ? "stop" : "plain")
-  return (
-    <div className={cn("q-step", band !== "plain" && band)} data-testid={testId} data-who={who}>
-      <div className="who" role="status" title={hint}>
-        <WhoMark who={mark} running={running} label={WHO_LABEL[mark]} />
-        <b className="state">{state}</b>
-        {say !== undefined ? <span className="say">{say}</span> : null}
-        {hint !== undefined ? (
-          <span className="hint" data-testid="step-hint">
-            <InfoIcon className="size-3.5" aria-hidden="true" />
-            <span className="sr-only">{hint}</span>
-          </span>
-        ) : null}
-        {detail}
-      </div>
-      {finished !== undefined ? (
-        <div className="elsewhere">
-          <span>{finished.text}</span>
-          <button type="button" className="q-link" onClick={finished.onLink}>
-            {finished.link}
-          </button>
-        </div>
-      ) : null}
-      {actions !== undefined || main !== undefined || secondary || comments ? (
-        <div className="act">
-          <StepButtons actions={actions} main={main} secondary={secondary} comments={comments} />
-        </div>
-      ) : null}
-      {below !== undefined ? <div className="below">{below}</div> : null}
-      {progress !== undefined && progress !== null ? (
-        <div className="bar">
-          <span style={{ width: `${Math.round(progress * 100)}%` }} />
-        </div>
-      ) : null}
-    </div>
   )
 }

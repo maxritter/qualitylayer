@@ -22,8 +22,6 @@ import {
 } from "./git-cache-classify.ts"
 import { createStampTracker, stableMemo } from "./git-cache-stamp.ts"
 
-export { readKind, readsOnly } from "./git-cache-classify.ts"
-
 /** The stamp of a repository is looked at again after this long; one burst of reads shares it. */
 const STAMP_MS = 250
 

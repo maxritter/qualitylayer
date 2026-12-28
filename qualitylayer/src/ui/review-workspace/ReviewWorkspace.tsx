@@ -57,8 +57,6 @@ import {
 } from "./workspace-model.ts"
 import "./workspace.css"
 
-export { viewedCount } from "./workspace-model.ts"
-
 /** What is newer than the opened change, and the ways to take it over. */
 export type Fresh = {
   newer: Newer

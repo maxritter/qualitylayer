@@ -44,8 +44,6 @@ import {
 import { type DeletedRow, LIBRARY_MORE, type LibraryGroup, type LibraryRow } from "./model.ts"
 import { NewArtifactDialog } from "./NewArtifactDialog.tsx"
 
-export { resetLibraryState } from "./library-state.ts"
-
 type Props = {
   api: Api
   overview: Query<ArtifactsOverview | null>

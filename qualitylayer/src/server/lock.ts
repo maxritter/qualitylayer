@@ -24,7 +24,6 @@ export {
   pairingUrl,
   readLock,
   SERVER_START_WAIT_MS,
-  serverEnv,
   startServer,
   waitForLock,
   writeLock,

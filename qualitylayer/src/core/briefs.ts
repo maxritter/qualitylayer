@@ -44,10 +44,6 @@ import type { Task } from "./task/store.ts"
 
 export { type ArtifactReview, artifactCheckHelper, judgeHelper }
 
-export function artifactReviewBrief(review: ArtifactReview, invocation?: string[]): string {
-  return renderArtifactReviewBrief(review, commandSection(invocation))
-}
-
 export async function artifactReviewBriefFor(ctx: Ctx, review: ArtifactReview): Promise<string> {
   return renderArtifactReviewBrief(review, commandSection(await briefInvocation(ctx)))
 }
@@ -270,7 +266,7 @@ export function briefDocuments(pkg: ReaderPackage): string[] {
 }
 const documents = briefDocuments
 
-export { numberedItems, researchAreaGroups, researchPointers } from "./research-questions.ts"
+export { numberedItems } from "./research-questions.ts"
 
 function researchHelperTemplate(): string {
   return templateFrom(

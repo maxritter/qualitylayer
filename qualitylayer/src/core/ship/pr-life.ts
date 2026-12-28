@@ -22,13 +22,13 @@ import {
 import { type PullRequestRecord, readPullRequestRecord } from "./pr-record.ts"
 import { wakeField } from "./pr-wake.ts"
 import { watchOf } from "./pr-watch-record.ts"
-import { type PrFix, type PrWaiting, type PullRequestLife, waitingWords } from "./pr-words.ts"
+import type { PrFix, PrWaiting, PullRequestLife } from "./pr-words.ts"
 import { ghInstalled, pullRequestOf, wrongBranch } from "./pull-request.ts"
 import { goesNow, pushShown, pushTarget } from "./push-target.ts"
 
 export { commitsAhead } from "./pr-life-state.ts"
 export type { PullRequestLife, PullRequestRecord }
-export { readPullRequestRecord, waitingWords }
+export { readPullRequestRecord }
 
 const NONE: PrWaiting = {
   threads: 0,

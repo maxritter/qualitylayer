@@ -3,7 +3,7 @@ import { factoryDraftPrompt } from "../factory/draft-prompt.ts"
 import { SHARED_DESIGN_FILE, SHARED_PLAN_FILE } from "../interaction-docs/attachment-rules.ts"
 import type { AgentKind, RunPurpose } from "./contracts.ts"
 import { AGENT_CAPABILITIES, type AgentCapabilities } from "./launch-permissions.ts"
-import type { LaunchSpec, LaunchSpecInput } from "./launch-spec.ts"
+import type { LaunchSpecInput } from "./launch-spec.ts"
 import { worktreeName } from "./worktree-plan.ts"
 
 /** A new worktree's flag, with the request's name where the flag takes one. */
@@ -112,24 +112,6 @@ export function launchPrompt(input: LaunchSpecInput): string {
   const pages = input.sharedDesign === undefined ? [] : files.filter(({ path }) => isPage(path))
   const rule = pages.length === 0 ? "" : `\n${PAGES_ARE_REFERENCES}`
   return `${asked}\n\nRead these files attached to this request before starting:\n${files.map((file) => JSON.stringify(file.path)).join("\n")}${rule}`
-}
-
-/** A shell view only; managed starts use the raw program and argument array. */
-export function launchCommand(spec: LaunchSpec): string {
-  const safe = (arg: string) => (/^[A-Za-z0-9_./:=@+-]+$/.test(arg) ? arg : singleQuoted(arg))
-  const args = spec.args.map((arg, index) => {
-    const isPromptArg =
-      spec.capabilities.promptDelivery === "argument" &&
-      index === spec.args.length - 1 &&
-      arg === spec.prompt
-    if (!isPromptArg) return safe(arg)
-    return spec.agent === "claude-code" ? doubleQuoted(arg) : singleQuoted(arg)
-  })
-  const command = [safe(spec.program), ...args].join(" ")
-  const entries = Object.entries(spec.env)
-  return entries.length
-    ? `env ${entries.map(([key, value]) => `${key}=${safe(value)}`).join(" ")} ${command}`
-    : command
 }
 
 export function resumeLine(

@@ -22,7 +22,6 @@ import { ArtifactPreviewDialog } from "./ArtifactPreviewDialog.tsx"
 import { ArtifactHost, type ArtifactHostValue } from "./artifact-host.tsx"
 import { useNearViewport, useViewportRoom } from "./artifact-preview-hooks.ts"
 import {
-  fitToInk,
   focusResolvedMark,
   resolvePreviewMetrics,
   sizeWithPicture,
@@ -43,7 +42,6 @@ export {
   useArtifactTitleLookup,
 } from "./artifact-host.tsx"
 export { type ArtifactPreviewProps, artifactFileOf } from "./artifact-preview-target.ts"
-export { fitToInk }
 
 function previewMetaItems(
   referenceScope: string | undefined,

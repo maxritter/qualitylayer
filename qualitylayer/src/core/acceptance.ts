@@ -1,7 +1,7 @@
 // The task's approved Plan's Acceptance test (docs/acceptance.ts reads it from the text).
 
 import type { Ctx } from "../ctx.ts"
-import { type AcceptanceStep, type ProofList, proofList } from "./docs/acceptance.ts"
+import { type ProofList, proofList } from "./docs/acceptance.ts"
 import { parseDoc } from "./docs/frontmatter.ts"
 import { type Task, taskDocPath } from "./task/store.ts"
 
@@ -9,9 +9,4 @@ import { type Task, taskDocPath } from "./task/store.ts"
 export async function proofOf(ctx: Ctx, task: Pick<Task, "dir">): Promise<ProofList> {
   const path = taskDocPath(task, "plan")
   return proofList((await ctx.fs.exists(path)) ? parseDoc(await ctx.fs.readFile(path)).body : "")
-}
-
-/** The steps of the task's Plan, `A1`…; none before the Plan is written. */
-export async function acceptanceOf(ctx: Ctx, task: Pick<Task, "dir">): Promise<AcceptanceStep[]> {
-  return (await proofOf(ctx, task)).steps.map(({ id, n, text }) => ({ id, n, text }))
 }

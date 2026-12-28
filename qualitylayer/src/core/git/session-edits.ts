@@ -5,10 +5,8 @@ export {
   exactForeignEdits,
   foreignEdits,
   foreignLooseEdits,
-  matchingForeignEdits,
 } from "./session-edits/foreign-edits.ts"
 export {
-  editsKeptSince,
   otherTasksOnly,
   ownEdits,
   ownEditTimes,
@@ -18,7 +16,6 @@ export {
   recordShellEdits,
   type SharedCheckoutOverlap,
   sharedOverlapNotice,
-  sharedTaskOverlaps,
 } from "./session-edits/records.ts"
 export { editedPaths, shellCommits, shellPatchedPaths } from "./session-edits/shell.ts"
 export type { OwnChange, OwnChanges } from "./session-edits/task-changes.ts"

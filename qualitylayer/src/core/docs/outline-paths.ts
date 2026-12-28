@@ -181,8 +181,3 @@ export function designNames(value: string): string[] {
   const names = quoted.length > 0 ? [...quoted, ...pages] : value.split(",").map((p) => p.trim())
   return names.filter((name) => name !== "" && !/^none\b/i.test(name))
 }
-
-/** A `path:line` reference is read-only evidence, not a file the task touches. */
-export function isLineReference(token: string): boolean {
-  return /:\d+(-\d+)?$/.test(token)
-}

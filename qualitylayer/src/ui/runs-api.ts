@@ -3,7 +3,7 @@ import { STARTUP_PROMPT_STATUS } from "../core/run/startup-prompt.ts"
 import type { TaskSummary } from "./api.ts"
 import type { RunWindow } from "./run-context.tsx"
 
-export { createRunAdapter, runsApi } from "./runs-api-adapter.ts"
+export { runsApi } from "./runs-api-adapter.ts"
 export { cancelLimitResume, runColors, uploadHandoffAttachments } from "./runs-api-helpers.ts"
 
 export type RunSupport = {

@@ -171,15 +171,6 @@ export function pendingOwn(record: Pick<LandingRecord, "own" | "approvedHead">):
   return own.slice(own.indexOf(record.approvedHead) + 1)
 }
 
-/** `commit fix` on a shipped task that has not landed: the commit is the task's own, for Review. */
-export async function noteOwnCommit(ctx: Ctx, task: Folder, sha: string): Promise<void> {
-  await updateRecord(ctx, task, (fresh) =>
-    fresh !== null && fresh.landed === null && !(fresh.own ?? []).includes(sha)
-      ? { ...fresh, own: [...(fresh.own ?? []), sha] }
-      : null,
-  )
-}
-
 /**
  * What approving `full` does to the record read under the lock: the record to write (null: nothing
  * to write) and why it was refused (null: it was not).

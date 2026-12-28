@@ -172,7 +172,7 @@ function checkStepMetadata(step: ModelStep, code: WorkflowCode, raw: RawIssue[])
   if (Boolean(step.approve) !== approves)
     raw.push({
       id: `workflow/${step.id}/approve`,
-      message: `${step.name}: the model says ${step.approve ? "the person approves" : "no approval"}, APPROVAL_STEPS says ${approves ? "it is approved" : "it is not"}`,
+      message: `${step.name}: the model says ${step.approve ? "the person approves" : "no approval"}, the workflow says ${approves ? "it is approved" : "it is not"}`,
     })
   const file = code.names[step.id]
   if (file !== undefined && file !== step.file)

@@ -30,7 +30,6 @@ import {
   type ExitAnswer,
   type ExitPick,
   type ExitReason,
-  type KeepFacts,
   SAYS,
   type VerifyExit,
 } from "../engine-client/contract.ts"
@@ -46,17 +45,7 @@ import { exitPath, openExitQuestion } from "./verify-exit-file.ts"
 
 export { takeAskedRound, takeKeptRed } from "./verify-exit-answer.ts"
 export { openExitQuestion, readVerifyExit } from "./verify-exit-file.ts"
-export {
-  EXIT_AMEND,
-  EXIT_KEEP,
-  EXIT_ROUND,
-  EXIT_STOP,
-  type ExitReason,
-  exitQuestion,
-  exitQuestionNow,
-  type KeepFacts,
-  type VerifyExit,
-}
+export { EXIT_AMEND, EXIT_KEEP, type ExitReason, exitQuestion, exitQuestionNow, type VerifyExit }
 
 const SHOWN = 12
 

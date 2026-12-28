@@ -41,13 +41,6 @@ export function groupFiles(parts: OwnedPart[], history?: ChangeHistory): WalkFil
   return [...files.values()]
 }
 
-export function workflowPatch(projection: WorkflowProjection, path: string): string | null {
-  const file = projection.files.find((file) => file.path === path)
-  return file
-    ? (file.parts ?? []).map((part) => projection.parts.get(part.stamp)?.patch ?? "").join("\n")
-    : null
-}
-
 /** An outer renamed file owns each historical path; an opaque stamp alone grants nothing. */
 export function ownedPartOf(
   projection: WorkflowProjection,

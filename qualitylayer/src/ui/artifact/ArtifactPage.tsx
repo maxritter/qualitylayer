@@ -9,7 +9,6 @@ import { ArtifactCanvas } from "./ArtifactCanvas.tsx"
 import type { ArtifactManager } from "./ArtifactManage.tsx"
 import { ArtifactPageBar } from "./ArtifactPageBar.tsx"
 import { ArtifactPageCanvas } from "./ArtifactPageCanvas.tsx"
-import { artifactSectionTargets } from "./artifact-page-hooks.ts"
 import { useArtifactPageKeys } from "./artifact-page-keys.ts"
 import type { ArtifactPageProps } from "./artifact-page-props.ts"
 import { type CanvasMode, DesignCanvas } from "./canvas/DesignCanvas.tsx"
@@ -17,7 +16,6 @@ import { type ArtifactViewer, useArtifactViewer } from "./use-artifact-viewer.ts
 
 export type { ArtifactPageMark, ArtifactPageProps } from "./artifact-page-props.ts"
 export { DEFAULT_WIDTH } from "./artifact-width.ts"
-export { artifactSectionTargets }
 
 function useFullScreenSync(
   fullScreen: boolean,

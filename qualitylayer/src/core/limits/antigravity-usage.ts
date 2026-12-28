@@ -7,8 +7,6 @@ import { agentBinary, configuredBinary } from "../agents/binary.ts"
 import { findAgentBinary, PASSED } from "../install/agents-found.ts"
 import { pickEnv } from "../platform.ts"
 import {
-  ANTIGRAVITY_SIGNED_OUT,
-  ANTIGRAVITY_UNANSWERED,
   type AntigravityReport,
   asRecord,
   holdsNoPlan,
@@ -19,12 +17,7 @@ import {
 import { runBounded } from "./bounded-run.ts"
 import { isLimitCause, notInstalled } from "./window.ts"
 
-export {
-  ANTIGRAVITY_SIGNED_OUT,
-  ANTIGRAVITY_UNANSWERED,
-  type AntigravityReport,
-  parseAntigravityUsage,
-}
+export { type AntigravityReport, parseAntigravityUsage }
 
 export const ANTIGRAVITY_USAGE_ARGS = ["usage", "--json"]
 export const ANTIGRAVITY_USAGE_TIMEOUT_MS = 20_000

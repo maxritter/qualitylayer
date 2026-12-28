@@ -14,9 +14,8 @@ import { type ReviewCost, recordReviewCost } from "../cost/reviews.ts"
 import { REVIEWS_DIR } from "../docs/names.ts"
 import { recordDuration, reviewKind } from "../helper-history.ts"
 import type { Task } from "../task/store.ts"
-import { briefFor, secondRoundBrief } from "./cross-brief.ts"
-import { REVIEW_EFFORT, reviewCommand, reviewerEnv } from "./cross-command.ts"
-import { recordBuildScope } from "./cross-diff.ts"
+import { briefFor } from "./cross-brief.ts"
+import { REVIEW_EFFORT, reviewCommand } from "./cross-command.ts"
 import {
   agentFolders,
   hardStopMs,
@@ -24,9 +23,8 @@ import {
   pointFor,
   reviewerBinary,
   reviewWorkerEnv,
-  sessionBinaryEnv,
 } from "./cross-env.ts"
-import { decidedStepOf, reviewWorkerArguments } from "./cross-flags.ts"
+import { decidedStepOf } from "./cross-flags.ts"
 import {
   couldNotRunLead,
   couldNotRunLine,
@@ -50,14 +48,7 @@ import {
   runReviewer,
   secondStep,
 } from "./cross-runner.ts"
-import {
-  type ReviewRun,
-  readRun,
-  reviewRuns,
-  startReview,
-  waitForReview,
-  writeRun,
-} from "./cross-runs.ts"
+import { type ReviewRun, readRun, reviewRuns, startReview, writeRun } from "./cross-runs.ts"
 import {
   type CrossReviewStep,
   crossReviewStep,
@@ -71,7 +62,7 @@ import { capturePlanReviewInput, type PlanReviewInput } from "./plan-input.ts"
 import { wakeReviewed } from "./review-wake.ts"
 import { installedAgents } from "./vendors.ts"
 
-export type { CrossReviewResult, CrossReviewStep, Outcome, ReviewHandle, ReviewPoint, ReviewRun }
+export type { CrossReviewResult, CrossReviewStep, Outcome, ReviewHandle, ReviewPoint }
 export {
   agentFolders,
   briefFor,
@@ -89,21 +80,15 @@ export {
   pointFor,
   readRun,
   reasonOf,
-  recordBuildScope,
   reviewCommand,
   reviewerBinary,
-  reviewerEnv,
   reviewerOf,
   reviewFile,
   reviewRuns,
-  reviewWorkerArguments,
   reviewWorkerEnv,
   runReviewer,
-  secondRoundBrief,
-  sessionBinaryEnv,
   startReview,
   unanimousKeptLine,
-  waitForReview,
 }
 
 function makeThrottledProgress(

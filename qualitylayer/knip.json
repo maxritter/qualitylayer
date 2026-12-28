@@ -4,6 +4,10 @@
   "entry": [
     "src/main.ts",
     "src/ui/main.tsx",
+    // The demo, built by the website (docs/site/vite.config.ts).
+    "src/ui/demo/main.tsx",
+    // The App model draws its pages with the real parts.
+    "artifacts/app/**/*.tsx",
     "scripts/*.ts",
     // The encrypted build and release scripts, run by package.json, CI or by path.
     "scripts/build/*.ts",
@@ -58,6 +62,9 @@
     "src/ui/tour/stops.ts": ["duplicates"]
   },
   "ignoreDependencies": [
+    // Built into the App model's own bundle.
+    "terminal-preview-fonts",
+    "terminal-preview-images",
     // scripts/build/build.ts runs node_modules/.bin/tailwindcss, which this package provides.
     "@tailwindcss/cli",
     // The agent window's terminal fonts: src/ui/agent-window/fonts.ts names their files by package path.

@@ -151,9 +151,6 @@ Run \`bun test\` for the suite and \`bun test tests/version.test.ts\` for one fi
 Nothing new: everything this design uses already runs in this repository.
 `
 
-/** The risks section a Plan's agents' file adds, each risk with the test that guards it. */
-export const TASK_PLAN_RISKS = (risks: string) => `${TASK_PLAN_AGENTS}\n## Risks\n\n${risks}\n`
-
 /** The numbered questions a Plan hands its research helpers, in the agents' file. */
 export const TASK_QUESTIONS = `## Questions for helpers
 
@@ -164,13 +161,6 @@ export const TASK_QUESTIONS = `## Questions for helpers
 
 - \`src/main.ts\`
 - \`scripts/build.ts\`
-`
-
-/** The findings the Plan's agents' file keeps from the helpers' reports, one line each. */
-export const TASK_FINDINGS = `## Findings
-
-- Parsing is one switch over the first argument (\`src/main.ts:1\`, \`research/r1.md#1\`).
-- No version is embedded at build time (\`scripts/build.ts:1\`, \`research/r1.md#2\`).
 `
 
 /** The program design the build session adds to Implement's file: the H3s the first card names. */
@@ -264,153 +254,6 @@ After this slice \`app --help\` documents --version.
 // ---------------------------------------------------------------- a bug-fix task
 // A bug's Plan and cards: What breaks and Why in the Plan, Done means steps with the column of what
 // shows the bug before the fix, the fix as its Approach, and the reproduce, fix and gate cards.
-
-/** A bug's Plan: two Done means points whose steps say what shows the bug before the fix. */
-export const TASK_BUG_PLAN = `---
-title: Fix the repeated last page
-type: bugfix
-stage: plan
-layout: three
----
-
-# Plan: the last page repeats
-
-## Summary
-
-- The pager repeats the last page because the final offset is counted twice.
-- The fix counts it once.
-
-**Size:** about 1 slice and 2 tasks
-
-**Trust boundary:** none
-
-## What breaks
-
-| | |
-|---|---|
-| When | the user asks for page 3 of 3 |
-| Today | page 3 lists its items twice |
-| Expected | page 3 lists its items once |
-| Must keep working | pages 1 and 2 |
-
-## Why
-
-The final offset is counted twice when the item count is a multiple of the page size.
-
-## Done means
-
-Runs as: a script on the built binary
-
-### 1. The last page shows once.
-
-Asking for page 3 of 3 lists its items once.
-
-| Step | Action | Before the fix | After the fix |
-|---|---|---|---|
-| A1 | Run \`app pages --page 3\` on a list of 30 items | page 3 lists its ten items twice | page 3 lists its ten items once |
-
-### 2. The other pages stay as they are.
-
-Pages 1 and 2 list the same items as before.
-
-| Step | Action | Before the fix | After the fix |
-|---|---|---|---|
-| A2 | Run \`app pages --page 1\` and \`--page 2\` on the same list | each lists its ten items once | each lists its ten items once |
-
-## Scope
-
-### In scope
-
-- The final offset.
-
-### Out of scope
-
-- No change to the page size.
-
-## Approach
-
-**Chosen:** Count the final offset once, at the cause.
-**Gives:** Page 3 lists its items once.
-**Costs:** Nothing else changes.
-
-## Decided with you
-
-<!-- ql:decided-by-you -->
-<!-- /ql:decided-by-you -->
-
-## Reviews
-
-<!-- ql:reviews -->
-<!-- /ql:reviews -->
-`
-
-/** A bug's agents' Plan file: the request, the diagnosis in code and the checks. */
-export const TASK_BUG_PLAN_AGENTS = `# For agents: the last page repeats
-
-## Your request
-
-> the pager repeats the last page
-
-## Root cause in code
-
-\`src/pager.ts:1\` adds the final offset twice when the count divides the page size.
-
-## Code to imitate
-
-- \`src/pager.ts:1\` — the other pages count their offset once; the last follows them.
-
-## Start and test
-
-Run \`bun test\` for the suite and \`bun test tests/pager.test.ts\` for the reproducing test.
-
-## Checks
-
-**Project checks:** \`bun test\`
-`
-
-/** A bug's cards: the reproducing test and the fix, then the proof order. */
-export const TASK_BUG_CARDS = `# For agents: the last page repeats · the build
-
-## Task cards
-
-### Slice 1: The last page shows once
-
-After this slice page 3 lists its items once.
-
-\`\`\`diff
- src/pager.ts            ~ the final offset
-\`\`\`
-
-- [ ] T1 Reproduce the repeated page in a test
-- [ ] T2 Count the final offset once
-
-**Validation:** automated: \`bun test\` · manual: none
-
-#### T1
-- **Role:** reproduce
-- **Objective:** A test that asks for page 3 of 3 and expects ten items once.
-- **Files:** \`tests/pager.test.ts\`
-- **Test first:** this card is the failing test: it fails with twenty items.
-- **Done when:**
-  - the test fails before the fix with the repeated items
-  - verify: \`bun test tests/pager.test.ts\`
-
-#### T2
-- **Role:** fix
-- **Objective:** Fix the offset at its cause.
-- **Files:** \`src/pager.ts\`, \`tests/pager.test.ts\`
-- **Test first:** T1's test.
-- **Done when:**
-  - T1's test passes and pages 1 and 2 are unchanged
-  - verify: \`bun test tests/pager.test.ts\`
-
-## Proof order
-
-- A1 · after slice 1
-- A2 · after slice 1
-
-## Notes
-`
 
 /**
  * A feature Plan whose Done means are these outcomes, numbered in order, one step each (A1, A2 …).

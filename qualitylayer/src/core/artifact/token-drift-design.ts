@@ -17,11 +17,6 @@ let designWeight = 0
 
 const weightOf = (design: Design): number => design.history.weight + 200
 
-export function clearDesignCache(): void {
-  designs.clear()
-  designWeight = 0
-}
-
 export async function loadDesign(ctx: Ctx, root: string, stamp: string): Promise<Design> {
   const known = designs.get(root)
   if (known !== undefined && known.stamp === stamp) return known

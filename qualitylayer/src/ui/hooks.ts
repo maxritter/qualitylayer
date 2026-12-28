@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 
 export {
-  INITIAL_EVENT_WAIT_MS,
-  QUERY_READ_MS,
   type Query,
   useQuery,
 } from "./hooks-query.ts"
@@ -20,10 +18,7 @@ export {
 export {
   type OutsideConversationInterest,
   OutsideConversationInterestContext,
-  SLOW_EVENT_MS,
-  serverReplaced,
   subscribeEventCount,
-  topicsOf,
   useEventCount,
   useEventStream,
 } from "./hooks-stream.ts"

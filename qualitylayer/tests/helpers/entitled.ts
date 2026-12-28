@@ -36,13 +36,3 @@ export function entitleState(state: string): void {
 
 /** The same for a home folder, whose state is its `.qualitylayer`. */
 export const entitle = (home: string): void => entitleState(join(home, ".qualitylayer"))
-
-/** How a test runs the source CLI with work allowed: the licence part switched on, trusting the test key. */
-export function licensedSource(): { args: string[]; env: Record<string, string> } {
-  if (!isUnlocked() || !existsSync(KEY)) return { args: [], env: {} }
-  const { publicKey } = JSON.parse(readFileSync(KEY, "utf8")) as { publicKey: string }
-  return {
-    args: ["--conditions=licensed", "--preload", join(ROOT, "scripts/build/dev-cli-preload.ts")],
-    env: { QUALITYLAYER_DEV_CLI_PUBKEY: publicKey },
-  }
-}

@@ -19,10 +19,8 @@ import { stageFindings } from "./stage-findings.ts"
 export {
   anchorIn,
   type FindingDisposition,
-  type FindingState,
   type LineFinding,
 } from "./line-finding.ts"
-export { stageFindings } from "./stage-findings.ts"
 
 /** One finding a reviewer asked from the workspace reported (review/another.ts). */
 export type AskedFinding = { n: number; file: string; line: number; what: string }

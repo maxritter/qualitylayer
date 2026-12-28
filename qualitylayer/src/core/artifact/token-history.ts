@@ -33,11 +33,6 @@ const literal = (path: string) => `:(literal)${path}`
 type Known = { head: string; files: string; key: string }
 const known = new Map<string, Known>()
 
-/** Forget what was remembered (a test starts clean). */
-export function forgetTokenHistory(): void {
-  known.clear()
-}
-
 /**
  * What the history of `files` stands at: the newest commit that touched any of them, so it changes when
  * the history can change and not otherwise. HEAD is read from `.git` without a process; git runs only

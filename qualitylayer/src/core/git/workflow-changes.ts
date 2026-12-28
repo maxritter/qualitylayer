@@ -24,7 +24,6 @@ export {
   scopeWalkthrough,
   sliceFilesOf,
   workflowChangesView,
-  workflowPatch,
 } from "./workflow-view.ts"
 
 export type WorkflowProjection = {

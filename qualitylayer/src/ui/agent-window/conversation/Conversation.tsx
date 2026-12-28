@@ -16,7 +16,7 @@ import { useConversationView, wrapAnswerQuestion } from "./use-conversation-view
 import { useErrorActions } from "./use-error-actions.ts"
 import "./conversation.css"
 
-export { emptyMessageDraft, type MessageDraft } from "./context-draft.ts"
+export type { MessageDraft } from "./context-draft.ts"
 export type { ConversationProps }
 export { ConversationTurnObserver }
 

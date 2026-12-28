@@ -14,9 +14,7 @@ export { askBatch } from "./question-batch-ask.ts"
 export { answerMore, cancelBatch, cancelBatchMore } from "./question-batch-more.ts"
 export { pickedBatchAnswer, recordPickedBatchAnswer } from "./question-batch-picked.ts"
 export {
-  type BatchProgress,
   batchAnswersToChange,
-  batchLog,
   batchProgress,
   readBatch,
 } from "./question-batch-store.ts"
@@ -24,9 +22,7 @@ export {
   batchEcho,
   batchReceipts,
   batchStrip,
-  type ClarificationRequest,
   clarificationInstructions,
   pendingClarifications,
-  questionEcho,
   showBatch,
 } from "./question-batch-views.ts"

@@ -38,16 +38,6 @@ export async function openMoment(
   await expect(page.getByTestId("task-view")).toBeVisible()
 }
 
-/**
- * Open the demo task at a moment where the approved Plan waits for its build, and press the Agent tab's
- * Start the build: the choice of how to build opens, as it does for the person.
- */
-export async function openStartChoice(page: Page, moment: string): Promise<void> {
-  await openMoment(page, moment)
-  await page.getByRole("button", { name: "Start the build", exact: true }).click()
-  await expect(page.getByTestId("implement-start")).toBeVisible()
-}
-
 /** The task's steps as the shell draws them: a navigation row whose current step carries `aria-current="step"`. */
 export const stepTrack = (page: Page): Locator =>
   page.getByRole("navigation", { name: /task.s steps/i })

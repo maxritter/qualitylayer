@@ -90,17 +90,6 @@ export async function writeFleet(ctx: Ctx, count: number): Promise<FleetTask[]> 
 
 const stageOf = (step: FleetStep): Task["stage"] => (step === "yours" ? "verify" : step)
 
-/** A temp repository and home holding a fleet; `cleanup` removes both. */
-export async function fleetHome(count: number) {
-  const { tmpRepo } = await import("./tmpRepo.ts")
-  const { realCtx } = await import("../../src/ctx.ts")
-  // No trial token: the reads and the writes of the fleet need no licence, and none builds the binary.
-  const repo = await tmpRepo()
-  const ctx = realCtx({ env: { ...repo.env }, cwd: repo.repo })
-  const fleet = await writeFleet(ctx, count)
-  return { ...repo, ctx, fleet, qualityHome: repo.env.QUALITYLAYER_HOME as string }
-}
-
 /**
  * A `gh` that answers `pr view` after `delayMs`, as GitHub does on a bad day, and keeps one line per
  * call in `calls.txt` beside it. `bin` goes first on PATH; `views()` counts the `pr view` calls.

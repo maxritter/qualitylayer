@@ -25,7 +25,6 @@ import {
   type MachinePage,
   type ReadMachines,
   realClock,
-  SWITCHER_WAIT_MS,
   servedPage,
   useMachineList,
   useReportWaiting,
@@ -43,7 +42,7 @@ import {
 import { listenForGo, type Theme } from "./relay.ts"
 import { useMachineFramesRelay } from "./useMachineFramesState.ts"
 
-export { type Clock, type MachinePage, type ReadMachines, SWITCHER_WAIT_MS }
+export type { Clock, MachinePage, ReadMachines }
 
 /** One machine's page. It stays loaded while the machine is connected and shows when it is chosen. */
 function MachineFrame({

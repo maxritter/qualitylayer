@@ -14,7 +14,7 @@ import { countedFacts } from "../lanes.ts"
 import type { PageState, SectionWriters } from "../render.ts"
 import { acceptanceMarkdown, screensMarkdown } from "./review-format.ts"
 
-export { acceptanceMarkdown, screensMarkdown } from "./review-format.ts"
+export { acceptanceMarkdown } from "./review-format.ts"
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`
 

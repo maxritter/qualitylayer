@@ -20,7 +20,6 @@ import {
 } from "./claude-reading.ts"
 import {
   CLAUDE_NO_PLAN,
-  CLAUDE_UNANSWERED,
   CLAUDE_UNREPORTED,
   type ClaudeReport,
   holdsNoPlan,
@@ -30,9 +29,7 @@ import {
 } from "./claude-usage-parse.ts"
 import { notInstalled } from "./window.ts"
 
-export { CLAUDE_STALE_BUSY_MS, CLAUDE_STALE_MS } from "./claude-reading.ts"
-
-export { CLAUDE_NO_PLAN, CLAUDE_UNANSWERED, CLAUDE_UNREPORTED, type ClaudeReport, parseUsageReport }
+export { CLAUDE_NO_PLAN, CLAUDE_UNREPORTED, type ClaudeReport, parseUsageReport }
 
 /**
  * What the command is given: print mode, the report as data, no settings but the project's own (the

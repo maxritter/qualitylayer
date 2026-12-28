@@ -17,7 +17,6 @@ export {
   hasValidGrant,
   readCheckoutGrants,
   readFactoriesLocalState,
-  setLocalAutomationRecord,
 } from "./local-state.ts"
 export type { CheckoutLocalState } from "./local-state-shape.ts"
 

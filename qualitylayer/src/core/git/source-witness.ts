@@ -25,6 +25,3 @@ export function rememberSource(
   }
   kept.set(key(root, path, stamp), witness)
 }
-
-export const sourceWitness = (ctx: Ctx, root: string, path: string, stamp: string) =>
-  witnesses.get(ctx.git)?.get(key(root, path, stamp))

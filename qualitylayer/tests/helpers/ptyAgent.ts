@@ -57,87 +57,9 @@ export function fakePtyAgent(dir: string, name = "codex") {
   )
 }
 
-/** Only fixed event names, CLI verbs and scalar timing/admission facts enter fixture diagnostics. */
-export function createPtyWitness(file: string | undefined) {
-  const events = new Set([
-    "stdin",
-    "queued",
-    "turn-start",
-    "turn-end",
-    "prompt-start",
-    "prompt-end",
-    "stop-start",
-    "stop-end",
-    "cli-start",
-    "cli-end",
-  ])
-  const verbs = new Set([
-    "next",
-    "brief",
-    "task",
-    "plan",
-    "gate",
-    "wait",
-    "build",
-    "check",
-    "verify",
-    "helper",
-    "commit",
-    "progress",
-    "need",
-    "attest",
-    "ship",
-  ])
-  const phases = new Set([
-    "plan",
-    "implement",
-    "checkpoint",
-    "verify",
-    "final",
-    "ship",
-    "shipped",
-    "fix",
-    "quality",
-    "capped",
-  ])
-  return (event: string, input: Record<string, unknown> = {}) => {
-    if (!file || !events.has(event)) return false
-    const row: Record<string, unknown> = { at: Date.now(), pid: process.pid, event }
-    for (const key of ["bytes", "code", "turn", "sequence", "childPid"])
-      if (typeof input[key] === "number" && Number.isSafeInteger(input[key])) row[key] = input[key]
-    for (const key of ["enter", "build"]) if (typeof input[key] === "boolean") row[key] = input[key]
-    if (typeof input.verb === "string" && verbs.has(input.verb)) row.verb = input.verb
-    for (const key of ["phase", "stop"])
-      if (typeof input[key] === "string" && phases.has(input[key])) row[key] = input[key]
-    const line = `${JSON.stringify(row)}\n`
-    let locked = false
-    try {
-      mkdirSync(`${file}.lock`)
-      locked = true
-      let size = 0
-      try {
-        size = statSync(file).size
-      } catch (cause) {
-        if ((cause as NodeJS.ErrnoException).code !== "ENOENT") return false
-      }
-      if (size + Buffer.byteLength(line) > 64 * 1024) return false
-      appendFileSync(file, line, { mode: 0o600 })
-      return true
-    } catch {
-      return false
-    } finally {
-      if (locked) {
-        try {
-          rmdirSync(`${file}.lock`)
-        } catch {}
-      }
-    }
-  }
-}
-
 import { Database } from "bun:sqlite"
 // executable source
-import { appendFileSync, mkdirSync, rmdirSync, statSync, writeFileSync } from "node:fs"
+import { appendFileSync, mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 
 if (import.meta.main) {

@@ -55,8 +55,6 @@ export type TeamComment = {
   files?: TeamFile[]
 }
 
-export type Incoming = Omit<TeamComment, "id" | "taken">
-
 export type ThreadChange = {
   text?: string
   via?: "app" | "agent"

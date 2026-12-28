@@ -138,13 +138,6 @@ export function remainingCoverage(role: QualityRole, block: QualityBlock): Quali
   return remaining
 }
 
-/** The Medium and Low findings of the security review: they block nothing and go into the pull request description. */
-export function listedFindings(log: string): QualityItem[] {
-  return (parseQualityPass(log).get("security")?.items ?? []).filter(
-    (item) => !isSevereFinding(item),
-  )
-}
-
 /** What the pass still owes, in the order it is handed out. */
 export type Owed =
   | { kind: "run"; role: QualityRole }

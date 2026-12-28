@@ -33,15 +33,6 @@ export type Repo = {
 }
 
 const roots: string[] = []
-let workingCaptureTime = 0
-
-/** Receipt tests use real Git with a logical clock. The native-hook E2E keeps the wall-clock cap. */
-export function withWorkingCaptureClock(ctx: Ctx): Ctx {
-  // Git's subprocess deadline uses wall time. Reserve fixture headroom once, then advance logical time.
-  workingCaptureTime = Math.max(workingCaptureTime, Date.now() + 60_000)
-  return { ...ctx, clock: { ...ctx.clock, now: () => ++workingCaptureTime } }
-}
-
 export function denyArtifactFixtureHttp(ctx: Ctx): void {
   ctx.http.fetch = async () => {
     throw new Error("Artifact fixture HTTP is disabled")
@@ -117,11 +108,3 @@ export async function world(options: { offline?: boolean } = {}): Promise<World>
     },
   }
 }
-
-/** A complete HTML page with a title and a description. */
-export const page = (title: string, body = "", head = ""): string =>
-  `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title><meta name="description" content="About ${title}">${head}</head><body>${body || `<h1>${title}</h1>`}</body></html>\n`
-
-/** A lasting artifact's `artifact.json`. */
-export const config = (extra: Record<string, unknown> = {}): string =>
-  `${JSON.stringify({ v: 1, title: "App Model", purpose: "Every screen.", ...extra }, null, 2)}\n`

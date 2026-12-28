@@ -20,12 +20,9 @@ import {
 } from "../settings/Defaults.tsx"
 import { VariantPick } from "../VariantPick.tsx"
 import {
-  AgentLaunchWorkspace,
   invalidBranchName,
   type LaunchContested,
-  type LaunchWorkspaceValue,
   launchContestedLine,
-  launchWorkspaceProblem,
 } from "./AgentLaunchWorkspace.tsx"
 import { LaunchChoice } from "./LaunchChoice.tsx"
 import { availableLaunchAgents, type LaunchAgentDiscovery } from "./launch-agents.ts"
@@ -33,14 +30,11 @@ import { groupedByFamily } from "./model-family.ts"
 import "./agent-launch-fields.css"
 
 export {
-  AgentLaunchWorkspace,
   availableLaunchAgents,
   invalidBranchName,
   type LaunchAgentDiscovery,
   type LaunchContested,
-  type LaunchWorkspaceValue,
   launchContestedLine,
-  launchWorkspaceProblem,
 }
 
 export type AgentLaunchValue = {

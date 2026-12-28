@@ -18,7 +18,7 @@ import { readmePath, type Task } from "../task/store.ts"
 import { type ClosingPass, descriptionPath } from "./closing-pass.ts"
 import { pageBody, planSummary, pullRequestBody, section } from "./pr-text.ts"
 
-export { planSummary, pullRequestBody } from "./pr-text.ts"
+export { planSummary } from "./pr-text.ts"
 
 /** The result page's words with its proof as the closing pass has it; empty for a page without words. */
 async function drawnDescription(

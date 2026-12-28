@@ -54,11 +54,6 @@ const initialState = (): LibraryState => {
 
 let kept: LibraryState = initialState()
 
-/** For tests: start each with a fresh Library screen. */
-export function resetLibraryState(): void {
-  kept = initialState()
-}
-
 export function getKeptLibraryState(): LibraryState {
   return kept
 }

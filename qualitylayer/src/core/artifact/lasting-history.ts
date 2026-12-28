@@ -16,11 +16,6 @@ type Commit = Omit<HistoryEntry, "task">
 type Kept = { head: string; commits: Commit[]; truncated: boolean }
 const kept = new Map<string, Kept>()
 
-/** Forget every kept history (for the tests). */
-export function clearHistoryCache(): void {
-  kept.clear()
-}
-
 /** How many artifacts' histories are in memory (for the tests). */
 async function resolveGitDirs(
   ctx: Ctx,

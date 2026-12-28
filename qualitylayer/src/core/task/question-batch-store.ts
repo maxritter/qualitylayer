@@ -202,18 +202,3 @@ export async function batchProgress(
     open: (await currentBatchView(ctx, task, batch)).questions.map((q) => q.id),
   }
 }
-
-/** Every batch published for the task, oldest first, with how many of its questions still wait. */
-export async function batchLog(
-  ctx: Ctx,
-  task: Pick<Task, "runtimeDir">,
-): Promise<{ id: string; step?: string; open: number }[]> {
-  const all = await readStoredBatches(ctx, task)
-  return Promise.all(
-    all.map(async (b) => ({
-      id: b.id,
-      ...(b.step ? { step: b.step } : {}),
-      open: (await currentBatchView(ctx, task, b)).questions.length,
-    })),
-  )
-}

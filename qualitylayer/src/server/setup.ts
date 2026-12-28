@@ -19,7 +19,7 @@ import { crashLine } from "./crash.ts"
 import { plainSetupProblem, type SetupProblem } from "./setup-problems.ts"
 import type { Hub } from "./watch.ts"
 
-export { plainSetupProblem, type SetupProblem } from "./setup-problems.ts"
+export type { SetupProblem } from "./setup-problems.ts"
 
 /**
  * The three parts of an install the setup page shows, in the order they run. The person never sees a

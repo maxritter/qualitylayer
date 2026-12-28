@@ -2,7 +2,7 @@ import { existsSync } from "node:fs"
 import { stopOwnedSubprocess } from "../core/platform.ts"
 import { boundedText, FolderPickerError, folderPickerCommand } from "./folder-picker-command.ts"
 
-export { FolderPickerError, folderPickerCommand } from "./folder-picker-command.ts"
+export { FolderPickerError } from "./folder-picker-command.ts"
 
 /** Human selection may stay open; idle servers never start a chooser. */
 export const FOLDER_PICK_MS = 5 * 60_000

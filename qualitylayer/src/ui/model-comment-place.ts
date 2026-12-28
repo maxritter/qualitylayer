@@ -1,30 +1,5 @@
 import { COMMENTABLE_FILES } from "../core/docs/names.ts"
-import type { Comment } from "./api.ts"
-import { type Filed, stepLabel, viewedStep } from "./model-core.ts"
-
-const snippet = (text: string, at = 42): string =>
-  text.length > at ? `${text.slice(0, at - 1).trimEnd()}…` : text
-
-export function commentPlace(c: Pick<Comment, "doc" | "quote" | "anchor" | "build">): {
-  label: string
-  view: string
-} {
-  if (c.anchor !== undefined) {
-    const file = c.anchor.file.split("/").pop() ?? c.anchor.file
-    return { label: `${file} · line ${c.anchor.line}`, view: "verify" }
-  }
-  if (c.build !== undefined)
-    return { label: `Implement · ${c.build.quote ?? c.build.id}`, view: "checkpoint" }
-  const quote = c.quote !== "" ? ` · ${snippet(c.quote)}` : ""
-  if (c.doc === "build" || c.doc === "final") {
-    return {
-      label: `${c.doc === "build" ? "Build" : "Verify"}${quote}`,
-      view: c.doc === "build" ? "checkpoint" : "verify",
-    }
-  }
-  const step = viewedStep(c.doc)
-  return { label: `${step !== null ? stepLabel(step) : c.doc}${quote}`, view: c.doc }
-}
+import { type Filed, viewedStep } from "./model-core.ts"
 
 export function commentTarget(view: string, task?: Filed): string | null {
   const step = viewedStep(view)

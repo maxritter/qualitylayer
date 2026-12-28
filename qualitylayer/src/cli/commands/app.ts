@@ -5,7 +5,7 @@
 import { routeOf } from "../../core/app-routes.ts"
 import { ownValue } from "../../core/own-value.ts"
 
-export { artifactAppRoute, routeOf } from "../../core/app-routes.ts"
+export { artifactAppRoute } from "../../core/app-routes.ts"
 
 import { appMain, startApp } from "../../core/install/where.ts"
 import { resolveRepo } from "../../core/paths.ts"

@@ -10,13 +10,12 @@ import {
   CostStepSection,
   costWords,
   NUM,
-  STEP_COLOUR,
   timeWords,
   unpricedTokens,
 } from "./cost-panel-parts.tsx"
 import { InfoHint } from "./kit/InfoHint.tsx"
 
-export { STEP_COLOUR, tokenWords }
+export { tokenWords }
 
 /** The dollars a cost has a figure for: its total, or, with a session's usage not read, what its steps add up to. */
 const knownUsd = (cost: TaskCost): number =>

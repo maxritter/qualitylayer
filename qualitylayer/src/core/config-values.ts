@@ -23,7 +23,6 @@ import {
   independentReviewModeOf,
   REVIEW_MODES,
   type ReviewMode,
-  secondOpinionModeOf,
   securityScansModeOf,
 } from "./review-modes.ts"
 import { DEFAULT_USAGE_DISPLAY, type UsageDisplay } from "./usage-display.ts"
@@ -37,7 +36,6 @@ export {
   independentReviewModeOf,
   REVIEW_MODES,
   type ReviewMode,
-  secondOpinionModeOf,
   securityScansModeOf,
 }
 

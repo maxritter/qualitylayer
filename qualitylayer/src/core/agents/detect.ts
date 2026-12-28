@@ -7,15 +7,8 @@ import { roots } from "../install/agent-settings.ts"
 import { userHome } from "../install/manifest.ts"
 import { AGENT_CAPABILITIES } from "../run/launch-spec.ts"
 import { runnableFile } from "./binary.ts"
-import {
-  type NearestAgent,
-  nearestAgentInfo,
-  nearestAgentProcess,
-  nearestWindowsAgent,
-} from "./detect-process.ts"
+import { type NearestAgent, nearestAgentInfo, nearestAgentProcess } from "./detect-process.ts"
 import { isNativeAgent, NATIVE_AGENTS, type NativeAgent } from "./ids.ts"
-
-export { nearestWindowsAgent }
 
 export type AgentId = NativeAgent | "unknown"
 

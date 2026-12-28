@@ -11,14 +11,6 @@ import { type QualityToolPlatform, qualityToolPath, targetFor } from "./setup.ts
 
 export type SetupSize = { mb: number; diskMb?: number }
 
-export const MEASURED_VERSIONS = {
-  qlty: "0.657.0",
-  betterleaks: "1.9.0",
-  "osv-scanner": "2.7.0",
-  zizmor: "1.31.1",
-  opengrep: "1.31.0",
-} as const
-
 export const SETUP_SIZES: Readonly<Record<string, SetupSize>> = {
   "aarch64-apple-darwin": { mb: 133, diskMb: 483 },
   "x86_64-apple-darwin": { mb: 139 },

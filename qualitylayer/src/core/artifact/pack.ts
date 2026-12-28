@@ -29,7 +29,6 @@ import { Packer } from "./pack-resolver.ts"
 import { stampFolder } from "./pack-stamp.ts"
 import { packHtmlPage } from "./pack-tags.ts"
 
-export { STORAGE_STAND_IN, scriptText } from "./pack-assets.ts"
 export { stampFolder } from "./pack-stamp.ts"
 
 /** React and ReactDOM as one browser script that sets `React` and `ReactDOM` globals. */
@@ -132,20 +131,6 @@ export function clearPackCache(): void {
   kept.clear()
   keptBytes = 0
 }
-
-/** How many packed pages are in memory (for the tests). */
-export const packCacheSize = (): number => kept.size
-
-/**
- * The packed page, from memory while no file of the artifact changed its path, size or time. The cost
- * of a hit is one walk of the folder's stats; nothing watches and nothing polls.
- */
-export const packedPage = (
-  dir: string,
-  page: string,
-  runtime: PackRuntime,
-  clean?: (text: string) => string,
-): Promise<Result<Packed>> => keptPage(dir, page, () => packArtifactPage(dir, page, runtime, clean))
 
 /** The same, with `pack` for a page that is not in memory. */
 export async function keptPage(

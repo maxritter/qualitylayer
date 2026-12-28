@@ -37,10 +37,10 @@ import { approvalsOf } from "../task/sides.ts"
 import type { Task } from "../task/store.ts"
 import { readVerifyMode } from "../task/verify-mode.ts"
 import { taskFlow } from "../task-flow.ts"
-import { attentionFor, type Checkout, GitSilent, liveTaskFor, probeCheckout } from "./checkout.ts"
+import { type Checkout, GitSilent, liveTaskFor, probeCheckout } from "./checkout.ts"
 import { type DecisionSummary, managerStatus, type WaitingOn } from "./manager.ts"
 
-export { attentionFor, type Checkout, GitSilent, liveTaskFor, probeCheckout }
+export { type Checkout, GitSilent, liveTaskFor, probeCheckout }
 
 /** One step of the flow on a task's track: done, the one it stands on, or still to come. */
 export type TrackStage = {

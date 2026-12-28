@@ -82,8 +82,6 @@
   "devDependencies": {
     "@axe-core/playwright": "4.13.0",
     "@biomejs/biome": "2.5.14",
-    "@electric-sql/pglite": "0.5.8",
-    "@modelcontextprotocol/sdk": "1.32.3",
     "@playwright/test": "1.64.0",
     "@tailwindcss/cli": "4.3.3",
     "@testing-library/dom": "10.4.2",
@@ -93,7 +91,6 @@
     "@types/react": "19",
     "@types/react-dom": "19",
     "@upstash/redis": "1.36.2",
-    "happy-dom": "21.0.4",
     "javascript-obfuscator": "5.8.0",
     "knip": "6.38.0",
     "next": "16.4.6",

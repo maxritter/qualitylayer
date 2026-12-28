@@ -25,10 +25,7 @@ import type { Hub } from "./watch.ts"
 
 export {
   cachedPullRequest,
-  cachePullRequest,
   dropPullRequestCache,
-  PULL_REQUEST_CACHE_ENTRIES,
-  pullRequestCacheSize,
 } from "./pull-request-poll-cache.ts"
 
 /** How often an open pull request is read. */

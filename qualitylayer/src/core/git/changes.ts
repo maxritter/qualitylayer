@@ -3,15 +3,13 @@
 import { createHash } from "node:crypto"
 import { stat } from "node:fs/promises"
 import { join } from "node:path"
-import { type Ctx, err, ok, type Result } from "../../ctx.ts"
+import type { Ctx } from "../../ctx.ts"
 import { byCode } from "../code-order.ts"
 import type { ChangeHistory, ChangePart } from "../review/walkthrough.ts"
 import { BUILD_COMMITS } from "./base.ts"
 import { numstatOf, recountStoredBinaryFiles } from "./changes-numstat.ts"
-import { readablePatch } from "./changes-patches.ts"
 import { attachPreviewAndUntracked, finalizeChangedFiles } from "./changes-preview.ts"
-import { type RawEntry, rawEntries, worktreeDiff } from "./changes-raw.ts"
-import { DIFF_PREFIXES, newFileDiff, untrackedFiles } from "./repo.ts"
+import { type RawEntry, rawEntries } from "./changes-raw.ts"
 import { beginSourceInventory } from "./source-witness.ts"
 
 export type ChangedFile = {
@@ -264,53 +262,4 @@ export async function changes(
       requestPatches,
     })
   return result
-}
-
-async function diffTrackedFile(
-  ctx: Ctx,
-  checkout: string,
-  base: string,
-  path: string,
-): Promise<Result<string>> {
-  const result = await ctx.git.run(checkout, [
-    ...(await worktreeDiff(ctx, checkout)).patch,
-    ...DIFF_PREFIXES,
-    "--no-ext-diff",
-    "--binary",
-    base,
-    "--",
-    `:(literal)${path}`,
-  ])
-  return result.code === 0
-    ? ok(readablePatch(result.stdout))
-    : err({
-        code: "bad_args",
-        message: `Cannot inspect ${path}: ${result.stderr.trim() || "git failed"}`,
-      })
-}
-
-/** Retrieve one complete changed-file diff after the user opts to inspect it. */
-export async function fileDiff(
-  ctx: Ctx,
-  checkout: string,
-  recordedBase: string | null,
-  path: string,
-): Promise<Result<string>> {
-  const listing = await changes(ctx, checkout, recordedBase)
-  if (listing.base === null) return err({ code: "bad_args", message: "The task has no diff base" })
-  const fresh = await untrackedFiles(ctx, checkout)
-  if (fresh === null)
-    return err({ code: "bad_args", message: "Cannot list new files in the task diff" })
-  if (fresh.includes(path)) {
-    const result = await newFileDiff(ctx, checkout, path)
-    return result.code === 1
-      ? ok(readablePatch(result.stdout))
-      : err({
-          code: "bad_args",
-          message: `Cannot inspect ${path}: ${result.stderr.trim() || "git failed"}`,
-        })
-  }
-  if (!listing.files.some((file) => file.path === path))
-    return err({ code: "bad_args", message: "This path is not a changed file in the task diff" })
-  return diffTrackedFile(ctx, checkout, listing.base, path)
 }

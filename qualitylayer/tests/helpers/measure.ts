@@ -35,62 +35,6 @@ function checkedWindow(value: unknown): CpuWindow {
   return window as CpuWindow
 }
 
-/** The minimum possible interval gives an upper bound, never a diluted CPU percentage. */
-export function cpuUsageBetween(before: ProcessSample, after: ProcessSample, maxSeconds: number) {
-  const first = checkedWindow(before.cpuWindow)
-  const last = checkedWindow(after.cpuWindow)
-  const minimumSeconds = last.earliestSeconds - first.latestSeconds
-  const maximumSeconds = last.latestSeconds - first.earliestSeconds
-  const cpuSeconds = after.cpuSeconds - before.cpuSeconds
-  if (
-    first.clock !== last.clock ||
-    !Number.isFinite(maxSeconds) ||
-    maxSeconds <= 0 ||
-    !Number.isFinite(before.cpuSeconds) ||
-    before.cpuSeconds < 0 ||
-    !Number.isFinite(after.cpuSeconds) ||
-    cpuSeconds < 0 ||
-    minimumSeconds <= 0 ||
-    maximumSeconds > maxSeconds
-  )
-    throw new Error("CPU measurement has incompatible counters or an invalid sampling interval")
-  const percent = (cpuSeconds / minimumSeconds) * 100
-  if (!Number.isFinite(percent)) throw new Error("CPU measurement percentage is not finite")
-  return { percent, minimumSeconds, maximumSeconds }
-}
-
-/**
- * Windows charges CPU time to a process in clock ticks of 15.6 ms: a process that wakes a few dozen
- * times in 8 s and works for a millisecond each time is charged whole ticks, and CI read 1.5 to
- * 1.8% for an idle server whose own cycle counter said 0.3 to 0.4%. The cycle counter has no ticks.
- * `cyclesPerSecond` is what the same system measures for a busy thread of the sampler, so the
- * percentage is as exact as the clock bracket around the two readings; the minimum interval keeps
- * it an upper bound, as in `cpuUsageBetween`.
- */
-export function cycleUsageBetween(
-  before: ProcessSample,
-  after: ProcessSample,
-  cyclesPerSecond: number,
-  maxSeconds: number,
-) {
-  if (
-    before.cycles === undefined ||
-    after.cycles === undefined ||
-    !Number.isFinite(cyclesPerSecond) ||
-    cyclesPerSecond <= 0 ||
-    after.cycles < before.cycles
-  )
-    throw new Error("CPU cycle measurement has missing or incompatible counters")
-  const { minimumSeconds, maximumSeconds } = cpuUsageBetween(before, after, maxSeconds)
-  const cpuSeconds = (after.cycles - before.cycles) / cyclesPerSecond
-  return {
-    percent: (cpuSeconds / minimumSeconds) * 100,
-    cpuSeconds,
-    minimumSeconds,
-    maximumSeconds,
-  }
-}
-
 export type ProcessRow = { pid: number; ppid: number; ageSeconds: number; name: string }
 
 const UNITS: Record<string, number> = { B: 1, K: 1024, M: 1024 ** 2, G: 1024 ** 3, T: 1024 ** 4 }

@@ -87,33 +87,3 @@ export async function writeStandardOverlay(
   await ctx.fs.atomicWrite(path, content)
   return { revision: sha256Text(content), path }
 }
-
-/**
- * Safely updates `parameters` inside `~/.qualitylayer/factories/standard.override.yaml` while
- * preserving `overlay: 1`, `factory: ql/standard`, `migrated`, `reviews`, and `bindings`.
- * Returns a conflict descriptor when `expectedRevision` does not match the file on disk.
- */
-export async function updateStandardOverlayParameters(
-  ctx: Ctx,
-  parameters: Record<string, string | boolean | number>,
-  expectedRevision?: string,
-): Promise<
-  | { ok: true; revision: string; path: string; overlay: StandardOverlayDoc }
-  | { ok: false; conflict: true; currentRevision: string }
-> {
-  const current = await readStandardOverlay(ctx)
-  if (expectedRevision !== undefined && expectedRevision !== current.revision) {
-    return { ok: false, conflict: true, currentRevision: current.revision }
-  }
-  const next: StandardOverlayDoc = {
-    ...(current.overlay ?? { overlay: 1, factory: STANDARD_FACTORY_ID }),
-    overlay: 1,
-    factory: STANDARD_FACTORY_ID,
-    parameters: {
-      ...(current.overlay?.parameters ?? {}),
-      ...parameters,
-    },
-  }
-  const saved = await writeStandardOverlay(ctx, next)
-  return { ok: true, revision: saved.revision, path: saved.path, overlay: next }
-}

@@ -78,13 +78,6 @@ export function optimisticTurn(
     notify()
   }
 }
-export function resetTurnProjection() {
-  snapshots.clear()
-  serverTurns.clear()
-  summaryVersions.clear()
-  overlays.clear()
-  notify()
-}
 export function useTurnSnapshot(id: string): TurnSnapshot | null {
   useSyncExternalStore(subscribe, getVersion, getVersion)
   return turnFor(id)

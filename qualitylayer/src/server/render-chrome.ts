@@ -64,13 +64,6 @@ export function openRenders(): () => Promise<void> {
   return () => endRenders(mine)
 }
 
-/** Ends every render there is now. A later one starts anew. */
-export function stopRenderBrowsers(): Promise<void> {
-  const ended = current
-  current = noRenders()
-  return endRenders(ended)
-}
-
 function chromeArgs(executable: string, profile: string, options: string[]): string[] {
   return [
     executable,

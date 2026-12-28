@@ -3,12 +3,7 @@
 // not from this text.
 
 import { marked, type Token, type Tokens } from "marked"
-import type { DocSections } from "../../api.ts"
-import { bodyOf, sentencesOf } from "../../step-page/sections.ts"
 import { splitMermaidTitle } from "../plan/plan-diagrams.ts"
-
-const sectionOf = (sections: DocSections | null, title: string): string =>
-  sections?.sections.find((section) => section.title === title)?.markdown ?? ""
 
 const plain = (text: string) => text.replace(/[`*_]/g, "").replace(/\s+/g, " ").trim()
 
@@ -62,19 +57,4 @@ export function diagramsOf(markdown: string): ChangedDiagram[] {
         }
       : item,
   )
-}
-
-export type ReviewRecord = {
-  /** The agent's Why, in at most one sentence. */
-  why: string
-  diagrams: ChangedDiagram[]
-}
-
-export function reviewRecord(sections: DocSections | null, fallbackWhy = ""): ReviewRecord {
-  const writtenWhy = sentencesOf(bodyOf(sectionOf(sections, "Why")))[0] ?? ""
-  const why = writtenWhy !== "" ? writtenWhy : (sentencesOf(bodyOf(fallbackWhy))[0] ?? "")
-  return {
-    why,
-    diagrams: diagramsOf(sectionOf(sections, "Diagrams")),
-  }
 }

@@ -5,7 +5,7 @@ export { agentSession } from "../agents/detect.ts"
 export { questionsAhead } from "./question-ahead.ts"
 export { answerQuestion } from "./question-answer.ts"
 export { askQuestion } from "./question-ask.ts"
-export { findingProblem, h3Titles, reviewedTask } from "./question-gate-scope.ts"
+export { findingProblem, reviewedTask } from "./question-gate-scope.ts"
 export { changeAnswer, reopenAnswer, takeMeanwhile } from "./question-history.ts"
 export { answerSingleMore, cancelMore, moreProgress, requestMore } from "./question-more.ts"
 export { matchOptions, parseQuestion, picksProblem } from "./question-parse.ts"
@@ -20,13 +20,11 @@ export {
   readHeartbeat,
   showQuestion,
   withQuestionLock,
-  writeAnswered,
 } from "./question-store.ts"
 export {
   type AnswerChange,
   type AnsweredQuestion,
   type AskReply,
-  evidenceAsAsked,
   type Heartbeat,
   type Meanwhile,
   type MoreRequest,

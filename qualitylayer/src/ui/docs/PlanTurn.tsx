@@ -1,8 +1,1 @@
-import type { TaskSurfaceProps } from "../interaction/props.ts"
-import { GateTrack } from "../turn/GateTrack.tsx"
-
 export const PLAN_TURN_READY = true
-/** Plan decisions share the same focused card; final approval belongs to the header. */
-export function PlanTurn(props: TaskSurfaceProps & { focusItem?: string; compact?: boolean }) {
-  return <GateTrack {...props} />
-}

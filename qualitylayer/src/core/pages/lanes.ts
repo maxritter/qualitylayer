@@ -9,8 +9,6 @@ import type { ScreenPair } from "../review/screens.ts"
 import { LANE_FACTS_MAX, LANE_RESULT_MAX, type LaneState, STATE_WORD } from "./lane-defs.ts"
 
 export {
-  LANE_STAGES,
-  LANE_STATE_WORDS,
   type LaneRow,
   type LaneState,
   withoutStateWord,

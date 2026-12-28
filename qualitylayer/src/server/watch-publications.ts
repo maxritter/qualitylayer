@@ -19,9 +19,6 @@ import {
 export {
   atomicStaging,
   PUBLICATION_CHECK_MS,
-  PUBLICATION_QUIET_MS,
-  PUBLICATION_QUIET_STRIDE,
-  PUBLICATION_WORK_LIMIT,
   recoveryStride,
 } from "./watch-publications-types.ts"
 

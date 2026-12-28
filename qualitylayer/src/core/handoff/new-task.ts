@@ -10,8 +10,6 @@ import { branchPrefix, worktreeName, worktreePlan } from "../run/worktree-plan.t
 import type { SharedNoun } from "../share/page-nouns.ts"
 import { shellQuote } from "../shell.ts"
 
-export { doubleQuoted, singleQuoted, worktreeName } from "../run/launch-spec.ts"
-
 export type NewTaskChoice = {
   answers?: "app" | "terminal"
   agent: DefaultsAgent
@@ -128,10 +126,4 @@ export function newTaskCommand(choice: NewTaskChoice, typed: string): NewTaskCom
     first: [],
     command: `${prompt}${files}${answers}${designLine(choice)}${planners}${factoryLine(choice, type)}${workspace}`,
   }
-}
-
-/** A long command drawn short: its first line, and how many lines follow. */
-export function previewOf(command: string): { first: string; more: number } {
-  const lines = command.split("\n")
-  return { first: lines[0] ?? "", more: lines.length - 1 }
 }

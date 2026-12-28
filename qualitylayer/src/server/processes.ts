@@ -13,9 +13,7 @@ import { commandOf, windowsCommand, windowsProcessRows } from "./processes-inspe
 
 export {
   commandOf,
-  parseWindowsRows,
   processStartTime,
-  windowsCommand,
 } from "./processes-inspect.ts"
 
 export type Sleep = (ms: number) => Promise<void>

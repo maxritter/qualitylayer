@@ -5,9 +5,6 @@
 
 import { join } from "node:path"
 import { type Outline, parseOutline } from "../../src/core/docs/outline.ts"
-import { cardsPath } from "../../src/core/docs/outline-files.ts"
-
-export { cardsPath }
 
 /** Write the cards file through `write`, which takes the task folder's relative name. */
 export async function writeCards(
@@ -38,11 +35,6 @@ export async function writeCardsTo(
 /** Write the cards to `path` with Bun. */
 export async function writeCardsFile(path: string, text: string): Promise<void> {
   await Bun.write(path, text)
-}
-
-/** The text of the cards file of a task folder, read through `read`. */
-export async function readCardsDocument(read: (name: string) => Promise<string>): Promise<string> {
-  return read("agents/02-implement.md")
 }
 
 /** The text of the cards file at `path`; "" while it is not written. */

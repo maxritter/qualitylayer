@@ -2,18 +2,16 @@ import { livenessOf } from "../live/liveness.ts"
 import { shellStatus } from "./shell-status.ts"
 import { runningHelpers, type StatusInput, workEnded } from "./status-helpers.ts"
 
-export { asksInChat, type LiveRow, type LiveRowState, liveRow, TURN_HOLD_MS } from "./live-row.ts"
+export { asksInChat, type LiveRow, type LiveRowState, liveRow } from "./live-row.ts"
 export { SHELL_GUIDANCE_MS, shellStatus } from "./shell-status.ts"
 export {
   agentIdOf,
   autonomousTask,
   backgroundAgents,
-  doingNow,
   doingWords,
   limitWords,
   openNeeds,
   runningHelpers,
-  stoppedResume,
 } from "./status-helpers.ts"
 
 /** A waiting lead that still writes: its tools fire and its transcript grows within this window. */

@@ -20,8 +20,6 @@ export async function person(
   return { ...made, ctx: withEnv(made.ctx, { ...ship.env, ...extra }) }
 }
 
-export const stdin = (text: string) => async () => new TextEncoder().encode(text)
-
 /** The link of a reply, and everything else it said. */
 export type Shared = {
   url: string

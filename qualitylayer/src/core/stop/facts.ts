@@ -23,9 +23,6 @@ import { factsWords } from "./facts-words.ts"
 import { hasResults, type Stop } from "./stops.ts"
 import type { ProofRow, StopFacts } from "./types.ts"
 
-export { factoryChecks } from "./facts-checks.ts"
-export { factsWords } from "./facts-words.ts"
-
 type NotRun = StopFacts["notRun"]
 /** Verify's own work that was due and did not run: scans, code health, security areas, second opinion. */
 async function verifyNotRun(ctx: Ctx, task: Task): Promise<NotRun> {

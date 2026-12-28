@@ -25,13 +25,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import {
-  addRequested,
   chosenName,
   clearAddRequest,
   isConnected,
   needsSignIn,
   requestMenu,
-  resetFramedMachines,
   type SwitchView,
   switchActions,
   THIS,
@@ -49,12 +47,10 @@ import type { RelayMachine } from "./relay.ts"
 import "./machines.css"
 
 export {
-  addRequested,
   chosenName,
   clearAddRequest,
   needsSignIn,
   requestMenu,
-  resetFramedMachines,
   type SwitchView,
   switchActions,
   THIS,

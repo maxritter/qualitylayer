@@ -9,11 +9,11 @@ import type { DocBlock } from "../../core/docs/markers.ts"
 import { NAMES } from "../../core/docs/names.ts"
 import type { FlowStepId } from "../../core/flow.ts"
 import type { Item } from "../../core/items.ts"
-import type { PageMarker, StepPage as ServedPage } from "../../core/pages/detail.ts"
+import type { PageMarker } from "../../core/pages/detail.ts"
 import type { TaskDetail } from "../api.ts"
 
 // The server's shape, as it is sent; the pages and the tests read it through these names.
-export type { DocBlock, PageMarker, ServedPage }
+export type { DocBlock, PageMarker }
 
 /** A step's document as the step page renders it. */
 export type StepDocument = {

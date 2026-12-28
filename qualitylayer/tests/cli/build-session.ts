@@ -5,11 +5,10 @@
 // needs its own cards passes them: they are the build session's to write, so no amendment is needed.
 
 import { join } from "node:path"
-import { agentFileOf, folderDoc } from "../../src/core/docs/names.ts"
+import { agentFileOf } from "../../src/core/docs/names.ts"
 import { writeCardsFile } from "../helpers/cardFiles.ts"
 import { runAgent } from "../helpers/scriptedAgent.ts"
 import { TASK_CARDS, TASK_PLAN, TASK_PLAN_AGENTS } from "../helpers/taskDocs.ts"
-import { walkTaskTo } from "../helpers/taskWalk.ts"
 import type { TmpRepo } from "../helpers/tmpRepo.ts"
 
 export type BuildStart = {
@@ -27,36 +26,6 @@ export type BuildOptions = {
   plan?: (text: string) => string
   /** Rewrites the Plan's agents' file (its project checks, its contracts) before the approval. */
   planAgents?: (text: string) => string
-}
-
-/**
- * A task whose Plan gate is open and waiting, the Plan holding one decision (`withDecision`). The
- * gate is opened by `session` (the agent session the hooks and the picker know), when given.
- */
-export async function reachPlanGate(
-  repo: TmpRepo,
-  title: string,
-  session?: string,
-  answers?: "app" | "terminal",
-): Promise<{ slug: string; dir: string }> {
-  const walked = await walkTaskTo(
-    repo,
-    title,
-    "plan-gate",
-    undefined,
-    answers === undefined ? [] : [answers === "app" ? "--app" : "--terminal"],
-  )
-  const dir = join(repo.repo, "docs", "plans", walked.slug)
-  const path = join(dir, folderDoc("plan"))
-  await Bun.write(path, withDecision(await Bun.file(path).text()))
-  const env = { QUALITYLAYER_SESSION: session ?? `walk-${title}` }
-  const drafted = await repo.run(["plan", "draft"], { env })
-  if (drafted.json.ok !== true)
-    throw new Error(`the Plan did not draft: ${JSON.stringify(drafted.json).slice(0, 800)}`)
-  const opened = await repo.run(["gate", "open", "plan"], { env })
-  if (opened.json.ok !== true)
-    throw new Error(`the Plan's gate did not reopen: ${JSON.stringify(opened.json).slice(0, 800)}`)
-  return { slug: walked.slug, dir }
 }
 
 /**
@@ -100,24 +69,4 @@ export async function startBuild(
   if (started.json.ok !== true || started.json.phase !== "implement")
     throw new Error(`the build did not start: ${JSON.stringify(started.json).slice(0, 800)}`)
   return { slug, dir, reply: started.json }
-}
-
-/**
- * The Plan with one engineering decision (`plan:decision:d1` in the App's items): a decision the
- * person can agree with or ask to change, in the Plan's technical part at its end.
- */
-export function withDecision(plan: string): string {
-  return [
-    plan.trimEnd(),
-    "",
-    "## Engineering decisions",
-    "",
-    "### One constant, fed at build time",
-    "",
-    "The version is one constant the build passes in and the CLI only reads. A lookup at run time would cost a file read on every call.",
-    "",
-    "<!-- ql:decide d1 -->",
-    "<!-- /ql:decide -->",
-    "",
-  ].join("\n")
 }

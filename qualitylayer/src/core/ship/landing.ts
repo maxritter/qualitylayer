@@ -17,7 +17,6 @@ import {
   landingPath,
   landingScope,
   markUnknown,
-  noteOwnCommit,
   readRecord,
   recordUnreadable,
   unknownPath,
@@ -35,7 +34,7 @@ import {
 
 export { approveChange } from "./landing-approve.ts"
 export type { LandingCommit, LandingState }
-export { landingPath, noteOwnCommit }
+export { landingPath }
 
 /** What a final approval covers, as its gate keeps it; `change` is null where that was not kept. */
 export type Approved = { head: string | undefined; change: ApprovedChange | null }

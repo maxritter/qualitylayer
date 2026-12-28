@@ -25,7 +25,6 @@ export function AgentTabMenu({
   onClose,
   onOutside,
   onContinueHere,
-  askedOutside = false,
   approvalReady = false,
 }: {
   mode: AgentTabMode
@@ -42,8 +41,6 @@ export function AgentTabMenu({
   onOutside?: () => void
   /** The task's lead runs outside the App: take it into the App instead of running outside. */
   onContinueHere?: () => void
-  /** A question waits in the terminal: the continue item reads "Answer here instead". */
-  askedOutside?: boolean
   approvalReady?: boolean
 }) {
   if (mode === "shell")
@@ -66,7 +63,7 @@ export function AgentTabMenu({
       {onContinueHere && !approvalReady ? (
         <DropdownMenuItem onClick={onContinueHere}>
           <AppWindowIcon size={14} aria-hidden="true" />
-          {askedOutside ? "Answer here instead" : "Continue it here"}
+          Continue it here
         </DropdownMenuItem>
       ) : null}
       <DropdownMenuItem onClick={onShell}>

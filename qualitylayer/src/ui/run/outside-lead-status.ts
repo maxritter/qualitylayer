@@ -35,7 +35,7 @@ export function sliceOf(task: TaskDetail): { at: number; of: number } | null {
   return at < 0 ? null : { at: at + 1, of: slices.length }
 }
 
-/** Whether the outside session waits at a question or a gate in its window (the card reads "Answer here instead"). */
+/** Whether the outside session waits at a question or a gate in its window. */
 export function outsideAsks(task: TaskDetail): boolean {
   if (task.outside === undefined) return false
   if (task.stage !== "chat") return shellStatus(task).state === "waits-for-you"

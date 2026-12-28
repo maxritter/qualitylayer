@@ -1237,7 +1237,7 @@ test("antigravity: a skipped question and an answer given in no time are not the
   expect((await readSessionProof(ctx, { ...request, callId: own.callId }))?.answers).toEqual([])
 })
 
-// Antigravity's rows carry no call IDs: mixed or overlapping calls cannot prove a pick.
+// Antigravity's rows carry no call IDs: only the row at the picker's own place in its step proves a pick.
 test("antigravity: another tool's output that prints an answer line is not the person's pick", async () => {
   const { ctx, fs } = memCtx({ env: { HOME: "/home/test" } })
   const own = NATIVE_PICKS.antigravity
@@ -1267,13 +1267,16 @@ test("antigravity: another tool's output that prints an answer line is not the p
   await fs.writeFile(own.file, `${rows.map((row) => JSON.stringify(row)).join("\n")}\n`)
   const request = { agent: "antigravity", session: own.session, waitMs: 0 } as const
   expect(await readSessionProof(ctx, { ...request, callId: "1:1" })).toBeNull()
-  for (const tools of [
-    [ask, { name: "run_command", args: {} }],
-    [ask, ask],
-  ]) {
+  // Two pickers in one step, or a picker whose row is another call's, prove nothing.
+  const other = { name: "run_command", args: {} }
+  for (const [tools, step_index] of [
+    [[ask, ask], 2],
+    [[ask, other], 3],
+    [[ask, other], undefined],
+  ] as const) {
     await fs.writeFile(
       own.file,
-      `${[JSON.stringify({ ...rows[0], tool_calls: tools }), JSON.stringify(rows[1])].join("\n")}\n`,
+      `${[JSON.stringify({ ...rows[0], tool_calls: tools }), JSON.stringify({ ...rows[1], step_index })].join("\n")}\n`,
     )
     expect(await readSessionProof(ctx, { ...request, callId: "1:0" })).toBeNull()
   }
@@ -1297,6 +1300,51 @@ test("antigravity: another tool's output that prints an answer line is not the p
     `${[JSON.stringify({ ...rows[0], tool_calls: [ask] }), JSON.stringify(padded)].join("\n")}\n`,
   )
   expect(await readSessionProof(ctx, { ...request, callId: "1:0" })).toBeNull()
+})
+
+test("antigravity: a pick made while another tool of the same step ran is the person's", async () => {
+  const { ctx, fs } = memCtx({ env: { HOME: "/home/test" } })
+  const own = NATIVE_PICKS.antigravity
+  const ask = {
+    name: "ask_question",
+    args: { questions: [{ question: "Which colour?", options: ["Red", "Blue"] }] },
+  }
+  const read = { name: "read_file", args: {} }
+  const times = "Created At: 2026-11-06T11:25:14+01:00\nCompleted At: 2026-11-06T11:26:20+01:00\n"
+  const result = (step_index: number, said: string) => ({
+    step_index,
+    source: "MODEL",
+    type: "GENERIC",
+    created_at: "2026-11-06T10:25:14Z",
+    content: `${times}${said}`,
+  })
+  const picked = "Duration: 1m6s\nA1: Blue"
+  const printed = "A1: Red"
+  const proofOf = async (tools: unknown[], results: unknown[], callId: string) => {
+    const step = {
+      step_index: 1,
+      source: "MODEL",
+      type: "PLANNER_RESPONSE",
+      created_at: "2026-11-06T10:25:13Z",
+      tool_calls: tools,
+    }
+    await fs.writeFile(own.file, [step, ...results].map((row) => JSON.stringify(row)).join("\n"))
+    return readSessionProof(ctx, {
+      agent: "antigravity",
+      session: own.session,
+      callId,
+      waitMs: 0,
+    })
+  }
+  const blue = { answers: [{ question: "Which colour?", answer: "Blue" }] }
+  expect(
+    await proofOf([ask, read], [result(2, picked), result(3, "Showing lines 1-5")], "1:0"),
+  ).toMatchObject(blue)
+  // What the other tool printed, in the very words of an answer, is never taken for the pick.
+  expect(await proofOf([read, ask], [result(2, printed), result(3, picked)], "1:1")).toMatchObject(
+    blue,
+  )
+  expect(await proofOf([read, ask], [result(2, printed)], "1:1")).toBeNull()
 })
 
 test("antigravity: an omitted prefix cannot establish an isolated approval picker", async () => {

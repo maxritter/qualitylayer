@@ -36,14 +36,25 @@ function parseQuestionsArg(raw: unknown): unknown[] | null {
   }
 }
 
-function collectPlannerTools(row: Row, calls: NativeCall[], waiting: (NativeCall | null)[]): void {
+/** A call whose result is still to come, and the only row that can hold it. */
+type Waiting = { call: NativeCall; at: number | null } | null
+
+const isPicker = (value: unknown): boolean => asObject(value)?.name === "ask_question"
+
+/**
+ * Rows carry no call IDs. A picker alone in its step owns the next result. Beside other tools it owns
+ * the one row at its own place: a step's results are numbered in the order of its calls, whichever
+ * finishes first, so what another tool printed never stands there. Two pickers in one step, or a step
+ * that starts while an earlier result is outstanding, prove nothing.
+ */
+function collectPlannerTools(row: Row, calls: NativeCall[], waiting: Waiting[]): void {
   const tools = Array.isArray(row.tool_calls) ? row.tool_calls : []
-  const isolated = waiting.length === 0 && tools.length === 1
+  const provable = waiting.length === 0 && tools.filter(isPicker).length === 1
   if (waiting.length > 0) waiting.fill(null)
   tools.forEach((value, index) => {
     const tool = asObject(value)
     const asked = parseQuestionsArg(asObject(tool?.args)?.questions)
-    if (tool?.name !== "ask_question" || asked === null) {
+    if (tool === null || !isPicker(tool) || asked === null) {
       waiting.push(null)
       return
     }
@@ -61,18 +72,21 @@ function collectPlannerTools(row: Row, calls: NativeCall[], waiting: (NativeCall
       recordedAt: parseStamp(row.created_at),
     }
     calls.push(call)
-    waiting.push(isolated ? call : null)
+    const own = typeof row.step_index === "number" ? row.step_index + 1 + index : Number.NaN
+    waiting.push(provable ? { call, at: tools.length === 1 ? null : own } : null)
   })
 }
 
-function applyGenericAnswer(row: Row, call: NativeCall | null | undefined): void {
+function applyGenericAnswer(row: Row, waiting: Waiting | undefined): void {
+  if (!waiting || (waiting.at !== null && waiting.at !== row.step_index)) return
+  const { call } = waiting
   const content = typeof row.content === "string" ? row.content : ""
   // The full transcript can repeat the two timestamps and include a Duration line before A1:.
   const validFormat =
     /^(Created At: .+\nCompleted At: .+)\n(?:\1\n)?(?:Duration: .+\n)?A\d+: .*(?:\nA\d+: .*)*$/.test(
       content.trim(),
     )
-  if (!call || !validFormat) return
+  if (!validFormat) return
   const shown = parseStamp(/^Created At: (.+)$/m.exec(content)?.[1])
   const done = parseStamp(/^Completed At: (.+)$/m.exec(content)?.[1])
   const questions = (call.questions as { questions: { question: unknown }[] }).questions
@@ -88,13 +102,13 @@ function applyGenericAnswer(row: Row, call: NativeCall | null | undefined): void
 }
 
 /**
- * Antigravity's `ask_question` calls: a planner step's `tool_calls`, answered by the next GENERIC
+ * Antigravity's `ask_question` calls: a planner step's `tool_calls`, answered by a GENERIC
  * row (`Created At`, `Completed At`, one `A<n>: <answer>` line per question).
  */
 export function antigravityCalls(rows: Row[]): NativeCall[] {
   if (rows.some((row) => row.type === "qualitylayer_omitted_prefix")) return []
   const calls: NativeCall[] = []
-  const waiting: (NativeCall | null)[] = []
+  const waiting: Waiting[] = []
   for (const [index, row] of rows.entries()) {
     if (waiting.length && antigravityRestart(row, rows[index - 1])) {
       waiting.length = 0

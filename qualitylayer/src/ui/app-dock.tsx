@@ -18,7 +18,7 @@ import { ShellBar } from "./run/AgentTab.tsx"
 import { AgentTabMenu, type AgentTabMode } from "./run/AgentTabMenu.tsx"
 import { canSwitchTaskAgent } from "./run/agent-switch.ts"
 import { taskApprovalReady } from "./run/approval-ready.ts"
-import { continueOutsideLead, outsideAsks } from "./run/OutsideLead.tsx"
+import { continueOutsideLead } from "./run/OutsideLead.tsx"
 import type { RunWindow, useOptionalRuns } from "./run-context.tsx"
 
 export type AppDockProps = {
@@ -93,7 +93,6 @@ function renderDockAgentMenu(props: AppDockProps, live: boolean) {
       {...(route.view === "task" && openTask?.outside
         ? {
             onContinueHere: () => continueOutsideLead(route.id),
-            askedOutside: outsideAsks(openTask),
           }
         : {})}
       {...(canOutside ? { onOutside: () => showOutside(true) } : {})}

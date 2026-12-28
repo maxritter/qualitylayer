@@ -111,7 +111,7 @@ for (const answers of ["app", "terminal"] as const)
     expect(view.queryByText("Shown in Codex")).toBeNull()
   })
 
-test("a terminal-preferred batch has live App controls before there is evidence of a native picker", async () => {
+test("a batch the agent asks is read in the App, with where to answer and no control to answer with", async () => {
   const props = surface("terminal")
   serve(props.task.id, turnOf())
   const view = rtl.render(<YourTurn {...props} />)
@@ -119,23 +119,22 @@ test("a terminal-preferred batch has live App controls before there is evidence 
   expect(rtl.within(card).getByRole("heading", { name: "Decision 1?" })).toBeTruthy()
   expect(view.queryByText("Shown in Codex")).toBeNull()
   expect(view.queryByText("Waiting in your own agent")).toBeNull()
-  expect(view.queryByText("Answer here instead")).toBeNull()
   expect(view.getAllByTestId("batch-choice")).toHaveLength(3)
+  expect(view.queryByText("Choose this")).toBeNull()
+  expect(view.getByTestId("decide-outside").textContent).toMatch(/^Answer in /)
   expect(view.getByTestId("batch-settles").textContent).toContain("How we prove it, 1")
   expect(card.textContent).toContain(
     "The retry count decides how long a failing job holds the queue.",
   )
-  expect(rtl.within(card).getByLabelText("Your own answer")).toBeTruthy()
+  expect(rtl.within(card).queryByLabelText("Your own answer")).toBeNull()
 })
 
-test("native presentation adds a label without changing the actionable App controls", async () => {
+test("a dialog the agent has open is named beside the question", async () => {
   const props = surface("terminal")
   serve(props.task.id, { ...turnOf(), nativeQuestions: { q1: "codex" } })
   const view = rtl.render(<YourTurn {...props} />)
   expect(await view.findByText("Shown in Codex")).toBeTruthy()
   expect(view.getAllByTestId("batch-choice")).toHaveLength(3)
-  expect(view.queryByText("Answer here instead")).toBeNull()
-  expect(view.queryByTestId("answer-here-note")).toBeNull()
 })
 
 test("answers that arrive show as answered and the card moves to the next open question", async () => {
@@ -164,7 +163,7 @@ test("a task that runs in the App keeps the card that takes the answer", async (
   expect(view.container.textContent).not.toContain("Answer in Codex")
 })
 
-test("a single terminal-preferred question stays actionable without a batch", async () => {
+test("a single question the agent asks is read without a batch", async () => {
   const question = { ...questions[0], ahead: 2 }
   const props = surface("terminal")
   props.task.question = question as never
@@ -218,7 +217,7 @@ function reviewTask(props: Surface) {
   )
 }
 
-test("at the Verify review, a genuine terminal question keeps the header's approval", async () => {
+test("at the Verify review, an agent that asks for approvals too leaves none in the header", async () => {
   const { pendingGate } = await import("../helpers/uiFixtures.ts")
   const props = surface("terminal")
   props.task = {
@@ -234,11 +233,10 @@ test("at the Verify review, a genuine terminal question keeps the header's appro
   })
   const view = reviewTask(props)
   expect(await view.findByTestId("question-batch")).toBeTruthy()
-  expect(view.getAllByRole("button", { name: "Approve result" })).toHaveLength(1)
-  expect((view.getByRole("button", { name: "Approve result" }) as HTMLButtonElement).disabled).toBe(
-    false,
+  expect(view.queryByRole("button", { name: "Approve result" })).toBeNull()
+  expect(view.getAllByTestId("decide-outside").map((line) => line.textContent)).toContainEqual(
+    expect.stringMatching(/^Approve in /),
   )
-  expect(view.queryByText("Answer here instead")).toBeNull()
 })
 
 test("at the Verify review, a genuine App question leaves the final approval in the header", async () => {

@@ -314,5 +314,5 @@ test("outside Codex Chat shows its native history and answer destination", async
   const view = rtl.render(<OutsideLead task={task} continueHere={<p>Start here</p>} />)
   await view.findByText("Own native history")
   expect(view.getByText("Answer in Codex")).toBeTruthy()
-  expect(await view.findByRole("button", { name: "Answer here instead" })).toBeTruthy()
+  expect(await view.findByRole("button", { name: "Continue it here" })).toBeTruthy()
 })

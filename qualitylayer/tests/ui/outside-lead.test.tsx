@@ -269,17 +269,16 @@ test("an outside session waiting in its terminal is amber, and a planner outside
   expect(waiting.getByTestId("outside-lead").dataset.state).toBe("waiting")
   expect(waiting.getByRole("status").textContent).toContain("Codex waits for you outside the App")
   waiting.unmount()
-  // While a question waits in the terminal the one action reads like the question card's own.
+  // A question is answered where it is asked: the one action here takes the session over.
   const asked = rtl.render(
     <OutsideLead
       task={task({ ...working, end: { at: now - 1000, kind: "turn-end" } })}
       continueHere={<p>launch card</p>}
     />,
   )
-  expect(asked.getByRole("button", { name: "Answer here instead" })).toBeTruthy()
-  expect(asked.queryByRole("button", { name: "Continue it here" })).toBeNull()
+  expect(asked.getByRole("button", { name: "Continue it here" })).toBeTruthy()
   asked.unmount()
-  // A question shown on the page holds Answer here instead: this card is the session's status only.
+  // Beside a question shown on the page this card is the session's status only.
   const onPage = rtl.render(
     <OutsideLead
       task={
@@ -291,8 +290,8 @@ test("an outside session waiting in its terminal is amber, and a planner outside
       continueHere={<p>launch card</p>}
     />,
   )
-  expect(onPage.queryByRole("button", { name: "Answer here instead" })).toBeNull()
-  expect(onPage.getByRole("status").textContent).toContain("or on the page")
+  expect(onPage.queryByRole("button", { name: "Continue it here" })).toBeNull()
+  expect(onPage.getByRole("status").textContent).toContain("Answer it there.")
   onPage.unmount()
   const planning = rtl.render(<OutsideLead task={task(working, "planning")} />)
   expect(planning.getByRole("heading").textContent).toBe("Planning in Codex outside the App")
@@ -322,13 +321,13 @@ test("an idle outside Chat offers neutral continuation while real questions and 
   const question = chat({ ...turn, ask: { alive: true, waiting: true, at: now - 1000 } })
   expect(outsideAsks(question)).toBe(true)
   view.rerender(<OutsideLead task={question} continueHere={<p>launch card</p>} />)
-  expect(view.getByRole("button", { name: "Answer here instead" })).toBeTruthy()
+  expect(view.getByRole("button", { name: "Continue it here" })).toBeTruthy()
   expect(status().textContent).toContain("Answer it there")
 
   const permission = chat({ ...turn, end: { ...turn.end, kind: "permission" } })
   view.rerender(<OutsideLead task={permission} continueHere={<p>launch card</p>} />)
   expect(status().textContent).toContain("Allow or refuse it in Codex's own window")
-  expect(view.queryByRole("button", { name: "Answer here instead" })).toBeNull()
+  expect(view.getByRole("button", { name: "Continue it here" })).toBeTruthy()
 })
 
 test("the launch card stays the tab's view unless the lead runs outside the App", () => {

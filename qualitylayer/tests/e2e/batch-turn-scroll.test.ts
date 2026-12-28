@@ -96,8 +96,6 @@ test("a long batch turn scrolls to its last control with one current question ow
     const page = await browser.open(
       `${server.base}/?token=${server.token}#/task/${encodeURIComponent(row.id)}/01-plan.md`,
     )
-    // The batch was asked by an agent in a terminal (CODEX_THREAD_ID): the App previews it until
-    // the person chooses Answer here instead, which turns it into the App's own question batch.
     await waitForQuestion(page)
     await page.waitFor("document.querySelector('[data-testid=question-batch]')")
     for (const [width, height] of [
@@ -250,7 +248,6 @@ test("a single tall question above the document scrolls to its last control", as
     const page = await browser.open(
       `${server.base}/?token=${server.token}#/task/${encodeURIComponent(row.id)}/01-plan.md`,
     )
-    // Asked from a terminal session (CODEX_THREAD_ID): previewed until Answer here instead.
     await waitForQuestion(page)
     await page.waitFor("document.querySelector('[data-testid=focus-card]')")
     for (const [width, height] of [

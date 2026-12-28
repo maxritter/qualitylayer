@@ -126,7 +126,6 @@ export function OutsideStatusCard({
 export function ContinueButton({
   name,
   stopped,
-  asked = false,
   continuing,
   busy = false,
   onContinue,
@@ -134,7 +133,6 @@ export function ContinueButton({
 }: {
   name: string
   stopped: boolean
-  asked?: boolean
   continuing: boolean
   busy?: boolean
   onContinue: () => void
@@ -162,7 +160,7 @@ export function ContinueButton({
       onClick={onContinue}
     >
       <AppWindowIcon size={14} aria-hidden="true" />
-      {busy ? `Continuing ${name} here…` : asked ? "Answer here instead" : "Continue it here"}
+      {busy ? `Continuing ${name} here…` : "Continue it here"}
     </button>
   )
 }

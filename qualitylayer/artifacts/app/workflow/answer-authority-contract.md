@@ -10,7 +10,7 @@ The terminal ask and re-ask replies name this move. A closed `question answered`
 
 ## Bounded native session proof
 
-Antigravity can write its picker display and completion times twice before the answer in a saved session. An identical second pair describes the same interaction. Conflicting times, overlapping tool calls, skipped choices and automatic answers cannot establish a person's choice. After Antigravity records a server restart, which stops its running tasks, a new isolated picker can establish its own answer. The restart does not complete an interrupted picker.
+Antigravity can write its picker display and completion times twice before the answer in a saved session. An identical second pair describes the same interaction. A picker asked beside other tools in one step is proven only by the row at its own place: Antigravity numbers a step's results in the order of its calls, whichever finishes first. Conflicting times, two pickers in one step, a step begun while a result is outstanding, skipped choices and automatic answers cannot establish a person's choice. After Antigravity records a server restart, which stops its running tasks, a new isolated picker can establish its own answer. The restart does not complete an interrupted picker.
 
 Plain and compressed Codex histories use the same proof window: at most 1 MiB of identity/header bytes and 7 MiB of recent bytes once the history exceeds 8 MiB. Incomplete boundary rows are discarded; omitted middle records cannot establish a missing picker call or approval. Session, checkout, call, answer and completion checks retain their existing authority. Compressed histories are read as a stream while retaining only those windows, without materializing the whole decompressed history.
 

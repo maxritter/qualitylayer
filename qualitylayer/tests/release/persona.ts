@@ -655,8 +655,8 @@ function checkInvariants(task: TaskRow | null, visible: VisibleState) {
     actionable || working || shipped || Boolean(term && !termBusy),
     `controls: ${visible.turnControls.slice(0, 6).join(" | ") || "none"}; status ${visible.statusState ?? "none"}`,
   )
-  // A question the terminal agent asked is answered there, or here after "Answer here instead".
-  const elsewhere = visible.turnControls.some((c) => /^Answer here instead/.test(c))
+  // A question the terminal agent asks is answered there; the page then only shows it.
+  const elsewhere = visible.turnControls.some((c) => /^Answer in /.test(c))
   for (const card of visible.questionCards) {
     const answerable = elsewhere || card.controls.some((c) => !/^(Copy|Open|Show|More)/i.test(c))
     mark(
@@ -1030,13 +1030,6 @@ async function answerInApp(
   finalApprove: ReturnType<Page["locator"]>,
 ): Promise<boolean> {
   if (!page) return false
-  // A question the terminal agent asked shows in the App as "Answer in <agent>"; a person who
-  // answers in the App takes it here.
-  if (count === 0 && (await click(/^Answer here instead/))) {
-    await page.waitForTimeout(800)
-    await capture("answer-here-instead", task)
-    return true
-  }
   if (count > 0) {
     const recommended = page
       .locator(

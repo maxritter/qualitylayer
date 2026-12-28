@@ -43,9 +43,8 @@ for (const [moment, heading, state, words] of cases)
     await expect(page.getByRole("textbox", { name: /Message/ })).toHaveCount(0)
     await expect(lead.getByRole("button", { name: /Interrupt|Stop/ })).toHaveCount(0)
     await expect(lead.getByRole("button", { name: "Open a plain terminal" })).toBeVisible()
-    // A session waiting at a question or gate offers Answer here instead; the others Continue it here.
     const go = lead.getByRole("button", {
-      name: state === "waiting" ? "Answer here instead" : "Continue it here",
+      name: "Continue it here",
     })
     await expect(go).toBeVisible()
     if (state === "stopped") await expect(go).toHaveClass(/primary/)
@@ -87,14 +86,16 @@ test("the session menu offers Continue it here instead of running outside again"
   await expect(page.getByTestId("outside-wait")).toBeVisible()
 })
 
-test("terminal-preferred questions can be answered directly in the App", async ({ page }, info) => {
+test("questions asked in the agent are read in the App and answered there", async ({
+  page,
+}, info) => {
   await openMoment(page, "plan-outside")
   const card = page.getByTestId("focus-card")
   const workspace = page.getByTestId("interaction-workspace")
   await expect(card).toBeVisible()
   await expect(card).toContainText("Existing seat customers: move them, or keep them on seats?")
   await expect(card.getByText("Shown in Claude Code")).toHaveCount(0)
-  await expect(card.getByRole("button", { name: "Answer here instead" })).toHaveCount(0)
+  await expect(card.getByRole("button", { name: "Continue it here" })).toHaveCount(0)
 
   const [bounds, column] = await Promise.all([card.boundingBox(), workspace.boundingBox()])
   expect(bounds).not.toBeNull()
@@ -111,15 +112,9 @@ test("terminal-preferred questions can be answered directly in the App", async (
 
   const option = card.getByRole("button", { name: /Keep them on seats until Finance moves them/ })
   await expect(option).toBeVisible()
-  await card.getByRole("button", { name: "Choose this" }).click()
-  await expect(card).toContainText("Bill usage from the first request, or after a free allowance?")
-  await expect(page.getByTestId("batch-strip").getByRole("button").nth(0)).toHaveAttribute(
-    "data-state",
-    "answered",
-  )
-  await expect(card.getByText("Shown in Claude Code")).toHaveCount(0)
-  await expect(card.getByRole("button", { name: "Answer here instead" })).toHaveCount(0)
-  await page.screenshot({ path: info.outputPath("next-terminal-preferred-question.png") })
+  await expect(card.getByRole("button", { name: "Choose this" })).toHaveCount(0)
+  await expect(card.getByRole("textbox")).toHaveCount(0)
+  await expect(card.getByTestId("decide-outside")).toHaveText("Answer in Claude Code")
 
   await page.getByRole("tab", { name: CONVERSATION_TAB }).click()
   await expect(page.getByTestId("outside-lead").getByRole("heading", { level: 2 })).toHaveText(

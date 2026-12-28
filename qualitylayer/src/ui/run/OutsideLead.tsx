@@ -198,9 +198,7 @@ export function OutsideLead({
     questionStatus?.pending === true && questionStatus.session === lead.sessionId
   const status = outsideStatusOf(task, lead, now, nativeQuestion)
   const pageAsks = status.kind === "waiting" && task.question != null
-  const statusLine = pageAsks
-    ? status.line.replace("or continue it here", "or on the page")
-    : status.line
+  const statusLine = pageAsks ? status.line.replace(", or continue it here", "") : status.line
   const approval = outsideApprovalReady(task)
   const chosen = approval ? null : approvedWay(task, lead)
   const stopped = status.kind === "stopped"
@@ -223,16 +221,11 @@ export function OutsideLead({
     )
   }
   const waitingToContinue = continuing && !stopped && !approval && !pageAsks
-  const asked =
-    status.kind === "waiting" &&
-    !chosen &&
-    (task.stage !== "chat" || nativeQuestion || outsideAsks(task))
   const continueNode =
     continueHere && !approval && !pageAsks ? (
       <ContinueButton
         name={name}
         stopped={stopped}
-        asked={asked}
         continuing={continuing}
         busy={resuming === "busy"}
         onContinue={() => {

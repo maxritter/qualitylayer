@@ -657,7 +657,7 @@
       {QL.data.task.adopted ? <section className="agent-existing-plan" aria-label="Existing plan context"><p><b>Original plan</b> <code>{QL.data.task.adopted.file}</code></p><p>Kept word for word.</p></section> : null}
       {o.planner === "finishing" ? <p className="agent-outside-note" role="status"><Mark state="work" sm/><span>{planner} is writing its closing line, then planning closes.</span></p> : null}
       <section className={"agent-outside-card " + o.state} aria-label="Build status">
-        <div className="agent-outside-now"><Mark state={status.mark}/><span><b>{status.word}</b><small>{pageAsks ? status.line.replace("or continue it here", "or on the page") : status.line}</small></span></div>
+        <div className="agent-outside-now"><Mark state={status.mark}/><span><b>{status.word}</b><small>{pageAsks ? status.line.replace(", or continue it here", "") : status.line}</small></span></div>
         <dl className="agent-outside-facts"><dt>Step</dt><dd>{QL.STEP_LABEL[v.stage] || "Implement"}{v.stage === "implement" ? " · slice 6 of 11" : ""}</dd><dt>Runs in</dt><dd>{o.where} · {name}</dd>{building ? <><dt>Planned</dt><dd>{planned.label.replace(/^Planned in /, "In ")}</dd></> : null}<dt>Folder</dt><dd><code title={taskFolderOf(app)}>{taskFolderOf(app)}</code></dd></dl>
         {events.length ? <ol className="agent-outside-events" aria-label="Latest build events">{events.slice(0, 4).map(([ago, what, detail]) => <li key={what}><time>{QL.fmt.at(ago)}</time><span><b>{what}</b>{detail ? <small>{detail}</small> : null}</span></li>)}</ol> : null}
       </section>
@@ -665,7 +665,7 @@
           The finished planner's conversation stays one quiet line below. */}
       {o.continuing && !stopped && !(reviewing || readyPlan || planWait || pageAsks) ? <div className="agent-outside-wait" role="status"><Mark state="work" sm/><span>Waiting for {name} to stop. Stop it where it runs (Ctrl+C in a terminal); then it continues here in the same conversation.</span><button type="button" className="lnk" onClick={() => app.set({ buildOutside: Object.assign({}, o, { continuing: false }) })}>Cancel</button></div> : null}
       <div className="agent-outside-actions" role="group" aria-label="Ways to work">
-        {reviewing || readyPlan || planWait || pageAsks || (o.continuing && !stopped) ? null : <Btn pri={stopped} icon={QL.ICON["run.app"]} className="agent-outside-continue" onClick={() => stopped ? go() : app.set({ buildOutside: Object.assign({}, o, { continuing: true }), pop: null })}>{o.state === "waiting" ? "Answer here instead" : "Continue it here"}</Btn>}
+        {reviewing || readyPlan || planWait || pageAsks || (o.continuing && !stopped) ? null : <Btn pri={stopped} icon={QL.ICON["run.app"]} className="agent-outside-continue" onClick={() => stopped ? go() : app.set({ buildOutside: Object.assign({}, o, { continuing: true }), pop: null })}>Continue it here</Btn>}
         <button type="button" className="agent-tab-link agent-outside-shell" onClick={() => openTaskShell(app)}><Icon name={QL.ICON["run.terminal"]} size={14}/><span>{s.taskShell === "running" ? "Return to the plain terminal" : "Open a plain terminal"}</span></button>
       </div>
       {building ? <div className="agent-tab-links" role="group" aria-label="Planning history">

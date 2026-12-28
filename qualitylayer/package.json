@@ -10,7 +10,6 @@
       "producers": {
         "bun run build": ["dist", "src/server/ui"],
         "bun run test": ["dist", "src/server/ui"],
-        "bun run test:smoke": ["dist", "src/server/ui"],
         "bun run test --all": ["dist", "src/server/ui"],
         "bun run test:ui": ["dist", "src/server/ui"]
       },
@@ -46,7 +45,6 @@
     "lint:fix": "biome check --write .",
     "deadcode": "bun scripts/unlocked.ts knip && bun scripts/expired-code.ts",
     "test": "bun run scripts/test.ts",
-    "test:smoke": "bun run scripts/test.ts",
     "preflight": "bun run scripts/preflight.ts",
     "release:preflight": "bun scripts/unlocked.ts bun run scripts/build/release-preflight.ts",
     "release:check-local": "bun scripts/unlocked.ts bun run scripts/build/release-check-local.ts",
@@ -66,16 +64,16 @@
     "check:ratchet": "bun scripts/quality-ratchet.ts",
     "check:models": "bun scripts/check-models.ts",
     "dev:cli": "bun run scripts/dev-cli.ts",
+    "site:model": "bun artifacts/site/website-model/sync-source.mjs",
+    "app:model": "bun artifacts/app/app-model/build.ts",
     "dev:models": "bun artifacts/app/serve.ts",
     "dev:skill": "bun run scripts/dev-skill.ts",
     "release-gate": "bun run tests/release/run-agent.ts",
-    "beta-smoke": "bun run tests/release/beta-smoke.ts",
     "evals": "bun run tests/release/evals.ts",
     "eval:activation": "bun run tests/release/activation.ts",
     "proof:docker": "bun run tests/proof/docker/run.ts",
     "proof:machines": "bun run tests/proof/machines/run.ts",
-    "dev:remote-machine": "bun run scripts/dev-remote-machine.ts",
-    "proof:done-means": "bun run tests/release/done-means.ts"
+    "dev:remote-machine": "bun run scripts/dev-remote-machine.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.13.0",

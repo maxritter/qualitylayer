@@ -114,12 +114,6 @@ export function createFileRunner(options: {
     // machine with nothing wrong. A program starts several times slower on a Windows runner.
     const timeout = process.platform === "win32" ? "600000" : "180000"
     const pattern = namePattern === null ? [] : ["--test-name-pattern", namePattern]
-    const reportDirectory = process.env.QL_PRIVATE_COCKPIT_REPORT_DIR
-    const cockpitReport =
-      file === "tests/e2e/cockpit-gate.test.ts" && reportDirectory
-        ? join(reportDirectory, `${record.id}.xml`)
-        : null
-    if (cockpitReport) rmSync(cockpitReport, { force: true })
     const started = performance.now()
     const proc = Bun.spawn(
       [
@@ -133,7 +127,6 @@ export function createFileRunner(options: {
         // The private tests ask the real licence part; every other test gets the readable one. The
         // workflow engine is the real one for all of them (test-env.ts), where this checkout has it.
         ...(file.startsWith(PRIVATE_TESTS) ? ["--conditions=licensed"] : []),
-        ...(cockpitReport ? ["--reporter=junit", "--reporter-outfile", cockpitReport] : []),
         // The App's bundles come from this run's build; a copy that cannot build has them in place.
         ...(sealed ? [] : ["--preload", join(root, "scripts/test-ui-preload.ts")]),
         `./${file}`,

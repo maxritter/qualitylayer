@@ -1,9 +1,0 @@
-{
-  "name": "app",
-  "version": "1.4.2",
-  "type": "module",
-  "scripts": {
-    "build": "bun scripts/build.ts",
-    "test": "bun test"
-  }
-}

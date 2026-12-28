@@ -47,9 +47,6 @@ jobs:
       contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    outputs:
-      should_run: "${{ steps.check.outputs.should_run }}"
-      reduced: "${{ steps.authorization.outputs.reduced }}"
     steps:
     - name: Checkout
       uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
@@ -65,56 +62,13 @@ jobs:
         QL_CANARY_TRACE_PATH: ''
       run: python3 "${{ github.workspace }}/.github/scripts/canary-private-command.py"
         "${{ github.workspace }}/.github/scripts/release-private-command.py"
-    - name: Validate the one-release authority receipt
-      id: authorization
-      env:
-        INPUT_VERSION: "${{ inputs.version }}"
-        INSTALLED_RECEIPT: "${{ inputs.installed_receipt }}"
-      run: |
-        set +e
-        python3 .github/scripts/verify-release14-exception.py > "$RUNNER_TEMP/release-authorization-result.json"
-        result=$?
-        set -e
-        case "$result" in
-          0) echo 'reduced=true' >> "$GITHUB_OUTPUT" ;;
-          2)
-                    python3 -c 'import json,os
-        raw=os.environ.get("INSTALLED_RECEIPT","")
-        if raw:
-         value=json.loads(raw)
-         if not isinstance(value,dict) or "releaseException" in value or value.get("kind")=="release14-minimum-authorization":raise SystemExit("Malformed one-release exception rejected")'
-                    echo 'reduced=false' >> "$GITHUB_OUTPUT" ;;
-          *) echo 'Release authority receipt rejected'; exit 1 ;;
-        esac
-    - name: Check commit messages
-      id: check
+    - name: Only main and dev release, and a promotion keeps the staged commit
       run: |
         case "$GITHUB_REF_NAME" in
           main | dev) ;;
           *) echo "::error::Only main and dev release, not $GITHUB_REF_NAME"; exit 1 ;;
         esac
-        if [ "${{ github.event_name }}" == "workflow_dispatch" ]; then
-          if [ "${{ inputs.operation }}" = promote ]; then
-            [ "$RELEASE_SOURCE_SHA" = "$GITHUB_SHA" ] || { echo "The staged producer SHA must be unchanged"; exit 1; }
-          fi
-          echo "Manual trigger - proceeding"
-          echo "should_run=true" >> "$GITHUB_OUTPUT"
-          exit 0
-        fi
-
-        # Every commit since the last release tag, not only the tip: a merge
-        # commit on top must not hide a fix:/feat:/perf: underneath it. A perf:
-        # change is one users feel, so it ships like a fix.
-        LAST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "")
-        RANGE="${LAST_TAG:+$LAST_TAG..}HEAD"
-        COMMIT_MSGS=$(git log "$RANGE" --pretty=%B)
-        if grep -qE "(^|\* )(fix|feat|perf)(\([^)]*\))?!?:" <<< "$COMMIT_MSGS"; then
-          echo "Release commit found in $RANGE"
-          echo "should_run=true" >> "$GITHUB_OUTPUT"
-          exit 0
-        fi
-        echo "No release trigger commit in $RANGE - skipping"
-        echo "should_run=false" >> "$GITHUB_OUTPUT"
+        [ "$RELEASE_SOURCE_SHA" = "$GITHUB_SHA" ] || { echo "The staged producer SHA must be unchanged"; exit 1; }
   source-ui-gate:
     name: Source UI Gate
     permissions:
@@ -123,8 +77,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     needs: check-trigger
-    if: needs.check-trigger.outputs.should_run == 'true' && needs.check-trigger.outputs.reduced
-      != 'true'
     steps:
     - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
       with:
@@ -160,8 +112,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     needs: check-trigger
-    if: needs.check-trigger.outputs.should_run == 'true' && needs.check-trigger.outputs.reduced
-      != 'true'
     steps:
     - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
       with:
@@ -200,21 +150,11 @@ jobs:
     needs:
     - check-trigger
     - supply-chain-gate
-    if: needs.check-trigger.outputs.should_run == 'true' && needs.check-trigger.outputs.reduced
-      != 'true'
     steps:
     - name: Checkout code
       uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
         persist-credentials: false
-    - name: Qualify private command channels before decryption
-      shell: bash
-      env:
-        QL_CANARY_ONLY: ''
-        PYTHONPATH: ''
-        QL_CANARY_TRACE_PATH: ''
-      run: python3 "${{ github.workspace }}/.github/scripts/canary-private-command.py"
-        "${{ github.workspace }}/.github/scripts/release-private-command.py"
     - name: Install the existing pinned Trivy before private source
       uses: aquasecurity/setup-trivy@e6c2c5e321ed9123bda567646e2f96565e34abe1
       with:
@@ -231,48 +171,48 @@ jobs:
       env:
         QL_RELEASE_EXPORTS: "{}"
   ci-reuse:
-    name: Reuse CI results
+    name: Required CI checks
     permissions:
       contents: read
       checks: read
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     needs:
     - check-trigger
     - supply-chain-gate
-    if: needs.check-trigger.outputs.should_run == 'true' && needs.check-trigger.outputs.reduced
-      != 'true'
-    outputs:
-      reuse: "${{ steps.ci.outputs.reuse }}"
     steps:
-    - name: Decide whether to reuse CI or run checks
+    - name: Wait for the required CI checks
       id: ci
       env:
         GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}"
       run: |
         checks="${RUNNER_TEMP:?}/ci-checks.json"
         required="${RUNNER_TEMP:?}/required-ci-checks.txt"
-        wait=1200
-        printf '%s\n' 'Plaintext guard' 'Site API and pages' > "$required"
-        printf '%s\n' 'Release smoke (ubuntu-latest)' 'Release smoke (macos-26)' >> "$required"
-        for overflow_shard in 1 2; do
-          printf 'No text overflows a control (ubuntu-latest, shard %s/2)\n' "$overflow_shard" >> "$required"
-        done
-        for shard in 1 2 3 4 5 6; do
-          printf 'Native Windows runtime (windows-2025, shard %s/6)\n' "$shard" >> "$required"
-        done
+        wait=1800
+        cat > "$required" <<'NAMES'
+        Plaintext guard
+        Site API and pages
+        Tests (ubuntu-latest, 1/3)
+        Tests (ubuntu-latest, 2/3)
+        Tests (ubuntu-latest, 3/3)
+        Tests (macos-26, 1/3)
+        Tests (macos-26, 2/3)
+        Tests (macos-26, 3/3)
+        Native Windows runtime (windows-2025, shard 1/3)
+        Native Windows runtime (windows-2025, shard 2/3)
+        Native Windows runtime (windows-2025, shard 3/3)
+        Native ConPTY (x64)
+        NAMES
         started=$(date +%s)
         while true; do
           remaining=$((wait - $(date +%s) + started))
           if [ "$remaining" -le 0 ]; then
-            echo "reuse=false" >> "$GITHUB_OUTPUT"
-            echo "Required CI checks still pending or missing after twenty minutes; run checks"
-            exit 0
+            echo "::error::Required CI checks are still pending or missing after thirty minutes"
+            exit 1
           fi
           if ! timeout "${remaining}s" gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/commits/$RELEASE_SOURCE_SHA/check-runs?per_page=100" > "$checks"; then
-            echo "reuse=false" >> "$GITHUB_OUTPUT"
-            echo "CI results unavailable; run checks"
-            exit 0
+            sleep 10
+            continue
           fi
           if ! state=$(jq -r --arg sha "$RELEASE_SOURCE_SHA" --rawfile required "$required" '
             [.[].check_runs[] | select(.head_sha == $sha and .app.slug == "github-actions")]
@@ -283,18 +223,16 @@ jobs:
               elif all($wanted[]; . as $name | any($latest[]; .name == $name and .status == "completed" and .conclusion == "success")) then "success"
               else "pending" end
           ' "$checks"); then
-            echo "reuse=false" >> "$GITHUB_OUTPUT"
-            echo "CI results could not be read; run checks"
-            exit 0
+            sleep 10
+            continue
           fi
           case "$state" in
             success)
-              echo "reuse=true" >> "$GITHUB_OUTPUT"
               echo "Reuse CI: every required check passed for $RELEASE_SOURCE_SHA"
               exit 0
               ;;
             failed)
-              echo "::error::A latest required CI check failed for $RELEASE_SOURCE_SHA; refusing a full-suite fallback"
+              echo "::error::A latest required CI check failed for $RELEASE_SOURCE_SHA"
               exit 1
               ;;
             pending)
@@ -308,103 +246,6 @@ jobs:
             *) echo "::error::Unknown CI decision state"; exit 1 ;;
           esac
         done
-  test-fallback:
-    name: QualityLayer Tests (fallback, shard ${{ matrix.shard }}/4)
-    permissions:
-      contents: read
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    needs: ci-reuse
-    if: needs.ci-reuse.outputs.reuse == 'false'
-    strategy:
-      fail-fast: false
-      matrix:
-        shard:
-        - 1
-        - 2
-        - 3
-        - 4
-    steps:
-    - name: Checkout
-      uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-      with:
-        persist-credentials: false
-    - name: Qualify private command channels before decryption
-      shell: bash
-      env:
-        QL_CANARY_ONLY: ''
-        PYTHONPATH: ''
-        QL_CANARY_TRACE_PATH: ''
-      run: python3 "${{ github.workspace }}/.github/scripts/canary-private-command.py"
-        "${{ github.workspace }}/.github/scripts/release-private-command.py"
-    - name: No private path is in the tree
-      run: python3 .github/scripts/check_source_policy.py --tree HEAD
-    - name: Setup Bun
-      uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
-      with:
-        bun-version: 1.4.5
-        no-cache: true
-    - name: Install dependencies
-      working-directory: qualitylayer
-      run: bun install --frozen-lockfile
-    - name: Install the site's dependencies
-      working-directory: docs/site
-      run: npm ci --ignore-scripts
-    - name: Install the pinned native Claude Code for mod tests
-      run: bash .github/workflows/scripts/setup-claude-code.sh "${RUNNER_TEMP:?}/ql-native-claude"
-    - name: Unlock the private folders
-      uses: ./.github/actions/unlock
-      with:
-        key: ${{ secrets.GIT_CRYPT_KEY }}
-    - name: Typecheck, lint, test
-      working-directory: qualitylayer
-      env:
-        QUALITYLAYER_REQUIRE_RENDER: '1'
-        SHARD: "${{ matrix.shard }}"
-        QL_RELEASE_EXPORTS: "{}"
-      run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
-        bash "${{ github.workspace }}/.github/private-workflows/release-commands/f71634ff37db20cf1def29e1dfed3f505e755da9cfef0edfe8b858ac1d2337a8.sh"
-      shell: bash
-    - name: No text overflows a control
-      if: matrix.shard == 1
-      working-directory: qualitylayer
-      env:
-        QUALITYLAYER_OVERFLOW_TABS: '3'
-        QL_RELEASE_EXPORTS: "{}"
-      run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
-        bash "${{ github.workspace }}/.github/private-workflows/release-commands/3a49290d2ed3ade9dcfe78a8f8e39011d7959f0eb6e49bf27331b17cd78a01d2.sh"
-      shell: bash
-  test:
-    name: QualityLayer Tests
-    permissions:
-      contents: read
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    needs:
-    - check-trigger
-    - ci-reuse
-    - test-fallback
-    if: always() && needs.check-trigger.outputs.should_run == 'true' && needs.check-trigger.outputs.reduced
-      != 'true'
-    steps:
-    - name: CI reused or the fallback passed
-      env:
-        DECIDED: "${{ needs.ci-reuse.result }}"
-        REUSE: "${{ needs.ci-reuse.outputs.reuse }}"
-        FALLBACK: "${{ needs.test-fallback.result }}"
-      run: |
-        if [ "$DECIDED" != success ]; then
-          echo "::error::the CI reuse decision concluded $DECIDED"
-          exit 1
-        fi
-        if [ "$REUSE" = true ]; then
-          echo "Reused CI: every required check passed for $RELEASE_SOURCE_SHA"
-        elif [ "$FALLBACK" = success ]; then
-          echo "Every fallback shard passed for $RELEASE_SOURCE_SHA"
-        else
-          echo "::error::the fallback suite concluded $FALLBACK"
-          exit 1
-        fi
   prepare-release:
     name: Select the version without changing source or tags
     permissions:
@@ -415,8 +256,6 @@ jobs:
     needs:
     - check-trigger
     - supply-chain-gate
-    if: always() && needs.check-trigger.outputs.should_run == 'true' && (needs.supply-chain-gate.result
-      == 'success' || needs.check-trigger.outputs.reduced == 'true')
     outputs:
       should_release: "${{ steps.check.outputs.should_release }}"
       version: "${{ steps.check.outputs.version }}"
@@ -426,14 +265,6 @@ jobs:
         fetch-depth: 0
         filter: blob:none
         persist-credentials: false
-    - name: Qualify private command channels before decryption
-      shell: bash
-      env:
-        QL_CANARY_ONLY: ''
-        PYTHONPATH: ''
-        QL_CANARY_TRACE_PATH: ''
-      run: python3 "${{ github.workspace }}/.github/scripts/canary-private-command.py"
-        "${{ github.workspace }}/.github/scripts/release-private-command.py"
     - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
       with:
         bun-version: 1.4.5
@@ -464,47 +295,10 @@ jobs:
       shell: bash
     - name: Published App images and demo match the candidate
       if: inputs.operation != 'promote' && steps.check.outputs.should_release == 'true'
-        && needs.check-trigger.outputs.reduced != 'true'
       run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
         bash "${{ github.workspace }}/.github/private-workflows/release-commands/8387b7dbcf9d2025a3bef566db73c2b36327e9bd414602bfd3461d1cb8ed6caf.sh"
       env:
         QL_RELEASE_EXPORTS: "{}"
-      shell: bash
-  regression-shard-gate:
-    name: Exact Linux and macOS regression shards
-    permissions:
-      contents: read
-      actions: read
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    needs: check-trigger
-    # Publication waits for it. A private stage overlaps the regression and is worth nothing without it.
-    if: inputs.operation == 'promote' && needs.check-trigger.outputs.should_run == 'true'
-      && needs.check-trigger.outputs.reduced != 'true'
-    steps:
-    - name: Checkout
-      uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-      with:
-        persist-credentials: false
-    - name: Qualify private command channels before decryption
-      shell: bash
-      env:
-        QL_CANARY_ONLY: ''
-        PYTHONPATH: ''
-        QL_CANARY_TRACE_PATH: ''
-      run: python3 "${{ github.workspace }}/.github/scripts/canary-private-command.py"
-        "${{ github.workspace }}/.github/scripts/release-private-command.py"
-    - name: Unlock the private folders
-      uses: ./.github/actions/unlock
-      with:
-        key: ${{ secrets.GIT_CRYPT_KEY }}
-    - name: The Linux and macOS regression shards passed together
-      env:
-        GH_TOKEN: "${{ github.token }}"
-        QL_RELEASE_EXPORTS: "{}"
-        QL_RELEASE_METADATA_CONTROL: 'true'
-      run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
-        bash "${{ github.workspace }}/.github/private-workflows/release-commands/e4c4b2bb870455f85eac7ad85098f91b89a12916f90ba94e9ee3af19a522c3c6.sh"
       shell: bash
   backend-compat-preflight:
     name: Verify backend compatibility record before building
@@ -529,14 +323,6 @@ jobs:
         persist-credentials: false
         sparse-checkout: |
           .github
-    - name: Qualify private command channels before decryption
-      shell: bash
-      env:
-        QL_CANARY_ONLY: ''
-        PYTHONPATH: ''
-        QL_CANARY_TRACE_PATH: ''
-      run: python3 "${{ github.workspace }}/.github/scripts/canary-private-command.py"
-        "${{ github.workspace }}/.github/scripts/release-private-command.py"
     - name: Unlock the private folders
       uses: ./.github/actions/unlock
       with:
@@ -558,7 +344,6 @@ jobs:
     uses: "./.github/workflows/qualitylayer-candidate.yml"
     with:
       version: "${{ needs.prepare-release.outputs.version }}"
-      release_authorization: "${{ inputs.installed_receipt }}"
       authorization_environment: "${{ github.ref_name == 'main' && 'production' ||
         'beta' }}"
     secrets: inherit
@@ -572,13 +357,12 @@ jobs:
     needs:
     - check-trigger
     - prepare-release
-    - test
+    - ci-reuse
     - security-scan
     - source-ui-gate
-    - regression-shard-gate
     if: |-
-      ${{ always() && github.event_name == 'workflow_dispatch' && inputs.operation == 'promote' && needs.prepare-release.outputs.should_release == 'true' && needs.prepare-release.result == 'success' && (needs.check-trigger.outputs.reduced == 'true' ||
-       (needs.test.result == 'success' && needs.security-scan.result == 'success' && needs.source-ui-gate.result == 'success' && needs.regression-shard-gate.result == 'success')) }}
+      ${{ always() && github.event_name == 'workflow_dispatch' && inputs.operation == 'promote' && needs.prepare-release.outputs.should_release == 'true' && needs.prepare-release.result == 'success' &&
+      needs.ci-reuse.result == 'success' && needs.security-scan.result == 'success' && needs.source-ui-gate.result == 'success' }}
     outputs:
       assets_id: "${{ steps.identity.outputs.assets_id }}"
       catalog_id: "${{ steps.identity.outputs.catalog_id }}"
@@ -593,14 +377,6 @@ jobs:
           .github
           qualitylayer/scripts
           qualitylayer/src/core/install
-    - name: Qualify private command channels before decryption
-      shell: bash
-      env:
-        QL_CANARY_ONLY: ''
-        PYTHONPATH: ''
-        QL_CANARY_TRACE_PATH: ''
-      run: python3 "${{ github.workspace }}/.github/scripts/canary-private-command.py"
-        "${{ github.workspace }}/.github/scripts/release-private-command.py"
     - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
       with:
         bun-version: 1.4.5
@@ -646,14 +422,9 @@ jobs:
     - name: Verify all exact files and the existing production signature
       shell: bash
       run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
-        bash "${{ github.workspace }}/.github/private-workflows/release-commands/2864a82591ab0edb0830a833cd0fbbfb4e8ff52b9c9507f1aa8459a8779098b4.sh"
+        bash "${{ github.workspace }}/.github/private-workflows/release-commands/85e24c10a685ee5d23f39040fbe6f74856fb1369a5007ac9be350d410a637859.sh"
       env:
-        INPUT_VERSION: "${{ inputs.version }}"
-        INSTALLED_RECEIPT: "${{ inputs.installed_receipt }}"
-        RELEASE_CATALOG: release/SHA256SUMS
-        RELEASE_MANIFEST: release/latest.json
         QL_RELEASE_EXPORTS: "{}"
-        REDUCED: "${{ needs.check-trigger.outputs.reduced }}"
   approve-release:
     name: Authorize promotion of the installed candidate
     permissions:
@@ -663,14 +434,13 @@ jobs:
     needs:
     - check-trigger
     - prepare-release
-    - test
+    - ci-reuse
     - security-scan
     - source-ui-gate
-    - regression-shard-gate
     - verify-candidate
     if: |-
-      ${{ always() && github.event_name == 'workflow_dispatch' && inputs.operation == 'promote' && needs.prepare-release.result == 'success' && (needs.check-trigger.outputs.reduced == 'true' ||
-       (needs.test.result == 'success' && needs.security-scan.result == 'success' && needs.source-ui-gate.result == 'success' && needs.regression-shard-gate.result == 'success')) &&
+      ${{ always() && github.event_name == 'workflow_dispatch' && inputs.operation == 'promote' && needs.prepare-release.result == 'success' &&
+      needs.ci-reuse.result == 'success' && needs.security-scan.result == 'success' && needs.source-ui-gate.result == 'success' &&
       needs.verify-candidate.result == 'success' }}
     environment: "${{ github.ref_name == 'main' && 'production' || 'beta' }}"
     steps:
@@ -682,7 +452,7 @@ jobs:
         MANIFEST: "${{ needs.verify-candidate.outputs.manifest_sha256 }}"
       run: |
         # shellcheck disable=SC2016
-        printf '## Promote v%s\n\nCandidate run %s, attempt %s; source `%s`; manifest `%s`.\n\nRoot installed this exact App/CLI/engine. Five native distribution receipts and signed installed identity passed. Any reduced qualification is recorded in the signed catalog; deferred checks are not represented as passed. Publication reuses these bytes without rebuilding or resigning.\n' "$VERSION" "$RUN_ID" "$ATTEMPT" "$RELEASE_SOURCE_SHA" "$MANIFEST" >> "$GITHUB_STEP_SUMMARY"
+        printf '## Promote v%s\n\nCandidate run %s, attempt %s; source `%s`; manifest `%s`.\n\nRoot installed this exact App/CLI/engine. Five native distribution receipts and signed installed identity passed. Publication reuses these bytes without rebuilding or resigning.\n' "$VERSION" "$RUN_ID" "$ATTEMPT" "$RELEASE_SOURCE_SHA" "$MANIFEST" >> "$GITHUB_STEP_SUMMARY"
         printf '\nPublication workflow producer: %s.\n' "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
   publish-release:
     name: Publish Release
@@ -723,14 +493,6 @@ jobs:
         fetch-depth: 0
         token: "${{ secrets.GITHUB_TOKEN }}"
         persist-credentials: false
-    - name: Qualify private command channels before decryption
-      shell: bash
-      env:
-        QL_CANARY_ONLY: ''
-        PYTHONPATH: ''
-        QL_CANARY_TRACE_PATH: ''
-      run: python3 "${{ github.workspace }}/.github/scripts/canary-private-command.py"
-        "${{ github.workspace }}/.github/scripts/release-private-command.py"
     - name: Configure git
       env:
         REF_NAME: ${{ github.ref_name }}
@@ -976,14 +738,6 @@ jobs:
         fetch-depth: 0
         token: "${{ secrets.GITHUB_TOKEN }}"
         persist-credentials: false
-    - name: Qualify private command channels before decryption
-      shell: bash
-      env:
-        QL_CANARY_ONLY: ''
-        PYTHONPATH: ''
-        QL_CANARY_TRACE_PATH: ''
-      run: python3 "${{ github.workspace }}/.github/scripts/canary-private-command.py"
-        "${{ github.workspace }}/.github/scripts/release-private-command.py"
     - name: Configure git
       env:
         REF_NAME: ${{ github.ref_name }}

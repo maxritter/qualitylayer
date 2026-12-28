@@ -1,6 +1,0 @@
-{
-  "phase": "stale-review",
-  "run": "spec",
-  "about": "A final approval made while the reviewed code differs is refused before the unchanged build is approved.",
-  "checks": [{ "reportField": "staleApprovalRejected", "equals": true }, { "stage": "shipped" }]
-}

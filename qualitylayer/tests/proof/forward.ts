@@ -45,14 +45,6 @@ export async function startForward(
   return { port: address.port, stop: () => server.close() }
 }
 
-/** An upstream that is a plain TCP connection to `port` on this machine. */
-export function toLocalPort(port: number): () => Upstream {
-  return () => {
-    const socket = connect({ host: "127.0.0.1", port })
-    return { input: socket, output: socket, close: () => socket.destroy() }
-  }
-}
-
 export type Reply = { status: number; headers: Map<string, string[]>; body: string }
 
 function taskListSummary(reply: Reply): string {

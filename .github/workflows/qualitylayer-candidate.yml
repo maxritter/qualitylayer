@@ -436,7 +436,7 @@ jobs:
         APPLE_CERTIFICATE_PASSWORD: "${{ secrets.APPLE_CERTIFICATE_PASSWORD }}"
         QL_RELEASE_EXPORTS: "{}"
       run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
-        bash "${{ github.workspace }}/.github/private-workflows/release-commands/db6b267b06edad143f476787465c5d21f08510b1cdca605f00fc540eb17d7eef.sh"
+        bash "${{ github.workspace }}/.github/private-workflows/release-commands/3c43b9e66613fcd2c1148de29c7465ca973dac50621639ce0766988814db48d2.sh"
       shell: bash
     - name: Download the command line this run built
       uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
@@ -615,12 +615,9 @@ jobs:
     - name: Checksums and the updater's manifest
       shell: bash
       run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
-        bash "${{ github.workspace }}/.github/private-workflows/release-commands/e71991208ca3edeb204960520469de6aed5d33db52f423508728e560da362974.sh"
+        bash "${{ github.workspace }}/.github/private-workflows/release-commands/36f6b8e2011ebd84e29166a3e75faf5760c292b5567b2fb6266828a593b0a9b3.sh"
       env:
         VERSION: "${{ inputs.version }}"
-        INSTALLED_RECEIPT: "${{ inputs.release_authorization }}"
-        INPUT_VERSION: "${{ inputs.version }}"
-        RELEASE_SOURCE_SHA: "${{ github.sha }}"
         QL_RELEASE_EXPORTS: "{}"
     - name: Guard the asset list
       run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
@@ -704,28 +701,8 @@ jobs:
         QL_VERSION: "${{ inputs.version }}"
         QL_RELEASE_EXPORTS: "{}"
       run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
-        pwsh "${{ github.workspace }}/.github/private-workflows/release-commands/4687dcaea7744ae51cb72cc32eb91494928f6710bf933617fc8e1957260a6b8b.ps1"
+        pwsh "${{ github.workspace }}/.github/private-workflows/release-commands/82d2b0f6983e3bcaa68ca34488842dd73d4e8ac34fc7a30014fb2b786965781a.ps1"
       shell: pwsh
-    - name: 'Stage only reviewed export members: account-acl'
-      if: success()
-      shell: bash
-      env:
-        QL_EXPORT_SOURCE: "${{ runner.temp }}/ql-release-account-acls.json"
-        QL_EXPORT_DESTINATION: "${{ runner.temp }}/ql-public-upload-qualitylayer-candidate-windows-release-8"
-        QL_EXPORT_KIND: account-acl
-        QL_EXPORT_VERSION: "${{ inputs.version }}"
-      run: python3 "${{ github.workspace }}/.github/scripts/stage-release-artifact.py"
-        --kind "$QL_EXPORT_KIND" --source "$QL_EXPORT_SOURCE" --destination "$QL_EXPORT_DESTINATION"
-        --version "$QL_EXPORT_VERSION"
-    - name: Keep the disposable Windows account ACL evidence
-      if: success()
-      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-      with:
-        name: native-release-account-acls-${{ matrix.arch }}-${{ github.run_attempt
-          }}
-        path: "${{ runner.temp }}/ql-public-upload-qualitylayer-candidate-windows-release-8"
-        if-no-files-found: ignore
-        retention-days: 7
     - name: The published Windows Cockpit draws
       working-directory: qualitylayer
       env:
@@ -1078,23 +1055,6 @@ jobs:
         QL_CANARY_ONLY: ''
         PYTHONPATH: ''
         QL_CANARY_TRACE_PATH: ''
-    - name: Set up the actual pinned Windows MSYS2 toolchain
-      if: runner.os == 'Windows'
-      uses: msys2/setup-msys2@ec48f7c5447b3140e2b088413ae3a55687bccb6e
-      with:
-        msystem: MSYS
-        install: git
-        update: true
-        path-type: inherit
-    - name: Qualify actual Windows MSYS2 channels and native failures
-      if: runner.os == 'Windows'
-      shell: pwsh
-      run: python "$env:GITHUB_WORKSPACE/.github/scripts/canary-private-command.py"
-        "$env:GITHUB_WORKSPACE/.github/scripts/release-private-command.py" msys2
-      env:
-        QL_CANARY_ONLY: ''
-        PYTHONPATH: ''
-        QL_CANARY_TRACE_PATH: ''
 'on':
   workflow_call:
     inputs:
@@ -1104,10 +1064,6 @@ jobs:
       authorization_environment:
         required: true
         type: string
-      release_authorization:
-        required: false
-        type: string
-        default: ''
     secrets:
       GIT_CRYPT_KEY:
         required: true

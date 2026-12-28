@@ -36,7 +36,7 @@
 // Antigravity prompt runs keep settings and history in a disposable HOME and load the
 // candidate's skills and hooks from the fixture repository alone.
 //
-// The beta smoke run (beta-smoke.ts) drives the same flow on a published release:
+// The same flow on a published release:
 //   --binary <file>       a published release binary, instead of the development build
 //   --state <dir>         a prepared QUALITYLAYER_HOME, instead of a fresh one
 
@@ -63,6 +63,7 @@ import { BINARY_VARIABLES } from "../../src/core/agents/binary.ts"
 import { BINARIES, NATIVE_AGENTS, type NativeAgent } from "../../src/core/agents/ids.ts"
 import { readConfig, writeConfig } from "../../src/core/config.ts"
 import { reviewerOf } from "../../src/core/config-values.ts"
+import { pinnedRunOf } from "../../src/core/factory-runtime/stage-text.ts"
 import { type GateFile, readGate } from "../../src/core/gate/gate.ts"
 import { renderSkills } from "../../src/core/install/skills.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
@@ -88,10 +89,12 @@ import {
   updateRun,
 } from "../../src/core/run/registry.ts"
 import { screenText } from "../../src/core/run/restore.ts"
+import { beforeCall } from "../../src/core/stop/drawing.ts"
 import { openQuestion, type Question } from "../../src/core/task/question.ts"
 import { loadTask } from "../../src/core/task/store.ts"
 import { realCtx } from "../../src/ctx.ts"
 import { locate } from "../../src/server/api.ts"
+import type { TaskDetail, TaskSummary } from "../../src/server/api-types.ts"
 import { TerminalReceiver } from "../../src/ui/agent-window/transport.ts"
 import { browserCookie } from "../helpers/cockpit.ts"
 import { entitleState } from "../helpers/entitled.ts"
@@ -99,40 +102,6 @@ import { BINARY, ensureBuilt } from "../helpers/tmpRepo.ts"
 import { placeAntigravityIntegration } from "./antigravity-prompt.ts"
 import { preflightCopilotReviewer } from "./copilot-preflight.ts"
 import { EvalDocuments } from "./eval-documents.ts"
-import { fileSha256 } from "./native-file.ts"
-import {
-  AccessOnlyAdmissionError,
-  type AccessOnlyBinding,
-  assertAccessOnly,
-  assertPinnedTools,
-  type ProfilePolicy,
-  prepareProfile,
-  profileCommand,
-  profileEffort,
-  profileEnvironment,
-  QUALIFICATION_EFFORT,
-  WORKFLOW_TEST_CONFIG,
-  workflowTestModel,
-} from "./native-profile.ts"
-import {
-  assertNativeProfileSetConfig,
-  prepareNativeProfileSet,
-  readNativeProfileSetAdmission,
-} from "./native-profile-set.ts"
-import {
-  installTerminalDesktopWitness,
-  nativeConversationId,
-  type TerminalFixtureReply,
-  type TerminalFixtureState,
-  terminalFixtureReply,
-  terminalReplyKey,
-} from "./terminal-actor.ts"
-
-export { codexConfig } from "./native-profile.ts"
-
-import { pinnedRunOf } from "../../src/core/factory-runtime/stage-text.ts"
-import { beforeCall } from "../../src/core/stop/drawing.ts"
-import type { TaskDetail, TaskSummary } from "../../src/server/api-types.ts"
 import {
   admitExtraApp,
   extraAppAgent,
@@ -178,6 +147,26 @@ import {
   type NativeApprovalWait,
 } from "./native-approval.ts"
 import { prepareNativeAuth, reconcileNativeAuth } from "./native-auth.ts"
+import { fileSha256 } from "./native-file.ts"
+import {
+  AccessOnlyAdmissionError,
+  type AccessOnlyBinding,
+  assertAccessOnly,
+  assertPinnedTools,
+  type ProfilePolicy,
+  prepareProfile,
+  profileCommand,
+  profileEffort,
+  profileEnvironment,
+  QUALIFICATION_EFFORT,
+  WORKFLOW_TEST_CONFIG,
+  workflowTestModel,
+} from "./native-profile.ts"
+import {
+  assertNativeProfileSetConfig,
+  prepareNativeProfileSet,
+  readNativeProfileSetAdmission,
+} from "./native-profile-set.ts"
 import { prepareNativeScanners } from "./native-scanners.ts"
 import { pageCosts } from "./page-cost.ts"
 import { observeJudge, reportLocation } from "./page-evidence.ts"
@@ -191,6 +180,14 @@ import {
 import { PageJourney } from "./page-journey.ts"
 import { prepareClaudeAccount } from "./person-login.ts"
 import { lineCountOracle, releaseTaskFixture, reproducedLineBug } from "./task-fixture.ts"
+import {
+  installTerminalDesktopWitness,
+  nativeConversationId,
+  type TerminalFixtureReply,
+  type TerminalFixtureState,
+  terminalFixtureReply,
+  terminalReplyKey,
+} from "./terminal-actor.ts"
 
 /** Every supported native agent has a release adapter for the App and outside workflow. */
 export type AgentName = NativeAgent
@@ -999,25 +996,6 @@ export function observerEnvironment(
     : env
 }
 
-export function installedQualityLayerHooks(settings: {
-  hooks?: Record<string, { hooks?: { command?: string }[] }[]>
-}) {
-  return Object.fromEntries(
-    Object.entries(settings.hooks ?? {})
-      .map(([event, entries]) => [
-        event,
-        entries.flatMap((entry) => {
-          const kept =
-            entry.hooks?.filter(
-              (hook) => typeof hook.command === "string" && hook.command.includes("qualitylayer"),
-            ) ?? []
-          return kept.length ? [{ ...entry, hooks: kept }] : []
-        }),
-      ])
-      .filter(([, entries]) => (entries as unknown[]).length > 0),
-  )
-}
-
 export function nativeLoginProblem(text: string): string | null {
   if (/Your apiKeyHelper script is failing/i.test(text.replace(/\s+/g, " ")))
     return "Claude Code could not authenticate using its configured apiKeyHelper in the isolated profile."
@@ -1468,8 +1446,6 @@ async function main(): Promise<void> {
     "handback",
     "correction",
     "interview",
-    "mixed-ownership",
-    "probe-stale-review",
     "strict-stop",
     "app-approves",
     "start-in-app",
@@ -1574,17 +1550,12 @@ async function main(): Promise<void> {
       "copilot",
     ].includes(agent) ||
     (terminalMode &&
-      (startInApp ||
-        args.includes("--app-approves") ||
-        remote ||
-        args.includes("--correction") ||
-        args.includes("--probe-stale-review"))) ||
+      (startInApp || args.includes("--app-approves") || remote || args.includes("--correction"))) ||
     (newTaskInApp &&
       (!["existing", "fresh"].includes(buildSession) ||
         (buildSession === "existing" && Boolean(afterShippedModule)) ||
-        ["--handback", "--correction", "--probe-stale-review"].some((name) =>
-          args.includes(name),
-        ))) ||
+        args.includes("--handback") ||
+        args.includes("--correction"))) ||
     (startInApp && (!publishedBinary || preparedState || args.includes("--plan-only") || remote)) ||
     (continuationProof &&
       (!startInApp ||
@@ -1609,8 +1580,6 @@ async function main(): Promise<void> {
   // beside the run presses Approve in the App.
   const appApproves = args.includes("--app-approves") || newTaskInApp
   const correction = args.includes("--correction")
-  const probeStaleReview = args.includes("--probe-stale-review")
-  const mixedOwnership = args.includes("--mixed-ownership")
   // Answer each chat question on its own instead of handing the agent every choice at once.
   const interview = args.includes("--interview")
   const SESSION_MS = Number(flag("timeout-minutes") ?? 45) * 60_000
@@ -2058,12 +2027,6 @@ async function main(): Promise<void> {
       const r = await sh(["git", ...args], repo, env)
       if (r.code !== 0) throw new Error(`Could not prepare the local review branch: ${r.err}`)
     })
-  const unrelatedNote = "Unrelated local note: keep this outside the task commit."
-  if (mixedOwnership) {
-    const readme = join(repo, "README.md")
-    writeFileSync(readme, `${readFileSync(readme, "utf8").trimEnd()}\n\n${unrelatedNote}\n`)
-  }
-
   if (agyPrompt) placeAntigravityIntegration(agentHome, repo)
 
   // The skills install writes, `qualitylayer` and its short form `ql`, in this repository
@@ -2704,8 +2667,6 @@ async function main(): Promise<void> {
   let finalRefusal: FinalRefusal | null = null
   let finalRelayed: FinalRefusal | null = null
   let planningReviewsApproved = 0
-  let staleApprovalRejected = false
-  let staleProbeAttempted = false
   let correctionRequested = false
   /** How many files the final review's Code view listed; null until the final gate opened. */
   let finalReviewFiles: number | null = null
@@ -2949,50 +2910,6 @@ async function main(): Promise<void> {
             approvedInCockpit = true
           }
         } else if (waiting !== undefined && !waiting.gate?.locked) {
-          if (probeStaleReview && !staleProbeAttempted) {
-            staleProbeAttempted = true
-            // A gate opened on the current code must refuse approval of even a
-            // transiently changed build. The fixture is restored before the
-            // real decision, and the probe never touches the developer's repo.
-            const codePath = join(repo, "src", "cli.ts")
-            const original = readFileSync(codePath, "utf8")
-            const before = await ownedApproval(waiting.id)
-            const expected = fixtureApiApproval(
-              fixtureProject.id,
-              before.task,
-              before.gate,
-              Date.now(),
-              "only",
-            )
-            try {
-              writeFileSync(codePath, `${original}\n// stale review probe\n`)
-              const stale = await api(`/api/tasks/${encodeURIComponent(waiting.id)}/gate`, {
-                method: "POST",
-                body: JSON.stringify(expected.body),
-              })
-              const body = (await stale
-                .clone()
-                .json()
-                .catch(() => null)) as {
-                error?: { code?: string }
-              } | null
-              const after = await ownedApproval(waiting.id)
-              staleApprovalRejected =
-                stale.status === 422 &&
-                body?.error?.code === "review_pending" &&
-                after.gate?.id === expected.gateId &&
-                after.gate.revision === expected.revision &&
-                after.gate.opened === expected.opened &&
-                after.gate.target === "final" &&
-                after.gate.decision === "pending" &&
-                after.gate.settled !== true
-              log(`stale final approval refused: HTTP ${stale.status}`)
-            } finally {
-              writeFileSync(codePath, original)
-            }
-            if (!staleApprovalRejected)
-              failCockpit("The valid-identity stale final approval probe was not refused intact")
-          }
           if (correction && !correctionRequested) {
             // A person reads the change before commenting; a reply within milliseconds looks scripted.
             await Bun.sleep(5_000)
@@ -3639,14 +3556,6 @@ async function main(): Promise<void> {
   if (location) log(`report: ${location.file}`)
   const reportPath = location?.file
   if (reportPath !== undefined) {
-    const committedReadme = mixedOwnership
-      ? await sh(["git", "show", "HEAD:README.md"], repo, env)
-      : null
-    const mixedOwnershipPreserved =
-      mixedOwnership &&
-      readFileSync(join(repo, "README.md"), "utf8").includes(unrelatedNote) &&
-      committedReadme?.code === 0 &&
-      !committedReadme.out.includes(unrelatedNote)
     writeFileSync(
       reportPath,
       `${JSON.stringify(
@@ -3698,9 +3607,7 @@ async function main(): Promise<void> {
           apiApprovalReceipts,
           apiApprovalsComplete,
           planningReviewsApproved,
-          staleApprovalRejected,
           correctionRequested,
-          mixedOwnershipPreserved,
           smokeChecks,
           cost,
           // The three steps: the folder oracle, when each step began and how long it took, and

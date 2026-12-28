@@ -387,7 +387,7 @@ if [ "$qualitylayer_changed" = "1" ] && have bun && [ -d qualitylayer/node_modul
   fi
 fi
 
-# The lasting models (App Model, Website model, Team Model, Workflow) are guarded in commit-msg, where
+# The lasting models (App Model, Workflow) are guarded in commit-msg, where
 # the message's escape line can be read: see .github/hooks/commit-msg and docs/agents/models.md.
 
 if [ "$qualitylayer_changed" = "1" ]; then

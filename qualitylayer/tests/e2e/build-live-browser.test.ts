@@ -133,12 +133,13 @@ test.skipIf(chrome === null && process.env.QUALITYLAYER_REQUIRE_RENDER !== "1")(
       await webExpect(page.getByTestId("interaction-topbar")).toContainText(/2 steps\s*in progress/)
       await shot("2-two")
 
-      // What the person closed stays closed while the agent goes on.
+      // Every step stands open. What the person closed stays closed while the agent goes on.
+      await webExpect(stepAt(page, 1)).toHaveAttribute("data-open", "true")
       await stepAt(page, 2).locator(".ib-head").click()
       await stepAt(page, 1).locator(".ib-head").click()
       await agent.says("T3", "checking the third")
       await webExpect(page.getByTestId("task-line")).toHaveText("In workchecking the third", SOON)
-      await webExpect(stepAt(page, 1)).toHaveAttribute("data-open", "true")
+      await webExpect(stepAt(page, 1)).toHaveAttribute("data-open", "false")
 
       await agent.ticks("T3")
       await status(page, 3, "done")

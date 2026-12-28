@@ -438,7 +438,9 @@ describe("New artifact", () => {
       ),
     )
     await view.findByTestId("artifact-header")
-    expect(view.getByTestId("artifact-name").textContent).toBe("Billing flow")
+    await rtl.waitFor(() =>
+      expect(view.getByTestId("artifact-name").textContent).toBe("Billing flow"),
+    )
   })
 
   test("an existing name is refused in the dialog", async () => {

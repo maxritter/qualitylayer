@@ -773,6 +773,7 @@ button.tb-fact:is([aria-expanded="true"], [data-popup-open]) {
   }
   /* Still read out: the button keeps its name, the request its words. */
   .tb-w1,
+  .tb-head:has(.tb-ask) .tb-w3,
   .tb-ask-words {
     position: absolute;
     width: 1px;

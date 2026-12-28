@@ -6,6 +6,7 @@ import { expect, test } from "bun:test"
 import { chmodSync, mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { quotedBlock } from "../../src/core/quoted.ts"
+import { replyInstructions } from "../helpers/brief.ts"
 import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 
 const SESSION = { CODEX_THREAD_ID: "review-cli-owner" }
@@ -84,7 +85,7 @@ test("a branch review starts, refuses a save before its fresh reviewer, then sav
       stats: { commits: 1, files: 1 },
       mine: true,
     })
-    expect(String(started.json.instructions)).toContain("qualitylayer review save")
+    expect(await replyInstructions(started.json)).toContain("qualitylayer review save")
     const slug = String(started.json.task)
     const dir = join(repo.repo, "docs", "plans", slug)
     const file = join(repo.root, "review.json")

@@ -100,7 +100,7 @@ function largerBuildCards() {
   )
 }
 
-test("every step of the build is listed, at most the one in work open, on Plan â†’ Implement and on return from Verify", async () => {
+test("every step of the build is listed and open, on Plan â†’ Implement and on return from Verify", async () => {
   const chrome = findChrome()
   if (!chrome) throw new Error("Chrome is required for Implement navigation proof")
   const repo = await tmpRepo()
@@ -113,7 +113,7 @@ test("every step of the build is listed, at most the one in work open, on Plan â
   const allListed = `(() => {
     const buttons = [...document.querySelectorAll(${JSON.stringify(steps)})];
     const open = buttons.filter(button => button.getAttribute('aria-expanded') === 'true');
-    return buttons.length === 7 && open.length <= 1 && buttons.every(button => button.getBoundingClientRect().height > 0);
+    return buttons.length === 7 && open.length === 7 && buttons.every(button => button.getBoundingClientRect().height > 0);
   })()`
   let page: Page | null = null
   let firstEntry = false
@@ -146,7 +146,7 @@ test("every step of the build is listed, at most the one in work open, on Plan â
           const last = `[data-slice="7"] button.ib-head`
           await page.click(last)
           await page.waitFor(
-            `document.querySelector(${JSON.stringify(last)})?.getAttribute("aria-expanded") === "true"`,
+            `document.querySelector(${JSON.stringify(last)})?.getAttribute("aria-expanded") === "false"`,
           )
           firstEntry = true
         }

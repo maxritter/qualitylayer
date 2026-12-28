@@ -23,7 +23,7 @@ import {
   partAt,
   wordsIn,
 } from "./diagram-clicks-links.ts"
-import { OPENING } from "./diagram-clicks-open.ts"
+import { OPENING, openParts } from "./diagram-clicks-open.ts"
 
 const D = "[data-ql-diagram]"
 
@@ -47,7 +47,6 @@ export const DIAGRAM_CLICKS_CSS = [
   "@media print{.ql-dc-card,.ql-dc-dot{display:none}}@media (prefers-reduced-motion:reduce){[data-ql-diagram] [data-ql-part]{transition:none}}",
 ].join("")
 
-/** Function declarations only: the page gets them as source text, under the names they call each other by. */
 const FUNCTIONS = [
   wordsIn,
   farFrom,
@@ -68,4 +67,11 @@ const FUNCTIONS = [
   ...OPENING,
 ]
 
-export const DIAGRAM_CLICKS = `<script>(() => {${FUNCTIONS.map(String).join("\n")}\n${FUNCTIONS.at(-1)?.name}()})()</script>`
+/**
+ * The page gets them as source text. A bundler may shorten a name or write a declaration as
+ * `x = function () {}`: the others call it by the name it has then, so it is assigned to that. The one that
+ * starts is called by nobody, so it needs no name.
+ */
+const SOURCE = FUNCTIONS.map((each) => `var ${each.name}=${each};`).join("\n")
+
+export const DIAGRAM_CLICKS = `<script>(() => {${SOURCE}\n(${openParts})()})()</script>`

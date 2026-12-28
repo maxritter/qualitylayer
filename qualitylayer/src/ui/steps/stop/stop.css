@@ -390,15 +390,6 @@
   .stop-steps > li > .stop-picture {
     margin-top: 8px;
   }
-  .stop-output-fold > summary {
-    width: fit-content;
-    color: var(--ql-text-muted);
-    font-size: 13px;
-    cursor: pointer;
-  }
-  .stop-output-fold > summary:hover {
-    color: var(--ql-text);
-  }
   .stop-output-fold > .stop-output {
     margin-top: 8px;
   }

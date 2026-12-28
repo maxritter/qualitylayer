@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import type { ProofEvidence, ProofRow, ProofRowStep } from "../../../core/stop/types.ts"
+import { Disclosure } from "../../kit/Fold.tsx"
 import { InlineMarkdown } from "../../reader/DocReader.tsx"
 import { terminalText } from "../../reader/terminal-text.ts"
 import type { StepLive } from "../../step-page/live.ts"
@@ -32,10 +33,13 @@ function Printed({ file, load }: { file: string; load: Read["loadRecord"] }) {
 function Output({ file, load }: { file: string; load: Read["loadRecord"] }) {
   const [open, setOpen] = useState(false)
   return (
-    <details className="stop-output-fold" onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary>Output</summary>
+    <Disclosure
+      head="Output"
+      className="stop-output-fold"
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
       {open ? <Printed file={file} load={load} /> : null}
-    </details>
+    </Disclosure>
   )
 }
 

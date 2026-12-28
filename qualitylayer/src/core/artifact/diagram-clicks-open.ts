@@ -128,7 +128,8 @@ function hearKeys(shown: Shown): void {
   })
 }
 
-function openParts(): void {
+/** Starts it: the page calls this one. */
+export function openParts(): void {
   const card = piece("div", "card")
   card.setAttribute("role", "dialog")
   const shown: Shown = { card, from: null }
@@ -143,15 +144,5 @@ function openParts(): void {
   hearKeys(shown)
 }
 
-/** Everything the page needs, `openParts` last: it starts. */
-export const OPENING = [
-  close,
-  show,
-  partsIn,
-  openPart,
-  openStep,
-  openAt,
-  hearClicks,
-  hearKeys,
-  openParts,
-]
+/** What `openParts` needs of this file. */
+export const OPENING = [close, show, partsIn, openPart, openStep, openAt, hearClicks, hearKeys]

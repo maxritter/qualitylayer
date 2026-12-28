@@ -61,27 +61,8 @@ export function pausedTour(): PausedTour | null {
       (at as number) >= (total as number)
     )
       return null
-    const legacy = [
-      "new",
-      "questions",
-      "plan",
-      "build",
-      "session",
-      "session",
-      "files",
-      "report",
-      "verify",
-      "review",
-      ...(total === 13 ? ["share"] : []),
-      "status",
-    ]
     const stops = pausedShort(total as number) ? tourStops("short") : tourStops()
-    const stopId =
-      typeof id === "string"
-        ? id
-        : total === 12 || total === 13
-          ? legacy[at as number]
-          : stops[at as number]?.id
+    const stopId = typeof id === "string" ? id : stops[at as number]?.id
     const mapped = stops.findIndex((stop) => stop.id === stopId)
     return mapped > 0 ? { at: mapped, total: stops.length } : null
   } catch {

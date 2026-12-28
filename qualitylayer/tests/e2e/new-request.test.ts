@@ -21,6 +21,7 @@ describe("the App follows a new request, not an existing task", () => {
   for (const scenario of ["same session", "another session", "two tasks"]) {
     test(scenario, async () => {
       repo = await tmpRepo()
+      expect((await repo.run(["settings", "set", "answers", "app"])).json.ok).toBe(true)
       const owner = { CODEX_THREAD_ID: OWNER }
       const actor = scenario === "same session" ? owner : { CODEX_THREAD_ID: NEW }
       const old = await repo.run(["task", "start", "Lean secure backend storage"], {

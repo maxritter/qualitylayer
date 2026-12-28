@@ -3,7 +3,7 @@ import { phaseText, skillText } from "../../src/workflow/assets.ts"
 
 const text = (name: string) => phaseText(name) ?? ""
 const WAIT_RULE =
-  "If the reply names a `wait` command, run it (in the background if your harness wakes on completion); otherwise end your turn and QualityLayer wakes you."
+  "If the reply names a `wait` command, run it (in the background if your harness wakes on completion) and follow its reply. Without one, end your turn: QualityLayer wakes you."
 
 describe("each phase text names the one move the CLI takes", () => {
   test("the Plan and final gates wait the way the reply says, inside and outside the App", () => {

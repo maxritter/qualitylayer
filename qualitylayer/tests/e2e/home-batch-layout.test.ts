@@ -10,11 +10,11 @@ test("a fresh QL task has its named sidebar entry and its Plan step page before 
   await ensureBuilt()
   const repo = await tmpRepo()
   repo.env.CODEX_THREAD_ID = "startup-browser-owner"
-  // The person already chose to answer in the agent, so the task starts without the one-time place
+  // The person already chose to answer in the App, so the task starts without the one-time place
   // question ("Where do you want to answer and approve?") that a first task in an agent asks.
   await Bun.write(
     join(repo.home, ".qualitylayer", "config.json"),
-    JSON.stringify({ answers: "terminal", answerPlaceChosen: true }),
+    JSON.stringify({ answers: "app", answerPlaceChosen: true }),
   )
   let server: Awaited<ReturnType<typeof startCockpit>> | undefined
   let browser: Awaited<ReturnType<typeof launchChrome>> | undefined

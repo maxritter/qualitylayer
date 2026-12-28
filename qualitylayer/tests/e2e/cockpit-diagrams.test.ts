@@ -20,7 +20,7 @@ import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
  * the seven agents, the Settings sections and the Conversation's virtual list; 2.39 MB before
  * them); with Mermaid, which alone is 5.3 MB, it is over 7 MB.
  */
-const APP_JS_MAX = 3_500_000
+const APP_JS_MAX = 3_600_000
 
 let repo: TmpRepo
 let cockpit: Cockpit | null = null

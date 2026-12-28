@@ -15,7 +15,7 @@ import { planPayload } from "../../src/core/next/plan.ts"
 import { projectRuntimeDir } from "../../src/core/paths.ts"
 import { readBundle } from "../../src/core/share/bundle-read.ts"
 import { originalIntact, readAdoption } from "../../src/core/task/adoption.ts"
-import { listTasks } from "../../src/core/task/store.ts"
+import { listTasks, patchReadme } from "../../src/core/task/store.ts"
 import type { Ctx } from "../../src/ctx.ts"
 import { findChrome } from "../../src/server/render.ts"
 import { person, type Shared, stdin } from "../helpers/shareWorld.ts"
@@ -247,6 +247,7 @@ test("a later version of a plan takes the original's place while it is planned",
 test("a result is shared as a dated picture and kept as a page", async () => {
   const [anna, ben] = [await person(ship), await person(ship)]
   const { task } = await planned(anna)
+  await patchReadme(anna.ctx, task, { stage: "verify" })
   await draw(task, "verify", page("It ticks", "<section data-ql-proof></section>"))
   const ctx = inTask(anna, task.slug)
   const shared = unwrap(await verifyOrExportCmd(ctx, ["share"])) as Shared

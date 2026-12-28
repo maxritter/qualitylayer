@@ -91,8 +91,8 @@ describe("the ending", () => {
 describe("a paused tour", () => {
   test("keeps its stop and total, and only a real stop inside the tour counts", () => {
     expect(pausedTour()).toBeNull()
-    pauseTour(4, 16, "plan")
-    expect(pausedTour()).toEqual({ at: 4, total: 16 })
+    pauseTour(4, 17, "plan")
+    expect(pausedTour()).toEqual({ at: 4, total: 17 })
     expect(pausedTourLength()).toBe("full")
     pauseTour(0, 12)
     expect(pausedTour()).toBeNull()
@@ -105,19 +105,15 @@ describe("a paused tour", () => {
     expect(pausedTour()).toBeNull()
   })
 
-  test("a 12.0 paused Plan or Terminal continues at that scene in the expanded tour", () => {
-    sessionStorage.setItem("ql-tour-paused-v1", JSON.stringify({ at: 2, total: 12 }))
-    expect(pausedTour()).toEqual({ at: 4, total: 16 })
-    sessionStorage.setItem("ql-tour-paused-v1", JSON.stringify({ at: 5, total: 13 }))
-    expect(pausedTour()).toEqual({ at: 6, total: 16 })
+  test("a paused tour of another length continues at the stop it names", () => {
     pauseTour(14, 16, "settings")
-    expect(pausedTour()).toEqual({ at: 14, total: 16 })
+    expect(pausedTour()).toEqual({ at: 15, total: 17 })
   })
 
   test("a paused Short tour continues as the Short tour, at its stop", () => {
     expect(pausedTourLength()).toBe("short")
-    pauseTour(7, 11, "verify")
-    expect(pausedTour()).toEqual({ at: 7, total: 11 })
+    pauseTour(7, 12, "verify")
+    expect(pausedTour()).toEqual({ at: 7, total: 12 })
     expect(pausedTourLength()).toBe("short")
   })
 

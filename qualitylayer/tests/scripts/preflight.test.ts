@@ -169,6 +169,7 @@ test.skipIf(process.platform === "win32")(
         scripts: {
           typecheck: `${JSON.stringify(process.execPath)} ${JSON.stringify(compiler)} --noEmit --skipLibCheck --types bun src/ui/probe.ts`,
           lint: "bun -e 'process.exit(0)'",
+          "test:budget": "bun -e 'process.exit(0)'",
           "check:cockpit": "bun -e 'process.exit(0)'",
           "check:overflow": "bun -e 'process.exit(0)'",
         },

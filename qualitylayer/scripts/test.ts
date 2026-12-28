@@ -28,7 +28,10 @@ const ci = !!process.env.CI && process.env.CI.trim().toLowerCase() !== "false"
 const timingsPath = join(import.meta.dir, "test-timings.json")
 const parsed = parseTestCli(root, process.argv.slice(2))
 const timings = knownTimings(timingsPath)
-const expected = (file: string) => timings[file] ?? 10
+/** A fresh Mac runner compiles the whole App for this one, about eight minutes; here it takes one. */
+const COLD_ON_MAC = "tests/private/app/update.test.ts"
+const expected = (file: string) =>
+  ci && process.platform === "darwin" && file === COLD_ON_MAC ? 480 : (timings[file] ?? 10)
 
 const matching = await discoverTestFiles(root, parsed.wanted)
 if (matching.length === 0) {

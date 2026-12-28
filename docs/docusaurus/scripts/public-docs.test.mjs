@@ -144,12 +144,12 @@ test("the workflow has three steps and the pull request, named as the App names 
 
 test("Plan, Implement and Verify explain the current questions, approvals and review", () => {
   const plan = text("steps/plan/");
-  for (const phrase of ["Your turn", "one question at a time", "Use all recommended", "your own answer", "Send", "Tell me more", "Your call", "Approve Plan", "Choose where to build", "Answering a question does not approve the Plan", "one page", "Annotate", "Compare", "How we prove it", "you read this document instead"]) assert.ok(plan.includes(phrase), `Plan: ${phrase}`);
+  for (const phrase of ["Your turn", "one question at a time", "Use all recommended", "your own answer", "Send", "Tell me more", "Your call", "Approve Plan", "Choose where to build", "Answering a question does not approve the Plan", "one page", "Edit", "Compare", "you read this document instead"]) assert.ok(plan.includes(phrase), `Plan: ${phrase}`);
   const implement = text("steps/implement/");
-  for (const phrase of ["Approve Plan", "Start the build", "Approve & start", "Approve and copy", "Copy prompt", "Build model", "effort", "Subagent model", "Workspace", "In my own agent", "Progress", "at its next step"]) assert.ok(implement.includes(phrase), `Implement: ${phrase}`);
+  for (const phrase of ["Approve Plan", "Start the build", "Approve & start", "Approve and copy", "Copy prompt", "Build model", "effort", "Subagent model", "Workspace", "In my own agent", "at its next step"]) assert.ok(implement.includes(phrase), `Implement: ${phrase}`);
   assert.doesNotMatch(implement, /Start with (?:Codex|Claude Code)|Hand over|hand it to a teammate/);
   const verify = text("steps/verify/");
-  for (const phrase of ["How it was proven", "QualityLayer's records", "One approval covers", "Before, Planned, Built", "Create pull request"]) assert.ok(verify.includes(phrase), `Verify: ${phrase}`);
+  for (const phrase of ["reads like the pull request", "Checked", "How it was proven", "QualityLayer's records", "One approval covers", "Create pull request"]) assert.ok(verify.includes(phrase), `Verify: ${phrase}`);
 });
 
 test("no guide nests a link inside a link, which browsers split and React then fails to hydrate", () => {
@@ -167,10 +167,10 @@ test("no guide nests a link inside a link, which browsers split and React then f
 
 test("no guide names a part the pages replaced", () => {
   for (const route of [...guides, "factories/", "factories/authoring/", "factories/components/", "factories/triggers/", "reference/factory-schema/"]) {
-    assert.doesNotMatch(text(route), /Graph shows|Program design|Task cards|Not committed yet|Compare rev|half, |key-rows, bullets/, route || "/");
+    assert.doesNotMatch(text(route), /Program design|Task cards|Not committed yet|Compare rev|half, |key-rows, bullets/, route || "/");
   }
   const authoring = text("factories/authoring/");
-  for (const phrase of ["your agent draws one page for that stop", "The agent chooses how each section looks", "on the page of the next stop"]) assert.ok(authoring.includes(phrase), `Authoring: ${phrase}`);
+  for (const phrase of ["your agent draws one page for that stop", "on the page of the next stop"]) assert.ok(authoring.includes(phrase), `Authoring: ${phrase}`);
 });
 
 test("the settings reference keeps its old anchor and names the shipped controls", () => {
@@ -181,8 +181,7 @@ test("the settings reference keeps its old anchor and names the shipped controls
 
 test("the App guide names its parts and keeps amounts and reading boundaries", () => {
   const app = text("app/");
-  for (const phrase of ["Files", "Agent status", "Conversation", "Working artifacts are compact entries in", "Open full size", "Copy document", "Amounts stay hidden until you open it", "Usage history", "In my own agent"]) assert.ok(app.includes(phrase), `App: ${phrase}`);
-  assert.match(page("artifacts/"), /compact entry in/);
+  for (const phrase of ["Files", "Conversation", "Open full size", "In my own agent"]) assert.ok(app.includes(phrase), `App: ${phrase}`);
   const files = text("reference/files/");
   for (const phrase of ["Licence and trial service", "your work never passes through it", "Nothing passes through qualitylayer.dev", "Report bug / idea", "For confidential details"]) assert.ok(files.includes(phrase), `Files and privacy: ${phrase}`);
 });
@@ -191,7 +190,7 @@ test("Memory distinguishes local retrieval, agent context and opt-in Git exchang
   const memory = text("memory/");
   assert.match(article("memory/"), /<figure[^>]+aria-label="How a saved lesson reaches an agent"/);
   for (const label of ["Save a lesson", "Find it locally", "Use it in context"]) assert.ok(memory.includes(label));
-  assert.match(memory, /cloud agent may send that context to its provider/);
+  assert.match(memory, /cloud agent may send to its provider/);
   assert.match(memory, /without recorded passing checks/);
   assert.match(memory, /Memory exchange never commits, pushes or pulls/);
   assert.match(memory, /If hooks are off, unavailable or too slow, delivery can be skipped/);

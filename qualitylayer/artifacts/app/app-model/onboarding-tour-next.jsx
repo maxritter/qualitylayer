@@ -36,14 +36,14 @@
   const workflow = current.filter(stop => !["status", "settings", "feedback"].includes(stop.id)).map(stop => stop.id === "review" ? {
     // The task's two rows; the card sits under Approve result, clear of the page's heading.
     ...stop, sel: ".tb", also: ".workspace-track", card: "end",
-    text: "See what was built, what differs from the Plan and what was tested. Open Code for the change, then approve. A pull request comes after.",
+    text: "See what people can do now, real screenshots and what was checked. Open Code for the change, then approve. A pull request comes after.",
   } : stop.id === "verify" ? {
     // The App rings the list of checks; its page is the Workflow model's, and one line stands in for it here.
     ...stop, sel: ".sp-page",
     text: "Checks, security scans and independent reviewers go through the change. Open a row to see what it found.",
   } : stop.id === "plan" ? {
     // The task's two rows, from its name to Approve Plan, with Edit under it.
-    ...stop, sel: ".tb", also: ".workspace-track", card: "end", text: "Read one page your agent drew and click into any diagram. Choose Edit to rewrite it or tell the agent what to change, then approve.",
+    ...stop, sel: ".tb", also: ".workspace-track", card: "end", text: "See the whole change in pictures and click into any diagram. Choose Edit to rewrite it or tell the agent what to change, then approve.",
   } : stop.id === "build" ? {
     ...stop, text: "Choose the lead, its helpers and workspace, then start the build.",
   } : stop.id === "questions" ? {

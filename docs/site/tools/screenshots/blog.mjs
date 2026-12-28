@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * The pictures of the blog post "Software factories as code": the built-in factories, and the two pages
- * a person reads, the Plan at its screen, before and after, and the result. A post keeps the pictures it was published with, so
+ * a person reads, the Plan with a part of its diagram open and at its screen, before and after, and the result. A post keeps the pictures it was published with, so
  * these stand apart from the captures `npm run media:refresh` keeps current.
  *
  *   bun run scripts/ui-dev.ts --port 5262          # the source demo, from qualitylayer/
@@ -48,9 +48,17 @@ async function bugfixSplit(page) {
   return { x, y, ...SIZE };
 }
 
+/** The Plan's diagram with one of its parts open: what it does, its file and its connections. */
+async function openPart(page) {
+  await scrollPageTo(page, drawnPage(page).getByRole("heading", { name: "How it works", exact: true }), 24);
+  await drawnPage(page).getByRole("button", { name: "Usage counter", exact: true }).first().click();
+  await drawnPage(page).locator("[role=dialog]").waitFor();
+}
+
 const PICTURES = {
   studio: { moment: "plan-approve", show: bugfixSplit, address: "#/factories/ql/bugfix", ready: (page) => page.getByTestId("factory-studio-page").waitFor() },
   "plan-page": { moment: "plan-approve", show: (page) => scrollPageTo(page, drawnPage(page).locator("#screen-account h2"), 24) },
+  "plan-diagram": { moment: "plan-approve", show: openPart },
   "result-page": { moment: "verify", show: async () => {} },
   factories: { moment: "plan-approve", show: builtInFactories, address: "#/factories", ready: (page) => page.getByTestId("factory-directory").waitFor() },
 };

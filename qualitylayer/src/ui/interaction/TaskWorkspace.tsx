@@ -1,4 +1,5 @@
 import { isValidElement, type ReactNode, useLayoutEffect, useRef } from "react"
+import { askedThere } from "../../core/task/asked-there.ts"
 import { api as liveApi } from "../api.ts"
 import {
   setDocumentFullSize,
@@ -42,6 +43,12 @@ function supportingOf(
         answered={surface.task.answeredQuestions ?? []}
         agent={agentInfo(surface.task.session?.agent).name}
         onSet={surface.live.setNeed}
+        there={askedThere(
+          surface.task,
+          surface.task.question ? [surface.task.question] : [],
+          surface.task.live?.signals,
+          Date.now(),
+        )}
       />
     )
   }

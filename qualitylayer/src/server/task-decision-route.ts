@@ -13,6 +13,7 @@ import { refuseArchived } from "./api-projects.ts"
 import { errJson, okJson } from "./factory-helpers.ts"
 import { factoryPublishLeft } from "./factory-publish-route.ts"
 import { body, json } from "./http-result.ts"
+import { refuseApprovedThere } from "./one-place.ts"
 import { readArtifactBody } from "./request-body.ts"
 import { decideStageGate, recoverStage } from "./stage-decisions.ts"
 
@@ -48,6 +49,8 @@ async function factoryGateDecision(ctx: Ctx, task: Task, request: Request): Prom
       "expectedRevision, inputId, gateKey, and decision are required.",
     )
   }
+  const elsewhere = await refuseApprovedThere(ctx, task)
+  if (!elsewhere.ok) return errJson(409, elsewhere.error.code, elsewhere.error.message)
   const res = await decideStageGate(ctx, task, {
     expectedRevision,
     inputId,

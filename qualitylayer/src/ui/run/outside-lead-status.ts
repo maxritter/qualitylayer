@@ -147,7 +147,7 @@ export function outsideStatusOf(
     return {
       kind: "waiting" as const,
       word: `Ready for your ${approval}`,
-      line: "Approve or give feedback here or in your own agent. The agent stays outside the App.",
+      line: `Approve it in ${name}. The page to read is here.`,
     }
   }
   const approved = approvedWay(task, lead)

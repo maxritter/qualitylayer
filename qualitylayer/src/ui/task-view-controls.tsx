@@ -3,10 +3,12 @@ import type { Item, ItemAnswer } from "../core/items.ts"
 import { chooseWindowView } from "./agent-window/conversation/view-choice.ts"
 import type { useTerminalLayout } from "./agent-window/layout.tsx"
 import type { Api, TaskDetail } from "./api.ts"
+import { useApprovedThere } from "./asked-there.ts"
 import type { ClipboardCopy } from "./clipboard.ts"
 import { FocusQuestion, type useFocus, type useQuestionCard } from "./FocusQuestion.tsx"
 import { NeedsYou } from "./kit/NeedsYou.tsx"
-import { autonomous, fileOf, reviewGate } from "./model.ts"
+import { agentInfo, autonomous, fileOf, reviewGate } from "./model.ts"
+import { OutsideDecide } from "./OutsideDecide.tsx"
 import { StartupPromptCard } from "./run/StartupPromptCard.tsx"
 import type { RunWindow } from "./run-context.tsx"
 import { StepActions } from "./StepActions.tsx"
@@ -121,6 +123,42 @@ function StartupPromptSlot({
   )
 }
 
+type StepControls = Parameters<typeof TaskStepControls>[0]
+
+/** The step's own buttons, or where its approval is decided when the agent asks for it itself. */
+function StepDecision({
+  task,
+  derived,
+  readsPlanReview,
+  busy,
+  answers,
+  decide,
+  onDiff,
+  showSidebar,
+  open,
+  onCopy,
+}: StepControls) {
+  const approvedThere = useApprovedThere(task)
+  if (approvedThere && derived.step.primary?.kind === "approve")
+    return <OutsideDecide move="Approve" agent={agentInfo(task.session?.agent).name} />
+  return (
+    <StepActions
+      {...(readsPlanReview ? { backToPlan: () => open(fileOf(task, "plan")) } : {})}
+      step={derived.step}
+      busy={busy}
+      items={derived.elsewhere !== undefined ? undefined : derived.stepItems}
+      answers={answers}
+      onApprove={() => void decide("approved")}
+      onChanges={() => void decide("changes")}
+      elsewhere={derived.elsewhere}
+      onDiff={onDiff}
+      onComment={() => showSidebar("comments")}
+      onOpen={open}
+      onCopy={onCopy}
+    />
+  )
+}
+
 export function TaskStepControls(opts: {
   task: TaskDetail
   view: string
@@ -156,18 +194,13 @@ export function TaskStepControls(opts: {
     api,
     compact,
     turnLayoutReady,
-    readsPlanReview,
     derived,
     answers,
     answer,
     renderMedia,
-    busy,
-    decide,
-    onDiff,
     showSidebar,
     open,
     openDoc,
-    onCopy,
     setNeed,
     focus,
     card,
@@ -186,22 +219,7 @@ export function TaskStepControls(opts: {
       {showNeedsList ? (
         <TaskNeedsList task={task} compact={compact} derived={derived} setNeed={setNeed} />
       ) : null}
-      {derived.showStepActions ? (
-        <StepActions
-          {...(readsPlanReview ? { backToPlan: () => open(fileOf(task, "plan")) } : {})}
-          step={derived.step}
-          busy={busy}
-          items={derived.elsewhere !== undefined ? undefined : derived.stepItems}
-          answers={answers}
-          onApprove={() => void decide("approved")}
-          onChanges={() => void decide("changes")}
-          elsewhere={derived.elsewhere}
-          onDiff={onDiff}
-          onComment={() => showSidebar("comments")}
-          onOpen={open}
-          onCopy={onCopy}
-        />
-      ) : null}
+      {derived.showStepActions ? <StepDecision {...opts} /> : null}
       {focus !== null && canShowFocusCard(task, turnLayoutReady, focus, derived) ? (
         <FocusQuestion
           key={focus.kind === "asking" ? focus.question.id : focus.kind}

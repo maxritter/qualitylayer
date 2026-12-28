@@ -3,6 +3,7 @@ import { useRef, useState } from "react"
 import type { Need } from "../../core/need/need.ts"
 import type { AnsweredQuestion, Question } from "../../core/task/question.ts"
 import { Button } from "../components/ui/button.tsx"
+import { OutsideDecide } from "../OutsideDecide.tsx"
 import { InlineMarkdown } from "../reader/DocReader.tsx"
 import { NeedCard } from "./NeedCard.tsx"
 import { useNeedReveal } from "./need-reveal.ts"
@@ -67,18 +68,23 @@ function focusQuestionHeading(questionId: string) {
 
 function OwnerRequestDetail({
   need,
+  asking,
   saved,
   evidence,
   building,
   agent,
   onSet,
+  there = false,
 }: {
   need: Need
+  asking: boolean
   saved: AnsweredQuestion | undefined
   evidence: boolean
   building: boolean
   agent: string
   onSet: (id: string, note: string) => Promise<boolean>
+  /** The agent asks for it in its own window now: it is answered there. */
+  there?: boolean
 }) {
   if (saved) {
     return (
@@ -90,6 +96,7 @@ function OwnerRequestDetail({
   if (need.kind === "permission") {
     return <p>The current request is unverified. A spending decision needs an explicit question.</p>
   }
+  if (there && asking) return <OutsideDecide move="Answer" agent={agent} />
   return (
     <NeedCard
       need={need}
@@ -112,6 +119,7 @@ function OwnerRequestItem({
   agent,
   onToggle,
   onSet,
+  there = false,
 }: {
   row: RequestRow
   open: boolean
@@ -120,6 +128,8 @@ function OwnerRequestItem({
   agent: string
   onToggle: (id: string, open: boolean) => void
   onSet: (id: string, note: string) => Promise<boolean>
+  /** The agent asks for it in its own window now: it is answered there. */
+  there?: boolean
 }) {
   const { need, asking, saved } = row
   const evidence = isEvidenceRequest(row)
@@ -158,11 +168,13 @@ function OwnerRequestItem({
         <div className="q-owner-request-detail" ref={detailsRef} tabIndex={-1}>
           <OwnerRequestDetail
             need={need}
+            asking={asking !== undefined && asking !== null}
             saved={saved}
             evidence={evidence}
             building={building}
             agent={agent}
             onSet={onSet}
+            there={there}
           />
         </div>
       ) : null}
@@ -178,6 +190,7 @@ export function OwnerRequests({
   answered,
   agent,
   onSet,
+  there = false,
 }: {
   taskId: string
   /** The build goes on without them; at Verify what they hold up stays unverified. */
@@ -187,6 +200,8 @@ export function OwnerRequests({
   answered: readonly AnsweredQuestion[]
   agent: string
   onSet: (id: string, note: string) => Promise<boolean>
+  /** The agent asks for it in its own window now: it is answered there. */
+  there?: boolean
 }) {
   const [expanded, setExpanded] = useState<string | null>(null)
   const details = useRef<HTMLDivElement | null>(null)
@@ -217,6 +232,7 @@ export function OwnerRequests({
             agent={agent}
             onToggle={handleToggle}
             onSet={onSet}
+            there={there}
           />
         ))}
       </ul>

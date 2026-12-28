@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import type { AnswerKind, Item, ItemAnswer } from "../../core/items.ts"
+import { useApprovedThere } from "../asked-there.ts"
 import { ItemMedia } from "../ItemMedia.tsx"
 import type { TaskSurfaceProps } from "../interaction/props.ts"
 import { Disclosure } from "../kit/Fold.tsx"
@@ -103,11 +104,6 @@ function StepItemHeader({ item, props }: { item: Item; props: TaskSurfaceProps }
   )
 }
 
-function isOutsideItem(_item: Item, _task: TaskSurfaceProps["task"]): boolean {
-  // Dual-surface contract: App controls stay live even when the agent runs outside the App.
-  return false
-}
-
 function useStepItemState(
   item: Item,
   props: TaskSurfaceProps,
@@ -164,7 +160,7 @@ export function StepItem({
   onCancelEdit?: () => void
 }) {
   // A Plan decision or a confirmation is answered where approvals are.
-  const outside = isOutsideItem(item, props.task)
+  const outside = useApprovedThere(props.task)
   const { chosen, note, files, sent, error, busy, setChosen, setNote, setFiles, send } =
     useStepItemState(item, props, initialAnswer, onAnswered)
   const noteInput = useRef<HTMLTextAreaElement>(null)

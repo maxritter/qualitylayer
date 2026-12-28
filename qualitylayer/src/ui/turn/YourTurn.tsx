@@ -1,7 +1,7 @@
 import { FLOW_STEPS, flowStepOf } from "../../core/flow.ts"
-import { askedInAgent } from "../../core/task/sides.ts"
 import { STANDARD_FACTORY_ID } from "../../factory-contracts.ts"
 import { type Api, api as liveApi } from "../api.ts"
+import { useAskedThere } from "../asked-there.ts"
 import { setDocumentFullSize, setDocumentReturn } from "../docs/mode.ts"
 import { PLAN_TURN_READY } from "../docs/PlanTurn.tsx"
 import type { TaskSurfaceProps } from "../interaction/props.ts"
@@ -117,19 +117,20 @@ function ActiveStepTurn({
   send: ReturnType<typeof useBatchActions>
   readDocument: () => void
 }) {
+  const questions = turn?.questions.filter((q) => isNonApprovalQuestion(props.task, q)) ?? []
+  const there = useAskedThere(props.task, questions)
   if (isShowingRecentReceipt(props, turn, step)) return <FocusTurn {...props} />
   const hasOpenQuestion = props.task.question != null || (turn?.questions.length ?? 0) > 0
   if (autonomous(props.task) && (step !== flowStepOf(props.task.stage) || !hasOpenQuestion)) {
     return <StepsAgentTurn {...props} />
   }
-  const questions = turn?.questions.filter((q) => isNonApprovalQuestion(props.task, q)) ?? []
   const batched =
     turn?.batch && questions.some((q) => turn.batch?.links.some((link) => link.questionId === q.id))
   if (batched && turn) {
     return (
       <QuestionBatch
         turn={{ ...turn, questions }}
-        terminalPreferred={askedInAgent(props.task, questions)}
+        there={there}
         send={send}
         theme={props.theme}
         taskId={props.task.id}

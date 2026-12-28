@@ -9,6 +9,7 @@ import { planCmd } from "../../src/cli/commands/plan.ts"
 import { checkArtifactSource } from "../../src/core/artifact/check.ts"
 import { createFolderArtifact } from "../../src/core/artifact/folder-new.ts"
 import { artifactFolder, createArtifact } from "../../src/core/artifact/store.ts"
+import { shotsOf } from "../../src/core/artifact-check-handout.ts"
 import { writeConfig } from "../../src/core/config.ts"
 import { draftPlan } from "../../src/core/gate/draft.ts"
 import { brief as briefOf } from "../../src/core/next.ts"
@@ -510,4 +511,12 @@ test("plan draft names an unclosed `ql:artifact` marker as a warning and still d
   const markers = drafted.data.warnings.filter((e) => e.rule === "ql-marker")
   expect(markers.every((e) => e.severity === "warning")).toBe(true)
   expect(markers.some((e) => e.message === "`ql:artifact` is never closed")).toBe(true)
+})
+
+test("a desktop product's page is looked at in two desktop widths, never at a phone's", () => {
+  const widths = (html: string) => [...new Set(shotsOf(html).map((shot) => shot.width))]
+  expect(widths('<html><head><meta name="ql:surface" content="desktop"></head></html>')).toEqual([
+    1440, 1024,
+  ])
+  expect(widths("<html><head></head></html>")).toEqual([1440, 390])
 })

@@ -20,6 +20,7 @@ import { type Ctx, err, ok, type Result } from "../ctx.ts"
 import { listProjects, locate, refuseArchived } from "./api-projects.ts"
 import { openChosenPullRequest } from "./api-ship.ts"
 import type { HomeQuestion } from "./api-types.ts"
+import { refuseAskedThere } from "./one-place.ts"
 import { wakeTaskSession } from "./task-wake.ts"
 
 export { postTaskPicker } from "./api-task-picker.ts"
@@ -41,6 +42,8 @@ export async function postQuestionAnswer(
   if (!found.ok) return found
   const refused = await refuseArchived(ctx, found.data.task, "answering")
   if (!refused.ok) return refused
+  const elsewhere = await refuseAskedThere(ctx, found.data.task, answer.id)
+  if (!elsewhere.ok) return elsewhere
   const answered = await answerFromApp(ctx, found.data.task, answer, { files })
   if (answered.ok && "answered" in answered.data) await openChosenPullRequest(ctx, found.data.task)
   if (answered.ok) await wakeForAnswer(ctx, found.data.task, answer.id, "more" in answered.data)

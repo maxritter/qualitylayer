@@ -53,15 +53,21 @@
   }
 
   /* ── OutsideDecide.tsx: the decision is made in the terminal ── */
-  function OutsideDecide({ labels }) {
+  function OutsideDecide({ labels = [], agent, move = "Decide" }) {
     return <span className="sp-outside" data-testid="decide-outside">
       {labels.length > 0 ? <span className="sp-outside-opts">{labels.join(" · ")}</span> : null}
-      <span className="sp-outside-note"><Icon name="terminal" size={13} />Decide in your own agent</span>
+      <span className="sp-outside-note"><Icon name="terminal" size={13} />{move} in {agent || "your own agent"}</span>
     </span>;
   }
   function OutsideModel() {
-    return <Gallery title="Where an agent runs in the terminal, decisions are made there" lead="A task whose agent runs outside the App asks its questions and takes its approval in that agent's own chat. The App shows the task read-only: each answer control becomes the options it would offer, read as words, and one quiet line says where the decision is made."
-      points={["The options are the same words the buttons would carry, joined by dots, so the person knows what the agent will ask.", "The one way in is Continue in QualityLayer, in the Agent sidebar; starting the agent there moves the answers back to the App.", "A decision of the Plan that offers no named options shows only the line."]}>
+    return <Gallery title="One place asks: the App or your agent" lead="Settings › General says where questions are asked and where approvals are given. With In my own agent, that agent asks in its own window, and the App shows the same thing to read, with one quiet line saying where to answer. Nothing can be answered twice, and no dialog is left standing."
+      points={["A question keeps its choices, facts and diagrams; only the controls are gone.", "The top bar says Approve in Claude Code where Approve would stand. The page to read stays in the App.", "Once that agent's session has ended, nobody asks there any more, and the App takes the answer.", "The server refuses an answer from a window that was open before, and says where to answer."]}>
+      <Scene id="question" title="A question of the Plan" why="Everything to read, then where to answer." width={760}>
+        <div className="sf-body sf-call"><div><b>What happens to a request that arrives late?</b><p>1 · It goes on the next invoice (Recommended)</p><p>2 · The sent invoice is corrected</p></div><div className="sf-call-f"><OutsideDecide move="Answer" agent="Claude Code" /></div></div>
+      </Scene>
+      <Scene id="approve" title="The Plan's approval, in the top bar" why="The line stands where Request changes and Approve Plan would." width={760}>
+        <div className="sf-body sf-call"><div><b>Usage-based billing</b><p>Plan · ready to approve</p></div><div className="sf-call-f"><OutsideDecide move="Approve" agent="Claude Code" /></div></div>
+      </Scene>
       <Scene id="decision" title="A decision of the Plan" why="The Plan's call, with the line where its buttons would be." width={760}>
         <div className="sf-body sf-call"><div><b>Seat accounts never enter the usage path</b><p>The invoice builder routes an account by its billing mode. A seat account gets the invoice it gets today.</p></div><div className="sf-call-f"><OutsideDecide labels={[]} /></div></div>
       </Scene>

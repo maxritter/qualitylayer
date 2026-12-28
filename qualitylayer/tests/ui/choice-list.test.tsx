@@ -220,15 +220,19 @@ test("multi-select keeps real checkboxes; details fold on their own button", () 
   expect(view.queryByRole("button", { name: "Choose this" })).toBeNull()
 })
 
-test("inert: the terminal's preview is a dashed list with no controls", () => {
+test("read only: every choice opens to its details, and nothing can be chosen", () => {
   const view = rtl.render(
-    <ChoiceList {...base} choices={detailed} recommended={[0]} grade={3} inert />,
+    <ChoiceList {...base} choices={detailed} recommended={[0]} grade={3} readOnly />,
   )
+  expect(view.getAllByTestId("choice")).toHaveLength(3)
+  expect(view.queryByRole("button", { name: "Choose this" })).toBeNull()
+  expect(view.queryAllByRole("checkbox")).toHaveLength(0)
+  const heads = view.getAllByTestId("choice-head")
+  expect(heads[0]?.getAttribute("aria-expanded")).toBe("true")
+  rtl.fireEvent.click(heads[0] as HTMLElement)
+  expect(heads[0]?.getAttribute("aria-expanded")).toBe("false")
+  view.rerender(<ChoiceList {...base} choices={plain} recommended={[0]} grade={1} readOnly />)
   expect(view.queryAllByRole("button")).toHaveLength(0)
-  const rows = view.getAllByRole("listitem")
-  expect(rows).toHaveLength(3)
-  expect(rows[0]?.textContent).toBe("1RecommendedTwo rows")
-  expect(view.container.querySelector(".cl-list.inert")).not.toBeNull()
 })
 
 test("disabled rows cannot be chosen", () => {

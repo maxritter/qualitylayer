@@ -9,8 +9,10 @@ import { type ReactNode, useEffect, useRef, useState } from "react"
 import { FLOW_STEPS } from "../../core/flow.ts"
 import { answerLabel, type Item, type ItemAnswer } from "../../core/items.ts"
 import type { QuestionChoice } from "../../core/task/question.ts"
+import { useApprovedThere } from "../asked-there.ts"
 import type { TaskSurfaceProps } from "../interaction/props.ts"
 import { agentInfo } from "../model.ts"
+import { OutsideDecide } from "../OutsideDecide.tsx"
 import { InlineMarkdown } from "../reader/DocReader.tsx"
 import { ChoiceList } from "./ChoiceList.tsx"
 import {
@@ -205,6 +207,7 @@ export function DecisionCard({
   const stopped = goneOf(surface.task.live?.signals ?? null, Date.now()) !== null
   const composer = composerCopy(editing)
   const hasCall = meta.call !== undefined
+  const there = useApprovedThere(surface.task)
   const editingProps = editing ? { placeholder: "", onCancel: () => setEditing(null) } : {}
 
   return (
@@ -215,6 +218,7 @@ export function DecisionCard({
       data-testid="decision-card"
       data-item-id={item.id}
       onKeyDown={(event) =>
+        !there &&
         handleDecisionKeyDown({
           event,
           locked,
@@ -247,25 +251,30 @@ export function DecisionCard({
           idPrefix={`decision-${item.id}`}
           onChoose={(n) => (hasCall ? pick(n) : choose(meta.kinds[n] ?? "agree"))}
           disabled={locked}
+          readOnly={there}
           markdown={hasCall}
           label={hasCall ? "Your call" : "Choices"}
           testId={hasCall ? "focus-choice" : "decision-choice"}
         />
-        <QuestionComposer
-          id={`decision-note-${item.id}`}
-          label={composer.label}
-          showLabel={editing !== null}
-          words={note}
-          files={files}
-          field={field}
-          onWords={(words) => writeDraft(key, { words, writing: true })}
-          onFiles={(nextFiles) => writeDraft(key, { files: nextFiles, writing: true })}
-          busy={locked}
-          error={problem}
-          submit={() => void deliver(ownKind)}
-          sendLabel={composer.sendLabel}
-          {...editingProps}
-        />
+        {there ? (
+          <OutsideDecide agent={who} />
+        ) : (
+          <QuestionComposer
+            id={`decision-note-${item.id}`}
+            label={composer.label}
+            showLabel={editing !== null}
+            words={note}
+            files={files}
+            field={field}
+            onWords={(words) => writeDraft(key, { words, writing: true })}
+            onFiles={(nextFiles) => writeDraft(key, { files: nextFiles, writing: true })}
+            busy={locked}
+            error={problem}
+            submit={() => void deliver(ownKind)}
+            sendLabel={composer.sendLabel}
+            {...editingProps}
+          />
+        )}
         <DecisionFoot foot={foot} hasCall={hasCall} />
       </div>
     </section>

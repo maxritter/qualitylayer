@@ -13,7 +13,7 @@ The agents are done, so Verify turns to the person to review and ship. The final
 
 ## Hand over
 
-Announce what is ready; for approvals in the agent, present the `chat_review` picker. If the reply names a `wait` command, run it (in the background if your harness wakes on completion); otherwise end your turn and QualityLayer wakes you. A decision on either surface settles the same review.
+Announce what is ready; for approvals in the agent, present the `chat_review` picker. If the reply names a `wait` command, run it (in the background if your harness wakes on completion); otherwise end your turn and QualityLayer wakes you.
 
 ## While they review
 

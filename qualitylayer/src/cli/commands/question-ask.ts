@@ -31,7 +31,6 @@ import {
   NEVER,
   parsedQuestionJson,
   questionUrl,
-  standaloneQuestionCopy,
   terminalQuestions,
 } from "./question-shared.ts"
 
@@ -63,7 +62,7 @@ async function askInChat(
     id: question.id,
     number: question.number,
     question: question.question,
-    ...(await terminalQuestions(ctx, [question], how, standaloneQuestionCopy(task, question, how))),
+    ...(await terminalQuestions(ctx, [question], how)),
   })
 }
 

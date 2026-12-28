@@ -1,7 +1,7 @@
 // The place question: the first task started in an agent, with nothing chosen yet, asks once
 // where the person answers questions and approves. The pick is saved as both Workflow rows, so no
 // later task asks again, and this task moves to match. Its words are here; it is asked and recorded
-// like any other question, through the agent's picker, typed words or the App.
+// like any other question, through the agent's picker or typed words.
 
 import type { Ctx } from "../../ctx.ts"
 import { AGENT_NAMES, isNativeAgent } from "../agents/ids.ts"

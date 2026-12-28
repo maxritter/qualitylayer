@@ -276,6 +276,9 @@ export async function decideInCockpit(
   if (task === undefined) {
     throw new Error(`the Cockpit lists ${named.length} tasks (${waiting.length} waiting): name one`)
   }
+  // Only the place the task names takes the approval: a scripted task started for the terminal is set
+  // to the App first, as a person who wants to approve there would do in Settings.
+  await repo.run(["task", "set", "approvals=app", "--task", task.slug])
   const reply = await server.api(`/api/tasks/${encodeURIComponent(task.id)}/gate`, {
     method: "POST",
     body: JSON.stringify({

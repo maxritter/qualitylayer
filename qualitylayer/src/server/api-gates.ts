@@ -12,6 +12,7 @@ import { intakeOf } from "../core/task-flow.ts"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
 import { locate } from "./api-projects.ts"
 import { openChosenPullRequest } from "./api-ship.ts"
+import { refuseApprovedThere } from "./one-place.ts"
 import { buildGateWakeArgs, type FreshBuildLauncher, parseHandoverChoice } from "./plan-handover.ts"
 import { type HandoverChoice, wakeTaskSession } from "./task-wake.ts"
 
@@ -195,6 +196,8 @@ export async function postGate(
   const found = await locate(ctx, id)
   if (!found.ok) return found
   const { task } = found.data
+  const elsewhere = await refuseApprovedThere(ctx, task)
+  if (!elsewhere.ok) return elsewhere
   const ship = shipResult.data
   const shipping = await isShippingFinalGate(ctx, task, body.decision, ship)
   if (shipping && ship !== undefined) {

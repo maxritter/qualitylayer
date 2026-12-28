@@ -1,9 +1,11 @@
 import { useState } from "react"
 import { flattenItems, type Item, type ItemAnswer } from "../../core/items.ts"
+import { useApprovedThere } from "../asked-there.ts"
 import { FocusQuestion } from "../FocusQuestion.tsx"
 import type { TaskSurfaceProps } from "../interaction/props.ts"
 import { Disclosure } from "../kit/Fold.tsx"
 import { agentInfo, autonomous as agentsWork, fileOf, pendingGate, viewedStep } from "../model.ts"
+import { OutsideDecide } from "../OutsideDecide.tsx"
 import { runsOutside } from "../outside.ts"
 import { StepActions } from "../StepActions.tsx"
 import { NeedCard } from "../status/NeedCard.tsx"
@@ -88,6 +90,7 @@ function FinalGateTurn({
   onSaveAnswer: (item: Item, answer: ItemAnswer) => void
 }) {
   const { task, live } = props
+  const there = useApprovedThere(task)
   const approvalStep = {
     ...props.step,
     secondary: { kind: "comment" as const, label: "Give feedback" },
@@ -98,7 +101,7 @@ function FinalGateTurn({
   )
   return (
     <>
-      {outside ? (
+      {outside && !there ? (
         <OutsideBar
           testId="review-approval-outside"
           label="Agent location"
@@ -111,19 +114,23 @@ function FinalGateTurn({
         props={props}
         onAnswered={onSaveAnswer}
       >
-        {(itemsReady) => (
-          <StepActions
-            step={stepWithApproveDisabled(approvalStep, blocked || !itemsReady)}
-            busy={live.busy}
-            items={[...stepItems]}
-            answers={answers}
-            onApprove={() => live.decide("approved")}
-            onChanges={() => live.decide("changes")}
-            onComment={() => props.onSidebar("comments")}
-            onOpen={props.onOpen}
-            onCopy={props.onCopy}
-          />
-        )}
+        {(itemsReady) =>
+          there ? (
+            <OutsideDecide move="Approve" agent={agentInfo(task.session?.agent).name} />
+          ) : (
+            <StepActions
+              step={stepWithApproveDisabled(approvalStep, blocked || !itemsReady)}
+              busy={live.busy}
+              items={[...stepItems]}
+              answers={answers}
+              onApprove={() => live.decide("approved")}
+              onChanges={() => live.decide("changes")}
+              onComment={() => props.onSidebar("comments")}
+              onOpen={props.onOpen}
+              onCopy={props.onCopy}
+            />
+          )
+        }
       </ReviewDecisionQueue>
       {notes.length ? <FoundWhileChecking items={[...notes]} /> : null}
       {needs.length ? (
@@ -182,6 +189,7 @@ export function StepTurn(props: TaskSurfaceProps) {
   const { task, live } = props
   const [reviewAnswers, saveReviewAnswer] = useState<SavedAnswerMap>({})
   const outside = runsOutside(task)
+  const there = useApprovedThere(task)
   const step = viewedStep(props.view)
   const autonomous = agentsWork(task) || step === "implement"
   const stepItems = flattenItems(task.items ?? []).filter(
@@ -266,17 +274,21 @@ export function StepTurn(props: TaskSurfaceProps) {
         />
       ))}
       <footer>
-        <StepActions
-          step={stepWithApproveDisabled(props.step, blocked)}
-          busy={live.busy}
-          items={stepItems}
-          answers={answers}
-          onApprove={() => live.decide("approved")}
-          onChanges={() => live.decide("changes")}
-          onComment={() => props.onSidebar("comments")}
-          onOpen={props.onOpen}
-          onCopy={props.onCopy}
-        />
+        {gate && there ? (
+          <OutsideDecide move="Approve" agent={agent.name} />
+        ) : (
+          <StepActions
+            step={stepWithApproveDisabled(props.step, blocked)}
+            busy={live.busy}
+            items={stepItems}
+            answers={answers}
+            onApprove={() => live.decide("approved")}
+            onChanges={() => live.decide("changes")}
+            onComment={() => props.onSidebar("comments")}
+            onOpen={props.onOpen}
+            onCopy={props.onCopy}
+          />
+        )}
       </footer>
       <button
         type="button"

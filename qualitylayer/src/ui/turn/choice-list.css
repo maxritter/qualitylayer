@@ -265,18 +265,10 @@
   min-height: 112px;
 }
 
-/* The terminal's preview: the same rows, dashed and without controls. */
-.cl-list.inert {
-  gap: 4px;
+/* Asked in the agent's own window: a row is read here, so it does not answer the pointer. */
+.cl-pick.cl-read:hover {
+  border-color: var(--ql-border);
 }
-.cl-list.inert .cl-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 8px 10px;
-  border-style: dashed;
-  background: transparent;
-}
-.cl-list.inert .cl-label {
-  color: var(--ql-text-muted);
+.cl-pick.cl-read.rec:hover {
+  border-color: var(--ql-accent-line);
 }

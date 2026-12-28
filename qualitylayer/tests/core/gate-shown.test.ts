@@ -64,7 +64,7 @@ async function finalGate(running: boolean, answers: "app" | "terminal" = "app") 
   return { mem, ctx, task, gate }
 }
 
-test("a typed approval counts immediately from when the final gate opened (dual-surface)", async () => {
+test("a typed approval counts immediately from when the final gate opened", async () => {
   const { mem, ctx, task, gate } = await finalGate(true)
   expect(await approvalFloor(ctx, task, gate)).toBe(gate.opened)
   await markGateShown(ctx, task)

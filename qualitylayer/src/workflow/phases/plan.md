@@ -31,7 +31,7 @@ Ask early, right after reading the touched code, in order of impact: problem/goa
 2. Run `qualitylayer plan draft --json`.
 3. Run `qualitylayer gate open plan --json` at once; while a Plan review (`reviews`) runs, the person can read, and Approve asks whether to wait for the review or approve anyway. When the review or a design check reports, read it in `{reviews_dir}/`, write `Answer: Taken · …` or `Answer: Kept · …` under each finding, change the agreement, the design and the page wherever you took one, and open the gate again.
 4. In `verify-only` or `autonomous` gate mode, once `gate open plan` returns `autoApproved: true`, do not wait for the person: follow its reply.
-5. Otherwise announce the Plan; for approval in the agent, present the `chat_review` picker. If the reply names a `wait` command, run it (in the background if your harness wakes on completion); otherwise end your turn and QualityLayer wakes you.
+5. Otherwise announce the Plan; with a `chat_review` in the reply, present that picker, else the App asks and you do not. Write no second plan in your harness's own plan view. If the reply names a `wait` command, run it (in the background if your harness wakes on completion); otherwise end your turn and QualityLayer wakes you.
 6. On a wake, run `qualitylayer next --json` and follow its reply. Respect native permission denials. Later changes to approved scope go through `qualitylayer plan amend --by agent --note "<what changed, and why>"`; one the person agreed to, in the chat or the App, takes `--by user` and `--asked "<their exact words>"`.
 
 If the person asks for a plain prompt instead, run `qualitylayer task handback "<reason>" --prompt "<prompt>"`.

@@ -90,6 +90,7 @@ export function AskingHeader({
   counted,
   live,
   actions,
+  there,
   onChangeMember,
 }: {
   nativePresentation?: string
@@ -97,6 +98,7 @@ export function AskingHeader({
   questionId: string
   counted: string
   live: boolean
+  there: boolean
   actions?: QuestionActions
   onChangeMember: (id: string) => void
 }) {
@@ -109,7 +111,7 @@ export function AskingHeader({
       ) : null}
       <span className="qbc-yt">
         <i aria-hidden="true" />
-        Your turn
+        {there ? "Asked in your agent" : "Your turn"}
       </span>
       {batch != null ? (
         <BatchStrip
@@ -131,17 +133,7 @@ export function AskingHeader({
   )
 }
 
-function AskingStopNotice({
-  phase,
-  who,
-  terminalPreferred,
-  resume,
-}: {
-  phase: Phase
-  who: string
-  terminalPreferred: boolean
-  resume: string
-}) {
+function AskingStopNotice({ phase, who, resume }: { phase: Phase; who: string; resume: string }) {
   if (phase.kind === "ended") {
     return (
       <div className="fq-stop" data-testid="focus-ended">
@@ -150,14 +142,8 @@ function AskingStopNotice({
           {who}'s session ended at {hhmm(phase.at)}
         </div>
         <p>
-          {terminalPreferred ? (
-            "You can still answer here. The answer stays with this task."
-          ) : (
-            <>
-              You can still answer. Your answer is kept, and {who} reads it first when you continue
-              the task in any session:
-            </>
-          )}
+          You can still answer. Your answer is kept, and {who} reads it first when you continue the
+          task in any session:
         </p>
         <ContinueCommand command={resume} />
       </div>
@@ -170,15 +156,7 @@ function AskingStopNotice({
           <UnplugIcon aria-hidden="true" />
           You stopped {who} while it waited
         </div>
-        <p>
-          {terminalPreferred ? (
-            "You can still answer here. The answer stays with this task."
-          ) : (
-            <>
-              Answer here. {who} takes it with your next message in its window, whatever you type.
-            </>
-          )}
-        </p>
+        <p>Answer here. {who} takes it with your next message in its window, whatever you type.</p>
       </div>
     )
   }
@@ -189,7 +167,7 @@ export function AskingMetaAndNotices({
   settles,
   settlesWord,
   goTo,
-  terminalPreferred,
+  there,
   phase,
   looking,
   running,
@@ -203,7 +181,8 @@ export function AskingMetaAndNotices({
   settles: string | null
   settlesWord: string
   goTo: () => void
-  terminalPreferred: boolean
+  /** The agent asks it in its own window: nothing here says that it waits or stopped. */
+  there: boolean
   phase: Phase
   looking: boolean
   running: boolean
@@ -226,7 +205,7 @@ export function AskingMetaAndNotices({
             </button>
           </span>
         ) : null}
-        {terminalPreferred && phase.kind === "waiting" ? null : (
+        {there ? null : (
           <span
             className={looking ? "qbc-live busy" : running ? "qbc-live" : "qbc-live off"}
             data-testid="focus-waiting"
@@ -236,12 +215,7 @@ export function AskingMetaAndNotices({
           </span>
         )}
       </div>
-      <AskingStopNotice
-        phase={phase}
-        who={who}
-        terminalPreferred={terminalPreferred}
-        resume={resume}
-      />
+      {there ? null : <AskingStopNotice phase={phase} who={who} resume={resume} />}
       {found !== undefined ? (
         <div className={updated ? "qbc-found ir-fresh" : "qbc-found"} data-testid="focus-found">
           <div className="h">

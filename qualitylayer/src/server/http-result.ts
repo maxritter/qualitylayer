@@ -9,6 +9,7 @@ const STATUS = new Map<HarnessError["code"], number>([
   ["open_failed", 502],
   ["group_required", 400],
   ["no_gate", 409],
+  ["held", 409],
   ["review_pending", 409],
   ["groups_changed", 409],
   ["team_email_off", 409],

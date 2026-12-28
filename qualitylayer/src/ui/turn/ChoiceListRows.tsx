@@ -162,6 +162,8 @@ type SharedRowProps = {
   theme: string
   testId: string
   disabled: boolean
+  /** The agent asks it in its own window: the row is read here, and answered there. */
+  readOnly?: boolean | undefined
   markdown: boolean
   isOpen: boolean
   screen: ((reference: string) => ReactNode) | undefined
@@ -235,7 +237,8 @@ export function InteractiveChoiceRow(props: SharedRowProps) {
     multi,
     chosen,
   } = props
-  if (multi !== undefined && row.choice.words !== true) {
+  const { readOnly = false } = props
+  if (!readOnly && multi !== undefined && row.choice.words !== true) {
     return <MultiChoiceRow {...props} multi={multi} />
   }
   const common = {
@@ -243,7 +246,14 @@ export function InteractiveChoiceRow(props: SharedRowProps) {
     "data-index": row.index,
     "data-recommended": row.recommended ? "true" : undefined,
   }
-  const shortcut = row.key <= 9 ? String(row.key) : undefined
+  const shortcut = !readOnly && row.key <= 9 ? String(row.key) : undefined
+  if (!row.details && readOnly)
+    return (
+      <div className={rowClass("cl-row cl-pick cl-read", row, false)} {...common}>
+        <span className="cl-key">{row.key}</span>
+        <ChoiceCopy row={row} gist={false} markdown={markdown} />
+      </div>
+    )
   if (!row.details) {
     return (
       <button
@@ -281,18 +291,20 @@ export function InteractiveChoiceRow(props: SharedRowProps) {
       </button>
       {isOpen ? (
         <ChoiceBody row={row} id={id} theme={theme} testId={testId} screen={screen}>
-          <div className="cl-go">
-            <button
-              type="button"
-              className={row.recommended ? "q-btn primary" : "q-btn"}
-              disabled={disabled}
-              data-testid={`${testId}-choose`}
-              onClick={() => onChoose?.(row.index)}
-            >
-              <CheckIcon aria-hidden="true" />
-              Choose this
-            </button>
-          </div>
+          {readOnly ? null : (
+            <div className="cl-go">
+              <button
+                type="button"
+                className={row.recommended ? "q-btn primary" : "q-btn"}
+                disabled={disabled}
+                data-testid={`${testId}-choose`}
+                onClick={() => onChoose?.(row.index)}
+              >
+                <CheckIcon aria-hidden="true" />
+                Choose this
+              </button>
+            </div>
+          )}
         </ChoiceBody>
       ) : null}
     </div>

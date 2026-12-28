@@ -4,7 +4,7 @@ During Implement and Verify, the agent handles in-scope review findings and leav
 
 ## Picking up a standalone Implement answer
 
-When an Implement question is asked in the terminal, the person can answer in the agent's chat or choose **Answer here instead** in the App. For an App answer, use `qualitylayer question poll --task <task> --json` and match the question ID in `answered_meanwhile`. Poll picks up all unread answers for that task once. Use the saved answer without asking for it again.
+When an Implement question is asked in the terminal, the person answers in the agent's chat. The App takes the answer only once that session has ended. For an App answer, use `qualitylayer question poll --task <task> --json` and match the question ID in `answered_meanwhile`. Poll picks up all unread answers for that task once. Use the saved answer without asking for it again.
 
 The terminal ask and re-ask replies name this move. A closed `question answered` refusal points to the same command when the answer came through the App. Record new human words given in the agent's chat with `question answered --id <question-id>`. A saved App answer keeps the authority of the person's original choice.
 
@@ -57,11 +57,16 @@ The current answer projection carries its independently bound digest explicitly.
 
 Current-format App mutations carry one stable action identity per person's action, reused for its transport retries. It identifies the saved record and never proves approval or native consumption. A retry of an earlier action after a later withdrawal returns its historical result without reactivating authority. Even an unsent withdrawal retains an inert action record so its own later retry cannot withdraw a newer answer. Answer and word-agreement updates share the existing answer transaction; retry reconciles an incomplete word update only while that action remains current. Current-format activation requires the matching App request transport.
 
-## Dual-surface decisions & event-driven wake · approved 7 December 2026
+## One place asks · Max, 28 December 2026
 
-Questions, Plan approval, Verify approval, and Verify feedback are always actionable in both the App UI and the agent's own chat/CLI. The mutually exclusive `answers` / `approvals` surface lock (`OutsideBar` read-only walls and `approvalFloor = Infinity`) is retired: whichever surface records a valid decision first wins atomically under the task lock and updates the other immediately.
+The person sets one place for questions (`answers`) and one for approvals (`approvals`): the App or their own agent. Only that place asks. This replaces the rule of 7 December, under which both places took the same decision.
 
-After writing the review summary, when the gate directs the person to the App, the agent announces the review and ends its turn without opening a second blocking picker. The same decision remains available in chat.
+- **In the App:** the agent says in one line that something waits there, opens no picker and prints no question. It writes no second plan in a plan view of its own harness, whose Start button would ask again.
+- **In my own agent:** the agent's picker asks. The App shows the same question, Plan or result to read, without controls to answer or approve, and one button that leads to the agent (**Answer in Claude Code**, **Approve in Claude Code**). The server refuses an answer or approval sent from a page all the same (`src/core/task/asked-there.ts`, `src/server/one-place.ts`).
+- **When that agent's session has ended,** nobody is left to ask there, so the App takes the answer or the approval. An interrupted turn is not an ended session.
+- Marks and comments on a page stay possible in the App at any time. A task started in the App always asks in the App.
+
+## Event-driven wake · approved 7 December 2026
 
 Opening a gate or asking questions ends the agent's turn cleanly without requiring a blocking `qualitylayer wait` loop. App mutations (`POST /gate`, `POST /turn/answer`, `POST /verify-feedback`, `POST /needs`) invoke the server wake coordinator (`task-wake.ts`): live idle managed runs receive the structured update directly, stopped/idle-exited managed runs auto-resume on their recorded `nativeSession`, and external IDE/terminal sessions receive durable hook pickup (`pending-wake.json` on the next `UserPromptSubmit` / `PreToolUse` / `Stop` hook) alongside one-click **Continue in QualityLayer** session takeover.
 
@@ -71,20 +76,20 @@ A session outside the App has no such wake, so its reply names a wait: `question
 
 Tasks support three explicit gate modes (`two-gates` default, `verify-only` skipping Plan approval once `plan draft` passes with no open human questions, and `autonomous` running end-to-end through Verify without blocking gates).
 
-## Questions in the App when the terminal is preferred
+## Questions asked in the person's own agent
 
 A terminal-configured question returns its existing single native picker request to the
-lead. Presenting it is still the lead's job. The App offers the same actionable question
-at once, bound to its stable identity and specific revision. Choosing the App for one
-answer leaves the terminal preference for the next question. Question placement and the
-two existing approval places remain distinct.
+lead. Presenting it is still the lead's job. The App shows the same question to read, bound
+to its stable identity and specific revision, and takes an answer only once the asking
+session has ended. The place for questions and the place for approvals are set apart from
+each other.
 
 A native presentation state requires a matching native record for the bound question,
 session, exact text and choices, and current asked time. Saving an open question, printing
 picker instructions or receiving hook arguments is not presentation evidence. A matched
-native picker result and a signed-in owner answer compete for the same current question.
-The first valid saved answer wins. A late answer reads its exact receipt or refreshes
-the changed question. A terminal-preferred App answer goes through the existing
+native picker result settles the current question; an owner's App answer does so only after
+the asking session ended. A late answer reads its exact receipt or refreshes
+the changed question. Such an App answer goes through the existing
 authenticated poll or wait pickup, keeping its identity across retries without repeating
 the native ask. Saved, native presentation, picked up and acted remain distinct.
 An absent terminal action neither closes the question nor creates a result.

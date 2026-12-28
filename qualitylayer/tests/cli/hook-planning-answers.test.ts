@@ -230,7 +230,7 @@ for (const agent of ["claude-code", "codex", "pi", "opencode"] as const) {
     expect(await f.invoke()).toBeNull()
     await f.ctx.fs.atomicWrite(owner, previous)
     await patchReadme(f.ctx, f.task, { answers: "terminal" })
-    // Dual-surface: App updates are delivered to terminal/IDE sessions too so they never stall.
+    // An answer saved in the App before the task moved to its agent still reaches the session.
     expect(await f.invoke()).toContain(`--batch ${f.batch}`)
     await patchReadme(f.ctx, f.task, { answers: "app" })
     expect(await f.invoke(f.session, "PostToolUse")).toBeNull()

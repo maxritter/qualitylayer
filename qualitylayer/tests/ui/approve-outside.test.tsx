@@ -1,5 +1,5 @@
-// Owner approval stays in the App even while its agent runs outside. Native gate transport
-// questions never add a second approval form; genuine questions and gate locks remain binding.
+// One place asks for an approval: the App, or the agent's own window while that agent is there. Native
+// gate transport questions never add a second approval form; genuine questions and gate locks remain binding.
 
 import { afterAll, afterEach, expect, mock, test } from "bun:test"
 import type { Item } from "../../src/core/items.ts"
@@ -418,7 +418,7 @@ test("a task that runs in the App shows Approve Plan without a feedback button",
   expect(decide).toHaveBeenCalledWith("approved")
 })
 
-test("the Plan's calls remain answerable in the App for both terminal and app tasks (dual-surface)", async () => {
+test("a call of the Plan is answered in the App or in the agent, never in both", async () => {
   const { spyOn } = await import("bun:test")
   const { YourTurn } = await import("../../src/ui/turn/YourTurn.tsx")
   const { api, interactionApi } = await import("../../src/ui/api.ts")
@@ -435,10 +435,7 @@ test("the Plan's calls remain answerable in the App for both terminal and app ta
   }
   const refresh = spyOn(interactionApi, "task").mockImplementation(async () => ({ turn }) as never)
   try {
-    for (const [answers, card] of [
-      ["terminal", true],
-      ["app", true],
-    ] as const) {
+    for (const answers of ["terminal", "app"] as const) {
       const { surface } = surfaceOf(answers, {}, items)
       publishServerTurn(surface.task.id, turn)
       const view = rtl.render(
@@ -455,7 +452,12 @@ test("the Plan's calls remain answerable in the App for both terminal and app ta
           } as unknown as TaskSurfaceProps)}
         />,
       )
-      await rtl.waitFor(() => expect(view.queryByTestId("decision-card") !== null).toBe(card))
+      await rtl.waitFor(() => expect(view.queryByTestId("decision-card")).not.toBeNull())
+      const there = answers === "terminal"
+      expect(view.queryByTestId("decide-outside") !== null).toBe(there)
+      expect(view.queryAllByRole("textbox")).toHaveLength(there ? 0 : 1)
+      for (const choice of view.getAllByTestId("focus-choice"))
+        expect(choice.tagName).toBe(there ? "DIV" : "BUTTON")
       view.unmount()
     }
   } finally {
@@ -463,7 +465,7 @@ test("the Plan's calls remain answerable in the App for both terminal and app ta
   }
 })
 
-test("a ready owner Review can be approved in the App while the agent stays outside", async () => {
+test("a Review whose agent asks for the approval has no Approve in the App; one of the App's has", async () => {
   const { StepTurn } = await import("../../src/ui/steps/StepTurn.tsx")
   const reviewSurface = (answers: "app" | "terminal") => {
     const onSidebar = mock()
@@ -499,16 +501,11 @@ test("a ready owner Review can be approved in the App while the agent stays outs
   }
   const outside = reviewSurface("terminal")
   const view = rtl.render(<StepTurn {...outside.props} />)
-  const bar = view.getByTestId("review-approval-outside")
-  expect(bar.textContent).toContain("without moving the agent")
-  expect((view.getByRole("button", { name: "Approve" }) as HTMLButtonElement).disabled).toBe(false)
-  expect(view.queryByRole("button", { name: /Request changes/ })).toBeNull()
-  expect(view.queryByRole("button", { name: "Continue in QualityLayer" })).toBeNull()
-  rtl.fireEvent.click(view.getByRole("button", { name: "Approve" }))
-  expect(outside.props.live.decide).toHaveBeenCalledWith("approved")
-  expect(outside.onSidebar).not.toHaveBeenCalled()
+  expect(view.getByTestId("decide-outside").textContent).toStartWith("Approve in ")
+  expect(view.queryByRole("button", { name: /Approve|Request changes|feedback/ })).toBeNull()
+  expect(view.queryByTestId("review-approval-outside")).toBeNull()
   view.unmount()
   const inApp = rtl.render(<StepTurn {...reviewSurface("app").props} />)
-  expect(inApp.queryByTestId("review-approval-outside")).toBeNull()
+  expect(inApp.queryByTestId("decide-outside")).toBeNull()
   expect(inApp.getByRole("button", { name: "Approve" })).toBeTruthy()
 })

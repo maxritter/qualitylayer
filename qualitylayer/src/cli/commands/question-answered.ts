@@ -26,6 +26,7 @@ import { askedInAgent } from "../../core/task/sides.ts"
 import type { Task } from "../../core/task/store.ts"
 import { requiresChoice, typedAnswer, typedChoiceRefusal } from "../../core/task/typed-choice.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
+import { pickedAnswer } from "./question-picked.ts"
 import { closedQuestionMessage, type Host } from "./question-shared.ts"
 
 type LoadedBatch = Awaited<ReturnType<typeof readBatch>>
@@ -96,7 +97,7 @@ async function resolvePendingAnswerTarget(
     ])
   return err({
     code: "bad_args",
-    message: closedQuestionMessage(task, id, batch?.questions.some((q) => q.id === id) ?? false),
+    message: closedQuestionMessage(id),
   })
 }
 
@@ -172,7 +173,7 @@ async function recordAppAskedAnswer(
     return err({ code: "bad_args", message: ASK_REFUSAL })
   const inBatch = Boolean(id && batch?.questions.some((q) => q.id === id))
   if (id && !inBatch && (await openQuestion(ctx, task))?.id !== id)
-    return err({ code: "bad_args", message: closedQuestionMessage(task, id, false) })
+    return err({ code: "bad_args", message: closedQuestionMessage(id) })
   const closed = inBatch
     ? await answerBatchInChat(ctx, task, id as string, raw)
     : await answerQuestion(ctx, task, raw, { via: "chat" })
@@ -192,6 +193,8 @@ export async function answeredQuestionCmd(
   raw: string,
   id: string | undefined,
 ): Promise<Result<unknown>> {
+  const picked = await pickedAnswer(ctx, task, raw, id)
+  if (picked !== null) return picked
   const batch = id ? await readBatch(ctx, task) : null
   const pending = await resolvePendingAnswerTarget(ctx, task, id, batch)
   if (!pending.ok) return pending

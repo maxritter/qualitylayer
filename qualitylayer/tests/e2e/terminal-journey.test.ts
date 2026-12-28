@@ -179,13 +179,13 @@ for (const agent of ["claude-code", "codex", "pi", "opencode"] as const) {
               `/api/tasks/${encodeURIComponent(taskId as string)}/question/answer`,
               { method: "POST", body: JSON.stringify({ id: "concurrent", choice: 2 }) },
             )
-            expect(answer.status).toBe(200)
-            expect((await original(["question", "poll"])).json.answered_meanwhile).toEqual(
-              expect.arrayContaining([
-                expect.objectContaining({ id: "concurrent", choice: "Third" }),
-              ]),
-            )
+            // Only the agent asks here: the App takes no answer, and the one given here counts.
+            expect(answer.status).toBe(409)
             expect((await original(["question", "poll"])).json.answered_meanwhile).toBeUndefined()
+            await f.user("3")
+            expect(
+              (await original(["question", "answered", "3", "--id", "concurrent"])).json.ok,
+            ).toBe(true)
             const ref = await resolveRepo(f.ctx)
             if (!ref.ok) throw new Error(ref.error.message)
             const task = await loadTask(f.ctx, ref.data, slug)

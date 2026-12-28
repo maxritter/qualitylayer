@@ -1,17 +1,25 @@
 // What was handed to the fresh checks of a task's artifacts: the drafts, the helpers and their pictures.
 import { join } from "node:path"
 import type { Ctx } from "../ctx.ts"
+import { secondViewWidth } from "./artifact/check.ts"
 import { takeStoredName } from "./artifact/stored-state.ts"
 import { REVIEWS_DIR } from "./docs/names.ts"
 import type { Task } from "./task/store.ts"
 
-/** The widths and themes every artifact is looked at in. */
-export const SHOTS = [
-  { width: 1440, theme: "light" },
-  { width: 1440, theme: "dark" },
-  { width: 390, theme: "light" },
-  { width: 390, theme: "dark" },
-] as const
+type Shot = { width: number; theme: "light" | "dark" }
+
+const WIDE = 1440
+const inBothThemes = (widths: readonly number[]): Shot[] =>
+  widths.flatMap((width) => [
+    { width, theme: "light" as const },
+    { width, theme: "dark" as const },
+  ])
+
+/** The widths and themes a page is looked at in: wide and phone, or two desktop widths for a desktop product. */
+export const shotsOf = (html: string): Shot[] => inBothThemes([WIDE, secondViewWidth(WIDE, html)])
+
+/** Every picture a check can have left, at whichever widths the page had then. */
+const ANY_SHOTS = inBothThemes([WIDE, 1024, 390])
 
 /** An artifact's review, from the task folder. */
 export const artifactReviewFile = (name: string): string => `${REVIEWS_DIR}/artifact-${name}.md`
@@ -60,8 +68,7 @@ export async function offered(
   }
 }
 
-export const pictureFile = (name: string, shot: (typeof SHOTS)[number]) =>
-  `${name}-${shot.width}-${shot.theme}.png`
+export const pictureFile = (name: string, shot: Shot) => `${name}-${shot.width}-${shot.theme}.png`
 
 async function clearPriorPictures(
   ctx: Ctx,
@@ -72,7 +79,8 @@ async function clearPriorPictures(
   const left = await ctx.fs.readdir(dir).catch(() => [] as string[])
   const stale = left.filter((file) =>
     names.some(
-      (name) => file.startsWith(`${name}--`) || SHOTS.some((s) => file === pictureFile(name, s)),
+      (name) =>
+        file.startsWith(`${name}--`) || ANY_SHOTS.some((s) => file === pictureFile(name, s)),
     ),
   )
   await Promise.all(stale.map((file) => ctx.fs.remove(join(dir, file)).catch(() => {})))

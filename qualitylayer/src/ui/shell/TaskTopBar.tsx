@@ -5,9 +5,12 @@
 import { ArrowLeftIcon } from "lucide-react"
 import { type ReactNode, useCallback } from "react"
 import { createPortal } from "react-dom"
+import { useApprovedThere, useAskedThere } from "../asked-there.ts"
 import { type TaskCards, useTaskCards } from "../board/use-task-card.ts"
+import { agentName } from "../focus-question-model.ts"
 import { parseRoute } from "../hooks-route.ts"
 import { MainShortcutWaits } from "../kit/StepLine.tsx"
+import { OutsideDecide } from "../OutsideDecide.tsx"
 import { closeCode, openReviewWorkspace, useCodeOpen } from "../review-workspace/open.ts"
 import { useTaskCode } from "../review-workspace/useTaskCode.ts"
 import { useProjectFacts } from "../sidebar/look-context.tsx"
@@ -99,6 +102,10 @@ function Decision({ props, gate }: { props: OwnerBarProps; gate: GateState }) {
   const { task, live, api, reload } = props
   const turn = useTurnSnapshot(task.id)
   const { planApproval, reviewApproval, stageHold: hold } = gate
+  const there = useApprovedThere(task)
+  // A publication is the App's own act; every other decision is made where the agent asks for it.
+  if (there && (planApproval || reviewApproval || (hold !== null && hold.gate.kind !== "publish")))
+    return <OutsideDecide move="Approve" agent={agentName(task, undefined)} />
   return (
     <>
       {planApproval ? (
@@ -182,7 +189,9 @@ function FirstRow({
   useTellPanel(now)
   // An artifact is only read here; beside a step's own file its decision stays.
   const decides = place !== "artifact"
+  const asksThere = useAskedThere(task, useTurnSnapshot(task.id)?.questions ?? [])
   const reads = {
+    askedIn: asksThere ? agentName(task, undefined) : undefined,
     viewed: decides ? gate.step : null,
     stage: decides ? (stage ?? null) : null,
     approving: gate.planApproval,

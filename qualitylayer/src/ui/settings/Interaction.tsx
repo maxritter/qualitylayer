@@ -290,7 +290,7 @@ export function InteractionTab({
         <SettingRow
           icon={<MessageCircleQuestionMarkIcon className="size-[15px]" />}
           label="Answer questions in"
-          hint="For tasks started in your own agent. You can always answer in the App."
+          hint="For tasks started in your own agent. Only this place asks."
         >
           <Choice
             label="Answer questions in"
@@ -302,7 +302,7 @@ export function InteractionTab({
         <SettingRow
           icon={<BadgeCheckIcon className="size-[15px]" />}
           label="Approve in"
-          hint="You can approve in either place. The first approval counts."
+          hint="Only this place takes your approval. The pages stay in the App."
         >
           <Choice
             label="Approve in"

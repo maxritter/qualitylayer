@@ -1,6 +1,6 @@
-// Per-item answers of a task whose agent runs in the terminal: the decision and its options show,
-// nothing acts, and one quiet line says where it is decided. A task that runs in the App keeps its
-// buttons.
+// Per-item answers of a task whose agent asks in its own window: the decision and its options show,
+// nothing acts, and one quiet line says where it is decided. A task that asks in the App keeps its
+// buttons, and so does one whose agent is gone.
 
 import { afterAll, afterEach, expect, mock, test } from "bun:test"
 import type { Item } from "../../src/core/items.ts"
@@ -36,12 +36,11 @@ const stepProps = (answers: "app" | "terminal") =>
     reload: mock(),
   }) as unknown as TaskSurfaceProps
 
-test("a step item stays interactive in the App even when the task runs in the terminal", () => {
-  const props = stepProps("terminal")
-  const view = rtl.render(<StepItem item={item} props={props} />)
+test("a step item the agent asks about is read in the App, and answered there", () => {
+  const view = rtl.render(<StepItem item={item} props={stepProps("terminal")} />)
   expect(view.getByRole("heading", { name: /The retry path never logs/ })).toBeTruthy()
-  expect(view.queryByTestId("decide-outside")).toBeNull()
-  expect(view.getAllByRole("button").length).toBeGreaterThan(1)
+  expect(view.getByTestId("decide-outside").textContent).toContain("Decide in your own agent")
+  expect(view.queryAllByRole("button")).toHaveLength(0)
 })
 
 test("a step item of a task that runs in the App keeps its buttons", () => {

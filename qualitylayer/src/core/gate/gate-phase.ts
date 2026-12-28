@@ -250,8 +250,6 @@ export async function markGateShown(ctx: Ctx, task: Task): Promise<void> {
 
 /**
  * Where an approval typed in chat must come after to count: always from when the gate opened.
- * Both the App UI and the agent's own chat accept approvals interchangeably; the first recorded
- * decision wins atomically under the gate lock.
  */
 export async function approvalFloor(_ctx: Ctx, _task: Task, gate: GateFile): Promise<number> {
   return gate.opened

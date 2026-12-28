@@ -15,7 +15,6 @@ import {
 import { sessionVariables } from "../../src/core/agents/detect.ts"
 import type { NativeAgent } from "../../src/core/agents/ids.ts"
 import { keyOf } from "../../src/core/task/binding.ts"
-import { answerQuestion } from "../../src/core/task/question.ts"
 import { createTask, patchReadme, type Task } from "../../src/core/task/store.ts"
 import { realCtx } from "../../src/ctx.ts"
 import { type World, world } from "../helpers/lastingWorld.ts"
@@ -270,19 +269,7 @@ describe("a build question asked in the agent's chat", () => {
           again.then_do.indexOf("pass chat_questions.calls unchanged"),
         )
         expect(again.chat_questions.calls).toEqual(first.chat_questions.calls)
-        if (stage === "implement") {
-          for (const reply of [first, again]) {
-            expect(reply.then_do).toContain(
-              `qualitylayer question poll --task ${f.task.slug} --json`,
-            )
-            expect(reply.then_do).toContain("answered_meanwhile")
-            expect(reply.then_do).toContain("all unread answers for the task once")
-            expect(reply.then_do).toContain("Use the saved answer without asking for it again")
-          }
-        } else {
-          expect(first.then_do).not.toContain("answered_meanwhile")
-          expect(again.then_do).not.toContain("answered_meanwhile")
-        }
+        for (const reply of [first, again]) expect(reply.then_do).not.toContain("the App")
         expect((await questionCmd(f.cli, ["cancel", "--id", id])).ok).toBe(true)
         // Once the question is gone, so is its way through the guard.
         if (stage === "implement")
@@ -291,43 +278,6 @@ describe("a build question asked in the agent's chat", () => {
           )
       }
     })
-
-  test("a closed question points to task-wide pickup and preserves the App answer", async () => {
-    const picker = PICKERS[0]
-    if (!picker) throw new Error("The Claude Code question fixture is missing")
-    const f = await fixture(picker, "standalone-app-answer")
-    await f.stage("implement")
-    const id = "app-answered"
-    await f.ask(question(id))
-    expect(
-      await answerQuestion(f.ctx, f.task, "Leave it for Review", { via: "app" }),
-    ).toMatchObject({ ok: true, data: { closed: true } })
-
-    const refused = await questionCmd(f.cli, ["answered", "--id", id, "Push it"])
-    expect(refused).toMatchObject({ ok: false, error: { code: "bad_args" } })
-    if (refused.ok) throw new Error("The closed question accepted an answer")
-    expect(refused.error.message).toStartWith("that question id is not open; nothing changed")
-    expect(refused.error.message).toContain("If the person answered in the App")
-    expect(refused.error.message).toContain(
-      `qualitylayer question poll --task ${f.task.slug} --json`,
-    )
-    expect(refused.error.message).toContain("answered_meanwhile")
-    expect(refused.error.message).toContain("all unread answers for the task once")
-    expect(refused.error.message).toContain("Use the saved answer without asking for it again")
-    expect(await questionCmd(f.cli, ["answered", "--id", "unknown", "Push it"])).toMatchObject({
-      ok: false,
-      error: { code: "bad_args", message: refused.error.message },
-    })
-
-    const read = await questionCmd(f.cli, ["poll"])
-    expect(read).toMatchObject({
-      ok: true,
-      data: { answered_meanwhile: [{ id, choice: "Leave it for Review" }] },
-    })
-    const repeated = await questionCmd(f.cli, ["poll"])
-    if (!repeated.ok) throw new Error(repeated.error.message)
-    expect(repeated.data).not.toHaveProperty("answered_meanwhile")
-  })
 
   for (const picker of PICKERS)
     test(`${picker.agent}: Verify's exit question is asked once, never holds the build, and its picker call passes the guard`, async () => {

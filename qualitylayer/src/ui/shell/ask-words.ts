@@ -18,6 +18,8 @@ export type ReadsNow = {
   viewed: string | null
   stage: string | null
   approving: boolean
+  /** The agent that asks the open questions in its own window: they are answered there, and only read here. */
+  askedIn?: string | undefined
 }
 
 const SHORT: Partial<Record<TaskAttention["kind"], string>> = {
@@ -81,6 +83,9 @@ const SAID: Partial<Record<TaskAttention["kind"], (summary: string) => string>> 
   "build-start": () => "Ready to build",
 }
 
+const inAgentsWindow = (summary: string, agent: string): string =>
+  `${summary.replace(/ waiting$/, "").replace(/^Question$/, "A question")} in ${agent}`
+
 const shortOf = ({ kind, summary }: TaskAttention): string =>
   kind === "questions" ? summary.replace(/ waiting$/, "") : (SHORT[kind] ?? "Your turn")
 
@@ -93,6 +98,8 @@ export function askWords(
   const { kind, summary, actionLabel, urgent } = attention
   const short = shortOf(attention)
   const tone = urgent ?? (DANGER.has(kind) ? "danger" : "amber")
+  if (kind === "questions" && reads.askedIn !== undefined)
+    return { words: inAgentsWindow(summary, reads.askedIn), short, action: "Show", tone }
   const approves = kind in APPROVAL_STEP || kind === "factory-gate"
   if (decidedHere(attention, reads))
     // The decision asks for the Plan right beside it; that there is none is said here.

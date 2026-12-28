@@ -20,6 +20,7 @@ import { BatchMoreBanner } from "./QuestionBatchParts.tsx"
 import {
   BatchCardHeader,
   liveWordsOf,
+  QuestionAskedThere,
   QuestionBatchActionsSection,
   QuestionBatchIntro,
   settleOpener,
@@ -115,7 +116,7 @@ export function QuestionBatch({
   live,
   resume,
   onCancelMore,
-  terminalPreferred = false,
+  there,
 }: {
   turn: TurnSnapshot
   send: (answer: BatchAnswer, files?: File[]) => boolean | Promise<boolean>
@@ -130,7 +131,8 @@ export function QuestionBatch({
   live?: LiveSignals | null
   resume?: string
   onCancelMore?: (batch: string, id: string) => unknown
-  terminalPreferred?: boolean
+  /** The agent asks these in its own window now: they are read here, not answered. */
+  there?: boolean
 }) {
   const batch = turn.batch as Batch
   const card = useRef<HTMLElement | null>(null)
@@ -219,7 +221,7 @@ export function QuestionBatch({
     const target = neighbourOf(shown, question.id, direction)
     if (target) focusQuestion(target.id)
   }
-  const onKey = buildBatchKeyHandler({
+  const keys = buildBatchKeyHandler({
     question,
     card,
     moreState,
@@ -237,7 +239,8 @@ export function QuestionBatch({
     takeAllRecommendations: () => void dispatch.takeAllRecommendations(),
     answer: dispatch.answer,
   })
-  shortcut.current = onKey
+  const onKey = there ? undefined : keys
+  shortcut.current = onKey ?? null
 
   const stepLabel = FLOW_STEPS.find((step) => step.id === batch.step)?.label ?? "Plan"
   const left = turn.questions.length
@@ -262,6 +265,7 @@ export function QuestionBatch({
           presented={turn.nativeQuestions?.[question.id]}
           canShow={canShow}
           onFocusQuestion={focusQuestion}
+          there={there}
         />
         <div className="qbc-question" data-testid="batch-question" data-question-id={question.id}>
           <BatchMoreBanner
@@ -284,37 +288,47 @@ export function QuestionBatch({
             update={update}
             pointWords={pointWordsOf(turn, question)}
             openSettles={settleOpener(question, planDoc, onOpenAt, onOpenDoc)}
-            showLive={!terminalPreferred || requestOpen || gone !== null}
+            showLive={!there}
             requestOpen={requestOpen}
             liveWords={liveWordsOf(agent, requestOpen, gone !== null)}
             artifactTask={artifactTask}
             onOpenDoc={onOpenDoc}
           />
-          <QuestionBatchActionsSection
-            question={question}
-            theme={theme}
-            artifactTask={artifactTask}
-            onOpenDoc={onOpenDoc}
-            confirmedIndex={confirmedIndex}
-            confirm={confirm}
-            isMulti={isMulti}
-            picked={picked}
-            toggle={toggle}
-            draftKey={draftKey}
-            draft={draft}
-            loading={loading}
-            changing={changing}
-            field={field}
-            trigger={trigger}
-            requestOpen={requestOpen}
-            choosingOpen={moreState.choosing === question.id}
-            ahead={batch.ahead}
-            dispatch={dispatch}
-            sendPicks={sendPicks}
-            askMore={askMore}
-            closeMore={closeMore}
-            openMore={() => moreState.setChoosing(question.id)}
-          />
+          {there ? (
+            <QuestionAskedThere
+              question={question}
+              agent={agent}
+              theme={theme}
+              artifactTask={artifactTask}
+              onOpenDoc={onOpenDoc}
+            />
+          ) : (
+            <QuestionBatchActionsSection
+              question={question}
+              theme={theme}
+              artifactTask={artifactTask}
+              onOpenDoc={onOpenDoc}
+              confirmedIndex={confirmedIndex}
+              confirm={confirm}
+              isMulti={isMulti}
+              picked={picked}
+              toggle={toggle}
+              draftKey={draftKey}
+              draft={draft}
+              loading={loading}
+              changing={changing}
+              field={field}
+              trigger={trigger}
+              requestOpen={requestOpen}
+              choosingOpen={moreState.choosing === question.id}
+              ahead={batch.ahead}
+              dispatch={dispatch}
+              sendPicks={sendPicks}
+              askMore={askMore}
+              closeMore={closeMore}
+              openMore={() => moreState.setChoosing(question.id)}
+            />
+          )}
         </div>
       </section>
       {onReadDocument ? (

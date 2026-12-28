@@ -1,5 +1,5 @@
 // A task whose agent runs outside the App ("In my own agent") asks its questions and takes
-// its approval and feedback in that agent's own chat or picker. The App shows such a task read-only
+// its approval in that agent's own chat or picker, and nowhere else (core/task/asked-there.ts). The App shows such a task read-only
 // and offers one way in: Continue in QualityLayer, which opens the Agent sidebar where the task's
 // agent can be started in the App. Starting an App run moves the task's answers to "app".
 

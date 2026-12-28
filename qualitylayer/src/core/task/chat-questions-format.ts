@@ -8,6 +8,7 @@ import { AGENT_CAPABILITIES } from "../run/launch-spec.ts"
 import { renderTerminal } from "../terminal/render.ts"
 import type { ChatQuestions } from "./chat-questions.ts"
 import { buildNativeEntry, packNativeCalls, type RenderedChoice } from "./chat-questions-native.ts"
+import { choiceDescription } from "./choice-description.ts"
 import type { Question } from "./question.ts"
 
 export { PLAN_APPROVAL_QUESTION_ID } from "./chat-questions-native.ts"
@@ -77,10 +78,7 @@ async function renderChoices(q: Question, format: "current" | "v7"): Promise<Ren
       label: recommended.includes(index)
         ? `${withoutRecommendationMarker(choice.label)} (Recommended)`
         : choice.label,
-      description:
-        [choice.detail, ...(choice.facts ?? []), ...(format === "v7" ? [q.why] : [])]
-          .filter(Boolean)
-          .join(" ") || "Choose this option.",
+      description: choiceDescription(q, choice, format) || "Choose this option.",
       ...(choice.diagram
         ? {
             preview: await renderTerminal(`\`\`\`mermaid\n${choice.diagram}\n\`\`\``, {

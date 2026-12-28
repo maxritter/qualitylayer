@@ -31,7 +31,7 @@ export function outsideApp(ctx: Ctx, task: Pick<Task, "repoId" | "slug" | "repoR
 export const waitWords = (ctx: Ctx, command: string, until: string): string =>
   commandEndWakes(detectAgent(ctx.env))
     ? `run \`${command}\` in the background, once, and end your turn: it ends when ${until}, however long that takes, and that starts your next turn.`
-    : `run \`${command}\` (allow the command 10 minutes) and run it again each time it says it is still waiting: nothing else brings you back when ${until}. If you must end your turn before that, tell the person once that they only have to send you any message afterwards.`
+    : `run \`${command}\` and stay with it in this turn: when your shell hands back while it still runs, keep waiting on that same command, and run it again each time it says it is still waiting. Left in the background it cannot bring you back when ${until}. If you must end your turn before that, tell the person once that they only have to send you any message afterwards.`
 
 /** Whether this session waits for the person's decision in the App with `gate wait`. */
 export function waitsOutside(

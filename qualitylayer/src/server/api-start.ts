@@ -8,6 +8,7 @@ import { patchReadme, type Task } from "../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
 import { postGate } from "./api-gates.ts"
 import { locate } from "./api-projects.ts"
+import { refuseApprovedThere } from "./one-place.ts"
 
 async function approvedNow(ctx: Ctx, task: Task, gateId: string): Promise<boolean> {
   const settled = await readGate(ctx, task)
@@ -29,6 +30,8 @@ async function resolveBuildHereGate(
   task: Task,
   gateId: unknown,
 ): Promise<Result<{ gateId: string; session: string }>> {
+  const elsewhere = await refuseApprovedThere(ctx, task)
+  if (!elsewhere.ok) return elsewhere
   const gate = await readGate(ctx, task)
   if (!isMatchingOpenPlanGate(gate, gateId)) {
     return err({

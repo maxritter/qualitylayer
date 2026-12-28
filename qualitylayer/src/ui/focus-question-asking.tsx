@@ -10,6 +10,7 @@ import { useAskingState } from "./focus-question-asking-state.ts"
 import { scrollToQuestionSource } from "./focus-question-keys.ts"
 import type { Asked, FocusQuestionProps } from "./focus-question-model.ts"
 import { ChangeCard, SentReceipt } from "./focus-question-receipts.tsx"
+import { OutsideDecide } from "./OutsideDecide.tsx"
 import { InlineMarkdown } from "./reader/DocReader.tsx"
 import { ChoiceList } from "./turn/ChoiceList.tsx"
 import { DocumentRow } from "./turn/DocumentRow.tsx"
@@ -89,6 +90,7 @@ function AskingChoicesAndComposer({
         onChoose={s.choose}
         multi={s.isMulti ? { on: s.picks, toggle: s.toggle } : undefined}
         disabled={!s.live || s.busy}
+        readOnly={s.there}
         inOrder={s.batch !== null}
         screen={(reference) => (
           <QuestionScreen
@@ -100,8 +102,8 @@ function AskingChoicesAndComposer({
         testId="focus-choice"
         listTestId="focus-choices"
       />
-      <AskingConfirmAndMulti question={question} s={s} />
-      {s.budget ? null : (
+      {s.there ? null : <AskingConfirmAndMulti question={question} s={s} />}
+      {s.budget || s.there ? null : (
         <QuestionComposer
           id={`own-${question.id}`}
           words={s.draft.words}
@@ -173,7 +175,7 @@ function AskingQuestionBody({
         settles={copy.settles}
         settlesWord={copy.settlesWord}
         goTo={goTo}
-        terminalPreferred={s.terminalPreferred}
+        there={s.there}
         phase={s.phase}
         looking={s.looking}
         running={s.running}
@@ -193,23 +195,29 @@ function AskingQuestionBody({
         />
       ))}
       <AskingChoicesAndComposer props={props} s={s} copy={copy} />
-      <AskingHelpBar
-        canMore={s.canMore}
-        busy={s.busy}
-        choosing={s.choosing}
-        trigger={s.trigger}
-        running={s.running}
-        requestOpen={s.requestOpen}
-        more={s.more}
-        now={s.now}
-        review={s.review}
-        fact={fact}
-        batch={s.batch}
-        openMembersCount={s.openMembers.length}
-        hasAnswerRest={actions?.answerRest !== undefined}
-        onToggleMore={() => (s.choosing ? s.closeMore() : s.setChoosing(true))}
-        onTakeAll={() => void s.takeAllRecommendations()}
-      />
+      {s.there ? (
+        <div className="qbc-help">
+          <OutsideDecide move="Answer" agent={s.who} />
+        </div>
+      ) : (
+        <AskingHelpBar
+          canMore={s.canMore}
+          busy={s.busy}
+          choosing={s.choosing}
+          trigger={s.trigger}
+          running={s.running}
+          requestOpen={s.requestOpen}
+          more={s.more}
+          now={s.now}
+          review={s.review}
+          fact={fact}
+          batch={s.batch}
+          openMembersCount={s.openMembers.length}
+          hasAnswerRest={actions?.answerRest !== undefined}
+          onToggleMore={() => (s.choosing ? s.closeMore() : s.setChoosing(true))}
+          onTakeAll={() => void s.takeAllRecommendations()}
+        />
+      )}
       {s.choosing ? (
         <MorePick
           onSend={(request) => void s.askMore(request)}
@@ -297,6 +305,7 @@ export function Asking(props: FocusQuestionProps & { question: Asked }) {
           questionId={question.id}
           counted={copy.counted}
           live={s.live}
+          there={s.there}
           actions={actions}
           onChangeMember={changeMember}
         />

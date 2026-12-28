@@ -10,7 +10,6 @@
 import { type ReactNode, useState } from "react"
 import type { QuestionChoice } from "../../core/task/question.ts"
 import {
-  ChoiceCopy,
   type ChoiceMulti,
   type ChoiceRowData,
   InteractiveChoiceRow,
@@ -44,8 +43,8 @@ type ChoiceListProps = {
   multi?: ChoiceMulti | undefined
   /** An answer is being saved: nothing can be chosen. */
   disabled?: boolean
-  /** The terminal's preview of the choices: a dashed list, no controls. */
-  inert?: boolean
+  /** The agent asks in its own window: the choices and their details are read here, nothing is chosen. */
+  readOnly?: boolean
   /** The row's test id; its parts add `-head`, `-facts` and `-diagram`. */
   testId?: string
   listTestId?: string
@@ -89,38 +88,6 @@ function rowsOf(
   })
 }
 
-function InertChoiceList({
-  rows,
-  name,
-  listTestId,
-  testId,
-  markdown,
-}: {
-  rows: ChoiceRowData[]
-  name: string
-  listTestId?: string
-  testId: string
-  markdown: boolean
-}) {
-  return (
-    <div className="cl">
-      <ol className="cl-list inert" aria-label={name} data-testid={listTestId}>
-        {rows.map((row) => (
-          <li
-            key={row.index}
-            className="cl-row cl-pick"
-            data-testid={testId}
-            data-recommended={row.recommended ? "true" : undefined}
-          >
-            <span className="cl-key">{row.key}</span>
-            <ChoiceCopy row={row} gist={false} markdown={markdown} />
-          </li>
-        ))}
-      </ol>
-    </div>
-  )
-}
-
 export function ChoiceList({
   choices,
   recommended,
@@ -130,7 +97,7 @@ export function ChoiceList({
   onChoose,
   multi,
   disabled = false,
-  inert = false,
+  readOnly = false,
   testId = "choice",
   listTestId,
   label,
@@ -147,25 +114,13 @@ export function ChoiceList({
     setTouched((was) => new Map(was).set(row.index, !isOpenAt(row)))
   const name = label ?? (multi !== undefined ? "Choices, pick one or more" : "Choices")
 
-  if (inert) {
-    return (
-      <InertChoiceList
-        rows={rows}
-        name={name}
-        listTestId={listTestId}
-        testId={testId}
-        markdown={markdown}
-      />
-    )
-  }
-
-  const Box = multi !== undefined ? "fieldset" : "div"
+  const Box = multi !== undefined && !readOnly ? "fieldset" : "div"
   return (
     <div className="cl">
       <Box
         className="cl-list"
         aria-label={name}
-        {...(multi === undefined ? { role: "group" } : {})}
+        {...(Box === "div" ? { role: "group" } : {})}
         data-testid={listTestId}
       >
         {rows.map((row) => (
@@ -176,6 +131,7 @@ export function ChoiceList({
             theme={theme}
             testId={testId}
             disabled={disabled}
+            readOnly={readOnly}
             markdown={markdown}
             isOpen={isOpenAt(row)}
             screen={screen}

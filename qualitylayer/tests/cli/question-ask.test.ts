@@ -562,6 +562,10 @@ describe("question ask", () => {
             ])
           ).json.ok,
         ).toBe(true)
+        // Started in an agent, the task asks there: the App takes its answers once the task asks in the App.
+        expect((await fresh.run(["task", "set", "answers=app", "approvals=app"])).json.ok).toBe(
+          true,
+        )
         const id = encodeURIComponent(tasks[0]?.id ?? "")
         const answer = await cockpit.api(`/api/tasks/${id}/interaction/turn/answer`, {
           method: "POST",

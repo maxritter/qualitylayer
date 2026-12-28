@@ -71,7 +71,7 @@ export type Host = Pick<Task, "runtimeDir" | "stage" | "repoId"> & {
 /** How a question asked in the agent's chat is handed over: the person is waited for, or the build goes on. */
 export type ChatAsk = "waits" | "build" | "build-again"
 
-const DEFAULT_CHAT_THEN_DO: Record<ChatAsk, string> = {
+const CHAT_THEN_DO: Record<ChatAsk, string> = {
   waits:
     "Say your_turn, then ask each native picker call exactly as given. If the native picker is unavailable or closes with no answer (an empty result is never an answer), display chat_questions.fallback.calls as numbered choices. With numbered choices, end your turn and record the person's next answer with qualitylayer question answered --id <question-id>. Never choose for the person.",
   build: BUILD_ASKED_IN_CHAT,
@@ -111,55 +111,18 @@ export function reviewOf(raw: string): Review | undefined {
   }
 }
 
-function appAnswerPickup(slug: string | undefined): string {
-  const task = slug ? ` --task ${slug}` : ""
-  return `If the person answered in the App, run \`qualitylayer question poll${task} --json\` and match the question ID in \`answered_meanwhile\`. Poll picks up all unread answers for the task once. Use the saved answer without asking for it again.`
-}
-
-function isStandaloneImplementQuestion(task: Host, id: string | undefined): boolean {
-  return task.stage === "implement" && task.answers === "terminal" && !/^need-T\d+-/.test(id ?? "")
-}
-
-export function closedQuestionMessage(
-  task: Host,
-  id: string | undefined,
-  batchMember: boolean,
-): string {
+export function closedQuestionMessage(id: string | undefined): string {
   const closed = id
     ? "that question id is not open; nothing changed"
     : "no question is open; nothing changed"
-  if (isStandaloneImplementQuestion(task, id) && !batchMember)
-    return `${closed}. ${appAnswerPickup(task.slug)}`
   return `${closed}. Run qualitylayer question poll for batch receipts. For a single question, repeat the same qualitylayer question ask to read its saved answer.`
 }
 
-export function standaloneQuestionCopy(
-  task: Host,
-  question: Question,
-  how: ChatAsk,
-): Record<ChatAsk, string> {
-  if (
-    !isStandaloneImplementQuestion(task, question.id) ||
-    question.gate !== undefined ||
-    question.item !== undefined
-  )
-    return DEFAULT_CHAT_THEN_DO
-  return {
-    ...DEFAULT_CHAT_THEN_DO,
-    [how]: `${DEFAULT_CHAT_THEN_DO[how]} ${appAnswerPickup(task.slug)}`,
-  }
-}
-
-export async function terminalQuestions(
-  ctx: Ctx,
-  questions: Question[],
-  how: ChatAsk = "waits",
-  chatThenDo = DEFAULT_CHAT_THEN_DO,
-) {
+export async function terminalQuestions(ctx: Ctx, questions: Question[], how: ChatAsk = "waits") {
   return {
     your_turn: TERMINAL_YOUR_TURN,
     chat_questions: await chatQuestions(ctx, questions),
-    then_do: chatThenDo[how],
+    then_do: CHAT_THEN_DO[how],
     never: TERMINAL_NEVER,
   }
 }

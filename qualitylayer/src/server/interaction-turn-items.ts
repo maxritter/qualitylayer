@@ -11,6 +11,7 @@ import type { Task } from "../core/task/store.ts"
 import { type Ctx, ok } from "../ctx.ts"
 import type { DeliveryReceipt, TurnSnapshot } from "../interaction/contracts.ts"
 import { turnBad, turnResponse } from "./interaction-turn-batch.ts"
+import { refuseApprovedThere } from "./one-place.ts"
 
 async function itemActionId(ctx: Ctx, task: Task, body: Record<string, unknown>) {
   if (body.actionId !== undefined && !token(body.actionId))
@@ -89,13 +90,19 @@ function validateItemAnswer(
   return { ok: true, kind: kind ?? undefined, note }
 }
 
+/** The action's id, refused where the task's agent asks for its approvals itself. */
+async function allowedActionId(ctx: Ctx, task: Task, body: Record<string, unknown>) {
+  const elsewhere = await refuseApprovedThere(ctx, task)
+  return elsewhere.ok ? itemActionId(ctx, task, body) : elsewhere
+}
+
 export async function handleTurnItemPost(
   ctx: Ctx,
   task: Task,
   body: Record<string, unknown>,
   files: Incoming[],
 ): Promise<Response> {
-  const actionId = await itemActionId(ctx, task, body)
+  const actionId = await allowedActionId(ctx, task, body)
   if (!actionId.ok) return turnResponse(actionId)
   const item = (await readActionableFlatItems(ctx, task)).find((i) => i.id === body.item)
   if (!item || item.digest !== body.seen)
@@ -157,7 +164,7 @@ export async function handleTurnItemsAgreePost(
   task: Task,
   body: Record<string, unknown>,
 ): Promise<Response> {
-  const actionId = await itemActionId(ctx, task, body)
+  const actionId = await allowedActionId(ctx, task, body)
   if (!actionId.ok) return turnResponse(actionId)
   const requested = parseAgreeItemsRequest(body)
   if (!requested)

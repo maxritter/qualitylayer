@@ -47,7 +47,7 @@ export function TaskApprovalReadyCard({
     <div className="q-agent-empty-message" data-testid="task-agent-ready">
       {contextRequest}
       <h2>Ready for your {approval}</h2>
-      <p>The recorded work is ready for your decision here or in your own agent.</p>
+      <p>The page to read is here. You approve it in your own agent.</p>
       <p>
         No outside session has reported its presence here. Approval does not start or move an agent.
       </p>

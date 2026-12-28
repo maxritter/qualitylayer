@@ -69,7 +69,7 @@ test("ready outside Plan and Verify show the actual decision context without an 
     const view = rtl.render(<OutsideLead task={current} continueHere={<p>launch card</p>} />)
     expect(view.getByRole("heading").textContent).toBe("Codex outside the App")
     expect(view.getByRole("status").textContent).toContain(`Ready for your ${name}`)
-    expect(view.getByRole("status").textContent).toContain("agent stays outside")
+    expect(view.getByRole("status").textContent).toContain("Approve it in")
     expect(view.queryByRole("button", { name: "Continue it here" })).toBeNull()
     expect(view.queryByText(/implement the approved task/)).toBeNull()
     view.unmount()

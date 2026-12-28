@@ -1,6 +1,6 @@
 // The Plan step's fresh look at the page the person approves and at each artifact draft the Plan shows: one
-// `artifact-check` helper each (a folder draft's pages together), with pictures at wide and phone width in both themes held against
-// the Done means. Its report goes to `reviews/artifact-<draft>.md` with the planner's answer under each
+// `artifact-check` helper each (a folder draft's pages together), with pictures at wide and phone width (two
+// desktop widths for a desktop product) in both themes held against the Done means. Its report goes to `reviews/artifact-<draft>.md` with the planner's answer under each
 // finding, and `plan draft` waits for every finding to be answered.
 
 import { createHash } from "node:crypto"
@@ -14,7 +14,7 @@ import {
   offeredPath,
   pictureFile,
   picturesDir,
-  SHOTS,
+  shotsOf,
 } from "./artifact-check-handout.ts"
 import { adoptCompletedReviews } from "./artifact-check-reuse.ts"
 import { artifactCheckHelper, type Helper, salt } from "./briefs.ts"
@@ -119,7 +119,7 @@ async function uncheckedArtifacts(ctx: Ctx, task: Task, plan: string): Promise<D
 }
 
 /** A draft's pictures of one page; a folder draft's carry the draft's name, so a fresh check can clear them. */
-const pictureName = (draft: Draft, page: DraftPage, shot: (typeof SHOTS)[number]) =>
+const pictureName = (draft: Draft, page: DraftPage, shot: Parameters<typeof pictureFile>[1]) =>
   pictureFile(draft.folder ? `${draft.key}--${page.name}` : page.name, shot)
 
 /**
@@ -158,7 +158,7 @@ export async function dueArtifactChecks(ctx: Ctx, task: Task, plan: string): Pro
     const pages = draft.pages.map((page) => ({
       page: page.name,
       file: page.path,
-      shots: SHOTS.map((s) => ({
+      shots: shotsOf(page.html).map((s) => ({
         ...s,
         out: join(picturesDir(task), pictureName(draft, page, s)),
       })),

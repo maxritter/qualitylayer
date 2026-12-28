@@ -4,6 +4,7 @@ import { appAnswerOf } from "../core/task/question-app.ts"
 import { answerBatch, askBatch, cancelBatchMore, undoBatch } from "../core/task/question-batch.ts"
 import type { Task } from "../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
+import { refuseAskedThere } from "./one-place.ts"
 import { wakeTaskSession } from "./task-wake.ts"
 
 export const turnResponse = (result: Result<unknown>) =>
@@ -29,6 +30,8 @@ async function handleTurnAnswer(
   const keyCount = ANSWER_KEYS.filter((key) => body[key] !== undefined).length
   if (!answer || typeof body.batch !== "string" || keyCount !== 1)
     return turnResponse(turnBad("expected {batch, id, choice | choices | text | unsure | more}"))
+  const elsewhere = task ? await refuseAskedThere(ctx, task, answer.id) : null
+  if (elsewhere && !elsewhere.ok) return turnResponse(elsewhere)
   const answered = await answerBatch(
     ctx,
     host,

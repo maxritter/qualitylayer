@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import type { AnsweredQuestion, MoreRequest } from "../core/task/question.ts"
-import { askedInAgent } from "../core/task/sides.ts"
 import type { TaskDetail } from "./api.ts"
+import { useAskedThere } from "./asked-there.ts"
 import { buildAskingActions } from "./focus-question-actions.ts"
 import type { SentState } from "./focus-question-dispatch.ts"
 import { handleFocusKeyDown } from "./focus-question-keys.ts"
@@ -81,9 +81,9 @@ export function useAskingState(props: FocusQuestionProps & { question: Asked }) 
   const grade = question.grade ?? 1
   const review = question.gate !== undefined
   const who = agentName(task, question.agent)
-  const terminalPreferred = askedInAgent(task, [question])
+  const there = useAskedThere(task, [question])
   const phase = phaseOf(question, task.questionWait, now, task.live?.signals ?? null)
-  const live = actions !== undefined
+  const live = actions !== undefined && !there
   const draftKey = `${task.id}:question:${question.id}`
   const draft = useQuestionDraft(draftKey)
   const setText = (words: string) => writeDraft(draftKey, { words, error: null })
@@ -155,7 +155,8 @@ export function useAskingState(props: FocusQuestionProps & { question: Asked }) 
     setAsked,
     setChoosing,
   })
-  const onKeyDown = (event: React.KeyboardEvent<HTMLElement>) =>
+  const onKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+    if (there) return
     handleFocusKeyDown({
       event,
       live,
@@ -176,6 +177,7 @@ export function useAskingState(props: FocusQuestionProps & { question: Asked }) 
       ...handlers,
       openMore: () => setChoosing(true),
     })
+  }
 
   return {
     now,
@@ -183,7 +185,7 @@ export function useAskingState(props: FocusQuestionProps & { question: Asked }) 
     grade,
     review,
     who,
-    terminalPreferred,
+    there,
     phase,
     live,
     draftKey,

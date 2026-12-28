@@ -99,6 +99,11 @@ describe("the request beside the task's name", () => {
       action: "Answer",
       tone: "amber",
     })
+    // Asked in the agent's own window, the row says where and only shows them.
+    expect(askWords(ask({}), { ...elsewhere, askedIn: "Codex" }, tabs)).toMatchObject({
+      words: expect.stringMatching(/questions? in Codex$/),
+      action: "Show",
+    })
     expect(askWords(ask({ summary: "Question waiting" }), elsewhere, tabs)?.words).toBe(
       "A question for you",
     )

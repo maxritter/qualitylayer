@@ -7,6 +7,7 @@ import { readLedger } from "../core/board/store.ts"
 import { readGate } from "../core/gate/gate-types.ts"
 import { type BoardRow, collectBoard, partOf, readBoard } from "../core/status/board.ts"
 import { stopLead } from "../core/stop/lead.ts"
+import { approvedThere, askedThere } from "../core/task/asked-there.ts"
 import type { Question } from "../core/task/question-types.ts"
 import type { Task } from "../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
@@ -239,8 +240,13 @@ async function taskView(
   if (!read.ok) return err(read.error)
   const detail = read.data
   const turn = await turnSnapshot(detail, ctx)
-  const question = questionOf(turn.batch, turn.questions, turn.answered)
-  const step = turnOf(detail, question)
+  const signals = detail.live?.signals
+  // The panel stands beside the terminal: what the agent asks there is not asked a second time here.
+  const question = askedThere(detail, turn.questions, signals, now)
+    ? null
+    : questionOf(turn.batch, turn.questions, turn.answered)
+  const asked = turnOf(detail, question)
+  const step = asked !== "question" && approvedThere(detail, signals, now) ? "agents" : asked
   const agent = agentName(detail.session?.agent)
   // This task's row, read now: the shared board copy may be up to 15 s old after a decision.
   const own = collectBoard([summary], {

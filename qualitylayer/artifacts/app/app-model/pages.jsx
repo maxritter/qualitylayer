@@ -258,11 +258,11 @@
                     ? <div className="st-r" data-testid="instructions-row"><div className="st-l"><b><RowI name="scroll-text" />Your instructions</b><span>None yet. Personal coding rules followed in every task.</span></div><Btn onClick={() => set({ insOpen: true })}>Edit</Btn></div>
                     : <div className="st-r" id="your-instructions" data-testid="instructions-row" data-screen-label="Your instructions row"><div className="st-l"><b><RowI name="scroll-text" />Your instructions</b><span>{instructionText.trimEnd().split("\n").length} lines · <span className="ins-req">{instructionRequired.length} step check{instructionRequired.length === 1 ? "" : "s"}</span> · saved 2 days ago.</span></div><Btn onClick={() => set({ insOpen: true })}>Edit</Btn></div>}
                   <div className="st-r">
-                    <div className="st-l"><b><RowI name="message-circle-question-mark" />Answer questions in</b><span>For tasks started in your own agent. You can always answer in the App.</span></div>
+                    <div className="st-l"><b><RowI name="message-circle-question-mark" />Answer questions in</b><span>For tasks started in your own agent. Only this place asks.</span></div>
                     <Seg label="Answer questions in" value={answerIn} options={PLACES} onChange={(v) => set({ answerIn: v })} />
                   </div>
                   <div className="st-r">
-                    <div className="st-l"><b><RowI name="badge-check" />Approve in</b><span>You can approve in either place. The first approval counts.</span></div>
+                    <div className="st-l"><b><RowI name="badge-check" />Approve in</b><span>Only this place takes your approval. The pages stay in the App.</span></div>
                     <Seg label="Approve in" value={approveIn} options={PLACES} onChange={(v) => set({ approveIn: v })} />
                   </div>
                   <div className="st-r" data-testid="herdr-panel">

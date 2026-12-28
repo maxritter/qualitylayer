@@ -134,7 +134,7 @@ describe("the instruction", () => {
     )
     for (const text of [plan, result, stage]) {
       expect(text).toContain(`<pre class="mermaid">`)
-      expect(text).toContain("as you would an artifact they had asked you for")
+      expect(text).toContain("as any artifact they asked for")
       expect(text).not.toContain("{shape}")
       // Pages drawn freely were better than pages drawn to a list of duties (Max, 28 December 2026).
       expect(text.split(/\s+/).length).toBeLessThan(520)

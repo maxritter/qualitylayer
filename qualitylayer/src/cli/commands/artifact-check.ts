@@ -14,6 +14,7 @@ import { findChrome, NO_CHROME } from "../../server/render.ts"
 import { blankWords } from "./artifact-blank.ts"
 import { cutFindings } from "./artifact-cuts.ts"
 import { designCheck, isDesign } from "./artifact-design.ts"
+import { STOP_PAGE_WIDTH } from "./artifact-render.ts"
 import {
   type ArtifactFlags,
   badArgs,
@@ -57,7 +58,11 @@ async function renderCheck<S extends Source>(
     drawn = await drawViews(
       chrome,
       html,
-      matrixViews(artifactMeta(html).width ?? 1280, html),
+      matrixViews(
+        artifactMeta(html).width ?? 1280,
+        html,
+        stopPage === null ? undefined : STOP_PAGE_WIDTH,
+      ),
       { probeResponsive: true, probeBlank: true, probeCuts: true },
       (drawnHtml) => {
         rendered = drawnHtml
@@ -78,7 +83,7 @@ async function renderCheck<S extends Source>(
   const look =
     stopPage === null
       ? `${DESIGN_LOOK}${switched ? " --views shows every side of its switches in one picture." : ""}`
-      : `Look at it once: qualitylayer artifact shot ${stopPage}${switched ? " --views, which shows every side of its switches" : ""}.`
+      : `Look at it: qualitylayer artifact shot ${stopPage}${switched ? " --views, which shows every side of its switches" : ""}, and once with --width ${STOP_PAGE_WIDTH}, as the App shows it beside the agent.`
   const next = `The page loaded at ${sizes} px in light and dark, ${renderIssues.length ? "with the issues above" : "with no runtime errors or blocked requests"}. ${look}`
   // The source check's follow-up asks for the render that just happened.
   const { then_do: _render, ...checked } = source as S & { then_do?: string }

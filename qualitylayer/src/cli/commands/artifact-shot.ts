@@ -5,11 +5,18 @@ import { artifactMeta } from "../../core/artifact/format.ts"
 import type { ArtifactFile, ArtifactHome } from "../../core/artifact/store.ts"
 import { screenAddress } from "../../core/design/screens.ts"
 import { capFolder, SCREEN_ROWS_KEPT } from "../../core/home-caps.ts"
+import { stopPageOfFile } from "../../core/stop/names.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { declaresViews, withAllViews } from "../../server/export-views.ts"
 import { findChrome, NO_CHROME, type RenderBudget, writePicture } from "../../server/render.ts"
 import { isDesign } from "./artifact-design.ts"
-import { drawViews, matrixViews, shotOutputPath, type View } from "./artifact-render.ts"
+import {
+  drawViews,
+  matrixViews,
+  STOP_PAGE_WIDTH,
+  shotOutputPath,
+  type View,
+} from "./artifact-render.ts"
 import {
   type ArtifactFlags,
   badArgs,
@@ -128,7 +135,10 @@ function shotViews(
   width: number,
   html: string,
 ): View[] {
-  const views: View[] = params.matrix ? matrixViews(width, html) : [{ width, theme: params.theme }]
+  const second = stopPageOfFile(entry.file) === null ? undefined : STOP_PAGE_WIDTH
+  const views: View[] = params.matrix
+    ? matrixViews(width, html, second)
+    : [{ width, theme: params.theme }]
   return isDesign(entry) ? views.filter((view) => view.theme === "light") : views
 }
 

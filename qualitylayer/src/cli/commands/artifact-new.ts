@@ -11,7 +11,7 @@ import {
   createArtifact,
   excludeArtifacts,
 } from "../../core/artifact/store.ts"
-import { productTokens } from "../../core/artifact/tokens.ts"
+import { taskTokens } from "../../core/artifact/tokens.ts"
 import { keepArtifactRevision } from "../../core/artifact/workspace.ts"
 import { stopPageOfFile } from "../../core/stop/names.ts"
 import { reservedPages } from "../../core/stop/stops.ts"
@@ -154,7 +154,7 @@ async function createNewArtifact(
   // A wireframe is structure only: the product's colours and fonts wait for the finished artifact.
   const tokens = wire
     ? null
-    : await productTokens(ctx, at.repo.root, { fontMode: folder ? "files" : "inline" })
+    : await taskTokens(ctx, at.repo.root, at.task, { fontMode: folder ? "files" : "inline" })
   const made = await (folder ? createFolderArtifact : createArtifact)(
     ctx,
     home,

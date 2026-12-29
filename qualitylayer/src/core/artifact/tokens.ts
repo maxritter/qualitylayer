@@ -2,8 +2,10 @@
 // file, so a first draft already looks like the product instead of a generic sample. Without a design
 // file the page keeps scaffold tokens and its comment says so.
 
-import { join } from "node:path"
+import { basename, join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
+import { approvedCheckouts } from "../git/implement-repository.ts"
+import type { Task } from "../task/store.ts"
 import { findDesignCandidate, productPalette, tokenFiles } from "./tokens-find.ts"
 import { fontFaces } from "./tokens-fonts.ts"
 import { withPalette } from "./tokens-palette.ts"
@@ -90,6 +92,23 @@ export async function productTokens(
     empty: false,
     ...(fontFiles === undefined ? {} : { fontFiles }),
   }
+}
+
+/** The same for a task's artifact: where its own checkout has none, from another repository its Plan names. */
+export async function taskTokens(
+  ctx: Ctx,
+  root: string,
+  task: Task | null,
+  options: Parameters<typeof productTokens>[2],
+): Promise<ProductTokens | null> {
+  const own = await productTokens(ctx, root, options)
+  if (task === null || (own !== null && !own.empty)) return own
+  for (const { root: other } of await approvedCheckouts(ctx, task)) {
+    const found = await productTokens(ctx, other, options)
+    if (found !== null && !found.empty)
+      return { ...found, source: `${basename(other)}/${found.source}` }
+  }
+  return own
 }
 
 /**

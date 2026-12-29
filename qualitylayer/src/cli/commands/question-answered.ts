@@ -6,7 +6,7 @@ import { foreignLeadRefusal } from "../../core/handoff/outside-actions.ts"
 import { refused } from "../../core/next/refusal.ts"
 import { readVerifyExit } from "../../core/next/verify-exit.ts"
 import { typedByApp } from "../../core/run/typed-by-app.ts"
-import { ASK_REFUSAL, answerAsked, heldIn } from "../../core/task/prompts.ts"
+import { ASK_REFUSAL, heldIn, quoteAsked } from "../../core/task/prompts.ts"
 import {
   agentSession,
   answerQuestion,
@@ -168,7 +168,7 @@ async function recordAppAskedAnswer(
   const session = agentSession(ctx.env)
   if (
     (current.session && current.session !== session) ||
-    !(await answerAsked(ctx, task, session, raw, current.asked))
+    !(await quoteAsked(ctx, task, session, raw, { after: current.asked }))
   )
     return err({ code: "bad_args", message: ASK_REFUSAL })
   const inBatch = Boolean(id && batch?.questions.some((q) => q.id === id))

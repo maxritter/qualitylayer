@@ -4,10 +4,10 @@ import { readTaskFactoryRun } from "../factory-runtime/pin-store.ts"
 import { resolveRepo } from "../paths.ts"
 import { isArchived } from "../task/archive.ts"
 import { terminalTaskFor } from "../task/chat-questions.ts"
-import { approvalAsked } from "../task/prompts.ts"
+import { quoteAsked } from "../task/prompts.ts"
 import { approvesInAgent } from "../task/sides.ts"
 import { isTerminal, listTasks, type Task } from "../task/store.ts"
-import { approvalFloor, recheckedReview } from "./gate-phase.ts"
+import { recheckedReview } from "./gate-phase.ts"
 import { record } from "./gate-record.ts"
 import { CHAT_APPROVAL, FINAL, type GateFile, isApproval, openGate } from "./gate-types.ts"
 
@@ -61,9 +61,8 @@ export async function recordChatApproval(
   if (input.session === "" || !isApproval(input.prompt)) return null
   const only = await findSingleSessionGate(ctx, input.session)
   if (only === null || (await isTerminalOwnerMismatch(ctx, only.task, input.session))) return null
-  const floor = await approvalFloor(ctx, only.task, only.gate)
-  if (!(await approvalAsked(ctx, only.task, input.session, input.prompt, { after: floor })))
-    return null
+  const said = { after: only.gate.opened, strict: true }
+  if (!(await quoteAsked(ctx, only.task, input.session, input.prompt, said))) return null
   const recorded = await record(ctx, only.task, "approved", { by: "chat", asked: input.prompt })
   if (!recorded.ok) return null
   return `${CHAT_APPROVAL} ${only.gate.target === FINAL ? "the final review" : only.gate.target}.`

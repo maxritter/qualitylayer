@@ -8,7 +8,6 @@ import {
   ensureFinalReview,
   FINAL,
   type GateFile,
-  markGateShown,
   pendingDecision,
   settle,
 } from "../core/gate/gate.ts"
@@ -160,7 +159,7 @@ async function withApprovalApplied(ctx: Ctx, task: Task): Promise<Task> {
 async function readTaskDetail(
   ctx: Ctx,
   id: string,
-  options: { proofFiles?: boolean; shown?: boolean },
+  options: { proofFiles?: boolean },
 ): Promise<Result<TaskDetail>> {
   const found = await locate(ctx, id)
   if (!found.ok) return found
@@ -185,8 +184,6 @@ async function readTaskDetail(
   const hasVerification = ["verify", "shipped"].includes(task.stage)
   const checkedSource =
     task.stage === "verify" || gateFile?.finalReview?.code ? await readAssignment(ctx, task) : null
-  if (options.shown === true && gateFile?.target === FINAL && gateFile.shown === undefined)
-    await markGateShown(ctx, task)
   const [col, shippedDetail, checkoutBusy, pages] = await Promise.all([
     readDetailCollections({
       ctx,
@@ -290,7 +287,7 @@ async function readTaskDetail(
 export async function taskDetail(
   ctx: Ctx,
   id: string,
-  options: { proofFiles?: boolean; shown?: boolean } = {},
+  options: { proofFiles?: boolean } = {},
 ): Promise<Result<TaskDetail>> {
   try {
     return await readTaskDetail(ctx, id, options)

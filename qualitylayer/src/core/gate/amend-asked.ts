@@ -69,6 +69,7 @@ export async function agreedByPerson(
   const since = await planApprovedAt(ctx, task)
   if (quote && !asksBack(quote) && (await saidOnTask(ctx, task, quote, since))) return ok(true)
   const about = aboutTask(ctx, task)
-  const asked = await askedInChat(ctx, caller.data, { quote, what: WHAT, about, since })
+  const wish = { quote, what: WHAT, about, since, judged: true }
+  const asked = await askedInChat(ctx, caller.data, wish)
   return asked.ok ? ok(true) : asked
 }

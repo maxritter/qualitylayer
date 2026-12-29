@@ -2,6 +2,7 @@
 // in their agent's chat, and the reply says where they read it.
 
 import { join } from "node:path"
+import { showStopPage } from "../../core/stop/decision.ts"
 import { filledStopPage } from "../../core/stop/fill.ts"
 import { stopPageName } from "../../core/stop/names.ts"
 import { openStopOf, pageDue } from "../../core/stop/page-due.ts"
@@ -28,6 +29,8 @@ async function fileForPerson(ctx: Ctx, task: Task): Promise<string | null> {
   if (stop === null) return null
   const html = await filledStopPage(ctx, task, stop)
   if (html !== null) {
+    // Named in the chat it stands in front of the person: their approval there is of this version.
+    await showStopPage(ctx, task, stop).catch(() => null)
     const dir = join(task.runtimeDir, "stop-pages")
     const path = join(dir, `${stopPageName(stop.id)}.html`)
     await ctx.fs.mkdir(dir)

@@ -35,10 +35,6 @@ export const APPROVE_ONLY = "Approve only"
 /** The Plan is approved: any later edit of it goes through `plan amend` so what changed is on record. */
 export const PLAN_APPROVED_RULE = `The Plan is approved. Every edit to it from now on goes through \`qualitylayer plan amend --by agent --note "<what changed, and why>"\`, or, where it changes what the person agreed, through \`--by user\` with \`--asked "<their exact words>"\` added; leave that call's block exactly as it is.`
 
-/** What the person is told when their typed approval came before the App showed the final gate. */
-export const NOT_SHOWN_YET =
-  "The review is not on your screen yet. Wait until the App shows Approve on the Verify page, then approve there or say approve again."
-
 /** An approval that names a gate this task's final Review never had. */
 export const NOT_THIS_REVIEW =
   "That approval was sent from a page that does not show this task's Review. Reload the Verify page and approve there."
@@ -102,10 +98,8 @@ export type GateFile = {
   planReviewCoverage?: PlanReviewCoverage
   /** The agent session that opened it (null for an agent that names none): only a message typed in it approves by chat. */
   session?: string | null
-  /** Recorded by the agent at the person's request (`--asked`): the words they typed. */
+  /** Recorded by the agent from the chat (`--asked`): the message of the person's it rests on. */
   asked?: string
-  /** When the App first served this final gate open, so that Approve was on a page; chat approvals count after it. */
-  shown?: number
   /**
    * Every id this task's final Review had before a refresh gave it a new one, oldest first: an
    * approval from a page that still shows one of them is an approval of this Review. All are kept

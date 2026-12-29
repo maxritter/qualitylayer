@@ -4,6 +4,7 @@
 // this only says which choice they point at, and refuses to guess between two.
 
 import { PLACE_QUESTION_ID } from "./place-question.ts"
+import { APPROVE_BY_WORDS } from "./prompt-words.ts"
 
 export { typedAnswer } from "./typed-answer.ts"
 
@@ -170,5 +171,5 @@ export function typedChoiceRefusal(
       : `"${said}" is none of this question's choices (${named(choices.map((_, i) => i))}); nothing changed. Ask the person to pick one by its words or number`
   return gate === undefined
     ? `${ask}.`
-    : `${ask}, once; then wait for the person to approve or comment here or in the App and run \`qualitylayer next\`.`
+    : `${ask}, once; then wait for the person to approve or comment here or in the App and run \`qualitylayer next\`. When these words approve what the gate shows, record them with \`${APPROVE_BY_WORDS}\` instead.`
 }

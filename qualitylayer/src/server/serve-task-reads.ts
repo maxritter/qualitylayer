@@ -80,7 +80,7 @@ type TaskGetHandler = (
 const TASK_GET_HANDLERS: Record<string, TaskGetHandler> = {
   "": async (deps, id) => {
     const detail = await deps.details(`shell:${id}`, () =>
-      api.taskDetail(deps.ctx, id, { proofFiles: false, shown: true }),
+      api.taskDetail(deps.ctx, id, { proofFiles: false }),
     )
     return json(detail.ok ? ok({ task: detail.data }) : detail)
   },
@@ -135,7 +135,7 @@ async function handleTaskInteraction(
   if (parts.length === 4 && request.method === "GET") {
     return json(
       await readInteraction(deps.ctx, id, () =>
-        deps.details(id, () => api.taskDetail(deps.ctx, id, { shown: true })),
+        deps.details(id, () => api.taskDetail(deps.ctx, id)),
       ),
     )
   }

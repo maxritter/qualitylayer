@@ -10,6 +10,7 @@ import {
 } from "../review/cross.ts"
 import { type PlanReviewCoverage, planReviewCoverageNote } from "../review/plan-input.ts"
 import { TERMINAL_YOUR_TURN } from "../task/chat-questions.ts"
+import { APPROVE_BY_WORDS, GO_AHEAD } from "../task/prompt-words.ts"
 import { approvesInAgent } from "../task/sides.ts"
 import type { Task } from "../task/store.ts"
 import { type ChatQuestion, FINAL, type GateFile, type OpenResult } from "./gate-types.ts"
@@ -75,7 +76,7 @@ export function resolveReviewedCoverage(input: {
 /** The person approves in this chat: it is their turn, and how the page's words are printed here. */
 export function chatTurn(target: string): string {
   const [what, doc] = target === FINAL ? ["change", NAMES.verify] : ["Plan", NAMES.plan]
-  return `${TERMINAL_YOUR_TURN} To print the ${what} here, run \`qualitylayer read ${doc} --lead\`.`
+  return `${TERMINAL_YOUR_TURN} To print the ${what} here, run \`qualitylayer read ${doc} --lead\`. When they approve in words instead of the picker, run \`${APPROVE_BY_WORDS}\`. ${GO_AHEAD}`
 }
 
 type ReviewRun = Awaited<ReturnType<typeof readRun>>

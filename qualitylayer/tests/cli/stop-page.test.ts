@@ -16,6 +16,7 @@ import { resolveRepo } from "../../src/core/paths.ts"
 import { recordEvidence } from "../../src/core/review/screens-record.ts"
 import { loadTask, registerProject } from "../../src/core/task/store.ts"
 import { type Result, realCtx } from "../../src/ctx.ts"
+import { agentChat } from "../helpers/agentChat.ts"
 import { TASK_PLAN as PLAN, replaceBody } from "../helpers/taskDocs.ts"
 
 const roots: string[] = []
@@ -155,6 +156,16 @@ test("a stage of the factory's own says once that its page is missing, then wher
   expect(early).toMatchObject({
     error: { message: expect.stringContaining("approved Root cause, and Reproduce waits now") },
   })
+  // Its own approval needs no word of a list, only the person's message.
+  const env = { QUALITYLAYER_HOME: join(root, "home"), QUALITYLAYER_TASK: task.slug }
+  const chat = await agentChat(root, join(root, "shop"), ["Genau das ist der Fehler, weiter."], env)
+  expect(await gateCmd(chat, ["decide", "approve", "--asked", "Ja, weiter"])).toMatchObject({
+    error: { message: expect.stringContaining("ask them once") },
+  })
+  unwrap(await gateCmd(chat, ["decide", "approve", "--asked", "genau das ist der Fehler"]))
+  expect((await readTaskFactoryRun(ctx, task.runtimeDir))?.attempts.at(-1)?.stageId).toBe(
+    "root-cause",
+  )
 })
 
 test("a step the Plan proves by a screenshot is shown by its picture, never by a made-up command", async () => {

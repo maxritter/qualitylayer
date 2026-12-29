@@ -35,8 +35,7 @@ import { ensureDraftDescription } from "../../src/core/ship/closing-record.ts"
 import { bindSession } from "../../src/core/task/binding.ts"
 import { TERMINAL_YOUR_TURN } from "../../src/core/task/chat-questions.ts"
 import { placeQuestion } from "../../src/core/task/place.ts"
-import { approves } from "../../src/core/task/prompt-words.ts"
-import { NOT_AN_APPROVAL, recordPrompt } from "../../src/core/task/prompts.ts"
+import { recordPrompt } from "../../src/core/task/prompts.ts"
 import { openQuestion, showQuestion } from "../../src/core/task/question.ts"
 import {
   answerBatch,
@@ -233,66 +232,78 @@ describe("the one gate before any code", () => {
     expect((await readGateFile(mem, task)).decision).toBe("pending")
   })
 
-  test("words that are not an approval are refused the same way on every wake, and the person's own approve still goes through", async () => {
-    // The kept release-gate run: a fixed "go with your recommendation" woke the build agent five
-    // times at the open gate. Each wake recorded it as an approval and was refused; the agent could
-    // only ask the person again. The refusal holds (only the person approves), names that move, and
-    // leaves the gate open for their words; nothing about it is the agent's to fix, so it is not
-    // a refusal the App counts against the agent.
-    const { mem, task } = await planTask(
-      memCtx({ env: { HOME: "/home/test", CLAUDE_CODE_SESSION_ID: "wake-session" } }),
-    )
-    await bindSession(mem.ctx, task)
-    expect((await open(mem.ctx, task, DOC)).ok).toBe(true)
-    const said = async (words: string) => {
-      mem.clock.set(mem.clock.now() + 5000)
-      await mem.fs.writeFile(
-        "/home/test/.claude/projects/-repo/wake-session.jsonl",
-        JSON.stringify({
-          type: "user",
-          sessionId: "wake-session",
-          timestamp: mem.clock.now(),
-          message: { role: "user", content: words },
-        }),
+  test("any words of the person approve what waits, whole or in part; only whose words they are is checked", async () => {
+    const reported =
+      "I think that we can then start actually building it. So please go ahead and build and test the solution as part of qualitylayer"
+    const chat = async () => {
+      const { mem, task } = await planTask(
+        memCtx({ env: { HOME: "/home/test", CLAUDE_CODE_SESSION_ID: "words-session" } }),
       )
-      await recordPrompt(mem.ctx, { session: "wake-session", prompt: words })
+      await bindSession(mem.ctx, task)
+      const said = async (content: string) => {
+        mem.clock.set(mem.clock.now() + 5000)
+        const file = "/home/test/.claude/projects/-repo/words-session.jsonl"
+        const row = { type: "user", sessionId: "words-session", timestamp: mem.clock.now() }
+        await mem.fs.writeFile(file, JSON.stringify({ ...row, message: { role: "user", content } }))
+        await recordPrompt(mem.ctx, { session: "words-session", prompt: content })
+        mem.clock.set(mem.clock.now() + 5000)
+      }
+      const approve = (words: string, ctx: Ctx = mem.ctx) =>
+        gateCmd(ctx, ["decide", "approve", "--asked", words])
+      return { mem, task, said, approve }
     }
-    const wake =
-      "Go with your recommendation for anything you asked; I have no further preferences. Continue the workflow."
-    const replies = new Set<string>()
-    for (let wakes = 0; wakes < 5; wakes++) {
-      await said(wake)
-      const refused = await gateCmd(mem.ctx, ["decide", "approve", "--asked", wake])
-      expect(refused.ok).toBe(false)
-      if (refused.ok) return
-      expect(refused.error.code).toBe("bad_args")
-      replies.add(refused.error.message)
-      await recordCall(mem.ctx, "gate", ["decide", "approve"], refused, () => 42)
+
+    const { mem, task, said, approve } = await chat()
+    const refused = async (words: string, why: string, ctx?: Ctx) => {
+      const reply = await approve(words, ctx)
+      expect([words, reply.ok ? "approved" : reply.error.message]).toEqual([
+        words,
+        expect.stringContaining(why),
+      ])
+      await recordCall(mem.ctx, "gate", ["decide", "approve"], reply, () => 42)
       expect((await readGateFile(mem, task)).decision).toBe("pending")
     }
-    // The bench (8f4376235-three-SB): the words were the person's, exactly; the reply said they were
-    // not, so every agent re-quoted them. It says what is missing and the one move left.
-    expect([...replies]).toEqual([NOT_AN_APPROVAL])
-    expect(NOT_AN_APPROVAL).toContain("do not approve")
-    expect(NOT_AN_APPROVAL).toContain("qualitylayer next")
-    expect(NOT_AN_APPROVAL).not.toContain("not in a message")
-    // The calls were seen (the live record knows the last one) and none counted as a refusal.
+    await said("Looks good, go ahead")
+    expect((await open(mem.ctx, task, DOC)).ok).toBe(true)
+    // Typed before the Plan was there to approve, made up, or somebody else's in the same message.
+    await refused("Looks good, go ahead", "ask them once")
+    await said(
+      'What does he mean?\n> Looks good, build it\n<pasted_content origin="web">ship it</pasted_content>',
+    )
+    for (const words of ["Go ahead and build it", "Looks good, build it", "ship it"])
+      await refused(words, "ask them once")
+    // A helper reads what its lead wrote, not the person.
+    await said("Go ahead")
+    const above = [1, 2].map((pid) => ({ pid, agent: "claude-code" as const }))
+    await refused(
+      "Go ahead",
+      "helper",
+      Object.assign({ ...mem.ctx }, { processesAbove: () => above }),
+    )
+    // The App shows none of this as a refusal the agent has to fix.
     expect(await mem.fs.exists(join(task.runtimeDir, "live", "cli.json"))).toBe(true)
     expect(await readRefusal(mem.ctx, task)).toBeNull()
-    // The set-up question, where to answer from now on, is still open: it never holds an approval.
-    expect((await showQuestion(mem.ctx, task, placeQuestion("codex"))).ok).toBe(true)
-    // An approval tied to something else is none yet; one the person goes on talking after is.
-    const decide = async (words: string) => {
-      await said(words)
-      return (await gateCmd(mem.ctx, ["decide", "approve", "--asked", words])).ok
+
+    for (const [message, quote] of [
+      [reported, reported],
+      [reported, "So please go ahead and build and test the solution as part of QualityLayer."],
+      ['<pasted_content id="1">\nPasst so, leg los!\n</pasted_content>', "passt so leg los"],
+      ["没问题，开始吧。", "开始吧"],
+      ["👍", "👍"],
+    ] as const) {
+      const fresh = await chat()
+      expect((await open(fresh.mem.ctx, fresh.task, DOC)).ok).toBe(true)
+      // The set-up question, where to answer from now on, never holds an approval.
+      expect((await showQuestion(fresh.mem.ctx, fresh.task, placeQuestion("codex"))).ok).toBe(true)
+      await fresh.said(message)
+      expect([quote, (await fresh.approve(quote)).ok]).toEqual([quote, true])
+      // The whole message stays with the approval it gave.
+      expect(await readGateFile(fresh.mem, fresh.task)).toMatchObject({
+        decision: "approved",
+        asked: message,
+      })
+      expect(await openQuestion(fresh.mem.ctx, fresh.task)).toBeNull()
     }
-    for (const tied of ["Approve, but rename it first", "I approve the plan with two changes"])
-      expect(await decide(tied)).toBe(false)
-    expect(approves("Yes, I approve the root cause. Go on, and do not push anything.")).toBe(true)
-    expect(await decide("Please go ahead and build it once the tests are green.")).toBe(false)
-    expect(await decide("So please go ahead and build and test it.")).toBe(true)
-    expect((await readGateFile(mem, task)).decision).toBe("approved")
-    expect(await openQuestion(mem.ctx, task)).toBeNull()
   })
 
   test("a plain human agreement is preserved and handled without blocking the reopened Plan", async () => {

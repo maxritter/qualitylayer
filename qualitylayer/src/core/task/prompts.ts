@@ -1,9 +1,9 @@
 // The person's last message in each agent session, as the prompt hook saw it: kept in the runtime
 // folder of the task that session joined, overwritten by the next message, never sent
 // anywhere. It names the agent and checkout whose own record holds every message of the session.
-// With them the agent may record what the person said in their own words (`gate decide approve
-// --asked "<their words>"`, `question answered "<their words>"`): the words must be in a message the
-// person typed in this session since the question or gate opened, any of them, not only the last.
+// With them the agent may record an answer in the person's own words (`question answered "<their
+// words>"`): the words must be in a message the person typed in this session since the question was
+// asked, any of them, not only the last.
 //
 // The hook also marks a message that starts the workflow (`/ql`, `$ql`): the next question asked
 // in the App brings it to the front; later ones only notify.
@@ -15,19 +15,12 @@ import { isNativeAgent } from "../agents/ids.ts"
 import { typedByApp } from "../run/typed-by-app.ts"
 import { terminalTaskFor } from "./chat-questions.ts"
 import { activePromptTask, KEPT, pendingPath, promptPath, safeSession } from "./prompt-record.ts"
-import { approves, asksBack, heldIn, plain, saidInFull, startsTheBuild } from "./prompt-words.ts"
+import { heldIn, plain } from "./prompt-words.ts"
 import { latestUserMessage, userMessages } from "./session-proof.ts"
 import type { Task } from "./store.ts"
 
 export { FRONT_DUE, recordPrompt } from "./prompt-record.ts"
-export {
-  ASK_REFUSAL,
-  approves,
-  chatApproval,
-  heldIn,
-  NOT_AN_APPROVAL,
-  NOT_THEIRS,
-} from "./prompt-words.ts"
+export { ASK_REFUSAL, chatApproval, heldIn } from "./prompt-words.ts"
 
 /**
  * The latest message in the chat this command itself runs in, read from the agent's own record,
@@ -174,47 +167,17 @@ export async function verifyPendingPrompt(ctx: Ctx, session: string): Promise<st
 /**
  * Whether the person said `quote` in any message of theirs in `session` since `after` (the
  * question was asked, the gate opened). Answers typed back to back, or several in one message, each
- * count, though the agent took them in together and the person went on to something else.
+ * count, though the agent took them in together and the person went on to something else. `strict`:
+ * typed rather than pasted, and a clause of its own.
  */
 export async function quoteAsked(
   ctx: Ctx,
   task: Pick<Task, "runtimeDir">,
   session: string | null,
   quote: string,
-  after = -Infinity,
+  { after = -Infinity, strict = false }: { after?: number; strict?: boolean } = {},
 ): Promise<boolean> {
-  return (await personMessages(ctx, task, session, after)).some((said) => heldIn(said, quote))
-}
-
-/** A gate's remark or another decision, as whole sentences of the person's since it opened. */
-export async function responseAsked(
-  ctx: Ctx,
-  task: Pick<Task, "runtimeDir">,
-  session: string | null,
-  quote: string,
-  after = -Infinity,
-): Promise<boolean> {
-  if (asksBack(quote)) return false
   return (await personMessages(ctx, task, session, after)).some((said) =>
-    saidInFull(said, quote, { pasted: true }),
+    heldIn(said, quote, strict),
   )
-}
-
-/** A question's answer, in the person's words since it was asked. */
-export const answerAsked = quoteAsked
-
-/**
- * Whether the person typed the approval `quote` in a message since `after`: the quote approves
- * ("approve", "1. Approve", "yeah approve it for me") and stands as a clause of that message, typed
- * rather than pasted, so "do not approve" or "approve it once the tests pass" never count.
- */
-export async function approvalAsked(
-  ctx: Ctx,
-  task: Pick<Task, "runtimeDir">,
-  session: string | null,
-  quote: string,
-  { after = -Infinity, plan = false }: { after?: number; plan?: boolean } = {},
-): Promise<boolean> {
-  if (!approves(quote) && !(plan && startsTheBuild(quote))) return false
-  return (await personMessages(ctx, task, session, after)).some((said) => heldIn(said, quote, true))
 }

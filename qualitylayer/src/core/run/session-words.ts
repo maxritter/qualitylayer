@@ -6,7 +6,7 @@ import { createHash } from "node:crypto"
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { requireAdmission } from "../licensing-client/admission.ts"
-import { holdsApproval } from "../task/prompt-words.ts"
+import { chatApproval } from "../task/prompt-words.ts"
 import { acceptedTurnBoundary, untouchedRun } from "./bind.ts"
 import type { RunRecord } from "./contracts.ts"
 import { LIMITS } from "./protocol.ts"
@@ -58,8 +58,8 @@ export function wordsProblem(words: string): string | null {
   if (/[\x00-\x08\x0b-\x1f\x7f]/.test(words)) return "The words hold a control character."
   if (/^\s*[/!]/.test(words))
     return "Words that begin with / or ! are a command to the agent. The person types those in its own window."
-  if (holdsApproval(words))
-    return "Words that approve are not passed on: they would approve what that session waits with. The person approves there or in the App."
+  if (chatApproval(words))
+    return "An approval is not passed on. The person approves in that session or in the App."
   return Buffer.byteLength(typedMessage(words)) > LIMITS.inputBytes
     ? "The words are too long for one message."
     : null

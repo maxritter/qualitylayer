@@ -3,6 +3,7 @@
 
 import { ownValue } from "../own-value.ts"
 import { parseStart } from "../task/intake.ts"
+import { APPROVE_BY_WORDS, GO_AHEAD } from "../task/prompt-words.ts"
 import type { VerifyMode } from "../task/stages.ts"
 
 export type Move = {
@@ -67,6 +68,13 @@ const wait = (_what: string, does: string, by: Move["by"] = "person"): Move => (
   does,
   by,
 })
+
+/** The person's approval given in the agent's chat. */
+const APPROVED_HERE: Move = {
+  command: APPROVE_BY_WORDS,
+  does: `when they approve in this chat. ${GO_AHEAD}`,
+  by: "person",
+}
 
 const STATIC_STAGE_MOVES: Record<"none" | "chat" | "shipped" | "abandoned", Move[]> = {
   none: [START],
@@ -138,6 +146,7 @@ const PLAN_GATE_MOVES: Record<PlanGate, Move[]> = {
       "approval",
       "end your turn cleanly while the person reads; QualityLayer wakes you when they approve or comment",
     ),
+    APPROVED_HERE,
     {
       command: "qualitylayer plan draft",
       does: "validate the Plan; start the enabled review or reuse its existing run",
@@ -272,6 +281,7 @@ function verifyMoves(mode: VerifyMode): Move[] {
           "approval",
           "end your turn cleanly; QualityLayer wakes you when the person approves or comments",
         ),
+        APPROVED_HERE,
         { command: "qualitylayer verify recheck", does: "recheck after a fix", by: "agent" },
       ]
     case "rechecking":
@@ -285,6 +295,7 @@ function verifyMoves(mode: VerifyMode): Move[] {
           "approval",
           "end your turn cleanly while waiting; their approval still saves during recheck",
         ),
+        APPROVED_HERE,
       ]
   }
 }

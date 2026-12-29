@@ -14,13 +14,12 @@ import { pinnedRunOf } from "../../core/factory-runtime/stage-text.ts"
 import { hasFeedback } from "../../core/gate/comment-round.ts"
 import { mentions } from "../../core/run/names-in-words.ts"
 import { stagePublication } from "../../core/ship/publish-text.ts"
-import { approvedName } from "../../core/task/prompt-words.ts"
-import type { Task } from "../../core/task/store.ts"
+import { appendEvent, type Task } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import type { ResolvedFactoryRun } from "../../factory-contracts.ts"
 import { decideStageGate, leavePublication, recoverStage } from "../../server/stage-decisions.ts"
 import { nextReply } from "./factory-complete.ts"
-import { personDecides } from "./person-words.ts"
+import { type Decision, personDecides } from "./person-words.ts"
 import { requireTask, strictArgs, withTask } from "./shared.ts"
 
 const bad = (message: string) => err({ code: "bad_args", message })
@@ -30,19 +29,24 @@ export const RETRY_USAGE =
 export const SKIP_USAGE =
   "qualitylayer ship skip --asked \"<the person's words>\"   (at a factory's publish step: go on without a pull request)"
 
+/** "Approve the root cause": whether the words approve this very stage by its name. */
+const approvesStage = (words: string, stage: string): boolean =>
+  ["approve", "approved"].some((verb) =>
+    ["", "the ", "this "].some((the) => mentions(words, `${verb} ${the}${stage}`)),
+  )
+
 /** Why an approval that names another stage of the factory is none for the one that waits; else null. */
 export async function approvesAnother(ctx: Ctx, task: Task, words: string): Promise<string | null> {
-  const name = approvedName(words)
-  const run = name === null ? null : await pinnedRunOf(ctx, task)
+  const run = await pinnedRunOf(ctx, task)
   const waits = run?.attempts.at(-1)?.stageId
-  if (name === null || !run || !waits) return null
+  if (!run || !waits) return null
   const { stages } = run.pinnedSpec.blueprint
   const label = stages[waits]?.displayName ?? waits
   const other = Object.values(stages).find(
     ({ id, displayName, gateOrder }) =>
-      id !== waits && gateOrder.length > 0 && mentions(name, displayName),
+      id !== waits && gateOrder.length > 0 && approvesStage(words, displayName),
   )
-  return other && !mentions(name, label)
+  return other && !approvesStage(words, label)
     ? `The person approved ${other.displayName}, and ${label} waits now. Show them ${label} and ask about that.`
     : null
 }
@@ -55,17 +59,20 @@ const decided = (ctx: Ctx, task: Task, lead: string, atTerminal: boolean) =>
 async function passOn(
   ctx: Ctx,
   task: Task,
-  proof: Parameters<typeof personDecides>[3] & { words: string | undefined },
+  proof: Decision,
   decision: {
     save: (atTerminal: boolean) => Promise<ReducerResult>
     lead: (run: ResolvedFactoryRun) => string
   },
 ): Promise<Result<unknown>> {
-  const allowed = await personDecides(ctx, task, proof.words, proof)
-  if (!allowed.ok) return allowed
-  const { atTerminal } = allowed.data
+  const said = await personDecides(ctx, task, proof)
+  if (!said.ok) return said
+  const atTerminal = said.data === null
   const saved = await decision.save(atTerminal)
   if (!saved.ok) return bad(saved.message)
+  // The run's record holds the decision; the message it rests on stays in the task's history.
+  if (said.data !== null)
+    await appendEvent(ctx, task, { event: "decided_in_chat", asked: said.data.message })
   return decided(ctx, task, decision.lead(saved.run), atTerminal)
 }
 
@@ -125,10 +132,9 @@ async function decideHold(
     ctx,
     task,
     {
-      words: asked ?? (approving ? undefined : remark),
+      quote: asked ?? (approving ? undefined : remark),
       since: run.updatedAt,
-      approving,
-      missing: `Only the person approves ${label}: in the App, or in this chat, passed on as --asked "<their exact words>".`,
+      what: approving ? `approves ${label}` : `sends ${label} back`,
     },
     {
       save: (wake) =>
@@ -171,9 +177,9 @@ export async function retryStageCmd(ctx: Ctx, args: string[]): Promise<Result<un
     scoped,
     task,
     {
-      words: values.asked,
+      quote: values.asked,
       since: run.updatedAt,
-      missing: `Only the person lets ${label} go on: in the App, or in this chat, passed on as --asked "<their exact words>".`,
+      what: `lets ${label} go on`,
     },
     {
       save: (wake) =>
@@ -210,10 +216,9 @@ export async function shipSkipCmd(ctx: Ctx, args: string[]): Promise<Result<unkn
     ctx,
     task,
     {
-      words: parsed.data.values.asked,
+      quote: parsed.data.values.asked,
       since: run.updatedAt,
-      missing:
-        'Only the person goes on without a pull request: in the App, or in this chat, passed on as --asked "<their exact words>".',
+      what: "goes on without a pull request",
     },
     {
       save: () =>

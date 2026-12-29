@@ -19,9 +19,7 @@ export {
 export { open } from "./gate-open.ts"
 export {
   answerableGate,
-  approvalFloor,
   invalidateGate,
-  markGateShown,
   pendingDecision,
   recheckedReview,
   reopenVerify,
@@ -40,7 +38,6 @@ export {
   type GateFile,
   type GateOutcome,
   isApproval,
-  NOT_SHOWN_YET,
   ONE_GATE,
   questionIsOf,
   type ReviewStanding,

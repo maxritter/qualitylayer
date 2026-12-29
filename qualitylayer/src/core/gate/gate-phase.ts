@@ -228,29 +228,3 @@ export function planApprovalUnheard(task: Pick<Task, "stage">, gate: GateFile | 
   if (gate.target !== PLAN_TARGET || gate.decision !== "approved") return false
   return gate.settled === true && gate.settledByApp === true
 }
-
-/**
- * The App served the open final gate to a page: Approve is on a screen from now on. Once per gate.
- * Never throws; the page that asked goes on whatever this finds.
- */
-export async function markGateShown(ctx: Ctx, task: Task): Promise<void> {
-  try {
-    const seen = await readGate(ctx, task)
-    if (seen === null || seen.target !== FINAL || seen.shown !== undefined) return
-    await ctx.fs.withLock(lockPath(task), async () => {
-      const gate = await readGate(ctx, task)
-      if (gate === null || gate.target !== FINAL || gate.shown !== undefined) return
-      if (gate.decision !== "pending" || gate.settled === true) return
-      await writeGate(ctx, task, { ...gate, shown: ctx.clock.now() })
-    })
-  } catch {
-    // A page never fails on this.
-  }
-}
-
-/**
- * Where an approval typed in chat must come after to count: always from when the gate opened.
- */
-export async function approvalFloor(_ctx: Ctx, _task: Task, gate: GateFile): Promise<number> {
-  return gate.opened
-}

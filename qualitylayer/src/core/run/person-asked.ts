@@ -5,7 +5,13 @@
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { keyOf } from "../task/binding.ts"
 import { observedTarget } from "../task/bound-target.ts"
-import { asksBack, NOT_THEIRS, saidInFull } from "../task/prompt-words.ts"
+import {
+  asksBack,
+  NOT_SAID_HERE,
+  NOT_THEIRS,
+  saidByThem,
+  saidInFull,
+} from "../task/prompt-words.ts"
 import { userMessages } from "../task/session-proof.ts"
 import { readSessionRecords } from "../task/session-proof-records.ts"
 import { asObject, type UserMessageProof } from "../task/session-proof-types.ts"
@@ -32,12 +38,17 @@ export type Wish = {
   began?: number
   /** The words themselves are what the command passes on. */
   passedOn?: boolean
+  /** The agent reads what the words mean: they need only be the person's, a message or a part of it. */
+  judged?: boolean
   /** It can be undone: a chat record that cannot be read does not stop it. */
   undoable?: boolean
 }
 
 /** `by` is null for the person at a terminal of their own; `at` is when they typed the words. */
 export type PersonAsked = { by: CallerSession | null; at: number }
+
+/** The person's message a decision rests on, and when they typed it. */
+export type Said = { at: number; message: string }
 
 /** The agent session that runs this command, or null for the person at a terminal of their own. */
 export function whoDecides(ctx: Ctx, what: string): Result<CallerSession | null> {
@@ -77,20 +88,24 @@ export async function askedInChat(
   ctx: Ctx,
   caller: CallerSession,
   wish: Wish,
-): Promise<Result<{ at: number }>> {
+): Promise<Result<Said>> {
   const quote = wish.quote?.trim() ?? ""
   const lacks = lacking(quote, wish)
   if (lacks !== null) return refuse(lacks)
   if (await codexSubagent(ctx, caller)) return refuse(HELPER)
   const messages = await userMessages(ctx, caller)
-  if (!messages?.length) return wish.undoable ? ok({ at: ctx.clock.now() }) : refuse(UNKNOWN)
+  if (!messages?.length)
+    return wish.undoable ? ok({ at: ctx.clock.now(), message: "" }) : refuse(UNKNOWN)
   const said = holding(ctx, caller, messages, { ...wish, quote })
   if (said.length > 0) return aboutThis(ctx, caller, wish, said)
-  return refuse(
-    asksBack(quote)
-      ? `These words are a question, not a request. Only the person ${wish.what}: ask them to say it in this chat.`
-      : NOT_THEIRS,
-  )
+  return refuse(notTheirs(quote, wish))
+}
+
+function notTheirs(quote: string, { judged, what }: Wish): string {
+  if (judged) return NOT_SAID_HERE
+  return asksBack(quote)
+    ? `These words are a question, not a request. Only the person ${what}: ask them to say it in this chat.`
+    : NOT_THEIRS
 }
 
 /** The person's own messages that hold the quote and are recent enough, newest first. */
@@ -100,14 +115,18 @@ function holding(
   messages: readonly (UserMessageProof | null)[],
   wish: Wish & { quote: string },
 ): UserMessageProof[] {
-  const { quote, passedOn, since = ctx.clock.now() - WORDS_HOLD_MS, began = since } = wish
+  const { quote, passedOn, judged } = wish
+  const { since = ctx.clock.now() - WORDS_HOLD_MS, began = since } = wish
   // Asking about something is no request for it; a question can still be passed on.
-  if (!passedOn && asksBack(quote)) return []
+  if (!passedOn && !judged && asksBack(quote)) return []
   const appTyped = typedByApp(ctx.home, session)
   return messages
     .filter((entry, index) => index === messages.length - 1 || (entry?.recordedAt ?? 0) >= began)
     .flatMap((entry) => (entry !== null && entry.recordedAt > since ? [entry] : []))
-    .filter(({ prompt }) => !appTyped(prompt) && saidInFull(prompt, quote, { passedOn }))
+    .filter(({ prompt }) => !appTyped(prompt))
+    .filter(({ prompt }) =>
+      judged ? saidByThem(prompt, quote) : saidInFull(prompt, quote, { passedOn }),
+    )
     .reverse()
 }
 
@@ -115,26 +134,28 @@ function holding(
 async function aboutThis(
   ctx: Ctx,
   caller: CallerSession,
-  { about, quote = "", undoable }: Wish,
+  { about, quote = "", undoable, judged }: Wish,
   said: readonly UserMessageProof[],
-): Promise<Result<{ at: number }>> {
-  const newest = ok({ at: said[0]?.recordedAt ?? 0 })
+): Promise<Result<Said>> {
+  const proof = (message: UserMessageProof | undefined) =>
+    ok({ at: message?.recordedAt ?? 0, message: message?.prompt ?? "" })
+  const newest = proof(said[0])
   if (about === undefined || (caller.run !== null && about.names.includes(caller.run)))
     return newest
   const { names: others, several, alike } = await about.others()
   const named = said.find(({ prompt }) => namesIt(prompt, about.names, others))
-  if (named) return ok({ at: named.recordedAt })
+  if (named) return proof(named)
   // "The PR round" is enough where only one stands, for what can be undone.
   const short = undoable && alike ? shortName(about.names[0] ?? "") : null
   if (short !== null && !alike?.some((title) => mentions(title, short))) {
     const meant = said.find(({ prompt }) => mentions(prompt, short))
-    if (meant) return ok({ at: meant.recordedAt })
+    if (meant) return proof(meant)
   }
   const own = await taskOfCaller(ctx, caller)
   // In a chat about this very task only the quoted sentence can say that it means another one.
   const works = own !== null && own === about.task
   const words = works ? [quote] : said.map(({ prompt }) => prompt)
-  const another = words.some((each) => namesIt(each, others, about.names))
+  const another = !(works && judged) && words.some((each) => namesIt(each, others, about.names))
   if (!another && (works || (own === null && !several))) return newest
   const names = ownNames(about.names, others).slice(0, 2).join(" or ")
   return refuse(

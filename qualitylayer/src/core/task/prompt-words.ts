@@ -1,3 +1,4 @@
+import { mentions } from "../run/names-in-words.ts"
 import { trimEndCharacters } from "../text-boundaries.ts"
 
 export const plain = (words: string) =>
@@ -88,8 +89,8 @@ const straight = (words: string) =>
  * Whether `quote` is one or more whole sentences of the person's own in `message`, in any script:
  * no part of a sentence counts, nor what follows a colon ("never do this: …"), nor another's text
  * around it. Case, spacing and the form of quotation marks are overlooked. What the person pasted
- * counts only for a gate's remark (`pasted`: a long message or a dictation arrives as a paste) and for
- * words passed on in their name (`passedOn`), which stand letter for letter and may follow a colon.
+ * counts only for an answer or a comment they gave elsewhere (`pasted`) and for words passed on in their
+ * name (`passedOn`), which stand letter for letter and may follow a colon.
  */
 export function saidInFull(
   message: string,
@@ -118,50 +119,32 @@ export function saidInFull(
   return whole.test(read(ownWords(message, !pasted)))
 }
 
+/** The words alone: no case, punctuation or spacing, which a dictation or an agent's quote sets its own way. */
+const folded = (words: string) =>
+  ownWords(words, false)
+    .replace(/[‘’'`]/g, "")
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")
+    .trim()
+
+/**
+ * Whether the person said `quote` in `message`, the whole of it or a part, typed or dictated, in any
+ * language. What the words mean is the agent's to read; this only proves whose they are.
+ */
+export function saidByThem(message: string, quote: string): boolean {
+  const said = folded(quote)
+  if (said !== "") return mentions(folded(message), said)
+  // Nothing but a sign, such as a thumbs up.
+  const sign = ownWords(quote, false).trim()
+  return /\p{Extended_Pictographic}/u.test(sign) && ownWords(message, false).includes(sign)
+}
+
 /** "1." or "1)" before Approve, as a gate lists its choices: Approve is always the first. */
 const FIRST = String.raw`(?:(?:option\s+|choice\s+|number\s+|no\.?\s+|#)?1\s*[.):–—-]?\s+)?`
 
-/** Words that tie an approval to something else: after one of these it is none yet. */
-const CONDITION =
-  "but|except|with|only|if|once|when|after|unless|until|as|provided|not|never|wait|then|aber|nur|wenn|falls|sobald|erst|nicht"
-/** What is approved: the review itself, or a factory's stage by its name ("the root cause"). */
-const APPROVED = String.raw`(?:\s+it|(?:\s+(?:the|this))?\s+(?:plan|change|review)|\s+(?:the|this)(?:\s+(?!(?:${CONDITION})\b)[\p{L}\p{N}-]+){1,4})?`
-
-const explicitApproval = (words: string): boolean =>
-  new RegExp(
-    String.raw`^(?:[/$](?:ql|qualitylayer)\s+)?${FIRST}(?:(?:yes|yeah|yep|ok|okay|sure)[,.!]?\s+)?(?:(?:please|i)\s+)?approved?${APPROVED}(?:\s+for me)?[\s.!]*$`,
-    "iu",
-  ).test(words.trim())
-
-const TIED = new RegExp(String.raw`^(?:and\s+)?(?:${CONDITION})\b`, "i")
-
-const clausesIn = (sentence: string): string[] =>
-  sentence
-    .replace(/^\s*(?:yes|yeah|yep|ok|okay|sure)[,.!]\s+/i, "")
-    .split(/[:,–—]+/)
-    .map((clause) => clause.trim())
-
-/** "Ask me here. Yes, approved, finish it.": a sentence that opens with an approval, and nothing after that ties it. */
-function opensWithApproval(words: string): boolean {
-  if (words.includes("?")) return false
-  const sentences = words
-    .replace(/\b(yes|yeah|yep|ok|okay|sure)[.!]\s+/gi, "$1, ")
-    .split(/[.!;\n]+/)
-    .map(clausesIn)
-  const at = sentences.findIndex(([first = ""]) => explicitApproval(first))
-  return (
-    at >= 0 &&
-    !sentences
-      .slice(at)
-      .flat()
-      .some((clause) => TIED.test(clause))
-  )
-}
-
-/** What the words say they approve, "root cause" of "I approve the root cause."; null for no name. */
-export const approvedName = (words: string): string | null =>
-  /\bapproved?\s+(?:the|this)\s+([^.!?;:,\n]+)/i.exec(words)?.[1]?.trim() ?? null
-
+/**
+ * A message that is nothing but "approve". It counts by itself, with no agent to read it; every other
+ * way to say it is the agent's to understand (`gate decide approve --asked`).
+ */
 export function chatApproval(words: string): boolean {
   const first = words.trimStart().split("\n", 1)[0] ?? ""
   return new RegExp(String.raw`^(?:\/ql\s+)?${FIRST}(?:approve|approved)[\s.!,;:]*$`, "i").test(
@@ -169,36 +152,24 @@ export function chatApproval(words: string): boolean {
   )
 }
 
-/** Whether `quote` approves at all ("approve", "1. Approve", "Approved, go on"), wherever it was typed. */
-export const approves = (quote: string): boolean =>
-  explicitApproval(quote) || chatApproval(quote) || opensWithApproval(quote)
+/** How the agent records the person's approval from its chat, at every gate. */
+export const APPROVE_BY_WORDS = 'qualitylayer gate decide approve --asked "<their exact words>"'
 
-/** "So please go ahead and build and test it": at an open Plan the same as approving it. */
-export const startsTheBuild = (words: string): boolean =>
-  !words.includes("?") &&
-  new RegExp(
-    String.raw`^(?:(?:so|then|now|ok|okay|yes)[,\s]+)*(?:please\s+)?(?:go ahead and|start)\s+(?:now\s+)?(?:build|implement)(?:ing)?\b(?!.*\b(?:${CONDITION})\b)`,
-    "is",
-  ).test(words.trim())
-
-/** Whether any clause of these words approves, wherever it stands. */
-export const holdsApproval = (words: string): boolean =>
-  approves(words) || words.split(/[\n.!?;:,()"“”]+|(?<=^|\s)[-*•]\s/).some((said) => approves(said))
+/** What the agent goes by when it reads the person's words as their approval; wherever it is told how. */
+export const GO_AHEAD =
+  "Any clear go-ahead of theirs for what is shown now counts, in any words and language; an answer to a question, a wish for a change or a condition that is not met yet is none. When in doubt, ask them once."
 
 /** What the CLI says when the words are not the person's: the one move the agent has. */
 export const ASK_REFUSAL =
   "These words are not in a message the person typed in this chat since it was asked; do not quote again: ask them to answer in the App and run `qualitylayer next`."
 
+/** What the CLI says when the words of an approval are not the person's, or older than what waits. */
+export const NOT_SAID_HERE =
+  "These words are not in a message the person typed in this chat since this began to wait for them. Quote such a message, the whole or a part, or ask them once to say it here or to decide in the QualityLayer App."
+
 /** What the CLI says when a decision's words are no whole sentence of the person's, or an old one. */
 export const NOT_THEIRS =
   "These are not whole sentences the person typed in this chat about this, or they said them too long ago. Quote a full sentence of theirs exactly (of a text they changed on a page, all of it), or ask them to say it here or do it in the QualityLayer App."
-
-/**
- * What the CLI says when the quoted words are no approval ("go with your recommendation"): the
- * person may well have typed them, so the refusal says what is missing, not that they never did.
- */
-export const NOT_AN_APPROVAL =
-  "These words do not approve; only the person's own approve does. Let them approve in the App or type approve here, then run `qualitylayer next`."
 
 /**
  * What a message says about the turn it starts:

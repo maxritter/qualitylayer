@@ -65,6 +65,8 @@
   "memory-light.webp": "docs/docusaurus/static/img/app/memory-light.webp",
   "new-task-dark.webp": "docs/docusaurus/static/img/app/new-task-dark.webp",
   "new-task-light.webp": "docs/docusaurus/static/img/app/new-task-light.webp",
+  "agents-dark.svg": "docs/img/agents-dark.svg",
+  "agents-light.svg": "docs/img/agents-light.svg",
   "os-marks-dark.svg": "docs/img/os-marks-dark.svg",
   "os-marks-light.svg": "docs/img/os-marks-light.svg",
   "palette.css": "qualitylayer/src/ui/brand/palette.css",

@@ -138,10 +138,12 @@ async function findingsCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
   if (!task.ok) return task
   const { findings, reviewers } = await reviewFindingsOf(ctx, task.data)
   const lines = [
-    ...reviewers.map(
-      (run) =>
-        `${run.by} on ${run.file ?? "the whole change"}: ${run.state}${run.reason ? ` (${run.reason})` : ""}`,
-    ),
+    ...reviewers.flatMap((run) => [
+      `${run.by} on ${run.file ?? "the whole change"}: ${run.state}${run.reason ? ` (${run.reason})` : ""}`,
+      ...(run.leftOut ?? []).map(
+        ({ what, why }) => `  not on a line of the change: ${what} (${why})`,
+      ),
+    ]),
     ...findings.map(
       (each) =>
         `${each.id}  ${each.file}:${each.line}  ${each.disposition?.kind ?? each.state}  ${each.by}: ${each.what}`,

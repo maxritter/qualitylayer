@@ -14,6 +14,7 @@ import { recordReviewCost } from "../cost/reviews.ts"
 import { REVIEWS_DIR } from "../docs/names.ts"
 import { type BuildPlace, buildPlace } from "../git/build-place.ts"
 import { recordDuration, reviewKind } from "../helper-history.ts"
+import { reviewFindings } from "../task/items.ts"
 import type { Task } from "../task/store.ts"
 import { briefFor } from "./cross-brief.ts"
 import { reviewCommand } from "./cross-command.ts"
@@ -38,7 +39,6 @@ import {
   brokeRule,
   type CrossReviewResult,
   failureReason,
-  findingsIn,
   type Outcome,
   runReviewer,
   secondStep,
@@ -214,7 +214,7 @@ async function settleSingleReview(
     ...run,
     state: outcome.timedOut ? "timed_out" : good ? "done" : "failed",
     ended: ctx.clock.now(),
-    ...(good ? { findings: verdict === "APPROVE" ? 0 : findingsIn(answer) } : {}),
+    ...(good ? { findings: verdict === "APPROVE" ? 0 : reviewFindings(answer).length } : {}),
     ...(!good && !outcome.timedOut ? { reason } : {}),
   }
   await writeRun(ctx, task, settled)

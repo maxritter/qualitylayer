@@ -2,7 +2,13 @@ import { recordLineTail } from "../docs/record-lines.ts"
 import type { QualityItem, Severity } from "../polish.ts"
 import { trimmedLineTail } from "../text-boundaries.ts"
 
-const FINDING = /^[-*]\s+(?:\[([ xX])\]\s+)?(S\d+)\s+(critical|high|medium|low)\b\s*(?:·\s*)?/
+/** `- [ ] S1 high · …`, and the ways reviewers vary it: `**S1** High`, `S1: critical`, `1. S1 (high)`. */
+const FINDING =
+  /^(?:[-*+]|\d+[.)])\s+(?:\[([ xX])\]\s+)?[*_`]*(S\d+)[*_`:()\s·–—-]*(critical|high|medium|low)\b[*_`:)\s·]*/i
+/** Lines that may name a severity without being a finding: the block's own labels, and what was ruled out. */
+const NO_FINDING = /^[\s>*_+-]*(?:result|boundaries|not checked|dropped|no|none|nothing)\b/i
+const NAMES_ONE =
+  /^[\s>*_`+|#-]*(?:\d+[.)]\s+)?(?:\[[ xX]\]\s*)?[*_`]*S\d+\b|\b(?:critical|high|medium)\b(?!-)/i
 const RESULT = "**Result:**"
 
 export function qualityFinding(line: string): QualityItem | null {
@@ -11,11 +17,20 @@ export function qualityFinding(line: string): QualityItem | null {
   const text = recordLineTail(line, finding[0].length, 0, true)
   if (text === null) return null
   return {
-    id: finding[2] ?? "",
-    severity: (finding[3] ?? "high") as Severity,
+    id: (finding[2] ?? "").toUpperCase(),
+    severity: (finding[3] ?? "high").toLowerCase() as Severity,
     ticked: finding[1] === "x" || finding[1] === "X",
     text,
   }
+}
+
+/**
+ * A line that was read as nothing else and still speaks of a finding, or nothing. An indented line
+ * under a finding goes on with it.
+ */
+export function unreadFinding(line: string, underFinding: boolean): string[] {
+  const goesOn = underFinding && /^\s{2,}/.test(line)
+  return NAMES_ONE.test(line) && !NO_FINDING.test(line) && !goesOn ? [line.trim()] : []
 }
 
 export function qualityHeading(line: string): string | undefined {

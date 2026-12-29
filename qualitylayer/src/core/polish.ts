@@ -41,6 +41,8 @@ export type QualityBlock = {
   recheckResult: string | null
   /** Scope the reviewer explicitly did not reach. */
   notChecked: string[]
+  /** Lines that speak of a finding and could not be read as one. */
+  unread: string[]
 }
 
 export type QualityCoverageGap = {
@@ -51,6 +53,8 @@ export type QualityCoverageGap = {
 export type QualityNext =
   /** The helper to start; `recheck` sends the security review back to its fixed findings. */
   | { kind: "run"; roles: QualityRole[]; recheck?: string[] }
+  /** Lines of the block that speak of a finding and are not written as one: their writer rewrites them. */
+  | { kind: "unread"; lines: string[] }
   /** Open severe findings, for one fix helper. */
   | { kind: "fix"; items: QualityItem[] }
   | { kind: "judge" }
@@ -81,6 +85,8 @@ export function nextQualityOf(roles: readonly QualityRole[], log: string): Quali
   const left = owed(roles, parseQualityPass(log))
   const runs = left.flatMap((one) => (one.kind === "run" ? [one.role] : []))
   if (runs.length > 0) return { kind: "run", roles: runs }
+  const unread = left.flatMap((one) => (one.kind === "unread" ? one.lines : []))
+  if (unread.length > 0) return { kind: "unread", lines: unread }
   const fixes = left.flatMap((one) => (one.kind === "fix" ? one.items : []))
   if (fixes.length > 0) return { kind: "fix", items: fixes }
   const recheck = left.find((one) => one.kind === "recheck")
@@ -100,6 +106,8 @@ function qualityOwedText(one: Owed): string[] {
   if (one.kind === "coverage")
     return one.remaining.map((gap) => `${LABELS[one.role]}: not checked · ${gap.scope}`)
   if (one.kind === "run") return [`${LABELS[one.role]}: not done`]
+  if (one.kind === "unread")
+    return one.lines.map((line) => `${LABELS[one.role]}: not readable as a finding · ${line}`)
   if (one.kind === "fix")
     return one.items.map((item) => `${item.id} ${item.severity}: ${item.text}`)
   return one.ids.length > 0 ? [`${one.ids.join(", ")}: fixed, not checked again`] : []

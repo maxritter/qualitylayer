@@ -123,6 +123,12 @@ export async function recordReviewLine(
   const entry = { at: ctx.clock.now(), item: "review", verdict, text } as VerdictEntry
   await ctx.fs.mkdir(verdictsDir(task))
   await ctx.fs.append(verdictsPath(task, assigned.assignment.id), `${JSON.stringify(entry)}\n`)
+  // Its record is on the stage already: a finding sent after `verdict finish` goes into it at once.
+  const { attempt, assignment, review } = assigned
+  const finished = attempt.checkRecords?.some(
+    (kept) => kept.stepId === review.id && kept.candidateDigest === assignment.candidateDigest,
+  )
+  if (finished && verdict === "fail") return finishReview(ctx, task, assigned)
   return ok({
     recorded: true,
     ...entry,

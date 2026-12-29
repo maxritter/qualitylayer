@@ -861,7 +861,7 @@ describe("the final gate of a task", () => {
     })
   })
 
-  test("what a passed review leaves open: a small task's green checks nothing, an untrue page claim one correction, a check red on the base the person's Keep", async () => {
+  test("what a review leaves open: a security finding however it is written, a small task's green checks nothing, an untrue page claim one correction, a check red on the base the person's Keep", async () => {
     const small = await verifyFixture(undefined, { small: true, independentReview: false })
     const built = await small.reload()
     for (const { id } of (await proofOf(small.ctx, built)).steps)
@@ -900,6 +900,21 @@ describe("the final gate of a task", () => {
     expect(opened).toMatchObject({ ok: true, data: { phase: "final" } })
     expect(JSON.stringify(opened)).not.toContain(note)
     expect(await readGate(f.ctx, await f.reload())).toMatchObject({ target: "final" })
+
+    // A security finding holds the change in any wording; a line that cannot be read is given back.
+    const risky = await verifyFixture(undefined, { trust: "a webhook" })
+    const log = join((await risky.reload()).dir, "agents/03-verify.md")
+    const clean = await risky.ctx.fs.readFile(log)
+    const found = async (line: string) => {
+      await risky.ctx.fs.writeFile(log, clean.replace(/(\*\*Result:\*\* done.*\n)/, `$1${line}\n`))
+      const reply = await verifyVerbCmd(risky.ctx, "judge")
+      return reply.ok ? [reply.data.quality_step, JSON.stringify(reply.data)] : [reply.error.code]
+    }
+    expect((await found("- Dropped: a medium one, test code only"))[0]).toBeUndefined()
+    expect((await found("- [ ] **S1**: High · src/main.ts:1 · unchecked"))[0]).toBe("fix")
+    const [step, said] = await found("S1 lets anyone in, src/main.ts:1")
+    expect(step).toBe("rewrite")
+    expect(said).toContain("S1 lets anyone in, src/main.ts:1")
 
     // Red on the base too, with output that names nothing to match: keeping it red is recommended.
     const old = await verifyFixture()

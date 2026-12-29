@@ -52,12 +52,6 @@ export const ruleBreak = (name: string, found: readonly string[]): string =>
 export const brokeRule = (name: string, outcome: Outcome): string | null =>
   outcome.broke === undefined ? null : ruleBreak(name, outcome.broke)
 
-/** How many findings the answer lists: its numbered items. */
-export function findingsIn(answer: string): number {
-  const numbered = /^[^\S\r\n\u2028\u2029]*\d+[.)]\s/gm
-  return (answer.match(numbered) ?? []).length
-}
-
 /** Why a reviewer that did not answer did not, without exit codes. */
 export function failureReason(name: string, outcome: Outcome): string {
   const { code, broke } = outcome

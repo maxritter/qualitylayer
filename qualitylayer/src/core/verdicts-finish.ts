@@ -11,7 +11,7 @@ import { ensureVerifyLog } from "./task/reconcile.ts"
 import type { Task } from "./task/store.ts"
 import { ITEM_FORMS, type VerdictEntry } from "./verdicts.ts"
 import { readAllVerdictEntries } from "./verdicts-read.ts"
-import { shareLines, unansweredRefusals } from "./verdicts-refused.ts"
+import { markFinished, shareLines, unansweredRefusals } from "./verdicts-refused.ts"
 import { readAssignment } from "./verification.ts"
 
 export type FinishVerdictsInput = {
@@ -201,6 +201,7 @@ export async function finishVerdicts(
     const after = upsertIterationBlock(before, heading, block)
     await ctx.fs.atomicWrite(recordPath, after)
   })
+  await markFinished(ctx, task, input)
   // What `validate` and `next` refuse the record for, so the judge hears it here, not afterwards.
   const errors = (await verifyRecordErrors(ctx, task)).filter((e) => e.severity === "error")
   return ok({

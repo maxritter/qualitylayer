@@ -25,6 +25,7 @@ import { movedSince, recordMoved } from "./moved.ts"
 import { recheckOf, roundAssignment } from "./recheck.ts"
 import { hasReviewCandidate } from "./review-candidate.ts"
 import type { Task } from "./task/store.ts"
+import { lateFindingErrors } from "./verdicts-refused.ts"
 import { readAssignment, staleInputs } from "./verification-receipt.ts"
 import { assignmentCurrent } from "./verification-standing.ts"
 import { type Assignment, codeDiffCode, EMPTY_OUTLINE } from "./verification-types.ts"
@@ -212,6 +213,8 @@ export async function verificationErrors(
   const assignment = await readAssignment(ctx, task)
   errors.push(...(await assignmentMismatchErrors(ctx, task, iteration, assignment)))
   errors.push(...(await evidenceResolves(iteration, evidenceExists(ctx, task))))
+  if (iteration.n > task.iterations)
+    errors.push(...(await lateFindingErrors(ctx, task, iteration, assignment?.id)))
   return errors
 }
 

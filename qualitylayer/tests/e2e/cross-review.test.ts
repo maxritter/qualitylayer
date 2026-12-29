@@ -12,6 +12,7 @@ import { chmod, mkdir } from "node:fs/promises"
 import { delimiter, dirname, join } from "node:path"
 import { readTaskFactoryRun } from "../../src/core/factory-runtime/pin-store.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
+import { findingsIn } from "../../src/core/review/another-reply.ts"
 import { waitForReview } from "../../src/core/review/cross-runs.ts"
 import { listTasks } from "../../src/core/task/store.ts"
 import { realCtx } from "../../src/ctx.ts"
@@ -329,7 +330,8 @@ async function decide(server: Cockpit, id: string, decision: string): Promise<Re
 
 describe("independent review by the other agent", () => {
   test("opening the Plan gate starts Codex's review at once; Approve waits for it and for the agent's re-check", async () => {
-    await fakeCodex("hold")
+    // Bullets instead of the numbers it was asked for are findings to answer all the same.
+    await fakeCodex("hold", "REVISE: 2 items\n\n- A.\n- B.")
     const server = await startCockpit(repo)
     repo.onCleanup(() => server.killSync())
     const { folder } = await designed()
@@ -429,10 +431,10 @@ describe("independent review by the other agent", () => {
     await Bun.write(
       reviewFile,
       (await Bun.file(reviewFile).text())
-        .replace("1. A.", "1. A.\n   Answer: Taken — addressed in the fixture Plan.")
+        .replace("- A.", "- A.\n   Answer: Taken — addressed in the fixture Plan.")
         .replace(
-          "2. B.",
-          "2. B.\n   Answer: Kept — existing behavior is intentional in this fixture.",
+          "- B.",
+          "- B.\n   Answer: Kept — existing behavior is intentional in this fixture.",
         ),
     )
     expect((await repo.run(["gate", "open", "plan"])).json.ok).toBe(true)
@@ -550,5 +552,19 @@ describe("independent review by the other agent", () => {
     expect(JSON.stringify(held.json)).toContain("app.ts:1 the total is wrong")
     await say("review", "fail", "high app.ts:1 the total is wrong")
     expect((await repo.run(["verdict", "finish", id])).json).toMatchObject({ outcome: "failed" })
+    await say("review", "fail", "low app.ts:2 a typo")
+    const now = await attempt()
+    const mine = now.reviewAssignments?.find((each) => each.id === id)?.reviewId
+    expect(now.checkRecords?.find((r) => r.stepId === mine)).toMatchObject({
+      findings: [{ startLine: 1 }, { startLine: 2 }],
+    })
+
+    // A reviewer asked from the workspace: what stands on no line of the change is kept with why.
+    const reply = "## F1 app.ts:2\nA typo.\n\n### F2 lib/old.ts:9\nIt loses rows."
+    expect(findingsIn(reply, ["app.ts"])).toMatchObject({
+      findings: [{ n: 1, line: 2 }],
+      leftOut: [{ what: "lib/old.ts:9\nIt loses rows.", why: "It names no line of the change." }],
+    })
+    expect(findingsIn("No findings.", ["app.ts"])).toEqual({ findings: [] })
   })
 })

@@ -1,7 +1,7 @@
 // Reads the numbered findings of a review file, with the working agent's answer to each.
 
 import { findingAnswerLine } from "../docs/record-lines.ts"
-import { backingLine } from "../review/line-readers.ts"
+import { backingLine, verdictLine } from "../review/line-readers.ts"
 import { clipText, plainText } from "./items-helpers.ts"
 
 /**
@@ -103,12 +103,41 @@ function addFindingLine(reading: Reading, line: ReviewLine): void {
   }
 }
 
+const ANSWERS = /^#{1,6}\s+(?:(?:planner\s+)?answers|responses)\s*:?$/i
+
+/**
+ * The lines of a review that asks for changes and numbers none of them, with a number where each
+ * point starts: every bullet under the verdict, or the verdict itself with all that follows. Null for
+ * any other review.
+ */
+function numberedReview(lines: readonly string[]): string[] | null {
+  const at = lines.findIndex((line) => /^(?:REVISE|BLOCK)$/.test(verdictLine(line)?.[1] ?? ""))
+  if (at < 0) return null
+  const answers = lines.findIndex((line, i) => i > at && ANSWERS.test(line.trim()))
+  const end = answers < 0 ? lines.length : answers
+  const bullet = (line: string) => /^[-*•]\s+/.test(line) && findingAnswerLine(line) === null
+  const listed = lines.slice(at, end).some(bullet)
+  let n = 0
+  return lines.map((line, i) => {
+    if (i < at || i >= end) return line
+    if (listed) return bullet(line) ? `${++n}. ${line.replace(/^[-*•]\s+/, "")}` : line
+    return i === at ? `1. ${line}` : line.replace(/^\s*#{1,6}\s+/, "")
+  })
+}
+
 /**
  * The numbered findings of a review file, each with the `Answer: Taken · …`, `Answer: Kept · …` or
  * `Answer: Ask · <the question>` line the working agent wrote under it. The header line and the
- * verdict line are not findings.
+ * verdict line are not findings, unless the review asks for changes and numbers none.
  */
 export function reviewFindings(markdown: string): Finding[] {
+  const lines = markdown.split(/\r?\n/)
+  const found = findingsAmong(lines)
+  const numbered = found.length === 0 ? numberedReview(lines) : null
+  return numbered === null ? found : findingsAmong(numbered)
+}
+
+function findingsAmong(lines: readonly string[]): Finding[] {
   const reading: Reading = {
     blocks: [],
     open: false,
@@ -116,9 +145,9 @@ export function reviewFindings(markdown: string): Finding[] {
     cursor: 0,
     answered: new Set(),
   }
-  for (const raw of markdown.split(/\r?\n/)) {
+  for (const raw of lines) {
     if (/^\s*#{1,6}\s/.test(raw)) {
-      reading.answers = /^#{1,6}\s+(?:(?:planner\s+)?answers|responses)\s*:?$/i.test(raw.trim())
+      reading.answers = ANSWERS.test(raw.trim())
       reading.open = false
       continue
     }

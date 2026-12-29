@@ -200,9 +200,14 @@ describe("the live checklist", () => {
     await say("acceptance", "A2", "fail", "the flag prints nothing")
     await say("review", "fail", "a second run loses rows")
     expect((await finish()).json).toMatchObject({ ok: true, result: "fail" })
+    await repo.run(["progress", "done", "--agent", judge])
+    await say("review", "fail", "rows are written twice")
+    // Sent after the record was written: the record is not read before it holds them.
+    const early = JSON.stringify((await repo.run(["verify", "judge"])).json)
+    expect(early).toContain(`verdict finish ${assignment}`)
+    expect((await finish()).json).toMatchObject({ ok: true, result: "fail" })
 
     // Its fix is there before the agent reads the record: one recheck counts it and asks a fresh judge.
-    await repo.run(["progress", "done", "--agent", judge])
     const built = join(repo.repo, "src/main.ts")
     await Bun.write(built, `${await Bun.file(built).text()}// keeps its rows\n`)
     const again = (await repo.run(["verify", "recheck"])).json

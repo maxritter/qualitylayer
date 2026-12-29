@@ -39,6 +39,8 @@ export type AnotherRun = {
   reason?: string
   pid?: number
   findings: AskedFinding[]
+  /** What it said that stands on no line of the change, in its words, and why. */
+  leftOut?: { what: string; why: string }[]
 }
 
 const dispositionsPath = (task: Pick<Task, "runtimeDir">) =>

@@ -172,7 +172,7 @@ async function checkOpenAssignment(
   const current = await readAssignment(ctx, task)
   if (current === null || current.id !== assignmentId) {
     return badVerdict(
-      "that assignment was replaced by a later one (or the id is mistyped), so nothing is recorded under it. Stop: you were replaced, and the current assignment belongs to another reviewer.",
+      "that assignment was replaced by a later one (or the id is mistyped), so nothing is recorded under it. If the id is mistyped, record it again with the right one. Otherwise stop: you were replaced, and the current assignment belongs to another reviewer.",
     )
   }
   // The round is recorded in the build log: that record stands, a later call cannot contradict it.

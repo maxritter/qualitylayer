@@ -20,6 +20,7 @@ import { buildBase } from "../git/base.ts"
 import { nativeCommand } from "../platform.ts"
 import { pidAlive, selfCommand } from "../self.ts"
 import { readSession, type Task } from "../task/store.ts"
+import { findingsIn } from "./another-reply.ts"
 import {
   agentFolders,
   brokeRule,
@@ -31,13 +32,7 @@ import {
   runReviewer,
 } from "./cross.ts"
 import { answerOf, progressOf } from "./events.ts"
-import {
-  type AnotherRun,
-  type AskedFinding,
-  anchorIn,
-  anotherRunsPath,
-  readAnotherRuns,
-} from "./findings.ts"
+import { type AnotherRun, anotherRunsPath, readAnotherRuns } from "./findings.ts"
 import { reviewerContext } from "./vendors.ts"
 
 /** The reviewer's hard stop; tests shorten it with QUALITYLAYER_ANSWER_TIMEOUT_MS. */
@@ -142,18 +137,6 @@ export async function startAnotherReview(
   } finally {
     closeSync(stderr)
   }
-}
-
-/** The reviewer's reply: one `## F<n> path:line` section per finding on a line of a changed file. */
-export function findingsIn(reply: string, files: readonly string[]): AskedFinding[] {
-  const parts = reply.split(/^##\s+F(\d+)\s+(\S.*|)$/m)
-  const found: AskedFinding[] = []
-  for (let i = 1; i + 2 < parts.length; i += 3) {
-    const at = anchorIn(parts[i + 1] as string, files)
-    const what = (parts[i + 2] as string).trim()
-    if (at !== null && what !== "") found.push({ n: Number(parts[i]), ...at, what })
-  }
-  return found
 }
 
 function anotherReviewBrief(
@@ -269,13 +252,15 @@ export async function runAnotherReview(
   )
   const reply = await readAnotherReply(ctx, reviewer.by, outcome.stdout, lastMessage)
   const scoped = run.file !== undefined ? files.filter((f) => f === run.file) : files
-  const findings =
-    outcome.broke === undefined ? findingsIn(reply, scoped.length > 0 ? scoped : files) : []
+  const found =
+    outcome.broke === undefined
+      ? findingsIn(reply, scoped.length > 0 ? scoped : files)
+      : { findings: [] }
   const answered = !outcome.timedOut && outcome.code === 0 && reply.trim() !== ""
   await updateRun(ctx, task, id, {
     state: answered ? "done" : "failed",
     ended: ctx.clock.now(),
-    findings,
+    ...found,
     ...(answered ? {} : { reason: anotherFailureReason(reviewer.name, outcome, stop) }),
   })
   return (await readAnotherRuns(ctx, task)).find((r) => r.id === id) ?? null

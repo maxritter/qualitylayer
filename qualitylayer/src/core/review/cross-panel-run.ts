@@ -5,6 +5,7 @@ import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { recordReviewCost } from "../cost/reviews.ts"
 import { REVIEWS_DIR } from "../docs/names.ts"
 import { PANEL_REVIEW_KIND, recordDuration } from "../helper-history.ts"
+import { reviewFindings } from "../task/items.ts"
 import type { Task } from "../task/store.ts"
 import { briefFor, secondRoundBrief } from "./cross-brief.ts"
 import { REVIEW_EFFORT, reviewCommand } from "./cross-command.ts"
@@ -13,7 +14,6 @@ import { handleOf } from "./cross-handles.ts"
 import {
   type CrossReviewResult,
   failureReason,
-  findingsIn,
   type Outcome,
   panelAnswerFile,
   runReviewer,
@@ -159,7 +159,7 @@ async function settleAnsweredPanel(
       .map((m) => m.name)
       .join(" and ")
     verdict = verdictOf(result.answer)
-    findings = verdict === "APPROVE" ? 0 : findingsIn(result.answer)
+    findings = verdict === "APPROVE" ? 0 : reviewFindings(result.answer).length
     await ctx.fs.writeFile(
       step.file,
       `# Plan review by ${seat.name} (${seat.model} · ${seat.effort ?? REVIEW_EFFORT})\n\n${others} did not answer, so ${seat.name}'s review stands alone.\n\n${result.answer}\n`,

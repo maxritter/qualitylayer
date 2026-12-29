@@ -51,7 +51,7 @@ async function headRowsMatch(ctx: Ctx, request: SessionRequest, rows: Row[]): Pr
     )
   const first = rows[0]
   const meta =
-    request.agent === "pi" && first?.type === "session"
+    (request.agent === "pi" || request.agent === "oh-my-pi") && first?.type === "session"
       ? first
       : first?.type === "session_meta"
         ? asObject(first.payload)
@@ -62,7 +62,41 @@ async function headRowsMatch(ctx: Ctx, request: SessionRequest, rows: Row[]): Pr
   )
 }
 
-async function readOpencodeRecords(ctx: Ctx, request: SessionRequest): Promise<Row[] | null> {
+/** The newest rows that fit, and before them the person's own since `since`. */
+function opencodeRows(db: Database, session: string, since: number | undefined): Row[] {
+  const size = "length(CAST(data AS BLOB)) AS bytes"
+  const newest = db
+    .query(
+      `SELECT seq, type, time_created, ${size} FROM session_message WHERE session_id = ? ORDER BY seq DESC LIMIT 512`,
+    )
+    .all(session) as (Row & { seq: number; bytes: number })[]
+  let left = MAX_BYTES
+  const fitting = newest.findIndex(({ bytes }) => {
+    left -= bytes
+    return left < 0
+  })
+  const kept = (fitting === -1 ? newest : newest.slice(0, fitting)).map(({ seq }) => seq)
+  const from = kept.at(-1) ?? (newest[0]?.seq ?? 0) + 1
+  const columns = `SELECT type, time_created, data, ${size} FROM session_message WHERE session_id = ?`
+  const theirs =
+    since === undefined
+      ? []
+      : (db
+          .query(
+            `${columns} AND seq < ? AND type = 'user' AND time_created >= ? AND length(CAST(data AS BLOB)) <= ? ORDER BY seq`,
+          )
+          .all(session, from, since, MAX_BYTES) as Row[])
+  return [
+    ...theirs,
+    ...(db.query(`${columns} AND seq >= ? ORDER BY seq`).all(session, from) as Row[]),
+  ]
+}
+
+async function readOpencodeRecords(
+  ctx: Ctx,
+  request: SessionRequest,
+  since: number | undefined,
+): Promise<Row[] | null> {
   const file = opencodeDatabase(ctx)
   if (!file || !(await ctx.fs.exists(file))) return null
   let db: Database | undefined
@@ -74,19 +108,10 @@ async function readOpencodeRecords(ctx: Ctx, request: SessionRequest): Promise<R
       .get(request.session) as { directory: unknown } | null
     if (!session || !(await sameCheckout(ctx, session.directory, request.cwd ?? ctx.env.cwd())))
       return null
-    const budget = db
-      .query(
-        "SELECT SUM(bytes) AS bytes FROM (SELECT length(CAST(data AS BLOB)) AS bytes FROM session_message WHERE session_id = ? ORDER BY seq DESC LIMIT 512)",
-      )
-      .get(request.session) as { bytes: number | null } | null
-    if (budget?.bytes === null || budget?.bytes === undefined || budget.bytes > MAX_BYTES)
-      return null
-    const rows = db
-      .query(
-        "SELECT type, time_created, data, length(CAST(data AS BLOB)) AS bytes FROM session_message WHERE session_id = ? ORDER BY seq DESC LIMIT 512",
-      )
-      .all(request.session) as Row[]
-    return rows.reverse().map((row) => ({ ...row, payload: JSON.parse(row.data as string) }))
+    const rows = opencodeRows(db, request.session, since)
+    return rows.length === 0
+      ? null
+      : rows.map((row) => ({ ...row, payload: JSON.parse(row.data as string) }))
   } finally {
     db?.close()
   }
@@ -99,7 +124,7 @@ export async function readSessionRecords(
   since?: number,
 ): Promise<Row[] | null> {
   if (!safeSessionId(request.session)) return null
-  if (request.agent === "opencode") return readOpencodeRecords(ctx, request)
+  if (request.agent === "opencode") return readOpencodeRecords(ctx, request, since)
   const text = await readTranscriptText(ctx, request, since)
   if (!text) return null
   const rows: Row[] = []

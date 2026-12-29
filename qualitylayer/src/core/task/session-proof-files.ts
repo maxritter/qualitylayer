@@ -1,7 +1,7 @@
 import { dirname, join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { isRolloutOf, oncePerSession } from "../agents/codex-rollout.ts"
-import { piSessionDirectory } from "../agents/storage.ts"
+import { ompSessionDirs, piSessionDirectory } from "../agents/storage.ts"
 import { homeVariable } from "../platform.ts"
 import { ownRecordPath, sortedNames } from "./session-proof-own-files.ts"
 import { readSessionRecord } from "./session-proof-record.ts"
@@ -46,6 +46,16 @@ async function piTranscriptPath(ctx: Ctx, cwd: string, session: string): Promise
   return ctx.env.get("PI_CODING_AGENT_SESSION_DIR") ? null : piSiblingTranscript(ctx, dir, session)
 }
 
+/** Oh My Pi writes Pi's format under folders of its own; an id in two of them names no session. */
+async function ompTranscriptPath(ctx: Ctx, session: string): Promise<string | null> {
+  const own = ctx.env.get("PI_CODING_AGENT_SESSION_DIR")
+  const found: string[] = []
+  for (const dir of own ? [own] : await ompSessionDirs(ctx))
+    for (const name of await sortedNames(ctx, dir))
+      if (name.endsWith(`_${session}.jsonl`)) found.push(join(dir, name))
+  return found.length === 1 ? (found[0] as string) : null
+}
+
 async function codexTranscriptPath(
   ctx: Ctx,
   home: string,
@@ -80,6 +90,7 @@ export async function readTranscriptText(
   let file: string | null | undefined = await ownRecordPath(ctx, request)
   if (agent === "claude-code") file = (await claudeTranscriptPath(ctx, home, cwd, session)) ?? file
   else if (agent === "pi") file = await piTranscriptPath(ctx, cwd, session)
+  else if (agent === "oh-my-pi") file = await ompTranscriptPath(ctx, session)
   else if (agent === "codex") file = await codexTranscriptPath(ctx, home, session)
   return file ? readSessionRecord(ctx, agent, file, since) : null
 }

@@ -26,7 +26,7 @@ function isSkippableClaudeOrPiRow(
     row.isCompactSummary === true
   )
     return true
-  if (row.type !== (request.agent === "pi" ? "message" : "user")) return true
+  if (row.type !== (request.agent === "claude-code" ? "user" : "message")) return true
   const origin = asObject(row.origin)?.kind
   if (origin !== undefined && origin !== "human") return true
   return (
@@ -63,7 +63,7 @@ function extractHookedHumanMessage(
   if (request.agent === "opencode")
     return row.type === "user" ? { words: asObject(row.payload)?.text } : null
   if (request.agent === "codex") return extractCodexMessage(request, row)
-  if (request.agent === "claude-code" || request.agent === "pi")
+  if (["claude-code", "pi", "oh-my-pi"].includes(request.agent))
     return extractClaudeOrPiMessage(request, row)
   return null
 }

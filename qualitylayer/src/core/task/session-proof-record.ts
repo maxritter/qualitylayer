@@ -1,5 +1,6 @@
 import type { Ctx } from "../../ctx.ts"
 import { isCompressedRollout, readCompressedWindow } from "../agents/codex-rollout.ts"
+import { parseStamp } from "./session-proof-types.ts"
 
 export const MAX_SESSION_RECORD_BYTES = 8 * 1024 * 1024
 const MAX_BYTES = MAX_SESSION_RECORD_BYTES
@@ -11,21 +12,53 @@ const object = (value: unknown): Record<string, unknown> | null =>
 
 type Range = (offset: number, length: number) => Promise<string>
 
-/** A row that can hold the person's words, in every agent's record; a tool's result never does. */
+/**
+ * A row that can hold the person's words, as each agent writes one, or that says of a Codex turn who
+ * started it. Whose words they are is decided where the rows are read; a tool's result holds none.
+ */
 const mayBeTheirs = (line: string) =>
-  /"(?:type|role)":\s?"user"|"user_message"|"queued_command"/.test(line) &&
-  !/[^\\]"type":\s?"tool_result"/.test(line)
+  /"(?:type|role)":\s?"(?:user|user\.message|UserMessage|USER_INPUT)"|"user_message(?:_chunk)?"|"queued_command"|"task_started"/.test(
+    line,
+  ) && !/[^\\]"type":\s?"tool_result"/.test(line)
+
+/** When a row was written, by the name and in the unit its agent uses; null where it does not say. */
+function rowTime(line: string): number | null {
+  try {
+    const row = object(JSON.parse(line))
+    const stamp = parseStamp(row?.created_at ?? row?.timestamp)
+    // Grok counts in seconds.
+    return stamp !== null && stamp < 1e11 ? stamp * 1000 : stamp
+  } catch {
+    return null
+  }
+}
+
+/** The first rows of an agent's work say when the tail begins; Cursor's never do. */
+const TIMED_WITHIN = 50
+
+function beginOf(tail: string): number | null {
+  let from = 0
+  for (let row = 0; row < TIMED_WITHIN; row++) {
+    const end = tail.indexOf("\n", from)
+    if (end === -1) return null
+    const at = rowTime(tail.slice(from, end))
+    if (at !== null) return at
+    from = end + 1
+  }
+  return null
+}
 
 /**
  * The person's rows before the tail, where it begins later than `since`: hours of an agent's work
- * can stand between their message and the command that quotes it. Empty when the tail reaches back.
+ * can stand between their message and the command that quotes it. Empty when the tail reaches back; one
+ * that does not say when it begins is taken not to.
  */
 async function earlierWords(
   range: Range,
   { tail, begin, since }: { tail: string; begin: number; since: number },
 ): Promise<string> {
-  const oldest = Date.parse(/"timestamp":\s?"([^"]+)"/.exec(tail)?.[1] ?? "")
-  if (!(oldest > since)) return ""
+  const oldest = beginOf(tail)
+  if (oldest !== null && oldest <= since) return ""
   // The row the tail begins within is read here, whole.
   const end = begin + Buffer.byteLength(tail.slice(0, tail.indexOf("\n") + 1))
   const kept: string[] = []

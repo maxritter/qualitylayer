@@ -12,7 +12,9 @@ import {
 } from "../../core/factory-runtime/stage-hold.ts"
 import { pinnedRunOf } from "../../core/factory-runtime/stage-text.ts"
 import { hasFeedback } from "../../core/gate/comment-round.ts"
+import { mentions } from "../../core/run/names-in-words.ts"
 import { stagePublication } from "../../core/ship/publish-text.ts"
+import { approvedName } from "../../core/task/prompt-words.ts"
 import type { Task } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import type { ResolvedFactoryRun } from "../../factory-contracts.ts"
@@ -27,6 +29,23 @@ export const RETRY_USAGE =
   'qualitylayer factory retry [<task>] [--back] --asked "<the person\'s words>"   (a stage that used up its fix rounds runs again; --back fixes once more in the stage before it)'
 export const SKIP_USAGE =
   "qualitylayer ship skip --asked \"<the person's words>\"   (at a factory's publish step: go on without a pull request)"
+
+/** Why an approval that names another stage of the factory is none for the one that waits; else null. */
+export async function approvesAnother(ctx: Ctx, task: Task, words: string): Promise<string | null> {
+  const name = approvedName(words)
+  const run = name === null ? null : await pinnedRunOf(ctx, task)
+  const waits = run?.attempts.at(-1)?.stageId
+  if (name === null || !run || !waits) return null
+  const { stages } = run.pinnedSpec.blueprint
+  const label = stages[waits]?.displayName ?? waits
+  const other = Object.values(stages).find(
+    ({ id, displayName, gateOrder }) =>
+      id !== waits && gateOrder.length > 0 && mentions(name, displayName),
+  )
+  return other && !mentions(name, label)
+    ? `The person approved ${other.displayName}, and ${label} waits now. Show them ${label} and ask about that.`
+    : null
+}
 
 /** What the session that recorded the words does next; at a terminal the task's agent was woken. */
 const decided = (ctx: Ctx, task: Task, lead: string, atTerminal: boolean) =>

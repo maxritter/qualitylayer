@@ -7,6 +7,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { artifactCmd } from "../../src/cli/commands/artifact.ts"
 import { factoryCmd } from "../../src/cli/commands/factory.ts"
+import { gateCmd } from "../../src/cli/commands/gate.ts"
 import { showStop } from "../../src/cli/commands/stop-shown.ts"
 import { startTaskCmd } from "../../src/cli/commands/task-start.ts"
 import { readTaskFactoryRun } from "../../src/core/factory-runtime/pin-store.ts"
@@ -147,4 +148,9 @@ test("a stage of the factory's own says once that its page is missing, then wher
   expect(words).toContain("in your message")
   await writeFile(join(task.dir, "artifacts/page-reproduce.html"), PAGE)
   expect((await showStop(ctx, task, "read Reproduce")).words).toContain("page-reproduce.html")
+  // An approval of another stage, one that is not even written yet, is none for this one.
+  const early = await gateCmd(ctx, ["decide", "approve", "--asked", "I approve the root cause."])
+  expect(early).toMatchObject({
+    error: { message: expect.stringContaining("approved Root cause, and Reproduce waits now") },
+  })
 })

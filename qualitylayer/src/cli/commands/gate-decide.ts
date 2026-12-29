@@ -21,7 +21,7 @@ import { approvesInAgent } from "../../core/task/sides.ts"
 import type { Task } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { alreadyDecidedReply } from "./gate-decided.ts"
-import { decideOwnStage } from "./stage-decide.ts"
+import { approvesAnother, decideOwnStage } from "./stage-decide.ts"
 
 type Caller = ReturnType<typeof whoDecides>
 /** Only the person at a terminal of their own is no session. */
@@ -158,6 +158,9 @@ export async function decideGateCmd(
   const asked = askedAt >= 0 ? (rest[askedAt + 1] ?? "") : undefined
   const args = askedAt >= 0 ? rest.filter((_, i) => i !== askedAt && i !== askedAt + 1) : rest
   const decision = args[0]
+  const approving = decision === "approve" || decision === "approved"
+  const another = approving && asked ? await approvesAnother(ctx, task, asked) : null
+  if (another !== null) return err({ code: "bad_args", message: another })
   const ownStage = await decideOwnStage(ctx, task, args, asked)
   if (ownStage !== null) return ownStage
   const caller = whoDecides(ctx, "decides a gate")
@@ -169,8 +172,7 @@ export async function decideGateCmd(
   if (foreign !== null) return foreignLeadRefusal(foreign.message, task.slug)
   // The person's pick of the gate's question in this session's own picker, read from the
   // agent's record, approves as their typed words do; the agent's own words never do.
-  if (!atTerminal && (decision === "approve" || decision === "approved"))
-    await picksFromRecord(ctx, task)
+  if (!atTerminal && approving) await picksFromRecord(ctx, task)
   const currentGate = await gate.readGate(ctx, task)
   const existing = await alreadyDecidedReply(ctx, task, currentGate)
   if (existing !== null) return existing

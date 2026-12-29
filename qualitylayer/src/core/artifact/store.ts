@@ -128,7 +128,10 @@ export const EXCLUDE_LINE: Record<ArtifactHome["scope"], string> = {
   project: "/docs/artifacts/",
 }
 
-/** Keep artifacts out of git on this machine: the line goes into the common git dir's exclude file once. */
+/**
+ * Keep artifacts out of git on this machine: the line goes into the common git dir's exclude file once.
+ * An agent's sandbox may keep `.git` read-only; the artifact is saved all the same.
+ */
 export async function excludeArtifacts(
   ctx: Ctx,
   commonDir: string,
@@ -138,13 +141,15 @@ export async function excludeArtifacts(
   const file = join(commonDir, "info", "exclude")
   const text = (await ctx.fs.exists(file)) ? await ctx.fs.readFile(file) : ""
   if (text.split(/\r?\n/).some((l) => l.trim() === line)) return false
-  await ctx.fs.mkdir(join(commonDir, "info"))
   const lead = text === "" || text.endsWith("\n") ? "" : "\n"
-  await ctx.fs.writeFile(
-    file,
-    `${text}${lead}# QualityLayer: artifacts are personal and stay out of Git\n${line}\n`,
-  )
-  return true
+  const next = `${text}${lead}# QualityLayer: artifacts are personal and stay out of Git\n${line}\n`
+  try {
+    await ctx.fs.mkdir(join(commonDir, "info"))
+    await ctx.fs.writeFile(file, next)
+    return true
+  } catch {
+    return false
+  }
 }
 
 /** Write a new artifact from a template; its name is its title until the agent names it. */

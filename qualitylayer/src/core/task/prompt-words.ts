@@ -135,15 +135,32 @@ const explicitApproval = (words: string): boolean =>
 
 const TIED = new RegExp(String.raw`^(?:and\s+)?(?:${CONDITION})\b`, "i")
 
-/** "Approved, finish it. Do not push anything.": an approval first, and nothing after it that ties it. */
+const clausesIn = (sentence: string): string[] =>
+  sentence
+    .replace(/^\s*(?:yes|yeah|yep|ok|okay|sure)[,.!]\s+/i, "")
+    .split(/[:,–—]+/)
+    .map((clause) => clause.trim())
+
+/** "Ask me here. Yes, approved, finish it.": a sentence that opens with an approval, and nothing after that ties it. */
 function opensWithApproval(words: string): boolean {
   if (words.includes("?")) return false
-  const [first = "", ...rest] = words
-    .replace(/^\s*(?:yes|yeah|yep|ok|okay|sure)[,.!]\s+/i, "")
-    .split(/[.!;:,\n–—]+/)
-    .map((clause) => clause.trim())
-  return explicitApproval(first) && !rest.some((clause) => TIED.test(clause))
+  const sentences = words
+    .replace(/\b(yes|yeah|yep|ok|okay|sure)[.!]\s+/gi, "$1, ")
+    .split(/[.!;\n]+/)
+    .map(clausesIn)
+  const at = sentences.findIndex(([first = ""]) => explicitApproval(first))
+  return (
+    at >= 0 &&
+    !sentences
+      .slice(at)
+      .flat()
+      .some((clause) => TIED.test(clause))
+  )
 }
+
+/** What the words say they approve, "root cause" of "I approve the root cause."; null for no name. */
+export const approvedName = (words: string): string | null =>
+  /\bapproved?\s+(?:the|this)\s+([^.!?;:,\n]+)/i.exec(words)?.[1]?.trim() ?? null
 
 export function chatApproval(words: string): boolean {
   const first = words.trimStart().split("\n", 1)[0] ?? ""

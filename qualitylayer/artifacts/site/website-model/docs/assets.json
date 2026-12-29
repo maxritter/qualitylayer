@@ -90,6 +90,8 @@
   "qualitylayer-mark.svg": "docs/site/public/brand/qualitylayer-mark.svg",
   "question-dark.webp": "docs/docusaurus/static/img/app/question-dark.webp",
   "question-light.webp": "docs/docusaurus/static/img/app/question-light.webp",
+  "readme-facts-dark.svg": "docs/img/readme-facts-dark.svg",
+  "readme-facts-light.svg": "docs/img/readme-facts-light.svg",
   "readme-source-dark.svg": "docs/img/readme-source-dark.svg",
   "readme-source-light.svg": "docs/img/readme-source-light.svg",
   "remote-dark.svg": "docs/docusaurus/static/img/diagrams/remote-dark.svg",

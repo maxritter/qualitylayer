@@ -5,20 +5,20 @@
   <img src="docs/site/public/brand/qualitylayer-mark-light.svg" alt="QualityLayer" width="120">
 </picture>
 
-<a href="LICENSE"><picture>
+<p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/readme-source-dark.svg">
   <img src="docs/img/readme-source-light.svg" alt="Open-source factories · Source-available" width="367" height="36">
-</picture></a>
+</picture></p>
 
 <h1>QualityLayer<br><sub>Software factories as code, with you in the loop</sub></h1>
 
 **Runs locally, on top of the coding agents and subscriptions you already have.**<br>
 You approve the plan and the result. Your agents write, test and review the code in between.
 
-<a href="https://qualitylayer.dev/docs/agents/native"><picture>
+<p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/agents-dark.svg">
   <img src="docs/img/agents-light.svg" alt="Works with Claude Code, Antigravity, Codex, Cursor, Pi, Oh My Pi, OpenCode, Grok and GitHub Copilot" width="584" height="86">
-</picture></a>
+</picture></p>
 
 **Version 16 is out:** [Software factories as code, with 14 open-source blueprints](https://qualitylayer.dev/blog/software-factories-as-code)
 

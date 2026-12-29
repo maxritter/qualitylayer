@@ -4,6 +4,7 @@
 import { lstatSync, readdirSync, readFileSync, readlinkSync, realpathSync } from "node:fs"
 import { symlink, writeFile } from "node:fs/promises"
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
+import { byCode } from "../code-order.ts"
 import { removeTree } from "./round-cheap-copy.ts"
 import { wholePath } from "./round-command-path.ts"
 
@@ -56,7 +57,7 @@ export async function survey(live: string, path: string): Promise<Survey> {
     const stat = maybe(() => lstatSync(full))
     hash.update(`${at.path}\0${stat?.ino} ${stat?.mode} ${stat?.size} ${stat?.mtimeMs}\n`)
     if (stat?.isDirectory()) {
-      const names = maybe(() => readdirSync(full).sort()) ?? []
+      const names = maybe(() => readdirSync(full).sort(byCode)) ?? []
       // In a Python environment its own files count, and those of its `bin`.
       const programs =
         names.includes("pyvenv.cfg") ||

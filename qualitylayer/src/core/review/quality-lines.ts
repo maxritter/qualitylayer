@@ -7,8 +7,9 @@ const FINDING =
   /^(?:[-*+]|\d+[.)])\s+(?:\[([ xX])\]\s+)?[*_`]*(S\d+)[*_`:()\s·–—-]*(critical|high|medium|low)\b[*_`:)\s·]*/i
 /** Lines that may name a severity without being a finding: the block's own labels, and what was ruled out. */
 const NO_FINDING = /^[\s>*_+-]*(?:result|boundaries|not checked|dropped|no|none|nothing)\b/i
-const NAMES_ONE =
-  /^[\s>*_`+|#-]*(?:\d+[.)]\s+)?(?:\[[ xX]\]\s*)?[*_`]*S\d+\b|\b(?:critical|high|medium)\b(?!-)/i
+const RATED = /\b(?:critical|high|medium)\b(?!-)/i
+/** What stands before a finding's number: a list's or quote's mark, its own number, its box, emphasis. */
+const BEFORE_NUMBER = [/^[\s>*_`+|#-]+/, /^\d+[.)]\s+/, /^\[[ xX]\]\s*/, /^[*_`]+/]
 const RESULT = "**Result:**"
 
 export function qualityFinding(line: string): QualityItem | null {
@@ -24,13 +25,17 @@ export function qualityFinding(line: string): QualityItem | null {
   }
 }
 
+const namesOne = (line: string): boolean =>
+  RATED.test(line) ||
+  /^S\d+\b/i.test(BEFORE_NUMBER.reduce((rest, mark) => rest.replace(mark, ""), line))
+
 /**
  * A line that was read as nothing else and still speaks of a finding, or nothing. An indented line
  * under a finding goes on with it.
  */
 export function unreadFinding(line: string, underFinding: boolean): string[] {
   const goesOn = underFinding && /^\s{2,}/.test(line)
-  return NAMES_ONE.test(line) && !NO_FINDING.test(line) && !goesOn ? [line.trim()] : []
+  return namesOne(line) && !NO_FINDING.test(line) && !goesOn ? [line.trim()] : []
 }
 
 export function qualityHeading(line: string): string | undefined {

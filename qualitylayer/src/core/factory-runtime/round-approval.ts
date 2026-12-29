@@ -22,11 +22,12 @@ const ONE = /^([\w.~-]+\/[\w.-]+)#([1-9]\d{0,8}) at ([0-9a-f]{40,64})$/
 function inCode(lines: readonly string[]): boolean {
   let open = ""
   for (const line of lines) {
-    const mark = /^\s*(?:(`{3,})[^`]*|(~{3,}).*)$/.exec(line)
-    const fence = mark?.[1] ?? mark?.[2]
-    if (fence === undefined) continue
+    const text = line.trim()
+    const fence = /^(?:`{3,}|~{3,})/.exec(text)?.[0]
+    // Backticks with more of them on the line are code within a sentence.
+    if (!fence || (fence.startsWith("`") && text.slice(fence.length).includes("`"))) continue
     if (open === "") open = fence
-    else if (line.trim() === fence && fence.startsWith(open)) open = ""
+    else if (text === fence && fence.startsWith(open)) open = ""
   }
   return open !== ""
 }
@@ -47,7 +48,8 @@ export function approvalsIn(
   if (approvals.length > 0 && approvals.length === parts.length && !inCode(lines))
     return { approvals, why: null }
   const why = "Nothing is approved: the last line of the report is not the one that approves."
-  const says = message.includes(word) || /^\W*approved?\b.*#\d/im.test(message)
+  const speaks = (line: string) => /^\W*approved?\b/i.test(line) && /#\d/.test(line)
+  const says = message.includes(word) || message.split("\n").some(speaks)
   return { approvals: [], why: says ? why : null }
 }
 

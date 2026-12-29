@@ -128,7 +128,7 @@ async function tryOnce(
     if (tried !== null || open.size > 0) return { open: [...open] }
     return { unknown: answer.ok ? "it did not run the check." : answer.reason }
   } finally {
-    listener.stop(true)
+    await listener.stop(true)
     await rm(root, { recursive: true, force: true })
     await rm(home, { recursive: true, force: true })
   }

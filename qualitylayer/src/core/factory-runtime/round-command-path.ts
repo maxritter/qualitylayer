@@ -73,15 +73,15 @@ function inText({ checkouts, home, copy }: Named, text: string, shell: boolean):
     ? readShell(text, home)
     : [...text].map((char, at) => ({ char, from: at, to: at + 1, quote: "", ends: false }))
   const names = checkouts.map(known)
-  let [now, done] = ["", 0]
-  for (let at = 0; at < read.length; at++) {
+  let [now, done, at] = ["", 0, 0]
+  while (at < read.length) {
     const first = read[at]
     const end = first?.char === "/" && beginsPath(read, at) ? endOf(read, at, names) : null
     const last = end === null ? undefined : read[end - 1]
+    at = end ?? at + 1
     if (!first || end === null || !last) continue
     now += text.slice(done, first.from) + (shell ? written(copy, first.quote, last.quote) : copy)
     done = last.to
-    at = end - 1
   }
   return now + text.slice(done)
 }

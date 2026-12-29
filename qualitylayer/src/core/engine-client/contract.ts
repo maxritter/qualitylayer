@@ -147,7 +147,7 @@ export const SAYS: Record<ExitReason, string> = {
   person_needed: "Something only the person can do is still open.",
   release_wait: "The release these checks need cannot be redeployed from here.",
   red_base:
-    "A project check is red here and on the base too, but its failing tests cannot be matched by name, so only the person can say whether this task broke it.",
+    "A project check is red here and on the base too, but its output names nothing to match, so only the person can say whether this task broke it.",
   red_check: "A project check is still red with no change since the reviewer's pass was withdrawn.",
 }
 

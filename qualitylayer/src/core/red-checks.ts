@@ -3,16 +3,17 @@
 // place that rule is read, for the final gate, the open items, the exit and the Review row:
 //
 //   on_base       the same command failed in the recorded run on the task's base commit
-//                 (`check all --base`) and every test that fails now failed there too, by name;
+//                 (`check all --base`) and everything that fails now failed there too: tests by
+//                 name, a lint or type check's findings by file and message;
 //   kept          the person chose to keep it red at this revision (`next keep`);
 //   new_failures  some tests fail now that did not fail on the base: the check stays open, naming them;
-//   unmatched     red on the base too, but the failing tests cannot be matched by name (a lint, type
-//                 or build check, or output with no test names): it stays open, the person decides.
+//   unmatched     red on the base too, but the output names nothing to match: the person decides.
 //
-// A check absent from the map has no such standing: it is the task's own to fix.
+// A check absent from the map has no such standing: it is the task's own to fix. So is one whose
+// command could not run on the base: that proves nothing about the base.
 
 import type { Ctx } from "../ctx.ts"
-import { compareFailures, failingTests } from "./check-failures.ts"
+import { compareFailures, compareFindings, failingTests } from "./check-failures.ts"
 import {
   type CheckRecord,
   checksRanSinceAsked,
@@ -20,6 +21,7 @@ import {
   latestRuns,
   readCheckRecords,
 } from "./checks.ts"
+import { COPY_NAME, checkoutsIn } from "./checks-base-links.ts"
 import { buildRevision } from "./gate/revision.ts"
 import { buildBase } from "./git/base.ts"
 import { skippedRequiredRuns } from "./required-skips.ts"
@@ -40,18 +42,14 @@ export type Excusal = {
 /** What a log shows when its middle was cut away to stay within its budget. */
 const TRIMMED = "[Earlier command output was trimmed"
 
-/**
- * The tests a recorded run's log reports as failed, or null when it names none that could be read.
- * A log that was trimmed may have lost a failure, so it is unread.
- */
-async function failuresOf(ctx: Ctx, record: CheckRecord): Promise<string[] | null> {
+/** A recorded run's output without the folder it ran in; null when it cannot be read whole. */
+async function outputOf(ctx: Ctx, task: Task, record: CheckRecord): Promise<string | null> {
   if (record.log === undefined) return null
-  try {
-    const text = await ctx.fs.readFile(record.log)
-    return text.includes(TRIMMED) ? null : failingTests(text)
-  } catch {
-    return null
-  }
+  const text = await ctx.fs.readFile(record.log).catch(() => TRIMMED)
+  if (text.includes(TRIMMED)) return null
+  const [start = "", ...inCopies] = text.split(`${checkoutsIn(task)}/`)
+  const copied = inCopies.map((part) => part.slice(COPY_NAME + 1))
+  return [start, ...copied].join("").replaceAll(`${task.repoRoot}/`, "")
 }
 
 /**
@@ -66,7 +64,7 @@ const ordinaryRed = (run: CheckRecord | undefined): run is CheckRecord => {
 
 /** A manifest or lockfile: what the base checkout's borrowed dependencies stand in for. */
 const DEPENDENCY_FILE =
-  /(?:^|\/)(?:package\.json|bun\.lockb?|package-lock\.json|yarn\.lock|pnpm-lock\.yaml|pyproject\.toml|requirements[^/]*\.txt|Cargo\.toml|Cargo\.lock|go\.mod|go\.sum)$/
+  /(?:^|\/)(?:package\.json|bun\.lockb?|package-lock\.json|yarn\.lock|pnpm-lock\.yaml|pyproject\.toml|uv\.lock|poetry\.lock|Pipfile\.lock|requirements[^/]*\.txt|Cargo\.toml|Cargo\.lock|go\.mod|go\.sum)$/
 
 /** The dependency files the task changed against the base. */
 async function changedDependencies(ctx: Ctx, task: Task, base: string): Promise<string[]> {
@@ -79,23 +77,20 @@ async function changedDependencies(ctx: Ctx, task: Task, base: string): Promise<
   )
 }
 
-/** A base run that ran and could not execute cleanly (e.g. broken base environment or missing script). */
-const baseNotRunnable = (run: CheckRecord | undefined): run is CheckRecord =>
-  Boolean(
-    run?.ran &&
-      run.timedOut !== true &&
-      (run.notRun !== undefined || (run.exit !== null && run.exit >= 126)),
-  )
-
 /** A red result and the base run of its command, both ended the ordinary way: how they compare. */
 async function againstBase(
   ctx: Ctx,
+  task: Task,
   now: CheckRecord,
   base: CheckRecord,
-  unfair: boolean,
 ): Promise<RedStanding> {
-  if (unfair) return { state: "unmatched" }
-  const same = compareFailures(await failuresOf(ctx, now), await failuresOf(ctx, base))
+  const [here, there] = [await outputOf(ctx, task, now), await outputOf(ctx, task, base)]
+  if (here === null || there === null) return { state: "unmatched" }
+  const [tests, before] = [failingTests(here), failingTests(there)]
+  const same =
+    tests === null && before === null
+      ? compareFindings(here, there)
+      : compareFailures(tests, before)
   if (same.state === "known") return { state: "on_base" }
   return same.state === "fresh"
     ? { state: "new_failures", names: same.fresh, known: same.known }
@@ -104,17 +99,17 @@ async function againstBase(
 
 async function standingForCheck(
   ctx: Ctx,
+  task: Task,
   result: CheckRecord,
   ran: CheckRecord | undefined,
-  unfair: boolean,
-  kept: ReadonlySet<string>,
+  { unfair, kept }: { unfair: boolean; kept: ReadonlySet<string> },
 ): Promise<RedStanding | undefined> {
-  let found: RedStanding | undefined
-  if (ordinaryRed(result) && ordinaryRed(ran)) {
-    found = await againstBase(ctx, result, ran, unfair)
-  } else if (ordinaryRed(result) && baseNotRunnable(ran)) {
-    found = { state: "unmatched" }
-  }
+  const comparable = ordinaryRed(result) && ordinaryRed(ran)
+  const found = !comparable
+    ? undefined
+    : unfair
+      ? ({ state: "unmatched" } as const)
+      : await againstBase(ctx, task, result, ran)
   if (found?.state === "on_base") return found
   if (kept.has(result.command)) return { state: "kept" }
   return found
@@ -151,13 +146,10 @@ export async function excusedChecks(
     // A run that stands as recorded is excused like one on this revision: the person's Keep and
     // the base run cover it too.
     if (!asRecorded && result.revision !== revision) continue
-    const found = await standingForCheck(
-      ctx,
-      result,
-      baseOf.get(result.command),
-      unfair.length > 0,
+    const found = await standingForCheck(ctx, task, result, baseOf.get(result.command), {
+      unfair: unfair.length > 0,
       kept,
-    )
+    })
     if (found !== undefined) standing.set(result, found)
   }
   return { standing, unfair }

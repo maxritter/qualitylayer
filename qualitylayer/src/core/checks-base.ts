@@ -1,16 +1,15 @@
 // `check all --base`: the task's approved project checks run on an isolated copy of the commit the
 // build started from, recorded as the base run. A check is red on the base when every test that
-// fails now also failed there, matched by name (check-failures.ts): the task did not break it, so it
-// is the person's to see and never holds Review. A test that fails now and not there is new, and
-// output that names no test can excuse nothing. The agent's word is not that evidence; this run is.
+// fails now also failed there, matched by name (check-failures.ts), or every finding of a lint or type
+// check by file and message: the task did not break it, so it is the person's to see and never holds
+// Review. What fails now and not there is new, output that names neither excuses nothing, and a command
+// that could not start there says nothing. The agent's word is not that evidence; this run is.
 
-import { spawnSync } from "node:child_process"
 import { randomUUID } from "node:crypto"
-import { mkdir, symlink } from "node:fs/promises"
-import { dirname, join } from "node:path"
+import { join } from "node:path"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
 import { boundedLog } from "./bounded-log.ts"
-import { failureWords } from "./check-failures.ts"
+import { failingTests, failureWords } from "./check-failures.ts"
 import {
   CHECK_LOCK_WAIT_MS,
   type CheckRecord,
@@ -22,21 +21,28 @@ import {
   latestRuns,
   lockPath,
   notRunReason,
+  type Ran,
   readCheckRecords,
   recordsPath,
   shellRunner,
 } from "./checks.ts"
-import { linkIgnoredCheckWrappers } from "./checks-base-links.ts"
+import {
+  COPY_NAME,
+  checkoutsIn,
+  linkIgnoredCheckWrappers,
+  linkInstalled,
+} from "./checks-base-links.ts"
 import { buildRevision } from "./gate/revision.ts"
 import { buildBase } from "./git/base.ts"
 import { excusedChecks } from "./red-checks.ts"
 import type { Task } from "./task/store.ts"
 
-/** A checkout of the base commit that is removed when the run is over. */
-export type BaseCheckout = { dir: string; remove: () => Promise<void> }
-
-/** Where the base checkouts live, one folder each, inside the task's runtime folder. */
-const checkoutsIn = (task: Pick<Task, "runtimeDir">) => join(task.runtimeDir, "base-checkouts")
+/** A checkout of the base commit that is removed when the run is over; `env` is set for its commands. */
+export type BaseCheckout = {
+  dir: string
+  remove: () => Promise<void>
+  env?: Record<string, string>
+}
 
 /** The null device, so the checkout runs no hook of the repository. */
 const NO_HOOKS = `core.hooksPath=${process.platform === "win32" ? "NUL" : "/dev/null"}`
@@ -68,8 +74,7 @@ async function sweepLeftovers(ctx: Ctx, task: Task): Promise<void> {
 
 /**
  * A temporary git worktree of `commit` in a folder of its own, made without the repository's hooks.
- * Installed dependencies are not tracked, so the checkout's `node_modules` folders point at the
- * working checkout's.
+ * Installed dependencies are not tracked, so the copy borrows the working checkout's.
  */
 async function worktreeOf(
   ctx: Ctx,
@@ -78,7 +83,7 @@ async function worktreeOf(
   commands: readonly string[] = [],
 ): Promise<Result<BaseCheckout>> {
   await sweepLeftovers(ctx, task)
-  const dir = join(checkoutsIn(task), randomUUID().slice(0, 8))
+  const dir = join(checkoutsIn(task), randomUUID().slice(0, COPY_NAME))
   await ctx.fs.mkdir(checkoutsIn(task))
   const added = await ctx.git.run(task.repoRoot, [
     "-c",
@@ -99,29 +104,9 @@ async function worktreeOf(
       message: `the base commit ${commit.slice(0, 7)} could not be checked out: ${stderrTail(added.stderr)}`,
     })
   }
+  let env: Record<string, string>
   try {
-    const ignored = await ctx.git.run(task.repoRoot, [
-      "ls-files",
-      "--others",
-      "--ignored",
-      "--exclude-standard",
-      "--directory",
-    ])
-    const useClone =
-      process.platform === "darwin" && (await ctx.fs.exists(join(task.repoRoot, "pnpm-lock.yaml")))
-    for (const entry of ignored.stdout.split("\n")) {
-      const folder = entry.replace(/\/$/, "")
-      if (!/(^|\/)node_modules$/.test(folder)) continue
-      const source = join(task.repoRoot, folder)
-      const target = join(dir, folder)
-      await mkdir(dirname(target), { recursive: true })
-      if (useClone) {
-        const cloned = spawnSync("/bin/cp", ["-cR", source, target], { stdio: "ignore" })
-        if (cloned.status === 0) continue
-        await ctx.fs.remove(target).catch(() => {})
-      }
-      await symlink(source, target)
-    }
+    env = await linkInstalled(ctx, task.repoRoot, dir)
     if (commands.length > 0) await linkIgnoredCheckWrappers(ctx, task.repoRoot, dir, commands)
   } catch (cause) {
     await takeDown(ctx, task, dir)
@@ -130,7 +115,7 @@ async function worktreeOf(
       message: `the base checkout could not be prepared: ${cause instanceof Error ? cause.message : String(cause)}`,
     })
   }
-  return ok({ dir, remove: () => takeDown(ctx, task, dir) })
+  return ok({ dir, env, remove: () => takeDown(ctx, task, dir) })
 }
 
 /** What the base run says about each check that is red now, in a sentence per command. */
@@ -152,34 +137,52 @@ async function comparison(ctx: Ctx, task: Task): Promise<string> {
           return `${name} is kept red by the person.`
         case "new_failures":
           return `${name}: ${failureWords(found.names)}; the others also fail on the base. It stays open.`
-        case "unmatched": {
-          const baseRun = latestRuns(records.filter((r) => r.scope === "base")).find(
+        case "unmatched":
+          return `${name} is red on the base too, but its output names no test and no \`file:line: message\` to match, so it stays open. \`qualitylayer next\` asks the person now; no fix round is spent.`
+        default: {
+          const base = latestRuns(records.filter((r) => r.scope === "base")).find(
             (r) => r.command === now.command,
           )
-          if (baseRun && (baseRun.notRun !== undefined || (baseRun.exit ?? 0) >= 126))
-            return `${name} could not run on the base (${baseRun.notRun ?? `exit ${baseRun.exit}`}), so it is recorded as base not runnable and stays open. \`qualitylayer next\` asks the person now (including Keep it red and review it); no fix round is spent.`
-          return `${name} is red on the base too, but its failing tests could not be matched by name (a lint, type or build check, or output with no test names), so it stays open. \`qualitylayer next\` asks the person now; no fix round is spent.`
+          return base?.notRun === undefined
+            ? `${name} stays open: the base run did not fail the same way (it passed or ran out of time).`
+            : `${name} stays open: it could not run on the base (${base.notRun}), so nothing shows that it was red before this task. Fix it; when nothing here can, \`qualitylayer verify judge\` asks the person.`
         }
-        default:
-          return `${name} stays open: the base run did not fail the same way (it passed, ran out of time or did not run the command).`
       }
     })
     .join(" ")
+}
+
+const NEVER_STARTED = /(?:No such file or directory|not found|Permission denied)\W*$/i
+
+/** What the copy lacked when a command failed there before it did any work; null when it worked. */
+function neverStarted({ exit, output }: Ran): string | null {
+  if (exit === 0 || failingTests(output) !== null) return null
+  if (exit === 126) return "the command cannot be started (exit 126)"
+  const lines = output.split("\n").filter((line) => line.trim() !== "")
+  return (
+    lines
+      .slice(-3)
+      .find((line) => NEVER_STARTED.test(line))
+      ?.trim() ?? null
+  )
 }
 
 /** One approved command run in the base checkout, with its bounded log: the result and the record. */
 async function runOnBase(
   ctx: Ctx,
   command: string,
-  dir: string,
+  { dir, env }: BaseCheckout,
   log: string,
   runner: CommandRunner,
 ): Promise<{ result: CheckResult; ms: number }> {
   await ctx.fs.writeFile(log, "")
   const timeoutMs = checkTimeoutMs(ctx)
-  const ran = await runner(command, dir, timeoutMs, { output: boundedLog(ctx, log) })
+  const ran = await runner(command, dir, timeoutMs, {
+    output: boundedLog(ctx, log),
+    ...(env ? { env: { ...process.env, ...env } } : {}),
+  })
   await ctx.fs.writeFile(log, ran.output)
-  const notRun = await notRunReason(ctx, command, dir, ran)
+  const notRun = (await notRunReason(ctx, command, dir, ran)) ?? neverStarted(ran)
   const exit = ran.timedOut ? null : notRun !== null && ran.exit === 0 ? 1 : ran.exit
   return {
     ms: ran.ms,
@@ -235,7 +238,7 @@ export async function runBaseCheck(
           const { result, ms } = await runOnBase(
             ctx,
             command,
-            made.data.dir,
+            made.data,
             log,
             options.runner ?? shellRunner,
           )
@@ -266,7 +269,7 @@ export async function runBaseCheck(
           revision: base.slice(0, 7),
           passed: results.every((r) => r.passed),
           results,
-          message: `These ran on a copy of the task's base commit, not on this change. A check is red on the base when every test that fails now also failed there, matched by name; it then does not hold Review, and Review shows it as red on the base. ${await comparison(ctx, task)}`,
+          message: `These ran on a copy of the task's base commit, not on this change. A check is red on the base when everything that fails now also failed there: its tests by name, a lint or type check's findings by file and message; it then does not hold Review, and Review shows it as red on the base. ${await comparison(ctx, task)}`,
         })
       } finally {
         await made.data.remove().catch(() => {})

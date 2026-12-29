@@ -75,7 +75,7 @@
 <tr><td>What fails</td><td>A Done means point, a red project check, a critical or high security finding, or lost data. Anything else is a finding, answered Taken or Kept with a reason.</td></tr>
 <tr><td>A page that says too much</td><td>The reviewer notes it as <code>[NOTE] review: page: …</code> and the author corrects the page. It never fails a round of code.</td></tr>
 <tr><td>A recheck</td><td>Judges what failed and the lines the fix changed. Other passes stand with their evidence. Tests or docs added later need no new reviewer.</td></tr>
-<tr><td>Red before this change</td><td><code>check all --base</code> runs the same checks on the starting commit. Only what was red there too is excused, and the facts line says so.</td></tr>
+<tr><td>Red before this change</td><td><code>check all --base</code> runs the same checks on the starting commit. Only what was red there too is excused, tests by name and lint or type findings by file and message, and the facts line says so. A check that could not run there excuses nothing.</td></tr>
 <tr><td>Fix rounds</td><td>Agents go on while they make progress, up to the rounds the factory allows. A fix that changes nothing means another approach, not another try.</td></tr>
 <tr><td>A blocker they can't clear</td><td>An outage or a missing access becomes one question. It ends by itself when a check shows that the cause is gone.</td></tr>
 <tr><td>Who leads</td><td>A resumed session you told to go on takes the build over with <code>build start --task</code>; the old one is told to stop.</td></tr></tbody></table>

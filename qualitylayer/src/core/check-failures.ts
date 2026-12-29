@@ -1,8 +1,8 @@
 // Which tests a project check's output says failed. "Red on the base" means every test that fails
 // now also failed in the base run of the same command, matched by name, so one old failing test can
 // never excuse a test the task broke in the same run. The parsers are small and conservative: a line
-// counts only when it has the exact shape a runner prints for a failed test, and output that shows no
-// such line (a crash, a lint error, a runner not listed here) is unread, which keeps a check open.
+// counts only when it has the exact shape a runner prints for a failed test. Output without one is read
+// as findings at a file and line (`compareFindings`); a crash or a runner not listed here keeps it open.
 
 const ESC = String.fromCharCode(27)
 const ANSI = new RegExp(`${ESC}\\[[0-9;?]*[A-Za-z]`, "g")
@@ -91,6 +91,41 @@ export function compareFailures(now: string[] | null, base: string[] | null): Ba
   return fresh.length === 0
     ? { state: "known" }
     : { state: "fresh", fresh, known: now.length - fresh.length }
+}
+
+/** Where a lint, type or build check found something: `a.py:12:5: error …`, `a.ts(12,5): error …`. */
+const PLACE = /^([^\s:()]+\.[A-Za-z]\w*)(?:(?::\d+){1,4}|\(\d+,\d+\))[\s:-]+(?=\S)/
+
+/** The output's lines without what two runs of the same findings differ in: positions, counts, timings. */
+function findingLines(output: string): { text: string; nth: number; placed: boolean }[] {
+  const seen = new Map<string, number>()
+  return output
+    .replace(ANSI, "")
+    .split(/\r?\n/)
+    .filter((line) => line.trim() !== "")
+    .map((raw) => {
+      const line = raw.trim()
+      const placed = line.length <= 2000 && PLACE.test(line)
+      const text = placed ? line.replace(PLACE, "$1: ") : line.replace(/\d+(?:[.,]\d+)*/g, "0")
+      const nth = (seen.get(text) ?? 0) + 1
+      seen.set(text, nth)
+      return { text, nth, placed }
+    })
+}
+
+/**
+ * The same comparison for a check that names files and lines instead of tests. A second finding with
+ * the words of an old one is new, and a line only this run prints (a crash) keeps the check open.
+ */
+export function compareFindings(now: string, base: string): BaseComparison {
+  const lines = findingLines(now)
+  const placed = lines.filter((line) => line.placed)
+  if (placed.length === 0) return { state: "open" }
+  const old = new Set(findingLines(base).map(({ text, nth }) => `${nth} ${text}`))
+  const isNew = ({ text, nth }: { text: string; nth: number }) => !old.has(`${nth} ${text}`)
+  const fresh = placed.filter(isNew).map(({ text }) => text)
+  if (fresh.length > 0) return { state: "fresh", fresh, known: placed.length - fresh.length }
+  return lines.some(isNew) ? { state: "open" } : { state: "known" }
 }
 
 const SHOWN = 3

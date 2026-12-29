@@ -2,8 +2,10 @@ name: App toolchain
 description: >
   What the QualityLayer App needs on a runner: the system libraries Tauri builds and runs
   with (Linux), a Rust toolchain and the Tauri command line. The release builds its packages
-  with this, and the proof workflow builds its test packages with it, so a toolchain that
-  cannot build a package fails in the proof first.
+  with this.
+
+inputs:
+  rust-target: { description: A Rust target to add when it is not the runner's own, required: false, default: "" }
 
 runs:
   using: composite
@@ -27,6 +29,8 @@ runs:
 
     - name: Rust
       shell: bash
+      env:
+        RUST_TARGET: ${{ inputs.rust-target }}
       run: |
         if command -v rustup >/dev/null 2>&1; then
           rustup toolchain install stable --profile minimal
@@ -44,24 +48,63 @@ runs:
           export PATH="$cargo_bin:$PATH"
           echo "$cargo_bin" >> "$GITHUB_PATH"
         fi
+        if [ -n "$RUST_TARGET" ]; then rustup target add "$RUST_TARGET"; fi
         cargo --version
         echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
 
-    - name: Cached Tauri command line
-      id: tauri-cli
-      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-      with:
-        path: |
-          ~/.cargo/bin/cargo-tauri
-          ~/.cargo/bin/cargo-tauri.exe
-        key: cargo-tauri-2.12.1-${{ runner.os }}-${{ runner.arch }}
-
+    # Tauri's own finished files: GitHub's release, and npm for Linux on ARM, which that release
+    # leaves out. A new version needs new checksums: the release's asset digests (SHA-256) and
+    # npm's dist.integrity (SHA-512, here in hexadecimal).
     - name: Tauri command line
-      if: steps.tauri-cli.outputs.cache-hit != 'true'
       shell: bash
       run: |
-        export PATH="$HOME/.cargo/bin:$PATH"
-        cargo install tauri-cli --version 2.12.1 --locked
+        set -euo pipefail
+        version=2.12.1
+        github="https://github.com/tauri-apps/tauri/releases/download/tauri-cli-v$version"
+        npm="https://registry.npmjs.org/@tauri-apps"
+        bin="$HOME/.cargo/bin"
+        mkdir -p "$bin"
+        cd "$RUNNER_TEMP"
+        rm -rf ql-tauri-cli
+        mkdir ql-tauri-cli
+        cd ql-tauri-cli
+        fetch() { # fetch <url> <sha256|sha512> <checksum>: into ./download, checked before anything reads it
+          curl -fsSL --retry 3 --retry-all-errors --max-time 300 -o download "$1"
+          local actual
+          actual="$(openssl dgst "-$2" -r download | cut -d ' ' -f 1)"
+          [ "$actual" = "$3" ] || { echo "::error::$1 has another $2 checksum: $actual"; exit 1; }
+        }
+        case "$RUNNER_OS-$RUNNER_ARCH" in
+          macOS-ARM64)
+            fetch "$github/cargo-tauri-aarch64-apple-darwin.zip" sha256 ee35ee364a0c626df7852d9a5bc0c5394b6440772e9864cfb9b11dcb8d33f527
+            tar -xf download cargo-tauri
+            install -m 755 cargo-tauri "$bin/cargo-tauri" ;;
+          Linux-X64)
+            fetch "$github/cargo-tauri-x86_64-unknown-linux-gnu.tgz" sha256 04ef3a9a2ed7b7dc479bef08ab40deee80065c99fc778f79ebce775eb72bbeff
+            tar -xzf download cargo-tauri
+            install -m 755 cargo-tauri "$bin/cargo-tauri" ;;
+          Windows-X64)
+            fetch "$github/cargo-tauri-x86_64-pc-windows-msvc.zip" sha256 d3919ebe0bf7013dd98293862784dd37b8f76db2d650e13a3ec11c5dd799c519
+            # Windows' own tar reads a zip; Git Bash's does not.
+            "$(cygpath -u "$SYSTEMROOT")/System32/tar.exe" -xf download cargo-tauri.exe
+            install -m 755 cargo-tauri.exe "$bin/cargo-tauri.exe" ;;
+          Linux-ARM64)
+            home="$HOME/.cargo/tauri-cli/node_modules/@tauri-apps"
+            rm -rf "$HOME/.cargo/tauri-cli"
+            mkdir -p "$home/cli" "$home/cli-linux-arm64-gnu"
+            fetch "$npm/cli/-/cli-$version.tgz" sha512 9040c4886cc6fb201ce4578bc6d5e9112fd537e1760bc1f4af880356d7d12cac53f67a7dd74d5df51106fca828da5af484a8b42290ec3838879d4dfe9da3a62e
+            tar -xzf download --strip-components=1 -C "$home/cli"
+            fetch "$npm/cli-linux-arm64-gnu/-/cli-linux-arm64-gnu-$version.tgz" sha512 00f02b1e10eefbca57482902426bdacf59c3dddf164e6942a124bfa06e3be5327a0004c1bf240e0267f9a842e0b10e2cdbef0c3aca29d1977af7d44a10b1750b
+            tar -xzf download --strip-components=1 -C "$home/cli-linux-arm64-gnu"
+            # Cargo starts `cargo-tauri tauri <arguments>`; the npm entry wants the arguments alone.
+            printf '#!/usr/bin/env bash\nshift\nexec node "%s/cli/tauri.js" "$@"\n' "$home" > "$bin/cargo-tauri"
+            chmod 755 "$bin/cargo-tauri" ;;
+          *) echo "::error::no Tauri command line is pinned for $RUNNER_OS-$RUNNER_ARCH"; exit 1 ;;
+        esac
+        cd "$RUNNER_TEMP"
+        rm -rf ql-tauri-cli
+        found="$(PATH="$bin:$PATH" cargo tauri --version | tr -d '\r')"
+        [ "$found" = "tauri-cli $version" ] || { echo "::error::the Tauri command line reports '$found'"; exit 1; }
 
     - name: Cached crates
       uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0

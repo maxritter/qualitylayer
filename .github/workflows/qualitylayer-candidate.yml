@@ -67,6 +67,7 @@ jobs:
       with:
         ref: "${{ github.sha }}"
         fetch-depth: 0
+        filter: blob:none
         persist-credentials: false
     - name: Checkout qualification sources
       if: runner.os != 'Windows'
@@ -171,6 +172,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
+      attempt: "${{ github.run_attempt }}"
       provenance_sha256: "${{ steps.provenance.outputs.sha256 }}"
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
@@ -188,14 +190,14 @@ jobs:
       uses: ./.github/actions/unlock
       with:
         key: ${{ secrets.GIT_CRYPT_KEY }}
-    - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
       with:
-        pattern: memory-payload-*-${{ github.run_attempt }}
+        pattern: "memory-payload-*-*-*"
         path: "${{ runner.temp }}/pieces"
     - name: Validate five native cells and bind their exact receipts
       id: provenance
       run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
-        bash "${{ github.workspace }}/.github/private-workflows/release-commands/9f9d67ced0cbbc621e37f56b131d200a55a2b1c6224fd7ea6231123b3edf13e0.sh"
+        bash "${{ github.workspace }}/.github/private-workflows/release-commands/7049d55f40704c4f238e7f388fc9ec3bd6eef500127f9eaf3f487596a1f7fac8.sh"
       env:
         QL_RELEASE_EXPORTS: '{"GITHUB_OUTPUT":{"sha256":"sha256"}}'
       shell: bash
@@ -225,25 +227,28 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: "${{ inputs.authorization_environment }}"
+    outputs:
+      attempt: "${{ github.run_attempt }}"
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
         ref: "${{ github.sha }}"
         persist-credentials: false
         sparse-checkout: ".github/scripts"
-    - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
       with:
-        name: memory-payload-stage-${{ github.run_attempt }}
+        name: memory-payload-stage-${{ needs.payload-readiness.outputs.attempt }}
         path: stage
     - name: Sign the trusted same-run payload authorization
       env:
+        PAYLOAD_ATTEMPT: "${{ needs.payload-readiness.outputs.attempt }}"
         EXPECTED_SHA256: "${{ needs.payload-readiness.outputs.provenance_sha256 }}"
         RELEASE_SIGNING_KEY: "${{ secrets.RELEASE_SIGNING_KEY }}"
         RELEASE_SIGNER: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOvc89TsfxkzK1lxTNLr/FHwImLq1oUWYmmXQ1iYL2oU
       run: |
         set -euo pipefail
         [ "$(sha256sum stage/provenance.json | awk '{print $1}')" = "$EXPECTED_SHA256" ]
-        jq -e --arg sha "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" --argjson attempt "$GITHUB_RUN_ATTEMPT" '.kind == "memory-payload-authorization" and .repository == "maxritter/qualitylayer" and .workflow == ".github/workflows/qualitylayer-candidate.yml" and .sourceCommit == $sha and .runId == $run and .runAttempt == $attempt and (.receipts | keys | sort) == ["darwin-arm64","darwin-x64","linux-arm64","linux-x64","win32-x64"]' stage/provenance.json
+        jq -e --arg sha "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" --argjson attempt "$PAYLOAD_ATTEMPT" '.kind == "memory-payload-authorization" and .repository == "maxritter/qualitylayer" and .workflow == ".github/workflows/qualitylayer-candidate.yml" and .sourceCommit == $sha and .runId == $run and .runAttempt == $attempt and (.receipts | keys | sort) == ["darwin-arm64","darwin-x64","linux-arm64","linux-x64","win32-x64"]' stage/provenance.json
         for target in darwin-arm64 darwin-x64 linux-arm64 linux-x64 win32-x64; do
           expected=$(jq -r --arg target "$target" '.receipts[$target]' stage/provenance.json)
           [ "$(sha256sum "stage/receipts/$target.json" | awk '{print $1}')" = "$expected" ]
@@ -280,7 +285,10 @@ jobs:
       contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      attempt: "${{ github.run_attempt }}"
     needs:
+    - payload-readiness
     - payload-authorization
     - private-command-preflight
     if: "${{ (needs.payload-authorization.result == 'success') && needs.private-command-preflight.result
@@ -309,14 +317,14 @@ jobs:
       shell: bash
       run: echo "QUALITYLAYER_RELEASED_AT=$(TZ=UTC git show -s --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd HEAD)" >> "$GITHUB_ENV"
     - name: Download qualified payload bytes
-      uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
       with:
-        name: memory-payload-stage-${{ github.run_attempt }}
+        name: memory-payload-stage-${{ needs.payload-readiness.outputs.attempt }}
         path: "${{ runner.temp }}/payload-stage"
     - name: Download payload authorization
-      uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
       with:
-        name: memory-payload-signature-${{ github.run_attempt }}
+        name: memory-payload-signature-${{ needs.payload-authorization.outputs.attempt }}
         path: "${{ runner.temp }}/payload-stage"
     - name: Build release binaries
       working-directory: qualitylayer
@@ -385,9 +393,11 @@ jobs:
         - name: macos-arm64
           target: darwin-arm64
           os: macos-26
+        # Built on Apple Silicon, twice as fast; memory-distribution installs and runs it on an Intel Mac.
         - name: macos-x64
           target: darwin-x64
-          os: macos-15-intel
+          os: macos-26
+          rust-target: x86_64-apple-darwin
         - name: windows-x64
           target: windows-x64
           os: windows-2025
@@ -420,6 +430,8 @@ jobs:
         no-cache: true
     - name: Toolchain for the App (Rust, Tauri, the system libraries)
       uses: "./.github/actions/app-toolchain"
+      with:
+        rust-target: "${{ matrix.rust-target }}"
     - name: Unlock the private folders
       uses: ./.github/actions/unlock
       with:
@@ -439,9 +451,9 @@ jobs:
         bash "${{ github.workspace }}/.github/private-workflows/release-commands/3c43b9e66613fcd2c1148de29c7465ca973dac50621639ce0766988814db48d2.sh"
       shell: bash
     - name: Download the command line this run built
-      uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
       with:
-        name: qualitylayer-release-cli-${{ github.run_attempt }}
+        name: qualitylayer-release-cli-${{ needs.build.outputs.attempt }}
         path: release
     - name: Windows signing
       id: signing
@@ -476,13 +488,6 @@ jobs:
         if ($LASTEXITCODE -ne 0 -or "$actual".Trim() -ne $env:VERSION) { throw "The signed CLI does not run (exit $LASTEXITCODE): $actual" }
         $hash = (Get-FileHash -LiteralPath $cli -Algorithm SHA256).Hash.ToLowerInvariant()
         [IO.File]::WriteAllText("$cli.sha256", "$hash  $name`n")
-    - name: Use TCP for Apple ticket delivery on Intel runners
-      if: matrix.os == 'macos-15-intel'
-      run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
-        bash "${{ github.workspace }}/.github/private-workflows/release-commands/c8b8321ec699a26d83445284fa8a84a4a5fa38bb300b7c334763d832c3abff58.sh"
-      env:
-        QL_RELEASE_EXPORTS: "{}"
-      shell: bash
     - name: Finalize the standalone Mac CLI signature
       if: runner.os == 'macOS'
       env:
@@ -564,6 +569,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
+      attempt: "${{ github.run_attempt }}"
       artifact_id: "${{ steps.assets.outputs.artifact-id }}"
       artifact_digest: "${{ steps.assets.outputs.artifact-digest }}"
     needs:
@@ -593,16 +599,22 @@ jobs:
       shell: bash
       run: echo "QUALITYLAYER_RELEASED_AT=$(TZ=UTC git show -s --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd HEAD)" >> "$GITHUB_ENV"
     - name: Download the compiled command lines
-      uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
       with:
-        name: qualitylayer-release-cli-${{ github.run_attempt }}
+        name: qualitylayer-release-cli-${{ needs.build.outputs.attempt }}
         path: release
     - name: Download the native packages and finalized Mac and Windows CLIs
-      uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
       with:
-        pattern: app-*-${{ github.run_attempt }}
-        path: release
-        merge-multiple: true
+        pattern: "app-*-*-*"
+        path: "${{ runner.temp }}/pieces"
+    - name: Take the one package of each platform
+      shell: bash
+      run: |
+        set -euo pipefail
+        for leg in macos-arm64 macos-x64 windows-x64 linux-x64 linux-arm64; do
+          bash .github/scripts/one-artifact-per-leg.sh "$RUNNER_TEMP/pieces" "app-$leg" release
+        done
     - name: Fetch reviewed release notes (metadata only)
       env:
         GH_TOKEN: "${{ github.token }}"
@@ -685,9 +697,10 @@ jobs:
       with:
         key: ${{ secrets.GIT_CRYPT_KEY }}
     - name: Download exact release artifacts
-      uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
       with:
-        name: app-windows-${{ matrix.arch }}-${{ github.run_attempt }}
+        # One upload lands in release/. Two would land in folders of their own, and the next step refuses.
+        pattern: "app-windows-${{ matrix.arch }}-*"
         path: release
     - name: The published Windows files are signed alike
       run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
@@ -720,6 +733,7 @@ jobs:
     timeout-minutes: 10
     environment: "${{ inputs.authorization_environment }}"
     outputs:
+      attempt: "${{ github.run_attempt }}"
       artifact_id: "${{ steps.catalog.outputs.artifact-id }}"
       artifact_digest: "${{ steps.catalog.outputs.artifact-digest }}"
     steps:
@@ -728,9 +742,9 @@ jobs:
         ref: "${{ github.sha }}"
         persist-credentials: false
         sparse-checkout: ".github/scripts"
-    - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
       with:
-        name: qualitylayer-candidate-assets-${{ github.run_attempt }}
+        name: qualitylayer-candidate-assets-${{ needs.assemble-release.outputs.attempt }}
         path: release
     - name: Sign only the known final assets
       env:
@@ -792,6 +806,8 @@ jobs:
   memory-distribution:
     name: Final native memory distribution (${{ matrix.target }})
     needs:
+    - assemble-release
+    - payload-readiness
     - catalog-signing
     - payload-authorization
     - private-command-preflight
@@ -849,21 +865,21 @@ jobs:
       uses: ./.github/actions/unlock
       with:
         key: ${{ secrets.GIT_CRYPT_KEY }}
-    - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
       with:
-        name: qualitylayer-candidate-assets-${{ github.run_attempt }}
+        name: qualitylayer-candidate-assets-${{ needs.assemble-release.outputs.attempt }}
         path: "${{ runner.temp }}/release"
-    - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
       with:
-        name: qualitylayer-candidate-catalog-${{ github.run_attempt }}
+        name: qualitylayer-candidate-catalog-${{ needs.catalog-signing.outputs.attempt }}
         path: "${{ runner.temp }}/release"
-    - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
       with:
-        name: memory-payload-stage-${{ github.run_attempt }}
+        name: memory-payload-stage-${{ needs.payload-readiness.outputs.attempt }}
         path: "${{ runner.temp }}/payload-stage"
-    - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
       with:
-        name: memory-payload-signature-${{ github.run_attempt }}
+        name: memory-payload-signature-${{ needs.payload-authorization.outputs.attempt }}
         path: "${{ runner.temp }}/payload-stage"
     - name: Download the published stable 12.0.0 distribution once for this target
       env:
@@ -904,6 +920,8 @@ jobs:
   distribution-readiness:
     name: Freeze the successful candidate identity
     needs:
+    - payload-readiness
+    - payload-authorization
     - memory-distribution
     - windows-release
     - assemble-release
@@ -913,6 +931,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
+      attempt: "${{ github.run_attempt }}"
       manifest_sha256: "${{ steps.manifest.outputs.sha256 }}"
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
@@ -930,27 +949,33 @@ jobs:
       uses: ./.github/actions/unlock
       with:
         key: ${{ secrets.GIT_CRYPT_KEY }}
-    - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
       with:
-        name: qualitylayer-candidate-assets-${{ github.run_attempt }}
+        name: qualitylayer-candidate-assets-${{ needs.assemble-release.outputs.attempt }}
         path: release
-    - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
       with:
-        name: qualitylayer-candidate-catalog-${{ github.run_attempt }}
+        name: qualitylayer-candidate-catalog-${{ needs.catalog-signing.outputs.attempt }}
         path: release
-    - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
       with:
-        name: memory-payload-stage-${{ github.run_attempt }}
+        name: memory-payload-stage-${{ needs.payload-readiness.outputs.attempt }}
         path: payload-stage
-    - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
       with:
-        name: memory-payload-signature-${{ github.run_attempt }}
+        name: memory-payload-signature-${{ needs.payload-authorization.outputs.attempt }}
         path: payload-stage
-    - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
       with:
-        pattern: memory-distribution-*-${{ github.run_attempt }}
-        path: distribution
-        merge-multiple: true
+        pattern: "memory-distribution-*-*-*"
+        path: "${{ runner.temp }}/pieces"
+    - name: Take the one receipt of each platform
+      shell: bash
+      run: |
+        set -euo pipefail
+        for leg in darwin-arm64 darwin-x64 linux-arm64 linux-x64 win32-x64; do
+          bash .github/scripts/one-artifact-per-leg.sh "$RUNNER_TEMP/pieces" "memory-distribution-$leg" distribution
+        done
     - name: Validate all five final native receipts without touching public assets
       run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
         bash "${{ github.workspace }}/.github/private-workflows/release-commands/f75ff71bcfd079f3d95b32e96a38442edfcd8917b862e973f7e38d74f77dbdac.sh"
@@ -963,11 +988,13 @@ jobs:
         VERSION: "${{ inputs.version }}"
         ASSETS_ID: "${{ needs.assemble-release.outputs.artifact_id }}"
         ASSETS_DIGEST: "${{ needs.assemble-release.outputs.artifact_digest }}"
+        ASSETS_ATTEMPT: "${{ needs.assemble-release.outputs.attempt }}"
         CATALOG_ID: "${{ needs.catalog-signing.outputs.artifact_id }}"
         CATALOG_DIGEST: "${{ needs.catalog-signing.outputs.artifact_digest }}"
+        CATALOG_ATTEMPT: "${{ needs.catalog-signing.outputs.attempt }}"
         QL_RELEASE_EXPORTS: '{"GITHUB_OUTPUT":{"sha256":"sha256"}}'
       run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
-        bash "${{ github.workspace }}/.github/private-workflows/release-commands/298bbb9ca10e9bbd2f08cc8954ddd1ed52a928d97e0ced155ef940a4a01ba56d.sh"
+        bash "${{ github.workspace }}/.github/private-workflows/release-commands/dedb065e76fc3f3e3dcfd6416952dbb1edbee4e5fe414f9ba58de9c97eef31f4.sh"
       shell: bash
     - name: 'Stage only reviewed export members: manifest'
       if: success()
@@ -1092,3 +1119,7 @@ jobs:
     outputs:
       candidate_manifest_sha256:
         value: "${{ jobs.distribution-readiness.outputs.manifest_sha256 }}"
+      candidate_attempt:
+        value: "${{ jobs.distribution-readiness.outputs.attempt }}"
+      assets_attempt:
+        value: "${{ jobs.assemble-release.outputs.attempt }}"

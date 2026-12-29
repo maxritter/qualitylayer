@@ -12,8 +12,13 @@
 
 <h1>QualityLayer<br><sub>Software factories as code, with you in the loop</sub></h1>
 
-**Turn an idea into a reviewed change with your coding agent.**<br>
-You read pages. Agents do the work between.
+**Runs locally, on top of the coding agents and subscriptions you already have.**<br>
+You approve the plan and the result. Your agents write, test and review the code in between.
+
+<a href="https://qualitylayer.dev/docs/agents/native"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/agents-dark.svg">
+  <img src="docs/img/agents-light.svg" alt="Works with Claude Code, Antigravity, Codex, Cursor, Pi, Oh My Pi, OpenCode, Grok and GitHub Copilot" width="584" height="86">
+</picture></a>
 
 **Version 16 is out:** [Software factories as code, with 14 open-source blueprints](https://qualitylayer.dev/blog/software-factories-as-code)
 
@@ -59,7 +64,7 @@ You read pages. Agents do the work between.
 | | |
 | --- | --- |
 | **You decide** | Read and approve one page before any code and one with the result. You merge. |
-| **Your agents** | Claude Code, Antigravity, Codex, Cursor, Grok, Pi, Oh My Pi, OpenCode or Copilot, with your own login. They can do almost everything the App does. [Set up an agent](https://qualitylayer.dev/docs/agents/native) |
+| **Your agents** | Use your own login, a subscription or an API key. Work in the App or in the agent itself: it can do almost everything the App does. [Set up an agent](https://qualitylayer.dev/docs/agents/native) |
 | **Your computer** | QualityLayer saves pages, plans and evidence in your repository. |
 | **Your factory** | The Standard factory (`Plan → Implement → Verify`) needs no YAML. Define your own stages and checks, and what each page shows, when you need them. |
 

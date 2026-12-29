@@ -10,7 +10,6 @@ import { agentEntry } from "../../core/install/where.ts"
 import { toolRefusal } from "../../core/live/hook-payload.ts"
 import { ownCommand } from "../../core/live/own-command.ts"
 import { needQuestionText, readNeeds } from "../../core/need/need.ts"
-import { buildRouteOpen } from "../../core/next/implement.ts"
 import { windows } from "../../core/platform.ts"
 import { autonomousNow } from "../../core/review/in-review.ts"
 import { recordRunHook } from "../../core/run/bind.ts"
@@ -111,11 +110,12 @@ async function askedHere(at: Ctx, task: Task, session: unknown): Promise<boolean
     if ((await readNeeds(at, task)).some((need) => needMatchesQuestion(need, q))) return true
   }
   const batch = await readBatch(at, task)
-  if (batch && batch.questions.length > 0 && askedInAgent(task, batch.questions)) {
-    if (mine(batch.session)) return true
-  }
-  // The approval's own reply asked how to build: it stands until a build starts.
-  return buildRouteOpen(at, task)
+  return (
+    batch !== null &&
+    batch.questions.length > 0 &&
+    askedInAgent(task, batch.questions) &&
+    mine(batch.session)
+  )
 }
 
 /**

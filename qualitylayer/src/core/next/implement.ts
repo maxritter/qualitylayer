@@ -10,12 +10,7 @@ import { validateDoc } from "../docs/validate.ts"
 import { taskConfig } from "../factory/task-settings.ts"
 import { type GateFile, readGate } from "../gate/gate-types.ts"
 import { recordCheckout } from "../git/branch.ts"
-import {
-  readBuildStart,
-  recordBuildStart,
-  stagedBaseline,
-  withStagedBaseline,
-} from "../git/build-start.ts"
+import { recordBuildStart, stagedBaseline, withStagedBaseline } from "../git/build-start.ts"
 import { finishPlannerForOutsideBuild } from "../handoff/outside.ts"
 import { implementPrompt } from "../handoff/prompt.ts"
 import { humanNeedBlockedTasks } from "../open-items.ts"
@@ -23,9 +18,7 @@ import { consumePendingWakes, dropWakes, readPendingWakes } from "../run/pending
 import { CHECK_STEPS } from "../step-proof.ts"
 import { sessionKey } from "../task/binding.ts"
 import { advance } from "../task/machine.ts"
-import type { Question } from "../task/question.ts"
 import { countLeftRound, ensureBuildLog, ensureVerifyLog } from "../task/reconcile.ts"
-import { approvesInAgent } from "../task/sides.ts"
 import {
   appendEvent,
   patchReadme,
@@ -82,40 +75,6 @@ export async function recordApproval(ctx: Ctx, task: Task): Promise<Result<true>
     `${JSON.stringify({ shown: marker.shown ?? ctx.clock.now(), planDir: task.dir, recorded: true }, null, 2)}\n`,
   )
   return ok(true)
-}
-
-/**
- * A terminal task's way to build, asked in the agent's own picker: build here, or another session.
- * The way Settings' handover prefers is recommended.
- */
-export function buildRoute(handover: "continue" | "fresh" = "continue"): Question {
-  return {
-    id: "build-route",
-    question: "How do you want to build?",
-    choices: [
-      {
-        label: "Build here now",
-        detail: "This session starts building immediately from the approved Plan.",
-      },
-      {
-        label: "Another session or agent",
-        detail: "Paste the prompt into a fresh session or another agent.",
-      },
-    ],
-    recommended: handover === "fresh" ? 1 : 0,
-    number: 1,
-    asked: 0,
-  }
-}
-
-/**
- * Whether the build-choice question QualityLayer handed out with the approval still stands: the
- * implement stop was shown to a task that approves in its agent, and no build has started.
- */
-export async function buildRouteOpen(ctx: Ctx, task: Task): Promise<boolean> {
-  if (task.stage !== "implement" || !approvesInAgent(task)) return false
-  if ((await readBuildStart(ctx, task)) !== null) return false
-  return (await readEvents(ctx, task)).some((e) => e.event === "implement_stop_shown")
 }
 
 /**

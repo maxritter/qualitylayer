@@ -13,6 +13,7 @@ import { plansDir } from "../paths.ts"
 import { pruneTaskRuns } from "../retention.ts"
 import { clearViewing } from "../viewing.ts"
 import { clearTaskBindings } from "./binding.ts"
+import { keepDocuments } from "./ended-round.ts"
 import { appendEvent, type Task } from "./store.ts"
 
 const marker = (task: Pick<Task, "runtimeDir">) => join(task.runtimeDir, "archived.json")
@@ -56,6 +57,8 @@ export async function setArchived(ctx: Ctx, task: Task, archived: boolean): Prom
     if (!already) await appendEvent(ctx, task, { event: "archived" })
     await clearTaskBindings(ctx, task)
     await pruneTaskRuns(ctx, `${task.repoId}~${task.slug}`)
+    // A background run put away before its end leaves the checkout as one that ended does.
+    if (task.factory?.background) await keepDocuments(task)
   } else {
     await ctx.fs.remove(marker(task))
     if (!["shipped", "abandoned"].includes(task.stage))

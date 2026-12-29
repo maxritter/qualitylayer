@@ -145,6 +145,14 @@ test("a background run asks nobody, ends by itself and stays out of the App's li
   await cost(task, 3)
   expect(await listed()).toMatchObject({ runs: [{ usage: spent }] })
   expect((await taskCost(w.ctx, task)).total.all).toBe(5 * 1110)
+  // Put away while it still runs, its folder goes the same way.
+  const cut = unwrap(await startTaskCmd(w.ctx, ["Cut round", "--factory", "local/alone"])) as {
+    task: string
+  }
+  expect(await readdir(join(w.cwd, "docs/plans"))).toEqual([cut.task])
+  await setArchived(w.ctx, await w.load(cut.task), true)
+  expect(await readdir(join(w.cwd, "docs/plans"))).toEqual([])
+  expect((await w.load(cut.task)).title).toBe("Cut round")
   // It starts only when it is named: a person's new tasks are never sent there.
   expect((await factoryCmd(w.ctx, ["default-for", "project", "alone"])).ok).toBe(false)
 

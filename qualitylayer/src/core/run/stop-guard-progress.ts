@@ -94,13 +94,14 @@ async function hashWorkingTree(
  * the working tree: what the workflow itself knows of the task.
  *
  * With a command of its own still open, a file that only grew may be that command's output: then the
- * files count by name, and by their contents only where the task's sessions edited them.
+ * files count by name, and by their contents only where the task's sessions edited them. `work` is that
+ * part alone, with when they edited: what the agent did, and never what its command recorded.
  */
 export async function richWorkflowProgress(
   ctx: Ctx,
   task: Task,
   backgroundOpen = false,
-): Promise<{ record: string; fingerprint: string }> {
+): Promise<{ record: string; fingerprint: string; work: string }> {
   const [base, verifyMode, gate, question, batch] = await Promise.all([
     intentProgress(ctx, task),
     readVerifyMode(ctx, task),
@@ -130,8 +131,13 @@ export async function richWorkflowProgress(
   )
   const record = digest.copy().digest("hex")
   const edited = backgroundOpen
-    ? await ownEditTimes(ctx, { id: task.repoId }, task.slug).catch(() => new Map())
+    ? await ownEditTimes(ctx, { id: task.repoId }, task.slug).catch(() => new Map<string, number>())
     : null
   await hashWorkingTree(ctx, task.repoRoot, digest, (path) => edited === null || edited.has(path))
-  return { record, fingerprint: digest.digest("hex") }
+  const work = createHash("sha256").update(JSON.stringify([...(edited ?? [])]))
+  hashChangedFiles(
+    [...(edited?.keys() ?? [])].map((path) => join(task.repoRoot, path)),
+    work,
+  )
+  return { record, fingerprint: digest.digest("hex"), work: work.digest("hex") }
 }

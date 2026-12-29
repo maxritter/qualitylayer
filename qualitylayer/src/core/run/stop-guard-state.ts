@@ -16,8 +16,8 @@ export type StopGuardState = {
   continuations: number
   /** The task's own record at the last continuation: once it moved, the build moves, and the cap counts anew. */
   record: string | null
-  /** The last continuation asked whether it waits for a command of its own. */
-  askedWait: boolean
+  /** The last continuation asked whether it waits for a command of its own: the agent's work as it stood then. */
+  askedWait: string | null
   seenFingerprints: Record<string, number>
   updatedAt: number
 }
@@ -28,7 +28,7 @@ function defaultState(now: number): StopGuardState {
     held: false,
     continuations: 0,
     record: null,
-    askedWait: false,
+    askedWait: null,
     seenFingerprints: {},
     updatedAt: now,
   }
@@ -46,7 +46,7 @@ export async function readState(ctx: Ctx, path: string): Promise<StopGuardState>
       held: raw.held === true,
       continuations: typeof raw.continuations === "number" ? raw.continuations : 0,
       record: typeof raw.record === "string" ? raw.record : null,
-      askedWait: raw.askedWait === true,
+      askedWait: typeof raw.askedWait === "string" ? raw.askedWait : null,
       seenFingerprints:
         raw.seenFingerprints && typeof raw.seenFingerprints === "object"
           ? { ...raw.seenFingerprints }

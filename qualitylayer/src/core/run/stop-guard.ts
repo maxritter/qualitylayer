@@ -50,6 +50,7 @@ export async function recordTurnPrompt(
   await mutateState(ctx, task, session, (state) => {
     state.continuations = 0
     state.seenFingerprints = {}
+    state.askedWait = null
     if (said === "stop") state.off = "stop"
     else if (said === "question") state.off ??= "question"
     // After a stop, words that do not say to go on ("thanks") leave it to the agent's next command.
@@ -126,20 +127,29 @@ type StopAt = {
   unsure: boolean
   step: NonNullable<Awaited<ReturnType<typeof activeAutonomousStep>>>
   slug: string
-  /** The turn goes on because this guard sent it on. */
-  again: boolean
+  work: string
+  /** The turn goes on because this guard sent it on; null where the agent's hook does not say. */
+  again: boolean | null
+}
+
+/** Claude Code, Codex, Grok and Copilot send the first of these, Antigravity the second, the others none. */
+function goesOn(payload: Record<string, unknown>): boolean | null {
+  const said = payload.stop_hook_active ?? payload.continuation_active
+  return typeof said === "boolean" ? said : null
 }
 
 /** The decision inside an unfinished step. An agent that may be waiting is asked once, never called stopped. */
 function decide(state: StopGuardState, at: StopAt): StopGuardDecision {
-  const { record, fingerprint, unsure, step, slug, again } = at
+  const { record, fingerprint, unsure, step, slug, work, again } = at
   const stops = (reason: string, halt: StopCause): StopGuardDecision =>
     unsure ? { action: "allow", reason: "own-background-work" } : { action: "allow", reason, halt }
   if (state.off !== null)
     return stops(`person-${state.off}`, { kind: state.held ? "asked" : "answered" })
   // It was asked in this turn whether it waits, and ending the turn again is the answer: what its
-  // command records meanwhile is no reason to ask once more.
-  if (unsure && again && state.askedWait) return stops("waits", { kind: "unfinished" })
+  // command records meanwhile is no reason to ask once more. Where no hook says that the turn goes on,
+  // the agent's own work since then does: a server it forgot never ends a build it went on with.
+  if (unsure && state.askedWait !== null && (again ?? state.askedWait === work))
+    return stops("waits", { kind: "unfinished" })
   if (state.record !== null && state.record !== record) state.continuations = 0
   if (state.continuations >= MAX_CONTINUATIONS_PER_TURN)
     return stops("per-turn-cap", { kind: "unfinished" })
@@ -148,7 +158,7 @@ function decide(state: StopGuardState, at: StopAt): StopGuardDecision {
     return stops("no-progress-or-oscillation", { kind: "unfinished" })
   state.continuations += 1
   state.record = record
-  state.askedWait = unsure
+  state.askedWait = unsure ? work : null
   state.seenFingerprints[fingerprint] = visits + 1
   const waits = unsure
     ? " If you are waiting for your own background command, end your turn again: its end wakes you."
@@ -186,7 +196,7 @@ async function decideInStep(
       unsure,
       step,
       slug: task.slug,
-      again: payload.stop_hook_active === true,
+      again: goesOn(payload),
     }),
   )
 }

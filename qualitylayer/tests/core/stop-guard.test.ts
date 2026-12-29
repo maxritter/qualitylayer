@@ -127,7 +127,7 @@ test("an agent with its own command open is asked once whether it waits, again a
   try {
     const session = "00000000-0000-4000-8000-0000000000b1"
     const env = { CLAUDECODE: "1", CLAUDE_CODE_SESSION_ID: session }
-    await implementing(f, env)
+    const { slug } = await implementing(f, env)
     const hook = async (verb: string, payload: Record<string, unknown>) =>
       (
         await f.run(["hook", verb], {
@@ -171,10 +171,21 @@ test("an agent with its own command open is asked once whether it waits, again a
     expect(await stop()).toContain(asks)
     await writeFile(join(f.repo, "feature.ts"), "export const v = 4\n")
     expect(await stop(true, { stop_hook_active: true })).toBe("")
+    // Antigravity says the same in its own word; where a hook says nothing, the agent did no work since.
+    const checks = join(f.repo, "docs/plans", slug, "records/checks.md")
+    for (const said of [{ continuationActive: true }, {}]) {
+      await writeFile(join(f.repo, "feature.ts"), `export const v = "${JSON.stringify(said)}"\n`)
+      expect(await stop()).toContain(asks)
+      await Bun.write(checks, `- T1 passed ${JSON.stringify(said)}\n`)
+      expect(await stop(true, said), JSON.stringify(said)).toBe("")
+    }
+    // A new turn is no answer: with news on record it is asked again.
+    await Bun.write(checks, "- T2 passed\n")
+    expect(await stop(true, { stop_hook_active: false })).toContain(asks)
     // QualityLayer's own checks always end: nothing is asked.
     await writeFile(join(f.repo, "feature.ts"), "export const v = 5\n")
-    const checks = [{ ...command, command: "qualitylayer check steps" }]
-    expect(await stop(true, { background_tasks: checks })).toBe("")
+    const own = [{ ...command, command: "qualitylayer check steps" }]
+    expect(await stop(true, { background_tasks: own })).toBe("")
 
     // Nothing open: the guard as always, up to the pause it tells the person.
     const alone = await stop(false)

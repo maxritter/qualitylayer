@@ -48,7 +48,7 @@ Run `qualitylayer factory schema --list` to inspect the pinned JSON Schemas bund
 | `work` | In a round: a command that prints what is open for this stage. When it prints nothing, or the same as last time, no agent starts. When it fails, the stage is recorded as not run and the round goes on |
 | `sections` | On the `plan` stage: the building blocks and your own sections the Plan shows, as in the example below |
 | `parallel` | Reviews handed to fresh reviewers in this stage. When you or the factory named another agent for a review, QualityLayer starts that agent itself, read-only. With **Second opinion** on in Settings it also does so for a review that asks for another model family. One whose `when` does not hold is not needed; one whose `mode` is `off` is not run |
-| `loop` | `{ maxRounds: number \| null, onBlocked: "ask" \| "handback" \| "stop" }` |
+| `loop` | `{ maxRounds: number \| null, onBlocked: "ask" \| "handback" \| "stop" }`. Without it there is no limit; a background factory needs one where a stage leads back by itself |
 | `memory` | `"off"` \| `"read-only"` \| `"auto"` \| `{ read, capture, maintain }`: what the agent may do with lessons in this stage. `"auto"` leaves it to Settings; no value allows more than Settings do |
 | `blocks` | [Building blocks](../factories/components.mdx) whose words your agent gets in this stage. A `build-block` or `verify-block` is always your own: a `component.yaml`, and a `prompt.md` when its `description` is not enough |
 
@@ -147,7 +147,6 @@ blueprint:
         surface: checks
         runner: ql/local-shell
         suite: pre-pr
-        loop: { maxRounds: 5, onBlocked: ask }
         memory: "off"
 ```
 

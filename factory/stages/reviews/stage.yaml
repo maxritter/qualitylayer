@@ -9,6 +9,6 @@ x-qualitylayer:
     max: 3
   questions: "off"
   loop:
-    maxRounds: 3
+    maxRounds: null
     onBlocked: handback
   memory: read-only

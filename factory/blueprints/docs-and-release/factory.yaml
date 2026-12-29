@@ -136,7 +136,6 @@ blueprint:
         surface: reviews
         suite: docs
         parallel: [copy]
-        loop: { maxRounds: 3, onBlocked: handback }
         memory: read-only
     media:
       displayName: Visual Media Check
@@ -154,7 +153,6 @@ blueprint:
         surface: checks
         runner: ql/local-shell
         suite: media
-        loop: { maxRounds: 3, onBlocked: ask }
         memory: "off"
     signoff:
       displayName: Human Release Sign-Off

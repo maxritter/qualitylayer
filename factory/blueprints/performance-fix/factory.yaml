@@ -115,7 +115,6 @@ blueprint:
         surface: checks
         runner: ql/local-shell
         suite: compare
-        loop: { maxRounds: 3, onBlocked: ask }
         memory: "off"
     verify:
       displayName: Verify & PR

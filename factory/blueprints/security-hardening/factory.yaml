@@ -177,7 +177,6 @@ blueprint:
         surface: checks
         runner: ql/local-shell
         suite: security
-        loop: { maxRounds: 5, onBlocked: ask }
         memory: "off"
     audit:
       displayName: Security Audit
@@ -195,7 +194,6 @@ blueprint:
         surface: reviews
         parallel: [security, security-strict, audit, audit-strict]
         concurrency: { max: 3 }
-        loop: { maxRounds: 3, onBlocked: ask }
         memory: read-only
     verify:
       displayName: Human Security Sign-Off
@@ -224,5 +222,4 @@ blueprint:
         surface: verify
         suite: security
         parallel: [independent]
-        loop: { maxRounds: 3, onBlocked: handback }
         memory: { read: true, capture: true, maintain: true }

@@ -2071,8 +2071,8 @@
                 "writes": "none"
               },
               "loop": {
-                "maxRounds": 3,
-                "onBlocked": "ask"
+                "maxRounds": null,
+                "onBlocked": "handback"
               },
               "memory": {
                 "read": true,
@@ -2085,7 +2085,7 @@
               "span": {
                 "file": "factory.yaml",
                 "startLine": 183,
-                "endLine": 212
+                "endLine": 211
               }
             }
           },
@@ -2149,11 +2149,11 @@
         "diagnostics": [],
         "valid": true
       },
-      "treeDigest": "88cdb8ae2aec8c280ef53e437f91c64389b68069b185f0851cdf214fcac2631b",
+      "treeDigest": "a6c22302cd931f44e02c0969b10dd7f6bf026641f4d62db9ff2cd5507596f232",
       "files": {
         "factory.yaml": {
-          "content": "# ql/blueprint/bugfix: reproduce first, then root cause, then the smallest fix with a regression test.\nschemaVersion: \"0.2.0\"\nname: Bugfix\ndescription: For a bug you want to see proven first. No code changes until you confirm the reproduction; the fix comes with a test that failed before it.\nrepositories: []\nworkerDefaults:\n  model: ql/role\n\nx-qualitylayer:\n  profile: 1\n  kind: task\n  category: Delivery\n  icon: bug\n  taskTypes: [bugfix]\n  parameters:\n    planApproval:\n      type: enum\n      label: Root-cause approval\n      description: Stop for your approval of the root cause and fix approach. The reproduction stop always opens.\n      choices:\n        - { value: ask, label: Ask me, icon: hand }\n        - { value: skip, label: Skip, icon: fast-forward }\n      default: ask\n      scope: task\n      stage: root-cause\n    securityScans:\n      type: enum\n      label: Security scans\n      choices:\n        - { value: \"off\", label: \"Off\", icon: circle-off }\n        - { value: auto, label: Auto, icon: sparkles }\n        - { value: always, label: Always, icon: check-check }\n      default: auto\n      scope: task\n      stage: verify\n\n  checks:\n    suites:\n      pre-pr:\n        label: Pre-PR checks\n        parallel: true\n        concurrency: { max: 3 }\n        steps:\n          # Reproduce-first proof on the final tree: the change must add or edit a test.\n          - { use: regression-test, label: Regression test present, required: true, onFail: loop-to-implement, onUnavailable: fail }\n          - { use: project-checks, required: true, onFail: loop-to-implement, onUnavailable: recover }\n          - { use: betterleaks, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: warn }\n          - use: osv-scanner\n            mode: { param: securityScans }\n            when: { changed: [\"**/package-lock.json\", \"**/pnpm-lock.yaml\", \"**/yarn.lock\", \"**/uv.lock\", \"**/poetry.lock\", \"**/requirements*.txt\", \"**/go.sum\", \"**/Cargo.lock\"] }\n            required: true\n            onFail: loop-to-implement\n            onUnavailable: warn\n          - use: opengrep\n            mode: { param: securityScans }\n            when: { notChanged: [\"**/*.md\", \"docs/**\"] }\n            required: true\n            onFail: loop-to-implement\n            onUnavailable: warn\n          - component: ql/check/openapi-breaking-diff\n            when: { changed: [\"**/openapi.*\", \"**/swagger.*\"] }\n            required: true\n            onFail: loop-to-implement\n          - { use: qlty, required: false, onFail: evidence-only, onUnavailable: warn, with: { mode: structure } }\n\n  reviews:\n    code:\n      kind: code\n      label: Root-cause review\n      mode: always\n      worker: reviewer\n      isolation: auto\n      required: true\n      blocking: { severities: [critical, high] }\n    security:\n      kind: security\n      label: Security review\n      mode: auto\n      worker: security-reviewer\n      when:\n        any:\n          - { param: securityScans, is: always }\n          - { changed: [\"**/auth/**\", \"**/security/**\", \"**/permissions/**\", \"**/*token*\", \"**/*secret*\", \"**/middleware/**\"] }\n      isolation: auto\n      required: true\n      fallback: { otherwise: fresh-session }\n      blocking: { severities: [critical, high] }\n    races:\n      component: ql/review/concurrency-and-races\n      when: { changed: [\"**/*worker*\", \"**/*queue*\", \"**/*consumer*\", \"**/*webhook*\", \"**/*lock*\", \"**/*async*\", \"**/tasks/**\"] }\n      required: true\n    sql:\n      component: ql/review/sql-query-plan\n      when: { changed: [\"**/*.sql\", \"**/migrations/**\", \"**/alembic/**\", \"**/models/**\", \"**/repositories/**\"] }\n      required: true\n\n  pr:\n    forge: github\n    requires:\n      suites: [pre-pr]\n      reviews: [code]\n      finalTree: true\n    create: { gate: publish, confirm: per-run }\n    merge: never\n    watch: { mode: true, wake: true }\n  triggers:\n    from: [new-task, board, issue-link]\n    localActivation: required\n\nblueprint:\n  worker: lead\n  start:\n    to: reproduce\n  stages:\n    reproduce:\n      displayName: Reproduce\n      worker: lead\n      prompt: { file: stages/reproduce.md }\n      inputs: The bug report, logs and the issue link.\n      outputs: The exact command or failing test, its red output on the unchanged code, and expected versus actual behaviour.\n      gates:\n        repro:\n          prompt: Review the reproduction and its red output. No code has changed yet.\n          outputs: Confirm the reproduction, or correct it.\n          x-qualitylayer: { kind: approve }\n      to:\n        - stage: reproduce\n          when: The person corrected the reproduction.\n          x-qualitylayer: { fact: gate.changes-requested, gate: repro }\n        - stage: root-cause\n          when: The person confirmed the reproduction.\n          x-qualitylayer: { fact: gate.approved, gate: repro }\n      x-qualitylayer:\n        surface: stage\n        icon: bug-play\n        uses: ql/planner\n        session: { writes: none }\n        questions: ask\n        memory: auto\n    root-cause:\n      displayName: Root cause\n      worker: lead\n      prompt: { file: stages/root-cause.md }\n      inputs: The confirmed reproduction.\n      outputs: The root cause with file and line, why it produces the symptom, the smallest fix, and Done means.\n      gates:\n        plan:\n          prompt: Review the root cause and the fix.\n          outputs: Approve, or request changes.\n          x-qualitylayer:\n            kind: approve\n            skipWhen: { param: planApproval, is: skip }\n      to:\n        - stage: root-cause\n          when: The person requested changes.\n          x-qualitylayer: { fact: gate.changes-requested, gate: plan }\n        - stage: fix\n          when: The person approved the root cause.\n          x-qualitylayer: { fact: gate.approved, gate: plan }\n        - stage: fix\n          when: Root-cause approval is set to Skip.\n          x-qualitylayer: { fact: gate.skipped, gate: plan }\n      x-qualitylayer:\n        surface: plan\n        uses: ql/planner\n        questions: non-blocking\n        memory: auto\n        sections:\n          - { add: reproduction, title: Reproduction, as: text, after: summary, hint: \"What someone does, what happens then in the telling lines of its output, and what should happen instead.\" }\n        blocks: [ql/plan/blast-radius-map]\n    fix:\n      displayName: Fix\n      worker: lead\n      prompt: { file: stages/fix.md }\n      inputs: The approved root cause and the reproduction.\n      outputs: A regression test that was red before the fix and is green after it, and the smallest fix.\n      to: verify\n      x-qualitylayer:\n        surface: build\n        session: { start: continue, writes: workspace }\n        memory: auto\n    verify:\n      displayName: Verify & PR\n      worker: lead\n      prompt: { file: stages/verify.md }\n      outputs: The reproduction red before and green after, check results, review verdicts and the drafted pull request.\n      gates:\n        final:\n          prompt: Review the fix, the reproduction before and after, and how it was proven.\n          outputs: Approve, or give feedback for a fix.\n          x-qualitylayer: { kind: approve, final: true }\n        publish:\n          when: The person chose to open a pull request.\n          prompt: Show repository, target branch, commits, reviewers, and exact PR title and body.\n          outputs: Push and create the pull request, or leave it.\n          x-qualitylayer: { kind: publish, action: pr.create }\n      to:\n        - stage: fix\n          when: The person requested a fix.\n          x-qualitylayer: { fact: gate.changes-requested, gate: final }\n        - stage: end\n          when: The person approved the change.\n          x-qualitylayer: { fact: gate.approved, gate: final }\n      x-qualitylayer:\n        surface: verify\n        suite: pre-pr\n        parallel: [code, security, races, sql]\n        concurrency: { max: 3 }\n        loop: { maxRounds: 3, onBlocked: ask }\n        memory: { read: true, capture: true, maintain: true }\n        artifacts:\n          compare: { baseline: previous-round, modes: [before, after] }\n",
-          "sha256": "fa67d91eca4b3c83965e6e61b9b0b418af3b39a49916695f079fae51c291d676"
+          "content": "# ql/blueprint/bugfix: reproduce first, then root cause, then the smallest fix with a regression test.\nschemaVersion: \"0.2.0\"\nname: Bugfix\ndescription: For a bug you want to see proven first. No code changes until you confirm the reproduction; the fix comes with a test that failed before it.\nrepositories: []\nworkerDefaults:\n  model: ql/role\n\nx-qualitylayer:\n  profile: 1\n  kind: task\n  category: Delivery\n  icon: bug\n  taskTypes: [bugfix]\n  parameters:\n    planApproval:\n      type: enum\n      label: Root-cause approval\n      description: Stop for your approval of the root cause and fix approach. The reproduction stop always opens.\n      choices:\n        - { value: ask, label: Ask me, icon: hand }\n        - { value: skip, label: Skip, icon: fast-forward }\n      default: ask\n      scope: task\n      stage: root-cause\n    securityScans:\n      type: enum\n      label: Security scans\n      choices:\n        - { value: \"off\", label: \"Off\", icon: circle-off }\n        - { value: auto, label: Auto, icon: sparkles }\n        - { value: always, label: Always, icon: check-check }\n      default: auto\n      scope: task\n      stage: verify\n\n  checks:\n    suites:\n      pre-pr:\n        label: Pre-PR checks\n        parallel: true\n        concurrency: { max: 3 }\n        steps:\n          # Reproduce-first proof on the final tree: the change must add or edit a test.\n          - { use: regression-test, label: Regression test present, required: true, onFail: loop-to-implement, onUnavailable: fail }\n          - { use: project-checks, required: true, onFail: loop-to-implement, onUnavailable: recover }\n          - { use: betterleaks, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: warn }\n          - use: osv-scanner\n            mode: { param: securityScans }\n            when: { changed: [\"**/package-lock.json\", \"**/pnpm-lock.yaml\", \"**/yarn.lock\", \"**/uv.lock\", \"**/poetry.lock\", \"**/requirements*.txt\", \"**/go.sum\", \"**/Cargo.lock\"] }\n            required: true\n            onFail: loop-to-implement\n            onUnavailable: warn\n          - use: opengrep\n            mode: { param: securityScans }\n            when: { notChanged: [\"**/*.md\", \"docs/**\"] }\n            required: true\n            onFail: loop-to-implement\n            onUnavailable: warn\n          - component: ql/check/openapi-breaking-diff\n            when: { changed: [\"**/openapi.*\", \"**/swagger.*\"] }\n            required: true\n            onFail: loop-to-implement\n          - { use: qlty, required: false, onFail: evidence-only, onUnavailable: warn, with: { mode: structure } }\n\n  reviews:\n    code:\n      kind: code\n      label: Root-cause review\n      mode: always\n      worker: reviewer\n      isolation: auto\n      required: true\n      blocking: { severities: [critical, high] }\n    security:\n      kind: security\n      label: Security review\n      mode: auto\n      worker: security-reviewer\n      when:\n        any:\n          - { param: securityScans, is: always }\n          - { changed: [\"**/auth/**\", \"**/security/**\", \"**/permissions/**\", \"**/*token*\", \"**/*secret*\", \"**/middleware/**\"] }\n      isolation: auto\n      required: true\n      fallback: { otherwise: fresh-session }\n      blocking: { severities: [critical, high] }\n    races:\n      component: ql/review/concurrency-and-races\n      when: { changed: [\"**/*worker*\", \"**/*queue*\", \"**/*consumer*\", \"**/*webhook*\", \"**/*lock*\", \"**/*async*\", \"**/tasks/**\"] }\n      required: true\n    sql:\n      component: ql/review/sql-query-plan\n      when: { changed: [\"**/*.sql\", \"**/migrations/**\", \"**/alembic/**\", \"**/models/**\", \"**/repositories/**\"] }\n      required: true\n\n  pr:\n    forge: github\n    requires:\n      suites: [pre-pr]\n      reviews: [code]\n      finalTree: true\n    create: { gate: publish, confirm: per-run }\n    merge: never\n    watch: { mode: true, wake: true }\n  triggers:\n    from: [new-task, board, issue-link]\n    localActivation: required\n\nblueprint:\n  worker: lead\n  start:\n    to: reproduce\n  stages:\n    reproduce:\n      displayName: Reproduce\n      worker: lead\n      prompt: { file: stages/reproduce.md }\n      inputs: The bug report, logs and the issue link.\n      outputs: The exact command or failing test, its red output on the unchanged code, and expected versus actual behaviour.\n      gates:\n        repro:\n          prompt: Review the reproduction and its red output. No code has changed yet.\n          outputs: Confirm the reproduction, or correct it.\n          x-qualitylayer: { kind: approve }\n      to:\n        - stage: reproduce\n          when: The person corrected the reproduction.\n          x-qualitylayer: { fact: gate.changes-requested, gate: repro }\n        - stage: root-cause\n          when: The person confirmed the reproduction.\n          x-qualitylayer: { fact: gate.approved, gate: repro }\n      x-qualitylayer:\n        surface: stage\n        icon: bug-play\n        uses: ql/planner\n        session: { writes: none }\n        questions: ask\n        memory: auto\n    root-cause:\n      displayName: Root cause\n      worker: lead\n      prompt: { file: stages/root-cause.md }\n      inputs: The confirmed reproduction.\n      outputs: The root cause with file and line, why it produces the symptom, the smallest fix, and Done means.\n      gates:\n        plan:\n          prompt: Review the root cause and the fix.\n          outputs: Approve, or request changes.\n          x-qualitylayer:\n            kind: approve\n            skipWhen: { param: planApproval, is: skip }\n      to:\n        - stage: root-cause\n          when: The person requested changes.\n          x-qualitylayer: { fact: gate.changes-requested, gate: plan }\n        - stage: fix\n          when: The person approved the root cause.\n          x-qualitylayer: { fact: gate.approved, gate: plan }\n        - stage: fix\n          when: Root-cause approval is set to Skip.\n          x-qualitylayer: { fact: gate.skipped, gate: plan }\n      x-qualitylayer:\n        surface: plan\n        uses: ql/planner\n        questions: non-blocking\n        memory: auto\n        sections:\n          - { add: reproduction, title: Reproduction, as: text, after: summary, hint: \"What someone does, what happens then in the telling lines of its output, and what should happen instead.\" }\n        blocks: [ql/plan/blast-radius-map]\n    fix:\n      displayName: Fix\n      worker: lead\n      prompt: { file: stages/fix.md }\n      inputs: The approved root cause and the reproduction.\n      outputs: A regression test that was red before the fix and is green after it, and the smallest fix.\n      to: verify\n      x-qualitylayer:\n        surface: build\n        session: { start: continue, writes: workspace }\n        memory: auto\n    verify:\n      displayName: Verify & PR\n      worker: lead\n      prompt: { file: stages/verify.md }\n      outputs: The reproduction red before and green after, check results, review verdicts and the drafted pull request.\n      gates:\n        final:\n          prompt: Review the fix, the reproduction before and after, and how it was proven.\n          outputs: Approve, or give feedback for a fix.\n          x-qualitylayer: { kind: approve, final: true }\n        publish:\n          when: The person chose to open a pull request.\n          prompt: Show repository, target branch, commits, reviewers, and exact PR title and body.\n          outputs: Push and create the pull request, or leave it.\n          x-qualitylayer: { kind: publish, action: pr.create }\n      to:\n        - stage: fix\n          when: The person requested a fix.\n          x-qualitylayer: { fact: gate.changes-requested, gate: final }\n        - stage: end\n          when: The person approved the change.\n          x-qualitylayer: { fact: gate.approved, gate: final }\n      x-qualitylayer:\n        surface: verify\n        suite: pre-pr\n        parallel: [code, security, races, sql]\n        concurrency: { max: 3 }\n        memory: { read: true, capture: true, maintain: true }\n        artifacts:\n          compare: { baseline: previous-round, modes: [before, after] }\n",
+          "sha256": "7bd05bc9049081cc7ebcc1d22fdacf78febaf1ecf4b5dacc9953ea39d19e77ac"
         },
         "stages/fix.md": {
           "content": "# Fix\n\n1. Write the regression test first. Run it and keep the red output: it must fail for the reason in the root cause.\n2. Apply the smallest fix from the approved Plan. Stay inside its blast radius.\n3. Run the regression test again (green), then the project's own tests, lint and types.\n\nA fix that needs a different approach than the Plan goes back to the person as a Plan change, not into the code.\n",
@@ -2488,15 +2488,15 @@
                 "writes": "none"
               },
               "loop": {
-                "maxRounds": 4,
-                "onBlocked": "ask"
+                "maxRounds": null,
+                "onBlocked": "handback"
               },
               "memory": "off",
               "suite": "soak",
               "span": {
                 "file": "factory.yaml",
                 "startLine": 112,
-                "endLine": 128
+                "endLine": 127
               }
             },
             "verify": {
@@ -2515,8 +2515,8 @@
                   "final": true,
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 137,
-                    "endLine": 139
+                    "startLine": 136,
+                    "endLine": 138
                   }
                 },
                 "publish": {
@@ -2529,8 +2529,8 @@
                   "action": "pr.create",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 141,
-                    "endLine": 144
+                    "startLine": 140,
+                    "endLine": 143
                   }
                 }
               },
@@ -2543,8 +2543,8 @@
                   "gate": "final",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 146,
-                    "endLine": 148
+                    "startLine": 145,
+                    "endLine": 147
                   }
                 },
                 {
@@ -2554,8 +2554,8 @@
                   "gate": "final",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 149,
-                    "endLine": 151
+                    "startLine": 148,
+                    "endLine": 150
                   }
                 }
               ],
@@ -2580,8 +2580,8 @@
               "parallel": ["independent"],
               "span": {
                 "file": "factory.yaml",
-                "startLine": 130,
-                "endLine": 156
+                "startLine": 129,
+                "endLine": 155
               }
             }
           },
@@ -2619,11 +2619,11 @@
         "diagnostics": [],
         "valid": true
       },
-      "treeDigest": "bffcc79e43f8bfbb350dd01205c0e2e06af92fc3d1889b294b076984f3ba226c",
+      "treeDigest": "3f8d81aa72bb496f3819e3ce242702b32c3c2f9a1ac6e9ddbe8958c352a63bd6",
       "files": {
         "factory.yaml": {
-          "content": "# ql/blueprint/ci-flake-healer: a flaky test is fixed only when N consecutive runs pass.\nschemaVersion: \"0.2.0\"\nname: Flaky test fix\ndescription: For a test that fails now and then. Your agent finds the cause, fixes it and proves it with five green runs in a row.\nrepositories: []\nworkerDefaults:\n  model: ql/role\n\nx-qualitylayer:\n  profile: 1\n  kind: task\n  category: Maintenance\n  icon: activity\n  taskTypes: [bugfix]\n  parameters:\n    planApproval:\n      type: enum\n      label: Plan approval\n      description: Stop for your approval of the reproduction and root cause before the fix.\n      choices:\n        - { value: ask, label: Ask me, icon: hand }\n        - { value: skip, label: Skip, icon: fast-forward }\n      default: skip\n      scope: task\n      stage: reproduce\n    pullRequest:\n      type: enum\n      label: Pull request\n      choices:\n        - { value: draft, label: Draft, icon: git-pull-request-draft }\n        - { value: ready, label: Ready for review, icon: git-pull-request }\n      default: draft\n      scope: task\n      stage: verify\n\n  checks:\n    suites:\n      soak:\n        label: Soak proof\n        steps:\n          # Five consecutive runs of the project's test command; set `command` to the flaky test alone to soak faster.\n          - { id: soak, component: ql/check/flake-soak, with: { runs: 5, command: \"\" }, required: true, onFail: loop-to-implement, onUnavailable: recover, timeout: 30m }\n          - { use: project-checks, required: true, onFail: loop-to-implement, onUnavailable: recover }\n\n  reviews:\n    independent:\n      kind: independent\n      label: Root-cause review\n      mode: always\n      worker: reviewer\n      writes: tests-and-docs\n      required: true\n\n  pr:\n    forge: github\n    mode: { param: pullRequest }\n    autoMerge: never\n    merge: never\n    requires:\n      suites: [soak]\n      finalTree: true\n    create: { gate: publish, confirm: per-run }\n    watch: { mode: true, wake: true }\n  triggers:\n    from: [new-task, board, issue-link]\n    localActivation: required\n\nblueprint:\n  worker: lead\n  start:\n    to: reproduce\n  stages:\n    reproduce:\n      displayName: Collect Logs & Reproduce\n      worker: lead\n      prompt: { file: stages/reproduce.md }\n      outputs: The failing CI logs, a local reproduction command, the root cause and Done means.\n      gates:\n        plan:\n          prompt: Review the reproduction and the root cause before the fix.\n          outputs: Approve, or request changes.\n          x-qualitylayer:\n            kind: approve\n            skipWhen: { param: planApproval, is: skip }\n      to:\n        - stage: reproduce\n          when: The person requested changes.\n          x-qualitylayer: { fact: gate.changes-requested, gate: plan }\n        - stage: fix\n          when: The person approved the reproduction.\n          x-qualitylayer: { fact: gate.approved, gate: plan }\n        - stage: fix\n          when: Plan approval is set to Skip.\n          x-qualitylayer: { fact: gate.skipped, gate: plan }\n      x-qualitylayer:\n        surface: plan\n        uses: ql/planner\n        questions: non-blocking\n        memory: auto\n    fix:\n      displayName: Root-Cause Fix\n      worker: lead\n      prompt: { file: stages/fix.md }\n      inputs: The reproduction and root cause.\n      outputs: The fix, with a test that fails reliably without it.\n      to: soak\n      x-qualitylayer:\n        surface: build\n        session: { start: continue, writes: workspace }\n        memory: auto\n    soak:\n      displayName: Soak Proof (5 runs)\n      worker: lead\n      prompt: { file: stages/soak.md }\n      outputs: Five consecutive run results on the candidate tree.\n      to:\n        - stage: fix\n          when: A soak run failed.\n          x-qualitylayer: { fact: suite.failed }\n        - stage: verify\n          when: Every soak run passed.\n          x-qualitylayer: { fact: suite.passed }\n      x-qualitylayer:\n        surface: checks\n        runner: ql/local-shell\n        suite: soak\n        loop: { maxRounds: 4, onBlocked: ask }\n        memory: \"off\"\n    verify:\n      displayName: Verify & Draft Fix PR\n      worker: lead\n      prompt: { file: stages/verify.md }\n      inputs: The fix and the soak proof.\n      outputs: The root cause, the fix and the soak runs on the final tree, and the drafted pull request.\n      gates:\n        final:\n          prompt: Review the root cause, the fix and the five green runs.\n          outputs: Approve, or give feedback for a fix.\n          x-qualitylayer: { kind: approve, final: true }\n        publish:\n          when: The person chose to open a pull request.\n          prompt: Show the repository, branches, commits and the exact title and body.\n          outputs: Push and create the pull request, or leave it.\n          x-qualitylayer: { kind: publish, action: pr.create }\n      to:\n        - stage: fix\n          when: The person gave feedback for a fix.\n          x-qualitylayer: { fact: gate.changes-requested, gate: final }\n        - stage: end\n          when: The person approved the fix.\n          x-qualitylayer: { fact: gate.approved, gate: final }\n      x-qualitylayer:\n        surface: verify\n        suite: soak\n        parallel: [independent]\n        memory: { read: true, capture: true, maintain: true }\n",
-          "sha256": "1a1587e1ffb17fcf9c12cb112ae5bdc5ce79dc5adb2d78fdcccbac9b619d6b43"
+          "content": "# ql/blueprint/ci-flake-healer: a flaky test is fixed only when N consecutive runs pass.\nschemaVersion: \"0.2.0\"\nname: Flaky test fix\ndescription: For a test that fails now and then. Your agent finds the cause, fixes it and proves it with five green runs in a row.\nrepositories: []\nworkerDefaults:\n  model: ql/role\n\nx-qualitylayer:\n  profile: 1\n  kind: task\n  category: Maintenance\n  icon: activity\n  taskTypes: [bugfix]\n  parameters:\n    planApproval:\n      type: enum\n      label: Plan approval\n      description: Stop for your approval of the reproduction and root cause before the fix.\n      choices:\n        - { value: ask, label: Ask me, icon: hand }\n        - { value: skip, label: Skip, icon: fast-forward }\n      default: skip\n      scope: task\n      stage: reproduce\n    pullRequest:\n      type: enum\n      label: Pull request\n      choices:\n        - { value: draft, label: Draft, icon: git-pull-request-draft }\n        - { value: ready, label: Ready for review, icon: git-pull-request }\n      default: draft\n      scope: task\n      stage: verify\n\n  checks:\n    suites:\n      soak:\n        label: Soak proof\n        steps:\n          # Five consecutive runs of the project's test command; set `command` to the flaky test alone to soak faster.\n          - { id: soak, component: ql/check/flake-soak, with: { runs: 5, command: \"\" }, required: true, onFail: loop-to-implement, onUnavailable: recover, timeout: 30m }\n          - { use: project-checks, required: true, onFail: loop-to-implement, onUnavailable: recover }\n\n  reviews:\n    independent:\n      kind: independent\n      label: Root-cause review\n      mode: always\n      worker: reviewer\n      writes: tests-and-docs\n      required: true\n\n  pr:\n    forge: github\n    mode: { param: pullRequest }\n    autoMerge: never\n    merge: never\n    requires:\n      suites: [soak]\n      finalTree: true\n    create: { gate: publish, confirm: per-run }\n    watch: { mode: true, wake: true }\n  triggers:\n    from: [new-task, board, issue-link]\n    localActivation: required\n\nblueprint:\n  worker: lead\n  start:\n    to: reproduce\n  stages:\n    reproduce:\n      displayName: Collect Logs & Reproduce\n      worker: lead\n      prompt: { file: stages/reproduce.md }\n      outputs: The failing CI logs, a local reproduction command, the root cause and Done means.\n      gates:\n        plan:\n          prompt: Review the reproduction and the root cause before the fix.\n          outputs: Approve, or request changes.\n          x-qualitylayer:\n            kind: approve\n            skipWhen: { param: planApproval, is: skip }\n      to:\n        - stage: reproduce\n          when: The person requested changes.\n          x-qualitylayer: { fact: gate.changes-requested, gate: plan }\n        - stage: fix\n          when: The person approved the reproduction.\n          x-qualitylayer: { fact: gate.approved, gate: plan }\n        - stage: fix\n          when: Plan approval is set to Skip.\n          x-qualitylayer: { fact: gate.skipped, gate: plan }\n      x-qualitylayer:\n        surface: plan\n        uses: ql/planner\n        questions: non-blocking\n        memory: auto\n    fix:\n      displayName: Root-Cause Fix\n      worker: lead\n      prompt: { file: stages/fix.md }\n      inputs: The reproduction and root cause.\n      outputs: The fix, with a test that fails reliably without it.\n      to: soak\n      x-qualitylayer:\n        surface: build\n        session: { start: continue, writes: workspace }\n        memory: auto\n    soak:\n      displayName: Soak Proof (5 runs)\n      worker: lead\n      prompt: { file: stages/soak.md }\n      outputs: Five consecutive run results on the candidate tree.\n      to:\n        - stage: fix\n          when: A soak run failed.\n          x-qualitylayer: { fact: suite.failed }\n        - stage: verify\n          when: Every soak run passed.\n          x-qualitylayer: { fact: suite.passed }\n      x-qualitylayer:\n        surface: checks\n        runner: ql/local-shell\n        suite: soak\n        memory: \"off\"\n    verify:\n      displayName: Verify & Draft Fix PR\n      worker: lead\n      prompt: { file: stages/verify.md }\n      inputs: The fix and the soak proof.\n      outputs: The root cause, the fix and the soak runs on the final tree, and the drafted pull request.\n      gates:\n        final:\n          prompt: Review the root cause, the fix and the five green runs.\n          outputs: Approve, or give feedback for a fix.\n          x-qualitylayer: { kind: approve, final: true }\n        publish:\n          when: The person chose to open a pull request.\n          prompt: Show the repository, branches, commits and the exact title and body.\n          outputs: Push and create the pull request, or leave it.\n          x-qualitylayer: { kind: publish, action: pr.create }\n      to:\n        - stage: fix\n          when: The person gave feedback for a fix.\n          x-qualitylayer: { fact: gate.changes-requested, gate: final }\n        - stage: end\n          when: The person approved the fix.\n          x-qualitylayer: { fact: gate.approved, gate: final }\n      x-qualitylayer:\n        surface: verify\n        suite: soak\n        parallel: [independent]\n        memory: { read: true, capture: true, maintain: true }\n",
+          "sha256": "03273d75d10624b32b008968dbe926fe8e0202dd55c04fdf9d5f66181e9fa083"
         },
         "stages/fix.md": {
           "content": "# Root-Cause Fix\n\nFix the cause you proved: isolate shared state, control time and randomness, await the real condition instead of sleeping, or fix the race in the product code. Add or tighten a test that fails reliably without the fix.\n",
@@ -3111,15 +3111,15 @@
                 "writes": "none"
               },
               "loop": {
-                "maxRounds": 3,
-                "onBlocked": "ask"
+                "maxRounds": null,
+                "onBlocked": "handback"
               },
               "memory": "off",
               "suite": "compare",
               "span": {
                 "file": "factory.yaml",
                 "startLine": 104,
-                "endLine": 120
+                "endLine": 119
               }
             },
             "verify": {
@@ -3138,8 +3138,8 @@
                   "final": true,
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 129,
-                    "endLine": 131
+                    "startLine": 128,
+                    "endLine": 130
                   }
                 },
                 "publish": {
@@ -3152,8 +3152,8 @@
                   "action": "pr.create",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 133,
-                    "endLine": 136
+                    "startLine": 132,
+                    "endLine": 135
                   }
                 }
               },
@@ -3166,8 +3166,8 @@
                   "gate": "final",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 138,
-                    "endLine": 140
+                    "startLine": 137,
+                    "endLine": 139
                   }
                 },
                 {
@@ -3177,8 +3177,8 @@
                   "gate": "final",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 141,
-                    "endLine": 143
+                    "startLine": 140,
+                    "endLine": 142
                   }
                 }
               ],
@@ -3203,8 +3203,8 @@
               "parallel": ["independent", "sql"],
               "span": {
                 "file": "factory.yaml",
-                "startLine": 122,
-                "endLine": 148
+                "startLine": 121,
+                "endLine": 147
               }
             }
           },
@@ -3248,11 +3248,11 @@
         "diagnostics": [],
         "valid": true
       },
-      "treeDigest": "44306f40e0e55ebfde36dae2d9301a15fc7b19790b7407ca3d80613f0dab0670",
+      "treeDigest": "2d8b674b2df8e52e0f324c3a9dcefe900a0a3cb9806042c0d83ac81e6cc5b70e",
       "files": {
         "factory.yaml": {
-          "content": "# ql/blueprint/data-logic-change: the numbers are agreed on real rows first, then every difference between old and new needs a reason.\nschemaVersion: \"0.2.0\"\nname: Data logic change\ndescription: For a change to how numbers are calculated. You agree on worked examples first, then see old and new results side by side, with a reason for every difference.\nrepositories: []\nworkerDefaults:\n  model: ql/role\n\nx-qualitylayer:\n  profile: 1\n  kind: task\n  category: Data\n  icon: scale\n  taskTypes: [feature]\n  parameters:\n    pullRequest:\n      type: enum\n      label: Pull request\n      choices:\n        - { value: draft, label: Draft, icon: git-pull-request-draft }\n        - { value: ready, label: Ready for review, icon: git-pull-request }\n      default: draft\n      scope: task\n      stage: verify\n\n  checks:\n    suites:\n      compare:\n        label: Old against new\n        steps:\n          # The agreed rows have to be in the change as tests.\n          - { use: regression-test, label: Agreed rows as tests, required: true, onFail: loop-to-implement, onUnavailable: fail }\n          - { id: compare, component: ql/check/compare-with-base, required: true, onFail: loop-to-implement, onUnavailable: recover, timeout: 30m }\n          - { use: project-checks, required: true, onFail: loop-to-implement, onUnavailable: recover }\n\n  reviews:\n    independent:\n      kind: independent\n      label: Recalculation\n      mode: always\n      worker: reviewer\n      writes: tests-and-docs\n      required: true\n    sql:\n      component: ql/review/sql-query-plan\n      when: { changed: [\"**/*.sql\", \"**/models/**\", \"**/repositories/**\"] }\n      required: true\n\n  pr:\n    forge: github\n    mode: { param: pullRequest }\n    autoMerge: never\n    merge: never\n    requires:\n      suites: [compare]\n      finalTree: true\n    create: { gate: publish, confirm: per-run }\n    watch: { mode: true, wake: true }\n  triggers:\n    from: [new-task, board, issue-link]\n    localActivation: required\n\nblueprint:\n  worker: lead\n  start:\n    to: plan\n  stages:\n    plan:\n      displayName: Agree on the Numbers\n      worker: lead\n      prompt: { file: stages/plan.md }\n      outputs: The old and the new rule, real rows with today's value and the agreed one, what must not move, who reads the output, and Done means.\n      gates:\n        plan:\n          prompt: Are these the right numbers? Review the old and the new rule, the worked examples, who reads this output and what must stay the same. No code has changed yet.\n          outputs: Approve, or correct a number.\n          x-qualitylayer: { kind: approve }\n      to:\n        - stage: plan\n          when: The person corrected a number or the rule.\n          x-qualitylayer: { fact: gate.changes-requested, gate: plan }\n        - stage: build\n          when: The person approved the numbers.\n          x-qualitylayer: { fact: gate.approved, gate: plan }\n      x-qualitylayer:\n        surface: plan\n        uses: ql/planner\n        questions: ask\n        memory: auto\n        sections:\n          - { add: worked-examples, title: Worked examples, as: table, after: summary, hint: \"Five to eight real rows: which row, its value today, the value it should have, and why.\" }\n    build:\n      displayName: Build\n      worker: lead\n      prompt: { file: stages/build.md }\n      inputs: The approved numbers.\n      outputs: The agreed rows as tests, the changed logic, and compare.json with the rows expected to move and why.\n      to: compare\n      x-qualitylayer:\n        surface: build\n        session: { start: continue, writes: workspace }\n        memory: auto\n    compare:\n      displayName: Old Against New\n      worker: lead\n      prompt: { file: stages/compare.md }\n      outputs: Every difference between the old and the new rows on the same input, grouped by its reason.\n      to:\n        - stage: build\n          when: A value moved without an agreed reason, an expected one did not move, or a check failed.\n          x-qualitylayer: { fact: suite.failed }\n        - stage: verify\n          when: Every difference has an agreed reason and the checks passed.\n          x-qualitylayer: { fact: suite.passed }\n      x-qualitylayer:\n        surface: checks\n        runner: ql/local-shell\n        suite: compare\n        loop: { maxRounds: 3, onBlocked: ask }\n        memory: \"off\"\n    verify:\n      displayName: Verify & PR\n      worker: lead\n      prompt: { file: stages/verify.md }\n      inputs: The changed logic and the comparison.\n      outputs: The comparison on the final tree, the recalculated rows and the drafted pull request.\n      gates:\n        final:\n          prompt: May the published numbers move like this? Review old against new, the reason for every difference and the largest changes.\n          outputs: Approve, or give feedback for a fix.\n          x-qualitylayer: { kind: approve, final: true }\n        publish:\n          when: The person chose to open a pull request.\n          prompt: Show the repository, branches, commits and the exact title and body.\n          outputs: Push and create the pull request, or leave it.\n          x-qualitylayer: { kind: publish, action: pr.create }\n      to:\n        - stage: build\n          when: The person gave feedback for a fix.\n          x-qualitylayer: { fact: gate.changes-requested, gate: final }\n        - stage: end\n          when: The person approved the new numbers.\n          x-qualitylayer: { fact: gate.approved, gate: final }\n      x-qualitylayer:\n        surface: verify\n        suite: compare\n        parallel: [independent, sql]\n        memory: { read: true, capture: true, maintain: true }\n",
-          "sha256": "1ab1d2d944b91e1fe8e974bf8d8ebda464128b5584a2b717b5ee033f0135968a"
+          "content": "# ql/blueprint/data-logic-change: the numbers are agreed on real rows first, then every difference between old and new needs a reason.\nschemaVersion: \"0.2.0\"\nname: Data logic change\ndescription: For a change to how numbers are calculated. You agree on worked examples first, then see old and new results side by side, with a reason for every difference.\nrepositories: []\nworkerDefaults:\n  model: ql/role\n\nx-qualitylayer:\n  profile: 1\n  kind: task\n  category: Data\n  icon: scale\n  taskTypes: [feature]\n  parameters:\n    pullRequest:\n      type: enum\n      label: Pull request\n      choices:\n        - { value: draft, label: Draft, icon: git-pull-request-draft }\n        - { value: ready, label: Ready for review, icon: git-pull-request }\n      default: draft\n      scope: task\n      stage: verify\n\n  checks:\n    suites:\n      compare:\n        label: Old against new\n        steps:\n          # The agreed rows have to be in the change as tests.\n          - { use: regression-test, label: Agreed rows as tests, required: true, onFail: loop-to-implement, onUnavailable: fail }\n          - { id: compare, component: ql/check/compare-with-base, required: true, onFail: loop-to-implement, onUnavailable: recover, timeout: 30m }\n          - { use: project-checks, required: true, onFail: loop-to-implement, onUnavailable: recover }\n\n  reviews:\n    independent:\n      kind: independent\n      label: Recalculation\n      mode: always\n      worker: reviewer\n      writes: tests-and-docs\n      required: true\n    sql:\n      component: ql/review/sql-query-plan\n      when: { changed: [\"**/*.sql\", \"**/models/**\", \"**/repositories/**\"] }\n      required: true\n\n  pr:\n    forge: github\n    mode: { param: pullRequest }\n    autoMerge: never\n    merge: never\n    requires:\n      suites: [compare]\n      finalTree: true\n    create: { gate: publish, confirm: per-run }\n    watch: { mode: true, wake: true }\n  triggers:\n    from: [new-task, board, issue-link]\n    localActivation: required\n\nblueprint:\n  worker: lead\n  start:\n    to: plan\n  stages:\n    plan:\n      displayName: Agree on the Numbers\n      worker: lead\n      prompt: { file: stages/plan.md }\n      outputs: The old and the new rule, real rows with today's value and the agreed one, what must not move, who reads the output, and Done means.\n      gates:\n        plan:\n          prompt: Are these the right numbers? Review the old and the new rule, the worked examples, who reads this output and what must stay the same. No code has changed yet.\n          outputs: Approve, or correct a number.\n          x-qualitylayer: { kind: approve }\n      to:\n        - stage: plan\n          when: The person corrected a number or the rule.\n          x-qualitylayer: { fact: gate.changes-requested, gate: plan }\n        - stage: build\n          when: The person approved the numbers.\n          x-qualitylayer: { fact: gate.approved, gate: plan }\n      x-qualitylayer:\n        surface: plan\n        uses: ql/planner\n        questions: ask\n        memory: auto\n        sections:\n          - { add: worked-examples, title: Worked examples, as: table, after: summary, hint: \"Five to eight real rows: which row, its value today, the value it should have, and why.\" }\n    build:\n      displayName: Build\n      worker: lead\n      prompt: { file: stages/build.md }\n      inputs: The approved numbers.\n      outputs: The agreed rows as tests, the changed logic, and compare.json with the rows expected to move and why.\n      to: compare\n      x-qualitylayer:\n        surface: build\n        session: { start: continue, writes: workspace }\n        memory: auto\n    compare:\n      displayName: Old Against New\n      worker: lead\n      prompt: { file: stages/compare.md }\n      outputs: Every difference between the old and the new rows on the same input, grouped by its reason.\n      to:\n        - stage: build\n          when: A value moved without an agreed reason, an expected one did not move, or a check failed.\n          x-qualitylayer: { fact: suite.failed }\n        - stage: verify\n          when: Every difference has an agreed reason and the checks passed.\n          x-qualitylayer: { fact: suite.passed }\n      x-qualitylayer:\n        surface: checks\n        runner: ql/local-shell\n        suite: compare\n        memory: \"off\"\n    verify:\n      displayName: Verify & PR\n      worker: lead\n      prompt: { file: stages/verify.md }\n      inputs: The changed logic and the comparison.\n      outputs: The comparison on the final tree, the recalculated rows and the drafted pull request.\n      gates:\n        final:\n          prompt: May the published numbers move like this? Review old against new, the reason for every difference and the largest changes.\n          outputs: Approve, or give feedback for a fix.\n          x-qualitylayer: { kind: approve, final: true }\n        publish:\n          when: The person chose to open a pull request.\n          prompt: Show the repository, branches, commits and the exact title and body.\n          outputs: Push and create the pull request, or leave it.\n          x-qualitylayer: { kind: publish, action: pr.create }\n      to:\n        - stage: build\n          when: The person gave feedback for a fix.\n          x-qualitylayer: { fact: gate.changes-requested, gate: final }\n        - stage: end\n          when: The person approved the new numbers.\n          x-qualitylayer: { fact: gate.approved, gate: final }\n      x-qualitylayer:\n        surface: verify\n        suite: compare\n        parallel: [independent, sql]\n        memory: { read: true, capture: true, maintain: true }\n",
+          "sha256": "648999e530637d68b53aa6926157ce4478a9bfdf4b54d2100a8ca16a306f4acb"
         },
         "stages/build.md": {
           "content": "# Build\n\nTurn the agreed rows into tests and see them fail on today's code. Then change the logic.\n\nWrite `compare.json` at the root of the repository: what both versions run on, and which rows will move and why. It is part of the change. Work out these rows from the input and the rule, with a query or script of their own. Copied from the new output, they would prove nothing.\n\n```json\n{\n  \"setup\": \"python3 bill.py --out out\",\n  \"cases\": [\n    {\n      \"name\": \"Invoices\", \"run\": \"cat out/invoices.csv\", \"output\": \"rows\", \"key\": [\"customer\", \"month\"],\n      \"reasons\": [\n        { \"why\": \"The discount comes off before tax.\", \"columns\": [\"tax\", \"total\"], \"keys\": [[\"C-17\", \"2026-05\"], [\"C-20\", \"2026-05\"]] },\n        { \"why\": \"Cancelled contracts are no longer billed.\", \"rows\": \"missing\", \"keys\": [[\"C-31\", \"2026-05\"]] }\n      ],\n      \"totals\": { \"net\": 0, \"total\": -112.40 }\n    }\n  ]\n}\n```\n\nThe old and the new code each get a fresh checkout. `setup` prepares it once, and `run` prints the rows as CSV or JSON lines. Code that writes to a database gets a scratch one for each side, never a shared or production one; `$(basename \"$PWD\")` is `old` or `new`. Give every output that someone reads a case of its own, also one that is built from the changed table. `rows` is `added`, `missing` or, unless set, `changed`. Each row a reason names has to move in each of its columns. `\"keys\": \"all\"` stands for every row; list the rows that stay as they are under `\"except\"`. A row that moves for two reasons stands under both. `totals` is how much the sum of a column changes, 0 where nothing may move. Add `\"tolerance\": 0.01` for rounding, `\"ignore\": [\"loaded_at\"]` for columns that differ on every run, and top-level `\"files\": [\"data/sample.csv\"]` for input that Git ignores.\n",
@@ -3790,15 +3790,15 @@
                 "writes": "none"
               },
               "loop": {
-                "maxRounds": 5,
-                "onBlocked": "ask"
+                "maxRounds": null,
+                "onBlocked": "handback"
               },
               "memory": "off",
               "suite": "pre-pr",
               "span": {
                 "file": "factory.yaml",
                 "startLine": 178,
-                "endLine": 194
+                "endLine": 193
               }
             },
             "reviews": {
@@ -3816,8 +3816,8 @@
                   "fact": "reviews.blocking",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 201,
-                    "endLine": 203
+                    "startLine": 200,
+                    "endLine": 202
                   }
                 },
                 {
@@ -3826,8 +3826,8 @@
                   "fact": "reviews.clear",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 204,
-                    "endLine": 206
+                    "startLine": 203,
+                    "endLine": 205
                   }
                 }
               ],
@@ -3840,16 +3840,16 @@
                 "writes": "none"
               },
               "loop": {
-                "maxRounds": 3,
-                "onBlocked": "ask"
+                "maxRounds": null,
+                "onBlocked": "handback"
               },
               "memory": "read-only",
               "parallel": ["code", "security", "adversarial"],
               "concurrencyMax": 3,
               "span": {
                 "file": "factory.yaml",
-                "startLine": 196,
-                "endLine": 212
+                "startLine": 195,
+                "endLine": 210
               }
             },
             "verify": {
@@ -3867,8 +3867,8 @@
                   "final": true,
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 220,
-                    "endLine": 222
+                    "startLine": 218,
+                    "endLine": 220
                   }
                 },
                 "publish": {
@@ -3881,8 +3881,8 @@
                   "action": "pr.create",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 224,
-                    "endLine": 227
+                    "startLine": 222,
+                    "endLine": 225
                   }
                 }
               },
@@ -3895,8 +3895,8 @@
                   "gate": "final",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 229,
-                    "endLine": 231
+                    "startLine": 227,
+                    "endLine": 229
                   }
                 },
                 {
@@ -3906,8 +3906,8 @@
                   "gate": "final",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 232,
-                    "endLine": 234
+                    "startLine": 230,
+                    "endLine": 232
                   }
                 }
               ],
@@ -3932,8 +3932,8 @@
               "parallel": ["second-opinion"],
               "span": {
                 "file": "factory.yaml",
-                "startLine": 214,
-                "endLine": 241
+                "startLine": 212,
+                "endLine": 239
               }
             }
           },
@@ -3988,11 +3988,11 @@
         "diagnostics": [],
         "valid": true
       },
-      "treeDigest": "07f9fb1184f14acc777672cf4eafb90c2613e52bbb71058c607f797eb5402031",
+      "treeDigest": "731fd0bb1186b271e142e92db7f5d8e1d9ffa9d4bbff33f2ea1d6f82f5a03229",
       "files": {
         "factory.yaml": {
-          "content": "# ql/blueprint/delivery: structured team delivery pipeline built into QualityLayer.\nschemaVersion: \"0.2.0\"\nname: Feature delivery\ndescription: For a feature that also gets a clean-up, checks and reviews before Verify. You approve the Plan and the finished change.\nrepositories: []\nworkerDefaults:\n  model: ql/role\n\nx-qualitylayer:\n  profile: 1\n  kind: task\n  category: Delivery\n  icon: rocket\n  taskTypes: [feature, bugfix]\n  permissions:\n    unattendedMax: fewer\n  parameters:\n    approvalCadence:\n      type: enum\n      label: Approval cadence\n      choices:\n        - { value: two-gates, label: Plan + Verify, icon: list-checks }\n        - { value: verify-only, label: Verify only, icon: shield-check }\n      default: two-gates\n      scope: task\n    secondOpinion:\n      type: enum\n      label: Extra second opinion\n      description: One more reviewer from another model family.\n      choices:\n        - { value: \"off\", label: \"Off\", icon: circle-off }\n        - { value: auto, label: Auto, icon: sparkles }\n        - { value: always, label: Always, icon: check-check }\n      default: auto\n      scope: task\n    securityScans:\n      type: enum\n      label: Security scans\n      choices:\n        - { value: \"off\", label: \"Off\", icon: circle-off }\n        - { value: auto, label: Auto, icon: sparkles }\n        - { value: always, label: Always, icon: check-check }\n      default: always\n      scope: task\n    riskyChange:\n      type: boolean\n      label: Risky change\n      description: Adds an extra adversarial review for auth, permissions, data writes, or large diffs.\n      default: false\n      scope: task\n\n  checks:\n    suites:\n      pre-pr:\n        label: Pre-PR checks\n        steps:\n          - { use: project-checks, required: true, onFail: loop-to-implement, onUnavailable: recover }\n          - { use: qlty, required: true, onFail: loop-to-implement, onUnavailable: warn, with: { mode: structure, failOnNew: true } }\n          - { use: betterleaks, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: warn }\n          - { use: osv-scanner, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: warn }\n          - { use: zizmor, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: warn }\n          - { use: opengrep, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: warn }\n          - { use: sonar, required: false, onFail: evidence-only, onUnavailable: warn }\n\n  reviews:\n    code:\n      kind: code\n      label: Code review\n      mode: always\n      worker: reviewer\n      isolation: auto\n      required: true\n      blocking: { severities: [critical, high] }\n    security:\n      kind: security\n      label: Security review\n      mode: always\n      worker: security-reviewer\n      brief: { file: prompts/security-review.md }\n      isolation: auto\n      required: true\n      fallback: { otherwise: fresh-session }\n      blocking: { severities: [critical, high] }\n    adversarial:\n      kind: code\n      label: Adversarial review\n      mode: always\n      when: { param: riskyChange, is: true }\n      worker: reviewer\n      brief: { file: prompts/adversarial-review.md }\n      isolation: auto\n      required: true\n      fallback: { otherwise: fresh-session }\n    second-opinion:\n      kind: second-opinion\n      label: Second opinion\n      mode: { param: secondOpinion }\n      worker: second-opinion\n      familyConstraint: different-family\n      fallback: { otherwise: fresh-session }\n      required: false\n\n  pr:\n    forge: github\n    text:\n      voice: first-person-singular\n      titleMaxLength: 70\n      checksSummary: one-line-per-check\n      visuals: required-when-visible\n    requires:\n      suites: [pre-pr]\n      reviews: [code, security]\n      finalTree: true\n    create: { gate: publish, confirm: per-run }\n    merge: never\n    watch: { mode: true, wake: true }\n  triggers:\n    from: [new-task, board, issue-link]\n    localActivation: required\n\nblueprint:\n  worker: lead\n  start:\n    to: plan\n  stages:\n    plan:\n      displayName: Plan\n      worker: planner\n      prompt: { file: stages/plan.md }\n      outputs: The agreement with Done means, the page the person decides on, and the project checks.\n      gates:\n        plan:\n          prompt: Review what will be built, what changes and for whom, and how it works.\n          outputs: Approve, or request changes.\n          x-qualitylayer:\n            kind: approve\n            skipWhen: { param: approvalCadence, in: [verify-only] }\n      to:\n        - stage: plan\n          when: The person requested changes to the Plan.\n          x-qualitylayer: { fact: gate.changes-requested, gate: plan }\n        - stage: implement\n          when: The person approved the Plan.\n          x-qualitylayer: { fact: gate.approved, gate: plan }\n        - stage: implement\n          when: The approval cadence skips the Plan stop.\n          x-qualitylayer: { fact: gate.skipped, gate: plan }\n      x-qualitylayer:\n        surface: plan\n        questions: ask\n        memory: auto\n        parallel: [second-opinion]\n        artifacts:\n          expect: { interface: when-ui, diagrams: when-cross-part }\n    implement:\n      displayName: Implement\n      worker: lead\n      prompt: { file: stages/implement.md }\n      inputs: The approved Plan.\n      outputs: Built change in the task workspace with passing local checks.\n      to: simplify\n      x-qualitylayer:\n        surface: build\n        session: { start: fresh, writes: workspace }\n        memory: auto\n    simplify:\n      displayName: Simplify\n      worker: lead\n      prompt: { file: stages/simplify.md }\n      outputs: Diff-scoped cleanup without changing behavior.\n      to: checks\n      x-qualitylayer:\n        surface: stage\n        icon: sparkles\n        session: { start: continue, writes: workspace }\n        memory: read-only\n    checks:\n      displayName: Pre-PR Checks\n      worker: lead\n      prompt: { file: stages/checks.md }\n      outputs: Recorded deterministic check results on this exact tree.\n      to:\n        - stage: implement\n          when: A required check failed.\n          x-qualitylayer: { fact: suite.failed }\n        - stage: reviews\n          when: Every required check passed on this tree.\n          x-qualitylayer: { fact: suite.passed }\n      x-qualitylayer:\n        surface: checks\n        runner: ql/local-shell\n        suite: pre-pr\n        loop: { maxRounds: 5, onBlocked: ask }\n        memory: \"off\"\n    reviews:\n      displayName: Parallel Reviews\n      worker: lead\n      prompt: { file: stages/reviews.md }\n      outputs: Verified findings with file, line, and disposition.\n      to:\n        - stage: implement\n          when: A blocking finding needs a fix.\n          x-qualitylayer: { fact: reviews.blocking }\n        - stage: verify\n          when: Every required review ran and all blocking findings are settled.\n          x-qualitylayer: { fact: reviews.clear }\n      x-qualitylayer:\n        surface: reviews\n        parallel: [code, security, adversarial]\n        concurrency: { max: 3 }\n        loop: { maxRounds: 3, onBlocked: ask }\n        memory: read-only\n    verify:\n      displayName: Verify & PR\n      worker: lead\n      prompt: { file: stages/verify.md }\n      outputs: Proof of each Done means point on the final tree and the drafted pull request.\n      gates:\n        final:\n          prompt: Review what was built, what is different from the Plan, the review verdicts and how it was proven.\n          outputs: Approve, or give feedback for a fix.\n          x-qualitylayer: { kind: approve, final: true }\n        publish:\n          when: The person chose to open a pull request.\n          prompt: Show repository, branch, commits, reviewers, and the exact title and body.\n          outputs: Push and create the pull request, or leave it.\n          x-qualitylayer: { kind: publish, action: pr.create }\n      to:\n        - stage: implement\n          when: The person requested a fix.\n          x-qualitylayer: { fact: gate.changes-requested, gate: final }\n        - stage: end\n          when: The person approved the change.\n          x-qualitylayer: { fact: gate.approved, gate: final }\n      x-qualitylayer:\n        surface: verify\n        suite: pre-pr\n        parallel: [second-opinion]\n        memory: { read: true, capture: true, maintain: true }\n        artifacts:\n          compare: { baseline: approved-design, modes: [before, split, side-by-side, after] }\n",
-          "sha256": "aae2724ef842c98866bfe1509c723d718cfa72b8d735f2cfe891c08f34f9ef57"
+          "content": "# ql/blueprint/delivery: structured team delivery pipeline built into QualityLayer.\nschemaVersion: \"0.2.0\"\nname: Feature delivery\ndescription: For a feature that also gets a clean-up, checks and reviews before Verify. You approve the Plan and the finished change.\nrepositories: []\nworkerDefaults:\n  model: ql/role\n\nx-qualitylayer:\n  profile: 1\n  kind: task\n  category: Delivery\n  icon: rocket\n  taskTypes: [feature, bugfix]\n  permissions:\n    unattendedMax: fewer\n  parameters:\n    approvalCadence:\n      type: enum\n      label: Approval cadence\n      choices:\n        - { value: two-gates, label: Plan + Verify, icon: list-checks }\n        - { value: verify-only, label: Verify only, icon: shield-check }\n      default: two-gates\n      scope: task\n    secondOpinion:\n      type: enum\n      label: Extra second opinion\n      description: One more reviewer from another model family.\n      choices:\n        - { value: \"off\", label: \"Off\", icon: circle-off }\n        - { value: auto, label: Auto, icon: sparkles }\n        - { value: always, label: Always, icon: check-check }\n      default: auto\n      scope: task\n    securityScans:\n      type: enum\n      label: Security scans\n      choices:\n        - { value: \"off\", label: \"Off\", icon: circle-off }\n        - { value: auto, label: Auto, icon: sparkles }\n        - { value: always, label: Always, icon: check-check }\n      default: always\n      scope: task\n    riskyChange:\n      type: boolean\n      label: Risky change\n      description: Adds an extra adversarial review for auth, permissions, data writes, or large diffs.\n      default: false\n      scope: task\n\n  checks:\n    suites:\n      pre-pr:\n        label: Pre-PR checks\n        steps:\n          - { use: project-checks, required: true, onFail: loop-to-implement, onUnavailable: recover }\n          - { use: qlty, required: true, onFail: loop-to-implement, onUnavailable: warn, with: { mode: structure, failOnNew: true } }\n          - { use: betterleaks, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: warn }\n          - { use: osv-scanner, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: warn }\n          - { use: zizmor, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: warn }\n          - { use: opengrep, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: warn }\n          - { use: sonar, required: false, onFail: evidence-only, onUnavailable: warn }\n\n  reviews:\n    code:\n      kind: code\n      label: Code review\n      mode: always\n      worker: reviewer\n      isolation: auto\n      required: true\n      blocking: { severities: [critical, high] }\n    security:\n      kind: security\n      label: Security review\n      mode: always\n      worker: security-reviewer\n      brief: { file: prompts/security-review.md }\n      isolation: auto\n      required: true\n      fallback: { otherwise: fresh-session }\n      blocking: { severities: [critical, high] }\n    adversarial:\n      kind: code\n      label: Adversarial review\n      mode: always\n      when: { param: riskyChange, is: true }\n      worker: reviewer\n      brief: { file: prompts/adversarial-review.md }\n      isolation: auto\n      required: true\n      fallback: { otherwise: fresh-session }\n    second-opinion:\n      kind: second-opinion\n      label: Second opinion\n      mode: { param: secondOpinion }\n      worker: second-opinion\n      familyConstraint: different-family\n      fallback: { otherwise: fresh-session }\n      required: false\n\n  pr:\n    forge: github\n    text:\n      voice: first-person-singular\n      titleMaxLength: 70\n      checksSummary: one-line-per-check\n      visuals: required-when-visible\n    requires:\n      suites: [pre-pr]\n      reviews: [code, security]\n      finalTree: true\n    create: { gate: publish, confirm: per-run }\n    merge: never\n    watch: { mode: true, wake: true }\n  triggers:\n    from: [new-task, board, issue-link]\n    localActivation: required\n\nblueprint:\n  worker: lead\n  start:\n    to: plan\n  stages:\n    plan:\n      displayName: Plan\n      worker: planner\n      prompt: { file: stages/plan.md }\n      outputs: The agreement with Done means, the page the person decides on, and the project checks.\n      gates:\n        plan:\n          prompt: Review what will be built, what changes and for whom, and how it works.\n          outputs: Approve, or request changes.\n          x-qualitylayer:\n            kind: approve\n            skipWhen: { param: approvalCadence, in: [verify-only] }\n      to:\n        - stage: plan\n          when: The person requested changes to the Plan.\n          x-qualitylayer: { fact: gate.changes-requested, gate: plan }\n        - stage: implement\n          when: The person approved the Plan.\n          x-qualitylayer: { fact: gate.approved, gate: plan }\n        - stage: implement\n          when: The approval cadence skips the Plan stop.\n          x-qualitylayer: { fact: gate.skipped, gate: plan }\n      x-qualitylayer:\n        surface: plan\n        questions: ask\n        memory: auto\n        parallel: [second-opinion]\n        artifacts:\n          expect: { interface: when-ui, diagrams: when-cross-part }\n    implement:\n      displayName: Implement\n      worker: lead\n      prompt: { file: stages/implement.md }\n      inputs: The approved Plan.\n      outputs: Built change in the task workspace with passing local checks.\n      to: simplify\n      x-qualitylayer:\n        surface: build\n        session: { start: fresh, writes: workspace }\n        memory: auto\n    simplify:\n      displayName: Simplify\n      worker: lead\n      prompt: { file: stages/simplify.md }\n      outputs: Diff-scoped cleanup without changing behavior.\n      to: checks\n      x-qualitylayer:\n        surface: stage\n        icon: sparkles\n        session: { start: continue, writes: workspace }\n        memory: read-only\n    checks:\n      displayName: Pre-PR Checks\n      worker: lead\n      prompt: { file: stages/checks.md }\n      outputs: Recorded deterministic check results on this exact tree.\n      to:\n        - stage: implement\n          when: A required check failed.\n          x-qualitylayer: { fact: suite.failed }\n        - stage: reviews\n          when: Every required check passed on this tree.\n          x-qualitylayer: { fact: suite.passed }\n      x-qualitylayer:\n        surface: checks\n        runner: ql/local-shell\n        suite: pre-pr\n        memory: \"off\"\n    reviews:\n      displayName: Parallel Reviews\n      worker: lead\n      prompt: { file: stages/reviews.md }\n      outputs: Verified findings with file, line, and disposition.\n      to:\n        - stage: implement\n          when: A blocking finding needs a fix.\n          x-qualitylayer: { fact: reviews.blocking }\n        - stage: verify\n          when: Every required review ran and all blocking findings are settled.\n          x-qualitylayer: { fact: reviews.clear }\n      x-qualitylayer:\n        surface: reviews\n        parallel: [code, security, adversarial]\n        concurrency: { max: 3 }\n        memory: read-only\n    verify:\n      displayName: Verify & PR\n      worker: lead\n      prompt: { file: stages/verify.md }\n      outputs: Proof of each Done means point on the final tree and the drafted pull request.\n      gates:\n        final:\n          prompt: Review what was built, what is different from the Plan, the review verdicts and how it was proven.\n          outputs: Approve, or give feedback for a fix.\n          x-qualitylayer: { kind: approve, final: true }\n        publish:\n          when: The person chose to open a pull request.\n          prompt: Show repository, branch, commits, reviewers, and the exact title and body.\n          outputs: Push and create the pull request, or leave it.\n          x-qualitylayer: { kind: publish, action: pr.create }\n      to:\n        - stage: implement\n          when: The person requested a fix.\n          x-qualitylayer: { fact: gate.changes-requested, gate: final }\n        - stage: end\n          when: The person approved the change.\n          x-qualitylayer: { fact: gate.approved, gate: final }\n      x-qualitylayer:\n        surface: verify\n        suite: pre-pr\n        parallel: [second-opinion]\n        memory: { read: true, capture: true, maintain: true }\n        artifacts:\n          compare: { baseline: approved-design, modes: [before, split, side-by-side, after] }\n",
+          "sha256": "ed0dbaf69c3b154ed419e9cb6bf9cf5cd47c03b2d6a645ad9db99d713250f7cf"
         },
         "prompts/adversarial-review.md": {
           "content": "# Adversarial Review\n\nTry to break the change with hostile inputs, race conditions, partial failures, crash recovery, and boundary values. Report concrete failing scenarios with file and line references.\n",
@@ -4417,7 +4417,7 @@
                 "writes": "none"
               },
               "loop": {
-                "maxRounds": 3,
+                "maxRounds": null,
                 "onBlocked": "handback"
               },
               "memory": "read-only",
@@ -4426,7 +4426,7 @@
               "span": {
                 "file": "factory.yaml",
                 "startLine": 121,
-                "endLine": 140
+                "endLine": 139
               }
             },
             "media": {
@@ -4444,8 +4444,8 @@
                   "fact": "suite.failed",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 147,
-                    "endLine": 149
+                    "startLine": 146,
+                    "endLine": 148
                   }
                 },
                 {
@@ -4454,8 +4454,8 @@
                   "fact": "suite.passed",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 150,
-                    "endLine": 152
+                    "startLine": 149,
+                    "endLine": 151
                   }
                 }
               ],
@@ -4468,15 +4468,15 @@
                 "writes": "none"
               },
               "loop": {
-                "maxRounds": 3,
-                "onBlocked": "ask"
+                "maxRounds": null,
+                "onBlocked": "handback"
               },
               "memory": "off",
               "suite": "media",
               "span": {
                 "file": "factory.yaml",
-                "startLine": 142,
-                "endLine": 158
+                "startLine": 141,
+                "endLine": 156
               }
             },
             "signoff": {
@@ -4495,8 +4495,8 @@
                   "final": true,
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 167,
-                    "endLine": 169
+                    "startLine": 165,
+                    "endLine": 167
                   }
                 },
                 "publish": {
@@ -4509,8 +4509,8 @@
                   "action": "pr.create",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 171,
-                    "endLine": 174
+                    "startLine": 169,
+                    "endLine": 172
                   }
                 }
               },
@@ -4523,8 +4523,8 @@
                   "gate": "final",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 176,
-                    "endLine": 178
+                    "startLine": 174,
+                    "endLine": 176
                   }
                 },
                 {
@@ -4534,8 +4534,8 @@
                   "gate": "final",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 179,
-                    "endLine": 181
+                    "startLine": 177,
+                    "endLine": 179
                   }
                 }
               ],
@@ -4559,8 +4559,8 @@
               "suite": "docs",
               "span": {
                 "file": "factory.yaml",
-                "startLine": 160,
-                "endLine": 187
+                "startLine": 158,
+                "endLine": 185
               }
             }
           },
@@ -4616,11 +4616,11 @@
         "diagnostics": [],
         "valid": true
       },
-      "treeDigest": "227b414f62364e129dfa98e2abbf9dbad2bd7ba926af0dabd52806cde36167fd",
+      "treeDigest": "ef32fb3585fa8cc50eced4941b8577939b2f7253f2b3c6badc09c505b8a5b92a",
       "files": {
         "factory.yaml": {
-          "content": "# ql/blueprint/docs-and-release: keep README, guides, changelog and screenshots true to what shipped.\nschemaVersion: \"0.2.0\"\nname: Docs and release\ndescription: For docs and a changelog that match a change. Copy, links and pictures are checked before you sign off.\nrepositories: []\nworkerDefaults:\n  model: ql/role\n\nx-qualitylayer:\n  profile: 1\n  kind: task\n  category: Release\n  icon: book-open-check\n  taskTypes: [feature, bugfix]\n  parameters:\n    planApproval:\n      type: enum\n      label: Plan approval\n      description: Stop for your approval of the surface audit and release note before edits.\n      choices:\n        - { value: ask, label: Ask me, icon: hand }\n        - { value: skip, label: Skip, icon: fast-forward }\n      default: ask\n      scope: task\n      stage: audit\n    pullRequest:\n      type: enum\n      label: Pull request\n      choices:\n        - { value: ready, label: Ready for review, icon: git-pull-request }\n        - { value: draft, label: Draft, icon: git-pull-request-draft }\n      default: ready\n      scope: task\n      stage: signoff\n\n  checks:\n    suites:\n      docs:\n        label: Link and build checks\n        steps:\n          - { id: links, component: ql/check/docs-links, required: true, onFail: loop-to-implement, onUnavailable: warn }\n          - { use: project-checks, required: true, onFail: loop-to-implement, onUnavailable: recover }\n      media:\n        label: Visual media check\n        steps:\n          - { id: contrast-aa, component: ql/check/a11y-contrast, with: { minRatio: 4.5 }, enabled: true, required: true, onFail: loop-to-implement, onUnavailable: warn }\n          - { use: betterleaks, mode: always, required: true, onFail: loop-to-implement, onUnavailable: warn }\n\n  reviews:\n    copy:\n      component: ql/review/deslop-copy\n      label: Copy review\n      mode: always\n      worker: copy-reviewer\n      required: true\n\n  pr:\n    forge: github\n    mode: { param: pullRequest }\n    autoMerge: never\n    merge: never\n    writing: { maxWords: 250, noEmDash: true }\n    text:\n      visuals: required-when-visible\n    requires:\n      suites: [docs, media]\n      reviews: [copy]\n      finalTree: true\n    create: { gate: publish, confirm: per-run }\n    watch: { mode: true, wake: true }\n  triggers:\n    from: [new-task, board, issue-link]\n    localActivation: required\n\nblueprint:\n  worker: lead\n  start:\n    to: audit\n  stages:\n    audit:\n      displayName: Diff & Surface Audit\n      worker: lead\n      prompt: { file: stages/audit.md }\n      outputs: Every surface the change affects with its stale text, and the release note preview.\n      gates:\n        plan:\n          prompt: Review the surfaces to update and the release note users will read.\n          outputs: Approve, or request changes.\n          x-qualitylayer:\n            kind: approve\n            skipWhen: { param: planApproval, is: skip }\n      to:\n        - stage: audit\n          when: The person requested changes.\n          x-qualitylayer: { fact: gate.changes-requested, gate: plan }\n        - stage: update\n          when: The person approved the audit.\n          x-qualitylayer: { fact: gate.approved, gate: plan }\n        - stage: update\n          when: Plan approval is set to Skip.\n          x-qualitylayer: { fact: gate.skipped, gate: plan }\n      x-qualitylayer:\n        surface: plan\n        uses: ql/planner\n        questions: ask\n        memory: auto\n        sections:\n          - { component: ql/plan/release-notes-preview, after: approach }\n    update:\n      displayName: Update Docs & Changelog\n      worker: lead\n      prompt: { file: stages/update.md }\n      inputs: The approved surface audit and release note.\n      outputs: Updated docs and changelog in the working tree.\n      to: copy-checks\n      x-qualitylayer:\n        surface: build\n        session: { start: continue, writes: workspace }\n        memory: auto\n    copy-checks:\n      displayName: Deslop & Link/Build Checks\n      worker: lead\n      prompt: { file: stages/copy-checks.md }\n      outputs: Copy findings with rewrites, and link and docs-build results.\n      to:\n        - stage: update\n          when: A link or build check failed.\n          x-qualitylayer: { fact: suite.failed }\n        - stage: update\n          when: A blocking copy finding needs a rewrite.\n          x-qualitylayer: { fact: reviews.blocking }\n        - stage: media\n          when: The checks passed and the copy review is clear.\n          x-qualitylayer: { fact: reviews.clear }\n      x-qualitylayer:\n        surface: reviews\n        suite: docs\n        parallel: [copy]\n        loop: { maxRounds: 3, onBlocked: handback }\n        memory: read-only\n    media:\n      displayName: Visual Media Check\n      worker: lead\n      prompt: { file: stages/media.md }\n      outputs: Fresh screenshots compared with the previous ones, and contrast results for changed styles.\n      to:\n        - stage: update\n          when: A media check failed.\n          x-qualitylayer: { fact: suite.failed }\n        - stage: signoff\n          when: Every media check passed.\n          x-qualitylayer: { fact: suite.passed }\n      x-qualitylayer:\n        surface: checks\n        runner: ql/local-shell\n        suite: media\n        loop: { maxRounds: 3, onBlocked: ask }\n        memory: \"off\"\n    signoff:\n      displayName: Human Release Sign-Off\n      worker: lead\n      prompt: { file: stages/signoff.md }\n      inputs: The updated docs, the checks and the media comparison.\n      outputs: The release note, the doc diff and the screenshots, ready for the person.\n      gates:\n        final:\n          prompt: Read the release note, the doc changes and the before and after screenshots.\n          outputs: Sign off the release, or give feedback.\n          x-qualitylayer: { kind: approve, final: true }\n        publish:\n          when: The person chose to open a pull request.\n          prompt: Show the repository, branches, commits and the exact title and body.\n          outputs: Push and create the pull request, or leave it.\n          x-qualitylayer: { kind: publish, action: pr.create }\n      to:\n        - stage: update\n          when: The person gave feedback.\n          x-qualitylayer: { fact: gate.changes-requested, gate: final }\n        - stage: end\n          when: The person signed off the release.\n          x-qualitylayer: { fact: gate.approved, gate: final }\n      x-qualitylayer:\n        surface: verify\n        suite: docs\n        memory: { read: true, capture: true, maintain: true }\n        artifacts:\n          compare: { baseline: previous-round, modes: [before, side-by-side, after] }\n",
-          "sha256": "69dbd4e32534686f485ba2ff547a8a2bbbd1e9ceeccd3333f1d669a3acec8ff1"
+          "content": "# ql/blueprint/docs-and-release: keep README, guides, changelog and screenshots true to what shipped.\nschemaVersion: \"0.2.0\"\nname: Docs and release\ndescription: For docs and a changelog that match a change. Copy, links and pictures are checked before you sign off.\nrepositories: []\nworkerDefaults:\n  model: ql/role\n\nx-qualitylayer:\n  profile: 1\n  kind: task\n  category: Release\n  icon: book-open-check\n  taskTypes: [feature, bugfix]\n  parameters:\n    planApproval:\n      type: enum\n      label: Plan approval\n      description: Stop for your approval of the surface audit and release note before edits.\n      choices:\n        - { value: ask, label: Ask me, icon: hand }\n        - { value: skip, label: Skip, icon: fast-forward }\n      default: ask\n      scope: task\n      stage: audit\n    pullRequest:\n      type: enum\n      label: Pull request\n      choices:\n        - { value: ready, label: Ready for review, icon: git-pull-request }\n        - { value: draft, label: Draft, icon: git-pull-request-draft }\n      default: ready\n      scope: task\n      stage: signoff\n\n  checks:\n    suites:\n      docs:\n        label: Link and build checks\n        steps:\n          - { id: links, component: ql/check/docs-links, required: true, onFail: loop-to-implement, onUnavailable: warn }\n          - { use: project-checks, required: true, onFail: loop-to-implement, onUnavailable: recover }\n      media:\n        label: Visual media check\n        steps:\n          - { id: contrast-aa, component: ql/check/a11y-contrast, with: { minRatio: 4.5 }, enabled: true, required: true, onFail: loop-to-implement, onUnavailable: warn }\n          - { use: betterleaks, mode: always, required: true, onFail: loop-to-implement, onUnavailable: warn }\n\n  reviews:\n    copy:\n      component: ql/review/deslop-copy\n      label: Copy review\n      mode: always\n      worker: copy-reviewer\n      required: true\n\n  pr:\n    forge: github\n    mode: { param: pullRequest }\n    autoMerge: never\n    merge: never\n    writing: { maxWords: 250, noEmDash: true }\n    text:\n      visuals: required-when-visible\n    requires:\n      suites: [docs, media]\n      reviews: [copy]\n      finalTree: true\n    create: { gate: publish, confirm: per-run }\n    watch: { mode: true, wake: true }\n  triggers:\n    from: [new-task, board, issue-link]\n    localActivation: required\n\nblueprint:\n  worker: lead\n  start:\n    to: audit\n  stages:\n    audit:\n      displayName: Diff & Surface Audit\n      worker: lead\n      prompt: { file: stages/audit.md }\n      outputs: Every surface the change affects with its stale text, and the release note preview.\n      gates:\n        plan:\n          prompt: Review the surfaces to update and the release note users will read.\n          outputs: Approve, or request changes.\n          x-qualitylayer:\n            kind: approve\n            skipWhen: { param: planApproval, is: skip }\n      to:\n        - stage: audit\n          when: The person requested changes.\n          x-qualitylayer: { fact: gate.changes-requested, gate: plan }\n        - stage: update\n          when: The person approved the audit.\n          x-qualitylayer: { fact: gate.approved, gate: plan }\n        - stage: update\n          when: Plan approval is set to Skip.\n          x-qualitylayer: { fact: gate.skipped, gate: plan }\n      x-qualitylayer:\n        surface: plan\n        uses: ql/planner\n        questions: ask\n        memory: auto\n        sections:\n          - { component: ql/plan/release-notes-preview, after: approach }\n    update:\n      displayName: Update Docs & Changelog\n      worker: lead\n      prompt: { file: stages/update.md }\n      inputs: The approved surface audit and release note.\n      outputs: Updated docs and changelog in the working tree.\n      to: copy-checks\n      x-qualitylayer:\n        surface: build\n        session: { start: continue, writes: workspace }\n        memory: auto\n    copy-checks:\n      displayName: Deslop & Link/Build Checks\n      worker: lead\n      prompt: { file: stages/copy-checks.md }\n      outputs: Copy findings with rewrites, and link and docs-build results.\n      to:\n        - stage: update\n          when: A link or build check failed.\n          x-qualitylayer: { fact: suite.failed }\n        - stage: update\n          when: A blocking copy finding needs a rewrite.\n          x-qualitylayer: { fact: reviews.blocking }\n        - stage: media\n          when: The checks passed and the copy review is clear.\n          x-qualitylayer: { fact: reviews.clear }\n      x-qualitylayer:\n        surface: reviews\n        suite: docs\n        parallel: [copy]\n        memory: read-only\n    media:\n      displayName: Visual Media Check\n      worker: lead\n      prompt: { file: stages/media.md }\n      outputs: Fresh screenshots compared with the previous ones, and contrast results for changed styles.\n      to:\n        - stage: update\n          when: A media check failed.\n          x-qualitylayer: { fact: suite.failed }\n        - stage: signoff\n          when: Every media check passed.\n          x-qualitylayer: { fact: suite.passed }\n      x-qualitylayer:\n        surface: checks\n        runner: ql/local-shell\n        suite: media\n        memory: \"off\"\n    signoff:\n      displayName: Human Release Sign-Off\n      worker: lead\n      prompt: { file: stages/signoff.md }\n      inputs: The updated docs, the checks and the media comparison.\n      outputs: The release note, the doc diff and the screenshots, ready for the person.\n      gates:\n        final:\n          prompt: Read the release note, the doc changes and the before and after screenshots.\n          outputs: Sign off the release, or give feedback.\n          x-qualitylayer: { kind: approve, final: true }\n        publish:\n          when: The person chose to open a pull request.\n          prompt: Show the repository, branches, commits and the exact title and body.\n          outputs: Push and create the pull request, or leave it.\n          x-qualitylayer: { kind: publish, action: pr.create }\n      to:\n        - stage: update\n          when: The person gave feedback.\n          x-qualitylayer: { fact: gate.changes-requested, gate: final }\n        - stage: end\n          when: The person signed off the release.\n          x-qualitylayer: { fact: gate.approved, gate: final }\n      x-qualitylayer:\n        surface: verify\n        suite: docs\n        memory: { read: true, capture: true, maintain: true }\n        artifacts:\n          compare: { baseline: previous-round, modes: [before, side-by-side, after] }\n",
+          "sha256": "a24ffdf14b0d4914ee2815fbcb82b148a774d72f2ab1f5c34dc7ccdaff6055a3"
         },
         "stages/audit.md": {
           "content": "# Diff & Surface Audit\n\nRead the change since the last release and list every reader-facing surface it affects: README, docs guides and reference, CLI help, examples, the changelog, screenshots and the demo. For each, quote the sentence or row that is now wrong. Ask the person about a new page or section.\n",
@@ -5265,15 +5265,15 @@
                 "writes": "none"
               },
               "loop": {
-                "maxRounds": 5,
-                "onBlocked": "ask"
+                "maxRounds": null,
+                "onBlocked": "handback"
               },
               "memory": "off",
               "suite": "pre-pr",
               "span": {
                 "file": "factory.yaml",
                 "startLine": 121,
-                "endLine": 137
+                "endLine": 136
               }
             },
             "verify": {
@@ -5291,8 +5291,8 @@
                   "final": true,
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 145,
-                    "endLine": 147
+                    "startLine": 144,
+                    "endLine": 146
                   }
                 },
                 "publish": {
@@ -5305,8 +5305,8 @@
                   "action": "pr.create",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 149,
-                    "endLine": 152
+                    "startLine": 148,
+                    "endLine": 151
                   }
                 }
               },
@@ -5319,8 +5319,8 @@
                   "gate": "final",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 154,
-                    "endLine": 156
+                    "startLine": 153,
+                    "endLine": 155
                   }
                 },
                 {
@@ -5330,8 +5330,8 @@
                   "gate": "final",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 157,
-                    "endLine": 159
+                    "startLine": 156,
+                    "endLine": 158
                   }
                 }
               ],
@@ -5344,8 +5344,8 @@
                 "writes": "none"
               },
               "loop": {
-                "maxRounds": 3,
-                "onBlocked": "ask"
+                "maxRounds": null,
+                "onBlocked": "handback"
               },
               "memory": {
                 "read": true,
@@ -5357,8 +5357,8 @@
               "concurrencyMax": 2,
               "span": {
                 "file": "factory.yaml",
-                "startLine": 139,
-                "endLine": 168
+                "startLine": 138,
+                "endLine": 166
               }
             }
           },
@@ -5397,11 +5397,11 @@
         "diagnostics": [],
         "valid": true
       },
-      "treeDigest": "61423a7bfe02b0efe98cbc97f8017fafeb2ea58ee42422099bf68495bfcfe3fc",
+      "treeDigest": "7691d94c55731b291ba9e96bc691d5708a8b76c1c792ef4d05b295068ae99448",
       "files": {
         "factory.yaml": {
-          "content": "# ql/blueprint/hotfix: urgent bugfix path preserving full deterministic checks and independent review.\nschemaVersion: \"0.2.0\"\nname: Hotfix\ndescription: For an urgent fix in few steps. The problem is reproduced, fixed, checked and reviewed before you approve it.\nrepositories: []\nworkerDefaults:\n  model: ql/role\n\nx-qualitylayer:\n  profile: 1\n  kind: task\n  category: Delivery\n  icon: flame\n  taskTypes: [bugfix]\n  parameters:\n    approvalCadence:\n      type: enum\n      label: Approval cadence\n      choices:\n        - { value: two-gates, label: Plan + Verify, icon: list-checks }\n        - { value: verify-only, label: Verify only, icon: shield-check }\n      default: two-gates\n      scope: task\n    securityScans:\n      type: enum\n      label: Security scans\n      choices:\n        - { value: \"off\", label: \"Off\", icon: circle-off }\n        - { value: auto, label: Auto, icon: sparkles }\n        - { value: always, label: Always, icon: check-check }\n      default: auto\n      scope: task\n\n  checks:\n    suites:\n      pre-pr:\n        label: Pre-PR checks\n        steps:\n          - { use: project-checks, required: true, onFail: loop-to-implement, onUnavailable: recover }\n          - { use: betterleaks, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: warn }\n          - { use: osv-scanner, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: warn }\n          - { use: opengrep, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: warn }\n          - { use: qlty, required: false, onFail: evidence-only, onUnavailable: warn, with: { mode: structure } }\n\n  reviews:\n    code:\n      kind: code\n      label: Code review\n      mode: always\n      worker: reviewer\n      isolation: auto\n      required: true\n      blocking: { severities: [critical, high] }\n    security:\n      kind: security\n      label: Security review\n      mode: auto\n      worker: security-reviewer\n      isolation: auto\n      required: true\n      fallback: { otherwise: fresh-session }\n      blocking: { severities: [critical, high] }\n\n  pr:\n    forge: github\n    requires:\n      suites: [pre-pr]\n      reviews: [code]\n      finalTree: true\n    create: { gate: publish, confirm: per-run }\n    merge: never\n    watch: { mode: true, wake: true }\n  triggers:\n    from: [new-task, board, issue-link]\n    localActivation: required\n\nblueprint:\n  worker: lead\n  start:\n    to: plan\n  stages:\n    plan:\n      displayName: Triage & Plan\n      worker: lead\n      prompt: { file: stages/triage-plan.md }\n      outputs: What breaks, root cause, reproduction, and Done means before and after the fix.\n      gates:\n        plan:\n          prompt: Review what breaks, the root cause and the fix.\n          outputs: Approve, or request changes.\n          x-qualitylayer:\n            kind: approve\n            skipWhen: { param: approvalCadence, in: [verify-only] }\n      to:\n        - stage: plan\n          when: The person requested changes to the Plan.\n          x-qualitylayer: { fact: gate.changes-requested, gate: plan }\n        - stage: implement\n          when: The person approved the Plan.\n          x-qualitylayer: { fact: gate.approved, gate: plan }\n        - stage: implement\n          when: The approval cadence skips the Plan stop.\n          x-qualitylayer: { fact: gate.skipped, gate: plan }\n      x-qualitylayer:\n        surface: plan\n        uses: ql/planner\n        questions: ask\n        memory: auto\n    implement:\n      displayName: Implement\n      worker: lead\n      prompt: { file: stages/implement.md }\n      inputs: The approved Plan and reproduction.\n      outputs: Minimal targeted fix plus a regression test that fails without the fix.\n      to: checks\n      x-qualitylayer:\n        surface: build\n        session: { start: continue, writes: workspace }\n        memory: auto\n    checks:\n      displayName: Pre-PR Checks\n      worker: lead\n      prompt: { file: stages/checks.md }\n      outputs: Recorded deterministic check results for the candidate tree.\n      to:\n        - stage: implement\n          when: A required check failed.\n          x-qualitylayer: { fact: suite.failed }\n        - stage: verify\n          when: Every required check passed on this tree.\n          x-qualitylayer: { fact: suite.passed }\n      x-qualitylayer:\n        surface: checks\n        runner: ql/local-shell\n        suite: pre-pr\n        loop: { maxRounds: 5, onBlocked: ask }\n        memory: \"off\"\n    verify:\n      displayName: Verify & PR\n      worker: lead\n      prompt: { file: stages/verify.md }\n      outputs: Proof before and after the fix, review findings, and drafted pull request.\n      gates:\n        final:\n          prompt: Review the fix, the reproduction before and after, and how it was proven.\n          outputs: Approve, or give feedback for a fix.\n          x-qualitylayer: { kind: approve, final: true }\n        publish:\n          when: The person chose to open a pull request.\n          prompt: Show repository, target branch, commits, reviewers, and exact PR title and body.\n          outputs: Push and create the pull request, or leave it.\n          x-qualitylayer: { kind: publish, action: pr.create }\n      to:\n        - stage: implement\n          when: The person requested a fix.\n          x-qualitylayer: { fact: gate.changes-requested, gate: final }\n        - stage: end\n          when: The person approved the change.\n          x-qualitylayer: { fact: gate.approved, gate: final }\n      x-qualitylayer:\n        surface: verify\n        suite: pre-pr\n        parallel: [code, security]\n        concurrency: { max: 2 }\n        loop: { maxRounds: 3, onBlocked: ask }\n        memory: { read: true, capture: true, maintain: true }\n        artifacts:\n          compare: { baseline: previous-round, modes: [before, after] }\n",
-          "sha256": "6ebb151fa68164925c45f3be4e3b8f9df7a099be6887a8fb5eff1055de46168b"
+          "content": "# ql/blueprint/hotfix: urgent bugfix path preserving full deterministic checks and independent review.\nschemaVersion: \"0.2.0\"\nname: Hotfix\ndescription: For an urgent fix in few steps. The problem is reproduced, fixed, checked and reviewed before you approve it.\nrepositories: []\nworkerDefaults:\n  model: ql/role\n\nx-qualitylayer:\n  profile: 1\n  kind: task\n  category: Delivery\n  icon: flame\n  taskTypes: [bugfix]\n  parameters:\n    approvalCadence:\n      type: enum\n      label: Approval cadence\n      choices:\n        - { value: two-gates, label: Plan + Verify, icon: list-checks }\n        - { value: verify-only, label: Verify only, icon: shield-check }\n      default: two-gates\n      scope: task\n    securityScans:\n      type: enum\n      label: Security scans\n      choices:\n        - { value: \"off\", label: \"Off\", icon: circle-off }\n        - { value: auto, label: Auto, icon: sparkles }\n        - { value: always, label: Always, icon: check-check }\n      default: auto\n      scope: task\n\n  checks:\n    suites:\n      pre-pr:\n        label: Pre-PR checks\n        steps:\n          - { use: project-checks, required: true, onFail: loop-to-implement, onUnavailable: recover }\n          - { use: betterleaks, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: warn }\n          - { use: osv-scanner, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: warn }\n          - { use: opengrep, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: warn }\n          - { use: qlty, required: false, onFail: evidence-only, onUnavailable: warn, with: { mode: structure } }\n\n  reviews:\n    code:\n      kind: code\n      label: Code review\n      mode: always\n      worker: reviewer\n      isolation: auto\n      required: true\n      blocking: { severities: [critical, high] }\n    security:\n      kind: security\n      label: Security review\n      mode: auto\n      worker: security-reviewer\n      isolation: auto\n      required: true\n      fallback: { otherwise: fresh-session }\n      blocking: { severities: [critical, high] }\n\n  pr:\n    forge: github\n    requires:\n      suites: [pre-pr]\n      reviews: [code]\n      finalTree: true\n    create: { gate: publish, confirm: per-run }\n    merge: never\n    watch: { mode: true, wake: true }\n  triggers:\n    from: [new-task, board, issue-link]\n    localActivation: required\n\nblueprint:\n  worker: lead\n  start:\n    to: plan\n  stages:\n    plan:\n      displayName: Triage & Plan\n      worker: lead\n      prompt: { file: stages/triage-plan.md }\n      outputs: What breaks, root cause, reproduction, and Done means before and after the fix.\n      gates:\n        plan:\n          prompt: Review what breaks, the root cause and the fix.\n          outputs: Approve, or request changes.\n          x-qualitylayer:\n            kind: approve\n            skipWhen: { param: approvalCadence, in: [verify-only] }\n      to:\n        - stage: plan\n          when: The person requested changes to the Plan.\n          x-qualitylayer: { fact: gate.changes-requested, gate: plan }\n        - stage: implement\n          when: The person approved the Plan.\n          x-qualitylayer: { fact: gate.approved, gate: plan }\n        - stage: implement\n          when: The approval cadence skips the Plan stop.\n          x-qualitylayer: { fact: gate.skipped, gate: plan }\n      x-qualitylayer:\n        surface: plan\n        uses: ql/planner\n        questions: ask\n        memory: auto\n    implement:\n      displayName: Implement\n      worker: lead\n      prompt: { file: stages/implement.md }\n      inputs: The approved Plan and reproduction.\n      outputs: Minimal targeted fix plus a regression test that fails without the fix.\n      to: checks\n      x-qualitylayer:\n        surface: build\n        session: { start: continue, writes: workspace }\n        memory: auto\n    checks:\n      displayName: Pre-PR Checks\n      worker: lead\n      prompt: { file: stages/checks.md }\n      outputs: Recorded deterministic check results for the candidate tree.\n      to:\n        - stage: implement\n          when: A required check failed.\n          x-qualitylayer: { fact: suite.failed }\n        - stage: verify\n          when: Every required check passed on this tree.\n          x-qualitylayer: { fact: suite.passed }\n      x-qualitylayer:\n        surface: checks\n        runner: ql/local-shell\n        suite: pre-pr\n        memory: \"off\"\n    verify:\n      displayName: Verify & PR\n      worker: lead\n      prompt: { file: stages/verify.md }\n      outputs: Proof before and after the fix, review findings, and drafted pull request.\n      gates:\n        final:\n          prompt: Review the fix, the reproduction before and after, and how it was proven.\n          outputs: Approve, or give feedback for a fix.\n          x-qualitylayer: { kind: approve, final: true }\n        publish:\n          when: The person chose to open a pull request.\n          prompt: Show repository, target branch, commits, reviewers, and exact PR title and body.\n          outputs: Push and create the pull request, or leave it.\n          x-qualitylayer: { kind: publish, action: pr.create }\n      to:\n        - stage: implement\n          when: The person requested a fix.\n          x-qualitylayer: { fact: gate.changes-requested, gate: final }\n        - stage: end\n          when: The person approved the change.\n          x-qualitylayer: { fact: gate.approved, gate: final }\n      x-qualitylayer:\n        surface: verify\n        suite: pre-pr\n        parallel: [code, security]\n        concurrency: { max: 2 }\n        memory: { read: true, capture: true, maintain: true }\n        artifacts:\n          compare: { baseline: previous-round, modes: [before, after] }\n",
+          "sha256": "64605a189a5fa1b2ebfbc967334627e96ff2ab127609824e1341b8a9fe6dc5cb"
         },
         "stages/checks.md": {
           "content": "# Pre-PR Checks\n\nQualityLayer runs the checks on the hotfix as it is. A red one goes back to Implement: fix the cause, never the check.\n",
@@ -5816,15 +5816,15 @@
                 "writes": "none"
               },
               "loop": {
-                "maxRounds": 5,
-                "onBlocked": "ask"
+                "maxRounds": null,
+                "onBlocked": "handback"
               },
               "memory": "off",
               "suite": "migration",
               "span": {
                 "file": "factory.yaml",
                 "startLine": 135,
-                "endLine": 151
+                "endLine": 150
               }
             },
             "compatibility": {
@@ -5842,8 +5842,8 @@
                   "fact": "reviews.blocking",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 158,
-                    "endLine": 160
+                    "startLine": 157,
+                    "endLine": 159
                   }
                 },
                 {
@@ -5852,8 +5852,8 @@
                   "fact": "reviews.clear",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 161,
-                    "endLine": 163
+                    "startLine": 160,
+                    "endLine": 162
                   }
                 }
               ],
@@ -5866,16 +5866,16 @@
                 "writes": "none"
               },
               "loop": {
-                "maxRounds": 3,
-                "onBlocked": "ask"
+                "maxRounds": null,
+                "onBlocked": "handback"
               },
               "memory": "read-only",
               "parallel": ["compatibility", "data-safety"],
               "concurrencyMax": 2,
               "span": {
                 "file": "factory.yaml",
-                "startLine": 153,
-                "endLine": 169
+                "startLine": 152,
+                "endLine": 167
               }
             },
             "verify": {
@@ -5894,8 +5894,8 @@
                   "final": true,
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 178,
-                    "endLine": 180
+                    "startLine": 176,
+                    "endLine": 178
                   }
                 },
                 "publish": {
@@ -5908,8 +5908,8 @@
                   "action": "pr.create",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 182,
-                    "endLine": 185
+                    "startLine": 180,
+                    "endLine": 183
                   }
                 }
               },
@@ -5922,8 +5922,8 @@
                   "gate": "final",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 187,
-                    "endLine": 189
+                    "startLine": 185,
+                    "endLine": 187
                   }
                 },
                 {
@@ -5933,8 +5933,8 @@
                   "gate": "final",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 190,
-                    "endLine": 192
+                    "startLine": 188,
+                    "endLine": 190
                   }
                 }
               ],
@@ -5959,8 +5959,8 @@
               "parallel": ["independent", "second-opinion"],
               "span": {
                 "file": "factory.yaml",
-                "startLine": 171,
-                "endLine": 197
+                "startLine": 169,
+                "endLine": 195
               }
             }
           },
@@ -6024,11 +6024,11 @@
         "diagnostics": [],
         "valid": true
       },
-      "treeDigest": "f5fc541f0f8328bd6025b465ec1d2dcaddb1ea2a98e19fb85b4ff2cc61697fef",
+      "treeDigest": "d2e53576e28fddfd9e135eb09021807dab40a12998257f7328d35dd6e49637ed",
       "files": {
         "factory.yaml": {
-          "content": "# ql/blueprint/migration-zero-downtime: expand, dual-write and backfill, each step reversible. The contract step is a task of its own.\nschemaVersion: \"0.2.0\"\nname: Zero-downtime migration\ndescription: For a database change without downtime. You sign off the schema and rollback Plan, and the migration runs on a scratch database first.\nrepositories: []\nworkerDefaults:\n  model: ql/role\n\nx-qualitylayer:\n  profile: 1\n  kind: task\n  category: Data\n  icon: database-backup\n  taskTypes: [feature]\n  parameters:\n    secondOpinion:\n      type: enum\n      label: Second opinion\n      description: Another model family reads the finished migration in Verify, when one is installed.\n      choices:\n        - { value: auto, label: Auto, icon: sparkles }\n        - { value: always, label: Always, icon: check-check }\n      default: always\n      scope: task\n      stage: verify\n    pullRequest:\n      type: enum\n      label: Pull request\n      description: Opens as a draft by default; the description names the deploy steps in order.\n      choices:\n        - { value: draft, label: Draft, icon: git-pull-request-draft }\n        - { value: ready, label: Ready for review, icon: git-pull-request }\n      default: draft\n      scope: task\n      stage: verify\n\n  checks:\n    suites:\n      migration:\n        label: Dry run and parity\n        steps:\n          # Set `up` and `down` to commands that migrate a scratch or local database, never production.\n          - { id: dry-run, component: ql/check/migration-dry-run, with: { up: \"\", down: \"\" }, required: true, onFail: loop-to-implement, onUnavailable: recover }\n          - { use: project-checks, required: true, onFail: loop-to-implement, onUnavailable: recover }\n          - { use: opengrep, mode: auto, required: true, onFail: loop-to-implement, onUnavailable: warn }\n          - { use: qlty, required: false, onFail: evidence-only, onUnavailable: warn, with: { mode: structure } }\n\n  reviews:\n    compatibility:\n      component: ql/review/api-breaking\n      label: Wire and schema compatibility\n      mode: always\n      worker: reviewer\n      required: true\n    data-safety:\n      kind: code\n      label: Data safety\n      mode: always\n      worker: reviewer\n      brief: { file: prompts/data-safety.md }\n      required: true\n    second-opinion:\n      kind: second-opinion\n      label: Second opinion\n      mode: { param: secondOpinion }\n      worker: second-opinion\n      familyConstraint: different-family\n      fallback: { otherwise: fresh-session }\n      required: false\n    independent:\n      kind: independent\n      label: Independent review\n      mode: always\n      worker: reviewer\n      writes: tests-and-docs\n      required: true\n\n  pr:\n    forge: github\n    mode: { param: pullRequest }\n    autoMerge: never\n    merge: never\n    requires:\n      suites: [migration]\n      reviews: [compatibility]\n      finalTree: true\n    create: { gate: publish, confirm: per-run }\n    watch: { mode: true, wake: true }\n  triggers:\n    from: [new-task, board, issue-link]\n    localActivation: required\n\nblueprint:\n  worker: lead\n  start:\n    to: plan\n  stages:\n    plan:\n      displayName: Schema & Rollback Plan\n      worker: lead\n      prompt: { file: stages/plan.md }\n      outputs: The expand and contract steps, the deploy order, the backfill budget and the exact rollback for each step.\n      gates:\n        schema-signoff:\n          prompt: Sign off the schema change, the deploy order, the backfill budget and the rollback for every step.\n          outputs: Sign off, or request changes.\n          x-qualitylayer: { kind: approve }\n      to:\n        - stage: plan\n          when: The person requested changes to the schema plan.\n          x-qualitylayer: { fact: gate.changes-requested, gate: schema-signoff }\n        - stage: implement\n          when: The person signed off the schema plan.\n          x-qualitylayer: { fact: gate.approved, gate: schema-signoff }\n      x-qualitylayer:\n        surface: plan\n        uses: ql/planner\n        questions: ask\n        memory: auto\n        sections:\n          - { component: ql/plan/migration-rollback, after: approach }\n          - { component: ql/plan/performance-budget, after: migration-rollback }\n    implement:\n      displayName: Dual-Write & Backfill\n      worker: lead\n      prompt: { file: stages/implement.md }\n      inputs: The signed-off schema plan.\n      outputs: Expand migration, dual-write code, a resumable batched backfill and its rollback.\n      to: dry-run\n      x-qualitylayer:\n        surface: build\n        session: { start: continue, writes: workspace }\n        memory: auto\n    dry-run:\n      displayName: Migration Dry Run & Parity\n      worker: lead\n      prompt: { file: stages/dry-run.md }\n      outputs: Apply, rollback and re-apply results on a scratch database, and the parity test results.\n      to:\n        - stage: implement\n          when: The dry run or a parity check failed.\n          x-qualitylayer: { fact: suite.failed }\n        - stage: compatibility\n          when: Every required check passed on this tree.\n          x-qualitylayer: { fact: suite.passed }\n      x-qualitylayer:\n        surface: checks\n        runner: ql/local-shell\n        suite: migration\n        loop: { maxRounds: 5, onBlocked: ask }\n        memory: \"off\"\n    compatibility:\n      displayName: Compatibility Review\n      worker: lead\n      prompt: { file: stages/compatibility.md }\n      outputs: Verified findings on deploy-order compatibility and data safety.\n      to:\n        - stage: implement\n          when: A blocking finding needs a fix.\n          x-qualitylayer: { fact: reviews.blocking }\n        - stage: verify\n          when: Every required review ran and its blocking findings are settled.\n          x-qualitylayer: { fact: reviews.clear }\n      x-qualitylayer:\n        surface: reviews\n        parallel: [compatibility, data-safety]\n        concurrency: { max: 2 }\n        loop: { maxRounds: 3, onBlocked: ask }\n        memory: read-only\n    verify:\n      displayName: Verify\n      worker: lead\n      prompt: { file: stages/verify.md }\n      inputs: The built migration, the dry run and the review verdicts.\n      outputs: Each Done means point proven on the final tree, and the drafted pull request.\n      gates:\n        final:\n          prompt: Review the migration, the dry-run proof, the rollback and the review verdicts.\n          outputs: Approve, or give feedback for a fix.\n          x-qualitylayer: { kind: approve, final: true }\n        publish:\n          when: The person chose to open a pull request.\n          prompt: Show the repository, branches, commits and the exact title and body.\n          outputs: Push and create the pull request, or leave it.\n          x-qualitylayer: { kind: publish, action: pr.create }\n      to:\n        - stage: implement\n          when: The person gave feedback for a fix.\n          x-qualitylayer: { fact: gate.changes-requested, gate: final }\n        - stage: end\n          when: The person approved the change.\n          x-qualitylayer: { fact: gate.approved, gate: final }\n      x-qualitylayer:\n        surface: verify\n        suite: migration\n        parallel: [independent, second-opinion]\n        memory: { read: true, capture: true, maintain: true }\n",
-          "sha256": "b086a019305582bfa7ba3a2e030157f95d1726581672401ff2b44d33608c49eb"
+          "content": "# ql/blueprint/migration-zero-downtime: expand, dual-write and backfill, each step reversible. The contract step is a task of its own.\nschemaVersion: \"0.2.0\"\nname: Zero-downtime migration\ndescription: For a database change without downtime. You sign off the schema and rollback Plan, and the migration runs on a scratch database first.\nrepositories: []\nworkerDefaults:\n  model: ql/role\n\nx-qualitylayer:\n  profile: 1\n  kind: task\n  category: Data\n  icon: database-backup\n  taskTypes: [feature]\n  parameters:\n    secondOpinion:\n      type: enum\n      label: Second opinion\n      description: Another model family reads the finished migration in Verify, when one is installed.\n      choices:\n        - { value: auto, label: Auto, icon: sparkles }\n        - { value: always, label: Always, icon: check-check }\n      default: always\n      scope: task\n      stage: verify\n    pullRequest:\n      type: enum\n      label: Pull request\n      description: Opens as a draft by default; the description names the deploy steps in order.\n      choices:\n        - { value: draft, label: Draft, icon: git-pull-request-draft }\n        - { value: ready, label: Ready for review, icon: git-pull-request }\n      default: draft\n      scope: task\n      stage: verify\n\n  checks:\n    suites:\n      migration:\n        label: Dry run and parity\n        steps:\n          # Set `up` and `down` to commands that migrate a scratch or local database, never production.\n          - { id: dry-run, component: ql/check/migration-dry-run, with: { up: \"\", down: \"\" }, required: true, onFail: loop-to-implement, onUnavailable: recover }\n          - { use: project-checks, required: true, onFail: loop-to-implement, onUnavailable: recover }\n          - { use: opengrep, mode: auto, required: true, onFail: loop-to-implement, onUnavailable: warn }\n          - { use: qlty, required: false, onFail: evidence-only, onUnavailable: warn, with: { mode: structure } }\n\n  reviews:\n    compatibility:\n      component: ql/review/api-breaking\n      label: Wire and schema compatibility\n      mode: always\n      worker: reviewer\n      required: true\n    data-safety:\n      kind: code\n      label: Data safety\n      mode: always\n      worker: reviewer\n      brief: { file: prompts/data-safety.md }\n      required: true\n    second-opinion:\n      kind: second-opinion\n      label: Second opinion\n      mode: { param: secondOpinion }\n      worker: second-opinion\n      familyConstraint: different-family\n      fallback: { otherwise: fresh-session }\n      required: false\n    independent:\n      kind: independent\n      label: Independent review\n      mode: always\n      worker: reviewer\n      writes: tests-and-docs\n      required: true\n\n  pr:\n    forge: github\n    mode: { param: pullRequest }\n    autoMerge: never\n    merge: never\n    requires:\n      suites: [migration]\n      reviews: [compatibility]\n      finalTree: true\n    create: { gate: publish, confirm: per-run }\n    watch: { mode: true, wake: true }\n  triggers:\n    from: [new-task, board, issue-link]\n    localActivation: required\n\nblueprint:\n  worker: lead\n  start:\n    to: plan\n  stages:\n    plan:\n      displayName: Schema & Rollback Plan\n      worker: lead\n      prompt: { file: stages/plan.md }\n      outputs: The expand and contract steps, the deploy order, the backfill budget and the exact rollback for each step.\n      gates:\n        schema-signoff:\n          prompt: Sign off the schema change, the deploy order, the backfill budget and the rollback for every step.\n          outputs: Sign off, or request changes.\n          x-qualitylayer: { kind: approve }\n      to:\n        - stage: plan\n          when: The person requested changes to the schema plan.\n          x-qualitylayer: { fact: gate.changes-requested, gate: schema-signoff }\n        - stage: implement\n          when: The person signed off the schema plan.\n          x-qualitylayer: { fact: gate.approved, gate: schema-signoff }\n      x-qualitylayer:\n        surface: plan\n        uses: ql/planner\n        questions: ask\n        memory: auto\n        sections:\n          - { component: ql/plan/migration-rollback, after: approach }\n          - { component: ql/plan/performance-budget, after: migration-rollback }\n    implement:\n      displayName: Dual-Write & Backfill\n      worker: lead\n      prompt: { file: stages/implement.md }\n      inputs: The signed-off schema plan.\n      outputs: Expand migration, dual-write code, a resumable batched backfill and its rollback.\n      to: dry-run\n      x-qualitylayer:\n        surface: build\n        session: { start: continue, writes: workspace }\n        memory: auto\n    dry-run:\n      displayName: Migration Dry Run & Parity\n      worker: lead\n      prompt: { file: stages/dry-run.md }\n      outputs: Apply, rollback and re-apply results on a scratch database, and the parity test results.\n      to:\n        - stage: implement\n          when: The dry run or a parity check failed.\n          x-qualitylayer: { fact: suite.failed }\n        - stage: compatibility\n          when: Every required check passed on this tree.\n          x-qualitylayer: { fact: suite.passed }\n      x-qualitylayer:\n        surface: checks\n        runner: ql/local-shell\n        suite: migration\n        memory: \"off\"\n    compatibility:\n      displayName: Compatibility Review\n      worker: lead\n      prompt: { file: stages/compatibility.md }\n      outputs: Verified findings on deploy-order compatibility and data safety.\n      to:\n        - stage: implement\n          when: A blocking finding needs a fix.\n          x-qualitylayer: { fact: reviews.blocking }\n        - stage: verify\n          when: Every required review ran and its blocking findings are settled.\n          x-qualitylayer: { fact: reviews.clear }\n      x-qualitylayer:\n        surface: reviews\n        parallel: [compatibility, data-safety]\n        concurrency: { max: 2 }\n        memory: read-only\n    verify:\n      displayName: Verify\n      worker: lead\n      prompt: { file: stages/verify.md }\n      inputs: The built migration, the dry run and the review verdicts.\n      outputs: Each Done means point proven on the final tree, and the drafted pull request.\n      gates:\n        final:\n          prompt: Review the migration, the dry-run proof, the rollback and the review verdicts.\n          outputs: Approve, or give feedback for a fix.\n          x-qualitylayer: { kind: approve, final: true }\n        publish:\n          when: The person chose to open a pull request.\n          prompt: Show the repository, branches, commits and the exact title and body.\n          outputs: Push and create the pull request, or leave it.\n          x-qualitylayer: { kind: publish, action: pr.create }\n      to:\n        - stage: implement\n          when: The person gave feedback for a fix.\n          x-qualitylayer: { fact: gate.changes-requested, gate: final }\n        - stage: end\n          when: The person approved the change.\n          x-qualitylayer: { fact: gate.approved, gate: final }\n      x-qualitylayer:\n        surface: verify\n        suite: migration\n        parallel: [independent, second-opinion]\n        memory: { read: true, capture: true, maintain: true }\n",
+          "sha256": "908fcf27d8914ba3f51d361dacefa5fb2d2075875db6dc4ae5835a2a83b5d546"
         },
         "prompts/data-safety.md": {
           "content": "# Data safety\n\nRead the migration and the backfill for data loss, long locks, unbounded batches and a missing rollback. For each one, name the table, the statement and what happens to the rows.\n",
@@ -6351,15 +6351,15 @@
                 "writes": "none"
               },
               "loop": {
-                "maxRounds": 3,
-                "onBlocked": "ask"
+                "maxRounds": null,
+                "onBlocked": "handback"
               },
               "memory": "off",
               "suite": "compare",
               "span": {
                 "file": "factory.yaml",
                 "startLine": 103,
-                "endLine": 119
+                "endLine": 118
               }
             },
             "verify": {
@@ -6378,8 +6378,8 @@
                   "final": true,
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 128,
-                    "endLine": 130
+                    "startLine": 127,
+                    "endLine": 129
                   }
                 },
                 "publish": {
@@ -6392,8 +6392,8 @@
                   "action": "pr.create",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 132,
-                    "endLine": 135
+                    "startLine": 131,
+                    "endLine": 134
                   }
                 }
               },
@@ -6406,8 +6406,8 @@
                   "gate": "final",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 137,
-                    "endLine": 139
+                    "startLine": 136,
+                    "endLine": 138
                   }
                 },
                 {
@@ -6417,8 +6417,8 @@
                   "gate": "final",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 140,
-                    "endLine": 142
+                    "startLine": 139,
+                    "endLine": 141
                   }
                 }
               ],
@@ -6443,8 +6443,8 @@
               "parallel": ["independent", "sql"],
               "span": {
                 "file": "factory.yaml",
-                "startLine": 121,
-                "endLine": 147
+                "startLine": 120,
+                "endLine": 146
               }
             }
           },
@@ -6488,11 +6488,11 @@
         "diagnostics": [],
         "valid": true
       },
-      "treeDigest": "760f56d5e7afc06e5c6e57a123fb6c1eb151bce64a2f846790d7b8a8516a6d7e",
+      "treeDigest": "4ae1309b0fe9ce62edbebbc741c7b819f33a3522574357699c63e31c383b43ec",
       "files": {
         "factory.yaml": {
-          "content": "# ql/blueprint/performance-fix: measured trials first, the person picks one, then old against new.\nschemaVersion: \"0.2.0\"\nname: Performance fix\ndescription: For an endpoint, query or job that is too slow. Your agent tries up to three fixes and shows what each one gains; you pick one.\nrepositories: []\nworkerDefaults:\n  model: ql/role\n\nx-qualitylayer:\n  profile: 1\n  kind: task\n  category: Maintenance\n  icon: gauge\n  # A slow path has no red test, so it does not take the bug fix sections.\n  taskTypes: [feature]\n  parameters:\n    pullRequest:\n      type: enum\n      label: Pull request\n      choices:\n        - { value: draft, label: Draft, icon: git-pull-request-draft }\n        - { value: ready, label: Ready for review, icon: git-pull-request }\n      default: draft\n      scope: task\n      stage: verify\n\n  checks:\n    suites:\n      compare:\n        label: Old against new\n        steps:\n          # One after the other: a check running beside it would disturb the measurement.\n          - { id: compare, component: ql/check/compare-with-base, required: true, onFail: loop-to-implement, onUnavailable: recover, timeout: 30m }\n          - { use: project-checks, required: true, onFail: loop-to-implement, onUnavailable: recover }\n\n  reviews:\n    independent:\n      kind: independent\n      label: Measurement review\n      mode: always\n      worker: reviewer\n      writes: tests-and-docs\n      required: true\n    sql:\n      component: ql/review/sql-query-plan\n      when: { changed: [\"**/*.sql\", \"**/migrations/**\", \"**/alembic/**\", \"**/models/**\", \"**/models.py\", \"**/repositories/**\"] }\n      required: true\n\n  pr:\n    forge: github\n    mode: { param: pullRequest }\n    autoMerge: never\n    merge: never\n    requires:\n      suites: [compare]\n      finalTree: true\n    create: { gate: publish, confirm: per-run }\n    watch: { mode: true, wake: true }\n  triggers:\n    from: [new-task, board, issue-link]\n    localActivation: required\n\nblueprint:\n  worker: lead\n  start:\n    to: measure\n  stages:\n    measure:\n      displayName: Measure & Try\n      worker: lead\n      prompt: { file: stages/measure.md }\n      inputs: What is slow, and how fast it should be.\n      outputs: The workload, its baseline and profile, the measured result of each tried fix, the recommended one and Done means.\n      gates:\n        pick:\n          prompt: Pick the fix. Compare the measured fixes with today and the target, and what each one costs.\n          outputs: Approve the recommended fix, or name another one.\n          x-qualitylayer: { kind: approve }\n      to:\n        - stage: measure\n          when: The person named another fix or requested changes.\n          x-qualitylayer: { fact: gate.changes-requested, gate: pick }\n        - stage: build\n          when: The person approved the recommended fix.\n          x-qualitylayer: { fact: gate.approved, gate: pick }\n      x-qualitylayer:\n        surface: plan\n        uses: ql/planner\n        questions: ask\n        memory: auto\n    build:\n      displayName: Build\n      worker: lead\n      prompt: { file: stages/build.md }\n      inputs: The picked fix, the workload and the target.\n      outputs: The fix, a test that its result equals the old one, and compare.json.\n      to: compare\n      x-qualitylayer:\n        surface: build\n        session: { start: continue, writes: workspace }\n        memory: auto\n    compare:\n      displayName: Compare\n      worker: lead\n      prompt: { file: stages/compare.md }\n      outputs: The time and the output of the old and the new code on the same workload.\n      to:\n        - stage: build\n          when: The target was missed, the gain was inside the noise or the result changed.\n          x-qualitylayer: { fact: suite.failed }\n        - stage: verify\n          when: The target was met with the same result, and the project checks passed.\n          x-qualitylayer: { fact: suite.passed }\n      x-qualitylayer:\n        surface: checks\n        runner: ql/local-shell\n        suite: compare\n        loop: { maxRounds: 3, onBlocked: ask }\n        memory: \"off\"\n    verify:\n      displayName: Verify & PR\n      worker: lead\n      prompt: { file: stages/verify.md }\n      inputs: The fix and the recorded comparison.\n      outputs: Old against new on the final tree, the review verdicts and the drafted pull request.\n      gates:\n        final:\n          prompt: Decide whether the gain is worth the added code. Review old against new on the same workload.\n          outputs: Approve, or give feedback for a fix.\n          x-qualitylayer: { kind: approve, final: true }\n        publish:\n          when: The person chose to open a pull request.\n          prompt: Show the repository, branches, commits and the exact title and body.\n          outputs: Push and create the pull request, or leave it.\n          x-qualitylayer: { kind: publish, action: pr.create }\n      to:\n        - stage: build\n          when: The person gave feedback for a fix.\n          x-qualitylayer: { fact: gate.changes-requested, gate: final }\n        - stage: end\n          when: The person approved the change.\n          x-qualitylayer: { fact: gate.approved, gate: final }\n      x-qualitylayer:\n        surface: verify\n        suite: compare\n        parallel: [independent, sql]\n        memory: { read: true, capture: true, maintain: true }\n",
-          "sha256": "74ee241d436bfa3fb29eb90b672fce44ca1fc3e26194bc2fe4bd268b7d21d0eb"
+          "content": "# ql/blueprint/performance-fix: measured trials first, the person picks one, then old against new.\nschemaVersion: \"0.2.0\"\nname: Performance fix\ndescription: For an endpoint, query or job that is too slow. Your agent tries up to three fixes and shows what each one gains; you pick one.\nrepositories: []\nworkerDefaults:\n  model: ql/role\n\nx-qualitylayer:\n  profile: 1\n  kind: task\n  category: Maintenance\n  icon: gauge\n  # A slow path has no red test, so it does not take the bug fix sections.\n  taskTypes: [feature]\n  parameters:\n    pullRequest:\n      type: enum\n      label: Pull request\n      choices:\n        - { value: draft, label: Draft, icon: git-pull-request-draft }\n        - { value: ready, label: Ready for review, icon: git-pull-request }\n      default: draft\n      scope: task\n      stage: verify\n\n  checks:\n    suites:\n      compare:\n        label: Old against new\n        steps:\n          # One after the other: a check running beside it would disturb the measurement.\n          - { id: compare, component: ql/check/compare-with-base, required: true, onFail: loop-to-implement, onUnavailable: recover, timeout: 30m }\n          - { use: project-checks, required: true, onFail: loop-to-implement, onUnavailable: recover }\n\n  reviews:\n    independent:\n      kind: independent\n      label: Measurement review\n      mode: always\n      worker: reviewer\n      writes: tests-and-docs\n      required: true\n    sql:\n      component: ql/review/sql-query-plan\n      when: { changed: [\"**/*.sql\", \"**/migrations/**\", \"**/alembic/**\", \"**/models/**\", \"**/models.py\", \"**/repositories/**\"] }\n      required: true\n\n  pr:\n    forge: github\n    mode: { param: pullRequest }\n    autoMerge: never\n    merge: never\n    requires:\n      suites: [compare]\n      finalTree: true\n    create: { gate: publish, confirm: per-run }\n    watch: { mode: true, wake: true }\n  triggers:\n    from: [new-task, board, issue-link]\n    localActivation: required\n\nblueprint:\n  worker: lead\n  start:\n    to: measure\n  stages:\n    measure:\n      displayName: Measure & Try\n      worker: lead\n      prompt: { file: stages/measure.md }\n      inputs: What is slow, and how fast it should be.\n      outputs: The workload, its baseline and profile, the measured result of each tried fix, the recommended one and Done means.\n      gates:\n        pick:\n          prompt: Pick the fix. Compare the measured fixes with today and the target, and what each one costs.\n          outputs: Approve the recommended fix, or name another one.\n          x-qualitylayer: { kind: approve }\n      to:\n        - stage: measure\n          when: The person named another fix or requested changes.\n          x-qualitylayer: { fact: gate.changes-requested, gate: pick }\n        - stage: build\n          when: The person approved the recommended fix.\n          x-qualitylayer: { fact: gate.approved, gate: pick }\n      x-qualitylayer:\n        surface: plan\n        uses: ql/planner\n        questions: ask\n        memory: auto\n    build:\n      displayName: Build\n      worker: lead\n      prompt: { file: stages/build.md }\n      inputs: The picked fix, the workload and the target.\n      outputs: The fix, a test that its result equals the old one, and compare.json.\n      to: compare\n      x-qualitylayer:\n        surface: build\n        session: { start: continue, writes: workspace }\n        memory: auto\n    compare:\n      displayName: Compare\n      worker: lead\n      prompt: { file: stages/compare.md }\n      outputs: The time and the output of the old and the new code on the same workload.\n      to:\n        - stage: build\n          when: The target was missed, the gain was inside the noise or the result changed.\n          x-qualitylayer: { fact: suite.failed }\n        - stage: verify\n          when: The target was met with the same result, and the project checks passed.\n          x-qualitylayer: { fact: suite.passed }\n      x-qualitylayer:\n        surface: checks\n        runner: ql/local-shell\n        suite: compare\n        memory: \"off\"\n    verify:\n      displayName: Verify & PR\n      worker: lead\n      prompt: { file: stages/verify.md }\n      inputs: The fix and the recorded comparison.\n      outputs: Old against new on the final tree, the review verdicts and the drafted pull request.\n      gates:\n        final:\n          prompt: Decide whether the gain is worth the added code. Review old against new on the same workload.\n          outputs: Approve, or give feedback for a fix.\n          x-qualitylayer: { kind: approve, final: true }\n        publish:\n          when: The person chose to open a pull request.\n          prompt: Show the repository, branches, commits and the exact title and body.\n          outputs: Push and create the pull request, or leave it.\n          x-qualitylayer: { kind: publish, action: pr.create }\n      to:\n        - stage: build\n          when: The person gave feedback for a fix.\n          x-qualitylayer: { fact: gate.changes-requested, gate: final }\n        - stage: end\n          when: The person approved the change.\n          x-qualitylayer: { fact: gate.approved, gate: final }\n      x-qualitylayer:\n        surface: verify\n        suite: compare\n        parallel: [independent, sql]\n        memory: { read: true, capture: true, maintain: true }\n",
+          "sha256": "bc8cd740fbf62fb6d0f3be388ef3f28f2cfc5ce5022a0944267fb3d5d039723f"
         },
         "stages/build.md": {
           "content": "# Build\n\nApply only the picked fix, with a test that its result equals the old one.\n\nThen write the workload and the target from the approved Plan into `compare.json` at the root of the repository. It is part of the change:\n\n```json\n{\n  \"setup\": \"python3 scripts/seed.py\",\n  \"cases\": [\n    { \"name\": \"Monthly report\", \"run\": \"python3 -m shop.report --month 2026-05\", \"speedup\": 5 }\n  ]\n}\n```\n\nThe old and the new code each get a fresh checkout. `setup` prepares it once; `run` is timed, and its output must stay the same. `speedup` is how many times faster the new code must be. List a workload script that the old code does not have in `\"files\": [\"bench/report.py\"]`.\n\nGive each side a database of its own, never a shared or production one: on a shared one, a new index would speed up the old code too. `$(basename \"$PWD\")` is `old` or `new`.\n\nAnother fix or a lower target than the approved one is a Plan change for the person.\n",
@@ -7749,15 +7749,15 @@
                 "writes": "none"
               },
               "loop": {
-                "maxRounds": 5,
-                "onBlocked": "ask"
+                "maxRounds": null,
+                "onBlocked": "handback"
               },
               "memory": "off",
               "suite": "security",
               "span": {
                 "file": "factory.yaml",
                 "startLine": 165,
-                "endLine": 181
+                "endLine": 180
               }
             },
             "audit": {
@@ -7775,8 +7775,8 @@
                   "fact": "reviews.blocking",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 188,
-                    "endLine": 190
+                    "startLine": 187,
+                    "endLine": 189
                   }
                 },
                 {
@@ -7785,8 +7785,8 @@
                   "fact": "reviews.clear",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 191,
-                    "endLine": 193
+                    "startLine": 190,
+                    "endLine": 192
                   }
                 }
               ],
@@ -7799,16 +7799,16 @@
                 "writes": "none"
               },
               "loop": {
-                "maxRounds": 3,
-                "onBlocked": "ask"
+                "maxRounds": null,
+                "onBlocked": "handback"
               },
               "memory": "read-only",
               "parallel": ["security", "security-strict", "audit", "audit-strict"],
               "concurrencyMax": 3,
               "span": {
                 "file": "factory.yaml",
-                "startLine": 183,
-                "endLine": 199
+                "startLine": 182,
+                "endLine": 197
               }
             },
             "verify": {
@@ -7827,8 +7827,8 @@
                   "final": true,
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 208,
-                    "endLine": 210
+                    "startLine": 206,
+                    "endLine": 208
                   }
                 },
                 "publish": {
@@ -7841,8 +7841,8 @@
                   "action": "pr.create",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 212,
-                    "endLine": 215
+                    "startLine": 210,
+                    "endLine": 213
                   }
                 }
               },
@@ -7855,8 +7855,8 @@
                   "gate": "final",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 217,
-                    "endLine": 219
+                    "startLine": 215,
+                    "endLine": 217
                   }
                 },
                 {
@@ -7866,8 +7866,8 @@
                   "gate": "final",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 220,
-                    "endLine": 222
+                    "startLine": 218,
+                    "endLine": 220
                   }
                 }
               ],
@@ -7880,7 +7880,7 @@
                 "writes": "none"
               },
               "loop": {
-                "maxRounds": 3,
+                "maxRounds": null,
                 "onBlocked": "handback"
               },
               "memory": {
@@ -7892,8 +7892,8 @@
               "parallel": ["independent"],
               "span": {
                 "file": "factory.yaml",
-                "startLine": 201,
-                "endLine": 228
+                "startLine": 199,
+                "endLine": 225
               }
             }
           },
@@ -7947,11 +7947,11 @@
         "diagnostics": [],
         "valid": true
       },
-      "treeDigest": "bf731ba2bd8ff25b9b0fe5964292d4ee9031459bdd541de09075303ccea00de1",
+      "treeDigest": "aa319cbc9aa79c793a87627df7547f8ae5f4d57cf8d5392c4cc9fb79443fc1d9",
       "files": {
         "factory.yaml": {
-          "content": "# ql/blueprint/security-hardening: close known weaknesses with a threat model, a deterministic suite,\n# an independent audit and a human sign-off. Open Factory Spec 0.2.0 + x-qualitylayer profile 1.\nschemaVersion: \"0.2.0\"\nname: Security hardening\ndescription: For a change that touches access, secrets or untrusted input. You get a threat Plan, security scans and a separate audit before you sign off.\nrepositories: []\nworkerDefaults:\n  model: ql/role\n\nx-qualitylayer:\n  profile: 1\n  kind: task\n  category: Security\n  icon: shield-half\n  taskTypes: [feature, bugfix]\n  permissions:\n    unattendedMax: own\n  parameters:\n    securityScans:\n      type: enum\n      label: Security scans\n      description: Auto scans what changed by kind; Always scans on every round.\n      choices:\n        - { value: auto, label: Auto, icon: sparkles }\n        - { value: always, label: Always, icon: check-check }\n      default: always\n      scope: task\n      stage: checks\n    blockOnMedium:\n      type: boolean\n      label: Block on medium findings\n      description: Medium security findings also go back to the build, not only critical and high.\n      default: true\n      scope: task\n      stage: audit\n    pullRequest:\n      type: enum\n      label: Pull request\n      choices:\n        - { value: draft, label: Draft, icon: git-pull-request-draft }\n        - { value: ready, label: Ready for review, icon: git-pull-request }\n      default: draft\n      scope: task\n      stage: verify\n\n  checks:\n    suites:\n      security:\n        label: Security suite\n        steps:\n          - { use: project-checks, required: true, onFail: loop-to-implement, onUnavailable: recover }\n          - { use: betterleaks, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: fail }\n          - { use: osv-scanner, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: fail }\n          - { use: zizmor, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: warn }\n          - { use: opengrep, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: fail }\n          - { use: qlty, required: false, onFail: evidence-only, onUnavailable: warn, with: { mode: structure } }\n\n  reviews:\n    # One security reviewer and one auditor read the change; the parameter decides whether a medium finding blocks.\n    security:\n      kind: security\n      label: Security review\n      mode: always\n      when: { param: blockOnMedium, is: false }\n      worker: security-reviewer\n      isolation: read-only-copy\n      required: true\n      fallback: { otherwise: fresh-session }\n      blocking: { severities: [critical, high] }\n    security-strict:\n      kind: security\n      label: Security review, medium findings block\n      mode: always\n      when: { param: blockOnMedium, is: true }\n      worker: security-reviewer\n      isolation: read-only-copy\n      required: true\n      fallback: { otherwise: fresh-session }\n      blocking: { severities: [critical, high, medium] }\n    audit:\n      kind: security\n      label: Security audit\n      mode: always\n      when: { param: blockOnMedium, is: false }\n      worker: auditor\n      brief: { file: prompts/security-audit.md }\n      required: true\n      blocking: { severities: [critical, high] }\n    audit-strict:\n      kind: security\n      label: Security audit, medium findings block\n      mode: always\n      when: { param: blockOnMedium, is: true }\n      worker: auditor\n      brief: { file: prompts/security-audit.md }\n      required: true\n      blocking: { severities: [critical, high, medium] }\n    independent:\n      kind: independent\n      label: Independent review\n      mode: always\n      worker: reviewer\n      writes: tests-and-docs\n      required: true\n\n  pr:\n    forge: github\n    mode: { param: pullRequest }\n    autoMerge: never\n    merge: never\n    writing: { maxWords: 300, firstPerson: true, noEmDash: true }\n    text:\n      checksSummary: one-line-per-check\n    requires:\n      suites: [security]\n      reviews: [audit, audit-strict]\n      finalTree: true\n    create: { gate: publish, confirm: per-run }\n    watch: { mode: true, wake: true }\n  triggers:\n    from: [new-task, board, issue-link]\n    localActivation: required\n\nblueprint:\n  worker: lead\n  start:\n    to: plan\n  stages:\n    plan:\n      displayName: Threat & Trust-Boundary Plan\n      worker: lead\n      prompt: { file: stages/plan.md }\n      outputs: The threat matrix, the mitigations with their tests, and Done means.\n      gates:\n        plan:\n          prompt: Review the trust boundaries, each threat and its mitigation.\n          outputs: Approve, or request changes.\n          x-qualitylayer: { kind: approve }\n      to:\n        - stage: plan\n          when: The person requested changes to the Plan.\n          x-qualitylayer: { fact: gate.changes-requested, gate: plan }\n        - stage: implement\n          when: The person approved the Plan.\n          x-qualitylayer: { fact: gate.approved, gate: plan }\n      x-qualitylayer:\n        surface: plan\n        uses: ql/planner\n        questions: ask\n        memory: auto\n        sections:\n          - { component: ql/plan/threat-matrix, after: approach }\n    implement:\n      displayName: Implement\n      worker: lead\n      prompt: { file: stages/implement.md }\n      inputs: The approved Plan and its threat matrix.\n      outputs: The hardened change with one test per mitigation.\n      to: checks\n      x-qualitylayer:\n        surface: build\n        session: { start: continue, writes: workspace }\n        memory: auto\n    checks:\n      displayName: Deterministic Security Suite\n      worker: lead\n      prompt: { file: stages/checks.md }\n      outputs: Recorded scanner and project check results on this exact tree.\n      to:\n        - stage: implement\n          when: A required check failed.\n          x-qualitylayer: { fact: suite.failed }\n        - stage: audit\n          when: Every required check passed on this tree.\n          x-qualitylayer: { fact: suite.passed }\n      x-qualitylayer:\n        surface: checks\n        runner: ql/local-shell\n        suite: security\n        loop: { maxRounds: 5, onBlocked: ask }\n        memory: \"off\"\n    audit:\n      displayName: Security Audit\n      worker: lead\n      prompt: { file: stages/audit.md }\n      outputs: Verified findings with file, line, severity and disposition.\n      to:\n        - stage: implement\n          when: A blocking finding needs a fix.\n          x-qualitylayer: { fact: reviews.blocking }\n        - stage: verify\n          when: Every required review ran and its blocking findings are settled.\n          x-qualitylayer: { fact: reviews.clear }\n      x-qualitylayer:\n        surface: reviews\n        parallel: [security, security-strict, audit, audit-strict]\n        concurrency: { max: 3 }\n        loop: { maxRounds: 3, onBlocked: ask }\n        memory: read-only\n    verify:\n      displayName: Human Security Sign-Off\n      worker: lead\n      prompt: { file: stages/verify.md }\n      inputs: The hardened change, the suite results and the audit verdicts.\n      outputs: Each mitigation proven on the final tree, and the drafted pull request.\n      gates:\n        final:\n          prompt: Review each threat's mitigation, the proof that it holds, the scan results and the audit verdicts.\n          outputs: Sign off, or give feedback for a fix.\n          x-qualitylayer: { kind: approve, final: true }\n        publish:\n          when: The person chose to open a pull request.\n          prompt: Show the repository, branches, commits and the exact title and body.\n          outputs: Push and create the pull request, or leave it.\n          x-qualitylayer: { kind: publish, action: pr.create }\n      to:\n        - stage: implement\n          when: The person gave feedback for a fix.\n          x-qualitylayer: { fact: gate.changes-requested, gate: final }\n        - stage: end\n          when: The person signed off.\n          x-qualitylayer: { fact: gate.approved, gate: final }\n      x-qualitylayer:\n        surface: verify\n        suite: security\n        parallel: [independent]\n        loop: { maxRounds: 3, onBlocked: handback }\n        memory: { read: true, capture: true, maintain: true }\n",
-          "sha256": "6f611cc7eb48b411c8b3ac2617171710a3eba5b0d3900e089c5c919ea42b00d7"
+          "content": "# ql/blueprint/security-hardening: close known weaknesses with a threat model, a deterministic suite,\n# an independent audit and a human sign-off. Open Factory Spec 0.2.0 + x-qualitylayer profile 1.\nschemaVersion: \"0.2.0\"\nname: Security hardening\ndescription: For a change that touches access, secrets or untrusted input. You get a threat Plan, security scans and a separate audit before you sign off.\nrepositories: []\nworkerDefaults:\n  model: ql/role\n\nx-qualitylayer:\n  profile: 1\n  kind: task\n  category: Security\n  icon: shield-half\n  taskTypes: [feature, bugfix]\n  permissions:\n    unattendedMax: own\n  parameters:\n    securityScans:\n      type: enum\n      label: Security scans\n      description: Auto scans what changed by kind; Always scans on every round.\n      choices:\n        - { value: auto, label: Auto, icon: sparkles }\n        - { value: always, label: Always, icon: check-check }\n      default: always\n      scope: task\n      stage: checks\n    blockOnMedium:\n      type: boolean\n      label: Block on medium findings\n      description: Medium security findings also go back to the build, not only critical and high.\n      default: true\n      scope: task\n      stage: audit\n    pullRequest:\n      type: enum\n      label: Pull request\n      choices:\n        - { value: draft, label: Draft, icon: git-pull-request-draft }\n        - { value: ready, label: Ready for review, icon: git-pull-request }\n      default: draft\n      scope: task\n      stage: verify\n\n  checks:\n    suites:\n      security:\n        label: Security suite\n        steps:\n          - { use: project-checks, required: true, onFail: loop-to-implement, onUnavailable: recover }\n          - { use: betterleaks, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: fail }\n          - { use: osv-scanner, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: fail }\n          - { use: zizmor, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: warn }\n          - { use: opengrep, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: fail }\n          - { use: qlty, required: false, onFail: evidence-only, onUnavailable: warn, with: { mode: structure } }\n\n  reviews:\n    # One security reviewer and one auditor read the change; the parameter decides whether a medium finding blocks.\n    security:\n      kind: security\n      label: Security review\n      mode: always\n      when: { param: blockOnMedium, is: false }\n      worker: security-reviewer\n      isolation: read-only-copy\n      required: true\n      fallback: { otherwise: fresh-session }\n      blocking: { severities: [critical, high] }\n    security-strict:\n      kind: security\n      label: Security review, medium findings block\n      mode: always\n      when: { param: blockOnMedium, is: true }\n      worker: security-reviewer\n      isolation: read-only-copy\n      required: true\n      fallback: { otherwise: fresh-session }\n      blocking: { severities: [critical, high, medium] }\n    audit:\n      kind: security\n      label: Security audit\n      mode: always\n      when: { param: blockOnMedium, is: false }\n      worker: auditor\n      brief: { file: prompts/security-audit.md }\n      required: true\n      blocking: { severities: [critical, high] }\n    audit-strict:\n      kind: security\n      label: Security audit, medium findings block\n      mode: always\n      when: { param: blockOnMedium, is: true }\n      worker: auditor\n      brief: { file: prompts/security-audit.md }\n      required: true\n      blocking: { severities: [critical, high, medium] }\n    independent:\n      kind: independent\n      label: Independent review\n      mode: always\n      worker: reviewer\n      writes: tests-and-docs\n      required: true\n\n  pr:\n    forge: github\n    mode: { param: pullRequest }\n    autoMerge: never\n    merge: never\n    writing: { maxWords: 300, firstPerson: true, noEmDash: true }\n    text:\n      checksSummary: one-line-per-check\n    requires:\n      suites: [security]\n      reviews: [audit, audit-strict]\n      finalTree: true\n    create: { gate: publish, confirm: per-run }\n    watch: { mode: true, wake: true }\n  triggers:\n    from: [new-task, board, issue-link]\n    localActivation: required\n\nblueprint:\n  worker: lead\n  start:\n    to: plan\n  stages:\n    plan:\n      displayName: Threat & Trust-Boundary Plan\n      worker: lead\n      prompt: { file: stages/plan.md }\n      outputs: The threat matrix, the mitigations with their tests, and Done means.\n      gates:\n        plan:\n          prompt: Review the trust boundaries, each threat and its mitigation.\n          outputs: Approve, or request changes.\n          x-qualitylayer: { kind: approve }\n      to:\n        - stage: plan\n          when: The person requested changes to the Plan.\n          x-qualitylayer: { fact: gate.changes-requested, gate: plan }\n        - stage: implement\n          when: The person approved the Plan.\n          x-qualitylayer: { fact: gate.approved, gate: plan }\n      x-qualitylayer:\n        surface: plan\n        uses: ql/planner\n        questions: ask\n        memory: auto\n        sections:\n          - { component: ql/plan/threat-matrix, after: approach }\n    implement:\n      displayName: Implement\n      worker: lead\n      prompt: { file: stages/implement.md }\n      inputs: The approved Plan and its threat matrix.\n      outputs: The hardened change with one test per mitigation.\n      to: checks\n      x-qualitylayer:\n        surface: build\n        session: { start: continue, writes: workspace }\n        memory: auto\n    checks:\n      displayName: Deterministic Security Suite\n      worker: lead\n      prompt: { file: stages/checks.md }\n      outputs: Recorded scanner and project check results on this exact tree.\n      to:\n        - stage: implement\n          when: A required check failed.\n          x-qualitylayer: { fact: suite.failed }\n        - stage: audit\n          when: Every required check passed on this tree.\n          x-qualitylayer: { fact: suite.passed }\n      x-qualitylayer:\n        surface: checks\n        runner: ql/local-shell\n        suite: security\n        memory: \"off\"\n    audit:\n      displayName: Security Audit\n      worker: lead\n      prompt: { file: stages/audit.md }\n      outputs: Verified findings with file, line, severity and disposition.\n      to:\n        - stage: implement\n          when: A blocking finding needs a fix.\n          x-qualitylayer: { fact: reviews.blocking }\n        - stage: verify\n          when: Every required review ran and its blocking findings are settled.\n          x-qualitylayer: { fact: reviews.clear }\n      x-qualitylayer:\n        surface: reviews\n        parallel: [security, security-strict, audit, audit-strict]\n        concurrency: { max: 3 }\n        memory: read-only\n    verify:\n      displayName: Human Security Sign-Off\n      worker: lead\n      prompt: { file: stages/verify.md }\n      inputs: The hardened change, the suite results and the audit verdicts.\n      outputs: Each mitigation proven on the final tree, and the drafted pull request.\n      gates:\n        final:\n          prompt: Review each threat's mitigation, the proof that it holds, the scan results and the audit verdicts.\n          outputs: Sign off, or give feedback for a fix.\n          x-qualitylayer: { kind: approve, final: true }\n        publish:\n          when: The person chose to open a pull request.\n          prompt: Show the repository, branches, commits and the exact title and body.\n          outputs: Push and create the pull request, or leave it.\n          x-qualitylayer: { kind: publish, action: pr.create }\n      to:\n        - stage: implement\n          when: The person gave feedback for a fix.\n          x-qualitylayer: { fact: gate.changes-requested, gate: final }\n        - stage: end\n          when: The person signed off.\n          x-qualitylayer: { fact: gate.approved, gate: final }\n      x-qualitylayer:\n        surface: verify\n        suite: security\n        parallel: [independent]\n        memory: { read: true, capture: true, maintain: true }\n",
+          "sha256": "8256f85249099b96d21b26688c29501b7c493ff567d80fce6cfba5375d9610c1"
         },
         "prompts/security-audit.md": {
           "content": "# You are the independent security audit\n\nYou did not build this change. Read the Plan's threat matrix, then the change. You change nothing.\n\n1. Re-derive the trust boundaries yourself before reading the builder's list; name any boundary the matrix missed.\n2. For each mitigation, check that the code enforces it on every path to the sink, not only the tested one.\n3. Look for what a builder tends to miss: time-of-check races, encoding mismatches, default-open error paths, and secrets in logs or URLs.\n\nReport `file:line · severity · reach · what an attacker gains · fix`. Keep only issues you can reach from input; list what you could not check under **Not checked**.\n",
@@ -8286,15 +8286,15 @@
                 "writes": "none"
               },
               "loop": {
-                "maxRounds": 3,
-                "onBlocked": "ask"
+                "maxRounds": null,
+                "onBlocked": "handback"
               },
               "memory": "off",
               "suite": "compare",
               "span": {
                 "file": "factory.yaml",
                 "startLine": 99,
-                "endLine": 115
+                "endLine": 114
               }
             },
             "verify": {
@@ -8313,8 +8313,8 @@
                   "final": true,
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 124,
-                    "endLine": 126
+                    "startLine": 123,
+                    "endLine": 125
                   }
                 },
                 "publish": {
@@ -8327,8 +8327,8 @@
                   "action": "pr.create",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 128,
-                    "endLine": 131
+                    "startLine": 127,
+                    "endLine": 130
                   }
                 }
               },
@@ -8341,8 +8341,8 @@
                   "gate": "final",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 133,
-                    "endLine": 135
+                    "startLine": 132,
+                    "endLine": 134
                   }
                 },
                 {
@@ -8352,8 +8352,8 @@
                   "gate": "final",
                   "span": {
                     "file": "factory.yaml",
-                    "startLine": 136,
-                    "endLine": 138
+                    "startLine": 135,
+                    "endLine": 137
                   }
                 }
               ],
@@ -8378,8 +8378,8 @@
               "parallel": ["independent"],
               "span": {
                 "file": "factory.yaml",
-                "startLine": 117,
-                "endLine": 143
+                "startLine": 116,
+                "endLine": 142
               }
             }
           },
@@ -8423,11 +8423,11 @@
         "diagnostics": [],
         "valid": true
       },
-      "treeDigest": "f9b10a11ab3d99c4804eefd0343bf3cb9f3f5424e00a7cf0e9fbcd127f746692",
+      "treeDigest": "897a1b7878aa710f4ccd5f64cd7c33597ea59a2033bdcfe4e0d6c1693943e663",
       "files": {
         "factory.yaml": {
-          "content": "# ql/blueprint/version-upgrade: the new version is tried before anything changes, then old and new code run on the same inputs.\nschemaVersion: \"0.2.0\"\nname: Version upgrade\ndescription: For moving a library, framework or runtime to a new major version. Your agent tries it first and shows you what really breaks.\nrepositories: []\nworkerDefaults:\n  model: ql/role\n\nx-qualitylayer:\n  profile: 1\n  kind: task\n  category: Maintenance\n  icon: package\n  taskTypes: [feature]\n  parameters:\n    pullRequest:\n      type: enum\n      label: Pull request\n      choices:\n        - { value: draft, label: Draft, icon: git-pull-request-draft }\n        - { value: ready, label: Ready for review, icon: git-pull-request }\n      default: draft\n      scope: task\n      stage: verify\n\n  checks:\n    suites:\n      compare:\n        label: Old against new\n        steps:\n          - { id: compare, component: ql/check/compare-with-base, required: true, onFail: loop-to-implement, onUnavailable: recover, timeout: 30m }\n          - { use: project-checks, required: true, onFail: loop-to-implement, onUnavailable: recover }\n          # Both only report: an advisory may be older than the upgrade, and a changed API may be an accepted result.\n          - { use: osv-scanner, required: false, onFail: evidence-only, onUnavailable: warn }\n          - { component: ql/check/openapi-breaking-diff, required: false, onFail: evidence-only, onUnavailable: warn }\n\n  reviews:\n    independent:\n      kind: independent\n      label: Upgrade review\n      mode: always\n      worker: reviewer\n      writes: tests-and-docs\n      required: true\n\n  pr:\n    forge: github\n    mode: { param: pullRequest }\n    autoMerge: never\n    merge: never\n    requires:\n      suites: [compare]\n      finalTree: true\n    create: { gate: publish, confirm: per-run }\n    watch: { mode: true, wake: true }\n  triggers:\n    from: [new-task, board, issue-link]\n    localActivation: required\n\nblueprint:\n  worker: lead\n  start:\n    to: try\n  stages:\n    try:\n      displayName: Try the New Version\n      worker: lead\n      prompt: { file: stages/try.md }\n      outputs: What failed on the new version, which results changed while the tests stayed green, the shortest route and Done means.\n      gates:\n        plan:\n          prompt: Decide whether this upgrade is worth it and which changed results are acceptable. No code has changed yet.\n          outputs: Approve, or request changes.\n          x-qualitylayer: { kind: approve }\n      to:\n        - stage: try\n          when: The person requested changes.\n          x-qualitylayer: { fact: gate.changes-requested, gate: plan }\n        - stage: upgrade\n          when: The person approved the upgrade.\n          x-qualitylayer: { fact: gate.approved, gate: plan }\n      x-qualitylayer:\n        surface: plan\n        uses: ql/planner\n        questions: ask\n        memory: auto\n    upgrade:\n      displayName: Upgrade\n      worker: lead\n      prompt: { file: stages/upgrade.md }\n      inputs: The approved route, the inputs of the trial and the differences the person accepted.\n      outputs: The new version and lockfile, the code it needed, and compare.json.\n      to: compare\n      x-qualitylayer:\n        surface: build\n        session: { start: continue, writes: workspace }\n        memory: auto\n    compare:\n      displayName: Old Against New\n      worker: lead\n      prompt: { file: stages/compare.md }\n      outputs: The same inputs on the old and the new code, and every difference between them.\n      to:\n        - stage: upgrade\n          when: A result differs that the person did not accept, or the project checks failed.\n          x-qualitylayer: { fact: suite.failed }\n        - stage: verify\n          when: Every difference is accepted and the project checks passed.\n          x-qualitylayer: { fact: suite.passed }\n      x-qualitylayer:\n        surface: checks\n        runner: ql/local-shell\n        suite: compare\n        loop: { maxRounds: 3, onBlocked: ask }\n        memory: \"off\"\n    verify:\n      displayName: Verify & PR\n      worker: lead\n      prompt: { file: stages/verify.md }\n      inputs: The upgraded code and the comparison.\n      outputs: The comparison on the final tree, the review verdict and the drafted pull request.\n      gates:\n        final:\n          prompt: Review the upgraded code, every result that differs from before, and how to go back.\n          outputs: Approve, or give feedback for a fix.\n          x-qualitylayer: { kind: approve, final: true }\n        publish:\n          when: The person chose to open a pull request.\n          prompt: Show the repository, branches, commits and the exact title and body.\n          outputs: Push and create the pull request, or leave it.\n          x-qualitylayer: { kind: publish, action: pr.create }\n      to:\n        - stage: upgrade\n          when: The person gave feedback for a fix.\n          x-qualitylayer: { fact: gate.changes-requested, gate: final }\n        - stage: end\n          when: The person approved the upgrade.\n          x-qualitylayer: { fact: gate.approved, gate: final }\n      x-qualitylayer:\n        surface: verify\n        suite: compare\n        parallel: [independent]\n        memory: { read: true, capture: true, maintain: true }\n",
-          "sha256": "9a9fe6dfee31f57e6abfdd297c89c4a5ccb14af30735da2076d3cabcedb31b79"
+          "content": "# ql/blueprint/version-upgrade: the new version is tried before anything changes, then old and new code run on the same inputs.\nschemaVersion: \"0.2.0\"\nname: Version upgrade\ndescription: For moving a library, framework or runtime to a new major version. Your agent tries it first and shows you what really breaks.\nrepositories: []\nworkerDefaults:\n  model: ql/role\n\nx-qualitylayer:\n  profile: 1\n  kind: task\n  category: Maintenance\n  icon: package\n  taskTypes: [feature]\n  parameters:\n    pullRequest:\n      type: enum\n      label: Pull request\n      choices:\n        - { value: draft, label: Draft, icon: git-pull-request-draft }\n        - { value: ready, label: Ready for review, icon: git-pull-request }\n      default: draft\n      scope: task\n      stage: verify\n\n  checks:\n    suites:\n      compare:\n        label: Old against new\n        steps:\n          - { id: compare, component: ql/check/compare-with-base, required: true, onFail: loop-to-implement, onUnavailable: recover, timeout: 30m }\n          - { use: project-checks, required: true, onFail: loop-to-implement, onUnavailable: recover }\n          # Both only report: an advisory may be older than the upgrade, and a changed API may be an accepted result.\n          - { use: osv-scanner, required: false, onFail: evidence-only, onUnavailable: warn }\n          - { component: ql/check/openapi-breaking-diff, required: false, onFail: evidence-only, onUnavailable: warn }\n\n  reviews:\n    independent:\n      kind: independent\n      label: Upgrade review\n      mode: always\n      worker: reviewer\n      writes: tests-and-docs\n      required: true\n\n  pr:\n    forge: github\n    mode: { param: pullRequest }\n    autoMerge: never\n    merge: never\n    requires:\n      suites: [compare]\n      finalTree: true\n    create: { gate: publish, confirm: per-run }\n    watch: { mode: true, wake: true }\n  triggers:\n    from: [new-task, board, issue-link]\n    localActivation: required\n\nblueprint:\n  worker: lead\n  start:\n    to: try\n  stages:\n    try:\n      displayName: Try the New Version\n      worker: lead\n      prompt: { file: stages/try.md }\n      outputs: What failed on the new version, which results changed while the tests stayed green, the shortest route and Done means.\n      gates:\n        plan:\n          prompt: Decide whether this upgrade is worth it and which changed results are acceptable. No code has changed yet.\n          outputs: Approve, or request changes.\n          x-qualitylayer: { kind: approve }\n      to:\n        - stage: try\n          when: The person requested changes.\n          x-qualitylayer: { fact: gate.changes-requested, gate: plan }\n        - stage: upgrade\n          when: The person approved the upgrade.\n          x-qualitylayer: { fact: gate.approved, gate: plan }\n      x-qualitylayer:\n        surface: plan\n        uses: ql/planner\n        questions: ask\n        memory: auto\n    upgrade:\n      displayName: Upgrade\n      worker: lead\n      prompt: { file: stages/upgrade.md }\n      inputs: The approved route, the inputs of the trial and the differences the person accepted.\n      outputs: The new version and lockfile, the code it needed, and compare.json.\n      to: compare\n      x-qualitylayer:\n        surface: build\n        session: { start: continue, writes: workspace }\n        memory: auto\n    compare:\n      displayName: Old Against New\n      worker: lead\n      prompt: { file: stages/compare.md }\n      outputs: The same inputs on the old and the new code, and every difference between them.\n      to:\n        - stage: upgrade\n          when: A result differs that the person did not accept, or the project checks failed.\n          x-qualitylayer: { fact: suite.failed }\n        - stage: verify\n          when: Every difference is accepted and the project checks passed.\n          x-qualitylayer: { fact: suite.passed }\n      x-qualitylayer:\n        surface: checks\n        runner: ql/local-shell\n        suite: compare\n        memory: \"off\"\n    verify:\n      displayName: Verify & PR\n      worker: lead\n      prompt: { file: stages/verify.md }\n      inputs: The upgraded code and the comparison.\n      outputs: The comparison on the final tree, the review verdict and the drafted pull request.\n      gates:\n        final:\n          prompt: Review the upgraded code, every result that differs from before, and how to go back.\n          outputs: Approve, or give feedback for a fix.\n          x-qualitylayer: { kind: approve, final: true }\n        publish:\n          when: The person chose to open a pull request.\n          prompt: Show the repository, branches, commits and the exact title and body.\n          outputs: Push and create the pull request, or leave it.\n          x-qualitylayer: { kind: publish, action: pr.create }\n      to:\n        - stage: upgrade\n          when: The person gave feedback for a fix.\n          x-qualitylayer: { fact: gate.changes-requested, gate: final }\n        - stage: end\n          when: The person approved the upgrade.\n          x-qualitylayer: { fact: gate.approved, gate: final }\n      x-qualitylayer:\n        surface: verify\n        suite: compare\n        parallel: [independent]\n        memory: { read: true, capture: true, maintain: true }\n",
+          "sha256": "fdda7864438ae44569a77c201e4a4daa87b4909cda7609ac89a4400913cd9cd3"
         },
         "stages/compare.md": {
           "content": "# Old Against New\n\nQualityLayer runs the inputs in `compare.json` on the code from before this task, with its old lockfile, and on the upgraded code. Then come the project checks and two scans that only report.\n\nA difference nobody accepted goes back to Upgrade: fix the code. If the old result cannot be kept, ask the person with both values; the difference goes into `compare.json` once they agree. If the old version no longer installs, or its registry needs a token from the environment, which this check does not get, nothing was compared: say so and why.\n",

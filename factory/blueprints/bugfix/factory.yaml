@@ -206,7 +206,6 @@ blueprint:
         suite: pre-pr
         parallel: [code, security, races, sql]
         concurrency: { max: 3 }
-        loop: { maxRounds: 3, onBlocked: ask }
         memory: { read: true, capture: true, maintain: true }
         artifacts:
           compare: { baseline: previous-round, modes: [before, after] }

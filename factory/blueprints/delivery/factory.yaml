@@ -190,7 +190,6 @@ blueprint:
         surface: checks
         runner: ql/local-shell
         suite: pre-pr
-        loop: { maxRounds: 5, onBlocked: ask }
         memory: "off"
     reviews:
       displayName: Parallel Reviews
@@ -208,7 +207,6 @@ blueprint:
         surface: reviews
         parallel: [code, security, adversarial]
         concurrency: { max: 3 }
-        loop: { maxRounds: 3, onBlocked: ask }
         memory: read-only
     verify:
       displayName: Verify & PR

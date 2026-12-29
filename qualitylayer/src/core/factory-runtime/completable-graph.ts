@@ -1,7 +1,7 @@
 // What must hold of a factory's graph before it runs: it can finish, and only past the person's approval.
 
 import type { FactoryGateDef, FactorySpec } from "../../factory-contracts.ts"
-import { automaticCycle } from "../factory/graph.ts"
+import { unwatchedCycle } from "../factory/graph.ts"
 
 function isFinalNonSkippableGate(gate: FactoryGateDef): boolean {
   return gate.kind === "approve" && gate.final === true && gate.skipWhen === undefined
@@ -53,7 +53,7 @@ function pathProblem(walk: Walk, stageId: string, approvedBefore: boolean): stri
  * Prove static execution invariants on a `FactorySpec`:
  * 1. Every completing path of a `task` or `review` factory crosses a non-skippable `final: true`
  *    human approval gate (including when custom stage components are used), unless it runs in the background.
- * 2. Every automatic cycle has a finite per-source return budget (`loop.maxRounds !== null && >= 1`).
+ * 2. In a factory nobody watches, every automatic cycle has a finite return budget (`loop.maxRounds >= 1`).
  */
 export function assertCompletableGraph(
   spec: FactorySpec,
@@ -63,7 +63,7 @@ export function assertCompletableGraph(
     spec.blueprint.stageOrder.length > 0 ? spec.blueprint.stageOrder : Object.keys(stages)
   if (order.length === 0) return { ok: false, message: "Factory blueprint declares no stages." }
 
-  const cycle = automaticCycle(spec.blueprint)
+  const cycle = unwatchedCycle(spec)
   if (cycle) return { ok: false, message: cycle }
 
   if (spec.kind === "automation" || spec.background) return { ok: true }

@@ -18,7 +18,7 @@ import {
   resolveFactoryComponentClosure,
 } from "./components/expand.ts"
 import { given } from "./document-values.ts"
-import { automaticCycle } from "./graph.ts"
+import { unwatchedCycle } from "./graph.ts"
 import { expandFactoryOverlay } from "./overlay.ts"
 import { draftedFolder } from "./personal.ts"
 import { personalDir } from "./personal-dir.ts"
@@ -124,7 +124,7 @@ export async function validateFactoryFiles(
     diagnostics,
   })
 
-  const cycle = automaticCycle(spec.blueprint)
+  const cycle = unwatchedCycle(spec)
   if (cycle) {
     diagnostics.push({ severity: "error", code: "ql.loop", file: "factory.yaml", message: cycle })
     spec.valid = false

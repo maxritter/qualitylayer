@@ -133,7 +133,6 @@ blueprint:
         surface: checks
         runner: ql/local-shell
         suite: pre-pr
-        loop: { maxRounds: 5, onBlocked: ask }
         memory: "off"
     verify:
       displayName: Verify & PR
@@ -162,7 +161,6 @@ blueprint:
         suite: pre-pr
         parallel: [code, security]
         concurrency: { max: 2 }
-        loop: { maxRounds: 3, onBlocked: ask }
         memory: { read: true, capture: true, maintain: true }
         artifacts:
           compare: { baseline: previous-round, modes: [before, after] }

@@ -147,7 +147,6 @@ blueprint:
         surface: checks
         runner: ql/local-shell
         suite: migration
-        loop: { maxRounds: 5, onBlocked: ask }
         memory: "off"
     compatibility:
       displayName: Compatibility Review
@@ -165,7 +164,6 @@ blueprint:
         surface: reviews
         parallel: [compatibility, data-safety]
         concurrency: { max: 2 }
-        loop: { maxRounds: 3, onBlocked: ask }
         memory: read-only
     verify:
       displayName: Verify

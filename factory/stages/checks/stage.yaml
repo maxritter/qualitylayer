@@ -8,6 +8,6 @@ x-qualitylayer:
   suite: verify
   questions: "off"
   loop:
-    maxRounds: 5
+    maxRounds: null
     onBlocked: handback
   memory: "off"

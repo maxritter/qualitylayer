@@ -276,7 +276,7 @@ const beforePassive=bindingOf(await Bun.file(runFile).json());
 const passive=Bun.spawn([${JSON.stringify(launcher)},'next','--json'],{env:foreignEnv,cwd:${JSON.stringify(fixture.repo)},stdout:'pipe',stderr:'pipe'});
 const [passiveOut,passiveErr,passiveCode]=await Promise.all([new Response(passive.stdout).text(),new Response(passive.stderr).text(),passive.exited]);
 const passiveBindingUnchanged=beforePassive===bindingOf(await Bun.file(runFile).json());
-const wrong=Bun.spawn([${JSON.stringify(launcher)},'brief','plan','--json'],{env:foreignEnv,cwd:${JSON.stringify(fixture.repo)},stdout:'pipe',stderr:'pipe'});
+const wrong=Bun.spawn([${JSON.stringify(launcher)},'done','--json'],{env:foreignEnv,cwd:${JSON.stringify(fixture.repo)},stdout:'pipe',stderr:'pipe'});
 let wrongOut='',wrongErr='';
 await progress('helper-refusal-launched',{wrongPid:wrong.pid,hookCode,hookOut:hookOut.slice(-4096),hookErr:hookErr.slice(-4096)});
 const pendingReport=setTimeout(()=>{void progress('helper-refusal-pending',{wrongPid:wrong.pid,wrongExitCode:wrong.exitCode,wrongOut,wrongErr}).catch(()=>{})},5000);

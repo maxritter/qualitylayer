@@ -55,14 +55,15 @@ export type CheckedSource = NonNullable<Awaited<ReturnType<typeof checkKeys>>> &
 
 /**
  * `key` is the proof of freshness a rerun may reuse. `inputs` is the same hash without the calling
- * process's PATH: what the source and the toolchain were. `tools` is what `key` holds beside the source.
+ * process's PATH: what the source and the toolchain were. `tools` is what `key` holds beside the source,
+ * `toolchain` the same without that PATH, which the App's server and a terminal do not share.
  */
 export async function checkKeys(
   ctx: Ctx,
   task: Task,
   command: string,
   options: { bunVersion?: string; unavailable?: (reason: string) => void; external?: boolean } = {},
-): Promise<{ key: string; inputs: string; tools: string } | null> {
+): Promise<{ key: string; inputs: string; tools: string; toolchain: string } | null> {
   const { external, unavailable } = options
   const resolvedBun = await resolveBunForCommand(
     ctx,
@@ -107,5 +108,6 @@ export async function checkKeys(
     key: digest({ ...inputs, path }),
     inputs: digest(inputs),
     tools: short([toolchain, path]),
+    toolchain,
   }
 }

@@ -24,13 +24,11 @@ export async function ownsWorkflowStep(ctx: Ctx, call: Call): Promise<boolean> {
       (await workflowOwnerKey(ctx, call)) === null
     )
   }
-  // The sandbox may hide the CLI's parent. Only the admitted native build
-  // lead can take the step without that process witness.
-  if (!startsBuild || !call.ok) return false
+  // The sandbox may hide the CLI's parent. Without that witness a session takes a step nobody owns, and
+  // one that has an owner only as the lead admitted to the build; both by the id its agent gave it.
   const native = sessionIdentity(ctx.env)
-  return (
-    native !== null &&
-    keyOf(native.id) === call.key &&
-    (await readBuildLead(ctx, call))?.session === call.key
-  )
+  if (!call.ok || native === null || keyOf(native.id) !== call.key) return false
+  return startsBuild
+    ? (await readBuildLead(ctx, call))?.session === call.key
+    : (await workflowOwnerKey(ctx, call)) === null
 }

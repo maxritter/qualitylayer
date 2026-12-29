@@ -1,5 +1,6 @@
 import { beforeAll, expect, test } from "bun:test"
 import { realpathSync } from "node:fs"
+import { chmod } from "node:fs/promises"
 import { join } from "node:path"
 import type { Browser } from "@playwright/test"
 import { open, readGate } from "../../src/core/gate/gate.ts"
@@ -28,6 +29,12 @@ test("one App approval accepts the displayed Review through harmless late bookke
   let server: Cockpit | undefined
   let browser: Browser | undefined
   try {
+    if (process.platform !== "win32") {
+      // The App's server takes the login shell's PATH as well, which a terminal does not have.
+      repo.env.SHELL = join(repo.root, "login-shell")
+      await Bun.write(repo.env.SHELL, `#!/bin/sh\nPATH="$PATH:${repo.root}" exec /bin/sh "$@"\n`)
+      await chmod(repo.env.SHELL, 0o755)
+    }
     const second = join(realpathSync(repo.root), "second")
     await repo.git(["init", "--quiet", "-b", "main", second])
     const identity = ["-c", "user.name=t", "-c", "user.email=t@example.com"]

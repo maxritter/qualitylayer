@@ -29,6 +29,8 @@ test.describe("a day with nothing open", () => {
 
   test("the keyboard reaches every control in order and starts the task", async ({ page }) => {
     await open(page, "quiet")
+    // The three starts are read after the card is drawn.
+    await expect(page.getByRole("button", { name: /^Bugfix/ })).toBeVisible()
     await field(page).focus()
     await page.keyboard.type("Retry failed webhooks")
     const seen: string[] = []

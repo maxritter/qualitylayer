@@ -153,13 +153,12 @@ test("Plan and Reader sections, artifact navigation and Home publish only their 
   const task = `${app.base}/?in=app#/task/${encodeURIComponent(app.id)}`
   await page.goto(`${task}/01-plan.md`)
   await expect(page.getByTestId("task-view")).toBeVisible()
-  await page.goto(`${task}/01-plan.md/decisions-made-for-you`)
+  await page.goto(`${task}/01-plan.md/done-means`)
   await expect(page.getByTestId("doc-reader")).toBeVisible()
   await expect
-    .poll(
-      () => locations.some((v) => v.doc === "01-plan.md" && v.section === "decisions-made-for-you"),
-      { timeout: 15_000 },
-    )
+    .poll(() => locations.some((v) => v.doc === "01-plan.md" && v.section === "done-means"), {
+      timeout: 15_000,
+    })
     .toBe(true)
   await page.goto(`${task}/${encodeURIComponent("artifacts/incident-alerts.html")}`)
   await expect(page.getByTestId("task-head").getByRole("heading")).toContainText("Incident alerts")

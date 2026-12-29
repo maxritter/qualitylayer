@@ -16,7 +16,7 @@ import type { Task } from "../task/store.ts"
 export type CodeNow = {
   /** The build's change. */
   revision: string | null
-  /** Every file of the checkout but other tasks', the toolchain, and the Plan's other repositories. */
+  /** Every file of the checkout but other tasks', the lockfiles, and the Plan's other repositories. */
   code: string | null
   /** The same whatever folder, commit or branch the files are in. */
   content: string | null
@@ -65,13 +65,14 @@ export async function codeNow(ctx: Ctx, task: Task): Promise<CodeNow> {
     roots.then((all) => Promise.all(all.map(read))).catch(() => [null])
   const [revision, own, second, content] = await Promise.all([
     buildRevision(ctx, task).catch(() => null),
-    checkKeys(ctx, task, ""),
+    // Bun is left out: the App and a terminal may find another one, and the code is the same.
+    checkKeys(ctx, task, "", { bunVersion: "" }),
     each((root) => fileRevision(ctx, root)),
     roots.then((all) => Promise.all([task.repoRoot, ...all].map((r) => checkoutContent(ctx, r)))),
   ])
   const joined = (first: string | undefined, rest: (string | null)[]) =>
     first === undefined || rest.includes(null) ? null : [first, ...rest].join(":")
-  return { revision, code: joined(own?.inputs, second), content: joined(own?.tools, content) }
+  return { revision, code: joined(own?.inputs, second), content: joined(own?.toolchain, content) }
 }
 
 /** A finished command and the code it ran on. */

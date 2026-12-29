@@ -179,8 +179,10 @@ beforeEach(() => {
 
   git("/", "init", "-q", "--bare", "-b", "main", REMOTE)
   git("/", "clone", "-q", REMOTE, at("repo"))
-  git(at("repo"), "config", "user.name", "Max")
-  git(at("repo"), "config", "user.email", "max@home.test")
+  for (const place of [at("repo"), REMOTE]) {
+    git(place, "config", "user.name", "Max")
+    git(place, "config", "user.email", "max@home.test")
+  }
   put(at("repo/src/a.ts"), "export const a = 1\n")
   put(at("repo/big.bin"), "pointer\n")
   put(at("repo/.gitattributes"), "*.bin filter=lfs\n")

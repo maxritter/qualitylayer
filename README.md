@@ -85,12 +85,10 @@ Using QualityLayer, add a dark mode that follows the system setting.
 
 ---
 
-| | |
-| --- | --- |
-| **You decide** | Read and approve one page before any code and one with the result. You merge. |
-| **Your agents** | Use your own login, a subscription or an API key. Work in the App or in the agent itself: it can do almost everything the App does. [Set up an agent](https://qualitylayer.dev/docs/agents/native) |
-| **Your computer** | QualityLayer saves pages, plans and evidence in your repository. |
-| **Your factory** | The Standard factory (`Plan → Implement → Verify`) needs no YAML. Define your own stages and checks, and what each page shows, when you need them. |
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/readme-facts-dark.svg">
+  <img src="docs/img/readme-facts-light.svg" alt="You decide: approve one page before any code and one with the result, then merge. Works right away: Plan, Implement and Verify need no YAML, and you can define your own factory. Stays in your repository: plans, pages and evidence are files beside your code." width="940">
+</picture>
 
 ---
 

@@ -4,6 +4,18 @@
 [data-theme="light"] .shot[data-theme-only="dark"],
 [data-theme="dark"] .shot[data-theme-only="light"] { display: none; }
 
+div.tiles { max-width: var(--qb-wide); margin-block: 32px; }
+.tiles ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.tiles ul li { display: grid; grid-template-rows: auto auto 1fr; margin: 0; padding: 18px 20px 20px; border: 1px solid var(--ql-border); border-radius: 12px; background: var(--ql-bg-sunken); }
+.tiles svg { margin-bottom: 14px; color: var(--ql-accent); }
+.tiles strong { font-size: 16px; line-height: 1.4; }
+.tiles span { margin-top: 4px; color: var(--ql-text-muted); font-size: 15px; line-height: 1.5; }
+@media (max-width: 700px) {
+  .tiles ul { grid-template-columns: minmax(0, 1fr); }
+  .tiles ul li { grid-template: auto auto / 20px minmax(0, 1fr); column-gap: 14px; padding: 14px 16px; }
+  .tiles svg { grid-row: 1 / span 2; margin: 2px 0 0; }
+}
+
 [data-tone="plan"] { --tone: var(--ql-step-plan); --tone-soft: var(--ql-step-plan-soft); --tone-edge: var(--ql-step-plan-edge); }
 [data-tone="implement"] { --tone: var(--ql-step-implement); --tone-soft: var(--ql-step-implement-soft); --tone-edge: var(--ql-step-implement-edge); }
 [data-tone="verify"] { --tone: var(--ql-step-verify); --tone-soft: var(--ql-step-verify-soft); --tone-edge: var(--ql-step-verify-edge); }

@@ -12,7 +12,7 @@ mdx:
   format: mdx
 ---
 
-import { FactoryAsCode, Screenshot } from "@site/src/components/blog";
+import { FactoryAsCode, Screenshot, Tiles } from "@site/src/components/blog";
 
 <Screenshot
   name="software-factories-as-code/factory"
@@ -30,125 +30,53 @@ A factory gives both days the same path. The file names the stages, the checks b
 
 <FactoryAsCode caption="The Bugfix factory, shortened, and the path it draws. The agent waits at every stage you approve." />
 
-## Why it is a file, and why it is yours
-
-**You can read it.** A factory is text. When you wonder why a check or a review ran, you look it up in the file. You change it there and review that change like any other code.
-
-**Every repository gets its own path.** A payment service needs more care than a landing page. Checks, reviews and stages are small building blocks, and you take the ones you need. A rule can decide when one runs, so a review of your SQL starts only when a query or a migration changed.
-
-**Everyone works the same way.** The file is in Git. Whoever pulls the repository has the same factory, which matters more with every person and every repository you add.
-
-**The agent is your choice.** Claude Code, Codex, Cursor and six others work with your own login. One can write the code while another reviews it. When a better model comes out, you switch the model and keep the factory.
-
-**You decide early.** A plan takes minutes to read. Turning around a finished pull request with 2,000 changed lines takes an afternoon. So the questions come before the code, and you see the finished change once more before it ships.
-
 ## You read pages, agents do the work between {#pages}
-
-For my own work, I often skipped the Plan page and asked my agent to draw me an HTML page instead. I understood the change much faster than when I had to open one section of the Plan after another. Now QualityLayer works that way for everyone.
-
-Wherever a factory stops for you, the agent draws one page about this change, in your project's own look. A Plan shows the whole change in pictures, before and after, so you can also present it to your team. The rules, the edge cases and how each result will be proven stand in the agreement behind the page, for the agents.
-
-Where a diagram explains a change best, the page has one, in the colours of your theme. Click a part to see what it does, its file and its connections, or walk through a run step by step. The agent decides whether a page needs one.
 
 <Screenshot
   name="software-factories-as-code/plan-diagram"
   alt="The diagram of the sample billing change in the QualityLayer App: how a request is counted and reaches the invoice, with one part open, showing what it does, its file and its connections"
   width={2256}
   height={2100}
-  caption="One part of a Plan's diagram, opened with a click. A dot marks the parts that say more."
+  caption="The Plan: one page your agent draws. In the App, a click on a part shows its file."
 />
-
-<Screenshot
-  name="software-factories-as-code/plan-page"
-  alt="A drawn Plan in the QualityLayer App for a sample billing change: the account page after the change with its new parts outlined, a switch to the page before, and Approve Plan at the top right"
-  width={2256}
-  height={2100}
-  caption="A Plan from the demo project. Press Edit to change a text or tell the agent what should be different."
-/>
-
-These rules hold for every factory, with three stages or with ten:
-
-- **Every stage shows its progress.** Building shows every step, open down to its tasks; checks and reviews show one short list.
-- **A stage that needs you ends in a page.** The factory says what you review there, and the agent draws that. Only one place asks you, the App or your own agent, as you set it. The other shows the question and says where to answer.
-- **Code is one click away.** You can look into it while the agent builds. At a stop, one approval covers the page and the code.
-- **Facts come from QualityLayer.** Ticks, results, files and times are its own records. The agent draws the story, never the proof.
-
-After the build you get a second page. It reads like the pull request you would show your team and does not repeat the Plan. You see what people can do now, real screenshots taken while testing, and a simple diagram where something is complex. One table says what was checked, which agents and models reviewed the change and what they found. The page also names the files worth reading closely. Under it, QualityLayer lists each result you agreed on with its proof. If a check did not run, you see that beside the task's name before you approve.
 
 <Screenshot
   name="software-factories-as-code/result-page"
-  alt="The result page of the same sample task: what is different from the Plan, the finished account page as a screenshot, and beside the task's name how much was proven"
+  alt="The result page of the same sample task: what people can do now, the finished account page as a screenshot, and beside the task's name how much was proven"
   width={2256}
   height={2100}
-  caption="The result of the same task, with Code after the steps at the top."
+  caption="The result: what people can do now, and how much was proven."
 />
 
-I tried this on my own work first. Fresh agents drew six pages from one short instruction. Two of those pages turned up three mistakes in what I had built that day, and every check had passed.
-
-**What you give up.** The fixed sections of the Plan and Verify pages are gone. You find the exact tests in the agents' file, under Files. If you want a topic on every page, or never, open **Edit page** in Factories and set it to Always or Leave out. On Auto, the agent decides. You can add sections of your own there too, and the agent chooses how they look. Tasks from before stay readable as documents.
-
-A page also takes time. The six took between 5 and 16 minutes each, including reading the code. Claude Opus drew all of them, and a weaker model may draw a weaker page. If an agent can't draw a good one, you get the same content as a plain document.
-
-## One bug, start to finish
-
-This is a run from my release tests, made before the drawn pages. A small project turns a CSV file into invoices, and one customer with `12.5` in the file was billed 12.05 euros instead of 12.50. I gave the bug to the Bugfix factory, with Claude Code and Sonnet 5.6 doing the work.
-
-The agent showed the wrong amount on the unchanged code, and then it stopped. That stop is there because you often know something the agent does not. Here it was the credit notes, which are negative amounts in the same file. So the question went back: what happens with those?
-
-The answer was worse than the bug in the ticket.
-
-| In the file | Should be | Was |
-| --- | --- | --- |
-| `12.5` | 12.50 billed | 12.05 billed |
-| `-3.50` | 3.50 credited | 2.50 credited |
-| `-0.50` | 0.50 credited | **0.50 billed** |
-
-Somebody who should have got 50 cents back had to pay them instead. Both mistakes sat in the same function, so one small fix covered them, with a test that failed before it and passes now.
-
-Writing the fix took 24 seconds. Showing that it is right took two and a half minutes: the project's tests, a scan for secrets, a scan for risky code, and a review by a fresh agent that had not seen the fix being written. A script played my part and answered at once, so add the time for drawing the pages and for reading them.
-
-## Fourteen factories to start from
-
-You do not have to write one. **Standard** works without any file and takes every feature and bug through Plan, Implement and Verify. The other thirteen are for one kind of work each: a hotfix, a database migration without downtime, a test that fails now and then, or a review of somebody else's pull request.
+## Factories to start from
 
 <Screenshot
   name="software-factories-as-code/factories"
-  alt="The Factories page in the QualityLayer App with Standard on top and thirteen factories for one kind of work below"
+  alt="The Factories page in the QualityLayer App with Standard on top and the factories for one kind of work below"
   width={2256}
   height={2506}
-  caption="Two of them report on your open pull requests on a schedule. I am still testing those, so they are marked Preview."
+  caption="Standard takes any feature or bug, and the others are for one kind of work. Copy one and change it."
 />
 
-Copy the closest one and change it, or ask your agent to write one for your repository.
+## New in version 16
 
-If you come from version 15, your projects run on Standard with the settings you had, and you try other factories when you feel like it. The drawn pages come with every factory. You will see the first one with your next Plan.
-
-## Open factories, and a price you pay once {#price}
-
-Everything in [`factory/`](https://github.com/maxritter/qualitylayer/tree/main/factory) is open source under Apache-2.0: the fourteen factories, the checks, the reviews and the format they are written in. You can use them without a QualityLayer licence, and in other tools.
-
-QualityLayer itself is a paid product: the App, the CLI and the workflows. You can read [its source on GitHub](https://github.com/maxritter/qualitylayer), change it in a fork and send me a pull request. The licence check, the workflow engine, the billing and the release build are encrypted.
-
-What changes with version 16 is how you buy it. You try everything for 14 days without a card, even if you had a trial before. After that it costs €149 or $149 once for one person, with a year of updates. The version you have keeps working when the year is over. Another year of updates costs €79 or $79, only if you want it.
-
-Companies pay per seat. If you already have a subscription, your price and your access stay as they are. [See pricing](https://qualitylayer.dev/pricing)
-
-It still runs on your own computer, with the agents you already pay for.
-
-## Also new in version 16
-
-- **Create pull request.** You read the exact text, which comes from the result page. On GitHub.com, with `gh` signed in, one click then commits, pushes and opens it. Agents never open one on their own. Once it is open, your agent follows the checks. A fix it makes while you are away waits for you to push it.
-- **Share a page, or start from one.** Send a page as a link, with a password if you want one, or as a file. A link or an HTML file can take your open comments along. Whoever opens it in QualityLayer can start a task from it, or change it and share it back. A link works for about three days, or as long as you choose with your own free ShipStatic key. To keep a Plan or a result, save it to the Library from its **⋯** menu or from **Files**. [How sharing works](/docs/artifacts#share)
-- **One Edit for pages and designs.** Click a text to change it yourself, or click anything else and tell your agent what should be different. In a design you can also try a variation and keep the better one.
-- **Your agent can do what you can.** Almost everything you do in the App also works by command. Approving, deleting and publishing still need your words.
-- **Product, with MakeKit.** On a Mac with [MakeKit](https://makekit.studio) installed, your product brief, stories and personas show in the App, and your agents read them when they plan.
+<Tiles
+  items={[
+    { icon: "git-pull-request", title: "Create pull request", line: "On GitHub.com with gh signed in, one click opens it." },
+    { icon: "arrow-up-right", title: "Share a page", line: "As a file, or a link with a password if you want." },
+    { icon: "message-square", title: "Edit on the page", line: "Click a text to change it, or tell your agent." },
+    { icon: "code-xml", title: "Code beside the page", line: "One approval covers both." },
+    { icon: "shield-check", title: "Checks and reviews", line: "Add one for slow SQL, race conditions or accessibility." },
+    { icon: "square-terminal", title: "Works by command", line: "Your agent can do almost everything. Approving stays with you." },
+  ]}
+/>
 
 The [changelog](/docs/changelog) has the full list.
 
-## Try it on a bug you know
+## Pay once {#price}
 
-Take a bug you already know the answer to and give it to the Bugfix factory. You will see quickly whether it asks the right questions, and whether you understand its page in one read.
+After 14 days of trying it without a card, QualityLayer costs €149 or $149 once for one person, with a year of updates. The version you have keeps working after that. [See pricing](https://qualitylayer.dev/pricing)
 
-[Download QualityLayer](https://qualitylayer.dev/download) for macOS, Windows or Linux, or start with the [guide to factories](/docs/factories). If something gets in your way, [open an issue](https://github.com/maxritter/qualitylayer/issues). I read every one.
+[Download QualityLayer](https://qualitylayer.dev/download) for macOS, Windows or Linux, or start with the [guide to factories](/docs/factories).
 
 Max

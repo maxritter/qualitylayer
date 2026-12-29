@@ -1,10 +1,11 @@
 import React, { type ReactNode } from "react";
 import useBaseUrl from "@docusaurus/useBaseUrl";
+import { Icon, type IconName } from "../kit/icons";
 import styles from "./blog.module.css";
 
 /*
  * Pictures for blog posts, wider than the text. Import them in an .mdx post:
- *   import { Figure, Screenshot, FactoryAsCode } from "@site/src/components/blog";
+ *   import { Figure, Screenshot, Tiles, FactoryAsCode } from "@site/src/components/blog";
  */
 
 /** A picture and the one line that says what it shows. */
@@ -23,6 +24,19 @@ export function Screenshot({ name, alt, width, height, caption }: { name: string
         </a>
       ))}
     </Figure>
+  );
+}
+
+/** Short facts side by side: an icon, two to four words and one line each. One column on a phone. */
+export function Tiles({ items }: { items: { icon: IconName; title: string; line: ReactNode }[] }): ReactNode {
+  return (
+    <div className={styles.tiles}>
+      <ul>
+        {items.map(({ icon, title, line }) => (
+          <li key={title}><Icon name={icon} size={20} /><strong>{title}</strong><span>{line}</span></li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

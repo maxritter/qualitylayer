@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * The pictures of the blog post "Software factories as code": the built-in factories, and the two pages
- * a person reads, the Plan with a part of its diagram open and at its screen, before and after, and the result. A post keeps the pictures it was published with, so
+ * a person reads, the Plan with a part of its diagram open and the result. A post keeps the pictures it was published with, so
  * these stand apart from the captures `npm run media:refresh` keeps current. Its first picture, `factory`, is
  * a copy of the website's own `product/factories`.
  *
@@ -47,7 +47,6 @@ async function openPart(page) {
 }
 
 const PICTURES = {
-  "plan-page": { moment: "plan-approve", show: (page) => scrollPageTo(page, drawnPage(page).locator("#screen-account h2"), 24) },
   "plan-diagram": { moment: "plan-approve", show: openPart },
   "result-page": { moment: "verify", show: async () => {} },
   factories: { moment: "plan-approve", show: builtInFactories, address: "#/factories", ready: (page) => page.getByTestId("factory-directory").waitFor() },

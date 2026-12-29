@@ -66,7 +66,7 @@ const guides = [
   "", "install/", "machines/", "first-task/", "work-in-your-agent/", "agents/native/", "agents/other/",
   "steps/plan/", "steps/implement/", "steps/verify/", "steps/pull-request/",
   "app/", "chat/", "artifacts/", "reference/code-health/", "memory/", "automations/",
-  "reference/commands/", "reference/settings/", "reference/files/", "reference/antivirus/",
+  "reference/commands/", "reference/settings/", "reference/files/",
 ];
 
 test("every guide renders its kit: no raw imports or tags, no placeholder, and a Next row", () => {
@@ -115,11 +115,11 @@ test("App screenshots come in both themes, each opening its own picture, and eve
   }
 });
 
-test("Chat sits under App and projects and leads with its workspace picture", () => {
+test("Chat sits under App and leads with its workspace picture", () => {
   const html = page("chat/");
   const categories = html.split(/(?=<li class="theme-doc-sidebar-item-category )/).slice(1);
   const getStarted = categories.find((item) => item.includes(">Get started<"));
-  const app = categories.find((item) => item.includes(">App and projects<"));
+  const app = categories.find((item) => item.includes(">App<"));
   assert.ok(getStarted && app, "Both sidebar categories must remain");
   assert.doesNotMatch(getStarted, /<a\b[^>]*href="\/docs\/chat"/);
   assert.match(app, /<a\b[^>]*href="\/docs\/chat"/);

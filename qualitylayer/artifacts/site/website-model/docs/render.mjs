@@ -5,7 +5,6 @@ import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync,
 import { dirname, join, posix, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Marked } from "marked";
-import { spansOf, withoutSpans } from "../../../../src/core/spans.ts";
 
 const folder = dirname(fileURLToPath(import.meta.url));
 const repository = resolve(folder, "../../../../..");
@@ -17,14 +16,15 @@ for (const name of readdirSync(guides, { recursive: true }).map((path) => path.r
   if (name.endsWith(".mdx") && name !== "reference/changelog.mdx") pages[name] = readFileSync(join(guides, name), "utf8");
 const assets = JSON.parse(readFileSync(join(folder, "assets.json"), "utf8"));
 const escape = (text) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
-const slug = (text) => withoutSpans(text, spansOf(text, /</, ">")).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const withoutTags = (text) => text.split("<").map((part, at) => at === 0 ? part : part.slice(part.indexOf(">") + 1)).join("");
+const slug = (text) => withoutTags(text).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const filename = (key) => key === "memory.mdx" ? "index.html" : key.replace(/\.mdx?$/, ".html").replaceAll("/", "--");
 const keyOf = (base) => Object.hasOwn(pages, `${base}.mdx`) ? `${base}.mdx` : null;
 const groups = [
   ["Get started", ["intro", "install", "machines", "first-task", "work-in-your-agent", "agents/native", "agents/other"]],
   ["Workflow", ["steps/plan", "steps/implement", "steps/verify", "steps/pull-request"]],
-  ["App and projects", ["app", "chat", "artifacts", "reference/code-health", "memory", "automations"]],
-  ["Reference", ["reference/commands", "reference/settings", "reference/files", "reference/antivirus"]],
+  ["App", ["app", "chat", "artifacts", "reference/code-health", "memory", "automations"]],
+  ["Reference", ["reference/commands", "reference/settings", "reference/files"]],
 ].map(([group, bases]) => [group, bases.map(keyOf).filter(Boolean)]);
 const title = (key) => key === "readme.md" ? "README" : /^title: (.+)$/m.exec(pages[key])[1].replace(/^"|"$/g, "");
 const navigation = (current) => groups.map(([group, keys]) => `<section><h2>${group}</h2>${keys.map((item) => `<a href="${filename(item)}"${item === current ? ' aria-current="page"' : ""}>${escape(title(item))}</a>`).join("")}${group === "Reference" ? `<a href="changelog.html"${current === "@changelog" ? ' aria-current="page"' : ""}>Changelog</a>` : ""}</section>`).join("");

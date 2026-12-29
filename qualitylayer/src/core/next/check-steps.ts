@@ -21,6 +21,7 @@ import {
   attemptStep,
   codeNow,
   commandOf,
+  pictureBuilds,
   pictureCommand,
   recordStep,
   type StepAttempt,
@@ -29,6 +30,13 @@ import {
 
 /** How many of the steps' commands run at once. */
 const LANES = 3
+
+/** What a step without a command of its own lacks, and the move that proves it. */
+const needOf = (id: string, pictured: boolean, shown: boolean): StepsReply["needs"][number] => ({
+  what: pictured ? `${id}'s picture is older than the code` : `${id} has no command for this code`,
+  move:
+    pictured || shown ? pictureCommand(id) : `qualitylayer check step ${id} -- <program> <args…>`,
+})
 
 /** The steps due by the command that proves them; the rest are named as standing or unnamed. */
 async function dueSteps(
@@ -46,6 +54,7 @@ async function dueSteps(
     now.revision ?? "",
   )
   const open = await unprovenSteps(ctx, task)
+  const pictures = await pictureBuilds(ctx, task)
   const due = new Map<string, ProofStep[]>()
   for (const step of steps) {
     const command = await commandOf(ctx, task, step)
@@ -53,14 +62,12 @@ async function dueSteps(
     else if (command !== "") due.set(command, [...(due.get(command) ?? []), step])
     else {
       const missing = open.find(({ id }) => id === step.id)
-      // A step the Plan proves by a picture has its proof once the picture is there.
-      if (missing === undefined && !runs.some((run) => run.step === step.id)) continue
-      reply.needs.push({
-        what: `${step.id} has no command for this code`,
-        move: missing?.shown
-          ? pictureCommand(step.id)
-          : `qualitylayer check step ${step.id} -- <program> <args…>`,
-      })
+      const ran = runs.some((run) => run.step === step.id)
+      // A step the Plan proves by a picture has its proof while the picture shows this code.
+      const pictured = missing === undefined && !ran
+      if (pictured && now.revision !== null && pictures.get(step.id)?.has(now.revision))
+        reply.stood.push(step.id)
+      else reply.needs.push(needOf(step.id, pictured, missing?.shown === true))
     }
   }
   return due
@@ -95,7 +102,7 @@ function wordsOf({ ran, stood, needs }: StepsReply): string {
       ? `Ran ${ran.length} command${ran.length === 1 ? "" : "s"}: ${red.length === 0 ? "all green" : `not proven: ${red.join(", ")}`}.`
       : "Nothing had to run.",
     stood.length > 0 && `${stood.length} still stood on this code.`,
-    needs.length > 0 && "`needs` names what has no command yet, with the move that proves it.",
+    needs.length > 0 && "`needs` names what cannot run by itself, with the move that proves it.",
     red.length > 0 &&
       `Fix the code, then run \`${CHECK_STEPS}\` again: what passed runs again only when the code moved.`,
   ]

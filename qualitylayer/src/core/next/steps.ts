@@ -63,6 +63,15 @@ export const pictureCommand = (step: string): string =>
 
 const BY_PICTURE = /^[*_\s]*by\s+(?:an?\s+)?(?:screenshot|picture)s?\b/i
 
+/** The builds each step has a recorded picture of. */
+export async function pictureBuilds(ctx: Ctx, task: Task): Promise<Map<string, Set<string>>> {
+  const builds = new Map<string, Set<string>>()
+  for (const row of await screenRows(ctx, task))
+    if (row.kind === "picture" && row.file !== null && row.step)
+      builds.set(row.step, (builds.get(row.step) ?? new Set()).add(row.buildRevision))
+  return builds
+}
+
 /**
  * The Plan's Done means steps whose latest recorded run is not green, in the Plan's order. Where the
  * point says it is proven by a screenshot, a picture recorded for the step is its run: a command could
@@ -73,11 +82,7 @@ export async function unprovenSteps(ctx: Ctx, task: Task): Promise<UnprovenStep[
   if (steps.length === 0) return []
   const latest = new Map<string, StepRun>()
   for (const run of await readStepRuns(ctx, task)) latest.set(run.step, run)
-  const pictured = new Set(
-    (await screenRows(ctx, task)).flatMap((row) =>
-      row.kind === "picture" && row.file !== null && row.step ? [row.step] : [],
-    ),
-  )
+  const pictured = await pictureBuilds(ctx, task)
   const byPicture = new Set(points.filter(({ how }) => BY_PICTURE.test(how)).map(({ n }) => n))
   return steps.flatMap(({ id, text, points: proves }) => {
     const shown = proves.some((n) => byPicture.has(n))

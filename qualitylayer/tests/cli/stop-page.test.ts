@@ -11,6 +11,7 @@ import { gateCmd } from "../../src/cli/commands/gate.ts"
 import { showStop } from "../../src/cli/commands/stop-shown.ts"
 import { startTaskCmd } from "../../src/cli/commands/task-start.ts"
 import { readTaskFactoryRun } from "../../src/core/factory-runtime/pin-store.ts"
+import { runCheckSteps } from "../../src/core/next/check-steps.ts"
 import { unprovenSteps } from "../../src/core/next/steps.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { recordEvidence } from "../../src/core/review/screens-record.ts"
@@ -184,4 +185,11 @@ test("a step the Plan proves by a screenshot is shown by its picture, never by a
       Buffer.from(pixel, "base64"),
     )
   expect((await unprovenSteps(ctx, task)).map(({ id }) => id)).toEqual(["A2"])
+  // The picture is of another build than the code now: it is due again, with the move that takes it.
+  const { needs, stood } = unwrap(await runCheckSteps(ctx, task))
+  expect(stood).not.toContain("A1")
+  expect(needs).toContainEqual({
+    what: "A1's picture is older than the code",
+    move: expect.stringContaining("--step A1"),
+  })
 })

@@ -12,7 +12,7 @@ import {
   ArtifactPageFrame,
   type ArtifactScroll,
 } from "./ArtifactPageFrame.tsx"
-import { scrollUnitMultiplier } from "./artifact-page-keys.ts"
+import { scrollAsAsked } from "./artifact-page-keys.ts"
 import {
   PREVIEW_SURFACE,
   type PreviewAsk,
@@ -218,14 +218,7 @@ function scrollPreviewViewport(
   onScroll: (scrollTop: number) => void,
 ) {
   if (!viewport) return
-  const left = scroll.x * scrollUnitMultiplier(scroll.unit, viewport.clientWidth, scale)
-  const top = scroll.y * scrollUnitMultiplier(scroll.unit, viewport.clientHeight, scale)
-  if (typeof viewport.scrollBy === "function") {
-    viewport.scrollBy({ left, top })
-  } else {
-    viewport.scrollLeft += left
-    viewport.scrollTop += top
-  }
+  scrollAsAsked(viewport, scroll, scale)
   onScroll(viewport.scrollTop)
 }
 

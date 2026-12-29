@@ -22,6 +22,7 @@ import {
   type LocatedPlace,
 } from "../../artifact/ArtifactPageFrame.tsx"
 import type { ArtifactHostValue } from "../../artifact/ArtifactPreview.tsx"
+import { scrollAsAsked } from "../../artifact/artifact-page-keys.ts"
 import { useViewportRoom } from "../../artifact/artifact-preview-hooks.ts"
 import { pageKey } from "../../artifact/edit/note-store.ts"
 import { SpotTools } from "../../artifact/edit/SpotTools.tsx"
@@ -466,6 +467,9 @@ export function DrawnPage({
     code: code.files,
     onCode: code.open,
     onSelection: setSelection,
+    // The page hands every wheel on. Left to WebKit, a mouse wheel stays in the frame, where nothing
+    // scrolls, as soon as a terminal is open beside it.
+    onScroll: (scroll) => scrollAsAsked(scrollerOf(box.current), scroll),
     onKey: (key) => key === "Escape" && writing.current && ask.handleEscape(),
     ...(ask.onMark !== undefined ? { onMark: ask.onMark } : {}),
   })

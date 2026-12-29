@@ -17,7 +17,7 @@ import {
   type LocatedPlace,
 } from "./ArtifactPageFrame.tsx"
 import { ArtifactStates } from "./ArtifactStates.tsx"
-import { scrollUnitMultiplier } from "./artifact-page-keys.ts"
+import { scrollAsAsked } from "./artifact-page-keys.ts"
 import type { EditSaid } from "./edit/frame-edit.ts"
 import { SpotTools } from "./edit/SpotTools.tsx"
 import type { PageEditor } from "./edit/use-page-editor.ts"
@@ -203,13 +203,9 @@ function StatesStrip({
 function usePageMoves(props: Props) {
   const { canvas, fragment, scale, paged, pages, entryPage, onSwitchPage, onLinkedSection } = props
   return {
-    onScroll: ({ x, y, unit }: ArtifactScroll) => {
+    onScroll: (scroll: ArtifactScroll) => {
       fragment.current = null
-      const el = canvas.current
-      el?.scrollBy?.({
-        left: x * scrollUnitMultiplier(unit, el.clientWidth, scale),
-        top: y * scrollUnitMultiplier(unit, el.clientHeight, scale),
-      })
+      scrollAsAsked(canvas.current, scroll, scale)
     },
     onPage: (name: string, section?: string) => {
       const target = paged ? pages.find((page) => page.page === name) : undefined

@@ -66,7 +66,11 @@ const APPROVED: Record<string, (ctx: Ctx, task: Task, gate: GateFile) => Promise
  */
 async function pickedNote(ctx: Ctx, task: Task, gate: GateFile | null): Promise<string> {
   const approved = gate === null ? undefined : await APPROVED[gate.target]?.(ctx, task, gate)
-  return `QualityLayer records this pick itself: run nothing for it and show the picker only once. ${approved ?? "Work each answer in and go on."}`
+  const words =
+    gate === null
+      ? ""
+      : ` Words of theirs beside a choice decide with it, and you read them: \`qualitylayer gate decide approve --asked "<their exact words>"\`, or \`changes "<what>"\`.`
+  return `QualityLayer records a plain pick itself: run nothing for it and show the picker only once.${words} ${approved ?? "Work each answer in and go on."}`
 }
 
 /** The part of `hook activity` that follows an answered picker: the pick recorded, and what it settles. */

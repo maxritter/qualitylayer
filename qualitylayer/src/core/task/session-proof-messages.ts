@@ -1,6 +1,5 @@
 import type { Ctx } from "../../ctx.ts"
 import { sessionAnswers } from "./session-proof-answers.ts"
-import { codexAnswers } from "./session-proof-codex-answers.ts"
 import { pickerCallsIn } from "./session-proof-hooked-calls.ts"
 import {
   claudeCommandWords,
@@ -128,8 +127,7 @@ export async function userMessages(
     const rows = await readSessionRecords(ctx, request, since)
     if (!rows) return null
     const found: (UserMessageProof | null)[] = messagesIn(rows, request)
-    const typed = request.agent === "codex" ? codexAnswers(rows, request) : []
-    for (const words of [...dialogWords(rows, request), ...typed]) {
+    for (const words of dialogWords(rows, request)) {
       const next = found.findIndex((m) => m !== null && m.recordedAt > words.recordedAt)
       found.splice(next < 0 ? found.length : next, 0, words)
     }

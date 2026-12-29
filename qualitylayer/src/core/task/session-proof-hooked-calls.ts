@@ -1,5 +1,6 @@
 import type { NativeAgent } from "../agents/ids.ts"
 import { answeredBy } from "./session-proof-answered-by.ts"
+import { verifiedCalls } from "./session-proof-codex-answers.ts"
 import { nativeCalls } from "./session-proof-native-calls.ts"
 import { hookedCallIds, stepOpencodePart } from "./session-proof-opencode.ts"
 import {
@@ -133,14 +134,22 @@ export function callIn(rows: Row[], agent: NativeAgent, id: string): Call | null
     if (stepped.abort) return null
     call = stepped.call
   }
-  return call
+  if (agent !== "codex" || call?.result !== undefined) return call
+  return verifiedCalls(rows).find((kept) => kept.id === id) ?? call
 }
+
+const pickerIds = (rows: Row[], agent: NativeAgent): string[] => [
+  ...new Set([
+    ...hookedCallIds(rows, agent),
+    ...(agent === "codex" ? verifiedCalls(rows).map(({ id }) => id) : []),
+  ]),
+]
 
 /** Every picker call a record holds, oldest first. */
 export const pickerCallsIn = (rows: Row[], agent: NativeAgent): NativeCall[] =>
   RECORDED_PICKERS.has(agent)
     ? nativeCalls(rows, agent)
-    : hookedCallIds(rows, agent).flatMap((id) => {
+    : pickerIds(rows, agent).flatMap((id) => {
         const call = callIn(rows, agent, id)
         return call === null ? [] : [{ id, ...call }]
       })

@@ -48,7 +48,8 @@ async function syncProofDigest(
   proof: SessionProof,
 ): Promise<boolean> {
   const digest = sessionInputDigest(proof.input)
-  if (digest === ref.inputDigest) return true
+  // What only names the choice taken cannot be compared with the whole dialog; the record alone counts.
+  if (digest === ref.inputDigest || proof.onlyTaken) return true
   if (ref.agent !== "claude-code" || proof.completionDigest !== ref.inputDigest) return false
   await updatePickerReferences(ctx, task, (refs) =>
     refs.map((known) => {
@@ -159,14 +160,17 @@ export async function reconcilePickerCompletions(
 ): Promise<PickerState> {
   const own = sessionIdentity(ctx.env)
   if (own && RECORD_ONLY.has(own.agent)) return await pickerStateFromRecord(ctx, host, own)
-  if (!own || !(await ctx.fs.exists(pickerRefFile(host)))) return emptyPickerState()
+  // Codex names the call only in its own record where its agent asks from a script.
+  const read =
+    own?.agent === "codex" ? await pickerStateFromRecord(ctx, host, own) : emptyPickerState()
+  if (!own || !(await ctx.fs.exists(pickerRefFile(host)))) return read
   const task = await activeBoundTask(ctx, host, own.id)
   if (!task) return emptyPickerState()
   try {
     const refs = (await readPickerReferences(ctx, task)).filter(
       (ref) => ref.agent === own.agent && ref.session === own.id,
     )
-    const state = emptyPickerState()
+    const state = { ...emptyPickerState(), recorded: read.recorded }
     const active = refs.filter((ref) => ctx.clock.now() - ref.seenAt < MAX_PICKER_AGE)
     state.expired = refs.length - active.length
     state.pending = state.expired

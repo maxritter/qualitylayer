@@ -1,61 +1,85 @@
+// The answers Codex keeps as given by the person (`verified_answer`), for its agent often asks from a
+// script: the record then holds no call that names the question or its choices.
+
 import {
   asObject,
+  contentText,
+  type NativeCall,
   parseStamp,
   type Row,
-  type SessionRequest,
-  type UserMessageProof,
 } from "./session-proof-types.ts"
 
 /** A script of the agent's, or a call of its own, that opens the dialog and waits for the person. */
 const ASKS = /request_user_input\s*\(/
 const NOTE = "user_note: "
+const NO_CHOICE = "None of the above"
 
-/** When the agent opened a dialog, in a row of its work; null in every other row. */
-function askedIn(row: Row): number | null {
+type Running = Map<string, { at: number; asks: boolean }>
+
+/** Keeps the agent's calls that still run. A script that let go of its turn runs on behind its output. */
+function follow(row: Row, running: Running): void {
   const call = row.type === "response_item" ? asObject(row.payload) : null
-  if (call?.type !== "custom_tool_call" && call?.type !== "function_call") return null
-  const asks =
-    /request_user_input$/.test(String(call.name)) || ASKS.test(String(call.input ?? call.arguments))
-  return asks ? parseStamp(row.timestamp) : null
+  if (typeof call?.call_id !== "string") return
+  if (call.type === "custom_tool_call" || call.type === "function_call") {
+    const at = parseStamp(row.timestamp)
+    const asks =
+      /request_user_input$/.test(String(call.name)) ||
+      ASKS.test(String(call.input ?? call.arguments))
+    if (at !== null) running.set(call.call_id, { at, asks })
+  } else if (
+    call.type === "function_call_output" ||
+    (call.type === "custom_tool_call_output" &&
+      !/^Script (?:is )?(?:still )?running\b/.test(contentText(call.output)))
+  )
+    running.delete(call.call_id)
 }
 
-/** What the person typed beside or instead of a choice; null where a choice itself holds the mark. */
-function noteOf(entry: Record<string, unknown> | null): string | null {
-  const { question, answer } = entry ?? {}
+/** When the dialog was opened at the earliest: by the calls that name it, else by any that waited then. */
+function openedAt(running: Running): number | null {
+  const calls = [...running.values()]
+  const asking = calls.filter(({ asks }) => asks)
+  const at = (asking.length > 0 ? asking : calls).map((call) => call.at)
+  return at.length > 0 ? Math.min(...at) : null
+}
+
+/** One answer: the question, the choice taken and the words typed; null where a mark of the agent's is in it. */
+function answerIn(value: unknown) {
+  const { question, answer } = asObject(value) ?? {}
   if (typeof question !== "string" || typeof answer !== "string") return null
-  // Codex adds the label of the choice taken to the question, so a mark the agent wrote shows there.
+  // Codex adds the choice taken to the question, so a mark the agent wrote into its label shows there.
   if (question.includes(NOTE.trim())) return null
   const at = `\n${answer}`.indexOf(`\n${NOTE}`)
-  return at < 0 ? null : answer.slice(at + NOTE.length).trim() || null
-}
-
-/** The words in one row of answers; none in any other row. */
-function wordsIn(row: Row, request: SessionRequest, recordedAt: number): UserMessageProof[] {
-  const { call_id: callId, questions } = asObject(row.payload) ?? {}
-  if (typeof callId !== "string" || !Array.isArray(questions)) return []
-  return questions.flatMap((value) => {
-    const entry = asObject(value)
-    const prompt = noteOf(entry)
-    const dialog = { callId, question: String(entry?.question) }
-    return prompt === null ? [] : [{ ...request, prompt, recordedAt, dialog }]
-  })
-}
-
-/**
- * What the person typed into Codex's question dialog, from the answers Codex itself keeps as given by
- * the person (`verified_answer`): the only trace where its agent asks from a script. The words count
- * from the first dialog the turn opened since the answer before, the earliest they can belong to.
- */
-export function codexAnswers(rows: readonly Row[], request: SessionRequest): UserMessageProof[] {
-  const found: UserMessageProof[] = []
-  let asked: number | null = null
-  for (const row of rows) {
-    asked ??= askedIn(row)
-    const kind = `${row.type}:${asObject(row.payload)?.type}`
-    if (kind === "retained_context:verified_answer" && asked !== null)
-      found.push(...wordsIn(row, request, asked))
-    if (kind === "retained_context:verified_answer" || kind === "event_msg:task_started")
-      asked = null
+  const label = (at < 0 ? answer : answer.slice(0, at)).trim() || NO_CHOICE
+  const typed = at < 0 ? [] : [answer.slice(at)]
+  const taken = question.lastIndexOf(`\n${label}: `)
+  return {
+    question: taken < 0 ? question : question.slice(0, taken),
+    options: taken < 0 ? [] : [{ label }],
+    answers: [label, ...typed],
   }
-  return found
+}
+
+/** The person's answers in this record as calls, each opened at the earliest it can have been. */
+export function verifiedCalls(rows: readonly Row[]): NativeCall[] {
+  const running: Running = new Map()
+  return rows.flatMap((row): NativeCall[] => {
+    follow(row, running)
+    const payload = asObject(row.payload)
+    if (row.type === "event_msg" && payload?.type === "task_started") running.clear()
+    if (row.type !== "retained_context" || payload?.type !== "verified_answer") return []
+    const recordedAt = openedAt(running)
+    running.clear()
+    const { call_id: id, questions } = payload
+    if (typeof id !== "string" || !Array.isArray(questions) || recordedAt === null) return []
+    const read = questions.map(answerIn).filter((entry) => entry !== null)
+    return [
+      {
+        ...{ id, recordedAt, by: "person", onlyTaken: true },
+        input: { questions: read.map(({ question, options }) => ({ question, options })) },
+        result: {
+          answers: Object.fromEntries(read.map(({ question, answers }) => [question, { answers }])),
+        },
+      },
+    ]
+  })
 }

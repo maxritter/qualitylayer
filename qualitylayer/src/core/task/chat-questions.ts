@@ -52,13 +52,25 @@ export async function terminalTaskFor(ctx: Ctx, session: string): Promise<Task |
   return fallbackTerminalTask(ctx, session)
 }
 
+const plainWords = (text: string) =>
+  text
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean)
+    .join(" ")
+
 export async function matchesChatQuestion(
   ctx: Ctx,
   q: Question,
   text: string,
   agent: string,
 ): Promise<boolean> {
-  const same = (value: string) => value.trim().toLowerCase() === text.trim().toLowerCase()
+  const asked = plainWords(text)
+  // An agent often leaves out the hint under the question, or a mark in it.
+  const same = (value: string) => {
+    const [first = ""] = value.trim().split("\n")
+    return asked.startsWith(plainWords(first)) && plainWords(value).startsWith(asked)
+  }
   if (same(q.question)) return true
   const matches = (adapted: ChatQuestions) =>
     adapted.calls.some(
@@ -79,10 +91,11 @@ const ESCAPES = new Set(["Tell me more", "Not sure"])
 /**
  * Whether the dialog offered QualityLayer's own choices for this question, all of them, with their labels
  * and no others: only then does a click decide an approval. Beside other questions the escapes may differ.
+ * Of a client that keeps only the choice taken, that one is QualityLayer's own.
  */
 export function offersOwnChoices(
   q: Question,
-  { agent, answers, by }: SessionProof,
+  { agent, answers, by, onlyTaken }: SessionProof,
   { offered = [] }: SessionAnswer,
 ): boolean {
   if (by === "nobody") return false
@@ -92,9 +105,12 @@ export function offersOwnChoices(
       .filter((label) => answers.length === 1 || !ESCAPES.has(label))
       .sort()
       .join("\n")
-  return (["current", "v7"] as const).some(
-    (format) => read(offeredLabels(q, agent, format)) === read(offered),
-  )
+  return (["current", "v7"] as const).some((format) => {
+    const own = offeredLabels(q, agent, format)
+    if (onlyTaken)
+      return offered.length === 1 && own.some((label) => read([label]) === read(offered))
+    return read(own) === read(offered)
+  })
 }
 
 /**

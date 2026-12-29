@@ -112,6 +112,7 @@ function buildVerifiedProof(
     input: call.input,
     answers,
     ...(call.by === undefined ? {} : { by: call.by }),
+    ...(call.onlyTaken ? { onlyTaken: true as const } : {}),
   }
   if (
     request.agent === "claude-code" &&

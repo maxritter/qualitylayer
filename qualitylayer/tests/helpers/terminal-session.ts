@@ -143,21 +143,41 @@ export async function terminalSession(
       })
       let rows: unknown[]
       if (agent === "codex")
+        // Its agent asks through a helper kept from an earlier script: only Codex's own answer says what.
         rows = [
           {
             type: "response_item",
             timestamp: new Date(at).toISOString(),
             payload: {
-              type: "function_call",
-              name: tool,
-              arguments: JSON.stringify(input),
-              call_id: id,
+              ...{ type: "custom_tool_call", name: "exec", call_id: `call-${id}` },
+              input: `await eval(load("ask"))(${JSON.stringify(question.id ?? "")})`,
+            },
+          },
+          {
+            type: "retained_context",
+            timestamp: new Date(at + 1).toISOString(),
+            payload: {
+              ...{ type: "verified_answer", call_id: id },
+              questions: [
+                typed
+                  ? {
+                      question: question.question,
+                      answer: `None of the above\nuser_note: ${label}`,
+                    }
+                  : {
+                      question: `${question.question}\n${label}: Its description.`,
+                      answer: label,
+                    },
+              ],
             },
           },
           {
             type: "response_item",
             timestamp: new Date(at + 1).toISOString(),
-            payload: { type: "function_call_output", call_id: id, output: JSON.stringify(answer) },
+            payload: {
+              ...{ type: "custom_tool_call_output", call_id: `call-${id}` },
+              output: [{ type: "input_text", text: "Script completed\n" }],
+            },
           },
         ]
       else if (agent === "pi")

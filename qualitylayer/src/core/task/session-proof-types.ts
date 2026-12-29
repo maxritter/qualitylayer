@@ -23,6 +23,8 @@ export type SessionProof = {
   completionDigest?: string
   /** Unsaid where the record names someone else, or no one. */
   by?: AnsweredBy
+  /** The client kept the choice taken, not the others it offered. */
+  onlyTaken?: true
 }
 export type SessionRequest = { agent: NativeAgent; session: string; cwd?: string }
 export type UserMessageProof = SessionRequest & {
@@ -39,6 +41,7 @@ export type Call = {
   recordedAt: number | null
   questions?: unknown
   by?: AnsweredBy
+  onlyTaken?: true
 }
 export type NativeCall = Call & { id: string }
 

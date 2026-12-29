@@ -40,6 +40,7 @@ export function ownHookCall(ctx: Ctx, args: string[]): { args: string[]; ctx: Ct
 }
 
 const SUBCOMMANDS = new Map<string, (ctx: Ctx, args: string[]) => Promise<number>>([
+  ["prompt", dispatchPrompt],
   ["activity", (ctx, args) => activityHook(ctx, args[1])],
   [
     "picker",
@@ -103,14 +104,15 @@ export async function hookCmd(given: Ctx, called: string[]): Promise<number> {
   const { ctx, args } = own
   const run = SUBCOMMANDS.get(args[0] ?? "")
   if (run !== undefined) return run(ctx, args)
-  if (args[0] !== "prompt") {
-    // Until version 17: running App sessions can still call hooks retired after launch.
-    if (launch && hooked && hooked === invokingAgent(given, called) && args[0]) return 0
-    console.error(
-      "usage: qualitylayer hook prompt | hook activity | hook picker | hook ask | hook approve | hook live | hook stop | hook memory-compact  (read the agent's hook JSON)",
-    )
-    return 1
-  }
+  // Until version 17: running App sessions can still call hooks retired after launch.
+  if (launch && hooked && hooked === invokingAgent(given, called) && args[0]) return 0
+  console.error(
+    "usage: qualitylayer hook prompt | hook activity | hook picker | hook ask | hook approve | hook live | hook stop | hook memory-compact  (read the agent's hook JSON)",
+  )
+  return 1
+}
+
+async function dispatchPrompt(ctx: Ctx, args: string[]): Promise<number> {
   const promptAgent = detectAgent(ctx.env)
   if (promptAgent === "cursor") await cursorPromptHook(ctx, args)
   else if (promptAgent === "copilot") await asAdditionalContext(() => promptHook(ctx, args))

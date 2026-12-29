@@ -4,9 +4,11 @@
 
 import { marked } from "marked"
 import { memo, useRef, useState } from "react"
+import { picturesIn, withPictures } from "../../core/ship/pr-picture-names.ts"
 import type { Evidence } from "../api.ts"
 import type { ExportWriter } from "../export/ShareCard.tsx"
 import { BarTools } from "../shell/bar-slots.tsx"
+import { useEvidenceSources } from "../steps/evidence-pictures.ts"
 import { useSectionViewing } from "../viewing.tsx"
 import { AGENTS_SLUG, AgentsPart } from "./AgentsPart.tsx"
 import { agentsPathOf, type Rasterise, type StepFile } from "./copy-out.ts"
@@ -158,8 +160,10 @@ export function DocReader({
   inBar = false,
   bare = false,
 }: Props) {
+  const pictures = useEvidenceSources(picturesIn(markdown), loadEvidence)
   const { copied, blocks, folds, passageSections } = useReaderDocument({
     markdown,
+    drawn: withPictures(markdown, (file) => pictures.get(file)),
     hide,
     unfolded,
     drawsArtifacts: artifacts !== undefined,

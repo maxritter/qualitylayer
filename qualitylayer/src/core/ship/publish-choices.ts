@@ -69,7 +69,7 @@ export function thereWords(there: There, branch: string, host: string): string |
 
 /** Approved files that may hold more than this task's work, said before a commit takes them. */
 export const unsureWords = (files: string[]): string =>
-  `Not certain to be only this task's work: ${names(files)}. Changed or staged before the build, or by nobody on record.`
+  `Not certain to be only this task's work: ${names(files)}. They were changed before the build began, or another task was at work here since.`
 
 /** Commits made after the approval that the request leaves out. */
 export const laterWords = (count: number): string =>

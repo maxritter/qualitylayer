@@ -103,6 +103,7 @@ export function StopDocument({
         theme={live?.theme ?? "light"}
         loadArtifact={live?.loadArtifact ?? (() => Promise.reject(new Error("Not available")))}
         artifacts={{ open: live?.openArtifact, stills: true }}
+        {...(live ? { loadEvidence: live.loadEvidence } : {})}
         {...(mark !== undefined
           ? { onMark: (said) => mark({ ...said, source: source ?? markdown }) }
           : {})}

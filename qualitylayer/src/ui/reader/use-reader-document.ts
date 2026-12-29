@@ -21,20 +21,23 @@ function passageSectionsOf(plain: readonly PlainBlock[]): Map<string, string> {
 
 export function useReaderDocument({
   markdown,
+  drawn,
   hide,
   unfolded,
   drawsArtifacts,
   stepFile,
 }: {
   markdown: string
+  /** The same text with its recorded pictures in place. */
+  drawn: string
   hide: readonly string[] | undefined
   unfolded: boolean
   drawsArtifacts: boolean
   stepFile: StepFile | undefined
 }) {
   const plain = useMemo(
-    () => toBlocks(markdown, { artifacts: drawsArtifacts }),
-    [markdown, drawsArtifacts],
+    () => toBlocks(drawn, { artifacts: drawsArtifacts }),
+    [drawn, drawsArtifacts],
   )
   const stepTask = stepFile?.task
   const stepId = stepFile?.step

@@ -4,12 +4,15 @@
 // commit holds, keeps what each held at the approval, and finds the commit that later takes them in.
 // Everything that pushes, lands or shows an approved change asks here. Git and the disk only.
 
+import { stat } from "node:fs/promises"
+import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { freshFinalContext } from "../gate/gate-phase.ts"
 import { effectiveBase } from "../git/base.ts"
 import { readBuildStart } from "../git/build-start.ts"
 import { editedByTask, taskFiles } from "../git/task-change.ts"
-import { readmeFrontmatter, type Task } from "../task/store.ts"
+import type { RepoRef } from "../paths.ts"
+import { listTasks, readmeFrontmatter, type Task } from "../task/store.ts"
 import { dirtyPaths, gitRows, literal, SOURCE } from "./change-paths.ts"
 import { type Content, type Contents, contentsNow, missingIn } from "./file-contents.ts"
 
@@ -63,14 +66,25 @@ export async function approvedChange(ctx: Ctx, task: Task, head: string): Promis
 }
 
 /**
- * Of the task's files, the ones that were changed or staged already when its build began here, and the
- * ones no session of it is known to have written.
+ * Of the task's files, the ones that were changed or staged already when its build began here. Where
+ * another task was at work in this checkout since, also the ones no session of this task is known to have
+ * written: an agent's shell leaves no record, so alone that says nothing.
  */
 async function unsureOf(ctx: Ctx, task: Task, files: string[]): Promise<string[]> {
   const start = await readBuildStart(ctx, task)
-  const edited = new Set(await editedByTask(ctx, task))
   const before = new Set([...Object.keys(start?.state ?? {}), ...(start?.staged ?? [])])
+  const alone = start !== null && !(await othersSince(ctx, task, start.at))
+  const edited = new Set(alone ? files : await editedByTask(ctx, task))
   return files.filter((path) => before.has(path) || !edited.has(path))
+}
+
+/** Whether another task of this checkout did anything since `at`, by its own log. */
+async function othersSince(ctx: Ctx, task: Task, at: number): Promise<boolean> {
+  const tasks = await listTasks(ctx, { root: task.repoRoot, id: task.repoId } as RepoRef)
+  const logs = tasks
+    .filter(({ slug }) => slug !== task.slug)
+    .map(({ runtimeDir }) => stat(join(runtimeDir, "events.ndjson")).catch(() => null))
+  return (await Promise.all(logs)).some((log) => log !== null && log.mtimeMs >= at)
 }
 
 /**

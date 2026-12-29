@@ -110,7 +110,7 @@ describe("the commit", () => {
     // What lay there stays out unless a session of the task wrote it; what may be another's is said.
     const { files, unsure } = await facts()
     expect(files.map(({ path }) => path)).toEqual(["calc.py", "mine/new.txt"])
-    expect(unsure).toEqual(["calc.py", "mine/new.txt"])
+    expect(unsure).toEqual(["calc.py"])
     await git("reset", "--quiet", "--hard")
     await rm(at("mine"), { recursive: true })
     await approved()

@@ -13,14 +13,14 @@ import { readmeFrontmatter, type Task } from "../task/store.ts"
 export const BUILD_COMMITS = ["--first-parent", "--no-merges"]
 
 /** The branches a repository's main line goes by, in the order they are tried. */
-const MAIN_LINES = ["main", "master", "trunk", "dev", "develop"]
+export const MAIN_LINES = ["main", "master", "trunk", "dev", "develop"]
 
-async function out(ctx: Ctx, cwd: string, args: string[]): Promise<string | null> {
+export async function out(ctx: Ctx, cwd: string, args: string[]): Promise<string | null> {
   const result = await ctx.git.run(cwd, args)
   return result.code === 0 && result.stdout.trim() !== "" ? result.stdout.trim() : null
 }
 
-const isAncestor = async (ctx: Ctx, cwd: string, older: string, newer: string) =>
+export const isAncestor = async (ctx: Ctx, cwd: string, older: string, newer: string) =>
   (await ctx.git.run(cwd, ["merge-base", "--is-ancestor", older, newer])).code === 0
 
 /** Workflow-record commits carry no new source, including on a main-line or recorded-base ref. */
@@ -54,29 +54,6 @@ export async function mainLine(ctx: Ctx, cwd: string): Promise<string | null> {
     for (const ref of [`refs/heads/${name}`, `refs/remotes/origin/${name}`])
       if ((await out(ctx, cwd, ["rev-parse", "--verify", "--quiet", ref])) !== null) return name
   return null
-}
-
-/**
- * Where a checkout's own branch left the branch it goes into, for a build that is under way there: of
- * the main lines and `also`, the one that shares the newest commit with HEAD.
- */
-export async function branchPoint(
-  ctx: Ctx,
-  cwd: string,
-  own: string | null,
-  also?: string,
-): Promise<{ base: string; base_ref: string } | null> {
-  const names = [await mainLine(ctx, cwd), also ?? null, ...MAIN_LINES]
-  const points: { base: string; base_ref: string }[] = []
-  for (const name of new Set(names))
-    for (const ref of [`refs/heads/${name}`, `refs/remotes/origin/${name}`]) {
-      const base = name === own ? null : await out(ctx, cwd, ["merge-base", "HEAD", ref])
-      const newest = points.at(-1)?.base
-      if (name === null || base === null || base === newest) continue
-      if (newest === undefined || (await isAncestor(ctx, cwd, newest, base)))
-        points.push({ base, base_ref: name })
-    }
-  return points.at(-1) ?? null
 }
 
 /**
@@ -134,7 +111,12 @@ export async function effectiveBase(
     typeof recorded.base_ref === "string" && recorded.base_ref !== ""
       ? recorded.base_ref
       : await mainLine(ctx, cwd)
-  const point = ref !== null ? await meetingPoint(ctx, cwd, ref, target) : null
+  let point = ref !== null ? await meetingPoint(ctx, cwd, ref, target) : null
+  // A stacked branch meets the main line later than its own base once that base was merged there.
+  const main = await mainLine(ctx, cwd)
+  const landed = main !== null && main !== ref ? await meetingPoint(ctx, cwd, main, target) : null
+  if (point !== null && landed !== null && (await isAncestor(ctx, cwd, point, landed)))
+    point = landed
   if (sha === null) return point
   if (point === null) return sha
   // The main line moved and was brought in (a rebase or a merge) only when its meeting point is

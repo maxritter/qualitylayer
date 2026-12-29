@@ -5,7 +5,8 @@
 
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { patchReadme, readmeFrontmatter, type Task } from "../task/store.ts"
-import { branchPoint, mainLine } from "./base.ts"
+import { mainLine } from "./base.ts"
+import { branchPoint } from "./branch-point.ts"
 import { currentBranch, headSha } from "./repo.ts"
 
 function gitFailed(what: string, stderr: string): Result<never> {

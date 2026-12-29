@@ -126,15 +126,20 @@ type StopAt = {
   unsure: boolean
   step: NonNullable<Awaited<ReturnType<typeof activeAutonomousStep>>>
   slug: string
+  /** The turn goes on because this guard sent it on. */
+  again: boolean
 }
 
 /** The decision inside an unfinished step. An agent that may be waiting is asked once, never called stopped. */
 function decide(state: StopGuardState, at: StopAt): StopGuardDecision {
-  const { record, fingerprint, unsure, step, slug } = at
+  const { record, fingerprint, unsure, step, slug, again } = at
   const stops = (reason: string, halt: StopCause): StopGuardDecision =>
     unsure ? { action: "allow", reason: "own-background-work" } : { action: "allow", reason, halt }
   if (state.off !== null)
     return stops(`person-${state.off}`, { kind: state.held ? "asked" : "answered" })
+  // It was asked in this turn whether it waits, and ending the turn again is the answer: what its
+  // command records meanwhile is no reason to ask once more.
+  if (unsure && again && state.askedWait) return stops("waits", { kind: "unfinished" })
   if (state.record !== null && state.record !== record) state.continuations = 0
   if (state.continuations >= MAX_CONTINUATIONS_PER_TURN)
     return stops("per-turn-cap", { kind: "unfinished" })
@@ -143,6 +148,7 @@ function decide(state: StopGuardState, at: StopAt): StopGuardDecision {
     return stops("no-progress-or-oscillation", { kind: "unfinished" })
   state.continuations += 1
   state.record = record
+  state.askedWait = unsure
   state.seenFingerprints[fingerprint] = visits + 1
   const waits = unsure
     ? " If you are waiting for your own background command, end your turn again: its end wakes you."
@@ -175,7 +181,13 @@ async function decideInStep(
     return { action: "allow", reason: "own-background-work" }
   const progress = await richWorkflowProgress(ctx, task, unsure)
   return mutateState(ctx, task, session, (state) =>
-    decide(state, { ...progress, unsure, step, slug: task.slug }),
+    decide(state, {
+      ...progress,
+      unsure,
+      step,
+      slug: task.slug,
+      again: payload.stop_hook_active === true,
+    }),
   )
 }
 

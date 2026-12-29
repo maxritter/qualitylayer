@@ -136,8 +136,8 @@ test("an agent with its own command open is asked once whether it waits, again a
         })
       ).stdout.trim()
     const command = { id: "b1", type: "shell", status: "running", command: "bun test > out.log" }
-    const stop = (open = true) =>
-      hook("live", { hook_event_name: "Stop", background_tasks: open ? [command] : [] })
+    const stop = (open = true, more = {}) =>
+      hook("live", { hook_event_name: "Stop", background_tasks: open ? [command] : [], ...more })
     const asks = "waiting for your own background command"
 
     await writeFile(join(f.repo, "out.log"), "1\n")
@@ -166,6 +166,15 @@ test("an agent with its own command open is asked once whether it waits, again a
       expect(await stop(), text).toContain(asks)
       expect(await stop(), text).toBe("")
     }
+    // Asked in this turn, ending it again is the answer, whatever its command recorded meanwhile.
+    await writeFile(join(f.repo, "feature.ts"), "export const v = 3\n")
+    expect(await stop()).toContain(asks)
+    await writeFile(join(f.repo, "feature.ts"), "export const v = 4\n")
+    expect(await stop(true, { stop_hook_active: true })).toBe("")
+    // QualityLayer's own checks always end: nothing is asked.
+    await writeFile(join(f.repo, "feature.ts"), "export const v = 5\n")
+    const checks = [{ ...command, command: "qualitylayer check steps" }]
+    expect(await stop(true, { background_tasks: checks })).toBe("")
 
     // Nothing open: the guard as always, up to the pause it tells the person.
     const alone = await stop(false)

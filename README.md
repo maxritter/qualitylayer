@@ -73,13 +73,13 @@ Windows PowerShell:
 irm https://qualitylayer.dev/install.ps1 | iex
 ```
 
-Then choose **+ New → Task** in the App, or ask your agent in any terminal or IDE. QualityLayer runs only when you ask for it:
+Then choose **+ New → Task** in the App, or ask your agent. QualityLayer runs only when you ask for it:
 
 ```text
 Using QualityLayer, add a dark mode that follows the system setting.
 ```
 
-Our recommended companion is [Herdr Desktop](https://herdr.dev/): its [side panel](https://qualitylayer.dev/docs/work-in-your-agent#herdr) puts tasks and artifacts beside your agent. [Orca](https://orca.dev/) and [T3 Code](https://t3.codes/) work too.
+**Work where you like:** in the QualityLayer App, your own terminal or IDE, or the app of your agent, such as Claude Code, Codex or Antigravity. We recommend [Herdr Desktop](https://herdr.dev/) as a companion: its [side panel](https://qualitylayer.dev/docs/work-in-your-agent#herdr) puts tasks and artifacts beside your agent. [Orca](https://orca.dev/), [T3 Code](https://t3.codes/) and others work just as well.
 
 [Install guide](https://qualitylayer.dev/docs/install) · [First task](https://qualitylayer.dev/docs/first-task) · [Permissions](https://qualitylayer.dev/docs/reference/settings#permissions) · [Privacy](https://qualitylayer.dev/docs/reference/files#privacy) · [Agent skills](https://qualitylayer.dev/docs/agents/native#the-six-skills) · [Uninstall](https://qualitylayer.dev/docs/install#uninstall)
 

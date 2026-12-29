@@ -6,6 +6,17 @@ import { lowered, type PrWatch, speaks, watchWords } from "./pr-watch-words.ts"
 
 export { type PrWatch, type PrWatchState, watchWords } from "./pr-watch-words.ts"
 
+/**
+ * Whether `gh` can read this request. One opened on another host is an address the task keeps: nothing
+ * asks that host, so nothing is known of its checks, its comments or its merge.
+ */
+export const readByGh = (url: string): boolean =>
+  /^https:\/\/[^\s/]+\/[^\s/]+\/[^\s/]+\/pull\/\d+\/?$/.test(url)
+
+/** A request nobody reads here, said to the agent and the person. */
+export const unreadWords = (url: string): string =>
+  `The pull request is at ${url}. QualityLayer does not read that host: its checks, comments and merge show only there.`
+
 /** What of the pull request waits on the person, in counts. */
 export type PrWaiting = {
   /** Review threads nobody on this side has answered. */

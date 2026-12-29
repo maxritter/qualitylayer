@@ -169,6 +169,41 @@ test("after the approval the chat still decides its own task: a later edit, then
   const pushed = (await shop.git("--git-dir", bare, "branch", "--list", "ql/*")).trim()
   expect(await shop.git("--git-dir", bare, "show", `${pushed}:mean.py`)).toBe("second\n")
   expect(await shop.git("--git-dir", bare, "rev-list", "--count", "main")).toBe("1\n")
+
+  // The same repository behind an invented Bitbucket, whose ssh is a shell script (none on Windows).
+  if (process.platform === "win32") return
+  const ssh = join(w.root, "bin", "ssh")
+  await mkdir(join(w.root, "bin"), { recursive: true })
+  await writeFile(
+    ssh,
+    `#!/bin/sh\ncase "$*" in *BatchMode=yes*upload-pack*) exec git-upload-pack "${bare}";; esac\nexit 1\n`,
+  )
+  await chmod(ssh, 0o755)
+  await shop.git("config", "core.sshCommand", ssh)
+  await shop.git("remote", "set-url", "origin", "git@bitbucket.acme.example:shop/web.git")
+  const status = async () => {
+    const result = await shipCmd(ctx, ["status"])
+    return result.ok ? (result.terminalText ?? "") : result.error.message
+  }
+  // Nobody pushed there from here, and yet the branch is there.
+  expect(await status()).toContain(`${pushed} is at the approved commit on bitbucket.acme.example`)
+  expect(await status()).toMatch(/opens no requests on bitbucket\.acme\.example.*`bkt`.*--opened/)
+  const requests = "projects/SHOP/repos/web/pull-requests"
+  const open = (address: string) =>
+    shipCmd(ctx, ["create", "--opened", address, "--asked", "mach einen PR dafür auf"])
+  for (const address of [
+    `http://bitbucket.acme.example/${requests}/7`,
+    `https://bitbucket.acme.example.evil.example/${requests}/7`,
+    `https://me:secret@bitbucket.acme.example/${requests}/7`,
+    "https://bitbucket.acme.example/projects/SHOP/repos/other/pull-requests/7",
+    `javascript:alert(1)//bitbucket.acme.example/${requests}/7`,
+  ])
+    expect(await why(open(address)), address).toContain("Nothing was kept")
+  const url = `https://bitbucket.acme.example/${requests}/7`
+  expect(await open(`${url}/overview?from=mail#top`)).toMatchObject({ data: { url, number: 7 } })
+  const kept = await status()
+  expect(kept).toContain(`The pull request is at ${url}. QualityLayer does not read that host`)
+  expect(kept).not.toMatch(/is open|passed|Merged/)
 })
 
 test("rename works at every step and changes the title alone", async () => {

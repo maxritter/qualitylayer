@@ -1,11 +1,12 @@
 // `gate decide approve` on a change that is approved already: the commits or edits made since, as
-// Approve change in the App does. The person's words count from when the last of them was made.
+// *Changes since your approval* in the App does. The person's words count from when the last of them was made.
 
 import { dirname, join } from "node:path"
 import { approveChange, type LandingState, landingView } from "../../core/ship/landing.ts"
 import { pendingHead } from "../../core/ship/landing-pending.ts"
 import { readPullRequestRecord } from "../../core/ship/pr-record.ts"
-import { publishFacts } from "../../core/ship/publish-facts.ts"
+import { requestWords } from "../../core/ship/publish-choices.ts"
+import { openedByHand, publishFacts } from "../../core/ship/publish-facts.ts"
 import type { Task } from "../../core/task/store.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { personDecides } from "./person-words.ts"
@@ -58,6 +59,6 @@ export async function approveLater(
   return ok({
     task: task.slug,
     decision: "approved",
-    message: `What was made since the approval is approved too. When their words ask for the pull request, run \`qualitylayer ship create --task ${task.slug} --asked "<their exact words>"\` now.`,
+    message: `What was made since the approval is approved too. When their words ask for the pull request, ${requestWords(task.slug, await openedByHand(ctx, task))}`,
   })
 }

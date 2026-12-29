@@ -51,6 +51,13 @@ export async function revisionBase(
   throw new Error(`git could not read ${at.path} at ${at.revision}: ${read.stderr || read.code}`)
 }
 
+/** The revision a change starts at: where it left its base. */
+export async function diffStart(ctx: Ctx, root: string, base: string | null): Promise<string> {
+  if (!base) return "HEAD"
+  const merged = await ctx.git.run(root, ["merge-base", base, "HEAD"])
+  return merged.code === 0 && merged.stdout.trim() !== "" ? merged.stdout.trim() : base
+}
+
 /** Base files read side by side; each may be a git process. */
 const BASE_READS = 16
 

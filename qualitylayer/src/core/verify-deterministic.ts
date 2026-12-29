@@ -193,7 +193,7 @@ export async function runDeterministicVerify(
     runDeterministicChecks(ctx, repoRoot, task, options, timeoutMs),
     securityOff
       ? Promise.resolve<ScanResult[]>([])
-      : scanEverywhere(ctx, { root: repoRoot, paths: diff.allFiles }, second, {
+      : scanEverywhere(ctx, { root: repoRoot, paths: diff.allFiles, base: diff.base }, second, {
           off: false,
           advisories: config?.securityScans.advisories ?? "online",
           ...(scans ? { only: scans } : {}),

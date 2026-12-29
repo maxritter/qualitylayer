@@ -3,6 +3,7 @@
 // other stage's. Read from the task's own `pull-request.json`, which the server keeps current while a
 // window is open.
 
+import { readByGh } from "../../../core/ship/pr-words.ts"
 import type { Api, TaskDetail } from "../../api.ts"
 import { useNow } from "../../hooks.ts"
 import { PullRequestTurn } from "../../turn/PullRequestTurn.tsx"
@@ -10,8 +11,11 @@ import { pullRequestItems } from "../progress/pull-request-items.ts"
 import { StageList } from "../progress/StageList.tsx"
 
 /** Where the pull request is read on the web, as its links name it. */
-export const forgeNameOf = (url: string): string =>
-  /bitbucket/i.test(url) ? "Bitbucket" : "GitHub"
+export function forgeNameOf(url: string): string {
+  if (/bitbucket/i.test(url)) return "Bitbucket"
+  if (/gitlab/i.test(url)) return "GitLab"
+  return url === "" || readByGh(url) ? "GitHub" : (URL.parse(url)?.host ?? "its host")
+}
 
 export function PullRequestList({
   task,
@@ -43,7 +47,11 @@ export function PullRequestList({
           <p className="sl-empty">{forgeNameOf(life.url)} has reported no checks yet.</p>
         ) : null
       ) : (
-        <p className="sl-now">The pull request is not followed here: gh is not installed.</p>
+        <p className="sl-now">
+          {life.url === "" || readByGh(life.url)
+            ? "The pull request is not followed here: gh is not installed."
+            : `Checks and comments show on ${forgeNameOf(life.url)} only.`}
+        </p>
       )}
     </div>
   )

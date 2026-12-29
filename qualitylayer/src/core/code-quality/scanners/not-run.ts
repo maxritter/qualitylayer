@@ -37,16 +37,24 @@ export function scansNotRun(results: readonly ScanResult[]): string | null {
 export const setupHint = (words: string): string =>
   words.includes("not installed") ? " · run qualitylayer quality setup" : ""
 
+/** `none found`, `2 findings` or `none new, 1 there before`: what was found already is never "none found". */
+export function foundWords(results: readonly ScanResult[]): string {
+  const found = results.reduce((sum, { findings }) => sum + findings.length, 0)
+  const old = results.reduce((sum, { before = [] }) => sum + before.length, 0)
+  const words = found === 0 ? "none" : `${found} ${found === 1 ? "finding" : "findings"}`
+  if (old === 0) return found === 0 ? "none found" : words
+  return `${found === 0 ? "none new" : words}, ${old} there before`
+}
+
 /** A deterministic check's security results in a few words. */
 export function securityWords(results: readonly ScanResult[]): string {
   const due = results.filter((result) => result.state !== "off")
   if (due.length === 0) return "security off"
-  const found = due.reduce((sum, result) => sum + result.findings.length, 0)
   const missed = scansNotRun(due)
   const ran = due.filter((result) => result.state !== "not_needed" && !didNotRun(result))
   const partly = ran.filter((result) => result.notChecked.length > 0).length
   const words = [
-    ran.length > 0 || missed === null ? `${found} finding(s)` : "",
+    ran.length > 0 || missed === null ? foundWords(due) : "",
     missed ?? "",
     partly > 0 ? `${partly} not fully checked` : "",
   ]

@@ -1,15 +1,14 @@
 // `ship create`: the App's Create pull request sheet by command. The same facts, the same defaults and
-// the same three steps (core/ship/publish.ts), each bound to what the facts showed.
+// the same three steps (core/ship/publish.ts), each bound to what the facts showed. `--opened` keeps the
+// address of a request that was opened on its host itself.
 
 import { resolve } from "node:path"
-import { FINAL, readGate } from "../../core/gate/gate-types.ts"
 import { WorkflowStateBusy } from "../../core/lock-busy.ts"
 import { aboutTask } from "../../core/run/asked-about.ts"
 import { personAsked } from "../../core/run/person-asked.ts"
 import { withoutPictures } from "../../core/ship/pr-picture-names.ts"
 import { type PublishInput, type PublishStep, publishStep } from "../../core/ship/publish.ts"
 import {
-  canCreatePullRequest,
   configuredReviewersOf,
   defaultTargetBranch,
   draftFirst,
@@ -27,12 +26,12 @@ import type { Task } from "../../core/task/store.ts"
 import { titleInFull } from "../../core/task/store-title.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import type { TaskDetail } from "../../server/api.ts"
-import { refuseArchived } from "../../server/api-projects.ts"
 import { strictArgs } from "./shared.ts"
+import { keepAddress, readyForRequest } from "./ship-opened.ts"
 import { shownTask } from "./ship-status.ts"
 
 export const SHIP_CREATE_USAGE =
-  'qualitylayer ship create [--draft | --ready] [--base <branch>] [--branch <new branch>] [--title "<title>"] [--body-file <markdown>] [--no-screenshots] [--message-file <commit message>] [--reviewers <a,b>] --asked "<the person\'s words>"'
+  'qualitylayer ship create [--draft | --ready] [--base <branch>] [--branch <new branch>] [--title "<title>"] [--body-file <markdown>] [--no-screenshots] [--message-file <commit message>] [--reviewers <a,b>] --asked "<the person\'s words>" · qualitylayer ship create --opened <address> --asked "<the person\'s words>"   (the request is open on its host already: keep its address)'
 
 const bad = (message: string) => err({ code: "bad_args", message })
 
@@ -48,14 +47,24 @@ type Fields = PublishInput & {
 
 function parseChoices(args: string[]): Result<Choices> {
   const parsed = strictArgs(args, SHIP_CREATE_USAGE, {
-    values: ["base", "branch", "title", "body-file", "message-file", "reviewers", "asked"],
+    values: [
+      "base",
+      "branch",
+      "title",
+      "body-file",
+      "message-file",
+      "reviewers",
+      "asked",
+      "opened",
+    ],
     switches: ["draft", "ready", "no-screenshots"],
     max: 0,
   })
   if (!parsed.ok) return parsed
-  return parsed.data.on("draft") && parsed.data.on("ready")
-    ? bad(`usage: ${SHIP_CREATE_USAGE}`)
-    : parsed
+  const { values, on } = parsed.data
+  const given = args.filter((arg) => arg.startsWith("--") && arg !== "--asked").length
+  const wrong = (on("draft") && on("ready")) || (values.opened !== undefined && given > 1)
+  return wrong ? bad(`usage: ${SHIP_CREATE_USAGE}`) : parsed
 }
 
 /** The task as its page shows it, once the words that ask for its pull request are the person's. */
@@ -75,21 +84,9 @@ async function askedFor(ctx: Ctx, quote: string | undefined) {
 
 /** The approved change as the sheet shows it, or why there is nothing to create now. */
 async function shownFacts(ctx: Ctx, task: Task, detail: TaskDetail): Promise<Result<PublishFacts>> {
-  const open = await refuseArchived(ctx, task, "creating its pull request")
-  if (!open.ok) return open
-  const { pullRequest } = detail
-  const gate = await readGate(ctx, task)
-  if (gate?.target === FINAL && gate.decision === "pending" && gate.settled !== true)
-    return bad(
-      `The change is not approved yet, so nothing was committed or pushed. When the person's words approve it as well, run \`${APPROVE_BY_WORDS}\` first, then this again.`,
-    )
-  if (!canCreatePullRequest(detail))
-    return bad(
-      pullRequest
-        ? `This task has a pull request already (${pullRequest.state}): ${pullRequest.url}`
-        : "This task has no change to open a pull request for.",
-    )
-  const facts = await publishFacts(ctx, task)
+  const now = await readyForRequest(ctx, task, detail)
+  if (!now.ok) return now
+  const facts = await publishFacts(ctx, task, { ask: true })
   const blocked = facts.ok ? facts.data.blocked : undefined
   if (!blocked) return facts
   const way =
@@ -219,10 +216,21 @@ export async function shipCreateCmd(ctx: Ctx, args: string[]): Promise<Result<un
   const shown = await askedFor(ctx, choices.data.values.asked)
   if (!shown.ok) return shown
   const { task, detail } = shown.data
+  const { opened } = choices.data.values
+  if (opened !== undefined) return unlessBusy(() => keepAddress(ctx, task, detail, opened))
   const facts = await shownFacts(ctx, task, detail)
   if (!facts.ok) return facts
   const fields = await fieldsOf(ctx, detail, facts.data, choices.data)
-  return fields.ok ? create(ctx, task, facts.data, fields.data) : fields
+  return fields.ok ? unlessBusy(() => create(ctx, task, facts.data, fields.data)) : fields
+}
+
+async function unlessBusy(act: () => Promise<Result<unknown>>): Promise<Result<unknown>> {
+  try {
+    return await act()
+  } catch (cause) {
+    if (!(cause instanceof WorkflowStateBusy)) throw cause
+    return err({ code: "held", message: "This pull request is being created already." })
+  }
 }
 
 async function create(
@@ -231,28 +239,23 @@ async function create(
   facts: PublishFacts,
   fields: Fields,
 ): Promise<Result<unknown>> {
-  try {
-    const made = await takeSteps(ctx, task, facts, fields)
-    if (!made.ok) return made
-    const created = made.data.done.includes("create")
-    const { title, body } = fields
-    return ok({
-      task: task.slug,
-      created,
-      ...made.data,
-      // The request is opened elsewhere: what the sheet lets the person copy.
-      ...(created
-        ? {}
-        : {
-            why: handOverWords(facts),
-            open: requestPage({ ...facts, branch: fields.branch }, fields.base),
-            title,
-            body,
-          }),
-      ...(facts.later ? { left_out: laterWords(facts.later.commits.length) } : {}),
-    })
-  } catch (cause) {
-    if (!(cause instanceof WorkflowStateBusy)) throw cause
-    return err({ code: "held", message: "This pull request is being created already." })
-  }
+  const made = await takeSteps(ctx, task, facts, fields)
+  if (!made.ok) return made
+  const created = made.data.done.includes("create")
+  const { title, body } = fields
+  return ok({
+    task: task.slug,
+    created,
+    ...made.data,
+    // The request is opened elsewhere: what the sheet lets the person copy.
+    ...(created
+      ? {}
+      : {
+          why: handOverWords(facts),
+          open: requestPage({ ...facts, branch: fields.branch }, fields.base),
+          title,
+          body,
+        }),
+    ...(facts.later ? { left_out: laterWords(facts.later.commits.length) } : {}),
+  })
 }

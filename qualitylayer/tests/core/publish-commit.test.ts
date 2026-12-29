@@ -3,8 +3,9 @@
 // git with a bare remote in temporary repositories; no network.
 
 import { describe, expect, test } from "bun:test"
-import { chmod, utimes } from "node:fs/promises"
+import { chmod, mkdir, rm, utimes } from "node:fs/promises"
 import { join } from "node:path"
+import { restartBuildRecord } from "../../src/core/git/build-start.ts"
 import { changeProblem } from "../../src/core/ship/commit-ready.ts"
 import {
   approveChange,
@@ -34,9 +35,11 @@ publishRepo()
 
 describe("what the sheet shows", () => {
   test("the files the click commits, the ones it leaves, and a message from the Plan", async () => {
-    await Bun.write(
-      join(task.dir, "01-plan.md"),
-      `${(await Bun.file(join(task.dir, "01-plan.md")).text()).trimEnd()}\n\n## Summary\n\n\`mean()\` returns the average of a list, and \`add()\` adds.\n\n**Size:** one slice\n`,
+    const paper = join(task.dir, "01-plan.md")
+    const before = (await Bun.file(paper).text()).trimEnd()
+    const summary = (text: string) => Bun.write(paper, `${before}\n\n## Summary\n\n${text}\n`)
+    await summary(
+      "`mean()` returns the average of a list, and `add()` adds.\n\n**Size:** one slice",
     )
     await approved()
     await write("notes.txt", "mine\n")
@@ -55,16 +58,10 @@ describe("what the sheet shows", () => {
       newBranch: false,
       message: "Add mean and fix add\n\n`mean()` returns the average of a list, and `add()` adds.",
     })
-  })
-
-  test("a Summary that is a list stays one, wrapped point by point", async () => {
-    const plan = join(task.dir, "01-plan.md")
-    const text = (await Bun.file(plan).text()).trimEnd()
-    await Bun.write(
-      plan,
-      `${text}\n\n## Summary\n\n- \`mean()\` returns the average of a list of numbers, also of an empty one.\n- \`add()\` adds.\n`,
+    // A Summary that is a list stays one, wrapped point by point.
+    await summary(
+      "- `mean()` returns the average of a list of numbers, also of an empty one.\n- `add()` adds.",
     )
-    await approved()
     expect((await facts()).message.split("\n").slice(2)).toEqual([
       "- `mean()` returns the average of a list of numbers, also of an empty",
       "  one.",
@@ -95,6 +92,25 @@ test("answers the App's server kept from before the click never pass a commit of
 
 describe("the commit", () => {
   test("holds exactly the approved files; other changes and what is staged stay as they are", async () => {
+    // The build moved to this checkout, where an older edit and another request's staged files lay.
+    await write("mine/old.txt", "before the task\n")
+    const created = Date.now() + 10
+    await Bun.sleep(20)
+    await write("mine/staged.txt", "another request's\n")
+    await write("calc.py", "another request's\n")
+    await git("add", "mine/staged.txt", "calc.py")
+    await mkdir(task.runtimeDir, { recursive: true })
+    const others = await restartBuildRecord(ctx, { ...task, created }, start)
+    expect(others.sort()).toEqual(["calc.py", "mine/old.txt", "mine/staged.txt"])
+    await plan(["calc.py", "mean.py", "old.py", "mine/"])
+    await write("mine/new.txt", "the task's\n")
+    await recordApproval(ctx, task, "main")
+    // Untouched since before the task, it stays out though a card names its folder; what may be another's is said.
+    const { files, unsure } = await facts()
+    expect(files.map(({ path }) => path)).toEqual(["calc.py", "mine/new.txt", "mine/staged.txt"])
+    expect(unsure).toEqual(["calc.py", "mine/staged.txt"])
+    await git("reset", "--quiet", "--hard")
+    await rm(at("mine"), { recursive: true })
     await approved()
     await write("notes.txt", "unstaged\n")
     await write("staged.txt", "staged\n")

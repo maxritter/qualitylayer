@@ -1,3 +1,4 @@
+import { requestNumber } from "../core/integrations/review-destination.ts"
 import type { PullRequestView } from "../core/review/summary.ts"
 import { pullRequestOf, storedUrl } from "../core/ship/pull-request.ts"
 import type { Task } from "../core/task/store.ts"
@@ -73,9 +74,8 @@ export async function cachedPullRequest(ctx: Ctx, task: Task): Promise<PullReque
   }
   lookUp(ctx, task)
   if (url === null) return null
-  const number = /\/pull\/(\d+)/.exec(url)?.[1]
   return {
-    number: number === undefined ? null : Number(number),
+    number: requestNumber(url),
     title: task.title,
     url,
     state: "open",

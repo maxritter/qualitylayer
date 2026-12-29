@@ -33,6 +33,20 @@ function environment(ctx: Ctx, extra: Record<string, string>): Record<string, st
   return { ...env, GIT_TERMINAL_PROMPT: "0", GIT_EDITOR: "true", ...extra }
 }
 
+/**
+ * For a look the person did not ask to sign in for: git, ssh and the credential helpers use what is
+ * there already and open no window or prompt. Another ssh program than OpenSSH keeps its own ways.
+ */
+export async function askNobody(ctx: Ctx, cwd: string): Promise<Record<string, string>> {
+  const quiet = { GIT_ASKPASS: "", GCM_INTERACTIVE: "never", SSH_ASKPASS_REQUIRE: "never" }
+  const set = ctx.env.get("GIT_SSH_COMMAND")
+  const kept = set ?? (await ctx.git.run(cwd, ["config", "core.sshCommand"])).stdout.trim()
+  const command = kept || (ctx.env.get("GIT_SSH") ? "" : "ssh")
+  return /^(?:\S*\/)?ssh(?:\s|$)/.test(command)
+    ? { ...quiet, GIT_SSH_COMMAND: `${command} -o BatchMode=yes` }
+    : quiet
+}
+
 /** The end of what a command printed, where a hook says why it stopped. */
 function tail(text: string): string {
   const clean = Bun.stripANSI(text).trim()
@@ -59,8 +73,9 @@ export async function personGit(
   ctx: Ctx,
   cwd: string,
   args: string[],
-  options: { env?: Record<string, string>; input?: string | Uint8Array } = {},
+  options: { env?: Record<string, string>; input?: string | Uint8Array; limitMs?: number } = {},
 ): Promise<PersonGit> {
+  const { limitMs = LIMIT_MS } = options
   const proc = Bun.spawn(["git", ...args], {
     cwd,
     env: environment(ctx, options.env ?? {}),
@@ -75,13 +90,14 @@ export async function personGit(
   ])
   let timer: ReturnType<typeof setTimeout> | undefined
   const late = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), LIMIT_MS)
+    timer = setTimeout(() => resolve(null), limitMs)
   })
   const ended = await Promise.race([finished, late])
   clearTimeout(timer)
   if (ended === null) {
     await stopOwnedSubprocess(proc)
-    return { code: 124, out: "", said: "It took over 10 minutes and was stopped." }
+    const long = limitMs < 60_000 ? `${limitMs / 1000} seconds` : `${limitMs / 60_000} minutes`
+    return { code: 124, out: "", said: `It took over ${long} and was stopped.` }
   }
   const [stdout, stderr, code] = ended
   return { code, out: stdout, said: tail([stderr, stdout].filter(Boolean).join("\n")) }

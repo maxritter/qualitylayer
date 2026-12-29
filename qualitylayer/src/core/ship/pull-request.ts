@@ -4,6 +4,7 @@
 
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { currentBranch } from "../git/repo.ts"
+import { requestNumber } from "../integrations/review-destination.ts"
 import type { PullRequestView } from "../review/summary.ts"
 import type { Task } from "../task/store.ts"
 import { ensureDraftDescription } from "./closing-record.ts"
@@ -14,13 +15,13 @@ import { recordSeen } from "./pr-life.ts"
 import { postPullRequestNotes } from "./pr-notes.ts"
 import { checkOf, readPullRequestRecord, recordPath, writePullRequestRecord } from "./pr-record.ts"
 import { readConversation, remarkRowOf, rowOf } from "./pr-threads.ts"
+import { readByGh } from "./pr-words.ts"
 import { wrongBranch } from "./pull-request-commands.ts"
 import {
   beforeTask,
   changesReviewOf,
   FIELDS,
   type GhPull,
-  PULL_URL,
   reviewersOf,
   stateOf,
   statsOf,
@@ -48,10 +49,15 @@ export async function storedUrl(ctx: Ctx, task: Pick<Task, "runtimeDir">): Promi
   return (await readPullRequestRecord(ctx, task))?.url ?? null
 }
 
-/** Keep the address of the request opened for this task; the next look reads it. */
-export async function remember(ctx: Ctx, task: Task, url: string): Promise<void> {
+/** Keep the address of the request opened for this task, with the branch and commit it was seen at. */
+export async function remember(
+  ctx: Ctx,
+  task: Task,
+  url: string,
+  seen: { head?: string; branch?: string } = {},
+): Promise<void> {
   await ctx.fs.mkdir(task.runtimeDir)
-  await ctx.fs.atomicWrite(recordPath(task), `${JSON.stringify({ url })}\n`)
+  await ctx.fs.atomicWrite(recordPath(task), `${JSON.stringify({ url, ...seen })}\n`)
   looked.delete(task.dir)
 }
 
@@ -134,14 +140,11 @@ export async function pullRequestOf(
   }
   const branch = own ?? (await currentBranch(ctx, task.repoRoot)) ?? "HEAD"
   let pr: PullRequestView | null = null
-  const seen = await run(ctx, task.repoRoot, [
-    "gh",
-    "pr",
-    "view",
-    ...(url !== null ? [url] : own !== undefined ? [own] : []),
-    "--json",
-    FIELDS,
-  ])
+  const asked = url !== null ? [url] : own !== undefined ? [own] : []
+  const seen =
+    url !== null && !readByGh(url)
+      ? null
+      : await run(ctx, task.repoRoot, ["gh", "pr", "view", ...asked, "--json", FIELDS])
   if (seen !== null && seen.code === 0) {
     try {
       const pull = JSON.parse(seen.stdout) as GhPull
@@ -156,11 +159,10 @@ export async function pullRequestOf(
       pr = null
     }
   }
-  // Without `gh`, or when it cannot say, the address remembered when it opened the pull request still names it.
+  // Without `gh`, or when it cannot say, the address the task keeps still names it.
   if (pr === null && url !== null) {
-    const number = url.match(PULL_URL)?.[1]
     pr = {
-      number: number === undefined ? null : Number(number),
+      number: requestNumber(url),
       title: task.title,
       url,
       state: "open",

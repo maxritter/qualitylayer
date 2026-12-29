@@ -24,7 +24,7 @@ In [Verify](../steps/verify.mdx#lanes), `qualitylayer verify` runs your project 
 
 - **What they read:** the task's change, which is `git diff <base>...HEAD` and its uncommitted and untracked files. Other work in the same folder is left out.
 - **When they run:** on **Auto** (default) or **Always** in [Settings](settings.mdx#security-scans), or when you pass `--security`.
-- **What fails Verify:** a failed project check or formal model, a scan with a finding, and Qlty only for what is new or worse. Your agent fixes it. Where Qlty cannot run, Verify goes on and says code health was **not checked**.
+- **What fails Verify:** a failed project check or formal model, and a scan or Qlty finding only when the change brought it. Your agent fixes it. What was in a changed file before is listed as **there before**, such as a secret on a line the change did not touch; if that cannot be told, the finding counts. Where Qlty cannot run, Verify goes on and says code health was **not checked**.
 
 | Scan | Reads | Tool |
 | --- | --- | --- |

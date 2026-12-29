@@ -75,27 +75,32 @@ const STATES: ScanResult["state"][] = ["findings", "not_checked", "clean", "not_
 function together(own: ScanResult, name: string, there: ScanResult): ScanResult {
   const named = <T extends { path?: string }>(row: T): T =>
     row.path === undefined ? row : { ...row, path: `${name}/${row.path}` }
+  const findings = [...own.findings, ...there.findings.map(named)]
+  const before = [...(own.before ?? []), ...(there.before ?? []).map(named)]
+  const states = [own.state, there.state]
+  const unread = findings.length === 0 && states.includes("not_checked")
   return {
     ...own,
-    state: STATES.find((state) => own.state === state || there.state === state) ?? own.state,
+    state: unread ? "not_checked" : (STATES.find((state) => states.includes(state)) ?? own.state),
     scanned: own.scanned + there.scanned,
-    findings: [...own.findings, ...there.findings.map(named)],
+    findings,
+    ...(before.length > 0 ? { before } : {}),
     notChecked: [...own.notChecked, ...there.notChecked.map(named)],
     elapsedMs: Math.max(own.elapsedMs, there.elapsedMs),
   }
 }
 
-/** Scans `paths` of the task's own checkout, and its files in the Plan's other repositories. */
+/** Scans the change in the task's own checkout, and in the Plan's other repositories, each from its base. */
 export async function scanEverywhere(
   ctx: Ctx,
-  own: { root: string; paths: readonly string[] },
+  own: { root: string; paths: readonly string[]; base: string | null },
   second: readonly SecondFiles[],
   options: ScanOptions,
 ): Promise<ScanResult[]> {
-  let all = await scanChanges(ctx, own.root, own.paths, options)
-  for (const { root, files } of second) {
+  let all = await scanChanges(ctx, own.root, own.paths, { ...options, since: own.base })
+  for (const { root, files, base } of second) {
     if (files.length === 0) continue
-    const there = await scanChanges(ctx, root, files, options)
+    const there = await scanChanges(ctx, root, files, { ...options, since: base })
     all = all.map((one) => {
       const same = there.find(({ kind }) => kind === one.kind)
       return same ? together(one, basename(root), same) : one
@@ -110,7 +115,8 @@ export async function runTaskScans(ctx: Ctx, task: Task): Promise<TaskScans | nu
     const { settings, only } = await taskScanSettings(ctx, task)
     const head = (await ctx.git.run(task.repoRoot, ["rev-parse", "HEAD"])).stdout.trim()
     const paths = await scanPathsForTask(ctx, task)
-    const own = { root: task.repoRoot, paths }
+    const base = await buildBase(ctx, task).catch(() => null)
+    const own = { root: task.repoRoot, paths, base }
     const results = await scanEverywhere(ctx, own, await secondFiles(ctx, task), {
       advisories: settings.advisories,
       off: securityScansModeOf({ securityScans: settings }) === "off",

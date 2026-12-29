@@ -7,7 +7,7 @@
 import type { Ctx } from "../../ctx.ts"
 import { within } from "../gate/build-paths.ts"
 import { effectiveBase } from "../git/base.ts"
-import { untouchedSinceBuildStart } from "../git/build-start.ts"
+import { readBuildStart, untouchedSinceBuildStart } from "../git/build-start.ts"
 import { ownPaths } from "../git/task-change.ts"
 import { readmeFrontmatter, type Task } from "../task/store.ts"
 import { dirtyPaths, gitRows, literal, SOURCE } from "./change-paths.ts"
@@ -18,6 +18,8 @@ export type ApprovedChange = {
   committed: boolean
   /** The approved files no commit held then, each with its content at the approval. */
   open: Contents
+  /** The open files that may hold more than this task's work, which is said before a commit takes them. */
+  unsure?: string[]
 }
 
 const COMMIT_SCAN = 100
@@ -73,7 +75,24 @@ export async function holdsWork(ctx: Ctx, task: Task, head: string): Promise<boo
 export async function approvedChange(ctx: Ctx, task: Task, head: string): Promise<ApprovedChange> {
   const committed = await holdsWork(ctx, task, head)
   const files = await openFiles(ctx, task, committed)
-  return { committed, open: await contentsNow(ctx, task.repoRoot, files, true) }
+  const unsure = files.length === 0 ? [] : await unsureOf(ctx, task, files)
+  return {
+    committed,
+    open: await contentsNow(ctx, task.repoRoot, files, true),
+    ...(unsure.length > 0 ? { unsure } : {}),
+  }
+}
+
+/**
+ * Of the task's files, the ones that were changed or staged already when its build began here, and the
+ * ones neither its Plan nor its sessions name.
+ */
+async function unsureOf(ctx: Ctx, task: Task, files: string[]): Promise<string[]> {
+  const start = await readBuildStart(ctx, task)
+  const { planned, edited } = await ownPaths(ctx, task)
+  const before = new Set([...Object.keys(start?.state ?? {}), ...(start?.staged ?? [])])
+  const own = [...planned.local, ...edited]
+  return files.filter((path) => before.has(path) || !within(own, path))
 }
 
 /**
@@ -93,7 +112,13 @@ export async function changeAt(
   const open = Object.entries(earlier?.open ?? {}).filter(
     ([path]) => missing.includes(path) && still.has(path),
   )
-  return { committed, open: Object.fromEntries(open) }
+  return withUnsure({ committed, open: Object.fromEntries(open) }, earlier?.unsure)
+}
+
+/** The change with what was said of its files before, for the ones that are still open. */
+export function withUnsure(change: ApprovedChange, unsure: string[] = []): ApprovedChange {
+  const still = unsure.filter((path) => Object.hasOwn(change.open, path))
+  return still.length > 0 ? { ...change, unsure: still } : change
 }
 
 /** The files a commit changed against its first parent, the task documents left out. */
@@ -164,11 +189,12 @@ export async function commitOfOpen(
 
 /** An approved file as the record keeps it, read back: anything else is dropped. */
 export function changeOf(value: unknown): ApprovedChange | undefined {
-  const raw = value as { committed?: unknown; open?: unknown } | null | undefined
+  const raw = value as { committed?: unknown; open?: unknown; unsure?: unknown } | null | undefined
   if (typeof raw?.committed !== "boolean" || raw.open === null || typeof raw.open !== "object")
     return undefined
   const open = Object.entries(raw.open as Record<string, unknown>).filter(
     (row): row is [string, Content] => row[1] === null || typeof row[1] === "string",
   )
-  return { committed: raw.committed, open: Object.fromEntries(open) }
+  const unsure = Array.isArray(raw.unsure) ? raw.unsure.filter((p) => typeof p === "string") : []
+  return withUnsure({ committed: raw.committed, open: Object.fromEntries(open) }, unsure)
 }

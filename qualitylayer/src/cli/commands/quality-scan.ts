@@ -64,6 +64,9 @@ function scanText(result: ScanResult): string[] {
       ({ id, path, line, rule, message }) =>
         `  ${path}:${line} [${rule}] ${message}${id ? ` (${id})` : ""}`,
     ),
+    ...(result.before ?? []).map(
+      ({ path, line, rule, message }) => `  There before · ${path}:${line} [${rule}] ${message}`,
+    ),
     ...result.notChecked.map(
       ({ path, reason }) => `  Not checked · ${path ? `${path} · ` : ""}${reason}`,
     ),
@@ -119,6 +122,8 @@ export async function scanCommand(
   const settings = await scanSettings(ctx)
   const results = await runScan(ctx, root, files, {
     ...(parsed.only.length ? { only: parsed.only } : {}),
+    // Named files are asked about whole; a change only answers for what it wrote.
+    ...(parsed.paths.length ? {} : { since: parsed.since ?? null }),
     advisories: parsed.advisories ?? settings.advisories,
     off: !settings.enabled,
   })

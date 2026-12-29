@@ -3,7 +3,7 @@
 
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import type { Task } from "../task/store.ts"
-import { changeAt } from "./approved-change.ts"
+import { changeAt, withUnsure } from "./approved-change.ts"
 import { contentsNow } from "./file-contents.ts"
 import { headUnder } from "./landing-change.ts"
 import { commitOf } from "./landing-git.ts"
@@ -86,7 +86,7 @@ async function filesApproved(
   return {
     ...fresh,
     approvals: [...fresh.approvals, { sha: seen, at: ctx.clock.now() }],
-    change: { committed: fresh.change?.committed === true, open },
+    change: withUnsure({ committed: fresh.change?.committed === true, open }, fresh.change?.unsure),
   }
 }
 

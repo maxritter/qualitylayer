@@ -14,7 +14,10 @@ import { projectRuntimeDir, type RepoRef } from "../paths.ts"
 import { readShipRecord } from "../ship/choice.ts"
 import { shipStatePath } from "../ship/closing-record.ts"
 import { landingView } from "../ship/landing.ts"
+import { readRecord } from "../ship/landing-record.ts"
 import { pullRequestBodyFile } from "../ship/pr-body.ts"
+import { requestWords, unsureWords } from "../ship/publish-choices.ts"
+import { openedByHand } from "../ship/publish-facts.ts"
 import { commandsFor, storedUrl } from "../ship/pull-request.ts"
 import { appendEvent, loadTask, type Task } from "../task/store.ts"
 import { codeDiff } from "../verification.ts"
@@ -160,13 +163,24 @@ async function shipPayload(
     ...(since !== null ? { diff: codeDiff(`${since}..HEAD`) } : {}),
     ...(shipped !== null ? await shipChoiceFields(ctx, shipped) : {}),
     ...(shipped !== null ? await uncommittedFields(ctx, shipped) : {}),
+    ...(shipped !== null ? await byHandFields(ctx, shipped) : {}),
   }
 }
 
 /** The approved files no commit holds: the person's click in the App commits them, or their word here. */
 async function uncommittedFields(ctx: Ctx, task: Task): Promise<Record<string, unknown>> {
   const files = (await landingView(ctx, task).catch(() => null))?.uncommitted?.files ?? []
-  return files.length > 0 ? { uncommitted_files: files } : {}
+  if (files.length === 0) return {}
+  const unsure = (await readRecord(ctx, task))?.change?.unsure
+  return { uncommitted_files: files, ...(unsure ? { say_first: unsureWords(unsure) } : {}) }
+}
+
+/** On a host where the App opens no request: what happens there when the person asks for one. */
+async function byHandFields(ctx: Ctx, task: Task): Promise<Record<string, unknown>> {
+  if ((await storedUrl(ctx, task)) !== null) return {}
+  const host = await openedByHand(ctx, task)
+  if (host === null) return {}
+  return { request_by_hand: `When they ask for the pull request, ${requestWords(task.slug, host)}` }
 }
 
 /** How long the ship step waits for the App to finish opening the pull request it was asked for. */

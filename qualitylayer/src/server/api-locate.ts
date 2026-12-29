@@ -1,6 +1,7 @@
 import { taskParameters } from "../core/factory/task-settings.ts"
 import { type RepoRef, taskDir } from "../core/paths.ts"
 import { readPullRequestRecord } from "../core/ship/pr-record.ts"
+import { readByGh } from "../core/ship/pr-words.ts"
 import { handbackTask, listHandbacks } from "../core/task/handback.ts"
 import { STAGE_ORDER, type Stage } from "../core/task/machine.ts"
 import { listTasks, loadTask, readSession, type Task, TaskUnreadable } from "../core/task/store.ts"
@@ -85,13 +86,14 @@ export async function locate(
     : ok({ project, task })
 }
 
+/** The shipped tasks whose open pull request `gh` can read: one on another host is never asked about. */
 export async function shippedWithOpenPullRequest(ctx: Ctx): Promise<{ id: string; task: Task }[]> {
   const found: { id: string; task: Task }[] = []
   for (const project of await listProjects(ctx)) {
     for (const task of await projectTasks(ctx, project)) {
       if (task.stage !== "shipped") continue
       const record = await readPullRequestRecord(ctx, task)
-      if (record === null || record.state !== "open") continue
+      if (record === null || record.state !== "open" || !readByGh(record.url)) continue
       // A repository whose Standard does not watch pull requests keeps its tasks out.
       if ((await taskParameters(ctx, task)).pullRequestWatch !== false)
         found.push({ id: `${project.id}~${task.slug}`, task })

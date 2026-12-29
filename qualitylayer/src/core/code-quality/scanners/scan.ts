@@ -14,6 +14,7 @@ import type { QualityFinding, QualityRunner } from "../types.ts"
 import { SCANNERS, type ScannerId } from "./registry.ts"
 import { DRIVERS, MAX_FILE_BYTES, rulesFile } from "./scan-drivers.ts"
 import { scannerEnvironment, scannerPath } from "./setup.ts"
+import { apart } from "./there-before.ts"
 
 export { scanBrief, scanLine } from "./scan-drivers.ts"
 
@@ -40,10 +41,15 @@ export type ScanResult = {
   scanner: ScannerId
   name: string
   version: string
-  /** `not_needed`: no changed file of its kind; `off`: Settings turned scans off. */
+  /**
+   * `findings` also when all of them were there before; `not_needed`: no changed file of its kind;
+   * `off`: Settings turned scans off.
+   */
   state: "clean" | "findings" | "not_needed" | "not_checked" | "off"
   scanned: number
   findings: ScanFinding[]
+  /** Found in the changed files, but there before the change: named, and not counted against it. */
+  before?: ScanFinding[]
   /** Files (or the whole scan, without a path) it could not read, with why. */
   notChecked: Missed[]
   elapsedMs: number
@@ -55,6 +61,11 @@ export type ScanOptions = {
   advisories?: "online" | "local"
   /** Every scan says off without running: Settings › Security scans. */
   off?: boolean
+  /**
+   * What the change is measured from, null for the last commit: a finding that was there already goes to
+   * `before`. Without it the files themselves are asked about, and every finding counts.
+   */
+  since?: string | null
   run?: QualityRunner
   /** Test seam: the executable per scanner; null is not installed. */
   binaries?: Partial<Record<ScannerId, string | null>>
@@ -235,24 +246,40 @@ async function scanOne({
     env.OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY = join(toolHome(ctx), "tools", id, "state", "db")
   const rulesPath = kind === "code" ? await rulesFile(ctx) : ""
   const argv = (batch: string[]) => DRIVERS[kind].argv(binary, batch, { rulesPath, local })
-  const read = await runBatches(kind, files, argv, {
-    root: realpathSync(root),
-    env,
-    run: options.run ?? runQualityProcess,
-  }).finally(() => rm(scratch, { recursive: true, force: true }))
-  const unique = [...new Map(read.findings.map((f) => [f.id, f])).values()].slice(0, MAX_FINDINGS)
-  const notChecked = [...skipped, ...read.notChecked]
-  return result(finalState(notChecked.length, files.length + skipped.length, unique.length), {
-    findings: unique,
-    notChecked,
-  })
+  const how = { env, run: options.run ?? runQualityProcess, until: Date.now() + BUDGET_MS[kind] }
+  const scan = (at: string, some: string[]) =>
+    runBatches(kind, some, argv, { ...how, root: realpathSync(at) })
+  try {
+    const read = await scan(root, files)
+    const unique = [...new Map(read.findings.map((f) => [f.id, f])).values()]
+    const { findings, before } = await apart(ctx, unique, options.since, {
+      root,
+      kind,
+      scratch: join(scratch, "before"),
+      scan: async (at, some) => (await scan(at, some)).findings,
+    })
+    const notChecked = [...skipped, ...read.notChecked]
+    return result(finalState(notChecked.length, files.length + skipped.length, findings, before), {
+      findings: findings.slice(0, MAX_FINDINGS),
+      ...(before.length > 0 ? { before: before.slice(0, MAX_FINDINGS) } : {}),
+      notChecked,
+    })
+  } finally {
+    await rm(scratch, { recursive: true, force: true })
+  }
 }
 
 /** Not checked when nothing was read, else findings over a partial read, else not checked over clean. */
-function finalState(missed: number, files: number, found: number): ScanResult["state"] {
+function finalState(
+  missed: number,
+  files: number,
+  found: readonly ScanFinding[],
+  before: readonly ScanFinding[],
+): ScanResult["state"] {
   if (missed > 0 && missed >= files) return "not_checked"
-  if (found > 0) return "findings"
-  return missed > 0 ? "not_checked" : "clean"
+  if (found.length > 0) return "findings"
+  if (missed > 0) return "not_checked"
+  return before.length > 0 ? "findings" : "clean"
 }
 
 /** Why a finished run read nothing, or null when it ran. */
@@ -271,15 +298,14 @@ async function runBatches(
   kind: ScanKind,
   files: string[],
   argv: (batch: string[]) => string[],
-  how: { root: string; env: Record<string, string>; run: QualityRunner },
+  how: { root: string; env: Record<string, string>; run: QualityRunner; until: number },
 ): Promise<{ findings: ScanFinding[]; notChecked: Missed[] }> {
   const findings: ScanFinding[] = []
   const notChecked: Missed[] = []
   const missed = (batch: string[], reason: string) =>
     notChecked.push(...batch.map((path) => ({ path, reason, unrun: true as const })))
-  const deadline = Date.now() + BUDGET_MS[kind]
   for (const batch of chunks(files)) {
-    const left = deadline - Date.now()
+    const left = how.until - Date.now()
     if (left <= 0) {
       missed(batch, "the scan's time budget ran out")
       continue

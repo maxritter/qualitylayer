@@ -2,6 +2,7 @@
 
 import type { ReactElement } from "react"
 import { Button } from "@/components/ui/button"
+import { unsureWords } from "../../../../core/ship/publish-choices.ts"
 import type { PublishFacts } from "../../../../core/ship/publish-facts.ts"
 import type { Api } from "../../../api.ts"
 import { BlockedNote, FailureNote, LaterNote, Note } from "./Notes.tsx"
@@ -71,10 +72,15 @@ export function SheetNotes({
   said: string | undefined
   onBody: (text: string) => void
 }): ReactElement {
-  const { why, blocked } = approval.facts
+  const { why, blocked, unsure } = approval.facts
   return (
     <div className="cpr-notes">
       {why ? <Note data-testid="cpr-why">{why}</Note> : null}
+      {unsure ? (
+        <Note tone="wait" role="status" data-testid="cpr-unsure">
+          <p title={unsure.join("\n")}>{unsureWords(unsure)}</p>
+        </Note>
+      ) : null}
       <SinceNote {...approval} />
       {failure ? <FailureNote failure={failure} /> : null}
       {said ? (

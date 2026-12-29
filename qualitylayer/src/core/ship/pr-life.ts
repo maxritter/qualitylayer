@@ -8,6 +8,7 @@ import { join } from "node:path"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { currentBranch, headSha } from "../git/repo.ts"
 import { appendEvent, readEvents, type Task } from "../task/store.ts"
+import { readRecord } from "./landing-record.ts"
 import { askingGit, forgetGit } from "./person-git.ts"
 import {
   askedPath,
@@ -23,7 +24,8 @@ import { type PullRequestRecord, readPullRequestRecord } from "./pr-record.ts"
 import { wakeField } from "./pr-wake.ts"
 import { watchOf } from "./pr-watch-record.ts"
 import type { PrFix, PrWaiting, PullRequestLife } from "./pr-words.ts"
-import { ghInstalled, pullRequestOf, wrongBranch } from "./pull-request.ts"
+import { readByGh } from "./pr-words.ts"
+import { ghInstalled, pullRequestOf, storedUrl, wrongBranch } from "./pull-request.ts"
 import { goesNow, pushShown, pushTarget } from "./push-target.ts"
 
 export { commitsAhead } from "./pr-life-state.ts"
@@ -51,13 +53,36 @@ async function fixOf(ctx: Ctx, task: Task, record: PullRequestRecord): Promise<P
   return { head, commits: commits.map(({ sha, subject }) => ({ sha, subject })), places, to: id }
 }
 
+/**
+ * What this checkout knows of a request on a host nobody reads: the commit last pushed from here, and
+ * that it is over once the task's change landed (seen in Git, or marked by the person).
+ */
+async function knownHere(
+  ctx: Ctx,
+  task: Task,
+  { head, base, branch, state }: PullRequestRecord,
+): Promise<Pick<PullRequestRecord, "head" | "base" | "state">> {
+  const landing = await readRecord(ctx, task).catch(() => null)
+  const ref = `refs/remotes/origin/${branch}`
+  const tip =
+    branch === ""
+      ? null
+      : await ctx.git.run(task.repoRoot, ["rev-parse", "--verify", "--quiet", ref])
+  return {
+    head: tip?.code === 0 ? tip.stdout.trim() : head,
+    base: base || (landing?.base ?? ""),
+    state: landing?.landed ? "merged" : state,
+  }
+}
+
 /** The pull request as last read, with what waits on the person; null for a task that has none. */
 export async function pullRequestLife(ctx: Ctx, task: Task): Promise<PullRequestLife | null> {
   const read = await readPullRequestRecord(ctx, task)
   if (read === null) return null
   // Every list of tasks carries this: only the task's own page reads the text.
-  const { text: _text, ...record } = read
-  const followed = ghInstalled(ctx)
+  const { text: _text, ...kept } = read
+  const record = readByGh(kept.url) ? kept : { ...kept, ...(await knownHere(ctx, task, kept)) }
+  const followed = ghInstalled(ctx) && readByGh(record.url)
   const settled = (await settledThreads(ctx, task)).size
   if (record.state !== "open") return { ...record, followed, waiting: NONE, settled }
   const asking = await askingOf(ctx, task, record)
@@ -135,11 +160,12 @@ async function recordMerged(ctx: Ctx, task: Task, record: PullRequestRecord): Pr
 
 /**
  * Read the pull request through `gh` now (the cache is skipped) and keep it with the task; a merge
- * is recorded. Null when `gh` is not installed: the pull request is not followed, and the task is
- * as the approval left it.
+ * is recorded. Null when `gh` is not installed or the request is on another host: it is not followed,
+ * and the task is as the approval left it.
  */
 export async function followPullRequest(ctx: Ctx, task: Task): Promise<PullRequestRecord | null> {
-  if (!ghInstalled(ctx)) return null
+  const url = await storedUrl(ctx, task)
+  if (!ghInstalled(ctx) || (url !== null && !readByGh(url))) return null
   await pullRequestOf(ctx, task, true)
   return recordSeen(ctx, task)
 }

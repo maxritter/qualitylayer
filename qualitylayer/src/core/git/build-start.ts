@@ -2,12 +2,20 @@
 // paths git reported as changed and what each held, so Verify and build prompts can distinguish
 // pre-existing edits and staged baselines from this task's own working-tree changes.
 
+import { lstat } from "node:fs/promises"
 import { join, relative, sep } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { byCode } from "../code-order.ts"
 import { allTasks, type Outline } from "../docs/outline.ts"
 import type { Task } from "../task/store.ts"
-import { covers, stagedPaths, startBlobs, workFileState, workState } from "./worktree-status.ts"
+import {
+  covers,
+  stagedPaths,
+  startBlobs,
+  statusEntries,
+  workFileState,
+  workState,
+} from "./worktree-status.ts"
 
 export {
   COMMIT_ALIAS_HINT,
@@ -63,18 +71,41 @@ export async function recordBuildStart(
   return start
 }
 
+/** Nobody wrote, renamed or replaced this file since the task began. */
+async function olderThan(task: Pick<Task, "repoRoot" | "created">, path: string): Promise<boolean> {
+  const info = await lstat(join(task.repoRoot, path)).catch(() => null)
+  return info?.isFile() === true && Math.max(info.mtimeMs, info.ctimeMs) < task.created
+}
+
 /**
- * A build that moved to the checkout its code stands in: what that checkout holds is the build's, and
- * nothing in it was there before.
+ * A build that moved to the checkout its code stands in: what that checkout holds is the build's, but
+ * for what was changed before the task and what is staged there, which can be another pull request's.
+ * Returns those files: nothing says that a session of the task wrote them.
  */
 export async function restartBuildRecord(
   ctx: Ctx,
-  task: Pick<Task, "runtimeDir">,
+  task: Task,
   head: string | null,
-): Promise<void> {
+): Promise<string[]> {
   const at = (await readBuildStart(ctx, task))?.at ?? ctx.clock.now()
-  const start: BuildStart = { at, ...(head === null ? {} : { head }), state: {}, staged: [] }
+  const own = planFolder(task)
+  const changed = [...((await statusEntries(task.repoRoot)) ?? [])].filter(
+    ([path]) => !path.startsWith(own),
+  )
+  const state: BuildStart["state"] = {}
+  for (const [path] of changed)
+    if (await olderThan(task, path)) state[path] = await workFileState(task.repoRoot, path)
+  // Staged as it is: an edit made since would stand beside it in the second column.
+  const staged = changed.flatMap(([path, code]) => (code[1] === " " ? [path] : []))
+  const start: BuildStart = {
+    at,
+    ...(head === null ? {} : { head }),
+    state,
+    blobs: await startBlobs(task.repoRoot, Object.keys(state)),
+    staged,
+  }
   await ctx.fs.atomicWrite(startPath(task), `${JSON.stringify(start)}\n`)
+  return [...new Set([...Object.keys(state), ...staged])]
 }
 
 export async function readBuildStart(

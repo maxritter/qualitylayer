@@ -4,7 +4,12 @@
 
 import { basename, join } from "node:path"
 import type { Ctx } from "../ctx.ts"
-import { checkIntroduced, type HealthCheck, revisionBase } from "./code-quality/introduced.ts"
+import {
+  checkIntroduced,
+  diffStart,
+  type HealthCheck,
+  revisionBase,
+} from "./code-quality/introduced.ts"
 import type { HealthChange } from "./code-quality/introduced-match.ts"
 import { MAX_FILE_BYTES } from "./code-quality/project-config.ts"
 import { qualityToolPath } from "./code-quality/setup.ts"
@@ -75,13 +80,6 @@ async function changedFiles(ctx: Ctx, root: string, all: readonly string[]) {
     }
   }
   return { present, gone }
-}
-
-/** The revision the diff starts at: where the change left its base. */
-async function diffStart(ctx: Ctx, root: string, base: string | null): Promise<string> {
-  if (!base) return "HEAD"
-  const merged = await ctx.git.run(root, ["merge-base", base, "HEAD"])
-  return merged.code === 0 && merged.stdout.trim() !== "" ? merged.stdout.trim() : base
 }
 
 const WORST: CodeHealthLane["state"][] = ["findings", "not_checked", "clean", "not_needed", "off"]

@@ -17,6 +17,7 @@ import { readPullRequestRecord } from "../../core/ship/pr-record.ts"
 import { readableConversation } from "../../core/ship/pr-threads.ts"
 import { type WatchAnswer, type WatchOptions, watchPullRequest } from "../../core/ship/pr-watch.ts"
 import { quotedRemarks } from "../../core/ship/pr-watch-github.ts"
+import { readByGh, unreadWords } from "../../core/ship/pr-words.ts"
 import { ghInstalled, pullRequestOf } from "../../core/ship/pull-request.ts"
 import type { Task } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
@@ -169,6 +170,7 @@ async function readCmd(ctx: Ctx): Promise<Result<unknown>> {
   if (!task.ok) return task
   const url = (await pullRequestOf(ctx, task.data))?.url
   if (url === undefined) return err({ code: "bad_args", message: "This task has no pull request." })
+  if (!readByGh(url)) return err({ code: "bad_args", message: unreadWords(url) })
   const read = await readableConversation(ctx, task.data, url)
   if (read === null)
     return err({ code: "bad_args", message: "gh could not read the pull request." })

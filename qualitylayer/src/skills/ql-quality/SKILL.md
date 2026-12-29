@@ -62,6 +62,8 @@ scan on edited files; Verify's `check all` runs all four on the task's changes.
 
 - A finding is a candidate, not a verdict: read its source, fix a real problem, and say why in one
   line when it is not one. Rotate a real secret; moving it is not enough.
+- A finding `there before` (`before` in JSON) is not this change's: name it, and leave it unless asked.
+  Named paths are read whole, so there every finding counts.
 - `not checked` (a missing tool, a timeout, a file the tool could not parse) is never clean; name it.
 - Dependency advisories go to osv.dev unless Settings › General › Dependency advisories uses the local copy
   (`--local`). Never turn on a scanner's live secret validation; it sends the secret out.

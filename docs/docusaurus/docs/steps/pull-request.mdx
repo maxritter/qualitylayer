@@ -19,7 +19,7 @@ Or tell your agent: "create a PR for this". It does the same with the files you 
 | GitLab, Bitbucket, GitHub Enterprise or another host | Two steps. The App commits the change and pushes the branch; then **Copy text and open** copies the title and description and opens your host. On GitLab, Bitbucket and GitHub Enterprise that is the form for a new request with the branch filled in, elsewhere the repository |
 | A local repository | Commits the change. **Copy text** gives you the title and description |
 
-- **Files:** only the ones you approved, with your own Git hooks, signing and author. Other changed files are named and stay as they are.
+- **Files:** only the ones you approved, with your own Git hooks, signing and author. Other changed files are named and stay as they are. If an approved file was changed or staged before the build, or no record says who changed it, you are told before the commit.
 - **Title and description:** the text of the result page you approved, as a reviewer reads it. Click it to edit.
 - **Screenshots:** the ones the result page shows. They go to a branch of their own in your repository, `pr-assets/…`, so they never end up in the change. Everyone who can read the repository can see them; choose **Leave out** to keep them on your computer. You can delete the branch after the merge, but the pull request then no longer shows them.
 - **Branch:** a change built on the base branch gets a new branch first, with a name you can edit.
@@ -33,6 +33,8 @@ Or tell your agent: "create a PR for this". It does the same with the files you 
 ## Checks and comments {#following}
 
 On GitHub.com, QualityLayer finds the pull request by its branch and reads its checks, reviewers and comments through `gh` every two minutes while the App is open. With the App closed, the task stays open until a pull or fetch brings the merge into local Git, or you mark it merged.
+
+On another host, your agent commits and pushes, then opens the request with a tool you use there, such as `bkt` or `glab`, or gives you the page and the text. Tell it the address ("the pull request is at …") and the task links to it. QualityLayer reads nothing from that host, so checks and comments show only there, and the task ends when the merge reaches your local Git.
 
 For a report on all your open pull requests on a schedule, use the built-in [`watcher` blueprint](../factories/triggers.mdx).
 

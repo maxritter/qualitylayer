@@ -1,3 +1,4 @@
+import { requestNumber } from "../core/integrations/review-destination.ts"
 import { readShipRecord } from "../core/ship/choice.ts"
 import { type PullRequestLife, pullRequestLife } from "../core/ship/pr-life.ts"
 import { readPullRequestRecord } from "../core/ship/pr-record.ts"
@@ -13,8 +14,8 @@ export async function closedHow(ctx: Ctx, task: Task): Promise<string> {
   if (life?.state === "closed") return "closed"
   const record = await readShipRecord(ctx, task)
   if (record?.choice === "pull-request" && record.url !== undefined) {
-    const number = /\/pull\/(\d+)/.exec(record.url)?.[1]
-    return number !== undefined ? `PR #${number}` : "pull request"
+    const number = requestNumber(record.url)
+    return number !== null ? `PR #${number}` : "pull request"
   }
   return record?.choice === "commands" ? "approved, pushed by you" : "approved"
 }
@@ -23,10 +24,9 @@ async function pullRequestOpening(ctx: Ctx, task: Task): Promise<PullRequestLife
   const ship = await readShipRecord(ctx, task)
   if (ship?.choice !== "pull-request" || (ship.state !== "opening" && ship.state !== "open"))
     return null
-  const number = Number(/\/pull\/(\d+)\/?$/.exec(ship.url ?? "")?.[1] ?? Number.NaN)
   return {
     url: ship.url ?? "",
-    number: Number.isFinite(number) ? number : null,
+    number: requestNumber(ship.url ?? ""),
     state: "open",
     head: "",
     base: "",

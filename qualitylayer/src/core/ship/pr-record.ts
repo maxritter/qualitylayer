@@ -6,6 +6,7 @@
 
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
+import { requestNumber } from "../integrations/review-destination.ts"
 import type { Task } from "../task/store.ts"
 import {
   accessOf,
@@ -194,8 +195,6 @@ export function checkRunId(detail: string): number | null {
 export const recordPath = (task: Pick<Task, "runtimeDir">) =>
   join(task.runtimeDir, "pull-request.json")
 
-const PULL_NUMBER = /\/pull\/(\d+)\/?$/
-
 /** The remarks field, kept only when the record has some. */
 const remarksField = (rows: PrRemarkRow[] | undefined): { remarks?: PrRemarkRow[] } =>
   rows === undefined || rows.length === 0
@@ -309,17 +308,14 @@ export async function readPullRequestRecord(
   }
   if (!isRecord(parsed) || typeof parsed.url !== "string") return null
   const text = (key: string) => (typeof parsed[key] === "string" ? (parsed[key] as string) : "")
-  const number =
-    typeof parsed.number === "number"
-      ? parsed.number
-      : Number(PULL_NUMBER.exec(parsed.url)?.[1] ?? Number.NaN)
+  const number = typeof parsed.number === "number" ? parsed.number : requestNumber(parsed.url)
   const handed = await readHanded(ctx, task, parsed.url)
   // A thread the person handed over is an ordinary thread, until another outside comment comes or one is edited.
   const threads = threadRows(parsed.threads).map((row) => withHandOver(row, handed))
   const remarks = remarkRows(parsed.remarks).map((row) => remarkWithHandOver(row, handed))
   return {
     url: parsed.url,
-    number: Number.isFinite(number) ? number : null,
+    number,
     ...textField(parsed.text),
     state:
       parsed.state === "merged" || parsed.state === "closed" || parsed.state === "open"

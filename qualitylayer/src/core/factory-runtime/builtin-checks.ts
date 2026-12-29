@@ -69,7 +69,11 @@ function scan(result: ScanResult | undefined): CheckResult {
         ruleId: finding.rule,
       })),
     }
-  if (result.state === "clean") return { outcome: "passed", summary: "Nothing found", durationMs }
+  if (result.state === "clean" || result.state === "findings") {
+    const old = result.before?.length ?? 0
+    const summary = old === 0 ? "Nothing found" : `Nothing new, ${old} there before`
+    return { outcome: "passed", summary, durationMs }
+  }
   if (result.state === "not_checked")
     return { outcome: "unavailable", summary: "Not run", reason: missed ?? "The scan did not run." }
   return result.state === "off"

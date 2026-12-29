@@ -4,9 +4,15 @@
 
 import type { TaskDetail } from "../../server/api.ts"
 import { proseLines } from "../docs/rules/types.ts"
-import { requestForm } from "../integrations/review-destination.ts"
+import {
+  type ReviewDestination,
+  type ReviewProvider,
+  requestForm,
+} from "../integrations/review-destination.ts"
+import { names } from "./commit-stopped.ts"
 import type { PublishStep } from "./publish.ts"
 import type { PublishFacts } from "./publish-facts.ts"
+import type { There } from "./push-target.ts"
 
 /** The steps the click takes for these facts: only what is still to do, and only where it can go. */
 export function stepsOf(facts: PublishFacts): PublishStep[] {
@@ -30,10 +36,40 @@ export function requestPage(
   return there ? requestForm(destination, branch, into) : destination.web
 }
 
-/** What is left to the person where the App does not open the request, said outside the App. */
+/** The command a person or their agent opens a request with on these hosts. */
+const TOOLS: Partial<Record<ReviewProvider, string>> = { bitbucket: "bkt", gitlab: "glab" }
+
+const byHandWords = ({ host, provider }: ReviewDestination): string => {
+  const tool = TOOLS[provider]
+  return `QualityLayer opens no requests on ${host}: open it there with the title and description${tool ? `, for example with \`${tool}\`` : ""}, or give the person the page.`
+}
+
+const KEEP_ADDRESS =
+  'Then keep its address with the task: `qualitylayer ship create --opened <its address> --asked "<their exact words>"`.'
+
+/** What is left where the App does not open the request, said outside the App. */
 export const handOverWords = ({ why, destination }: PublishFacts): string =>
-  why ??
-  `The App does not open requests on ${destination.host}. Open it there with the title and description.`
+  destination.host === "" && why ? why : `${why ?? byHandWords(destination)} ${KEEP_ADDRESS}`
+
+/** What the agent runs when the person asks for the request, and what that does on another host. */
+export const requestWords = (slug: string, byHand: ReviewDestination | null): string =>
+  `run \`qualitylayer ship create --task ${slug} --asked "<their exact words>"\` now${
+    byHand === null
+      ? "."
+      : `. It commits the approved files, pushes their branch to ${byHand.host}/${byHand.project} and returns the text and the page. ${byHandWords(byHand)} ${KEEP_ADDRESS}`
+  }`
+
+/** The branch on its host is not at the approved commit; null when it is, or is not there yet. */
+export function thereWords(there: There, branch: string, host: string): string | null {
+  if ("failed" in there) return `Git could not ask ${host || "the remote"} where ${branch} is.`
+  return there.commit === null
+    ? null
+    : `${branch} on ${host || "the remote"} is at ${there.commit.slice(0, 7)}, not at the approved commit.`
+}
+
+/** Approved files that may hold more than this task's work, said before a commit takes them. */
+export const unsureWords = (files: string[]): string =>
+  `Not certain to be only this task's work: ${names(files)}. Changed or staged before the build, or by nobody on record.`
 
 /** Commits made after the approval that the request leaves out. */
 export const laterWords = (count: number): string =>

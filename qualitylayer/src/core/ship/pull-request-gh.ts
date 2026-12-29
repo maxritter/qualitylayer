@@ -12,8 +12,6 @@ import {
 } from "./pr-record.ts"
 import { run } from "./pull-request-run.ts"
 
-export const PULL_URL = /^https:\/\/[^\s/]+\/[^\s/]+\/[^\s/]+\/pull\/(\d+)\/?$/
-
 export const FIELDS =
   "number,title,body,url,state,isDraft,headRefName,headRefOid,baseRefName,createdAt,reviewDecision,mergedAt,closedAt,statusCheckRollup,reviewRequests,latestReviews,mergeable,commits,changedFiles,additions,deletions"
 

@@ -9,7 +9,7 @@ import { quotedBlock } from "../../quoted.ts"
 import { diagnostic, parseSarif } from "../engine.ts"
 import { toolHome } from "../setup.ts"
 import type { QualityFinding } from "../types.ts"
-import { didNotRun } from "./not-run.ts"
+import { didNotRun, foundWords } from "./not-run.ts"
 import rules from "./rules.yml" with { type: "text" }
 import type { Missed, ScanFinding, ScanKind, ScanResult } from "./scan.ts"
 
@@ -211,21 +211,19 @@ export function scanLine(result: ScanResult): string {
   if (result.state === "not_needed")
     return `${head} · not needed · no changed ${NOTHING_CHANGED[result.kind]}`
   if (didNotRun(result)) return `${head} · not run: ${result.notChecked[0]?.reason ?? "unknown"}`
-  const found =
-    result.findings.length === 0
-      ? "none found"
-      : count(result.findings.length, "finding", "findings")
-  return `${head} · ${count(result.scanned, "file", "files")} · ${found}${firstMissed(result.notChecked)}`
+  return `${head} · ${count(result.scanned, "file", "files")} · ${foundWords([result])}${firstMissed(result.notChecked)}`
 }
 
 /** At most this many findings reach the Security review's brief; the record keeps the rest. */
 const BRIEF_FINDINGS = 40
+/** And of the older ones, which its scan line counts. */
+const BRIEF_BEFORE = 10
+
+const candidate = ({ kind }: ScanResult, { path, line, rule, message }: ScanFinding) =>
+  `- ${kind} · ${path}:${line} · ${rule} · ${message}`
 
 function formatResultFindings(result: ScanResult): string[] {
-  if (result.kind !== "dependencies")
-    return result.findings.map(
-      (f) => `- ${result.kind} · ${f.path}:${f.line} · ${f.rule} · ${f.message}`,
-    )
+  if (result.kind !== "dependencies") return result.findings.map((f) => candidate(result, f))
   return [...new Set(result.findings.map((f) => f.path))].map((path) => {
     const atPath = result.findings.filter((f) => f.path === path)
     const rulesList = atPath
@@ -254,9 +252,16 @@ export function scanBrief(
           `- … ${findings.length - shown.length} more in \`qualitylayer quality scan --since <base>\``,
         ]
       : []
-  const said = [...lines, ...(shown.length ? ["", "Candidates:", ...shown, ...tail] : [])].join(
-    "\n",
+  const old = scans.results.flatMap((result) =>
+    (result.before ?? []).map((f) => candidate(result, f)),
   )
+  const said = [
+    ...lines,
+    ...(shown.length ? ["", "Candidates:", ...shown, ...tail] : []),
+    ...(old.length
+      ? ["", "There before this change, for information:", ...old.slice(0, BRIEF_BEFORE)]
+      : []),
+  ].join("\n")
   return [
     `**Security scans** (QualityLayer ran them on this change; each finding is a candidate, not a verdict).${shown.length ? " Confirm each candidate with Reach, Impact and Defenses, or drop it with a reason." : ""}`,
     quotedBlock(said.slice(0, max)),

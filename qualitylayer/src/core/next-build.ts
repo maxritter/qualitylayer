@@ -5,6 +5,7 @@ import { type Ctx, ok, type Result } from "../ctx.ts"
 import { LOGS } from "./docs/names.ts"
 import { factoryStageCompass } from "./factory-runtime/stage-compass.ts"
 import { ensurePlanBaseline } from "./gate/amend.ts"
+import { within } from "./gate/build-paths.ts"
 import {
   FINAL,
   type GateFile,
@@ -15,6 +16,8 @@ import {
   reopenVerify,
   settle,
 } from "./gate/gate.ts"
+import { readBuildStart } from "./git/build-start.ts"
+import { ownPaths } from "./git/task-change.ts"
 import { otherBuildLead, readBuildLead } from "./next/build-lead.ts"
 import { buildStart } from "./next/implement.ts"
 import { actionable, refused } from "./next/refusal.ts"
@@ -25,6 +28,7 @@ import { onceText, stepPhaseText } from "./next-once.ts"
 import { buildDoneVerb, verifyVerbCmd } from "./next-verify.ts"
 import { type RepoRef, resolveRepo, taskDir } from "./paths.ts"
 import { closingReadyPath, shipStatePath } from "./ship/closing-record.ts"
+import { names } from "./ship/commit-stopped.ts"
 import { isArchived } from "./task/archive.ts"
 import { boundSlug, sessionKey } from "./task/binding.ts"
 import { reconcilePickerCompletions } from "./task/picker-completion.ts"
@@ -236,10 +240,22 @@ async function taskToBuild(
 }
 
 /** The first reply of a build that moved here: what starts again, before what comes next. */
-function movedReply(task: Task, reply: Result<NextPayload>): Result<NextPayload> {
+async function movedReply(
+  ctx: Ctx,
+  task: Task,
+  reply: Result<NextPayload>,
+): Promise<Result<NextPayload>> {
   if (!reply.ok) return reply
   const { message, already: _, ...rest } = reply.data
-  const lives = `${task.slug} now lives in ${task.repoRoot}. Its change is measured from where this branch began; its checks and reviews start again here. Run a card of another repository's worktree with \`--repo <that worktree>\`.`
+  const { planned } = await ownPaths(ctx, task)
+  const staged = ((await readBuildStart(ctx, task))?.staged ?? []).filter(
+    (path) => !within(planned.local, path),
+  )
+  const loose =
+    staged.length === 0
+      ? ""
+      : ` Nothing says who staged ${names(staged)}: that stays out of this task's commit. When this build made it, name it under a card's **Files**.`
+  const lives = `${task.slug} now lives in ${task.repoRoot}. Its change is measured from where this branch began; its checks and reviews start again here. Run a card of another repository's worktree with \`--repo <that worktree>\`.${loose}`
   return ok({
     ...rest,
     message: task.stage === "implement" && message ? `${lives} ${message}` : lives,
@@ -258,5 +274,6 @@ export async function buildStartVerb(ctx: Ctx): Reply {
   if (!applied.ok) return finish(ctx, picked.data.task, "build start", applied)
   const { task } = applied.data
   const started = await runBuildStartForTask(ctx, task)
-  return finish(ctx, task, "build start", picked.data.moved ? movedReply(task, started) : started)
+  const reply = picked.data.moved ? await movedReply(ctx, task, started) : started
+  return finish(ctx, task, "build start", reply)
 }

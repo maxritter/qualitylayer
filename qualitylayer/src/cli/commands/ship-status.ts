@@ -1,5 +1,6 @@
 // `ship status`: what the App's Create pull request sheet would do for a task, or the request it has.
 
+import { readByGh, unreadWords } from "../../core/ship/pr-words.ts"
 import type { PublishStep } from "../../core/ship/publish.ts"
 import {
   canCreatePullRequest,
@@ -8,7 +9,10 @@ import {
   draftFirst,
   handOverWords,
   laterWords,
+  requestPage,
   stepsOf,
+  thereWords,
+  unsureWords,
 } from "../../core/ship/publish-choices.ts"
 import { type PublishFacts, publishFacts } from "../../core/ship/publish-facts.ts"
 import type { Task } from "../../core/task/store.ts"
@@ -49,6 +53,12 @@ const NOTHING: Part = { data: {}, lines: [] }
 function openedRequest({ pullRequest }: TaskDetail): Part {
   if (!pullRequest) return NOTHING
   const { url, number, state, branch, base, checks, changesRequested, waiting } = pullRequest
+  // Nothing is known of a request nobody reads but its address, so nothing else is said of it.
+  if (url !== "" && !readByGh(url))
+    return {
+      data: { pull_request: { url, number, branch, read: false } },
+      lines: [unreadWords(url)],
+    }
   return {
     data: {
       pull_request: { url, number, state, branch, base, checks, changesRequested, waiting },
@@ -64,7 +74,7 @@ function landed({ landing }: TaskDetail): Part {
 
 async function toCreate(ctx: Ctx, task: Task, detail: TaskDetail): Promise<Part> {
   if (!canCreatePullRequest(detail)) return NOTHING
-  const facts = await publishFacts(ctx, task)
+  const facts = await publishFacts(ctx, task, { ask: true })
   if (!facts.ok) return { data: { message: facts.error.message }, lines: [facts.error.message] }
   const create = createOf(detail, facts.data)
   return { data: { create }, lines: createLines(create) }
@@ -84,9 +94,15 @@ function createLines(
 ): string[] {
   const { steps, branch, target, pushTo, files, others, draft, blocked, later, pictured } = create
   const to = pushTo.length > 0 ? ` on ${pushTo.join(" and ")}` : ""
+  const there = create.there && thereWords(create.there, branch, create.destination.host)
+  const page = create.how === "copy" ? requestPage(create, target) : null
   return [
-    `ship create would ${steps.join(", ") || "do nothing"}: ${branch} into ${target}${to}${draft ? ", as a draft" : ""}`,
+    steps.length > 0
+      ? `ship create would ${steps.join(", ")}: ${branch} into ${target}${to}${draft ? ", as a draft" : ""}`
+      : `${branch} is at the approved commit${to}: nothing is left to commit or push.`,
     ...files.map(({ path, status }) => `  ${status}  ${path}`),
+    ...(create.unsure ? [unsureWords(create.unsure)] : []),
+    ...(there ? [there] : []),
     ...(pictured
       ? [
           "Screenshots, on a branch of their own (pr-assets/…), which everyone who reads the repository can see; --no-screenshots leaves them out:",
@@ -95,6 +111,7 @@ function createLines(
       : []),
     ...(others.length > 0 ? [`Left alone: ${others.join(", ")}`] : []),
     ...(create.how === "copy" ? [handOverWords(create)] : []),
+    ...(page === null ? [] : [`The page: ${page}`]),
     ...(later ? [laterWords(later.commits.length)] : []),
     ...(blocked ? [blocked.why] : []),
   ]

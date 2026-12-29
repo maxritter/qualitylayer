@@ -1,6 +1,7 @@
 import type { Ctx } from "../../ctx.ts"
 import { baseWhenOn, suggestedBranch } from "../git/branch.ts"
 import { currentBranch } from "../git/repo.ts"
+import { reviewDestination } from "../integrations/review-destination.ts"
 import { shellQuote } from "../shell.ts"
 import type { Task } from "../task/store.ts"
 import { readRecord } from "./landing-record.ts"
@@ -84,6 +85,13 @@ export async function branchHolds(
   }
 }
 
+/** `gh` opens the request: it is installed, and the push goes to no other forge. */
+async function usesGh(ctx: Ctx, { repoRoot }: Task): Promise<boolean> {
+  if (!ghInstalled(ctx)) return false
+  const remote = await ctx.git.run(repoRoot, ["remote", "get-url", "--push", "origin"])
+  return !["bitbucket", "gitlab"].includes(reviewDestination(remote.stdout.trim()).provider)
+}
+
 /** The same by hand while the approved files wait for a commit: only they go in, never on the base. */
 async function commitAndPush(
   ctx: Ctx,
@@ -94,7 +102,7 @@ async function commitAndPush(
 ): Promise<string[]> {
   const own = onBase ? suggestedBranch(task) : branch
   const paths = files.map(shellQuote).join(" ")
-  const gh = ghInstalled(ctx)
+  const gh = await usesGh(ctx, task)
   const title = await publicTitle(ctx, task)
   return [
     ...(onBase ? [`git switch -c ${shellQuote(own)}`] : []),
@@ -110,7 +118,7 @@ async function commitAndPush(
 
 /** The commands for this task, read from the checkout: `gh`, the description's file, the origin's address. */
 export async function commandsFor(ctx: Ctx, task: Task, branch: string): Promise<string[]> {
-  const gh = ghInstalled(ctx)
+  const gh = await usesGh(ctx, task)
   // The approved commit as the closing bound it. While the branch holds it, the push names it; on
   // a branch rewritten since, the commands push the branch as it is, for the person to decide.
   const record = await readRecord(ctx, task).catch(() => null)

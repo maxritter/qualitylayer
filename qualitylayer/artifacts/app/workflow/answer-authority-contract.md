@@ -87,7 +87,9 @@ The whole message is kept with the decision: `asked` in `gate.json`, or a `decid
 
 A message that is only "approve" is recorded by the prompt hook without the agent, as before. Deleting for good, permission settings, triggers and words for another session still take whole sentences.
 
-`ship create` before the final approval creates nothing and names the approval as the missing step. After it, it finds the session's own task again, commits exactly the approved files, pushes their branch and opens the request under the factory's `pr` settings: draft or ready, target, reviewers, title length and words.
+`ship create` before the final approval creates nothing and names the approval as the missing step. After it, it finds the session's own task again, commits exactly the approved files, pushes their branch and opens the request under the factory's `pr` settings: draft or ready, target, reviewers, title length and words. On a host where QualityLayer opens no request it commits and pushes, and the reply names the host, the page and the text. The agent opens the request there with the person's own tool, or the person does, and `ship create --opened <address>` with the same words keeps its address. Only an https address of a request in the task's own repository on that host is kept, rebuilt from its parts; the host is asked nothing, so nothing is said of its checks or its merge.
+
+A commit takes only the approved files. A build that moves to another checkout does not call what is staged there, or was changed there before the task, its own. An approved file that was changed or staged before the build, or that no record names, is said before the commit: in the reply to the approval, in `ship`, in `ship status` and on the sheet.
 
 ## Event-driven wake · approved 7 December 2026
 

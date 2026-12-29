@@ -4,7 +4,7 @@ import type { Ctx } from "../../ctx.ts"
 import { failureWords } from "../check-failures.ts"
 import type { CheckProgress } from "../check-progress.ts"
 import { type CheckRecord, latestRuns } from "../checks.ts"
-import { clip, didNotRun, scansNotRun } from "../code-quality/scanners/not-run.ts"
+import { clip, didNotRun, foundWords, scansNotRun } from "../code-quality/scanners/not-run.ts"
 import type { TaskScans } from "../code-quality/scanners/task-scans.ts"
 import { buildRevision } from "../gate/revision.ts"
 import { excusedChecks, type RedStanding } from "../red-checks.ts"
@@ -129,7 +129,7 @@ export function scansLane(enabled: boolean, scans: TaskScans | null, checking: b
   // The scans run inside the project checks: they run while those run, and wait while those wait.
   if (scans === null) return { ...row, state: checking ? "running" : "waiting", result: "" }
   const ran = scans.results.filter((r) => r.state !== "not_needed" && r.state !== "off")
-  const findings = scans.results.reduce((n, r) => n + r.findings.length, 0)
+  const found = foundWords(scans.results)
   // A scan that did not run found nothing out: it is named, never counted as clean.
   const notRun = scansNotRun(scans.results)
   const read = ran.filter((r) => !didNotRun(r))
@@ -137,9 +137,7 @@ export function scansLane(enabled: boolean, scans: TaskScans | null, checking: b
   const notNeeded = scans.results.length - ran.length
   const facts = [
     ...(notRun ? [clip(notRun, 60)] : []),
-    ...(read.length > 0 || notRun === null
-      ? [findings === 0 ? "no findings" : plural(findings, "finding")]
-      : []),
+    ...(read.length > 0 || notRun === null ? [found === "none found" ? "no findings" : found] : []),
     ...(unchecked > 0 ? [`${unchecked} not checked`] : []),
     ...(notNeeded > 0 ? [`${notNeeded} not needed`] : []),
   ]

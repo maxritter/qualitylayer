@@ -62,13 +62,15 @@ export async function readPlaces(ctx: Ctx, task: Pick<Task, "runtimeDir">): Prom
 
 /**
  * The work of the repository named as `named` stands in `into`: its uncommitted files there are the
- * task's from now on. The approved Plan stays as it is; it names the repository, not the folder.
+ * task's from now on, but for `others`. The approved Plan stays as it is; it names the repository, not
+ * the folder.
  */
 export async function placeRepository(
   ctx: Ctx,
   task: Task,
   named: string,
   into: Pick<RepoRef, "root" | "id">,
+  others: readonly string[] = [],
 ): Promise<void> {
   const places = await readPlaces(ctx, task)
   for (const [from, at] of Object.entries(places)) if (at === named) places[from] = into.root
@@ -82,7 +84,7 @@ export async function placeRepository(
     key: sessionKey(ctx.env) ?? keyOf(task.slug),
     task: task.slug,
     cwd: into.root,
-    paths: allFiles,
+    paths: allFiles.filter((path) => !others.includes(path)),
   })
 }
 

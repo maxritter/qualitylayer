@@ -32,6 +32,7 @@ import {
   type WatchRecord,
   writeWatch,
 } from "./pr-watch-record.ts"
+import { readByGh, unreadWords } from "./pr-words.ts"
 import { ghInstalled, pullRequestOf, storedUrl } from "./pull-request.ts"
 
 export type { FailingCheck } from "./pr-watch-github.ts"
@@ -169,9 +170,11 @@ type Round = {
 
 /** The pull request to watch: the one remembered for the task, else the one its branch has. */
 async function watchedUrl(ctx: Ctx, task: Task): Promise<Result<string>> {
+  const kept = await storedUrl(ctx, task)
+  if (kept !== null && !readByGh(kept)) return bad(unreadWords(kept))
   if (!ghInstalled(ctx))
     return bad("gh is not installed here, so the pull request cannot be watched.")
-  const url = (await storedUrl(ctx, task)) ?? (await pullRequestOf(ctx, task, true))?.url ?? null
+  const url = kept ?? (await pullRequestOf(ctx, task, true))?.url ?? null
   return url === null ? bad("This task has no pull request to watch.") : ok(url)
 }
 

@@ -8,7 +8,7 @@ import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { type ReviewDestination, reviewDestination } from "../integrations/review-destination.ts"
 import type { Task } from "../task/store.ts"
-import { type PersonGit, personGit } from "./person-git.ts"
+import { askNobody, type PersonGit, personGit } from "./person-git.ts"
 
 export type PushTarget = {
   /** Every address of the push, resolved: it goes to these and nowhere else. */
@@ -129,19 +129,45 @@ export async function pushShown(
   return { moved: null, pushed }
 }
 
+export type There = { commit: string | null } | { failed: string }
+
 /** The commit a branch is at in this remote repository now, null for no such branch; or git's words. */
 export async function branchThere(
   ctx: Ctx,
   root: string,
   address: string,
   branch: string,
-): Promise<{ commit: string | null } | { failed: string }> {
+  look: { env?: Record<string, string>; limitMs?: number } = {},
+): Promise<There> {
   const ref = `refs/heads/${branch}`
   const { remote, env } = await exactly(ctx, root, [address])
-  const run = await personGit(ctx, root, ["ls-remote", "--heads", remote, ref], { env })
+  const run = await personGit(ctx, root, ["ls-remote", "--heads", remote, ref], {
+    ...look,
+    env: { ...env, ...look.env },
+  })
   if (run.code !== 0) return { failed: run.said }
   const row = run.out.split("\n").find((line) => line.endsWith(`\t${ref}`))
   return { commit: row?.split("\t")[0] ?? null }
+}
+
+const LOOK_MS = 10_000
+
+/**
+ * Where the branch is in every place a push goes to, asked with what git can sign in with already and
+ * for a few seconds at most: at one commit in all of them, else what the first other one says.
+ */
+export async function branchAt(
+  ctx: Ctx,
+  root: string,
+  { addresses }: Pick<PushTarget, "addresses">,
+  branch: string,
+  commit: string,
+): Promise<There> {
+  const look = { env: await askNobody(ctx, root), limitMs: LOOK_MS }
+  const all = await Promise.all(
+    addresses.map((address) => branchThere(ctx, root, address, branch, look)),
+  )
+  return all.find((there) => "failed" in there || there.commit !== commit) ?? { commit }
 }
 
 /** Where a push goes now, said when it is no longer where the person was shown. */

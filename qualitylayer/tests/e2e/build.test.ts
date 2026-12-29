@@ -260,8 +260,12 @@ describe("build: Implement to shipped", () => {
     expect(
       JSON.stringify((await repo.run(["check", "task", "T1", "--repo", worktree])).json),
     ).toContain(`build start --task ${slug}`)
+    // Files of another pull request, staged there to build on: nothing calls them this task's.
+    await Bun.write(join(worktree, "other-request.ts"), "export const other = 1\n")
+    await repo.git(["add", "other-request.ts"], worktree)
     const moved = await repo.run(start, { cwd: worktree })
     expect(moved.json, JSON.stringify(moved.json.error)).toMatchObject({ ok: true, task: slug })
+    expect(moved.json.message).toContain("Nothing says who staged other-request.ts")
     expect(await Bun.file(join(task.dir, "01-plan.md")).exists()).toBe(false)
     expect(await readme(worktree, slug)).toMatchObject({
       stage: "verify",
@@ -316,10 +320,10 @@ describe("build: Implement to shipped", () => {
     expect(await again()).toEqual({ ran: [], stood: expect.arrayContaining(["T1", "A1", "A8"]) })
     await repo.git(["reset", "--quiet", "--mixed", "HEAD~1"], worktree)
     const checked = await repo.run(["verify", "--json"], { cwd: worktree })
-    expect((checked.json.diff as { allFiles: string[] }).allFiles).toEqual([
-      "pull-request.ts",
-      "usage.ts",
-    ])
+    expect(checked.json.diff).toMatchObject({
+      allFiles: ["other-request.ts", "pull-request.ts", "usage.ts"],
+      unclear: ["other-request.ts"],
+    })
     expect((checked.json.diff as { second: string[] }).second).toEqual([
       "wt-second/pull-request.ts",
       "wt-second/usage.ts",
@@ -349,6 +353,7 @@ describe("build: Implement to shipped", () => {
     const same = join(root, "wt-same")
     await repo.git(["worktree", "add", "--quiet", "-b", "same", same, "open-pull-request"], main)
     await Bun.write(join(same, "usage.ts"), "export const usage = 3\n")
+    await Bun.write(join(same, "other-request.ts"), "export const other = 1\n")
     expect((await repo.run(start, { cwd: same })).json).toMatchObject({ ok: true })
     const there = await steps(["steps"], same)
     expect(there.stood).toEqual(expect.arrayContaining(["A1", "A8"]))

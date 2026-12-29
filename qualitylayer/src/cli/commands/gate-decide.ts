@@ -8,6 +8,8 @@ import { foreignLeadRefusal } from "../../core/handoff/outside-actions.ts"
 import { shipCommand } from "../../core/next/ship.ts"
 import { planApprovedReply } from "../../core/next-ship.ts"
 import { whoDecides } from "../../core/run/person-asked.ts"
+import { requestWords, unsureWords } from "../../core/ship/publish-choices.ts"
+import { openedByHand } from "../../core/ship/publish-facts.ts"
 import { picksFromRecord } from "../../core/task/picker-completion.ts"
 import { approvesInAgent } from "../../core/task/sides.ts"
 import { loadTask, type Task } from "../../core/task/store.ts"
@@ -56,8 +58,12 @@ async function recordChangesDecision(
 /** What the agent does after the final approval, also when the same words ask for the pull request. */
 async function afterFinalApproval(ctx: Ctx, task: Task) {
   const now = await loadTask(ctx, { root: task.repoRoot, id: task.repoId }, task.slug)
+  const unsure = (await gate.readGate(ctx, task))?.approvedChange?.unsure
+  const first = unsure
+    ? ` First tell them, before anything is committed: ${unsureWords(unsure)}`
+    : ""
   return {
-    message: `The change is approved. When their words ask for the pull request too, run \`qualitylayer ship create --task ${task.slug} --asked "<their exact words>"\` now.`,
+    message: `The change is approved.${first} When their words ask for the pull request too, ${requestWords(task.slug, await openedByHand(ctx, task))}`,
     then_do: now?.stage === "shipped" ? shipCommand(task.slug) : "qualitylayer next",
   }
 }

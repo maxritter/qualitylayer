@@ -24,7 +24,7 @@ import {
 } from "./publish-subject.ts"
 import { commitMessage } from "./publish-text.ts"
 import { ghInstalled } from "./pull-request-run.ts"
-import { type PushTarget, pushTarget, wasPushed } from "./push-target.ts"
+import { branchAt, type PushTarget, pushTarget, type There, wasPushed } from "./push-target.ts"
 
 export type PublishFacts = {
   /** What the sheet shows, as one value: a step taken for anything else is refused. */
@@ -45,9 +45,13 @@ export type PublishFacts = {
   /** There is a remote to push to, and whether it holds the approved commit on this branch already. */
   remote: boolean
   pushed: boolean
+  /** Where the branch is there instead, when it was asked and is not at the approved commit. */
+  there?: There
   commits: { sha: string; subject: string }[]
   /** The approved files the click commits. */
   files: { path: string; status: "added" | "changed" | "deleted" }[]
+  /** The ones among them that may hold more than this task's work. */
+  unsure?: string[]
   /** Other changed files in the checkout: they stay as they are. */
   others: string[]
   message: string
@@ -76,6 +80,21 @@ async function ghNotReady(ctx: Ctx, task: Task): Promise<string | null> {
   return null
 }
 
+const forgeOf = async (ctx: Ctx, task: Task) =>
+  (await readTaskFactoryRun(ctx, task.runtimeDir).catch(() => null))?.pinnedSpec.pr?.forge ??
+  "github"
+
+/** The host the push goes to where the App opens no request itself; null for GitHub or no host. */
+const otherHost = ({ request, to }: PushTarget, forge: string): ReviewDestination | null =>
+  forge === "bitbucket" || to.length === 0 || ["", "github.com"].includes(request.host)
+    ? null
+    : request
+
+/** The host on which this task's request is opened by hand, read from Git alone. */
+export async function openedByHand(ctx: Ctx, task: Task): Promise<ReviewDestination | null> {
+  return otherHost(await pushTarget(ctx, task.repoRoot), await forgeOf(ctx, task))
+}
+
 /** Whether the App opens the request itself, and what keeps it from that. */
 async function howTo(
   ctx: Ctx,
@@ -90,7 +109,7 @@ async function howTo(
     }
   if (forge === "bitbucket") return { how: "create" }
   // The two steps name another host, so there is nothing to explain.
-  if (!["", "github.com"].includes(target.request.host)) return { how: "copy" }
+  if (otherHost(target, forge) !== null) return { how: "copy" }
   const why = notOnGitHub(target) ?? (await ghNotReady(ctx, task))
   return why === null ? { how: "create" } : { how: "copy", why }
 }
@@ -104,6 +123,22 @@ async function isPushed(ctx: Ctx, task: Task, subject: Subject, to: string): Pro
   })
   const there = seen.code === 0 && seen.stdout.trim() === subject.head
   return there && (await wasPushed(ctx, task, { commit: subject.head, to }))
+}
+
+/** Whether the approved commit is there; `ask` also asks the remote itself, for a push made elsewhere. */
+async function pushedNow(
+  ctx: Ctx,
+  task: Task,
+  subject: Subject,
+  target: PushTarget,
+  ask: boolean,
+): Promise<Pick<PublishFacts, "pushed" | "there">> {
+  if (await isPushed(ctx, task, subject, target.id)) return { pushed: true }
+  const { branch, head } = subject
+  if (!ask || branch === null || target.to.length === 0 || uncommitted(subject).length > 0)
+    return { pushed: false }
+  const there = await branchAt(ctx, task.repoRoot, target, branch, head)
+  return "commit" in there && there.commit === head ? { pushed: true } : { pushed: false, there }
 }
 
 /** Changed files that are not in the commit; a task's own documents show as their folder. */
@@ -164,15 +199,17 @@ export async function commitsOf(
     })
 }
 
-export async function publishFacts(served: Ctx, task: Task): Promise<Result<PublishFacts>> {
+export async function publishFacts(
+  served: Ctx,
+  task: Task,
+  { ask = false }: { ask?: boolean } = {},
+): Promise<Result<PublishFacts>> {
   const ctx = askingGit(served)
   const found = await subjectOf(ctx, task)
   if (!found.ok) return found
   const subject = found.data
-  const run = await readTaskFactoryRun(ctx, task.runtimeDir).catch(() => null)
   const target = await pushTarget(ctx, task.repoRoot)
-  const forge = run?.pinnedSpec.pr?.forge ?? "github"
-  const way = await howTo(ctx, task, target, forge)
+  const way = await howTo(ctx, task, target, await forgeOf(ctx, task))
   const newBranch = needsBranch(subject)
   const pictured =
     way.how === "create" && pictureLink(target) !== null ? await describePictured(ctx, task) : null
@@ -190,9 +227,10 @@ export async function publishFacts(served: Ctx, task: Task): Promise<Result<Publ
     base: subject.base,
     newBranch,
     remote: target.to.length > 0,
-    pushed: await isPushed(ctx, task, subject, target.id),
+    ...(await pushedNow(ctx, task, subject, target, ask)),
     commits: await commitsOf(ctx, task, subject),
     files: await filesOf(ctx, task, subject),
+    ...(subject.change.unsure ? { unsure: subject.change.unsure } : {}),
     others: await otherFiles(ctx, task, uncommitted(subject)),
     message: await commitMessage(ctx, task),
     ...(pictured === null ? {} : { pictured }),

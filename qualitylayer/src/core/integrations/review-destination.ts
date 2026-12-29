@@ -45,6 +45,58 @@ export function reviewDestination(remote: string): ReviewDestination {
   return { provider, host, project, web }
 }
 
+/** A request's page on the hosts QualityLayer knows by their addresses: its repository, its kind and its number. */
+const REQUEST =
+  /^\/(.+?)\/((?:-\/)?(?:pull|pulls|pull-requests|merge_requests|pullrequest))\/(\d+)(?:\/.*)?$/
+
+/** The number in a request's address; null where the address holds none. */
+export function requestNumber(address: string): number | null {
+  const path = /^https?:\/\/[^/]+(\/[^?#]*)/.exec(address)?.[1] ?? ""
+  const number = REQUEST.exec(path)?.[3]
+  return number === undefined ? null : Number(number)
+}
+
+/** The repository a request's path names, as its remote does: Bitbucket Data Center writes the two differently. */
+function sameRepository(project: string, path: string, kind: string): boolean {
+  const center =
+    kind === "pull-requests"
+      ? /(?:^|\/)(projects|users)\/([^/]+)\/repos\/([^/]+)$/.exec(path)
+      : null
+  if (center === null) return path.toLowerCase() === project.toLowerCase()
+  const owner = `${center[1] === "users" ? "~" : ""}${center[2]}`
+  return (
+    `${owner}/${center[3]}`.toLowerCase() === project.replace(/^(?:.*\/)?scm\//, "").toLowerCase()
+  )
+}
+
+/**
+ * The address of a request opened in this very repository, written anew from its parts: https, without
+ * credentials, query or anything after the number. Null for every other address.
+ */
+export function requestAddress(
+  { host, project, web }: ReviewDestination,
+  given: string,
+): string | null {
+  let url: URL
+  try {
+    url = new URL(given.trim())
+  } catch {
+    return null
+  }
+  const [, path = "", kind = "", number = ""] = REQUEST.exec(url.pathname) ?? []
+  const port = web === null ? "" : new URL(web).port
+  const demanded = [
+    url.protocol === "https:",
+    `${url.username}${url.password}` === "",
+    host !== "" && url.hostname === host,
+    // An SSH address says nothing about the port of the host's pages.
+    port === "" || url.port === port,
+    path.split("/").every((part) => /^[\w.~%-]+$/.test(part) && !/%(?:2f|5c|2e)/i.test(part)),
+    sameRepository(project, path, kind),
+  ]
+  return demanded.every(Boolean) ? `https://${url.host}/${path}/${kind}/${number}` : null
+}
+
 const query = (names: Record<string, string>) => new URLSearchParams(names).toString()
 
 /** The form for a new request in a repository on each host, from its page; null where that page is not known. */

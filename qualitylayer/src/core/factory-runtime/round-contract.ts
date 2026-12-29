@@ -72,6 +72,14 @@ export function roundCommands(spec: FactorySpec, automation: FactoryAutomationDe
   return [...work, ...suites, ...Object.values(automation.commands ?? {})]
 }
 
+const SCRIPT = /\.(?:[cm]?[jt]s|sh|bash|zsh|py|rb|pl|php|ps1|cmd|bat)$/i
+
+/** The text of a file a command would run; null for one it only reads, which changes as it is used. */
+async function scriptText(ctx: Ctx, path: string): Promise<string | null> {
+  const mode = (await ctx.fs.stat?.(path).catch(() => null))?.mode ?? 0
+  return SCRIPT.test(path) || (mode & 0o111) !== 0 ? ctx.fs.readFile(path).catch(() => null) : null
+}
+
 /**
  * What the person's yes to a trigger is for: the factory's files, and for a round the scripts of the
  * repository its commands name too. A pull that changes one asks again.
@@ -92,9 +100,7 @@ export async function consentDigest(
   if (!spec.background) return treeDigest
   const words = roundCommands(spec, automation).flatMap((line) => line.split(/[\s"'`;|&()=<>]+/))
   const scripts = [...new Set(words)].filter((word) => /^[\w.@-][\w./@-]*$/.test(word)).sort()
-  const texts = await Promise.all(
-    scripts.map((path) => ctx.fs.readFile(join(checkoutRoot, path)).catch(() => null)),
-  )
+  const texts = await Promise.all(scripts.map((path) => scriptText(ctx, join(checkoutRoot, path))))
   const found = scripts.flatMap((path, at) => (texts[at] === null ? [] : [[path, texts[at]]]))
   return found.length === 0 ? treeDigest : sha256Text(JSON.stringify([treeDigest, found]))
 }

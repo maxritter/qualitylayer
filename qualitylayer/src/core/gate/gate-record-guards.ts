@@ -49,15 +49,8 @@ export async function applyAppDraftSideEffects(
 export const OPEN_PLAN_QUESTIONS = "Answer the open Plan questions before approving."
 export const OPEN_PLAN_DECISIONS = "Answer the required Plan decisions before approving."
 
-function isRequiredOpenPlanItem(item: ReturnType<typeof flattenItems>[number]): boolean {
-  return (
-    item.step === "plan" &&
-    item.kind === "finding" &&
-    item.blocking &&
-    !item.uncounted &&
-    openCount([item]) > 0
-  )
-}
+const isRequiredOpenPlanItem = (item: ReturnType<typeof flattenItems>[number]): boolean =>
+  item.kind === "finding" && item.blocking && openCount([item], "plan") > 0
 
 async function checkPlanQuestionsAndItems(
   ctx: Ctx,

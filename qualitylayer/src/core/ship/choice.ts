@@ -79,6 +79,10 @@ export async function writeShipRecord(
   )
 }
 
+/** Whether the App opens the pull request of this approval, or `ship create` did: `ship` follows it. */
+export const requestAsked = async (ctx: Ctx, task: Pick<Task, "runtimeDir">): Promise<boolean> =>
+  (await readShipRecord(ctx, task))?.choice === "pull-request"
+
 /** A choice that was not carried through (the approval turned into changes, or was refused). */
 export async function clearShipRecord(ctx: Ctx, task: Pick<Task, "runtimeDir">): Promise<void> {
   await ctx.fs.remove(choicePath(task))

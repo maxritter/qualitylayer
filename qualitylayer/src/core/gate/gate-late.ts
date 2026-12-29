@@ -145,7 +145,7 @@ export async function lateAnswerMove(
     message:
       `The person's ${one ? "answer" : "answers"} to ${questionsNamed(answers)} ${one ? "is" : "are"} saved; Approve stays locked until you fold ${one ? "it" : "them"} into the Plan. ` +
       (unread.length > 0
-        ? `Read ${unread.length === 1 ? "the new answer" : "the new answers"} with the command in \`then_do\` first, fold ${unread.length === 1 ? "it" : "each"} in, and record what you did with \`qualitylayer question reply <id> --text "<what you did>" --answer-at <receipt.saved>\`, also when the Plan does not change.`
+        ? `Read ${unread.length === 1 ? "the new answer" : "the new answers"} with the command in \`then_do\` first, fold ${unread.length === 1 ? "it" : "each"} in, and record what you did with \`qualitylayer question reply <id> --text "<what you did>"\`, also when the Plan does not change.`
         : "Record each with the command in `then_do`, also when the Plan does not change."),
     then_do: [...reads, ...replies].join("; "),
   }

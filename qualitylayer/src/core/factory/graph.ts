@@ -32,22 +32,19 @@ export function unwatchedCycle(
   const { start, stages } = spec.blueprint
   const active = new Set<string>()
   const visited = new Set<string>()
-  function visit(id: string): string | null {
-    if (visited.has(id)) return null
+  const cycles: string[] = []
+  function visit(id: string) {
+    if (visited.has(id)) return
     visited.add(id)
     active.add(id)
-    for (const edge of automaticTargets(stages, id)) {
-      const problem = active.has(edge.stage)
-        ? `Automatic cycle from "${id}" to "${edge.stage}" must declare a finite loop.maxRounds >= 1 in a background factory.`
-        : visit(edge.stage)
-      if (problem) return problem
-    }
+    for (const { stage } of automaticTargets(stages, id))
+      if (active.has(stage))
+        cycles.push(
+          `Automatic cycle from "${id}" to "${stage}" must declare a finite loop.maxRounds >= 1 in a background factory.`,
+        )
+      else visit(stage)
     active.delete(id)
-    return null
   }
-  for (const id of stageOrderFrom(start, stages)) {
-    const problem = visit(id)
-    if (problem) return problem
-  }
-  return null
+  for (const id of stageOrderFrom(start, stages)) visit(id)
+  return cycles[0] ?? null
 }

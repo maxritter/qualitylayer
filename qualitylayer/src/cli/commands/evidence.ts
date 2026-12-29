@@ -5,16 +5,19 @@ import { forTask } from "../../core/handoff/pick-build.ts"
 import { type EvidenceSource, safeScreenKey } from "../../core/review/screen-evidence.ts"
 import { checkedScreenPng, recordScreen, screenSurfaces } from "../../core/review/screens.ts"
 import type { Task } from "../../core/task/store.ts"
-import { type Ctx, err, ok, type Result } from "../../ctx.ts"
+import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { findChrome, loopbackUrl, renderUrl, type UrlShotSpec } from "../../server/render.ts"
 import { clickOptions } from "../../server/render-states.ts"
+import { ADD_USAGE, addEvidenceCmd } from "./evidence-add.ts"
 import {
-  ADD_USAGE,
-  addEvidenceCmd,
+  bad,
   evidenceSource,
+  type Flags,
+  isTheme,
   pointedSource,
   unknownEvidenceOption,
-} from "./evidence-add.ts"
+  WRONG_THEME,
+} from "./evidence-args.ts"
 import { parseArgs, requireTask } from "./shared.ts"
 
 const SHOT_USAGE =
@@ -33,8 +36,6 @@ const SHOT_OPTIONS = [
   "step",
   "mode",
 ]
-
-const bad = (message: string) => err({ code: "bad_args" as const, message })
 
 /**
  * `--task <slug>` wherever it stands among the arguments, also as `--task=<slug>`: the task the
@@ -69,25 +70,18 @@ type ParsedShot = {
   url: string
   from: EvidenceSource
   theme: "light" | "dark"
-  flags: Record<string, string | true>
+  flags: Flags
 }
 
-function validateSelectorFlags(flags: Record<string, string | true>): string | null {
-  for (const flag of ["wait-for", "crop", "click"]) {
-    if (
-      flags[flag] !== undefined &&
-      (typeof flags[flag] !== "string" || String(flags[flag]).trim() === "")
-    )
-      return `--${flag} needs a selector`
-  }
-  return null
-}
-
-function validateShotFlags(flags: Record<string, string | true>): Result<"light" | "dark"> {
-  const theme = flags.theme ?? "light"
-  if (theme !== "light" && theme !== "dark") return bad("--theme must be light or dark")
-  const badFlag = validateSelectorFlags(flags)
-  return badFlag !== null ? bad(badFlag) : ok(theme)
+/** The options every shot has: the theme it is taken in, once its selectors are named. */
+function shotTheme(flags: Flags): Result<"light" | "dark"> {
+  const { theme = "light" } = flags
+  if (!isTheme(theme)) return bad(WRONG_THEME)
+  const empty = ["wait-for", "crop", "click"].find((name) => {
+    const { [name]: selector = "none" } = flags
+    return selector === true || selector.trim() === ""
+  })
+  return empty === undefined ? ok(theme) : bad(`--${empty} needs a selector`)
 }
 
 function parseShotArgs(args: string[]): Result<ParsedShot> {
@@ -105,8 +99,14 @@ function parseShotArgs(args: string[]): Result<ParsedShot> {
   }
   const from = evidenceSource(flags)
   if (typeof from === "string") return bad(from)
-  const checked = validateShotFlags(flags)
-  return checked.ok ? ok({ key, url: flags.url, from, theme: checked.data, flags }) : checked
+  const theme = shotTheme(flags)
+  return theme.ok ? ok({ key, url: flags.url, from, theme: theme.data, flags }) : theme
+}
+
+/** A side of the window in pixels; null for what is no such number. */
+function pixels(given: string | true | undefined, otherwise: number): number | null {
+  const size = given === undefined ? otherwise : Number(given)
+  return Number.isInteger(size) && size >= 240 && size <= 8000 ? size : null
 }
 
 function buildShotOptions(
@@ -115,17 +115,10 @@ function buildShotOptions(
   defaultWidth: number,
 ): Result<{ options: UrlShotSpec; height: number }> {
   const { flags, theme } = parsed
-  const width = flags.width === undefined ? defaultWidth : Number(flags.width)
-  if (!Number.isInteger(width) || width < 240 || width > 8000)
-    return bad("--width must be a whole number from 240 to 8000")
-  const height = flags.height === undefined ? 900 : Number(flags.height)
-  if (
-    typeof flags.height === "boolean" ||
-    !Number.isInteger(height) ||
-    height < 240 ||
-    height > 8000
-  )
-    return bad("--height must be a whole number from 240 to 8000")
+  const width = pixels(flags.width, defaultWidth)
+  if (width === null) return bad("--width must be a whole number from 240 to 8000")
+  const height = pixels(flags.height, 900)
+  if (height === null) return bad("--height must be a whole number from 240 to 8000")
   return ok({
     height,
     options: {

@@ -13,11 +13,12 @@ import {
   waitForRuntimeChange,
   waitSliceMs,
 } from "../../core/run/watch-runtime.ts"
+import { sessionKey } from "../../core/task/binding.ts"
 import { reconcilePickerCompletions } from "../../core/task/picker-completion.ts"
-import type { Task } from "../../core/task/store.ts"
+import { loadTask, type Task } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
-import { heardBefore, reviewWithoutGate, shipNext, standingGateReply } from "./gate-wait-reply.ts"
-import { parseArgs } from "./shared.ts"
+import { finalReply, heardBefore, reviewWithoutGate, standingGateReply } from "./gate-wait-reply.ts"
+import { parseArgs, requireOwnTask } from "./shared.ts"
 import { makeHeldCall, type ShownStop } from "./stop-shown.ts"
 import { parseWaitSeconds } from "./wait-seconds.ts"
 
@@ -29,16 +30,26 @@ function parseWaitArgs(rest: string[]): Result<number | undefined> {
   return parseWaitSeconds(flags["wait-seconds"])
 }
 
-/**
- * The approval closed the task, so no open one is left to wait on: the wait names its closing step.
- * Null when no approved task waits for that.
- */
-export async function closedWait(ctx: Ctx): Promise<Record<string, unknown> | null> {
+/** The task this session had, closed by the approval; one that names no session has the latest approved. */
+async function approvedTask(ctx: Ctx): Promise<Task | null> {
+  const own = await requireOwnTask(ctx)
+  if (own.ok) return own.data.stage === "shipped" ? own.data : null
   const repo = await resolveBoundRepo(ctx)
-  const slug = repo.ok ? (await waitingShips(ctx, repo.data))[0]?.slug : undefined
-  return slug === undefined
-    ? null
-    : { decision: "approved", target: gate.FINAL, task: slug, then_do: shipNext(slug) }
+  if (!repo.ok || sessionKey(ctx.env) !== null) return null
+  const [latest] = await waitingShips(ctx, repo.data)
+  return latest === undefined ? null : loadTask(ctx, repo.data, latest.slug)
+}
+
+/** The approval closed the task, so no open one is left to wait on: what that leaves to run. */
+export async function closedWait(ctx: Ctx): Promise<Record<string, unknown> | null> {
+  const task = await approvedTask(ctx)
+  if (task === null) return null
+  return {
+    decision: "approved",
+    target: gate.FINAL,
+    task: task.slug,
+    ...(await finalReply(ctx, task)),
+  }
 }
 
 async function checkGateWait(ctx: Ctx, task: Task): Promise<Record<string, unknown> | null> {

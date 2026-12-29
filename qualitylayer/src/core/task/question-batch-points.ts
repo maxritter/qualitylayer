@@ -1,5 +1,4 @@
 import { type Ctx, ok, type Result } from "../../ctx.ts"
-import type { DeliveryReceipt } from "../../interaction/contracts.ts"
 import { doneMeansOf } from "../docs/done-means.ts"
 import { answeredQuestions, openQuestion } from "./question.ts"
 import {
@@ -9,7 +8,6 @@ import {
   withBatchLock,
   writeStoredBatches,
 } from "./question-batch-store.ts"
-import { batchReceipts } from "./question-batch-views.ts"
 import type { Task } from "./store.ts"
 
 /** `1,3` (or `none`) as Done means numbers, or why it is not one. */
@@ -82,7 +80,7 @@ export async function replyBatch(
   id: string,
   text: string,
   answerAt?: number,
-): Promise<Result<DeliveryReceipt[]>> {
+): Promise<Result<{ id: string; text: string }>> {
   return withBatchLock(ctx, task, async () => {
     if (!text.trim() || text.length > 4000) return badBatch("a reply needs 1 to 4000 characters")
     const all = await readStoredBatches(ctx, task)
@@ -104,6 +102,6 @@ export async function replyBatch(
       [`${id}:${answer.at}`]: { text: text.trim(), at: ctx.clock.now(), answerAt: answer.at },
     }
     await writeStoredBatches(ctx, task, all)
-    return ok(await batchReceipts(ctx, task))
+    return ok({ id, text: text.trim() })
   })
 }

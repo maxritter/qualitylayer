@@ -74,11 +74,10 @@ async function reviewerFindings(ctx: Ctx, task: Task, files: readonly string[]) 
   const found = new Map<string, LineFinding>()
   for (const { id: review, seat } of reviews) {
     const last = reviews.findLast((each) => each.seat === seat)?.id === review
-    for (const { id, text, point } of findingsOf(
-      seat,
-      await readAllVerdictEntries(ctx, task, review),
-    )) {
-      const at = point === undefined ? anchorIn(text, files) : null
+    const stands = { state: last ? ("open" as const) : ("fixed" as const) }
+    const wanted = findingsOf(seat, await readAllVerdictEntries(ctx, task, review))
+    for (const { id, text } of wanted.filter(({ point }) => point === undefined)) {
+      const at = anchorIn(text, files)
       if (at === null) continue
       const reason = left.get(id)
       found.set(id, {
@@ -86,8 +85,7 @@ async function reviewerFindings(ctx: Ctx, task: Task, files: readonly string[]) 
         by: SEATS[seat],
         ...at,
         what: clip(text, 300),
-        state: reason !== undefined ? "kept" : last ? "open" : "fixed",
-        ...(reason !== undefined ? { reason } : {}),
+        ...(reason === undefined ? stands : { state: "kept", reason }),
       })
     }
   }

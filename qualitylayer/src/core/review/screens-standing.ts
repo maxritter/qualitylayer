@@ -132,31 +132,38 @@ export async function citedEvidence(ctx: Ctx, task: Task): Promise<VerificationR
   if (runs.length === 0) return []
   const record = await readBuildRecord(ctx, task)
   const verdicts = lastIteration(record)?.verdicts ?? []
-  const standing = await standingProof(ctx, task, runs, record)
-  const cites = new Map<string, string[]>()
-  for (const verdict of verdicts) {
-    const what = citeWords(verdict.kind, verdict.subject)
-    for (const file of evidenceIn(verdict.text))
-      cites.set(file, [...new Set([...(cites.get(file) ?? []), what])])
-  }
-  for (const [step, proof] of standing.carried) {
-    for (const { file } of proof.evidence)
-      cites.set(file, [...new Set([...(cites.get(file) ?? []), citeWords("acceptance", step)])])
-  }
-  for (const { file, point } of runs.flatMap(({ records }) => records)) {
-    if (file === null || point === undefined) continue
-    cites.set(file, [...new Set([...(cites.get(file) ?? []), citeWords("done", String(point))])])
-  }
+  const { carried } = await standingProof(ctx, task, runs, record)
+  const cited = [
+    ...verdicts.map(({ kind, subject, text }) => ({ kind, subject, files: evidenceIn(text) })),
+    ...[...carried].map(([subject, { evidence }]) => ({
+      kind: "acceptance",
+      subject,
+      files: evidence.map(({ file }) => file),
+    })),
+    ...runs
+      .flatMap(({ records }) => records)
+      .filter(({ point }) => point !== undefined)
+      .map(({ point, file }) => ({ kind: "done", subject: String(point), files: [file] })),
+  ]
+  const cites = new Map<string | null, Set<string>>()
+  for (const { kind, subject, files } of cited)
+    for (const file of files)
+      cites.set(file, (cites.get(file) ?? new Set()).add(citeWords(kind, subject)))
   return runs.flatMap((run) => {
-    const files = run.records
-      .filter((row) => row.file !== null && cites.has(row.file))
-      .map((row) => ({
-        file: row.file as string,
-        kind: row.kind,
-        ...(row.step === undefined ? {} : { step: row.step }),
-        cites: cites.get(row.file as string)?.join(", ") ?? "",
-        at: row.at,
-      }))
+    const files = run.records.flatMap(({ file, kind, step, at }) => {
+      const words = cites.get(file)
+      return file === null || words === undefined
+        ? []
+        : [
+            {
+              file,
+              kind,
+              ...(step === undefined ? {} : { step }),
+              cites: [...words].join(", "),
+              at,
+            },
+          ]
+    })
     return files.length === 0
       ? []
       : [{ run: run.run, mode: run.mode, at: run.at, passed: run.passed, files }]

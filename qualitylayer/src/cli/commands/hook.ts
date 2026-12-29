@@ -8,10 +8,11 @@ import type { Ctx } from "../../ctx.ts"
 import { ASK_DENIED, approveHook, askHook, ownCommandHook } from "./hook-ask.ts"
 import { liveCmd } from "./hook-live.ts"
 import { asAdditionalContext, asAntigravityInjectSteps } from "./hook-output.ts"
+import { pickerHook } from "./hook-picker.ts"
 import { promptHook } from "./hook-prompt.ts"
 import { memoryCompact } from "./hook-session.ts"
 import { pickedAnswers } from "./hook-shared.ts"
-import { activityHook, pickerHook } from "./hook-work.ts"
+import { activityHook } from "./hook-work.ts"
 
 export { ASK_DENIED, pickedAnswers }
 

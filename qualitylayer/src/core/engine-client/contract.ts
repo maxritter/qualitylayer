@@ -11,7 +11,6 @@ import type {
 } from "../../factory-contracts.ts"
 import type { FactoryOutboxIntent } from "../factory-runtime/pin-store.ts"
 import type { GateMode } from "../flow.ts"
-import type { matchingStartRoute } from "../handoff/start.ts"
 import type { Move, MoveState } from "../next/moves.ts"
 import type { NextPayload } from "../next/shared.ts"
 import type { RepoRef } from "../paths.ts"
@@ -157,12 +156,7 @@ export type EngineAccess = {
     state: MoveState,
     gateMode: GateMode | undefined,
   ): { move: Move; message?: string; wait?: string } | null
-  freshHandoverMessage(
-    ctx: Ctx,
-    task: Task,
-    state: MoveState,
-    chosen: ReturnType<typeof matchingStartRoute>,
-  ): Promise<string | null>
+  freshHandoverMessage(ctx: Ctx, task: Task, state: MoveState): Promise<string | null>
 
   // The texts of a reply, as the agent gets them.
   fillTexts(value: unknown): unknown

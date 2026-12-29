@@ -5,17 +5,15 @@ import { gateStop, hasFeedback } from "../../core/gate/comment-round.ts"
 import * as gate from "../../core/gate/gate.ts"
 import { foreignBuildLead } from "../../core/handoff/outside.ts"
 import { foreignLeadRefusal } from "../../core/handoff/outside-actions.ts"
-import { shipCommand } from "../../core/next/ship.ts"
+import { afterApproval } from "../../core/next/after-approval.ts"
 import { planApprovedReply } from "../../core/next-ship.ts"
 import { whoDecides } from "../../core/run/person-asked.ts"
-import { requestWords, unsureWords } from "../../core/ship/publish-choices.ts"
-import { openedByHand } from "../../core/ship/publish-facts.ts"
 import { picksFromRecord } from "../../core/task/picker-completion.ts"
 import { approvesInAgent } from "../../core/task/sides.ts"
-import { loadTask, type Task } from "../../core/task/store.ts"
+import type { Task } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { approveLater } from "./gate-decide-later.ts"
-import { alreadyDecidedReply } from "./gate-decided.ts"
+import { alreadyDecided } from "./gate-decided.ts"
 import { personDecides } from "./person-words.ts"
 import { approvesAnother, decideOwnStage } from "./stage-decide.ts"
 
@@ -55,19 +53,6 @@ async function recordChangesDecision(
   return ok({ ...reply, then_do: "qualitylayer next" })
 }
 
-/** What the agent does after the final approval, also when the same words ask for the pull request. */
-async function afterFinalApproval(ctx: Ctx, task: Task) {
-  const now = await loadTask(ctx, { root: task.repoRoot, id: task.repoId }, task.slug)
-  const unsure = (await gate.readGate(ctx, task))?.approvedChange?.unsure
-  const first = unsure
-    ? ` First tell them, before anything is committed: ${unsureWords(unsure)}`
-    : ""
-  return {
-    message: `The change is approved.${first} When their words ask for the pull request too, ${requestWords(task.slug, await openedByHand(ctx, task))}`,
-    then_do: now?.stage === "shipped" ? shipCommand(task.slug) : "qualitylayer next",
-  }
-}
-
 /** Only the person approves: at a terminal of their own, or in this chat, in whatever words. */
 async function recordApproval(
   ctx: Ctx,
@@ -88,7 +73,7 @@ async function recordApproval(
   // A person at a terminal of their own is no session that builds: the record is their reply.
   if (said.data === null || !recorded.ok || recorded.data.decision !== "approved") return recorded
   if (recorded.data.target === gate.FINAL)
-    return ok({ ...recorded.data, ...(await afterFinalApproval(ctx, task)) })
+    return ok({ ...recorded.data, ...(await afterApproval(ctx, task)) })
   const stop = await planApprovedReply(ctx, task)
   return stop === null ? recorded : ok({ ...recorded.data, ...stop })
 }
@@ -134,8 +119,8 @@ async function decideOpenGate(
   // agent's record, approves as their typed words do; the agent's own words never do.
   if (!atTerminal && approving) await picksFromRecord(ctx, task)
   const currentGate = await gate.readGate(ctx, task)
-  const existing = await alreadyDecidedReply(ctx, task, currentGate)
-  if (existing !== null) return existing
+  const existing = await alreadyDecided(ctx, task, currentGate)
+  if (existing !== null) return ok(existing)
   return approving
     ? recordApproval(ctx, task, currentGate, asked)
     : recordChangesDecision(ctx, task, currentGate, { args, asked, caller })

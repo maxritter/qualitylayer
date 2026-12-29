@@ -171,7 +171,7 @@ export async function readStart(
   }
 }
 
-function isApprovedPlanGateForSession(gate: GateFile, session: string): boolean {
+export function isApprovedPlanGateForSession(gate: GateFile, session: string): boolean {
   if (gate.target !== folderDoc("plan") || gate.decision !== "approved") return false
   if (gate.settled !== true || !gate.session) return false
   return keyOf(gate.session) === session

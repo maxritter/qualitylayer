@@ -8,10 +8,10 @@ import type { CheckRecord } from "./checks-runner.ts"
 import type { Task } from "./task/store.ts"
 
 async function passedNow(ctx: Ctx, task: Task, last: CheckRecord | undefined): Promise<boolean> {
-  if (!last?.ran || last.exit !== 0 || last.timedOut || last.notRun || !last.key) return false
+  if (!last?.ran || last.exit !== 0 || !last.key) return false
+  if (last.timedOut || last.notRun) return false
   const now = await checkKeys(ctx, task, last.command)
-  if (now === null) return false
-  return last.inputs === undefined ? now.key === last.key : now.inputs === last.inputs
+  return last.inputs === undefined ? now?.key === last.key : now?.inputs === last.inputs
 }
 
 /** Every approved project check ran and passed on the current inputs. */

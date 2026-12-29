@@ -31,7 +31,10 @@ import {
 
 /** Why a draft asked for without `--project` became a project draft: this session is bound to no
  * task. Open tasks are not guessed; the agent names one with `--task`. */
-export function unboundDraftNote(base: string, file: string, open: string[]): string {
+async function unboundDraftNote(ctx: Ctx, at: Where, base: string, file: string): Promise<string> {
+  const open = (await listTasks(ctx, at.repo))
+    .filter(({ stage }) => !isTerminal(stage))
+    .map(({ slug }) => slug)
   const shown = open.slice(0, 3).join(", ") + (open.length > 3 ? ", …" : "")
   const which =
     open.length === 0
@@ -166,36 +169,27 @@ async function createNewArtifact(
   const initial = await keepArtifactRevision(ctx, home, made.data.file)
   if (!initial.ok) return initial
   await excludeArtifacts(ctx, at.repo.commonDir, home.scope)
-  if (home.scope === "project") await registerProject(ctx, at.repo)
-  const base = made.data.name
-  const unbound = home.scope === "project" && flags.project !== true
-  const scopeNote = unbound
-    ? unboundDraftNote(
-        base,
-        made.data.file,
-        (await listTasks(ctx, at.repo)).filter((t) => !isTerminal(t.stage)).map((t) => t.slug),
-      )
-    : ""
-  if (stopPage) return ok({ artifact: base, path: made.data.path, message: stopPageMessage(base) })
-  return ok({
+  const { name: base, file, path } = made.data
+  if (stopPage) return ok({ artifact: base, path, message: stopPageMessage(base) })
+  const about = {
     artifact: base,
     scope: home.scope,
-    ...(at.task !== null && home.scope === "task" ? { task: at.task.slug } : {}),
-    file: made.data.file,
-    path: made.data.path,
+    file,
+    path,
     revision: initial.data.revision,
     ...(wire ? { wireframe: true } : {}),
-    ...(home.scope === "task" && !wire
-      ? { fence: `\`\`\`artifact\n${made.data.file}\n\`\`\`` }
-      : {}),
     ...(folder ? { folder: true } : {}),
-    message: newArtifactMessage(
-      base,
-      made.data.path,
-      folder,
-      wire,
-      // Inside a task its one text says how to draw; the guide is for work on an artifact alone.
-      `${home.scope === "task" ? "" : AUTHORING_GUIDE}${scopeNote}`,
-    ),
-  })
+  }
+  const message = (lead: string) => newArtifactMessage(base, path, folder, wire, lead)
+  // Inside a task its one text says how to draw; the guide is for work on an artifact alone.
+  if (home.scope === "task")
+    return ok({
+      ...about,
+      task: at.task?.slug,
+      ...(wire ? {} : { fence: `\`\`\`artifact\n${file}\n\`\`\`` }),
+      message: message(""),
+    })
+  await registerProject(ctx, at.repo)
+  const unbound = flags.project === true ? "" : await unboundDraftNote(ctx, at, base, file)
+  return ok({ ...about, message: message(`${AUTHORING_GUIDE}${unbound}`) })
 }

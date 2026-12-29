@@ -18,6 +18,9 @@ export type LaneRow = {
   found?: string[]
 }
 
+/** "1 check", "3 checks". */
+export const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? "" : "s"}`
+
 const STATE_WORDS = new Set([
   "done",
   "running",

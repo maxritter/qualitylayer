@@ -14,6 +14,7 @@ import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { cockpitUrl, ensureCockpit } from "../../server/lock.ts"
 import { appLinkOpensHere } from "../../server/machines/served.ts"
 import { taskCockpitUrl } from "./cockpit.ts"
+import { alreadyDecided } from "./gate-decided.ts"
 import { requireTask } from "./shared.ts"
 
 /** The two forms of a question: the words, and the JSON for one that needs a picture or evidence. */
@@ -97,7 +98,7 @@ export function closedQuestionMessage(id: string | undefined): string {
   const closed = id
     ? "that question id is not open; nothing changed"
     : "no question is open; nothing changed"
-  return `${closed}. Run qualitylayer question poll for batch receipts. For a single question, repeat the same qualitylayer question ask to read its saved answer.`
+  return `${closed}. Run qualitylayer question poll for the answers of a batch. For a single question, repeat the same qualitylayer question ask to read its saved answer.`
 }
 
 export async function terminalQuestions(ctx: Ctx, questions: Question[], how: ChatAsk = "waits") {
@@ -185,15 +186,11 @@ export async function pointsFlag(
 
 export const withDir = (task: Host): Host & { dir: string } => ({ ...task, dir: task.dir ?? "" })
 
+/** The person's decision on the task's gate where nobody applied it yet, and what follows from it. */
 export async function decidedGateForPoll(
   ctx: Ctx,
   task: Host,
-  taken: Record<string, unknown>,
-): Promise<{ target: string; decision: string } | null> {
-  const lists = [taken.answered_meanwhile, taken.receipts]
-  if (lists.some((list) => Array.isArray(list) && list.length > 0)) return null
+): Promise<Record<string, unknown> | null> {
   const gate = await readGate(ctx, task)
-  return gate && !gate.settled && gate.decision !== "pending"
-    ? { target: gate.target, decision: gate.decision }
-    : null
+  return gate && !gate.settled ? alreadyDecided(ctx, task as Task, gate) : null
 }

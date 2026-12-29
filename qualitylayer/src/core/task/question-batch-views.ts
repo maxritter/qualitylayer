@@ -151,8 +151,10 @@ function receiptForQuestion(
   const a = latestBatchAnswer(history, q)
   if (!a || a.reopened) return null
   const reply = batch.replies?.[`${q.id}:${a.at}`] ?? batch.replies?.[q.id]
-  const acted = reply?.answerAt === a.at ? reply : undefined
-  const handed = Boolean(acted || a.delivered || (a.delivered === undefined && a.via === "chat"))
+  const replied = reply?.answerAt === a.at ? reply : undefined
+  // An answer given in the agent's own chat was read there and is worked in: nobody replies to it.
+  const acted = replied ?? (a.via === "chat" && a.delivered !== false ? { at: a.at } : undefined)
+  const handed = Boolean(acted || a.delivered)
   const state = acted ? "acted" : handed ? "picked-up" : "saved"
   return {
     id: `${batch.id}:${q.id}:${a.at}`,
@@ -161,7 +163,7 @@ function receiptForQuestion(
     saved: a.at,
     pickedUp: a.pickedAt ?? (a.via === "chat" && a.delivered !== false ? a.at : null),
     acted: acted?.at ?? null,
-    reply: acted?.text ?? null,
+    reply: replied?.text ?? null,
     ...(handed
       ? {
           choice: a.choice,

@@ -6,7 +6,7 @@ import { proofOf } from "../acceptance.ts"
 import { readAttestations } from "../attestations.ts"
 import { withoutPromise } from "../docs/proof-kind.ts"
 import type { ProofPoint, ProofStep } from "../docs/proof-list.ts"
-import { pointStates } from "../done/points.ts"
+import { type PointState, pointStates } from "../done/points.ts"
 import { otherwiseWords, RESULT_WORDS, stepRan } from "../proof-words.ts"
 import type { AcceptanceAsRun, AcceptanceRow } from "../review/screen-evidence.ts"
 import { acceptanceAsRun } from "../review/screens-acceptance.ts"
@@ -64,6 +64,17 @@ export function resultRows(
   })
 }
 
+/** Where a point stands, what proves it and what the word beside it leaves out. */
+function standing(found: PointState, settled: boolean) {
+  const { state, left } = found
+  const proof = proofBehind(found)
+  const unproven = state === "shown" || state === "not-shown"
+  const open = settled || left !== undefined ? "not-shown" : "checking"
+  return { state: unproven ? open : state, proof, otherwise: behindWords(found, proof) } as const
+}
+
+const CONFIRMED = { state: "confirmed", proof: { by: "person" }, otherwise: undefined } as const
+
 /** The rows of a Plan whose Done means are plain sentences. */
 async function pointRows(ctx: Ctx, task: Task): Promise<ProofRow[]> {
   const [states, attestations, verifying] = await Promise.all([
@@ -74,28 +85,21 @@ async function pointRows(ctx: Ctx, task: Task): Promise<ProofRow[]> {
   const settled = task.stage === "shipped" || verifying === "yours"
   const confirmed = new Set(attestations.map(({ item }) => item))
   return states.map((found) => {
-    const { point, proof } = found
-    const theirs = confirmed.has(`done:${point.n}`)
-    const behind = theirs ? { by: "person" as const } : proofBehind(found)
-    const open =
-      settled || found.left !== undefined ? ("not-shown" as const) : ("checking" as const)
-    const state = theirs
-      ? ("confirmed" as const)
-      : found.state === "shown" || found.state === "not-shown"
-        ? open
-        : found.state
-    const words = theirs ? undefined : behindWords(found, behind)
-    const ruled = proof.find((each) => each.by === "reviewer")
+    const { point } = found
+    const { state, proof, otherwise } = confirmed.has(`done:${point.n}`)
+      ? CONFIRMED
+      : standing(found, settled)
+    const ruled = found.proof.find((each) => each.by === "reviewer")
     return {
       point: point.n,
       title: point.outcome,
       how: point.how,
       state,
       words: RESULT_WORDS[state],
-      ...(behind === undefined ? {} : { proof: behind }),
-      ...(words === undefined ? {} : { otherwise: words }),
+      ...(proof === undefined ? {} : { proof }),
+      ...(otherwise === undefined ? {} : { otherwise }),
       ...(ruled === undefined ? {} : { said: ruled.text }),
-      evidence: evidenceOf(proof),
+      evidence: evidenceOf(found.proof),
     }
   })
 }

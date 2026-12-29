@@ -17,7 +17,7 @@ function parseReplyArgs(flags: Flags): Result<{ text: string; at: number | undef
   if (at !== undefined && (!Number.isSafeInteger(at) || at <= 0))
     return err({
       code: "bad_args",
-      message: "--answer-at needs the saved timestamp from the receipt",
+      message: "--answer-at needs the time of the answer, as the reply's command gave it",
     })
   return ok({ text: flags.text, at })
 }
@@ -38,7 +38,7 @@ export async function replyQuestionCmd(
     const set = await linkPoints(ctx, withDir(task), raw, linked.data)
     if (!set.ok) return set
   }
-  return ok({ receipts: result.data, ...(linked.data !== null ? { points: linked.data } : {}) })
+  return ok({ replied: raw, ...(linked.data !== null ? { points: linked.data } : {}) })
 }
 
 export async function linkQuestionCmd(

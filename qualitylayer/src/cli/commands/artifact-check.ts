@@ -18,6 +18,7 @@ import {
   type ArtifactFlags,
   badArgs,
   checkedFile,
+  type Located,
   locateArtifact,
   pagesToCheck,
   type Where,
@@ -202,6 +203,43 @@ const withTheirSections = <T extends { sections?: unknown }>(result: T) =>
     ? result
     : { ...result, sections: quotedBlock(JSON.stringify(result.sections)) }
 
+/** One page's check; `stop` where it drew the page the person reads at a stop. */
+async function checkPage(
+  ctx: Ctx,
+  at: Where,
+  { name, flags }: { name: string; flags: ArtifactFlags },
+  { home, entry: artifact, lasting }: Located,
+  entry: ArtifactFile,
+) {
+  const root = home.root ?? at.repo.root
+  const registered = lasting !== undefined
+  const checked = await plainArtifactCheck(ctx, root, entry, artifact.name, registered, flags)
+  if (!checked.ok) return checked
+  const { html, packing } = checked.data
+  const task = taskOfHome(at, home)
+  const findings = [
+    ...checked.data.source.findings,
+    ...(await pictureFindings(ctx, task, html)),
+    ...(await codeFindings(ctx, task, html)),
+  ]
+  const source = {
+    ...checked.data.source,
+    findings,
+    valid: findings.length === 0,
+    packing,
+    scope: home.scope,
+    file: checkedFile(lasting, entry),
+    path: entry.path,
+    page: basename(entry.path),
+  }
+  if (flags.render !== true) return ok({ stop: false, result: sourceCheck(ctx, source) })
+  const stop = task !== null && (await stopOfFile(ctx, task, entry.file)) !== null
+  const drawn = await drawnPage(ctx, task, entry, html)
+  const asked = { ...source, findings: [...findings, ...drawn.findings] }
+  const looked = { at, home, entry, stopPage: stop ? name : null }
+  return ok({ stop, result: await renderCheck(ctx, drawn.html, asked, looked) })
+}
+
 export async function checkArtifactCmd(
   ctx: Ctx,
   at: Where,
@@ -210,66 +248,24 @@ export async function checkArtifactCmd(
 ): Promise<Result<unknown>> {
   const found = await locateArtifact(ctx, at, name, flags.project === true)
   if (!found.ok) return found
-  if (isDesign(found.data.entry))
-    return checkDesign(ctx, at, found.data.home, found.data.entry, flags)
+  const { home, entry } = found.data
+  if (isDesign(entry)) return checkDesign(ctx, at, home, entry, flags)
   const selected = await pagesToCheck(at, found.data, flags.page)
   if (!selected.ok) return selected
   const results = []
-  let stopRendered = false
-  for (const entry of selected.data) {
-    const checked = await plainArtifactCheck(
-      ctx,
-      found.data.home.root ?? at.repo.root,
-      entry,
-      found.data.entry.name,
-      found.data.lasting !== undefined,
-      flags,
-    )
-    if (!checked.ok) return checked
-    const task = taskOfHome(at, found.data.home)
-    const findings = [
-      ...checked.data.source.findings,
-      ...(await pictureFindings(ctx, task, checked.data.html)),
-      ...(await codeFindings(ctx, task, checked.data.html)),
-    ]
-    const source = {
-      ...checked.data.source,
-      findings,
-      valid: findings.length === 0,
-      packing: checked.data.packing,
-      scope: found.data.home.scope,
-      file: checkedFile(found.data.lasting, entry),
-      path: entry.path,
-      page: basename(entry.path),
-    }
-    const stopPage = task !== null && (await stopOfFile(ctx, task, entry.file)) !== null
-    if (flags.render !== true) {
-      results.push(sourceCheck(ctx, source))
-      continue
-    }
-    stopRendered = stopPage
-    const drawn = await drawnPage(ctx, task, entry, checked.data.html)
-    const asked = { ...source, findings: [...findings, ...drawn.findings] }
-    results.push(
-      await renderCheck(ctx, drawn.html, asked, {
-        at,
-        home: found.data.home,
-        entry,
-        stopPage: stopPage ? name : null,
-      }),
-    )
+  for (const page of selected.data) {
+    const checked = await checkPage(ctx, at, { name, flags }, found.data, page)
+    if (!checked.ok || checked.data.stop)
+      return checked.ok ? ok(verdictOf(checked.data.result)) : checked
+    results.push(checked.data.result)
   }
-  const [only] = results
-  if (only !== undefined && stopRendered) return ok(verdictOf(only))
-  const told = (await isReceivedAt(ctx, found.data.entry.path))
-    ? results.map(withTheirSections)
-    : results
+  const told = (await isReceivedAt(ctx, entry.path)) ? results.map(withTheirSections) : results
   // Several changed pages: one verdict, each finding with its page, each page's own result below.
   return ok(
     told.length === 1
       ? told[0]
       : {
-          scope: found.data.home.scope,
+          scope: home.scope,
           valid: results.every((each) => each.valid),
           findings: results.flatMap((each) =>
             each.findings.map((finding) => ({ page: each.page, ...finding })),

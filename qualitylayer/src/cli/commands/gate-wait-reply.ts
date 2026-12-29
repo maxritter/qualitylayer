@@ -7,7 +7,7 @@ import { recoverRound } from "../../core/gate/comment-round.ts"
 import { takeReviewQuestions } from "../../core/gate/comments.ts"
 import * as gate from "../../core/gate/gate.ts"
 import { pollGatePlanState } from "../../core/gate/gate-wait.ts"
-import { shipCommand } from "../../core/next/ship.ts"
+import { afterApproval } from "../../core/next/after-approval.ts"
 import { planApprovedReply } from "../../core/next-ship.ts"
 import { takePlanningComments } from "../../core/planning-comments.ts"
 import { PLAN_REVIEW_HANDOFF, readRun, reviewFile } from "../../core/review/cross.ts"
@@ -21,12 +21,18 @@ async function approvalNotes(ctx: Ctx, task: Task) {
   return notes ? { notes } : {}
 }
 
-export const shipNext = (slug: string) =>
-  `The final review was approved in the QualityLayer App. Run \`${shipCommand(slug)} --json\`.`
+/** The final approval, heard: `then_do` always says what is left, also where that is nothing. */
+export async function finalReply(ctx: Ctx, task: Task): Promise<Reply> {
+  const { message, then_do: next } = await afterApproval(ctx, task)
+  return { then_do: next === undefined ? message : `${message} Run \`${next}\`.` }
+}
 
 /** The approval's reply: the Plan's stop honours the approval's handover; the final one ships. */
 async function approvedReply(ctx: Ctx, task: Task, approved: gate.GateFile): Promise<Reply> {
-  if (approved.target === gate.FINAL) return { then_do: shipNext(task.slug) }
+  if (approved.target === gate.FINAL) {
+    if (approved.settled !== true) await gate.settle(ctx, task, approved).catch(() => null)
+    return finalReply(ctx, task)
+  }
   // Approve ▾ › Choose where to build: the person starts the build from the App.
   if (approved.handover === "manual")
     return {

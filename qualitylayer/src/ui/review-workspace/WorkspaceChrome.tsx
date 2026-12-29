@@ -60,12 +60,8 @@ export function WorkspaceMainBody({
   setMode: (mode: ReadingMode) => void
   setFormat: (format: MarkdownMode) => void
 }) {
-  const readingCurrentDiff =
-    mode === "diff" &&
-    current !== null &&
-    loadedCount > 0 &&
-    !errors.has(current) &&
-    !hasCurrentLoaded
+  const currentSettled = current === null || hasCurrentLoaded || errors.has(current)
+  const readingCurrentDiff = mode === "diff" && loadedCount > 0 && !currentSettled
   const historyNote =
     view.changeScope?.history === "registered"
       ? "Historical registered changes. These patches were recorded before the branch was rewritten."

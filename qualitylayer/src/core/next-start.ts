@@ -6,9 +6,9 @@ import { type SharedStart, startFromDesign } from "../server/task-design.ts"
 import type { Answers } from "./config-values.ts"
 import { ownStagePayload, stageStands } from "./factory-runtime/stage-compass.ts"
 import { flowStepOf } from "./flow.ts"
+import { requestedShips } from "./next/after-approval.ts"
 import { movesOf } from "./next/moves.ts"
 import type { NextPayload } from "./next/shared.ts"
-import { waitingShips } from "./next/ship.ts"
 import { startedPayload } from "./next/start.ts"
 import { finish } from "./next.ts"
 import type { RepoRef } from "./paths.ts"
@@ -133,12 +133,12 @@ export async function startWorkflowTask(
         : waitingAtPlan(task),
     )
   }
-  const waiting = (await waitingShips(ctx, repo)).map(({ slug }) => `\`${slug}\``)
+  const waiting = (await requestedShips(ctx, repo)).map((slug) => `\`${slug}\``)
   const stands = chat ? null : await stageStands(ctx, task)
   const lead = [
     ...(waiting.length > 0
       ? [
-          ` Approved and not shipped yet: ${waiting.join(", ")} (\`qualitylayer ship --task <name>\`).`,
+          ` Approved, their pull request not followed yet: ${waiting.join(", ")} (\`qualitylayer ship --task <name>\`).`,
         ]
       : []),
     ...(stands === null ? [] : [`\n${stands}`]),

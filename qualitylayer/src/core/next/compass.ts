@@ -7,30 +7,31 @@ import { freshHandoverMessage, isWaitMove, messageOf, moveStateOf, outsideWaitOf
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import type { CompassOpen } from "../engine-client/contract.ts"
 import { withFactoryStage } from "../factory-runtime/stage-compass.ts"
-import { flowStepOf, type GateMode } from "../flow.ts"
-import { planReviewQuestionMove, readGate } from "../gate/gate.ts"
+import { flowStepOf } from "../flow.ts"
+import { planReviewQuestionMove } from "../gate/gate.ts"
 import { approvalsOf } from "../gate/plan-approval.ts"
 import { type SharedCheckoutOverlap, sharedOverlapNotice } from "../git/session-edits.ts"
-import { matchingStartRoute, readStart } from "../handoff/start.ts"
 import { type RepoRef, resolveRepo } from "../paths.ts"
 import { reviewCompass } from "../review/review-only-brief.ts"
 import { openPageFields, type PageField } from "../stop/reply.ts"
 import { titleForAgent } from "../task/adoption-context.ts"
 import { isArchived } from "../task/archive.ts"
-import { sessionKey } from "../task/binding.ts"
+import { boundSlug, sessionKey } from "../task/binding.ts"
 import type { VerifyMode } from "../task/stages.ts"
 import {
   EARLIER_LAYOUT_REASON,
   isCurrentLayout,
+  loadTask,
   lostIdentity,
   readmeFrontmatter,
   resolveTask,
   type Task,
 } from "../task/store.ts"
+import { requestedShips } from "./after-approval.ts"
 import { planNotes } from "./compass-notes.ts"
 import { type Move, type MoveState, meantVerb, movesOf, waitingFor } from "./moves.ts"
 import { timeoutSignal } from "./shared.ts"
-import { shipCommand, waitingShips } from "./ship.ts"
+import { shipCommand } from "./ship.ts"
 
 export { moveStateOf } from "#engine"
 
@@ -77,15 +78,15 @@ async function noTaskCompass(ctx: Ctx, repo: RepoRef, words: string): Promise<Re
     })
   const state: MoveState = { stage: "none" }
   const meant = words === "" ? null : (meantVerb(words, state) ?? startOf(words))
-  // An approved task is no longer open: until its closing step ran, that step is the move.
-  const closing = (await waitingShips(ctx, repo)).map(({ slug }) => slug)
+  // An approved task is no longer open: until its pull request was followed, that is the move.
+  const closing = await requestedShips(ctx, repo)
   return ok({
     task: null,
     step: null,
     moves: [
       ...closing.map((slug) => ({
         command: shipCommand(slug),
-        does: `finish the approved task ${slug}`,
+        does: `follow the pull request of the approved task ${slug}`,
         by: "agent" as const,
       })),
       ...movesOf(state),
@@ -93,7 +94,7 @@ async function noTaskCompass(ctx: Ctx, repo: RepoRef, words: string): Promise<Re
     message:
       closing.length === 0
         ? "No open task in this repository."
-        : `Approved: ${closing.join(", ")}. Run ${shipCommand(closing[0] as string)} for the closing step.`,
+        : `Approved: ${closing.join(", ")}. ${shipCommand(closing[0] as string)} follows its pull request.`,
     ...(meant !== null ? { meant } : {}),
   })
 }
@@ -105,18 +106,6 @@ async function overlapFieldForStage(
 ): Promise<{ shared_checkout_overlap?: SharedCheckoutOverlap }> {
   if (stage !== "implement" && stage !== "verify") return {}
   return sharedOverlapNotice(ctx, { id: task.repoId, root: task.repoRoot }, task.slug)
-}
-
-function compassMessage(
-  task: Task,
-  state: MoveState,
-  chosen: ReturnType<typeof matchingStartRoute>,
-  findingMessage: string | undefined,
-  gateMode: GateMode | undefined,
-): string {
-  return chosen === null
-    ? (findingMessage ?? messageOf(task, state, gateMode))
-    : "Implement: the Plan is approved. Build it here, then run `qualitylayer done`."
 }
 
 /** What can be done now: the open review question first. */
@@ -132,27 +121,12 @@ function offeredMoves(
   ]
 }
 
-/** Where the approved Plan's build was sent, while it has not started: null once it has. */
-async function chosenStartRoute(
-  ctx: Ctx,
-  task: Task,
-  state: MoveState,
-): Promise<ReturnType<typeof matchingStartRoute>> {
-  if (state.stage !== "implement" || state.started) return null
-  return matchingStartRoute(
-    await readStart(ctx, task),
-    await readGate(ctx, task),
-    sessionKey(ctx.env),
-  )
-}
-
 async function taskCompass(ctx: Ctx, task: Task, words: string): Promise<Result<Compass>> {
   const { state, open } = await moveStateOf(ctx, task)
   const findingQuestion =
     state.stage === "plan" && state.gate === "reviewed"
       ? await planReviewQuestionMove(ctx, task)
       : null
-  const chosen = await chosenStartRoute(ctx, task, state)
   const waiting = waitingFor(state)
   const named = words.toLowerCase().includes(task.slug)
   const meant = words === "" || named ? null : (meantVerb(words, state) ?? startOf(words))
@@ -161,8 +135,8 @@ async function taskCompass(ctx: Ctx, task: Task, words: string): Promise<Result<
   const outside = outsideWaitOf(ctx, task, state, gateMode)
   const line =
     outside?.message ??
-    (await freshHandoverMessage(ctx, task, state, chosen)) ??
-    [compassMessage(task, state, chosen, findingQuestion?.message, gateMode), outside?.wait]
+    (await freshHandoverMessage(ctx, task, state)) ??
+    [findingQuestion?.message ?? messageOf(task, state, gateMode), outside?.wait]
       .filter(Boolean)
       .join(" ")
   const plan = await planNotes(ctx, task, state, findingQuestion !== null)
@@ -196,7 +170,8 @@ export async function compass(ctx: Ctx, rawWords = ""): Promise<Result<Compass>>
   const repo = await resolveRepo(ctx)
   if (!repo.ok) return repo
   const words = stripInvocation(rawWords)
-  const task = await resolveTask(ctx, repo.data, words)
+  const open = await resolveTask(ctx, repo.data, words)
+  const task = open ?? (words === "" ? await approvedOwn(ctx, repo.data) : null)
   if (task === null) return noTaskCompass(ctx, repo.data, words)
   const outside = await outsideWorkflow(ctx, task)
   if (outside !== null) return outside
@@ -204,6 +179,14 @@ export async function compass(ctx: Ctx, rawWords = ""): Promise<Result<Compass>>
   const reply = await withFactoryStage(ctx, task, await taskCompass(ctx, task, words))
   // While the person reads a stop, its page is named when it is missing or older than the code.
   return reply.ok ? ok({ ...reply.data, ...(await openPageFields(ctx, task)) }) : reply
+}
+
+/** The task this session worked on, once its change is approved; null otherwise. */
+async function approvedOwn(ctx: Ctx, repo: RepoRef): Promise<Task | null> {
+  const key = sessionKey(ctx.env)
+  const slug = key === null ? null : boundSlug(ctx, repo.id, key)
+  const own = slug === null ? null : await loadTask(ctx, repo, slug)
+  return own?.stage === "shipped" ? own : null
 }
 
 /** The reply for a task of an earlier layout or an archived one; null when the task can go on. */

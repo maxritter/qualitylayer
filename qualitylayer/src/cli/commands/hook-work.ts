@@ -1,4 +1,4 @@
-// `hook activity`, `hook picker`, and `recordOwnWork` for `qualitylayer hook`.
+// `hook activity` and `recordOwnWork` for `qualitylayer hook`.
 
 import { dirname, isAbsolute, relative, resolve } from "node:path"
 import { detectAgent } from "../../core/agents/detect.ts"
@@ -16,37 +16,21 @@ import {
 import { captureWorkingEdit } from "../../core/git/working-capture.ts"
 import { toolContext } from "../../core/live/hook-payload.ts"
 import { recordHook } from "../../core/live/record.ts"
-import { ownValue } from "../../core/own-value.ts"
 import { recordRunHook } from "../../core/run/bind.ts"
 import { keyOf, sessionKey } from "../../core/task/binding.ts"
-import {
-  applyPickerProof,
-  observePickerCompletion,
-  pickerAgent,
-  pickerPending,
-} from "../../core/task/picker-completion.ts"
-import { readSessionProof } from "../../core/task/session-proof.ts"
-import { inAgent } from "../../core/task/sides.ts"
 import { keepAlive, type Task } from "../../core/task/store.ts"
 import type { Ctx } from "../../ctx.ts"
+import { handleActivityPicker } from "./hook-picker.ts"
 import { activityRepository } from "./hook-repo.ts"
 import {
   compactedBlock,
-  contextOutput,
   hookTask,
   inDirectory,
   type Prompt,
-  pickedAnswers,
   readPrompt,
   releaseApprovals,
   settlePendingPrompt,
 } from "./hook-shared.ts"
-
-const PICKER_AGENT_BY_TOOL: Record<string, "claude-code" | "codex" | "pi" | "opencode"> = {
-  AskUserQuestion: "claude-code",
-  request_user_input: "codex",
-  ql_ask: "pi",
-}
 
 const outsideOf = (root: string, cwd: string, path: string) => {
   const inside = relative(root, isAbsolute(path) ? path : resolve(cwd, path))
@@ -114,54 +98,6 @@ export async function recordOwnWork(
   return shelled
 }
 
-const ASYNC_PICKER_TOOLS = new Set(["ql_ask", "question"])
-
-function pickerStatusText(pending: ReturnType<typeof pickerPending>): string | null {
-  if ("native_picker_pending" in pending) return pending.native_picker_pending.status
-  if ("native_picker_unanswered" in pending) return pending.native_picker_unanswered.status
-  return null
-}
-
-function shouldDeferPendingNotice(
-  toolName: unknown,
-  state: Awaited<ReturnType<typeof observePickerCompletion>>,
-): boolean {
-  if (typeof toolName !== "string" || !ASYNC_PICKER_TOOLS.has(toolName)) return false
-  if (state.pending <= 0 || state.expired > 0) return false
-  return !state.unavailable && !state.unanswered
-}
-
-async function handleActivityPicker(
-  at: Ctx,
-  task: Task,
-  payload: Prompt,
-  told: string[],
-): Promise<void> {
-  if (inAgent(task) && pickerAgent(payload.tool_name)) {
-    const state = await observePickerCompletion(at, task, payload)
-    if (shouldDeferPendingNotice(payload.tool_name, state)) return
-    const status = pickerStatusText(pickerPending(state))
-    if (status !== null) told.push(status)
-    return
-  }
-  const picks = typeof payload.session_id === "string" ? pickedAnswers(payload) : []
-  if (
-    picks.length === 0 ||
-    typeof payload.session_id !== "string" ||
-    typeof payload.tool_use_id !== "string"
-  )
-    return
-  const toolName = typeof payload.tool_name === "string" ? payload.tool_name : ""
-  const proof = await readSessionProof(at, {
-    agent: ownValue(PICKER_AGENT_BY_TOOL, toolName) ?? "opencode",
-    session: payload.session_id,
-    callId: payload.tool_use_id,
-    answers: picks,
-    waitMs: 0,
-  })
-  if (proof) await applyPickerProof(at, task, proof)
-}
-
 async function runActivityHook(ctx: Ctx, argument?: string): Promise<void> {
   // What the agent reads after this call: one JSON line, whatever the parts.
   const told: string[] = []
@@ -210,33 +146,4 @@ async function runActivityHook(ctx: Ctx, argument?: string): Promise<void> {
 export async function activityHook(ctx: Ctx, argument?: string): Promise<number> {
   await runActivityHook(ctx, argument)
   return 0
-}
-
-/** A native background hook releases the client before looking for its completed transcript row. */
-export async function pickerHook(ctx: Ctx, argument?: string): Promise<void> {
-  try {
-    const payload = await readPrompt(argument)
-    const at = inDirectory(ctx, payload.cwd)
-    const task = await hookTask(at, payload)
-    const agent = pickerAgent(payload.tool_name)
-    const validIds =
-      typeof payload.session_id === "string" && typeof payload.tool_use_id === "string"
-    if (!task || !agent || !validIds || payload.is_error === true) return
-    if (inAgent(task)) {
-      const status = pickerStatusText(
-        pickerPending(await observePickerCompletion(at, task, payload, 2000)),
-      )
-      if (status !== null) console.log(JSON.stringify(contextOutput("PostToolUse", status)))
-      return
-    }
-    const proof = await readSessionProof(at, {
-      agent,
-      session: payload.session_id as string,
-      callId: payload.tool_use_id as string,
-      answers: pickedAnswers(payload),
-    })
-    if (proof) await applyPickerProof(at, task, proof)
-  } catch {
-    /* A missing native result stays pending; no hook payload grants answer authority. */
-  }
 }

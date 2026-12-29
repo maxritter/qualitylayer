@@ -32,10 +32,11 @@ export type MoveState =
   | { stage: "none" }
   | { stage: "chat" }
   | { stage: "plan"; gate: PlanGate }
-  /** `started`: a session builds it; `theirs`: another session than this one does. */
-  | { stage: "implement"; started: boolean; theirs?: true }
+  /** `started`: a session builds it; `theirs`: another session than this one; `here`: this one will. */
+  | { stage: "implement"; started: boolean; theirs?: true; here?: true }
   | { stage: "verify"; mode: VerifyMode; waiting?: "question"; theirs?: true }
-  | { stage: "shipped"; done?: boolean }
+  /** `request`: its pull request was asked for; `done`: nothing is left to run. */
+  | { stage: "shipped"; done?: boolean; request?: true }
   | { stage: "abandoned" }
 
 const START: Move = {
@@ -80,15 +81,18 @@ const STATIC_STAGE_MOVES: Record<"none" | "chat" | "shipped" | "abandoned", Move
       by: "agent",
     },
   ],
-  shipped: [{ command: "qualitylayer ship", does: "finish the approved handoff", by: "agent" }],
+  shipped: [
+    { command: "qualitylayer ship", does: "follow the pull request they asked for", by: "agent" },
+  ],
   abandoned: [{ ...START, does: "start a new task" }],
 }
 
 /** The moves legal now. Every state holds a move the agent can take alone, or a wait on the person. */
 export function movesOf(state: MoveState): Move[] {
-  // Another session builds it: nobody takes that over unless the person says so.
-  const theirs = (state.stage === "implement" || state.stage === "verify") && state.theirs === true
-  return theirs ? openMoves(state).filter((move) => move !== TAKE) : openMoves(state)
+  // Another session builds it: nobody takes that over unless the person says so. This session just
+  // heard the approval: there is nothing to take.
+  const led = ("theirs" in state && state.theirs) || ("here" in state && state.here)
+  return led ? openMoves(state).filter((move) => move !== TAKE) : openMoves(state)
 }
 
 function openMoves(state: MoveState): Move[] {
@@ -166,7 +170,11 @@ export function waitingFor(state: MoveState): string | null {
     : null
 }
 
-const BUILDS: ReadonlySet<string> = new Set(["implement", "verify"])
+const MEANT_BY_DONE: Record<string, string> = {
+  plan: ASK_APPROVAL.command,
+  implement: DONE.command,
+  verify: DONE.command,
+}
 
 const STATIC_MEANT_VERBS: Record<string, string> = {
   judge: DONE.command,
@@ -194,7 +202,8 @@ export function meantVerb(words: string, state: MoveState): string | null {
   if (/^show\s+me\b/i.test(said))
     return `qualitylayer show ${said.replace(/^show\s+me\b[:,]?\s*/i, "") || "<topic>"}`
   const word = said.toLowerCase().split(/\s+/)[0] ?? ""
-  if (word === "done" && state.stage === "plan") return ASK_APPROVAL.command
-  if (word === "done") return BUILDS.has(state.stage) ? DONE.command : null
-  return ownValue(STATIC_MEANT_VERBS, word) ?? null
+  return (
+    (word === "done" ? ownValue(MEANT_BY_DONE, state.stage) : ownValue(STATIC_MEANT_VERBS, word)) ??
+    null
+  )
 }

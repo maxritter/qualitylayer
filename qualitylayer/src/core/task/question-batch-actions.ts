@@ -1,5 +1,9 @@
 import { type Ctx, ok, type Result } from "../../ctx.ts"
-import type { BatchContinuation, QuestionBatch } from "../../interaction/contracts.ts"
+import type {
+  BatchContinuation,
+  DeliveryReceipt,
+  QuestionBatch,
+} from "../../interaction/contracts.ts"
 import { takeImmediate } from "../gate/comments.ts"
 import { consumePendingWakes, readPendingWakes } from "../run/pending-wake.ts"
 import { answeredQuestions, openQuestion, reopenAnswer, takeMeanwhile } from "./question.ts"
@@ -41,6 +45,22 @@ export async function undoBatch(
   })
 }
 
+/** The latest batch's answers as the agent reads them again, and whether one from the App waits for its reply. */
+function answersOf(batches: StoredBatch[], receipts: DeliveryReceipt[]) {
+  const mine = receipts.filter(({ id }) => batches.some((batch) => id.startsWith(`${batch.id}:`)))
+  const latest = batches.at(-1)
+  return {
+    answers: mine
+      .filter(({ id, choice }) => choice !== undefined && id.startsWith(`${latest?.id}:`))
+      .map(({ id, choice, note }) => ({
+        id: id.split(":").at(-2),
+        answer: choice,
+        ...(note === undefined ? {} : { note }),
+      })),
+    owed: mine.some(({ state }) => state === "picked-up"),
+  }
+}
+
 export async function pollBatch(ctx: Ctx, task: Pick<Task, "runtimeDir">, batchId?: string) {
   return withBatchLock(ctx, task, async () => {
     const all = await readStoredBatches(ctx, task)
@@ -49,22 +69,11 @@ export async function pollBatch(ctx: Ctx, task: Pick<Task, "runtimeDir">, batchI
       batchId === undefined
         ? undefined
         : new Set(batches.flatMap((batch) => batch.questions.map((question) => question.id)))
-    const more_requests = batches.flatMap((b) =>
-      b.questions.flatMap((q) => {
-        if (!q.more || q.more.taken !== undefined || q.more.cancelled !== undefined) return []
-        q.more.taken = ctx.clock.now()
-        return [
-          {
-            batch: b.id,
-            id: q.id,
-            request: q.more.request,
-            request_at: q.more.at,
-            points: b.links.find((l) => l.questionId === q.id)?.points ?? [],
-          },
-        ]
-      }),
-    )
-    if (more_requests.length) await writeStoredBatches(ctx, task, all)
+    const asked = batches
+      .flatMap(({ questions }) => questions.flatMap(({ more }) => more ?? []))
+      .filter((more) => more.taken === undefined && more.cancelled === undefined)
+    for (const more of asked) more.taken = ctx.clock.now()
+    if (asked.length > 0) await writeStoredBatches(ctx, task, all)
     const meanwhile = await takeMeanwhile(ctx, task, members)
     const wakes = (await readPendingWakes(ctx, task).catch(() => [])).filter(
       (item) =>
@@ -79,14 +88,11 @@ export async function pollBatch(ctx: Ctx, task: Pick<Task, "runtimeDir">, batchI
         wakes.map((item) => item.id),
       ).catch(() => {})
     }
+    const items = batchId === undefined ? await takeImmediate(ctx, task) : []
+    const read = answersOf(batches, await batchReceipts(ctx, task))
     return {
-      ...meanwhile,
-      item_answers: batchId === undefined ? await takeImmediate(ctx, task) : [],
-      more_requests,
-      links: batches.flatMap((b) => b.links),
-      receipts: (await batchReceipts(ctx, task)).filter(
-        (receipt) => batchId === undefined || receipt.id.startsWith(`${batchId}:`),
-      ),
+      news: { ...meanwhile, ...(items.length > 0 ? { item_answers: items } : {}) },
+      ...read,
     }
   })
 }

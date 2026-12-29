@@ -16,7 +16,6 @@ import {
   clarificationInstructions,
   pendingClarifications,
   pollBatch,
-  readBatch,
 } from "../task/question-batch.ts"
 import { loadTask, type Task } from "../task/store.ts"
 import { TASK_PHASE } from "../task-text.ts"
@@ -168,32 +167,23 @@ export async function served(
 async function meanwhileFor({ ctx, task }: About): Promise<Meanwhile> {
   if (task === null) return {}
   try {
-    const batch = await readBatch(ctx, task)
-    const taken = await pollBatch(ctx, task)
+    const { news, answers, owed } = await pollBatch(ctx, task)
     const clarifications = await pendingClarifications(ctx, task)
     if (clarifications.length)
       return {
-        ...taken,
+        ...news,
         more_requests: clarifications,
         clarification_then: clarificationInstructions(clarifications),
         meanwhile_then: clarificationInstructions(clarifications),
       } as Meanwhile
     // News is an answer just delivered; an answer taken earlier stays news until the agent replied to it.
-    const news =
-      taken.answered_meanwhile !== undefined ||
-      taken.changed_answers !== undefined ||
-      taken.item_answers.length > 0 ||
-      taken.receipts.some((receipt) => receipt.state !== "acted")
-    if (!batch && !news) return {}
+    if (Object.keys(news).length === 0 && !owed) return {}
     return {
-      ...taken,
-      ...(news
-        ? {
-            // QualityLayer writes *Decided with you* from the answers itself.
-            meanwhile_then:
-              "The person answered in the App meanwhile: apply each answer to your work; QualityLayer records it in *Decided with you*.",
-          }
-        : {}),
+      ...news,
+      ...(news.answered_meanwhile === undefined && owed ? { answers } : {}),
+      // QualityLayer writes *Decided with you* from the answers itself.
+      meanwhile_then:
+        "The person answered in the App meanwhile: apply each answer to your work; QualityLayer records it in *Decided with you*.",
     } as Meanwhile
   } catch (cause) {
     if (await ctx.fs.exists(join(task.runtimeDir, MIGRATION_FILE))) throw cause

@@ -92,18 +92,21 @@ async function validatePollBatch(
 
 type PollReplyInput = {
   taken: Record<string, unknown>
+  /** An answer from the App waits for what the agent did with it. */
+  owed: boolean
   clarifications: Awaited<ReturnType<typeof pendingClarifications>>
   batch: string | undefined
   timedOut: boolean
-  decidedGate: { target: string; decision: string } | null
+  decided: Record<string, unknown> | null
 }
 
 function formatPollReply({
   taken,
+  owed,
   clarifications,
   batch,
   timedOut,
-  decidedGate,
+  decided,
 }: PollReplyInput): Record<string, unknown> {
   if (clarifications.length) {
     return {
@@ -114,30 +117,19 @@ function formatPollReply({
   }
   if (timedOut) {
     const batchFlag = batch ? ` --batch ${batch}` : ""
-    // Read again and again while the person thinks: only what is new, and the one command.
-    const news = Object.fromEntries(
-      Object.entries(taken).filter(
-        ([key, value]) =>
-          key !== "links" && key !== "receipts" && !(Array.isArray(value) && value.length === 0),
-      ),
-    )
     return {
-      ...news,
+      ...taken,
       waiting: true,
       then_do: `Still waiting. Run \`qualitylayer question poll${batchFlag} --wait --json\` again.`,
     }
   }
-  if (decidedGate !== null) {
-    return {
-      ...taken,
-      gate: decidedGate,
-      then_do: "The gate decision is recorded. Run `qualitylayer next` to continue.",
-    }
-  }
+  if (decided !== null) return { ...taken, ...decided }
+  if (Object.keys(taken).length === 0) return { then_do: "No answer waits for you. Go on." }
   return {
     ...taken,
-    then_do:
-      'Work each answer in, then say what you did with it: `qualitylayer question reply <id> --text "<what>"`.',
+    then_do: owed
+      ? 'Work each answer in, then say what you did with it: `qualitylayer question reply <id> --text "<what>"`.'
+      : "Work the answers in and go on.",
   }
 }
 
@@ -161,7 +153,13 @@ export async function pollQuestionCmd(
     : false
   if (waitOpts.data.wait && (await taskGone(ctx, task))) return ok({ then_do: TASK_GONE })
   const completion = await reconcilePickerCompletions(ctx, task)
-  const taken = { ...(await pollBatch(ctx, task, batch)), ...pickerPending(completion) }
+  const { news, answers, owed } = await pollBatch(ctx, task, batch)
+  const heard = news.answered_meanwhile !== undefined
+  const taken = {
+    ...news,
+    ...(heard || answers.length === 0 ? {} : { answers }),
+    ...pickerPending(completion),
+  }
   const clarifications = await clarificationsOf(ctx, task, batch)
   const more = batch === undefined ? await takeMoreRequest(ctx, task) : null
   if (more?.status === "more")
@@ -170,8 +168,8 @@ export async function pollQuestionCmd(
       ...more,
       then_do: thenDoOf(more, undefined, false, false),
     })
-  const decidedGate = await decidedGateForPoll(ctx, task, taken)
-  return ok(formatPollReply({ taken, clarifications, batch, timedOut, decidedGate }))
+  const decided = heard ? null : await decidedGateForPoll(ctx, task)
+  return ok(formatPollReply({ taken, owed, clarifications, batch, timedOut, decided }))
 }
 
 export async function progressQuestionCmd(

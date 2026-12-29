@@ -122,13 +122,15 @@ export async function whereArtifact(ctx: Ctx, project: boolean): Promise<Result<
   return ok({ repo: repo.data, task })
 }
 
+export type Located = { home: ArtifactHome; entry: ArtifactFile; lasting?: LastingRead }
+
 /** The artifact a name points at: the open task's, else the project's; `--project` asks for the project's. */
 export async function locateArtifact(
   ctx: Ctx,
   at: Where,
   name: string,
   project: boolean,
-): Promise<Result<{ home: ArtifactHome; entry: ArtifactFile; lasting?: LastingRead }>> {
+): Promise<Result<Located>> {
   const homes = [...(at.task !== null && !project ? [taskHome(at.task)] : []), projectHome(at.repo)]
   // By its path, a lasting artifact is found beside a draft of the same name.
   const named = name.replace(`${LASTING_ARTIFACTS}/`, "")
@@ -239,7 +241,7 @@ async function changedTaskPages(task: Task, entry: ArtifactFile): Promise<Artifa
  */
 export async function pagesToCheck(
   at: Where,
-  found: { home: ArtifactHome; entry: ArtifactFile; lasting?: LastingRead },
+  found: Located,
   page: string | true | undefined,
 ): Promise<Result<ArtifactFile[]>> {
   const one = pageOf(found.entry, page)

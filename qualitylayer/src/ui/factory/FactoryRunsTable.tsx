@@ -63,6 +63,10 @@ function Agents({ run }: { run: FactoryRunRow }) {
   )
 }
 
+/** The new tokens are what the agents read for the first time and what they wrote. */
+const outputHint = (usage: FactoryRunRow["usage"]) =>
+  usage?.output ? `${tokenWords(usage.output)} of the new ones are output` : undefined
+
 function Tokens({ usage }: Pick<FactoryRunRow, "usage">) {
   if (!usage || usage.tokens === 0) return "—"
   return `${tokenWords(usage.tokens - usage.cached)} new, ${tokenWords(usage.cached)} cached`
@@ -124,7 +128,7 @@ export function FactoryRunsTable({
                   <td className="fac-num">{formatRelativeTime(run.updatedAt)}</td>
                   <td className="fac-num">{took > 0 ? formatDuration(took) : "—"}</td>
                   {counted ? (
-                    <td className="fac-num">
+                    <td className="fac-num" title={outputHint(run.usage)}>
                       <Tokens usage={run.usage} />
                     </td>
                   ) : null}

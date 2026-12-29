@@ -8,6 +8,7 @@ import { factoryCmd } from "../../src/cli/commands/factory.ts"
 import { nextCmd } from "../../src/cli/commands/next.ts"
 import { questionCmd } from "../../src/cli/commands/question.ts"
 import { startTaskCmd } from "../../src/cli/commands/task-start.ts"
+import { taskCost } from "../../src/core/cost/index.ts"
 import { factoryEngine } from "../../src/core/factory/index.ts"
 import { dispatchInboundAutomationTask } from "../../src/core/factory-runtime/automation-dispatch.ts"
 import { setAutomationLocallyEnabled } from "../../src/core/factory-runtime/automation-states.ts"
@@ -21,7 +22,7 @@ import { readSchedulerEntry } from "../../src/core/factory-runtime/scheduler-sta
 import { listInbox } from "../../src/core/inbox/inbox.ts"
 import { setArchived } from "../../src/core/task/archive.ts"
 import { openQuestion } from "../../src/core/task/question.ts"
-import { resolveTask } from "../../src/core/task/store.ts"
+import { resolveTask, type Task } from "../../src/core/task/store.ts"
 import type { Ctx } from "../../src/ctx.ts"
 import { listAllTasks } from "../../src/server/api.ts"
 import { cleanWorlds, unwrap, type World, world } from "../helpers/stopWorld.ts"
@@ -75,6 +76,24 @@ test("a background run asks nobody, ends by itself and stays out of the App's li
   await factory(w, "alone", "background")
   await factory(w, "watched", "supervised")
 
+  // The agent's own record, and what somebody's look at the costs read of it while the run went on.
+  const session = "0a0a0a0a-0000-4000-8000-000000000002"
+  const calls: string[] = []
+  const cost = async (task: Task, more: number) => {
+    const usage = { input_tokens: 100, output_tokens: 10, cache_read_input_tokens: 1000 }
+    for (const at of Array.from({ length: more }, () => new Date())) {
+      const message = { id: `m${calls.length}`, role: "assistant", model: "claude-opus-5-6", usage }
+      const row = { type: "assistant", sessionId: session, cwd: w.cwd, timestamp: at, message }
+      calls.push(JSON.stringify({ ...row, requestId: message.id }))
+      await Bun.sleep(5)
+    }
+    await Bun.write(
+      join(w.root, ".claude/projects/p", `${session}.jsonl`),
+      calls.map((call) => `${call}\n`).join(""),
+    )
+    const note = { agent: "claude-code", id: session, at: 1, source: "workflow" }
+    await writeFile(join(task.runtimeDir, "cost-sessions.json"), JSON.stringify([note]))
+  }
   const round = async (name: string) => {
     const started = await startTaskCmd(w.ctx, [`Round of ${name}`, "--factory", `local/${name}`])
     const { task: slug } = unwrap(started) as { task: string }
@@ -85,6 +104,7 @@ test("a background run asks nobody, ends by itself and stays out of the App's li
     const listed = async () => (await listAllTasks(w.ctx)).some((each) => each.slug === slug)
     const running = await listed()
     const attempt = run?.executingAttemptId ?? ""
+    await cost(task, 1)
     const done = unwrap(await factoryCmd(w.ctx, ["complete", "--attempt", attempt]))
     return {
       slug,
@@ -113,9 +133,18 @@ test("a background run asks nobody, ends by itself and stays out of the App's li
   })
   expect(alone.said).not.toContain("page-report")
   expect(alone.done).toContain("The run is over")
-  expect(unwrap(await factoryCmd(w.ctx, ["runs", "alone", "--json"]))).toMatchObject({
-    runs: [{ status: "completed", title: "Round of alone" }],
+  // The answer after its last command is the run's too; what the same chat does later is not.
+  const task = await w.load(alone.slug)
+  const listed = async () => unwrap(await factoryCmd(w.ctx, ["runs", "alone", "--json"]))
+  const spent = { tokens: 2220, cached: 2000, output: 20 }
+  await taskCost(w.ctx, task)
+  await cost(task, 1)
+  expect(await listed()).toMatchObject({
+    runs: [{ status: "completed", title: "Round of alone", usage: spent }],
   })
+  await cost(task, 3)
+  expect(await listed()).toMatchObject({ runs: [{ usage: spent }] })
+  expect((await taskCost(w.ctx, task)).total.all).toBe(5 * 1110)
   // It starts only when it is named: a person's new tasks are never sent there.
   expect((await factoryCmd(w.ctx, ["default-for", "project", "alone"])).ok).toBe(false)
 

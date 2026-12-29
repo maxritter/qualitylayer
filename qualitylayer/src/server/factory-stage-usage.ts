@@ -2,6 +2,7 @@
 // recorded its agents' own figures; every other run has them in the cost ledger Home already keeps per
 // task, so listing runs opens no transcript.
 
+import { join } from "node:path"
 import { taskCost } from "../core/cost/index.ts"
 import type { LedgerCall } from "../core/cost/ledger.ts"
 import { readLedger, readTaskLedger } from "../core/cost/ledger.ts"
@@ -18,6 +19,7 @@ const tokensOf = (call: LedgerCall): number =>
 const tokensIn = (calls: readonly LedgerCall[]) => ({
   tokens: calls.reduce((sum, call) => sum + tokensOf(call), 0),
   cached: calls.reduce((sum, call) => sum + call.cacheRead, 0),
+  output: calls.reduce((sum, call) => sum + call.output, 0),
 })
 
 const added = (a: FactoryStageUsage, b: FactoryStageUsage): FactoryStageUsage => ({
@@ -83,19 +85,31 @@ export function stageUsage(
   return usage
 }
 
-/** Background runs whose agents' records hold no call: they are read once, not at every look. */
-const readInVain = new Set<string>()
+/** An agent answers the command that ended its run by then, or its record holds no such answer. */
+const LAST_ANSWER_MS = 10 * 60_000
 
 /**
- * The calls of a background run that is over. Home shows no such run, so nothing has brought its calls
- * into the ledger: the first look at the list does.
+ * The calls of a background run that is over. Home shows no such run, so the ledger holds what somebody
+ * read of it while it ran, if anything: the agents' records are read once more after its last call, and
+ * the task's own folder keeps that they were.
  */
-async function backgroundCalls(ctx: Ctx, task: Task): Promise<LedgerCall[]> {
-  if (readInVain.has(task.runtimeDir)) return []
-  await taskCost(ctx, task).catch(() => null)
-  const { rows } = await readTaskLedger(ctx, task.runtimeDir)
-  if (rows.length === 0) readInVain.add(task.runtimeDir)
-  return rows
+async function backgroundCalls(
+  ctx: Ctx,
+  task: Task,
+  ended: number,
+  known: LedgerCall[],
+): Promise<LedgerCall[]> {
+  const read = join(task.runtimeDir, "run-usage-read")
+  if (await ctx.fs.exists(read)) return known
+  try {
+    await taskCost(ctx, task)
+    const { rows } = await readTaskLedger(ctx, task.runtimeDir)
+    const answered = rows.some(({ at }) => at !== null && at >= ended)
+    if (answered || ctx.clock.now() - ended > LAST_ANSWER_MS) await ctx.fs.writeFile(read, "")
+    return rows
+  } catch {
+    return known
+  }
 }
 
 /** One read of the ledger for a whole list of runs. */
@@ -112,8 +126,13 @@ export async function stageUsageReader(ctx: Ctx) {
     const over = run.attempts.length > 0 && run.attempts.every(({ endedAt }) => endedAt !== null)
     const recorded = run.attempts.some(({ usage }) => usage)
     const calls =
-      known.length === 0 && over && !recorded && task?.factory?.background
-        ? await backgroundCalls(ctx, task)
+      over && !recorded && task?.factory?.background
+        ? await backgroundCalls(
+            ctx,
+            task,
+            Math.max(...run.attempts.map(({ endedAt }) => endedAt ?? 0)),
+            known,
+          )
         : known
     return {
       stageUsage: stageUsage(run.attempts, calls),

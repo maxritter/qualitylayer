@@ -151,7 +151,7 @@ async function finish(w: World, verify: Task) {
   await writeFile(join(w.cwd, "app.ts"), "export const one = 2\n")
   const built = await w.load(verify.slug)
   for (const { id } of (await proofOf(w.ctx, built)).steps)
-    unwrap(await runStep(w.ctx, built, id, "true"))
+    unwrap(await runStep(w.ctx, built, [id], "true"))
   await recordWithoutIndependentJudge(w.ctx, built)
   await appendEvent(w.ctx, verify, {
     event: "verify_result",

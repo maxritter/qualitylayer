@@ -3,7 +3,7 @@
 import { requestMoves, untakenRequest } from "../../core/gate/untaken-request.ts"
 import { factoryOpen } from "../../core/next/verify-factory.ts"
 import { resolveRepo } from "../../core/paths.ts"
-import { openStepsMove, proofByChecks, stepCommand } from "../../core/step-proof.ts"
+import { CHECK_STEPS, openStepsMove, proofByChecks } from "../../core/step-proof.ts"
 import { resolveTask, type Task } from "../../core/task/store.ts"
 import { independentReviewActive } from "../../core/task-flow.ts"
 import { recordWithoutIndependentJudge } from "../../core/verification.ts"
@@ -80,13 +80,12 @@ export async function maybeFastPassSmallTask(
   // and the result page is drawn before.
   await recordWithoutIndependentJudge(ctx, task)
   const open = (await proofByChecks(ctx, task))?.open ?? []
-  const [first] = open
   const steps = openStepsMove(open)
   return {
     ...report,
     fast_path: "small",
-    next: first === undefined ? "qualitylayer verify judge" : stepCommand(first),
-    ...(first === undefined ? {} : { unproven: open }),
+    next: open.length === 0 ? "qualitylayer verify judge" : CHECK_STEPS,
+    ...(open.length === 0 ? {} : { unproven: open }),
     note: `No fresh reviewer is due, so the recorded checks are the proof.${steps === null ? "" : ` ${steps}`} Draw the result page while \`page\` asks for it; a small change gets a small page. Then run \`qualitylayer verify judge\`: it turns the review to the person.`,
   }
 }

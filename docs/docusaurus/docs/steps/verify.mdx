@@ -54,7 +54,7 @@ A check or review with nothing to do shows **Not needed**. One that is switched 
 
 ## Fix and recheck {#rounds}
 
-Your agent fixes what fails, runs `qualitylayer verify` again, and a fresh reviewer rechecks what failed and what changed. This goes on by itself within the approved scope; a blocker that does not change between rounds goes to you.
+Your agent fixes what fails, runs `qualitylayer verify` again, and a fresh reviewer rechecks what failed and what changed. This goes on by itself within the approved scope; a blocker that does not change between rounds goes to you. A build under way can move to the worktree that holds its code; checks and reviews start again there.
 
 A review fails on a result that isn't proven, a red check, a critical or high security finding, lost data, or a bug it reproduces in the changed lines.
 

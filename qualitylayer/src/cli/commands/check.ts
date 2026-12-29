@@ -1,12 +1,13 @@
 // `check slice <n>` · `check task T<n>` · `check all`: run the commands the approved Plan names
 // and record them. `check step A<n> [-- <program> <args…>]`: run a Done means step on the built tree and
-// record it, so `build done` knows it ran green. Thin parsing over core/checks.ts and
-// core/next/steps.ts.
+// record it, so `build done` knows it ran green. `check steps`: every card and step whose pass is
+// missing or older than the code. Thin parsing over core/checks.ts and core/next/steps.ts.
 
 import { chatWorkflowRefusal } from "../../core/chat/task.ts"
 import { runCheck, startCheck } from "../../core/checks.ts"
 import { runBaseCheck } from "../../core/checks-base.ts"
 import { ciParityWarning } from "../../core/ci-parity.ts"
+import { runCheckSteps } from "../../core/next/check-steps.ts"
 import { runStep } from "../../core/next/steps.ts"
 import { selectedReviewCandidate } from "../../core/review-candidate.ts"
 import { isOneStepType } from "../../core/task/kinds.ts"
@@ -15,8 +16,9 @@ import { type CheckArgs, parseCheckArgs } from "./check-args.ts"
 import { requireTask } from "./shared.ts"
 
 const USAGE =
-  "usage: qualitylayer check slice <n> | task T<n> [--repo <approved checkout>] | step A<n> [-- <program> <args…>] | all [--background] | all --base\n" +
-  "`step A<n> -- <program> <args…>` runs that command on the built tree and records its exit code and output under records/: each argument reaches the program as given (`-- bun test tests/cli.test.ts`, `-- bash -c '<script>'`); one argument alone runs as a shell line (`-- 'bun test && bun run lint'`). Without `--` it runs the backticked command on the step's *Proof order* line; the Plan's Action is prose and never runs.\n" +
+  "usage: qualitylayer check slice <n> | task T<n> [--repo <approved checkout>] | step A<n> [A<n> …] [-- <program> <args…>] | steps | all [--background] | all --base\n" +
+  "`step A<n> -- <program> <args…>` runs that command on the built tree and records its exit code and output under records/: each argument reaches the program as given (`-- bun test tests/cli.test.ts`, `-- bash -c '<script>'`); one argument alone runs as a shell line (`-- 'bun test && bun run lint'`). Without `--` it runs the command the step ran last, or the backticked one on its *Proof order* line; the Plan's Action is prose and never runs. Several steps named together are proven by that one run.\n" +
+  "`steps` proves every card and step whose pass is missing or older than the code, each with the command it ran last (a step that never ran, with the one on its *Proof order* line). What passed stays recorded, so a call that was cut off goes on where it stopped.\n" +
   "`all --base` runs the same project checks on a copy of the task's base commit and excuses only the failing tests that also fail there.\n" +
   "Checks have a 15-minute limit. Set QUALITYLAYER_CHECK_TIMEOUT_MS to an explicit budget in milliseconds (up to 2 hours) for a slower approved command. A command that ended counts by its own exit code; a program it left running is stopped and named."
 
@@ -56,18 +58,8 @@ async function resolveCheckTask(ctx: Ctx): Promise<Result<LoadedTask>> {
   return task
 }
 
-/** `check step A<n> [-- <command>]`: the step's run on the built tree, recorded. */
-async function stepCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
-  const [id, ...rest] = args
-  const dash = rest.indexOf("--")
-  // The words after `--` as the shell handed them over: an argv, never joined back unquoted.
-  const command = dash === -1 ? null : rest.slice(dash + 1)
-  if (
-    id === undefined ||
-    !/^A\d+$/i.test(id) ||
-    (dash === -1 ? rest.length > 0 : dash !== 0 || !command?.some((word) => word.trim() !== ""))
-  )
-    return err({ code: "bad_args", message: USAGE })
+/** The task whose Done means steps can run now: they need the built tree. */
+async function builtTask(ctx: Ctx): Promise<Result<LoadedTask>> {
   const task = await requireTask(ctx)
   if (!task.ok) return task
   if (isOneStepType(task.data.type)) return chatWorkflowRefusal(task.data.type)
@@ -76,22 +68,49 @@ async function stepCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
       code: "bad_args",
       message: `a Done means step runs on the built tree; ${task.data.slug} is in ${task.data.stage}`,
     })
-  const candidate =
-    task.data.stage === "verify" ? await selectedReviewCandidate(ctx, task.data) : null
-  const scoped = candidate ? { ...task.data, repoRoot: candidate.choice.checkout } : task.data
-  return runStep(ctx, scoped, id.toUpperCase(), command)
+  return task
+}
+
+/** `check step A<n> [A<n> …] [-- <command>]`: one run on the built tree, recorded for each step. */
+async function stepCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
+  const dash = args.indexOf("--")
+  const ids = dash === -1 ? args : args.slice(0, dash)
+  // The words after `--` as the shell handed them over: an argv, never joined back unquoted.
+  const command = dash === -1 ? null : args.slice(dash + 1)
+  if (
+    ids.length === 0 ||
+    !ids.every((id) => /^A\d+$/i.test(id)) ||
+    command?.every((word) => word.trim() === "")
+  )
+    return err({ code: "bad_args", message: USAGE })
+  const task = await builtTask(ctx)
+  if (!task.ok) return task
+  return runStep(
+    ctx,
+    task.data,
+    ids.map((id) => id.toUpperCase()),
+    command,
+  )
+}
+
+/** `check steps`: every card and step whose pass is missing or older than the code. */
+async function stepsCmd(ctx: Ctx): Promise<Result<unknown>> {
+  const task = await builtTask(ctx)
+  return task.ok ? runCheckSteps(ctx, task.data) : task
 }
 
 export async function checkCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
   if (args[0] === "step") return stepCmd(ctx, args.slice(1))
+  if (args.join(" ") === "steps") return stepsCmd(ctx)
   const parsed = parseCheckArgs(args)
-  if (parsed === null) return err({ code: "bad_args", message: USAGE })
   // The base run has no background worker: it waits for the check lock and runs in the foreground.
-  if (parsed.onBase && parsed.background)
+  if (parsed === null || (parsed.onBase && parsed.background))
     return err({
       code: "bad_args",
       message:
-        "`check all --base` runs in the foreground only: run it without --background and wait for it.",
+        parsed === null
+          ? USAGE
+          : "`check all --base` runs in the foreground only: run it without --background and wait for it.",
     })
   const task = await resolveCheckTask(ctx)
   if (!task.ok) return task

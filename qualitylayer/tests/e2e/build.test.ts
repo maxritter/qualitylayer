@@ -163,6 +163,9 @@ describe("build: Implement to shipped", () => {
       join(root, name),
     ) as [string, string, string]
     await repo.git(["init", "--quiet", "-b", "main", second])
+    const cardTest = 'import { test } from "bun:test"\ntest("built", () => {})\n'
+    await Bun.write(join(second, "tests", "version.test.ts"), cardTest)
+    await repo.git(["add", "."], second)
     const forks: string[] = []
     for (const [from, into] of [
       [main, worktree],
@@ -188,7 +191,12 @@ describe("build: Implement to shipped", () => {
     const plan = await Bun.file(join(task.dir, "01-plan.md")).text()
     await Bun.write(
       join(task.dir, "01-plan.md"),
-      plan.replace("### In scope\n", `### In scope\n\n- **Repository:** \`${second}\``),
+      plan
+        .replace("### In scope\n", `### In scope\n\n- **Repository:** \`${second}\``)
+        .replace(
+          /^\| A1 .*$/m,
+          "$&\n| A8 | Look for the file | it is there |\n| A9 | Look | it is |",
+        ),
     )
     expect((await amendPlan(ctx, task, { by: "user", note: "a second repository" })).ok).toBe(true)
     await repo.run(["verify", "--json"])
@@ -196,6 +204,14 @@ describe("build: Implement to shipped", () => {
     expect(typeof wrong).toBe("string")
 
     const start = ["build", "start", "--task", slug]
+    const steps = async (args: string[], cwd: string) =>
+      (await repo.run(["check", ...args], { cwd })).json as {
+        ran: { proves: string; passed: boolean }[]
+        stood: string[]
+        needs: { move: string }[]
+      }
+    await steps(["step", "A1", "A8", "--", "test -f pull-request.ts"], main)
+    await steps(["step", "A9", "--", `test -d ${main}`], main)
     const toSecond = ["check", "task", "T1", "--repo", secondTree]
     expect(
       JSON.stringify((await repo.run(["check", "task", "T1", "--repo", worktree])).json),
@@ -222,9 +238,25 @@ describe("build: Implement to shipped", () => {
       "neither named",
     )
     expect(await refusal(start, main)).toContain("wrong_checkout")
+    // Another open task here never takes the place of the session's own.
+    const stranger = { CLAUDE_CODE_SESSION_ID: "somebody-else" }
+    await repo.run(["task", "start", "Another open task"], { cwd: main, env: stranger })
     expect(await refusal(["check", "all"], main)).toContain(`lives in ${worktree}`)
 
     expect((await repo.run(toSecond, { cwd: worktree })).json).toMatchObject({ ok: true })
+    // One call proves the steps here with the command each ran last, never one that names the old
+    // checkout, and proves again what a change in either worktree made old.
+    const again = async () => {
+      const { ran, stood, needs } = await steps(["steps"], worktree)
+      expect(needs.map(({ move }) => move).join()).toContain("check step A9 -- <program>")
+      return { ran: ran.filter(({ passed }) => passed).map(({ proves }) => proves), stood }
+    }
+    expect((await again()).ran).toContain("A1, A8")
+    expect(await again()).toMatchObject({ stood: expect.arrayContaining(["T1", "A1", "A8"]) })
+    await Bun.write(join(secondTree, "usage.ts"), "export const usage = 2\n")
+    expect((await again()).ran).toEqual(expect.arrayContaining(["T1", "A1, A8"]))
+    await Bun.write(join(worktree, "usage.ts"), "export const usage = 2\n")
+    expect(await again()).toMatchObject({ ran: expect.arrayContaining(["A1, A8"]), stood: ["T1"] })
     const checked = await repo.run(["verify", "--json"], { cwd: worktree })
     expect((checked.json.diff as { allFiles: string[] }).allFiles).toEqual([
       "pull-request.ts",

@@ -1,8 +1,8 @@
 # Checks and receipts in a second repository
 
-Name each additional checkout as `` - **Repository:** `/absolute/path` `` under the Plan's Scope › In scope before approval. The primary checkout remains the task's owner. Only the named checkout root can take a second-repository check or release a slice on a manually created commit during Implement.
+Name each additional checkout as `` - **Repository:** `/absolute/path` `` under the Plan's Scope › In scope before approval. The primary checkout remains the task's owner. Only the named checkout, or a worktree of it, can take a second-repository check. A build under way can move to the worktree that holds its code; checks and reviews start again there.
 
-The agent uses `qualitylayer check task T<n> --repo <checkout>` for a card's Verify command. The result records the checkout and its own commit and input fingerprints. The primary project's all-checks, review candidate and release do not use this proof as their own.
+The agent uses `qualitylayer check task T<n> --repo <checkout or worktree>` for a card's Verify command. The result records the checkout and its own commit and input fingerprints. The primary project's all-checks, review candidate and release do not use this proof as their own.
 
 QualityLayer never auto-commits in either repository. Verify and Review inspect `git diff <base>...HEAD`, the working tree, and untracked files in each approved checkout directly. The primary checkout's branch and release destination stay with the primary repository.
 

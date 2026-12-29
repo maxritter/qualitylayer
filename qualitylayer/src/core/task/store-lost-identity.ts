@@ -42,17 +42,27 @@ const namedTask = (ctx: Ctx, repo: RepoRef) => {
   return ctx.env.get("QUALITYLAYER_TASK") || (key !== null ? boundSlug(ctx, repo.id, key) : null)
 }
 
+/** The other checkout of this repository a task lives in; null when it is here, or in none. */
+export async function otherCheckoutOf(
+  ctx: Ctx,
+  repo: RepoRef,
+  slug: string,
+): Promise<string | null> {
+  if (await ctx.fs.exists(taskDir(repo.root, slug))) return null
+  const session = await readSession(ctx, { runtimeDir: taskRuntimeDir(ctx, repo.id, slug) })
+  const checkout = session?.checkout ?? repo.root
+  const there = await ctx.fs.exists(join(taskDir(checkout, slug), IDENTITY_FILE))
+  return checkout !== repo.root && there ? checkout : null
+}
+
 /** The task this session works on, when it lives in another checkout of this repository. */
 async function builtElsewhere(ctx: Ctx, repo: RepoRef): Promise<LostIdentity | null> {
   const slug = namedTask(ctx, repo)
-  if (!slug || (await ctx.fs.exists(taskDir(repo.root, slug)))) return null
-  const session = await readSession(ctx, { runtimeDir: taskRuntimeDir(ctx, repo.id, slug) })
-  const checkout = session?.checkout ?? repo.root
-  const path = join(taskDir(checkout, slug), IDENTITY_FILE)
-  if (checkout === repo.root || !(await ctx.fs.exists(path))) return null
+  const checkout = slug ? await otherCheckoutOf(ctx, repo, slug) : null
+  if (!slug || checkout === null) return null
   return {
     slug,
-    path,
+    path: join(taskDir(checkout, slug), IDENTITY_FILE),
     message: `Task ${slug} lives in ${checkout}: run its commands there.`,
     move: `cd ${shellQuote(checkout)} && qualitylayer next`,
   }

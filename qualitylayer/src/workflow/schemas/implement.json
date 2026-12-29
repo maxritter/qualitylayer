@@ -85,7 +85,7 @@
       "plan": "points",
       "show": "detail",
       "writer": "agent",
-      "hint": "one line per step of the Plan's Done means, `A3 · after slice 2`: the slice after which the step can first run, so the build runs each step as soon as its slice is committed. A line may name several steps (`A1, A2 · after slice 1`)"
+      "hint": "one line per step of the Plan's Done means, `A3 · after slice 2`: the slice after which the step can first run, so the build runs each step as soon as its slice is committed. A line may name several steps (`A1, A2 · after slice 1`) and end with the command that proves them, in backticks: `qualitylayer check steps` runs it"
     },
     {
       "heading": "Modules",

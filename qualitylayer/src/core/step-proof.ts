@@ -23,6 +23,8 @@ export type StepRun = {
   at: number
   /** The build as it was when the step ran; null before a build base is recorded. */
   revision: string | null
+  /** Every file the run rests on (`codeNow` in next/steps.ts): more than the build's revision covers. */
+  code?: string | null
   /** The output, from the task folder (`records/step-A1.txt`). */
   log: string
   /** The step as the Plan wrote it then: a run proves nothing of a step amended since. */
@@ -42,6 +44,36 @@ export async function readStepRuns(ctx: Ctx, task: Pick<Task, "runtimeDir">): Pr
   } catch {
     return []
   }
+}
+
+/** The records of the checkouts a moved build left (`build_moved`): they name commands and prove nothing. */
+export async function recordsBeforeMove<T>(
+  ctx: Ctx,
+  task: Pick<Task, "runtimeDir">,
+  name: "checks.json" | "step-runs.json",
+): Promise<T[]> {
+  const kept = join(task.runtimeDir, "judgements")
+  const folders = (await ctx.fs.exists(kept)) ? await ctx.fs.readdir(kept) : []
+  const records: T[] = []
+  for (const folder of folders.filter((each) => each.startsWith("before-move-")).sort()) {
+    const text = await ctx.fs.readFile(join(kept, folder, name)).catch(() => "[]")
+    records.push(...(JSON.parse(text) as T[]))
+  }
+  return records
+}
+
+/** One run may prove several steps, and several runs may end at once. */
+export async function saveStepRuns(
+  ctx: Ctx,
+  task: Pick<Task, "runtimeDir">,
+  runs: readonly StepRun[],
+): Promise<void> {
+  const path = stepRunsPath(task)
+  await ctx.fs.mkdir(task.runtimeDir)
+  await ctx.fs.withLock(`${path}.lock`, async () => {
+    const kept = await readStepRuns(ctx, task)
+    await ctx.fs.atomicWrite(path, `${JSON.stringify([...kept, ...runs])}\n`)
+  })
 }
 
 /** The steps whose latest run proves them on `revision`, by id. A red or an outdated run proves none. */
@@ -77,6 +109,14 @@ export const personPoints = (list: ProofList): number[] =>
     .filter(({ promised }) => promised.length > 0 && promised.every((kind) => kind === "you"))
     .map(({ n }) => n)
 
+/** The steps a check can prove: all but those of points the Plan leaves to the person. */
+export function checkedSteps(list: ProofList): ProofStep[] {
+  const yours = personPoints(list)
+  return list.steps.filter(
+    ({ points }) => points.length === 0 || !points.every((point) => yours.includes(point)),
+  )
+}
+
 /** The recorded checks as the change's proof; null where a fresh reviewer was due. */
 export async function proofByChecks(ctx: Ctx, task: Task): Promise<ProofByChecks | null> {
   const why = await withoutIndependentJudge(ctx, task)
@@ -84,13 +124,8 @@ export async function proofByChecks(ctx: Ctx, task: Task): Promise<ProofByChecks
   const list = await proofOf(ctx, task)
   const runs = await readStepRuns(ctx, task)
   const checks = greenChecks(list.steps, runs, await standingCode(ctx, task))
-  const yours = personPoints(list)
-  const theirs = ({ points }: ProofStep) =>
-    points.length > 0 && points.every((point) => yours.includes(point))
-  const open = list.steps
-    .filter((step) => !checks.has(step.id) && !theirs(step))
-    .map((step) => step.id)
-  return { why, list, checks, open, yours }
+  const open = checkedSteps(list).flatMap(({ id }) => (checks.has(id) ? [] : [id]))
+  return { why, list, checks, open, yours: personPoints(list) }
 }
 
 /** Whether the change reached the person by its checks alone and moved since they passed. */
@@ -106,13 +141,12 @@ export function checkedPointWords(proof: ProofByChecks, point: number): string |
   return `Proven by ${commands.map((command) => `\`${command}\``).join(", ")}.`
 }
 
-export const stepCommand = (step: string): string =>
-  `qualitylayer check step ${step} -- <program> <args…>`
+/** Proves every card and step whose pass is missing or older than the code. */
+export const CHECK_STEPS = "qualitylayer check steps"
 
 /** The one move that proves the steps a change without a reviewer still lacks; null when none does. */
 export function openStepsMove(open: readonly string[]): string | null {
   if (open.length === 0) return null
-  const [first] = open
-  const which = open.length === 1 ? first : `${open.slice(0, -1).join(", ")} and ${open.at(-1)}`
-  return `No green check proves ${which} on this code: run \`${stepCommand(first ?? "")}\`${open.length === 1 ? "" : " for each"}.`
+  const which = open.length === 1 ? open[0] : `${open.slice(0, -1).join(", ")} and ${open.at(-1)}`
+  return `No green check proves ${which} on this code: run \`${CHECK_STEPS}\`.`
 }

@@ -20,7 +20,7 @@ import { finishPlannerForOutsideBuild } from "../handoff/outside.ts"
 import { implementPrompt } from "../handoff/prompt.ts"
 import { humanNeedBlockedTasks } from "../open-items.ts"
 import { consumePendingWakes, dropWakes, readPendingWakes } from "../run/pending-wake.ts"
-import { stepCommand } from "../step-proof.ts"
+import { CHECK_STEPS } from "../step-proof.ts"
 import { sessionKey } from "../task/binding.ts"
 import { advance } from "../task/machine.ts"
 import type { Question } from "../task/question.ts"
@@ -39,7 +39,7 @@ import { plannedSizeOf, taskFlow } from "../task-flow.ts"
 import { noteBuildLead, readBuildLead } from "./build-lead.ts"
 import { type Missing, refused } from "./refusal.ts"
 import { at, base, flowFields, type NextPayload } from "./shared.ts"
-import { unprovenSteps } from "./steps.ts"
+import { pictureCommand, unprovenSteps } from "./steps.ts"
 
 const handoffMarker = (task: Task) => join(task.runtimeDir, "handoff.json")
 
@@ -308,6 +308,7 @@ async function checkBuildDoneReady(
   const waiting = new Set((await humanNeedBlockedTasks(ctx, task)).map((id) => id.toUpperCase()))
   const open = allTasks(outline).filter((c) => !c.checked && !waiting.has(c.id.toUpperCase()))
   const unproven = await unprovenSteps(ctx, task)
+  const neverRan = unproven.flatMap((step) => (step.shown ? [] : [step.id]))
   if (defer === null && open.length + unproven.length > 0)
     return refused(
       `The build is not ready for Verify: ${open.length} card(s) open, ${unproven.length} Done means step(s) never ran green.`,
@@ -316,14 +317,17 @@ async function checkBuildDoneReady(
           what: `${card.id} is not ticked`,
           move: `qualitylayer check task ${card.id}, then tick it in ${cardsFile}`,
         })),
-        ...unproven.map((step) => ({
-          what: step.shown
-            ? `${step.id} has no picture yet`
-            : `${step.id} never ran green on the built tree`,
-          move: step.shown
-            ? `qualitylayer evidence shot <screen> --url <loopback URL> --run <id> --mode scripted --step ${step.id}`
-            : stepCommand(step.id),
-        })),
+        ...(neverRan.length === 0
+          ? []
+          : [
+              {
+                what: `${neverRan.join(", ")} never ran green on the built tree`,
+                move: `${CHECK_STEPS}: it runs them and names each one that has no command yet`,
+              },
+            ]),
+        ...unproven
+          .filter((step) => step.shown)
+          .map(({ id }) => ({ what: `${id} has no picture yet`, move: pictureCommand(id) })),
         {
           what: "or take what is open to Verify, with the reason",
           move: 'qualitylayer build done --defer "<why>"',

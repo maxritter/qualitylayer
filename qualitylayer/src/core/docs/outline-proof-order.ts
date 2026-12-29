@@ -39,7 +39,7 @@ function sliceOf(rest: string): number | null {
  * ids first (`A1 · after slice 1`, `A1, A2: slice 2`, `A3 -> after slice 3`) or after the slice
  * (`After slice 1: A1, A2`). Null for a line that names no step (prose, a header, a rule).
  */
-function proofOrderLineOf(raw: string): { ids: string[]; slice: number | null } | null {
+export function proofOrderLineOf(raw: string): { ids: string[]; slice: number | null } | null {
   let text = raw.trim()
   if (text.startsWith("|"))
     text = text

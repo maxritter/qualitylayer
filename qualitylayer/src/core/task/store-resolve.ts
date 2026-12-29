@@ -7,14 +7,24 @@ import { boundSlug, claimedByOthers, sessionKey } from "./binding.ts"
 import { TERMINAL_STAGES } from "./stages.ts"
 import type { Task } from "./store.ts"
 import { listTasks, loadTask } from "./store-identity.ts"
+import { otherCheckoutOf } from "./store-lost-identity.ts"
+
+async function isOpen(ctx: Ctx, t: Task): Promise<boolean> {
+  if (TERMINAL_STAGES.includes(t.stage) && !(await followsOpenPullRequest(ctx, t))) return false
+  return !(await ctx.fs.exists(join(t.runtimeDir, "archived.json")))
+}
 
 async function openTasksIn(ctx: Ctx, repo: RepoRef): Promise<Task[]> {
   const open: Task[] = []
-  for (const t of await listTasks(ctx, repo)) {
-    if (TERMINAL_STAGES.includes(t.stage) && !(await followsOpenPullRequest(ctx, t))) continue
-    if (!(await ctx.fs.exists(join(t.runtimeDir, "archived.json")))) open.push(t)
-  }
+  for (const t of await listTasks(ctx, repo)) if (await isOpen(ctx, t)) open.push(t)
   return open
+}
+
+/** Whether a task this checkout does not hold is open in another one (a build that moved). */
+async function openElsewhere(ctx: Ctx, repo: RepoRef, slug: string): Promise<boolean> {
+  const root = await otherCheckoutOf(ctx, repo, slug)
+  const task = root === null ? null : await loadTask(ctx, { ...repo, root }, slug)
+  return task !== null && (await isOpen(ctx, task))
 }
 
 /**
@@ -79,7 +89,11 @@ export async function resolveTask(ctx: Ctx, repo: RepoRef, words = ""): Promise<
     .filter((t) => said.includes(t.slug))
     .sort((a, b) => b.slug.length - a.slug.length)[0]
   if (named !== undefined) return named
-  return pickOpenTaskByContext(ctx, repo, open, sessionKey(ctx.env))
+  const key = sessionKey(ctx.env)
+  // The session's own task is never swapped for another: `lostIdentity` says where it lives.
+  const own = key === null ? null : boundSlug(ctx, repo.id, key)
+  if (own !== null && (await openElsewhere(ctx, repo, own))) return null
+  return pickOpenTaskByContext(ctx, repo, open, key)
 }
 
 /**

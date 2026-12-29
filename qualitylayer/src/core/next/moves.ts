@@ -224,9 +224,15 @@ const PROVE_STEP: Move = {
   by: "agent",
 }
 
+const PROVE_ALL: Move = {
+  command: "qualitylayer check steps",
+  does: "prove every card and Done means step whose pass is missing or older than the code, in one call",
+  by: "agent",
+}
+
 /** The steps no check proves on this code, where no fresh reviewer is due, come before every other move. */
 const unprovenMoves = (unjudged: readonly string[] | "moved" | undefined): Move[] =>
-  unjudged !== undefined && unjudged !== "moved" && unjudged.length > 0 ? [PROVE_STEP] : []
+  unjudged !== undefined && unjudged !== "moved" && unjudged.length > 0 ? [PROVE_ALL] : []
 
 function verifyMoves(mode: VerifyMode): Move[] {
   switch (mode) {

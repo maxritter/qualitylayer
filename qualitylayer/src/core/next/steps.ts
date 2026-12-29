@@ -6,34 +6,60 @@
 import { join } from "node:path"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { proofOf } from "../acceptance.ts"
-import { type CommandRunner, checkTimeoutMs, shellRunner } from "../checks.ts"
+import { type CommandRunner, checkTimeoutMs, type Ran, shellRunner } from "../checks.ts"
+import { checkKeys } from "../checks-keys.ts"
 import { sectionText } from "../docs/build-log.ts"
 import { backticked } from "../docs/commands.ts"
 import { agentFileOf, RECORDS_DIR } from "../docs/names.ts"
+import { proofOrderLineOf } from "../docs/outline-proof-order.ts"
 import type { ProofStep } from "../docs/proof-list.ts"
-import { buildRevision } from "../gate/revision.ts"
+import { buildRevision, fileRevision } from "../gate/revision.ts"
+import { approvedCheckouts } from "../git/implement-repository.ts"
+import { readPlaces } from "../git/repository-places.ts"
 import { leftRunningWords } from "../left-running.ts"
 import { screenRows } from "../review/screens-store.ts"
 import { selectedReviewCandidate } from "../review-candidate.ts"
 import { shellQuote } from "../shell.ts"
-import { readStepRuns, type StepRun, stepRunsPath } from "../step-proof.ts"
+import { readStepRuns, recordsBeforeMove, type StepRun, saveStepRuns } from "../step-proof.ts"
 import { appendEvent, type Task } from "../task/store.ts"
 
 /**
- * The commands the build named for a step on its *Proof order* line. The Plan's Action is prose
- * (plan §3.6b: "the build turns it into a command"): its backticked `--lines` or `one\ntwo` are
- * words, and run as a shell line they only fail.
+ * The command the build named for a step on its *Proof order* line, "" without one. The Plan's Action
+ * is prose (plan §3.6b: "the build turns it into a command"): its backticked `--lines` or `one\ntwo`
+ * are words, and run as a shell line they only fail.
  */
-async function commandsOf(ctx: Ctx, task: Task, id: string): Promise<string[]> {
+async function proofOrderCommand(ctx: Ctx, task: Task, id: string): Promise<string> {
   const path = join(task.dir, agentFileOf("implement"))
-  if (!(await ctx.fs.exists(path))) return []
+  if (!(await ctx.fs.exists(path))) return ""
   const order = sectionText(await ctx.fs.readFile(path), "Proof order")
-  const line = order.split("\n").find((row) => new RegExp(`^\\s*[-*]?\\s*${id}\\b`, "i").test(row))
-  return line === undefined ? [] : backticked(line)
+  const line = order.split("\n").find((row) => proofOrderLineOf(row)?.ids.includes(id))
+  return backticked(line ?? "")
+    .filter((word) => !/^A\d+$/i.test(word))
+    .join(" && ")
+}
+
+/**
+ * The command a step ran last, else the one on its *Proof order* line; "" when neither names one for
+ * the step as the Plan words it now. One that names a folder the work has left would prove old code.
+ */
+export async function commandOf(ctx: Ctx, task: Task, step: ProofStep): Promise<string> {
+  const runs = [
+    ...(await recordsBeforeMove<StepRun>(ctx, task, "step-runs.json")),
+    ...(await readStepRuns(ctx, task)),
+  ]
+  const last = runs.findLast((run) => run.step === step.id)
+  if (last?.asked !== undefined && last.asked !== step.text) return ""
+  const command = last?.command ?? (await proofOrderCommand(ctx, task, step.id))
+  const places = Object.entries(await readPlaces(ctx, task)).filter(([from, at]) => from !== at)
+  const elsewhere = places.reduce((words, [, at]) => words.replaceAll(at, ""), command)
+  return places.some(([from]) => elsewhere.includes(from)) ? "" : command
 }
 
 /** A step of the Plan's Done means nothing has shown yet; `shown` where the Plan proves it by a picture. */
 export type UnprovenStep = { id: string; text: string; shown?: true }
+
+export const pictureCommand = (step: string): string =>
+  `qualitylayer evidence shot <screen> --url <loopback URL> --run <id> --mode scripted --step ${step}`
 
 const BY_PICTURE = /^[*_\s]*by\s+(?:an?\s+)?(?:screenshot|picture)s?\b/i
 
@@ -99,71 +125,126 @@ function noCommandWords(step: Pick<ProofStep, "id" | "action">): string {
     : `Name the command that proves ${step.id} after \`--\`: qualitylayer check step ${step.id} -- <program> <args…> (each argument reaches it as given).`
 }
 
+/** What a step's run rests on, as it is now. */
+type CodeNow = { revision: string | null; code: string | null }
+
 /**
- * `check step A<n> [-- <program> <args…>]`: run the command in the checkout and record the result.
- * Without one, the command on the step's *Proof order* line runs.
+ * The build's revision, and beside it every file the task edited though no card names it and every
+ * checkout of the Plan's other repositories. A value that cannot be read is null and proves nothing.
+ */
+export async function codeNow(ctx: Ctx, task: Task): Promise<CodeNow> {
+  const others = async () => {
+    const checkouts = await approvedCheckouts(ctx, task)
+    return Promise.all(checkouts.map(({ root }) => fileRevision(ctx, root)))
+  }
+  const [revision, own, second] = await Promise.all([
+    buildRevision(ctx, task).catch(() => null),
+    checkKeys(ctx, task, ""),
+    others().catch(() => null),
+  ])
+  const read = own !== null && second !== null
+  return { revision, code: read ? [own.inputs, ...second].join(":") : null }
+}
+
+/** A finished command and the code it ran on; what moved while it ran is null there. */
+export type StepAttempt = { ran: Ran; on: CodeNow; moved: boolean }
+
+/** Run a step's command in the checkout; nothing is recorded yet. */
+export async function attemptStep(
+  ctx: Ctx,
+  task: Task,
+  command: string,
+  runner: CommandRunner,
+): Promise<StepAttempt> {
+  const before = await codeNow(ctx, task)
+  const ran = await runner(command, task.repoRoot, checkTimeoutMs(ctx))
+  const after = await codeNow(ctx, task)
+  const on = {
+    revision: after.revision === before.revision ? before.revision : null,
+    code: after.code === before.code ? before.code : null,
+  }
+  return { ran, on, moved: on.revision !== before.revision || on.code !== before.code }
+}
+
+/** Record one run for every step it proves, each with its own copy of the output. */
+export async function recordStep(
+  ctx: Ctx,
+  task: Task,
+  steps: readonly Pick<ProofStep, "id" | "text">[],
+  command: string,
+  { ran, on, moved }: StepAttempt,
+): Promise<StepReply> {
+  const candidate = task.stage === "verify" ? await selectedReviewCandidate(ctx, task) : null
+  const suffix = candidate ? `-candidate-${candidate.id.slice(0, 12)}` : ""
+  const logOf = (id: string) => `${RECORDS_DIR}/step-${id}${suffix}.txt`
+  const ids = steps.map(({ id }) => id)
+  await ctx.fs.mkdir(join(task.dir, RECORDS_DIR))
+  for (const id of ids)
+    await ctx.fs.writeFile(
+      join(task.dir, logOf(id)),
+      `$ ${command}\n${ran.output}${ran.output.endsWith("\n") ? "" : "\n"}exit ${ran.exit ?? "at the time limit"}\n`,
+    )
+  const at = ctx.clock.now()
+  await saveStepRuns(
+    ctx,
+    task,
+    steps.map(({ id, text }) => ({
+      step: id,
+      command,
+      exit: ran.exit,
+      at,
+      ...on,
+      log: logOf(id),
+      asked: text,
+    })),
+  )
+  for (const step of ids)
+    await appendEvent(ctx, task, { event: "step_checked", step, exit: ran.exit })
+  const which = ids.join(", ")
+  const notes = [
+    ...(moved
+      ? [
+          `The code changed while this ran, so it proves nothing about ${which} as the code is now. Run it again once the files stand still.`,
+        ]
+      : []),
+    ...(ran.leftRunning ? [leftRunningWords(ran.leftRunning)] : []),
+  ]
+  return {
+    step: which,
+    command,
+    exit: ran.exit,
+    passed: ran.exit === 0,
+    log: ids.map(logOf).join(", "),
+    ...(ran.timedOut === true ? { timed_out: true as const } : {}),
+    ...(notes.length > 0 ? { note: notes.join(" ") } : {}),
+  }
+}
+
+/**
+ * `check step A<n> [A<n> …] [-- <program> <args…>]`: run the command once in the checkout and record
+ * it for each step named. Without one, the first step's own command runs (`commandOf`).
  */
 export async function runStep(
   ctx: Ctx,
   task: Task,
-  id: string,
+  ids: readonly string[],
   given: string | readonly string[] | null,
   runner: CommandRunner = shellRunner,
 ): Promise<Result<StepReply>> {
   const candidate = task.stage === "verify" ? await selectedReviewCandidate(ctx, task) : null
   if (candidate) task = { ...task, repoRoot: candidate.choice.checkout }
-  const step = (await proofOf(ctx, task)).steps.find((s) => s.id.toUpperCase() === id.toUpperCase())
-  if (step === undefined)
+  const planned = (await proofOf(ctx, task)).steps
+  const unknown = ids.find((id) => !planned.some((step) => step.id === id))
+  const steps = planned.filter((step) => ids.includes(step.id))
+  const [first] = steps
+  if (first === undefined || unknown !== undefined)
     return err({
       code: "bad_args",
-      message: `The Plan's Done means has no step ${id}. Its steps are named A1, A2 … in the Plan.`,
+      message: `The Plan's Done means has no step ${unknown ?? ""}. Its steps are named A1, A2 … in the Plan.`,
     })
-  const commands = given !== null ? [stepCommandLine(given)] : await commandsOf(ctx, task, step.id)
-  if (commands.length === 0 || commands.every((c) => c === ""))
-    return err({ code: "bad_args", message: noCommandWords(step) })
-  const command = commands.join(" && ")
-  const revisionNow = () => buildRevision(ctx, task).catch(() => null)
-  const before = await revisionNow()
-  const ran = await runner(command, task.repoRoot, checkTimeoutMs(ctx))
-  const log = candidate
-    ? `${RECORDS_DIR}/step-${step.id}-candidate-${candidate.id.slice(0, 12)}.txt`
-    : `${RECORDS_DIR}/step-${step.id}.txt`
-  await ctx.fs.mkdir(join(task.dir, RECORDS_DIR))
-  await ctx.fs.writeFile(
-    join(task.dir, log),
-    `$ ${command}\n${ran.output}${ran.output.endsWith("\n") ? "" : "\n"}exit ${ran.exit ?? "at the time limit"}\n`,
+  const command = given !== null ? stepCommandLine(given) : await commandOf(ctx, task, first)
+  if (command === "") return err({ code: "bad_args", message: noCommandWords(first) })
+  return ok(
+    await recordStep(ctx, task, steps, command, await attemptStep(ctx, task, command, runner)),
   )
-  const moved = (await revisionNow()) !== before
-  const notes = [
-    ...(moved
-      ? [
-          `The code changed while this ran, so it proves nothing about ${step.id} as the code is now. Run it again once the files stand still.`,
-        ]
-      : []),
-    ...(ran.leftRunning ? [leftRunningWords(ran.leftRunning)] : []),
-  ]
-  const run: StepRun = {
-    step: step.id,
-    command,
-    exit: ran.exit,
-    at: ctx.clock.now(),
-    revision: moved ? null : before,
-    log,
-    asked: step.text,
-  }
-  await ctx.fs.mkdir(task.runtimeDir)
-  await ctx.fs.atomicWrite(
-    stepRunsPath(task),
-    `${JSON.stringify([...(await readStepRuns(ctx, task)), run])}\n`,
-  )
-  await appendEvent(ctx, task, { event: "step_checked", step: step.id, exit: ran.exit })
-  return ok({
-    step: step.id,
-    command,
-    exit: ran.exit,
-    passed: ran.exit === 0,
-    log,
-    ...(ran.timedOut === true ? { timed_out: true as const } : {}),
-    ...(notes.length > 0 ? { note: notes.join(" ") } : {}),
-  })
 }

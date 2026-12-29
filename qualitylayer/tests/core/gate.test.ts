@@ -858,7 +858,7 @@ describe("the final gate of a task", () => {
     const small = await verifyFixture(undefined, { small: true, independentReview: false })
     const built = await small.reload()
     for (const { id } of (await proofOf(small.ctx, built)).steps)
-      await runStep(small.ctx, built, id, "true", async () => ({ exit: 0, output: "", ms: 1 }))
+      await runStep(small.ctx, built, [id], "true", async () => ({ exit: 0, output: "", ms: 1 }))
     const green = { ok: true, checks: [], security: [], qlty: { introduced: [] } }
     const report = green as unknown as Parameters<typeof maybeFastPassSmallTask>[1]
     expect(await maybeFastPassSmallTask(small.ctx, report, true)).toMatchObject({

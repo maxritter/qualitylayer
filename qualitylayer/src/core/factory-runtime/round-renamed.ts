@@ -2,8 +2,9 @@
 // environment and the starters of installed programs. There the copy's own path takes its place.
 
 import { lstatSync, readdirSync, readFileSync, readlinkSync, realpathSync } from "node:fs"
-import { rm, symlink, writeFile } from "node:fs/promises"
+import { symlink, writeFile } from "node:fs/promises"
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
+import { removeTree } from "./round-cheap-copy.ts"
 import { wholePath } from "./round-command-path.ts"
 
 export type Places = { live: string; copy: string }
@@ -39,7 +40,7 @@ const EDITABLE = /\.(?:pth|egg-link)$|^__editable__.*\.py$/
 const PROGRAMS = /^(?:bin|Scripts)$/
 
 /** What a folder of the checkout holds: a stamp that changes with any file in it, and what may name it. */
-export type Survey = { stamp: string; size: number; folder: boolean; naming: string[] }
+export type Survey = { stamp: string; naming: string[] }
 
 /** The App waits for nobody: a large folder is looked through in pieces. */
 const PIECE = 2_000
@@ -48,7 +49,7 @@ export async function survey(live: string, path: string): Promise<Survey> {
   const hash = new Bun.CryptoHasher("sha256")
   const naming: string[] = []
   const open: { path: string; programs: boolean }[] = [{ path, programs: false }]
-  let [size, seen] = [0, 0]
+  let seen = 0
   for (let at = open.pop(); at; at = open.pop()) {
     if (++seen % PIECE === 0) await Bun.sleep(0)
     const full = join(live, at.path)
@@ -63,13 +64,9 @@ export async function survey(live: string, path: string): Promise<Survey> {
         (at.programs && PROGRAMS.test(basename(full)))
       for (const name of names) open.push({ path: join(at.path, name), programs })
     } else if (stat?.isSymbolicLink()) naming.push(at.path)
-    else if (stat?.isFile()) {
-      size += stat.size
-      if (at.programs || EDITABLE.test(basename(full))) naming.push(at.path)
-    }
+    else if (stat?.isFile() && (at.programs || EDITABLE.test(basename(full)))) naming.push(at.path)
   }
-  const folder = lstatSync(join(live, path)).isDirectory()
-  return { stamp: hash.digest("hex"), size, folder, naming }
+  return { stamp: hash.digest("hex"), naming }
 }
 
 async function renameLink(places: Places, path: string): Promise<void> {
@@ -80,7 +77,7 @@ async function renameLink(places: Places, path: string): Promise<void> {
   if (!isAbsolute(text) && to.startsWith(`${places.live}${sep}`)) return
   const now = pathIn(places, to)
   if (now === text) return
-  await rm(target)
+  await removeTree(target)
   await symlink(now, target)
 }
 
@@ -96,12 +93,12 @@ export async function renameIn(places: Places, naming: readonly string[]): Promi
     const stat = lstatSync(target, { throwIfNoEntry: false })
     if (stat?.isSymbolicLink()) await renameLink(places, path)
     if (!stat?.isFile()) continue
-    const bytes = readFileSync(target)
+    const bytes = maybe(() => readFileSync(target)) ?? Buffer.alloc(0)
     const text = isText(path, bytes) ? bytes.toString("utf8") : ""
     const now = renamed(text, places)
     if (now === text) continue
     // Never written into: on Linux it may be the person's own file under a second name.
-    await rm(target)
+    await removeTree(target)
     await writeFile(target, now, { mode: stat.mode })
   }
 }

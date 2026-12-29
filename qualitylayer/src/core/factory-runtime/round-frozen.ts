@@ -14,7 +14,7 @@ import {
   symlink,
   writeFile,
 } from "node:fs/promises"
-import { basename, join } from "node:path"
+import { basename, join, relative, sep } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import type { FactoryRef } from "../../factory-contracts.ts"
 import { projectRuntimeDir } from "../paths.ts"
@@ -99,8 +99,9 @@ async function writeSettings(live: RunGit, copy: Copy, common: string): Promise<
 const LOOSE_MAX = 500 * 1024 * 1024
 
 /** What nobody ignored goes along, so a forgotten data file would be copied every time. */
-async function refuseHuge(live: RunGit, checkoutRoot: string): Promise<void> {
-  const files = (await live(["ls-files", "--others", "--exclude-standard", "-z"])).split("\0")
+async function refuseHuge(live: RunGit, checkoutRoot: string, own: string): Promise<void> {
+  const listed = await live(["ls-files", "--others", "--exclude-standard", "-z"])
+  const files = listed.split("\0").filter((path) => !join(checkoutRoot, path).startsWith(own))
   const sizes = files.filter(Boolean).map((path) => {
     const size = lstatSync(join(checkoutRoot, path), { throwIfNoEntry: false })?.size ?? 0
     return { path, size }
@@ -158,7 +159,8 @@ const commonOf = async (ctx: Ctx, checkoutRoot: string): Promise<string> => {
 }
 
 const rootOf = (ctx: Ctx, trigger: Trigger, id: string): string =>
-  join(folderOf(ctx, trigger), id, basename(trigger.checkoutRoot))
+  // In a command it needs no quotes.
+  join(folderOf(ctx, trigger), id, basename(trigger.checkoutRoot).replace(/[^\w.-]+/g, "-"))
 
 /** `uv run` would bring the borrowed environment to the copy's lockfile first, over a network it may not have. */
 export const BORROWING = { UV_NO_SYNC: "1" } as const
@@ -171,16 +173,18 @@ const liveRoot = (checkoutRoot: string): Promise<string> =>
 
 /** Where a command runs and with what; one that names the checkout by its full path means the copy. */
 async function placeOf(ctx: Ctx, trigger: Trigger, live: string, copy: string): Promise<Ctx> {
-  const home = ctx.env.get("HOME")
-  const homes = home ? [home, await realpath(home).catch(() => home)] : []
-  const checkouts = [...new Set([trigger.checkoutRoot, live])]
+  const home = ctx.env.get("HOME") ?? ""
+  // `~` may be a link itself: the checkout is known by its path from there as well.
+  const below = relative(await realpath(home || "/").catch(() => home), live)
+  const fromHome = home === "" || below.startsWith("..") ? live : join(home, below)
+  const named = { checkouts: [...new Set([trigger.checkoutRoot, live, fromHome])], home, copy }
   const own: Record<string, string> = BORROWING
   return {
     ...ctx,
     env: {
       get: (name) => own[name] ?? ctx.env.get(name),
       cwd: () => copy,
-      command: (line) => namingCopy({ checkouts, homes: [...new Set(homes)], copy }, line),
+      command: (words, shell) => namingCopy(named, words, shell),
     },
   }
 }
@@ -220,7 +224,8 @@ export async function freeze(ctx: Ctx, trigger: Trigger): Promise<FrozenCopy> {
   const live = await liveRoot(trigger.checkoutRoot)
   const common = await commonOf(ctx, live)
   const liveGit = gitIn(ctx, live)
-  await refuseHuge(liveGit, live)
+  const state = await realpath(ctx.home).catch(() => ctx.home)
+  await refuseHuge(liveGit, live, `${state}${sep}`)
   const [format, found] = await Promise.all([
     liveGit(["rev-parse", "--show-object-format"]),
     ctx.git.run(live, ["rev-parse", "--verify", "--quiet", "HEAD"], { fresh: true }),
@@ -240,6 +245,9 @@ export async function freeze(ctx: Ctx, trigger: Trigger): Promise<FrozenCopy> {
     await copyFile(join(common, "info", "exclude"), join(copy.own, "info", "exclude")).catch(
       () => {},
     )
+    // The home folder may be the checkout: QualityLayer's own folder is no part of it.
+    if (state.startsWith(`${live}${sep}`))
+      await appendFile(join(copy.own, "info", "exclude"), `\n/${relative(live, state)}/\n`)
     if (existsSync(join(common, "git-crypt")))
       await symlink(join(common, "git-crypt"), join(copy.own, "git-crypt"))
     await writeSettings(liveGit, copy, common)

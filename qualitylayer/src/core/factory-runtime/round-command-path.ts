@@ -1,52 +1,98 @@
 // A command that names the checkout by its full path means the repository, and in a round that is the copy.
+// The command is read as a shell reads it, so quotes, backslashes and the home folder hide no path.
 
-import { relative } from "node:path"
+import { posix } from "node:path"
+import { beginsPath, type Quote, type Read, readShell } from "./round-shell-text.ts"
 
 const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-/** As a shell reads it outside quotes. */
-const unquoted = (path: string): string => path.replaceAll(" ", "\\ ")
-const END = "(?![\\w.@+-])"
-/** Matches a path where it ends: in `/repo` and `/repo/tools`, never in `/repo-old`. */
-export const wholePath = (path: string): RegExp => new RegExp(`${escaped(path)}${END}`, "g")
-const HOME = '(?:~|"\\$HOME"|\\$HOME|"\\$\\{HOME\\}"|\\$\\{HOME\\})'
+/** Matches a path of its own: `/repo` and `/repo/tools`, never `/repo-old` or `/backup/repo`. */
+export const wholePath = (path: string, flags = "g"): RegExp =>
+  new RegExp(`(?<![\\w.@+-])${escaped(path)}(?![\\w.@+-])`, flags)
 
-const below = (folder: string, path: string): string | null => {
-  const part = relative(folder, path)
-  return part === "" || /^(?:\.\.|\/)/.test(part) ? null : part
+/** A path without `//`, `/./`, `x/..`, and without the backslashes of a command inside quotes. */
+const plain = (path: string): string => {
+  const now = posix.normalize(path.replace(/\\(?=.)/g, ""))
+  return now.length > 1 ? now.replace(/\/$/, "") : now
 }
 
-const MARK = "\0"
-/** Whether the place lies between quotes. */
-function isQuoted(text: string, at: number): boolean {
-  let open = ""
-  for (const each of text.slice(0, at))
-    if (open === "" ? /["']/.test(each) : each === open) open = open === "" ? each : ""
-  return open !== ""
+const anyCase = process.platform !== "linux"
+const known = (path: string): string => (anyCase ? path.toLowerCase() : path)
+
+const LONGEST = 4096
+const textOf = (read: readonly Read[], from: number, to: number) =>
+  read
+    .slice(from, to)
+    .map(({ char }) => char)
+    .join("")
+
+/** Where the checkout's path that begins here ends; null when none does. */
+function endOf(read: readonly Read[], start: number, checkouts: readonly string[]): number | null {
+  const whole = start === 0 || read[start - 1]?.ends === true
+  let [path, found] = ["", 0]
+  for (let at = start; at <= read.length && at - start < LONGEST; at++) {
+    const next = read[at]
+    // `"/my repo"` may be a name that goes on after a space: then it is another folder.
+    const goesOn = whole && next !== undefined && !next.ends && !/[/:,;"'`)\\]/.test(next.char)
+    const isName = /[\p{L}\p{N}_.@+-]/u.test(next?.char ?? "") || next?.from === read[at - 1]?.from
+    if (!isName && !goesOn && checkouts.includes(known(plain(path)))) found = at
+    if (next === undefined || next.ends) break
+    path += next.char
+  }
+  if (found === 0) return null
+  let stop = found
+  while (read[stop]?.ends === false && !/[\s:,;"'`|&()<>]/.test(read[stop]?.char ?? "")) stop++
+  const leads = known(plain(textOf(read, start, stop)))
+  // `/repo/../other` leaves it again.
+  return checkouts.some((each) => leads === each || leads.startsWith(`${each}/`)) ? found : null
 }
+
+const bare = (path: string): string => path.replace(/[^\w./@+:,-]/g, "\\$&")
+const WITHIN: Record<Quote, (path: string) => string> = {
+  "": bare,
+  '"': (path) => path.replace(/["\\$`]/g, "\\$&"),
+  "'": (path) => path.replaceAll("'", "'\\''"),
+}
+
+/** The copy's path in place of what began in one kind of quotes and ended in another. */
+const written = (copy: string, first: Quote, last: Quote): string =>
+  first === last ? WITHIN[first](copy) : `${first}${bare(copy)}${last}`
 
 type Named = {
-  /** The checkout and the home folder, each as given and behind any link. */
+  /** The checkout, as given and behind any link. */
   checkouts: readonly string[]
-  homes: readonly string[]
+  home: string
   copy: string
 }
 
-/** The command with every full path of the checkout, also one from the home folder, as the copy's. */
-export function namingCopy({ checkouts, homes, copy }: Named, command: string): string {
-  const flags = process.platform === "linux" ? "g" : "gi"
-  // Marked first: the copy's own path may begin like the checkout's.
-  const mark = (text: string, before: string, path: string) =>
-    text.replace(
-      new RegExp(`${before}(?:${escaped(path)}|${escaped(unquoted(path))})${END}`, flags),
-      MARK,
-    )
-  let text = command
-  for (const checkout of checkouts) {
-    text = mark(text, "", checkout)
-    for (const home of homes) {
-      const part = below(home, checkout)
-      if (part !== null) text = mark(text, `${HOME}/`, part)
-    }
+function inText({ checkouts, home, copy }: Named, text: string, shell: boolean): string {
+  const read: Read[] = shell
+    ? readShell(text, home)
+    : [...text].map((char, at) => ({ char, from: at, to: at + 1, quote: "", ends: false }))
+  const names = checkouts.map(known)
+  let [now, done] = ["", 0]
+  for (let at = 0; at < read.length; at++) {
+    const first = read[at]
+    const end = first?.char === "/" && beginsPath(read, at) ? endOf(read, at, names) : null
+    const last = end === null ? undefined : read[end - 1]
+    if (!first || end === null || !last) continue
+    now += text.slice(done, first.from) + (shell ? written(copy, first.quote, last.quote) : copy)
+    done = last.to
+    at = end - 1
   }
-  return text.replaceAll(MARK, (_, at: number) => (isQuoted(text, at) ? copy : unquoted(copy)))
+  return now + text.slice(done)
+}
+
+/**
+ * The program and words a command starts with, the checkout's full path as the copy's: in the last word,
+ * which a shell reads, or in each where no shell does.
+ */
+export function namingCopy(named: Named, words: readonly string[], shell: boolean): string[] {
+  const { checkouts, copy } = named
+  if (process.platform === "win32")
+    return words.map((word) =>
+      checkouts.reduce((now, each) => now.replace(wholePath(each, "gi"), () => copy), word),
+    )
+  return words.map((word, at) =>
+    shell && at < words.length - 1 ? word : inText(named, word, shell),
+  )
 }

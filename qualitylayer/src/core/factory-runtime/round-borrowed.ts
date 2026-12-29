@@ -4,9 +4,9 @@
 
 import { existsSync, lstatSync } from "node:fs"
 import { readFile, rm, writeFile } from "node:fs/promises"
-import { dirname, join, resolve } from "node:path"
+import { dirname, join, resolve, sep } from "node:path"
 import { linkInside } from "./paths.ts"
-import { cheapCopy, removeTree } from "./round-cheap-copy.ts"
+import { type Allowance, cheapCopy, PLAIN_MAX, removeTree } from "./round-cheap-copy.ts"
 import { renameIn, survey } from "./round-renamed.ts"
 
 /** Runs git; `input` is what it reads. */
@@ -80,7 +80,10 @@ async function standing({ live, liveGit }: Between): Promise<string> {
   return `${head} ${stat?.size} ${stat?.mtimeMs}`
 }
 
-/** The entries that can be put into the copy: real files and folders, in a folder it has. */
+/**
+ * The entries that can be put into the copy: real files and folders, in a folder it has. The copy itself
+ * lies in one of them where the home folder is the checkout.
+ */
 async function wanted(between: Between) {
   const { live, copy } = between
   const found: { path: string; seen: Awaited<ReturnType<typeof survey>> }[] = []
@@ -90,7 +93,9 @@ async function wanted(between: Between) {
   for (const path of paths) {
     const real = entry(join(live, path))
     const fits = entry(dirname(join(copy, path)))?.isDirectory() && !behindLink(copy, path)
-    if (!fits || within(dirname(path)) || !(real?.isDirectory() || real?.isFile())) continue
+    const holdsCopy = copy.startsWith(`${join(live, path)}${sep}`)
+    if (!fits || holdsCopy || within(dirname(path)) || !(real?.isDirectory() || real?.isFile()))
+      continue
     found.push({ path, seen: await survey(live, path) })
   }
   return found
@@ -108,10 +113,11 @@ async function take(between: Between): Promise<boolean> {
   if (gone.length + taken.length === 0) return true
   // Without its list, all of it is taken anew: a round that breaks off here leaves nothing half done.
   await rm(list, { force: true })
+  const allowance: Allowance = { left: PLAIN_MAX }
   for (const path of gone) await removeTree(join(copy, path))
   for (const { path, seen } of taken) {
     await removeTree(join(copy, path))
-    await cheapCopy(join(live, path), join(copy, path), seen)
+    await cheapCopy(join(live, path), join(copy, path), allowance)
     await renameIn({ live, copy }, seen.naming)
   }
   await ignoredIn(between)

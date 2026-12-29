@@ -103,9 +103,8 @@ function outputOf(
  */
 export async function runScrubbedCheckCommand(
   ctx: Ctx,
-  asked: RunCheckCommandInput,
+  input: RunCheckCommandInput,
 ): Promise<ComponentCheckRecord> {
-  const input = { ...asked, command: ctx.env.command?.(asked.command) ?? asked.command }
   const fallbackSeconds =
     input.point === "slice" ? DEFAULT_SLICE_TIMEOUT_SECONDS : DEFAULT_CHECK_TIMEOUT_SECONDS
   let cwd = input.repoRoot
@@ -121,7 +120,7 @@ export async function runScrubbedCheckCommand(
   const outFile = join(scratchDir, "result.json")
   const startedAt = ctx.clock.now()
   try {
-    const ran = await runBounded(shellArgv(input, outFile), {
+    const ran = await runBounded(ctx, shellArgv(input, outFile), {
       cwd,
       env: buildScrubbedCheckEnv(ctx.env, {
         allowedEnv: input.allowedEnv,

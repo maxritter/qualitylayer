@@ -210,9 +210,15 @@ x-qualitylayer:
   kind: review
   runs: background
   triggers: { localActivation: required }
+  parameters: { here: { type: string, label: Here, default: REPO } }
   checks:
     suites:
-      mine: { label: Mine, steps: [{ id: fixed, run: "test -f ROOT/fixed && test ! -e stray" }] }
+      mine:
+        label: Mine
+        steps:
+          - { id: fixed, run: "test -f ROOT/fixed && test ! -e stray" }
+          - { id: param, run: "test ! -e {param:here}/stray" }
+          - { id: escaped, run: 'test ! -e ESCAPED/stray' }
       told: { label: Told, steps: [{ id: told, run: "test ! -f ROOT/red" }] }
 blueprint:
   worker: lead
@@ -249,7 +255,10 @@ test("a round starts only for something new, skips what cannot run, and ends wha
   const w = await world()
   await factory(w, "pulls", "background")
   const folder = join(w.cwd, ".qualitylayer/factories/pulls")
+  // The checkout's own path, given as a parameter or with a backslash in it, is the copy's as well.
   const pulls = PULLS.replaceAll("ROOT", w.root)
+    .replace("REPO", w.cwd)
+    .replace("ESCAPED", () => w.cwd.replace(/(?=\w+$)/, "\\"))
   await writeFile(join(folder, "factory.yaml"), pulls)
   await mkdir(join(folder, "automations/hourly"), { recursive: true })
   await writeFile(join(folder, "automations/hourly/automation.md"), HOURLY)

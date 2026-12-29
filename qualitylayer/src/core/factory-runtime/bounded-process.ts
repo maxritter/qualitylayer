@@ -1,5 +1,6 @@
 // One check's process: a group of its own, bounded in time and output, ended as a group.
 
+import type { Ctx } from "../../ctx.ts"
 import { MAX_CHECK_OUTPUT_BYTES } from "../factory/components/result.ts"
 import { endLeftRunning, leftRunningWords } from "../left-running.ts"
 
@@ -79,12 +80,24 @@ export type Ran = {
   outputExceeded: boolean
 }
 
-/** Start the process, bound its time and output, and wait for it. */
+/**
+ * Start the process, bound its time and output, and wait for it. Its last word is a shell's to read, unless
+ * `shell` is false.
+ */
 export async function runBounded(
+  ctx: Pick<Ctx, "env">,
   argv: string[],
-  options: { cwd: string; env: Record<string, string>; timeoutMs: number; signal?: AbortSignal },
+  options: {
+    cwd: string
+    env: Record<string, string>
+    timeoutMs: number
+    signal?: AbortSignal
+    shell?: boolean
+  },
 ): Promise<Ran> {
-  const proc = Bun.spawn(argv, {
+  // Here and nowhere before: a parameter or a placeholder may bring a path of its own.
+  const words = ctx.env.command?.(argv, options.shell !== false) ?? argv
+  const proc = Bun.spawn(words, {
     cwd: options.cwd,
     env: options.env,
     stdin: "ignore",

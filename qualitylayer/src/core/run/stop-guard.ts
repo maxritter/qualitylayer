@@ -168,8 +168,11 @@ async function decideInStep(
 
   // Its own background work starts its next turn: it waits, and the build is running.
   const open = await backgroundWait(ctx, task, session, payload)
-  if (open === "work") return { action: "allow", reason: "own-background-work" }
   const unsure = open === "unsure"
+  // A background factory's run is not asked whether it waits: nobody watches it, and each such
+  // question costs a turn with the whole context.
+  if (open === "work" || (unsure && task.factory?.background))
+    return { action: "allow", reason: "own-background-work" }
   const progress = await richWorkflowProgress(ctx, task, unsure)
   return mutateState(ctx, task, session, (state) =>
     decide(state, { ...progress, unsure, step, slug: task.slug }),

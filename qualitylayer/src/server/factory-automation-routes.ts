@@ -121,15 +121,19 @@ async function applyToggle(deps: FactoryRouteDeps, toggle: Toggle): Promise<Resp
     )
   const factory = { ...loaded, ref, checkoutRoot: checkout.root }
   const automation = ownValue(loaded.spec.automations, automationId)
-  if (enabled && loaded.spec.background && automation) {
-    const { refusal } = await roundTerms(deps.ctx, factory, automation)
-    if (refusal) return errJson(409, "conflict", refusal)
-  }
-  const item = await setAutomationLocallyEnabled(
-    deps.ctx,
-    { ...factory, definitionDigest: loaded.treeDigest },
-    { automationId, enabled },
-  )
+  const terms =
+    enabled && loaded.spec.background && automation
+      ? await roundTerms(deps.ctx, factory, automation)
+      : null
+  // Why it cannot be on: who works in it, or a repository that cannot be copied.
+  const item =
+    terms?.refusal ??
+    (await setAutomationLocallyEnabled(
+      deps.ctx,
+      { ...factory, definitionDigest: loaded.treeDigest },
+      { automationId, enabled },
+    ).catch((error: Error) => error.message))
+  if (typeof item === "string") return errJson(409, "conflict", item)
   if (!item) return errJson(404, "not_found", `Automation "${automationId}" not found.`)
   deps.onMutated?.()
   return okJson({ item: await withTerms(deps, factory, item) })

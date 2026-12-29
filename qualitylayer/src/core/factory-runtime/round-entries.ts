@@ -1,10 +1,13 @@
 // Looking at a folder that an agent may change at any moment, without following a link of its making.
 
-import { lstatSync, type Stats } from "node:fs"
+import { lstatSync, readdirSync, type Stats } from "node:fs"
 import { basename, dirname, join } from "node:path"
 import type { AnchoredRoot } from "../filesystem/anchored-root.ts"
+import { Refusal } from "./round-forge.ts"
 
-const MAX_NAMES = 100_000
+const MAX_NAMES = 300_000
+/** The largest list of ignored files git is given to read. */
+const MAX_IGNORE = 1024 * 1024
 
 export const stampOf = ({ ino, size, mode, mtimeMs, ctimeMs }: Stats): string =>
   [ino, size, mode, mtimeMs, ctimeMs].join(" ")
@@ -27,6 +30,26 @@ export function entriesOf(root: string): (path: string) => Stats | null {
     return is
   }
   return (path) => (isFolder(dirname(path)) ? look(path) : null)
+}
+
+/**
+ * Refuses what git must not meet when it lists the folder: it opens `.gitignore` and `.git` wherever they
+ * are, and waits for the other end of a pipe for good. Its own `.git` at the top is not looked into.
+ */
+export function refuseOdd(root: string): void {
+  const folders = [""]
+  let names = 0
+  for (let folder = folders.pop(); folder !== undefined; folder = folders.pop())
+    for (const entry of readdirSync(join(root, folder), { withFileTypes: true })) {
+      if (++names > MAX_NAMES) throw new Refusal(`The copy has more than ${MAX_NAMES} files.`)
+      const path = join(folder, entry.name)
+      if (path === ".git") continue
+      if (entry.isDirectory()) folders.push(path)
+      else if (!entry.isFile() && !entry.isSymbolicLink())
+        throw new Refusal(`${path} is not a file, folder or link. Remove it.`)
+      else if (entry.name === ".gitignore" && lstatSync(join(root, path)).size > MAX_IGNORE)
+        throw new Refusal(`${path} is larger than 1 MB.`)
+    }
 }
 
 /** Whether the folder held open has the name, so nothing listed through a link in its place is named. */

@@ -11,13 +11,17 @@ import { numberOf } from "./round-words.ts"
 
 /** What one round pushes, replies, reviews, approves and merges at most, in all its stages together. */
 export const MOVES_A_ROUND = 20
-/** What is left of it. */
-export type Moves = { left: number }
+/** How often it runs a command of the person's at most. */
+export const RUNS_A_ROUND = 20
+/** What is left of the moves, and the commands it has run. */
+export type Moves = { left: number; ran?: number }
 
 /** One stage's dealings with the forge. */
 export type Dealings = {
   ctx: Ctx
   root: string
+  /** Where the person's commands run and with what; throws with the reason when they may not. */
+  commandsIn: () => Promise<{ ctx: Ctx; root: string }>
   limits: RoundLimits
   folders: RoundFolders
   /** QualityLayer's own folder of this stage. */
@@ -51,6 +55,16 @@ export function spend({ moves }: Dealings): void {
       `This round has made its ${MOVES_A_ROUND} moves. Leave the rest to the next one and say so in your report.`,
     )
   moves.left--
+}
+
+/** The same for a command of the person's. */
+export function spendRun({ moves }: Dealings): void {
+  const { ran = 0 } = moves
+  if (ran >= RUNS_A_ROUND)
+    throw new Refusal(
+      `This round has run ${RUNS_A_ROUND} commands. Leave the rest to the next one and say so in your report.`,
+    )
+  moves.ran = ran + 1
 }
 
 /** The repository asked for, when the factory lists it; without a list, the checkout's own. */

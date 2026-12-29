@@ -339,7 +339,7 @@
     "schemas/ofs-v0.2.0/schemas/worker.schema.json": "22eedc037b23962d0a9cba5c6f4808b8d9f225da9e639e05b8abc77bfe822739",
     "schemas/render.schema.json": "01aed9f64878b17f55c28da4c667307554f3162a77bec4e1e9ae8de0619cb346",
     "schemas/standard-overlay.schema.json": "0c62becb2b1f3bf74fdc169e8ecd607949efbbab1f82845b35396bbf70c3efbc",
-    "schemas/x-qualitylayer.schema.json": "82989e52134f74bf8eca12e285b20a87a6a6f7fccb6d1b760e1df20c52f699a6",
+    "schemas/x-qualitylayer.schema.json": "031636005cf66cfd9dec5a324bd3af7449e6f0a3628a3d0c8a048d6dbf00ff7c",
     "skills/component-authoring/SKILL.md": "7b4f428e78ff97e9b12228a3732dfc617e274cb8326a68fb5209f1dada608c81",
     "skills/component-authoring/component.yaml": "17cc96bea36afb01ced80c189cf580fdbc23c76b56986622b5a984365b224c7c",
     "skills/factory-authoring/SKILL.md": "d1391b45df6ae1246506a056d79138166a9aaf07ee7acd3dd469e2fd4ed8fadb",

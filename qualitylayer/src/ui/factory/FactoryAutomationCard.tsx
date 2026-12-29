@@ -15,7 +15,12 @@ import {
   SquareTerminalIcon,
 } from "lucide-react"
 import type { ReactNode } from "react"
-import { boundsOf, CHECKED_OUT_CODE } from "../../core/factory-runtime/round-contract.ts"
+import {
+  boundsOf,
+  frozenNote,
+  frozenWords,
+  runsWords,
+} from "../../core/factory-runtime/round-contract.ts"
 import type { AutomationState, RoundTerms } from "../../core/factory-runtime/round-terms.ts"
 import type { FactoryAutomationDef, FactorySpec } from "../../factory-contracts.ts"
 import { Button } from "../components/ui/button.tsx"
@@ -196,7 +201,7 @@ function Lines({ lines }: { lines: readonly string[] }) {
 
 /** What a round does alone, all of it, for the person to read before they turn it on. */
 function RoundRows({ round }: { round: RoundTerms }) {
-  const { own, others, moves, repositories, commands, read, agents, refusal } = round
+  const { own, others, moves, repositories, commands, runs, frozen, read, agents, refusal } = round
   return (
     <>
       <FactRow
@@ -222,7 +227,10 @@ function RoundRows({ round }: { round: RoundTerms }) {
           note={
             <>
               <Lines lines={commands} />
-              <div>{CHECKED_OUT_CODE}</div>
+              {runs > 0 ? <div>{runsWords(runs)}</div> : null}
+              <div>
+                {frozenNote(frozen ? frozenWords(frozen, formatDateTimeLocal(frozen.at)) : null)}
+              </div>
             </>
           }
         />

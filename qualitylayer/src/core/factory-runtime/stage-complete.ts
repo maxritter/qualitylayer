@@ -127,12 +127,20 @@ async function behindGate(
   return kept.ok ? ok({ type: "stage.completed", attemptId, candidate }) : kept
 }
 
+type Given = {
+  attemptId?: string
+  notRun?: string
+  output?: string
+  /** For a round: where its checks run instead of the checkout (round-frozen.ts). */
+  suiteIn?: () => Promise<{ ctx: Ctx; root: string }>
+}
+
 /** The stage's result as the reducer's event, or what still holds the stage. */
 async function resultEvent(
   ctx: Ctx,
   task: Task,
   at: At,
-  notRun: string | undefined,
+  { notRun, suiteIn }: Given,
 ): Promise<Result<ReducerEvent>> {
   const { stage, attempt } = at
   if (!stage.suite && !stage.parallel?.length) {
@@ -144,7 +152,10 @@ async function resultEvent(
       ...(publishes ? { candidate: await computeCandidateProofDigest(ctx, task.repoRoot) } : {}),
     })
   }
-  const suite = await suiteResult(ctx, task, at, notRun)
+  const place = await suiteIn?.()
+  const suite = place
+    ? await suiteResult(place.ctx, { ...task, repoRoot: place.root }, at, notRun)
+    : await suiteResult(ctx, task, at, notRun)
   if (!suite.ok) return suite
   if (suite.data.fact === "suite.failed") return ok(eventOf(attempt.attemptId, suite.data, []))
   const reviews = await reviewResults(ctx, task, at, suite.data.candidate.combinedDigest)
@@ -181,7 +192,7 @@ export type CompletedStage = {
 export async function completeStage(
   ctx: Ctx,
   task: Task,
-  given: { attemptId?: string; notRun?: string; output?: string },
+  given: Given,
 ): Promise<Result<CompletedStage>> {
   const found = await stageAtWork(ctx, task, given.attemptId)
   if (!found.ok) return found
@@ -191,7 +202,7 @@ export async function completeStage(
     if (!kept.ok) return kept
   }
   const stop = await currentStop(ctx, task)
-  const event = await resultEvent(ctx, task, found.data, given.notRun)
+  const event = await resultEvent(ctx, task, found.data, given)
   if (!event.ok) return event
   // The suite may have kept its results on the run meanwhile: the move is made on the run as it is.
   const run = (await pinnedRunOf(ctx, task)) ?? found.data.run

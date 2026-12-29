@@ -26,6 +26,8 @@ export type RoundBrief = {
   last: string
   /** Why the try before did not finish the stage, and what its agent reported. */
   refused: { why: string; report: string } | null
+  /** How this agent approves (round-approval.ts); empty where the round may not. */
+  approve: string
 }
 
 /** A stage's report: the agent's words, then what QualityLayer did for it, and what it did not. */
@@ -116,6 +118,7 @@ export function roundPrompt(brief: RoundBrief): string {
     section(
       "Your report",
       "Your last message is the report the person reads, and the only thing the next round remembers: a line for each thing you did, and for each thing you left with the reason. Nothing else in it.",
+      brief.approve,
     ),
   ]
     .filter(Boolean)

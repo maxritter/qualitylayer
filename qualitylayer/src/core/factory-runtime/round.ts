@@ -19,6 +19,7 @@ import { roundFile, runIsOver } from "./background.ts"
 import { consentEnded } from "./enabled-automations.ts"
 import { MOVES_A_ROUND } from "./round-actions.ts"
 import { dropOldRounds, endRound, holdRound, reloaded } from "./round-end.ts"
+import { frozenPlace } from "./round-frozen.ts"
 import type { RoundParts } from "./round-parts.ts"
 import { keepReserve, staffOf } from "./round-staff.ts"
 import { type At, type Round, type RoundPlan, workStage } from "./round-stage.ts"
@@ -80,14 +81,15 @@ export async function startRound(
 ): Promise<void> {
   await requireAdmission(ctx)
   const { repoCtx, repo, factory, factoryRun } = await pinnedLaunch(ctx, input)
-  const { automation, ref } = input
+  const { automation, ref, frozen } = input
+  if (!frozen) throw new Error("This trigger has no copy to run its commands in.")
   const staff = await staffOf(repoCtx, factoryRun, parts)
   await keepReserve(repoCtx, staff, automation.minPlanLeftPercent)
   const title = titleOf(factoryRun, work)
   const plan: RoundPlan = {
     ref,
     automationId: automation.id,
-    consent: input.definitionDigest ?? "",
+    consent: { digest: input.definitionDigest ?? "", frozen },
     root: join(await realpath(tmpdir()), `ql-round-${factoryRun.runId}`),
     work,
     changes: input.changes ?? "",
@@ -187,6 +189,7 @@ export async function runRound(
       parts,
       signal,
       refused,
+      place: () => frozenPlace(ctx, trigger, plan.consent.frozen),
       moves: { left: MOVES_A_ROUND },
       worked: false,
     })

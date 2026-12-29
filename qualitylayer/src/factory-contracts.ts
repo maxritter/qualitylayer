@@ -1019,7 +1019,14 @@ export type ResolvedFactoryRun = {
         boardCardId?: string
         issueRef?: string
       }
-    | { kind: "automation"; automationId: string; eventKey: string; coalescedCount: number }
+    | {
+        kind: "automation"
+        automationId: string
+        eventKey: string
+        coalescedCount: number
+        /** The state of the repository a round's commands ran at: the person's yes to its trigger. */
+        commandsFrom?: { head: string | null; edited: boolean; at: number }
+      }
   parameters: Readonly<
     Record<
       string,

@@ -20,8 +20,10 @@ import { consentEnded } from "./enabled-automations.ts"
 import type { ForgeKind } from "./forge-command.ts"
 import type { fetchForgePrDelta, PrDeltaItem } from "./forge-pr-delta.ts"
 import { type LocalAutomationToggleRecord, readLocalAutomationRecord } from "./local-state.ts"
+import type { FrozenCopy } from "./local-state-shape.ts"
 import { sha256Text } from "./pin-record.ts"
 import { claimPrEffect, updatePrEffectState } from "./pr-effect-ledger.ts"
+import { frozenPlace } from "./round-frozen.ts"
 import { openWork, type StageWork } from "./round-work.ts"
 import {
   neverTicked,
@@ -63,6 +65,8 @@ type Tick = {
   now: number
   prev: StoredAutomationEntry
   slot: WatermarkResult | null
+  /** For a round: the copy of the repository its commands run in. */
+  frozen?: FrozenCopy
 }
 
 /**
@@ -98,6 +102,7 @@ async function refusalOf(
   local: LocalAutomationToggleRecord,
 ): Promise<"blocked-consent" | "suppressed-overlap" | null> {
   if (local.consentedDefinitionDigest !== input.definitionDigest) return "blocked-consent"
+  if (startsRound(input) && !local.frozen) return "blocked-consent"
   if (reportsOnly(input)) return null
   const overlap = await detectAutomationOverlap(
     ctx,
@@ -203,6 +208,7 @@ type Dispatch = (event: {
   untrustedEnvelope: string
   prDelta?: PrDeltaItem
   work?: StageWork[]
+  frozen?: FrozenCopy
   changes?: string
 }) => Promise<void>
 
@@ -251,17 +257,21 @@ async function reportUnderRuns(
 /** One round for whatever is new; nothing new starts nothing and asks no model. */
 async function roundOf(
   { ctx, input }: Tick,
-  spec: FactorySpec,
+  { spec, frozen }: { spec: FactorySpec; frozen: FrozenCopy },
   dispatch: Dispatch,
   { started, ...event }: Parameters<Dispatch>[0] & { started: Ending },
 ): Promise<Ending> {
   const { ref, checkoutRoot, automation, definitionDigest } = input
   const trigger = { ref, checkoutRoot, automationId: automation.id }
-  if ((await consentEnded(ctx, trigger, definitionDigest)) !== null)
+  if ((await consentEnded(ctx, trigger, { digest: definitionDigest, frozen })) !== null)
     return { outcome: "blocked-consent" }
-  const { work, due, lastError } = await openWork(ctx, ref, automation.id, { checkoutRoot, spec })
+  const place = await frozenPlace(ctx, trigger, frozen)
+  const { work, due, lastError } = await openWork(place.ctx, ref, automation.id, {
+    checkoutRoot: place.root,
+    spec,
+  })
   if (due) {
-    await dispatch({ ...event, work })
+    await dispatch({ ...event, work, frozen })
     return { ...started, lastError }
   }
   return lastError ? { outcome: "failed", lastError } : { outcome: "no-op", heads: started.heads }
@@ -276,7 +286,7 @@ type Changes = {
 
 /** Starts what the changes call for: a report under Runs, a round, one task, or one per change. */
 async function startDue(tick: Tick, { items, heads, forge }: Changes): Promise<Ending> {
-  const { ctx, input, now, prev, slot } = tick
+  const { ctx, input, now, prev, slot, frozen } = tick
   const def = input.automation
   const coalescedCount = slot?.coalescedCount ?? 0
   const eventKey = `cron:${def.id}:${slot?.dueSlotUtcMs ?? now}`
@@ -297,9 +307,11 @@ async function startDue(tick: Tick, { items, heads, forge }: Changes): Promise<E
       coalescedCount,
       ...event,
     })
-  if (startsRound(input) && input.spec) {
+  if (startsRound(input) && input.spec && frozen) {
     const changes = items.length > 0 ? untrustedEnvelope : ""
-    return roundOf(tick, input.spec, dispatch, { eventKey, untrustedEnvelope, changes, started })
+    const { spec } = input
+    const event = { eventKey, untrustedEnvelope, changes, started }
+    return roundOf(tick, { spec, frozen }, dispatch, event)
   }
   if (forge) return dispatchItems(tick, items, heads, dispatch)
   await dispatch({ eventKey, untrustedEnvelope })
@@ -351,7 +363,7 @@ async function tickUnlocked(ctx: Ctx, input: TickInput): Promise<TickResult> {
   }
 
   const slot = slotOf(automation, prev.lastWatermarkUtcMs, now)
-  const tick: Tick = { ctx, input, now, prev, slot }
+  const tick: Tick = { ctx, input, now, prev, slot, frozen: local.frozen }
   const due = slot?.shouldFire !== false
   // One round at a time: a slot that comes meanwhile is left out, or waits for its end.
   if (atWork || !due) return finishNotDue(tick, atWork && due && automation.overlap === "queue-one")

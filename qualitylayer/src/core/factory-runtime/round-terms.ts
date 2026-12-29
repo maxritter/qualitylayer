@@ -12,9 +12,11 @@ import type {
 import { AGENT_NAMES, type NativeAgent } from "../agents/ids.ts"
 import type { RawTreeFile } from "../factory/components/digest.ts"
 import { resolveTeammateReadiness } from "../factory/roles.ts"
-import { MOVES_A_ROUND } from "./round-actions.ts"
-import { roundCommands } from "./round-consent.ts"
-import { boundsOf, CHECKED_OUT_CODE, roundLimits } from "./round-contract.ts"
+import { readLocalAutomationRecord } from "./local-state.ts"
+import type { FrozenCopy } from "./local-state-shape.ts"
+import { MOVES_A_ROUND, RUNS_A_ROUND } from "./round-actions.ts"
+import { roundCommands } from "./round-commands.ts"
+import { boundsOf, frozenNote, frozenWords, roundLimits, runsWords } from "./round-contract.ts"
 import { isRoundAgent } from "./round-parts.ts"
 import { collectStages } from "./stage-map.ts"
 import { humanCronSchedule } from "./utc-cron.ts"
@@ -30,6 +32,10 @@ export type RoundTerms = {
   moves: number
   /** Every command line it runs with the person's sign-ins. */
   commands: readonly string[]
+  /** How often its agent may have a named one run; 0: it names none. */
+  runs: number
+  /** The state they run at, once the trigger is on. */
+  frozen?: Pick<FrozenCopy, "at" | "edited" | "head">
   /** The folders of the home it reads. */
   read: readonly string[]
   agents: readonly NativeAgent[]
@@ -82,7 +88,8 @@ export async function roundTerms(
   },
   automation: FactoryAutomationDef,
 ): Promise<RoundTerms> {
-  const { repositories, own, others, read } = roundLimits(automation)
+  const { repositories, own, others, commands: named, read } = roundLimits(automation)
+  const local = await readLocalAutomationRecord(ctx, ref, ref.factoryId, automation.id)
   const cron = automation.triggers.find(({ schedule }) => schedule)?.schedule?.cronUtc
   const { bindings } = await resolveTeammateReadiness(ctx, checkoutRoot, spec, rawFiles, {
     ref,
@@ -104,14 +111,18 @@ export async function roundTerms(
     others: [...(others.review ? ["review"] : []), ...(others.approve ? ["approve"] : [])],
     moves: MOVES_A_ROUND,
     commands: [...new Set(commands)],
+    runs: Object.keys(named).length > 0 ? RUNS_A_ROUND : 0,
+    ...(local?.enabledLocally && local.frozen ? { frozen: local.frozen } : {}),
     read,
     ...staff(spec, bindings),
   }
 }
 
+const dateOf = (at: number): string => new Date(at).toLocaleString("en-GB")
+
 /** The terms as lines for a terminal or a chat. */
 export function termsLines(terms: RoundTerms): string[] {
-  const { when, repositories, own, others, moves, commands, read, agents } = terms
+  const { when, repositories, own, others, moves, commands, runs, frozen, read, agents } = terms
   return [
     `When: ${when}`,
     `Where: ${repositories.join(", ") || "this repository"}`,
@@ -122,7 +133,8 @@ export function termsLines(terms: RoundTerms): string[] {
       ? [
           "Commands it runs with your sign-ins:",
           ...commands.map((line) => `  ${line}`),
-          CHECKED_OUT_CODE,
+          ...(runs > 0 ? [runsWords(runs)] : []),
+          frozenNote(frozen ? frozenWords(frozen, dateOf(frozen.at)) : null),
         ]
       : []),
     ...(read.length > 0 ? [`Folders it reads in your home: ${read.join(", ")}`] : []),

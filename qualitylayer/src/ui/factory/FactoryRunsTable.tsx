@@ -1,9 +1,11 @@
 // A factory's runs as rows: the task, where it stands now, who works on it and how long it took.
 import { CalendarClockIcon, PanelsTopLeftIcon, SquareTerminalIcon } from "lucide-react"
 import { tokenWords } from "../../core/cost/labels.ts"
+import { frozenWords } from "../../core/factory-runtime/round-contract.ts"
 import type { FactoryRunRow, FactorySpec } from "../../factory-contracts.ts"
 import { AgentMark } from "../kit/marks/AgentMark.tsx"
 import {
+  formatDateTimeLocal,
   formatDuration,
   formatRelativeTime,
   humanAgentName,
@@ -43,11 +45,19 @@ function StartedFrom({ trigger }: { trigger: FactoryRunRow["trigger"] | undefine
   const words = scheduled
     ? roleName(trigger.automationId)
     : { app: "App", cli: "Terminal", board: "Board", issue: "Issue" }[by]
+  const from = scheduled ? trigger.commandsFrom : undefined
   return (
-    <span className="fac-cell-inline">
-      <Icon size={13} aria-hidden="true" />
-      <span>{words}</span>
-    </span>
+    <>
+      <span className="fac-cell-inline">
+        <Icon size={13} aria-hidden="true" />
+        <span>{words}</span>
+      </span>
+      {from ? (
+        <div className="fac-note">
+          Commands of {frozenWords(from, formatDateTimeLocal(from.at))}
+        </div>
+      ) : null}
+    </>
   )
 }
 

@@ -5,7 +5,7 @@
 
 import { lstatSync } from "node:fs"
 import { copyFile, mkdir, realpath, rename, symlink, writeFile } from "node:fs/promises"
-import { join } from "node:path"
+import { basename, join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { pinNativeRoot } from "../filesystem/anchored-root.ts"
 import type { Copy, Git } from "./round-changes.ts"
@@ -49,8 +49,22 @@ const DEPENDENCIES = ["node_modules", ".venv", "venv"]
 
 const exists = (path: string): boolean => lstatSync(path, { throwIfNoEntry: false }) !== undefined
 
-export const packagesIn = (root: string): string[] =>
-  DEPENDENCIES.map((name) => join(root, name)).filter(exists)
+/**
+ * Only what an installation made in the checkout itself: a branch can bring a link of one of these names
+ * that leads to a folder of the person's, and then it is a link or tracked. A link inside them that
+ * leads out is closed by each agent's sandbox, which goes by where a path really ends.
+ */
+export async function packagesIn(ctx: Ctx, root: string): Promise<string[]> {
+  const names = DEPENDENCIES.map((name) => `:(top,icase)${name}`)
+  const git = (await quietGit(ctx, root))(root)
+  const said = await git(["ls-files", "-z", "--full-name", "--", ...names]).catch(() => null)
+  // Where git does not say what is tracked, nothing is opened.
+  if (said === null) return []
+  const tracked = new Set(said.split("\0").map((path) => path.split("/")[0]?.toLowerCase()))
+  return DEPENDENCIES.filter((name) => !tracked.has(name) && folderAt(join(root, name)) !== "").map(
+    (name) => join(root, name),
+  )
+}
 
 /** The history a copy brings along, unless its own change is longer. */
 const HISTORY = 50
@@ -93,11 +107,14 @@ async function agentsGit(
 }
 
 /** The packages installed in the checkout, where the copy's tests look for them. */
-async function linkDependencies(root: string, made: string, own: string): Promise<string[]> {
-  const linked = DEPENDENCIES.filter(
-    (name) => exists(join(root, name)) && !exists(join(made, name)),
-  )
-  for (const name of linked) await symlink(join(root, name), join(made, name))
+async function linkDependencies(
+  packages: readonly string[],
+  made: string,
+  own: string,
+): Promise<string[]> {
+  const missing = packages.filter((path) => !exists(join(made, basename(path))))
+  for (const path of missing) await symlink(path, join(made, basename(path)))
+  const linked = missing.map((path) => basename(path))
   await writeFile(join(own, "info", "exclude"), linked.map((name) => `/${name}\n`).join(""))
   return linked
 }
@@ -121,7 +138,7 @@ export async function copyOf(
   const own = await agentsGit(at(made), { made, common: await realpath(common) }, wanted)
   await git([`--work-tree=${made}`, "checkout-index", "--all", "--index", "--quiet"])
   await copyFile(index, join(own, "index"))
-  const linked = await linkDependencies(root, made, own)
+  const linked = await linkDependencies(await packagesIn(ctx, root), made, own)
 
   const files = (await git(["ls-files", "-z"])).split("\0").filter(Boolean)
   const looks = files.flatMap((file): [string, string][] => {

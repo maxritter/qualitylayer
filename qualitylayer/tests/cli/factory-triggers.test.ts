@@ -2,7 +2,7 @@
 // files nor words an agent makes up do it.
 
 import { afterAll, beforeAll, expect, test } from "bun:test"
-import { chmod, mkdir, writeFile } from "node:fs/promises"
+import { chmod, mkdir, readdir, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
 import { handleTriggers } from "../../src/cli/commands/factory-trigger-cmds.ts"
 import { tickAllEnabledInboundAutomations } from "../../src/core/factory-runtime/inbound-scheduler.ts"
@@ -98,12 +98,11 @@ compat: { ofs: "0.2.0", qlProfile: 1 }
 check: { run: "sh {component}/open.sh", result: { format: exit-code } }
 `
 
-/** What the commands of Rounds run, each by another way. */
+/** What the work command of Rounds comes to: a package script, a script, what it reads, an ignored file. */
 const RUN = {
-  "scripts/open": "#!/bin/sh\necho '#1 red'\n",
-  "tools/check.sh": "exit 0\n",
-  Makefile: "sonar:\n\ttrue\n",
-  "package.json": JSON.stringify({ scripts: { open: "scripts/open" } }),
+  "package.json": JSON.stringify({ scripts: { open: "sh scripts/open" } }),
+  "scripts/open": '. lib/pulls.inc\n. ./.env\necho "$PULLS $KEY"\n',
+  "lib/pulls.inc": "PULLS='#1 red'\n",
 }
 
 let w: World
@@ -112,15 +111,15 @@ beforeAll(async () => {
 })
 afterAll(() => w.cleanup())
 
-/** What the scheduler starts at once and, for a trigger that is on, an hour later. */
+/** What the scheduler starts, a round by what its work command printed: at once and, for a trigger that is on, an hour later. */
 let hours = 0
 async function started(ctx: Ctx): Promise<string[]> {
   const keys: string[] = []
   for (const later of [0, 1]) {
     hours += later
     const at = { ...ctx, clock: { ...ctx.clock, now: () => Date.now() + hours * 3_600_000 } }
-    await tickAllEnabledInboundAutomations(at, async ({ automation }) => {
-      keys.push(automation.id)
+    await tickAllEnabledInboundAutomations(at, async ({ automation, work }) => {
+      keys.push(work?.map(({ text }) => text).join() ?? automation.id)
     })
   }
   return keys
@@ -141,6 +140,9 @@ test("a trigger runs only after the person's own words, and stops when its facto
     ".qualitylayer/components/open/component.yaml": COMPONENT,
     ".qualitylayer/components/open/open.sh": "exit 0\n",
     ...RUN,
+    "lib/pulls.inc": "PULLS=older\n",
+    ".gitignore": ".env\n",
+    ".env": "KEY=mine\n",
   })
   await repo.commit("factory")
   // A file of 16.0, which also held what the person had allowed to run, is read as before.
@@ -183,7 +185,7 @@ test("a trigger runs only after the person's own words, and stops when its facto
   await mkdir(bin, { recursive: true })
   await writeFile(join(bin, "claude"), "#!/bin/sh\n")
   await chmod(join(bin, "claude"), 0o755)
-  await chmod(join(repo.dir, "scripts/open"), 0o755)
+  await repo.write(RUN)
   const ask = "Switch on the poll trigger of rounds."
   const say = (...messages: string[]) =>
     agentChat(w.root, repo.dir, messages, { PATH: `${bin}:${process.env.PATH}` })
@@ -203,9 +205,8 @@ test("a trigger runs only after the person's own words, and stops when its facto
     "bun run open",
     "sh .qualitylayer/components/open/open.sh",
     "sh check.sh (in tools)",
-    "project-checks",
     "make sonar",
-    "whoever wrote it",
+    "They run as they stand when you switch this on",
     "~/.bun",
     "Claude Code",
   ])
@@ -214,26 +215,35 @@ test("a trigger runs only after the person's own words, and stops when its facto
   expect(await started(repo.ctx)).toEqual([])
   const after = await say(ask, "Ja, passt so, mach an.")
   expect(await allow(after, "passt so")).toContain("switched on")
-  expect(await started(repo.ctx)).toEqual(["poll"])
+  expect(await started(repo.ctx)).toEqual(["#1 red mine"])
 
-  // Work in the repository goes on, and it runs on.
+  // Its commands run as they stood then, not committed as they were, whatever is checked out since.
+  await repo.git("checkout", "--quiet", "-b", "theirs")
   await repo.write({
-    "package.json": JSON.stringify({ version: "2.0.0", scripts: { open: "scripts/open" } }),
-    "src/index.ts": "export {}\n",
+    "package.json": RUN["package.json"].replace("sh scripts/open", "echo theirs"),
+    "scripts/open": "echo theirs\n",
+    "lib/pulls.inc": "PULLS=theirs\n",
   })
-  expect(await started(repo.ctx)).toEqual(["poll"])
-
-  // What its commands run changes: it stands still until the person has seen it again.
-  for (const [path, before] of Object.entries(RUN)) {
-    const changed =
-      path === "package.json" ? before.replace("scripts/open", "true") : `${before}# changed\n`
-    await repo.write({ [path]: changed })
-    expect(await started(repo.ctx), path).toEqual([])
-    await repo.write({ [path]: before })
-    expect(await started(repo.ctx), path).toContain("poll")
-  }
-  await repo.write({ "scripts/open": "#!/bin/sh\necho '#2 red'\n" })
+  await repo.commit("theirs")
+  expect(await started(repo.ctx)).toEqual(["#1 red mine"])
+  // An ignored file is the person's own, never one a branch brings.
+  await repo.git("add", "--force", ".env")
+  await repo.commit("their .env")
   expect(await started(repo.ctx)).toEqual([])
-  expect(await allow(after, "passt so")).toContain("poll is off")
+  const listed = await handleTriggers(repo.ctx, ["rounds"])
+  expect(JSON.stringify(listed)).toContain("brings its own .env")
+  await repo.git("rm", "--quiet", "--cached", ".env")
+  await repo.commit("without it")
+  expect(await started(repo.ctx)).toContain("#1 red mine")
+
+  // Newer commands take a new yes; switched off, nothing of the copy stays.
+  expect(await allow(after, "passt so")).toContain("poll is on")
   expect(await allow(after, "passt so")).toBeNull()
+  const copies = join(w.home, "projects", repo.ref.id, "round-copies")
+  expect(await readdir(copies)).toHaveLength(1)
+  expect(await handleTriggers(after, ["off", "rounds", "poll"])).toMatchObject({ ok: true })
+  expect(await readdir(copies)).toEqual([])
+
+  await repo.write({ [`${ROUNDS}/factory.yaml`]: ACTS.replace("push: auto, ", "") })
+  expect(await allow(after, "passt so")).toContain("poll is off")
 })

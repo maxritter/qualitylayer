@@ -17,7 +17,7 @@ import {
   readLocalAutomationRecord,
   setLocalAutomationRecord,
 } from "./local-state.ts"
-import { consentDigest } from "./round-consent.ts"
+import { dropCopies, freeze } from "./round-frozen.ts"
 import { entryKey, readSchedulerState, type StoredAutomationEntry } from "./scheduler-state.ts"
 import { nextUtcOccurrence } from "./utc-cron.ts"
 
@@ -47,13 +47,19 @@ function nextRunOf(auto: FactoryAutomationDef, enabledLocally: boolean, now: num
 }
 
 /** The switch as this computer holds it, and whether the person's yes was for an earlier definition. */
-function consentOf(local: LocalAutomationToggleRecord | null, definitionDigest: string) {
+function consentOf(
+  local: LocalAutomationToggleRecord | null,
+  { spec, definitionDigest }: Pick<FactoryAtCheckout, "definitionDigest" | "spec">,
+) {
   const enabledLocally = local?.enabledLocally === true
   const consentedDefinitionDigest = local?.consentedDefinitionDigest ?? null
   return {
     enabledLocally,
     consentedDefinitionDigest,
-    consentStale: enabledLocally && consentedDefinitionDigest !== definitionDigest,
+    consentStale:
+      enabledLocally &&
+      (consentedDefinitionDigest !== definitionDigest ||
+        (spec.background === true && !local.frozen)),
   }
 }
 
@@ -85,12 +91,7 @@ export async function listAutomationRuntimeStates(
   for (const auto of Object.values(spec.automations)) {
     const local = await readLocalAutomationRecord(ctx, ref, ref.factoryId, auto.id)
     const stored = schedulerState.entries[entryKey(ref, auto.id)]
-    const digest = await consentDigest(ctx, checkoutRoot, {
-      spec,
-      automation: auto,
-      treeDigest: definitionDigest,
-    })
-    const consent = consentOf(local, digest)
+    const consent = consentOf(local, { spec, definitionDigest })
     const reports = !spec.background && onlyReports(auto, spec)
     const overlapWarning = reports
       ? undefined
@@ -112,23 +113,27 @@ export async function listAutomationRuntimeStates(
   return items
 }
 
-/** Switches one automation here; the person's yes holds for exactly the factory as it is now. */
+/**
+ * Switches one automation here. The person's yes holds for exactly the factory as it is now, and the
+ * commands of one that acts by itself run in a copy of the repository made at that moment.
+ */
 export async function setAutomationLocallyEnabled(
   ctx: Ctx,
   factory: FactoryAtCheckout,
   { automationId, enabled }: { automationId: string; enabled: boolean },
 ): Promise<LocalAutomationRuntimeState | null> {
-  const { ref, checkoutRoot, spec, definitionDigest: treeDigest } = factory
-  const automation = ownValue(spec.automations, automationId)
-  if (!automation) return null
+  const { ref, checkoutRoot, spec, definitionDigest } = factory
+  if (!ownValue(spec.automations, automationId)) return null
+  const trigger = { ref, checkoutRoot, automationId }
+  const frozen = enabled && spec.background ? await freeze(ctx, trigger) : undefined
   await setLocalAutomationRecord(ctx, ref, ref.factoryId, automationId, {
     enabledLocally: enabled,
-    consentedDefinitionDigest: enabled
-      ? await consentDigest(ctx, checkoutRoot, { spec, automation, treeDigest })
-      : null,
+    consentedDefinitionDigest: enabled ? definitionDigest : null,
+    frozen,
     // Switched on again later, it is shown again first.
     shown: undefined,
   })
+  await dropCopies(ctx, trigger, frozen?.id)
   const states = await listAutomationRuntimeStates(ctx, factory)
   return states.find((s) => s.automationId === automationId) ?? null
 }

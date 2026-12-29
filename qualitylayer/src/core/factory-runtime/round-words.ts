@@ -8,6 +8,7 @@ import { tailOf } from "../ship/pr-watch-github.ts"
 import { runBounded } from "./bounded-process.ts"
 import type { RoundLimits } from "./round-contract.ts"
 import { Refusal } from "./round-forge.ts"
+import { BORROWING } from "./round-frozen.ts"
 
 const MAX_TEXT = 20_000
 const COMMAND_MS = 5 * 60_000
@@ -55,15 +56,17 @@ function commandOf(limits: RoundLimits, name: unknown, args: unknown): string[] 
 /** The person's own environment, as their commands need it. */
 const personEnv = (ctx: Ctx): Record<string, string> =>
   Object.fromEntries(
-    Object.keys(process.env).flatMap((key) => {
+    [...Object.keys(process.env), ...Object.keys(BORROWING)].flatMap((key) => {
       const value = ctx.env.get(key)
       return value === undefined ? [] : [[key, value]]
     }),
   )
 
+/** `going` is called when nothing is left to refuse, right before it starts. */
 export async function runCommand(
   { ctx, root, limits }: { ctx: Ctx; root: string; limits: RoundLimits },
   asked: Record<string, unknown>,
+  going: () => void,
 ): Promise<{ ok: boolean; text: string }> {
   const [program = "", ...args] = commandOf(limits, asked.name, asked.args)
   const path = program.includes("/")
@@ -71,6 +74,7 @@ export async function runCommand(
     : Bun.which(program, { PATH: ctx.env.get("PATH") ?? "" })
   if (path === null) throw new Refusal(`${program} is not installed here.`)
   const options = { cwd: root, env: personEnv(ctx), timeoutMs: COMMAND_MS }
+  going()
   const ran = await runBounded([path, ...args], options)
   const said = quotedBlock(tailOf(`${ran.stdout}\n${ran.stderr}`, 400, 20_000))
   const ended = ran.timedOut

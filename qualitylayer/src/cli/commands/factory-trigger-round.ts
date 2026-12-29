@@ -5,7 +5,6 @@ import {
   readLocalAutomationRecord,
   setLocalAutomationRecord,
 } from "../../core/factory-runtime/local-state.ts"
-import { consentDigest } from "../../core/factory-runtime/round-consent.ts"
 import { type RoundTerms, roundTerms, termsLines } from "../../core/factory-runtime/round-terms.ts"
 import { personAsked, whoDecides } from "../../core/run/person-asked.ts"
 import { type Ctx, err, type Result } from "../../ctx.ts"
@@ -23,10 +22,12 @@ function shownReply({ ref, automation }: Trigger, terms: RoundTerms, byAgent: bo
   const next = byAgent
     ? `Show the person all of this and ask whether to switch it on. After their yes: ${command} --asked "<their words>"`
     : `To switch it on, run it again: ${command}`
-  const lead = `${id} is off. Switched on, it does this on this computer without asking:`
+  const lead = terms.frozen
+    ? `${id} is on. Switched on again, it takes its commands as they stand now and does this without asking:`
+    : `${id} is off. Switched on, it does this on this computer without asking:`
   return {
     ok: true,
-    data: { enabled: false, terms, next },
+    data: { enabled: terms.frozen !== undefined, terms, next },
     terminalText: [lead, ...termsLines(terms), "", next].join("\n"),
   }
 }
@@ -50,10 +51,8 @@ async function yesTo(
   terms: RoundTerms,
   { quote, byAgent }: { quote: string | undefined; byAgent: boolean },
 ): Promise<Answer> {
-  const { ref, checkoutRoot, automation } = trigger
-  const digest = await consentDigest(ctx, checkoutRoot, trigger)
+  const { ref, treeDigest: digest, automation } = trigger
   const local = await readLocalAutomationRecord(ctx, ref, ref.factoryId, automation.id)
-  if (local?.enabledLocally && local.consentedDefinitionDigest === digest) return null
   const before = local?.shown?.digest === digest ? local.shown : null
   // What only an agent was shown, the person at a terminal has not read yet.
   const unread = before === null || (before.byAgent && !byAgent)

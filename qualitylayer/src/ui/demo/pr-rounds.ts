@@ -274,6 +274,8 @@ export const ROUNDS_ENTRY: FactoryDiscoveryEntry = {
   gitShareState: "committed",
 }
 
+const COPY = { head: "4f1c9ae27b30", edited: false, at: Date.now() - 6 * 24 * 3_600_000 }
+
 const TERMS: RoundTerms = {
   when: humanCronSchedule(CRON),
   repositories: REPOSITORIES,
@@ -281,6 +283,8 @@ const TERMS: RoundTerms = {
   others: ["review", "approve"],
   moves: 20,
   commands: [MY_WORK, REVIEW_WORK, STILL_OPEN, ...Object.values(OWN_COMMANDS)],
+  runs: 20,
+  frozen: COPY,
   read: READ,
   agents: ["claude-code"],
 }
@@ -349,6 +353,7 @@ export const roundsRuns = (checkoutId: string, projectName: string): ResolvedFac
         automationId: "hourly",
         eventKey: "hourly",
         coalescedCount: 0,
+        commandsFrom: COPY,
       },
       returnBudgetsUsed: {},
       attempts: Object.entries(stageUsage).map(([stageId, { ms }]) => ({

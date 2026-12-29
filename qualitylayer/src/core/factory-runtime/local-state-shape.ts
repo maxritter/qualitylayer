@@ -4,9 +4,23 @@
 import type { FactoryRoleId, WorkerBindingSpec } from "../../factory-contracts.ts"
 
 export const LOCAL_STATE_SCHEMA_VERSION = 2 as const
+/** The copy of the repository a round's commands run in, as it stood at the person's yes (round-frozen.ts). */
+export type FrozenCopy = {
+  id: string
+  /** Its own commit, which holds what was not committed too. */
+  commit: string
+  /** The checkout's commit then; none in a repository without one. */
+  head: string | null
+  /** Whether files were changed beyond that commit. */
+  edited: boolean
+  at: number
+}
+
 export type LocalAutomationToggleRecord = {
   enabledLocally: boolean
   consentedDefinitionDigest: string | null
+  /** For a background factory: where its commands run. */
+  frozen?: FrozenCopy
   overlapResolution?: "keep-existing" | "transfer-to-factory"
   /**
    * What a round would do was shown then; only the person's words from after it switch it on. Shown to
@@ -49,13 +63,14 @@ function objectEntries<T extends object>(map: Record<string, T> | undefined): [s
 }
 
 function sanitizeAutomation(raw: LocalAutomationToggleRecord): LocalAutomationToggleRecord {
-  const { overlapResolution, consentedDefinitionDigest, shown, updatedAt } = raw
+  const { overlapResolution, consentedDefinitionDigest, frozen, shown, updatedAt } = raw
   const known = overlapResolution === "keep-existing" || overlapResolution === "transfer-to-factory"
   return {
     enabledLocally: raw.enabledLocally,
     consentedDefinitionDigest:
       typeof consentedDefinitionDigest === "string" ? consentedDefinitionDigest : null,
     ...(known ? { overlapResolution } : {}),
+    ...(typeof frozen?.id === "string" && /^[0-9a-f]+$/.test(frozen.id) ? { frozen } : {}),
     ...(typeof shown?.digest === "string" && typeof shown.at === "number"
       ? { shown: { digest: shown.digest, at: shown.at, byAgent: shown.byAgent !== false } }
       : {}),

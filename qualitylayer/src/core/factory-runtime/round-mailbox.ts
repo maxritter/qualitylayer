@@ -7,7 +7,7 @@ import { join } from "node:path"
 import { byCode } from "../code-order.ts"
 import { type AnchoredRoot, pinNativeRoot } from "../filesystem/anchored-root.ts"
 import { shellQuote } from "../shell.ts"
-import { HOW_TO_APPROVE, mayAsk } from "./round-actions.ts"
+import { mayAsk } from "./round-actions.ts"
 import type { RoundFolders, RoundLimits, RoundReply, RoundRequest } from "./round-contract.ts"
 import { wordCount } from "./round-words.ts"
 
@@ -159,7 +159,6 @@ export function roundHelp({ agent }: RoundFolders, limits: RoundLimits): string 
   return [
     ...[...allowed.map(([, line]) => line), ...own].map((line) => `${command} ${line}`),
     ...(several ? [`Add --in <repository>, one of ${limits.repositories.join(", ")}.`] : []),
-    ...(limits.others.approve ? [HOW_TO_APPROVE] : []),
     ...(acts
       ? [
           "Finish your person's own before you check out someone else's: from then on only show, checkout and review are left.",

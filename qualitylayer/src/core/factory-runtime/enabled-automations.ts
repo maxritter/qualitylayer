@@ -10,8 +10,9 @@ import {
   readFactoriesLocalState,
   readLocalAutomationRecord,
 } from "./local-state.ts"
+import type { FrozenCopy } from "./local-state-shape.ts"
 import { checkoutIdOf } from "./paths.ts"
-import { CONSENT_CHANGED, consentDigest } from "./round-consent.ts"
+import { CONSENT_CHANGED } from "./round-contract.ts"
 
 /** The projects this computer knows; none when their folder is missing or unreadable. */
 export async function knownProjectIds(ctx: Ctx): Promise<string[]> {
@@ -63,7 +64,7 @@ export async function* enabledAutomations(
 export async function currentDefinition(
   ctx: Ctx,
   engine: Pick<FactoryEnginePort, "loadFactory">,
-  { ref, checkoutRoot, automationId }: EnabledAutomation,
+  { ref, automationId }: Pick<EnabledAutomation, "automationId" | "ref">,
 ) {
   const loaded = await engine.loadFactory(ctx, ref).catch(() => null)
   const automation = loaded?.spec.automations[automationId]
@@ -78,24 +79,26 @@ export async function currentDefinition(
   ]
     .filter(Boolean)
     .join("\n")
-  const definitionDigest = await consentDigest(ctx, checkoutRoot, { spec, automation, treeDigest })
-  return { automation, spec, instructions, definitionDigest }
+  return { automation, spec, instructions, definitionDigest: treeDigest }
 }
 
+/** One yes of the person's: the factory it was for, and the copy its commands run in. */
+export type Consent = { digest: string; frozen: FrozenCopy }
+
 /**
- * Why the person's yes, given for `consent`, no longer covers what would run now; null while it does.
- * Asked again right before anything runs: the files may have changed since the trigger was due.
+ * Why that yes no longer covers what would run now; null while it does. Asked again right before
+ * anything runs: the factory may have changed since the trigger was due.
  */
 export async function consentEnded(
   ctx: Ctx,
   enabled: EnabledAutomation,
-  consent: string,
+  consent: Consent,
 ): Promise<string | null> {
   const { ref, automationId } = enabled
   const local = await readLocalAutomationRecord(ctx, ref, ref.factoryId, automationId)
-  if (!local?.enabledLocally || local.consentedDefinitionDigest !== consent)
-    return "Its trigger was switched off."
+  if (!local?.enabledLocally) return "Its trigger was switched off."
+  if (local.frozen?.id !== consent.frozen.id) return "Its trigger was switched on anew."
   const { factoryEngine } = await import("../factory/index.ts")
   const now = await currentDefinition(ctx, factoryEngine, enabled)
-  return now?.definitionDigest === consent ? null : CONSENT_CHANGED
+  return now?.definitionDigest === consent.digest ? null : CONSENT_CHANGED
 }

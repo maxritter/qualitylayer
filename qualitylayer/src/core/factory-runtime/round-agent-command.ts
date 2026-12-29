@@ -74,7 +74,8 @@ async function placesOf(ctx: Ctx, task: RoundTask, folder: string[]): Promise<Pl
   const home = homeVariable(ctx.env) ?? ""
   const own = await realpath(folders.agent)
   const tools = read.map((path) => path.replace(/^~(?=\/)/, home))
-  const open = await present([...packagesIn(checkoutRoot), folders.answers, ...tools])
+  const packages = await packagesIn(ctx, checkoutRoot)
+  const open = await present([...packages, folders.answers, ...tools])
   const shared = linux ? ["/home", "/root"] : ["/Users", "/Volumes", dirname(tmpdir())]
   const persons = [home, ctx.home, checkoutRoot, (await ctx.git.commonDir(checkoutRoot)) ?? home]
   const found = await present([...persons, ...folder, ...shared, tmpdir(), "/tmp"])
@@ -237,7 +238,7 @@ const ANTIGRAVITY_READS = [
 ]
 
 async function antigravity(task: RoundTask, places: Places): Promise<Start> {
-  const { own, beside, tmp, open, closed } = places
+  const { own, beside, open, closed } = places
   const agents = join(own, ".agents", "agents")
   await mkdir(agents, { recursive: true })
   await writeFile(join(agents, "round.md"), ANTIGRAVITY_AGENT)
@@ -276,7 +277,8 @@ async function antigravity(task: RoundTask, places: Places): Promise<Start> {
       ...["--sandbox", "--mode", "accept-edits", "--agent", "round", "--new-project"],
       // Its models name their effort themselves.
       ...["--disable-slash-commands", ...flag("--model", task.model), "--settings", settings],
-      ...["--log-file", join(tmp, "agy.log"), "--output-format", "stream-json"],
+      // Its log lies where its commands cannot read it.
+      ...["--log-file", join(beside, "agy.log"), "--output-format", "stream-json"],
     ],
     env: { AGY_CLI_DISABLE_AUTO_UPDATE: "1" },
   }

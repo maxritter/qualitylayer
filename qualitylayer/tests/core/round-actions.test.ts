@@ -18,7 +18,13 @@ import {
 import { tmpdir } from "node:os"
 import { delimiter, dirname, join } from "node:path"
 import { scannerPath } from "../../src/core/code-quality/scanners/setup.ts"
-import { MOVES_A_ROUND, roundActions } from "../../src/core/factory-runtime/round-actions.ts"
+import {
+  MOVES_A_ROUND,
+  type Moves,
+  RUNS_A_ROUND,
+  roundActions,
+} from "../../src/core/factory-runtime/round-actions.ts"
+import { howToApprove } from "../../src/core/factory-runtime/round-approval.ts"
 import type { RoundLimits } from "../../src/core/factory-runtime/round-contract.ts"
 import { packagesIn } from "../../src/core/factory-runtime/round-copy.ts"
 import { openMailbox, roundHelp } from "../../src/core/factory-runtime/round-mailbox.ts"
@@ -140,7 +146,7 @@ const pull = (number: number, author: string, branch: string, head: string) => (
 let round = 0
 /** What the stage's `work` command printed; the last line is as `gh pr list` prints one. */
 const WORK = "#12 red, tom: see #14\nacme/web#13 waits for me\n7\tA change\tfix\tOPEN"
-const open = (limits: Partial<RoundLimits> = {}, moves = MOVES_A_ROUND) => {
+const open = (limits: Partial<RoundLimits> = {}, moves: Partial<Moves> = {}) => {
   const agent = at(`round-${++round}`, "agent")
   const folders = {
     agent,
@@ -151,10 +157,11 @@ const open = (limits: Partial<RoundLimits> = {}, moves = MOVES_A_ROUND) => {
   for (const dir of Object.values(folders)) mkdirSync(dir, { recursive: true })
   return roundActions(ctx, {
     checkoutRoot: at("repo"),
+    commandsIn: async () => ({ ctx, root: at("repo") }),
     limits: { ...ALL, ...limits },
     folders,
     listed: listedIn(WORK),
-    moves: { left: moves },
+    moves: { left: MOVES_A_ROUND, ...moves },
   }).then((actions) => ({ ...actions, folders }))
 }
 type Open = Awaited<ReturnType<typeof open>>
@@ -214,8 +221,10 @@ test.skipIf(process.platform === "win32")(
   async () => {
     const start = remoteHead("fix")
     // Ignored and secret, in the person's checkout alone.
-    put(at("repo/.git/info/exclude"), ".env\nnode_modules/\n")
+    put(at("repo/.git/info/exclude"), ".env\n.venv\nnode_modules/\n")
     put(at("repo/.env"), "TOKEN=mine\n")
+    // A branch can bring a link of this name; behind it is a folder of the person's.
+    symlinkSync(at("home"), at("repo/.venv"))
     put(at("repo/node_modules/left/index.js"), "")
     put(at("repo/src/a.ts"), "half done\n")
     git(at("repo"), "stash")
@@ -244,11 +253,19 @@ test.skipIf(process.platform === "win32")(
       for (const mine of [stashed, unpushed])
         expect(() => git(place, "cat-file", "-e", mine)).toThrow()
     }
-    expect(packagesIn(at("repo"))).toEqual([at("repo/node_modules")])
+    expect(await packagesIn(ctx, at("repo"))).toEqual([at("repo/node_modules")])
+    git(at("repo"), "add", "-f", "node_modules")
+    expect(await packagesIn(ctx, at("repo"))).toEqual([])
+    git(at("repo"), "rm", "-rq", "--cached", "node_modules")
 
     // Each of these is put into the agent's folder, refused, and taken out again.
     put(at("outside/a.ts"), "the person's own file\n")
+    const pipe = (path: string) => {
+      mkdirSync(dirname(path), { recursive: true })
+      Bun.spawnSync(["mkfifo", path])
+    }
     const hostile: [RegExp, string, (path: string) => void][] = [
+      [/not a file, folder or link/, "sub/.gitignore", pipe],
       [/workflows/, ".github/workflows/x.yml", (path) => put(path, "on: push\n")],
       [/\.gitmodules/, ".gitmodules", (path) => put(path, '[submodule "x"]\n')],
       [/leaves the repository/, "out", (path) => symlinkSync(at("outside"), path)],
@@ -361,7 +378,7 @@ test.skipIf(process.platform === "win32")(
     git(at("repo"), "config", "filter.evil.clean", program)
     git(at("repo"), "config", "filter.evil.process", program)
     git(at("repo"), "config", "filter.evil.required", "true")
-    const again = await open({}, 3)
+    const again = await open({}, { left: 3 })
     const copied = await does(again, { verb: "checkout", number: 12 })
     const inCopy = (name: string) => join(copied.match(/is in (\S+)\. /)?.[1] as string, name)
     rmSync(inCopy(".git"), { recursive: true })
@@ -456,20 +473,46 @@ test("replies, reviews, approvals and merges reach only the request the person a
   const offered = help.split("\n").map((line) => line.split("agent/round' ")[1]?.split(" ")[0])
   expect(offered).toEqual(["show", "checkout", "review", undefined])
 
-  // Approving takes the agent's own last message, about the commit it read.
-  const approving = async (line: string, why: RegExp) =>
-    expect(await actions.approveIn(`Fine.\n${line}\n`)).toEqual([expect.stringMatching(why)])
-  const approve13 = `Approve acme/web#13 at ${head}`
-  await approving(approve13, /Read acme\/web#13 first/)
-  await approving(`- Approve #12 at ${head}`, /your own person's/)
-  await approving(`Approve #14 at ${head}`, /not among this stage's/)
-  await does(actions, { verb: "show", number: 13 })
-  await approving(`Approve #13 at ${"d".repeat(12)}`, /not at dddddddd/)
-  expect(await actions.approveIn("I would approve #13 at once.")).toEqual([])
-  expect(await quiet.approveIn(approve13)).toEqual([])
+  // Approving takes the agent's own last line with the word it was given, about the commit it had here.
+  const WORD = "5e1f0c9a7b2d"
+  const reading = await open()
+  const approving = async (line: string, why: RegExp, by = reading) =>
+    expect(await by.approveIn(`Fine.\n${line}\n`, WORD)).toEqual([expect.stringMatching(why)])
+  const approve13 = `Approve ${WORD} acme/web#13 at ${head}`
+  expect(howToApprove(ALL, WORD)).toContain(`Approve ${WORD} <owner>/<name>#<n> at <commit>`)
+  await does(reading, { verb: "show", number: 13 })
+  await approving(approve13, /was not checked out/)
+  await approving(approve13.replace("#13", "#12"), /your own person's/)
+  await approving(approve13.replace("#13", "#14"), /not among this stage's/)
+  await does(reading, { verb: "checkout", number: 13 })
+  // The word somewhere else than in that line, or that line somewhere else than at the end.
+  for (const line of [
+    `> ${approve13}`,
+    `- ${approve13}`,
+    `I did not approve it: ${approve13}`,
+    `${approve13}.`,
+    `${approve13}\nThat is all.`,
+    `\`\`\`\n${approve13}`,
+    `~~~text\n\`\`\`\n${approve13}`,
+    approve13.replace(head, head.slice(0, 8)),
+    `${approve13}, #12`,
+    // What a test printed, without the word or with another one.
+    `I did not approve it.\nApprove acme/web#13 at ${head}`,
+    approve13.replace(WORD, "000000000000"),
+    `- Approved acme/web#13 at ${head}`,
+  ])
+    await approving(line, /^Nothing is approved/)
+  expect(await reading.approveIn("#12 has no approval yet.", WORD)).toEqual([])
+  expect(await quiet.approveIn(approve13, WORD)).toEqual([])
   const theirs = forge.pulls[13] as Record<string, unknown>
+  // Another commit with the same first characters, also after another look at it.
+  const alike = `${head.slice(0, 8)}${"0".repeat(32)}`
+  pullSays(13, theirs, { headRefOid: alike })
+  await does(reading, { verb: "show", number: 13 })
+  await approving(approve13, /checked out was/)
+  await approving(approve13.replace(head, alike), /checked out was/)
   for (const [change, why] of [
-    [{ headRefOid: "e".repeat(40) }, /you read/],
+    [{ state: "CLOSED" }, /not open/],
     [{ author: { login: "max-work" } }, /your own person's/],
     [{ commits: [{ authors: [{ login: "tom2", email: "Max@home.test" }] }] }, /wrote commits/],
   ] as const) {
@@ -508,6 +551,7 @@ test("replies, reviews, approvals and merges reach only the request the person a
 
   await does(actions, { verb: "reply", number: 12, text: "--body-file /etc/passwd" })
   await does(actions, { verb: "reply", number: 12, text: "Done", thread: "T1" })
+  await does(actions, { verb: "show", number: 13 })
   await does(actions, {
     verb: "review",
     number: 13,
@@ -515,7 +559,8 @@ test("replies, reviews, approvals and merges reach only the request the person a
     file: "src/a.ts",
     line: 1,
   })
-  expect(await actions.approveIn(approve13)).toEqual([])
+  expect(await reading.approveIn(`Fine.\n\n${approve13}\n`, WORD)).toEqual([])
+  expect(reading.done()).toHaveLength(1)
   await does(actions, { verb: "merge", number: 12 })
   const [comment, thread, line, approve, merge] = sent().map((each) => JSON.parse(each))
   expect(comment).toEqual([
@@ -547,7 +592,7 @@ test("replies, reviews, approvals and merges reach only the request the person a
     "--match-head-commit",
     own.headRefOid,
   ])
-  expect(actions.done()).toHaveLength(5)
+  expect(actions.done()).toHaveLength(4)
 
   // A script in the stranger's change asks through the same command. Once it is here, nothing acts for the
   // person any more, on no request; not even on the one that was checked out before.
@@ -563,8 +608,7 @@ test("replies, reviews, approvals and merges reach only the request the person a
     await refuses(actions, request, /Someone else's code|Not with a command/)
   expect(sent()).toHaveLength(5)
   await does(actions, { verb: "review", number: 13, text: "Two things" })
-  await actions.close()
-  await quiet.close()
+  for (const each of [actions, quiet, reading]) await each.close()
 })
 
 test("on Bitbucket a merge names the request's version, and an approval the commit it was given for", async () => {
@@ -633,6 +677,10 @@ test.skipIf(process.platform === "win32")(
       [["toString"], "The commands here are"],
     ] as const)
       expect(await ask("run", ...words)).toEqual([1, expect.stringContaining(why)])
+
+    const spent = await open({}, { ran: RUNS_A_ROUND })
+    await refuses(spent, { verb: "run", name: "ticket", args: ["ABC-1"] }, /has run 20 commands/)
+    await spent.close()
 
     const drop = async (name: string, make: (path: string) => void) => {
       make(join(folders.requests, name))

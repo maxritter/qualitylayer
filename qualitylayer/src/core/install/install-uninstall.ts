@@ -2,11 +2,12 @@
 
 import { randomUUID } from "node:crypto"
 import { existsSync, lstatSync, readlinkSync } from "node:fs"
-import { rm, rmdir, unlink } from "node:fs/promises"
+import { readdir, rm, rmdir, unlink } from "node:fs/promises"
 import { dirname, join } from "node:path"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { liveLock } from "../../server/lock.ts"
 import { SCANNER_IDS } from "../code-quality/scanners/registry.ts"
+import { ROUND_COPIES } from "../factory-runtime/round-frozen.ts"
 import {
   assertSafeDirectory,
   insidePath,
@@ -111,6 +112,9 @@ async function cleanupToolStateAndDirs(
   if (ownsMod && !kept.some((path) => insidePath(mod, path)))
     await rm(mod, { recursive: true, force: true })
   if (manifest !== null) await rm(manifestPath(ctx), { force: true })
+  // Copies of the person's repositories; without the program nothing runs in them.
+  for (const id of await readdir(join(ctx.home, "projects")).catch(() => []))
+    await rm(join(ctx.home, "projects", id, ROUND_COPIES), { recursive: true, force: true })
   for (const id of SCANNER_IDS) {
     const state = join(ctx.home, "tools", id, "state")
     try {

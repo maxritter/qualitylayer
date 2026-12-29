@@ -204,8 +204,8 @@ x-qualitylayer:
   triggers: { localActivation: required }
   checks:
     suites:
-      mine: { label: Mine, steps: [{ id: fixed, run: "test -f ../fixed*" }] }
-      told: { label: Told, steps: [{ id: told, run: "test ! -f ../red*" }] }
+      mine: { label: Mine, steps: [{ id: fixed, run: "test -f ROOT/fixed && test ! -e stray" }] }
+      told: { label: Told, steps: [{ id: told, run: "test ! -f ROOT/red" }] }
 blueprint:
   worker: lead
   start: { to: mine }
@@ -215,13 +215,13 @@ blueprint:
       worker: lead
       prompt: Fix what is red.
       to: reviews
-      x-qualitylayer: { surface: stage, suite: mine, work: "cat ../mine*" }
+      x-qualitylayer: { surface: stage, suite: mine, work: "cat ROOT/mine" }
     reviews:
       displayName: Reviews
       worker: lead
       prompt: Read them.
       to: tell
-      x-qualitylayer: { surface: stage, work: "sh ../reviews* | cat" }
+      x-qualitylayer: { surface: stage, work: "sh ROOT/reviews | cat" }
     tell:
       displayName: Tell
       worker: lead
@@ -241,7 +241,8 @@ test("a round starts only for something new, skips what cannot run, and ends wha
   const w = await world()
   await factory(w, "pulls", "background")
   const folder = join(w.cwd, ".qualitylayer/factories/pulls")
-  await writeFile(join(folder, "factory.yaml"), PULLS)
+  const pulls = PULLS.replaceAll("ROOT", w.root)
+  await writeFile(join(folder, "factory.yaml"), pulls)
   await mkdir(join(folder, "automations/hourly"), { recursive: true })
   await writeFile(join(folder, "automations/hourly/automation.md"), HOURLY)
   const open = (name: string, text: string) => writeFile(join(w.root, name), text)
@@ -292,6 +293,8 @@ test("a round starts only for something new, skips what cannot run, and ends wha
     { ...enabled, ...definition },
     { automationId: "hourly", enabled: true },
   )
+  // The checks run in the copy of that yes, not in the checkout.
+  await writeFile(join(w.cwd, "stray"), "")
   const entry = () => readSchedulerEntry(ctx, ref, "hourly")
   let slug = ""
   /** What the person changes in the repository meanwhile. */
@@ -378,7 +381,7 @@ test("a round starts only for something new, skips what cannot run, and ends wha
   await rm(join(w.root, "red"))
 
   // The factory is edited while a round starts, or while it works: neither goes on under the old yes.
-  const wider = PULLS.replace("required }", "required, prPolicy: { ownPrs: { push: auto } } }")
+  const wider = pulls.replace("required }", "required, prPolicy: { ownPrs: { push: auto } } }")
   const edit = () => writeFile(join(folder, "factory.yaml"), wider)
   await open("mine", "#3 red")
   await rm(join(w.root, "fixed"))
@@ -387,7 +390,7 @@ test("a round starts only for something new, skips what cannot run, and ends wha
   await tick(1)
   expect(asked).toEqual([])
   expect((await entry())?.lastError).toContain("changed since you switched")
-  await writeFile(join(folder, "factory.yaml"), PULLS)
+  await writeFile(join(folder, "factory.yaml"), pulls)
   edits = { atWork: edit }
   expect(await tick(1)).toBe(1)
   expect(asked).toHaveLength(1)

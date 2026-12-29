@@ -18,7 +18,7 @@ export async function gitPath(ctx: Ctx, cwd: string, name: string): Promise<stri
  * index is not newer than the file: in a copy made now, an edit of the same size in the same second as
  * the last index write would pass as no change.
  */
-async function copyIndex(from: string, to: string): Promise<void> {
+export async function copyIndex(from: string, to: string): Promise<void> {
   const { mtimeMs } = await stat(from)
   await copyFile(from, to)
   const second = Math.floor(mtimeMs / 1000)

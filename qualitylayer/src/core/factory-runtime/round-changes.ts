@@ -7,11 +7,13 @@ import { writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { GitOptions } from "../../ctx.ts"
 import type { AnchoredRoot } from "../filesystem/anchored-root.ts"
-import { entriesOf, folderAt, linkLeaves, namesOf, stampOf } from "./round-entries.ts"
+import { entriesOf, folderAt, linkLeaves, namesOf, refuseOdd, stampOf } from "./round-entries.ts"
 import { Refusal } from "./round-forge.ts"
 
 const MAX_FILES = 500
 const MAX_BYTES = 2 * 1024 * 1024
+const MAX_ALL = 20 * 1024 * 1024
+const LISTING_MS = 30_000
 const LINK = "120000"
 const SUBMODULE = "160000"
 
@@ -86,12 +88,14 @@ async function added(git: Git, { path, folder, held, linked }: Copy): Promise<st
       throw new Refusal("The copy is not where it was put. Check it out again.")
   }
   inPlace()
+  refuseOdd(path)
   const ours = linked.map((name) => `--exclude=/${name}`)
-  // Listing starts no program, wherever the copy leads; it only names files.
-  const listed = await git([
-    ...[`--work-tree=${path}`, "ls-files", "-z", "--others", "--exclude-standard"],
-    ...ours,
-  ])
+  // Listing starts no program, wherever the copy leads; it only names files. What the agent puts in its
+  // way after that look ends with the time.
+  const listed = await git(
+    [`--work-tree=${path}`, "ls-files", "-z", "--others", "--exclude-standard", ...ours],
+    { timeoutMs: LISTING_MS },
+  )
   inPlace()
   const isThere = namesOf(held)
   return listed.split("\0").filter((name) => name !== "" && isThere(name.replace(/\/$/, "")))
@@ -114,15 +118,25 @@ async function changeAt(
   return blob.id === was?.id && blob.mode === was.mode ? null : { path, blob }
 }
 
+const isAsCopied = ({ stamps }: Copy, path: string, now: Stats | null): boolean =>
+  stamps.get(path) === (now ? stampOf(now) : undefined)
+
 /** What the agent's copy has that its commit has not. */
 export async function changesIn(git: Git, copy: Copy): Promise<Change[]> {
   const commit = await committed(git)
   const entry = entriesOf(copy.path)
   const changes: Change[] = []
+  let [files, bytes] = [0, 0]
   for (const path of new Set([...commit.keys(), ...(await added(git, copy))])) {
-    const change = await changeAt(git, copy, { path, was: commit.get(path), now: entry(path) })
+    const now = entry(path)
+    // Written again, a file is read again, also when it says the same.
+    if (!path.endsWith("/") && !now?.isDirectory() && !isAsCopied(copy, path, now)) {
+      bytes += now?.size ?? 0
+      if (++files > MAX_FILES) throw new Refusal(`More than ${MAX_FILES} files changed.`)
+      if (bytes > MAX_ALL) throw new Refusal("The changed files are larger than 20 MB together.")
+    }
+    const change = await changeAt(git, copy, { path, was: commit.get(path), now })
     if (change) changes.push(change)
-    if (changes.length > MAX_FILES) throw new Refusal(`More than ${MAX_FILES} files changed.`)
   }
   return changes
 }

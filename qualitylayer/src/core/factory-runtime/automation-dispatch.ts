@@ -3,6 +3,7 @@
 import type { Ctx } from "../../ctx.ts"
 import type { FactoryAutomationDef, FactoryRef } from "../../factory-contracts.ts"
 import type { PrDeltaItem } from "./forge-pr-delta.ts"
+import type { FrozenCopy } from "./local-state-shape.ts"
 import type { StageWork } from "./round-work.ts"
 
 export type InboundDispatchCallback = (input: {
@@ -16,6 +17,8 @@ export type InboundDispatchCallback = (input: {
   definitionDigest?: string
   /** For a background factory: what each stage has open; a round takes it up. */
   work?: StageWork[]
+  /** For a round: the copy of the repository its commands run in. */
+  frozen?: FrozenCopy
   /** For a round: what the trigger saw change, marked as data. */
   changes?: string
 }) => Promise<void>
@@ -50,6 +53,7 @@ export async function pinnedLaunch(ctx: Ctx, input: Parameters<InboundDispatchCa
     automationId: input.automation.id,
     eventKey: input.eventKey,
     coalescedCount: input.coalescedCount,
+    ...(input.frozen ? { commandsFrom: input.frozen } : {}),
   })
   return { repoCtx, repo: repo.data, factory, factoryRun }
 }

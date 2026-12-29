@@ -1029,6 +1029,7 @@ test("Start runs the real detached host, records phase and scrubbed argv/environ
     QUALITYLAYER_TASK: "parent-task",
     CLAUDECODE: "1",
     ZENTTY_WINDOW: "parent-terminal",
+    HC_TERMINAL_ID: "t9",
     TERM_PROGRAM: "Zentty",
     OPENAI_BASE_URL: "http://127.0.0.1:1",
     CLAUDE_CODE_USE_BEDROCK: "1",
@@ -1089,6 +1090,7 @@ test("Start runs the real detached host, records phase and scrubbed argv/environ
       "QUALITYLAYER_TASK",
       "CLAUDECODE",
       "ZENTTY_WINDOW",
+      "HC_TERMINAL_ID",
       "TERM_PROGRAM",
     ])
       expect(launch.env[key]).toBeUndefined()

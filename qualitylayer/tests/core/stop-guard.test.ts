@@ -365,8 +365,9 @@ describe("a person's stop and the caps hold", () => {
       load,
       say: (prompt: string) => hook("prompt", { hook_event_name: "UserPromptSubmit", prompt }),
       stop: () => hook("live", { hook_event_name: "Stop" }),
-      tool: () =>
+      tool: (from: Record<string, unknown> = {}) =>
         hook("live", {
+          ...from,
           hook_event_name: "PreToolUse",
           tool_name: "shell",
           tool_use_id: "c1",
@@ -396,6 +397,13 @@ describe("a person's stop and the caps hold", () => {
       expect(await stop()).toBe("")
       expect(await pending()).toBe(1)
       expect(await say("go on")).toContain("T1")
+      expect(await pending()).toBe(0)
+
+      // A helper's tool call leaves the news for the lead's own next one.
+      await enqueuePendingWake(ctx, task, news)
+      expect(await tool({ agent_id: "a1" })).toBe("")
+      expect(await pending()).toBe(1)
+      expect(await tool()).toContain("T1")
       expect(await pending()).toBe(0)
       expect(await stop()).toContain(CONTINUATION_MARKER)
 

@@ -68,7 +68,8 @@ const IDENTITIES = new Set([
   "CLICOLOR",
   "CLICOLOR_FORCE",
 ])
-const TERMINALS = /^(?:ZENTTY|ITERM|KITTY|GHOSTTY|WEZTERM|VSCODE)_/
+/** `HC` is Herdr's: its terminal's id, inherited, signs an agent's messages as another session. */
+const TERMINALS = /^(?:HC|ZENTTY|ITERM|KITTY|GHOSTTY|WEZTERM|VSCODE)_/
 
 export function scrubAgentEnvironment(
   inherited: Record<string, string | undefined>,

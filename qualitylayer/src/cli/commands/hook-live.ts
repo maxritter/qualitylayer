@@ -4,6 +4,7 @@ import { detectAgent } from "../../core/agents/detect.ts"
 import { qualityTurnContinuation, recordQualityBase } from "../../core/code-quality/hook.ts"
 import { shellWriteDenial, shellWriteTool } from "../../core/git/shell-write-policy.ts"
 import {
+  fromHelper,
   isCleanStopPayload,
   stopContinuation,
   toolContext,
@@ -71,11 +72,9 @@ async function finishLiveEvent(
     named: string
     forceStop: boolean
     event: RunEvent | null
-    pending: string | null
-    answers: string | null
   },
 ): Promise<void> {
-  const { named, forceStop, event, pending, answers } = state
+  const { named, forceStop, event } = state
   const stopping = forceStop || named === "Stop"
   if (!stopping && named !== "SubagentStop") return
   const agent = detectAgent(ctx.env)
@@ -94,11 +93,9 @@ async function finishLiveEvent(
   // A Stop that returns a continuation is not a turn boundary: the agent goes on.
   if (stopping)
     await settleRunStop(ctx, event, blocked || continueReason !== null || health !== null)
-  const note =
-    named === "SubagentStop" ? [pending, answers].filter(Boolean).join("\n\n") || null : null
   const reason = [health, continueReason].filter(Boolean).join("\n\n")
   if (reason) {
-    console.log(JSON.stringify(stopContinuation(agent, reason, note)))
+    console.log(JSON.stringify(stopContinuation(agent, reason)))
     return
   }
   if (ended && !ended.held) await makeHeldCall(at, ended.task).catch(() => {})
@@ -106,11 +103,6 @@ async function finishLiveEvent(
   if (ended?.halt?.kind === "unfinished" && TELLS_PERSON.has(agent)) {
     const systemMessage = `QualityLayer: ${stoppedSentence(agent, ended.halt)}`
     console.log(JSON.stringify({ systemMessage }))
-    return
-  }
-  // Antigravity's StopResult protojson rejects `systemMessage`.
-  if (note && !blocked && agent !== "antigravity") {
-    console.log(JSON.stringify({ systemMessage: note }))
   }
 }
 
@@ -119,13 +111,16 @@ async function liveHook(ctx: Ctx, payload: Prompt, forceStop: boolean): Promise<
     const named = String(payload.hook_event_name ?? "")
     await releaseEventApprovals(ctx, payload, named, forceStop)
     const at = inDirectory(ctx, payload.cwd)
-    const pending = await settlePendingPrompt(at, payload)
+    // What the person said or decided goes to the lead: in a helper's hook it stays queued.
+    const helper = fromHelper(payload)
+    const pending = helper ? null : await settlePendingPrompt(at, payload)
     if (!forceStop && (await checkPreToolDenial(ctx, at, payload, pending))) return
     // An edit about to run: its files as they are now are the turn's code-health base.
     if (!forceStop && named === "PreToolUse") await recordQualityBase(at, payload).catch(() => {})
     await trackLiveWork(at, payload, named, forceStop)
-    const answers = forceStop ? null : await planningAnswerContext(at, payload).catch(() => null)
-    const allowContext = !forceStop && named !== "Stop" && named !== "SubagentStop"
+    const answers =
+      forceStop || helper ? null : await planningAnswerContext(at, payload).catch(() => null)
+    const allowContext = !forceStop && named !== "Stop"
     const words =
       allowContext && (pending !== null || answers !== null)
         ? toolContext(
@@ -138,7 +133,7 @@ async function liveHook(ctx: Ctx, payload: Prompt, forceStop: boolean): Promise<
     const event = await recordRunHook(ctx, payload, forceStop ? "Stop" : "")
     await recordHook(at, payload, forceStop ? "Stop" : "", undefined, true)
     await updateWorkingState(at, payload, named, forceStop, event)
-    await finishLiveEvent(ctx, at, payload, { named, forceStop, event, pending, answers })
+    await finishLiveEvent(ctx, at, payload, { named, forceStop, event })
   } catch {
     // The agent goes on whatever this finds.
   }

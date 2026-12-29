@@ -135,21 +135,25 @@ export function normalizeHookPayload(raw: unknown, event?: string): Record<strin
   return out
 }
 
+/** Whether the hook ran inside a helper, whose payload carries the lead's session and its own id. */
+export function fromHelper(payload: Record<string, unknown>): boolean {
+  return (
+    payload.hook_event_name === "SubagentStop" ||
+    asText(payload.agent_id) !== "" ||
+    asText(payload.parent_agent_id) !== ""
+  )
+}
+
 /**
  * What a Stop hook prints to keep the agent going, in the shape the agent reads: Cursor takes the
  * next message as `followup_message`, Antigravity a `continue` decision, Copilot a `block` with the
- * reason alone, and every other agent (Grok too) Claude Code's `block`, which also carries a
- * message for the person.
+ * reason alone, and every other agent (Grok too) Claude Code's `block`.
  */
-export function stopContinuation(
-  agent: string,
-  reason: string,
-  systemMessage?: string | null,
-): Record<string, unknown> {
+export function stopContinuation(agent: string, reason: string): Record<string, unknown> {
   if (agent === "cursor") return { followup_message: reason }
   if (agent === "antigravity") return { decision: "continue", reason }
   if (agent === "copilot") return { decision: "block", reason }
-  return { decision: "block", ...(systemMessage ? { systemMessage } : {}), reason }
+  return { decision: "block", reason }
 }
 
 /**

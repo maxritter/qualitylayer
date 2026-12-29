@@ -19,7 +19,15 @@ import type { StopView } from "../../src/core/stop/types.ts"
 import type { Task } from "../../src/core/task/store.ts"
 import type { Ctx } from "../../src/ctx.ts"
 import { type AppAddress, captureStop, type StopPictures } from "./page-capture.ts"
-import { firstJudge, type JudgeRead, reviewerBegan, versionAtJudge } from "./page-judge.ts"
+import {
+  ERRORS,
+  firstJudge,
+  type JudgeRead,
+  KEPT,
+  reviewerBegan,
+  SAID,
+  versionAtJudge,
+} from "./page-judge.ts"
 
 export function reportLocation(value: string) {
   const path = resolve(value)
@@ -81,15 +89,22 @@ export function observeJudge(
   const dir = join(root, "observed")
   mkdirSync(dir)
   const quote = (s: string) => `'${s.replaceAll("'", "'\\''")}'`
-  const witness = (marker: string) =>
-    `${quote(process.execPath)} ${quote(join(import.meta.dir, "page-judge.ts"))} ${marker} ${quote(repo)}`
   writeFileSync(
     join(dir, "qualitylayer"),
     `${[
       "#!/bin/sh",
+      // The pages as they are now, with their times: plain shell, which an agent's sandbox lets run.
+      "keep() {",
+      `  for artifacts in ${quote(repo)}/docs/plans/*/artifacts; do`,
+      '    [ -d "$artifacts" ] && [ ! -L "$artifacts" ] || continue',
+      '    task=$(/usr/bin/dirname "$artifacts")',
+      `    into="$1"${KEPT}/$(/usr/bin/basename "$task")`,
+      '    /bin/mkdir -p "$into" && /bin/cp -RPp "$artifacts" "$into/artifacts"',
+      `  done >/dev/null 2>>${quote(join(dir, ERRORS))}`,
+      "}",
       'if [ "$1" = verify ] && [ "$2" = judge ]; then',
       `  marker=$(/usr/bin/mktemp ${quote(join(dir, "judge.XXXXXXXX"))})`,
-      `  [ -n "$marker" ] && ${witness('"$marker"')} >/dev/null 2>&1`,
+      '  [ -n "$marker" ] && keep "$marker"',
       "fi",
       'case "$1:$2:$3" in',
       "  artifact:new:page-*|artifact:check:page-*)",
@@ -98,13 +113,14 @@ export function observeJudge(
       "    esac ;;",
       "esac",
       // A page stood only when its check found nothing, which the answer says and the exit code does not:
-      // the receipt beside the marker names the page then.
+      // the answer is kept beside the marker.
       'case "$1:$2:$3" in artifact:check:page-*)',
       `  said=$(/usr/bin/mktemp ${quote(join(dir, "said.XXXXXXXX"))})`,
       `  ${quote(binary)} "$@" >"$said"; code=$?`,
       '  /bin/cat "$said"',
       '  case "$code:$3" in *[!a-z0-9_:-]*) ;;',
-      `    0:*) ${witness(`"$(/usr/bin/mktemp ${quote(dir)}/"$3.stood.XXXXXXXX")"`)} "$said" >/dev/null 2>&1 ;;`,
+      `    0:*) marker=$(/usr/bin/mktemp ${quote(dir)}/"$3.stood.XXXXXXXX")`,
+      `      [ -n "$marker" ] && { keep "$marker"; /bin/cp "$said" "$marker"${SAID}; } ;;`,
       "  esac",
       '  /bin/rm -f "$said"',
       "  exit $code ;;",
@@ -126,7 +142,8 @@ export function observeJudge(
     linkSync(join(dir, "qualitylayer"), side)
   }
   env.PATH = `${dir}:${env.PATH}`
-  return (from: number, slug = "", stop = "") => firstJudge(dir, from, slug, stop)
+  return (ctx: Ctx, from: number, slug: string, stop: string) =>
+    firstJudge(ctx, dir, from, slug, stop)
 }
 
 export type Recorder = {
@@ -134,7 +151,7 @@ export type Recorder = {
   ctx: Ctx
   location: ReturnType<typeof reportLocation>
   check: (name: string, slug: string) => Promise<{ code: number; out: string; err: string }>
-  judge: (from: number, slug: string, stop: string) => JudgeRead | null
+  judge: (ctx: Ctx, from: number, slug: string, stop: string) => Promise<JudgeRead | null> | null
 }
 
 export async function readPage(
@@ -160,10 +177,13 @@ export async function readPage(
   const observedAt = Date.now()
   const checked = raw ? await rec.check(name, task.slug) : null
   const check = checked ? renderResult(checked.code, checked.out, checked.err) : null
-  const judge = stop.surface === "verify" ? rec.judge(attempt.startedAt, task.slug, stop.id) : null
+  const judge =
+    stop.surface === "verify"
+      ? await rec.judge(rec.ctx, attempt.startedAt, task.slug, stop.id)
+      : null
   const judgeAt = judge?.at ?? null
   const reviewerAt = judge ? await reviewerBegan(rec.ctx, task, judge.at) : null
-  const stood = reviewerAt !== null && judge?.checks?.some((at) => at < reviewerAt) === true
+  const stood = reviewerAt !== null && judge?.checks.some((at) => at < reviewerAt) === true
   const prior =
     judge && raw && raw.drawnAt >= judge.at
       ? await versionAtJudge(
@@ -232,6 +252,7 @@ export async function readPage(
     reviewerAt,
     beforeReviewer: judgeAt === null ? null : !!raw && (raw.drawnAt < judgeAt || !!prior || stood),
     ...(prior ? { reviewedPage: judge?.page } : {}),
+    ...(judge?.error ? { judgeError: judge.error } : {}),
     fallback: shots.fallback,
     fallbackReason,
     folder,
@@ -262,7 +283,11 @@ export function pageProblems(page: PageReport) {
     ...(!page.file || !page.copy || page.fallback !== false ? ["drawn page unavailable"] : []),
     ...(!page.emptyProof ? ["missing or nonempty proof section"] : []),
     ...(!page.check?.clean ? ["render not clean"] : []),
-    ...(page.beforeReviewer === false ? ["page drawn after the reviewer began"] : []),
+    ...(page.beforeReviewer === false
+      ? [
+          `page drawn after the reviewer began${page.judgeError ? ` (keeping it failed: ${page.judgeError})` : ""}`,
+        ]
+      : []),
     ...(page.screenshots.length !== 2 ? ["incomplete screenshots"] : []),
     ...(page.decision === "pending" ||
     (page.decision === "approved" && (!page.approvalDigest || page.approvalDigest !== page.digest))

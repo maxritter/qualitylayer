@@ -16,9 +16,10 @@ const plain = (path: string): string => {
 }
 
 const anyCase = process.platform !== "linux"
-const known = (path: string): string => (anyCase ? path.toLowerCase() : path)
+/** A name as the disk compares it: a Mac takes both forms of an accent, and any case, for the same. */
+const known = (path: string): string => (anyCase ? path.normalize("NFC").toLowerCase() : path)
 
-const LONGEST = 4096
+const LONGEST = 1024
 const textOf = (read: readonly Read[], from: number, to: number) =>
   read
     .slice(from, to)
@@ -33,8 +34,11 @@ function endOf(read: readonly Read[], start: number, checkouts: readonly string[
     const next = read[at]
     // `"/my repo"` may be a name that goes on after a space: then it is another folder.
     const goesOn = whole && next !== undefined && !next.ends && !/[/:,;"'`)\\]/.test(next.char)
-    const isName = /[\p{L}\p{N}_.@+-]/u.test(next?.char ?? "") || next?.from === read[at - 1]?.from
-    if (!isName && !goesOn && checkouts.includes(known(plain(path)))) found = at
+    const isName =
+      /[\p{L}\p{M}\p{N}_.@+-]/u.test(next?.char ?? "") || next?.from === read[at - 1]?.from
+    // What follows the path stays: `cp -R /repo/. there` copies what the folder holds.
+    const said = found > 0 && /\/\.?$/.test(path)
+    if (!isName && !goesOn && !said && checkouts.includes(known(plain(path)))) found = at
     if (next === undefined || next.ends) break
     path += next.char
   }

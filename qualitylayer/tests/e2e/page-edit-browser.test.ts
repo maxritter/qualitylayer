@@ -160,7 +160,17 @@ test.skipIf(chrome === null && process.env.QUALITYLAYER_REQUIRE_RENDER !== "1")(
       await frame.locator("h1").hover()
       await page.mouse.wheel(0, 300)
       await webExpect.poll(scrolled).toBeGreaterThan(0)
-      await page.mouse.wheel(0, -600)
+      // Opened again it stands where it was, and the first wheel over the page takes over at once.
+      const was = await scrolled()
+      await page.waitForTimeout(300)
+      await page.reload()
+      await webExpect.poll(scrolled).toBe(was)
+      await frame.locator("main").hover({ position: { x: 40, y: was + 200 } })
+      await page.mouse.wheel(0, 200)
+      await webExpect.poll(scrolled).toBeGreaterThan(was)
+      await page.waitForTimeout(3300)
+      expect(await scrolled()).toBeGreaterThan(was)
+      await page.mouse.wheel(0, -900)
       await webExpect.poll(scrolled).toBe(0)
 
       const top = () => frame.locator("h1").evaluate((el) => el.getBoundingClientRect().top)

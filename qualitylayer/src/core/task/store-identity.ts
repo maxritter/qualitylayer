@@ -4,6 +4,7 @@ import { filesIn } from "../../files.ts"
 import { type Frontmatter, parseDoc } from "../docs/frontmatter.ts"
 import { EARLIER_IDENTITY_FILE, IDENTITY_FILE, isTaskFrontmatter } from "../docs/names.ts"
 import { plansDir, type RepoRef, taskDir, taskRuntimeDir } from "../paths.ts"
+import { documentsOf } from "./ended-round.ts"
 import type { Stage } from "./machine.ts"
 import { STAGE_ORDER } from "./stages.ts"
 import type { Task } from "./store.ts"
@@ -112,7 +113,7 @@ export async function loadTask(
   slug: string,
   strict = false,
 ): Promise<Task | null> {
-  return taskFromReadme(ctx, repo, slug, taskDir(repo.root, slug), strict)
+  return taskFromReadme(ctx, repo, slug, await documentsOf(ctx, repo, slug), strict)
 }
 
 /**

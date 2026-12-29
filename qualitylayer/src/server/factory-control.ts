@@ -6,6 +6,7 @@ import type { FactoryEnginePort } from "../core/factory/ports.ts"
 import { asRunRow, readAutomationRuns } from "../core/factory-runtime/automation-runs.ts"
 import { checkoutIdOf } from "../core/factory-runtime/paths.ts"
 import { listFactoryRuns } from "../core/factory-runtime/pin-store.ts"
+import { isArchived } from "../core/task/archive.ts"
 import { loadTask } from "../core/task/store.ts"
 import { type Ctx, err, type Result } from "../ctx.ts"
 import { type FactoryDiscoveryEntry, STANDARD_FACTORY_ID } from "../factory-contracts.ts"
@@ -132,13 +133,16 @@ async function taskRunRow(
     root && run.taskSlug
       ? await loadTask(ctx, { root, id: project.id }, run.taskSlug).catch(() => null)
       : null
+  // An archived run waits for nobody any more.
+  const archived = task !== null && (await isArchived(ctx, task))
   return {
     ...run,
+    ...(archived ? { archived: true as const } : {}),
     projectName: project.name,
     taskId: run.taskSlug ? `${project.id}~${run.taskSlug}` : null,
     title: task?.title ?? run.taskSlug ?? run.factoryName,
     stage: run.executingStageId ?? (run.status === "completed" ? "end" : run.status),
-    waitingOnHuman: run.status === "waiting-human",
+    waitingOnHuman: run.status === "waiting-human" && !archived,
   }
 }
 

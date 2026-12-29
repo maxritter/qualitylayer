@@ -87,7 +87,8 @@ export async function deleteTask(ctx: Ctx, task: Task): Promise<Result<Deleted>>
     })
   }
   const hasPlan = task.dir !== task.runtimeDir && existsSync(task.dir)
-  if (hasPlan && !strictlyInside(task.dir, plansDir(task.repoRoot))) {
+  const inRecords = hasPlan && strictlyInside(task.dir, task.runtimeDir)
+  if (hasPlan && !inRecords && !strictlyInside(task.dir, plansDir(task.repoRoot))) {
     return err({
       code: "bad_args",
       message: `refusing to delete ${task.dir}: not a task folder in docs/plans`,

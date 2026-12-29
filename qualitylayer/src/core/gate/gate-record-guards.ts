@@ -4,6 +4,7 @@ import { type DecidedItem, flattenItems, openCount } from "../items.ts"
 import { lockReason, planReviewWork, readRun } from "../review/cross.ts"
 import { applyOverrides } from "../scaling.ts"
 import { taskItems } from "../task/items.ts"
+import { isPlaceQuestion } from "../task/place-question.ts"
 import { openQuestion } from "../task/question.ts"
 import { readBatch } from "../task/question-batch.ts"
 import { patchReadme, readEvents, type Task } from "../task/store.ts"
@@ -70,13 +71,11 @@ async function checkPlanQuestionsAndItems(
       })
     }
   }
-  const question = await openQuestion(ctx, task)
-  const finalQuestion = question?.gate === gate.target && question.item === undefined
-  const batch = await readBatch(ctx, task)
-  const hasOtherQuestion =
-    (question !== null && !finalQuestion) ||
-    batch?.questions.some((q) => q.id !== question?.id || !finalQuestion)
-  if (hasOtherQuestion)
+  const asked = [await openQuestion(ctx, task), ...((await readBatch(ctx, task))?.questions ?? [])]
+  const owed = asked.some(
+    (q) => q !== null && !isPlaceQuestion(q) && !(q.gate === gate.target && q.item === undefined),
+  )
+  if (owed)
     return err({
       code: "review_pending",
       message: OPEN_PLAN_QUESTIONS,

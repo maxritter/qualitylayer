@@ -15,8 +15,11 @@ function automationLines({ prs, escalations }: NonNullable<Run["automationRun"]>
   ].join("")
 }
 
+const standing = (r: Run): string =>
+  r.archived ? "  (closed)" : r.waitingOnHuman ? "  (waiting for you)" : ""
+
 const runLine = (r: Run): string =>
-  `${r.factoryId}  ${r.projectName}  ${r.title}  ${r.stage}${r.waitingOnHuman ? "  (waiting for you)" : ""}` +
+  `${r.factoryId}  ${r.projectName}  ${r.title}  ${r.stage}${standing(r)}` +
   (r.automationRun ? automationLines(r.automationRun) : "")
 
 export async function handleRuns(ctx: Ctx, args: string[]): Promise<Result<unknown>> {

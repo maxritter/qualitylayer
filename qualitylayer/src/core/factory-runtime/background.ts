@@ -3,17 +3,21 @@
 
 import { type Ctx, err, type Result } from "../../ctx.ts"
 import type { FactorySpec } from "../../factory-contracts.ts"
+import { keepDocuments } from "../task/ended-round.ts"
 import type { Task } from "../task/store.ts"
 
 const DONE =
   "The run is over. It ran in the background: nobody has to approve it, and nothing was published. Its results stand under the factory's Runs."
 
-/** The last reply of such a run. */
-export const backgroundEnd = (task: Pick<Task, "slug">, lead = "") => ({
-  task: task.slug,
-  done: true as const,
-  message: [lead, DONE].filter(Boolean).join("\n\n"),
-})
+/** The last thing such a run does, with its last reply: its documents leave the repository. */
+export async function backgroundEnd(task: Task, lead = "") {
+  await keepDocuments(task)
+  return {
+    task: task.slug,
+    done: true as const,
+    message: [lead, DONE].filter(Boolean).join("\n\n"),
+  }
+}
 
 /** What its agent does with a stage that used up its fix rounds. */
 export const blockedAlone = (label: string) => ({

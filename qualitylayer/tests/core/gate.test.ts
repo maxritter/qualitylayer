@@ -28,7 +28,9 @@ import { planReviewDigest } from "../../src/core/review/plan-input.ts"
 import { ensureDraftDescription } from "../../src/core/ship/closing-record.ts"
 import { bindSession } from "../../src/core/task/binding.ts"
 import { TERMINAL_YOUR_TURN } from "../../src/core/task/chat-questions.ts"
+import { placeQuestion } from "../../src/core/task/place.ts"
 import { NOT_AN_APPROVAL, recordPrompt } from "../../src/core/task/prompts.ts"
+import { openQuestion, showQuestion } from "../../src/core/task/question.ts"
 import {
   answerBatch,
   askBatch,
@@ -269,10 +271,20 @@ describe("the one gate before any code", () => {
     // The calls were seen (the live record knows the last one) and none counted as a refusal.
     expect(await mem.fs.exists(join(task.runtimeDir, "live", "cli.json"))).toBe(true)
     expect(await readRefusal(mem.ctx, task)).toBeNull()
-    // The person says it themselves: the same gate takes it.
-    await said("Approve Plan")
-    expect((await gateCmd(mem.ctx, ["decide", "approve", "--asked", "Approve Plan"])).ok).toBe(true)
+    // The set-up question, where to answer from now on, is still open: it never holds an approval.
+    expect((await showQuestion(mem.ctx, task, placeQuestion("codex"))).ok).toBe(true)
+    // An approval tied to something else is none yet; one the person goes on talking after is.
+    const decide = async (words: string) => {
+      await said(words)
+      return (await gateCmd(mem.ctx, ["decide", "approve", "--asked", words])).ok
+    }
+    for (const tied of ["Approve, but rename it first", "I approve the plan with two changes"])
+      expect(await decide(tied)).toBe(false)
+    expect(await decide("Yes, I approve the root cause. Go on, and do not push anything.")).toBe(
+      true,
+    )
     expect((await readGateFile(mem, task)).decision).toBe("approved")
+    expect(await openQuestion(mem.ctx, task)).toBeNull()
   })
 
   test("a plain human agreement is preserved and handled without blocking the reopened Plan", async () => {

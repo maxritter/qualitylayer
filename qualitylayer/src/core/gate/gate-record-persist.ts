@@ -2,6 +2,8 @@ import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import type { DecidedItem, FormalRequestChanges } from "../items.ts"
 import { readShipRecord, writeShipRecord } from "../ship/choice.ts"
 import type { PageStamp } from "../stop/page-stamp.ts"
+import { PLACE_QUESTION_ID } from "../task/place-question.ts"
+import { cancelQuestion, openQuestion } from "../task/question.ts"
 import { appendEvent, type Task } from "../task/store.ts"
 import type { Comment } from "./comments.ts"
 import { writeDecided } from "./decided.ts"
@@ -84,6 +86,9 @@ async function writeDecisionSideRecords(input: {
     ...(handed !== undefined ? { comments: handed } : {}),
   })
   if (decision === "approved" && gate.target === PLAN_TARGET) {
+    // Approved without saying where to answer from now on: the next task asks that again.
+    if ((await openQuestion(ctx, task))?.id === PLACE_QUESTION_ID)
+      await cancelQuestion(ctx, task, PLACE_QUESTION_ID, { lifted: true })
     await import("../integrations/plan-request.ts")
       .then(({ closePlanRequest }) => closePlanRequest(ctx, task))
       .catch(() => undefined)

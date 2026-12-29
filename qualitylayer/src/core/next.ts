@@ -6,6 +6,7 @@
 import { type Ctx, ok, type Result } from "../ctx.ts"
 import { ciParityWarning } from "./ci-parity.ts"
 import { skippedPageText } from "./factory/page-files.ts"
+import { backgroundEnd } from "./factory-runtime/background.ts"
 import { factoryStageCompass } from "./factory-runtime/stage-compass.ts"
 import { pinnedRunOf } from "./factory-runtime/stage-text.ts"
 import { moveStateOf } from "./next/compass.ts"
@@ -219,6 +220,7 @@ export async function taskHandback(
 async function abandonTaskReply(ctx: Ctx, task: Task): Reply {
   const abandoned = await advance(ctx, task, "user_abandoned")
   if (!abandoned.ok) return abandoned
+  if (task.factory?.background) return ok(base(task, await backgroundEnd(task)))
   return ok(
     base(task, {
       done: true,

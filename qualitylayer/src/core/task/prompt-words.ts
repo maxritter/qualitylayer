@@ -121,11 +121,29 @@ export function saidInFull(
 /** "1." or "1)" before Approve, as a gate lists its choices: Approve is always the first. */
 const FIRST = String.raw`(?:(?:option\s+|choice\s+|number\s+|no\.?\s+|#)?1\s*[.):–—-]?\s+)?`
 
-export const explicitApproval = (words: string): boolean =>
+/** Words that tie an approval to something else: after one of these it is none yet. */
+const CONDITION =
+  "but|except|with|only|if|once|when|after|unless|until|as|provided|not|never|wait|then|aber|nur|wenn|falls|sobald|erst|nicht"
+/** What is approved: the review itself, or a factory's stage by its name ("the root cause"). */
+const APPROVED = String.raw`(?:\s+it|(?:\s+(?:the|this))?\s+(?:plan|change|review)|\s+(?:the|this)(?:\s+(?!(?:${CONDITION})\b)[\p{L}\p{N}-]+){1,4})?`
+
+const explicitApproval = (words: string): boolean =>
   new RegExp(
-    String.raw`^(?:[/$](?:ql|qualitylayer)\s+)?${FIRST}(?:(?:yes|yeah|yep|ok|okay|sure)[,.!]?\s+)?(?:(?:please|i)\s+)?approved?(?:\s+it|(?:\s+(?:the|this))?\s+(?:plan|change|review))?(?:\s+for me)?[\s.!]*$`,
-    "i",
+    String.raw`^(?:[/$](?:ql|qualitylayer)\s+)?${FIRST}(?:(?:yes|yeah|yep|ok|okay|sure)[,.!]?\s+)?(?:(?:please|i)\s+)?approved?${APPROVED}(?:\s+for me)?[\s.!]*$`,
+    "iu",
   ).test(words.trim())
+
+const TIED = new RegExp(String.raw`^(?:and\s+)?(?:${CONDITION})\b`, "i")
+
+/** "Approved, finish it. Do not push anything.": an approval first, and nothing after it that ties it. */
+function opensWithApproval(words: string): boolean {
+  if (words.includes("?")) return false
+  const [first = "", ...rest] = words
+    .replace(/^\s*(?:yes|yeah|yep|ok|okay|sure)[,.!]\s+/i, "")
+    .split(/[.!;:,\n–—]+/)
+    .map((clause) => clause.trim())
+  return explicitApproval(first) && !rest.some((clause) => TIED.test(clause))
+}
 
 export function chatApproval(words: string): boolean {
   const first = words.trimStart().split("\n", 1)[0] ?? ""
@@ -134,8 +152,9 @@ export function chatApproval(words: string): boolean {
   )
 }
 
-/** Whether `quote` approves at all ("approve", "1. Approve"), wherever it was typed. */
-export const approves = (quote: string): boolean => explicitApproval(quote) || chatApproval(quote)
+/** Whether `quote` approves at all ("approve", "1. Approve", "Approved, go on"), wherever it was typed. */
+export const approves = (quote: string): boolean =>
+  explicitApproval(quote) || chatApproval(quote) || opensWithApproval(quote)
 
 /** Whether any clause of these words approves, wherever it stands. */
 export const holdsApproval = (words: string): boolean =>

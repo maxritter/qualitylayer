@@ -10,6 +10,7 @@ import { questionCmd } from "../../src/cli/commands/question.ts"
 import { startTaskCmd } from "../../src/cli/commands/task-start.ts"
 import { readTaskFactoryRun } from "../../src/core/factory-runtime/pin-store.ts"
 import { listInbox } from "../../src/core/inbox/inbox.ts"
+import { setArchived } from "../../src/core/task/archive.ts"
 import { openQuestion } from "../../src/core/task/question.ts"
 import { listAllTasks } from "../../src/server/api.ts"
 import { cleanWorlds, unwrap, type World, world } from "../helpers/stopWorld.ts"
@@ -75,6 +76,7 @@ test("a background run asks nobody, ends by itself and stays out of the App's li
     const attempt = run?.executingAttemptId ?? ""
     const done = unwrap(await factoryCmd(w.ctx, ["complete", "--attempt", attempt]))
     return {
+      slug,
       said,
       asks: asked.ok,
       listed: [running, await listed()],
@@ -82,13 +84,12 @@ test("a background run asks nobody, ends by itself and stays out of the App's li
       inbox: unwrap(await listInbox(w.ctx)).items.some((item) => item.slug === slug),
       stage: (await w.load(slug)).stage,
       status: (await readTaskFactoryRun(w.ctx, task.runtimeDir))?.status,
-      files: (await readdir(task.dir, { recursive: true })).filter((file) => file.endsWith(".md")),
+      left: await readdir(join(w.cwd, "docs/plans")),
       done: JSON.stringify(done),
     }
   }
 
   const alone = await round("alone")
-  // No stage plans anything, so no empty Plan is left for anyone to fill in either.
   expect(alone).toMatchObject({
     asks: false,
     listed: [false, false],
@@ -96,12 +97,13 @@ test("a background run asks nobody, ends by itself and stays out of the App's li
     inbox: false,
     stage: "shipped",
     status: "completed",
-    files: ["01-plan.md"],
+    // Nor does its folder stay in the repository, and it still opens from the factory's Runs.
+    left: [],
   })
   expect(alone.said).not.toContain("page-report")
   expect(alone.done).toContain("The run is over")
   expect(unwrap(await factoryCmd(w.ctx, ["runs", "alone", "--json"]))).toMatchObject({
-    runs: [{ status: "completed" }],
+    runs: [{ status: "completed", title: "Round of alone" }],
   })
   // It starts only when it is named: a person's new tasks are never sent there.
   expect((await factoryCmd(w.ctx, ["default-for", "project", "alone"])).ok).toBe(false)
@@ -112,4 +114,8 @@ test("a background run asks nobody, ends by itself and stays out of the App's li
   expect(watched).toMatchObject({ listed: [true, true], inbox: true, status: "waiting-human" })
   expect(watched.said).toContain("no page is drawn")
   expect(watched.done).not.toContain("page-report")
+  // Archived, it waits for nobody, in the command as in the App.
+  await setArchived(w.ctx, await w.load(watched.slug), true)
+  const runs = unwrap(await factoryCmd(w.ctx, ["runs", "watched", "--json"]))
+  expect(runs).toMatchObject({ runs: [{ archived: true, waitingOnHuman: false }] })
 })

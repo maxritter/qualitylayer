@@ -989,6 +989,8 @@ export type FactoryRunRow = Pick<
     title?: string
     stage?: string
     waitingOnHuman?: boolean
+    /** Its task was archived, so it is closed wherever it stood. */
+    archived?: true
     /** What each finished stage took: the agents' working time and every token they used. */
     stageUsage?: Readonly<Record<string, FactoryStageUsage>>
   }

@@ -93,7 +93,7 @@ async function completedReply(
 ): Promise<Result<unknown>> {
   const { pinnedSpec, status } = done.run
   if (pinnedSpec.background && status === "completed")
-    return ok(backgroundEnd(task, resultLine(done)))
+    return ok(await backgroundEnd(task, resultLine(done)))
   const shown = await shownWords(ctx, done.stage.displayName)
   return nextReply(ctx, task, [resultLine(done), shown].filter(Boolean).join(" "))
 }

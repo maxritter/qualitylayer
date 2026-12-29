@@ -182,6 +182,8 @@ test.skipIf(!chrome)(
       }).toPass({ timeout: 45_000 })
       await button("Side by side").click()
       await view.locator(".av-grip").last().click()
+      // Once there are variations, the bar has their switch, a moment after the page is back.
+      const kept = view.getByRole("radio", { name: /^Variations/ })
       await button("Use in Plan").click()
       await webExpect(button("Copy reference")).toBeVisible({ timeout: 45_000 })
       const { readdir } = await import("node:fs/promises")
@@ -200,7 +202,7 @@ test.skipIf(!chrome)(
       expect(content).not.toContain("<script")
       await view.reload()
       await entered(view)
-      await showVariations(view)
+      await kept.click()
       await webExpect(view.locator(".av-scene")).toHaveCount(3)
       await view.locator(".av-grip").last().click()
       await view
@@ -251,7 +253,7 @@ test.skipIf(!chrome)(
       await webExpect(view.locator(".av-note")).toHaveText("Check this label")
       await view.reload()
       await entered(view)
-      await showVariations(view)
+      await kept.click()
       await webExpect(view.locator(".av-note")).toHaveText("Check this label")
       await webExpect(view.locator(".av-grip").filter({ hasText: "Checkout" })).toHaveCount(1)
       await button("Remove view").click()

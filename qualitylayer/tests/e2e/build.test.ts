@@ -292,6 +292,10 @@ describe("build: Implement to shipped", () => {
       "pull-request.ts",
       "usage.ts",
     ])
+    expect((checked.json.diff as { second: string[] }).second).toEqual([
+      "wt-second/pull-request.ts",
+      "wt-second/usage.ts",
+    ])
     // The security review's brief from before the move names the old checkout: it is written anew.
     const rewritten = await security(worktree)
     expect(rewritten).toContain(`git diff '${forks[0]}'`)

@@ -43,6 +43,9 @@ function withLaneNotes<T extends DeterministicVerifyReport & { note?: string }>(
   const missing = [gap, scans].some((words) => words?.includes("not installed"))
   const words = [
     changeWords(reply.diff),
+    reply.diff.second &&
+      reply.checks.length > 0 &&
+      "The project checks ran in this repository only; `qualitylayer check task T<n> --repo <checkout>` runs a card's check in another one.",
     reply.qlty.introduced.length > 0 &&
       "This change added or worsened the Qlty findings in `qlty.introduced`. Fix them and run verify again; acknowledge one only when Qlty misreads the code (`qualitylayer quality acknowledge <id> --false-positive`).",
     reply.note,
@@ -58,13 +61,16 @@ function withLaneNotes<T extends DeterministicVerifyReport & { note?: string }>(
 const OTHERS_LISTED = 20
 
 /** What the commands printed, as quoted data; which one failed and how stays in its own fields. */
-function withQuotedOutput<T extends DeterministicVerifyReport>(reply: T): T {
+function withQuotedOutput<T extends DeterministicVerifyReport & { note?: string }>(reply: T): T {
   const quoted = <R extends { output: string }>(row: R): R => ({
     ...row,
     output: quotedBlock(row.output),
   })
   const { others } = reply.diff
+  // The verdict before the lists it was reached on.
+  const verdict = { ok: reply.ok, summary: reply.summary, note: reply.note }
   return {
+    ...verdict,
     ...reply,
     // The note says how many there are; a folder full of them would bury the result.
     ...(others ? { diff: { ...reply.diff, others: others.slice(0, OTHERS_LISTED) } } : {}),

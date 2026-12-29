@@ -7,6 +7,7 @@ import type { Ctx } from "../../ctx.ts"
 import { buildOwnPaths, buildRevision } from "../gate/revision.ts"
 import { buildBase } from "../git/base.ts"
 import { revisionPaths } from "../git/revision-paths.ts"
+import { type SecondCode, secondCode, secondMoved } from "../git/second-code.ts"
 import type { Task } from "../task/store.ts"
 import { productionSpecs, zPaths } from "../verification-types.ts"
 import { seenFile } from "./file-digest.ts"
@@ -16,6 +17,8 @@ export type PageCode = {
   revision: string
   /** Each changed file with the digest of its bytes then. */
   files: Record<string, string>
+  /** The same for the task's files in the Plan's other repositories. */
+  second?: SecondCode
 }
 
 /** A file saved after the page was drawn: whatever it holds, the page does not show it. */
@@ -55,7 +58,7 @@ export async function codeAt(ctx: Ctx, task: Task, drawnAt: number): Promise<Pag
       files[path] =
         seen === null ? "missing" : seen.mtimeMs > drawnAt && drawnAt > 0 ? LATER : seen.digest
     }
-    return { revision, files }
+    return { revision, files, second: await secondCode(ctx, task, true) }
   } catch {
     return null
   }
@@ -70,9 +73,11 @@ export async function changedSince(
   if (code === null) return null
   const later = Object.keys(code.files).filter((path) => code.files[path] === LATER)
   try {
-    if (later.length === 0 && (await buildRevision(ctx, task)) === code.revision) return null
+    const second = await secondMoved(ctx, task, code.second, true)
+    if (later.length + second.length === 0 && (await buildRevision(ctx, task)) === code.revision)
+      return null
     const now = (await changedFiles(ctx, task)) ?? []
-    const moved: string[] = []
+    const moved = [...second]
     for (const path of new Set([...Object.keys(code.files), ...now])) {
       const digest = (await seenFile(ctx, join(task.repoRoot, path)))?.digest ?? "missing"
       if (code.files[path] !== digest) moved.push(path)

@@ -3,13 +3,13 @@
 // (Betterleaks, OSV-Scanner, zizmor, OpenGrep), diff-scoped Qlty, and optional tla-ts / Sonar.
 
 import { existsSync } from "node:fs"
-import { join } from "node:path"
+import { basename, join } from "node:path"
 import type { Ctx } from "../ctx.ts"
 import { keepCodeHealth } from "./code-health-record.ts"
 import { runQualityProcess } from "./code-quality/engine.ts"
 import { securityWords, shortReason } from "./code-quality/scanners/not-run.ts"
-import { type ScanKind, type ScanResult, scanChanges } from "./code-quality/scanners/scan.ts"
-import { keepVerifyScans } from "./code-quality/scanners/task-scans.ts"
+import type { ScanKind, ScanResult } from "./code-quality/scanners/scan.ts"
+import { keepVerifyScans, scanEverywhere } from "./code-quality/scanners/task-scans.ts"
 import { type Config, readConfig, securityScansModeOf } from "./config.ts"
 import {
   applyTaskParameters,
@@ -17,6 +17,7 @@ import {
   sonarEnabled,
   taskParameters,
 } from "./factory/task-settings.ts"
+import { secondFiles } from "./git/second-code.ts"
 import { type TaskChange, taskChange } from "./git/task-change.ts"
 import {
   defaultVerifyBase,
@@ -26,7 +27,7 @@ import {
 import { resolveRepo } from "./paths.ts"
 import { probe } from "./probe.ts"
 import { resolveTask } from "./task/store.ts"
-import { type CodeHealthLane, codeHealthLane, runCodeHealth } from "./verify-code-health.ts"
+import { type CodeHealthLane, codeHealthEverywhere, codeHealthLane } from "./verify-code-health.ts"
 import {
   type DeterministicCheckItem,
   runDeterministicChecks,
@@ -61,7 +62,11 @@ export type DeterministicVerifyReport = {
   repoRoot: string
   task: string | null
   /** The task's change; with no task, everything changed in the checkout. */
-  diff: WorkingTreeDiffSummary & Partial<Pick<TaskChange, "others" | "unclear">>
+  diff: WorkingTreeDiffSummary &
+    Partial<Pick<TaskChange, "others" | "unclear">> & {
+      /** Its files in the Plan's other repositories, scanned too; the project's own checks run here alone. */
+      second?: string[]
+    }
   checks: DeterministicCheckItem[]
   security: ScanResult[]
   qlty: CodeHealthLane
@@ -134,7 +139,7 @@ export function verifySummary(
   const failedChecks = report.checks.filter((c) => !c.passed).length
   const health = report.qlty
   const parts = [
-    `${report.diff.allFiles.length} changed file(s)`,
+    `${report.diff.allFiles.length} changed file(s)${report.diff.second ? ` and ${report.diff.second.length} in the Plan's other repositories` : ""}`,
     report.checks.length > 0
       ? `checks ${report.checks.length - failedChecks}/${report.checks.length}`
       : "checks none",
@@ -172,6 +177,10 @@ export async function runDeterministicVerify(
   const diff = task
     ? await taskChange(ctx, task, base, repoRoot)
     : await workingTreeDiffSummary(ctx, repoRoot, base)
+  const second = task ? await secondFiles(ctx, task) : []
+  const named = second.flatMap(({ root, files }) =>
+    files.map((file) => `${basename(root)}/${file}`),
+  )
   const params = await taskParameters(ctx, task).catch(() => ({}))
   const settings = await readConfig(ctx).catch(() => null)
   const config = settings && applyTaskParameters(settings, params)
@@ -184,14 +193,14 @@ export async function runDeterministicVerify(
     runDeterministicChecks(ctx, repoRoot, task, options, timeoutMs),
     securityOff
       ? Promise.resolve<ScanResult[]>([])
-      : scanChanges(ctx, repoRoot, diff.allFiles, {
+      : scanEverywhere(ctx, { root: repoRoot, paths: diff.allFiles }, second, {
           off: false,
           advisories: config?.securityScans.advisories ?? "online",
           ...(scans ? { only: scans } : {}),
         }),
     options.includeQlty === false
       ? Promise.resolve(codeHealthLane("off"))
-      : runCodeHealth(ctx, repoRoot, diff),
+      : codeHealthEverywhere(ctx, repoRoot, diff, second),
     options.includeFormal === false
       ? Promise.resolve<DeterministicVerifyReport["formal"]>({
           status: "skipped",
@@ -217,7 +226,7 @@ export async function runDeterministicVerify(
     elapsedMs: Math.round(performance.now() - started),
     repoRoot,
     task: task?.slug ?? null,
-    diff,
+    diff: named.length > 0 ? { ...diff, second: named } : diff,
     checks,
     security,
     qlty,

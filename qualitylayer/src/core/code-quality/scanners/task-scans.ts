@@ -2,16 +2,17 @@
 // out: they are redacted, not scanned), scanned once beside the project checks. The result is kept in
 // the task's runtime folder for the Verify page and written as lines under `## Checks`.
 
-import { join, relative } from "node:path"
+import { basename, join, relative } from "node:path"
 import type { Ctx } from "../../../ctx.ts"
 import { securityScansModeOf } from "../../config.ts"
 import { scanKindsOf, securityScansWith, taskParameters } from "../../factory/task-settings.ts"
 import { buildBase } from "../../git/base.ts"
+import { type SecondFiles, secondFiles } from "../../git/second-code.ts"
 import { taskChange } from "../../git/task-change.ts"
 import { taskCommitDiff } from "../../git/task-diff.ts"
 import { type WorkflowProjection, workflowChanges } from "../../git/workflow-changes.ts"
 import type { Task } from "../../task/store.ts"
-import { type ScanResult, scanChanges } from "./scan.ts"
+import { type ScanOptions, type ScanResult, scanChanges } from "./scan.ts"
 import { scanSettings } from "./settings.ts"
 
 export { agentControlChanges, keptAgentControls } from "./task-scan-controls.ts"
@@ -68,13 +69,49 @@ async function taskScanSettings(ctx: Ctx, task: Pick<Task, "runtimeDir">) {
   }
 }
 
+const STATES: ScanResult["state"][] = ["findings", "not_checked", "clean", "not_needed", "off"]
+
+/** One scan's results over several checkouts as one: a file of another one leads with its folder. */
+function together(own: ScanResult, name: string, there: ScanResult): ScanResult {
+  const named = <T extends { path?: string }>(row: T): T =>
+    row.path === undefined ? row : { ...row, path: `${name}/${row.path}` }
+  return {
+    ...own,
+    state: STATES.find((state) => own.state === state || there.state === state) ?? own.state,
+    scanned: own.scanned + there.scanned,
+    findings: [...own.findings, ...there.findings.map(named)],
+    notChecked: [...own.notChecked, ...there.notChecked.map(named)],
+    elapsedMs: Math.max(own.elapsedMs, there.elapsedMs),
+  }
+}
+
+/** Scans `paths` of the task's own checkout, and its files in the Plan's other repositories. */
+export async function scanEverywhere(
+  ctx: Ctx,
+  own: { root: string; paths: readonly string[] },
+  second: readonly SecondFiles[],
+  options: ScanOptions,
+): Promise<ScanResult[]> {
+  let all = await scanChanges(ctx, own.root, own.paths, options)
+  for (const { root, files } of second) {
+    if (files.length === 0) continue
+    const there = await scanChanges(ctx, root, files, options)
+    all = all.map((one) => {
+      const same = there.find(({ kind }) => kind === one.kind)
+      return same ? together(one, basename(root), same) : one
+    })
+  }
+  return all
+}
+
 /** Scans what the task changed (committed, working-tree, and untracked files) and keeps the record; never throws, never fails the checks. */
 export async function runTaskScans(ctx: Ctx, task: Task): Promise<TaskScans | null> {
   try {
     const { settings, only } = await taskScanSettings(ctx, task)
     const head = (await ctx.git.run(task.repoRoot, ["rev-parse", "HEAD"])).stdout.trim()
     const paths = await scanPathsForTask(ctx, task)
-    const results = await scanChanges(ctx, task.repoRoot, paths, {
+    const own = { root: task.repoRoot, paths }
+    const results = await scanEverywhere(ctx, own, await secondFiles(ctx, task), {
       advisories: settings.advisories,
       off: securityScansModeOf({ securityScans: settings }) === "off",
       ...(only ? { only } : {}),

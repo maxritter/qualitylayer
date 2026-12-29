@@ -2,12 +2,13 @@
 // Verify; old debt in a touched file is only counted. Where Qlty cannot run (not installed, slow,
 // broken), the lane says it was not checked and why, and Verify's result does not depend on it.
 
-import { join } from "node:path"
+import { basename, join } from "node:path"
 import type { Ctx } from "../ctx.ts"
 import { checkIntroduced, type HealthCheck, revisionBase } from "./code-quality/introduced.ts"
 import type { HealthChange } from "./code-quality/introduced-match.ts"
 import { MAX_FILE_BYTES } from "./code-quality/project-config.ts"
 import { qualityToolPath } from "./code-quality/setup.ts"
+import type { SecondFiles } from "./git/second-code.ts"
 import type { WorkingTreeDiffSummary } from "./git/verify-range.ts"
 
 type IntroducedFinding = {
@@ -83,7 +84,37 @@ async function diffStart(ctx: Ctx, root: string, base: string | null): Promise<s
   return merged.code === 0 && merged.stdout.trim() !== "" ? merged.stdout.trim() : base
 }
 
-export async function runCodeHealth(
+const WORST: CodeHealthLane["state"][] = ["findings", "not_checked", "clean", "not_needed", "off"]
+
+/** Code health of the change here and in the Plan's other repositories, whose files lead with their folder. */
+export async function codeHealthEverywhere(
+  ctx: Ctx,
+  root: string,
+  diff: Pick<WorkingTreeDiffSummary, "base" | "allFiles">,
+  second: readonly SecondFiles[],
+): Promise<CodeHealthLane> {
+  let all = await runCodeHealth(ctx, root, diff)
+  for (const { root: other, base, files } of second) {
+    // Qlty reads the project of the folder it is asked in.
+    const at = { ...ctx, env: { ...ctx.env, cwd: () => other } }
+    const there = await runCodeHealth(at, other, { base, allFiles: files })
+    const named = <T extends IntroducedFinding>(row: T): T => ({
+      ...row,
+      path: `${basename(other)}/${row.path}`,
+    })
+    const reason = all.reason ?? there.reason
+    all = {
+      state: WORST.find((state) => [all.state, there.state].includes(state)) ?? all.state,
+      findings: all.findings + there.findings,
+      introduced: [...all.introduced, ...there.introduced.map(named)],
+      acknowledged: [...all.acknowledged, ...there.acknowledged.map(named)],
+      ...(reason ? { reason } : {}),
+    }
+  }
+  return all
+}
+
+async function runCodeHealth(
   ctx: Ctx,
   root: string,
   diff: Pick<WorkingTreeDiffSummary, "base" | "allFiles">,

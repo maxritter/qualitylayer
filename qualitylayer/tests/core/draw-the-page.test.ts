@@ -64,7 +64,7 @@ describe("every built-in factory", () => {
         expect(text).toContain(`**${gate.prompt}**`)
         expect(text).not.toMatch(/\{(?:page|ask)\}/)
       }
-    expect({ stages, stops }).toEqual({ stages: 54, stops: 24 })
+    expect({ stages, stops }).toEqual({ stages: 60, stops: 24 })
   })
 
   test("wants nothing on a page that the instruction leaves to the agents' file", async () => {

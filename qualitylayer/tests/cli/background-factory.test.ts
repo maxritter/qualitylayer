@@ -9,6 +9,8 @@ import { nextCmd } from "../../src/cli/commands/next.ts"
 import { questionCmd } from "../../src/cli/commands/question.ts"
 import { startTaskCmd } from "../../src/cli/commands/task-start.ts"
 import { readTaskFactoryRun } from "../../src/core/factory-runtime/pin-store.ts"
+import { listInbox } from "../../src/core/inbox/inbox.ts"
+import { openQuestion } from "../../src/core/task/question.ts"
 import { listAllTasks } from "../../src/server/api.ts"
 import { cleanWorlds, unwrap, type World, world } from "../helpers/stopWorld.ts"
 
@@ -76,6 +78,8 @@ test("a background run asks nobody, ends by itself and stays out of the App's li
       said,
       asks: asked.ok,
       listed: [running, await listed()],
+      question: await openQuestion(w.ctx, task),
+      inbox: unwrap(await listInbox(w.ctx)).items.some((item) => item.slug === slug),
       stage: (await w.load(slug)).stage,
       status: (await readTaskFactoryRun(w.ctx, task.runtimeDir))?.status,
       files: (await readdir(task.dir, { recursive: true })).filter((file) => file.endsWith(".md")),
@@ -88,6 +92,8 @@ test("a background run asks nobody, ends by itself and stays out of the App's li
   expect(alone).toMatchObject({
     asks: false,
     listed: [false, false],
+    question: null,
+    inbox: false,
     stage: "shipped",
     status: "completed",
     files: ["01-plan.md"],
@@ -100,8 +106,10 @@ test("a background run asks nobody, ends by itself and stays out of the App's li
   // It starts only when it is named: a person's new tasks are never sent there.
   expect((await factoryCmd(w.ctx, ["default-for", "project", "alone"])).ok).toBe(false)
 
+  expect(await w.git("status", "--short", "docs")).toBe("")
+
   const watched = await round("watched")
-  expect(watched).toMatchObject({ listed: [true, true], status: "waiting-human" })
+  expect(watched).toMatchObject({ listed: [true, true], inbox: true, status: "waiting-human" })
   expect(watched.said).toContain("no page is drawn")
   expect(watched.done).not.toContain("page-report")
 })

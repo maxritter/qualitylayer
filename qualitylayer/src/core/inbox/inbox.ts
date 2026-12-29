@@ -4,6 +4,7 @@
 
 import { join } from "node:path"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
+import { supervised } from "../factory-runtime/background.ts"
 import { addComment, type Comment, readComments, resolveComments } from "../gate/comments.ts"
 import { type GateFile, readGate } from "../gate/gate-types.ts"
 import { resolveRepo } from "../paths.ts"
@@ -83,7 +84,7 @@ async function summarizeTask(ctx: Ctx, task: Task): Promise<InboxItem> {
 export async function listInbox(ctx: Ctx): Promise<Result<{ items: InboxItem[] }>> {
   const repo = await resolveRepo(ctx)
   if (!repo.ok) return repo
-  const tasks = await listTasks(ctx, repo.data)
+  const tasks = supervised(await listTasks(ctx, repo.data))
   const items: InboxItem[] = []
   for (const task of tasks) {
     if (task.stage === "abandoned" || (await isArchived(ctx, task))) continue

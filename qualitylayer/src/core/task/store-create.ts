@@ -204,6 +204,8 @@ export async function createTask(
   // Stage immutable `factory.lock.json` BEFORE task folder creation so crashes leave no half-bound pin.
   const staged = run ? await stageFactoryPin(ctx, run) : null
   await ctx.fs.mkdir(dir)
+  // Rounds an agent repeats leave nothing for Git to list: the folder ignores itself.
+  if (background) await ctx.fs.writeFile(join(dir, ".gitignore"), "*\n")
   await ctx.fs.mkdir(runtimeDir)
   await registerProject(ctx, repo)
   const plain = oneStep || options.origin === "existing-plan" || plansNothing(run)

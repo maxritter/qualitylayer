@@ -274,7 +274,7 @@ export async function startTask(
   // With nothing chosen, a workflow task started in an agent first asks where to answer from now on.
   const ask = !isOneStepType(type) && placeFor(await readConfig(ctx), ctx.env, options.answers).ask
   const finish = async (task: Task, created: boolean) => {
-    if (ask && created) await askPlace(ctx, task, detectAgent(ctx.env))
+    if (ask && created && !task.factory?.background) await askPlace(ctx, task, detectAgent(ctx.env))
     return ok({ task, created })
   }
   if (!key) {

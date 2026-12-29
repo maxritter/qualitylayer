@@ -1,17 +1,14 @@
-// The task's code opens from many places: its own tab, a step of the build, a file row of the Files tab, a
-// file chip in the Conversation, or ⌘K. They ask for it here, by task and optional file or step; the
+// The task's code opens from many places: its own tab, a file row of the Files tab, a
+// file chip in the Conversation, or ⌘K. They ask for it here, by task and optional file; the
 // task's page draws it in its own place (Host.tsx), and its tab shows that it is open.
 
 import { useLayoutEffect, useRef } from "react"
 import { sharedValue } from "../hooks.ts"
 
-export type WorkspaceTarget = { file?: string | null; slice?: number | null }
-
 /** The code that is open: `n` counts the asks, so the same one again starts over. */
 export type OpenedCode = {
   taskId: string
   file: string | null
-  slice: number | null
   n: number
   at: number
 }
@@ -24,16 +21,15 @@ const ASKED_WITH_MS = 700
 const opened = sharedValue<OpenedCode | null>(null)
 
 /**
- * Opens the task's code at a file, a step, or the first file. A page that is still opening takes the ask
+ * Opens the task's code at a file, or the first one. A page that is still opening takes the ask
  * when it mounts; one that never does lets it go stale.
  */
 export function openReviewWorkspace(
   taskId: string,
-  target: string | null | WorkspaceTarget = null,
+  target: string | null | { file: string | null } = null,
 ): void {
-  const { file = null, slice = null } =
-    typeof target === "string" || target === null ? { file: target } : target
-  opened.set({ taskId, file, slice, n: (opened.get()?.n ?? 0) + 1, at: Date.now() })
+  const file = typeof target === "string" ? target : (target?.file ?? null)
+  opened.set({ taskId, file, n: (opened.get()?.n ?? 0) + 1, at: Date.now() })
 }
 
 /** Back to the page under the code. */

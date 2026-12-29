@@ -19,7 +19,7 @@ import { findChrome, pairedUrl } from "../helpers/chrome.ts"
 import { chromium } from "../helpers/chromium.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
 import { openFact } from "../helpers/task-facts.ts"
-import { replaceBody, TASK_PLAN, TASK_PLAN_AGENTS } from "../helpers/taskDocs.ts"
+import { replaceBody, TASK_PLAN } from "../helpers/taskDocs.ts"
 import { ensureBuilt, tmpRepo } from "../helpers/tmpRepo.ts"
 import {
   recordingAgent,
@@ -72,7 +72,6 @@ async function atStop({ factory, stop }: Stop) {
   if (stop === "plan") {
     const plan = join(task.dir, "01-plan.md")
     await Bun.write(plan, replaceBody(await ctx.fs.readFile(plan), TASK_PLAN))
-    await Bun.write(join(task.dir, "agents/01-plan.md"), TASK_PLAN_AGENTS)
     value(await open(ctx, task, "01-plan.md"))
   } else {
     const run = await readTaskFactoryRun(ctx, task.runtimeDir)

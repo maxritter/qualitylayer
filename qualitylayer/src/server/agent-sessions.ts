@@ -7,7 +7,6 @@
 import { basename, sep } from "node:path"
 import { readConfig } from "../core/config.ts"
 import { FLOW_STEPS, flowStepOf } from "../core/flow.ts"
-import { readBuildProgress } from "../core/live/progress.ts"
 import { canonicalPath } from "../core/platform.ts"
 import type { RunRecord } from "../core/run/contracts.ts"
 import { IDLE_STOP_MS, IdleDeadline } from "../core/run/idle-deadline.ts"
@@ -79,11 +78,6 @@ export const describeRun =
         taskId,
         project: { id: found.data.project.id, name: found.data.project.name },
         step: stepLabel(found.data.task.stage),
-        // The build's place, read only when the session is working: Implement is the one step that has slices.
-        slice: async () => {
-          const progress = await readBuildProgress(ctx, found.data.task)
-          return progress?.slice == null ? null : { at: progress.slice.at, of: progress.slices }
-        },
       }
     return { task: taskId.split("~").at(-1) ?? taskId, taskId, project: null, step: null }
   }

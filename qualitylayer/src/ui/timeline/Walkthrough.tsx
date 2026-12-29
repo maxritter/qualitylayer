@@ -1,5 +1,4 @@
-// The change of a task as the review draws it: the rows its slices make for the code workspace, and
-// the screens compared (the designed picture and the built one, side by side).
+// The screens of a change compared: the designed picture and the built one, side by side.
 
 import { useState } from "react"
 import type { WalkScreen } from "../../core/review/screen-pairs.ts"
@@ -7,15 +6,10 @@ import { ArtifactPreview } from "../artifact/ArtifactPreview.tsx"
 import { FullscreenDialog } from "../reader/VisualParts.tsx"
 import { WireframeBlock } from "../reader/WireframeBlock.tsx"
 import { type LoadEvidence, useEvidence } from "./parts.tsx"
-import {
-  artifactReferenceForScreen,
-  leadScreens,
-  type ReviewFileGroups,
-  rowsOf,
-} from "./walkthrough-model.ts"
+import { artifactReferenceForScreen, leadScreens } from "./walkthrough-model.ts"
 import "./walkthrough.css"
 
-export { artifactReferenceForScreen, leadScreens, type ReviewFileGroups, rowsOf }
+export { artifactReferenceForScreen, leadScreens }
 
 // ------------------------------------------------------------------ the parts
 

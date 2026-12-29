@@ -11,7 +11,6 @@ import {
   recordEdits,
   recordShellEdits,
   settleCommits,
-  shellCommits,
   shellPatchedPaths,
 } from "../../core/git/session-edits.ts"
 import { captureWorkingEdit } from "../../core/git/working-capture.ts"
@@ -29,7 +28,6 @@ import {
 import { readSessionProof } from "../../core/task/session-proof.ts"
 import { inAgent } from "../../core/task/sides.ts"
 import { keepAlive, type Task } from "../../core/task/store.ts"
-import { noteOwnChange } from "../../core/verification.ts"
 import type { Ctx } from "../../ctx.ts"
 import { activityRepository } from "./hook-repo.ts"
 import {
@@ -77,8 +75,7 @@ async function recordApprovedCheckoutWork(
 }
 
 /**
- * What a session of the task changed, as one hook event shows it: recorded for the session and kept
- * with the task, whose passed review is withdrawn by its own changes alone (`noteOwnChange`).
+ * What a session of the task changed, as one hook event shows it, recorded for the session.
  */
 export async function recordOwnWork(
   at: Ctx,
@@ -100,15 +97,10 @@ export async function recordOwnWork(
           // A stop that failed has stopped nothing: its start stays open (`settleCommits`).
           failed: event.call === "failed" || payload.is_error === true,
         }
-  const settled = await settleCommits(at, repo, key, task.slug, {
+  await settleCommits(at, repo, key, task.slug, {
     ...(call !== undefined ? { call } : {}),
     ...(event.ended !== undefined ? { ended: event.ended } : {}),
-  }).catch(() => ({
-    made: [] as string[],
-    gained: [] as string[],
-    // A call that can commit ended and HEAD could not be read: the hooks cannot tell.
-    unsure: call !== undefined && shellCommits(call.tool, call.input),
-  }))
+  }).catch(() => {})
   const cwd = at.env.cwd()
   const edited = event.call === "done" ? editedPaths(payload.tool_name, payload.tool_input) : []
   const patched = call !== undefined ? shellPatchedPaths(payload.tool_name, payload.tool_input) : []
@@ -119,12 +111,6 @@ export async function recordOwnWork(
   const builds = touched.length + shelled.length > 0 && task.stage === "implement"
   if (builds && sessionKey(at.env) === key && !(await buildStarted(at, task)))
     await noteBuilder(at, task).catch(() => {})
-  await noteOwnChange(at, task, {
-    files: [...touched, ...shelled],
-    commits: settled.made,
-    window: settled.gained,
-    unsure: settled.unsure,
-  }).catch(() => {})
   return shelled
 }
 

@@ -21,13 +21,6 @@ export function withoutBracketTail(text: string): string {
   return at < 0 ? text : text.slice(0, at)
 }
 
-/** Normalize CR/LF and strip trailing spaces or tabs from each logical line used in a fingerprint. */
-export function normalizedLineEnds(text: string): string {
-  return text
-    .replace(/\r\n?/g, "\n")
-    .replace(/[^\n\u2028\u2029]+/g, (line) => trimEndCharacters(line, " \t"))
-}
-
 export function skipWhitespace(text: string, at: number): number {
   while (at < text.length && /\s/.test(text.charAt(at))) at++
   return at

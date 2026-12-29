@@ -1,6 +1,6 @@
 import type { Ctx } from "../../ctx.ts"
 import { changeCount, type DecidedItem, flattenItems, targetOf } from "../items.ts"
-import { openItemsOf } from "../open-items.ts"
+import { waitsForPerson } from "../open-items.ts"
 import { fixesBuilt } from "../review/triage.ts"
 import { type ClosingPass, judgedOn } from "../ship/closing-record.ts"
 import { taskItems } from "../task/items.ts"
@@ -10,8 +10,6 @@ import { type Comment, readComments } from "./comments.ts"
 import { freshFinalContext } from "./gate-phase.ts"
 import { FINAL, type GateFile, type ReviewStanding, readGate } from "./gate-types.ts"
 import { reviewTargets } from "./revision.ts"
-
-const OPEN_SHOWN = 3
 
 /**
  * Every item the gate covers, flat, with the answer this decision gives it; null when they cannot
@@ -79,21 +77,13 @@ async function judgedPass(ctx: Ctx, task: Task) {
   return { pass, fixes: pass.stands && (await fixesBuilt(ctx, task)) }
 }
 
-/** `reviewStanding`'s pass alone: a page that polls it does not read every open item again. */
-export async function passStandsNow(ctx: Ctx, task: Task): Promise<boolean> {
-  const { pass, fixes } = await judgedPass(ctx, task)
-  return pass.stands && !fixes
-}
-
 /**
- * Whether Review stands, and if not, what holds it. Verify's "the pass stands" (next/verify.ts),
- * Review's `next` (next.ts) and the final approval (`record`) all ask this one function, so a task
- * is never sent to Review that Review would send back, or the other way round.
+ * Whether Review stands, and if not, what holds it: the pass `done` recorded, which found nothing
+ * missing, and what only the person can settle.
  */
 export async function reviewStanding(ctx: Ctx, task: Task): Promise<ReviewStanding> {
   const { pass, fixes } = await judgedPass(ctx, task)
-  const open = await openItemsOf(ctx, task)
-  const people = open.some((item) => item.source === "need" || item.source === "question")
+  const open = await waitsForPerson(ctx, task)
   const passStands = pass.stands && !fixes
   const settled = passStands && open.length === 0
   const moved = pass.stands
@@ -101,22 +91,13 @@ export async function reviewStanding(ctx: Ctx, task: Task): Promise<ReviewStandi
       ? ["The fixes the author agreed to are committed"]
       : []
     : pass.moved
-  const listed = open
-    .slice(0, OPEN_SHOWN)
-    .map((item) => item.said?.lead.replace(/:$/, "") ?? item.text)
-    .join("; ")
-  const still =
-    open.length === 0
-      ? []
-      : [
-          `Still open: ${listed}${open.length > OPEN_SHOWN ? ` and ${open.length - OPEN_SHOWN} more` : ""}`,
-        ]
+  const waiting =
+    open.length === 0 ? [] : [`Still open: ${open.map(({ text }) => text).join("; ")}`]
   return {
     passStands,
     settled,
-    recheck: !passStands || (!settled && !people),
-    open,
-    why: [...moved, ...still].join(". "),
+    recheck: !passStands,
+    why: [...moved, ...waiting].join(". "),
     codeMoved: fixes || (!pass.stands && pass.moved.some((words) => /^The code\b/.test(words))),
   }
 }
@@ -135,8 +116,7 @@ export async function passAtClosing(
   try {
     const standing = await reviewStanding(freshFinalContext(ctx), task)
     if (standing.passStands && !unfinished) return { stands: true }
-    // What the last judgement that passed was given on, not a judge handed out since.
-    return { stands: false, ...(await judgedOn(ctx, task, standing.codeMoved)) }
+    return { stands: false, ...judgedOn(standing.codeMoved) }
   } catch {
     return { stands: false, commit: null, code: true }
   }

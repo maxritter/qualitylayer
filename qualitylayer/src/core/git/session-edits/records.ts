@@ -7,8 +7,6 @@ export {
   otherTasksOnly,
   ownEdits,
   ownEditTimes,
-  ownRecordSpan,
-  recordedBytes,
 } from "./records-query.ts"
 export {
   type SharedCheckoutOverlap,

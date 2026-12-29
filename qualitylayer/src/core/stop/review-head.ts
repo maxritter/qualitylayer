@@ -2,9 +2,9 @@
 // request's head would need the network, so the App's own read of it stays the answer there.
 
 import type { Ctx } from "../../ctx.ts"
+import { zPaths } from "../git/code-specs.ts"
 import { readReviewStart } from "../review/review-only-store.ts"
 import type { Task } from "../task/store.ts"
-import { zPaths } from "../verification-types.ts"
 
 /** The files that changed on the reviewed branch after the review read it; null while none did. */
 export async function reviewOlderThan(ctx: Ctx, task: Task): Promise<string[] | null> {

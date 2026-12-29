@@ -88,7 +88,8 @@ function approvedPlan(task: TaskDetail): Extract<Focus, { kind: "approved" }> | 
   const gate = task.gate
   if (gate == null || gate.target !== fileOf(task, "plan") || gate.decision !== "approved")
     return null
-  if (task.stage !== "implement" || (task.progress?.checked ?? 0) > 0) return null
+  if (task.stage !== "implement") return null
+  if (task.events.some(({ event }) => event === "implement_started")) return null
   return {
     kind: "approved",
     at: gate.decided ?? gate.opened,
@@ -164,16 +165,11 @@ export function settlesWords(task: TaskDetail, about: QuestionAbout | undefined,
 }
 
 export function reviewCount(task: TaskDetail, question: Asked): string {
-  const approval = question.gate === "final" ? "Approve the change?" : "Approve the Plan?"
   if (question.item === undefined) return "last question"
-  const asked = flattenItems(task.items ?? []).filter(
-    (i) =>
-      (i.kind === "decision" || i.kind === "confirm") &&
-      i.step === (question.gate === "final" ? "verify" : "plan"),
-  )
-  const at = asked.findIndex((i) => i.id === question.item)
-  const word = asked[at]?.kind === "confirm" ? "check" : "decision"
-  return at >= 0 ? `${word} ${at + 1} of ${asked.length}, then ${approval}` : `then ${approval}`
+  const approval = question.gate === "final" ? "Approve the change?" : "Approve the Plan?"
+  const checks = flattenItems(task.items ?? []).filter((item) => item.kind === "confirm")
+  const at = checks.findIndex((item) => item.id === question.item)
+  return at >= 0 ? `check ${at + 1} of ${checks.length}, then ${approval}` : `then ${approval}`
 }
 
 export const hhmm = (at: number) =>

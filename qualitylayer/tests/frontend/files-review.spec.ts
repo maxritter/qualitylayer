@@ -139,7 +139,7 @@ test("the Review workspace marks each file in the tree and the header and opens 
     expect(names).toContain("usage-entry.test.ts")
   }
   // Each header has the file's mark and Open, with the chosen editor's mark.
-  const open = dialog.getByRole("button", { name: /^Open services\/.* in VS Code$/ }).first()
+  const open = dialog.getByRole("button", { name: /^Open apps\/.* in VS Code$/ }).first()
   await expect(open).toBeVisible()
   await expect(open.locator('[data-editor-mark="vscode"]')).toBeVisible()
   // The mark sits on the header's centre line, level with the path and Open, not on the text's baseline.

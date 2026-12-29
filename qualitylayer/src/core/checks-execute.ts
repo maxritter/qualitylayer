@@ -101,11 +101,11 @@ function leftRunningNote(ran: Ran): string {
   return ` · ${leftRunningWords(ran.leftRunning).replace("It", "it").replace(/\.$/, "")}`
 }
 
-function isolatedCopyNote(ran: Ran, whose: "task" | "slice"): string {
+function isolatedCopyNote(ran: Ran): string {
   if (ran.isolated === undefined) return ""
   const count = ran.isolated.length
   const files = `${ran.isolated.slice(0, 5).join(", ")}${count > 5 ? ", …" : ""}`
-  return ` · on a clean copy of HEAD plus this ${whose}'s own files (in the checkout: ${runOutcome(ran.first ?? ran, null)}; left out ${count} file${count === 1 ? "" : "s"} that ${count === 1 ? "is" : "are"} not this ${whose}'s: ${files})`
+  return ` · on a clean copy of HEAD plus this task's own files (in the checkout: ${runOutcome(ran.first ?? ran, null)}; left out ${count} file${count === 1 ? "" : "s"} that ${count === 1 ? "is" : "are"} not this task's: ${files})`
 }
 
 async function recordOutcomeNotes(
@@ -132,9 +132,7 @@ async function recordOutcomeNotes(
     const firstNotRun = ran.first
       ? await notRunReason(ctx, command, task.repoRoot, { ...ran.first, ms: 0 })
       : null
-    state.failed.push(
-      failedLine(command, ran, notRun, firstNotRun, state.hasOwnScope ? state.whose : null),
-    )
+    state.failed.push(failedLine(command, ran, notRun, firstNotRun))
   }
   if (firstMoved !== null && !unsettled)
     state.rerunNotes.push(
@@ -218,7 +216,7 @@ async function appendOutcomeRecord(
     ran.isolated === undefined ? state.workingTree : `isolated copy (${state.base})`
   const text = outcomeSummaryText(ran, unsettled, notRun, timeoutMs)
   state.lines.push(
-    `- ${state.name} · ${checkedTree} · \`${command}\` · ${text} · ${secs}s${leftRunningNote(ran)}${isolatedCopyNote(ran, state.whose)}`,
+    `- ${state.name} · ${checkedTree} · \`${command}\` · ${text} · ${secs}s${leftRunningNote(ran)}${isolatedCopyNote(ran)}`,
   )
   await recordOutcomeNotes(ctx, task, state, {
     command,

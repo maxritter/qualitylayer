@@ -1,7 +1,5 @@
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
-import { hasReviewCandidate, selectedReviewCandidate } from "../review-candidate.ts"
 import { appendEvent, readmeFrontmatter, type Task } from "../task/store.ts"
-import { readAssignment } from "../verification.ts"
 import { decidedPage } from "./decided-page.ts"
 import { approvedOnOf, approvedWorkOf } from "./gate-approved.ts"
 import { ensureFinalReviewUnlocked } from "./gate-final-review.ts"
@@ -20,21 +18,6 @@ import {
   readGate,
   sourceOf,
 } from "./gate-types.ts"
-
-async function candidateApprovalCheckout(
-  ctx: Ctx,
-  task: Task,
-  gate: GateFile,
-  options: RecordOptions,
-): Promise<string | null> {
-  if (options.gateId !== undefined && options.gateId !== gate.id) return null
-  if (options.revision !== undefined && options.revision !== gate.revision) return null
-  const selected = await selectedReviewCandidate(ctx, task).catch(() => null)
-  if (!selected) return null
-  const assignment = await readAssignment(ctx, task)
-  if (assignment?.recovery !== selected.id || assignment.result !== "pass") return null
-  return gate.finalReview?.code === assignment.revision ? selected.choice.checkout : null
-}
 
 function isDuplicateApproval(
   gate: GateFile | null,
@@ -145,30 +128,13 @@ export async function resolveRecordableGate(
   decision: "approved" | "changes",
   options: RecordOptions,
 ): Promise<{ done: Result<Recorded> } | { task: Task; gate: GateFile }> {
-  let activeTask = task
-  let gate = await readGate(ctx, activeTask)
-  if (
-    gate?.target === FINAL &&
-    decision === "approved" &&
-    (await hasReviewCandidate(ctx, activeTask))
-  ) {
-    const checkout = await candidateApprovalCheckout(ctx, activeTask, gate, options)
-    if (!checkout) {
-      return {
-        done: err({
-          code: "no_gate",
-          message: "Open the finished review of the selected candidate before approving.",
-        }),
-      }
-    }
-    activeTask = { ...activeTask, repoRoot: checkout }
-  }
+  let gate = await readGate(ctx, task)
   if (isDuplicateApproval(gate, decision, options))
     return { done: ok({ target: gate.target, decision: "approved" }) }
-  const rechecked = await resolveFinalRecheckGate(ctx, activeTask, gate, decision, options)
+  const rechecked = await resolveFinalRecheckGate(ctx, task, gate, decision, options)
   if ("done" in rechecked) return rechecked
   gate = rechecked.gate
   if (gate === null || gate.settled === true)
     return { done: err({ code: "no_gate", message: "nothing is open for approval on this task" }) }
-  return { task: activeTask, gate }
+  return { task, gate }
 }

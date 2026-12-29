@@ -34,7 +34,6 @@ export * from "./model-tabs.ts"
 export {
   commentTarget,
   defaultDoc,
-  environmentBlockedChecks,
   initialsOf,
   notesWorking,
   teamStageWord,

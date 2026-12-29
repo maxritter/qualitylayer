@@ -18,13 +18,7 @@ import { waitForReview } from "../../src/core/review/cross-runs.ts"
 import { listTasks, loadTask } from "../../src/core/task/store.ts"
 import { realCtx } from "../../src/ctx.ts"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
-import { runAgent, taskFolder, writePlanBody } from "../helpers/scriptedAgent.ts"
-import {
-  TASK_FIRST_LOOK,
-  TASK_PLAN,
-  TASK_PLAN_AGENTS,
-  TASK_PLAN_SMALL,
-} from "../helpers/taskDocs.ts"
+import { runAgent, taskFolder } from "../helpers/scriptedAgent.ts"
 import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 
 beforeAll(async () => {
@@ -157,31 +151,13 @@ async function briefsOf(agent: StandIn): Promise<string[]> {
   return Promise.all(names.map((name) => Bun.file(join(repo.root, "calls", name)).text()))
 }
 
-/**
- * A task in Plan with a valid draft on disk; by default the Plan names no risk. `small` makes it a
- * small change: asked for, a first look of two files in one area, and a Plan of one slice.
- */
-async function designed(
-  risky = false,
-  small = false,
-  startArgs: string[] = [],
-): Promise<{ slug: string; folder: string }> {
-  const planned = await runAgent(repo, "add a --version flag", {
-    stopAt: "plan",
-    ...(small ? { overrides: ["+small"] } : {}),
-    ...(startArgs.length > 0 ? { startArgs } : {}),
+/** A task whose Plan is written and names no risk. */
+async function designed(startArgs: string[]): Promise<{ slug: string; folder: string }> {
+  const { taskSlug: slug } = await runAgent(repo, "add a --version flag", {
+    stopAt: "plan-written",
+    startArgs,
   })
-  const folder = taskFolder(repo.repo, planned.taskSlug)
-  const agents = risky
-    ? `${TASK_PLAN_AGENTS}\n## Risks\n\n- A new dependency on the tokenizer crate. Guarded by: \`tests/version.test.ts\`.\n`
-    : TASK_PLAN_AGENTS
-  await writePlanBody(
-    repo.repo,
-    planned.taskSlug,
-    small ? TASK_PLAN_SMALL : TASK_PLAN,
-    small ? `${agents}\n${TASK_FIRST_LOOK}` : agents,
-  )
-  return { slug: planned.taskSlug, folder }
+  return { slug, folder: taskFolder(repo.repo, slug) }
 }
 
 type Row = { id: string; gate: { locked?: string | null } | null }
@@ -231,7 +207,7 @@ describe.skipIf(process.platform === "win32")("a Plan's review panel", () => {
     await scripted(TWO, 2)
     const server = await startCockpit(repo)
     repo.onCleanup(() => server.killSync())
-    const { folder } = await designed(false, false, PLANNERS)
+    const { folder } = await designed(PLANNERS)
 
     // Acceptance step 1: one review that names both. Each stand-in waits for the other before it
     // answers, so the review only ends when they ran side by side.
@@ -401,7 +377,7 @@ describe.skipIf(process.platform === "win32")("a Plan's review panel", () => {
   // Acceptance step 8: Grok stops in round one, twice. Codex's review stands alone, no second round.
   test("a reviewer that fails is left out and the other's review stands alone with no second round", {}, async () => {
     await scripted({ codex: { 1: ONE_EACH.codex[1] } }, 2)
-    const { folder } = await designed(false, false, PLANNERS)
+    const { folder } = await designed(PLANNERS)
     expect((await repo.run(["gate", "open", "plan"])).json.ok).toBe(true)
     expect(await waitPlanReview()).toMatchObject({
       state: "done",

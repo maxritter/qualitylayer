@@ -30,18 +30,8 @@ const access: EngineAccess = {
   fillTexts: (value) => value,
   reportingTo: (_home, payload) => payload,
 
-  implementPayload: stopLater,
-  fixReply: stopLater,
-  gapsResolved: stop,
   adoptPlan: refuse,
   shippedPayload: stopLater,
-
-  runVerify: refuse,
-  checksFirst: stopLater,
-  finalPayload: stopLater,
-  verifyRecordErrors: stopLater,
-  pendingExit: stopLater,
-  exitQuestion: stop,
 }
 
 export const {
@@ -55,15 +45,6 @@ export const {
   freshHandoverMessage,
   fillTexts,
   reportingTo,
-  implementPayload,
-  fixReply,
-  gapsResolved,
   adoptPlan,
   shippedPayload,
-  runVerify,
-  checksFirst,
-  finalPayload,
-  verifyRecordErrors,
-  pendingExit,
-  exitQuestion,
 } = access

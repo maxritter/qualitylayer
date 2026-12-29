@@ -21,10 +21,6 @@ const STAGE_SHORT_RULES: ((task: TaskSummary) => string | null)[] = [
   (task) => (task.handedBack !== undefined ? "handed back" : null),
   (task) => (fixingVerify(task) ? "fixing" : null),
   (task) => (personVerify(task) && notesWorking(task) ? "changes" : null),
-  (task) =>
-    task.stage === "implement" && task.progress !== null
-      ? `Implement ${task.progress.checked}/${task.progress.total}`
-      : null,
 ]
 
 export function stageShort(task: TaskSummary): string {

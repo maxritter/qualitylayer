@@ -18,24 +18,12 @@ export type ItemKind =
   | "question"
   /** Only you can confirm: something no agent may do. */
   | "confirm"
-  /** An engineering decision, with its diagram or diff. */
-  | "decision"
-  /** Decided by the agent, in the Plan. */
-  | "decided"
-  | "scope"
-  | "extra-review"
   /** Done means: the points the finished change must pass. */
   | "done"
-  /** Is this what you asked for. */
-  | "asked"
-  | "mockup"
   /** Look at the result: a screen or a picture. */
   | "result"
-  | "diagram"
   /** Found while checking. */
   | "found"
-  /** Decided by the agent while building. */
-  | "deviation"
   /** A teammate's question or comment. */
   | "teammate"
   /** Another agent's review finding. */
@@ -57,17 +45,15 @@ export const ANSWER_KINDS = [
   "record",
   "accept",
   "fix",
-  "fine",
-  "ask-why",
-  "add",
-  "skip",
   "reply",
   "keep",
   /** Resolve a teammate's comment. */
   "resolve",
   /** Reopen something that was settled. */
   "revisit",
-  /** Add a security or second-opinion review to the checks. */
+  /** Until version 17: answers kept in an older task's comments; no item offers them. */
+  "fine",
+  "ask-why",
   "add-review",
 ] as const
 
@@ -78,16 +64,6 @@ export type ItemState = "open" | "chosen" | "sent" | "settled"
 
 /** The thing itself, for the step pages to draw under the item. */
 export type ItemMedia =
-  | { kind: "wireframe"; name: string; source: string }
-  | { kind: "panel"; name: string; source: string }
-  | { kind: "artifact"; name: string; title?: string }
-  | {
-      kind: "mermaid"
-      source: string
-      title?: string
-      diagram?: "architecture" | "sequence" | "flow"
-    }
-  | { kind: "diff"; title: string; where?: string; lines: string }
   | {
       kind: "screenshot"
       name: string
@@ -97,7 +73,6 @@ export type ItemMedia =
       /** The other checks that cite it ("scenario 2"). */
       also?: string[]
     }
-  | { kind: "text"; text: string }
   /** The agent's question as it asks it in its own window: the choices, the recommended one marked. */
   | {
       kind: "choices"
@@ -107,10 +82,6 @@ export type ItemMedia =
       /** The agent it is asked in: "claude-code", "codex". */
       agent: string
     }
-  /** What the person asked for, in their own words (more than a few lines open on click). */
-  | { kind: "words"; text: string }
-  /** A short table of label and value: When, Today, Expected, Must keep working. */
-  | { kind: "facts"; rows: { label: string; value: string }[] }
   /** A prompt to copy, in a box of its own. */
   | { kind: "prompt"; text: string }
 
@@ -138,17 +109,17 @@ export type ItemAnswers = {
 }
 
 export type Item = {
-  /** Stable across reads, so an answer finds its item again: `plan:decision:2`. */
+  /** Stable across reads, so an answer finds its item again: `plan:finding:2`. */
   id: string
   step: FlowStepId
   family: ItemFamily
   kind: ItemKind
-  /** The kind line: "Engineering decision · diagram". */
+  /** The kind line: "What it must do · 4". */
   kindLabel: string
   what: string
   why?: string
   answers: ItemAnswers
-  /** A group of several ("Decided by the agent · 7"); the children are the members. */
+  /** A group of several ("What it must do · 4"); the children are the members. */
   count?: number
   children?: Item[]
   media?: ItemMedia
@@ -167,18 +138,11 @@ export type Item = {
   /** The agent changed the item while you read it; your unsent answer stays. */
   updated?: boolean
   /**
-   * A Your call: a decision of the Plan only the person can settle, with its two options and the one
-   * the agent recommends. Approve waits until it is answered: A agrees, B asks for the change.
-   */
-  call?: { options: [string, string]; recommended: 0 | 1; artifact?: string }
-  /** The part of the build an item is about: an addition to the Plan waits on this slice, with these tasks. */
-  about?: { slice: number; tasks: string[] }
-  /**
-   * Open for a question, but waiting for no one: it adds to no count and to no "Needs you" (the
-   * choices the build made on its own, which it goes on with while you read them).
+   * Open for a question, but waiting for no one: it adds to no count and to no "Needs you" (a
+   * point of Done means, a note of the review).
    */
   uncounted?: true
-  /** A short mark beside the headline: "changed in step 40 · not re-checked", "follow-up". */
+  /** A short mark beside the headline: "follow-up". */
   tag?: string
   /** The full words behind the headline (a judge's finding), shown folded under Details. */
   details?: string
@@ -215,17 +179,9 @@ export type DecidedElsewhere = {
 const KIND_META: Record<ItemKind, [string, ItemFamily]> = {
   question: ["Question for you", "answer"],
   confirm: ["Only you can confirm", "confirm"],
-  decision: ["Engineering decision", "decide"],
-  decided: ["Decided by the agent", "decide"],
-  scope: ["Out of scope", "decide"],
-  "extra-review": ["Extra review", "decide"],
-  done: ["How we prove it", "decide"],
-  asked: ["Is this what you asked for?", "decide"],
-  mockup: ["Mockup", "look"],
+  done: ["What it must do", "decide"],
   result: ["Look at the result", "look"],
-  diagram: ["Diagram", "look"],
   found: ["Found while checking", "fix"],
-  deviation: ["Decided by the agent during the build", "fix"],
   teammate: ["Question from a teammate", "answer"],
   finding: ["Found by a second agent", "decide"],
   note: ["Your note", "decide"],
@@ -252,8 +208,6 @@ export const ANSWER_LABEL: Record<AnswerKind, string> = {
   fix: "Fix it",
   fine: "Fine",
   "ask-why": "Ask why",
-  add: "Add",
-  skip: "Skip it",
   reply: "Reply",
   keep: "Keep all",
   resolve: "Resolve",
@@ -281,17 +235,9 @@ export const KIND_ANSWERS: Record<ItemKind, ItemAnswers> = {
   // Answered in the agent's own window; the App shows it and offers no button.
   question: { options: [] },
   confirm: { options: ["confirm", "record"] },
-  decision: { options: ["agree", "change"] },
-  decided: { options: ["keep"], link: "change", labels: { change: "Change one" } },
-  scope: { options: ["agree", "change"] },
-  "extra-review": { options: ["agree", "add-review"] },
   done: { options: ["agree", "change"] },
-  asked: { options: ["agree", "change"] },
-  mockup: { options: ["agree", "change"] },
   result: { options: ["agree", "change"] },
-  diagram: { options: ["agree", "change"] },
   found: { options: ["accept", "fix"] },
-  deviation: { options: ["fine", "ask-why"] },
   teammate: { options: ["reply", "resolve"] },
   finding: {
     options: ["change", "keep"],
@@ -316,11 +262,8 @@ export function defaultAnswers(kind: ItemKind): ItemAnswers {
 const ASKS_FOR_CHANGE: ReadonlySet<AnswerKind> = new Set([
   "change",
   "fix",
-  "ask-why",
   "record",
-  "skip",
-  // Reopening something settled goes to the agent with the decision. Adding a review does not: the
-  // recording of the decision switches it on itself (record() in gate.ts), so Approve stays Approve.
+  // Reopening something settled goes to the agent with the decision.
   "revisit",
 ])
 
@@ -329,31 +272,21 @@ export const asksForChange = (kind: AnswerKind): boolean => ASKS_FOR_CHANGE.has(
 /**
  * The plan's order rule, as ranks: what blocks work first (a question, a stop, Only you can
  * confirm), then what a review waits on (another agent's findings, a teammate's comment), then
- * decisions and the pictures they rest on, then things to look at (a result, what
- * the checks found), then the choices the agent made that you may question. Within a rank the
- * order the server gave holds, so the Plan keeps its own sequence (mockup, decision, Done means,
- * the agent's decisions, Extra review).
+ * Done means and your notes, then things to look at (a result, what the checks found). Within a
+ * rank the order the server gave holds.
  */
 const RANK: Record<ItemKind, number> = {
   question: 0,
   confirm: 0,
   handback: 0,
-  decision: 1,
   done: 1,
-  asked: 1,
-  scope: 1,
   // What a review waits on: another agent's findings and a teammate's comment come right after
-  // what blocks the work, before the pictures and decisions they are about (Plan 1c).
+  // what blocks the work.
   finding: 0.5,
   teammate: 0.5,
   note: 1,
-  mockup: 1,
-  diagram: 1,
   result: 2,
   found: 2,
-  decided: 3,
-  "extra-review": 3,
-  deviation: 3,
 }
 
 /** Items as a person reads them: blocking ones first, settled ones last (by the same rule). A new array. */
@@ -371,7 +304,7 @@ export function openCount(items: readonly Item[], step?: FlowStepId): number {
 }
 
 /** The answers that need nothing from the agent: given the moment they are clicked. */
-export const GIVEN_AT_ONCE: ReadonlySet<AnswerKind> = new Set(["agree", "accept", "fine", "keep"])
+export const GIVEN_AT_ONCE: ReadonlySet<AnswerKind> = new Set(["agree", "accept", "keep"])
 
 function chosenWaits(item: Item): boolean {
   if (item.state !== "chosen") return false
@@ -380,7 +313,7 @@ function chosenWaits(item: Item): boolean {
 
 /**
  * An item waits while it is open, or answered here with an answer the agent must act on (a change,
- * a fix, a question). A draft agree, accept, fine or keep is given already, unless the item changed
+ * a fix, a question). A draft agree, accept or keep is given already, unless the item changed
  * after it: then it waits again until what it says now is answered.
  */
 const waits = (item: Item): boolean =>
@@ -522,23 +455,13 @@ export { resolveItem } from "./items-resolve.ts"
 
 // ---------------------------------------------------------------- what a step page shows besides items
 
-/** The lists and records a step page draws around its items; computed from the documents by the server. */
+/** What a step page draws around its items; computed from the documents by the server. */
 export type StepParts = {
   plan?: {
-    /** The Plan's Scope: in scope and out of scope, a few words each. */
-    inScope: string[]
-    outOfScope: string[]
-    /** What was decided with the person: each question, with their answer. */
+    /**
+     * Until version 17: each question and its answer, as the Plan's own text has them, where they
+     * were answered before their answers were kept.
+     */
     decided: { what: string; answer: string }[]
-    /** What the Plan rests on, with the task that rests on it. */
-    assumptions: {
-      text: string
-      task: string | null
-      /** The person did not know the answer: the agent assumed its recommendation, and says so. */
-      unconfirmed?: boolean
-    }[]
   }
 }
-
-/** The facts the agents proved, for the Plan's violet line; never more than five. */
-export type StepChecks = { plan: string[] }

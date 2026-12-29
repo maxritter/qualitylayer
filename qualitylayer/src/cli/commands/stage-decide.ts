@@ -4,14 +4,16 @@
 
 import { randomUUID } from "node:crypto"
 import type { ReducerResult } from "../../core/engine-client/contract.ts"
+import { ownStagePayload } from "../../core/factory-runtime/stage-compass.ts"
 import {
   type StageGateHold,
   stageBlocked,
   stageGateHold,
   standardSurface,
 } from "../../core/factory-runtime/stage-hold.ts"
-import { pinnedRunOf } from "../../core/factory-runtime/stage-text.ts"
+import { pinnedRunOf, wordsAhead } from "../../core/factory-runtime/stage-text.ts"
 import { hasFeedback } from "../../core/gate/comment-round.ts"
+import { compass } from "../../core/next/compass.ts"
 import { mentions } from "../../core/run/names-in-words.ts"
 import { askableSince } from "../../core/ship/publish-gate.ts"
 import { stagePublication } from "../../core/ship/publish-text.ts"
@@ -19,7 +21,6 @@ import { appendEvent, type Task } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import type { ResolvedFactoryRun } from "../../factory-contracts.ts"
 import { decideStageGate, leavePublication, recoverStage } from "../../server/stage-decisions.ts"
-import { nextReply } from "./factory-complete.ts"
 import { type Decision, personDecides } from "./person-words.ts"
 import { requireOwnTask, requireTask, strictArgs, withTask } from "./shared.ts"
 
@@ -50,6 +51,20 @@ export async function approvesAnother(ctx: Ctx, task: Task, words: string): Prom
   return other && !approvesStage(words, label)
     ? `The person approved ${other.displayName}, and ${label} waits now. Show them ${label} and ask about that.`
     : null
+}
+
+/** The task as the decision left it: the factory's own stage at work, or the Standard step with its words. */
+async function nextReply(ctx: Ctx, task: Task, lead: string): Promise<Result<unknown>> {
+  const found = await requireTask(ctx)
+  const now = found.ok ? found.data : task
+  const own = await ownStagePayload(ctx, now, lead)
+  if (own !== null) return ok(own)
+  const next = await compass(ctx)
+  if (!next.ok) return next
+  const run = await pinnedRunOf(ctx, now)
+  const instructions = run === null ? "" : wordsAhead(run)
+  const message = `${lead}\n\n${next.data.message}`
+  return ok({ ...next.data, message, ...(instructions === "" ? {} : { instructions }) })
 }
 
 /** What the session that recorded the words does next; at a terminal the task's agent was woken. */

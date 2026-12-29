@@ -2,7 +2,7 @@
 
 import { join } from "node:path"
 import type { Ctx } from "../ctx.ts"
-import { type CheckResult, type CheckScope, type Ran, RED_CHECK_MOVES } from "./checks-runner.ts"
+import { type CheckResult, type Ran, RED_CHECK_MOVES } from "./checks-runner.ts"
 import { type ParsedScriptRun, parseScriptRun, resolveScriptDir } from "./checks-script-parse.ts"
 import { notIsolatedWords } from "./git/slice-tree.ts"
 import { leftRunningLines } from "./left-running.ts"
@@ -89,21 +89,16 @@ function lastWord(output: string): string {
   return ` Its output ends: "${last.length > 200 ? `${last.slice(0, 200)}…` : last}".`
 }
 
-/** What to do when a card's or slice's check is red for something a later card builds. */
-const LATER_CARD_MOVE =
-  'If it fails only because it names something a later card builds (a test file or a script step that does not exist yet), move that part of the verify line to the card that builds it, record it with qualitylayer plan amend --by agent --for T<n> --note "<why>", and run the check again.'
-
 /** The reply's line for a failed command: which one, what it returned, and what a rerun on the clean copy returned. */
 export function failedLine(
   command: string,
   ran: Ran,
   notRun: string | null,
   firstNotRun: string | null,
-  whose: "slice" | "task" | null,
 ): string {
   if (ran.first === undefined)
-    return `\`${command}\` failed: ${runOutcome(ran, notRun)}${whose !== null ? notIsolatedWords(ran) : ""}.${lastWord(ran.output)}`
-  return `\`${command}\`: ${runOutcome(ran.first, firstNotRun, " in this checkout")}; run again on a copy of HEAD plus this ${whose ?? "slice"}'s own files: ${runOutcome(ran, notRun)}, so it failed.`
+    return `\`${command}\` failed: ${runOutcome(ran, notRun)}${notIsolatedWords(ran)}.${lastWord(ran.output)}`
+  return `\`${command}\`: ${runOutcome(ran.first, firstNotRun, " in this checkout")}; run again on a copy of HEAD plus this task's own files: ${runOutcome(ran, notRun)}, so it failed.`
 }
 
 export function formatLeftOutSummary(isolatedFiles: Set<string>, strayFiles: Set<string>): string {
@@ -125,8 +120,6 @@ export function formatLeftOutSummary(isolatedFiles: Set<string>, strayFiles: Set
 }
 
 export function buildCheckReplyMessages(params: {
-  scope: CheckScope
-  whose: "task" | "slice"
   results: CheckResult[]
   projectionProblem: string[]
   isolatedCommands: string[]
@@ -140,8 +133,6 @@ export function buildCheckReplyMessages(params: {
   changedWhileRunning: boolean
 }): string[] {
   const {
-    scope,
-    whose,
     results,
     projectionProblem,
     isolatedCommands,
@@ -164,17 +155,17 @@ export function buildCheckReplyMessages(params: {
   const out: string[] = [...projectionProblem]
   if (cleanPassed.length > 0)
     out.push(
-      `Passed on a clean copy: ${cleanPassed.map((command) => `\`${command}\``).join(", ")} failed in this checkout and passed on HEAD plus this ${whose}'s own files, without the ${leftOut}. The pass is recorded and nothing is left to fix for it; the log keeps both outputs.`,
+      `Passed on a clean copy: ${cleanPassed.map((command) => `\`${command}\``).join(", ")} failed in this checkout and passed on HEAD plus this task's own files, without the ${leftOut}. The pass is recorded and nothing is left to fix for it; the log keeps both outputs.`,
     )
   out.push(...rerunNotes, ...failed, ...leftRunningLines(results))
-  if (results.some(red)) out.push(scope.kind === "all" ? RED_CHECK_MOVES : LATER_CARD_MOVE)
-  if (scope.kind === "all" && results.some((result) => result.notRun !== undefined))
+  if (results.some(red)) out.push(RED_CHECK_MOVES)
+  if (results.some((result) => result.notRun !== undefined))
     out.push(
       'Project checks run from the repository root (a subdirectory package needs `cd <dir> && …`). To fix a missing script or command in the Plan, update `**Project checks:**` and run `qualitylayer plan amend --by agent --note "<what changed and why>"`.',
     )
   if (results.some((result) => result.timedOut))
     out.push(
-      "A check timed out after its recorded timeoutMs budget. Set QUALITYLAYER_CHECK_TIMEOUT_MS to a larger budget in milliseconds (up to 7200000), then rerun this scope; unchanged passing commands are reused. The timeout remains unverified evidence, never a pass.",
+      "A check timed out after its recorded timeoutMs budget. Set QUALITYLAYER_CHECK_TIMEOUT_MS to a larger budget in milliseconds (up to 7200000), then run them again; unchanged passing commands are reused. The timeout remains unverified evidence, never a pass.",
     )
   if (cleanFailed)
     out.push(
@@ -182,7 +173,7 @@ export function buildCheckReplyMessages(params: {
     )
   if (yourself.length > 0)
     out.push(
-      'For a technical command change, update its card or Plan and record qualitylayer plan amend --by agent --note "<what changed and why>", adding --for T<n> for a card. Otherwise run the command through your harness permission flow and keep its result for Verify. Preserve the person\'s approved decisions.',
+      'For a technical command change, change it in the Plan and record qualitylayer plan amend --by agent --note "<what changed and why>".',
     )
   if (unavailableInputs.size > 0)
     out.push(

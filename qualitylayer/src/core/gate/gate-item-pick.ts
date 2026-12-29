@@ -1,11 +1,11 @@
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { recordAttestation } from "../attestations.ts"
-import { answerLabel, flattenItems, type Item, targetOf } from "../items.ts"
+import { flattenItems, type Item, targetOf } from "../items.ts"
 import { taskItems } from "../task/items.ts"
 import type { Task } from "../task/store.ts"
-import { addAnswers, putItemAnswer } from "./comments.ts"
+import { putItemAnswer } from "./comments.ts"
 import type { GatePickInput } from "./gate-apply-pick.ts"
-import { AGREE, CALL_LETTERS, CHANGE, CONFIRMED, NOT_YET } from "./gate-chat.ts"
+import { CONFIRMED, NOT_YET } from "./gate-chat.ts"
 import { CONFIRM_ITEM, type GateFile, same } from "./gate-types.ts"
 
 async function applyConfirmPick(
@@ -29,41 +29,6 @@ async function applyConfirmPick(
   return ok(attested.ok ? "recorded" : "refused")
 }
 
-async function applyDecisionItemPick(
-  ctx: Ctx,
-  task: Task,
-  gate: GateFile,
-  found: Item,
-  input: GatePickInput,
-): Promise<Result<"recorded" | "refused">> {
-  const { pick } = input
-  const letter = /^\s*([AB])\s*:/i.exec(pick)?.[1]?.toUpperCase()
-  const option = found.call && letter ? CALL_LETTERS.indexOf(letter as "A" | "B") : -1
-  const agreed =
-    option >= 0
-      ? option === found.call?.recommended
-      : same(pick, AGREE) || same(pick, answerLabel("agree", found.family, found.answers.labels))
-  const kind = agreed ? "agree" : "change"
-  const words =
-    option >= 0
-      ? `${letter}${input.notes?.trim() ? ` · ${input.notes.trim()}` : ""}`
-      : agreed || same(pick, CHANGE)
-        ? (input.notes ?? "")
-        : pick
-  await addAnswers(ctx, task, [
-    {
-      doc: gate.target,
-      item: found.id,
-      kind,
-      remark: words,
-      delivered: kind === "agree",
-      seen: found.digest,
-      ...(input.question ? { originQuestion: { ...input.question, pick } } : {}),
-    },
-  ])
-  return ok("recorded")
-}
-
 export async function applyItemPick(
   ctx: Ctx,
   task: Task,
@@ -71,10 +36,8 @@ export async function applyItemPick(
   input: GatePickInput,
 ): Promise<Result<"recorded" | "refused">> {
   const found = flattenItems(await taskItems(ctx, task, gate)).find(
-    (i) =>
-      i.id === input.item && (i.kind === "decision" || i.kind === "confirm" || i.kind === "mockup"),
+    (i) => i.id === input.item && i.kind === "confirm",
   )
   if (found === undefined || targetOf(found.step) !== gate.target) return ok("refused")
-  if (found.kind === "confirm") return applyConfirmPick(ctx, task, found, input)
-  return applyDecisionItemPick(ctx, task, gate, found, input)
+  return applyConfirmPick(ctx, task, found, input)
 }

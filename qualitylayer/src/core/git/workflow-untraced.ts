@@ -1,7 +1,6 @@
-// Files changed in the task's checkout that no record ties to this task or to another one: an agent
-// may send no edit hooks, and one that does can still write a file through a script whose path no hook
-// can read. The code review always shows these, under a heading that says so. They are never called the
-// task's: no slice, no card, no total counts them.
+// Files of the task that no edit record ties to it: an agent may send no edit hooks, and one that does
+// can still write a file through a script whose path no hook can read. They go into the approved commit
+// like the rest, so the person always sees them, with a note that says how they came.
 
 import { basename } from "node:path"
 import type { Ctx } from "../../ctx.ts"
@@ -12,6 +11,7 @@ import { buildBase } from "./base.ts"
 import { isPlanPath } from "./changes.ts"
 import { secondChanges } from "./implement-repository.ts"
 import { foreignEdits } from "./session-edits.ts"
+import { buildOwnPaths } from "./task-change.ts"
 import { workingTreeDiffSummary } from "./verify-range.ts"
 import { type Candidate, type Checkout, liveCandidates, livePartsOf } from "./workflow-live.ts"
 import type { OwnedPart } from "./workflow-parts.ts"
@@ -26,7 +26,7 @@ async function checkoutIsTheChange(ctx: Ctx, task: Task): Promise<boolean> {
   return gate?.target === FINAL && gate.head !== undefined && gate.head === head.stdout.trim()
 }
 
-/** The changed paths Verify counts, without the ones already traced to this task or to another. */
+/** The changed paths that are the task's (`buildOwnPaths`, as the commit takes them) and not traced yet. */
 async function untracedPaths(
   ctx: Ctx,
   task: Task,
@@ -34,11 +34,10 @@ async function untracedPaths(
   base: string | null,
   traced: ReadonlySet<string>,
 ): Promise<string[]> {
-  const { allFiles } = await workingTreeDiffSummary(ctx, checkout.root, base)
-  const open = allFiles.filter(
-    (path) => !traced.has(`${checkout.prefix}${path}`) && !isPlanPath(path),
-  )
-  if (open.length === 0) return []
+  const own = checkout.root === task.repoRoot ? await buildOwnPaths(ctx, task) : null
+  const all = own ?? (await workingTreeDiffSummary(ctx, checkout.root, base)).allFiles
+  const open = all.filter((path) => !traced.has(`${checkout.prefix}${path}`) && !isPlanPath(path))
+  if (open.length === 0 || own !== null) return open
   const others = await foreignEdits(ctx, checkout, task.slug, open, true)
   return open.filter((path) => others[path] === undefined)
 }

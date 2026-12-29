@@ -2,12 +2,10 @@ import { requestStage } from "../core/factory-runtime/person-request.ts"
 import { approvalWouldAskChanges, FINAL, readGate, record, settle } from "../core/gate/gate.ts"
 import { listRuns } from "../core/run/registry.ts"
 import { belongsToTask, stopTaskRuns } from "../core/run/task-stop.ts"
-import { applyOverrides } from "../core/scaling.ts"
 import { clearShipRecord, type ShipChoice, writeShipRecord } from "../core/ship/choice.ts"
 import { seenPageOf } from "../core/stop/decision.ts"
 import { deleteTask, isArchived, setArchived } from "../core/task/archive.ts"
-import { appendEvent, patchReadme, type Task } from "../core/task/store.ts"
-import { intakeOf } from "../core/task-flow.ts"
+import type { Task } from "../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
 import { locate } from "./api-projects.ts"
 import { openChosenPullRequest } from "./api-ship.ts"
@@ -42,42 +40,6 @@ export async function putArchived(ctx: Ctx, id: string, body: { archived?: unkno
   }
   await setArchived(ctx, found.data.task, body.archived)
   return ok({ archived: body.archived, disposition })
-}
-
-async function checkProfileEligibility(
-  ctx: Ctx,
-  task: Task,
-  profile: "small" | "full",
-): Promise<Result<null>> {
-  if (task.stage !== "plan") {
-    return err({
-      code: "bad_args",
-      message: "how the task runs is chosen before the Plan is approved",
-    })
-  }
-  if (profile === "small" && (await intakeOf(ctx, task))?.offered !== true) {
-    return err({
-      code: "bad_args",
-      message:
-        "the small-change view needs traced scope, no known risk surface, and compatible Plan size and risk records",
-    })
-  }
-  return ok(null)
-}
-
-export async function putProfile(ctx: Ctx, id: string, body: { profile?: unknown }) {
-  if (body.profile !== "small" && body.profile !== "full")
-    return err({ code: "bad_args", message: "expected { profile: small | full }" })
-  const found = await locate(ctx, id)
-  if (!found.ok) return found
-  const { task } = found.data
-  const eligible = await checkProfileEligibility(ctx, task, body.profile)
-  if (!eligible.ok) return eligible
-  const applied = applyOverrides(task.overrides, [body.profile === "small" ? "+small" : "-small"])
-  if (!applied.ok) return applied
-  await patchReadme(ctx, task, { overrides: applied.data })
-  await appendEvent(ctx, task, { event: "task_overridden", overrides: applied.data })
-  return ok({ intake: await intakeOf(ctx, { ...task, overrides: applied.data }) })
 }
 
 export async function removeTask(ctx: Ctx, id: string) {

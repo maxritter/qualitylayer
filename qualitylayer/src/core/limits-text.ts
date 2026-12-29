@@ -6,10 +6,3 @@ export type Limit = {
   text: string
   at: number
 }
-
-/** The *Known limits* text: one line per limit, its card first. */
-export function limitsText(limits: readonly Limit[]): string {
-  return limits.length === 0
-    ? "None recorded."
-    : limits.map((l) => `- ${l.for !== null ? `${l.for} · ` : ""}${l.text}`).join("\n")
-}

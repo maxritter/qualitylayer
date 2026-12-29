@@ -137,7 +137,7 @@ function resolveAppOffReason(
   return !discovering && availableLaunchAgents(installed).length === 0 ? NO_AGENT : null
 }
 
-function useBuildStartSetup(task: string, planned: string, flow: Flow | null) {
+function useBuildStartSetup(task: string, planned: string, _flow: Flow | null) {
   const services = useContext(StartContext)
   const detail = services?.task?.slug === task ? services.task : null
   const saved = services?.config ?? DEFAULT_CONFIG
@@ -176,13 +176,11 @@ function useBuildStartSetup(task: string, planned: string, flow: Flow | null) {
     prefix: BUILD_BRANCH_PREFIX,
     checkout,
   })
-  const small = flow?.light === true
   const inherited = planning?.agent === agent ? planning : undefined
   const permission = defaultPermissionChoice(saved, agent, inherited)
   const builtChoice = computeBuildChoice({
     saved,
     agent,
-    small,
     picked: draft.agentPicks[agent] ?? {},
     inherited: inherited ?? null,
     answers: where,
@@ -212,7 +210,6 @@ function useBuildStartSetup(task: string, planned: string, flow: Flow | null) {
     where,
     branchState,
     resolved,
-    small,
     permission,
     ...builtChoice,
     branch,

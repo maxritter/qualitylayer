@@ -10,7 +10,7 @@ const VISUAL_PLAN = "One page, drawn once your agent has read the code: what cha
 const ROWS_BY_SLUG: Record<string, RowTuple[]> = {
   superpowers: [
     ["Agree on the change", "Read the Plan as one page, with screens you can click, then approve it before code.", "Brainstorming proposes two or three approaches, writes a design document and is meant to build nothing until you approve it.", 2],
-    ["Build it", "The Plan's steps are built test first. You see which one is in work, with the code beside it.", "A plan of two-to-five-minute tasks, each with file paths, code and verification steps, run by subagents.", 1],
+    ["Build it", "Your agent builds and tests the whole Plan. You see what it is doing, with the code beside it.", "A plan of two-to-five-minute tasks, each with file paths, code and verification steps, run by subagents.", 1],
     ["Check the result", "Verify records output, screenshots or files for each agreed outcome, then shows you one page with the result, and the code beside it.", "Code review against the plan blocks on critical issues; finishing a branch verifies tests and offers merge, pull request, keep or discard.", 1],
     ["Price and licence", PRICE_SUMMARY, "Free, open source under the MIT licence.", 3],
   ],
@@ -28,7 +28,7 @@ const ROWS_BY_SLUG: Record<string, RowTuple[]> = {
     ["Price and licence", PRICE_SUMMARY, "Free, open source under the MIT licence.", 4],
   ],
   "bmad-method": [
-    ["Plan the work", "One page you approve, drawn at the size of the change; Implement builds it step by step.", "Choose a planning path by size: a brief, PRD, architecture, UX documents and stories in tickets.toml.", 2],
+    ["Plan the work", "One page you approve, drawn at the size of the change; Implement builds and tests it.", "Choose a planning path by size: a brief, PRD, architecture, UX documents and stories in tickets.toml.", 2],
     ["Approve", "Approve the Plan before code and the result at Verify.", "Approve the build plan or ask for changes; when the build is done, marking it done is yours.", 4],
     ["Check the result", "Verify records evidence for each agreed outcome; the page you approve names every check that failed or did not run.", "Several reviewers examine the diff in parallel; findings are sorted into patch, defer and decision needed. A separate skill generates API and end-to-end tests.", 3],
     ["Price and licence", PRICE_SUMMARY, "Free, open source under the MIT licence.", 5],
@@ -46,7 +46,7 @@ const ROWS_BY_SLUG: Record<string, RowTuple[]> = {
     ["Price", PRICE_SUMMARY, "Kiro Free includes 50 credits a month; paid plans cost $20 to $200 a month.", 4],
   ],
   traycer: [
-    ["Plan a feature", "One page you approve, then Implement builds it step by step.", "Skills write an epic brief, core flows, a tech plan and a ticket breakdown you approve.", 2],
+    ["Plan a feature", "One page you approve, then Implement builds and tests it.", "Skills write an epic brief, core flows, a tech plan and a ticket breakdown you approve.", 2],
     ["Check the result", CHECK_RESULT, "Execution checks each batch against the plan; a review skill writes prioritized findings, and an autobuild mode iterates against a grading rubric with a separate evaluator.", 3],
     ["Follow the process", "The steps run in order, each with its approval or recorded check.", "The steps are skills you pick yourself; Traycer does not enforce them as an automatic pipeline.", 3],
     ["Price and licence", PRICE_SUMMARY, "Free, open source under the MIT licence.", 6],
@@ -64,7 +64,7 @@ const ROWS_BY_SLUG: Record<string, RowTuple[]> = {
   ],
   "cursor-plan-mode": [
     ["Plan", "One page, drawn once your agent has read the code: what changes and the screens before and after.", "The agent asks questions, researches the codebase and writes a plan you edit before building.", 1],
-    ["Larger work", "Implement builds the approved Plan step by step, test first; independent steps can go to subagents.", "Projects (beta): a coordinator plans and directs agents that implement and test parts in parallel.", 2],
+    ["Larger work", "Implement builds and tests the approved Plan; your agent decides what goes to subagents.", "Projects (beta): a coordinator plans and directs agents that implement and test parts in parallel.", 2],
     ["Check the result", "Verify records evidence for each agreed outcome; then you read a second page with the result and its proof before you approve.", "Bugbot, billed separately by usage, reviews pull requests for bugs, security issues and code quality.", 3],
     ["Price", PRICE_SUMMARY, "Cursor Free has limited usage; paid plans cost $8 to $200 a month as part of The X Subscription.", 4],
   ],
@@ -81,19 +81,19 @@ const ROWS_BY_SLUG: Record<string, RowTuple[]> = {
   ],
   "task-master": [
     ["Plan", VISUAL_PLAN, "Parse a PRD into tasks, analyze their complexity and expand the complex ones into subtasks.", 2],
-    ["Build it", "Implement builds the approved Plan step by step, test first. You see which step is in work, with the code beside it.", "The next command picks a pending task whose dependencies are done, and your agent implements it.", 2],
+    ["Build it", "Implement builds and tests the approved Plan. You see what your agent is doing, with the code beside it.", "The next command picks a pending task whose dependencies are done, and your agent implements it.", 2],
     ["Check the result", CHECK_RESULT, "Each task carries a test strategy that describes how to verify it.", 2],
     ["Price and licence", PRICE_SUMMARY, "Free under the MIT licence with the Commons Clause, which does not allow selling it.", 3],
   ],
   cline: [
     ["Plan", VISUAL_PLAN, "Plan mode reads the code and discusses the approach. A deep planning command investigates further and writes a plan first.", 1],
     ["Approve", "Approve the Plan before code and the finished change at Verify.", "Approve each file edit and terminal command as it happens, or turn on auto-approve.", 2],
-    ["Check the result", "Except on small routine tasks, an agent that did not write the code checks each agreed outcome and records evidence.", "Cline watches linter and compiler errors while it edits, and tracks its changes so you can undo them.", 2],
+    ["Check the result", "On larger or sensitive changes, an agent that did not write the code tries each agreed outcome and records what it saw.", "Cline watches linter and compiler errors while it edits, and tracks its changes so you can undo them.", 2],
     ["Price and licence", PRICE_SUMMARY, "Free, open source under the Apache 2.0 licence.", 3],
   ],
   aider: [
     ["Plan", VISUAL_PLAN, "Ask mode discusses without editing. Architect mode has one model propose the change and an editor model apply it.", 1],
-    ["Build it", "Implement builds the approved Plan step by step, test first.", "Aider edits the files in the chat and commits each change to git.", 3],
+    ["Build it", "Implement builds and tests the approved Plan.", "Aider edits the files in the chat and commits each change to git.", 3],
     ["Check the result", CHECK_RESULT, "Aider lints edited files by default. Tests run when you use /test or turn on auto test, and Aider tries to fix what fails.", 2],
     ["Price and licence", PRICE_SUMMARY, "Free, open source under the Apache 2.0 licence.", 4],
   ],
@@ -105,13 +105,13 @@ const ROWS_BY_SLUG: Record<string, RowTuple[]> = {
   ],
   devin: [
     ["Plan", VISUAL_PLAN, "Ask mode explores the code and scopes the task, then builds a prompt you send to an Agent session.", 2],
-    ["Check the result", "Except on small routine tasks, an agent that did not write the code checks each agreed outcome and records evidence.", "After the pull request, Devin writes a short test plan for one main flow, runs it in a browser and sends a recording.", 3],
+    ["Check the result", "On larger or sensitive changes, an agent that did not write the code tries each agreed outcome and records what it saw.", "After the pull request, Devin writes a short test plan for one main flow, runs it in a browser and sends a recording.", 3],
     ["Review", "You read one page with the result and how it was proven, with the code beside it, and approve before the pull request.", "Devin Review organizes the diff, flags likely bugs by confidence and syncs comments to GitHub.", 4],
     ["Price", PRICE_SUMMARY, "Devin Cloud, the cloud agent compared here, needs Pro at $20 a month or a higher plan.", 5],
   ],
   "claude-squad": [
     ["Organize the work", "One task per change, on the current branch, a new branch or a new worktree.", "One session and isolated git workspace per task, managed from a single terminal window.", 1],
-    ["Check the result", "Except on small routine tasks, an agent that did not write the code checks each agreed outcome and records evidence. You approve at Verify.", "A diff tab shows each session's changes before you commit and push.", 1],
+    ["Check the result", "On larger or sensitive changes, an agent that did not write the code tries each agreed outcome and records what it saw. You approve at Verify.", "A diff tab shows each session's changes before you commit and push.", 1],
     ["Ship it", "After your approval, QualityLayer opens the pull request with gh and follows it.", "Commit and push the branch to GitHub from the menu.", 1],
     ["Price and licence", PRICE_SUMMARY, "Free, open source under the GNU AGPL v3 licence.", 2],
   ],

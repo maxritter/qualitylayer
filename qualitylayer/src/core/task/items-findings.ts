@@ -1,12 +1,13 @@
 import type { Ctx } from "../../ctx.ts"
 import type { CrossReviewPoint } from "../config-values.ts"
-import type { Item } from "../items.ts"
+import type { Comment } from "../gate/comments.ts"
+import type { GateFile } from "../gate/gate.ts"
+import { type AnswerKind, type Item, KIND_LABEL } from "../items.ts"
 import { readRun, reviewFile } from "../review/cross.ts"
-import { makeItem, readOptionalText } from "./items-helpers.ts"
+import { clipText, FINAL, makeItem, plainText, readOptionalText } from "./items-helpers.ts"
 import { type Finding, reviewFindings } from "./review-findings.ts"
 import type { Task } from "./store.ts"
 
-export { checkFacts, noteItems } from "./items-facts.ts"
 export { reviewFindings } from "./review-findings.ts"
 
 function findingToItem(
@@ -42,20 +43,46 @@ export async function findingItems(
   ctx: Ctx,
   task: Task,
   point: CrossReviewPoint = "plan",
-): Promise<{ items: Item[]; line: string | null }> {
+): Promise<Item[]> {
   const run = await readRun(ctx, task, point)
-  if (run === null || run.state !== "done") return { items: [], line: null }
+  if (run === null || run.state !== "done") return []
   const found = reviewFindings(await readOptionalText(ctx, reviewFile(task, point)))
   const step = point === "plan" ? "plan" : "verify"
-  const taken = found.filter((finding) => finding.stance === "taken").length
-  const summary =
-    found.length === 0
-      ? "nothing to change"
-      : `${found.length} ${found.length === 1 ? "finding" : "findings"}, ${taken} taken`
-  return {
-    line: `${run.name} reviewed it: ${summary}`,
-    items: found.map((finding, index) =>
-      findingToItem(finding, { index, total: found.length, step, reviewer: run.name }),
-    ),
-  }
+  return found.map((finding, index) =>
+    findingToItem(finding, { index, total: found.length, step, reviewer: run.name }),
+  )
+}
+
+function isPlanNoteComment(c: Comment, decided: number | undefined): boolean {
+  if (c.delivered !== true || c.answer === undefined) return false
+  if (c.item !== undefined || c.build !== undefined || c.source !== undefined) return false
+  if (decided !== undefined && c.created > decided) return false
+  return c.doc !== FINAL && c.doc !== "build"
+}
+
+/**
+ * Answers to feedback stay in the document thread. They are information, never another
+ * mandatory planning choice; a new unresolved choice uses the question transport.
+ */
+export function noteItems(comments: Comment[], gate: GateFile | null | true): Item[] {
+  if (gate === null) return []
+  const decided = gate !== true && gate.decision === "approved" ? gate.decided : undefined
+  return comments
+    .filter((c) => isPlanNoteComment(c, decided))
+    .map((c) => {
+      const passage = c.quote.trim() !== ""
+      return makeItem({
+        id: `plan:note:${c.id}`,
+        step: "plan",
+        kind: "note",
+        uncounted: true,
+        blocking: false,
+        kindLabel: `${passage ? "Your comment" : KIND_LABEL.note} · answered`,
+        what: clipText(plainText(c.answer ?? ""), 220),
+        why: passage
+          ? `On “${clipText(plainText(c.quote), 90)}” you wrote: ${clipText(plainText(c.remark), 160)}`
+          : `You asked: “${clipText(plainText(c.remark), 160)}”`,
+        answers: { options: passage ? (["resolve", "reply"] as AnswerKind[]) : [] },
+      })
+    })
 }

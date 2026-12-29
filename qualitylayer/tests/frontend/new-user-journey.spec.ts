@@ -326,12 +326,11 @@ test("first task, connected tour, real approval/build and retained return", asyn
     "true",
   )
   await ready()
-  // The ring stands round the build's steps with their List or Graph switch; the card is beside them.
-  const steps = await shown(page, "[data-testid=build-page] section[aria-label=Steps]")
+  // The ring stands round the build's steps; the card is beside them.
+  const steps = await shown(page, "[data-testid=build-steps]")
   if (!steps.ring || !steps.card || !steps.unit) throw new Error("The build stop has no geometry")
   expect(steps.ring.x).toBeLessThanOrEqual(steps.unit.x)
   expect(overlap(steps.card, steps.unit)).toBe(false)
-  await expect(page.getByRole("radiogroup", { name: "Steps view" })).toBeVisible()
   await page.screenshot({ path: info.outputPath("tour-05-conversation.png") })
   // A key typed in the message box stays there; the arrows only move the tour outside editors.
   await page.getByRole("textbox", { name: /Message Claude Code/ }).focus()

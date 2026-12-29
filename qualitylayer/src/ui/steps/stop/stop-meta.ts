@@ -25,7 +25,7 @@ function sourceWords({ source }: ReviewStart): string {
 export const reviewOnlyMeta = (record: ReviewOnlyRecord): string =>
   metaLine("ready for you", `reviewed in ${record.took}`, sourceWords(record))
 
-function planLine(task: TaskDetail, callsLeft: number): string {
+function planLine(task: TaskDetail): string {
   const approve = planApproval(task)
   const review = task.helpers.find((helper) => helper.id === "review-plan")
   return metaLine(
@@ -37,10 +37,8 @@ function planLine(task: TaskDetail, callsLeft: number): string {
           locked: approve.locked,
           folding: approve.folding,
           reviewState: review?.state,
-          callsLeft,
           decision: approve.decided?.decision,
           at: approve.decided?.at,
-          outside: approvesOutside(task),
           approvedBy: task.gate?.by === "outside" ? task.gate.outside : undefined,
         }),
     undefined,
@@ -67,12 +65,8 @@ function saidByDecision(task: TaskDetail, view: StageView, line: string): boolea
 }
 
 /** Where a stop stands, as a fact of the task's first row; absent where the row says it already. */
-export function standsWords(
-  task: TaskDetail,
-  view: StageView,
-  given: { callsLeft: number; idle: boolean },
-): string | undefined {
-  const line = stopMeta(task, view, given)
+export function standsWords(task: TaskDetail, view: StageView, idle: boolean): string | undefined {
+  const line = stopMeta(task, view, idle)
   return saidByDecision(task, view, line) ? undefined : line
 }
 
@@ -90,15 +84,11 @@ function stageLine({ stage, attempt, hold }: StageView, idle: boolean): string {
   return metaLine(waits ? "waits for you" : statusWords(attempt, idle), decided, undefined)
 }
 
-export function stopMeta(
-  task: TaskDetail,
-  view: StageView,
-  { callsLeft, idle }: { callsLeft: number; idle: boolean },
-): string {
+export function stopMeta(task: TaskDetail, view: StageView, idle: boolean): string {
   // The person may read and decide already; they are not called for it yet (core/stop/drawing.ts).
   if (view.stop?.state === "open" && drawsPage(task, Date.now()))
     return metaLine("the page is being drawn", undefined, undefined)
-  if (view.surface === "plan") return planLine(task, callsLeft)
+  if (view.surface === "plan") return planLine(task)
   if (view.surface === "verify") return resultLine(task)
   const record = task.reviewOnly?.record
   if (view.surface === "review") return record ? reviewOnlyMeta(record) : "ready for you"

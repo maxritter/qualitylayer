@@ -1,4 +1,3 @@
-import { FLOW_STEPS, flowStepOf } from "../core/flow.ts"
 import { type ItemAnswer, mainAction } from "../core/items.ts"
 import type { TurnSnapshot } from "../interaction/contracts.ts"
 import type { Api, TaskDetail } from "./api.ts"
@@ -24,23 +23,6 @@ import type { StepDocument } from "./step-page/document.ts"
 import { stepBefore } from "./steps/StepQuiet.tsx"
 
 type DocContent = Awaited<ReturnType<Api["doc"]>>
-
-function deriveFormatState(task: TaskDetail, view: string, contentData: DocContent | null) {
-  const checks = contentData?.validation?.errors ?? []
-  const errors = checks.filter((e) => e.severity === "error")
-  const warnings = checks.filter((e) => e.severity === "warning")
-  const writing = viewedStep(view) === "plan" && task.stage === "plan" && pendingGate(task) === null
-  const documentRole = task.files.find((file) => file.name === view)?.role
-  const documentStep = documentRole ?? viewedStep(view)
-  const earlierStage =
-    documentStep !== null &&
-    documentStep !== undefined &&
-    FLOW_STEPS.findIndex((s) => s.id === documentStep) <
-      FLOW_STEPS.findIndex((s) => s.id === flowStepOf(task.stage))
-  const historicalFormat =
-    task.archived || task.stage === "shipped" || task.stage === "abandoned" || earlierStage
-  return { errors, warnings, writing, historicalFormat }
-}
 
 function deriveTaskNeeds(
   task: TaskDetail,
@@ -121,8 +103,8 @@ function deriveItemsAndGates(opts: {
   const oldPage = stepDoc === null
   const planPage =
     oldPage && view === fileOf(task, "plan") && task.items !== undefined && stepItems.length > 0
-  const implementPage = oldPage && view === "checkpoint" && task.timeline !== null
-  const verifyPage = oldPage && view === "verify" && task.timeline !== null
+  const implementPage = oldPage && view === "checkpoint"
+  const verifyPage = oldPage && view === "verify"
   const reviewNotes =
     viewed === "verify" &&
     (task.stage === "shipped" ||
@@ -229,7 +211,6 @@ export function deriveTaskViewState(opts: {
         }
       : null
   const additions = additionsOf(task)
-  const format = deriveFormatState(task, view, contentData)
   const needs = deriveTaskNeeds(task, view, stepDoc, statusNow)
   const items = deriveItemsAndGates({ task, view, stepDoc, readsFile, turnLayoutReady })
   const tag = taskTag(task)
@@ -249,7 +230,6 @@ export function deriveTaskViewState(opts: {
     agent,
     closed,
     backTab,
-    ...format,
     ...needs,
     ...items,
   }

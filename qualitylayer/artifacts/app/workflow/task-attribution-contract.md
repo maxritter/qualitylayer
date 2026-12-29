@@ -1,7 +1,7 @@
 # Observe the task the session joined
 
-An explicit workflow session binding names the task whose Plan, Implement and
-Verify records the agent updates, even when the native process started in a
+An explicit workflow session binding names the task whose
+records the agent updates, even when the native process started in a
 different checkout. The task keeps its recorded target checkout. Native cwd is
 path and native-message proof context; it never selects another task merely because a hook runs there.
 CLI execution retains its existing explicit-checkout behavior. A recorded
@@ -37,13 +37,3 @@ the native record must still prove the person’s words.
 Hook path interpretation stays in native cwd, while Git and edit journals use
 the bound task checkout. Only B's attributable changes enter B's App view. The
 existing file/commit evidence and permission boundaries remain in force.
-
-The 17 November compiled-App proof covers same-session and fresh-session
-Plan → Implement → Verify journeys, exact B native file receipts, B shell hints
-under existing evidence limits, progress, live outside status and priced costs
-through reload. Installed prompt/live/activity hooks run under an owned process
-with synthetic native records; this is not a paid provider/model session. The
-actual CLI also refuses full active storage without replacing its previous
-binding, build lead or session. App Model `task-attribution-parity.json` binds
-this repair to the compiled source and captures; unrelated planned page gaps
-remain unchanged.

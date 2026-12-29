@@ -12,7 +12,8 @@ import type { TaskDetail } from "../../src/server/api.ts"
 import { findChrome, pairedUrl } from "../helpers/chrome.ts"
 import { chromium } from "../helpers/chromium.ts"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
-import { runAgent, SCRIPTED_PLAN } from "../helpers/scriptedAgent.ts"
+import { runAgent } from "../helpers/scriptedAgent.ts"
+import { TASK_PLAN } from "../helpers/taskDocs.ts"
 import { ensureBuilt, tmpRepo } from "../helpers/tmpRepo.ts"
 import { webExpect as browserExpect } from "../helpers/webExpect.ts"
 
@@ -29,6 +30,8 @@ test("one App approval accepts the displayed Review through harmless late bookke
   try {
     const second = join(realpathSync(repo.root), "second")
     await repo.git(["init", "--quiet", "-b", "main", second])
+    const identity = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
+    await repo.git([...identity, "commit", "--quiet", "--allow-empty", "-m", "start"], second)
     const inSecond = async (text: string) => {
       await Bun.write(join(second, "usage.ts"), text)
       await repo.git(["add", "usage.ts"], second)
@@ -36,7 +39,7 @@ test("one App approval accepts the displayed Review through harmless late bookke
     await inSecond("export const usage = 1\n")
     const trace = await runAgent(repo, "add a --version flag to the cli", {
       build: true,
-      plan: SCRIPTED_PLAN.replace("### In scope\n", `$&\n- **Repository:** \`${second}\`\n`),
+      plan: TASK_PLAN.replace("## Done means\n", `- **Repository:** \`${second}\`\n\n$&`),
       gate: (target) => (target === "final" ? "leave" : "approve"),
     })
     console.log(
@@ -50,7 +53,6 @@ test("one App approval accepts the displayed Review through harmless late bookke
     // The change in the Plan's second repository is part of what the pass covers: a commit moves no byte
     // of it, a later edit withdraws the pass, and the judged bytes bring it back.
     const mode = () => readVerifyMode(realCtx({ env: repo.env, cwd: repo.repo }), task)
-    const identity = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
     await repo.git([...identity, "commit", "--quiet", "-m", "usage"], second)
     expect(await mode()).toBe("yours")
     await inSecond("export const usage = 2\n")
@@ -145,7 +147,8 @@ test("one App approval accepts the displayed Review through harmless late bookke
     expect(await gateRevision(ctx, task, "final")).toBe(before.gate.revision)
     expect((await read()).stage).toBe("shipped")
     expect(posts).toBe(1)
-    expect(await Bun.file(review).text()).toContain("A later Review clarification.")
+    // The file is written from the records again, and what was shown before the commit there still is.
+    expect(await Bun.file(review).text()).not.toContain("not shown")
     await browserExpect(page.getByText(/Read the current Review, then approve again/)).toHaveCount(
       0,
     )

@@ -6,7 +6,7 @@ const faq = (question: string, answer: string, links?: Faq["links"]): Faq => ({ 
 
 export const FAQS: Faq[] = [
   faq("Can I use my existing agents and subscriptions?", "Yes. Use your coding agent's existing login or API key. QualityLayer adds no AI usage bill."),
-  faq("How is this different from plan mode?", "Plan mode ends with a plan. QualityLayer goes on after you approve it: your agent builds the change test first, your checks run, and you get a second page with the result and how it was proven."),
+  faq("How is this different from plan mode?", "Plan mode ends with a plan. QualityLayer goes on after you approve it: your agent builds and tests the change, your checks run, and you get a second page with the result and how it was proven."),
   faq(
     "Where do my code and plans live?",
     "QualityLayer keeps pages, plans and evidence as files in your project, and they stay there until you share them. It doesn’t host your code or project work. Your coding agent sends context to its provider under your own account and settings.",

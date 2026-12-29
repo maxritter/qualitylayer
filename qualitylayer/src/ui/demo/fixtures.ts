@@ -1,19 +1,19 @@
 import type { NativeAgent } from "../../core/agents/ids.ts"
 import { NAMES, STEPS, taskFiles } from "../../core/docs/names.ts"
 import { FLOW_STEPS } from "../../core/flow.ts"
-import { implementPrompt } from "../../core/handoff/prompt.ts"
-import type { Item } from "../../core/items.ts"
 import type { PullRequestLife } from "../../core/ship/pr-words.ts"
 import type { DocSections } from "../../server/doc-sections-split.ts"
 import type { Project, TaskDetail } from "../api.ts"
 import { bugAt } from "./bug-task.ts"
-import { demoSlices, PR_DESCRIPTION, storyDocuments, writtenSteps } from "./documents.ts"
+import { PR_DESCRIPTION, storyDocuments, writtenSteps } from "./documents.ts"
 import { NO_FACTORY, ON_STANDARD } from "./identity.ts"
-import { BUG_STATES, BUG_TASK, type DemoVariant, SMALL_TASK } from "./items.ts"
-import { exportReview, ME } from "./person.ts"
+import { BUG_STATES, BUG_TASK, type DemoVariant, LONG_TASK, SMALL_TASK } from "./items.ts"
+import { ME } from "./person.ts"
+import { resultOf } from "./result.ts"
+import { agreementText } from "./step-text.ts"
+import { implementStart } from "./task/base.ts"
 import { demoTask, taskSections } from "./task/index.ts"
 import { stepPage } from "./task/page.ts"
-import { exportTimeline, tokensTimeline, webhookTimeline } from "./timeline.ts"
 import { modeOfStage, verifyModeField } from "./verify-mode.ts"
 
 export const PROJECTS: Project[] = [
@@ -30,62 +30,12 @@ export const LONG_PROJECT: Project = {
   paths: ["/demo/enterprise/billing-and-invoicing-platform-monorepo/packages/services"],
   lastSeen: 0,
 }
-const LONG_TASK = "monorepo~long-names"
 
-/** The slices of a demo task as the Implement view lists them; `all` ticks every box (a finished build). */
-function slicesOf(id: string, all = false): TaskDetail["slices"] {
-  return demoSlices(id).map((s) => ({
-    n: s.n,
-    title: s.title,
-    validation: s.validation,
-    tasks: s.tasks.map(([taskId, title], index) => ({
-      id: taskId,
-      title,
-      checked: all || index < s.done,
-    })),
-    checkpoint: s.risky !== undefined,
-    approved: all || s.done === s.tasks.length,
-  }))
-}
-
-/** What the scaling rules applied to a demo task's slices, as the CLI says it at the Implement start. */
-function flowOf(id: string): { flow: NonNullable<TaskDetail["flow"]>; line: string } {
-  return {
-    flow: {
-      researchHelpers: false,
-      security: id === "queue" || id === "sso",
-      planReview: "second-opinion",
-      changeSecondOpinion: false,
-      splitProposal: false,
-    },
-    line: "Flow: built in this session · working-tree verification before review.",
-  }
-}
-
-/** The Implement start's prompt per agent: the CLI's own words (core/handoff/prompt.ts). */
-function implementStart(id: string, slug: string): NonNullable<TaskDetail["implementStart"]> {
-  const slices = demoSlices(id)
-  const size = { slices: slices.length, tasks: slices.reduce((n, s) => n + s.tasks.length, 0) }
-  const { line } = flowOf(id)
-  const names: Record<string, string> = {
-    "claude-code": "Claude Code",
-    codex: "Codex",
-    unknown: "Other agent",
-  }
-  return {
-    ...size,
-    flowLine: line,
-    agents: ["claude-code", "codex", "unknown"].map((agent) => {
-      const start = implementPrompt({ slug }, agent, line, size)
-      return {
-        agent: agent === "unknown" ? "other" : agent,
-        name: names[agent] ?? agent,
-        prompt: start.prompt,
-        advice: start.advice,
-      }
-    }),
-  }
-}
+/** Who builds a demo task when nobody chose otherwise: no helpers, no reviewers beside the Plan's second opinion. */
+const flowOf = (id: string): NonNullable<TaskDetail["flow"]> => ({
+  planReview: id === "sso",
+  changeSecondOpinion: false,
+})
 
 function task(id: string, title: string, patch: Partial<TaskDetail>): TaskDetail {
   const stage = patch.stage ?? "plan"
@@ -101,13 +51,7 @@ function task(id: string, title: string, patch: Partial<TaskDetail>): TaskDetail
   const written = new Set<string>(writtenSteps(id))
   const texts = storyDocuments(id)
   const files = taskFiles(projectName, slug, type, (role) => written.has(role))
-  // The build has its slices once the Plan is approved: Implement and later.
   const planned = stage === "implement" || stage === "verify" || stage === "shipped"
-  const built = written.has("implement") || stage === "shipped"
-  const finished = stage === "verify" || stage === "shipped"
-  const slices = planned ? slicesOf(id, finished) : []
-  const total = slices.reduce((n, s) => n + s.tasks.length, 0)
-  const checked = slices.reduce((n, s) => n + s.tasks.filter((t) => t.checked).length, 0)
   const shipped = patch.closing?.shipped
   return {
     ...ON_STANDARD,
@@ -137,17 +81,12 @@ function task(id: string, title: string, patch: Partial<TaskDetail>): TaskDetail
       since: time - 4 * 60_000,
       checkout: "/demo/acme/payments",
     },
-    progress: built ? { checked, total, slices: slices.length } : null,
     helpers: [],
     action: null,
     waitingSince: null,
     closing: null,
-    slices,
-    quality: [],
-    flow: planned ? flowOf(id).flow : null,
-    implementStart: planned ? implementStart(id, slug) : null,
-    timeline: null,
-    buildLog: null,
+    flow: planned ? flowOf(id) : null,
+    implementStart: planned ? implementStart(slug) : null,
     docs: FLOW_STEPS.map((step) => ({
       name: NAMES[step.id],
       label: step.label,
@@ -159,14 +98,18 @@ function task(id: string, title: string, patch: Partial<TaskDetail>): TaskDetail
     comments: [],
     events: [],
     prDescription: null,
-    verification: [],
     showMe: [],
     evidence: [],
-    review: null,
+    pr: null,
     me: ME,
     ...patch,
   }
 }
+
+/** The build began so many minutes ago. */
+const building = (minutes: number): Pick<TaskDetail, "events"> => ({
+  events: [{ event: "stage", from: "plan", to: "implement", ts: Date.now() - minutes * 60_000 }],
+})
 
 /** A gate on a step's file, or the final one. */
 const gate = (target: string, targets?: string[]) => ({
@@ -204,6 +147,7 @@ function extraTasks(variant: DemoVariant): TaskDetail[] {
           {
             project: LONG_PROJECT.id,
             stage: "implement",
+            ...building(12),
             session: {
               agent: "claude-code",
               phase: "implement",
@@ -344,24 +288,23 @@ export function makeTasks(variant: DemoVariant = {}): TaskDetail[] {
         {
           id: "c2",
           doc: NAMES.plan,
-          quote: "Payment capture stays on the legacy client until the last slice",
-          remark:
-            "Agree. Make the last slice risky, so a checkpoint tries a capture before it ships.",
+          quote: "Payment capture stays on the legacy client until every other type has moved",
+          remark: "Agree. Try one real capture before it moves.",
           created: Date.now(),
         },
         {
           id: "c3",
           doc: NAMES.plan,
-          quote: "Dead-letter handling is out of scope",
+          quote: "Dead-letter handling stays on the existing page",
           remark: "Fine, but add it to the task as a follow-up so it is not lost.",
           created: Date.now(),
         },
       ],
     }),
-    // Checkpoint 1 failed two runs: the agent tries a different fix and the build goes on; nothing waits for you.
     task("webhook", "Webhook retries", {
       branch: "webhook-retries",
       stage: "implement",
+      ...building(22),
       session: {
         agent: "claude-code",
         phase: "implement",
@@ -370,7 +313,6 @@ export function makeTasks(variant: DemoVariant = {}): TaskDetail[] {
         since: Date.now() - 22 * 60_000,
         checkout: "/demo/acme/payments",
       },
-      timeline: webhookTimeline(),
     }),
     // The Plan is approved and no build has started: the Implement start waits.
     task("invoice", "Invoice PDF totals", {
@@ -386,113 +328,26 @@ export function makeTasks(variant: DemoVariant = {}): TaskDetail[] {
       stage: "verify",
       action: "final",
       gate: gate("final"),
-      timeline: exportTimeline(),
+      ...resultOf("export", "open"),
       prDescription: PR_DESCRIPTION,
-      review: exportReview(),
-      iterations: 2,
-      // The review failed, the build session fixed it test first, and the recheck passed. The grammar is the judge's.
-      verification: [
-        {
-          n: 1,
-          result: "fail",
-          judge: "Codex",
-          verdicts: [
-            { verdict: "PASS", kind: "check", subject: "", text: "`npm test` exit 0 · 186 pass" },
-            {
-              verdict: "FAIL",
-              kind: "review",
-              subject: "",
-              text: "`retryAfter` rounds down: 0.4 s before a window closes, a refused export says `Retry-After: 0` — `api/ratelimit/budget.ts:22`",
-            },
-            {
-              verdict: "MISSING",
-              kind: "dod",
-              subject: "T6",
-              text: "A failed save keeps the value and offers Try again: no test or observation covers it",
-            },
-          ],
-        },
-        {
-          n: 2,
-          result: "pass",
-          judge: "Codex",
-          verdicts: [
-            { verdict: "PASS", kind: "check", subject: "", text: "`npm run typecheck` exit 0" },
-            { verdict: "PASS", kind: "check", subject: "", text: "`npm test` exit 0 · 190 pass" },
-            {
-              verdict: "PASS",
-              kind: "scenario",
-              subject: "1",
-              text: "Sixty 200s, then 429 with Retry-After: 17 — `evidence/it2-scenario-1.txt`",
-            },
-            {
-              verdict: "PASS",
-              kind: "scenario",
-              subject: "2",
-              text: "A raised limit applied to the next export — `evidence/it2-scenario-2.txt`",
-            },
-            {
-              verdict: "PASS",
-              kind: "acceptance",
-              subject: "A1",
-              text: "Replaying May's script, the reports database's p95 stayed at 38 ms — `evidence/it2-acceptance.txt`",
-            },
-            {
-              verdict: "PASS",
-              kind: "dod",
-              subject: "T5",
-              text: "a raised limit applies at once; free plan gets 20",
-            },
-            {
-              verdict: "PASS",
-              kind: "dod",
-              subject: "T6",
-              text: "a failed save keeps the value and offers Try again",
-            },
-            {
-              verdict: "PASS",
-              kind: "review",
-              subject: "",
-              text: "security, bugs at the minute's edge, test quality: nothing found",
-            },
-          ],
-        },
-      ],
-      evidence: ["it2-scenario-1.txt", "it2-scenario-2.txt", "it2-acceptance.txt"],
+      evidence: ["export-1.png"],
     }),
     task("sso", "SSO group sync", {
       branch: "sso-group-sync",
       project: "web",
-      // The first checking round found one point open, the second passed it: the person reviews.
       stage: "verify",
       action: "final",
       gate: gate("final"),
       session: waitingSession("antigravity", "verify", "/demo/acme/web", 11),
-      iterations: 2,
-      verification: [1, 2].map((n) => ({
-        n,
-        result: n === 1 ? "fail" : "pass",
-        judge: "Codex",
-        verdicts: [
-          {
-            verdict: n === 1 ? "fail" : "pass",
-            kind: "scenario",
-            subject: "Removed group",
-            text:
-              n === 1
-                ? "A removed group still grants access after the sync."
-                : "A removed group grants no access after the sync.",
-          },
-        ],
-      })),
+      ...resultOf("sso", "open"),
     }),
     task("tokens", "Design tokens sync", {
       branch: "design-tokens-sync",
       project: "web",
       stage: "implement",
-      timeline: tokensTimeline(),
+      ...building(38),
       session: {
-        agent: "opencode",
+        agent: "copilot",
         phase: "implement",
         state: "busy",
         heartbeat: Date.now(),
@@ -506,13 +361,10 @@ export function makeTasks(variant: DemoVariant = {}): TaskDetail[] {
           state: "running",
           started: Date.now() - 4 * 60_000,
           typical: 420_000,
-          line: "writing the failing test for the swatch contrast",
+          line: "Checks the contrast of every swatch in the style guide",
           at: Date.now(),
         },
       ],
-      buildLog: {
-        deviations: "No deviations from the approved Plan.",
-      },
     }),
     task("reindex", "Search reindex", {
       branch: null,
@@ -572,6 +424,7 @@ export function makeTasks(variant: DemoVariant = {}): TaskDetail[] {
       branch: "audit-log-filters",
       pullRequest: AUDIT_PULL_REQUEST,
       stage: "shipped",
+      ...resultOf("audit", "decided"),
       closing: {
         shipped: new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10),
         slices: 3,
@@ -587,7 +440,7 @@ export function makeTasks(variant: DemoVariant = {}): TaskDetail[] {
       stage: "shipped",
       closing: {
         shipped: new Date().toISOString().slice(0, 10),
-        slices: 2,
+        slices: 0,
         firstPass: true,
         touched: ["invoices/preview-cache.ts", "tests/invoices/preview-cache.test.ts"],
         how: "PR #419",
@@ -601,7 +454,7 @@ export function makeTasks(variant: DemoVariant = {}): TaskDetail[] {
       stage: "shipped",
       closing: {
         shipped: new Date(Date.now() - 86_400_000).toISOString().slice(0, 10),
-        slices: 1,
+        slices: 0,
         firstPass: true,
         touched: ["api/ratelimit/refuse.ts", "tests/api/refuse.test.ts"],
         how: "PR #428",
@@ -670,70 +523,11 @@ const WIREFRAME = "orders-options"
 /** The second artifact of the product task: a page taller than a preview, which scrolls in it. */
 const TALL_PAGE = "orders-page"
 
-/**
- * A product task's Plan after its first batch: the problem, the success measure and the first
- * release are settled, and the wireframe of the list stands under Interface before the agent writes
- * the approach.
- */
-const PRODUCT_PLAN = `---
-type: feature
-layout: three
-stage: plan
----
-
-# Orders keep their place
-
-## Summary
-
-Going back from an order lands on the same page of the list, with the same row in view.
-
-**Size:** not sized yet
-**Trust boundary:** none
-
-## Success measure
-
-Going back from an order shows the same page of the list with the same row in view, in under a second.
-
-## Problem
-
-Someone who opens an order and goes back lands on the first page of the list. In a list of hundreds that means paging and scrolling all over again, several times a day.
-
-## Done means
-
-### 1. The list keeps its place.
-
-Going back from an order shows the same page, the same filters and the same row in view.
-
-| Step | Action | Expected |
-|---|---|---|
-| A1 | Open page 3 of the filtered list, open an order, go back | page 3, the same filters, the opened row in view |
-
-### 2. A new visit starts at the top.
-
-Opening the list from the menu shows the first page, as it does today.
-
-| Step | Action | Expected |
-|---|---|---|
-| A2 | After A1, open the list from the menu | the first page, no filters |
-
-Runs as: a browser script on the running App
-
-## Scope
-
-### In scope
-
-- Page, filters and the opened row, for the open tab.
-
-### Out of scope
-
-- Remembering the place across days or devices.
-- Changing what the list shows or how it sorts.
-
-## First release
-
-The list remembers its page, its filters and the order that was opened, for as long as the tab stays open.
-
-## Interface
+/** A product task's Plan after its first questions: the wireframes stand in it before the page is drawn. */
+const PRODUCT_PLAN = agreementText({
+  title: "Orders keep their place",
+  type: "feature",
+  summary: `Going back from an order lands on the same page of the list, with the same row in view.
 
 Two ways to lay out the list, drawn as grey boxes: the left keeps the page controls above the rows, the right pins them to the bottom of the window.
 
@@ -743,16 +537,21 @@ Two ways to lay out the list, drawn as grey boxes: the left keeps the page contr
 The same list as a full page, with the controls open and every row it shows:
 
 <!-- ql:artifact ${TALL_PAGE} -->
-<!-- /ql:artifact -->
-
-## Decided with you
-
-<!-- ql:decided-by-you -->
-- Plan · What is the problem? — Losing the place in a long list
-- Plan · How will we know it works? — Back lands on the row you left
-- Plan · What ships first? — Page, filters and row, for the open tab
-<!-- /ql:decided-by-you -->
-`
+<!-- /ql:artifact -->`,
+  done: [
+    "Going back from an order shows the same page, the same filters and the same row in view.",
+    "Opening the list from the menu shows the first page, as today.",
+  ],
+  out: ["Remembering the place across days or devices", "What the list shows and how it sorts"],
+  decisions: [],
+  decided: [
+    ["What is the problem?", "Losing the place in a long list"],
+    ["How will we know it works?", "Back lands on the row you left"],
+    ["What ships first?", "Page, filters and row, for the open tab"],
+  ],
+  reviews: "Not read by a second agent yet.",
+  checks: ["npm test"],
+})
 
 /** The wireframe's page: grey boxes with real labels and two screens side by side, as \`artifact new --wire\` writes it. */
 export const PRODUCT_WIREFRAME = `<!doctype html>
@@ -830,20 +629,6 @@ export function productSections(name: string): DocSections | undefined {
 export const productDocument = (name: string): string | undefined =>
   name === PRODUCT_PLAN_FILE ? PRODUCT_PLAN : undefined
 
-/** An orders page's item, as the Plan makes one for each `ql:artifact` marker. */
-const orderPageItem = (name: string, what: string): Item => ({
-  id: `plan:artifact:${name}`,
-  step: "plan",
-  family: "look",
-  kind: "mockup",
-  kindLabel: "Mockup",
-  what,
-  answers: { options: ["agree", "change"] },
-  blocking: false,
-  state: "settled",
-  media: { kind: "artifact", name: `artifacts/${name}.html` },
-})
-
 function productTask(now: number): TaskDetail {
   const base = demoTask("plan-reading", now)
   const files = PRODUCT_FILES
@@ -859,7 +644,7 @@ function productTask(now: number): TaskDetail {
     files,
     docs: base.docs.map((doc) => ({ ...doc, exists: doc.name === PRODUCT_PLAN_FILE })),
     pages: STEPS.map((step) => stepPage(step, step === "plan" ? PRODUCT_PLAN : null)),
-    items: [orderPageItem(WIREFRAME, "Orders options"), orderPageItem(TALL_PAGE, "Orders page")],
+    items: [],
     openItems: 0,
     helpers: [],
     flow: null,

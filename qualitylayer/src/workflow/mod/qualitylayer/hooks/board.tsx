@@ -1,7 +1,7 @@
 // @ts-nocheck: typed by Claude Code's own declarations; `claude plugin validate` and `claude plugin test` check it.
 import type { Board, BoardPartKey, BoardRow } from '../types'
 import { age } from './board-model'
-import { drawBar, type Palette } from './palette'
+import type { Palette } from './palette'
 
 /** What every row of All tasks draws with. */
 export type Kit = { ui: any; palette: Palette; clock: number; surface: unknown; columns: number }
@@ -74,14 +74,8 @@ function needRow(actions: BoardActions, kit: Kit, row: BoardRow) {
 }
 
 const runRow = (kit: Kit, row: BoardRow) => {
-  const { Box, Text } = kit.ui
+  const { Text } = kit.ui
   const ink = kit.palette.agents.ink
-  const end = (
-    <Box flexShrink={0} paddingLeft={2}>
-      {row.progress !== null ? <Text>{drawBar(kit.ui, kit.palette.agents, row.progress)}{'  '}</Text> : null}
-      <Text dimColor>{ago(kit, row.since)}</Text>
-    </Box>
-  )
   const words = (
     <Text>
       {row.agent !== null ? <Text><Text bold>{row.agent}</Text><Text dimColor> · </Text></Text> : null}
@@ -90,7 +84,7 @@ const runRow = (kit: Kit, row: BoardRow) => {
   )
   return rowLines(kit, {
     key: `run-${row.id}`,
-    top: [<Text color={ink}>◐ </Text>, titled(kit, row.link, row.title), end],
+    top: [<Text color={ink}>◐ </Text>, titled(kit, row.link, row.title), dimRight(kit, ago(kit, row.since))],
     row,
     words,
   })

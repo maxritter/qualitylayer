@@ -9,6 +9,8 @@ import { type DonePoint, doneMeansOf } from "../docs/done-means.ts"
 import { screenRows } from "../review/screens.ts"
 import { readStepRuns } from "../step-proof.ts"
 import { readEvents, type Task } from "../task/store.ts"
+import type { VerdictEntry } from "../verdicts.ts"
+import { pointVerdicts } from "./reviews.ts"
 import {
   type Attempt,
   attempt,
@@ -16,6 +18,7 @@ import {
   codeNow,
   keepOutput,
   type PointRun,
+  ranOn,
   readPointRuns,
   savePointRun,
 } from "./runs.ts"
@@ -34,13 +37,20 @@ export type PointState = {
   left?: string
 }
 
+const reviewerProof = ({ verdict, text, evidence }: VerdictEntry): PointProof => ({
+  by: "reviewer",
+  verdict: verdict === "pass" || verdict === "user" ? verdict : "fail",
+  text,
+  ...(evidence !== undefined ? { evidence } : {}),
+})
+
 /** The command that proves a point, as it last ran. */
 const commandProof = (run: PointRun, now: CodeNow): PointProof => ({
   by: "command",
   command: run.command,
   exit: run.exit,
   log: run.log,
-  current: run.code !== null && run.code === now.code,
+  current: ranOn(run, now),
 })
 
 /**
@@ -77,11 +87,12 @@ async function leftPoints(ctx: Ctx, task: Task): Promise<Map<unknown, string>> {
 export async function pointStates(ctx: Ctx, task: Task): Promise<PointState[]> {
   const points = await doneMeansOf(ctx, task)
   if (points.length === 0) return []
-  const [now, runs, rows, left] = await Promise.all([
+  const [now, runs, rows, left, verdicts] = await Promise.all([
     codeNow(ctx, task),
     readPointRuns(ctx, task),
     screenRows(ctx, task),
     leftPoints(ctx, task),
+    pointVerdicts(ctx, task),
   ])
   return Promise.all(
     points.map(async (point): Promise<PointState> => {
@@ -97,7 +108,11 @@ export async function pointStates(ctx: Ctx, task: Task): Promise<PointState[]> {
             ]
           : [],
       )
+      const ruled = verdicts.findLast(
+        ({ n, outcome }) => n === point.n && outcome === point.outcome,
+      )
       const proof = [
+        ...(ruled === undefined ? [] : [reviewerProof(ruled.entry)]),
         ...(last ? [commandProof(last, now)] : await stepProof(ctx, task, point)),
         ...files,
       ]
@@ -134,7 +149,7 @@ export async function recordPoint(
   const at = ctx.clock.now()
   const run = { point: point.n, asked: point.outcome, command, exit: ran.exit, at, log, ...on }
   await savePointRun(ctx, task, run)
-  return { by: "command", command, exit: ran.exit, log, current: on.code !== null }
+  return { by: "command", command, exit: ran.exit, log, current: ranOn(on, on) }
 }
 
 /** Run `command` in the checkout and keep its result as the proof of point `n`. */

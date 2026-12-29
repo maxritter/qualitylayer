@@ -2,15 +2,33 @@
 // export under review. Illustrative content only.
 
 import { lineTotal } from "../../core/review/line-counts.ts"
-import type { WalkFile, WalkSlice, Walkthrough } from "../../core/review/walkthrough.ts"
+import type { Walkthrough } from "../../core/review/walkthrough.ts"
 import type { Changes } from "../api.ts"
 import { type Change, changeDiff, changeRows } from "./task/diffs.ts"
 
-/** The Bugfix story: the export reads its orders in blocks and sends each one at once. */
+/** The Bugfix story, in the order it was written: the export reads its orders in blocks and sends each one at once. */
 export const EXPORT_FIX: Change[] = [
   {
+    path: "tests/export/large-export.test.ts",
+    added: `
+import { expect, test } from "vitest"
+import { orders, request } from "../fixtures/harbor-supply.ts"
+
+test("a 120,000-order export downloads completely", async () => {
+  await orders.create(120_000)
+  const file = await request("/orders/export.csv")
+  expect(file.lines).toBe(120_001)
+})
+
+test("a small export has the same columns in the same order", async () => {
+  await orders.create(50)
+  const file = await request("/orders/export.csv")
+  expect(file.header).toBe("Order,Date,Customer,Total")
+})
+`,
+  },
+  {
     path: "src/export/read-orders.ts",
-    tasks: ["T2"],
     hunks: [
       {
         at: [1, 1],
@@ -39,7 +57,6 @@ export const EXPORT_FIX: Change[] = [
   },
   {
     path: "src/export/csv.ts",
-    tasks: ["T3"],
     hunks: [
       {
         at: [12, 12],
@@ -59,33 +76,12 @@ export const EXPORT_FIX: Change[] = [
       },
     ],
   },
-  {
-    path: "tests/export/large-export.test.ts",
-    tasks: ["T1"],
-    added: `
-import { expect, test } from "vitest"
-import { orders, request } from "../fixtures/harbor-supply.ts"
-
-test("a 120,000-order export downloads completely", async () => {
-  await orders.create(120_000)
-  const file = await request("/orders/export.csv")
-  expect(file.lines).toBe(120_001)
-})
-
-test("a small export has the same columns in the same order", async () => {
-  await orders.create(50)
-  const file = await request("/orders/export.csv")
-  expect(file.header).toBe("Order,Date,Customer,Total")
-})
-`,
-  },
 ]
 
 /** The small change: an invoice carries the date of the customer's own time zone. */
 const INVOICE_DATES: Change[] = [
   {
     path: "services/invoicing/src/dates.ts",
-    tasks: ["T1"],
     added: `
 import type { Account } from "@acme/billing"
 
@@ -100,7 +96,6 @@ export function invoiceDate(made: Date, account: Pick<Account, "timeZone">): str
   },
   {
     path: "services/invoicing/src/pdf/header.ts",
-    tasks: ["T2"],
     hunks: [
       {
         at: [14, 14],
@@ -115,7 +110,6 @@ export function invoiceDate(made: Date, account: Pick<Account, "timeZone">): str
   },
   {
     path: "apps/web/src/invoices/InvoicePage.tsx",
-    tasks: ["T3"],
     hunks: [
       {
         at: [31, 31],
@@ -130,7 +124,6 @@ export function invoiceDate(made: Date, account: Pick<Account, "timeZone">): str
   },
   {
     path: "tests/invoicing/dates.test.ts",
-    tasks: ["T4"],
     added: `
 import { expect, test } from "vitest"
 import { invoiceDate } from "../../services/invoicing/src/dates.ts"
@@ -153,7 +146,6 @@ test("without a time zone the date stays in UTC and says so", () => {
 export const USAGE_EXPORT: Change[] = [
   {
     path: "src/billing/export/totals.ts",
-    tasks: [],
     hunks: [
       {
         at: [38, 38],
@@ -175,7 +167,6 @@ export const USAGE_EXPORT: Change[] = [
   },
   {
     path: "src/billing/export/range.ts",
-    tasks: [],
     hunks: [
       {
         at: [10, 10],
@@ -196,7 +187,6 @@ export const USAGE_EXPORT: Change[] = [
   },
   {
     path: "src/billing/export/csv.ts",
-    tasks: [],
     added: `
 import { averageOf } from "./totals.ts"
 import type { UsageRow } from "./rows.ts"
@@ -212,7 +202,6 @@ export function usageCsv(rows: UsageRow[]): string {
   },
   {
     path: "src/billing/export/route.ts",
-    tasks: [],
     added: `
 import { requireOwnerOrFinance } from "../../auth/roles.ts"
 import { isOpenMonth, monthRange } from "./range.ts"
@@ -230,7 +219,6 @@ export function exportRoutes(router: Router): void {
   },
   {
     path: "apps/admin/src/accounts/ExportUsage.tsx",
-    tasks: [],
     added: `
 export function ExportUsage({ account, month }: { account: string; month: string }) {
   return (
@@ -243,7 +231,6 @@ export function ExportUsage({ account, month }: { account: string; month: string
   },
   {
     path: "tests/billing/usage-export.test.ts",
-    tasks: [],
     added: `
 import { expect, test } from "vitest"
 import { accountWith, exportOf } from "../fixtures/usage.ts"
@@ -261,87 +248,23 @@ test("the amounts match the invoice to the cent", async () => {
   },
 ]
 
-const EMPTY: Omit<Walkthrough, "totals" | "slices"> = {
-  counted: true,
-  acceptance: { run: null, mode: null, steps: [] },
-  screens: [],
-  why: { sentence: "" },
-  changed: "",
-  points: [],
-  planDecisions: [],
-  decided: [],
-  fixes: [],
-  documents: [],
-  notDoing: { plan: [], otherFiles: [], otherCommits: [] },
-  checked: { lanes: [] },
-  ship: { branch: "", base: "main", pr: null, shipped: false },
-}
+/** The bug's fix. */
+export const exportFixWalkthrough = (): Walkthrough => ({ files: changeRows(EXPORT_FIX) })
 
-const totalsOf = (files: WalkFile[], slices: number, commits: number) => ({
-  commits,
-  files: files.length,
-  additions: lineTotal(files, "additions"),
-  deletions: lineTotal(files, "deletions"),
-  slices,
-  tasks: 0,
-})
+/** The small change. */
+export const invoiceDatesWalkthrough = (): Walkthrough => ({ files: changeRows(INVOICE_DATES) })
 
-/** The fix as the code viewer reads it: the failing test first, then the fix. */
-export function exportFixWalkthrough(
-  steps: readonly { title: string; words: string }[],
-): Walkthrough {
-  const files = changeRows(EXPORT_FIX)
-  const slices = steps.map((step, at): WalkSlice => {
-    const own = files.filter((file) => file.path.startsWith("tests/") === (at === 0))
-    return {
-      n: at + 1,
-      title: step.title,
-      summary: step.words,
-      tasks: [{ id: `T${at + 1}`, title: step.title, done: true }],
-      decisions: [],
-      files: own,
-      additions: lineTotal(own, "additions"),
-      deletions: lineTotal(own, "deletions"),
-      commits: 1,
-    }
-  })
-  return { ...EMPTY, totals: totalsOf(files, steps.length, 1), slices }
-}
-
-const DATE_TASKS = [
-  "Find the day an invoice was made, where the customer is",
-  "Print it in the PDF",
-  "Show it on the invoice page",
-  "Keep it with a test for Tokyo, Berlin and no time zone",
-]
-
-/** The small change's one step. */
-export function invoiceDatesWalkthrough(): Walkthrough {
-  const files = changeRows(INVOICE_DATES)
-  const step: WalkSlice = {
-    n: 1,
-    title: "Show the customer's own date in all three places",
-    summary: "The page, the PDF and the email ask one function for the date.",
-    tasks: DATE_TASKS.map((title, at) => ({ id: `T${at + 1}`, title, done: true })),
-    decisions: [],
-    files,
-    additions: lineTotal(files, "additions"),
-    deletions: lineTotal(files, "deletions"),
-    commits: 1,
-  }
-  return { ...EMPTY, totals: totalsOf(files, 1, 1), slices: [step] }
-}
-
-/** Somebody's change, or the person's own branch, as a review reads it: no steps, one list of files. */
-export function usageExportWalkthrough(): Walkthrough {
-  const files = changeRows(USAGE_EXPORT)
-  return { ...EMPTY, totals: totalsOf(files, 0, 4), slices: [], decided: files }
-}
+/** Somebody's change, or the person's own branch, as a review reads it. */
+export const usageExportWalkthrough = (): Walkthrough => ({ files: changeRows(USAGE_EXPORT) })
 
 export const usageExportStats = () => {
-  const { totals } = usageExportWalkthrough()
-  const { commits, files, additions, deletions } = totals
-  return { commits, files, additions: additions ?? 0, deletions: deletions ?? 0 }
+  const { files } = usageExportWalkthrough()
+  return {
+    commits: 4,
+    files: files.length,
+    additions: lineTotal(files, "additions") ?? 0,
+    deletions: lineTotal(files, "deletions") ?? 0,
+  }
 }
 
 export const smallDiff = (path: string): string | undefined =>
@@ -351,7 +274,7 @@ export const smallDiff = (path: string): string | undefined =>
 export const changesOf = (walk: Walkthrough): Changes => ({
   base: "demo-base",
   head: "demo-build",
-  files: [...walk.slices.flatMap((slice) => slice.files), ...walk.decided]
+  files: walk.files
     .filter((file) => !file.path.includes("/generated/"))
     .map(({ path, status, additions, deletions }) => ({ path, status, additions, deletions })),
   commits: [],

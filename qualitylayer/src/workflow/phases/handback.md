@@ -1,8 +1,0 @@
-# Hand back: this request does not need QualityLayer
-
-The person asked for a plain prompt, so this task is closed and keeps its Plan file and the prompt in its
-history. Say in one line why it does not need QualityLayer, write a concise prompt for a plain agent (the
-outcome, the files, the check that proves it; for a bug, the failing test first) and ask in the App
-(`qualitylayer question ask`), with **Run it here** (do the change in this session, outside QualityLayer)
-as your recommendation; **Copy it** (print the prompt alone in a code block and stop); **Use QualityLayer
-anyway** (`qualitylayer task start "<words>" --title "<name>"`, with `--type bug` for a bug).

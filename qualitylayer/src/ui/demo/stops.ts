@@ -17,25 +17,47 @@ import type { DemoPageKey } from "./pages/index.ts"
 
 type Evidence = ProofRow["evidence"]
 
-/** One result of a story: what it says, how it is proven, and what shows it once it is. */
-export type DemoPoint = { n: number; title: string; how: string; evidence: Evidence }
+/** One result of a story: what it says, what shows it, and the command QualityLayer ran for it. */
+export type DemoPoint = {
+  n: number
+  title: string
+  evidence: Evidence
+  /** Absent for a result that a picture shows. */
+  command?: string
+}
 
-const SETTLED: readonly ProofRowState[] = ["proven", "confirmed", "failed"]
+type Proof = NonNullable<ProofRow["proof"]>
 
-export const proofRow = (point: DemoPoint, state: ProofRowState): ProofRow => ({
-  point: point.n,
-  title: point.title,
-  how: point.how,
-  state,
-  words: RESULT_WORDS[state],
-  evidence: SETTLED.includes(state) ? point.evidence : [],
-})
+/** Above the proof by a command or a picture stands the word of a reviewer who read the change. */
+function proofOf({ command }: DemoPoint, reviewed: boolean): Proof {
+  if (reviewed) return { by: "reviewer" }
+  return command === undefined ? { by: "picture" } : { by: "command", command }
+}
+
+const SAID: Record<Proof["by"], (command?: string) => string> = {
+  command: (command = "") => `“${command}” passed`,
+  reviewer: () => "Checked by a fresh reviewer",
+  picture: () => "Shown in a picture",
+  person: () => "",
+}
+
+/** A row as it stands: proven by what shows it, still being checked, or left open for a reason. */
+export function proofRow(
+  point: DemoPoint,
+  state: Extract<ProofRowState, "proven" | "checking" | "not-shown">,
+  { reviewed = false, left = "" } = {},
+): ProofRow {
+  const row = { point: point.n, title: point.title, how: "", state, words: RESULT_WORDS[state] }
+  if (state !== "proven")
+    return { ...row, ...(left ? { otherwise: `Left open: ${left}` } : {}), evidence: [] }
+  const proof = proofOf(point, reviewed)
+  return { ...row, proof, otherwise: SAID[proof.by](proof.command), evidence: point.evidence }
+}
 
 /** The line above a page: the results as far as they are proven, and the checks that ran. */
 export function demoFacts(
   proof: readonly ProofRow[],
   over: Partial<Omit<StopFacts, "words" | "points">> = {},
-  said: "proven" | "hold" = "proven",
 ): StopFacts {
   const facts = {
     points: proof.length > 0 ? countProven(proof) : null,
@@ -45,7 +67,7 @@ export function demoFacts(
     moved: false,
     ...over,
   }
-  return { ...facts, words: factsWords(facts, said) }
+  return { ...facts, words: factsWords(facts) }
 }
 
 /** A stop's page. Its revision names the drawing, which is how the demo finds it again (`stop-pages.ts`). */

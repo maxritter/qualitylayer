@@ -1,10 +1,9 @@
-// Task documents the server parses on every request (a task's identity front matter, its cards, its
-// build log, the three step documents) are parsed once per file stamp. A hit costs one `stat`. The
+// Task documents the server parses on every request (a task's identity front matter, the three step
+// documents) are parsed once per file stamp. A hit costs one `stat`. The
 // file watcher drops a path's entries the moment it reports the path, so a rewrite of the same size
 // in the same instant still gives the new text. Everything that changes without a document edit
 // (checkout changes, cost, identity, live state, time) is computed on every request and never kept.
 
-import { type BuildLog, implementAgentsPath, parseBuildLog } from "../core/docs/build-log.ts"
 import { type Frontmatter, type ParsedDoc, parseDoc } from "../core/docs/frontmatter.ts"
 import { readmePath, type Task } from "../core/task/store.ts"
 import type { Ctx } from "../ctx.ts"
@@ -131,13 +130,3 @@ export const cachedDoc = (ctx: Ctx, path: string): Promise<ParsedDoc | null> =>
 export async function cachedFrontmatter(ctx: Ctx, task: Pick<Task, "dir">): Promise<Frontmatter> {
   return (await cachedDoc(ctx, readmePath(task)))?.frontmatter ?? {}
 }
-
-/** A task's build notes (the Implement agents' file), as written and parsed; null before a build began. */
-export const cachedBuildLog = (
-  ctx: Ctx,
-  task: Pick<Task, "dir">,
-): Promise<{ text: string; log: BuildLog } | null> =>
-  docCache.read(ctx, implementAgentsPath(task), "build-log", (text) => ({
-    text,
-    log: parseBuildLog(text),
-  }))

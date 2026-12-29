@@ -13,7 +13,7 @@ export function taskAgentDefaults(task: TaskDetail, config: Config, agent: Defau
   return {
     model: taskPlanningLaunch(task)
       ? config.planning.defaults[agent].model
-      : startDefaults(config, agent, task.flow?.light === true).model,
+      : startDefaults(config, agent).model,
     effort: taskPlanningLaunch(task)
       ? config.planning.defaults[agent].effort
       : config.implement.defaults[agent].effort,

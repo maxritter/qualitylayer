@@ -8,7 +8,6 @@ import { needsOf } from "../../core/needs.ts"
 import type { Api, TaskDetail } from "../api.ts"
 import { clone } from "./api-config.ts"
 import {
-  isSmallChange,
   promoteDemoChat,
   readPlanRevisions,
   readTaskDoc,
@@ -19,7 +18,7 @@ import {
   rejectDemoReviewSource,
 } from "./api-task-docs.ts"
 import { chatLive, withTaskAsks } from "./api-tasks-init.ts"
-import { demoTaskChanges } from "./changes.ts"
+import { atWork } from "./at-work.ts"
 import { chatChanges, chatFileDiff } from "./chat-changes.ts"
 import { demoCost } from "./cost.ts"
 import { EXPORT_TASK, exportItems, extraTask } from "./items.ts"
@@ -28,9 +27,10 @@ import { changesOf, smallDiff } from "./small-changes.ts"
 import { resultDescription, withDescription } from "./stop-description.ts"
 import { placeOf, storyOfTask, tellsBilling, tellsBug } from "./story-place.ts"
 import { DEMO_TASK_ID, MOMENT_IDS, type Moment } from "./task/index.ts"
+import { isSmallChange } from "./task/light.ts"
 import { demoVerificationRuns } from "./task/verify.ts"
 import { demoFileDiff, demoScreens } from "./task/walkthrough.ts"
-import { taskFileDiff } from "./walkthrough.ts"
+import { taskFileDiff, taskWalkthrough } from "./walkthrough.ts"
 
 const PULL_REQUEST_BODY = "records/pull-request-body.md"
 
@@ -62,7 +62,7 @@ function summarizeTask(t: TaskDetail, chatRunning: boolean): TaskDetail {
     const items = exportItems(t.comments)
     return { ...t, openItems: openCount(items), needs: needsOf(items) }
   }
-  return t
+  return atWork(t)
 }
 
 function computeHomeFacts(
@@ -129,12 +129,12 @@ export function buildTaskReadRoutes(deps: DemoTaskReadDeps) {
     walkthrough: async (id: string) => walkOf(get(id), chatFixture),
     tasks: listTasks,
     task: async (id: string) => {
-      const task = withOrigin(await withDescription(withTaskAsks(get(id), params)), params)
+      const task = withOrigin(await withDescription(withTaskAsks(atWork(get(id)), params)), params)
       return tellsBug(id) ? (await import("./bug-run.ts")).withBugRun(task) : task
     },
     chatPromotion: async (id: string) => ({
       allowed: get(id).stage === "chat" && chatFixture !== "helpers",
-      running: chatFixture === "helpers" ? ["slice 2"] : [],
+      running: chatFixture === "helpers" ? ["the export tests"] : [],
     }),
     promoteChat: async (id: string, type: Parameters<Api["promoteChat"]>[1]) =>
       promoteDemoChat(get(id), type, chatFixture, onChange),
@@ -166,7 +166,7 @@ export function buildTaskReadRoutes(deps: DemoTaskReadDeps) {
       if (chatFixture && id === DEMO_TASK_ID) return chatChanges()
       return storyOfTask(id) !== undefined
         ? changesOf(readTaskWalkthrough(task, null))
-        : demoTaskChanges(id)
+        : changesOf(taskWalkthrough(id) ?? { files: [] })
     },
     clearTaskChanges: async (id: string) => {
       get(id)

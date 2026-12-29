@@ -4,13 +4,7 @@
 // demo task of `task/` and asks its own. Every sentence is illustrative.
 
 import type { Comment } from "../../core/gate/comments.ts"
-import {
-  type DecidedGate,
-  type Item,
-  resolveItem,
-  type StepChecks,
-  type StepParts,
-} from "../../core/items.ts"
+import { type DecidedGate, type Item, resolveItem, type StepParts } from "../../core/items.ts"
 import { item } from "./story.ts"
 
 /** The export bug at each stop of the Bugfix factory, and while its fix is built (`bug-task.ts`). */
@@ -32,9 +26,6 @@ export type DemoVariant = {
 }
 
 const STATES = [...BUG_STATES, "small", "long"] as const
-
-/** What the agents proved at Plan, for its violet line. */
-const checks = (plan: string[]): StepChecks => ({ plan })
 
 /** The open tasks the calm Home leaves out; every one is listed with `?tasks=all`. */
 export const CROWD_TASKS: ReadonlySet<string> = new Set([
@@ -75,20 +66,21 @@ const stamp = (items: Item[]): Item[] =>
 /** The two extra tasks the Plan states add: a bug at Plan, and a change handed back as too small. */
 export const BUG_TASK = "export-timeout"
 export const SMALL_TASK = "rename-heading"
+/** `?state=long`: a task whose name is far longer than any list has room for. */
+export const LONG_TASK = "monorepo~long-names"
 
 /** What the extra tasks ask of you, and what they say besides: stamped and in the state the answers give them. */
 export function extraTask(
   id: string,
   comments: Comment[],
-): { items: Item[]; parts: StepParts; checked: StepChecks } | null {
+): { items: Item[]; parts: StepParts } | null {
   const env = { comments, decided: [] as DecidedGate[] }
   if (id === SMALL_TASK)
     return {
       items: stamp(SMALL_ITEMS()).map((it) => resolveItem(it, env)),
       parts: {},
-      checked: checks([]),
     }
-  const nothing = { parts: {}, checked: checks([]) }
+  const nothing = { parts: {} }
   // Queue migration's Plan waits and the agents found nothing for you to look at.
   if (id === "queue") return { items: [], ...nothing }
   const stopped = STOP_ITEMS[id]
@@ -97,19 +89,18 @@ export function extraTask(
   return null
 }
 
-/** What two checking rounds could not settle on the task Home lists with it: the final review lists it, with Accept and Fix it. */
+/** What the agent left open with its reason on the task Home lists with it: the review lists it, with Accept and Fix it. */
 const STOP_ITEMS: Record<string, () => Item> = {
-  // Two checking runs ended on the same failing scenario; the person's review in Verify lists it.
   sso: () =>
     item(
       "verify:open:sso",
       "verify",
       "found",
-      "A removed group still grants access after two checking runs",
+      "Removing a person who is in two groups was not tried",
       {
         family: "fix",
-        kindLabel: "Still open after checking twice",
-        why: "First check: the session cache still holds the removed group for an hour · Recheck: the cache is cleared on sync, but a user with two groups keeps the removed one. The build session fixed it between the two.",
+        kindLabel: "Left open",
+        why: "The test provider has nobody in two groups. Their session could keep the removed group for up to an hour.",
         blocking: true,
       },
     ),

@@ -27,8 +27,8 @@ const check = (
   ...(summary !== undefined ? { summary } : {}),
 })
 
-/** The four commits, one for each step. */
-const STATS = { commits: 4, files: 61, additions: 975, deletions: 65 }
+/** The one commit of the approved change. */
+const STATS = { commits: 1, files: 61, additions: 975, deletions: 65 }
 
 const NOTHING = {
   threads: 0,
@@ -188,10 +188,10 @@ function approvedAt(task: TaskDetail, moment: Moment, now: number): TaskDetail |
   const head = "9f3c2a17d0b84e55a1c6f09b7e2d3a48c5b61f0e"
   return {
     ...task,
-    iterations: 2,
+    iterations: 1,
     closing: {
       shipped: new Date(now).toISOString().slice(0, 10),
-      slices: 4,
+      slices: 0,
       firstPass: false,
       touched: [],
       how: "approved",
@@ -255,10 +255,10 @@ export const pullRequest: Area = {
     if (life === null) return task
     return {
       ...task,
-      iterations: 2,
+      iterations: 1,
       closing: {
         shipped: new Date(now).toISOString().slice(0, 10),
-        slices: 4,
+        slices: 0,
         firstPass: false,
         touched: [],
         how: howOf(life),

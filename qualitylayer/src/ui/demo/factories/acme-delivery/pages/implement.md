@@ -1,7 +1,5 @@
 # Implement
 
-## Slices
-
 ## How to try it (steps)
 
 Commands from a clean checkout.

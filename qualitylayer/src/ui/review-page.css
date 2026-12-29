@@ -81,23 +81,6 @@
     object-fit: contain;
     object-position: left top;
   }
-  .rp-shot .pin {
-    position: absolute;
-    transform: translate(-50%, -100%);
-  }
-  .q-pin.static {
-    position: static;
-    display: inline-block;
-  }
-  .rp-shot .q-thread {
-    top: 22px;
-    left: -10px;
-  }
-  .q-dot-o {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-  }
 
   /* ── Your notes, the shipped card ─────────────────────── */
   .rp-word {

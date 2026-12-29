@@ -110,6 +110,17 @@ const defaultDeps: ConversationDeps = {
   opencode: readOpencode,
 }
 
+/** The events of the last lines of an agent's record. */
+export function eventsInLines(agent: NativeAgent, lines: string): ConversationEvent[] {
+  if (agent === "opencode") return []
+  const mapper = defaultDeps.jsonl[agent]
+  try {
+    return mapper.map(lines, mapper.state()).events
+  } catch {
+    return []
+  }
+}
+
 const LOCATE_RETRY_MS = 2_000
 
 /** What the agent's record does not give the Conversation, as `agents.json` lists it. */

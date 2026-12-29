@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto"
 import type { Ctx } from "../../ctx.ts"
-import { recordLineTail } from "../docs/record-lines.ts"
 import { defaultAnswers, FAMILY_OF, type Item, KIND_LABEL } from "../items.ts"
 import { withoutNotes } from "../spans.ts"
 
@@ -46,46 +45,8 @@ export function makeItem(input: MakeItem): Item {
   }
 }
 
-/** Bullet lines of a section, each with its continuation lines. */
-export function bulletsOf(section: string): string[] {
-  const out: string[] = []
-  for (const raw of section.split(/\r?\n/)) {
-    if (/^\s*[-*]\s+/.test(raw)) out.push(raw.replace(/^\s*[-*]\s+/, "").trim())
-    else if (raw.trim() !== "" && /^\s+\S/.test(raw) && out.length > 0)
-      out[out.length - 1] = `${out[out.length - 1]} ${raw.trim()}`
-  }
-  return out
-}
-
-/** The first sentence of a paragraph, kept short. */
-export const firstSentence = (text: string) =>
-  clipText(plainText(text).split(/(?<=[.!?])\s/)[0] ?? "", 220)
-
-/** The nearest heading above a line: what a picture is about. */
-export function headingAbove(lines: string[], line: number): string | null {
-  for (let index = line - 2; index >= 0; index--) {
-    const text = lines[index] ?? ""
-    const marks = /^#{2,4}/.exec(text)?.[0]
-    const title = marks === undefined ? null : recordLineTail(text, marks.length, 1)
-    if (title !== null) return plainText(title)
-  }
-  return null
-}
-
 export async function readOptionalText(ctx: Ctx, path: string): Promise<string> {
   return (await ctx.fs.exists(path)) ? await ctx.fs.readFile(path) : ""
-}
-
-/** "decision, because reason" or "decision — reason" as a decision and its reason. */
-export function splitReason(line: string): [string, string | undefined] {
-  const dash = line.match(/^(.+?)\s[—–]\s(.+)$/)
-  if (dash?.[1] !== undefined && dash[2] !== undefined) return [dash[1], dash[2]]
-  const because = line.match(/^(.+?),\s+(because\b.+)$/i)
-  if (because?.[1] !== undefined && because[2] !== undefined) {
-    const why = because[2]
-    return [because[1], why.charAt(0).toUpperCase() + why.slice(1)]
-  }
-  return [line, undefined]
 }
 
 /** The rows of a section's markdown table as cells, without its header and separator. */

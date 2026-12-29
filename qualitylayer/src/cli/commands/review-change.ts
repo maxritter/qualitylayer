@@ -1,116 +1,23 @@
-// What the App's Verify page offers on a change under review, by command: the commit to review when
-// Verify lost track of the build (`review candidates`, `review choose`), one more reviewer (`review
+// What the App's Verify page offers on a change under review, by command: one more reviewer (`review
 // ask`), and the findings and what the person does with each (`review findings`, `review finding`).
 
 import { QUOTED } from "../../core/quoted.ts"
-import {
-  type ReviewCandidateChoice,
-  readReviewCandidates,
-  selectReviewCandidate,
-} from "../../core/review-candidate.ts"
 import type { Task } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { postAnotherReview, reviewFindingsOf, settleFinding } from "../../server/api.ts"
 import { taskChangedPaths } from "../../server/api-changes.ts"
-import { requireTask, strictArgs, withTask } from "./shared.ts"
+import { requireTask, strictArgs } from "./shared.ts"
 import { decidedTask } from "./task-lifecycle.ts"
 
-const CANDIDATES = "review candidates [<task>]"
-const CHOOSE =
-  'review choose <head> [--checkout <folder>] [--shared] --asked "<the person\'s words>"'
 const ASK = "review ask [--file <path>]"
 const FINDINGS = "review findings"
 const FINDING = 'review finding <id> --adopt | --dismiss "<reason>" --asked "<the person\'s words>"'
 
-export const REVIEW_CHANGE_USAGE = [CANDIDATES, CHOOSE, ASK, FINDINGS, FINDING].join(" · ")
+export const REVIEW_CHANGE_USAGE = [ASK, FINDINGS, FINDING].join(" · ")
 
 const usageOf = (line: string) => `qualitylayer ${line}`
 const bad = (message: string) => err({ code: "bad_args", message })
 const idOf = (task: Task) => `${task.repoId}~${task.slug}`
-
-const choiceLine = (choice: ReviewCandidateChoice): string =>
-  `${choice.head.slice(0, 12)}  ${choice.branch ?? "detached HEAD"}  ${choice.subject}  ${choice.checkout}${choice.shared ? "  (holds other work too)" : ""}`
-
-async function candidatesCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
-  const parsed = strictArgs(args, usageOf(CANDIDATES), {})
-  if (!parsed.ok) return parsed
-  const [name] = parsed.data.words
-  const task = await requireTask(name ? withTask(ctx, name) : ctx)
-  if (!task.ok) return task
-  const { version: _version, ...state } = await readReviewCandidates(ctx, task.data)
-  const chosen = state.selected
-  const lines = [
-    chosen && `Chosen: ${choiceLine(chosen)}${chosen.state === "stale" ? "  (changed since)" : ""}`,
-    ...state.choices.map(choiceLine),
-    state.choices.length === 0 && !chosen && "There is no review commit to choose for this task.",
-  ].filter((line): line is string => typeof line === "string")
-  return { ok: true, data: { task: task.data.slug, ...state }, terminalText: lines.join("\n") }
-}
-
-type Named = { head: string; checkout: string | undefined; shared: boolean }
-
-/**
- * The one choice a commit names, by its first characters and, when several checkouts hold it, the
- * folder. A checkout that holds other work too needs the person's yes to that (`shared`).
- */
-function choiceOf(
-  choices: ReviewCandidateChoice[],
-  { head, checkout, shared }: Named,
-): Result<ReviewCandidateChoice> {
-  const [found, other] = choices.filter(
-    (choice) =>
-      choice.head.startsWith(head.toLowerCase()) &&
-      (checkout === undefined || choice.checkout === checkout),
-  )
-  if (found === undefined)
-    return bad(`No review candidate ${head}. \`qualitylayer review candidates\` lists them.`)
-  if (other !== undefined)
-    return bad(
-      `${head} names several candidates. Give more of the commit, or its folder with --checkout.`,
-    )
-  return found.shared && !shared
-    ? bad(
-        `${found.checkout} also holds other work, and the review would cover it. When the person agrees to that, add --shared.`,
-      )
-    : ok(found)
-}
-
-function parseChoose(args: string[]): Result<Named & { asked: string | undefined }> {
-  const parsed = strictArgs(args, usageOf(CHOOSE), {
-    values: ["checkout", "asked"],
-    switches: ["shared"],
-  })
-  if (!parsed.ok) return parsed
-  const { words, values, on } = parsed.data
-  const head = words[0] ?? ""
-  return /^[0-9a-f]{7,64}$/i.test(head)
-    ? ok({ head, checkout: values.checkout, shared: on("shared"), asked: values.asked })
-    : bad(`usage: ${usageOf(CHOOSE)} (at least 7 characters of the commit)`)
-}
-
-async function chooseCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
-  const named = parseChoose(args)
-  if (!named.ok) return named
-  const task = await decidedTask(ctx, named.data.asked, "chooses the commit to review")
-  if (!task.ok) return task
-  const state = await readReviewCandidates(ctx, task.data)
-  const choice = choiceOf(state.choices, named.data)
-  if (!choice.ok) return choice
-  const { checkout, branch, head, shared } = choice.data
-  const selected = await selectReviewCandidate(ctx, task.data, {
-    version: state.version,
-    checkout,
-    branch,
-    head,
-    acknowledgeShared: shared,
-  })
-  if (!selected.ok) return selected
-  return ok({
-    task: task.data.slug,
-    selected: selected.data.selected,
-    message: `The review covers ${head.slice(0, 12)}. Go on with \`qualitylayer verify judge --task ${task.data.slug}\`.`,
-  })
-}
 
 async function askCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
   const parsed = strictArgs(args, usageOf(ASK), { values: ["file"], max: 0 })
@@ -189,8 +96,6 @@ export const REVIEW_CHANGE_VERBS: Record<
   string,
   (ctx: Ctx, args: string[]) => Promise<Result<unknown>>
 > = {
-  candidates: candidatesCmd,
-  choose: chooseCmd,
   ask: askCmd,
   findings: findingsCmd,
   finding: findingCmd,

@@ -3,69 +3,53 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>A stop, after the build</title>
-<meta name="description" content="The result page of a finished change: the facts, the pull request as a page, how it was proven, and the decision at the top.">
+<title>Your review</title>
+<meta name="description" content="The stop after the build: the result page, how each point was proven, the facts and your decision.">
 <link rel="stylesheet" href="workflow.css">
 </head>
 <body>
 <main>
 <a class="back" href="index.html">← Workflow</a>
-<header><h1>A stop, after the build</h1>
-<p class="lead">The last stage turns to you once everything is checked. The page is the pull request you would show your team: what people can do now, the real product, how it was tested and by whom. It works for a colleague who never saw the Plan, and it does not tell the Plan again (Max, 28 December 2026).</p></header>
+<header><h1>Your review</h1>
+<p class="lead">Everything the agents can do is done. You see what people can do now, what proves it, and you decide.</p></header>
 
-<section><figure class="pic"><img class="lt" src="pictures/stop-result-light.webp" alt="Verify: the facts above the result page."><img class="dk" src="pictures/stop-result-dark.webp" alt="Verify: the facts above the result page."><figcaption>The agent draws <code>artifacts/page-verify.html</code> after the checks and before the reviewer reads the change. After a fix round it redraws only what moved.</figcaption></figure></section>
+<section>
+<div class="seg" role="group" aria-label="Show"><button type="button" data-show="page:own" aria-pressed="true">Its own page</button><button type="button" data-show="page:plain" aria-pressed="false">The approved page</button></div>
+<figure class="pic" data-view="page:own"><img class="lt" src="pictures/stop-result-light.webp" alt="Verify: the result page with the facts and Approve above it."><img class="dk" src="pictures/stop-result-dark.webp" alt="Verify: the result page with the facts and Approve above it."><figcaption>The agent draws a result page where it shows more than the approved one.</figcaption></figure>
+<figure class="pic" data-view="page:plain" hidden><img class="lt" src="pictures/result-plain-light.webp" alt="Verify without a result page: the page you approved stands in for it."><img class="dk" src="pictures/result-plain-dark.webp" alt="Verify without a result page: the page you approved stands in for it."><figcaption>Otherwise the page you approved stands here again, with the recorded pictures. Without any page you read <code>03-verify.md</code>.</figcaption></figure></section>
 
-<section><h2>What the agent draws</h2><p class="sub">From <code>_page-result.md</code>. What a change does not have is left out.</p>
-<table><tbody><tr><td>What people can do now</td><td>In a sentence or two</td></tr>
-<tr><td>The pictures</td><td>They carry the page: the few moments from the running product that show it best, cut to the part that matters, one line under each. Before beside after where something changed</td></tr>
-<tr><td>How it works</td><td>One simple diagram of what was built, where that is not obvious</td></tr>
-<tr><td>Checked</td><td>One small table of results in a few words each: tests, the run in the real product, code health, security, the reviews with the models that built and reviewed, and what did not run. How a problem was found and fixed stays in the agent's record</td></tr>
-<tr><td>For the reviewer</td><td>Only what somebody has to do, decide or may disagree with</td></tr>
-<tr><td>Where to look</td><td>The few files worth reading closely</td></tr></tbody></table>
-<p class="note">Checked is the agent's summary. The facts above the page and the rows under it come from QualityLayer's records.</p></section>
+<section><h2>How it was proven</h2>
+<figure class="pic"><img class="lt" src="pictures/proof-left-light.webp" alt="The rows of the result: proven ones, and one that is not shown with the agent’s reason."><img class="dk" src="pictures/proof-left-dark.webp" alt="The rows of the result: proven ones, and one that is not shown with the agent’s reason."><figcaption>The sentences you approved, each with what came of it.</figcaption></figure>
+<table style="margin-top:22px"><tbody>
+<tr><td>Proven</td><td>A fresh reviewer passed it, a command QualityLayer ran is green on this code, or a recorded picture shows it</td></tr>
+<tr><td>Not shown</td><td>Nothing proves it. A file the agent brought does not count: QualityLayer did not check it</td></tr>
+<tr><td>Failed</td><td>The reviewer or the command says no</td></tr>
+<tr><td>Left open</td><td>Under a row that is not proven: the agent’s reason why it stays so</td></tr>
+<tr><td>Yours to confirm</td><td>Only you can judge it. Then it reads Confirmed by you</td></tr></tbody></table>
+<figure class="pic"><img class="lt" src="pictures/proof-open-light.webp" alt="One result, open: the reviewer’s words and the recorded picture."><img class="dk" src="pictures/proof-open-dark.webp" alt="One result, open: the reviewer’s words and the recorded picture."><figcaption>A click shows the reviewer’s words, the pictures and the output.</figcaption></figure>
+<p class="note">While the agents still check, the same sentences stand beside the list as <b>What it must do</b>. The rows come from the records and are drawn by the App, so no page can change them.</p></section>
 
-<section><h2>The facts</h2><p class="sub">QualityLayer writes them from its own records, once, for the App, the agent's reply, exports and the pull request. They stand outside the page, so no page can change them. Beside the task's name: how much is proven, and the worst of what can change your decision. The others stand under the page, in Behind this page. After the approval all of them do. An export and the pull request carry them as text over the rows, under How it was proven.</p>
+<section><h2>The facts</h2><p class="sub">Beside the task’s name: how much is proven, and the worst of what can change your decision. All else is a row in Behind this page.</p>
 <table><tbody>
-<tr><td>Everything proven</td><td><div class="chips"><span><b>6 of 6</b> proven</span></div></td></tr>
-<tr><td>One check did not run</td><td><div class="chips"><span><b>6 of 6</b> proven</span></div>Behind this page says <b>9 checks passed, 1 not run</b> with the reason. Where it was to prove a point, the point is not proven.</td></tr>
-<tr><td>Something failed</td><td><div class="chips"><span class="bad"><b>5 of 6</b> proven</span><span class="bad"><b>1 check</b> failed</span></div></td></tr>
-<tr><td>Red before this change</td><td><div class="chips"><span><b>6 of 6</b> proven</span><span class="warn"><b>1 check</b> red before this change</span></div></td></tr>
-<tr><td>Nobody could fix it here</td><td><div class="chips"><span><b>6 of 6</b> proven</span><span class="bad"><b>1 check</b> still red</span></div>A click shows the reason, and whether this change brought it.</td></tr>
-<tr><td>Changed since it was checked</td><td><div class="chips"><span class="warn"><b>Code changed</b> since this was checked</span></div>The count was given on the code before, so it stands with the rows alone. Where the code stands and the Plan's words or a recorded deviation moved, it reads <b>Plan or review changed</b>. A Plan page drawn again and text QualityLayer writes itself say nothing.</td></tr></tbody></table>
-<p class="note">“Not run” counts only what was due. A check the factory did not need is not missing. A security review that was skipped or left something out counts once, with its own words as the reason. A click on a fact opens what is behind it. The list of the checks names one that did not run, with its reason.</p></section>
+<tr><td>All is well</td><td><div class="chips"><span><b>6 of 6</b> proven</span></div></td></tr>
+<tr><td>Something is open</td><td><div class="chips"><span class="bad"><b>1 check</b> still red</span><span class="warn"><b>1 check</b> red before this change</span></div>A click shows the reason</td></tr>
+<tr><td>The code moved</td><td><div class="chips"><span class="warn"><b>Code changed</b> since this was checked</span></div></td></tr>
+<tr><td>A check did not run</td><td>A row under the page, with its reason. It never counts as passed</td></tr></tbody></table></section>
 
-<section><h2>How it was proven</h2><p class="sub">The rows you approved, now with their results. The App draws them under the page, from the records.</p>
-<ul class="rows"><li class="done"><span>Every billable request counts exactly once</span><span>Proven</span></li><li class="done"><span>Finance can switch an account<br><small>Proven by a test instead of a screenshot.</small></span><span>Proven</span></li><li class="bad"><span>The gateway stays under two milliseconds</span><span>Failed</span></li><li><span>The email reads well</span><span>Yours to confirm</span></li></ul>
-<p class="note">Drawn for this model. A row that was proven another way than planned says so. A click opens the recorded picture or output, and who judged it.</p>
-<table style="margin-top:22px"><tbody><tr><td>Proven</td><td>A reviewer, or a recorded check on this very code, passed every step of the point</td></tr><tr><td>Failed · Not proven</td><td>A step failed, or nothing proves it yet</td></tr>
-<tr><td>Before the first verdict</td><td>No rows and no count of what is proven, here, in exports and in a pull request. The facts name the checks alone</td></tr>
-<tr><td>Yours to confirm</td><td>Only you can judge it. You confirm it here and it reads Confirmed by you</td></tr></tbody></table></section>
+<section><h2>What the result page shows</h2>
+<table><tbody>
+<tr><td>First</td><td>What people can do now, with the moments of the running product that show it</td></tr>
+<tr><td>Then, in short</td><td>What was checked and what did not run, what the reader has to decide first, the few files worth reading</td></tr>
+<tr><td>Pictures</td><td>Only recorded screenshots of the real product. An altered or unknown file is not shown</td></tr>
+<tr><td>Its words</td><td>Become the pull request’s text</td></tr></tbody></table></section>
 
-<section><h2>Mark it or change it</h2><p class="sub">Both work as before the build. What differs is when the agent hears of it.</p>
-<figure class="pic"><img class="lt" src="pictures/ask-result-light.webp" alt="Comment at Verify: the field at the chosen text, with With your decision and Ask now."><img class="dk" src="pictures/ask-result-dark.webp" alt="Comment at Verify: the field at the chosen text, with With your decision and Ask now."><figcaption>With your decision keeps the words as a comment with its place. Ask now sends them into the open session.</figcaption></figure>
-<table style="margin-top:22px"><tbody><tr><td>Comment</td><td>While Edit is on, a click on anything but a text opens the comment field; at a text it is Tell the agent…. Selected words offer Comment at any time, with With your decision or Ask now. Several places stay with one comment, each with its pin. Ask now takes files too; a comment holds words only.</td></tr>
-<tr><td>Edit</td><td>The words of the page, as in <a href="plan.html">A stop, before the build</a>. Facts, rows and recorded pictures stay locked. The bar says “Comments go with your decision”, and Done keeps what you changed as one of them.</td></tr>
-<tr><td>After your final approval</td><td>Edit is gone. Selected words still offer Comment, which asks the agent at once.</td></tr></tbody></table></section>
-
-<section><h2>Built screens are recorded, never drawn</h2>
-<p class="sub">The page names a recorded screenshot with <code>data-ql-evidence</code>. QualityLayer looks it up in the evidence record and checks that the file is the one it recorded.</p>
-<ul class="l"><li>An unknown or altered file is not shown, and <code>artifact check</code> names it.</li><li>A screen has a switch: Before, Planned, Built. Large, two of them compare side by side.</li><li>You can comment on the page, on a screen and on a line of code.</li><li>A part of the page can lead to its code: with <code>data-ql-code</code> and a changed file on it, a click opens that file in Code. <code>artifact check</code> names a file this task did not change.</li><li>Pictures stay on your computer. In the pull request the page is text, unless you share them.</li></ul></section>
-
-<section><h2>Deciding</h2><p class="sub">Approve and Request changes stand in the header. One approval covers the page and the code.</p>
-<table><tbody><tr><td>Request changes</td><td>Your comments on the page and on lines of code go back together, as one round, to the stage the factory names. You come back to the updated page and Compare.</td></tr>
-<tr><td>While they recheck</td><td>rechecking · changed since the review, while an agent is at work on it. With nobody at work it reads changed since the review and stays under Needs you. Otherwise you are called again once everything the agents can prove is proven for the code as it stands. A round that changed only the page keeps its proof. Approve stays yours the whole time. An approval during a recheck says what had been checked.</td></tr>
-<tr><td>The code is in another worktree</td><td>A build under way can move to the worktree that holds its code; reviews start again there, and a check that passed on the same files still counts.</td></tr>
-<tr><td>The page is redrawn</td><td>The final approval is about the change. A page redrawn while you decide, or after it, does not ask you again: it reads as changed since your approval, and Compare shows the two side by side. The Plan and a factory's own stops do refuse an approval of a page that changed under you: see <a href="plan.html">A stop, before the build</a>.</td></tr>
-<tr><td>Request review on GitHub, Jira, Share</td><td>As before, beside the decision and under the title.</td></tr>
-<tr><td>Lessons used and changed</td><td>Behind Memory in the title row.</td></tr></tbody></table></section>
-
-<section><h2>Who writes what</h2>
-<table><thead><tr><th>Part</th><th>Who</th></tr></thead><tbody><tr><td>The story, the screens, Checked, what a reviewer should know</td><td>The agent, on the page. The reviewer reads it against the change</td></tr>
-<tr><td>Facts, rows, results, changed files</td><td>QualityLayer, from the records of the run</td></tr>
-<tr><td>The pull request's text</td><td>QualityLayer, from the words and the recorded screenshots of the result page; you can edit both in the sheet. Once you approved, it is the version you read, and the commit message, the Jira summary and <code>03-verify.md</code> tell the same one</td></tr>
-<tr><td><code>03-verify.md</code></td><td>The same result as a document. QualityLayer keeps the page's words under What changed, and Code names the points that pass and every check that failed, did not run or is red. Where no page was drawn, you read this file, with Why from the agent</td></tr>
-<tr><td>What agents need next</td><td><code>agents/03-verify.md</code>: verdicts, findings with their answers, commands, follow-ups</td></tr></tbody></table>
-<p class="note">Nothing open is hidden in a list. What is left outside the task becomes a follow-up in the agents' file; what only you can do is one question before the page turns to you.</p></section>
+<section><h2>Deciding</h2>
+<figure class="pic"><img class="lt" src="pictures/ask-result-light.webp" alt="Comment at Verify: the field at the chosen text, with With your decision and Ask now."><img class="dk" src="pictures/ask-result-dark.webp" alt="Comment at Verify: the field at the chosen text, with With your decision and Ask now."><figcaption>Your comments wait for your decision. Ask now sends one at once.</figcaption></figure>
+<table style="margin-top:22px"><tbody>
+<tr><td>Approve</td><td>One approval covers the page and the code. Nothing is committed or pushed by it</td></tr>
+<tr><td>Request changes</td><td>Your comments on the page and on lines of code go back together. The agent answers each one and you get the updated result, with Compare</td></tr>
+<tr><td>While they check again</td><td>Approve stays yours. The approval then says what had been checked</td></tr>
+<tr><td>The page is redrawn</td><td>Your approval is about the change, so a new drawing never asks you again</td></tr></tbody></table></section>
 </main>
 <script src="workflow.js"></script>
 </body>

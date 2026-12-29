@@ -1,5 +1,4 @@
 import type { Ctx } from "../../ctx.ts"
-import { shellQuote } from "../shell.ts"
 import { readmeFrontmatter, type Task } from "../task/store.ts"
 import { buildBase, effectiveBase } from "./base.ts"
 import { commitId } from "./review-worktrees.ts"
@@ -92,9 +91,6 @@ export function verifyPatchArgs(revSpec: string, files?: string[]) {
     ...paths,
   ]
 }
-
-export const verifyDiffCommand = (range: VerifyRange) =>
-  `git ${verifyDiffArgs(range).map(shellQuote).join(" ")}`
 
 /** Keep a failed inventory distinct from an empty one when writing the review patch. */
 export async function verifyTrackedPaths(

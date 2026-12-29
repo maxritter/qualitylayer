@@ -6,8 +6,6 @@ import { type KeyboardEvent, type RefObject, useLayoutEffect, useRef, useState }
 import type { WalkFile } from "../../core/review/walkthrough.ts"
 import { splitPath } from "../files/changes-card.ts"
 import { FileIcon } from "../kit/marks/index.ts"
-import { stripInlineCode } from "../step-page/graph-edges.tsx"
-import type { rowsOf } from "../timeline/Walkthrough.tsx"
 import type { LineCounts } from "./ReviewWorkspace.tsx"
 
 /** The room beside the name a folder needs to be worth showing: about five characters and the slash. */
@@ -41,9 +39,18 @@ function useRoomForFolder(box: RefObject<HTMLElement | null>): boolean {
   return room
 }
 
+/** Folders many packages have: the one above says which it is. */
+const SHARED_FOLDER = /^(src|lib|tests?|bench)$/
+
+/** The folder a row names beside its file: the last one, and the one above where that says too little. */
+function folderOf(dir: string): string {
+  const [above, last = ""] = ["", ...dir.split("/").filter(Boolean)].slice(-2)
+  return above && SHARED_FOLDER.test(last) ? `${above}/${last}` : last
+}
+
 function TreeName({ path }: { path: string }) {
   const { dir, name } = splitPath(path)
-  const parent = dir.split("/").slice(-2, -1)[0] ?? ""
+  const parent = folderOf(dir)
   const box = useRef<HTMLSpanElement>(null)
   const room = useRoomForFolder(box)
   return (
@@ -173,60 +180,42 @@ function FileRow({
   )
 }
 
-const groupName = (group: ReturnType<typeof rowsOf>[number]) =>
-  group.n !== null ? `${group.n} · ${stripInlineCode(group.title)}` : group.title
-
-export function TreeGroup({
-  group,
-  shown,
-  activeSlice,
+export function TreeFiles({
+  headed,
+  files,
   comments,
   unreadable,
   counts,
   newer,
-  onSelectSlice,
   row,
 }: {
-  group: ReturnType<typeof rowsOf>[number]
-  shown: readonly WalkFile[]
-  activeSlice?: number | null
+  /** Its name stands above it, where the files to look at first come before. */
+  headed: boolean
+  files: readonly WalkFile[]
   comments: ReadonlyMap<string, number>
   unreadable: readonly string[]
   counts?: LineCounts
   newer: readonly string[]
-  onSelectSlice?: (slice: number | null) => void
   row: TreeRowCallbacks
 }) {
-  if (shown.length === 0) return null
-  const scopedSlice = group.n !== null && activeSlice === group.n
-  const label = groupName(group)
+  if (files.length === 0) return null
   return (
-    <div className={cn("rw-group", scopedSlice && "scoped")}>
-      <div className="rw-gh">
-        <ProgressBox
-          files={shown}
-          isViewed={row.isViewed}
-          onViewed={row.onViewed}
-          label={`Mark ${label} viewed`}
-        />
-        {group.n !== null && onSelectSlice ? (
-          <button
-            type="button"
-            className={cn("rw-gh-btn", scopedSlice && "on")}
-            title={scopedSlice ? "Show every step" : `Show only ${label}`}
-            aria-pressed={scopedSlice}
-            onClick={() => onSelectSlice(scopedSlice ? null : group.n)}
-          >
-            {label}
-          </button>
-        ) : (
-          <span title={label}>{label}</span>
-        )}
-        <span className="rw-n">
-          {shown.filter(row.isViewed).length} of {shown.length}
-        </span>
-      </div>
-      {shown.map((file) => (
+    <div className="rw-group">
+      {headed ? (
+        <div className="rw-gh">
+          <ProgressBox
+            files={files}
+            isViewed={row.isViewed}
+            onViewed={row.onViewed}
+            label="Mark changed files viewed"
+          />
+          <span>Changed files</span>
+          <span className="rw-n">
+            {files.filter(row.isViewed).length} of {files.length}
+          </span>
+        </div>
+      ) : null}
+      {files.map((file) => (
         <FileRow
           key={file.path}
           file={file.additions === null ? { ...file, ...counts?.get(file.path) } : file}

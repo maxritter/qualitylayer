@@ -1,8 +1,7 @@
 // A task's required lines (core/required-parse.ts), fixed when the task starts: a later change to
 // the instructions applies from the next task. The agent records each line done
-// or skipped with a reason; a `run:` line of Implement or Verify is a Project check, recorded
-// by `qualitylayer check all`. Nothing here holds a step: an open line is listed first in its step's
-// replies and reminded once when the step is left. Its recorded outcome never becomes a fake pass.
+// or skipped with a reason; a `run:` line of Implement or Verify is a Project check, which
+// `qualitylayer done` runs. Nothing here holds a step: a line left open is named on the result.
 
 import { join } from "node:path"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
@@ -14,7 +13,6 @@ import { requiredLinesPath } from "./required-skips.ts"
 import { appendEvent, type Task } from "./task/store.ts"
 
 export { requiredLimits } from "./required-lines-checks.ts"
-export { requiredJudgeSection, requiredReply } from "./required-lines-text.ts"
 export type { RequiredLine } from "./required-parse.ts"
 
 type Recorded = { state: "done" | "skipped"; note: string; at: number }
@@ -26,8 +24,6 @@ type Stored = {
   newRuns: string[]
   /** `<step> <n>` → what the agent recorded. */
   records: Record<string, Recorded>
-  /** The steps whose open lines were already reminded once. */
-  reminded: FlowStepId[]
   /** The step the task was in when it took its lines; earlier steps' lines never applied to it. */
   from?: FlowStepId
 }
@@ -79,7 +75,6 @@ export async function readStoredRequiredLines(
       lines: parsed.lines,
       newRuns: Array.isArray(parsed.newRuns) ? parsed.newRuns : [],
       records,
-      reminded: Array.isArray(parsed.reminded) ? parsed.reminded : [],
       ...(typeof parsed.from === "string" ? { from: parsed.from } : {}),
     }
   } catch {
@@ -128,7 +123,7 @@ async function newRunsOf(ctx: Ctx, lines: RequiredLine[]): Promise<string[]> {
 export async function taskLines(ctx: Ctx, task: Task): Promise<Stored> {
   // A Chat keeps no lines and takes none: a Chat promoted to a workflow takes them then.
   if (task.type === "chat" || task.type === "review")
-    return { taken: 0, lines: [], newRuns: [], records: {}, reminded: [] }
+    return { taken: 0, lines: [], newRuns: [], records: {} }
   const stored = await readStored(ctx, task)
   if (stored !== null) return stored
   return ctx.fs.withLock(`${path(task)}.lock`, async () => {
@@ -141,7 +136,6 @@ export async function taskLines(ctx: Ctx, task: Task): Promise<Stored> {
       lines,
       newRuns: await newRunsOf(ctx, lines),
       records: {},
-      reminded: [],
       ...(from < FLOW_STEPS.length ? { from: (FLOW_STEPS[from] as { id: FlowStepId }).id } : {}),
     }
     await write(ctx, task, taken)
@@ -212,7 +206,7 @@ export async function requiredViewIfTaken(ctx: Ctx, task: Task): Promise<Require
   return requiredView(ctx, task)
 }
 
-/** Record a line done or skipped. A Project check is recorded by `check all`; it can only be skipped. */
+/** Record a line done or skipped. A Project check is run by `done`; it can only be skipped. */
 export async function recordLine(
   ctx: Ctx,
   task: Task,
@@ -239,7 +233,7 @@ export async function recordLine(
     if (input.state === "done" && isProjectCheck(line))
       return err({
         code: "bad_args",
-        message: `${input.step} ${input.n} is a Project check: \`qualitylayer check all\` runs and records it. If it cannot apply to this task, skip it with the reason.`,
+        message: `${input.step} ${input.n} is a Project check: \`qualitylayer done\` runs and records it. If it cannot apply to this task, skip it with the reason.`,
       })
     stored.records[key(line.step, line.n)] = { state: input.state, note, at: ctx.clock.now() }
     await write(ctx, task, stored)
@@ -249,24 +243,5 @@ export async function recordLine(
       state: input.state,
     })
     return ok({ ...line, state: input.state, note })
-  })
-}
-
-/** The earlier steps reminded now, claimed under the lock so two replies never both remind one. */
-export async function claimRequiredReminders(
-  ctx: Ctx,
-  task: Task,
-  stored: Stored,
-  unrecorded: RequiredStatus[],
-): Promise<FlowStepId[]> {
-  if (unrecorded.length === 0) return []
-  return ctx.fs.withLock(`${path(task)}.lock`, async () => {
-    const latest = (await readStored(ctx, task)) ?? stored
-    const fresh = [...new Set(unrecorded.map((line) => line.step))].filter(
-      (gone) => !latest.reminded.includes(gone),
-    )
-    if (fresh.length > 0)
-      await write(ctx, task, { ...latest, reminded: [...latest.reminded, ...fresh] })
-    return fresh
   })
 }

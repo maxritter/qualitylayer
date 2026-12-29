@@ -1,6 +1,5 @@
 import type { AdoptedOriginal } from "../core/approved-basis.ts"
 import type { CheckProgress } from "../core/check-progress.ts"
-import type { Checklist } from "../core/checklist.ts"
 import type { Answers, GateMode, PlanHandover, PlanningLaunch } from "../core/config-values.ts"
 import type { TaskFile } from "../core/docs/names.ts"
 import type { PageSurface } from "../core/factory/page-outline.ts"
@@ -10,24 +9,22 @@ import type { PlanEdit } from "../core/gate/edit-told.ts"
 import type { Changes } from "../core/git/changes.ts"
 import type { OutsideLead, StepPlace } from "../core/handoff/outside.ts"
 import type { StartRecord } from "../core/handoff/start-values.ts"
-import type { Activity, BuildLine } from "../core/helpers.ts"
+import type { Activity } from "../core/helpers.ts"
 import type { LinkKind } from "../core/integrations/links.ts"
-import type { DecidedElsewhere, Item, StepChecks, StepParts } from "../core/items.ts"
+import type { DecidedElsewhere, Item, StepParts } from "../core/items.ts"
 import type { LiveSignals } from "../core/live/liveness.ts"
-import type { BuildProgress, ProgressWords } from "../core/live/progress.ts"
+import type { SaidLine } from "../core/live/said.ts"
 import type { Need } from "../core/need/need.ts"
 import type { NeedItem } from "../core/needs.ts"
 import type { StepPage } from "../core/pages/detail.ts"
 import type { LaneRow } from "../core/pages/lanes.ts"
-import type { QualityRow } from "../core/polish.ts"
 import type { RequiredView } from "../core/required-lines.ts"
 import type { AnswerRun } from "../core/review/answers.ts"
-import type { reviewChangesOf } from "../core/review/detail.ts"
 import type { AnotherRun, LineFinding } from "../core/review/findings.ts"
 import type { ChangesRequested } from "../core/review/notes.ts"
 import type { ReviewOnlyRecord, ReviewStart } from "../core/review/review-only.ts"
 import type { ReviewProgress } from "../core/review/review-only-progress.ts"
-import type { ApproveChoices, ReviewDetail } from "../core/review/summary.ts"
+import type { ApproveChoices, PullRequestView } from "../core/review/summary.ts"
 import type { WalkFile } from "../core/review/walkthrough.ts"
 import type { CheckoutBusy } from "../core/run/checkout-busy.ts"
 import type { Flow } from "../core/scaling.ts"
@@ -42,9 +39,7 @@ import type { Stage } from "../core/task/machine.ts"
 import type { AnsweredQuestion, Heartbeat, Question } from "../core/task/question.ts"
 import type { VerifyMode } from "../core/task/stages.ts"
 import type { Session } from "../core/task/store.ts"
-import type { Intake } from "../core/task-flow.ts"
 import type { Person } from "../core/team/people.ts"
-import type { Timeline } from "../core/timeline.ts"
 import type { VerifyActivity } from "../core/verify-activity.ts"
 import type {
   ComponentSectionView,
@@ -137,7 +132,6 @@ export type TaskSummary = TaskFactoryIdentity & {
   } | null
   session: Session | null
   checkout?: string
-  progress: { total: number; checked: number; slices: number } | null
   helpers: (Pick<Activity, "id" | "line" | "at"> & Partial<Activity>)[]
   reviewFix?: "fix" | "judge"
   archived: boolean
@@ -195,7 +189,6 @@ export type TaskSummary = TaskFactoryIdentity & {
 export type LiveReport = {
   signals: LiveSignals | null
   backgroundRunning?: boolean
-  progress: (BuildProgress & { words: ProgressWords }) | null
   needs: Need[]
   refusal: { lead: string; words: string; count: number; at: number; since: number } | null
   question: {
@@ -220,15 +213,6 @@ export type DocEntry = {
   added?: { stage: string; reason: string }[]
 }
 
-export type SliceView = {
-  n: number
-  title: string
-  validation: string
-  tasks: { id: string; title: string; checked: boolean }[]
-}
-
-export type BuildSlice = SliceView
-
 export type ImplementOption = {
   agent: string
   name: string
@@ -237,10 +221,7 @@ export type ImplementOption = {
 }
 
 export type ImplementStart = {
-  slices: number
-  tasks: number
   agents: ImplementOption[]
-  flowLine: string
 }
 
 /** One `## Title (block: ref)` of a page, with the data the agent wrote in that section. */
@@ -267,22 +248,14 @@ export type TaskDetail = TaskSummary & {
   } | null
   viewingEligible?: boolean
   checkProgress?: CheckProgress[]
-  taskProgress?: BuildLine | null
-  reusedChecks?: string[]
+  /** What the agent last said while it builds, oldest first. */
+  taskProgress?: { lines: SaidLine[] }
   verifyActivity?: VerifyActivity
   required?: RequiredView
-  reviewEvidence?: { current: boolean; currentCode: string; checkedCode: string | null }
-  slices: BuildSlice[]
-  timeline: Timeline | null
   changedFiles?: string[] | null
-  checkedChange?: { head: string; files: number }
   findings?: LineFinding[]
   anotherReviews?: Omit<AnotherRun, "findings" | "pid">[]
-  buildLog: { deviations: string } | null
-  quality: QualityRow[]
-  checklist?: Checklist | null
   flow: Flow | null
-  intake?: Intake | null
   implementStart: ImplementStart | null
   checkoutBusy?: CheckoutBusy | null
   docs: DocEntry[]
@@ -292,25 +265,19 @@ export type TaskDetail = TaskSummary & {
   prDescription: string | null
   /** The title and description as they stand on GitHub; absent before a pull request was read there. */
   prText?: PrText
-  verification: {
-    n: number
-    result: string | null
-    judge: string | null
-    verdicts: { verdict: string; kind: string; subject: string; text: string }[]
-  }[]
   showMe: { name: string; title: string }[]
   evidence: string[]
   records?: string[]
   agents?: string[]
   support?: { context: "written" | "missing"; assets: string[] }
-  review: ReviewDetail | null
+  /** The task's pull request as GitHub last said it stands; null without one. */
+  pr: PullRequestView | null
   reviewApproval?: ApproveChoices
   changesRequested?: ChangesRequested | null
   shipped?: ShippedFacts | null
   me: Person
   items?: Item[]
   parts?: StepParts
-  checked?: StepChecks
   question?: Question | null
   batch?: BatchStrip | null
   answeredQuestions?: AnsweredQuestion[]
@@ -337,7 +304,6 @@ export type Evidence =
 export type TaskChanges = Omit<Changes, "files"> & {
   files: (Omit<Changes["files"][number], "additions" | "deletions"> &
     Pick<WalkFile, "parts" | "current" | "stamp" | "additions" | "deletions">)[]
-  review?: Awaited<ReturnType<typeof reviewChangesOf>>
 }
 
 export type CommentsBody = { doc?: unknown; comments?: unknown }

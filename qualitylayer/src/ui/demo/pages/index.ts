@@ -34,6 +34,10 @@ const FILES = {
 const ownBranch = (html: string): string =>
   html.replace(/<!--theirs-->[\s\S]*?<!--own:([\s\S]*?)-->/g, "$1")
 
+/** The result page of a review with one point left open says so, as the rows under it do. */
+const oneLeft = (html: string): string =>
+  html.replace("6 of 6 results proven", "5 of 6 results proven")
+
 /** Every drawing by its story and stop. */
 export const DEMO_PAGES = {
   ...FILES,
@@ -43,6 +47,8 @@ export const DEMO_PAGES = {
   "usage-billing/verify": async () => capped(await FILES["usage-billing/verify"]()),
   /** The result of a Plan approved without the cap: past the limit the API keeps serving. */
   "usage-billing/verify-serving": async () => serving(await FILES["usage-billing/verify"]()),
+  /** The result with one point nobody could show. */
+  "usage-billing/verify-left": async () => oneLeft(capped(await FILES["usage-billing/verify"]())),
   "usage-export/review-own": async () => ownBranch(await FILES["usage-export/review"]()),
 }
 

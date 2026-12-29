@@ -6,16 +6,7 @@
 import type { Ctx } from "../ctx.ts"
 import { type FiledHelper, type Helper, helperMinutes } from "./briefs.ts"
 import { type BuildPlace, buildPlace } from "./git/build-place.ts"
-import {
-  type Activity,
-  activity,
-  type BuildLine,
-  type BuildReport,
-  buildLine,
-  buildReports,
-  reportBuild,
-  runningNow,
-} from "./helpers-activity.ts"
+import { type Activity, activity, buildLine, reportBuild, runningNow } from "./helpers-activity.ts"
 import { reportProgress } from "./helpers-progress.ts"
 import {
   helperResultFile,
@@ -26,7 +17,6 @@ import {
 } from "./helpers-results.ts"
 import {
   archiveSet,
-  currentSet,
   endSliceHelpers,
   type HelperFile,
   type HelperLine,
@@ -34,9 +24,7 @@ import {
   helpersLockPath,
   helpersPath,
   readHelperFile,
-  readPastSets,
   rememberSet,
-  unfinishedQualityOffers,
 } from "./helpers-store.ts"
 import { isOneStepType } from "./task/kinds.ts"
 import { loadTask, type Task } from "./task/store.ts"
@@ -44,23 +32,17 @@ import { loadTask, type Task } from "./task/store.ts"
 export {
   type Activity,
   activity,
-  type BuildLine,
-  type BuildReport,
   buildLine,
-  buildReports,
-  currentSet,
   endSliceHelpers,
   helperLines,
   helperResultFile,
   helperResults,
   pendingHelperOffers,
-  readPastSets,
   rememberHelperOffers,
   reportBuild,
   reportProgress,
   runningNow,
   saveHelperResult,
-  unfinishedQualityOffers,
 }
 
 /** Slice owners remain registered until their commit or explicit restart releases them. */
@@ -102,7 +84,7 @@ function mergeHelperOffers(
   )
   for (const helper of helpers) {
     if (!helper.id || !helper.brief_file) continue
-    const { brief: _brief, gaps: _gaps, ...offer } = helper as Helper
+    const { brief: _brief, ...offer } = helper as Helper
     offers[helper.id] = { ...offer, brief_file: helper.brief_file }
   }
   return offers
@@ -166,7 +148,7 @@ function buildHelperFile(input: {
   const offers = mergeHelperOffers(previous, current, helpers)
   const role = helpers[0]?.role
   const minutes = Math.max(
-    ...helpers.map((h) => helperMinutes(h.role, h.share, h.minutes)),
+    ...helpers.map((h) => helperMinutes(h.role, h.minutes)),
     joins ? (previous?.minutes ?? 0) : 0,
   )
   return {

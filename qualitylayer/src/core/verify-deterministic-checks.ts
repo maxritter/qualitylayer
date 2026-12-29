@@ -32,7 +32,7 @@ async function resolveCheckCommands(
 ): Promise<string[]> {
   if (explicit && explicit.length > 0) return explicit
   if (task === null) return []
-  const fromPlan = await commandsFor(ctx, task, { kind: "all" }).catch(() => null)
+  const fromPlan = await commandsFor(ctx, task).catch(() => null)
   return fromPlan?.ok ? fromPlan.data.now : []
 }
 
@@ -71,7 +71,7 @@ async function tailOf(ctx: Ctx, log: string | null): Promise<string> {
 }
 
 async function hasApprovedTaskChecks(ctx: Ctx, task: Task): Promise<boolean> {
-  const found = await commandsFor(ctx, task, { kind: "all" })
+  const found = await commandsFor(ctx, task)
   if (!found.ok || found.data.approved === null || found.data.now.length === 0) return false
   const approved = found.data.approved
   return found.data.now.every((c) => approved.includes(c))
@@ -94,7 +94,7 @@ async function runRecordedChecks(
     limit === undefined
       ? shellRunner
       : (command, cwd, _t, stream) => shellRunner(command, cwd, limit, stream)
-  const ran = await runCheck(ctx, task, { kind: "all" }, runner, { skipScans: true })
+  const ran = await runCheck(ctx, task, runner)
   if (!ran.ok) return null
   return Promise.all(
     ran.data.results.map(async (r) => ({

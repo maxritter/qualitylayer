@@ -117,7 +117,7 @@ export async function designWords(
   const lead = `${AGENT_WORDS[noun]}: ${join(task.dir, view.file)}\n${ruleFor(noun)} Keep it as it is and draw changes in a copy.`
   if (said === "") return lead
   return said.length > commentsMax
-    ? `${lead} The open comments that came with it are in \`qualitylayer brief plan\`.`
+    ? `${lead} The open comments that came with it are in \`qualitylayer task takeover\`.`
     : `${lead} The open comments that came with it:\n${quotedBlock(said)}`
 }
 

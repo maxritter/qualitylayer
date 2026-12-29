@@ -130,7 +130,7 @@ const scenes: Record<string, Scene> = {
     command: "qualitylayer gate open plan",
     result: "The Plan is ready for your approval",
     answer:
-      "The Plan is one page: what changes, both screens you can try and the invoice. Codex read it too; seven of its nine points changed the Plan.\n\nAfter your approval I build it in four steps, each of which can go live on its own.",
+      "The Plan is one page: what changes, both screens you can try and the invoice. Codex read it too; seven of its nine points changed the Plan.\n\nAfter your approval I build it here. Nothing goes live before you merge.",
     changed: [["docs/plans/usage-based-billing/01-plan.md", 168, 0]],
   },
   // The person asked for a cap on the page; the agent drew it again.
@@ -148,35 +148,52 @@ const scenes: Record<string, Scene> = {
     changed: [["docs/plans/usage-based-billing/01-plan.md", 168, 0]],
   },
   "billing-verify-checking": {
-    request: "Check the finished change against the six results we agreed.",
+    request: "Build the approved usage-billing Plan.",
     reads: ["docs/plans/usage-based-billing/01-plan.md", "reviews/security.md"],
     command: "npm run compare -- --days 90 --against invoices",
     result: "1,204 invoices counted again · largest gap 0.04 %",
     answer:
-      "Three of the six results are proven: retries, ninety days of real invoices, and seat invoices byte for byte. The independent review is measuring what counting adds to a request.\n\nWhat fails comes back to me as a fix round. You are not needed until everything is proven.",
+      "The project's checks pass, and four of the six results are shown. A fresh reviewer reads the whole change, and Codex, from another vendor, reads it beside.\n\nWhat it finds I fix. You are not needed until your review opens.",
     working: true,
     changed: [["docs/plans/usage-based-billing/03-verify.md", 41, 3]],
   },
   "billing-verify-fixing": {
-    request: "Check the finished change against the six results we agreed.",
+    request: "Build the approved usage-billing Plan.",
     reads: ["services/billing/src/alerts.ts", "tests/billing/alerts.test.ts"],
     command: "npm test -- tests/billing/alerts.test.ts",
     result: "2 tests passed",
     answer:
-      "The review found one thing: the email at 100 % waited for the next total and came too late. It now goes out with the total that crosses the limit.\n\nThe reviewer is looking at that result again; the other five stand.",
+      "The review found one thing: the email at 100 % waited for the next total and came too late. It now goes out with the total that crosses the limit.\n\nThe reviewer looks at that fix only; the other five results stand.",
     working: true,
     changed: [
       ["services/billing/src/alerts.ts", 9, 4],
       ["tests/billing/alerts.test.ts", 14, 0],
     ],
   },
+  "billing-verify-running": {
+    request: "Build the approved usage-billing Plan.",
+    reads: ["services/billing/src/limits.ts"],
+    command: "qualitylayer done",
+    result: "Types and lint passed · 214 of 372 test files",
+    answer:
+      "The change is built. The project's checks and the security scans run on the finished code now, side by side. The reviewers start when they pass.\n\nI draw the result page meanwhile.",
+    working: true,
+  },
+  "billing-verify-left": {
+    request: "Show me the finished change and its proof.",
+    reads: ["docs/plans/usage-based-billing/03-verify.md"],
+    command: "qualitylayer done",
+    result: "5 of 6 results proven · 1 check still red",
+    answer:
+      "Five of the six results are proven. Two things stay open, and both are on your page.\n\nThe two emails went out, but the test mailbox was down, so nobody saw them arrive. And the browser of `npm run test:e2e` does not start on this machine, so that check is red.",
+  },
   "billing-verify": {
     request: "Show me the finished change and its proof.",
     reads: ["docs/plans/usage-based-billing/03-verify.md"],
-    command: "qualitylayer gate open final",
+    command: "qualitylayer done",
     result: "6 of 6 results proven · all checks passed",
     answer:
-      "All six results are proven, and the result page shows both screens as they are built. It needed one fix round: the email at 100 % came too late.\n\nMerging changes nothing for customers yet. Every account stays on seats until Finance switches it.",
+      "All six results are proven, and the result page shows both screens as they are built. The reviewer found one bug on the way, and it is fixed: the email at 100 % came too late.\n\nMerging changes nothing for customers yet. Every account stays on seats until Finance switches it.",
   },
   "billing-pr": {
     followup: [
@@ -195,7 +212,7 @@ const scenes: Record<string, Scene> = {
   "billing-merged": {
     followup: [
       "Is anything left for me to do?",
-      "No. The branch is merged and the task is closed. Its questions, the Plan, the acceptance run and the review stay with the task, so the next change to billing can start from them.",
+      "No. The branch is merged and the task is closed. Its questions, the Plan, the proof and the review stay with the task, so the next change to billing can start from them.",
     ],
     request: "Merge it.",
     reads: ["docs/plans/usage-based-billing/03-verify.md"],
@@ -237,7 +254,9 @@ const EXACT_SCENES: Record<string, string> = {
   "verify-light": "dates-verify",
   "verify-light-ready": "dates-ready",
   "verify-fixing": "billing-verify-fixing",
-  "verify-asked": "billing-verify-fixing",
+  "verify-left": "billing-verify-left",
+  "verify-plain": "billing-verify",
+  "verify-running": "billing-verify-running",
   now: "billing-implement",
   verify: "billing-verify",
   "verify-rechecking": "billing-verify-rechecking",
@@ -276,7 +295,7 @@ const afterSaid = ({ working, repo }: Scene, said: string): Scene => ({
   ...(repo ? { repo } : {}),
   request: said,
   reads: ["docs/plans/usage-based-billing/03-verify.md"],
-  command: "qualitylayer verify",
+  command: "qualitylayer done",
   result: working ? "Project checks passed" : "Every result proven · all checks passed",
   answer: working
     ? "I am on it. The reviewer checks the results your comment touches again, and the page is drawn to match."

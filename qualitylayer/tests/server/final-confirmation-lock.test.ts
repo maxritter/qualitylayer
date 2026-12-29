@@ -5,7 +5,6 @@ import { take } from "../../src/core/gate/comments.ts"
 import { open, readGate } from "../../src/core/gate/gate.ts"
 import { attachmentDir } from "../../src/core/interaction-docs/attachments.ts"
 import { flattenItems } from "../../src/core/items.ts"
-import { verifyVerbCmd } from "../../src/core/next.ts"
 import { sayInReview } from "../../src/core/review/threads.ts"
 import { readShipRecord } from "../../src/core/ship/choice.ts"
 import { takeTeam } from "../../src/core/team/comments.ts"
@@ -15,67 +14,31 @@ import { Hub } from "../../src/server/watch.ts"
 import { admitted } from "../helpers/admission.ts"
 import { displayedGate } from "../helpers/gateSnapshot.ts"
 import { signedIn } from "../helpers/signedIn.ts"
-import { verifyFixture, writeAgentVerify } from "../helpers/verifyFixture.ts"
+import { verifyFixture } from "../helpers/verifyFixture.ts"
 
 const PORT = 41997
 const TOKEN = "confirmation-fixture-token"
 const BASE = `http://127.0.0.1:${PORT}`
 const CONFIRM = "verify:confirm:done:2"
 
-/** A Done means point with its one step, in the Plan's form. */
-const point = (n: number, heading: string, how: string, action: string, expected: string) =>
-  `### ${n}. ${heading}\n\n${how}\n\n| Step | Action | Expected |\n|---|---|---|\n| A${n} | ${action} | ${expected} |\n`
-
 async function reviewing(twoConfirmations = false) {
   // The version on the built binary, and points only the owner can confirm.
-  const doneMeans = [
-    "Runs as: a script on the built binary\n",
-    point(
-      1,
-      "The binary prints its version.",
+  const f = await verifyFixture({
+    points: [
       "`app --version` prints the semantic version from package.json and exits 0.",
-      "Run the built binary with `--version`",
-      "it prints exactly the version in package.json and exits 0",
-    ),
-    point(
-      2,
-      "A live call gives 7 days.",
-      "The trial service answers one live call; only its owner can make it.",
-      "The owner makes one live call to the trial service",
-      "it answers with 7 days",
-    ),
-    ...(twoConfirmations
-      ? [
-          point(
-            3,
-            "The owner sees the new screen.",
-            "The owner opens the native App.",
-            "The owner opens the native App",
-            "the new screen shows",
-          ),
-        ]
-      : []),
-  ].join("\n")
-  const f = await verifyFixture(undefined, { doneMeans })
-  const assignment = await f.judge(true, false)
-  if (!assignment.ok) throw new Error(assignment.error.message)
-  const path = String(assignment.data.record_in)
-  await f.ctx.fs.writeFile(
-    path,
-    (await f.ctx.fs.readFile(path)).replace(
-      "- [PASS] done 1:",
-      "- [USER] done 2: one live call to the trial service; only its owner can make it\n" +
-        (twoConfirmations
-          ? "- [USER] done 3: the owner must open the native App\n- [USER] acceptance A3: the owner must open the native App\n"
-          : "") +
-        "- [PASS] done 1:",
-    ),
+      "A live call to the trial service answers with 7 days.",
+      ...(twoConfirmations ? ["The owner sees the new screen in the native App."] : []),
+    ],
+  })
+  const task = await f.inReview(
+    [
+      "1 pass: it printed 1.0.0",
+      "2 person: one live call to the trial service; only its owner can make it",
+      ...(twoConfirmations ? ["3 person: the owner must open the native App"] : []),
+      "bugs: none",
+    ].join("\n"),
   )
-  // The judgement is handed in: it passed, so the change is the person's to review.
-  expect((await verifyVerbCmd(f.ctx, "judge")).ok).toBe(true)
-  const task = await f.reload()
   expect(task.stage).toBe("verify")
-  await writeAgentVerify(f)
   const opened = await open(f.ctx, task, "final")
   if (!opened.ok) throw new Error(opened.error.message)
   await f.ctx.fs.writeFile(
@@ -180,7 +143,7 @@ test("after the approved basis changed, the approval saves and the old confirmat
   await f.ctx.fs.writeFile(
     path,
     (await f.ctx.fs.readFile(path)).replace(
-      "A live call gives 7 days.",
+      "A live call to the trial service answers with 7 days.",
       "The new contract requires a different live call.",
     ),
   )

@@ -1,141 +1,27 @@
-import { describe, expect, test } from "bun:test"
+// What the person confirmed with their own hands is kept for exactly the points a reviewer left to them.
+
+import { expect, test } from "bun:test"
 import { join } from "node:path"
 import { readAttestations, recordAttestation } from "../../src/core/attestations.ts"
-import { appendToSection } from "../../src/core/docs/build-log.ts"
-import { verifyVerbCmd } from "../../src/core/next.ts"
-import {
-  readAssignment,
-  staleInputs,
-  verificationContextRevision,
-} from "../../src/core/verification.ts"
 import { verifyFixture } from "../helpers/verifyFixture.ts"
 
-const plain = () => verifyFixture()
+const said = (item: string, text: string) => ({ item, text, by: "agent" as const })
 
-// Done 1 is the one point the judge recorded as the person's: attestations are for such points alone.
-async function fixture() {
+test("only a point a reviewer left to the person is attested, the latest words standing", async () => {
   const f = await verifyFixture()
-  const assigned = await f.judge(true, false)
-  if (!assigned.ok) throw new Error("no assignment")
-  const path = String(assigned.data.record_in)
-  await f.ctx.fs.writeFile(
-    path,
-    (await f.ctx.fs.readFile(path)).replace("- [PASS] done 1:", "- [USER] done 1:"),
+  const task = await f.inReview(
+    "1 person: one live call only you can make\n2 pass: seen\nbugs: none",
   )
-  return f
-}
+  for (const item of ["done 2", "banana", "review", "acceptance A1"])
+    expect((await recordAttestation(f.ctx, task, said(item, "fine"))).ok, item).toBe(false)
+  expect((await recordAttestation(f.ctx, task, said("done 1", " "))).ok).toBe(false)
+  expect(await readAttestations(f.ctx, task)).toEqual([])
 
-describe("attestations", () => {
-  test("are kept in attestations.json, one per point, the latest standing", async () => {
-    const f = await fixture()
-    const task = await f.reload()
-    const first = await recordAttestation(f.ctx, task, {
-      item: "done 1",
-      text: "Max: the live call gave 7 days",
-      by: "you",
-    })
-    expect(first.ok).toBe(true)
-    await recordAttestation(f.ctx, task, {
-      item: "done:1",
-      text: "Max: confirmed again on the trial page",
-      by: "agent",
-    })
-    const read = await readAttestations(f.ctx, task)
-    expect(read).toHaveLength(1)
-    expect(read[0]).toMatchObject({ item: "done:1", by: "agent" })
-    const raw = await f.ctx.fs.readFile(join(task.runtimeDir, "attestations.json"))
-    expect(raw).toContain("confirmed again")
-  })
-
-  test("refuse a point that is no item and words that are empty", async () => {
-    const f = await fixture()
-    const task = await f.reload()
-    expect(
-      (await recordAttestation(f.ctx, task, { item: "banana", text: "x", by: "you" })).ok,
-    ).toBe(false)
-    expect(
-      (await recordAttestation(f.ctx, task, { item: "done 1", text: " ", by: "you" })).ok,
-    ).toBe(false)
-  })
-
-  test("refuse every point that is not the person's: a scenario, a task, the review, a Done means point agents can judge", async () => {
-    const f = await plain()
-    const task = await f.reload()
-    for (const item of ["scenario 2", "dod T1", "acceptance A1", "review", "done 1"]) {
-      const refused = await recordAttestation(f.ctx, task, { item, text: "fine", by: "agent" })
-      expect(refused.ok).toBe(false)
-      if (!refused.ok) expect(refused.error.message).toContain("only a point the judge recorded")
-    }
-    expect(await readAttestations(f.ctx, task)).toEqual([])
-  })
-
-  test("a point a judge recorded as user can be attested", async () => {
-    const f = await fixture()
-    const task = await f.reload()
-    const ok = await recordAttestation(f.ctx, task, {
-      item: "done 1",
-      text: "Max did it",
-      by: "you",
-    })
-    expect(ok.ok).toBe(true)
-  })
-
-  test("never change the assignment's context, so a passed round is not judged again", async () => {
-    const f = await fixture()
-    const task = await f.reload()
-    const before = await verificationContextRevision(f.ctx, task)
-    await recordAttestation(f.ctx, task, { item: "done 1", text: "Max saw it", by: "you" })
-    expect(await verificationContextRevision(f.ctx, task)).toBe(before)
-    // The old way: the attestation as a note in the build log. A line that is no note of the log
-    // changes nothing either, because the context holds only what changes the code or the requirements.
-    const log = join(task.dir, "agents/02-implement.md")
-    await f.ctx.fs.writeFile(
-      log,
-      appendToSection(
-        await f.ctx.fs.readFile(log),
-        "Notes",
-        "- Attestation: Max confirmed done 1 on the trial page",
-      ),
-    )
-    expect(await verificationContextRevision(f.ctx, task)).toBe(before)
-  })
-
-  test("a deviation that changes the build does change it, and the stale assignment says which input", async () => {
-    const f = await plain()
-    const assigned = await verifyVerbCmd(f.ctx, "judge")
-    if (!assigned.ok) throw new Error(assigned.error.message)
-    const task = await f.reload()
-    const assignment = await readAssignment(f.ctx, task)
-    if (assignment === null) throw new Error("no assignment")
-    expect(await staleInputs(f.ctx, task, assignment)).toEqual([])
-    const log = join(task.dir, "agents/02-implement.md")
-    await f.ctx.fs.writeFile(
-      log,
-      appendToSection(
-        await f.ctx.fs.readFile(log),
-        "Notes",
-        "- T2 (tactical): the flag is matched before the subcommands",
-      ),
-    )
-    const stale = await staleInputs(f.ctx, task, assignment)
-    expect(stale).toHaveLength(1)
-    expect(stale[0]).toContain("deviation")
-    expect(stale[0]).toContain("the flag is matched before the subcommands")
-    // An attestation on top changes nothing more.
-    await recordAttestation(f.ctx, task, { item: "done 1", text: "Max saw it", by: "you" })
-    expect(await staleInputs(f.ctx, task, assignment)).toHaveLength(1)
-  })
-
-  test("the Plan changing is named as the Plan", async () => {
-    const f = await plain()
-    const assigned = await verifyVerbCmd(f.ctx, "judge")
-    if (!assigned.ok) throw new Error(assigned.error.message)
-    const task = await f.reload()
-    const assignment = await readAssignment(f.ctx, task)
-    if (assignment === null) throw new Error("no assignment")
-    const plan = join(task.dir, "01-plan.md")
-    await f.ctx.fs.writeFile(plan, `${await f.ctx.fs.readFile(plan)}\nA new sentence.\n`)
-    const stale = await staleInputs(f.ctx, task, assignment)
-    expect(stale.join(" ")).toContain("Plan")
-  })
+  expect((await recordAttestation(f.ctx, task, said("done 1", "it gave 7 days"))).ok).toBe(true)
+  expect((await recordAttestation(f.ctx, task, said("done:1", "confirmed again"))).ok).toBe(true)
+  expect(await readAttestations(f.ctx, task)).toMatchObject([
+    { item: "done:1", text: "confirmed again", by: "agent" },
+  ])
+  const file = join(task.runtimeDir, "attestations.json")
+  expect(await f.ctx.fs.readFile(file)).toContain("confirmed again")
 })

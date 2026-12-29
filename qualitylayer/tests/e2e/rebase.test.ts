@@ -8,15 +8,13 @@ import { beforeAll, test as bunTest, describe, expect } from "bun:test"
 import { AsyncLocalStorage } from "node:async_hooks"
 import { join } from "node:path"
 import { buildRevision } from "../../src/core/gate/revision.ts"
-import { recordSliceCommit } from "../../src/core/git/build-start.ts"
+import { recordOwnCommit } from "../../src/core/git/own-commits.ts"
 import { TaskReviewHistoryError, taskCommitDiff } from "../../src/core/git/task-diff.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { readmePath, resolveTask, type Task } from "../../src/core/task/store.ts"
-import { buildCommits } from "../../src/core/timeline.ts"
 import { realCtx } from "../../src/ctx.ts"
 import { listProjects, taskChanges } from "../../src/server/api.ts"
-import { parseCards } from "../helpers/cardFiles.ts"
-import { runAgent, SCRIPTED_CARDS, taskFolder } from "../helpers/scriptedAgent.ts"
+import { runAgent } from "../helpers/scriptedAgent.ts"
 import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 
 beforeAll(async () => {
@@ -58,19 +56,14 @@ async function buildWithMovedMain(how: "rebase" | "merge"): Promise<{ slug: stri
   const trace = await runAgent(repo, "add a --version flag", {
     build: true,
     stopAt: "implement",
-    cards: SCRIPTED_CARDS.replaceAll("src/main.ts", "src/built.ts"),
   })
   await commit("src/built.ts", "export const built = 1\n", "build: the flag")
   const owned = await taskOf(trace.taskSlug)
   const recorded = await repo.git(["rev-parse", "HEAD"])
-  await recordSliceCommit(owned.ctx, owned.task, recorded, {
-    slices: [1],
-    replace: false,
-  })
-  // QualityLayer filled the build records after the plan's commit: a person commits it before
-  // moving to another branch.
+  await recordOwnCommit(owned.ctx, owned.task, recorded)
+  // A person commits the Plan before moving to another branch.
   await repo.git(["add", "--", "docs/plans"])
-  await repo.git(["commit", "--quiet", "--allow-empty", "-m", "docs: the cards as filled"])
+  await repo.git(["commit", "--quiet", "--allow-empty", "-m", "docs: the plan"])
   await repo.git(["checkout", "--quiet", "main"])
   await commit("src/other.ts", "export const other = 1\n", "other: someone else's work")
   await repo.git(["checkout", "--quiet", "feature"])
@@ -92,10 +85,7 @@ async function buildWithMovedMain(how: "rebase" | "merge"): Promise<{ slug: stri
       TaskReviewHistoryError,
     )
     const rewritten = await repo.git(["log", "-1", "--format=%H", "--grep=^build: the flag$"])
-    await recordSliceCommit(current.ctx, current.task, rewritten, {
-      slices: [1],
-      replace: true,
-    })
+    await recordOwnCommit(current.ctx, current.task, rewritten)
   } else await repo.git(["merge", "--quiet", "--no-edit", "main"])
   return { slug: trace.taskSlug }
 }
@@ -120,15 +110,6 @@ describe("the build's commits follow its branch, not the commit it started on", 
     test(`after a ${how} of a moved main, the commit list, the revision and the pull request's changes are the build's own`, async () => {
       const { slug } = await buildWithMovedMain(how)
       const { ctx, task } = await taskOf(slug)
-      const outline = parseCards(
-        await Bun.file(join(taskFolder(repo.repo, slug), "agents", "02-implement.md")).text(),
-      )
-
-      const subjects = (await buildCommits(ctx, task, outline)).map((c) => c.subject)
-      expect(subjects).toContain("build: the flag")
-      expect(subjects).not.toContain("other: someone else's work")
-      expect(subjects.some((s) => s.startsWith("Merge "))).toBe(false)
-
       const project = (await listProjects(ctx))[0]
       if (!project) throw new Error("no project")
       const listed = await taskChanges(ctx, `${project.id}~${slug}`)
@@ -137,7 +118,12 @@ describe("the build's commits follow its branch, not the commit it started on", 
       const paths = listed.data.files.map((f) => f.path)
       expect(paths).toContain("src/built.ts")
       expect(paths).not.toContain("src/other.ts")
-      expect(listed.data.commits.map((c) => c.subject)).not.toContain("other: someone else's work")
+      const subjects = await Promise.all(
+        listed.data.commits.map(({ sha }) => repo.git(["show", "-s", "--format=%s", sha])),
+      )
+      expect(subjects).toContain("build: the flag")
+      expect(subjects).not.toContain("other: someone else's work")
+      expect(subjects.some((subject) => subject.startsWith("Merge "))).toBe(false)
 
       // The revision is that of a build that started on the newer main: main's commit is not in it.
       const revision = await buildRevision(ctx, task)

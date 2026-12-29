@@ -271,7 +271,7 @@
           "page": {
             "file": "pages/implement.md",
             "from": "factory",
-            "text": "# Implement\n\n## Slices\n\n## How to try it (steps)\n\nCommands from a clean checkout.\n\n## Where to look first (files)\n\nAt most five, the ones that carry the change.\n\n## Decided while building\n"
+            "text": "# Implement\n\n## How to try it (steps)\n\nCommands from a clean checkout.\n\n## Where to look first (files)\n\nAt most five, the ones that carry the change.\n\n## Decided while building\n"
           },
           "span": {
             "file": "factory.yaml",

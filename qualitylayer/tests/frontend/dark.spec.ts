@@ -8,7 +8,7 @@ test.use({ colorScheme: "dark" })
 for (const [name, address, shown] of [
   ["Home", "#/home", "home"],
   ["a Plan", "?moment=plan-approve#/task/demo", "task-view"],
-  ["a build", "?moment=now#/task/demo", "board"],
+  ["a build", "?moment=now#/task/demo", "build-page"],
   ["a result", "?moment=verify#/task/demo", "task-view"],
   ["Artifacts", "#/artifacts", "artifacts-group"],
   ["Settings", "#/settings/agents", "settings"],

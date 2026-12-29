@@ -1,6 +1,6 @@
 // Phase evals: what each step leaves behind, judged on a real agent's work.
 //
-//   bun run evals [--agent claude-code|codex] [--model <m>] [--only plan,implement]
+//   bun run evals [--agent claude-code|codex] [--model <m>] [--only plan,bugfix]
 //                 [--spec-report <file>] [--bugfix-report …] [--product-report …] [--<run>-report …]
 //
 // Real runs through the release-gate runner, the ones the selected evals name (a check can name
@@ -122,10 +122,7 @@ export async function judge(
       return `document evidence: ${(error as Error).message}`
     }
   } else if (check.command !== undefined || check.git !== undefined) {
-    // `{eval-checks}` names tests/release/eval-checks.ts, the checks that read documents together.
-    const command = (check.command ?? ["git", ...(check.git as string[])]).map((part) =>
-      part.replaceAll("{eval-checks}", join(import.meta.dir, "eval-checks.ts")),
-    )
+    const command = check.command ?? ["git", ...(check.git as string[])]
     label = command.join(" ")
     // Plain output: a FORCE_COLOR in the caller's shell would wrap numbers in colour codes.
     const evalHome = join(report.state, "eval-home")

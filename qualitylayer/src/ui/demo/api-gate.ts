@@ -8,7 +8,7 @@ import { asksForCap, ONLY_THE_CAP } from "./cap-request.ts"
 import { shipDemoReview } from "./review.ts"
 import { changesOf } from "./small-changes.ts"
 import type { StoryPath } from "./story-path.ts"
-import { storyOfTask, tellsBilling, tellsBug } from "./story-place.ts"
+import { tellsBilling, tellsBug } from "./story-place.ts"
 import { setVerifyMode } from "./verify-mode.ts"
 
 export type DemoGateCall = {
@@ -35,7 +35,7 @@ function validateGateCall(call: DemoGateCall): NonNullable<TaskDetail["gate"]> {
 /** The change is approved: the task keeps what it shows, and nothing works on it any more. */
 function shipped(call: DemoGateCall): PullRequestView | null {
   const { task, ship, path } = call
-  const walk = storyOfTask(task.id) ? readTaskWalkthrough(task, null) : null
+  const walk = readTaskWalkthrough(task, null)
   task.stage = "shipped"
   setVerifyMode(task, null)
   // Its session stays on record, as the server keeps it: the header names the agent that did the work.
@@ -44,12 +44,9 @@ function shipped(call: DemoGateCall): PullRequestView | null {
   task.live = undefined
   task.closing = {
     shipped: "just now",
-    slices: walk?.totals.slices ?? (task.slices.length || 3),
+    slices: 0,
     firstPass: !tellsBilling(task.id),
-    // A file two steps changed is one file.
-    touched: walk
-      ? [...new Set(changesOf(walk).files.map((file) => file.path))]
-      : ["src/export/limit.ts"],
+    touched: changesOf(walk).files.map((file) => file.path),
   }
   decideStop(task)
   path.shipped(task)
@@ -130,7 +127,7 @@ export function handleDemoGate(call: DemoGateCall) {
   )
   const turned = target !== "final" && call.requested === "approved" && asking > 0
   const decision = turned ? "changes" : call.requested
-  const choice = task.review?.approve?.pullRequest
+  const choice = task.reviewApproval?.pullRequest
   if (
     decision === "approved" &&
     target === "final" &&

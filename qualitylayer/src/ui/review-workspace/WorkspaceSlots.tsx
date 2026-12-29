@@ -8,8 +8,7 @@ import type { LineFinding } from "../../core/review/findings.ts"
 import type { WalkFile } from "../../core/review/walkthrough.ts"
 import { EditorMark } from "../files/EditorMark.tsx"
 import { CommentThread, DraftThread } from "./CommentThread.tsx"
-import { type FileFacts, whyOf, whyOfPart } from "./details.ts"
-import { FileHeader, type ShownAt } from "./FileHeader.tsx"
+import { FileHeader, noteOfPart, type ShownAt } from "./FileHeader.tsx"
 import { FindingThread } from "./FindingThread.tsx"
 import { type LineNote, standsOn } from "./line-notes.ts"
 import { type FilePart, partAnchor, partFile } from "./parts.ts"
@@ -59,8 +58,6 @@ function LineOpener({
 type WorkspaceSlotsProps = {
   slots: readonly Slot[]
   partsById: ReadonlyMap<string, FilePart>
-  facts: ReadonlyMap<string, FileFacts>
-  titles: ReadonlyMap<string, string>
   notes: ReadonlyMap<string, LineNote[]>
   counts: LineCounts
   mode: ReadingMode
@@ -165,12 +162,10 @@ function renderHeaderSlot(key: string, el: HTMLElement, props: WorkspaceSlotsPro
   if (item === undefined) return null
   const counts = item.index === 0 ? props.counts.get(item.file.path) : undefined
   const f = { ...partFile(item), ...(item.file.additions === null ? counts : {}) }
-  const reason = whyOf(item.file, props.facts.get(item.file.path), props.titles)
-  const why = item.part ? whyOfPart(reason, item.part) : reason
   return createPortal(
     <FileHeader
       file={f}
-      why={why}
+      note={noteOfPart(item)}
       shown={item.index === 0 ? props.shownOf(item.file.path) : undefined}
       controls={<SlotHeaderControls item={item} f={f} props={props} />}
     />,

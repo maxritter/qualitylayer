@@ -30,8 +30,8 @@ export class Stories {
   readonly path: StoryPath
 
   constructor(private readonly world: World) {
-    const { onChange, params, still } = world
-    this.path = new StoryPath({ onChange, params, still })
+    const { onChange, still } = world
+    this.path = new StoryPath({ onChange, still })
     this.open()
   }
 

@@ -1,4 +1,4 @@
-import type { Project, TaskDetail } from "../api.ts"
+import type { Project } from "../api.ts"
 import { setBranchApi } from "../start-branch.ts"
 import type { WalkthroughApi } from "../timeline/walkthrough-api.ts"
 import { DEMO_TASK_ID } from "./identity.ts"
@@ -51,13 +51,12 @@ function installGalleryBranch(slug: string): void {
 async function gallerySections(
   api: WalkthroughApi,
   documents: Record<string, string>,
-  task: TaskDetail,
   id: string,
   name: string,
 ) {
   const markdown = documents[name]
   if (id !== DEMO_TASK_ID || !markdown) return api.sections(id, name)
-  const cut = taskSections(name, markdown, task.type)
+  const cut = taskSections(name, markdown)
   if (cut === undefined) throw new Error(`${name} does not exist yet`)
   return cut
 }
@@ -86,7 +85,7 @@ export function websiteGalleryApi(
       id === DEMO_TASK_ID && documents[name]
         ? { name, markdown: documents[name], validation: { valid: true, errors: [] } }
         : api.doc(id, name),
-    sections: (id, name) => gallerySections(api, documents, task, id, name),
+    sections: (id, name) => gallerySections(api, documents, id, name),
     homeFacts: async (scope) => {
       const facts = await api.homeFacts(scope)
       return JSON.parse(JSON.stringify(facts).replaceAll("Usage-based billing", task.title))

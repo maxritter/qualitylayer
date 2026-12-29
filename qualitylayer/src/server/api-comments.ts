@@ -46,7 +46,7 @@ async function validateFinalAnchors(
   )
   if (anchored.length === 0) return ok(null)
   const current = new Map((await readComments(ctx, task)).map((c) => [c.id, c]))
-  const scoped = await workflowProjection(ctx, task, { metadata: true, untraced: true })
+  const scoped = await workflowProjection(ctx, task, { metadata: true })
   for (const draft of anchored) {
     const anchor = diffAnchor(draft.anchor)
     if (!anchor) {

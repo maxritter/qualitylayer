@@ -32,7 +32,6 @@ export type TerminalFixtureState = {
     digest?: string
     blocking?: boolean
     answer?: { kind: string }
-    call?: { options: [string, string]; recommended: 0 | 1 }
   }[]
   question?: {
     id: string
@@ -102,16 +101,6 @@ export function nativeConversationId(agent: string, line: string): string | null
 /** The fixture person answers the current native conversation; this actor has no write API. */
 export function terminalFixtureReply(task: TerminalFixtureState): TerminalFixtureReply | null {
   if (task.answers !== "terminal") throw new Error("Terminal acceptance selected an App-mode task")
-  const call = task.items?.find((item) => item.state === "open" && item.call)
-  if (call?.call)
-    return {
-      kind: "question",
-      text: call.call.options[call.call.recommended],
-      task: task.id,
-      stage: task.stage,
-      question: call.id,
-      revision: call.digest,
-    }
   const gate = task.gate
   const question = task.question
   const gateQuestionItemId =

@@ -37,7 +37,7 @@ export async function suiteInputs(
   stage: FactoryStageDef,
 ): Promise<string> {
   const { base } = await stageChange(ctx, task)
-  const planned = await commandsFor(ctx, task, { kind: "all" }).catch(() => null)
+  const planned = await commandsFor(ctx, task).catch(() => null)
   const inputs = {
     suite: run.pinnedSpec.suites[stage.suite ?? ""] ?? null,
     params: chosenParameters(run),

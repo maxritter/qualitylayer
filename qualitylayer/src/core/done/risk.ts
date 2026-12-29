@@ -1,0 +1,70 @@
+// What in a change asks for somebody who did not write it: a place that is sensitive, or its size.
+
+import { join } from "node:path"
+import type { Ctx } from "../../ctx.ts"
+import { agentControlPaths } from "../code-quality/scanners/agent-controls.ts"
+import { buildBase } from "../git/base.ts"
+import { isGeneratedPath } from "../review/generated.ts"
+import { SENSITIVE_REVIEW_PATH } from "../review-modes.ts"
+import type { Task } from "../task/store.ts"
+import { planIsRisky } from "../task-flow.ts"
+import { besideCode, filesNow } from "./reviews.ts"
+
+const FILES_MAX = 8
+const LINES_MAX = 400
+
+/** Lines added and removed in `paths`, a new file's whole; null when git cannot say. */
+async function changedLines(ctx: Ctx, task: Task, paths: string[]): Promise<number | null> {
+  const base = await buildBase(ctx, task).catch(() => null)
+  if (base === null) return null
+  const run = await ctx.git.run(
+    task.repoRoot,
+    ["diff", "--numstat", "--no-renames", base, "--", ...paths.map((path) => `:(literal)${path}`)],
+    { fresh: true },
+  )
+  if (run.code !== 0) return null
+  const counted = new Map(
+    run.stdout.split("\n").flatMap((line): [string, number][] => {
+      const [added, removed, path] = line.split("\t")
+      return path === undefined ? [] : [[path, (Number(added) || 0) + (Number(removed) || 0)]]
+    }),
+  )
+  let lines = 0
+  for (const path of paths) {
+    const known = counted.get(path)
+    const text =
+      known === undefined ? await ctx.fs.readFile(join(task.repoRoot, path)).catch(() => "") : ""
+    lines += known ?? text.split("\n").length
+  }
+  return lines
+}
+
+/** Why someone who did not write the change reads it under Automatic; null when nobody has to. */
+export async function reasonOf(
+  ctx: Ctx,
+  task: Task,
+): Promise<{ why: string; risky: boolean } | null> {
+  const files = Object.keys(await filesNow(ctx, task))
+  const controls = agentControlPaths(files)
+  const code = files.filter((path) => !besideCode(path) && !isGeneratedPath(path))
+  const sensitive = code.find((path) => SENSITIVE_REVIEW_PATH.test(path))
+  if (controls.length > 0)
+    return { why: `\`${controls[0]}\` steers an agent, a hook or CI`, risky: true }
+  if (sensitive !== undefined) return { why: `\`${sensitive}\` is a sensitive place`, risky: true }
+  if (await planIsRisky(ctx, task)) return { why: "the plan names a trust boundary", risky: true }
+  if (code.length > FILES_MAX) return { why: `${code.length} files changed`, risky: false }
+  const local = code.filter((path) => !path.startsWith("/"))
+  const lines = local.length === 0 ? 0 : await changedLines(ctx, task, local)
+  return lines !== null && lines > LINES_MAX
+    ? { why: `${lines} lines changed`, risky: false }
+    : null
+}
+
+/** The same rule for paths alone, as a factory's own reviews weigh them under Automatic. */
+export const largeOrSensitive = (paths: readonly string[]): boolean => {
+  const code = paths.filter((path) => !besideCode(path) && !isGeneratedPath(path))
+  return code.length > FILES_MAX || code.some((path) => SENSITIVE_REVIEW_PATH.test(path))
+}
+
+export const changeIsRisky = async (ctx: Ctx, task: Task): Promise<boolean> =>
+  (await reasonOf(ctx, task))?.risky === true

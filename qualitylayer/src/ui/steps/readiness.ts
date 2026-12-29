@@ -29,25 +29,26 @@ function quietThinkingText(task: TaskDetail, now: number): string | null {
   return age >= QUIET_THINKING_MS ? `Thinking for ${agoShort(age)}` : null
 }
 
+const sentence = (words: string) => words.charAt(0).toUpperCase() + words.slice(1)
+
 function fallbackActivity(task: TaskDetail): string | undefined {
   const hook = task.live?.signals?.hook
   const words = hook?.event !== "SessionEnd" ? hook?.words?.trim() || null : null
-  if (words !== null && !GENERIC_HOOK_WORDS.has(words)) return `Last: ${words}`
+  if (words !== null && !GENERIC_HOOK_WORDS.has(words)) return sentence(words)
   return task.helpers.find((one) => one.state === "running")?.line?.trim() || undefined
 }
+
+/** The tool that runs, how long the model thinks, or what it did last. */
+export const doingWords = (task: TaskDetail, now: number): string | undefined =>
+  task.live?.signals?.tool?.words?.trim() || quietThinkingText(task, now) || fallbackActivity(task)
 
 /** Concise live activity line for a step still being written, or undefined when none is active. */
 export function stepActivity(task: TaskDetail, now = Date.now()): string | undefined {
   if (!stepIsWorking(task, now)) return undefined
-  const signals = task.live?.signals
-  const todo = signals?.todo?.items.find((item) => item.state === "now")?.text.trim() || null
-  const tool = signals?.tool?.words?.trim() || null
-  const thinking = quietThinkingText(task, now)
-  if (todo !== null) {
-    const detail = tool ?? thinking
-    return detail && detail !== todo ? `${todo} · ${detail}` : todo
-  }
-  return tool ?? thinking ?? fallbackActivity(task)
+  const todo = task.live?.signals?.todo?.items.find((item) => item.state === "now")?.text.trim()
+  if (!todo) return doingWords(task, now)
+  const detail = task.live?.signals?.tool?.words?.trim() || quietThinkingText(task, now)
+  return detail && detail !== todo ? `${todo} · ${detail}` : todo
 }
 
 /** The words name something: a step or card still being written has only its number. */

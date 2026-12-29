@@ -368,12 +368,6 @@
 }
 
 /* The Reader dims a document's detail sections: the step page leaves them out, the file keeps them. */
-.page .block.detail-section :is(p, li, td, h2, h3) {
-  color: var(--ql-text-dim);
-}
-.page .block.detail-section :is(th, code) {
-  color: var(--ql-text-muted);
-}
 
 /* A task's Documents: the three files as one step list, each with its state. */
 .ir-docs-steps {

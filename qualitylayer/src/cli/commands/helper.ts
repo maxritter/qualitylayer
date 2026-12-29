@@ -5,7 +5,6 @@ import { join, resolve } from "node:path"
 import { artifactOfCheck, artifactReviewFile } from "../../core/artifact-check.ts"
 import { REVIEWS_DIR } from "../../core/docs/names.ts"
 import { reportProgress, saveHelperResult } from "../../core/helpers.ts"
-import { recordSecurityReport } from "../../core/polish-record.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { parseArgs, requireTask } from "./shared.ts"
 
@@ -28,30 +27,6 @@ async function readReport(
   }
 }
 
-async function formatSecurityHelperResult(
-  ctx: Ctx,
-  task: Awaited<ReturnType<typeof requireTask>> extends Result<infer T> ? T : never,
-  report: string,
-  saved: Awaited<ReturnType<typeof saveHelperResult>> extends Result<infer T> ? T : never,
-): Promise<Result<unknown>> {
-  const outcome = await recordSecurityReport(ctx, task, report)
-  const heading = outcome.recheck ? "### Security re-check" : "### Security"
-  if (outcome.recorded) {
-    return ok({
-      ...saved,
-      recorded: true,
-      record_in: outcome.file,
-      then_do: `Recorded ${heading} in ${outcome.file}. Run \`qualitylayer verify judge\` to continue.`,
-    })
-  }
-  return ok({
-    ...saved,
-    recorded: false,
-    record_in: outcome.file,
-    then_do: `Saved to ${saved.file}. Write ${heading} (with a **Result:** line) between \`<!-- quality-record:${outcome.slot} -->\` and \`<!-- /quality-record:${outcome.slot} -->\` in ${outcome.file}, then run \`qualitylayer verify judge\`.`,
-  })
-}
-
 async function formatHelperResult(
   ctx: Ctx,
   task: Awaited<ReturnType<typeof requireTask>> extends Result<infer T> ? T : never,
@@ -59,7 +34,6 @@ async function formatHelperResult(
   report: string,
   saved: Awaited<ReturnType<typeof saveHelperResult>> extends Result<infer T> ? T : never,
 ): Promise<Result<unknown>> {
-  if (/^q-security-/.test(id)) return formatSecurityHelperResult(ctx, task, report, saved)
   // An artifact check's report is that artifact's review, where `plan draft` reads it.
   const artifact = await artifactOfCheck(ctx, task, id)
   if (artifact === null) {

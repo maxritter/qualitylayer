@@ -21,14 +21,23 @@ export async function standInPage(ctx: Ctx, task: Task, stop: Stop): Promise<Sto
   return plan === null ? null : readStopPage(ctx, task, plan.id)
 }
 
-/** The recorded pictures, the newest of each name, as a part of the page. */
-async function picturesHtml(ctx: Ctx, task: Task, html: string): Promise<string> {
+/** The recorded pictures, the newest of each name. */
+export async function picturesOf(ctx: Ctx, task: Task): Promise<{ file: string; label: string }[]> {
   const latest = new Map<string, string>()
   for (const row of await screenRows(ctx, task).catch(() => []))
-    if (row.kind === "picture" && row.file && !html.includes(row.file))
+    if (row.kind === "picture" && row.file)
       latest.set("key" in row && typeof row.key === "string" ? row.key : row.file, row.file)
-  const figures = [...latest].slice(-PICTURES_SHOWN).map(([name, file]) => {
-    const label = escapeHtml(name.replace(/^evidence\/|\.png$/g, "").replace(/[-_]+/g, " "))
+  return [...latest].slice(-PICTURES_SHOWN).map(([name, file]) => ({
+    file,
+    label: name.replace(/^evidence\/|\.png$/g, "").replace(/[-_]+/g, " "),
+  }))
+}
+
+/** The same as a part of the page, without those it shows already. */
+async function picturesHtml(ctx: Ctx, task: Task, html: string): Promise<string> {
+  const pictures = (await picturesOf(ctx, task)).filter(({ file }) => !html.includes(file))
+  const figures = pictures.map(({ file, label: name }) => {
+    const label = escapeHtml(name)
     return `<figure><img data-ql-evidence="${escapeHtml(file)}" alt="${label}"><figcaption>${label}</figcaption></figure>`
   })
   return figures.length === 0

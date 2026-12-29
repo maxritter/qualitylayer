@@ -247,7 +247,7 @@ describe.skipIf(process.platform !== "win32")("native Windows Job lifecycle", ()
         "utf16le",
       ).toString("base64")
     const first = shellCommand(["task", "start", "Add a Windows fixture greeting", "--json"])
-    const again = shellCommand(["brief", "plan", "--json"])
+    const again = shellCommand(["task", "takeover", "--json"])
     writeFileSync(
       script,
       `

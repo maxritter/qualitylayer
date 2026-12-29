@@ -79,7 +79,7 @@ export const PUBLIC_PAGES = {
   },
   "/compare/aider": {
     title: "QualityLayer vs Aider: terminal pair programming and review",
-    description: "Compare Aider's ask and architect modes, auto commits and test runs with QualityLayer's approved Plan, test-first build and recorded verification.",
+    description: "Compare Aider's ask and architect modes, auto commits and test runs with QualityLayer's approved Plan, tested build and recorded verification.",
   },
   "/compare/github-copilot-coding-agent": {
     title: "QualityLayer vs Copilot cloud agent: a local alternative",

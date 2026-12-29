@@ -78,7 +78,6 @@ Only when the person requests it (the App's Convert to task), run
 `{{QUALITYLAYER_BIN}} chat promote --type feature|bugfix --json`, choosing the kind
 they asked for. Running slice helpers must finish or be explicitly stopped first;
 stop the native helper through the agent's own controls, then record it with
-`{{QUALITYLAYER_BIN}} chat build --stop <slice> --json`. Promotion keeps this task and conversation,
-records the Chat plan, artifacts and changed files as the Plan's context, and is allowed
-once. Follow its instruction to run `{{QUALITYLAYER_BIN}} next --json` and continue
-with `ql-workflow` at the Plan. The Plan's approval governs subsequent work.
+`{{QUALITYLAYER_BIN}} chat build --stop <slice> --json`. Promotion keeps this task and
+conversation and is allowed once. Then run the command in its `then_do`: it gives you the
+task's text, to be carried on with `ql-workflow`. The Plan's approval governs subsequent work.

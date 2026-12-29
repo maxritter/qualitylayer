@@ -1,11 +1,10 @@
 // The task page's holder of its code. It reads the change once for everything that names it
-// (useTaskCode.ts) and draws it in the page's place when anything asks for it (open.ts): its tab, a step,
+// (useTaskCode.ts) and draws it in the page's place when anything asks for it (open.ts): its tab,
 // a Files row, a Conversation chip, ⌘K. What it opened stands still while agents write; the row above
 // says when a newer version is there.
 
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { findingFileStamp, findingRequest } from "../../core/review/line-drafts.ts"
-import type { Walkthrough } from "../../core/review/walkthrough.ts"
 import type { TaskDetail } from "../api.ts"
 import { openInEditor, useEditor } from "../files/editor.ts"
 import { Disclosure } from "../kit/Fold.tsx"
@@ -13,8 +12,9 @@ import { offersHostActions } from "../machines/framed.ts"
 import type { QuickAskMark } from "../quick-ask/store.ts"
 import { stepIsWorking } from "../steps/readiness.ts"
 import type { WalkthroughApi } from "../timeline/walkthrough-api.ts"
+import type { CodeChange } from "./code-change.ts"
 import { useFocusLayer } from "./focus.ts"
-import { filesIn, findingsFor, NOTHING_NEWER, newerThan, takeFiles } from "./freshness.ts"
+import { findingsFor, NOTHING_NEWER, newerThan, takeFiles } from "./freshness.ts"
 import { lineComments, lineDraftsAfter } from "./line-drafts.ts"
 import { commentNotes, draftedNotes, findingNotes } from "./line-notes.ts"
 import { finalReviewOpen, lineRoute, stopOpen } from "./line-route.ts"
@@ -72,14 +72,14 @@ type Finding = Parameters<NonNullable<Parameters<typeof ReviewWorkspace>[0]["onF
 async function recordFindingDecision(params: {
   api: WalkthroughApi
   task: TaskDetail
-  change: Walkthrough
+  change: CodeChange
   finding: Finding
   kind: "adopted" | "dismissed"
   reason?: string
 }): Promise<void> {
   const { api, task, change, finding, kind, reason } = params
   if (kind === "adopted") {
-    const stamp = findingFileStamp(filesIn(change).find((item) => item.path === finding.file))
+    const stamp = findingFileStamp(change.files.find((item) => item.path === finding.file))
     await api.putComments(
       task.id,
       "final",
@@ -90,7 +90,7 @@ async function recordFindingDecision(params: {
 }
 
 /** The change as it was opened, what is newer beside it, and the ways to take the newer one over. */
-function useStillChange(latest: Walkthrough, refresh: () => void) {
+function useStillChange(latest: CodeChange, refresh: () => void) {
   const [shown, setShown] = useState(latest)
   // Registered history and commits someone named never move.
   const fixed = shown.changeScope?.history !== undefined || shown.changeScope?.range !== undefined
@@ -117,7 +117,7 @@ function Workspace({
   onClose,
 }: Omit<Props, "activity"> & {
   asked: OpenedCode
-  latest: Walkthrough
+  latest: CodeChange
   readAgain: () => void
   onClose: () => void
 }) {
@@ -128,7 +128,7 @@ function Workspace({
   const comments = useMemo(() => lineComments(task), [task])
   const { newer } = fresh
   const notes = useMemo(() => {
-    const paths = filesIn(shown).map((file) => file.path)
+    const paths = shown.files.map((file) => file.path)
     return [
       ...findingNotes(findingsFor(shown, latest, newer) ?? []),
       ...commentNotes(task),
@@ -167,12 +167,11 @@ function Workspace({
               onMark(mark, lineRoute({ api, task, change: shown, mark, reload })),
           }
         : {})}
-      loadDiff={(path, signal, revision, since) =>
+      loadDiff={(path, signal, revision) =>
         api.fileDiff(task.id, path, {
           signal,
-          ...(revision && !since ? { revision } : {}),
+          ...(revision ? { revision } : {}),
           ...(range ? { checked: range } : {}),
-          ...(since ? { since } : {}),
         })
       }
       loadSource={(request) => api.reviewFileSource(task.id, request, range)}
@@ -189,7 +188,6 @@ function Workspace({
           }
         : {})}
       file={asked.file}
-      initialSlice={asked.slice}
       onClose={onClose}
       {...(!fixed && typeof api.clearTaskChanges === "function"
         ? { onClearChanges: clearChanges }

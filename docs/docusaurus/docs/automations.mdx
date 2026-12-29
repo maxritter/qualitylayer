@@ -103,7 +103,7 @@ Every event has the same envelope. `task.step` is `plan`, `implement`, `verify` 
 | `approval.requested` | The Plan, or the change after Verify's checks, waits for your approval | `{"for": "plan"}` or `{"for": "verify"}` |
 | `approval.decided` | You approve or ask for changes | `{"for": "verify", "decision": "approved"}`, or `"changes"` |
 | `task.verified` | Verify's checks pass and the change waits for your review | `{"round": 1}`, the checking round that passed |
-| `task.shipped` | You approve the finished change | `{"slices": 2}` |
+| `task.shipped` | You approve the finished change | `{}` |
 | `task.merged` | Its pull request is merged | `{"url": "https://github.com/acme/shop/pull/42", "number": 42}` |
 | `task.archived` | A task is archived | `{}` |
 
@@ -119,7 +119,7 @@ task.verified        {"round": 1}
 approval.requested   {"for": "verify"}
 approval.decided     {"for": "verify", "decision": "approved"}
 task.step_changed    {"from": "verify", "to": "shipped"}
-task.shipped         {"slices": 2}
+task.shipped
 ```
 
 `link` opens the task in the App on the computer that sent the event. A test send has the event `automation.test` and a sample task.
@@ -166,7 +166,7 @@ event=$(cat)
 | Command | Returns |
 | --- | --- |
 | `tasks --json` | The project's tasks with id, title, step and dates. An open one has `words`, what it waits for as on Home; an archived one says `"archived": true` |
-| `status --task <task> --json` | One task's step, progress and what it waits for |
+| `status --task <task> --json` | One task's step, what its agent is doing and what it waits for |
 | `tasks --cost --since 30d --json` | Each task of the period with its step, cost, active time and tokens |
 | `task start "<request>" --json` | A new task that waits on Home, with its id |
 | `task start --from <link> --json` | The same, from a GitHub or GitLab issue or pull request, a Jira issue or a Confluence page |

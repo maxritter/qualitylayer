@@ -1,6 +1,7 @@
 // The factory's own words, read once when a task starts and kept with its run: the texts of its
 // stages, workers and reviews by file path, and what its blocks and components ask for by ref.
 
+import { createHash } from "node:crypto"
 import type { Ctx } from "../../ctx.ts"
 import {
   type ComponentRef,
@@ -17,7 +18,7 @@ import { readBuiltinBlueprintFiles } from "./standard.ts"
 
 /** A Markdown file's body: no front matter, and no title (the brief gives it one). */
 function bodyOf(content: string): string {
-  const lf = content.replaceAll("\r\n", "\n")
+  const lf = unixLines(content)
   const end = lf.startsWith("---\n") ? lf.indexOf("\n---\n", 3) : -1
   return (end === -1 ? lf : lf.slice(end + 5)).trim().replace(/^# .*(?:\n+|$)/, "")
 }
@@ -61,12 +62,52 @@ function componentText(component: ParsedComponent): string {
 }
 
 /**
- * Standard's built-in stages say what the workflow's own text says, so they are left out: a copy of
- * Standard adds only the files its owner changed.
+ * Until version 18: the stage texts every 16.0 version shipped with Standard, by hash. A copy made then
+ * holds them unchanged; served beside today's text they would tell the agent the old way of working.
+ */
+const EARLIER_STANDARD: ReadonlySet<string> = new Set([
+  "04f54f1403486a10",
+  "05bc18c627e4e215",
+  "0b8b12e2026a17d6",
+  "0fdfcaf8fe04ab2d",
+  "10daaf2fcf98a478",
+  "16a9338562b24642",
+  "191ebe6eee22b69c",
+  "1ab7598332ad84da",
+  "295e691be9d120e7",
+  "2ea31fe58426e148",
+  "464e087585a4f65a",
+  "46d9261b9612920e",
+  "4ff2fe6620ac333d",
+  "5481e063de35d15f",
+  "55a47656414c7223",
+  "5f6356f278ea524a",
+  "8ab2c542d3dd1c33",
+  "917e2dc9b089f4db",
+  "a292f2fdaa0f2da3",
+  "a6e0d913a2c688f4",
+  "ac39230f7c9f72d8",
+  "ae6b96d3962a0149",
+  "cc56b7690640aa5f",
+  "d5037cac8603cf88",
+  "d5d45ce68b151d3a",
+  "e7f252d12900e2d2",
+  "ea03f0c225608fbb",
+  "ff7aa93f8ed6d120",
+])
+
+const unixLines = (text: string): string => text.replaceAll("\r\n", "\n")
+
+/**
+ * Standard's own stages say what the task's text says, so they are left out: a copy of Standard adds
+ * only the files its owner changed.
  */
 function addsNothing(spec: FactorySpec, path: string, file: RawTreeFile): boolean {
   if (spec.builtIn && spec.id === STANDARD_FACTORY_ID) return true
-  return readBuiltinBlueprintFiles("standard").files[path]?.content === file.content
+  const text = unixLines(file.content)
+  if (unixLines(readBuiltinBlueprintFiles("standard").files[path]?.content ?? "") === text)
+    return true
+  return EARLIER_STANDARD.has(createHash("sha256").update(text).digest("hex").slice(0, 16))
 }
 
 /**

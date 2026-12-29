@@ -5,18 +5,24 @@ import { afterAll, expect, test } from "bun:test"
 import { appendFile, cp, mkdir, mkdtemp, realpath, rename, rm, symlink } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { factoryCmd } from "../../src/cli/commands/factory.ts"
+import { doneCmd } from "../../src/cli/commands/done.ts"
+import { gateCmd } from "../../src/cli/commands/gate.ts"
 import { startTaskCmd } from "../../src/cli/commands/task-start.ts"
+import { verdictCmd } from "../../src/cli/commands/verdict.ts"
 import { loadFactoryForCheckout } from "../../src/core/factory/discovery.ts"
 import { copyFactory } from "../../src/core/factory/eject.ts"
 import { factoryEngine } from "../../src/core/factory/index.ts"
 import { readTaskFactoryRun } from "../../src/core/factory-runtime/pin-store.ts"
 import { roundLimits } from "../../src/core/factory-runtime/round-contract.ts"
+import { takeoverTask } from "../../src/core/task/takeover.ts"
 import { realCtx } from "../../src/ctx.ts"
 import type { FactoryAutomationDef } from "../../src/factory-contracts.ts"
 import { readFactoryFields } from "../../src/server/api-detail-components.ts"
 import { taskFactoryProblem } from "../../src/server/api-projects.ts"
-import { cleanWorlds, unwrap, world } from "../helpers/stopWorld.ts"
+import { agentChat } from "../helpers/agentChat.ts"
+import { replyInstructions } from "../helpers/brief.ts"
+import { approve, cleanWorlds, unwrap, world } from "../helpers/stopWorld.ts"
+import { replaceBody } from "../helpers/taskDocs.ts"
 
 const SOURCES = join(import.meta.dir, "../../src/ui/demo/factories")
 const CARD = join(import.meta.dir, "../../../factory/examples/api-diff-card")
@@ -154,7 +160,7 @@ test("a person's own round has its trigger, takes no Plan, draws its component, 
   ])
   const run = await readTaskFactoryRun(w.ctx, runtimeDir)
   const complete = (...more: string[]) =>
-    factoryCmd(w.ctx, ["complete", "--attempt", run?.executingAttemptId ?? "", ...more])
+    doneCmd(w.ctx, ["--attempt", run?.executingAttemptId ?? "", ...more])
   expect(await complete()).toMatchObject({
     ok: false,
     error: { message: expect.stringContaining("Mine is not done: 1 failed") },
@@ -170,3 +176,158 @@ test("a person's own round has its trigger, takes no Plan, draws its component, 
   await put("factory.yaml", ROUND.replace("surface: stage", "surface: plan"))
   expect((await load()).spec.diagnostics.map(({ code }) => code)).toContain("ql.round")
 })
+
+const LANE = `schemaVersion: "0.2.0"
+name: Lane
+repositories: []
+workerDefaults: { model: ql/role }
+x-qualitylayer:
+  profile: 1
+  kind: task
+  triggers: { from: [new-task], localActivation: required }
+  checks:
+    suites:
+      gate: { label: Our gate, steps: [{ id: fixed, run: "test -f fixed.txt", required: true, onFail: loop-to-implement }] }
+  reviews:
+    tone: { kind: code, label: Tone review, mode: always, worker: reader, required: true, fallback: { otherwise: fresh-session } }
+blueprint:
+  worker: lead
+  start: { to: plan }
+  stages:
+    plan:
+      displayName: Plan
+      worker: lead
+      prompt: { file: stages/plan.md }
+      gates: { plan: { prompt: Is it right?, outputs: Approve., x-qualitylayer: { kind: approve } } }
+      to:
+        - { stage: plan, when: Changes., x-qualitylayer: { fact: gate.changes-requested, gate: plan } }
+        - { stage: build, when: Approved., x-qualitylayer: { fact: gate.approved, gate: plan } }
+      x-qualitylayer: { surface: plan }
+    build:
+      displayName: Build
+      worker: lead
+      prompt: Build it our way.
+      to: ours
+      x-qualitylayer: { surface: build }
+    ours:
+      displayName: Our checks
+      worker: lead
+      prompt: Runs alone.
+      to:
+        - { stage: build, when: Red., x-qualitylayer: { fact: suite.failed } }
+        - { stage: read, when: Green., x-qualitylayer: { fact: suite.passed } }
+      x-qualitylayer: { surface: checks, suite: gate }
+    read:
+      displayName: Our reviews
+      worker: lead
+      prompt: Runs alone.
+      to:
+        - { stage: build, when: A finding., x-qualitylayer: { fact: reviews.blocking } }
+        - { stage: sign, when: Clear., x-qualitylayer: { fact: reviews.clear } }
+      x-qualitylayer: { surface: reviews, parallel: [tone] }
+    sign:
+      displayName: Release notes
+      worker: lead
+      prompt: Write the release notes.
+      gates: { ok: { prompt: May this go out?, outputs: Approve., x-qualitylayer: { kind: approve } } }
+      to:
+        - { stage: sign, when: Changes., x-qualitylayer: { fact: gate.changes-requested, gate: ok } }
+        - { stage: verify, when: Approved., x-qualitylayer: { fact: gate.approved, gate: ok } }
+      x-qualitylayer: { surface: stage }
+    verify:
+      displayName: Verify
+      worker: lead
+      prompt: { file: stages/verify.md }
+      gates: { final: { prompt: Is it done?, outputs: Approve., x-qualitylayer: { kind: approve, final: true } } }
+      to:
+        - { stage: build, when: Changes., x-qualitylayer: { fact: gate.changes-requested, gate: final } }
+        - { stage: end, when: Approved., x-qualitylayer: { fact: gate.approved, gate: final } }
+      x-qualitylayer: { surface: verify }
+`
+
+test("a factory's own checks, review and approval run on `done`, and Standard's text of 16.0 in a copy is not served", async () => {
+  const w = await world()
+  const own = join(w.ctx.home, "factories", "lane")
+  const put = (path: string, text: string) => Bun.write(join(own, path), text)
+  await put("factory.yaml", LANE)
+  await put("stages/plan.md", "# Plan\n\nSay what it costs.\n")
+  // As a copy of Standard made with 16.0 holds it, on a computer that writes Windows line ends.
+  const old = await Bun.file(join(import.meta.dir, "../fixtures/standard-16/verify.md")).text()
+  await put("stages/verify.md", old.replaceAll("\n", "\r\n"))
+  await put(
+    "workers/lead/worker.md",
+    "---\nworkerRole: foreman\ndescription: Works.\nx-qualitylayer: { uses: ql/builder }\n---\n\nYou know our tone.\n",
+  )
+  await put(
+    "workers/reader/worker.md",
+    "---\nworkerRole: review\ndescription: Reads.\nx-qualitylayer: { uses: ql/reviewer, readOnly: true }\n---\n\nIs it friendly?\n",
+  )
+  const started = unwrap(
+    await startTaskCmd(w.ctx, ["Greet people", "--factory", "lane", "--app"]),
+  ) as Record<string, string>
+  const slug = String(started.task)
+  const taken = unwrap(await takeoverTask(w.ctx, { slug }))
+  const text = await replyInstructions(taken)
+  expect(text).toContain("Say what it costs.")
+  expect(text).toContain("You know our tone.")
+  const { dir } = await w.load(slug)
+  await Bun.write(
+    join(dir, "01-plan.md"),
+    replaceBody(await Bun.file(join(dir, "01-plan.md")).text(), LANE_PLAN),
+  )
+  await approve(w, slug)
+  type Said = Record<"kind" | "say" | "stage" | "instructions" | "then", string> & {
+    start: { name: string; brief_file: string }[]
+  }
+  const done = async (...args: string[]) => unwrap(await doneCmd(w.ctx, args)) as Said
+
+  // The check fails: the change is back in the build with the reason, and nothing else ran.
+  await Bun.write(join(w.cwd, "greet.ts"), "export const greet = () => 'Hello'\n")
+  const red = await done()
+  expect(red).toMatchObject({ kind: "stage", stage: "Build", then: "qualitylayer done" })
+  expect(red.say).toContain("Our checks: 1 failed")
+  expect(red.instructions).toContain("Build it our way.")
+  await Bun.write(join(w.cwd, "fixed.txt"), "yes\n")
+  const reading = await done()
+  expect(reading).toMatchObject({ kind: "review", start: [{ name: "Tone review" }] })
+  // Asked too early it hands out the same review, and nobody else's.
+  expect(await done()).toMatchObject({ kind: "review", start: [], atWork: [expect.any(String)] })
+  const brief = await Bun.file(reading.start[0]?.brief_file ?? "").text()
+  const answer = join(w.root, "answer.txt")
+  await Bun.write(answer, "bugs: none\nRead greet.ts.\n")
+  const id = / verdict (\S+) --task /.exec(brief)?.[1] ?? ""
+  unwrap(await verdictCmd(w.ctx, [id, "--file", answer]))
+
+  // The next stage is the agent's work: a bare `done`, or the reply said twice, ends nothing.
+  const sign = await done()
+  expect(sign).toMatchObject({ kind: "stage", stage: "Release notes" })
+  expect(sign.instructions).toContain("Write the release notes.")
+  expect((await done()).then).toBe(sign.then)
+  const notes = join(w.root, "notes.md")
+  await Bun.write(notes, "We greet people now.\n")
+  const attempt = /--attempt (\S+)/.exec(sign.then)?.[1] ?? ""
+  const waits = await done("--attempt", attempt, "--output", notes)
+  expect(waits).toMatchObject({ kind: "waiting", for: [expect.stringContaining("Release notes")] })
+  expect((await done("--attempt", attempt)).kind).toBe("waiting")
+
+  const chat = await agentChat(w.root, w.cwd, ["yes, send them out"], {
+    QUALITYLAYER_HOME: w.ctx.home,
+    QUALITYLAYER_TASK: slug,
+  })
+  const decided = await gateCmd(chat, ["decide", "approve", "--asked", "yes, send them out"])
+  expect(decided).toMatchObject({ ok: true, data: { step: "verify" } })
+  // Verify is Standard's: what is missing there is said as in every task.
+  expect(await done()).toMatchObject({ kind: "missing", missing: [{ id: "point:1" }] })
+  expect(JSON.stringify([text, sign, decided])).not.toContain("qualitylayer verify")
+}, 60_000)
+
+const LANE_PLAN = `# Greet people
+
+## Summary
+
+People are greeted.
+
+## Done means
+
+1. The greeting says Hello.
+`

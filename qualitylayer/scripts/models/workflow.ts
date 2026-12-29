@@ -1,12 +1,8 @@
 // The Workflow model (artifacts/app/workflow/model.json and its pages) against the code that runs the steps:
 //   steps     ids, names and order equal FLOW_STEPS in src/core/flow.ts
 //   approve   true exactly for APPROVAL_STEPS
-//   file      each step's file equals NAMES in src/core/docs/names.ts, and its agents' file agentFileOf
+//   file      each step's file equals NAMES in src/core/docs/names.ts
 //   exit      each step's exit event leads to the step it names in src/core/task/stages.ts
-//   sections  each step's sections (heading, order, file, where it shows, who writes it) equal its schema
-//             in src/workflow/schemas; a step the model draws for a bug is compared with its bug schema
-// A step's `people` sections are in NN-step.md and its `agents` sections in agents/NN-step.md; the
-// schema's `file` says which file a section is written in.
 //
 // Phase texts have no structured counterpart in the model; the commit guard pairs their changes with
 // a Workflow model change instead. A difference the model lists in model.json under `proposed` (the
@@ -37,7 +33,6 @@ export const WORKFLOW_DATA = `${WORKFLOW_MODEL}model.json`
 export const FLOW = "qualitylayer/src/core/flow.ts"
 export const STAGES = "qualitylayer/src/core/task/stages.ts"
 export const NAMES = "qualitylayer/src/core/docs/names.ts"
-export const SCHEMAS = "qualitylayer/src/workflow/schemas/"
 export const PHASES = "qualitylayer/src/workflow/phases/"
 
 /** One difference between the model and today's code that the model lists as coming: the finding id, its slice, a note. */
@@ -81,7 +76,6 @@ async function readCode(tree: Tree): Promise<WorkflowCode | string> {
       // The person approves the Plan before any code, and the change before it ships.
       approval: ["plan", "verify"],
       names: names.NAMES,
-      agentFileOf: typeof names.agentFileOf === "function" ? names.agentFileOf : undefined,
       transitions: stages.transitions,
     }
   } catch (error) {
@@ -139,7 +133,7 @@ export async function checkWorkflow(tree: Tree): Promise<Finding[]> {
       id: "workflow/steps",
       message: `the model's steps are ${modelIds}; core/flow.ts has ${codeIds}`,
     })
-  for (const step of model.steps) checkWorkflowStep(tree, SCHEMAS, step, code, raw)
+  for (const step of model.steps) checkWorkflowStep(step, code, raw)
   const findings = classifyWorkflowFindings(raw, model.proposed, err)
   // The step pages' coverage: each page lists the App source that draws it (planned until it lands).
   // Skipped for a tree with neither (a commit from before the model had pages).

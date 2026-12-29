@@ -16,7 +16,6 @@ import {
 } from "../core/run/launch-spec.ts"
 import { resumedPlanningModels } from "../core/run/planning-start.ts"
 import type { Task } from "../core/task/store.ts"
-import { taskFlow } from "../core/task-flow.ts"
 import type { Ctx } from "../ctx.ts"
 
 export {
@@ -53,13 +52,12 @@ export function settingsOf(
   config: Config,
   request: StartRequest,
   planned?: PlanningLaunch | null,
-  small = false,
   native?: Pick<RunSettings, "model" | "effort">,
 ): RunSettings {
   const building = request.purpose.kind === "task" && request.purpose.phase !== "planning"
   // New terminal opens the agent as the person would in their own terminal: its own settings.
   const plain = request.purpose.kind === "terminal"
-  const models = configuredModels(config, request, building, plain, small)
+  const models = configuredModels(config, request, building, plain)
   const inherited = rememberedLaunch(config, request, planned, building)
   return {
     perm: plain || request.agent === "other" ? "own" : defaultPermission(request.agent, config),
@@ -89,12 +87,11 @@ function configuredModels(
   request: StartRequest,
   building: boolean,
   plain: boolean,
-  small: boolean,
 ): Partial<RunSettings> {
   const agent = request.agent === "other" ? "codex" : request.agent
   const defaults = building ? config.implement.defaults[agent] : config.planning.defaults[agent]
   const model = building
-    ? config.implement.defaults[agent][small ? "builder" : "orchestrator"]
+    ? config.implement.defaults[agent].orchestrator
     : config.planning.defaults[agent].model
   const subagentModel = request.workers ?? config.implement.defaults[agent].subagents
   // Pass worker model on planning/new-task launches too so in-place Plan → Implement continuation
@@ -141,13 +138,6 @@ function agentPermission(
     : permissionChoice(agent, mode === "own" ? { perm: "own" } : { permMode: mode })
 }
 
-async function smallBuild(ctx: Ctx, task: Task | undefined, input: StartRequest): Promise<boolean> {
-  if (!task || input.resumeNative || input.settings?.model !== undefined) return false
-  if (input.agent === "other" || input.purpose.kind !== "task") return false
-  if (input.purpose.phase === "planning") return false
-  return (await taskFlow(ctx, task)).flow.light === true
-}
-
 export async function prepareStartSettings(
   ctx: Ctx,
   config: Config,
@@ -155,9 +145,8 @@ export async function prepareStartSettings(
   source: { planned: PlanningLaunch | null; task?: Task; existing?: RunRecord },
 ): Promise<RunSettings> {
   const { planned, task, existing } = source
-  const small = existing ? false : await smallBuild(ctx, task, input)
   const native = !existing && task ? resumedPlanningModels(ctx, task, input) : undefined
-  const settings = settingsOf(config, input, planned, small, native)
+  const settings = settingsOf(config, input, planned, native)
   if (!existing && input.agent === "pi" && settings.model) {
     const lists = await storedModelLists(ctx)
     settings.model = renamedProvider("pi", settings.model, knownFrom(lists.pi)) ?? settings.model

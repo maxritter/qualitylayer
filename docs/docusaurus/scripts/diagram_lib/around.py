@@ -38,7 +38,7 @@ def firsttask_ill(c: Theme) -> str:
     moves = [('amber', 'You', 'Describe', ['the change'], False),
              ('amber', 'You', 'Answer', ['the questions'], False),
              ('amber', 'You', 'Read', ['the Plan page', 'and approve'], True),
-             ('blue', 'Agents', 'Implement', ['build it', 'test first'], False),
+             ('blue', 'Agents', 'Implement', ['build it', 'and test it'], False),
              ('violet', 'Agents, you', 'Verify', ['agents check,', 'you read', 'and approve'], True),
              ('blue', 'You', 'Merge', ['the pull', 'request'], False)]
     fills = {'amber': 'amberf', 'blue': 'bluef', 'violet': 'violetf'}
@@ -61,4 +61,4 @@ def firsttask_ill(c: Theme) -> str:
     ly = H - 8
     b.append(diamond(c, (8, ly - 5), 6))
     b.append(T(c, (24, ly), 'Your approval', size=15, fill='muted'))
-    return svg((W, H), ''.join(b), 'Your first task: in Plan you describe the change, answer the questions, then read and approve one page; agents implement it test first; in Verify agents check it, then you read a second page and approve; you merge the pull request')
+    return svg((W, H), ''.join(b), 'Your first task: in Plan you describe the change, answer the questions, then read and approve one page; agents build and test it; in Verify agents check it, then you read a second page and approve; you merge the pull request')

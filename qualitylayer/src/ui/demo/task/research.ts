@@ -1,24 +1,18 @@
 // The demo's reading of the code during the Plan ("Usage-based billing"): three research helpers read
-// it without the goal and write their reports to `research/r1.md` … `r3.md`, as written. The Plan's
-// agents' file keeps one line per finding linking to its report (`plan.ts`), and its *Evidence behind
-// the choices* once the choices are answered. At `plan-reading` two helpers still read; at `plan-q`
+// it without the goal and write their reports to `research/r1.md` … `r3.md`, as written. At `plan-reading` two helpers still read; at `plan-q`
 // they started beside the first batch; at `plan-choices` all three are done.
 
 import { RESEARCH_DIR } from "../../../core/docs/names.ts"
 import type { Activity } from "../../../core/helpers.ts"
-import { evidenceRows, evidenceText } from "../../../core/pages/render.ts"
 import type { Area } from "./area.ts"
-import { CHOICES } from "./batch.ts"
 import type { Moment } from "./moments.ts"
 
-/** One finding of a helper: the question it answers, its title, its line for the Plan and its text in full. */
-type Finding = { answers: string; title: string; line: string; text: string; report: number }
+/** One finding of a helper: the report it stands in, its title and its text. */
+type Finding = { title: string; text: string; report: number }
 
-export const FINDINGS: Finding[] = [
+const FINDINGS: Finding[] = [
   {
     report: 1,
-    answers: "1",
-    line: "The gateway assigns the id before routing and keeps it on every retry (`services/gateway/src/request-id.ts:12`).",
     title: "Request IDs survive retries, so they can key the meter",
     text: `- The gateway assigns the id before routing and keeps it on every retry from the SDKs (\`services/gateway/src/request-id.ts:12-58\`, \`sdk/js/src/retry.ts:20-64\`).
 - No service counts requests today; the id is only logged.
@@ -27,8 +21,6 @@ export const FINDINGS: Finding[] = [
   },
   {
     report: 1,
-    answers: "2",
-    line: "The topic keeps events for seven days and a late consumer reads them in partition order (`infra/kafka/topics.tf:40`).",
     title: "Kafka delivers events out of order, up to seven days late",
     text: `- The topic keeps events for seven days, and a consumer that falls behind reads them in partition order, not time order (\`infra/kafka/topics.tf:40-72\`, \`services/aggregator/src/consumer.ts:30-96\`).
 
@@ -36,8 +28,6 @@ export const FINDINGS: Finding[] = [
   },
   {
     report: 2,
-    answers: "3",
-    line: "A second write with the same key returns the first entry (`services/ledger/src/write-once.ts:30`).",
     title: "The ledger writes once per key",
     text: `- A second write with the same key returns the first entry and changes nothing (\`services/ledger/src/write-once.ts:30-96\`).
 
@@ -45,8 +35,6 @@ export const FINDINGS: Finding[] = [
   },
   {
     report: 2,
-    answers: "4",
-    line: "The billing service sends each invoice from an outbox with an idempotency key (`services/billing/src/outbox.ts:20`).",
     title: "Invoices leave through an outbox, so a retry never recreates a charge",
     text: `- The billing service writes each invoice to an outbox table, and a worker sends it to Stripe with an idempotency key (\`services/billing/src/outbox.ts:20-140\`).
 
@@ -54,8 +42,6 @@ export const FINDINGS: Finding[] = [
   },
   {
     report: 3,
-    answers: "5",
-    line: "`price()` builds every invoice line from the plan, for seats and usage alike (`services/billing/src/pricing.ts:10`).",
     title: "Seat invoices and usage lines would share one pricing function",
     text: `- \`price()\` builds every invoice line from the plan, so a change for usage could change a seat invoice (\`services/billing/src/pricing.ts:10-88\`).
 
@@ -63,8 +49,6 @@ export const FINDINGS: Finding[] = [
   },
   {
     report: 3,
-    answers: "6",
-    line: "The account page keeps the plan above the contacts (`apps/admin/src/accounts/AccountPage.tsx`).",
     title: "The account page groups plan and contact details",
     text: `- The existing account page keeps the plan above the contacts; the Plan keeps these ids when it adds the billing-mode field (\`apps/admin/src/accounts/AccountPage.tsx\`).
 
@@ -72,8 +56,6 @@ export const FINDINGS: Finding[] = [
   },
   {
     report: 3,
-    answers: "7",
-    line: "Logs expire after ninety days and carry the request id and the account (`infra/logs/retention.tf:1`).",
     title: "The access logs keep ninety days",
     text: `- Logs go to the warehouse and expire after ninety days; each line carries the request id and the account (\`infra/logs/retention.tf:1-40\`, \`warehouse/models/access_log.sql:1-60\`).
 
@@ -110,28 +92,6 @@ function report(n: number): string {
     "",
     ...own.map((f, index) => `## ${index + 1}. ${f.title}\n\n${f.text}\n`),
   ].join("\n")
-}
-
-/** *Findings* in the Plan's agents' file: one line each, linking to the report that holds it in full. */
-export const FINDINGS_LINES = FINDINGS.map((f) => {
-  const n = FINDINGS.filter((g) => g.report === f.report).indexOf(f) + 1
-  return `- **${f.title}.** ${f.line} · [r${f.report}](${reportFile(f.report)}#${n})`
-}).join("\n")
-
-/**
- * What QualityLayer writes under *Evidence behind the choices* once the choices are answered (the
- * recommended choices here): each choice's sources, which the question card leaves out.
- */
-export function choicesEvidence(): string {
-  const answered = CHOICES.map((q) => ({
-    number: q.number,
-    question: q.question,
-    choice: q.choices[q.recommended ?? 0]?.label ?? "",
-    evidence: q.choices
-      .filter((c) => (c.evidence?.length ?? 0) > 0)
-      .map((c) => ({ choice: c.label, items: c.evidence ?? [] })),
-  }))
-  return evidenceText(evidenceRows(answered), "No evidence so far.")
 }
 
 /** What each helper reads, as its row says it. */

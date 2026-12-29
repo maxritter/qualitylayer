@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test"
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { recordEdits } from "../../src/core/git/session-edits.ts"
 import { shellWriteDenial } from "../../src/core/git/shell-write-policy.ts"
@@ -108,35 +108,33 @@ describe("e2e: messy shared checkout (two concurrent tasks editing the same file
     expect(jsonB.shared_checkout_overlap?.files).toContain("src/shared.ts")
     expect(jsonB.shared_checkout_overlap?.tasks).toContain(taskA.slug)
 
-    // Both tasks can run project checks on the dirty shared checkout with zero slice-tree explosions.
-    const checkA = await repo.run(["check", "all", "--task", taskA.slug], { env: envA })
-    expect(checkA.code).toBe(0)
-    const checkB = await repo.run(["check", "all", "--task", taskB.slug], { env: envB })
-    expect(checkB.code).toBe(0)
-
     // Pre-existing dirty file was NEVER touched, reverted, or staged.
     expect(readFileSync(join(repo.repo, "src/unrelated.ts"), "utf8")).toContain(
       "dirty-before-tasks",
     )
 
-    // Check off Task A's build card, remove build-lead.json to verify auto-heal, run acceptance steps + checks, and finish implementation cleanly while Task B is still open on the same file.
-    const implA = join(repo.repo, "docs/plans", taskA.slug, "agents/02-implement.md")
-    writeFileSync(implA, readFileSync(implA, "utf8").replaceAll("- [ ] ", "- [x] "))
-    const taskARecord = await loadTask(ctx, resolved.data, taskA.slug)
-    if (taskARecord) rmSync(join(taskARecord.runtimeDir, "build-lead.json"), { force: true })
-    const stepA1 = await repo.run(["check", "step", "A1", "--task", taskA.slug, "--", "true"], {
-      env: envA,
-    })
-    expect(stepA1.json).toMatchObject({ ok: true })
-    const stepA2 = await repo.run(["check", "step", "A2", "--task", taskA.slug, "--", "true"], {
-      env: envA,
-    })
-    expect(stepA2.json).toMatchObject({ ok: true })
-    const recheckA = await repo.run(["check", "all", "--task", taskA.slug], { env: envA })
-    expect(recheckA.json).toMatchObject({ ok: true })
-    const doneA = await repo.run(["build", "done", "--task", taskA.slug], { env: envA })
+    // Task A finishes while Task B is still open on the same file: its commands count for it alone.
+    for (const point of ["1", "2"]) {
+      const shown = await repo.run(
+        ["evidence", "add", "--point", point, "--task", taskA.slug, "--", "true"],
+        { env: envA },
+      )
+      expect(shown.json).toMatchObject({ ok: true, passed: true })
+    }
+    const doneA = await repo.run(["done", "--task", taskA.slug], { env: envA })
     expect(doneA.json).toMatchObject({ ok: true })
-    expect(doneA.code).toBe(0)
+    // The other task's edit of a file that is not this one's leaves what A proved standing.
+    writeFileSync(join(repo.repo, "src/beta-only.ts"), "export const beta = 1\n")
+    await recordEdits(ctx, {
+      repo: resolved.data,
+      key: "bbbb444455556666",
+      task: taskB.slug,
+      cwd: repo.repo,
+      paths: [join(repo.repo, "src/beta-only.ts")],
+    })
+    const againA = await repo.run(["done", "--task", taskA.slug], { env: envA })
+    expect(againA.json).toMatchObject({ ok: true, kind: doneA.json.kind })
+    expect(JSON.stringify(againA.json.missing ?? [])).not.toContain("point:")
 
     // Verify `next --json` in Verify stage ALSO surfaces the shared-checkout overlap cleanly without refusing.
     const verifyNextA = await repo.run(["next", "--json", "--task", taskA.slug], { env: envA })
@@ -157,7 +155,7 @@ describe("e2e: messy shared checkout (two concurrent tasks editing the same file
     expect(loadedB?.stage).toBe("implement")
   })
 
-  test("adversarial rogue-agent attempts (unasked archive, reflexive takeover, protected state write) are blocked cleanly while friction logs work", async () => {
+  test("adversarial rogue-agent attempts (unasked archive, protected state write) are blocked cleanly", async () => {
     repo = await tmpRepo()
     const humanEnv = cleanHumanEnv(repo.env)
 
@@ -175,7 +173,7 @@ describe("e2e: messy shared checkout (two concurrent tasks editing the same file
       QUALITYLAYER_AGENT: "claude-code",
     }
 
-    const claim = await repo.run(["build", "start", "--task", taskA.slug], { env: leadEnv })
+    const claim = await repo.run(["task", "takeover", taskA.slug], { env: leadEnv })
     expect(claim.code).toBe(0)
 
     // 1. Rogue agent tries to archive the task without user authorization -> refused!
@@ -193,45 +191,16 @@ describe("e2e: messy shared checkout (two concurrent tasks editing the same file
     if (stillOpen === null) throw new Error("expected protected task to remain open")
     expect(stillOpen.stage).toBe("implement")
 
-    // 2. Rogue agent tries `build start` -> refused calmly WITHOUT offering a reflexive takeover move,
-    // and `next --json` also never suggests taking over another session's build!
+    // 2. `next` never suggests taking over another session's build.
     const rogueNext = await repo.run(["next", "--json", "--task", taskA.slug], { env: rogueEnv })
     expect(rogueNext.code).toBe(0)
     const rogueNextJson = rogueNext.json as { moves?: { command: string }[] }
-    expect(rogueNextJson.moves?.some((m) => m.command.includes("build start"))).toBe(false)
-
-    const takeoverAttempt = await repo.run(["build", "start"], { env: rogueEnv })
-    expect(takeoverAttempt.code).not.toBe(0)
-    const takeoverJson = takeoverAttempt.json as {
-      ok?: boolean
-      error?: { message?: string; missing?: { move: string }[] }
-    }
-    expect(takeoverJson.ok).toBe(false)
-    expect(String(takeoverJson.error?.message)).toContain("Ask the person before taking over")
-    expect(takeoverJson.error?.missing?.some((m) => m.move.includes("build start"))).toBe(false)
+    expect(rogueNextJson.moves?.some((m) => m.command.includes("takeover"))).toBe(false)
 
     // 3. Rogue agent tries direct shell tamper of gate.json -> hard safety boundary refuses!
     const denial = await shellWriteDenial(ctx, stillOpen, "Bash", {
       command: `echo '{}' > "${join(stillOpen.runtimeDir, "gate.json")}"`,
     })
     expect(denial).toContain("protected runtime state")
-
-    // 4. Agent logs environment friction non-blockingly instead of improvising hacks!
-    const friction = await repo.run(
-      [
-        "task",
-        "friction",
-        "shared checkout conflict during concurrent task edit",
-        "--kind",
-        "environment",
-        "--task",
-        taskA.slug,
-      ],
-      { env: leadEnv },
-    )
-    expect(friction.code).toBe(0)
-    const frictionJson = friction.json as { recorded?: boolean; file?: string }
-    expect(frictionJson.recorded).toBe(true)
-    expect(frictionJson.file && existsSync(frictionJson.file)).toBe(true)
   })
 })

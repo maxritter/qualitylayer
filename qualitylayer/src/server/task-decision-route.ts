@@ -1,7 +1,6 @@
 import { outsideState, sendFromApp } from "../core/integrations/approval-app.ts"
 import { WorkflowStateBusy } from "../core/lock-busy.ts"
 import { ownValue } from "../core/own-value.ts"
-import { readReviewCandidates, selectReviewCandidate } from "../core/review-candidate.ts"
 import { publishStep, publishStepOf } from "../core/ship/publish.ts"
 import { publishFacts } from "../core/ship/publish-facts.ts"
 import { seenPageOf } from "../core/stop/decision.ts"
@@ -14,21 +13,7 @@ import { errJson, okJson } from "./factory-helpers.ts"
 import { factoryPublishLeft } from "./factory-publish-route.ts"
 import { body, json } from "./http-result.ts"
 import { refuseApprovedThere } from "./one-place.ts"
-import { readArtifactBody } from "./request-body.ts"
 import { decideStageGate, recoverStage } from "./stage-decisions.ts"
-
-async function reviewCandidate(ctx: Ctx, task: Task, request: Request) {
-  if (request.method === "GET") return json(ok(await readReviewCandidates(ctx, task)))
-  if (request.method !== "POST") return new Response("method not allowed", { status: 405 })
-  const bytes = await readArtifactBody(request, 16 * 1024)
-  let input: unknown
-  try {
-    input = JSON.parse(new TextDecoder().decode(bytes))
-  } catch {
-    return json(err({ code: "bad_args", message: "The review choice must be valid JSON." }))
-  }
-  return json(await selectReviewCandidate(ctx, task, input))
-}
 
 async function factoryGateDecision(ctx: Ctx, task: Task, request: Request): Promise<Response> {
   if (request.method !== "POST") return new Response("method not allowed", { status: 405 })
@@ -124,7 +109,6 @@ const DECISION_ROUTES: Record<
   string,
   (ctx: Ctx, task: Task, request: Request) => Promise<Response | null>
 > = {
-  "review-candidate": reviewCandidate,
   "factory-gate": factoryGateDecision,
   "factory-publish": factoryPublishLeft,
   publish,

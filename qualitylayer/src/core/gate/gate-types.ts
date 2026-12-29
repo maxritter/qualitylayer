@@ -265,13 +265,8 @@ export type ReviewStanding = {
   passStands: boolean
   /** Nothing moved and nothing is left open: the person may approve. */
   settled: boolean
-  /**
-   * Review goes back to Verify: the pass no longer stands, or something an agent can settle is
-   * open. False while only the person can settle what is open (a question, a need).
-   */
+  /** Review goes back to Verify: the pass no longer stands. */
   recheck: boolean
-  /** What is open now. */
-  open: import("../open-items.ts").OpenItem[]
   /** What moved and what is open, in words, for the refusal and the reply. */
   why: string
   /** The pass does not stand because the task's code moved since the judge ruled (not the Plan alone). */

@@ -23,15 +23,6 @@ export function defaultDoc(task: TaskDetail): string {
   return stageDefaultView(task)
 }
 
-export function environmentBlockedChecks(list: TaskDetail["checklist"] | undefined): boolean {
-  const failed = list?.groups.flatMap((g) => g.rows).filter((r) => r.state === "failed") ?? []
-  const actual = failed.filter((r) => r.id !== "review" || !failed.some((v) => v.extra === true))
-  return (
-    actual.some((r) => r.id.startsWith("scenario:") || r.id.startsWith("acceptance:")) &&
-    actual.every((r) => /^environment:\s*\S/i.test(r.text ?? ""))
-  )
-}
-
 export const notesWorking = (task: Pick<TaskDetail, "changesRequested"> | TaskSummary): boolean =>
   ("changesRequested" in task ? task.changesRequested : null)?.notes.some(
     (n) => n.state !== "checked",

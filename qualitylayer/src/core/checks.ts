@@ -2,7 +2,7 @@
 // their exit codes, so a check is the CLI's record, not the agent's claim.
 
 export { readCheckRecords, recordsPath } from "./check-receipts.ts"
-export { commandsFor, startCheck } from "./checks-commands.ts"
+export { commandsFor } from "./checks-commands.ts"
 export { notRunReason } from "./checks-messages.ts"
 export { runCheck } from "./checks-run.ts"
 export {
@@ -10,7 +10,6 @@ export {
   type CheckRecord,
   type CheckReply,
   type CheckResult,
-  type CheckScope,
   type CommandRunner,
   checkTimeoutMs,
   latestRuns,
@@ -19,11 +18,4 @@ export {
   RED_CHECK_MOVES,
   shellRunner,
 } from "./checks-runner.ts"
-export {
-  allChecksPassed,
-  checksGap,
-  checksRanSinceAsked,
-  checksReadyForReview,
-  noteChecksAsked,
-  verifiedTasks,
-} from "./checks-status.ts"
+export { allChecksPassed } from "./checks-status.ts"

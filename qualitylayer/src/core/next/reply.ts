@@ -10,7 +10,6 @@ import { rememberHelperOffers } from "../helpers.ts"
 import { instructionsBlock } from "../instructions.ts"
 import { type RepoRef, resolveRepo } from "../paths.ts"
 import { MIGRATION_FILE } from "../records/contract.ts"
-import { requiredReply } from "../required-lines.ts"
 import { checkGeneratedBrief, writeGeneratedBrief } from "../run/bind.ts"
 import type { Meanwhile } from "../task/question.ts"
 import {
@@ -93,25 +92,11 @@ function withFileNames(_about: About, payload: NextPayload): NextPayload {
 /** Over this many characters of JSON a reply hands its step's text over as a file. */
 export const INLINE_REPLY_LIMIT = 8_000
 
-/**
- * A step's text as the agent gets it: the task's required lines first (what the person's
- * instructions require here), then the text, then the person's own block for the step. A reply of a
- * step's sub-phase belongs to the task's own step.
- */
-export async function stepTextAsServed(
-  ctx: Ctx,
-  task: Task,
-  phase: string,
-  text: string,
-): Promise<string> {
+/** A step's text as the agent gets it: the text, then what the person's instructions say for the step. */
+async function stepTextAsServed(ctx: Ctx, phase: string, text: string): Promise<string> {
   const step = flowStepOf(phase)
   const block = step === null ? null : await instructionsBlock(ctx, step)
-  const owning = step ?? flowStepOf(task.stage)
-  const required = owning === null ? null : await requiredReply(ctx, task, owning)
-  let out = text
-  if (block !== null) out = `${out}\n\n${block}`.trim()
-  if (required !== null) out = `${required}\n\n${out}`.trim()
-  return out
+  return block === null ? text : `${text}\n\n${block}`.trim()
 }
 
 async function withStepText({ ctx, task }: About, payload: NextPayload): Promise<NextPayload> {
@@ -125,7 +110,7 @@ async function withStepText({ ctx, task }: About, payload: NextPayload): Promise
   const given = String(out.instructions ?? "")
   // The one text of a task already holds the person's instructions for every step.
   const full =
-    payload.phase === TASK_PHASE ? given : await stepTextAsServed(ctx, task, payload.phase, given)
+    payload.phase === TASK_PHASE ? given : await stepTextAsServed(ctx, payload.phase, given)
   if (full !== "" || out.instructions !== undefined) out.instructions = full
   // A reply with no step text (a refused record's) stays as it is: an empty file is no text to read.
   if (

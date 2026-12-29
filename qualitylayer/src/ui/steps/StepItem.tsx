@@ -93,12 +93,7 @@ function StepItemHeader({ item, props }: { item: Item; props: TaskSurfaceProps }
         <FindingDetails text={item.details} />
       ) : null}
       {item.media !== undefined ? (
-        <ItemMedia
-          media={item.media}
-          theme={props.theme}
-          loadArtifact={props.live.loadArtifact}
-          loadEvidence={props.live.loadEvidence}
-        />
+        <ItemMedia media={item.media} loadEvidence={props.live.loadEvidence} />
       ) : null}
     </>
   )

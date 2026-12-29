@@ -44,6 +44,7 @@ export function landingRepo(): void {
     await Bun.write(join(dir, "01-plan.md"), "---\nstage: shipped\nbase_ref: main\n---\n# Task\n")
     task = {
       slug: SLUG,
+      repoId: "landing",
       repoRoot: repo.repo,
       dir,
       runtimeDir: join(repo.root, "runtime"),

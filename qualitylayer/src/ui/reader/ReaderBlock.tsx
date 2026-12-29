@@ -1,4 +1,3 @@
-import { cn } from "cn"
 import { referenceName } from "../../core/artifact/reference.ts"
 import { ArtifactPreview } from "../artifact/ArtifactPreview.tsx"
 import { NamedScreen } from "../step-page/kit/GalleryTabs.tsx"
@@ -114,7 +113,6 @@ function ReaderBlockContent({
 
 export function ReaderBlock({
   block,
-  isDetail,
   section,
   theme,
   renderMermaid,
@@ -123,7 +121,6 @@ export function ReaderBlock({
   at,
 }: {
   block: Block
-  isDetail: boolean
   section: string | undefined
   theme: string
   renderMermaid: Renderer
@@ -133,12 +130,11 @@ export function ReaderBlock({
 }) {
   return (
     <div
-      className={cn("block", isDetail && "detail-section")}
+      className="block"
       data-testid="block"
       data-block-key={block.key}
       data-comment-source={block.text}
       data-passage-section={section}
-      data-section-show={isDetail ? "detail" : undefined}
     >
       <ReaderBlockContent
         block={block}

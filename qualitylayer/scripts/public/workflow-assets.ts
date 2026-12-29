@@ -16,43 +16,22 @@ import type {
 
 export const PACKAGE_ROOT = resolve(import.meta.dir, "../..")
 
-const PHASE_INPUTS: Record<string, string[]> = {
-  task: ["task"],
-  "artifact-authoring": ["artifact-authoring"],
-  "artifact-check": ["artifact-check"],
-  plan: ["plan", "_style"],
-  "plan-bugfix": ["plan", "plan-bugfix", "_style"],
-  "plan-adopted": ["plan-adopted", "_style"],
-  "research-helper": ["research-helper"],
-  "cross-review": ["cross-review"],
-  "cross-review-round": ["cross-review-round"],
-  page: ["_page"],
-  "page-plan": ["_page-plan"],
-  "page-result": ["_page-result"],
-  "page-stage": ["_page-stage"],
-  implement: ["implement"],
-  "implement-bugfix": ["implement", "implement-bugfix"],
-  handback: ["handback"],
-  "quality-security": ["quality-security"],
-  "quality-security-recheck": ["quality-security-recheck"],
-  verify: ["verify"],
-  "verify-bugfix": ["verify", "verify-bugfix"],
-  judge: ["judge"],
-  "judge-rerun": ["judge-rerun"],
-  "verify-judge": ["verify-judge"],
-  "judge-bugfix": ["judge-bugfix"],
-  "stage-review": ["stage-review"],
-  final: ["final"],
-  "review-triage": ["review-triage"],
-  review: ["review"],
-  ship: ["ship"],
-  "show-me": ["show-me"],
-  "line-question": ["line-question"],
-  "another-review": ["another-review"],
-  style: ["_style"],
-}
-
-const SCHEMAS = ["research", "plan", "plan-bugfix", "plan-adopted", "implement", "verify"]
+const PHASES = [
+  "task",
+  "another-review",
+  "artifact-authoring",
+  "artifact-check",
+  "cross-review",
+  "cross-review-round",
+  "judge",
+  "line-question",
+  "quality-security",
+  "review",
+  "review-triage",
+  "ship",
+  "show-me",
+  "stage-review",
+]
 
 const SKILLS = {
   main: "workflow",
@@ -82,18 +61,11 @@ const MOD_FILES = [
 ]
 
 export const ASSET_DEFINITIONS: readonly AssetDefinition[] = [
-  ...Object.entries(PHASE_INPUTS).map(
-    ([name, inputs]): AssetDefinition => ({
+  ...PHASES.map(
+    (name): AssetDefinition => ({
       id: `phase:${name}`,
       transform: "join",
-      sources: inputs.map((input) => `src/workflow/phases/${input}.md`),
-    }),
-  ),
-  ...SCHEMAS.map(
-    (name): AssetDefinition => ({
-      id: `schema:${name}`,
-      transform: "json",
-      sources: [`src/workflow/schemas/${name}.json`],
+      sources: [`src/workflow/phases/${name}.md`],
     }),
   ),
   ...["artifact", "page", "wireframe"].map(

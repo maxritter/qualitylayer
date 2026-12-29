@@ -54,13 +54,10 @@ export function attentionCount(
   return Math.max(items + needs, hasActiveGate ? 1 : 0)
 }
 
-/** The Plan's open choices and questions; the calls among them stand at the approval, as one chip. */
+/** The Plan's open choices and questions. */
 function choicesOf(task: TaskSurfaceProps["task"], turn: TurnSnapshot | null): number {
   const items = humanPlanItems(turn?.items ?? task.items ?? [])
-  return (
-    items.filter(({ state, call }) => state === "open" && call === undefined).length +
-    openQuestions(task, turn)
-  )
+  return items.filter(({ state }) => state === "open").length + openQuestions(task, turn)
 }
 
 export function gateStateOf(

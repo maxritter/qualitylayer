@@ -30,10 +30,6 @@ type Props = {
   need: Need
   /** The agent's name: "Codex keeps building", "Codex waits". */
   agent: string
-  /** The task that waits for it, by its title in the Plan. */
-  taskTitle: string | null
-  /** Everything else is built: the next step after this one ("Then Verify starts"). */
-  last: boolean
   /** Send "It's set" with the note; resolves false when it did not go through. */
   onSet: (note: string) => Promise<boolean>
   /** The narrow layout: the note and the button stack. */
@@ -105,39 +101,9 @@ function NeedCardHeader({
   )
 }
 
-function NeedCardFooter({
-  need,
-  taskTitle,
-  compact,
-  waiting,
-  last,
-}: {
-  need: Need
-  taskTitle: string | null
-  compact: boolean
-  waiting: boolean
-  last: boolean
-}) {
-  if (compact && waiting) return null
-  return (
-    <div className="q-need-foot">
-      <span>Waits for it</span>
-      <span className="on">
-        {need.for}
-        {taskTitle !== null ? ` · ${taskTitle}` : ""}
-      </span>
-      {compact ? null : (
-        <span className="in">{last ? "Then Verify starts" : "The rest of the build goes on"}</span>
-      )}
-    </div>
-  )
-}
-
 export function NeedCard({
   need,
   agent,
-  taskTitle,
-  last,
   onSet,
   compact = false,
   review = false,
@@ -161,13 +127,7 @@ export function NeedCard({
   }
   if (later && need.state === "open" && need.reopened === null) {
     return (
-      <NeedCardLater
-        need={need}
-        inline={inline}
-        taskTitle={taskTitle}
-        review={review}
-        onExpand={() => setLater(false)}
-      />
+      <NeedCardLater need={need} inline={inline} review={review} onExpand={() => setLater(false)} />
     )
   }
   const sentMessage = review
@@ -188,7 +148,7 @@ export function NeedCard({
         review={review}
         waiting={waiting}
       />
-      <NeedCardBanner need={need} agent={agent} waiting={waiting} review={review} last={last} />
+      <NeedCardBanner need={need} agent={agent} waiting={waiting} review={review} />
       <div className="q-need-body">
         <NeedCardDetails
           need={need}
@@ -216,13 +176,6 @@ export function NeedCard({
           />
         )}
       </div>
-      <NeedCardFooter
-        need={need}
-        taskTitle={taskTitle}
-        compact={compact}
-        waiting={waiting}
-        last={last}
-      />
     </section>
   )
 }

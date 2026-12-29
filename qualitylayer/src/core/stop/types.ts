@@ -2,7 +2,14 @@
 // know about it. The page is the agent's; every fact here comes from QualityLayer's own records.
 // Types only: the App imports them.
 
-export type ProofRowState = "checking" | "proven" | "failed" | "not-run" | "yours" | "confirmed"
+export type ProofRowState =
+  | "checking"
+  | "proven"
+  | "failed"
+  | "not-run"
+  | "not-shown"
+  | "yours"
+  | "confirmed"
 
 /**
  * One result the person can check: a Done means point with what came of it. The App draws these rows
@@ -15,7 +22,11 @@ export type ProofRow = {
   how: string
   state: ProofRowState
   words: string
-  /** Proven another way than planned. */
+  /** What proved it, where one thing did. */
+  proof?: { by: "command" | "reviewer" | "person" | "picture"; command?: string }
+  /** What the reviewer said it ran and saw, or what is wrong. */
+  said?: string
+  /** What the state alone does not say: how it was shown, or why it is open. */
   otherwise?: string
   evidence: ProofEvidence[]
   /** What was agreed to be tried for it, each with what came of it; absent for a point without steps. */

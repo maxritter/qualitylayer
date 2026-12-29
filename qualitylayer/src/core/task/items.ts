@@ -16,9 +16,9 @@ import { folderDoc } from "../docs/names.ts"
 import { readComments } from "../gate/comments.ts"
 import { readDecided } from "../gate/decided.ts"
 import type { GateFile } from "../gate/gate.ts"
-import { type Item, orderItems, resolveItem, type StepChecks, type StepParts } from "../items.ts"
+import { type Item, orderItems, resolveItem, type StepParts } from "../items.ts"
 import { readHandback } from "./handback.ts"
-import { checkFacts, findingItems, noteItems } from "./items-findings.ts"
+import { findingItems, noteItems } from "./items-findings.ts"
 import { clipText, FINAL, makeItem, plainText, stampItems } from "./items-helpers.ts"
 import { askedItems, planItems, planParts, teammateItems } from "./items-plan.ts"
 import { reviewItems } from "./items-review.ts"
@@ -28,12 +28,9 @@ import { readVerifyMode } from "./verify-mode.ts"
 
 export { reviewFindings } from "./items-findings.ts"
 
-export { openedChecks } from "./items-review.ts"
-
 export type TaskPage = {
   items: Item[]
   parts: StepParts
-  checked: StepChecks
 }
 
 function handbackPage(handback: NonNullable<Awaited<ReturnType<typeof readHandback>>>): TaskPage {
@@ -51,7 +48,6 @@ function handbackPage(handback: NonNullable<Awaited<ReturnType<typeof readHandba
       }),
     ],
     parts: {},
-    checked: { plan: [] },
   }
 }
 
@@ -68,15 +64,15 @@ async function shouldShowVerifyReview(
 /**
  * Everything the step pages draw from the documents and state: the items of every step the task has
  * reached, with their state, in the order a person reads them (blocking first, settled last, per
- * step), the lists around them, and the facts for the violet lines. `gate` is the task's gate
+ * step), and what the page draws around them. `gate` is the task's gate
  * file, which the caller may have read already.
  */
 export async function taskPage(ctx: Ctx, task: Task, gate: GateFile | null): Promise<TaskPage> {
-  if (task.type === "chat") return { items: [], parts: {}, checked: { plan: [] } }
+  if (task.type === "chat") return { items: [], parts: {} }
   // A hand-back keeps its Plan file when present; its one action item is the prompt to copy.
   const handback = await readHandback(ctx, task)
   if (handback !== null) return handbackPage(handback)
-  const [comments, decided, asked, finding, teammates, parts] = await Promise.all([
+  const [comments, decided, asked, findings, teammates, parts] = await Promise.all([
     readComments(ctx, task),
     readDecided(ctx, task),
     askedItems(ctx, task),
@@ -99,7 +95,7 @@ export async function taskPage(ctx: Ctx, task: Task, gate: GateFile | null): Pro
   const plan = stampItems([...asked, ...(await planItems(ctx, task))])
   const notes = stampItems(noteItems(comments, gate?.target === folderDoc("plan") ? gate : null))
   const planAll = applyPointAgreements(
-    [...plan, ...stampItems(finding.items), ...stampItems(teammates), ...notes].map(resolve),
+    [...plan, ...stampItems(findings), ...stampItems(teammates), ...notes].map(resolve),
     await pointAgreements(ctx, task, comments),
   )
   // A note that is still open arrived with the agent's answer: it is new since the last review.
@@ -109,15 +105,12 @@ export async function taskPage(ctx: Ctx, task: Task, gate: GateFile | null): Pro
   out.push(...orderItems(marked))
   if (await shouldShowVerifyReview(ctx, task, gate)) {
     const changeFindings = await findingItems(ctx, task, "verify")
-    const review = stampItems([...(await reviewItems(ctx, task)), ...changeFindings.items]).map(
-      resolve,
-    )
+    const review = stampItems([...(await reviewItems(ctx, task)), ...changeFindings]).map(resolve)
     out.push(...orderItems(review))
   }
   return {
     items: out,
     parts: { plan: parts },
-    checked: await checkFacts(ctx, task, finding.line),
   }
 }
 

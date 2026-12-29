@@ -36,7 +36,7 @@ function checkNote(record: CheckRecord): string {
   return `exit ${record.exit ?? "none"}`
 }
 
-/** The last Project-check record of each command, as `check all` wrote it. */
+/** The last Project-check record of each command, as `done` wrote it. */
 export async function checkStatesOf(
   ctx: Ctx,
   task: Task,

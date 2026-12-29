@@ -4,74 +4,56 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Files of a task</title>
-<meta name="description" content="Which file holds what: the page, the agreement, the agents' files and the records, who writes each and who reads it.">
+<meta name="description" content="Which file holds what, who writes it and where you read it.">
 <link rel="stylesheet" href="workflow.css">
-<style>
-.job td:first-child { width: 26%; }
-.job td { width: 37%; }
-</style>
 </head>
 <body>
 <main>
 <a class="back" href="index.html">← Workflow</a>
 <header><h1>Files of a task</h1>
-<p class="lead">You read pages. The exact agreement and what agents need stand in Markdown files beside them. Each fact is written once.</p></header>
+<p class="lead">The agent writes one short file, the plan. QualityLayer writes the other two from its records. All of it is plain text and pictures in your project.</p></header>
 
-<section><h2>A task's folder</h2>
+<section><h2>A task’s folder</h2>
 <div class="two"><pre>docs/plans/&lt;date&gt;-&lt;slug&gt;/
   01-plan.md         the agreement
-  02-implement.md    the build, step by step
+  02-implement.md    what was done, the changed files
   03-verify.md       the result as a document
-  artifacts/
-    page-plan.html     the page before the build
-    page-verify.html   the page after it
-  agents/
-    01-plan.md  02-implement.md  03-verify.md
-  evidence/          recorded pictures and output
-  records/           checks and scans as they ran
-  research/          the helpers' reports
+  artifacts/         the drawn pages
+    page-plan.html
+    page-verify.html
+  evidence/          recorded pictures
+  records/           checks, scans, reviewers’ answers
   reviews/           second opinions
-  original-plan.md   your own plan, or .html</pre>
-<ul class="l"><li><b>One page for each stop,</b> named after it: <code>page-reproduce</code>, <code>page-root-cause</code>, <code>page-review</code>. A page with several files is a folder of that name.<small>It is overwritten in each round. QualityLayer keeps the ones you saw and approved outside the folder.</small></li><li><b>It is no draft design.</b><small>It doesn't stand under Artifacts and starts no design check.</small></li><li><b>Edit any file directly.</b><small>QualityLayer reads what is on disk. What you approved then reads as changed.</small></li><li><b>All of it is plain text and pictures.</b><small>Whether the folder goes into Git is the project's choice.</small></li></ul></div></section>
+  original-plan.md   your own plan, if you brought one</pre>
+<ul class="l"><li><b>One page for each stop,</b> named after it, such as <code>page-root-cause</code>. It is drawn anew each round; QualityLayer keeps the ones you approved or sent back.</li><li><b>Edit any file directly.</b> What you approved then reads as changed.</li><li><b>Whether the folder goes into Git</b> is the project’s choice.</li></ul></div></section>
 
 <section><h2>What stands where</h2>
-<table class="job"><thead><tr><th>What</th><th>Written once in</th><th>You read it</th></tr></thead><tbody>
-<tr><td>The story, screens before and after, how it works</td><td>The page</td><td>On the page</td></tr>
-<tr><td>What you get, in one or two lines</td><td><code>01-plan.md</code> › Summary, with Size and Trust boundary</td><td>As the page tells it</td></tr>
-<tr><td>What will be proven, and how</td><td><code>01-plan.md</code> › Done means, with every exact step</td><td>Nothing before the build. After it How it was proven, one row each</td></tr>
-<tr><td>What is in and what stays out</td><td><code>01-plan.md</code> › Scope</td><td>On the page, with the reason</td></tr>
-<tr><td>Your answers</td><td>The task's record; QualityLayer writes them into <code>01-plan.md</code></td><td>Decided with you</td></tr>
-<tr><td>Something only you can set up</td><td><code>01-plan.md</code> › Prerequisites</td><td>As a question</td></tr>
-<tr><td>Design, contracts, decisions, risks, project checks</td><td><code>agents/01-plan.md</code></td><td>In Files</td></tr>
-<tr><td>Steps and task cards</td><td><code>agents/02-implement.md</code></td><td>The steps with their tasks, on Implement</td></tr>
-<tr><td>Decided while building, known limits</td><td><code>02-implement.md</code></td><td>Under the steps on Implement, and on the next page when it changes your approval or limits the result</td></tr>
-<tr><td>What was built</td><td>The result page; QualityLayer keeps its words in <code>03-verify.md</code> › What changed</td><td>On the page, and as the pull request's text</td></tr>
-<tr><td>Facts and results</td><td>QualityLayer's records</td><td>The facts beside the task's name, How it was proven; in an export and a pull request the facts stand over the rows</td></tr>
-<tr><td>Verdicts, findings, commands, follow-ups</td><td><code>agents/03-verify.md</code></td><td>In Files; findings on their lines in Code</td></tr></tbody></table></section>
+<table><thead><tr><th>File</th><th>Written by</th><th>What is in it</th></tr></thead><tbody>
+<tr><td><code>01-plan.md</code></td><td>The agent</td><td>Summary, Done means, Out, Decisions, Checks. QualityLayer adds Decided with you and Reviews</td></tr>
+<tr><td><code>02-implement.md</code></td><td>QualityLayer</td><td>What was done, in the agent’s own lines, and the changed files</td></tr>
+<tr><td><code>03-verify.md</code></td><td>QualityLayer</td><td>Why, What changed (the result page’s words, or the recorded pictures), Done means with what came of each, Checks</td></tr>
+<tr><td>The drawn pages</td><td>The agent</td><td>What people see, do or get differently</td></tr>
+<tr><td><code>records/</code></td><td>QualityLayer</td><td>What each check printed, and each reviewer’s answer in full</td></tr></tbody></table>
+<p class="note">You read the files under <b>Markdown</b>, after Code.</p></section>
 
-<section><h2>What QualityLayer reads in the page</h2>
-<div class="two"><pre>&lt;section data-ql-proof&gt;&lt;/section&gt;
-
-&lt;img data-ql-evidence="evidence/account.png"
+<section><h2>What QualityLayer reads in a page</h2>
+<div class="two"><pre>&lt;img data-ql-evidence="evidence/account.png"
      alt="The account page, billed by usage"&gt;
 
-&lt;div data-ql-code="src/billing/meter.ts"&gt;…&lt;/div&gt;</pre>
-<p>The file keeps an empty place. Whatever an agent writes into it is replaced. The App draws the rows itself, under the page; an export, the browser and a kept copy get them written in, under the line of facts. A recorded screenshot is looked up by its name in the evidence record, with its digest checked. A part that names a changed file opens it in Code.</p></div></section>
+&lt;div data-ql-code="src/billing/meter.ts"&gt;…&lt;/div&gt;
 
-<section><h2>Who reads what</h2>
-<table><thead><tr><th>Reader</th><th>What it gets</th></tr></thead><tbody>
-<tr><td>You</td><td>The pages, the lists, the code. Every file is one click away in Files</td></tr>
-<tr><td>The second opinion</td><td>The agreement, the page and the agents' Plan file</td></tr>
-<tr><td>The build</td><td>The agreement, the approved page and the agents' Plan file; it cuts the cards itself</td></tr>
-<tr><td>The reviewer</td><td>The agreement, the page you approved and never one drawn since, the result page, the constraints, the cards and the change. Later rounds: what failed and what the fix changed</td></tr>
-<tr><td>Colleagues</td><td>The pull request, or the page as HTML, PDF, picture, Markdown, or pasted into Jira and Confluence</td></tr></tbody></table></section>
+&lt;div data-ql-view="Before"&gt;…&lt;/div&gt;
 
-<section><h2>Copy and Share</h2>
-<table><tbody><tr><td>As a link</td><td>Share makes one at ShipStatic, with a password unless the person says otherwise. It ends after about three days, or when the person chooses with their own ShipStatic key, which can also delete it. A colleague reads it, with the open comments on the page, in any browser, or opens it in QualityLayer with Open shared</td></tr><tr><td>As a page</td><td>HTML with its switches, PDF or picture. In print a switch shows all its sides, each with its caption</td></tr>
-<tr><td>As text</td><td>Markdown of the page's words, tables and rows. Drawings become pictures when Chrome is there</td></tr>
-<tr><td>Jira, Confluence, Docs</td><td>Copy with formatting and pictures, then paste. QualityLayer asks for no login</td></tr>
-<tr><td>For another agent</td><td>The agreement with the agents' file, from the Reader</td></tr></tbody></table>
-<p class="note">The Reader opens each Markdown file as written, the agents' part under For agents. The rules of files: <code>export-contract.md</code>; of links: the App Model’s <code>share-and-open-contract.md</code>.</p></section>
+&lt;pre class="mermaid"&gt;…&lt;/pre&gt;</pre>
+<ul class="l"><li>A recorded screenshot, checked against its record</li><li>A part that opens its changed file in Code</li><li>One side of a switch, with its caption for print</li><li>A diagram, drawn by the App</li></ul></div></section>
+
+<section><h2>Copy and share</h2>
+<table><tbody>
+<tr><td>As a link</td><td>Share makes one at ShipStatic, with a password unless you say otherwise. It ends after about three days, or when you choose with your own key</td></tr>
+<tr><td>As a file</td><td>HTML with its switches, PDF or picture</td></tr>
+<tr><td>As text</td><td>Markdown, or formatted for Jira, Confluence and documents</td></tr>
+<tr><td>With it</td><td>The facts and the proof rows are written into every copy</td></tr></tbody></table>
+<p class="note">The rules of files: <code>export-contract.md</code>; of links: the App Model’s <code>share-and-open-contract.md</code>.</p></section>
 </main>
 <script src="workflow.js"></script>
 </body>

@@ -1,6 +1,6 @@
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import type { DeliveryReceipt } from "../../interaction/contracts.ts"
-import { doneMeansOf } from "../done-means.ts"
+import { doneMeansOf } from "../docs/done-means.ts"
 import { answeredQuestions, openQuestion } from "./question.ts"
 import {
   type BatchHost,

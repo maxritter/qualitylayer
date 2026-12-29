@@ -31,10 +31,8 @@ export type Snapshot = {
     minutes: number
     cockpit: string | null
   } | null
-  build: {
-    slices: { n: number; title: string; done: number; total: number }[]
-  } | null
-  quality: { step: string; state: string; open?: number }[]
+  /** What the agent of a build is at, in its own words; an older report does not say. */
+  doing?: string | null
   helpers: { id: string; role: string | null; model: string | null; line: string; minutes: number }[]
   review: {
     name: string
@@ -42,10 +40,6 @@ export type Snapshot = {
     state: string
     findings: number | null
     line: string | null
-  } | null
-  /** Where the build stands during Implement, with its words: the step and the task. */
-  progress?: {
-    words: { place: string }
   } | null
   /** What the build needs from the person, still open; `waiting` once nothing else is left to build. */
   needs?: { for: string; what: string; waiting: boolean }[]
@@ -66,7 +60,6 @@ export type BoardRow = {
   command: string | null
   agent: string | null
   pr: { number: number | null; url: string; readAt: number } | null
-  progress: { done: number; total: number } | null
 }
 export type BoardPart = { rows: BoardRow[]; count: number }
 /** Every other task: what needs the person, what agents run, the open pull requests that wait on no one. */
@@ -85,13 +78,9 @@ declare module 'claude-code' {
       use: SessionUse | null
       /** The pane's parts the person folded. */
       folds: BoardPartKey[]
-      /** The pane is open: the band keeps only its first line. */
-      paneShown: boolean
       error: string | null
       /** Claude Code's theme setting, which picks the App's colours for light or dark. */
       theme: string | null
-      /** A recorded task-count increase, cleared after 900 ms. */
-      progressCue: { task: string; version: number } | null
     }
   }
 }

@@ -3,17 +3,14 @@ import { join } from "node:path"
 import { artifactCmd } from "../../src/cli/commands/artifact.ts"
 import { gateCmd } from "../../src/cli/commands/gate.ts"
 import { questionCmd } from "../../src/cli/commands/question.ts"
-import { maybeFastPassSmallTask } from "../../src/cli/commands/verify-small-task.ts"
-import { proofOf } from "../../src/core/acceptance.ts"
 import { readAttestations } from "../../src/core/attestations.ts"
-import { type CheckRecord, readCheckRecords } from "../../src/core/checks.ts"
-import { parseDoc } from "../../src/core/docs/frontmatter.ts"
+import { parseDoc, patchFrontmatter } from "../../src/core/docs/frontmatter.ts"
 import { NAMES } from "../../src/core/docs/names.ts"
+import { amendPlan } from "../../src/core/gate/amend.ts"
 import { readBaseline } from "../../src/core/gate/baseline.ts"
 import { putItemAnswer, readComments, takeImmediate } from "../../src/core/gate/comments.ts"
 import {
   applyGatePick,
-  ensureFinalReview,
   type GateFile,
   ONE_GATE,
   open,
@@ -23,18 +20,17 @@ import {
   settle,
   wait,
 } from "../../src/core/gate/gate.ts"
-import { approvalCurrent, gateRevision, reviewTargets } from "../../src/core/gate/revision.ts"
-import { buildBase } from "../../src/core/git/base.ts"
-import { recordEdits } from "../../src/core/git/session-edits.ts"
+import {
+  approvalCurrent,
+  documentRevision,
+  gateRevision,
+  reviewTargets,
+  revisionMatches,
+} from "../../src/core/gate/revision.ts"
 import { readRefusal } from "../../src/core/live/read.ts"
 import { recordCall } from "../../src/core/live/record.ts"
-import { implementStop } from "../../src/core/next/implement.ts"
-import { runStep } from "../../src/core/next/steps.ts"
-import { verifyVerbCmd } from "../../src/core/next.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { planReviewDigest } from "../../src/core/review/plan-input.ts"
-import { ensureDraftDescription } from "../../src/core/ship/closing-record.ts"
-import { projectChecks } from "../../src/core/stop/facts-checks.ts"
 import { bindSession } from "../../src/core/task/binding.ts"
 import { placeQuestion } from "../../src/core/task/place.ts"
 import { recordPrompt } from "../../src/core/task/prompts.ts"
@@ -46,20 +42,12 @@ import {
   readBatch,
   replyBatch,
 } from "../../src/core/task/question-batch.ts"
-import {
-  appendEvent,
-  createTask,
-  patchReadme,
-  readmePath,
-  type Task,
-} from "../../src/core/task/store.ts"
+import { createTask, patchReadme, readmePath, type Task } from "../../src/core/task/store.ts"
 import type { Ctx } from "../../src/ctx.ts"
 import { taskSummary } from "../../src/server/api.ts"
-import { writeCardsIn } from "../helpers/cardFiles.ts"
-import { iterationBlock } from "../helpers/fixtures.ts"
 import { memCtx } from "../helpers/memCtx.ts"
-import { replaceBody, TASK_CARDS, TASK_PLAN, TASK_PLAN_AGENTS } from "../helpers/taskDocs.ts"
-import { verifyFixture, writeAgentVerify } from "../helpers/verifyFixture.ts"
+import { replaceBody, TASK_PLAN } from "../helpers/taskDocs.ts"
+import { verifyFixture } from "../helpers/verifyFixture.ts"
 
 const DOC = "01-plan.md"
 
@@ -71,7 +59,7 @@ async function writePlan(mem: ReturnType<typeof memCtx>, task: Task, text: strin
   await mem.ctx.fs.writeFile(path, replaceBody(await mem.ctx.fs.readFile(path), text))
 }
 
-/** A task at the Plan with the Plan and its agents' file valid on disk. */
+/** A task at the Plan with its Plan written. */
 async function planTask(
   mem = memCtx(),
   answers?: Task["answers"],
@@ -80,11 +68,6 @@ async function planTask(
   if (!repo.ok) throw new Error("repo resolution failed")
   const task = await createTask(mem.ctx, repo.data, "add a --version flag", { answers })
   await writePlan(mem, task, PLAN)
-  const agents = join(task.dir, "agents/01-plan.md")
-  await mem.ctx.fs.writeFile(agents, TASK_PLAN_AGENTS)
-  // references-resolve checks that cited paths exist in the repository.
-  await mem.ctx.fs.writeFile(join(mem.repoRoot, "src", "main.ts"), "// fixture\n")
-  await mem.ctx.fs.writeFile(join(mem.repoRoot, "scripts", "build.ts"), "// fixture\n")
   return { mem, task }
 }
 
@@ -122,7 +105,7 @@ describe("the one gate before any code", () => {
     },
   )
 
-  test("the Plan gate and the build choice follow the approval side, not the questions' side", async () => {
+  test("the Plan gate follows the approval side, not the questions' side", async () => {
     const inAgent = await planTask(memCtx(), "app")
     await patchReadme(inAgent.mem.ctx, inAgent.task, { approvals: "terminal" })
     const agentSide = { ...inAgent.task, approvals: "terminal" as const }
@@ -134,10 +117,6 @@ describe("the one gate before any code", () => {
       // The person sees the Plan's summary in the agent: the reply names the file to read.
       expect(asked.data.message).toContain(`qualitylayer read ${NAMES.plan} --lead`)
     }
-    // Both approval sides now start implementation immediately via `build start` without a second build-route picker.
-    expect((await implementStop(inAgent.mem.ctx, agentSide)).next).toBe(
-      `qualitylayer build start --task ${agentSide.slug}`,
-    )
     const inApp = await planTask(memCtx(), "terminal")
     await patchReadme(inApp.mem.ctx, inApp.task, { approvals: "app" })
     const appSide = { ...inApp.task, approvals: "app" as const }
@@ -147,53 +126,6 @@ describe("the one gate before any code", () => {
       expect(handed.data.chat_review).toEqual([])
       expect(handed.data.chat_questions).toBeUndefined()
     }
-    expect((await implementStop(inApp.mem.ctx, appSide)).next).toBe(
-      `qualitylayer build start --task ${appSide.slug}`,
-    )
-  })
-
-  test("in the agent, an open Your call is asked before the Plan approval and recorded on its item", async () => {
-    const { mem, task } = await planTask(memCtx(), "terminal")
-    await writePlan(
-      mem,
-      task,
-      `${PLAN}\n${[
-        "## Engineering decisions",
-        "",
-        "### The version comes from the package file",
-        "",
-        "The flag reads the version from package.json at build time.",
-        "",
-        "late: true",
-        "",
-        "**A:** Read package.json at build time.",
-        "**B:** Hard-code the version string.",
-        "**Recommended:** A",
-        "",
-        "<!-- ql:decide d1 -->",
-        "<!-- /ql:decide -->",
-      ].join("\n")}\n`,
-    )
-    const opened = await open(mem.ctx, task, DOC)
-    expect(opened.ok ? "ok" : JSON.stringify(opened.error)).toBe("ok")
-    if (!opened.ok) return
-    const [call, approval] = opened.data.chat_review
-    expect(call?.item).toBe("plan:decision:d1")
-    expect(call?.choices.map((c) => c.label)).toEqual([
-      "A: Read package.json at build time.",
-      "B: Hard-code the version string.",
-    ])
-    expect(approval?.question).toBe("Approve the Plan?")
-    expect((await record(mem.ctx, task, "approved", { by: "chat" })).ok).toBe(false)
-    const gate = await readGateFile(mem, task)
-    expect(
-      await applyGatePick(mem.ctx, task, gate, {
-        item: "plan:decision:d1",
-        pick: "A: Read package.json at build time. (Recommended)",
-        by: "chat",
-      }),
-    ).toEqual({ ok: true, data: "recorded" })
-    expect((await record(mem.ctx, task, "approved", { by: "chat" })).ok).toBe(true)
   })
 
   test("a new Plan revision refuses an approval of the earlier one, typed or pressed", async () => {
@@ -441,11 +373,11 @@ describe("the one gate before any code", () => {
   test("a plain human agreement is preserved and handled without blocking the reopened Plan", async () => {
     const { mem, task } = await planTask()
     const item = {
-      id: "plan:decision:1",
+      id: "plan:done:1:1",
       step: "plan" as const,
       family: "decide" as const,
-      kind: "decision" as const,
-      kindLabel: "Engineering decision",
+      kind: "done" as const,
+      kindLabel: "Done means",
       what: "Use the existing version flag",
       blocking: true,
       state: "open" as const,
@@ -479,10 +411,7 @@ describe("the one gate before any code", () => {
     await writePlan(
       mem,
       task,
-      PLAN.replace(
-        "## Approach",
-        "## Interface\n\n```artifact\nartifacts/screen.html\n```\n\n## Approach",
-      ),
+      PLAN.replace("## Out", "## Interface\n\n```artifact\nartifacts/screen.html\n```\n\n## Out"),
     )
     const page = (title: string) =>
       `<!doctype html><html><head><title>${title}</title></head><body><p>Artifact</p></body></html>`
@@ -821,23 +750,53 @@ describe("the one gate before any code", () => {
     expect((await readBaseline(mem.ctx, building))?.commands?.all).toEqual(["bun test"])
   })
 
-  test("the cards are the build session's: writing or changing them keeps the Plan's approval, a changed Plan expires it", async () => {
+  test("the agent amends what it decided; Done means, what stays out and the repositories need the person", async () => {
+    const plan = `# Version flag\n\n## Summary\n\nPeople see the version.\n\n- **Repository:** \`/repo/other\`\n\n## Done means\n\n1. \`app --version\` prints it.\n\n## Out\n\nNo build number.\n\n## Decisions\n\nRead it at build time.\n\n## Checks\n\n**Project checks:** \`bun test\`\n`
     const { mem, task } = await planTask()
+    await writePlan(mem, task, plan)
     await open(mem.ctx, task, DOC)
     await record(mem.ctx, task, "approved")
     await wait(mem.ctx, task)
     const building = { ...task, stage: "implement" } as Task
-    const before = await gateRevision(mem.ctx, building, DOC)
-    await writeCardsIn(mem.ctx.fs, task.dir, TASK_CARDS)
-    expect(await gateRevision(mem.ctx, building, DOC)).toBe(before)
-    await writeCardsIn(mem.ctx.fs, task.dir, TASK_CARDS.replace("- [ ] T1", "- [x] T1"))
-    expect(await approvalCurrent(mem.ctx, building, DOC)).toBe(true)
-    await writePlan(
-      mem,
-      task,
-      PLAN.replace("Then the help text names the flag.", "Then the help text names it."),
-    )
+    const amend = () => amendPlan(mem.ctx, building, { by: "agent", note: "changed" })
+    for (const [was, now] of [
+      ["prints it.", "prints something."],
+      ["No build number.", "No build number, no date."],
+      ["/repo/other", "/repo/elsewhere"],
+    ] as const) {
+      await writePlan(mem, task, plan.replace(was, now))
+      expect(await approvalCurrent(mem.ctx, building, DOC)).toBe(false)
+      const refused = await amend()
+      expect(!refused.ok && refused.error.message).toContain("Only they change that")
+    }
+    await writePlan(mem, task, plan.replace("at build time", "at start"))
     expect(await approvalCurrent(mem.ctx, building, DOC)).toBe(false)
+    expect((await amend()).ok).toBe(true)
+    expect(await approvalCurrent(mem.ctx, building, DOC)).toBe(true)
+  })
+
+  test("an approval given under 16.0 covers the agents' file and stands; one given now leaves that file free", async () => {
+    const { mem, task } = await planTask()
+    const building = { ...task, stage: "implement" } as Task
+    const path = readmePath(task)
+    const agents = join(task.dir, "agents/01-plan.md")
+    await mem.ctx.fs.writeFile(agents, "# Agents' notes\n")
+    // As 16.0 stamped it: a pending gate first, then the approval in the front matter.
+    const pending = await gateRevision(mem.ctx, task, DOC, { agents: true })
+    expect(await revisionMatches(mem.ctx, task, DOC, pending)).toBe(true)
+    const digest = await documentRevision(mem.ctx, task, DOC, { agents: true })
+    const plan = await mem.ctx.fs.readFile(path)
+    await mem.ctx.fs.writeFile(
+      path,
+      patchFrontmatter(plan, { approved: true, review_digest: digest, review_basis: pending }),
+    )
+    expect(await approvalCurrent(mem.ctx, building, DOC)).toBe(true)
+    await mem.ctx.fs.writeFile(path, plan)
+    await open(mem.ctx, task, DOC)
+    await record(mem.ctx, task, "approved")
+    await wait(mem.ctx, task)
+    await mem.ctx.fs.writeFile(agents, "Notes of my own.\n")
+    expect(await approvalCurrent(mem.ctx, building, DOC)).toBe(true)
   })
 })
 
@@ -903,7 +862,7 @@ describe("settle", () => {
     await writePlan(
       mem,
       task,
-      PLAN.replace("Then the help text names the flag.", "Then the help names it."),
+      PLAN.replace("An unknown flag still exits 1.", "An unknown flag exits 1."),
     )
     const recorded = await record(mem.ctx, task, "approved")
     expect(recorded.ok).toBe(true)
@@ -929,197 +888,25 @@ describe("gate targets", () => {
 })
 
 describe("the final gate of a task", () => {
-  /** A task whose judgement passed: Verify turned to the person, its file created and, unless told not to, written. */
-  async function inReview(written = true) {
-    const f = await verifyFixture()
-    await f.judge()
-    const task = await f.reload()
-    await ensureDraftDescription(f.ctx, task)
-    if (written) await writeAgentVerify(f)
-    return { f, task }
-  }
-
-  test("a test the reviewer added is run by the project checks before the review opens, another task's file is not", async () => {
-    const f = await verifyFixture()
-    await f.judge(true, false)
-    await f.clock.sleep(1_000)
-    await f.addNewFile("tests/edge.test.ts", "// the reviewer's\n")
-    const read = await verifyVerbCmd(f.ctx, "judge")
-    expect(read).toMatchObject({
-      ok: true,
-      data: { phase: "verify", command: "qualitylayer verify --json" },
-    })
-    expect(JSON.stringify(read)).toContain("tests/edge.test.ts")
-    const task = await f.reload()
-    expect(await readGate(f.ctx, task)).toBeNull()
-
-    await f.clock.sleep(1_000)
-    await f.recordChecks()
-    await f.clock.sleep(1_000)
-    await f.addNewFile("tests/other.test.ts", "// another task's\n")
-    await recordEdits(f.ctx, {
-      repo: { id: task.repoId, root: task.repoRoot },
-      key: "bbbb444455556666",
-      task: "another-task",
-      cwd: task.repoRoot,
-      paths: ["tests/other.test.ts"],
-    })
-    expect(await verifyVerbCmd(f.ctx, "judge")).toMatchObject({
-      ok: true,
-      data: { phase: "final" },
-    })
-  })
-
-  test("what a review leaves open: a security finding however it is written, a small task's green checks nothing, an untrue page claim one correction, a red check the agent's reason", async () => {
-    const small = await verifyFixture(undefined, { small: true, independentReview: false })
-    const built = await small.reload()
-    for (const { id } of (await proofOf(small.ctx, built)).steps)
-      await runStep(small.ctx, built, [id], "true", async () => ({ exit: 0, output: "", ms: 1 }))
-    const green = { ok: true, checks: [], security: [], qlty: { introduced: [] } }
-    const report = green as unknown as Parameters<typeof maybeFastPassSmallTask>[1]
-    expect(await maybeFastPassSmallTask(small.ctx, report, true)).toMatchObject({
-      fast_path: "small",
-      next: "qualitylayer verify judge",
-    })
-    // The App reads the task while the page is drawn.
-    expect(await ensureFinalReview(small.ctx, await small.reload())).toBeNull()
-    expect(await verifyVerbCmd(small.ctx, "judge")).toMatchObject({ data: { phase: "final" } })
-    expect(await readGate(small.ctx, await small.reload())).toMatchObject({ target: "final" })
-
-    const f = await verifyFixture()
-    const holds = "page: it holds against this source"
-    const note = "page untrue: it says both widths were captured, only one was"
-    await f.judge(true, false, {
-      block: (n, pass) =>
-        iterationBlock(n, pass, false, `it${n}-runtime.txt`).replace(
-          "\n**Pictures:**",
-          `- [NOTE] review: ${holds}\n- [NOTE] review: ${note}\n\n**Pictures:**`,
-        ),
-    })
-    const read = await verifyVerbCmd(f.ctx, "judge")
-    expect(read).toMatchObject({
-      ok: true,
-      data: { phase: "verify", then_do: "qualitylayer verify judge" },
-    })
-    expect(JSON.stringify(read)).toContain(note)
-    expect(JSON.stringify(read)).not.toContain(holds)
-    expect(await readGate(f.ctx, await f.reload())).toBeNull()
-
-    const opened = await verifyVerbCmd(f.ctx, "judge")
-    expect(opened).toMatchObject({ ok: true, data: { phase: "final" } })
-    expect(JSON.stringify(opened)).not.toContain(note)
-    expect(await readGate(f.ctx, await f.reload())).toMatchObject({ target: "final" })
-
-    // A security finding holds the change in any wording; a line that cannot be read is given back.
-    const risky = await verifyFixture(undefined, { trust: "a webhook" })
-    const log = join((await risky.reload()).dir, "agents/03-verify.md")
-    const clean = await risky.ctx.fs.readFile(log)
-    const found = async (line: string) => {
-      await risky.ctx.fs.writeFile(log, clean.replace(/(\*\*Result:\*\* done.*\n)/, `$1${line}\n`))
-      const reply = await verifyVerbCmd(risky.ctx, "judge")
-      return reply.ok ? [reply.data.quality_step, JSON.stringify(reply.data)] : [reply.error.code]
+  test("on a point only the person can check, Confirmed is their confirmation and any other words are a note", async () => {
+    for (const [pick, attested] of [
+      ["Look it up yourself, it is in the docs", []],
+      ["Confirmed", [{ item: "done:1", by: "you" }]],
+    ] as const) {
+      const f = await verifyFixture()
+      const task = await f.inReview(
+        "1 user: try it with the live account\n2 pass: seen\nbugs: none",
+      )
+      const gate = await readGate(f.ctx, task)
+      if (gate === null) throw new Error("no gate")
+      const item = "verify:confirm:done:1"
+      const applied = await applyGatePick(f.ctx, task, gate, { item, pick, by: "cockpit" })
+      expect(applied).toEqual({ ok: true, data: "recorded" })
+      expect(await readAttestations(f.ctx, task)).toMatchObject(attested)
+      if (attested.length > 0) continue
+      const note = (await readComments(f.ctx, task)).find((c) => c.item === item)
+      expect(note).toMatchObject({ kind: "record", remark: pick })
     }
-    expect((await found("- Dropped: a medium one, test code only"))[0]).toBeUndefined()
-    expect((await found("- [ ] **S1**: High · src/main.ts:1 · unchecked"))[0]).toBe("fix")
-    const twins = "- [ ] S1 high · src/main.ts:1 · unchecked\n- [ ] S1 high · src/main.ts:9 · leaks"
-    const [twice, second] = await found(twins)
-    expect(twice).toBe("rewrite")
-    expect(second).toContain("src/main.ts:9 · leaks")
-    const [step, said] = await found("S1 lets anyone in, src/main.ts:1")
-    expect(step).toBe("rewrite")
-    expect(said).toContain("S1 lets anyone in, src/main.ts:1")
-
-    // A red check is the agent's to fix, never a question; the review opens with it only for a reason.
-    const reviewRed = async (now: string, before: string) => {
-      const red = await verifyFixture()
-      await red.recordChecks(1, now)
-      const task = await red.reload()
-      await appendEvent(red.ctx, task, { event: "gate_approved", from: "plan" })
-      await red.clock.sleep(1_000)
-      const file = join(task.runtimeDir, "checks.json")
-      const records = JSON.parse(await red.ctx.fs.readFile(file)) as CheckRecord[]
-      const log = join(task.runtimeDir, "checks/base.log")
-      await red.ctx.fs.writeFile(log, before)
-      const last = records.at(-1) as CheckRecord
-      const base = { ...last, log, scope: "base", revision: await buildBase(red.ctx, task) }
-      await red.ctx.fs.writeFile(file, JSON.stringify([...records, base]))
-      const held = await red.judge(true, true, { recordChecks: false })
-      expect(held).toMatchObject({ ok: true, data: { phase: "verify" } })
-      expect(JSON.stringify(held)).toContain("verify keep-red")
-      expect(held.ok && held.data.question).toBeUndefined()
-      expect(await readGate(red.ctx, task)).toBeNull()
-      expect(await verifyVerbCmd(red.ctx, "keep-red")).toMatchObject({ ok: false })
-      const why = "it needs the licence server"
-      expect(await verifyVerbCmd(red.ctx, "keep-red", { why })).toMatchObject({
-        ok: true,
-        data: { phase: "final" },
-      })
-      return (await projectChecks(red.ctx, task, await readCheckRecords(red.ctx, task))).red
-    }
-    const unnamed = "the runner stopped\n"
-    const [a, b] = ["(fail) old one\n", "(fail) old one\n(fail) new one\n"]
-    const why = async (now: string, before: string) => (await reviewRed(now, before))[0]?.why
-    // What names no test is red before only when it says the same, whatever the time it took.
-    expect(await why(`${unnamed}in 1.2s\n`, `${unnamed}in 340ms\n`)).toBe(
-      "Red before this change: it needs the licence server",
-    )
-    const silent = '$ make check\nerror: script "check" exited with code 1\n'
-    for (const [now, before] of [
-      ["2 labels differ\n", "1 labels differ\n"],
-      ["1c1\n< a\n> b\n", "1c1\n< a\n> c\n"],
-      [silent, silent],
-    ] as const)
-      expect(await why(now, before)).toBe("Not known to be red before: it needs the licence server")
-    expect(await why(a, a)).toBe("Red before this change: it needs the licence server")
-    expect(await why(b, a)).toBe("New with this change: it needs the licence server")
-  })
-
-  test("words typed on a confirm question reach the agent as the person's note, never as a confirmation", async () => {
-    const { f, task } = await inReview()
-    const log = join(task.dir, "agents/03-verify.md")
-    await f.ctx.fs.writeFile(
-      log,
-      (await f.ctx.fs.readFile(log)).replace(
-        "[PASS] done 1: the flag printed the version and exited 0",
-        "[USER] done 1: confirm using the live account",
-      ),
-    )
-    const opened = await open(f.ctx, task, "final")
-    if (!opened.ok) throw new Error(opened.error.message)
-    const gate = await readGate(f.ctx, task)
-    if (gate === null) throw new Error("no gate")
-    const applied = await applyGatePick(f.ctx, task, gate, {
-      item: "verify:confirm:done:1",
-      pick: "Look it up yourself, it is in the docs",
-      by: "cockpit",
-    })
-    expect(applied).toEqual({ ok: true, data: "recorded" })
-    const note = (await readComments(f.ctx, task)).find((c) => c.item === "verify:confirm:done:1")
-    expect(note).toMatchObject({ kind: "record", remark: "Look it up yourself, it is in the docs" })
-    expect(await readAttestations(f.ctx, task)).toEqual([])
-  })
-
-  test("the confirm label on a point only the person can check records their confirmation", async () => {
-    const { f, task } = await inReview()
-    const log = join(task.dir, "agents/03-verify.md")
-    await f.ctx.fs.writeFile(
-      log,
-      (await f.ctx.fs.readFile(log)).replace(
-        "[PASS] done 1: the flag printed the version and exited 0",
-        "[USER] done 1: confirm using the live account",
-      ),
-    )
-    const opened = await open(f.ctx, task, "final")
-    if (!opened.ok) throw new Error(opened.error.message)
-    const gate = await readGate(f.ctx, task)
-    if (gate === null) throw new Error("no gate")
-    const applied = await applyGatePick(f.ctx, task, gate, {
-      item: "verify:confirm:done:1",
-      pick: "Confirmed",
-      by: "cockpit",
-    })
-    expect(applied).toEqual({ ok: true, data: "recorded" })
-    expect(await readAttestations(f.ctx, task)).toMatchObject([{ item: "done:1", by: "you" }])
   })
 
   test("an approval of an earlier review is refused, the Approve in the picker counts", async () => {
@@ -1127,9 +914,8 @@ describe("the final gate of a task", () => {
       ["Request changes", "changes"],
       ["(Recommended) Approve — Nothing is pushed", "approved"],
     ] as const) {
-      const { f, task } = await inReview()
-      const opened = await open(f.ctx, task, "final")
-      if (!opened.ok) throw new Error(opened.error.message)
+      const f = await verifyFixture()
+      const task = await f.inReview()
       const gate = await readGate(f.ctx, task)
       if (gate === null) throw new Error("no gate")
       const old = { by: "cockpit", gateId: "earlier-review" } as const

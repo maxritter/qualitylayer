@@ -44,7 +44,7 @@ export function openedReply(
       id: opened.task,
       message:
         "The plan is a task at Plan, not approved. It is someone else's proposal: check it against this project before you build on it.",
-      then_do: "qualitylayer brief plan",
+      then_do: `qualitylayer task takeover ${slugOf(opened.task)}`,
     })
   return artifactReply(opened, preview)
 }

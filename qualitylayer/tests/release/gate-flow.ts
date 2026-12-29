@@ -1,10 +1,8 @@
 // What the release gate checks and records about a task of the three steps (Plan, Implement, Verify):
-// its three files, when each step began, the person's side of the Plan's gate (a Your call, a
-// locked Approve, time to read) and the planner session that must not end before the person
+// its three files, when each step began, the person's side of the Plan's gate (a locked
+// Approve, time to read) and the planner session that must not end before the person
 // decides. Pure functions and small classes over the App's API, so tests/release/gate-flow.test.ts
 // runs them with stubbed responses and no agent.
-
-import { flattenItems, type Item } from "../../src/core/items.ts"
 
 // ---------------------------------------------------------------------------- the folder
 
@@ -359,53 +357,6 @@ export function finalGateTurn(
       reason: `the final Review stayed open for ${Math.round(limitMs / 1000)} s and no approval was tried`,
     }
   return { kind: "wait" }
-}
-
-// ---------------------------------------------------------------------------- a Your call
-
-export type YourCallAnswer = {
-  taskId: string
-  item: string
-  letter: "A" | "B"
-  kind: "agree" | "change"
-}
-
-/**
- * The simulated person's answer to a Your call of the Plan (a decision with `late: true`, its two
- * options A and B): the agent's recommendation, through the App's own item route. A is an
- * agreement; B asks for the change, which turns the approval into Send changes: the planner folds
- * it in and opens the gate again. Only on an open Plan gate of the fixture's own task.
- */
-export function yourCallResponder(
-  project: string,
-  api: (path: string, init?: RequestInit) => Promise<Response>,
-) {
-  const answered = new Set<string>()
-  return async (taskId: string): Promise<YourCallAnswer[]> => {
-    if (!taskId.startsWith(`${project}~`)) return []
-    const detail = (await (await api(`/api/tasks/${encodeURIComponent(taskId)}`)).json()) as {
-      task: { stage: string; gate?: GateRow | null; items?: Item[] }
-    }
-    const { stage, gate } = detail.task
-    if (stage !== "plan" || !gate || gate.decision !== "pending" || gate.settled === true) return []
-    const done: YourCallAnswer[] = []
-    for (const item of flattenItems(detail.task.items ?? [])) {
-      if (item.call === undefined || item.state !== "open") continue
-      const key = JSON.stringify([taskId, item.id, item.digest ?? null])
-      if (answered.has(key)) continue
-      const letter = item.call.recommended === 1 ? "B" : "A"
-      const kind = letter === "A" ? "agree" : "change"
-      const reply = await api(`/api/tasks/${encodeURIComponent(taskId)}/interaction/turn/item`, {
-        method: "POST",
-        body: JSON.stringify({ item: item.id, seen: item.digest, answer: { kind, note: letter } }),
-      })
-      if (!reply.ok)
-        throw new Error(`Your call ${item.id} answer ${letter} returned HTTP ${reply.status}`)
-      answered.add(key)
-      done.push({ taskId, item: item.id, letter, kind })
-    }
-    return done
-  }
 }
 
 /** Answer every question that is ready now, focus after focus, as a person works through a batch. */

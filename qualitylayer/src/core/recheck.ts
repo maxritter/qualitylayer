@@ -10,7 +10,7 @@
 import { join } from "node:path"
 import type { Ctx } from "../ctx.ts"
 import { type Iteration, readBuildRecord, type Verdict } from "./docs/build-log.ts"
-import { evidenceIn } from "./docs/outline.ts"
+import { evidenceIn } from "./docs/cited-paths.ts"
 
 /** The fields of an assignment a recheck reads; the full record is `Assignment` in verification.ts. */
 export type RoundAssignment = {
@@ -230,7 +230,9 @@ export async function roundVerdicts(
   task: { dir: string; runtimeDir: string | null },
   iteration: Iteration,
 ): Promise<Verdict[]> {
-  const iterations = (await readBuildRecord(ctx, task)).verification
+  const { dir, runtimeDir } = task
+  const own = runtimeDir === null ? { dir } : { dir, runtimeDir }
+  const iterations = (await readBuildRecord(ctx, own)).verification
   return [
     ...iteration.verdicts,
     ...(await carriedVerdicts(ctx, task.runtimeDir, iterations, iteration)),

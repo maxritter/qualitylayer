@@ -31,16 +31,8 @@ export const write = (file: string, text: string) => Bun.write(at(file), text)
 export const read = (file: string) => Bun.file(at(file)).text()
 export const status = () => repo.git(["status", "--porcelain", "--", ".", ":!docs"])
 
-export async function plan(files: string[]): Promise<void> {
-  await Bun.write(
-    join(task.dir, "agents", "02-implement.md"),
-    `# Build\n\n## Task cards\n\n### Slice 1: one\n\n- [x] T1 one\n\n#### T1\n- **Objective:** one\n- **Files:** ${files.map((f) => `\`${f}\``).join(", ")}\n`,
-  )
-}
-
 /** Approved on a branch of its own (or on main): a changed, a new and a deleted file. */
 export async function approved(branch = "ql/feature"): Promise<void> {
-  await plan(["calc.py", "mean.py", "old.py"])
   if (branch !== "main") await git("switch", "--quiet", "-c", branch)
   await write("calc.py", "plus\n")
   await write("mean.py", "mean\n")

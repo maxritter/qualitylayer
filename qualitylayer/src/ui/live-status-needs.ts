@@ -310,10 +310,7 @@ export function quietOrIdleStatus(opts: {
           mark: "quiet",
           words: "No session yet",
           tone: null,
-          group:
-            task.progress !== null && (task.stage === "implement" || task.stage === "verify")
-              ? "you"
-              : "running",
+          group: task.stage === "implement" || task.stage === "verify" ? "you" : "running",
         },
       })
     : null

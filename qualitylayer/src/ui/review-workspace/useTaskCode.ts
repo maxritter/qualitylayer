@@ -4,18 +4,18 @@
 // steps' file counts, the header and the menus. Nothing else reads the change on its own.
 
 import { useEffect, useRef, useSyncExternalStore } from "react"
-import type { Walkthrough } from "../../core/review/walkthrough.ts"
 import type { TaskDetail } from "../api.ts"
 import { useQuery } from "../hooks.ts"
 import { WALKTHROUGH_READ_MS } from "../steps/verify/use-walkthrough.ts"
 import { loadWalkthrough, type WalkthroughApi } from "../timeline/walkthrough-api.ts"
+import { type CodeChange, codeChange, filesInChange } from "./code-change.ts"
 import { lineComments } from "./line-drafts.ts"
-import { filesInChange, viewedCount } from "./workspace-model.ts"
+import { viewedCount } from "./workspace-model.ts"
 
 export type TaskCode = {
   taskId: string
   /** The change as it is now; null until it was read once. */
-  change: Walkthrough | null
+  change: CodeChange | null
   /** How many files the Code side lists. */
   files: number
   /** How many of them this person marked viewed, unchanged since. */
@@ -70,14 +70,15 @@ export function useTaskCodeRead({
     WALKTHROUGH_READ_MS,
   )
   // The same change read again stays the same object, so nothing that shows it draws again.
-  const last = useRef<{ read: Walkthrough | null; change: Walkthrough | null }>({
+  const last = useRef<{ read: typeof query.data; change: CodeChange | null }>({
     read: null,
     change: null,
   })
   if (query.data !== last.current.read) {
     const { change: before } = last.current
-    const same = JSON.stringify(query.data) === JSON.stringify(before)
-    last.current = { read: query.data, change: same ? before : query.data }
+    const now = query.data && codeChange(query.data)
+    const same = JSON.stringify(now) === JSON.stringify(before)
+    last.current = { read: query.data, change: same ? before : now }
   }
   const { change } = last.current
   // biome-ignore lint/correctness/useExhaustiveDependencies: `marked` counts the Viewed marks again

@@ -7,6 +7,7 @@ import {
   ChevronRightIcon,
   ChevronsUpDownIcon,
   CircleDashedIcon,
+  CircleIcon,
   ClipboardCheckIcon,
   ListTreeIcon,
   type LucideIcon,
@@ -30,7 +31,8 @@ import {
 /** A list shows this many rows before "Show all". */
 const ROWS_SHOWN = 12
 
-const BADGE: Partial<Record<StageItemState, LucideIcon>> = {
+const MARK: Partial<Record<StageItemState, LucideIcon>> = {
+  waiting: CircleIcon,
   done: CheckIcon,
   fixing: WrenchIcon,
   failed: XIcon,
@@ -48,16 +50,17 @@ const SPOKEN: Record<StageItemState, string> = {
   "not-run": "not run",
 }
 
-function Badge({ state, n }: { state: StageItemState; n: number }) {
-  const Icon = BADGE[state]
+/** What works turns; everything else has its sign. */
+function Mark({ state }: { state: StageItemState }) {
+  const Icon = MARK[state]
   return (
-    <span className="sl-no">
-      {Icon ? <Icon className="size-3.5" strokeWidth={2.5} aria-hidden="true" /> : n}
+    <span className="sl-mark" aria-hidden="true">
+      {Icon ? <Icon /> : <span className="sl-turn" />}
     </span>
   )
 }
 
-function ItemRow({ item, n, now }: { item: StageItem; n: number; now: number }) {
+function ItemRow({ item, now }: { item: StageItem; now: number }) {
   const [open, setOpen] = useState(false)
   const body = useId()
   const { detail, state, agent } = item
@@ -65,7 +68,7 @@ function ItemRow({ item, n, now }: { item: StageItem; n: number; now: number }) 
   const words = endWords(item, now)
   const head = (
     <>
-      <Badge state={state} n={n} />
+      <Mark state={state} />
       <span className="sl-title">
         {agent ? <AgentMark agent={agent} size={14} /> : null}
         <span>
@@ -119,8 +122,8 @@ export function StageList({ title, items, now }: StageItems & { now: number }) {
         <span className="bd-n">{doneWords(items)}</span>
       </h2>
       <ol className="sl" data-testid="stage-list">
-        {(folded ? items.slice(0, ROWS_SHOWN) : items).map((item, index) => (
-          <ItemRow key={item.key} item={item} n={index + 1} now={now} />
+        {(folded ? items.slice(0, ROWS_SHOWN) : items).map((item) => (
+          <ItemRow key={item.key} item={item} now={now} />
         ))}
       </ol>
       {folded ? (

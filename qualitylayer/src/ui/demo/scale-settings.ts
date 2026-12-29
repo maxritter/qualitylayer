@@ -25,8 +25,8 @@ const AGENT_TASKS = [
 const sessionStep = (state: SessionState, at: number): string =>
   state === "working" ? "Implement" : (["Plan", "Verify"][at % 2] as string)
 
-const sessionWords = (state: SessionState, at: number): string => {
-  if (state === "working") return `Working · slice ${2 + (at % 9)} of ${11 + (at % 20)}`
+const sessionWords = (state: SessionState): string => {
+  if (state === "working") return "Working"
   return state === "needs-you" ? "Waits for you" : "Idle"
 }
 
@@ -48,7 +48,7 @@ function buildSessionRow(task: TaskDetail | undefined, at: number, now: number):
     project: project === undefined ? null : { id: project.id, name: project.name },
     step: sessionStep(state, at),
     state,
-    words: sessionWords(state, at),
+    words: sessionWords(state),
     idle: state === "idle",
     keptOpen: null,
     lastTurnAt: sessionLastTurn(state, at, now),

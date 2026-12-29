@@ -1,6 +1,6 @@
 import { addStepLine, mergeParts, stepOf } from "./build-log-parts.ts"
 import { proseLines, sectionRanges } from "./rules/types.ts"
-import { OPTIONAL_SLOT_LINE } from "./slots.ts"
+import { OPTIONAL_SLOT_LINE } from "./section-text.ts"
 
 export type Verdict = {
   /**

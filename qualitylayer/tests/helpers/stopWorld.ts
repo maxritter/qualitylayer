@@ -5,7 +5,7 @@ import { realpathSync } from "node:fs"
 import { mkdir, mkdtemp, rm, utimes, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
-import { factoryCmd } from "../../src/cli/commands/factory.ts"
+import { doneCmd } from "../../src/cli/commands/done.ts"
 import { startTaskCmd } from "../../src/cli/commands/task-start.ts"
 import { readTaskFactoryRun } from "../../src/core/factory-runtime/pin-store.ts"
 import { stageGateHold } from "../../src/core/factory-runtime/stage-hold.ts"
@@ -15,7 +15,7 @@ import { loadTask, registerProject, type Task } from "../../src/core/task/store.
 import { type Result, realCtx } from "../../src/ctx.ts"
 import { taskDecisionRoute } from "../../src/server/task-decision-route.ts"
 import { underItsAgent } from "./processesAbove.ts"
-import { replaceBody, TASK_PLAN, TASK_PLAN_AGENTS } from "./taskDocs.ts"
+import { replaceBody, TASK_PLAN } from "./taskDocs.ts"
 
 const roots: string[] = []
 export async function cleanWorlds() {
@@ -78,15 +78,14 @@ export async function draw(task: Task, stop: string, html: string, at = Date.now
   return file
 }
 
-export async function planned(w: World) {
+/** A task whose Plan is written, not yet approved. */
+export async function planned(w: World, agreement: string = TASK_PLAN) {
   const started = unwrap(
     await startTaskCmd(w.ctx, ["Add a version flag", "--factory", "ql/standard", "--app"]),
   ) as Record<string, unknown>
   const task = await w.load(String(started.task))
   const plan = join(task.dir, "01-plan.md")
-  await writeFile(plan, replaceBody(await w.ctx.fs.readFile(plan), TASK_PLAN))
-  await mkdir(join(task.dir, "agents"), { recursive: true })
-  await writeFile(join(task.dir, "agents/01-plan.md"), TASK_PLAN_AGENTS)
+  await writeFile(plan, replaceBody(await w.ctx.fs.readFile(plan), agreement))
   return { task, plan, id: `${w.repo.id}~${task.slug}` }
 }
 
@@ -109,7 +108,7 @@ export async function reproduced(w: World) {
   }
   const complete = async () => {
     const attempt = String((await run()).executingAttemptId)
-    return JSON.stringify(unwrap(await factoryCmd(w.ctx, ["complete", "--attempt", attempt])))
+    return JSON.stringify(unwrap(await doneCmd(w.ctx, ["--attempt", attempt])))
   }
   /** The person's decision as the App posts it; `page` is what stood on their screen. */
   const decide = async (decision: "approved" | "changes-requested", page?: string | null) => {

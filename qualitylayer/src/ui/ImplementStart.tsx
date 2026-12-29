@@ -47,7 +47,7 @@ function ImplementStartAppPanel({ m }: { m: ReturnType<typeof useImplementStartM
         afterModels={
           m.agent === "other" ? null : (
             <div className="q-start-explain-block">
-              <BuildExplain agent={m.agent} small={m.small} workers={m.workers} />
+              <BuildExplain agent={m.agent} workers={m.workers} />
               <BuildRoleLine
                 agent={m.agent}
                 workers={m.workers}

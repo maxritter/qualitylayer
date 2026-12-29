@@ -1,10 +1,7 @@
-// build start [--task <task>] · build done [--defer "<why>"]: this session takes the approved
-// Plan's build; the build is ready and Verify starts. Thin parsing over core/next.ts.
-// build start --agent | --fresh: a session of its own builds it · build schedule and its verbs.
+// build start --agent | --fresh: a session of its own builds the approved Plan · build schedule and its
+// verbs. Without options, and `build done`, are 16.0's (old-commands.ts).
 
-import { buildDoneVerb, buildStartVerb } from "../../core/next.ts"
 import { ownValue } from "../../core/own-value.ts"
-import { withManagedRunNext } from "../../core/run/bind.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { buildLaunch, launchReply } from "./build-launch.ts"
 import {
@@ -23,8 +20,8 @@ import {
   takeLaunchOptions,
 } from "./launch-options.ts"
 import { askServer } from "./local-server.ts"
-import { withTaskExtras } from "./next.ts"
-import { parseArgs, strictArgs } from "./shared.ts"
+import { buildDone, buildStart } from "./old-commands.ts"
+import { strictArgs } from "./shared.ts"
 
 const LAUNCH_FLAGS = [
   "agent",
@@ -37,8 +34,7 @@ const LAUNCH_FLAGS = [
 ] as const
 
 export const BUILD_USAGE: Record<string, string> = {
-  start: `qualitylayer build start [--task <task>] · build start --agent <id> | --fresh [--task <task>] ${LAUNCH_USAGE} [--attach <file>]...`,
-  done: 'qualitylayer build done [--defer "<why>"]',
+  start: `qualitylayer build start --agent <id> | --fresh [--task <task>] ${LAUNCH_USAGE} [--attach <file>]...`,
   ...SCHEDULE_USAGE,
 }
 
@@ -46,7 +42,6 @@ export const buildSubUsage = (sub: string | undefined): string | null =>
   ownValue(BUILD_USAGE, sub) ?? null
 
 const bad = (message: string): Result<never> => err({ code: "bad_args", message })
-const usage = (sub: string) => bad(`usage: ${BUILD_USAGE[sub]}`)
 
 function elsewhereArgs(args: string[]): Result<{ options: LaunchOptions; asked?: string }> {
   const taken = takeLaunchOptions(args, LAUNCH_FLAGS)
@@ -98,31 +93,12 @@ function startRefusal(refused: Extract<Result<unknown>, { ok: false }>): Result<
     : refused
 }
 
-async function done(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
-  const { positional, flags } = parseArgs(args, ["defer"])
-  if (
-    positional.length > 0 ||
-    flags.defer === true ||
-    (typeof flags.defer === "string" && flags.defer.trim() === "")
-  )
-    return usage("done")
-  const defer = typeof flags.defer === "string" ? flags.defer.trim() : null
-  return withManagedRunNext(ctx, [], async (bound) =>
-    withTaskExtras(bound, await buildDoneVerb(bound, defer)),
-  )
-}
-
-function start(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
-  if (args.length > 0) return startElsewhere(ctx, args)
-  // A planning run refuses to build: its approved Plan's build starts from the App.
-  return withManagedRunNext(ctx, ["--implement"], async (bound) =>
-    withTaskExtras(bound, await buildStartVerb(bound)),
-  )
-}
+const start = (ctx: Ctx, args: string[]): Promise<Result<unknown>> =>
+  args.length > 0 ? startElsewhere(ctx, args) : buildStart(ctx, args)
 
 const SUBS: Record<string, (ctx: Ctx, args: string[]) => Promise<Result<unknown>>> = {
   start,
-  done,
+  done: buildDone,
   schedule,
   schedules: listSchedules,
   reschedule,

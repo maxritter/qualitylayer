@@ -4,9 +4,6 @@
 import { div, svg } from "gpui-kit";
 import {
   Button as BaseButton,
-  Progress,
-  ProgressIndicator,
-  ProgressTrack,
   Textarea,
   h_flex,
   v_flex,
@@ -255,25 +252,6 @@ export function EmptyState({ icon, title, subtitle, actions = [] }) {
         .when(Boolean(subtitle), el => el.child(text(subtitle, t.muted, 12.5))),
     )
     .when(actions.length > 0, el => el.child(h_flex().pt(2).gap(8).flex_wrap().children(actions)));
-}
-
-/** A 6px bar; green for what is proven, blue (`accent`) for work in progress. */
-export function ProgressBar(id, value, tone = "pass") {
-  const t = theme();
-  const pct = Math.max(0, Math.min(100, Number(value) || 0));
-  return Progress.new(id)
-    .w_full()
-    .value(pct)
-    .accessibility_label(`${Math.round(pct)} %`)
-    .child(
-      ProgressTrack.new()
-        .w_full()
-        .h(6)
-        .rounded(3)
-        .bg(t.raised)
-        .overflow_hidden()
-        .child(ProgressIndicator.new().h_full().w(`${pct}%`).rounded(3).bg(marks(t)[tone] ?? marks(t).pass)),
-    );
 }
 
 export function TextArea(state, height = 60) {

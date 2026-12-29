@@ -59,15 +59,7 @@ function FactMark({ kind }: { kind: FactKind }) {
   )
 }
 
-export function ChoiceCopy({
-  row,
-  gist,
-  markdown,
-}: {
-  row: ChoiceRowData
-  gist: boolean
-  markdown: boolean
-}) {
+export function ChoiceCopy({ row, gist }: { row: ChoiceRowData; gist: boolean }) {
   const first = row.choice.facts?.[0]
   const label = row.recommended
     ? choiceLabel({ ...row.choice, label: withoutRecommendationMarker(row.choice.label) })
@@ -75,7 +67,7 @@ export function ChoiceCopy({
   return (
     <span className="cl-copy">
       {row.recommended ? <span className="cl-rec">Recommended</span> : null}
-      <span className="cl-label">{markdown ? <InlineMarkdown text={label} /> : label}</span>
+      <span className="cl-label">{label}</span>
       {gist && first !== undefined ? (
         <span className="cl-gist">
           <InlineMarkdown text={first} />
@@ -164,7 +156,6 @@ type SharedRowProps = {
   disabled: boolean
   /** The agent asks it in its own window: the row is read here, and answered there. */
   readOnly?: boolean | undefined
-  markdown: boolean
   isOpen: boolean
   screen: ((reference: string) => ReactNode) | undefined
   onFlip: () => void
@@ -174,7 +165,7 @@ type SharedRowProps = {
 }
 
 function MultiChoiceRow(props: SharedRowProps & { multi: ChoiceMulti }) {
-  const { row, idPrefix, theme, testId, disabled, markdown, isOpen, screen, onFlip, multi } = props
+  const { row, idPrefix, theme, testId, disabled, isOpen, screen, onFlip, multi } = props
   const common = {
     "data-testid": testId,
     "data-index": row.index,
@@ -197,7 +188,7 @@ function MultiChoiceRow(props: SharedRowProps & { multi: ChoiceMulti }) {
         <span className="cl-tick" aria-hidden="true">
           {on ? <CheckIcon /> : null}
         </span>
-        <ChoiceCopy row={row} gist={row.details && !isOpen} markdown={markdown} />
+        <ChoiceCopy row={row} gist={row.details && !isOpen} />
         <span className="cl-key" aria-hidden="true">
           {row.key}
         </span>
@@ -229,7 +220,6 @@ export function InteractiveChoiceRow(props: SharedRowProps) {
     theme,
     testId,
     disabled,
-    markdown,
     isOpen,
     screen,
     onFlip,
@@ -251,7 +241,7 @@ export function InteractiveChoiceRow(props: SharedRowProps) {
     return (
       <div className={rowClass("cl-row cl-pick cl-read", row, false)} {...common}>
         <span className="cl-key">{row.key}</span>
-        <ChoiceCopy row={row} gist={false} markdown={markdown} />
+        <ChoiceCopy row={row} gist={false} />
       </div>
     )
   if (!row.details) {
@@ -266,7 +256,7 @@ export function InteractiveChoiceRow(props: SharedRowProps) {
         {...common}
       >
         <span className="cl-key">{row.key}</span>
-        <ChoiceCopy row={row} gist={false} markdown={markdown} />
+        <ChoiceCopy row={row} gist={false} />
         {chosen === row.index ? <CheckIcon className="cl-chosen" aria-hidden="true" /> : null}
       </button>
     )
@@ -284,7 +274,7 @@ export function InteractiveChoiceRow(props: SharedRowProps) {
         onClick={onFlip}
       >
         <span className="cl-key">{row.key}</span>
-        <ChoiceCopy row={row} gist={!isOpen} markdown={markdown} />
+        <ChoiceCopy row={row} gist={!isOpen} />
         <span className="cl-chev" aria-hidden="true">
           <ChevronDownIcon />
         </span>

@@ -1,4 +1,4 @@
-// Hands a stage's open reviews to fresh reviewers, the way `verify judge` hands out Verify's: one
+// Hands a stage's open reviews to fresh reviewers, the way `done` hands out Verify's: one
 // helper per review with its brief and an assignment its verdict is recorded under. The agent starts
 // them with its own subagents; a review staffed with another agent is started here
 // (stage-review-outside.ts).
@@ -15,15 +15,9 @@ import type {
   StageAttemptRecord,
 } from "../../factory-contracts.ts"
 import { AGENT_NAMES, type NativeAgent } from "../agents/ids.ts"
-import {
-  briefDocuments,
-  briefProgressSection,
-  briefRules,
-  briefText,
-  type Helper,
-  salt,
-} from "../briefs.ts"
+import { briefDocuments, briefText, type Helper, salt } from "../briefs.ts"
 import { readerPackage } from "../build-package.ts"
+import { answerSection, REVIEW_RULES } from "../done/review-briefs.ts"
 import { taskDiffCommand } from "../git/task-change.ts"
 import { changeSection } from "../review/cross-diff.ts"
 import type { Task } from "../task/store.ts"
@@ -73,27 +67,14 @@ function earlierFindings(run: ResolvedFactoryRun, reviewId: string): string {
   return `## Found in the last round\n\nThe build fixed these since. Check each fix, and what it changed.\n\n${foundBlock([record])}`
 }
 
-function recordSection(task: Task, id: string): string {
-  const verdict = `qualitylayer verdict ${id} review`
-  const own = `--task ${task.slug}`
-  return [
-    "## Record your verdict",
-    `One command per finding, as you confirm it:\n\n\`${verdict} fail "<critical|high|medium|low> <file>:<line> <what triggers it and what goes wrong>" ${own}\``,
-    `With nothing that has to be fixed:\n\n\`${verdict} pass "<what you read and checked>" ${own}\``,
-    `Then finish, always:\n\n\`qualitylayer verdict finish ${id} ${own}\``,
-  ].join("\n\n")
-}
+/** A reviewer that may run no command: its answer, read by stage-review-worker.ts. */
+const ANSWER_SECTION = `## Your answer
 
-/** The verdict of a reviewer that may run no command: its answer, read by stage-review-worker.ts. */
-const ANSWER_SECTION = `## Record your verdict
+You run read-only, so your final answer is the record. One line per finding, with the file's path in the repository:
 
-You run read-only, so your final answer is the record. Write one line per finding, with the file's path in the repository:
+\`bug <critical|high|medium|low> <file>:<line> <what triggers it and what goes wrong>\`
 
-\`FAIL <critical|high|medium|low> <file>:<line> <what triggers it and what goes wrong>\`
-
-With nothing that has to be fixed, one line:
-
-\`PASS <what you read and checked>\``
+Without one, write \`bugs: none\` and what you read.`
 
 type Reviewed = { review: FactoryReviewDef; change: StageChange }
 
@@ -124,9 +105,9 @@ async function reviewerBrief(
   ctx: Ctx,
   task: Task,
   run: ResolvedFactoryRun,
-  given: Reviewed & { id: string; progress: string },
+  given: Reviewed & { id: string },
 ): Promise<string> {
-  const { review, id, progress, change } = given
+  const { review, id, change } = given
   const diff = await taskDiffCommand(ctx, task, change.base)
   const writes =
     review.writes === "tests-and-docs"
@@ -138,9 +119,8 @@ async function reviewerBrief(
     ...briefDocuments(await readerPackage(ctx, "review", task)),
     `## Your change\n\nThe repository is \`${task.repoRoot}\`. The change is \`${diff}\`. It touches ${change.files.length} ${change.files.length === 1 ? "file" : "files"}.`,
     earlierFindings(run, review.id),
-    recordSection(task, id),
-    briefProgressSection(progress, "each part of the review", task.slug),
-    briefRules({ next: true }),
+    `## Rules\n\n${REVIEW_RULES}`,
+    await answerSection(ctx, task, id, { points: false, rated: true }),
   ]
     .filter((part) => part !== "")
     .join("\n\n")
@@ -157,10 +137,10 @@ function modelOf(run: ResolvedFactoryRun, review: FactoryReviewDef, agent: strin
 export type ReviewHandout = {
   helpers: Helper[]
   standing: ReviewStanding[]
-  /** What became of the reviews staffed with another agent, one sentence each. */
-  outside: string[]
-  /** Another agent's review runs now, so the agent waits for it. */
-  running: boolean
+  /** The reviews another agent reads now, one sentence each: the agent waits for them. */
+  running: string[]
+  /** Why another agent did not take a review it was meant for, one sentence each. */
+  notes: string[]
 }
 
 type StageAt = { run: ResolvedFactoryRun; stage: FactoryStageDef; attempt: StageAttemptRecord }
@@ -171,6 +151,9 @@ type Taker =
   | { to: "outside"; reviewer: OutsideReviewer; said: string }
   | { to: "helper"; assignment?: FactoryReviewAssignment; said?: string }
   | { to: "nobody"; why: string; said: string }
+
+const runsOutside = (taker: Taker): taker is Extract<Taker, { to: "at-work" | "outside" }> =>
+  taker.to === "at-work" || taker.to === "outside"
 
 async function takerOf(
   ctx: Ctx,
@@ -226,14 +209,15 @@ async function helperOf(
   { review, change, assignment }: Reviewed & { assignment: FactoryReviewAssignment },
 ): Promise<Helper> {
   const progress = basename(assignment.briefFile.replaceAll("\\", "/"), ".md")
-  const given = { review, change, id: assignment.id, progress }
+  const given = { review, change, id: assignment.id }
   return {
     role: "stage-review",
     id: progress,
+    name: reviewLabel(review),
     when: "start",
     ...modelOf(run, review, run.bindings[stage.worker]?.resolvedAgent ?? null),
     brief: await reviewerBrief(ctx, task, run, given),
-    fallback: `Do this review yourself under the brief's rules, and finish it with \`--judge "build session, no helpers available"\`.`,
+    fallback: `Do this review yourself under the brief's rules, and hand it in with \`--judge "build session, no helpers available"\`.`,
   }
 }
 
@@ -302,7 +286,7 @@ export async function handOutReviews(
   return {
     helpers,
     standing,
-    outside: takers.flatMap(({ said }) => said ?? []),
-    running: takers.some(({ to }) => to === "at-work" || to === "outside"),
+    running: takers.flatMap((taker) => (runsOutside(taker) ? [taker.said] : [])),
+    notes: takers.flatMap((taker) => (runsOutside(taker) || !taker.said ? [] : [taker.said])),
   }
 }

@@ -32,7 +32,6 @@ import { type ApprovedPush, pushAndOpen } from "./pull-request-push.ts"
 import { ghInstalled, run } from "./pull-request-run.ts"
 
 export {
-  branchPushed,
   commandsFor,
   manualCommands,
   pullRequestPossible,

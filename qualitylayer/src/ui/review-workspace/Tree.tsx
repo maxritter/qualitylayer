@@ -1,15 +1,14 @@
-// The Review workspace's tree: the change's files by the step that built them, each with its mark, the
-// folder it is in, its name and its counts. Files with a finding that needs the person come first. A filter narrows the
+// The Review workspace's tree: the change's files by path, each with its mark, the folder it is in, its
+// name and its counts. Files with a finding that needs the person come first. A filter narrows the
 // list by words in a path.
 
 import { CheckCheckIcon, RotateCcwIcon, SearchIcon } from "lucide-react"
 import { type ReactNode, useEffect, useRef, useState } from "react"
 import type { WalkFile } from "../../core/review/walkthrough.ts"
 import { splitPath } from "../files/changes-card.ts"
-import type { rowsOf } from "../timeline/Walkthrough.tsx"
 import type { LineCounts } from "./ReviewWorkspace.tsx"
 import { type Fold, TreeFolds } from "./TreeFolds.tsx"
-import { handleTreeKeyDown, LookFirst, TreeGroup, type TreeRowCallbacks } from "./TreeRows.tsx"
+import { handleTreeKeyDown, LookFirst, TreeFiles, type TreeRowCallbacks } from "./TreeRows.tsx"
 
 export type { Fold } from "./TreeFolds.tsx"
 
@@ -32,7 +31,6 @@ export function treeWidth(paths: Iterable<string>): number {
 }
 
 export type TreeProps = {
-  groups: ReturnType<typeof rowsOf>
   /** Files with findings that need the person, with how many each has. */
   lookFirst: readonly [string, number][]
   files: ReadonlyMap<string, WalkFile>
@@ -43,26 +41,20 @@ export type TreeProps = {
   counts?: LineCounts
   /** Files with a newer version than the one shown. */
   newer?: readonly string[]
-  /** The generated files and the task's documents, folded until the person asks. */
-  folds?: { generated: Fold; documents: Fold }
+  /** The generated files, folded until the person asks. */
+  fold?: Fold
   details?: ReactNode
-  /** When scoped to one step, highlights its group header and offers clearing back to all steps. */
-  activeSlice?: number | null
-  onSelectSlice?: (slice: number | null) => void
 } & TreeRowCallbacks
 
 export function Tree({
-  groups,
   lookFirst,
   files,
   comments,
   unreadable,
   counts,
   newer = [],
-  folds,
+  fold,
   details,
-  activeSlice,
-  onSelectSlice,
   ...row
 }: TreeProps) {
   const [filter, setFilter] = useState("")
@@ -114,33 +106,20 @@ export function Tree({
           {words ? "Reset filtered files" : "Reset viewed"}
         </button>
       </fieldset>
-      {activeSlice !== null && activeSlice !== undefined && onSelectSlice ? (
-        <div className="rw-slice-scope" data-testid="review-slice-scope">
-          <span>Only step {activeSlice}</span>
-          <button type="button" className="rw-lnk" onClick={() => onSelectSlice(null)}>
-            All steps
-          </button>
-        </div>
-      ) : null}
       {look.length > 0 ? <LookFirst rows={look} files={files} {...row} /> : null}
-      {groups.map((group) => (
-        <TreeGroup
-          key={group.key}
-          group={group}
-          shown={group.files.filter((file) => matches(file.path))}
-          activeSlice={activeSlice}
-          comments={comments}
-          unreadable={unreadable}
-          counts={counts}
-          newer={newer}
-          onSelectSlice={onSelectSlice}
-          row={row}
-        />
-      ))}
+      <TreeFiles
+        headed={look.length > 0}
+        files={scoped}
+        comments={comments}
+        unreadable={unreadable}
+        counts={counts}
+        newer={newer}
+        row={row}
+      />
       {words !== "" && ![...files.keys()].some(matches) ? (
         <p className="rw-none">No changed file matches “{filter}”.</p>
       ) : null}
-      {folds !== undefined ? <TreeFolds {...folds} /> : null}
+      {fold !== undefined ? <TreeFolds {...fold} /> : null}
       {details}
     </nav>
   )

@@ -2,10 +2,10 @@
 
 import type { Frontmatter } from "../docs/frontmatter.ts"
 import { FACTORY_LAYOUT, isFactoryFrontmatter, LAYOUT } from "../docs/names.ts"
-import { docTypeOf } from "../docs/schema.ts"
 import { GATE_MODES } from "../flow.ts"
 import type { RepoRef } from "../paths.ts"
 import { OVERRIDES } from "../scaling.ts"
+import { taskTypeOf } from "./kinds.ts"
 import type { Stage } from "./stages.ts"
 import type { Task } from "./store.ts"
 
@@ -59,7 +59,7 @@ export function buildTaskFromFrontmatter(params: {
     ...storedApprovals(frontmatter),
     ...storedGateMode(frontmatter),
     title: typeof frontmatter.title === "string" ? frontmatter.title : slug,
-    type: docTypeOf(frontmatter.type),
+    type: taskTypeOf(frontmatter.type),
     ui: frontmatter.ui === true,
     ...(frontmatter.profile === "small" ? { profile: "small" as const } : {}),
     overrides: storedOverrides(frontmatter.overrides),

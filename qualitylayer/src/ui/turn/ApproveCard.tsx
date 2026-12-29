@@ -5,11 +5,9 @@ import type { Item } from "../../core/items.ts"
 import { WATCH_ONLY } from "../../core/watch-only.ts"
 import { useNow } from "../hooks.ts"
 import type { TaskSurfaceProps } from "../interaction/props.ts"
-import { jumpToItem } from "../jump.ts"
 import { useMainShortcut } from "../kit/StepLine.tsx"
 import { useWatchOnly } from "../kit/WatchOnly.tsx"
 import { WhoMark } from "../kit/WhoMark.tsx"
-import { jumpId } from "../step-page/jump.ts"
 import { RequestChanges } from "../steps/stop/RequestChanges.tsx"
 import { ApproveAnywayDialog } from "./ApproveAnywayDialog.tsx"
 import { ApprovePrimaryControl, ApproveStatusNotice } from "./ApproveCardMenus.tsx"
@@ -25,50 +23,6 @@ import { useTurnSnapshot } from "./projection.ts"
 import { usePlanDecider, useReviewConfirm } from "./use-plan-decider.ts"
 
 export { humanPlanItems, humanQuestions, isFinalApprovalQuestion, isPlanApprovalQuestion }
-
-/** Scroll the Your call into view and give it focus. */
-function jumpToCall(id: string): void {
-  const el = document.getElementById(jumpId(id))
-  if (el === null) {
-    jumpToItem(id)
-    return
-  }
-  for (let parent = el?.parentElement; parent; parent = parent.parentElement) {
-    if (parent instanceof HTMLDetailsElement) parent.open = true
-  }
-  el?.scrollIntoView?.({ block: "center", behavior: "smooth" })
-  el?.focus?.({ preventScroll: true })
-}
-
-function CallsLeftChip({
-  taskId,
-  calls,
-  reason,
-}: {
-  taskId: string
-  calls: Item[]
-  reason: string | null
-}) {
-  return (
-    <>
-      <button
-        type="button"
-        className="ir-call-chip"
-        data-testid="calls-left"
-        title="Go to the first call"
-        onClick={() => jumpToCall(calls[0]?.id ?? "")}
-      >
-        <WhoMark who="you" />
-        {calls.length === 1 ? "1 call left" : `${calls.length} calls left`}
-      </button>
-      {reason ? (
-        <span id={`plan-approval-reason-${taskId}`} hidden>
-          {reason}
-        </span>
-      ) : null}
-    </>
-  )
-}
 
 /** What the agent hears when the person sends back a Plan nobody wrote. */
 const ASK_FOR_PLAN = "The Plan is not written yet. Write it, then open its approval again."
@@ -151,8 +105,7 @@ export function ApproveCard({
   const confirm = useReviewConfirm(state, defaultRoute, decide)
   // Only while the Plan's review runs does the Plan wait for its auto-approval; any other pending
   // Plan gate keeps Approve, since approving is always the person's to do.
-  const autonomousWaiting =
-    state.skipsPlan && state.reviewPending && state.changes === 0 && !state.callsLeft
+  const autonomousWaiting = state.skipsPlan && state.reviewPending && state.changes === 0
 
   const askForPlan = () => void decide("changes", ASK_FOR_PLAN)
   useMainShortcut({
@@ -181,9 +134,6 @@ export function ApproveCard({
         aria-label="Plan review actions"
       >
         {error ? <span role="alert">{error}</span> : null}
-        {state.callsLeft ? (
-          <CallsLeftChip taskId={surface.task.id} calls={state.calls} reason={state.reason} />
-        ) : null}
         {state.unwritten ? (
           <AskForPlan disabled={busy || saving || watchOnly} onAsk={askForPlan} />
         ) : null}
@@ -204,7 +154,6 @@ export function ApproveCard({
             reviewLabel={state.waitLabel}
             explanation={explanation}
             waiting={state.waiting}
-            callsLeft={state.callsLeft}
             reason={state.reviewPending ? null : state.reason}
             locked={state.reviewPending ? null : state.locked}
           />

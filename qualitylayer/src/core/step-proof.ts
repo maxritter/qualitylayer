@@ -5,16 +5,11 @@
 import { join } from "node:path"
 import type { Ctx } from "../ctx.ts"
 import { proofOf } from "./acceptance.ts"
-import { byCode } from "./code-order.ts"
 import { lastIteration, readBuildRecord } from "./docs/build-log.ts"
 import { type ProofList, type ProofStep, stepsOfPoint } from "./docs/proof-list.ts"
-import type { ReviewSkip } from "./scaling-line.ts"
+import type { ReviewSkip } from "./scaling.ts"
 import type { Task } from "./task/store.ts"
-import {
-  movedSinceChecksPassed,
-  standingCode,
-  withoutIndependentJudge,
-} from "./verification-receipt.ts"
+import { movedSinceChecksPassed, standingCode, withoutIndependentJudge } from "./verification.ts"
 
 /** One recorded run of a Done means step. */
 export type StepRun = {
@@ -47,36 +42,6 @@ export async function readStepRuns(ctx: Ctx, task: Pick<Task, "runtimeDir">): Pr
   } catch {
     return []
   }
-}
-
-/** The records of the checkouts a moved build left (`build_moved`): they name the commands that ran there. */
-export async function recordsBeforeMove<T>(
-  ctx: Ctx,
-  task: Pick<Task, "runtimeDir">,
-  name: "checks.json" | "step-runs.json",
-): Promise<T[]> {
-  const kept = join(task.runtimeDir, "judgements")
-  const folders = (await ctx.fs.exists(kept)) ? await ctx.fs.readdir(kept) : []
-  const records: T[] = []
-  for (const folder of folders.filter((each) => each.startsWith("before-move-")).sort(byCode)) {
-    const text = await ctx.fs.readFile(join(kept, folder, name)).catch(() => "[]")
-    records.push(...(JSON.parse(text) as T[]))
-  }
-  return records
-}
-
-/** One run may prove several steps, and several runs may end at once. */
-export async function saveStepRuns(
-  ctx: Ctx,
-  task: Pick<Task, "runtimeDir">,
-  runs: readonly StepRun[],
-): Promise<void> {
-  const path = stepRunsPath(task)
-  await ctx.fs.mkdir(task.runtimeDir)
-  await ctx.fs.withLock(`${path}.lock`, async () => {
-    const kept = await readStepRuns(ctx, task)
-    await ctx.fs.atomicWrite(path, `${JSON.stringify([...kept, ...runs])}\n`)
-  })
 }
 
 /** The steps whose latest run proves them on `revision`, by id. A red or an outdated run proves none. */
@@ -142,14 +107,4 @@ export function checkedPointWords(proof: ProofByChecks, point: number): string |
   const commands = stepsOfPoint(proof.list, point).map((step) => proof.checks.get(step.id)?.command)
   if (commands.length === 0 || commands.includes(undefined)) return null
   return `Proven by ${commands.map((command) => `\`${command}\``).join(", ")}.`
-}
-
-/** Proves every card and step whose pass is missing or older than the code. */
-export const CHECK_STEPS = "qualitylayer check steps"
-
-/** The one move that proves the steps a change without a reviewer still lacks; null when none does. */
-export function openStepsMove(open: readonly string[]): string | null {
-  if (open.length === 0) return null
-  const which = open.length === 1 ? open[0] : `${open.slice(0, -1).join(", ")} and ${open.at(-1)}`
-  return `No green check proves ${which} on this code: run \`${CHECK_STEPS}\`.`
 }

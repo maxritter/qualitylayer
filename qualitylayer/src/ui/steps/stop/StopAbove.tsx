@@ -1,12 +1,10 @@
-// What stands above a stop's page and is not the page's: how the task runs, what the person sent back,
-// and after the approval its pull request and its Jira issue. Each draws nothing where it does not apply.
+// What stands above a stop's page and is not the page's: what the person sent back, and after the approval its pull request and its Jira issue. Each draws nothing where it does not apply.
 
 import { MessageSquareIcon } from "lucide-react"
 import type { ReactElement } from "react"
 import type { Api, TaskDetail } from "../../api.ts"
 import { settledGates } from "../factory/stage-words.ts"
 import { SkippedPageNote } from "../SkippedPageNote.tsx"
-import { IntakeRow } from "../small-change-parts.tsx"
 import type { StageView } from "../stage-view.ts"
 import { JiraSyncCard } from "../verify/JiraSyncCard.tsx"
 import { PullRequestList } from "../verify/PullRequestList.tsx"
@@ -39,22 +37,11 @@ export function StopAbove({
   reload: (() => void) | undefined
 }): ReactElement {
   const { surface } = view
-  const closed = task.archived || task.stage === "shipped" || task.stage === "abandoned"
-  const planning = surface === "plan" && task.stage === "plan" && !closed
   const { ticket } = task
   return (
     <>
       {surface === "plan" || surface === "verify" ? (
         <SkippedPageNote task={task} surface={surface} />
-      ) : null}
-      {planning && task.intake != null && task.handedBack === undefined ? (
-        <IntakeRow
-          key={`${task.intake.pick}:${task.intake.chosen}`}
-          intake={task.intake}
-          taskId={task.id}
-          api={api}
-          reload={reload}
-        />
       ) : null}
       <Remarks view={view} />
       {surface === "verify" ? <PullRequestList task={task} api={api} reload={reload} /> : null}

@@ -3,12 +3,12 @@ import type { Ctx } from "../../ctx.ts"
 import { readConfig } from "../config.ts"
 import { type Frontmatter, parseDoc, withFrontmatter } from "../docs/frontmatter.ts"
 import { FACTORY_LAYOUT, IDENTITY_FILE, LAYOUT } from "../docs/names.ts"
-import { docTypeOf } from "../docs/schema.ts"
 import { factoryLockPath } from "../factory-runtime/paths.ts"
 import { plansDir, type RepoRef, taskDir, taskRuntimeDir } from "../paths.ts"
 import { shellQuote } from "../shell.ts"
 import { placeFor } from "./answers.ts"
 import { boundSlug, sessionKey } from "./binding.ts"
+import { taskTypeOf } from "./kinds.ts"
 import { listTaskDirs } from "./store-identity.ts"
 import { appendEvent, readSession } from "./store-session.ts"
 
@@ -137,7 +137,7 @@ export async function restoreLostIdentity(ctx: Ctx, repo: RepoRef): Promise<stri
   const frontmatter: Frontmatter = {
     answers,
     title,
-    type: docTypeOf(created?.type),
+    type: taskTypeOf(created?.type),
     ui: false,
     overrides: [],
     stage: "plan",

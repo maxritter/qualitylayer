@@ -4,9 +4,9 @@
 // reader shares.
 
 import type { Ctx } from "../ctx.ts"
-import { type DonePoint, doneMeansOf, doneMeansPath } from "./done-means.ts"
+import { type DonePoint, doneMeansOf } from "./docs/done-means.ts"
 import { isForeign, ORIGINAL_FILE, originalDigest, readAdoption } from "./task/adoption.ts"
-import type { Task } from "./task/store.ts"
+import { type Task, taskDocPath } from "./task/store.ts"
 
 export type ApprovedBasis = {
   /** The Done means points, in their latest wording. */
@@ -22,7 +22,7 @@ export async function approvedBasis(
   task: Pick<Task, "dir" | "origin">,
 ): Promise<ApprovedBasis> {
   const criteria = await doneMeansOf(ctx, task)
-  const criteriaFrom = doneMeansPath(task)
+  const criteriaFrom = taskDocPath(task, "plan")
   if (task.origin !== "existing-plan") return { criteria, criteriaFrom, original: null }
   const record = await readAdoption(ctx, task)
   const now = await originalDigest(ctx, task, record?.original.file)

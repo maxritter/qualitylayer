@@ -78,9 +78,6 @@ export function isProofPath(path: string): boolean {
   )
 }
 
-/** The heading the Plan's questions for research helpers are written under, in `agents/01-plan.md`. */
-export const RESEARCH_QUESTIONS = "Questions for helpers"
-
 /** Whether a Plan file's frontmatter marks a pinned v16 factory run. */
 export const isFactoryFrontmatter = (frontmatter?: { layout?: unknown } | null): boolean =>
   frontmatter?.layout === FACTORY_LAYOUT

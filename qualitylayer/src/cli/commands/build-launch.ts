@@ -14,7 +14,6 @@ import { personAsked, whoDecides } from "../../core/run/person-asked.ts"
 import { isPlanningRunRecord } from "../../core/run/promote-build.ts"
 import { BUILD_BRANCH_PREFIX, buildName } from "../../core/run/worktree-plan.ts"
 import { registerProject, type Task } from "../../core/task/store.ts"
-import { taskFlow } from "../../core/task-flow.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { buildFreshStartRequest } from "../../server/plan-handover.ts"
 import { taskRunsSorted } from "../../server/task-wake.ts"
@@ -97,8 +96,7 @@ export async function buildLaunch(
   const place = await placeFor(ctx, task, options, asked)
   if (!place.ok) return place
   const { agent, preset } = builder.data
-  const small = (await taskFlow(ctx, task)).flow.light === true
-  const defaults = startDefaults(config, agent, small, options.workers)
+  const defaults = startDefaults(config, agent, options.workers)
   const model = options.model ?? preset?.model ?? defaults.model
   const id = `${task.repoId}~${task.slug}`
   return ok({

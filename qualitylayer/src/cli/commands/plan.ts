@@ -1,4 +1,4 @@
-// plan export --out <folder> · plan amend --by agent|user --note "<what changed and why>" [--for T<n>]...
+// plan export --out <folder> · plan amend --by agent|user --note "<what changed and why>"
 // Thin parsing over core/gate/amend.ts: an approved Plan is changed in place, and the note records who
 // changed it and why.
 
@@ -14,27 +14,10 @@ import { documentShareCmd, documentShareUsage } from "./share.ts"
 import { parseArgs, requireTask } from "./shared.ts"
 
 const USAGE =
-  'usage: qualitylayer plan amend --by agent|user --note "<what changed and why>" [--for T<n>]... [--because "<why it is needed, and what it costs>"] [--asked "<the person\'s exact words>"] (--by user is a change the person asked for or agreed to in this chat or in the App, and takes those words as --asked; repeat --for, or give T<n>,T<m>; an agent\'s note is one plain sentence up to 200 characters, excluding generated task IDs and its prefix; keep longer reasoning in the Plan amendment record or linked task records; a finished task you untick is reopened by this command)'
-
-/** Every task named by a --for, repeated or comma separated, in the order given. */
-function tasksNamed(args: string[]): string[] {
-  const named: string[] = []
-  for (let i = 0; i < args.length; i++) {
-    if (args[i] !== "--for") continue
-    const value = args[i + 1]
-    if (value === undefined || value.startsWith("--")) continue
-    named.push(
-      ...value
-        .split(",")
-        .map((id) => id.trim())
-        .filter((id) => id !== ""),
-    )
-    i++
-  }
-  return named
-}
+  'usage: qualitylayer plan amend --by agent|user --note "<what changed and why>" [--asked "<the person\'s exact words>"] (--by user is a change the person asked for or agreed to, in this chat or in the App, and takes those words as --asked)'
 
 async function amendCmd(ctx: Ctx, rest: string[]): Promise<Result<unknown>> {
+  // Until version 17: `--for` and `--because` of a session started with 16.0 are read and not used.
   const { flags } = parseArgs(rest, ["by", "note", "for", "because", "asked"])
   const by = flags.by
   const note = flags.note
@@ -51,8 +34,6 @@ async function amendCmd(ctx: Ctx, rest: string[]): Promise<Result<unknown>> {
   return amendPlan(ctx, task.data, {
     by,
     note,
-    taskIds: tasksNamed(rest),
-    ...(typeof flags.because === "string" ? { because: flags.because } : {}),
   })
 }
 

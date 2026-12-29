@@ -64,10 +64,10 @@ async function scan(ctx: Ctx, task: Task): Promise<DeterministicVerifyReport> {
 }
 
 async function check(ctx: Ctx, task: Task): Promise<Result<CheckReply["results"]>> {
-  const named = await commandsFor(ctx, task, { kind: "all" })
+  const named = await commandsFor(ctx, task)
   if (!named.ok) return named
   if (named.data.now.length === 0) return ok([])
-  const ran = await runCheck(ctx, task, { kind: "all" }, shellRunner, { skipScans: true })
+  const ran = await runCheck(ctx, task)
   return ran.ok ? ok(ran.data.results) : ran
 }
 

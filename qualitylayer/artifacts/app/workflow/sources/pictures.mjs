@@ -1,9 +1,9 @@
 // Takes the App pictures of the Workflow model from the App's own demo, light and dark, into pictures/.
 //
-//   cd docs/site && npx vite --port 5191          the demo, in another terminal
+//   bun run dev:ui --port 5191                    the demo, from qualitylayer/ in another terminal
 //   node sources/pictures.mjs http://127.0.0.1:5191 [name …]     from this folder
 //
-// Needs `cwebp`. A picture is a moment of the demo, the clicks that open its state, and what is cut out of it.
+// Needs `cwebp`; CHROME_PATH names another Chromium than the one Playwright brings. A picture is a moment of the demo, the clicks that open its state, and what is cut out of it.
 import { execFileSync } from "node:child_process"
 import { mkdtempSync, rmSync } from "node:fs"
 import { createRequire } from "node:module"
@@ -26,6 +26,9 @@ const open = (fact) => async (page) => {
   await row.click()
   await page.getByTestId("behind-panel").waitFor()
 }
+
+/** Without the agent's panel a working page has its second column. */
+const alone = (page) => page.getByRole("button", { name: "Hide the agent and files" }).click()
 
 /** The page a stop shows, inside its frame. */
 const inPage = (page) => page.getByTestId("stop-page").frameLocator("iframe").first()
@@ -58,9 +61,21 @@ const PICTURES = {
       await page.getByTestId("quick-ask").getByRole("textbox").fill("Say what Finance has to do first")
     },
   },
-  "list-build": { url: at("now") },
-  "list-checks": { url: at("verify-checking") },
-  "list-fixing": { url: at("verify-fixing") },
+  "proof-left": { url: at("verify-left"), clip: "stop-proof", height: 1500 },
+  "proof-open": {
+    url: at("verify"),
+    act: async (page) => {
+      await page.getByTestId("proof-rows").getByRole("button").last().click()
+      await page.getByTestId("proof-dialog").waitFor()
+      await page.waitForTimeout(800)
+    },
+    clip: "proof-dialog",
+  },
+  "result-plain": { url: at("verify-plain") },
+  build: { url: at("now"), act: alone },
+  "build-limit": { url: at("impl-limit") },
+  checks: { url: at("verify-running"), act: alone },
+  reviewer: { url: at("verify-checking"), act: alone },
   "list-planning": { url: at("plan-reading") },
   "list-quiet": { url: at("plan-quiet") },
   "list-review": { url: `/app-demo/?review=running${BILLING}` },
@@ -77,7 +92,7 @@ const PICTURES = {
 const [base, ...names] = process.argv.slice(2)
 if (!base) throw new Error("Name the demo's address, for example http://127.0.0.1:5191")
 const scratch = mkdtempSync(join(tmpdir(), "ql-workflow-pictures-"))
-const browser = await chromium.launch()
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH })
 try {
   for (const name of names.length > 0 ? names : Object.keys(PICTURES))
     for (const theme of ["light", "dark"]) {

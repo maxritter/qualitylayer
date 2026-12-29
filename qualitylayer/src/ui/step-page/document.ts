@@ -59,34 +59,14 @@ export function stepDocumentOrPending(
   return { step, file: page?.name ?? NAMES[step], markdown: "", markers: [], blocks: [] }
 }
 
-// ---------------------------------------------------------------- a marker's state
+// ---------------------------------------------------------------- what a marker names
 
-const artifactName = (media: Item["media"]) =>
-  media?.kind === "artifact" ? (media.name.split("/").pop() ?? "").replace(/\.html$/, "") : ""
-
-/**
- * The item a `ql:artifact <name>` marker stands over: the Plan's `plan:artifact:<name>`, else the
- * Plan's one showing it.
- */
-export function artifactItem(items: readonly Item[], name: string): Item | undefined {
-  const plan = items.filter((i) => i.step === "plan")
-  return (
-    plan.find((i) => i.id === `plan:artifact:${name}`) ??
-    plan.find((i) => i.kind === "mockup" && artifactName(i.media) === name) ??
-    (plan.filter((i) => i.kind === "mockup").length === 1
-      ? plan.find((i) => i.kind === "mockup")
-      : undefined)
-  )
-}
-
-/** The artifact's file as the App loads it: the item's own (`artifacts/<name>.html`), else by its name. */
-export const artifactFile = (name: string, item: Item | undefined): string => {
+/** The artifact's file as the App loads it. */
+export const artifactFile = (name: string): string => {
   const reference = parseArtifactReference(name)
   if (reference && (name.includes("/") || reference.section))
     return reference.file + (reference.section ? `#${reference.section}` : "")
-  return item?.media?.kind === "artifact"
-    ? item.media.name
-    : (reference?.file ?? `artifacts/${name}.html`)
+  return reference?.file ?? `artifacts/${name}.html`
 }
 
 const isGroupAgreed = (group: Item | undefined): group is Item =>

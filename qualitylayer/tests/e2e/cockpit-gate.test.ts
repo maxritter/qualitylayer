@@ -11,8 +11,8 @@ import {
   readLockFile,
   startCockpit,
 } from "../helpers/cockpit.ts"
-import { leaveAtPlan, SCRIPTED_PLAN, waitForGateDecision } from "../helpers/scriptedAgent.ts"
-import { ensureBuilt, type RunResult, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
+import { leaveAtPlan } from "../helpers/scriptedAgent.ts"
+import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 import { carryOn, ladder } from "../helpers/walkedRepo.ts"
 
 const PROBLEM = "add a --version flag to the cli"
@@ -20,20 +20,6 @@ const PROBLEM = "add a --version flag to the cli"
 // The task's start is the same for every case that decides the Plan's gate: the task is walked
 // to the stop where the Plan is asked for once, and each case restores it and writes its own Plan.
 const toThePlan = ladder({ problem: PROBLEM, rungs: ["plan"] })
-
-/** The scripted Plan with one engineering decision the person can agree with: its item is `plan:decision:d1`. */
-const DECISION_PLAN = SCRIPTED_PLAN.concat(
-  `
-## Engineering decisions
-
-### The version is one build-time constant
-
-The build passes it in and nothing reads package.json at runtime.
-
-<!-- ql:decide d1 -->
-<!-- /ql:decide -->
-`,
-)
 
 let repo: TmpRepo
 let cockpit: Cockpit | null = null
@@ -115,7 +101,7 @@ describe("a gate decided in the Cockpit", () => {
       },
     })
 
-    expect(trace.phases).toContain("stop:implement")
+    expect(trace.phases).toContain("implement")
 
     const task = await onlyTask(server)
     // The planning session stops at the approval: the build is the build session's next step.
@@ -162,7 +148,7 @@ describe("a gate decided in the Cockpit", () => {
       }
     }
     expect(JSON.stringify(seenComments)).toContain("name the flag parser too")
-    expect(trace.phases).toContain("stop:implement")
+    expect(trace.phases).toContain("implement")
   })
 
   test("collect and send: only Agree answers, then Approve, is an approval and the agent's wait returns the notes", async () => {
@@ -172,7 +158,6 @@ describe("a gate decided in the Cockpit", () => {
     const server = cockpit
 
     const trace = await carryOn(repo, walked.trace, {
-      plan: DECISION_PLAN,
       gate: (target) => (target === "01-plan.md" ? "external" : "approve"),
       onExternalGate: async () => {
         const task = await untilReview(server)
@@ -182,8 +167,8 @@ describe("a gate decided in the Cockpit", () => {
           body: JSON.stringify({
             doc: "01-plan.md",
             comments: [
-              { remark: "", item: "plan:decision:d1", kind: "agree" },
-              { remark: "fine, keep it short", item: "plan:extra-review:1", kind: "agree" },
+              { remark: "", item: "plan:done:1:1", kind: "agree" },
+              { remark: "fine, keep it short", item: "plan:done:1", kind: "agree" },
             ],
           }),
         })
@@ -207,8 +192,8 @@ describe("a gate decided in the Cockpit", () => {
       remark: string
     }[]
     expect(notes.map((c) => [c.item, c.kind, c.remark])).toEqual([
-      ["plan:decision:d1", "agree", ""],
-      ["plan:extra-review:1", "agree", "fine, keep it short"],
+      ["plan:done:1:1", "agree", ""],
+      ["plan:done:1", "agree", "fine, keep it short"],
     ])
     expect((await onlyTask(server)).stage).toBe("implement")
   })
@@ -257,7 +242,7 @@ describe("the server is never load-bearing", () => {
         expect(decided.json.ok).toBe(true)
       },
     })
-    expect(trace.phases).toContain("stop:implement")
+    expect(trace.phases).toContain("implement")
 
     expect(seen.stale?.pid).toBe(server.pid)
     const fresh = await readLockFile(repo)
@@ -338,29 +323,5 @@ describe("a browser is signed in by `qualitylayer app`", () => {
     expect(new URL(String(revoked.headers.get("location")), cockpit.base).pathname).toBe("/")
     // The key itself is untouched: the App and the CLI still reach the server.
     expect((await cockpit.api("/api/tasks")).status).toBe(200)
-  })
-})
-
-describe("an external gate callback and its native waiter", () => {
-  const waitingReply: RunResult = {
-    code: 0,
-    stdout: "",
-    stderr: "",
-    json: { then_do: "qualitylayer wait" },
-  }
-
-  test("a Plan read during approval is not a request for changes", async () => {
-    let reads = 0
-    const outcome = await waitForGateDecision(
-      async () => {
-        reads++
-        return { ...waitingReply, json: { ok: true, step: reads === 1 ? "plan" : "implement" } }
-      },
-      "fixture-task",
-      waitingReply,
-      () => reads > 1,
-    )
-    expect(outcome.json.decision).toBe("approved")
-    expect(outcome.json.stop).toBe("implement")
   })
 })

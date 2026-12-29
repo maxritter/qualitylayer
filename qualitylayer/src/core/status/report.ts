@@ -9,7 +9,7 @@ import {
   STANDARD_FACTORY_ID,
   type StageSurface,
 } from "../../factory-contracts.ts"
-import { taskSummary } from "../../server/api.ts"
+import { type TaskSummary, taskSummary } from "../../server/api.ts"
 import { cockpitUrl, liveLock } from "../../server/lock.ts"
 import { appLinkOpensHere } from "../../server/machines/served.ts"
 import { statusOf } from "../../ui/live-status.ts"
@@ -20,23 +20,16 @@ import { FLOW_STEPS, flowStepOf, isAutonomousBuildStage } from "../flow.ts"
 import { type GateFile, readGate } from "../gate/gate.ts"
 import { type Activity, activity } from "../helpers.ts"
 import { openCount } from "../items.ts"
-import {
-  type BuildProgress,
-  type ProgressWords,
-  progressWords,
-  readBuildProgress,
-} from "../live/progress.ts"
 import { readLimit, readRefusal } from "../live/read.ts"
+import { saidLines } from "../live/said.ts"
 import { openNeeds, readNeeds } from "../need/need.ts"
-import { passRoles, type QualityRow, qualityRowsFor } from "../polish.ts"
 import { readRun } from "../review/cross.ts"
 import type { AnswerModeInfo } from "../task/answer-mode.ts"
 import { taskItems } from "../task/items.ts"
 import type { Stage } from "../task/machine.ts"
 import { approvalsOf } from "../task/sides.ts"
-import type { Task } from "../task/store.ts"
+import { readEvents, type Task } from "../task/store.ts"
 import { readVerifyMode } from "../task/verify-mode.ts"
-import { taskFlow } from "../task-flow.ts"
 import { type Checkout, GitSilent, liveTaskFor, probeCheckout } from "./checkout.ts"
 import { type DecisionSummary, managerStatus, type WaitingOn } from "./manager.ts"
 
@@ -125,10 +118,10 @@ export type StatusReport = {
   track: TrackStage[]
   /** The gate waiting for the user, null once decided. */
   gate: { target: string; minutes: number; cockpit: string | null } | null
-  build: {
-    slices: { n: number; title: string; done: number; total: number }[]
-  } | null
-  quality: QualityRow[]
+  /** What the agent of a build is at, in its own words; null when it gave none, and outside Implement. */
+  doing: string | null
+  /** Until version 17: a session opened with 16.0 keeps that version's band, which needs this list. */
+  quality: []
   helpers: {
     id: string
     role: string | null
@@ -153,8 +146,6 @@ export type StatusReport = {
   /** The open question: the band names it, and `asked_in` says which place asks it. */
   question: string | null
   asked_in: "app" | "agent" | null
-  /** Where the build stands during Implement: step and task. */
-  progress: (BuildProgress & { words: ProgressWords }) | null
   /** What the build needs from the person (a key, a login), still open; `waiting` once nothing else is left. */
   needs: { for: string; what: string; waiting: boolean }[]
   /** QualityLayer's own refusal, how often it came in a row and how many errors the latest named; null when there is none. */
@@ -254,74 +245,71 @@ export async function statusFor(
   const gateFile = await readGate(ctx, task)
   const activities = await activity(ctx, task, { remember: false })
   const management = await managerStatus(ctx, task, activities, gateFile)
+  const read = await taskSummary(ctx, `${task.repoId}~${task.slug}`)
+  const summary = read.ok ? read.data : null
   if (task.type === "chat" || task.type === "review") {
     return {
       task: taskSummaryHeader(task, task.type === "chat" ? "Chat" : "Review"),
       track: [],
       gate: null,
-      build: null,
+      doing: null,
       quality: [],
       helpers: [],
       review: null,
       open_items: 0,
-      needs_you: await needsYouOf(ctx, task),
+      needs_you: needsYouOf(ctx, summary),
       ...management,
       ...(await liveFields(ctx, task)),
     }
   }
   const now = ctx.clock.now()
-  const { flow, plan: outline } = await taskFlow(ctx, task)
-  const build =
-    outline !== null
-      ? {
-          slices: outline.slices.map((slice) => ({
-            n: slice.n,
-            title: slice.title,
-            done: slice.tasks.filter((t) => t.checked).length,
-            total: slice.tasks.length,
-          })),
-        }
-      : null
   const running = activities.filter((row) => row.kind === "helper")
   return {
     task: taskSummaryHeader(task, task.type === "bugfix" ? "Bug fix" : "Feature"),
     track: await taskTrack(ctx, task),
     gate: await pendingGateReport(ctx, task, gateFile, now),
-    build,
-    quality: await qualityRowsFor(
-      ctx,
-      task,
-      passRoles(flow),
-      running.map((row) => row.id),
-    ),
+    doing: await doingOf(ctx, task, summary),
+    quality: [],
     helpers: helpersReport(running, await helperRole(ctx, task), now),
     review: await reviewReport(ctx, task),
     open_items: await openItemsOf(ctx, task, gateFile),
-    needs_you: await needsYouOf(ctx, task),
+    needs_you: needsYouOf(ctx, summary),
     ...management,
     ...(await liveFields(ctx, task)),
   }
 }
 
 /** Home's own answer for this task (ui/model.ts `homeNeedsYou`), so the band never works it out apart. */
-async function needsYouOf(ctx: Ctx, task: Task): Promise<{ words: string } | null> {
-  const summary = await taskSummary(ctx, `${task.repoId}~${task.slug}`)
+function needsYouOf(ctx: Ctx, summary: TaskSummary | null): { words: string } | null {
   const now = ctx.clock.now()
-  if (!summary.ok || !homeNeedsYou(summary.data, now)) return null
-  return { words: statusOf(summary.data, now).row.words }
+  if (summary === null || !homeNeedsYou(summary, now)) return null
+  return { words: statusOf(summary, now).row.words }
 }
 
-/** The live part of the report: the build's progress, its open needs, a refusal (core/live, core/need). */
+const DOING_MAX = 100
+
+/** The item in work on the agent's own list, else the last thing it said since the build began. */
+async function doingOf(ctx: Ctx, task: Task, summary: TaskSummary | null): Promise<string | null> {
+  if (task.stage !== "implement") return null
+  let words = summary?.live?.signals?.todo?.items.find((item) => item.state === "now")?.text
+  if (words === undefined) {
+    const since = (await readEvents(ctx, task)).findLast((event) => event.to === "implement")?.ts
+    const said = await saidLines(ctx, task, Number(since ?? 0)).catch(() => [])
+    words = said.at(-1)?.line
+  }
+  if (words === undefined) return null
+  return words.length > DOING_MAX ? `${words.slice(0, DOING_MAX - 1).trimEnd()}…` : words
+}
+
+/** The live part of the report: the build's open needs, a refusal (core/live, core/need). */
 async function liveFields(
   ctx: Ctx,
   task: Task,
-): Promise<Pick<StatusReport, "progress" | "needs" | "refusal" | "limit">> {
+): Promise<Pick<StatusReport, "needs" | "refusal" | "limit">> {
   const refusal = await readRefusal(ctx, task)
-  const progress = await readBuildProgress(ctx, task).catch(() => null)
   const limit = await readLimit(ctx, task).catch(() => null)
   return {
     ...(limit ? { limit } : {}),
-    progress: progress !== null ? { ...progress, words: progressWords(progress) } : null,
     needs: openNeeds(await readNeeds(ctx, task)).map((n) => ({
       for: n.for,
       what: n.what,

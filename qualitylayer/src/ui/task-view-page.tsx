@@ -101,7 +101,6 @@ function StepBody({
           buildsNext={c.buildsNext}
           steady={c.steady}
           artifacts={c.artifacts}
-          answers={c.answers}
           stepLive={stepLive}
           api={api}
           reload={reload}
@@ -235,9 +234,6 @@ export function TaskPage({ parts, asides }: { parts: TaskViewParts; asides: Task
           viewedStageId={stage}
           costData={c.cost.data}
           menu={menu}
-          isDoc={c.isDoc}
-          hasValidation={Boolean(c.content.data?.validation)}
-          derived={c.derived}
           panel={panelOf(parts)}
         />
         <TaskMain parts={parts} />

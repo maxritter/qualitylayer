@@ -3,7 +3,7 @@
 import { join } from "node:path"
 import type { Ctx } from "../ctx.ts"
 import type { FiledHelper, Helper } from "./briefs.ts"
-import { type BuildPlace, buildPlace, stillPlaced } from "./git/build-place.ts"
+import type { BuildPlace } from "./git/build-place.ts"
 import { helperKind, recordDuration } from "./helper-history.ts"
 import type { Task } from "./task/store.ts"
 
@@ -71,18 +71,6 @@ export async function readHelperFile(
   }
 }
 
-/** Quality readers keep their dispatch identity until their actual completion report. */
-export async function unfinishedQualityOffers(ctx: Ctx, task: Task): Promise<FiledHelper[]> {
-  const file = await readHelperFile(ctx, task)
-  if (file?.stage !== task.stage || file.recorded === true) return []
-  // Its brief names a checkout or a diff that is no longer the task's: it is written anew.
-  if (!stillPlaced(file.place, await buildPlace(ctx, task))) return []
-  return file.ids.flatMap((id) => {
-    const offer = file.offers?.[id]
-    return offer && offer.role === "security" && file.lines[id]?.done !== true ? [offer] : []
-  })
-}
-
 /**
  * A set's measured span begins at its first work report. Allocation is not evidence of work;
  * older reports without that first timestamp cannot provide a measured duration.
@@ -147,21 +135,6 @@ export async function archiveSet(
     setsPath(task),
     `${JSON.stringify([...past, { role: file.role, stage: file.stage, ...span }], null, 2)}\n`,
   )
-}
-
-/** The current set's measured report span; null without a known first work report. */
-export async function currentSet(
-  ctx: Ctx,
-  task: Pick<Task, "runtimeDir">,
-): Promise<(PastSet & { running: boolean }) | null> {
-  const file = await readHelperFile(ctx, task)
-  if (file === null || file.role === undefined || file.stage === undefined) return null
-  const span = reportedSpan(file)
-  if (span === null) return null
-  const running = file.ids.some(
-    (id) => file.lines[id] !== undefined && file.lines[id]?.done !== true,
-  )
-  return { role: file.role, stage: file.stage, ...span, running }
 }
 
 /** The running helpers in launch order, with their latest line when they have reported one. */

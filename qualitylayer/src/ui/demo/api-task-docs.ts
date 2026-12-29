@@ -1,11 +1,10 @@
 // Document, walkthrough, evidence, and chat-promotion helpers for the demo API (api-task-routes.ts).
 
 import { CHECKS_RECORD, taskFiles } from "../../core/docs/names.ts"
-import type { WalkFile, Walkthrough } from "../../core/review/walkthrough.ts"
+import type { Walkthrough } from "../../core/review/walkthrough.ts"
 import type { Api, TaskDetail } from "../api.ts"
 import { clone, pageText } from "./api-config.ts"
 import { boardPlan } from "./board-plans.ts"
-import { FIX_STEPS } from "./bug-task.ts"
 import { chatWalkthrough } from "./chat-changes.ts"
 import {
   EARLIER_DOCS,
@@ -24,66 +23,22 @@ import {
 } from "./small-changes.ts"
 import { tellsBilling, tellsBug } from "./story-place.ts"
 import { TASK_FILES } from "./task/documents.ts"
-import { IMPLEMENT_CHECKS } from "./task/implement.ts"
+import { IMPLEMENT_CHECKS, writtenFiles } from "./task/implement.ts"
 import { DEMO_TASK_ID, demoTask, taskSections } from "./task/index.ts"
+import { isSmallChange } from "./task/light.ts"
 import { planText } from "./task/plan.ts"
 import { demoWalkthrough } from "./task/walkthrough.ts"
 import { taskWalkthrough } from "./walkthrough.ts"
-
-/** What the step at work has written in the demo's build. */
-const WORKING_FILES = 4
 
 export function walkthroughFor(id: string, chatFixture: string | null) {
   if (!tellsBilling(id)) return taskWalkthrough(id)
   return chatFixture ? chatWalkthrough() : demoWalkthrough()
 }
 
-/** The demo task at a moment of the small change (`task/light.ts`). */
-export const isSmallChange = (task: TaskDetail) =>
-  tellsBilling(task.id) && task.flow?.light === true
-
-/** The bug's change: nothing before the fix, its test while the fix is written, then all of it. */
-function fixSoFar(task: TaskDetail): Walkthrough {
-  const walk = exportFixWalkthrough(FIX_STEPS)
-  const shown = task.stage === "plan" ? 0 : task.stage === "implement" ? 1 : walk.slices.length
-  const slices = walk.slices.map((slice, at) => (at < shown ? slice : { ...slice, files: [] }))
-  return {
-    ...walk,
-    slices,
-    totals: { ...walk.totals, files: slices.flatMap((s) => s.files).length },
-  }
-}
-
-/** The small change's one step: nothing while planning, its first files while it is built. */
-function datesSoFar(task: TaskDetail): Walkthrough {
-  const walk = invoiceDatesWalkthrough()
+/** The files a change has by now: none while planning, those written so far while it is built, then all of them. */
+function soFar(task: TaskDetail, walk: Walkthrough, written: number): Walkthrough {
   if (task.stage !== "plan" && task.stage !== "implement") return walk
-  const written = task.slices.flatMap((slice) => slice.tasks).filter(({ checked }) => checked)
-  const slices = walk.slices
-    .map((slice) => ({
-      ...slice,
-      files: slice.files.filter((file) => written.some(({ id }) => file.tasks.includes(id))),
-    }))
-    .filter(({ files }) => files.length > 0)
-  return { ...walk, slices, totals: { ...walk.totals, files: written.length } }
-}
-
-/** The files the build has written by now: none while planning, then step by step. */
-function codeSoFar(task: TaskDetail, walk: Walkthrough): Walkthrough {
-  if (task.stage !== "plan" && task.stage !== "implement") return walk
-  const filesOf = (n: number, files: WalkFile[]) => {
-    const tasks = task.slices.find((slice) => slice.n === n)?.tasks ?? []
-    if (task.stage === "plan" || !tasks.some(({ checked }) => checked)) return []
-    return tasks.every(({ checked }) => checked) ? files : files.slice(0, WORKING_FILES)
-  }
-  const { rounds: _none, ...built } = walk
-  return {
-    ...built,
-    slices: walk.slices.map((slice) => ({ ...slice, files: filesOf(slice.n, slice.files) })),
-    decided: [],
-    fixes: [],
-    untraced: [],
-  }
+  return { files: task.stage === "plan" ? [] : walk.files.slice(0, written) }
 }
 
 export function readTaskWalkthrough(task: TaskDetail, chatFixture: string | null) {
@@ -92,11 +47,11 @@ export function readTaskWalkthrough(task: TaskDetail, chatFixture: string | null
       ...usageExportWalkthrough(),
       findings: reviewFindings(task.reviewOnly?.record ?? null),
     }
-  if (tellsBug(task.id)) return fixSoFar(task)
-  if (isSmallChange(task) && !chatFixture) return datesSoFar(task)
+  if (tellsBug(task.id)) return soFar(task, exportFixWalkthrough(), 2)
+  if (isSmallChange(task) && !chatFixture) return soFar(task, invoiceDatesWalkthrough(), 2)
   const walk = walkthroughFor(task.id, chatFixture)
   if (walk === null) throw new Error("The demo has no walkthrough for this task")
-  const copy = codeSoFar(task, structuredClone(walk))
+  const copy = structuredClone(tellsBilling(task.id) ? soFar(task, walk, writtenFiles(task)) : walk)
   if (task.findings) copy.findings = structuredClone(task.findings)
   return copy
 }
@@ -141,7 +96,7 @@ export function readTaskSections(task: TaskDetail, id: string, name: string) {
       ? productSections(name)
       : text === undefined
         ? undefined
-        : taskSections(name, text, task.type)
+        : taskSections(name, text)
   if (found === undefined) throw new Error(`${name} does not exist yet`)
   return found
 }
@@ -175,7 +130,7 @@ export function readTaskDoc(
   if (chatFixture && id === DEMO_TASK_ID && ["chat-plan.md", "chat-slices.md"].includes(name)) {
     return {
       name,
-      markdown: `# ${name === "chat-plan.md" ? "Usage export plan" : "Chat slices"}\n\nInclude accounts archived during the reporting period.\n\n1. Reproduce the missing accounts.\n2. Preserve period boundaries.\n3. Verify the exported rows.`,
+      markdown: `# ${name === "chat-plan.md" ? "Usage export plan" : "Chat notes"}\n\nInclude accounts archived during the reporting period.\n\n1. Reproduce the missing accounts.\n2. Preserve period boundaries.\n3. Verify the exported rows.`,
       validation: { valid: true, errors: [] },
     }
   }
@@ -209,8 +164,7 @@ export function rejectDemoReviewSource(
   chatFixture: string | null,
 ): never {
   const walk = walkthroughFor(id, chatFixture)
-  const files = [...(walk?.decided ?? []), ...(walk?.slices.flatMap((slice) => slice.files) ?? [])]
-  if (!files.some((file) => file.path === path))
+  if (!walk?.files.some((file) => file.path === path))
     throw new Error("That file is not part of this illustrative change.")
   throw new Error(
     "This demo supplies changed hunks, not complete source at a verified revision. Read the diff instead.",

@@ -36,7 +36,7 @@ export async function leaveOpen(
     await appendEvent(ctx, task, { event: "point_left", by: "agent", ...left })
     return ok(left)
   }
-  if (!id.startsWith("finding:"))
+  if (id !== "page" && !/^(?:finding|review):/.test(id))
     return err({
       code: "bad_args",
       message: `Nothing here is called ${JSON.stringify(id)}. \`qualitylayer done\` names each open thing with its id.`,

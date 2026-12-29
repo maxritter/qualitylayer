@@ -21,15 +21,13 @@ import { artifactCheckHelper, type Helper, salt } from "./briefs.ts"
 import { designReviewOf } from "./config.ts"
 import { sectionText } from "./docs/build-log.ts"
 import { folderDoc, REVIEWS_DIR } from "./docs/names.ts"
-import { doneMeansPath } from "./done-means.ts"
 import { taskConfig } from "./factory/task-settings.ts"
 import { isSketch } from "./review-modes.ts"
-import { smallRequested } from "./scaling.ts"
 import { stopPageName } from "./stop/names.ts"
 import { readStopPage } from "./stop/page.ts"
 import { planStop, reservedPages } from "./stop/stops.ts"
 import { reviewFindings } from "./task/items.ts"
-import type { Task } from "./task/store.ts"
+import { type Task, taskDocPath } from "./task/store.ts"
 
 export {
   artifactOfCheck,
@@ -55,11 +53,9 @@ export type DueChecks = {
 const designReviewMode = async (ctx: Ctx, task: Task) =>
   designReviewOf((await taskConfig(ctx, task)).designReview)
 
-/** Whether the Plan's designs get a fresh check: UI task with design review on (and substantial in `auto`). */
-const reviewsDesigns = async (ctx: Ctx, task: Task): Promise<boolean> => {
-  const mode = task.ui ? await designReviewMode(ctx, task) : "off"
-  return mode === "always" || (mode === "auto" && !smallRequested(task))
-}
+/** Whether the Plan's designs get a fresh check. */
+const reviewsDesigns = async (ctx: Ctx, task: Task): Promise<boolean> =>
+  (await designReviewMode(ctx, task)) !== "off"
 
 /** A wireframe (`artifact new --wire`): grey boxes for a bounded change to a screen that exists. */
 export const isWireframe = (html: string): boolean => html.includes("A QualityLayer wireframe:")
@@ -126,18 +122,16 @@ const pictureName = (draft: Draft, page: DraftPage, shot: Parameters<typeof pict
  * The checks due now: one per finished artifact the Plan shows that has never been handed to a fresh
  * check. Each artifact is checked once: the planner fixes the findings, confirms them with its own
  * screenshots and answers each, and the check does not run again. A wireframe gets none. None for a
- * task without a user interface or a Plan without an artifact, and none while design review is off.
+ * Plan without an artifact, and none while design review is off.
  */
 export async function dueArtifactChecks(ctx: Ctx, task: Task, plan: string): Promise<DueChecks> {
   const due: DueChecks = { helpers: [], handles: [], seen: {}, ids: {} }
-  if (!task.ui) return due
   const mode = await designReviewMode(ctx, task)
   const rawUnchecked = await uncheckedArtifacts(ctx, task, plan)
   if (mode === "off") {
     const page = await planPage(ctx, task)
     return rawUnchecked.some(({ key }) => key !== page?.key) ? { ...due, off: true } : due
   }
-  if (mode === "auto" && smallRequested(task)) return due
   const unchecked =
     mode === "auto"
       ? rawUnchecked
@@ -148,10 +142,9 @@ export async function dueArtifactChecks(ctx: Ctx, task: Task, plan: string): Pro
           .filter((draft) => draft.pages.length > 0)
       : rawUnchecked
   if (unchecked.length === 0) return due
-  // The approved Done means: Discuss's, or an adopted task's Plan (doneMeansPath).
-  const discussPath = doneMeansPath(task)
-  const doneMeans = (await ctx.fs.exists(discussPath))
-    ? sectionText(await ctx.fs.readFile(discussPath), "Done means")
+  const planPath = taskDocPath(task, "plan")
+  const doneMeans = (await ctx.fs.exists(planPath))
+    ? sectionText(await ctx.fs.readFile(planPath), "Done means")
     : ""
   for (const draft of unchecked) {
     // A page of a folder draft is drawn as `artifact shot <artifact> --page <page>`.

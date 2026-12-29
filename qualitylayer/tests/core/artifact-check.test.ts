@@ -1,6 +1,5 @@
-// The Plan step's fresh check of each artifact: `brief plan` hands a
-// `artifact-check` helper per artifact the Plan shows, and `plan draft` lists a finding of its report
-// that the planner has not answered yet.
+// The fresh check of each design the Plan shows: `gate open plan` hands out one `artifact-check`
+// helper per artifact, and names a finding of its report that has no answer yet.
 import { expect, test } from "bun:test"
 import { join } from "node:path"
 import { artifactCmd } from "../../src/cli/commands/artifact.ts"
@@ -12,13 +11,12 @@ import { artifactFolder, createArtifact } from "../../src/core/artifact/store.ts
 import { pendingArtifactChecks, unansweredArtifactFindings } from "../../src/core/artifact-check.ts"
 import { shotsOf } from "../../src/core/artifact-check-handout.ts"
 import { writeConfig } from "../../src/core/config.ts"
-import { brief as briefOf } from "../../src/core/next.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
-import { createTask, loadTask, readmePath } from "../../src/core/task/store.ts"
+import { createTask, loadTask, readmePath, type Task } from "../../src/core/task/store.ts"
 import type { Ctx } from "../../src/ctx.ts"
 import { findChrome, NO_CHROME } from "../../src/server/render.ts"
 import { memCtx } from "../helpers/memCtx.ts"
-import { TASK_PLAN, TASK_PLAN_AGENTS } from "../helpers/taskDocs.ts"
+import { TASK_PLAN } from "../helpers/taskDocs.ts"
 
 test("artifact source uniqueness counts actual HTML anchors, not alternative script templates", () => {
   const source = `<!doctype html><html lang="en"><head><title>Launch</title><meta name="description" content="Choose a session"></head><body><h1 id="launch">Launch</h1><script>const template = '<h1 id="launch">Launch</h1>'</script></body></html>`
@@ -30,17 +28,17 @@ test("artifact source uniqueness counts actual HTML anchors, not alternative scr
   ).toContain("unique-id")
 })
 
-/** The task's Plan, its identity file: a visible change whose Interface shows two artifacts. */
-const PLAN = TASK_PLAN.replace("title: Add a --version flag", "title: Orders")
-  .replace("type: feature\n", "type: feature\nui: true\noverrides: []\n")
-  .replace(
-    "### 1. The binary prints its version.",
-    "### 1. A person sees an order's status at a glance.",
-  )
-  .replace(
-    "## Approach",
-    "## Interface\n\n<!-- ql:artifact list -->\n<!-- /ql:artifact -->\n\n<!-- ql:artifact detail -->\n<!-- /ql:artifact -->\n\n## Approach",
-  )
+/** The task's Plan with two artifacts to look at. */
+const SHOWN =
+  "<!-- ql:artifact list -->\n<!-- /ql:artifact -->\n\n<!-- ql:artifact detail -->\n<!-- /ql:artifact -->\n"
+const PLAN = `${TASK_PLAN}\n## Interface\n\n${SHOWN}`
+
+type Handed = {
+  helpers?: { id: string; role: string; when: string; brief_file: string }[]
+  artifact_checks?: unknown[]
+}
+const handedOut = async ({ ctx, task }: { ctx: Ctx; task: Task }) =>
+  (await designChecks(ctx, task)) as Handed
 
 async function world() {
   const mem = memCtx({ env: { CLAUDE_CODE_SESSION_ID: "s" } })
@@ -49,8 +47,6 @@ async function world() {
   if (!repo.ok) throw new Error(repo.error.message)
   const created = await createTask(mem.ctx, repo.data, "Orders")
   await mem.ctx.fs.writeFile(readmePath(created), PLAN)
-  const agents = join(created.dir, "agents/01-plan.md")
-  await mem.ctx.fs.writeFile(agents, TASK_PLAN_AGENTS)
   const task = await loadTask(mem.ctx, repo.data, created.slug)
   if (task === null) throw new Error("missing fixture task")
   const home = { scope: "task" as const, dir: task.dir, runtimeDir: task.runtimeDir }
@@ -67,27 +63,9 @@ async function world() {
   return { ...mem, task, artifact: (name: string) => join(artifactFolder(home), `${name}.html`) }
 }
 
-test("opening the Plan hands out the missing artifact checks beside it", async () => {
-  const w = await world()
-  const data = (await designChecks(w.ctx, w.task)) as {
-    helpers: { role: string; when: string; brief_file: string }[]
-  }
-  expect(data.helpers.map((h) => [h.role, h.when])).toEqual([
-    ["artifact-check", "after-draft"],
-    ["artifact-check", "after-draft"],
-  ])
-  for (const helper of data.helpers) expect(await w.ctx.fs.exists(helper.brief_file)).toBe(true)
-  expect(await artifactRules(w)).toEqual([
-    "artifact-check-missing detail",
-    "artifact-check-missing list",
-  ])
-  const nextReply = await briefOf(w.ctx)
-  expect(nextReply.ok && nextReply.data.helpers).toBeUndefined()
-})
-
 test("saving each returned artifact report through helper result settles its existing missing-report warning", async () => {
   const w = await world()
-  const { helpers } = (await designChecks(w.ctx, w.task)) as { helpers: { id: string }[] }
+  const { helpers = [] } = await handedOut(w)
   expect(helpers).toHaveLength(2)
   const report = "Result: done\n\nNot checked: keyboard focus.\n"
   for (const [index, helper] of helpers.entries()) {
@@ -101,12 +79,10 @@ test("saving each returned artifact report through helper result settles its exi
   }
 })
 
-test("brief plan hands an artifact-check helper per artifact, with the four pictures and the Done means, and once", async () => {
+test("opening the Plan hands out an artifact-check helper per artifact, with the four pictures and the Done means, and once", async () => {
   const w = await world()
-  const reply = await briefOf(w.ctx)
-  if (!reply.ok) throw new Error(reply.error.message)
-  expect(reply.data.phase).toBe("plan")
-  const helpers = reply.data.helpers as { role: string; when: string; brief_file: string }[]
+  const reply = await handedOut(w)
+  const helpers = reply.helpers ?? []
   expect(helpers.map((h) => [h.role, h.when])).toEqual([
     ["artifact-check", "after-draft"],
     ["artifact-check", "after-draft"],
@@ -122,23 +98,19 @@ test("brief plan hands an artifact-check helper per artifact, with the four pict
       "390 --theme dark",
     ])
       expect(brief).toContain(`artifact shot ${name} --width ${picture} --out `)
-    expect(brief).toContain("A person sees an order's status at a glance")
+    expect(brief).toContain("prints the version from package.json")
   }
-  expect(reply.data.artifact_checks).toEqual([
+  expect(reply.artifact_checks).toEqual([
     expect.objectContaining({ artifact: "list", report: "reviews/artifact-list.md" }),
     expect.objectContaining({ artifact: "detail", report: "reviews/artifact-detail.md" }),
   ])
 
-  const again = await briefOf(w.ctx)
-  if (!again.ok) throw new Error(again.error.message)
-  expect(again.data.helpers).toBeUndefined()
-  expect(again.data.helper).toBeUndefined()
+  const again = await handedOut(w)
+  expect(again.helpers).toBeUndefined()
   // Each artifact is checked once: a page fixed after its check is not handed out again.
   await w.ctx.fs.writeFile(w.artifact("detail"), "<html><body>changed</body></html>")
-  const changed = await briefOf(w.ctx)
-  if (!changed.ok) throw new Error(changed.error.message)
-  expect(changed.data.helper).toBeUndefined()
-  expect(changed.data.helpers).toBeUndefined()
+  const changed = await handedOut(w)
+  expect(changed.helpers).toBeUndefined()
 })
 
 test("the check of a page of a folder draft takes its pictures with artifact shot <artifact> --page <page>", async () => {
@@ -167,16 +139,15 @@ test("the check of a page of a folder draft takes its pictures with artifact sho
   await mem.ctx.fs.writeFile(
     readmePath(created),
     PLAN.replace(
-      /<!-- ql:artifact list -->[\s\S]*<!-- \/ql:artifact -->\n\n## Approach/,
-      "<!-- ql:artifact artifacts/gallery/artifacts-gallery.html -->\n<!-- /ql:artifact -->\n\n## Approach",
+      SHOWN,
+      "<!-- ql:artifact artifacts/gallery/artifacts-gallery.html -->\n<!-- /ql:artifact -->\n",
     ),
   )
 
-  const reply = await briefOf(mem.ctx)
-  if (!reply.ok) throw new Error(reply.error.message)
-  const helper = reply.data.helper as { role: string; brief_file: string }
-  expect(helper.role).toBe("artifact-check")
-  const brief = await mem.ctx.fs.readFile(helper.brief_file)
+  const reply = await handedOut({ ctx: mem.ctx, task })
+  const [helper] = reply.helpers ?? []
+  expect(helper?.role).toBe("artifact-check")
+  const brief = await mem.ctx.fs.readFile(helper?.brief_file ?? "")
   expect(brief).toContain("page `artifacts-gallery` of the artifact `gallery`")
   expect(brief).not.toContain("artifact shot artifacts-gallery ")
   const commands = brief
@@ -190,7 +161,7 @@ test("the check of a page of a folder draft takes its pictures with artifact sho
   expect(commands[3]).toContain(
     `artifact shot gallery --page artifacts-gallery --width 390 --theme dark --out `,
   )
-  expect(reply.data.artifact_checks).toEqual([
+  expect(reply.artifact_checks).toEqual([
     expect.objectContaining({ artifact: "gallery", report: "reviews/artifact-gallery.md" }),
   ])
 
@@ -236,15 +207,14 @@ test("a Plan embedding three pages of two drafts gets one check per draft, cover
   await w.ctx.fs.writeFile(
     readmePath(w.task),
     PLAN.replace(
-      /<!-- ql:artifact list -->[\s\S]*<!-- \/ql:artifact -->\n\n## Approach/,
-      "<!-- ql:artifact list -->\n<!-- /ql:artifact -->\n\n<!-- ql:artifact artifacts/gallery/gallery-wide.html -->\n<!-- /ql:artifact -->\n\n<!-- ql:artifact artifacts/gallery/gallery-narrow.html#top -->\n<!-- /ql:artifact -->\n\n## Approach",
+      SHOWN,
+      "<!-- ql:artifact list -->\n<!-- /ql:artifact -->\n\n<!-- ql:artifact artifacts/gallery/gallery-wide.html -->\n<!-- /ql:artifact -->\n\n<!-- ql:artifact artifacts/gallery/gallery-narrow.html#top -->\n<!-- /ql:artifact -->\n",
     ),
   )
-  const reply = await briefOf(w.ctx)
-  if (!reply.ok) throw new Error(reply.error.message)
-  const helpers = reply.data.helpers as { id: string; brief_file: string }[]
+  const reply = await handedOut(w)
+  const helpers = reply.helpers ?? []
   expect(helpers).toHaveLength(2)
-  expect(reply.data.artifact_checks).toEqual([
+  expect(reply.artifact_checks).toEqual([
     expect.objectContaining({ artifact: "list", report: "reviews/artifact-list.md" }),
     expect.objectContaining({ artifact: "gallery", report: "reviews/artifact-gallery.md" }),
   ])
@@ -316,9 +286,8 @@ test("a fresh check starts without the pictures an earlier run left", async () =
   await w.ctx.fs.mkdir(folder)
   await w.ctx.fs.writeFile(stale, "old picture")
   await w.ctx.fs.writeFile(other, "another artifact's picture")
-  const reply = await briefOf(w.ctx)
-  if (!reply.ok) throw new Error(reply.error.message)
-  expect(reply.data.helpers).toBeDefined()
+  const reply = await handedOut(w)
+  expect(reply.helpers).toBeDefined()
   expect(await w.ctx.fs.exists(stale)).toBe(false)
   expect(await w.ctx.fs.exists(other)).toBe(true)
 })
@@ -330,17 +299,15 @@ test("a wireframe of a screen that exists gets no artifact check", async () => {
       w.artifact(name),
       "<html><head><!-- A QualityLayer wireframe: grey boxes and real labels --></head><body>wire</body></html>",
     )
-  const reply = await briefOf(w.ctx)
-  if (!reply.ok) throw new Error(reply.error.message)
-  expect(reply.data.helpers).toBeUndefined()
-  expect(reply.data.artifact_checks).toBeUndefined()
+  const reply = await handedOut(w)
+  expect(reply.helpers).toBeUndefined()
+  expect(reply.artifact_checks).toBeUndefined()
   expect(await artifactRules(w)).toEqual([])
 })
 
 test("a CSS-only revision retains the existing artifact check and answered findings", async () => {
   const w = await world()
-  const first = await briefOf(w.ctx)
-  if (!first.ok) throw new Error(first.error.message)
+  await handedOut(w)
   for (const name of ["list", "detail"])
     await w.ctx.fs.writeFile(
       join(w.task.dir, `reviews/artifact-${name}.md`),
@@ -350,44 +317,37 @@ test("a CSS-only revision retains the existing artifact check and answered findi
     w.artifact("list"),
     "<html><head><style>h1{font-size:19px}</style></head><body>List</body></html>",
   )
-  const again = await briefOf(w.ctx)
-  if (!again.ok) throw new Error(again.error.message)
-  expect(again.data.helpers).toBeUndefined()
-  expect(again.data.helper).toBeUndefined()
+  const again = await handedOut(w)
+  expect(again.helpers).toBeUndefined()
   expect(await artifactRules(w)).toEqual([])
   expect(await w.ctx.fs.readFile(join(w.task.dir, "reviews/artifact-list.md"))).toContain(
     "Answer: Taken",
   )
 })
 
-test("a task without a user interface, or a Plan that shows no artifact, gets no check", async () => {
+test("a Plan that shows no artifact gets no check", async () => {
   const w = await world()
-  await w.ctx.fs.writeFile(readmePath(w.task), PLAN.replace("ui: true", "ui: false"))
-  const plain = await briefOf(w.ctx)
-  if (!plain.ok) throw new Error(plain.error.message)
-  expect(plain.data.helpers).toBeUndefined()
-  expect(plain.data.artifact_checks).toBeUndefined()
+  await w.ctx.fs.writeFile(readmePath(w.task), PLAN.replace(/<!-- \/?ql:artifact.*-->\n/g, ""))
+  const plain = await handedOut(w)
+  expect(plain.helpers).toBeUndefined()
+  expect(plain.artifact_checks).toBeUndefined()
 })
 
 test("with design review off no check is handed out or named", async () => {
   const w = await world()
   await writeConfig(w.ctx, { designReview: "off" })
   expect(await artifactRules(w)).toEqual([])
-  const first = await briefOf(w.ctx)
-  if (!first.ok) throw new Error(first.error.message)
-  expect(first.data.helpers).toBeUndefined()
-  expect(first.data.helper).toBeUndefined()
-  expect(first.data.artifact_checks).toBeUndefined()
-  const again = await briefOf(w.ctx)
-  if (!again.ok) throw new Error(again.error.message)
-  expect(again.data.helpers).toBeUndefined()
+  const first = await handedOut(w)
+  expect(first.helpers).toBeUndefined()
+  expect(first.artifact_checks).toBeUndefined()
+  const again = await handedOut(w)
+  expect(again.helpers).toBeUndefined()
   expect(await artifactRules(w)).toEqual([])
 })
 
 test("turning design review off after a check was handed out drops its report", async () => {
   const w = await world()
-  const handed = await briefOf(w.ctx)
-  if (!handed.ok) throw new Error(handed.error.message)
+  await handedOut(w)
   expect(await artifactRules(w)).toEqual([
     "artifact-check-missing detail",
     "artifact-check-missing list",
@@ -399,13 +359,11 @@ test("turning design review off after a check was handed out drops its report", 
 test("design review set back to designs hands out the checks that were skipped while it was off", async () => {
   const w = await world()
   await writeConfig(w.ctx, { designReview: "off" })
-  const off = await briefOf(w.ctx)
-  if (!off.ok) throw new Error(off.error.message)
-  expect(off.data.helpers).toBeUndefined()
+  const off = await handedOut(w)
+  expect(off.helpers).toBeUndefined()
   await writeConfig(w.ctx, { designReview: "designs" })
-  const on = await briefOf(w.ctx)
-  if (!on.ok) throw new Error(on.error.message)
-  expect((on.data.helpers as unknown[]).length).toBe(2)
+  const on = await handedOut(w)
+  expect(on.helpers).toHaveLength(2)
 })
 
 /** What is open of the design checks, each with the artifact its message names. */
@@ -431,8 +389,7 @@ test("the check of each artifact that has not reported is named", async () => {
     "artifact-check-current detail",
     "artifact-check-current list",
   ])
-  const reply = await briefOf(w.ctx)
-  if (!reply.ok) throw new Error(reply.error.message)
+  await handedOut(w)
   // Handed out, not reported yet.
   expect(await artifactRules(w)).toEqual([
     "artifact-check-missing detail",
@@ -446,9 +403,7 @@ test("the check of each artifact that has not reported is named", async () => {
   // stands, and no second check is awaited.
   await w.ctx.fs.writeFile(w.artifact("detail"), "<html><body>changed</body></html>")
   expect(await artifactRules(w)).toEqual([])
-  const again = await briefOf(w.ctx)
-  if (!again.ok) throw new Error(again.error.message)
-  expect(again.data.helper).toBeUndefined()
+  await handedOut(w)
   expect(await artifactRules(w)).toEqual([])
 })
 

@@ -30,6 +30,7 @@ import { sessionKey } from "./binding.ts"
 import { advance } from "./machine.ts"
 import { startTask } from "./startup.ts"
 import { loadTask, patchReadme, type Task } from "./store.ts"
+import { writeAgreement } from "./store-create.ts"
 
 export {
   checkOriginal,
@@ -413,7 +414,10 @@ export async function adoptChatPlan(
   await ctx.fs.atomicWrite(join(task.dir, ADOPTION_RECORD), `${JSON.stringify(record, null, 2)}\n`)
   await patchReadme(ctx, task, { origin: "existing-plan" })
   options.beforeAdvance?.()
-  const entered = await advance(ctx, { ...task, origin: "existing-plan" }, "plan_adopted", { type })
+  const entered = await advance(ctx, { ...task, origin: "existing-plan" }, "plan_adopted", {
+    type,
+    effect: async (updated) => ok(await writeAgreement(ctx, updated)),
+  })
   if (!entered.ok) await undo()
   return entered
 }

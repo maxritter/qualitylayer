@@ -100,14 +100,6 @@ export const openNeeds = (needs: readonly Need[]): Need[] =>
 export const personNeeds = (needs: readonly Need[]): Need[] =>
   needs.filter((need) => need.state === "open")
 
-/** A need as it stands now: one the agent opened again is a new thing to ask. */
-export const needKey = (need: Need): string =>
-  `${need.for}@${need.opened}${need.reopened ? `+${need.reopened.at}` : ""}`
-
-/** The task ids that wait for a need, upper case. */
-export const neededTasks = (needs: readonly Need[]): Set<string> =>
-  new Set(openNeeds(needs).map((n) => n.for.toUpperCase()))
-
 export const parseNeedTaskId = (word: string): string | null => {
   const match = /^t?(\d+)$/i.exec(word.trim())
   return match !== null ? `T${match[1]}` : null

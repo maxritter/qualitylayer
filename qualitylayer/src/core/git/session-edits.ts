@@ -1,4 +1,4 @@
-// Stable API for session receipts, shell evidence, commit windows and task-owned journals.
+// Stable API for session receipts, shell evidence, and commit windows.
 
 export { noteCommitStart, settleCommits } from "./session-edits/commit-window.ts"
 export {
@@ -10,20 +10,10 @@ export {
   otherTasksOnly,
   ownEdits,
   ownEditTimes,
-  ownRecordSpan,
   recordEdits,
-  recordedBytes,
   recordShellEdits,
   type SharedCheckoutOverlap,
   sharedOverlapNotice,
 } from "./session-edits/records.ts"
 export { editedPaths, shellCommits, shellPatchedPaths } from "./session-edits/shell.ts"
-export type { OwnChange, OwnChanges } from "./session-edits/task-changes.ts"
-export {
-  clearOwnChanges,
-  keepOwnChanges,
-  keepRestored,
-  keptOwnChanges,
-  noteToolHook,
-  toolHooksSeen,
-} from "./session-edits/task-changes.ts"
+export { noteToolHook, toolHooksSeen } from "./session-edits/tool-hooks.ts"

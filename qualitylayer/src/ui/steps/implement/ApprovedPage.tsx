@@ -1,0 +1,89 @@
+// The page the person approved, small, beside what is being built from it; it opens the Plan.
+
+import { useContext, useEffect, useRef, useState } from "react"
+import type { TaskDetail } from "../../api.ts"
+import { ArtifactPageFrame } from "../../artifact/ArtifactPageFrame.tsx"
+import { ArtifactHost } from "../../artifact/artifact-host.tsx"
+import { routeHash } from "../../hooks.ts"
+import { stepView } from "../../model-core.ts"
+import { inAppLook, usePageLook } from "../stop/page-look.ts"
+
+/** The width the page is laid out at, how much of its top shows, and the space around it. */
+const PAGE = { width: 900, height: 620 }
+const PADDING = 14
+
+function planPage(task: TaskDetail): string | null {
+  const stages = task.factoryRun?.pinnedSpec.blueprint.stages ?? {}
+  const id = Object.values(stages).find(({ surface }) => surface === "plan")?.id ?? "plan"
+  return task.stops?.[id]?.page?.file ?? null
+}
+
+/** The page's text, read once for this file; null until then and where it cannot be read. */
+function usePage(file: string | null): string | null {
+  const host = useContext(ArtifactHost)
+  const load = useRef(host?.load)
+  load.current = host?.load
+  const [page, setPage] = useState<{ file: string; html: string } | null>(null)
+  useEffect(() => {
+    if (file === null) return
+    let live = true
+    load.current?.(file).then(
+      (html) => live && setPage({ file, html }),
+      () => undefined,
+    )
+    return () => {
+      live = false
+    }
+  }, [file])
+  return page !== null && page.file === file ? page.html : null
+}
+
+export function ApprovedPage({ task }: { task: TaskDetail }) {
+  const html = usePage(planPage(task))
+  const theme = useContext(ArtifactHost)?.theme
+  const box = useRef<HTMLAnchorElement>(null)
+  const worn = usePageLook(box)
+  const [height, setHeight] = useState(PAGE.height)
+  const [width, setWidth] = useState(0)
+  useEffect(() => {
+    const link = box.current
+    if (link === null || typeof ResizeObserver === "undefined") return
+    const watch = new ResizeObserver(() => setWidth(link.clientWidth - 2 * PADDING))
+    watch.observe(link)
+    return () => watch.disconnect()
+  }, [])
+  return (
+    <section className="bp-part" aria-label="What you approved">
+      <h3>What you approved</h3>
+      <a
+        ref={box}
+        className="bp-plan"
+        data-page={html !== null}
+        data-testid="build-approved"
+        href={routeHash({ view: "task", id: task.id, doc: stepView(task, "plan") })}
+      >
+        {html !== null && worn !== null && width > 0 ? (
+          <span
+            className="bp-page"
+            style={{ height: (width * Math.min(height, PAGE.height)) / PAGE.width }}
+          >
+            <ArtifactPageFrame
+              still
+              html={inAppLook(html, worn.first)}
+              look={worn.look}
+              title="The approved page, small"
+              width={PAGE.width}
+              height={PAGE.height}
+              scale={width / PAGE.width}
+              onLayout={({ contentHeight, height: whole }) =>
+                setHeight((contentHeight ?? whole) + 40)
+              }
+              {...(theme ? { theme } : {})}
+            />
+          </span>
+        ) : null}
+        <span className="bp-open">Open the plan</span>
+      </a>
+    </section>
+  )
+}

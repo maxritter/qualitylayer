@@ -13,8 +13,8 @@ export const LARGE = {
   lessons: 150,
   sessions: 25,
   usageAgents: 8,
-  slices: 30,
-  planTasks: 120,
+  /** Items on the agent's own task list while it builds. */
+  todo: 30,
   doneMeans: 25,
   decisions: 40,
   questions: 8,

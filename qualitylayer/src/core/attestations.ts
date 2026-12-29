@@ -7,7 +7,7 @@ import { join } from "node:path"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
 import { proofOf } from "./acceptance.ts"
 import { isProofPath, RECORDS_DIR } from "./docs/names.ts"
-import { personPointIds } from "./said.ts"
+import { pointStates } from "./done/points.ts"
 import type { Task } from "./task/store.ts"
 import { itemId } from "./verdicts.ts"
 
@@ -72,7 +72,11 @@ export async function recordAttestation(
   }
   // Only what is the person's can be confirmed on their behalf: an attestation never turns a check
   // an agent judges (or failed) into a pass.
-  const personal = await personPointIds(ctx, task)
+  const personal = new Set(
+    (await pointStates(ctx, task)).flatMap(({ point, state }) =>
+      state === "yours" ? [`done:${point.n}`] : [],
+    ),
+  )
   if (!personal.has(item)) {
     // A step the person checks is attested through the point it proves.
     const step = item.startsWith("acceptance:") ? item.slice("acceptance:".length) : null
@@ -82,7 +86,7 @@ export async function recordAttestation(
     return err({
       code: "bad_args",
       message:
-        `${item.replace(":", " ")} is judged by the checking agents: only a point the judge recorded as user can be attested` +
+        `${item.replace(":", " ")} is not the person's to confirm: only a point the reviewer left to them can be attested` +
         (through === undefined
           ? ""
           : `. Attest the point it proves, as in attest done ${through} "<what the person said>"`),

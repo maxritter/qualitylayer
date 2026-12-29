@@ -1,26 +1,25 @@
-// The demo task of `?scale=large` (scale.ts), at every App Model moment: a Plan of 30 slices
-// and 120 tasks, 25 Done means points, 40 decisions, 8 questions in a batch, a change of 120
-// files, a Verify with long finding lists, and a pull request with 20 checks.
+// The demo task of `?scale=large` (scale.ts), at every App Model moment: a Plan with 25 results and
+// 40 decisions, 8 questions in a batch, an agent's task list of 30 items, a change of 120 files and a
+// pull request with 20 checks.
 
 import type { DocSections } from "../../server/doc-sections-split.ts"
 import type { Api, TaskDetail, TaskSummary } from "../api.ts"
 import type { WalkthroughApi } from "../timeline/walkthrough-api.ts"
 import { LARGE } from "./scale-counts.ts"
-import { scaleDocument } from "./scale-demo-documents.ts"
-import { growBatch, growChecklist, growItems, grown, growParts } from "./scale-demo-fields.ts"
 import {
-  growSlices,
   LARGE_RECORDS,
   ORIGIN,
   scaleArtifacts,
   scaleChanges,
   scaleWalkthrough,
   times,
-} from "./scale-demo-slices.ts"
+} from "./scale-demo-change.ts"
+import { scaleDocument } from "./scale-demo-documents.ts"
+import { growBatch, grown, growResults, growTodo } from "./scale-demo-fields.ts"
 import { DEMO_TASK_ID, taskSections } from "./task/index.ts"
 import { stepPage } from "./task/page.ts"
 
-export { growBatch, growItems, scaleDocument, scaleWalkthrough }
+export { growBatch }
 
 /** The pull request: 20 checks, as many as a big change draws. */
 export function growPullRequest(task: TaskDetail): void {
@@ -60,10 +59,7 @@ function growRecords(task: TaskDetail): void {
       (at) => `${at % 2 === 0 ? "it" : "checks"}-${Math.floor(at / 2) + 1}-run-${at + 1}.txt`,
     )
   if (task.evidence.length > 0)
-    task.evidence = times(
-      30,
-      (at) => `cp-${Math.floor(at / 3) + 1}-run-${(at % 3) + 1}-retries.png`,
-    )
+    task.evidence = times(30, (at) => `screen-${Math.floor(at / 3) + 1}-take-${(at % 3) + 1}.png`)
 }
 
 function growPages(task: TaskDetail): void {
@@ -76,11 +72,9 @@ function growPages(task: TaskDetail): void {
 /** The demo task with the lists of the large demo. */
 export function scaleDemoTask(task: TaskDetail): TaskDetail {
   const copy = structuredClone(task)
-  growSlices(copy)
-  growItems(copy)
+  growTodo(copy)
   growBatch(copy)
-  growParts(copy)
-  growChecklist(copy)
+  growResults(copy)
   growPullRequest(copy)
   growRecords(copy)
   growPages(copy)

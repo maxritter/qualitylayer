@@ -85,26 +85,6 @@ export function settleSecurityScansPatch<T extends string>(
   return { enabled: mode !== "off", mode, advisories }
 }
 
-const SENSITIVE_REVIEW_PATH =
-  /(^|\/)(auth|security|billing|payment|stripe|crypto|session|token|oauth|permission|rbac|acl|middleware|webhook|secret|credential)/i
-const AUTO_REVIEW_DIFF_FILES = 8
-
-/**
- * Deterministic 0-token decision for whether Independent review runs on a task:
- * - `off`: never
- * - `always`: every Verify round
- * - `auto`: skips small/routine tasks; runs on full/multi-subsystem tasks or security/auth/billing/trust-boundary changes
- */
-export function independentReviewDue(
-  config: { independentReview?: { enabled: boolean; mode?: ReviewMode } },
-  task: { profile?: string },
-  signals: { security?: boolean; changedFiles?: readonly string[] } = {},
-): boolean {
-  const mode = independentReviewModeOf(config)
-  if (mode === "off") return false
-  if (mode === "always" || signals.security === true || task.profile !== "small") return true
-  const files = signals.changedFiles ?? []
-  return (
-    files.length > AUTO_REVIEW_DIFF_FILES || files.some((file) => SENSITIVE_REVIEW_PATH.test(file))
-  )
-}
+/** Files somebody else always reads before the change goes out. */
+export const SENSITIVE_REVIEW_PATH =
+  /(^|\/)(auth(?!or)|security|billing|payment|stripe|crypto|session|token|oauth|permission|rbac|acl|middleware|webhook|secret|credential)/i

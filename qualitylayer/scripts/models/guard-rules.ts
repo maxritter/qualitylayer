@@ -1,7 +1,7 @@
 import type { Finding } from "./finding.ts"
 import type { Block, Change, JudgeCommitOptions } from "./guard.ts"
 import type { Tree } from "./tree.ts"
-import { checkWorkflow, FLOW, NAMES, PHASES, SCHEMAS, STAGES, WORKFLOW_MODEL } from "./workflow.ts"
+import { checkWorkflow, FLOW, NAMES, PHASES, STAGES, WORKFLOW_MODEL } from "./workflow.ts"
 
 export { checkAppGuardRule } from "./guard-app.ts"
 
@@ -43,14 +43,14 @@ export function stagedHere(ctx: GuardContext, prefix: string): boolean {
 
 export async function checkWorkflowGuardRule(ctx: GuardContext): Promise<void> {
   const workflowCode = ctx.paths.filter(
-    (path) => path.startsWith(PHASES) || path.startsWith(SCHEMAS) || WORKFLOW_CODE.includes(path),
+    (path) => path.startsWith(PHASES) || WORKFLOW_CODE.includes(path),
   )
   if (!workflowCode.length && !stagedHere(ctx, WORKFLOW_MODEL)) return
   if (workflowCode.length && !touchesModel(ctx, WORKFLOW_MODEL))
     ctx.blocks.push({
       rule: "workflow",
       message: `this commit changes the workflow (${workflowCode.slice(0, 4).join(", ")}${workflowCode.length > 4 ? `, and ${workflowCode.length - 4} more` : ""}) but not the Workflow artifact`,
-      fix: `change the Workflow artifact first (${WORKFLOW_MODEL}model.json: steps, sections and their order, what the person is asked or approves; or a step page) and stage it (or name an earlier model commit with \`${UPDATED_IN}\`); if the steps, the sections and what the person sees and does are unchanged, add the line \`${TRAILER}\``,
+      fix: `change the Workflow artifact first (${WORKFLOW_MODEL}model.json: steps, what the person is asked or approves; or a step page) and stage it (or name an earlier model commit with \`${UPDATED_IN}\`); if the steps and what the person sees and does are unchanged, add the line \`${TRAILER}\``,
     })
   if (!ctx.options.pairingOnly) addWholeFindings(ctx, "workflow", await checkWorkflow(ctx.index))
 }

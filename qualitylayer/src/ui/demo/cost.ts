@@ -75,13 +75,13 @@ function total(steps: CostStep[], helpers: CostHelper[], checks: TaskCost["check
 
 // ----------------------------------------------------------------------------- the export task
 
-/** Rate-limit the export API: two slices, two checking runs, and the price of the fix it needed. */
+/** Rate-limit the export API: two helpers while it was built, a reviewer, and the price of the fix it asked for. */
 function exportCost(): TaskCost {
   const all: CostHelper[] = [
     helper({
       id: "s1-a1",
-      kind: "slice",
-      label: "Slice 1 · Rate limit per key",
+      kind: "own-helper",
+      label: "Rate limit for each key",
       model: sonnet,
       step: "implement",
       minutes: 8,
@@ -90,8 +90,8 @@ function exportCost(): TaskCost {
     }),
     helper({
       id: "s2-a1",
-      kind: "slice",
-      label: "Slice 2 · Export route",
+      kind: "own-helper",
+      label: "Limits page in the admin",
       model: sonnet,
       step: "implement",
       minutes: 6,
@@ -101,7 +101,7 @@ function exportCost(): TaskCost {
     helper({
       id: "j1-s1",
       kind: "judge",
-      label: "Checking run 1 · part 1 of 2",
+      label: "Independent review",
       model: codex,
       step: "verify",
       minutes: 3,
@@ -111,7 +111,7 @@ function exportCost(): TaskCost {
     helper({
       id: "j1-s2",
       kind: "judge",
-      label: "Checking run 1 · part 2 of 2",
+      label: "Security review",
       model: codex,
       step: "verify",
       minutes: 3,
@@ -121,7 +121,7 @@ function exportCost(): TaskCost {
     helper({
       id: "fx-a1",
       kind: "fix",
-      label: "Fix the retry-after rounding",
+      label: "Round the wait up",
       model: sonnet,
       step: "verify",
       minutes: 3,
@@ -131,7 +131,7 @@ function exportCost(): TaskCost {
     helper({
       id: "j2-s1",
       kind: "judge",
-      label: "Checking run 2 · part 1 of 2",
+      label: "Independent review of the fix",
       model: codex,
       step: "verify",
       minutes: 2,
@@ -141,7 +141,7 @@ function exportCost(): TaskCost {
     helper({
       id: "j2-s2",
       kind: "judge",
-      label: "Checking run 2 · part 2 of 2",
+      label: "Security review of the fix",
       model: codex,
       step: "verify",
       minutes: 2,

@@ -6,7 +6,7 @@ import type { Ctx } from "../../ctx.ts"
 import type { FactoryLaunchSelection, ResolvedFactoryRun } from "../../factory-contracts.ts"
 import { readConfig } from "../config.ts"
 import type { Answers } from "../config-values.ts"
-import { type Frontmatter, withFrontmatter } from "../docs/frontmatter.ts"
+import { type Frontmatter, parseDoc, withFrontmatter } from "../docs/frontmatter.ts"
 import { FACTORY_LAYOUT } from "../docs/names.ts"
 import { checksSection, newPlan } from "../docs/plan-file.ts"
 import { bindStagedFactoryPin, stageFactoryPin } from "../factory-runtime/pin-store.ts"
@@ -95,6 +95,14 @@ async function writeNewPlan(
       ? newPlan(task.title, checks)
       : `${words}${kind === "checks" ? `\n${checksSection(checks)}` : ""}`
   await ctx.fs.writeFile(readmePath(task), withFrontmatter(frontmatter, body))
+}
+
+/** A Chat that becomes a task gets the agreement in place of its words; the front matter stays. */
+export async function writeAgreement(ctx: Ctx, task: Task): Promise<void> {
+  const path = readmePath(task)
+  const { frontmatter } = parseDoc(await ctx.fs.readFile(path))
+  const checks = await knownChecks(ctx, { id: task.repoId, root: task.repoRoot, commonDir: "" })
+  await ctx.fs.atomicWrite(path, withFrontmatter(frontmatter ?? {}, newPlan(task.title, checks)))
 }
 
 /** What a new task's file holds: the agreement, the request with the checks to run, or the request. */

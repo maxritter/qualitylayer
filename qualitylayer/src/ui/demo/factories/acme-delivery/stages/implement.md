@@ -1,3 +1,3 @@
 # Implement
 
-Build the approved Plan slice by slice, with a failing test before each change.
+Build the approved Plan in your own order, with a failing test before each change.

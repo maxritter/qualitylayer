@@ -4,10 +4,8 @@
 
 import type { Comment } from "../../../core/gate/comments.ts"
 import type { TaskDetail } from "../../api.ts"
-import { exportReview } from "../person.ts"
 import type { Area } from "./area.ts"
 import { atReview, type Moment } from "./moments.ts"
-import { demoLanes } from "./verify.ts"
 import { DEMO_DIFF_FILE, DEMO_THREAD_LINE } from "./walkthrough.ts"
 
 /** The person's own question on a line of the first file, drawn under that line, with the agent's answer. */
@@ -27,12 +25,11 @@ export const review: Area = {
   patch: (task: TaskDetail, moment: Moment): TaskDetail => {
     if (!atReview(moment) || moment === "verify-light-ready") return task
     if (moment !== "verify-rechecking")
-      return { ...task, verifyLanes: demoLanes("yours"), comments: [...task.comments, LINE_THREAD] }
+      return { ...task, comments: [...task.comments, LINE_THREAD] }
     return {
       ...task,
       reviewFix: "judge",
       session: task.session ? { ...task.session, state: "busy" } : null,
-      verifyLanes: demoLanes("rechecking"),
       comments: [...task.comments, LINE_THREAD],
       changesRequested: {
         at: Date.now() - 8 * 60_000,
@@ -47,7 +44,6 @@ export const review: Area = {
           },
         ],
       },
-      review: { ...exportReview(), round: 3, verified: false, openItems: [] },
     }
   },
 }

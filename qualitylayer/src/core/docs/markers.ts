@@ -2,8 +2,6 @@
 // marker alone on its line, outside code fences. QualityLayer owns the text between the two and
 // keeps it current as a plain Markdown fallback; GitHub hides the comments and shows the fallback.
 
-import { ARTIFACT_REFERENCE } from "../artifact/reference.ts"
-import { ownValue } from "../own-value.ts"
 import { fencedLines } from "./fence-scanner.ts"
 
 /** One marked section as written. */
@@ -19,39 +17,7 @@ export type Marker = {
   section: string | null
 }
 
-export type MarkerProblem = { line: number; message: string; fix: string }
-
-/** Each marker QualityLayer fills, with the arguments it takes. */
-export const MARKER_ARGS: Record<string, RegExp> = {
-  // The Plan: Decided with you, Reviews, the artifacts under Interface and each Engineering
-  // decision's call; its agents' file: the evidence behind each answered choice.
-  "decided-by-you": /^$/,
-  reviews: /^$/,
-  artifact: ARTIFACT_REFERENCE,
-  decide: /^[A-Za-z0-9][A-Za-z0-9_-]*$/,
-  evidence: /^$/,
-  approve: /^plan$/,
-  // Implement's people's file: the summary, the slices, the decisions and the Known limits
-  // (`qualitylayer limit add`).
-  summary: /^$/,
-  slices: /^(live)?$/,
-  decisions: /^$/,
-  limits: /^$/,
-  // Verify's people's file: what the result page says, the Code line, Done means as it ran, the stage lines, Changed from the
-  // Plan and Ship; its agents' file: the fix round, the proof, the findings, the commands and the
-  // fix rounds.
-  page: /^$/,
-  code: /^$/,
-  acceptance: /^$/,
-  stages: /^$/,
-  risk: /^$/,
-  ship: /^$/,
-  "fix-round": /^$/,
-  proof: /^$/,
-  findings: /^$/,
-  checks: /^$/,
-  "fix-rounds": /^$/,
-}
+export type MarkerProblem = { line: number; message: string }
 
 const markerName = (written: string | undefined): string => written ?? ""
 
@@ -91,30 +57,6 @@ const trimBlank = (lines: string[]): string[] => {
 
 type OpenMarker = { name: string; args: string[]; line: number; section: string | null }
 
-function validateMarkerOpen(
-  name: string,
-  args: string[],
-  lineNo: number,
-  problems: MarkerProblem[],
-): void {
-  const allowed = ownValue(MARKER_ARGS, name)
-  if (allowed === undefined) {
-    problems.push({
-      line: lineNo,
-      message: `\`ql:${name}\` is not a marker QualityLayer fills`,
-      fix: `use one of ${Object.keys(MARKER_ARGS)
-        .map((n) => `ql:${n}`)
-        .join(", ")}, or remove the comment`,
-    })
-  } else if (!allowed.test(args.join(" "))) {
-    problems.push({
-      line: lineNo,
-      message: `\`ql:${name}\` does not take \`${args.join(" ") || "(nothing)"}\``,
-      fix: MARKER_HINT[name] ?? `write it as \`<!-- ql:${name} -->\``,
-    })
-  }
-}
-
 type MarkerParseOut = { lines: string[]; markers: Marker[]; problems: MarkerProblem[] }
 
 function handleMarkerClose(
@@ -128,10 +70,6 @@ function handleMarkerClose(
     out.problems.push({
       line: lineNo,
       message: `\`/ql:${name}\` closes no open \`ql:${name}\``,
-      fix:
-        open === null
-          ? `add \`<!-- ql:${name} -->\` above it, or remove it`
-          : `close \`ql:${open.name}\` here instead`,
     })
     return open
   }
@@ -165,11 +103,9 @@ export function parseMarkers(markdown: string): { markers: Marker[]; problems: M
         problems.push({
           line: lineNo,
           message: `\`ql:${name}\` opens inside \`ql:${open.name}\`, which line ${open.line} opened`,
-          fix: `close \`ql:${open.name}\` with \`<!-- /ql:${open.name} -->\` first`,
         })
         return
       }
-      validateMarkerOpen(name, args, lineNo, problems)
       open = { name, args, line: lineNo, section }
       return
     }
@@ -183,18 +119,9 @@ export function parseMarkers(markdown: string): { markers: Marker[]; problems: M
     problems.push({
       line: unclosed.line,
       message: `\`ql:${unclosed.name}\` is never closed`,
-      fix: `end the section with \`<!-- /ql:${unclosed.name} -->\` on its own line`,
     })
   }
   return { markers, problems }
-}
-
-const MARKER_HINT: Record<string, string> = {
-  artifact:
-    "use `<!-- ql:artifact <name> -->` or `<!-- ql:artifact artifacts/<name>/<page>.html#<section-id> -->` for a task draft, or `.qualitylayer/artifacts/<artifact>/<page>.html#<section-id>` for a lasting Library page",
-  decide: "write it as `<!-- ql:decide <id> -->`, one id per decision: d1, d2 …",
-  slices: "write it as `<!-- ql:slices -->`; QualityLayer writes `ql:slices live` itself",
-  approve: "write it as `<!-- ql:approve plan -->`",
 }
 
 /**

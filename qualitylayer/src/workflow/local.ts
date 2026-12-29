@@ -22,7 +22,6 @@ export function phaseText(name: string): string | undefined {
 }
 
 export const templateText = (name: string): string | undefined => texts.get(`template:${name}`)
-export const schemaText = (name: string): string | undefined => texts.get(`schema:${name}`)
 export const skillText = (): string => texts.get("skill:main") ?? ""
 export const artifactSkillText = (): string => texts.get("skill:artifact") ?? ""
 export const manageSkillText = (): string => texts.get("skill:manage") ?? ""

@@ -8,7 +8,6 @@ import { askedInAgent } from "../../core/task/sides.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { appWaitReply } from "./question-batch.ts"
 import {
-  asExitQuestion,
   chatAsk,
   type Host,
   parsedQuestionJson,
@@ -57,7 +56,7 @@ export async function showQuestionCmd(ctx: Ctx, task: Host, raw: string): Promis
   const input = parsedQuestionJson(raw)
   if (!input.ok) return input
   const replaced = await openQuestion(ctx, task)
-  const shown = await showQuestion(ctx, task, await asExitQuestion(ctx, task, input.data), {
+  const shown = await showQuestion(ctx, task, input.data, {
     agent: detectAgent(ctx.env),
   })
   if (!shown.ok) return shown

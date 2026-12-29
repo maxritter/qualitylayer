@@ -3,16 +3,13 @@
 // `bug-verify` open it at each. The run itself holds the factory's whole definition, so it is read with the
 // open task only (`bug-run.ts`).
 
-import { agentFileOf, NAMES } from "../../core/docs/names.ts"
+import { NAMES } from "../../core/docs/names.ts"
 import type { ProofRow, StopView } from "../../core/stop/types.ts"
-import type { Timeline } from "../../core/timeline.ts"
 import type { TaskDetail } from "../api.ts"
-import { bugDocuments } from "./documents.ts"
+import { bugPlan } from "./documents.ts"
 import type { BugState } from "./items.ts"
 import type { DemoPageKey } from "./pages/index.ts"
 import { ACCEPTANCE_OUTPUT } from "./pictures.ts"
-import { exportFixWalkthrough } from "./small-changes.ts"
-import { smallTimeline } from "./small-timeline.ts"
 import { type DemoPoint, demoFacts, demoStopPage, proofRow, stopView } from "./stops.ts"
 import { stepPage } from "./task/page.ts"
 import { modeOfStage, verifyModeField } from "./verify-mode.ts"
@@ -27,31 +24,20 @@ const POINTS: DemoPoint[] = [
   {
     n: 1,
     title: "An export of 120,000 orders downloads completely",
-    how: "The test that fails today asks for Harbor Supply's export and counts the lines in the file.",
+    command: "npm test -- tests/export/large-export.test.ts",
     evidence: output("export"),
   },
   {
     n: 2,
     title: "A small export is as fast as before",
-    how: "50 orders, measured before and after the fix.",
+    command: "npm run bench -- export --orders 50",
     evidence: output("exportSmall"),
   },
   {
     n: 3,
     title: "The columns of the file and their order stay the same",
-    how: "Twenty accounts are exported before and after the fix, and the files are compared.",
+    command: "npm run export:diff -- --accounts 20",
     evidence: output("exportFile"),
-  },
-]
-
-export const FIX_STEPS = [
-  {
-    title: "Keep the failing test",
-    words: "The test from Reproduce stays in the project, so the bug cannot come back unnoticed.",
-  },
-  {
-    title: "Read 1,000 orders for each question",
-    words: "Each block is sent right away, so the connection never waits in silence.",
   },
 ]
 
@@ -125,13 +111,6 @@ function stopsAt(state: BugState): Record<string, StopView> {
   )
 }
 
-const fixTimeline = (built: boolean): Timeline =>
-  smallTimeline(
-    exportFixWalkthrough(FIX_STEPS).slices,
-    built ? 2 : 1,
-    "sending each block right away",
-  )
-
 const gateOf = (state: BugState): TaskDetail["gate"] => {
   const target = state === "bug-cause" ? NAMES.plan : state === "bug-verify" ? "final" : null
   return target === null
@@ -181,7 +160,6 @@ export function bugAt(base: TaskDetail, state: BugState): TaskDetail {
   const planned = state !== "bug"
   const built = state === "bug-verify"
   const busy = state === "bug-fix"
-  const text = bugDocuments()[NAMES.plan] ?? ""
   return {
     ...base,
     ...onBugfix(state),
@@ -191,16 +169,11 @@ export function bugAt(base: TaskDetail, state: BugState): TaskDetail {
     gate: gateOf(state),
     docs: base.docs.map((doc) => (doc.name === NAMES.plan ? { ...doc, exists: planned } : doc)),
     files: base.files.map((file) =>
-      file.name === NAMES.plan || file.name === agentFileOf("plan")
-        ? { ...file, exists: planned }
-        : file,
+      file.name === NAMES.plan ? { ...file, exists: planned } : file,
     ),
     pages: (["plan", "implement", "verify"] as const).map((step) =>
-      stepPage(step, step === "plan" && planned ? text : null),
+      stepPage(step, step === "plan" && planned ? bugPlan() : null),
     ),
-    timeline: busy || built ? fixTimeline(built) : null,
-    slices: [],
-    progress: null,
     session: {
       agent: "codex",
       phase: stage,

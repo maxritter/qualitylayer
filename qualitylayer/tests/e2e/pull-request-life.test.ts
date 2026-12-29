@@ -16,7 +16,7 @@ import type { PrFix } from "../../src/core/ship/pr-words.ts"
 import { realCtx } from "../../src/ctx.ts"
 import { type Cockpit, decideInCockpit, startCockpit } from "../helpers/cockpit.ts"
 import { type FakeGh, installFakeGh } from "../helpers/fakeGh.ts"
-import { runAgent } from "../helpers/scriptedAgent.ts"
+import { BUILT, commitAt, runAgent } from "../helpers/scriptedAgent.ts"
 import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 
 setDefaultTimeout(240_000)
@@ -77,6 +77,7 @@ beforeAll(async () => {
   server = await startCockpit(repo)
   const trace = await runAgent(repo, "add a --version flag to the cli", {
     build: true,
+    onLabel: commitAt("final", repo),
     gate: (target) => (target === "final" ? "external" : "approve"),
     onExternalGate: async () => {
       for (let i = 0; i < 200; i++) {
@@ -224,9 +225,9 @@ test("the decisions come back as the fix round: the agreed thread and the failin
   expect(r.pullRequest?.waiting).toMatchObject({ threads: 0, failing: 1 })
 })
 
-test("after the fix is committed and re-checked, `next` stops at pushing it in the App; nothing is pushed before the click", async () => {
+test("after the fix is committed and checked, `ship` stops at pushing it in the App; nothing is pushed before the click", async () => {
   const before = await remoteHeads()
-  const changed = join(repo.repo, "src/main.ts")
+  const changed = join(repo.repo, BUILT)
   await Bun.write(changed, `${await Bun.file(changed).text()}\n// the requested pull-request fix\n`)
   const ctx = realCtx({ env: repo.env, cwd: repo.repo })
   const project = await resolveRepo(ctx)
@@ -236,9 +237,9 @@ test("after the fix is committed and re-checked, `next` stops at pushing it in t
     key: "build-session",
     task: slug,
     cwd: repo.repo,
-    paths: ["src/main.ts"],
+    paths: [BUILT],
   })
-  await repo.git(["add", "src/main.ts"])
+  await repo.git(["add", BUILT])
   await repo.git(["commit", "-m", "the requested pull-request fix"])
   const head = await repo.git(["rev-parse", "HEAD"])
   gh.pull({
@@ -248,16 +249,7 @@ test("after the fix is committed and re-checked, `next` stops at pushing it in t
   })
   await until("the fix is ready to push", (x) => x.pullRequest?.waiting.fixReady === true)
 
-  // The fix round's re-check: until the project checks pass on the new code, `next` asks for them.
-  const recheck = await repo.run(["ship", "--task", slug])
-  expect(recheck.json).toMatchObject({
-    phase: "review-recheck",
-    check_command: `qualitylayer check all --task ${slug}`,
-  })
-  expect(recheck.json.changed_files).toContain("src/main.ts")
-  const checked = await repo.run(["check", "all", "--task", slug])
-  expect(checked.json, checked.stderr).toMatchObject({ passed: true })
-
+  // `ship` runs the project checks on the new code itself.
   const stop = await repo.run(["ship", "--task", slug])
   expect(stop.json.stop).toBe("push the fix in the App")
   expect(await remoteHeads()).toBe(before)

@@ -8,11 +8,10 @@ type Input = {
   files: readonly WalkFile[]
   current: string | null
   parse: DiffsModule["parsePatchFiles"] | null
-  load: (path: string, signal?: AbortSignal, revision?: string, since?: string) => Promise<string>
-  since?: string | null
+  load: (path: string, signal?: AbortSignal, revision?: string) => Promise<string>
 }
-const identity = (file: WalkFile, since?: string | null) =>
-  JSON.stringify([file.path, file.stamp ?? [file.additions, file.deletions], since ?? ""])
+const identity = (file: WalkFile) =>
+  JSON.stringify([file.path, file.stamp ?? [file.additions, file.deletions]])
 
 function matchesEntry(entry: ReviewDiff | undefined, path: string, from?: string): boolean {
   if (entry === undefined) return false
@@ -21,12 +20,8 @@ function matchesEntry(entry: ReviewDiff | undefined, path: string, from?: string
   return entry.name === from || entry.prevName === from
 }
 
-function selectMatchedDiffs(
-  parsed: readonly ReviewDiff[],
-  file: WalkFile,
-  since?: string | null,
-): ReviewDiff[] {
-  const parts = since ? undefined : file.parts
+function selectMatchedDiffs(parsed: readonly ReviewDiff[], file: WalkFile): ReviewDiff[] {
+  const { parts } = file
   const diffs = parsed.filter((entry) =>
     parts?.length
       ? parts.some((part) => matchesEntry(entry, part.path, part.from))
@@ -54,7 +49,7 @@ class DiffReads {
   start(input: Input) {
     this.input = input
     this.active = true
-    const current = new Set(input.files.map((file) => identity(file, input.since)))
+    const current = new Set(input.files.map((file) => identity(file)))
     for (const [key, controller] of this.controllers) if (!current.has(key)) controller.abort()
     this.pump()
   }
@@ -62,17 +57,17 @@ class DiffReads {
     this.active = false
     for (const controller of this.controllers.values()) controller.abort()
   }
-  snapshot(files: readonly WalkFile[], since?: string | null) {
+  snapshot(files: readonly WalkFile[]) {
     return {
       loaded: new Map(
         files.flatMap((file) => {
-          const diff = this.cache.get(identity(file, since))
+          const diff = this.cache.get(identity(file))
           return diff === undefined ? [] : [[file.path, diff] as const]
         }),
       ),
       errors: new Map(
         files.flatMap((file) => {
-          const error = this.failures.get(identity(file, since))
+          const error = this.failures.get(identity(file))
           return error === undefined ? [] : [[file.path, error] as const]
         }),
       ),
@@ -80,7 +75,7 @@ class DiffReads {
   }
   retry(paths: readonly string[]) {
     for (const file of this.input?.files ?? [])
-      if (paths.includes(file.path)) this.failures.delete(identity(file, this.input?.since))
+      if (paths.includes(file.path)) this.failures.delete(identity(file))
     this.changed()
     this.pump()
   }
@@ -93,26 +88,21 @@ class DiffReads {
       : input.files
     for (const file of queue) {
       if (this.pending.size >= 4) break
-      const key = identity(file, input.since)
+      const key = identity(file)
       if (this.cache.has(key) || this.failures.has(key) || this.pending.has(key)) continue
       this.pending.add(key)
-      void this.read(file, input.parse, input.load, input.since)
+      void this.read(file, input.parse, input.load)
     }
   }
-  private async read(
-    file: WalkFile,
-    parse: NonNullable<Input["parse"]>,
-    load: Input["load"],
-    since?: string | null,
-  ) {
-    const key = identity(file, since)
+  private async read(file: WalkFile, parse: NonNullable<Input["parse"]>, load: Input["load"]) {
+    const key = identity(file)
     const controller = new AbortController()
     this.controllers.set(key, controller)
     try {
-      const patch = await load(file.path, controller.signal, file.stamp, since ?? undefined)
+      const patch = await load(file.path, controller.signal, file.stamp)
       if (controller.signal.aborted) return
       const parsed = parseReviewPatch(parse, patch).flatMap((entry) => entry.files)
-      this.cache.set(key, selectMatchedDiffs(parsed, file, since))
+      this.cache.set(key, selectMatchedDiffs(parsed, file))
     } catch (cause) {
       if (!controller.signal.aborted)
         this.failures.set(key, cause instanceof Error ? cause.message : String(cause))
@@ -128,16 +118,13 @@ class DiffReads {
 }
 
 /** Four bounded requests, with the selected file next; failures wait for an explicit retry. */
-export function useDiffFiles({ files, current, parse, load, since }: Input) {
+export function useDiffFiles({ files, current, parse, load }: Input) {
   const [version, changed] = useState(0)
   const [reads] = useState(() => new DiffReads(() => changed((value) => value + 1)))
   useEffect(() => () => reads.stop(), [reads])
   useEffect(() => {
-    reads.start({ files, current, parse, load, since })
-  }, [reads, files, current, parse, load, since])
-  const snapshot = useMemo(
-    () => ({ version, ...reads.snapshot(files, since) }),
-    [version, reads, files, since],
-  )
+    reads.start({ files, current, parse, load })
+  }, [reads, files, current, parse, load])
+  const snapshot = useMemo(() => ({ version, ...reads.snapshot(files) }), [version, reads, files])
   return { ...snapshot, retry: (paths: readonly string[]) => reads.retry(paths) }
 }

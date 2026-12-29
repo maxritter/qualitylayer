@@ -15,17 +15,9 @@ import {
   outlineOf,
   useActiveSection,
   withAgentsEntry,
-  withSectionShow,
 } from "./outline-model.ts"
 
-export {
-  OUTLINE_MIN,
-  type OutlineEntry,
-  outlineOf,
-  useActiveSection,
-  withAgentsEntry,
-  withSectionShow,
-}
+export { OUTLINE_MIN, type OutlineEntry, outlineOf, useActiveSection, withAgentsEntry }
 
 type ListProps = {
   entries: OutlineEntry[]
@@ -35,8 +27,7 @@ type ListProps = {
 }
 
 function entryTitle(entry: OutlineEntry): string {
-  if (entry.tag !== undefined) return `${entry.text} · ${entry.tag}`
-  return entry.show === "detail" ? `${entry.text} · working section` : entry.text
+  return entry.tag === undefined ? entry.text : `${entry.text} · ${entry.tag}`
 }
 
 function OutlineItem({
@@ -55,11 +46,10 @@ function OutlineItem({
         className={cn(
           "block w-full cursor-pointer truncate rounded-md px-2 py-1 text-left text-[13px] leading-snug text-muted-foreground hover:bg-surface-2 hover:text-foreground",
           entry.level === 3 && "pl-5 text-[12.5px]",
-          (entry.show === "detail" || entry.tag !== undefined) && "text-dim",
+          entry.tag !== undefined && "text-dim",
           isActive && "bg-surface-2 font-medium text-foreground",
         )}
         title={entryTitle(entry)}
-        data-show={entry.show}
         aria-current={isActive ? "location" : undefined}
         onClick={() => onJump(entry.slug)}
       >
@@ -67,11 +57,6 @@ function OutlineItem({
           <BotIcon aria-hidden="true" className="mr-1.5 inline size-3.5 align-[-2px]" />
         ) : null}
         {entry.text}
-        {entry.show === "detail" && entry.level === 2 ? (
-          <span className="ml-1.5 text-[11px] font-normal text-dim" data-testid="detail-tag">
-            detail
-          </span>
-        ) : null}
         {entry.tag !== undefined && entry.level === 2 ? (
           <span
             className="ml-1.5 text-[11px] font-normal text-dim"

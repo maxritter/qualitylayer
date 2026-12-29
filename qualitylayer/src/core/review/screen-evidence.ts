@@ -5,7 +5,7 @@
  */
 
 import type { ProofKind } from "../docs/proof-kind.ts"
-import type { ReviewSkip } from "../scaling-line.ts"
+import type { ReviewSkip } from "../scaling.ts"
 
 /** How a run happened: the project's own scripted test, or an agent driving the real program. */
 export const EVIDENCE_MODES = ["scripted", "real-session"] as const

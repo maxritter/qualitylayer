@@ -31,7 +31,6 @@ import { turnSnapshot } from "./interaction-turn.ts"
 export type HerdrProjectRef = { id: string; name: string }
 
 export type HerdrRow = Pick<BoardRow, "id" | "title" | "project" | "agent" | "words" | "since"> & {
-  progress: BoardRow["progress"]
   stage: HerdrStep
 }
 
@@ -107,7 +106,6 @@ const rowOf = (row: BoardRow, stages: Map<string, string>): HerdrRow => ({
   agent: row.agent,
   words: row.words,
   since: row.since,
-  progress: row.progress,
 })
 
 /** The agent's display name; a session that names no known agent ("unknown", "other") shows none. */
@@ -285,7 +283,7 @@ async function taskView(
     }),
     gateId: detail.gate?.id ?? null,
     buildHere: await buildHereOf(ctx, detail, agent, locatedTask),
-    files: detail.changedFiles?.length ?? detail.checkedChange?.files ?? 0,
+    files: detail.changedFiles?.length ?? 0,
   }
   return ok({ ...body, rev: viewRevision(body) })
 }

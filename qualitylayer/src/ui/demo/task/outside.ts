@@ -4,9 +4,11 @@
 
 import type { LiveSignals } from "../../../core/live/liveness.ts"
 import type { TaskDetail } from "../../api.ts"
+import { helperOf, todoOf } from "../live-rows.ts"
 import type { Area } from "./area.ts"
-import { PROGRESS, STOPPED_PROGRESS } from "./implement.ts"
+import { saidLines, THIRD_TODO } from "./implement.ts"
 import type { Moment } from "./moments.ts"
+import { BUILDS } from "./story-data.ts"
 
 const OUTSIDE: ReadonlySet<Moment> = new Set([
   "plan-outside",
@@ -29,7 +31,8 @@ function signals(moment: Moment, now: number): LiveSignals {
     question: null,
     process: "alive",
     end: null,
-    agents: [],
+    agents: moment === "impl-outside" ? [helperOf("Find every page that shows a limit", now)] : [],
+    ...(moment.startsWith("impl-") ? { todo: todoOf(THIRD_TODO, 3, now) } : {}),
   }
   if (moment === "impl-outside-waits")
     return {
@@ -80,7 +83,7 @@ export const outsideArea: Area = {
           phase: "building",
           events: [
             { at: now - 60_000, what: "Ready for your review" },
-            { at: now - 9 * 60_000, what: "Verify passed" },
+            { at: now - 9 * 60_000, what: "The checks and the reviewer passed" },
           ],
         },
         planned: { agent: "claude-code", where: "app", session: "c1aude0p1a22e7aa" },
@@ -116,14 +119,16 @@ export const outsideArea: Area = {
             cli: { at: now - 70_000, command: "question" },
             end: { at: now - 60_000, kind: "turn-end" },
           },
-          progress: null,
           needs: task.live?.needs ?? [],
           refusal: null,
           question: null,
         },
       }
+    // The same build the App's own moments show, followed in another window.
+    const last = moment === "impl-outside" ? now - 15_000 : signals(moment, now).end?.at
     return {
       ...task,
+      taskProgress: saidLines(BUILDS.third, last ?? now),
       outside: {
         agent: "codex",
         session: "c0dexb0115e55109",
@@ -140,8 +145,6 @@ export const outsideArea: Area = {
       built: { agent: "codex", where: "outside", session: "c0dexb0115e55109" },
       live: {
         signals: signals(moment, now),
-        // The same build the App's own moments show: slice 6 of 11.
-        progress: moment === "impl-outside-stopped" ? STOPPED_PROGRESS : PROGRESS,
         needs: task.live?.needs ?? [],
         refusal: null,
         question: null,

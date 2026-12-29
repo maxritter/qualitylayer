@@ -1,10 +1,9 @@
 import { realpath } from "node:fs/promises"
-import { isAbsolute, join, resolve } from "node:path"
+import { join, resolve } from "node:path"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { folderDoc } from "../docs/names.ts"
 import { type RepoRef, repoIdFrom } from "../paths.ts"
 import { shellQuote } from "../shell.ts"
-import { reconcile } from "../task/reconcile.ts"
 import type { Task } from "../task/store.ts"
 import { recordOwnBranch } from "./branch.ts"
 import {
@@ -108,26 +107,6 @@ export async function placeByEdit(ctx: Ctx, task: Task, folder: string): Promise
   if (!admitted.ok || admitted.data.named === root) return
   if ((await readPlaces(ctx, task))[admitted.data.named] === undefined)
     await placeRepository(ctx, task, admitted.data.named, admitted.data.repo)
-}
-
-/** The additional checkout the person's approved Scope authorizes; its work stands there from now on. */
-export async function implementRepository(
-  ctx: Ctx,
-  task: Task,
-  path: string,
-): Promise<Result<RepoRef>> {
-  if (task.stage !== "implement" && task.stage !== "verify")
-    return refused("A second repository can be used while the task is in Implement or Verify.")
-  if (!isAbsolute(path))
-    return refused("--repo needs the absolute path of the additional checkout root.")
-  const reconciled = await reconcile(ctx, task)
-  if (!reconciled.ok) return reconciled
-  const admitted = await admittedCheckout(ctx, task, resolve(path))
-  if (!admitted.ok) return admitted
-  const { named, repo } = admitted.data
-  if (((await readPlaces(ctx, task))[named] ?? named) !== repo.root)
-    await placeRepository(ctx, task, named, repo)
-  return ok(repo)
 }
 
 // Until version 18: a card's commit in a second repository, as version 15 recorded it.

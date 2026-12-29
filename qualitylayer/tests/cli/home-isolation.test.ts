@@ -7,8 +7,8 @@ import { boundSlug, keyOf } from "../../src/core/task/binding.ts"
 import { loadTask, readSession } from "../../src/core/task/store.ts"
 import { realCtx } from "../../src/ctx.ts"
 import { entitle } from "../helpers/entitled.ts"
+import { walkTaskTo } from "../helpers/taskWalk.ts"
 import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
-import { startBuild } from "./build-session.ts"
 
 let repo: TmpRepo
 beforeAll(ensureBuilt)
@@ -28,11 +28,9 @@ test("a separate hook home follows its explicitly joined task in a shared checko
     QUALITYLAYER_HOME: join(hookHome, ".qualitylayer"),
     CLAUDE_CODE_SESSION_ID: "ql-verify-hook-session",
   }
-  // Naming the planning task continues it: its Plan's brief, no build before approval.
-  const joined = await repo.run(["brief", "plan", "--task", slug], { env })
-  expect(joined.json.ok).toBe(true)
-  expect(joined.json.phase).toBe("plan")
-  expect(joined.json.build_waiting).toBeUndefined()
+  // Taking the planning task over continues it: its text, no build before approval.
+  const joined = await repo.run(["task", "takeover", slug], { env })
+  expect(joined.json).toMatchObject({ ok: true, phase: "task" })
   const hook = await repo.run(["hook", "activity"], {
     env,
     input: JSON.stringify({
@@ -54,7 +52,7 @@ test("a separate hook home follows its explicitly joined task in a shared checko
 
 test("joining from another home cannot borrow the original home's build admission", async () => {
   repo = await tmpRepo()
-  const { slug } = await startBuild(repo, "ql-verify-home-replay")
+  const { slug } = await walkTaskTo(repo, "ql-verify-home-replay", "implement")
   const hookHome = join(repo.root, "ql-verify-hook-home")
   await mkdir(hookHome)
   entitle(hookHome)
@@ -64,10 +62,9 @@ test("joining from another home cannot borrow the original home's build admissio
     QUALITYLAYER_HOME: join(hookHome, ".qualitylayer"),
     CLAUDE_CODE_SESSION_ID: "ql-verify-hook-session",
   }
-  const joined = await repo.run(["build", "start", "--task", slug], { env })
-  expect(joined.code).toBe(1)
-  expect(joined.json.ok).toBe(false)
-  expect(joined.json.error).toMatchObject({ code: "state_mismatch" })
+  await repo.run(["task", "takeover", slug], { env })
+  const joined = await repo.run(["done", "--task", slug], { env })
+  expect(joined.json).toMatchObject({ ok: false, error: { code: "state_mismatch" } })
   const ctx = realCtx({ env: repo.env, cwd: realpathSync(repo.repo) })
   const resolved = await resolveRepo(ctx)
   if (!resolved.ok) throw new Error("missing original fixture repo")
@@ -109,7 +106,7 @@ test("a session that only asks about or waits on a named task is not bound to it
   expect(polled.code).toBe(0)
   expect(bound()).toBeNull()
   // A command that takes the task's work still joins it (4276623a9).
-  const joined = await repo.run(["brief", "plan", "--task", slug], { env })
+  const joined = await repo.run(["task", "takeover", slug], { env })
   expect(joined.json.ok).toBe(true)
   expect(bound()).toBe(slug)
 })

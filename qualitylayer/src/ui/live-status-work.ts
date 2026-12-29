@@ -2,51 +2,11 @@ import { ownStageName } from "../core/factory-runtime/stage-hold.ts"
 import { drawsPage } from "../core/stop/drawing.ts"
 import type { Status, StatusInput, StatusMaker } from "./live-status.ts"
 import { agentsAtWork } from "./live-status.ts"
-import { environmentBlockedChecks, notesWorking, personVerify } from "./model.ts"
+import { notesWorking, personVerify } from "./model.ts"
 
 const MIN = 60_000
 
 const minutes = (ms: number) => `${Math.max(1, Math.round(ms / MIN))} min`
-
-function implementWorkWords(task: StatusInput): {
-  text: string
-  short: string
-  meta: string | null
-} {
-  const progress = task.live?.progress ?? null
-  const active = progress?.activeSlices ?? []
-  if (active.length === 1) {
-    const at = `step ${active[0]} of ${progress?.slices}`
-    return { text: `building ${at}`, short: `Building ${at}`, meta: null }
-  }
-  if (active.length > 1) {
-    const steps = `steps ${active.join(", ")}`
-    return { text: `building ${steps}`, short: `Building ${steps}`, meta: null }
-  }
-  return { text: "building", short: "Building", meta: null }
-}
-
-function verifyWorkWords(task: StatusInput): { text: string; short: string; meta: string | null } {
-  const list = task.checklist
-  if (environmentBlockedChecks(list))
-    return { text: "waiting for the environment", short: "Environment blocked", meta: null }
-  const fixing = (task.quality ?? []).find((r) => r.state === "fixing")
-  if (list != null && list.failed > 0 && list.rounds > 0)
-    return {
-      text: `fixing ${list.failed} failed ${list.failed === 1 ? "check" : "checks"}`,
-      short: "Fixing checks",
-      meta: null,
-    }
-  if (fixing !== undefined)
-    return { text: "fixing what the review found", short: "Fixing", meta: null }
-  if (list != null && list.total > 0)
-    return {
-      text: "running checks",
-      short: "Running checks",
-      meta: `${list.passed + list.failed} of ${list.total}`,
-    }
-  return { text: "checking the result", short: "Checking", meta: null }
-}
 
 function personVerifyWorkWords(task: StatusInput): {
   text: string
@@ -89,9 +49,11 @@ function workWords(task: StatusInput): { text: string; short: string; meta: stri
     const text = task.live.signals.tool.words
     return { text, short: text, meta: null }
   }
-  if (task.stage === "implement") return implementWorkWords(task)
+  if (task.stage === "implement") return { text: "building", short: "Building", meta: null }
   if (task.stage === "verify")
-    return personVerify(task) ? personVerifyWorkWords(task) : verifyWorkWords(task)
+    return personVerify(task)
+      ? personVerifyWorkWords(task)
+      : { text: "checking the result", short: "Checking", meta: null }
   return planOrDefaultWorkWords(task)
 }
 

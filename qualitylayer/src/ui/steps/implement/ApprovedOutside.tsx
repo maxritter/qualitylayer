@@ -29,12 +29,6 @@ export function ApprovedOutside({
   const compact = task.start?.compact === true
   const compactLine = `Building directly in ${agent}.`
   const plan = task.implementStart
-  const size = [
-    plan && plan.slices > 0 ? `${plan.slices} ${plan.slices === 1 ? "step" : "steps"}` : "",
-    plan && plan.tasks > 0 ? `${plan.tasks} ${plan.tasks === 1 ? "task" : "tasks"}` : "",
-  ]
-    .filter(Boolean)
-    .join(", ")
   const prompt =
     plan?.agents.find((choice) => choice.agent === "other")?.prompt ??
     stagePrompt("other", task.slug, "implement", task.answers)
@@ -45,10 +39,7 @@ export function ApprovedOutside({
           Ready to build
         </h1>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="text-muted-foreground">
-            {approved}
-            {size !== "" ? ` · ${size}` : ""}
-          </span>
+          <span className="text-muted-foreground">{approved}</span>
           <button type="button" className="text-left underline underline-offset-4" onClick={onRead}>
             Read the Plan
           </button>

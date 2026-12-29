@@ -60,9 +60,6 @@ function mergedAnswers(
   return Object.fromEntries(entries)
 }
 
-const taskTitleFor = (task: TaskSurfaceProps["task"], id: string): string | null =>
-  task.slices.flatMap((slice) => slice.tasks).find((entry) => entry.id === id)?.title ?? null
-
 const stepWithApproveDisabled = (
   step: TaskSurfaceProps["step"],
   disabled: boolean,
@@ -97,8 +94,7 @@ function FinalGateTurn({
     secondary: { kind: "comment" as const, label: "Give feedback" },
   }
   const queue = stepItems.filter(
-    (item) =>
-      item.uncounted !== true && !["question", "done", "asked", "handback"].includes(item.kind),
+    (item) => item.uncounted !== true && !["question", "done", "handback"].includes(item.kind),
   )
   return (
     <>
@@ -149,8 +145,6 @@ function FinalGateTurn({
               key={need.for}
               need={need}
               agent={agentInfo(task.session?.agent).name}
-              taskTitle={taskTitleFor(task, need.for)}
-              last={false}
               compact
               review
               onSet={(note) => live.setNeed(need.for, note)}
@@ -267,8 +261,6 @@ export function StepTurn(props: TaskSurfaceProps) {
           key={need.for}
           need={need}
           agent={agent.name}
-          taskTitle={taskTitleFor(task, need.for)}
-          last={false}
           compact
           review={step === "verify"}
           onSet={(note) => live.setNeed(need.for, note)}

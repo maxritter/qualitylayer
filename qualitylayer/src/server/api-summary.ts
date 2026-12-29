@@ -32,7 +32,6 @@ import { currentTaskGate, filesOf, liveReport, startChoice } from "./api-summary
 import {
   buildClosingSummary,
   buildReviewGateSummary,
-  readOutlineProgress,
   resolveTaskAction,
   summariseChatTask,
 } from "./api-summary-parts.ts"
@@ -148,7 +147,6 @@ export async function summarise(
     gate,
     session,
     checkout: task.repoRoot,
-    progress: await readOutlineProgress(ctx, task),
     helpers: await activity(ctx, task),
     ...archive,
     branch: task.branch ?? null,

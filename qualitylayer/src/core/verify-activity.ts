@@ -1,8 +1,6 @@
-import { join } from "node:path"
 import type { Ctx } from "../ctx.ts"
 import { type CheckRecord, latestRuns, readCheckRecords } from "./checks.ts"
 import { currentBranch, headSha } from "./git/repo.ts"
-import { type ErrorRow, liveDir } from "./live/record.ts"
 import type { Task } from "./task/store.ts"
 
 export type VerifyRevision = { head: string; branch?: string }
@@ -19,16 +17,8 @@ export type VerifyActivity = {
     commands: VerifyCheck[]
     checked?: VerifyRevision
     checkout?: VerifyRevision
-    candidate?: VerifyRevision
   }
-  judgeRefusal?: { at: number; reason: string }
 }
-
-const readJson = <T>(ctx: Ctx, path: string): Promise<T | null> =>
-  ctx.fs
-    .readFile(path)
-    .then((line) => JSON.parse(line) as T)
-    .catch(() => null)
 
 const cleanRevision = (head: unknown): head is string =>
   typeof head === "string" && /^[a-f0-9]{7,64}$/.test(head)
@@ -40,7 +30,7 @@ function checkOutcome(row: CheckRecord): VerifyCheck["outcome"] {
   return row.exit === 0 ? "passed" : "failed"
 }
 
-async function projectCheckActivity(ctx: Ctx, task: Task, candidate: string | undefined) {
+async function projectCheckActivity(ctx: Ctx, task: Task) {
   const records = (await readCheckRecords(ctx, task)).filter((row) => row.scope === "all")
   const last = records.at(-1)
   if (!last) return undefined
@@ -60,36 +50,10 @@ async function projectCheckActivity(ctx: Ctx, task: Task, candidate: string | un
       ? { checked: { head: checked, ...(last.branch ? { branch: last.branch } : {}) } }
       : {}),
     ...(cleanRevision(head) ? { checkout: { head, ...(branch ? { branch } : {}) } } : {}),
-    ...(cleanRevision(candidate) ? { candidate: { head: candidate } } : {}),
   }
 }
 
-async function judgeRefusal(ctx: Ctx, task: Task, enteredAt: number) {
-  const row = await readJson<ErrorRow>(ctx, join(liveDir(task.runtimeDir), "errors.json"))
-  if (
-    row === null ||
-    row.at < enteredAt ||
-    !/^verify judge(?: [^:]+)?:(?:wrong_checkout|state_mismatch)$/.test(row.kind)
-  )
-    return undefined
-  return { at: row.at, reason: row.words }
-}
-
-export async function readVerifyActivity(
-  ctx: Ctx,
-  task: Task,
-  _nativeSession: string | null,
-  events: readonly Record<string, unknown>[],
-  candidate: string | undefined,
-): Promise<VerifyActivity> {
-  const start = events.findLast((event) => event.to === "verify" && typeof event.ts === "number")
-  const enteredAt = typeof start?.ts === "number" ? start.ts : 0
-  const [projectChecks, refusal] = await Promise.all([
-    projectCheckActivity(ctx, task, candidate),
-    task.stage === "verify" ? judgeRefusal(ctx, task, enteredAt) : undefined,
-  ])
-  return {
-    ...(projectChecks ? { projectChecks } : {}),
-    ...(refusal ? { judgeRefusal: refusal } : {}),
-  }
+export async function readVerifyActivity(ctx: Ctx, task: Task): Promise<VerifyActivity> {
+  const projectChecks = await projectCheckActivity(ctx, task)
+  return projectChecks ? { projectChecks } : {}
 }

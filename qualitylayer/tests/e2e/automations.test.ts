@@ -379,10 +379,10 @@ describe("Automations, from adding one to a task that is never held up", () => {
     expect(trace.final.json).toMatchObject({ ok: true, done: true })
     expect(trace.phases.filter(Boolean)).toEqual([
       "plan",
-      "stop:implement",
+      "plan-written",
       "implement",
-      "verify",
       "final",
+      "shipped",
     ])
     await until("task.shipped at the URL and in the command's file", () =>
       [bodiesAt("/hook"), commandBodies()].every((bodies) =>
@@ -408,7 +408,7 @@ describe("Automations, from adding one to a task that is never held up", () => {
       question: "Which export format?",
     })
     expect(atUrl.find((body) => body.event === "task.verified")?.data).toEqual({ round: 1 })
-    expect(atUrl.find((body) => body.event === "task.shipped")?.data).toEqual({ slices: 2 })
+    expect(atUrl.find((body) => body.event === "task.shipped")?.data).toEqual({})
 
     const told = atUrl.map((body) =>
       body.event === "task.step_changed"
@@ -457,7 +457,7 @@ describe("Automations, from adding one to a task that is never held up", () => {
       trace.steps.every((step) => step.result.json.ok === true || step.command[0] === "gate"),
     ).toBe(true)
     expect(trace.taskSlug).toBe(state.slug2)
-    expect(trace.phases.at(-1)).toBe("plan")
+    expect(trace.phases.at(-1)).toBe("plan-written")
 
     // The log shows the failed try with its reason; nothing reached the URL meanwhile.
     const failed = (await until("the failed try in the log", async () => {

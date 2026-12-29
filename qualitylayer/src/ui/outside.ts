@@ -16,8 +16,8 @@ const sides = (task: Payload) => ({ answers: task.answers ?? "app", approvals: t
 export const runsOutside = (task: Payload): boolean => asksInAgent(sides(task))
 
 /**
- * The task's approvals (the Plan, its Your calls, the build choice and the final approval) happen in
- * its agent's own chat. Unset in an older payload, they follow the questions' side.
+ * The task's approvals (the Plan, the build choice and the final approval) happen in its
+ * agent's own chat. Unset in an older payload, they follow the questions' side.
  */
 export const approvesOutside = (task: Payload): boolean => approvesInAgent(sides(task))
 

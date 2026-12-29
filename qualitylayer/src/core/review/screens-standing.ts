@@ -3,7 +3,7 @@
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { lastIteration, readBuildRecord } from "../docs/build-log.ts"
-import { evidenceIn } from "../docs/outline.ts"
+import { evidenceIn } from "../docs/cited-paths.ts"
 import { ownValue } from "../own-value.ts"
 import { type CarriedStep, recheckOf, roundAssignment } from "../recheck.ts"
 import type { Task } from "../task/store.ts"

@@ -1,17 +1,16 @@
-// How a stop's page reaches the agent: one instruction for every stage of every factory that ends in
-// the person's decision, with the factory's own sentence and the parts it always wants.
+// How a factory's words reach the agent: each stage says what it is for, asks for the person's page
+// where a stop of its own has one, and repeats nothing.
 
 import { afterAll, describe, expect, test } from "bun:test"
 import { mkdtemp, readFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { phaseText } from "#workflow"
 import { standardStageTexts } from "../../scripts/public/standard-stages.ts"
 import { factoryEngine } from "../../src/core/factory/index.ts"
 import { pinnedTextsOf } from "../../src/core/factory/pinned-texts.ts"
 import { stageCompassOf } from "../../src/core/factory-runtime/stage-compass.ts"
-import { drawPage, stageText } from "../../src/core/factory-runtime/stage-text.ts"
-import { onceText } from "../../src/core/next-once.ts"
+import { standardSurface } from "../../src/core/factory-runtime/stage-hold.ts"
+import { stageText } from "../../src/core/factory-runtime/stage-text.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { reviewBrief } from "../../src/core/review/review-only-brief.ts"
 import { stopOf } from "../../src/core/stop/names.ts"
@@ -46,31 +45,23 @@ const runOf = (spec: FactorySpec, stageId: string, pinnedTexts: Record<string, s
   }) as unknown as ResolvedFactoryRun
 
 describe("every built-in factory", () => {
-  test("hands over the page at each stop, with that stop's name and sentence, and nowhere else", async () => {
-    let stops = 0
-    let stages = 0
+  test("asks for a page at each stop of its own, with that stop's sentence; Standard's pages are in the task's text", async () => {
+    let own = 0
     for (const spec of await builtinSpecs())
       for (const [id, stage] of Object.entries(spec.blueprint.stages)) {
-        stages += 1
         const text = stageText(runOf(spec, id), id)
         const gate = stopOf(stage)
-        if (gate === null) {
-          expect(text, `${spec.id} ${id}`).not.toContain("## Draw the page")
-          continue
-        }
-        stops += 1
-        expect(text.split("## Draw the page"), `${spec.id} ${id}`).toHaveLength(2)
-        expect(text).toContain(`\`artifacts/page-${id}.html\``)
-        expect(text).toContain(`**${gate.prompt}**`)
-        expect(text).not.toMatch(/\{(?:page|ask)\}/)
+        const page = `\`qualitylayer artifact new page-${id}\``
+        if (gate === null) expect(text, `${spec.id} ${id}`).not.toContain(page)
+        if (gate === null || standardSurface(stage) || stage.noPage || spec.background) continue
+        own += 1
+        expect(text, `${spec.id} ${id}`).toContain(page)
+        expect(text, `${spec.id} ${id}`).toContain(gate.prompt)
       }
-    expect({ stages, stops }).toEqual({ stages: 60, stops: 24 })
+    expect(own).toBeGreaterThan(0)
   })
 
-  test("wants nothing on a page that the instruction leaves to the agents' file", async () => {
-    expect(phaseText("page")).toContain(
-      "keep local paths, session details and agent notes out of it",
-    )
+  test("wants no command and no verdict of a later reviewer on a page", async () => {
     for (const { spec, texts } of await builtins())
       for (const [id, stage] of Object.entries(spec.blueprint.stages)) {
         const [, wanted = ""] = stageText(runOf(spec, id, texts), id).split(
@@ -101,7 +92,7 @@ describe("every built-in factory", () => {
   })
 })
 
-test("a stage of the factory's own names its page while it is worked, and says what its file is for", async () => {
+test("a stage of the factory's own says what it is for, and that its output is handed in with it", async () => {
   const spec = (await builtinSpecs()).find(({ id }) => id === "ql/bugfix")
   if (spec === undefined) throw new Error("no Bugfix")
   const attempt = { attemptId: "a1", stageId: "reproduce", status: "running", visit: 1, gates: [] }
@@ -112,77 +103,17 @@ test("a stage of the factory's own names its page while it is worked, and says w
     attempts: [attempt],
   } as unknown as ResolvedFactoryRun
   const reply = stageCompassOf(run)
-  expect(reply?.message).toContain("Draw its page, `artifacts/page-reproduce.html`")
+  expect(reply?.message).toStartWith("Reproduce: ")
   expect(reply?.moves[0]?.command).toContain("--output <file>")
 })
 
-describe("the instruction", () => {
-  test("names the page, its sentence and what the factory always wants, a condition with it", () => {
-    const plain = drawPage("plan", "Review what $& will be built.")
-    expect(plain).toContain("`artifacts/page-plan.html`")
-    expect(plain).toContain("**Review what $& will be built.**")
-    expect(plain).toContain("`qualitylayer artifact new page-plan`")
-    expect(plain).not.toContain("their own template")
-    const own = drawPage("plan", "Review it.", { always: "- **Risks** (only if needed)" })
-    expect(own).toContain("Where it says something else than the text above, it counts")
-    expect(own).toEndWith("- **Risks** (only if needed)")
-  })
-
-  test("says what the page is for and leaves what stands on it to the agent", () => {
-    const [plan = "", result = "", stage = ""] = (["plan", "verify", "stage"] as const).map(
-      (surface) => drawPage("x", "Review it.", { surface }),
-    )
-    for (const text of [plan, result, stage]) {
-      expect(text).toContain(`<pre class="mermaid">`)
-      expect(text).toContain("as any artifact they asked for")
-      expect(text).not.toContain("{shape}")
-      // Pages drawn freely were better than pages drawn to a list of duties (Max, 28 December 2026).
-      expect(text.split(/\s+/).length).toBeLessThan(520)
-    }
-    expect(plan).toContain("present it to their team")
-    expect(plan).toContain("the page does not repeat them")
-    expect(result).toContain("what differs from the Plan")
-    expect(stage).toContain("on a real case")
-  })
-
-  test("leaves the proof to QualityLayer and lets no stop wait for the page", () => {
-    const text = phaseText("page") ?? ""
-    expect(text).toContain("<section data-ql-proof></section>")
-    expect(text).toContain("data-ql-evidence=")
-    expect(text).toContain("data-ql-view=")
-    expect(text).toContain("If you cannot draw here, write the same in plain words")
-  })
-
-  test("a task without a factory run gets it at Plan and at Verify, never while it builds", async () => {
-    const { ctx } = memCtx()
-    const repo = await resolveRepo(ctx)
-    if (!repo.ok) throw new Error(repo.error.message)
-    const { factory: _factory, ...task } = await createTask(ctx, repo.data, "Add a flag")
-    const served = async (step: "plan" | "implement" | "verify", text = phaseText(step)) =>
-      String(
-        (
-          await onceText(ctx, { ...task, layout: "three" }, step, {
-            phase: step,
-            instructions: text,
-          })
-        ).instructions,
-      )
-    expect(await served("plan")).toContain("`artifacts/page-plan.html`")
-    expect(await served("implement")).not.toContain("## Draw the page")
-    expect(await served("verify")).toContain("`artifacts/page-verify.html`")
-    // The reviewer's hand-out comes after the step's text and does not repeat it.
-    expect(await served("verify", phaseText("verify-judge"))).not.toContain("## Draw the page")
-  })
-
-  test("a review-only task draws its findings", async () => {
-    const { ctx } = memCtx()
-    const repo = await resolveRepo(ctx)
-    if (!repo.ok) throw new Error(repo.error.message)
-    const task = await createTask(ctx, repo.data, "Review it", { type: "review" })
-    const { instructions } = await reviewBrief(ctx, task)
-    expect(String(instructions)).toContain("`artifacts/page-review.html`")
-    expect(String(instructions).match(/## Draw the page/g)).toHaveLength(1)
-  })
+test("a review-only task draws its findings", async () => {
+  const { ctx } = memCtx()
+  const repo = await resolveRepo(ctx)
+  if (!repo.ok) throw new Error(repo.error.message)
+  const task = await createTask(ctx, repo.data, "Review it", { type: "review" })
+  const { instructions } = await reviewBrief(ctx, task)
+  expect(String(instructions)).toContain("`qualitylayer artifact new page-review`")
 })
 
 test("Standard's open stage texts and review briefs are the workflow's own (bun run sync:components rewrites them)", async () => {

@@ -151,7 +151,7 @@ function buildVerifyTab(task: TaskDetail, at: number, pending: string | null): S
       label: "Verify",
       state,
       tone,
-      enabled: at >= stepIndex("verify") || task.verification.length > 0,
+      enabled: at >= stepIndex("verify"),
       title: "What the agents checked, the evidence, the code and your approval",
     }),
     ...verifyNote(task),
@@ -185,17 +185,15 @@ function buildImplementTab(task: TaskDetail, at: number, now: number): StageTab 
   const running = building && !["stopped", "waits-for-you", "step-done"].includes(session)
   const waits = building && session === "waits-for-you"
   const reached = at > stepIndex("implement") ? "done" : waits ? "you" : "todo"
-  const progress =
-    building && task.progress !== null ? `${task.progress.checked}/${task.progress.total}` : ""
   return makeStageTab({
     step: "implement",
     key: "checkpoint",
     label: "Implement",
     ...(starting
       ? { state: "start the build", tone: "you" }
-      : { state: progress, tone: running ? "live" : reached }),
+      : { state: "", tone: running ? "live" : reached }),
     enabled: at >= stepIndex("implement") || starting,
-    title: "The steps, the tasks and the checks",
+    title: "What the agent does now, and the files it changed",
   })
 }
 

@@ -9,6 +9,7 @@ import { byCode } from "../code-order.ts"
 import { showMeName } from "../docs/visuals.ts"
 import { waitForPathChange } from "../fs-watch.ts"
 import { buildBase } from "../git/base.ts"
+import { codeDiff } from "../git/code-specs.ts"
 import { currentBranch } from "../git/repo.ts"
 import { projectRuntimeDir, type RepoRef } from "../paths.ts"
 import { readShipRecord } from "../ship/choice.ts"
@@ -20,10 +21,9 @@ import { requestWords, unsureWords } from "../ship/publish-choices.ts"
 import { openedByHand } from "../ship/publish-facts.ts"
 import { commandsFor, storedUrl } from "../ship/pull-request.ts"
 import { appendEvent, loadTask, type Task } from "../task/store.ts"
-import { codeDiff } from "../verification.ts"
 import type { NextPayload } from "./shared.ts"
 
-export { adoptPlan, shippedPayload } from "#engine"
+export { shippedPayload } from "#engine"
 
 export async function showMePayload(
   ctx: Ctx,

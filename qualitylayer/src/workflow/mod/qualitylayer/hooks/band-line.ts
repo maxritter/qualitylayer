@@ -1,10 +1,10 @@
 // @ts-nocheck: typed by Claude Code's own declarations; `claude plugin validate` and `claude plugin test` check it.
 import type { Snapshot } from '../types'
 import type { Turn } from './palette'
-import { buildPlace, gateReady, gateWords, planReviewWords } from './band-model'
+import { gateReady, gateWords, planReviewWords } from './band-model'
 
-/** The band's line: what it always says, what may give way in a narrow band, and whose turn it is. */
-export type BandLine = { text: string; extras: string[]; turn: Turn }
+/** The band's line: what it says and whose turn it is. */
+export type BandLine = { text: string; turn: Turn }
 
 /** From Implement until the final review the build asks nothing: a question shown there is a stale one. */
 export const building = (snap: Snapshot): boolean => snap.task.stage === 'implement' || snap.task.stage === 'verify'
@@ -24,9 +24,8 @@ const needsYou = (snap: Snapshot): string | null => {
   return snap.needs_you.words
 }
 
-const makeBandLine = (parts: string[], turn: Turn, extras: string[] = []): BandLine => ({
+const makeBandLine = (parts: string[], turn: Turn): BandLine => ({
   text: parts.filter(part => part !== '').join(' · '),
-  extras,
   turn,
 })
 
@@ -54,12 +53,9 @@ const workBandLine = (snap: Snapshot): BandLine => {
     const errors = refusal.errors ?? 1
     return makeBandLine([`working: fixing ${errors} validation ${errors === 1 ? 'error' : 'errors'}`], 'agents')
   }
-  if (snap.task.stage === 'implement') {
-    const hasSlices = (snap.build?.slices.length ?? 0) > 0
-    return makeBandLine([!hasSlices && snap.progress == null ? 'Agents are building' : buildPlace(snap)], 'agents')
-  }
+  if (snap.task.stage === 'implement') return makeBandLine([snap.doing || 'Agents are building'], 'agents')
   return snap.task.stage === 'verify' ? makeBandLine(['Agents are checking'], 'agents') : makeBandLine([], null)
 }
 
-/** The request or build's place, separate from the task and its current step. */
+/** The request, or what the agents do, separate from the task and its current step. */
 export const bandLine = (snap: Snapshot): BandLine => needsBandLine(snap) ?? workBandLine(snap)

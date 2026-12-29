@@ -63,8 +63,7 @@ async function takeCommentsCmd(ctx: Ctx, task: Task): Promise<Result<unknown>> {
   const followUp = taken.some((c) => c.round)
     ? 'answer each with `qualitylayer comments resolve <id> --answer "<what changed, or why nothing had to>"`. Treat comments sent with approval as notes.'
     : onBuild
-      ? 'apply each comment like feedback in the chat, test first, then answer each: qualitylayer comments resolve <id> --answer "<one line on what changed>". ' +
-        'A comment with kind "ask-why" asks you to explain a choice you made on your own: answer it with the reason in one line, and change the code only when the reason does not hold.'
+      ? 'apply each comment like feedback in the chat, test first, then answer each: qualitylayer comments resolve <id> --answer "<one line on what changed>".'
       : "apply each comment like feedback in the chat, then run: qualitylayer comments resolve all"
   return ok({
     comments,

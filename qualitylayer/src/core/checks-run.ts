@@ -14,42 +14,30 @@ import {
   CHECK_LOCK_WAIT_MS,
   type CheckReply,
   type CheckResult,
-  type CheckScope,
   type CommandRunner,
   checkTimeoutMs,
   initialProgress,
   lockPath,
-  scopeName,
   shellRunner,
 } from "./checks-runner.ts"
-import { buildIsolatedJudge, noCommandsError, prepareLockedCheckContext } from "./checks-setup.ts"
-import { scanLine } from "./code-quality/scanners/scan.ts"
-import { runTaskScans } from "./code-quality/scanners/task-scans.ts"
+import { isolatedRunner, noCommandsError, prepareLockedCheckContext } from "./checks-setup.ts"
 import { checkoutContent } from "./git/checkout-content.ts"
-import { implementRepository } from "./git/implement-repository.ts"
 import { currentBranch } from "./git/repo.ts"
 import { CHECKS_ALL_KIND, recordDuration } from "./helper-history.ts"
-import { selectedReviewCandidate } from "./review-candidate.ts"
 import type { Task } from "./task/store.ts"
 
 async function finalizeCheckRun(
   ctx: Ctx,
   task: Task,
   params: {
-    scope: CheckScope
     state: RunLoopState
     results: CheckResult[]
     commandsBegan: number
     rev: string
-    scanned: Awaited<ReturnType<typeof runTaskScans>> | null
     unavailableInputs: Set<string>
   },
 ): Promise<Result<CheckReply>> {
-  const { scope, state, results, commandsBegan, rev, scanned, unavailableInputs } = params
-  const external = state.additionalRoot !== undefined
-  if (scanned !== null)
-    for (const result of scanned.results)
-      state.lines.push(`- scans · ${scanned.head.slice(0, 7)} · ${scanLine(result)}`)
+  const { state, results, commandsBegan, rev, unavailableInputs } = params
   await state.save()
   Object.assign(state.progress, {
     running: false,
@@ -64,14 +52,10 @@ async function finalizeCheckRun(
     ],
   )
   const allFreshPassed =
-    scope.kind === "all" &&
-    results.length > 0 &&
-    results.every((r) => r.ran && r.reused !== true && r.passed)
+    results.length > 0 && results.every((r) => r.ran && r.reused !== true && r.passed)
   if (allFreshPassed) await recordDuration(ctx, CHECKS_ALL_KIND, ctx.clock.now() - commandsBegan)
   const yourself = results.filter((r) => !r.ran).map((r) => r.command)
   const messages = buildCheckReplyMessages({
-    scope,
-    whose: state.whose,
     results,
     projectionProblem,
     isolatedCommands: state.isolatedCommands,
@@ -86,8 +70,7 @@ async function finalizeCheckRun(
   })
   return ok({
     scope: state.name,
-    ...(external ? { repository: state.additionalRoot } : {}),
-    revision: external ? state.revision : rev,
+    revision: rev,
     passed: results.every((r) => r.passed),
     results,
     ...(yourself.length > 0 ? { run_yourself: yourself } : {}),
@@ -99,23 +82,17 @@ async function runCheckInsideLock(
   ctx: Ctx,
   task: Task,
   params: {
-    scope: CheckScope
     runner: CommandRunner
     checkId: string
-    repository?: string
-    candidateId?: string
-    skipScans: boolean
     progress: CheckProgress
     flushWrites: () => Promise<void>
   },
 ): Promise<Result<CheckReply>> {
-  const { scope, runner, checkId, repository, candidateId, skipScans, progress, flushWrites } =
-    params
-  const prep = await prepareLockedCheckContext(ctx, task, { scope, repository, candidateId })
+  const { runner, checkId, progress, flushWrites } = params
+  const prep = await prepareLockedCheckContext(ctx, task)
   if (!prep.ok) return prep
-  const { checkout, additionalRoot, commands, rev, base, head, revision, workingTree } = prep.data
-  const external = additionalRoot !== undefined
-  const branch = scope.kind === "all" ? await currentBranch(ctx, task.repoRoot) : null
+  const { commands, rev, base, head, revision, workingTree } = prep.data
+  const branch = await currentBranch(ctx, task.repoRoot)
   const logs = join(task.runtimeDir, "checks")
   await ctx.fs.mkdir(logs)
   const results: CheckResult[] = []
@@ -131,32 +108,17 @@ async function runCheckInsideLock(
     progress.results?.push(result.reused ? { ...done, reused: true } : done)
   }
   const commandsBegan = ctx.clock.now()
-  const scans =
-    scope.kind === "all" && !candidateId && !skipScans
-      ? runTaskScans(ctx, task)
-      : Promise.resolve(null)
-  const whose = scope.kind === "all" ? "task" : "slice"
-  const { judge, hasOwnScope } = await buildIsolatedJudge(ctx, task, {
-    scope,
-    runner,
-    skipIsolation: Boolean(candidateId) || external,
-    whose,
-  })
   const records = await readCheckRecords(ctx, task)
   const initialRecords = records.length
   const unavailableInputs = new Set<string>()
   const state: RunLoopState = {
     checkId,
-    name: scopeName(scope),
+    name: "all",
     base,
     head,
     revision,
     workingTree,
     logs,
-    additionalRoot,
-    hasCandidate: Boolean(candidateId),
-    whose,
-    hasOwnScope,
     progress,
     records,
     lines: [],
@@ -172,25 +134,21 @@ async function runCheckInsideLock(
     save: () => {
       const rows = records.slice(initialRecords).map(({ branch: _branch, ...row }) => ({
         ...row,
-        ...(external ? { repository: additionalRoot } : {}),
         ...(branch === null ? {} : { branch }),
       }))
       return saveCheckReceipt(ctx, task, checkId, rows, state.lines)
     },
     keysOf: async (command: string) => {
       const [keys, content] = await Promise.all([
-        checkKeys(ctx, checkout, command, {
-          unavailable: (reason) => unavailableInputs.add(reason),
-          external,
-        }),
-        checkoutContent(ctx, checkout.repoRoot),
+        checkKeys(ctx, task, command, { unavailable: (reason) => unavailableInputs.add(reason) }),
+        checkoutContent(ctx, task.repoRoot),
       ])
       return keys && { ...keys, content }
     },
-    judge,
+    judge: await isolatedRunner(ctx, task, runner),
   }
   try {
-    await executeCheckCommands(ctx, task, checkout, commands, { state, runner })
+    await executeCheckCommands(ctx, task, task, commands, { state, runner })
   } catch (error) {
     recordInterruptedCommand(ctx, state, results, error)
   } finally {
@@ -198,49 +156,34 @@ async function runCheckInsideLock(
   }
   inPlanOrder(commands.now, state, { results, initialRecords })
   return finalizeCheckRun(ctx, task, {
-    scope,
     state,
     results,
     commandsBegan,
     rev,
-    scanned: await scans,
     unavailableInputs,
   })
 }
 
 /**
- * Run a scope's approved commands and record each: one after another, those that only read beside them.
+ * Run the approved project checks and record each: one after another, those that only read beside them.
  * Two checks of one task never run at the same time.
  */
 export async function runCheck(
   ctx: Ctx,
   task: Task,
-  scope: CheckScope,
   runner: CommandRunner = shellRunner,
-  options: string | { checkId?: string; repository?: string; skipScans?: boolean } = {},
 ): Promise<Result<CheckReply>> {
-  const {
-    checkId = randomUUID(),
-    repository,
-    skipScans = false,
-  } = typeof options === "string" ? { checkId: options } : options
-  const candidate = task.stage === "verify" ? await selectedReviewCandidate(ctx, task) : null
-  if (candidate) task = { ...task, repoRoot: candidate.choice.checkout }
-  if (repository !== undefined) {
-    const allowed = await implementRepository(ctx, task, repository)
-    if (!allowed.ok) return allowed
-  }
-  const found = await commandsFor(ctx, task, scope)
+  const checkId = randomUUID()
+  const found = await commandsFor(ctx, task)
   if (!found.ok) return found
-  if (found.data.now.length === 0) return noCommandsError(scope)
+  if (found.data.now.length === 0) return noCommandsError()
   await ctx.fs.mkdir(task.runtimeDir)
-  const name = scopeName(scope)
   const wait = {
     waitMs: Math.max(CHECK_LOCK_WAIT_MS, checkTimeoutMs(ctx) + 5 * 60_000),
-    label: `check ${name}`,
+    label: "check all",
     onWait: (line: string) => process.stderr.write(`${line}\n`),
   }
-  const progress = initialProgress(ctx, checkId, name, found.data.now)
+  const progress = initialProgress(ctx, checkId, found.data.now)
   await writeCheckProgress(ctx, task, progress)
   let writes = Promise.resolve()
   const beat = setInterval(() => {
@@ -253,12 +196,8 @@ export async function runCheck(
       lockPath(task),
       () =>
         runCheckInsideLock(ctx, task, {
-          scope,
           runner,
           checkId,
-          repository,
-          candidateId: candidate?.id,
-          skipScans,
           progress,
           flushWrites: () => writes,
         }),

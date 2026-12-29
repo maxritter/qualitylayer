@@ -28,7 +28,7 @@ type Props = {
   /** The answers picked here and not sent yet, by item id (a member of a group too). */
   answers: Readonly<Record<string, ItemAnswer>>
   onAnswer: (item: Item, answer: ItemAnswer | null) => void
-  /** The thing itself under an item: a mockup, a diagram, a diff, a screen. */
+  /** The thing itself under an item: the question's choices, a screen. */
   renderMedia?: (item: Item) => ReactNode
   /** What the card says when nothing is open and nothing was settled either. */
   empty: string

@@ -1,11 +1,8 @@
-// GET /api/tasks/:id/sections/:name: one task document served split into its sections, each with
-// its `show` and `writer` from the schema of the role the file plays. The step page draws the lead
-// sections and the Reader every section, both from this one response.
+// GET /api/tasks/:id/sections/:name: one task document served split into its sections.
 
 import { join } from "node:path"
 import { isChatDocument } from "../core/chat/documents.ts"
 import { roleOf } from "../core/docs/names.ts"
-import { schemaForTask } from "../core/factory-runtime/task-schema.ts"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
 import { publicationContext } from "../publication-fs.ts"
 import { locate } from "./api.ts"
@@ -34,7 +31,5 @@ export async function docSections(
   } catch {
     return err({ code: "no_task", message: `${name} is missing or outside the task` })
   }
-  const schema = await schemaForTask(ctx, task, name)
-  const cut = splitSections(markdown, schema?.sections ?? [])
-  return ok({ sections: { name, role: roleOf(name), ...cut } })
+  return ok({ sections: { name, role: roleOf(name), ...splitSections(markdown) } })
 }

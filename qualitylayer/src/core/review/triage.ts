@@ -3,10 +3,11 @@
 // are built and judged again; when that round passes, the review reopens by itself.
 
 import type { Ctx } from "../../ctx.ts"
+import { sectionText } from "../docs/build-log.ts"
+import { donePoints } from "../docs/done-means.ts"
 import { parseDoc } from "../docs/frontmatter.ts"
 import { type PrThread, pullRequestThreads } from "../ship/pr-threads.ts"
 import { type Task, taskDocPath } from "../task/store.ts"
-import { doneMeansOf } from "./detail.ts"
 import {
   type DecisionKind,
   type ReviewAnchor,
@@ -54,8 +55,8 @@ async function contextOf(ctx: Ctx, task: Task, anchor: ReviewAnchor): Promise<st
   if (anchor.kind === "doneMeans") {
     const path = taskDocPath(task, "plan")
     const frame = (await ctx.fs.exists(path)) ? parseDoc(await ctx.fs.readFile(path)).body : ""
-    const item = doneMeansOf(frame).find((d) => String(d.n) === anchor.id)
-    if (item !== undefined) return [item.head, item.text].filter(Boolean).join(" ")
+    const item = donePoints(sectionText(frame, "Done means")).find((d) => String(d.n) === anchor.id)
+    if (item !== undefined) return [item.outcome, item.how].filter(Boolean).join(" ")
   }
   if (anchor.kind === "diff" || anchor.kind === "pr") {
     const where = anchor.line !== undefined ? `${anchor.id}:${anchor.line}` : anchor.id

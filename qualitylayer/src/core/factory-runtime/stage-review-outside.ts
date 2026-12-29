@@ -125,7 +125,7 @@ export async function outsideOpen(ctx: Ctx, task: Task, each: ReviewStanding) {
   const label = reviewLabel(each.review)
   return run.state === "running"
     ? { what: `${label}: ${run.name} is reading the change`, move: outsideWait(ctx) }
-    : { what: `${label}: ${whyEnded(run)}`, move: "qualitylayer verify judge" }
+    : { what: `${label}: ${whyEnded(run)}`, move: "qualitylayer done" }
 }
 
 /** How the agent waits for the other agent's review, as the end of a sentence. */
@@ -146,5 +146,5 @@ export async function outsideReviews(
   const runs = await Promise.all(given.map((each) => outsideRun(ctx, task, each)))
   return runs.some((run) => run?.state === "running")
     ? { waiting: own.stage.id }
-    : { decision: "review-ready", target: own.stage.id, then_do: "qualitylayer verify judge" }
+    : { decision: "review-ready", target: own.stage.id, then_do: "qualitylayer done" }
 }

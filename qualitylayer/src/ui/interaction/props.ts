@@ -1,7 +1,6 @@
 // Frozen lane seam. Implementations can read live task data and use existing guarded actions.
 import type { ReactNode } from "react"
 import type { FlowStepId } from "../../core/flow.ts"
-import type { Item } from "../../core/items.ts"
 import type { Api, TaskDetail } from "../api.ts"
 import type { NextStep, StageTab } from "../model.ts"
 import type { TaskAsks } from "../shell/TaskAsk.tsx"
@@ -80,7 +79,6 @@ export type TaskSurfaceProps = {
   /** Opens the Agent sidebar, which owns Continue; given only while that sidebar is closed. */
   onOpenAgent?: () => void
   onFullScreen: (full: boolean) => void
-  planning?: { renderMedia: (item: Item) => ReactNode }
   children?: ReactNode
   /** TaskView's loaded reader, with its comments, ask, thread and jump context. */
   documentReader?: ReactNode

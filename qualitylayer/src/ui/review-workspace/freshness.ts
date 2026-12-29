@@ -2,26 +2,17 @@
 // pure functions say what is newer beside it, and take single files or everything over when they ask.
 
 import type { LineFinding } from "../../core/review/findings.ts"
-import type { WalkFile, Walkthrough } from "../../core/review/walkthrough.ts"
+import type { CodeChange } from "./code-change.ts"
 import { contentMark } from "./workspace-model.ts"
 
 /** What changed since the change was opened, by path. */
 export type Newer = { changed: string[]; added: string[]; removed: string[] }
 export const NOTHING_NEWER: Newer = { changed: [], added: [], removed: [] }
 
-type Groups = Pick<Walkthrough, "slices" | "decided" | "fixes" | "untraced">
-
-export const filesIn = (view: Groups): WalkFile[] => [
-  ...view.slices.flatMap((slice) => slice.files),
-  ...view.decided,
-  ...view.fixes,
-  ...(view.untraced ?? []),
-]
-
-const byPath = (view: Groups) => new Map(filesIn(view).map((file) => [file.path, file]))
+const byPath = (change: CodeChange) => new Map(change.files.map((file) => [file.path, file]))
 
 /** A commit of the same text is not newer: files are compared by what they hold. */
-export function newerThan(shown: Groups, latest: Groups): Newer {
+export function newerThan(shown: CodeChange, latest: CodeChange): Newer {
   if (shown === latest) return NOTHING_NEWER
   const [before, now] = [byPath(shown), byPath(latest)]
   return {
@@ -39,30 +30,23 @@ export const newerCount = ({ changed, added, removed }: Newer): number =>
 
 /** `shown` with these files as they are now; one that is no longer part of the change leaves. */
 export function takeFiles(
-  shown: Walkthrough,
-  latest: Walkthrough,
+  shown: CodeChange,
+  latest: CodeChange,
   paths: readonly string[],
-): Walkthrough {
+): CodeChange {
   const now = byPath(latest)
-  const take = (files: WalkFile[]) =>
-    files.flatMap((file) => {
-      if (!paths.includes(file.path)) return [file]
-      const fresh = now.get(file.path)
-      return fresh ? [{ ...fresh, tasks: file.tasks }] : []
-    })
   return {
     ...shown,
-    slices: shown.slices.map((slice) => ({ ...slice, files: take(slice.files) })),
-    decided: take(shown.decided),
-    fixes: take(shown.fixes),
-    ...(shown.untraced ? { untraced: take(shown.untraced) } : {}),
+    files: shown.files.flatMap((file) =>
+      paths.includes(file.path) ? (now.get(file.path) ?? []) : file,
+    ),
   }
 }
 
 /** The findings for the text on screen: today's, except on files that are shown as they were. */
 export function findingsFor(
-  shown: Walkthrough,
-  latest: Walkthrough,
+  shown: CodeChange,
+  latest: CodeChange,
   newer: Newer,
 ): LineFinding[] | undefined {
   if (!shown.findings && !latest.findings) return undefined

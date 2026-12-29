@@ -22,7 +22,7 @@ import { locate } from "../../src/server/api.ts"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
 import { fakeExecutable } from "../helpers/fakeExecutable.ts"
 import { fakePtyAgent } from "../helpers/ptyAgent.ts"
-import { replaceBody, TASK_PLAN, TASK_PLAN_AGENTS } from "../helpers/taskDocs.ts"
+import { replaceBody, TASK_PLAN } from "../helpers/taskDocs.ts"
 import { type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 import { until } from "../helpers/wakeSession.ts"
 
@@ -781,8 +781,6 @@ test("an approved managed planner hands off to a fresh builder without surrender
     // start applies the approval.
     const plan = join(made.dir, "01-plan.md")
     writeFileSync(plan, replaceBody(readFileSync(plan, "utf8"), TASK_PLAN))
-    mkdirSync(join(made.dir, "agents"), { recursive: true })
-    writeFileSync(join(made.dir, "agents", "01-plan.md"), TASK_PLAN_AGENTS)
     mkdirSync(boundTask.data.task.runtimeDir, { recursive: true })
     writeFileSync(
       join(boundTask.data.task.runtimeDir, "gate.json"),

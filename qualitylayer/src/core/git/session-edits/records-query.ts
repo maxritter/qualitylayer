@@ -1,6 +1,6 @@
 import { join } from "node:path"
 import type { Ctx } from "../../../ctx.ts"
-import { editsDir, KEEP_MS, keptRecord, readEdits, type SessionEdits } from "./records.ts"
+import { editsDir, KEEP_MS, readEdits, type SessionEdits } from "./records.ts"
 
 async function readSessionEditFiles(ctx: Ctx, repoId: string): Promise<SessionEdits[]> {
   let names: string[]
@@ -15,29 +15,6 @@ async function readSessionEditFiles(ctx: Ctx, repoId: string): Promise<SessionEd
     if (edits !== null) rows.push(edits)
   }
   return rows
-}
-
-/**
- * The digests of the bytes sessions left in `path` when they last edited it, as their edit records
- * hold them: this task's sessions' (`ours`) and other tasks' (`theirs`). This is content evidence:
- * bytes another task's session wrote and recorded are that session's work, wherever they were
- * committed. (A session's record of a commit is not: it says which task's window the commit
- * fell into, not who wrote it.) Read without the three days the records are otherwise read for;
- * a record holds each file's latest edit only.
- */
-export async function recordedBytes(
-  ctx: Ctx,
-  repo: { id: string },
-  task: string,
-  path: string,
-): Promise<{ ours: Set<string>; theirs: Set<string> }> {
-  const found = { ours: new Set<string>(), theirs: new Set<string>() }
-  for (const edits of await readSessionEditFiles(ctx, repo.id)) {
-    const digest = edits.contents?.[path]
-    if (edits.task === "" || typeof digest !== "string" || !/^[a-f0-9]{64}$/.test(digest)) continue
-    ;(edits.task === task ? found.ours : found.theirs).add(digest)
-  }
-  return found
 }
 
 /**
@@ -74,32 +51,6 @@ export async function ownEditTimes(
       if (now - at < KEEP_MS && at > (times.get(path) ?? 0)) times.set(path, at)
   }
   return times
-}
-
-/**
- * How far this task's sessions' records reach: the commits their shell commands made by hand, and
- * the time of the oldest entry (an edit or a commit) they still hold, or null when they hold none.
- * A pass older than that entry was ruled before anything the records can still say.
- */
-export async function ownRecordSpan(
-  ctx: Ctx,
-  repo: { id: string },
-  task: string,
-): Promise<{ commits: Map<string, number>; oldest: number | null }> {
-  const commits = new Map<string, number>()
-  let oldest: number | null = null
-  const now = ctx.clock.now()
-  for (const edits of await readSessionEditFiles(ctx, repo.id)) {
-    if (edits.task !== task) continue
-    const kept = keptRecord(edits, task, now)
-    for (const [sha, at] of Object.entries(kept.commits))
-      commits.set(sha, Math.min(at, commits.get(sha) ?? at))
-    const times = [...Object.values(kept.files), ...Object.values(kept.commits)].filter(
-      (at): at is number => typeof at === "number" && Number.isFinite(at),
-    )
-    if (times.length > 0) oldest = Math.min(oldest ?? Infinity, ...times)
-  }
-  return { commits, oldest }
 }
 
 /**

@@ -10,11 +10,10 @@ import { qualitySubUsage } from "./cli/commands/quality.ts"
 import { sessionsSubUsage } from "./cli/commands/sessions.ts"
 import { extractTaskFlag, withTask } from "./cli/commands/shared.ts"
 import { statuslineCmd } from "./cli/commands/statusline.ts"
-import { verifySubUsage } from "./cli/commands/verify.ts"
 import { installView } from "./cli/install-view.ts"
 import { recordCall } from "./core/live/record.ts"
 import { ownValue } from "./core/own-value.ts"
-import { refreshCurrent } from "./core/pages/refresh.ts"
+import { refreshCurrent } from "./core/pages/plan-sections.ts"
 import { VERSION } from "./core/version.ts"
 import type { Ctx, Result } from "./ctx.ts"
 import { withTaskMemory } from "./task-memory.ts"
@@ -61,7 +60,6 @@ const SUB_USAGE: Record<string, (sub: string | undefined) => string | null> = {
   quality: qualitySubUsage,
   factory: factorySubUsage,
   component: componentSubUsage,
-  verify: verifySubUsage,
   build: buildSubUsage,
   sessions: sessionsSubUsage,
 }
@@ -167,8 +165,7 @@ const DECIDES = new Map<string, readonly (string | undefined)[]>([
 function givesStepText(command: string, rest: string[]): boolean {
   if (command === "build") return rest[0] === "start" && takesBuild(rest)
   if (command === "task") return rest[0] === "takeover"
-  if (command === "ship") return !["status", "create"].includes(rest[0] ?? "")
-  return command === "brief"
+  return command === "ship" && !["status", "create"].includes(rest[0] ?? "")
 }
 
 export async function resolveWorkflowEffects(

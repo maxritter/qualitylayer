@@ -49,14 +49,13 @@ def remote_ill(c: Theme) -> str:
 
 
 def files_ill(c: Theme) -> str:
-    W, H = 1000, 388
-    b = [card(c, (0, 0, 640, 384)), T(c, (18, 30), 'docs/plans/2026-10-06-csv-export/', size=13.5, fill='text', weight=700, mono=True)]
+    W, H = 1000, 354
+    b = [card(c, (0, 0, 640, 350)), T(c, (18, 30), 'docs/plans/2026-10-06-csv-export/', size=13.5, fill='text', weight=700, mono=True)]
     rows = [('artifacts/page-plan.html', 'The Plan you read and approve', 'lock'),
             ('artifacts/page-verify.html', 'The result you read and approve', 'lock'),
             ('01-plan.md', 'The exact agreement behind the Plan', 'amber'),
-            ('02-implement.md', 'The steps of the build', 'amber'),
+            ('02-implement.md', 'What was done, and the changed files', 'amber'),
             ('03-verify.md', 'The exact result, with its checks', 'amber'),
-            ('agents/', 'What only agents need: paths, commands, decisions', 'blue'),
             ('reviews/', 'What the other agents said, as written', 'blue'),
             ('records/', 'The output of every command', 'blue'),
             ('evidence/', 'Pictures and recordings', 'violet')]
@@ -68,12 +67,12 @@ def files_ill(c: Theme) -> str:
         b.append(T(c, (74, y + 10.5), f, size=12.5, fill='text', weight=600 if kind == 'amber' else 500, mono=True))
         b.append(T(c, (622, y + 10.5), what, size=12, fill='muted', weight=400, anchor='end'))
     b.extend([
-        T(c, (18, 368), 'Files in the App lists all of it.', size=12, fill='dim', weight=500),
-        card(c, (660, 0, 340, 384)),
+        T(c, (18, 334), 'Files in the App lists all of it.', size=12, fill='dim', weight=500),
+        card(c, (660, 0, 340, 350)),
         T(c, (678, 30), 'What you can read', size=14, fill='text', weight=650),
     ])
     leg = [('lock', 'Pages stay on this computer'), ('amber', 'One document per step'),
-           ('blue', 'For agents, and what they said'), ('violet', 'Evidence the checks kept')]
+           ('blue', 'What agents and commands said'), ('violet', 'Evidence the checks kept')]
     for i, (k, t) in enumerate(leg):
         y = 56 + i * 30
         if k == 'lock':
@@ -85,4 +84,4 @@ def files_ill(c: Theme) -> str:
                          (268, 'The documents are plain Markdown in'), (288, 'your repository. You decide whether'),
                          (308, 'they go into Git with the change.')]:
         b.append(T(c, (678, offset), line, size=12.5, fill='muted'))
-    return svg((W, H), ''.join(b), 'A task folder in docs/plans: the pages you read, which stay on this computer, one Markdown document per step, the agents’ files, reviews, command output and evidence')
+    return svg((W, H), ''.join(b), 'A task folder in docs/plans: the pages you read, which stay on this computer, one Markdown document per step, reviews, command output and evidence')

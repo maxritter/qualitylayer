@@ -3,13 +3,11 @@ import { extractFences } from "../docs/fence-scanner.ts"
 import { parseFence } from "../docs/fragments.ts"
 import { withoutMarks } from "../docs/mermaid-style.ts"
 import { sectionRanges } from "../docs/rules/types.ts"
-import { type DocSchema, sectionMatches, sectionShow } from "../docs/schema.ts"
-import { EARLIER_SHOW } from "../docs/sections.ts"
 import { renderMindmap } from "./mindmap.ts"
 import { sketch } from "./sketch.ts"
 
-/** `lead` keeps the sections the step page leads with, as the document's schema says. */
-export type TerminalOptions = { width: number; lead: boolean; schema?: DocSchema }
+/** `lead` leaves out what QualityLayer keeps beside the words the person decides on. */
+export type TerminalOptions = { width: number; lead: boolean }
 
 function visibleControls(source: string): string {
   return Array.from(source, (char) => {
@@ -50,25 +48,24 @@ function diagram(source: string, width: number): string {
   return sourceBox(source, width)
 }
 
-function leadSections(markdown: string, schema: DocSchema | undefined): string {
-  if (!schema) return markdown
-  const ranges = sectionRanges(markdown)
+/** What QualityLayer keeps in a document beside the words the person decides on. */
+const BESIDE = new Set([
+  "Decided with you",
+  "Prerequisites",
+  "Reviews",
+  "Added while building",
+  "Changed from the Plan",
+])
+
+function leadSections(markdown: string): string {
   const lines = markdown.split("\n")
-  for (const range of ranges.reverse()) {
-    const spec = schema.sections.find((section) => sectionMatches(section, range.heading))
-    const show =
-      spec === undefined
-        ? EARLIER_SHOW[range.heading]
-        : spec.terminal_lead === true
-          ? "lead"
-          : sectionShow(spec)
-    if ((show ?? "lead") !== "lead") lines.splice(range.start - 1, range.end - range.start)
-  }
+  for (const { heading, start, end } of sectionRanges(markdown).reverse())
+    if (BESIDE.has(heading)) lines.splice(start - 1, end - start)
   return lines.join("\n")
 }
 
 export async function renderTerminal(markdown: string, options: TerminalOptions): Promise<string> {
-  if (options.lead) markdown = leadSections(markdown, options.schema)
+  if (options.lead) markdown = leadSections(markdown)
   const lines = markdown.split("\n")
   for (const fence of extractFences(markdown).reverse()) {
     if (fence.kind !== "mermaid" && fence.kind !== "wireframe") continue

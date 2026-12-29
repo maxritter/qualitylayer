@@ -1,6 +1,6 @@
 # Retained answer authority
 
-During Implement and Verify, the agent handles in-scope review findings and leaves commits to an explicit request. Decisions only the person can make go through `qualitylayer question ask` so their answer setting applies even in Terminal view. Native permissions stay with the agent.
+During Implement and Verify the agent settles what the reviewers find and commits only when asked. Decisions only the person can make go through `qualitylayer question ask` so their answer setting applies even in Terminal view. Native permissions stay with the agent.
 
 ## Picking up a standalone Implement answer
 
@@ -25,7 +25,7 @@ The combined question strip can show several batches. Both answers and Tell me m
 
 Saving, sending and consuming answers remain separate facts. The existing batch continuation records one attempt for that answer revision; native pickup alone marks consumption. No timer, retry, synthetic native event, approval or model instruction supplies missing evidence. Question continuation does not approve the Plan or the finished change.
 
-This nonvisual contract covers the local-first answer-store migration. It does not activate the migration or apply a workflow-stage mapping. The two human approvals, revision checks, amendments, evidence, native questions and permissions keep their existing owners. Existing stage values remain original record data. The separately approved three-step workflow amendment belongs to its model and implementation owner; this storage layer never translates stages or infers an approval from that translation.
+This nonvisual contract covers the local-first answer-store migration. It does not activate the migration or apply a workflow-stage mapping. The two human approvals, revision checks, amendments, evidence, native questions and permissions keep their existing owners. Existing stage values remain original record data.
 
 Item answers belong to the task's private runtime owner. Preserve each original id, order, kind, note, quote, exact item digest, delivery/pickup/reply state, withdrawal and native question receipt. Question history remains in `question.json`, `questions.json` and the question batches. Gates, decided snapshots, attestations and approved revisions remain authoritative in their current stores; conversion never writes a stage or creates an approval.
 
@@ -95,11 +95,11 @@ A commit takes only the approved files. A build that moves to another checkout d
 
 Opening a gate or asking questions ends the agent's turn cleanly without requiring a blocking `qualitylayer wait` loop. App mutations (`POST /gate`, `POST /turn/answer`, `POST /verify-feedback`, `POST /needs`) invoke the server wake coordinator (`task-wake.ts`): live idle managed runs receive the structured update directly, stopped/idle-exited managed runs auto-resume on their recorded `nativeSession`, and external IDE/terminal sessions receive durable hook pickup (`pending-wake.json` on the next `UserPromptSubmit` / `PreToolUse` / `Stop` hook) alongside one-click **Continue in QualityLayer** session takeover.
 
-Everything an agent ends its turn for wakes it, however it settles: a second opinion or a panel on the Plan or the change that has findings, has none, could not run or ran out of time; the answer to a batch or to one question, Verify's exit question included; Tell me more; a need marked set. Each wake says what happened and names the next command. Reopening the Plan gate, or reading the answer, clears the wake it answers.
+Everything an agent ends its turn for wakes it, however it settles: a second opinion or a panel on the Plan or the change that has findings, has none, could not run or ran out of time; the answer to a batch or to one question; Tell me more; a need marked set. Each wake says what happened and names the next command. Reopening the Plan gate, or reading the answer, clears the wake it answers.
 
 A session outside the App has no such wake, so its reply names a wait: `question poll --wait` for answers, `gate wait` for a decision or a review. Where a background command that ends starts the agent's next turn (`core/agents/wakes.ts`: Claude Code, OpenCode, Grok, Antigravity, Copilot), the agent starts one wait in the background and ends its turn; the wait has no time limit. It ends when there is something to say, when the task is archived or gone, or with the agent that started it, and a wait that is stopped takes no answer. Codex starts the same endless wait and polls it inside its turn. Any other agent repeats a wait of nine minutes inside its turn, and tells the person once that any message brings it back. An agent the person starts in one of the App's own terminals counts as outside the App.
 
-Tasks support three explicit gate modes (`two-gates` default, `verify-only` skipping Plan approval once `plan draft` passes with no open human questions, and `autonomous` running end-to-end through Verify without blocking gates).
+Tasks support three explicit gate modes (`two-gates` default, `verify-only` skipping the Plan's approval once no question to the person is open, and `autonomous` running end-to-end through Verify without blocking gates).
 
 ## Questions asked in the person's own agent
 

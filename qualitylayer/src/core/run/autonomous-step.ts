@@ -11,9 +11,8 @@ import { readTaskFactoryRun } from "../factory-runtime/pin-store.ts"
 import { standardSurface } from "../factory-runtime/stage-hold.ts"
 import { skipsPlanGate } from "../flow.ts"
 import { readGate } from "../gate/gate.ts"
+import { personNeeds, readNeeds } from "../need/need.ts"
 import { approvedHandover } from "../next/implement.ts"
-import { openExitQuestion, readVerifyExit } from "../next/verify-exit.ts"
-import { verifyWait } from "../next/verify-wait.ts"
 import { readRun as readCrossRun } from "../review/cross-runs.ts"
 import { keyOf } from "../task/binding.ts"
 import { openQuestion } from "../task/question.ts"
@@ -115,12 +114,10 @@ async function verifyAutonomousStep(
   task: Task,
   verifyMode: VerifyMode,
 ): Promise<AutonomousStepHint | null> {
+  // A review belongs to the person, and so does a question or a need only they can settle.
+  if (verifyMode === "yours" || (await openQuestion(ctx, task)) !== null) return null
+  if (personNeeds(await readNeeds(ctx, task)).length > 0) return null
   if ((await readCrossRun(ctx, task, "verify"))?.state === "running") return null
-  // A review already belongs to the person.
-  if (verifyMode === "yours") return null
-  const exit = verifyMode === "asked" ? await readVerifyExit(ctx, task) : null
-  if (exit !== null && (await openExitQuestion(ctx, task, exit.id)) !== null) return null
-  if (await verifyWait(ctx, task, verifyMode, await openQuestion(ctx, task))) return null
   return { stepLabel: `Verify (${verifyMode})`, finishLabel: FINISH }
 }
 

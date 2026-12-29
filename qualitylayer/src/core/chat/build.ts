@@ -2,8 +2,7 @@ import { randomUUID } from "node:crypto"
 import { join } from "node:path"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { chatSliceHelper, withBriefFiles } from "../briefs.ts"
-import { sliceCommands, taskCommands } from "../docs/commands.ts"
-import type { Outline } from "../docs/outline.ts"
+import { backticked } from "../docs/commands.ts"
 import { staff } from "../helper-staff.ts"
 import {
   endSliceHelpers,
@@ -15,7 +14,14 @@ import {
 } from "../helpers.ts"
 import type { Task } from "../task/store.ts"
 import { chatDocuments, chatLock, currentChat } from "./documents.ts"
-import { parseChatSlices } from "./slices.ts"
+import {
+  type ChatCard,
+  type ChatSlices,
+  cardCommands,
+  labelled,
+  parseChatSlices,
+  sliceCommands,
+} from "./slices.ts"
 
 /** Names the move that ends each running helper: a slice's stop, or any other helper's done. */
 export const heldByChatHelpers = (active: string[]): string =>
@@ -93,11 +99,10 @@ export async function buildChat(ctx: Ctx, task: Task, markdown?: string): Promis
       })
     const parsed = chatSlices(markdown)
     if (!parsed.ok) return parsed
-    const outline = parsed.data
     if (!resumed) await ctx.fs.atomicWrite(docs.slices.path, markdown)
     const sliceOf: Record<string, number> = {}
-    const helpers = outline.slices
-      .filter((slice) => slice.tasks.some((card) => !card.checked))
+    const helpers = parsed.data.slices
+      .filter((slice) => slice.cards.some((card) => !card.checked))
       .map((slice) => {
         const id = `cs${slice.n}-${randomUUID().slice(0, 12)}`
         sliceOf[id] = slice.n
@@ -106,7 +111,7 @@ export async function buildChat(ctx: Ctx, task: Task, markdown?: string): Promis
           {
             slice: slice.n,
             title: slice.title,
-            cards: slice.tasks.map((card) => card.text),
+            cards: slice.cards.map((card) => card.text),
             validation: slice.validation,
           },
           { read: [docs.plan.path], onDemand: [docs.slices.path] },
@@ -120,39 +125,39 @@ export async function buildChat(ctx: Ctx, task: Task, markdown?: string): Promis
   })
 }
 
-function hasValidSliceNumbers(outline: Outline): boolean {
-  const numbers = outline.slices.map((slice) => slice.n)
-  if (outline.malformed.length || !numbers.length || numbers.length > 32) return false
+function hasValidSliceNumbers({ slices, malformed }: ChatSlices): boolean {
+  const numbers = slices.map((slice) => slice.n)
+  if (malformed.length || !numbers.length || numbers.length > 32) return false
   return (
     numbers.every((n) => Number.isSafeInteger(n) && n >= 1) &&
     new Set(numbers).size === numbers.length
   )
 }
 
-function isValidChatCard(card: Outline["slices"][number]["tasks"][number]): boolean {
-  return [card.objective, card.files.length, card.testFirst, taskCommands(card).length].every(
-    Boolean,
-  )
-}
+const isValidCard = (card: ChatCard): boolean =>
+  labelled(card, "Objective") !== "" &&
+  backticked(labelled(card, "Files")).length > 0 &&
+  ["Test first", "Trivial", "Qualification"].some((label) => labelled(card, label) !== "") &&
+  cardCommands(card).length > 0
 
-function isValidChatOutline(outline: Outline): boolean {
-  if (!hasValidSliceNumbers(outline)) return false
-  const cards = outline.slices.flatMap((slice) => slice.tasks)
+function isValid(found: ChatSlices): boolean {
+  if (!hasValidSliceNumbers(found)) return false
+  const cards = found.slices.flatMap((slice) => slice.cards)
   const ids = cards.map((card) => card.id)
   if (ids.length > 256 || new Set(ids).size !== ids.length) return false
-  const validSlices = outline.slices.every(
-    (slice) => slice.tasks.length > 0 && sliceCommands(slice).length > 0,
+  return (
+    found.slices.every((slice) => slice.cards.length > 0 && sliceCommands(slice).length > 0) &&
+    cards.every(isValidCard)
   )
-  return validSlices && cards.every(isValidChatCard)
 }
 
-function chatSlices(markdown: string): Result<Outline> {
-  const outline = parseChatSlices(markdown)
-  if (!isValidChatOutline(outline)) {
+function chatSlices(markdown: string): Result<ChatSlices> {
+  const found = parseChatSlices(markdown)
+  if (!isValid(found)) {
     return err({
       code: "bad_args",
       message: "Supply complete unique slice cards with files, test first and validation checks",
     })
   }
-  return ok(outline)
+  return ok(found)
 }

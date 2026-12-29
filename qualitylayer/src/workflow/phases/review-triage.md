@@ -21,6 +21,6 @@ code and the approved Plan yourself.
   pull-request thread is posted to GitHub, so it never goes without their yes.
 
 A failing check of the pull request is no thread: read its log with `log_command`, reproduce it, fix it
-test first in the working tree. Then run `qualitylayer verify recheck --task <task>`: a changed build is rechecked
+test first in the working tree. Then run `qualitylayer done --task <task>`: a changed build is checked again
 before shipping. Leave fixes uncommitted. Tell the author what passed and end your turn.
 The author decides when to commit, push, reply to reviewers, approve or merge.

@@ -1,6 +1,5 @@
 import type { ReactNode } from "react"
 import { pageAhead } from "../core/factory-runtime/stage-hold.ts"
-import type { ItemAnswer } from "../core/items.ts"
 import { STANDARD_FACTORY_ID } from "../factory-contracts.ts"
 import type { DocSections } from "../server/doc-sections-split.ts"
 import type { Api, TaskDetail } from "./api.ts"
@@ -282,7 +281,6 @@ type TaskPrimaryBodyProps = {
   buildsNext: string | null
   steady: SteadyStepState
   artifacts: ReturnType<typeof useTaskArtifacts>
-  answers: Record<string, ItemAnswer>
   stepLive: StepLive
   api: Api
   reload: () => void
@@ -369,7 +367,6 @@ export function TaskPrimaryBody(opts: TaskPrimaryBodyProps) {
     view,
     steady,
     artifacts,
-    answers,
     stepLive,
     api,
     reload,
@@ -396,7 +393,6 @@ export function TaskPrimaryBody(opts: TaskPrimaryBodyProps) {
           view={stage}
           document={steady.doc}
           sections={steady.sections}
-          answers={answers}
           host={artifacts.host}
           live={stepLive}
           api={api}

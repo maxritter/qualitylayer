@@ -1,4 +1,3 @@
-import { readCheckRecords } from "../core/checks.ts"
 import { folderDoc } from "../core/docs/names.ts"
 import { buildStarted } from "../core/done/build.ts"
 import { readComments } from "../core/gate/comments.ts"
@@ -7,12 +6,8 @@ import { reviewTargets } from "../core/gate/revision.ts"
 import { agentEntry } from "../core/handoff/prompt.ts"
 import type { readStart } from "../core/handoff/start.ts"
 import type { DecidedElsewhere } from "../core/items.ts"
-import { progressWords, readBuildProgress } from "../core/live/progress.ts"
 import { readBackground, readLive, readRefusal } from "../core/live/read.ts"
 import { readNeeds } from "../core/need/need.ts"
-import type { LaneRow } from "../core/pages/lanes.ts"
-import { readVerifyLanes } from "../core/pages/record.ts"
-import { checksLaneOf } from "../core/pages/records.ts"
 import { planUnwritten } from "../core/plan-proof.ts"
 import { lockReason, readRun } from "../core/review/cross.ts"
 import { type CheckoutBusy, checkoutBusy } from "../core/run/checkout-busy.ts"
@@ -108,11 +103,9 @@ export async function liveReport(ctx: Ctx, task: Task): Promise<LiveReport> {
   let question = await openQuestion(ctx, task).catch(() => null)
   if (task.stage === "plan" && question?.gate === folderDoc("plan") && question.item === undefined)
     question = null
-  const progress = await readBuildProgress(ctx, task).catch(() => null)
   return {
     signals: await readLive(ctx, task).catch(() => null),
     backgroundRunning: await readBackground(ctx, task).catch(() => false),
-    progress: progress !== null ? { ...progress, words: progressWords(progress) } : null,
     needs: await readNeeds(ctx, task),
     refusal: await readRefusal(ctx, task),
     question:
@@ -164,11 +157,4 @@ export async function startCheckoutBusy(
   if (!["plan", "implement"].includes(task.stage)) return {}
   if (await buildStarted(ctx, task)) return {}
   return { checkoutBusy: await checkoutBusy(ctx, task) }
-}
-
-export async function servedVerifyLanes(ctx: Ctx, task: Task): Promise<LaneRow[]> {
-  const lanes = (await readVerifyLanes(ctx, task.runtimeDir))?.lanes ?? []
-  if (task.stage === "verify") return lanes
-  const checks = await checksLaneOf(ctx, task, await readCheckRecords(ctx, task))
-  return lanes.map((lane) => (lane.id === "checks" && checks.result !== "" ? checks : lane))
 }

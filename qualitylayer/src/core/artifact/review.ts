@@ -10,11 +10,8 @@ import { isWireframe } from "../artifact-check.ts"
 import { type ArtifactReview, artifactReviewBriefFor } from "../briefs.ts"
 import { designReviewOf, readConfig, SESSION_MODEL } from "../config.ts"
 import { subagentModel } from "../helper-staff.ts"
-import { resolveRepo } from "../paths.ts"
 import { isSketch } from "../review-modes.ts"
-import { smallRequested } from "../scaling.ts"
 import { reviewFindings } from "../task/items.ts"
-import { loadTask } from "../task/store.ts"
 
 /** The report a subagent returns may be long; more than this is not a report. */
 const REPORT_MAX_BYTES = 256 * 1024
@@ -128,7 +125,6 @@ function alreadyReviewed(target: ReviewTarget, record: ReviewRecord): ReviewRepl
 function skippedReviewReply(
   mode: "off" | "auto" | "always",
   target: ReviewTarget,
-  small: boolean,
 ): ReviewReply | null {
   if (mode === "off")
     return {
@@ -143,24 +139,13 @@ function skippedReviewReply(
       ...shown(target),
       message: `${target.artifact} is a wireframe: wireframes are not reviewed. Draw the finished design, then review that.`,
     }
-  if (mode === "auto" && (small || isSketch(target.html)))
+  if (mode === "auto" && isSketch(target.html))
     return {
       status: "off",
       ...shown(target),
-      message: `Design review is in Auto mode and skipped ${target.artifact} because ${small ? "its task is a small change" : "it is a wireframe or very small"}. Confirm with your own screenshots, or switch Design review to Always.`,
+      message: `Design review is in Auto mode and skipped ${target.artifact} because it is a wireframe or very small. Confirm with your own screenshots, or switch Design review to Always.`,
     }
   return null
-}
-
-/** Whether the draft belongs to a small task, which Auto skips as the Plan's gate does. */
-async function smallTask(ctx: Ctx, target: ReviewTarget): Promise<boolean> {
-  if (target.task === undefined) return false
-  const repo = await resolveRepo(ctx)
-  if (!repo.ok) return false
-  const task = await loadTask(ctx, { root: target.repoRoot, id: repo.data.id }, target.task).catch(
-    () => null,
-  )
-  return task != null && smallRequested(task)
 }
 
 /**
@@ -173,11 +158,7 @@ export async function reviewArtifact(
   options: { request?: string; purpose: string },
 ): Promise<Result<ReviewReply>> {
   const mode = designReviewOf((await readConfig(ctx)).designReview)
-  const skipped = skippedReviewReply(
-    mode,
-    target,
-    mode === "auto" && (await smallTask(ctx, target)),
-  )
+  const skipped = skippedReviewReply(mode, target)
   if (skipped !== null) return ok(skipped)
   const held = await readRecord(ctx, target)
   // A brief not answered yet that names a file the task has left (its build moved) is written anew.

@@ -131,7 +131,7 @@ const MAPPERS: ReadonlyMap<string, Mapper> = new Map<string, Mapper>([
     ],
   ],
   ["gate_decided", gateDecided],
-  ["task_shipped", (r) => ({ event: "task.shipped", data: { slices: number(r.slices, 0) } })],
+  ["task_shipped", () => ({ event: "task.shipped", data: {} })],
   [
     "task_merged",
     (r) => ({

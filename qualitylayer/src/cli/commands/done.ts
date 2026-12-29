@@ -4,7 +4,10 @@
 import { resolve } from "node:path"
 import { doneVerb } from "../../core/done/done.ts"
 import type { DoneReply } from "../../core/done/types.ts"
+import { stageGateHold } from "../../core/factory-runtime/stage-hold.ts"
+import { pinnedRunOf } from "../../core/factory-runtime/stage-text.ts"
 import { withManagedRunNext } from "../../core/run/bind.ts"
+import type { Task } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { requireTask, strictArgs } from "./shared.ts"
 import { showStop } from "./stop-shown.ts"
@@ -17,12 +20,20 @@ const OUTPUT_MAX = 20_000
 
 const bad = (message: string) => err({ code: "bad_args", message })
 
-/** The review just opened: its page comes up for the person, and the reply says where they read it. */
+/** What just opened for the person: the review of the change, or the decision on a factory's own stage. */
+async function opened(ctx: Ctx, task: Task, { kind }: DoneReply): Promise<string | null> {
+  if (kind === "ready") return task.stage === "verify" ? "review the finished change" : null
+  const hold = kind === "waiting" ? stageGateHold(await pinnedRunOf(ctx, task)) : null
+  return hold === null || hold.gate.kind === "publish" ? null : `read ${hold.stage.displayName}`
+}
+
+/** Its page comes up for the person, and the reply says where they read it. */
 async function shown(ctx: Ctx, reply: Result<DoneReply>): Promise<Result<DoneReply>> {
-  if (!reply.ok || reply.data.kind !== "ready") return reply
+  if (!reply.ok) return reply
   const task = await requireTask(ctx)
-  if (!task.ok || task.data.stage !== "verify") return reply
-  const { words } = await showStop(ctx, task.data, "review the finished change")
+  const what = task.ok ? await opened(ctx, task.data, reply.data) : null
+  if (!task.ok || what === null) return reply
+  const { words } = await showStop(ctx, task.data, what)
   return ok({ ...reply.data, say: `${reply.data.say} ${words}` })
 }
 

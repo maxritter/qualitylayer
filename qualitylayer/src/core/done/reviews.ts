@@ -1,0 +1,152 @@
+// The records of the reviewers `done` hands out: what each was given, the lines it wrote and how it
+// ended. A verdict counts for the words of a point and for the files as they were handed out, whatever
+// is committed meanwhile; what changed since is read again.
+
+import { createHash } from "node:crypto"
+import { join } from "node:path"
+import type { Ctx } from "../../ctx.ts"
+import { agentControlPaths } from "../code-quality/scanners/agent-controls.ts"
+import { type DonePoint, doneMeansOf } from "../docs/done-means.ts"
+import { fileRevision } from "../git/entry-revision.ts"
+import { secondCode } from "../git/second-code.ts"
+import { buildOwnPaths, taskFiles } from "../git/task-change.ts"
+import type { Task } from "../task/store.ts"
+import type { VerdictEntry } from "../verdicts.ts"
+import { readAllVerdictEntries, verdictsPath } from "../verdicts-read.ts"
+
+/** The reviewers QualityLayer keeps the verdicts of itself. */
+export type OwnSeat = "independent" | "security"
+
+/** Every file of the change with what it holds; one that was deleted reads `missing`. */
+export type Files = Record<string, string>
+
+export type Review = {
+  id: string
+  seat: OwnSeat
+  /** The how-manieth look of this seat, from 1. */
+  round: number
+  at: number
+  /** The id its helper reports progress under. */
+  helper: string
+  files: Files
+  points: { n: number; outcome: string }[]
+  /** A second look: what failed before, in the words that said so. */
+  again?: string[]
+}
+
+/** How a reviewer ended, with the files as they were then. */
+export type Ended = {
+  result: "pass" | "fail"
+  judge: string
+  at: number
+  files: Files
+  /** Its answer in full, in the task folder. */
+  answer?: string
+  /** The answer says neither what it found nor that it found nothing. */
+  unread?: true
+}
+
+const reviewsPath = (task: Pick<Task, "runtimeDir">) => join(task.runtimeDir, "reviews.json")
+const endedPath = (task: Pick<Task, "runtimeDir">, id: string) =>
+  verdictsPath(task, id).replace(/\.jsonl$/, ".done.json")
+
+const readJson = async <T>(ctx: Ctx, path: string, none: T): Promise<T> => {
+  try {
+    return JSON.parse(await ctx.fs.readFile(path)) as T
+  } catch {
+    return none
+  }
+}
+
+export const readReviews = (ctx: Ctx, task: Pick<Task, "runtimeDir">): Promise<Review[]> =>
+  readJson<Review[]>(ctx, reviewsPath(task), [])
+
+export async function keepReviews(ctx: Ctx, task: Task, added: readonly Review[]): Promise<void> {
+  const path = reviewsPath(task)
+  await ctx.fs.mkdir(task.runtimeDir)
+  await ctx.fs.withLock(`${path}.lock`, async () => {
+    const all = [...(await readReviews(ctx, task)), ...added]
+    await ctx.fs.atomicWrite(path, `${JSON.stringify(all)}\n`)
+  })
+}
+
+export const readEnded = (
+  ctx: Ctx,
+  task: Pick<Task, "runtimeDir">,
+  id: string,
+): Promise<Ended | null> => readJson<Ended | null>(ctx, endedPath(task, id), null)
+
+export const keepEnded = (ctx: Ctx, task: Task, id: string, ended: Ended): Promise<void> =>
+  ctx.fs.atomicWrite(endedPath(task, id), `${JSON.stringify(ended)}\n`)
+
+/** The change as it stands: committed since the base, in the working tree, and in a second repository. */
+export async function filesNow(ctx: Ctx, task: Task): Promise<Files> {
+  const own = (await buildOwnPaths(ctx, task)) ?? (await taskFiles(ctx, task)).own
+  const files: Files = {}
+  for (const path of own.sort()) files[path] = await fileRevision(ctx, join(task.repoRoot, path))
+  return { ...files, ...(await secondCode(ctx, task)) }
+}
+
+/** The files that hold something else than then, are new, or are no longer part of the change. */
+export const movedFiles = (then: Files, now: Files): string[] =>
+  [...new Set([...Object.keys(then), ...Object.keys(now)])]
+    .filter((path) => then[path] !== now[path])
+    .sort()
+
+const BESIDE =
+  /(^|\/)(tests?|__tests__|specs?|docs)\/|[._](test|spec)s?\.[^/]+$|(^|\/)test_[^/]+$|\.(md|mdx|rst|txt)$/i
+/** .NET and JVM projects name tests `FooTests.cs` in `Foo.Tests/`; case kept, so `contests/` is not one. */
+const BESIDE_CASED = /Tests\/|Tests?\.[^/]+$/
+
+/** Tests and docs, which a reviewer may add and which run nothing. What steers an agent is no doc. */
+export const besideCode = (path: string): boolean =>
+  (BESIDE.test(path) || BESIDE_CASED.test(path)) && agentControlPaths([path]).length === 0
+
+/** What the independent reviewer fails has to be fixed; of the security review's, critical and high. */
+const blocks = (seat: OwnSeat, text: string): boolean =>
+  seat !== "security" || !/^\W*(medium|low|info)\b/i.test(text)
+const plain = (text: string): string => text.replace(/\s+/g, " ").trim()
+
+/** One thing a reviewer wants changed. */
+export type Finding = { id: string; text: string; point?: number }
+
+/** What fails in a reviewer's lines, each under an id that stays while its words do. */
+export function findingsOf(seat: OwnSeat, entries: readonly VerdictEntry[]): Finding[] {
+  return entries.flatMap((entry): Finding[] => {
+    if (entry.verdict !== "fail" && entry.verdict !== "missing") return []
+    const point = /^done:(\d+)$/.exec(entry.item)?.[1]
+    if (point !== undefined)
+      return [{ id: `point:${point}`, text: entry.text, point: Number(point) }]
+    if (!blocks(seat, entry.text)) return []
+    const id = createHash("sha256").update(plain(entry.text)).digest("hex").slice(0, 8)
+    return [{ id: `finding:${id}`, text: entry.text }]
+  })
+}
+
+/** What the reviewers of a seat said of each point, the latest last. */
+export async function pointVerdicts(
+  ctx: Ctx,
+  task: Pick<Task, "runtimeDir">,
+  seat: OwnSeat = "independent",
+): Promise<{ n: number; outcome: string; entry: VerdictEntry; ended: boolean }[]> {
+  const said = []
+  for (const review of (await readReviews(ctx, task)).filter((each) => each.seat === seat)) {
+    const lines = await readAllVerdictEntries(ctx, task, review.id)
+    const ended = (await readEnded(ctx, task, review.id)) !== null
+    for (const { n, outcome } of review.points) {
+      const entry = lines.find(({ item }) => item === `done:${n}`)
+      if (entry !== undefined) said.push({ n, outcome, entry, ended })
+    }
+  }
+  return said
+}
+
+/** The points no reviewer was given in these words. */
+export async function newPoints(ctx: Ctx, task: Task): Promise<DonePoint[]> {
+  const given = new Set(
+    (await readReviews(ctx, task)).flatMap(({ points }) =>
+      points.map(({ n, outcome }) => `${n}\n${outcome}`),
+    ),
+  )
+  return (await doneMeansOf(ctx, task)).filter(({ n, outcome }) => !given.has(`${n}\n${outcome}`))
+}

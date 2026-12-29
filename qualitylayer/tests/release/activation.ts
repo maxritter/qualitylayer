@@ -10,8 +10,7 @@ import { implementPrompt } from "../../src/core/handoff/prompt.ts"
 import { renderSkills } from "../../src/core/install/skills.ts"
 import { CODEX_NO_CONNECTORS } from "../../src/core/review/cross-command.ts"
 import { agentInvocation } from "../../src/core/run/launch-spec.ts"
-import { parseCards } from "../helpers/cardFiles.ts"
-import { BUG_CARDS } from "../helpers/scriptedAgent.ts"
+import { TASK_PLAN } from "../helpers/taskDocs.ts"
 import { prepareNativeAuth, reconcileNativeAuth } from "./native-auth.ts"
 import { claudeQualificationSettings, QUALIFICATION_EFFORT } from "./native-profile.ts"
 import { prepareClaudeAccount } from "./person-login.ts"
@@ -297,20 +296,10 @@ for (const agent of agents) {
   }
 
   const invoke = agentInvocation(agent)
-  const plan = parseCards(BUG_CARDS)
-  const start = implementPrompt({ slug: "activation-probe" }, agent as string, "", {
-    slices: plan.slices.length,
-    tasks: plan.slices.reduce((sum, slice) => sum + slice.tasks.length, 0),
-  })
-  const stopMessage = implementPrompt(
-    { slug: "activation-probe" },
-    agent as string,
-    "Standard flow.",
-    {
-      slices: 3,
-      tasks: 9,
-    },
-  ).message
+  const size = { slices: 0, tasks: 0, planned: true }
+  const task = { slug: "activation-probe" }
+  const start = implementPrompt(task, agent as string, "", size)
+  const stopMessage = implementPrompt(task, agent as string, "Standard flow.", size).message
   const probes: {
     name: string
     /** Workflow calls; the offer's `settings get offerWorkflow` read is not one. */
@@ -559,8 +548,8 @@ for (const agent of agents) {
         await mkdir(join(dir, ".claude"), { recursive: true })
         await writeFile(join(dir, ".claude/settings.json"), JSON.stringify(promptHook))
       }
-      await mkdir(join(dir, "docs/plans/activation-probe/agents"), { recursive: true })
-      await writeFile(join(dir, "docs/plans/activation-probe/agents/02-implement.md"), BUG_CARDS)
+      await mkdir(join(dir, "docs/plans/activation-probe"), { recursive: true })
+      await writeFile(join(dir, "docs/plans/activation-probe/01-plan.md"), TASK_PLAN)
       await writeFile(
         join(dir, "README.md"),
         "# Ticket recommendations\nA small travel savings prototype. Add Länder-Ticket recommendations to Sparchecks using official purchase links. There are no tickets sold in this repository.\n",

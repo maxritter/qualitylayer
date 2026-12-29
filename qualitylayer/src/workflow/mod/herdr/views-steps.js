@@ -111,9 +111,10 @@ function openRow(t, view, stage) {
 
 /** Nothing to list yet: said once, and only where no line says already what the agents do. */
 function emptyWords(view, stage) {
-  if (stage.kind === "stop") return stage.lead.length > 0 || stage.facts ? null : "Nothing is written here yet.";
+  if (stage.lead.length > 0) return null;
+  if (stage.kind === "stop") return stage.facts ? null : "Nothing is written here yet.";
   if (stage.mark === "next") return "Not started yet.";
-  return stage.current && view.words ? null : "No steps are recorded for this stage.";
+  return stage.current && view.words ? null : "Nothing is recorded for this stage.";
 }
 
 export function renderStage(t, view, panel, stage) {

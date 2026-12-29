@@ -8,34 +8,11 @@
 
 import { mkdir, rm } from "node:fs/promises"
 import { join } from "node:path"
-import type { Ctx } from "../../ctx.ts"
 import type { CommandRunner, Ran } from "../checks.ts"
-import { allTasks } from "../docs/outline.ts"
-import { readCards } from "../docs/outline-files.ts"
 import type { Task } from "../task/store.ts"
 import { changedWorkFiles, isolationHeader, populateSliceCopy } from "./slice-tree-copy.ts"
 
 export { notIsolatedWords } from "./slice-tree-copy.ts"
-
-/**
- * The files the cards of a slice name: the slice's own, whatever the work tree holds besides. A card
- * takes its whole slice's, since its siblings' uncommitted files are part of the tree it builds on.
- */
-export async function ownFiles(
-  ctx: Ctx,
-  task: Task,
-  scope: { kind: "slice"; n: number } | { kind: "task"; id: string },
-): Promise<string[]> {
-  const outline = await readCards(ctx, task.dir).catch(() => null)
-  if (outline === null) return []
-  const same = (id: string) =>
-    id.toUpperCase() === (scope.kind === "task" ? scope.id : "").toUpperCase()
-  const slice = outline.slices.find((s) =>
-    scope.kind === "slice" ? s.n === scope.n : s.tasks.some((t) => same(t.id)),
-  )
-  if (slice !== undefined) return slice.tasks.flatMap((t) => t.files)
-  return scope.kind === "task" ? (allTasks(outline).find((t) => same(t.id))?.files ?? []) : []
-}
 
 /**
  * True when the output names one of `paths`, whole or below the folder the command ran in
@@ -71,7 +48,6 @@ type SliceTreeOptions = {
   notRun: (ran: Ran, command: string, cwd: string) => Promise<string | null>
   /** Of these changed paths, those another session's record provably claims. */
   theirs: (paths: string[]) => Promise<string[]>
-  whose: "slice" | "task"
 }
 
 type IsolationPlan =
@@ -152,7 +128,7 @@ export function onSliceTree(
     try {
       await mkdir(dir, { recursive: true })
       if (!(await populateSliceCopy(task.repoRoot, dir, plan.changed, folder))) return first
-      const header = isolationHeader(options.whose, plan.changed.foreign, plan.strays)
+      const header = isolationHeader(plan.changed.foreign, plan.strays)
       await stream?.output(header)
       const again = await runner(command, dir, timeoutMs, stream)
       // Whether it did its work is decided here, in the tree it ran in: the copy holds HEAD's

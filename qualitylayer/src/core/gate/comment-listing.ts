@@ -76,14 +76,3 @@ export async function roundFeedback(ctx: Ctx, task: Task): Promise<string | null
   }
   return lines.length ? lines.join("\n") : null
 }
-
-/** The build and Verify may already include the request in their own instructions. */
-export async function withRoundBrief(ctx: Ctx, task: Task, payload: Record<string, unknown>) {
-  const given = [payload.message, payload.instructions].join("\n")
-  const missing = (await readComments(ctx, task)).filter(
-    (c) => c.round && openFeedback(c) && !given.includes(lineOf(c)),
-  )
-  if (!missing.length) return payload
-  const earlier = Array.isArray(payload.comments) ? payload.comments : []
-  return { ...payload, comments: [...earlier, ...missing] }
-}

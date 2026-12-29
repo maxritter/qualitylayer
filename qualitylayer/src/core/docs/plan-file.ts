@@ -1,8 +1,8 @@
 // 01-plan.md as a task starts with it: the agreement's headings, the two sections QualityLayer writes
 // itself, and last what the approval also covers (the project's checks and what crosses a boundary).
 
-import { sectionText } from "./build-log-edit.ts"
 import { parseMarkers } from "./markers.ts"
+import { sectionText } from "./section-text.ts"
 
 /** The sections with the agreement's own words; the App reads them as the Plan's lead. */
 export const AGREEMENT_SECTIONS: readonly string[] = [

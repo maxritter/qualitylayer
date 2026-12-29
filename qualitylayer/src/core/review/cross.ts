@@ -22,7 +22,6 @@ import { agentFolders, hardStopMs, pointFor, reviewerBinary, reviewWorkerEnv } f
 import { decidedStepOf } from "./cross-flags.ts"
 import {
   couldNotRunLead,
-  couldNotRunLine,
   handleOf,
   lockReason,
   PLAN_REVIEW_HANDOFF,
@@ -65,7 +64,6 @@ export {
   briefFor,
   brokeRule,
   couldNotRunLead,
-  couldNotRunLine,
   crossReviewStep,
   decidedStepOf,
   handleOf,
@@ -163,10 +161,7 @@ async function runSingleAttempt(
           ),
           isStagePoint(point)
             ? (step.brief ?? "")
-            : await briefFor(ctx, task, point, step.kind, {
-                input,
-                recoveryHead: step.recoveryHead,
-              }),
+            : await briefFor(ctx, task, point, step.kind, { input }),
           hardStop,
           progress.seen,
           step.by,
@@ -316,9 +311,7 @@ async function runCrossReviewWithInput(
   ]
   const again = await secondStep(ctx, task, first, attempts[0] as Attempt)
   if (again !== null) {
-    const step = first.recoveryHead
-      ? { ...again, file: first.file, recoveryHead: first.recoveryHead }
-      : again
+    const step = again
     const fallbackWhy =
       again.by !== first.by
         ? `${first.name} could not run (${(attempts[0] as Attempt).reason}); ${step.name} reviewed it instead`

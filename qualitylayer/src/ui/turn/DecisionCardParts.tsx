@@ -1,10 +1,6 @@
-import { ArrowLeftIcon, ArrowRightIcon, CircleCheckIcon } from "lucide-react"
-import type { KeyboardEvent, ReactNode } from "react"
+import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react"
+import type { KeyboardEvent } from "react"
 import type { Item, ItemAnswer } from "../../core/items.ts"
-import type { TaskSurfaceProps } from "../interaction/props.ts"
-import { WireframeBlock } from "../reader/WireframeBlock.tsx"
-import { Hint } from "../sidebar/Hint.tsx"
-import { Thumbnail } from "./ChoiceList.tsx"
 import { clearDraft, draftFor } from "./drafts.ts"
 
 const SEND_FAILED = "Couldn't send. Your answer and files are kept."
@@ -21,31 +17,22 @@ function isEditableOrModifiedKey(event: KeyboardEvent<HTMLElement>, locked: bool
 export function handleDecisionKeyDown({
   event,
   locked,
-  hasCall,
   options,
   onPrevious,
   onNext,
-  onPick,
   onChoose,
 }: {
   event: KeyboardEvent<HTMLElement>
   locked: boolean
-  hasCall: boolean
   options: ItemAnswer["kind"][]
   onPrevious: () => void
   onNext: () => void
-  onPick: (index: number) => void
   onChoose: (kind: ItemAnswer["kind"]) => void
 }) {
   if (isEditableOrModifiedKey(event, locked)) return
   if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
     event.preventDefault()
     ;(event.key === "ArrowLeft" ? onPrevious : onNext)()
-    return
-  }
-  if (hasCall && /^[12ab]$/i.test(event.key)) {
-    event.preventDefault()
-    onPick(/^[1a]$/i.test(event.key) ? 0 : 1)
     return
   }
   if (/^[1-9]$/.test(event.key)) {
@@ -138,70 +125,5 @@ export function DecisionHeader({
         </span>
       ) : null}
     </header>
-  )
-}
-
-export function DecisionMedia({ item, surface }: { item: Item; surface: TaskSurfaceProps }) {
-  const media = item.media
-  if (!media) return null
-  if (media.kind === "mermaid") {
-    return (
-      <div className="fq-decision-media">
-        <Thumbnail source={media.source} theme={surface.theme} testId="decision" />
-      </div>
-    )
-  }
-  if (media.kind === "wireframe" || media.kind === "panel") {
-    return (
-      <div className="fq-decision-media">
-        {surface.planning ? (
-          surface.planning.renderMedia(item)
-        ) : (
-          <WireframeBlock
-            kind={media.kind}
-            identity={media.name}
-            source={media.source}
-            theme={surface.theme}
-          />
-        )}
-      </div>
-    )
-  }
-  if (media.kind === "facts") {
-    return (
-      <dl className="fq-decision-facts">
-        {media.rows.map((row) => (
-          <div key={row.label}>
-            <dt>{row.label}</dt>
-            <dd>{row.value}</dd>
-          </div>
-        ))}
-      </dl>
-    )
-  }
-  return surface.planning ? (
-    <div className="fq-decision-media">{surface.planning.renderMedia(item)}</div>
-  ) : null
-}
-
-export function DecisionFoot({ foot, hasCall }: { foot?: ReactNode; hasCall: boolean }) {
-  if (!foot && !hasCall) return null
-  return (
-    <div className="qbc-help">
-      {foot}
-      {hasCall ? (
-        <Hint label="Your call is saved as you give it." side="top">
-          <button
-            type="button"
-            className="qbc-saved"
-            data-testid="decision-saved"
-            aria-label="Saved. Your call is saved as you give it."
-          >
-            <CircleCheckIcon aria-hidden="true" />
-            Saved
-          </button>
-        </Hint>
-      ) : null}
-    </div>
   )
 }

@@ -1,5 +1,5 @@
-// The project's own checks as they ran: each command with its result, the commit they ran on, the one
-// checked out now and the one the result names. Where they differ, that is said first.
+// The project's own checks as they ran: each command with its result, the commit they ran on, and the one
+// checked out now. Where they differ, that is said first.
 
 import type { VerifyActivity, VerifyCheck, VerifyRevision } from "../../../core/verify-activity.ts"
 
@@ -16,19 +16,18 @@ type Receipt = NonNullable<VerifyActivity["projectChecks"]>
 const sameCommit = (a: VerifyRevision, b: VerifyRevision): boolean =>
   a.head.startsWith(b.head) || b.head.startsWith(a.head)
 
-/** The checks ran on something else than what is checked out now, or than what the result names. */
-function ranElsewhere({ checked, checkout, candidate }: Receipt): boolean {
+/** The checks ran on something else than what is checked out now. */
+function ranElsewhere({ checked, checkout }: Receipt): boolean {
   if (!checked) return false
   const [ranOn, now] = [checked.branch, checkout?.branch]
   if (ranOn !== undefined && now !== undefined && ranOn !== now) return true
-  return [checkout, candidate].some((other) => other !== undefined && !sameCommit(checked, other))
+  return checkout !== undefined && !sameCommit(checked, checkout)
 }
 
-function Revisions({ checked, checkout, candidate }: Receipt) {
+function Revisions({ checked, checkout }: Receipt) {
   const rows = Object.entries({
     Checked: checked,
     "Checked out now": checkout,
-    "In the result": candidate,
   })
   return (
     <dl>

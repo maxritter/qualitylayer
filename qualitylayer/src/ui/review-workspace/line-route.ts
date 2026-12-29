@@ -5,12 +5,11 @@
 
 import { stageGateHold } from "../../core/factory-runtime/stage-hold.ts"
 import { findingFileStamp } from "../../core/review/line-drafts.ts"
-import type { Walkthrough } from "../../core/review/walkthrough.ts"
 import type { MessageDraft } from "../agent-window/conversation/context-draft.ts"
 import type { Api, TaskDetail } from "../api.ts"
 import { type QuickAskResult, sendQuickAsk } from "../quick-ask/deliver.ts"
 import type { QuickAskMark } from "../quick-ask/store.ts"
-import { filesIn } from "./freshness.ts"
+import type { CodeChange } from "./code-change.ts"
 import { lineDraftsAfter } from "./line-drafts.ts"
 import type { CodeMark } from "./ReviewWorkspace.tsx"
 
@@ -44,19 +43,13 @@ const placeOf = ({ path, side, start, end, quote }: CodeMark) => ({
 })
 
 /** The version of the file the comment names; a mark made on a part of it keeps that part. */
-function stampFor(change: Walkthrough, mark: CodeMark): string | undefined {
-  const file = filesIn(change).find((each) => each.path === mark.path)
+function stampFor(change: CodeChange, mark: CodeMark): string | undefined {
+  const file = change.files.find((each) => each.path === mark.path)
   const exact = file?.parts?.some((part) => part.stamp === mark.stamp)
   return exact ? mark.stamp : findingFileStamp(file)
 }
 
-async function keepAsDraft(
-  api: Api,
-  task: Task,
-  change: Walkthrough,
-  mark: CodeMark,
-  text: string,
-) {
+async function keepAsDraft(api: Api, task: Task, change: CodeChange, mark: CodeMark, text: string) {
   const { path: file, side, start, end, quote } = mark
   const stamp = stampFor(change, mark)
   await api.putComments(
@@ -130,7 +123,7 @@ export function lineRoute({
 }: {
   api: Api
   task: Task
-  change: Walkthrough
+  change: CodeChange
   mark: CodeMark
   reload: Reload
 }): Pick<QuickAskMark, "keep" | "send"> {

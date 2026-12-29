@@ -5,24 +5,24 @@ import { rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { waitGateCmd } from "../../src/cli/commands/gate-wait.ts"
 import { makeHeldCall, type Reach, showStop } from "../../src/cli/commands/stop-shown.ts"
-import { proofOf } from "../../src/core/acceptance.ts"
 import { readProgress } from "../../src/core/board/progress.ts"
 import type { BoardCard, BoardState } from "../../src/core/board/types.ts"
+import { doneMeansOf } from "../../src/core/docs/done-means.ts"
+import { openReview } from "../../src/core/done/open-review.ts"
+import { provePoint } from "../../src/core/done/points.ts"
 import { open, record } from "../../src/core/gate/gate.ts"
 import { listInbox } from "../../src/core/inbox/inbox.ts"
 import { resolveTaskAttention } from "../../src/core/interaction-shell/attention.ts"
 import { taskNotifications } from "../../src/core/interaction-shell/notification-items.ts"
 import { shellStatus } from "../../src/core/interaction-shell/status.ts"
 import { recordHook } from "../../src/core/live/record.ts"
-import { runStep } from "../../src/core/next/steps.ts"
 import { partOf } from "../../src/core/status/board.ts"
 import { managerStatus } from "../../src/core/status/manager.ts"
 import { DRAWING_MAX_MS } from "../../src/core/stop/drawing.ts"
 import { bindSession } from "../../src/core/task/binding.ts"
 import { advance } from "../../src/core/task/machine.ts"
 import { showQuestion } from "../../src/core/task/question.ts"
-import { appendEvent, patchReadme, type Task } from "../../src/core/task/store.ts"
-import { recordWithoutIndependentJudge } from "../../src/core/verification.ts"
+import { patchReadme, type Task } from "../../src/core/task/store.ts"
 import { type Ctx, realCtx } from "../../src/ctx.ts"
 import { type TaskDetail, taskSummary } from "../../src/server/api.ts"
 import { taskDetail } from "../../src/server/api-detail.ts"
@@ -131,7 +131,7 @@ const every = (value: boolean) => ({
 function headerLine(detail: TaskDetail): string {
   const view = stageView(detail, "verify")
   if (view === null) throw new Error("No Verify page")
-  return stopMeta(detail, view, { callsLeft: 0, idle: false })
+  return stopMeta(detail, view, false)
 }
 
 /** Past the two seconds every notice is held for. */
@@ -150,14 +150,9 @@ async function finish(w: World, verify: Task) {
   await patchReadme(w.ctx, verify, { base: await w.git("rev-parse", "HEAD") })
   await writeFile(join(w.cwd, "app.ts"), "export const one = 2\n")
   const built = await w.load(verify.slug)
-  for (const { id } of (await proofOf(w.ctx, built)).steps)
-    unwrap(await runStep(w.ctx, built, [id], "true"))
-  await recordWithoutIndependentJudge(w.ctx, built)
-  await appendEvent(w.ctx, verify, {
-    event: "verify_result",
-    passed: true,
-    independent: false,
-  })
+  for (const { n } of await doneMeansOf(w.ctx, built))
+    unwrap(await provePoint(w.ctx, built, n, "true"))
+  unwrap(await openReview(w.ctx, built))
   unwrap(await taskDetail(w.ctx, idOf(w, verify)))
   return w.load(verify.slug)
 }

@@ -22,14 +22,7 @@ const WAITING = {
   task: { id: 'repo~demo', slug: 'demo', title: 'Version flag', kind: 'Feature', stage: 'plan' },
   track: trackAt('plan'),
   gate: { target: '01-plan.md', minutes: 12, cockpit: APP_LINK },
-  build: {
-    slices: [
-      { n: 1, title: 'One step registry', done: 1, total: 3 },
-      { n: 2, title: 'Config and models', done: 0, total: 4 },
-    ],
-  },
-  quality: [{ step: 'security', state: 'fixing', open: 1 }],
-  helpers: [{ id: 's2-ab', role: 'slice', model: 'sonnet', line: 'T4: writing the carry-over test', minutes: 1 }],
+  helpers: [{ id: 's2-ab', role: null, model: 'sonnet', line: 'writing the carry-over test', minutes: 1 }],
   review: { name: 'Codex', model: 'gpt-6.1-sol', state: 'done', findings: 10, line: null },
   needs_you: { words: 'Plan waits for your approval' },
 }
@@ -42,7 +35,7 @@ const NO_TASK = { ok: true, task: null }
 const NOW = 1_800_000_000_000
 const MIN = 60_000
 const row = (id: string, title: string, words: string, extra: any = {}) => ({
-  id, title, project: 'shop-api', words, since: null, link: null, command: null, agent: null, pr: null, progress: null, ...extra,
+  id, title, project: 'shop-api', words, since: null, link: null, command: null, agent: null, pr: null, ...extra,
 })
 const EMPTY_BOARD = { needs: { rows: [], count: 0 }, running: { rows: [], count: 0 }, prs: { rows: [], count: 0 }, home: null }
 const BOARD = {
@@ -55,7 +48,7 @@ const BOARD = {
     count: 4,
   },
   running: {
-    rows: [row('p~search', 'Search index', 'Building step 3 of 5', { agent: 'Codex', progress: { done: 9, total: 17 } })],
+    rows: [row('p~search', 'Search index', 'Building', { agent: 'Codex' })],
     count: 1,
   },
   prs: { rows: [row('p~orders', 'Order history paging', 'Pull request · open · checks passed', { pr: { number: 418, url: 'https://github.com/o/r/pull/418', readAt: 0 } })], count: 1 },
@@ -184,15 +177,49 @@ function textOf(node: any): string {
 }
 const bandText = async (ui: any) => textOf(await ui.find({ type: 'Box', key: 'ql-band' }))
 const leafText = async (ui: any, text: string) => (await ui.findAll({ type: 'Text' })).filter((row: any) => row.text?.trim() === text).at(-1)
-const SAMPLE_BUILD = {
-  ...at('implement'),
-  task: { ...WAITING.task, title: 'Flag', stage: 'implement' },
-  quality: [],
-  build: { slices: [
-    { n: 1, title: 'Registry', done: 2, total: 2 },
-    { n: 2, title: 'Models', done: 1, total: 3 },
-  ] },
-}
+const DOING = 'Writing the test for the import of old carts'
+const SAMPLE_BUILD = { ...at('implement'), doing: DOING }
+
+test('a build says what its agent is at beside the task, cut to the width, and whole in the pane', async ($, on) => {
+  const { world: seen } = world(on, SAMPLE_BUILD)
+  reports(on, { model: 'claude-opus-5-6', percent: 42 })
+  await start($)
+  const wide = await band($, 120)
+  expect(await bandText(wide)).toMatch(new RegExp(`^QL ○ Implement · Version flag +${DOING}  Opus 5\\.6 · 42 % context  d: Details$`))
+  await wide.unmount()
+  const narrow = await band($, 60)
+  expect(await bandText(narrow)).toMatch(/^QL ○ Implement +Writing the test for the i…  d: Details$/)
+  await narrow.unmount()
+  const long = `${DOING}, then the one for a cart whose customer was deleted`
+  seen.report = { ...SAMPLE_BUILD, doing: long }
+  await start($)
+  const ui = await band($)
+  expect(await bandText(ui)).toMatch(/· Version flag +Writing the test.*…  d: Details$/)
+  expect((await bandText(ui)).length).toBe(95)
+  await ui.unmount()
+  const details = await pane($)
+  expect(await leafText(details, long)).toBeDefined()
+  await details.unmount()
+})
+
+test("an older QualityLayer's report still draws: its steps, counts and security review are left out", async ($, on) => {
+  const older = {
+    build: { slices: [{ n: 1, title: 'One step registry', done: 1, total: 3 }] },
+    progress: { words: { place: 'step 1 of 1 · task 2 of 3 (T2)' } },
+    quality: [{ step: 'security', state: 'fixing', open: 1 }],
+  }
+  const { world: seen } = world(on, { ...at('implement'), ...older })
+  seen.board = boardAnswer({ ...EMPTY_BOARD, running: { rows: [{ ...BOARD.running.rows[0], progress: { done: 9, total: 17 } }], count: 1 } })
+  await start($)
+  const ui = await band($)
+  expect(await leafText(ui, 'Agents are building')).toBeDefined()
+  await ui.unmount()
+  await $.command.run({ command: 'task-pane' } as any)
+  const details = await pane($)
+  expect(await details.find({ type: 'Text', text: /One step registry|Security|9\/17|1\/3/ })).toBeUndefined()
+  await details.unmount()
+  expect(seen.toasts).toEqual([])
+})
 
 test('the step is bold, QL is dim, the title is normal, and a whole request wins over a long title', async ($, on) => {
   world(on, { ...WAITING, task: { ...WAITING.task, title: 'A very long title that must yield to the approval request' } })
@@ -214,23 +241,6 @@ test('the step is bold, QL is dim, the title is normal, and a whole request wins
       expect(title.props.dimColor).toBeUndefined()
     }
     expect(await ui.find({ type: 'Text', text: '▎' })).toBeUndefined()
-    await ui.unmount()
-  }
-})
-
-test('100 and 60 columns retain the step, measured task count, distinct bar glyphs and Details', async ($, on) => {
-  world(on, SAMPLE_BUILD)
-  await start($)
-  for (const columns of [100, 60]) {
-    const ui = await band($, columns)
-    const text = await bandText(ui)
-    expect(text.length).toBe(columns - 5)
-    expect(text).toContain(columns === 100 ? '1 of 2 steps' : '1/2 steps')
-    expect(text).toContain(columns === 100 ? '━━━━━━···· 3/5 tasks' : '━━━·· 3/5 tasks')
-    expect(text).toContain('d: Details')
-    expect(await ui.find({ type: 'Text', text: '↑' })).toBeUndefined()
-    if (columns === 60) expect(text).not.toContain('Flag')
-    console.log(`BAND ${columns}: ${text}`)
     await ui.unmount()
   }
 })
@@ -268,16 +278,6 @@ test('the model and the context use stand quietly before Details, and follow eac
   await ui.unmount()
 })
 
-test('the task comes first: a narrow band leaves the model and context out', async ($, on) => {
-  world(on, SAMPLE_BUILD)
-  reports(on, { model: 'claude-opus-5-6', percent: 42 })
-  await start($)
-  const ui = await band($, 60)
-  expect(await bandText(ui)).toContain('3/5 tasks')
-  expect(await bandText(ui)).not.toContain('context')
-  await ui.unmount()
-})
-
 test("a person's own status line stays as it is and the band does not repeat it", async ($, on) => {
   world(on, WAITING)
   reports(on, { model: 'claude-opus-5-6', percent: 42 })
@@ -307,74 +307,7 @@ test('Details is a plain secondary button and pressing it opens the existing pan
   }
 })
 
-test('a recorded increase shows the cue for exactly 900 ms, without a progress toast or shifting cells', async ($, on) => {
-  const { world: seen, clock } = world(on, SAMPLE_BUILD)
-  await start($)
-  const ui = await band($, 60)
-  const resting = await bandText(ui)
-  expect(resting).not.toContain('↑')
-  seen.report = { ...SAMPLE_BUILD, build: { slices: [SAMPLE_BUILD.build.slices[0], { ...SAMPLE_BUILD.build.slices[1], done: 2 }] } }
-  await clock.advance(5000)
-  expect(await bandText(ui)).toContain('━━━━· 4/5 tasks ↑')
-  expect((await bandText(ui)).indexOf('d: Details')).toBe(resting.indexOf('d: Details'))
-  await clock.advance(899)
-  expect(await bandText(ui)).toContain('↑')
-  await clock.advance(1)
-  expect(await bandText(ui)).not.toContain('↑')
-  expect(seen.toasts).toEqual([])
-  await ui.unmount()
-})
-
-test('equal or lower counts, changed totals, another task, and a stage change never raise a cue', async ($, on) => {
-  const { world: seen } = world(on, SAMPLE_BUILD)
-  await start($)
-  const ui = await band($)
-  for (const report of [
-    SAMPLE_BUILD,
-    { ...SAMPLE_BUILD, build: { slices: [{ n: 1, title: 'Models', done: 2, total: 5 }] } },
-    { ...SAMPLE_BUILD, build: { slices: [{ n: 1, title: 'Models', done: 4, total: 6 }] } },
-    { ...SAMPLE_BUILD, task: { ...SAMPLE_BUILD.task, id: 'repo~other' }, build: { slices: [{ n: 1, title: 'Models', done: 5, total: 6 }] } },
-    { ...at('verify'), quality: [] },
-    { ...SAMPLE_BUILD, build: { slices: [{ n: 1, title: 'Models', done: 5, total: 5 }] } },
-  ]) {
-    seen.report = report
-    await start($)
-    expect(await bandText(ui)).not.toContain('↑')
-  }
-  await ui.unmount()
-})
-
-test('a pending cue clears immediately on a stage change and an older timeout cannot clear a newer cue', async ($, on) => {
-  const { world: seen, clock } = world(on, SAMPLE_BUILD)
-  await start($)
-  const ui = await band($)
-  const increased = { ...SAMPLE_BUILD, build: { slices: [SAMPLE_BUILD.build.slices[0], { ...SAMPLE_BUILD.build.slices[1], done: 2 }] } }
-  seen.report = increased
-  await start($)
-  expect(await bandText(ui)).toContain('↑')
-  await clock.advance(500)
-  seen.report = { ...increased, build: { slices: [SAMPLE_BUILD.build.slices[0], { ...SAMPLE_BUILD.build.slices[1], done: 3 }] } }
-  await start($)
-  await clock.advance(400)
-  expect(await bandText(ui)).toContain('↑')
-  seen.report = { ...at('verify'), quality: [] }
-  await start($)
-  expect(await bandText(ui)).not.toContain('↑')
-  await ui.unmount()
-})
-
-test('the static progress setting disables the cue', { options: { progressCue: false } }, async ($, on) => {
-  const { world: seen } = world(on, SAMPLE_BUILD)
-  await start($)
-  seen.report = { ...SAMPLE_BUILD, build: { slices: [SAMPLE_BUILD.build.slices[0], { ...SAMPLE_BUILD.build.slices[1], done: 2 }] } }
-  await start($)
-  const ui = await band($)
-  expect(await bandText(ui)).toContain('4/5 tasks')
-  expect(await bandText(ui)).not.toContain('↑')
-  await ui.unmount()
-})
-
-test('every failed status read replaces stale progress with a red row and Details, then recovers without a cue', async ($, on) => {
+test('every failed status read replaces the stale line with a red row and Details, then recovers', async ($, on) => {
   const { world: seen } = world(on, SAMPLE_BUILD)
   on('config.list', () => ({ value: [{ key: 'theme', value: 'light' }] }))
   await start($)
@@ -386,7 +319,7 @@ test('every failed status read replaces stale progress with a red row and Detail
     await start($)
     expect(await bandText(ui)).toMatch(/^QL · Status unavailable\s+d: Details$/)
     expect((await leafText(ui, 'Status unavailable'))?.props.color).toBe('#c9292f')
-    expect(await bandText(ui)).not.toMatch(/tasks|step |↑/)
+    expect(await bandText(ui)).not.toContain('Writing')
     await ui.press({ key: 'ql-details' })
     const details = await pane($)
     expect(await details.find({ type: 'Text', text: /qualitylayer status/ })).toBeDefined()
@@ -394,10 +327,8 @@ test('every failed status read replaces stale progress with a red row and Detail
     seen.fail = false
     seen.exitCode = 0
     seen.stdout = null
-    seen.report = { ...SAMPLE_BUILD, build: { slices: [{ n: 1, title: 'Models', done: 4, total: 5 }] } }
     await start($)
-    expect(await bandText(ui)).toContain('4/5 tasks')
-    expect(await bandText(ui)).not.toContain('↑')
+    expect(await bandText(ui)).toContain('Writing the test')
   }
   await ui.unmount()
 })
@@ -425,26 +356,6 @@ test('the Plan is neutral while idle and blue only while its model turn runs', a
   expect((await leafText(ui, '○ Plan'))?.props.color).toBeUndefined()
   await ui.redraw({ hasSurvey: false, isWorking: true, maxRows: 10, bodyColumns: 95 } as any)
   expect((await leafText(ui, '○ Plan'))?.props.color).toBe('#5da3e5')
-  expect(await bandText(ui)).not.toMatch(/tasks|↑/)
-  await ui.unmount()
-})
-
-test('unknown or zero task totals show no bar, and Verify never shows build progress', async ($, on) => {
-  const { world: seen } = world(on, at('implement'))
-  await start($)
-  const ui = await band($, 60)
-  for (const report of [
-    { ...at('implement'), build: null },
-    { ...at('implement'), build: { slices: [] } },
-    { ...at('implement'), build: { slices: [{ n: 1, title: 'Models', done: 0, total: 0 }] } },
-    at('verify'),
-  ]) {
-    seen.report = report
-    await start($)
-    expect(await bandText(ui)).not.toMatch(/━|tasks|↑/)
-    expect(await ui.find({ key: 'ql-details' })).toBeDefined()
-  }
-  expect(await bandText(ui)).toContain('Agents are checking')
   await ui.unmount()
 })
 
@@ -507,7 +418,7 @@ test('every task state fits both terminal widths, with the recorded meaning and 
   const cases = [
     { report: at('plan'), step: '○ Plan', ink: undefined, words: 'Version flag' },
     { report: WAITING, step: '○ Plan', ink: '#f7b23b', words: 'Waits for your approval' },
-    { report: SAMPLE_BUILD, step: '○ Implement', ink: '#5da3e5', words: '3/5 tasks' },
+    { report: SAMPLE_BUILD, step: '○ Implement', ink: '#5da3e5', words: 'Writing the test' },
     { report: at('verify'), step: '○ Verify', ink: '#5da3e5', words: 'Agents are checking' },
     { report: { ...at('verify'), gate: { ...WAITING.gate, target: 'final' }, needs_you: YOURS }, step: '○ Verify', ink: '#f7b23b', words: 'Waits for your review' },
     { report: { ...at('plan'), question: 'Keep?', needs_you: YOURS }, step: '○ Plan', ink: '#f7b23b', words: 'the agent asks next: Keep?' },
@@ -520,7 +431,6 @@ test('every task state fits both terminal widths, with the recorded meaning and 
       expect((await leafText(ui, sample.step))?.props.color).toBe(sample.ink)
       expect(await bandText(ui)).toContain(sample.words)
       expect((await bandText(ui)).length).toBe(columns - 5)
-      if (sample.report.task?.stage !== 'implement') expect(await bandText(ui)).not.toMatch(/━|tasks|↑/)
       await ui.unmount()
     }
     seen.report = NO_TASK
@@ -532,34 +442,28 @@ test('every task state fits both terminal widths, with the recorded meaning and 
   }
 })
 
-test('a failed first read shows the error row, and a later failure cancels an already visible cue', async ($, on) => {
-  const { world: seen, clock } = world(on, SAMPLE_BUILD)
+test('a failed first read shows the error row, and so does a later failure', async ($, on) => {
+  const { world: seen } = world(on, SAMPLE_BUILD)
   seen.exitCode = 1
   await start($)
   const ui = await band($, 60)
   expect(await bandText(ui)).toContain('Status unavailable')
   seen.exitCode = 0
   await start($)
-  expect(await bandText(ui)).not.toContain('↑')
-  seen.report = { ...SAMPLE_BUILD, build: { slices: [SAMPLE_BUILD.build.slices[0], { ...SAMPLE_BUILD.build.slices[1], done: 2 }] } }
-  await start($)
-  expect(await bandText(ui)).toContain('↑')
+  expect(await bandText(ui)).toContain('Writing the test')
   seen.exitCode = 1
   await start($)
-  expect(await bandText(ui)).not.toMatch(/↑|tasks|steps/)
-  await clock.advance(900)
   expect(await bandText(ui)).toContain('Status unavailable')
   await ui.unmount()
 })
 
-test('long build needs keep their kind and full wording in Details, with no bar or cue', async ($, on) => {
-  const what = 'A login for the integration environment before the remaining slice can complete its validation'
+test('long build needs keep their kind and full wording in Details', async ($, on) => {
+  const what = 'A login for the integration environment before the remaining work can be validated'
   world(on, { ...SAMPLE_BUILD, needs: [{ for: 'T14', what, waiting: true }], needs_you: YOURS })
   await start($)
   const ui = await band($, 60)
   expect(await bandText(ui)).toContain('the build waits for you:')
   expect(await bandText(ui)).toContain('…')
-  expect(await bandText(ui)).not.toMatch(/━|tasks|↑/)
   expect((await bandText(ui)).length).toBe(55)
   await ui.press({ key: 'ql-details' })
   const details = await pane($)
@@ -572,36 +476,18 @@ test('valid JSON with an invalid status shape is unavailable and cannot poison t
   const { world: seen } = world(on, SAMPLE_BUILD)
   await start($)
   const ui = await band($, 60)
-  for (const report of [{}, false, [], { ok: false, task: null }, { ...SAMPLE_BUILD, quality: null }]) {
+  for (const report of [{}, false, [], { ok: false, task: null }, { ...SAMPLE_BUILD, helpers: null }, { ...SAMPLE_BUILD, doing: 7 }]) {
     seen.report = report
     await start($)
     expect(await bandText(ui)).toContain('Status unavailable')
     seen.report = SAMPLE_BUILD
     await start($)
-    expect(await bandText(ui)).toContain('3/5 tasks')
-    expect(await bandText(ui)).not.toContain('↑')
+    expect(await bandText(ui)).toContain('Writing the test')
   }
   await ui.unmount()
 })
 
-test('a cue left in session state by a reload is cleared on the first read, including static mode', { options: { progressCue: false } }, async ($, on) => {
-  world(on, SAMPLE_BUILD)
-  let staleCue: unknown = { task: SAMPLE_BUILD.task.id, version: 3 }
-  let version = 0
-  on('state.get', { plugin: 'qualitylayer', key: 'snapshot' }, () => ({ value: { value: { ...SAMPLE_BUILD, boundSession: SESSION }, version: 0 } }))
-  on('state.get', { plugin: 'qualitylayer', key: 'progressCue' }, () => ({ value: { value: staleCue, version } }))
-  on('state.set', { plugin: 'qualitylayer', key: 'progressCue' }, (_$: any, e: any) => {
-    staleCue = e.value
-    return { value: { isSet: true, version: ++version } }
-  })
-  await start($)
-  const ui = await band($)
-  expect(await bandText(ui)).toContain('3/5 tasks')
-  expect(await bandText(ui)).not.toContain('↑')
-  await ui.unmount()
-})
-
-test('the pane shows the kind, the three stages, the steps of the build with bars, the security review, subagents and the second opinion', async ($, on) => {
+test('the pane shows the kind, the three stages, subagents and the second opinion', async ($, on) => {
   world(on, { ...at('verify') })
   await start($)
   await $.command.run({ command: 'task-pane' } as any)
@@ -609,28 +495,14 @@ test('the pane shows the kind, the three stages, the steps of the build with bar
     const ui = await pane($, surface)
     expect(await ui.find({ type: 'Text', text: /Feature · Verify/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /✓ Implement/ })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: /One step registry/ })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: /^━{3}$/ })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: /^ 1\/3$/ })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: /Security review.*1 to fix/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /writing the carry-over test/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /10 findings/ })).toBeDefined()
     await ui.unmount()
   }
 })
 
-test('a security review that is off for the task is not listed', async ($, on) => {
-  world(on, { ...at('verify'), quality: [{ step: 'security', state: 'off' }] })
-  await start($)
-  await $.command.run({ command: 'task-pane' } as any)
-  const ui = await pane($)
-  expect(await ui.find({ type: 'Text', text: /One step registry/ })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: /Security/ })).toBeUndefined()
-  await ui.unmount()
-})
-
 test('a bug takes the same three steps, with its kind named', async ($, on) => {
-  world(on, { ...at('plan'), task: { ...WAITING.task, title: 'Pager crash', kind: 'Bug fix', stage: 'plan' }, build: null, quality: [] })
+  world(on, { ...at('plan'), task: { ...WAITING.task, title: 'Pager crash', kind: 'Bug fix', stage: 'plan' } })
   await start($)
   await $.command.run({ command: 'task-pane' } as any)
   const ui = await pane($)
@@ -641,7 +513,7 @@ test('a bug takes the same three steps, with its kind named', async ($, on) => {
 })
 
 test('a shipped task stands on Verify with every step done', async ($, on) => {
-  world(on, { ...at('shipped'), build: null, quality: [] })
+  world(on, { ...at('shipped') })
   await start($)
   const ui = await band($)
   expect(await leafText(ui, '○ Verify')).toBeDefined()
@@ -720,29 +592,6 @@ test('the band goes at the first refresh after the gate was decided in the App',
   await ui.unmount()
 })
 
-test('a build shows its step and a task-labelled bar, and no checkpoint', async ($, on) => {
-  world(on, {
-    ...at('implement'),
-    build: {
-      slices: [
-        { n: 1, title: 'One step registry', done: 2, total: 2 },
-        { n: 2, title: 'Config and models', done: 1, total: 3 },
-      ],
-    },
-  })
-  await start($)
-  const ui = await band($)
-  expect(await leafText(ui, '○ Implement')).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: /1 of 2 steps/ })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: /checkpoint/ })).toBeUndefined()
-  expect(await ui.find({ type: 'Text', text: /^━{6}$/ })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: /^·{4}$/ })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: /3\/5 tasks/ })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: /Waits for you/ })).toBeUndefined()
-  expect(await ui.find({ type: 'Text', text: /\/ql-app/ })).toBeUndefined()
-  await ui.unmount()
-})
-
 /** Routine work has a neutral ground; the step carries the semantic ink. */
 const colours = async (ui: any) => {
   const tints = (await ui.findAll({ type: 'Box' })).map((box: any) => box.props.backgroundColor).filter(Boolean)
@@ -751,10 +600,7 @@ const colours = async (ui: any) => {
 }
 
 test("the band takes the App's colours for Claude Code's theme: blue while agents build, amber on your turn, named colours for ANSI", async ($, on) => {
-  const { world: seen, clock } = world(on, {
-    ...at('implement'),
-    build: { slices: [{ n: 1, title: 'One step registry', done: 1, total: 3 }] },
-  })
+  const { world: seen, clock } = world(on, SAMPLE_BUILD)
   let setting = 'dark'
   on('config.list', () => ({ value: [{ key: 'theme', value: setting }] }))
   await start($)
@@ -767,7 +613,6 @@ test("the band takes the App's colours for Claude Code's theme: blue while agent
   await clock.advance(5000)
   const yours = await band($)
   expect(await colours(yours)).toEqual({ tint: '#fff4dc', ink: '#9d6607' })
-  expect(await yours.find({ type: 'Text', text: /━/ })).toBeUndefined()
   await yours.unmount()
 
   setting = 'dark-ansi'
@@ -777,66 +622,12 @@ test("the band takes the App's colours for Claude Code's theme: blue while agent
   await named.unmount()
 })
 
-test('a narrow band gives up the title, and keeps the stage, the steps and the bar', async ($, on) => {
-  world(on, {
-    ...at('implement'),
-    task: { ...WAITING.task, stage: 'implement', title: 'Document header and team asks' },
-    build: {
-      slices: [
-        { n: 1, title: 'One step registry', done: 2, total: 2 },
-        { n: 2, title: 'Config and models', done: 1, total: 3 },
-      ],
-    },
-  })
-  await start($)
-  const narrow = await band($, 60)
-  expect(await bandText(narrow)).toContain('QL ○ Implement 1/2 steps')
-  expect(await bandText(narrow)).not.toContain('Document')
-  expect(await narrow.find({ type: 'Text', text: /3\/5 tasks/ })).toBeDefined()
-  await narrow.unmount()
-})
-
-/**
- * The report's progress during a build. The band takes the task from it and counts the finished
- * slices itself, as the App's Implement page does: the fixture's two slices are both unfinished.
- */
-const PROGRESS = { words: { place: 'step 3 of 10 · task 4 of 7 (T13)' } }
-
-test('wide bands show the build place; smaller bands keep the steps and measured count', async ($, on) => {
-  world(on, { ...at('implement'), progress: PROGRESS })
-  await start($)
-  const wide = await $.ui.mount({
-    plugin: 'qualitylayer',
-    surface: 'terminal',
-    component: 'AbovePrompt',
-    props: { hasSurvey: false, isWorking: false, maxRows: 10, bodyColumns: 200 } as any,
-  } as any)
-  expect(await bandText(wide)).toContain('QL ○ Implement · Version flag · 0 of 2 steps · task 4 of 7 (T13)')
-  expect(await bandText(wide)).not.toContain('step 3 of 10')
-  expect(await bandText(wide)).not.toMatch(/min left|checkpoint/)
-  await wide.unmount()
-  const ui = await band($)
-  expect(await bandText(ui)).toContain('0 of 2 steps')
-  expect(await bandText(ui)).toContain('1/7 tasks')
-  await ui.unmount()
-})
-
-test('the pane gives the build its place, with no time left or minutes', async ($, on) => {
-  world(on, { ...at('implement'), progress: PROGRESS })
-  await start($)
-  await $.command.run({ command: 'task-pane' } as any)
-  const ui = await pane($)
-  expect(await ui.find({ type: 'Text', text: /^0 of 2 steps · task 4 of 7 \(T13\)$/ })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: / min$|min left/ })).toBeUndefined()
-  await ui.unmount()
-})
-
 test('during the build the band never names a question, even a stale one', async ($, on) => {
-  const { world: seen } = world(on, { ...at('implement'), progress: PROGRESS, question: 'Approve the Plan?' })
+  const { world: seen } = world(on, { ...SAMPLE_BUILD, question: 'Approve the Plan?' })
   await start($)
   const ui = await band($)
   expect(await ui.find({ type: 'Text', text: /asks next|Approve the Plan/ })).toBeUndefined()
-  expect(await ui.find({ type: 'Text', text: /0 of 2 steps/ })).toBeDefined()
+  expect(await leafText(ui, DOING)).toBeDefined()
   await ui.unmount()
   seen.report = { ...at('verify'), question: 'Approve the Plan?' }
   await start($)
@@ -849,8 +640,7 @@ test('during the build the band never names a question, even a stale one', async
 test('a need of the build is kept for Verify while agents build, said at once when it is yours, and plainly once the build waits for it', async ($, on) => {
   const { world: seen } = world(on, {
     ...at('implement'),
-    progress: PROGRESS,
-    needs: [{ for: 'T14', what: 'A Stripe test key for slice 4', waiting: false }],
+    needs: [{ for: 'T14', what: 'A Stripe test key', waiting: false }],
   })
   await start($)
   const kept = await band($)
@@ -859,18 +649,17 @@ test('a need of the build is kept for Verify while agents build, said at once wh
   await kept.unmount()
   seen.report = {
     ...at('implement'),
-    progress: PROGRESS,
-    needs: [{ for: 'T14', what: 'A Stripe test key for slice 4', waiting: false }],
+    needs: [{ for: 'T14', what: 'A Stripe test key', waiting: false }],
     needs_you: YOURS,
   }
   await start($)
   const ui = await band($)
-  expect(await leafText(ui, 'needs you: A Stripe test key for slice 4 (T14) · the build goes on')).toBeDefined()
+  expect(await leafText(ui, 'needs you: A Stripe test key (T14) · the build goes on')).toBeDefined()
   await ui.unmount()
-  seen.report = { ...at('implement'), needs: [{ for: 'T14', what: 'A Stripe test key for slice 4', waiting: true }], needs_you: YOURS }
+  seen.report = { ...at('implement'), needs: [{ for: 'T14', what: 'A Stripe test key', waiting: true }], needs_you: YOURS }
   await start($)
   const waits = await band($)
-  expect(await leafText(waits, 'the build waits for you: A Stripe test key for slice 4')).toBeDefined()
+  expect(await leafText(waits, 'the build waits for you: A Stripe test key')).toBeDefined()
   await waits.unmount()
 })
 
@@ -924,14 +713,6 @@ test('an open question, gate or need keeps the band on needs you, whatever the r
   expect(await leafText(need, 'needs you: A Stripe test key (T14) · the build goes on')).toBeDefined()
   expect(await bandText(need)).not.toContain('working')
   await need.unmount()
-})
-
-test('a build that has not planned its steps says that agents are building', async ($, on) => {
-  world(on, { ...at('implement'), build: null })
-  await start($)
-  const ui = await band($)
-  expect(await leafText(ui, 'Agents are building')).toBeDefined()
-  await ui.unmount()
 })
 
 test('verify with no gate open says that agents are checking', async ($, on) => {
@@ -1003,57 +784,46 @@ test("the band names the question the agent asks next, in place of a count, and 
   await again.unmount()
 })
 
-test('a toast tells when a gate opens, once, and when the security review needs a fix', async ($, on) => {
-  const { world: seen, clock } = world(on, { ...WAITING, gate: null, quality: [] })
+test('a toast tells when a gate opens, once', async ($, on) => {
+  const { world: seen, clock } = world(on, { ...WAITING, gate: null })
   await start($)
   expect(seen.toasts).toEqual([])
-  seen.report = { ...WAITING, quality: [] }
+  seen.report = { ...WAITING }
   await clock.advance(5000)
   await clock.advance(5000)
   expect(seen.toasts).toHaveLength(1)
   expect(seen.toasts[0]).toBe('QualityLayer: the Plan waits for your approval in the App')
-  seen.report = WAITING
-  await clock.advance(5000)
-  expect(seen.toasts).toHaveLength(2)
-  expect(seen.toasts[1]).toBe('QualityLayer: security review found 1 to fix')
 })
 
 test('a toast says that the final review waits for your review, without the retired words', async ($, on) => {
-  const { world: seen, clock } = world(on, { ...at('verify'), quality: [] })
+  const { world: seen, clock } = world(on, { ...at('verify') })
   await start($)
   // Approvals given in this chat name no other place.
   const task = { ...at('verify').task, approvals: 'terminal' }
-  seen.report = { ...at('verify'), task, quality: [], gate: { ...WAITING.gate, target: 'final' } }
+  seen.report = { ...at('verify'), task, gate: { ...WAITING.gate, target: 'final' } }
   await clock.advance(5000)
   expect(seen.toasts).toEqual(['QualityLayer: the change waits for your review'])
   for (const toast of seen.toasts) expect(toast).not.toMatch(/judge|gate|helper|verdict|stopped/i)
 })
 
 test('a gate with a name the band does not know is told in step words, never a file name', async ($, on) => {
-  const { world: seen, clock } = world(on, { ...at('plan'), quality: [] })
+  const { world: seen, clock } = world(on, { ...at('plan') })
   await start($)
-  seen.report = { ...at('plan'), quality: [], gate: { target: '05-amend.md', minutes: 1, cockpit: null } }
+  seen.report = { ...at('plan'), gate: { target: '05-amend.md', minutes: 1, cockpit: null } }
   await clock.advance(5000)
   expect(seen.toasts.at(-1)).toBe('QualityLayer: a review waits for you in the App')
   for (const toast of seen.toasts) expect(toast).not.toMatch(/\.md/)
 })
 
-test('the pane keeps to the App\'s words: no glyph for a wait, no checkpoint, Checked by agents, Agents working', async ($, on) => {
+test('the pane keeps to the App\'s words: no glyph for a wait, Agents working', async ($, on) => {
   world(on, { ...WAITING, task: { ...WAITING.task, stage: 'verify' }, track: trackAt('verify'), helpers: [{ id: 'j', role: 'judge', model: null, line: 'reading the diff', minutes: 2 }, { id: 'h', role: null, model: null, line: 'a test', minutes: 1 }] })
   await start($)
   await $.command.run({ command: 'task-pane' } as any)
   const ui = await pane($)
   expect(await ui.find({ type: 'Text', text: /^Waits for your approval · 12 min$/ })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: /^Checked by agents$/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /^Agents working$/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /^final check · reading the diff/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /^agent · a test/ })).toBeDefined()
-  // The step's own row (the innermost Box that holds its title) is its mark, title and bar only.
-  const rows = (await ui.findAll({ type: 'Box' })).map((row: any) => JSON.stringify(row.children))
-  const slice = rows.filter((row: string) => row.includes('Config and models')).sort((a, b) => a.length - b.length)[0]
-  expect(slice).toMatch(/0\/4/)
-  expect(slice).not.toMatch(/checkpoint/)
-  expect(slice).not.toMatch(/One step registry/)
   for (const retired of [/⏸|◆/, /Quality pass|Subagents|helper|judge/i]) {
     expect(await ui.find({ type: 'Text', text: retired })).toBeUndefined()
   }
@@ -1181,7 +951,6 @@ test('the mod adds no status line of its own, and only reads the CLI about its o
 test('Plan review work never asks for approval until the CLI says it is the person’s turn', async ($, on) => {
   const reviewing = {
     ...WAITING,
-    quality: [],
     helpers: [],
     waiting_on: { kind: 'agent', reason: 'review', since: 1 },
     review: { ...WAITING.review, state: 'running' },
@@ -1284,7 +1053,6 @@ test('the pane lists All tasks in three parts with ages, links, +N more, and eve
   expect(await ui.find({ type: 'Text', text: '  +1 more' })).toBeDefined()
   expect(await ui.find({ type: 'Link', props: { href: 'http://127.0.0.1:41888/#/task/p~refund' } })).toBeDefined()
   expect(await ui.find({ type: 'Link', props: { label: '#418' } })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: '9/17' }) ?? await ui.find({ type: 'Text', text: ' 9/17' })).toBeDefined()
   await ui.press({ key: 'ql-fold-needs' })
   expect(await ui.find({ type: 'Button', key: 'ql-fold-needs', props: { label: '▸ Needs you · 4' } })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: '  +1 more' })).toBeUndefined()

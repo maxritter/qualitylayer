@@ -5,7 +5,6 @@ import { useMemo } from "react"
 import { headingSlug } from "../../core/docs/anchor.ts"
 import { type StepFile, stepCopy } from "./copy-out.ts"
 import { type PlainBlock, toBlocks } from "./doc-blocks.ts"
-import { detailKeysOf } from "./doc-folds.ts"
 import { stripFrontmatter } from "./doc-markdown.ts"
 import { type Fold, foldDocument, glanceKind, withoutSections } from "./folding.ts"
 
@@ -24,14 +23,12 @@ export function useReaderDocument({
   markdown,
   hide,
   unfolded,
-  dimmed,
   drawsArtifacts,
   stepFile,
 }: {
   markdown: string
   hide: readonly string[] | undefined
   unfolded: boolean
-  dimmed: ReadonlySet<string> | undefined
   drawsArtifacts: boolean
   stepFile: StepFile | undefined
 }) {
@@ -54,7 +51,6 @@ export function useReaderDocument({
       ? { blocks: shown, folds: [] as Fold[] }
       : foldDocument(shown)
   }, [markdown, plain, hide, unfolded])
-  const detailKeys = useMemo(() => detailKeysOf(blocks, dimmed), [blocks, dimmed])
   const passageSections = useMemo(() => passageSectionsOf(plain), [plain])
-  return { copied, blocks, folds, detailKeys, passageSections }
+  return { copied, blocks, folds, passageSections }
 }

@@ -1,6 +1,4 @@
 import type { Ctx } from "../../ctx.ts"
-import { confirmQuestionOf } from "../confirm-ask.ts"
-import { flattenItems, openCount, targetOf } from "../items.ts"
 import { describePictured } from "../ship/pr-body.ts"
 import { pictureLink } from "../ship/pr-pictures.ts"
 import { pullRequestPossible } from "../ship/pull-request.ts"
@@ -11,7 +9,6 @@ import {
   PLAN_APPROVAL_QUESTION_ID,
   TERMINAL_YOUR_TURN,
 } from "../task/chat-questions.ts"
-import { taskItems } from "../task/items.ts"
 import type { Question } from "../task/question.ts"
 import { approvesInAgent } from "../task/sides.ts"
 import type { Task } from "../task/store.ts"
@@ -24,45 +21,10 @@ import {
   readGate,
 } from "./gate-types.ts"
 
-export const AGREE = "Agree"
-export const CHANGE = "Change"
-/** A Your call's two options, labelled as the App's card labels them. */
-export const CALL_LETTERS = ["A", "B"] as const
 export const APPROVE = "Approve"
 export const REQUEST_CHANGES = "Request changes"
 export const CONFIRMED = "Confirmed"
 export const NOT_YET = "Not yet"
-
-/**
- * What a point only the person can confirm asks in the chat: one short question in the second
- * person, the judge's own or built from the line it wrote (or the Plan's). The point's title alone
- * ("A session on Fable 5.1 is priced like the other Claude models") left a person asking what the
- * question was; the judge's paragraph about it is the lead, never the question.
- */
-function confirmQuestion(item: { kind: string; what: string; ask?: string }): string | null {
-  return item.kind !== "confirm" ? null : confirmQuestionOf(item.ask ?? "", item.what)
-}
-
-/** The lead under a chat question: its context, without the words the question already says. */
-function leadOf(item: { why?: string; ask?: string }): string {
-  const why = item.why ?? ""
-  const said = (item.ask ?? "").trim()
-  return said !== "" && why.startsWith(said) ? why.slice(said.length).trim() : why
-}
-
-function choicesForItem(item: {
-  kind: string
-  call?: { options: readonly string[] }
-}): ChatQuestion["choices"] {
-  if (item.kind === "confirm") return [{ label: CONFIRMED }, { label: NOT_YET }]
-  if (item.call !== undefined) {
-    // A Your call offers its own options; the pick records the letter, as the App's card does.
-    return item.call.options.map((option, index) => ({
-      label: `${CALL_LETTERS[index]}: ${option}`,
-    }))
-  }
-  return [{ label: AGREE }, { label: CHANGE, words: true as const }]
-}
 
 /** What of the result page's screenshots the pull request sends along, for the choice that opens it. */
 async function screenshotsToo(ctx: Ctx, task: Task): Promise<string> {
@@ -72,36 +34,12 @@ async function screenshotsToo(ctx: Ctx, task: Task): Promise<string> {
   return ` with its ${count === 1 ? "screenshot" : `${count} screenshots`}, on a branch of their own`
 }
 
-/**
- * One question per engineering decision still open on the gate and per point only the person can
- * confirm, then the approval question.
- */
+/** The approval question of the gate, for a person who approves in the agent. */
 export async function chatReview(ctx: Ctx, task: Task, target: string): Promise<ChatQuestion[]> {
   const open = await readGate(ctx, task)
   const gateId = open?.id ?? String(open?.opened ?? "")
-  const items =
-    target === FINAL
-      ? []
-      : flattenItems(await taskItems(ctx, task, open)).filter(
-          (item) =>
-            (item.kind === "decision" || item.kind === "confirm") &&
-            targetOf(item.step) === target &&
-            openCount([item]) > 0,
-        )
-  const asked: ChatQuestion[] = items.map((item) => ({
-    id: `review-${item.id}`.replace(/[^a-zA-Z0-9_-]/g, "-"),
-    gate: target,
-    gateId,
-    points: [],
-    item: item.id,
-    question: confirmQuestion(item) ?? item.what,
-    ...(item.why !== undefined && leadOf(item) !== "" ? { lead: leadOf(item) } : {}),
-    choices: choicesForItem(item),
-  }))
-  // In the agent, the Plan's open Your calls come first: approval waits for their answers.
   if (approvesInAgent(task) && target === PLAN_TARGET) {
     return [
-      ...asked,
       {
         id: PLAN_APPROVAL_QUESTION_ID,
         gate: target,
@@ -116,7 +54,7 @@ export async function chatReview(ctx: Ctx, task: Task, target: string): Promise<
       },
     ]
   }
-  if (target !== FINAL) return asked
+  if (target !== FINAL) return []
   const places = open?.pushTo?.to ?? []
   const prChoice =
     places.length > 0 && (await pullRequestPossible(ctx, task))
@@ -128,7 +66,6 @@ export async function chatReview(ctx: Ctx, task: Task, target: string): Promise<
         ]
       : []
   return [
-    ...asked,
     {
       id: "review-approve-checked",
       gate: target,

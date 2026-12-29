@@ -11,7 +11,7 @@ export const sectionTitle = (title: string, surface: PageSurface) =>
   title.toLowerCase() !== "done means"
     ? title
     : surface === "plan"
-      ? "How we prove it"
+      ? "What it must do"
       : "How it was proven"
 
 export function sectionHeading({

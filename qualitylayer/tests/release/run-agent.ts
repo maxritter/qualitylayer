@@ -21,8 +21,7 @@
 // request. The build then carries the planning conversation.
 //
 // A new task has the three steps (Plan, Implement, Verify): the person here answers the Plan's
-// batch of questions, a Your call of the Plan with the agent's recommendation, and approves the
-// Plan after reading it for --plan-read-seconds (180 by default; an Approve that is locked is
+// batch of questions, and approves the Plan after reading it for --plan-read-seconds (180 by default; an Approve that is locked is
 // waited for) and the final approval. The report records `taskFiles` (the folder holds exactly the
 // three Markdown files plus agents/, research/, artifacts/, reviews/, records/ and evidence/; a
 // failed oracle fails a run), and per-step timestamps (`stageTimes`, `stageMinutes`, `milestones`)
@@ -138,7 +137,6 @@ import {
   plannerStopProblem,
   type TaskEventRow,
   taskVerdict,
-  yourCallResponder,
 } from "./gate-flow.ts"
 import { keepRun } from "./kept-run.ts"
 import {
@@ -2672,16 +2670,12 @@ async function main(): Promise<void> {
   let watching = true
   /** Each answer carries the step it was given in (the Plan's batch, a late Plan ask). */
   const appQuestionAnswers: (FixtureQuestionAnswer & { stage: string; at: string })[] = []
-  /** The Your calls of the Plan answered with the agent's recommendation (A agrees, B asks for the change). */
-  const yourCallAnswers: (Awaited<ReturnType<ReturnType<typeof yourCallResponder>>>[number] & {
-    at: string
-  })[] = []
-  /** Each Plan approval the person sent: refused while a call or the review is open, then accepted. */
+  /** Each Plan approval the person sent: refused while a question or the review is open, then accepted. */
   const planApprovals: {
     at: string
     status: number
     ok: boolean
-    /** What the server recorded: `approved`, or `changes` when a Your call answered B turned it. */
+    /** What the server recorded: `approved`, or `changes` when an answer asked for one. */
     decision?: string
     message?: string
     repeats: number
@@ -2745,7 +2739,6 @@ async function main(): Promise<void> {
       (stage) => stage.surface === "build" && stage.session?.start === "continue",
     )
   const answerFixtureQuestion = fixtureQuestionResponder(fixtureProject.id, api)
-  const answerYourCall = yourCallResponder(fixtureProject.id, api)
   // `QUALITYLAYER_RELEASE_OVERRIDES="+cold-read"`: the person's own override words, given once to
   // each task as soon as it exists.
   const overrideWords = (process.env.QUALITYLAYER_RELEASE_OVERRIDES ?? "")
@@ -2811,10 +2804,6 @@ async function main(): Promise<void> {
               )
             }
           }
-          for (const call of await answerYourCall(task.id)) {
-            yourCallAnswers.push({ ...call, at: new Date().toISOString() })
-            log(`Your call ${call.item} answered in the App: ${call.letter} (${call.kind})`)
-          }
         }
         // The Plan is the one planning decision; the person here approves it in the App, after
         // reading it while the planner writes the Outline. A locked Approve has no action: it waits.
@@ -2851,7 +2840,6 @@ async function main(): Promise<void> {
             .clone()
             .json()
             .catch(() => null)) as { decision?: string; error?: { message?: string } } | null
-          // A Your call answered B turns the approval into Send changes: the planner folds it in.
           const decision = reply.ok ? body?.decision : undefined
           if (decision === "approved") {
             const after = await ownedApproval(planningReview.id)
@@ -3270,7 +3258,6 @@ async function main(): Promise<void> {
     const terminalPure =
       !terminalMode ||
       (appQuestionAnswers.length === 0 &&
-        yourCallAnswers.length === 0 &&
         planningReviewsApproved === 0 &&
         finalApprovals === 0 &&
         planApprovals.length === 0 &&
@@ -3587,10 +3574,7 @@ async function main(): Promise<void> {
           ...(terminalMode
             ? {
                 terminalActorAppWrites:
-                  appQuestionAnswers.length +
-                  yourCallAnswers.length +
-                  planApprovals.length +
-                  finalApprovals,
+                  appQuestionAnswers.length + planApprovals.length + finalApprovals,
                 terminalDesktopAttempts: readFileSync(desktopWitness, "utf8")
                   .trim()
                   .split("\n")
@@ -3634,7 +3618,6 @@ async function main(): Promise<void> {
           stagesMissing: verdict.stages.missing,
           milestones: verdict.stages.milestones,
           planReadSeconds: PLAN_READ_MS / 1000,
-          yourCallAnswers,
           planApprovals,
           approveLocks: locks.list(),
           plannerEndedEarly: plannerEarlyEnds,

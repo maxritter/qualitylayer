@@ -1,5 +1,7 @@
+import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
-import { sectionText, verifyLogPath } from "../docs/build-log.ts"
+import { sectionText } from "../docs/build-log.ts"
+import { LOGS } from "../docs/names.ts"
 import { buildRevision } from "../gate/revision.ts"
 import { currentPlanAsset } from "../plan-assets.ts"
 import type { Task } from "../task/store.ts"
@@ -12,7 +14,6 @@ import {
   type ScreenRow,
 } from "./screen-evidence.ts"
 import type { WalkScreen } from "./screen-pairs.ts"
-import { acceptanceAsRun } from "./screens-acceptance.ts"
 import { checkedScreenPng } from "./screens-png.ts"
 import { citedEvidence } from "./screens-standing.ts"
 import { recordEvidence, recordScreen, screenRows } from "./screens-store.ts"
@@ -20,15 +21,7 @@ import { screenSurfaces } from "./screens-surfaces.ts"
 
 export type { WalkScreen } from "./screen-pairs.ts"
 export type { ScreenOutcome, ScreenRow }
-export {
-  acceptanceAsRun,
-  checkedScreenPng,
-  citedEvidence,
-  recordEvidence,
-  recordScreen,
-  screenRows,
-  screenSurfaces,
-}
+export { checkedScreenPng, citedEvidence, recordEvidence, recordScreen, screenRows, screenSurfaces }
 
 /** What a capture of a planned screen is recorded from; the file, digest and time are made here. */
 export type ScreenInput = Omit<ScreenRow, "kind" | "file" | "shotDigest" | "at">
@@ -128,7 +121,7 @@ export async function screenPairs(ctx: Ctx, task: Task): Promise<ScreenPair[]> {
 export async function reviewScreens(ctx: Ctx, task: Task): Promise<WalkScreen[]> {
   const pairs = await screenPairs(ctx, task)
   if (pairs.length === 0) return []
-  const path = verifyLogPath(task)
+  const path = join(task.dir, LOGS.verify)
   const report = sectionText(
     (await ctx.fs.exists(path)) ? await ctx.fs.readFile(path) : "",
     "Verification",

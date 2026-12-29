@@ -5,12 +5,10 @@ import { toast } from "sonner"
 import { flattenItems, type Item, type ItemAnswer } from "../../core/items.ts"
 import { setDocumentFullSize, setDocumentReturn, useDocumentFullSize } from "../docs/mode.ts"
 import type { TaskSurfaceProps } from "../interaction/props.ts"
-import { fileOf, viewedStep } from "../model.ts"
+import { viewedStep } from "../model.ts"
 import { AgentTurn } from "../shell/AgentTurn.tsx"
 import { DecisionCard } from "./DecisionCard.tsx"
-import { DocumentRow } from "./DocumentRow.tsx"
 import {
-  enterQuickAgreeKind,
   GateTrackNav,
   isTrackItem,
   persistGateAnswer,
@@ -20,20 +18,6 @@ import {
 import { useTurnSnapshot } from "./projection.ts"
 
 const selectedDecisions = new Map<string, string | null>()
-type TrackSection = "decisions" | "artifacts"
-const selectedSections = new Map<string, TrackSection>()
-
-function initialTrackSection(taskId: string, decisions: Item[], artifacts: Item[]): TrackSection {
-  const saved = selectedSections.get(taskId)
-  if (saved) return saved
-  if (
-    decisions.some((item) => item.state === "open" && (item.blocking || item.kind === "decision"))
-  ) {
-    return "decisions"
-  }
-  return artifacts.some((item) => item.state === "open") ? "artifacts" : "decisions"
-}
-
 function useGateAnswer(
   props: TaskSurfaceProps,
   group: Item[],
@@ -85,16 +69,6 @@ export function GateTrack(props: TaskSurfaceProps) {
   const items = flattenItems(turn?.items ?? props.task.items ?? []).filter((item) =>
     isTrackItem(item, phase),
   )
-  const decisions = items.filter((item) => item.kind !== "done" && item.kind !== "mockup")
-  const artifacts = items.filter((item) => item.kind === "mockup")
-
-  const [section, updateSection] = useState<TrackSection>(() =>
-    initialTrackSection(props.task.id, decisions, artifacts),
-  )
-  const setSection = (value: TrackSection) => {
-    selectedSections.set(props.task.id, value)
-    updateSection(value)
-  }
   const [selected, updateSelected] = useState<string | null>(
     () => selectedDecisions.get(props.task.id) ?? null,
   )
@@ -103,28 +77,16 @@ export function GateTrack(props: TaskSurfaceProps) {
     updateSelected(value)
   }
 
-  const onArtifacts =
-    (section === "artifacts" && artifacts.some((item) => item.state === "open")) ||
-    !decisions.some((item) => item.state === "open")
-  const group = onArtifacts ? artifacts : decisions
   const current =
-    group.find((item) => item.id === selected && item.state === "open") ??
-    group.find((item) => item.state === "open")
-  const index = current ? group.indexOf(current) : -1
-  const { busy, error, answer } = useGateAnswer(props, group, index, setSelected)
+    items.find((item) => item.id === selected && item.state === "open") ??
+    items.find((item) => item.state === "open")
+  const index = current ? items.indexOf(current) : -1
+  const { busy, error, answer } = useGateAnswer(props, items, index, setSelected)
 
-  if (shouldFallbackToAgentTurn(props, phase, items)) return <AgentTurn {...props} />
+  if (current === undefined || shouldFallbackToAgentTurn(props, phase, items))
+    return <AgentTurn {...props} />
 
-  const track = (
-    <GateTrackNav
-      phase={phase}
-      decisions={decisions}
-      artifacts={artifacts}
-      hasCurrent={current !== undefined}
-      onArtifacts={onArtifacts}
-      onSelectSection={setSection}
-    />
-  )
+  const track = <GateTrackNav phase={phase} rows={items} />
   const readDocument = () => {
     setDocumentReturn({ taskId: props.task.id, view: props.view })
     setDocumentFullSize(true)
@@ -135,48 +97,23 @@ export function GateTrack(props: TaskSurfaceProps) {
       Read document context
     </button>
   )
-  const folded = current?.call !== undefined
 
   return (
-    <div
-      ref={root}
-      className="ir-gate-stage"
-      data-testid="gate-track"
-      onKeyDownCapture={(event) => {
-        const kind = enterQuickAgreeKind(event, busy, current)
-        if (kind && current) {
-          event.preventDefault()
-          void answer(current, { kind, at: Date.now() })
-        }
-      }}
-    >
+    <div ref={root} className="ir-gate-stage" data-testid="gate-track">
       {trackHost ? createPortal(track, trackHost) : track}
       {error ? <p role="alert">{error}</p> : null}
-      {current ? (
-        <DecisionCard
-          key={current.id}
-          item={current}
-          index={index}
-          total={group.length}
-          surface={props}
-          busy={busy}
-          onAnswer={answer}
-          onPrevious={() => setSelected(group[Math.max(0, index - 1)]?.id ?? null)}
-          onNext={() => setSelected(group[Math.min(group.length - 1, index + 1)]?.id ?? null)}
-          {...(folded ? {} : { foot: contextLink })}
-        />
-      ) : null}
-      {folded ? (
-        <DocumentRow
-          file={fileOf(props.task, "plan")}
-          status="Approve opens after your call"
-          read="Read the Plan"
-          onRead={readDocument}
-          testId="gate-doc"
-          readTestId="gate-read-document"
-        />
-      ) : null}
-      {current ? null : contextLink}
+      <DecisionCard
+        key={current.id}
+        item={current}
+        index={index}
+        total={items.length}
+        surface={props}
+        busy={busy}
+        onAnswer={answer}
+        onPrevious={() => setSelected(items[Math.max(0, index - 1)]?.id ?? null)}
+        onNext={() => setSelected(items[Math.min(items.length - 1, index + 1)]?.id ?? null)}
+        foot={contextLink}
+      />
     </div>
   )
 }

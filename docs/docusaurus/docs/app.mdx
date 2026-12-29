@@ -131,7 +131,7 @@ Answer questions, review plans and see what's running, including tasks from [Boa
 Every stage of every factory looks the same, whatever it is called.
 
 <CardGroup cols={2}>
-  <Card title="While agents work" icon="list-todo">The [steps of the build](steps/implement.mdx#while-the-agent-builds), each open down to its tasks, or a short list of the checks and reviews, each closed until you open it.</Card>
+  <Card title="While agents work" icon="list-todo">What your agent [is doing now](steps/implement.mdx#while-the-agent-builds) and the files it changed, or a short list of the checks and reviews, each closed until you open it.</Card>
   <Card title="When you are needed" icon="file-text">One page, drawn by your agent for this stop. The facts beside the task's name come from QualityLayer's own records.</Card>
 </CardGroup>
 
@@ -140,7 +140,7 @@ Once code has changed, **Code** stands after the steps with the number of files,
 ## Pages, files and your agent {#comments-and-artifacts}
 
 <CardGroup cols={2}>
-  <Card title="Files" icon="file-text">Everything the task made: documents, designs, screenshots, the changed files and the [pull request](steps/pull-request.mdx). **Records** opens `records/` and `evidence/`. The agents' files, with the build steps and every decision, are here and under **Markdown**.</Card>
+  <Card title="Files" icon="file-text">Everything the task made: documents, designs, screenshots, the changed files and the [pull request](steps/pull-request.mdx). **Records** opens `records/` and `evidence/`.</Card>
   <Card title="Reader" icon="app-window">A whole document. The short lines at its edge open **On this page**, its sections. The arrow beside the task's name leads back.</Card>
 </CardGroup>
 
@@ -156,7 +156,7 @@ A comment never approves anything or changes the approved scope.
 
 ## Code review {#code-review}
 
-<Screenshot name="verify-review" alt="Code in the App: the changed files grouped by the steps of the Plan, beside the diff" />
+<Screenshot name="verify-review" alt="Code in the App: the changed files beside the diff" />
 
 Open **Code** in the second row, or the changed files under **Files**. A click on any step brings you back to its page.
 
@@ -211,7 +211,7 @@ A task from the earlier seven-step workflow is marked **earlier workflow**. It c
 
 ## In Claude Code {#in-claude-code}
 
-The band above your prompt shows the task attached to that session and, where there is room, the model and how full the context window is. With a status line of your own, it leaves out the last two. `/task-pane` adds the steps, build progress and every task that needs you, is running or has an open pull request.
+The band above your prompt shows the task attached to that session and, where there is room, the model and how full the context window is. With a status line of your own, it leaves out the last two. `/task-pane` adds the steps and every task that needs you, is running or has an open pull request.
 
 <NextSteps items={[
   { title: "Your first task", href: "/docs/first-task", text: "Plan, build and review one small change." },

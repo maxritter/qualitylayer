@@ -1,4 +1,4 @@
-// Split acceptance shares use the helpers' model. The whole-diff review uses the judge's model.
+// Which model and effort each helper runs on, and how this agent starts one.
 import type { Ctx } from "../ctx.ts"
 import { detectAgent } from "./agents/detect.ts"
 import { isNativeAgent } from "./agents/ids.ts"
@@ -10,14 +10,13 @@ import { type HelperRole, helperRoleName } from "./scaling.ts"
 
 /**
  * The model a helper of this role runs on (`session` when the working session does the helper work); null
- * for an agent without a model table. Plan, security, and whole-change reviews use the judge.
- * Artifact checks use the design model. Research, building, and acceptance use the helpers' model.
+ * for an agent without a model table. Reviews use the judge, artifact checks the design model, all else
+ * the helpers' model.
  */
 export async function subagentModel(
   ctx: Ctx,
   agent: string,
   role: HelperRole,
-  share?: Helper["share"],
 ): Promise<string | null> {
   if (!isNativeAgent(agent)) return null
   const helperModels = agentEntry(agent).helperModels ?? {}
@@ -25,10 +24,7 @@ export async function subagentModel(
   const models = (await readConfig(ctx)).models[agent]
   if (models.helpers === SESSION_MODEL) return SESSION_MODEL
   const picked =
-    role === "plan-review" ||
-    role === "security" ||
-    role === "stage-review" ||
-    (role === "judge" && share?.kind !== "slices")
+    role === "plan-review" || role === "security" || role === "stage-review" || role === "judge"
       ? models.judge
       : role === "artifact-check"
         ? models.design
@@ -70,9 +66,9 @@ export async function staff(
   const on: Helper[] = []
   const off: Helper[] = []
   for (const helper of helpers) {
-    const model = await subagentModel(ctx, agent, helper.role, helper.share)
+    const model = await subagentModel(ctx, agent, helper.role)
     // A recheck after a pass reviews a small diff: its brief names a lower effort of its own.
-    const effort = helper.effort ?? helperEffort(helper.role, helper.share?.kind === "slices")
+    const effort = helper.effort ?? helperEffort(helper.role)
     if (model === SESSION_MODEL) off.push(helper)
     else on.push({ ...helper, ...(model !== null ? { model } : {}), effort })
   }
@@ -85,8 +81,7 @@ export async function staff(
       : ""
   const asked = off.filter((h) => h.role !== "slice")
   if (asked.length === 0) return { on, off: start, start, own: "" }
-  // Each brief once, then each distinct fallback once: a judge split into shares shares one, and
-  // it says how the session labels work it did itself (`**Judge:** build session…`).
+  // Each brief once, then each distinct fallback once.
   const own = [
     `No ${helperRoleName(asked[0]?.role ?? "research")} subagent runs (helpers are set to This session): follow the brief yourself.`,
     ...asked.map((h) => h.brief.replace(/(?:^|\n)## Progress\n[\s\S]*?(?=\n## |$)/g, "")),

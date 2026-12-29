@@ -31,7 +31,6 @@ import { FLAGSHIP_MOMENT, type FlagshipStage } from "./flagship.ts"
 import { CROWD_TASKS, type DemoVariant } from "./items.ts"
 import { createDemoMemory } from "./memory.ts"
 import { demoPlanner } from "./page-edit.ts"
-import { demoReviewCandidate } from "./review-candidate.ts"
 import { showTasksInRuns } from "./run-tasks.ts"
 import { createDemoSessions } from "./sessions.ts"
 import { focusMember } from "./task/batch.ts"
@@ -266,7 +265,6 @@ export function createDemoApi(...args: DemoApiArgs) {
     ScreenEvidenceApi &
     Pick<DemoPages, "planEdited"> & { docsRoute: typeof interactionApi.taskRoute } = {
     planEdited: demoPlanner(get, onChange),
-    ...demoReviewCandidate(),
     wakeTask: async () => ({ wake: { status: "delivered", mode: "injected" } }),
     currentTurnLayout: true,
     docsRoute: <T>(id: string, lane: string, action: string, init?: RequestInit) =>

@@ -4,7 +4,6 @@ import {
   modelName,
   offeredModels,
   orchestratorModel,
-  smallChangeModel,
   startsOnOwnModel,
 } from "../core/agents/model-values.ts"
 import type { DEFAULT_CONFIG } from "../core/config-values.ts"
@@ -123,14 +122,13 @@ export function resolveBuildAgent(
 export function computeBuildChoice(opts: {
   saved: typeof DEFAULT_CONFIG
   agent: StartAgent
-  small: boolean
   picked: Partial<StartChoice>
   inherited: ReturnType<typeof retainedPlanningStart>
   answers: "app" | "terminal"
 }) {
-  const { saved, agent, small, picked, inherited, answers } = opts
+  const { saved, agent, picked, inherited, answers } = opts
   const buildWorkers = canSetBuildWorkers(agent)
-  const defaults = startDefaults(saved, agent, small)
+  const defaults = startDefaults(saved, agent)
   const mine = {
     ...defaults,
     ...(!buildWorkers && inherited && defaults.model === AGENT_OWN
@@ -165,11 +163,7 @@ export function computeBuildChoice(opts: {
       : launchModelOptions(
           agent,
           models,
-          startsOnOwnModel(agent)
-            ? AGENT_OWN
-            : small
-              ? smallChangeModel(agent)
-              : orchestratorModel(agent),
+          startsOnOwnModel(agent) ? AGENT_OWN : orchestratorModel(agent),
         )
   return { mine, workers, choice, sessionOptions }
 }

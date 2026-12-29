@@ -1,6 +1,6 @@
 // A stage while agents work in it, of any factory: the build's own page (BuildStage), or the list of what
 // they do. It asks nothing itself, and shows a card above the body only for what waits on the person: a
-// stage out of rounds, or the choice of a reviewer.
+// stage out of rounds.
 
 import type { ReactElement } from "react"
 import type { Api, DocSections, TaskDetail } from "../../api.ts"
@@ -11,11 +11,11 @@ import type { StepLive } from "../../step-page/live.ts"
 import { useSteadyStep } from "../../step-page/steady.ts"
 import { useStepsNow } from "../context.ts"
 import { StageBlockedCard } from "../factory/StageBlockedCard.tsx"
-import { BuildStage } from "../implement/BuildStage.tsx"
+import { BuildPage } from "../implement/BuildPage.tsx"
 import { stepActivity } from "../readiness.ts"
 import { StageFrame, type StageFrameProps } from "../StageFrame.tsx"
 import { StageCard } from "../stage-card/StageCard.tsx"
-import { ReviewCandidate } from "../verify/ReviewCandidate.tsx"
+import { CheckPage } from "./CheckPage.tsx"
 import type { StageItems } from "./items.ts"
 import { agentsOn, factoryPlace, isCurrent, placeKey, type StagePlace } from "./place.ts"
 import { StageList } from "./StageList.tsx"
@@ -36,15 +36,13 @@ export type StageProgressProps = {
 
 /** What an empty list says: what the agent does right now, else what will stand here. */
 function emptyWords(task: TaskDetail, place: StagePlace, now: number): string {
-  const { surface } = place
   const activity = isCurrent(task, place) ? stepActivity(task, now) : undefined
-  if (activity) return activity
-  if (surface === "build")
-    return isCurrent(task, place)
-      ? "The steps appear here as soon as the agent lists them."
-      : "The agent kept no list of steps."
-  if (surface === "plan") return "The Plan opens here when it is ready."
-  return "The checks appear here when they start."
+  return (
+    activity ??
+    (place.surface === "plan"
+      ? "The Plan opens here when it is ready."
+      : "The checks appear here when they start.")
+  )
 }
 
 /** A session that stopped has its one line with Continue, where no other column draws it. */
@@ -84,6 +82,8 @@ function StageItemsBody({
   // is guessed.
   const idle = items.every((item) => item.state !== "working")
   const doing = agentsOn(task, view, now).active && idle ? stepActivity(task, now) : undefined
+  if (view.surface === "verify")
+    return <CheckPage task={task} place={view} list={{ title, items }} now={now} />
   const place = view.surface === "stage" ? factoryPlace(view) : null
   if (place !== null)
     return (
@@ -114,10 +114,11 @@ function StageItemsBody({
 function Waiting({ task, view, api, reload, live }: StageProgressProps) {
   const at = factoryPlace(view)
   const current = isCurrent(task, view)
-  const receipt = task.verifyActivity
   return (
     <>
-      {current && view.surface !== "build" ? <Stopped task={task} live={live} /> : null}
+      {current && !["build", "verify"].includes(view.surface) ? (
+        <Stopped task={task} live={live} />
+      ) : null}
       {at ? (
         <StageBlockedCard
           taskId={task.id}
@@ -127,26 +128,13 @@ function Waiting({ task, view, api, reload, live }: StageProgressProps) {
           reload={reload}
         />
       ) : null}
-      {view.surface === "verify" &&
-      current &&
-      api?.reviewCandidates &&
-      api.selectReviewCandidate ? (
-        <ReviewCandidate
-          key={`${task.id}:${receipt?.judgeRefusal?.at ?? ""}:${receipt?.projectChecks?.checkout?.head ?? ""}`}
-          id={task.id}
-          reviewCandidates={api.reviewCandidates}
-          selectReviewCandidate={api.selectReviewCandidate}
-          reload={reload}
-        />
-      ) : null}
     </>
   )
 }
 
 export function StageProgress(props: StageProgressProps): ReactElement {
-  const { task, view, frame, document, sections, live } = props
+  const { task, view, frame, document, live } = props
   const now = useNow(agentsOn(task, view, Date.now()).active, 30_000)
-  const list = <StageItemsBody task={task} view={view} now={now} />
   return (
     <StageFrame
       {...frame}
@@ -158,17 +146,9 @@ export function StageProgress(props: StageProgressProps): ReactElement {
       }
     >
       {view.surface === "build" ? (
-        <BuildStage
-          task={task}
-          place={view}
-          now={now}
-          document={document}
-          sections={sections}
-          live={live}
-          without={list}
-        />
+        <BuildPage task={task} place={view} now={now} document={document} live={live} />
       ) : (
-        list
+        <StageItemsBody task={task} view={view} now={now} />
       )}
     </StageFrame>
   )

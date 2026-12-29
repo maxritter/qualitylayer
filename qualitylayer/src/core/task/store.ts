@@ -6,12 +6,12 @@ import type { Ctx } from "../../ctx.ts"
 import type { Answers, GateMode } from "../config-values.ts"
 import { type Frontmatter, parseDoc, patchFrontmatter } from "../docs/frontmatter.ts"
 import { FACTORY_LAYOUT } from "../docs/names.ts"
-import { docTypeOf } from "../docs/schema.ts"
 import { readTaskFactoryRun } from "../factory-runtime/pin-store.ts"
 import { advanceFactoryRun } from "../factory-runtime/reducer.ts"
 import { standardDecides } from "../factory-runtime/stage-hold.ts"
 import { answerModeStamp, approvalModeStamp } from "./answer-mode.ts"
 import { standingOf } from "./factory-transition.ts"
+import { type TaskType, taskTypeOf } from "./kinds.ts"
 // Type-only import: store must not import machine values (machine imports store).
 import type { Stage } from "./machine.ts"
 import { TERMINAL_STAGES } from "./stages.ts"
@@ -37,11 +37,12 @@ export {
   setCheckout,
   touchSession,
 } from "./store-session.ts"
-export { slugify, taskTitle, titleInFull, withoutBareSlots } from "./store-title.ts"
+export { slugify, taskTitle, titleInFull } from "./store-title.ts"
 
-export type TaskType = "feature" | "bugfix" | "chat" | "review"
 /** How the task runs: a small change (one page, one build step, one review) or the full workflow. */
 export type Profile = "small" | "full"
+
+export type { TaskType }
 
 export type Task = {
   answers: Answers
@@ -118,7 +119,7 @@ export async function saveStage(
   type?: TaskType,
 ): Promise<Task> {
   await patchReadme(ctx, task, { stage, ...(type === undefined ? {} : { type }) })
-  return { ...task, stage, type: type ?? docTypeOf((await readmeFrontmatter(ctx, task)).type) }
+  return { ...task, stage, type: type ?? taskTypeOf((await readmeFrontmatter(ctx, task)).type) }
 }
 
 export async function patchReadme(

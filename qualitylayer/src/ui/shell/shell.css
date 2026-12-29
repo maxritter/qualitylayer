@@ -225,28 +225,6 @@
   font-size: 12px;
   line-height: 1.4;
 }
-/* The one chip that says what is left for the person: an amber ring, the count in words. */
-.ir-call-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  flex: none;
-  height: var(--ql-control-h);
-  padding: 0 12px;
-  border: 1px solid var(--ql-amber-line);
-  border-radius: 999px;
-  background: var(--ql-amber-soft);
-  color: var(--ql-amber-ink);
-  font: inherit;
-  font-size: 12.5px;
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.ir-call-chip:focus-visible {
-  outline: 2px solid var(--ql-accent);
-  outline-offset: 2px;
-}
 .ir-plan-approve-target {
   display: inline-flex;
   flex: none;
@@ -528,12 +506,6 @@ body:has([data-slot="dialog-content"][data-open])
   gap: 6px;
   padding: 0;
   margin: 0;
-}
-.ir-header-decisions .ir-call-chip {
-  order: 1;
-  padding-inline: 4px;
-  border-color: transparent;
-  background: transparent;
 }
 .ir-header-decisions .ir-plan-approve-group {
   order: 2;

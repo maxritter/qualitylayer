@@ -1,6 +1,6 @@
 // The task's code: the change read like a pull request's Files changed, in the page's place under the
-// task's two rows; a step's tab or Esc goes back. The tree groups the files
-// by the steps that built them. The diff viewer comes from /diffs.js (load.ts) and draws split or
+// task's two rows; a step's tab or Esc goes back. The tree lists the
+// files by path. The diff viewer comes from /diffs.js (load.ts) and draws split or
 // unified, coloured, with findings and comments on their lines. A click on a line number, or a drag or
 // Shift-click over several, marks those lines: the quick field opens there (`onMark`).
 // What is open stands still while agents write (`fresh`). Viewed marks are this person's, kept on this
@@ -19,12 +19,12 @@ import {
 } from "react"
 import type { Editor } from "../../core/config-values.ts"
 import type { LineFinding } from "../../core/review/findings.ts"
-import type { WalkFile, Walkthrough } from "../../core/review/walkthrough.ts"
+import type { WalkFile } from "../../core/review/walkthrough.ts"
 import type { Comment } from "../api.ts"
 import type { Anchor } from "../timeline/FilesChanged.tsx"
-import type { ReviewFileGroups } from "../timeline/Walkthrough.tsx"
 import { ChangeDetails } from "./ChangeDetails.tsx"
 import { CodeTools } from "./CodeTools.tsx"
+import type { CodeChange } from "./code-change.ts"
 import {
   type DiffLayout,
   useDiffLayout,
@@ -48,8 +48,6 @@ import { WorkspaceSlots } from "./WorkspaceSlots.tsx"
 import {
   contentMark,
   countsOf,
-  FOLDED,
-  type Folds,
   readViewed,
   type SelectedRange,
   type Side,
@@ -75,7 +73,7 @@ const STILL: Fresh = {
 export type ReviewWorkspaceProps = {
   taskId: string
   fresh?: Fresh
-  view: ReviewFileGroups & Pick<Partial<Walkthrough>, "columns" | "rounds">
+  view: CodeChange
   comments: readonly Comment[]
   /** Findings, comments and drafted comments, each under its line. */
   notes?: readonly LineNote[]
@@ -86,12 +84,7 @@ export type ReviewWorkspaceProps = {
   shown?: ShownCode
   /** Open on one file instead of all: while agents write, only what is read is loaded. */
   oneFile?: boolean
-  loadDiff: (
-    path: string,
-    signal?: AbortSignal,
-    revision?: string,
-    since?: string,
-  ) => Promise<string>
+  loadDiff: (path: string, signal?: AbortSignal, revision?: string) => Promise<string>
   loadSource?: SourceLoader
   open?: { editor: Editor; run: (path: string) => void }
   onMark?: (mark: CodeMark) => void
@@ -99,7 +92,6 @@ export type ReviewWorkspaceProps = {
   /** Takes back a comment that still waits for the decision. */
   onRemoveComment?: (id: string) => Promise<void>
   file: string | null
-  initialSlice?: number | null
   onClose: () => void
   onClearChanges?: () => Promise<void>
 }
@@ -139,10 +131,7 @@ function useViewedMarks(taskId: string) {
 
 function useWorkspaceState(props: ReviewWorkspaceProps) {
   const [focus, setFocus] = useState(false)
-  const [showDiagrams, setShowDiagrams] = useState(false)
-  const [activeSlice, setActiveSlice] = useState<number | null>(() => props.initialSlice ?? null)
-  const [sinceRound, setSinceRound] = useState<string | null>(null)
-  const [folds, setFolds] = useState<Folds>(FOLDED)
+  const [generated, setGenerated] = useState(false)
   const [mode, setMode] = useState<ReadingMode>("diff")
   const [format, setFormat] = useState<MarkdownMode>("source")
   const [versionChoice, setVersionChoice] = useState<{ path: string; stamp: string } | null>(null)
@@ -157,14 +146,8 @@ function useWorkspaceState(props: ReviewWorkspaceProps) {
   return {
     focus,
     setFocus,
-    showDiagrams,
-    setShowDiagrams,
-    activeSlice,
-    setActiveSlice,
-    sinceRound,
-    setSinceRound,
-    folds,
-    setFolds,
+    generated,
+    setGenerated,
     mode,
     setMode,
     format,
@@ -220,7 +203,7 @@ function Tools({
   viewed,
   layout,
 }: Place & { viewed: number; layout: DiffLayout }) {
-  const { fresh = STILL, view } = props
+  const { fresh = STILL } = props
   const { current, order, only } = derived
   const index = order.findIndex((file) => file.path === current)
   const choose = (one: boolean) => {
@@ -229,7 +212,7 @@ function Tools({
   return (
     <CodeTools
       viewed={viewed}
-      total={derived.allReadableOrder.length}
+      total={order.length}
       newer={newerCount(fresh.newer)}
       onNewest={fresh.showNewest}
       reading={{
@@ -253,15 +236,6 @@ function Tools({
         modified: derived.selectedFile?.status === "M",
         tree: !ui.focus,
         onTree: () => ui.setFocus((on) => !on),
-        rounds: view.rounds,
-        sinceRound: ui.sinceRound,
-        onSinceRound: (revision) => {
-          ui.setSinceRound(revision)
-          ui.setShowDiagrams(false)
-        },
-        hasDiagrams: view.slices.length >= 2,
-        diagrams: ui.showDiagrams,
-        onDiagrams: () => ui.setShowDiagrams((on) => !on),
       }}
     />
   )
@@ -276,25 +250,20 @@ function FileTree({
   isViewed,
   setFilesViewed,
   go,
-  selectSlice,
 }: Place & {
   unreadable: readonly string[]
   counts: LineCounts
   isViewed: (file: WalkFile) => boolean
   setFilesViewed: (files: readonly WalkFile[], on: boolean) => void
-  selectSlice: (slice: number | null, file?: string | null) => void
 }) {
   return (
     <Tree
-      groups={derived.groups}
       lookFirst={derived.lookFirst}
       files={derived.filesByPath}
       comments={derived.commentCounts}
       unreadable={unreadable}
       counts={counts}
       newer={props.fresh?.newer.changed ?? []}
-      activeSlice={ui.activeSlice}
-      onSelectSlice={(slice) => selectSlice(slice)}
       details={
         <ChangeDetails
           scope={props.view.changeScope}
@@ -304,24 +273,12 @@ function FileTree({
       }
       current={derived.current}
       isViewed={isViewed}
-      onGo={(path) => {
-        ui.setShowDiagrams(false)
-        if (ui.activeSlice !== null && derived.facts.get(path)?.slice !== ui.activeSlice)
-          ui.setActiveSlice(null)
-        go(path)
-      }}
+      onGo={go}
       onViewed={setFilesViewed}
-      folds={{
-        generated: {
-          count: derived.folded.generated,
-          shown: ui.folds.generated,
-          toggle: () => ui.setFolds((f) => ({ ...f, generated: !f.generated })),
-        },
-        documents: {
-          count: derived.folded.documents,
-          shown: ui.folds.documents,
-          toggle: () => ui.setFolds((f) => ({ ...f, documents: !f.documents })),
-        },
+      fold={{
+        count: derived.generated,
+        shown: ui.generated,
+        toggle: () => ui.setGenerated((on) => !on),
       }}
     />
   )
@@ -333,7 +290,7 @@ function useWorkspaceNavigation(
   opened: MutableRefObject<{ request: string; path: string; preceding?: string } | null>,
   userScroll: MutableRefObject<boolean>,
 ) {
-  const go = useCallback(
+  return useCallback(
     (path: string) => {
       if (!derived.order.some((file) => file.path === path)) return
       userScroll.current = false
@@ -342,31 +299,6 @@ function useWorkspaceNavigation(
     },
     [derived.order, ui.request, ui.setChoice, derived.only, derived.missing, opened, userScroll],
   )
-  const selectSlice = useCallback(
-    (slice: number | null, file?: string | null) => {
-      ui.setActiveSlice(slice)
-      ui.setShowDiagrams(false)
-      const fallback =
-        slice !== null ? derived.groups.find((g) => g.n === slice)?.files[0]?.path : null
-      const nextFile = file ?? fallback
-      if (nextFile)
-        ui.setChoice({
-          request: ui.request,
-          path: nextFile,
-          only: derived.only || derived.missing !== null,
-        })
-    },
-    [
-      derived.groups,
-      derived.missing,
-      derived.only,
-      ui.request,
-      ui.setActiveSlice,
-      ui.setChoice,
-      ui.setShowDiagrams,
-    ],
-  )
-  return { go, selectSlice }
 }
 
 export function ReviewWorkspace(props: ReviewWorkspaceProps) {
@@ -378,9 +310,7 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
     notes: props.notes,
     deciding,
     oneFile: props.oneFile === true,
-    folds: ui.folds,
-    sinceRound: ui.sinceRound,
-    activeSlice: ui.activeSlice,
+    generated: ui.generated,
     initialFile: props.file,
     explicit: ui.explicit,
     mode: ui.mode,
@@ -425,7 +355,6 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
     current: derived.current,
     parse: state === "ready" ? parseRef.current : null,
     load: props.loadDiff,
-    since: ui.sinceRound,
   })
   useViewerSync({
     viewer,
@@ -455,7 +384,7 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
     setChoice: ui.setChoice,
   })
 
-  const { go: choose, selectSlice } = useWorkspaceNavigation(ui, derived, opened, userScroll)
+  const choose = useWorkspaceNavigation(ui, derived, opened, userScroll)
   const go = useNewerFiles(fresh, derived.current, diffs.errors, choose)
   const counts = useMemo<LineCounts>(
     () => new Map([...diffs.loaded].map(([path, loaded]) => [path, countsOf(loaded)])),
@@ -467,7 +396,7 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
   }
   const shownOf = wayBack(props.shown ?? NOT_SHOWN, props.onClose)
   useEscapeClose(root, props.onClose)
-  const mainLabel = ui.showDiagrams ? "Change flow" : ui.mode === "diff" ? "Diff" : "Full file"
+  const mainLabel = ui.mode === "diff" ? "Diff" : "Full file"
   const workspaceClass = cn(
     "rw",
     ui.focus && "rw-focused",
@@ -487,7 +416,7 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
         ui={ui}
         derived={derived}
         go={go}
-        viewed={derived.allReadableOrder.filter(isViewed).length}
+        viewed={derived.order.filter(isViewed).length}
         layout={layout}
       />
       <div
@@ -503,17 +432,12 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
           isViewed={isViewed}
           setFilesViewed={setFilesViewed}
           go={go}
-          selectSlice={selectSlice}
         />
         <section ref={column} className="rw-main" aria-label={mainLabel}>
           <WorkspaceMainBody
-            showDiagrams={ui.showDiagrams}
             view={view}
             fresh={fresh}
             shownOf={shownOf}
-            activeSliceObj={derived.activeSliceObj}
-            activeSliceFiles={derived.activeSliceFiles}
-            activeSlice={ui.activeSlice}
             selectedFile={derived.selectedFile}
             selectedParts={derived.selectedParts}
             selectedPart={derived.selectedPart}
@@ -528,29 +452,18 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
             loadedCount={diffs.loaded.size}
             hasCurrentLoaded={derived.current !== null && diffs.loaded.has(derived.current)}
             errors={diffs.errors}
-            facts={derived.facts}
-            titles={derived.titles}
             isViewed={isViewed}
-            setFilesViewed={setFilesViewed}
             setFileViewed={setFileViewed}
-            setActiveSlice={ui.setActiveSlice}
-            selectSlice={selectSlice}
             setVersionChoice={ui.setVersionChoice}
             retryDiffs={retry}
             setMode={ui.setMode}
             setFormat={ui.setFormat}
           />
-          <div
-            ref={host}
-            className="rw-host"
-            hidden={ui.showDiagrams || derived.missing !== null || rendered}
-          />
+          <div ref={host} className="rw-host" hidden={derived.missing !== null || rendered} />
         </section>
         <WorkspaceSlots
           slots={slots}
           partsById={derived.partsById}
-          facts={derived.facts}
-          titles={derived.titles}
           notes={derived.notes}
           counts={counts}
           mode={ui.mode}

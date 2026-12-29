@@ -5,18 +5,16 @@
 import { join } from "node:path"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { byCode } from "../code-order.ts"
-import { cardsPath, readCards } from "../docs/outline-files.ts"
-import { verifyTemplate } from "../docs/schema.ts"
 import { buildBase } from "../git/base.ts"
 import { changes } from "../git/changes.ts"
 import { currentBranch } from "../git/repo.ts"
+import { writeStepFiles } from "../stop/step-files.ts"
 import { appendEvent, patchReadme, type Task } from "../task/store.ts"
 import {
   type ClosingPass,
   closingReadyPath,
   commitsAfter,
   descriptionPath,
-  nameJudgedCommit,
   passOf,
 } from "./closing-pass.ts"
 import { type Approved, recordApproval } from "./landing.ts"
@@ -27,7 +25,6 @@ export {
   type ClosedPass,
   type ClosingPass,
   closingReadyPath,
-  descriptionPath,
   judgedOn,
   readClosedPass,
 } from "./closing-pass.ts"
@@ -39,7 +36,6 @@ export type ClosingRecord = {
   commits: string[]
   iterations: number
   touched: string[]
-  slices: number
 }
 
 /** Collapse changed files to the folders a later reader would search for. */
@@ -69,18 +65,13 @@ export async function publishClosingRecord(ctx: Ctx, task: Task): Promise<void> 
   await appendEvent(ctx, task, {
     event: "task_shipped",
     iterations: task.iterations,
-    slices: ready.closing.slices,
   })
 }
 
-/** Write the draft for the final gate, unless a description is there already. */
+/** The task's result as text, from the records as they stand now; one written under 16.0 stays. */
 export async function ensureDraftDescription(ctx: Ctx, task: Task): Promise<string> {
-  const path = descriptionPath(task)
-  if (await ctx.fs.exists(path)) return ctx.fs.readFile(path)
-  // Its markers QualityLayer fills (core/pages/refresh.ts).
-  const text = verifyTemplate(task, task.title)
-  await ctx.fs.writeFile(path, text)
-  return text
+  await writeStepFiles(ctx, task)
+  return ctx.fs.readFile(descriptionPath(task)).catch(() => "")
 }
 
 /** The landing record could not be written: the task stays landing, its approved head unknown. */
@@ -100,11 +91,8 @@ async function reuseExistingClosing(ctx: Ctx, task: Task): Promise<ClosingRecord
     pass?: ClosingPass
   }
   if (!previous.closing) return null
-  // A close taken up again: the Verify file may have been refreshed in between.
-  if (previous.pass?.stands === false) {
-    await nameJudgedCommit(ctx, task, previous.pass)
-    await pullRequestBodyFile(ctx, task, previous.pass)
-  }
+  // A close taken up again: the pull request's text may have been written in between.
+  if (previous.pass?.stands === false) await pullRequestBodyFile(ctx, task, previous.pass)
   return previous.closing
 }
 
@@ -127,10 +115,6 @@ export async function closeTask(
   if (authorized && !authorized.ok) return authorized
   const diff = await changes(ctx, task.repoRoot, await buildBase(ctx, task))
 
-  let slices = 0
-  if (await ctx.fs.exists(cardsPath(task.dir)))
-    slices = (await readCards(ctx, task.dir)).slices.length
-
   // `verified` says the judge passed the code that is approved. An approval of code that moved since
   // closes the task all the same, as `approved`.
   let pass = options.pass ?? (await passOf(ctx, task))
@@ -141,17 +125,11 @@ export async function closeTask(
     commits: diff.commits.map((c) => c.sha),
     iterations: task.iterations,
     touched: touchedFrom(diff.files.map((f) => f.path)),
-    slices,
   }
   await patchReadme(ctx, task, { ...record, gate: null })
 
-  // The description was written before the final gate; only a task that
-  // reached it without one gets the generated text.
-  if (!(await ctx.fs.exists(descriptionPath(task)))) {
-    await ctx.fs.mkdir(task.runtimeDir)
-    await ctx.fs.writeFile(descriptionPath(task), verifyTemplate(task, task.title))
-  }
-  if (!pass.stands) await nameJudgedCommit(ctx, task, pass)
+  await ctx.fs.mkdir(task.runtimeDir)
+  await writeStepFiles(ctx, task)
   // The description and closing record stay on disk; committing them is the person's choice.
   await pullRequestBodyFile(ctx, task, pass)
 
@@ -173,7 +151,6 @@ export async function closeTask(
       pass = now
       record.status = "approved"
       await patchReadme(ctx, task, { status: record.status })
-      await nameJudgedCommit(ctx, task, now)
       await pullRequestBodyFile(ctx, task, now)
     }
   }

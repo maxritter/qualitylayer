@@ -6,7 +6,6 @@ import { useCallback, useEffect, useMemo, useRef } from "react"
 import type { ArtifactCodePlace } from "../artifact/ArtifactPageFrame.tsx"
 import { sharedValue } from "../hooks.ts"
 import type { ShownAt } from "./FileHeader.tsx"
-import { filesIn } from "./freshness.ts"
 import { openReviewWorkspace } from "./open.ts"
 import { useTaskCode } from "./useTaskCode.ts"
 
@@ -52,7 +51,7 @@ export function usePageCode(
 ): { files: readonly string[]; open: (path: string) => void } {
   const change = useTaskCode(taskId)?.change ?? null
   const changed = useMemo(
-    () => (change === null ? [] : filesIn(change).map(({ path }) => path)),
+    () => (change === null ? [] : change.files.map(({ path }) => path)),
     [change],
   )
   const key = useMemo(
@@ -71,7 +70,7 @@ export function usePageCode(
     return () => onScreen.set(NOT_SHOWN)
   }, [files])
   const open = useCallback(
-    (path: string) => openReviewWorkspace(taskId, { file: changedFile(changed, path) ?? path }),
+    (path: string) => openReviewWorkspace(taskId, changedFile(changed, path) ?? path),
     [taskId, changed],
   )
   return { files, open }

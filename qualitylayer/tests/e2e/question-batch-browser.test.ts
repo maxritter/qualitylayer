@@ -7,7 +7,8 @@ import {
 } from "../helpers/app-by-selector.ts"
 import { findChrome, launchChrome } from "../helpers/chrome.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
-import { planWithDoneMeans, writePlanBody } from "../helpers/scriptedAgent.ts"
+import { writePlanBody } from "../helpers/scriptedAgent.ts"
+import { planWithDoneMeans } from "../helpers/taskDocs.ts"
 import { ensureBuilt, tmpRepo } from "../helpers/tmpRepo.ts"
 
 // Headless Chrome on CI's Linux runners mistimes this browser case (it passes on macOS); it stays on
@@ -45,9 +46,6 @@ test.skipIf(linuxCi)(
     }
     expect((await fixture.run(["question", "ask", "--batch", JSON.stringify(batch)])).code).toBe(0)
     const server = await startCockpit(fixture)
-    const firstMention = await fixture.run(["brief", "plan"])
-    expect(firstMention.json.app).toContain(server.base)
-    expect(String(firstMention.json.instructions)).not.toContain(server.base)
     const chrome = findChrome()
     if (!chrome) throw new Error("Chrome required")
     const browser = await launchChrome(chrome, {
@@ -152,7 +150,7 @@ test.skipIf(linuxCi)(
       await writePlanBody(
         fixture.repo,
         String(made.json.task),
-        "## Problem\n\nTeams must work alongside Slack.\n\n## Done means\n\n1. **Teams recovers.** Unanswered questions survive restart.\n2. **Slack stays available.** Existing answers still arrive.\n",
+        "## Summary\n\nTeams must work alongside Slack.\n\n## Done means\n\n1. **Teams recovers.** Unanswered questions survive restart.\n2. **Slack stays available.** Existing answers still arrive.\n",
       )
       // Proposals do not invent consent controls. Only the explicit follow-up asks for a choice.
       expect(
@@ -194,7 +192,7 @@ test.skipIf(linuxCi)(
       await writePlanBody(
         fixture.repo,
         String(made.json.task),
-        "## Problem\n\nTeams must work alongside Slack.\n\n## Done means\n\n1. **Teams recovers.** Unanswered questions survive restart.\n2. **Slack stays available.** Existing answers still arrive, including unanswered questions pending for 24 hours.\n",
+        "## Summary\n\nTeams must work alongside Slack.\n\n## Done means\n\n1. **Teams recovers.** Unanswered questions survive restart.\n2. **Slack stays available.** Existing answers still arrive, including unanswered questions pending for 24 hours.\n",
       )
       expect(
         (

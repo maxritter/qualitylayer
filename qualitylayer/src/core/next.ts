@@ -16,8 +16,6 @@ import { served } from "./next/reply.ts"
 import { base, type NextPayload } from "./next/shared.ts"
 import { showMePayload } from "./next/ship.ts"
 import { handback } from "./next/start.ts"
-import { type BriefStep, brief, commitBriefMarker } from "./next-brief.ts"
-import { buildDoneVerb, buildStartVerb, verifyVerbCmd } from "./next-build.ts"
 import { shipVerb } from "./next-ship.ts"
 import { type StartOptions, startFromPlan, startReview, startWorkflowTask } from "./next-start.ts"
 import { type RepoRef, resolveRepo } from "./paths.ts"
@@ -38,7 +36,7 @@ export { type Compass, compass } from "./next/compass.ts"
 
 export type { NextPayload } from "./next/shared.ts"
 export type { StartOptions } from "./next-start.ts"
-export { type BriefStep, brief, buildDoneVerb, buildStartVerb, shipVerb, verifyVerbCmd }
+export { shipVerb }
 
 type Replied = Result<NextPayload>
 type Reply = Promise<Replied>
@@ -100,10 +98,7 @@ export async function finish(ctx: Ctx, task: Task, _verb: string, result: Replie
     // text of a task says itself what to do.
     ...(moves !== undefined ? { moves } : {}),
   }
-  const wasOnce = data.instructions_once === true
-  const out = await served(ctx, data)
-  if (out.ok && !wasOnce) await commitBriefMarker(ctx, now, out.data)
-  return out
+  return served(ctx, data)
 }
 
 /** The verb run on the open task; its refusals and replies finished alike. */

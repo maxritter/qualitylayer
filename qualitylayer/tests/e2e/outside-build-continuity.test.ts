@@ -1,22 +1,19 @@
 // Actual compiled App clicks and QL CLI transport with a synthetic outside planner identity.
 // No native coding model or compact command runs; this does not prove provider conversation continuity.
 import { expect, test } from "bun:test"
-import { createHash, randomUUID } from "node:crypto"
-import { existsSync, readFileSync, rmSync } from "node:fs"
+import { randomUUID } from "node:crypto"
+import { existsSync, readFileSync } from "node:fs"
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { keyOf } from "../../src/core/task/binding.ts"
 import { loadTask } from "../../src/core/task/store.ts"
 import { realCtx } from "../../src/ctx.ts"
-import { demoTask } from "../../src/ui/demo/task/index.ts"
-import { writeCardsFile } from "../helpers/cardFiles.ts"
 import { findChrome, pairedUrl } from "../helpers/chrome.ts"
 import { chromium } from "../helpers/chromium.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
 import { CONVERSATION_TAB } from "../helpers/conversation-tab.ts"
 import { leaveAtPlan, runAgent } from "../helpers/scriptedAgent.ts"
-import { TASK_CARDS } from "../helpers/taskDocs.ts"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
 import { webExpect } from "../helpers/webExpect.ts"
 
@@ -71,7 +68,6 @@ for (const compact of [false, true])
       if (proof) await mkdir(proof, { recursive: true })
       let waiter: ReturnType<typeof Bun.spawn> | undefined
       let observe: (() => Promise<unknown>) | undefined
-      let captureProducer: (() => Promise<void>) | undefined
       const evidence: Record<string, unknown> = {
         syntheticPlannerIdentity: true,
         nativeProviderOrCompactionRun: false,
@@ -213,7 +209,7 @@ for (const compact of [false, true])
         evidence.beforeWaitingDisplay = await observe()
         const waiting = page.getByTestId("implement-builds-next")
         await webExpect(waiting.getByRole("heading", { name: "Ready to build" })).toBeVisible()
-        await webExpect(waiting).toContainText(/Plan approved(?: \d{2}:\d{2})? · 2 steps, 3 tasks/)
+        await webExpect(waiting).toContainText(/Plan approved(?: \d{2}:\d{2})?/)
         await webExpect(waiting).toContainText(
           compact ? "Building directly in Claude Code." : "The same conversation will build it.",
         )
@@ -281,7 +277,7 @@ for (const compact of [false, true])
         expect(existsSync(join(runtime, "build-lead.json"))).toBe(false)
 
         // Explicit synthetic continuation, after proving neither approval variant starts work itself.
-        const claimed = await repo.run(["build", "start", "--task", trace.taskSlug], {
+        const claimed = await repo.run(["task", "takeover", trace.taskSlug], {
           env: identity,
         })
         expect(claimed.code).toBe(0)
@@ -303,95 +299,10 @@ for (const compact of [false, true])
           code: claimed.code,
           session: read(join(runtime, "build-lead.json")).session,
         }
-        // A substantive existing fixture record outranks the waiting line; an empty stub does not.
-        const documentPath = join(stored.dir, "02-implement.md")
-        const previous = existsSync(documentPath) ? readFileSync(documentPath, "utf8") : null
-        const cardsPath = join(stored.dir, "agents", "02-implement.md")
-        const previousCards = existsSync(cardsPath) ? readFileSync(cardsPath, "utf8") : null
-        const complete = demoTask("now").pages?.find((p) => p.step === "implement")
-        if (!complete?.body.trim())
-          throw new Error("The trusted complete Implement fixture is empty")
-        await writeCardsFile(cardsPath, TASK_CARDS)
-        await Bun.write(documentPath, complete.body)
-        evidence.seededRecordExpected = {
-          personPath: documentPath,
-          agentPath: cardsPath,
-          personSha256: createHash("sha256").update(complete.body).digest("hex"),
-          agentSha256: createHash("sha256").update(TASK_CARDS).digest("hex"),
-        }
-        captureProducer = async () => {
-          const files = [documentPath, cardsPath].map((path) => {
-            const text = existsSync(path) ? readFileSync(path, "utf8") : null
-            return {
-              path,
-              exists: text !== null,
-              sha256: text === null ? null : createHash("sha256").update(text).digest("hex"),
-              header: text?.split("\n").slice(0, 24).join("\n"),
-            }
-          })
-          const taskJson = await server.json(route)
-          const personJson = await server.json(
-            `${route}/doc/${encodeURIComponent("02-implement.md")}`,
-          )
-          const agentJson = await server.json(
-            `${route}/doc/${encodeURIComponent("agents/02-implement.md")}`,
-          )
-          if (proof)
-            await Bun.write(
-              join(proof, "PRODUCER-MISMATCH.json"),
-              JSON.stringify(
-                {
-                  files,
-                  taskJson,
-                  personJson,
-                  agentJson,
-                  routeHash: new URL(page.url()).hash,
-                  bodyHtml: await page.locator("body").innerHTML(),
-                },
-                null,
-                2,
-              ),
-            )
-        }
-        await page.goto(`${server.base}/#/task/${encodeURIComponent(task.id)}`)
-        await page
-          .locator('nav[aria-label="The task’s steps"] button[data-step="implement"]')
-          .click()
-        expect(read(join(runtime, "start.json"))).toMatchObject({
-          where: "here",
-          session: keyOf(session),
-          gate: gateBefore.id,
-        })
-        await page.reload()
-        const record = page.locator('[data-testid="step-page"][data-step="implement"]')
-        const reopenedWelcome = page.locator('[data-testid="blocked"] .foot button')
-        await webExpect
-          .poll(async () => (await record.isVisible()) || (await reopenedWelcome.isVisible()))
-          .toBe(true)
-        if (await reopenedWelcome.isVisible()) await reopenedWelcome.click()
-        await webExpect(
-          page.locator('[data-testid="step-page"][data-step="implement"]'),
-        ).toBeVisible()
-        const seededTitle = record.getByText("The binary prints its version", { exact: true })
-        await webExpect(seededTitle).toBeVisible()
-        evidence.seededRecordObservedTitle = await seededTitle.innerText()
-        await webExpect(page.getByTestId("implement-builds-next")).toHaveCount(0)
-        expect(read(join(runtime, "start.json")).session).toBe(keyOf(session))
-        evidence.completeImplementRecord = await observe()
-        if (proof) await page.screenshot({ path: join(proof, "complete-implement-record.png") })
-        if (previous === null) rmSync(documentPath)
-        else await Bun.write(documentPath, previous)
-        if (previousCards === null) rmSync(cardsPath)
-        else await writeCardsFile(cardsPath, previousCards)
-
         expect(errors).toEqual([])
         evidence.status = "passed"
       } catch (cause) {
         producerReadinessFailed = true
-        if (captureProducer)
-          await captureProducer().catch((error) => {
-            evidence.producerCaptureError = String(error)
-          })
         evidence.status = "failed"
         evidence.error = String(cause)
         if (observe)

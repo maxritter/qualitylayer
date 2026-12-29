@@ -1,4 +1,4 @@
-import { verdictWords } from "../../../core/pages/sections/plan.ts"
+import { verdictWords } from "../../../core/pages/verdict-words.ts"
 import { disagreement, gapTail, reviewHead, reviewItem } from "./plan-scan.ts"
 import { verdictLength } from "./plan-scan-core.ts"
 

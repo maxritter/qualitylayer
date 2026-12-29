@@ -117,7 +117,7 @@ export async function reviewPhase(ctx: Ctx, task: Task): Promise<"review" | "rec
   const stage = String((await readmeFrontmatter(ctx, task)).stage)
   if (stage === "implement") return "recheck"
   if (stage !== "verify") return stage
-  return verifyModeOf(await readEvents(ctx, task), false) === "yours" ? "review" : "recheck"
+  return verifyModeOf(await readEvents(ctx, task)) === "yours" ? "review" : "recheck"
 }
 
 /**

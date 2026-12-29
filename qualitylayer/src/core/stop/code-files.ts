@@ -6,10 +6,10 @@ import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { buildOwnPaths, buildRevision } from "../gate/revision.ts"
 import { buildBase } from "../git/base.ts"
+import { productionSpecs, zPaths } from "../git/code-specs.ts"
 import { revisionPaths } from "../git/revision-paths.ts"
 import { type SecondCode, secondCode, secondMoved } from "../git/second-code.ts"
 import type { Task } from "../task/store.ts"
-import { productionSpecs, zPaths } from "../verification-types.ts"
 import { seenFile } from "./file-digest.ts"
 
 export type PageCode = {

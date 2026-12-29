@@ -6,6 +6,7 @@ import { describe, expect, test } from "bun:test"
 import { chmod, mkdir, rm, utimes } from "node:fs/promises"
 import { join } from "node:path"
 import { restartBuildRecord } from "../../src/core/git/build-start.ts"
+import { recordEdits } from "../../src/core/git/session-edits.ts"
 import { changeProblem } from "../../src/core/ship/commit-ready.ts"
 import {
   approveChange,
@@ -21,7 +22,6 @@ import {
   at,
   facts,
   hook,
-  plan,
   publishRepo,
   read,
   start,
@@ -100,15 +100,17 @@ describe("the commit", () => {
     await write("calc.py", "another request's\n")
     await git("add", "mine/staged.txt", "calc.py")
     await mkdir(task.runtimeDir, { recursive: true })
-    const others = await restartBuildRecord(ctx, { ...task, created }, start)
+    task.created = created
+    const others = await restartBuildRecord(ctx, task, start)
     expect(others.sort()).toEqual(["calc.py", "mine/old.txt", "mine/staged.txt"])
-    await plan(["calc.py", "mean.py", "old.py", "mine/"])
     await write("mine/new.txt", "the task's\n")
+    const session = { repo: { id: task.repoId, root: repo.repo }, key: "own", task: task.slug }
+    await recordEdits(ctx, { ...session, cwd: repo.repo, paths: ["calc.py"] })
     await recordApproval(ctx, task, "main")
-    // Untouched since before the task, it stays out though a card names its folder; what may be another's is said.
+    // What lay there stays out unless a session of the task wrote it; what may be another's is said.
     const { files, unsure } = await facts()
-    expect(files.map(({ path }) => path)).toEqual(["calc.py", "mine/new.txt", "mine/staged.txt"])
-    expect(unsure).toEqual(["calc.py", "mine/staged.txt"])
+    expect(files.map(({ path }) => path)).toEqual(["calc.py", "mine/new.txt"])
+    expect(unsure).toEqual(["calc.py", "mine/new.txt"])
     await git("reset", "--quiet", "--hard")
     await rm(at("mine"), { recursive: true })
     await approved()
@@ -138,7 +140,6 @@ describe("the commit", () => {
     // Every time git compares is the same, as it is when an agent edits right after a commit.
     await git("config", "core.trustctime", "false")
     await git("switch", "--quiet", "-c", "ql/feature")
-    await plan(["calc.py"])
     const second = 1_700_000_000
     await utimes(at("calc.py"), second, second)
     await git("add", "calc.py")

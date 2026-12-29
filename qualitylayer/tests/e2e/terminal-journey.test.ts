@@ -2,6 +2,7 @@ import { beforeAll, expect, test } from "bun:test"
 import { watch } from "node:fs/promises"
 import { gateCmd } from "../../src/cli/commands/gate.ts"
 import { type ChatQuestion, readGate } from "../../src/core/gate/gate.ts"
+import { chatReview } from "../../src/core/gate/gate-chat.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { answeredQuestions, openQuestion } from "../../src/core/task/question.ts"
 import { loadTask } from "../../src/core/task/store.ts"
@@ -96,11 +97,10 @@ for (const agent of ["claude-code", "codex"] as const) {
         let slug = ""
         let interactions = false
         const gates: string[] = []
-        let review: ChatQuestion[] = []
         let pendingReview: ChatQuestion | null = null
         repo.run = async (args, options) => {
           // The person's answer is due where the agent checks for it after a gate opens.
-          if (args[0] === "next" && pendingReview !== null) {
+          if (args[0] === "gate" && args[1] === "wait" && pendingReview !== null) {
             const q = pendingReview
             pendingReview = null
             const ask = async (label: string, call: string) => {
@@ -146,16 +146,18 @@ for (const agent of ["claude-code", "codex"] as const) {
           }
           const result = await original(args, options)
           // Before a stop nothing is there to read, so nothing opens on the desktop.
-          if (gates.length === 0 && !Array.isArray(result.json.chat_review))
-            expect(await Bun.file(f.witnesses).exists()).toBe(false)
+          const stop = args[0] !== "question" && result.json.chat_questions !== undefined
+          if (gates.length === 0 && !stop) expect(await Bun.file(f.witnesses).exists()).toBe(false)
           if (typeof result.json.task === "string") slug = result.json.task
-          if (Array.isArray(result.json.chat_review)) {
-            review = result.json.chat_review as ChatQuestion[]
-            pendingReview = review.at(-1) ?? null
-            expect(result.json.your_turn).toEqual(expect.any(String))
-            gates.push(String(review.at(-1)?.gate))
+          if (stop) {
+            const ref = await resolveRepo(f.ctx)
+            const task = ref.ok ? await loadTask(f.ctx, ref.data, slug) : null
+            const gate = task && (await readGate(f.ctx, task))
+            if (!task || !gate) throw new Error(`no approval is open: ${result.stdout}`)
+            pendingReview = (await chatReview(f.ctx, task, gate.target)).at(-1) ?? null
+            gates.push(gate.target)
           }
-          if (!interactions && result.json.phase === "plan") {
+          if (!interactions && result.json.phase === "task") {
             interactions = true
             const q = (id: string) =>
               JSON.stringify({
@@ -229,11 +231,8 @@ for (const agent of ["claude-code", "codex"] as const) {
           gate: () => "external",
         })
         expect(trace.final.json.ok, trace.final.stdout).toBe(true)
-        expect(trace.phases).toEqual(
-          expect.arrayContaining(["plan", "implement", "verify", "final"]),
-        )
-        expect(trace.final.json).toMatchObject({ done: true })
-        const shipped = (await original(["ship", "--task", slug])).json
+        expect(trace.phases).toEqual(["plan", "plan-written", "implement", "final", "shipped"])
+        const shipped = trace.final.json
         expect(shipped).toMatchObject({ phase: "ship" })
         expect(shipped.description).toContain("## Why\n")
         expect(

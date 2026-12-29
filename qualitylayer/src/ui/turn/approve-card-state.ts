@@ -30,12 +30,7 @@ export function isFinalApprovalQuestion(task: TaskDetail, question: Question): b
 
 function isHumanPlanItem(item: Item): boolean {
   if (item.step !== "plan" || item.children || item.uncounted) return false
-  return (
-    item.kind !== "question" &&
-    item.kind !== "done" &&
-    item.kind !== "note" &&
-    item.kind !== "asked"
-  )
+  return item.kind !== "question" && item.kind !== "done" && item.kind !== "note"
 }
 
 export function humanPlanItems(items: Item[]): Item[] {
@@ -154,8 +149,6 @@ export function computeApproveCardState(
   const edit = !notReady && !reviewPending && changes === 0 ? editWait(surface.task, now) : null
   const editing = edit !== null
   const disabled = busy || surface.live.busy || notReady || Boolean(surface.buildHere?.waiting)
-  const calls = open.filter((item) => item.call !== undefined)
-  const callsLeft = calls.length > 0 && calls.length === open.length && questions.length === 0
   const buildHere = surface.buildHere
   const skipsPlan = skipsPlanGate(surface.task.gateMode ?? "two-gates")
   return {
@@ -167,8 +160,6 @@ export function computeApproveCardState(
     disabled,
     // Approving a Plan nobody wrote stays possible; asking for it comes first.
     unwritten: !notReady && changes === 0 && surface.task.gate?.unwritten === true,
-    calls,
-    callsLeft,
     reason,
     review,
     reviewPending,

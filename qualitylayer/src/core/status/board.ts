@@ -32,8 +32,6 @@ export type BoardRow = {
   command: string | null
   agent: string | null
   pr: { number: number | null; url: string; readAt: number } | null
-  /** The build's tasks, done of all, while it builds. */
-  progress: { done: number; total: number } | null
 }
 
 export type BoardPart = { rows: BoardRow[]; count: number }
@@ -83,10 +81,6 @@ function rowOf(task: TaskSummary, part: PartKey, now: number, port: number | nul
     command: status.command,
     agent: agent !== undefined && isNativeAgent(agent) ? AGENT_NAMES[agent] : null,
     pr: pr === undefined ? null : { number: pr.number, url: pr.url, readAt: pr.readAt },
-    progress:
-      task.stage === "implement" && task.progress !== null && task.progress.total > 0
-        ? { done: task.progress.checked, total: task.progress.total }
-        : null,
   }
 }
 

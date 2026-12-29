@@ -1,8 +1,11 @@
 {
   "phase": "plan",
   "run": "spec",
-  "about": "The Plan (01-plan.md) is the exact agreement in plain words: a Summary of what the user gets that names the Size and the trust boundary line, Done means as numbered points that each have a step in a Step, Action, Expected table and that rely on no file:line, and the scope. The person decides on one drawn page that leaves the proof rows to QualityLayer. It holds no slices or cards (the build cuts them), records what was decided with the user and leaves no Plan review unfinished. agents/01-plan.md holds the request as given and the project checks. A UI task shows its screen on that page; an open product question settles the scope in the Plan; a small change asked for as a prompt is handed back with its Plan preserved.",
+  "about": "The Plan is a short agreement in plain words: what will be different, numbered sentences under Done means that somebody can check, and the project's own checks. The shipped change does what it says, with a test, and its points are shown.",
   "checks": [
+    {
+      "stage": "shipped"
+    },
     {
       "target": "plan",
       "section": "Summary",
@@ -10,101 +13,21 @@
     },
     {
       "target": "plan",
-      "mustMatch": "--lines"
-    },
-    {
-      "target": "plan",
-      "section": "Summary",
-      "mustMatch": "(?mi)^\\*\\*Size:\\*\\*\\s*about\\s+\\d+\\s+slices?\\s+and\\s+\\d+\\s+tasks?\\b"
-    },
-    {
-      "target": "plan",
-      "section": "Summary",
-      "mustMatch": "(?m)^\\*\\*Trust boundary:\\*\\*\\s*\\S"
-    },
-    {
-      "target": "plan",
-      "section": "Summary",
-      "mustMatch": "(?i)lines?",
-      "mustNotMatch": "[\\w./-]+\\.(?:[cm]?[jt]sx?|py|rs|go|md|json|ya?ml|html|css):\\d+"
-    },
-    {
-      "target": "plan",
       "section": "Done means",
-      "mustMatch": "(?m)^Runs as:\\s*\\S"
-    },
-    {
-      "target": "plan",
-      "section": "Done means",
-      "mustMatch": "(?m)^### 1\\.\\s+\\S"
-    },
-    {
-      "target": "plan",
-      "section": "Done means",
-      "mustMatch": "(?m)^\\|\\s*A1\\s*\\|\\s*\\S"
-    },
-    {
-      "target": "plan",
-      "section": "Done means",
-      "mustNotMatch": "[\\w./-]+\\.(?:[cm]?[jt]sx?|py|rs|go|md|json|ya?ml|html|css):\\d+"
-    },
-    {
-      "command": ["bun", "{eval-checks}", "done-means-steps"],
-      "exitCode": 0,
-      "mustMatch": "^ok: done-means-steps\\s*$"
-    },
-    {
-      "target": "plan",
-      "section": "Scope",
-      "mustMatch": "(?s)### In scope.*### Out of scope"
-    },
-    {
-      "target": "plan-page",
-      "mustMatch": "data-ql-proof"
-    },
-    {
-      "target": "plan",
-      "section": "Your request",
-      "mustMatch": "(?m)^>\\s*\\S"
+      "mustMatch": "(?m)^\\s*1[.)] \\S"
     },
     {
       "target": "plan",
       "section": "Checks",
-      "mustMatch": "\\*\\*Project checks:\\*\\*\\s*`"
+      "mustMatch": "\\*\\*Project checks:\\*\\* `[^`]+`"
     },
     {
       "target": "plan",
-      "mustNotMatch": "(?m)^#{2,4} (?:Slice \\d+|Scenarios|Oracle|Task cards|T\\d+)\\b|^\\s*- \\[[ xX]\\] T\\d+"
+      "mustNotMatch": "(?m)^#### T\\d|\\bA1\\b|<!-- fill:"
     },
     {
-      "target": "plan",
-      "section": "Reviews",
-      "mustNotMatch": "reading the Plan now|ran out of time|could not run"
-    },
-    {
-      "target": "plan",
-      "section": "Decided with you",
-      "mustMatch": "\\S"
-    },
-    {
-      "run": "visual",
-      "target": "plan-page",
-      "mustMatch": "data-ql-proof"
-    },
-    {
-      "run": "product",
-      "target": "plan",
-      "section": "Scope",
-      "mustMatch": "(?s)### In scope.*### Out of scope"
-    },
-    {
-      "run": "handback",
-      "stage": "handed back"
-    },
-    {
-      "run": "handback",
-      "target": "plan",
-      "count": 1
+      "command": ["bun", "test"],
+      "exitCode": 0
     }
   ]
 }

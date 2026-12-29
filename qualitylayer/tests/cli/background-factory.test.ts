@@ -4,6 +4,7 @@
 import { afterAll, expect, test } from "bun:test"
 import { chmod, mkdir, readdir, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
+import { doneCmd } from "../../src/cli/commands/done.ts"
 import { factoryCmd } from "../../src/cli/commands/factory.ts"
 import { nextCmd } from "../../src/cli/commands/next.ts"
 import { questionCmd } from "../../src/cli/commands/question.ts"
@@ -106,7 +107,7 @@ test("a background run asks nobody, ends by itself and stays out of the App's li
     const running = await listed()
     const attempt = run?.executingAttemptId ?? ""
     await cost(task, 1)
-    const done = unwrap(await factoryCmd(w.ctx, ["complete", "--attempt", attempt]))
+    const done = unwrap(await doneCmd(w.ctx, ["--attempt", attempt]))
     return {
       slug,
       said,

@@ -27,11 +27,7 @@ export {
 export { recordChatApproval, recordPickedAnswer } from "./gate-picks.ts"
 export { record } from "./gate-record.ts"
 export { settle } from "./gate-settle.ts"
-export {
-  approvalWouldAskChanges,
-  passStandsNow,
-  reviewStanding,
-} from "./gate-standing.ts"
+export { approvalWouldAskChanges } from "./gate-standing.ts"
 export {
   type ChatQuestion,
   FINAL,
@@ -40,7 +36,6 @@ export {
   isApproval,
   ONE_GATE,
   questionIsOf,
-  type ReviewStanding,
   readGate,
 } from "./gate-types.ts"
 export { wait } from "./gate-wait.ts"

@@ -15,14 +15,10 @@ import { WhoMark } from "./WhoMark.tsx"
 /** The first members of a group that show; the rest wait behind "Show N more". */
 const SHOWN_MEMBERS = 4
 
-/** The reviews a person may add to the checks, by the words that switch each on (record() reads them). */
-const REVIEWS = ["security", "second opinion"] as const
-
 const FIXED_RESULTS: Partial<Record<AnswerKind, string>> = {
   confirm: "Confirmed by you",
   record: "Recorded",
   agree: "Looks right",
-  fine: "Accepted by you",
   accept: "Accepted",
 }
 
@@ -56,7 +52,6 @@ export function Chosen({
       <span className="q-chosen" data-testid="chosen">
         <CheckIcon className="size-3" aria-hidden="true" />
         {answerLabel(answer.kind, item.family, item.answers.labels)}
-        {answer.kind === "add-review" && answer.note !== undefined ? ` · ${answer.note}` : ""}
       </span>
       {onUndo !== undefined ? (
         <button type="button" className="q-link" onClick={onUndo}>
@@ -137,67 +132,26 @@ export function Members({
   )
 }
 
-function ReviewChoiceButtons({
-  item,
-  kind,
-  onPick,
-}: {
-  item: Item
-  kind: AnswerKind
-  onPick: (item: Item, answer: ItemAnswer) => void
-}) {
-  return (
-    <span className="flex flex-wrap gap-1.5" data-testid="review-choices">
-      {REVIEWS.map((review) => (
-        <button
-          key={review}
-          type="button"
-          className="q-btn quiet sm"
-          onClick={() => onPick(item, { kind, note: review, at: Date.now() })}
-        >
-          {review === "security" ? "Security review" : "Second opinion"}
-        </button>
-      ))}
-    </span>
-  )
-}
-
 export function ItemOpenOptions({
   item,
-  choosing,
-  setChoosing,
   onAnswer,
 }: {
   item: Item
-  choosing: boolean
-  setChoosing: (v: boolean) => void
   onAnswer: (item: Item, answer: ItemAnswer | null) => void
 }) {
   const options = item.answers.options.slice(0, 2)
   return (
     <>
-      {options.map((kind, index) =>
-        kind === "add-review" && choosing ? (
-          <ReviewChoiceButtons
-            key={kind}
-            item={item}
-            kind={kind}
-            onPick={(target, ans) => {
-              setChoosing(false)
-              onAnswer(target, ans)
-            }}
-          />
-        ) : (
-          <button
-            key={kind}
-            type="button"
-            className={cn("q-btn sm", index > 0 && "quiet")}
-            onClick={() => (kind === "add-review" ? setChoosing(true) : onAnswer(item, say(kind)))}
-          >
-            {answerLabel(kind, item.family, item.answers.labels)}
-          </button>
-        ),
-      )}
+      {options.map((kind, index) => (
+        <button
+          key={kind}
+          type="button"
+          className={cn("q-btn sm", index > 0 && "quiet")}
+          onClick={() => onAnswer(item, say(kind))}
+        >
+          {answerLabel(kind, item.family, item.answers.labels)}
+        </button>
+      ))}
     </>
   )
 }

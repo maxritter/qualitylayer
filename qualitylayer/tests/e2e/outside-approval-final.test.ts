@@ -18,7 +18,7 @@ import { appendEvent, listTasks, type Task } from "../../src/core/task/store.ts"
 import { type Ctx, realCtx } from "../../src/ctx.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
 import { type FakeGitHub, fakeGitHub } from "../helpers/fakeGitHub.ts"
-import { leaveAtPlan, runAgent } from "../helpers/scriptedAgent.ts"
+import { BUILT, commitAt, leaveAtPlan, runAgent } from "../helpers/scriptedAgent.ts"
 import { type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 
 let repo: TmpRepo
@@ -51,6 +51,7 @@ beforeAll(async () => {
   const built = await runAgent(repo, "", {
     build: true,
     gate: (target) => (target === "final" ? "leave" : "approve"),
+    onLabel: commitAt("final", repo),
   })
   expect(built.phases).toContain("final")
   await repo.git(["config", "remote.origin.url", GITHUB_ORIGIN])
@@ -207,7 +208,7 @@ test("a writer's approval of the sent commit settles the final review and ships 
     { id: "R9", author: { login: "klee" }, state: "COMMENTED", commit: "head" },
   ])
   // A file of the task is edited while the approval closes it: no reviewer saw that.
-  const edited = join(repo.repo, "src/main.ts")
+  const edited = join(repo.repo, BUILT)
   const pushed = readFileSync(edited, "utf8")
   const atomicWrite: Ctx["fs"]["atomicWrite"] = async (path, text, options) => {
     if (path.endsWith("closing-pending")) writeFileSync(edited, `${pushed}\n// unseen\n`)

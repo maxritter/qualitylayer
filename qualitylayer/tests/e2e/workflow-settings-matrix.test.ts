@@ -13,7 +13,7 @@ import { resolveTask } from "../../src/core/task/store-resolve.ts"
 import { realCtx } from "../../src/ctx.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
 import { writePlanBody } from "../helpers/scriptedAgent.ts"
-import { TASK_PLAN, TASK_PLAN_AGENTS } from "../helpers/taskDocs.ts"
+import { TASK_PLAN } from "../helpers/taskDocs.ts"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
 
 async function writeConfig(
@@ -56,7 +56,7 @@ async function seedPlanTask(
     )
     planBody = `${TASK_PLAN}\n\n## Interface\n\n### Demo Preview\n\n\`\`\`artifact\nartifacts/demo-preview.html\n\`\`\`\n`
   }
-  await writePlanBody(f.repo, slug, planBody, TASK_PLAN_AGENTS)
+  await writePlanBody(f.repo, slug, planBody)
   const ctx = realCtx({ env: f.env, cwd: f.repo })
   const repo = await resolveRepo(ctx)
   if (!repo.ok) throw new Error(repo.error.message)
@@ -360,7 +360,7 @@ describe("Workflow settings real E2E matrix", () => {
       ])
       expect(started.code).toBe(0)
       const slug = (started.json as { task: string }).task
-      await writePlanBody(f.repo, slug, TASK_PLAN, TASK_PLAN_AGENTS)
+      await writePlanBody(f.repo, slug, TASK_PLAN)
 
       const opened = await f.run(["gate", "open", "plan", "--json"])
       expect(opened.code).toBe(0)

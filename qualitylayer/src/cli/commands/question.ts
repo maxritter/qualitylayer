@@ -27,6 +27,9 @@ const QUESTION_SUBS = new Set([
 
 type Flags = Record<string, string | true>
 
+const isBatch = (flags: Flags): boolean =>
+  [flags.batch, flags["batch-file"], flags.file].some((flag) => flag !== undefined)
+
 function dispatchQuestionSub(
   ctx: Ctx,
   sub: string,
@@ -41,7 +44,7 @@ function dispatchQuestionSub(
     more: () => moreQuestionCmd(ctx, task, raw, flags.file),
     link: () => linkQuestionCmd(ctx, task, raw, flags.points),
     ask: () =>
-      flags.batch !== undefined || flags["batch-file"] !== undefined || flags.file !== undefined
+      isBatch(flags)
         ? askBatchJson(ctx, task, typeof flags.batch === "string" ? flags.batch : raw, flags)
         : askSingleJson(ctx, task, raw, flags),
     show: () => showQuestionCmd(ctx, task, raw),
@@ -55,14 +58,14 @@ function dispatchQuestionSub(
 export const questionCmd = async (ctx: Ctx, args: string[]): Promise<Result<unknown>> =>
   (args[0] === "ask" ? await unreadQuestion(ctx, requireTask) : null) ?? runQuestionCmd(ctx, args)
 
-async function runQuestionCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
-  const [sub, ...rest] = args
-  if (!sub || !QUESTION_SUBS.has(sub)) return err({ code: "bad_args", message: questionUsage() })
-  const normalized =
+type Asked = { positional: string[]; flags: Flags }
+
+function readArgs(sub: string, rest: string[]): Asked {
+  const args =
     sub === "ask"
       ? rest.flatMap((arg) => (arg.startsWith("--batch=") ? ["--batch", arg.slice(8)] : [arg]))
       : rest
-  const { positional, flags } = parseArgs(markNextQuestion(normalized), [
+  return parseArgs(markNextQuestion(args), [
     "wait-seconds",
     "batch-file",
     "text",
@@ -72,27 +75,41 @@ async function runQuestionCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>
     "file",
     ...(sub === "poll" || sub === "cancel" ? ["batch"] : []),
   ])
+}
+
+const asks = (sub: string): boolean => sub === "ask" || sub === "show"
+
+/** What is wrong with the command as typed; null when it can run. */
+function misused(sub: string | undefined, flags: Flags): string | null {
+  if (!sub || !QUESTION_SUBS.has(sub)) return questionUsage()
   if (flags.id !== undefined && typeof flags.id !== "string")
-    return err({ code: "bad_args", message: "--id needs the exact question id" })
-  if (flags.home === true && (sub === "ask" || sub === "show"))
-    return err({
-      code: "bad_args",
-      message:
-        "new intake questions belong to a task's Plan; start the task, then ask there. Legacy Home questions remain available through poll, answered and cancel.",
-    })
+    return "--id needs the exact question id"
+  return flags.home === true && asks(sub)
+    ? "new intake questions belong to a task's Plan; start the task, then ask there. Legacy Home questions remain available through poll, answered and cancel."
+    : null
+}
+
+/** `question ask` in plain words: one question, or several after `--and`. */
+async function askPlain(
+  ctx: Ctx,
+  plain: NonNullable<ReturnType<typeof plainQuestions>>,
+  flags: Flags,
+): Promise<Result<unknown>> {
+  const host = await hostOf(ctx, false)
+  if (!host.ok) return host
+  return "single" in plain
+    ? askSingleCmd(ctx, host.data, plain.single, flags)
+    : askBatchCmd(ctx, host.data, plain.batch)
+}
+
+async function runQuestionCmd(ctx: Ctx, [sub = "", ...rest]: string[]): Promise<Result<unknown>> {
+  const { positional, flags } = readArgs(sub, rest)
+  const wrong = misused(sub, flags)
+  if (wrong !== null) return err({ code: "bad_args", message: wrong })
   const plain = sub === "ask" ? plainQuestions(positional) : null
-  if (plain !== null) {
-    const host = await hostOf(ctx, false)
-    if (!host.ok) return host
-    return "single" in plain
-      ? askSingleCmd(ctx, host.data, plain.single, flags)
-      : askBatchCmd(ctx, host.data, plain.batch)
-  }
+  if (plain !== null) return askPlain(ctx, plain, flags)
   const raw = positional.join(" ").trim()
-  const isBatchFlag =
-    flags.batch !== undefined || flags["batch-file"] !== undefined || flags.file !== undefined
-  const single = (sub === "ask" || sub === "show") && !isBatchFlag
+  const single = asks(sub) && !isBatch(flags)
   const task = await hostOf(ctx, flags.home === true, single ? reviewOf(raw) : undefined)
-  if (!task.ok) return task
-  return dispatchQuestionSub(ctx, sub, task.data, raw, flags)
+  return task.ok ? dispatchQuestionSub(ctx, sub, task.data, raw, flags) : task
 }

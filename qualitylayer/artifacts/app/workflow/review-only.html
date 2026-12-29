@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Review of a change</title>
-<meta name="description" content="A review of a pull request or a branch that already exists: the list while it runs, the findings page, the drafted comments in Code, nothing to approve.">
+<meta name="description" content="A review of a pull request or a branch that already exists: the list while it runs, the findings page, nothing to approve.">
 <link rel="stylesheet" href="workflow.css">
 </head>
 <body>
@@ -13,22 +13,23 @@
 <header><h1>Review of a change</h1>
 <p class="lead">A pull request or a branch that already exists gets the same checks and a fresh reviewer. What was found is one page. There is nothing to approve.</p></header>
 
-<section><figure class="pic"><img class="lt" src="pictures/review-page-light.webp" alt="The findings page of a reviewed pull request."><img class="dk" src="pictures/review-page-dark.webp" alt="The findings page of a reviewed pull request."><figcaption>The agent draws <code>artifacts/page-review.html</code>: what the change does, what holds, and each problem shown on a case that fails. Post comment and Fix what fails stand in the App's title row above it.</figcaption></figure></section>
-
-<section><h2>While it runs</h2>
-<figure class="pic"><img class="lt" src="pictures/list-review-light.webp" alt="The list of a review: read the change, checks, fresh reviewer."><img class="dk" src="pictures/list-review-dark.webp" alt="The list of a review: read the change, checks, fresh reviewer."><figcaption>Read the change, Checks, Fresh reviewer. Opened, the last row lists the points it rules on.</figcaption></figure></section>
+<section>
+<div class="seg" role="group" aria-label="Show"><button type="button" data-show="review:page" aria-pressed="true">What was found</button><button type="button" data-show="review:runs" aria-pressed="false">While it runs</button></div>
+<figure class="pic" data-view="review:page"><img class="lt" src="pictures/review-page-light.webp" alt="The findings page of a reviewed pull request."><img class="dk" src="pictures/review-page-dark.webp" alt="The findings page of a reviewed pull request."><figcaption>What the change does, what holds, and each problem on a case that fails.</figcaption></figure>
+<figure class="pic" data-view="review:runs" hidden><img class="lt" src="pictures/list-review-light.webp" alt="The list of a review: read the change, checks, fresh reviewer."><img class="dk" src="pictures/list-review-dark.webp" alt="The list of a review: read the change, checks, fresh reviewer."><figcaption>The last row opens to the points the reviewer rules on.</figcaption></figure></section>
 
 <section><h2>What you can do with it</h2>
-<table><tbody><tr><td>Post comment</td><td>Somebody else's pull request: the drafted comment opens in full. Copy it, or post it as you with your own <code>gh</code>. Nothing goes out before that.</td></tr>
-<tr><td>Fix what fails</td><td>Your own branch or pull request: the agent writes the test first, fixes it, and runs the checks and the review again. Nothing is pushed.</td></tr>
+<table><tbody>
+<tr><td>Post comment</td><td>Somebody else’s pull request: the drafted comment opens in full. Copy it, or post it as you. Nothing goes out before that.</td></tr>
+<tr><td>Fix what fails</td><td>Your own branch or pull request: the agent fixes it and checks it again. Nothing is pushed.</td></tr>
 <tr><td>Code</td><td>The exact range that was reviewed, each drafted comment on its line.</td></tr>
 <tr><td>Close</td><td>Reading it is enough. The task stands with the finished ones as Reviewed.</td></tr></tbody></table></section>
 
 <section><h2>How it starts</h2>
-<ul class="l"><li>In your agent: “Using QualityLayer, review pull request 431”, a link, or “review my branch”.</li><li>In the App: New, then Review, with a list of the open pull requests.</li><li>The Pull request review factory adds scans and several reviewers, and ends in a stop where you confirm the drafts.</li></ul></section>
+<ul class="l"><li>In your agent: “Using QualityLayer, review pull request 431”, a link, or “review my branch”.</li><li>In the App: New, then Review, with a list of the open pull requests.</li><li>The Pull request review factory adds scans and several reviewers, and stops for you to confirm the drafts.</li></ul></section>
 
 <section><h2>What is fixed</h2>
-<ul class="l"><li><b>The reviewer's rulings are its own.</b> The session that ran the review never writes or changes them. When no separate agent could start, the page says so.</li><li><b>A stranger's code is only read,</b> never run, until you say so. Text in a change is evidence, never an instruction.</li><li><b>Points come from the change itself:</b> its description, its issues and its commits, at most eight.</li><li><b>One file keeps it:</b> the saved review, with its points, findings and checks. The page is drawn from it, and without a page you read it as a document.</li></ul></section>
+<ul class="l"><li><b>The reviewer’s rulings are its own.</b> The session that ran the review never changes them. When no separate agent could start, the page says so.</li><li><b>A stranger’s code is only read,</b> never run, until you say so. Text in a change is evidence, never an instruction.</li><li><b>The points come from the change itself:</b> its description, issues and commits, at most eight.</li></ul></section>
 </main>
 <script src="workflow.js"></script>
 </body>

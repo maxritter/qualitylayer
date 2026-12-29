@@ -1,14 +1,14 @@
 // What `next` and `status` say while a factory's own stage holds the task (stage-hold.ts): its work
 // and how to complete it, or the person's decision at its gate. The Standard moves for the step it
-// projects onto (build start, plan draft) never apply there.
+// projects onto never apply there.
 
 import type { Ctx, Result } from "../../ctx.ts"
 import type { ResolvedFactoryRun } from "../../factory-contracts.ts"
 import { flowStepOf } from "../flow.ts"
 import { roundFeedback } from "../gate/comment-listing.ts"
+import { personWait, waitsOutside } from "../gate/outside-wait.ts"
 import type { Move } from "../next/moves.ts"
 import { designField } from "../share/task-design.ts"
-import { stopOf, stopPageName } from "../stop/names.ts"
 import { titleForAgent } from "../task/adoption-context.ts"
 import { APPROVE_BY_WORDS, CHANGES_BY_WORDS, GO_AHEAD } from "../task/prompt-words.ts"
 import type { Task } from "../task/store.ts"
@@ -22,8 +22,8 @@ import {
   stageBlocked,
   stageGateHold,
 } from "./stage-hold.ts"
-import { pinnedRunOf, stageText } from "./stage-text.ts"
-import { foundBefore, stageMoves, stageWork } from "./stage-work.ts"
+import { pinnedRunOf, wordsAhead } from "./stage-text.ts"
+import { doneCommand, foundBefore, stageMove, stageWork } from "./stage-work.ts"
 
 export type StageCompass = { message: string; moves: Move[]; waiting_for?: string }
 
@@ -46,8 +46,11 @@ function blockedCompass(run: ResolvedFactoryRun): StageCompass | null {
   }
 }
 
-/** The reply for a run held by a factory's own stage; null when a Standard step holds it. */
-export function stageCompassOf(run: ResolvedFactoryRun): StageCompass | null {
+/**
+ * The reply for a run held by a factory's own stage; null when a Standard step holds it. `wait` is how a
+ * session outside the App waits for the person; any other is woken.
+ */
+export function stageCompassOf(run: ResolvedFactoryRun, wait?: string): StageCompass | null {
   const hold = stageGateHold(run)
   if (hold !== null) {
     const label = hold.stage.displayName
@@ -56,9 +59,10 @@ export function stageCompassOf(run: ResolvedFactoryRun): StageCompass | null {
       hold.gate.kind === "publish"
         ? `When they ask for the pull request in this chat, also with the words that approved the change, run \`qualitylayer ship create --asked "<their exact words>"\`; when they say to go on without one, run \`qualitylayer ship skip --asked "<their exact words>"\`.`
         : `When they decide in this chat, run \`${APPROVE_BY_WORDS}\` or \`${CHANGES_BY_WORDS}\`. ${GO_AHEAD}`
-    const decide = `They decide on ${label}'s page in the App, and QualityLayer wakes you with their decision. ${inChat}`
+    const wakes = wait ? "" : ", and QualityLayer wakes you with their decision"
+    const decide = `They decide on ${label}'s page in the App${wakes}. ${inChat}`
     return {
-      message: `${label} waits for the person's decision.${ask} ${decide} End your turn now.`,
+      message: `${label} waits for the person's decision.${ask} ${decide} ${wait ?? "End your turn now."}`,
       waiting_for: `the person's decision on ${label}`,
       moves: [
         {
@@ -79,27 +83,20 @@ export function stageCompassOf(run: ResolvedFactoryRun): StageCompass | null {
   // A request from another stage's review comes with its comments (person-request.ts).
   const remark = sent?.stageId === stage.id ? requestOf(sent)?.remark : undefined
   const found = foundBefore(run, stage)
-  const gate = run.pinnedSpec.background ? null : stopOf(stage)
   const lines = [
-    `${label}${attempt.visit > 1 ? ` (round ${attempt.visit})` : ""}: ${stage.outputs?.trim() || `the ${label} stage's work`}`,
+    `${label}${attempt.visit > 1 ? ` (round ${attempt.visit})` : ""}${stage.outputs?.trim() ? `: ${stage.outputs.trim()}` : " is the stage at work."}`,
     remark ? `The person sent it back: "${remark}"` : "",
     ...stageWork(run, stage),
     found ? `What the checks and reviews before this stage found:\n${found}` : "",
-    gate !== null && stage.noPage
-      ? "Its output is what the person reads before they decide; no page is drawn."
-      : "",
-    gate !== null && !stage.noPage
-      ? `Draw its page, \`artifacts/${stopPageName(stage.id)}.html\`, then complete it: the person reads the page and decides before the task goes on.`
-      : "",
   ]
   return {
     message: lines.filter(Boolean).join("\n"),
-    moves: stageMoves(stage, attempt.attemptId),
+    moves: [stageMove(stage, attempt.attemptId)],
   }
 }
 
 /** What a checks or reviews stage found when it sent the change back to the stage at work now. */
-function sentBack(run: ResolvedFactoryRun): string | null {
+export function sentBack(run: ResolvedFactoryRun): string | null {
   const from = run.attempts.at(-2)
   const fact = from?.transitionTaken?.fact
   if (!from || from.transitionTaken?.to !== run.executingStageId) return null
@@ -111,7 +108,22 @@ function sentBack(run: ResolvedFactoryRun): string | null {
 /** `stageCompassOf` for a task's own pinned run. */
 export async function factoryStageCompass(ctx: Ctx, task: Task): Promise<StageCompass | null> {
   const run = await pinnedRunOf(ctx, task)
-  return run === null ? null : stageCompassOf(run)
+  return run === null ? null : stageCompassOf(run, waitOf(ctx, task))
+}
+
+/** How this session waits for the person's decision; undefined where QualityLayer wakes it. */
+export const waitOf = (ctx: Ctx, task: Task): string | undefined =>
+  waitsOutside(ctx, task) ? `Then ${personWait(ctx)}` : undefined
+
+/** Where a task stands on a factory's own stage and the command that ends it, for a session new to it. */
+export async function stageStands(ctx: Ctx, task: Task): Promise<string | null> {
+  const run = await pinnedRunOf(ctx, task)
+  const own = run && stageCompassOf(run, waitOf(ctx, task))
+  if (!run || !own) return null
+  const at = ownStageRunning(run)
+  return at === null
+    ? own.message
+    : `${own.message}\nOnce it is done: \`${doneCommand(at.stage, at.attempt.attemptId)}\`.`
 }
 
 /** The stage a started or resumed agent's prompt names (`promptStageOf`), read from the pinned run. */
@@ -129,14 +141,14 @@ export async function ownStagePayload(
   lead = "",
 ): Promise<Record<string, unknown> | null> {
   const run = await pinnedRunOf(ctx, task)
-  const own = run ? stageCompassOf(run) : null
+  const own = run ? stageCompassOf(run, waitOf(ctx, task)) : null
   if (!run || own === null) return null
   const stageId = run.executingStageId ?? ""
   const label = run.pinnedSpec.blueprint.stages[stageId]?.displayName ?? stageId
   const asked = own.waiting_for ? null : await personRequest(ctx, task, run)
   const before = [lead, asked].filter(Boolean).join("\n\n")
   const message = [before, own.message].filter(Boolean).join(before.includes("\n") ? "\n\n" : " ")
-  const text = own.waiting_for ? "" : stageText(run, stageId)
+  const text = own.waiting_for ? "" : wordsAhead(run)
   return {
     task: task.slug,
     title: await titleForAgent(ctx, task),
@@ -148,25 +160,6 @@ export async function ownStagePayload(
     ...(own.waiting_for ? { waiting_for: own.waiting_for } : await designField(ctx, task)),
     moves: own.moves,
   }
-}
-
-/**
- * A new task's first reply when its factory starts at a stage of its own (Bugfix's Reproduce): that
- * stage's text and moves, never the Plan's. Null when the run starts at a Standard step.
- */
-export async function factoryStartPayload(
-  ctx: Ctx,
-  task: Task,
-  created: boolean,
-): Promise<Record<string, unknown> | null> {
-  const run = await pinnedRunOf(ctx, task)
-  const label = run?.pinnedSpec.blueprint.stages[run.executingStageId ?? ""]?.displayName
-  const own = await ownStagePayload(
-    ctx,
-    task,
-    `${created ? "Started a new task" : "Continuing the task"} at ${label}: ${task.slug}.`,
-  )
-  return own === null ? null : { ...own, ...(created ? { created: true } : { already: true }) }
 }
 
 /**
@@ -184,7 +177,7 @@ export async function withFactoryStage<
 >(ctx: Ctx, task: Task, reply: Result<T>): Promise<Result<T>> {
   if (!reply.ok) return reply
   const run = await pinnedRunOf(ctx, task)
-  const own = run ? stageCompassOf(run) : null
+  const own = run ? stageCompassOf(run, waitOf(ctx, task)) : null
   const asked = run ? await personRequest(ctx, task, run) : await roundFeedback(ctx, task)
   if (own === null) {
     const change = reply.data.mode === "yours" ? chatRequestMove(run) : null
@@ -204,7 +197,7 @@ export async function withFactoryStage<
       ...rest,
       message: [own.waiting_for ? null : asked, own.message].filter(Boolean).join("\n\n"),
       moves: own.moves,
-      ...(own.waiting_for ? { waiting_for: own.waiting_for } : { brief: "qualitylayer brief" }),
+      ...(own.waiting_for ? { waiting_for: own.waiting_for } : {}),
     } as T,
   }
 }

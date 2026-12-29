@@ -14,11 +14,7 @@ import { runsInApp } from "./outside.ts"
 import type { ReaderMark } from "./reader/DocReader.tsx"
 import type { useOptionalRuns } from "./run-context.tsx"
 import type { SidebarTab } from "./sidebar/RightSidebar.tsx"
-import {
-  artifactItem,
-  artifactFile as pageArtifactFile,
-  type StepDocument,
-} from "./step-page/document.ts"
+import { artifactFile as pageArtifactFile, type StepDocument } from "./step-page/document.ts"
 import type { StepLive } from "./step-page/live.ts"
 import { pullRequestText } from "./steps/verify/pull-request-view.ts"
 import type { questionActionsFor } from "./task-view/question-actions.ts"
@@ -107,7 +103,7 @@ export function buildStepLive(opts: {
       const reference = parseArtifactReference(name)
       if (reference && (reference.scope === "project" || reference.section))
         artifacts.host.open(reference.file, reference.section)
-      else open(pageArtifactFile(name, artifactItem(task.items ?? [], name)))
+      else open(pageArtifactFile(name))
     },
     setNeed,
     copy: onCopy,
@@ -198,7 +194,6 @@ export function buildSurfaceProps(opts: {
   reopenSidebar: () => void
   showConversation?: () => void
   onFullScreen: (on: boolean) => void
-  renderMedia: (item: Item) => import("react").ReactNode
 }): TaskSurfaceProps {
   const {
     task,
@@ -232,7 +227,6 @@ export function buildSurfaceProps(opts: {
     reopenSidebar,
     showConversation,
     onFullScreen,
-    renderMedia,
   } = opts
   const openAgent = showConversation ?? reopenSidebar
   return {
@@ -278,6 +272,5 @@ export function buildSurfaceProps(opts: {
     onSidebar: showSidebar,
     ...(railOpen && agentTabVisible ? {} : { onOpenAgent: openAgent }),
     onFullScreen,
-    planning: { renderMedia: (item) => renderMedia(item) },
   }
 }

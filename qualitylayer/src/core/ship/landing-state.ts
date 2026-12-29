@@ -1,6 +1,6 @@
 import { basename, dirname } from "node:path"
 import type { Ctx } from "../../ctx.ts"
-import { sliceCommits } from "../git/build-start.ts"
+import { ownCommits } from "../git/own-commits.ts"
 import type { RepoRef } from "../paths.ts"
 import { listTasks, type Task } from "../task/store.ts"
 import { landedBy, landsWork, takeCommit } from "./landing-change.ts"
@@ -151,7 +151,7 @@ async function ownSince(
 ): Promise<LandingCommit[]> {
   const after = await commitsSince(ctx, task.repoRoot, record.approvedHead, tip)
   if (after.length === 0) return after
-  const own = new Set([...(record.own ?? []), ...(await sliceCommits(ctx, task))])
+  const own = new Set([...(record.own ?? []), ...(await ownCommits(ctx, task))])
   if (after.every((commit) => own.has(commit.sha))) return after
   // A branch of the task's own: every commit on it is a change to what was approved, whoever made it.
   if (!(await branchShared(ctx, task, record.branch))) return after

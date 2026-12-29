@@ -27,15 +27,17 @@ const NO_PROOF: StopView["proof"] = []
 function stateOf(task: TaskDetail, { stop, surface }: StageView) {
   const closed = task.archived || task.stage === "shipped" || task.stage === "abandoned"
   const open = stop?.state === "open" && !closed
+  // The approved page under a result without one of its own is behind them: nothing on it changes now.
+  const past = stop?.page?.standsIn === true
   return {
     page: stop?.page ?? null,
     facts: stop?.facts ?? null,
     proof: stop?.proof ?? NO_PROOF,
     open,
     // The Plan's comments go to its planner at once, and a review ends in no decision to take them.
-    waits: open && surface !== "plan" && surface !== "review",
+    waits: open && !past && surface !== "plan" && surface !== "review",
     /** The person may still change the page by hand. */
-    theirs: (stop?.state === "open" || stop?.state === "working") && !closed,
+    theirs: (stop?.state === "open" || stop?.state === "working") && !closed && !past,
   }
 }
 

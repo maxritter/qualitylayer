@@ -96,7 +96,7 @@ export function DecidedLine({
   taskId: string
   /** The agent that hears of a changed answer. */
   who: string
-  live: Pick<StepLive, "answer" | "question"> | undefined
+  live: Pick<StepLive, "question"> | undefined
 }) {
   const [changing, setChanging] = useState<string | null>(null)
   if (rows.length === 0) return null
@@ -109,11 +109,11 @@ export function DecidedLine({
     >
       <ul className="stop-decided">
         {rows.map(({ key, question, answer, change }) =>
-          changing === key && change?.kind === "question" && live !== undefined ? (
+          changing === key && change !== undefined && live !== undefined ? (
             <li key={key}>
               <ChangeCard
                 taskId={taskId}
-                last={change.last}
+                last={change}
                 who={who}
                 actions={live.question}
                 onDone={() => setChanging(null)}
@@ -132,9 +132,7 @@ export function DecidedLine({
                   type="button"
                   className="q-btn quiet xs"
                   aria-label={`Change: ${question}`}
-                  onClick={() =>
-                    change.kind === "call" ? live.answer(change.id, null) : setChanging(key)
-                  }
+                  onClick={() => setChanging(key)}
                 >
                   <PenIcon className="size-3" aria-hidden="true" />
                   Change

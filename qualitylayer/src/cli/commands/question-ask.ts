@@ -2,7 +2,6 @@
 
 import { join } from "node:path"
 import { detectAgent } from "../../core/agents/detect.ts"
-import { readVerifyExit } from "../../core/next/verify-exit.ts"
 import { projectRuntimeDir } from "../../core/paths.ts"
 import { FRONT_DUE } from "../../core/task/prompts.ts"
 import {
@@ -22,7 +21,6 @@ import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { needsYou } from "../browser.ts"
 import { appWaitReply, thenDoOf } from "./question-batch.ts"
 import {
-  asExitQuestion,
   askWaits,
   BUILD_ALREADY_ASKED,
   BUILD_ASKED,
@@ -74,8 +72,7 @@ async function announceAppQuestion(
   app: string | undefined,
 ): Promise<void> {
   const due = join(projectRuntimeDir(ctx, task.repoId), FRONT_DUE)
-  // Verify's exit comes when nothing goes on without the person: it is brought to them like the first.
-  const leads = question.number === 1 || (await readVerifyExit(ctx, task))?.id === question.id
+  const leads = question.number === 1
   const first = (await ctx.fs.exists(due)) || (fresh && leads && question.front !== true)
   if (first) {
     await ctx.fs.remove(due).catch(() => {})
@@ -212,7 +209,7 @@ export async function askSingleCmd(
   const seconds = flags["wait-seconds"] === undefined ? undefined : Number(flags["wait-seconds"])
   if (seconds !== undefined && (!Number.isInteger(seconds) || seconds < 1 || seconds > 510))
     return err({ code: "bad_args", message: "--wait-seconds must be an integer from 1 to 510" })
-  const asked = await askQuestion(ctx, task, await asExitQuestion(ctx, task, input), {
+  const asked = await askQuestion(ctx, task, input, {
     agent: detectAgent(ctx.env),
   })
   if (!asked.ok) return asked

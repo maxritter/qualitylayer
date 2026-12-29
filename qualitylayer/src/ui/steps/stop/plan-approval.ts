@@ -3,7 +3,6 @@
 
 import { pageAhead } from "../../../core/factory-runtime/stage-hold.ts"
 import { undeliveredWakeAttention } from "../../../core/interaction-shell/attention-agent.ts"
-import { flattenItems, type ItemAnswer } from "../../../core/items.ts"
 import { livenessOf } from "../../../core/live/liveness.ts"
 import type { TaskDetail } from "../../api.ts"
 import { pendingGate, reviewGate } from "../../model-core.ts"
@@ -80,16 +79,3 @@ export function editWait(task: TaskDetail, now: number) {
   const asleep = undeliveredWakeAttention(task, now) !== null
   return { asleep, ...(asleep ? EDIT_WAITS : TAKING_EDIT) }
 }
-
-/** The Plan's own calls the person has not answered yet, a pick not sent yet counted as answered. */
-export const callsLeftOf = (
-  task: Pick<TaskDetail, "items">,
-  answers: Readonly<Record<string, ItemAnswer>>,
-): number =>
-  flattenItems(task.items ?? []).filter(
-    (item) =>
-      item.step === "plan" &&
-      item.call !== undefined &&
-      item.state === "open" &&
-      answers[item.id] === undefined,
-  ).length

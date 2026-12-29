@@ -51,7 +51,7 @@ test.describe("from a page and back", () => {
     await expect(hint).toBeVisible()
     await page.getByTestId("code-tab").click()
     await expectCode(page)
-    await expect(page.getByRole("button", { name: "Done" })).toBeVisible()
+    await expect(page.getByRole("button", { name: "Done", exact: true })).toBeVisible()
     await expect(hint).toHaveCount(0)
     await page.keyboard.press("Escape")
     await expectPage(page)

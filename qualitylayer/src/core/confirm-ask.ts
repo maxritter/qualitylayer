@@ -3,8 +3,6 @@
 // question; what it saw follows and waits behind Details. A line that does not open with one (an
 // older record, a judge that wrote about the person in the third person) is never asked as it is.
 
-import { trimEndWhile } from "./text-boundaries.ts"
-
 const MAX_QUESTION = 140
 /** A question mark before this many characters closes no question ("Why?"). */
 const MIN_BEFORE_MARK = 4
@@ -32,20 +30,4 @@ export function plainAsk(text: string): boolean {
     !/[.!?]\s+\S/.test(line) &&
     !THIRD_PERSON.test(line)
   )
-}
-
-/** A Done means statement ("the result reflects the choices you made"), not an action to do. */
-const STATEMENT = /^(?:the|a|an|it|this|that|these|those|each|every|all|no|any|both|your|my)\b/i
-
-const lowerFirst = (text: string) =>
-  /^[A-Z][a-z]/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text
-
-/** The question for a point: the judge's own when it is one, else built from the short words. */
-export function confirmQuestionOf(words: string, what: string): string {
-  const said = words.trim()
-  if (said.endsWith("?")) return said
-  const bare = trimEndWhile(said, (c) => /[.?!\s]/.test(c))
-  if (bare !== "")
-    return STATEMENT.test(bare) ? `Is this right: ${bare}?` : `Did you do this: ${bare}?`
-  return `Is this right: ${lowerFirst(trimEndWhile(what.trim(), (c) => /[.?!\s]/.test(c)))}?`
 }

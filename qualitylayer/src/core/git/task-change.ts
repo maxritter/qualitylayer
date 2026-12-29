@@ -9,10 +9,9 @@ import { windows } from "../platform.ts"
 import { shellQuote } from "../shell.ts"
 import { dirtyPaths, gitRows, SOURCE } from "../ship/change-paths.ts"
 import type { Task } from "../task/store.ts"
-import { type Assignment, codeDiff, codePaths } from "../verification-types.ts"
 import { buildBase } from "./base.ts"
 import { readBuildStart, untouchedSinceBuildStart } from "./build-start.ts"
-import { fileRevision } from "./entry-revision.ts"
+import { codeDiff, codePaths } from "./code-specs.ts"
 import { exactForeignEdits, otherTasksOnly, ownEdits } from "./session-edits.ts"
 import { taskCommitDiff } from "./task-diff.ts"
 import { verifyPaths } from "./verify-paths.ts"
@@ -182,36 +181,4 @@ export async function taskDiffCommand(
   const diff = piped(`xargs -0 -r git diff ${quoted} -- ${from}`)
   if (untracked.length === 0) return diff
   return `${diff}; ${piped(`xargs -0 -r ${listNew} ${from} | ${showNew}`)}`
-}
-
-/**
- * What changed since the round `after` names was judged: from its commit on, without the uncommitted
- * files that are byte for byte what that judge read. A round that recorded none shows the full change.
- */
-export async function recheckDiffCommand(
-  ctx: Ctx,
-  task: Task,
-  { after, head, loose }: Pick<Assignment, "after" | "head" | "loose">,
-): Promise<string | null> {
-  if (after === undefined) return null
-  if (head !== undefined && head !== after.head && loose === undefined)
-    return taskDiffCommand(ctx, task, `${after.head}..${head}`)
-  const same: string[] = []
-  for (const [path, digest] of Object.entries(after.looseFiles ?? {}))
-    if ((await fileRevision(ctx, join(task.repoRoot, path))) === digest) same.push(path)
-  const others = await otherWork(ctx, task)
-  return taskDiffCommand(ctx, task, after.head, [...new Set([...others, ...same])])
-}
-
-/** What Verify's reply says about the uncommitted files it left out or could not place. */
-export function changeWords({ others = [], unclear = [] }: Partial<TaskChange>): string {
-  const one = (count: number, single: string, many: string) => (count === 1 ? single : many)
-  return [
-    others.length > 0 &&
-      `${others.length} other uncommitted ${one(others.length, "file is", "files are")} not part of this task and ${one(others.length, "was", "were")} not checked.`,
-    unclear.length > 0 &&
-      `No record says who changed ${unclear.length} uncommitted ${one(unclear.length, "file", "files")}, so ${one(unclear.length, "it was", "they were")} checked too (\`diff.unclear\`).`,
-  ]
-    .filter(Boolean)
-    .join(" ")
 }

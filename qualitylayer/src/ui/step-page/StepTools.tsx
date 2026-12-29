@@ -4,19 +4,13 @@
 
 import { useMemo } from "react"
 import { documentTitle } from "../../core/export/prepare.ts"
-import type { DocSections, TaskDetail } from "../api.ts"
+import type { TaskDetail } from "../api.ts"
 import type { SharePlace } from "../api-share.ts"
 import { ShareCard } from "../export/ShareCard.tsx"
 import { workflowExport, workflowFormatted } from "../export/workflow-export.ts"
 import { CopyMenu } from "../reader/CopyMenu.tsx"
 import { agentsPathOf, copyPictureBody, stepCopy } from "../reader/copy-out.ts"
-import {
-  OUTLINE_MIN,
-  OutlineButton,
-  type OutlineEntry,
-  outlineOf,
-  withSectionShow,
-} from "../reader/DocOutline.tsx"
+import { OUTLINE_MIN, OutlineButton, type OutlineEntry, outlineOf } from "../reader/DocOutline.tsx"
 import { stripFrontmatter, toBlocks } from "../reader/DocReader.tsx"
 import { renderWithMermaid } from "../reader/MermaidBlock.tsx"
 import { browserRasterise } from "../reader/rasterise.ts"
@@ -36,10 +30,9 @@ export function forAgentOf(task: Pick<TaskDetail, "slug" | "implementStart">): s
 const noArtifact = () => Promise.reject(new Error("This page has no artifacts to load"))
 
 /** The step page's sections: the document's second-level headings, those the page draws. */
-function sectionsOf(markdown: string, cut: DocSections | null | undefined): OutlineEntry[] {
-  const found = outlineOf(markdown).filter((entry) => entry.level === 2)
-  const entries = cut ? withSectionShow(found, cut.sections) : found
-  return entries.length >= OUTLINE_MIN ? entries.filter((entry) => entry.show !== "detail") : []
+function sectionsOf(markdown: string): OutlineEntry[] {
+  const entries = outlineOf(markdown).filter((entry) => entry.level === 2)
+  return entries.length >= OUTLINE_MIN ? entries : []
 }
 
 function trimTrailingSlashes(folder: string | undefined): string | undefined {
@@ -124,13 +117,11 @@ function StepShare({
 
 export function StepTools({
   doc,
-  cut,
   live,
   place,
   outline,
 }: {
   doc: StepDocument
-  cut: DocSections | null | undefined
   live: StepLive | undefined
   /** The task's page of this step, for a link to it. */
   place?: SharePlace | undefined
@@ -152,10 +143,7 @@ export function StepTools({
     [doc.markdown, doc.step, task],
   )
   const blocks = useMemo(() => toBlocks(plain), [plain])
-  const entries = useMemo(
-    () => (outline === undefined ? [] : sectionsOf(outline, cut)),
-    [outline, cut],
-  )
+  const entries = useMemo(() => (outline === undefined ? [] : sectionsOf(outline)), [outline])
   const exportFile = live?.exportFile
   const prepareFormatted = exportFile
     ? () =>

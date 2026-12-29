@@ -10,7 +10,6 @@ import {
   type ReducerInput,
   type ReducerResult,
 } from "../factory-runtime/reducer.ts"
-import { recordCards } from "../gate/baseline.ts"
 import { reopenWorkingRecords } from "../git/working-records.ts"
 import { originalIntact } from "./adoption.ts"
 import { clearTaskBindings } from "./binding.ts"
@@ -188,8 +187,6 @@ async function recordRetriedClosing(ctx: Ctx, task: Task, updated: Task, event: 
 async function recordTransition(ctx: Ctx, task: Task, updated: Task, event: string) {
   const to = updated.stage
   if (isTerminal(to)) await clearTaskBindings(ctx, updated)
-  // The build is declared ready: its cards are fixed in the baseline (a box open again is reopened).
-  if (to === "verify") await recordCards(ctx, updated)
   if (event === "follow_up") await reopenWorkingRecords(ctx, updated).catch(() => {})
   await appendEvent(ctx, task, { event, from: task.stage, to })
 }

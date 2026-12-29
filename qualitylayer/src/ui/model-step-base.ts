@@ -61,7 +61,7 @@ function landingWords(task: TaskDetail): string {
 
 function shippedStep(task: TaskDetail, base: NextStep): NextStep {
   const facts = task.shipped
-  const pr = facts?.pr ?? task.review?.pr ?? null
+  const pr = facts?.pr ?? task.pr ?? null
   const failed = facts?.prError ?? undefined
   const at =
     facts?.approvedAt != null

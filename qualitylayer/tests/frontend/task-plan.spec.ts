@@ -25,7 +25,6 @@ test("plan-decide: one decision takes the page over, and the agent goes on with 
   await expect(options.first()).toContainText("Recommended")
   await expect(options.first().getByTestId("focus-choice-facts")).toBeVisible()
   await expect(options.first().getByTestId("mermaid")).toHaveCount(1)
-  await expect(call.getByTestId("decision")).toHaveCount(0)
   await expect(call.getByRole("textbox", { name: "Your own answer" })).toBeVisible()
   await expect(page.getByRole("button", { name: "Approve Plan", exact: true })).toHaveCount(0)
   await geometry(page)
@@ -51,7 +50,6 @@ test("plan-approve: the Plan is ready, the call is answered, and Approve is open
   await expect(decided).toContainText(
     "Bill usage from the first request, or after a free allowance?",
   )
-  await expect(page.getByTestId("calls-left")).toHaveCount(0)
   const approve = page.getByRole("button", { name: "Approve Plan", exact: true })
   await expect(approve).toBeEnabled()
   // The approval row sits in the header beside the step track: nothing covers its buttons.
@@ -86,19 +84,19 @@ test("the Plan is one drawn page without rows of proof, and its Markdown is one 
   await page.getByRole("button", { name: "On this page", exact: true }).click()
   const outline = page.getByTestId("outline-scroll").getByRole("button")
   await expect(outline.first()).toBeVisible()
-  await expect(outline.filter({ hasText: /^How (?:we prove it|it was proven)$/ })).toHaveCount(0)
+  await expect(outline.filter({ hasText: /^(?:What it must do|How it was proven)$/ })).toHaveCount(
+    0,
+  )
   await page.keyboard.press("Escape")
   await geometry(page)
   await accessibleWithin(page, STEP)
 
-  // The step's file, the agents' one beside it, and a step that has none yet.
+  // The step's file, and a step that has none yet.
   await page.getByTestId("markdown-tab").click()
   const files = page.getByTestId("step-files")
   await expect(files.getByRole("radio", { name: "01-plan.md" })).toBeChecked()
   const text = page.getByTestId("doc-reader")
   await expect(text).toContainText("Every billable request")
-  await files.getByRole("radio", { name: "For agents" }).click()
-  await expect(text).toContainText("Read first")
   await expect(text.getByRole("button", { name: "Approve", exact: true })).toHaveCount(0)
   await files.getByRole("radio", { name: "02-implement.md" }).click()
   await expect(page.getByText("No file yet. The agents write it while they build.")).toBeVisible()

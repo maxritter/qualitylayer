@@ -1,21 +1,26 @@
 // What the person reads at each stop of the usage-billing task: the drawn page, and at the result the line of
 // facts and the six rows. The last area to patch, so the stop rests on everything the others said.
 
-import type { StopPage, StopView } from "../../../core/stop/types.ts"
+import type { StopFacts, StopPage, StopView } from "../../../core/stop/types.ts"
 import type { TaskDetail } from "../../api.ts"
+import type { DemoPageKey } from "../pages/index.ts"
 import { demoFacts, demoStopPage, stopView } from "../stops.ts"
 import type { Area } from "./area.ts"
 import { LIGHT_PAGES, lightRows } from "./light.ts"
 import { atReview, isLight, MOMENTS, type Moment } from "./moments.ts"
 import { billingRows } from "./proof.ts"
 import { hasCap, setCap } from "./told.ts"
+import { LEFT_RED, RED_BEFORE } from "./verify-docs.ts"
 
 const PLAN_ASKS = "Review the Plan: what changes and for whom."
 const RESULT_ASKS = "Review the finished change, its proof and the code."
 
-/** The project's own four checks. */
-const CHECKS = { passed: 4, failed: 0 }
-const RED = [{ name: "npm run build", why: "Red before this change" }]
+/** The checks that passed, and those the review opens with although they are red. */
+function checksAt(moment: Moment): Pick<StopFacts, "checks" | "red"> {
+  if (moment === "verify-running" || moment === "verify-light") return { checks: null, red: [] }
+  if (moment === "verify-red") return { checks: { passed: 3, failed: 0 }, red: [RED_BEFORE] }
+  return { checks: { passed: 4, failed: 0 }, red: moment === "verify-left" ? [LEFT_RED] : [] }
+}
 
 /** The two files the fix after the person's comment changed. */
 const MOVED = ["services/billing/src/alerts.ts", "tests/billing/alerts.test.ts"]
@@ -50,36 +55,35 @@ function planStop(moment: Moment): StopView {
   })
 }
 
+function resultDrawing(moment: Moment): DemoPageKey {
+  if (!hasCap()) return "usage-billing/verify-serving"
+  return moment === "verify-left" ? "usage-billing/verify-left" : "usage-billing/verify"
+}
+
 function resultPage(moment: Moment, closed: boolean): StopPage | null {
   if (moment === "verify-light-ready") return demoStopPage("verify", LIGHT_PAGES.verify)
   if (!closed && !atReview(moment)) return null
+  const plan = moment === "verify-plain" ? planPage(moment) : null
+  if (plan !== null) return { ...plan, compare: false, standsIn: true }
   return demoStopPage(
     "verify",
-    hasCap() ? "usage-billing/verify" : "usage-billing/verify-serving",
+    resultDrawing(moment),
     moment === "verify-rechecking" ? { older: MOVED } : {},
   )
 }
-
-/** The reviewer has not ruled yet: like the server, the stop counts nothing and has no rows. */
-const UNJUDGED: ReadonlySet<Moment> = new Set(["verify-checking", "verify-red", "verify-light"])
 
 function resultStop(moment: Moment): StopView | null {
   const { stage } = MOMENTS[moment]
   if (stage !== "verify" && stage !== "shipped") return null
   const closed = stage === "shipped"
-  const judged = isLight(moment) ? lightRows(moment) : billingRows(moment)
-  const proof = UNJUDGED.has(moment) ? [] : judged
+  const proof = isLight(moment) ? lightRows(moment) : billingRows(moment)
   const moved = moment === "verify-rechecking" || moment === "approved-recheck"
   return stopView("verify", {
     gate: "final",
     ask: RESULT_ASKS,
     state: closed ? "decided" : atReview(moment) ? "open" : "working",
     page: resultPage(moment, closed),
-    facts: demoFacts(proof, {
-      checks: moment === "verify-red" ? { passed: 3, failed: 0 } : CHECKS,
-      red: moment === "verify-red" ? RED : [],
-      moved,
-    }),
+    facts: demoFacts(proof, { ...checksAt(moment), moved }),
     proof,
   })
 }

@@ -186,7 +186,6 @@ export function asReviewTask(
     batch: undefined,
     needs: [],
     openItems: 0,
-    progress: null,
     request: start.source.kind === "pull-request" ? start.source.url : "",
     title: "Usage export as CSV",
     branch: start.source.branch,
@@ -207,8 +206,7 @@ export function asReviewTask(
     // What the task this fixture is made from had decided and built.
     answeredQuestions: [],
     comments: [],
-    timeline: null,
-    slices: [],
+    taskProgress: undefined,
     events: [],
     pages: [],
     // A saved review waits for the person under Needs you: no agent works on it.

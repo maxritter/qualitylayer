@@ -1,0 +1,66 @@
+// The second opinion on the change: another agent QualityLayer starts itself, by its own setting. It
+// reads beside the reviewers; each of its findings is answered in its file, or left with a reason.
+
+import { createHash } from "node:crypto"
+import { rename } from "node:fs/promises"
+import { join, relative } from "node:path"
+import type { Ctx } from "../../ctx.ts"
+import { RECORDS_DIR } from "../docs/names.ts"
+import { killProcessTree } from "../platform.ts"
+import { crossReviewStep, readRun, reviewFile, startReview } from "../review/cross.ts"
+import { type ReviewRun, runPath } from "../review/cross-runs.ts"
+import { pidAlive } from "../self.ts"
+import { reviewFindings } from "../task/items.ts"
+import type { Task } from "../task/store.ts"
+import type { MissingItem } from "./types.ts"
+
+export type SecondOpinion = { working?: string; open: MissingItem[] }
+
+export async function secondOpinion(ctx: Ctx, task: Task): Promise<SecondOpinion> {
+  const known = await readRun(ctx, task, "verify")
+  const step = known === null ? await crossReviewStep(ctx, task, "verify") : null
+  const run = known ?? (step === null ? null : await startReview(ctx, task, step))
+  if (run === null) return { open: [] }
+  const file = reviewFile(task, "verify")
+  if (run.state === "running")
+    return { working: `Second opinion (${run.name}), started by QualityLayer`, open: [] }
+  // One that ended without an answer holds nothing: it was advice, and the person's page says it is missing.
+  const text = await ctx.fs.readFile(file).catch(() => "")
+  const shown = relative(task.dir, file).replaceAll("\\", "/")
+  return {
+    open: reviewFindings(text)
+      .filter(({ stance }) => stance === undefined)
+      .map(({ what, detail }) => ({
+        id: `finding:${createHash("sha256").update(`${what}\n${detail}`).digest("hex").slice(0, 8)}`,
+        what: `Second opinion: ${JSON.stringify([what, detail].filter(Boolean).join(" ").slice(0, 300))} Under it in \`${shown}\`: \`Answer: Taken · <what changed>\` or \`Answer: Kept · <why>\`.`,
+        leave: true,
+      })),
+  }
+}
+
+const STOPS_WITHIN_MS = 3_000
+
+/** The worker ends its reviewer when it is told to stop; one that does not listen is ended. */
+async function stopReviewer(ctx: Ctx, { state, pid }: ReviewRun): Promise<void> {
+  if (state !== "running" || pid === undefined) return
+  try {
+    process.kill(pid, "SIGTERM")
+    for (let waited = 0; pidAlive(pid) && waited < STOPS_WITHIN_MS; waited += 50)
+      await ctx.clock.sleep(50)
+    if (pidAlive(pid)) killProcessTree(pid)
+  } catch {
+    // It ended by itself.
+  }
+}
+
+/** Take back a second opinion that read another checkout than the task's; its answer is kept under records/. */
+export async function withdrawSecondOpinion(ctx: Ctx, task: Task): Promise<void> {
+  const run = await readRun(ctx, task, "verify")
+  if (run !== null) await stopReviewer(ctx, run)
+  await ctx.fs.remove(runPath(task, "verify"))
+  const answer = reviewFile(task, "verify")
+  if (!(await ctx.fs.exists(answer))) return
+  const kept = join(task.dir, RECORDS_DIR)
+  await ctx.fs.mkdir(kept)
+  await rename(answer, join(kept, `second-opinion-${ctx.clock.now()}.md`))
+}

@@ -1,25 +1,21 @@
 import { join } from "node:path"
 import { NATIVE_AGENTS } from "../core/agents/ids.ts"
 import { chatDocuments } from "../core/chat/documents.ts"
-import { readCheckRecords } from "../core/checks.ts"
 import { taskCost } from "../core/cost/index.ts"
-import type { readBuildRecord } from "../core/docs/build-log.ts"
 import { AGENTS_DIR, folderDoc, RECORDS_DIR } from "../core/docs/names.ts"
-import { type Outline, progress } from "../core/docs/outline.ts"
 import { prDescription as defaultPrDescription } from "../core/factory-runtime/pull-request.ts"
 import { type Comment, helperOpen, readComments } from "../core/gate/comments.ts"
-import { FINAL, type GateFile, passStandsNow } from "../core/gate/gate.ts"
+import { FINAL, type GateFile } from "../core/gate/gate.ts"
 import { planChanges } from "../core/gate/plan-diff.ts"
 import { buildBase } from "../core/git/base.ts"
 import { changedPaths } from "../core/git/changes.ts"
 import { currentBranch } from "../core/git/repo.ts"
-import { taskChange } from "../core/git/task-change.ts"
 import { outsideLead } from "../core/handoff/outside.ts"
 import { agentEntry, implementPrompt } from "../core/handoff/prompt.ts"
 import { profileOf } from "../core/profile/name.ts"
 import { liveAnswerRun, startAnswering } from "../core/review/answers.ts"
+import { approveChoices } from "../core/review/approve-choices.ts"
 import { reviewComments } from "../core/review/comments.ts"
-import { approveChoices, reviewOf } from "../core/review/detail.ts"
 import { lineFindings, readAnotherRuns } from "../core/review/findings.ts"
 import { inPersonReview } from "../core/review/in-review.ts"
 import { REVIEW_FILE } from "../core/review/review-only.ts"
@@ -30,32 +26,15 @@ import { readPullRequestRecord } from "../core/ship/pr-record.ts"
 import { shippedFacts } from "../core/ship/shipped.ts"
 import { stopViews } from "../core/stop/views.ts"
 import { taskPage } from "../core/task/items.ts"
-import {
-  isCurrentLayout,
-  isTerminal,
-  readEvents,
-  type Task,
-  taskDocPath,
-} from "../core/task/store.ts"
-import { plannedSizeOf, type taskFlow } from "../core/task-flow.ts"
+import { isCurrentLayout, isTerminal, readEvents, type Task } from "../core/task/store.ts"
 import { asComment, isStructured, readTeamComments } from "../core/team/comments.ts"
-import { timeline } from "../core/timeline.ts"
-import type { readAssignment } from "../core/verification.ts"
 import type { Ctx } from "../ctx.ts"
 import { filesIn } from "../files.ts"
 import { buildBegan } from "./api-changes.ts"
 import { summarise } from "./api-summary.ts"
 import { decidedElsewhereOf, planSupport } from "./api-summary-helpers.ts"
-import type {
-  BuildSlice,
-  DocEntry,
-  ImplementOption,
-  ImplementStart,
-  Project,
-  TaskDetail,
-} from "./api-types.ts"
+import type { DocEntry, ImplementOption, ImplementStart, Project, TaskDetail } from "./api-types.ts"
 import { cachedPullRequest } from "./pull-request-poll.ts"
-import { checkedReviewRange } from "./workflow-review.ts"
 
 const IMPLEMENT_AGENTS = [...NATIVE_AGENTS, "unknown"] as const
 export const EVIDENCE_NAME = /^(?:[A-Za-z0-9][A-Za-z0-9._-]*\/)*[A-Za-z0-9][A-Za-z0-9._-]*$/
@@ -111,10 +90,6 @@ export async function readChatTaskDetail(
           },
         }
       : {}),
-    slices: [],
-    timeline: null,
-    buildLog: null,
-    quality: [],
     flow: null,
     implementStart: null,
     docs: [
@@ -148,46 +123,34 @@ export async function readChatTaskDetail(
     comments: [],
     events: (await readEvents(ctx, task)).slice(-200),
     prDescription: null,
-    verification: [],
     showMe: [],
     evidence: [],
-    review: null,
+    pr: null,
     me: await profileOf(ctx),
     items: [],
     parts: {},
-    checked: { plan: [] },
     pages: [],
     ...(review ? { stops: await stopViews(ctx, task) } : {}),
   }
 }
 
-export async function buildImplementStart(
-  ctx: Ctx,
-  task: Task,
-  flowed: Awaited<ReturnType<typeof taskFlow>>,
-  outline: Outline | null,
-): Promise<ImplementStart | null> {
-  if (task.stage === "plan" || flowed === null) return null
-  const planPath = taskDocPath(task, "plan")
-  const planned =
-    outline === null && (await ctx.fs.exists(planPath))
-      ? plannedSizeOf(await ctx.fs.readFile(planPath))
-      : null
-  if (outline === null && planned === null) return null
-  const size =
-    outline !== null
-      ? { slices: outline.slices.length, tasks: progress(outline).total }
-      : { slices: planned?.slices ?? 0, tasks: planned?.tasks ?? 0, planned: true }
+/** What another agent is given to build the task: its prompt, by agent. */
+export function buildImplementStart(task: Task): ImplementStart | null {
+  if (task.stage === "plan") return null
   const agents: ImplementOption[] = IMPLEMENT_AGENTS.map((agent) => {
-    const start = implementPrompt(task, agent, flowed.line, size)
+    const { prompt, advice } = implementPrompt(task, agent, "", {
+      slices: 0,
+      tasks: 0,
+      planned: true,
+    })
     return {
       agent: agent === "unknown" ? "other" : agent,
       name: agent === "unknown" ? "Other agent" : agentEntry(agent).name,
-      prompt: start.prompt,
-      advice: start.advice,
+      prompt,
+      advice,
     }
   })
-  return { slices: size.slices, tasks: size.tasks, agents, flowLine: flowed.line }
+  return { agents }
 }
 
 export async function collectTaskFilesAndEvidence(ctx: Ctx, task: Task, docs: DocEntry[]) {
@@ -230,84 +193,43 @@ export async function readDetailCollections(input: {
   project: Project
   task: Task
   gateFile: GateFile | null
-  outline: Outline | null
-  logText: string | null
-  record: Awaited<ReturnType<typeof readBuildRecord>>
-  evidence: string[]
-  checkedSource: Awaited<ReturnType<typeof readAssignment>>
   proofFiles?: boolean
 }) {
-  const { ctx, project, task, gateFile, outline, logText, record, evidence, checkedSource } = input
+  const { ctx, project, task, gateFile } = input
 
-  const [
-    page,
-    timelineView,
-    comments,
-    events,
-    prDescription,
-    review,
-    decidedElsewhere,
-    planDiff,
-    changedFiles,
-    checkedChange,
-  ] = await Promise.all([
-    taskPage(ctx, task, gateFile).then(async (found) => ({
-      items: found.items,
-      parts: found.parts,
-      checked: found.checked,
-      summary: await summarise(ctx, project, task, found.items),
-    })),
-    outline !== null ? timeline(ctx, task, outline, logText ?? "") : null,
-    Promise.all([readComments(ctx, task), readTeamComments(ctx, task), readReview(ctx, task)]).then(
-      ([own, team, rev]) => [
+  const [page, comments, events, prDescription, pr, decidedElsewhere, planDiff, changedFiles] =
+    await Promise.all([
+      taskPage(ctx, task, gateFile).then(async (found) => ({
+        items: found.items,
+        parts: found.parts,
+        summary: await summarise(ctx, project, task, found.items),
+      })),
+      Promise.all([
+        readComments(ctx, task),
+        readTeamComments(ctx, task),
+        readReview(ctx, task),
+      ]).then(([own, team, rev]) => [
         ...own,
         ...team.filter((c) => !isStructured(c)).map(asComment),
         ...reviewComments(rev),
-      ],
-    ),
-    readEvents(ctx, task).then((all) => all.slice(-200)),
-    defaultPrDescription(ctx, task),
-    reviewOf(ctx, task, record, evidence, {
-      withChanges: false,
-      pullRequest: cachedPullRequest,
-    }),
-    decidedElsewhereOf(ctx, task, gateFile),
-    planChanges(ctx, task),
-    readTaskChangedFiles(ctx, task, input.proofFiles),
-    checkedReviewRange(ctx, task, checkedSource)
-      .then(
-        async (rev) =>
-          rev && {
-            head: rev.range.head,
-            files: (await taskChange(ctx, rev.task, rev.range.base)).allFiles.length,
-          },
-      )
-      .catch(() => null),
-  ])
+      ]),
+      readEvents(ctx, task).then((all) => all.slice(-200)),
+      defaultPrDescription(ctx, task),
+      cachedPullRequest(ctx, task),
+      decidedElsewhereOf(ctx, task, gateFile),
+      planChanges(ctx, task),
+      readTaskChangedFiles(ctx, task, input.proofFiles),
+    ])
   return {
     ...page,
-    timelineView,
     comments,
     events,
     prDescription,
-    review,
+    pr,
     decidedElsewhere,
     planDiff,
     changedFiles,
-    checkedChange,
   }
-}
-
-export async function readReusedChecks(ctx: Ctx, task: Task): Promise<string[]> {
-  return [
-    ...new Map(
-      (await readCheckRecords(ctx, task))
-        .filter((r) => r.scope !== "base")
-        .map((r) => [r.command, r]),
-    ).values(),
-  ]
-    .filter((r) => r.reused && r.exit === 0)
-    .map((r) => r.command)
 }
 
 export async function readReviewSection(input: {
@@ -315,23 +237,9 @@ export async function readReviewSection(input: {
   task: Task
   reviewing: boolean
   gateFile: GateFile | null
-  checkedSource: Awaited<ReturnType<typeof readAssignment>>
   changedFiles: string[] | null
-  review: TaskDetail["review"]
 }) {
-  const { ctx, task, reviewing, gateFile, checkedSource, changedFiles, review } = input
-  // A shipped task shows its recorded approval. Only a live review needs to
-  // compare the current checkout against the approval candidate.
-  const reviewEvidence =
-    task.stage !== "shipped" && gateFile?.finalReview?.code
-      ? {
-          reviewEvidence: {
-            current: await passStandsNow(ctx, task),
-            currentCode: gateFile.finalReview.code,
-            checkedCode: checkedSource?.revision ?? null,
-          },
-        }
-      : {}
+  const { ctx, task, reviewing, gateFile, changedFiles } = input
   const findingsSection =
     reviewing || task.stage === "shipped"
       ? {
@@ -341,12 +249,11 @@ export async function readReviewSection(input: {
           ),
         }
       : {}
-  const needsApproval =
-    reviewing && gateFile?.target === FINAL && gateFile.decision === "pending" && !review?.approve
+  const needsApproval = reviewing && gateFile?.target === FINAL && gateFile.decision === "pending"
   const reviewApproval = needsApproval
     ? { reviewApproval: await approveChoices(ctx, task, await currentBranch(ctx, task.repoRoot)) }
     : {}
-  return { ...reviewEvidence, ...findingsSection, ...reviewApproval }
+  return { ...findingsSection, ...reviewApproval }
 }
 
 export async function readShippedDetail(
@@ -365,31 +272,6 @@ export async function readShippedDetail(
       unpriced: total.usd === null || (total.unpriced ?? []).some((row) => row.tokens > 0),
     }),
   }
-}
-
-export function buildSlicesFromOutline(outline: Outline | null): BuildSlice[] {
-  return (outline?.slices ?? []).map((s) => ({
-    n: s.n,
-    title: s.title,
-    validation: s.validation,
-    tasks: s.tasks.map((t) => ({ id: t.id, title: t.title, checked: t.checked })),
-  }))
-}
-
-export function mapVerificationRecord(
-  record: Awaited<ReturnType<typeof readBuildRecord>>,
-): TaskDetail["verification"] {
-  return record.verification.map((i) => ({
-    n: i.n,
-    result: i.result,
-    judge: i.judge,
-    verdicts: i.verdicts.map(({ verdict, kind, subject, text }) => ({
-      verdict,
-      kind,
-      subject,
-      text,
-    })),
-  }))
 }
 
 export async function isInPersonReview(ctx: Ctx, task: Task): Promise<boolean> {

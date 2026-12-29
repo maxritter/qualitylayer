@@ -19,12 +19,7 @@ import { markCurrent } from "./workflow-unattributed.ts"
 import { groupFiles } from "./workflow-view.ts"
 import { WORKING_VIEW_DIFFS_MAX } from "./working-limits.ts"
 
-export {
-  ownedPartOf,
-  scopeWalkthrough,
-  sliceFilesOf,
-  workflowChangesView,
-} from "./workflow-view.ts"
+export { ownedPartOf, workflowChangesView } from "./workflow-view.ts"
 
 export type WorkflowProjection = {
   history?: ChangeHistory
@@ -44,8 +39,6 @@ type WorkflowOptions = {
   browse?: boolean
   page?: PageRequest
   current?: boolean
-  /** Also the checkout's changed files no record ties to a task, marked `untraced` (the code review). */
-  untraced?: boolean
   /** One diff per file where its versions follow each other (the App); each version on its own without. */
   net?: boolean
   /** Committed sources an earlier pass of this same request read; set by a page's own recheck. */
@@ -72,7 +65,6 @@ async function readRequestedPage(
     metadata: true,
     current: false,
     browse: options.browse === true,
-    untraced: options.untraced === true,
     net: options.net === true,
     reads,
   })
@@ -92,7 +84,7 @@ function historyOf(
 
 const workingFilesOf = (files: WalkFile[]): string[] =>
   files
-    .filter((file) => !file.untraced && file.parts?.some((part) => part.kind === "working"))
+    .filter((file) => file.parts?.some((part) => part.kind === "working"))
     .map((file) => file.path)
 
 /** The files with a side only this computer's saved edits hold. */
@@ -149,10 +141,8 @@ export async function workflowChanges(
     ],
     history,
   )
-  const all =
-    options.untraced && !history
-      ? await withUntraced(ctx, task, traced, { parts, pending }, patches)
-      : traced
+  // Every file the approval takes along is shown, also one no edit hook saw.
+  const all = history ? traced : await withUntraced(ctx, task, traced, { parts, pending }, patches)
   // Registered history is shown as it was recorded, commit by commit.
   const files = options.net && !history ? await netFiles(ctx, task, all, parts) : all
   if (options.net && patches) await materializeNet(ctx, task, files, parts, pending)

@@ -11,11 +11,7 @@ export function verifyPause(task: TaskDetail, now: number) {
   if (task.stage !== "verify" || runningHelpers(task, now).length > 0) return null
   const signals = task.live?.signals
   const life = signals ? livenessOf(signals, now) : null
-  const refusal = task.verifyActivity?.judgeRefusal
   if (life?.state === "permission" || life?.state === "stopped") return null
-  const workingAt = life?.state === "working" ? life.last.at : 0
-  if (refusal && workingAt <= refusal.at)
-    return { title: "Review could not start", detail: refusal.reason }
   return life?.state === "turn-end"
     ? { title: "No active turn", detail: `The lead ended its turn at ${clock(life.at)}.` }
     : null
@@ -23,8 +19,6 @@ export function verifyPause(task: TaskDetail, now: number) {
 
 const VERIFY_EVENTS: Readonly<Record<string, string>> = {
   verify_ready: "Ready for your review",
-  round_started: "Fix round started",
-  verify_exit: "Verify asked for a decision",
 }
 
 type ActivityEvent = { at: number; text: string }
@@ -40,10 +34,9 @@ function reviewEventText(event: Record<string, unknown>) {
 
 function liveEvents(task: TaskDetail, now: number): ActivityEvent[] {
   const rows: ActivityEvent[] = []
-  const { projectChecks, judgeRefusal } = task.verifyActivity ?? {}
+  const projectChecks = task.verifyActivity?.projectChecks
   if (projectChecks?.commands.length)
     rows.push({ at: projectChecks.at, text: projectCheckWords(projectChecks.commands) })
-  if (judgeRefusal) rows.push({ at: judgeRefusal.at, text: "Independent review could not start" })
   const signals = task.live?.signals
   if (signals) {
     const life = livenessOf(signals, now)

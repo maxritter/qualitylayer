@@ -10,9 +10,9 @@ import { modelName } from "../agents/model-values.ts"
 import { freshSessionWhy } from "../agents/reviewer-pick.ts"
 import { type CrossReviewPoint, readConfig } from "../config.ts"
 import { REVIEWS_DIR } from "../docs/names.ts"
-import { crossesBoundary } from "../scaling.ts"
+import { changeIsRisky } from "../done/risk.ts"
 import { readSession, type Task } from "../task/store.ts"
-import { taskFlow } from "../task-flow.ts"
+import { planIsRisky, taskFlow } from "../task-flow.ts"
 import { namesOf } from "./cross-flags.ts"
 import type { PanelSeat } from "./panel.ts"
 import { readPlanners } from "./planners.ts"
@@ -49,8 +49,6 @@ export type CrossReviewStep = {
   /** The effort it reads at: an extra planner's or a chosen reviewer's own; every other review's is `REVIEW_EFFORT`. */
   effort?: string
   file: string
-  /** An explicitly chosen whole commit whose existing slice ownership may be historical. */
-  recoveryHead?: string
   kind?: ReviewKind
   /** Why this reviewer: "Codex (GPT) checks Claude's work." */
   why?: string
@@ -121,12 +119,10 @@ export async function workingAgentOf(ctx: Ctx, task: Pick<Task, "runtimeDir">): 
 }
 
 async function planReviewStep(ctx: Ctx, task: Task): Promise<CrossReviewStep | null> {
-  const { flow, signals } = await taskFlow(ctx, task)
-  if (flow.planReview === "none") return null
+  if (!(await taskFlow(ctx, task)).planReview) return null
   const step = await planReviewerStep(ctx, task)
-  // `brief plan` answers before the Plan exists; its text can bring a review that was not due then.
-  return step !== null && crossesBoundary(signals.trustBoundary)
-    ? { ...step, why: `The written Plan names a trust boundary, so it is reviewed. ${step.why}` }
+  return step !== null && (await planIsRisky(ctx, task))
+    ? { ...step, why: `The Plan names a trust boundary, so it is reviewed. ${step.why}` }
     : step
 }
 
@@ -204,7 +200,7 @@ export async function crossReviewStep(
   point: ReviewPoint,
 ): Promise<CrossReviewStep | null> {
   if (point === "plan") return planReviewStep(ctx, task)
-  if (!(await taskFlow(ctx, task)).flow.changeSecondOpinion) return null
+  if (!(await taskFlow(ctx, task, () => changeIsRisky(ctx, task))).changeSecondOpinion) return null
   const pick = await selectedReviewer(ctx, await workingAgentOf(ctx, task), task)
   if (pick === null) return null
   if (!(await installedAgents(ctx)).includes(pick.agent)) return null
@@ -214,7 +210,7 @@ export async function crossReviewStep(
 /** What stood in the way of a review, in a few words: the facts `crossReviewStep` weighs. */
 export async function whyNoReview(ctx: Ctx, task: Task, point: ReviewPoint): Promise<string> {
   try {
-    const flow = (await taskFlow(ctx, task)).flow
+    const flow = await taskFlow(ctx, task)
     const agent = (await readSession(ctx, task))?.agent ?? "none"
     const installed = (await installedAgents(ctx)).join(", ") || "none"
     const asked = point === "plan" ? flow.planReview : flow.changeSecondOpinion

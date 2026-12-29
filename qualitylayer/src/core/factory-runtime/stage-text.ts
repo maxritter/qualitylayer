@@ -1,11 +1,8 @@
-// What follows the workflow's own text in a stage's brief: the factory's words for the stage (its text,
-// who the agent is there, the blocks it names), read from the version pinned to the task, and, at every
-// stage that ends in the person's decision, how to draw the page they read.
+// The factory's words for its stages (their texts, who the agent is there, the blocks they name, what
+// belongs on their page), read from the version pinned to the task.
 
-import { phaseText } from "#workflow"
 import type { Ctx } from "../../ctx.ts"
 import type { FactoryStageDef, ResolvedFactoryRun, StageSurface } from "../../factory-contracts.ts"
-import { withoutNotice } from "../../workflow/notice.ts"
 import { leftOut, pageText } from "../factory/page-schema.ts"
 import { stopOf, stopPageName } from "../stop/names.ts"
 import type { Task } from "../task/store.ts"
@@ -41,84 +38,83 @@ export function stopAsk(
   return gate.prompt.trim() || (ASK[stage.surface] ?? "Review what this stage found.")
 }
 
-/** A Plan shows everything before it exists, a result what came of it; another stage tells its own case. */
-const SHAPE: Partial<Record<StageSurface, string>> = { plan: "page-plan", verify: "page-result" }
-
-/** How to draw the page of `stop`: what belongs on it at such a stage, and what its factory always wants. */
-export function drawPage(
-  stop: string,
-  ask: string,
-  {
-    surface = "stage",
-    always = "",
-    never = [],
-  }: { surface?: StageSurface; always?: string; never?: readonly string[] } = {},
-): string {
-  const shape = withoutNotice(phaseText(SHAPE[surface] ?? "page-stage") ?? "").trimEnd()
-  const text = (phaseText("page") ?? "")
-    .trimEnd()
-    .replaceAll("{page}", stopPageName(stop))
-    .replace("{shape}", () => shape)
-    .replace("{ask}", () => ask)
-  const wants =
-    always &&
-    `**The people here have their own template for this page.** Where it says something else than the text above, it counts: its sections, their order, for whom and in which tone. Choose the form that shows each part best, and leave out an *only if* that does not apply. A part for the proof is the empty section above.\n\n${always}`
-  const spares =
-    never.length > 0 &&
-    `**Their template leaves these off the page:** ${never.join("; ")}. Should the person need one of them to decide, one sentence says it where it matters.`
-  return [text, wants, spares].filter(Boolean).join("\n\n")
+/** What the factory asks of a stop's page; Standard's own pages are drawn as the task's text says. */
+function pageWords(run: ResolvedFactoryRun, stage: FactoryStageDef): string[] {
+  const ask = stopAsk(stage)
+  if (ask === null || stage.noPage || run.pinnedSpec.background) return []
+  const page = `\`qualitylayer artifact new ${stopPageName(stage.id)}\``
+  const always = pageText(run, stage)
+  const never = leftOut(run, stage)
+  return [
+    ...(standardSurface(stage)
+      ? []
+      : [
+          `The person reads what you found and decides: ${ask} Draw their page (${page}) where there is something to see or explain: this stage's answer on a real case from this project, and what follows from it. Otherwise they read your output.`,
+        ]),
+    ...(always
+      ? [
+          `**The people here have their own template for the page of ${stage.displayName}** (${page}). Where it says something else than the text you have, it counts: its sections, their order, for whom and in which tone. Choose the form that shows each part best, and leave out an *only if* that does not apply.\n\n${always}`,
+        ]
+      : []),
+    ...(never.length > 0
+      ? [
+          `**Their template leaves these off the page:** ${never.join("; ")}. Should the person need one of them to decide, one sentence says it where it matters.`,
+        ]
+      : []),
+  ]
 }
 
-/** One stage's brief beside the workflow's own text: the factory's words for it, then its page. */
-export function stageText(run: ResolvedFactoryRun, stageId: string): string {
+/** The factory's words for one stage: its text, who the agent is there, its blocks and its page. */
+export function stageText(
+  run: ResolvedFactoryRun,
+  stageId: string,
+  told: ReadonlySet<string> = new Set(),
+): string {
   const stage = run.pinnedSpec.blueprint.stages[stageId]
   if (!stage) return ""
-  // A stage of the factory's own goes on in the session of the one before: its worker was told once.
-  const told = !standardSurface(stage) && run.attempts.at(-2)?.workerId === stage.worker
   const parts = [
     stage.promptInline?.trim() || textOf(run, stage.promptFile),
     textOf(run, stage.component),
-    told ? "" : workerText(run, stage.worker),
+    told.has(stage.worker) ? "" : workerText(run, stage.worker),
     ...blockLines(run, stage),
+    ...pageWords(run, stage),
   ].filter((part) => part !== "")
-  const ask = stopAsk(stage)
-  return [
-    ...(parts.length > 0 ? [`## ${stage.displayName} in the ${run.factoryName} factory`] : []),
-    ...parts,
-    ...(ask === null
-      ? []
-      : [
-          drawPage(stage.id, ask, {
-            surface: stage.surface,
-            always: pageText(run, stage),
-            never: leftOut(run, stage),
-          }),
-        ]),
-  ].join("\n\n")
+  return parts.length === 0
+    ? ""
+    : [`## ${stage.displayName} in the ${run.factoryName} factory`, ...parts].join("\n\n")
 }
 
-const SURFACE_OF = { plan: "plan", implement: "build", verify: "verify" } as const
+/** QualityLayer runs such a stage itself: the agent has nothing to read for it. */
+export const runsItself = ({ surface }: Pick<FactoryStageDef, "surface">): boolean =>
+  surface === "checks" || surface === "reviews"
+
+/**
+ * The factory's words for the stage at work and for the Standard stages after it, up to the next
+ * decision of the person: what the agent knows before it goes on alone. A stage of the factory's own
+ * further on brings its words when `done` enters it.
+ */
+export function wordsAhead(run: ResolvedFactoryRun, fresh = false): string {
+  const { stages, stageOrder } = run.pinnedSpec.blueprint
+  const now = run.executingStageId
+  if (now === null) return ""
+  // The session of the stage before was told once who it is; a `fresh` one was not.
+  const before = fresh ? undefined : run.attempts.at(-2)?.workerId
+  const told = new Set(before === undefined ? [] : [before])
+  const texts: string[] = []
+  for (const id of [now, ...stageOrder.slice(stageOrder.indexOf(now) + 1)]) {
+    const stage = stages[id]
+    if (!stage || (id !== now && runsItself(stage))) continue
+    if (id !== now && !standardSurface(stage)) break
+    texts.push(stageText(run, id, told))
+    told.add(stage.worker)
+    if (stopOf(stage) !== null) break
+  }
+  return texts.filter((text) => text !== "").join("\n\n")
+}
 
 /** The task's own pinned run; null for a task without a factory. */
 export async function pinnedRunOf(ctx: Ctx, task: Task): Promise<ResolvedFactoryRun | null> {
   if (task.layout !== "factory-v1") return null
   const run = await readTaskFactoryRun(ctx, task.runtimeDir).catch(() => null)
   return run !== null && run.runId === task.factory?.runId ? run : null
-}
-
-/** What follows the workflow's text for `step`: the factory's words while its stage is at work, and the page. */
-export async function stepText(ctx: Ctx, task: Task, step: string): Promise<string> {
-  if (!Object.hasOwn(SURFACE_OF, step)) return ""
-  const run = await pinnedRunOf(ctx, task)
-  if (run === null) {
-    const surface = SURFACE_OF[step as keyof typeof SURFACE_OF]
-    const ask = ASK[surface]
-    return ask === undefined ? "" : drawPage(step, ask, { surface })
-  }
-  const stage = run.executingStageId
-    ? run.pinnedSpec.blueprint.stages[run.executingStageId]
-    : undefined
-  return stage?.surface === SURFACE_OF[step as keyof typeof SURFACE_OF]
-    ? stageText(run, stage.id)
-    : ""
 }

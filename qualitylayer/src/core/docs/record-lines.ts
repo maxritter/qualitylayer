@@ -32,37 +32,3 @@ export function findingAnswerLine(
   const stance = state?.toLowerCase() as "taken" | "kept" | "ask" | undefined
   return text === null ? null : { stance, text }
 }
-
-export function checkListItem(line: string): string | null {
-  const prefix = /^\s*(?:[-*]|\d+\.)/.exec(line)?.[0]
-  return prefix === undefined ? null : recordLineTail(line, prefix.length, 1)
-}
-
-export function checkHeading(line: string): string | null {
-  if (!line.startsWith("###")) return null
-  const start = skipWhitespace(line, 3)
-  if (start === 3) return null
-  const number = /^\d+\./.exec(line.slice(start))?.[0]
-  if (number !== undefined) {
-    const title = recordLineTail(line, start + number.length, 0)
-    if (title !== null) return title
-  }
-  return recordLineTail(line, 3, 1)
-}
-
-export function checkField(line: string): { name: string; value: string } | null {
-  const field = /^\s*[-*]\s+\*{0,2}(Do|Run|Expect|Expected|Saw)\*{0,2}:\*{0,2}/i.exec(line)
-  if (field === null) return null
-  const value = recordLineTail(line, field[0].length, 0, true)
-  return value === null ? null : { name: (field[1] ?? "").toLowerCase(), value }
-}
-
-export function noteLine(line: string): { task: string; kind: string; text: string } | null {
-  const note =
-    /^[-*]\s+(T\d+(?:\s*,\s*T\d+)*|Plan)\s*\((tactical|glue|amended|agreed|judged)\)\s*:/i.exec(
-      line,
-    )
-  if (note === null) return null
-  const text = recordLineTail(line, note[0].length, 0)
-  return text === null ? null : { task: note[1] ?? "", kind: note[2] ?? "", text }
-}

@@ -1,6 +1,4 @@
 import type { Ctx } from "../../ctx.ts"
-import { removeDuplicateSliceCommits, sliceCommits } from "../git/build-start.ts"
-import { duplicateReceipts, duplicateReceiptsText } from "../git/commit-receipts.ts"
 import type { Stage } from "./machine.ts"
 import { AMEND_HINT, ELSEWHERE_HINT, inspect } from "./reconcile.ts"
 import {
@@ -19,34 +17,6 @@ export type DoctorReport = {
   implied?: Stage
   repaired: boolean
   message: string
-  /** Commit receipts that repeat work another receipt holds; removed when `repaired`. */
-  duplicate_receipts?: { drop: string; keep: string }[]
-}
-
-/** The receipts a reworded, re-registered commit left beside its original (see `commit-receipts`). */
-async function receiptRepeats(ctx: Ctx, task: Task, repair: boolean) {
-  try {
-    if (repair) {
-      const removed = await removeDuplicateSliceCommits(ctx, task)
-      return removed.length > 0 ? { duplicates: removed, repaired: true } : null
-    }
-    const saved = await sliceCommits(ctx, task)
-    if (saved.length < 2) return null
-    const resolved: string[] = []
-    for (const value of saved) {
-      const result = await ctx.git.run(task.repoRoot, [
-        "rev-parse",
-        "--verify",
-        `${value}^{commit}`,
-      ])
-      if (result.code !== 0) return null
-      resolved.push(result.stdout.trim())
-    }
-    const { duplicates } = await duplicateReceipts(ctx, task, resolved)
-    return duplicates.length > 0 ? { duplicates, repaired: false } : null
-  } catch {
-    return null
-  }
 }
 
 async function doctorStage(ctx: Ctx, task: Task, repair: boolean): Promise<DoctorReport> {
@@ -117,16 +87,5 @@ export async function doctor(ctx: Ctx, task: Task, repair: boolean): Promise<Doc
       repaired: false,
       message: `${task.slug}: ${EARLIER_LAYOUT_REASON}`,
     }
-  const report = await doctorStage(ctx, task, repair)
-  const repeats = await receiptRepeats(ctx, task, repair)
-  if (repeats === null) return report
-  const text = duplicateReceiptsText(repeats.duplicates, repeats.repaired)
-  return {
-    ...report,
-    consistent: false,
-    repaired: report.repaired || repeats.repaired,
-    duplicate_receipts: repeats.duplicates.map(({ drop, keep }) => ({ drop, keep })),
-    // A task whose stage agrees with its documents has nothing else to say besides the receipts.
-    message: report.consistent ? `${task.slug}: ${text}` : [report.message, text].join("\n"),
-  }
+  return doctorStage(ctx, task, repair)
 }

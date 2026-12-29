@@ -82,7 +82,7 @@ test("the former planner can stop after a different bound session takes workflow
   const status = (await repo.run(["status"])).json.task as { slug: string }
   expect(
     (
-      await repo.run(["brief", "plan", "--task", status.slug], {
+      await repo.run(["task", "takeover", status.slug], {
         env: { CLAUDE_CODE_SESSION_ID: builder },
       })
     ).json.ok,
@@ -106,7 +106,7 @@ test("explicit archive stops task work without completing it, and restore starts
     task: before.slug,
   })
   expect((await stop()).stdout).toBe("")
-  const resumed = await repo.run(["brief", "--task", before.slug])
+  const resumed = await repo.run(["task", "takeover", before.slug])
   expect(
     String(resumed.json.error ? JSON.stringify(resumed.json.error) : resumed.stdout),
   ).toContain("archiv")

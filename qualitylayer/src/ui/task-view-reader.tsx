@@ -21,7 +21,6 @@ export type TaskDocReaderState = {
   markdown: string | undefined
   fileRole: TaskFile["role"] | undefined
   outline: OutlineEntry[]
-  dimmed: ReadonlySet<string> | undefined
   scroller: HTMLDivElement | null
   setScroller: (el: HTMLDivElement | null) => void
   activeSection: string | null
@@ -95,7 +94,6 @@ function buildDocReaderNode(opts: BuildDocReadersOpts, sectionTools: ReactNode):
         planExport={(task.type === "feature" || task.type === "bugfix") && isPlanFile}
         unfolded
         inBar
-        {...(docState.dimmed !== undefined ? { dimmed: docState.dimmed } : {})}
         {...(forAgent !== undefined && isPlanFile ? { forAgent } : {})}
         {...(stepFile !== undefined ? { stepFile } : {})}
         {...(sectionTools !== null ? { tools: sectionTools } : {})}

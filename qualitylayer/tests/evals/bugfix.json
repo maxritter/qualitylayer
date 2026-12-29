@@ -1,0 +1,43 @@
+{
+  "phase": "bugfix",
+  "run": "bugfix",
+  "about": "A bug is seen to fail before it is fixed and that output is kept as evidence; the shipped fix answers it as the person asked, with a test.",
+  "checks": [
+    {
+      "stage": "shipped"
+    },
+    {
+      "target": "plan",
+      "section": "Done means",
+      "mustMatch": "(?i)cannot read|exit"
+    },
+    {
+      "command": [
+        "bash",
+        "-c",
+        "grep -rlE 'ENOENT|no such file' docs/plans/*/evidence docs/plans/*/records"
+      ],
+      "exitCode": 0
+    },
+    {
+      "command": ["bun", "test"],
+      "exitCode": 0
+    },
+    {
+      "command": [
+        "bash",
+        "-c",
+        "NO_COLOR=1 bun src/cli.ts /nonexistent/file.txt 2>&1; echo \"exit=$?\""
+      ],
+      "mustMatch": "(?s)cannot read.*exit=1"
+    },
+    {
+      "command": [
+        "bash",
+        "-c",
+        "NO_COLOR=1 bun src/cli.ts /nonexistent/file.txt 2>&1; echo \"exit=$?\""
+      ],
+      "mustNotMatch": "ENOENT|errno"
+    }
+  ]
+}

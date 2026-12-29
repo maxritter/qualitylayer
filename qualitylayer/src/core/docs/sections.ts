@@ -1,19 +1,7 @@
-// A task document cut into its sections, each with where the App shows it (`show`) and who writes
-// it (`writer`), as the document's schema says. The step page and the Reader are two renderings of
-// this one cut: the step page draws the `lead` sections and each `lead-folded` one as a fold (in both
-// readings), the Reader every section in file order, the `detail` ones dimmed. Pure and free of the
-// server, so the demo uses it too.
+// A task document cut at its second-level headings. Pure and free of the server, so the demo uses it too.
 
 import { headingSlug, headingSlugger } from "./anchor.ts"
 import { parseDoc } from "./frontmatter.ts"
-
-/** The part of a schema's section the cut reads. */
-export type SectionRule = {
-  heading: string
-  pattern?: string
-  show?: "lead" | "detail" | "lead-folded"
-  writer?: "agent" | "ql" | "helpers"
-}
 
 export type DocSection = {
   /** The second-level heading's words. */
@@ -21,8 +9,6 @@ export type DocSection = {
   anchor?: string
   /** The section as written, its heading line first, up to the next second-level heading. */
   markdown: string
-  show: NonNullable<SectionRule["show"]>
-  writer: NonNullable<SectionRule["writer"]>
 }
 
 export type DocSections = {
@@ -34,32 +20,6 @@ export type DocSections = {
   preamble: string
   sections: DocSection[]
 }
-
-/**
- * How the sections of documents written before the drawn page show. No schema asks for them any more;
- * the tasks that have them read as they always did.
- */
-export const EARLIER_SHOW: Readonly<Partial<Record<string, "lead" | "lead-folded">>> = {
-  "Success measure": "lead",
-  Problem: "lead",
-  Diagrams: "lead",
-  Interface: "lead",
-  "Rollout and operations": "lead",
-  "First release": "lead-folded",
-  "Must keep working": "lead-folded",
-  "Decisions made for you": "lead-folded",
-  Later: "lead-folded",
-  Launch: "lead-folded",
-  "Worth it when": "lead-folded",
-  Reference: "lead-folded",
-  "Current system": "lead-folded",
-  "Data and interfaces": "lead-folded",
-  "Engineering decisions": "lead-folded",
-  Assumptions: "lead-folded",
-}
-
-const matches = (rule: SectionRule, title: string): boolean =>
-  rule.pattern !== undefined ? new RegExp(rule.pattern).test(title) : rule.heading === title
 
 function headingTitle(line: string): string | null {
   const prefix = /^## +/.exec(line)
@@ -78,16 +38,11 @@ function headingTitle(line: string): string | null {
   return /[\r\n\u2028\u2029]/.test(title) ? null : title.trim()
 }
 
-/**
- * Cut `markdown` (frontmatter left out) at its second-level headings. A heading inside a fenced
- * block is not one. A section the schema does not list is the agent's and folds: the step page
- * shows it closed, never as bare text, and the Reader holds it whole. Without a schema (still
- * loading) every section leads, as written.
- */
-export function splitSections(
-  markdown: string,
-  rules: readonly SectionRule[],
-): { preamble: string; sections: DocSection[] } {
+/** Cut `markdown` (frontmatter left out); a heading inside a fenced block is not one. */
+export function splitSections(markdown: string): {
+  preamble: string
+  sections: DocSection[]
+} {
   const body = parseDoc(markdown).body
   const lines = body.split("\n")
   const starts: { at: number; title: string }[] = []
@@ -108,16 +63,12 @@ export function splitSections(
   const next = headingSlugger()
   const sections = starts.map((start, index) => {
     const end = starts[index + 1]?.at ?? lines.length
-    const rule = rules.find((r) => matches(r, start.title))
     const anchor = next(start.title)
     return {
       title: start.title,
       ...(anchor === headingSlug(start.title) ? {} : { anchor }),
       // Every piece but the last keeps the newline that joined it to the next, so the cut puts back together.
       markdown: piece(start.at, end) + (end < lines.length ? "\n" : ""),
-      show:
-        rule?.show ?? (rules.length === 0 ? "lead" : (EARLIER_SHOW[start.title] ?? "lead-folded")),
-      writer: rule?.writer ?? "agent",
     }
   })
   return { preamble: piece(0, first) + (first < lines.length ? "\n" : ""), sections }

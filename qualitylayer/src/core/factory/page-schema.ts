@@ -1,5 +1,4 @@
 // Browser-safe. The Studio and the agent read the same sections from a pinned outline.
-// The plain documents keep their own schemas, including the markers QualityLayer writes.
 
 import type {
   FactorySpec,
@@ -8,7 +7,6 @@ import type {
   StagePage,
 } from "../../factory-contracts.ts"
 import type { Step } from "../docs/names.ts"
-import type { DocSchema, SectionSpec } from "../docs/schema.ts"
 import { stopOf } from "../stop/names.ts"
 import {
   drawingSections,
@@ -23,11 +21,6 @@ import {
 } from "./page-outline.ts"
 import { resolvePlanLayout } from "./plan-sections.ts"
 
-export const PAGE_SURFACE: Record<Step, PageSurface> = {
-  plan: "plan",
-  implement: "build",
-  verify: "verify",
-}
 export const PAGE_STEP: Record<PageSurface, Step> = {
   plan: "plan",
   build: "implement",
@@ -88,29 +81,6 @@ export function pageOf(
 
 const onlyIf = (section: OutlineSection | null) =>
   section?.onlyIf == null ? null : `only if ${section.onlyIf}`
-
-/** A comment holds one line and cannot hold its own end mark. */
-const inComment = (text: string) => text.replaceAll("-->", "→").replace(/\s+/g, " ").trim()
-
-/** Older tasks may have these sections in Markdown. A drawing never requires them there. */
-export function pageSchema(standard: DocSchema, page: FactoryPageOutline): DocSchema {
-  const known = new Set(standard.sections.map(({ heading }) => titleKey(heading)))
-  const extra = page.sections
-    .filter((section) => !section.part && !section.leaveOut && !known.has(titleKey(section.title)))
-    .map((section): SectionSpec => {
-      const when = onlyIf(section)
-      return {
-        heading: section.title,
-        file: "people",
-        required: false,
-        show: "lead",
-        writer: "agent",
-        ...(section.hint && { hint: inComment(section.hint) }),
-        ...(when && { when: inComment(when) }),
-      }
-    })
-  return extra.length ? { ...standard, sections: [...standard.sections, ...extra] } : standard
-}
 
 type PageRun = Pick<ResolvedFactoryRun, "pinnedTexts"> &
   Partial<Pick<ResolvedFactoryRun, "pinnedSpec" | "attempts">>

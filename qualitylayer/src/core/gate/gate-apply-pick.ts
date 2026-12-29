@@ -131,8 +131,7 @@ async function applyApprovalPick(
 
 /**
  * The person's answer to one question of a gate's review, wherever they gave it (the App's card,
- * or the agent's picker): on a decision it is their answer to that item, on a confirmation their
- * attestation, and on the approval question the gate's decision. `refused` when the answer does
+ * or the agent's picker): on a confirmation it is their attestation, and on the approval question the gate's decision. `refused` when the answer does
  * not fit the question (words instead of Confirmed), and for anything but QualityLayer's own choices at
  * an approval in the agent's chat: the agent reads what it means (`gate decide … --asked`). An error when the
  * gate refuses the decision.

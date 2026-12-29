@@ -56,7 +56,7 @@ export function shipDemoReview(
   now = Date.now(),
 ): PullRequestView | null {
   const pr = ship === "pull-request" ? demoPullRequest(task) : null
-  if (task.review !== null) task.review = { ...task.review, pr }
+  task.pr = pr
   task.shipped = {
     approvedAt: now,
     choice: ship ?? null,

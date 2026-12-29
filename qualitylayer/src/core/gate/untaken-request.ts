@@ -4,8 +4,7 @@
 
 import type { Ctx } from "../../ctx.ts"
 import type { Task } from "../task/store.ts"
-import { verificationContextRevision } from "../verification-receipt.ts"
-import { lineOf } from "./comment-listing.ts"
+import { verificationContextRevision } from "../verification.ts"
 import { type Comment, readComments } from "./comment-types.ts"
 import { freshFinalContext } from "./gate-phase.ts"
 import { FINAL, gateKey, readGate } from "./gate-types.ts"
@@ -28,15 +27,4 @@ export async function untakenRequest(ctx: Ctx, task: Task): Promise<Comment[]> {
     (await buildRevision(reading, task)) === gate.finalReview.code &&
     (await verificationContextRevision(reading, task)) === gate.finalReview.basis
   return same ? asked : []
-}
-
-/** What the agent does about them, each way out named. */
-export function requestMoves(asked: readonly Comment[]): string {
-  // Their own words, so an instruction: never inside the block that marks foreign text.
-  const said = asked.map(lineOf).join("\n")
-  return [
-    "The person sent the review back, and the code and the Plan are still the ones they refused. They asked:",
-    said,
-    'Do it, or say why nothing has to change with `qualitylayer comments resolve <id> --answer "<why>"`. Then run `qualitylayer done`.',
-  ].join("\n")
 }

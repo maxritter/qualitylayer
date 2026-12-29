@@ -212,7 +212,7 @@ export async function runBaseCheck(
     checkout?: (ctx: Ctx, task: Task, commit: string) => Promise<Result<BaseCheckout>>
   } = {},
 ): Promise<Result<CheckReply>> {
-  const found = await commandsFor(ctx, task, { kind: "all" })
+  const found = await commandsFor(ctx, task)
   if (!found.ok) return found
   const commands = found.data.now.filter(
     (command) =>

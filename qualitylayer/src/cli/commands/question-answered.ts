@@ -3,8 +3,6 @@
 import { sessionIdentity } from "../../core/agents/detect.ts"
 import { foreignBuildLead } from "../../core/handoff/outside.ts"
 import { foreignLeadRefusal } from "../../core/handoff/outside-actions.ts"
-import { refused } from "../../core/next/refusal.ts"
-import { readVerifyExit } from "../../core/next/verify-exit.ts"
 import { typedByApp } from "../../core/run/typed-by-app.ts"
 import { ASK_REFUSAL, heldIn, quoteAsked } from "../../core/task/prompts.ts"
 import {
@@ -90,11 +88,6 @@ async function resolvePendingAnswerTarget(
   }
   const pending = await findPending()
   if (pending && (!id || pending.id === id)) return ok(pending)
-  const exit = task.stage === "verify" ? await readVerifyExit(ctx, task) : null
-  if (exit && (id === undefined || exit.id === id))
-    return refused(`Verify's exit question (id ${exit.id}) has not been asked.`, [
-      { what: "the exit question to ask", move: "qualitylayer verify judge" },
-    ])
   return err({
     code: "bad_args",
     message: closedQuestionMessage(id),

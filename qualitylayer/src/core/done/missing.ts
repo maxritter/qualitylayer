@@ -9,13 +9,15 @@ import { lineOf } from "../gate/comment-listing.ts"
 import { type Comment, readComments, take } from "../gate/comments.ts"
 import { FINAL, readGate } from "../gate/gate.ts"
 import { untakenRequest } from "../gate/untaken-request.ts"
+import type { OpenItem } from "../open-items.ts"
 import { quotedBlock } from "../quoted.ts"
 import { projectRedState } from "../red-checks.ts"
 import { dropCommentWakes } from "../run/pending-wake.ts"
 import { readEvents, type Task } from "../task/store.ts"
 import { agentActionable } from "../team/comments.ts"
-import type { PointState } from "./points.ts"
+import { type PointState, pointStates } from "./points.ts"
 import type { Proven } from "./proof.ts"
+import { factoryReviews } from "./reviewers.ts"
 import type { MissingItem } from "./types.ts"
 
 const SHOWN = 20
@@ -131,23 +133,33 @@ async function leftIds(ctx: Ctx, task: Task): Promise<Set<unknown>> {
   return new Set(events.flatMap((e) => (e.event === "point_left" && !e.asked ? [e.id] : [])))
 }
 
-export async function missingItems(
-  ctx: Ctx,
-  task: Task,
-  proven: Proven,
-  states: readonly PointState[],
-): Promise<MissingItem[]> {
+export async function missingItems(ctx: Ctx, task: Task, proven: Proven): Promise<MissingItem[]> {
   const left = await leftIds(ctx, task)
-  const factory = (await openFactoryItems(ctx, task, false)).map(({ id, text, said }) => ({
-    id,
-    what: said ? `${said.lead}\n${quotedBlock(said.words)}` : text,
-    leave: false,
-  }))
+  const suite = (await openFactoryItems(ctx, task, false)).filter(
+    ({ source }) => source === "check",
+  )
   return [
     ...(await openComments(ctx, task)),
     ...(await redChecks(ctx, task, proven)),
-    ...factory,
+    ...suite.map(factoryItem),
     ...newFindings(proven).filter(({ id }) => !left.has(id)),
-    ...states.flatMap(openPoint),
   ].slice(0, SHOWN)
+}
+
+const factoryItem = ({ id, text, said }: OpenItem): MissingItem => ({
+  id,
+  what: said ? `${said.lead}\n${quotedBlock(said.words)}` : text,
+  leave: false,
+})
+
+/** Once everybody has answered: what the reviewers want changed, and the points nothing shows. */
+export async function openPoints(
+  ctx: Ctx,
+  task: Task,
+  found: readonly MissingItem[],
+): Promise<MissingItem[]> {
+  const factory = (await factoryReviews(ctx, task)).map(factoryItem)
+  const points = (await pointStates(ctx, task)).flatMap(openPoint)
+  const named = new Set(found.map(({ id }) => id))
+  return [...found, ...factory, ...points.filter(({ id }) => !named.has(id))].slice(0, SHOWN)
 }

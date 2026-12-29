@@ -1,9 +1,9 @@
-// `build start` verb and shared decision/readiness guards.
+// What stands before a build or a review goes on: a decision not applied yet, a Plan not approved, and
+// a build that lives in another checkout.
 
 import { type Ctx, ok, type Result } from "../ctx.ts"
 import { buildStarted } from "./done/build.ts"
 import { factoryStageCompass } from "./factory-runtime/stage-compass.ts"
-import { ensurePlanBaseline } from "./gate/amend.ts"
 import {
   FINAL,
   type GateFile,
@@ -14,35 +14,16 @@ import {
   reopenVerify,
   settle,
 } from "./gate/gate.ts"
-import { readBuildStart } from "./git/build-start.ts"
-import { otherBuildLead, readBuildLead } from "./next/build-lead.ts"
-import { buildStart } from "./next/implement.ts"
+import { readBuildLead } from "./next/build-lead.ts"
 import { actionable, refused } from "./next/refusal.ts"
-import { BUILD_STAGES, base, type NextPayload } from "./next/shared.ts"
-import { adoptPlan } from "./next/ship.ts"
-import { finish, START_MOVE, taskOf } from "./next.ts"
-import { onceText, stepPhaseText } from "./next-once.ts"
-import { buildDoneVerb, verifyVerbCmd } from "./next-verify.ts"
-import { type RepoRef, resolveRepo } from "./paths.ts"
+import { BUILD_STAGES } from "./next/shared.ts"
+import { taskOf } from "./next.ts"
+import type { RepoRef } from "./paths.ts"
 import { closingReadyPath, shipStatePath } from "./ship/closing-record.ts"
-import { names } from "./ship/commit-stopped.ts"
 import { isArchived } from "./task/archive.ts"
-import { boundSlug, sessionKey } from "./task/binding.ts"
+import { sessionKey } from "./task/binding.ts"
 import { reconcilePickerCompletions } from "./task/picker-completion.ts"
-import { reconcile } from "./task/reconcile.ts"
-import {
-  isCurrentLayout,
-  listTasks,
-  loadTask,
-  readSession,
-  registerProject,
-  resolveTask,
-  type Task,
-} from "./task/store.ts"
-
-export { buildDoneVerb, verifyVerbCmd }
-
-type Reply = Promise<Result<NextPayload>>
+import { isCurrentLayout, listTasks, loadTask, readSession, type Task } from "./task/store.ts"
 
 function hasUnsettledPlanApproval(gate: GateFile | null): boolean {
   return (
@@ -142,15 +123,6 @@ export async function wrongCheckout(ctx: Ctx, task: Task): Promise<Result<never>
   )
 }
 
-/** What a build verb needs before it acts: the approved Plan as approved, in this checkout. */
-export async function buildReady(ctx: Ctx, task: Task): Promise<Result<true>> {
-  const checked = await reconcile(ctx, task)
-  if (!checked.ok) return checked
-  // What the person decided, remembered while the Plan is the approved one.
-  await ensurePlanBaseline(ctx, task)
-  return (await wrongCheckout(ctx, task)) ?? ok(true)
-}
-
 /** What a verb in a later step needs while the task is still at Plan: the person's approval. */
 export async function approvalFirst(ctx: Ctx, task: Task): Promise<Result<never>> {
   const gate = await readGate(ctx, task)
@@ -161,109 +133,4 @@ export async function approvalFirst(ctx: Ctx, task: Task): Promise<Result<never>
       ? { what: "the person's approval of the Plan", move: "qualitylayer next" }
       : { what: "the Plan's gate, open", move: "qualitylayer gate open plan" },
   ])
-}
-
-async function buildStartStageGuard(ctx: Ctx, task: Task): Promise<Result<NextPayload> | null> {
-  if (task.stage === "plan") return approvalFirst(ctx, task)
-  if (task.stage === "verify" || task.stage === "shipped") {
-    return ok(
-      base(task, {
-        already: true,
-        message: `The build of ${task.slug} is done; it is in ${task.stage}.`,
-      }),
-    )
-  }
-  return task.stage !== "implement" ? refused(`${task.slug} is ${task.stage}.`, [START_MOVE]) : null
-}
-
-async function runBuildStartForTask(ctx: Ctx, task: Task): Reply {
-  const blocked = await buildStartStageGuard(ctx, task)
-  if (blocked !== null) return blocked
-  const ready = await buildReady(ctx, task)
-  if (!ready.ok) return ready
-  // Another session leads this build: without the task's name this session does not take it over.
-  if (
-    (ctx.env.get("QUALITYLAYER_TASK") ?? "") === "" &&
-    (await otherBuildLead(ctx, task)) !== null
-  ) {
-    return refused(
-      `Another session owns the build of ${task.slug}; nothing was taken over. Ask the person before taking over an active build, or check its progress without taking ownership.`,
-      [{ what: "check its progress without taking ownership", move: "qualitylayer next" }],
-    )
-  }
-  const started = await buildStart(ctx, task)
-  return started.ok
-    ? ok(
-        await onceText(ctx, task, "implement", started.data, {
-          setAlready: false,
-          baseText: stepPhaseText(task, "implement"),
-        }),
-      )
-    : started
-}
-
-/** The task whose build this checkout starts, or why no build starts here yet. */
-async function taskToBuild(
-  ctx: Ctx,
-  repo: RepoRef,
-): Promise<Result<{ task: Task; moved: boolean }>> {
-  // The checkout that builds holds the Plan: bring it from the one that has it when it is missing
-  // here, or when only an old copy is.
-  const seen = await resolveTask(ctx, repo)
-  let moved = false
-  if (seen === null || (await wrongCheckout(ctx, seen)) !== null) {
-    const session = sessionKey(ctx.env)
-    const requested =
-      ctx.env.get("QUALITYLAYER_TASK") ||
-      (session === null ? null : boundSlug(ctx, repo.id, session))
-    const adopted = await adoptPlan(ctx, repo, requested)
-    if (!adopted.ok) return adopted
-    moved = adopted.data
-  }
-  // A factory's own stage (Bugfix's Reproduce) comes before any build: say so, not "the Plan changed".
-  const current = await resolveTask(ctx, repo)
-  const own = current === null ? null : await factoryStageCompass(ctx, current)
-  if (own !== null)
-    return refused(
-      `No build yet. ${own.message}`,
-      own.moves.map((move) => ({ what: move.does, move: move.command })),
-    )
-  const picked = await approvedPlan(ctx, repo)
-  return picked.ok ? ok({ task: picked.data, moved }) : picked
-}
-
-/** The first reply of a build that moved here: what starts again, before what comes next. */
-async function movedReply(
-  ctx: Ctx,
-  task: Task,
-  reply: Result<NextPayload>,
-): Promise<Result<NextPayload>> {
-  if (!reply.ok) return reply
-  const { message, already: _, ...rest } = reply.data
-  const staged = (await readBuildStart(ctx, task))?.staged ?? []
-  const loose =
-    staged.length === 0
-      ? ""
-      : ` Nothing says who staged ${names(staged)}: that stays out of this task's commit until this build changes it.`
-  const lives = `${task.slug} now lives in ${task.repoRoot}. Its change is measured from where this branch began; its checks and reviews start again here.${loose}`
-  return ok({
-    ...rest,
-    message: task.stage === "implement" && message ? `${lives} ${message}` : lives,
-    ...(task.stage === "verify" ? { then_do: "qualitylayer brief verify" } : {}),
-  })
-}
-
-/** `build start [--task <task>]`: this session takes the approved Plan's build. */
-export async function buildStartVerb(ctx: Ctx): Reply {
-  const repo = await resolveRepo(ctx)
-  if (!repo.ok) return repo
-  await registerProject(ctx, repo.data)
-  const picked = await taskToBuild(ctx, repo.data)
-  if (!picked.ok) return picked
-  const applied = await applyDecision(ctx, picked.data.task)
-  if (!applied.ok) return finish(ctx, picked.data.task, "build start", applied)
-  const { task } = applied.data
-  const started = await runBuildStartForTask(ctx, task)
-  const reply = picked.data.moved ? await movedReply(ctx, task, started) : started
-  return finish(ctx, task, "build start", reply)
 }

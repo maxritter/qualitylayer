@@ -36,7 +36,6 @@ async function handleTaskPutRoute(
 ): Promise<Response | null> {
   if (sub === "comments") return json(await api.putComments(ctx, id, await body(request)))
   if (sub === "archive") return json(await api.putArchived(ctx, id, await body(request)))
-  if (sub === "profile") return json(await api.putProfile(ctx, id, await body(request)))
   return null
 }
 

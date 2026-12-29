@@ -11,10 +11,8 @@ import { artifactCmd } from "./cli/commands/artifact.ts"
 import { automationsCmd } from "./cli/commands/automations.ts"
 import { boardCmd } from "./cli/commands/board.ts"
 import { branchCmd } from "./cli/commands/branch.ts"
-import { briefCmd } from "./cli/commands/brief.ts"
 import { buildCmd } from "./cli/commands/build.ts"
 import { chatCmd } from "./cli/commands/chat.ts"
-import { checkCmd } from "./cli/commands/check.ts"
 import { serveCmd } from "./cli/commands/cockpit.ts"
 import { componentCmd } from "./cli/commands/component.ts"
 import { designCmd } from "./cli/commands/design.ts"
@@ -30,12 +28,13 @@ import { installCmd, uninstallCmd, updateCmd } from "./cli/commands/install.ts"
 import { instructionsCmd } from "./cli/commands/instructions.ts"
 import { licenceCmd } from "./cli/commands/licence.ts"
 import { limitCmd } from "./cli/commands/limit.ts"
-import { cardCmd, doctorCmd, showCmd } from "./cli/commands/lookup.ts"
+import { doctorCmd, showCmd } from "./cli/commands/lookup.ts"
 import { machinesCmd } from "./cli/commands/machines.ts"
 import { memoryCmd } from "./cli/commands/memory.ts"
 import { needCmd } from "./cli/commands/need.ts"
 import { nextCmd } from "./cli/commands/next.ts"
 import { notificationsCmd } from "./cli/commands/notifications.ts"
+import { oldCommand, verifyCmd } from "./cli/commands/old-commands.ts"
 import { openSharedCmd } from "./cli/commands/open-shared.ts"
 import { planCmd } from "./cli/commands/plan.ts"
 import { prCmd } from "./cli/commands/pr.ts"
@@ -56,9 +55,7 @@ import { commentsCmd, taskCmd } from "./cli/commands/task.ts"
 import { START_USAGE } from "./cli/commands/task-start-args.ts"
 import { findCmd, tasksCmd } from "./cli/commands/tasks.ts"
 import { usageCmd } from "./cli/commands/usage.ts"
-import { validateCmd } from "./cli/commands/validate.ts"
 import { attestCmd, verdictCmd } from "./cli/commands/verdict.ts"
-import { verifyOrExportCmd } from "./cli/commands/verify.ts"
 import { checkCommandAccess } from "./cli/licence-gate.ts"
 import { emit } from "./cli/output.ts"
 import { wakeServerToSend } from "./core/automations/queue.ts"
@@ -101,7 +98,6 @@ const USAGE = `qualitylayer — ${FLOW_STEPS.map((step) => step.label).join(" �
 
 workflow (ask your agent to plan or implement using QualityLayer or QL); \`next\` reads, every change is a verb:
   qualitylayer next   (where the task is, what is open, who is waited for, and the moves open now; reads only, changes nothing)
-  qualitylayer brief [plan | implement | verify]   (the step's text and payload, once per session; may start the step's helpers)
   ${START_USAGE.replace(/^usage: /, "")}   (a task at Plan, or a Chat with --type chat; from a script with no agent session the reply is {task, id, title, step, planning} and the task waits on Home, --plan also asks the local server to start the planning agent; --from reads a GitHub or GitLab issue or pull request with your own gh or glab, its text becomes the request and the task keeps the link, and a Jira or Confluence link goes to the agent to read with its own tools; --from-plan keeps the person's own plan as given; --design keeps a page someone shared as the task's artifact and builds from it, with the person's words or without any; --gates sets this task's approvals instead of Settings, and verify-only or autonomous skips the Plan approval; --factory runs the task on another factory (qualitylayer factory list) and --param <key>=<value> sets one of its parameters for this task)
   qualitylayer plan draft   (validates the Plan and starts its review; every error names its fix)
   qualitylayer gate open plan | final · gate open final --via github [--asked "<the person's words>"] · gate wait [--wait-seconds <n>] · gate decide changes "<remark>"   (--via github also pushes the task's branch for the final review and opens GitHub's prefilled compare page, where the person creates the pull request; an approving review there by someone else with write access settles the gate when QualityLayer reads it, once no such reviewer still asks for changes; comments stay on the pull request; gate wait blocks event-driven in outside-App sessions until the person approves, requests changes, or comments)
@@ -110,16 +106,11 @@ workflow (ask your agent to plan or implement using QualityLayer or QL); \`next\
   qualitylayer plan amend --by agent|user --note "<what changed and why>" [--for T<n>] [--because "<why it is needed>"] [--asked "<their exact words>"]   (a visible change to the approved Plan; --by user takes the person's words from this chat or the App as --asked; a card is the build's own and is edited, never amended)
   qualitylayer plan export --out <folder>   (writes the Plan, its supporting files and assets/ with relative links for reading outside QualityLayer; lists every asset it could not capture)
   qualitylayer plan export --format html|pdf|markdown [--out <file>] · verify export --format html|pdf|markdown [--out <file>]   (the App's Export of the Plan or the Review as one file; Markdown comes as a .zip with its pictures)
-  qualitylayer build start [--task <task>]   (this session takes the approved Plan's build and gets Implement's text and the cards' template; without a task it builds the one approved Plan, or lists those that wait)
   qualitylayer build start --agent <id> | --fresh [--task <task>] [--model <id>] [--effort <level>] [--workers <model>] [--branch <name> | --worktree[=<name>]] [--attach <file>]...   (the App's Start the build: a session of its own takes the approved Plan's build, on the agent you name or the task's Builder)
   qualitylayer build schedule [<task>] --at <ISO time> [--agent <id>] [--model <id>] [--effort <level>] [--workers <model>] [--branch <name> | --worktree[=<name>]] · build schedules · build reschedule <task> --at <ISO time> · build start-now <task> · build unschedule <task>   (the same start, later; it starts while QualityLayer runs on this computer; changing or replacing a saved schedule takes --asked "<the person's words>")
   qualitylayer progress "<line>" [--for T<n>] [--agent <id>]   (one line on what is being done; progress done --agent <id> says a helper is over)
-  qualitylayer check slice <n> | task T<n> [--repo <approved checkout>] | step A<n> [-- <command>] | all [--background] | all --base   (runs the commands the Plan approved and records them; step A<n> runs a Done means step on the built tree; --base runs the project checks on the task's base commit, to show a red check was red before the task)
   ${DONE_USAGE}   (the build is finished: runs the project's checks, the scans and code health on the code as it stands, says what is missing, hands out the reviewers that are due, and opens the person's review when nothing is; repeats only what is older than the code. --leave records why something open cannot be fixed)
-  qualitylayer build done [--defer "<why>"]   (the build is ready: Verify starts; refused with each missing card or Done means step and its move; --defer takes what is open to Verify)
-  qualitylayer verify [--base <rev>] [--security] [--no-security] [--no-qlty] [--no-formal] [--no-checks]   (deterministic 0-token verification over git diff <base>...HEAD + working tree + untracked files: checks, optional diff-scoped security, Qlty, optional tla-ts/Sonar)
-  qualitylayer verify judge | recheck | fix | keep-red "<why>" [--check "<command>"]   (hand out the fresh reviewer and read its verdicts · a fresh reviewer rechecks what failed and the lines the fix changed · what is left to fix · record why a red project check cannot be fixed: the person's review opens and shows it red with the reason)
-  qualitylayer factory list [--scope all|builtin|repo] | show [ref] | defaults get|set <key>=<value>...|reset [--project <path>] | default-for <global|project> <ref|default> | runs [ref] [--all-repos] | init <name> [--template <blueprint>] [--extends | --mode overlay|custom|eject] [--force] | validate [id|path] | schema [name] | inspect <id> | copy <ref> [--as <name>] | eject <id> | complete --attempt <id> | check-ignore [id] [--apply] | migrate [--status|--rollback|--dry-run]   (factories: the App's controls, discovery, validation, scaffolding and migration)
+  qualitylayer factory list [--scope all|builtin|repo] | show [ref] | defaults get|set <key>=<value>...|reset [--project <path>] | default-for <global|project> <ref|default> | runs [ref] [--all-repos] | init <name> [--template <blueprint>] [--extends | --mode overlay|custom|eject] [--force] | validate [id|path] | schema [name] | inspect <id> | copy <ref> [--as <name>] | eject <id> | check-ignore [id] [--apply] | migrate [--status|--rollback|--dry-run]   (factories: the App's controls, discovery, validation, scaffolding and migration)
   qualitylayer factory triggers [<ref>] | triggers on <ref> <id> --asked "<the person's words>" | triggers off <ref> <id> | triggers try <ref> <id> [--event <file>] · factory draft show|save|discard <ref>   (what a factory does by itself on this computer, its switch, a dry run of it, and the draft that waits in the App)
   qualitylayer factory retry [<task>] [--back] --asked "<the person's words>"   (a stage that used up its fix rounds goes on; gate decide settles a stage's own approval)
   qualitylayer component list [--kind <kind>] | schema [name] | init <name> --kind <kind> [--tier 1|2] | validate [path|ref] | preview <path|ref> | use <ref> --factory <id> | eject <ql-ref> | sync [--apply]   (QL Component Protocol v1.0.0 open components catalog, preview and CST wiring)
@@ -128,12 +119,11 @@ workflow (ask your agent to plan or implement using QualityLayer or QL); \`next\
   qualitylayer ship status   (what Create pull request would commit, push and open, or the pull request and how far it is; reads only)
   qualitylayer ship create [--draft | --ready] [--base <branch>] [--branch <new branch>] [--title "<title>"] [--body-file <file>] [--message-file <file>] [--reviewers <a,b>] --asked "<the person's words>"   (commits exactly the approved files, pushes their branch and opens the pull request, as Create pull request in the App does; a factory that waits for it goes on)
   qualitylayer ship create --opened <address> --asked "<the person's words>"   (the pull request was opened on its host, by hand or with another tool: the task keeps its address)
-  qualitylayer review candidates [<task>] · review choose <head> [--checkout <folder>] [--shared] --asked "<the person's words>"   (the commit to review when Verify lost track of the build; --shared once the person agrees to review a checkout that holds other work too)
   qualitylayer review ask [--file <path>] · review findings · review finding <id> --adopt | --dismiss "<reason>" --asked "<the person's words>"   (one more reviewer on the change; the findings on its lines; while the final review waits, take one up as the person's change request or dismiss it with a reason, kept as a lesson)
   qualitylayer ship skip --asked "<the person's words>"   (at a factory's publish step: go on without a pull request)
   qualitylayer task handback "<reason>" --prompt "<prompt>"   (for an active task, available during Plan)
   qualitylayer task abandon
-  qualitylayer show <topic>   (a page drawn for the person about a topic, at any stage)
+  qualitylayer show <topic>   (a page drawn for the person about a topic, at any stage)${isDevBuild ? "\n  qualitylayer show <phase>   (a development build prints a phase's text)" : ""}
   qualitylayer chat plan save --file <markdown> | --text <markdown>
   qualitylayer chat build [--file <outline-markdown> | --stop <slice>]
   qualitylayer chat check [--slice <n>] | review [--done --id <id> --report <file>] | promote --type feature|bugfix [--from-saved-plan]
@@ -143,14 +133,11 @@ workflow (ask your agent to plan or implement using QualityLayer or QL); \`next\
   qualitylayer pr read   (the comments on the pull request outside its review threads, quoted; those by people who cannot write to the repository are held for the person and only counted)
   qualitylayer pr hand <id> --asked "<the person's words>"   (a review thread or comment by someone who cannot write to the repository is held from the agent until the person hands it over by the id they name)
   qualitylayer pr leave --asked "<the person's words>" · pr merged --asked "<the person's words>"   (stop asking about what waits on the open pull request now · the change was merged where Git and GitHub do not show it)
-  qualitylayer verdict <assignment> <item> pass|fail|missing|user|note "<text>" [--evidence <file>] [--run <id> --mode scripted|real-session] [--share <n>]   (an agent that checks records one result as it finishes it)
-  qualitylayer verdict finish <assignment> [--judge "<label>"] [--share <n>]   (writes and validates the canonical Verify iteration or share block from recorded verdicts under a lock)
-  qualitylayer verdict run <assignment> [--name <file>] [--timeout <seconds>] -- <program> [args…]   (a judge runs one project command in its own tree with its environment and keeps the output under evidence/; one program, no shell script, started in the repository root, so a subfolder project names its folder: bun run --cwd <folder> test <file>)
+  qualitylayer verdict <review> [--file <path>] < answer   (a reviewer done handed out hands in its answer, once and in plain text: "1 pass: <what it saw>" per point, "bug <file>:<line> <what goes wrong>" or "bugs: none")
   qualitylayer attest <item> "<what the person said>" [--evidence <file>]   (record what the person confirmed, outside the build log)
-  qualitylayer card T<n>   (one task card and the contracts it names, read-only)
   qualitylayer helper result <helper-id> [--file <path>]   (keep a helper's report under the task, at once: a research helper's in research/; without --file it is read from standard input)
   qualitylayer question ask '<json>'   (ask the person in the App: in the Plan it waits for the answer (answered, unsure, more, cancelled or waiting); in Implement and Verify it is asked once and holds nothing)
-  qualitylayer question ask --batch --file <json file, - for stdin>   (several questions at once; it returns right away in every step, and its reply says how the answers reach you; e.g. {"id":"b1","questions":[{"id":"q1","question":"Which?","choices":[{"label":"A"},{"label":"B"}],"points":[]}]}; give each question 2 to 6 choices. Each choice has a label, optional detail, and up to 3 facts, each at most 200 characters)
+  qualitylayer question ask --batch --file <json file, - for stdin>   (several questions at once; it returns right away in every step, and its reply says how the answers reach you; e.g. {"id":"b1","questions":["id":"q1","question":"Which?","choices":["label":"A","label":"B"],"points":[]]}; give each question 2 to 6 choices. Each choice has a label, optional detail, and up to 3 facts, each at most 200 characters)
   qualitylayer question poll [--batch <id>] [--wait [--wait-seconds <n>]]   (read saved batch answers and clarifications; with --wait, blocks event-driven until the batch is answered or a clarification arrives)
   qualitylayer question link <id> --points 1,3   (set the Done means points an answer settles, once Done means are written)
   qualitylayer question progress "<line>" | question show '<json>' | question show <id> (the open question as stored: recommended, why, since) | question answered "<what the person said in this chat>"
@@ -195,7 +182,6 @@ workflow (ask your agent to plan or implement using QualityLayer or QL); \`next\
   qualitylayer evidence shot <name> --url <local address> [--point <n>] [--width <px>] [--height <px>] [--theme light|dark] [--wait-for <selector>] [--click <selector>]... [--crop <selector>]   (a picture of the running product; --point says which Done means sentence it shows; --click opens a dialog or state first, in order, and --wait-for then waits for what it opened)
   qualitylayer evidence add --point <n> -- <command>   (QualityLayer runs the command and keeps its result as the proof of that Done means sentence)
   qualitylayer evidence add <file> [--point <n>] [--screen <name> [--theme light|dark]]   (keep a picture or a terminal output of your own; a task keeps its 3 latest runs, named with --run, and the run that passed)
-  qualitylayer validate <document>${isDevBuild ? "\n  qualitylayer show <phase>   (a development build prints a phase's text)" : ""}
   qualitylayer guide   (the skill's rules as text, for a goal that names QualityLayer)
 
 app (the QualityLayer App, next to this command line):
@@ -234,7 +220,7 @@ lookup and repair:
   qualitylayer memory mcp   (four Memory tools over MCP on stdin and stdout)
   qualitylayer find "<text>" [--all] · tasks [--status <s>] [--since 30d] [--all]   (an open task's status is what it waits for, as on Home; archived tasks only with --all)
   qualitylayer doctor [--repair]
-  qualitylayer tasks --cost [--since <period>]   (each task of the last 30 days, or of the period, newest first, with its step and cost: {usd, active_ms, tokens}; usd is null where QualityLayer cannot price the task. It reads for at most 20 seconds: tasks not reached have cost null, the reply says complete false and how many are pending, and asking again continues)
+  qualitylayer tasks --cost [--since <period>]   (each task of the last 30 days, or of the period, newest first, with its step and {usd, active_ms, tokens}; usd is null where QualityLayer cannot price the task. It reads for at most 20 seconds: tasks not reached have cost null, the reply says complete false and how many are pending, and asking again continues)
   qualitylayer projects list | add <folder> [--init] | rename <project> "<name>" | hide|show <project>   (the repositories the App lists, with their ids; --init makes an empty folder a Git repository)
   qualitylayer notifications list | clear [--project <id>] [--agent <id>]   (what the App's bell shows; clear removes the settled ones)
   qualitylayer retention status   (how much disk QualityLayer uses; reads only)
@@ -276,10 +262,10 @@ export const commands: Record<string, Handler> = {
   usage: usageCmd,
   agents: agentsCmd,
   next: nextCmd,
-  brief: briefCmd,
+  brief: oldCommand("brief"),
   build: buildCmd,
   done: doneCmd,
-  verify: verifyOrExportCmd,
+  verify: verifyCmd,
   factory: factoryCmd,
   component: componentCmd,
   inbox: inboxCmd,
@@ -295,12 +281,12 @@ export const commands: Record<string, Handler> = {
   board: boardCmd,
   design: designCmd,
   evidence: evidenceCmd,
-  validate: validateCmd,
+  validate: oldCommand("validate"),
   // A topic's page at any stage; a development build also prints a phase by its name.
   show: showCmd,
   find: findCmd,
-  card: cardCmd,
-  check: checkCmd,
+  card: oldCommand("card"),
+  check: oldCommand("check"),
   chat: chatCmd,
   quality: qualityCmd,
   branch: branchCmd,
@@ -372,8 +358,8 @@ const keepsAlive = (command: string, rest: string[]): boolean =>
 const VISITS = new Set(["question", "need", "comments", "validate"])
 // The workflow commands that are a sign of life besides those: the band's own `status` never is.
 const SIGNS_OF_LIFE = new Set(["review"])
-// The commands that change a task's state: after each, the task's documents are brought up to
-// date (core/pages/refresh.ts). `validate` and `next` are not: they read what is on disk.
+// The commands that change a task's state: after each, the Plan's own sections are brought up to
+// date (core/pages/plan-sections.ts). `validate` and `next` are not: they read what is on disk.
 const REFRESHES = new Set([
   "evidence",
   "build",

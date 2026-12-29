@@ -11,14 +11,11 @@ import { gateCmd } from "../../src/cli/commands/gate.ts"
 import { showStop } from "../../src/cli/commands/stop-shown.ts"
 import { startTaskCmd } from "../../src/cli/commands/task-start.ts"
 import { readTaskFactoryRun } from "../../src/core/factory-runtime/pin-store.ts"
-import { runCheckSteps } from "../../src/core/next/check-steps.ts"
-import { unprovenSteps } from "../../src/core/next/steps.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
-import { recordEvidence } from "../../src/core/review/screens-record.ts"
 import { loadTask, registerProject } from "../../src/core/task/store.ts"
 import { type Result, realCtx } from "../../src/ctx.ts"
 import { agentChat } from "../helpers/agentChat.ts"
-import { TASK_PLAN as PLAN, replaceBody } from "../helpers/taskDocs.ts"
+import { replaceBody } from "../helpers/taskDocs.ts"
 
 const roots: string[] = []
 afterEach(async () => {
@@ -123,7 +120,7 @@ test("where no browser opens, the person gets the page as the App shows it, else
   expect(given).not.toBe(source)
   const html = await readFile(given, "utf8")
   expect(html).toContain("The tax line is missing")
-  expect(html).not.toContain("How we prove it")
+  expect(html).not.toContain("What it must do")
   expect(html).not.toContain("The receipt lists the tax")
   expect(await readFile(source, "utf8")).toBe(PAGE)
 })
@@ -140,10 +137,10 @@ test("a stage of the factory's own waits for the person with or without a page, 
       "--output",
       join(root, "found.md"),
     ]),
-  ) as { message: string }
+  ) as { say: string }
   // A page is the agent's choice: without one nobody is told that something is missing.
-  expect(reply.message).not.toContain("page-reproduce")
-  expect(reply.message).toContain("waits for the person's decision")
+  expect(reply.say).not.toContain("page-reproduce")
+  expect(reply.say).toContain("waits for the person's decision")
   // Nothing is drawn: the agent shows what it found itself, never the empty start of a page.
   unwrap(await artifactCmd(ctx, ["new", "page-reproduce"]))
   const { url, words } = await showStop(ctx, task, "read Reproduce")
@@ -166,29 +163,4 @@ test("a stage of the factory's own waits for the person with or without a page, 
   expect((await readTaskFactoryRun(ctx, task.runtimeDir))?.attempts.at(-1)?.stageId).toBe(
     "root-cause",
   )
-})
-
-test("a step the Plan proves by a screenshot is shown by its picture, never by a made-up command", async () => {
-  const { ctx, task } = await started("ql/standard")
-  const plan = join(task.dir, "01-plan.md")
-  const text = PLAN.replace("`app --version` prints", "By a screenshot: `app --version` prints")
-  await ctx.fs.writeFile(plan, replaceBody(await ctx.fs.readFile(plan), text))
-  expect(await unprovenSteps(ctx, task)).toMatchObject([{ id: "A1", shown: true }, { id: "A2" }])
-  const pixel =
-    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
-  for (const step of ["A1", "A2"])
-    await recordEvidence(
-      ctx,
-      task,
-      { kind: "picture", run: step, step, mode: "scripted", buildRevision: "r1" },
-      Buffer.from(pixel, "base64"),
-    )
-  expect((await unprovenSteps(ctx, task)).map(({ id }) => id)).toEqual(["A2"])
-  // The picture is of another build than the code now: it is due again, with the move that takes it.
-  const { needs, stood } = unwrap(await runCheckSteps(ctx, task))
-  expect(stood).not.toContain("A1")
-  expect(needs).toContainEqual({
-    what: "A1's picture is older than the code",
-    move: expect.stringContaining("--step A1"),
-  })
 })

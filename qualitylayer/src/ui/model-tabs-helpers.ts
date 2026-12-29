@@ -6,7 +6,7 @@ import type { TurnSnapshot } from "../interaction/contracts.ts"
 import type { TaskDetail } from "./api.ts"
 import { PLAN_GATES, pendingGate, personVerify, stepIndex, verifyModeOf } from "./model-core.ts"
 import type { StageTab, TabTone } from "./model-tabs.ts"
-import { docWords, environmentBlockedChecks } from "./model-views.ts"
+import { docWords } from "./model-views.ts"
 
 const GATE_STAGE_WORD: Record<string, string> = Object.fromEntries(
   PLAN_GATES.map((name) => [name, "plan"]),
@@ -43,13 +43,7 @@ export function additionsOf(task: TaskDetail): Additions | null {
 }
 
 export function verifyState(task: TaskDetail): string {
-  const mode = verifyModeOf(task)
-  if (mode === null || personVerify(task)) return ""
-  const list = task.checklist
-  if (list === null || list === undefined) return "checking"
-  if (environmentBlockedChecks(list)) return `blocked ${list.failed}`
-  if (mode === "fixing" && list.failed > 0) return `fixing ${list.failed}`
-  return `${list.passed}/${list.total}`
+  return verifyModeOf(task) === null || personVerify(task) ? "" : "checking"
 }
 
 export function makeStageTab(opts: {

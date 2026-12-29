@@ -45,56 +45,26 @@ export type NextStep = {
   starting?: true
 }
 
-function revisionSettledLine(
-  items: readonly Item[],
-  settled: readonly Item[],
-  decided: Item | undefined,
-): string | undefined {
-  const kept: string[] = []
-  if (settled.some((item) => item.kind === "mockup")) kept.push("the mockup")
-  const engineering = settled.filter(
-    (item) => item.kind === "decision" && item.kindLabel.startsWith("Engineering"),
-  ).length
-  if (engineering > 0)
-    kept.push(
-      engineering === 1 ? "the engineering decision" : `${engineering} engineering decisions`,
-    )
-  if (decided !== undefined) kept.push(`the agent's ${decided.count ?? 0} decisions`)
-  const extra = settled.find((item) => item.kind === "extra-review")
-  if (extra !== undefined)
-    kept.push(extra.what.startsWith("None") ? "no extra review" : "the extra review")
-  if (settled.some((item) => item.kind === "done")) kept.push("how we prove it")
-  if (
-    items.some((item) => item.state === "settled" && item.kindLabel.startsWith("Decided with you"))
-  )
-    kept.push("what you decided with the agent")
-  return kept.length > 0 ? `Kept from your first review: ${kept.join(", ")}.` : undefined
-}
-
 export function settledLineFor(
   items: readonly Item[],
   revision: boolean,
   decision: "approved" | "changes" = "approved",
 ): string | undefined {
-  const settled = items.filter(
-    (item) =>
-      item.state === "settled" &&
-      (item.settledAt !== undefined || (revision && item.kind === "decision")),
-  )
+  const settled = items.filter((item) => item.state === "settled" && item.settledAt !== undefined)
   if (settled.length === 0) return undefined
-  const decided = settled.find((item) => item.kind === "decided")
-  if (revision) return revisionSettledLine(items, settled, decided)
+  if (revision)
+    return settled.some((item) => item.kind === "done")
+      ? "Kept from your first review: what it must do."
+      : undefined
   const at = Math.max(...settled.map((item) => item.settledAt ?? 0))
   const time = new Date(at).toLocaleTimeString([], {
     hour: "2-digit",
     minute: "2-digit",
     hour12: false,
   })
-  const counted = settled.filter((item) => !item.kindLabel.startsWith("Decided with you"))
   return [
     decision === "changes" ? `You sent changes at ${time}` : `Approved by you at ${time}`,
-    `${counted.length} ${counted.length === 1 ? "item" : "items"} settled`,
-    ...(decided !== undefined ? [`the agent's ${decided.count ?? 0} decisions kept`] : []),
+    `${settled.length} ${settled.length === 1 ? "item" : "items"} settled`,
   ].join(" · ")
 }
 

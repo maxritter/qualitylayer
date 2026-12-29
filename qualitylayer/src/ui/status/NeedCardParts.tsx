@@ -9,13 +9,11 @@ export const formatNeedClock = (at: number) =>
 export function NeedCardLater({
   need,
   inline,
-  taskTitle,
   review,
   onExpand,
 }: {
   need: Need
   inline: string
-  taskTitle: string | null
   review: boolean
   onExpand: () => void
 }) {
@@ -34,7 +32,7 @@ export function NeedCardLater({
         {review
           ? " remains unverified for your review"
           : ` waits for you; ${inline} builds on without it`}
-        {taskTitle !== null ? ` (${need.for} · ${taskTitle})` : ` (${need.for})`}.
+        .
         {review
           ? " Your work and its evidence remain visible."
           : " It stays in the sidebar until you set it."}
@@ -56,13 +54,11 @@ export function NeedCardBanner({
   agent,
   waiting,
   review,
-  last,
 }: {
   need: Need
   agent: string
   waiting: boolean
   review: boolean
-  last: boolean
 }) {
   if (need.reopened !== null && need.state === "open") {
     return (
@@ -78,10 +74,7 @@ export function NeedCardBanner({
     <div className="q-need-wait" data-testid="need-waiting">
       <HourglassIcon className="q-need-i" aria-hidden="true" />
       <b>The build waits for this</b>
-      <span>
-        {last ? "Everything else is built. " : ""}Waiting since {formatNeedClock(need.waiting ?? 0)}
-        .
-      </span>
+      <span>Waiting since {formatNeedClock(need.waiting ?? 0)}.</span>
     </div>
   )
 }

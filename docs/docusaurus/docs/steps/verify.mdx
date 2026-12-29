@@ -1,20 +1,20 @@
 ---
 title: Verify
-description: Your checks run, agents review the change and fix what fails. Then you read one page about the result, look into the code and approve.
+description: Your checks run on the finished code and your agent fixes what fails. Then you read one page about the result, look into the code and approve.
 mdx:
   format: mdx
 ---
 
 import { Card, CardGroup, Steps, Step, Tabs, Tab, Tip, Note, Screenshot, Flow, NextSteps } from "@site/src/components/kit";
 
-Your checks run first. On larger or security-sensitive changes, an agent that did not write the code then checks every result you approved. Your agent fixes what fails; a failure is never marked passed.
+Your checks run once on the finished code. On large or sensitive changes, an agent that did not write the code then reads all of it. Your agent fixes what fails; a failure is never marked passed.
 
 <Flow
-  label="Checks run, a fresh reviewer judges each result where one is due, your agent fixes what fails and it is rechecked, then you review and approve"
+  label="Checks run, a fresh reviewer reads large or sensitive changes, your agent fixes what fails, then you review and approve"
   via={["", "", "until green", ""]}
   nodes={[
     { icon: "square-terminal", label: "Checks", detail: "Tests, health, security", tone: "verify" },
-    { icon: "shield-check", label: "Fresh reviewer", detail: "On larger changes", tone: "verify" },
+    { icon: "shield-check", label: "Fresh reviewer", detail: "Large or sensitive changes", tone: "verify" },
     { icon: "code-xml", label: "Fix and recheck", tone: "implement" },
     { icon: "file-text", label: "You read", detail: "The page, and the code" },
     { icon: "badge-check", label: "You approve", tone: "verify" },
@@ -25,19 +25,19 @@ Your checks run first. On larger or security-sensitive changes, an agent that di
 
 ## The checks {#lanes}
 
-`qualitylayer verify` runs the factory's check `suite:` on everything the task changed: commits, working tree and untracked files. It uses no model tokens. Files that lay there uncommitted before, or that another task wrote, are named but not checked.
+When your agent runs `qualitylayer done`, QualityLayer itself runs the checks side by side on everything the task changed: commits, working tree and new files. They use no model tokens, and one that passed runs again only when the code changed. Files that lay there uncommitted before, or that another task wrote, are left out.
 
 <CardGroup cols={2}>
   <Card title="Project checks" icon="square-terminal">The test, lint, type and build commands the Plan named. Open the row to see each command.</Card>
   <Card title="Code health" icon="badge-check" href="/docs/reference/code-health">Qlty complexity and duplication, plus Sonar or formal `tla-ts` checks where set up.</Card>
   <Card title="Security scans" icon="shield-check" href="/docs/reference/code-health#security-scans">Betterleaks, OSV-Scanner, zizmor and OpenGrep on the changed files, in under a second. A scan that cannot run shows **not checked**.</Card>
-  <Card title="Recorded proof" icon="file-text">A result is proven only with evidence: a check's output, a captured response, a screenshot or a file.</Card>
+  <Card title="Every result you approved" icon="file-text">A sentence under **Done means** counts as proven when a fresh reviewer confirmed it, a command QualityLayer ran shows it, or a screenshot of the product does. Your agent's word alone never does.</Card>
 </CardGroup>
 
-Then separate agents review the code and its behavior, where the table below says so:
+Then other agents read the change, where the table below says so. All that are due start together:
 
 <CardGroup cols={2}>
-  <Card title="Independent review" icon="shield-check" tone="verify">A fresh agent reviews the whole diff and tries every result on the finished change.</Card>
+  <Card title="Independent review" icon="shield-check" tone="verify">A fresh agent reads the whole change once and tries every result on the finished product.</Card>
   <Card title="Security review" icon="key-round">When the change crosses a trust boundary or edits agent controls. Your agent fixes critical and high findings first.</Card>
   <Card title="Design review" icon="shapes">A fresh look at each finished design before you see it.</Card>
   <Card title="Second opinion" icon="network">A reviewer from another agent family. Each finding is **Taken** or **Kept**.</Card>
@@ -45,7 +45,7 @@ Then separate agents review the code and its behavior, where the table below say
 
 | [Standard's defaults](../reference/settings.mdx#standard-defaults) | Default | Auto means |
 | --- | --- | --- |
-| **Independent review** | Auto | Skips small routine tasks, where recorded checks are the proof; runs on full, multi-part or security-sensitive ones |
+| **Independent review** | Auto | Reads changes of more than eight files or 400 lines, not counting tests, docs and generated files, and any that touch a sensitive place, a trust boundary, or what steers your agents or CI |
 | **Security scans** | Auto | The diff-scoped scans above |
 | **Design review** | Off | Runs on substantial UI changes |
 | **Second opinion** | Off | Reads risky Plans and changes. While Off, a task can still ask for one |
@@ -54,25 +54,25 @@ A check or review with nothing to do shows **Not needed**. One that is switched 
 
 ## Fix and recheck {#rounds}
 
-Your agent fixes what fails, runs `qualitylayer verify` again, and a fresh reviewer rechecks what failed and what changed. This goes on by itself, however many rounds it takes, until the change is ready for you. A check that was red before the task is fixed too; one your agent truly cannot fix stays red in your review, with the reason. A build under way can move to the worktree that holds its code; reviews start again there; a check that passed on the same files still counts.
+Your agent gets one list of what is missing: a red check, a finding, a bug the reviewer saw, a result nothing shows yet. It fixes them and runs `qualitylayer done` again. A fresh reviewer then reads only what failed and what was changed since. This goes on by itself until the change is ready for you.
 
-A review fails on a result that isn't proven, a red check, a critical or high security finding, lost data, or a bug it reproduces in the changed lines.
+A check that was red before the task is fixed too. What truly cannot be fixed stays red in your review, with the reason.
 
 ## When the checks cannot finish {#when-it-stops}
 
-If something needs access or a decision only you can give, your agent finishes everything else first, then asks you once, at the front of the App; **Owner requests** lists each one. A result that failed still needs recorded evidence to pass.
+If something needs access or a decision only you can give, your agent finishes everything else first, then asks you once, at the front of the App; **Owner requests** lists each one.
 
 ## Read the result {#items}
 
 <Screenshot name="verify" alt="Verify ready for you: 6 of 6 proven beside the task's name, the page the agent drew with the built screens, and Approve result at the top right" />
 
-<span id="live"></span>Once the checks have passed, your agent draws the result as one short page that reads like the pull request you would show your team. It says what people can do now and how it was tested, also to a colleague who never saw the Plan. The Plan stays one click away.
+<span id="live"></span>Your agent draws the result as one short page that reads like the pull request you would show your team. It says what people can do now and how it was tested, also to a colleague who never saw the Plan. The Plan stays one click away. A small change without a page of its own shows what you approved with its pictures and results.
 
 <CardGroup cols={2}>
   <Card title="Real screenshots" icon="shapes">The finished product as your agent photographed it while testing, so you see how it looks and works before you try it. Never a drawing. A small diagram explains how it works where that is not obvious.</Card>
   <Card title="Checked" icon="list-todo">One table: the tests and the run in the real product with their results, code health, security, and each review with the agent and model that did it and what it found. A check that did not run is named too.</Card>
   <Card title="For the reviewer" icon="lightbulb">Which files to read closely, which choices you may see differently, what is different from the Plan and why, and known limits.</Card>
-  <Card title="How it was proven" icon="badge-check">The rows you approved, with their results once the reviewer has given its first verdict. Click one to see its picture or output, and whether it was proven differently than planned.</Card>
+  <Card title="How it was proven" icon="badge-check">The sentences you approved, each with what came of it. Click one to see its picture or output. What nothing shows reads **Not shown**.</Card>
   <Card title="The facts" icon="shield-check">**6 of 6 proven** stands beside the task's name, with a warning if a check is red or the code changed since. **Behind this page**, under the rows, lists every check, also one that did not run and why.</Card>
   <Card title="Code" icon="code-xml">Open **Code** for as much as you want, or click a part of the page marked **Code** to open the file behind it. One approval covers both.</Card>
 </CardGroup>
@@ -90,17 +90,16 @@ This page is a standard, not a rule. Add your own sections, leave parts out or r
 
 ## Read the code {#code}
 
-<Screenshot name="verify-review" alt="Code: the changed files grouped by the steps of the Plan, how many are viewed, the View menu, and a split diff of the example task" />
+<Screenshot name="verify-review" alt="Code: the changed files, how many are viewed, the View menu, and a split diff of the example task" />
 
-**Code** is there from the first build step on. It opens the files, grouped by the steps of the Plan, and their diffs ([how to read them](../app.mdx#code-review)).
+**Code** is there from the first changed file on. It opens the files and their diffs ([how to read them](../app.mdx#code-review)).
 
 - What you marked as viewed stays viewed until its text changes.
-- After fix rounds, **View › Since round 1** shows only what changed since then.
-- Files changed while the task was built, for example by a command, stand last, under **Other changes**.
+- A file that a command changed while the task was built says so.
 
 ### Ask about any line {#line-comments}
 
-Select lines, write in the field beside them and send it: your agent takes it in at its next step, or with your decision once the page waits for you. A comment never approves the change or allows a push.
+Select lines, write in the field beside them and send it: your agent takes it in as it goes on, or with your decision once the page waits for you. A comment never approves the change or allows a push.
 
 ### Findings from the agents {#findings}
 
@@ -151,7 +150,7 @@ Choose **+ New › Review** and leave the field empty for the current branch, or
 | --- | --- | --- |
 | **Choose it** | The default | Under **Factory**, once you named a pull request |
 | **You get** | The findings as one page, with **Code** beside it. No Plan, no approval. It waits on Home under **Needs you** | Draft comments, each on its line in **Code**. The code is read, not run |
-| **Then** | **Post comment** posts them as you with your own `gh`. On your own branch, **Fix what fails** has your agent fix them test first, without pushing | Approve the drafts together or ask for changes, then copy the ones you want. Nothing is posted |
+| **Then** | **Post comment** posts them as you with your own `gh`. On your own branch, **Fix what fails** has your agent fix them, without pushing | Approve the drafts together or ask for changes, then copy the ones you want. Nothing is posted |
 
 A pull request from someone who cannot write to the repository is read, not run, until you say so.
 

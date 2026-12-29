@@ -7,7 +7,7 @@
 import type { DocSections } from "../../server/doc-sections-split.ts"
 import type { Project, TaskDetail } from "../api.ts"
 import { LONG_PROJECT, PROJECTS } from "./fixtures.ts"
-import { growBatch, growItems, growPullRequest } from "./scale-demo-task.ts"
+import { growBatch, growPullRequest } from "./scale-demo-task.ts"
 import { demoTask, TASK_FILES, taskDocument, taskSections } from "./task/index.ts"
 import type { Moment } from "./task/moments.ts"
 
@@ -179,19 +179,7 @@ const AT_WORK: ReadonlySet<Moment> = new Set([
 ])
 
 /** Heavy fields only the open task reads; the list leaves them out. */
-const DETAIL_ONLY = [
-  "pages",
-  "timeline",
-  "checklist",
-  "review",
-  "slices",
-  "verification",
-  "quality",
-  "buildLog",
-  "prDescription",
-  "implementStart",
-  "docs",
-] as const
+const DETAIL_ONLY = ["pages", "review", "prDescription", "implementStart", "docs"] as const
 
 /** Which projects the tasks go to: a few have many, the long ones have few. */
 const PROJECT_ORDER = [0, 1, 3, 0, 4, 2, 0, 5, 1, 6, 3, 0, 7, 2, 8, 1, 9, 3, 0, 10, 4, 1, 11, 5]
@@ -264,7 +252,6 @@ function build(spot: Spot): TaskDetail {
   const task = JSON.parse(text) as TaskDetail
   // The lists a card shows beside the task's name: its batch of questions and its pull request.
   growBatch(task)
-  growItems(task)
   growPullRequest(task)
   const projectPath = spot.project.paths[0] ?? `/demo/${spot.project.id}`
   const pr = task.pullRequest
@@ -429,7 +416,7 @@ export function largeTasks(now: number): LargeTasks {
     },
     sections: (id, name) => {
       const markdown = requireMarkdown(byId, full, id, name)
-      return markdown === undefined ? undefined : taskSections(name, markdown, detail(id)?.type)
+      return markdown === undefined ? undefined : taskSections(name, markdown)
     },
     shared: () => spots.filter((spot) => spot.shared).map((spot) => cachedSummary(light, spot)),
   }

@@ -29,7 +29,7 @@ export type StageResult = {
 
 const goOn = (attemptId: string): Missing => ({
   what: "or go on without it, with the reason; the person sees it as not run",
-  move: `qualitylayer factory complete --attempt ${attemptId} --not-run "<why>"`,
+  move: `qualitylayer done --attempt ${attemptId} --not-run "<why>"`,
 })
 
 type StageSuiteRun = Awaited<ReturnType<typeof runStageSuite>>
@@ -45,7 +45,7 @@ function driftRefusal({ stage, attempt }: At, ran: StageSuiteRun) {
     [
       {
         what: "the checks on the code as it is now",
-        move: `qualitylayer factory complete --attempt ${attempt.attemptId}`,
+        move: `qualitylayer done --attempt ${attempt.attemptId}`,
       },
     ],
   )
@@ -57,7 +57,7 @@ function missedRefusal({ stage, attempt }: At, ran: StageSuiteRun) {
     [
       ...ran.held.map((record) => ({
         what: record.stepId,
-        move: `make it run, then qualitylayer factory complete --attempt ${attempt.attemptId}`,
+        move: `make it run, then qualitylayer done --attempt ${attempt.attemptId}`,
       })),
       goOn(attempt.attemptId),
     ],
@@ -75,7 +75,7 @@ function redHere({ run, stage }: At, records: readonly ComponentCheckRecord[]) {
 }
 
 function redRefusal({ stage, attempt }: At, red: readonly ComponentCheckRecord[]) {
-  const again = `qualitylayer factory complete --attempt ${attempt.attemptId}`
+  const again = `qualitylayer done --attempt ${attempt.attemptId}`
   return refused(`${stage.displayName} is not done: ${red.length} failed.\n${foundBlock(red)}`, [
     { what: red.map(({ stepId }) => stepId).join(", "), move: `fix it, then ${again}` },
     {

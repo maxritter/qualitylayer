@@ -33,7 +33,7 @@ export function notIsolatedWords(ran: Pick<Ran, "first" | "notIsolated">): strin
     : `; it was not run again on a clean copy: its output names ${named.join(", ")}, changed in this checkout, but no other session's record claims ${named.length === 1 ? "it, so it counts" : "them, so they count"} as this task's own (run the check again once ${named.length === 1 ? "it is" : "they are"} committed or gone)`
 }
 
-export function isolationHeader(whose: "slice" | "task", left: string[], strays: string[]): string {
+export function isolationHeader(left: string[], strays: string[]): string {
   const others = left.filter((path) => !strays.includes(path))
   const shown = (paths: string[]) => paths.slice(0, 5).join(", ") + (paths.length > 5 ? ", …" : "")
   const parts = [
@@ -44,7 +44,7 @@ export function isolationHeader(whose: "slice" | "task", left: string[], strays:
       : []),
     ...(strays.length > 0 ? [`${strayWords(strays)} left out (${shown(strays)})`] : []),
   ]
-  return `\n--- run again on a copy of HEAD plus this ${whose}'s own files: ${parts.join("; ")} ---\n`
+  return `\n--- run again on a copy of HEAD plus this task's own files: ${parts.join("; ")} ---\n`
 }
 
 /** Copy one file of the work tree as it is: a link stays a link, a copy-on-write clone where the disk has them. */

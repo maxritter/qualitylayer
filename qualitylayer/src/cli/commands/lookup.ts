@@ -11,10 +11,8 @@ import { checkoutLeaseStatus } from "../../core/run/lease.ts"
 import { isArchived } from "../../core/task/archive.ts"
 import { doctor, inspectInstalledMod } from "../../core/task/reconcile.ts"
 import { isTerminal, listTasks } from "../../core/task/store.ts"
-import { taskCard } from "../../core/task-card.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { doctorLines } from "../plain-lines.ts"
-import { requireTask } from "./shared.ts"
 
 /** One line per installed agent: `Codex: question picker off (default_mode_request_user_input = false in …)`. */
 function questionPickerLine({ agent, state, reason }: QuestionPicker): string {
@@ -71,26 +69,6 @@ export async function doctorCmd(ctx: Ctx, args: string[]): Promise<Result<unknow
     open: open.length - archived.length,
   })
   return { ok: true, data, terminalText }
-}
-
-/** `card T<n>`: one task card and the contract sections it names, read-only. */
-export async function cardCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
-  const id = args[0]
-  if (id === undefined || !/^T\d+$/i.test(id)) {
-    return err({ code: "bad_args", message: "usage: qualitylayer card T<n>" })
-  }
-  const task = await requireTask(ctx)
-  if (!task.ok) return task
-  const card = await taskCard(ctx, task.data, id)
-  if (!card.ok) return card
-  const { card: text, contract, unresolved, pages } = card.data
-  return ok({
-    task: card.data.id,
-    card: text,
-    contract,
-    ...(unresolved.length > 0 ? { unresolved } : {}),
-    ...(pages.length > 0 ? { artifact_pages: pages } : {}),
-  })
 }
 
 /**

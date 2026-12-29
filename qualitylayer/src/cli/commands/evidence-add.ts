@@ -198,10 +198,13 @@ async function proveByCommand(ctx: Ctx, args: string[], given: string[]): Promis
     point: n,
     passed: exit === 0 && current,
     exit,
+    file: log,
     log: join(found.data.dir, log),
     ...(current
       ? {}
-      : { note: "The code changed while it ran, so it proves nothing: run it again." }),
+      : {
+          note: "The code it ran on changed meanwhile or could not be read, so it proves nothing: run it again.",
+        }),
   })
 }
 

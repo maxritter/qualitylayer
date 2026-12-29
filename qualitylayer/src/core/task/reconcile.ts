@@ -2,20 +2,17 @@
 // disagreement the CLI refuses with state_mismatch and points to `doctor`,
 // which explains the difference and repairs it on confirmation.
 
-import { dirname, join } from "node:path"
+import { join } from "node:path"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { renderModFiles } from "../../workflow/mod-files.ts"
-import { implementLogPath, lastIteration, readBuildRecord } from "../docs/build-log.ts"
-import { agentFileOf, type DocRole, folderDoc } from "../docs/names.ts"
-import { agentsTemplateFor, schemaForDoc, templateFrom, verifyTemplate } from "../docs/schema.ts"
+import { folderDoc } from "../docs/names.ts"
 import { movedSinceApproval } from "../gate/plan-moved.ts"
 import { approvalCurrent, driftedDocuments } from "../gate/revision.ts"
 import { modFolder } from "../install/agent-settings.ts"
 import { realDir } from "../install/manifest.ts"
 import { agentEntry } from "../install/where.ts"
-import { environmentOnly } from "../judge-environment.ts"
 import type { Stage } from "./machine.ts"
-import { appendEvent, isCurrentLayout, patchReadme, readEvents, type Task } from "./store.ts"
+import { isCurrentLayout, readEvents, type Task } from "./store.ts"
 
 export { doctor } from "./doctor.ts"
 
@@ -50,7 +47,7 @@ export type Finding = {
 export const AMEND_HINT =
   "If the change is yours to make (no user decision changes), run " +
   '`qualitylayer plan amend --by agent --note "<what changed and why>"`; if it touches Done means, ' +
-  "the scope or a decision the user made, ask the user, then run it with --by user and their words."
+  "what stays out or a decision they made, ask them, then run it with --by user and their words."
 
 /** Null when the stored stage agrees with the documents. */
 export async function inspect(ctx: Ctx, task: Task): Promise<Finding | null> {
@@ -92,64 +89,6 @@ export async function inspect(ctx: Ctx, task: Task): Promise<Finding | null> {
 export const ELSEWHERE_HINT =
   "Run QualityLayer from the home that planned and approved this task (the same HOME and QUALITYLAYER_HOME), or start a new task here."
 
-/**
- * A failed Verify round that was not counted when it ended (a plan amend, `doctor --repair` in
- * between) is counted here as the verbs count it: the iteration and its result in the events, which
- * the fix rounds and Verify's mode are read from. The task stays in Verify; without such a round it
- * comes back as it was.
- */
-export async function countLeftRound(ctx: Ctx, task: Task): Promise<Task> {
-  const iteration = lastIteration(await readBuildRecord(ctx, task))
-  if (iteration === null || iteration.result !== "fail" || iteration.n <= task.iterations)
-    return task
-  await appendEvent(ctx, task, {
-    event: "verify_result",
-    passed: false,
-    budgeted: !environmentOnly(iteration),
-    iteration: iteration.n,
-    judge: iteration.judge,
-  })
-  await patchReadme(ctx, task, { iterations: iteration.n })
-  return { ...task, iterations: iteration.n }
-}
-
-/**
- * A step's agents' file, from the sections that name it, beside the step file. Written once, and
- * only for a step that has such sections.
- */
-async function writeAgentsFile(ctx: Ctx, task: Task, role: DocRole, title: string): Promise<void> {
-  const path = join(task.dir, agentFileOf(role))
-  if (await ctx.fs.exists(path)) return
-  const text = agentsTemplateFor(folderDoc(role), task, title)
-  if (text === undefined) return
-  await ctx.fs.mkdir(dirname(path))
-  await ctx.fs.writeFile(path, text)
-}
-
-/** Write the build log the first time the build is started; true when it was written now. */
-export async function ensureBuildLog(ctx: Ctx, task: Task): Promise<boolean> {
-  const path = implementLogPath(task)
-  if (await ctx.fs.exists(path)) return false
-  // The build record is the Implement document, with the sections of that document.
-  const schema = schemaForDoc(folderDoc("implement"), task)
-  if (schema === undefined) throw new Error("build schema missing from the build")
-  await ctx.fs.mkdir(dirname(path))
-  await ctx.fs.writeFile(path, templateFrom(schema, `${task.title} · the build`))
-  await writeAgentsFile(ctx, task, "implement", `${task.title} · the build`)
-  await appendEvent(ctx, task, { event: "build_log_created" })
-  return true
-}
-
-/** Write the Verify files the first time Verify starts: the people's file and the agents' file, each once. */
-export async function ensureVerifyLog(ctx: Ctx, task: Task): Promise<void> {
-  const path = join(task.dir, folderDoc("verify"))
-  if (!(await ctx.fs.exists(path))) {
-    await ctx.fs.mkdir(dirname(path))
-    await ctx.fs.writeFile(path, verifyTemplate(task, `${task.title} · what was checked`))
-  }
-  await writeAgentsFile(ctx, task, "verify", `${task.title} · what was checked`)
-}
-
 export async function reconcile(ctx: Ctx, task: Task): Promise<Result<Task>> {
   const finding = await inspect(ctx, task)
   if (finding === null) return ok(task)
@@ -166,7 +105,7 @@ export async function reconcile(ctx: Ctx, task: Task): Promise<Result<Task>> {
     // No changed text against the copy kept at approval: what moved is not in the words.
     const silent =
       moved === "" && finding.drifted !== undefined
-        ? `\nThe text of ${finding.drifted.join(", ")} is as approved: its agents' file (${finding.drifted.map((name) => `agents/${name}`).join(", ")}), a front matter field or an attached artifact differs, or an answer was recorded again since the approval.`
+        ? `\nThe text of ${finding.drifted.join(", ")} is as approved: a front matter field or an attached artifact differs, or an answer was recorded again since the approval.`
         : ""
     return err({
       code: "state_mismatch",

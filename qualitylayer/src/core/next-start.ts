@@ -4,7 +4,7 @@
 import { type Ctx, ok, type Result } from "../ctx.ts"
 import { type SharedStart, startFromDesign } from "../server/task-design.ts"
 import type { Answers } from "./config-values.ts"
-import { factoryStartPayload } from "./factory-runtime/stage-compass.ts"
+import { ownStagePayload, stageStands } from "./factory-runtime/stage-compass.ts"
 import { flowStepOf } from "./flow.ts"
 import { movesOf } from "./next/moves.ts"
 import type { NextPayload } from "./next/shared.ts"
@@ -123,23 +123,26 @@ export async function startWorkflowTask(
   if (!started.ok) return started
   const { task, created } = started.data
   const chat = task.type === "chat"
-  // A factory that starts at a stage of its own (Bugfix's Reproduce) answers with that stage.
-  const own = chat ? null : await factoryStartPayload(ctx, task, created)
-  if (own !== null)
-    return options.script === true
-      ? ok({ ...scriptedStart(task, flowStepOf(task.stage)), ...own })
-      : finish(ctx, task, "task start", ok(own))
-  if (options.script === true)
+  if (options.script === true) {
+    // A factory that starts at a stage of its own (Bugfix's Reproduce) answers with that stage.
+    const own = chat ? null : await ownStagePayload(ctx, task)
+    if (own !== null) return ok({ ...scriptedStart(task, flowStepOf(task.stage)), ...own })
     return ok(
       chat
         ? { ...scriptedStart(task, "chat"), moves: movesOf({ stage: "chat" }) }
         : waitingAtPlan(task),
     )
+  }
   const waiting = (await waitingShips(ctx, repo)).map(({ slug }) => `\`${slug}\``)
-  const lead =
-    waiting.length > 0
-      ? ` Approved and not shipped yet: ${waiting.join(", ")} (\`qualitylayer ship --task <name>\`).`
-      : ""
+  const stands = chat ? null : await stageStands(ctx, task)
+  const lead = [
+    ...(waiting.length > 0
+      ? [
+          ` Approved and not shipped yet: ${waiting.join(", ")} (\`qualitylayer ship --task <name>\`).`,
+        ]
+      : []),
+    ...(stands === null ? [] : [`\n${stands}`]),
+  ].join("")
   return finish(
     ctx,
     task,

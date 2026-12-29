@@ -5,7 +5,7 @@ import type { Comment } from "../../src/core/gate/comments.ts"
 import { findingFileStamp, lineDraftsAfter } from "../../src/core/review/line-drafts.ts"
 import type { Walkthrough } from "../../src/core/review/walkthrough.ts"
 import type { ResolvedFactoryRun } from "../../src/factory-contracts.ts"
-import { filesIn } from "../../src/ui/review-workspace/freshness.ts"
+import { codeChange } from "../../src/ui/review-workspace/code-change.ts"
 import { parseReviewPatch } from "../../src/ui/review-workspace/patch.ts"
 import { type DiffPage, readDiffPages } from "../../src/ui/review-workspace/read-diff.ts"
 
@@ -80,7 +80,7 @@ async function addedLine(api: FixtureApi, path: string) {
     walkthrough: Walkthrough
   }
   const range = walkthrough.changeScope?.range
-  const files = filesIn(walkthrough)
+  const files = codeChange(walkthrough).files
   const candidates = []
   for (const file of files) {
     const stamp = findingFileStamp(file)

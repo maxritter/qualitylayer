@@ -23,12 +23,6 @@ async function itemActionId(ctx: Ctx, task: Task, body: Record<string, unknown>)
 
 function enableItemAnswers(item: TurnSnapshot["items"][number]): TurnSnapshot["items"][number] {
   if (item.children) return { ...item, children: item.children.map(enableItemAnswers) }
-  if (item.kind === "decided") {
-    return {
-      ...item,
-      answers: { ...item.answers, options: ["keep", "change"] as typeof item.answers.options },
-    }
-  }
   if (item.kind === "done") {
     return { ...item, answers: { ...item.answers, options: ["agree", "change"] } }
   }

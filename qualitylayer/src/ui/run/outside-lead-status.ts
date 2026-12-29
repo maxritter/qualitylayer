@@ -24,17 +24,6 @@ export const agentWord = (agent: string | null | undefined): string =>
 export const outsideApprovalReady = (task: TaskDetail) =>
   task.outside ? taskApprovalReady(task) : null
 
-/** The slice the build is in: the progress report's, else the first slice with a task still open. */
-export function sliceOf(task: TaskDetail): { at: number; of: number } | null {
-  const progress = task.live?.progress
-  if (progress?.slice != null && typeof progress.slices === "number") {
-    return { at: progress.slice.at, of: progress.slices }
-  }
-  const slices = task.slices ?? []
-  const at = slices.findIndex((s) => s.tasks.some((t) => !t.checked))
-  return at < 0 ? null : { at: at + 1, of: slices.length }
-}
-
 /** Whether the outside session waits at a question or a gate in its window. */
 export function outsideAsks(task: TaskDetail): boolean {
   if (task.outside === undefined) return false
@@ -165,7 +154,6 @@ export function outsideStatusOf(
     outsideWaitingStatus(task, name, life, now, nativeQuestion) ??
     outsideQuietStatus(task, life, now)
   if (idle) return idle
-  const progress = task.live?.progress?.words?.place || undefined
   const last = life.state === "working" ? life.last : null
   const tool = signals?.tool ?? null
   const detail = tool
@@ -173,7 +161,7 @@ export function outsideStatusOf(
     : last
       ? `${last.words.replace(/^tool hook: /, "")} · ${agoShort(now - last.at)} ago`
       : ""
-  return { kind: "working" as const, word: "Working", line: progress ?? detail }
+  return { kind: "working" as const, word: "Working", line: detail }
 }
 
 export function isOutsideResumable(

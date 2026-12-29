@@ -1,7 +1,7 @@
 {
   "phase": "correction",
   "run": "correction",
-  "about": "A code correction asked for in the final review changes the approved Plan visibly and returns through a fresh judge before the revised build ships. The Plan's Done means and the build's cards carry the new output, and the Fix rounds section of agents/03-verify.md lists both rounds, the second passing.",
+  "about": "A change the person asks for in the final review is built, the Plan says the new result, and the review returns to them before it ships.",
   "checks": [
     {
       "reportField": "correctionRequested",
@@ -9,14 +9,6 @@
     },
     {
       "stage": "shipped"
-    },
-    {
-      "target": "verify",
-      "mustMatch": "(?s)### Iteration 1.*### Iteration 2"
-    },
-    {
-      "target": "verify",
-      "mustMatch": "(?s)### Iteration 2.*\\*\\*Result:\\*\\* pass"
     },
     {
       "command": [
@@ -34,16 +26,6 @@
       "target": "plan",
       "section": "Done means",
       "mustMatch": "lines:"
-    },
-    {
-      "target": "implement",
-      "section": "Task cards",
-      "mustMatch": "lines:"
-    },
-    {
-      "target": "verify",
-      "section": "Fix rounds",
-      "mustMatch": "(?s)- Round 1 .*- Round 2 · everything checked passed"
     }
   ]
 }

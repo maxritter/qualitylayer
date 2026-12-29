@@ -36,22 +36,14 @@ export function planMeta(input: {
   /** The lock is a late answer the planner folds in: when the person sent it. */
   folding?: number | undefined
   reviewState?: TaskDetail["helpers"][number]["state"]
-  callsLeft: number
   decision?: string | undefined
   at?: number | undefined
-  /** The task's agent runs in the terminal: it asks and takes approval there. */
-  outside?: boolean | undefined
   /** Approved by a review on the Plan's pull request: who, and where. */
   approvedBy?: { login: string; via: "github" } | undefined
 }): string {
-  const { phase, locked, callsLeft, decision, at, outside = false, approvedBy } = input
+  const { phase, locked, decision, at, approvedBy } = input
   if (phase === "writing") return "draft · Approve unlocks when it is complete"
   if (phase === "decided") return decidedPlanMeta(decision, at, approvedBy)
   if (locked !== null) return lockedPlanMeta(locked, input.reviewState, input.folding)
-  if (callsLeft > 0) {
-    const plural = callsLeft === 1 ? "" : "s"
-    const suffix = outside ? ` · answer ${callsLeft === 1 ? "it" : "them"} in your own agent` : ""
-    return `ready to approve after your call${plural}${suffix}`
-  }
   return "ready to approve"
 }

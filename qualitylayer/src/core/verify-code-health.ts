@@ -38,10 +38,6 @@ export type CodeHealthLane = {
   reason?: string
 }
 
-/** What the reply and the record say when Qlty did not check the change; null when it did. */
-export const codeHealthNotChecked = (lane: CodeHealthLane): string | null =>
-  lane.state === "not_checked" ? `Code health was not checked: ${lane.reason ?? "unknown"}.` : null
-
 const WAIT_FOR_SCAN_MS = 20_000
 const TIMEOUT_MS = 30_000
 

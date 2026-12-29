@@ -63,19 +63,12 @@ const lastWhere = (lines: string[], test: (line: string) => boolean): number => 
 }
 
 /** A list of bullets (`- text`) grown to `target` bullets; a section without one stays as it is. */
-export function growBullets(
-  text: string,
-  target: number,
-  /** Which bullets may be cloned: a bullet that names a tool or a key cannot appear twice. */
-  clonable: (line: string) => boolean = () => true,
-): string {
+export function growBullets(text: string, target: number): string {
   const lines = text.split("\n")
   const bullets = lines.filter((line) => /^- /.test(line))
   const last = lastWhere(lines, (line) => /^- /.test(line))
   if (last < 0 || bullets.length >= target) return text
-  const source = bullets.filter(clonable)
-  if (source.length === 0) return text
-  lines.splice(last + 1, 0, ...cloned(source, target - bullets.length + source.length))
+  lines.splice(last + 1, 0, ...cloned(bullets, target))
   return lines.join("\n")
 }
 
@@ -85,51 +78,8 @@ export function growNumbered(text: string, target: number): string {
   const items = lines.filter((line) => /^\d+\. /.test(line))
   const last = lastWhere(lines, (line) => /^\d+\. /.test(line))
   if (last < 0 || items.length >= target) return text
-  const plain = items.map((line) =>
-    line.replace(/^\d+\. /, "").replace(/ \(only you can confirm[^)]*\)/, ""),
-  )
+  const plain = items.map((line) => line.replace(/^\d+\. /, ""))
   const made = cloned(plain, target).map((line, at) => `${items.length + at + 1}. ${line}`)
   lines.splice(last + 1, 0, ...made)
   return lines.join("\n")
-}
-
-/** A table grown to `target` body rows. */
-export function growTable(text: string, target: number): string {
-  const lines = text.split("\n")
-  const start = lines.findIndex((line) => /^\|[-| :]+\|$/.test(line))
-  if (start < 1) return text
-  let end = start + 1
-  while (end < lines.length && /^\|/.test(lines[end] as string)) end++
-  const rows = lines.slice(start + 1, end)
-  if (rows.length >= target) return text
-  const made = cloned(rows, target).map((row) => row.replace(/ · (\d+)$/, " · $1"))
-  lines.splice(end, 0, ...made)
-  return lines.join("\n")
-}
-
-/** The `### ` blocks of a section grown to `target`, each clone with its title varied; `rename` can change more. */
-export function growBlocks(
-  text: string,
-  target: number,
-  rename: (block: string, k: number) => string = (block) => block,
-  level = "###",
-): string {
-  const pieces = text.split(new RegExp(`\\n(?=${level} )`))
-  const [head = "", ...blocks] = pieces
-  if (blocks.length === 0 || blocks.length >= target) return text
-  const made: string[] = []
-  for (let at = 0; blocks.length + made.length < target; at++) {
-    const k = blocks.length + made.length + 1
-    const block = blocks[at % blocks.length] as string
-    made.push(
-      rename(
-        block.replace(
-          new RegExp(`^${level} (.*)$`, "m"),
-          (_, title: string) => `${level} ${title} (${k})`,
-        ),
-        k,
-      ),
-    )
-  }
-  return [head, ...blocks, ...made].join("\n")
 }

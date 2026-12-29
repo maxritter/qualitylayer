@@ -1,9 +1,8 @@
-import type { TaskDetail } from "../../server/api.ts"
 import agentsJson from "../agents/agents.json" with { type: "json" }
 import { isNativeAgent } from "../agents/ids.ts"
 import { ownStageName, promptStageOf } from "../factory-runtime/stage-hold.ts"
 import { isAutonomousBuildStage } from "../flow.ts"
-import { type Liveness, type LiveSignals, livenessOf, underWayWords } from "../live/liveness.ts"
+import { type Liveness, type LiveSignals, livenessOf } from "../live/liveness.ts"
 import { launchAgent, stagePrompt } from "../run/launch-spec.ts"
 import { drawsPage, workedOn } from "../stop/drawing.ts"
 import { runningHelpers } from "./background-agents.ts"
@@ -55,18 +54,11 @@ export const autonomousTask = (task: Pick<StatusInput, "stage" | "verifyMode">):
   task.verifyMode !== "rechecking" &&
   isAutonomousBuildStage(task.stage, task.verifyMode ?? undefined)
 
-/**
- * The finished change moved on since its review: the Verify header and Home say so by this one rule.
- * The checked code itself is known only on the task's own page.
- */
+/** The finished change moved on since its review: the Verify header and Home say so by this one rule. */
 export const reviewRechecking = (
-  task: Pick<StatusInput, "stage" | "verifyMode" | "reviewFix"> &
-    Partial<Pick<TaskDetail, "reviewEvidence">>,
+  task: Pick<StatusInput, "stage" | "verifyMode" | "reviewFix">,
 ): boolean =>
-  task.stage === "verify" &&
-  (task.verifyMode === "rechecking" ||
-    task.reviewFix !== undefined ||
-    task.reviewEvidence?.current === false)
+  task.stage === "verify" && (task.verifyMode === "rechecking" || task.reviewFix !== undefined)
 
 /** What is said of a change that moved on: it is checked again only while an agent is at work on it. */
 export const movedOnWords = (
@@ -136,16 +128,6 @@ export function limitWords(
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
-function implementDoingWords(task: StatusInput): string {
-  const p = task.live?.progress
-  if (p === null || p === undefined) return "building"
-  if (typeof p.total !== "number") return p.words?.place || "building"
-  const done = [`${p.done} of ${count(p.total, "task", "tasks")} done`, underWayWords(p.underWay)]
-    .filter(Boolean)
-    .join(" · ")
-  return p.slice !== null ? `step ${p.slice.at} of ${p.slices} · ${done}` : done
-}
-
 const hasLiveSession = (task: StatusInput): boolean =>
   (task.session ?? null) !== null || (task.live?.signals ?? null) !== null
 
@@ -166,8 +148,7 @@ function verifyDoingWords(task: StatusInput, helpers: number): string {
 
 /**
  * What the agent does in the task's step, in a few words that move with the step's own facts: the
- * build's place counted over the whole build (the same totals the step page counts, no internal
- * task ids), the helpers reading the code for the Plan and the lanes running in Verify.
+ * helpers reading the code for the Plan and the lanes running in Verify.
  */
 export const doingWords = (task: StatusInput, now = Date.now()): string =>
   drawsPage(task, now) ? "drawing the page" : stepWords(task, now)
@@ -176,7 +157,7 @@ function stepWords(task: StatusInput, now: number): string {
   const helpers = runningHelpers(task, now).length
   const own = workEnded(task) ? null : ownStageName(task.factory)
   if (own !== null) return `working on ${own}`
-  if (task.stage === "implement") return implementDoingWords(task)
+  if (task.stage === "implement") return "building"
   if (task.stage === "verify") return verifyDoingWords(task, helpers)
   if (task.stage === "plan") {
     return helpers > 0

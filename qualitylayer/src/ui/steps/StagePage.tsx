@@ -3,7 +3,6 @@
 // this file only gathers what each of them needs.
 
 import { type ReactElement, useRef } from "react"
-import type { ItemAnswer } from "../../core/items.ts"
 import type { Api, DocSections, TaskDetail } from "../api.ts"
 import type { ArtifactHostValue } from "../artifact/ArtifactPreview.tsx"
 import { useNow } from "../hooks.ts"
@@ -30,7 +29,6 @@ import { StageRounds } from "./StageRounds.tsx"
 import type { StageView } from "./stage-view.ts"
 import { DocumentRevisions } from "./stop/DocumentRevisions.tsx"
 import { decidedRows } from "./stop/decided-rows.ts"
-import { callsLeftOf } from "./stop/plan-approval.ts"
 import { ReviewActions } from "./stop/ReviewActions.tsx"
 import { StopAbove } from "./stop/StopAbove.tsx"
 import { StopComponents } from "./stop/StopDocument.tsx"
@@ -47,7 +45,6 @@ export type StagePageProps = {
   /** The step's document and its sections, as last seen whole. */
   document: StepDocument | null
   sections: DocSections | null
-  answers: Readonly<Record<string, ItemAnswer>>
   host: ArtifactHostValue
   live: StepLive | undefined
   api: Api | undefined
@@ -135,15 +132,15 @@ function reviewMoves({ task, view, api, reload }: StagePageProps) {
 }
 
 /** What a stop says of itself that neither its tab nor its decision does. */
-function standing(...[task, view, given]: Parameters<typeof standsWords>): Fact[] {
-  const line = standsWords(task, view, given)
+function standing(...[task, view, idle]: Parameters<typeof standsWords>): Fact[] {
+  const line = standsWords(task, view, idle)
   if (line === undefined || line === "") return []
   const title = view.surface === "plan" ? approvalMessage(task, false) : undefined
   return [{ key: "stands", words: line.charAt(0).toUpperCase() + line.slice(1), title }]
 }
 
 export function StagePage(props: StagePageProps): ReactElement {
-  const { task, view, document, sections, answers, host, live, api, reload } = props
+  const { task, view, document, sections, host, live, api, reload } = props
   const root = useRef<HTMLDivElement | null>(null)
   const runs = useOptionalRuns()?.runs ?? []
   // Its words change with time while agents work, and while a stop's page may still be drawn.
@@ -151,11 +148,7 @@ export function StagePage(props: StagePageProps): ReactElement {
   const idle = nobodyWorks(task, runs)
   const text = useStageText(task, view, api)
   const closed = task.archived || task.stage === "shipped" || task.stage === "abandoned"
-  const decided = decidedRows(
-    task,
-    answers,
-    live !== undefined && !closed && !approvesOutside(task),
-  )
+  const decided = decidedRows(task, live !== undefined && !closed && !approvesOutside(task))
   useSelectionMark(root, closed || view.body !== "list" ? undefined : live)
   const preparing = view.surface === "plan" ? planPreparation(task, document) : undefined
   const markdown = markdownOf(props, text, preparing !== undefined)
@@ -167,7 +160,6 @@ export function StagePage(props: StagePageProps): ReactElement {
       title={name}
       markdown={markdown}
       document={readsFile(view) ? document : null}
-      sections={sections}
       host={host}
       live={live}
       api={api}
@@ -241,7 +233,7 @@ export function StagePage(props: StagePageProps): ReactElement {
       view={view}
       frame={{
         ...frame,
-        facts: standing(task, view, { callsLeft: callsLeftOf(task, answers), idle }),
+        facts: standing(task, view, idle),
       }}
       host={host}
       markdown={drafts === null ? markdown : ""}

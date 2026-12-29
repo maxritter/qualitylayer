@@ -134,11 +134,11 @@ Your agent asks what only you can decide, then draws one page that shows everyth
 
 ### 2 · Implement
 
-Your agent builds step by step, a failing test before each change. Every step shows its tasks, and you can look into the code at any time. [Implement guide](https://qualitylayer.dev/docs/steps/implement)
+Your agent builds the whole change and tests it. You see what it is doing, and you can look into the code at any time. [Implement guide](https://qualitylayer.dev/docs/steps/implement)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/site/public/product/implement-dark.webp">
-  <img src="docs/site/public/product/implement-light.webp" alt="Implement shows the steps of the build: finished ones with their files, every step open down to its tasks, and the agent beside them." width="1000">
+  <img src="docs/site/public/product/implement-light.webp" alt="Implement shows what the agent is doing now, what it finished and the files it changed, with the agent beside it." width="1000">
 </picture>
 
 ### 3 · Verify

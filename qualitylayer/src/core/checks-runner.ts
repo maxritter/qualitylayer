@@ -54,11 +54,6 @@ export type CommandRunner = (
   },
 ) => Promise<Ran>
 
-export type CheckScope =
-  | { kind: "slice"; n: number }
-  | { kind: "task"; id: string }
-  | { kind: "all" }
-
 export type CheckResult = {
   timedOut?: true
   timeoutMs?: number
@@ -77,7 +72,6 @@ export type CheckReply = {
   scope: string
   revision: string
   passed: boolean
-  repository?: string
   results: CheckResult[]
   run_yourself?: string[]
   message?: string
@@ -126,19 +120,11 @@ export function clockTime(at: number): string {
   return `${String(when.getHours()).padStart(2, "0")}:${String(when.getMinutes()).padStart(2, "0")}`
 }
 
-export const scopeName = (scope: CheckScope) =>
-  scope.kind === "slice" ? `slice ${scope.n}` : scope.kind === "task" ? scope.id : scope.kind
-
-export function initialProgress(
-  ctx: Ctx,
-  check: string,
-  scope: string,
-  commands: string[],
-): CheckProgress {
+export function initialProgress(ctx: Ctx, check: string, commands: string[]): CheckProgress {
   const started = ctx.clock.now()
   return {
     check,
-    scope,
+    scope: "all",
     started,
     command: commands[0] ?? "",
     i: 1,

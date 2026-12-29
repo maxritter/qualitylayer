@@ -1,21 +1,18 @@
-// `verdict <assignment> <item> pass|fail|missing|user|note "<text>" [--evidence <file>]`: a judge
-// records one check as it finishes it; the App's list fills in live. Thin parsing over core/verdicts.ts.
-// `attest <item> "<what the person said>" [--evidence <file>]`: the agent records what the person
-// confirmed (an "Answer in words" answer), outside the build log.
+// `verdict <review> < answer`: a reviewer hands in its answer, once and in plain text (core/done/answer.ts
+// reads it). `attest <item> "<what the person said>" [--evidence <file>]`: the agent records what the
+// person confirmed, outside the build log.
 
+import { resolve } from "node:path"
 import { recordAttestation } from "../../core/attestations.ts"
+import { handIn, reviewNamed } from "../../core/done/reviews-record.ts"
 import {
   assignedReview,
-  finishReview,
-  recordReviewLine,
+  handInStageReview,
 } from "../../core/factory-runtime/stage-review-verdict.ts"
-import { judgeRun } from "../../core/judge-run.ts"
 import { resolveBoundRepo } from "../../core/paths.ts"
 import { isTerminal, listTasks, loadTask, type Task } from "../../core/task/store.ts"
-import { finishVerdicts, recordVerdict, VERDICT_WORDS } from "../../core/verdicts.ts"
-import { NEGATIVE } from "../../core/verdicts-refused.ts"
-import { readAssignment } from "../../core/verification.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
+import { stdinBytes } from "./next.ts"
 import { parseArgs, requireTask } from "./shared.ts"
 
 /**
@@ -32,9 +29,8 @@ async function requireTaskForAssignment(ctx: Ctx, assignment: string): Promise<R
       for (const row of open) {
         const candidate = await loadTask(ctx, repo.data, row.slug)
         if (candidate === null) continue
-        const current = await readAssignment(ctx, candidate)
-        if (current?.id === assignment || (await assignedReview(ctx, candidate, assignment)))
-          return ok(candidate)
+        const own = await reviewNamed(ctx, candidate, assignment)
+        if (own !== null || (await assignedReview(ctx, candidate, assignment))) return ok(candidate)
       }
     }
   }
@@ -42,109 +38,64 @@ async function requireTaskForAssignment(ctx: Ctx, assignment: string): Promise<R
 }
 
 const USAGE =
-  'usage: qualitylayer verdict <assignment> <item> pass|fail|missing|user|note "<text>" [--evidence <file>] [--run <id> --mode scripted|real-session] [--share <n>] | qualitylayer verdict finish <assignment> [--judge "<label>"] [--share <n>]'
+  "usage: qualitylayer verdict <review> [--file <path>] [--judge <label>], with the answer on standard input or in the file"
 
-const RUN_USAGE =
-  "usage: qualitylayer verdict run <assignment> [--name <file>] [--timeout <seconds>] -- <program> [args…]"
+/** More than any review says. */
+const ANSWER_MAX_BYTES = 256 * 1024
 
-const FINISH_USAGE =
-  'usage: qualitylayer verdict finish <assignment> [--judge "<label>"] [--share <n>]'
-
-async function finishCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
-  const { positional, flags } = parseArgs(args.slice(1), ["judge", "share"])
-  const [assignment] = positional
-  if (assignment === undefined || positional.length > 1)
-    return err({ code: "bad_args", message: FINISH_USAGE })
-  const task = await requireTaskForAssignment(ctx, assignment)
-  if (!task.ok) return task
-  const stageReview = await assignedReview(ctx, task.data, assignment)
-  if (stageReview !== null)
-    return finishReview(
-      ctx,
-      task.data,
-      stageReview,
-      typeof flags.judge === "string" ? flags.judge : undefined,
-    )
-  return finishVerdicts(ctx, task.data, {
-    assignment,
-    ...(typeof flags.judge === "string" ? { judge: flags.judge } : {}),
-    ...(typeof flags.share === "string" ? { share: Number(flags.share) } : {}),
-  })
+async function answerText(
+  ctx: Ctx,
+  file: string | undefined,
+  readStdin: () => Promise<Uint8Array>,
+): Promise<Result<string>> {
+  if (file !== undefined) {
+    const path = resolve(ctx.env.cwd(), file)
+    const size = (await ctx.fs.stat?.(path).catch(() => null))?.size ?? 0
+    if (size > ANSWER_MAX_BYTES) return err({ code: "bad_args", message: TOO_LONG })
+    const text = await ctx.fs.readFile(path).catch(() => null)
+    if (text === null) return err({ code: "bad_args", message: `There is no readable ${file}.` })
+    return filled(text)
+  }
+  return filled(new TextDecoder().decode(await readStdin()))
 }
 
-/**
- * `verdict run <assignment> -- <program> [args…]`: run one project command in the judge's tree with
- * its lease's environment and keep the output under evidence/, to cite in the verdict.
- */
-async function runCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
-  const dash = args.indexOf("--")
-  if (dash < 0) return err({ code: "bad_args", message: RUN_USAGE })
-  const { positional, flags } = parseArgs(args.slice(1, dash), ["name", "timeout"])
-  const [assignment] = positional
-  if (assignment === undefined || positional.length > 1)
-    return err({ code: "bad_args", message: RUN_USAGE })
-  const task = await requireTaskForAssignment(ctx, assignment)
-  if (!task.ok) return task
-  return judgeRun(ctx, task.data, {
-    assignment,
-    argv: args.slice(dash + 1),
-    ...(typeof flags.name === "string" ? { name: flags.name } : {}),
-    ...(typeof flags.timeout === "string" ? { seconds: Number(flags.timeout) } : {}),
-  })
+const TOO_LONG =
+  "The answer is longer than 256 KB. Hand in what has to change and one line per point."
+
+function filled(text: string): Result<string> {
+  if (text.length > ANSWER_MAX_BYTES) return err({ code: "bad_args", message: TOO_LONG })
+  return text.trim() === ""
+    ? err({ code: "bad_args", message: `No answer came. ${USAGE}` })
+    : ok(text)
 }
 
-type VerdictLine = {
-  assignment: string
-  item: string
-  verdict: string
-  text: string
-  flags: Record<string, string | true>
-}
-
-function parseVerdictLine(args: string[]): Result<VerdictLine> {
-  const { positional, flags } = parseArgs(args, ["evidence", "run", "mode", "share"])
-  const [assignment, ...rest] = positional
-  // The item may be one word (`scenario:2`, `review`) or two (`scenario 2`); the verdict word ends it.
-  const known = rest.findIndex(
-    (word, i) => i > 0 && (VERDICT_WORDS as readonly string[]).includes(word.toLowerCase()),
+export async function verdictCmd(
+  ctx: Ctx,
+  args: string[],
+  readStdin: () => Promise<Uint8Array> = stdinBytes,
+): Promise<Result<unknown>> {
+  const { positional, flags } = parseArgs(args, ["file", "judge"])
+  const [id] = positional
+  if (id === undefined || positional.length > 1) return err({ code: "bad_args", message: USAGE })
+  const text = await answerText(
+    ctx,
+    typeof flags.file === "string" ? flags.file : undefined,
+    readStdin,
   )
-  // A line that says something fails is read even when it is written wrong, so that its refusal is kept.
-  const at = known > 0 ? known : rest.findIndex((word) => NEGATIVE.test(word))
-  if (assignment === undefined || at < 0) return err({ code: "bad_args", message: USAGE })
-  const text = rest
-    .slice(at + 1)
-    .join(" ")
-    .trim()
-  return ok({ assignment, item: rest.slice(0, at).join(" "), verdict: rest[at] ?? "", text, flags })
-}
-
-async function recordLineCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
-  const parsed = parseVerdictLine(args)
-  if (!parsed.ok) return parsed
-  const { assignment, item, verdict, text, flags } = parsed.data
-  const task = await requireTaskForAssignment(ctx, assignment)
+  if (!text.ok) return text
+  const task = await requireTaskForAssignment(ctx, id)
   if (!task.ok) return task
-  // A review a factory's stage handed out records its lines on that stage.
-  const stageReview = await assignedReview(ctx, task.data, assignment)
-  if (stageReview !== null)
-    return recordReviewLine(ctx, task.data, stageReview, { item, verdict, text })
-  const recorded = await recordVerdict(ctx, task.data, {
-    assignment,
-    item,
-    verdict,
-    text,
-    ...(typeof flags.evidence === "string" ? { evidence: flags.evidence } : {}),
-    ...(flags.run === undefined ? {} : { run: String(flags.run) }),
-    ...(flags.mode === undefined ? {} : { mode: String(flags.mode) }),
-    ...(typeof flags.share === "string" ? { share: Number(flags.share) } : {}),
-  })
-  return recorded.ok ? ok({ recorded: true, ...recorded.data }) : recorded
-}
-
-export async function verdictCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
-  if (args[0] === "run") return runCmd(ctx, args)
-  if (args[0] === "finish") return finishCmd(ctx, args)
-  return recordLineCmd(ctx, args)
+  const by = typeof flags.judge === "string" ? flags.judge : undefined
+  // A review a factory's stage handed out is recorded on that stage.
+  const stageReview = await assignedReview(ctx, task.data, id)
+  if (stageReview !== null) return handInStageReview(ctx, task.data, stageReview, text.data, by)
+  const own = await reviewNamed(ctx, task.data, id)
+  return own === null
+    ? err({
+        code: "bad_args",
+        message: `No review ${id} is open here: it was replaced, or its task is over. Stop here.`,
+      })
+    : handIn(ctx, task.data, own, text.data, by)
 }
 
 export async function attestCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {

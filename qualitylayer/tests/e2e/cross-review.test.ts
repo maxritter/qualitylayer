@@ -20,7 +20,7 @@ import type { StageAttemptRecord } from "../../src/factory-contracts.ts"
 import { approveInCockpit, type Cockpit, startCockpit } from "../helpers/cockpit.ts"
 import { fakeExecutable } from "../helpers/fakeExecutable.ts"
 import { runAgent, taskFolder } from "../helpers/scriptedAgent.ts"
-import { replaceBody, TASK_PLAN, TASK_PLAN_AGENTS } from "../helpers/taskDocs.ts"
+import { TASK_PLAN } from "../helpers/taskDocs.ts"
 import { BUILDER_EDITOR_ARTIFACT } from "../helpers/taskWalk.ts"
 import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 
@@ -213,29 +213,13 @@ async function until(condition: () => Promise<boolean>, what: string): Promise<v
   throw new Error(`timed out waiting for ${what}`)
 }
 
-/**
- * A task in Plan with a valid draft on disk, ready for `gate open plan`. The Plan's agents'
- * file accepts a new dependency under Risks, which calls the second opinion; `risky: false` leaves it out.
- */
-async function designed(
-  override?: string,
-  { risky = true }: { risky?: boolean } = {},
-): Promise<{ slug: string; folder: string }> {
-  const planned = await runAgent(repo, "add a --version flag", {
-    stopAt: "plan",
-    ...(override !== undefined ? { overrides: [override] } : {}),
+/** A task whose Plan is written; the trust boundary it names calls the second opinion. */
+async function designed(): Promise<{ slug: string; folder: string }> {
+  const { taskSlug: slug } = await runAgent(repo, "add a --version flag", {
+    stopAt: "plan-written",
+    plan: TASK_PLAN.replace("**Trust boundary:** none", "**Trust boundary:** a new tokenizer"),
   })
-  const folder = taskFolder(repo.repo, planned.taskSlug)
-  const plan = join(folder, "01-plan.md")
-  await Bun.write(plan, replaceBody(await Bun.file(plan).text(), TASK_PLAN))
-  const agents = join(folder, "agents", "01-plan.md")
-  await Bun.write(
-    agents,
-    risky
-      ? `${TASK_PLAN_AGENTS}\n## Risks\n\n- A new dependency on the tokenizer crate. Guarded by: \`tests/version.test.ts\`.\n`
-      : TASK_PLAN_AGENTS,
-  )
-  return { slug: planned.taskSlug, folder }
+  return { slug, folder: taskFolder(repo.repo, slug) }
 }
 
 /** A factory whose one stage asks for two reviews by Codex, and one by an agent it does not name. */
@@ -342,8 +326,8 @@ describe("independent review by the other agent", () => {
     await Bun.write(
       join(folder, "01-plan.md"),
       artifact.replace(
-        "## Approach",
-        "## Interface\n\n<!-- ql:artifact builder-editor -->\n<!-- /ql:artifact -->\n\n## Approach",
+        "## Out",
+        "## Interface\n\n<!-- ql:artifact builder-editor -->\n<!-- /ql:artifact -->\n\n## Out",
       ),
     )
 
@@ -488,15 +472,12 @@ describe("independent review by the other agent", () => {
     const { ctx, task } = await onlyTask()
     const attempt = async () =>
       (await readTaskFactoryRun(ctx, task.runtimeDir))?.attempts.at(-1) as StageAttemptRecord
-    const complete = async () =>
-      repo.run(["factory", "complete", "--attempt", (await attempt()).attemptId])
-
-    const handed = await repo.run(["verify", "judge"])
-    expect(handed.json).toMatchObject({ ok: true, then_do: "qualitylayer gate wait" })
-    expect(handed.json.helpers ?? handed.json.helper).toBeUndefined()
+    const handed = await repo.run(["done"])
+    expect(handed.json).toMatchObject({ ok: true, kind: "review", start: [] })
     // Both run, so the stage waits, and says how; asked again nothing starts twice.
-    expect(JSON.stringify((await complete()).json)).toContain("qualitylayer gate wait")
-    await repo.run(["verify", "judge"])
+    expect(handed.json.say).toContain("qualitylayer gate wait")
+    expect(handed.json.atWork).toHaveLength(2)
+    await repo.run(["done"])
     expect((await attempt()).reviewAssignments).toHaveLength(2)
     await until(() => Bun.file(join(repo.root, "codex-args.txt")).exists(), "Codex to start")
     expect(await Bun.file(join(repo.root, "codex-args.txt")).text()).toContain("read-only")
@@ -526,11 +507,11 @@ describe("independent review by the other agent", () => {
     // On changed code Codex fails: one review goes to the agent's helper, the other is not run.
     await fakeCodex("fail")
     await Bun.write(join(repo.repo, "app.ts"), "export const total = 2\n")
-    await repo.run(["verify", "judge"])
+    await repo.run(["done"])
     await repo.run(["gate", "wait"])
-    const again = await repo.run(["verify", "judge"])
-    const helper = again.json.helper as { brief_file: string }
-    const brief = await Bun.file(helper.brief_file).text()
+    const again = await repo.run(["done"])
+    const [helper] = again.json.start as { brief_file: string }[]
+    const brief = await Bun.file(helper?.brief_file ?? "").text()
     const command = /The change is `([^`]+)`/.exec(brief)?.[1] as string
     const shown = Bun.spawnSync(["sh", "-c", command], { cwd: repo.repo }).stdout.toString()
     expect(shown).toContain("+export const total = 2")
@@ -540,16 +521,11 @@ describe("independent review by the other agent", () => {
       reason: expect.stringContaining("Codex stopped with an error"),
     })
 
-    // The helper's refused finding is not lost: its pass is not taken before the finding is settled.
-    const id = /verdict finish (\S+)/.exec(brief)?.[1] as string
-    const say = (...words: string[]) => repo.run(["verdict", id, ...words])
-    await say("review", "pass", "read app.ts")
-    await say("app.ts", "fail", "high app.ts:1 the total is wrong")
-    const held = await repo.run(["verdict", "finish", id])
-    expect(JSON.stringify(held.json)).toContain("app.ts:1 the total is wrong")
-    await say("review", "fail", "high app.ts:1 the total is wrong")
-    expect((await repo.run(["verdict", "finish", id])).json).toMatchObject({ outcome: "failed" })
-    await say("review", "fail", "low app.ts:2 a typo")
+    // The helper hands in one answer in plain text; its findings are on record with their places.
+    const id = / verdict (\S+) --task /.exec(brief)?.[1] as string
+    const answer = join(repo.root, "answer.txt")
+    await Bun.write(answer, "bug high app.ts:1 the total is wrong\nbug low app.ts:2 a typo\n")
+    expect((await repo.run(["verdict", id, "--file", answer])).json.ok).toBe(true)
     const now = await attempt()
     const mine = now.reviewAssignments?.find((each) => each.id === id)?.reviewId
     expect(now.checkRecords?.find((r) => r.stepId === mine)).toMatchObject({

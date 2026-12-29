@@ -1,4 +1,4 @@
-// The code of the demo task ("Usage-based billing"), file by file and step by step: what
+// The code of the demo task ("Usage-based billing"), file by file: what
 // the review workspace lists and draws. Each file carries its own diff, and its row's additions and
 // deletions are counted from that diff, so the list, the totals and the viewer agree. The generated
 // files are the rate tables the invoices read; the workspace folds them by their `generated/` folder.
@@ -7,7 +7,7 @@
 import type { WalkFile } from "../../../core/review/walkthrough.ts"
 import { hasCap } from "./told.ts"
 
-/** The first step's meter, whose diff the walkthrough opens with. */
+/** The meter, whose diff the code opens with. */
 export const METER_PATH = "services/gateway/src/meter.ts"
 
 /**
@@ -15,30 +15,29 @@ export const METER_PATH = "services/gateway/src/meter.ts"
  * An empty line is an unchanged empty line.
  */
 type Hunk = { at: [number, number]; lines: string }
-export type Change = { path: string; tasks: string[] } & (
+export type Change = { path: string } & (
   | { added: string }
   | { deleted: string }
   | { hunks: Hunk[] }
 )
 
-const SLICE_CHANGES: Record<number, Change[]> = {
-  1: [
-    {
-      path: "services/gateway/src/middleware.ts",
-      tasks: ["T1"],
-      hunks: [
-        {
-          at: [3, 3],
-          lines: `
+/** In the order the build writes them, so a build under way has the first of them. */
+const CHANGES: Change[] = [
+  {
+    path: "services/gateway/src/middleware.ts",
+    hunks: [
+      {
+        at: [3, 3],
+        lines: `
  import type { Handler, Routes } from "./http.ts"
  import { log } from "./log.ts"
 +import { meter } from "./meter.ts"
  import type { Plans } from "./plans.ts"
 `,
-        },
-        {
-          at: [18, 19],
-          lines: `
+      },
+      {
+        at: [18, 19],
+        lines: `
      const response = await routes.handle(request, plan)
      log.access(request, response)
 +    // Metered once the response is on its way, so the meter never delays the customer.
@@ -50,13 +49,12 @@ const SLICE_CHANGES: Record<number, Change[]> = {
    }
  }
 `,
-        },
-      ],
-    },
-    {
-      path: "services/aggregator/src/window.ts",
-      tasks: ["T2"],
-      added: `
+      },
+    ],
+  },
+  {
+    path: "services/aggregator/src/window.ts",
+    added: `
 // Usage windows: five minutes of one account's events on one meter and region, closed on the clock.
 import type { MeterEvent } from "@acme/gateway"
 
@@ -82,11 +80,10 @@ export function add(windows: Map<string, UsageWindow>, event: MeterEvent, region
   else windows.set(key, { account: event.account, meter: event.meter, region, start, units: 1, state: "open" })
 }
 `,
-    },
-    {
-      path: "services/ledger/src/usage-entry.ts",
-      tasks: ["T3"],
-      added: `
+  },
+  {
+    path: "services/ledger/src/usage-entry.ts",
+    added: `
 // A closed usage window as a ledger entry, stored through the write-once path.
 import type { UsageWindow } from "@acme/aggregator"
 import { writeOnce } from "./write-once.ts"
@@ -110,11 +107,10 @@ export async function storeUsage(window: UsageWindow): Promise<UsageEntry> {
   })
 }
 `,
-    },
-    {
-      path: "tests/gateway/meter.test.ts",
-      tasks: ["T1"],
-      added: `
+  },
+  {
+    path: "tests/gateway/meter.test.ts",
+    added: `
 import { describe, expect, test } from "vitest"
 import { meter } from "../../services/gateway/src/meter.ts"
 import { fakePlan, fakeRequest } from "../fixtures/gateway.ts"
@@ -130,11 +126,10 @@ describe("meter", () => {
   })
 })
 `,
-    },
-    {
-      path: "tests/aggregator/window.test.ts",
-      tasks: ["T2"],
-      added: `
+  },
+  {
+    path: "tests/aggregator/window.test.ts",
+    added: `
 import { expect, test } from "vitest"
 import { add, closeDue, WINDOW_MS, windowStart } from "../../services/aggregator/src/window.ts"
 
@@ -152,11 +147,10 @@ test("a window closes once its five minutes have passed", () => {
   expect(closeDue(windows, windowStart(at) + WINDOW_MS)).toHaveLength(1)
 })
 `,
-    },
-    {
-      path: "tests/ledger/usage-entry.test.ts",
-      tasks: ["T3"],
-      added: `
+  },
+  {
+    path: "tests/ledger/usage-entry.test.ts",
+    added: `
 import { beforeEach, expect, test } from "vitest"
 import { storeUsage } from "../../services/ledger/src/usage-entry.ts"
 import { ledger, resetLedger } from "../fixtures/ledger.ts"
@@ -179,14 +173,13 @@ test("a closed window becomes one usage entry", async () => {
   ])
 })
 `,
-    },
-    {
-      path: METER_PATH,
-      tasks: ["T4"],
-      hunks: [
-        {
-          at: [1, 1],
-          lines: `
+  },
+  {
+    path: METER_PATH,
+    hunks: [
+      {
+        at: [1, 1],
+        lines: `
  // One meter event per billable request, sent after the response.
  export function meter(request: Request, plan: Plan): MeterEvent | null {
    if (!plan.billable(request.route)) return null
@@ -204,13 +197,12 @@ test("a closed window becomes one usage entry", async () => {
 +  return event
  }
 `,
-        },
-      ],
-    },
-    {
-      path: "services/aggregator/src/dedupe.ts",
-      tasks: ["T5"],
-      added: `
+      },
+    ],
+  },
+  {
+    path: "services/aggregator/src/dedupe.ts",
+    added: `
 // Drops a meter event whose request id the aggregator has already counted. The ids live in the
 // aggregator's own state store for 24 hours, longer than any client keeps retrying.
 import type { MeterEvent } from "@acme/gateway"
@@ -232,14 +224,13 @@ export class Dedupe {
   }
 }
 `,
-    },
-    {
-      path: "services/aggregator/src/consumer.ts",
-      tasks: ["T5", "T6"],
-      hunks: [
-        {
-          at: [12, 12],
-          lines: `
+  },
+  {
+    path: "services/aggregator/src/consumer.ts",
+    hunks: [
+      {
+        at: [12, 12],
+        lines: `
  import type { KafkaMessage } from "kafkajs"
  import { decodeMeterEvent } from "./decode.ts"
 +import type { Dedupe } from "./dedupe.ts"
@@ -248,10 +239,10 @@ export class Dedupe {
 +/** Kafka keeps events for seven days; an older one corrects the next invoice instead. */
 +const LATE_LIMIT_MS = 7 * 24 * 60 * 60 * 1000
 `,
-        },
-        {
-          at: [41, 45],
-          lines: `
+      },
+      {
+        at: [41, 45],
+        lines: `
    async handle(message: KafkaMessage): Promise<void> {
      const event = decodeMeterEvent(message.value)
 +    if (!(await this.dedupe.first(event))) {
@@ -267,16 +258,15 @@ export class Dedupe {
      await this.commit(message)
    }
 `,
-        },
-      ],
-    },
-    {
-      path: "services/ledger/src/write-once.ts",
-      tasks: ["T6"],
-      hunks: [
-        {
-          at: [133, 133],
-          lines: `
+      },
+    ],
+  },
+  {
+    path: "services/ledger/src/write-once.ts",
+    hunks: [
+      {
+        at: [133, 133],
+        lines: `
    const existing = await tx.get(key)
 -  if (existing !== undefined) {
 -    log.warn("ledger key written twice", { key })
@@ -299,13 +289,12 @@ export class Dedupe {
 +  return writeOnce(windowKey(window), toEntry(window))
 +}
 `,
-        },
-      ],
-    },
-    {
-      path: "services/gateway/src/outage-buffer.ts",
-      tasks: ["T7"],
-      added: `
+      },
+    ],
+  },
+  {
+    path: "services/gateway/src/outage-buffer.ts",
+    added: `
 // Meter events kept on local disk while Kafka is down, sent oldest first once it is back. The
 // gateway answers the customer either way; a full buffer pages the on-call before anything is lost.
 import { appendFile, readFile, rm, stat } from "node:fs/promises"
@@ -331,11 +320,10 @@ export const outageBuffer = {
   },
 }
 `,
-    },
-    {
-      path: "services/aggregator/tests/dedupe.test.ts",
-      tasks: ["T5"],
-      added: `
+  },
+  {
+    path: "services/aggregator/tests/dedupe.test.ts",
+    added: `
 import { expect, test } from "vitest"
 import { Dedupe } from "../src/dedupe.ts"
 import { memoryStore } from "./memory-store.ts"
@@ -356,11 +344,10 @@ test("an id is forgotten after a day, not before", async () => {
   expect(await dedupe.sweep(at + 25 * 3_600_000)).toBe(1)
 })
 `,
-    },
-    {
-      path: "tests/aggregator/late-event.test.ts",
-      tasks: ["T6"],
-      added: `
+  },
+  {
+    path: "tests/aggregator/late-event.test.ts",
+    added: `
 import { expect, test } from "vitest"
 import { consumerWith, meterMessage } from "../fixtures/aggregator.ts"
 
@@ -382,11 +369,10 @@ test("a window closed at midnight UTC is written once", async () => {
   expect(ledger.writes).toHaveLength(1)
 })
 `,
-    },
-    {
-      path: "tests/integration/retries.test.ts",
-      tasks: ["T4", "T7"],
-      added: `
+  },
+  {
+    path: "tests/integration/retries.test.ts",
+    added: `
 import { expect, test } from "vitest"
 import { stack } from "./stack.ts"
 
@@ -410,11 +396,10 @@ test("a Kafka outage never fails a request or changes the count", async () => {
   expect(await s.ledger.units("acct_42")).toBe(3)
 })
 `,
-    },
-    {
-      path: "services/gateway/src/plan-cache.ts",
-      tasks: ["T8"],
-      added: `
+  },
+  {
+    path: "services/gateway/src/plan-cache.ts",
+    added: `
 // Each account's plan, kept for 60 seconds at the gateway so metering never waits on the billing
 // service. A plan change reaches the meter within a minute.
 import type { Plan } from "./plans.ts"
@@ -440,14 +425,13 @@ export class PlanCache {
   }
 }
 `,
-    },
-    {
-      path: "services/gateway/src/plans.ts",
-      tasks: ["T8"],
-      hunks: [
-        {
-          at: [1, 1],
-          lines: `
+  },
+  {
+    path: "services/gateway/src/plans.ts",
+    hunks: [
+      {
+        at: [1, 1],
+        lines: `
  import { billing } from "./clients.ts"
 +import { PlanCache } from "./plan-cache.ts"
 
@@ -463,13 +447,12 @@ export class PlanCache {
 +  of: (account: string): Promise<Plan> => cache.of(account),
 +}
 `,
-        },
-      ],
-    },
-    {
-      path: "services/gateway/bench/meter.bench.ts",
-      tasks: ["T9"],
-      added: `
+      },
+    ],
+  },
+  {
+    path: "services/gateway/bench/meter.bench.ts",
+    added: `
 // Metering's cost per request on one gateway core. CI fails the run when p99 reaches two
 // milliseconds (bench/thresholds.json), the limit Done means sets.
 import { bench, describe } from "vitest"
@@ -489,11 +472,10 @@ describe("meter", () => {
   )
 })
 `,
-    },
-    {
-      path: "tests/gateway/plan-cache.test.ts",
-      tasks: ["T8"],
-      added: `
+  },
+  {
+    path: "tests/gateway/plan-cache.test.ts",
+    added: `
 import { expect, test, vi } from "vitest"
 import { PlanCache } from "../../services/gateway/src/plan-cache.ts"
 import { fakePlan } from "../fixtures/gateway.ts"
@@ -509,13 +491,10 @@ test("a plan is loaded once a minute, not once a request", async () => {
   expect(load).toHaveBeenCalledTimes(2)
 })
 `,
-    },
-  ],
-  2: [
-    {
-      path: "warehouse/src/backfill.ts",
-      tasks: ["T10"],
-      added: `
+  },
+  {
+    path: "warehouse/src/backfill.ts",
+    added: `
 // Rebuilds ninety days of usage windows from the access logs, one day per batch so the warehouse
 // stays responsive. Every window goes through the ledger's write-once path, so a rerun is a no-op.
 import { windowsOf } from "@acme/aggregator"
@@ -535,11 +514,10 @@ export async function backfill(until: Date, progress: (day: string, windows: num
   }
 }
 `,
-    },
-    {
-      path: "warehouse/src/access-logs.ts",
-      tasks: ["T10"],
-      added: `
+  },
+  {
+    path: "warehouse/src/access-logs.ts",
+    added: `
 // One day of billable requests from the access logs, as meter events. Each line carries the request
 // id, so a retry logged twice is one event and the replay keys windows as the live meter does.
 import type { MeterEvent } from "@acme/gateway"
@@ -560,11 +538,10 @@ export async function readDay(day: string): Promise<MeterEvent[]> {
   }))
 }
 `,
-    },
-    {
-      path: "warehouse/src/parity.ts",
-      tasks: ["T12"],
-      added: `
+  },
+  {
+    path: "warehouse/src/parity.ts",
+    added: `
 // The counted-again days against what was really invoiced: per account and meter, the units the access
 // logs give against the units behind the sent invoice. The comparison passes within 0.1 %.
 import { windowsOf } from "@acme/aggregator"
@@ -591,11 +568,10 @@ export async function parityOn(day: string): Promise<ParityRow[]> {
 
 export const passes = (rows: ParityRow[]): boolean => rows.every((row) => row.drift <= 0.001)
 `,
-    },
-    {
-      path: "tests/warehouse/backfill.test.ts",
-      tasks: ["T10"],
-      added: `
+  },
+  {
+    path: "tests/warehouse/backfill.test.ts",
+    added: `
 import { beforeEach, expect, test } from "vitest"
 import { backfill } from "../../warehouse/src/backfill.ts"
 import { ledger, logsFor, resetAll } from "../fixtures/warehouse.ts"
@@ -618,11 +594,10 @@ test("running the backfill twice writes each window once", async () => {
   expect(ledger.writes()).toHaveLength(1)
 })
 `,
-    },
-    {
-      path: "tests/billing/parity.test.ts",
-      tasks: ["T11", "T12"],
-      added: `
+  },
+  {
+    path: "tests/billing/parity.test.ts",
+    added: `
 import { expect, test } from "vitest"
 import { parityOn, passes } from "../../warehouse/src/parity.ts"
 import { seedDay } from "../fixtures/warehouse.ts"
@@ -637,13 +612,10 @@ test("a replayed day 0.2 % off fails", async () => {
   expect(passes(await parityOn("2026-10-06"))).toBe(false)
 })
 `,
-    },
-  ],
-  3: [
-    {
-      path: "services/billing/src/usage-api.ts",
-      tasks: ["T13", "T15"],
-      added: `
+  },
+  {
+    path: "services/billing/src/usage-api.ts",
+    added: `
 // The customer's usage API: use this cycle per meter against the plan limit, and the limits they save.
 import type { Router } from "./http.ts"
 import { usageThisCycle } from "./ledger-client.ts"
@@ -667,14 +639,13 @@ export function usageRoutes(router: Router): void {
   })
 }
 `,
-    },
-    {
-      path: "services/billing/src/limits.ts",
-      tasks: ["T15"],
-      hunks: [
-        {
-          at: [1, 1],
-          lines: `
+  },
+  {
+    path: "services/billing/src/limits.ts",
+    hunks: [
+      {
+        at: [1, 1],
+        lines: `
  import type { Account } from "./accounts.ts"
 +import { OVERAGE_CENTS_PER_THOUSAND, PLAN_LIMITS } from "./generated/plan-limits.ts"
 +import { WINDOW_MS, windowStart } from "./windows.ts"
@@ -694,13 +665,12 @@ export function usageRoutes(router: Router): void {
 +export const overagePrice = (account: Account, meter: string): number | null =>
 +  OVERAGE_CENTS_PER_THOUSAND[account.plan]?.[meter] ?? null
 `,
-        },
-      ],
-    },
-    {
-      path: "apps/web/src/pages/PlanAndLimits.tsx",
-      tasks: ["T14"],
-      added: `
+      },
+    ],
+  },
+  {
+    path: "apps/web/src/pages/PlanAndLimits.tsx",
+    added: `
 import { useState } from "react"
 import { saveLimit, useUsage } from "../api/limits.ts"
 import { UsageBar } from "../components/UsageBar.tsx"
@@ -727,11 +697,10 @@ export function PlanAndLimits() {
   )
 }
 `,
-    },
-    {
-      path: "tests/web/plan-and-limits.test.tsx",
-      tasks: ["T14"],
-      added: `
+  },
+  {
+    path: "tests/web/plan-and-limits.test.tsx",
+    added: `
 import { fireEvent, render, screen } from "@testing-library/react"
 import { expect, test } from "vitest"
 import { PlanAndLimits } from "../../apps/web/src/pages/PlanAndLimits.tsx"
@@ -751,11 +720,10 @@ test("saving a limit sends it for that meter", async () => {
   expect(requests.last()).toEqual({ method: "PUT", path: "/v1/limits/requests", body: { units: 200_000 } })
 })
 `,
-    },
-    {
-      path: "apps/web/src/api/limits.ts",
-      tasks: ["T14"],
-      added: `
+  },
+  {
+    path: "apps/web/src/api/limits.ts",
+    added: `
 import { useQuery } from "@tanstack/react-query"
 import { api } from "./client.ts"
 
@@ -779,11 +747,10 @@ export async function saveLimit(meter: string, units: number): Promise<void> {
   await api.put("/v1/limits/" + encodeURIComponent(meter), { units })
 }
 `,
-    },
-    {
-      path: "services/billing/src/generated/plan-limits.ts",
-      tasks: ["T13"],
-      added: `
+  },
+  {
+    path: "services/billing/src/generated/plan-limits.ts",
+    added: `
 // Generated by scripts/rates.ts from finance/plan-limits.csv. Do not edit by hand.
 // The monthly limit per plan and meter (null: no limit), and the overage price past it.
 
@@ -799,11 +766,10 @@ export const OVERAGE_CENTS_PER_THOUSAND: Record<string, Record<string, number>> 
   scale: { requests: 640 },
 }
 `,
-    },
-    {
-      path: "tests/billing/limits.test.ts",
-      tasks: ["T15"],
-      added: `
+  },
+  {
+    path: "tests/billing/limits.test.ts",
+    added: `
 import { expect, test } from "vitest"
 import { limitFrom, limitOf } from "../../services/billing/src/limits.ts"
 import { accountOn } from "../fixtures/accounts.ts"
@@ -820,11 +786,10 @@ test("a limit saved mid-window applies from the next window", () => {
   expect(limitOf(account, "requests", Date.parse("2026-10-07T09:05:00Z"))).toBe(200_000)
 })
 `,
-    },
-    {
-      path: "services/billing/src/alerts.ts",
-      tasks: ["T16"],
-      added: `
+  },
+  {
+    path: "services/billing/src/alerts.ts",
+    added: `
 // Limit alerts at 80 % and at 100 % of a meter's limit, each at most once per billing cycle. The
 // 100 % alert names the overage price, so the customer knows what further use costs.
 import type { Account } from "./accounts.ts"
@@ -848,11 +813,10 @@ export async function checkAlerts(account: Account, meter: string, used: number,
   }
 }
 `,
-    },
-    {
-      path: "services/billing/src/alert-email.ts",
-      tasks: ["T16"],
-      added: `
+  },
+  {
+    path: "services/billing/src/alert-email.ts",
+    added: `
 import type { Account } from "./accounts.ts"
 import { formatCents, formatUnits } from "./format.ts"
 
@@ -876,11 +840,10 @@ export function alertEmail(a: Alert): Email {
   return { to: a.account.billingContact, subject, text: text.join("\\n\\n") }
 }
 `,
-    },
-    {
-      path: "apps/web/src/components/LimitAlert.tsx",
-      tasks: ["T17"],
-      added: `
+  },
+  {
+    path: "apps/web/src/components/LimitAlert.tsx",
+    added: `
 import type { MeterUsage } from "../api/limits.ts"
 import { formatCents } from "../format.ts"
 
@@ -903,14 +866,13 @@ export function LimitAlert({ usage }: { usage: MeterUsage }) {
   )
 }
 `,
-    },
-    {
-      path: "apps/web/src/components/UsageBar.tsx",
-      tasks: ["T17"],
-      hunks: [
-        {
-          at: [1, 1],
-          lines: `
+  },
+  {
+    path: "apps/web/src/components/UsageBar.tsx",
+    hunks: [
+      {
+        at: [1, 1],
+        lines: `
  import type { MeterUsage } from "../api/limits.ts"
  import { formatUnits } from "../format.ts"
 +import { LimitAlert } from "./LimitAlert.tsx"
@@ -931,13 +893,12 @@ export function LimitAlert({ usage }: { usage: MeterUsage }) {
    )
  }
 `,
-        },
-      ],
-    },
-    {
-      path: "tests/billing/alerts.test.ts",
-      tasks: ["T16"],
-      added: `
+      },
+    ],
+  },
+  {
+    path: "tests/billing/alerts.test.ts",
+    added: `
 import { beforeEach, expect, test } from "vitest"
 import { checkAlerts } from "../../services/billing/src/alerts.ts"
 import { accountOn, mailbox, memorySent } from "../fixtures/accounts.ts"
@@ -958,11 +919,10 @@ test("the 100 % alert names the overage price", async () => {
   expect(mailbox.last()?.text).toContain("Further use is billed at $8.00 per thousand requests.")
 })
 `,
-    },
-    {
-      path: "services/gateway/src/request-cap.ts",
-      tasks: ["T18"],
-      added: `
+  },
+  {
+    path: "services/gateway/src/request-cap.ts",
+    added: `
 // The end of the extra: 50 % above an account's limit the gateway answers 429 until the month ends.
 // The count is the last five-minute total, so no request waits for a lookup.
 import type { Usage } from "./usage-cache.ts"
@@ -979,14 +939,13 @@ export const refused = (usage: Usage): Response =>
     { status: 429, headers: { "retry-after": String(usage.secondsLeft) } },
   )
 `,
-    },
-    {
-      path: "services/ledger/src/invoice-lines.ts",
-      tasks: ["T19"],
-      hunks: [
-        {
-          at: [12, 12],
-          lines: `
+  },
+  {
+    path: "services/ledger/src/invoice-lines.ts",
+    hunks: [
+      {
+        at: [12, 12],
+        lines: `
  export type UsageLine = {
    kind: "usage"
    meter: string
@@ -995,10 +954,10 @@ export const refused = (usage: Usage): Response =>
 +  windows: string[]
  }
 `,
-        },
-        {
-          at: [40, 42],
-          lines: `
+      },
+      {
+        at: [40, 42],
+        lines: `
  /** Turns a cycle's usage entries into invoice lines, one per meter. */
  export function usageLinesOf(entries: UsageEntry[]): UsageLine[] {
 -  const units = new Map<string, number>()
@@ -1015,25 +974,24 @@ export const refused = (usage: Usage): Response =>
 +  return [...byMeter.values()]
  }
 `,
-        },
-      ],
-    },
-    {
-      path: "apps/admin/src/invoices/InvoiceLine.tsx",
-      tasks: ["T20"],
-      hunks: [
-        {
-          at: [1, 1],
-          lines: `
+      },
+    ],
+  },
+  {
+    path: "apps/admin/src/invoices/InvoiceLine.tsx",
+    hunks: [
+      {
+        at: [1, 1],
+        lines: `
  import type { InvoiceLine } from "@acme/billing"
 +import { useState } from "react"
  import { formatCents } from "../format.ts"
 +import { LineWindows } from "./LineWindows.tsx"
 `,
-        },
-        {
-          at: [9, 11],
-          lines: `
+      },
+      {
+        at: [9, 11],
+        lines: `
  export function InvoiceLineRow({ line }: { line: InvoiceLine }) {
 +  const [open, setOpen] = useState(false)
    return (
@@ -1058,13 +1016,12 @@ export const refused = (usage: Usage): Response =>
    )
  }
 `,
-        },
-      ],
-    },
-    {
-      path: "apps/admin/src/invoices/LineWindows.tsx",
-      tasks: ["T20"],
-      added: `
+      },
+    ],
+  },
+  {
+    path: "apps/admin/src/invoices/LineWindows.tsx",
+    added: `
 import { useQuery } from "@tanstack/react-query"
 import { api } from "../api.ts"
 import { formatUnits } from "../format.ts"
@@ -1091,11 +1048,10 @@ export function LineWindows({ windows }: { windows: string[] }) {
   )
 }
 `,
-    },
-    {
-      path: "tests/ledger/invoice-lines.test.ts",
-      tasks: ["T19"],
-      added: `
+  },
+  {
+    path: "tests/ledger/invoice-lines.test.ts",
+    added: `
 import { expect, test } from "vitest"
 import { usageLinesOf } from "../../services/ledger/src/invoice-lines.ts"
 
@@ -1113,11 +1069,10 @@ test("each invoice line lists the windows it bills", () => {
   ])
 })
 `,
-    },
-    {
-      path: "tests/admin/line-windows.test.tsx",
-      tasks: ["T20"],
-      added: `
+  },
+  {
+    path: "tests/admin/line-windows.test.tsx",
+    added: `
 import { fireEvent, render, screen } from "@testing-library/react"
 import { expect, test } from "vitest"
 import { InvoiceLineRow } from "../../apps/admin/src/invoices/InvoiceLine.tsx"
@@ -1138,24 +1093,21 @@ test("a seat line has no windows to show", () => {
   expect(screen.queryByRole("button", { name: "Show windows" })).toBeNull()
 })
 `,
-    },
-  ],
-  4: [
-    {
-      path: "services/billing/src/pricing.ts",
-      tasks: ["T21"],
-      hunks: [
-        {
-          at: [1, 1],
-          lines: `
+  },
+  {
+    path: "services/billing/src/pricing.ts",
+    hunks: [
+      {
+        at: [1, 1],
+        lines: `
  import type { Account, Plan } from "./accounts.ts"
 +import { USAGE_RATES } from "./generated/usage-rates.ts"
  import type { Cents, InvoiceLine } from "./invoice.ts"
 `,
-        },
-        {
-          at: [86, 87],
-          lines: `
+      },
+      {
+        at: [86, 87],
+        lines: `
    return lines
  }
 +
@@ -1173,13 +1125,12 @@ test("a seat line has no windows to show", () => {
 +  return cents
 +}
 `,
-        },
-      ],
-    },
-    {
-      path: "services/billing/src/generated/usage-rates.ts",
-      tasks: ["T21"],
-      added: `
+      },
+    ],
+  },
+  {
+    path: "services/billing/src/generated/usage-rates.ts",
+    added: `
 // Generated by scripts/rates.ts from finance/usage-rates.csv. Do not edit by hand.
 // Tiers in cents per thousand units, per plan and meter.
 
@@ -1197,14 +1148,13 @@ export const USAGE_RATES: Record<string, Record<string, UsageTier[]>> = {
   },
 }
 `,
-    },
-    {
-      path: "services/billing/src/outbox.ts",
-      tasks: ["T22"],
-      hunks: [
-        {
-          at: [52, 52],
-          lines: `
+  },
+  {
+    path: "services/billing/src/outbox.ts",
+    hunks: [
+      {
+        at: [52, 52],
+        lines: `
  /** Queues an invoice for Stripe; the worker sends it once, with the invoice id as idempotency key. */
  export async function enqueue(tx: Tx, invoice: Invoice): Promise<void> {
 -  await tx.insert("invoice_outbox", { id: invoice.id, body: toStripe(invoice), state: "pending" })
@@ -1223,16 +1173,15 @@ export const USAGE_RATES: Record<string, Record<string, UsageTier[]>> = {
 +  metadata: { meter: line.meter, period: line.period },
 +})
 `,
-        },
-      ],
-    },
-    {
-      path: "services/invoicing/src/proration.ts",
-      tasks: ["T23"],
-      hunks: [
-        {
-          at: [20, 20],
-          lines: `
+      },
+    ],
+  },
+  {
+    path: "services/invoicing/src/proration.ts",
+    hunks: [
+      {
+        at: [20, 20],
+        lines: `
  /** The share of a cycle a plan was active, in days. */
  export const activeShare = (from: Date, to: Date, cycle: Cycle): number =>
    daysBetween(from, to) / cycle.days
@@ -1252,13 +1201,12 @@ export const USAGE_RATES: Record<string, Record<string, UsageTier[]>> = {
 +  })
 +}
 `,
-        },
-      ],
-    },
-    {
-      path: "tests/billing/pricing.test.ts",
-      tasks: ["T21"],
-      added: `
+      },
+    ],
+  },
+  {
+    path: "tests/billing/pricing.test.ts",
+    added: `
 import { expect, test } from "vitest"
 import { priceUsage } from "../../services/billing/src/pricing.ts"
 import { growthPlan } from "../fixtures/plans.ts"
@@ -1273,11 +1221,10 @@ test("usage across a tier boundary is priced in both tiers", () => {
   expect(priceUsage(1_500_000, "requests", growthPlan({ allowance: 0 }))).toBe(1_120_000)
 })
 `,
-    },
-    {
-      path: "tests/invoicing/proration.test.ts",
-      tasks: ["T23"],
-      added: `
+  },
+  {
+    path: "tests/invoicing/proration.test.ts",
+    added: `
 import { expect, test } from "vitest"
 import { prorateUsage } from "../../services/invoicing/src/proration.ts"
 import { october, period } from "../fixtures/cycles.ts"
@@ -1298,14 +1245,13 @@ test("each line is rounded to the cent", () => {
   expect(line?.amount).toBe(49)
 })
 `,
-    },
-    {
-      path: "services/invoicing/src/build-invoice.ts",
-      tasks: ["T25"],
-      hunks: [
-        {
-          at: [31, 31],
-          lines: `
+  },
+  {
+    path: "services/invoicing/src/build-invoice.ts",
+    hunks: [
+      {
+        at: [31, 31],
+        lines: `
  export async function buildInvoice(account: Account, cycle: Cycle): Promise<Invoice> {
 -  const lines = [...seatLines(account, cycle), ...(await usageLines(account, cycle))]
 -  return { account: account.id, cycle: cycle.id, lines }
@@ -1321,16 +1267,15 @@ test("each line is rounded to the cent", () => {
 +  lines,
 +})
 `,
-        },
-      ],
-    },
-    {
-      path: "services/billing/src/accounts.ts",
-      tasks: ["T25"],
-      hunks: [
-        {
-          at: [8, 8],
-          lines: `
+      },
+    ],
+  },
+  {
+    path: "services/billing/src/accounts.ts",
+    hunks: [
+      {
+        at: [8, 8],
+        lines: `
  export type Account = {
    id: string
    name: string
@@ -1353,13 +1298,12 @@ test("each line is rounded to the cent", () => {
 +  }
  }
 `,
-        },
-      ],
-    },
-    {
-      path: "tests/invoicing/seat-invoices.test.ts",
-      tasks: ["T24"],
-      added: `
+      },
+    ],
+  },
+  {
+    path: "tests/invoicing/seat-invoices.test.ts",
+    added: `
 import { readFile } from "node:fs/promises"
 import { expect, test } from "vitest"
 import { buildInvoice } from "../../services/invoicing/src/build-invoice.ts"
@@ -1381,11 +1325,10 @@ test("a seat account never reads the usage ledger", async () => {
   expect(ledger.reads).toBe(0)
 })
 `,
-    },
-    {
-      path: "tests/fixtures/seat-accounts.ts",
-      tasks: ["T24"],
-      added: `
+  },
+  {
+    path: "tests/fixtures/seat-accounts.ts",
+    added: `
 // Three seat accounts as production holds them, and September, the cycle their reference invoices
 // were sent for. The references live next to this file, as Stripe received them.
 import type { Account } from "../../services/billing/src/accounts.ts"
@@ -1411,14 +1354,13 @@ export function spyOnLedger(): { reads: number } {
   return spy
 }
 `,
-    },
-    {
-      path: "apps/admin/src/accounts/billing-mode.ts",
-      tasks: ["T26", "T28"],
-      hunks: [
-        {
-          at: [1, 1],
-          lines: `
+  },
+  {
+    path: "apps/admin/src/accounts/billing-mode.ts",
+    hunks: [
+      {
+        at: [1, 1],
+        lines: `
 -import type { Account, BillingMode } from "@acme/billing"
 +import { type Account, type BillingMode, audit } from "@acme/billing"
  import { accounts } from "../api.ts"
@@ -1445,13 +1387,12 @@ export function spyOnLedger(): { reads: number } {
 +  })
  }
 `,
-        },
-      ],
-    },
-    {
-      path: "apps/admin/src/accounts/BillingMode.tsx",
-      tasks: ["T27"],
-      added: `
+      },
+    ],
+  },
+  {
+    path: "apps/admin/src/accounts/BillingMode.tsx",
+    added: `
 import type { Account, BillingMode as Mode } from "@acme/billing"
 import { useState } from "react"
 import { switchMode } from "../api.ts"
@@ -1478,11 +1419,10 @@ export function BillingMode({ account }: { account: Account }) {
   )
 }
 `,
-    },
-    {
-      path: "apps/admin/src/accounts/InvoicePreview.tsx",
-      tasks: ["T27"],
-      added: `
+  },
+  {
+    path: "apps/admin/src/accounts/InvoicePreview.tsx",
+    added: `
 import type { Account } from "@acme/billing"
 import { useQuery } from "@tanstack/react-query"
 import { useState } from "react"
@@ -1509,44 +1449,42 @@ export function InvoicePreview({ account }: { account: Account }) {
   )
 }
 `,
-    },
-    {
-      path: "apps/admin/src/accounts/AccountPage.tsx",
-      tasks: ["T27"],
-      hunks: [
-        {
-          at: [4, 4],
-          lines: `
+  },
+  {
+    path: "apps/admin/src/accounts/AccountPage.tsx",
+    hunks: [
+      {
+        at: [4, 4],
+        lines: `
  import { BillingContact } from "./BillingContact.tsx"
 +import { BillingMode } from "./BillingMode.tsx"
  import { CurrentPlan } from "./CurrentPlan.tsx"
 `,
-        },
-        {
-          at: [27, 28],
-          lines: `
+      },
+      {
+        at: [27, 28],
+        lines: `
  export function AccountPage({ id }: { id: string }) {
 -  const account = useAccount(id)
 +  // The scheduled mode comes with the account, so the field shows the next cycle's mode.
 +  const account = useAccount(id, { include: ["scheduledMode", "nextRenewal"] })
    if (account === undefined) return <Loading />
 `,
-        },
-        {
-          at: [38, 40],
-          lines: `
+      },
+      {
+        at: [38, 40],
+        lines: `
        <CurrentPlan account={account} />
 +      {/* Finance switches the billing mode here; the switch applies at the next cycle. */}
 +      <BillingMode account={account} />
        <BillingContact account={account} />
 `,
-        },
-      ],
-    },
-    {
-      path: "services/invoicing/src/preview.ts",
-      tasks: ["T27"],
-      added: `
+      },
+    ],
+  },
+  {
+    path: "services/invoicing/src/preview.ts",
+    added: `
 // Both invoices of an account's next cycle, seats and usage, priced from the current cycle's
 // ledger. Nothing is written and nothing reaches the outbox.
 import type { Account, BillingMode } from "@acme/billing"
@@ -1565,14 +1503,13 @@ export async function previewBoth(account: Account): Promise<InvoicePreview[]> {
   return Promise.all([priced("seats"), priced("usage")])
 }
 `,
-    },
-    {
-      path: "services/billing/src/audit.ts",
-      tasks: ["T28"],
-      hunks: [
-        {
-          at: [10, 10],
-          lines: `
+  },
+  {
+    path: "services/billing/src/audit.ts",
+    hunks: [
+      {
+        at: [10, 10],
+        lines: `
  export type AuditAction =
    | "plan.change"
    | "seats.change"
@@ -1588,13 +1525,12 @@ export async function previewBoth(account: Account): Promise<InvoicePreview[]> {
 +  await tx.insert("audit_log", { ...entry, at: new Date().toISOString() })
  }
 `,
-        },
-      ],
-    },
-    {
-      path: "tests/admin/billing-mode.test.ts",
-      tasks: ["T26", "T28"],
-      added: `
+      },
+    ],
+  },
+  {
+    path: "tests/admin/billing-mode.test.ts",
+    added: `
 import { expect, test } from "vitest"
 import { changeMode } from "../../apps/admin/src/accounts/billing-mode.ts"
 import { auditLog, scheduled, seatAccount, user } from "../fixtures/admin.ts"
@@ -1615,21 +1551,20 @@ test("a support login cannot switch the billing mode", async () => {
   expect(auditLog.last()).toBeUndefined()
 })
 `,
-    },
-    {
-      path: "services/gateway/src/publish.ts",
-      tasks: ["T29"],
-      hunks: [
-        {
-          at: [1, 1],
-          lines: `
+  },
+  {
+    path: "services/gateway/src/publish.ts",
+    hunks: [
+      {
+        at: [1, 1],
+        lines: `
  import { producer } from "./kafka.ts"
 -import type { MeterEvent } from "./meter.ts"
 `,
-        },
-        {
-          at: [22, 21],
-          lines: `
+      },
+      {
+        at: [22, 21],
+        lines: `
  export function publish(topic: string, message: Message): void {
    producer.send({ topic, messages: [message] })
  }
@@ -1643,13 +1578,12 @@ test("a support login cannot switch the billing mode", async () => {
 -  })
 -}
 `,
-        },
-      ],
-    },
-    {
-      path: "services/invoicing/src/generated/flat-rates.ts",
-      tasks: ["T29"],
-      deleted: `
+      },
+    ],
+  },
+  {
+    path: "services/invoicing/src/generated/flat-rates.ts",
+    deleted: `
 // Generated by scripts/rates.ts from finance/flat-rates.csv. Do not edit by hand.
 
 export const FLAT_RATES: Record<string, number> = {
@@ -1657,11 +1591,10 @@ export const FLAT_RATES: Record<string, number> = {
   storage: 0.05,
 }
 `,
-    },
-    {
-      path: "services/invoicing/src/flat-rate.ts",
-      tasks: ["T29"],
-      deleted: `
+  },
+  {
+    path: "services/invoicing/src/flat-rate.ts",
+    deleted: `
 // Usage at one flat rate per meter, for the API pilot accounts. The tiers replace it.
 import { FLAT_RATES } from "./generated/flat-rates.ts"
 import type { UsageWindow } from "./types.ts"
@@ -1670,14 +1603,13 @@ export function charge(window: UsageWindow): number {
   return window.units * (FLAT_RATES[window.meter] ?? 0)
 }
 `,
-    },
-    {
-      path: "services/billing/src/index.ts",
-      tasks: ["T29"],
-      hunks: [
-        {
-          at: [1, 1],
-          lines: `
+  },
+  {
+    path: "services/billing/src/index.ts",
+    hunks: [
+      {
+        at: [1, 1],
+        lines: `
  export * from "./accounts.ts"
 +export * from "./alerts.ts"
  export * from "./audit.ts"
@@ -1689,13 +1621,12 @@ export function charge(window: UsageWindow): number {
 +export { priceSeats, priceUsage } from "./pricing.ts"
 +export { usageRoutes } from "./usage-api.ts"
 `,
-        },
-      ],
-    },
-    {
-      path: "tests/invoicing/flat-rate.test.ts",
-      tasks: ["T29"],
-      deleted: `
+      },
+    ],
+  },
+  {
+    path: "tests/invoicing/flat-rate.test.ts",
+    deleted: `
 import { expect, test } from "vitest"
 import { charge } from "../../services/invoicing/src/flat-rate.ts"
 
@@ -1703,14 +1634,13 @@ test("a window is charged at its meter's flat rate", () => {
   expect(charge({ meter: "requests", units: 1_000 })).toBe(800)
 })
 `,
-    },
-    {
-      path: "tests/integration/billing.test.ts",
-      tasks: ["T29"],
-      hunks: [
-        {
-          at: [18, 18],
-          lines: `
+  },
+  {
+    path: "tests/integration/billing.test.ts",
+    hunks: [
+      {
+        at: [18, 18],
+        lines: `
  describe("billing end to end", () => {
 -  test("a pilot account is charged the flat rate", async () => {
 -    const s = await stack.start({ account: pilotAccount })
@@ -1730,11 +1660,10 @@ test("a window is charged at its meter's flat rate", () => {
 
    test("a seat account's draft invoice has no usage lines", async () => {
 `,
-        },
-      ],
-    },
-  ],
-}
+      },
+    ],
+  },
+]
 
 /** A template's lines, without the newline after its opening and before its closing backtick. */
 const linesOf = (text: string): string[] => text.replace(/^\n/, "").replace(/\n$/, "").split("\n")
@@ -1783,7 +1712,6 @@ export const changeRows = (changes: readonly Change[]): WalkFile[] =>
       status,
       additions: count(body, "+"),
       deletions: count(body, "-"),
-      tasks: change.tasks,
     }
   })
 
@@ -1800,7 +1728,6 @@ const CAP_PATH = "services/gateway/src/request-cap.ts"
 /** The same task when nobody asked for a cap: past the limit the request is answered and billed as extra. */
 const SERVING: Change = {
   path: "services/gateway/src/past-limit.ts",
-  tasks: ["T18"],
   added: `
 // Past an account's limit the gateway keeps answering and marks the request, so the invoice bills it as extra.
 // The count is the last five-minute total, so no request waits for a lookup.
@@ -1816,17 +1743,11 @@ export function markExtra(headers: Headers, usage: Usage): void {
 `,
 }
 
-const changesOf = (n: number): Change[] =>
-  (SLICE_CHANGES[n] ?? []).map((change) =>
-    change.path === CAP_PATH && !hasCap() ? SERVING : change,
-  )
+const changes = (): Change[] =>
+  CHANGES.map((change) => (change.path === CAP_PATH && !hasCap() ? SERVING : change))
 
-/** The files a step of the billing task changed. */
-export const demoSliceFiles = (n: number): WalkFile[] => changeRows(changesOf(n))
+/** The files of the billing task, in the order they were written. */
+export const demoFiles = (): WalkFile[] => changeRows(changes())
 
 /** The diff of one of the billing task's files. */
-export const demoCodeDiff = (path: string): string | undefined =>
-  changeDiff(
-    Object.keys(SLICE_CHANGES).flatMap((n) => changesOf(Number(n))),
-    path,
-  )
+export const demoCodeDiff = (path: string): string | undefined => changeDiff(changes(), path)

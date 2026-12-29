@@ -12,7 +12,7 @@ import { AGENTS_SLUG, AgentsPart } from "./AgentsPart.tsx"
 import { agentsPathOf, type Rasterise, type StepFile } from "./copy-out.ts"
 import { DocReaderTools } from "./DocReaderTools.tsx"
 import { type Block, type PlainBlock, toBlocks } from "./doc-blocks.ts"
-import { jumpsTo, readerDimmed } from "./doc-folds.ts"
+import { jumpsTo } from "./doc-folds.ts"
 import { markdownRenderer, neutralise, sanitize, stripFrontmatter } from "./doc-markdown.ts"
 import { FoldButtons } from "./FoldedParts.tsx"
 import type { Fold } from "./folding.ts"
@@ -28,15 +28,7 @@ import {
 import { browserRasterise } from "./rasterise.ts"
 import { useReaderDocument } from "./use-reader-document.ts"
 
-export {
-  type Block,
-  type PlainBlock,
-  type ReaderMark,
-  readerDimmed,
-  sanitize,
-  stripFrontmatter,
-  toBlocks,
-}
+export { type Block, type PlainBlock, type ReaderMark, sanitize, stripFrontmatter, toBlocks }
 
 /**
  * One line of agent-written prose with its bold, italics and code, rendered and sanitised the way
@@ -71,7 +63,6 @@ type Props = {
   hide?: readonly string[]
   unfolded?: boolean
   tools?: React.ReactNode
-  dimmed?: ReadonlySet<string>
   artifacts?: ArtifactDrawing
   stepFile?: StepFile
   /** On a page of a task: the tools stand in its second row and in its ⋯ menu. */
@@ -160,7 +151,6 @@ export function DocReader({
   hide,
   unfolded = false,
   tools,
-  dimmed,
   artifacts,
   stepFile,
   loadEvidence,
@@ -168,11 +158,10 @@ export function DocReader({
   inBar = false,
   bare = false,
 }: Props) {
-  const { copied, blocks, folds, detailKeys, passageSections } = useReaderDocument({
+  const { copied, blocks, folds, passageSections } = useReaderDocument({
     markdown,
     hide,
     unfolded,
-    dimmed,
     drawsArtifacts: artifacts !== undefined,
     stepFile,
   })
@@ -191,7 +180,6 @@ export function DocReader({
     <ReaderBlock
       key={block.key}
       block={block}
-      isDetail={detailKeys.has(block.key)}
       section={passageSections.get(block.key)}
       theme={theme}
       renderMermaid={renderMermaid}

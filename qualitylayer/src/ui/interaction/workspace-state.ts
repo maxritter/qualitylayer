@@ -9,8 +9,6 @@ import type { TaskSurfaceProps } from "./props.ts"
 export type ViewedStep = ReturnType<typeof viewedStep>
 type TurnQuestion = ReturnType<typeof humanQuestions>[number]
 
-const EXCLUDED_ITEM_KINDS = new Set(["question", "done", "asked"])
-
 export function isTaskClosed(task: TaskDetail): boolean {
   return task.archived || task.stage === "shipped" || task.stage === "abandoned"
 }
@@ -18,10 +16,9 @@ export function isTaskClosed(task: TaskDetail): boolean {
 export function hasOpenBlockingItem(items: readonly Item[], step: ViewedStep): boolean {
   return flattenItems(items).some((item) => {
     if (item.children || item.uncounted) return false
-    if (EXCLUDED_ITEM_KINDS.has(item.kind)) return false
+    if (item.kind === "question" || item.kind === "done") return false
     const matchesStep = item.step === step || (step === "verify" && item.step === "implement")
-    if (!matchesStep || item.state !== "open") return false
-    return item.blocking || item.kind === "decision" || item.kind === "mockup"
+    return matchesStep && item.state === "open" && item.blocking
   })
 }
 

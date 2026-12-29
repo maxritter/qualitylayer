@@ -3,10 +3,6 @@ import type { TaskDetail } from "../api.ts"
 
 type NeedsList = NonNullable<NonNullable<TaskDetail["live"]>["needs"]>
 type NotesList = NonNullable<NonNullable<TaskDetail["changesRequested"]>["notes"]>
-type SlicesList = NonNullable<NonNullable<TaskDetail["timeline"]>["slices"]>
-type BuilderReport = NonNullable<TaskDetail["timeline"]>["builder"] | undefined
-type NowList = NonNullable<NonNullable<TaskDetail["checklist"]>["now"]>
-
 function StateGlyph({ state }: { state: "done" | "active" | "idle" }) {
   if (state === "done") return <CheckIcon aria-hidden="true" />
   if (state === "active") return <LoaderCircleIcon aria-hidden="true" />
@@ -53,61 +49,6 @@ export function RequestedNotesRows({ notes }: { notes: NotesList }) {
           </li>
         )
       })}
-    </>
-  )
-}
-
-export function SliceProgressRows({
-  slices,
-  finished,
-  builder,
-}: {
-  slices: SlicesList
-  finished: SlicesList
-  builder: BuilderReport
-}) {
-  return (
-    <>
-      {slices.map((slice) => {
-        const done = finished.includes(slice)
-        // The build session's own report names the task it is on, and so the slice.
-        const worker =
-          builder?.task != null &&
-          slice.tasks.some((entry) => entry.id === builder.task && !entry.checked)
-            ? { task: builder.task, line: builder.line }
-            : undefined
-        const state = done ? "done" : worker !== undefined ? "now" : "next"
-        return (
-          <li key={slice.n} data-state={state}>
-            <StateGlyph state={done ? "done" : worker !== undefined ? "active" : "idle"} />
-            <span>
-              Slice {slice.n} · {slice.title}
-              {worker !== undefined ? (
-                <small>
-                  {worker.task} · {worker.line}
-                </small>
-              ) : null}
-            </span>
-            <small>{state}</small>
-          </li>
-        )
-      })}
-    </>
-  )
-}
-
-export function ChecklistNowRows({ now }: { now: NowList }) {
-  return (
-    <>
-      {now.map((entry) => (
-        <li key={`${entry.who}-${entry.line}`} data-state="now">
-          <LoaderCircleIcon aria-hidden="true" />
-          <span>
-            {entry.who} · {entry.line}
-          </span>
-          <small>now</small>
-        </li>
-      ))}
     </>
   )
 }

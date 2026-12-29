@@ -217,7 +217,6 @@ export function ApproveStatusNotice({
   reviewLabel,
   explanation,
   waiting,
-  callsLeft,
   reason,
   locked,
 }: {
@@ -227,7 +226,6 @@ export function ApproveStatusNotice({
   reviewLabel: string
   explanation: string
   waiting: string | undefined
-  callsLeft: boolean
   reason: string | null
   locked: string | null | undefined
 }) {
@@ -255,7 +253,7 @@ export function ApproveStatusNotice({
       </span>
     )
   }
-  if (!callsLeft && reason) {
+  if (reason) {
     return (
       <span
         className="ir-plan-lock"

@@ -8,10 +8,9 @@ const NOTE_HINT: Partial<Record<AnswerKind, string>> = {
   record: "What you saw, or what the agent should check itself",
   change: "What should change",
   fix: "What to fix, or what to check again",
-  "ask-why": "What you would like explained",
 }
 
-const OPENS_NOTE = new Set<AnswerKind>(["change", "fix", "record", "ask-why"])
+const OPENS_NOTE = new Set<AnswerKind>(["change", "fix", "record"])
 
 export function StepItemButtons({
   item,

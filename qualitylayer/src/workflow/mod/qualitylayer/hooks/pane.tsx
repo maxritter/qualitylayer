@@ -4,7 +4,7 @@ import { bandLine, building } from './band-line'
 import { gateReady, gateWords, planReviewWords, stageLabel } from './band-model'
 import { type BoardActions, drawAllTasks, type Kit } from './board'
 import { drawRow, toneOf } from './palette'
-import { drawQualitySection, drawReviewAndHelpers, drawSlicesSection, drawTrackSection } from './pane-sections'
+import { drawReviewAndHelpers, drawTrackSection } from './pane-sections'
 
 export function drawPaneContent(
   kit: Kit,
@@ -22,7 +22,7 @@ export function drawPaneContent(
   const line = bandLine(now)
   const tone = toneOf(palette, line.turn)
   const showQuestion = typeof now.question === 'string' && now.question !== '' && !building(now)
-  const showBand = line.text !== '' && line.turn !== 'agents' && !showQuestion
+  const showBand = line.text !== '' && (line.turn !== 'agents' || line.text === now.doing) && !showQuestion
   const showGate = now.gate !== null && (gateReady(now) || planReviewWords(now) !== null)
   return (
     <Box flexDirection="column">
@@ -31,11 +31,9 @@ export function drawPaneContent(
       {showBand ? <Box marginTop={1}><Text color={tone.ink}>{line.text}</Text></Box> : null}
       {showQuestion ? <Box marginTop={1}><Text>{now.question}</Text></Box> : null}
       {showGate ? (
-        <Box marginTop={1}>{drawRow(ui, gateReady(now) ? palette.you : palette.agents, `${planReviewWords(now) ?? gateWords(now)} · ${now.gate!.minutes} min`, null, columns)}</Box>
+        <Box marginTop={1}>{drawRow(ui, gateReady(now) ? palette.you : palette.agents, `${planReviewWords(now) ?? gateWords(now)} · ${now.gate!.minutes} min`, columns)}</Box>
       ) : null}
       {drawTrackSection(ui, now.track ?? [], tone)}
-      {drawSlicesSection(ui, palette, now, columns)}
-      {drawQualitySection(ui, palette, now)}
       {drawReviewAndHelpers(ui, palette, now)}
       {now.gate?.cockpit != null ? <Box marginTop={1}><Markdown text={`[Open the task in the App](${now.gate.cockpit})`} /></Box> : null}
       {allTasks}

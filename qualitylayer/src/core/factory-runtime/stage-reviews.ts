@@ -12,10 +12,11 @@ import type {
   ResolvedFactoryRun,
   StageAttemptRecord,
 } from "../../factory-contracts.ts"
+import { largeOrSensitive } from "../done/risk.ts"
 import { chosenParameters } from "../factory/task-settings.ts"
 import { taskChange } from "../git/task-change.ts"
 import { defaultVerifyBase } from "../git/verify-range.ts"
-import { independentReviewDue, type ReviewMode } from "../review-modes.ts"
+import type { ReviewMode } from "../review-modes.ts"
 import { advance } from "../task/machine.ts"
 import type { Task } from "../task/store.ts"
 import { skipReason } from "./conditions.ts"
@@ -48,20 +49,13 @@ function offIn(run: ResolvedFactoryRun, review: FactoryReviewDef): string | null
 /** Why a review that is switched on has nothing to do on this change, or null when it runs. */
 function whyIdle(
   run: ResolvedFactoryRun,
-  task: Pick<Task, "profile">,
   review: FactoryReviewDef,
   files: readonly string[],
 ): string | null {
   if (review.point === "plan") return "Reads the Plan, not the change."
   const unmet = skipReason(review.when, files, chosenParameters(run))
   if (unmet !== null) return unmet
-  const due = independentReviewDue(
-    { independentReview: { enabled: true, mode: modeOf(run, review) } },
-    task,
-    {
-      changedFiles: files,
-    },
-  )
+  const due = modeOf(run, review) === "always" || largeOrSensitive(files)
   return due ? null : "Auto: a small change that touches nothing sensitive."
 }
 
@@ -171,7 +165,7 @@ function standingOf(
 /** Every review the stage names, with where it stands on the code `digest` names. */
 export function stageReviews(
   run: ResolvedFactoryRun,
-  task: Pick<Task, "profile">,
+  _task: Pick<Task, "profile">,
   stage: FactoryStageDef,
   attempt: StageAttemptRecord,
   change: { files: readonly string[]; digest: string },
@@ -188,7 +182,7 @@ export function stageReviews(
     ]
     const off = offIn(run, review)
     if (off !== null) return settled({ ...switchedOff(off), status: "not-needed" })
-    const reason = whyIdle(run, task, review, change.files)
+    const reason = whyIdle(run, review, change.files)
     if (reason !== null)
       return settled({ outcome: "not-needed", status: "not-needed", summary: "Not needed", reason })
     // What a factory adds to Verify is read by helpers only.

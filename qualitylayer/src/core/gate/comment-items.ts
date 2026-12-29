@@ -10,7 +10,7 @@ import {
   takeCurrentAnswerViews,
 } from "../task/answer-migration.ts"
 import { saveCurrentItemAnswer } from "../task/item-answer-store.ts"
-import { newItemAnswer } from "../task/item-answers.ts"
+import { answerRemark, newItemAnswer } from "../task/item-answers.ts"
 import { recordPointAgreement } from "../task/point-confirmations.ts"
 import type { Task } from "../task/store.ts"
 import { agentActionable } from "../team/comments.ts"
@@ -33,16 +33,6 @@ async function saveItemComment(
     if (files.length) await ctx.fs.remove(attachmentDir(task, comment.id))
     throw cause
   }
-}
-
-function itemAgreementRemark(item: Item, answer: ItemAnswer | null): string {
-  const givenNote = answer?.note
-  const explicitOption = /^\s*[AB]\b/i.test(givenNote ?? "")
-  if (item.call && answer?.kind === "agree" && !explicitOption) {
-    const letter = item.call.recommended === 1 ? "B" : "A"
-    return givenNote?.trim() ? `${letter} · ${givenNote.trim()}` : letter
-  }
-  return givenNote ?? (answer === null ? "Agreement withdrawn; this point is open again." : "")
 }
 
 async function saveOwnedItemAnswer(
@@ -92,7 +82,7 @@ async function writeLegacyItemAnswer(
         // Verify's items are the final approval's: their comments are on the change.
         doc: item.step === "verify" ? "final" : folderDoc(item.step),
         quote: item.kind === "done" ? pointText(item) : item.what,
-        remark: itemAgreementRemark(item, answer),
+        remark: answerRemark(answer),
         created: ctx.clock.now(),
         item: item.id,
         kind: answer?.kind ?? "revisit",

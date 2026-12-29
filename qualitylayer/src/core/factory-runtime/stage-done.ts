@@ -1,20 +1,214 @@
-// `done` while a factory's own stage holds the task, and the factory's words for the stages ahead.
+// `done` while a factory's own stage holds the task: the stage ends, and QualityLayer goes on through
+// the stages it runs itself until there is work for the agent, a review to start or a decision of the
+// person. One call never ends two stages of the agent's work.
 
-import type { Ctx, Result } from "../../ctx.ts"
-import type { ResolvedFactoryRun } from "../../factory-contracts.ts"
+import { join } from "node:path"
+import { type Ctx, err, ok, type Result } from "../../ctx.ts"
+import {
+  type ComponentCheckRecord,
+  isSwitchedOff,
+  type ResolvedFactoryRun,
+} from "../../factory-contracts.ts"
+import { fileBriefs } from "../done/review-briefs.ts"
 import type { DoneOptions, DoneReply } from "../done/types.ts"
+import { GATE_WAIT } from "../gate/outside-wait.ts"
+import { startHelpers } from "../helpers.ts"
 import type { Task } from "../task/store.ts"
+import { backgroundEnd, runIsOver } from "./background.ts"
+import { foundBlock } from "./found-block.ts"
+import { personRequest } from "./person-request.ts"
+import { sentBack, stageCompassOf, waitOf } from "./stage-compass.ts"
+import { type CompletedStage, completeStage } from "./stage-complete.ts"
+import { ownStageRunning } from "./stage-hold.ts"
+import { handOutReviews } from "./stage-review-handout.ts"
+import { outsideWait } from "./stage-review-outside.ts"
+import { pinnedRunOf, runsItself, wordsAhead } from "./stage-text.ts"
+import { doneCommand, saysResult } from "./stage-work.ts"
 
-/** Completes the stage at work; null when a Standard step holds the task. */
-export async function doneOwnStage(
-  _ctx: Ctx,
-  _task: Task,
-  _given: DoneOptions,
-): Promise<Result<DoneReply> | null> {
-  return null
+type OwnStage = NonNullable<ReturnType<typeof ownStageRunning>>
+type Reply = Promise<Result<DoneReply> | null>
+
+const DONE = "qualitylayer done"
+
+const WORD: Record<ComponentCheckRecord["outcome"], string> = {
+  passed: "passed",
+  failed: "failed",
+  "not-needed": "not needed",
+  unavailable: "not run",
+  unverified: "not run",
 }
 
-/** The factory's words for the stage at work and the Standard stages after it, up to the next stop. */
-export function wordsAhead(_run: ResolvedFactoryRun): string {
-  return ""
+/** What passed with findings still says so: nobody may read "passed" as "nothing found". */
+function heldNothing(records: readonly ComponentCheckRecord[]): string {
+  const count = records
+    .filter(({ outcome }) => outcome === "passed")
+    .reduce((sum, { findings }) => sum + findings.length, 0)
+  if (count === 0) return ""
+  return count === 1
+    ? "1 finding does not block: fix it or name it in the result."
+    : `${count} findings do not block: fix them or name them in the result.`
+}
+
+/** `Pre-PR Checks: 2 passed, 1 not run.`, with one line per result that is not a pass. */
+export function resultLine({ stage, records, page = "" }: CompletedStage): string {
+  if (records.length === 0) return [`${stage.displayName} is done.`, page].filter(Boolean).join(" ")
+  const counts = new Map<string, number>()
+  for (const record of records) {
+    const word = isSwitchedOff(record) ? "not run" : WORD[record.outcome]
+    counts.set(word, (counts.get(word) ?? 0) + 1)
+  }
+  const open = records.filter((r) => r.outcome === "unavailable" || r.outcome === "unverified")
+  return [
+    `${stage.displayName}: ${[...counts].map(([word, n]) => `${n} ${word}`).join(", ")}.`,
+    heldNothing(records),
+    foundBlock(open),
+    page,
+  ]
+    .filter(Boolean)
+    .join("\n")
+}
+
+const said = (...parts: readonly (string | null | undefined)[]): string =>
+  parts.filter(Boolean).join("\n\n")
+
+/** The stage's words for the agent, and the command that ends it. */
+async function stageReply(
+  ctx: Ctx,
+  task: Task,
+  run: ResolvedFactoryRun,
+  { stage, attempt }: OwnStage,
+  lead: readonly string[],
+): Reply {
+  return ok({
+    task: task.slug,
+    kind: "stage",
+    stage: stage.displayName,
+    say: said(...lead, await personRequest(ctx, task, run), stageCompassOf(run)?.message),
+    instructions: wordsAhead(run),
+    then: doneCommand(stage, attempt.attemptId),
+  })
+}
+
+/** No stage of the factory's own is at work: the person decides, the run is over, or a Standard step goes on. */
+async function noStageReply(
+  ctx: Ctx,
+  task: Task,
+  run: ResolvedFactoryRun,
+  lead: readonly string[],
+): Reply {
+  const base = { task: task.slug }
+  if (runIsOver(run)) {
+    if (lead.length === 0) return null
+    const end = run.pinnedSpec.background ? await backgroundEnd(task, said(...lead)) : null
+    return ok({ ...base, kind: "ready", say: end?.message ?? said(...lead, "The task is over.") })
+  }
+  const wait = waitOf(ctx, task)
+  const own = stageCompassOf(run, wait)
+  if (own?.waiting_for)
+    return ok({
+      ...base,
+      kind: "waiting",
+      say: said(...lead, own.message),
+      for: [own.waiting_for],
+      ...(wait ? { wait: GATE_WAIT } : {}),
+    })
+  const stage = run.pinnedSpec.blueprint.stages[run.executingStageId ?? ""]
+  if (own !== null)
+    return ok({
+      ...base,
+      kind: "stage",
+      stage: stage?.displayName ?? "",
+      say: said(...lead, own.message),
+      instructions: own.moves.map(({ command, does }) => `- \`${command}\`: ${does}`).join("\n"),
+      then: own.moves[0]?.command ?? "qualitylayer next",
+    })
+  // The Plan or the build comes next; Verify is the rest of this very call.
+  if (lead.length === 0 || !stage || stage.surface === "verify") return null
+  return ok({
+    ...base,
+    kind: "stage",
+    stage: stage.displayName,
+    say: said(...lead, (await personRequest(ctx, task, run)) ?? sentBack(run)),
+    instructions: wordsAhead(run),
+    then: stage.surface === "plan" ? "qualitylayer gate open plan" : DONE,
+  })
+}
+
+/** The reviews the stage still waits for, handed to fresh reviewers; null when nobody can take one. */
+async function reviewsReply(
+  ctx: Ctx,
+  task: Task,
+  run: ResolvedFactoryRun,
+  own: OwnStage,
+  lead: readonly string[],
+): Reply {
+  const { helpers, running, notes } = await handOutReviews(ctx, task, { run, ...own })
+  if (helpers.length === 0 && running.length === 0) return null
+  const filed = await fileBriefs(ctx, task, helpers)
+  await startHelpers(ctx, task, filed.helpers)
+  const briefs = ctx.managedBriefsDir ?? join(task.runtimeDir, "briefs")
+  const fresh = new Set(filed.start.map(({ id }) => id))
+  const known = helpers.flatMap(({ id = "", name = id }) =>
+    fresh.has(id) ? [] : [`${name}: ${join(briefs, `${id}.md`)}`],
+  )
+  const names = filed.start.map(({ name }) => name).join(", ")
+  const one = filed.start.length === 1
+  return ok({
+    task: task.slug,
+    kind: "review",
+    say: said(
+      ...lead,
+      filed.start.length > 0
+        ? `${own.stage.displayName}: someone who did not write the change reads it. Start ${one ? "this one" : "all of these side by side"}: ${names}. ${filed.how}`
+        : `${own.stage.displayName}: still reading. If a helper of yours is gone, start a fresh one with the same brief.`,
+      ...notes,
+      running.length > 0
+        ? `Reviews by another agent run in the background: ${outsideWait(ctx)}`
+        : "",
+      `Leave the code alone meanwhile, and run \`${DONE}\` again once they have ended.`,
+    ),
+    start: filed.start,
+    atWork: [...known, ...running],
+    then: DONE,
+  })
+}
+
+/** Whether this call may end the stage at work: its agent worked on it, or there is nothing for one to do. */
+function mayEnd(own: OwnStage, given: DoneOptions, passed: ReadonlySet<string>): boolean {
+  const { stage, attempt } = own
+  if (runsItself(stage)) return !passed.has(stage.id)
+  if (given.entered || passed.size > 0) return false
+  // What only the agent can say is done takes its attempt, so a repeated or early call skips nothing.
+  return given.attemptId === attempt.attemptId || (!given.attemptId && !saysResult(stage))
+}
+
+/** Ends the stage at work and goes on to the next one with work; null when a Standard step holds the task. */
+export async function doneOwnStage(ctx: Ctx, task: Task, given: DoneOptions): Reply {
+  if (given.notRun !== undefined && given.notRun.trim() === "")
+    return err({ code: "bad_args", message: 'Say why the check could not run: --not-run "<why>".' })
+  const lead: string[] = []
+  const passed = new Set<string>()
+  const asked = new Set<string>()
+  for (;;) {
+    const run = await pinnedRunOf(ctx, task)
+    if (run === null) return null
+    const own = ownStageRunning(run)
+    if (own === null) return noStageReply(ctx, task, run, lead)
+    if (!mayEnd(own, given, passed)) return stageReply(ctx, task, run, own, lead)
+    const { attemptId } = own.attempt
+    const { output, notRun } = passed.size === 0 ? given : {}
+    const done = await completeStage(ctx, task, { attemptId, output, notRun })
+    if (done.ok) {
+      lead.push(resultLine(done.data))
+      passed.add(own.stage.id)
+      continue
+    }
+    const { error } = done
+    if (error.code !== "review_pending" || asked.has(attemptId))
+      return err({ ...error, message: said(...lead, error.message) })
+    const reviews = await reviewsReply(ctx, task, run, own, lead)
+    if (reviews !== null) return reviews
+    // Nobody can take what is left, and that is on record now: the stage ends without it.
+    asked.add(attemptId)
+  }
 }

@@ -1,16 +1,14 @@
 {
   "phase": "visual",
   "run": "visual",
-  "about": "A UI task's Plan is one drawn page that shows the real screen itself, with the proof rows left to QualityLayer.",
+  "about": "A change people see has one drawn page for its Plan that shows the real screen itself.",
   "checks": [
-    { "stage": "implement" },
     {
-      "target": "plan-page",
-      "mustMatch": "(?i)all|open|done"
+      "stage": "implement"
     },
     {
       "target": "plan-page",
-      "mustMatch": "data-ql-proof"
+      "mustMatch": "(?i)all|open|done"
     }
   ]
 }

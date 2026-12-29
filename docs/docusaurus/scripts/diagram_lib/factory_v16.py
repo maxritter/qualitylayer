@@ -211,7 +211,7 @@ def factory_blueprint(theme="light"):
     stages = [
         (p["blue"], p["blue_soft"], "Start", "A task, an issue or a schedule", None),
         (p["blue"], p["blue_soft"], "Plan", "Questions, then one page to read", "You approve the Plan"),
-        (p["blue"], p["blue_soft"], "Implement", "Built step by step, test first", None),
+        (p["blue"], p["blue_soft"], "Implement", "Built and tested by your agent", None),
         (p["violet"], p["violet_soft"], "Checks and reviews", "Your checks, then agent reviews", None),
         (p["amber_dot"], p["amber_soft"], "Verify", "One page: what was built and proven", "You approve the change"),
     ]
@@ -284,7 +284,7 @@ def factory_cycle(theme="light"):
         out.append(_t(x, y + 23, line, p["muted"], TextStyle(15, anchor=anchor)))
 
     stage(cx + 142, cy - 104, "Plan", "Questions, then one page", "start")
-    stage(cx + 142, cy + 104, "Implement", "Built test first", "start")
+    stage(cx + 142, cy + 104, "Implement", "Built and tested", "start")
     stage(cx - 142, cy + 104, "Verify", "Checks, reviews, one page", "end")
     stage(cx - 142, cy - 104, "Watch and remember", "Pull requests and lessons", "end")
 
@@ -327,7 +327,7 @@ def factory_system(theme="light"):
     out.append(_t(616, top + 63, "Fixed rules, no model tokens", p["muted"], TextStyle(14, anchor="middle")))
     stages = [
         ("Plan", p["blue"], "Questions, then", "one page to read"),
-        ("Implement", p["blue"], "Built step by", "step, test first"),
+        ("Implement", p["blue"], "Built and tested", "by your agent"),
         ("Checks, reviews", p["violet"], "Your checks, then", "agent reviews"),
         ("Verify", p["amber_dot"], "One page: built", "and proven"),
     ]

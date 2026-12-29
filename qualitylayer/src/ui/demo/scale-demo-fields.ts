@@ -1,11 +1,12 @@
-// Item, batch, part, and checklist list-scaling helpers for `?scale=large` (scale-demo-task.ts).
+// The lists of the task of `?scale=large` that grow in place (scale-demo-task.ts): its questions, its agent's own task
+// list and the results with their proof.
 
-import type { Checklist, CheckRow } from "../../core/checklist.ts"
-import type { Item } from "../../core/items.ts"
 import type { TaskDetail } from "../api.ts"
+import { todoOf } from "./live-rows.ts"
 import { LARGE } from "./scale-counts.ts"
-import { times } from "./scale-demo-slices.ts"
+import { times } from "./scale-demo-change.ts"
 import { vary } from "./scale-markdown.ts"
+import { demoFacts } from "./stops.ts"
 
 export const grown = <T>(list: T[], target: number, make: (source: T, k: number) => T): T[] =>
   list.length === 0 || list.length >= target
@@ -16,42 +17,6 @@ export const grown = <T>(list: T[], target: number, make: (source: T, k: number)
           make(list[at % list.length] as T, list.length + at + 1),
         ),
       ]
-
-export function growItems(task: TaskDetail): void {
-  const items = task.items
-  if (items === undefined || items.length === 0) return
-  const decisions = items.filter((item) => /^plan:decision:d\d+$/.test(item.id))
-  if (decisions.length > 0) {
-    const plain = decisions.filter((item) => item.call === undefined)
-    const made = times(LARGE.decisions - decisions.length, (at): Item => {
-      const k = decisions.length + at + 1
-      const source = plain[at % plain.length] as Item
-      return {
-        ...structuredClone(source),
-        id: `plan:decision:d${k}`,
-        what: `${source.what} (${k})`,
-        digest: `demo-d${k}`,
-      }
-    })
-    task.items = [...items, ...made]
-    task.openItems = task.items.filter((i) => i.state === "open" && i.uncounted !== true).length
-    return
-  }
-  const questions = items.filter((item) => /:ask:\d+$/.test(item.id))
-  if (questions.length > 0) {
-    const step = questions[0]?.step ?? "plan"
-    const made = times(LARGE.questions - questions.length, (at): Item => {
-      const n = questions.length + at + 1
-      return {
-        ...structuredClone(questions[0] as Item),
-        id: `${step}:ask:${n}`,
-        what: `Question ${n}`,
-      }
-    })
-    task.items = [...items, ...made]
-    task.openItems = task.items.length
-  }
-}
 
 export function growBatch(task: TaskDetail): void {
   const strip = task.batch
@@ -70,56 +35,26 @@ export function growBatch(task: TaskDetail): void {
   task.batch = { ...strip, members: [...strip.members, ...more] }
 }
 
-export function growParts(task: TaskDetail): void {
-  const plan = task.parts?.plan
-  if (plan === undefined) return
-  task.parts = {
-    ...task.parts,
-    plan: {
-      ...plan,
-      outOfScope: grown(plan.outOfScope, 8, vary),
-      assumptions: grown(plan.assumptions, 8, (a, k) => ({ ...a, text: vary(a.text, k) })),
-    },
-  }
+/** The build under way keeps a list of about thirty items, half of them done. */
+export function growTodo(task: TaskDetail): void {
+  const signals = task.live?.signals
+  if (!signals?.todo) return
+  const texts = grown(
+    signals.todo.items.map(({ text }) => text),
+    LARGE.todo,
+    vary,
+  )
+  signals.todo = todoOf(texts, LARGE.todo / 2, Date.now())
 }
 
-function growChecklistGroup(group: Checklist["groups"][number]): Checklist["groups"][number] {
-  const target = group.id === "project" ? 14 : group.id === "done" ? LARGE.doneMeans : 0
-  if (target === 0) return group
-  const rows = grown(group.rows, target, (row, k): CheckRow => {
-    const state = row.state === "running" || row.state === "user" ? "waiting" : row.state
-    const { evidence: _e, who: _w, text: _t, ...bare } = row
-    return {
-      ...bare,
-      id: `${row.id.split(":")[0]}:${k}`,
-      label: vary(row.label, k),
-      state,
-      ...(state === "passed" ? { text: row.text ?? "every step as expected" } : {}),
-    }
-  })
-  return { ...group, rows }
-}
-
-export function growChecklist(task: TaskDetail): void {
-  const list = task.checklist
-  if (list == null) return
-  const groups = list.groups.map(growChecklistGroup)
-  const rows = groups.flatMap((g) => g.rows)
-  const counted = rows.filter((r) => r.off !== true && r.state !== "user" && r.extra !== true)
-  task.checklist = {
-    ...list,
-    groups,
-    total: counted.length,
-    passed: counted.filter((r) => r.state === "passed").length,
-    failed: rows.filter((r) => r.state === "failed").length,
-    user: rows.filter((r) => r.state === "user"),
-  } satisfies Checklist
-  task.quality = task.quality.map((row) => ({
-    ...row,
-    findings: grown(row.findings ?? [], 14, (finding, k) => ({
-      ...finding,
-      severity: k % 5 === 0 ? "high" : k % 2 === 0 ? "medium" : "low",
-      text: vary(finding.text, k),
-    })),
+export function growResults(task: TaskDetail): void {
+  const result = task.stops?.verify
+  if (!result?.facts) return
+  const proof = grown(result.proof, LARGE.doneMeans, (row, k) => ({
+    ...structuredClone(row),
+    point: k,
+    title: vary(row.title, k),
   }))
+  const { points: _points, words: _words, ...facts } = result.facts
+  task.stops = { ...task.stops, verify: { ...result, proof, facts: demoFacts(proof, facts) } }
 }

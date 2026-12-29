@@ -1,5 +1,5 @@
 // A suite's built-in checks (`use: project-checks`, the scanners, Qlty …) run on the same runner as
-// `qualitylayer verify`: this only reads its report, one record per check. What the runner could not
+// `qualitylayer done`: this only reads its report, one record per check. What the runner could not
 // run is `unavailable` with its reason, never a pass.
 
 import type { ComponentCheckRecord, FactoryBuiltinCheckUse } from "../../factory-contracts.ts"
@@ -26,7 +26,7 @@ function projectChecks({ checks }: DeterministicVerifyReport): CheckResult {
       outcome: "unavailable",
       summary: "No project checks named",
       reason:
-        "The Plan names no commands. Add a `**Project checks:** `<command>`` line under `## Checks` in agents/01-plan.md.",
+        "The Plan names no commands. Add a `**Project checks:** `<command>`` line under `## Checks` in 01-plan.md.",
     }
   const durationMs = checks.reduce((sum, item) => sum + item.elapsedMs, 0)
   const open = checks.filter((item) => !item.passed)

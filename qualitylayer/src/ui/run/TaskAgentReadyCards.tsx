@@ -6,8 +6,6 @@ import type { TaskDetail } from "../api.ts"
 import { WhoMark } from "../kit/WhoMark.tsx"
 import { ExistingPlanContext } from "./ExistingPlanContext.tsx"
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`
-
 export function checkoutContext(path: string) {
   const parts = path.split(/[\\/]/).filter(Boolean)
   const name = parts.at(-1) ?? path
@@ -110,10 +108,6 @@ export function TaskBuildReadyCard({
     start?.agents.find((option) => option.agent === agentIdOf(task))?.prompt ??
     start?.agents[0]?.prompt ??
     null
-  const sizeLine =
-    start && start.slices > 0
-      ? `Plan approved · ${plural(start.slices, "step")}${start.tasks > 0 ? ` · ${plural(start.tasks, "task")}` : ""}`
-      : "Plan approved"
   return (
     <div className="q-agent-empty-message q-agent-ready" data-testid="task-agent-build-ready">
       {contextRequest}
@@ -124,7 +118,7 @@ export function TaskBuildReadyCard({
         </h2>
         <p className="q-agent-ready-size">
           <HammerIcon size={13} aria-hidden="true" />
-          {sizeLine}
+          Plan approved
         </p>
         <div className="q-agent-ready-actions">
           {onBuildOptions ? (

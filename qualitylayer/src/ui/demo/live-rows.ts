@@ -74,7 +74,6 @@ export const helperOf = (words: string, now: number): LiveSignals["agents"][numb
 /** The report a task carries when only its signals are known. */
 export const liveReportOf = (signals: LiveSignals): NonNullable<TaskDetail["live"]> => ({
   signals,
-  progress: null,
   needs: [],
   refusal: null,
   question: null,

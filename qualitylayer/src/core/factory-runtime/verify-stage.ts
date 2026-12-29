@@ -59,7 +59,7 @@ export type VerifySuite = Pick<SuiteRunResult, "fact"> & {
   found?: string
 }
 
-/** `qualitylayer verify` in a factory's Verify: its suite too, on the report just made. */
+/** `done` in a factory's Verify: its suite too, on the report just made. */
 export async function runVerifySuite(
   ctx: Ctx,
   task: Task,
@@ -103,7 +103,7 @@ const codeNow = (ctx: Ctx, task: Task): Promise<string | Error> =>
     (cause) => (cause instanceof Error ? cause : new Error(String(cause))),
   )
 
-/** The reviewers `verify judge` starts beside Verify's own; none while Git cannot read the code. */
+/** The reviewers `done` starts beside Verify's own; none while Git cannot read the code. */
 export async function addedReviewers(
   ctx: Ctx,
   task: Task,
@@ -160,12 +160,12 @@ async function openChecks(
     // A check that writes to its own input would never get a result that counts.
     const lead =
       changed.length === 0
-        ? `${label} has no result on this code: run qualitylayer verify`
-        : `${label} has no result on its input as it is now: run qualitylayer verify. If a check or test writes to that input, let the suite read a copy nothing else writes to`
+        ? `${label} has no result on this code yet`
+        : `${label} has no result on its input as it is now. If a check or test writes to that input, let the suite read a copy nothing else writes to`
     return [item(suite.id, "check", lead, changedLine(changed))]
   }
   if (ran.fact !== "suite.failed") return []
-  // Verify settles the project checks itself, also one that cannot be fixed (next/verify-final.ts).
+  // Verify settles the project checks itself, also one that cannot be fixed (done/missing.ts).
   const required = new Set(
     suite.steps
       .filter((step) => step.required && !("use" in step && step.use === "project-checks"))
@@ -177,7 +177,7 @@ async function openChecks(
       item(
         `${suite.id}:${record.stepId}`,
         "check",
-        `${label}: fix what ${record.stepId} found, then run qualitylayer verify`,
+        `${label}: fix what ${record.stepId} found`,
         recordLines([record]),
       ),
     )
@@ -200,22 +200,9 @@ export async function openFactoryItems(
     .flatMap(({ review, state, record }): OpenItem[] => {
       const label = reviewLabel(review)
       if (state !== "settled")
-        return [
-          item(
-            review.id,
-            "judge",
-            `${label} has no verdict on this code: qualitylayer verify judge hands it to a fresh reviewer`,
-          ),
-        ]
+        return [item(review.id, "judge", `${label} has no verdict on this code yet`)]
       return record?.outcome === "failed"
-        ? [
-            item(
-              review.id,
-              "judge",
-              `${label} asks for a fix in the code; then run qualitylayer verify and qualitylayer verify judge`,
-              recordLines([record]),
-            ),
-          ]
+        ? [item(review.id, "judge", `${label} asks for a fix`, recordLines([record]))]
         : []
     })
   const inputs = await suiteInputs(ctx, task, at.run, at.stage)

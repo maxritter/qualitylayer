@@ -1,6 +1,4 @@
-import type { Outline } from "../docs/outline-types.ts"
-import { lineTotal } from "../review/line-counts.ts"
-import type { ChangeHistory, ChangePart, WalkFile, Walkthrough } from "../review/walkthrough.ts"
+import type { ChangeHistory, ChangePart, WalkFile } from "../review/walkthrough.ts"
 import type { Changes } from "./changes.ts"
 import type { WorkflowProjection } from "./workflow-changes.ts"
 import type { OwnedPart } from "./workflow-parts.ts"
@@ -20,7 +18,6 @@ export function groupFiles(parts: OwnedPart[], history?: ChangeHistory): WalkFil
       status: view.status,
       additions: 0,
       deletions: 0,
-      tasks: [],
       parts: [],
     }
     file.path = view.path
@@ -95,113 +92,5 @@ export function workflowChangesView(
     uncommitted: projection.workingFiles,
     diff: "",
     revision: digest(JSON.stringify(projection.files.map((file) => file.stamp))),
-  }
-}
-
-/** Each task card's slice and Files, for placing a file the walkthrough's own diff could not see. */
-type SliceFiles = { n: number; id: string; files: string[] }[]
-
-const under = (path: string, entry: string) => {
-  const name = entry.replace(/^\.\//, "")
-  return path === name || path.startsWith(name.endsWith("/") ? name : `${name}/`)
-}
-
-export const sliceFilesOf = (outline: Outline | null): SliceFiles =>
-  (outline?.slices ?? []).flatMap((slice) =>
-    slice.tasks.map((task) => ({ n: slice.n, id: task.id, files: task.files })),
-  )
-
-/** Keep build evidence and approvals intact; replace only the App's file inventory and totals. */
-export function scopeWalkthrough(
-  view: Walkthrough,
-  all: WorkflowProjection,
-  cards: SliceFiles = [],
-): Walkthrough {
-  // An untraced file joins no slice and no total, even where a card names it.
-  const untraced = all.files.filter((file) => file.untraced)
-  const projection = { ...all, files: all.files.filter((file) => !file.untraced) }
-  if (projection.candidate) {
-    return {
-      ...view,
-      counted: true,
-      slices: [],
-      fixes: [],
-      decided: projection.files,
-      planDecisions: [],
-      changeScope: { candidate: true, pending: [], workingFiles: [] },
-      totals: {
-        ...view.totals,
-        commits: projection.commits.length,
-        files: projection.files.length,
-        additions: null,
-        deletions: null,
-      },
-    }
-  }
-  const left = new Map(projection.files.map((file) => [file.path, file]))
-  const ownPaths = new Set(left.keys())
-  const replace = (files: WalkFile[]) =>
-    projection.history
-      ? []
-      : files.flatMap((old) => {
-          const own = left.get(old.path)
-          if (!own?.parts?.length) return []
-          left.delete(old.path)
-          return [{ ...own, tasks: old.tasks }]
-        })
-  const placed = view.slices.map((slice) => replace(slice.files))
-  const fixes = replace(view.fixes)
-  const decided = replace(view.decided)
-  // A file the walkthrough's diff never saw (an approved second checkout) joins the slice whose
-  // card Files name it.
-  for (const [path, file] of projection.history ? [] : left) {
-    const named = cards.filter((card) => card.files.some((entry) => under(path, entry)))
-    const index = view.slices.findIndex((slice) => slice.n === named[0]?.n)
-    if (index < 0) continue
-    const tasks = named.filter((card) => card.n === named[0]?.n).map((card) => card.id)
-    placed[index]?.push({ ...file, tasks })
-    left.delete(path)
-  }
-  decided.push(...left.values())
-  const slices = view.slices.map((slice, index) => {
-    const files = placed[index] ?? []
-    return {
-      ...slice,
-      files,
-      additions: lineTotal(files, "additions"),
-      deletions: lineTotal(files, "deletions"),
-    }
-  })
-  return {
-    ...view,
-    ...(view.risk
-      ? {
-          risk: {
-            ...view.risk,
-            outside: view.risk.outside.filter((path) => ownPaths.has(path)),
-            dependencies: view.risk.dependencies.filter((path) => ownPaths.has(path)),
-          },
-        }
-      : {}),
-    counted: true,
-    slices,
-    fixes,
-    decided,
-    ...(untraced.length > 0 ? { untraced } : {}),
-    documents: [],
-    notDoing: { plan: view.notDoing.plan, otherFiles: [], otherCommits: [] },
-    changeScope: {
-      ...(projection.history ? { history: projection.history } : {}),
-      pending: projection.pending,
-      workingFiles: projection.workingFiles,
-      localOnlyFiles: projection.localOnlyFiles,
-    },
-    totals: {
-      ...view.totals,
-      commits: projection.commits.length,
-      files: projection.files.length,
-      additions: lineTotal(projection.files, "additions"),
-      deletions: lineTotal(projection.files, "deletions"),
-    },
   }
 }

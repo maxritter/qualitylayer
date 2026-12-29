@@ -94,14 +94,12 @@ export function acceptsModel(agent: StartAgent, offered: { id: string }[], model
 }
 
 /**
- * The start a config's Build defaults make for one agent: the build session's model (the
- * small-change one for a small change); the native subagent default from Build defaults unless
+ * The start a config's Build defaults make for one agent: the build session's model; the native subagent default from Build defaults unless
  * `workers` names another. A build the App starts always runs in a new session.
  */
 export function startDefaults(
   config: Pick<Config, "implement" | "models">,
   agent: StartAgent,
-  small: boolean,
   workers?: string,
 ): StartChoice {
   if (agent === "other") return { agent, model: "", workers: "", effort: "high", where: "new" }
@@ -110,7 +108,7 @@ export function startDefaults(
   const crew = canSetBuildWorkers(agent) && picked !== SESSION_MODEL ? picked : AGENT_OWN
   return {
     agent,
-    model: small ? defaults.builder : defaults.orchestrator,
+    model: defaults.orchestrator,
     workers: crew,
     effort: defaults.effort,
     where: "new",
@@ -125,8 +123,6 @@ const REVIEW_ROLES: ReadonlySet<HelperRole> = new Set([
   "artifact-check",
 ])
 
-/** High for a review, Medium for bounded work including acceptance shares. */
-export function helperEffort(role: HelperRole, acceptanceShare = false): "high" | "medium" {
-  if (acceptanceShare) return "medium"
-  return REVIEW_ROLES.has(role) ? "high" : "medium"
-}
+/** High for a review, Medium for bounded work. */
+export const helperEffort = (role: HelperRole): "high" | "medium" =>
+  REVIEW_ROLES.has(role) ? "high" : "medium"

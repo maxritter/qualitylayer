@@ -1,39 +1,7 @@
-// What the Review tab shows of a verified change, read from the task's own record: the Done means
-// with the proof the judge saw for each, the results by kind, the pictures, the steps to try the
-// whole change, and the review's threads and reviewers. Nothing here holds source, a diff or a log.
+// What approving a change rests on beside the proof: its pull request, the ways to approve, and what
+// the team's review holds back.
 
-import type { RunStep } from "../docs/build-log.ts"
 import type { Reviewer, ReviewThread } from "./threads.ts"
-
-export type DoneMeansView = {
-  n: number
-  /** The bold lead of the item, or its first sentence. */
-  head: string
-  /** The rest of the item. */
-  text: string
-  /** The judge's `done <n>` verdict passed (or, with none recorded, the whole round did). */
-  proven: boolean
-  proof: string
-  /** The evidence files the proof cites, pictures first. */
-  evidence: string[]
-}
-
-export type ResultKey = "checks" | "scenarios" | "acceptance" | "done"
-
-export type ResultLine = {
-  ok: boolean
-  label: string
-  text: string
-  evidence: string[]
-}
-
-export type ResultTile = {
-  key: ResultKey
-  label: string
-  passed: number
-  total: number
-  lines: ResultLine[]
-}
 
 export type PullRequestView = {
   number: number | null
@@ -47,67 +15,6 @@ export type PullRequestView = {
   failingChecks?: string[]
   /** What the task keeps of it while `gh` is still being asked; the page hears again when it answers. */
   pending?: true
-}
-
-/** How easy the change leaves the code to change: its size and the new modules. */
-export type CodeHealth = {
-  added: number
-  removed: number
-  /** Each new module Implement's *Modules* table names, with the rest of its row (where it lives, what it reuses). */
-  modules: { name: string; line: string }[]
-}
-
-/**
- * Who changed a file. `task`: a task's Files block names it, or a build commit that ticked the task
- * touched it. `decided`: the agent's recorded deviation explains it. `fix`: changed after your
- * review, to make a change you asked for. `other`: in none of these, so another session's commit
- * ("not this task"): the pull request's description leaves it out and names it.
- */
-export type ChangeTag =
-  | { kind: "task"; tasks: string[] }
-  | { kind: "decided"; tasks: string[] }
-  | { kind: "fix" }
-  /**
-   * Not this task's. `uncommitted` when no commit holds the file: it was already changed in the
-   * checkout when the build started (`before`) or somebody changed it since (`during`).
-   */
-  | { kind: "other"; uncommitted?: "before" | "during" }
-
-export type ChangedFileView = {
-  path: string
-  status: string
-  additions: number
-  deletions: number
-  /** The old path of a renamed file. */
-  from?: string
-  /** What both its sides are now (`ChangedFile.stamp`). */
-  stamp?: string
-  tag: ChangeTag
-}
-
-/** The files of one slice of the Plan, with the tasks that changed them. */
-export type ChangeGroup = {
-  n: number
-  title: string
-  tasks: string[]
-  files: ChangedFileView[]
-}
-
-/** The diff since the base, split by who changed what; plan documents are not part of it. */
-export type ChangesByTask = {
-  /** Files, added and removed lines of the whole change. */
-  files: number
-  additions: number
-  removed: number
-  groups: ChangeGroup[]
-  /** Changed after your review, to make a change you asked for. */
-  fixes: ChangedFileView[]
-  /** "Not this task": kept out of the pull request's description. */
-  other: ChangedFileView[]
-  /** The short ids of the other sessions' commits behind `other`. */
-  otherCommits: string[]
-  /** The task's own plan folder, apart from the code: the Review workspace shows it on request. */
-  documents?: ChangedFileView[]
 }
 
 /** How the three Approve choices stand: what each needs, and why one is off. */
@@ -124,45 +31,8 @@ export type ApproveChoices = {
   lastError: string | null
 }
 
-export type ReviewDetail = {
-  /** The judge's last round, or null before one. */
-  round: number | null
-  judge: string | null
-  /** The last round passed. */
-  verified: boolean
-  openItems?: { id: string; label: string; text: string }[]
-  doneMeans: DoneMeansView[]
-  tiles: ResultTile[]
-  /** Pictures of the whole change the judge saved, each with its caption. */
-  pictures: { file: string; caption: string }[]
-  /** Text evidence that passed, one line each; open one for its output. */
-  proofs: { file: string; title: string; caption: string }[]
-  /** Null (or absent) when the change has no recorded base to count from. */
-  codeHealth?: CodeHealth | null
-  /** The judge's round was read against a tree that had moved: what changed since it ran. */
-  moved?: { exercised: string[]; others: string[] } | null
-  /** The other agent's review of the change. */
-  second: {
-    name: string
-    state: "running" | "done" | "timed_out" | "failed"
-    findings: number | null
-  } | null
-  /** Steps for the whole change, end to end, written by the judge. */
-  tryIt: RunStep[]
-  notVerified: string[]
-  threads: ReviewThread[]
-  reviewers: Reviewer[]
-  /** The branch's head is on the remote, so teammates can be asked. */
-  pushed: boolean
-  pr: PullRequestView | null
-  /** The diff split by task, with "not this task" apart. Absent when the change has no recorded base. */
-  byTask?: ChangesByTask | null
-  /** The Approve menu's choices. No merge: QualityLayer never merges or switches branches. */
-  approve?: ApproveChoices
-}
-
 /** What the team's review holds back: an open thread, or a reviewer who has not approved. */
-export function shipBlockers(review: Pick<ReviewDetail, "threads" | "reviewers">): string[] {
+export function shipBlockers(review: { threads: ReviewThread[]; reviewers: Reviewer[] }): string[] {
   const waits: string[] = []
   const open = review.threads.filter((t) => t.state === "open" && t.src !== "link").length
   if (open > 0) waits.push(`${open} open ${open === 1 ? "thread" : "threads"}`)

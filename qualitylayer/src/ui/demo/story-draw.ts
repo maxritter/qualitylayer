@@ -2,9 +2,9 @@
 // theirs; everything else is what that place says, so nothing of the stage before is left standing.
 
 import type { TaskDetail } from "../api.ts"
+import { withApproveChoices } from "./approve-choices.ts"
 import { bugAt } from "./bug-task.ts"
 import type { BugState } from "./items.ts"
-import { withReviewEvidence } from "./review-evidence.ts"
 import { asReviewTask, DEMO_REVIEW, runningReview } from "./review-only.ts"
 import { type Place, placeOf, storyOfTask } from "./story-place.ts"
 import { demoTask, type Moment } from "./task/index.ts"
@@ -38,8 +38,6 @@ function timed(next: TaskDetail, before: readonly Record<string, unknown>[]): Ta
     const known = before.find((each) => each.event === event.event && each.to === event.to)
     return { ...event, ts: known?.ts ?? now }
   })
-  for (const card of next.timeline?.slices.flatMap((slice) => slice.tasks) ?? [])
-    if (card.started !== undefined) card.started = now
   return { ...next, events }
 }
 
@@ -85,21 +83,16 @@ export const sessionOf = (
 })
 
 /** The billing task at another moment. The Plan keeps what the person asked of it, through to the result. */
-function drawBilling(task: TaskDetail, to: Moment, params: URLSearchParams, said?: string): void {
+function drawBilling(task: TaskDetail, to: Moment, said?: string): void {
   const cap = to.startsWith("plan-") ? undefined : hasCap()
   tellFrom(to, cap)
   drawAgain(task, timed(demoTask(to, Date.now(), cap), task.events))
-  withReviewEvidence(task, params)
+  withApproveChoices(task)
   if (said && task.changesRequested) task.changesRequested.notes = notesOf(said)
 }
 
 /** `to` is a moment of the billing task, a state of the bug, or how far a review is. */
-export function drawPlace(
-  task: TaskDetail,
-  to: string,
-  params: URLSearchParams,
-  said?: string,
-): void {
+export function drawPlace(task: TaskDetail, to: string, said?: string): void {
   const story = storyOfTask(task.id)
   if (story === "bug") {
     Object.assign(task, timed(bugAt(task, to as BugState), task.events))
@@ -107,5 +100,5 @@ export function drawPlace(
     const at = to.split("-")[1]
     if (at === undefined) asReviewTask(task, DEMO_REVIEW)
     else runningReview(task, at)
-  } else drawBilling(task, to as Moment, params, said)
+  } else drawBilling(task, to as Moment, said)
 }

@@ -20,10 +20,6 @@ export type RunLoopState = {
   revision: string
   workingTree: string
   logs: string
-  additionalRoot: string | undefined
-  hasCandidate: boolean
-  whose: "task" | "slice"
-  hasOwnScope: boolean
   progress: CheckProgress
   records: CheckRecord[]
   lines: string[]
@@ -76,12 +72,9 @@ function isOriginalPass(record: CheckRecord, command: string, now: CheckedSource
   return record.ran && record.exit === 0 && !record.notRun
 }
 
+/** Until version 17: a slice of 16.0 could also check a second repository, whose results prove nothing here. */
 const reusableIn = (state: RunLoopState) =>
-  state.records.filter(
-    (record) =>
-      record.repository === state.additionalRoot &&
-      (!state.hasCandidate || record.revision === state.revision),
-  )
+  state.records.filter((record) => record.repository === undefined)
 
 /** The command's last run where it passed on these very inputs: it need not run again. */
 export function previousPass(state: RunLoopState, command: string, now: CheckedSource) {

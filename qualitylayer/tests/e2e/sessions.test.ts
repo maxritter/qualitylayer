@@ -82,9 +82,9 @@ describe("parallel sessions", () => {
     await run(["task", "start", "--title", "Beta flag", "add a --beta flag"], claudeB)
     const slug = alpha.task as string
     // The handoff's goal names the plan folder: a fresh session takes that task, not the newest.
-    // `next` only reads; the step's brief, asked for that task, binds the session to it.
+    // `next` only reads; taking that task binds the session to it.
     const fresh = { CLAUDE_CODE_SESSION_ID: "eeeeeeee-0000-4000-8000-000000000005" }
-    expect((await run(["brief", "plan", "--task", slug], fresh)).task).toBe(slug)
+    expect((await run(["task", "takeover", slug], fresh)).task).toBe(slug)
     expect((await run(["next"], fresh)).task).toBe(slug)
     expect(await shown(fresh)).toBe("Alpha flag")
   })

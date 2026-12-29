@@ -98,18 +98,17 @@ export function itemActionChange(
   return { answers: next, accepted, changed: true, reconcile: true }
 }
 
+/** What an answer says in words; one taken back says that. */
+export const answerRemark = (answer: ItemAnswer | null): string =>
+  answer === null ? "Agreement withdrawn; this point is open again." : (answer.note ?? "")
+
 export function newItemAnswer(
   item: Item,
   answer: ItemAnswer | null,
   created: number,
   actionId?: string,
 ): ItemAnswerRecord {
-  const note = answer?.note
-  const explicitOption = /^\s*[AB]\b/i.test(note ?? "")
-  const remark =
-    item.call && answer?.kind === "agree" && !explicitOption
-      ? `${item.call.recommended === 1 ? "B" : "A"}${note?.trim() ? ` · ${note.trim()}` : ""}`
-      : (note ?? (answer === null ? "Agreement withdrawn; this point is open again." : ""))
+  const remark = answerRemark(answer)
   const doc = item.step === "verify" ? "final" : folderDoc(item.step)
   return {
     id: actionId

@@ -1,152 +1,46 @@
-// The demo's content for the Implement documents of the task ("Usage-based billing"): QualityLayer's summary,
-// the four steps and the decisions between markers, and the agents' file with the task cards and the build
-// session's notes. The App's page of the build is the list of steps; these are the files behind it.
+// The build of the usage-billing story: what the agent reports of itself at each moment (its task list, its helper,
+// its last lines), and the file QualityLayer writes of it. The App's page of the build shows the same as it happens.
 
 import type { LiveSignals } from "../../../core/live/liveness.ts"
 import type { Need } from "../../../core/need/need.ts"
-import { when } from "../../../core/pages/render.ts"
 import type { TaskDetail } from "../../api.ts"
-import { helperOf, todoOf } from "../live-rows.ts"
+import { helperOf, liveReportOf, todoOf } from "../live-rows.ts"
+import { buildText } from "../step-text.ts"
 import type { Area } from "./area.ts"
-import { cardsSections } from "./cards.ts"
-import { agentFilesThrough, TASK_AGENT_FILES, TASK_FILES } from "./documents.ts"
-import { isLight, MOMENTS, type Moment } from "./moments.ts"
-import {
-  BUILD_DECISIONS,
-  BUILDS,
-  type BuildPoint,
-  doneOf,
-  SLICES,
-  STEP_MINUTES,
-  type StoryStep,
-  TASK_COUNT,
-} from "./story-data.ts"
+import { demoFiles } from "./diffs.ts"
+import { TASK_FILES } from "./documents.ts"
+import { MOMENTS, type Moment } from "./moments.ts"
+import { BUILDS, type BuildPoint, SAID_LAST } from "./story-data.ts"
 import { toldMoment } from "./told.ts"
 
+const MIN = 60_000
+
 /** How far the build is at a moment: null once it is done. */
-export const buildAt = (moment: Moment): BuildPoint | null => {
+const buildAt = (moment: Moment): BuildPoint | null => {
   if (MOMENTS[moment].stage !== "implement") return null
   return moment === "impl-first" || moment === "impl-light" ? BUILDS.first : BUILDS.third
 }
 
-const stepNow = (build: BuildPoint | null, step: StoryStep): string => {
-  if (build === null) return "done"
-  const done = doneOf(build, step)
-  if (done === step.tasks.length) return "done"
-  return done > 0
-    ? `task ${done + 1} of ${step.tasks.length}`
-    : `after ${(step.dependsOn ?? []).join(" and ")}`
+/** `02-implement.md` as far as the build is; whole for null. */
+function implementText(build: BuildPoint | null): string {
+  const said =
+    build === null ? [...BUILDS.first.said, ...BUILDS.third.said, ...SAID_LAST] : build.said
+  const files = demoFiles().map(({ path }) => path)
+  return buildText("Usage-based billing", said, files.slice(0, build?.files))
 }
-
-const doneTasks = (build: BuildPoint): number => build.done.reduce((n, done) => n + done, 0)
-const doneSteps = (build: BuildPoint): number =>
-  SLICES.filter((step) => doneOf(build, step) === step.tasks.length).length
-
-/** Its times are today's, written as the server's `when()` writes a time. */
-const summaryOf = (build: BuildPoint | null): string =>
-  build === null
-    ? `${TASK_COUNT} of ${TASK_COUNT} tasks · ${SLICES.length} of ${SLICES.length} slices\nThe build is done.`
-    : `${doneTasks(build)} of ${TASK_COUNT} tasks · ${doneSteps(build)} of ${SLICES.length} slices
-Building now: started ${when(Date.now() - build.minutes * 60_000)}, ${build.minutes} min so far.`
-
-const PROGRAM_DESIGN = `### The meter is one middleware with one event
-
-Every billable route calls it after the response is sent, so a slow broker never delays a customer. Events wait on local disk for up to an hour during an outage.
-
-\`\`\`ts
-// services/gateway/meter.ts
-export function meter(request: Request, plan: Plan): MeterEvent | null
-\`\`\`
-
-### What the aggregator writes
-
-A window moves through four states, each written once.
-
-| Window state | Written when | Carries |
-|---|---|---|
-| \`open\` | the first event of a window arrives | the account, meter and region |
-| \`closed\` | five minutes pass | the window's count |
-| \`corrected\` | a late event arrives for a closed window | a correction line for the next invoice |
-| \`invoiced\` | the billing cycle ends | the invoice line's id |
-
-### A window's key is account, meter, region and start
-
-The key makes a replayed window a no-op in the ledger. It is kept with the window and compared before every write.`
-
-const implementText = (build: BuildPoint | null): string => `# Implement: the build as it runs
-
-## Summary
-
-<!-- ql:summary -->
-${summaryOf(build)}
-<!-- /ql:summary -->
-
-## Slices
-
-<!-- ql:slices live -->
-| # | Slice | In plain words | Now |
-|---|---|---|---|
-${SLICES.map((step) => `| ${step.n} | ${step.title} | ${step.words} | ${stepNow(build, step)} |`).join("\n")}
-<!-- /ql:slices -->
-
-## Decided while building
-
-<!-- ql:decisions -->
-${BUILD_DECISIONS.filter(({ step }) => build === null || step <= build.step)
-  .map(({ step, what }) => `- Slice ${step} · ${what}.`)
-  .join("\n")}
-<!-- /ql:decisions -->
-
-## Known limits
-
-<!-- ql:limits -->
-${build === null ? "- T10 · Two days in August have no gateway logs; the comparison says which." : "None."}
-<!-- /ql:limits -->
-
-${isLight(toldMoment()) ? "" : `## Program design\n\n${PROGRAM_DESIGN}\n`}`
-
-const resumeOf = (build: BuildPoint | null): string => {
-  if (build === null) return "Nothing: every step is done."
-  const { step, at, task } = build
-  const before = step === 1 ? "" : `${step === 3 ? "Steps 1 and 2 are" : "Step 1 is"} done. `
-  return `${before}Step ${step} is at task ${at} of ${SLICES[step - 1]?.tasks.length}. Next card: ${task}, ${build.line}.`
-}
-
-const agentsText = (build: BuildPoint | null): string => `# For agents: the build, slice by slice
-
-${cardsSections()}
-## Resume
-
-${resumeOf(build)}
-
-## Notes
-
-- T8 (tactical): the plan cache lives 60 seconds, so a plan change reaches every gateway within a minute; nothing you approved changes.
-- T14 (tactical): a new limit counts from the next five-minute total; nothing you approved changes.
-
-## For Verify
-
-Open the Plan and limits page with Northwind Traders: 121,604 of 150,000 requests, and the notice at 80 %.
-`
 
 export const IMPLEMENT_CHECKS = `# Checks
 
-- T1 · 7d2e9b4 · \`npm test -- tests/gateway/meter.test.ts\` · exit 0 · 1.7s
-- T1 · 7d2e9b4 · \`npm run lint\` · exit 0 · 8.2s
-- T2 · 7d2e9b4 · \`npm test -- tests/aggregator/window.test.ts\` · exit 0 · 2.4s
-- T3 · 7d2e9b4 · \`npm test -- tests/ledger/usage-entry.test.ts tests/ledger/write-once.test.ts tests/ledger/region-key.test.ts\` · exit 1 · 4.1s
-- T3 · a41c9e2 · \`npm test -- tests/ledger/usage-entry.test.ts tests/ledger/write-once.test.ts tests/ledger/region-key.test.ts\` · exit 0 · 4.0s
-- T4 · a41c9e2 · \`npm run test:integration -- billing --timeout 120000 --reporter=dots\` · exit 0 · 92.4s
-- T1 · a41c9e2 · \`npm test -- tests/gateway/meter.test.ts\` · exit 0 · 1.6s
-- slice 1 · a41c9e2 · \`npm run typecheck\` · exit 0 · 18.0s
-- slice 2 · a41c9e2 · \`npm test -- tests/warehouse/backfill.test.ts tests/billing/parity.test.ts\` · exit 0 · 41.8s
+- all · 7d2e9b4 · \`npm run typecheck\` · exit 1 · 17.2s
 - all · a41c9e2 · \`npm run typecheck\` · exit 0 · 18.0s
 - all · a41c9e2 · \`npm run lint\` · exit 0 · 8.6s
+- all · a41c9e2 · \`npm test\` · exit 0 · 612.4s
+- all · a41c9e2 · \`npm run build\` · exit 0 · 48.1s
 `
 
-/** The one thing only the person can set: the build goes on without it, and Verify asks for it at the end. */
+/** The one thing only the person can set: the build goes on without it. */
 export const STRIPE_KEY: Need = {
-  for: "T22",
+  for: "stripe",
   what: "A Stripe test key for the usage products",
   why: "Usage lines are sent to Stripe's test mode. The agent cannot create a key in your Stripe account.",
   kind: "secret",
@@ -157,7 +51,7 @@ export const STRIPE_KEY: Need = {
   place: null,
   ignored: false,
   state: "open",
-  opened: Date.now() - 12 * 60_000,
+  opened: Date.now() - 12 * MIN,
   waiting: null,
   set: null,
   reopened: null,
@@ -172,7 +66,7 @@ const FIRST_TODO = [
   "Count a retry once",
   "Measure what counting costs a request",
 ]
-const THIRD_TODO = [
+export const THIRD_TODO = [
   "Read the limits code and its tests",
   "Return each account's use and limit",
   "Write the failing test for a saved limit",
@@ -181,12 +75,21 @@ const THIRD_TODO = [
   "Run the billing tests",
 ]
 
+/** How many files a build has written: its agent's own task list says how far it is. */
+export function writtenFiles(task: Pick<TaskDetail, "live">): number {
+  const first = task.live?.signals?.todo?.items[0]?.text
+  if (first === undefined) return 0
+  return first === FIRST_TODO[0] ? BUILDS.first.files : BUILDS.third.files
+}
+
 /** The agent's signs of life at a moment: working a few seconds ago, quiet for seven minutes, or gone. */
 function signalsAt(moment: Moment, now: number): LiveSignals {
   const quiet = moment === "impl-quiet"
   const gone = moment === "impl-stopped"
   const limited = moment === "impl-limit"
-  const last = now - (quiet || gone || limited ? 7 * 60_000 : 4_000)
+  const first = moment === "impl-first"
+  const last = lastSign(moment, now)
+  const editing = first ? "editing window.ts" : "editing limits.ts"
   return {
     agent: "claude-code",
     session: "demo-session",
@@ -194,7 +97,7 @@ function signalsAt(moment: Moment, now: number): LiveSignals {
     hook: {
       at: last,
       event: gone ? "SessionEnd" : "PostToolUse",
-      words: gone ? "" : quiet ? "running the full test suite" : "editing limits.ts",
+      words: gone ? "" : quiet ? "running the full test suite" : editing,
     },
     tool: null,
     transcript: last,
@@ -203,61 +106,37 @@ function signalsAt(moment: Moment, now: number): LiveSignals {
     process: gone ? "gone" : "alive",
     stoppedAt: gone ? last : null,
     end: gone ? { at: last, kind: "session-end" } : null,
-    // The lead's own task list (its fourth item in hand) and the helper it started: a stopped lead has
-    // neither, and a lead is only quiet while no helper of it is at work.
-    agents: gone || quiet || limited ? [] : [helperOf("Explore", now)],
+    // A stopped lead has no helper at work, and a lead is only quiet while none is.
+    agents:
+      gone || quiet || limited || first
+        ? []
+        : [helperOf("Find every page that shows a limit today", now)],
     ...(limited
       ? {
           limit: {
             at: last,
-            resetsAt: now + 113 * 60_000,
-            resumeAt: now + 114 * 60_000,
+            resetsAt: now + 113 * MIN,
+            resumeAt: now + 114 * MIN,
             window: "session",
           },
         }
       : {}),
-    ...(gone
-      ? {}
-      : {
-          todo: moment === "impl-first" ? todoOf(FIRST_TODO, 2, now) : todoOf(THIRD_TODO, 3, now),
-        }),
+    todo: first ? todoOf(FIRST_TODO, 1, now) : todoOf(THIRD_TODO, 3, now),
   }
 }
 
-/** Where the build stands, in the words the chip and Home say. */
-type Progress = NonNullable<NonNullable<TaskDetail["live"]>["progress"]>
-const progressOf = (build: BuildPoint): Progress => {
-  const { step, task, at } = build
-  const of = SLICES[step - 1]?.tasks.length ?? 0
-  return {
-    slices: SLICES.length,
-    slice: { n: step, at: step },
-    task: { id: task, at, of },
-    done: doneTasks(build),
-    total: TASK_COUNT,
-    underWay: 1,
-    activeSlices: [step],
-    activity: [
-      {
-        slice: step,
-        task,
-        line: build.line,
-        at: Date.now() - 6_000,
-        started: Date.now() - STEP_MINUTES * 60_000,
-      },
-    ],
-    words: { place: `step ${step} of ${SLICES.length} · task ${at} of ${of} (${task})` },
-  }
-}
-export const PROGRESS: Progress = progressOf(BUILDS.third)
+const SILENT: ReadonlySet<Moment> = new Set(["impl-quiet", "impl-stopped", "impl-limit"])
 
-/** The same build once its agent has stopped: nothing is under way. */
-export const STOPPED_PROGRESS: Progress = {
-  ...PROGRESS,
-  underWay: 0,
-  activeSlices: [],
-  activity: [],
-}
+const lastSign = (moment: Moment, now: number): number =>
+  now - (SILENT.has(moment) ? 7 * MIN : 4_000)
+
+/** What the agent wrote between its tool calls, the last a moment before its last sign of life. */
+export const saidLines = (build: BuildPoint, last: number): TaskDetail["taskProgress"] => ({
+  lines: build.said.map((line, at) => ({
+    line,
+    at: last - (build.said.length - at) * (build.minutes > 10 ? 4 : 1.5) * MIN,
+  })),
+})
 
 const BUILDING: ReadonlySet<Moment> = new Set([
   "impl-first",
@@ -269,36 +148,37 @@ const BUILDING: ReadonlySet<Moment> = new Set([
   "impl-quiet",
 ])
 
+/** The build began minutes ago while it runs, and that morning once it is done. */
+function withBuildBegun(task: TaskDetail, moment: Moment): TaskDetail {
+  const { stage, starting } = MOMENTS[moment]
+  if (stage === "plan" || starting) return task
+  const ts = Date.now() - (buildAt(moment)?.minutes ?? 360) * MIN
+  return {
+    ...task,
+    events: [{ event: "stage", from: "plan", to: "implement", ts }, ...task.events],
+  }
+}
+
 export const implement: Area = {
   documents: {
     get [TASK_FILES.implement]() {
       return implementText(buildAt(toldMoment()))
     },
-    get [TASK_AGENT_FILES.implement]() {
-      return agentsText(buildAt(toldMoment()))
-    },
   },
   patch: (task: TaskDetail, moment: Moment): TaskDetail => {
-    // The Files tab's Records row starts with Implement: the raw output and the pictures saved so far.
-    if (!BUILDING.has(moment)) return task
+    const begun = withBuildBegun(task, moment)
+    const build = buildAt(moment)
+    if (!BUILDING.has(moment) || build === null) return begun
     const now = Date.now()
     return {
-      ...task,
-      records: moment === "impl-first" ? [] : ["it1-acceptance.txt", "checks-all.txt", "checks.md"],
+      ...begun,
+      session: begun.session && { ...begun.session, since: now - build.minutes * MIN },
+      taskProgress: saidLines(build, lastSign(moment, now)),
+      records: [],
       evidence: [],
-      // The agents' own files, Plan to Implement: the same row counts them, never lists them.
-      agents: agentFilesThrough("implement"),
       live: {
-        signals: signalsAt(moment, now),
-        progress:
-          moment === "impl-stopped"
-            ? STOPPED_PROGRESS
-            : moment === "impl-first"
-              ? progressOf(BUILDS.first)
-              : PROGRESS,
+        ...liveReportOf(signalsAt(moment, now)),
         needs: moment === "impl-need" ? [STRIPE_KEY] : [],
-        refusal: null,
-        question: null,
       },
     }
   },

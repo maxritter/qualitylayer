@@ -128,7 +128,7 @@ function Evidence({ row, live }: { row: ProofRow; live: Read }) {
       ) : (
         <Recorded files={row.evidence} title={row.title} live={live} />
       )}
-      {row.evidence.length === 0 ? (
+      {row.evidence.length === 0 && !row.said ? (
         <p className="stop-dim">No picture or output was recorded for this one.</p>
       ) : null}
     </>
@@ -162,6 +162,11 @@ export function ProofDialog({
               {row.how.trim() !== "" ? (
                 <p>
                   <InlineMarkdown text={row.how} />
+                </p>
+              ) : null}
+              {row.said ? (
+                <p>
+                  <InlineMarkdown text={row.said} />
                 </p>
               ) : null}
               <Evidence row={row} live={live} />

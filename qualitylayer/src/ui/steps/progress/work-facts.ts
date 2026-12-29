@@ -6,8 +6,6 @@ import { shellStatus } from "../../../core/interaction-shell/status.ts"
 import { agentName } from "../../../core/live/liveness.ts"
 import type { TaskDetail } from "../../api.ts"
 import type { Fact } from "../../shell/bar-facts.ts"
-import { stripInlineCode } from "../../step-page/graph-edges.tsx"
-import { buildView } from "../implement/view.ts"
 import { spanWords } from "./items.ts"
 import { agentsOn, factoryPlace, isCurrent, type StagePlace } from "./place.ts"
 
@@ -54,32 +52,9 @@ function pastWords(over: string, { started, ended }: Span): string {
   return span === "" ? over : `${over} in ${span}`
 }
 
-type Doing = Omit<Fact, "key">
-
-/** What agents are at, and since when; `null` where one beginning cannot be said. */
-type Work = { doing: Doing; since: number | null }
-
-/** The step of a build agents are on, by its name and with its own time, or how many there are. */
-function buildingNow(task: TaskDetail, now: number): Work | null {
-  const { steps } = buildView(task, true, now)
-  const running = steps.filter(({ status }) => status === "run")
-  if (running.length > 1)
-    return { doing: { strong: `${running.length} steps`, words: "in progress" }, since: null }
-  const at = task.live?.progress?.slice?.n
-  const step = running[0] ?? steps.find(({ n }) => n === at)
-  if (step === undefined) return null
-  const place = `Step ${steps.indexOf(step) + 1} of ${steps.length}`
-  return { doing: { strong: place, words: stripInlineCode(step.title) }, since: step.since ?? null }
-}
-
-function workingNow(task: TaskDetail, place: StagePlace, now: number): Work {
-  const step = place.surface === "build" ? buildingNow(task, now) : null
-  return step ?? { doing: { words: WORK[place.surface][0] }, since: spanOf(task, place).started }
-}
-
 function activeFacts(task: TaskDetail, place: StagePlace, now: number): Fact[] {
-  const { doing, since } = workingNow(task, place, now)
-  const facts: Fact[] = [{ key: "doing", icon: ListChecksIcon, ...doing }]
+  const since = spanOf(task, place).started
+  const facts: Fact[] = [{ key: "doing", icon: ListChecksIcon, words: WORK[place.surface][0] }]
   const length = since === null ? "" : spanWords(now - since)
   if (since === null || length === "") return facts
   const title = `Since ${clockWords(since, now)}`

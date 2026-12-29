@@ -32,9 +32,9 @@ export type MoveState =
   | { stage: "none" }
   | { stage: "chat" }
   | { stage: "plan"; gate: PlanGate }
-  /** `started`: a session builds it. */
-  | { stage: "implement"; started: boolean }
-  | { stage: "verify"; mode: VerifyMode; waiting?: "question" }
+  /** `started`: a session builds it; `theirs`: another session than this one does. */
+  | { stage: "implement"; started: boolean; theirs?: true }
+  | { stage: "verify"; mode: VerifyMode; waiting?: "question"; theirs?: true }
   | { stage: "shipped"; done?: boolean }
   | { stage: "abandoned" }
 
@@ -86,6 +86,12 @@ const STATIC_STAGE_MOVES: Record<"none" | "chat" | "shipped" | "abandoned", Move
 
 /** The moves legal now. Every state holds a move the agent can take alone, or a wait on the person. */
 export function movesOf(state: MoveState): Move[] {
+  // Another session builds it: nobody takes that over unless the person says so.
+  const theirs = (state.stage === "implement" || state.stage === "verify") && state.theirs === true
+  return theirs ? openMoves(state).filter((move) => move !== TAKE) : openMoves(state)
+}
+
+function openMoves(state: MoveState): Move[] {
   if (state.stage === "plan") return planMoves(state.gate)
   if (state.stage === "implement") return [DONE, TAKE]
   if (state.stage === "verify")

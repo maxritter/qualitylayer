@@ -28,7 +28,7 @@ def flow(c: Theme) -> str:
         b.append(T(c, (cx[i], 30), n, size=15, fill='text', weight=700, anchor='middle'))
         b.append(diamond(c, (cx[i], 62), 10) if n in GATES else f'<circle cx="{cx[i]}" cy="62" r="10" fill="{c[col]}"/>')
     you = ['Read the page, approve', None, 'Read the page, approve', 'Merge it']
-    agent = ['Asks, then draws the Plan', 'Builds, test first', 'Checks, draws the result', 'Fixes checks, drafts replies']
+    agent = ['Asks, then draws the Plan', 'Builds and tests', 'Checks, draws the result', 'Fixes checks, drafts replies']
     b.extend(_flow_cells(c, cx, bw, (0, 'You', 'amber', 100, you)))
     b.extend(_flow_cells(c, cx, bw, (1, 'Your agent', 'blue', 166, agent)))
     ly = H - 8

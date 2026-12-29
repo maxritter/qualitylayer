@@ -19,6 +19,7 @@ import {
   projectFactories,
   type ScopedFactoryEntry,
 } from "../../server/factory-control.ts"
+import { doneCmd } from "./done.ts"
 import {
   bad,
   badCause,
@@ -28,7 +29,6 @@ import {
   resolveScope,
   schemaReply,
 } from "./factory-cli-shared.ts"
-import { completeAttempt } from "./factory-complete.ts"
 import { handleDefaultFor, handleDefaults } from "./factory-control-cmds.ts"
 import { COPY_USAGE, EJECT_USAGE, handleCopy, handleInit } from "./factory-create.ts"
 import { DRAFT_USAGE, handleDraft } from "./factory-draft-cmds.ts"
@@ -40,8 +40,6 @@ import { handleValidate } from "./factory-validate.ts"
 import { RETRY_USAGE, retryStageCmd } from "./stage-decide.ts"
 
 const SUB_USAGES: Readonly<Record<string, string>> = {
-  complete:
-    'qualitylayer factory complete --attempt <id> [--output <file>] [--not-run "<why>"]   (end a stage: QualityLayer runs its checks and reads its reviewers\' verdicts; --output is what the stage produced, in Markdown, for its page; --not-run goes on without a required check that cannot run here)',
   list: "qualitylayer factory list [--scope all|builtin|repo] [--json]",
   show: "qualitylayer factory show [ref] [--json]",
   defaults:
@@ -184,15 +182,8 @@ const SUBS = new Map<string, Sub>([
   ["eject", refusing((ctx, args) => handleCopy(ctx, args, "eject"))],
   ["draft", handleDraft],
   ["triggers", handleTriggers],
-  [
-    "complete",
-    (ctx, args) =>
-      completeAttempt(ctx, {
-        attemptId: flagValue(args, "--attempt"),
-        ...(args.includes("--output") ? { outputFile: flagValue(args, "--output") ?? "" } : {}),
-        ...(args.includes("--not-run") ? { notRun: flagValue(args, "--not-run") ?? "" } : {}),
-      }),
-  ],
+  // Until version 17: sessions started with 16.0 end a stage with it.
+  ["complete", doneCmd],
   ["retry", retryStageCmd],
   [ROUND, roundCmd],
   ["check-ignore", refusing(handleCheckIgnore)],

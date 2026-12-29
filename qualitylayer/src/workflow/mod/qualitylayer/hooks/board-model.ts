@@ -16,10 +16,6 @@ function rowFrom(raw: any): BoardRow | null {
   if (!isObj(raw) || typeof raw.id !== 'string' || typeof raw.title !== 'string') return null
   const prUrl = isObj(raw.pr) ? optStr(raw.pr.url) : null
   const pr = prUrl !== null ? { number: stamp(raw.pr.number), url: prUrl, readAt: stamp(raw.pr.readAt) ?? 0 } : null
-  const prog = isObj(raw.progress) ? raw.progress : null
-  const progress = prog !== null && stamp(prog.done) !== null && (stamp(prog.total) ?? 0) > 0
-    ? { done: prog.done, total: prog.total }
-    : null
   const cmd = optStr(raw.command)
   return {
     id: raw.id,
@@ -31,7 +27,6 @@ function rowFrom(raw: any): BoardRow | null {
     command: cmd || null,
     agent: optStr(raw.agent),
     pr,
-    progress,
   }
 }
 

@@ -1,8 +1,7 @@
 import { join, relative, sep } from "node:path"
 import type { Ctx } from "../../ctx.ts"
+import { extractPaths } from "../docs/cited-paths.ts"
 import { folderDoc } from "../docs/names.ts"
-import { allTasks, extractPaths } from "../docs/outline.ts"
-import { cardsPath, readCards } from "../docs/outline-files.ts"
 import type { Task } from "../task/store.ts"
 
 export type Place = Pick<Task, "slug" | "repoId" | "repoRoot" | "dir">
@@ -65,8 +64,6 @@ async function approvedFiles(ctx: Ctx, task: Place): Promise<string[]> {
   }
   const plan = join(task.dir, folderDoc("plan"))
   if (await ctx.fs.exists(plan)) addTokens(extractPaths(await ctx.fs.readFile(plan)))
-  if (await ctx.fs.exists(cardsPath(task.dir)))
-    for (const card of allTasks(await readCards(ctx, task.dir))) addTokens(card.files)
   return [...named].filter((path) => !path.startsWith(own))
 }
 

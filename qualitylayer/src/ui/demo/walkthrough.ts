@@ -1,112 +1,26 @@
-// The change of a smaller demo task at your review, top to bottom, as the review page's walkthrough
-// draws it: the slices of its build with their tasks and files, each Done means point with its
-// proof, and how it was checked. Usage-based billing has its own (`task/walkthrough.ts`).
-// Illustrative content only.
+// The change of a smaller demo task as Code reads it: one list of files, from the task's story. Usage-based billing
+// has its own (`task/walkthrough.ts`). Illustrative content only.
 
-import { laneNameOf } from "../../core/pages/lanes.ts"
-import { lineTotal } from "../../core/review/line-counts.ts"
-import type { WalkFile, Walkthrough } from "../../core/review/walkthrough.ts"
-import { DONE_LANES, storyOf } from "./documents.ts"
+import type { Walkthrough } from "../../core/review/walkthrough.ts"
+import { storyOf } from "./documents.ts"
 
-const sum = lineTotal
-
-/** The change of a demo task Verify has turned to you, or null for a task with no finished build. */
+/** The change of a demo task, or null for a task that has built nothing. */
 export function taskWalkthrough(id: string): Walkthrough | null {
-  const story = storyOf(id)
-  if (story?.slices === undefined || story.plan === undefined) return null
-  const where = story.code.map(([, , path]) => path.replace(/\/$/, ""))
-  const planned = story.slices
-  const slices = planned.map((s, index) => {
-    const base = where[index % Math.max(where.length, 1)] ?? "src"
-    const source = base.includes(".")
-      ? base
-      : `${base}/${s.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.ts`
-    const files: WalkFile[] = [
-      {
-        path: source,
-        status: "M",
-        additions: 22 + index * 9,
-        deletions: 4 + index,
-        tasks: s.tasks.slice(1).map(([taskId]) => taskId),
-      },
-      {
-        path: `tests/${source.split("/").pop()?.replace(/\.ts$/, "") ?? "change"}.test.ts`,
-        status: "A",
-        additions: 48 + index * 11,
-        deletions: 0,
-        tasks: s.tasks.slice(0, 1).map(([taskId]) => taskId),
-      },
-    ]
-    return {
-      n: s.n,
-      title: s.title,
-      summary: s.words,
-      tasks: s.tasks.map(([taskId, title]) => ({ id: taskId, title, done: true })),
-      decisions: [],
-      files,
-      additions: sum(files, "additions"),
-      deletions: sum(files, "deletions"),
-      commits: 1,
-      points: story.done.flatMap((_, point) =>
-        point % planned.length === index ? [point + 1] : [],
-      ),
-    }
-  })
-  const files = slices.flatMap((s) => s.files)
+  const files = storyOf(id)?.files
+  if (files === undefined) return null
   return {
-    totals: {
-      commits: slices.length,
-      files: files.length,
-      additions: sum(files, "additions"),
-      deletions: sum(files, "deletions"),
-      slices: slices.length,
-      tasks: slices.reduce((n, s) => n + s.tasks.length, 0),
-    },
-    counted: true,
-    why: { sentence: story.problem },
-    changed: story.plan.summary,
-    points: story.done.map(([head], index) => ({
-      n: index + 1,
-      outcome: head,
-      status: "passed",
-      proof: "proved on the running program",
-      evidence: null,
-      scenarios: [{ n: index + 1, title: head, after: slices[index % slices.length]?.n ?? null }],
-      builtIn: [slices[index % slices.length]?.n ?? 1],
+    files: files.map(([path, status, additions, deletions]) => ({
+      path,
+      status,
+      additions,
+      deletions,
     })),
-    acceptance: {
-      run: "1",
-      mode: "scripted",
-      steps: story.done.map(([head], index) => ({
-        id: `A${index + 1}`,
-        n: index + 1,
-        text: head,
-        evidence: [],
-      })),
-    },
-    slices,
-    planDecisions: [],
-    decided: [],
-    fixes: [],
-    notDoing: { plan: story.notDoing, otherFiles: [], otherCommits: [] },
-    checked: {
-      lanes: DONE_LANES.map((l) => ({
-        id: l.id,
-        name: laneNameOf(l.id),
-        who: l.who,
-        state: l.state,
-        result: l.result,
-      })),
-    },
-    ship: { branch: `feat/${id}`, base: "main", pr: null, shipped: false },
   }
 }
 
 /** The diff of one file of a smaller task's change: a few lines of what its row says it changed. */
 export function taskFileDiff(id: string, path: string): string {
-  const file = taskWalkthrough(id)
-    ?.slices.flatMap((s) => s.files)
-    .find((f) => f.path === path)
+  const file = taskWalkthrough(id)?.files.find((f) => f.path === path)
   const added = Math.min(file?.additions ?? 6, 8)
   const removed = Math.min(file?.deletions ?? 0, 3)
   const body = [

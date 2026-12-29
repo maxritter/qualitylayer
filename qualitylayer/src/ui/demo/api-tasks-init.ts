@@ -5,11 +5,11 @@ import { openCount } from "../../core/items.ts"
 import type { Project, TaskDetail } from "../api.ts"
 import type { RunStart } from "../run-context.tsx"
 import { clone } from "./api-config.ts"
+import { withApproveChoices } from "./approve-choices.ts"
 import { makeTasks, momentTasks } from "./fixtures.ts"
 import { NO_FACTORY } from "./identity.ts"
 import { CROWD_TASKS, type DemoVariant, EXPORT_TASK, exportItems, extraTask } from "./items.ts"
 import { liveReportOf, signalsOf, todoOf } from "./live-rows.ts"
-import { withReviewEvidence } from "./review-evidence.ts"
 import { applyReviewOnlyFixture } from "./review-only.ts"
 import type { Story } from "./story-place.ts"
 import { DEMO_TASK_ID, demoTask, type Moment } from "./task/index.ts"
@@ -93,7 +93,7 @@ export function initDemoTasks(
   applyChatFixture(tasks, chatFixture, params)
   applyReviewOnlyFixture(tasks, params)
   const own = tasks.find((item) => item.id === DEMO_TASK_ID)
-  if (own) withReviewEvidence(own, params)
+  if (own) withApproveChoices(own)
   return tasks
 }
 
@@ -103,7 +103,6 @@ export function withTaskAsks(found: TaskDetail, params: URLSearchParams): TaskDe
   if (extra !== null) {
     copy.items = extra.items
     copy.parts = extra.parts
-    copy.checked = extra.checked
     copy.openItems = openCount(extra.items)
   }
   if (found.id === EXPORT_TASK) {

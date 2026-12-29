@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto"
-import { cardsPath } from "./core/docs/outline-files.ts"
 import { buildBase } from "./core/git/base.ts"
 import { MEMORY_CONTEXT_MAX_BYTES } from "./core/home-caps.ts"
 import { noteUse } from "./core/memory/usage.ts"
@@ -47,8 +46,7 @@ export async function lookupText(ctx: Ctx, task: Task, reply: string): Promise<s
   const read = async (path: string) => ((await ctx.fs.exists(path)) ? ctx.fs.readFile(path) : null)
   const request = String((await readmeFrontmatter(ctx, task)).request ?? task.title)
   const plan = await read(taskDocPath(task, "plan"))
-  const outline = await read(cardsPath(task.dir))
-  return stepQuery(task, plan, namedFiles(reply, plan, outline), request)
+  return stepQuery(task, plan, namedFiles(reply, plan), request)
 }
 
 export async function readCachedContext(ctx: Ctx, cachePath: string): Promise<CachedContext> {

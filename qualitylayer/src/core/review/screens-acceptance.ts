@@ -163,8 +163,7 @@ async function standingAcceptance(
 }
 
 /**
- * Each point proven another way than the Plan said, with the reason its newest verdict or the build's
- * note gives; a later round that rechecks other steps leaves the reason in an earlier one.
+ * Each point proven another way than the Plan said, with the reason its newest verdict gives; a later round that rechecks other steps leaves the reason in an earlier one.
  */
 function withReasons(acceptance: AcceptanceAsRun, record: BuildLog): AcceptanceAsRun {
   const said = [
@@ -172,7 +171,6 @@ function withReasons(acceptance: AcceptanceAsRun, record: BuildLog): AcceptanceA
       .toReversed()
       .flatMap((round) => round.verdicts)
       .map((v) => ({ about: v.subject, text: v.text })),
-    ...record.deviations.split("\n").map((note) => ({ about: note, text: note })),
   ]
   const reasonOf = (steps: readonly AcceptanceRow[]) =>
     said

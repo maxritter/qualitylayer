@@ -14,7 +14,6 @@ import { evidenceNamed } from "../stop/evidence-pictures.ts"
 import { stopPageOfFile } from "../stop/names.ts"
 import type { Task } from "../task/store.ts"
 import { readAllVerdictEntries, verdictsDir } from "../verdicts-read.ts"
-import { readAssignment } from "../verification-receipt.ts"
 import { type EvidenceRow, isOutputFile } from "./screen-evidence.ts"
 import { type CitationInventory, safeEvidenceFile, scanTaskMarkdown } from "./screens-citations.ts"
 
@@ -98,8 +97,7 @@ async function picturesOnPages(ctx: Ctx, task: Task): Promise<Set<string>> {
 }
 
 /**
- * Keep the latest runs, the passed run, any run of an open judge assignment, and every picture a drawn
- * page shows.
+ * Keep the latest runs, the passed run and every picture a drawn page shows.
  */
 export async function retainEvidenceRows(
   ctx: Ctx,
@@ -111,14 +109,7 @@ export async function retainEvidenceRows(
   const keep = new Set(runs.slice(-EVIDENCE_RUNS_KEPT))
   if (passed !== null) keep.add(passed)
   const drawn = await picturesOnPages(ctx, task)
-  const current = await readAssignment(ctx, task)
-  const activeRevision = current !== null && current.result === undefined ? current.revision : null
-  return rows.filter(
-    (row) =>
-      keep.has(row.run) ||
-      (row.file !== null && drawn.has(row.file)) ||
-      (activeRevision !== null && row.buildRevision === activeRevision),
-  )
+  return rows.filter((row) => keep.has(row.run) || (row.file !== null && drawn.has(row.file)))
 }
 
 export async function prunePictures(ctx: Ctx, task: Task, keep: Set<string>): Promise<void> {

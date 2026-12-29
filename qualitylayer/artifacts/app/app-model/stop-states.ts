@@ -2,7 +2,6 @@
 // so the production components draw the state. A page names one for its state: `data-with-<state>="<name>"`.
 
 import type { Comment } from "../../../src/core/gate/comments.ts"
-import { laneResult } from "../../../src/core/pages/lanes.ts"
 import { factsWords, redWhy } from "../../../src/core/stop/facts-words.ts"
 import type { StopFacts, StopView } from "../../../src/core/stop/types.ts"
 import type { FactoryStageDef } from "../../../src/factory-contracts.ts"
@@ -177,10 +176,7 @@ export const STOP_STATES = {
       verifyActivity: { projectChecks: { at: Date.now() - 25 * 60_000, commands } },
       verifyLanes: (task.verifyLanes ?? []).map((lane) =>
         lane.id === "checks"
-          ? {
-              ...lane,
-              result: laneResult("done", ["1 red before this change", "1 still red", "4 checks"]),
-            }
+          ? { ...lane, result: "1 red before this change · 1 still red · 4 checks" }
           : lane,
       ),
     }

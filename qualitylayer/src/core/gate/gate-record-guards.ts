@@ -50,9 +50,12 @@ export const OPEN_PLAN_QUESTIONS = "Answer the open Plan questions before approv
 export const OPEN_PLAN_DECISIONS = "Answer the required Plan decisions before approving."
 
 function isRequiredOpenPlanItem(item: ReturnType<typeof flattenItems>[number]): boolean {
-  if (item.step !== "plan" || item.uncounted || openCount([item]) === 0) return false
   return (
-    item.kind === "decision" || item.kind === "mockup" || (item.kind === "finding" && item.blocking)
+    item.step === "plan" &&
+    item.kind === "finding" &&
+    item.blocking &&
+    !item.uncounted &&
+    openCount([item]) > 0
   )
 }
 

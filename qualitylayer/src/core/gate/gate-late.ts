@@ -1,6 +1,5 @@
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
-import { validateDoc } from "../docs/validate.ts"
 import { isAdopted, originalIntact } from "../task/adoption.ts"
 import { openQuestion } from "../task/question.ts"
 import { batchReceipts, readBatch } from "../task/question-batch.ts"
@@ -27,10 +26,8 @@ type StoredBatch = { id?: unknown; questions?: StoredMember[]; cancelled?: Recor
 export async function validatedPlanRevision(ctx: Ctx, task: Task): Promise<string | null> {
   const revision = await gateRevision(ctx, task, PLAN_TARGET)
   if (isAdopted(task) && !(await originalIntact(ctx, task))) return null
-  for (const document of reviewTargets(PLAN_TARGET, task)) {
-    const report = await validateDoc(ctx, task.dir, document, { runtimeDir: task.runtimeDir })
-    if (!report.ok || !report.data.valid) return null
-  }
+  for (const document of reviewTargets(PLAN_TARGET, task))
+    if (!(await ctx.fs.exists(join(task.dir, document)))) return null
   return revision === (await gateRevision(ctx, task, PLAN_TARGET)) ? revision : null
 }
 

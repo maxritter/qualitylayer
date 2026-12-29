@@ -353,17 +353,14 @@
   background: var(--ql-amber-soft);
   color: var(--ql-amber-ink);
 }
-/* A file's header, drawn whole into the viewer's custom header: its line of 44 px (mark, path, counts,
-   tags, Open, a line to comment on, Viewed) and Why it changed under it, 30 px; HEADER_PX is their sum. */
+/* A file's header, drawn whole into the viewer's custom header: its line is HEADER_PX high. */
 .rw-fh-slot {
   display: block;
   width: 100%;
 }
 .rw-fh {
   container: rw-fh / inline-size;
-  display: flex;
-  flex-direction: column;
-  height: 74px;
+  background: var(--ql-bg);
   font-family: var(--ql-font-text), system-ui, sans-serif;
   font-size: 13px;
 }
@@ -371,7 +368,6 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  flex: none;
   height: 44px;
   padding: 0 14px;
 }
@@ -404,11 +400,12 @@
 /* Too narrow for even a piece of the folder: the name alone, the whole path in its tooltip. */
 @container rw-fh (max-width: 480px) {
   .rw-path-dir,
+  .rw-fnote,
   .rw-fh-line > .rw-sp {
     display: none;
   }
   .rw-path {
-    flex: 1;
+    flex: 1 1 auto;
   }
   .rw-fh-line {
     gap: 6px;
@@ -416,6 +413,10 @@
   }
   .rw-fh-line input:not([type="checkbox"]) {
     width: 52px;
+  }
+  /* The way back to the page is its icon alone; the words are its name and tooltip. */
+  .rw-shown > :not(:first-child) {
+    display: none;
   }
 }
 .rw-fh-line > button {
@@ -464,37 +465,14 @@
   background: var(--ql-amber-soft);
   color: var(--ql-amber-ink);
 }
-.rw-fwhy {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex: none;
-  height: 30px;
-  padding: 0 14px;
-  border-top: 1px solid var(--ql-line);
-  background: var(--ql-bg-sunken);
-  color: var(--ql-text);
-  font-size: 12.5px;
-}
-.rw-fwhy > b {
-  flex: none;
-  font-weight: 600;
-}
-.rw-fwhy-t {
+/* Quiet words behind the counts give way before anything else of the line. */
+.rw-fnote {
+  flex: 0 99999 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.rw-fwhy code {
-  font:
-    11.5px "Geist Mono",
-    ui-monospace,
-    monospace;
-  padding: 1px 5px;
-  border: 1px solid var(--ql-border);
-  border-radius: 5px;
-  background: var(--ql-bg);
+  font-size: 12px;
 }
 /* The tree's footer: what it folds, pinned under the list. */
 .rw-tf2 {
@@ -567,87 +545,22 @@
   display: none;
 }
 
-/* Clickable slice headers and scope bar in Tree */
-.rw-slice-scope {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 10px;
-  margin: 0 8px 6px;
-  border: 1px solid var(--ql-accent-line);
-  border-radius: 7px;
-  background: var(--ql-accent-soft);
-  font-size: 12px;
-}
-.rw-gh-btn {
-  flex: 1;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.rw-gh-btn:hover {
-  color: var(--ql-text);
-  text-decoration: underline;
-}
-.rw-gh-btn.on {
-  color: var(--ql-accent);
-  font-weight: 600;
-}
-
-/* Compact Slice Context Banner at top of diff pane */
-.rw-slice-banner {
-  display: grid;
-  gap: 6px;
-  padding: 10px 14px;
-  border-bottom: 1px solid var(--ql-line);
-  background: var(--ql-bg-sunken);
-}
-.rw-slice-banner-h {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-}
-.rw-slice-banner-h > b {
-  font-weight: 600;
-}
-.rw-slice-num {
-  display: inline-grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  border: 1px solid var(--ql-border);
-  border-radius: 6px;
-  background: var(--ql-bg);
-  font: 600 12px var(--font-mono);
-  color: var(--ql-text-muted);
-}
 .rw-tag.pass {
   border-color: var(--ql-pass-line);
   color: var(--ql-pass);
 }
-/* The step's way back to where the result shows it. */
+/* The file's way back to where the page shows it. */
 .rw-shown {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
   background: transparent;
   cursor: pointer;
 }
 /* The name of the file and Viewed go before these words. */
 .rw-fh-line > .rw-shown {
   flex: 0 9 auto;
-  min-width: 34px;
+  min-width: 30px;
 }
 .rw-shown:hover {
   background: var(--ql-surface-2);
@@ -655,36 +568,6 @@
 .rw-shown:focus-visible {
   outline: 2px solid var(--ql-accent);
   outline-offset: 2px;
-}
-.rw-slice-viewed-btn {
-  height: 26px;
-  padding: 0 9px;
-  font-size: 12px;
-}
-.rw-slice-viewed-btn[aria-pressed="true"] {
-  border-color: var(--ql-pass-line);
-  color: var(--ql-pass);
-}
-.rw-slice-sum {
-  margin: 0;
-  font-size: 12.5px;
-  color: var(--ql-text-muted);
-}
-.rw-slice-dec ul {
-  margin: 4px 0 0;
-  padding-left: 18px;
-  font-size: 12.5px;
-  color: var(--ql-text-muted);
-}
-.rw-diagrams-pane {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  padding: 16px;
-}
-/* The wheel scrolls the pane over the graph too; a pinch zooms it. */
-.rw-diagrams-pane .q-panzoom {
-  overscroll-behavior: auto;
 }
 
 /* Filter files, above the tree. */

@@ -50,8 +50,7 @@ function ownText(run: ResolvedFactoryRun, stage: FactoryStageDef): string {
   const { pinnedSpec } = run
   const stages = { [stage.id]: { ...stage, gates: {}, gateOrder: [] } }
   const blueprint = { ...pinnedSpec.blueprint, stages }
-  // No attempts: the worker's text is told at every stage, for its agent has never read it.
-  return stageText({ ...run, attempts: [], pinnedSpec: { ...pinnedSpec, blueprint } }, stage.id)
+  return stageText({ ...run, pinnedSpec: { ...pinnedSpec, blueprint } }, stage.id)
 }
 
 const section = (title: string, ...parts: readonly string[]): string => {

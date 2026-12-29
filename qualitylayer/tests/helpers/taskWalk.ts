@@ -1,20 +1,17 @@
 // A scripted agent that carries a new task through the built binary as far as a scenario needs: to
-// the Plan's open gate (the Plan written and drafted, the agent walked away), to the start of the
-// build (Plan approved, the cards written by the build session, nothing built yet) or to the final
-// approval (built and verified, the Verify page turned to the person). It does what each reply
-// asks, as a real agent would, through the scripted agent; the longer walk to shipped is
-// tests/e2e/three-to-shipped.test.ts.
+// the Plan's open gate (the agreement written, the agent walked away), to the approved Plan (nothing
+// built yet) or to the person's open review. It does what each reply asks, through the scripted agent;
+// the whole way to the pushed commit is tests/e2e/three-to-shipped.test.ts.
 
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
 import { leaveAtPlan, runAgent } from "./scriptedAgent.ts"
-import { replaceBody, TASK_PLAN, TASK_PLAN_AGENTS } from "./taskDocs.ts"
+import { replaceBody, TASK_PLAN } from "./taskDocs.ts"
 import type { TmpRepo } from "./tmpRepo.ts"
 
 /**
- * `plan-gate`: the Plan's gate is open and the agent walks away from it; `implement`: the build
- * session wrote the cards and the build starts next; `final`: the build passed Verify and the
- * final approval is next.
+ * `plan-gate`: the Plan's gate is open and the agent walks away from it; `implement`: it is approved
+ * and the build is next; `final`: nothing is missing and the person's approval is next.
  */
 export type TaskStop = "plan-gate" | "implement" | "final"
 
@@ -30,7 +27,7 @@ export async function walkTaskTo(
   resume?: string,
   /** More arguments for the task's start, such as `--terminal`. */
   startArgs: string[] = [],
-  /** The Plan the agent drafts, such as one with a Your call. */
+  /** The agreement the agent writes. */
   plan: string = TASK_PLAN,
 ): Promise<{ slug: string; reply: Record<string, unknown> }> {
   // Another task may be open in the same repository: this agent is its own session, so a bare
@@ -104,18 +101,16 @@ export const BUILDER_EDITOR_ARTIFACT = `<!doctype html>
 export async function seedPlanWithArtifact(repo: TmpRepo, slug: string): Promise<string> {
   const folder = join(repo.repo, "docs", "plans", slug)
   const plan = join(folder, "01-plan.md")
-  const agents = join(folder, "agents", "01-plan.md")
   await Bun.write(
     plan,
     replaceBody(
       await Bun.file(plan).text(),
       TASK_PLAN.replace(
-        "## Approach",
-        "## Interface\n\n<!-- ql:artifact builder-editor -->\n<!-- /ql:artifact -->\n\n## Approach",
+        "## Out",
+        "## Interface\n\n<!-- ql:artifact builder-editor -->\n<!-- /ql:artifact -->\n\n## Out",
       ),
     ),
   )
-  await Bun.write(agents, TASK_PLAN_AGENTS)
   await mkdir(join(folder, "artifacts"), { recursive: true })
   await Bun.write(join(folder, "artifacts", "builder-editor.html"), BUILDER_EDITOR_ARTIFACT)
   return folder

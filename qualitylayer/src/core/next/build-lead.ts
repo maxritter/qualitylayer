@@ -1,4 +1,4 @@
-// The build lead: the session that took the approved Plan's build (`build start`). It builds and
+// The build lead: the session that took the approved Plan's build. It builds and
 // verifies the task; another session that names the task is told where the build runs. The App, the
 // status line and the waits read the same record.
 
@@ -46,8 +46,7 @@ export async function readBuildLead(
 
 /**
  * The lead, when it is another session; null when the build is free or this session's own. No clock
- * decides it: a session that should take the build over says so by the task's name (`build start
- * --task <task>`), which the refusal offers.
+ * decides it: a session that should take the build over says so (`task takeover`).
  */
 export async function otherBuildLead(
   ctx: Ctx,

@@ -23,37 +23,6 @@ export type TaskEvent =
    */
   | "follow_up"
 
-/** The failed judgements so far, those before the last pass, and whether that pass stands. */
-type Rounds = { judgeRuns: number; before: number; passStands: boolean }
-const START: Rounds = { judgeRuns: 0, before: 0, passStands: false }
-
-function roundStep(r: Rounds, event: Record<string, unknown>): Rounds {
-  switch (event.event) {
-    // Straight after a pass it undoes that pass (its count is spent again); withdrawn again with no
-    // pass between (no independent reviewer), each is one more failed judgement.
-    case "verify_withdrawn":
-      return { ...r, judgeRuns: (r.passStands ? r.before : r.judgeRuns) + 1, passStands: false }
-    case "verify_result":
-      return event.passed === true
-        ? { judgeRuns: 0, before: r.judgeRuns, passStands: true }
-        : { ...r, judgeRuns: r.judgeRuns + (event.budgeted !== false ? 1 : 0), passStands: false }
-    case "plan_amended":
-      return event.by === "user" ? START : r
-    default:
-      return r
-  }
-}
-
-/**
- * The failed judgements since the latest pass or the person's amendment, read from the task's events
- * (the record, so a crash loses nothing). An environment block spends none; a pass the final full
- * check then failed (`verify_withdrawn`) counts as one more.
- */
-export const fixRoundsOf = (
-  events: readonly Record<string, unknown>[],
-): Pick<Rounds, "judgeRuns"> =>
-  events.reduce<Rounds>((rounds, event) => roundStep(rounds, event), START)
-
 /**
  * What Verify is doing, read from the task's events like the rounds above:
  * - `checking`: no judgement stands and none failed last (the first check, or after the person's
@@ -71,11 +40,7 @@ function reopensVerifyReview(event: Record<string, unknown>): boolean {
   return event.target === "final" && event.decision === "changes"
 }
 
-export function verifyModeOf(
-  events: readonly Record<string, unknown>[],
-  openExit: boolean,
-): VerifyMode {
-  if (openExit) return "asked"
+export function verifyModeOf(events: readonly Record<string, unknown>[]): VerifyMode {
   let mode: VerifyMode = "checking"
   for (const event of events) {
     if (event.event === "verify_result") mode = event.passed === true ? "yours" : "fixing"

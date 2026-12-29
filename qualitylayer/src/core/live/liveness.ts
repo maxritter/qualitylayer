@@ -216,11 +216,3 @@ export function agoShort(ms: number): string {
   const rest = m % 60
   return rest === 0 ? `${h} h` : `${h} h ${rest} min`
 }
-
-/**
- * "3 under way": the open cards of a build the agents work on now, said quietly after the count of
- * tasks done. Nothing when none is (or when an older server reports no count).
- */
-export function underWayWords(n: number | undefined): string | null {
-  return typeof n === "number" && n > 0 ? `${n} under way` : null
-}

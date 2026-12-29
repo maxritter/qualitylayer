@@ -2,7 +2,7 @@
 // wait, then one task followed from request to approval, Chat, Artifacts, Factories and Settings; one
 // real control and a few words per stop. Short plays the main moments and is the default; Full plays
 // every stop. Icons follow the model's meaning map: the sidebar's places (Home, Board, Artifacts,
-// Factories), the header's three step marks (Plan, Implement, Verify), the build's steps, Files, Report
+// Factories), the header's three step marks (Plan, Implement, Verify), the build, Files, Report
 // and Settings.
 
 import {
@@ -140,8 +140,8 @@ export const hold =
   }
 
 const RAIL = "[data-testid=right-sidebar]"
-/** The steps of a build with their List or Graph switch. */
-const STEPS = "[data-testid=build-page] section[aria-label=Steps]"
+/** What the agent does now, between the items of its own list. */
+const BUILD_NOW = "[data-testid=build-steps]"
 /** The list of a working stage: Verify's checks and reviewers with where each stands. */
 const PROOF = "[data-testid=stage-list]"
 
@@ -226,10 +226,10 @@ export const STOPS: TourStop[] = [
     place: "conversation",
     label: "Follow the build",
     icon: ListTreeIcon,
-    // The steps and their switch; the agent stays beside them, and the card on their last rows.
-    sel: STEPS,
+    // The agent stays beside its list, and the card on the last rows.
+    sel: BUILD_NOW,
     card: "right",
-    text: "Follow every step down to its tasks, as a List or a Graph, with your agent's conversation and Terminal beside it.",
+    text: "See what the agent does now, what it finished and which files it changed, with its conversation and Terminal beside it.",
     enter: hold({ nav: false, rail: true, tab: "terminal" }),
   },
   {

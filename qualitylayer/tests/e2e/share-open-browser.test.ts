@@ -21,7 +21,7 @@ import { startCockpit } from "../helpers/cockpit.ts"
 import { fakePtyAgent } from "../helpers/ptyAgent.ts"
 import { shipstatic } from "../helpers/shipstatic.ts"
 import { openFact } from "../helpers/task-facts.ts"
-import { replaceBody, TASK_PLAN, TASK_PLAN_AGENTS } from "../helpers/taskDocs.ts"
+import { replaceBody, TASK_PLAN } from "../helpers/taskDocs.ts"
 import { ensureBuilt, tmpRepo } from "../helpers/tmpRepo.ts"
 import { webExpect } from "../helpers/webExpect.ts"
 
@@ -61,7 +61,6 @@ async function plans({ ctx, load }: Project, slug: string, words: string) {
   await mkdir(join(task.dir, "agents"), { recursive: true })
   await Bun.write(join(task.dir, "artifacts/page-plan.html"), planPage(words))
   await Bun.write(plan, replaceBody(await ctx.fs.readFile(plan), TASK_PLAN))
-  await Bun.write(join(task.dir, "agents/01-plan.md"), TASK_PLAN_AGENTS)
   value(await open(ctx, await load(slug), "01-plan.md"))
 }
 

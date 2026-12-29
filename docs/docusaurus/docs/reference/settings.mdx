@@ -78,8 +78,8 @@ Add one in **Your instructions** › **Steps**, ask your agent ("Add a Wiz scan 
 
 A fresh agent that did not write the code checks each result you approved in [Verify](../steps/verify.mdx).
 
-- **Auto** (default): skips small tasks; reviews full tasks and changes that touch sign-in, secrets, billing or other trust boundaries. On a small task your agent's own recorded checks prove each result, and the independent review shows as **Not needed**.
-- **Always**: every Verify round.
+- **Auto** (default): reviews a change of more than 8 files or 400 lines, and any that touches a sensitive place such as sign-in, secrets, billing, CI or an agent's own rules. For the rest your agent's recorded checks prove each result, and the review reads **Not needed**.
+- **Always**: every change.
 - **Off**: Verify shows the review as **Not run · off in Settings**.
 
 With an agent's `helpers` model set to `session` ([Models](#models)), the lead session reviews its own work and Verify marks the review as not independent.
@@ -89,8 +89,8 @@ With an agent's `helpers` model set to `session` ([Models](#models)), the lead s
 Another installed agent reads the work without editing files.
 
 - **Off** (default): only for a task that asks, with `+second-opinion`.
-- **Auto**: risky Plans and changes (sign-in, secrets, outside input, or a Plan or build step marked risky).
-- **Always**: every Plan and every Verify change.
+- **Auto**: Plans and changes that touch sign-in, secrets, outside input or another sensitive place.
+- **Always**: every Plan and every change.
 
 The reviewer is the first agent here from another model family, so GPT reviews Claude and Claude reviews GPT. To pick the agent, model and effort yourself, use **Second opinion** in [Models](#models) or run `qualitylayer settings set secondOpinion.reviewers.claude-code '{"agent":"codex","model":"gpt-6.3-astra","effort":"high"}'`; if that agent is not installed or signed in, the default reviews.
 
@@ -113,7 +113,7 @@ Scans run on your computer and cost no model tokens.
 | --- | --- |
 | **Auto** (default) | In Verify, on the changed files only: [Betterleaks](https://github.com/betterleaks/betterleaks) for secrets, [OSV-Scanner](https://github.com/google/osv-scanner) when a lockfile changes, [zizmor](https://github.com/zizmorcore/zizmor) when `.github/workflows/` changes, [OpenGrep](https://github.com/opengrep/opengrep) on code |
 | **Always** | The same, plus a secrets scan of the files edited in each turn |
-| **Off** | No scans, unless you run `qualitylayer verify --security` or the task's own factory asks for them |
+| **Off** | No scans, unless you ask for them in the task or its factory does |
 
 **Dependency advisories** has two choices ([Code health](code-health.mdx#security-scans)):
 

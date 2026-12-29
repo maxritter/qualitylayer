@@ -6,10 +6,9 @@ import { reviewFocus } from "../factory-runtime/verify-stage.ts"
 import { buildBase } from "../git/base.ts"
 import { readBuildStart } from "../git/build-start.ts"
 import { secondChangesSection } from "../git/second-code.ts"
-import { defaultVerifyBase, verifyRange } from "../git/verify-range.ts"
+import { defaultVerifyBase } from "../git/verify-range.ts"
 import { instructionsSection } from "../instructions.ts"
 import type { Task } from "../task/store.ts"
-import { prepareJudgeAdmission, readAssignment } from "../verification.ts"
 import { changeSection, readBuildScope } from "./cross-diff.ts"
 import { existingDocuments } from "./cross-documents.ts"
 import {
@@ -36,35 +35,15 @@ const PLACE_SECTIONS: Record<ReviewKind, string> = {
     "## Your place\n\nNo other maker's model is available, so you run on a model of the same family as the one that wrote this. You did not write it and you have seen none of the conversation behind it: read it as someone who must build on it tomorrow and would stop at its first wrong turn. Be as independent as another maker's model would be: check each claim against the code, and do not assume a decision is sound because it is stated confidently.",
 }
 
-async function verifyBriefSections(ctx: Ctx, task: Task, recoveryHead?: string): Promise<string[]> {
+async function verifyBriefSections(ctx: Ctx, task: Task): Promise<string[]> {
+  // With no recorded base, use Verify's merge base, never an unrelated last commit.
+  const base = (await defaultVerifyBase(ctx, task.repoRoot, task)) ?? "HEAD"
   const sections = [
     "## What this review is for\n\nThe independent review proves each Done means point on the running program, and the security review has its own record: do not repeat either. Hunt what would break: bugs, regressions, claims in the build's or the checks' record that the diff does not support, and tests that would pass without the change.",
+    await changeSection(ctx, task, `${base}...HEAD`),
   ]
-  const head = recoveryHead ?? "HEAD"
-  // With no recorded base, use Verify's merge base, never an unrelated last commit.
-  const base = (await defaultVerifyBase(ctx, task.repoRoot, task)) ?? head
-  const admission = recoveryHead
-    ? null
-    : ((await readAssignment(ctx, task)) ??
-      (await prepareJudgeAdmission(ctx, task).catch(() => null)))
-  const candidate = recoveryHead
-    ? await verifyRange(ctx, task, recoveryHead, true)
-    : admission?.source === null && admission.note
-      ? await verifyRange(ctx, task, admission.head)
-      : null
-  if (recoveryHead) {
-    sections.push(
-      `Review the entire selected commit ${recoveryHead} in ${task.repoRoot}. Check it independently against the approved Plan. Earlier checks and findings are historical.`,
-    )
-  }
-  sections.push(
-    await changeSection(ctx, task, `${base}...${head}`, {
-      recoveryHead,
-      candidate,
-    }),
-  )
   const answered = reviewFile(task, "build")
-  if (!recoveryHead && (await ctx.fs.exists(answered))) {
+  if (await ctx.fs.exists(answered)) {
     sections.push(
       `## Already reviewed during the build\n\n\`${answered}\` holds the findings of an earlier review of the first finished slices, and the build's answer under each (Answer: Taken · … or Answer: Kept · …). ` +
         "A finding answered there is settled: do not repeat it. One with no answer is still open; report it again only if the code still has the fault. " +
@@ -94,9 +73,9 @@ export async function briefFor(
   task: Task,
   point: TaskPoint,
   kind?: ReviewKind,
-  options: { input?: PlanReviewInput; recoveryHead?: string } = {},
+  options: { input?: PlanReviewInput } = {},
 ): Promise<string> {
-  const { input, recoveryHead } = options
+  const { input } = options
   const files = await existingDocuments(ctx, task, point, input)
   const parts = [
     phaseText("cross-review") ?? "",
@@ -113,7 +92,7 @@ export async function briefFor(
     const mockups = mockupSection(await mockupShots(ctx, task))
     if (mockups !== null) parts.push(mockups)
   } else if (point === "verify") {
-    parts.push(...(await verifyBriefSections(ctx, task, recoveryHead)))
+    parts.push(...(await verifyBriefSections(ctx, task)))
     const second = await secondChangesSection(ctx, task)
     if (second !== null) parts.push(second)
   } else {

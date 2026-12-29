@@ -1,21 +1,16 @@
 import { marked } from "marked"
 import { useEffect, useState } from "react"
 import { headingAnchors, headingSlug } from "../../core/docs/anchor.ts"
-import type { SectionShow } from "../../core/docs/schema.ts"
 import { AGENTS_SLUG } from "./AgentsPart.tsx"
 import { stripFrontmatter } from "./DocReader.tsx"
 
-/**
- * `key` tells apart two headings with the same words. `show` is where the step page shows the
- * section (a task's documents): a `detail` section is the Reader's alone, dimmed and tagged.
- */
+/** `key` tells apart two headings with the same words. */
 export type OutlineEntry = {
   level: 2 | 3
   text: string
   slug: string
   key: string
-  show?: SectionShow
-  /** What QualityLayer says of the section beside its title, dimmed like a working section: "generated". */
+  /** What QualityLayer says of the section beside its title, dimmed: "generated". */
   tag?: string
   /** The Reader's For agents heading, which opens the agents' file on demand. */
   agents?: true
@@ -57,22 +52,6 @@ export function outlineOf(markdown: string): OutlineEntry[] {
     })
   }
   return entries
-}
-
-/**
- * The entries with each one's `show`: a second-level heading takes the show of the section of that
- * title, and the third-level headings under it take its show. A heading no section names leads.
- */
-export function withSectionShow(
-  entries: OutlineEntry[],
-  sections: readonly { title: string; show: SectionShow }[],
-): OutlineEntry[] {
-  let inside: SectionShow = "lead"
-  return entries.map((entry) => {
-    if (entry.level === 2)
-      inside = sections.find((s) => s.title.trim() === entry.text)?.show ?? "lead"
-    return { ...entry, show: inside }
-  })
 }
 
 function slugOfHeading(heading: HTMLElement): string | null {

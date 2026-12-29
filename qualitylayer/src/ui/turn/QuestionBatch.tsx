@@ -99,7 +99,7 @@ function neighbourOf<T extends { id: string }>(
 /** What the question settles: the points it proves, else the request itself. */
 function pointWordsOf(turn: TurnSnapshot, question: Question): string {
   const points = turn.links.find((l) => l.questionId === question.id)?.points ?? []
-  return points.length ? `How we prove it, ${points.join(", ")}` : "your request"
+  return points.length ? `What it must do, ${points.join(", ")}` : "your request"
 }
 
 export function QuestionBatch({

@@ -5,11 +5,12 @@ import { lineTotal } from "../../core/review/line-counts.ts"
 import type { PublishInput, PublishStep, StepResult } from "../../core/ship/publish.ts"
 import type { PublishFacts } from "../../core/ship/publish-facts.ts"
 import type { TaskDetail } from "../api.ts"
-import { isSmallChange, readTaskWalkthrough } from "./api-task-docs.ts"
+import { readTaskWalkthrough } from "./api-task-docs.ts"
 import { changesOf } from "./small-changes.ts"
 import { picturedDescription, resultLead } from "./stop-description.ts"
 import type { StoryPath } from "./story-path.ts"
 import { tellsBilling } from "./story-place.ts"
+import { isSmallChange } from "./task/light.ts"
 
 const HEAD = "7d2c1e0b4a9f3c58e1d62a07b9c4f8e3d5a1b2c6"
 const pushed = new WeakSet<TaskDetail>()
@@ -23,9 +24,9 @@ const projectOf = (task: TaskDetail) =>
 /** The approved files no commit holds yet, each with what happened to it. */
 function waitingFiles(task: TaskDetail): PublishFile[] {
   const added = new Set(
-    changeOf(task).slices.flatMap(({ files }) =>
-      files.filter(({ status }) => status === "A").map(({ path }) => path),
-    ),
+    changeOf(task)
+      .files.filter(({ status }) => status === "A")
+      .map(({ path }) => path),
   )
   return (task.landing?.uncommitted?.files ?? []).map((path) => ({
     path,
@@ -55,10 +56,7 @@ export async function demoPublishFacts(task: TaskDetail): Promise<PublishFacts> 
     newBranch: false,
     remote: true,
     pushed: pushed.has(task),
-    commits:
-      files.length > 0
-        ? []
-        : (task.timeline?.commits ?? []).map(({ sha, subject }) => ({ sha, subject })),
+    commits: files.length > 0 ? [] : [{ sha: HEAD, subject: task.title }],
     files,
     others: ["docs/notes.md"],
     message: `${task.title}\n\n${await resultLead(task)}`.trim(),

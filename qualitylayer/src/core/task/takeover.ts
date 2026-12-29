@@ -4,16 +4,15 @@
 import { join } from "node:path"
 import { messageOf, moveStateOf } from "#engine"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
-import { leadInstructions } from "../../workflow/notice.ts"
 import { detectAgent } from "../agents/detect.ts"
 import { noteCostSession } from "../cost/index.ts"
 import { noteBuilder, takeTaskHere } from "../done/build.ts"
-import { factoryStageCompass } from "../factory-runtime/stage-compass.ts"
+import { stageStands } from "../factory-runtime/stage-compass.ts"
 import { flowStepOf } from "../flow.ts"
 import { BUILD_STAGES } from "../next/shared.ts"
 import { applyDecision, wrongCheckout } from "../next-build.ts"
 import { type RepoRef, resolveBoundRepo, taskRuntimeDir } from "../paths.ts"
-import { TASK_PHASE, taskText } from "../task-text.ts"
+import { taskTextReply } from "../task-text.ts"
 import { isArchived } from "./archive.ts"
 import { bindSession, boundSlug, clearTaskBindings, sessionKey } from "./binding.ts"
 import type { Stage } from "./machine.ts"
@@ -82,13 +81,13 @@ async function findNamedTakeoverTask(
   const found = tasks.find(
     (entry) => entry.slug === named || `${entry.repoId}~${entry.slug}` === named,
   )
-  const lost = found ? null : await lostIdentity(ctx, repo)
-  if (lost !== null) return err({ code: "task_unreadable", message: lost.message })
   // The task's documents are in another checkout of this repository: they come to this one.
   const slug = found?.slug ?? named.split("~").at(-1) ?? named
   const elsewhere = !found || (await wrongCheckout(ctx, found)) !== null
   if (elsewhere && (await heldElsewhere(ctx, repo, slug)))
     return takeTaskHere(ctx, repo, slug, free)
+  const lost = found ? null : await lostIdentity(ctx, repo)
+  if (lost !== null) return err({ code: "task_unreadable", message: lost.message })
   if (!found)
     return err({
       code: "no_task",
@@ -144,11 +143,8 @@ async function textOf(ctx: Ctx, task: Task, message: string): Promise<Record<str
   if (flowStepOf(task.stage) === null || task.type === "review")
     return { then_do: `qualitylayer next --json --task ${task.slug}` }
   const { state } = await moveStateOf(ctx, task)
-  const stands = (await factoryStageCompass(ctx, task))?.message ?? messageOf(task, state)
-  return {
-    phase: TASK_PHASE,
-    instructions: leadInstructions(await taskText(ctx, task), `${message} ${stands}`),
-  }
+  const stands = (await stageStands(ctx, task)) ?? messageOf(task, state)
+  return taskTextReply(ctx, task, `${message} ${stands}`)
 }
 
 /** Transfer session ownership of an open task to the calling session. */

@@ -1,8 +1,7 @@
-// The Plan's decisions, one at a time: the same card every question uses (layout "A" of the question
-// redesign). Your turn and where this decision sits ("Plan · decision 2 of 3, then Approve the Plan"),
-// the title, the reason, what it is, the media, then one column of rows: Agree (the recommendation) and
-// Change…, or a Your call's two options. A words row moves focus to the own-answer field; the field's
-// Enter sends it. No frame.
+// What a teammate asks of the Plan, one at a time: the same card every question uses (layout "A" of
+// the question redesign). Your turn and where this one sits ("Plan · decision 2 of 3, then Approve the
+// Plan"), the words, what it is, then one column of rows with the item's answers. A words row moves
+// focus to the own-answer field; the field's Enter sends it. No frame.
 
 import { ListChecksIcon } from "lucide-react"
 import { type ReactNode, useEffect, useRef, useState } from "react"
@@ -16,9 +15,7 @@ import { OutsideDecide } from "../OutsideDecide.tsx"
 import { InlineMarkdown } from "../reader/DocReader.tsx"
 import { ChoiceList } from "./ChoiceList.tsx"
 import {
-  DecisionFoot,
   DecisionHeader,
-  DecisionMedia,
   deliverDecisionAnswer,
   handleDecisionKeyDown,
 } from "./DecisionCardParts.tsx"
@@ -28,43 +25,23 @@ import { QuestionComposer } from "./QuestionComposer.tsx"
 import "./question-batch.css"
 import "./question-focus.css"
 
-const CALL_LETTERS = ["A", "B"] as const
-/** The answers that ask for words: the row moves focus to the field. */
-const WORDS = ["change", "fix", "reply", "add-review"]
-/** The answers that go with what the Plan says: the recommendation. */
-const GO_AHEAD = ["agree", "keep", "confirm"]
+/** The answer that asks for words: its row moves focus to the field. */
+const WORDS: ItemAnswer["kind"] = "reply"
 
 function buildDecisionMeta(item: Item, index: number, total: number) {
-  const call = item.call
   const many = total > 1
-  const kindWord = item.kind === "mockup" ? "artifact" : "decision"
   const stepLabel = FLOW_STEPS.find((step) => step.id === item.step)?.label ?? "Plan"
-  const place = many
-    ? `${kindWord} ${index + 1} of ${total}`
-    : call !== undefined
-      ? "your call"
-      : kindWord
+  const place = many ? `decision ${index + 1} of ${total}` : "decision"
   const context = `${stepLabel} · ${place}${item.step === "plan" ? ", then Approve the Plan" : ""}`
-  const kinds = item.answers.options
-  const choices: QuestionChoice[] =
-    call !== undefined
-      ? call.options.map((label) => ({ label }))
-      : kinds.map((kind) => ({
-          label: answerLabel(kind, item.family, item.answers.labels),
-          ...(WORDS.includes(kind) ? { words: true as const } : {}),
-        }))
-  const recommended =
-    call !== undefined
-      ? [call.recommended]
-      : kinds[0] !== undefined && GO_AHEAD.includes(kinds[0])
-        ? [0]
-        : []
-  return { call, many, stepLabel, context, kinds, choices, recommended }
+  const choices: QuestionChoice[] = item.answers.options.map((kind) => ({
+    label: answerLabel(kind, item.family, item.answers.labels),
+    ...(kind === WORDS ? { words: true as const } : {}),
+  }))
+  return { many, stepLabel, context, choices }
 }
 
 function composerCopy(editing: ItemAnswer["kind"] | null) {
-  if (editing === "reply") return { label: "Reply to this feedback", sendLabel: "Send reply" }
-  if (editing) return { label: "What should change?", sendLabel: "Send change" }
+  if (editing) return { label: "Reply to this feedback", sendLabel: "Send reply" }
   return { label: "Your own answer", sendLabel: "Send" }
 }
 
@@ -84,11 +61,6 @@ function DecisionIntro({
       <h2>
         <InlineMarkdown text={item.what} />
       </h2>
-      {item.changedFrom ? (
-        <p className="qbc-why">
-          Previously: <InlineMarkdown text={item.changedFrom} />
-        </p>
-      ) : null}
       {item.why ? (
         <p className="qbc-why">
           <InlineMarkdown text={item.why} />
@@ -138,20 +110,6 @@ function useDecisionSubmission({
   return { locked, problem, deliver }
 }
 
-function pickCallOption(
-  call: Item["call"],
-  pickIndex: number,
-  note: string,
-  deliver: (kind: ItemAnswer["kind"], words?: string) => Promise<void>,
-) {
-  if (call === undefined || call.options[pickIndex] === undefined) return
-  const suffix = note.trim() ? ` · ${note.trim()}` : ""
-  void deliver(
-    pickIndex === call.recommended ? "agree" : "change",
-    CALL_LETTERS[pickIndex] + suffix,
-  )
-}
-
 export function DecisionCard({
   item,
   index,
@@ -172,7 +130,7 @@ export function DecisionCard({
   onNext: () => void
   surface: TaskSurfaceProps
   /** What stands in the helpers row, on the card's own measure (the way into the whole document). */
-  foot?: ReactNode
+  foot: ReactNode
 }) {
   const key = `item:${surface.task.id}:${item.id}`
   const draft = useQuestionDraft(key)
@@ -182,7 +140,6 @@ export function DecisionCard({
   const field = useRef<HTMLTextAreaElement>(null)
   const setEditing = (answerKind: ItemAnswer["kind"] | null) =>
     writeDraft(key, { answerKind, writing: true })
-  const ownKind = editing ?? (item.answers.options.includes("change") ? "change" : "reply")
   const { locked, problem, deliver } = useDecisionSubmission({
     draftKey: key,
     item,
@@ -197,16 +154,14 @@ export function DecisionCard({
   }, [editing])
 
   const choose = (kind: ItemAnswer["kind"]) => {
-    if (WORDS.includes(kind)) setEditing(kind)
+    if (kind === WORDS) setEditing(kind)
     else void deliver(kind)
   }
 
   const meta = buildDecisionMeta(item, index, total)
-  const pick = (pickIndex: number) => pickCallOption(meta.call, pickIndex, note, deliver)
   const who = agentInfo(surface.task.session?.agent).name
   const stopped = goneOf(surface.task.live?.signals ?? null, Date.now()) !== null
   const composer = composerCopy(editing)
-  const hasCall = meta.call !== undefined
   const there = useApprovedThere(surface.task)
   const editingProps = editing ? { placeholder: "", onCancel: () => setEditing(null) } : {}
 
@@ -222,11 +177,9 @@ export function DecisionCard({
         handleDecisionKeyDown({
           event,
           locked,
-          hasCall,
           options: item.answers.options,
           onPrevious,
           onNext,
-          onPick: pick,
           onChoose: choose,
         })
       }
@@ -242,19 +195,19 @@ export function DecisionCard({
       />
       <div className="qbc-question">
         <DecisionIntro item={item} stepLabel={meta.stepLabel} who={who} stopped={stopped} />
-        <DecisionMedia item={item} surface={surface} />
         <ChoiceList
           choices={meta.choices}
-          recommended={meta.recommended}
+          recommended={[]}
           grade={1}
           theme={surface.theme}
           idPrefix={`decision-${item.id}`}
-          onChoose={(n) => (hasCall ? pick(n) : choose(meta.kinds[n] ?? "agree"))}
+          onChoose={(n) => {
+            const kind = item.answers.options[n]
+            if (kind !== undefined) choose(kind)
+          }}
           disabled={locked}
           readOnly={there}
-          markdown={hasCall}
-          label={hasCall ? "Your call" : "Choices"}
-          testId={hasCall ? "focus-choice" : "decision-choice"}
+          testId="decision-choice"
         />
         {there ? (
           <OutsideDecide agent={who} />
@@ -270,12 +223,12 @@ export function DecisionCard({
             onFiles={(nextFiles) => writeDraft(key, { files: nextFiles, writing: true })}
             busy={locked}
             error={problem}
-            submit={() => void deliver(ownKind)}
+            submit={() => void deliver(editing ?? WORDS)}
             sendLabel={composer.sendLabel}
             {...editingProps}
           />
         )}
-        <DecisionFoot foot={foot} hasCall={hasCall} />
+        <div className="qbc-help">{foot}</div>
       </div>
     </section>
   )

@@ -4,18 +4,11 @@
 
 import { basename, join, relative } from "node:path"
 import type { Ctx } from "../../../ctx.ts"
-import { securityScansModeOf } from "../../config.ts"
-import { scanKindsOf, securityScansWith, taskParameters } from "../../factory/task-settings.ts"
-import { buildBase } from "../../git/base.ts"
-import { type SecondFiles, secondFiles } from "../../git/second-code.ts"
-import { taskChange } from "../../git/task-change.ts"
+import type { SecondFiles } from "../../git/second-code.ts"
 import { taskCommitDiff } from "../../git/task-diff.ts"
 import { type WorkflowProjection, workflowChanges } from "../../git/workflow-changes.ts"
 import type { Task } from "../../task/store.ts"
 import { type ScanOptions, type ScanResult, scanChanges } from "./scan.ts"
-import { scanSettings } from "./settings.ts"
-
-export { agentControlChanges, keptAgentControls } from "./task-scan-controls.ts"
 
 export type TaskScans = {
   at: number
@@ -43,29 +36,6 @@ export async function changedByBuild(ctx: Ctx, task: Task): Promise<BuildChanges
       (path) => path !== "" && (own === "" || !path.startsWith(`${own}/`)),
     ),
     owned,
-  }
-}
-
-/** Committed, working-tree, and untracked paths for Verify's security scans (matching deterministic Verify). */
-export async function scanPathsForTask(ctx: Ctx, task: Task): Promise<string[]> {
-  const [changed, base] = await Promise.all([
-    changedByBuild(ctx, task).catch(() => ({ paths: [] as string[] })),
-    buildBase(ctx, task).catch(() => null),
-  ])
-  const diff = await taskChange(ctx, task, base)
-  const own = relative(task.repoRoot, task.dir).replaceAll("\\", "/")
-  return [...new Set([...changed.paths, ...diff.allFiles])]
-    .filter((path) => path !== "" && (own === "" || !path.startsWith(`${own}/`)))
-    .sort((a, b) => a.localeCompare(b))
-}
-
-/** Settings › Security scans with the task's pinned mode and per-scanner choices laid over them. */
-async function taskScanSettings(ctx: Ctx, task: Pick<Task, "runtimeDir">) {
-  const params = await taskParameters(ctx, task)
-  const base = await scanSettings(ctx)
-  return {
-    settings: securityScansWith(base, params),
-    only: scanKindsOf(params, securityScansModeOf({ securityScans: base })),
   }
 }
 
@@ -109,28 +79,6 @@ export async function scanEverywhere(
   return all
 }
 
-/** Scans what the task changed (committed, working-tree, and untracked files) and keeps the record; never throws, never fails the checks. */
-export async function runTaskScans(ctx: Ctx, task: Task): Promise<TaskScans | null> {
-  try {
-    const { settings, only } = await taskScanSettings(ctx, task)
-    const head = (await ctx.git.run(task.repoRoot, ["rev-parse", "HEAD"])).stdout.trim()
-    const paths = await scanPathsForTask(ctx, task)
-    const base = await buildBase(ctx, task).catch(() => null)
-    const own = { root: task.repoRoot, paths, base }
-    const results = await scanEverywhere(ctx, own, await secondFiles(ctx, task), {
-      advisories: settings.advisories,
-      off: securityScansModeOf({ securityScans: settings }) === "off",
-      ...(only ? { only } : {}),
-    })
-    const record: TaskScans = { at: ctx.clock.now(), head, results }
-    await ctx.fs.mkdir(task.runtimeDir)
-    await ctx.fs.atomicWrite(recordPath(task), `${JSON.stringify(record, null, 2)}\n`)
-    return record
-  } catch {
-    return null
-  }
-}
-
 /** Keeps what `verify` scanned, or could not, unless `check all` recorded its scans of this commit. */
 export async function keepVerifyScans(
   ctx: Ctx,
@@ -160,41 +108,4 @@ export async function readTaskScans(
   } catch {
     return null
   }
-}
-
-/** A selected commit is reviewed in full and never replaces the previous task-slice scans. */
-export async function candidateScans(
-  ctx: Ctx,
-  task: Task,
-  candidate: { id: string; head: string },
-): Promise<TaskScans> {
-  const path = join(task.runtimeDir, `review-candidate-${candidate.id}-scans.json`)
-  if (await ctx.fs.exists(path)) {
-    const previous = JSON.parse(await ctx.fs.readFile(path)) as TaskScans
-    if (previous.candidate === candidate.id && previous.head === candidate.head) return previous
-    throw new Error("The saved candidate security receipt is invalid.")
-  }
-  const listed = await ctx.git.run(task.repoRoot, [
-    "ls-files",
-    "-z",
-    "--",
-    ".",
-    ":(exclude)docs/plans/**",
-  ])
-  if (listed.code !== 0)
-    throw new Error("Could not inventory the selected commit for security review.")
-  const { settings, only } = await taskScanSettings(ctx, task)
-  const results = await scanChanges(ctx, task.repoRoot, listed.stdout.split("\0").filter(Boolean), {
-    advisories: settings.advisories,
-    off: !settings.enabled,
-    ...(only ? { only } : {}),
-  })
-  const head = await ctx.git.run(task.repoRoot, ["rev-parse", "HEAD"], { fresh: true })
-  if (head.code !== 0 || head.stdout.trim() !== candidate.head)
-    throw new Error(
-      "The selected commit moved during security checks. Choose the current candidate again.",
-    )
-  const record = { at: ctx.clock.now(), head: candidate.head, candidate: candidate.id, results }
-  await ctx.fs.atomicWrite(path, `${JSON.stringify(record)}\n`, { mode: 0o600 })
-  return record
 }

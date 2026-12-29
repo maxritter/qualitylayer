@@ -243,7 +243,7 @@ blueprint:
       displayName: Plan
       worker: lead
       prompt: { file: stages/plan.md }
-      outputs: The agreement with Done means, the page the person decides on, and the agents' file with the project checks.
+      outputs: The agreement with Done means and the project checks, and the page the person decides on.
       gates:
         plan:
           prompt: Review what will be built, what changes and for whom, and how it works.
@@ -273,8 +273,8 @@ blueprint:
       displayName: Implement
       worker: lead
       prompt: { file: stages/implement.md }
-      inputs: The approved Plan and its agents' file.
-      outputs: The built change in the working tree, with its steps and what was decided while building.
+      inputs: The approved Plan.
+      outputs: The built and tested change in the working tree.
       to: verify
       x-qualitylayer:
         surface: build

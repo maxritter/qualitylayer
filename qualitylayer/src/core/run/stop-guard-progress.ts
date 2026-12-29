@@ -4,7 +4,6 @@ import { createHash } from "node:crypto"
 import { readFileSync, statSync } from "node:fs"
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
-import { agentFileOf } from "../docs/names.ts"
 import { readGate } from "../gate/gate.ts"
 import { ownEditTimes } from "../git/session-edits.ts"
 import { openQuestion } from "../task/question.ts"
@@ -89,9 +88,9 @@ async function hashWorkingTree(
 }
 
 /**
- * Rich, fast (<100ms), timestamp-normalized progress fingerprint across task docs, agent cards,
- * review/check records, gate/question state, and dirty working-tree files. `record` is all of it but
- * the working tree: what the workflow itself knows of the task.
+ * Rich, fast (<100ms), timestamp-normalized progress fingerprint across task docs, review and check
+ * records, gate/question state, and dirty working-tree files. `record` is all of it but the working
+ * tree: what the workflow itself knows of the task, and what its sessions edited.
  *
  * With a command of its own still open, a file that only grew may be that command's output: then the
  * files count by name, and by their contents only where the task's sessions edited them. `work` is that
@@ -119,25 +118,19 @@ export async function richWorkflowProgress(
   await hashOptionalFiles(
     ctx,
     task.dir,
-    [
-      agentFileOf("plan"),
-      agentFileOf("verify"),
-      "reviews/plan.md",
-      "reviews/verify.md",
-      "records/checks.md",
-      "records/final-checks.md",
-    ],
+    ["reviews/plan.md", "reviews/verify.md", "records/checks.md"],
     digest,
   )
-  const record = digest.copy().digest("hex")
-  const edited = backgroundOpen
-    ? await ownEditTimes(ctx, { id: task.repoId }, task.slug).catch(() => new Map<string, number>())
-    : null
-  await hashWorkingTree(ctx, task.repoRoot, digest, (path) => edited === null || edited.has(path))
-  const work = createHash("sha256").update(JSON.stringify([...(edited ?? [])]))
-  hashChangedFiles(
-    [...(edited?.keys() ?? [])].map((path) => join(task.repoRoot, path)),
-    work,
+  const edited = await ownEditTimes(ctx, { id: task.repoId }, task.slug).catch(
+    () => new Map<string, number>(),
   )
-  return { record, fingerprint: digest.digest("hex"), work: work.digest("hex") }
+  const edits = createHash("sha256").update(JSON.stringify([...edited]))
+  hashChangedFiles(
+    [...edited.keys()].map((path) => join(task.repoRoot, path)),
+    edits,
+  )
+  const work = edits.digest("hex")
+  const record = digest.copy().update(`edits:${work}`).digest("hex")
+  await hashWorkingTree(ctx, task.repoRoot, digest, (path) => !backgroundOpen || edited.has(path))
+  return { record, fingerprint: digest.digest("hex"), work }
 }

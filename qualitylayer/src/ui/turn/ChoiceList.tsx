@@ -9,15 +9,8 @@
 
 import { type ReactNode, useState } from "react"
 import type { QuestionChoice } from "../../core/task/question.ts"
-import {
-  type ChoiceMulti,
-  type ChoiceRowData,
-  InteractiveChoiceRow,
-  Thumbnail,
-} from "./ChoiceListRows.tsx"
+import { type ChoiceMulti, type ChoiceRowData, InteractiveChoiceRow } from "./ChoiceListRows.tsx"
 import "./choice-list.css"
-
-export { Thumbnail }
 
 /** A fact as the card lists it: "Tests run on: main's runtime" is a term and its value. */
 function factParts(fact: string): { term?: string; value: string } {
@@ -53,8 +46,6 @@ type ChoiceListProps = {
   inOrder?: boolean
   /** The choice that is the answer now (Change on a receipt): marked with a check. */
   chosen?: number | undefined
-  /** The labels are Markdown (a Plan call's options carry `code` and **bold**). */
-  markdown?: boolean
   /** Draws the screen a choice names in its `artifact`, under its facts; without it no choice shows one. */
   screen?: ((reference: string) => ReactNode) | undefined
 }
@@ -102,7 +93,6 @@ export function ChoiceList({
   label,
   inOrder = true,
   chosen,
-  markdown = false,
   screen,
 }: ChoiceListProps) {
   const rows = rowsOf(choices, recommended, grade, inOrder, screen !== undefined)
@@ -131,7 +121,6 @@ export function ChoiceList({
             testId={testId}
             disabled={disabled}
             readOnly={readOnly}
-            markdown={markdown}
             isOpen={isOpenAt(row)}
             screen={screen}
             onFlip={() => flip(row)}

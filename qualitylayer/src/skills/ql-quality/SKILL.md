@@ -58,7 +58,7 @@ pinned tools: Betterleaks (secrets), OSV-Scanner (known-vulnerable and malicious
 lockfile changed), zizmor (GitHub workflows) and OpenGrep with QualityLayer's own rules (request
 input reaching a shell, query, file path or outgoing request in JavaScript, TypeScript and Python).
 `--secrets`, `--dependencies`, `--workflows` and `--code` narrow it. Turn-end hooks run the secrets
-scan on edited files; Verify's `check all` runs all four on the task's changes.
+scan on edited files; `qualitylayer done` runs all four on the task's changes.
 
 - A finding is a candidate, not a verdict: read its source, fix a real problem, and say why in one
   line when it is not one. Rotate a real secret; moving it is not enough.

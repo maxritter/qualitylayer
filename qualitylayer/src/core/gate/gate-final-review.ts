@@ -5,7 +5,7 @@ import { dropWakes } from "../run/pending-wake.ts"
 import { closingReadyPath, shipStatePath } from "../ship/closing-record.ts"
 import { isArchived } from "../task/archive.ts"
 import { appendEvent, patchReadme, readEvents, type Task } from "../task/store.ts"
-import { readAssignment, verificationContextRevision } from "../verification.ts"
+import { verificationContextRevision } from "../verification.ts"
 import { buildFinalGate } from "./final-review-build.ts"
 import { approvalOver, approvalPhase, freshFinalContext, reviewPhase } from "./gate-phase.ts"
 import { FINAL, type GateFile, gateKey, readGate, writeGate } from "./gate-types.ts"
@@ -87,12 +87,7 @@ async function canRefreshFinalReview(
   if ((await reviewPhase(ctx, task)) !== "review") return false
   const approved = stored?.target === FINAL && stored.settled && stored.decision === "approved"
   if (approved && !(await approvalOver(ctx, task, stored))) return false
-  const handed = await readAssignment(ctx, task)
-  if (handed === null || handed.result === "pass") return true
-  const events = await readEvents(ctx, task)
-  const lastResult = events.findLast((event) => event.event === "verify_result")
-  // A reviewer handed out before none was due: the recorded checks are the pass.
-  return lastResult?.passed === true && lastResult.independent === false
+  return true
 }
 
 function shouldReusePrevious(previous: GateFile | null, sameReview: boolean): boolean {

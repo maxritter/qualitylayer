@@ -1,92 +1,16 @@
-// Approved check command lookup (`commandsFor`) and detached worker spawning (`startCheck`).
+// The project checks the Plan names, and the ones its approval covers.
 
-import { spawn } from "node:child_process"
-import { randomUUID } from "node:crypto"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
-import { type CheckProgress, checkProgressPath, writeCheckProgress } from "./check-progress.ts"
-import { type CheckScope, initialProgress, scopeName } from "./checks-runner.ts"
-import {
-  type ApprovedCommands,
-  projectChecks,
-  sliceCommands,
-  taskCommands,
-} from "./docs/commands.ts"
-import { allTasks } from "./docs/outline.ts"
-import { readCards } from "./docs/outline-files.ts"
+import { projectChecks } from "./docs/commands.ts"
 import { readBaseline } from "./gate/baseline.ts"
-import { pidAlive, selfCommand } from "./self.ts"
 import { planDetailsText, type Task } from "./task/store.ts"
 
-function sliceOrTaskCommands(
-  outline: Awaited<ReturnType<typeof readCards>>,
-  approved: ApprovedCommands | undefined,
-  scope: Exclude<CheckScope, { kind: "all" }>,
-): Result<{ now: string[]; approved: string[] | null }> {
-  if (scope.kind === "slice") {
-    const slice = outline.slices.find((s) => s.n === scope.n)
-    return slice === undefined
-      ? err({ code: "bad_args", message: `the Plan has no slice ${scope.n}` })
-      : ok({ now: sliceCommands(slice), approved: approved?.slices[String(scope.n)] ?? null })
-  }
-  const card = allTasks(outline).find((t) => t.id.toUpperCase() === scope.id.toUpperCase())
-  return card === undefined
-    ? err({ code: "bad_args", message: `the Plan has no task ${scope.id}` })
-    : ok({ now: taskCommands(card), approved: approved?.tasks[card.id] ?? null })
-}
-
-/** The commands the Plan names for a scope now, and the ones the approval covered. */
 export async function commandsFor(
   ctx: Ctx,
   task: Task,
-  scope: CheckScope,
 ): Promise<Result<{ now: string[]; approved: string[] | null }>> {
   const details = await planDetailsText(ctx, task)
   if (details === null) return err({ code: "no_task", message: "the task has no Plan yet" })
-  const outline = await readCards(ctx, task.dir)
-  const approved: ApprovedCommands | undefined = (await readBaseline(ctx, task))?.commands
-  if (scope.kind === "all")
-    return ok({ now: projectChecks(details), approved: approved?.all ?? null })
-  return sliceOrTaskCommands(outline, approved, scope)
-}
-
-/** Start the same CLI as a detached worker; it records progress even after the starter exits. */
-export async function startCheck(
-  ctx: Ctx,
-  task: Task,
-  scope: CheckScope,
-): Promise<Result<{ check: string; running: true; wait: string }>> {
-  const commands = await commandsFor(ctx, task, scope)
-  if (!commands.ok) return commands
-  if (commands.data.now.length === 0)
-    return err({ code: "bad_args", message: `${scopeName(scope)} names no command to run` })
-  const check = randomUUID()
-  const progress = initialProgress(ctx, check, scopeName(scope), commands.data.now)
-  await writeCheckProgress(ctx, task, progress)
-  const args =
-    scope.kind === "all"
-      ? [scope.kind]
-      : scope.kind === "slice"
-        ? ["slice", String(scope.n)]
-        : ["task", scope.id]
-  const [exe, ...rest] = selfCommand(["check", ...args, "--worker", check])
-  const child = spawn(exe ?? process.execPath, rest, {
-    cwd: task.repoRoot,
-    detached: true,
-    windowsHide: true,
-    stdio: "ignore",
-    env: { ...process.env, QUALITYLAYER_HOME: ctx.home, QUALITYLAYER_TASK: task.slug },
-  })
-  child.on("error", () => {
-    /* a missing worker is reconciled through progress */
-  })
-  child.unref()
-  const deadline = ctx.clock.now() + 2000
-  while (child.pid && pidAlive(child.pid) && ctx.clock.now() < deadline) {
-    const current = JSON.parse(
-      await ctx.fs.readFile(checkProgressPath(task, check)),
-    ) as CheckProgress
-    if (current.pid === child.pid) break
-    await ctx.clock.sleep(20)
-  }
-  return ok({ check, running: true, wait: "qualitylayer next" })
+  const approved = (await readBaseline(ctx, task))?.commands?.all ?? null
+  return ok({ now: projectChecks(details), approved })
 }

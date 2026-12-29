@@ -2,8 +2,8 @@
 // QualityLayer inside Claude Code. It asks the CLI (`qualitylayer status --json --session <id>`) for
 // the task this session works on, and on a slower clock (`status --json --board`) for every other
 // QualityLayer task: what needs the person, what agents run, the open pull requests. It draws what
-// comes back: a slim band above the prompt, a pane with the stage track, the build's progress and
-// All tasks, and toasts. It never approves, never writes a task file and never blocks a tool call.
+// comes back: a slim band above the prompt, a pane with the stage track and All tasks, and
+// toasts. It never approves, never writes a task file and never blocks a tool call.
 // Besides the reads it starts one background `pr read --stale`, which refreshes the pull request
 // records every session shares. It sets no status line: the user's own stays theirs.
 
@@ -11,13 +11,13 @@ import { atom, read, update } from 'claude-code'
 import type { Register, Timer } from 'claude-code'
 import type { BoardPartKey, SessionUse, Snapshot } from '../types'
 import { BOARD_TIMEOUT_MS, PANE, PR_READ_TIMEOUT_MS, PR_STALE_MS, STATUS_TIMEOUT_MS } from './atoms'
-import { drawBand } from './band'
+import { drawBand, drawFailedBand } from './band'
 import { bandLine } from './band-line'
 import { boardFrom, hasStalePr, type BoardControl } from './board-model'
 import { modelName, sessionId, themeSetting, useWords } from './session-use'
 import { paletteOf } from './palette'
 import { drawPaneContent } from './pane'
-import { failureWords, parseStatusReport, progressCueAction, statusToastMessages, type CueControl } from './status'
+import { failureWords, gateToast, parseStatusReport, type ReadControl } from './status'
 
 export { boardFrom }
 
@@ -27,7 +27,6 @@ const use = atom({ plugin: 'qualitylayer', key: 'use' } as const, null)
 const folds = atom({ plugin: 'qualitylayer', key: 'folds' } as const, [])
 const error = atom({ plugin: 'qualitylayer', key: 'error' } as const, null)
 const theme = atom({ plugin: 'qualitylayer', key: 'theme' } as const, null)
-const progressCue = atom({ plugin: 'qualitylayer', key: 'progressCue' } as const, null)
 
 // The installer writes the path of the binary it installed in place of the placeholder.
 const BIN: string = "{{QUALITYLAYER_BIN}}"
@@ -52,13 +51,7 @@ async function runFor($: any, argv: string[], ms: number): Promise<any> {
   }
 }
 
-async function clearCue($: any, cues: CueControl): Promise<void> {
-  cues.timer?.cancel()
-  cues.timer = null
-  await update($, progressCue, () => null)
-}
-
-async function runStatusCommand($: any, id: string, cues: CueControl): Promise<any | null> {
+async function runStatusCommand($: any, id: string, reads: ReadControl): Promise<any | null> {
   let deadline: Timer | null = null
   const timedOut = Symbol()
   const timeout = new Promise<typeof timedOut>(resolve => {
@@ -71,67 +64,45 @@ async function runStatusCommand($: any, id: string, cues: CueControl): Promise<a
     deadline?.cancel()
   }
   if (run === timedOut) {
-    if (cues.lastGoodSession !== id || (await sessionId($)) !== id) throw new Error('status timed out')
-    cues.lastGoodSession = null
+    if (reads.lastGoodSession !== id || (await sessionId($)) !== id) throw new Error('status timed out')
+    reads.lastGoodSession = null
     return null
   }
   if (run.exitCode !== 0) throw new Error(failureWords(run))
   return run
 }
 
-async function applyProgressCue(
-  $: any,
-  cues: CueControl,
-  state: { before: Snapshot | null; next: Snapshot | null; wasFailed: boolean },
-): Promise<void> {
-  const action = progressCueAction(cues, state)
-  if (action === 'clear') {
-    await clearCue($, cues)
-    return
-  }
-  if (action === 'keep' || state.next === null) return
-  cues.timer?.cancel()
-  const version = ++cues.version
-  await update($, progressCue, () => ({ task: state.next!.task.id, version }))
-  cues.timer = $.clock.after(900, () => {
-    void update($, progressCue, current => (current?.version === version ? null : current))
-  })
-}
-
-async function refreshFromCli($: any, cues: CueControl): Promise<void> {
+async function refreshFromCli($: any, reads: ReadControl): Promise<void> {
   const id = await sessionId($)
   if (id === '') throw new Error('session id unavailable')
-  const run = await runStatusCommand($, id, cues)
+  const run = await runStatusCommand($, id, reads)
   if (run === null) return
   const next = parseStatusReport(run.stdout)
   const before = await read($, snapshot)
-  const wasFailed = (await read($, error)) !== null
-  await applyProgressCue($, cues, { before, next, wasFailed })
   const setting = await themeSetting($)
   if (setting !== (await read($, theme))) await update($, theme, () => setting)
   await update($, snapshot, () => (next === null ? null : { ...next, boundSession: id }))
   await update($, error, () => null)
-  cues.ready = true
-  cues.lastGoodSession = id
-  if (next !== null) for (const msg of statusToastMessages(before, next)) $.ui.toast(msg)
+  reads.lastGoodSession = id
+  const toast = next === null ? null : gateToast(before, next)
+  if (toast !== null) $.ui.toast(toast)
 }
 
-async function refresh($: any, cues: CueControl): Promise<void> {
-  if (cues.refreshing) return
-  cues.refreshing = true
+async function refresh($: any, reads: ReadControl): Promise<void> {
+  if (reads.refreshing) return
+  reads.refreshing = true
   try {
-    await refreshFromCli($, cues)
+    await refreshFromCli($, reads)
   } catch (failure) {
-    cues.lastGoodSession = null
+    reads.lastGoodSession = null
     try {
-      await clearCue($, cues)
       await update($, snapshot, () => null)
       await update($, error, () => `qualitylayer status failed (${String((failure as Error)?.message ?? failure)})`)
     } catch {
       // nothing left to draw it with
     }
   } finally {
-    cues.refreshing = false
+    reads.refreshing = false
   }
 }
 
@@ -196,7 +167,6 @@ async function renderAbovePrompt($: any, e: any, next: any, ownLine: boolean) {
   if (e.props.hasSurvey) return next(e)
   const now = await read($, snapshot)
   const failed = await read($, error)
-  const cue = await read($, progressCue)
   const session = await read($, use)
   const ui = $.ui.resolve(e) as any
   const palette = paletteOf(await read($, theme))
@@ -206,10 +176,10 @@ async function renderAbovePrompt($: any, e: any, next: any, ownLine: boolean) {
     return below === null || below === undefined ? mine : <ui.Box flexDirection="column">{mine}{below}</ui.Box>
   }
   if (failed !== null) {
-    return withBelow(drawBand(() => openPane($), { ui, palette, line: { text: 'Status unavailable', extras: [], turn: 'failed' }, snap: null, width, cue: false, isWorking: false, failed: true }))
+    return withBelow(drawFailedBand(() => openPane($), { ui, palette, width }))
   }
   if (now === null || (now as Snapshot & { boundSession?: string }).boundSession !== (await sessionId($))) return next(e)
-  return withBelow(drawBand(() => openPane($), { ui, palette, line: bandLine(now), snap: now, width, cue: cue?.task === now.task.id, isWorking: e.props.isWorking, use: ownLine ? null : useWords(session) }))
+  return withBelow(drawBand(() => openPane($), { ui, palette, line: bandLine(now), snap: now, width, isWorking: e.props.isWorking, use: ownLine ? null : useWords(session) }))
 }
 
 async function renderPane($: any, e: any) {
@@ -234,8 +204,8 @@ async function renderPane($: any, e: any) {
   return drawPaneContent(kit, state, actions)
 }
 
-export const register: Register = (on, options) => {
-  const cues: CueControl = { enabled: options.progressCue !== false, ready: false, timer: null, version: 0, refreshing: false, lastGoodSession: null }
+export const register: Register = on => {
+  const reads: ReadControl = { refreshing: false, lastGoodSession: null }
   const boards: BoardControl = { reading: false, prReading: false, prReadAt: 0 }
   // One timer each for the module's life: `session.start` fires again after /clear and on a resume.
   let timer = false
@@ -244,13 +214,13 @@ export const register: Register = (on, options) => {
   on('session.start', async ($, e, next) => {
     await $.command.register({ name: 'task-pane', description: 'Show the QualityLayer task beside the transcript' })
     await readUse($)
-    await refresh($, cues)
+    await refresh($, reads)
     // Nobody waits for the board: the session starts with its own task's band at once.
     void refreshBoard($, boards)
     if (!timer) {
       timer = true
       $.clock.every(REFRESH_MS, () => {
-        void refresh($, cues)
+        void refresh($, reads)
       })
       $.clock.every(BOARD_MS, () => {
         void refreshBoard($, boards)
@@ -261,7 +231,7 @@ export const register: Register = (on, options) => {
 
   on('turn.complete', async ($, e, next) => {
     const result = await next(e)
-    await refresh($, cues)
+    await refresh($, reads)
     return result
   })
 
@@ -272,7 +242,7 @@ export const register: Register = (on, options) => {
   })
 
   on('command.run', { command: 'task-pane' }, async $ => {
-    await refresh($, cues)
+    await refresh($, reads)
     await openPane($)
     return { text: 'QualityLayer pane opened.' }
   })

@@ -1,4 +1,4 @@
-// `factory complete`: a factory's own stage ends. The agent says it is done; QualityLayer runs the
+// `done` in a factory's own stage: it ends. The agent says it is done; QualityLayer runs the
 // stage's checks on the code as it is and reads the reviews its reviewers recorded, and the result
 // decides where the run goes. The agent never supplies a result.
 
@@ -45,11 +45,11 @@ async function stageAtWork(ctx: Ctx, task: Task, attemptId?: string): Promise<Re
     return refused(`${stage.displayName} is the stage at work.`, [
       {
         what: "its current attempt",
-        move: `qualitylayer factory complete --attempt ${attempt.attemptId}`,
+        move: `qualitylayer done --attempt ${attempt.attemptId}`,
       },
     ])
   if (standardSurface(stage))
-    return bad("Use the task's Plan, build or Verify command for this stage.")
+    return bad("This stage is the task's Plan, build or Verify, not one of the factory's own.")
   return ok({ run, stage, attempt })
 }
 
@@ -80,10 +80,11 @@ async function reviewResults(
               : `${reviewLabel(review)}: no verdict on this code`,
           move:
             state === "at-work"
-              ? "let it finish; if it stopped, qualitylayer verify judge hands it out again"
-              : "qualitylayer verify judge",
+              ? "let it finish; if it stopped, start a fresh one with the same brief"
+              : "qualitylayer done",
         },
     ),
+    "review_pending",
   )
 }
 

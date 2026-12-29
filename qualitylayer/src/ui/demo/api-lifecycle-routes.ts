@@ -63,29 +63,6 @@ function applyPushFix(task: TaskDetail, onChange: () => void) {
   return { pushed: true as const, branch: life.branch, pullRequest: task.pullRequest }
 }
 
-function applyProfile(
-  task: TaskDetail,
-  profile: Parameters<Api["putProfile"]>[1],
-  onChange: () => void,
-) {
-  const words = (task.overrides ?? []).filter((w) => w !== "+small" && w !== "-small")
-  task.overrides = [...words, profile === "small" ? "+small" : "-small"]
-  const intake = task.intake
-    ? {
-        ...task.intake,
-        pick: profile,
-        chosen: true,
-        reason:
-          profile === "small"
-            ? task.intake.reason
-            : "You chose the full workflow. The change fits a small one.",
-      }
-    : null
-  task.intake = intake
-  onChange()
-  return { intake }
-}
-
 function readLandingDiff(task: TaskDetail) {
   const landing = task.landing
   const from = landing?.approvedHead ?? ""
@@ -253,8 +230,6 @@ export function buildLifecycleRoutes(deps: DemoLifecycleDeps) {
       onChange()
       return { archived, disposition: { created: task.created, runs: [] } }
     },
-    putProfile: async (id: string, profile: Parameters<Api["putProfile"]>[1]) =>
-      applyProfile(get(id), profile, onChange),
     viewing: async (): Promise<undefined> => undefined,
     openFile: async (_id: string, _file: string, how?: string): Promise<undefined> => {
       if (how !== "folder") throw new Error("The demo has no files on your computer.")

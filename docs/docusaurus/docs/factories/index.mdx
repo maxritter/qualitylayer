@@ -7,7 +7,7 @@ mdx:
 
 import { Card, CardGroup, Steps, Step, NextSteps } from "@site/src/components/kit";
 
-A factory is a YAML file in your repository, or on your computer [for every repository](/docs/factories/authoring#personal). It names the stages a change goes through, the checks and reviews between them, and where you approve. The **Standard factory** (`Plan → Implement → Verify`) needs no file; for anything else, start from a blueprint.
+A factory is a YAML file in your repository, or on your computer [for every repository](/docs/factories/authoring#personal). It names the stages a change goes through, the checks and reviews between them, and where you approve. The **Standard factory** (`Plan → Implement → Verify`) needs no file; for anything else, start from a blueprint. Your agent ends every stage the same way, with `qualitylayer done`: QualityLayer then runs that stage's checks and reviews and names the next one.
 
 ## Standard vs custom factories {#standard-vs-custom}
 
@@ -79,7 +79,7 @@ To review someone's pull request, choose **+ New › Review**, name it and pick 
 
 ## One factory for features and bug fixes {#one-factory}
 
-`when:` rules decide per change which stages, check steps and reviews run, so one file handles a feature and a bug fix. In a copy of **Feature delivery** (`delivery`), these lists replace the existing checks and parallel reviews; keep the entries you still need.
+`when:` rules decide per change which stages, checks and reviews run, so one file handles a feature and a bug fix. In a copy of **Feature delivery** (`delivery`), these lists replace the existing checks and parallel reviews; keep the entries you still need.
 
 ```yaml
 x-qualitylayer:
@@ -114,7 +114,7 @@ blueprint:
 
 | Key | Where | What it does |
 | --- | --- | --- |
-| `when` | stage, check step, review | `changed`, `notChanged`, `{ param, is }`, nested `all` / `any`; no model call. A step whose rule does not hold is **not needed**, never passed |
+| `when` | stage, check, review | `changed`, `notChanged`, `{ param, is }`, nested `all` / `any`; no model call. A check whose rule does not hold is **not needed**, never passed |
 | `guardrails` | stage | `maxAttempts`, `maxMinutes`, `onExceed: pause-human \| fail \| skip`, so a stage cannot circle. `pause-human` is for stages without a gate of their own |
 | `parallel`, `concurrency` | check suite | Run independent checks at once, up to `concurrency.max` |
 

@@ -1,5 +1,5 @@
 // Runs a factory's check suite on the code as it is. Built-in checks come from the runner
-// `qualitylayer verify` uses (builtin-checks.ts), a block runs its own script, and a factory its own
+// `qualitylayer done` uses (builtin-checks.ts), a block runs its own script, and a factory its own
 // commands. Every step ends in one record that says what happened; a tool that is missing is recorded
 // as not run, never as passed.
 

@@ -9,12 +9,6 @@ import { pullRequestBodyFile } from "./pr-body.ts"
 import { publicTitle } from "./publish-text.ts"
 import { ghInstalled } from "./pull-request-run.ts"
 
-/** The branch's head is on a remote: a teammate can read it there. */
-export async function branchPushed(ctx: Ctx, task: Pick<Task, "repoRoot">): Promise<boolean> {
-  const remote = await ctx.git.run(task.repoRoot, ["branch", "-r", "--contains", "HEAD"])
-  return remote.code === 0 && remote.stdout.trim() !== ""
-}
-
 /** The address that opens a pull request for `branch` on the origin's host, when the host is GitHub. */
 export async function compareUrl(
   ctx: Ctx,

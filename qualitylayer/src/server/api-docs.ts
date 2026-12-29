@@ -4,7 +4,6 @@ import { activeChatHelpers } from "../core/chat/build.ts"
 import { currentChat } from "../core/chat/documents.ts"
 import { promoteChat } from "../core/chat/promote.ts"
 import { readConfig } from "../core/config.ts"
-import { validateDoc } from "../core/docs/validate.ts"
 import { artifactPath } from "../core/docs/visuals.ts"
 import { ownValue } from "../core/own-value.ts"
 import { HTML_ORIGINAL } from "../core/task/adoption-page.ts"
@@ -134,20 +133,7 @@ async function readDocument(ctx: Ctx, task: Task, name: string) {
   const regular = archivedDoc || original || AGENT_NAME.test(name) || PLAIN_WORKSPACE_DOC.test(name)
   const loaded = await loadDocumentText(ctx, task, name, regular)
   if (!loaded.ok) return loaded
-  const markdown = wrapMermaidDocument(name, loaded.data)
-  const report = regular
-    ? null
-    : await validateDoc(ctx, task.dir, name, { runtimeDir: task.runtimeDir })
-  return ok({
-    name,
-    markdown,
-    validation:
-      report === null
-        ? { valid: true, doc: name, errors: [] }
-        : report.ok
-          ? report.data
-          : { valid: false, doc: name, errors: [] },
-  })
+  return ok({ name, markdown: wrapMermaidDocument(name, loaded.data) })
 }
 
 export async function docContent(ctx: Ctx, id: string, name: string) {

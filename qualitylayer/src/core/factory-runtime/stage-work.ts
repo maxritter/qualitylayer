@@ -1,5 +1,5 @@
 // What a factory's own stage hands its agent: the checks and reviews QualityLayer runs itself, the
-// moves that complete the stage, and what the checks and reviews before it found.
+// move that ends the stage, and what the checks and reviews before it found.
 
 import type { FactoryStageDef, ResolvedFactoryRun } from "../../factory-contracts.ts"
 import type { Move } from "../next/moves.ts"
@@ -11,38 +11,30 @@ export function stageWork(run: ResolvedFactoryRun, stage: FactoryStageDef): stri
   const suite = run.pinnedSpec.suites[stage.suite ?? ""]
   const reviews = (stage.parallel ?? []).flatMap((id) => run.pinnedSpec.reviews[id] ?? [])
   return [
-    ...(reviews.length > 0
-      ? [
-          `Reviews: ${reviews.map(reviewLabel).join(", ")}. \`qualitylayer verify judge\` hands the ones this change needs to fresh reviewers; each records its own verdict.`,
-        ]
-      : []),
     ...(suite
-      ? [
-          `Checks: ${suite.steps.map((step) => step.id).join(", ")}. QualityLayer runs them on the code as it is when you complete the stage; you supply no results.`,
-        ]
+      ? [`Checks QualityLayer runs then: ${suite.steps.map((step) => step.id).join(", ")}.`]
+      : []),
+    ...(reviews.length > 0
+      ? [`Fresh reviewers read it then: ${reviews.map(reviewLabel).join(", ")}.`]
       : []),
   ]
 }
 
-export function stageMoves(stage: FactoryStageDef, attemptId: string): Move[] {
-  const moves: Move[] = []
-  if (stage.parallel?.length)
-    moves.push({
-      command: "qualitylayer verify judge",
-      does: `hand ${stage.displayName}'s reviews to fresh reviewers`,
-      by: "agent",
-    })
-  // A checks or reviews stage has its results; any other says what it produced.
-  const says = stage.surface === "stage" && !stage.suite && !stage.parallel?.length
-  moves.push({
-    command: `qualitylayer factory complete --attempt ${attemptId}${says ? " --output <file>" : ""}`,
-    does: says
-      ? `complete ${stage.displayName}; the Markdown file holds what it found: the next stages read it, and the person where there is no page`
-      : `complete ${stage.displayName}`,
-    by: "agent",
-  })
-  return moves
-}
+/** A stage whose only result is what its agent says it found. */
+export const saysResult = (stage: FactoryStageDef): boolean =>
+  !stage.suite && !stage.parallel?.length
+
+/** `done` for this very attempt: said twice, it never ends the stage after it. */
+export const doneCommand = (stage: FactoryStageDef, attemptId: string): string =>
+  `qualitylayer done --attempt ${attemptId}${saysResult(stage) ? " --output <file>" : ""}`
+
+export const stageMove = (stage: FactoryStageDef, attemptId: string): Move => ({
+  command: doneCommand(stage, attemptId),
+  does: saysResult(stage)
+    ? `once ${stage.displayName} is done; the Markdown file holds what it found, for the next stages and for the person where no page is drawn`
+    : `once ${stage.displayName} is done`,
+  by: "agent",
+})
 
 /**
  * What the checks and reviews right before a stage of the agent's own work reported, a finding that

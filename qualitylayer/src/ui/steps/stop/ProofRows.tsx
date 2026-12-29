@@ -16,6 +16,13 @@ export const PROOF_ID = "stop-proof"
 export const headingOf = (rows: readonly ProofRow[]): string =>
   rows.length > 0 ? PROOF_HEADING : AGREED_HEADING
 
+/** What proves every row alike is said once, above them. */
+function sameBehind(rows: readonly ProofRow[]): string | null {
+  const [first] = rows
+  if (rows.length < 2 || !first?.otherwise) return null
+  return rows.every(({ otherwise }) => otherwise === first.otherwise) ? first.otherwise : null
+}
+
 export function ProofRows({
   rows,
   onOpen,
@@ -23,26 +30,30 @@ export function ProofRows({
   rows: readonly ProofRow[]
   onOpen: (point: number) => void
 }): ReactElement {
+  const same = sameBehind(rows)
   return (
-    <ol className="stop-proof" data-testid="proof-rows">
-      {rows.map((row) => (
-        <li key={row.point}>
-          <button
-            type="button"
-            className="stop-proof-row"
-            data-state={row.state}
-            onClick={() => onOpen(row.point)}
-          >
-            <span className="stop-proof-title">
-              <InlineMarkdown text={row.title} />
-              {row.otherwise ? <small>{row.otherwise}</small> : null}
-            </span>
-            <span className="stop-proof-end">{row.words}</span>
-            <ChevronRightIcon className="size-3.5" aria-hidden="true" />
-          </button>
-        </li>
-      ))}
-    </ol>
+    <>
+      {same ? <p className="stop-dim">{same}</p> : null}
+      <ol className="stop-proof" data-testid="proof-rows">
+        {rows.map((row) => (
+          <li key={row.point}>
+            <button
+              type="button"
+              className="stop-proof-row"
+              data-state={row.state}
+              onClick={() => onOpen(row.point)}
+            >
+              <span className="stop-proof-title">
+                <InlineMarkdown text={row.title} />
+                {row.otherwise && !same ? <small>{row.otherwise}</small> : null}
+              </span>
+              <span className="stop-proof-end">{row.words}</span>
+              <ChevronRightIcon className="size-3.5" aria-hidden="true" />
+            </button>
+          </li>
+        ))}
+      </ol>
+    </>
   )
 }
 

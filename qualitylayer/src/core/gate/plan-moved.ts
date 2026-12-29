@@ -94,7 +94,7 @@ export async function movedSinceApproval(ctx: Ctx, task: Task): Promise<string> 
   if (baseline === null) return ""
   const byUser = await movedByUser(ctx, task, baseline)
   const moved: string[] = []
-  if (byUser.agreed) moved.push("what you agreed (Problem, Scope, Done means)")
+  if (byUser.agreed) moved.push("what you agreed (Done means, what stays out)")
   if (byUser.decided) moved.push(DECIDED_BY_YOU)
   const approved = await readApprovedPlan(ctx, task)
   const plan = (await planNow(ctx, task)) ?? ""

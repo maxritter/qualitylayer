@@ -2,7 +2,6 @@ import { call } from "./http.ts"
 
 export { ApiError } from "./http.ts"
 
-import type { ReviewCandidateInput, ReviewCandidateState } from "../core/review-candidate.ts"
 // The browser side of the localhost API. A browser is signed in by a session cookie (set through a
 // pairing link, see server/sessions.ts) and sends it with every call; the page never holds a key.
 
@@ -36,12 +35,10 @@ import type { PrFix } from "../core/ship/pr-words.ts"
 import type { PublishInput, PublishStep, StepResult } from "../core/ship/publish.ts"
 import type { PublishFacts } from "../core/ship/publish-facts.ts"
 import type { AnswerChange } from "../core/task/question.ts"
-import type { Intake } from "../core/task-flow.ts"
 import type { ToolsStatus } from "../core/tools-status.ts"
 import type { Release } from "../core/update/notes.ts"
 import type { UpdateInfo } from "../core/update/state.ts"
 import type { Viewing } from "../core/viewing.ts"
-import type { ValidationError } from "../ctx.ts"
 import type { HomeFacts } from "../interaction/contracts.ts"
 import type { MemoryApi } from "../memory-contracts.ts"
 import type {
@@ -113,7 +110,6 @@ export type {
   TaskDetail,
   TaskSummary,
   UpdateInfo,
-  ValidationError,
 }
 
 /** What the QualityLayer home holds on disk, with where it is; `partial` when the walk stopped at its budget. */
@@ -134,7 +130,6 @@ export type { DocSections } from "../server/doc-sections-split.ts"
 export type DocPayload = {
   name: string
   markdown: string
-  validation: { valid: boolean; errors: ValidationError[] }
 }
 
 export type FindResult = {
@@ -200,7 +195,7 @@ export type {
 async function readFileDiff(
   id: string,
   path: string,
-  options: DiffReadOptions & { checked?: string; since?: string } = {},
+  options: DiffReadOptions & { checked?: string } = {},
 ): Promise<string> {
   return readDiffPages(({ after, revision }, signal) => {
     const query = new URLSearchParams({
@@ -208,7 +203,6 @@ async function readFileDiff(
       ...(after ? { after } : {}),
       ...(revision ? { revision } : {}),
       ...(options.checked ? { checked: options.checked } : {}),
-      ...(options.since ? { since: options.since } : {}),
     })
     return call<DiffPage>(`/api/tasks/${enc(id)}/changes/file?${query}`, { signal })
   }, options)
@@ -259,13 +253,6 @@ export type AutomationsApi = {
 }
 
 export const api = {
-  reviewCandidates: (id: string) =>
-    call<ReviewCandidateState>(`/api/tasks/${enc(id)}/review-candidate`),
-  selectReviewCandidate: (id: string, input: ReviewCandidateInput) =>
-    call<ReviewCandidateState>(`/api/tasks/${enc(id)}/review-candidate`, {
-      method: "POST",
-      body: JSON.stringify(input),
-    }),
   factoryRecover: (
     id: string,
     input: {
@@ -627,12 +614,6 @@ export const api = {
       return result
     })
   },
-  /** How the task runs, before the Plan is approved: the one choice, Small change or Full workflow. */
-  putProfile: (id: string, profile: "small" | "full") =>
-    call<{ intake: Intake | null }>(`/api/tasks/${enc(id)}/profile`, {
-      method: "PUT",
-      body: JSON.stringify({ profile }),
-    }),
   viewing: (id: string, location: Viewing | { clear: true }, closing = false) => {
     const path = `/api/tasks/${enc(id)}/viewing`
     if (
@@ -765,8 +746,6 @@ export type InstructionsOutcome = { saved: InstructionsText } | { conflict: Inst
 type CandidateMethods = Pick<
   typeof api,
   | "reviewedCode"
-  | "reviewCandidates"
-  | "selectReviewCandidate"
   | "factoryGate"
   | "factoryRecover"
   | "factoryPublish"

@@ -6,7 +6,6 @@ import { submodulesIn } from "../git/entry-revision.ts"
 import { secondChanges } from "../git/implement-repository.ts"
 import { untrackedFiles } from "../git/repo.ts"
 import { taskFiles } from "../git/task-change.ts"
-import { hasReviewCandidate, selectedReviewCandidate } from "../review-candidate.ts"
 import { readmeFrontmatter, type Task } from "../task/store.ts"
 import { digest, fileRevision, savedRevision, savedRevisionPath } from "./build-paths.ts"
 
@@ -140,23 +139,6 @@ export function revisionDigest(base: string) {
   return { write, finish }
 }
 
-async function reviewCandidateRevision(ctx: Ctx, task: Task): Promise<string> {
-  const selected = await selectedReviewCandidate(ctx, task).catch(() => null)
-  return digest(
-    JSON.stringify(
-      selected
-        ? {
-            candidate: selected.id,
-            repository: selected.repo,
-            checkout: selected.choice.checkout,
-            head: selected.choice.head,
-            plan: selected.plan,
-          }
-        : { staleReviewCandidate: task.repoId, task: task.slug },
-    ),
-  )
-}
-
 /** The shorter way to say which uncommitted files count: all but the others', or the task's own. */
 function uncommittedSpecs(own: string[], others: string[]): string[] | null {
   if (others.length > 0 && own.length === 0) return null
@@ -186,8 +168,6 @@ async function resolveScope(ctx: Ctx, task: Task): Promise<RevisionScope> {
  * are surely not the task's (`taskFiles`); workflow records are bound separately.
  */
 export async function buildRevision(ctx: Ctx, task: Task): Promise<string> {
-  if (task.stage === "verify" && (await hasReviewCandidate(ctx, task)))
-    return reviewCandidateRevision(ctx, task)
   const scope = await resolveScope(ctx, task)
   // The Cockpit asks on every refresh, and the diff below runs each file through its diff driver
   // (git-crypt's textconv): the revision is kept by what it was read from, and read again only

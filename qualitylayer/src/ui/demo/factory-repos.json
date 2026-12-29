@@ -5,7 +5,7 @@
       "name": "acme-delivery",
       "description": "For features in this repository. The Plan shows every API change, and the code gets a clean-up, checks and two reviews before Verify.",
       "builtIn": false,
-      "contentDigest": "b1aac3b145af0ad4f42334c1d8fd8c689fa84e1b620fa4612c043c2e762cfdc9",
+      "contentDigest": "a0c984e15b4cb230473676f96e79f7ed03a13d3c2ba362b010b5c1fda616e344",
       "kind": "task",
       "taskTypes": ["feature", "bugfix"],
       "relDir": ".qualitylayer/factories/acme-delivery",
@@ -370,7 +370,7 @@
               "page": {
                 "file": "pages/implement.md",
                 "from": "factory",
-                "text": "# Implement\n\n## Slices\n\n## How to try it (steps)\n\nCommands from a clean checkout.\n\n## Where to look first (files)\n\nAt most five, the ones that carry the change.\n\n## Decided while building\n"
+                "text": "# Implement\n\n## How to try it (steps)\n\nCommands from a clean checkout.\n\n## Where to look first (files)\n\nAt most five, the ones that carry the change.\n\n## Decided while building\n"
               },
               "span": {
                 "file": "factory.yaml",
@@ -650,15 +650,15 @@
         "diagnostics": [],
         "valid": true
       },
-      "treeDigest": "b1aac3b145af0ad4f42334c1d8fd8c689fa84e1b620fa4612c043c2e762cfdc9",
+      "treeDigest": "a0c984e15b4cb230473676f96e79f7ed03a13d3c2ba362b010b5c1fda616e344",
       "files": {
         "factory.yaml": {
           "content": "schemaVersion: \"0.2.0\"\nname: acme-delivery\ndescription: For features in this repository. The Plan shows every API change, and the code gets a clean-up, checks and two reviews before Verify.\nrepositories: []\nworkerDefaults:\n  model: ql/role\n\nx-qualitylayer:\n  profile: 1\n  kind: task\n  parameters:\n    runSecurity:\n      type: boolean\n      label: Security review\n      description: A separate agent also reviews inputs, access and secrets.\n      default: true\n      scope: task\n  checks:\n    suites:\n      pre-pr:\n        label: Pre-PR checks\n        steps:\n          - { use: project-checks, required: true, onFail: loop-to-implement }\n          - { use: qlty, required: true, onFail: loop-to-implement, onUnavailable: warn, with: { failOnNew: true } }\n          - { use: betterleaks, required: true, onFail: loop-to-implement, onUnavailable: warn }\n  reviews:\n    code:\n      component: ql/review/independent\n      label: Code review\n      mode: always\n      worker: reviewer\n      required: true\n      blocking: { severities: [critical, high] }\n    security:\n      component: ql/review/security\n      label: Security review\n      mode: always\n      when: { param: runSecurity, is: true }\n      worker: reviewer\n      required: true\n      blocking: { severities: [critical, high] }\n  pr:\n    forge: github\n    create: { gate: publish, confirm: per-run }\n    merge: never\n  triggers:\n    from: [new-task, board]\n    localActivation: required\n\nblueprint:\n  worker: builder\n  start:\n    to: plan\n  stages:\n    plan:\n      displayName: Plan\n      worker: planner\n      prompt: { file: stages/plan.md }\n      outputs: The Plan with diagrams, mockups, the API changes and Done means.\n      gates:\n        plan:\n          prompt: Review the Plan before code starts.\n          outputs: Approve, or request changes.\n          x-qualitylayer: { kind: approve }\n      to:\n        - stage: plan\n          when: You requested changes to the Plan.\n          x-qualitylayer: { fact: gate.changes-requested, gate: plan }\n        - stage: implement\n          when: You approved the Plan.\n          x-qualitylayer: { fact: gate.approved, gate: plan }\n      x-qualitylayer:\n        surface: plan\n        page: pages/plan.md\n        memory: auto\n    implement:\n      displayName: Implement\n      worker: builder\n      prompt: { file: stages/implement.md }\n      outputs: The built change, with its tests.\n      to: simplify\n      x-qualitylayer: { surface: build, page: pages/implement.md, memory: auto }\n    simplify:\n      displayName: Simplify\n      worker: builder\n      prompt: { file: stages/simplify.md }\n      outputs: The same behavior in less code.\n      to: checks\n      x-qualitylayer: { surface: stage, icon: sparkles, memory: read-only }\n    checks:\n      displayName: Pre-PR Checks\n      worker: builder\n      prompt: { file: stages/checks.md }\n      outputs: A recorded result for every check.\n      to:\n        - stage: implement\n          when: A required check failed.\n          x-qualitylayer: { fact: suite.failed }\n        - stage: reviews\n          when: Every required check passed.\n          x-qualitylayer: { fact: suite.passed }\n      x-qualitylayer:\n        surface: checks\n        runner: ql/local-shell\n        suite: pre-pr\n        loop: { maxRounds: 5, onBlocked: ask }\n        memory: \"off\"\n    reviews:\n      displayName: Parallel Reviews\n      worker: builder\n      prompt: { file: stages/reviews.md }\n      outputs: Findings with file and line, each fixed or answered.\n      to:\n        - stage: implement\n          when: A blocking finding needs a fix.\n          x-qualitylayer: { fact: reviews.blocking }\n        - stage: verify\n          when: No blocking finding is left.\n          x-qualitylayer: { fact: reviews.clear }\n      x-qualitylayer:\n        surface: reviews\n        parallel: [code, security]\n        loop: { maxRounds: 3, onBlocked: ask }\n        memory: read-only\n    verify:\n      displayName: Verify & PR\n      worker: builder\n      prompt: { file: stages/verify.md }\n      outputs: Proof of each Done means point, and the drafted pull request.\n      gates:\n        final:\n          prompt: Review the change and the proof of each Done means point.\n          outputs: Approve, or give feedback for a fix.\n          x-qualitylayer: { kind: approve, final: true }\n        publish:\n          when: You chose to open a pull request.\n          prompt: Show the repository, branch, commits, title and description.\n          outputs: Commit, push and create the pull request, or leave it.\n          x-qualitylayer: { kind: publish, action: pr.create }\n      to:\n        - stage: implement\n          when: You asked for a fix.\n          x-qualitylayer: { fact: gate.changes-requested, gate: final }\n        - stage: end\n          when: You approved the change.\n          x-qualitylayer: { fact: gate.approved, gate: final }\n      x-qualitylayer: { surface: verify, page: pages/verify.md, suite: pre-pr, memory: auto }\n",
           "sha256": "bffe26fb01b46b6f166ef02fac1a713712438329b2d779f1c5955898dc8f6133"
         },
         "pages/implement.md": {
-          "content": "# Implement\n\n## Slices\n\n## How to try it (steps)\n\nCommands from a clean checkout.\n\n## Where to look first (files)\n\nAt most five, the ones that carry the change.\n\n## Decided while building\n",
-          "sha256": "0f48b234e7931853d300c054f505b7ca7ddd4e0cf81fa607f42937be2fa63739"
+          "content": "# Implement\n\n## How to try it (steps)\n\nCommands from a clean checkout.\n\n## Where to look first (files)\n\nAt most five, the ones that carry the change.\n\n## Decided while building\n",
+          "sha256": "81506c4bd2cac3fe2d279278df9cb9cb9dfb7b901e5303b7c576480d7afbd8b9"
         },
         "pages/plan.md": {
           "content": "# Plan\n\nShort enough to read in two minutes.\n\n## Summary\n\nWhat the user gets, in one or two lines.\n\n## Scope (columns: In, Out)\n\nAt most six words an item.\n\n## API changes (block: local/api-diff-card, only if an endpoint changes)\n\n## Screens (artifact, only if the UI changes)\n\n## Risks (table: Risk, What we do, only if needed)\n\nOnly risks that change the design.\n\n## How we prove it (done means)\n\n# Operations (icon: terminal)\n\nFor an engineer on call who has never seen this.\n\n## Rollback (steps, half)\n\n## Rollout (timeline, half, only if it needs more than a deploy)\n",
@@ -673,8 +673,8 @@
           "sha256": "11a0927f8d93cf41b037d07a1333896e6dccf7c77394fc9a7ecdbf9b88817d8d"
         },
         "stages/implement.md": {
-          "content": "# Implement\n\nBuild the approved Plan slice by slice, with a failing test before each change.\n",
-          "sha256": "a3ae4c1761401385f5944479afca6d4d039cbe7f496327248b41a798942a027d"
+          "content": "# Implement\n\nBuild the approved Plan in your own order, with a failing test before each change.\n",
+          "sha256": "59e6b0e22e8384a0b339fe6b609a793661027e996a2a2a0f701acbbc3b3bd2db"
         },
         "stages/plan.md": {
           "content": "# Plan\n\nRead the code, ask what only the person can answer, then write the Plan. List every API endpoint the change adds, modifies or breaks in the API diff card.\n",

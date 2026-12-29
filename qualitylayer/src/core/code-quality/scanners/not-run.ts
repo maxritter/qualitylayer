@@ -33,10 +33,6 @@ export function scansNotRun(results: readonly ScanResult[]): string | null {
   return `${missed.length} ${missed.length === 1 ? "scan" : "scans"} not run: ${why.join(", ")}`
 }
 
-/** The command that puts missing tools in place, for words that say something is not installed. */
-export const setupHint = (words: string): string =>
-  words.includes("not installed") ? " · run qualitylayer quality setup" : ""
-
 /** `none found`, `2 findings` or `none new, 1 there before`: what was found already is never "none found". */
 export function foundWords(results: readonly ScanResult[]): string {
   const found = results.reduce((sum, { findings }) => sum + findings.length, 0)

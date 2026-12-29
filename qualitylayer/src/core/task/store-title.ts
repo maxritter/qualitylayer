@@ -98,15 +98,3 @@ export function titleInFull(title: string, request: string): string {
   const sentence = trimEndCharacters(provisionalTitle(request), ".")
   return sentence.length <= FULL_TITLE_MAX ? sentence : title
 }
-
-/**
- * A template without the bare optional-section lines (`only when there is content: "…"`): the brief
- * names the optional sections, and those lines were only noise. A slot that says when to write its
- * section stays.
- */
-export const withoutBareSlots = (template: string): string =>
-  template
-    .split("\n")
-    .filter((line) => !line.startsWith("<!-- optional section here, only when there is content:"))
-    .join("\n")
-    .replace(/\n{3,}/g, "\n\n")

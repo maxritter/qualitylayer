@@ -101,8 +101,6 @@ function OwnerRequestDetail({
     <NeedCard
       need={need}
       agent={agent}
-      taskTitle={null}
-      last={false}
       compact
       review={!building}
       evidence={evidence}

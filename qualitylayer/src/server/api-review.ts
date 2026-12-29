@@ -89,7 +89,7 @@ async function requestFinding(
   task: Task,
   findingId: string,
 ): Promise<Result<unknown>> {
-  const scoped = await workflowProjection(ctx, task, { metadata: true, untraced: true })
+  const scoped = await workflowProjection(ctx, task, { metadata: true })
   if (!scoped.ok) return scoped
   const { files } = scoped.data
   const finding = (

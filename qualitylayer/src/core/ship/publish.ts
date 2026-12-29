@@ -3,7 +3,7 @@
 
 import { join } from "node:path"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
-import { recordSliceCommit } from "../git/build-start.ts"
+import { recordOwnCommit } from "../git/own-commits.ts"
 import { patchReadme, type Task } from "../task/store.ts"
 import { type Committed, commitApproved } from "./commit-approved.ts"
 import type { Stopped } from "./commit-stopped.ts"
@@ -71,7 +71,7 @@ async function keepCommit(ctx: Ctx, task: Task, subject: Subject, made: Committe
   if (made.branch !== "" && made.branch !== task.branch)
     await patchReadme(ctx, task, { branch: made.branch })
   // The commit is the task's own work for Files and Code review; without it they still show the files.
-  await recordSliceCommit(ctx, task, made.commit).catch(() => undefined)
+  await recordOwnCommit(ctx, task, made.commit).catch(() => undefined)
 }
 
 async function commitStep(

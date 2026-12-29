@@ -3,7 +3,7 @@
 // task, so the existing demo pages and checks are unchanged.
 //
 // This module lays the task's shape (stage, Verify's mode, files, gate, session) from `base.ts` and
-// `moments.ts`; the areas (`story.ts`, `research.ts`, `batch.ts`, `plan.ts`, `implement.ts`, `verify.ts`,
+// `moments.ts`; the areas (`research.ts`, `batch.ts`, `plan.ts`, `implement.ts`, `verify.ts`,
 // `review.ts`, `stops.ts` and the rest) add their own content through `Area`, each in its own file.
 
 import { type DocRole, STEPS, type Step } from "../../../core/docs/names.ts"
@@ -14,13 +14,7 @@ import { verifyModeField } from "../verify-mode.ts"
 import type { Area } from "./area.ts"
 import { billingBase, implementStart } from "./base.ts"
 import { batch } from "./batch.ts"
-import { budget as budgetArea } from "./budget.ts"
-import {
-  TASK_AGENT_DOCUMENTS,
-  TASK_AGENT_FILES,
-  TASK_BASE_DOCUMENTS,
-  TASK_FILES,
-} from "./documents.ts"
+import { TASK_FILES } from "./documents.ts"
 import { handback as handbackArea } from "./handback.ts"
 import { implement as implementArea } from "./implement.ts"
 import { light as lightArea } from "./light.ts"
@@ -32,15 +26,13 @@ import { pullRequest as pullRequestArea } from "./pull-request.ts"
 import { questionMore } from "./question-more.ts"
 import { research as researchArea } from "./research.ts"
 import { review as reviewArea } from "./review.ts"
-import { BUG_RULES, RULES } from "./sections.ts"
 import { status as statusArea } from "./status.ts"
 import { stops as stopsArea } from "./stops.ts"
-import { story as storyArea } from "./story.ts"
 import { aside, tellFrom } from "./told.ts"
 import { verify as verifyArea } from "./verify.ts"
 
 export { DEMO_TASK_ID } from "../identity.ts"
-export { MOMENT_IDS, type Moment, TASK_AGENT_FILES, TASK_FILES }
+export { MOMENT_IDS, type Moment, TASK_FILES }
 
 const pagesArea: Area = {
   patch: (task, moment) => {
@@ -53,8 +45,6 @@ const pagesArea: Area = {
 
 /** The areas, in the order they patch a task. */
 const AREAS: Area[] = [
-  // First: the four steps, so what follows can say who is on which.
-  storyArea,
   researchArea,
   batch,
   questionMore,
@@ -67,7 +57,6 @@ const AREAS: Area[] = [
   pullRequestArea,
   statusArea,
   // A small change differs from the billing task in what makes it small.
-  budgetArea,
   lightArea,
   // A change handed back as too small: closed at Plan, no agent at work.
   handbackArea,
@@ -98,19 +87,14 @@ export function taskDocument(name: string): string | undefined {
     const own = area.documents?.[name]
     if (own !== undefined) return own
   }
-  return TASK_BASE_DOCUMENTS[name] ?? TASK_AGENT_DOCUMENTS[name]
+  return undefined
 }
 
-/** A document cut into sections with each one's show and writer, as the server's endpoint serves it. */
-export function taskSections(
-  name: string,
-  markdown = taskDocument(name),
-  type?: string,
-): DocSections | undefined {
+/** A document cut into sections, as the server's endpoint serves it. */
+export function taskSections(name: string, markdown = taskDocument(name)): DocSections | undefined {
   if (markdown === undefined) return undefined
   const role = Object.entries(TASK_FILES).find(([, file]) => file === name)?.[0] ?? null
-  const rules = (type === "bugfix" ? BUG_RULES[name] : undefined) ?? RULES[name] ?? []
-  return { name, role, ...splitSections(markdown, rules) }
+  return { name, role, ...splitSections(markdown) }
 }
 
 type MomentShape = (typeof MOMENTS)[Moment]
@@ -181,7 +165,7 @@ function drawTask(moment: Moment, now: number): TaskDetail {
     docs: docEntriesFor(where, written),
     stage: where.stage,
     ...verifyModeField(where.mode ?? null),
-    iterations: inReview ? 2 : 0,
+    iterations: inReview ? 1 : 0,
     gate: gateFor(where, now),
     action: actionFor(where),
     created:

@@ -1,6 +1,4 @@
 import { join } from "node:path"
-import { parseOutline, progress } from "../core/docs/outline.ts"
-import { cardsPath } from "../core/docs/outline-files.ts"
 import { buildStarted } from "../core/done/build.ts"
 import { ownStageActive } from "../core/factory-runtime/stage-hold.ts"
 import { readDecided } from "../core/gate/decided.ts"
@@ -23,7 +21,7 @@ import {
 } from "./api-summary-helpers.ts"
 import { closedHow } from "./api-summary-ship.ts"
 import type { Project, TaskSummary } from "./api-types.ts"
-import { cachedDoc, cachedFrontmatter, docCache } from "./doc-cache.ts"
+import { cachedDoc, cachedFrontmatter } from "./doc-cache.ts"
 
 export async function summariseChatTask(
   ctx: Ctx,
@@ -52,7 +50,6 @@ export async function summariseChatTask(
     gate: null,
     session: await readSession(ctx, task),
     checkout: task.repoRoot,
-    progress: null,
     helpers: await activity(ctx, task),
     ...archive,
     branch: task.branch ?? null,
@@ -153,11 +150,4 @@ export async function buildClosingSummary(ctx: Ctx, task: Task): Promise<TaskSum
   const pass = task.stage === "shipped" ? await readClosedPass(ctx, task) : null
   if (pass !== null) closing.pass = pass
   return closing
-}
-
-export async function readOutlineProgress(ctx: Ctx, task: Task): Promise<TaskSummary["progress"]> {
-  const outline = await docCache.read(ctx, cardsPath(task.dir), "cards", parseOutline)
-  if (outline === null) return null
-  const { total, checked } = progress(outline)
-  return { total, checked, slices: outline.slices.length }
 }

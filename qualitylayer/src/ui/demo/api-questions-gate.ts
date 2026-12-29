@@ -1,13 +1,11 @@
 // Question answering and answer editing logic for the demo API (api.ts).
 
-import { type Item, openCount } from "../../core/items.ts"
-import { needsOf } from "../../core/needs.ts"
+import { openCount } from "../../core/items.ts"
 import type { Question } from "../../core/task/question.ts"
 import { recommendedIndices, recommendedLabel } from "../../interaction/question-recommendations.ts"
 import type { Api, TaskDetail } from "../api.ts"
 import type { StoryPath } from "./story-path.ts"
 import { advanceBatch } from "./task/batch.ts"
-import { TASK_FILES } from "./task/documents.ts"
 import { demoMore, demoMulti } from "./task/question-more.ts"
 
 type AnswerBody = Parameters<Api["answerQuestion"]>[1]
@@ -41,39 +39,6 @@ function buildAnsweredRecord(open: Question, body: AnswerBody, label: string) {
   }
 }
 
-function settleCallItem(
-  task: TaskDetail,
-  open: Question,
-  body: AnswerBody,
-  label: string,
-  at: number,
-): void {
-  const call = task.items?.find((item) => item.id === open.item && item.call !== undefined)
-  if (!call) return
-  const kind = "choice" in body ? open.choices[body.choice]?.kind : "change"
-  const note = "choice" in body ? (body.choice === 0 ? "A" : "B") : label
-  task.items = task.items?.map(
-    (item): Item =>
-      item.id === call.id
-        ? { ...item, state: "settled", answer: { kind: kind ?? "agree", note, at } }
-        : item,
-  )
-  if (kind === "change") {
-    task.comments.push({
-      id: `demo-call-${open.id}`,
-      doc: open.gate ?? TASK_FILES.plan,
-      quote: call.what,
-      remark: note,
-      kind: "change",
-      item: call.id,
-      seen: call.digest,
-      created: at,
-    })
-  }
-  task.openItems = openCount(task.items ?? [])
-  task.needs = needsOf(task.items ?? [])
-}
-
 export function handleAnswerQuestion(
   task: TaskDetail,
   body: AnswerBody,
@@ -90,7 +55,6 @@ export function handleAnswerQuestion(
   const label = answerLabelFor(open, body)
   const answered = buildAnsweredRecord(open, body, label)
   task.answeredQuestions = [...(task.answeredQuestions ?? []), answered]
-  settleCallItem(task, open, body, label, answered.at)
   task.question = null
   advanceBatch(task, open.id, label)
   const asked = (task.items ?? []).findIndex((i) => i.kind === "question" && i.state === "open")

@@ -6,12 +6,10 @@ import {
   CheckIcon,
   ChevronDownIcon,
   ChevronUpIcon,
-  ClockIcon,
   CodeXmlIcon,
   Columns2Icon,
   FileIcon,
   FileTextIcon,
-  LayersIcon,
   ListFilterIcon,
   ListTreeIcon,
   type LucideIcon,
@@ -19,7 +17,6 @@ import {
   RefreshCwIcon,
   Rows2Icon,
   SlidersHorizontalIcon,
-  WorkflowIcon,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
@@ -30,7 +27,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import type { WalkRound } from "../../core/review/walkthrough.ts"
 import { MenuHead } from "../shell/bar-menu.tsx"
 import { BarPlace } from "../shell/bar-slots.tsx"
 import type { DiffLayout } from "./code-window.ts"
@@ -62,12 +58,6 @@ export type Reading = {
   modified: boolean
   tree: boolean
   onTree: () => void
-  rounds: readonly WalkRound[] | undefined
-  sinceRound: string | null
-  onSinceRound: (revision: string | null) => void
-  hasDiagrams: boolean
-  diagrams: boolean
-  onDiagrams: () => void
 }
 
 const filesGroup = ({ only, onOnly, mode }: Reading): Group => ({
@@ -135,36 +125,13 @@ function layoutGroup(reading: Reading): Group | null {
   }
 }
 
-function roundsGroup({ rounds = [], sinceRound, onSinceRound }: Reading): Group | null {
-  const [before, latest] = rounds.slice(-2)
-  if (before === undefined || latest === undefined) return null
-  const since = sinceRound === before.revision
-  return {
-    name: "Round",
-    choices: [
-      { label: `Round ${latest.n}`, icon: LayersIcon, on: !since, pick: () => onSinceRound(null) },
-      {
-        label: `Since round ${before.n} (${before.files.length})`,
-        icon: ClockIcon,
-        on: since,
-        pick: () => onSinceRound(before.revision),
-      },
-    ],
-  }
-}
-
-const besideGroup = ({ tree, onTree, hasDiagrams, diagrams, onDiagrams }: Reading): Group => ({
+const besideGroup = ({ tree, onTree }: Reading): Group => ({
   name: "Beside it",
-  choices: [
-    { label: "File tree", icon: PanelLeftIcon, on: tree, pick: onTree },
-    ...(hasDiagrams
-      ? [{ label: "Change flow", icon: WorkflowIcon, on: diagrams, pick: onDiagrams }]
-      : []),
-  ],
+  choices: [{ label: "File tree", icon: PanelLeftIcon, on: tree, pick: onTree }],
 })
 
 function ViewMenu({ reading }: { reading: Reading }) {
-  const groups = [filesGroup, modeGroup, layoutGroup, roundsGroup, besideGroup].flatMap(
+  const groups = [filesGroup, modeGroup, layoutGroup, besideGroup].flatMap(
     (make) => make(reading) ?? [],
   )
   return (

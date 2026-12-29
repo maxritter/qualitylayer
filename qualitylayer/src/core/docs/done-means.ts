@@ -5,10 +5,10 @@
 import type { Ctx } from "../../ctx.ts"
 import type { Task } from "../task/store.ts"
 import { includingAdded } from "./added.ts"
-import { sectionText } from "./build-log-edit.ts"
 import { parseDoc } from "./frontmatter.ts"
 import { folderDoc } from "./names.ts"
 import { proofOfSection } from "./proof-list.ts"
+import { sectionText } from "./section-text.ts"
 
 export type DonePoint = { n: number; outcome: string; how: string; steps?: string[] }
 

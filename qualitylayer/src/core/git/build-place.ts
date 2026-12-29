@@ -18,7 +18,3 @@ export async function buildPlace(ctx: Ctx, task: Task): Promise<BuildPlace> {
   const base = await buildBase(ctx, task).catch(() => null)
   return { roots: [task.repoRoot, ...second.map(({ root }) => root)], base }
 }
-
-/** Whether something written for `then` still names the change; one from before places were kept does. */
-export const stillPlaced = (then: BuildPlace | undefined, now: BuildPlace): boolean =>
-  then === undefined || JSON.stringify(then) === JSON.stringify(now)

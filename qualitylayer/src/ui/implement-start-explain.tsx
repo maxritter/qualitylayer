@@ -6,7 +6,6 @@ import {
   modelName,
   offeredModels,
   orchestratorModel,
-  smallChangeModel,
   stepModels,
 } from "../core/agents/model-values.ts"
 import { DEFAULT_CONFIG } from "../core/config-values.ts"
@@ -25,16 +24,8 @@ function buildDifferences(agent: NativeAgent): string[] {
   ]
 }
 
-export function BuildExplain({
-  agent,
-  small,
-  workers,
-}: {
-  agent: NativeAgent
-  small: boolean
-  workers: string
-}) {
-  const recommended = small ? smallChangeModel(agent) : orchestratorModel(agent)
+export function BuildExplain({ agent, workers }: { agent: NativeAgent; workers: string }) {
+  const recommended = orchestratorModel(agent)
   const different = buildDifferences(agent)
   const helpers = workers === AGENT_OWN ? "the agent’s settings" : modelName(agent, workers)
   return (
@@ -42,19 +33,14 @@ export function BuildExplain({
       {recommended !== "" ? (
         <p data-testid="build-recommended">
           <SparklesIcon size={13} aria-hidden="true" />
-          <span>
-            Recommended · {modelSummary(agent, recommended)}{" "}
-            {small ? "for a small change" : "leads the build"}
-          </span>
+          <span>Recommended · {modelSummary(agent, recommended)} leads the build</span>
         </p>
       ) : null}
       <p data-testid="build-who">
         <SplitIcon size={13} aria-hidden="true" />
         <span>
           {canSetBuildWorkers(agent)
-            ? small
-              ? `Usually writes the change itself. Any subagents use ${helpers}.`
-              : `Independent parts may go to subagents on ${helpers}.`
+            ? `Independent parts may go to subagents on ${helpers}.`
             : `Writes the code itself; ${AGENT_NAMES[agent]} decides whether to start helpers.`}
         </span>
       </p>

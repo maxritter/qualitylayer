@@ -1,7 +1,7 @@
 import type { Ctx } from "../../ctx.ts"
 import { byCode } from "../code-order.ts"
 import type { Task } from "../task/store.ts"
-import { sliceCommits } from "./build-start.ts"
+import { ownCommits } from "./own-commits.ts"
 import {
   classifyCommits,
   inventoryCommits,
@@ -71,7 +71,7 @@ export async function taskCommitDiff(
   task: Task,
   options: TaskCommitOptions = {},
 ): Promise<TaskCommitDiff | null> {
-  const recorded = [...new Set(await sliceCommits(ctx, task))]
+  const recorded = [...new Set(await ownCommits(ctx, task))]
   if (!recorded.length) return null
   validateDiffInputs(recorded, options)
   const browse = options.history === "browse"

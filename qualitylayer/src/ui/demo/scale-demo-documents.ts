@@ -1,175 +1,30 @@
 // Markdown document scaling for `?scale=large` (scale-demo-task.ts).
 
-import { isLineText } from "../../core/text-boundaries.ts"
 import { LARGE } from "./scale-counts.ts"
-import {
-  growBlocks,
-  growBullets,
-  growNumbered,
-  growTable,
-  mapSections,
-  vary,
-} from "./scale-markdown.ts"
-import { TASK_AGENT_FILES, TASK_FILES } from "./task/index.ts"
-
-export const SLICES = LARGE.slices
-export const PER_SLICE = LARGE.planTasks / LARGE.slices
-
-/** Which of the slices that follow one template of the demo this is: 0 for the first of them. */
-export const partOf = (j: number, templates: number): number =>
-  j - Math.ceil((Math.floor((j * templates) / SLICES) * SLICES) / templates)
-
-/** Apply `edit` to every `### ` block of a section. */
-function perBlock(text: string, edit: (block: string) => string): string {
-  const [head = "", ...blocks] = text.split(/\n(?=### )/)
-  return [head, ...blocks.map(edit)].join("\n")
-}
-
-/** The task cards with `SLICES` slices of `PER_SLICE` cards each, numbered on from the demo's eleven. */
-function growCards(text: string): string {
-  const [head = "", ...templates] = text.split(/\n(?=### Slice \d+: )/)
-  if (templates.length === 0) return text
-  const cuts = templates.map((block) => {
-    const [top = "", ...cards] = block.split(/\n(?=#### T\d+ )/)
-    return { top, cards }
-  })
-  let next = 1
-  const made = Array.from({ length: SLICES }, (_, j) => {
-    const source = cuts[Math.floor((j * cuts.length) / SLICES)] as (typeof cuts)[number]
-    const part = partOf(j, cuts.length)
-    const top = source.top
-      .replace(
-        /^### Slice \d+: (.*)$/m,
-        (_, title: string) =>
-          `### Slice ${j + 1}: ${title}${part > 0 ? ` · part ${part + 1}` : ""}`,
-      )
-      .replace(/^\*\*Depends on:\*\* Slice \d+/m, `**Depends on:** Slice ${Math.max(1, j)}`)
-      .replace(/s\d+\.test/g, `s${j + 1}.test`)
-    const cards = Array.from({ length: PER_SLICE }, (_, i) => {
-      const card = source.cards[i % Math.max(1, source.cards.length)] ?? ""
-      const id = next++
-      return card
-        .replace(
-          /^#### T\d+ (.*)$/m,
-          (_, title: string) =>
-            `#### T${id} ${i >= source.cards.length ? vary(title, i + 1) : title}`,
-        )
-        .replace(/s\d+\.test/g, `s${j + 1}.test`)
-    })
-    return [top, ...cards].join("\n")
-  })
-  return [head, ...made].join("\n")
-}
-
-function findTrailingRunsAs(text: string): { index: number; line: string } | null {
-  const trimmed = text.trimEnd()
-  const lineStart = trimmed.lastIndexOf("\n")
-  if (lineStart < 0 || !text.startsWith("Runs as:", lineStart + 1)) return null
-  let lineEnd = lineStart + 1
-  while (lineEnd < text.length && isLineText(text.charAt(lineEnd))) lineEnd++
-  if (lineEnd < trimmed.length) return null
-  return { index: lineStart, line: text.slice(lineStart + 1, lineEnd) }
-}
-
-/** The Plan's Done means grown to `LARGE.doneMeans` points, each with its own step; `Runs as` stays last. */
-function growPoints(text: string): string {
-  const runsAs = findTrailingRunsAs(text)
-  const body = runsAs === null ? text : text.slice(0, runsAs.index)
-  const grown = growBlocks(body.trimEnd(), LARGE.doneMeans, (block, k) =>
-    block
-      .replace(/^### \d+\. (.*?) \(\d+\)$/m, (_, title: string) => `### ${k}. ${vary(title, k)}`)
-      .replace(/\| A\d+ \|/g, `| A${k} |`)
-      .replace(/\nalso A\d+\n?/, "\n"),
-  )
-  return runsAs === null ? grown : `${grown}\n\n${runsAs.line}\n`
-}
-
-/** The Plan's Engineering decisions grown to `LARGE.decisions` blocks, each with its own marker. */
-function growDecisions(text: string): string {
-  const [head = "", ...blocks] = text.split(/\n(?=### )/)
-  const plain = blocks.filter((block) => !/late: true/.test(block))
-  if (plain.length === 0) return text
-  const made: string[] = []
-  for (let k = blocks.length + 1; k <= LARGE.decisions; k++) {
-    const source = plain[(k - blocks.length - 1) % plain.length] as string
-    made.push(
-      source
-        .replace(/^### (.*)$/m, (_, title: string) => `### ${title} (${k})`)
-        .replace(/ql:decide d\d+/, `ql:decide d${k}`),
-    )
-  }
-  return [head, ...blocks, ...made].join("\n")
-}
-
-const stateOf = (cell: string) => cell.trim()
-
-/** The Verify proof table grown to 25 points: a clone waits as the points after the first dozen do. */
-function growProof(text: string): string {
-  const lines = text.split("\n")
-  const rows = lines.filter((line) => /^\| \d+\. /.test(line))
-  const last = lines.lastIndexOf(rows.at(-1) ?? "")
-  if (rows.length === 0 || last < 0) return text
-  const made = Array.from({ length: LARGE.doneMeans - rows.length }, (_, at) => {
-    const source = rows[at % rows.length] as string
-    const cells = source.split("|").map((cell) => cell.trim())
-    const n = rows.length + at + 1
-    const label = (cells[1] ?? "").replace(/^\d+\. /, "")
-    const done = /passed|checking/.test(stateOf(cells[3] ?? ""))
-    return `| ${n}. ${vary(label, n)} | ${done ? "the Independent review is reading it" : ""} | ${done ? "checking" : "waiting"} |`
-  })
-  lines.splice(last + 1, 0, ...made)
-  return lines.join("\n")
-}
+import { growBullets, growNumbered, mapSections } from "./scale-markdown.ts"
+import { TASK_FILES } from "./task/index.ts"
 
 const DOC_SCALERS: Record<string, (text: string) => string> = {
   [TASK_FILES.plan]: (text) =>
-    mapSections(
-      text.replace(
-        "**Size:** about 11 slices and 28 tasks",
-        `**Size:** about ${SLICES} slices and ${LARGE.planTasks} tasks`,
-      ),
-      {
-        "Done means": growPoints,
-        Scope: (t) => perBlock(t, (block) => growBullets(block, 6)),
-        "Engineering decisions": growDecisions,
-        "Decisions made for you": (t) => growBullets(t, 8),
-        Assumptions: (t) => growBullets(t, 8),
-        "Decided with you": (t) => growBullets(t, 12),
-      },
-    ),
-  [TASK_AGENT_FILES.plan]: (text) =>
     mapSections(text, {
-      Findings: (t) => growBullets(t, 20),
-      Contracts: (t) => growBlocks(t, 12),
-      Checks: (t) => growBullets(t, 8),
-      Risks: (t) => growBullets(t, 8),
-      "Proven before the gate": (t) => growTable(t, 8),
+      "Done means": (t) => growNumbered(t, LARGE.doneMeans),
+      Out: (t) => growBullets(t, 8),
+      Decisions: (t) => growBullets(t, LARGE.decisions),
+      "Decided with you": (t) => growBullets(t, 12),
     }),
   [TASK_FILES.implement]: (text) =>
     mapSections(text, {
-      "Decided while building": (t) => growBullets(t, 10),
-      "Known limits": (t) => growBullets(t, 6),
-    }),
-  [TASK_AGENT_FILES.implement]: (text) =>
-    mapSections(text, {
-      "Task cards": growCards,
-      Notes: (t) => growBullets(t, 8),
-      Checks: (t) => growBullets(t, 40),
+      "What was done": (t) => growBullets(t, 12),
+      "Changed files": (t) => growBullets(t, 60),
     }),
   [TASK_FILES.verify]: (text) =>
     mapSections(text, {
       "Done means": (t) => growNumbered(t, LARGE.doneMeans),
-    }),
-  [TASK_AGENT_FILES.verify]: (text) =>
-    mapSections(text, {
-      "Done means, checked": growProof,
-      Commands: (t) => growBullets(t, 30, (line) => !/^- scans ·/.test(line)),
-      Security: (t) => perBlock(t, (block) => growBullets(block, 14)),
-      "Second opinion": (t) => growBullets(t, 12),
+      Checks: (t) => growBullets(t, 12),
     }),
 }
 
-/** A step document of the demo task, or its agents' file, with the lists of the large demo. */
+/** A step document of the demo task with the lists of the large demo. */
 export function scaleDocument(name: string, text: string): string {
   const scaler = DOC_SCALERS[name]
   return scaler === undefined ? text : scaler(text)

@@ -1,37 +1,56 @@
 // A file's header in the Review workspace (App Model, review workspace): the file's mark, its path, its
-// counts and tags on the first line with Open, a line to comment on and Viewed at the end, and under it
-// Why it changed: the cards that wrote the file. Drawn into the viewer's custom header, so the height
-// is fixed (HEADER_PX) and the viewer lays the files out by it.
+// counts, tags and a quiet note, with Open, a line to comment on and Viewed at the end. Drawn into the
+// viewer's custom header, so the height is fixed (HEADER_PX) and the viewer lays the files out by it.
 
-import { ChevronRightIcon } from "lucide-react"
+import { AppWindowIcon, ChevronRightIcon } from "lucide-react"
 import type { ReactNode } from "react"
 import { isGeneratedPath } from "../../core/review/generated.ts"
 import type { WalkFile } from "../../core/review/walkthrough.ts"
 import { splitPath } from "../files/changes-card.ts"
 import { FileIcon } from "../kit/marks/index.ts"
-import { stripInlineCode } from "../step-page/graph-edges.tsx"
-import { kindWord, type Why } from "./details.ts"
+import type { FilePart } from "./parts.ts"
 
-/** The header's height: its line of 44 px and the Why it changed bar of 30 px (workspace.css). */
-export const HEADER_PX = 74
+/** The header's height (`.rw-fh-line`, workspace.css). */
+export const HEADER_PX = 44
 
 /** Where the page shows what this file does, and the words for it. */
 export type ShownAt = { words: string; open: () => void }
 
+/** The tag words a file's status earns: a plain modification has none. */
+const KIND_WORDS: Partial<Record<string, string>> = { A: "new", D: "deleted", R: "renamed" }
+
+/** Where a file's text was recorded says nothing of the change; one version of several is named. */
+const WHOLE = ["Working tree", "All edits"]
+
+/** What a file says of itself, then the commit or edit this version of it is. */
+export function noteOfPart({ file, part }: Pick<FilePart, "file" | "part">): string {
+  const version =
+    part === undefined || WHOLE.includes(part.label)
+      ? ""
+      : part.kind === "commit"
+        ? `commit ${part.label}`
+        : part.label.toLowerCase()
+  const untraced = file.untraced
+    ? "Changed while this task was built, for example by a command"
+    : ""
+  return [untraced, version].filter((words) => words !== "").join(" · ")
+}
+
 export function FileHeader({
   file,
-  why,
+  note,
   shown,
   controls,
 }: {
   file: WalkFile
-  why: Why
+  /** Quiet words behind the counts; empty for most files. */
+  note: string
   shown?: ShownAt | undefined
   /** Open, the line to comment on and Viewed, at the end of the first line. */
   controls: ReactNode
 }) {
   const { dir, name } = splitPath(file.path)
-  const kind = kindWord(file)
+  const kind = KIND_WORDS[file.status]
   return (
     <div className="rw-fh">
       <div className="rw-fh-line">
@@ -51,33 +70,28 @@ export function FileHeader({
             <span className="minus">−{file.deletions}</span>
           ) : null}
         </span>
-        {kind !== "" ? <span className="rw-tag">{kind}</span> : null}
+        {kind !== undefined ? <span className="rw-tag">{kind}</span> : null}
         {isGeneratedPath(file.path) ? <span className="rw-tag">generated</span> : null}
         {shown !== undefined ? (
-          <button type="button" className="rw-tag pass rw-shown" onClick={shown.open}>
+          <button
+            type="button"
+            className="rw-tag pass rw-shown"
+            aria-label={shown.words}
+            title={shown.words}
+            onClick={shown.open}
+          >
+            <AppWindowIcon size={12} aria-hidden="true" />
             <span className="truncate">{shown.words}</span>
             <ChevronRightIcon size={12} aria-hidden="true" />
           </button>
         ) : null}
+        {note !== "" ? (
+          <span className="rw-fnote dim" title={note}>
+            {note}
+          </span>
+        ) : null}
         <span className="rw-sp" />
         {controls}
-      </div>
-      <div className="rw-fwhy">
-        <b>Why it changed</b>
-        <span className="rw-fwhy-t">
-          {why.tasks.map((t, i) => (
-            <span key={t.id}>
-              {i > 0 ? " · " : ""}
-              {stripInlineCode(t.title) || t.id}
-            </span>
-          ))}
-          {why.note !== "" ? (
-            <span className="dim">
-              {why.tasks.length > 0 ? " · " : ""}
-              {why.note}
-            </span>
-          ) : null}
-        </span>
       </div>
     </div>
   )

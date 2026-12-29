@@ -1,4 +1,4 @@
-/* The list a stage shows while agents work (StageList.tsx): one bordered list of rows, each a badge, the
+/* The list a stage shows while agents work (StageList.tsx): one bordered list of rows, each a mark, the
    name, where it stands and a chevron. Imported by step-page/pages.css, never from a component: a
    stylesheet a component imports can load before Tailwind's layers and flip their order. */
 
@@ -83,25 +83,36 @@
     font: 600 12px / 1 var(--font-mono);
     font-variant-numeric: tabular-nums;
   }
-  .sl-item[data-state="working"] .sl-no {
-    border-color: var(--ql-accent-line);
-    background: var(--ql-accent-soft);
-    color: var(--ql-accent);
+  /* A row's sign, as the steps of a build have theirs. */
+  .sl-mark {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 26px;
+    color: var(--ql-text-dim);
   }
-  .sl-item[data-state="done"] .sl-no {
-    border-color: var(--ql-pass-line);
-    background: color-mix(in srgb, var(--ql-pass) 10%, transparent);
+  .sl-mark svg {
+    width: var(--sl-size, 14px);
+    height: var(--sl-size, 14px);
+  }
+  .sl-item[data-state="waiting"] .sl-mark {
+    --sl-size: 9px;
+  }
+  .sl-item[data-state="done"] .sl-mark {
     color: var(--ql-pass);
   }
-  .sl-item[data-state="failed"] .sl-no {
-    border-color: color-mix(in srgb, var(--ql-danger) 45%, transparent);
-    background: color-mix(in srgb, var(--ql-danger) 10%, transparent);
+  .sl-item[data-state="failed"] .sl-mark {
     color: var(--ql-danger);
   }
-  .sl-item[data-state="fixing"] .sl-no {
-    border-color: color-mix(in srgb, var(--ql-amber) 45%, transparent);
-    background: color-mix(in srgb, var(--ql-amber) 12%, transparent);
-    color: var(--ql-amber-ink);
+  .sl-turn {
+    width: 14px;
+    height: 14px;
+    border: 1.5px solid var(--ql-accent-line);
+    border-top-color: var(--ql-accent);
+    border-radius: 50%;
+  }
+  :where(:root:not([data-motion="gentle"])) .sl-turn {
+    animation: q-spin 1.6s linear infinite;
   }
   .sl-title {
     display: inline-flex;
@@ -144,9 +155,6 @@
   }
   .sl-item[data-state="failed"] .sl-end {
     color: var(--ql-danger);
-  }
-  .sl-item[data-state="fixing"] .sl-end {
-    color: var(--ql-amber-ink);
   }
   .sl-chev {
     display: inline-grid;

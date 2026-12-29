@@ -68,9 +68,9 @@ describe("a shell with umask 002", () => {
       const next = await underUmask002(["next", "--task", task, "--json"])
       expect(next.out).not.toContain("Unsafe directory")
       expect(next.code).toBe(0)
-      const brief = await underUmask002(["brief", "plan", "--task", task, "--json"])
-      expect(brief.out).not.toContain("Unsafe directory")
-      expect(brief.code).toBe(0)
+      const taken = await underUmask002(["task", "takeover", task, "--json"])
+      expect(taken.out).not.toContain("Unsafe directory")
+      expect(taken.code).toBe(0)
       expect(writableByOthers(join(repo.home, ".qualitylayer"))).toEqual([])
     },
   )

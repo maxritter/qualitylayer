@@ -9,6 +9,7 @@ import { REDRAW_MS } from "./cap-request.ts"
 import { drawPlace, openPlanAgain, sessionOf } from "./story-draw.ts"
 import { type Place, placeOf, type Story, setPlace, storyOfTask, tellStory } from "./story-place.ts"
 import { pullRequestStates } from "./story-pull-request.ts"
+import { isSmallChange } from "./task/light.ts"
 
 /** How long one stretch of agent work takes in the demo. */
 export const STORY_PACE = { ms: REDRAW_MS }
@@ -62,7 +63,7 @@ const SENT_BACK: Readonly<Record<string, string>> = {
 /** The session an approved change leaves, by its story. */
 const approvedPlace = (task: TaskDetail): string => {
   if (storyOfTask(task.id) === "bug") return "bug-approved"
-  return task.flow?.light ? "dates-approved" : "approved"
+  return isSmallChange(task) ? "dates-approved" : "approved"
 }
 
 type Agent = NonNullable<Place["agent"]>
@@ -87,7 +88,6 @@ export class StoryPath {
   constructor(
     private readonly deps: {
       onChange: () => void
-      params: URLSearchParams
       /** The tour shows one place at a time and moves the task itself. */
       still: boolean
     },
@@ -106,7 +106,7 @@ export class StoryPath {
   }
 
   move(task: TaskDetail, to: string, said?: string): void {
-    drawPlace(task, to, this.deps.params, said)
+    drawPlace(task, to, said)
     // Every opening of an approval is one of its own, as the server numbers them.
     if (task.gate)
       task.gate = { ...task.gate, id: `${task.gate.id}-${++this.gates}`, opened: Date.now() }

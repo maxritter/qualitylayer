@@ -190,9 +190,7 @@ export function useTaskViewController(props: TaskViewProps) {
     task: m.task,
     view: m.view,
     isDoc: m.isDoc,
-    fileReader: m.fileReader,
     contentMarkdown: m.content.data?.markdown,
-    sectionsData: m.sections.data,
   })
   const markTarget =
     contextTarget !== undefined && isTaskDraftTarget(contextTarget, m.task) ? contextTarget : null

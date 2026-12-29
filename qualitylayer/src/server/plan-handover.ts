@@ -11,7 +11,6 @@ import { idleRunBoundary } from "../core/run/idle.ts"
 import { runTaskLeaseKey } from "../core/run/lease.ts"
 import { clearPendingHandover, isPlanningRunRecord } from "../core/run/promote-build.ts"
 import { listRuns, readRun, updateRun } from "../core/run/registry.ts"
-import { smallRequested } from "../core/scaling.ts"
 import type { Task } from "../core/task/store.ts"
 import type { Ctx } from "../ctx.ts"
 
@@ -50,11 +49,7 @@ export async function buildFreshStartRequest(
     works: "checkout",
     settings: {
       answers: task.answers,
-      // Leave the model to the existing size check when the Plan asks for a small build.
-      ...(builder && !(builder.role === "ql/builder" && smallRequested(task))
-        ? { model: builder.resolvedModel }
-        : {}),
-      ...(builder ? { effort: builder.resolvedEffort } : {}),
+      ...(builder ? { model: builder.resolvedModel, effort: builder.resolvedEffort } : {}),
       ...(inherited?.perm ? { perm: inherited.perm } : {}),
       ...(inherited?.permMode ? { permMode: inherited.permMode } : {}),
     },

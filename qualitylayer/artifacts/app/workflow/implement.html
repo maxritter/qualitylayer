@@ -4,83 +4,58 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>While agents work</title>
-<meta name="description" content="What a stage shows while agents work: the steps of a build with their tasks, or one closed list while they plan, check, review or watch a pull request. Where the rows come from and what may ask for you.">
+<meta name="description" content="What you see while agents work: the build with the step in work, the checks and reviewers, and the lists of every other stage.">
 <link rel="stylesheet" href="workflow.css">
 </head>
 <body>
 <main>
 <a class="back" href="index.html">← Workflow</a>
 <header><h1>While agents work</h1>
-<p class="lead">A build shows its steps, each open down to its tasks. Every other working stage is one short list of closed rows. The line above it says since when, which round it is, and that you are not needed.</p></header>
+<p class="lead">You see what the agent does now. Nothing here waits for you, and the agent reports nothing just for this page: the App reads its session and the code.</p></header>
 
-<section><div class="seg" role="group" aria-label="Show"><button type="button" data-show="list:build" aria-pressed="true">Building</button><button type="button" data-show="list:checks" aria-pressed="false">Checking</button><button type="button" data-show="list:fixing" aria-pressed="false">Fixing</button><button type="button" data-show="list:planning" aria-pressed="false">Planning</button><button type="button" data-show="list:review" aria-pressed="false">Reviewing a change</button><button type="button" data-show="list:pr" aria-pressed="false">Pull request open</button></div>
-<figure class="pic" data-view="list:build"><img class="lt" src="pictures/list-build-light.webp" alt="Implement: the steps from the Plan, two done with their file counts, one in work, each open with its tasks."><img class="dk" src="pictures/list-build-dark.webp" alt="Implement: the steps from the Plan, two done with their file counts, one in work, each open with its tasks."><figcaption>The steps from the Plan. Each stands open down to its tasks, and several can be in work at once. A finished step opens its files in Code.</figcaption></figure>
-<figure class="pic" data-view="list:checks" hidden><img class="lt" src="pictures/list-checks-light.webp" alt="Verify while agents check: the project&#x27;s checks, the scans and the reviewers."><img class="dk" src="pictures/list-checks-dark.webp" alt="Verify while agents check: the project&#x27;s checks, the scans and the reviewers."><figcaption>Verify before it turns to you: the checks, the scans and the reviewers that run on this change.</figcaption></figure>
-<figure class="pic" data-view="list:fixing" hidden><img class="lt" src="pictures/list-fixing-light.webp" alt="Verify in a fix round: what failed reads as being fixed."><img class="dk" src="pictures/list-fixing-dark.webp" alt="Verify in a fix round: what failed reads as being fixed."><figcaption>Round 2. What failed is the agents' to fix, so it stays calm and says so.</figcaption></figure>
-<figure class="pic" data-view="list:planning" hidden><img class="lt" src="pictures/list-planning-light.webp" alt="The Plan before its page: what the agent reads and does."><img class="dk" src="pictures/list-planning-dark.webp" alt="The Plan before its page: what the agent reads and does."><figcaption>Before the first page: the agent's own to-do list, or the one line it is on, and the reviews that run.</figcaption></figure>
-<figure class="pic" data-view="list:review" hidden><img class="lt" src="pictures/list-review-light.webp" alt="A review of a pull request: read the change, checks, fresh reviewer."><img class="dk" src="pictures/list-review-dark.webp" alt="A review of a pull request: read the change, checks, fresh reviewer."><figcaption>A review of a pull request: the same list with its three parts.</figcaption></figure>
-<figure class="pic" data-view="list:pr" hidden><img class="lt" src="pictures/list-pr-light.webp" alt="The last list of a task: the checks and comments of its open pull request."><img class="dk" src="pictures/list-pr-dark.webp" alt="The last list of a task: the checks and comments of its open pull request."><figcaption>After you approve: GitHub's checks, the reviewers and what the agent does about them.</figcaption></figure></section>
+<section><h2>Implement</h2>
+<div class="seg" role="group" aria-label="Show"><button type="button" data-show="build:now" aria-pressed="true">Building</button><button type="button" data-show="build:limit" aria-pressed="false">Standing still</button></div>
+<figure class="pic" data-view="build:now"><img class="lt" src="pictures/build-light.webp" alt="The step in work, large, with the running tool, the last lines and a helper; steps before and after it; the changed files."><img class="dk" src="pictures/build-dark.webp" alt="The step in work, large, with the running tool, the last lines and a helper; steps before and after it; the changed files."><figcaption>The step in work stands large between those done and those to come.</figcaption></figure>
+<figure class="pic" data-view="build:limit" hidden><img class="lt" src="pictures/build-limit-light.webp" alt="The build paused at a usage limit, with when it goes on."><img class="dk" src="pictures/build-limit-dark.webp" alt="The build paused at a usage limit, with when it goes on."><figcaption>It says since when, why, and that the work is kept.</figcaption></figure>
+<table style="margin-top:22px"><tbody>
+<tr><td>The step in work</td><td>From the agent’s own to-do list, with the tool that runs. An agent without a list shows its last line there</td></tr>
+<tr><td>What it said</td><td>Its last lines, each with its time</td></tr>
+<tr><td>Its helpers</td><td>What each one does and for how long</td></tr>
+<tr><td>Changed files</td><td>The largest first, with lines added and removed. A click opens the code</td></tr>
+<tr><td>What you approved</td><td>The page, small. A click opens the plan</td></tr></tbody></table>
+<p class="note">How the agent builds is its own: its order, its list, its helpers. It leaves the changes in the working tree and never commits unasked.</p></section>
 
-<section><h2>The page of a build</h2><p class="sub">The agents' page: nothing on it waits for you. Approved by Max on 27 December 2026 (<code>docs/artifacts/top-bars</code>, page Implement).</p>
-<table><tbody><tr><td>How far it is</td><td>Since when agents build, how many tasks are done and running, and the task in work. A click on that task leads to its row</td></tr>
-<tr><td>Steps, as a list</td><td>Every step is open down to its tasks. A finished one has a tick and its files, one in work says since when, one that waits says for which step. The task in work is open too. A step or task you opened or closed stays so</td></tr>
-<tr><td>Steps, as a graph</td><td>From two steps on: what can be built side by side, and what waits for what. A click shows the step, with View changes and Show in list</td></tr>
-<tr><td>A task</td><td>One sentence and what its agent does now. Behind three closed toggles stands the agents' card: Files, Test first, Done when</td></tr>
-<tr><td>Under the steps</td><td>Known limits, Decided while building, Technical with the Program design, and the Build log. Each stands only when there is something in it</td></tr>
-<tr><td>It stands still</td><td>One line says in which step it stopped, how much of it is done and that the work is kept. A usage limit adds when the build goes on or when the limit resets. A reason nobody recorded is left out</td></tr>
-<tr><td>No steps yet</td><td>The agent's own list, as in any other stage</td></tr></tbody></table></section>
+<section><h2>Verify</h2>
+<div class="seg" role="group" aria-label="Show"><button type="button" data-show="verify:checks" aria-pressed="true">Checks run</button><button type="button" data-show="verify:reviewer" aria-pressed="false">A reviewer reads</button></div>
+<figure class="pic" data-view="verify:checks"><img class="lt" src="pictures/checks-light.webp" alt="Verify: the project checks run, the scans and reviewers follow, beside what the change must do."><img class="dk" src="pictures/checks-dark.webp" alt="Verify: the project checks run, the scans and reviewers follow, beside what the change must do."><figcaption>What runs stands first, then what is to come, then what is done.</figcaption></figure>
+<figure class="pic" data-view="verify:reviewer" hidden><img class="lt" src="pictures/reviewer-light.webp" alt="Verify: a fresh reviewer reads the change, the checks are done."><img class="dk" src="pictures/reviewer-dark.webp" alt="Verify: a fresh reviewer reads the change, the checks are done."><figcaption>The reviewers that are due start together, after the checks.</figcaption></figure>
+<p class="note">The agent runs <code>qualitylayer done</code>. It repeats only what is older than the code.</p>
+<ol class="s" style="margin-top:18px"><li><h3>Checks, scans and code health</h3><p>Side by side, by QualityLayer itself, on the code as it stands.</p></li><li><h3>What is missing goes back</h3><p>The agent fixes each thing, or leaves it with a reason you will read.</p></li><li><h3>A fresh reviewer, only when one is due</h3><p>It reads the whole change once, runs it, and answers for each point.</p></li><li><h3>A second look</h3><p>Only at what failed and what was changed since.</p></li><li><h3>Your review opens</h3><p>When nothing is missing.</p></li></ol></section>
 
-<section><h2>How a row of the list reads</h2>
-<div class="two"><ul class="rows"><li class="done"><span class="m">✓</span><span>Project checks</span><span></span></li><li class="now"><span class="m">2</span><b>Independent review</b><span>working · 18 min</span></li><li class="now"><span class="m">3</span><b>Security review</b><span>working · 4 min</span></li><li class="fix"><span class="m">4</span><span>Static security (SAST)</span><span>being fixed · 3 findings</span></li><li class="bad"><span class="m">×</span><span>Links</span><span>Failed · 1 finding</span></li><li><span class="m">6</span><span>SonarQube gate</span><span>Not run · not installed</span></li><li><span class="m">–</span><span>Formal model check</span><span>Not needed</span></li><li><span class="m">8</span><span>Second opinion</span><span></span></li></ul>
-<ul class="l"><li><b>All rows start closed,</b> a failed one too. Its closed line says how many findings it has. A row you opened stays open while its result changes.</li><li><b>Being fixed</b> while agents are on it. Failed only when nobody works on it.</li><li><b>Working</b> only while a record says so. When a session stops, no row pretends to work.</li><li><b>Not needed</b> is a check or review with nothing to do. One a person switched off reads <b>Not run · off in Settings</b>. Neither reads as passed, and the count above the list leaves out what was not needed.</li><li><b>More than twelve rows</b> end in Show all.</li></ul></div></section>
+<section><h2>When a reviewer is due</h2>
+<table><thead><tr><th>The change</th><th>What counts</th><th>Who reads it</th></tr></thead><tbody>
+<tr><td>Large</td><td>More than 8 files or 400 lines, without tests, docs and generated files</td><td>Independent review</td></tr>
+<tr><td>Sensitive</td><td>A path such as sign-in, payment, tokens or permissions; or the plan names a trust boundary</td><td>Independent and security review</td></tr>
+<tr><td>Steers an agent</td><td>Instructions, hooks or CI</td><td>Independent and security review</td></tr>
+<tr><td>Anything smaller</td><td></td><td>None</td></tr></tbody></table>
+<p class="note">That is Automatic. Settings can also say always or never. A second opinion and a factory’s own reviews have their own settings.</p></section>
 
-<section><h2>Where the rows come from</h2><p class="sub">Records only. The agent's words may stand inside a row, never as its state.</p>
-<table><thead><tr><th>Stage</th><th>Rows</th><th>Opened, a row shows</th></tr></thead><tbody>
-<tr><td>Plan</td><td>The agent's to-do list, else its one line; the reviews that run</td><td>Nothing more</td></tr>
-<tr><td>A stage of your own</td><td>The agent's to-do list, then the stage's card: what the agent does now, what the stage has to deliver, who works, what checks it, whether it needs your approval and what comes next. It stands there before the stage starts and while nobody works on it</td><td>Nothing more</td></tr>
-<tr><td>Build</td><td>One for each step of the Plan, in the Plan's words</td><td>Its tasks with their ticks, and the line of each one in work</td></tr>
-<tr><td>Checks</td><td>Every check the factory asks for, filled in one by one as each ends</td><td>Findings, output and what was not checked</td></tr>
-<tr><td>Reviews</td><td>Every review the factory asks for, with its agent</td><td>The verdict and the findings</td></tr>
-<tr><td>Verify</td><td>The checks, scans and reviewers that run; a fix round once there was one. A factory's own checks and reviews stand among them</td><td>The project checks as they ran, the points the reviewer rules on</td></tr>
-<tr><td>Review of a change</td><td>Read the change, Checks, Fresh reviewer</td><td>The points the reviewer rules on</td></tr>
-<tr><td>Open pull request</td><td>The agent's watch, each GitHub check, each reviewer and comment</td><td>What was said, with a link to the line or the log</td></tr></tbody></table></section>
+<section><h2>Every other stage</h2>
+<div class="seg" role="group" aria-label="Show"><button type="button" data-show="list:planning" aria-pressed="true">Planning</button><button type="button" data-show="list:quiet" aria-pressed="false">Just started</button><button type="button" data-show="list:review" aria-pressed="false">Reviewing a change</button><button type="button" data-show="list:pr" aria-pressed="false">Pull request open</button></div>
+<figure class="pic" data-view="list:planning"><img class="lt" src="pictures/list-planning-light.webp" alt="The Plan before its page: what the agent reads and does."><img class="dk" src="pictures/list-planning-dark.webp" alt="The Plan before its page: what the agent reads and does."><figcaption>Before the plan stands: the agent’s own to-do list.</figcaption></figure>
+<figure class="pic" data-view="list:quiet" hidden><img class="lt" src="pictures/list-quiet-light.webp" alt="The calm state before the first row."><img class="dk" src="pictures/list-quiet-dark.webp" alt="The calm state before the first row."><figcaption>Before the first row, one line says what will stand here.</figcaption></figure>
+<figure class="pic" data-view="list:review" hidden><img class="lt" src="pictures/list-review-light.webp" alt="A review of a pull request: read the change, checks, fresh reviewer."><img class="dk" src="pictures/list-review-dark.webp" alt="A review of a pull request: read the change, checks, fresh reviewer."><figcaption>A review of a pull request.</figcaption></figure>
+<figure class="pic" data-view="list:pr" hidden><img class="lt" src="pictures/list-pr-light.webp" alt="The last list of a task: the checks and comments of its open pull request."><img class="dk" src="pictures/list-pr-dark.webp" alt="The last list of a task: the checks and comments of its open pull request."><figcaption>After you approve: GitHub’s checks and comments.</figcaption></figure>
+<ul class="l"><li>Every row starts closed and opens to its result.</li><li><b>Being fixed</b> while an agent is on it. Red is only for a failure nobody works on.</li><li><b>Not run</b> gives its reason and never counts as passed. <b>Not needed</b> had nothing to do.</li><li>After twelve rows, Show all.</li></ul></section>
 
-<section><h2>What the first row says</h2><p class="sub">Beside the task's name, while agents work.</p>
-<table><tbody><tr><td>Building</td><td>Step 3 of 4 with its name, and for how long. The page below says when the build started and which task is in work</td></tr><tr><td>Another stage</td><td>Checking or Writing, and for how long</td></tr>
-<tr><td>Something waits for you</td><td>One request with one button, such as A question for you and Answer. The card stands above the list. While the agent asks in its own window, the request says where, such as A question in Claude Code, and Show opens it to read</td></tr><tr><td>The agent asks for a permission</td><td>Asks to run and the command, with Answer…, which shows everything the call will do before you allow or deny it. What is too long to show can only be denied there, or read in the terminal when the agent asks there</td></tr>
-<tr><td>The session stopped</td><td>That it stopped, with Continue. A usage limit says that the agent waits for it to reset</td></tr><tr><td>Approved, not built yet</td><td>Ready to build, with Start build</td></tr></tbody></table></section>
+<section><h2>What can stand above it</h2><p class="sub">Only what waits for you.</p>
+<table><tbody>
+<tr><td>A question</td><td>Something only you can decide or provide. The rest of the work goes on.</td></tr>
+<tr><td>Rounds used up</td><td>A factory’s stage reached the limit its file sets. You choose how it goes on.</td></tr>
+<tr><td>Start the build</td><td>The plan is approved and nobody builds yet.</td></tr>
+<tr><td>The session stopped</td><td>That it stopped, with Continue.</td></tr></tbody></table></section>
 
-<section><h2>What may stand above the list</h2><p class="sub">Only what waits for you. Everything else is the agents' to settle.</p>
-<table><tbody><tr><td>A question</td><td>A decision only you can make, or something only you can provide, such as access or a higher spending limit. The rest of the work runs on.</td></tr>
-<tr><td>Rounds used up</td><td>The stage reached the limit the factory sets. One card: fix again, or run the stage again.</td></tr>
-<tr><td>Choose review commit</td><td>A rebase changed the commits under review. You pick the checkout for a fresh review; a shared one asks for your explicit yes.</td></tr>
-<tr><td>Start the build</td><td>The Plan is approved and nothing builds yet: a schedule with Start now, or the ways to build in your own agent.</td></tr></tbody></table></section>
-
-<section><h2>Before the first row</h2>
-<div class="two"><figure class="pic"><img class="lt" src="pictures/list-quiet-light.webp" alt="The calm state before the first page of a Plan."><img class="dk" src="pictures/list-quiet-dark.webp" alt="The calm state before the first page of a Plan."></figure>
-<ul class="l"><li>One quiet line says what will stand here: “The steps appear here as soon as the agent lists them.”</li><li>While an agent works, the line says what it does right now, so a long read never looks frozen.</li><li>A half-written set of steps never shows. What stood there last stays until the new one is whole.</li></ul></div></section>
-
-<section><h2>Inside: the build</h2><p class="sub">What agents keep in their file, <code>agents/02-implement.md</code>.</p>
-<table><tbody><tr><td>Cutting the Plan</td><td>The agent cuts it into slices and cards first, then builds. A small task is one slice, written and built in one pass.</td></tr>
-<tr><td>Task cards</td><td>Objective, Files, Notes, Test first and Done when. Files name changed source only. Parallel builders get separate files.</td></tr>
-<tr><td>Status</td><td>A card ticks when its check passes. No commit is needed and none holds the status back.</td></tr>
-<tr><td>Helpers</td><td>The lead builds a small change itself. On a larger one it hands out whole slices, reviews and joins them.</td></tr>
-<tr><td>Where it runs</td><td>A build under way can move to the worktree that holds its code; reviews start again there, and a check that passed on the same files still counts.</td></tr>
-<tr><td>Decided while building</td><td>Stands under the steps. What changes your approval or limits the result stands first on the next page.</td></tr>
-<tr><td>Changing the agreement</td><td><code>plan amend</code> with a note. What you approved changes only with your words, from the chat or the App.</td></tr></tbody></table></section>
-
-<section><h2>Inside: checks, reviews and fix rounds</h2>
-<table><tbody><tr><td>One command</td><td><code>qualitylayer verify --json</code> runs the project's checks and the scans on the working tree. It uses no tokens.</td></tr>
-<tr><td>Proven once</td><td>The second opinion reads beside the checks and the security review. When everything they found is fixed, <code>qualitylayer check steps</code> proves in one call every card and step whose pass is missing or older than the code. Then come the page and the reviewer.</td></tr>
-<tr><td>The reviewer</td><td>A fresh agent that never wrote the code. It reads the agreement, the page exactly as you approved it (none when you approved without one), the result page and the change, runs each point and records a verdict for it. Nothing changes the code while it works; checks that read the same code can run beside it. For each defect it names every other case of its kind.</td></tr>
-<tr><td>What fails</td><td>A Done means point, a red project check, a critical or high security finding, or lost data. Anything else is a finding, answered Taken or Kept with a reason.</td></tr>
-<tr><td>A page that says too much</td><td>The reviewer notes it as <code>[NOTE] review: page untrue: …</code> and the author corrects the page. It never fails a round of code.</td></tr>
-<tr><td>A recheck</td><td>Judges what failed and the lines the fix changed. Other passes stand with their evidence. Tests or docs added later need no new reviewer.</td></tr>
-<tr><td>Red before this change</td><td>The agents fix it all the same. <code>check all --base</code> runs the same checks on the starting commit and shows what was red there too, tests by name, lint or type findings by file and message, anything else by the same output and exit code. What truly cannot be fixed here stays red with the reason (<code>verify keep-red</code>), and the review opens with it.</td></tr>
-<tr><td>Fix rounds</td><td>Agents go on until the change is ready for you and never ask whether to. Only a factory's own setting limits the rounds. A mistake means a search for every case of its kind; a fix that changes nothing means another approach, not another try.</td></tr>
-<tr><td>A blocker they can't clear</td><td>A sign-in, a right or anything else only you can supply becomes one question, once everything else is done. It comes to the front, names what is needed and ends by itself when it is there.</td></tr>
-<tr><td>Who leads</td><td>A resumed session you told to go on takes the build over with <code>build start --task</code>; the old one is told to stop.</td></tr></tbody></table>
-<p class="note">The full rules of evidence stay in <code>verify-proof-contract.md</code>.</p></section>
+<p class="note">What counts as proof: <code>verify-proof-contract.md</code>.</p>
 </main>
 <script src="workflow.js"></script>
 </body>

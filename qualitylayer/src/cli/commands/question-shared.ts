@@ -2,8 +2,6 @@
 
 import { isAutonomousBuildStage } from "../../core/flow.ts"
 import { readGate } from "../../core/gate/gate.ts"
-import { personNeeds, readNeeds } from "../../core/need/need.ts"
-import { exitQuestion, readVerifyExit } from "../../core/next/verify-exit.ts"
 import { projectRuntimeDir, resolveBoundRepo, resolveRepo } from "../../core/paths.ts"
 import { type ChatQuestions, chatQuestions } from "../../core/task/chat-questions.ts"
 import { type Question, reviewedTask } from "../../core/task/question.ts"
@@ -131,17 +129,6 @@ async function homeUrl(ctx: Ctx): Promise<string | undefined> {
 
 export const questionUrl = (ctx: Ctx, task: Host) =>
   task.slug !== undefined ? taskCockpitUrl(ctx, task.slug) : homeUrl(ctx)
-
-/**
- * The question a Verify exit asks is QualityLayer's own: its words and choices are what the exit
- * built, so an agent cannot reword the person's options.
- */
-export async function asExitQuestion(ctx: Ctx, task: Host, input: unknown): Promise<unknown> {
-  const given = input as { id?: unknown } | null
-  if (typeof given?.id !== "string" || task.slug === undefined) return input
-  const exit = await readVerifyExit(ctx, task)
-  return exit?.id === given.id ? exitQuestion(exit, personNeeds(await readNeeds(ctx, task))) : input
-}
 
 const hostFor = async (ctx: Ctx, task: Task): Promise<Host & Task> => ({
   ...task,

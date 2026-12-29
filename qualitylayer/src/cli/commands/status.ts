@@ -1,6 +1,6 @@
-// `qualitylayer status --json`: the open task's step, gate, build progress, quality pass, helpers
-// and second opinion, for the Claude Code mod to draw; `--board`, every other task's row. It reads
-// only, and makes one git call.
+// `qualitylayer status --json`: the open task's step, gate, what the agent of a build is at,
+// helpers and second opinion, for the Claude Code mod to draw; `--board`, every other task's row. It
+// reads only, and makes one git call.
 
 import { realpathSync } from "node:fs"
 import { factoryStageCompass } from "../../core/factory-runtime/stage-compass.ts"

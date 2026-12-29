@@ -15,13 +15,7 @@
 // A check absent from the map has no such standing: nothing says it was red before the task.
 
 import type { Ctx } from "../ctx.ts"
-import {
-  type CheckRecord,
-  checksRanSinceAsked,
-  commandsFor,
-  latestRuns,
-  readCheckRecords,
-} from "./checks.ts"
+import { type CheckRecord, commandsFor, latestRuns, readCheckRecords } from "./checks.ts"
 import { buildRevision } from "./gate/revision.ts"
 import { buildBase } from "./git/base.ts"
 import { comparedRuns, ordinaryRed } from "./red-compare.ts"
@@ -149,12 +143,6 @@ export async function excusedChecks(
   return { standing, unfair }
 }
 
-/** The new failures in a red result's standing, or none. */
-export const newFailures = (excusal: Excusal, record: CheckRecord): string[] => {
-  const standing = excusal.standing.get(record)
-  return standing?.state === "new_failures" ? standing.names : []
-}
-
 /**
  * The approved project checks whose latest result on the current inputs is red (a failure, a
  * timeout, an interruption): not one shown to be red on the base too, one left red with a reason, or
@@ -187,18 +175,11 @@ export async function projectRedState(
 ): Promise<{ red: CheckRecord[]; excused: Excusal }> {
   const records = known ?? (await readCheckRecords(ctx, task))
   const revision = await buildRevision(ctx, task).catch(() => null)
-  const found = await commandsFor(ctx, task, { kind: "all" })
+  const found = await commandsFor(ctx, task)
   if (!found.ok)
     return { red: [], excused: await excusedChecks(ctx, task, records, revision, recorded) }
   const runs = records.filter((r) => r.scope === "all")
-  // A red run whose inputs moved since still counts when the agent ran the checks after it was
-  // asked and only another session's files moved: the gate and the open items read it the same way.
-  const stale = found.data.now.some((command) => {
-    const last = runs.filter((r) => r.command === command).at(-1)
-    return last?.ran && (last.exit !== 0 || last.timedOut) && last.revision !== revision
-  })
-  const asRecorded =
-    recorded ?? (stale && revision !== null && (await checksRanSinceAsked(ctx, task)))
+  const asRecorded = recorded ?? false
   const excused = await excusedChecks(ctx, task, records, revision, asRecorded)
   const skipped = await skippedRequiredRuns(ctx, task)
   const red: CheckRecord[] = []

@@ -16,23 +16,12 @@ import { useHeaderStartBuild } from "./use-header-start-build.ts"
 
 function renderTaskItemMedia(
   item: Item,
-  artifactHost: ReturnType<typeof useTaskViewController>["artifacts"]["host"],
-  theme: TaskViewProps["theme"],
-  loadArtifact: ReturnType<typeof useTaskViewController>["loadArtifact"],
   loadEvidence: ReturnType<typeof useTaskViewController>["loadEvidence"],
 ) {
   if (item.media === undefined || (item.step === "verify" && item.state === "settled")) {
     return undefined
   }
-  return (
-    <ItemMedia
-      artifactHost={artifactHost}
-      media={item.media}
-      theme={theme}
-      loadArtifact={loadArtifact}
-      loadEvidence={loadEvidence}
-    />
-  )
+  return <ItemMedia media={item.media} loadEvidence={loadEvidence} />
 }
 
 const nothing = () => {}
@@ -101,8 +90,7 @@ export function useTaskViewParts(given: TaskViewProps) {
     loadEvidence: c.loadEvidence,
     ...(agentTabVisible ? {} : { onOpenAgent: c.sidebarState.showConversation }),
   })
-  const renderMedia = (item: Item) =>
-    renderTaskItemMedia(item, c.artifacts.host, theme, c.loadArtifact, c.loadEvidence)
+  const renderMedia = (item: Item) => renderTaskItemMedia(item, c.loadEvidence)
   const surfaceProps: TaskSurfaceProps = {
     asks: attention,
     ...buildSurfaceProps({
@@ -140,7 +128,6 @@ export function useTaskViewParts(given: TaskViewProps) {
       reopenSidebar: c.sidebarState.reopenSidebar,
       showConversation: c.sidebarState.showConversation,
       onFullScreen,
-      renderMedia,
     }),
   }
   return {

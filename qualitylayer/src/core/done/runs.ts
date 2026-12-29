@@ -53,6 +53,11 @@ export async function savePointRun(ctx: Ctx, task: Task, run: PointRun): Promise
   })
 }
 
+/** Whether a run counts on this code: the same inputs, or the same bytes whatever was committed meanwhile. */
+export const ranOn = (run: Pick<CodeNow, "code" | "content">, now: CodeNow): boolean =>
+  (run.code !== null && run.code === now.code) ||
+  (run.content !== null && run.content === now.content)
+
 /** The code as it is now. */
 export async function codeNow(ctx: Ctx, task: Task): Promise<CodeNow> {
   const roots = approvedCheckouts(ctx, task).then((all) => all.map(({ root }) => root))

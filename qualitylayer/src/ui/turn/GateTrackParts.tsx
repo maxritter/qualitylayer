@@ -1,4 +1,4 @@
-import { type KeyboardEvent as ReactKeyboardEvent, type RefObject, useEffect } from "react"
+import { type RefObject, useEffect } from "react"
 import { flowStepOf } from "../../core/flow.ts"
 import type { Item, ItemAnswer } from "../../core/items.ts"
 import { interactionApi, api as liveApi } from "../api.ts"
@@ -14,12 +14,6 @@ const GATE_SHORTCUT_KEYS = new Set([
   "ArrowUp",
   "ArrowDown",
   "Enter",
-  "a",
-  "A",
-  "y",
-  "Y",
-  "c",
-  "C",
   "1",
   "2",
   "3",
@@ -76,7 +70,7 @@ export function useGateWindowKeys(root: RefObject<HTMLDivElement | null>, readin
 
 export function isTrackItem(item: Item, phase: string): boolean {
   if (item.children || item.uncounted || item.step !== phase) return false
-  return item.kind !== "question" && item.kind !== "done" && item.kind !== "asked"
+  return item.kind !== "question" && item.kind !== "done"
 }
 
 export function shouldFallbackToAgentTurn(
@@ -90,25 +84,6 @@ export function shouldFallbackToAgentTurn(
   if (wrongPhase || props.task.archived) return true
   if (phase === "plan" && props.task.gate?.decision === "approved") return true
   return !items.some((item) => item.state === "open")
-}
-
-export function enterQuickAgreeKind(
-  event: ReactKeyboardEvent<HTMLDivElement>,
-  busy: boolean,
-  current: Item | undefined,
-): "agree" | "keep" | "resolve" | null {
-  if (event.key !== "Enter" || busy || !current) return null
-  if (event.repeat || event.nativeEvent.isComposing) return null
-  if (event.metaKey || event.ctrlKey || event.altKey) return null
-  const target = event.target as HTMLElement
-  if (
-    target.isContentEditable ||
-    ["INPUT", "TEXTAREA", "SELECT", "BUTTON"].includes(target.tagName)
-  ) {
-    return null
-  }
-  const kind = current.answers.options[0]
-  return kind === "agree" || kind === "keep" || kind === "resolve" ? kind : null
 }
 
 export async function persistGateAnswer(
@@ -145,45 +120,16 @@ function GatePips({ rows }: { rows: Item[] }) {
   )
 }
 
-export function GateTrackNav({
-  phase,
-  decisions,
-  artifacts,
-  hasCurrent,
-  onArtifacts,
-  onSelectSection,
-}: {
-  phase: string
-  decisions: Item[]
-  artifacts: Item[]
-  hasCurrent: boolean
-  onArtifacts: boolean
-  onSelectSection: (section: "decisions" | "artifacts") => void
-}) {
-  if (decisions.length <= 1 && artifacts.length === 0) return null
+export function GateTrackNav({ phase, rows }: { phase: string; rows: Item[] }) {
+  if (rows.length <= 1) return null
   return (
     <nav
       aria-label={phase === "plan" ? "Plan approval track" : "Decisions track"}
       className="ir-gate-track"
     >
-      <button
-        type="button"
-        className="q-link"
-        aria-current={hasCurrent && !onArtifacts ? "step" : undefined}
-        onClick={() => onSelectSection("decisions")}
-      >
-        Decisions <GatePips rows={decisions} />
-      </button>
-      {artifacts.length ? (
-        <button
-          type="button"
-          className="q-link"
-          aria-current={onArtifacts ? "step" : undefined}
-          onClick={() => onSelectSection("artifacts")}
-        >
-          Artifacts <GatePips rows={artifacts} />
-        </button>
-      ) : null}
+      <span aria-current="step">
+        Decisions <GatePips rows={rows} />
+      </span>
     </nav>
   )
 }

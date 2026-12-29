@@ -71,7 +71,7 @@ export type Status = {
 }
 
 export type StatusInput = TaskSummary &
-  Partial<Pick<TaskDetail, "checklist" | "quality" | "shipped" | "question" | "implementStart">>
+  Partial<Pick<TaskDetail, "shipped" | "question" | "implementStart">>
 
 type Defaults = Pick<
   Status,

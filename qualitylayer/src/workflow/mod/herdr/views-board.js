@@ -22,11 +22,7 @@ function miniRail(t, row, needsYou) {
 }
 
 function workflowRow(t, row, { needsYou, here, projectName, now, onOpen }) {
-  const meta = [row.progress ? `${row.progress.done}/${row.progress.total}` : null];
-  if (projectName && row.project && row.project.toLowerCase() !== projectName.toLowerCase()) {
-    meta.push(row.project);
-  }
-  const extra = meta.filter(Boolean).join(" · ");
+  const elsewhere = projectName && row.project && row.project.toLowerCase() !== projectName.toLowerCase();
   return v_flex()
     .id(`ql-wf-row-${row.id}`)
     .w_full()
@@ -53,7 +49,7 @@ function workflowRow(t, row, { needsYou, here, projectName, now, onOpen }) {
         .gap(7)
         .child(miniRail(t, row, needsYou))
         .child(text(row.words, t.muted, 12).truncate().flex_1().min_w(0))
-        .when(extra !== "", el => el.child(text(extra, t.dim, 11.5).truncate().flex_none().max_w(150)))
+        .when(Boolean(elsewhere), el => el.child(text(row.project, t.dim, 11.5).truncate().flex_none().max_w(150)))
         .when(here, el => el.child(Icon("square-terminal", 12, marks(t).accent))),
     );
 }

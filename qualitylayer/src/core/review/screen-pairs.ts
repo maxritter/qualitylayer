@@ -24,6 +24,3 @@ export type WalkScreen = Partial<EvidenceSource> & {
   rounds?: { round: number; at?: number; built: string; verdict?: string }[]
   verdict: string
 }
-
-export const screenSize = (screen: Pick<WalkScreen, "width" | "height">): string =>
-  `${screen.width}${screen.height === undefined ? "" : ` × ${screen.height}`} px`

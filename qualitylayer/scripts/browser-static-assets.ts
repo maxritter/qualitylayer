@@ -51,7 +51,6 @@ export function browserStaticAssetsPlugin(): {
   )
   const sonner = externalSonnerCss(readFileSync(entry, "utf8"))
   const catalog = join(import.meta.dir, "../src/core/agents/agents.json")
-  const plan = join(import.meta.dir, "../src/workflow/schemas/plan.json")
   let usedSonner = false
   let usedCatalog = false
   return {
@@ -68,16 +67,6 @@ export function browserStaticAssetsPlugin(): {
           if (args.path !== catalog) throw new Error("Unexpected browser agent catalog")
           usedCatalog = true
           return { contents: browserAgentCatalog(readFileSync(catalog, "utf8")), loader: "json" }
-        })
-        // Plan preparation only needs the section names and their display roles. Keep authoring
-        // instructions and Markdown skeletons in the CLI's copy of the schema.
-        build.onLoad({ filter: /[\\/]workflow[\\/]schemas[\\/]plan\.json$/ }, (args) => {
-          if (args.path !== plan) throw new Error("Unexpected browser Plan schema")
-          const schema = JSON.parse(readFileSync(plan, "utf8"))
-          return {
-            contents: JSON.stringify(schema, ["sections", "heading", "show"]),
-            loader: "json",
-          }
         })
       },
     },

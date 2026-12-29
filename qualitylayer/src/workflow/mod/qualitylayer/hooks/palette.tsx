@@ -1,34 +1,31 @@
 // @ts-nocheck: typed by Claude Code's own declarations; `claude plugin validate` and `claude plugin test` check it.
 export type Turn = 'you' | 'agents' | 'failed' | null
-/** One tone: the stripe and bar colour, and the row's tint behind it (none where the theme is unknown). */
-export type Tone = { ink?: string; tint?: string; track?: string }
-export type Palette = Record<'you' | 'agents' | 'failed' | 'checked', Tone>
+/** One tone: the stripe's colour, and the row's tint behind it (none where the theme is unknown). */
+export type Tone = { ink?: string; tint?: string }
+export type Palette = Record<'you' | 'agents' | 'failed', Tone>
 /** The surface's own elements: the module has none, so each drawing is handed them. */
 export type Ui = { Box: any; Text: any }
 
 /**
  * The App's colours (DESIGN.md) for Claude Code's light and dark themes: amber for your turn, blue
- * while agents work, red for a failure, violet for what agents checked. An ANSI or unknown theme gets
- * the terminal's own named colours and no tint, so nothing is drawn against a background it cannot see.
+ * while agents work, red for a failure. An ANSI or unknown theme gets the terminal's own named colours
+ * and no tint, so nothing is drawn against a background it cannot see.
  */
 const PALETTES: Record<'dark' | 'light' | 'ansi', Palette> = {
   dark: {
-    you: { ink: '#f7b23b', tint: '#2a2112', track: '#5c4419' },
-    agents: { ink: '#5da3e5', tint: '#132235', track: '#2c4a6b' },
+    you: { ink: '#f7b23b', tint: '#2a2112' },
+    agents: { ink: '#5da3e5', tint: '#132235' },
     failed: { ink: '#ff6166', tint: '#2d1416' },
-    checked: { ink: '#b28be0' },
   },
   light: {
-    you: { ink: '#9d6607', tint: '#fff4dc', track: '#e9cf98' },
-    agents: { ink: '#2076c5', tint: '#e8f1fb', track: '#b4cfec' },
+    you: { ink: '#9d6607', tint: '#fff4dc' },
+    agents: { ink: '#2076c5', tint: '#e8f1fb' },
     failed: { ink: '#c9292f', tint: '#fdecec' },
-    checked: { ink: '#7a3fb8' },
   },
   ansi: {
     you: { ink: 'yellow' },
     agents: { ink: 'blue' },
     failed: { ink: 'red' },
-    checked: { ink: 'magenta' },
   },
 }
 
@@ -42,41 +39,12 @@ export const paletteOf = (setting: string | null): Palette => {
 
 export const toneOf = (palette: Palette, turn: Turn): Tone => (turn === null ? {} : palette[turn])
 
-/** Completion and remaining work differ in shape as well as colour. */
-const barRuns = (done: number, total: number, cells = 10): [string, string] => {
-  const full = total === 0 ? 0 : Math.max(0, Math.min(cells, Math.round((done / total) * cells)))
-  return ['━'.repeat(full), '·'.repeat(cells - full)]
-}
-
-/** How many cells a bar takes with its count: the runs, a space and `done/total`. */
-export const barWidth = (done: number, total: number, cells = 10) => cells + 1 + `${done}/${total}`.length
-
-/** A bar drawn in a tone: the done run in its ink, the rest in its track colour (dimmed where it has none), then the count. */
-export const drawBar = (
-  { Text }: Ui,
-  tone: Tone,
-  count: { done: number; total: number },
-  opts: { cells?: number; tasks?: boolean } = {},
-) => {
-  const { cells = 10, tasks = false } = opts
-  const [full, rest] = barRuns(count.done, count.total, cells)
-  return (
-    <Text>
-      <Text color={tone.ink}>{full}</Text>
-      <Text color={tone.track ?? tone.ink} dimColor={tone.track === undefined}>
-        {rest}
-      </Text>
-      <Text dimColor>{` ${count.done}/${count.total}${tasks ? ' tasks' : ''}`}</Text>
-    </Text>
-  )
-}
-
 /**
- * A row in the App's step-line form: a stripe in the tone's ink, the words, and on the right what
- * goes with them (a bar), over the tone's tint across the whole width. A row without a tone is dim.
+ * A row in the App's step-line form: a stripe in the tone's ink and the words, over the tone's tint
+ * across the whole width. A row without a tone is dim.
  */
-export const drawRow = ({ Box, Text }: Ui, tone: Tone, text: string, right: unknown = null, width?: number) => (
-  <Box width={width} backgroundColor={tone.tint} justifyContent="space-between">
+export const drawRow = ({ Box, Text }: Ui, tone: Tone, text: string, width?: number) => (
+  <Box width={width} backgroundColor={tone.tint}>
     <Box flexShrink={1}>
       <Text color={tone.ink} dimColor={tone.ink === undefined}>
         {'▎ '}
@@ -85,11 +53,6 @@ export const drawRow = ({ Box, Text }: Ui, tone: Tone, text: string, right: unkn
         {text}
       </Text>
     </Box>
-    {right !== null ? (
-      <Box flexShrink={0} paddingLeft={2} paddingRight={1}>
-        {right}
-      </Box>
-    ) : null}
   </Box>
 )
 

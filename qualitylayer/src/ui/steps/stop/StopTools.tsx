@@ -4,7 +4,7 @@
 import { type ReactNode, useEffect, useMemo, useState } from "react"
 import type { Artifact } from "../../../core/artifact/format.ts"
 import type { ProofRow, StopView } from "../../../core/stop/types.ts"
-import type { Api, DocSections, TaskDetail } from "../../api.ts"
+import type { Api, TaskDetail } from "../../api.ts"
 import type { SharePlace } from "../../api-share.ts"
 import type { ArtifactHostValue } from "../../artifact/ArtifactPreview.tsx"
 import { ArtifactExport } from "../../export/ArtifactExport.tsx"
@@ -172,7 +172,6 @@ export function StopTools({
   title,
   markdown,
   document,
-  sections,
   host,
   live,
   api,
@@ -186,7 +185,6 @@ export function StopTools({
   title: string
   markdown: string
   document: StepDocument | null
-  sections: DocSections | null
   host: ArtifactHostValue
   live: StepLive | undefined
   api: Api | undefined
@@ -214,7 +212,6 @@ export function StopTools({
       share: (
         <StepTools
           doc={document}
-          cut={sections}
           live={live}
           place={{ task: task.id, step: document.step }}
           outline={

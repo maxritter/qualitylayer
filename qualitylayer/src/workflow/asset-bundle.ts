@@ -8,7 +8,7 @@ import type {
 } from "./asset-contract.ts"
 
 const HASH = /^[a-f0-9]{64}$/
-const ID = /^(phase|schema|template|skill|native|bootstrap):[a-zA-Z0-9][a-zA-Z0-9._/-]*$/
+const ID = /^(phase|template|skill|native|bootstrap):[a-zA-Z0-9][a-zA-Z0-9._/-]*$/
 
 export const assetHash = (text: string): string => createHash("sha256").update(text).digest("hex")
 
@@ -18,8 +18,7 @@ export function composeAsset(transform: AssetTransform, inputs: string[]): strin
   if (inputs.length === 0) throw new Error("An asset needs at least one source")
   if (transform === "join") return `${inputs.map((text) => text.trimEnd()).join("\n\n")}\n`
   if (inputs.length !== 1) throw new Error(`${transform} requires exactly one source`)
-  const first = inputs[0] as string
-  return transform === "json" ? JSON.stringify(JSON.parse(first)) : first
+  return inputs[0] as string
 }
 
 function safeSourcePath(path: unknown): path is string {
@@ -54,8 +53,7 @@ function asset(value: unknown): WorkflowAsset {
   if (typeof value !== "object" || value === null) throw new Error("Invalid workflow asset")
   const { id, transform, text, sha256 } = value as Record<string, unknown>
   if (typeof id !== "string" || !ID.test(id)) throw new Error("Invalid workflow asset id")
-  if (transform !== "join" && transform !== "json" && transform !== "verbatim")
-    throw new Error(`Invalid transform: ${id}`)
+  if (transform !== "join" && transform !== "verbatim") throw new Error(`Invalid transform: ${id}`)
   if (typeof text !== "string" || typeof sha256 !== "string" || assetHash(text) !== sha256)
     throw new Error(`Asset content changed: ${id}`)
   const inputs = sources((value as Record<string, unknown>).sources)

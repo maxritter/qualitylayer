@@ -4,66 +4,49 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Workflow</title>
-<meta name="description" content="How a QualityLayer task runs: a drawn page wherever you decide, a calm list while agents work, the code beside both, in every factory.">
+<meta name="description" content="How a QualityLayer task runs: you approve a plan, the agent builds in its own way, one command checks the result, you approve it.">
 <link rel="stylesheet" href="workflow.css">
 </head>
 <body>
 <main>
-<header><h1>You read pages. Agents do the work between.</h1>
-<p class="lead">Wherever a factory needs you, the agent draws one page you understand in one read. Wherever agents work, you see a calm list. It works the same for three stages and for ten.</p></header>
+<header><h1>You approve twice. The agent does the rest.</h1>
+<p class="lead">You agree on a short plan. The agent builds and tests in its own way. QualityLayer runs the checks on the finished code and shows you what is proven.</p></header>
 
-<section><div class="head"><div><h2>One task from start to end</h2><p class="sub">The billing example of the App's own demo, in the Standard factory.</p></div></div>
-<div class="seg" role="group" aria-label="Show"><button type="button" data-show="task:plan" aria-pressed="true">Plan</button><button type="button" data-show="task:implement" aria-pressed="false">Implement</button><button type="button" data-show="task:verify" aria-pressed="false">Verify</button><button type="button" data-show="task:code" aria-pressed="false">Verify: code</button></div>
-<figure class="pic" data-view="task:plan"><img class="lt" src="pictures/stop-plan-light.webp" alt="The Plan: one drawn page with Approve in the header."><img class="dk" src="pictures/stop-plan-dark.webp" alt="The Plan: one drawn page with Approve in the header."></figure>
-<figure class="pic" data-view="task:implement" hidden><img class="lt" src="pictures/list-build-light.webp" alt="Implement: four steps, the one in work open with its tasks."><img class="dk" src="pictures/list-build-dark.webp" alt="Implement: four steps, the one in work open with its tasks."></figure>
-<figure class="pic" data-view="task:verify" hidden><img class="lt" src="pictures/stop-result-light.webp" alt="Verify: the result page under the line of facts."><img class="dk" src="pictures/stop-result-dark.webp" alt="Verify: the result page under the line of facts."></figure>
-<figure class="pic" data-view="task:code" hidden><img class="lt" src="pictures/code-light.webp" alt="The Code side of the same stop, grouped by the steps of the Plan."><img class="dk" src="pictures/code-dark.webp" alt="The Code side of the same stop, grouped by the steps of the Plan."></figure></section>
+<section><h2>One task from start to end</h2><p class="sub">The billing example of the App’s own demo, in the Standard factory.</p>
+<div class="seg" role="group" aria-label="Show"><button type="button" data-show="task:plan" aria-pressed="true">Plan</button><button type="button" data-show="task:implement" aria-pressed="false">Implement</button><button type="button" data-show="task:checks" aria-pressed="false">Verify: checks</button><button type="button" data-show="task:verify" aria-pressed="false">Verify: your review</button><button type="button" data-show="task:code" aria-pressed="false">Code</button></div>
+<figure class="pic" data-view="task:plan"><img class="lt" src="pictures/stop-plan-light.webp" alt="The Plan: one drawn page with Approve in the header."><img class="dk" src="pictures/stop-plan-dark.webp" alt="The Plan: one drawn page with Approve in the header."><figcaption>You answer what only you can decide, then approve.</figcaption></figure>
+<figure class="pic" data-view="task:implement" hidden><img class="lt" src="pictures/build-light.webp" alt="Implement: the step in work, large, between the steps that are done and those to come."><img class="dk" src="pictures/build-dark.webp" alt="Implement: the step in work, large, between the steps that are done and those to come."><figcaption>The approval opens the build. You see what the agent does now.</figcaption></figure>
+<figure class="pic" data-view="task:checks" hidden><img class="lt" src="pictures/checks-light.webp" alt="Verify while the checks run, beside what the change must do."><img class="dk" src="pictures/checks-dark.webp" alt="Verify while the checks run, beside what the change must do."><figcaption><code>qualitylayer done</code> runs the checks and calls a reviewer when one is due.</figcaption></figure>
+<figure class="pic" data-view="task:verify" hidden><img class="lt" src="pictures/stop-result-light.webp" alt="Verify: the result page with Approve in the header."><img class="dk" src="pictures/stop-result-dark.webp" alt="Verify: the result page with Approve in the header."><figcaption>You see the result and its proof, then approve.</figcaption></figure>
+<figure class="pic" data-view="task:code" hidden><img class="lt" src="pictures/code-light.webp" alt="The Code side: one flat list of files and a diff."><img class="dk" src="pictures/code-dark.webp" alt="The Code side: one flat list of files and a diff."><figcaption>The code is one click away from every step.</figcaption></figure></section>
 
-<section><h2>Five rules, for every factory</h2><p class="sub">Nothing in the App depends on a stage being called Plan or Verify.</p>
-<ol class="s"><li><h3>Every stage shows its progress</h3><p>While agents build, you see their steps and tasks. Checking, reviewing or a stage of your own shows one short list.</p></li>
-<li><h3>A stage that needs you ends in a page</h3><p>The factory already says where it stops for you, and what you review there. That sentence is what the agent draws.</p></li>
-<li><h3>Once code has changed, every stage has a Code side</h3><p>Look into it from the first build step on, live. At a stop it stands beside the page, and one approval covers both.</p></li>
-<li><h3>What one page promises, later stages prove</h3><p>The agreement says before the build how each result will be proven. Checks, reviews and the last stage fill in the results.</p></li>
-<li><h3>Facts come from QualityLayer</h3><p>Ticks, results, files and times are its own records. The agent draws the story, never the proof.</p></li></ol></section>
+<section><h2>Who does what</h2>
+<div class="three"><div><h3>You</h3><ul class="l"><li>Answer what only you can decide</li><li>Approve the plan and the result</li><li>Decide about commits, pushes and merges</li></ul></div>
+<div><h3>The agent</h3><ul class="l"><li>Writes the plan and draws a page where one is worth it</li><li>Builds and tests with its own steps, helpers and tools</li><li>Fixes what the checks and reviewers find</li></ul></div>
+<div><h3>QualityLayer</h3><ul class="l"><li>Keeps the version you approved</li><li>Runs the project’s checks and the scans itself</li><li>Writes the facts and the proof from its records</li></ul></div></div></section>
 
-<section><h2>The pages of this model</h2><p class="sub">Each shows what the App draws, then the rules behind it.</p>
-<div class="go"><a href="plan.html"><b>A stop, before the build</b><span>The drawn page, the lines above it, the plain document, what the agent is told</span></a>
-<a href="implement.html"><b>While agents work</b><span>The steps of a build, the list of every other stage, and what may ask for you</span></a>
-<a href="verify.html"><b>A stop, after the build</b><span>The result, its facts and how it was proven</span></a>
-<a href="code.html"><b>The Code side</b><span>Live from the first step on, still while you read</span></a>
-<a href="after-approval.html"><b>After you approve</b><span>One line and one button in the header, the pull request sheet</span></a>
-<a href="factories.html"><b>Every factory</b><span>Click through 16 factories, including background runs</span></a>
-<a href="own-page.html"><b>Your own template for a page</b><span>You name the sections, the agent chooses how each one looks</span></a>
-<a href="review-only.html"><b>Review of a change</b><span>Findings of a pull request or a branch, nothing to approve</span></a>
-<a href="agent-files.html"><b>Files of a task</b><span>What is written where, and who reads it</span></a></div></section>
+<section><h2>The pages of this model</h2>
+<div class="go"><a href="plan.html"><b>Plan</b><span>The short agreement, its page and your approval</span></a>
+<a href="implement.html"><b>While agents work</b><span>The build, the checks and every other list</span></a>
+<a href="verify.html"><b>Your review</b><span>The result, how it was proven, your decision</span></a>
+<a href="code.html"><b>Code</b><span>One flat list of files, live from the first change</span></a>
+<a href="after-approval.html"><b>After you approve</b><span>One line and one button, the pull request sheet</span></a>
+<a href="factories.html"><b>Every factory</b><span>Click through 16 factories and their stages</span></a>
+<a href="own-page.html"><b>Your own template for a page</b><span>You name the sections, the agent draws them</span></a>
+<a href="review-only.html"><b>Review of a change</b><span>Findings of a pull request, nothing to approve</span></a>
+<a href="agent-files.html"><b>Files of a task</b><span>What is written where, and by whom</span></a></div></section>
 
-<section><h2>Who does what</h2><p class="sub">You come in where a factory stops. In Standard that is twice.</p>
-<div class="three"><div><h3>You</h3><ul class="l"><li>Answer what only you can decide, before the page</li><li>Read a page and approve it, or ask for changes</li><li>Look at the code whenever you like; nothing waits for it</li></ul></div>
-<div><h3>Agents</h3><ul class="l"><li>Read the code, write the agreement, draw the pages</li><li>Build test first, check, review and fix</li><li>Leave the change in your working tree; they never commit unasked</li></ul></div>
-<div><h3>QualityLayer</h3><ul class="l"><li>Keeps the records and writes the facts and the proof rows</li><li>Runs the project's checks and the security scans</li><li>Holds three limits: your approvals, honest evidence, and no silent change to what you approved</li></ul></div></div></section>
-
-<section><h2>When it doesn't go smoothly</h2><p class="sub">The cases that decide whether this works in real life.</p>
-<table><tbody><tr><td>A check fails in stage four of six</td><td>The task goes back to Implement and the header says “round 2”. You see that, but it doesn't call you. If the rounds the factory allows are used up, you get one question.</td></tr>
-<tr><td>You want something changed on a page</td><td>Comment on the spot, on the page or on a line of code. Everything goes back as one round, to the stage the factory names. Compare then shows what is new since you looked.</td></tr>
-<tr><td>The code changes after the page was drawn</td><td>A line says the page is older than the code, and the agent redraws what moved. You can still approve.</td></tr>
-<tr><td>The page says something the code doesn't do</td><td>The reviewer reads the page and the change side by side, and the author corrects the page. Built screens come only from recorded screenshots.</td></tr>
-<tr><td>The page and the agreement disagree</td><td>The page counts, because that is what you approved. One approval covers both, and a later edit to either shows as changed since your approval.</td></tr>
-<tr><td>Something is not proven, or a check did not run</td><td>The fact beside the task's name says 5 of 6 proven. A check that did not run stands under the page with its reason, never as passed.</td></tr>
-<tr><td>An agent can't draw a good page</td><td>You get the same content as a plain document. The stop, the code and the approval stay the same.</td></tr>
-<tr><td>You work in your own agent, not in the App</td><td>The App opens in your browser once the page stands or the agent hands over, and you approve in the chat with a pick or in your own words. Over SSH and in CI the reply carries the link instead.</td></tr>
-<tr><td>You set an approval to Skip</td><td>The run continues past that stop. You can read its page later. Stops that require your approval still wait, including Reproduce in Bugfix, the Threat plan and the Schema plan.</td></tr>
-<tr><td>A background factory runs</td><td>The agent handles each stage on its own. Find the run in the factory's Runs tab.</td></tr>
-<tr><td>The change is tiny</td><td>The page is tiny too, and the checks run the short way they already have for small changes.</td></tr></tbody></table></section>
-
-<section><h2>Inside: few words, few reads</h2><p class="sub">What keeps a task fast where you don't look, and keeps agents from getting stuck.</p>
-<ul class="l"><li><b>One brief per step, served once per session.</b> A repeat points at its saved file. <code>build done</code> hands over Verify's first move, and <code>next</code> reads the current one.</li>
-<li><b>Reading by size.</b> No helper for a small task, one or two otherwise. Their reports stay short and are linked, never pasted.</li>
-<li><b>Only the agreement is amended.</b> A task card that needs another file is just edited; <code>plan amend</code> records a visible change to what you approved.</li>
-<li><b>What fails a judgement:</b> a Done means point, a critical or high security finding, a red project check, or lost data. A recheck judges what failed and the lines the fix changed.</li>
-<li><b>A page never holds a stop.</b> The gate opens without it, and the reply names the file and what it is for once more.</li></ul></section>
-
-<section><h2>Earlier tasks</h2><p class="sub">Tasks from before these pages stay readable, as plain documents.</p>
-<ul class="l"><li>A Plan or a result without a page shows its Markdown file. Approve, the facts and the code work as they do beside a page, also for a Plan that was open during the update.</li><li>Tasks from before 11 November 2026 ran seven steps. They open as plain files with the mark “earlier workflow” and cannot be continued.</li><li>A factory's page files with a format behind a section stay valid. The title and the hint count, the format is ignored.</li></ul></section>
+<section><h2>When something is different</h2>
+<table><tbody>
+<tr><td>A check fails</td><td>The agent fixes it and runs <code>qualitylayer done</code> again. You are not called.</td></tr>
+<tr><td>It truly cannot be fixed</td><td>It stays red or not shown, with the agent’s reason. Your review says so. It never counts as proven.</td></tr>
+<tr><td>The change is small</td><td>No page has to be drawn and no reviewer reads it. The checks run all the same.</td></tr>
+<tr><td>The plan has to change</td><td>What you approved changes only with your words. The agent may change its own decisions and says why.</td></tr>
+<tr><td>You want something changed</td><td>Comment on the page or on a line of code, or press Request changes. The agent takes it up and comes back.</td></tr>
+<tr><td>Only you can help</td><td>A sign-in, a right or a decision becomes one question. The rest of the work goes on.</td></tr>
+<tr><td>You work in your own agent</td><td>You answer and approve in its chat, in your own words. The App shows the same pages to read.</td></tr>
+<tr><td>You set an approval to Skip</td><td>The run goes past that stop. The approvals a factory requires still wait.</td></tr>
+<tr><td>A background factory runs</td><td>It asks nobody and never publishes. Find it in the factory’s Runs.</td></tr></tbody></table></section>
 </main>
 <script src="workflow.js"></script>
 </body>

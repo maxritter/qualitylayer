@@ -6,7 +6,7 @@ import { promoteChat } from "../../core/chat/promote.ts"
 import { reviewChat, saveChatReview } from "../../core/chat/review.ts"
 import { renameTask } from "../../core/task/rename.ts"
 import type { Task } from "../../core/task/store.ts"
-import { type Ctx, err, type Result } from "../../ctx.ts"
+import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { requireTask } from "./shared.ts"
 
 const usage = (command: string) =>
@@ -51,9 +51,9 @@ async function promote(ctx: Ctx, task: Task, args: string[]) {
   const shape = "promote --type feature|bugfix [--from-saved-plan]"
   if (rest.length !== 2 || rest[0] !== "--type") return usage(shape)
   const type = rest[1]
-  return type === "feature" || type === "bugfix"
-    ? promoteChat(ctx, task, type, { fromSavedPlan })
-    : usage(shape)
+  if (type !== "feature" && type !== "bugfix") return usage(shape)
+  const promoted = await promoteChat(ctx, task, type, { fromSavedPlan })
+  return promoted.ok ? ok({ ...promoted.data, task: promoted.data.task.slug }) : promoted
 }
 
 async function plan(ctx: Ctx, task: Task, args: string[]): Promise<Result<unknown>> {

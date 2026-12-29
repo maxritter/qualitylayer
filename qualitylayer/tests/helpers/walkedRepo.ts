@@ -12,7 +12,12 @@ import { cpSync, existsSync, rmSync } from "node:fs"
 import { processesInAsync } from "../../scripts/test-reaper.ts"
 import { pidAlive } from "../../src/core/self.ts"
 import { lockFile, readLockFile, startCockpit } from "./cockpit.ts"
-import { type AgentTrace, runAgent, type ScriptedAgentOptions } from "./scriptedAgent.ts"
+import {
+  type AgentTrace,
+  type Label,
+  runAgent,
+  type ScriptedAgentOptions,
+} from "./scriptedAgent.ts"
 import {
   removeOwnedFixtureDirectory,
   type TmpRepo,
@@ -21,29 +26,9 @@ import {
 } from "./tmpRepo.ts"
 
 /** The places a scripted walk can be left at, from the start of the task to its end. */
-export type Rung = "plan" | "planned" | "implement" | "verify" | "final" | "shipped"
+export type Rung = Exclude<Label, "plan-written">
 
-const ORDER: Rung[] = ["plan", "planned", "implement", "verify", "final", "shipped"]
-
-/** What takes the scripted agent to each rung (`planned`: the stop the planning session ends at). */
-const TO: Record<Rung, ScriptedAgentOptions> = {
-  plan: { stopAt: "plan" },
-  planned: {},
-  implement: { build: true, stopAt: "implement" },
-  verify: { build: true, stopAt: "verify" },
-  final: { build: true, stopAt: "final" },
-  shipped: { build: true },
-}
-
-/** The rung a scripted walk stands at when it reports this label (`ScriptedAgentOptions.onLabel`). */
-const RUNG_AT: Record<string, Rung> = {
-  plan: "plan",
-  "stop:implement": "planned",
-  implement: "implement",
-  verify: "verify",
-  final: "final",
-  done: "shipped",
-}
+const ORDER: Rung[] = ["plan", "implement", "verify", "final", "shipped"]
 
 export type Walked = { repo: TmpRepo; trace: AgentTrace }
 
@@ -92,7 +77,7 @@ export async function carryOn(
       ...options,
       // What a stop hook sees is the whole flow so far, as after one uninterrupted walk.
       ...(onLabel !== undefined
-        ? { onLabel: (label: string, partial: AgentTrace) => onLabel(label, joined(partial)) }
+        ? { onLabel: (label: Label, partial: AgentTrace) => onLabel(label, joined(partial)) }
         : {}),
     }),
   )
@@ -101,7 +86,7 @@ export async function carryOn(
 export type LadderOptions = {
   /** The task the scripted agent starts. */
   problem?: string
-  /** What shapes the task before the rung: its type, Plan, cards, overrides. */
+  /** What shapes the task before the rung: its type, Plan, overrides. */
   options?: ScriptedAgentOptions
   /** Prepares the fresh repository before the walk: a config file, a stand-in on PATH. */
   setup?: (repo: TmpRepo) => Promise<void>
@@ -128,6 +113,9 @@ export type Ladder = {
 export function ladder(config: LadderOptions): Ladder {
   const problem = config.problem ?? "add a --version flag"
   const wanted = ORDER.filter((rung) => config.rungs.includes(rung))
+  // Only a change somebody reads stands at `verify`.
+  const read = config.rungs.includes("verify") ? { verify: [] } : {}
+  const options: ScriptedAgentOptions = { ...read, ...config.options }
   const kept = new Map<string, Kept>()
   let repo: TmpRepo | undefined
   let busy = false
@@ -197,8 +185,8 @@ export function ladder(config: LadderOptions): Ladder {
     try {
       // One walk to the target keeps a copy at every wanted rung it passes, as the walk stands
       // there, so no rung costs a stop and a resume.
-      const onLabel = async (label: string, partial: AgentTrace): Promise<void> => {
-        const rung = RUNG_AT[label]
+      const onLabel = async (label: Label, partial: AgentTrace): Promise<void> => {
+        const rung = ORDER.find((each) => each === label)
         if (rung === undefined || kept.has(rung) || current === undefined) return
         if (
           rung !== target &&
@@ -211,15 +199,15 @@ export function ladder(config: LadderOptions): Ladder {
       if (start !== undefined) {
         current = restore(start)
         trace = await carryOn(current.repo, current.trace, {
-          ...config.options,
-          ...TO[target],
+          ...options,
+          ...{ build: true, stopAt: target },
           onLabel,
         })
       } else {
         repo = await tmpRepo(config.repo)
         current = { repo, trace: undefined as unknown as AgentTrace }
         await config.setup?.(repo)
-        trace = await runAgent(repo, problem, { ...config.options, ...TO[target], onLabel })
+        trace = await runAgent(repo, problem, { ...options, build: true, stopAt: target, onLabel })
       }
       current = { repo: current.repo, trace }
       // A walk that did not stand at the target is no state to start tests from: `keep` says why.
@@ -236,7 +224,7 @@ export function ladder(config: LadderOptions): Ladder {
   async function derive(
     name: string,
     from: Rung | string,
-    options: ScriptedAgentOptions,
+    more: ScriptedAgentOptions,
   ): Promise<Walked> {
     if (busy) throw new Error("the ladder's repository is in use: clean it up before the next test")
     if (kept.has(name)) {
@@ -252,7 +240,7 @@ export function ladder(config: LadderOptions): Ladder {
       release(base.repo)
     } else base = await at(from as Rung)
     try {
-      const trace = await carryOn(base.repo, base.trace, { ...config.options, ...options })
+      const trace = await carryOn(base.repo, base.trace, { ...options, ...more })
       await keep(name, { repo: base.repo, trace })
       return { repo: base.repo, trace: structuredClone(trace) }
     } catch (cause) {

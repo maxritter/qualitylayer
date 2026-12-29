@@ -42,7 +42,7 @@ type RowProps = {
   /** The answers picked for the members of a group, by id. */
   childAnswers?: Readonly<Record<string, ItemAnswer>>
   onAnswer: (item: Item, answer: ItemAnswer | null) => void
-  /** The thing itself, drawn under the item: a mockup, a diagram, a diff, a screen. */
+  /** The thing itself, drawn under the item: the question's choices, a screen. */
   media?: ReactNode
   tabIndex?: number
 }
@@ -54,8 +54,6 @@ function ItemActions({
   foldable,
   pointsOpen,
   setPointsOpen,
-  choosing,
-  setChoosing,
   onAnswer,
 }: {
   item: Item
@@ -64,8 +62,6 @@ function ItemActions({
   foldable: boolean
   pointsOpen: boolean
   setPointsOpen: (fn: (was: boolean) => boolean) => void
-  choosing: boolean
-  setChoosing: (v: boolean) => void
   onAnswer: (item: Item, answer: ItemAnswer | null) => void
 }) {
   const settled = state === "settled"
@@ -79,14 +75,7 @@ function ItemActions({
     ) : null
   return (
     <div className="acts">
-      {state === "open" ? (
-        <ItemOpenOptions
-          item={item}
-          choosing={choosing}
-          setChoosing={setChoosing}
-          onAnswer={onAnswer}
-        />
-      ) : null}
+      {state === "open" ? <ItemOpenOptions item={item} onAnswer={onAnswer} /> : null}
       {foldable && state !== "sent" ? (
         <button
           type="button"
@@ -130,8 +119,6 @@ export function ItemRow({
   // The Plan only summarises Done means: its points open in place, beside the answer.
   const foldable = item.kind === "done" && item.step === "plan" && (item.children ?? []).length > 0
   const [pointsOpen, setPointsOpen] = useState(false)
-  // Adding a review asks which one: the person picks, and the choice rides as the answer's words.
-  const [choosing, setChoosing] = useState(false)
   const showChildren =
     item.children !== undefined && item.children.length > 0 && (!foldable || pointsOpen)
   const asPoints =
@@ -166,8 +153,6 @@ export function ItemRow({
         foldable={foldable}
         pointsOpen={pointsOpen}
         setPointsOpen={setPointsOpen}
-        choosing={choosing}
-        setChoosing={setChoosing}
         onAnswer={onAnswer}
       />
       {item.why !== undefined && !(settled && item.step === "verify") ? (

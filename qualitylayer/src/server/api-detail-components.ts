@@ -144,7 +144,7 @@ async function readPageBlocks(
     const page = stagePage(stage)
     const drawn = page?.entries.filter((entry) => entry.section?.block != null) ?? []
     if (page === null || drawn.length === 0) continue
-    const { sections } = splitSections(await textOfStep(ctx, task, PAGE_STEP[page.surface]), [])
+    const { sections } = splitSections(await textOfStep(ctx, task, PAGE_STEP[page.surface]))
     for (const { title, section } of drawn) {
       const written = sections.find((each) => each.title === title)?.markdown ?? ""
       const from: StageComponents = {

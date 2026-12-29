@@ -19,14 +19,7 @@ import { useViewportWidth } from "./hooks.ts"
 import { stepView, viewedStep } from "./model.ts"
 import { buildsNextLine } from "./outside.ts"
 import { itemPreview } from "./question-preview.ts"
-import {
-  OUTLINE_MIN,
-  outlineOf,
-  useActiveSection,
-  withAgentsEntry,
-  withSectionShow,
-} from "./reader/DocOutline.tsx"
-import { readerDimmed } from "./reader/DocReader.tsx"
+import { OUTLINE_MIN, outlineOf, useActiveSection, withAgentsEntry } from "./reader/DocOutline.tsx"
 import { useOptionalRuns } from "./run-context.tsx"
 import { buildRunForTask, startupRunFor, taskAgentRuns } from "./runs-api.ts"
 import { stepDocumentOrPending } from "./step-page/document.ts"
@@ -61,25 +54,21 @@ export function useTaskDocReaderState(opts: {
   task: TaskDetail
   view: string
   isDoc: boolean
-  fileReader: boolean
   contentMarkdown: string | undefined
-  sectionsData: ReturnType<typeof useTaskData>["sections"]["data"]
 }): TaskDocReaderState {
-  const { task, view, isDoc, fileReader, contentMarkdown, sectionsData } = opts
+  const { task, view, isDoc, contentMarkdown } = opts
   const markdown = isDoc ? contentMarkdown : undefined
-  const cut = fileReader ? sectionsData?.sections : undefined
-  const fileRole = isDoc ? task.files.find((file) => file.name === view)?.role : undefined
+  const role = isDoc ? task.files.find((file) => file.name === view)?.role : undefined
+  // Until version 17: a task of 16.0 has a second file for its agents beside each step's.
+  const fileRole = role !== undefined && task.agents?.includes(view) ? role : undefined
   const outline = useMemo(() => {
     const found = markdown !== undefined ? outlineOf(markdown) : []
-    const entries = cut !== undefined ? withSectionShow(found, cut) : found
-    return entries.length >= OUTLINE_MIN
+    return found.length >= OUTLINE_MIN
       ? fileRole !== undefined
-        ? withAgentsEntry(entries)
-        : entries
+        ? withAgentsEntry(found)
+        : found
       : []
-  }, [markdown, cut, fileRole])
-  const cutSections = fileReader ? sectionsData : null
-  const dimmed = useMemo(() => readerDimmed(cutSections ?? null), [cutSections])
+  }, [markdown, fileRole])
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null)
   const activeSection = useActiveSection(scroller, outline)
   const [jump, setJump] = useState<{ view: string; at: string; n: number } | null>(null)
@@ -89,7 +78,6 @@ export function useTaskDocReaderState(opts: {
     markdown,
     fileRole,
     outline,
-    dimmed,
     scroller,
     setScroller,
     activeSection,

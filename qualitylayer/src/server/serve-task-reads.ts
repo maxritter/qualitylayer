@@ -59,7 +59,6 @@ async function handleTaskChangesGet(
         ...(params.has("after") ? { after: params.get("after") ?? "" } : {}),
         ...(params.has("revision") ? { revision: params.get("revision") ?? "" } : {}),
         ...(params.has("checked") ? { checked: params.get("checked") ?? "" } : {}),
-        ...(params.has("since") ? { since: params.get("since") ?? "" } : {}),
       }),
     )
   }

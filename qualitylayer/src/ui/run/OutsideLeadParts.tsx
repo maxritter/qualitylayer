@@ -8,7 +8,6 @@ import {
   type approvedWay,
   formatOutsideClock,
   type OutsideLeadRecord,
-  sliceOf,
   stepLabel,
 } from "./outside-lead-status.ts"
 
@@ -72,7 +71,6 @@ export function OutsideStatusCard({
   chosen: ReturnType<typeof approvedWay>
 }) {
   const building = lead.phase === "building"
-  const slice = building && task.stage === "implement" ? sliceOf(task) : null
   return (
     <section className={`q-outside-card ${status.kind}`} aria-label="Status outside the App">
       <div className="q-outside-now" role="status">
@@ -84,10 +82,7 @@ export function OutsideStatusCard({
       </div>
       <dl className="q-outside-facts">
         <dt>Step</dt>
-        <dd>
-          {stepLabel(chosen ? "implement" : task.stage)}
-          {slice !== null ? ` · step ${slice.at} of ${slice.of}` : ""}
-        </dd>
+        <dd>{stepLabel(chosen ? "implement" : task.stage)}</dd>
         <dt>Runs in</dt>
         <dd>Your own agent · {name}</dd>
         {building && task.planned ? (

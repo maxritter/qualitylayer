@@ -1,15 +1,8 @@
-# Completion guidance
+# After the approval, and what an agent never does by itself
 
-This nonvisual contract keeps the CLI's completion guidance aligned with the
-existing final-approval delivery choice. It changes no approval, stage or App control.
+At Shipped, `next` points to `ship`, without assuming that a pull request exists. The `ship` reply says how the change is delivered: with `only` and `commands` it ends locally; an approved pull request follows its checks.
 
-At Shipped, `next` points to `ship` for the approved handoff without assuming a
-pull request exists. The `ship` reply and phase own the delivery instructions:
-`only` and `commands` finish locally; an approved pull request follows its checks.
-The generic completed-state moves do not unconditionally recommend `pr watch`.
-
-## Unhobbling & human-authority guards (v15.0.2+)
-
-- **No unasked task archiving or ownership takeovers:** inside an agent session, `qualitylayer task archive <task>` requires `--asked "<the person's exact words>"` (verified against readable native transcripts when present); `similar.ts` never nudges `task archive`; `otherBuildLead` refusals never hand out a reflexive `build start --task` takeover move; bound-run refusals tell the agent to explain the blocker to the person and end its turn cleanly without editing `.qualitylayer` files or amending commits.
-- **Advisory shared-checkout overlaps:** when two tasks edit the same file in one checkout without a worktree, `implementPayload` emits a non-blocking `shared_checkout_overlap` advisory instead of blocking Verify.
-- **Minimal rituals & truthful signals:** `plan.md`, `implement.md`, `verify.md`, `judge.md`, `research-helper.md`, and `artifact-authoring.md` avoid duplicate verification rituals, fixed helper choreography, and unconditional design-review steps when Design Review is `off`; `next --json` exposes `pace` (`fast` / `thorough`) and optional `timeout_seconds`; unattended runs can log non-blocking snags via `qualitylayer task friction "<note>" [--kind environment|harness]`.
+- **Archiving:** inside an agent's session `qualitylayer task archive <task>` needs `--asked "<the person's exact words>"`.
+- **Taking over:** a session never takes another session's build unless the person asks for it. The refusal names no command that would.
+- **A refusal** that cannot be settled honestly is told to the person, and the turn ends. The agent edits none of QualityLayer's state files and amends no commit to get round it.
+- **Two tasks on one file** in one checkout get a note. It holds nothing up.

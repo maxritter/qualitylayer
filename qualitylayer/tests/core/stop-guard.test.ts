@@ -9,6 +9,7 @@ import { describe, expect, test } from "bun:test"
 import { mkdir, utimes, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { readGate, writeGate } from "../../src/core/gate/gate-types.ts"
+import { recordEdits } from "../../src/core/git/session-edits.ts"
 import type { Admission } from "../../src/core/licensing-client/contract.ts"
 import {
   CONTINUATION_MARKER,
@@ -25,10 +26,11 @@ import { type TurnWords, turnWords } from "../../src/core/task/prompt-words.ts"
 import { showQuestion } from "../../src/core/task/question-store.ts"
 import { appendEvent } from "../../src/core/task/store.ts"
 import { resolveTask } from "../../src/core/task/store-resolve.ts"
+import { recordProven } from "../../src/core/verification.ts"
 import { err, realCtx } from "../../src/ctx.ts"
 import { wakeTaskSession } from "../../src/server/task-wake.ts"
 import { writePlanBody } from "../helpers/scriptedAgent.ts"
-import { TASK_PLAN, TASK_PLAN_AGENTS } from "../helpers/taskDocs.ts"
+import { TASK_PLAN } from "../helpers/taskDocs.ts"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
 
 describe("isCleanStopPayload allowlist across agents", () => {
@@ -89,9 +91,8 @@ async function implementing(f: Awaited<ReturnType<typeof tmpRepo>>, env: Record<
   const started = await f.run(["task", "start", "Stop guard fixture", "--json"], { env })
   expect(started.code, started.stdout).toBe(0)
   const slug = (started.json as { task: string }).task
-  await writePlanBody(f.repo, slug, TASK_PLAN, TASK_PLAN_AGENTS)
+  await writePlanBody(f.repo, slug, TASK_PLAN)
   expect((await f.run(["gate", "open", "plan", "--json"], { env })).code).toBe(0)
-  expect((await f.run(["build", "start", "--json"], { env })).code).toBe(0)
   const ctx = admitted(realCtx({ env: { ...f.env, ...env }, cwd: f.repo }))
   const repo = await resolveRepo(ctx)
   if (!repo.ok) throw new Error(repo.error.message)
@@ -491,24 +492,25 @@ describe("a person's stop and the caps hold", () => {
     }
   })
 
-  test("a build that keeps ticking cards goes on after every early stop, far past the cap", async () => {
+  test("a build that keeps editing goes on after every early stop, far past the cap", async () => {
     const f = await tmpRepo()
     try {
       const { ctx, load, say, stop } = await codex(f)
-      const cards = join((await load()).dir, "agents", "02-implement.md")
-      const tick = (done: number) =>
-        ctx.fs.atomicWrite(
-          cards,
-          Array.from({ length: 10 }, (_, n) => `- [${n < done ? "x" : " "}] T${n + 1}\n`).join(""),
-        )
-      await say("continue")
-      for (let done = 1; done <= 10; done++) {
-        await tick(done)
-        // Nobody writes in between; a helper reports now and then.
-        if (done % 3 === 0) await say(report)
-        expect(await stop(), String(done)).toContain(CONTINUATION_MARKER)
+      const { repoId, repoRoot, slug } = await load()
+      const edit = async (text: string) => {
+        await writeFile(join(f.repo, "part.ts"), text)
+        const repo = { id: repoId, root: repoRoot }
+        const paths = [join(f.repo, "part.ts")]
+        await recordEdits(ctx, { repo, key: "own", task: slug, cwd: f.repo, paths })
       }
-      // Then only files change: six more since the last card at most, then it ends.
+      await say("continue")
+      for (let part = 1; part <= 10; part++) {
+        await edit(`${part}\n`)
+        // A helper reports now and then.
+        if (part % 3 === 0) await say(report)
+        expect(await stop(), String(part)).toContain(CONTINUATION_MARKER)
+      }
+      // Then only a command's output changes: six more since the last edit at most, then it ends.
       let more = 0
       for (let n = 0; n < 8; n++) {
         await writeFile(join(f.repo, "check-output.log"), `run ${n}\n`)
@@ -551,7 +553,7 @@ describe("evaluateStopGuard lifecycle and safety caps", () => {
       })
       expect(started.code).toBe(0)
       const slug = (started.json as { task: string }).task
-      await writePlanBody(f.repo, slug, TASK_PLAN, TASK_PLAN_AGENTS)
+      await writePlanBody(f.repo, slug, TASK_PLAN)
 
       const ctx = admitted(realCtx({ env, cwd: f.repo }))
       const repo = await resolveRepo(ctx)
@@ -567,7 +569,7 @@ describe("evaluateStopGuard lifecycle and safety caps", () => {
       const dPlan = await evaluateStopGuard(ctx, await load(), "conv-agy-1", cleanStop)
       expect(dPlan.action).toBe("allow")
 
-      // 2. Auto-approved Plan before `build start` -> CONTINUE!
+      // 2. Auto-approved Plan -> CONTINUE!
       const opened = await f.run(["gate", "open", "plan", "--json"], { env })
       expect(opened.code).toBe(0)
       expect((opened.json as { autoApproved?: boolean }).autoApproved).toBe(true)
@@ -584,18 +586,12 @@ describe("evaluateStopGuard lifecycle and safety caps", () => {
       const dAfterApprove = await evaluateStopGuard(ctx, await load(), "conv-agy-1", cleanStop)
       expect(dAfterApprove.action).toBe("continue")
       if (dAfterApprove.action === "continue") {
-        expect(dAfterApprove.reason).toContain("build start")
+        expect(dAfterApprove.reason).toContain("qualitylayer done")
         expect(dAfterApprove.reason).toContain(CONTINUATION_MARKER)
       }
 
-      // 3. Start Implement -> clean Stop mid-Implement MUST CONTINUE!
-      const built = await f.run(["build", "start", "--json"], { env })
-      expect(built.code).toBe(0)
+      // 3. Second stop with the same fingerprint -> still continues (budget = 2)
       const taskImpl = await load()
-
-      const dImpl1 = await evaluateStopGuard(ctx, taskImpl, "conv-agy-1", cleanStop)
-      expect(dImpl1.action).toBe("continue")
-      // Second stop with same fingerprint (revisit #2) -> still continues (budget = 2)
       const dImpl2 = await evaluateStopGuard(ctx, taskImpl, "conv-agy-1", cleanStop)
       expect(dImpl2.action).toBe("continue")
       // Third stop with zero progress -> hits no-progress cap -> ALLOW!
@@ -656,15 +652,13 @@ describe("evaluateStopGuard lifecycle and safety caps", () => {
       expect(dVerifyChecking.action).toBe("continue")
       if (dVerifyChecking.action === "continue") {
         expect(dVerifyChecking.reason).toContain("Verify")
-        // `verify judge` opens the review.
-        expect(dVerifyChecking.reason).not.toContain("gate open final")
       }
 
       await appendEvent(ctx, await load(), { event: "verify_result", passed: false })
       const dVerifyFixing = await evaluateStopGuard(ctx, await load(), "conv-agy-1", cleanStop)
       expect(dVerifyFixing.action).toBe("continue")
       if (dVerifyFixing.action === "continue") {
-        expect(dVerifyFixing.reason).toContain("verify recheck")
+        expect(dVerifyFixing.reason).toContain("qualitylayer done")
       }
 
       // A person answers in the terminal only once the agent is allowed to stop. A
@@ -712,6 +706,7 @@ describe("evaluateStopGuard lifecycle and safety caps", () => {
       expect(await stop()).toContain(CONTINUATION_MARKER)
       expect((await f.run(["next", "--json"], { env })).json.waiting_for).toBeUndefined()
 
+      await recordProven(ctx, await load(), false)
       await appendEvent(ctx, await load(), { event: "verify_result", passed: true })
       const dVerifyYours = await evaluateStopGuard(ctx, await load(), "conv-agy-1", cleanStop)
       expect(dVerifyYours.action).toBe("allow")
@@ -735,7 +730,7 @@ describe("evaluateStopGuard lifecycle and safety caps", () => {
     }
   })
 
-  test("before build start the planner stops only where its approval sends the build elsewhere", async () => {
+  test("until somebody builds, the planner stops only where its approval sends the build elsewhere", async () => {
     const f = await tmpRepo()
     try {
       const env = { ...f.env, ANTIGRAVITY_AGENT: "1", ANTIGRAVITY_CONVERSATION_ID: "conv-agy-h" }
@@ -752,11 +747,11 @@ describe("evaluateStopGuard lifecycle and safety caps", () => {
             secondOpinion: { enabled: false },
           }),
         )
-      await settings("continue")
+      await settings("fresh")
       const started = await f.run(["task", "start", "Handover boundary test", "--json"], { env })
       expect(started.code).toBe(0)
       const slug = (started.json as { task: string }).task
-      await writePlanBody(f.repo, slug, TASK_PLAN, TASK_PLAN_AGENTS)
+      await writePlanBody(f.repo, slug, TASK_PLAN)
       expect((await f.run(["gate", "open", "plan", "--json"], { env })).code).toBe(0)
 
       const ctx = admitted(realCtx({ env, cwd: f.repo }))
@@ -776,8 +771,8 @@ describe("evaluateStopGuard lifecycle and safety caps", () => {
       }
 
       // Under `continue` the stop reply said "start implementation immediately": the guard keeps
-      // the planner building, also once the approval's stop was shown to a chat that approves.
-      await appendEvent(ctx, task, { event: "implement_stop_shown" })
+      // the planner building.
+      await settings("continue")
       expect(await decide()).toBe("continue")
       // Approve ▾ › Choose where to build: the person starts the build from the App.
       await pick("manual")
@@ -814,7 +809,7 @@ describe("evaluateStopGuard lifecycle and safety caps", () => {
       )
       const started = await f.run(["task", "start", "Fresh pickup", "--json"], { env: as(planner) })
       const slug = (started.json as { task: string }).task
-      await writePlanBody(f.repo, slug, TASK_PLAN, TASK_PLAN_AGENTS)
+      await writePlanBody(f.repo, slug, TASK_PLAN)
       await f.run(["gate", "open", "plan", "--json"], { env: as(planner) })
 
       const folder = join(f.home, ".claude", "projects", "fixture")
@@ -844,9 +839,8 @@ describe("evaluateStopGuard lifecycle and safety caps", () => {
           })
         ).stdout.trim()
 
-      // A session the task knows that nobody asked to build it.
-      await asked(visitor, `Take over ${slug} with QualityLayer, but do not build it yet`)
-      expect((await f.run(["task", "takeover", slug], { env: as(visitor) })).code).toBe(0)
+      // A session that nobody asked to build it.
+      await asked(visitor, `Look at ${slug} with QualityLayer, but do not build it yet`)
       expect((await f.run(["next", "--task", slug], { env: as(visitor) })).code).toBe(0)
 
       // The build prompt as the App copies it, pasted.
@@ -886,9 +880,8 @@ describe("evaluateStopGuard lifecycle and safety caps", () => {
       const started = await f.run(["task", "start", "Question boundary test", "--json"], { env })
       expect(started.code).toBe(0)
       const slug = (started.json as { task: string }).task
-      await writePlanBody(f.repo, slug, TASK_PLAN, TASK_PLAN_AGENTS)
+      await writePlanBody(f.repo, slug, TASK_PLAN)
       expect((await f.run(["gate", "open", "plan", "--json"], { env })).code).toBe(0)
-      expect((await f.run(["build", "start", "--json"], { env })).code).toBe(0)
 
       const ctx = admitted(realCtx({ env, cwd: f.repo }))
       const repo = await resolveRepo(ctx)
@@ -940,9 +933,8 @@ describe("evaluateStopGuard lifecycle and safety caps", () => {
       const started = await f.run(["task", "start", "Cursor turn test", "--json"], { env })
       expect(started.code).toBe(0)
       const slug = (started.json as { task: string }).task
-      await writePlanBody(f.repo, slug, TASK_PLAN, TASK_PLAN_AGENTS)
+      await writePlanBody(f.repo, slug, TASK_PLAN)
       expect((await f.run(["gate", "open", "plan", "--json"], { env })).code).toBe(0)
-      expect((await f.run(["build", "start", "--json"], { env })).code).toBe(0)
 
       const ctx = admitted(realCtx({ env, cwd: f.repo }))
       const repo = await resolveRepo(ctx)

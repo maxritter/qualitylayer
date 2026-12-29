@@ -48,23 +48,14 @@ function buildNeedsYouCopy(derived: DerivedTaskViewState) {
 }
 
 function TaskNeedsList({
-  task,
   compact,
   derived,
   setNeed,
 }: {
-  task: TaskDetail
   compact: boolean
   derived: DerivedTaskViewState
   setNeed: (forTask: string, note: string) => Promise<boolean>
 }) {
-  const taskTitleOf = (id: string) =>
-    task.slices.flatMap((s) => s.tasks).find((t) => t.id.toUpperCase() === id.toUpperCase())
-      ?.title ?? null
-  const lastBeforeVerify = (id: string) =>
-    task.slices.every((s) =>
-      s.tasks.every((t) => t.checked || t.id.toUpperCase() === id.toUpperCase()),
-    )
   return (
     <div className="q-body pb-0 grid gap-3" data-testid="needs">
       {derived.foundNeeds.map((n) => (
@@ -75,8 +66,6 @@ function TaskNeedsList({
           key={n.for}
           need={n}
           agent={derived.agent.name}
-          taskTitle={taskTitleOf(n.for)}
-          last={lastBeforeVerify(n.for)}
           compact={compact}
           review={derived.viewed === "verify"}
           onSet={(note) => setNeed(n.for, note)}
@@ -218,7 +207,7 @@ export function TaskStepControls(opts: {
   return (
     <>
       {showNeedsList ? (
-        <TaskNeedsList task={task} compact={compact} derived={derived} setNeed={setNeed} />
+        <TaskNeedsList compact={compact} derived={derived} setNeed={setNeed} />
       ) : null}
       {derived.showStepActions ? <StepDecision {...opts} /> : null}
       {focus !== null && canShowFocusCard(task, turnLayoutReady, focus, derived) ? (

@@ -3,17 +3,12 @@
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { REVIEWS_DIR } from "../docs/names.ts"
+import { codeDiff } from "../git/code-specs.ts"
 import { taskChange } from "../git/task-change.ts"
 import { type TaskCommitDiff, taskCommitDiff, taskDiffArgs } from "../git/task-diff.ts"
-import {
-  type VerifyRange,
-  verifyPatchArgs,
-  verifyTrackedPaths,
-  verifyUntrackedPaths,
-} from "../git/verify-range.ts"
+import { verifyPatchArgs, verifyTrackedPaths, verifyUntrackedPaths } from "../git/verify-range.ts"
 import { shellQuote } from "../shell.ts"
 import type { Task } from "../task/store.ts"
-import { codeDiff } from "../verification.ts"
 
 /** Paths handed to one git call, so a huge change stays under the command line's limit. */
 const PATHS_PER_CALL = 200
@@ -96,14 +91,13 @@ async function verifyPatch(
   ctx: Ctx,
   task: Task,
   range: string,
-  options: { recoveryHead?: string; owned: TaskCommitDiff | null },
+  owned: TaskCommitDiff | null,
 ): Promise<Patch | null> {
   const repo = task.repoRoot
-  const { recoveryHead, owned } = options
   const paths = owned?.files ?? (await verifyTrackedPaths(ctx, repo, range))
   if (!paths) return null
   const committed = await diffOf(ctx, repo, range, { tracked: paths, owned })
-  if (!committed || recoveryHead) return committed
+  if (!committed) return committed
 
   const working = await verifyTrackedPaths(ctx, repo, "HEAD")
   const untracked = await verifyUntrackedPaths(ctx, repo)
@@ -124,24 +118,20 @@ export async function changeSection(
   ctx: Ctx,
   task: Task,
   range: string,
-  options: { scope?: BuildScope; recoveryHead?: string; candidate?: VerifyRange | null } = {},
+  { scope }: { scope?: BuildScope } = {},
 ): Promise<string> {
-  const { scope, recoveryHead, candidate } = options
   const name = scope !== undefined ? "build" : "verify"
-  const owned =
-    scope === undefined && !recoveryHead && !candidate ? await taskCommitDiff(ctx, task) : null
-  const revision = candidate ? `${candidate.base}...${candidate.head}` : range
+  const owned = scope === undefined ? await taskCommitDiff(ctx, task) : null
   const patch = scope
     ? await buildPatch(ctx, task.repoRoot, range, scope.files)
-    : await verifyPatch(ctx, task, revision, { recoveryHead, owned })
+    : await verifyPatch(ctx, task, range, owned)
   if (!patch) {
     const command = scope
       ? `git diff ${range} -- ${scope.files.map(shellQuote).join(" ")}`
-      : (owned?.command ?? codeDiff(revision))
-    const local =
-      scope || recoveryHead
-        ? ""
-        : ` Also check \`${codeDiff("HEAD")}\` and untracked files with \`git ls-files --others --exclude-standard -- . ':(exclude)docs/plans/**'\`.`
+      : (owned?.command ?? codeDiff(range))
+    const local = scope
+      ? ""
+      : ` Also check \`${codeDiff("HEAD")}\` and untracked files with \`git ls-files --others --exclude-standard -- . ':(exclude)docs/plans/**'\`.`
     return `## The change\n\nRun \`${command}\` in \`${task.repoRoot}\` to see it.${local}`
   }
   const { paths, text } = patch
@@ -149,10 +139,7 @@ export async function changeSection(
     return "## The change\n\nThe files of the finished slices show no change against the build's base."
   const folder = join(task.dir, REVIEWS_DIR)
   await ctx.fs.mkdir(folder)
-  const file = join(
-    folder,
-    recoveryHead ? `candidate-${recoveryHead}-change.diff` : `${name}-change.diff`,
-  )
+  const file = join(folder, `${name}-change.diff`)
   await ctx.fs.writeFile(file, text)
   return `## The change\n\nThe change is written to \`${file}\` (${paths.length} file${paths.length === 1 ? "" : "s"}).`
 }

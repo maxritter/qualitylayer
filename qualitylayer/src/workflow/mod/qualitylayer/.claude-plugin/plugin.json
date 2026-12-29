@@ -2,14 +2,6 @@
   "name": "qualitylayer",
   "version": "0.1.0",
   "author": { "name": "QualityLayer" },
-  "description": "Shows the current QualityLayer task, recorded build progress and requests for you in Claude Code. A Details pane opens on demand. It only reads.",
-  "types": "./types/index.d.ts",
-  "userConfig": {
-    "progressCue": {
-      "type": "boolean",
-      "title": "Show recorded progress changes",
-      "description": "Show a brief arrow when more build tasks are recorded as complete. Turn off for a static band.",
-      "default": true
-    }
-  }
+  "description": "Shows the current QualityLayer task, what the agent is doing and requests for you in Claude Code. A Details pane opens on demand. It only reads.",
+  "types": "./types/index.d.ts"
 }

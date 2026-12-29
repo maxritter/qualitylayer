@@ -9,18 +9,16 @@ const files: WalkFile[] = [
     status: "M",
     additions: 68,
     deletions: 16,
-    tasks: [],
   },
   {
     path: "services/reports/usage-export.test.ts",
     status: "A",
     additions: 31,
     deletions: 0,
-    tasks: [],
   },
-  { path: "src/export/account-filter.ts", status: "M", additions: 12, deletions: 6, tasks: [] },
-  { path: "src/export/types.ts", status: "M", additions: 5, deletions: 4, tasks: [] },
-  { path: "docs/export.md", status: "M", additions: 4, deletions: 4, tasks: [] },
+  { path: "src/export/account-filter.ts", status: "M", additions: 12, deletions: 6 },
+  { path: "src/export/types.ts", status: "M", additions: 5, deletions: 4 },
+  { path: "docs/export.md", status: "M", additions: 4, deletions: 4 },
 ]
 
 // Illustrative excerpts, not complete source at an exact saved revision.
@@ -71,30 +69,14 @@ export function chatChanges(): Changes {
   return {
     base: "demo-chat-base",
     head: "demo-chat-current",
-    files: files.map(({ tasks: _tasks, ...file }) => ({ ...file })),
+    files: structuredClone(files),
     commits: [],
     uncommitted: files.map((file) => file.path),
     diff: files.map((file) => chatFileDiff(file.path)).join("\n"),
   }
 }
 
-export function chatWalkthrough(): Walkthrough {
-  return {
-    counted: true,
-    totals: { files: 5, additions: 120, deletions: 30, commits: 0, slices: 0, tasks: 0 },
-    why: { sentence: "Include accounts archived during the reporting period." },
-    changed: "The usage export includes archived accounts within the requested period.",
-    points: [],
-    acceptance: { run: null, mode: null, steps: [] },
-    slices: [],
-    planDecisions: [],
-    decided: structuredClone(files),
-    fixes: [],
-    notDoing: { plan: [], otherFiles: [], otherCommits: [] },
-    checked: { lanes: [] },
-    ship: { branch: "dev", base: null, pr: null, shipped: false },
-  }
-}
+export const chatWalkthrough = (): Walkthrough => ({ files: structuredClone(files) })
 
 export function chatTurnChanges(at: string, since: string): TurnChanges[] {
   return [

@@ -1,6 +1,6 @@
-export type AssetKind = "phase" | "schema" | "template" | "skill" | "native" | "bootstrap"
+export type AssetKind = "phase" | "template" | "skill" | "native" | "bootstrap"
 export type AssetId = `${AssetKind}:${string}`
-export type AssetTransform = "join" | "json" | "verbatim"
+export type AssetTransform = "join" | "verbatim"
 
 export type AssetSource = {
   path: string

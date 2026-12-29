@@ -2,20 +2,9 @@ import { Maximize2Icon } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import type { ItemMedia as Media } from "../core/items.ts"
 import type { Evidence } from "./api.ts"
-import type { Pinned } from "./reader/diagram-pins.ts"
-import type { DiagramPin } from "./reader/MermaidBlock.tsx"
 import { FullscreenDialog } from "./reader/VisualParts.tsx"
 
 type Shot = Extract<Media, { kind: "screenshot" }>
-
-/** A click's place on the picture, as the pin's anchor: percent from the left and from the top. */
-const spot = (x: number, y: number) => `spot:${x}:${y}`
-const place = (target: string): { x: number; y: number } | null => {
-  const [kind, x, y] = target.split(":")
-  return kind === "spot" && x !== undefined && y !== undefined
-    ? { x: Number(x), y: Number(y) }
-    : null
-}
 
 function useEvidenceImage(name: string, load?: (name: string) => Promise<Evidence>) {
   const [src, setSrc] = useState<string | null>(null)
@@ -48,41 +37,7 @@ function useEvidenceImage(name: string, load?: (name: string) => Promise<Evidenc
   return { src, error, retryLoad: () => setRetry((old) => old + 1) }
 }
 
-function ScreenshotPins({
-  pins,
-  shown,
-  onToggle,
-}: {
-  pins: DiagramPin[]
-  shown: string | null
-  onToggle: (target: string) => void
-}) {
-  return (
-    <>
-      {pins.map((pin, index) => {
-        const at = place(pin.target)
-        return at === null ? null : (
-          <span key={pin.target} className="pin" style={{ left: `${at.x}%`, top: `${at.y}%` }}>
-            <button
-              type="button"
-              className="q-pin static"
-              aria-label={`Pin ${index + 1}`}
-              aria-expanded={shown === pin.target}
-              onClick={() => onToggle(pin.target)}
-            >
-              {index + 1}
-            </button>
-            {shown === pin.target && pin.thread !== undefined ? (
-              <div className="q-thread">{pin.thread}</div>
-            ) : null}
-          </span>
-        )
-      })}
-    </>
-  )
-}
-
-function ScreenshotCaption({ media, hasPin }: { media: Shot; hasPin: boolean }) {
+function ScreenshotCaption({ media }: { media: Shot }) {
   const proves = media.proves ?? []
   return (
     <figcaption className="side">
@@ -95,50 +50,26 @@ function ScreenshotCaption({ media, hasPin }: { media: Shot; hasPin: boolean }) 
       {media.also !== undefined && media.also.length > 0 ? (
         <span>Also cited by {media.also.join(", ")}.</span>
       ) : null}
-      {hasPin ? (
-        <span className="q-dot-o">
-          <span className="q-pin static" aria-hidden="true">
-            1
-          </span>
-          Click anywhere on the screen to pin a change.
-        </span>
-      ) : null}
     </figcaption>
   )
 }
 
-/**
- * A picture the checks saved, read from the task's evidence folder, with what it proves beside it.
- * A click anywhere on it pins a change there; a pin shows its number and its thread.
- */
+/** A picture the checks saved, read from the task's evidence folder, with what it proves beside it. */
 export function Screenshot({
   media,
   load,
-  onPin,
-  pins = [],
 }: {
   media: Shot
   load?: (name: string) => Promise<Evidence>
-  onPin?: (pinned: Pinned) => void
-  pins?: DiagramPin[]
 }) {
   const { name, caption } = media
   const { src, error, retryLoad } = useEvidenceImage(name, load)
-  const [shown, setShown] = useState<string | null>(null)
   const [open, setOpen] = useState(false)
   const [actual, setActual] = useState(false)
   const thumbnail = useRef<HTMLButtonElement>(null)
-  const handleShotClick = (event: React.MouseEvent<HTMLButtonElement>) => {
-    if (!onPin) {
-      setActual(false)
-      setOpen(true)
-      return
-    }
-    const box = event.currentTarget.getBoundingClientRect()
-    if (box.width === 0 || box.height === 0) return
-    const x = Math.round(((event.clientX - box.left) / box.width) * 100)
-    const y = Math.round(((event.clientY - box.top) / box.height) * 100)
-    onPin({ target: spot(x, y), label: `A spot on ${name}` })
+  const enlarge = () => {
+    setActual(false)
+    setOpen(true)
   }
   return (
     <figure className="q-see m-0" data-testid="item-screenshot">
@@ -148,17 +79,13 @@ export function Screenshot({
             type="button"
             className="shot"
             ref={thumbnail}
-            aria-label={
-              onPin ? "Pin a change on this screen" : `Enlarge screenshot: ${caption ?? name}`
-            }
-            onClick={handleShotClick}
+            aria-label={`Enlarge screenshot: ${caption ?? name}`}
+            onClick={enlarge}
           >
             <img src={src} alt={caption ?? name} />
-            {!onPin ? (
-              <span className="item-screenshot-enlarge">
-                <Maximize2Icon size={14} /> Enlarge screenshot
-              </span>
-            ) : null}
+            <span className="item-screenshot-enlarge">
+              <Maximize2Icon size={14} /> Enlarge screenshot
+            </span>
           </button>
         ) : (
           <div className="item-screenshot-loading" role="status">
@@ -174,13 +101,8 @@ export function Screenshot({
             )}
           </div>
         )}
-        <ScreenshotPins
-          pins={pins}
-          shown={shown}
-          onToggle={(target) => setShown(shown === target ? null : target)}
-        />
       </div>
-      <ScreenshotCaption media={media} hasPin={onPin !== undefined} />
+      <ScreenshotCaption media={media} />
       {src ? (
         <FullscreenDialog
           open={open}

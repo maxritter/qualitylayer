@@ -15,32 +15,16 @@ import {
   artifactReviewBrief as renderArtifactReviewBrief,
 } from "./briefs-artifact.ts"
 import { briefInvocation, commandSection } from "./briefs-command.ts"
-import { judgeHelper, judgeParts } from "./briefs-judge.ts"
 import type { ReaderPackage } from "./build-package.ts"
-import { implementAgentsPath, sectionText, verifyLogPath } from "./docs/build-log.ts"
-import {
-  agentFileOf,
-  CHECKS_RECORD,
-  fillNames,
-  RESEARCH_DIR,
-  RESEARCH_QUESTIONS,
-} from "./docs/names.ts"
-import type { JudgeShare } from "./docs/rules/judge-shares.ts"
-import { templateFrom } from "./docs/schema.ts"
+import { fillNames } from "./docs/names.ts"
 import type { FlowStepId } from "./flow.ts"
 import { instructionsSection } from "./instructions.ts"
-import { quotedBlock } from "./quoted.ts"
-import {
-  researchAreaGroups,
-  researchPointers,
-  researchQuestionItems,
-} from "./research-questions.ts"
 import { writeGeneratedBrief } from "./run/bind.ts"
 import type { HelperRole } from "./scaling.ts"
 import { isOneStepType } from "./task/kinds.ts"
 import type { Task } from "./task/store.ts"
 
-export { type ArtifactReview, artifactCheckHelper, judgeHelper }
+export { type ArtifactReview, artifactCheckHelper }
 
 export async function artifactReviewBriefFor(ctx: Ctx, review: ArtifactReview): Promise<string> {
   return renderArtifactReviewBrief(review, commandSection(await briefInvocation(ctx)))
@@ -50,12 +34,12 @@ export type Helper = {
   role: HelperRole
   /** The id the helper reports progress under; it names nothing about the task. */
   id?: string
+  /** What the person calls the review it does. */
+  name?: string
   /** The model to start it on, when the agent's table and the settings name one. */
   model?: string
   /** The reasoning effort, where the agent takes one per helper: medium to build, high to judge. */
   effort?: string
-  /** A judge of a large build: the part of the build it judges, beside the other judges. */
-  share?: JudgeShare
   /** The minutes its brief gives when the work sets them (a slice's cards, a fix's gaps). */
   minutes?: number
   /** The phase instructions perform prerequisite work before this point. */
@@ -66,13 +50,9 @@ export type Helper = {
   brief_file?: string
   /** What the session does itself when the agent cannot start a helper. */
   fallback: string
-  /** A fix helper's gaps: `withBriefFiles` reads where each comes from; the reply never carries them. */
-  gaps?: Gap[]
-  /** A judge's later round: the iteration it rechecks, whose failed lines `withBriefFiles` pastes. */
-  rechecks?: number
 }
 
-export type FiledHelper = Omit<Helper, "brief" | "gaps" | "rechecks"> & { brief_file: string }
+export type FiledHelper = Omit<Helper, "brief"> & { brief_file: string }
 
 /** The step a helper works in, whose filed instructions its brief names. */
 const ROLE_STEP: Partial<Record<HelperRole, FlowStepId>> = {
@@ -105,19 +85,17 @@ export async function withBriefFiles(
         step === undefined || isOneStepType(task.type)
           ? null
           : await instructionsSection(ctx, task, step)
-      const parts =
-        helper.role === "judge" && !isOneStepType(task.type)
-          ? await judgeParts(ctx, task, helper.rechecks)
-          : []
+      // A brief that names no other command needs no word on how to run one.
+      const how = /`qualitylayer \w/.test(helper.brief) ? [command] : []
       // Every pre-filed brief (Security, research, artifact checks) gets the record names filled here.
       await writeGeneratedBrief(
         ctx,
         file,
         fillNames(
-          `${command}\n\n${[helper.brief, ...parts, ...(instructions === null ? [] : [instructions])].join("\n\n")}`,
+          [...how, helper.brief, ...(instructions === null ? [] : [instructions])].join("\n\n"),
         ),
       )
-      const { brief: _brief, gaps: _gaps, rechecks: _rechecks, ...reply } = helper
+      const { brief: _brief, ...reply } = helper
       return {
         ...reply,
         brief_file: file,
@@ -128,30 +106,6 @@ export async function withBriefFiles(
 }
 
 export const briefText = (key: string) => phaseText(key) ?? ""
-const text = briefText
-
-/** Said of the diff a helper reviews when the task recorded no base commit. */
-export const NO_BASE = " (no recorded base: diff the task branch against where it started)"
-
-/** How many leading path segments name an area of the repository. */
-const AREA_DEPTH = 3
-
-/**
- * The areas a set of changed files falls in, one line each with its file count: the directory cut
- * to its first three segments (`qualitylayer/src/ui`, `docs/site/api`), most files first.
- */
-export function changedAreas(files: readonly string[]): string[] {
-  const counts = new Map<string, number>()
-  for (const file of files) {
-    const dir = file.split("/").slice(0, -1).slice(0, AREA_DEPTH).join("/")
-    const area = dir === "" ? "the repository root" : `\`${dir}\``
-    counts.set(area, (counts.get(area) ?? 0) + 1)
-  }
-  return [...counts]
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .map(([area, n]) => `- ${area} (${n} ${n === 1 ? "file" : "files"})`)
-}
-
 /** Minutes a helper is told it has, by role; the App never shows them. */
 export const BUDGET_MINUTES = {
   research: 8,
@@ -164,10 +118,9 @@ export const BUDGET_MINUTES = {
   "stage-review": 10,
 } as const
 
-/** The minutes a helper of this role is told it has: a judge of a share has its share's. */
-export function helperMinutes(role: HelperRole, share?: JudgeShare, minutes?: number): number {
-  if (minutes !== undefined) return minutes
-  return role === "judge" && share !== undefined ? share.minutes : BUDGET_MINUTES[role]
+/** The minutes a helper of this role is told it has. */
+export function helperMinutes(role: HelperRole, minutes?: number): number {
+  return minutes ?? BUDGET_MINUTES[role]
 }
 
 export const clamp = (n: number, low: number, high: number) => Math.min(high, Math.max(low, n))
@@ -187,8 +140,6 @@ const FINISHED = (id: string, taskSlug?: string) =>
 export const briefProgressSection = (id: string, what: string, taskSlug?: string) =>
   `## Progress\n\nAs you start ${what}, run ` +
   `\`qualitylayer progress "<what you do now, under 60 characters>" --agent ${id}${taskSlug ? ` --task ${taskSlug}` : ""}\`. ${FINISHED(id, taskSlug)}`
-const progressSection = briefProgressSection
-
 /** The one rule every helper carries about messages: the session reads only the final report. */
 const MESSAGES =
   "- Messages: none while you work; your last message is your report. What you can neither write nor " +
@@ -243,8 +194,6 @@ export function briefRules({
     ...(restart ? [RESTARTED] : []),
   ].join("\n")
 }
-const rules = briefRules
-
 function fileList(paths: string[]): string {
   return paths.map((p) => `- \`${p}\``).join("\n")
 }
@@ -263,101 +212,9 @@ export function briefDocuments(pkg: ReaderPackage): string[] {
 }
 const documents = briefDocuments
 
-export { numberedItems } from "./research-questions.ts"
-
-function researchHelperTemplate(): string {
-  return templateFrom(
-    {
-      type: "research-report",
-      frontmatter: { required: [], template: null, none: true },
-      title: "required",
-      sections: [
-        {
-          heading: "Findings",
-          required: true,
-          hint: "one H3 per finding whose header states the takeaway; under it `**Answers:** 1, 2` naming the questions it answers; a question the code could not answer gets a finding that says what the code did not show; the view beside the prose; every claim with file:line; today's shape only",
-        },
-        {
-          heading: "How it is tested today",
-          required: true,
-          hint: "the suite, the command for one file and for all, the fixtures, each from the repository root; or that there are none",
-        },
-        {
-          heading: "Code references",
-          required: true,
-          hint: "the load-bearing paths with line numbers, and how exhaustive this list is",
-        },
-      ],
-    },
-    "",
-  )
-}
-
 /** The house style a blind helper writes in: the document rules, without how a step asks the person. */
 
-/**
- * Blind research sees the questions and the user's pointers, never the problem or Done means.
- * Several questions are split over helpers that run side by side; each reports what it is doing
- * under an id that names nothing about the task. Handed out only when the scaling rules say so.
- * The brief is built from *Questions for helpers* of the Plan's agents' file and from nothing else,
- * the questions grouped by area.
- */
-export async function researchHelpers(ctx: Ctx, task: Task): Promise<Helper[]> {
-  const questionsAt = join(task.dir, agentFileOf("plan"))
-  const research = (await ctx.fs.exists(questionsAt)) ? await ctx.fs.readFile(questionsAt) : ""
-  const section = sectionText(research, RESEARCH_QUESTIONS)
-  const items = researchQuestionItems(section)
-  if (items.length === 0) return []
-  const groups = researchAreaGroups(items)
-  const pointers = researchPointers(section)
-  // Helpers write the full findings; the session collects them into the research document.
-  const template = researchHelperTemplate()
-  const tag = salt(ctx)
-  return groups.map((group, index) => {
-    const id = `r${index + 1}-${tag}`
-    const part =
-      groups.length > 1
-        ? "Other helpers answer the other questions at the same time; answer only yours, " +
-          "with their numbers. "
-        : ""
-    const numbers = group.map((item) => /^\d+/.exec(item)?.[0]).filter((n) => n !== undefined)
-    // Blind research helpers must never see the task slug (which carries the goal).
-    const progress = progressSection(id, "each question, and every few minutes on a long one")
-    return {
-      role: "research" as const,
-      id,
-      when: "start" as const,
-      brief: [
-        text("research-helper"),
-        `## Your questions\n\n${part}${group.join("\n")}`,
-        ...(pointers !== "" ? [`## Context pointers\n\n${pointers}`] : []),
-        numbers.length > 0
-          ? `${progress}\n\nStart each line with your question numbers, as in "${numbers.length > 1 ? "questions" : "question"} ${numbers.join(", ")} · reading the entry point".`
-          : progress,
-        rules(),
-        // Last, so the save is the brief's last numbered step.
-        `## Output\n\nThe repository is \`${task.repoRoot}\`. ` +
-          `Your report is this template with every \`<!-- fill: ... -->\` comment replaced:\n\n\`\`\`\`markdown\n${template}\`\`\`\`\n\n` +
-          "Save the finished document from the repository:\n\n" +
-          `1. Run \`qualitylayer helper result ${id} --file <report>\` ` +
-          "with the report in a file in your scratch folder, or " +
-          `\`qualitylayer helper result ${id} <<'QL_REPORT'\` with the whole document on the lines after it and ` +
-          "`QL_REPORT` alone on the last line. Your final message is then the single line " +
-          `\`Saved ${RESEARCH_DIR}/${id}.md\`.`,
-      ].join("\n\n"),
-      fallback:
-        "Answer the research questions yourself under the brief's rules, as if you did not know " +
-        "the problem: no recommendations, nothing about what will be built.",
-    }
-  })
-}
-
 const CARD_BREAK = "\n\n---\n\n"
-
-/** Captured proof keeps the path chosen by the evidence command. */
-export function saveProof(task: Task): string {
-  return `capture proof for \`${task.slug}\` with \`qualitylayer evidence add --task ${task.slug} --run <run id> --mode scripted|real-session [--step A<n>] <file>\` or \`qualitylayer evidence shot --task ${task.slug} <key> --url <loopback-url> --run <run id> --mode scripted|real-session\`, and use the exact returned \`file\` path unchanged (text under \`records/\`, pictures under \`evidence/\`)`
-}
 
 /** What a Chat slice helper is given: its slice, the text of its cards and its validation. */
 export type ChatSlice = { slice: number; title: string; cards: string[]; validation: string }
@@ -383,72 +240,5 @@ export function chatSliceHelper(
       ...documents(pkg),
     ].join("\n\n"),
     fallback: `Build Chat slice ${slice.slice} yourself and retain its report.`,
-  }
-}
-
-/** One gap a fix helper closes: a failed check, judge line, or a security item. */
-export type Gap = {
-  source: string
-  subject: string
-  text: string
-  /** A running program showed this gap (a judge run): the evidence files that run saved. */
-  observed?: { evidence: string[] }
-}
-
-const NOT_HELPED = "`**Reviewer:** build session, no helpers available`"
-
-/**
- * The security review of the quality pass (`recheck` names the severe findings a fix helper fixed
- * since, which it checks again). `inline` is the Plan's Trust boundary line, pasted in.
- */
-export function qualityHelper(
-  task: Task,
-  { base, diff, pkg, id }: { base: string | null; diff: string; pkg: ReaderPackage; id: string },
-  {
-    inline = "",
-    recheck = [],
-    areas = [],
-    recordSlot,
-  }: {
-    inline?: string
-    recheck?: string[]
-    /** The build's changed areas, from `changedAreas`: a first review covers each. */
-    areas?: string[]
-    recordSlot?: string
-  } = {},
-): Helper {
-  const rechecking = recheck.length > 0
-  const record = verifyLogPath(task)
-  return {
-    role: "security",
-    id,
-    when: "start",
-    brief: [
-      text(rechecking ? "quality-security-recheck" : "quality-security"),
-      ...(rechecking
-        ? [`## Your findings\n\n${quotedBlock(recheck.map((i) => `- ${i}`).join("\n"))}`]
-        : []),
-      ...(inline !== "" ? [`## The Plan's trust boundary\n\n${inline}`] : []),
-      ...documents(pkg),
-      ...(recordSlot
-        ? [
-            `## Your record slot\n\nWrite your block only between \`<!-- quality-record:${recordSlot} -->\` and \`<!-- /quality-record:${recordSlot} -->\` in \`${record}\`. Preserve these markers. This is your placement instead of the generic end-of-section instruction. Read the current slot before an exact-text edit; a stale edit is retried from the current text, never with a whole-file replacement.`,
-          ]
-        : []),
-      `## Your change\n\nThe repository is \`${task.repoRoot}\`. The change under review is \`${diff}\`${base === null ? NO_BASE : ""}. The record you write in is \`${record}\`.${
-        implementAgentsPath(task) === record
-          ? ""
-          : ` The build's notes are in \`${implementAgentsPath(task)}\`. Check and scan results are in \`${CHECKS_RECORD}\` when present.`
-      }${
-        areas.length > 0 && !rechecking
-          ? `\n\nThe build changed these areas. Cover each, the backend routes as much as the screens:\n\n${areas.join("\n")}`
-          : ""
-      }`,
-      progressSection(id, "each part", task.slug),
-      rules({ edit: true, next: true, restart: true }),
-    ].join("\n\n"),
-    fallback: rechecking
-      ? `Check your findings again yourself under the brief's rules, and write ${NOT_HELPED} in the block.`
-      : `Review the change for severe security problems yourself under the brief's rules: one pass, read only. Write ${NOT_HELPED} in the block so a reviewer can tell.`,
   }
 }

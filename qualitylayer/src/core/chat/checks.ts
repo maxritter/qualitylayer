@@ -1,9 +1,8 @@
 import { join } from "node:path"
 import { type Ctx, err, ok } from "../../ctx.ts"
-import { sliceCommands } from "../docs/commands.ts"
 import { readSession, type Task } from "../task/store.ts"
 import { chatDocuments } from "./documents.ts"
-import { parseChatSlices } from "./slices.ts"
+import { parseChatSlices, sliceCommands } from "./slices.ts"
 
 export async function chatChecks(ctx: Ctx, task: Task, slice?: number) {
   if (slice !== undefined) {

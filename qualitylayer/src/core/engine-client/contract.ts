@@ -1,4 +1,4 @@
-import type { Ctx, Result, ValidationError } from "../../ctx.ts"
+import type { Ctx, Result } from "../../ctx.ts"
 import type {
   AgentUsage,
   CandidateProofDigest,
@@ -9,18 +9,14 @@ import type {
   ResolvedFactoryRun,
   StageAttemptRecord,
 } from "../../factory-contracts.ts"
-import type { BuildLog } from "../docs/build-log.ts"
-import type { Outline } from "../docs/outline.ts"
 import type { FactoryOutboxIntent } from "../factory-runtime/pin-store.ts"
 import type { GateMode } from "../flow.ts"
 import type { matchingStartRoute } from "../handoff/start.ts"
-import type { Need } from "../need/need.ts"
 import type { Move, MoveState } from "../next/moves.ts"
 import type { NextPayload } from "../next/shared.ts"
 import type { RepoRef } from "../paths.ts"
 import type { Stage, TaskEvent } from "../task/stages.ts"
 import type { Task } from "../task/store.ts"
-import type { TaskFlow } from "../task-flow.ts"
 
 export type SuiteFact = Extract<
   DeterministicEdgeFact,
@@ -123,23 +119,6 @@ export type ReducerResult =
       currentRevision?: number
     }
 
-/** The answers to the exit question, as it words them. */
-export const EXIT_DONE = "It is done, go on"
-export const EXIT_AMEND = "Change the agreed result"
-export const EXIT_STOP = "Stop the task"
-
-/** Verify waits: everything else is done, and only the person can do what is left. */
-export type VerifyExit = {
-  schema: 2
-  /** The question's id, unique to this exit. */
-  id: string
-  at: number
-  /** How many events the task had when the exit was written: only a later amendment ends it. */
-  seen: number
-  /** The needs it asks about, each as it stood then (`needKey`). */
-  needs: string[]
-}
-
 /** What is open beside the task's step, for the compass. */
 export type CompassOpen = {
   questions?: number
@@ -190,9 +169,6 @@ export type EngineAccess = {
   reportingTo(home: string, payload: NextPayload): NextPayload
 
   // Implement and the ship step: what the agent is handed.
-  implementPayload(ctx: Ctx, task: Task, flow: TaskFlow, log: BuildLog): Promise<NextPayload>
-  fixReply(ctx: Ctx, task: Task, flow: TaskFlow, log: BuildLog): Promise<NextPayload>
-  gapsResolved(log: BuildLog, outline: Outline, task: Task, deferred?: ReadonlySet<string>): boolean
   adoptPlan(
     ctx: Ctx,
     repo: RepoRef,
@@ -202,10 +178,4 @@ export type EngineAccess = {
   shippedPayload(ctx: Ctx, task: Task): Promise<NextPayload>
 
   // Verify: its rounds, its record and its exit.
-  runVerify(ctx: Ctx, task: Task, control: string): Promise<Result<NextPayload>>
-  checksFirst(ctx: Ctx, task: Task): Promise<NextPayload>
-  finalPayload(ctx: Ctx, task: Task): Promise<NextPayload>
-  verifyRecordErrors(ctx: Ctx, task: Task): Promise<ValidationError[]>
-  pendingExit(ctx: Ctx, task: Task): Promise<VerifyExit | null>
-  exitQuestion(exit: VerifyExit, needs: readonly Need[]): Record<string, unknown>
 }

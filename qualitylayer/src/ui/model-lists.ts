@@ -1,5 +1,5 @@
 import { livenessOf } from "../core/live/liveness.ts"
-import { beforeCall } from "../core/stop/drawing.ts"
+import { agentAtWork, beforeCall } from "../core/stop/drawing.ts"
 import type { TaskDetail, TaskSummary } from "./api.ts"
 import { autonomous, isClosed, isEarlier } from "./model-core.ts"
 import { finalApproved, openWaits, staysOpen } from "./shell/lines.ts"
@@ -58,9 +58,11 @@ export function waitsOnItems(task: TaskSummary): boolean {
   return (task.openItems ?? 0) > 0 && !isClosed(task) && task.stage === "plan"
 }
 
-export function agentMissing(task: TaskSummary): boolean {
+export function agentMissing(task: TaskSummary, now = Date.now()): boolean {
   if (task.session !== null || isClosed(task) || task.action !== null) return false
-  return (task.stage === "implement" || task.stage === "verify") && task.progress !== null
+  // The agent of a factory's own stage has no session with the task; its hooks say that it works.
+  if (agentAtWork(task.live?.signals, null, now)) return false
+  return task.stage === "implement" || task.stage === "verify"
 }
 
 /** A saved review waits for the person, unless its agent works on it again (a fix they asked for). */
@@ -73,7 +75,7 @@ export function needsYou(current: TaskSummary, now = Date.now()): boolean {
   const task = beforeCall(current, now)
   if (isEarlier(task)) return false
   if (finalApproved(task) && !isClosed(task)) return askingYou(task, now)
-  if (autonomous(task)) return task.action === "implement" || agentMissing(task)
+  if (autonomous(task)) return task.action === "implement" || agentMissing(task, now)
   if (
     task.action !== null ||
     task.stage === "verify" ||
@@ -81,7 +83,7 @@ export function needsYou(current: TaskSummary, now = Date.now()): boolean {
     reviewReady(task, now)
   )
     return true
-  return waitsOnItems(task) || agentMissing(task) || openWaits(task)
+  return waitsOnItems(task) || agentMissing(task, now) || openWaits(task)
 }
 
 export function groupTasks(

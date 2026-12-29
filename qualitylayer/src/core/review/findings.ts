@@ -1,17 +1,16 @@
 // What the agents found in the change, on the lines it is about, for the Review workspace's threads.
-// The Security review cites `path:line`; the Second opinion and a reviewer asked from the workspace
-// do too where they can. A finding that names no line of a changed file stays where it is today, on
+// The reviewers cite `path:line` where they can. A finding that names no line of a changed file stays where it is today, on
 // the Review page. Each says how it was settled: fixed by the fix helper, kept by the build against
 // its reviewer (a disagreement), open, or noted without stopping anything; and what the person did with
 // it: made it their change request, or dismissed it with a reason, which becomes a project lesson.
 
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
-import { verifyLogPath } from "../docs/build-log.ts"
+import { findingsOf, readReviews } from "../done/reviews.ts"
 import { readTaskFactoryRun } from "../factory-runtime/pin-store.ts"
-import { parseQualityPass } from "../polish.ts"
 import { reviewFindings } from "../task/items.ts"
-import type { Task } from "../task/store.ts"
+import { readEvents, type Task } from "../task/store.ts"
+import { readAllVerdictEntries } from "../verdicts-read.ts"
 import { reviewFile } from "./cross.ts"
 import { anchorIn, clip, type FindingDisposition, type LineFinding } from "./line-finding.ts"
 import { stageFindings } from "./stage-findings.ts"
@@ -59,25 +58,40 @@ async function readJson<T>(ctx: Ctx, path: string, fallback: T): Promise<T> {
 export const readAnotherRuns = (ctx: Ctx, task: Pick<Task, "runtimeDir">) =>
   readJson<AnotherRun[]>(ctx, anotherRunsPath(task), [])
 
-/** The Security review's critical and high findings that name a line of a changed file. */
-async function securityFindings(ctx: Ctx, task: Task, files: readonly string[]) {
-  const log = await ctx.fs.readFile(verifyLogPath(task)).catch(() => "")
-  const block = parseQualityPass(log).get("security")
-  return (block?.items ?? []).flatMap((item): LineFinding[] => {
-    if (item.severity !== "critical" && item.severity !== "high") return []
-    const at = anchorIn(item.text, files)
-    if (at === null) return []
-    const what = item.text.split(" · ").find((part) => anchorIn(part, files) === null) ?? item.text
-    return [
-      {
-        id: `security:${item.id}`,
-        by: "Security review",
+const SEATS = { independent: "Independent review", security: "Security review" } as const
+
+/**
+ * What QualityLayer's own reviewers want changed, where it names a line of a changed file: open while
+ * it stands in the seat's last answer, kept where the build left it with a reason, else fixed.
+ */
+async function reviewerFindings(ctx: Ctx, task: Task, files: readonly string[]) {
+  const reviews = await readReviews(ctx, task)
+  const left = new Map(
+    (await readEvents(ctx, task))
+      .filter(({ event }) => event === "point_left")
+      .map(({ id, why }) => [id, String(why)]),
+  )
+  const found = new Map<string, LineFinding>()
+  for (const { id: review, seat } of reviews) {
+    const last = reviews.findLast((each) => each.seat === seat)?.id === review
+    for (const { id, text, point } of findingsOf(
+      seat,
+      await readAllVerdictEntries(ctx, task, review),
+    )) {
+      const at = point === undefined ? anchorIn(text, files) : null
+      if (at === null) continue
+      const reason = left.get(id)
+      found.set(id, {
+        id: `${seat}:${id}`,
+        by: SEATS[seat],
         ...at,
-        what: clip(what.trim(), 300),
-        state: item.ticked ? "fixed" : "open",
-      },
-    ]
-  })
+        what: clip(text, 300),
+        state: reason !== undefined ? "kept" : last ? "open" : "fixed",
+        ...(reason !== undefined ? { reason } : {}),
+      })
+    }
+  }
+  return [...found.values()]
 }
 
 /** The Second opinion's findings on the change that name a line of a changed file. */
@@ -128,7 +142,7 @@ export async function lineFindings(
   )
   const run = await readTaskFactoryRun(ctx, task.runtimeDir).catch(() => null)
   const found = [
-    ...(await securityFindings(ctx, task, files)),
+    ...(await reviewerFindings(ctx, task, files)),
     ...(await secondOpinionFindings(ctx, task, files)),
     ...(await askedFindings(ctx, task)),
     ...(run === null ? [] : stageFindings(run, files)),

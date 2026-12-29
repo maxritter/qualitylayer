@@ -1,5 +1,5 @@
-// `qualitylayer verdict <assignment> review …` and `verdict finish <assignment>` for a review a
-// factory's stage handed out: the reviewer's own words become that review's record on the stage.
+// `qualitylayer verdict <assignment>` for a review a factory's stage handed out: the reviewer's own
+// words become that review's record on the stage.
 
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import type {
@@ -10,11 +10,11 @@ import type {
   QlCheckFinding,
   StageAttemptRecord,
 } from "../../factory-contracts.ts"
+import { entriesOf, readAnswer } from "../done/answer.ts"
+import { keepLines } from "../done/reviews-record.ts"
 import { severityMeetsThreshold } from "../factory/components/result.ts"
 import type { Task } from "../task/store.ts"
 import type { VerdictEntry } from "../verdicts.ts"
-import { readAllVerdictEntries, verdictsDir, verdictsPath } from "../verdicts-read.ts"
-import { refuseLine, unansweredRefusals } from "../verdicts-refused.ts"
 import { keepOnAttempt, reviewLabel, reviewRecord } from "./stage-reviews.ts"
 import { pinnedRunOf } from "./stage-text.ts"
 
@@ -94,73 +94,34 @@ function recordFrom(
   }
 }
 
-const bad = (message: string) => err({ code: "bad_args", message })
-
-function closed({ open, review }: Assigned): Result<never> | null {
-  return open
-    ? null
-    : bad(
-        `The stage that asked for ${reviewLabel(review)} has ended; nothing is recorded. Stop here.`,
-      )
-}
-
-/** One line of a stage review: `fail` for a finding, `pass` when nothing has to be fixed, or a note. */
-export async function recordReviewLine(
+/** The reviewer's answer becomes the review's record on the stage. */
+export async function handInStageReview(
   ctx: Ctx,
   task: Task,
   assigned: Assigned,
-  line: { item: string; verdict: string; text: string },
-): Promise<Result<unknown>> {
-  const refused = closed(assigned)
-  if (refused) return refused
-  const refuse = (reason: string) =>
-    refuseLine(ctx, task, { ...line, assignment: assigned.assignment.id }, reason)
-  const verdict = line.verdict.toLowerCase()
-  if (line.item.trim().toLowerCase() !== "review" || !["pass", "fail", "note"].includes(verdict))
-    return refuse('This assignment is one review: use `review pass|fail|note "<text>"`.')
-  const text = line.text.replace(/[\r\n\t]+/g, " ").trim()
-  if (text === "") return refuse("A verdict needs the evidence behind it, in words.")
-  const entry = { at: ctx.clock.now(), item: "review", verdict, text } as VerdictEntry
-  await ctx.fs.mkdir(verdictsDir(task))
-  await ctx.fs.append(verdictsPath(task, assigned.assignment.id), `${JSON.stringify(entry)}\n`)
-  // Its record is on the stage already: a finding sent after `verdict finish` goes into it at once.
-  const { attempt, assignment, review } = assigned
-  const finished = attempt.checkRecords?.some(
-    (kept) => kept.stepId === review.id && kept.candidateDigest === assignment.candidateDigest,
-  )
-  if (finished && verdict === "fail") return finishReview(ctx, task, assigned)
-  return ok({
-    recorded: true,
-    ...entry,
-    then_do: `qualitylayer verdict finish ${assigned.assignment.id} --task ${task.slug}`,
-  })
-}
-
-/** The reviewer is done: its lines become the review's record on the stage. */
-export async function finishReview(
-  ctx: Ctx,
-  task: Task,
-  assigned: Assigned,
+  text: string,
   by?: string,
 ): Promise<Result<unknown>> {
-  const refused = closed(assigned)
-  if (refused) return refused
-  const { assignment, attempt, review } = assigned
-  const entries = await readAllVerdictEntries(ctx, task, assignment.id)
-  const refusals = await unansweredRefusals(ctx, task, assignment.id, entries, { items: "review" })
-  if (refusals !== null) return refusals
-  if (!entries.some((entry) => entry.verdict === "pass" || entry.verdict === "fail"))
-    return bad(
-      `Record the verdict first: \`qualitylayer verdict ${assignment.id} review pass|fail "<text>" --task ${task.slug}\`.`,
-    )
-  const record = recordFrom(assigned, entries, ctx.clock.now(), by)
+  const { assignment, attempt, review, open } = assigned
+  if (!open)
+    return err({
+      code: "bad_args",
+      message: `The stage that asked for ${reviewLabel(review)} has ended; nothing is recorded. Stop here.`,
+    })
+  const at = ctx.clock.now()
+  const answer = readAnswer(text, [])
+  // It says neither what it found nor that it found nothing: the session reads all of it.
+  const entries: VerdictEntry[] = answer.readable
+    ? entriesOf(answer, at)
+    : [{ at, item: "review", verdict: "fail", text: text.replace(/\s+/g, " ").trim() }]
+  await keepLines(ctx, task, assignment.id, entries)
+  const record = recordFrom(assigned, entries, at, by)
   const kept = await keepOnAttempt(ctx, task, attempt.attemptId, { records: [record] })
-  return kept.ok
-    ? ok({
-        finished: true,
-        review: reviewLabel(review),
-        outcome: record.outcome,
-        message: record.summary,
-      })
-    : kept
+  if (!kept.ok) return kept
+  return ok({
+    recorded: true,
+    review: reviewLabel(review),
+    outcome: record.outcome,
+    message: "Recorded. Say in two sentences what you found, and stop.",
+  })
 }

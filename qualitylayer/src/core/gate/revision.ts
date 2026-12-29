@@ -1,11 +1,9 @@
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { addedBlocks, withoutAdded } from "../docs/added.ts"
-import { implementAgentsPath, parseNotes } from "../docs/build-log.ts"
 import { parseDoc } from "../docs/frontmatter.ts"
 import { withoutMarkerText } from "../docs/markers.ts"
 import { folderDoc } from "../docs/names.ts"
-import { PLAN_GATE_DOCS } from "../docs/schema.ts"
 import { PAGE_FIELD, type PageStamp } from "../stop/page-stamp.ts"
 import {
   isAdopted,
@@ -25,12 +23,7 @@ import { buildRevision } from "./build-revision.ts"
 import { agentsFileArtifact, documentArtifacts } from "./doc-artifacts.ts"
 
 export { buildOwnPaths } from "../git/task-change.ts"
-export {
-  evidenceFolder,
-  evidenceRevision,
-  fileRevision,
-  within,
-} from "./build-paths.ts"
+export { fileRevision } from "./build-paths.ts"
 export { buildRevision } from "./build-revision.ts"
 
 /**
@@ -39,7 +32,7 @@ export { buildRevision } from "./build-revision.ts"
  * task started from an existing plan binds the original's digest beside it (`gateRevision`).
  */
 export function reviewTargets(target: string, _task?: Pick<Task, "origin">): string[] {
-  return target === folderDoc("plan") ? [...PLAN_GATE_DOCS] : [target]
+  return target === folderDoc("plan") ? [folderDoc("plan")] : [target]
 }
 
 /**
@@ -158,15 +151,11 @@ export async function gateRevision(
   options: RevisionOptions = {},
 ): Promise<string> {
   if (target === "final") {
-    const log = implementAgentsPath(task)
     return digest(
       JSON.stringify({
         code: await buildRevision(ctx, task),
         plan: await gateRevision(ctx, task, folderDoc("plan")),
-        added: await addedBy(ctx, task, [...PLAN_GATE_DOCS], "build"),
-        deviations: parseNotes((await ctx.fs.exists(log)) ? await ctx.fs.readFile(log) : "")
-          .filter((note) => note.kind !== "judged")
-          .map(({ kind, task: card, text }) => ({ kind, task: card, text })),
+        added: await addedBy(ctx, task, [folderDoc("plan")], "build"),
       }),
     )
   }

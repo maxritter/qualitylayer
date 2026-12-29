@@ -7,7 +7,7 @@ import { realCtx } from "../../src/ctx.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
 import { fakePtyAgent } from "../helpers/ptyAgent.ts"
 import { writePlanBody } from "../helpers/scriptedAgent.ts"
-import { TASK_PLAN, TASK_PLAN_AGENTS } from "../helpers/taskDocs.ts"
+import { TASK_PLAN } from "../helpers/taskDocs.ts"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
 
 test("CLI → App → native planning session → Plan review releases the next card", async () => {
@@ -100,7 +100,7 @@ test("CLI → App → native planning session → Plan review releases the next 
     expect((await read()).cards[1]?.state).toBe("scheduled")
     const runs = await server.json("/api/agent-runs")
     expect((runs.runs as unknown[]).length).toBe(1)
-    await writePlanBody(f.repo, slug, TASK_PLAN, TASK_PLAN_AGENTS)
+    await writePlanBody(f.repo, slug, TASK_PLAN)
     await cli("gate", "open", "plan", "--task", slug)
     await active(1)
     expect((await read()).cards[0]?.state).toBe("needs-you")

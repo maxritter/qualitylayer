@@ -1,6 +1,6 @@
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
+import { doneMeansOf } from "../docs/done-means.ts"
 import { folderDoc } from "../docs/names.ts"
-import { doneMeansOf } from "../done-means.ts"
 import { addAnswers, putItemAnswer } from "../gate/comments.ts"
 import type { Item } from "../items.ts"
 import { applyPlacePick, PLACE_QUESTION_ID } from "./place.ts"
@@ -46,7 +46,7 @@ async function recordSettledItems(
       step: "plan",
       kind: "done",
       family: "decide",
-      kindLabel: "How we prove it",
+      kindLabel: "What it must do",
       what: point.outcome,
       ...(point.how ? { why: point.how } : {}),
       state: "open",

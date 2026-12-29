@@ -43,7 +43,7 @@ export const STORY_SESSIONS: Record<string, Scene> = {
   "billing-plan-review": {
     request: "Turn the answers and the reading into a Plan I can approve.",
     reads: [PLAN, "artifacts/page-plan.html"],
-    command: "qualitylayer plan draft",
+    command: "qualitylayer gate open plan",
     result: "Codex reads the Plan",
     answer:
       "The page is drawn. Codex, from another vendor, reads the Plan before you do. I take what is right and answer the rest, then it is yours.",
@@ -60,7 +60,7 @@ export const STORY_SESSIONS: Record<string, Scene> = {
       command: "npm test -- tests/ledger/usage-entry.test.ts",
     },
     answer:
-      "The gateway counts each request, and the counts add up every five minutes.\n\nNow keeping each total in the ledger. The failing test comes first in `tests/ledger/usage-entry.test.ts`.",
+      "The gateway counts each request, and the counts add up every five minutes.\n\nNow keeping each total in the ledger. Its test in `tests/ledger/usage-entry.test.ts` fails, as it should for now.",
     working: true,
     changed: [
       ["services/gateway/src/middleware.ts", 7, 0],
@@ -91,7 +91,7 @@ export const STORY_SESSIONS: Record<string, Scene> = {
     command: "qualitylayer gate open plan",
     result: "The Plan is ready for your approval",
     answer:
-      "This is a small change: one function gives the date, and the page, the PDF and the email ask it. The Plan shows one invoice before and after.\n\nOne independent reviewer checks its three results.",
+      "This is a small change: one function gives the date, and the page, the PDF and the email ask it. The Plan shows one invoice before and after.\n\nIt is small and touches no trust boundary, so the checks and pictures prove it.",
     changed: [[DATES, 44, 0]],
   },
   "dates-implement": {
@@ -112,18 +112,18 @@ export const STORY_SESSIONS: Record<string, Scene> = {
     ],
   },
   "dates-verify": {
-    request: "Check the finished change against the three results we agreed.",
+    request: "Build the approved Plan.",
     reads: [DATES],
-    command: "qualitylayer verify",
-    result: "Project checks passed",
+    command: "qualitylayer done",
+    result: "214 of 372 test files",
     answer:
-      "The first result is proven: an invoice made at 5:00 in Tokyo on 1 November says 1 November. The reviewer is comparing the page, the PDF and the email.",
+      "The page, the PDF and the email show the customer's own date, and I took a picture of each. The project's checks run on the finished code now.",
     working: true,
   },
   "dates-ready": {
     request: "Show me the finished change and its proof.",
     reads: [DATES],
-    command: "qualitylayer gate open final",
+    command: "qualitylayer done",
     result: "3 of 3 results proven · all checks passed",
     answer:
       "All three results are proven. The page, the PDF and the email show the customer's own date, and an account without a time zone keeps UTC and says so.",

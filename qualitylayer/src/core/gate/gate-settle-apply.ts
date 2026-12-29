@@ -2,8 +2,6 @@ import { join } from "node:path"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { parseDoc, patchFrontmatter } from "../docs/frontmatter.ts"
 import { recordApprovedBuild } from "../done/build.ts"
-import { refreshPages } from "../pages/refresh.ts"
-import { hasReviewCandidate, selectedReviewCandidate } from "../review-candidate.ts"
 import { readShipRecord, writeShipRecord } from "../ship/choice.ts"
 import { closeTask, publishClosingRecord } from "../ship/closing-record.ts"
 import { advance } from "../task/machine.ts"
@@ -46,7 +44,6 @@ async function prepareFinalApprovalClosing(ctx: Ctx, task: Task, gate: GateFile)
   } else if (shipping === null) {
     await writeShipRecord(ctx, task, { choice: "only" })
   }
-  await refreshPages(ctx, { ...task, stage: "verify" }, { review: true })
   await ctx.fs.atomicWrite(join(task.runtimeDir, "closing-pending"), `${gate.id}\n`)
 }
 
@@ -134,17 +131,12 @@ async function appliedBefore(ctx: Ctx, task: Task, gate: GateFile): Promise<bool
   return !gateStageConverged(task, gate) && (await pendingDecision(ctx, task)) === null
 }
 
-/** The task a decision is applied to: as it is saved, in the checkout whose change was approved. */
+/** The task a decision is applied to, as it is saved. */
 export async function taskToSettle(ctx: Ctx, task: Task, gate: GateFile): Promise<Result<Task>> {
   const refused = (message: string) => err({ code: "no_gate" as const, message })
   const saved = await loadTask(ctx, { root: task.repoRoot, id: task.repoId }, task.slug)
   if (saved === null) return refused("The task is no longer available")
   if (await appliedBefore(ctx, saved, gate))
     return refused("This approval was applied already, and the task went on since.")
-  const final = gate.target === FINAL && gate.decision === "approved"
-  if (!final || !(await hasReviewCandidate(ctx, saved))) return ok(saved)
-  const selected = await selectedReviewCandidate(ctx, saved).catch(() => null)
-  return selected && approvedCommit(gate) === selected.choice.head
-    ? ok({ ...saved, repoRoot: selected.choice.checkout })
-    : refused("The approved candidate moved. Its approval remains in the record.")
+  return ok(saved)
 }

@@ -1,11 +1,13 @@
 // What each stage of a factory's run took: the agents' working time and every token they used. Both
 // come from the cost ledger Home already keeps per task, so listing runs opens no transcript.
 
+import { taskCost } from "../core/cost/index.ts"
 import type { LedgerCall } from "../core/cost/ledger.ts"
-import { readLedger } from "../core/cost/ledger.ts"
+import { readLedger, readTaskLedger } from "../core/cost/ledger.ts"
 import { activeMs } from "../core/cost/task-cost-buckets.ts"
 import { ownValue } from "../core/own-value.ts"
 import { taskRuntimeDir } from "../core/paths.ts"
+import type { Task } from "../core/task/store.ts"
 import type { Ctx } from "../ctx.ts"
 import type { FactoryRunRow, FactoryStageUsage, StageAttemptRecord } from "../factory-contracts.ts"
 
@@ -62,13 +64,37 @@ export function stageUsage(
   return usage
 }
 
+/** Background runs whose agents' records hold no call: they are read once, not at every look. */
+const readInVain = new Set<string>()
+
+/**
+ * The calls of a background run that is over. Home shows no such run, so nothing has brought its calls
+ * into the ledger: the first look at the list does.
+ */
+async function backgroundCalls(ctx: Ctx, task: Task): Promise<LedgerCall[]> {
+  if (readInVain.has(task.runtimeDir)) return []
+  await taskCost(ctx, task).catch(() => null)
+  const { rows } = await readTaskLedger(ctx, task.runtimeDir)
+  if (rows.length === 0) readInVain.add(task.runtimeDir)
+  return rows
+}
+
 /** One read of the ledger for a whole list of runs. */
 export async function stageUsageReader(ctx: Ctx) {
   const byTask = Map.groupBy(await readLedger(ctx), (call) => call.task)
-  return (projectId: string, run: Pick<FactoryRunRow, "taskSlug" | "attempts">) => {
-    const calls = run.taskSlug
+  return async (
+    projectId: string,
+    run: Pick<FactoryRunRow, "taskSlug" | "attempts">,
+    task: Task | null,
+  ) => {
+    const known = run.taskSlug
       ? (byTask.get(taskRuntimeDir(ctx, projectId, run.taskSlug)) ?? [])
       : []
+    const over = run.attempts.length > 0 && run.attempts.every(({ endedAt }) => endedAt !== null)
+    const calls =
+      known.length === 0 && over && task?.factory?.background
+        ? await backgroundCalls(ctx, task)
+        : known
     return {
       stageUsage: stageUsage(run.attempts, calls),
       ...(run.attempts.length > 0 ? { usage: runUsage(run.attempts, calls) } : {}),

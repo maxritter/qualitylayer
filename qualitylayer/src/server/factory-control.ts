@@ -7,7 +7,7 @@ import { asRunRow, readAutomationRuns } from "../core/factory-runtime/automation
 import { checkoutIdOf } from "../core/factory-runtime/paths.ts"
 import { listFactoryRuns } from "../core/factory-runtime/pin-store.ts"
 import { isArchived } from "../core/task/archive.ts"
-import { loadTask } from "../core/task/store.ts"
+import { loadTask, type Task } from "../core/task/store.ts"
 import { type Ctx, err, type Result } from "../ctx.ts"
 import { type FactoryDiscoveryEntry, STANDARD_FACTORY_ID } from "../factory-contracts.ts"
 import { putConfig, registeredProjects } from "./api-projects.ts"
@@ -114,25 +114,32 @@ export async function factoryRunsAcrossRepos(
     for (const factoryId of ids) {
       const ref = { projectId: project.id, checkoutId: "", factoryId }
       for (const run of await listFactoryRuns(ctx, ref)) {
-        const row = await taskRunRow(ctx, project, run)
-        runs.push({ ...row, ...usageOf(project.id, run) })
+        const task = await taskOfRun(ctx, project, run)
+        const row = await taskRunRow(ctx, project, run, task)
+        runs.push({ ...row, ...(await usageOf(project.id, run, task)) })
       }
     }
   }
   return { runs: runs.sort((a, b) => b.updatedAt - a.updatedAt) }
 }
 
-async function taskRunRow(
-  ctx: Ctx,
-  project: Awaited<ReturnType<typeof registeredProjects>>[number],
-  run: Awaited<ReturnType<typeof listFactoryRuns>>[number],
-): Promise<import("../factory-contracts.ts").FactoryRunRow> {
+type RunProject = Awaited<ReturnType<typeof registeredProjects>>[number]
+type PinnedRun = Awaited<ReturnType<typeof listFactoryRuns>>[number]
+
+async function taskOfRun(ctx: Ctx, project: RunProject, run: PinnedRun): Promise<Task | null> {
   const root =
     project.paths.find((path) => checkoutIdOf(path) === run.checkoutId) ?? project.paths[0]
-  const task =
-    root && run.taskSlug
-      ? await loadTask(ctx, { root, id: project.id }, run.taskSlug).catch(() => null)
-      : null
+  return root && run.taskSlug
+    ? loadTask(ctx, { root, id: project.id }, run.taskSlug).catch(() => null)
+    : null
+}
+
+async function taskRunRow(
+  ctx: Ctx,
+  project: RunProject,
+  run: PinnedRun,
+  task: Task | null,
+): Promise<import("../factory-contracts.ts").FactoryRunRow> {
   // An archived run waits for nobody any more.
   const archived = task !== null && (await isArchived(ctx, task))
   return {

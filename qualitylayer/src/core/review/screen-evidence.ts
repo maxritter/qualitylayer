@@ -93,6 +93,13 @@ export type AddedRow = EvidenceSource & {
 
 export type EvidenceRow = ScreenRow | AddedRow
 
+/** Opens what a record from before the build is bound to: the commit that stood then. */
+export const BEFORE = "before:"
+
+/** Taken before the Plan was approved: it shows the state before the change and proves no point. */
+export const isBefore = ({ buildRevision }: Pick<EvidenceRow, "buildRevision">): boolean =>
+  buildRevision.startsWith(BEFORE)
+
 /** A capture of a planned screen, against an added picture or output. */
 export const isScreenRow = (row: EvidenceRow): row is ScreenRow => "key" in row
 

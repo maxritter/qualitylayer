@@ -49,7 +49,7 @@ export async function startedPayload(
   }
 }
 
-const PLACE_FIRST = `First ask \`chat_questions\` as given: where the person answers and approves from now on; QualityLayer saves their pick. Closed without an answer: \`qualitylayer question cancel --id ${PLACE_QUESTION_ID}\`, and go on in this chat.`
+const PLACE_FIRST = `First settle where the person answers and approves from now on. Their request names it: ask nothing and run \`qualitylayer question answered "<their words for it>" --id ${PLACE_QUESTION_ID} --choice <n>\`, \`n\` being the choice they mean. Else ask \`chat_questions\` as given; QualityLayer saves their pick. Closed without an answer: \`qualitylayer question cancel --id ${PLACE_QUESTION_ID}\`, and go on in this chat.`
 
 /**
  * `task handback "<reason>" --prompt "<prompt>"`: close the Plan task through the state machine and

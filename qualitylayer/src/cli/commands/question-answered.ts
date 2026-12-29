@@ -4,6 +4,7 @@ import { sessionIdentity } from "../../core/agents/detect.ts"
 import { foreignBuildLead } from "../../core/handoff/outside.ts"
 import { foreignLeadRefusal } from "../../core/handoff/outside-actions.ts"
 import { typedByApp } from "../../core/run/typed-by-app.ts"
+import { PLACE_QUESTION, PLACE_QUESTION_ID } from "../../core/task/place-question.ts"
 import { ASK_REFUSAL, heldIn, quoteAsked } from "../../core/task/prompts.ts"
 import {
   agentSession,
@@ -65,6 +66,10 @@ function sessionMismatch(
   return null
 }
 
+/** QualityLayer's own question about the place, as it asks it: no gate hangs on it. */
+const asksPlace = ({ id, question, gate }: Question): boolean =>
+  id === PLACE_QUESTION_ID && question === PLACE_QUESTION && gate === undefined
+
 async function resolvePendingAnswerTarget(
   ctx: Ctx,
   task: Host,
@@ -94,6 +99,50 @@ async function resolvePendingAnswerTarget(
   })
 }
 
+/** What the person typed in this chat, not what the App typed for them. */
+async function typedHere(
+  ctx: Ctx,
+  session: ReturnType<typeof sessionIdentity>,
+  since?: number,
+): Promise<NonNullable<Awaited<ReturnType<typeof userMessages>>>> {
+  if (!session) return []
+  const appTyped = typedByApp(ctx.home, session.id)
+  const all = await userMessages(ctx, { agent: session.agent, session: session.id }, since)
+  return (all ?? []).filter((message) => message === null || !appTyped(message.prompt))
+}
+
+/**
+ * Where the person answers and approves, from their own words, the request's included: naming the place
+ * there answers the question before it is asked. It decides nothing about the change; every other question,
+ * and above all an approval, counts only what was typed since it was asked. `choice` is the choice the agent
+ * reads in the words, where they are none of the choices' own.
+ */
+async function recordPlace(
+  ctx: Ctx,
+  task: Host,
+  open: Question,
+  raw: string,
+  choice: number | undefined,
+): Promise<Result<unknown>> {
+  const said = await typedHere(ctx, sessionIdentity(ctx.env))
+  if (!said.some((message) => message !== null && heldIn(message.prompt, raw)))
+    return err({
+      code: "bad_args",
+      message:
+        "Quote the words the person named the place with, exactly as they typed them in this chat, or ask the question; nothing changed",
+    })
+  const typed = typedAnswer(raw, open.choices)
+  const index = choice === undefined && typed.kind === "choice" ? typed.index : (choice ?? 0) - 1
+  if (open.choices[index] === undefined)
+    return err({
+      code: "bad_args",
+      message: `Add --choice <n> for the choice their words mean: ${open.choices.map(({ label }, at) => `${at + 1}. ${label}`).join(", ")}.`,
+    })
+  const answer = { id: open.id, choice: index }
+  const saved = await answerFromApp(ctx, task, answer, { via: "chat", expected: open })
+  return saved.ok ? ok({ recorded: true, place: open.choices[index].label }) : saved
+}
+
 async function recordAgentAskedAnswer(
   ctx: Ctx,
   task: Host,
@@ -102,12 +151,7 @@ async function recordAgentAskedAnswer(
   raw: string,
 ): Promise<Result<unknown>> {
   const session = sessionIdentity(ctx.env)
-  const appTyped = typedByApp(ctx.home, session?.id ?? "")
-  const messages = session
-    ? (
-        (await userMessages(ctx, { agent: session.agent, session: session.id }, open.asked)) ?? []
-      ).filter((message) => message === null || !appTyped(message.prompt))
-    : []
+  const messages = await typedHere(ctx, session, open.asked)
   // An older batch another chat asked says nothing about a question that is not one of its own.
   const member = batch?.questions.some((q) => q.id === open.id) ? batch : null
   const unproven = typedAnswerProblem({ session, messages, open, batch: member, raw })
@@ -185,12 +229,16 @@ export async function answeredQuestionCmd(
   task: Host,
   raw: string,
   id: string | undefined,
+  choice?: number,
 ): Promise<Result<unknown>> {
   const picked = await pickedAnswer(ctx, task, raw, id)
   if (picked !== null) return picked
   const batch = id ? await readBatch(ctx, task) : null
   const pending = await resolvePendingAnswerTarget(ctx, task, id, batch)
   if (!pending.ok) return pending
+  if (asksPlace(pending.data)) return recordPlace(ctx, task, pending.data, raw, choice)
+  if (choice !== undefined)
+    return err({ code: "bad_args", message: "--choice is for the question where they answer only" })
   return askedInAgent(task, [pending.data])
     ? recordAgentAskedAnswer(ctx, task, pending.data, batch, raw)
     : recordAppAskedAnswer(ctx, task, pending.data, { id, batch, raw })

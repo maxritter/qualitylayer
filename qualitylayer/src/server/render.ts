@@ -34,7 +34,7 @@ import { shootOne } from "./render-shoot.ts"
 export { openRenders, RenderTimeout } from "./render-chrome.ts"
 export type { ShotDiagnostics, ShotSpec, UrlShotSpec } from "./render-diagnostics.ts"
 export { findChrome, loopbackUrl, NO_CHROME } from "./render-locate.ts"
-export { renderUrl } from "./render-url.ts"
+export { renderUrl, type UrlPicture } from "./render-url.ts"
 
 /** What a whole batch may cost; `timeoutMs` counts from before its browser starts. */
 export type RenderBudget = { maxBytes?: number; maxPixels?: number; timeoutMs: number }

@@ -6,6 +6,7 @@ import { passedRun } from "../verdicts.ts"
 import {
   type AddedRow,
   type EvidenceRun,
+  isBefore,
   isScreenRow,
   type ScreenRow,
   safeScreenKey,
@@ -17,7 +18,8 @@ import { commitEvidence, screenRows } from "./screens-store.ts"
 function sameScreenSlot(kept: ScreenRow, row: ScreenRow): boolean {
   const sameRun = kept.run === row.run && kept.step === row.step && kept.key === row.key
   const sameSize = kept.width === row.width && (kept.height ?? 900) === (row.height ?? 900)
-  return sameRun && sameSize && kept.theme === row.theme
+  // The state before the change stays beside the one after it, whatever both are called.
+  return sameRun && sameSize && kept.theme === row.theme && isBefore(kept) === isBefore(row)
 }
 
 /** A capture of a planned screen, or why there is none; earlier runs' captures stay. */

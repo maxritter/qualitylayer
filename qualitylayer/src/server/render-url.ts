@@ -48,10 +48,13 @@ function relayedAnswer(response: Response): Response {
   })
 }
 
+/** What the page's server said last: a status, or why there is no page. */
+type Answer = { status: number; failure?: string }
+
 function createCaptureProxy(
   url: URL,
   signal: AbortSignal,
-  onFailure: (message: string) => void,
+  onAnswer: (answer: Answer) => void,
 ): Bun.Server<undefined> {
   // DevTools' URL blocklist does not cover WebSocket handshakes. Every HTTP request, including
   // those from child frames and workers, also crosses a proxy that refuses upgrades and tunnels.
@@ -73,18 +76,21 @@ function createCaptureProxy(
           proxy: "",
           signal,
         })
-        if (response.status >= 400 && isDocument) onFailure(`Page answered HTTP ${response.status}`)
+        if (isDocument) onAnswer({ status: response.status })
         return relayedAnswer(response)
       } catch {
-        if (isDocument) onFailure("Page unavailable")
+        if (isDocument) onAnswer({ status: 502, failure: "Page unavailable" })
         return new Response("Page unavailable", { status: 502 })
       }
     },
   })
 }
 
+/** A page's picture and the status its server answered with. */
+export type UrlPicture = { png: Uint8Array; status: number }
+
 /** Capture a built page with a private profile and one origin, independently of artifact rendering. */
-export const renderUrl = (chrome: string, value: string, spec: UrlShotSpec): Promise<Uint8Array> =>
+export const renderUrl = (chrome: string, value: string, spec: UrlShotSpec): Promise<UrlPicture> =>
   trackRender((renders) => captureUrl(chrome, value, spec, renders))
 
 async function captureUrl(
@@ -92,7 +98,7 @@ async function captureUrl(
   value: string,
   spec: UrlShotSpec,
   renders: Renders,
-): Promise<Uint8Array> {
+): Promise<UrlPicture> {
   const url = loopbackUrl(value)
   if (!Number.isInteger(spec.width) || spec.width < 240 || spec.width > 8000)
     throw new Error("Invalid capture width")
@@ -101,12 +107,12 @@ async function captureUrl(
   let browser: Awaited<ReturnType<typeof startChrome>> | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
   const requests = new AbortController()
-  let pageFailure: string | undefined
+  let answered: Answer = { status: 200 }
   let proxy: Bun.Server<undefined> | undefined
   try {
     profile = await mkdtemp(join(tmpdir(), "ql-screen-chrome-"))
-    proxy = createCaptureProxy(url, requests.signal, (message) => {
-      pageFailure = message
+    proxy = createCaptureProxy(url, requests.signal, (answer) => {
+      answered = answer
     })
     const options = [
       `--proxy-server=http://127.0.0.1:${proxy.port}`,
@@ -119,7 +125,7 @@ async function captureUrl(
     const timeoutMessage = spec.waitFor
       ? `Page capture timed out: selector ${spec.waitFor} unavailable`
       : "Page capture timed out"
-    const picture = await Promise.race([
+    const png = await Promise.race([
       shootOne(browser.send, url.href, spec, {
         ...spec,
         timeoutMs,
@@ -127,9 +133,15 @@ async function captureUrl(
       new Promise<never>((_, reject) => {
         timer = setTimeout(() => reject(new Error(timeoutMessage)), timeoutMs)
       }),
-    ])
-    if (pageFailure) throw new Error(pageFailure)
-    return picture
+    ]).catch((cause: Error) => {
+      // An error without a page of its own draws nothing: the status says more than the browser does.
+      if (answered.failure !== undefined || answered.status < 400) throw cause
+      throw new Error(
+        `The page answered HTTP ${answered.status}, and no picture came of it: ${cause.message}`,
+      )
+    })
+    if (answered.failure) throw new Error(answered.failure)
+    return { png, status: answered.status }
   } finally {
     clearTimeout(timer)
     try {

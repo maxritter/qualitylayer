@@ -19,9 +19,9 @@ import { requiredLimits } from "../required-lines.ts"
 import { planSummary } from "../ship/pr-text.ts"
 import { type Task, taskDocPath } from "../task/store.ts"
 import { nameOf } from "./facts-checks.ts"
-import { picturesOf } from "./fallback.ts"
 import { toldPage } from "./lead.ts"
 import { pageStory } from "./markdown.ts"
+import { picturesOf } from "./named-pictures.ts"
 import { LEFT_OPEN } from "./point-words.ts"
 import { stopProof } from "./proof.ts"
 import { finalStop } from "./stops.ts"
@@ -71,11 +71,12 @@ function pointLine({ point, title, state, words, otherwise, proof }: ProofRow): 
   return `${point}. ${line(title)}${mark}${open}`
 }
 
+/** Each picture with its name under it (`withoutPictures` takes both away). */
 const pictureLines = async (ctx: Ctx, task: Task): Promise<string[]> =>
-  (await picturesOf(ctx, task)).flatMap(({ file, label }) => [
-    `![${line(label).replace(/[[\]]/g, "")}](${file})`,
-    "",
-  ])
+  (await picturesOf(ctx, task)).flatMap(({ file, label }) => {
+    const name = line(label).replace(/[[\]*\\]/g, "")
+    return [`![${name}](${file})\\`, `*${name}*`, ""]
+  })
 
 /** The project's checks, each as it last ran. */
 async function checksRun(ctx: Ctx, task: Task, facts: StopFacts | null): Promise<string[]> {

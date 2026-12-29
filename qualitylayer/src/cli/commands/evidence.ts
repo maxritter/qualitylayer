@@ -1,20 +1,27 @@
 import { join } from "node:path"
-import { buildRevision } from "../../core/gate/revision.ts"
 import { taskFiles } from "../../core/git/task-change.ts"
 import { forTask } from "../../core/handoff/pick-build.ts"
 import { type EvidenceSource, safeScreenKey } from "../../core/review/screen-evidence.ts"
 import { checkedScreenPng, recordScreen, screenSurfaces } from "../../core/review/screens.ts"
+import { takenOn } from "../../core/review/taken-on.ts"
 import type { Task } from "../../core/task/store.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
-import { findChrome, loopbackUrl, renderUrl, type UrlShotSpec } from "../../server/render.ts"
+import {
+  findChrome,
+  loopbackUrl,
+  renderUrl,
+  type UrlPicture,
+  type UrlShotSpec,
+} from "../../server/render.ts"
 import { clickOptions } from "../../server/render-states.ts"
 import { ADD_USAGE, addEvidenceCmd } from "./evidence-add.ts"
 import {
   bad,
+  beforeNote,
   evidenceSource,
   type Flags,
   isTheme,
-  pointedSource,
+  takenSource,
   unknownEvidenceOption,
   WRONG_THEME,
 } from "./evidence-args.ts"
@@ -163,7 +170,7 @@ async function captureSurfacePng(
   task: Task,
   surface: { key: string; artifactDigest?: string },
   spec: { url: string; options: UrlShotSpec; revision: string },
-): Promise<Result<Uint8Array>> {
+): Promise<Result<UrlPicture>> {
   const chrome = findChrome((name) => ctx.env.get(name))
   if (!chrome)
     return bad(
@@ -171,18 +178,18 @@ async function captureSurfacePng(
     )
   try {
     const source = await captureSource(ctx, task)
-    const png = await renderUrl(chrome, spec.url, spec.options)
-    checkedScreenPng(png)
+    const picture = await renderUrl(chrome, spec.url, spec.options)
+    checkedScreenPng(picture.png)
     const current = await screenNamed(ctx, task, surface.key)
     if (
       (await captureSource(ctx, task)) !== source ||
-      (await buildRevision(ctx, task)) !== spec.revision ||
+      (await takenOn(ctx, task)) !== spec.revision ||
       current?.artifactDigest !== surface.artifactDigest
     )
       throw new Error(
         "Task source or planned screen changed during capture; retry from a stable preview",
       )
-    return ok(png)
+    return ok(picture)
   } catch (cause) {
     const why = (cause as Error).message.replace(/\s+/g, " ").slice(0, 300)
     return bad(`No picture was taken: ${why}`)
@@ -196,13 +203,12 @@ async function saveScreenRecord(
   surface: { key: string; artifactDigest: string },
   spec: { options: UrlShotSpec; height: number },
 ): Promise<Result<unknown>> {
-  const revision = await buildRevision(ctx, task)
-  const from = await pointedSource(ctx, task, parsed.from)
+  const from = await takenSource(ctx, task, parsed.from)
   if (!from.ok) return from
   const taken = await captureSurfacePng(ctx, task, surface, {
     url: parsed.url,
     options: spec.options,
-    revision,
+    revision: from.data.buildRevision,
   })
   if (!taken.ok) return taken
   try {
@@ -217,15 +223,17 @@ async function saveScreenRecord(
         height: spec.height,
         outcome: "captured",
         artifactDigest: surface.artifactDigest,
-        buildRevision: revision,
       },
-      taken.data,
+      taken.data.png,
     )
     const file = row.file ?? ""
     return ok({
       ...(row.point === undefined ? {} : { point: row.point }),
       file,
       path: join(task.dir, file),
+      // An error page is a picture like any other: the refusal a person meets is what it shows.
+      ...(taken.data.status >= 400 ? { status: taken.data.status } : {}),
+      ...beforeNote(row),
     })
   } catch (cause) {
     return bad((cause as Error).message)

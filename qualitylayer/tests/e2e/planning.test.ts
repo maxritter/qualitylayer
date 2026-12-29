@@ -3,6 +3,8 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test"
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
+import { gateCmd } from "../../src/cli/commands/gate.ts"
+import { agentChat, SESSION } from "../helpers/agentChat.ts"
 import { approveInCockpit, startCockpit } from "../helpers/cockpit.ts"
 import { frontmatterOf, runAgent, taskFolder, writePlanBody } from "../helpers/scriptedAgent.ts"
 import { TASK_PLAN } from "../helpers/taskDocs.ts"
@@ -59,6 +61,33 @@ describe("planning: the Plan to the stop before Implement", () => {
     expect((await repo.run(["question", "answered", "Text"])).json.ok).toBe(false)
     await typedInChat(repo, "plan-session", "Text")
     expect((await repo.run(["question", "answered", "Text"])).json.ok).toBe(true)
+  })
+
+  test("words of the request name the place to answer, and never approve the Plan that came after them", async () => {
+    Object.assign(repo.env, { CLAUDECODE: "1", CLAUDE_CODE_SESSION_ID: SESSION })
+    const chat = await agentChat(repo.root, repo.repo, [
+      "Add a --version flag. I answer and approve right here. Go ahead and build it.",
+    ])
+    const started = await repo.run(["task", "start", "add a --version flag"])
+    expect(started.json.chat_questions).toBeDefined()
+    const place = ["--id", "answer-place", "--choice", "1"]
+    const never = await repo.run(["question", "answered", "in the App please", ...place])
+    expect(never.json.ok).toBe(false)
+    const named = await repo.run([
+      "question",
+      "answered",
+      "I answer and approve right here",
+      ...place,
+    ])
+    expect(named.json).toMatchObject({ ok: true, place: "Here in Claude Code" })
+
+    await writePlanBody(repo.repo, started.json.task as string, TASK_PLAN)
+    expect((await repo.run(["gate", "open", "plan"])).json.ok).toBe(true)
+    const early = await gateCmd(chat, ["decide", "approve", "--asked", "Go ahead and build it"])
+    expect(early.ok).toBe(false)
+    await agentChat(repo.root, repo.repo, ["Go ahead and build it"])
+    const now = await gateCmd(chat, ["decide", "approve", "--asked", "Go ahead and build it"])
+    expect(now).toMatchObject({ ok: true, data: { decision: "approved" } })
   })
 
   test("one approval before any code: the Plan is the only file, on the person's branch, and nothing is staged or committed", async () => {

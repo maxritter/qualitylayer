@@ -50,7 +50,13 @@ function dispatchQuestionSub(
     show: () => showQuestionCmd(ctx, task, raw),
     progress: () => progressQuestionCmd(ctx, task, raw),
     answered: () =>
-      answeredQuestionCmd(ctx, task, raw, typeof flags.id === "string" ? flags.id : undefined),
+      answeredQuestionCmd(
+        ctx,
+        task,
+        raw,
+        typeof flags.id === "string" ? flags.id : undefined,
+        flags.choice === undefined ? undefined : Number(flags.choice),
+      ),
   }
   return (handlers[sub] as () => Promise<Result<unknown>>)()
 }
@@ -72,6 +78,7 @@ function readArgs(sub: string, rest: string[]): Asked {
     "answer-at",
     "id",
     "points",
+    "choice",
     "file",
     ...(sub === "poll" || sub === "cancel" ? ["batch"] : []),
   ])

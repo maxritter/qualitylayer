@@ -3,7 +3,6 @@
 import { join, resolve } from "node:path"
 import { provePoint } from "../../core/done/points.ts"
 import { commandLine } from "../../core/done/runs.ts"
-import { buildRevision } from "../../core/gate/revision.ts"
 import { EVIDENCE_RUNS_KEPT, SCREEN_MAX_BYTES } from "../../core/home-caps.ts"
 import { type EvidenceSource, safeScreenKey } from "../../core/review/screen-evidence.ts"
 import {
@@ -17,10 +16,12 @@ import type { Task } from "../../core/task/store.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import {
   bad,
+  beforeNote,
   evidenceSource,
   type Flags,
   isTheme,
-  pointedSource,
+  type TakenSource,
+  takenSource,
   unknownEvidenceOption,
   WRONG_THEME,
 } from "./evidence-args.ts"
@@ -103,7 +104,7 @@ function parseAddArgs(args: string[]): Result<AddArgs> {
 async function recordOwnScreen(
   ctx: Ctx,
   task: Task,
-  { from, screen }: Required<Omit<AddArgs, "file">>,
+  { from, screen }: { from: TakenSource; screen: NonNullable<AddArgs["screen"]> },
   png: Uint8Array,
 ) {
   const planned = (await screenSurfaces(ctx, task)).find((each) => each.key === screen.key)
@@ -122,7 +123,6 @@ async function recordOwnScreen(
       height: inWindow(imageHeight),
       outcome: "captured",
       artifactDigest: planned?.artifactDigest ?? "",
-      buildRevision: await buildRevision(ctx, task),
     },
     png,
   )
@@ -137,13 +137,14 @@ async function recordAdded(
 ): Promise<Result<unknown>> {
   const kind = PNG_MAGIC.every((byte, i) => bytes[i] === byte) ? "picture" : "output"
   if (screen && kind !== "picture") return bad(`--screen needs a PNG picture; ${file} is none`)
-  const pointed = await pointedSource(ctx, task, given)
-  if (!pointed.ok) return pointed
-  const from = pointed.data
+  const taken = await takenSource(ctx, task, given)
+  if (!taken.ok) return taken
+  const from = taken.data
   try {
-    if (screen) return ok(await recordOwnScreen(ctx, task, { from, screen }, bytes))
-    const evidence = { ...from, kind, buildRevision: await buildRevision(ctx, task) } as const
-    return ok(await recordEvidence(ctx, task, evidence, bytes))
+    const row = screen
+      ? await recordOwnScreen(ctx, task, { from, screen }, bytes)
+      : await recordEvidence(ctx, task, { ...from, kind }, bytes)
+    return ok({ ...row, ...beforeNote(row) })
   } catch (cause) {
     return bad((cause as Error).message)
   }

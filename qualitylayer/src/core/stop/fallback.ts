@@ -4,13 +4,11 @@
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { agentFileOf } from "../docs/names.ts"
-import { screenRows } from "../review/screens-store.ts"
 import type { Task } from "../task/store.ts"
+import { picturesOf } from "./named-pictures.ts"
 import { packed, readStopPage, type StopPageFile } from "./page.ts"
 import { attrOf, elementsOf, escapeHtml, splice } from "./splice.ts"
 import { finalStop, hasResults, planStop, type Stop } from "./stops.ts"
-
-const PICTURES_SHOWN = 12
 
 /** The approved page, where it stands in for the page `stop` does not have; null anywhere else. */
 export async function standInPage(ctx: Ctx, task: Task, stop: Stop): Promise<StopPageFile | null> {
@@ -19,18 +17,6 @@ export async function standInPage(ctx: Ctx, task: Task, stop: Stop): Promise<Sto
   if (await ctx.fs.exists(join(task.dir, agentFileOf("verify")))) return null
   const plan = await planStop(ctx, task)
   return plan === null ? null : readStopPage(ctx, task, plan.id)
-}
-
-/** The recorded pictures, the newest of each name. */
-export async function picturesOf(ctx: Ctx, task: Task): Promise<{ file: string; label: string }[]> {
-  const latest = new Map<string, string>()
-  for (const row of await screenRows(ctx, task).catch(() => []))
-    if (row.kind === "picture" && row.file)
-      latest.set("key" in row && typeof row.key === "string" ? row.key : row.file, row.file)
-  return [...latest].slice(-PICTURES_SHOWN).map(([name, file]) => ({
-    file,
-    label: name.replace(/^evidence\/|\.png$/g, "").replace(/[-_]+/g, " "),
-  }))
 }
 
 /** The same as a part of the page, without those it shows already. */

@@ -84,6 +84,20 @@
   .page li {
     color: var(--ql-text);
   }
+  /* A picture with its name under it, as the result file writes them: the name belongs to the picture above. */
+  .page p:has(> img:first-child + br + em:last-child) {
+    margin-bottom: 36px;
+  }
+  .page p > img:first-child + br {
+    display: none;
+  }
+  .page p > img:first-child + br + em:last-child {
+    display: block;
+    margin-top: 8px;
+    font-size: 13px;
+    font-style: normal;
+    color: var(--ql-text-muted);
+  }
   .page strong {
     font-weight: 600;
   }

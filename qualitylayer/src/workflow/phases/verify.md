@@ -1,6 +1,6 @@
 # Verify: deterministic checks, independent review, and fixes on the working tree
 
-Verify proves the built change over `git diff <base>...HEAD` + staged/unstaged working tree + untracked files (zero auto-commit) and fixes every gap before turning to the person. Uncommitted files from before the task, or as another task left them, are not checked (`diff.others`); name one that belongs to this task on its card, and it counts.
+Verify proves the built change over `git diff <base>...HEAD` + staged/unstaged working tree + untracked files (zero auto-commit) and fixes every gap before turning to the person. Uncommitted files from before the task, or as another task left them, are not checked (`diff.others`); name one that belongs to this task on its card, and it counts. When this checkout does not hold the change because it was built in a worktree, take the task there first: `qualitylayer build start --task <task>` in that worktree, and `qualitylayer check task T<n> --repo <worktree>` for a second repository's.
 
 **Done when** deterministic verification (`qualitylayer verify --json`) passes on the current working tree, every Done means point passes as approved or amended, and the page shows what was built.
 

@@ -1,58 +1,22 @@
 import { realpath } from "node:fs/promises"
 import { isAbsolute, join, resolve } from "node:path"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
-import { sectionText } from "../docs/build-log.ts"
 import { folderDoc } from "../docs/names.ts"
-import { proseLines } from "../docs/rules/types.ts"
-import { scopeText } from "../docs/scope.ts"
 import { type RepoRef, repoIdFrom } from "../paths.ts"
+import { shellQuote } from "../shell.ts"
 import { reconcile } from "../task/reconcile.ts"
 import type { Task } from "../task/store.ts"
+import { recordOwnBranch } from "./branch.ts"
+import {
+  approvedRepositoriesFromPlan,
+  placeRepository,
+  readPlaces,
+  taskBuiltIn,
+} from "./repository-places.ts"
 
-const REPO_MARKER = "**repository:**"
-const REPO_MARKER_ALT = "**repository**:"
-
-function parseRepositoryBulletLine(line: string): string | null {
-  const trimmed = line.trimStart()
-  if (trimmed.length < 4 || (trimmed[0] !== "-" && trimmed[0] !== "*")) return null
-  const afterBullet = trimmed.slice(1).trimStart()
-  const lower = afterBullet.toLowerCase()
-  let rest = ""
-  if (lower.startsWith(REPO_MARKER)) rest = afterBullet.slice(REPO_MARKER.length).trim()
-  else if (lower.startsWith(REPO_MARKER_ALT))
-    rest = afterBullet.slice(REPO_MARKER_ALT.length).trim()
-  else return null
-  if (rest.startsWith("`") && rest.endsWith("`") && rest.length >= 2)
-    rest = rest.slice(1, -1).trim()
-  if (rest === "" || rest.includes("`") || rest.includes("\n")) return null
-  return resolve(rest)
-}
-
-/**
- * The additional repository roots a Plan's Scope approves: the ones under `### In scope` (or `### In`).
- * Under any other heading a repository is only named; a Scope without headings is one approved list.
- */
-export function approvedRepositoriesFromPlan(plan: string): string[] {
-  const scope = proseLines(sectionText(plan, "Scope").replace(/<!--[\s\S]*?(?:-->|$)/g, ""))
-    .map(({ text }) => text)
-    .join("\n")
-  const parts = scopeText(scope)
-  const section = parts.headed ? parts.in : scope
-  const repos: string[] = []
-  for (const line of section.split("\n")) {
-    const parsed = parseRepositoryBulletLine(line)
-    if (parsed !== null) repos.push(parsed)
-  }
-  return repos
-}
-
-async function approvedRepositories(ctx: Ctx, task: Task): Promise<string[]> {
-  const plan = await ctx.fs.readFile(join(task.dir, folderDoc("plan")))
-  return approvedRepositoriesFromPlan(plan)
-}
+const refused = (message: string) => err({ code: "bad_args" as const, message })
 
 async function resolveExtraCheckout(ctx: Ctx, task: Task, root: string): Promise<Result<RepoRef>> {
-  const refused = (message: string) => err({ code: "bad_args" as const, message })
   const canonical = await realpath(root).catch(() => null)
   if (canonical === null || canonical !== root)
     return refused(`${root} is not the exact local path of a checkout root.`)
@@ -65,52 +29,119 @@ async function resolveExtraCheckout(ctx: Ctx, task: Task, root: string): Promise
   return ok({ root, commonDir, id })
 }
 
+/** The named repository `root` belongs to: the folder itself, or one it is a worktree of. */
+async function admittedCheckout(
+  ctx: Ctx,
+  task: Task,
+  root: string,
+): Promise<Result<{ named: string; repo: RepoRef }>> {
+  const names = approvedRepositoriesFromPlan(
+    await ctx.fs.readFile(join(task.dir, folderDoc("plan"))),
+  )
+  const unnamed = refused(
+    `${root} is neither named as a Repository under In scope in the approved Plan’s Scope nor a worktree of one that is.`,
+  )
+  const found = await resolveExtraCheckout(ctx, task, root)
+  if (!found.ok) return names.includes(root) ? found : unnamed
+  const repo = found.data
+  if (names.includes(root)) return ok({ named: root, repo })
+  if (repo.id === task.repoId)
+    return refused(
+      `${root} is a worktree of the task’s own repository. When the code is built there, take the task there: cd ${shellQuote(root)} && qualitylayer build start --task ${task.slug}`,
+    )
+  for (const named of names) {
+    if ((await ctx.git.commonDir(named)) !== repo.commonDir) continue
+    const other = await taskBuiltIn(ctx, repo, task.slug)
+    return other === null
+      ? ok({ named, repo })
+      : refused(`${root} is where another task, ${other}, is built.`)
+  }
+  return unnamed
+}
+
+/** An additional checkout; `base` is where its branch began, when it is a worktree of the named one. */
+export type ExtraCheckout = RepoRef & { base?: string }
+
 const APPROVED_KEEP_MS = 30_000
-const approvedKnown = new Map<string, { at: number; checkouts: RepoRef[] }>()
+const approvedKnown = new Map<string, { at: number; checkouts: ExtraCheckout[] }>()
 
 /**
- * Every additional checkout the Plan's Scope names that resolves to an exact Git working tree root,
- * in any stage: what the hooks record edits in and what Files and Review read. Resolution is kept
- * briefly so a polling page starts no Git process for it on every read.
+ * Every additional repository the Plan's Scope names, at the checkout its work stands in, in any
+ * stage: what the hooks record edits in and what Files and Review read. Resolution is kept briefly
+ * so a polling page starts no Git process for it on every read.
  */
-export async function approvedCheckouts(ctx: Ctx, task: Task): Promise<RepoRef[]> {
+export async function approvedCheckouts(ctx: Ctx, task: Task): Promise<ExtraCheckout[]> {
   const plan = await ctx.fs.readFile(join(task.dir, folderDoc("plan"))).catch(() => "")
-  const roots = [...new Set(approvedRepositoriesFromPlan(plan))].slice(0, 8)
-  if (roots.length === 0) return []
+  const names = approvedRepositoriesFromPlan(plan)
+  if (names.length === 0) return []
+  const places = await readPlaces(ctx, task)
+  const roots = [...new Set(names.map((name) => places[name] ?? name))].slice(0, 8)
   const key = JSON.stringify([task.repoRoot, roots])
   const known = approvedKnown.get(key)
   if (known && ctx.clock.now() - known.at < APPROVED_KEEP_MS) return known.checkouts
-  const checkouts: RepoRef[] = []
+  const checkouts: ExtraCheckout[] = []
   for (const root of roots) {
     const resolved = await resolveExtraCheckout(ctx, task, root)
-    if (resolved.ok) checkouts.push(resolved.data)
+    if (!resolved.ok) continue
+    const { base } = names.includes(root) ? {} : await recordOwnBranch(ctx, root)
+    checkouts.push({ ...resolved.data, ...(base ? { base } : {}) })
   }
   if (approvedKnown.size >= 64) approvedKnown.clear()
   approvedKnown.set(key, { at: ctx.clock.now(), checkouts })
   return checkouts
 }
 
-/** The exact additional local checkout the person's approved Scope authorizes. */
+/** The worktrees that hold the change of a second repository, each measured from its own base. */
+export const secondChanges = async (ctx: Ctx, task: Task) =>
+  (await approvedCheckouts(ctx, task)).flatMap(({ base, ...repo }) =>
+    base ? [{ ...repo, base }] : [],
+  )
+
+/** What a reviewer reads beside the task's own checkout; null when the change is all there. */
+export async function secondChangesSection(ctx: Ctx, task: Task): Promise<string | null> {
+  const changes = await secondChanges(ctx, task).catch(() => [])
+  if (changes.length === 0) return null
+  const lines = changes.map(({ root, base }) => {
+    const git = `git -C ${shellQuote(root)}`
+    return `- \`${root}\`: \`${git} diff ${base}\`, and its new files, \`${git} ls-files --others --exclude-standard\``
+  })
+  return `## The change in the Plan's other repositories\n\nThe same change continues here. Review it with the rest:\n\n${lines.join("\n")}`
+}
+
+/**
+ * An edit outside the checkouts known so far: in a worktree of a repository the Plan names it says
+ * where that repository's work stands, until a check names another one.
+ */
+export async function placeByEdit(ctx: Ctx, task: Task, folder: string): Promise<void> {
+  const root = await ctx.git.topLevel(folder)
+  if (root === null || root === task.repoRoot) return
+  const admitted = await admittedCheckout(ctx, task, root)
+  if (!admitted.ok || admitted.data.named === root) return
+  if ((await readPlaces(ctx, task))[admitted.data.named] === undefined)
+    await placeRepository(ctx, task, admitted.data.named, admitted.data.repo)
+}
+
+/** The additional checkout the person's approved Scope authorizes; its work stands there from now on. */
 export async function implementRepository(
   ctx: Ctx,
   task: Task,
   path: string,
 ): Promise<Result<RepoRef>> {
-  const refused = (message: string) => err({ code: "bad_args", message })
-  if (task.stage !== "implement")
-    return refused("A second repository can be used while the task is in Implement.")
+  if (task.stage !== "implement" && task.stage !== "verify")
+    return refused("A second repository can be used while the task is in Implement or Verify.")
   if (!isAbsolute(path))
     return refused("--repo needs the absolute path of the additional checkout root.")
-  const admitted = await reconcile(ctx, task)
+  const reconciled = await reconcile(ctx, task)
+  if (!reconciled.ok) return reconciled
+  const admitted = await admittedCheckout(ctx, task, resolve(path))
   if (!admitted.ok) return admitted
-  const root = resolve(path)
-  if (!(await approvedRepositories(ctx, task)).includes(root))
-    return refused(
-      `${root} is not named as a Repository under In scope in the approved Plan’s Scope.`,
-    )
-  return resolveExtraCheckout(ctx, task, root)
+  const { named, repo } = admitted.data
+  if (((await readPlaces(ctx, task))[named] ?? named) !== repo.root)
+    await placeRepository(ctx, task, named, repo)
+  return ok(repo)
 }
 
+// Until version 18: a card's commit in a second repository, as version 15 recorded it.
 export type ExternalSlice = {
   slice: number
   repository: string
@@ -123,7 +154,7 @@ export type ExternalSlice = {
 const receiptPath = (task: Pick<Task, "runtimeDir">, slice: number) =>
   join(task.runtimeDir, "external-slices", `${slice}.json`)
 
-export async function externalSlice(
+async function externalSlice(
   ctx: Ctx,
   task: Pick<Task, "runtimeDir">,
   slice: number,

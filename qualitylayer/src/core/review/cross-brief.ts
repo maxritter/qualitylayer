@@ -5,6 +5,7 @@ import type { Ctx } from "../../ctx.ts"
 import { reviewFocus } from "../factory-runtime/verify-stage.ts"
 import { buildBase } from "../git/base.ts"
 import { readBuildStart } from "../git/build-start.ts"
+import { secondChangesSection } from "../git/implement-repository.ts"
 import { defaultVerifyBase, verifyRange } from "../git/verify-range.ts"
 import { instructionsSection } from "../instructions.ts"
 import type { Task } from "../task/store.ts"
@@ -113,6 +114,8 @@ export async function briefFor(
     if (mockups !== null) parts.push(mockups)
   } else if (point === "verify") {
     parts.push(...(await verifyBriefSections(ctx, task, recoveryHead)))
+    const second = await secondChangesSection(ctx, task)
+    if (second !== null) parts.push(second)
   } else {
     parts.push(...(await buildBriefSections(ctx, task)))
   }

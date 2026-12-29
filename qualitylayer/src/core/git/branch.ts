@@ -5,7 +5,7 @@
 
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { patchReadme, readmeFrontmatter, type Task } from "../task/store.ts"
-import { mainLine } from "./base.ts"
+import { branchPoint, mainLine } from "./base.ts"
 import { currentBranch, headSha } from "./repo.ts"
 
 function gitFailed(what: string, stderr: string): Result<never> {
@@ -28,6 +28,13 @@ export async function recordCheckout(
     base: await headSha(ctx, task.repoRoot),
     ...(ref !== null ? { base_ref: ref } : {}),
   }
+}
+
+/** The same for a checkout whose branch already holds the build: measured from where it began. */
+export async function recordOwnBranch(ctx: Ctx, repoRoot: string, also?: string) {
+  const branch = await currentBranch(ctx, repoRoot)
+  const point = await branchPoint(ctx, repoRoot, branch, also)
+  return point === null ? recordCheckout(ctx, { repoRoot }) : { branch, ...point }
 }
 
 /** The branch a build is suggested to start on: the task's slug without its date, under `ql/`. */

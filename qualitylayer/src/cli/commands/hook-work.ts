@@ -1,9 +1,9 @@
 // `hook activity`, `hook picker`, and `recordOwnWork` for `qualitylayer hook`.
 
-import { isAbsolute, relative, resolve } from "node:path"
+import { dirname, isAbsolute, relative, resolve } from "node:path"
 import { detectAgent } from "../../core/agents/detect.ts"
 import { recordQualityEdit } from "../../core/code-quality/hook.ts"
-import { approvedCheckouts } from "../../core/git/implement-repository.ts"
+import { approvedCheckouts, placeByEdit } from "../../core/git/implement-repository.ts"
 import {
   editedPaths,
   noteToolHook,
@@ -64,7 +64,10 @@ async function recordApprovedCheckoutWork(
   work: { key: string; cwd: string; edited: string[]; patched: string[] },
 ): Promise<void> {
   const { key, cwd, edited, patched } = work
-  if (![...edited, ...patched].some((path) => outsideOf(task.repoRoot, cwd, path))) return
+  const outside = [...edited, ...patched].filter((path) => outsideOf(task.repoRoot, cwd, path))
+  if (outside.length === 0) return
+  for (const folder of new Set(outside.map((path) => dirname(resolve(cwd, path)))))
+    await placeByEdit(at, task, folder)
   for (const checkout of await approvedCheckouts(at, task)) {
     const repo = { id: checkout.id, root: checkout.root }
     await recordEdits(at, { repo, key, task: task.slug, cwd, paths: edited })

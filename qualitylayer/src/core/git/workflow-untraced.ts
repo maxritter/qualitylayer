@@ -3,15 +3,17 @@
 // can read. The code review always shows these, under a heading that says so. They are never called the
 // task's: no slice, no card, no total counts them.
 
+import { basename } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { FINAL, readGate } from "../gate/gate.ts"
 import type { WalkFile } from "../review/walkthrough.ts"
 import type { Task } from "../task/store.ts"
 import { buildBase } from "./base.ts"
 import { isPlanPath } from "./changes.ts"
+import { secondChanges } from "./implement-repository.ts"
 import { foreignEdits } from "./session-edits.ts"
 import { workingTreeDiffSummary } from "./verify-range.ts"
-import { liveCandidates, livePartsOf } from "./workflow-live.ts"
+import { type Candidate, type Checkout, liveCandidates, livePartsOf } from "./workflow-live.ts"
 import type { OwnedPart } from "./workflow-parts.ts"
 import { groupFiles } from "./workflow-view.ts"
 
@@ -28,13 +30,15 @@ async function checkoutIsTheChange(ctx: Ctx, task: Task): Promise<boolean> {
 async function untracedPaths(
   ctx: Ctx,
   task: Task,
+  checkout: Checkout,
   base: string | null,
   traced: ReadonlySet<string>,
 ): Promise<string[]> {
-  const { allFiles } = await workingTreeDiffSummary(ctx, task.repoRoot, base)
-  const open = allFiles.filter((path) => !traced.has(path) && !isPlanPath(path))
+  const { allFiles } = await workingTreeDiffSummary(ctx, checkout.root, base)
+  const open = allFiles.filter(
+    (path) => !traced.has(`${checkout.prefix}${path}`) && !isPlanPath(path),
+  )
   if (open.length === 0) return []
-  const checkout = { id: task.repoId, root: task.repoRoot }
   const others = await foreignEdits(ctx, checkout, task.slug, open, true)
   return open.filter((path) => others[path] === undefined)
 }
@@ -52,12 +56,18 @@ export async function untracedFiles(
 ): Promise<{ files: WalkFile[]; parts: OwnedPart[] }> {
   const none = { files: [], parts: [] }
   if (!(await checkoutIsTheChange(ctx, task))) return none
-  const base = await buildBase(ctx, task)
   const known = new Set(traced.flatMap((file) => (file.from ? [file.path, file.from] : file.path)))
-  const paths = await untracedPaths(ctx, task, base, known)
-  if (paths.length === 0) return none
-  const checkout = { root: task.repoRoot, id: task.repoId, prefix: "" }
-  const rows = await liveCandidates(ctx, task, checkout, paths, base ?? "HEAD")
+  const checkouts: [Checkout, string | null][] = [
+    [{ root: task.repoRoot, id: task.repoId, prefix: "" }, await buildBase(ctx, task)],
+  ]
+  for (const { root, id, base } of await secondChanges(ctx, task).catch(() => []))
+    checkouts.push([{ root, id, prefix: `${basename(root)}/` }, base])
+  const rows: Candidate[] = []
+  for (const [checkout, base] of checkouts) {
+    const paths = await untracedPaths(ctx, task, checkout, base, known)
+    rows.push(...(await liveCandidates(ctx, task, checkout, paths, base ?? "HEAD")))
+  }
+  if (rows.length === 0) return none
   const parts = await livePartsOf(ctx, task, rows, pending, options)
   return { files: groupFiles(parts).map((file) => ({ ...file, untraced: true })), parts }
 }

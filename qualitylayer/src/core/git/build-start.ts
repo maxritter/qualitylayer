@@ -63,6 +63,20 @@ export async function recordBuildStart(
   return start
 }
 
+/**
+ * A build that moved to the checkout its code stands in: what that checkout holds is the build's, and
+ * nothing in it was there before.
+ */
+export async function restartBuildRecord(
+  ctx: Ctx,
+  task: Pick<Task, "runtimeDir">,
+  head: string | null,
+): Promise<void> {
+  const at = (await readBuildStart(ctx, task))?.at ?? ctx.clock.now()
+  const start: BuildStart = { at, ...(head === null ? {} : { head }), state: {}, staged: [] }
+  await ctx.fs.atomicWrite(startPath(task), `${JSON.stringify(start)}\n`)
+}
+
 export async function readBuildStart(
   ctx: Ctx,
   task: Pick<Task, "runtimeDir">,

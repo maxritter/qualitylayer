@@ -47,7 +47,7 @@ The defaults for each role are in [Settings › Models](../reference/settings.md
 
 ### Where the build lands {#where-it-lands}
 
-A new branch or worktree starts at this checkout's HEAD; a worktree's name sets its branch and its folder beside the project (`qualitylayer branch new [name]`). A pull request needs a branch other than its target.
+A new branch or worktree starts at this checkout's HEAD; a worktree's name sets its branch and its folder beside the project (`qualitylayer branch new [name]`). If the code is already in another worktree, such as an open pull request's branch, the agent takes the task there with `qualitylayer build start --task <task>`; the Plan stays approved, and checks and reviews run again on that code. A pull request needs a branch other than its target.
 
 ## While the agent builds {#while-the-agent-builds}
 

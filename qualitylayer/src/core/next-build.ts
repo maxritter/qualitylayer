@@ -206,15 +206,22 @@ async function runBuildStartForTask(ctx: Ctx, task: Task): Reply {
 }
 
 /** The task whose build this checkout starts, or why no build starts here yet. */
-async function taskToBuild(ctx: Ctx, repo: RepoRef): Promise<Result<Task>> {
-  // The checkout that builds holds the Plan: copy it from the one that planned it when it is missing.
-  if ((await resolveTask(ctx, repo)) === null) {
+async function taskToBuild(
+  ctx: Ctx,
+  repo: RepoRef,
+): Promise<Result<{ task: Task; moved: boolean }>> {
+  // The checkout that builds holds the Plan: bring it from the one that has it when it is missing
+  // here, or when only an old copy is.
+  const seen = await resolveTask(ctx, repo)
+  let moved = false
+  if (seen === null || (await wrongCheckout(ctx, seen)) !== null) {
     const session = sessionKey(ctx.env)
     const requested =
       ctx.env.get("QUALITYLAYER_TASK") ||
       (session === null ? null : boundSlug(ctx, repo.id, session))
     const adopted = await adoptPlan(ctx, repo, requested)
     if (!adopted.ok) return adopted
+    moved = adopted.data
   }
   // A factory's own stage (Bugfix's Reproduce) comes before any build: say so, not "the Plan changed".
   const current = await resolveTask(ctx, repo)
@@ -224,7 +231,20 @@ async function taskToBuild(ctx: Ctx, repo: RepoRef): Promise<Result<Task>> {
       `No build yet. ${own.message}`,
       own.moves.map((move) => ({ what: move.does, move: move.command })),
     )
-  return approvedPlan(ctx, repo)
+  const picked = await approvedPlan(ctx, repo)
+  return picked.ok ? ok({ task: picked.data, moved }) : picked
+}
+
+/** The first reply of a build that moved here: what starts again, before what comes next. */
+function movedReply(task: Task, reply: Result<NextPayload>): Result<NextPayload> {
+  if (!reply.ok) return reply
+  const { message, already: _, ...rest } = reply.data
+  const lives = `${task.slug} now lives in ${task.repoRoot}. Its change is measured from where this branch began; its checks and reviews start again here. Run a card of another repository's worktree with \`--repo <that worktree>\`.`
+  return ok({
+    ...rest,
+    message: task.stage === "implement" && message ? `${lives} ${message}` : lives,
+    ...(task.stage === "verify" ? { then_do: "qualitylayer brief verify" } : {}),
+  })
 }
 
 /** `build start [--task <task>]`: this session takes the approved Plan's build. */
@@ -234,12 +254,9 @@ export async function buildStartVerb(ctx: Ctx): Reply {
   await registerProject(ctx, repo.data)
   const picked = await taskToBuild(ctx, repo.data)
   if (!picked.ok) return picked
-  const applied = await applyDecision(ctx, picked.data)
-  if (!applied.ok) return finish(ctx, picked.data, "build start", applied)
-  return finish(
-    ctx,
-    applied.data.task,
-    "build start",
-    await runBuildStartForTask(ctx, applied.data.task),
-  )
+  const applied = await applyDecision(ctx, picked.data.task)
+  if (!applied.ok) return finish(ctx, picked.data.task, "build start", applied)
+  const { task } = applied.data
+  const started = await runBuildStartForTask(ctx, task)
+  return finish(ctx, task, "build start", picked.data.moved ? movedReply(task, started) : started)
 }

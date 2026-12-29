@@ -7,11 +7,13 @@ import { afterEach, beforeAll, describe, expect, test } from "bun:test"
 import { realpathSync, rmSync } from "node:fs"
 import { chmod, rm } from "node:fs/promises"
 import { join } from "node:path"
-import { resolveRepo } from "../../src/core/paths.ts"
+import { amendPlan } from "../../src/core/gate/amend.ts"
+import { repoIdFrom, resolveRepo } from "../../src/core/paths.ts"
 import { bindSession } from "../../src/core/task/binding.ts"
+import { loadTask } from "../../src/core/task/store.ts"
 import { realCtx } from "../../src/ctx.ts"
 import { buildHelpers, readme, runtimeDir } from "../helpers/buildSuite.ts"
-import { approveInCockpit } from "../helpers/cockpit.ts"
+import { approveInCockpit, startCockpit } from "../helpers/cockpit.ts"
 import { type AgentTrace, fillVerify, runAgent, taskFolder } from "../helpers/scriptedAgent.ts"
 import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 import { carryOn, ladder, type Rung } from "../helpers/walkedRepo.ts"
@@ -152,32 +154,99 @@ describe("build: Implement to shipped", () => {
     expect(done.final.json.done).toBe(true)
   })
 
-  test("/ql implement in a git worktree copies the plan there and owns the task", async () => {
-    const planned = await prepared("planned")
-    await repo.git(["switch", "--quiet", "main"])
-    const worktree = join(repo.root, "wt-build")
-    await repo.git(["worktree", "add", "--quiet", "-b", "build-here", worktree, "main"])
-
-    const first = await repo.run(["build", "start", "--task", planned.taskSlug], { cwd: worktree })
-    expect(first.json.ok, JSON.stringify(first.json.error)).toBe(true)
-    // The build session writes the cards from the approved Plan it finds copied there.
-    expect(first.json.phase).toBe("implement")
-    expect(
-      await Bun.file(join(taskFolder(worktree, planned.taskSlug), "01-plan.md")).exists(),
-    ).toBe(true)
-    expect(await repo.git(["branch", "--show-current"], worktree)).toBe("build-here")
-    const session = JSON.parse(
-      await Bun.file(join(await runtimeDir(repo, planned.taskSlug), "session.json")).text(),
-    ) as { checkout: string }
-    expect(session.checkout).toBe(realpathSync(worktree))
+  test("a task at Verify moves to the worktrees that hold its code, and only there it is judged", async () => {
+    const { taskSlug: slug } = await prepared("verify")
+    repo.env.CLAUDE_CODE_SESSION_ID = "moves-the-build"
+    const root = realpathSync(repo.root)
+    const main = realpathSync(repo.repo)
+    const [second, worktree, secondTree] = ["second", "wt-pr", "wt-second"].map((name) =>
+      join(root, name),
+    ) as [string, string, string]
+    await repo.git(["init", "--quiet", "-b", "main", second])
+    const forks: string[] = []
+    for (const [from, into] of [
+      [main, worktree],
+      [second, secondTree],
+    ] as const) {
+      const commit = async (cwd: string, file: string) => {
+        await Bun.write(join(cwd, file), `export const from = "${file}"\n`)
+        await repo.git(["add", file], cwd)
+        const identity = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
+        await repo.git([...identity, "commit", "--quiet", "-m", file], cwd)
+      }
+      await commit(from, "before.ts")
+      forks.push(await repo.git(["rev-parse", "HEAD"], from))
+      await repo.git(["worktree", "add", "--quiet", "-b", "open-pull-request", into], from)
+      await commit(into, "pull-request.ts")
+      await commit(from, "merged.ts")
+      await Bun.write(join(into, "usage.ts"), "export const usage = 1\n")
+    }
+    const ctx = realCtx({ cwd: main, env: repo.env })
+    const at = await resolveRepo(ctx)
+    const task = at.ok ? await loadTask(ctx, at.data, slug) : null
+    if (task === null) throw new Error("no task in the main checkout")
+    const plan = await Bun.file(join(task.dir, "01-plan.md")).text()
     await Bun.write(
-      join(taskFolder(worktree, planned.taskSlug), "agents", "02-implement.md"),
-      "# Implement\n",
+      join(task.dir, "01-plan.md"),
+      plan.replace("### In scope\n", `### In scope\n\n- **Repository:** \`${second}\``),
     )
-    const elsewhere = await repo.run(["build", "start", "--task", planned.taskSlug])
-    const error = elsewhere.json.error as Record<string, string>
-    expect(error.code).toBe("wrong_checkout")
-    expect(error.message).toContain(realpathSync(worktree))
+    expect((await amendPlan(ctx, task, { by: "user", note: "a second repository" })).ok).toBe(true)
+    await repo.run(["verify", "--json"])
+    const wrong = (await repo.run(["verify", "judge"])).json.assignment
+    expect(typeof wrong).toBe("string")
+
+    const start = ["build", "start", "--task", slug]
+    const toSecond = ["check", "task", "T1", "--repo", secondTree]
+    expect(
+      JSON.stringify((await repo.run(["check", "task", "T1", "--repo", worktree])).json),
+    ).toContain(`build start --task ${slug}`)
+    const moved = await repo.run(start, { cwd: worktree })
+    expect(moved.json, JSON.stringify(moved.json.error)).toMatchObject({ ok: true, task: slug })
+    expect(await Bun.file(join(task.dir, "01-plan.md")).exists()).toBe(false)
+    expect(await readme(worktree, slug)).toMatchObject({
+      stage: "verify",
+      branch: "open-pull-request",
+      base: forks[0],
+      base_ref: "main",
+    })
+    // Another task's checkout and an unnamed repository stay closed; the main checkout says where to go.
+    const others = join(ctx.home, "projects", repoIdFrom(join(second, ".git")), "tasks", "other")
+    await Bun.write(join(others, "session.json"), JSON.stringify({ checkout: secondTree }))
+    await Bun.write(join(taskFolder(secondTree, "other"), "01-plan.md"), plan)
+    const refusal = async (args: string[], cwd: string) =>
+      JSON.stringify((await repo.run(args, { cwd })).json.error)
+    expect(await refusal(toSecond, worktree)).toContain("another task, other")
+    rmSync(others, { recursive: true })
+    rmSync(join(secondTree, "docs"), { recursive: true })
+    expect(await refusal(["check", "task", "T1", "--repo", root], worktree)).toContain(
+      "neither named",
+    )
+    expect(await refusal(start, main)).toContain("wrong_checkout")
+    expect(await refusal(["check", "all"], main)).toContain(`lives in ${worktree}`)
+
+    expect((await repo.run(toSecond, { cwd: worktree })).json).toMatchObject({ ok: true })
+    const checked = await repo.run(["verify", "--json"], { cwd: worktree })
+    expect((checked.json.diff as { allFiles: string[] }).allFiles).toEqual([
+      "pull-request.ts",
+      "usage.ts",
+    ])
+    const judged = await repo.run(["verify", "judge"], { cwd: worktree })
+    expect(judged.json.assignment).not.toBe(wrong)
+    const { brief_file } = judged.json.helper as { brief_file: string }
+    const brief = await Bun.file(brief_file).text()
+    expect(brief).toContain(`git diff '${forks[0]}'`)
+    expect(brief).toContain(`git -C '${secondTree}' diff ${forks[1]}`)
+    const app = await startCockpit(repo)
+    repo.onCleanup(() => app.killSync())
+    const id = encodeURIComponent(`${task.repoId}~${slug}`)
+    const shown = (await app.json(`/api/tasks/${id}/changes`)) as {
+      changes: { files: { path: string }[] }
+    }
+    expect(shown.changes.files.map(({ path }) => path)).toEqual([
+      "pull-request.ts",
+      "usage.ts",
+      "wt-second/usage.ts",
+    ])
   })
 
   test("a linked worktree adopts the named Plan before considering any other handoff", async () => {

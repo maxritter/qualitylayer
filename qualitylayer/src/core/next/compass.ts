@@ -75,7 +75,7 @@ async function noTaskCompass(ctx: Ctx, repo: RepoRef, words: string): Promise<Re
     return ok({
       task: null,
       step: null,
-      moves: [{ command: lost.move, does: `restore task ${lost.slug}`, by: "agent" }],
+      moves: [{ command: lost.move, does: `go on with task ${lost.slug}`, by: "agent" }],
       message: lost.message,
     })
   const state: MoveState = { stage: "none" }

@@ -57,6 +57,29 @@ export async function mainLine(ctx: Ctx, cwd: string): Promise<string | null> {
 }
 
 /**
+ * Where a checkout's own branch left the branch it goes into, for a build that is under way there: of
+ * the main lines and `also`, the one that shares the newest commit with HEAD.
+ */
+export async function branchPoint(
+  ctx: Ctx,
+  cwd: string,
+  own: string | null,
+  also?: string,
+): Promise<{ base: string; base_ref: string } | null> {
+  const names = [await mainLine(ctx, cwd), also ?? null, ...MAIN_LINES]
+  const points: { base: string; base_ref: string }[] = []
+  for (const name of new Set(names))
+    for (const ref of [`refs/heads/${name}`, `refs/remotes/origin/${name}`]) {
+      const base = name === own ? null : await out(ctx, cwd, ["merge-base", "HEAD", ref])
+      const newest = points.at(-1)?.base
+      if (name === null || base === null || base === newest) continue
+      if (newest === undefined || (await isAncestor(ctx, cwd, newest, base)))
+        points.push({ base, base_ref: name })
+    }
+  return points.at(-1) ?? null
+}
+
+/**
  * Where HEAD meets the main line now: of `ref` and its `origin/` copy (a local main line may lag
  * behind what was fetched), the newest meeting point. A branch that already holds HEAD (the build
  * runs on it, or it was merged there) says nothing about where the build began, and is skipped.

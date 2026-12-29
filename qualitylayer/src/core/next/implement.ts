@@ -43,16 +43,26 @@ import { unprovenSteps } from "./steps.ts"
 
 const handoffMarker = (task: Task) => join(task.runtimeDir, "handoff.json")
 
+type HandoffMarker = { shown?: number; planDir?: string; committed?: boolean; recorded?: boolean }
+
+const readHandoff = (ctx: Ctx, task: Task): Promise<HandoffMarker> =>
+  ctx.fs
+    .readFile(handoffMarker(task))
+    .then((text) => JSON.parse(text) as HandoffMarker)
+    // no marker yet: the caller writes it
+    .catch(() => ({}))
+
 /**
  * Once the Plan is approved, a marker says where its folder is, for any checkout to find and copy
  * it from. Written when the build starts, before its cards exist; no Git write is needed.
  */
 export async function recordHandoff(ctx: Ctx, task: Task): Promise<void> {
-  if (await ctx.fs.exists(handoffMarker(task))) return
+  const marker = await readHandoff(ctx, task)
+  if (marker.planDir === task.dir) return
   await ctx.fs.mkdir(task.runtimeDir)
   await ctx.fs.writeFile(
     handoffMarker(task),
-    `${JSON.stringify({ shown: ctx.clock.now(), planDir: task.dir }, null, 2)}\n`,
+    `${JSON.stringify({ shown: ctx.clock.now(), ...marker, planDir: task.dir }, null, 2)}\n`,
   )
 }
 
@@ -61,12 +71,7 @@ export async function recordHandoff(ctx: Ctx, task: Task): Promise<void> {
  * is recorded once. The person decides whether to commit the workflow documents.
  */
 export async function recordApproval(ctx: Ctx, task: Task): Promise<Result<true>> {
-  let marker: { shown?: number; committed?: boolean; recorded?: boolean } = {}
-  try {
-    marker = JSON.parse(await ctx.fs.readFile(handoffMarker(task)))
-  } catch {
-    // no marker yet: this writes it
-  }
+  const marker = await readHandoff(ctx, task)
   if (marker.recorded === true || marker.committed === true) return ok(true)
   const frontmatter = await readmeFrontmatter(ctx, task)
   if (typeof frontmatter.base !== "string")

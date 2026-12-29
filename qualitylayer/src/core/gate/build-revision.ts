@@ -3,6 +3,7 @@ import { join } from "node:path"
 import { type Ctx, memoryFailure } from "../../ctx.ts"
 import { buildBase } from "../git/base.ts"
 import { submodulesIn } from "../git/entry-revision.ts"
+import { secondChanges } from "../git/implement-repository.ts"
 import { untrackedFiles } from "../git/repo.ts"
 import { revisionPaths } from "../git/revision-paths.ts"
 import { hasReviewCandidate, selectedReviewCandidate } from "../review-candidate.ts"
@@ -187,7 +188,11 @@ async function resolveScope(ctx: Ctx, task: Task): Promise<RevisionScope> {
   const named = await plannedPaths(ctx, task)
   const paths = named === null ? null : revisionPaths(task.repoRoot, named)
   const external: [string, string][] = []
-  for (const path of paths?.external ?? []) external.push([path, await fileRevision(ctx, path)])
+  for (const path of [
+    ...(paths?.external ?? []),
+    ...(await secondChanges(ctx, task)).map(({ root }) => root),
+  ])
+    external.push([path, await fileRevision(ctx, path)])
   return { base, planned: paths?.local ?? null, external }
 }
 

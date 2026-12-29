@@ -1,4 +1,3 @@
-import { isDeepStrictEqual } from "node:util"
 import type { NativeAgent } from "../agents/ids.ts"
 import { folderDoc } from "../docs/names.ts"
 import type { Question } from "./question.ts"
@@ -67,23 +66,4 @@ export function packNativeCalls(
     ids.push(questions.slice(offset, offset + maximum).map((q) => q.id))
   }
   return { calls, ids }
-}
-
-function stripPiHeader(input: unknown): unknown {
-  if (!input || typeof input !== "object" || !("questions" in input)) return input
-  const list = (input as { questions?: unknown }).questions
-  if (!Array.isArray(list)) return input
-  return {
-    ...input,
-    questions: list.map((entry) => {
-      if (!entry || typeof entry !== "object") return entry
-      const { header: _header, ...rest } = entry as Record<string, unknown>
-      return rest
-    }),
-  }
-}
-
-export function matchesPickerCall(agent: NativeAgent, call: unknown, input: unknown): boolean {
-  if (isDeepStrictEqual(call, input)) return true
-  return agent === "pi" && isDeepStrictEqual(stripPiHeader(call), stripPiHeader(input))
 }

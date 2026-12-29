@@ -46,7 +46,7 @@ export const BUILD_ALREADY_ASKED =
 /**
  * What `question ask` says in Implement and Verify's checks when the answers are given in the
  * agent's chat: the question is shown once and the build goes on. The build's guard lets exactly
- * these picker calls through (`buildRefuses` in hook.ts).
+ * these picker calls through (`buildRefuses` in hook-ask.ts).
  */
 export const BUILD_ASKED_IN_CHAT =
   "Go on with everything that does not depend on the answer. Then say your_turn and pass chat_questions.calls unchanged to the named picker once, or show the numbered choices when no picker tool is named. If you only see a summary, read the full question ask reply with --json. If the picker cannot open or closes without an answer, show chat_questions.fallback.calls as numbered choices once. When the person answers in this chat, record their words with qualitylayer question answered --id <question-id>. Never choose for the person."

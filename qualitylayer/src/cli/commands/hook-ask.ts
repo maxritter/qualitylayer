@@ -1,24 +1,19 @@
 // `hook ask`, `hook approve`, `hook own-command`, and build-picker refusal for `qualitylayer hook`.
 
 import { realpathSync } from "node:fs"
-import { isNativeAgent, type NativeAgent } from "../../core/agents/ids.ts"
-import { readConfig } from "../../core/config.ts"
+import { isNativeAgent } from "../../core/agents/ids.ts"
 import { approvalRequest, hookOutput } from "../../core/conversation/approvals.ts"
 import { unansweredOf } from "../../core/conversation/approvals-reviewer.ts"
 import { awaitApproval } from "../../core/conversation/approvals-wait.ts"
 import { awaitPicker } from "../../core/conversation/pickers.ts"
-import { readGate } from "../../core/gate/gate-types.ts"
 import { agentEntry } from "../../core/install/where.ts"
 import { toolRefusal } from "../../core/live/hook-payload.ts"
 import { ownCommand } from "../../core/live/own-command.ts"
 import { needQuestionText, readNeeds } from "../../core/need/need.ts"
-import { approvedHandover, buildRoute, buildRouteOpen } from "../../core/next/implement.ts"
-import { ownValue } from "../../core/own-value.ts"
+import { buildRouteOpen } from "../../core/next/implement.ts"
 import { windows } from "../../core/platform.ts"
 import { autonomousNow } from "../../core/review/in-review.ts"
 import { recordRunHook } from "../../core/run/bind.ts"
-import { chatQuestions } from "../../core/task/chat-questions.ts"
-import { matchesPickerCall } from "../../core/task/chat-questions-native.ts"
 import { openQuestion, type Question } from "../../core/task/question.ts"
 import { readBatch } from "../../core/task/question-batch.ts"
 import { askedInAgent } from "../../core/task/sides.ts"
@@ -40,21 +35,10 @@ export const ASK_DENIED =
   "The build runs unattended: decide yourself and say why in the agents' file. What can wait is a `qualitylayer need`; the person sees it in their review at Verify. Only when nothing but the person can do it (a push, a deploy, their account) and it cannot wait for their review, send one `qualitylayer question ask` and do not wait for the answer: go on with everything that does not depend on it and take the answer when it comes."
 
 /**
- * Each agent's own question tool, by the name its PreToolUse payload carries. Claude Code, Pi and
- * OpenCode hand it to `hook ask`; Codex, Grok, Copilot and Antigravity to the `hook live` that runs
- * before every tool call they make. Cursor's hook payloads name no question tool.
+ * The agents' own question tools that reach the build's guard through `hook live`, which runs before
+ * every tool call: Codex's, Grok's, Copilot's and Antigravity's. Claude Code, Pi and OpenCode hand
+ * theirs to `hook ask`; Cursor's hook payloads name no question tool.
  */
-const ASKING_TOOLS: Readonly<Record<string, NativeAgent>> = {
-  AskUserQuestion: "claude-code",
-  request_user_input: "codex",
-  ql_ask: "pi",
-  question: "opencode",
-  ask_user_question: "grok",
-  ask_user: "copilot",
-  ask_question: "antigravity",
-}
-
-/** The question tools that reach the build's guard through `hook live` rather than `hook ask`. */
 export const LIVE_ASKING_TOOLS = new Set([
   "request_user_input",
   "ask_user_question",
@@ -116,49 +100,32 @@ function needMatchesQuestion(
 }
 
 /**
- * The open questions QualityLayer itself handed to this chat's picker (`question ask` with the
+ * Whether a question QualityLayer itself handed to this chat's picker waits (`question ask` with the
  * answers given in the agent's chat).
  */
-async function handedToChat(at: Ctx, task: Task, session: unknown): Promise<Question[][]> {
+async function askedHere(at: Ctx, task: Task, session: unknown): Promise<boolean> {
   const mine = (asked: string | null | undefined) => asked == null || asked === session
-  const handed: Question[][] = []
   const q = await openQuestion(at, task)
   if (q && askedInAgent(task, [q]) && mine(q.session)) {
-    const current =
-      !q.id.startsWith("need-") ||
-      (await readNeeds(at, task)).some((need) => needMatchesQuestion(need, q))
-    if (current) handed.push([q])
+    if (!q.id.startsWith("need-")) return true
+    if ((await readNeeds(at, task)).some((need) => needMatchesQuestion(need, q))) return true
   }
   const batch = await readBatch(at, task)
   if (batch && batch.questions.length > 0 && askedInAgent(task, batch.questions)) {
-    if (mine(batch.session)) handed.push(batch.questions)
+    if (mine(batch.session)) return true
   }
   // The approval's own reply asked how to build: it stands until a build starts.
-  // Its recommended way follows the approval's handover (Approve ▾, else Settings), as the reply does.
-  if (await buildRouteOpen(at, task)) {
-    const handover = approvedHandover(await readGate(at, task), await readConfig(at))
-    handed.push([buildRoute(handover === "fresh" ? "fresh" : "continue")])
-  }
-  return handed
+  return buildRouteOpen(at, task)
 }
 
 /**
  * Whether the build refuses this call of the agent's own question tool: while the agents have the
- * task (Implement, and Verify until it turns to the person) every call is refused except one
- * QualityLayer itself handed out (`handedToChat`), given exactly as it was handed.
+ * task (Implement, and Verify until it turns to the person) every call is refused, but not while a
+ * question QualityLayer handed to this chat waits. The agent asks that one in the person's language,
+ * so its words are never compared.
  */
-export async function buildRefuses(at: Ctx, task: Task, payload: Prompt): Promise<boolean> {
-  if (!(await autonomousNow(at, task))) return false
-  const agent =
-    (typeof payload.tool_name === "string"
-      ? ownValue(ASKING_TOOLS, payload.tool_name)
-      : undefined) ?? "opencode"
-  for (const questions of await handedToChat(at, task, payload.session_id)) {
-    const ready = await chatQuestions(at, questions, { agent })
-    if (ready.calls.some((call) => matchesPickerCall(agent, call, payload.tool_input))) return false
-  }
-  return true
-}
+export const buildRefuses = async (at: Ctx, task: Task, payload: Prompt): Promise<boolean> =>
+  (await autonomousNow(at, task)) && !(await askedHere(at, task, payload.session_id))
 
 async function runAskHook(ctx: Ctx): Promise<void> {
   try {

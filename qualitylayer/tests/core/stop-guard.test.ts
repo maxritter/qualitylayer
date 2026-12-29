@@ -193,6 +193,26 @@ test("an agent with its own command open is asked once whether it waits, again a
     expect(alone).not.toContain(asks)
     expect(await stop(false)).toContain(CONTINUATION_MARKER)
     expect(await stop(false)).toContain("Claude Code stopped before this step was finished.")
+
+    // A build asks nothing by itself; the question QualityLayer handed to this chat may be asked, in
+    // the person's language.
+    const picker = (question: string) =>
+      hook("ask", {
+        hook_event_name: "PreToolUse",
+        tool_name: "AskUserQuestion",
+        tool_input: { questions: [{ question, header: "Datei", options: [{ label: "Ja" }] }] },
+      })
+    expect(await picker("Welche Datei?")).toContain("The build runs unattended")
+    const choices = [{ label: "Keep it red" }, { label: "Stop" }]
+    const asked = {
+      question: "Keep the check red?",
+      choices,
+      recommended: 0,
+      why: "It was before.",
+    }
+    const handed = await f.run(["question", "ask", JSON.stringify(asked), "--json"], { env })
+    expect(handed.json, handed.stdout).toMatchObject({ status: "asked_in_chat" })
+    expect(await picker("Soll die Prüfung rot bleiben?")).toBe("")
   } finally {
     await f.cleanup()
   }

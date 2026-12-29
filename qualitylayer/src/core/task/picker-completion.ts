@@ -1,6 +1,7 @@
 import type { Ctx } from "../../ctx.ts"
 import { sessionIdentity } from "../agents/detect.ts"
 import type { NativeAgent } from "../agents/ids.ts"
+import { openGate } from "../gate/gate-types.ts"
 import { isArchived } from "./archive.ts"
 import { terminalTaskFor } from "./chat-questions.ts"
 import { pickedCallComplete } from "./picked-calls.ts"
@@ -22,6 +23,7 @@ import {
   samePickerRef,
   updatePickerReferences,
 } from "./picker-references.ts"
+import { openQuestions } from "./question-store.ts"
 import {
   pickerCallInput,
   readSessionProof,
@@ -59,6 +61,13 @@ async function syncProofDigest(
   return true
 }
 
+/** What the picker asked has its answer from the chat or the App: whatever waits now was asked later. */
+async function answeredOtherwise(ctx: Ctx, task: Task, { seenAt }: PickerReference) {
+  const gate = await openGate(ctx, task)
+  const asked = (await openQuestions(ctx, task)).map((question) => question.asked)
+  return [...asked, ...(gate === null ? [] : [gate.opened])].every((since) => since > seenAt)
+}
+
 async function settle(
   ctx: Ctx,
   task: Task,
@@ -72,8 +81,12 @@ async function settle(
     callId: ref.callId,
     waitMs,
   })
-  if (!proof || !(await syncProofDigest(ctx, task, ref, proof)))
-    return { pending: 1, expired: 0, recorded: 0 }
+  if (!proof || !(await syncProofDigest(ctx, task, ref, proof))) {
+    const over = await answeredOtherwise(ctx, task, ref)
+    if (over)
+      await updatePickerReferences(ctx, task, (refs) => refs.filter((k) => !samePickerRef(k, ref)))
+    return { pending: over ? 0 : 1, expired: 0, recorded: 0 }
+  }
   // A picker that closed with no answer is not an answer, and nothing will come later: ask in the chat.
   if (proof.answers.length === 0) {
     await updatePickerReferences(ctx, task, (refs) => refs.filter((k) => !samePickerRef(k, ref)))

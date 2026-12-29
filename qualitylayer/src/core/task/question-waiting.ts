@@ -26,5 +26,7 @@ export const waitWords = (count: number): string =>
 /** For `gate open plan`: why Approve is still locked, or null when no question holds it. */
 export async function questionsHoldNote(ctx: Ctx, task: Task): Promise<string | null> {
   const count = await questionsBeforeApproval(ctx, task)
-  return count === 0 ? null : `${waitWords(count)}; Approve stays locked until then.`
+  return count === 0
+    ? null
+    : `${waitWords(count)}; Approve stays locked until then. In the chat ask for these answers alone: the Plan takes them in and opens again, and only an approval given after that counts.`
 }

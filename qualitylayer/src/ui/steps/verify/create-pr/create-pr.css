@@ -1,0 +1,660 @@
+/* The Create pull request sheet: the text a reviewer reads takes the room, one narrow column beside it
+   says where it goes and what goes out. The sheet itself never scrolls; its two sides do, each alone. */
+.cpr-sheet {
+  display: flex;
+  flex-direction: column;
+  width: min(1100px, calc(100vw - 48px));
+  max-width: none;
+  height: min(860px, calc(100dvh - 64px));
+  overflow: hidden;
+  font-size: 13px;
+}
+
+/* The Markdown and its page side by side: only a wide window has the room. */
+@media (min-width: 1400px) {
+  .cpr-sheet:has([data-both="true"]) {
+    width: min(1560px, calc(100vw - 48px));
+  }
+}
+
+@media (max-width: 1399px) {
+  .cpr-both {
+    display: none;
+  }
+}
+
+.cpr-head {
+  flex: none;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 0 52px 0 24px;
+  border-bottom: 1px solid var(--ql-line);
+}
+
+.cpr-repo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--ql-text-muted);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.cpr-repo svg {
+  flex: none;
+}
+
+a.cpr-repo:hover {
+  color: var(--ql-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.cpr-wait {
+  display: grid;
+  flex: 1;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  padding: 24px;
+}
+
+.cpr-wait p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--ql-text-muted);
+}
+
+.cpr-main {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  min-height: 0;
+}
+
+.cpr-large {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.cpr-side {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-height: 0;
+  padding: 20px 20px 16px;
+  overflow-y: auto;
+  border-left: 1px solid var(--ql-line);
+  background: var(--ql-bg-sunken);
+}
+
+/* Every mark is quiet and stands on the first line of its words; a state gives it its colour below. */
+.cpr-main svg,
+.cpr-notes svg,
+.cpr-steps svg {
+  flex: none;
+}
+
+.cpr-route svg,
+.cpr-out svg,
+.cpr-files svg,
+.cpr-reviewers svg,
+.cpr-note > svg {
+  color: var(--ql-text-muted);
+}
+
+.cpr-reviewers svg,
+.cpr-note > svg {
+  margin-top: 3px;
+}
+
+.cpr-files svg {
+  margin-top: 4px;
+}
+
+.cpr-note b {
+  font-weight: 600;
+}
+
+.cpr-steps b {
+  display: grid;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+  border: 1px solid var(--ql-border-strong);
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A field as tall as its words: the words stand unseen in its cell and give it the height. */
+.cpr-grow {
+  display: grid;
+  min-width: 0;
+}
+
+.cpr-grow::after {
+  visibility: hidden;
+  content: attr(data-words) " ";
+}
+
+.cpr-grow::after,
+.cpr-grow > textarea {
+  grid-area: 1 / 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  resize: none;
+}
+
+.cpr-grow > textarea:focus-visible {
+  outline: none;
+}
+
+.cpr-grow > textarea::placeholder {
+  color: var(--ql-text-dim);
+}
+
+.cpr-input {
+  width: 100%;
+  min-width: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--ql-border);
+  border-radius: 6px;
+  background: var(--ql-surface);
+  color: var(--ql-text);
+  line-height: 20px;
+}
+
+.cpr-mono {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+
+.cpr-input:focus-visible,
+.cpr-input:focus-within,
+.cpr-title:focus-within {
+  outline: 2px solid var(--ql-accent);
+  outline-offset: -1px;
+}
+
+/* The page: the title and its tools stay, the description scrolls under them. */
+.cpr-doc {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.cpr-doc-head {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 18px 24px 8px 16px;
+}
+
+.cpr-title {
+  flex: 1;
+  padding: 1px 7px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--ql-text);
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 26px;
+}
+
+.cpr-title:hover {
+  background: var(--ql-surface-2);
+}
+
+.cpr-title:focus-within {
+  background: none;
+}
+
+.cpr-doc-page {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  gap: 0 32px;
+  min-height: 0;
+  padding: 4px 24px 28px;
+  overflow-y: auto;
+}
+
+.cpr-doc[data-both="true"] .cpr-doc-page {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.cpr-both[aria-pressed="true"] {
+  background: var(--ql-surface-3);
+}
+
+.cpr-read {
+  min-width: 0;
+  max-width: 76ch;
+  font-size: 14px;
+  cursor: text;
+}
+
+.cpr-read img {
+  max-height: 340px;
+  border: 1px solid var(--ql-border);
+  border-radius: 8px;
+}
+
+.cpr-read code,
+.cpr-read pre {
+  border-radius: 4px;
+  background: var(--ql-surface-2);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+
+.cpr-read code {
+  padding: 1px 4px;
+}
+
+.cpr-read pre {
+  padding: 10px 12px;
+}
+
+.cpr-read table {
+  border-collapse: collapse;
+}
+
+.cpr-read :is(th, td) {
+  padding: 6px 24px 6px 0;
+  border-bottom: 1px solid var(--ql-line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.cpr-source {
+  align-self: start;
+  max-width: 88ch;
+  color: var(--ql-text);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+
+/* While the text is edited its whole side is the field. */
+.cpr-doc[data-writing="true"] .cpr-title {
+  border-color: var(--ql-border);
+  background: none;
+}
+
+.cpr-doc[data-writing="true"] .cpr-doc-page {
+  margin: 0 16px 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--ql-border);
+  border-radius: 8px;
+}
+
+.cpr-doc-page:has(textarea:focus-visible) {
+  outline: 2px solid var(--ql-accent);
+  outline-offset: -1px;
+}
+
+.cpr-rules {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 10px 24px 14px;
+  color: var(--ql-text-muted);
+  font-size: 12.5px;
+  list-style: none;
+}
+
+.cpr-rules li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.cpr-rules [data-ok="true"] svg {
+  color: var(--ql-pass);
+}
+
+.cpr-rules li[data-ok="false"] {
+  color: var(--ql-amber-ink);
+}
+
+/* The files, the commits or the message in the place of the text. */
+.cpr-full {
+  flex: 1;
+  min-height: 0;
+  padding: 20px 24px 28px;
+  overflow-y: auto;
+}
+
+.cpr-message {
+  min-height: 240px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  line-height: 1.7;
+}
+
+.cpr-files {
+  display: grid;
+  gap: 14px;
+}
+
+.cpr-files h3 {
+  margin: 0 0 4px;
+  color: var(--ql-text-muted);
+  font: 400 12px / 20px var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.cpr-files ul,
+.cpr-commits {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cpr-files li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--ql-text);
+  line-height: 22px;
+}
+
+.cpr-files code {
+  min-width: 0;
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+.cpr-files small {
+  flex: none;
+  color: var(--ql-text-muted);
+  font-size: 12px;
+}
+
+.cpr-commits li {
+  display: flex;
+  gap: 12px;
+  line-height: 24px;
+}
+
+.cpr-commits code {
+  flex: none;
+  color: var(--ql-text-muted);
+  font-size: 12px;
+}
+
+.cpr-commits span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Where it comes from and goes to. */
+.cpr-route {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: baseline;
+  gap: 8px 14px;
+}
+
+.cpr-label {
+  color: var(--ql-text-muted);
+}
+
+.cpr-route code {
+  min-width: 0;
+  color: var(--ql-text);
+  font-size: 12.5px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.cpr-locked {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* One line for each thing that goes out; the chosen one stands large beside them. */
+.cpr-out {
+  display: grid;
+  gap: 2px;
+  margin: 0 -10px;
+}
+
+.cpr-out button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--ql-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cpr-out button:hover {
+  background: var(--ql-surface-2);
+}
+
+.cpr-out button[aria-current="true"] {
+  background: var(--ql-surface-3);
+  font-weight: 500;
+}
+
+.cpr-out button:focus-visible {
+  outline: 2px solid var(--ql-accent);
+  outline-offset: -2px;
+}
+
+.cpr-out button > span {
+  flex: none;
+}
+
+.cpr-out small {
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  color: var(--ql-text-muted);
+  font-size: 12px;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cpr-pictures {
+  display: grid;
+  gap: 8px;
+}
+
+.cpr-pictures > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cpr-pictures p {
+  margin: 0;
+  color: var(--ql-text-muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.cpr-reviewers {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  line-height: 20px;
+}
+
+/* What stands in the way, above the button it holds. */
+.cpr-notes {
+  flex: none;
+  max-height: 45%;
+  overflow-y: auto;
+}
+
+.cpr-note {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) auto;
+  gap: 4px 10px;
+  padding: 12px 20px 12px 24px;
+  border-top: 1px solid var(--ql-line);
+  line-height: 20px;
+}
+
+.cpr-note[data-tone="wait"] > svg {
+  color: var(--ql-amber-ink);
+}
+
+.cpr-note[data-tone="stop"] > svg,
+.cpr-note[data-tone="stop"] b {
+  color: var(--ql-danger);
+}
+
+.cpr-note > div:nth-child(2) {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.cpr-note p {
+  max-width: 88ch;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.cpr-dim {
+  color: var(--ql-text-muted);
+}
+
+.cpr-note .cpr-commits {
+  max-height: 116px;
+  overflow-y: auto;
+}
+
+.cpr-note-acts {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-block: -4px;
+}
+
+.cpr-note pre {
+  max-height: 138px;
+  margin: 2px 0 0;
+  padding: 10px 12px;
+  overflow: auto;
+  border-radius: 6px;
+  background: var(--ql-surface-2);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* The steps on the left, one filled button on the right. */
+.cpr-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 56px;
+  padding: 12px 20px 12px 24px;
+  border-top: 1px solid var(--ql-line);
+}
+
+.cpr-foot > div:last-child {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.cpr-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cpr-steps li {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ql-text);
+}
+
+.cpr-steps [data-state="next"] {
+  font-weight: 500;
+}
+
+.cpr-steps [data-state="next"] b {
+  border-color: var(--ql-text);
+}
+
+.cpr-steps [data-state="todo"] {
+  color: var(--ql-text-muted);
+}
+
+.cpr-steps [data-state="done"] svg {
+  color: var(--ql-pass);
+}
+
+.cpr-steps [data-state="failed"] svg {
+  color: var(--ql-danger);
+}
+
+/* A browser window too narrow for two sides: one under the other, and the sheet scrolls. */
+@media (max-width: 860px) {
+  .cpr-main {
+    display: block;
+    overflow-y: auto;
+  }
+
+  .cpr-side {
+    border-top: 1px solid var(--ql-line);
+    border-left: 0;
+  }
+
+  .cpr-doc-page,
+  .cpr-full,
+  .cpr-side {
+    overflow: visible;
+  }
+}

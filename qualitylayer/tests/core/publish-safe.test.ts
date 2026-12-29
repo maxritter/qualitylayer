@@ -8,6 +8,7 @@ import { join } from "node:path"
 import { approveChange, landingView } from "../../src/core/ship/landing.ts"
 import { diffFromApproved } from "../../src/core/ship/landing-diff.ts"
 import { publishStep } from "../../src/core/ship/publish.ts"
+import { requestPage } from "../../src/core/ship/publish-choices.ts"
 import { commit, ctx, git, repo, sha, task } from "../helpers/landingRepo.ts"
 import {
   approved,
@@ -69,6 +70,19 @@ describe("a commit made after the approval", () => {
     expect(now.commits.map((c) => c.subject)).toEqual(["other task"])
     expect(await take("commit")).toMatchObject({ done: true })
     expect(await git("rev-parse", "HEAD^")).toBe(theirs)
+
+    // Nothing waits for one made now: the request goes out without it, until it is approved too.
+    const mine = await sha("HEAD")
+    const third = await otherCommit("more\n")
+    const { later, blocked: none } = await facts()
+    expect(none).toBeUndefined()
+    expect(later).toMatchObject({ head: third, commits: [{ sha: third, subject: "other task" }] })
+    expect(await take("push")).toMatchObject({ done: true })
+    expect(await branches("origin")).toContain(`${mine}\trefs/heads/ql/feature`)
+    if (!later) throw new Error("not named")
+    expect((await approveChange(ctx, task, later.head, later.scope)).ok).toBe(true)
+    expect(await facts()).toMatchObject({ pushed: false, commits: [{ sha: third }, {}, {}] })
+    expect((await facts()).later).toBeUndefined()
   })
 
   test("on the base counts the same, though it is no change of this task", async () => {
@@ -180,16 +194,44 @@ describe("where the push goes", () => {
     expect((await facts()).pushed).toBe(false)
   })
 
-  test("a request goes to the repository gh would choose, from the fork the push went to", async () => {
-    await approved()
+  test("a request goes to the repository gh would choose; another host's form opens filled in", async () => {
+    await approved("fix/a+b&c")
     await git("remote", "set-url", "origin", "git@github.com:me/web.git")
     expect((await facts()).destination.project).toBe("me/web")
     await git("remote", "add", "upstream", "https://github.com/acme/web.git")
     const shown = await facts()
     expect(shown.destination.project).toBe("acme/web")
     expect(shown.pushTo).toEqual(["github.com/me/web"])
+    // From a fork the form's address is not certain: the person gets the repository's page.
+    expect(requestPage(shown, "main")).toBe("https://github.com/acme/web")
     await git("config", "remote.origin.gh-resolved", "base")
     expect((await facts()).destination.project).toBe("me/web")
+
+    await git("remote", "remove", "upstream")
+    const source = encodeURIComponent("fix/a+b&c")
+    for (const [remote, page] of [
+      [
+        "ssh://git@bitbucket.acme.example:7999/web/app.git",
+        `https://bitbucket.acme.example/projects/web/repos/app/pull-requests?create&sourceBranch=refs%2Fheads%2F${source}&targetBranch=refs%2Fheads%2Fmain`,
+      ],
+      [
+        "https://name:secret@bitbucket.org/acme/web.git",
+        `https://bitbucket.org/acme/web/pull-requests/new?source=${source}&dest=main`,
+      ],
+      [
+        "git@gitlab.com:acme/tools/web.git",
+        `https://gitlab.com/acme/tools/web/-/merge_requests/new?merge_request%5Bsource_branch%5D=${source}&merge_request%5Btarget_branch%5D=main`,
+      ],
+      // Nobody can tell what these are, so there is no form to guess.
+      ["https://code.acme.example/acme/web.git", "https://code.acme.example/acme/web"],
+      ["git@code.acme.example:acme/web.git", null],
+    ] as const) {
+      await git("remote", "set-url", "origin", remote)
+      const shown = await facts()
+      expect(shown).toMatchObject({ how: "copy" })
+      expect(shown.why).toBeUndefined()
+      expect(requestPage(shown, "main")).toBe(page)
+    }
   })
 })
 
@@ -211,7 +253,7 @@ describe("a file's mode", () => {
   test("changed after the approval is a change: it is shown, and approved before it goes out", async () => {
     await approved()
     await chmod(at("calc.py"), 0o755)
-    expect((await stopped("commit")).why).toContain("calc.py changed after you approved")
+    expect((await stopped("commit")).why).toContain("calc.py changed after your approval")
     const waiting = await landingView(ctx, task)
     expect(waiting?.uncommitted?.changed).toEqual(["calc.py"])
     const kept = await git("hash-object", "calc.py")

@@ -1,13 +1,13 @@
 ---
 title: Pull request
-description: Open a GitHub pull request or copy a review draft for another repository host.
+description: Open a GitHub pull request, or hand the text to another repository host.
 mdx:
   format: mdx
 ---
 
 import { Card, CardGroup, Steps, Step, Note, Screenshot, NextSteps } from "@site/src/components/kit";
 
-A pull request is optional: once you [approve the change](verify.mdx#approve), press **Create pull request** at the top right, review the files and destination, and confirm. Nothing is committed or pushed until then, and you merge it.
+A pull request is optional: once you [approve the change](verify.mdx#approve), press **Create pull request** at the top right, read the text and what goes out beside it, and confirm. Nothing is committed or pushed until then, and you merge it.
 
 Or tell your agent: "create a PR for this". It does the same with the files you approved, the text of the page and what your factory sets, such as draft or ready. Before your approval it creates nothing; "looks good, create the PR" gives both at once.
 
@@ -15,15 +15,16 @@ Or tell your agent: "create a PR for this". It does the same with the files you 
 
 | Your repository | What it does |
 | --- | --- |
-| GitHub.com | Commits the change, pushes the branch and creates the pull request with your [`gh`](https://cli.github.com). Without a signed-in `gh` it says so, commits and pushes, and offers **Copy draft** |
-| GitLab, Bitbucket, GitHub Enterprise or another host | Commits the change and pushes the branch. **Copy draft** gives you the title and description to paste on your host; **Open** goes to the repository |
-| A local repository | Commits the change. **Copy draft** gives you the text |
+| GitHub.com | Commits the change, pushes the branch and creates the pull request with your [`gh`](https://cli.github.com). Without a signed-in `gh` it says so, commits and pushes, and you create it on GitHub as below |
+| GitLab, Bitbucket, GitHub Enterprise or another host | Two steps. The App commits the change and pushes the branch; then **Copy text and open** copies the title and description and opens your host. On GitLab, Bitbucket and GitHub Enterprise that is the form for a new request with the branch filled in, elsewhere the repository |
+| A local repository | Commits the change. **Copy text** gives you the title and description |
 
-- **Files:** only the ones you approved, with your own Git hooks, signing and author. The sheet names other changed files; they stay as they are.
-- **Description:** the text of the result page you approved, and you can edit it.
+- **Files:** only the ones you approved, with your own Git hooks, signing and author. Other changed files are named and stay as they are.
+- **Title and description:** the text of the result page you approved, as a reviewer reads it. Click it to edit.
 - **Screenshots:** the ones the result page shows. They go to a branch of their own in your repository, `pr-assets/…`, so they never end up in the change. Everyone who can read the repository can see them; choose **Leave out** to keep them on your computer. You can delete the branch after the merge, but the pull request then no longer shows them.
 - **Branch:** a change built on the base branch gets a new branch first, with a name you can edit.
-- **If a Git hook, the push or GitHub refuses,** you see the error. Try again to continue where it stopped. If an approved file changed, press **Back to review** and approve it again.
+- **If a Git hook, the push or GitHub refuses,** you see the error. Try again to continue where it stopped.
+- **If something changed after your approval,** press **View the change**, then approve it right there. Only what you saw is approved; if a file changes in between, you see it again.
 
 **Pull request** in **Files** opens it as the reviewer reads it, with later edits from GitHub.
 

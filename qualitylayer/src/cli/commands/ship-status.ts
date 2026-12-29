@@ -6,6 +6,8 @@ import {
   configuredReviewersOf,
   defaultTargetBranch,
   draftFirst,
+  handOverWords,
+  laterWords,
   stepsOf,
 } from "../../core/ship/publish-choices.ts"
 import { type PublishFacts, publishFacts } from "../../core/ship/publish-facts.ts"
@@ -80,7 +82,7 @@ const createOf = (detail: TaskDetail, facts: PublishFacts) => ({
 function createLines(
   create: PublishFacts & { steps: PublishStep[]; target: string; draft: boolean },
 ): string[] {
-  const { steps, branch, target, pushTo, files, others, draft, why, blocked, pictured } = create
+  const { steps, branch, target, pushTo, files, others, draft, blocked, later, pictured } = create
   const to = pushTo.length > 0 ? ` on ${pushTo.join(" and ")}` : ""
   return [
     `ship create would ${steps.join(", ") || "do nothing"}: ${branch} into ${target}${to}${draft ? ", as a draft" : ""}`,
@@ -92,7 +94,8 @@ function createLines(
         ]
       : []),
     ...(others.length > 0 ? [`Left alone: ${others.join(", ")}`] : []),
-    ...(why ? [why] : []),
+    ...(create.how === "copy" ? [handOverWords(create)] : []),
+    ...(later ? [laterWords(later.commits.length)] : []),
     ...(blocked ? [blocked.why] : []),
   ]
 }

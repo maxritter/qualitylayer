@@ -39,6 +39,7 @@ import { StopPage } from "./stop/StopPage.tsx"
 import { type DrawTools, type ShownPage, StopTools } from "./stop/StopTools.tsx"
 import { standsWords } from "./stop/stop-meta.ts"
 import { useStageText } from "./stop/use-stage-text.ts"
+import "./factory/factory-stages.css"
 
 export type StagePageProps = {
   task: TaskDetail

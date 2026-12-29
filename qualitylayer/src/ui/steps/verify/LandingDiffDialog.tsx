@@ -51,13 +51,25 @@ function Patch({ patch }: { patch: string }) {
   )
 }
 
-function Body({ taskId, api }: { taskId: string; api: Api }) {
+type BodyProps = {
+  taskId: string
+  api: Api
+  /** Told the head whose change stands here, once it does; the same function each time. */
+  onShown?: (head: string) => void
+}
+
+function Body({ taskId, api, onShown }: BodyProps) {
   const [loaded, setLoaded] = useState<Loaded>(null)
   useEffect(() => {
     let current = true
     api
       .landingDiff(taskId)
-      .then((diff) => current && setLoaded({ diff }))
+      .then((diff) => {
+        if (current) {
+          setLoaded({ diff })
+          onShown?.(diff.to)
+        }
+      })
       .catch(
         (cause: unknown) =>
           current &&
@@ -68,7 +80,7 @@ function Body({ taskId, api }: { taskId: string; api: Api }) {
     return () => {
       current = false
     }
-  }, [api, taskId])
+  }, [api, taskId, onShown])
   if (loaded === null) return <p className="text-muted-foreground">Reading the changes…</p>
   if ("error" in loaded)
     return (
@@ -124,9 +136,8 @@ export function LandingDiffDialog({
   commits = [],
   open,
   onOpenChange,
-}: {
-  taskId: string
-  api: Api
+  onShown,
+}: BodyProps & {
   commits?: readonly LandingCommit[]
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -143,7 +154,7 @@ export function LandingDiffDialog({
         </DialogHeader>
         <div className="flex min-h-0 flex-col gap-3 overflow-hidden">
           <Commits commits={commits} />
-          <Body taskId={taskId} api={api} />
+          <Body taskId={taskId} api={api} onShown={onShown} />
         </div>
       </DialogContent>
     </Dialog>

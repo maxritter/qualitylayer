@@ -3,7 +3,7 @@
 // git with a bare remote in temporary repositories; no network.
 
 import { describe, expect, test } from "bun:test"
-import { utimes } from "node:fs/promises"
+import { chmod, utimes } from "node:fs/promises"
 import { join } from "node:path"
 import { changeProblem } from "../../src/core/ship/commit-ready.ts"
 import {
@@ -205,20 +205,47 @@ describe("the commit", () => {
     expect(await sha("HEAD")).toBe(start)
   })
 
-  test("files changed after the approval are refused, then approved as they are", async () => {
+  test("files changed after the approval go out only as the person saw and approved them", async () => {
     await approved()
+    const opened = await facts()
     await write("calc.py", "times\n")
-    const shown = await facts()
-    expect(shown.blocked).toMatchObject({ review: true })
-    expect((await stopped("commit")).review).toBe(true)
-    const waiting = await landingView(ctx, task)
-    expect(waiting?.uncommitted?.changed).toEqual(["calc.py"])
-    const now = waiting?.uncommitted?.now ?? ""
-    await write("calc.py", "again\n")
-    expect((await approveChange(ctx, task, now, waiting?.scope)).ok).toBe(false)
-    const second = await landingView(ctx, task)
-    const agreed = await approveChange(ctx, task, second?.uncommitted?.now ?? "", second?.scope)
-    expect(agreed.ok && agreed.data.uncommitted?.changed).toBeUndefined()
+    const seen = (await facts()).blocked
+    expect(seen).toMatchObject({ why: "calc.py changed after your approval." })
+    if (!seen?.since) throw new Error("no way on")
+    expect((await landingView(ctx, task))?.uncommitted?.now).toBe(seen.since.head)
+    /** Every way out of the sheet, with what it showed when it was opened. */
+    const refused = async () => {
+      for (const step of ["commit", "push", "create"] as const) {
+        const { revision, to } = opened
+        const words = { message: "Add mean", title: "Add mean", body: "It adds.", base: "main" }
+        const result = await publishStep(ctx, task, step, { revision, to, ...words })
+        expect(result.ok && result.data.done).toBe(false)
+      }
+      expect(await sha("HEAD")).toBe(start)
+      expect(await git("ls-remote", "--heads", "origin")).not.toContain("ql/feature")
+    }
+    await refused()
+    // Between the look at it and the click: a changed, a new and a deleted file, and a file's mode.
+    for (const change of [
+      () => write("calc.py", "again\n"),
+      () => Bun.file(at("mean.py")).delete(),
+      () => write("old.py", "back\n"),
+      () => chmod(at("calc.py"), 0o755),
+    ]) {
+      const { head = "", scope = "" } = (await facts()).blocked?.since ?? {}
+      await change()
+      const late = await approveChange(ctx, task, head, scope)
+      expect(late.ok ? "" : late.error.message).toContain("The files changed again")
+      expect((await facts()).blocked?.since?.head).not.toBe(head)
+      await refused()
+    }
+    const now = (await facts()).blocked?.since
+    if (!now) throw new Error("no way on")
+    expect((await approveChange(ctx, task, now.head, seen.since.scope)).ok).toBe(true)
+    // The same words once more approve nothing else, and the sheet from before still commits nothing.
+    await refused()
+    expect((await approveChange(ctx, task, now.head, now.scope)).ok).toBe(false)
+    expect((await facts()).blocked).toBeUndefined()
     expect((await take("commit")).done).toBe(true)
     expect(await git("show", "HEAD:calc.py")).toBe("again")
   })

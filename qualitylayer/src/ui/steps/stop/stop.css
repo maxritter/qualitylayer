@@ -407,6 +407,18 @@
   .stop-note > label {
     font-weight: 600;
   }
+  .stop-note > textarea {
+    width: 100%;
+    min-height: 120px;
+    padding: 7px 10px;
+    border: 1px solid var(--ql-border);
+    border-radius: 8px;
+    background: var(--ql-surface);
+    color: var(--ql-text);
+    font-size: 13.5px;
+    line-height: 1.5;
+    resize: vertical;
+  }
   .stop-note > p {
     margin: 0;
     color: var(--ql-text-muted);

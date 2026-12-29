@@ -83,4 +83,17 @@ test("a commit after the approval waits for Approve change under Needs you", asy
   await page.getByRole("button", { name: "Approve change" }).click()
   await expect(line).toHaveText("Approved. Not merged yet.")
   await expect(page.getByRole("button", { name: "Approve change" })).toHaveCount(0)
+
+  // Create pull request: the text large, what goes out in its place on a click, and one button through.
+  await page.getByTestId("open-create-pr-sheet").click()
+  const sheet = page.getByTestId("create-pr-sheet")
+  await expect(sheet.getByTestId("cpr-read")).toContainText("usage")
+  await sheet.getByTestId("cpr-edit").click()
+  await sheet.getByRole("textbox", { name: "Title" }).fill("Bill by usage")
+  await sheet.getByRole("button", { name: "Done editing" }).click()
+  await sheet.getByTestId("cpr-show-commits").click()
+  await expect(sheet.getByRole("region", { name: "Commits" })).toBeVisible()
+  await sheet.getByTestId("push-and-create-pr").click()
+  await expect(page.getByText("Pull request #412 created")).toBeVisible()
+  await expect(sheet).toHaveCount(0)
 })

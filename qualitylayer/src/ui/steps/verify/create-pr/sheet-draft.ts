@@ -46,27 +46,38 @@ type Fields = Pick<
   "route" | "title" | "body" | "message" | "screenshots"
 >
 
-/** The draft as the click would send it, and whether these facts let it go out. */
+/** The draft as the click would send it, and the first thing it still lacks, or null. */
 export function sheetDraft(task: TaskDetail, facts: PublishFacts, fields: Fields) {
   const branch = facts.newBranch ? bare(fields.route.branch) : facts.branch
   const target = bare(fields.route.target)
   const title = fields.title.trim()
   const shown = publicDescription(fields.body)
-  const privateText = shown !== fields.body.trim()
   const clean = fields.screenshots ? shown : withoutPictures(shown)
   const maxWords = task.prPolicy?.maxWords
-  const fits = !maxWords || wordCount(withoutPictures(clean)) <= maxWords
-  const written = title !== "" && clean !== "" && !privateText && fits
-  const canPush = facts.blocked === undefined && branch !== ""
-  const canCommit = facts.files.length === 0 || fields.message.trim() !== ""
-  const canRequest = written && target !== "" && target !== branch
+  const create = facts.how === "create"
+  const lacks: [boolean, string][] = [
+    [branch === "", "Name the branch first."],
+    [facts.files.length > 0 && fields.message.trim() === "", "Write a commit message first."],
+    [create && target === "", "Choose a target branch first."],
+    [create && target === branch, "The branch would target itself. Choose another target."],
+    [create && title === "", "Write a title first."],
+    [create && clean === "", "Write a description first."],
+  ]
+  const lacking = lacks.find(([open]) => open)?.[1] ?? null
+  // Text the App sends itself: nothing private in it, and within the factory's limit, which its line says.
+  const privateText = create && shown !== fields.body.trim()
+  const tooLong =
+    create && wordCount(withoutPictures(clean)) > (maxWords || Number.POSITIVE_INFINITY)
   return {
     branch,
     target,
     title,
+    /** The text without what is private, and without the screenshots when they stay out. */
+    shown,
     clean,
     privateText,
-    ready: canPush && canCommit && (facts.how !== "create" || canRequest),
+    lacks: lacking,
+    ready: lacking === null && !privateText && !tooLong,
   }
 }
 

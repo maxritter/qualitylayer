@@ -1,291 +1,203 @@
-// The parts of the Create pull request sheet that say what goes out: the files its click commits under
-// one editable message, or the commits already there, and, once clicked, how each step went.
+// What goes out, one line each beside the text (GoesOut) and in full in its place once chosen (Shown):
+// the files by folder, the commits under them, the files that stay, and the commit's message.
 
 import {
-  CheckIcon,
-  CircleDashedIcon,
   FileDiffIcon,
+  FileIcon,
   FileMinusIcon,
   FilePlusIcon,
   FileTextIcon,
   GitCommitHorizontalIcon,
   GitPullRequestIcon,
-  LoaderCircleIcon,
-  RotateCcwIcon,
-  TriangleAlertIcon,
-  UploadIcon,
+  HistoryIcon,
 } from "lucide-react"
-import { type ReactElement, useState } from "react"
-import { Button } from "@/components/ui/button"
-import type { PublishStep } from "../../../../core/ship/publish.ts"
+import type { ReactElement, ReactNode } from "react"
+import { scrollStop } from "@/components/ui/scroll-stop"
 import type { PublishFacts } from "../../../../core/ship/publish-facts.ts"
-import type { Api, TaskDetail } from "../../../api.ts"
-import { Disclosure } from "../../../kit/Fold.tsx"
 import { plural } from "../../../timeline/parts.tsx"
-import { LandingDiffDialog } from "../LandingDiffDialog.tsx"
-import type { Done, Failure } from "./use-publish.ts"
+import { GrowField } from "./GrowField.tsx"
+
+export type Shown = "text" | "files" | "message" | "commits" | "others"
+
+type File = Pick<PublishFacts["files"][number], "path"> & {
+  status?: PublishFacts["files"][number]["status"]
+}
 
 const FILE = {
   added: { icon: FilePlusIcon, word: "new" },
-  changed: { icon: FileTextIcon, word: "changed" },
+  changed: { icon: FileTextIcon, word: "" },
   deleted: { icon: FileMinusIcon, word: "deleted" },
 } as const
 
-function Files({ files }: { files: PublishFacts["files"] }) {
+/** The files under the folder they are in, in the order they came. */
+function byFolder(files: File[]): [folder: string, files: File[]][] {
+  const folders = new Map<string, File[]>()
+  for (const file of files) {
+    const folder = file.path.replace(/\/$/, "").split("/").slice(0, -1).join("/")
+    folders.set(folder, [...(folders.get(folder) ?? []), file])
+  }
+  return [...folders]
+}
+
+function Files({ files }: { files: File[] }) {
   return (
-    <ul className="cpr-files" data-testid="cpr-files">
-      {files.map(({ path, status }) => {
-        const { icon: Icon, word } = FILE[status]
-        return (
-          <li key={path} data-status={status}>
-            <Icon size={13} aria-hidden="true" />
-            <code>{path}</code>
-            <span>{word}</span>
-          </li>
-        )
-      })}
-    </ul>
+    <div className="cpr-files" data-testid="cpr-files">
+      {byFolder(files).map(([folder, inside]) => (
+        <section key={folder} aria-label={folder || "Top folder"}>
+          {folder ? <h3>{folder}/</h3> : null}
+          <ul>
+            {inside.map(({ path, status = "changed" }) => {
+              const { icon: Icon, word } = FILE[status]
+              return (
+                <li key={path} data-status={status} title={path}>
+                  <Icon size={13} aria-hidden="true" />
+                  <code>{folder ? path.slice(folder.length + 1) : path}</code>
+                  {word ? <small>{word}</small> : null}
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      ))}
+    </div>
   )
 }
 
-/** Other changed files in the checkout: named, never in the commit. */
-function Others({ paths }: { paths: string[] }) {
-  if (paths.length === 0) return null
+export function Commits({ commits }: { commits: PublishFacts["commits"] }) {
   return (
-    <Disclosure
-      className="cpr-others"
-      data-testid="cpr-others"
-      head={`${plural(paths.length, "other changed file stays", "other changed files stay")} as ${paths.length === 1 ? "it is" : "they are"}`}
-    >
-      <ul className="cpr-files">
-        {paths.map((path) => (
-          <li key={path}>
-            <FileTextIcon size={13} aria-hidden="true" />
-            <code>{path}</code>
-          </li>
-        ))}
-      </ul>
-    </Disclosure>
-  )
-}
-
-function Commits({ commits }: { commits: PublishFacts["commits"] }) {
-  return (
-    <ul className="cpr-files">
+    <ul className="cpr-commits">
       {commits.map(({ sha, subject }) => (
         <li key={sha}>
-          <code className="cpr-sha">{sha.slice(0, 7)}</code>
-          <span className="cpr-subject">{subject}</span>
+          <code>{sha.slice(0, 7)}</code>
+          <span>{subject}</span>
         </li>
       ))}
     </ul>
   )
 }
 
-/** Commits made after the approval that the click would send too: look at them, then approve them here. */
-export function SinceApproval({
-  since,
-  task,
-  api,
-  again,
-  approved,
+/** "12 new, 3 deleted"; nothing when every file was there before and still is. */
+function newAndGone(files: PublishFacts["files"]): string {
+  const count = (status: string) => files.filter((file) => file.status === status).length
+  const [added, deleted] = [count("added"), count("deleted")]
+  return [added > 0 ? `${added} new` : "", deleted > 0 ? `${deleted} deleted` : ""]
+    .filter(Boolean)
+    .join(", ")
+}
+
+/** The message's first line where it is not the title, which stands beside it already. */
+function messageNote(message: string, title: string): string {
+  const first = message.trim().split("\n")[0] ?? ""
+  return first === title.trim() ? "" : first
+}
+
+type Row = { id: Shown; icon: ReactNode; label: string; note?: string }
+
+function rowsOf(facts: PublishFacts, message: string, title: string): Row[] {
+  const { files, commits, others } = facts
+  const row = (id: Shown, Icon: typeof FileIcon, label: string, note = ""): Row => ({
+    id,
+    icon: <Icon size={14} aria-hidden="true" />,
+    label,
+    ...(note ? { note } : {}),
+  })
+  const waiting = files.length > 0
+  return [
+    row("text", GitPullRequestIcon, "Title and description"),
+    ...(waiting
+      ? [
+          row("files", FileDiffIcon, plural(files.length, "file"), newAndGone(files)),
+          row("message", GitCommitHorizontalIcon, "Commit message", messageNote(message, title)),
+        ]
+      : []),
+    ...(commits.length > 0
+      ? [
+          row(
+            "commits",
+            HistoryIcon,
+            plural(commits.length, waiting ? "earlier commit" : "commit"),
+            waiting ? "go out too" : "",
+          ),
+        ]
+      : []),
+    ...(others.length > 0
+      ? [row("others", FileIcon, plural(others.length, "other file"), "not included")]
+      : []),
+  ]
+}
+
+/** One line for everything that goes out, and which of it the large side shows. */
+export function GoesOut({
+  facts,
+  message,
+  title,
+  shown,
+  onShow,
 }: {
-  since: NonNullable<NonNullable<PublishFacts["blocked"]>["since"]>
-  task: TaskDetail
-  api: Api
-  /** Look at the checkout again, after taking the commits off the branch. */
-  again: () => void
-  approved: () => void
+  facts: PublishFacts
+  message: string
+  title: string
+  shown: Shown
+  onShow: (shown: Shown) => void
 }): ReactElement {
-  const [viewing, setViewing] = useState(false)
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const approve = async () => {
-    setSaving(true)
-    setError(null)
-    try {
-      await api.approveChange(task.id, since.head, since.scope)
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The change could not be approved.")
-    }
-    setSaving(false)
-    approved()
-  }
-  const count = since.commits.length
-  const them = count === 1 ? "it" : "them"
   return (
-    <div className="cpr-since" data-testid="cpr-since">
-      {count > 0 ? (
-        <>
-          <Commits commits={since.commits} />
-          <p>
-            To leave {them} out, take {them} off this branch in Git, then check again.
-          </p>
-        </>
-      ) : null}
-      {error ? <p>{error}</p> : null}
-      <div>
-        <Button variant="outline" size="sm" onClick={() => setViewing(true)}>
-          <FileTextIcon aria-hidden="true" />
-          View the change
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={saving}
-          data-testid="cpr-approve-since"
-          onClick={() => void approve()}
+    <nav className="cpr-out" aria-label="What goes out">
+      {rowsOf(facts, message, title).map(({ id, icon, label, note }) => (
+        <button
+          key={id}
+          type="button"
+          aria-current={shown === id}
+          data-testid={`cpr-show-${id}`}
+          onClick={() => onShow(id)}
         >
-          <CheckIcon aria-hidden="true" />
-          {saving ? "Saving…" : count === 0 ? "Approve it as it is now" : `Approve ${them} too`}
-        </Button>
-        <Button variant="ghost" size="sm" data-testid="cpr-check-again" onClick={again}>
-          <RotateCcwIcon aria-hidden="true" />
-          Check again
-        </Button>
-      </div>
-      <LandingDiffDialog taskId={task.id} api={api} open={viewing} onOpenChange={setViewing} />
-    </div>
+          {icon}
+          <span>{label}</span>
+          {note ? <small title={note}>{note}</small> : null}
+        </button>
+      ))}
+    </nav>
   )
 }
 
-export function CommitBlock({
+/** The files, commits or message in the place of the text, with all the room it has. */
+export function InFull({
+  shown,
   facts,
   message,
   onMessage,
   disabled,
 }: {
+  shown: Exclude<Shown, "text">
   facts: PublishFacts
   message: string
   onMessage: (text: string) => void
   disabled: boolean
 }): ReactElement {
-  if (facts.files.length === 0)
+  if (shown === "message")
     return (
-      <section className="cpr-block" aria-label="Commits" data-testid="cpr-commits">
-        <h3>
-          <GitCommitHorizontalIcon size={14} aria-hidden="true" />
-          {plural(facts.commits.length, "commit", "commits")}
-        </h3>
-        <Commits commits={facts.commits} />
-        <Others paths={facts.others} />
-      </section>
-    )
-  return (
-    <section className="cpr-block" aria-label="Files to commit" data-testid="cpr-commit">
-      <h3>
-        <FileDiffIcon size={14} aria-hidden="true" />
-        {plural(facts.files.length, "file", "files")} to commit
-      </h3>
-      <Files files={facts.files} />
-      {facts.commits.length > 0 ? (
-        <Disclosure
-          className="cpr-others"
-          data-testid="cpr-below"
-          head={`${plural(facts.commits.length, "commit goes", "commits go")} out with them`}
-        >
-          <Commits commits={facts.commits} />
-        </Disclosure>
-      ) : null}
-      <Others paths={facts.others} />
-      <label className="cpr-field">
-        <span>Commit message</span>
-        <textarea
-          className="cpr-textarea cpr-message"
+      <section className="cpr-full">
+        <GrowField
+          className="cpr-input cpr-mono cpr-message"
+          aria-label="Commit message"
           data-testid="cpr-message"
-          rows={Math.min(8, Math.max(2, message.split("\n").length))}
           value={message}
           disabled={disabled}
-          onChange={(event) => onMessage(event.target.value)}
+          onValue={onMessage}
         />
-      </label>
-    </section>
-  )
-}
-
-const STEP = {
-  commit: {
-    icon: GitCommitHorizontalIcon,
-    todo: "Commit",
-    doing: "Committing. Your hooks run now…",
-  },
-  push: { icon: UploadIcon, todo: "Push", doing: "Pushing…" },
-  create: { icon: GitPullRequestIcon, todo: "Create", doing: "Creating the pull request…" },
-} as const
-
-type RowState = "done" | "doing" | "failed" | "todo"
-
-function StepRow({
-  step,
-  state,
-  words,
-  note,
-}: {
-  step: PublishStep
-  state: RowState
-  words: string
-  note?: string
-}) {
-  const Mark = {
-    done: CheckIcon,
-    doing: LoaderCircleIcon,
-    failed: TriangleAlertIcon,
-    todo: CircleDashedIcon,
-  }[state]
-  const Icon = STEP[step].icon
+      </section>
+    )
+  const lists = {
+    files: ["Files to commit", <Files key="files" files={facts.files} />],
+    commits: ["Commits", <Commits key="commits" commits={facts.commits} />],
+    others: [
+      "Files that stay as they are",
+      <Files key="others" files={facts.others.map((path) => ({ path }))} />,
+    ],
+  } as const
+  const [label, list] = lists[shown]
   return (
-    <li data-state={state} data-step={step}>
-      <Mark
-        size={14}
-        className={state === "doing" ? "animate-spin" : undefined}
-        aria-hidden="true"
-      />
-      <Icon size={13} aria-hidden="true" />
-      <span>
-        {words}
-        {note ? <small>{note}</small> : null}
-      </span>
-    </li>
-  )
-}
-
-/** How the click went, step by step; nothing before the first one ran. */
-export function Progress({
-  steps,
-  done,
-  running,
-  failure,
-}: {
-  steps: PublishStep[]
-  done: Done[]
-  running: PublishStep | null
-  failure: Failure | null
-}): ReactElement | null {
-  if (done.length === 0 && running === null && failure === null) return null
-  const finished = new Set(done.map(({ step }) => step))
-  const rest = steps.filter((step) => !finished.has(step))
-  return (
-    <section className="cpr-progress" aria-label="Progress" data-testid="cpr-progress">
-      <ol aria-live="polite">
-        {done.map(({ step, words, note }) => (
-          <StepRow key={step} step={step} state="done" words={words} {...(note ? { note } : {})} />
-        ))}
-        {rest.map((step) =>
-          failure?.step === step ? (
-            <StepRow key={step} step={step} state="failed" words={failure.why} />
-          ) : running === step ? (
-            <StepRow key={step} step={step} state="doing" words={STEP[step].doing} />
-          ) : (
-            <StepRow key={step} step={step} state="todo" words={STEP[step].todo} />
-          ),
-        )}
-      </ol>
-      {failure ? (
-        <div role="alert" className="cpr-failed" data-testid="cpr-failed">
-          {failure.output ? <pre>{failure.output}</pre> : null}
-          {failure.state ? <p>{failure.state}</p> : null}
-        </div>
-      ) : null}
+    <section className="cpr-full" aria-label={label} ref={scrollStop}>
+      {list}
     </section>
   )
 }

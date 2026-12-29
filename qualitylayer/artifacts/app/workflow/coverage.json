@@ -213,7 +213,16 @@
         "qualitylayer/src/ui/steps/verify/CreatePrSheet.tsx",
         "qualitylayer/src/ui/steps/verify/create-pr/SheetForm.tsx",
         "qualitylayer/src/ui/steps/verify/create-pr/sheet-draft.ts",
-        "qualitylayer/src/ui/steps/verify/create-pr/BlockedChange.tsx",
+        "qualitylayer/src/ui/steps/verify/create-pr/Notes.tsx",
+        "qualitylayer/src/ui/steps/verify/create-pr/SheetNotes.tsx",
+        "qualitylayer/src/ui/steps/verify/create-pr/SheetSide.tsx",
+        "qualitylayer/src/ui/steps/verify/create-pr/next-move.tsx",
+        "qualitylayer/src/ui/steps/verify/create-pr/use-take-along.ts",
+        "qualitylayer/src/ui/steps/verify/create-pr/Steps.tsx",
+        "qualitylayer/src/ui/steps/verify/create-pr/GrowField.tsx",
+        "qualitylayer/src/ui/steps/verify/create-pr/Screenshots.tsx",
+        "qualitylayer/src/ui/steps/verify/create-pr/use-since-approval.ts",
+        "qualitylayer/src/ui/steps/verify/create-pr/create-pr.css",
         "qualitylayer/src/ui/steps/verify/create-pr/SheetFoot.tsx",
         "qualitylayer/src/ui/steps/verify/create-pr/announce.ts",
         "qualitylayer/src/ui/steps/verify/create-pr/PublishWork.tsx",
@@ -227,7 +236,7 @@
         "qualitylayer/src/ui/shell/TaskMoreMenu.tsx"
       ],
       "demo": "/app-demo/?moment=approved#/task/platform~demo",
-      "note": "Approved by Max 23 Dec 2026 (docs/artifacts/plan-as-a-page). The header rows are drawn from the words of landingHeader (lines.ts), because no demo shows every state. The sheets are captures with throwaway repositories."
+      "note": "Approved by Max 23 Dec 2026 (docs/artifacts/plan-as-a-page). The header rows are drawn from the words of landingHeader (lines.ts), because no demo shows every state. The sheets are captures with throwaway repositories. 29 December 2026, approved by Max (docs/artifacts/create-pull-request-dialog): the sheet has two sides, the text and one column, with one main button at a time; it stays open while the header behind it changes. Factory stage styles load with StagePage.tsx."
     },
     "factories.html": {
       "status": "built",

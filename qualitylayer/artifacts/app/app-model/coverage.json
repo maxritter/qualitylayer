@@ -2972,7 +2972,7 @@
         "qualitylayer/src/ui/turn/request-review.css"
       ],
       "demo": null,
-      "note": "Request review… on Verify, before the approval, for a repository that is not on GitHub.com. After the approval, Create pull request… commits and pushes there and hands over the same kind of draft. The repository remote supplies the provider mark, host and project. Edit and copy the title and description. Opening the remote is explicit, and the local state offers Copy draft. The GitHub.com route and both approvals keep their existing authority."
+      "note": "Request review… on Verify, before the approval, for a repository that is not on GitHub.com. After the approval, Create pull request commits and pushes there, then copies the text and opens the host's form for a new request. The repository remote supplies the provider mark, host and project. Edit and copy the title and description. Opening the remote is explicit, and the local state offers Copy draft. The GitHub.com route and both approvals keep their existing authority."
     },
     "build-schedule.html": {
       "status": "built",

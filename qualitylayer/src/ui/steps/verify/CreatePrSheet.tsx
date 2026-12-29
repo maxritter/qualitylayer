@@ -1,10 +1,10 @@
 // Create pull request (App Model: create-pr-sheet; Workflow model: verify, after the approval). One click
-// commits the approved files, pushes their branch and opens the request, and nothing happens before it:
-// the sheet shows the files, the message, the branch and the text first. Where the App cannot open the
-// request (no remote, another host, no signed-in gh) it says why, still commits and pushes, and hands
-// over the draft. Git and gh run on the server; each step answers for itself (create-pr/use-publish.ts).
+// commits the approved files, pushes their branch and opens the request, and nothing happens before it.
+// The text a reviewer reads takes the room; beside it one column says where it goes and what goes out.
+// Where the App cannot open the request itself, the foot counts the two steps that are left to do. Git
+// and gh run on the server; each step answers for itself (create-pr/use-publish.ts).
 
-import { GitPullRequestIcon, RotateCcwIcon } from "lucide-react"
+import { ExternalLinkIcon, GitPullRequestIcon, LoaderCircleIcon, RotateCcwIcon } from "lucide-react"
 import type { ReactElement } from "react"
 import { Button } from "@/components/ui/button"
 import {
@@ -20,11 +20,12 @@ import {
   factoryApproved,
   publicDescription,
 } from "../../../core/ship/publish-choices.ts"
+import type { PublishFacts } from "../../../core/ship/publish-facts.ts"
 import type { Api, TaskDetail } from "../../api.ts"
 import { ReviewProviderIcon } from "../../turn/ReviewProviderIcon.tsx"
 import { SheetForm } from "./create-pr/SheetForm.tsx"
 import { usePublish } from "./create-pr/use-publish.ts"
-import "../factory/factory-stages.css"
+import "./create-pr/create-pr.css"
 
 export { canCreatePullRequest, defaultTargetBranch, factoryApproved, publicDescription }
 
@@ -34,6 +35,37 @@ export type CreatePrSheetProps = {
   task: TaskDetail
   api?: Api
   reload?: () => void
+}
+
+/** The repository it goes to, said once, and the way to its page. */
+function Repository({
+  destination,
+  name,
+}: {
+  destination?: PublishFacts["destination"]
+  name: string
+}) {
+  if (!destination?.host) return name
+  const { provider, host, project, web } = destination
+  const words = (
+    <>
+      <ReviewProviderIcon provider={provider} size={13} />
+      <span className="truncate">{project ? `${host}/${project}` : host}</span>
+    </>
+  )
+  if (web === null) return <span className="cpr-repo">{words}</span>
+  return (
+    <a
+      className="cpr-repo"
+      href={web}
+      target="_blank"
+      rel="noopener noreferrer"
+      title="Open the repository"
+    >
+      {words}
+      <ExternalLinkIcon size={12} aria-hidden="true" />
+    </a>
+  )
 }
 
 export function CreatePrSheet({
@@ -56,41 +88,27 @@ export function CreatePrSheet({
         if (running === null && !next) close()
       }}
     >
-      <DialogContent
-        data-testid="create-pr-sheet"
-        className="flex max-h-[92dvh] w-[860px] max-w-[95vw] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(860px,95vw)]"
-      >
-        <DialogHeader className="px-5 pt-4">
+      <DialogContent data-testid="create-pr-sheet" className="cpr-sheet flex flex-col gap-0 p-0">
+        <DialogHeader className="cpr-head">
           <DialogTitle className="flex items-center gap-2">
             <GitPullRequestIcon size={17} aria-hidden="true" />
             Create pull request
           </DialogTitle>
-          <DialogDescription className="flex items-center gap-1.5" data-testid="cpr-forge">
-            {facts?.destination.host ? (
-              <>
-                <ReviewProviderIcon provider={facts.destination.provider} size={13} />
-                {facts.destination.project || facts.destination.host}
-              </>
-            ) : (
-              task.projectName
-            )}
+          <DialogDescription render={<div />} data-testid="cpr-forge" className="min-w-0">
+            <Repository destination={facts?.destination} name={task.projectName} />
           </DialogDescription>
         </DialogHeader>
         {facts === null ? (
-          <div className="cpr-body" data-testid="cpr-loading">
+          <div className="cpr-wait" data-testid="cpr-loading">
             {unread === null ? (
-              <p role="status">Reading the change…</p>
+              <p role="status">
+                <LoaderCircleIcon size={14} className="animate-spin" aria-hidden="true" />
+                Reading the change…
+              </p>
             ) : (
               <>
-                <p role="alert" className="cpr-alert">
-                  {unread}
-                </p>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="self-start"
-                  onClick={() => void work.read()}
-                >
+                <p role="alert">{unread}</p>
+                <Button variant="outline" size="sm" onClick={() => void work.read()}>
                   <RotateCcwIcon aria-hidden="true" />
                   Try again
                 </Button>

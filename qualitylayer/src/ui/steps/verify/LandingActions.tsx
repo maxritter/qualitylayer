@@ -27,29 +27,15 @@ export const landingActionsShow = (task: TaskDetail): boolean => landingHeader(t
 
 type SlotProps = { surface: TaskSurfaceProps }
 
-function CreatePullRequest({ surface }: SlotProps) {
-  const [open, setOpen] = useState(false)
+function CreatePullRequest({ onClick }: { onClick: () => void }) {
   const watchOnly = useWatchOnly()
   return (
-    <>
-      <WatchOnlyHint on={watchOnly}>
-        <Button
-          disabled={watchOnly}
-          data-testid="open-create-pr-sheet"
-          onClick={() => setOpen(true)}
-        >
-          <GitPullRequestIcon size={14} aria-hidden="true" />
-          Create pull request
-        </Button>
-      </WatchOnlyHint>
-      <CreatePrSheet
-        open={open}
-        onOpenChange={setOpen}
-        task={surface.task}
-        api={surface.api}
-        reload={surface.reload}
-      />
-    </>
+    <WatchOnlyHint on={watchOnly}>
+      <Button disabled={watchOnly} data-testid="open-create-pr-sheet" onClick={onClick}>
+        <GitPullRequestIcon size={14} aria-hidden="true" />
+        Create pull request
+      </Button>
+    </WatchOnlyHint>
   )
 }
 
@@ -107,7 +93,7 @@ function ApproveChange({ surface, head }: SlotProps & { head: string }) {
 }
 
 /** The one button that goes with the line; none where nothing is left to do here. */
-function Move({ surface }: SlotProps): ReactNode {
+function Move({ surface, create }: SlotProps & { create: () => void }): ReactNode {
   const { task } = surface
   const head = pendingHead(landingOf(task))
   if (landingWaits(task) && head !== null) return <ApproveChange surface={surface} head={head} />
@@ -131,11 +117,12 @@ function Move({ surface }: SlotProps): ReactNode {
       </Button>
     )
   return (finalApproved(task) || factoryApproved(task)) && canCreatePullRequest(task) ? (
-    <CreatePullRequest surface={surface} />
+    <CreatePullRequest onClick={create} />
   ) : null
 }
 
 export function LandingActions({ surface }: SlotProps) {
+  const [creating, setCreating] = useState(false)
   const header = landingHeader(surface.task)
   if (header === null) return null
   const { line, hint, href } = header
@@ -157,7 +144,15 @@ export function LandingActions({ surface }: SlotProps) {
           </a>
         )}
       </span>
-      <Move surface={surface} />
+      <Move surface={surface} create={() => setCreating(true)} />
+      {/* Beside the button: a change made meanwhile takes that away, and the open sheet is what asks about it. */}
+      <CreatePrSheet
+        open={creating}
+        onOpenChange={setCreating}
+        task={surface.task}
+        api={surface.api}
+        reload={surface.reload}
+      />
     </fieldset>
   )
 }

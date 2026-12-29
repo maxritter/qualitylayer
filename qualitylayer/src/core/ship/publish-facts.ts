@@ -14,8 +14,10 @@ import {
   type Blocked,
   blockedBy,
   freeBranch,
+  laterThan,
   needsBranch,
   revisionOf,
+  type SinceApproval,
   type Subject,
   subjectOf,
   uncommitted,
@@ -32,8 +34,9 @@ export type PublishFacts = {
   /** Every place the push goes to, and all of it as one value: another one is refused. */
   pushTo: string[]
   to: string
-  /** `create` when the App can open the request itself, else `copy` with the reason. */
+  /** `create` when the App can open the request itself, else `copy`: the person opens it on their host. */
   how: "create" | "copy"
+  /** What keeps the App from it, where that is not simply another host. */
   why?: string
   branch: string
   base: string
@@ -51,14 +54,14 @@ export type PublishFacts = {
   /** The description with the result page's screenshots, where this host can show them. */
   pictured?: PicturedText
   blocked?: Blocked
+  /** Commits made after the approval that stay out of this request until the person approves them. */
+  later?: SinceApproval
 }
 
 /** Why the request cannot be opened on GitHub from where the push goes, or null when it can. */
 function notOnGitHub({ request: destination, to }: PushTarget): string | null {
   if (destination.host === "")
-    return "Its remote is not a website. Open the review where you do it."
-  if (destination.host !== "github.com")
-    return `The App opens pull requests on GitHub. On ${destination.host}, paste this draft.`
+    return "Its remote is not a website. Open the request where you do it."
   if (!to.some((place) => place.startsWith("github.com/")))
     return `The push goes to ${to.join(" and ")}, not to GitHub. Open the pull request where you do it.`
   return null
@@ -67,23 +70,29 @@ function notOnGitHub({ request: destination, to }: PushTarget): string | null {
 /** Why the GitHub CLI cannot open the request for the person, or null when it can. */
 async function ghNotReady(ctx: Ctx, task: Task): Promise<string | null> {
   if (!ghInstalled(ctx))
-    return "The GitHub CLI (gh) is not installed. Install it, or paste this draft on GitHub."
+    return "The GitHub CLI (gh) is not installed. Install it, or create the request on GitHub yourself."
   if ((await senderOf(ctx, task.repoRoot).catch(() => null)) === null)
-    return "gh is not signed in. Run gh auth login, or paste this draft on GitHub."
+    return "gh is not signed in. Run gh auth login, or create the request on GitHub yourself."
   return null
 }
 
-/** Why the App does not open the request itself, or null when it does. */
-async function copyReason(
+/** Whether the App opens the request itself, and what keeps it from that. */
+async function howTo(
   ctx: Ctx,
   task: Task,
   target: PushTarget,
   forge: string,
-): Promise<string | null> {
+): Promise<Pick<PublishFacts, "how" | "why">> {
   if (target.to.length === 0)
-    return "This repository has no remote, so there is nowhere to open a pull request."
-  if (forge === "bitbucket") return null
-  return notOnGitHub(target) ?? (await ghNotReady(ctx, task))
+    return {
+      how: "copy",
+      why: "This repository has no remote, so there is nowhere to open a pull request.",
+    }
+  if (forge === "bitbucket") return { how: "create" }
+  // The two steps name another host, so there is nothing to explain.
+  if (!["", "github.com"].includes(target.request.host)) return { how: "copy" }
+  const why = notOnGitHub(target) ?? (await ghNotReady(ctx, task))
+  return why === null ? { how: "create" } : { how: "copy", why }
 }
 
 /** An earlier click pushed the approved commit to this very place, and the branch is still at it. */
@@ -163,11 +172,12 @@ export async function publishFacts(served: Ctx, task: Task): Promise<Result<Publ
   const run = await readTaskFactoryRun(ctx, task.runtimeDir).catch(() => null)
   const target = await pushTarget(ctx, task.repoRoot)
   const forge = run?.pinnedSpec.pr?.forge ?? "github"
-  const why = await copyReason(ctx, task, target, forge)
+  const way = await howTo(ctx, task, target, forge)
   const newBranch = needsBranch(subject)
   const pictured =
-    why === null && pictureLink(target) !== null ? await describePictured(ctx, task) : null
+    way.how === "create" && pictureLink(target) !== null ? await describePictured(ctx, task) : null
   const blocked = await blockedBy(ctx, task, subject)
+  const later = await laterThan(ctx, task, subject)
   // A commit goes to the branch that is checked out; one that is made already stays on its own.
   const goesTo = uncommitted(subject).length > 0 ? subject.here : subject.branch
   return ok({
@@ -175,8 +185,7 @@ export async function publishFacts(served: Ctx, task: Task): Promise<Result<Publ
     destination: target.request,
     pushTo: target.to,
     to: target.id,
-    how: why === null ? "create" : "copy",
-    ...(why === null ? {} : { why }),
+    ...way,
     branch: newBranch ? await freeBranch(ctx, task) : (goesTo ?? ""),
     base: subject.base,
     newBranch,
@@ -188,5 +197,6 @@ export async function publishFacts(served: Ctx, task: Task): Promise<Result<Publ
     message: await commitMessage(ctx, task),
     ...(pictured === null ? {} : { pictured }),
     ...(blocked === null ? {} : { blocked }),
+    ...(later === null ? {} : { later }),
   })
 }

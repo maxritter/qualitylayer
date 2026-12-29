@@ -1,69 +1,152 @@
-// The pull request's text in the sheet: its description to write, read or both, and the factory's
-// writing rules when it has any.
+// The pull request as its reviewer reads it: title and description as one page. A click on the text, or
+// Edit, turns the same place into its Markdown; a wide window can show both.
 
-import { Columns2Icon, EyeIcon, PencilIcon } from "lucide-react"
-import { type ReactElement, useId, useState } from "react"
+import { CheckIcon, Columns2Icon, CopyIcon, PencilIcon, TriangleAlertIcon } from "lucide-react"
+import { type MouseEvent, type ReactElement, useState } from "react"
+import { Button } from "@/components/ui/button"
+import { scrollStop } from "@/components/ui/scroll-stop"
 import { withPictures } from "../../../../core/ship/pr-picture-names.ts"
 import { wordCount } from "../../../../core/ship/publish-choices.ts"
 import type { TaskDetail } from "../../../api.ts"
-import { Segmented } from "../../../Segmented.tsx"
 import { MarkdownPreview } from "../../../shell/MarkdownPreview.tsx"
 import { BLANK } from "../../evidence-pictures.ts"
+import { GrowField } from "./GrowField.tsx"
 
-type View = "preview" | "write" | "split"
+/** A click that follows a link or ends a selection reads the text; it does not start editing it. */
+const reads = (event: MouseEvent) =>
+  (event.target as HTMLElement).closest("a, summary") !== null ||
+  document.getSelection()?.isCollapsed === false
 
-const VIEWS = [
-  { id: "preview" as const, label: "Preview", icon: <EyeIcon aria-hidden="true" /> },
-  { id: "write" as const, label: "Write", icon: <PencilIcon aria-hidden="true" /> },
-  { id: "split" as const, label: "Split", icon: <Columns2Icon aria-hidden="true" /> },
-]
+const scrollPage = (box: HTMLElement | null) => (box ? scrollStop(box, "Description") : undefined)
+
+const startAtTop = (field: HTMLTextAreaElement | null) => {
+  if (field === null || document.activeElement === field) return
+  field.setSelectionRange(0, 0)
+  field.focus({ preventScroll: true })
+}
 
 export function Description({
+  title,
   body,
   clean,
   sources,
+  onTitle,
   onBody,
+  onCopy,
   disabled,
 }: {
+  title: string
   body: string
-  /** What of it readers may see: the preview shows this. */
+  /** What of it readers may see: the page shows this. */
   clean: string
   /** The recorded screenshots it names, as they are read. */
   sources: ReadonlyMap<string, string>
+  onTitle: (text: string) => void
   onBody: (text: string) => void
+  /** Take the text along; left out while the App opens the request itself. */
+  onCopy?: () => void
   disabled: boolean
 }): ReactElement {
-  const id = useId()
-  const [view, setView] = useState<View>("split")
+  const [writing, setWriting] = useState(false)
+  const [both, setBoth] = useState(false)
+  const edit = writing && !disabled
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center">
-        <label className="mr-auto font-medium" htmlFor={id}>
-          Description
-        </label>
-        <Segmented value={view} options={VIEWS} onChange={setView} label="Show" size="sm" />
-      </div>
-      <div className="flex h-[min(34vh,360px)] shrink-0 gap-3">
-        <textarea
-          id={id}
-          hidden={view === "preview"}
-          style={{ display: view === "preview" ? "none" : "block" }}
-          className="cpr-textarea min-w-0 flex-1"
-          value={body}
+    <section
+      className="cpr-doc"
+      aria-label="Title and description"
+      data-writing={edit}
+      data-both={edit && both}
+    >
+      <div className="cpr-doc-head">
+        <GrowField
+          className="cpr-title"
+          aria-label="Title"
+          placeholder="Title"
+          value={title}
           disabled={disabled}
-          onChange={(event) => onBody(event.target.value)}
+          oneLine
+          onValue={onTitle}
         />
-        <div
-          hidden={view === "write"}
-          className="min-w-0 flex-1 overflow-auto rounded-lg border border-line p-4"
+        {onCopy ? (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Copy title and description"
+            title="Copy title and description"
+            data-testid="cpr-copy"
+            onClick={onCopy}
+          >
+            <CopyIcon aria-hidden="true" />
+          </Button>
+        ) : null}
+        {edit ? (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="cpr-both"
+            aria-label="Show the page beside it"
+            title="Show the page beside it"
+            aria-pressed={both}
+            onClick={() => setBoth(!both)}
+          >
+            <Columns2Icon aria-hidden="true" />
+          </Button>
+        ) : null}
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={disabled}
+          data-testid="cpr-edit"
+          onClick={() => setWriting(!edit)}
         >
-          <MarkdownPreview text={withPictures(clean, (file) => sources.get(file) ?? BLANK)} />
-        </div>
+          {edit ? <CheckIcon aria-hidden="true" /> : <PencilIcon aria-hidden="true" />}
+          {edit ? "Done editing" : "Edit"}
+        </Button>
       </div>
-    </div>
+      <div className="cpr-doc-page" ref={edit ? undefined : scrollPage}>
+        {edit ? (
+          <GrowField
+            className="cpr-source"
+            aria-label="Description"
+            placeholder="What changes, and why"
+            value={body}
+            fieldRef={startAtTop}
+            onValue={onBody}
+          />
+        ) : null}
+        {edit && !both ? null : (
+          // biome-ignore lint/a11y/noStaticElementInteractions: a shortcut for the pointer; Edit is the control.
+          // biome-ignore lint/a11y/useKeyWithClickEvents: the same.
+          <div
+            className="cpr-read"
+            data-testid="cpr-read"
+            onClick={(event) => {
+              if (!disabled && !reads(event)) setWriting(true)
+            }}
+          >
+            {clean ? (
+              <MarkdownPreview text={withPictures(clean, (file) => sources.get(file) ?? BLANK)} />
+            ) : (
+              <p className="text-muted-foreground">No description yet</p>
+            )}
+          </div>
+        )}
+      </div>
+    </section>
   )
 }
 
+function Rule({ ok, children }: { ok: boolean; children: React.ReactNode }) {
+  const Mark = ok ? CheckIcon : TriangleAlertIcon
+  return (
+    <li data-ok={ok}>
+      <Mark size={13} aria-hidden="true" />
+      {children}
+    </li>
+  )
+}
+
+/** What the factory asks of the text, under it, when it asks anything. */
 export function WritingRules({
   task,
   title,
@@ -79,14 +162,14 @@ export function WritingRules({
   return (
     <ul className="cpr-rules" aria-label="Factory writing rules">
       {policy.maxWords ? (
-        <li data-ok={words <= policy.maxWords}>
+        <Rule ok={words <= policy.maxWords}>
           {words} of {policy.maxWords} words
-        </li>
+        </Rule>
       ) : null}
       {policy.firstPerson ? (
-        <li data-ok={!/\b(we|our|us)\b/i.test(`${body} ${title}`)}>Written as I</li>
+        <Rule ok={!/\b(we|our|us)\b/i.test(`${body} ${title}`)}>Written as I</Rule>
       ) : null}
-      {policy.noEmDash ? <li data-ok={!/[–—]/.test(title + body)}>No em or en dashes</li> : null}
+      {policy.noEmDash ? <Rule ok={!/[–—]/.test(title + body)}>No em or en dashes</Rule> : null}
     </ul>
   )
 }

@@ -44,3 +44,36 @@ export function reviewDestination(remote: string): ReviewDestination {
         : `${origin}/${parts.join("/")}`
   return { provider, host, project, web }
 }
+
+const query = (names: Record<string, string>) => new URLSearchParams(names).toString()
+
+/** The form for a new request in a repository on each host, from its page; null where that page is not known. */
+const FORMS: Record<ReviewProvider, (web: string, branch: string, into: string) => string | null> =
+  {
+    github: (web, branch, into) =>
+      `${web}/compare/${encodeURIComponent(into)}...${encodeURIComponent(branch)}?expand=1`,
+    gitlab: (web, branch, into) =>
+      `${web}/-/merge_requests/new?${query({ "merge_request[source_branch]": branch, "merge_request[target_branch]": into })}`,
+    bitbucket: (web, branch, into) => {
+      if (web.startsWith("https://bitbucket.org/"))
+        return `${web}/pull-requests/new?${query({ source: branch, dest: into })}`
+      const ends = { sourceBranch: `refs/heads/${branch}`, targetBranch: `refs/heads/${into}` }
+      return web.endsWith("/browse")
+        ? `${web.replace(/browse$/, "pull-requests")}?create&${query(ends)}`
+        : null
+    },
+    other: () => null,
+  }
+
+/**
+ * The host's own form for a new request with this branch filled in, or the repository's page where the
+ * address of that form is not certain. Opening it creates nothing.
+ */
+export function requestForm(
+  { provider, web }: ReviewDestination,
+  branch: string,
+  into: string,
+): string | null {
+  if (web === null || branch === "" || into === "") return web
+  return FORMS[provider](web, branch, into) ?? web
+}

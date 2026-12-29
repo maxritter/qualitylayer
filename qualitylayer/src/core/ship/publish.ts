@@ -84,7 +84,10 @@ async function commitStep(
   if (uncommitted(subject).length === 0)
     return ok({ done: true, commit: subject.head, branch: subject.branch ?? "", subject: "" })
   const blocked = await blockedBy(ctx, task, subject)
-  if (blocked) return ok({ done: false, state: "Nothing was committed or pushed.", ...blocked })
+  if (blocked) {
+    const why = blocked.why.replace(/\.$/, "")
+    return ok({ done: false, state: "Nothing was committed or pushed.", ...blocked, why })
+  }
   const newBranch = await newBranchFor(ctx, task, subject, said(input.branch))
   if (!newBranch.ok) return newBranch
   const made = await commitApproved(ctx, task.repoRoot, {

@@ -4,6 +4,7 @@
 
 import type { TaskDetail } from "../../server/api.ts"
 import { proseLines } from "../docs/rules/types.ts"
+import { requestForm } from "../integrations/review-destination.ts"
 import type { PublishStep } from "./publish.ts"
 import type { PublishFacts } from "./publish-facts.ts"
 
@@ -16,6 +17,29 @@ export function stepsOf(facts: PublishFacts): PublishStep[] {
     ...(create ? (["create"] as const) : []),
   ]
 }
+
+/**
+ * Where the person opens the request themselves: the form for this branch once it is in that very
+ * repository, else the repository's page; null when the remote is no website.
+ */
+export function requestPage(
+  { destination, pushTo, branch }: Pick<PublishFacts, "destination" | "pushTo" | "branch">,
+  into: string,
+): string | null {
+  const there = pushTo.includes(`${destination.host}/${destination.project}`)
+  return there ? requestForm(destination, branch, into) : destination.web
+}
+
+/** What is left to the person where the App does not open the request, said outside the App. */
+export const handOverWords = ({ why, destination }: PublishFacts): string =>
+  why ??
+  `The App does not open requests on ${destination.host}. Open it there with the title and description.`
+
+/** Commits made after the approval that the request leaves out. */
+export const laterWords = (count: number): string =>
+  count === 1
+    ? "1 commit made after your approval stays here and is not in this request."
+    : `${count} commits made after your approval stay here and are not in this request.`
 
 // The server exports a reader's description. Older App data and pasted Markdown may still hold private sections.
 export function publicDescription(markdown: string) {

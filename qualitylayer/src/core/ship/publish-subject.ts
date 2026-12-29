@@ -9,20 +9,25 @@ import { branchState, suggestedBranch } from "../git/branch.ts"
 import { currentBranch, headSha } from "../git/repo.ts"
 import type { Task } from "../task/store.ts"
 import { type ApprovedChange, approvedChange } from "./approved-change.ts"
-import { changedSince } from "./file-contents.ts"
+import { dirtyPaths, literal } from "./change-paths.ts"
+import { contentsNow, differing } from "./file-contents.ts"
 import { commitsSince, SINCE_LIMIT } from "./landing-commits.ts"
 import { isAncestor } from "./landing-git.ts"
 import { type LandingRecord, landingScope, readRecord } from "./landing-record.ts"
-import { currentRecord } from "./landing-state.ts"
+import { branchTip, currentRecord, stateOf } from "./landing-state.ts"
+import { filesValue } from "./landing-uncommitted.ts"
 import { stagePublication } from "./publish-text.ts"
 
 /**
- * Why the change cannot be committed as it stands, and the way on: `review` to look at the files
- * again, `since` to look at the commits made after the approval and approve them here.
+ * Why the change cannot be committed as it stands, and the way on: `since` to look at what was changed
+ * or committed after the approval and approve it here, `review` where only the review can settle it.
  */
 export type Blocked = { why: string; review?: true; since?: SinceApproval }
 
-/** What the checkout holds beyond the approved commit, and what approving it is bound to. */
+/**
+ * What the checkout holds beyond the approval, and what approving it is bound to: the commit it stands
+ * on, or for approved files that changed exactly what they hold now, with no commits to name.
+ */
 export type SinceApproval = {
   head: string
   scope: string
@@ -124,10 +129,35 @@ export async function blockedBy(ctx: Ctx, task: Task, subject: Subject): Promise
     return {
       why: `This change was approved on ${branch}; the checkout is on ${here ?? "no branch"}. Switch back to ${branch} first.`,
     }
-  const changed = await changedSince(ctx, task.repoRoot, subject.change.open)
+  const { open } = subject.change
+  // Read once: what is counted here is what approving it is bound to.
+  const now = await contentsNow(ctx, task.repoRoot, Object.keys(open))
+  const changed = differing(now, open)
   if (changed.length === 0) return movedOn(ctx, task, subject)
-  const which = changed.length === 1 ? changed[0] : `${changed.length} files`
-  return { why: `${which} changed after you approved. Look at the change first.`, review: true }
+  const why = `${changed.length === 1 ? changed[0] : `${changed.length} files`} changed after your approval.`
+  if (!(await approvableHere(ctx, task, subject))) return { why, review: true }
+  const scope = await landingScope(ctx, task, subject.record)
+  return { why, since: { head: filesValue(now), scope, commits: [] } }
+}
+
+/** Changed files are approved on the landing record, while the checkout still has any of them changed. */
+async function approvableHere(ctx: Ctx, task: Task, subject: Subject): Promise<boolean> {
+  if (subject.record === null || task.stage !== "shipped") return false
+  return (await dirtyPaths(ctx, task.repoRoot, literal(uncommitted(subject)))).length > 0
+}
+
+/** Commits made after the approval that this request leaves out, as none of its files waits for them. */
+export async function laterThan(
+  ctx: Ctx,
+  task: Task,
+  { record, change }: Subject,
+): Promise<SinceApproval | null> {
+  if (record === null || task.stage !== "shipped" || Object.keys(change.open).length > 0)
+    return null
+  const { scope, since } = await stateOf(ctx, task, record, await branchTip(ctx, task, record))
+  const [newest] = since
+  if (newest === undefined || scope === undefined) return null
+  return { head: newest.sha, scope, commits: since.map(({ sha, subject }) => ({ sha, subject })) }
 }
 
 /**

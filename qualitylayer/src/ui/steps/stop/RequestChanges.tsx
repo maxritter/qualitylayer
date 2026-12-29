@@ -51,7 +51,6 @@ export function RequestChanges({
         <label htmlFor={id}>What should change in {stage}?</label>
         <textarea
           id={id}
-          className="cpr-textarea"
           value={note}
           disabled={busy}
           onChange={(event) => setNote(event.target.value)}

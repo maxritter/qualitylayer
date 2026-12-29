@@ -1,79 +1,90 @@
-// The end of the Create pull request sheet: leave it, take the draft along, or click it through.
+// The end of the Create pull request sheet: where the click stands, leaving it, and one filled button that
+// always does the next thing.
 
-import { CopyIcon, ExternalLinkIcon, RotateCcwIcon } from "lucide-react"
-import { toast } from "sonner"
+import type { ReactElement, ReactNode } from "react"
 import { Button } from "@/components/ui/button"
-import type { PublishFacts } from "../../../../core/ship/publish-facts.ts"
-import { writeClipboardText } from "../../../clipboard.ts"
 
-const HOSTS = {
-  github: "GitHub",
-  gitlab: "GitLab",
-  bitbucket: "Bitbucket",
-  other: "the repository",
+/** The next thing: a click. */
+export type Move = {
+  icon?: ReactNode
+  words: string
+  testId: string
+  disabled?: boolean
+  /** The page it opens: then it is a link, though the click itself decides when that opens. */
+  href?: string | null
+  onClick: () => void
+}
+
+function MoveButton({ move, quiet }: { move: Move; quiet?: boolean }) {
+  const { icon, words, testId, disabled, href, onClick } = move
+  const look = {
+    size: "sm" as const,
+    variant: quiet ? ("outline" as const) : ("default" as const),
+    disabled,
+    "data-testid": testId,
+    onClick,
+  }
+  if (!href)
+    return (
+      <Button {...look}>
+        {icon}
+        {words}
+      </Button>
+    )
+  return (
+    <Button
+      {...look}
+      nativeButton={false}
+      render={<a href={href} target="_blank" rel="noopener noreferrer" />}
+      onClick={(event) => {
+        event.preventDefault()
+        onClick()
+      }}
+    >
+      {icon}
+      {words}
+    </Button>
+  )
 }
 
 export function SheetFoot({
-  facts,
+  children,
+  move,
+  finished,
   busy,
-  canGo,
-  again,
-  handOver,
-  words,
-  draft,
+  untouched,
   close,
-  go,
 }: {
-  facts: PublishFacts
+  /** The steps. */
+  children: ReactNode
+  move: Move
+  /** Nothing is left to do here but `move` once more. */
+  finished: boolean
   busy: boolean
-  canGo: boolean
-  again: boolean
-  /** The App does not open the request, or could not: the draft can be taken along. */
-  handOver: boolean
-  /** What the click does; empty when only the draft is left to hand over. */
-  words: string
-  draft: string
+  /** Nothing was committed or pushed yet, so leaving takes nothing back. */
+  untouched: boolean
   close: () => void
-  go: () => void
-}) {
-  const copy = async () => {
-    if (await writeClipboardText(draft)) toast.success("Copied the title and description")
-    else toast.error("Not copied", { description: "Select the text and copy it yourself." })
-  }
-  const web = facts.how === "copy" ? facts.destination.web : null
+}): ReactElement {
   return (
     <footer className="cpr-foot">
-      <Button variant="ghost" size="sm" disabled={busy} onClick={close}>
-        {words === "" ? "Close" : "Cancel"}
-      </Button>
-      {handOver ? (
-        <Button
-          variant={words === "" ? "default" : "outline"}
-          size="sm"
-          data-testid="cpr-copy"
-          onClick={() => void copy()}
-        >
-          <CopyIcon aria-hidden="true" />
-          Copy draft
-        </Button>
-      ) : null}
-      {web ? (
-        <Button
-          variant="outline"
-          size="sm"
-          data-testid="cpr-open-host"
-          render={<a href={web} target="_blank" rel="noopener noreferrer" />}
-        >
-          Open {HOSTS[facts.destination.provider]}
-          <ExternalLinkIcon aria-hidden="true" />
-        </Button>
-      ) : null}
-      {words === "" ? null : (
-        <Button size="sm" disabled={!canGo} data-testid="push-and-create-pr" onClick={go}>
-          {again ? <RotateCcwIcon aria-hidden="true" /> : null}
-          {busy ? "Working…" : words}
-        </Button>
-      )}
+      {children}
+      <div>
+        {finished ? (
+          <>
+            <MoveButton move={move} quiet />
+            <Button size="sm" onClick={close}>
+              Done
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button variant="ghost" size="sm" disabled={busy} onClick={close}>
+              {untouched ? "Cancel" : "Close"}
+            </Button>
+            <MoveButton move={move} />
+          </>
+        )}
+      </div>
     </footer>
   )
 }

@@ -13,7 +13,10 @@ import {
   configuredReviewersOf,
   defaultTargetBranch,
   draftFirst,
+  handOverWords,
+  laterWords,
   publicDescription,
+  requestPage,
   stepsOf,
   wordCount,
 } from "../../core/ship/publish-choices.ts"
@@ -34,7 +37,14 @@ export const SHIP_CREATE_USAGE =
 const bad = (message: string) => err({ code: "bad_args", message })
 
 type Choices = { values: Record<string, string>; on: (name: string) => boolean }
-type Fields = PublishInput & { title: string; body: string; message: string; draft: boolean }
+type Fields = PublishInput & {
+  title: string
+  body: string
+  message: string
+  branch: string
+  base: string
+  draft: boolean
+}
 
 function parseChoices(args: string[]): Result<Choices> {
   const parsed = strictArgs(args, SHIP_CREATE_USAGE, {
@@ -231,7 +241,15 @@ async function create(
       created,
       ...made.data,
       // The request is opened elsewhere: what the sheet lets the person copy.
-      ...(created ? {} : { why: facts.why, title, body }),
+      ...(created
+        ? {}
+        : {
+            why: handOverWords(facts),
+            open: requestPage({ ...facts, branch: fields.branch }, fields.base),
+            title,
+            body,
+          }),
+      ...(facts.later ? { left_out: laterWords(facts.later.commits.length) } : {}),
     })
   } catch (cause) {
     if (!(cause instanceof WorkflowStateBusy)) throw cause
